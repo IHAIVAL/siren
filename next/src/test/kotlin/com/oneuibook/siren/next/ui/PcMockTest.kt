@@ -50,6 +50,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -125,6 +126,10 @@ class PcMockTest {
     @Config(sdk = [35], qualifiers = "ko-w420dp-h900dp-night-xhdpi")
     @Test fun narrow() = shots("narrow", 420f, 900f)
 
+    /** The ROG Ally's own screen (1920×1080 at 150 %), the window filling it. */
+    @Config(sdk = [35], qualifiers = "ko-w1280dp-h720dp-night-xhdpi")
+    @Test fun ally() = shots("ally", 1280f, 720f)
+
     /** One picture: the window's [layout], and where the player's progress values stand. */
     class Shot(val name: String, val layout: String = "tablet", val open: Float = 1f, val lyrics: Float = 0f, val sheet: Float = 0f,
                val expand: Float = 0f, val share: Float? = null, val tab: Tab = Tab.HOME, val menuOpen: Boolean = true, val dark: Boolean = true,
@@ -166,7 +171,7 @@ class PcMockTest {
             prefs.edit().apply { if (st.share != null) putFloat("split_share_${w.toInt()}", st.share) else remove("split_share_${w.toInt()}") }.commit()
             m.select(st.tab)
             m.app.setTheme(if (st.dark) "dark" else "light")
-            PcMock.startDp = 0f; PcMock.endDp = 0f
+            PcMock.startDp = 0f; PcMock.endDp = 0f; PcMock.topDp = 0f; PcMock.noAvatar = false
             app.store.update { it.copy(playback = Playback(playing = true, positionMs = 47_400, reportedAtMs = android.os.SystemClock.elapsedRealtime(), durationMs = track.durationMs)) }
             val w = if (st.w > 0f) st.w else w
             val h = if (st.h > 0f) st.h else h
@@ -210,6 +215,11 @@ class PcMockTest {
             Shot("2_lyrics", "side", lyrics = 1f, share = 2f / 3f, menuOpen = false),
             Shot("2_lyrics_narrow", "side", lyrics = 1f, menuOpen = false),
             // 3: the menu column, the playback bar along the foot
+            // 2, revised: the places and the search along the top, the library as the left column
+            Shot("4_home", "lib"),
+            Shot("4_home_narrow", "lib", menuOpen = false),
+            Shot("4_lyrics", "lib", lyrics = 1f, share = 2f / 3f, menuOpen = false),
+
             Shot("3_home", "bar"),
             Shot("3_home_folded", "bar", menuOpen = false),
             Shot("3_lyrics", "bar", lyrics = 1f),
@@ -341,6 +351,7 @@ private fun Window(app: SirenApp, m: BrowseModel, w: Float, h: Float, st: PcMock
             when (st.layout) {
                 "side" -> Side(app, m, w, h, motion, back, bar, st)
                 "bar" -> Bar(app, m, w, h, back, bar, st)
+                "lib" -> Lib(app, m, w, h, motion, back, bar, st)
                 "mini" -> Mini(app, w, h, motion)
                 "minibar" -> MiniBar(app, w, h)
                 else -> Tablet(app, m, w, h, motion, back, bar)
@@ -364,7 +375,7 @@ private fun Tablet(app: SirenApp, m: BrowseModel, w: Float, h: Float, motion: Pl
 /** The pages with the bottom bar over their foot (AppShell's Pages, without the gestures). */
 @Composable
 private fun Pages(app: SirenApp, m: BrowseModel, mod: Modifier, win: WindowSpec, kind: WindowKind, playerOpen: Boolean, back: HazeState, bar: Boolean,
-                  menu: Float = 0f) {
+                  menu: Float = 0f, lib: Boolean = false) {
     val s by app.store.state.collectAsState()
     val dens = LocalDensity.current
     BoxWithConstraints(mod) {
@@ -380,7 +391,8 @@ private fun Pages(app: SirenApp, m: BrowseModel, mod: Modifier, win: WindowSpec,
             BrowseHost(m, NoPcActions, Modifier.fillMaxSize(), padding = remember(barH) { FootPadding { barH.dp } },
                 cover = s.palette.corners.take(3), sheets = false)
         }
-        if (bar && menu > 0f) Menu(app, m, menu, h, back)
+        if (bar && lib) { Library(app, m, menu, h, back); TopRow(app, m, menu, w, back) }
+        else if (bar && menu > 0f) Menu(app, m, menu, h, back)
         else if (bar) BottomBar(app, m, w, h, barFold, 0f, tablet, {}, Modifier, showMusic = music, windowW = win.w, backdrop = back)
     }
 }
@@ -452,6 +464,103 @@ private fun Menu(app: SirenApp, m: BrowseModel, width: Float, h: Float, back: Ha
             Icon(BIcon.SETTINGS, ink2, Modifier.size(22.dp))
             if (open) BasicText(ctx.getString(R.string.tab_settings), Modifier.padding(start = 12.dp), style = TextStyle(fontSize = 14.5.sp, fontWeight = FontWeight.Medium, color = ink2))
         }
+    }
+}
+
+private const val LIB_OPEN = 280f
+private const val TOP_H = 56f
+
+/**
+ * 2, revised (user 12-23 "스포티파이 Pc판 앱을 참고한 홈 탐색 메뉴도"): how one moves about as in that app, in Siren's own
+ * glass. Back / forward, the home and explore places and a wide search field along the pages' top; the library (filters,
+ * playlists and albums) as the left column, narrowed to its covers; the player beside the pages as today.
+ */
+@Composable
+private fun Lib(app: SirenApp, m: BrowseModel, w: Float, h: Float, motion: PlayerMotion, back: HazeState, bar: Boolean, st: PcMockTest.Shot) {
+    val d = LocalDensity.current
+    val win = WindowSpec(w, h, Insets(), 1920f, 1080f, d.density)
+    val kind = WindowKind.of(win)
+    val menu = if (st.menuOpen) LIB_OPEN else MENU_FOLDED
+    PcMock.startDp = menu; PcMock.topDp = TOP_H + FLOAT - 6f; PcMock.noAvatar = true
+    PlayerScreen(app, win, motion, object : PlayerHost { override fun output() {} }, NoActions) { mod, _ ->
+        Pages(app, m, mod, win, kind, motion.open.value >= 1f, back, bar, menu, lib = true)
+    }
+}
+
+/** The row along the pages' top: back and forward, the places, the search field, the account. */
+@Composable
+private fun TopRow(app: SirenApp, m: BrowseModel, menu: Float, paneW: Float, back: HazeState) {
+    val ctx = LocalContext.current
+    val look = LocalLook.current
+    val s by app.store.state.collectAsState()
+    val glow = if (s.track != null) s.palette.glow.take(2) else null
+    val ink = inkOf(look.dark); val ink2 = ink2Of(look.dark)
+    Row(Modifier.offset((menu + 4f).dp, FLOAT.dp).requiredSize((paneW - menu - 4f - FLOAT).dp, TOP_H.dp)
+        .frosted(back, RoundedCornerShape(Dock.CARD_R.dp), look.dark, wash = glow).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(BIcon.BACK, ink2.copy(alpha = 0.55f), Modifier.size(40.dp), 22f)
+        Icon(BIcon.BACK, ink2.copy(alpha = 0.3f), Modifier.size(40.dp).graphicsLayer { scaleX = -1f }, 22f)
+        Spacer(Modifier.width(6.dp))
+        for (t in listOf(BIcon.HOME to (m.tab == NavTabs.tabOf(m.nav.places.value.first())), BIcon.EXPLORE to false)) {
+            Box(Modifier.size(44.dp).background(if (t.second) look.accent.copy(alpha = if (look.dark) 0.24f else 0.14f) else ink.copy(alpha = 0.08f), CircleShape),
+                contentAlignment = Alignment.Center) { Icon(t.first, if (t.second) look.accent else ink, Modifier.size(24.dp)) }
+            Spacer(Modifier.width(8.dp))
+        }
+        Row(Modifier.weight(1f).height(44.dp).background(ink.copy(alpha = 0.08f), CircleShape).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(BIcon.SEARCH, ink2, Modifier.size(20.dp))
+            BasicText("어떤 음악을 찾으세요?", Modifier.padding(start = 10.dp).weight(1f), style = TextStyle(fontSize = 14.5.sp, color = ink2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (paneW - menu >= 420f) BasicText("Ctrl K", style = TextStyle(fontSize = 11.sp, color = ink2.copy(alpha = 0.7f)))
+        }
+        Spacer(Modifier.width(10.dp))
+        Box(Modifier.requiredSize(46.dp), contentAlignment = Alignment.Center) { com.oneuibook.siren.next.browse.AccountButton(m) }
+        Spacer(Modifier.width(2.dp))
+    }
+}
+
+/** The library as the left column: its filters, then playlists and albums; [width] under 100dp: the covers only. */
+@Composable
+private fun Library(app: SirenApp, m: BrowseModel, width: Float, h: Float, back: HazeState) {
+    val look = LocalLook.current
+    val s by app.store.state.collectAsState()
+    val glow = if (s.track != null) s.palette.glow.take(2) else null
+    val open = width >= 100f
+    val ink = inkOf(look.dark); val ink2 = ink2Of(look.dark)
+    Column(Modifier.offset(FLOAT.dp, FLOAT.dp).requiredSize((width - FLOAT).dp, (h - 2 * FLOAT).dp).frosted(back, RoundedCornerShape(Dock.CARD_R.dp), look.dark, wash = glow)
+        .clipToBounds().padding(horizontal = if (open) 10.dp else 8.dp, vertical = 8.dp)) {
+        Row(Modifier.fillMaxWidth().height(44.dp).padding(horizontal = if (open) 6.dp else 0.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = if (open) Arrangement.Start else Arrangement.Center) {
+            Icon(BIcon.LIBRARY, ink, Modifier.size(24.dp))
+            if (open) {
+                BasicText("보관함", Modifier.padding(start = 10.dp).weight(1f), style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = ink))
+                Icon(BIcon.PLUS, ink2, Modifier.size(40.dp), 20f)
+                Icon(BIcon.CHEVRON, ink2, Modifier.size(36.dp).graphicsLayer { scaleX = -1f }, 18f)
+            }
+        }
+        if (open) {
+            Row(Modifier.padding(top = 4.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for ((i, name) in listOf("플레이리스트", "앨범", "아티스트").withIndex()) {
+                    val on = i == 0
+                    BasicText(name, Modifier.background(if (on) look.accent.copy(alpha = if (look.dark) 0.24f else 0.14f) else ink.copy(alpha = 0.08f), CircleShape)
+                        .padding(horizontal = 12.dp, vertical = 8.dp), style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = if (on) look.accent else ink))
+                }
+            }
+        } else Spacer(Modifier.height(6.dp))
+        @Composable fun row(name: String, sub: String, tile: @Composable () -> Unit) {
+            Row(Modifier.fillMaxWidth().height(54.dp).padding(horizontal = if (open) 4.dp else 0.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = if (open) Arrangement.Start else Arrangement.Center) {
+                tile()
+                if (open) Column(Modifier.padding(start = 10.dp)) {
+                    BasicText(name, style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    BasicText(sub, style = TextStyle(fontSize = 11.5.sp, color = ink2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        row("좋아요 표시한 곡", "플레이리스트 · 128곡") {
+            Box(Modifier.size(44.dp).background(look.accent.copy(alpha = 0.85f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) { Icon(BIcon.HEART_FILL, Color.White, Modifier.size(22.dp)) }
+        }
+        for ((id, name, owner) in PcMockTest.PLAYLISTS)
+            row(name, if (owner == "Me") "플레이리스트" else "플레이리스트 · $owner") { Art("https://i.scdn.co/image/$id", Modifier.size(44.dp), RoundedCornerShape(10.dp), px = 160, rim = true) }
+        for ((id, name, artist) in listOf(Triple("wasure", "wasurerumaeni", "Vaundy"), Triple("plazma", "Plazma", "Kenshi Yonezu")))
+            row(name, "앨범 · $artist") { Art("https://i.scdn.co/image/$id", Modifier.size(44.dp), RoundedCornerShape(10.dp), px = 160, rim = true) }
     }
 }
 

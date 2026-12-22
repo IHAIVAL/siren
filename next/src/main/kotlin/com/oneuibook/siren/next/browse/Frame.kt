@@ -171,7 +171,7 @@ fun PageFrame(
             .then(if (backdrop != null) Modifier.background(backdrop) else Modifier.background(look.bg))
             .albumWash(LocalWash.current, look.dark, breath, washWidth))
         CompositionLocalProvider(LocalCardBack provides cardBack) {
-        val headTop = (if (fullBleed) 0.dp else top + if (root) 14.dp else 64.dp) + (if (pin != null) pinTop else 0.dp)
+        val headTop = (if (fullBleed) 0.dp else top + if (root) 14.dp else 64.dp) + (if (pin != null) pinTop else 0.dp) + PcMock.topDp.dp
         // MOCK ONLY (PC window rig, never to main): room at the page's left for a menu column laid over it
         val headStart = (if (pin != null) pinStart else 0.dp) + PcMock.startDp.dp
         val headEnd = PcMock.endDp.dp
@@ -230,7 +230,7 @@ fun PageFrame(
         // (over the bar's wash, which reaches a little past the bar's foot, and over the rows going under it)
         if (pin != null && pinTop > 0.dp) Box(Modifier.padding(top = top + 64.dp).fillMaxWidth().height(pinTop).background(look.bg)) { pin() }
         else if (pin != null && pinStart > 0.dp) Box(Modifier.padding(remember(padding, top) { FootPadding(PaddingValues(top = top + 64.dp)) { padding.calculateBottomPadding() } }).width(pinStart).fillMaxHeight()) { pin() }
-        Row(Modifier.fillMaxWidth().padding(top = top + 14.dp, start = PcMock.startDp.dp, end = PcMock.endDp.dp).height(46.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(top = top + 14.dp + PcMock.topDp.dp, start = PcMock.startDp.dp, end = PcMock.endDp.dp).height(46.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) Box(Modifier.padding(start = 16.dp).size(44.dp).pressable(Press.ICON, onBack).semantics { contentDescription = "back" }
                 .then(if (roundBar) Modifier.background(roundTint(look), SquircleShape) else Modifier),
                 contentAlignment = Alignment.Center) { Icon(BIcon.BACK, look.text, Modifier.size(24.dp)) }
@@ -238,7 +238,7 @@ fun PageFrame(
                 BasicText(title, style = Type.barTitle.copy(color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             // (at the page's right end; on the split's way open it goes with the player to where the narrower page has it)
-            if (avatar != null) Box(Modifier.graphicsLayer {
+            if (avatar != null && !PcMock.noAvatar) Box(Modifier.graphicsLayer {
                 translationX = move?.let { it.at(pageW / density, 0f, it.toW * density - pageW) } ?: 0f
             }.testTag(TAG_AVATAR).padding(end = 16.dp)) { avatar() }
         }
@@ -251,6 +251,8 @@ object PcMock {
     var startDp by androidx.compose.runtime.mutableStateOf(0f)
     var endDp by androidx.compose.runtime.mutableStateOf(0f)
     var own: String? = null
+    var topDp by androidx.compose.runtime.mutableStateOf(0f)
+    var noAvatar by androidx.compose.runtime.mutableStateOf(false)
 }
 
 internal const val TAG_AVATAR = "page_avatar"
