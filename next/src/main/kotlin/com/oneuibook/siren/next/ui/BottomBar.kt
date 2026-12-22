@@ -267,8 +267,10 @@ fun BottomBar(
     // pill turns into the search field over 280 ms, the tabs fading out, a search glyph at its left and ✕ at its right
     // end; the field takes the keyboard. ✕ empties it and goes back to the tab search was opened from.)
     val searchOn = m.tab == Tab.SEARCH
-    val searchK by animateFloatAsState(if (searchOn) 1f else 0f, tween(Dock.SEARCH_MS, easing = EMPHASIZED), label = "search")
-    val searchNow = rememberUpdatedState(searchK)
+    // (3.8.1, user's phone 12-22, 38 of 120 frames dropped as the keyboard rose: read as the bar is drawn, never as it is
+    // composed; the morph runs while the keyboard comes up and made the whole bar again on each of its frames)
+    val searchNow = animateFloatAsState(if (searchOn) 1f else 0f, tween(Dock.SEARCH_MS, easing = EMPHASIZED), label = "search")
+    val searchSeen by remember { androidx.compose.runtime.computedStateOf { searchNow.value > 0.01f } }
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     val keys = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val keysNow = rememberUpdatedState(keys)
@@ -443,6 +445,7 @@ fun BottomBar(
             }
             // the tab pill (and, folded, the first tab's button)
             val pill = g.pill
+            val searchK = searchNow.value
             val tabsA = (1f - collapse * 2.2f).coerceIn(0f, 1f) * (1f - searchK * 2.4f).coerceIn(0f, 1f)
             val slotW = (pill.w - 10f) / slots.size
             val lensCx = pill.l + 5f + slotW * (lens + 0.5f)
@@ -481,7 +484,7 @@ fun BottomBar(
             }
         }
         Box(touchIn)
-        if (searchOn || searchK > 0.01f) {
+        if (searchOn || searchSeen) {
             val p = g.pill
             SearchField(m.search, dark, accent, { keysNow.value?.hide() }, Modifier.offset((p.l + Dock.SEARCH_FIELD_IN).dp, (p.cy - 24f).dp)
                 .requiredSize((p.w - Dock.SEARCH_FIELD_IN - Dock.SEARCH_CLOSE_W).coerceAtLeast(1f).dp, 48.dp)
