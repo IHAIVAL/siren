@@ -76,15 +76,18 @@ object AudioInfo {
         }
     }
 
-    /** What the sound plays to now: USB first, then Bluetooth, then wired, else the phone (old AudioInfo.current). */
-    fun current(c: Context): OutputSpec {
+    /**
+     * What the sound plays to now: [now], the output [LocalRoutes] says (3.7.4); without it the likeliest: USB first, then
+     * Bluetooth, then wired, else the phone (old AudioInfo.current).
+     */
+    fun current(c: Context, now: Outputs.Route? = null): OutputSpec {
         testSpec?.let { return it }
         val s = OutputSpec()
         init(c)
         runCatching {
             val am = c.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return s
             var usb: AudioDeviceInfo? = null; var bt: AudioDeviceInfo? = null; var wired: AudioDeviceInfo? = null
-            for (d in am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) when (d.type) {
+            for (d in am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) if (now == null || LocalRoutes.kindOf(d.type) == now.kind) when (d.type) {
                 AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET -> if (usb == null) usb = d
                 AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLE_HEADSET -> if (bt == null) bt = d
                 AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> if (wired == null) wired = d

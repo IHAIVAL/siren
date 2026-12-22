@@ -3,42 +3,40 @@ package com.oneuibook.siren.next.output
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
-import android.media.MediaRouter2
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.state.OutputDevice
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * The phone's own outputs (speaker, Bluetooth, wired, USB) and the one media plays to now, kept current by the
- * system's device callback. Only names and kinds are read.
+ * The phone's own outputs (speaker, Bluetooth, wired, USB), the one media plays to now, and moving the sound between
+ * them. Kept current by the system's callbacks. Only names and kinds are read.
+ *
+ * 3.7.4: where the system lets Siren switch the phone's output ([SystemRoutes], Android 14+ with "nearby devices"), that
+ * is the one way for every source; else an on-device song's own player is sent to the output ([prefer]) and any other
+ * source says it can't.
  */
-class LocalRoutes(context: Context) {
+class LocalRoutes(
+    context: Context,
+    /** Null: this Android has no way for an app to switch the phone's output. */
+    private val system: SystemRoutes? = if (Build.VERSION.SDK_INT >= 34) RouterRoutes(context) else null,
+) {
     data class Now(val routes: List<Outputs.Route> = emptyList(), val current: Outputs.Route? = null)
 
+    private val appContext = context.applicationContext
     private val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private val main = Handler(Looper.getMainLooper())
     private val _now = MutableStateFlow(Now())
     val now: StateFlow<Now> = _now
-
-    private val callback = object : AudioDeviceCallback() {
-        override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>?) = read()
-        override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>?) = read()
-    }
-
-    init {
-        am.registerAudioDeviceCallback(callback, Handler(Looper.getMainLooper()))
-        read()
-    }
-
-    private val main = Handler(Looper.getMainLooper())
-    private val appContext = context.applicationContext
 
     /** b83 item 12: whether an on-device song plays now (its own player follows [prefer], the label with it). */
     var localSong: () -> Boolean = { false }
@@ -47,13 +45,78 @@ class LocalRoutes(context: Context) {
     @Volatile var preferredId: Int? = null
         private set
 
+    private var started = false
+    /** The system route the sound was asked to go to and has not reached yet, and what was picked. */
+    private var moving: Outputs.Route? = null
+    private var picked: Outputs.Route? = null
+    private val late = Runnable { notMoved() }
+    /** A pick that waits for the permission's answer. */
+    private class Waiting(val route: Outputs.Route?, val own: Boolean)
+    private var waiting: Waiting? = null
+    /** What came of the last switch, for the debug page: null before the first. */
+    @Volatile var lastMoved: Boolean? = null
+        private set
+
+    private val callback = object : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>?) {
+            // (a newly connected output takes the sound, as the system does with its own choice: "this phone", picked
+            // yesterday, must not keep the on-device songs on the speaker with headphones just put on)
+            if (preferredId != null && added.orEmpty().any { d -> kindOf(d.type).let { it != null && it != OutputDevice.Kind.THIS_PHONE } }) letGo()
+            read()
+        }
+        override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>?) = read()
+    }
+
+    init {
+        com.oneuibook.siren.next.local.LocalVoice.routed = { read() }
+        look()
+        am.registerAudioDeviceCallback(callback, main)
+        // (the system's own list a moment later: it asks the media service, not while the app starts)
+        main.post { read() }
+    }
+
+    /** The phone's output can be switched from here now, for every source. */
+    val switches: Boolean get() = started && system?.seen() != null
+
+    /** It could be with the "nearby devices" permission, which the app does not hold. */
+    val needsPermission: Boolean get() = system != null && !system.allowed()
+
+    /** Reads the outputs again. The system's list is taken from the moment the permission is there (no restart needed). */
     fun read() {
+        val s = system
+        if (s != null && !started && s.allowed()) {
+            started = runCatching { s.start({ read() }, { if (moving != null) notMoved() }) }
+                .onFailure { log("system routes: " + it.javaClass.simpleName) }.isSuccess
+        }
+        look()
+        val to = moving
+        if (to != null && _now.value.current?.sys == to.sys) {
+            moving = null
+            main.removeCallbacks(late)
+            lastMoved = true
+            log("to " + kindName(to) + ": moved")
+        }
+    }
+
+    private fun look() {
         val devs = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-        val routes = devs.mapNotNull { route(it) }
+        val seen = if (started) system?.seen() else null
+        val routes = seen?.routes ?: devs.mapNotNull { route(it) }
         // (a preferred output that went away is let go: the player follows the system again)
-        preferredId?.let { id -> if (devs.none { it.id == id }) { preferredId = null; com.oneuibook.siren.next.local.LocalVoice.prefer(null) } }
-        val pref = preferredId?.takeIf { localSong() }?.let { id -> routes.firstOrNull { it.id == id } }
-        _now.value = Now(routes, pref ?: current(routes))
+        preferredId?.let { id -> if (devs.none { it.id == id }) letGo() }
+        val own = if (preferredId != null && localSong()) ownRoute(devs)?.let { r -> routes.firstOrNull { it == r } ?: routes.firstOrNull { Outputs.same(it, r) } ?: r } else null
+        _now.value = Now(routes, own ?: if (seen != null) seen.selected ?: routes.firstOrNull { it.kind == OutputDevice.Kind.THIS_PHONE } else current(routes))
+    }
+
+    /** Where the on-device song goes: what its player says while it plays (3.7.4: never just the pick), else the pick. */
+    private fun ownRoute(devs: Array<AudioDeviceInfo>): Outputs.Route? {
+        val real = com.oneuibook.siren.next.local.LocalVoice.playsTo()
+        return if (real != null) route(real) else devs.firstOrNull { it.id == preferredId }?.let { route(it) }
+    }
+
+    private fun letGo() {
+        preferredId = null
+        com.oneuibook.siren.next.local.LocalVoice.prefer(null)
     }
 
     /**
@@ -65,50 +128,117 @@ class LocalRoutes(context: Context) {
         for (i in 1..(RECHECK_MS / 1000).toInt()) main.postDelayed({ read() }, i * 1000L)
     }
 
+    /**
+     * 3.7.4: an output picked in Siren ([route] null: this phone's speaker); [own]: an on-device song plays. The first
+     * pick on Android 14+ asks for "nearby devices", then goes on by itself. Refused once, it is not asked for again.
+     */
+    fun pick(a: Activity, route: Outputs.Route?, own: Boolean) {
+        read()
+        if (needsPermission && !prefs().getBoolean(PREF_DENIED, false)) {
+            waiting = Waiting(route, own)
+            // (the reason first; without a word where the system will not show its question, another permission of the group being held)
+            if (GROUP.none { appContext.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) say(R.string.output_ask_nearby)
+            if (runCatching { a.requestPermissions(SystemRoutes.PERMISSIONS, REQUEST) }.isSuccess) return
+            waiting = null
+        }
+        go(route, own)
+    }
+
+    /** The answer to [pick]'s question. [cancelled]: the question went away unanswered. */
+    fun answered(cancelled: Boolean) {
+        val w = waiting ?: return read()
+        waiting = null
+        if (needsPermission) {
+            log("nearby devices: " + if (cancelled) "not answered" else "refused")
+            if (!cancelled) prefs().edit().putBoolean(PREF_DENIED, true).apply()
+            go(w.route, w.own)
+            return
+        }
+        log("nearby devices: allowed")
+        read()
+        whenListed(LIST_TRIES) { go(w.route, w.own) }
+    }
+
+    /** [then] once the system lists its routes to the app, or after [tries] looks. */
+    private fun whenListed(tries: Int, then: () -> Unit) {
+        if (switches || tries <= 0) { read(); then() } else main.postDelayed({ whenListed(tries - 1, then) }, LIST_STEP_MS)
+    }
+
+    private fun go(route: Outputs.Route?, own: Boolean) {
+        if (switches) switchTo(route)
+        else if (own) prefer(route)
+        else if (needsPermission) { log("to " + kindName(route) + ": no permission, told"); say(R.string.output_need_nearby) }
+        else switchTo(route)
+    }
+
     /** b83 item 12: the on-device songs' player sent to [route] (null: this phone's speaker); no system window. */
     fun prefer(route: Outputs.Route?) {
         val devs = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-        val d = if (route == null) devs.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER } else devs.firstOrNull { it.id == route.id }
+        val d = when {
+            route == null -> devs.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+            route.sys.isEmpty() -> devs.firstOrNull { it.id == route.id }
+            else -> match(devs.mapNotNull { x -> route(x)?.let { it to x } }, route)
+        }
         preferredId = d?.id
-        com.oneuibook.siren.next.local.LocalVoice.prefer(d)
-        com.oneuibook.siren.next.playback.EventLogs.output.add("on-device song to " + kindName(route) + (if (d == null) ": not found" else ""))
+        val taken = com.oneuibook.siren.next.local.LocalVoice.prefer(d)
+        log("on-device song to " + kindName(route) + (if (d == null) ": not found" else if (!taken) ": refused" else ""))
+        // (3.7.4: a refused output is not shown as the output; the player goes where the system says)
+        if (d != null && !taken) letGo()
+        if (d == null || !taken) say(R.string.output_cannot_switch)
         read()
     }
 
     /**
-     * b83 item 12: a WebView source's sound to [route] (null: the speaker). Android 14+: the platform's system route
-     * transfer first ([MediaRouter2.transferTo]; whether an ordinary app is let do it was not confirmed, so it is only
-     * tried); if it is refused or the output has not changed [VERIFY_MS] later, a short word that Siren cannot move it
-     * there (b84: never the system's output sheet).
+     * The phone's sound to [route] (null: the speaker), whatever plays: the system's own transfer ([SystemRoutes]). If it
+     * can't be asked for, is refused, or the sound is not there [VERIFY_MS] later: a short word that Siren cannot move it
+     * there (b84, user 12-12 "이 그지같은건왜 자꾸 뜨는데?": never the system's output sheet).
      */
-    fun switchTo(a: Activity, route: Outputs.Route?) {
-        val want = kindName(route)
-        // (b84, user 12-12 "이 그지같은건왜 자꾸 뜨는데?": Siren never opens the system's output sheet itself. A route the
-        // system moves this app's sound to is taken silently; one it refuses gets a short word of ours instead)
-        val refused = {
-            if (!a.isFinishing) android.widget.Toast.makeText(a, com.oneuibook.siren.next.R.string.output_cannot_switch, android.widget.Toast.LENGTH_LONG).show()
+    internal fun switchTo(route: Outputs.Route?) {
+        val s = system
+        val seen = if (started) s?.seen() else null
+        val target = seen?.let { x -> if (route == null) x.routes.firstOrNull { it.kind == OutputDevice.Kind.THIS_PHONE } else match(x.routes.map { it to it }, route) }
+        if (s == null || target == null) {
+            log("to " + kindName(route) + ": not possible here (Android " + Build.VERSION.SDK_INT + ", " + (if (seen == null) "system routes not shown" else "no such route") + "), told")
+            lastMoved = false
+            say(R.string.output_cannot_switch)
+            return
         }
-        if (Build.VERSION.SDK_INT >= 34) {
-            val tried = runCatching { SystemTransfer.tryTo(a, route) }.getOrElse { e -> "refused (" + e.javaClass.simpleName + ")" }
-            com.oneuibook.siren.next.playback.EventLogs.output.add("to $want: system route $tried")
-            if (tried == "sent") {
-                main.postDelayed({
-                    read()
-                    val now = _now.value.current
-                    val moved = if (route == null) now == null || now.kind == OutputDevice.Kind.THIS_PHONE else now?.id == route.id ||
-                        (now != null && now.kind == route.kind && now.name.equals(route.name, true))
-                    SystemTransfer.done()
-                    com.oneuibook.siren.next.playback.EventLogs.output.add("to $want: " + if (moved) "moved" else "not moved, told")
-                    if (!moved) refused()
-                }, VERIFY_MS)
-                return
-            }
-        } else com.oneuibook.siren.next.playback.EventLogs.output.add("to $want: not possible here (Android ${Build.VERSION.SDK_INT}), told")
-        refused()
+        // (one way for every source: an on-device player sent somewhere of its own would stay behind)
+        if (preferredId != null) letGo()
+        moving = target
+        picked = route
+        main.removeCallbacks(late)
+        main.postDelayed(late, VERIFY_MS)
+        log("to " + kindName(route) + ": asked the system")
+        if (!runCatching { s.transfer(target.sys) }.getOrDefault(false)) notMoved()
     }
 
-    /** The current output, for the self test (kind only). */
-    fun line(): String = kindName(_now.value.current) + (if (preferredId != null) ", on-device songs sent there" else "")
+    /** The system did not take the sound there: an on-device song's own player still can be sent; else said. */
+    private fun notMoved() {
+        main.removeCallbacks(late)
+        look()
+        val to = moving ?: return
+        moving = null
+        if (_now.value.current?.sys == to.sys) { lastMoved = true; log("to " + kindName(to) + ": moved"); return }
+        lastMoved = false
+        log("to " + kindName(to) + ": not moved")
+        if (localSong()) prefer(picked) else say(R.string.output_cannot_switch)
+    }
+
+    private fun say(res: Int) = android.widget.Toast.makeText(appContext, res, android.widget.Toast.LENGTH_LONG).show()
+    private fun log(s: String) = com.oneuibook.siren.next.playback.EventLogs.output.add(s)
+    private fun prefs() = appContext.getSharedPreferences("siren", Context.MODE_PRIVATE)
+
+    /** For the self test, kinds only: the permission, what the system shows, where the sound goes. */
+    fun line(): String {
+        val seen = if (started) system?.seen() else null
+        return (when {
+            system == null -> "not on this Android"
+            needsPermission -> "no nearby devices permission"
+            seen == null -> "allowed, but the system shows only its default route"
+            else -> "" + seen.routes.size + " system routes (" + seen.routes.joinToString(", ") { kindName(it) } + ")"
+        }) + "; plays to " + kindName(_now.value.current) + (if (preferredId != null) ", on-device songs sent there" else "")
+    }
 
     /** The route media plays to: the system's answer on Android 13+, before that the likeliest by kind. */
     private fun current(routes: List<Outputs.Route>): Outputs.Route? {
@@ -129,7 +259,28 @@ class LocalRoutes(context: Context) {
 
     companion object {
         const val RECHECK_MS = 5000L
-        const val VERIFY_MS = 2000L
+        /** The sound must be there by then (a Bluetooth device that was idle takes a second or two). */
+        const val VERIFY_MS = 4000L
+        /** [pick]'s permission question ([android.app.Activity.requestPermissions]). */
+        const val REQUEST = 43
+        private const val LIST_TRIES = 10
+        private const val LIST_STEP_MS = 200L
+        private const val PREF_DENIED = "output_nearby_denied"
+        /** The "nearby devices" group: with one of them held, the others are given without a question. */
+        private val GROUP = SystemRoutes.PERMISSIONS + "android.permission.ACCESS_LOCAL_NETWORK"
+
+        /**
+         * The one of [from] that is [want]: the same system route, else its kind by name (a Bluetooth device's own name
+         * may be inside the name the user gave it), else the first of its kind.
+         */
+        internal fun <T> match(from: List<Pair<Outputs.Route, T>>, want: Outputs.Route): T? {
+            if (want.sys.isNotEmpty()) from.firstOrNull { it.first.sys == want.sys }?.let { return it.second }
+            val kind = from.filter { it.first.kind == want.kind }
+            val name = want.name.trim()
+            return (kind.firstOrNull { it.first.name.trim().equals(name, true) }
+                ?: kind.firstOrNull { val n = it.first.name.trim(); n.isNotEmpty() && name.isNotEmpty() && (n.contains(name, true) || name.contains(n, true)) }
+                ?: kind.firstOrNull())?.second
+        }
 
         fun kindName(r: Outputs.Route?): String = when (r?.kind) {
             null, OutputDevice.Kind.THIS_PHONE -> "speaker"
@@ -152,53 +303,5 @@ class LocalRoutes(context: Context) {
         fun bluetoothSettings(a: Activity) {
             runCatching { a.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
         }
-    }
-}
-
-/**
- * b83 item 12: Android 14's system route transfer through MediaRouter2 for this app's own sound. The router's route list
- * needs a discovery callback registered; it stays until [done] (after the check), so the transfer is not dropped.
- */
-@androidx.annotation.RequiresApi(34)
-internal object SystemTransfer {
-    private var router: MediaRouter2? = null
-    private var callback: MediaRouter2.RouteCallback? = null
-
-    /** "sent", or why not ("no route", "no routes listed"). */
-    fun tryTo(c: Context, route: Outputs.Route?): String {
-        done()
-        val r = MediaRouter2.getInstance(c)
-        val cb = object : MediaRouter2.RouteCallback() {}
-        r.registerRouteCallback(c.mainExecutor, cb,
-            android.media.RouteDiscoveryPreference.Builder(listOf(android.media.MediaRoute2Info.FEATURE_LIVE_AUDIO), false).build())
-        router = r; callback = cb
-        val system = r.routes.filter { it.isSystemRoute }
-        if (system.isEmpty()) { done(); return "no routes listed" }
-        val target = system.firstOrNull { matches(it, route) } ?: run { done(); return "no route (" + system.size + " listed)" }
-        r.transferTo(target)
-        return "sent"
-    }
-
-    fun done() {
-        val r = router; val cb = callback
-        router = null; callback = null
-        if (r != null && cb != null) runCatching { r.unregisterRouteCallback(cb) }
-    }
-
-    private fun matches(info: android.media.MediaRoute2Info, want: Outputs.Route?): Boolean {
-        val t = info.type
-        if (want == null) return t == android.media.MediaRoute2Info.TYPE_BUILTIN_SPEAKER
-        val kind = when (t) {
-            android.media.MediaRoute2Info.TYPE_BLUETOOTH_A2DP, android.media.MediaRoute2Info.TYPE_BLE_HEADSET,
-            android.media.MediaRoute2Info.TYPE_HEARING_AID -> OutputDevice.Kind.BLUETOOTH
-            android.media.MediaRoute2Info.TYPE_WIRED_HEADSET, android.media.MediaRoute2Info.TYPE_WIRED_HEADPHONES -> OutputDevice.Kind.WIRED
-            android.media.MediaRoute2Info.TYPE_USB_DEVICE, android.media.MediaRoute2Info.TYPE_USB_HEADSET,
-            android.media.MediaRoute2Info.TYPE_USB_ACCESSORY -> OutputDevice.Kind.USB
-            android.media.MediaRoute2Info.TYPE_BUILTIN_SPEAKER -> OutputDevice.Kind.THIS_PHONE
-            else -> null
-        }
-        if (kind != want.kind) return false
-        // (one route of that kind, or the one by name)
-        return want.name.isEmpty() || info.name.toString().trim().equals(want.name.trim(), true) || kind != OutputDevice.Kind.BLUETOOTH
     }
 }

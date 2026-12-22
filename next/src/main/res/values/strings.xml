@@ -178,4 +178,13 @@
     <string name="net_cache_clear">Empty the cache</string>
     <string name="net_cache_note">The song that is playing and the next one are kept on this phone, so they play on when Wi-Fi drops and need no server the next time. The songs not heard for longest are removed first.</string>
     <string name="net_permission_note">Needed to reach the music servers on your Wi-Fi</string>
+    <string name="output_ask_nearby">To move the sound to another device, Siren needs the \"Nearby devices\" permission.</string>
+    <string name="output_need_nearby">Siren can\'t move the sound without the \"Nearby devices\" permission. Allow it in your phone\'s app settings for Siren.</string>
+    <string name="output_probe">Output switching</string>
+    <string name="output_probe_old">Not supported on this Android version</string>
+    <string name="output_probe_permission">\"Nearby devices\" is not allowed</string>
+    <string name="output_probe_blocked">Allowed, but this phone blocks it</string>
+    <string name="output_probe_ready">%1$d outputs</string>
+    <string name="output_probe_moved">last switch worked</string>
+    <string name="output_probe_failed">last switch failed</string>
 </resources>

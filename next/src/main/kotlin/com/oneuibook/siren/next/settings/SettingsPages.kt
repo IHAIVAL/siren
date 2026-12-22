@@ -197,6 +197,8 @@ private fun Main(m: BrowseModel) {
                 com.oneuibook.siren.next.pregen.Pregen.schedule(ctx)
             }
         }
+        // (3.7.4: whether this phone lets Siren switch its output, for a screenshot; a tap asks for the permission)
+        (ctx.applicationContext as? com.oneuibook.siren.next.SirenApp)?.let { OutputProbeRow(it.routes) }
         if (com.oneuibook.siren.next.ci.FrameStats.enabled) {
             val name = stringResource(R.string.frame_report)
             GroupRow(name, BIcon.WAVE, com.oneuibook.siren.next.ci.FrameStats.summaryLine(), {
@@ -925,3 +927,26 @@ private fun CanvasGroup(m: BrowseModel) {
 }
 
 private fun sizeText(b: Long) = if (b < 1024 * 1024) "%d KB".format(b / 1024) else "%.1f MB".format(b / (1024.0 * 1024.0))
+
+/** Debug: can this phone's output be switched from Siren (permission, what the system lists), and what the last switch did. */
+@Composable
+private fun OutputProbeRow(routes: com.oneuibook.siren.next.output.LocalRoutes) {
+    val ctx = LocalContext.current
+    routes.now.collectAsState().value
+    val state = when {
+        Build.VERSION.SDK_INT < 34 -> stringResource(R.string.output_probe_old)
+        routes.needsPermission -> stringResource(R.string.output_probe_permission)
+        !routes.switches -> stringResource(R.string.output_probe_blocked)
+        else -> stringResource(R.string.output_probe_ready, routes.now.value.routes.size)
+    }
+    val last = when (routes.lastMoved) {
+        null -> ""
+        true -> " · " + stringResource(R.string.output_probe_moved)
+        false -> " · " + stringResource(R.string.output_probe_failed)
+    }
+    GroupRow(stringResource(R.string.output_probe), BIcon.HEADPHONES, state + last, {
+        if (routes.needsPermission) runCatching {
+            (ctx as? Activity)?.requestPermissions(com.oneuibook.siren.next.output.SystemRoutes.PERMISSIONS, com.oneuibook.siren.next.output.LocalRoutes.REQUEST)
+        } else routes.read()
+    })
+}
