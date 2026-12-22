@@ -127,3 +127,4 @@
 173	3.8.3	6d384fd	2026-12-22T11:49:16Z	siren-3.8.3-b173-6d384fd.apk	3.8.3: progress: CI run 172 and the release dry run passed
 175	3.9.0	48891b1	2026-12-22T12:55:25Z	siren-3.9.0-b175-48891b1.apk	3.9.0: the typing list's page test sets the suggest feed's answer itself
 176	3.10.0	59cf5a6	2026-12-22T16:32:27Z	siren-3.10.0-b176-59cf5a6.apk	3.10.0: merge WebDAV and FTP music folders and saving their songs on the device (037n34 @ db65e06)
+177	3.11.0	6105351	2026-12-22T18:31:46Z	siren-3.11.0-b177-6105351.apk	3.11.0: version
