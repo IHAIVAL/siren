@@ -126,7 +126,7 @@ class AccountSwipeTest {
         f.sent.clear()
         down(pic.center); move(-16f - 8f); rest()
         val peek = shot("closed_1_peek")
-        assertTrue("the picture moved with the finger", m.accountSwipe.at > 0.05f && m.accountSwipe.at < 0.5f)
+        assertTrue("the picture moved with the finger", m.accountSwipe.at > 1.05f && m.accountSwipe.at < 1.5f)
         assertTrue("and is drawn moved", changed(still, peek, pic) > 100)
         assertEquals("nothing outside its circle's box moved", 0, changed(still, peek, Rect(0f, pic.top, pic.left - 6f, pic.bottom)))
         up(); Frames.run(400)
@@ -147,23 +147,27 @@ class AccountSwipeTest {
         // up and down: not a swipe, whatever its drift
         down(pic.center); move(-30f, 160f); up(); Frames.run(400)
         assertEquals(Source.SPOTIFY, m.source); assertFalse(m.accountOpen)
-        // two quick ones to the right and one more past the end; then two quick ones left, the second on the first's heels
-        repeat(3) { down(pic.center); move(60f, 0f, 4); up(); Frames.run(300) }
-        assertEquals("the first source is the end", Source.LOCAL, m.source)
+        // three quick ones to the right and one more past the end, every source as one (U4); then one back
+        repeat(4) { down(pic.center); move(60f, 0f, 4); up(); Frames.run(300) }
+        assertEquals("the first place is the end", BrowseMode.UNIFIED, m.mode)
+        shot("closed_4_unified")
+        down(pic.center); move(-60f, 0f, 4); up(); Frames.run(300)
+        assertEquals(BrowseMode.LOCAL, m.mode)
+        // two quick ones left, the second on the first's heels
         repeat(2) { down(pic.center); move(-60f, 0f, 4); up(); Frames.run(32) }
         assertEquals("not yet", Source.LOCAL, m.source)
         Frames.run(500)
         assertEquals("both count", Source.YTM, m.source)
         // the last one gives a little and comes back
-        down(pic.center); move(-80f); assertTrue("gives ${m.accountSwipe.at}", m.accountSwipe.at > 2f && m.accountSwipe.at <= 2.125f); up(); Frames.run(400)
-        assertEquals(Source.YTM, m.source); assertEquals(2f, m.accountSwipe.at, 0f)
+        down(pic.center); move(-80f); assertTrue("gives ${m.accountSwipe.at}", m.accountSwipe.at > 3f && m.accountSwipe.at <= 3.125f); up(); Frames.run(400)
+        assertEquals(Source.YTM, m.source); assertEquals(3f, m.accountSwipe.at, 0f)
         // the system takes the touch (Back at the edge): nothing is switched
         down(pic.center); move(60f); touch(MotionEvent.ACTION_CANCEL, at); Frames.run(400)
-        assertEquals(Source.YTM, m.source); assertEquals(2f, m.accountSwipe.at, 0f)
+        assertEquals(Source.YTM, m.source); assertEquals(3f, m.accountSwipe.at, 0f)
         // the page goes away with the finger down: the swipe ends, nothing hangs between two accounts
-        down(pic.center); move(20f); assertTrue(m.accountSwipe.at < 2f)
+        down(pic.center); move(20f); assertTrue(m.accountSwipe.at < 3f)
         m.open(Route.Settings("main")); Frames.run(1000); touch(MotionEvent.ACTION_CANCEL, at)
-        assertEquals(2f, m.accountSwipe.at, 0f); assertEquals(Source.YTM, m.source)
+        assertEquals(3f, m.accountSwipe.at, 0f); assertEquals(Source.YTM, m.source)
         m.back(); m.pickSource(Source.LOCAL); Frames.run(1000)
 
         // ---- the popup's card
@@ -199,15 +203,23 @@ class AccountSwipeTest {
         assertEquals(Source.SPOTIFY, m.source)
         assertTrue("the popup stays open", m.accountOpen)
         shot("open_2_done")
-        // the other way, and past the first
+        // the other way, to every source as one: a line for each, on one card
         down(card.center); move(70f); rest(); up(); Frames.run(400)
-        assertEquals(Source.LOCAL, m.source)
+        assertEquals(BrowseMode.LOCAL, m.mode)
+        down(card.center); move(70f); rest(); up(); Frames.run(400)
+        assertEquals(BrowseMode.UNIFIED, m.mode)
+        assertTrue("each source has its line: ${onCard()}", listOf(me, ytmIn, local).all { it in onCard() })
+        shot("open_3_unified")
+        // past the first
+        val stood = onCard().getValue(local)
         down(card.center); move(120f); rest()
-        val give = onCard().getValue(local) - card.center.x
+        val give = onCard().getValue(local) - stood
         assertTrue("the first gives a little ($give)", give > 5f && give <= card.width * 0.125f + 1f)
         up(); Frames.run(400)
-        assertEquals(Source.LOCAL, m.source)
-        assertEquals("back in the middle", card.center.x, onCard().getValue(local), 2f)
+        assertEquals(BrowseMode.UNIFIED, m.mode)
+        assertEquals("back where it stood", stood, onCard().getValue(local), 2f)
+        down(card.center); move(-70f); rest(); up(); Frames.run(400)
+        assertEquals(BrowseMode.LOCAL, m.mode)
         // the toggle still switches at once, also while a swipe is on its way
         down(card.center); move(-70f); rest(); up(); Frames.run(48)
         val toggle = card.top - 60f * d

@@ -2,6 +2,7 @@
 
 mod app;
 mod kept;
+mod library;
 mod lyrics;
 mod output_test;
 mod play;

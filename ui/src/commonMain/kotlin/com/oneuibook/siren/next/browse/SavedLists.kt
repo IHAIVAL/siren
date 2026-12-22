@@ -2,7 +2,7 @@ package com.oneuibook.siren.next.browse
 
 import com.oneuibook.siren.next.spotify.SpotifyApi
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
-import org.json.JSONObject
+import org.json.JSONArray
 
 /**
  * (API_MIN_PLAN C2) Whether an album is saved or an artist followed, read from the user's own kept lists (the library
@@ -19,21 +19,35 @@ object SavedLists {
 
     fun artistFollowed(s: SpotifyBrowse, id: String): Boolean = has(s, ARTISTS, "artists", null, id)
 
-    /** [id] among the items of the list at [first] and its next pages ([wrap]: the list is one object down; [inner]: each item holds the thing under this key). */
+    /** The whole list at [first] ([wrap] and [pages] as in [walk]). */
+    fun all(s: SpotifyBrowse, first: String, wrap: String? = null, pages: Int = PAGES): List<BrowseItem> {
+        val out = ArrayList<BrowseItem>()
+        walk(s, first, wrap, pages) { out += Items.of(it); true }
+        return out.distinctBy { it.uri }
+    }
+
+    /** [id] among the items of the list at [first] and its next pages ([inner]: each item holds the thing under this key). */
     private fun has(s: SpotifyBrowse, first: String, wrap: String?, inner: String?, id: String): Boolean {
+        var found = false
+        walk(s, first, wrap) { a ->
+            found = (0 until a.length()).any { i ->
+                val it = a.optJSONObject(i)
+                (if (inner != null) it?.optJSONObject(inner) else it)?.optString("id") == id
+            }
+            !found
+        }
+        return found
+    }
+
+    /** The pages of the list at [first], at most [pages], for as long as [page] says so ([wrap]: the list is one object down). */
+    private fun walk(s: SpotifyBrowse, first: String, wrap: String?, pages: Int = PAGES, page: (JSONArray) -> Boolean) {
         var path: String? = first
         var n = 0
-        while (path != null && n++ < PAGES) {
+        while (path != null && n++ < pages) {
             var o = s.get(path)
-            if (wrap != null) o = o.optJSONObject(wrap) ?: return false
-            val a = o.optJSONArray("items") ?: return false
-            for (i in 0 until a.length()) {
-                val it = a.optJSONObject(i) ?: continue
-                val x: JSONObject = if (inner != null) it.optJSONObject(inner) ?: continue else it
-                if (x.optString("id") == id) return true
-            }
+            if (wrap != null) o = o.optJSONObject(wrap) ?: return
+            if (!page(o.optJSONArray("items") ?: return)) return
             path = o.optString("next").takeIf { it.isNotEmpty() && it != "null" }?.removePrefix(SpotifyApi.API)
         }
-        return false
     }
 }

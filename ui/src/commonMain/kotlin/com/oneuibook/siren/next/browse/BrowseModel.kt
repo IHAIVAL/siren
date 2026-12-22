@@ -49,6 +49,11 @@ interface BrowseActions {
     fun sleepStatus(): String? = null
     /** A newer version is known: a dot on the update tile. */
     fun updateKnown(): Boolean = false
+    /**
+     * Songs of any source from the [index]-th, each played where it is, as the place [uri] named [title] (the unified
+     * library's likes); [shuffle]: the rest in a random order.
+     */
+    fun playSongs(songs: List<com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry>, index: Int, uri: String, title: String, shuffle: Boolean) {}
     /** A shared playlist ([com.oneuibook.siren.next.playlist.UnifiedPlaylists]) from its [index]-th song (PORT_PLAN 3.2). */
     fun playShared(id: String, index: Int, shuffle: Boolean) {}
     /** Sign-in for a source other than Spotify (N11, N12). */
@@ -120,6 +125,7 @@ class BrowseModel(
         io.execute { spotify.erase("/") }
         _profile.value = null
         liked.forget()
+        likesIn?.let { io.execute { it.spotifyOut() } }
         a.loggedOut()
         refresh++
     }
@@ -176,15 +182,41 @@ class BrowseModel(
     private val _profile = MutableStateFlow<Profile?>(null)
     val profile: StateFlow<Profile?> = _profile
 
-    /** The source chosen in the account popup's toggle; kept across starts. */
+    /** The source chosen in the account popup's toggle; kept across starts. While [unified], the one whose home shows. */
     var source by mutableStateOf(Source.ofPrefix(prefs.getString("source", "") ?: "") ?: Source.SPOTIFY)
         private set
 
+    /** Every source as one ([BrowseMode.UNIFIED]); off until it is picked, kept across starts. */
+    var unified by mutableStateOf(prefs.getBoolean(PREF_UNIFIED, false) && source != Source.LOCAL)
+        private set
+
+    val mode: BrowseMode get() = if (unified) BrowseMode.UNIFIED else BrowseMode.of(source)
+
+    fun pickMode(m: BrowseMode) {
+        val s = m.source
+        if (s != null) { pickSource(s); return }
+        if (source == Source.LOCAL) pickSource(nav.nextSource(Source.LOCAL))
+        unified = true
+        prefs.edit().putBoolean(PREF_UNIFIED, true).putBoolean(NavTabs.PREF_LAST_UNIFIED, true).apply()
+        takeYtmLikes()
+    }
+
     fun pickSource(s: Source) {
-        if (s == source) return
+        if (s == source && !unified) return
         source = s
-        prefs.edit().putString("source", s.prefix).apply()
-        if (s != Source.LOCAL) prefs.edit().putString(NavTabs.PREF_LAST_STREAM, s.prefix).apply()
+        unified = false
+        val e = prefs.edit().putString("source", s.prefix).putBoolean(PREF_UNIFIED, false)
+        if (s != Source.LOCAL) e.putString(NavTabs.PREF_LAST_STREAM, s.prefix).putBoolean(NavTabs.PREF_LAST_UNIFIED, false)
+        e.apply()
+    }
+
+    /** What brings in the likes given in the services' own apps; the app sets it. */
+    var likesIn: com.oneuibook.siren.next.playlist.LikesIn? = null
+
+    /** YouTube Music's likes come into the app's while [unified], about once a day; [shown]: the likes are on the screen. */
+    fun takeYtmLikes(shown: Boolean = false) {
+        val l = likesIn ?: return
+        if (unified && com.oneuibook.siren.next.ytm.YtmAuth.signedIn && l.ytmDue(shown)) io.execute { l.ytm() }
     }
 
     val nav = NavTabs(prefs)
@@ -231,7 +263,7 @@ class BrowseModel(
 
     /** A bottom-bar place tapped: its tab (again: back to its root), or the source switch. */
     fun go(kind: String) {
-        if (kind == NavTabs.SOURCE) { pickSource(nav.nextSource(source)); return }
+        if (kind == NavTabs.SOURCE) { pickMode(nav.nextMode(mode)); return }
         NavTabs.tabOf(kind)?.let { select(it) }
     }
 
@@ -248,8 +280,27 @@ class BrowseModel(
      */
     val sources = listOf(Source.LOCAL, Source.SPOTIFY, Source.YTM)
 
-    /** The account picture's swipe between [sources]; kept here because the page it is on changes with the source. */
-    val accountSwipe = AccountSwipe({ sources.size }, { sources.indexOf(source) }) { pickSource(sources[it]) }
+    /** The account popup's places: every source as one, then [sources]. */
+    val modes = BrowseMode.entries.filter { it != BrowseMode.UNIFIED || SharedPages.HERE }
+
+    /** The account picture's swipe between [modes]; kept here because the page it is on changes with the place. */
+    val accountSwipe = AccountSwipe({ modes.size }, { modes.indexOf(mode) }) { pickMode(modes[it]) }
+
+    /** What the unified library shows. */
+    val shown = UnifiedShown(this)
+
+    /** Copies a service's playlist into a new shared one of the same name and songs (its picture is the first song's, as any's); says how it went. */
+    fun bring(playlist: BrowseItem) {
+        val pls = playlists ?: return
+        menu.say(com.oneuibook.siren.next.R.string.upl_bringing)
+        io.execute {
+            runCatching {
+                val songs = UnifiedLibrary.songsOf(this, playlist)
+                val p = pls.create(playlist.title, null) ?: throw IllegalStateException("not made")
+                pls.addEntries(p.id, songs)
+            }.fold({ menu.say(com.oneuibook.siren.next.R.string.upl_brought, playlist.title) }, { menu.say(com.oneuibook.siren.next.R.string.upl_bring_failed) })
+        }
+    }
 
     var tab by mutableStateOf(Tab.HOME)
     /** Bumped by pull to refresh: the pages load again from Spotify. */
@@ -526,6 +577,7 @@ class BrowseModel(
     companion object {
         /** Title of the liked-songs page when opened from a tile (the page reads its own string). */
         const val LIKED_TITLE = ""
+        const val PREF_UNIFIED = "unified"
         /** How long the last pull's loading can hold off the next pull. */
         const val REFRESH_BUSY_MS = 20_000L
         /** A song heard this long goes to the front of "최근·많이 들은 곡" (R2). */

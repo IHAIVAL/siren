@@ -6,7 +6,10 @@ import com.oneuibook.siren.next.core.ffi.PlaylistDone
 import com.oneuibook.siren.next.core.ffi.PlaylistFile
 import com.oneuibook.siren.next.core.ffi.PlaylistHead
 import com.oneuibook.siren.next.core.ffi.PlaylistNews
+import com.oneuibook.siren.next.core.ffi.SeenLikes
+import com.oneuibook.siren.next.core.ffi.Service
 import com.oneuibook.siren.next.core.ffi.Song
+import com.oneuibook.siren.next.core.ffi.SongLinkFile
 import com.oneuibook.siren.next.core.ffi.WholePlaylist
 import com.oneuibook.siren.next.core.ffi.playlistEntryJson
 import com.oneuibook.siren.next.core.ffi.playlistEntryOf
@@ -364,6 +367,20 @@ class UnifiedPlaylists(
      */
     fun importLiked(es: List<Entry>): Int =
         edit { now -> importLiked(es.map { it.wire() }, now) }.count.toInt().also { if (it > 0) told(LIKED_ID) }
+
+    /**
+     * The likes given in a service's own app ([s], its list as it is now) come into the app's: all of them the first
+     * time, later those that are new since [seen]. They only come in, and nothing goes back to the service. How many came.
+     */
+    fun takeLikes(s: Service, seen: SeenLikes): Int =
+        edit { takeLikes(s, seen, it) }.count.toInt().also { if (it > 0) told(LIKED_ID) }
+
+    /**
+     * The songs of [id] with the same song of several sources in one: the places of each one's rows in
+     * [Playlist.tracks] ([links]: the songs known to be the same, or known not to be).
+     */
+    fun together(id: String, links: SongLinkFile?): List<List<Int>> =
+        synchronized(lock) { file().together(id.wire(), links) }.map { l -> l.map { it.toInt() } }
 
     fun addEntry(id: String, e: Entry?): Boolean = e != null && addEntries(id, listOf(e)) > 0
 

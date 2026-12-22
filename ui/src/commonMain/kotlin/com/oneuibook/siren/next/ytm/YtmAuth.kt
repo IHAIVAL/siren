@@ -63,6 +63,9 @@ object YtmAuth {
         _account.value = Account(name, photo)
     }
 
+    /** The app's part of a sign-out. */
+    @Volatile var onSignOut: (() -> Unit)? = null
+
     fun signOut() {
         val was = cookie != null
         prefs?.let { SecureVault.remove(it, KEY_COOKIE); it.edit().remove(PREF_NAME).remove(PREF_PHOTO).apply() }
@@ -72,6 +75,7 @@ object YtmAuth {
         if (was) prefs?.let { YtmFallback.signedOut(it) }
         // (the account's home and explore feeds kept for the next visit go with it)
         YtmKeep.clear()
+        onSignOut?.invoke()
     }
 
     /** The headers for [YtmCatalog]'s `auth`, null while signed out. */

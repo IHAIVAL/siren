@@ -19,6 +19,8 @@ import com.oneuibook.siren.next.local.PhoneLibrary
 import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.HttpResponse
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
+import com.oneuibook.siren.next.core.ffi.Usable
+import com.oneuibook.siren.next.playback.PlayOrder
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ui.Frames
 import com.oneuibook.siren.next.ytm.YtmAuth
@@ -88,8 +90,8 @@ class SearchAllPageTest {
         YtmAuth.init(f.prefs)
         assertTrue(YtmAuth.save("SAPISID=test; other=1"))
 
-        // (the app this test runs in is signed out of Spotify and says so; here all three can play)
-        SearchMerge.first = { null }
+        // (the app's own rule, with every source able to play: the test's app is not signed in to Spotify)
+        SearchMerge.first = { has -> PlayOrder.from(has, f.prefs, Usable(spotify = true, ytm = true, phone = true, elsewhere = false)) }
         val played = ArrayList<String>()
         m.pickSource(Source.SPOTIFY)
         m.search.pick(SearchScope.ALL)

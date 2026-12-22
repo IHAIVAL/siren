@@ -352,6 +352,17 @@ internal abstract class PlayActions(protected val app: SirenApp) : BrowseActions
         // (Siren 링크: a remote plays it on the device it is the remote of)
         if (app.link.remote.on) app.link.remote.playMixed(pl, index, shuffle) else app.mixed.play(pl, index, shuffle)
     }
+    override fun playSongs(songs: List<com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry>, index: Int, uri: String, title: String, shuffle: Boolean) {
+        picked()
+        if (!app.link.remote.on) {
+            app.mixed.play(songs, com.oneuibook.siren.next.state.PlayContext(com.oneuibook.siren.next.state.ContextKind.PLAYLIST, title, uri = uri), index, shuffle)
+            return
+        }
+        // (Siren 링크: the other device is told of a list both have, and the likes are one: from the same song there)
+        val likes = app.playlists.get(com.oneuibook.siren.next.playlist.UnifiedPlaylists.LIKED_ID) ?: return
+        val at = likes.tracks.indexOfFirst { it.uri == songs.getOrNull(index)?.uri }
+        if (at >= 0) app.link.remote.playMixed(likes, at, shuffle)
+    }
     override fun playLocal(ids: List<String>, index: Int, sourceKey: String?, sourceTitle: String?, shuffle: Boolean) {
         picked()
         val by = app.library.byId()

@@ -63,7 +63,7 @@ impl Row {
 }
 
 /// A song this close in length, by the same artist or of the same title, is the same song.
-const CLOSE_MS: u64 = 3_000;
+pub(crate) const CLOSE_MS: u64 = 3_000;
 
 /// At most this many album pages are opened for one song.
 const MAX_ALBUMS: usize = 3;
@@ -169,7 +169,6 @@ pub fn pick(w: &Want, found: &[Row]) -> Option<usize> {
         |y: &Read| (w.duration_ms > 0 && y.row.duration_ms > 0).then(|| w.duration_ms.abs_diff(y.row.duration_ms));
     let near = |y: &Read| gap(y).unwrap_or(0) <= LENGTH_SLACK_MS as u64;
     let close = |y: &Read| gap(y).is_some_and(|g| g <= CLOSE_MS);
-    let holds = |a: &String, b: &String| len(b) >= 3 && a.contains(b.as_str());
     let same_artist = |y: &Read| {
         artists
             .iter()
@@ -256,13 +255,18 @@ impl Read<'_> {
     }
 }
 
+/// An artist's name holds another's.
+pub(crate) fn holds(a: &str, b: &str) -> bool {
+    len(b) >= 3 && a.contains(b)
+}
+
 /// A title as its words, a space each side of every one: lowercase, whatever is not a letter or digit a gap.
-fn words(t: &str) -> String {
+pub(crate) fn words(t: &str) -> String {
     format!(" {} ", GAPS.replace_all(&t.to_lowercase(), " ").trim_matches(' '))
 }
 
 /// Written in Latin letters only (no kana, kanji or Hangul).
-fn latin(s: &str) -> bool {
+pub(crate) fn latin(s: &str) -> bool {
     !s.chars().any(|c| c > '\u{24f}' && is_letter_unit(c))
 }
 
@@ -278,7 +282,7 @@ pub fn other_version(want: &str, found: &str) -> bool {
 
 /// [t] with a space for each of its parts (in brackets, or after " - " up to the next part) that says only it is the
 /// song as released.
-fn without_as_released(t: &str) -> String {
+pub(crate) fn without_as_released(t: &str) -> String {
     const DASH: &str = " - ";
     let opens = |c: char| "(（[【".contains(c);
     let mut out = String::with_capacity(t.len());
@@ -338,7 +342,7 @@ pub fn lacks_version(want: &str, found: &str) -> bool {
 
 /// An artist line's names: each artist, and for "sana (sajou no hana)" both the name and the one in brackets (YouTube
 /// Music and Spotify each list such an artist under either).
-fn artist_names(a: &str) -> BTreeSet<String> {
+pub(crate) fn artist_names(a: &str) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
     for part in ARTISTS.split(a) {
         out.insert(norm(part));
@@ -354,7 +358,7 @@ fn artist_names(a: &str) -> BTreeSet<String> {
 }
 
 /// A text as letters and digits only (its brackets kept: 「夜に駆ける」).
-fn plain(t: &str) -> String {
+pub(crate) fn plain(t: &str) -> String {
     t.to_lowercase()
         .chars()
         .filter(|c| is_letter_or_digit_unit(*c))
