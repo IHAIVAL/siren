@@ -3,7 +3,7 @@
 <resources>
     <string name="pc_this">This PC</string>
     <string name="pc_default_output">Windows\' own output</string>
-    <string name="pc_output_note">Pick another output in Windows\' sound settings; Siren follows it.</string>
+    <string name="pc_output_note">Your own music plays there. Spotify plays where Windows does.</string>
     <string name="pc_not_yet">Not in the PC version yet</string>
     <string name="pc_update_note">PC test version %1$s. New ones are handed out by hand for now.</string>
     <string name="pc_no_output">There is nothing to play sound on.</string>

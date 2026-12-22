@@ -20,17 +20,32 @@ pub struct OutputStats {
     pub last_error: Option<String>,
 }
 
-/// The default output, open and playing, two channels. Closed when Kotlin destroys it. One thread at a time writes, clears,
+/// An output of this PC, to pick from.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct SoundPlace {
+    /// What to open it by; the same the next time the app runs.
+    pub id: String,
+    pub name: String,
+}
+
+/// What there is to play to now, as Windows names it. Asks every output: not on the window's thread.
+#[uniffi::export]
+pub fn sound_places() -> Vec<SoundPlace> {
+    os::places()
+}
+
+/// An output, open and playing, two channels. Closed when Kotlin destroys it. One thread at a time writes, clears,
 /// pauses and resumes.
 #[derive(uniffi::Object)]
 pub struct SoundOutput(os::Output);
 
 #[uniffi::export]
 impl SoundOutput {
-    /// `ahead_ms`: how much sound may wait in it.
+    /// `ahead_ms`: how much sound may wait in it. `place`: a [`SoundPlace`]'s id; none, or one that is not there now: the
+    /// one Windows plays to.
     #[uniffi::constructor]
-    pub fn open(sample_rate: u32, ahead_ms: u32) -> Result<Arc<Self>, DesktopError> {
-        os::Output::open(sample_rate, ahead_ms).map(|o| Arc::new(Self(o)))
+    pub fn open(sample_rate: u32, ahead_ms: u32, place: Option<String>) -> Result<Arc<Self>, DesktopError> {
+        os::Output::open(sample_rate, ahead_ms, place.as_deref()).map(|o| Arc::new(Self(o)))
     }
 
     /// Hands over `frames` frames of two 32-bit floats each, in the memory at `address`; how many were taken (the rest did
@@ -73,7 +88,7 @@ impl SoundOutput {
 
 #[cfg(windows)]
 mod os {
-    use super::OutputStats;
+    use super::{OutputStats, SoundPlace};
     use crate::DesktopError;
     use crate::feed::{CHANNELS, Feed};
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
@@ -106,11 +121,27 @@ mod os {
         }
     }
 
+    pub fn places() -> Vec<SoundPlace> {
+        let Ok(all) = cpal::default_host().output_devices() else {
+            return Vec::new();
+        };
+        all.filter_map(|d| {
+            Some(SoundPlace {
+                id: d.id().ok()?.to_string(),
+                name: d.description().ok()?.name().to_owned(),
+            })
+        })
+        .collect()
+    }
+
     impl Output {
-        pub fn open(sample_rate: u32, ahead_ms: u32) -> Result<Self, DesktopError> {
+        pub fn open(sample_rate: u32, ahead_ms: u32, place: Option<&str>) -> Result<Self, DesktopError> {
             let opened = Instant::now();
-            let device = cpal::default_host()
-                .default_output_device()
+            let host = cpal::default_host();
+            let device = place
+                .and_then(|p| p.parse().ok())
+                .and_then(|id| host.device_by_id(&id))
+                .or_else(|| host.default_output_device())
                 .ok_or_else(|| DesktopError::Missing {
                     reason: "no sound output".to_owned(),
                 })?;
@@ -209,14 +240,18 @@ mod os {
 
 #[cfg(not(windows))]
 mod os {
-    use super::OutputStats;
+    use super::{OutputStats, SoundPlace};
     use crate::DesktopError;
+
+    pub fn places() -> Vec<SoundPlace> {
+        Vec::new()
+    }
 
     /// Never made: [`Output::open`] always fails here.
     pub enum Output {}
 
     impl Output {
-        pub fn open(_: u32, _: u32) -> Result<Self, DesktopError> {
+        pub fn open(_: u32, _: u32, _: Option<&str>) -> Result<Self, DesktopError> {
             Err(DesktopError::Missing {
                 reason: "Windows only".to_owned(),
             })

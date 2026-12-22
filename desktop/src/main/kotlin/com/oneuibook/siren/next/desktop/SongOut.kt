@@ -33,7 +33,7 @@ interface PcOutput : AutoCloseable {
  * the songs' own rate and is opened again when it changes or when Windows plays elsewhere (a headset came); it stands still
  * while nothing plays.
  */
-class SongOut(private val open: (rate: Int, aheadMs: Int) -> PcOutput = ::WindowsOutput) : AutoCloseable {
+class SongOut(private val open: (rate: Int, aheadMs: Int, place: String?) -> PcOutput = ::WindowsOutput) : AutoCloseable {
     val engine: SoundEngine = SoundEngine(FIRST_RATE.toUInt())
 
     private val lock = Object()
@@ -43,6 +43,8 @@ class SongOut(private val open: (rate: Int, aheadMs: Int) -> PcOutput = ::Window
     private var rate = FIRST_RATE
     /** The output is to run; false: it stands still, and [heldFor] says for which song's pause (null: nothing was left to play). */
     private var running = false
+    /** The output the user picked; null: the one Windows plays to. */
+    private var place: String? = null
     private var heldFor: SoundVoice? = null
     private var closed = false
     /** The engine's frame that is the output's first, and the frames it took. */
@@ -95,6 +97,16 @@ class SongOut(private val open: (rate: Int, aheadMs: Int) -> PcOutput = ::Window
     /** [voice] went elsewhere or was let go: what the output, standing still, holds of it is not played any more. */
     fun moved(voice: SoundVoice): Unit = synchronized(lock) { if (heldFor === voice) { forget(); heldFor = null } }
 
+    /** The songs sound at [to] (a SoundPlace's id; null: where Windows plays) from here on, also the one playing. */
+    fun goTo(to: String?): Unit = synchronized(lock) {
+        if (to == place) return
+        place = to
+        if (out == null) return
+        letGo()
+        skip()
+        lock.notifyAll()
+    }
+
     /** How many of the engine's frames were heard. */
     fun heard(): ULong = synchronized(lock) { heardNow() }.toULong()
 
@@ -136,7 +148,7 @@ class SongOut(private val open: (rate: Int, aheadMs: Int) -> PcOutput = ::Window
         }
         // (the first song's own rate: no output is opened only to be opened again)
         if (out == null) rate = engine.fill(address.toULong(), 0u).rate.toInt()
-        val o = out ?: open(rate, AHEAD_MS).also { out = it; failed = 0; names += it.name; start() }
+        val o = out ?: open(rate, AHEAD_MS, place).also { out = it; failed = 0; names += it.name; start() }
         while (true) {
             if (!block.hasRemaining()) {
                 val f = engine.fill(address.toULong(), (rate / 1000 * BLOCK_MS).toUInt())
@@ -222,9 +234,9 @@ class SongOut(private val open: (rate: Int, aheadMs: Int) -> PcOutput = ::Window
     }
 }
 
-/** What Windows plays to now, through desktop/native's cpal. */
-class WindowsOutput(rate: Int, aheadMs: Int) : PcOutput {
-    private val out = SoundOutput.open(rate.toUInt(), aheadMs.toUInt())
+/** An output of Windows', through desktop/native's cpal; [place] gone or null: the one it plays to now. */
+class WindowsOutput(rate: Int, aheadMs: Int, place: String?) : PcOutput {
+    private val out = SoundOutput.open(rate.toUInt(), aheadMs.toUInt(), place)
     override val name: String = out.stats().device
     override fun write(address: ULong, frames: Int): Int = out.write(address, frames.toUInt()).toInt()
     override fun heard(): Long = out.heard().toLong()

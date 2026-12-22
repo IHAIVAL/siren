@@ -43,6 +43,7 @@ import com.oneuibook.siren.next.browse.PageHead
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.SplitMove
 import com.oneuibook.siren.next.browse.Win
+import com.oneuibook.siren.next.desktop.ffi.soundPlaces
 import com.oneuibook.siren.next.layout.Layout
 import com.oneuibook.siren.next.layout.WindowKind
 import com.oneuibook.siren.next.layout.WindowSpec
@@ -218,8 +219,19 @@ private class PcMenus(private val app: PcApp, private val host: MenuHost, privat
             heading = str(R.string.pc_this), anchor = host.anchor("quality"))
     }
 
-    fun output() = host.pop(listOf(MenuEntry(str(R.string.pc_this), glyph = Glyph.DEVICE_PC, checked = true, checkable = true), MenuEntry(str(R.string.pc_output_note))),
-        anchor = host.anchor("device"))
+    /** Where the user's own songs sound; Spotify's page always plays where Windows does. */
+    fun output() {
+        val anchor = host.anchor("device")
+        app.io.execute {
+            val places = soundPlaces()
+            app.main.post {
+                val at = app.place?.takeIf { p -> places.any { it.id == p } }
+                host.pop(listOf(MenuEntry(str(R.string.pc_default_output), glyph = Glyph.DEVICE_PC, checked = at == null, checkable = true) { app.goTo(null) }) +
+                    places.map { p -> MenuEntry(p.name, glyph = Glyph.DEVICE_PC, checked = at == p.id, checkable = true) { app.goTo(p.id) } } +
+                    MenuEntry(str(R.string.pc_output_note)), heading = str(R.string.pc_this), anchor = anchor)
+            }
+        }
+    }
 
     /** ＋: the song is liked on Spotify, or not any more; a file has no list to go to yet. */
     fun plus() {

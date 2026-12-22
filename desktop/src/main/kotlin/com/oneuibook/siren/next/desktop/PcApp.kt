@@ -86,6 +86,9 @@ class PcApp(val dir: File) : SirenApp(File(dir, "app")), AutoCloseable {
     val settings = PcSettings(File(dir, "settings"))
     val layout = PcLayout(prefs)
     val out = SongOut()
+    /** The output picked for the user's own songs ([SongOut.goTo]). */
+    var place: String? = settings["output"]?.ifEmpty { null }
+        private set
     val files = PcPlayer(out)
     val folders: PcLibrary
     val auth: SpotifyAuth
@@ -127,7 +130,14 @@ class PcApp(val dir: File) : SirenApp(File(dir, "app")), AutoCloseable {
         follow()
     }
 
+    fun goTo(p: String?) {
+        place = p
+        settings["output"] = p.orEmpty()
+        out.goTo(p)
+    }
+
     fun start() {
+        out.goTo(place)
         folders.load()
         thread(name = "siren-start", isDaemon = true) { spotify.start(File(dir, "web")) }
     }

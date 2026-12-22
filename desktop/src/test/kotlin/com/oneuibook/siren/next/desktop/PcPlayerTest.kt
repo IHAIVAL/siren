@@ -60,9 +60,9 @@ class PcPlayerTest {
 
     @Before fun open() {
         Libraries.find()
-        out = SongOut { rate, ahead ->
+        out = SongOut { rate, ahead, place ->
             if (none) throw DesktopException.Missing("none")
-            FakeOutput("out ${outputs.size + 1}", rate, ahead).also { outputs += it }
+            FakeOutput(place ?: "out ${outputs.size + 1}", rate, ahead).also { outputs += it }
         }
         player = PcPlayer(out)
     }
@@ -155,6 +155,22 @@ class PcPlayerTest {
         waitFor("the new output") { outputs.size > n && outputs.last().sounded.size > 4410 }
         assertTrue("${player.positionMs()} after $at", player.positionMs() - at in 50..700)
         assertTrue("opened again 1" in out.report())
+    }
+
+    @Test fun `the song goes on at the output the user picks, also one picked while it stands still`() {
+        player.play(listOf(song(0.5f, 5000)), 0)
+        waitFor("sound") { player.positionMs() > 200 }
+        val at = player.positionMs()
+        out.goTo("headset")
+        waitFor("the headset") { outputs.last().name == "headset" && outputs.last().sounded.size > 4410 }
+        assertTrue("${player.positionMs()} after $at", player.positionMs() - at in 50..700)
+        player.toggle()
+        val stood = player.positionMs()
+        out.goTo("speaker")
+        player.toggle()
+        waitFor("the speaker") { outputs.last().name == "speaker" && outputs.last().sounded.size > 4410 }
+        assertTrue("${player.positionMs()} after $stood", player.positionMs() - stood in 50..700)
+        assertTrue(outputs.dropLast(1).all { it.closed })
     }
 
     @Test fun `without an output the song waits and says so`() {

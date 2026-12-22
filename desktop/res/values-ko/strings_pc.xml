@@ -3,7 +3,7 @@
 <resources>
     <string name="pc_this">이 PC</string>
     <string name="pc_default_output">Windows 기본 출력</string>
-    <string name="pc_output_note">다른 출력은 Windows 소리 설정에서 고르면 Siren이 따라가요.</string>
+    <string name="pc_output_note">내 음악 파일만 고른 곳에서 나와요. Spotify는 Windows 기본 출력에서 나와요.</string>
     <string name="pc_not_yet">PC판에는 아직 없는 기능이에요</string>
     <string name="pc_update_note">PC 테스트판 %1$s이에요. 새 버전은 아직 직접 받아야 해요.</string>
     <string name="pc_no_output">소리를 낼 장치가 없어요.</string>

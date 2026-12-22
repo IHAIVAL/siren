@@ -3,7 +3,7 @@
 <resources>
     <string name="pc_this">このPC</string>
     <string name="pc_default_output">Windowsの既定の出力</string>
-    <string name="pc_output_note">ほかの出力はWindowsのサウンド設定で選ぶとSirenが追従します。</string>
+    <string name="pc_output_note">自分の音楽ファイルだけが選んだ出力で鳴ります。SpotifyはWindowsの既定の出力で鳴ります。</string>
     <string name="pc_not_yet">PC版にはまだない機能です</string>
     <string name="pc_update_note">PCテスト版 %1$sです。新しい版は今のところ手動で受け取ります。</string>
     <string name="pc_no_output">音を出す装置がありません。</string>
