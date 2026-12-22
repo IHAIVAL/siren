@@ -33,7 +33,9 @@
     <string name="pc_layout">Window layout</string>
     <string name="pc_layout_1">Bar below</string>
     <string name="pc_layout_2">Row above + library</string>
-    <string name="pc_layout_note">On a narrow window both look like the phone's screens.</string>
+    <string name="pc_layout_3">Row below + panel</string>
+    <string name="pc_layout_note">On a narrow window all three look like the phone\'s screens.</string>
+    <string name="pc_song_info">Song info</string>
     <string name="pc_library_narrow">Covers only</string>
     <string name="pc_library_widen">Show names</string>
     <!-- in place of the phone's -->

@@ -75,6 +75,7 @@ class PcPlay(
             if (owner == Owner.SPOTIFY) spotify.pause()
         }
         owner = o
+        sound()
     }
 
     private fun track(id: String): Track? = library.song("local:net.$id")?.track()
@@ -134,6 +135,8 @@ class PcPlay(
             if (state.paused) return
             take(Owner.SPOTIFY)
         }
+        // (its player starts at its full level)
+        if (volume < 1f && store.value.track?.id != track.id) sound()
         val now = clock()
         if (now < seekUntil && abs(state.positionMs - seekTo) > NEAR_MS) return
         val snap = SpotifyMapping.fromSdk(state, "", "")
@@ -203,7 +206,15 @@ class PcPlay(
     }
 
     /** The sleep timer's way out. */
-    fun level(k: Float) = if (owner == Owner.SPOTIFY) spotify.level(k) else files.level(k)
+    fun level(k: Float) { fade = k; sound() }
+    private var fade = 1f
+
+    /** How loud the user has it, 0–1: Siren's own sound, not Windows'. */
+    var volume = 1f
+        set(v) { field = v.coerceIn(0f, 1f); sound() }
+
+    // (a file's samples are multiplied by it, and half as loud to the ear is about a quarter of them; Spotify's player has its own way)
+    private fun sound() = if (owner == Owner.SPOTIFY) spotify.level(fade * volume) else files.level(fade * volume * volume)
 
     /** Spotify was signed out: its song goes from the player. */
     fun forgetSpotify() {

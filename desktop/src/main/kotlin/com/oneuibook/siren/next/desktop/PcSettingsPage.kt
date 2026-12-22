@@ -275,7 +275,7 @@ private fun Appearance(app: PcApp) {
     val key by m.app.accentKey.collectAsState()
     Group(stringResource(R.string.pc_layout)) {
         FlowRow(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(R.string.pc_layout_1, R.string.pc_layout_2).forEachIndexed { i, name -> LayoutTile(i + 1, stringResource(name), app.layout.kind == i + 1) { app.layout.choose(i + 1) } }
+            listOf(R.string.pc_layout_1, R.string.pc_layout_2, R.string.pc_layout_3).forEachIndexed { i, name -> LayoutTile(i + 1, stringResource(name), app.layout.kind == i + 1) { app.layout.choose(i + 1) } }
         }
     }
     Caption(stringResource(R.string.pc_layout_note))

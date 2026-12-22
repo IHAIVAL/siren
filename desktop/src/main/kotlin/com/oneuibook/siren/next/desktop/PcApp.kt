@@ -124,6 +124,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
         spotify = SpotifyPc(io, account)
         player = PcPlay(store, files, spotify, folders, io, ::qualityOf, ahead = { id, l -> upNext.fromPlayer(id, l) }, failed = ::failed)
         play = player
+        player.volume = prefs.getFloat("pc_volume", 1f)
         upNext()
         sleep = SleepTimer(store, { play.toggle() }, player::level, main)
         sleep.onHoldNext = { files.heldChanged() }
