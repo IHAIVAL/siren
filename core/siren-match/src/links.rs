@@ -134,6 +134,11 @@ impl Links {
         found.find(|f| f.1 == Sure::Isrc).or(first).map(|f| f.0)
     }
 
+    /// Every pair, the one found last at the end.
+    pub fn pairs(&self) -> &[Pair] {
+        &self.pairs
+    }
+
     pub fn len(&self) -> usize {
         self.pairs.len()
     }
