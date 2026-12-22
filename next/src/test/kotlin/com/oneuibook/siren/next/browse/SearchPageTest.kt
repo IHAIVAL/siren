@@ -95,18 +95,21 @@ class SearchPageTest {
             settle()
         }
         settle()
-        val failed = f.ctx.getString(R.string.load_failed)
+        val failed = f.ctx.getString(R.string.search_source_failed, "Spotify")
+        /** Another place to look, from the chip's menu. */
+        fun look(at: Int, to: Int) { tap(f.ctx.getString(at)); tap(f.ctx.getString(to)) }
+        fun marks() = nodes().flatMap { it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }
         assertTrue("this device's songs found: ${texts()}", "踊り子" in texts() && "東京フラッシュ" in texts())
         assertFalse("not the songs that don't match", "Solo" in texts())
-        assertTrue("Spotify says it failed in its place: ${texts()}", texts().any { it.startsWith(failed) })
-        assertTrue("each source's label", f.ctx.getString(R.string.source_local) in texts())
+        assertTrue("Spotify says it failed, under the others' rows: ${texts()}", texts().indexOfFirst { it.startsWith(failed) } > texts().indexOf("東京フラッシュ"))
+        assertTrue("each row wears its source's mark: ${marks()}", f.ctx.getString(R.string.source_local) in marks())
         // (a device song plays as a device song: its own source)
         tap("東京フラッシュ")
         assertEquals(listOf("local:2"), played)
 
         // Spotify answers now; Spotify alone: its song, no device songs (the browse source stays as it was)
         f.ok(SearchState.PATH + SpotifyBrowse.enc("Vaundy"), JSONObject().put("tracks", JSONObject().put("items", JSONArray().put(Fixtures.track("t1", "怪獣の花唄", "Vaundy")))).toString())
-        tap(f.ctx.getString(R.string.nav_source_spotify))
+        look(R.string.search_all, R.string.nav_source_spotify)
         assertEquals(SearchScope.SPOTIFY, m.search.picked)
         assertEquals(Source.SPOTIFY, m.source)
         assertTrue("Spotify's song: ${texts()}", "怪獣の花唄" in texts())
@@ -115,7 +118,7 @@ class SearchPageTest {
         assertEquals("a Spotify song plays with Spotify", "spotify:track:t1", played.last())
 
         // the device alone, while the browse source is Spotify
-        tap(f.ctx.getString(R.string.nav_source_local))
+        look(R.string.nav_source_spotify, R.string.source_local)
         assertTrue("踊り子" in texts())
         assertFalse("怪獣の花唄" in texts())
         assertEquals(Source.SPOTIFY, m.source)

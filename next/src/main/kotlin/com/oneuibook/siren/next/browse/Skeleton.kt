@@ -142,6 +142,34 @@ object Skeleton {
         }
     }
 
+    /** The search page's top result while typing, as its larger row lays it. */
+    @Composable
+    fun TopRow() = Sweep {
+        Row(Modifier.fillMaxWidth().testTag(TAG).padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(RowArt.BIG).bone(CircleShape))
+            Column(Modifier.weight(1f).padding(start = 15.dp, end = 6.dp)) {
+                Line(RowArt.title(true), Modifier.fillMaxWidth(SUB[0]))
+                Line(Type.rowSub, Modifier.padding(top = 3.5.dp).fillMaxWidth(SUB[4]))
+            }
+        }
+    }
+
+    /** The search page's top result card, as [SearchParts.TopCard] lays it. */
+    @Composable
+    fun TopCard(modifier: Modifier) = Sweep {
+        val look = LocalLook.current
+        Column(modifier.testTag(TAG).background(look.card, RoundedCornerShape(26.dp)).padding(18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(96.dp).bone(CircleShape))
+                Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                    Line(TextStyle(fontSize = 27.sp), Modifier.fillMaxWidth(TITLE[0]))
+                    Line(Type.rowSub, Modifier.padding(top = 6.dp).fillMaxWidth(SUB[1]))
+                }
+            }
+            Box(Modifier.padding(top = 16.dp).fillMaxWidth().height(46.dp).bone(SquircleShape))
+        }
+    }
+
     @Composable
     private fun TrackRowBone(i: Int, numbered: Boolean) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {

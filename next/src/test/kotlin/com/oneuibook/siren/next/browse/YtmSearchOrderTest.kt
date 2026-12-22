@@ -4,7 +4,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -32,10 +32,11 @@ import org.robolectric.shadows.ShadowLooper
  * b106, user 12-13 with a signed-in phone's search page ("검색하면 나오는구만", and since b105 "유튜브 뮤직 검색에 곡은
  * 안나오고 앨범, 아티스트, 플리만 나옴"): YouTube Music had answered with twenty songs (self test 15:50) and the page drew
  * them under the artists', albums' and playlists' rails, off a phone's first screen. The songs come first, as Spotify's
- * results do; a signed-out answer without one song says where to sign in.
+ * results do; a signed-out answer without one song says where to sign in. (Search redesign S2: on the one search page,
+ * under the top result's card; the window is tall enough for the whole page to be made.)
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w411dp-h891dp-mdpi")
+@Config(sdk = [35], qualifiers = "w411dp-h2400dp-mdpi")
 class YtmSearchOrderTest {
     private val actions = object : BrowseActions {
         override fun playContext(contextUri: String, offsetUri: String?, fallbackUris: List<String>, fallbackIndex: Int) {}
@@ -53,39 +54,42 @@ class YtmSearchOrderTest {
     private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
 
     /** The page's texts with where each is drawn, top first. */
-    private fun page(q: String, answer: YtmSearch, tabs: Boolean = false, max: Int = 30, tags: MutableList<Pair<String, Float>>? = null,
-                     pick: SongPick? = null): List<Pair<String, Float>> {
+    private fun page(q: String, answer: YtmSearch, tags: MutableList<Pair<String, Float>>? = null, pick: SongPick? = null, kind: SearchKind? = null,
+                     until: (List<Pair<String, Float>>) -> Boolean): List<Pair<String, Float>> {
         val f = Fixtures("ytm_search_order_$q")
         // (signed out, and the kept answers are a signed-out search's: another test's sign-in does not empty them)
         com.oneuibook.siren.next.ytm.YtmAuth.signOut()
         keptSignedIn = false
-        ytmTab.value = YtmTab.ALL
         SearchPeek.ytm.put(q, answer)
-        val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        f.model.search.pick(SearchScope.YTM)
+        f.model.search.submit(q)
+        f.model.search.kind = kind
+        com.oneuibook.siren.next.ui.Frames.pace()
+        val shown = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        val act = shown.get()
         act.setContent {
-            CompositionLocalProvider(LocalLook provides Look(dark = false), LocalSongPick provides pick) {
-                Column(Modifier.width(411.dp).verticalScroll(rememberScrollState())) { YtmSearchResults(f.model, actions, q, max, tabs) }
-            }
+            CompositionLocalProvider(LocalLook provides Look(dark = false), LocalSongPick provides pick) { SearchPage(f.model, actions, PaddingValues()) }
         }
         var texts = emptyList<Pair<String, Float>>()
-        // (the page reads its answer off the main thread, then draws)
-        for (i in 0 until 40) {
-            ShadowLooper.idleMainLooper()
-            val r = root(act.window.decorView)!!
-            r.measureAndLayoutForTest()
-            texts = all(r.semanticsOwner.unmergedRootSemanticsNode).flatMap { n ->
-                n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text to n.positionInRoot.y }
+        try {
+            // (the page reads its answer off the main thread, then draws; the list makes its rows as the window is drawn)
+            for (i in 0 until 80) {
+                com.oneuibook.siren.next.ui.Frames.run(64)
+                val r = root(act.window.decorView)!!
+                r.measureAndLayoutForTest()
+                val nodes = all(r.semanticsOwner.unmergedRootSemanticsNode)
+                texts = nodes.flatMap { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text to n.positionInRoot.y } }
+                tags?.let { t -> t.clear(); t += nodes.mapNotNull { n -> n.config.getOrNull(SemanticsProperties.TestTag)?.let { it to n.positionInRoot.y } } }
+                if (until(texts)) break
+                Thread.sleep(30)
             }
-            tags?.let { t ->
-                t.clear()
-                t += all(r.semanticsOwner.unmergedRootSemanticsNode).mapNotNull { n -> n.config.getOrNull(SemanticsProperties.TestTag)?.let { it to n.positionInRoot.y } }
-            }
-            // (the albums' rail's heading: the whole answer is drawn; with the kinds' picker "앨범" is a tab's name too)
-            if (texts.count { it.first == f.ctx.getString(R.string.albums) } > (if (tabs) 1 else 0)) break
-            Thread.sleep(50)
-        }
+        } finally { shown.pause().stop().destroy(); ShadowLooper.idleMainLooper(16, java.util.concurrent.TimeUnit.MILLISECONDS) }
         return texts.sortedBy { it.second }
     }
+
+    private fun List<Pair<String, Float>>.y(s: String) = firstOrNull { it.first == s }?.second ?: error("'$s' is not on the page: ${map { it.first }.take(40)}")
+    /** A shelf's heading (its name is a chip's too, at the top). */
+    private fun List<Pair<String, Float>>.head(s: String) = filter { it.first == s }.maxOf { it.second }
 
     private fun song(i: Int) = YtmItem(YtmKind.SONG, "ordervid$i", "Order Song $i", "Coda • BLOODY STREAM • 4:22", "Coda", durationMs = 262_000)
     private val rails = YtmSearch(
@@ -95,22 +99,25 @@ class YtmSearchOrderTest {
 
     @Test fun theSongsComeBeforeTheRails() {
         val ctx = org.robolectric.RuntimeEnvironment.getApplication()
-        val texts = page("order with songs", rails.copy(songs = (1..20).map(::song)))
-        fun y(s: String) = texts.firstOrNull { it.first == s }?.second ?: error("'$s' is not on the page: ${texts.map { it.first }.take(30)}")
-        assertTrue("the songs' heading is above the artists'", y(ctx.getString(R.string.songs)) < y(ctx.getString(R.string.artists)))
-        assertTrue("the first song is above the albums' rail", y("Order Song 1") < y(ctx.getString(R.string.albums)))
-        assertTrue("every song is above the rails", y("Order Song 20") < y(ctx.getString(R.string.artists)))
-        assertTrue("the rails are still there, after", y(ctx.getString(R.string.playlists)) > y("Order Song 20"))
-        assertTrue("the first song is on a phone's first screen", y("Order Song 1") < 400f)
+        val rail = "JoJo's Bizarre Adventure"
+        val texts = page("order with songs", rails.copy(songs = (1..20).map(::song))) { t -> t.any { it.first == rail } }
+        assertTrue("nothing is named as the term: the first song is the top result", texts.y(ctx.getString(R.string.search_top)) < texts.y("Order Song 1"))
+        assertTrue("four more under its card", (2..5).all { texts.y("Order Song 1") < texts.y("Order Song $it") })
+        assertEquals("and no fifth", 0, texts.count { it.first == "Order Song 6" })
+        val more = texts.y(ctx.getString(R.string.search_all_songs))
+        assertTrue("then the line to all of them", texts.y("Order Song 5") < more)
+        assertTrue("the shelves after: albums, artists, playlists", more < texts.head(ctx.getString(R.string.albums)) &&
+            texts.head(ctx.getString(R.string.albums)) < texts.head(ctx.getString(R.string.artists)) && texts.head(ctx.getString(R.string.artists)) < texts.head(ctx.getString(R.string.playlists)))
+        assertTrue("the first song is on a phone's first screen", texts.y("Order Song 1") < 400f)
     }
 
     @Test fun aSignedOutAnswerWithoutSongsSaysWhereToSignIn() {
         val ctx = org.robolectric.RuntimeEnvironment.getApplication()
         // (no album's page is read here: the albums' songs memo is the page's own, so the answer has no album)
-        val texts = page("order without songs", rails.copy(albums = emptyList()))
+        val texts = page("order without songs", rails.copy(albums = emptyList())) { t -> t.any { it.first == ctx.getString(R.string.ytm_search_sign_in) } }
         assertEquals(1, texts.count { it.first == ctx.getString(R.string.ytm_search_sign_in) })
-        assertEquals("no songs' heading over nothing", 0, texts.count { it.first == ctx.getString(R.string.songs) })
-        assertTrue(texts.any { it.first == ctx.getString(R.string.artists) })
+        assertEquals("no line to all the songs over nothing", 0, texts.count { it.first == ctx.getString(R.string.search_all_songs) })
+        assertTrue("the artist's shelf", texts.any { it.first == "JoJo's Bizarre Adventure" })
     }
 
     /**
@@ -144,84 +151,48 @@ class YtmSearchOrderTest {
         assertEquals("an empty line falls back to the name", "Vaundy", ytmVideoLine("3:49", "Vaundy"))
     }
 
+    private val whole = rails.copy(songs = kaiju.filter { it.kind == YtmKind.SONG }, videos = kaiju.filter { it.kind == YtmKind.VIDEO })
+
     @Test fun thePageListsSongsThenVideosInTheirOwnRowsThenTheRails() {
         val ctx = org.robolectric.RuntimeEnvironment.getApplication()
         val tags = mutableListOf<Pair<String, Float>>()
-        val texts = page("kaiju all", rails.copy(songs = kaiju.filter { it.kind == YtmKind.SONG }, videos = kaiju.filter { it.kind == YtmKind.VIDEO }), tabs = true, max = Int.MAX_VALUE, tags = tags)
-        fun y(s: String) = texts.firstOrNull { it.first == s }?.second ?: error("'$s' is not on the page: ${texts.map { it.first }.take(40)}")
-        assertEquals("the kinds' picker is there", 1, tags.count { it.first == TAG_YTM_TABS })
-        assertTrue("the picker is above the songs", tags.first { it.first == TAG_YTM_TABS }.second < y("常熱"))
-        val songsAt = texts.filter { it.first == ctx.getString(R.string.songs) }.maxOf { it.second }
-        val videosAt = texts.filter { it.first == ctx.getString(R.string.ytm_videos) }.maxOf { it.second }
-        assertTrue("songs' heading, then the songs", songsAt < y("常熱") && y("常熱") < y("怪獣の花唄"))
-        assertTrue("the videos come after the songs, under their own heading", y("怪獣の花唄") < videosAt && videosAt < y("怪獣の花唄 - Kaiju no Hanauta"))
-        assertTrue("the artist's own video before a fan's upload", y("怪獣の花唄 - Kaiju no Hanauta") < y("(ライブ 歌詞付き) 怪獣の花唄／Vaundy"))
-        assertEquals("each video in a video's row", 4, tags.count { it.first == TAG_YTM_VIDEO })
+        val texts = page("kaiju all", whole, tags) { t -> t.any { it.first == "JoJo's Bizarre Adventure" } }
+        assertTrue("the kinds' chips are at the top, the videos' among them", texts.y(ctx.getString(R.string.ytm_videos)) < texts.y("常熱"))
+        val videosAt = texts.head(ctx.getString(R.string.ytm_videos))
+        assertTrue("the top song, then the next", texts.y("常熱") < texts.y("怪獣の花唄"))
+        assertTrue("the videos come after the songs, under their own heading", texts.y("怪獣の花唄") < videosAt && videosAt < texts.y("怪獣の花唄 - Kaiju no Hanauta"))
+        assertTrue("the artist's own video before a fan's upload", texts.y("怪獣の花唄 - Kaiju no Hanauta") < texts.y("(ライブ 歌詞付き) 怪獣の花唄／Vaundy"))
+        assertEquals("three videos at most, each in a video's row", 3, tags.count { it.first == TAG_YTM_VIDEO })
+        assertTrue("then the line to all of them", texts.y("(ライブ 歌詞付き) 怪獣の花唄／Vaundy") < texts.y(ctx.getString(R.string.search_all_videos)))
         assertTrue("a video's line names the uploader without the kind word", texts.any { it.first == "ひとり時間 • 조회수 45만회" })
         assertTrue("and its length stands by itself", texts.any { it.first == "3:58" })
-        assertTrue("the rails come after the videos", y("JoJo's Bizarre Adventure") > y("(ライブ 歌詞付き) 怪獣の花唄／Vaundy"))
-    }
-
-    @Test fun amongOtherSourcesThereIsNoPickerAndOnlyAFewOfEach() {
-        val tags = mutableListOf<Pair<String, Float>>()
-        val texts = page("kaiju few", rails.copy(songs = (1..9).map(::song) + kaiju.filter { it.kind == YtmKind.SONG }, videos = kaiju.filter { it.kind == YtmKind.VIDEO }), tabs = false, max = 5, tags = tags)
-        assertEquals(0, tags.count { it.first == TAG_YTM_TABS })
-        assertEquals("the search page's five", 5, texts.count { it.first.startsWith("Order Song ") })
-        assertEquals("three videos at most", 3, tags.count { it.first == TAG_YTM_VIDEO })
+        assertTrue("the rails come after the videos", texts.y("JoJo's Bizarre Adventure") > texts.y("(ライブ 歌詞付き) 怪獣の花唄／Vaundy"))
     }
 
     /**
      * Songs picked for a shared playlist (user 12-13 "공용플리 직접 곡추가"): the songs check, and the page's own few videos
-     * give way to the checkable list of the term's videos drawn under the results (Search.kt, [PickVideos]).
+     * give way to the checkable list of the term's videos drawn under the results (SearchParts.kt, [PickVideos]).
      */
     @Test fun whileSongsArePickedTheSongsCheckAndTheVideosAreLeftToThePickList() {
         val tags = mutableListOf<Pair<String, Float>>()
-        val texts = page("kaiju pick", rails.copy(songs = kaiju.filter { it.kind == YtmKind.SONG }, videos = kaiju.filter { it.kind == YtmKind.VIDEO }), tabs = true, max = Int.MAX_VALUE,
-            tags = tags, pick = SongPick("upl1", "Drive", emptySet()))
+        val texts = page("kaiju pick", whole, tags, pick = SongPick("upl1", "Drive", emptySet())) { t -> t.any { it.first == "JoJo's Bizarre Adventure" } }
         assertEquals("no video row of the page's own", 0, tags.count { it.first == TAG_YTM_VIDEO })
+        assertEquals("no card: every song is a row to check", 0, tags.count { it.first == TAG_TOP_CARD })
         assertEquals("each song with its check box", 2, tags.count { it.first == SongPick.TAG_BOX })
         assertTrue(texts.any { it.first == "常熱" })
         assertEquals(0, texts.count { it.first == "(ライブ 歌詞付き) 怪獣の花唄／Vaundy" })
     }
 
-    @Test fun aKindsTabListsThatKindAlone() {
+    @Test fun aKindListsThatKindAlone() {
         val ctx = org.robolectric.RuntimeEnvironment.getApplication()
         val q = "kaiju videos"
-        val f = Fixtures("ytm_search_order_tab")
-        com.oneuibook.siren.next.ytm.YtmAuth.signOut()
-        keptSignedIn = false
-        // (the Videos filter's own answer for the term, as the catalog would have read it)
-        kindRows.put(YtmTab.VIDEOS.name + "\n" + q, kaiju.filter { it.isVideo })
-        ytmTab.value = YtmTab.VIDEOS
-        val shown = Robolectric.buildActivity(ComponentActivity::class.java).setup()
-        try {
-            val act = shown.get()
-            act.setContent {
-                CompositionLocalProvider(LocalLook provides Look(dark = false)) {
-                    Column(Modifier.width(411.dp).verticalScroll(rememberScrollState())) { YtmSearchResults(f.model, actions, q, Int.MAX_VALUE, tabs = true) }
-                }
-            }
-            var texts = emptyList<String>(); var videos = 0
-            for (i in 0 until 40) {
-                ShadowLooper.idleMainLooper()
-                val r = root(act.window.decorView)!!
-                r.measureAndLayoutForTest()
-                val nodes = all(r.semanticsOwner.unmergedRootSemanticsNode)
-                texts = nodes.flatMap { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } }
-                videos = nodes.count { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_YTM_VIDEO }
-                if (videos > 0) break
-                Thread.sleep(50)
-            }
-            assertEquals(4, videos)
-            assertTrue(texts.indexOf("怪獣の花唄 - Kaiju no Hanauta") in 0 until texts.indexOf("(ライブ 歌詞付き) 怪獣の花唄／Vaundy"))
-            assertEquals("no song among them", 0, texts.count { it == "常熱" })
-            assertEquals("no rails under a kind's list", 0, texts.count { it == ctx.getString(R.string.playlists) })
-        } finally {
-            // (the page is taken down before the kind goes back: left up, it would ask YouTube Music for the whole answer,
-            // and a main-thread step still waiting when the test ends stalls every page drawn after it in this JVM)
-            shown.pause().stop().destroy()
-            ytmTab.value = YtmTab.ALL
-            ShadowLooper.idleMainLooper()
-        }
+        // (the Videos filter's own answer for the term, as the catalog would have read it: one more than the whole answer had)
+        kindRows.put(SearchKind.VIDEOS.name + "\n" + q, kaiju.filter { it.isVideo } + YtmItem(YtmKind.VIDEO, "kaijuvid010", "怪獣の花唄 LIVE", "동영상 • Fan • 조회수 1만회 • 4:00", "Fan", videoType = "MUSIC_VIDEO_TYPE_UGC"))
+        val tags = mutableListOf<Pair<String, Float>>()
+        val texts = page(q, whole, tags, kind = SearchKind.VIDEOS) { t -> t.any { it.first == "怪獣の花唄 LIVE" } }
+        assertEquals("each video once, the filter's after the whole answer's", 5, tags.count { it.first == TAG_YTM_VIDEO })
+        assertTrue(texts.y("怪獣の花唄 - Kaiju no Hanauta") < texts.y("(ライブ 歌詞付き) 怪獣の花唄／Vaundy") && texts.y("(ライブ 歌詞付き) 怪獣の花唄／Vaundy") < texts.y("怪獣の花唄 LIVE"))
+        assertEquals("no song among them", 0, texts.count { it.first == "常熱" })
+        assertEquals("no rails under a kind's list, only the chip", 1, texts.count { it.first == ctx.getString(R.string.playlists) })
     }
 }

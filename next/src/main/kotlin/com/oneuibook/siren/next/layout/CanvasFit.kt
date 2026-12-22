@@ -154,10 +154,12 @@ object CanvasFit {
 
     /**
      * A clip's [pic]ture box and its whole [file]'s box (the same unless its bands are cut away, above and below it), with
-     * the width of its soft bands (dp): [soft] at the sides, [foot] at its foot (where the glow meets it).
+     * the width of its soft bands (dp): [soft] at the sides, [foot] at its foot (where the glow meets it), [top] at its top
+     * where that is in the open (3.8.4).
      */
     data class Placed(val pic: Box, val file: Box,
-                      val soft: Float = SOFT * minOf(pic.w, pic.h), val foot: Float = SOFT * minOf(pic.w, pic.h)) {
+                      val soft: Float = SOFT * minOf(pic.w, pic.h), val foot: Float = SOFT * minOf(pic.w, pic.h),
+                      val top: Float = soft) {
         val cropped: Boolean get() = file.t < pic.t - 0.01f || file.b > pic.b + 0.01f || file.l < pic.l - 0.01f || file.r > pic.r + 0.01f
     }
 
@@ -256,7 +258,7 @@ object CanvasFit {
 
     /** 2.0.3 K1: [a] and [b] mixed straight by [k], every edge and band alike. */
     fun blend(a: Placed, b: Placed, k: Float): Placed =
-        Placed(lerp(a.pic, b.pic, k), lerp(a.file, b.file, k), lerp(a.soft, b.soft, k), lerp(a.foot, b.foot, k))
+        Placed(lerp(a.pic, b.pic, k), lerp(a.file, b.file, k), lerp(a.soft, b.soft, k), lerp(a.foot, b.foot, k), lerp(a.top, b.top, k))
 }
 
 /**
@@ -379,7 +381,7 @@ object ClipPlace {
         mix(rests.map { r ->
             // (3.7.2: an ordinary clip's foot on a divider line where one fits; banded files and still photos as before)
             if (!still && cutTop <= 0 && cutBottom <= 0) CanvasFit.toLines(r.col, w, h, r.lines)?.let { return@map it to r.weight }
-            if (!still && toTitle) toTitle(r, w, h, cutTop, cutBottom, pos)?.let { return@map it to r.weight }
+            if (!still && toTitle) toTitle(r, w, h, cutTop, cutBottom, pos, seen = true)?.let { return@map it to r.weight }
             // (3.8.2: one column of two, HERO beside the lyrics on the 폴드 울트라 main, 457 → 575dp: down to the line above the
             // title too, as beside the pages by at most [zoom] a side; one that reaches it uncut stays as it was)
             if (!still && crops && zoom > 0f && r.inColumn && !r.split && r.col.w * (h - cutTop - cutBottom) / w < r.plateau.t - r.col.t)
@@ -412,9 +414,15 @@ object ClipPlace {
      * line above the title, as wide as that takes, its sides cut by at most [cap] each. Short of the line
      * then (a wide one), it stands at [pos] of the space above it. One that already reaches further at the column's own
      * width (a short phone) is an ordinary clip of its own shape. Null: no bands, or no plateau in the column.
+     *
+     * 3.8.4 (user 12-22 19:56 KST on HERO, 폴드 울트라 cover: "영상크기는 딱 좋고 상단바에 블러 넣어서 제목 바로 위까지 맞추자는거였으"):
+     * [seen], the bar screens: the same size, moved down by half its foot's fade, so what is seen to end (the fade's middle,
+     * as [underButtons]) is on the line and the fade is out at the title; the room that opens at the top is the glow, and
+     * the picture comes out of it over as wide a band as its foot's (폴드 울트라 cover: 23dp of glow, 47dp of fade, the status
+     * bar's 36 to 44dp behind them).
      */
     fun toTitle(r: Rest, w: Int, h: Int, cutTop: Int, cutBottom: Int, pos: Float,
-                cap: Float = CanvasFit.titleCut(w.toFloat() / maxOf(1, h - cutTop - cutBottom))): CanvasFit.Placed? {
+                cap: Float = CanvasFit.titleCut(w.toFloat() / maxOf(1, h - cutTop - cutBottom)), seen: Boolean = false): CanvasFit.Placed? {
         val ph = h - cutTop - cutBottom
         if (cutTop <= 0 || cutBottom <= 0 || ph <= 0 || w <= 0 || r.lines.isEmpty() || r.col.w <= 0f) return null
         val open = r.plateau.t - r.col.t
@@ -422,11 +430,15 @@ object ClipPlace {
         if (r.col.w / ar > open + TITLE_SLACK) return ownShape(r, w, h, cutTop, cutBottom, plateWide = false)
         val fw = maxOf(r.col.w, minOf(open * ar, r.col.w / (1f - 2f * cap)))
         val hh = fw / ar
-        val t = r.col.t + pos.coerceIn(0f, 1f) * (open - hh).let { if (it < 0.5f) 0f else it }
+        val fade = CanvasFit.OPEN_SOFT * r.col.w
+        val soft = CanvasFit.SOFT * r.col.w
+        val free = open - hh
+        val down = seen && free < 0.5f
+        val t = r.col.t + if (down) free + fade / 2f else if (free < 0.5f) 0f else pos.coerceIn(0f, 1f) * free
         val l = r.col.l + (r.col.w - fw) / 2f
         val s = fw / w
         return CanvasFit.Placed(Box(r.col.l, t, r.col.r, t + hh), Box(l, t - cutTop * s, l + fw, t + hh + cutBottom * s),
-            CanvasFit.SOFT * r.col.w, CanvasFit.OPEN_SOFT * r.col.w)
+            soft, fade, if (down) fade else soft)
     }
 
     /** (a foot this little past the line above the title is on it: HERO on a 360 × 780 phone, 1dp) */
@@ -439,7 +451,7 @@ object ClipPlace {
             ?: CanvasFit.placed(r.col, w, ph, 0, 0, crops = true, plateau = r.plateau, inColumn = r.inColumn, plateWide = plateWide)
         // (the file round its picture, the bands outside the picture's box)
         val s = p.file.w / w
-        return CanvasFit.Placed(p.pic, Box(p.file.l, p.file.t - cutTop * s, p.file.r, p.file.b + cutBottom * s), p.soft, p.foot)
+        return CanvasFit.Placed(p.pic, Box(p.file.l, p.file.t - cutTop * s, p.file.r, p.file.b + cutBottom * s), p.soft, p.foot, p.top)
     }
 
     /** [p] moved up or down so its picture's middle is [cover]'s, kept inside [col] where it fits (else from its top). */
@@ -448,7 +460,7 @@ object ClipPlace {
         val hi = maxOf(lo, col.b - p.pic.b)
         val dy = (cover.cy - p.pic.cy).coerceIn(lo, hi)
         if (kotlin.math.abs(dy) < 0.01f) return p
-        return CanvasFit.Placed(p.pic.offset(0f, dy), p.file.offset(0f, dy), p.soft, p.foot)
+        return CanvasFit.Placed(p.pic.offset(0f, dy), p.file.offset(0f, dy), p.soft, p.foot, p.top)
     }
 
     /** [parts] mixed by their weights. */
@@ -458,6 +470,6 @@ object ClipPlace {
         return CanvasFit.Placed(
             Box(sum { it.pic.l }, sum { it.pic.t }, sum { it.pic.r }, sum { it.pic.b }),
             Box(sum { it.file.l }, sum { it.file.t }, sum { it.file.r }, sum { it.file.b }),
-            sum { it.soft }, sum { it.foot })
+            sum { it.soft }, sum { it.foot }, sum { it.top })
     }
 }

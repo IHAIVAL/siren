@@ -128,6 +128,8 @@ fun PageFrame(
     pinTop: Dp = 0.dp,
     pinStart: Dp = 0.dp,
     pin: (@Composable () -> Unit)? = null,
+    /** Where the big title starts (the search page: its letters over its section headings' letters). */
+    titleStart: Dp = 24.dp,
     content: LazyListScope.() -> Unit,
 ) {
     androidx.compose.runtime.SideEffect { Composed.pages++ }
@@ -177,7 +179,7 @@ fun PageFrame(
             contentPadding = room,
             cacheWindow = PAGE_CACHE) {
             if (root) item(key = "bigTitle") {
-                Row(Modifier.fillMaxWidth().height(46.dp).padding(start = 24.dp, end = 84.dp).graphicsLayer { alpha = 1f - titleA },
+                Row(Modifier.fillMaxWidth().height(46.dp).padding(start = titleStart, end = 84.dp).graphicsLayer { alpha = 1f - titleA },
                     verticalAlignment = Alignment.CenterVertically) {
                     BasicText(title, Modifier.weight(1f, fill = false), style = Type.bigTitle.copy(color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (titleExtra != null) Box(Modifier.padding(start = 12.dp)) { titleExtra() }

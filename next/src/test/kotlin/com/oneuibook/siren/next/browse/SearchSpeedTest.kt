@@ -73,10 +73,10 @@ class SearchSpeedTest {
         val songs = (0 until 8).map { answer.getJSONObject("tracks").getJSONArray("items").getJSONObject(it).getString("name") }
         fun songRows() = texts().count { it in songs }
 
-        // the empty page asks Spotify nothing (R7: its genre tiles were 11 searches), and shows the genres in one row
+        // the empty page asks Spotify nothing (R7: its genre tiles were 11 searches), and shows the genres
         settle()
         assertEquals("searches an empty page sends", emptyList<String>(), f.sent.filter { "/search" in it })
-        assertTrue("the genres' row: ${texts()}", nodes().any { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_GENRES })
+        assertTrue("the genres: ${texts()}", nodes().any { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_GENRES })
         assertTrue("its first genre: ${texts()}", f.ctx.resources.getStringArray(R.array.genres)[1] in texts())
 
         // a slow typist, a pause after every letter (R3): was a search for each of the five terms from two letters on
@@ -99,7 +99,8 @@ class SearchSpeedTest {
         settle()
         assertTrue("song rows in each frame after the letter: $seen", seen.all { it > 0 })
         assertTrue("then the new letters' preview: ${songRows()}", songRows() in 1..4)
-        assertTrue("under the typed term: ${texts()}", "Vaundy s" in texts())
+        // (S2: the typed term is in the field, not on the page again once there are suggestions; what the page shows is its answer)
+        assertEquals("the page's answer is the typed term's", "Vaundy s", m.search.answers.of(Source.SPOTIFY).value?.found?.q)
         assertEquals("one search for the new term", asked + 1, searches().size)
 
         // the field emptied: the empty page again, at once

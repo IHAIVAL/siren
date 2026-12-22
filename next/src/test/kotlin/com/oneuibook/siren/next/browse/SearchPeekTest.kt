@@ -18,8 +18,10 @@ class SearchPeekTest {
         assertFalse("a lone consonant still being composed", SearchPeek.asks("ㅅ"))
     }
 
-    @Test fun suggestionsLeadWithTheTypedTermOnceEach() {
-        assertEquals(listOf("sos", "s.o.s", "sosocamo"), SearchPeek.suggestions(" sos ", listOf("SOS", "s.o.s", "sosocamo", "sos sza")))
+    /** S2: two terms other than the typed one, which is in the field already; it leads only while there are too few. */
+    @Test fun suggestionsAreTwoOtherTermsOnceEach() {
+        assertEquals(listOf("s.o.s", "sosocamo"), SearchPeek.suggestions(" sos ", listOf("SOS", "s.o.s", "S.O.S", "sosocamo", "sos sza")))
+        assertEquals(listOf("sos", "sosocamo"), SearchPeek.suggestions("sos", listOf("sos", "sosocamo")))
         assertEquals(listOf("sos"), SearchPeek.suggestions("sos", emptyList()))
     }
 

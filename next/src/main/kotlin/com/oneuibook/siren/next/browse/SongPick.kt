@@ -155,7 +155,7 @@ fun PickVideos(q: String) {
         SectionTitle(ctx.getString(R.string.upl_pick_videos))
         l.forEach { v ->
             TrackRow(BrowseItem(YTM_ROW, v.id, "ytm:" + v.id, v.title, v.subtitle.ifEmpty { v.artist }, v.thumb.ifEmpty { null },
-                durationMs = v.durationMs, artistName = v.artist), false, {})
+                durationMs = v.durationMs, artistName = v.artist), false, {}, marks = listOf(com.oneuibook.siren.next.state.Source.YTM), line = ytmVideoLine(v.subtitle, v.artist))
         }
     }
 }

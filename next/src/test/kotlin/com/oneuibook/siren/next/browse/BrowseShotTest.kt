@@ -75,7 +75,7 @@ class BrowseShotTest {
             Triple("library", 0.08f) { back() },
             Triple("home", 0.12f) { select(Tab.HOME) },
             Triple("explore", 0.12f) { select(Tab.EXPLORE) },
-            // (3.8.1: the genres are one row, 0.113 of the page drawn; without the row 0.004)
+            // (the genres' tiles fill the page; without them 0.004)
             Triple("search", 0.1f) { select(Tab.SEARCH) },
             Triple("album", 0.08f) { select(Tab.HOME); open(Route.Detail(al)) },
             Triple("artist", 0.2f) { back(); open(Route.Artist(ar)) },

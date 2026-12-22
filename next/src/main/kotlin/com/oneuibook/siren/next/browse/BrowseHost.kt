@@ -75,8 +75,9 @@ fun BrowseHost(
                 m.menu.picking != null -> m.menu.picking = null
                 m.menu.item != null -> m.menu.close()
                 m.accountOpen -> m.accountOpen = false
-                // (the search field's page: Back leaves search as its ✕ does, old onExitSearch)
-                stack.isEmpty() && m.tab == Tab.SEARCH && m.backFirst?.invoke() != true -> m.closeSearch()
+                // (the search field's page: Back closes the sources' menu, then drops the picked kind (S2), then leaves
+                // search as its ✕ does, old onExitSearch)
+                stack.isEmpty() && m.tab == Tab.SEARCH && m.backFirst?.invoke() != true -> if (!m.search.back()) m.closeSearch()
                 // (b32, user "가사에서 뒤로 가기 하고 싶은데 설정만 뒤로 가짐")
                 else -> if (m.backFirst?.invoke() != true) m.back()
             }

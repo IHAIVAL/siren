@@ -1,0 +1,281 @@
+package com.oneuibook.siren.next.browse
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.spotify.SpotifyBrowse
+import com.oneuibook.siren.next.spotify.UrlHttp
+import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.ytm.Ytm
+import com.oneuibook.siren.next.ytm.YtmAuth
+import com.oneuibook.siren.next.ytm.YtmCatalog
+import com.oneuibook.siren.next.ytm.YtmItem
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/*
+ * Asks the sources for the search page, while a term is typed and once it is sent (search redesign S2): one place per
+ * source for both, so what the letters brought is what Enter shows. What is asked and when: [SearchPeek]. This is the
+ * part the Rust core's search takes over (RC5); the page only reads [SearchAnswers] and calls [SearchTaps].
+ */
+
+/** What each source has for the search page now; kept with the search, so a page opened from a result leaves it as it is. */
+@Stable
+internal class SearchAnswers {
+    /** Suggested terms for the letters typed. */
+    var terms by mutableStateOf<List<String>>(emptyList())
+    private val local = mutableStateOf<Answer?>(null)
+    private val spotify = mutableStateOf<Answer?>(null)
+    private val ytm = mutableStateOf<Answer?>(null)
+    /** One kind's own list from YouTube Music's filter. */
+    var kindList by mutableStateOf<Found?>(null)
+    /** Bumped when a source that failed is to be asked again. */
+    var again by mutableStateOf(0)
+    private var of: SearchScope? = null
+
+    fun of(src: Source) = when (src) {
+        Source.LOCAL -> local
+        Source.SPOTIFY -> spotify
+        Source.YTM -> ytm
+    }
+
+    /** Another scope's answers are not this one's. */
+    fun scoped(scope: SearchScope) { if (of != scope) { if (of != null) forget(); of = scope } }
+
+    fun forget() {
+        terms = emptyList()
+        kindList = null
+        for (s in Source.entries) of(s).value = null
+    }
+}
+
+/**
+ * Asks for the term in the field for as long as the page is up. Draws nothing, and is composed by itself for each
+ * letter; the page's list reads [SearchAnswers].
+ */
+@Composable
+internal fun SearchLoads(m: BrowseModel, s: SearchState, scope: SearchScope, sections: () -> List<Source>) {
+    val got = s.answers
+    val q = s.text.trim()
+    val sent = q.isNotEmpty() && !s.typing
+    // suggestions after 120ms; Enter or a pick searches (C6)
+    LaunchedEffect(got, q, sent) {
+        if (q.isEmpty() || sent) return@LaunchedEffect
+        delay(120)
+        val low = q.lowercase()
+        val instant = s.history().filter { it.lowercase().contains(low) }.take(3)
+        got.terms = instant
+        val remote = withContext(Dispatchers.IO) { SearchState.suggest(q) }
+        got.terms = (instant + remote).distinct().take(7)
+        if (got.terms.isNotEmpty()) SearchTrace.suggested()
+    }
+    if (q.isEmpty()) return
+    for (src in sections()) key(scope, src) {
+        when (src) {
+            Source.LOCAL -> LocalLoad(m, got, q, sent)
+            Source.SPOTIFY -> SpotifyLoad(m, got, q, sent, s.run)
+            Source.YTM -> YtmLoad(got, q, sent, s.run, s.kind)
+        }
+        Seen(m, got.of(src).value, src, q, sent)
+    }
+}
+
+/** What comes of rows being on the page: the times (S0), and the ✓ of Spotify's songs. */
+@Composable
+private fun Seen(m: BrowseModel, a: Answer?, src: Source, q: String, sent: Boolean) {
+    val f = a?.found ?: return
+    LaunchedEffect(f, sent) {
+        if (a.old || f.empty) return@LaunchedEffect
+        if (!sent) SearchTrace.previewed(src) else if (f.q == q) SearchTrace.shown(src)
+        if (src == Source.SPOTIFY && f.songs.isNotEmpty()) m.liked.check(f.songs.take(if (sent) Int.MAX_VALUE else SearchUi.PICK_SONGS).map { it.item.id })
+    }
+}
+
+/** This device's songs: at once, no wait (nothing is asked over the network), off the main thread (search speed plan R10). */
+@Composable
+private fun LocalLoad(m: BrowseModel, got: SearchAnswers, q: String, sent: Boolean) {
+    val to = got.of(Source.LOCAL)
+    val lib = m.local
+    if (lib == null) { LaunchedEffect(q) { to.value = Answer(Found(q), sent = sent) }; return }
+    val st by lib.state.collectAsState()
+    LaunchedEffect(Unit) { if (!st.loaded) lib.load() }
+    LaunchedEffect(st.songs, st.loaded, q, sent) {
+        val rows = lib.find(st.songs, q)
+        to.value = if (rows.isEmpty() && st.permitted && !st.loaded) Answer(null, asking = true) else Answer(Found.ofLocal(q, rows), sent = sent)
+    }
+}
+
+/**
+ * Spotify: the letters' answer once, [SearchPeek.WAIT_MS] after the last key, and not while [SearchPeek.ENOUGH] rows
+ * kept for fewer letters fit; a search sent asks the same address ([SearchState.PATH]), so an answer the letters had is
+ * its too. What is kept for the term, or fits of a shorter one, is on the page before anything is asked (R2). A search
+ * that Spotify asked to wait for is asked again when the wait ends.
+ */
+@Composable
+private fun SpotifyLoad(m: BrowseModel, got: SearchAnswers, q: String, sent: Boolean, run: Int) {
+    val to = got.of(Source.SPOTIFY)
+    val logged = m.loggedIn()
+    val sp = m.spotify
+    LaunchedEffect(q, sent, run, got.again, logged) {
+        if (!logged) { to.value = Answer(null, sent = sent, failed = SearchFailure(SearchProblem.SIGN_IN).takeIf { sent }); return@LaunchedEffect }
+        val path = path(q)
+        val before = to.value ?: Answer(null)
+        val own = before.found?.takeIf { it.q == q && it.whole && before.sent } ?: withContext(Dispatchers.IO) { kept(sp, q, disk = sent) }
+        if (own != null) to.value = Answer(own, sent = sent)
+        if (!sent) {
+            if (own == null) {
+                val fits = withContext(Dispatchers.IO) { narrowed(sp, q) }
+                val asks = SearchPeek.asks(q)
+                to.value = if (fits != null) Answer(fits, asking = asks && fits.size < SearchPeek.ENOUGH) else before.waiting(q, asks, forSent = false)
+                if (!asks || (fits != null && fits.size >= SearchPeek.ENOUGH)) return@LaunchedEffect
+            }
+            delay(if (sp.webNow(path)) SearchPeek.WAIT_MS else SearchPeek.WAIT_DEVELOPER_MS)
+            // (not while Spotify asks to wait; a preview that failed shows nothing, the search sent with Enter says why)
+            val r = if (sp.browseWaitMs() > 0) null else load { Found.ofSpotify(q, sp.get(path)) }.getOrNull()
+            if (r != null || own == null) to.value = Answer(r)
+            return@LaunchedEffect
+        }
+        if (own == null) to.value = before.waiting(q, asking = true, forSent = true)
+        while (true) {
+            sp.pageLoads.incrementAndGet()
+            val r = try { load { Found.ofSpotify(q, sp.getSent(path)) } } finally { sp.pageLoads.decrementAndGet() }
+            r.getOrNull()?.let { to.value = Answer(it, sent = true); return@LaunchedEffect }
+            val f = failedOf(r.exceptionOrNull()!!, sp)
+            if (own == null) to.value = Answer(null, sent = true, failed = SearchFailure(SearchPlan.problem(f.code, f.reason, m.loggedIn()), f.code, f.waitMs))
+            if (!f.waiting) return@LaunchedEffect
+            delay(maxOf(f.waitMs, 5_000L) + 500)
+        }
+    }
+}
+
+private fun path(q: String) = SearchState.PATH + SpotifyBrowse.enc(q)
+
+/** [work] off the main thread; its failure is a value, a cancelled wait is not. */
+private suspend fun <T> load(work: () -> T): Result<T> = withContext(Dispatchers.IO) { runCatching(work).onFailure { if (it is CancellationException) throw it } }
+
+/** Spotify's kept answer for just [q]: in memory, and with [disk] what is saved. Nothing is sent. */
+private fun kept(spotify: SpotifyBrowse, q: String, disk: Boolean): Found? {
+    val read = { Found.ofSpotify(q, spotify.get(path(q))) }
+    return runCatching { spotify.fromMemory(read) }.getOrNull() ?: if (disk) runCatching { spotify.fromSaved(read) }.getOrNull()?.takeUnless { it.empty } else null
+}
+
+/**
+ * Search speed plan R3: the rows of a kept answer for fewer of [q]'s letters that still fit: of the longest that has
+ * [SearchPeek.ENOUGH], else of the longest that has any. From memory only.
+ */
+private fun narrowed(spotify: SpotifyBrowse, q: String): Found? {
+    var few: Found? = null
+    for (t in SearchPeek.shorter(q)) {
+        val f = kept(spotify, t, disk = false)?.fitting(q) ?: continue
+        if (f.size >= SearchPeek.ENOUGH) return f
+        if (few == null && f.size > 0) few = f
+    }
+    return few
+}
+
+/** The songs read from a search's albums' pages, by the search's words (not read twice for one term). */
+private val albumRows = SearchPeek.Memo<List<YtmItem>>()
+/** One kind's rows, by the kind and the search's words. */
+internal val kindRows = SearchPeek.Memo<List<YtmItem>>()
+/** Whether the kept answers were asked signed in: an account's search is another answer than a signed-out one. */
+@Volatile internal var keptSignedIn: Boolean? = null
+
+/**
+ * YouTube Music, where it is searched alone: the letters' answer signed out, [SearchPeek.WAIT_MS] after the last key;
+ * a search sent takes that one ([SearchPeek.ytm]) or asks. What the first of its two requests brings is drawn at once
+ * (R4). With a kind picked, that kind's own list too (b106, user 12-13 "빗코드 검색결과도 참고": one filtered search a kind).
+ */
+@Composable
+private fun YtmLoad(got: SearchAnswers, q: String, sent: Boolean, run: Int, kind: SearchKind?) {
+    val to = got.of(Source.YTM)
+    val signedIn = YtmAuth.account.collectAsState().value != null
+    LaunchedEffect(q, sent, run, got.again, signedIn) {
+        if (keptSignedIn != signedIn) { if (keptSignedIn != null) { SearchPeek.ytm.clear(); albumRows.clear(); kindRows.clear() }; keptSignedIn = signedIn }
+        val before = to.value ?: Answer(null)
+        val own = SearchPeek.ytm.get(q)
+        val asks = own == null && (sent || SearchPeek.asks(q))
+        if (own != null) to.value = Answer(Found.ofYtm(q, own), sent = sent, asking = sent && ytmRows(own).isEmpty() && own.albums.isNotEmpty())
+        else {
+            val fits = if (sent) null else SearchPeek.shorter(q).firstNotNullOfOrNull { t -> SearchPeek.ytm.get(t)?.let { Found.ofYtm(t, it).fitting(q) }?.takeIf { it.songs.isNotEmpty() || it.videos.isNotEmpty() } }
+            to.value = if (fits != null) Answer(fits, asking = asks) else before.waiting(q, asks, forSent = sent)
+            if (!asks) return@LaunchedEffect
+            if (!sent) delay(SearchPeek.WAIT_MS)
+        }
+        val r = load {
+            val catalog = if (sent) Ytm.catalog else signedOut
+            val whole = own ?: catalog.search(q) { p -> if (isActive && ytmRows(p).isNotEmpty()) to.value = Answer(Found.ofYtm(q, p, whole = false), asking = true, sent = sent) }.also { SearchPeek.ytm.put(q, it) }
+            // (2.8.2, user 12-13 "유튜브 뮤직 검색에 곡은 안나오고 앨범, 아티스트, 플리만 나옴": an answer without one song or
+            // video row still has the albums, and their pages their songs: a search sent lists those)
+            val rows = ytmRows(whole).ifEmpty { if (!sent || whole.albums.isEmpty()) emptyList() else albumRows.get(q) ?: catalog.albumSongs(whole, q).also { albumRows.put(q, it) } }
+            Found.ofYtm(q, whole, rows)
+        }
+        to.value = r.fold({ Answer(it, sent = sent) }, { Answer(null, sent = sent, failed = SearchFailure(SearchProblem.FAILED).takeIf { sent }) })
+    }
+    val params = when (kind) {
+        SearchKind.SONGS -> YtmCatalog.PARAMS_SONGS
+        SearchKind.VIDEOS -> YtmCatalog.PARAMS_VIDEOS
+        SearchKind.ALBUMS -> YtmCatalog.PARAMS_ALBUMS
+        SearchKind.ARTISTS -> YtmCatalog.PARAMS_ARTISTS
+        else -> null
+    }
+    // (its rows come after the whole answer's of that kind, so nothing on the page changes place)
+    val known = to.value?.found?.takeIf { sent && it.q == q && it.whole }
+    LaunchedEffect(q, sent, run, got.again, signedIn, kind, known) {
+        got.kindList = null
+        if (!sent || kind == null || params == null || known == null) return@LaunchedEffect
+        val k = kind.name + "\n" + q
+        val r = load { kindRows.get(k) ?: Ytm.catalog.searchList(q, params).also { kindRows.put(k, it) } }
+        got.kindList = Found.ofYtmKind(q, kind, known.of(kind), r.getOrDefault(emptyList()).take(KIND_ROWS))
+    }
+}
+
+private const val KIND_ROWS = 30
+private val signedOut by lazy { YtmCatalog(UrlHttp) }
+
+/** What a tap on a result does. [ytm]: the songs tapped from YouTube Music, one term's. */
+internal class SearchTaps(private val m: BrowseModel, private val a: BrowseActions, private val s: SearchState) {
+    val ytm = YtmTaps(m, a)
+
+    /** A row: a song plays, its source's others after it; anything else opens. A term being typed goes to the recent ones. */
+    fun tap(h: Hit) {
+        if (s.typing) s.keep(s.text)
+        val q = h.queue
+        when {
+            q == null || h.kind == null -> m.openItem(h.item, a)
+            h.src == Source.LOCAL -> a.playLocal(q.items.map { it.id }, h.at)
+            h.src == Source.SPOTIFY -> a.playUris(q.items.map { it.uri }, h.at)
+            else -> ytm.play(q.ytm, h.at)
+        }
+    }
+
+    /**
+     * The top result's 재생 and 셔플: a song plays as its row would; an artist, album or playlist plays whole. Its songs
+     * are read (as its page reads them) only where they are needed: to shuffle them, and for YouTube Music.
+     */
+    fun play(h: Hit, shuffle: Boolean) {
+        val it = h.item
+        if (h.queue != null && h.kind != null) { tap(h); return }
+        if (h.src == Source.SPOTIFY && !shuffle) { a.playContext(it.uri, null, emptyList(), 0); return }
+        m.ui.launch {
+            val songs = load { if (h.src == Source.YTM) (YtmPages.kept(it.uri) ?: YtmPages.load(it)).songs else if (it.isArtist) ArtistLoad.top(m.spotify, it) else DetailLoad.tracks(m.spotify, it) }
+                .getOrDefault(emptyList())
+            when {
+                songs.isEmpty() -> m.menu.say(R.string.load_failed)
+                h.src == Source.YTM -> songs.map { x -> Ytm.ytmItem(x) }.let { l -> a.playYtm(if (shuffle) l.shuffled() else l, 0, it.uri, it.title) }
+                else -> a.playUris(songs.map { x -> x.uri }.shuffled(), 0)
+            }
+        }
+    }
+
+    fun retry() { s.answers.again++ }
+}

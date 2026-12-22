@@ -1,8 +1,8 @@
 package com.oneuibook.siren.next.browse
 
 /**
- * What the search page shows while a term is typed and not yet sent (b83 round item 2, "결과 미리보기", like Apple
- * Music): a few suggested terms, then the picked scope's top results with their covers. No drawing here.
+ * What the search page asks while a term is typed and not yet sent (b83 round item 2, "결과 미리보기", like Apple
+ * Music), and the order of its rows ([SearchUi] puts the page together). No drawing here.
  *
  * Asking is kept light (API diet): this device's songs at once; the other sources once, [WAIT_MS] after the last key
  * (Spotify's developer API [WAIT_DEVELOPER_MS]), only from [asks], and Spotify not while [ENOUGH] rows it gave for the
@@ -30,8 +30,8 @@ object SearchPeek {
         return names.any { flat(it).contains(t) }
     }
 
-    /** Suggested terms over the results (the typed term itself first). */
-    const val SUGGESTIONS = 3
+    /** Suggested terms over the typing list's rows. */
+    const val SUGGESTIONS = 2
 
     /**
      * Whether [q] is long enough to ask a source over the network: two letters, or one Hangul syllable, kana or CJK
@@ -48,14 +48,20 @@ object SearchPeek {
         else -> false
     }
 
-    /** The suggestion rows: the typed term, then the first other suggestions (once each, case ignored). */
-    fun suggestions(q: String, found: List<String>): List<String> =
-        (listOf(q.trim()) + found.map { it.trim() }).filter { it.isNotEmpty() }.distinctBy { it.lowercase() }.take(SUGGESTIONS)
+    /**
+     * The suggestion rows: the first suggestions other than the typed term (it is in the field already, S2), once each,
+     * case ignored; while there are too few, the typed term leads.
+     */
+    fun suggestions(q: String, found: List<String>): List<String> {
+        val t = q.trim()
+        val others = found.map { it.trim() }.filter { it.isNotEmpty() && !it.equals(t, ignoreCase = true) }.distinctBy { it.lowercase() }.take(SUGGESTIONS)
+        return if (others.size == SUGGESTIONS || t.isEmpty()) others else listOf(t) + others
+    }
 
     /** How many of each kind a source shows. */
     data class Shape(val songs: Int, val albums: Int, val artists: Int)
 
-    /** One source: an album, four songs and an artist; in all, two songs and an album from each source. */
+    /** Under the typing list's songs: an album and an artist of one source; in all, an album. */
     fun shape(scope: SearchScope): Shape = if (scope == SearchScope.ALL) Shape(2, 1, 0) else Shape(4, 1, 1)
 
     /**

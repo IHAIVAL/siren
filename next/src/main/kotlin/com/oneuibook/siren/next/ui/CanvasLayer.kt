@@ -682,8 +682,8 @@ fun CanvasAmbient(show: ClipShow, stage: LBox, fit: LBox, k: () -> Float, owns: 
 fun CanvasClip(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox? = null, pane: LBox? = null,
                /** The whole file's box: past [fit] above and below when its baked bands are cut away (b68 B2'). */
                file: LBox = fit,
-               /** The side and foot soft bands' widths (dp, [com.oneuibook.siren.next.layout.CanvasFit.Placed]). */
-               soft: Float = com.oneuibook.siren.next.layout.CanvasFit.SOFT * minOf(fit.w, fit.h), foot: Float = soft,
+               /** The side, foot and top soft bands' widths (dp, [com.oneuibook.siren.next.layout.CanvasFit.Placed]). */
+               soft: Float = com.oneuibook.siren.next.layout.CanvasFit.SOFT * minOf(fit.w, fit.h), foot: Float = soft, top: Float = soft,
                /** False: no glow round it, the clip's edges fade into what is under it (2.5.0 round CA1; since 2.8.2 no window asks for that). */
                glow: Boolean = true,
                /** 2.5.2 M4: a moving cover's corner radius (dp; 0 square corners), clipped to it with no soft edges; -1: a clip. */
@@ -695,7 +695,7 @@ fun CanvasClip(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox? = null, p
     val inner = LBox(file.l - fit.l, file.t - fit.t, file.l - fit.l + file.w, file.t - fit.t + file.h)
     val fading = !glow && stage != null && round < 0f
     fun Modifier.clipped() = (if (round > 0f) this.clip(androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(round))) else if (cropped) this.clipToBounds() else this)
-        .then(if (fading) Modifier.fadeEdges(fit, stage!!, soft, foot) else Modifier)
+        .then(if (fading) Modifier.fadeEdges(fit, stage!!, soft, foot, top) else Modifier)
     // (b67 N1: the last clip's picture, held under the next one until that one is whole)
     show.held?.let { pic ->
         Box(Modifier.placeTop(fit).clipped().graphicsLayer { alpha = k().coerceIn(0f, 1f) }) {
@@ -734,15 +734,15 @@ fun CanvasClip(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox? = null, p
     // laid over the clip's last [com.oneuibook.siren.next.layout.CanvasFit.SOFT] of its short side, from nothing to whole, so neither sharpness nor light steps there.
     // An edge at the stage's own edge has no seam and no band; redrawn only when the glow changes, never per clip frame.
     // b68 C3: the sides too, where a clip stands whole in the middle of a wide stage with its glow either side)
-    if (glow && round < 0f && stage != null && pane != null) CanvasEdges(show, fit, k, stage, pane, soft, foot)
+    if (glow && round < 0f && stage != null && pane != null) CanvasEdges(show, fit, k, stage, pane, soft, foot, top)
 }
 
 /**
  * 2.5.0 round CA1: with no glow (the phone-shaped windows), the clip's own edges at [fit] (dp, in [stage]) fade out over the
- * same soft bands the glow had ([band] at the sides, [foot] at the foot), so it melts into the cover's mirror under it. An
+ * same soft bands the glow had ([band] at the sides, [foot] at the foot, [top] at the top), so it melts into the cover's mirror under it. An
  * edge at the stage's own edge has no band.
  */
-internal fun Modifier.fadeEdges(fit: LBox, stage: LBox, band: Float, foot: Float): Modifier {
+internal fun Modifier.fadeEdges(fit: LBox, stage: LBox, band: Float, foot: Float, top: Float = band): Modifier {
     val footOn = fit.b < stage.b - 0.5f
     val leftOn = fit.l > stage.l + 0.5f
     val rightOn = fit.r < stage.r - 0.5f
@@ -759,8 +759,8 @@ internal fun Modifier.fadeEdges(fit: LBox, stage: LBox, band: Float, foot: Float
                 topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - f), size = androidx.compose.ui.geometry.Size(size.width, f), blendMode = dst)
         }
         val b = band * density
-        if (topOn) drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(*fromLeft, startY = 0f, endY = b),
-            size = androidx.compose.ui.geometry.Size(size.width, b), blendMode = dst)
+        if (topOn) drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(*fromLeft, startY = 0f, endY = top * density),
+            size = androidx.compose.ui.geometry.Size(size.width, top * density), blendMode = dst)
         if (leftOn) drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(*fromLeft, startX = 0f, endX = b),
             size = androidx.compose.ui.geometry.Size(b, size.height), blendMode = dst)
         if (rightOn) drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(*keep, startX = size.width - b, endX = size.width),
@@ -773,22 +773,22 @@ internal fun Modifier.fadeEdges(fit: LBox, stage: LBox, band: Float, foot: Float
  * (2.0.1 R3), so the slab has the edges the clip has standing.
  */
 @Composable
-fun CanvasEdges(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox, pane: LBox, band: Float, foot: Float) {
+fun CanvasEdges(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox, pane: LBox, band: Float, foot: Float, top: Float = band) {
     if (show.face == null) return
-    Edges(fit, k, stage, pane, band, foot) { r, a -> drawAmbient(show, r, a) }
+    Edges(fit, k, stage, pane, band, foot, top) { r, a -> drawAmbient(show, r, a) }
 }
 
 /** The soft bands at [fit]'s edges inside [stage], each [glow] drawn over [pane] and faded in from the picture. */
 @Composable
-private fun Edges(fit: LBox, k: () -> Float, stage: LBox, pane: LBox, band: Float, foot: Float, glow: DrawScope.(android.graphics.RectF, Float) -> Unit) {
-    for (e in edgeBands(fit, stage, band, foot)) SoftBand(e.at, pane, k, e.side, glow, EDGE_PAD)
+private fun Edges(fit: LBox, k: () -> Float, stage: LBox, pane: LBox, band: Float, foot: Float, top: Float, glow: DrawScope.(android.graphics.RectF, Float) -> Unit) {
+    for (e in edgeBands(fit, stage, band, foot, top)) SoftBand(e.at, pane, k, e.side, glow, EDGE_PAD)
 }
 
 /** One soft band: its box (past the picture's edge by [EDGE_PAD] on its outer side) and which edge it is on. */
 internal class EdgeBand(val at: LBox, val side: Side)
 
 /**
- * The soft bands at [fit]'s edges inside [stage] ([band] wide at the sides and the top, [foot] at the foot); an edge on the
+ * The soft bands at [fit]'s edges inside [stage] ([band] wide at the sides, [foot] at the foot, [top] at the top); an edge on the
  * stage's own edge has none.
  *  - 3.6.1 (user 12-20 "블러랑 커버 사이 선 보여?"): each band reaches [EDGE_PAD] past the picture's edge, its glow whole
  *    there. The picture's box and the band's are rounded to pixels apart (offset and size each), and the picture's last
@@ -797,7 +797,7 @@ internal class EdgeBand(val at: LBox, val side: Side)
  *    the cover's top, a clip the position setting moved down) melts into the glow above it as at its foot; it had a hard
  *    top edge.
  */
-internal fun edgeBands(fit: LBox, stage: LBox, band: Float, foot: Float): List<EdgeBand> {
+internal fun edgeBands(fit: LBox, stage: LBox, band: Float, foot: Float, top: Float = band): List<EdgeBand> {
     val p = EDGE_PAD
     val leftOn = fit.l > stage.l + 0.5f
     val rightOn = fit.r < stage.r - 0.5f
@@ -805,7 +805,7 @@ internal fun edgeBands(fit: LBox, stage: LBox, band: Float, foot: Float): List<E
     val fr = if (rightOn) fit.r + p else fit.r
     val out = ArrayList<EdgeBand>(4)
     if (fit.b < stage.b - 0.5f) out += EdgeBand(LBox(fl, fit.b - foot, fr, fit.b + p), Side.FOOT)
-    if (fit.t > stage.t + 0.5f) out += EdgeBand(LBox(fl, fit.t - p, fr, fit.t + band), Side.TOP)
+    if (fit.t > stage.t + 0.5f) out += EdgeBand(LBox(fl, fit.t - p, fr, fit.t + top), Side.TOP)
     if (leftOn) out += EdgeBand(LBox(fit.l - p, fit.t, fit.l + band, minOf(fit.b, stage.b)), Side.LEFT)
     if (rightOn) out += EdgeBand(LBox(fit.r - band, fit.t, fit.r + p, minOf(fit.b, stage.b)), Side.RIGHT)
     return out
@@ -848,13 +848,13 @@ fun StillFace(show: ClipShow, c: Clip, pic: androidx.compose.ui.graphics.ImageBi
     }
     val inner = LBox(pc.file.l - pc.pic.l, pc.file.t - pc.pic.t, pc.file.l - pc.pic.l + pc.file.w, pc.file.t - pc.pic.t + pc.file.h)
     val shape = if (round > 0f) Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(round))) else Modifier.clipToBounds()
-    Box(Modifier.placeTop(pc.pic).then(shape).then(if (!glow && round < 0f) Modifier.fadeEdges(pc.pic, edgeStage, pc.soft, pc.foot) else Modifier)
+    Box(Modifier.placeTop(pc.pic).then(shape).then(if (!glow && round < 0f) Modifier.fadeEdges(pc.pic, edgeStage, pc.soft, pc.foot, pc.top) else Modifier)
         .graphicsLayer { alpha = k().coerceIn(0f, 1f) }) {
         Canvas(Modifier.placeTop(inner)) {
             drawImage(pic, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()), filterQuality = filter)
         }
     }
-    if (glow && round < 0f) Edges(pc.pic, k, edgeStage, pane, pc.soft, pc.foot, paint)
+    if (glow && round < 0f) Edges(pc.pic, k, edgeStage, pane, pc.soft, pc.foot, pc.top, paint)
 }
 
 /** Which edge of the clip a soft band is on: the glow is whole at that edge. */
