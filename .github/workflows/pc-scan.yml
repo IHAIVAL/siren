@@ -4,7 +4,7 @@ name: pc-scan
 on:
   push:
     branches: ['claude/project-thread-h2ucww']
-    paths: ['.github/workflows/pc-scan.yml']
+    paths: ['.github/workflows/pc-scan.yml', 'desktop/scan.ps1']
   workflow_dispatch:
 permissions:
   contents: read
