@@ -26,11 +26,18 @@ class NetScanner(
     var maxDepth = 16
     var maxFiles = 200_000
 
-    /** Step 1. Throws [java.io.IOException] when a root cannot be read (a sub-folder that cannot be read is passed over). */
+    /**
+     * Step 1. Throws [java.io.IOException] when a root cannot be read, or the server is lost on the way (what was found
+     * before stays, nothing is taken for gone). A sub-folder that is closed to this account is passed over; one that
+     * cannot be read for another reason keeps what the last scan found in it.
+     */
     fun list(old: NetIndex, cancel: () -> Boolean = { false }): NetIndex {
         val found = ArrayList<NetEntry>()
         val covers = HashMap<String, String>()
+        // (a song's path without its ending → the words beside it)
+        val words = HashMap<String, String>()
         val seenDirs = HashSet<String>()
+        val unread = ArrayList<String>()
         for (root in roots.map(::netCleanPath).distinct()) {
             // (a root inside another root is walked once)
             if (roots.map(::netCleanPath).any { it != root && (it.isEmpty() || root.startsWith("$it/")) }) continue
@@ -41,7 +48,14 @@ class NetScanner(
                 if (cancel()) throw java.io.InterruptedIOException("cancelled")
                 val (dir, depth) = stack.removeLast()
                 if (!seenDirs.add(dir)) continue
-                val l = try { fs.list(dir) } catch (e: java.io.IOException) { if (first) throw e else continue }
+                val l = try { fs.list(dir) } catch (e: java.io.IOException) {
+                    if (first) throw e
+                    if (e is NetError && (e.kind == NetError.NO_FOLDER || e.kind == NetError.SIGN_IN)) continue
+                    // (this folder, or the whole server: asked for what worked a moment ago)
+                    fs.list(root)
+                    unread += dir
+                    continue
+                }
                 first = false
                 val images = ArrayList<String>()
                 for (e in l.sortedBy { it.name }) {
@@ -49,6 +63,7 @@ class NetScanner(
                         e.dir -> if (!NetNames.skipDir(e.name) && depth < maxDepth) stack.addLast(e.path to depth + 1)
                         NetNames.isAudio(e.name) -> found += e
                         NetNames.isImage(e.name) -> images += e.name
+                        NetNames.isLyrics(e.name) -> words[stem(e.path)] = e.path
                     }
                 }
                 NetNames.cover(images)?.let { covers[dir] = netJoin(dir, it) }
@@ -62,40 +77,54 @@ class NetScanner(
             val o = byPath[e.path]
             if (o == null) { fresh += e; continue }
             keep += o.key
-            out += if (o.size == e.size && o.modified == e.modified) o else NetFile(o.key, e.path, e.size, e.modified, o.added)
+            val w = words[stem(e.path)].orEmpty()
+            out += if (o.size == e.size && o.modified == e.modified) (if (o.lrc == w) o else o.copy(lrc = w)) else NetFile(o.key, e.path, e.size, e.modified, o.added, lrc = w)
         }
+        if (unread.isNotEmpty()) for (o in old.files) if (o.key !in keep && unread.any { o.path.startsWith("$it/") }) { keep += o.key; out += o }
+        for ((d, c) in old.covers) if (d !in covers && unread.any { d == it || d.startsWith("$it/") }) covers[d] = c
         // (moved: the same file name and size as one that is gone)
-        val gone = old.files.filter { it.key !in keep && it.path !in found.mapTo(HashSet()) { f -> f.path } }.toMutableList()
+        val gone = HashMap<Pair<String, Long>, ArrayDeque<NetFile>>()
+        for (o in old.files) if (o.key !in keep) gone.getOrPut(o.path.substringAfterLast('/') to o.size) { ArrayDeque() }.addLast(o)
         val nowS = now() / 1000
         val used = HashSet(keep)
         val made = HashSet<String>()
         for (e in fresh) {
-            val m = gone.firstOrNull { it.size == e.size && it.path.substringAfterLast('/') == e.name }
+            val w = words[stem(e.path)].orEmpty()
+            val m = gone[e.name to e.size]?.removeFirstOrNull()
             if (m != null) {
-                gone.remove(m); used += m.key
-                out += m.copy(path = e.path, modified = e.modified)
+                used += m.key
+                out += m.copy(path = e.path, modified = e.modified, lrc = w)
                 continue
             }
-            out += NetFile(newKey(e.path, used).also { made += it }, e.path, e.size, e.modified, nowS)
+            out += NetFile(newKey(e.path, used).also { made += it }, e.path, e.size, e.modified, nowS, lrc = w)
         }
-        vanished = gone
+        vanished = gone.values.flatten()
         freshKeys = made
         return NetIndex(out, covers, now())
     }
 
     /**
      * Step 2: the files of [index] not read yet get their tags; [progress] gets the index so far after every [batch]
-     * files. Stops (and hands back what it has) when [cancel] says so.
+     * files. Stops (and hands back what it has) when [cancel] says so. A file whose tags could not be read because the
+     * connection broke stays unread for the next scan; after [LOST_MAX] of those in a row the server is gone: [progress]
+     * gets what there is, and the failure is thrown.
      */
     fun tag(index: NetIndex, batch: Int = 25, cancel: () -> Boolean = { false }, progress: (NetIndex) -> Unit = {}): NetIndex {
         val files = index.files.toMutableList()
         val used = files.mapTo(HashSet()) { it.key }
         var n = 0
+        var lost = 0
         for (i in files.indices) {
             val f = files[i]
             if (f.tagged) continue
             if (cancel()) break
-            val t = runCatching { tags(NetEntry(f.path, f.path.substringAfterLast('/'), false, f.size, f.modified)) }.getOrNull()
+            val t = try {
+                tags(NetEntry(f.path, f.path.substringAfterLast('/'), false, f.size, f.modified))
+            } catch (e: java.io.IOException) {
+                if (++lost >= LOST_MAX) { progress(index.copy(files = files)); throw e }
+                continue
+            } catch (_: Exception) { null }
+            lost = 0
             var nf = f.withTags(t)
             // (renamed: same size, title, artist and length as one that is gone; only for a file new in this scan)
             if (t != null && t.title.isNotBlank()) {
@@ -114,11 +143,18 @@ class NetScanner(
         return index.copy(files = files)
     }
 
+    private fun stem(path: String) = netJoin(netParent(path), path.substringAfterLast('/').substringBeforeLast('.').lowercase(java.util.Locale.ROOT))
+
     private fun newKey(path: String, used: MutableSet<String>): String {
         var k = NetNames.hash(path)
         var n = 1
         while (k in used) k = NetNames.hash(path + "#" + n++)
         used += k
         return k
+    }
+
+    companion object {
+        /** This many songs in a row that the connection broke on: the server is gone. */
+        const val LOST_MAX = 3
     }
 }

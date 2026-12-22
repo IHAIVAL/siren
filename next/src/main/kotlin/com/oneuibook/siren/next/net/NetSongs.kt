@@ -30,7 +30,7 @@ object NetSongs {
             val dirName = dir.substringAfterLast('/')
             val discDir = NetNames.discDir(dirName)
             val albumDir = if (discDir > 0 && merge) netParent(dir) else dir
-            val albumDirName = albumDir.substringAfterLast('/').ifEmpty { s.label() }
+            val albumDirName = NetText.shown(albumDir.substringAfterLast('/')).ifEmpty { s.label() }
             val named = NetNames.fromName(f.path.substringAfterLast('/'))
             val albumName = f.album.ifBlank { albumDirName }
             val split = if (merge) LocalLibrary.splitDisc(albumName) else null
@@ -38,7 +38,7 @@ object NetSongs {
             val who = f.albumArtist.ifBlank { "" }
             val identity = base.lowercase(Locale.ROOT) + "\u0001" + (if (who.isNotEmpty()) who.lowercase(Locale.ROOT) else "dir:$albumDir")
             val albumKey = ALBUM_PREFIX + s.id + ":" + NetNames.hash(identity)
-            val folderArtist = netParent(albumDir).substringAfterLast('/').takeIf { it.isNotEmpty() && albumDir !in s.folders && netParent(albumDir) !in s.folders }
+            val folderArtist = NetText.shown(netParent(albumDir).substringAfterLast('/')).takeIf { it.isNotEmpty() && albumDir !in s.folders && netParent(albumDir) !in s.folders }
             val disc = when {
                 f.disc > 0 -> f.disc
                 named.disc > 0 -> named.disc

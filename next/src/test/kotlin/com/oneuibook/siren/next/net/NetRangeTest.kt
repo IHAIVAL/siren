@@ -70,4 +70,25 @@ class NetRangeTest {
         r.close()
         try { r.read(0, ByteArray(10), 0, 10); fail() } catch (_: IOException) {}
     }
+
+    /** FTP ([NetFs.inOrder]): ranges are asked for one after another, and after a jump those of the old place are let go. */
+    @Test fun anInOrderServerIsNotAskedForWhatTheReaderLeft() {
+        val asked = ArrayList<Long>()
+        val slow = object : NetFs by fs {
+            override val inOrder get() = true
+            override fun read(path: String, pos: Long, buf: ByteArray, off: Int, len: Int): Int { synchronized(asked) { asked += pos }; Thread.sleep(20); return fs.read(path, pos, buf, off, len) }
+        }
+        var closed = 0
+        val one = java.util.concurrent.Executors.newSingleThreadExecutor()
+        val r = NetRange(slow, "a.flac", data.size.toLong(), one, chunk = 1000, aheadCount = 4, keep = 8, pause = {}, done = { closed++; one.shutdownNow() })
+        val b = ByteArray(10)
+        r.read(0, b, 0, 10); r.read(9000, b, 0, 10)
+        assertArrayEquals(data.copyOfRange(9000, 9010), b)
+        assertEquals(asked.toString(), true, asked.size <= 3)
+        // (back again: what was let go is asked for anew)
+        r.read(2000, b, 0, 10)
+        assertArrayEquals(data.copyOfRange(2000, 2010), b)
+        r.close(); r.close()
+        assertEquals(1, closed)
+    }
 }

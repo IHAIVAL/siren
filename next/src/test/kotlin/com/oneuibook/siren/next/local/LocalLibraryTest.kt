@@ -145,4 +145,22 @@ class LocalLibraryTest {
         ask(typed)
         assertTrue("found before: at once, not looked for again", queue.isEmpty() && got.size == 2)
     }
+
+    /** Plan Q7: a song that is on the phone and on a music server is one row in the lists of every song; its album there stays whole. */
+    @Test fun aSongOnBothIsShownOnce() {
+        fun song(title: String, ms: Long, net: String? = null, artist: String = "A") = LocalSong(if (net == null) title.hashCode().toLong() else 0, title, title, artist, "LP", 1, ms, 5, 0, 1, if (net == null) "lalbum:1" else "lalbumn:s:1", net = net)
+        val phone = listOf(song("One", 200_000), song("Short", 60_000), song("NoLength", 0))
+        val l = LocalLibrary.both(phone, listOf(song("one ", 201_500, "s.1"), song("Short", 90_000, "s.2"), song("NoLength", 0, "s.3"), song("One", 200_000, "s.4", artist = "B")))
+        assertEquals(listOf("s.1"), l.filter { it.twin }.map { it.net })
+        assertEquals(6, LocalLibrary.shown(l).size)
+        assertEquals(3, LocalLibrary.shown(l, LocalLibrary.SHOW_PHONE).size)
+        assertEquals(4, LocalLibrary.shown(l, LocalLibrary.SHOW_NET).size)
+        assertEquals(2, LocalLibrary.search(l, "one").size)
+        assertEquals(4, com.oneuibook.siren.next.browse.LocalPages.groups(l, true).single { it.uri == "lalbumn:s:1" }.count)
+        // (the phone's file is deleted: the server's one shows)
+        assertTrue(LocalLibrary.both(emptyList(), l.filter { it.net != null }.map { it.copy(twin = false) }).none { it.twin })
+        val only = LocalLibrary.both(phone, listOf(song("One", 200_000, "s.1")))
+        assertTrue(com.oneuibook.siren.next.browse.LocalPages.groups(only, true).none { it.uri == "lalbumn:s:1" })
+        assertEquals(1, com.oneuibook.siren.next.browse.LocalPages.groups(only, true, LocalLibrary.SHOW_NET).size)
+    }
 }

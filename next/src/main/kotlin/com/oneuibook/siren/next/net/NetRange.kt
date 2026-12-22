@@ -29,7 +29,13 @@ class NetRange(
     /** A range was given up after its tries. */
     private val lost: (IOException) -> Unit = {},
     private val pause: (Long) -> Unit = { Thread.sleep(it) },
+    /** Runs once, when it is closed. */
+    private val done: () -> Unit = {},
 ) {
+    /** Where the reader is (its range): a range far from it that waits its turn on [ahead] is let go ([NetFs.inOrder]). */
+    @Volatile private var here = 0L
+    private class Passed : IOException("no longer wanted")
+
     @Volatile private var closed = false
     @Volatile private var fetched = 0L
 
@@ -43,6 +49,7 @@ class NetRange(
         if (len <= 0) return 0
         if (pos >= size) return -1
         val i = pos / chunk
+        here = i
         val data = take(i)
         for (k in 1..aheadCount) if ((i + k) * chunk < size) chunkAt(i + k)
         val at = (pos - i * chunk).toInt()
@@ -58,6 +65,8 @@ class NetRange(
             return f.get(WAIT_S, TimeUnit.SECONDS)
         } catch (e: ExecutionException) {
             synchronized(chunks) { if (chunks[i] === f) chunks.remove(i) }
+            // (let go just before the reader came back to it)
+            if (e.cause is Passed && !closed) return take(i)
             throw (e.cause as? IOException) ?: IOException(e.cause)
         } catch (e: TimeoutException) {
             synchronized(chunks) { if (chunks[i] === f) chunks.remove(i) }
@@ -68,12 +77,15 @@ class NetRange(
     private fun chunkAt(i: Long): CompletableFuture<ByteArray> = synchronized(chunks) {
         chunks[i] ?: CompletableFuture<ByteArray>().also { f ->
             chunks[i] = f
-            runCatching { ahead.execute { try { f.complete(load(i)) } catch (e: Throwable) { f.completeExceptionally(e) } } }
+            runCatching { ahead.execute { try { f.complete(load(i)) } catch (e: Throwable) { if (e is Passed) forget(i, f); f.completeExceptionally(e) } } }
                 .onFailure { f.completeExceptionally(it) }
         }
     }
 
+    private fun forget(i: Long, f: CompletableFuture<ByteArray>) = synchronized(chunks) { if (chunks[i] === f) chunks.remove(i) }
+
     private fun load(i: Long): ByteArray {
+        if (fs.inOrder && aheadCount > 0 && i !in here..here + aheadCount) throw Passed()
         val from = i * chunk
         val want = (minOf(size, from + chunk) - from).toInt()
         if (fetched + want > budget) throw IOException("over the read budget")
@@ -95,15 +107,19 @@ class NetRange(
                 fetched += want
                 return b
             } catch (e: IOException) {
-                if (e.message?.startsWith("the file changed") == true || ++tries >= TRIES) { lost(e); throw e }
+                // (another file by now, or not for this account: asking again changes nothing)
+                val final = e.message?.startsWith("the file changed") == true || e is NetError && (e.kind == NetError.NO_FOLDER || e.kind == NetError.SIGN_IN)
+                if (final || ++tries >= TRIES) { lost(e); throw e }
                 pause(BACKOFF_MS * tries)
             }
         }
     }
 
     fun close() {
+        if (closed) return
         closed = true
         synchronized(chunks) { chunks.clear() }
+        done()
     }
 
     companion object {
@@ -118,8 +134,8 @@ class NetRange(
         const val WAIT_S = 30L
 
         /** A reader for tags and pictures: small ranges, nothing ahead, at most [budget] bytes, read on the caller's thread. */
-        fun forTags(fs: NetFs, path: String, size: Long, budget: Long = TAG_BUDGET): NetRange =
-            NetRange(fs, path, size, Executor { it.run() }, chunk = 64 * 1024, aheadCount = 0, keep = 16, budget = budget)
+        fun forTags(fs: NetFs, path: String, size: Long, budget: Long = TAG_BUDGET, lost: (IOException) -> Unit = {}): NetRange =
+            NetRange(fs, path, size, Executor { it.run() }, chunk = 64 * 1024, aheadCount = 0, keep = 16, budget = budget, lost = lost)
 
         /** At most this much of a file is read for its tags (a FLAC with a picture of many MB: the file names stay). */
         const val TAG_BUDGET = 8L * 1024 * 1024
