@@ -11,7 +11,7 @@ Kotlin과 Rust가 같은 파일로 검사합니다. Kotlin 쪽은 `next/src/test
 | 폴더 | Rust crate | 내용 |
 |---|---|---|
 | `match/` | siren-match | 같은 곡인지 가리기: 공유 플레이리스트, YouTube Music, 폴백 모드의 곡 고르기, 가나 읽기 |
-| `lyrics/` | siren-lyrics | 가사 파일 해석(LRC, YRC, TTML …), 고르는 순서, 번역·발음 줄 짝, 한글 발음, 다른 녹음의 시간 맞추기 |
+| `lyrics/` | siren-lyrics | 가사 파일 해석(LRC, YRC, TTML …), 가사 웹페이지와 YouTube 자막 읽기, 고르는 순서, 번역·발음 줄 짝, 한글 발음, 다른 녹음의 시간 맞추기 |
 | `play/` | siren-play | 폴백 모드(`list-fallback`, `fallback-*`), 공유 플레이리스트 대기열(`mixed-*`), 기기 음악 플레이어(`local-*`), 오디오 포커스, 취침 타이머 |
 | `link/` | siren-link | Siren 링크: 주고받는 JSON, 코드와 키, 넘길 곡 자르기, 리모컨 화면 |
 | `sync/` | siren-sync | 두 기기의 플레이리스트·가사 연결 합치기, 저장 파일 형식 |
@@ -71,5 +71,5 @@ GOLDEN_RECORD=1 ./gradlew :next:testDebugUnitTest -x behaviourDebugUnitTest --te
 
 - `SpotifyPlayback`의 단계별 동작(Spotify 명령의 순서와 다시 시도), 폴백 모드를 앱에 잇는 `SirenApp`의 코드. 기존 단위 테스트(`SpotifyPlaybackTest` 등)가 지킵니다.
 - `match/ytm-spotify-id`는 `SirenApp` 안의 비공개 반복을 테스트에서 다시 만든 것이라, 그 반복 자체가 바뀌면 모릅니다.
-- Siren 링크의 연결·암호화·짝 맺기(소켓, 6자리 코드), 가사 웹페이지에서 본문 뽑기, 영상 자막 읽기, 실제 소리.
-- 실제 노래의 가사는 넣지 않았습니다. 가사 줄은 지어낸 것입니다.
+- Siren 링크의 연결·암호화·짝 맺기(소켓, 6자리 코드), 영상 화면의 글자 읽기(OCR), 실제 소리.
+- 실제 노래의 가사와 실제 웹페이지는 넣지 않았습니다. 가사 줄과 페이지는 지어낸 것입니다.

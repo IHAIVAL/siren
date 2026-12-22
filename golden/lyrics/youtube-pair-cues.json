@@ -1,0 +1,18 @@
+{
+"format": 1,
+"area": "lyrics",
+"topic": "youtube-pair-cues",
+"kotlin": "YouTube.pairCues",
+"cases": [
+{"name": "at the same times", "in": {"orig": [{"startMs": 0, "durMs": 3500, "text": "夜の街を歩いてく"}, {"startMs": 4000, "durMs": 3500, "text": "ひとつだけ願いを"}, {"startMs": 8000, "durMs": 3500, "text": "君の声が聞こえた"}, {"startMs": 12000, "durMs": 3500, "text": "さよならの前に"}], "korean": [{"startMs": 100, "durMs": 3500, "text": "밤거리를 걸어가"}, {"startMs": 4100, "durMs": 3500, "text": "단 하나의 소원을"}, {"startMs": 8100, "durMs": 3500, "text": "네 목소리가 들렸어"}, {"startMs": 12100, "durMs": 3500, "text": "작별하기 전에"}]},
+ "out": [{"orig": "夜の街を歩いてく", "ko": "밤거리를 걸어가"}, {"orig": "ひとつだけ願いを", "ko": "단 하나의 소원을"}, {"orig": "君の声が聞こえた", "ko": "네 목소리가 들렸어"}, {"orig": "さよならの前に", "ko": "작별하기 전에"}]},
+{"name": "half a cue late", "in": {"orig": [{"startMs": 0, "durMs": 3500, "text": "夜の街を歩いてく"}, {"startMs": 4000, "durMs": 3500, "text": "ひとつだけ願いを"}, {"startMs": 8000, "durMs": 3500, "text": "君の声が聞こえた"}, {"startMs": 12000, "durMs": 3500, "text": "さよならの前に"}], "korean": [{"startMs": 1900, "durMs": 3500, "text": "밤거리를 걸어가"}, {"startMs": 5900, "durMs": 3500, "text": "단 하나의 소원을"}, {"startMs": 9900, "durMs": 3500, "text": "네 목소리가 들렸어"}, {"startMs": 13900, "durMs": 3500, "text": "작별하기 전에"}]},
+ "out": []},
+{"name": "one long Korean cue", "in": {"orig": [{"startMs": 0, "durMs": 3500, "text": "夜の街を歩いてく"}, {"startMs": 4000, "durMs": 3500, "text": "ひとつだけ願いを"}, {"startMs": 8000, "durMs": 3500, "text": "君の声が聞こえた"}, {"startMs": 12000, "durMs": 3500, "text": "さよならの前に"}], "korean": [{"startMs": 0, "durMs": 9000, "text": "밤거리를 걸어가"}]},
+ "out": [{"orig": "夜の街を歩いてく", "ko": "밤거리를 걸어가"}, {"orig": "ひとつだけ願いを", "ko": "밤거리를 걸어가"}]},
+{"name": "Korean lines in the original", "in": {"orig": [{"startMs": 0, "durMs": 3500, "text": "夜の街を歩いてく"}, {"startMs": 4000, "durMs": 3500, "text": "단 하나의 소원을"}], "korean": [{"startMs": 0, "durMs": 3500, "text": "밤거리를 걸어가"}, {"startMs": 4000, "durMs": 3500, "text": "단 하나의 소원을"}]},
+ "out": [{"orig": "夜の街を歩いてく", "ko": "밤거리를 걸어가"}]},
+{"name": "without durations", "in": {"orig": [{"startMs": 0, "durMs": 0, "text": "夜の街を歩いてく"}, {"startMs": 4000, "durMs": 0, "text": "ひとつだけ願いを"}], "korean": [{"startMs": 0, "durMs": 0, "text": "밤거리를 걸어가"}, {"startMs": 4000, "durMs": 0, "text": "단 하나의 소원을"}]},
+ "out": [{"orig": "夜の街を歩いてく", "ko": "밤거리를 걸어가"}, {"orig": "ひとつだけ願いを", "ko": "단 하나의 소원을"}]}
+]
+}

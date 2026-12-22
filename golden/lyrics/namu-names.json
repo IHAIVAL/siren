@@ -1,0 +1,22 @@
+{
+"format": 1,
+"area": "lyrics",
+"topic": "namu-names",
+"kotlin": "Namuwiki.candidates, artistAliases, artistReading",
+"cases": [
+{"name": "Ado, いばら", "in": {"artist": "Ado", "title": "いばら", "clean": "いばら"},
+ "out": {"candidates": ["いばら(Ado)", "いばら", "いばら(노래)", "いばら(곡)"], "aliases": ["Ado", "아도"], "reading": "아도"}},
+{"name": "IVE (아이브), Love (feat. X)", "in": {"artist": "IVE (아이브)", "title": "Love (feat. X)", "clean": "Love"},
+ "out": {"candidates": ["Love(IVE (아이브))", "Love(IVE)", "Love(아이브)", "Love", "Love(노래)", "Love(곡)", "Love (feat. X)"], "aliases": ["IVE (아이브)", "IVE", "아이브"], "reading": null}},
+{"name": "Hoshimachi Suisei, Stellar", "in": {"artist": "Hoshimachi Suisei", "title": "Stellar", "clean": "Stellar"},
+ "out": {"candidates": ["Stellar(Hoshimachi Suisei)", "Stellar", "Stellar(노래)", "Stellar(곡)"], "aliases": ["Hoshimachi Suisei", "호시마치 스이세이", "스이세이 호시마치"], "reading": "호시마치 스이세이"}},
+{"name": "米津玄師, Lemon", "in": {"artist": "米津玄師", "title": "Lemon", "clean": ""},
+ "out": {"candidates": ["Lemon(米津玄師)", "Lemon", "Lemon(노래)", "Lemon(곡)"], "aliases": ["米津玄師"], "reading": null}},
+{"name": "nobody, 밤", "in": {"artist": "", "title": "밤", "clean": "밤"}, "out": {"candidates": ["밤", "밤(노래)", "밤(곡)"], "aliases": [], "reading": null}},
+{"name": "Ado, no title", "in": {"artist": "Ado", "title": "", "clean": ""}, "out": {"candidates": [], "aliases": ["Ado", "아도"], "reading": "아도"}},
+{"name": "(아이브) IVE, 밤", "in": {"artist": "(아이브) IVE", "title": "밤", "clean": "밤"},
+ "out": {"candidates": ["밤((아이브) IVE)", "밤", "밤(노래)", "밤(곡)"], "aliases": ["(아이브) IVE"], "reading": null}},
+{"name": "Mrs. GREEN APPLE, ケセラセラ", "in": {"artist": "Mrs. GREEN APPLE", "title": "ケセラセラ", "clean": "ケセラセラ"},
+ "out": {"candidates": ["ケセラセラ(Mrs. GREEN APPLE)", "ケセラセラ", "ケセラセラ(노래)", "ケセラセラ(곡)"], "aliases": ["Mrs. GREEN APPLE"], "reading": null}}
+]
+}

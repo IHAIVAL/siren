@@ -1,7 +1,12 @@
 package com.oneuibook.siren.next.lyrics
 
+import com.oneuibook.siren.next.core.ffi.PageKind
 import com.oneuibook.siren.next.core.ffi.lyricsKoreanShare
 import com.oneuibook.siren.next.core.ffi.pageEnough
+import com.oneuibook.siren.next.core.ffi.webPageKind
+import com.oneuibook.siren.next.core.ffi.webPagePlace
+import com.oneuibook.siren.next.core.ffi.webPagePlainFits
+import com.oneuibook.siren.next.core.wire
 import org.json.JSONObject
 import java.io.File
 
@@ -286,10 +291,7 @@ class WebFill(private val http: LyricsHttp, private val found: Found, private va
     companion object {
         const val TISTORY = "tistory"
         const val OTHERS = "web"
-        fun tistory(url: String): Boolean {
-            val host = runCatching { java.net.URI(url).host }.getOrNull()?.lowercase() ?: return false
-            return host == "tistory.com" || host.endsWith(".tistory.com")
-        }
+        fun tistory(url: String): Boolean = webPageKind(url.wire()) == PageKind.TISTORY
     }
     private val label = if (which == TISTORY) "Tistory" else "Web"
 
@@ -332,10 +334,7 @@ class YureFill(private val http: LyricsHttp, private val found: Found, private v
     companion object {
         const val ID = "yure"
         const val LABEL = "yure.me"
-        fun yure(url: String): Boolean {
-            val host = runCatching { java.net.URI(url).host }.getOrNull()?.lowercase() ?: return false
-            return host == "yure.me" || host.endsWith(".yure.me")
-        }
+        fun yure(url: String): Boolean = webPageKind(url.wire()) == PageKind.YURE
     }
 
     override fun fill(q: LyricsQuery, base: Lyrics?, wantKo: Boolean): Lyrics? {
@@ -405,37 +404,19 @@ class WebTop(private val http: LyricsHttp, private val found: Found, private val
         /** How long the turn waits for Namuwiki once the pages are read. */
         const val NAMU_WAIT_MS = 15_000L
         private val pool = java.util.concurrent.Executors.newCachedThreadPool { r -> Thread(r, "lyrics-pool").apply { isDaemon = true } }
-        fun kind(url: String) = if (YureFill.yure(url)) YureFill.ID else if (WebFill.tistory(url)) WebFill.TISTORY else WebFill.OTHERS
+        fun kind(url: String) = when (webPageKind(url.wire())) { PageKind.YURE -> YureFill.ID; PageKind.TISTORY -> WebFill.TISTORY; PageKind.OTHER -> WebFill.OTHERS }
         private fun label(kind: String) = when (kind) { YureFill.ID -> YureFill.LABEL; WebFill.TISTORY -> "Tistory"; else -> "Web" }
 
         /** The order among answers about as good (user card 12-19): yure.me and Namuwiki, Tistory, Naver blogs, the others. */
-        fun rank(url: String?): Int {
-            if (url == null) return 0   // (Namuwiki's article)
-            val host = runCatching { java.net.URI(url).host }.getOrNull()?.lowercase() ?: return 3
-            return when {
-                YureFill.yure(url) || host == "namu.wiki" -> 0
-                WebFill.tistory(url) -> 1
-                host == "blog.naver.com" || host == "m.blog.naver.com" -> 2
-                else -> 3
-            }
-        }
-
-        private val TITLE = Regex("(?is)<title[^>]*>(.*?)</title>")
-        private val HEAD = Regex("(?is)<h[1-3]\\b[^>]*>(.*?)</h[1-3]>")
+        fun rank(url: String?): Int = webPagePlace(url?.wire())
 
         /**
          * A page that is plainly this song's lyrics, for a song with none yet (3.0.1 P6: a list of a singer's karaoke
-         * numbers passed): the song's title in the page's title or first heading, the artist named (spaces and marks left
-         * out), 12 lines at least, half of the originals 6 letters or more.
+         * numbers passed): the song's title in the page's title or first heading, the artist named, 12 lines at least,
+         * half of the originals 6 letters or more.
          */
-        fun plainFits(html: String, pairs: List<PageLine>, q: LyricsQuery): Boolean {
-            if (pairs.size < 12) return false
-            if (pairs.count { LyricsText.norm(it.orig).length >= 6 } * 2 < pairs.size) return false
-            val heads = listOfNotNull(TITLE.find(html)?.groupValues?.get(1), HEAD.find(html)?.groupValues?.get(1))
-                .map { LyricsText.norm(Html.decode(Html.TAG.replace(it, " "))) }
-            val titled = listOfNotNull(q.clean, q.alt).any { val n = LyricsText.norm(it); n.length >= 2 && heads.any { h -> h.contains(n) } }
-            return titled && Namuwiki.namesArtist(html, q.primary)
-        }
+        fun plainFits(html: String, pairs: List<PageLine>, q: LyricsQuery): Boolean =
+            webPagePlainFits(html.wire(), pairs.wire(), q.primary.wire(), listOfNotNull(q.clean, q.alt).wire())
     }
 
     /** One answer: its lyrics, how much it covers, its [rank] and its place in the search. */

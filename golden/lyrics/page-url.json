@@ -1,0 +1,32 @@
+{
+"format": 1,
+"area": "lyrics",
+"topic": "page-url",
+"kotlin": "WebPage.pageUrl; WebTop.kind, rank",
+"cases": [
+{"name": "http://b.tistory.com/12#x", "in": {"url": "http://b.tistory.com/12#x"}, "out": {"fetch": "https://b.tistory.com/12", "kind": "tistory", "rank": 1}},
+{"name": "https://tistory.com/a", "in": {"url": "https://tistory.com/a"}, "out": {"fetch": "https://tistory.com/a", "kind": "tistory", "rank": 1}},
+{"name": "https://my_blog.tistory.com/3", "in": {"url": "https://my_blog.tistory.com/3"},
+ "out": {"fetch": "https://my_blog.tistory.com/3", "kind": "tistory", "rank": 1}},
+{"name": "https://yure.me/song/1?x=1", "in": {"url": "https://yure.me/song/1?x=1"}, "out": {"fetch": "https://yure.me/song/1?x=1", "kind": "yure", "rank": 0}},
+{"name": "https://www.yure.me/", "in": {"url": "https://www.yure.me/"}, "out": {"fetch": "https://www.yure.me/", "kind": "yure", "rank": 0}},
+{"name": "https://notyure.me/", "in": {"url": "https://notyure.me/"}, "out": {"fetch": "https://notyure.me/", "kind": "web", "rank": 3}},
+{"name": "https://blog.naver.com/someone/223000000001", "in": {"url": "https://blog.naver.com/someone/223000000001"},
+ "out": {"fetch": "https://m.blog.naver.com/someone/223000000001", "kind": "web", "rank": 2}},
+{"name": "https://blog.naver.com/PostView.naver?blogId=someone&logNo=223000000001", "in": {"url": "https://blog.naver.com/PostView.naver?blogId=someone&logNo=223000000001"},
+ "out": {"fetch": "https://m.blog.naver.com/someone/223000000001", "kind": "web", "rank": 2}},
+{"name": "https://blog.naver.com/someone", "in": {"url": "https://blog.naver.com/someone"}, "out": {"fetch": null, "kind": "web", "rank": 2}},
+{"name": "https://namu.wiki/w/x", "in": {"url": "https://namu.wiki/w/x"}, "out": {"fetch": null, "kind": "web", "rank": 0}},
+{"name": "https://www.google.co.kr/url?q=x", "in": {"url": "https://www.google.co.kr/url?q=x"}, "out": {"fetch": null, "kind": "web", "rank": 3}},
+{"name": "https://m.youtube.com/watch?v=1", "in": {"url": "https://m.youtube.com/watch?v=1"}, "out": {"fetch": null, "kind": "web", "rank": 3}},
+{"name": "https://music.bugs.co.kr/track/1", "in": {"url": "https://music.bugs.co.kr/track/1"}, "out": {"fetch": null, "kind": "web", "rank": 3}},
+{"name": "https://xx.com/", "in": {"url": "https://xx.com/"}, "out": {"fetch": "https://xx.com/", "kind": "web", "rank": 3}},
+{"name": "https://x.com/a", "in": {"url": "https://x.com/a"}, "out": {"fetch": null, "kind": "web", "rank": 3}},
+{"name": "ftp://a.example/", "in": {"url": "ftp://a.example/"}, "out": {"fetch": null, "kind": "web", "rank": 3}},
+{"name": "  HTTPS://Example.COM/Path  ", "in": {"url": "  HTTPS://Example.COM/Path  "}, "out": {"fetch": "HTTPS://Example.COM/Path", "kind": "web", "rank": 3}},
+{"name": "https://a.example/가사?q=밤", "in": {"url": "https://a.example/가사?q=밤"}, "out": {"fetch": "https://a.example/가사?q=밤", "kind": "web", "rank": 3}},
+{"name": "https://a.example/a b", "in": {"url": "https://a.example/a b"}, "out": {"fetch": null, "kind": "web", "rank": 3}},
+{"name": "not an address", "in": {"url": "not an address"}, "out": {"fetch": null, "kind": "web", "rank": 3}},
+{"name": "empty", "in": {"url": ""}, "out": {"fetch": null, "kind": "web", "rank": 3}}
+]
+}

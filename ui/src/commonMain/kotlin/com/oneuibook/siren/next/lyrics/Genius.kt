@@ -1,8 +1,12 @@
 package com.oneuibook.siren.next.lyrics
 
-import org.json.JSONObject
+import com.oneuibook.siren.next.core.ffi.geniusIsSection
+import com.oneuibook.siren.next.core.ffi.geniusKoreanTranslation
+import com.oneuibook.siren.next.core.ffi.geniusPageLines
+import com.oneuibook.siren.next.core.ffi.geniusPair
+import com.oneuibook.siren.next.core.ffi.geniusSearch
+import com.oneuibook.siren.next.core.wire
 import java.net.URLEncoder
-import java.util.Locale
 
 /**
  * Genius (ported from the old app, user 12-01): its Korean translation page (`translation_songs`, ko) paired with the
@@ -33,146 +37,21 @@ class Genius(private val http: LyricsHttp) {
     companion object {
         private const val BASE = "https://genius.com"
 
-        private val TRANSLATION_ACCOUNT = Regex("(?i)^genius\\b.*(translation|romaniz|번역|翻訳|traduc|übersetz)")
+        // (the answers and pages are read in the core: core/siren-lyrics, genius.rs)
 
         /** Song hits of a `search/multi` (or `search/song`) answer, in order, without repeats. */
-        fun parseSearch(body: String?): List<Hit> {
-            val out = ArrayList<Hit>()
-            if (body.isNullOrEmpty()) return out
-            val seen = HashSet<Long>()
-            val sections = JSONObject(body).optJSONObject("response")?.optJSONArray("sections") ?: return out
-            for (i in 0 until sections.length()) {
-                val hits = sections.optJSONObject(i)?.optJSONArray("hits") ?: continue
-                for (j in 0 until hits.length()) {
-                    val hit = hits.optJSONObject(j) ?: continue
-                    if (hit.optString("type") != "song") continue
-                    val s = hit.optJSONObject("result") ?: continue
-                    val id = s.optLong("id", 0L)
-                    val url = s.optString("url", "")
-                    if (id <= 0L || !url.startsWith("$BASE/") || !seen.add(id)) continue
-                    val primary = s.optJSONObject("primary_artist")?.optString("name", "") ?: ""
-                    val artists = s.optString("artist_names", "").ifEmpty { primary }
-                    out.add(Hit(id, s.optString("title", ""), artists, url,
-                        TRANSLATION_ACCOUNT.containsMatchIn(primary) || TRANSLATION_ACCOUNT.containsMatchIn(artists),
-                        s.optBoolean("instrumental", false)))
-                }
-            }
-            return out
-        }
+        fun parseSearch(body: String?): List<Hit> = geniusSearch(body.wire()).map { Hit(it.id, it.title, it.artists, it.url, it.translation, it.instrumental) }
 
-        /** The Korean translation's page from a `songs/<id>` answer (`translation_songs`, language `ko`); null for none. */
-        fun parseKoreanTranslation(body: String?): String? {
-            if (body.isNullOrEmpty()) return null
-            val ts = JSONObject(body).optJSONObject("response")?.optJSONObject("song")?.optJSONArray("translation_songs") ?: return null
-            for (i in 0 until ts.length()) {
-                val o = ts.optJSONObject(i) ?: continue
-                if (o.optString("language").lowercase(Locale.ROOT) != "ko") continue
-                val url = o.optString("url", "").ifEmpty { o.optString("path", "").let { if (it.startsWith("/")) BASE + it else "" } }
-                if (url.startsWith("$BASE/")) return url
-            }
-            return null
-        }
+        /** The Korean translation's page from a `songs/<id>` answer; null for none. */
+        fun parseKoreanTranslation(body: String?): String? = geniusKoreanTranslation(body.wire())
 
-        private val DIV_TAG = Regex("(?i)<(/?)div\\b[^>]*>")
-        private val BREAK = Regex("(?i)<br\\b[^>]*>")
-        private val TAG = Regex("<[^>]+>")
-        private val SCRIPT = Regex("(?is)<(script|style)\\b[^>]*>.*?</\\1>")
-        private val SECTION = Regex("^\\[[^\\]]{1,60}]$")
-        private val JUNK = Regex("(?i)^(you might also like|\\d*\\s*embed|see .* live|get tickets as low as.*|\\d+\\s+contributors?.*)$")
+        fun isSection(line: String) = geniusIsSection(line.wire())
 
-        fun isSection(line: String) = SECTION.matches(line.trim())
+        /** The lyric lines of a song page, section headers ("[Verse 1]") kept as lines. */
+        fun pageLines(html: String?): List<String> = geniusPageLines(html.wire())
 
-        /**
-         * The lyric lines of a song page, section headers ("[Verse 1]") kept as lines: the text of every
-         * `data-lyrics-container="true"` element, without the page's header inside it (`data-exclude-from-selection`:
-         * contributors, "Translations", the song's description), one line per `<br>`.
-         */
-        fun pageLines(html: String?): List<String> {
-            val out = ArrayList<String>()
-            if (html.isNullOrEmpty()) return out
-            val page = SCRIPT.replace(html, "")
-            var from = 0
-            while (true) {
-                val at = page.indexOf("data-lyrics-container=\"true\"", from)
-                if (at < 0) break
-                val start = page.lastIndexOf("<div", at)
-                val open = page.indexOf('>', at)
-                if (start < 0 || open < 0) break
-                val end = matchingClose(page, start)
-                if (end < 0) break
-                var inner = page.substring(open + 1, end)
-                inner = removeElements(inner, "data-exclude-from-selection=\"true\"")
-                val text = Html.decode(TAG.replace(BREAK.replace(inner, "\n"), ""))
-                for (raw in text.split('\n')) {
-                    val l = raw.replace(' ', ' ').trim()
-                    if (l.isNotEmpty() && !JUNK.matches(l)) out.add(l)
-                }
-                from = end
-            }
-            return out
-        }
-
-        /** Index of the `</div>` that closes the `<div` at [start] (-1 when the page ends first). */
-        private fun matchingClose(s: String, start: Int): Int {
-            var depth = 0
-            for (m in DIV_TAG.findAll(s, start)) {
-                if (m.groupValues[1].isEmpty()) depth++ else depth--
-                if (depth == 0) return m.range.first
-            }
-            return -1
-        }
-
-        /** [s] without the `<div>` elements (and what is in them) that carry [attr]. */
-        private fun removeElements(s: String, attr: String): String {
-            var cur = s
-            while (true) {
-                val at = cur.indexOf(attr)
-                if (at < 0) return cur
-                val start = cur.lastIndexOf("<div", at)
-                val end = if (start < 0) -1 else matchingClose(cur, start)
-                if (start < 0 || end < 0) return cur.substring(0, at) + cur.substring(at + attr.length)
-                cur = cur.substring(0, start) + cur.substring(cur.indexOf('>', end) + 1)
-            }
-        }
-
-        private fun sections(lines: List<String>): List<List<String>> {
-            val out = ArrayList<MutableList<String>>()
-            var cur: MutableList<String>? = null
-            for (l in lines) {
-                if (isSection(l)) { cur = ArrayList(); out.add(cur); continue }
-                if (cur == null) { cur = ArrayList(); out.add(cur) }
-                cur.add(l)
-            }
-            return out.filter { it.isNotEmpty() }
-        }
-
-        /**
-         * (original, Korean) pairs from an original page and its translation page. Genius's translations follow the
-         * original line by line: sections with the same number of lines are paired line by line; when the sections differ,
-         * the whole pages are paired only when they have the same number of lines. Lines already in Korean (a Korean song's
-         * lines, or a line the translation leaves as it is) are left out.
-         */
-        fun pair(orig: List<String>, tr: List<String>): List<PageLine> {
-            val out = ArrayList<PageLine>()
-            val so = sections(orig)
-            val st = sections(tr)
-            if (so.size == st.size && so.size > 1) {
-                for (i in so.indices) if (so[i].size == st[i].size) for (j in so[i].indices) add(out, so[i][j], st[i][j])
-            }
-            if (out.size < 3) {
-                out.clear()
-                val a = orig.filter { !isSection(it) }
-                val b = tr.filter { !isSection(it) }
-                if (a.size == b.size) for (i in a.indices) add(out, a[i], b[i])
-            }
-            return out
-        }
-
-        private fun add(out: MutableList<PageLine>, o: String, k: String) {
-            if (LyricsText.hasHangul(o) || !LyricsText.hasHangul(k) || LyricsText.norm(o) == LyricsText.norm(k)) return
-            out.add(PageLine(o, k))
-        }
-
+        /** (original, Korean) pairs from an original page and its translation page, section by section. */
+        fun pair(orig: List<String>, tr: List<String>): List<PageLine> = geniusPair(orig.wire(), tr.wire()).app()
     }
 }
 

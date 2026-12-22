@@ -1,0 +1,20 @@
+{
+"format": 1,
+"area": "lyrics",
+"topic": "html",
+"kotlin": "Html.decode, lines",
+"cases": [
+{"name": "entities", "in": {"html": "Tom &amp; Jerry &lt;3 &hearts; &#39;x&#39; &#x1F600; &nope; &AMP;"},
+ "out": {"decoded": "Tom & Jerry <3 ♥ 'x' 😀 &nope; &AMP;", "lines": ["Tom & Jerry <3 ♥ 'x' 😀 &nope; &AMP;"]}},
+{"name": "escaped twice", "in": {"html": "&amp;lsquo;밤&amp;rsquo; &amp;amp;amp;amp;"}, "out": {"decoded": "‘밤’ &amp;", "lines": ["‘밤’ &amp;"]}},
+{"name": "spaces that are entities", "in": {"html": "a&nbsp;b&#160;c&emsp;d&zwj;e&shy;f"}, "out": {"decoded": "a b c def", "lines": ["a b c def"]}},
+{"name": "lines", "in": {"html": "<html><head><title>x</title></head><body><!-- <p>no</p> --><p>밤 거리</p>one<br/>two<BR class=x>three<div>four</div><li>five</li><script>var a='<p>no</p>'</script></body></html>"},
+ "out": {"decoded": "<html><head><title>x</title></head><body><!-- <p>no</p> --><p>밤 거리</p>one<br/>two<BR class=x>three<div>four</div><li>five</li><script>var a='<p>no</p>'</script></body></html>", "lines": ["밤 거리", "one", "two", "threefour", "five"]}},
+{"name": "wide spaces and marks of no width", "in": {"html": "<p>\u3000夜の\u3000\u3000街\u200b\ufeff\u00a0</p>\t\n<p> </p>"},
+ "out": {"decoded": "<p>\u3000夜の\u3000\u3000街\u200b\ufeff\u00a0</p>\t\n<p> </p>", "lines": ["夜の 街"]}},
+{"name": "a tag left open", "in": {"html": "<p>a<style>p{}</p><p>b</p> <b"},
+ "out": {"decoded": "<p>a<style>p{}</p><p>b</p> <b", "lines": ["ap{}", "b", "<b"]}},
+{"name": "a number too big", "in": {"html": "&#x110000;x&#9999999;y&#0;"}, "out": {"decoded": "xy\u0000", "lines": ["xy\u0000"]}},
+{"name": "nothing", "in": {"html": null}, "out": {"decoded": "", "lines": []}}
+]
+}

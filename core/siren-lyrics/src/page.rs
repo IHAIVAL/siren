@@ -87,7 +87,7 @@ pub fn is_romaji_line(s: &str) -> bool {
 
 /// The whole of [w] is romaji syllables: a doubled consonant's first letter or not, a consonant or none, a vowel; or an n
 /// with no vowel after it.
-fn is_romaji_word(w: &str) -> bool {
+pub(crate) fn is_romaji_word(w: &str) -> bool {
     let c: Vec<char> = w.chars().collect();
     let at = |i: usize| c.get(i).copied().unwrap_or(' ');
     let vowel = |i: usize| "aeiouāīūēō".contains(at(i));

@@ -4,6 +4,7 @@ mod app;
 mod kept;
 mod lyrics;
 mod output_test;
+mod pages;
 mod play;
 mod playlists;
 mod recap;
