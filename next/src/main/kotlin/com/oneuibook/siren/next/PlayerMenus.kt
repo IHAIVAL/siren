@@ -146,9 +146,7 @@ class PlayerMenus(
         }
     }
 
-    private fun entryOf(t: com.oneuibook.siren.next.state.Track) = if (t.id.source == Source.LOCAL) app.library.byId()[t.id.value]?.let {
-        com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromItem(com.oneuibook.siren.next.local.LocalLibrary.item(it)) }
-        else com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromTrack(t)
+    private fun entryOf(t: com.oneuibook.siren.next.state.Track) = com.oneuibook.siren.next.playlist.AppLike.entryOf(app, t)
 
     /**
      * ＋ (old plusTap, PORT_PLAN 3.1; user card 12-12 "＋를 예전처럼 되돌리기", as in 2.5.0): the song is liked in the app at
@@ -169,12 +167,7 @@ class PlayerMenus(
      * The sheet's first row: the ✓ goes at once, in the player and in every list (R2: one value). A song only Spotify had
      * liked is taken into the app's likes first, so its take-back goes to Spotify with the others.
      */
-    private fun unlike(t: com.oneuibook.siren.next.state.Track, e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry) {
-        val pl = app.playlists
-        if (!pl.isLiked(t.id)) pl.importLiked(listOf(e))
-        if (pl.isLiked(t.id)) pl.toggleLiked(e)
-        if (t.id.source == Source.SPOTIFY) app.browse.liked.drop(t.id.local)
-    }
+    private fun unlike(t: com.oneuibook.siren.next.state.Track, e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry) = com.oneuibook.siren.next.playlist.AppLike.unlike(app, t, e)
 
     /** ⋮ (old moreMenu): the song's actions as a sheet with the song on top. */
     fun more(item: BrowseItem?) {

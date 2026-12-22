@@ -42,6 +42,11 @@ impl Entry {
         self.source == LOCAL
     }
 
+    /// A song of a music server ("net.<server>.<key>"): the same id on every device that has the server.
+    pub fn is_net(&self) -> bool {
+        self.is_local() && self.id.starts_with("net.")
+    }
+
     /// The player's id of this song; None when it has none.
     pub fn track_id(&self) -> Option<String> {
         let id = if self.id.is_empty() {

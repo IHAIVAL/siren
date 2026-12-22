@@ -1,0 +1,164 @@
+package com.oneuibook.siren.next.watch
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
+
+/**
+ * What the watch app (wear/) and the phone say to each other (docs/WATCH_PLAN.md 3). No Android types. This file,
+ * [WatchClock] and the player's glyphs are compiled into both apps from here (wear/build.gradle.kts).
+ *
+ * The watch speaks first: the phone sends nothing to a watch that has not asked ([WatchAsk.OPEN]) in the last
+ * [LEASE_MS]. A field one side does not know is passed over, so an older watch app goes on with a newer phone.
+ */
+object WatchWire {
+    /** Watch → phone: a [WatchAsk]. */
+    const val ASK = "/siren/ask"
+    /** Phone → watch: a [WatchNow]; a [WatchPicture]; a [WatchLyrics]. */
+    const val NOW = "/siren/now"
+    const val ART = "/siren/art"
+    const val LYRICS = "/siren/lyrics"
+    /** The capability the phone app tells the watch it has (res/values/wear.xml). */
+    const val CAPABILITY = "siren_phone"
+
+    /** How long the phone goes on telling a watch that says nothing more, and how often an open watch app asks again. */
+    const val LEASE_MS = 5 * 60_000L
+    const val RENEW_MS = 4 * 60_000L
+    /** The most one message may weigh (the data layer's own limit is 100 KB). */
+    const val MAX_BYTES = 90_000
+}
+
+/** A press or a wish from the watch. [at]: the watch's clock when it was sent, answered in [WatchNow.echo]. */
+data class WatchAsk(
+    val what: String,
+    /** [VOLUME]: 0–100; [SEEK]: ms. */
+    val arg: Long = 0,
+    /** [OPEN]: the watch screen's width in pixels, and the song whose picture it still has. */
+    val px: Int = 0,
+    val have: String = "",
+    val at: Long = 0,
+) {
+    fun bytes(): ByteArray = JSONObject().put("what", what).put("arg", arg).put("px", px).put("have", have).put("at", at).toString().toByteArray()
+
+    companion object {
+        /** The watch app is on screen: the song now, then every change, for [WatchWire.LEASE_MS]. */
+        const val OPEN = "open"
+        /** It left the screen: nothing more. */
+        const val CLOSE = "close"
+        const val TOGGLE = "toggle"
+        const val NEXT = "next"
+        const val PREVIOUS = "prev"
+        const val LIKE = "like"
+        const val VOLUME = "volume"
+        const val SEEK = "seek"
+
+        fun of(b: ByteArray): WatchAsk? = json(b)?.let { o ->
+            val what = o.optString("what").ifEmpty { return null }
+            WatchAsk(what, o.optLong("arg"), o.optInt("px"), o.optString("have"), o.optLong("at"))
+        }
+    }
+}
+
+/** The song as the phone plays it now. No song: [key] empty. */
+data class WatchNow(
+    val key: String = "",
+    val title: String = "",
+    val artist: String = "",
+    val playing: Boolean = false,
+    /** Where the song was when the phone's clock said [clock], and its length (0 unknown). */
+    val positionMs: Long = 0,
+    val durationMs: Long = 0,
+    val clock: Long = 0,
+    val liked: Boolean = false,
+    /** 0–100; -1: this output's volume is not the phone's to set. */
+    val volume: Int = -1,
+    /** Where it sounds; "" on the phone itself. */
+    val output: String = "",
+    /** The cover's colours: the darkest wash and the brightest glow (ARGB). */
+    val base: Int = 0xFF101010.toInt(),
+    val accent: Int = 0xFFFFFFFF.toInt(),
+    /** The [WatchAsk.at] this answers (0: a change on the phone, nothing was asked). */
+    val echo: Long = 0,
+) {
+    val hasSong: Boolean get() = key.isNotEmpty()
+
+    fun bytes(): ByteArray = JSONObject().put("key", key).put("title", title).put("artist", artist).put("playing", playing)
+        .put("pos", positionMs).put("dur", durationMs).put("clock", clock).put("liked", liked).put("vol", volume).put("out", output)
+        .put("base", base).put("accent", accent).put("echo", echo).toString().toByteArray()
+
+    /** The same but for the time: a message that only says the song went on as expected is not worth sending. */
+    fun sameBut(o: WatchNow): Boolean = copy(positionMs = 0, clock = 0, echo = 0) == o.copy(positionMs = 0, clock = 0, echo = 0)
+
+    /** Where the song is when the phone's clock says [phoneNow]. */
+    fun positionAt(phoneNow: Long): Long {
+        val p = if (playing) positionMs + (phoneNow - clock).coerceAtLeast(0) else positionMs
+        return if (durationMs > 0) p.coerceIn(0, durationMs) else p.coerceAtLeast(0)
+    }
+
+    companion object {
+        fun of(b: ByteArray): WatchNow? = json(b)?.let { o ->
+            WatchNow(o.optString("key"), o.optString("title"), o.optString("artist"), o.optBoolean("playing"), o.optLong("pos"), o.optLong("dur"),
+                o.optLong("clock"), o.optBoolean("liked"), o.optInt("vol", -1), o.optString("out"), o.optInt("base", 0xFF101010.toInt()),
+                o.optInt("accent", 0xFFFFFFFF.toInt()), o.optLong("echo"))
+        }
+    }
+}
+
+/** The song's picture, ready to be laid over the whole watch screen ([WatchLook]): the key's length, the key, the JPEG. */
+class WatchPicture(val key: String, val jpeg: ByteArray) {
+    fun bytes(): ByteArray {
+        val k = key.toByteArray()
+        return byteArrayOf((k.size shr 8).toByte(), k.size.toByte()) + k + jpeg
+    }
+
+    companion object {
+        fun of(b: ByteArray): WatchPicture? {
+            if (b.size < 2) return null
+            val n = (b[0].toInt() and 255 shl 8) or (b[1].toInt() and 255)
+            if (b.size <= 2 + n) return null
+            return WatchPicture(String(b, 2, n), b.copyOfRange(2 + n, b.size))
+        }
+    }
+}
+
+/** The song's lyrics as the player's preview has them, timed for this recording. [synced] false: lines without times. */
+data class WatchLyrics(val key: String, val synced: Boolean, val lines: List<Line>) {
+    /** [trans]: the Korean line, or "". [spans]: how far the letters are sung: up to which letter, from when, until when. */
+    data class Line(val startMs: Long, val endMs: Long, val text: String, val trans: String = "", val spans: List<Span> = emptyList())
+    data class Span(val toChar: Int, val startMs: Long, val endMs: Long)
+
+    fun bytes(): ByteArray {
+        val a = JSONArray()
+        for (l in lines) a.put(JSONObject().put("s", l.startMs).put("e", l.endMs).put("t", l.text).apply {
+            if (l.trans.isNotEmpty()) put("k", l.trans)
+            if (l.spans.isNotEmpty()) put("w", JSONArray().apply { l.spans.forEach { put(it.toChar); put(it.startMs); put(it.endMs) } })
+        })
+        val out = ByteArrayOutputStream()
+        GZIPOutputStream(out).use { it.write(JSONObject().put("key", key).put("synced", synced).put("lines", a).toString().toByteArray()) }
+        return out.toByteArray()
+    }
+
+    /** The line sung at [ms], or -1 before the first. */
+    fun lineAt(ms: Long): Int = if (!synced) -1 else lines.indexOfLast { it.startMs in 0..ms }
+
+    companion object {
+        /** Unpacked lyrics larger than this are not lyrics. */
+        private const val MAX = 2_000_000
+
+        fun of(b: ByteArray): WatchLyrics? {
+            val raw = runCatching { GZIPInputStream(ByteArrayInputStream(b)).use { it.readNBytes(MAX + 1) } }.getOrNull()?.takeIf { it.size <= MAX } ?: return null
+            val o = json(raw) ?: return null
+            val a = o.optJSONArray("lines") ?: return null
+            return WatchLyrics(o.optString("key"), o.optBoolean("synced"), (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { l ->
+                val w = l.optJSONArray("w")
+                Line(l.optLong("s", -1), l.optLong("e", -1), l.optString("t"), l.optString("k"),
+                    if (w == null) emptyList() else (0 until w.length() / 3).map { Span(w.optInt(it * 3), w.optLong(it * 3 + 1), w.optLong(it * 3 + 2)) })
+            })
+        }
+    }
+}
+
+private fun json(b: ByteArray): JSONObject? = runCatching { JSONObject(String(b)) }.getOrNull()

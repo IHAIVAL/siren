@@ -42,8 +42,18 @@ class LinkSyncTest {
         val songsHere = ArrayList<Entry>()
         val shown = ArrayList<TrackId>()
         val lyricDocs = LyricDocs(pins, offsets, File(dir, "ly.json"), { it.run() }, { shown += it }, now = { clock })
-        val docs = PlaylistDocs(pl, { name }, findHere = { e -> songsHere.firstOrNull { UnifiedPlaylists.sameSong(e.title, e.artist, it.title, it.artist) } })
-        val sync = LinkSync(listOf(docs, lyricDocs)) { to, kind, body -> sent++; wire.addLast(Msg(name, to, kind, body.toString())) }
+        val docs = PlaylistDocs(pl, { name }, findHere = { e -> songsHere.firstOrNull { UnifiedPlaylists.sameSong(e.title, e.artist, it.title, it.artist) } }, hasNet = { id -> servers.any { it.id == id.split('.')[1] } })
+        var servers = listOf<com.oneuibook.siren.next.net.NetServer>()
+        val stamps = HashMap<String, Long>()
+        val goneNets = HashSet<String>()
+        val nets = NetDocs(object : NetDocs.Here {
+            override fun servers() = servers
+            override fun changedAt(id: String) = stamps[id] ?: 0L
+            override fun gone() = goneNets
+            override fun put(s: com.oneuibook.siren.next.net.NetServer, at: Long) { servers = servers.filter { it.id != s.id } + s; stamps[s.id] = at; goneNets -= s.id }
+            override fun drop(id: String, at: Long) { servers = servers.filter { it.id != id }; stamps[id] = at; goneNets += id }
+        })
+        val sync = LinkSync(listOf(nets, docs, lyricDocs)) { to, kind, body -> sent++; wire.addLast(Msg(name, to, kind, body.toString())) }
         init {
             devices[name] = this
             pl.changed = { docs.changed(it) }
@@ -176,6 +186,50 @@ class LinkSyncTest {
         meet(a, b)
         assertEquals("906", b.pl.get(p.id)!!.tracks[1].id)
         assertEquals(listOf("11", "12"), a.pl.get(p.id)!!.tracks.map { it.id })
+    }
+
+    /** 3.9.0: the music servers are the same list everywhere (the last change holds, a removal too); no password and no trusted certificate goes along. */
+    @Test fun theMusicServersAreTheSameOnBoth() {
+        val a = Device("devA", "Liked"); val b = Device("devB", "Liked")
+        val s = com.oneuibook.siren.next.net.NetServer("0a1b2c3d", "ftp", "NAS", "nas.local", 21, "", listOf("Music"), "me", plain = true, pin = "ab".repeat(32))
+        a.servers = listOf(s); a.stamps[s.id] = 5
+        meet(a, b)
+        assertEquals(listOf(s.copy(pin = "")), b.servers)
+        assertFalse(a.nets.local(s.id).toString(), "pin" in a.nets.local(s.id).toString() || "password" in a.nets.local(s.id).toString())
+        val before = a.sync.got + b.sync.got
+        meet(a, b)
+        assertEquals("nothing more to say", before, a.sync.got + b.sync.got)
+        b.servers = listOf(s.copy(name = "거실")); b.stamps[s.id] = 9; b.nets.changed(s.id); b.push(a)
+        assertEquals("거실", a.servers.single().name)
+        a.servers = emptyList(); a.goneNets += s.id; a.stamps[s.id] = 12
+        meet(a, b)
+        assertTrue(b.servers.isEmpty())
+        // (an older change of a third device does not bring it back)
+        val c = Device("devC", "Liked"); c.servers = listOf(s); c.stamps[s.id] = 7
+        meet(c, b)
+        assertTrue(b.servers.isEmpty() && c.servers.isEmpty())
+        assertNull("not a server's document", b.nets.keyOf(org.json.JSONObject("""{"key":"../x"}""")))
+    }
+
+    /** 3.9.0: a music server's song is the same row on every device; without the server, the device's own file of it plays. */
+    @Test fun aServersSongIsTheSameOnBoth() {
+        val a = Device("devA", "Liked"); val b = Device("devB", "Liked")
+        val s = com.oneuibook.siren.next.net.NetServer("0a1b2c3d", "smb", "", "nas", 445, "music", listOf(""))
+        fun net(n: Int, title: String) = Entry(UnifiedPlaylists.SRC_LOCAL, "net.0a1b2c3d.%016x".format(n), "siren-net://x/$n", title, "Band", durationMs = 180_000)
+        a.servers = listOf(s); b.songsHere += file("905", "Rain")
+        val p = a.pl.create("Files", "")!!
+        a.pl.addEntries(p.id, listOf(net(1, "Rain"), net(2, "Snow")))
+        assertEquals("", a.pl.get(p.id)!!.tracks[0].dev)
+        a.sync.push(emptyList()) // (only the playlist this time)
+        val doc = a.docs.local(p.id)!!
+        b.sync.doc("devA", org.json.JSONObject().put("n", "pl_" + p.id).put("z", LinkSync.zip(doc.toString())))
+        assertEquals(listOf("905", net(2, "").id), b.pl.get(p.id)!!.tracks.map { it.id })
+        // (the server comes with the first meeting, its songs take the place of b's file at the next)
+        meet(a, b)
+        assertEquals(listOf(s), b.servers)
+        meet(a, b)
+        assertEquals("the server came along: its songs", listOf(net(1, "").id, net(2, "").id), b.pl.get(p.id)!!.tracks.map { it.id })
+        assertEquals(a.docs.local(p.id).toString(), b.docs.local(p.id).toString())
     }
 
     @Test fun lyricLinksAndTimingGoAcross() {

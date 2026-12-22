@@ -1,0 +1,99 @@
+// Siren on the watch (docs/WATCH_PLAN.md): a Wear OS companion of the phone app (next/), in its own APK. It plays nothing
+// itself: it shows and controls what the phone's Siren plays.
+import java.util.Properties
+
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+// The same git-ignored release key as next/: the watch and the phone only talk when both the package and the key match
+val keystoreProps = Properties().apply {
+    val f = rootProject.file("keystore.properties")
+    if (f.isFile) f.inputStream().use { load(it) }
+}
+
+android {
+    namespace = "com.oneuibook.siren.next.wear"
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
+
+    defaultConfig {
+        applicationId = "io.github.ihaival.siren.next"
+        // Wear OS 4, which every Galaxy Watch with Wear OS (Watch4 on) has been updated to
+        minSdk = 33
+        targetSdk = 37
+        versionCode = (findProperty("sirenVersionCode") as String?)?.toInt() ?: 1
+        versionName = (findProperty("sirenVersionName") as String?) ?: rootProject.file("next/VERSION").readText().trim()
+    }
+
+    buildFeatures { compose = true }
+
+    signingConfigs {
+        if (keystoreProps.getProperty("storeFile") != null) {
+            create("release") {
+                storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
+    }
+
+    // the same three kinds as next/ ("fast": the test build that goes out)
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfigs.findByName("release")?.let { signingConfig = it }
+        }
+        create("fast") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    testOptions { unitTests { isIncludeAndroidResources = true } }
+}
+
+dependencies {
+    // the phone app's Compose, no Material and no Wear library: the round screen's layout is Siren's own
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.activity:activity-compose:1.13.0")
+    // the link to the phone (user card 12-22 "Google 것 넣기", see next/build.gradle.kts)
+    implementation("com.google.android.gms:play-services-wearable:20.0.1")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.18.1")
+}
+
+/** What the watch has in common with the phone, taken from next/ as it is: one copy of each. */
+abstract class PhoneSources : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NAME_ONLY) abstract val from: ConfigurableFileCollection
+    @get:OutputDirectory abstract val out: DirectoryProperty
+
+    @TaskAction fun run() {
+        out.get().asFile.deleteRecursively()
+        from.forEach { it.copyTo(out.get().file(it.name).asFile) }
+    }
+}
+val phone = rootProject.layout.projectDirectory.dir("next/src/main/kotlin/com/oneuibook/siren/next")
+androidComponents {
+    onVariants(selector().withBuildType("release")) { it.applicationId.set("io.github.ihaival.siren") }
+    onVariants { v ->
+        val t = tasks.register<PhoneSources>("take${v.name.replaceFirstChar { it.uppercase() }}PhoneSources") {
+            from.from(listOf("watch/WatchWire.kt", "watch/WatchClock.kt", "watch/WatchLook.kt", "ui/Glyphs.kt").map { phone.file(it) })
+        }
+        v.sources.kotlin!!.addGeneratedSourceDirectory(t, PhoneSources::out)
+    }
+}

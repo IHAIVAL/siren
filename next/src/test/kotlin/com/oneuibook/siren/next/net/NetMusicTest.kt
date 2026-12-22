@@ -39,7 +39,7 @@ class NetMusicTest {
     private val lib = LocalLibrary(app, now, prefs, rows = { phone }, permitted = { true })
     private val net = NetMusic(app, prefs, lib, connect = { _, pw -> connects++; givenPassword = pw; fs },
         tags = { _, e -> NetTags(title = "Tag " + e.name.substringBefore('.'), artist = "Band", album = "LP", albumArtist = "Band", durationMs = 1000) },
-        picture = { _, _ -> null }, scanIo = now, fetch = now, clock = { 50_000_000L }, cacheIo = now, reachIo = now, probe = { _, _ -> !fs.down })
+        picture = { _, _ -> null }, scanIo = now, fetch = now, clock = { 50_000_000L }, cacheIo = now, reachIo = now, probe = { _, _ -> !fs.down }, keepIo = now)
     private val server = NetServer("0a1b2c3d", NetServer.SMB, "PC", "pc", 445, "Music", listOf("Music"), "me")
 
     @Test fun aServersSongsJoinThePhones() {
@@ -188,5 +188,108 @@ class NetMusicTest {
         again.start()
         assertEquals(2, read)
         assertTrue(NetIndex.load(f).files.all { it.tagged })
+    }
+
+    /** "기기에 저장" (plan 6): a picked song plays with no server, stays when the server drops it, and goes when it is taken off. */
+    @Test fun aPickedSongStaysOnThePhone() {
+        fs.put("Music/Band/LP/01 - One.lrc", "[00:01.00]가사".toByteArray(NetText.KOREAN!!), modified = 5)
+        lib.load(); net.save(server, "pw")
+        val one = lib.songs.first { it.title == "Tag 01 - One" }.net!!
+        net.keepSongs(listOf(one), true)
+        assertTrue(net.keep.has(one))
+        assertEquals(NetKeep.State(1, 1), net.keep.state.value)
+        assertEquals("[00:01.00]가사", net.words(one))
+        // away, on mobile data
+        fs.down = true; net.onNetwork("cell", false)
+        assertTrue(net.playable(one))
+        val b = ByteArray(100)
+        assertEquals(100, net.dataSource(one)!!.readAt(1000, b, 0, 100))
+        assertArrayEquals(ByteArray(100) { (1000 + it).toByte() }, b)
+        assertEquals("[00:01.00]가사", net.words(one))
+        // the server no longer has it: still a song of the library
+        fs.down = false; net.onNetwork("wifi", true)
+        fs.files.remove("Music/Band/LP/01 - One.flac")
+        net.scan(server.id)
+        assertEquals(setOf("Tag 01 - One", "Tag 02 - Two"), lib.songs.filter { it.net != null }.map { it.title }.toSet())
+        assertNotNull(net.dataSource(one))
+        // at the next start too
+        val lib2 = LocalLibrary(app, now, prefs, rows = { MatrixCursor(LocalLibrary.COLUMNS) }, permitted = { true })
+        val net2 = NetMusic(app, prefs, lib2, connect = { _, _ -> fs }, tags = { _, _ -> null }, picture = { _, _ -> null },
+            scanIo = now, fetch = now, clock = { 50_000_001L }, cacheIo = now, reachIo = now, probe = { _, _ -> true }, keepIo = now)
+        net2.start(); lib2.load()
+        assertTrue(net2.playable(one)); assertEquals(2, lib2.songs.size)
+        net.keepSongs(listOf(one), false)
+        assertFalse(net.keep.has(one)); assertEquals(0L, net.keep.used())
+        assertEquals(1, lib.songs.count { it.net != null })
+    }
+
+    /** On mobile data alone nothing is asked of a server, unless the user wants it (plan Q10); nothing is copied there. */
+    @Test fun mobileDataOnlyWhenTheUserSaysSo() {
+        lib.load(); net.save(server, "pw")
+        val one = lib.songs.first { it.net != null }.net!!
+        net.onNetwork("cell", false)
+        assertFalse(net.playable(one))
+        net.mobile = true
+        assertTrue(net.playable(one))
+        net.playing(one, null); net.keepSongs(listOf(one), true)
+        assertEquals(0L, net.cache.used()); assertFalse(net.keep.has(one))
+        assertEquals(NetKeep.Stuck.AWAY, net.keep.state.value.stuck)
+        net.onNetwork("wifi", true)
+        assertTrue(net.keep.has(one))
+        net.mobile = false
+        net.onNetwork("cell2", false)
+        assertFalse(net.playable(lib.songs.last { it.net != null }.net!!) && net.playable(lib.songs.first { it.net != null }.net!!))
+    }
+
+    /** Another way to the same server (encryption on, its certificate trusted) keeps what was found; another server's address does not. */
+    @Test fun whatWasFoundStaysWithTheServer() {
+        lib.load(); net.save(server, "pw")
+        val key = lib.songs.first { it.title == "Tag 01 - One" }.net!!
+        net.keepSongs(listOf(key), true)
+        net.save(server.copy(pin = "ab", port = 4450, name = "Desk"), null)
+        assertTrue(fs.closed); assertTrue(net.keep.has(key))
+        net.save(server.copy(host = "other"), null)
+        assertFalse(net.keep.has(key))
+    }
+
+    /** Q8: a server from another of the user's devices: known at once, asked only once its password was typed here; a password never follows the server to another place. */
+    @Test fun aServerFromAnotherDevice() {
+        val told = ArrayList<String>(); net.changed = { told += it }
+        var asked = 0
+        lib.load()
+        val mine = server.copy(user = "me")
+        net.shared.put(mine, 77)
+        assertEquals(77L, net.shared.changedAt(server.id))
+        assertEquals(0, lib.songs.count { it.net != null })
+        assertEquals(NetError.NO_PASSWORD, net.status.value.getValue(server.id).error)
+        assertFalse(net.selfTest().single().ok)
+        net.scan(server.id)
+        assertEquals("still not asked", 0, fs.reads + asked)
+        assertTrue("came from there: not told back", told.isEmpty())
+        net.save(mine, "pw")
+        assertEquals(2, lib.songs.count { it.net != null })
+        assertEquals(listOf(server.id), told); assertEquals(50_000_000L, net.shared.changedAt(server.id))
+        // (renamed there: the password and the trusted certificate stay)
+        net.save(mine.copy(pin = "ab"), null)
+        net.shared.put(mine.copy(name = "Desk"), 60_000_000)
+        assertEquals("pw", net.sources.password(server.id)); assertEquals("ab", net.sources.get(server.id)!!.pin)
+        assertEquals(2, lib.songs.count { it.net != null })
+        net.shared.put(mine.copy(host = "elsewhere"), 60_000_001)
+        assertNull(net.sources.password(server.id)); assertEquals("", net.sources.get(server.id)!!.pin)
+        assertEquals(NetError.NO_PASSWORD, net.status.value.getValue(server.id).error)
+        net.shared.drop(server.id, 60_000_002)
+        assertTrue(net.sources.list().isEmpty()); assertEquals(setOf(server.id), net.shared.gone())
+        net.save(server, "pw"); net.remove(server.id)
+        assertEquals(listOf(server.id), net.shared.gone().toList()); assertEquals(50_000_000L, net.shared.changedAt(server.id))
+    }
+
+    /** The self-test's line says how the server does and nothing of where or whose it is. */
+    @Test fun theSelfTestTriesEachServer() {
+        lib.load(); net.save(server.copy(user = "someone"), "pw")
+        val r = net.selfTest().single()
+        assertTrue(r.detail, r.ok && "Mbit/s" in r.summary && "a jump in it" in r.detail)
+        for (x in listOf("someone", server.host, "pw\n", "Music", "One")) assertFalse(r.detail, x in r.detail)
+        fs.down = true
+        assertEquals(NetError.UNREACHABLE, net.selfTest().single().summary)
     }
 }

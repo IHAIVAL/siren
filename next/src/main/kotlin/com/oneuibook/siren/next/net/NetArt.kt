@@ -54,9 +54,10 @@ object NetArt {
         return tmp.renameTo(out)
     }
 
-    private fun readAll(fs: NetFs, path: String): ByteArray? {
+    /** A small file whole; null when it isn't there or bigger than [max]. */
+    internal fun readAll(fs: NetFs, path: String, max: Long = MAX_IMAGE_BYTES): ByteArray? {
         val e = fs.stat(path) ?: return null
-        if (e.size <= 0 || e.size > MAX_IMAGE_BYTES) return null
+        if (e.size <= 0 || e.size > max) return null
         val b = ByteArray(e.size.toInt())
         var got = 0
         while (got < b.size) {

@@ -1,0 +1,65 @@
+# Settings > 네트워크 폴더 checked in the shrunk APK on an emulator against real servers (.github/net-lab, ci/CiNet.kt):
+# scan, tags, the player's jumps, a server that goes away in the middle of a song. Started by a change of the lab or of
+# this file, or by hand; nothing is published from it.
+name: net-lab
+on:
+  push:
+    paths: ['.github/net-lab/**', '.github/workflows/net-lab.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: net-lab-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  device:
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-next-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties') }}
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            core/target
+            .gradle/cargo-ndk-*
+          key: rust-next-${{ hashFiles('core/Cargo.lock', 'core/rust-toolchain.toml') }}
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" "ndk;28.2.13676358" > /dev/null
+      # (the checks' build, never given to anyone: a debug key of its own, x86_64 added for the emulator)
+      - run: chmod +x gradlew && ./gradlew --no-daemon :next:assembleFast -PsirenCiHooks=true -PsirenSmokeX86=true
+      - name: Servers
+        run: |
+          sudo .github/net-lab/up.sh /tmp/lab
+          sudo chmod a+r /tmp/lab/cert/cert.pem; sleep 3
+          for p in 4445 8443 8444 8445 2121 2122 2123 2124 2125 2126 990; do
+            ss -ltn | grep -q ":$p " || echo "::error::nothing on port $p: $(sudo tail -qn 5 /tmp/lab/log/{proftpd,pure-ftpd,smbd,nginx,wsgidav}*.log 2>/dev/null | tr '\n' '|' | cut -c1-1500)"
+          done
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 45
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          ram-size: 4096M
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          disable-animations: false
+          script: bash .github/net-lab/device.sh next/build/outputs/apk/fast/next-fast.apk /tmp/lab /tmp/out
+      - if: always()
+        run: sudo .github/net-lab/down.sh /tmp/lab || true

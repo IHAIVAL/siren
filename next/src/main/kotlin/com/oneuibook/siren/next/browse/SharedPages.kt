@@ -216,6 +216,15 @@ fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: Padd
             SheetRow(stringResource(R.string.shuffle), BIcon.SHUFFLE) { dismiss(); play((Math.random() * p.tracks.size).toInt(), true) }
         }
         SheetRow(stringResource(R.string.upl_pick_open), BIcon.PLUS) { dismiss(); m.pickSongsFor(p) }
+        // (its songs of the user's own music servers, to stay on the phone)
+        val net = com.oneuibook.siren.next.settings.netMusic()
+        val nets = p.tracks.filter { it.local && it.id.startsWith("net.") }.map { it.id.removePrefix("net.") }
+        if (net != null && nets.isNotEmpty()) {
+            val on = nets.all(net.keep::wanted)
+            SheetRow(stringResource(if (on) R.string.net_unkeep else R.string.net_keep), if (on) BIcon.CLOSE else BIcon.DOWNLOAD) {
+                dismiss(); net.keepSongs(nets, !on); m.menu.say(if (on) R.string.net_unkeep_said else R.string.net_keep_said)
+            }
+        }
         SheetRow(stringResource(R.string.pl_edit), BIcon.APPEARANCE) { dismiss(); editing = true }
         SheetRow(stringResource(R.string.cover_set), BIcon.ALBUM) { dismiss(); covering = true }
         SheetRow(stringResource(R.string.upl_delete), BIcon.CLOSE) { dismiss(); pls.delete(p.id); m.back() }
