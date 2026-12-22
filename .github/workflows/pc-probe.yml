@@ -5,7 +5,7 @@ name: pc-probe
 on:
   push:
     branches: ['claude/project-thread-h2ucww']
-    paths: ['desktop/**', '.github/workflows/pc-probe.yml']
+    paths: ['desktop/**', 'ui/**', '.github/workflows/pc-probe.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -35,7 +35,7 @@ jobs:
             ~/.cargo/registry
             core/target
             desktop/native/target
-          key: pc-${{ hashFiles('desktop/build.gradle.kts', 'desktop/native/Cargo.lock', 'core/Cargo.lock', 'core/rust-toolchain.toml') }}
+          key: pc-${{ hashFiles('desktop/build.gradle.kts', 'ui/shared.gradle.kts', 'desktop/native/Cargo.lock', 'core/Cargo.lock', 'core/rust-toolchain.toml') }}
       - name: Rust checks
         working-directory: desktop/native
         run: cargo fmt --check && cargo clippy --locked --workspace --all-targets -- -D warnings && cargo test --locked --workspace
@@ -55,7 +55,7 @@ jobs:
       - name: Zip and hand over
         run: |
           SHA=$(git rev-parse --short HEAD)
-          FILE="siren-pc-0.1.1-$SHA.zip"
+          FILE="siren-pc-0.2.0-$SHA.zip"
           (cd desktop/build/compose/binaries/main/app && 7z a -tzip -mx=9 "$RUNNER_TEMP/$FILE" SirenPc > /dev/null)
           ls -l "$RUNNER_TEMP/$FILE"
           git clone -q --depth=1 --filter=blob:none --no-checkout --branch u1-shots "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$RUNNER_TEMP/shots"
