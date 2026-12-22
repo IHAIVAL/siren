@@ -60,6 +60,11 @@ impl SeenLikes {
         Arc::new(SeenLikes(Mutex::new(Seen::open(dir))))
     }
 
+    /// Whether a list of [source] was read before.
+    pub fn knows(&self, source: String) -> bool {
+        hold(&self.0).knows(&source)
+    }
+
     /// Signed out of [source].
     pub fn forget(&self, source: String) {
         hold(&self.0).forget(&source);

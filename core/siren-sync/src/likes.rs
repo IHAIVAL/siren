@@ -48,6 +48,11 @@ impl Seen {
         self.of.iter().find(|(s, _)| s == source).map(|(_, l)| &**l)
     }
 
+    /// Whether a list of [source] was read before.
+    pub fn knows(&self, source: &str) -> bool {
+        self.get(source).is_some()
+    }
+
     fn put(&mut self, source: &str, ids: Vec<String>) {
         if self.get(source) == Some(&ids) {
             return;

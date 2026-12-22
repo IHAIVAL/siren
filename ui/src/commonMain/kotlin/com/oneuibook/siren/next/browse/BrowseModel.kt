@@ -119,6 +119,7 @@ class BrowseModel(
         io.execute { spotify.erase("/") }
         _profile.value = null
         liked.forget()
+        likesIn?.let { io.execute { it.spotifyOut() } }
         a.loggedOut()
         refresh++
     }
@@ -191,6 +192,7 @@ class BrowseModel(
         if (source == Source.LOCAL) pickSource(nav.nextSource(Source.LOCAL))
         unified = true
         prefs.edit().putBoolean(PREF_UNIFIED, true).putBoolean(NavTabs.PREF_LAST_UNIFIED, true).apply()
+        takeYtmLikes()
     }
 
     fun pickSource(s: Source) {
@@ -200,6 +202,15 @@ class BrowseModel(
         val e = prefs.edit().putString("source", s.prefix).putBoolean(PREF_UNIFIED, false)
         if (s != Source.LOCAL) e.putString(NavTabs.PREF_LAST_STREAM, s.prefix).putBoolean(NavTabs.PREF_LAST_UNIFIED, false)
         e.apply()
+    }
+
+    /** What brings in the likes given in the services' own apps; the app sets it. */
+    var likesIn: com.oneuibook.siren.next.playlist.LikesIn? = null
+
+    /** YouTube Music's likes come into the app's while [unified], about once a day; [shown]: the likes are on the screen. */
+    fun takeYtmLikes(shown: Boolean = false) {
+        val l = likesIn ?: return
+        if (unified && com.oneuibook.siren.next.ytm.YtmAuth.signedIn && l.ytmDue(shown)) io.execute { l.ytm() }
     }
 
     val nav = NavTabs(prefs)

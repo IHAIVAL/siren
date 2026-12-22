@@ -889,18 +889,22 @@ class SirenApp : Application() {
             tell = { h -> say(if (h != null) getString(R.string.like_queued_hours, h.toInt()) else getString(R.string.like_queued)) })
         browse.liked.waiting = likes
         browse.liked.held = { id -> sync.pendingLike("spotify:track:$id") }
-        // (user 12-11 "♡ 좋아요, ＋ 플리 추가": the songs already liked on Spotify become the app's likes once, from the
-        // liked list the ✓ read anyway: no request of its own)
-        browse.liked.onWhole = { tracks ->
-            if (!prefs.getBoolean(com.oneuibook.siren.next.playlist.UnifiedPlaylists.PREF_LIKES_TAKEN, false)) {
-                pl.importLiked(tracks.mapNotNull { o ->
-                    val x = com.oneuibook.siren.next.browse.Items.item(o) ?: return@mapNotNull null
-                    com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromItem(x)
-                        ?.copy(isrc = o.optJSONObject("external_ids")?.optString("isrc").orEmpty())
-                })
-                prefs.edit().putBoolean(com.oneuibook.siren.next.playlist.UnifiedPlaylists.PREF_LIKES_TAKEN, true).apply()
-            }
-        }
+        // (user 12-11 "♡ 좋아요, ＋ 플리 추가": the songs liked on Spotify become the app's likes, from the liked list the ✓
+        // reads anyway: no request of its own; since U4 those liked there later too, and YouTube Music's in the unified mode)
+        val likesIn = com.oneuibook.siren.next.playlist.LikesIn(filesDir, prefs, pl,
+            ytm = { com.oneuibook.siren.next.ytm.Ytm.library.takeIf { it.signedIn }?.liked() },
+            takenBack = {
+                val yt = com.oneuibook.siren.next.playlist.UnifiedPlaylists.YTM_URI
+                val toYtm = ytmLikes.pending()
+                val toSpotify = likes.all()
+                fun(uri: String): Boolean = if (uri.startsWith(yt)) toYtm[uri.removePrefix(yt)] == false
+                    else sync.pendingLike(uri) == false || toSpotify[uri.substringAfterLast(':')] == false
+            },
+            sends = sync::enabled)
+        browse.likesIn = likesIn
+        browse.liked.onWhole = { likesIn.spotify(it) }
+        com.oneuibook.siren.next.ytm.YtmAuth.onSignOut = { io.execute { likesIn.ytmOut() } }
+        if (!ci) dormant.whenAwake { browse.takeYtmLikes() }
         // (Siren 링크: the user's other Sirens on the same Wi-Fi; off until Settings > 내 Siren 기기)
         link = com.oneuibook.siren.next.link.Link(this)
         link.install()
