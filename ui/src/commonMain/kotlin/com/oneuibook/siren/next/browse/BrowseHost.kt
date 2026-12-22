@@ -112,7 +112,10 @@ fun BrowseHost(
                     // (YouTube Music, docs/YTM_MODE.md: the library and its list tabs read the signed-in account)
                     val ytm = m.source == com.oneuibook.siren.next.state.Source.YTM
                     fun lib(kind: String) = YtmLibraryPages.kindFor(m.source, kind)
-                    if (route == null && local && LocalPages.root(tab) != null) LocalPages.Root(m, a, tab, padding)
+                    // (통합 모드: every source's, docs/UNIFIED_MODE_PLAN.md U5)
+                    if (route == null && m.unified && tab == Tab.HOME) UnifiedHomePage(m, a, padding)
+                    else if (route == null && m.unified && tab == Tab.EXPLORE) UnifiedExplore.Page(m, a, padding)
+                    else if (route == null && local && LocalPages.root(tab) != null) LocalPages.Root(m, a, tab, padding)
                     // (YouTube Music: its own home feed and explore page, user 12-12 "유튜브 뮤직 메인 소스")
                     else if (route == null && ytm && YtmHome.root(tab) != null) YtmHome.Root(m, a, tab, padding)
                     else if (route == null) when (tab) {

@@ -126,10 +126,12 @@ object HomeRows {
      * own playlists for apps in development mode). [seen]: places the app saw start, ahead of Spotify's history; among
      * them on-device albums and artists ([local] makes their tiles, null: gone; 0.0.17 recent-local L3–L4) and shared
      * playlists ([shared], 2.11.1), mixed in by
-     * when they played. Apple Music's places are for Apple's home and are left out.
+     * when they played. Apple Music's places are for Apple's home and are left out. The unified home also takes YouTube
+     * Music's ([ytm]) and, signed out of Spotify ([spotify] false), none of Spotify's.
      */
     fun recentPlaces(s: com.oneuibook.siren.next.spotify.SpotifyBrowse, plays: JSONArray, seen: List<SeenPlace>, max: Int, likedTitle: String,
-                     local: (SeenPlace) -> BrowseItem? = { null }, shared: (SeenPlace) -> BrowseItem? = { null }): List<BrowseItem> {
+                     local: (SeenPlace) -> BrowseItem? = { null }, shared: (SeenPlace) -> BrowseItem? = { null },
+                     ytm: (SeenPlace) -> BrowseItem? = { null }, spotify: Boolean = true): List<BrowseItem> {
         val out = ArrayList<BrowseItem>()
         val done = HashSet<String>()
         val liked = BrowseItem("liked", "liked", "liked", likedTitle)
@@ -152,8 +154,11 @@ object HomeRows {
             if (out.size >= max) break
             val isLiked = e.uri == "liked" || e.uri.endsWith(":collection")
             if (!done.add(if (isLiked) "liked" else e.uri)) continue
-            val x = if (isLiked) liked else if (BrowseModel.isLocalPlace(e.uri)) local(e) ?: continue
-                else if (BrowseModel.isSharedPlace(e.uri)) shared(e) ?: continue else {
+            val x = if (BrowseModel.isYtmPlace(e.uri)) ytm(e) ?: continue
+                else if (BrowseModel.isLocalPlace(e.uri)) local(e) ?: continue
+                else if (BrowseModel.isSharedPlace(e.uri)) shared(e) ?: continue
+                else if (!spotify) continue
+                else if (isLiked) liked else {
                 val p = e.uri.split(":")
                 if (p.size < 3) continue
                 // (the app saw it start: its name and picture were kept then; a playlist's are Spotify's own (2.11.3, user
@@ -240,7 +245,7 @@ fun HomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refresh: 
                 when (key) {
                     "recent" -> RecentGrid(m, num, refresh)
                     "foryou" -> HeardRow(m, a, num, refresh, liked)
-                    "artists" -> ApiRail(m, a, num, stringResource(R.string.home_artists), "/me/top/artists?limit=15&time_range=medium_term", sq, refresh, scale = false)
+                    "artists" -> ApiRail(m, a, num, stringResource(R.string.home_artists), HOME_ARTISTS, sq, refresh, scale = false)
                     "playlists" -> ApiRail(m, a, num, stringResource(R.string.home_playlists), "/me/playlists?limit=50", sq, refresh, scale = true)
                     "charts" -> Charts(m, num, sq)
                 }
@@ -255,7 +260,7 @@ fun HomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refresh: 
  * my own lists but is not signed in, its sign-in is offered with it.
  */
 @Composable
-private fun WaitNotice(m: BrowseModel) {
+internal fun WaitNotice(m: BrowseModel) {
     val ctx = LocalContext.current
     var wait by remember { mutableStateOf(0L) }
     var webOff by remember { mutableStateOf(false) }
@@ -290,27 +295,42 @@ private fun homeSpecs(m: BrowseModel, ctx: android.content.Context): List<Any> {
     val p = m.homePrefs
     val l = ArrayList<Any>()
     l += "recent"
-    if (p.on("today")) l += Shelf("today", ctx.getString(R.string.home_today), false) { null to HomeRows.today(s) }
-    if (p.on("newforyou")) l += Shelf("newforyou", ctx.getString(R.string.home_new_for_you), false) { null to HomeRows.newForYou(s) }
+    fun shelves(id: String) { if (p.on(id)) l.addAll(homeShelves(s, ctx, id)) }
+    shelves("today")
+    shelves("newforyou")
     l += "playlists"
     l += "foryou"
-    if (p.on("liked")) l += Shelf("liked", ctx.getString(R.string.lib_liked), true) { null to Items.tracksOf(s.page("/me/tracks?limit=50"), 30) }
-    if (p.on("savedalbums")) l += Shelf("savedalbums", ctx.getString(R.string.exp_saved_albums), false) { null to Items.of(s.page("/me/albums?limit=50")) }
+    shelves("liked")
+    shelves("savedalbums")
     l += "artists"
-    if (p.on("artistrecords")) for (k in 0..1) l += Shelf("artistrecords$k", ctx.getString(R.string.home_artist_records, "…"), false) {
-        val (name, items) = HomeRows.artistRecords(s, k)
-        name?.let { ctx.getString(R.string.home_artist_records, it) } to items
-    }
-    if (p.on("newalbums")) l += Shelf("newalbums", ctx.getString(R.string.exp_new_albums), false) {
-        null to Items.distinctByName(Items.of(s.search("album", "tag:new")))
-    }
+    shelves("artistrecords")
+    shelves("newalbums")
     l += "charts"
     return l
 }
 
+/** What the row [id] of [HomePrefs.ROWS] is made of (an artist's records are a row each); empty: not a row of [Shelf]s. */
+internal fun homeShelves(s: SpotifyBrowse, ctx: android.content.Context, id: String): List<Shelf> = when (id) {
+    "today" -> listOf(Shelf(id, ctx.getString(R.string.home_today), false) { null to HomeRows.today(s) })
+    "newforyou" -> listOf(Shelf(id, ctx.getString(R.string.home_new_for_you), false) { null to HomeRows.newForYou(s) })
+    "liked" -> listOf(Shelf(id, ctx.getString(R.string.lib_liked), true) { null to Items.tracksOf(s.page("/me/tracks?limit=50"), 30) })
+    "savedalbums" -> listOf(Shelf(id, ctx.getString(R.string.exp_saved_albums), false) { null to Items.of(s.page("/me/albums?limit=50")) })
+    "artistrecords" -> (0..1).map { k ->
+        Shelf("artistrecords$k", ctx.getString(R.string.home_artist_records, "…"), false) {
+            val (name, items) = HomeRows.artistRecords(s, k)
+            name?.let { ctx.getString(R.string.home_artist_records, it) } to items
+        }
+    }
+    "newalbums" -> listOf(Shelf(id, ctx.getString(R.string.exp_new_albums), false) {
+        null to Items.distinctByName(Items.of(s.search("album", "tag:new")))
+    })
+    else -> emptyList()
+}
+
 /** A row of covers that loads when it comes near the screen; empty or failed, it is gone. */
 @Composable
-fun ShelfRow(m: BrowseModel, a: BrowseActions, s: Shelf, number: Int, size: androidx.compose.ui.unit.Dp, refresh: Int, liked: Set<String>, salt: Int = 0, scale: Boolean = !s.tracks) {
+fun ShelfRow(m: BrowseModel, a: BrowseActions, s: Shelf, number: Int, size: androidx.compose.ui.unit.Dp, refresh: Int, liked: Set<String>, salt: Int = 0, scale: Boolean = !s.tracks,
+             mark: com.oneuibook.siren.next.state.Source? = null) {
     val got = rememberLoaded(m.spotify, s.key to (refresh to salt)) { s.load(salt) }
     val (title, items) = when (got) {
         is Loaded.Ok -> got.value
@@ -320,7 +340,7 @@ fun ShelfRow(m: BrowseModel, a: BrowseActions, s: Shelf, number: Int, size: andr
     }
     if (items != null && items.isEmpty()) return
     Column {
-        SectionTitle(title ?: s.title, number)
+        SectionTitle(title ?: s.title, number, mark = mark)
         if (items == null) Rail(List(6) { it }, size, scaled = scale) { _, _ -> CoverCard(null, size, null) }
         else {
             // (speed plan S0-3: the start-up time to the first home row)
@@ -336,16 +356,39 @@ fun ShelfRow(m: BrowseModel, a: BrowseActions, s: Shelf, number: Int, size: andr
     }
 }
 
+internal const val HOME_ARTISTS = "/me/top/artists?limit=15&time_range=medium_term"
+
 /** A row read straight from one API list (top artists, the user's playlists). */
 @Composable
-private fun ApiRail(m: BrowseModel, a: BrowseActions, number: Int, title: String, path: String, size: androidx.compose.ui.unit.Dp, refresh: Int, scale: Boolean) {
-    ShelfRow(m, a, Shelf(path, title, false) { null to Items.of(m.spotify.page(path)) }, number, size, refresh, emptySet(), scale = scale)
+internal fun ApiRail(m: BrowseModel, a: BrowseActions, number: Int, title: String, path: String, size: androidx.compose.ui.unit.Dp, refresh: Int, scale: Boolean,
+                     mark: com.oneuibook.siren.next.state.Source? = null) {
+    ShelfRow(m, a, Shelf(path, title, false) { null to Items.of(m.spotify.page(path)) }, number, size, refresh, emptySet(), scale = scale, mark = mark)
+}
+
+/**
+ * The recent places [max] at most, of Spotify's home or ([all]) of every source's; [plays]: with what Spotify says was
+ * played.
+ */
+private fun recentPlaces(m: BrowseModel, ctx: android.content.Context, max: Int, all: Boolean, plays: Boolean = true): List<BrowseItem> {
+    val spotify = !all || m.loggedIn()
+    return HomeRows.recentPlaces(m.spotify, if (spotify && plays) m.spotify.page(HomeRows.RECENT) else JSONArray(), m.seen(), max,
+        ctx.getString(R.string.lib_liked), m::localPlace, m::sharedPlace, if (all) m::ytmPlace else ({ null }), spotify)
+}
+
+/** [recentPlaces] as a page shows them. */
+@Composable
+private fun rememberRecent(m: BrowseModel, key: Any, max: Int, all: Boolean): Loaded<List<BrowseItem>> {
+    val ctx = LocalContext.current
+    val full = "$all|" + if (all) m.loggedIn() else ""
+    val got = rememberLoaded(m.spotify, key to full) { recentPlaces(m, ctx, max, all) }
+    if (!all || got !is Loaded.Failed) return got
+    // (Spotify can't say what was played: the places the app saw start are there all the same)
+    return rememberLoaded(m.spotify, key to "seen") { recentPlaces(m, ctx, max, all, plays = false) }
 }
 
 /** Recently played places in a grid of small tiles: two across a phone page, four on a wide one (user 12-01). */
 @Composable
-private fun RecentGrid(m: BrowseModel, number: Int, refresh: Int) {
-    val ctx = LocalContext.current
+internal fun RecentGrid(m: BrowseModel, number: Int, refresh: Int, /** Every source's places, each with its mark. */ all: Boolean = false) {
     // (0.0.15 home-recent R3: Spotify's history asked again once a song has played and half an hour has passed)
     var again by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
     androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -353,9 +396,7 @@ private fun RecentGrid(m: BrowseModel, number: Int, refresh: Int) {
     }
     // (0.0.17 recent-local L3: an on-device place among the seen ones needs the library read to make its tile)
     val localRead = rememberLocalRead(m)
-    val got = rememberLoaded(m.spotify, "recent" to (refresh to (m.seenVersion to (again to localRead)))) {
-        HomeRows.recentPlaces(m.spotify, m.spotify.page(HomeRows.RECENT), m.seen(), RECENT_HOME, ctx.getString(R.string.lib_liked), m::localPlace, m::sharedPlace)
-    }
+    val got = rememberRecent(m, "recent" to (refresh to (m.seenVersion to (again to localRead))), RECENT_HOME, all)
     val tiles = (got as? Loaded.Ok)?.value
     if (got is Loaded.Failed || tiles?.isEmpty() == true) return
     Column {
@@ -364,7 +405,7 @@ private fun RecentGrid(m: BrowseModel, number: Int, refresh: Int) {
         if (tiles == null) { Skeleton.RecentTiles(RECENT_STANDINS); return@Column }
         val fresh = (got as? Loaded.Ok)?.fresh == true
         LaunchedEffect(fresh) { com.oneuibook.siren.next.ci.Startup.homeRow(fresh) }
-        RecentTileGrid(tiles) { t -> m.openItem(t, null) }
+        RecentTileGrid(tiles, marks = all) { t -> m.openItem(t, null) }
     }
 }
 
@@ -384,10 +425,15 @@ internal fun rememberLocalRead(m: BrowseModel): Boolean {
 
 /** The recent places' tiles laid out as the home's grid (two across a phone page, four on a wide one); any source's. */
 @Composable
-internal fun RecentTileGrid(tiles: List<BrowseItem>, open: (BrowseItem) -> Unit) {
+internal fun RecentTileGrid(tiles: List<BrowseItem>, /** Each with its source's mark at the picture's corner. */ marks: Boolean = false, open: (BrowseItem) -> Unit) {
     RecentTilesLayout(tiles.size, { i -> tiles[i].uri.ifEmpty { tiles[i].type + tiles[i].id } }) { i, h ->
         val t = tiles[i]
-        RecentTile(t, h, Modifier.testTag(TAG_RECENT)) { open(t) }
+        val from = if (marks) UnifiedLibrary.markOf(t) else null
+        if (from == null) RecentTile(t, h, Modifier.testTag(TAG_RECENT)) { open(t) }
+        else Box {
+            RecentTile(t, h, Modifier.fillMaxWidth().testTag(TAG_RECENT)) { open(t) }
+            SourceBadge(from, Modifier.padding(start = h - 17.dp, top = h - 17.dp).size(15.dp))
+        }
     }
 }
 
@@ -445,16 +491,15 @@ internal const val RECENT_ALL = 30
 internal fun RecentAllPage(m: BrowseModel, padding: PaddingValues) {
     val ctx = LocalContext.current
     val localRead = rememberLocalRead(m)
-    val got = rememberLoaded(m.spotify, "recent_all" to (m.seenVersion to localRead)) {
-        HomeRows.recentPlaces(m.spotify, m.spotify.page(HomeRows.RECENT), m.seen(), RECENT_ALL, ctx.getString(R.string.lib_liked), m::localPlace, m::sharedPlace)
-    }
+    val all = m.unified
+    val got = rememberRecent(m, "recent_all" to (m.seenVersion to localRead), RECENT_ALL, all)
     PageFrame(stringResource(R.string.home_recent), padding, onBack = { m.back() }) {
         item(key = "grid") {
             Box(Modifier.padding(top = 8.dp)) {
                 when (got) {
                     Loaded.Loading -> Skeleton.RecentTiles(RECENT_STANDINS)
                     is Loaded.Failed -> LoadFailed(got) {}
-                    is Loaded.Ok -> if (got.value.isEmpty()) Caption(ctx.getString(R.string.empty)) else RecentTileGrid(got.value) { t -> m.openItem(t, null) }
+                    is Loaded.Ok -> if (got.value.isEmpty()) Caption(ctx.getString(R.string.empty)) else RecentTileGrid(got.value, marks = all) { t -> m.openItem(t, null) }
                 }
             }
         }
@@ -530,11 +575,11 @@ private fun HeardRow(m: BrowseModel, a: BrowseActions, number: Int, refresh: Int
 
 /** Most played over four weeks, six months and all time, as three gradient tiles. */
 @Composable
-private fun Charts(m: BrowseModel, number: Int, size: androidx.compose.ui.unit.Dp) {
+internal fun Charts(m: BrowseModel, number: Int, size: androidx.compose.ui.unit.Dp, mark: com.oneuibook.siren.next.state.Source? = null) {
     val labels = listOf("short_term" to R.string.chart_short, "medium_term" to R.string.chart_medium, "long_term" to R.string.chart_long)
     val cols = listOf(Color(0xFF32D74B) to Color(0xFF8BE36A), Color(0xFF5E3BEE) to Color(0xFF2E2A8F), Color(0xFFFF375F) to Color(0xFFFF8A65))
     Column {
-        SectionTitle(stringResource(R.string.home_charts), number)
+        SectionTitle(stringResource(R.string.home_charts), number, mark = mark)
         Rail(labels, size) { i, (range, res) ->
             val label = stringResource(res)
             GradientTile(label, cols[i].first, cols[i].second, size) { m.open(Route.Listing(label, "top:$range")) }

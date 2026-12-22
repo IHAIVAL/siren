@@ -1,8 +1,10 @@
 package com.oneuibook.siren.next.browse
 
 import com.oneuibook.siren.next.core.ffi.Item
+import com.oneuibook.siren.next.core.ffi.SongLinkFile
 import com.oneuibook.siren.next.core.ffi.libraryAlbums
 import com.oneuibook.siren.next.core.ffi.libraryArtists
+import com.oneuibook.siren.next.core.ffi.librarySongs
 import com.oneuibook.siren.next.core.wire
 import com.oneuibook.siren.next.local.LocalLibrary
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
@@ -31,6 +33,9 @@ object UnifiedLibrary {
         LocalLibrary.isLocal(it) || it.type == LocalLibrary.TYPE_TRACK -> Source.LOCAL
         else -> Source.SPOTIFY
     }
+
+    /** The mark of [it] in a row of several sources; the app's own playlists wear none. */
+    fun markOf(it: BrowseItem): Source? = if (BrowseModel.isSharedPlace(it.uri)) null else sourceOf(it)
 
     /** The sources whose lists of [kind] can be read now, in [order]. */
     fun sources(m: BrowseModel, kind: Kind, order: List<Source>): List<Source> = order.filter {
@@ -81,6 +86,10 @@ object UnifiedLibrary {
     fun songs(p: UnifiedPlaylists.Playlist, groups: List<List<Int>>, order: List<Source>): List<LibraryRow> =
         groups.map { g -> row(g.mapNotNull { p.tracks.getOrNull(it)?.toItem() }, order) }
 
+    /** [items], songs of any sources, each once, where its first one stands; [links]: the pairs already found. */
+    fun songs(items: List<BrowseItem>, links: SongLinkFile?, order: List<Source>): List<LibraryRow> =
+        librarySongs(items.map(::wire), links).map { g -> row(g.map { items[it.toInt()] }, order) }
+
     private fun row(of: List<BrowseItem>, order: List<Source>) = LibraryRow(of.sortedBy { order.indexOf(sourceOf(it)) })
 
     private fun byName(l: List<LibraryRow>): List<LibraryRow> {
@@ -95,6 +104,8 @@ object UnifiedLibrary {
         // (YouTube Music's line of an album: "앨범 • 아이유 • 2021", the first word in the account's language)
         val artist = if (s == Source.YTM && it.artistName.isEmpty()) it.subtitle.split('•', '·').map { p -> p.trim() }
             .filter { p -> p.isNotEmpty() && !p.matches(YEAR) }.joinToString(", ") else it.subtitle.ifEmpty { it.artistName }
-        return Item("${s.prefix}:${it.id}".wire(), it.title.wire(), artist.wire(), it.albumName.wire(), "", it.durationMs)
+        // (a song on the phone has its source in its id already)
+        val id = if (it.type == LocalLibrary.TYPE_TRACK) it.id else "${s.prefix}:${it.id}"
+        return Item(id.wire(), it.title.wire(), artist.wire(), it.albumName.wire(), "", it.durationMs)
     }
 }

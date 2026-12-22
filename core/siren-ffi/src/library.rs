@@ -39,6 +39,14 @@ pub fn library_artists(rows: Vec<Item>) -> Vec<Vec<u32>> {
     places(library::artists(&rows))
 }
 
+/// [`library_albums`] of songs; [links]: the pairs already found.
+#[uniffi::export]
+pub fn library_songs(rows: Vec<Item>, links: Option<Arc<SongLinkFile>>) -> Vec<Vec<u32>> {
+    let links = links.map(|l| l.links());
+    let links = links.as_deref().map(hold);
+    places(library::songs(&rows, links.as_deref()))
+}
+
 #[uniffi::remote(Record)]
 pub struct Service {
     pub source: String,
@@ -78,9 +86,7 @@ impl PlaylistFile {
         let rows: Vec<Item> = hold(&self.lists)
             .get(&id)
             .map_or_else(Vec::new, |p| p.tracks.iter().map(|e| item(e)).collect());
-        let links = links.map(|l| l.links());
-        let links = links.as_deref().map(hold);
-        places(library::songs(&rows, links.as_deref()))
+        library_songs(rows, links)
     }
 
     /// The likes given in a service's own app come into the app's.
