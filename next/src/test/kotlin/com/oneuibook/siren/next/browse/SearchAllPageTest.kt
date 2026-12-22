@@ -51,9 +51,11 @@ import java.util.concurrent.TimeUnit
 class SearchAllPageTest {
     private var shown: ActivityController<ComponentActivity>? = null
     private val own = ytmFor
+    private val order = SearchMerge.first
+    // (the app itself says here that Spotify, signed out, can't play: this page has it signed in)
     // (given at once, the frames of a row's shimmer never end: a step of the clock then lasted until the slow source had answered)
-    @Before fun frames() { Frames.pace(); Frames.fresh() }
-    @After fun close() { shown?.pause()?.stop()?.destroy(); ytmFor = own; YtmAuth.signOut() }
+    @Before fun frames() { Frames.pace(); Frames.fresh(); SearchMerge.first = { Source.SPOTIFY.takeIf { s -> s in it } } }
+    @After fun close() { shown?.pause()?.stop()?.destroy(); ytmFor = own; SearchMerge.first = order; YtmAuth.signOut() }
 
     private fun root(v: View): RootForTest? {
         if (v is RootForTest) return v
