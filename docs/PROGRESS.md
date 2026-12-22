@@ -2,6 +2,27 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## PC판 PC1: 첫 앱, 이른 빌드 (2026-12-23, 브랜치 `claude/project-thread-h2ucww`, RC3 `799cd59` 합침)
+
+사용자 00:51 KST 12-23 "PC 앱 빌드 속도 좀 붙이자". PC1 전체가 아니라, PC에서 실제로 음악을 틀 수 있는 가장 이른 빌드. `next/`와 `core/`는 바꾸지 않음. PC 앱 버전은 임시로 0.1.0(질문 7이 아직 열려 있음).
+
+- 되는 것: PC 음악 폴더(앨범·곡 목록, 앨범 그림, 끊김 없이 이어 틀기, 이전·다음·위치 옮기기), Spotify(로그인을 기억함, 플레이리스트, 좋아요 표시한 곡, 재생 조작), 창 크기·폴더·마지막 소스 기억, 한 번만 실행(다시 켜면 있던 창이 앞으로), Space와 Ctrl+←→.
+- 아직 없는 것: 휴대폰의 화면(미러, 플래토, 가사, 검색, 큐), YouTube Music, 네트워크 폴더, 링크, 배치 2·3. 화면은 임시이고 배치 1의 비율(페이지 2/3, 플레이어 1/3)만 따름. 진짜 화면은 다른 스레드의 공유 `ui/`(브랜치 `claude/project-thread-bzbz45`)가 오면 바꿔 끼움.
+- 조각:
+  - `desktop/native/folders`(`siren-folders`): 휴대폰의 `NetScanner`·`NetNames`·`NetSongs`·`NetIndex`를 옮긴 것. RC6에서 `core/`로 옮길 수 있음. 태그는 코어에 이미 있는 symphonia로 읽어서 계획의 lofty는 필요 없음. EUC-KR 태그는 고쳐 읽지만 Shift_JIS로 깨진 것은 못 고쳐 파일 이름을 씀. OneDrive의 온라인 전용 파일은 읽지 않음.
+  - 소리: 코어의 `SoundEngine`이 섞고 `SongOut.kt`가 cpal(WASAPI)로 보냄. 휴대폰의 `local/SongOut.kt`와 같은 규칙. `PcPlayer.kt`는 RC4가 큐 규칙을 코어로 옮길 때까지의 대역.
+  - Spotify: `SpotifyPc.kt`와 숨은 페이지. 접근 토큰은 페이지 안에만 있고, 다시 로그인하지 않기 위한 갱신 토큰만 Kotlin을 거쳐 Windows DPAPI로 잠가 저장(`PcVault`, 휴대폰의 `SecureVault` 역할). 페이지에 들어가는 값은 모두 형식을 검사하고, 그림은 `scdn.co`·`spotifycdn.com`의 https만 받음. 목록은 화면이 끝에 닿을 때 한 쪽(50개)씩만 부르고 스스로 다시 부르지 않음(429 대응).
+- 라이브러리: 새로 받는 것은 없음. `windows` 0.62.2(cpal·tao가 이미 쓰는 것)를 폴더 고르기와 DPAPI 때문에 직접 적음.
+- 테스트: Rust 42개(폴더 31, 앱 11), Kotlin 17개, 모두 통과. PC0의 `ProbeTest` 4개 중 코어 확인 1개는 그대로 두고, 나머지 3개는 지운 시험 화면의 것이라 같은 내용을 새 코드에 맞춰 `PcAppTest`로 옮김(Client ID 검사, 플레이어의 말, 결과 글에 곡 이름 없음).
+  만들다 찾은 것: 첫 곡이 48kHz로 출력을 열었다가 제 비율로 다시 열던 것을 처음부터 제 비율로 열게 고침.
+- 글은 한국어뿐: 임시 화면이라서. 세 언어는 공유 화면과 같이 옴.
+
+[실기기] 사용자의 Windows PC에서:
+- [ ] 음악 폴더를 고르면 앨범이 나오고 곡이 끊김 없이 이어짐
+- [ ] Spotify 로그인이 앱을 껐다 켜도 남아 있음
+- [ ] 재생 중에 이어폰을 꽂거나 빼도 소리가 이어짐(계획이 PC1에서 재라고 한 것)
+- [ ] 창을 최소화해도 소리가 이어짐
+
 ## PC판 PC0: 시험판 (2026-12-23, 브랜치 `claude/project-thread-h2ucww`, RC2 `3070b96` 위)
 
 계획 `docs/RUST_PC_PLAN.md`(브랜치 `claude/project-thread-4rkw81`)의 PC0. PC판이 아니라, 필요한 조각이 실제 Windows에서 되는지 보는 작은 창. `next/`와 `core/`는 바꾸지 않음.
