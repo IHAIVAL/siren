@@ -1,8 +1,10 @@
 package com.oneuibook.siren.next.ui
 
 import androidx.compose.runtime.MonotonicFrameClock
+import com.oneuibook.siren.next.state.Panel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -119,5 +121,75 @@ class PlayerDriveTest {
             val s = d.state()
             assertFalse(s.isOpen || s.isFull || s.lyricsOn || s.queueOn || s.infoOn)
         }
+    }
+
+    /**
+     * User 12-23 on the Tab S10+ ("태블릿에서 자동 전체화면 켜면 한단계씯이 아니라 한번에 전체로 가네", "ㅇㅇㅇ" to 1/3 → 2/3 →
+     * the whole window): each opening goes one line of the split further, what is open staying beside what opens; each
+     * closing takes its own step back; a finger on the handle in between, and nothing goes back by itself.
+     */
+    @Test fun onTheTabletEachOpeningGoesOneStepAndClosingTakesItBack() {
+        // (the screen's part: the share's line, and what a pane needs to open beside the first)
+        class Screen(first: Boolean) {
+            private val scope = CoroutineScope(Dispatchers.Unconfined + Clock())
+            val m = motion(true)
+            var atFirst = first
+            init {
+                m.growForPanel = true
+                m.lines = PlayerMotion.Lines({ atFirst }, { atFirst = false })
+                m.run(m.open, 1f)
+                scope.launch { m.followPanels() }
+                settle()
+            }
+            fun settle() = repeat(4) {
+                androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+                m.panes = m.expand.value >= 0.999f
+                if (m.panes) m.arrived() else m.dropSecond()
+            }
+            fun does(what: PlayerMotion.() -> Unit) { m.what(); settle() }
+            val full get() = m.expand.value == 1f
+        }
+        val ways = listOf<Pair<Panel, PlayerMotion.() -> Unit>>(
+            Panel.LYRICS to { toggleLyrics() }, Panel.QUEUE to { openQueue() }, Panel.QUEUE to { toggleSheet() },
+            Panel.INFO to { openInfo() })
+        fun PlayerMotion.shows(p: Panel) = when (p) {
+            Panel.LYRICS -> lyrics.value == 1f && second != Panel.LYRICS || second == p
+            else -> sheet.value == 1f && info == (p == Panel.INFO) || second == p
+        }
+        for ((a, openA) in ways) for ((b, openB) in ways) if (a != b) {
+            val s = Screen(first = true)
+            s.does(openA)
+            assertTrue("$a: the second line, not the whole window", !s.atFirst && !s.full && s.m.shows(a) && s.m.openPanels == 1)
+            s.does(openB)
+            assertTrue("$a, $b: the whole window, both open", s.full && s.m.openPanels == 2 && s.m.shows(a) && s.m.shows(b))
+            assertTrue(s.m.backStep()); s.settle()
+            assertTrue("$b closed: the split again, $a open", !s.full && s.m.openPanels == 1 && s.m.shows(a))
+            assertTrue(s.m.backStep()); s.settle()
+            assertTrue("all closed (the first line: the screen)", !s.full && s.m.openPanels == 0)
+        }
+        for ((a, openA) in ways) {
+            val s = Screen(first = false)
+            s.does(openA)
+            assertTrue("$a at the second line: the whole window", s.full && s.m.shows(a))
+            assertTrue(s.m.backStep()); s.settle()
+            assertTrue("$a closed: the second line again", !s.full && s.m.openPanels == 0)
+            s.does(openA)
+            s.m.forgetGrown()
+            assertTrue(s.m.backStep()); s.settle()
+            assertTrue("$a after a finger moved the handle: it stays", s.full)
+        }
+        // (the strip beside its text: up with the queue the same way, and with the song info up it still only shuts it)
+        Screen(first = true).run {
+            does { toggleLyrics() }; does { sheetUpOrDown() }
+            assertTrue(full && m.shows(Panel.LYRICS) && m.shows(Panel.QUEUE))
+        }
+        Screen(first = true).run {
+            does { openInfo() }; does { sheetUpOrDown() }
+            assertTrue(!full && m.openPanels == 0)
+        }
+        // (pulled up by hand, the same one step)
+        val s = Screen(first = true)
+        s.does { drag(sheet, 0.6f); release(sheet, 0f) }
+        assertTrue(!s.atFirst && !s.full && s.m.sheet.value == 1f)
     }
 }

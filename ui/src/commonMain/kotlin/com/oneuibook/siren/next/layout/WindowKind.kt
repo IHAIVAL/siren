@@ -118,6 +118,12 @@ object SplitShare {
     }
 
     /**
+     * Where a share stands at rest (user 12-23, the Tab S10+ with the pages at 26 %: "1대2아닌데"): on the nearer third
+     * line where there are any, whatever was remembered or a drag on its way to the full window left; else as it is.
+     */
+    fun rest(kind: WindowKind, w: Float, share: Float): Float = snap(kind, w, share, 0f) ?: share
+
+    /**
      * b68 item 21 Y1 (user "태블릿 이상태, 가사 좌우분할이 아님"): a tablet's player pane at least this wide beside the pages
      * opens the lyrics, the queue and the song info in its right half, the cover, the plateau and the strip staying in its
      * left half (the tablet's full window's TABLET_ONE_PANE, 2.5.0 round T3: 1:1:1 beside the pages). With the third lines (item 27) that is the player at 2/3.
