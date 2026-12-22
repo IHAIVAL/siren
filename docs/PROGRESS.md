@@ -2,7 +2,7 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
-## PC판 배치 3: 아래 재생 줄 + 오른쪽 가사 (2026-12-23, 브랜치 `claude/project-thread-1wjx22`, 아직 전달 안 함)
+## PC판 배치 3: 아래 재생 줄 + 오른쪽 가사 (2026-12-23, 브랜치 `claude/project-thread-1wjx22`, PC판 0.4.0에 들어감)
 
 `docs/RUST_PC_PLAN.md` §11 Q8의 마지막 배치. 위쪽 줄과 왼쪽 보관함은 배치 2와 같은 것을 그대로 씀. 첫 선택은 그대로 배치 2이고, 배치 2 뒤의 따로 된 커밋이라 배치 2까지만 전달할 수도 있음(`claude/project-thread-h2ucww`).
 
@@ -22,7 +22,9 @@
 - [ ] 가사를 열어도 홈과 보관함을 그대로 쓸 수 있음
 - [ ] 커버를 누르면 전체 화면이 부드럽게 커지고, 뒤로로 줄에 돌아옴
 
-## PC판 0.4.0 준비: YouTube Music (2026-12-23, 브랜치 `claude/project-thread-h2ucww`, 단계 PC2)
+## PC판 0.4.0: YouTube Music (2026-12-23, 브랜치 `claude/project-thread-h2ucww`, 단계 PC2)
+
+06:05 KST 전달(fae4798, 0.3.0의 것과 배치 2·3까지). CI의 Windows에서 검색과 봇 확인 토큰은 됐고 Defender는 아무것도 찾지 않음. 곡은 YouTube가 CI 컴퓨터에 로그인을 요구해서 받지 못함: 소리는 사용자의 PC에서 처음 확인.
 
 사용자 카드 04:31 KST "InnerTubeX와 Ktor 넣기". 새 라이브러리는 이 둘뿐이고 버전은 휴대폰과 같음(innertubex-desktop v0.7.0, Ktor 3.5.2). InnerTubeX가 GPL-3.0이라 PC 앱도 GPL-3.0 저작물.
 
