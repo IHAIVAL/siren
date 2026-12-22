@@ -15,7 +15,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.R
-import com.oneuibook.siren.next.local.LocalLibrary
+import com.oneuibook.siren.next.local.PhoneLibrary
 import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.HttpResponse
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
@@ -70,8 +70,8 @@ class SearchAllPageTest {
             Fixtures.track("s3", "napori", "Vaundy"), Fixtures.track("s4", "不可幸力", "Vaundy"), Fixtures.track("s5", "花占い", "Vaundy"))))
             .put("artists", JSONObject(Fixtures.page(Fixtures.artist("v", "Vaundy")))).put("albums", JSONObject(Fixtures.page(Fixtures.album("a1", "strobo", "Vaundy"))))
         for (q in listOf("Vaundy", "slow", "signed out")) f.ok(SearchState.PATH + SpotifyBrowse.enc(q), spotify.toString())
-        val rows = { MatrixCursor(LocalLibrary.COLUMNS).apply { addRow(arrayOf<Any?>(1L, "踊り子", "Vaundy", "Vaundy", 10L, 201_000L, 300L, 1, "Vaundy")) } }
-        LocalLibrary(f.ctx, Executor { it.run() }, f.prefs, rows = rows, permitted = { true }).also { it.load(); m.local = it }
+        val rows = { MatrixCursor(PhoneLibrary.COLUMNS).apply { addRow(arrayOf<Any?>(1L, "踊り子", "Vaundy", "Vaundy", 10L, 201_000L, 300L, 1, "Vaundy")) } }
+        PhoneLibrary(f.ctx, Executor { it.run() }, f.prefs, rows = rows, permitted = { true }).also { it.load(); m.local = it }
 
         val asked = java.util.Collections.synchronizedList(ArrayList<String>())
         var gate = CountDownLatch(1)

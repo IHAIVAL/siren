@@ -3,7 +3,7 @@ package com.oneuibook.siren.next.watch
 import android.database.MatrixCursor
 import com.oneuibook.siren.next.browse.BrowseActions
 import com.oneuibook.siren.next.browse.Fixtures
-import com.oneuibook.siren.next.local.LocalLibrary
+import com.oneuibook.siren.next.local.PhoneLibrary
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ytm.YtmItem
@@ -35,7 +35,7 @@ class WatchShelfTest {
     private fun WatchShelf.Shelf.open(title: String) = rows.first { it.shown.title == title }.shown.open
     private fun WatchShelf.Shelf.play(i: Int, sh: Boolean = false) = play(rows.map { it.item }, i, sh)
     private fun device(f: Fixtures, ok: Boolean = true) {
-        f.model.local = LocalLibrary(f.ctx, Executor { it.run() }, f.prefs, permitted = { ok }, rows = { MatrixCursor(LocalLibrary.COLUMNS).apply {
+        f.model.local = PhoneLibrary(f.ctx, Executor { it.run() }, f.prefs, permitted = { ok }, rows = { MatrixCursor(PhoneLibrary.COLUMNS).apply {
             addRow(arrayOf<Any?>(1L, "踊り子", "Vaundy", "strobo", 10L, 200_000L, 300L, 1, "Vaundy"))
             addRow(arrayOf<Any?>(2L, "東京フラッシュ", "Vaundy", "strobo", 10L, 200_000L, 300L, 2, "Vaundy"))
         } })
