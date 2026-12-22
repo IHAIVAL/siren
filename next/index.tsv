@@ -129,3 +129,4 @@
 176	3.10.0	59cf5a6	2026-12-22T16:32:27Z	siren-3.10.0-b176-59cf5a6.apk	3.10.0: merge WebDAV and FTP music folders and saving their songs on the device (037n34 @ db65e06)
 177	3.11.0	6105351	2026-12-22T18:31:46Z	siren-3.11.0-b177-6105351.apk	3.11.0: version
 179	3.11.0	ab58e02	2026-12-22T20:21:27Z	siren-3.11.0-b179-ab58e02.apk	3.11.0: docs: CI run 178, the rest of the tablet round goes in
+180	3.12.0	8cb519a	2026-12-22T21:38:47Z	siren-3.12.0-b180-8cb519a.apk	3.12.0: tests: the shared copy's page gives its frames at a pace; docs: what is in 3.12.0
