@@ -178,4 +178,13 @@
     <string name="net_cache_clear">캐시 비우기</string>
     <string name="net_cache_note">재생 중인 곡과 다음 곡을 이 기기에 받아 둡니다. Wi-Fi가 끊겨도 이어서 재생되고, 다시 들을 때는 서버가 없어도 재생됩니다. 오래 듣지 않은 곡부터 지웁니다.</string>
     <string name="net_permission_note">같은 Wi-Fi의 음악 서버에 연결하는 데 필요합니다</string>
+    <string name="output_ask_nearby">소리를 다른 기기로 옮기려면 \"근처 기기\" 권한이 필요해요.</string>
+    <string name="output_need_nearby">\"근처 기기\" 권한이 없어서 소리를 옮길 수 없어요. 휴대폰 설정의 Siren 앱 권한에서 허용해 주세요.</string>
+    <string name="output_probe">출력 전환</string>
+    <string name="output_probe_old">이 Android 버전에서는 안 돼요</string>
+    <string name="output_probe_permission">\"근처 기기\" 권한 없음</string>
+    <string name="output_probe_blocked">권한은 있지만 휴대폰이 막고 있어요</string>
+    <string name="output_probe_ready">출력 %1$d개</string>
+    <string name="output_probe_moved">마지막 전환 성공</string>
+    <string name="output_probe_failed">마지막 전환 실패</string>
 </resources>

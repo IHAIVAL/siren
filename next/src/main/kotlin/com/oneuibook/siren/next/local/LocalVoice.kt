@@ -29,6 +29,9 @@ class LocalVoice private constructor(
 ) : Voice {
     private var ready = false
     private var gone = false
+    /** The player has its data source: only from then on does it take an output ([applyOutput]). */
+    private var sourced = false
+    private val onRouted = android.media.AudioRouting.OnRoutingChangedListener { MAIN.post { if (!gone) routed?.invoke() } }
     private var data: android.media.MediaDataSource? = null
     private var followedBy: LocalVoice? = null
     /** A stream's Wi-Fi lock (null for a file). */
@@ -57,9 +60,28 @@ class LocalVoice private constructor(
                 if (gone) { runCatching { ds?.close() }; return@post }
                 if (ds == null) { failed(); return@post }
                 data = ds
-                runCatching { mp.setDataSource(ds); mp.prepareAsync() }.onFailure { failed() }
+                runCatching { mp.setDataSource(ds); sourced(); mp.prepareAsync() }.onFailure { failed() }
             }
         }
+    }
+
+    /** The data source is set (a file: when opened; a stream: when its address came): the picked output, and word when it moves. */
+    private fun sourced() {
+        sourced = true
+        applyOutput()
+        runCatching { mp.addOnRoutingChangedListener(onRouted, MAIN) }
+    }
+
+    /**
+     * 3.7.4: this player to the picked output; false when it was refused. MediaPlayer forgets an output given before its
+     * data source, without a word (native setOutputDevice answers NO_INIT): a YouTube Music song opened after the pick
+     * played where the system says while the label kept the picked one. So a stream takes it once its source is set.
+     */
+    private fun applyOutput(clear: Boolean = false): Boolean {
+        if (!sourced || gone) return true
+        val d = preferred
+        if (d == null && !clear) return true
+        return runCatching { mp.setPreferredDevice(d) }.getOrDefault(false)
     }
 
     override fun start() { if (ready && !gone) { runCatching { mp.start() }; keepWifi(true) } }
@@ -78,6 +100,7 @@ class LocalVoice private constructor(
         gone = true
         keepWifi(false)
         synchronized(live) { live.remove(this) }
+        runCatching { mp.removeOnRoutingChangedListener(onRouted) }
         runCatching { mp.release() }
         runCatching { data?.close() }
     }
@@ -90,12 +113,25 @@ class LocalVoice private constructor(
         private val live = HashSet<LocalVoice>()
         @Volatile private var preferred: android.media.AudioDeviceInfo? = null
 
-        /** b83 item 12: every on-device player, and the ones opened later, plays to [d] (null: where the system says). */
-        fun prefer(d: android.media.AudioDeviceInfo?) {
+        /** 3.7.4: told on the main thread when a player's sound moved to another output. */
+        @Volatile var routed: (() -> Unit)? = null
+
+        /**
+         * b83 item 12: every on-device player, and the ones opened later, plays to [d] (null: where the system says).
+         * False when the one playing refused it.
+         */
+        fun prefer(d: android.media.AudioDeviceInfo?): Boolean {
             preferred = d
             val now = synchronized(live) { live.toList() }
-            for (v in now) runCatching { v.mp.setPreferredDevice(d) }
+            var ok = true
+            for (v in now) if (!v.applyOutput(clear = true) && v.playing) ok = false
+            return ok
         }
+
+        /** 3.7.4: where the on-device song playing now really goes; null when none plays or the system does not say. */
+        fun playsTo(): android.media.AudioDeviceInfo? =
+            synchronized(live) { live.toList() }.firstOrNull { it.playing }?.let { v -> runCatching { v.mp.routedDevice }.getOrNull() }
+
 
         /** Opens [t]'s file; null when it cannot be opened (deleted, unreadable). */
         fun open(c: Context, t: LocalSong): Voice? {
@@ -107,8 +143,7 @@ class LocalVoice private constructor(
                 mp.setWakeMode(c.applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
                 mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
                 mp.setDataSource(c.applicationContext, Uri.parse(t.uri))
-                preferred?.let { d -> runCatching { mp.setPreferredDevice(d) } }
-                LocalVoice(mp).also { v -> synchronized(live) { live.add(v) } }
+                LocalVoice(mp).also { v -> synchronized(live) { live.add(v) }; v.sourced() }
             } catch (e: Exception) {
                 runCatching { mp.release() }
                 null
@@ -125,7 +160,6 @@ class LocalVoice private constructor(
             runCatching { mp.audioSessionId = session(c) }
             mp.setWakeMode(c.applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
             mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
-            preferred?.let { d -> runCatching { mp.setPreferredDevice(d) } }
             val yt = com.oneuibook.siren.next.ytm.YtmStream
             var onReady: (() -> Unit)? = null
             return LocalVoice(mp, { onReady?.invoke() }) { done ->
@@ -153,7 +187,6 @@ class LocalVoice private constructor(
             runCatching { mp.audioSessionId = session(c) }
             mp.setWakeMode(c.applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
             mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
-            preferred?.let { d -> runCatching { mp.setPreferredDevice(d) } }
             return LocalVoice(mp) { done -> io.execute { done(runCatching { source() }.getOrNull()) } }
                 .also { v -> v.wifi = wifiLock(c); synchronized(live) { live.add(v) } }
         }

@@ -12,8 +12,11 @@ import java.util.Locale
  * local routes on top, the Connect devices under them, "Bluetooth 기기 찾기" last; and what a pick does.
  */
 object Outputs {
-    /** A local route as the system lists it (AudioDeviceInfo, reduced). */
-    data class Route(val id: Int, val name: String, val kind: OutputDevice.Kind)
+    /**
+     * A local route as the system lists it: an AudioDeviceInfo ([id]) or, where the app may switch the phone's own output
+     * ([SystemRoutes]), a system route ([sys], its id there; [id] 0).
+     */
+    data class Route(val id: Int, val name: String, val kind: OutputDevice.Kind, val sys: String = "")
 
     sealed interface Row {
         /** [route] null: this phone's own speaker. */
@@ -34,11 +37,11 @@ object Outputs {
         data object TakeHere : Step
         data class Transfer(val device: Device) : Step
         /**
-         * The phone's sound to [route] (null: its speaker) for a WebView source: the platform's system route transfer
-         * where it is taken, else a short word that Siren cannot (b84: never the system's output sheet).
+         * The phone's sound to [route] (null: its speaker): the platform's system route transfer where it is taken, for
+         * every source (3.7.4), else a short word that Siren cannot (b84: never the system's output sheet).
          */
         data class SystemRoute(val route: Route? = null) : Step
-        /** b83 item 12: an on-device song's own player sent to [route] (null: the speaker), no system window. */
+        /** b83 item 12: an on-device song's own player sent to [route] (null: the speaker), where the phone's output can't be switched. */
         data class Prefer(val route: Route?) : Step
         data object BluetoothSettings : Step
         /** N4: a device Spotify lists as not controllable here (`is_restricted`): said, nothing sent. */
@@ -102,16 +105,17 @@ object Outputs {
     /** A Siren app's own Connect device, by the name it registers ("Siren Next (Galaxy S20+)", "Siren (…)"). */
     internal fun sirenDevice(name: String): Boolean = Regex("^Siren( Next)?( \\(.*\\))?$").matches(name.trim())
 
-    private fun same(a: Route, b: Route?) = b != null && (a.id == b.id || (a.kind == b.kind && a.name.trim().equals(b.name.trim(), true)))
+    internal fun same(a: Route, b: Route?): Boolean = b != null && (
+        (if (a.sys.isEmpty() && b.sys.isEmpty()) a.id == b.id else a.sys == b.sys) || (a.kind == b.kind && a.name.trim().equals(b.name.trim(), true)))
 
     /**
      * What a pick does. Old rule kept: playback moves between devices only when the user picks one. A local row while a
      * Connect device plays brings the sound back here; then, if another local route than the system's was picked, the
-     * system switcher opens to move it (an app cannot route the WebView's sound itself; b83 item 12: an on-device song's
+     * phone's output is switched there (3.7.4, [Step.SystemRoute]; where that can't be, b83 item 12: an on-device song's
      * own player is sent there directly, [Step.Prefer]).
      */
     fun pick(row: Row, output: OutputDevice, systemRoute: Route?,
-             /** b83 item 12: an on-device song plays: its player is sent to the route itself. */
+             /** b83 item 12: an on-device song plays and the phone's output can't be switched: its player is sent there itself. */
              localSong: Boolean = false,
              /** Siren 링크: a song is loaded here (playing or paused) that could be handed over. */
              somethingHere: Boolean = true): List<Step> = when (row) {

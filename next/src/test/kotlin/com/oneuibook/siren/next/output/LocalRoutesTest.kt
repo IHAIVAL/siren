@@ -53,9 +53,23 @@ class LocalRoutesTest {
         r.read()
         val budsRoute = r.now.value.routes.first { it.kind == OutputDevice.Kind.BLUETOOTH }
         val act = org.robolectric.Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
-        r.switchTo(act, budsRoute)
+        r.switchTo(budsRoute)
         shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(LocalRoutes.VERIFY_MS + 500))
         assertNull("no system sheet or settings page", shadowOf(act).nextStartedActivity)
+        assertNull("nor from the app", shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity)
         assertEquals(c.getString(com.oneuibook.siren.next.R.string.output_cannot_switch), org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+    }
+
+    /** 3.7.4: with the permissions given, the platform's own router is listened to; one that lists nothing changes nothing. */
+    @Test fun thePlatformsRouterIsListenedTo() {
+        shadowOf(am).setOutputDevices(listOf(speaker, buds))
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(*SystemRoutes.PERMISSIONS)
+        val r = LocalRoutes(c)
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        org.junit.Assert.assertFalse(r.needsPermission)
+        org.junit.Assert.assertFalse(r.switches)
+        assertEquals(listOf(OutputDevice.Kind.THIS_PHONE, OutputDevice.Kind.BLUETOOTH), r.now.value.routes.map { it.kind })
+        org.junit.Assert.assertTrue(r.line(), r.line().startsWith("allowed, but the system shows only its default route"))
+        org.junit.Assert.assertTrue("the router started", com.oneuibook.siren.next.playback.EventLogs.output.lines().none { "system routes: " in it })
     }
 }
