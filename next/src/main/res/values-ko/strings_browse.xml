@@ -137,6 +137,7 @@
     <string name="nav_shared">공용</string>
     <string name="recap_title">리캡</string>
     <string name="nav_source_all">통합</string>
+    <string name="lib_source_failed">%1$s 목록을 불러오지 못했어요.</string>
     <string name="nav_source_local">내 기기</string>
     <string name="nav_source_spotify">Spotify</string>
     <string name="nav_source_switch">로컬·스트리밍 전환</string>

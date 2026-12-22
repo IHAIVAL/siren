@@ -49,6 +49,11 @@ interface BrowseActions {
     fun sleepStatus(): String? = null
     /** A newer version is known: a dot on the update tile. */
     fun updateKnown(): Boolean = false
+    /**
+     * Songs of any source from the [index]-th, each played where it is, as the place [uri] named [title] (the unified
+     * library's likes); [shuffle]: the rest in a random order.
+     */
+    fun playSongs(songs: List<com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry>, index: Int, uri: String, title: String, shuffle: Boolean) {}
     /** A shared playlist ([com.oneuibook.siren.next.playlist.UnifiedPlaylists]) from its [index]-th song (PORT_PLAN 3.2). */
     fun playShared(id: String, index: Int, shuffle: Boolean) {}
     /** Sign-in for a source other than Spotify (N11, N12). */
@@ -280,6 +285,9 @@ class BrowseModel(
 
     /** The account picture's swipe between [modes]; kept here because the page it is on changes with the place. */
     val accountSwipe = AccountSwipe({ modes.size }, { modes.indexOf(mode) }) { pickMode(modes[it]) }
+
+    /** What the unified library shows. */
+    val shown = UnifiedShown(this)
 
     var tab by mutableStateOf(Tab.HOME)
     /** Bumped by pull to refresh: the pages load again from Spotify. */

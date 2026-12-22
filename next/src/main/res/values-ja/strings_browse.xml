@@ -137,6 +137,7 @@
     <string name="nav_shared">共有</string>
     <string name="recap_title">リキャップ</string>
     <string name="nav_source_all">統合</string>
+    <string name="lib_source_failed">%1$sのリストを読み込めませんでした。</string>
     <string name="nav_source_local">デバイス</string>
     <string name="nav_source_spotify">Spotify</string>
     <string name="nav_source_switch">ソース切替</string>

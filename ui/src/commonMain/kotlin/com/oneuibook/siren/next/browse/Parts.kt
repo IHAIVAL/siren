@@ -758,9 +758,12 @@ fun PillButton(icon: BIcon, label: String, accent: Boolean, modifier: Modifier, 
 @Composable
 fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
     val look = LocalLook.current
-    BasicText(label, Modifier.pressable(Press.BUTTON, onClick).background(if (on) look.accent else look.chip, SquircleShape)
+    // (one height whatever the script: a Korean label's line is taller than a Latin one's, and "Spotify" stands by "내 기기")
+    Box(Modifier.pressable(Press.BUTTON, onClick).background(if (on) look.accent else look.chip, SquircleShape)
         .then(if (on) Modifier else Modifier.border(0.8.dp, if (look.dark) Color(0x29FFFFFF) else Color(0x1A000000), SquircleShape))
-        .padding(horizontal = 14.dp, vertical = 8.dp), style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = if (on) Color.White else look.text))
+        .height(33.dp).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+        BasicText(label, style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = if (on) Color.White else look.text))
+    }
 }
 
 /** The accent "Show all  N" line under a list. */

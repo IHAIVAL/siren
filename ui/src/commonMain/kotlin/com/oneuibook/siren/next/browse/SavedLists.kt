@@ -19,10 +19,10 @@ object SavedLists {
 
     fun artistFollowed(s: SpotifyBrowse, id: String): Boolean = has(s, ARTISTS, "artists", null, id)
 
-    /** The whole list at [first] ([wrap] as in [walk]). */
-    fun all(s: SpotifyBrowse, first: String, wrap: String? = null): List<BrowseItem> {
+    /** The whole list at [first] ([wrap] and [pages] as in [walk]). */
+    fun all(s: SpotifyBrowse, first: String, wrap: String? = null, pages: Int = PAGES): List<BrowseItem> {
         val out = ArrayList<BrowseItem>()
-        walk(s, first, wrap) { out += Items.of(it); true }
+        walk(s, first, wrap, pages) { out += Items.of(it); true }
         return out.distinctBy { it.uri }
     }
 
@@ -39,11 +39,11 @@ object SavedLists {
         return found
     }
 
-    /** The pages of the list at [first], for as long as [page] says so ([wrap]: the list is one object down). */
-    private fun walk(s: SpotifyBrowse, first: String, wrap: String?, page: (JSONArray) -> Boolean) {
+    /** The pages of the list at [first], at most [pages], for as long as [page] says so ([wrap]: the list is one object down). */
+    private fun walk(s: SpotifyBrowse, first: String, wrap: String?, pages: Int = PAGES, page: (JSONArray) -> Boolean) {
         var path: String? = first
         var n = 0
-        while (path != null && n++ < PAGES) {
+        while (path != null && n++ < pages) {
             var o = s.get(path)
             if (wrap != null) o = o.optJSONObject(wrap) ?: return
             if (!page(o.optJSONArray("items") ?: return)) return
