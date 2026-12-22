@@ -150,4 +150,58 @@ class CanvasLinesTest {
         assertEquals(before, ClipPlace.place(listOf(rest), 720, 1280, 0, 0, crops = true, plateWide = true))
         assertEquals(now, ClipPlace.place(listOf(ClipPlace.Rest(stage, plate, 1f)), 720, 1280, 0, 0, crops = true, plateWide = true))
     }
+
+    /**
+     * 3.8.1 (user 12-22 10:14 KST "hero는 자르고 나면 거의 풀스크린인데 이렇게 나옴", 폴드 울트라 main's full window): HERO, a
+     * 1080 × 2340 file round a 1080 × 1317 picture, on the real layouts: its picture fills the full window's width; the
+     * split pane, the lyrics' column and a square picture stand as before; ordinary clips are not touched.
+     */
+    @Test fun aBandedPictureThatNearlyFillsTheWindowDoes() {
+        val win = WindowSpec(750f, 872f, Insets(top = 30f, bottom = 16f), density = 2.475f)
+        fun lay(p: com.oneuibook.siren.next.state.Progress) = Layout.compute(win, p, face = false)
+        fun at(expand: Float, lyrics: Float, w: Int, h: Int, t: Int, b: Int): Pair<PlayerLayout, CanvasFit.Placed> {
+            val p = com.oneuibook.siren.next.state.Progress(open = 1f, expand = expand, lyrics = lyrics)
+            val l = lay(p); val kind = WindowKind.of(win)
+            return l to ClipPlace.place(ClipPlace.restsOf(p, l, kind.split, ::lay), w, h, t, b, CanvasFit.cropsBands(kind),
+                zoom = CanvasFit.splitZoom(kind), plateWide = CanvasFit.plateFloor(kind))
+        }
+        val (_, full) = at(1f, 0f, 1080, 2340, 511, 512)
+        assertEquals("the window's width", 750f, full.pic.w, 0.01f)
+        assertEquals("from the top", 0f, full.pic.t, 0.01f)
+        assertEquals("in its own shape", 750f * 1317f / 1080f, full.pic.h, 0.1f)
+        assertEquals("a twentieth of its foot off the screen", 0.047f, (full.pic.b - 872f) / full.pic.h, 0.002f)
+        val s = 750f / 1080f
+        assertEquals("the top band outside", -511f * s, full.file.t, 0.01f)
+        assertEquals("the foot's too", full.pic.b + 512f * s, full.file.b, 0.01f)
+        // (the split pane: as wide as the pane at least, its foot on the plateau's top, 2.5.0)
+        val (sl, split) = at(0f, 0f, 1080, 2340, 511, 512)
+        val col = (sl.clipStage ?: sl.stage)?.w ?: sl.content.w
+        assertTrue("no gap at the split pane's sides: ${split.pic.w} of $col", split.pic.w >= col - 0.5f)
+        // (the lyrics open: as wide as its column)
+        val (ll, two) = at(1f, 1f, 1080, 2340, 511, 512)
+        assertEquals("the column's width", ll.clipStage!!.w, two.pic.w, 0.5f)
+        // (a square picture: whole above the plateau, the user's card of 12-08)
+        val (fl, square) = at(1f, 0f, 1080, 1920, 420, 420)
+        assertTrue("above the plateau: ${square.pic}", square.pic.b <= fl.plateau.t - fl.content.t + 0.5f)
+        // (from the split to the full window it only grows)
+        var last = 0f
+        for (i in 0..20) { val w = at(i / 20f, 0f, 1080, 2340, 511, 512).second.pic.w; assertTrue("wider at $i", w >= last - 0.01f); last = w }
+        // (an ordinary clip: 3:4 of the window, 3.7.3)
+        assertEquals(654f, at(1f, 0f, 720, 1280, 0, 0).second.pic.w, 0.01f)
+    }
+
+    /** The other main screens with the same clip: never narrower than before, no wider than the window. */
+    @Test fun theOtherMainScreensWithHero() {
+        for (win in listOf(WindowSpec(707f, 823f, Insets(top = 30f, bottom = 16f), density = 2.625f), WindowSpec(872f, 750f, Insets(top = 30f, bottom = 16f), density = 2.475f), WindowSpec(704f, 933f, Insets(top = 30f, bottom = 16f), density = 2.625f), WindowSpec(876f, 1400f, Insets(top = 24f, bottom = 24f), density = 2f),
+            WindowSpec(933f, 704f, Insets(top = 30f, bottom = 16f), density = 2.625f), WindowSpec(1400f, 876f, Insets(top = 24f, bottom = 24f), density = 2f)))
+            for (ex in listOf(0f, 1f)) {
+                val p = com.oneuibook.siren.next.state.Progress(open = 1f, expand = ex)
+                val lay = { q: com.oneuibook.siren.next.state.Progress -> Layout.compute(win, q, face = false) }
+                val kind = WindowKind.of(win); val rests = ClipPlace.restsOf(p, lay(p), kind.split, lay); val r = rests.single()
+                val now = ClipPlace.place(rests, 1080, 2340, 511, 512, CanvasFit.cropsBands(kind), zoom = CanvasFit.splitZoom(kind), plateWide = CanvasFit.plateFloor(kind))
+                val before = CanvasFit.placed(r.col, 1080, 2340, 511, 512, true, r.plateau, 0f, if (r.split) CanvasFit.splitZoom(kind) else 0f, r.inColumn, plateWide = CanvasFit.plateFloor(kind) && !r.split)
+                assertTrue("$kind $ex: ${before.pic.w} → ${now.pic.w}", now.pic.w >= before.pic.w - 0.01f)
+                if (!r.split) assertTrue("$kind $ex inside the column", now.pic.w <= r.col.w + 0.01f)
+            }
+    }
 }

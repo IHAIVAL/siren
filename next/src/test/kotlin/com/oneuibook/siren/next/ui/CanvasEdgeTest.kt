@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.art.CanvasStore
+import com.oneuibook.siren.next.art.ClipBands
 import com.oneuibook.siren.next.art.TrackArtStore
 import com.oneuibook.siren.next.layout.Insets
 import com.oneuibook.siren.next.layout.WindowSpec
@@ -66,8 +67,16 @@ abstract class CanvasEdge {
 
     private fun flat(w: Int, h: Int, c: Int): Bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply { eraseColor(c) }
 
-    /** The player on a [w] × [h] dp window, whole ([expand] 1) or split, a [cw] × [ch] clip whole on it. */
-    protected fun shot(w: Float, h: Float, density: Float, cw: Int, ch: Int, expand: Float = 0f, lyrics: Float = 0f): Bitmap {
+    /** A [w] × [h] clip's first picture: black in its [bands], a green stripe down each side of its picture (a twentieth). */
+    private fun banded(w: Int, h: Int, bands: ClipBands.Cut): Bitmap = flat(w, h, 0xFF000000.toInt()).also { b ->
+        val c = Canvas(b); val p = android.graphics.Paint()
+        val t = bands.top.toFloat(); val f = (h - bands.bottom).toFloat()
+        p.color = pink; c.drawRect(0f, t, w.toFloat(), f, p)
+        p.color = 0xFF20E040.toInt(); c.drawRect(0f, t, w * 0.05f, f, p); c.drawRect(w * 0.95f, t, w.toFloat(), f, p)
+    }
+
+    /** The player on a [w] × [h] dp window, whole ([expand] 1) or split, a [cw] × [ch] clip whole on it ([bands]: black rows baked into it). */
+    protected fun shot(w: Float, h: Float, density: Float, cw: Int, ch: Int, expand: Float = 0f, lyrics: Float = 0f, bands: ClipBands.Cut? = null): Bitmap {
         val app = (RuntimeEnvironment.getApplication() as SirenApp).also { it.noSession = true }
         val dir = File(app.cacheDir, "edge").apply { deleteRecursively(); mkdirs() }
         val cover = java.io.ByteArrayOutputStream().also { flat(64, 64, 0xFF405060.toInt()).compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
@@ -90,8 +99,8 @@ abstract class CanvasEdge {
             { CanvasStore.Mode.ALWAYS }, { false },
             fetch = { _, f, _ -> f.writeBytes(ByteArray(64)); CanvasStore.Fetched.OK },
             strip = { a, b -> a.copyTo(b, true); intArrayOf(cw, ch) },
-            judge = { null },
-            firstPicture = { _, out -> out.outputStream().use { flat(cw / 4, ch / 4, pink).compress(Bitmap.CompressFormat.PNG, 100, it) } })
+            judge = { bands?.let { ClipBands.Verdict(it.top, it.bottom, ch, 3, 0, null) } },
+            firstPicture = { _, out -> out.outputStream().use { (bands?.let { banded(cw, ch, it) } ?: flat(cw / 4, ch / 4, pink)).compress(Bitmap.CompressFormat.PNG, 100, it) } })
         app.lyrics = LyricsStore(File(dir, "lyrics").apply { mkdirs() }, Executors.newSingleThreadExecutor(), { _, _ -> null })
         val play = Playback(playing = true, positionMs = 21_000, reportedAtMs = android.os.SystemClock.elapsedRealtime(), durationMs = 210_000)
         app.store.update { it.copy(track = track, playback = play) }
@@ -195,5 +204,25 @@ class CanvasEdgeLyricsTest : CanvasEdge() {
         for (i in 1 until fine.size) assertTrue("no line at the seam, pixel $i: ${fine[i - 1]} → ${fine[i]}", fine[i] <= fine[i - 1] + 3f)
         val words = mean(b, (440 * 2.5f).toInt()..(700 * 2.5f).toInt(), rows)
         assertEquals("the lyrics' side is not veiled past the seam", words, across.last(), 3f)
+    }
+}
+
+/**
+ * 3.8.1 (user 12-22 10:14 KST "hero는 자르고 나면 거의 풀스크린인데 이렇게 나옴"): HERO's shape, a 1080 × 1317 picture in a
+ * 1080 × 2340 file, on the 폴드 울트라 main screen: its picture reaches both edges of the window and nothing of its black shows.
+ */
+class CanvasEdgeBandedTest : CanvasEdge() {
+    @Config(sdk = [35], qualifiers = "ko-w750dp-h872dp-400dpi")
+    @Test fun aBandedPictureFillsTheMainScreen() {
+        val b = shot(750f, 872f, 2.5f, 1080, 2340, expand = 1f, bands = ClipBands.Cut(511, 512))
+        fun at(x: Float, y: Float) = b.getPixel((x * 2.5f).toInt(), (y * 2.5f).toInt())
+        fun green(c: Int) = (c shr 8 and 255) > (c shr 16 and 255) + 40
+        for (y in listOf(120f, 300f, 480f)) {
+            // (its own edge stripes, 37dp wide, at the window's edges; its middle where they end)
+            for (x in listOf(3f, 20f, 730f, 747f)) assertTrue("the picture's side at $x, $y: ${Integer.toHexString(at(x, y))}", green(at(x, y)))
+            for (x in listOf(60f, 107f, 643f, 690f)) assertTrue("its middle at $x, $y: ${Integer.toHexString(at(x, y))}", !green(at(x, y)) && (at(x, y) shr 16 and 255) > 60)
+        }
+        // (no black band at the top)
+        assertTrue("the top is the picture's", mean(b, 200..1600, 2..12) > 25f)
     }
 }
