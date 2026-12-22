@@ -7,7 +7,7 @@ import org.junit.Test
 
 /**
  * 3.7.2, docs/CANVAS_ROUND_PLAN.md 1 and 2 (user 12-21 "가상의 선" / "선을 여러개 두는 발상은", card 12-22 00:02 KST
- * "12% 안에서 가장 먼 선"; card 00:40 KST "가: 플래토 폭에 맞춤"). The lines are the plan's mock rig's (cd_boxes.txt): the
+ * "12% 안에서 가장 먼 선"; 6-2, 12-22 08:28 KST "다시 3:4까진 확장"). The lines are the plan's mock rig's (cd_boxes.txt): the
  * bar phone 411 × 891 and the 폴드 울트라 cover screen 391 × 960, plateau face off, the 재생 중 strip on.
  */
 class CanvasLinesTest {
@@ -30,7 +30,7 @@ class CanvasLinesTest {
             assertEquals("$name shape kept", w.toFloat() / h, p.file.w / p.file.h, 0.001f)
             assertEquals("$name cut a side", side, cut(p), 0.002f)
             assertTrue("$name never more than 12 % a side", cut(p) <= CanvasFit.LINE_CUT + 0.0005f)
-            assertEquals("$name soft foot at the line", CanvasFit.LINE_FOOT, p.foot, 0.01f)
+            assertEquals("$name soft foot at the line", CanvasFit.OPEN_SOFT * col.w, p.foot, 0.01f)
         }
         check("bar phone 9:16 (under the buttons)", phone, phoneLines, 720, 1280, 784f, 0.034f)
         check("bar phone 3:4 (under the quality row)", phone, phoneLines, 720, 960, 691f, 0.103f)
@@ -41,15 +41,39 @@ class CanvasLinesTest {
     }
 
     @Test fun aClipOnlyGrowsAndNoLineMeansTheRuleBefore() {
-        // (a clip longer than the last line: none fits, the rule before)
+        // (a clip longer than its column, 1027 of 891: none fits and no edge shows, the rule before)
         assertNull(CanvasFit.toLines(phone, 400, 1000, phoneLines))
         // (a column wider than the clip's shape (폴드 울트라 main full, 750 × 872): its own foot is past every line)
         assertNull(CanvasFit.toLines(Box(0f, 0f, 750f, 872f), 720, 1280, listOf(500f, 620f, 700f, 760f, 850f)))
         // (no plateau in the column: no lines)
         assertNull(CanvasFit.toLines(phone, 720, 1280, emptyList()))
         // (a line above the clip's own foot is never taken: 9:16 at 411 wide ends at 731, the lines above it are skipped)
-        val p = CanvasFit.toLines(phone, 720, 1280, listOf(549f, 626.8f, 691f))
-        assertNull("only lines above its foot: none", p)
+        // (3.7.3, 6-3: were they all there is, it is cut at the last of them, at its own width; 3.7.2 let it end at 731)
+        val p = CanvasFit.toLines(phone, 720, 1280, listOf(549f, 626.8f, 691f))!!
+        assertEquals(691f, p.pic.b, 0.01f)
+        assertEquals("never shrunk", phone.w, p.file.w, 0.01f)
+    }
+
+    /**
+     * 3.7.3, docs/CANVAS_ROUND_PLAN.md 6-3 (user 12-22 08:28 KST "스플릿뷰에서 잘리는데 이상하네", a 1080 × 2340 clip): past
+     * the last line but short of the column's foot, the clip is cut at the last line, never half way down the strip.
+     */
+    @Test fun aClipLongerThanTheLastLineIsCutThere() {
+        val pane = Box(0f, 0f, 373f, 872f)
+        val paneLines = listOf(442.8f, 547f, 618.8f, 680.5f, 765f)
+        val p = CanvasFit.toLines(pane, 1080, 2340, paneLines)!!
+        assertEquals("on the last line", 765f, p.pic.b, 0.01f)
+        assertEquals("the pane's width, nothing off the sides", pane.w, p.pic.w, 0.01f)
+        assertEquals(pane.w, p.file.w, 0.01f)
+        assertEquals("the file from the top", 0f, p.file.t, 0.01f)
+        assertEquals("in its own shape", 808.2f, p.file.b, 0.1f)
+        assertTrue("its foot is cut", p.cropped)
+        assertEquals("a wide soft foot", CanvasFit.OPEN_SOFT * pane.w, p.foot, 0.01f)
+        // (the cover screen: the same clip still grows to the line under the buttons, as in 3.7.2)
+        assertEquals(853f, CanvasFit.toLines(cover, 1080, 2340, coverLines)!!.pic.b, 0.01f)
+        // (a foot at or past the column's own shows no edge: the rule before)
+        assertNull(CanvasFit.toLines(Box(0f, 0f, 466f, 704f), 720, 1280, listOf(300f, 380f, 450f, 520f, 610f)))
+        assertNull(CanvasFit.toLines(Box(0f, 0f, 373f, 808f), 1080, 2340, paneLines))
     }
 
     @Test fun placeUsesTheLinesForOrdinaryClipsOnly() {
@@ -78,20 +102,46 @@ class CanvasLinesTest {
             if (!last.isNaN()) assertTrue("monotonic at $k", p.pic.b <= last + 0.01f)
             last = p.pic.b
         }
+        // (3.7.3: a 9:19.5 clip from the 폴드 울트라 split pane, cut at its last line, to the full window: one way only)
+        val pane = ClipPlace.Rest(Box(0f, 0f, 373f, 872f), Box(8f, 547f, 365f, 750f), 1f, split = true, lines = listOf(442.8f, 547f, 618.8f, 680.5f, 765f))
+        val full = ClipPlace.Rest(Box(0f, 0f, 750f, 872f), Box(103f, 569f, 647f, 762f), 1f, lines = listOf(501.8f, 569f, 642.4f, 689.7f, 768f))
+        var foot = Float.NaN; var wide = Float.NaN
+        for (i in 0..10) {
+            val k = i / 10f
+            val p = ClipPlace.place(listOf(ClipPlace.Rest(pane.col, pane.plateau, 1f - k, split = true, lines = pane.lines),
+                ClipPlace.Rest(full.col, full.plateau, k, lines = full.lines)), 1080, 2340, 0, 0, crops = true, plateWide = true)
+            if (i == 0) assertEquals("cut at the pane's last line", 765f, p.pic.b, 0.01f)
+            if (!foot.isNaN()) assertTrue("foot down at $k", p.pic.b >= foot - 0.01f)
+            if (!wide.isNaN()) assertTrue("wider at $k", p.pic.w >= wide - 0.01f)
+            foot = p.pic.b; wide = p.pic.w
+        }
     }
 
-    /** Decision 2: on the 폴드 울트라 main full window an ordinary clip is as wide as the plateau (544), from the top. */
-    @Test fun ultraMainFullIsAsWideAsThePlateau() {
+    /**
+     * 3.7.3, docs/CANVAS_ROUND_PLAN.md 6-2 (user 12-22 08:28 KST "전체화면 너무 좁다. 다시 3:4까진 확장", in place of decision 2's
+     * plateau width, 544): on the 폴드 울트라 main full window an ordinary clip is at least 3:4 of the window, from the top.
+     */
+    @Test fun ultraMainFullIsAtLeastThreeToFour() {
         val stage = Box(0f, 0f, 750f, 872f)
         val plate = Box(103f, 560f, 647f, 790f)
         val before = CanvasFit.placed(stage, 720, 1280, 0, 0, crops = true, plateau = plate)
         assertEquals("before: the sharp part the plateau's, 618 wide", 618f, before.pic.w, 1f)
         val now = CanvasFit.placed(stage, 720, 1280, 0, 0, crops = true, plateau = plate, plateWide = true)
-        assertEquals(544f, now.pic.w, 0.01f)
+        assertEquals(654f, now.pic.w, 0.01f)
         assertEquals(stage.cx, now.pic.cx, 0.01f)
         assertEquals(stage.t, now.pic.t, 0.01f)
         val off = (now.pic.b - stage.b) / now.pic.h
-        assertTrue("about a tenth of its foot off the screen: $off", off in 0.09f..0.11f)
+        assertEquals("a quarter of its foot off the screen", 0.25f, off, 0.01f)
+        val long = CanvasFit.placed(stage, 1080, 2340, 0, 0, crops = true, plateau = plate, plateWide = true)
+        assertEquals(654f, long.pic.w, 0.01f)
+        assertEquals(stage.t, long.pic.t, 0.01f)
+        assertEquals("9:19.5", 0.38f, (long.pic.b - stage.b) / long.pic.h, 0.01f)
+        val three = CanvasFit.placed(stage, 720, 960, 0, 0, crops = true, plateau = plate, plateWide = true)
+        assertEquals("3:4: the thin-sides rule's 690 (F3), as before", 690f, three.pic.w, 0.5f)
+        assertEquals("a twentieth of its foot off", 0.05f, (three.pic.b - stage.b) / three.pic.h, 0.01f)
+        // (never narrower than the plateau, never wider than the stage)
+        assertEquals(544f, CanvasFit.fullWidth(Box(0f, 0f, 750f, 600f), plate), 0.01f)
+        assertEquals(600f, CanvasFit.fullWidth(Box(0f, 0f, 600f, 872f), plate), 0.01f)
         // (only on that window's full end: its split end, and the other kinds, as before)
         assertTrue(CanvasFit.plateFloor(WindowKind.FOLD_SPLIT) && CanvasFit.plateFloor(WindowKind.WIDE_SINGLE))
         for (k in listOf(WindowKind.PHONE, WindowKind.SHORT_COVER, WindowKind.UPRIGHT_SINGLE, WindowKind.TABLET_SPLIT, WindowKind.WIDE_SIDE))
