@@ -43,11 +43,12 @@ import java.util.concurrent.Executors
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class TopLightShotTest {
-    @Before fun pace() { Frames.pace(); Frames.fresh(); StatusInk.player = null; StatusInk.page = null; StatusInk.theme = null }
-    @After fun clear() { StatusInk.player = null; StatusInk.page = null; StatusInk.theme = null }
+    @Before fun pace() { Frames.pace(); Frames.fresh(); others(); StatusInk.player = null; StatusInk.page = null; StatusInk.theme = null }
+    @After fun clear() { close(); StatusInk.player = null; StatusInk.page = null; StatusInk.theme = null }
 
     private val app get() = RuntimeEnvironment.getApplication() as SirenApp
     private lateinit var act: ComponentActivity
+    private var shown: org.robolectric.android.controller.ActivityController<ComponentActivity>? = null
     private lateinit var win: WindowSpec
     private lateinit var motion: PlayerMotion
 
@@ -76,6 +77,19 @@ class TopLightShotTest {
     /** The song's change runs out and the background, made off the main thread, is there. */
     private fun settle() { Frames.run(1000); Frames.work(6); Frames.run(500) }
 
+    /**
+     * The screen goes away with its test. One left standing speaks again when its background, made off the main thread,
+     * comes late on a busy machine, and [StatusInk] is one for all: CI run 169 read an earlier test's dark cover here.
+     */
+    private fun close() { shown?.pause()?.stop()?.destroy(); shown = null }
+
+    /** Another class's screens left standing: their backgrounds on the way come in now, not in the middle of a test. */
+    private fun others() {
+        val work = com.oneuibook.siren.next.look.MusicBackgroundEffect::class.java.getDeclaredField("WORK").apply { isAccessible = true }.get(null)
+        (work as java.util.concurrent.ExecutorService).submit { }.get(20, java.util.concurrent.TimeUnit.SECONDS)
+        Frames.run(200)
+    }
+
     private fun start(name: String, w: Float, h: Float, expand: Float, dark: Boolean = false, lyrics: Float = 0f) {
         app.noSession = true
         val dir = File(app.cacheDir, "topLight").apply { deleteRecursively(); mkdirs() }
@@ -84,7 +98,8 @@ class TopLightShotTest {
         win = WindowSpec(w, h, Insets(top = 24f, bottom = 16f))
         motion = PlayerMotion(CoroutineScope(Dispatchers.Unconfined), open = true)
         runBlocking { motion.expand.snapTo(expand); motion.lyrics.snapTo(lyrics) }
-        act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        close()
+        act = Robolectric.buildActivity(ComponentActivity::class.java).setup().also { shown = it }.get()
         StatusInk.theme = !dark
         act.setContent {
             CompositionLocalProvider(LocalLook provides Look(dark, Color(0xFF7A4FD0))) {

@@ -49,6 +49,8 @@
   "아이콘 색·폴백·이어폰 뽑기·가사" 수정 `406e0c4`, 홈 하단바 정리 `9597e20`.
 - CI 실행 168은 단위 1,897개와 동작 검사 994개 실패 0이었지만 동작 테스트 JVM 하나가 중간에 죽어(`JniConstants: Class not found: java/nio/LongBuffer`,
   실행 164와 같음, 어느 클래스인지는 로그에 없음) APK가 안 올라감 → 첫 그림을 테스트 스레드에서 읽는 예방 코드를 모든 동작 테스트로 넓힘(`Frames.firstPicture`).
+- CI 실행 169는 단위 1,897개 중 1개 실패(`TopLightShotTest.splitViewOnALightCover`), 동작 검사 994개 실패 0. 테스트 쪽 문제: 앞 테스트의 화면이 닫히지 않고 남아 있다가, 느린 기계에서
+  늦게 온 배경에 다시 그려지며 상단바 아이콘 색을 덮어씀(작업 스레드를 붙잡아 재현하고, 화면을 닫으면 사라지는 것 확인). 앱에는 화면이 하나뿐이고, 배경이 늦어도 색은 맞음 → 테스트가 끝나면 화면을 닫음.
 - 충돌은 목록·문서뿐: `next/build.gradle.kts`(테스트 목록, 라이브러리: smbj와 JNA 둘 다), `proguard-rules.pro`, `CLAUDE.md` 승인 라이브러리 줄, `SettingsPages.kt`의 화면 목록.
 - 합치기 전 검색 속도 브랜치: 단위 1,734개, 동작 40개(창 4종의 검사 994개). 실패 2개는 고침: 장르가 한 줄이 된 `BrowseShotTest` 기준, 재생 중 하단 바 시계가 끼어들던 새 `SearchStillTest`.
 
