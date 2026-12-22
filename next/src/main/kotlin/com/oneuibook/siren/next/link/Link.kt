@@ -616,6 +616,8 @@ class Link(private val app: SirenApp) {
             private set
         /** The other device went away: its last state stays shown, paused; ▶ plays it here. */
         private var orphan = false
+        /** Nothing is heard of the other device any more ([lost]). */
+        val gone: Boolean get() = orphan
         private var shown: PlayerState? = null
 
         override val on: Boolean get() = peer != null
