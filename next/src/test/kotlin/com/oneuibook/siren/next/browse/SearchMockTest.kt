@@ -93,7 +93,31 @@ class SearchMockTest {
     @Config(sdk = [35], qualifiers = "ko-w707dp-h823dp-night-420dpi")
     @Test fun foldUltraInner() = shots("fold", 707f, 823f)
 
-    private fun shots(device: String, w: Float, h: Float) {
+    // ---- the shape the user chose (12-22: "검색중에만 한 목록. 완료후에는 큰 카드"): one list while typing, the large top
+    // result card once the search is done; under the card either the same rows or shelves
+    @Config(sdk = [35], qualifiers = "ko-w411dp-h891dp-night-420dpi")
+    @Test fun chosenPhone() = shots("phone", 411f, 891f, chosen = true, all = true)
+
+    @Config(sdk = [35], qualifiers = "ko-w411dp-h891dp-notnight-420dpi")
+    @Test fun chosenPhoneLight() = shots("phonelight", 411f, 891f, dark = false, chosen = true)
+
+    @Config(sdk = [35], qualifiers = "ko-w707dp-h823dp-night-420dpi")
+    @Test fun chosenFoldUltraInner() = shots("fold", 707f, 823f, chosen = true)
+
+    /** The 폴드 울트라 main screen's pages beside the player (the split's left pane, half the window). */
+    @Config(sdk = [35], qualifiers = "ko-w353dp-h823dp-night-420dpi")
+    @Test fun chosenFoldUltraSplit() = shots("foldsplit", 353f, 823f, winW = 707f, chosen = true)
+
+    @Config(sdk = [35], qualifiers = "ko-w704dp-h933dp-night-420dpi")
+    @Test fun chosenWideFoldInner() = shots("widefold", 704f, 933f, chosen = true)
+
+    @Config(sdk = [35], qualifiers = "ko-w933dp-h704dp-night-420dpi")
+    @Test fun chosenWideFoldSide() = shots("widefoldside", 933f, 704f, chosen = true)
+
+    @Config(sdk = [35], qualifiers = "ko-w1400dp-h876dp-night-xhdpi")
+    @Test fun chosenTablet() = shots("tablet", 1400f, 876f, chosen = true)
+
+    private fun shots(device: String, w: Float, h: Float, winW: Float = w, dark: Boolean = true, chosen: Boolean = false, all: Boolean = false) {
         val app = (RuntimeEnvironment.getApplication() as SirenApp).also { it.noSession = true }
         Images.fetch = ::cover
         Images.dir = null
@@ -101,7 +125,7 @@ class SearchMockTest {
         val f = Fixtures("search_mock")
         f.prefs.edit().putString("search_history", listOf("Vaundy", "Vaundy 踊り子", "요루시카", "King Gnu 白日", "aiko", "米津玄師 Lemon").joinToString("\n")).commit()
         val m = f.model
-        m.app.setTheme("dark")
+        m.app.setTheme(if (dark) "dark" else "light")
         val answer = SpotifyOpenMap.search(JSONObject(javaClass.classLoader!!.getResource("spotify-open/searchDesktop.json").readText()),
             setOf("track", "artist", "album", "playlist", "show", "episode", "audiobook"), 8, 0)
         for (q in listOf("Vau", "Vaundy")) f.ok(SearchState.PATH + SpotifyBrowse.enc(q), answer.toString())
@@ -113,6 +137,7 @@ class SearchMockTest {
         val data = Mock(
             Items.of(tracks), Items.of(answer.getJSONObject("artists").getJSONArray("items")),
             Items.of(answer.getJSONObject("albums").getJSONArray("items")), Items.of(answer.getJSONObject("playlists").getJSONArray("items")))
+        VIDEOS = VIDEO_NAMES.mapIndexed { i, t -> ytmRow(YtmItem(YtmKind.VIDEO, "vid$i", t, "Vaundy", "Vaundy", thumb = "https://i.ytimg.com/vi/vid$i/hq720.jpg", durationMs = (240 + i) * 1000L, videoType = "MUSIC_VIDEO_TYPE_OMV")) }
         // this device's songs (id, title, artist, album, album id, duration, added, track, album artist)
         val rows = { MatrixCursor(LocalLibrary.COLUMNS).apply {
             addRow(arrayOf<Any?>(1L, "踊り子", "Vaundy", "踊り子", 10L, 229_000L, 300L, 1, "Vaundy"))
@@ -139,7 +164,7 @@ class SearchMockTest {
         m.select(Tab.SEARCH)
         val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         var shown by mutableStateOf(Shot(0, St.EMPTY))
-        act.setContent { Screen(app, m, w, h, shown, data) }
+        act.setContent { Screen(app, m, w, h, shown, data, winW, dark) }
         Frames.run(900); Frames.work(20)
 
         val d = act.resources.displayMetrics.density
@@ -149,6 +174,22 @@ class SearchMockTest {
             // draw so the rows exist and start loading, then time for their answers and pictures, then the picture)
             repeat(3) { Frames.run(500); draw(); Frames.work(12) }
             File(File("build/outputs/ui-screens").apply { mkdirs() }, "search_${device}_$name.png").outputStream().use { draw().compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+
+        if (chosen) {
+            fun shot(st: St, mode: String, name: String) {
+                when (st) { St.EMPTY -> m.search.type(""); St.TYPING -> m.search.type("Vau"); St.RESULTS -> m.search.submit("Vaundy") }
+                shown = Shot(4, st, mode); snap("c_$name")
+            }
+            shot(St.TYPING, "", "typing")
+            shot(St.RESULTS, "list", "results_list")
+            shot(St.RESULTS, "shelves", "results_shelves")
+            if (all) {
+                shot(St.EMPTY, "", "empty_none"); shot(St.EMPTY, "row", "empty_row"); shot(St.EMPTY, "grid", "empty_grid")
+                shot(St.TYPING, "pick", "pick_typing"); shot(St.RESULTS, "pick", "pick_results")
+                shot(St.RESULTS, "ytm", "ytm"); shot(St.RESULTS, "loading", "loading"); shot(St.RESULTS, "failed", "failed")
+            }
+            return
         }
 
         // ---- today's page
@@ -208,7 +249,10 @@ class SearchMockTest {
 }
 
 private enum class St { EMPTY, TYPING, RESULTS }
-private data class Shot(val dir: Int, val st: St)
+private data class Shot(val dir: Int, val st: St, val mode: String = "")
+private val VIDEO_NAMES = listOf("踊り子 / Vaundy：MUSIC VIDEO", "怪獣の花唄 / Vaundy：MUSIC VIDEO", "Vaundy - 踊り子 / THE FIRST TAKE", "Vaundy 怪獣の花唄 LIVE at 日本武道館")
+private val VIDEO_LINES = listOf("Vaundy · 조회수 1.2억회", "Vaundy · 조회수 9800만회", "THE FIRST TAKE · 조회수 4100만회", "Vaundy · 조회수 620만회")
+private var VIDEOS: List<BrowseItem> = emptyList()
 private class Mock(val songs: List<BrowseItem>, val artists: List<BrowseItem>, val albums: List<BrowseItem>, val playlists: List<BrowseItem>)
 
 private val SP = Source.SPOTIFY
@@ -231,49 +275,59 @@ private object NoActions : BrowseActions {
 
 /** The pages pane as the shell builds it: the page under the bottom bar, the bar over the keyboard while it is up. */
 @Composable
-private fun Screen(app: SirenApp, m: BrowseModel, w: Float, h: Float, shot: Shot, data: Mock) {
+private fun Screen(app: SirenApp, m: BrowseModel, w: Float, h: Float, shot: Shot, data: Mock, winW: Float = w, dark: Boolean = true) {
     val ctx = LocalContext.current
     val accentKey by m.app.accentKey.collectAsState()
-    val look = Look(true, m.app.accent(ctx, true, accentKey, m.coverAccent))
+    val look = Look(dark, m.app.accent(ctx, dark, accentKey, m.coverAccent))
+    // (songs picked for a shared playlist: two checked, one the playlist already has)
+    val pick = if (shot.mode != "pick") null else androidx.compose.runtime.remember {
+        SongPick("pl", "드라이브", setOf(data.songs[2].uri)).also { p -> listOf(0, 3).forEach { p.picked += com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry(uri = data.songs[it].uri) } }
+    }
     val tablet = Classic.tabletDock(w, h)
     val keys = if (shot.st == St.TYPING) KEYS_DP else 0f
     val foot = maxOf(24f, keys)
     val places by m.nav.places.collectAsState()
     val barH = Dock.chrome(Dock.geometry(w, h, foot, tablet, places.size + 1, 0f, 0f, w), h)
     Box(Modifier.fillMaxSize().background(look.bg)) {
-        CompositionLocalProvider(LocalWin provides Win(w, h), LocalPageW provides w) {
+        CompositionLocalProvider(LocalWin provides Win(winW, h), LocalPageW provides w) {
             Box(Modifier.fillMaxSize().padding(top = 30.dp)) {
                 if (shot.dir == 0) BrowseHost(m, NoActions, Modifier.fillMaxSize(), PaddingValues(bottom = barH.dp))
-                else CompositionLocalProvider(LocalLook provides look) { Direction(shot, data, PaddingValues(bottom = barH.dp), w >= 600f) }
+                else CompositionLocalProvider(LocalLook provides look) {
+                    Direction(shot, data, PaddingValues(bottom = barH.dp + if (pick != null) SongPick.ROOM_DP.dp else 0.dp), w >= 600f, w >= 1000f, pick)
+                }
             }
         }
         BottomBar(app, m, w, h, false, foot, tablet, {}, Modifier.fillMaxSize())
-        if (keys > 0f) Keyboard(keys)
+        if (pick != null) CompositionLocalProvider(LocalLook provides look) {
+            PickBar(pick, null, null, Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = barH.dp + 10.dp), {}, {})
+        }
+        if (keys > 0f) Keyboard(keys, dark)
     }
 }
 
 /** Where the keyboard stands (not drawn by the test's window): its ground and key rows, without letters. */
 @Composable
-private fun Keyboard(hDp: Float) {
+private fun Keyboard(hDp: Float, dark: Boolean = true) {
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(hDp.dp).background(Color(0xFF17181B)).padding(horizontal = 5.dp, vertical = 9.dp),
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(hDp.dp).background(if (dark) Color(0xFF17181B) else Color(0xFFDFE1E6)).padding(horizontal = 5.dp, vertical = 9.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp)) {
             listOf(10, 10, 9, 7, 5).forEachIndexed { r, n ->
                 Row(Modifier.fillMaxWidth().weight(1f).padding(horizontal = if (r == 2) 18.dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    repeat(n) { i -> Box(Modifier.weight(if (r == 4 && i == 2) 4f else 1f).fillMaxSize().background(Color(0xFF2B2D31), RoundedCornerShape(7.dp))) }
+                    repeat(n) { i -> Box(Modifier.weight(if (r == 4 && i == 2) 4f else 1f).fillMaxSize().background(if (dark) Color(0xFF2B2D31) else Color.White, RoundedCornerShape(7.dp))) }
                 }
             }
         }
         BasicText("키보드 자리", Modifier.align(Alignment.BottomCenter).padding(bottom = (hDp / 2 - 9).dp),
-            style = TextStyle(fontSize = 13.sp, color = Color(0x99FFFFFF), fontWeight = FontWeight.Medium))
+            style = TextStyle(fontSize = 13.sp, color = if (dark) Color(0x99FFFFFF) else Color(0x99000000), fontWeight = FontWeight.Medium))
     }
 }
 
 // ---- the directions ---------------------------------------------------------------------------------------------------
 
 @Composable
-private fun Direction(shot: Shot, d: Mock, padding: PaddingValues, wide: Boolean) {
+private fun Direction(shot: Shot, d: Mock, padding: PaddingValues, wide: Boolean, xwide: Boolean = false, pick: SongPick? = null) {
     when (shot.dir) {
+        4 -> PageFrame("검색", padding) { chosen(shot, d, wide, xwide, pick) }
         1 -> PageFrame("검색", padding) { one(shot.st, d, wide) }
         2 -> PageFrame("검색", padding, avatar = { SourceDots() }) { two(shot.st, d, wide) }
         else -> PageFrame("검색", padding) { three(shot.st, d, wide) }
@@ -303,7 +357,7 @@ private fun SubLine(src: List<Source>, text: String) {
 
 /** The lists' song row ([TrackRow]'s sizes) with the services' marks before its line. */
 @Composable
-private fun SongRow(it: BrowseItem, src: List<Source>, line: String, liked: Boolean = false, modifier: Modifier = Modifier, art: Dp = 46.dp, round: Boolean = false, more: Boolean = true) {
+private fun SongRow(it: BrowseItem, src: List<Source>, line: String, liked: Boolean = false, modifier: Modifier = Modifier, art: Dp = 46.dp, round: Boolean = false, more: Boolean = true, pick: SongPick? = null) {
     val look = LocalLook.current
     Row(modifier.fillMaxWidth().padding(start = 20.dp, end = if (more) 10.dp else 20.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Art(it.image, Modifier.size(art), if (round) CircleShape else RoundedCornerShape(if (art > 50.dp) 15.dp else 13.dp), px = 160, glyph = if (round) BIcon.ARTIST else BIcon.NOTE)
@@ -312,7 +366,8 @@ private fun SongRow(it: BrowseItem, src: List<Source>, line: String, liked: Bool
             SubLine(src, line)
         }
         if (liked) Icon(BIcon.CHECK, look.accent, Modifier.size(24.dp), size = 16f)
-        if (more) Icon(BIcon.MORE, look.text2, Modifier.size(40.dp), size = 18f)
+        if (pick != null) PickBox(pick.has(it.uri), pick.inPlaylist(it.uri))
+        else if (more) Icon(BIcon.MORE, look.text2, Modifier.size(40.dp), size = 18f)
     }
 }
 
@@ -545,11 +600,11 @@ private fun LazyListScope.two(st: St, d: Mock, wide: Boolean) {
 
 /** The source as a chip that opens a menu: the marks of what is searched, its name, a mark for the menu. */
 @Composable
-private fun SourceChip() {
+private fun SourceChip(src: List<Source> = listOf(DEV, SP, YT), name: String = "전체") {
     val look = LocalLook.current
-    Row(Modifier.background(look.chip, SquircleShape).border(0.8.dp, Color(0x29FFFFFF), SquircleShape).padding(start = 10.dp, end = 8.dp, top = 6.5.dp, bottom = 6.5.dp), verticalAlignment = Alignment.CenterVertically) {
-        Marks(listOf(DEV, SP, YT), 17.dp)
-        BasicText("전체", Modifier.padding(start = 6.dp), style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = look.text))
+    Row(Modifier.background(look.chip, SquircleShape).border(0.8.dp, if (look.dark) Color(0x29FFFFFF) else Color(0x1A000000), SquircleShape).padding(start = 10.dp, end = 8.dp, top = 6.5.dp, bottom = 6.5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Marks(src, 17.dp)
+        BasicText(name, Modifier.padding(start = 6.dp), style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = look.text))
         Icon(BIcon.CHEVRON, look.text2, Modifier.padding(start = 2.dp).size(16.dp).rotate(90f), size = 12f)
     }
 }
@@ -602,6 +657,160 @@ private fun LazyListScope.three(st: St, d: Mock, wide: Boolean) {
             }
             if (wide) Row(Modifier.padding(top = 4.dp)) { Column(Modifier.weight(1f)) { left() }; Column(Modifier.weight(1f)) { right() } }
             else Column(Modifier.padding(top = 4.dp)) { left(); right() }
+        }
+    }
+}
+
+// ---- the chosen shape (user 12-22 "검색중에만 한 목록. 완료후에는 큰 카드"): direction 3's list while typing; once the
+// ---- search is done the top result grows into direction 2's card and the rows under it stay ("list") or turn to shelves
+
+@Composable
+private fun Filters(src: List<Source>, name: String, kinds: List<String>) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = PAGE_MARGIN.dp, end = PAGE_MARGIN.dp, top = 4.dp, bottom = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        SourceChip(src, name)
+        Box(Modifier.size(1.dp, 22.dp).background(LocalLook.current.separator))
+        kinds.forEach { k -> Chip(k, false) {} }
+    }
+}
+
+@Composable
+private fun VideoRows(n: Int, from: Int = 0) = VIDEOS.drop(from).take(n).forEachIndexed { i, v -> YtmVideoRow(v, VIDEO_LINES[from + i], "4:0${from + i + 1}", {}, {}) }
+
+/** One source did not answer: the others' rows stay, and a line at their foot says which and offers another try. */
+@Composable
+private fun SourceFailed(s: Source, text: String) {
+    val look = LocalLook.current
+    val shape = RoundedCornerShape(16.dp)
+    Row(Modifier.padding(horizontal = PAGE_MARGIN.dp, vertical = 10.dp).fillMaxWidth().background(look.card, shape).border(0.7.dp, look.cardRim, shape).padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        SourceBadge(s, Modifier.size(20.dp))
+        BasicText(text, Modifier.weight(1f).padding(start = 10.dp, end = 8.dp), style = TextStyle(fontSize = 14.sp, color = look.text), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        BasicText("다시 시도", Modifier.padding(horizontal = 12.dp, vertical = 10.dp), style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = look.accent))
+    }
+}
+
+private fun LazyListScope.chosen(shot: Shot, d: Mock, wide: Boolean, xwide: Boolean, pick: SongPick?) {
+    val mode = shot.mode
+    val ytm = mode == "ytm"
+    val all = listOf(DEV, SP, YT)
+    item(key = "filters") {
+        Filters(if (ytm) listOf(YT) else all, if (ytm) "YouTube Music" else "전체", if (pick != null) listOf("노래", "동영상") else KINDS)
+    }
+    /** The song rows as they are in both states (the kind's word in the line, the services' marks before it). */
+    @Composable fun songs(n: Int, from: Int = 0, only: (Source) -> Boolean = { true }) = d.songs.drop(from).take(n).forEachIndexed { j, t ->
+        val i = from + j
+        val src = SONG_SRC[i].filter(only)
+        if (src.isNotEmpty()) SongRow(t, src, songLine(t, true), liked = i == 0, pick = pick)
+    }
+    @Composable fun albums(n: Int) { SmallHead("앨범"); d.albums.take(n).forEach { SongRow(it, listOf(SP, YT), "앨범 · " + it.subtitle, more = false) } }
+    @Composable fun artists(n: Int) { SmallHead("아티스트"); d.artists.drop(1).take(n).forEach { SongRow(it, listOf(SP, YT), "아티스트", round = true, more = false) } }
+    @Composable fun playlists(n: Int) { SmallHead("플레이리스트"); d.playlists.take(n).forEach { SongRow(it, listOf(SP), "플레이리스트 · " + it.subtitle, more = false) } }
+    @Composable fun videos(n: Int) { SmallHead("동영상"); VideoRows(n) }
+    when (shot.st) {
+        St.EMPTY -> {
+            item(key = "recent") {
+                RecentHead("최근 검색")
+                if (wide) Row {
+                    Column(Modifier.weight(1f)) { RECENT.take(3).forEach { TermRow(it, BIcon.CLOCK, close = true) } }
+                    Column(Modifier.weight(1f)) { RECENT.drop(3).forEach { TermRow(it, BIcon.CLOCK, close = true) } }
+                } else RECENT.forEach { TermRow(it, BIcon.CLOCK, close = true) }
+            }
+            if (mode == "row") item(key = "genres") {
+                SectionTitle("장르")
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = PAGE_MARGIN.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    GENRES.forEach { (n, c) -> GenreBox(n, c, Modifier.size(132.dp, 76.dp), null) }
+                }
+            }
+            if (mode == "grid") item(key = "genres") {
+                SectionTitle("장르 둘러보기")
+                val cols = if (wide) 3 else 2
+                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    GENRES.chunked(cols).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            row.forEach { (n, c) -> GenreBox(n, c, Modifier.weight(1f).height(96.dp), d.songs[GENRES.indexOfFirst { it.first == n } % d.songs.size].image) }
+                            repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                }
+            }
+        }
+        St.TYPING -> item(key = "rows") {
+            @Composable fun terms() {
+                SUGGEST.take(2).forEach { TermRow(it) }
+                if (pick == null) SongRow(d.artists[0], listOf(SP, YT), "아티스트", art = 58.dp, round = true, more = false)
+            }
+            if (wide) Row(Modifier.padding(top = 4.dp)) { Column(Modifier.weight(1f)) { terms() }; Column(Modifier.weight(1f)) { songs(3) } }
+            else Column(Modifier.padding(top = 4.dp)) { terms(); songs(if (pick != null) 4 else 3) }
+        }
+        St.RESULTS -> when (mode) {
+            // (songs picked for a shared playlist: only what can be checked, no card)
+            "pick" -> item(key = "rows") {
+                Column(Modifier.padding(top = 4.dp)) {
+                    songs(5)
+                    SmallHead("영상·라이브 버전")
+                    VIDEOS.drop(2).take(2).forEach { SongRow(it, listOf(YT), "동영상 · Vaundy", pick = pick) }
+                }
+            }
+            // (nothing kept for the term yet: this device's songs at once, the services' rows as bones until they answer)
+            "loading" -> item(key = "rows") {
+                Column(Modifier.padding(top = 4.dp)) {
+                    listOf(0, 2).forEach { i -> SongRow(d.songs[i], listOf(DEV), songLine(d.songs[i], true), liked = i == 0) }
+                    Skeleton.TrackRows(6)
+                }
+            }
+            "failed" -> item(key = "rows") {
+                Column(Modifier.padding(top = 14.dp)) {
+                    Hero(d.artists[0], listOf(YT), Modifier.padding(horizontal = PAGE_MARGIN.dp).fillMaxWidth(), buttons = true)
+                    Spacer(Modifier.height(8.dp))
+                    songs(5) { it != SP }
+                    SourceFailed(SP, "Spotify 결과를 불러오지 못했어요")
+                }
+            }
+            "ytm" -> item(key = "rows") {
+                Column(Modifier.padding(top = 14.dp)) {
+                    Hero(d.artists[0], listOf(YT), Modifier.padding(horizontal = PAGE_MARGIN.dp).fillMaxWidth(), buttons = true)
+                    Spacer(Modifier.height(8.dp))
+                    d.songs.take(3).forEachIndexed { i, t -> SongRow(t, listOf(YT), songLine(t, true), liked = i == 0) }
+                    videos(3)
+                    SmallHead("앨범"); d.albums.take(2).forEach { SongRow(it, listOf(YT), "앨범 · " + it.subtitle, more = false) }
+                }
+            }
+            "shelves" -> {
+                item(key = "hero") {
+                    if (wide) Row(Modifier.padding(top = 14.dp)) {
+                        Hero(d.artists[0], listOf(SP, YT), Modifier.padding(start = PAGE_MARGIN.dp).width(if (xwide) 380.dp else 300.dp), buttons = true)
+                        Column(Modifier.weight(1f)) { songs(4) }
+                        if (xwide) Column(Modifier.weight(1f)) { songs(4, 4) }
+                    } else Column(Modifier.padding(top = 14.dp)) {
+                        Hero(d.artists[0], listOf(SP, YT), Modifier.padding(horizontal = PAGE_MARGIN.dp).fillMaxWidth(), buttons = true)
+                        Spacer(Modifier.height(8.dp))
+                        songs(4)
+                        ShowAll("노래 모두 보기") {}
+                    }
+                }
+                item(key = "albums") { MockRail("앨범", d.albums) }
+                item(key = "artists") { MockRail("아티스트", d.artists) }
+                item(key = "playlists") { MockRail("플레이리스트", d.playlists) }
+            }
+            else -> item(key = "rows") {
+                @Composable fun hero(m: Modifier) = Hero(d.artists[0], listOf(SP, YT), m.padding(horizontal = PAGE_MARGIN.dp).fillMaxWidth(), buttons = true)
+                when {
+                    xwide -> Row(Modifier.padding(top = 14.dp)) {
+                        Column(Modifier.weight(1f)) { hero(Modifier); Spacer(Modifier.height(8.dp)); songs(6) }
+                        Column(Modifier.weight(1f)) { albums(4); playlists(3) }
+                        Column(Modifier.weight(1f)) { artists(3); videos(4) }
+                    }
+                    wide -> Row(Modifier.padding(top = 14.dp)) {
+                        Column(Modifier.weight(1f)) { hero(Modifier); Spacer(Modifier.height(8.dp)); songs(5) }
+                        Column(Modifier.weight(1f)) { albums(3); artists(2); playlists(2) }
+                    }
+                    else -> Column(Modifier.padding(top = 14.dp)) {
+                        hero(Modifier); Spacer(Modifier.height(8.dp))
+                        songs(5); albums(3); artists(2); playlists(2)
+                    }
+                }
+            }
         }
     }
 }
