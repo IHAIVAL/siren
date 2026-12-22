@@ -43,6 +43,8 @@ pub(crate) struct StandIn {
     /// Where Spotify last said it plays from, on this phone.
     spotify_place: Option<Place>,
     seen: Option<TrackId>,
+    /// The list followed is a song of the shared playlist playing, handed to Spotify by its queue.
+    of_shared: bool,
 }
 
 /// Where a stand-in plays from: the place at `uri` out of the ones the player `known` (a named one first), else one made
@@ -141,6 +143,7 @@ impl Brain {
     /// just refused everything, and a tapped song it can't play go to YouTube Music at once: true.
     pub(crate) fn list_asked(&mut self, context: Option<&str>, uris: &[String], index: i32, exact: bool) -> bool {
         self.forget_stand_in();
+        self.stand_in.of_shared = self.mixed.dispatching;
         self.list
             .asked(context.map(str::to_owned), uris.to_vec(), index, 0, exact, &self.book);
         self.list
@@ -394,6 +397,10 @@ impl Brain {
         known.stands_in(&y.id, &uri);
         let song = song_of(y);
         self.stand_in.id = Some(song.track_id());
+        // (a list the user tapped while a shared playlist played: that queue is over now, not before its song was found)
+        if !self.stand_in.of_shared {
+            self.shared_clear();
+        }
         // (a shared playlist's Spotify song: the place and the next songs are that playlist's)
         let shared = self.mixed.place();
         let is_shared = shared.is_some();
