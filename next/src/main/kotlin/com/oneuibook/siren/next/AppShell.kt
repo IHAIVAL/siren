@@ -140,6 +140,9 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
     // (12-12 item 4: a file opened from another app plays, and the player opens for it)
     val fileOpened by DefaultApp.openPlayer.collectAsState()
     LaunchedEffect(fileOpened) { if (fileOpened) { DefaultApp.opened(); motion.run(motion.open, 1f) } }
+    // (user 12-23: the Siren this device was the remote of is gone, so the player that showed it closes)
+    val remoteLeft by app.link.remote.left.collectAsState()
+    LaunchedEffect(remoteLeft) { if (remoteLeft) { app.link.remote.leftSeen(); motion.shut() } }
     // (the card widget, user 12-13: a tap on its cover opens the player, its lyrics button the lyrics page, its 이어서 재생
     // button the queue; a tap that started the app waits a moment for the last queue to come back)
     val widgetAsk by com.oneuibook.siren.next.widget.WidgetOpen.asked.collectAsState()
@@ -334,10 +337,8 @@ private fun itemOf(s: PlayerState): BrowseItem? {
         albumName = t.album, artistName = t.artist)
 }
 
-/** What the pages ask of the shell. */
-private class ShellActions(private val app: SirenApp, private val activity: Activity, private val sleep: () -> Unit, private val open: () -> Unit) : BrowseActions {
-    override fun sleepTimer() = sleep()
-    override fun sleepStatus(): String? = app.sleep.status(activity)
+/** What a tap on a song or a list plays, on the phone's pages and on the watch ([com.oneuibook.siren.next.watch.WatchShelf]). */
+internal abstract class PlayActions(protected val app: SirenApp) : BrowseActions {
     /** Another song was picked: one still being opened no longer plays over it ([com.oneuibook.siren.next.browse.YtmTaps]). */
     private fun picked() { app.browse.opening = null }
     override fun playContext(contextUri: String, offsetUri: String?, fallbackUris: List<String>, fallbackIndex: Int) {
@@ -379,6 +380,12 @@ private class ShellActions(private val app: SirenApp, private val activity: Acti
     }
     override fun enqueue(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry, next: Boolean) = app.play.enqueue(e, next)
     override fun ytmRadio(song: com.oneuibook.siren.next.ytm.YtmItem, name: String) = app.play.playYtmRadio(com.oneuibook.siren.next.local.LocalSong.ofYtm(song), name)
+}
+
+/** What the pages ask of the shell. */
+private class ShellActions(app: SirenApp, private val activity: Activity, private val sleep: () -> Unit, private val open: () -> Unit) : PlayActions(app) {
+    override fun sleepTimer() = sleep()
+    override fun sleepStatus(): String? = app.sleep.status(activity)
     // (YTM mode: Google's sign-in page; once kept, the account's name and picture are read in the background)
     override fun signIn(source: Source) {
         if (source != Source.YTM) return

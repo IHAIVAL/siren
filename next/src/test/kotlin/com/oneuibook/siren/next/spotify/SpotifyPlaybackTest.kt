@@ -110,7 +110,13 @@ class SpotifyPlaybackTest {
         assertEquals(listOf("tab", "mine"), SpotifyMapping.visibleDevices(list, "mine", "Siren Next (Galaxy Z Fold6)").map { it.id })
         assertEquals(listOf("rel", "tab", "mine"), SpotifyMapping.visibleDevices(list.map { if (it.id == "rel") it.copy(active = true) else it }, "mine", "Siren Next (Galaxy Z Fold6)").map { it.id })
         assertEquals("Siren", DeviceNames.sirenPrefix("io.github.ihaival.siren"))
-        assertEquals("Siren Next", DeviceNames.sirenPrefix("io.github.ihaival.siren.next"))
+        assertEquals("Siren 테스트", DeviceNames.sirenPrefix("io.github.ihaival.siren.next"))
+        // (3.11.0: the test app's name changed; the release app, and a list still holding the old name, know it as the same phone's)
+        val test = Device("test", "Siren 테스트 (Galaxy Z Fold6)", "Computer", active = true)
+        assertEquals("mine", SpotifyPlayback.target(test, "mine", playing = false, ownName = "Siren (Galaxy Z Fold6)"))
+        assertEquals("mine", SpotifyPlayback.target(rel.copy(name = me), "mine", playing = false, ownName = test.name))
+        assertEquals(emptyList<String>(), SpotifyMapping.visibleDevices(listOf(test.copy(active = false)), "mine", "Siren (Galaxy Z Fold6)").map { it.id })
+        assertEquals("never renamed", test.name, DeviceNames.connectName(test.name))
     }
 
     @Test fun commandsGoToTheReportedDeviceNeverOurOwn() {

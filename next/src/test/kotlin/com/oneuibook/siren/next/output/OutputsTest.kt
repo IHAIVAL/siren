@@ -133,6 +133,11 @@ class OutputsTest {
             Outputs.rows(onS20, listOf(speaker), speaker, listOf(s20, tv), "me").filterIsInstance<Row.Connect>())
         assertFalse(Outputs.sirenDevice("Sirens of Titan"))
         assertTrue(Outputs.sirenDevice("Siren Next") && Outputs.sirenDevice("Siren (Galaxy Z Fold6)"))
+        // (3.11.0: the test app's new name; what this very build registers is known too)
+        val test = Device("s20web", "Siren 테스트 (승원의 S20+)", "Smartphone")
+        assertEquals(listOf(Row.Connect(tv, false)),
+            Outputs.rows(OutputDevice.THIS_PHONE, listOf(speaker), speaker, listOf(test, tv), "me").filterIsInstance<Row.Connect>())
+        assertTrue(Outputs.sirenDevice(com.oneuibook.siren.next.spotify.DeviceNames.sirenPrefix(com.oneuibook.siren.next.BuildConfig.APPLICATION_ID) + " (Galaxy Tab S10+)"))
     }
 
     /** 2.10.3 (user 12-14 screenshot): "다른 기기가 없어요" is not said under the user's other Sirens; the request limit still is. */
@@ -149,6 +154,14 @@ class OutputsTest {
         assertTrue(rows.filterIsInstance<Row.Local>().none { it.current })
         assertEquals("탭 S10+", Outputs.label(remoteOfTab, speaker).name)
         assertEquals(Glyph.DEVICE_TABLET, Outputs.label(remoteOfTab, speaker).glyph)
+    }
+
+    /** 12-23: the Siren that left the Wi-Fi and came back stood checked in the list, so a tap on it did nothing. */
+    @Test fun aSirenThatWentAwayIsOneToPickAgain() {
+        val rows = Outputs.rows(remoteOfTab, listOf(speaker), speaker, null, "me", spotify = false, sirens = listOf(tab), sirenLost = true)
+        val row = rows.first { it is Row.Siren }
+        assertEquals(Row.Siren(tab, false), row)
+        assertEquals(listOf(Step.Hand(tab)), Outputs.pick(row, remoteOfTab, speaker))
     }
 
     @Test fun sirenPicks() {

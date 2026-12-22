@@ -152,6 +152,8 @@ private fun Main(m: BrowseModel) {
     Group(null) {
         val main = if (Accounts.main(m) == com.oneuibook.siren.next.state.Source.YTM) "YouTube Music" else "Spotify"
         GroupRow(stringResource(R.string.set_account), BIcon.PROFILE, stringResource(R.string.acc_main_value, main), { go("accounts") })
+        // (3.11.0, user 12-23 "서버 설정은 계정이랑 동격으로 올려": the PC's and the NAS' music, was a row inside 일반)
+        GroupRow(stringResource(R.string.net_title), BIcon.STORAGE, netValue(), { go("net") })
         // (Siren 링크: the user's other Sirens on the same Wi-Fi)
         val link = (LocalContext.current.applicationContext as com.oneuibook.siren.next.SirenApp).link
         GroupRow(stringResource(R.string.link_title), BIcon.DEVICE, linkValue(link), { go("link") })
@@ -387,8 +389,6 @@ private fun General(m: BrowseModel) {
     Group(stringResource(R.string.source_local)) {
         var merge by remember { mutableStateOf(m.prefs.getBoolean("merge_discs", true)) }
         Toggle(BIcon.ALBUM, stringResource(R.string.merge_discs), merge) { merge = it; m.prefs.edit().putBoolean("merge_discs", it).apply(); m.local?.reload() }
-        // (the PC's and the NAS' music folders, joined to 내 기기 음악: docs/NETWORK_SOURCES_PLAN.md 10)
-        GroupRow(stringResource(R.string.net_title), BIcon.STORAGE, onClick = { m.open(Route.Settings("net")) })
     }
     Caption(stringResource(R.string.merge_discs_note))
     if (Build.VERSION.SDK_INT < 33) return
@@ -923,7 +923,7 @@ private fun MyMotionGroup() {
                 null -> if (e.shape == com.oneuibook.siren.next.art.MyMotionGate.Shape.SQUARE) R.string.my_cover_shape_video_square else R.string.my_cover_shape_video_tall
             })
             val kind = stringResource(if (e.album) R.string.my_motion_kind_album else R.string.my_motion_kind_song, shape, sizeText(e.bytes))
-            GroupRow(e.label.ifEmpty { kind }, if (e.album) BIcon.ALBUM else BIcon.NOTE, kind, trailing = {
+            GroupRow(e.label.ifEmpty { kind }, if (e.album) BIcon.ALBUM else BIcon.NOTE, if (e.label.isEmpty()) null else kind, trailing = {
                 com.oneuibook.siren.next.browse.Icon(BIcon.CLOSE, look.text2, Modifier.size(40.dp).testTag("my_motion_remove:" + e.key)
                     .pressable(com.oneuibook.siren.next.browse.Press.ICON, {
                         store.remove(e.key)

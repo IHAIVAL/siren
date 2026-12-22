@@ -145,6 +145,15 @@ class LinkHub(
         links.filter { it.peer != null }.forEach { sendTo(it, PING, JSONObject()) }
     }
 
+    /**
+     * The way to [id] is closed when nothing came on it for [ms]: the device a remote shows as playing sends its state
+     * every few seconds, so its silence says much sooner than [SILENT_MS] that it left the Wi-Fi without a word.
+     */
+    fun check(id: String, ms: Long) {
+        val now = clock()
+        links.filter { it.peer?.id == id && now - it.heard > ms }.forEach { it.conn.close(); closed(it.conn) }
+    }
+
     /** Every way closed (the link switched off, the Wi-Fi gone). */
     fun closeAll() {
         val all = ArrayList(links)

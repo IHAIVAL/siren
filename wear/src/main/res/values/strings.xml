@@ -15,5 +15,16 @@
     <string name="no_siren">Siren isn\'t on your phone</string>
     <string name="no_answer">Open Siren on your phone</string>
     <string name="nothing">Nothing playing</string>
+    <string name="nothing_pick">Tap to pick something</string>
     <string name="no_lyrics">No lyrics</string>
+    <string name="output">Output device</string>
+    <string name="output_stuck">Couldn\'t move there. Check your phone</string>
+    <string name="output_loading">Loading devices</string>
+    <string name="tile_about">What the phone plays, with its buttons</string>
+    <string name="tile_old">Tap to see what plays now</string>
+    <string name="now_playing">Now playing</string>
+    <string name="preview_title">Midnight Drive</string>
+    <string name="preview_artist">Siren</string>
+    <string name="shuffle">Shuffle</string>
+    <string name="play_failed">Couldn\'t play it. Check your phone</string>
 </resources>

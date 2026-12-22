@@ -7,6 +7,7 @@ import com.oneuibook.siren.next.state.OutputDevice
 import com.oneuibook.siren.next.state.PlayContext
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.Playback
+import com.oneuibook.siren.next.state.Quality
 import com.oneuibook.siren.next.state.RepeatMode
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
@@ -81,6 +82,17 @@ object LinkSessions {
             ctx = PlayContext(ContextKind.PLAYLIST, name, art, UnifiedPlaylists.URI_PREFIX + playlistId))
     }
 
+    /**
+     * [s] with the quality of what [st] plays, for this device's remotes. Not while the two name different songs (a
+     * shared playlist on its way to its next song): the last song's figures never go out with the next one.
+     */
+    fun withQuality(s: LinkSession, st: PlayerState): LinkSession {
+        val t = st.track ?: return s.copy(quality = null)
+        val x = s.current
+        val same = t.id.value == x.src + ":" + x.id || (x.src == "local" && t.id.source == Source.LOCAL && t.title == x.title && t.artist == x.artist)
+        return s.copy(quality = if (same) Quality.of(st) else null)
+    }
+
     /** A Spotify list asked for here while this device is another's remote: its songs, from [index], to play over there. */
     fun spotifyList(contextUri: String?, uris: List<String>, index: Int, nowWall: Long, device: String): LinkSession? {
         val ids = uris.map { it.substringAfterLast(':') }
@@ -138,6 +150,8 @@ object LinkSessions {
             shuffle = s.shuffle,
             repeat = repeatOf(s.repeat),
             output = OutputDevice(peer.id, peer.name, OutputDevice.Kind.SIREN, peer.form),
+            // (as that device last said it: gone with its song, there again once it says the new one's)
+            fileQuality = s.quality,
         )
     }
 }

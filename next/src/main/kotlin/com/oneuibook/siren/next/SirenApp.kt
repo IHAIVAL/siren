@@ -499,6 +499,7 @@ class SirenApp : Application() {
         )
         browse.local = library
         if (!ci) { browse.links = sameSong.links; browse.elsewhere = sameSong }
+        com.oneuibook.siren.next.browse.SearchMerge.first = { has -> com.oneuibook.siren.next.playback.PlayOrder.from(has, prefs, sameSong.usable()) }
         // (ARTIST_PAGE_PLAN K5: "my" artists' page answers kept in the data folder too)
         browse.spotify.pinDir = java.io.File(filesDir, "keep/browse")
         browse.spotify.pinned = { p -> com.oneuibook.siren.next.browse.ArtistLoad.artistOf(p)?.let { com.oneuibook.siren.next.keep.ArtistKeep.of(this).isMine(it) } == true }
@@ -786,6 +787,8 @@ class SirenApp : Application() {
         com.oneuibook.siren.next.widget.NowPlayingWidget.follow(this, scope, store.state, art.ready, lyrics.lyrics,
             { s, raw -> com.oneuibook.siren.next.lyrics.LyricsBorrow.forTrack(raw, s.track?.title, s.track?.durationMs ?: 0L,
                 lyricOffsets.startOf(s.track?.id), null, s.bpm ?: 0f) ?: raw }) { id -> lyricOffsets.shiftOf(id) }
+        // the watch's Now Bar, on a phone whose watch has Siren (docs/WATCH_PLAN.md 8)
+        dormant.whenAwake { com.oneuibook.siren.next.watch.SirenWatch.follow(this) }
         // the cover's colours become the player's once its art is made (the plateau glow follows, §3.1)
         scope.launch {
             // (user 12-12 "커버도 걍 평균값 벹어": while the song's Canvas plays, its averaged still's colours)
@@ -835,12 +838,15 @@ class SirenApp : Application() {
         override fun rise() { gate(store.value); link.wake() }
     }
 
+    /** Whether the app shows [s] itself, by its media session. */
+    fun holdsSession(s: PlayerState): Boolean = com.oneuibook.siren.next.playback.SessionGate.wanted(s, noSession, ::spotify.isInitialized && spotify.sentAway)
+
     /**
      * A song there: a session (notification, lock screen), whatever plays it, a remote Connect device too (2.5.0 round
      * C1, [com.oneuibook.siren.next.playback.SessionGate]; a local one, so the volume keys stay the phone's).
      */
     private fun gate(s: PlayerState) {
-        val here = dormant.awake && com.oneuibook.siren.next.playback.SessionGate.wanted(s, noSession, ::spotify.isInitialized && spotify.sentAway)
+        val here = dormant.awake && holdsSession(s)
         if (here && controller == null) {
             controller = MediaController.Builder(this, SessionToken(this, ComponentName(this, PlaybackService::class.java))).buildAsync()
         } else if (!here && controller != null) {

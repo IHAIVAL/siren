@@ -1139,15 +1139,14 @@ fun PlayerScreen(
                         // through the floating plateau; b68 K3: inside the library's one layer, no second layer of ours)
                         footEdge = if (lay.lyricsFoot != null) lyricsFootEdge else null)
                 }
-                // (old placePaneViews: the lyrics in the second pane, their buttons at its top (old chipBand, 8 + 30 + 2dp),
-                // the lines 26dp in, the sung line 30 % down the pane)
+                // (old placePaneViews: the lyrics in the second pane, their lines BIG_PAD in; top and sung line as in the first)
                 val a2 = lay.pane2Alpha * motion.swap.value
                 if (motion.second == Panel.LYRICS && a2 > 0.004f) {
                     val b = lay.pane2
-                    val text = LBox(b.l + LyricsLook.BIG_PAD, b.t + Layout.CHIPS_H, b.r - LyricsLook.BIG_PAD, b.b)
+                    val text = LBox(b.l + LyricsLook.BIG_PAD, lay.lyrics.t, b.r - LyricsLook.BIG_PAD, b.b)
                     val style2 = style
                     LyricsPage(page, lpos, { app.play.seek(it + off) }, Modifier.at(text).ciMark("pane2").testTag(TAG_PANE2).graphicsLayer { alpha = a2 },
-                        anchor = (b.h * LyricsLook.BIG_ANCHOR - Layout.CHIPS_H).coerceAtLeast(0f).dp, style = style2, header = header, footer = footer)
+                        anchor = lay.lyricsAnchor.dp, style = style2, header = header, footer = footer)
                 }
             } else if (waiting != null) {
                 // (b83 item 13, user 12-12 "가사 아직 로딩 안될땐 눌러도 가사창으로 이동이 안됨": with no lines yet the
@@ -1227,13 +1226,12 @@ fun PlayerScreen(
                 }
             }
             // (the tablet's second pane, old pane2Host / wideInfo: the queue or the song info a third of the window wide; the
-            // lyrics' own buttons at the pane's top when they are the second)
+            // lyrics' own buttons on ⋮'s row when they are the second, as when they are the first)
             val a2 = lay.pane2Alpha * motion.swap.value
             if (a2 > 0.004f) when (motion.second) {
                 Panel.LYRICS -> {
-                    val b = lay.pane2
                     val ctx = androidx.compose.ui.platform.LocalContext.current
-                    Chips(Modifier.at(LBox(b.l, b.t, b.r - LyricsLook.BIG_CHIP_PAD - 1f + Layout.CHIP_END, b.t + Layout.CHIPS_H)).graphicsLayer { alpha = a2 },
+                    Chips(Modifier.at(lay.pane2Chips).graphicsLayer { alpha = a2 },
                         words?.hasPron == true, s.singOn, false, startHere, motion, app) {
                         menus?.pop(aaEntries(ctx, app, s.track?.id, words, startHere, pageSize) { leave(motion, kind) },
                             heading = ctx.getString(R.string.set_lyrics), anchor = menus.anchor("chip_Aa"))
@@ -1323,8 +1321,11 @@ fun PlayerScreen(
             // ⋮ at the player's top right (old placeMoreTop)
             // (feedback 6: where the lyric buttons come up to ⋮'s dots on its row, ⋮'s touch area starts where they end, so
             // a tap on Sing is never taken by ⋮; the dots stay where they are)
-            val chipEnd = lay.chips.r - Layout.CHIP_END
-            val moreTouch = if (lay.chipsAlpha > 0.01f && lay.chips.b > lay.more.t && lay.chips.t < lay.more.b && chipEnd > lay.more.l && chipEnd < lay.more.cx)
+            // (the buttons over ⋮'s pane: the second pane's when the lyrics are there)
+            val inTwo = motion.second == Panel.LYRICS
+            val byMore = if (inTwo) lay.pane2Chips else lay.chips
+            val chipEnd = byMore.r - Layout.CHIP_END
+            val moreTouch = if ((if (inTwo) lay.pane2Alpha else lay.chipsAlpha) > 0.01f && byMore.b > lay.more.t && byMore.t < lay.more.b && chipEnd > lay.more.l && chipEnd < lay.more.cx)
                 lay.more.copy(l = chipEnd) else lay.more
             if (lay.moreAlpha > 0.01f) Box(Modifier.at(moreTouch).ciMark("more").menuAnchor("more").graphicsLayer { alpha = lay.moreAlpha }.tap { actions.more() }, contentAlignment = Alignment.Center) {
                 // (old applyInk: in the light theme ⋮ takes the plateau's dark ink with the card, white on the lyrics;
@@ -1439,7 +1440,7 @@ private fun Chips(m: Modifier, hasPron: Boolean, singOn: Boolean, startNow: Bool
     // Sing | Aa | 지금 시작 | ☰ (the queue), 8dp apart, just above the small plateau
     Box(m, contentAlignment = Alignment.BottomEnd) {
         Row(Modifier.padding(end = Layout.CHIP_END.dp, bottom = Layout.CHIP_FOOT.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconChip(Glyph.LIST, "queue_btn") { motion.openQueue() }
+            IconChip(Glyph.LIST, "queue_btn") { motion.lyricsQueue() }
             if (startNow) Chip(stringResource(R.string.lyrics_start_now), false, onClick = onStartNow)
             Chip("Aa", false, square = true, onClick = onAa)
             if (hasPron) Chip("Sing", singOn) { app.toggleSing() }
