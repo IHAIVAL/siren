@@ -180,6 +180,10 @@ class CanvasLinesTest {
         // (the lyrics open: as wide as its column)
         val (ll, two) = at(1f, 1f, 1080, 2340, 511, 512)
         assertEquals("the column's width", ll.clipStage!!.w, two.pic.w, 0.5f)
+        // (3.8.2: down to the line above the title, 10.2 % off each side)
+        assertEquals("from the top", 0f, two.pic.t, 0.01f)
+        assertEquals("the line above the title", ll.plateau.t - ll.content.t, two.pic.b, 0.01f)
+        assertEquals("its sides", 0.102f, (two.pic.l - two.file.l) / two.file.w, 0.001f)
         // (a square picture: whole above the plateau, the user's card of 12-08)
         val (fl, square) = at(1f, 0f, 1080, 1920, 420, 420)
         assertTrue("above the plateau: ${square.pic}", square.pic.b <= fl.plateau.t - fl.content.t + 0.5f)
@@ -203,5 +207,76 @@ class CanvasLinesTest {
                 assertTrue("$kind $ex: ${before.pic.w} → ${now.pic.w}", now.pic.w >= before.pic.w - 0.01f)
                 if (!r.split) assertTrue("$kind $ex inside the column", now.pic.w <= r.col.w + 0.01f)
             }
+    }
+
+    /**
+     * 3.8.2 (user 12-22 16:41 KST "바형에서도 3:4로 하기보다던 구분선에 제목 위까진 븥여야할듯"): on a bar screen a banded
+     * clip's picture fills the space from the screen's top down to the line above the title, its sides cut.
+     */
+    @Test fun aBandedPictureOnABarScreenReachesTheTitle() {
+        fun at(win: WindowSpec, face: Boolean, w: Int, h: Int, t: Int, b: Int, lyrics: Float = 0f): Pair<PlayerLayout, CanvasFit.Placed> {
+            val lay = { q: com.oneuibook.siren.next.state.Progress -> Layout.compute(win, q, face = face) }
+            val p = com.oneuibook.siren.next.state.Progress(open = 1f, lyrics = lyrics); val kind = WindowKind.of(win)
+            return lay(p) to ClipPlace.place(ClipPlace.restsOf(p, lay(p), kind.split, lay), w, h, t, b, CanvasFit.cropsBands(kind), CanvasFit.POS_COVER,
+                CanvasFit.splitZoom(kind), plateWide = CanvasFit.plateFloor(kind), toTitle = CanvasFit.toTitleLine(kind))
+        }
+        fun side(p: CanvasFit.Placed) = (p.pic.l - p.file.l) / p.file.w
+        val cover = WindowSpec(391f, 960f, Insets(top = 36f, bottom = 16f), density = 2.475f)
+        for (face in listOf(true, false)) {
+            // (HERO, and a square picture)
+            for ((c, cut) in listOf(intArrayOf(1080, 2340, 511, 512) to (if (face) 0.137f else 0.114f), intArrayOf(1080, 1920, 420, 420) to (if (face) 0.202f else 0.184f))) {
+                val (l, p) = at(cover, face, c[0], c[1], c[2], c[3])
+                assertEquals("from the top", 0f, p.pic.t, 0.01f)
+                assertEquals("to the line above the title", l.plateau.t - l.content.t, p.pic.b, 0.01f)
+                assertEquals("the screen's width", 391f, p.pic.w, 0.01f)
+                assertEquals("the sides cut", cut, side(p), 0.001f)
+                assertEquals("alike", p.pic.l - p.file.l, p.file.r - p.pic.r, 0.01f)
+                val s = p.file.w / c[0]
+                assertEquals("its own shape", c[1] * s, p.file.h, 0.1f)
+                assertEquals("the top band off the screen", -c[2] * s, p.file.t, 0.01f)
+                assertEquals("the foot's under it", p.pic.b + c[3] * s, p.file.b, 0.1f)
+            }
+            // (a 16:9 one: no more than 12 % a side, in the middle of the space)
+            val (l, wide) = at(cover, face, 1080, 1920, 656, 656)
+            assertEquals(0.12f, side(wide), 0.001f)
+            assertEquals((l.plateau.t - l.content.t) / 2f, wide.pic.cy, 0.1f)
+            // (an ordinary clip as before)
+            val rest = lay9(cover, face)
+            assertEquals(CanvasFit.toLines(rest.col, 720, 1280, rest.lines), at(cover, face, 720, 1280, 0, 0).second)
+        }
+        // (the lyrics opening: it only grows)
+        var last = 0f
+        for (i in 0..20) { val b = at(cover, false, 1080, 2340, 511, 512, i / 20f).second.pic.b; assertTrue("down at $i", b >= last - 0.01f); last = b }
+        // (phones: to the title line at least, the width full, never more cut than on the cover screen)
+        for ((w, h) in listOf(360f to 640f, 360f to 780f, 384f to 832f, 411f to 891f, 412f to 915f)) for (face in listOf(true, false)) {
+            val (l, p) = at(WindowSpec(w, h, Insets(top = 32f, bottom = 16f), density = 2.8f), face, 1080, 2340, 511, 512)
+            assertTrue("$w × $h: ${p.pic.b} of ${l.plateau.t}", p.pic.t == 0f && p.pic.b >= l.plateau.t - l.content.t - 0.01f && p.pic.w == w)
+            assertTrue("$w × $h cut ${side(p)}", side(p) in 0f..0.137f)
+        }
+        // (the 와이드 폴드 cover screen is no bar: the whole file as before)
+        val short = WindowSpec(475f, 751f, Insets(top = 36f, bottom = 16f), density = 2.625f)
+        val f = at(short, true, 1080, 2340, 511, 512).second
+        assertEquals(f.pic, f.file)
+    }
+
+    private fun lay9(win: WindowSpec, face: Boolean): ClipPlace.Rest {
+        val lay = { q: com.oneuibook.siren.next.state.Progress -> Layout.compute(win, q, face = face) }
+        val p = com.oneuibook.siren.next.state.Progress(open = 1f)
+        return ClipPlace.restsOf(p, lay(p), false, lay).single()
+    }
+
+    /** 3.8.2: the windows whose column the picture already fills down to the title keep it uncut beside the lyrics. */
+    @Test fun besideTheLyricsOnlyAShortPictureIsWidened() {
+        for (win in listOf(WindowSpec(872f, 750f, Insets(top = 36f, bottom = 16f), density = 2.475f), WindowSpec(933f, 704f, Insets(top = 36f, bottom = 16f), density = 2.625f),
+            WindowSpec(1400f, 876f, Insets(top = 24f, bottom = 24f), density = 2f))) {
+            val lay = { q: com.oneuibook.siren.next.state.Progress -> Layout.compute(win, q, face = false) }
+            val p = com.oneuibook.siren.next.state.Progress(open = 1f, expand = 1f, lyrics = 1f); val kind = WindowKind.of(win)
+            val r = ClipPlace.restsOf(p, lay(p), kind.split, lay)
+            val hero = ClipPlace.place(r, 1080, 2340, 511, 512, true, zoom = CanvasFit.splitZoom(kind), plateWide = CanvasFit.plateFloor(kind))
+            assertEquals("uncut on $win", hero.file.w, hero.pic.w, 0.01f)
+            // (a 16:9 one: at most 12 % a side)
+            val wide = ClipPlace.place(r, 1080, 1920, 656, 656, true, zoom = CanvasFit.splitZoom(kind), plateWide = CanvasFit.plateFloor(kind))
+            assertTrue("$win", (wide.pic.l - wide.file.l) / wide.file.w <= 0.1201f && wide.pic.w == r.single().col.w)
+        }
     }
 }
