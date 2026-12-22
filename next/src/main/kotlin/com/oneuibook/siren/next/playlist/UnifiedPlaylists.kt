@@ -1,6 +1,11 @@
 package com.oneuibook.siren.next.playlist
 
 import com.oneuibook.siren.next.browse.BrowseItem
+import com.oneuibook.siren.next.core.ffi.Song
+import com.oneuibook.siren.next.core.ffi.songBest
+import com.oneuibook.siren.next.core.ffi.songMatch
+import com.oneuibook.siren.next.core.ffi.songNorm
+import com.oneuibook.siren.next.core.wire
 import com.oneuibook.siren.next.local.LocalLibrary
 import com.oneuibook.siren.next.browse.YTM_ROW
 import com.oneuibook.siren.next.ytm.Ytm
@@ -16,6 +21,9 @@ import java.io.File
 import java.nio.charset.StandardCharsets
 import java.util.Locale
 import java.util.UUID
+import com.oneuibook.siren.next.core.ffi.Match as CoreMatch
+import com.oneuibook.siren.next.core.ffi.sameSong as coreSameSong
+import com.oneuibook.siren.next.core.ffi.sameSongs as coreSameSongs
 
 /**
  * Shared playlists ("공용 플레이리스트", old UnifiedPlaylist, PORT_PLAN 3.1–3.2): Spotify songs and songs on this phone in
@@ -231,44 +239,27 @@ class UnifiedPlaylists(
         fun isPhotoCover(cover: String): Boolean = cover.startsWith(FILE_KEY) && cover.substringBefore('?').contains("/$COVER_DIR/")
 
         /** Title or artist without brackets, "feat." parts, " - Remastered" tails, case, spaces and punctuation. */
-        fun norm(s: String?): String {
-            if (s == null) return ""
-            var x = s.lowercase(Locale.ROOT).replace(Regex("[(\\[（【][^)\\]）】]*[)\\]）】]"), " ")
-            val dash = x.indexOf(" - ")
-            if (dash > 0) x = x.substring(0, dash)
-            x = x.replace(Regex("\\b(feat|ft)\\.?\\s.*$"), "")
-            val b = StringBuilder()
-            for (c in x) if (Character.isLetterOrDigit(c)) b.append(c)
-            return b.toString()
-        }
-
-        private fun firstArtist(a: String?): String {
-            if (a == null) return ""
-            return norm(a.split(Regex("\\s*(,|&|;|/|×| x | feat\\.? | ft\\.? |、)\\s*"))[0])
-        }
+        fun norm(s: String?): String = songNorm(s.wire())
 
         /** The same song (old sameSong): the same title and first artist, the artists may hold one another. */
-        fun sameSong(title1: String?, artist1: String?, title2: String?, artist2: String?): Boolean {
-            val t1 = norm(title1); val t2 = norm(title2)
-            if (t1.isEmpty() || t1 != t2) return false
-            val a1 = firstArtist(artist1); val a2 = firstArtist(artist2)
-            if (a1.isEmpty() || a2.isEmpty()) return false
-            return a1 == a2 || a1.contains(a2) || a2.contains(a1) || norm(artist1).contains(a2) || norm(artist2).contains(a1)
-        }
+        fun sameSong(title1: String?, artist1: String?, title2: String?, artist2: String?): Boolean =
+            coreSameSong(title1.wire(), artist1.wire(), title2.wire(), artist2.wire())
 
-        /** A same-name song this much longer or shorter is taken as another version (a live take, an edit, a remix). */
-        const val NAME_GAP_MS = 15_000L
+        /** Those of [songs] that are the same song ([sameSong]), asked at once: a whole library. */
+        fun <T> sameSongs(title: String?, artist: String?, songs: List<T>, titleOf: (T) -> String, artistOf: (T) -> String): List<T> =
+            coreSameSongs(title.wire(), artist.wire(), songs.map { titleOf(it).wire() }, songs.map { artistOf(it).wire() }).map { songs[it.toInt()] }
 
         /**
          * [found] against [want]: the same ISRC is the same recording; otherwise the same title and first artist, and,
-         * when both lengths are known, no more than [NAME_GAP_MS] apart.
+         * when both lengths are known, no more than 15 s apart (else another version: a live take, an edit, a remix).
          */
-        fun match(want: Entry, found: Entry): Match {
-            if (want.isrc.isNotEmpty() && want.isrc.equals(found.isrc, ignoreCase = true)) return Match.ISRC
-            if (!sameSong(want.title, want.artist, found.title, found.artist)) return Match.NONE
-            if (want.durationMs > 0 && found.durationMs > 0 && Math.abs(want.durationMs - found.durationMs) > NAME_GAP_MS) return Match.NONE
-            return Match.NAME
+        fun match(want: Entry, found: Entry): Match = when (songMatch(want.song(), found.song())) {
+            CoreMatch.ISRC -> Match.ISRC
+            CoreMatch.NAME -> Match.NAME
+            CoreMatch.NONE -> Match.NONE
         }
+
+        private fun Entry.song() = Song(title.wire(), artist.wire(), isrc.wire(), durationMs)
 
         /**
          * The places in [tracks] of files that can't be played now (roadmap P3, shown dimmed): gone from the phone
@@ -281,8 +272,7 @@ class UnifiedPlaylists(
         }
 
         /** The best stand-in for [want] among [found], in their order: the first ISRC match, else the first name match. */
-        fun best(want: Entry, found: List<Entry>): Entry? =
-            found.firstOrNull { match(want, it) == Match.ISRC } ?: found.firstOrNull { match(want, it) == Match.NAME }
+        fun best(want: Entry, found: List<Entry>): Entry? = songBest(want.song(), found.map { it.song() })?.let { found[it.toInt()] }
     }
 
     private val lock = Any()

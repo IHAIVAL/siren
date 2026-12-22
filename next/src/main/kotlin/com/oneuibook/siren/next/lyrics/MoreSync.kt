@@ -1,8 +1,10 @@
 package com.oneuibook.siren.next.lyrics
 
-import org.json.JSONArray
-import org.json.JSONObject
-import org.json.JSONTokener
+import com.oneuibook.siren.next.core.ffi.lyricsParseAny
+import com.oneuibook.siren.next.core.ffi.lyricsParseKaraoke
+import com.oneuibook.siren.next.core.ffi.lyricsParseLyricsPlus
+import com.oneuibook.siren.next.core.ffi.lyricsParseUnison
+import com.oneuibook.siren.next.core.wire
 import java.net.URLEncoder
 import java.util.concurrent.ExecutorCompletionService
 import java.util.concurrent.ExecutorService
@@ -67,71 +69,12 @@ object MoreSync {
     internal fun withLength(l: Lyrics?, source: String, askedMs: Long): Lyrics? =
         l?.takeIf { it.lines.isNotEmpty() }?.copy(source = source, srcDurationMs = l.srcDurationMs.takeIf { it > 0 } ?: maxOf(0L, askedMs))
 
-    // ------------------------------------------------------------------ wire formats (upstream parseAny)
-    private val CONTENT_KEYS = listOf("ttml", "ttmlContent", "lyrics", "lrc", "content", "text", "plainLyrics", "syncedLyrics", "lyric", "data", "result", "response")
-    private val QRC_LINE = Regex("^\\[(\\d{1,8}),(\\d{1,8})](.*)$")
-    private val QRC_WORD = Regex("([^()]*)\\((\\d{1,8}),(\\d{1,8})(?:,\\d{1,8})?\\)")
-
+    // ------------------------------------------------------------------ wire formats (upstream parseAny; core/siren-lyrics, formats.rs)
     /** TTML, QRC / YRC karaoke, LRC or plain text, possibly in one to three JSON envelopes. */
-    fun parseAny(raw: String?, wantKorean: Boolean = true): Lyrics? {
-        var v = unwrap(raw) ?: return null
-        if (v.isBlank()) return null
-        if (v.contains("&lt;tt")) v = decode(v)
-        if (v.contains("<tt") || v.contains("http://www.w3.org/ns/ttml")) return Ttml.parse(v, wantKorean)?.lyrics
-        karaoke(v)?.let { return it }
-        if (v.trim().startsWith("<")) return null
-        return LyricsText.parse(v, if (v.contains("[")) "" else v)
-    }
-
-    private fun decode(s: String) = s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&apos;", "'").replace("&amp;", "&")
-
-    private fun unwrap(raw: String?): String? {
-        var v = raw?.replace("﻿", "")?.trim() ?: return null
-        var depth = 0
-        // (only a whole JSON value is an envelope: QRC's "[1000,2000]Hel(…)" also starts as an array)
-        while (depth++ < 3 && ((v.startsWith("{") && v.endsWith("}")) || (v.startsWith("[") && v.endsWith("]")) || (v.startsWith("\"") && v.endsWith("\"")))) {
-            val o = runCatching { JSONTokener(v).nextValue() }.getOrNull() ?: break
-            if (o is JSONArray && (0 until o.length()).none { o.opt(it) is String }) break
-            when (o) {
-                is String -> v = o.trim()
-                is JSONObject -> {
-                    if (o.optBoolean("isError", false) || (o.has("ok") && !o.optBoolean("ok", true))) return null
-                    var found: String? = null
-                    for (k in CONTENT_KEYS) {
-                        val x = o.opt(k)
-                        if (x is String && x.isNotBlank()) { found = x; break }
-                        if (x is JSONObject || x is JSONArray) { found = x.toString(); break }
-                    }
-                    v = found?.trim() ?: return null
-                }
-                is JSONArray -> v = (0 until o.length()).mapNotNull { o.opt(it) as? String }.joinToString("\n").trim()
-                else -> break
-            }
-        }
-        return v
-    }
+    fun parseAny(raw: String?, wantKorean: Boolean = true): Lyrics? = lyricsParseAny(raw.wire(), wantKorean)?.app()
 
     /** QRC (`text(start,dur)`) and YRC (`(start,dur,0)text`) karaoke lines, or null when it is neither. */
-    fun karaoke(v: String): Lyrics? {
-        val lines = v.split("\n").map { it.trim() }
-        if (lines.none { l -> QRC_LINE.matchEntire(l)?.groupValues?.get(3)?.contains('(') == true }) return null
-        val yrc = LyricsText.parseYrc(v)
-        // (YRC puts the timing before the word: its first word starts at the very start of the line body)
-        if (yrc != null && lines.any { l -> QRC_LINE.matchEntire(l)?.groupValues?.get(3)?.startsWith("(") == true }) return yrc
-        val out = ArrayList<Line>()
-        for (l in lines) {
-            val m = QRC_LINE.matchEntire(l) ?: continue
-            val ls = m.groupValues[1].toLong(); val ld = m.groupValues[2].toLong()
-            val words = QRC_WORD.findAll(m.groupValues[3]).mapNotNull { w ->
-                w.groupValues[1].takeIf { it.isNotEmpty() }?.let { Word(w.groupValues[2].toLong(), maxOf(1L, w.groupValues[3].toLong()), it) }
-            }.toList()
-            val text = words.joinToString("") { it.text }.trim()
-            if (text.isEmpty()) continue
-            out += Line(if (words.isEmpty()) ls else minOf(ls, words[0].startMs), ls + ld, text, words.ifEmpty { null })
-        }
-        out.sortBy { it.startMs }
-        return if (out.isEmpty()) yrc else Lyrics(out, synced = true)
-    }
+    fun karaoke(v: String): Lyrics? = lyricsParseKaraoke(v.wire())?.app()
 }
 
 /**
@@ -183,33 +126,7 @@ class LyricsPlus(
         fun hosts(): List<String> = listOfNotNull(lastGood?.takeIf { it in MoreSync.LP_MIRRORS }) + MoreSync.LP_MIRRORS.filter { it != lastGood }
 
         /** One answer: `lyrics[]` of `{time, duration, text, syllabus[{time, duration, text, isBackground}]}` (ms). */
-        fun parse(body: String?): Lyrics? {
-            val o = runCatching { JSONObject(body ?: return null) }.getOrNull() ?: return null
-            val ls = o.optJSONArray("lyrics") ?: return null
-            val lines = ArrayList<Line>()
-            for (i in 0 until ls.length()) {
-                val l = ls.optJSONObject(i) ?: continue
-                if (!l.has("time")) continue
-                val t = l.optLong("time"); val dur = l.optLong("duration", 0)
-                val syl = l.optJSONArray("syllabus")
-                val words = ArrayList<Word>()
-                val text = StringBuilder()
-                if (syl != null) for (k in 0 until syl.length()) {
-                    val s = syl.optJSONObject(k) ?: continue
-                    if (!s.has("time") || s.optBoolean("isBackground", false)) continue
-                    val st = s.optString("text", "")
-                    if (st.isEmpty()) continue
-                    words += Word(s.optLong("time"), maxOf(1L, s.optLong("duration", 1)), st)
-                    text.append(st)
-                }
-                val line = (if (text.isNotEmpty()) text.toString() else l.optString("text", "")).trim()
-                if (line.isEmpty()) continue
-                val start = if (words.isEmpty()) t else minOf(t, words[0].startMs)
-                lines += Line(start, if (dur > 0) t + dur else 0, line, words.ifEmpty { null })
-            }
-            lines.sortBy { it.startMs }
-            return if (lines.isEmpty()) null else Lyrics(lines, synced = true)
-        }
+        fun parse(body: String?): Lyrics? = lyricsParseLyricsPlus(body.wire())?.app()
     }
 }
 
@@ -241,18 +158,7 @@ class Unison(private val http: LyricsHttp) : SyncProvider {
     }
 
     companion object {
-        fun parse(body: String?, wantKorean: Boolean = true): Lyrics? {
-            val o = runCatching { JSONObject(body ?: return null) }.getOrNull() ?: return null
-            if (!o.optBoolean("success", false)) return null
-            val d = o.optJSONObject("data") ?: return null
-            val text = d.optString("lyrics", "")
-            if (text.isBlank()) return null
-            return when {
-                d.optString("format").equals("ttml", true) -> Ttml.parse(text, wantKorean)?.lyrics
-                d.optString("syncType").equals("plain", true) -> LyricsText.parse("", text)
-                else -> LyricsText.parse(text, "")
-            }
-        }
+        fun parse(body: String?, wantKorean: Boolean = true): Lyrics? = lyricsParseUnison(body.wire(), wantKorean)?.app()
     }
 }
 

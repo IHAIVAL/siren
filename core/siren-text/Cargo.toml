@@ -1,0 +1,11 @@
+[package]
+name = "siren-text"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+regex = { workspace = true }
+regex-syntax = { workspace = true }
+unicode-normalization = { workspace = true }

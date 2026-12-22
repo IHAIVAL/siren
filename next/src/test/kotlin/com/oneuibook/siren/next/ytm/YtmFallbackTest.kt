@@ -207,7 +207,7 @@ class YtmFallbackTest {
             row("ATV", "imNaxVBf6y8", "スピン - SPIN", "WEST.", 248_000))
         assertNull("no row is Kroi's SPIN: none, not the nearest thing", YtmFallback.pick(spin, rows))
         assertEquals("kroi", YtmFallback.pick(spin, rows + row("ATV", "kroi", "SPIN", "Kroi", 230_000))?.id)
-        assertTrue(YtmFallback.upload(rows[1]))
+        assertNull("a user's upload, the song itself or not", YtmFallback.pick(spin, listOf(row("UGC", "up", "SPIN", "Kroi", 229_000))))
         assertTrue(YtmFallback.otherVersion("SPIN", "SPIN (Cover)"))
         assertFalse("the wanted title's own word", YtmFallback.otherVersion("Live and Let Die", "Live and Let Die"))
     }

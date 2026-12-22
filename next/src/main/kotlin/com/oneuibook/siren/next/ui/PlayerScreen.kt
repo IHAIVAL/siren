@@ -1186,7 +1186,7 @@ fun PlayerScreen(
                 val t = s.track; val w = raw
                 val at = maxOf(0L, pos() - com.oneuibook.siren.next.lyrics.LyricsBorrow.REACTION_MS)
                 if (t != null && w != null) {
-                    if (com.oneuibook.siren.next.lyrics.LyricsBorrow.applies(com.oneuibook.siren.next.lyrics.LyricsBorrow.marked(w, t.durationMs))) app.lyricOffsets.setStart(t.id, at)
+                    if (com.oneuibook.siren.next.lyrics.LyricsBorrow.applies(w, t.durationMs)) app.lyricOffsets.setStart(t.id, at)
                     else w.lines.firstOrNull { !it.credit && it.startMs > 0 }?.let { app.lyricOffsets.setShift(t.id, at - it.startMs) }
                 }
             }

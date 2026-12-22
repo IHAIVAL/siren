@@ -27,7 +27,7 @@ internal val matchTopics = listOf(
     },
     Calls("match/ytm-elsewhere", "YtmHandoff.find") {
         val asked = ArrayList<String>()
-        val r = YtmHandoff.find(it.one("item"), if (it.has("local")) it.list<Candidate>("local") else null, it.optBoolean("signedIn"), search(it, asked), UnifiedPlaylists::sameSong)
+        val r = YtmHandoff.find(it.one("item"), if (it.has("local")) it.list<Candidate>("local") else null, it.optBoolean("signedIn"), search(it, asked))
         mapOf("asked" to asked) + when (r) {
             is YtmHandoff.Result.Local -> mapOf("local" to r.id)
             is YtmHandoff.Result.Spotify -> mapOf("spotify" to r.uri)
@@ -41,7 +41,7 @@ internal val matchTopics = listOf(
         val find = search(it, asked)
         val id = try {
             YtmMatch.spotifyQueries(w).firstNotNullOfOrNull { q ->
-                YtmMatch.pickAllowingNamedApart(w, find(q), { c -> c.title }, { c -> c.artist }, { c -> c.durationMs }, UnifiedPlaylists::sameSong)?.id
+                YtmMatch.pickAllowingNamedApart(w, find(q), { c -> c.title }, { c -> c.artist }, { c -> c.durationMs })?.id
             } ?: ""
         } catch (e: IllegalStateException) { null }
         mapOf("asked" to asked, "id" to id)

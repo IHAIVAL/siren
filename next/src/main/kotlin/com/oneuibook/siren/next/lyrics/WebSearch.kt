@@ -283,7 +283,7 @@ object WebPage {
     }
 
     /** The page's text lines; a footnote's own line ("[6] …") left out and footnote marks ("속[6]") taken off (b84). */
-    private fun textLines(lines: List<String>) = lines.filter { !NOT_TEXT.containsMatchIn(it) && !Pairs.FOOTNOTE_LINE.containsMatchIn(it) }
+    private fun textLines(lines: List<String>) = lines.filter { !NOT_TEXT.containsMatchIn(it) && !Pairs.isFootnoteLine(it) }
         .map { Pairs.noFootnotes(it) }.filter { it.isNotEmpty() }
 
     /**

@@ -70,6 +70,8 @@
 {"name": "from the tests: a / b", "in": {"lyrics": {"lines": [{"startMs": 1000, "text": "a", "words": [{"startMs": 1000, "durMs": 500, "text": "a"}]}, {"startMs": 3000, "text": "b"}], "synced": true, "source": "QQ", "srcDurationMs": 200000}, "trackMs": 200000},
  "out": {"lines": [{"startMs": 1000, "endMs": 1500, "text": "a", "words": [{"startMs": 1000, "durMs": 500, "text": "a"}], "explicitEnd": true}, {"startMs": 3000, "endMs": 7800, "text": "b"}], "synced": true, "source": "QQ", "srcDurationMs": 200000}},
 {"name": "from the tests: 君の声が聞こえる / 夜の空に星が降る / 遠い街の灯りを見て (2)", "in": {"lyrics": {"lines": [{"startMs": 10000, "text": "君の声が聞こえる"}, {"startMs": 15000, "text": "夜の空に星が降る"}, {"startMs": 20000, "text": "遠い街の灯りを見て"}], "synced": true, "source": "Mine", "srcDurationMs": 200000}, "trackMs": 200000},
- "out": {"lines": [{"startMs": 10000, "endMs": 15000, "text": "君の声が聞こえる"}, {"startMs": 15000, "endMs": 20000, "text": "夜の空に星が降る"}, {"startMs": 20000, "endMs": 24800, "text": "遠い街の灯りを見て"}], "synced": true, "source": "Mine", "srcDurationMs": 200000}}
+ "out": {"lines": [{"startMs": 10000, "endMs": 15000, "text": "君の声が聞こえる"}, {"startMs": 15000, "endMs": 20000, "text": "夜の空に星が降る"}, {"startMs": 20000, "endMs": 24800, "text": "遠い街の灯りを見て"}], "synced": true, "source": "Mine", "srcDurationMs": 200000}},
+{"name": "a last line that starts before the song", "in": {"lyrics": {"lines": [{"startMs": -1000, "endMs": 3151, "text": "a b c", "words": [{"startMs": 1000, "durMs": 300, "text": "a "}, {"startMs": 1300, "durMs": 400, "text": "b "}, {"startMs": 1700, "durMs": 1200, "text": "c"}], "explicitEnd": true}], "synced": true}, "trackMs": 200000},
+ "out": {"lines": [{"startMs": -1000, "endMs": -1, "text": "a b c", "words": [{"startMs": 1000, "durMs": 300, "text": "a "}, {"startMs": 1300, "durMs": 400, "text": "b "}, {"startMs": 1700, "durMs": 1200, "text": "c"}], "explicitEnd": true}], "synced": true}}
 ]
 }

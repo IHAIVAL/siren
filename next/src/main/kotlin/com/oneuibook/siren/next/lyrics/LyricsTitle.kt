@@ -1,8 +1,16 @@
 package com.oneuibook.siren.next.lyrics
 
+import com.oneuibook.siren.next.core.ffi.GeniusHit
+import com.oneuibook.siren.next.core.ffi.titleIsJapanese
+import com.oneuibook.siren.next.core.ffi.titleIsLatinOnly
+import com.oneuibook.siren.next.core.ffi.titleOwn
+import com.oneuibook.siren.next.core.ffi.titleOwnInGenius
+import com.oneuibook.siren.next.core.ffi.titleReadsSame
+import com.oneuibook.siren.next.core.wire
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import com.oneuibook.siren.next.core.ffi.Found
 
 /**
  * A song's title in its own script when Spotify gives it in Latin letters (old LyricsTitle, user 12-01: "ado의 ibara면
@@ -10,14 +18,13 @@ import java.io.File
  * finds nothing. The title is looked up once per song and remembered (`files/lyrics_titles.json`):
  *  1. Genius (when it is on): its song titles are written "原題 (Romanized)"; the part in brackets must be this title.
  *  2. NetEase, then QQ Music: a song by the same artist whose title is in kana or kanji, and either reads the same as this
- *     title (kana and romaji both turned into Hangul, [Romaji]) or is as long as this recording (within [SAME_MS]).
+ *     title (kana and romaji both turned into Hangul, [Romaji]) or is as long as this recording (within 2 s).
  * A song none of them knows is remembered as "none" for [NONE_TTL_MS], then asked again.
  *
  * Used by Namuwiki (the own-script title first), the web search and YouTube's (search words), the lyric-video reading,
  * and the link sheet's Namuwiki article guess.
  */
 object LyricsTitle {
-    const val SAME_MS = 2000L
     const val NONE_TTL_MS = 14L * 24 * 3600 * 1000
     const val FILE = "lyrics_titles.json"
 
@@ -34,19 +41,9 @@ object LyricsTitle {
     private var map: HashMap<String, Array<String>>? = null
 
     /** A title worth looking up: only Latin letters (and digits, spaces, punctuation). */
-    fun isLatinOnly(title: String?): Boolean {
-        if (title.isNullOrBlank()) return false
-        var letters = 0
-        for (ch in title) {
-            if (!Character.isLetter(ch)) continue
-            letters++
-            if (Character.UnicodeScript.of(ch.code) != Character.UnicodeScript.LATIN) return false
-        }
-        return letters >= 2
-    }
+    fun isLatinOnly(title: String?): Boolean = titleIsLatinOnly(title.wire())
 
-    fun isJapaneseTitle(s: String?): Boolean =
-        s != null && s.any { (it in 'ぁ'..'ヺ') || (it in '一'..'鿿') || (it in '㐀'..'䶿') } && !LyricsText.hasHangul(s)
+    fun isJapaneseTitle(s: String?): Boolean = titleIsJapanese(s.wire())
 
     /** The remembered title, null when not looked up yet (or "none" has expired), "" when there is none. */
     fun cached(trackId: String?): String? {
@@ -107,44 +104,15 @@ object LyricsTitle {
     fun resolve(q: LyricsQuery, log: StringBuilder? = null): String? = resolve(q.key, q.title, q.artist, q.durationMs, log)
 
     /** The search hit that is this song in its own script, or null. */
-    fun pick(title: String, artist: String, durMs: Long, cands: List<LyricsCand>): String? {
-        var byLength: String? = null
-        for (c in cands) {
-            if (!isJapaneseTitle(c.title) || !sameArtistIn(artist, c.artist)) continue
-            val own = LyricsText.cleanTitle(c.title)
-            if (readsSame(title, own)) return own
-            if (byLength == null && durMs > 0 && c.durationMs > 0 && Math.abs(durMs - c.durationMs) <= SAME_MS) byLength = own
-        }
-        return byLength
-    }
-
-    // (old: the candidate's artists "A, B" each against the song's; Next's providers join their names with spaces)
-    private fun sameArtistIn(artist: String, names: String): Boolean =
-        LyricsText.sameArtist(artist, names) || names.split(", ", " ").any { LyricsText.sameArtist(artist, it) }
+    fun pick(title: String, artist: String, durMs: Long, cands: List<LyricsCand>): String? =
+        titleOwn(title.wire(), artist.wire(), durMs, cands.map { Found(it.title.wire(), it.artist.wire(), it.durationMs) })
 
     /** "Ibara" and "イバラ": the same in Hangul. Kanji can't be read, so only kana titles compare. */
-    fun readsSame(latin: String, japanese: String): Boolean {
-        val a = Romaji.romajiToHangul(latin) ?: return false
-        val b = Romaji.kanaToHangul(japanese) ?: return false
-        return LyricsText.norm(a) == LyricsText.norm(b)
-    }
-
-    private val BRACKETED = Regex("^(.*?)\\s*[(（]([^()（）]+)[)）]\\s*$")
+    fun readsSame(latin: String, japanese: String): Boolean = titleReadsSame(latin.wire(), japanese.wire())
 
     /** Genius's "原題 (Romanized)" hit by the same artist whose bracketed part is [title] (old LyricsGenius.originalTitleIn). */
-    fun originalTitleIn(artist: String, title: String, hits: List<Genius.Hit>): String? {
-        val want = LyricsText.norm(title)
-        for (h in hits) {
-            if (h.translation || !LyricsText.sameArtist(artist, h.artists)) continue
-            val m = BRACKETED.find(h.title.trim())
-            if (m != null) {
-                val own = m.groupValues[1].trim()
-                val inside = m.groupValues[2].trim()
-                if (isJapaneseTitle(own) && (LyricsText.norm(inside) == want || readsSame(title, own))) return own
-            } else if (isJapaneseTitle(h.title) && readsSame(title, h.title.trim())) return h.title.trim()
-        }
-        return null
-    }
+    fun originalTitleIn(artist: String, title: String, hits: List<Genius.Hit>): String? =
+        titleOwnInGenius(artist.wire(), title.wire(), hits.map { GeniusHit(it.title.wire(), it.artists.wire(), it.translation) })
 
     /** Read again from the file next time (a backup was put in). */
     fun reload() { synchronized(lock) { map = null } }

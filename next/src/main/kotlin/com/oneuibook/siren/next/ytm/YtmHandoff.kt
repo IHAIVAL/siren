@@ -42,11 +42,10 @@ object YtmHandoff {
         local: List<Candidate>?,
         spotifySignedIn: Boolean,
         spotify: (String) -> List<Candidate>,
-        sameSong: (String?, String?, String?, String?) -> Boolean,
     ): Result {
         val w = YtmMatch.wanted(item) ?: return Result.Missing(Miss.NOT_A_SONG)
         if (local != null) {
-            YtmMatch.pickAllowingNamedApart(w, local, { it.title }, { it.artist }, { it.durationMs }, sameSong)
+            YtmMatch.pickAllowingNamedApart(w, local, { it.title }, { it.artist }, { it.durationMs })
                 ?.let { return Result.Local(it.id) }
         }
         if (!spotifySignedIn) return Result.Missing(Miss.SIGNED_OUT)
@@ -59,7 +58,7 @@ object YtmHandoff {
             } catch (e: Exception) {
                 return Result.Missing(Miss.SPOTIFY_FAILED)
             }
-            YtmMatch.pickAllowingNamedApart(w, found, { it.title }, { it.artist }, { it.durationMs }, sameSong)
+            YtmMatch.pickAllowingNamedApart(w, found, { it.title }, { it.artist }, { it.durationMs })
                 ?.let { return Result.Spotify(it.id) }
         }
         return Result.Missing(Miss.NOT_FOUND)

@@ -133,9 +133,9 @@ class PairsOverlayTest {
         val o = Pairs.ordered(listOf(PageLine("静観がキメの一手なんだって", "가만히 지켜보는게 좋은 판단*이라네", "세이칸가 키메노 잇테난닷테")))
         assertEquals("가만히 지켜보는게 좋은 판단이라네", o[0].ko)
         // (a page's own footnote line at its foot is not a lyric)
-        assertTrue(Pairs.FOOTNOTE_LINE.containsMatchIn("* 판단: 원문은 '결정적인 한 수'"))
-        assertTrue(Pairs.FOOTNOTE_LINE.containsMatchIn("※ 의역"))
-        assertFalse(Pairs.FOOTNOTE_LINE.containsMatchIn("静観がキメの一手なんだって"))
+        assertTrue(Pairs.isFootnoteLine("* 판단: 원문은 '결정적인 한 수'"))
+        assertTrue(Pairs.isFootnoteLine("※ 의역"))
+        assertFalse(Pairs.isFootnoteLine("静観がキメの一手なんだって"))
     }
 
     @Test fun aSyncedLineNoPageLineReachesKeepsItsOwn() {
