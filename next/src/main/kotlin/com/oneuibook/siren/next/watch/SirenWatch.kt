@@ -1,10 +1,16 @@
 package com.oneuibook.siren.next.watch
 
+import android.net.Uri
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import com.google.android.gms.wearable.MessageEvent
+import com.google.android.gms.wearable.PutDataRequest
 import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
+import com.oneuibook.siren.next.PlayActions
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SirenApp
+import com.oneuibook.siren.next.browse.Images
 import com.oneuibook.siren.next.lyrics.LyricsBorrow
 import com.oneuibook.siren.next.lyrics.LyricsFor
 import com.oneuibook.siren.next.lyrics.LyricsTimeline
@@ -21,6 +27,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.resume
 import kotlin.math.roundToInt
 
 /**
@@ -34,6 +44,9 @@ class SirenWatch : WearableListenerService() {
         if (e.path != WatchWire.ASK) return
         val a = WatchAsk.of(e.data) ?: return
         val app = application as? SirenApp ?: return
+        // (from now on this phone tells its watch what plays: [follow])
+        val p = prefs(app)
+        if (!p.getBoolean(KNOWN, false)) { p.edit().putBoolean(KNOWN, true).apply(); app.main.post { follow(app) } }
         app.main.post { desk(app).ask(e.sourceNodeId, a) }
     }
 
@@ -42,6 +55,25 @@ class SirenWatch : WearableListenerService() {
 
         private fun desk(app: SirenApp): WatchDesk = made ?: WatchDesk(PhonePlayer(app), port(app), CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
             android.os.SystemClock::elapsedRealtime, app.io.asCoroutineDispatcher()).also { made = it }
+
+        /** Set once a watch's Siren has spoken to this phone: without one nothing is ever sent. */
+        private const val KNOWN = "watch_known"
+        private fun prefs(app: SirenApp) = app.getSharedPreferences("watch", android.content.Context.MODE_PRIVATE)
+        private var news: WatchNews? = null
+
+        /** The watch's Now Bar follows the player ([WatchNews]). */
+        fun follow(app: SirenApp) {
+            if (news != null || !prefs(app).getBoolean(KNOWN, false)) return
+            val n = WatchNews(object : WatchNews.Port {
+                override fun put(p: WatchPlaying) {
+                    Wearable.getDataClient(app).putDataItem(PutDataRequest.create(WatchWire.PLAYING).setData(p.bytes()).setUrgent())
+                }
+                override fun remove() {
+                    Wearable.getDataClient(app).deleteDataItems(Uri.Builder().scheme(PutDataRequest.WEAR_URI_SCHEME).path(WatchWire.PLAYING).build())
+                }
+            }, System::currentTimeMillis).also { news = it }
+            CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch { app.store.state.collect { n.on(it, app.holdsSession(it)) } }
+        }
 
         private fun port(app: SirenApp) = object : WatchDesk.Port {
             override fun send(node: String, path: String, bytes: ByteArray, lost: () -> Unit) {
@@ -104,6 +136,18 @@ private class PhonePlayer(private val app: SirenApp) : WatchDesk.Player {
     }
 
     override fun pickOutput(key: String) { rows().firstOrNull { keyOf(it) == key }?.let { pick.pick(it, null) } }
+
+    private val shelf = WatchShelf(app, app.browse, object : PlayActions(app) {
+        override fun openPlayer() {}
+        override fun login() {}
+    })
+    override fun firstShelf() = shelf.first()
+    override fun shelf(key: String) = shelf.load(key)
+
+    override suspend fun thumb(image: String): ByteArray? {
+        val b = suspendCancellableCoroutine<ImageBitmap?> { c -> Images.load(image, WatchPainter.THUMB) { c.resume(it) } } ?: return null
+        return withContext(Dispatchers.IO) { runCatching { WatchPainter.thumb(b.asAndroidBitmap()) }.getOrNull() }
+    }
 
     private fun keyOf(r: Outputs.Row): String? = when (r) {
         is Outputs.Row.Local -> r.route?.let { "local:" + it.kind + ":" + it.name } ?: "local"

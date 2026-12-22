@@ -101,11 +101,11 @@ private fun Device(m: WatchModel, r: WatchOutputs.Row, d: Dp) {
 
 /** The sound is on its way there. */
 @Composable
-private fun Turning(modifier: Modifier) {
+internal fun Turning(modifier: Modifier, ink: Color = Color.White) {
     val a by rememberInfiniteTransition(label = "going").animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "turn")
     Canvas(modifier) {
         val w = size.width * 0.13f
-        drawArc(Color.White, a, 250f, false, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), style = Stroke(w, cap = StrokeCap.Round))
+        drawArc(ink, a, 250f, false, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), style = Stroke(w, cap = StrokeCap.Round))
     }
 }
 

@@ -3,19 +3,25 @@ package com.oneuibook.siren.next.wear
 import android.graphics.Bitmap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import com.oneuibook.siren.next.watch.WatchAsk
 import com.oneuibook.siren.next.watch.WatchClock
+import com.oneuibook.siren.next.watch.WatchList
 import com.oneuibook.siren.next.watch.WatchLyrics
 import com.oneuibook.siren.next.watch.WatchNow
 import com.oneuibook.siren.next.watch.WatchOutputs
 import com.oneuibook.siren.next.watch.WatchPicture
+import com.oneuibook.siren.next.watch.WatchThumbs
 import com.oneuibook.siren.next.watch.WatchWire
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The way to the phone's Siren ([PlayServicesPhone]; tests: a made-up one). Answers on the main thread. */
 interface Phone {
@@ -85,6 +91,9 @@ class WatchModel(private val phone: Phone, private val scope: CoroutineScope, pr
         phone.unlisten()
     }
 
+    /** The screen is bright again: while it was dimmed the watch may have slept past the phone's patience. */
+    fun woke() { if (running != null && link != Link.CONNECTING) open() }
+
     /** Asked again after "not connected" (a tap on the message). */
     fun retry() { if (running != null) { link = Link.CONNECTING; open() } }
 
@@ -115,6 +124,8 @@ class WatchModel(private val phone: Phone, private val scope: CoroutineScope, pr
             }
             WatchWire.ART -> WatchPicture.of(b)?.let { p -> decode(p.jpeg)?.let { b -> if (p.key == now.key) picture = p.key to b else coming = p.key to b } }
             WatchWire.LYRICS -> WatchLyrics.of(b)?.let { lyrics = it }
+            WatchWire.LIST -> WatchList.of(b)?.let(::listed)
+            WatchWire.THUMBS -> WatchThumbs.of(b)?.let { t -> t.all.forEach { (k, v) -> decode(v)?.let { thumbs[k] = it } } }
             WatchWire.OUTPUTS -> WatchOutputs.of(b)?.let { o ->
                 if (!listing) return
                 outputs = o
@@ -180,7 +191,73 @@ class WatchModel(private val phone: Phone, private val scope: CoroutineScope, pr
         move = scope.launch { delay(MOVE_MS); going = null; stuck = key }
     }
 
+    /** The lists opened one from another, the last one on screen; one asked for but not come yet has no rows ([waits]). */
+    var lists by mutableStateOf<List<WatchList>>(emptyList())
+        private set
+    val thumbs = mutableStateMapOf<String, Bitmap>()
+    /** The tapped song or list until it plays: its list and place; [failed]: it did not. */
+    var starting by mutableStateOf<Pair<String, Long>?>(null)
+        private set
+    var failed by mutableStateOf(false)
+        private set
+    /** Counts the songs started from a list that play now. */
+    var started by mutableIntStateOf(0)
+        private set
+    private var start: Job? = null
+    private var asked = HashSet<String>()
+
+    fun waits(l: WatchList) = l.key in asked && l.rows.isEmpty()
+
+    /** The first list, as it was last seen while the phone sends it anew. */
+    fun browse() {
+        lists = lists.take(1).ifEmpty { listOf(WatchList("")) }
+        starting = null; failed = false
+        ask(lists[0].key, 0)
+    }
+
+    /** Another source's first list in the first one's place: its sources stay while it comes. */
+    fun source(s: WatchList.Source) {
+        val top = lists.firstOrNull() ?: return
+        if (s.on) return
+        lists = listOf(WatchList(s.open, sources = top.sources.map { it.copy(on = it.open == s.open) }))
+        ask(s.open, 0)
+    }
+
+    fun into(r: WatchList.Row) { lists = lists + WatchList(r.open, r.title); ask(r.open, 0) }
+    /** False: this was the first one. */
+    fun back(): Boolean { if (lists.size < 2) return false; lists = lists.dropLast(1); failed = false; return true }
+    /** The end of the list is near. */
+    fun more(l: WatchList) { if (l.more && l.key !in asked) ask(l.key, l.rows.size) }
+
+    private fun ask(key: String, have: Int) { asked += key; say(WatchAsk(WatchAsk.BROWSE, have.toLong(), have = key, at = clock())) }
+
+    private fun listed(l: WatchList) {
+        // (the very first question has no name: the phone's answer brings it)
+        asked -= l.key; asked -= ""
+        lists = lists.mapIndexed { i, x ->
+            if (x.key != l.key && !(i == 0 && x.key.isEmpty())) x
+            else if (l.from == 0) l else if (l.from == x.rows.size) l.copy(from = 0, rows = x.rows + l.rows) else x
+        }
+    }
+
+    /** Plays row [i] of [l], or all of it ([WatchAsk.ALL], [WatchAsk.SHUFFLED]). */
+    fun play(l: WatchList, i: Long) {
+        val before = now
+        val was = before.key
+        starting = l.key to i; failed = false
+        say(WatchAsk(WatchAsk.PLAY, i, have = l.key, at = clock()))
+        start?.cancel()
+        start = scope.launch {
+            // (another song on, or the playing one from its beginning again)
+            val on = withTimeoutOrNull(START_MS) { snapshotFlow { now }.first { it.playing && (it.key != was || it !== before && it.positionMs < AGAIN_MS) } }
+            starting = null
+            if (on != null) started++ else failed = true
+        }
+    }
+
     companion object {
+        const val START_MS = 8000L
+        const val AGAIN_MS = 3000L
         /** The phone gives a system switch 4 s before it says no (LocalRoutes.VERIFY_MS); a Connect device may take longer. */
         const val MOVE_MS = 8000L
         /** No word from the phone this long after a question: its Siren is not running. */
