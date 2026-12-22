@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The test app's sleep mode (rest/Dormant.kt), Settings > Debug -->
+<resources>
+    <string name="test_sleep">スリープモード(テストアプリ)</string>
+    <string name="test_sleep_note">オンの間、このテストアプリは使っていないとき何もしません。画面になく再生もしていない状態が3分続くと自動で終了し、アプリを開くかウィジェットのボタンを押すまで起きません。アプリを閉じたままマイSirenデバイスの接続やお気に入りの曲の先の準備を試すときはオフにしてください。</string>
+</resources>

@@ -183,7 +183,7 @@ class Link(private val app: SirenApp) {
         wake()
     }
 
-    private fun wanted(): Boolean = on && paired() && permitted() &&
+    private fun wanted(): Boolean = app.dormant.awake && on && paired() && permitted() &&
         (app.onScreen || app.store.value.playback.playing || remote.on || watchers.isNotEmpty() || handing != null)
 
     /** The app came on screen, something started playing, a setting changed: start if wanted; stop later if not. */
@@ -191,6 +191,16 @@ class Link(private val app: SirenApp) {
         if (wanted()) start()
         main.removeCallbacks(idle)
         main.postDelayed(idle, IDLE_MS)
+    }
+
+    /** A song on its way to or from another device, or a pairing going on. */
+    val busy: Boolean get() = handing != null || pairNet != null
+
+    /** The app goes to sleep (rest/Dormant): off the Wi-Fi now, not a minute later. */
+    fun rest() {
+        main.removeCallbacks(idle)
+        cancelPairing()
+        stop()
     }
 
     private val idle = Runnable { if (!wanted()) stop() else wake() }

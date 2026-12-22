@@ -67,7 +67,7 @@ class NetMusic(
 
     /**
      * Reads the kept scans (songs show at once), then [ready] runs (on the scan thread), then each server not scanned
-     * for a day is scanned again.
+     * for a day, or not to its end, is scanned again.
      */
     fun start(ready: () -> Unit = {}) {
         scanIo.execute {
@@ -80,7 +80,11 @@ class NetMusic(
             cache.tidy()
             check()
             ready()
-            for (s in sources.list()) if (clock() - (indexes[s.id]?.scanned ?: 0L) > DAY_MS) scan(s.id)
+            for (s in sources.list()) {
+                val i = indexes[s.id]
+                // (or the app ended in the middle of reading the tags: the rest of them)
+                if (i == null || clock() - i.scanned > DAY_MS || i.files.any { !it.tagged }) scan(s.id, byUser = false)
+            }
         }
     }
 
@@ -132,31 +136,38 @@ class NetMusic(
         try { fs.list(dir).filter { it.dir && !NetNames.skipDir(it.name) }.map { it.path }.sorted() } finally { runCatching { fs.close() } }
     }
 
-    /** Scans [id] again (its listing, then the tags of the files new or changed). */
-    fun scan(id: String) {
+    private val userScans = java.util.concurrent.atomic.AtomicInteger()
+    /** A scan the user asked for runs or waits its turn (the test app does not go to sleep in it). */
+    val scanningForUser: Boolean get() = userScans.get() > 0
+
+    /** Scans [id] again (its listing, then the tags of the files new or changed); [byUser]: not the app's own daily one. */
+    fun scan(id: String, byUser: Boolean = true) {
         val gen = generation[id] ?: 0
         setStatus(id) { it.copy(scanning = true, error = null) }
-        scanIo.execute {
-            val s = sources.get(id)
-            if (s == null || (generation[id] ?: 0) != gen) { setStatus(id) { it.copy(scanning = false) }; return@execute }
-            val stop = { (generation[id] ?: 0) != gen }
-            try {
-                val fs = fs(s)
-                val sc = NetScanner(fs, s.folders, { e -> tags(fs, e) }, clock)
-                var i = sc.list(indexes[id] ?: NetIndex.load(indexFile(id)), stop)
-                keep(id, i)
-                setStatus(id) { it.copy(found = i.files.size, tagged = i.files.count { f -> f.tagged }) }
-                noArt.clear()
-                i = sc.tag(i, cancel = stop) { part ->
-                    keep(id, part)
-                    setStatus(id) { it.copy(tagged = part.files.count { f -> f.tagged }) }
-                }
-                if (!stop()) { keep(id, i); reach.found(id) }
-                setStatus(id) { it.copy(scanning = false, found = i.files.size, tagged = i.files.count { f -> f.tagged }, scanned = i.scanned) }
-            } catch (e: Throwable) {
-                if (e is IOException && !stop()) failed(s, e)
-                setStatus(id) { it.copy(scanning = false, error = (e as? NetError)?.kind ?: if (stop()) null else NetError.OTHER) }
+        if (byUser) userScans.incrementAndGet()
+        scanIo.execute { try { scanNow(id, gen) } finally { if (byUser) userScans.decrementAndGet() } }
+    }
+
+    private fun scanNow(id: String, gen: Int) {
+        val s = sources.get(id)
+        if (s == null || (generation[id] ?: 0) != gen) { setStatus(id) { it.copy(scanning = false) }; return }
+        val stop = { (generation[id] ?: 0) != gen }
+        try {
+            val fs = fs(s)
+            val sc = NetScanner(fs, s.folders, { e -> tags(fs, e) }, clock)
+            var i = sc.list(indexes[id] ?: NetIndex.load(indexFile(id)), stop)
+            keep(id, i)
+            setStatus(id) { it.copy(found = i.files.size, tagged = i.files.count { f -> f.tagged }) }
+            noArt.clear()
+            i = sc.tag(i, cancel = stop) { part ->
+                keep(id, part)
+                setStatus(id) { it.copy(tagged = part.files.count { f -> f.tagged }) }
             }
+            if (!stop()) { keep(id, i); reach.found(id) }
+            setStatus(id) { it.copy(scanning = false, found = i.files.size, tagged = i.files.count { f -> f.tagged }, scanned = i.scanned) }
+        } catch (e: Throwable) {
+            if (e is IOException && !stop()) failed(s, e)
+            setStatus(id) { it.copy(scanning = false, error = (e as? NetError)?.kind ?: if (stop()) null else NetError.OTHER) }
         }
     }
 

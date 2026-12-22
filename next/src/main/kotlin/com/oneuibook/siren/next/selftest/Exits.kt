@@ -62,7 +62,9 @@ object Exits {
         am.getHistoricalProcessExitReasons(c.packageName, 0, n).map { x ->
             val trace = if (x.reason == ApplicationExitInfo.REASON_ANR)
                 runCatching { x.traceInputStream?.bufferedReader()?.use { r -> r.readText().take(200_000) } }.getOrNull() else null
-            Exit(x.timestamp, x.reason, x.description, x.importance, x.pss, trace)
+            // (the test app's sleep mode ends its process: the exit says so)
+            val asleep = x.processStateSummary?.let { String(it) } == com.oneuibook.siren.next.rest.Dormant.SUMMARY
+            Exit(x.timestamp, x.reason, if (asleep) "went to sleep (test app, not used)" else x.description, x.importance, x.pss, trace)
         }
     }.getOrDefault(emptyList())
 

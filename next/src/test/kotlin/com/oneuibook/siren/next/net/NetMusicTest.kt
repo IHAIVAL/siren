@@ -160,4 +160,33 @@ class NetMusicTest {
         net.playing(lib.songs.first { it.net != null }.net, null)
         assertEquals(0L, net.cache.used())
     }
+
+    /** 3.8.0: the test app does not go to sleep in a scan the user asked for; the app's own daily one holds nothing. */
+    @Test fun aScanTheUserAskedForIsToldApart() {
+        lib.load(); net.save(server, "pw")
+        assertFalse(net.scanningForUser)
+        val jobs = ArrayDeque<Runnable>()
+        val slow = NetMusic(app, prefs, lib, connect = { _, _ -> fs }, tags = { _, _ -> null }, picture = { _, _ -> null },
+            scanIo = Executor { jobs.addLast(it) }, fetch = now, cacheIo = now, reachIo = now, probe = { _, _ -> true })
+        slow.scan(server.id, byUser = false)
+        assertFalse(slow.scanningForUser)
+        slow.scan(server.id)
+        assertTrue(slow.scanningForUser)
+        while (jobs.isNotEmpty()) jobs.removeFirst().run()
+        assertFalse(slow.scanningForUser)
+    }
+
+    /** 3.8.0: the app ended while the tags were read: the next start reads the rest, not a day later. */
+    @Test fun aScanCutShortGoesOnAtTheNextStart() {
+        lib.load(); net.save(server, "pw")
+        val f = File(File(File(app.filesDir, "net"), server.id), "index.json")
+        val i = NetIndex.load(f)
+        NetIndex.save(f, i.copy(files = i.files.map { it.copy(tagged = false, title = "") }))
+        var read = 0
+        val again = NetMusic(app, prefs, lib, connect = { _, _ -> fs }, tags = { _, _ -> read++; NetTags(title = "T") }, picture = { _, _ -> null },
+            scanIo = now, fetch = now, clock = { 50_000_100L }, cacheIo = now, reachIo = now, probe = { _, _ -> true })
+        again.start()
+        assertEquals(2, read)
+        assertTrue(NetIndex.load(f).files.all { it.tagged })
+    }
 }

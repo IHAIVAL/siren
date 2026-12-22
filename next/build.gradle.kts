@@ -38,6 +38,8 @@ android {
         // Self-test relay (relay/, a Cloudflare Worker) that puts testers' reports on GitHub: its address and app key
         // come from CI (next.yml, from the repository's secrets, as debug-apk.yml does for the old app); empty = no relay.
         // The key only keeps casual callers out (anyone can read it from an APK): the relay's limits do the real work.
+        // the test app ("Siren (테스트)", debug and fast): its sleep mode, rest/Dormant.kt; the release build sets it false
+        buildConfigField("boolean", "TEST_APP", "true")
         val relayUrl = ((findProperty("sirenRelayUrl") as String?) ?: "").filter { it.isLetterOrDigit() || it in ":/.-_" }
         val relayKey = ((findProperty("sirenRelayKey") as String?) ?: "").filter { it.isLetterOrDigit() }
         buildConfigField("String", "SELFTEST_RELAY_URL", "\"$relayUrl\"")
@@ -56,6 +58,8 @@ android {
 
     // (lyrics-ui 2.0.0's source, vendored: vendor/lyrics-ui/README.md)
     sourceSets.getByName("main").kotlin.srcDir("vendor/lyrics-ui/src")
+    // (what only the test app has: its sleep mode's alarm receiver; the release manifest is src/main's alone)
+    sourceSets.getByName("debug").manifest.srcFile("src/testapp/AndroidManifest.xml")
 
     signingConfigs {
         if (keystoreProps.getProperty("storeFile") != null) {
@@ -76,6 +80,7 @@ android {
         }
         release {
             isMinifyEnabled = true
+            buildConfigField("boolean", "TEST_APP", "false")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfigs.findByName("release")?.let { signingConfig = it }
             // next-release.yml's emulator smoke builds a second copy with x86_64 added (-PsirenSmokeX86=true); the
@@ -90,10 +95,12 @@ android {
         // (next.yml writes it from the release secrets: one key on every branch, user 12-20), else the debug key.
         create("fast") {
             initWith(getByName("release"))
+            buildConfigField("boolean", "TEST_APP", "true")
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
         }
     }
+    sourceSets.getByName("fast").manifest.srcFile("src/testapp/AndroidManifest.xml")
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

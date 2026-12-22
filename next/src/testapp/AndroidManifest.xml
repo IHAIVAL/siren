@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What only the test app ("Siren (테스트)", the debug and fast builds) has; the release app's manifest is src/main's alone. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- the sleep mode's own alarm (rest/Dormant.kt): a cached app is frozen by the system and its timers stand still,
+             so the look at whether the app is still used comes from the system -->
+        <receiver
+            android:name=".rest.DormantAlarm"
+            android:exported="false" />
+    </application>
+</manifest>

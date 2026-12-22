@@ -378,6 +378,8 @@ internal class WidgetDrawing(val w: WidgetSnapshot, val art: Bitmap?, val line: 
 class WidgetActions : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent?) {
         val what = i?.action ?: return
+        // (the user is here: the test app wakes for its widget's buttons)
+        (c.applicationContext as? SirenApp)?.dormant?.wake("widget")
         // (the card's two end buttons turn the card itself, user 12-13 "위젯에서 가사랑 재생중이 나오는거야": nothing of
         // the player is needed, the face is kept and the card drawn again)
         if (what == NowPlayingWidget.ACTION_LYRICS || what == NowPlayingWidget.ACTION_QUEUE) {

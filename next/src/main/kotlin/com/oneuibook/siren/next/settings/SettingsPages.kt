@@ -188,6 +188,15 @@ private fun Main(m: BrowseModel) {
     Group(stringResource(R.string.debug_group)) {
         val ctx = LocalContext.current
         GroupRow(stringResource(R.string.selftest_title), BIcon.CHECK, com.oneuibook.siren.next.selftest.SelfTest.summaryLine(ctx), { go("selftest") })
+        // (user 12-22 "테스트 앱에 휴면모드 넣어": on as it comes; off to try what runs off screen, e.g. Siren 링크)
+        if (BuildConfig.TEST_APP) {
+            var rest by remember { mutableStateOf(com.oneuibook.siren.next.rest.Dormant.on(ctx)) }
+            Toggle(BIcon.CLOCK, stringResource(R.string.test_sleep), rest) {
+                rest = it
+                (ctx.applicationContext as com.oneuibook.siren.next.SirenApp).dormant.setOn(it)
+                com.oneuibook.siren.next.pregen.Pregen.schedule(ctx)
+            }
+        }
         if (com.oneuibook.siren.next.ci.FrameStats.enabled) {
             val name = stringResource(R.string.frame_report)
             GroupRow(name, BIcon.WAVE, com.oneuibook.siren.next.ci.FrameStats.summaryLine(), {
@@ -230,6 +239,7 @@ private fun Main(m: BrowseModel) {
             }
         }
     }
+    if (BuildConfig.TEST_APP) Caption(stringResource(R.string.test_sleep_note))
 }
 
 /** (b68 K2, 2.0.1 T1) What the lyrics measurement switch [p] turns off, as Settings and the lyrics page name it. */

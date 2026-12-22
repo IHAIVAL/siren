@@ -6,7 +6,6 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.job.JobInfo
 import android.app.job.JobParameters
-import android.app.job.JobScheduler
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
@@ -18,7 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * A notification when a newer Siren is out (user 12-22): once a day a [JobScheduler] job (no library) reads the project's
+ * A notification when a newer Siren is out (user 12-22): once a day a JobScheduler job (no library) reads the project's
  * GitHub releases as [Updater] does, with the app closed too, on a network without a data plan and the battery not low.
  * Each version is told once, by the notification or by the app's own offer, whichever comes first. It follows
  * "자동으로 업데이트 확인" ([Updater.PREF_AUTO]) and has its own switch under it. The app never asks for the notification
@@ -55,7 +54,8 @@ object UpdateNotice {
         // (updated since: the notification for that version, or an older one, is over)
         val told = prefs(ctx).getString(PREF_TOLD, null)
         if (told != null && !Updater.newer(told, BuildConfig.VERSION_NAME)) manager(ctx)?.cancel(NOTIFY_ID)
-        val js = ctx.getSystemService(JobScheduler::class.java) ?: return
+        // (none with the test app's sleep mode on: nothing is planned there)
+        val js = com.oneuibook.siren.next.rest.Dormant.jobs(ctx) ?: return
         if (!enabled(ctx)) { js.cancel(JOB); return }
         // (set up once: scheduling again starts its day over, and an app opened every day would never get to it)
         if (js.getPendingJob(JOB) == null) js.schedule(job(ctx))

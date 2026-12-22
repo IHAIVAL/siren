@@ -760,6 +760,9 @@ object SpotifyOpen : WebCatalog {
         }, 60_000)
     }
 
+    /** The app goes to sleep (rest/Dormant): the page goes now. */
+    fun rest() { onScreen = false; stop() }
+
     private fun stop() {
         val w = web ?: return
         web = null

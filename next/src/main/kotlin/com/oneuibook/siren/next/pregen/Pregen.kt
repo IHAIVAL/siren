@@ -2,7 +2,6 @@ package com.oneuibook.siren.next.pregen
 
 import android.app.job.JobInfo
 import android.app.job.JobParameters
-import android.app.job.JobScheduler
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
@@ -459,7 +458,8 @@ object Pregen {
     /** Settings: the toggles changed (or the app started): the background job is set up, or taken away. */
     fun schedule(c: Context) {
         val ctx = c.applicationContext
-        val js = ctx.getSystemService(JobScheduler::class.java) ?: return
+        // (none with the test app's sleep mode on: nothing is planned there, rest/Dormant)
+        val js = com.oneuibook.siren.next.rest.Dormant.jobs(ctx) ?: return
         if (!enabled(ctx)) { js.cancel(JOB_PERIODIC); js.cancel(JOB_SOON); stop(); return }
         val charging = chargingOnly(ctx)
         val have = runCatching { js.getPendingJob(JOB_PERIODIC) }.getOrNull()
@@ -474,7 +474,7 @@ object Pregen {
 
     /** Settings: "충전 중일 때만" changed: the job is taken away and set up again with it. */
     fun reschedule(c: Context) {
-        c.applicationContext.getSystemService(JobScheduler::class.java)?.cancel(JOB_PERIODIC)
+        com.oneuibook.siren.next.rest.Dormant.jobs(c)?.cancel(JOB_PERIODIC)
         schedule(c)
     }
 
@@ -657,7 +657,7 @@ object Pregen {
 /** The background job that runs [Pregen] (on Wi-Fi, battery not low, while charging unless turned off). */
 class PregenJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
-        if (!Pregen.enabled(this)) return false
+        if (!Pregen.enabled(this) || com.oneuibook.siren.next.rest.Dormant.jobs(this) == null) return false
         // (the first run, cut short by the network: tried again; the periodic one comes again by itself)
         return Pregen.start(this, false) { complete -> jobFinished(params, !complete && params.jobId == Pregen.JOB_SOON) }
     }

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The test app's sleep mode (rest/Dormant.kt), Settings > Debug -->
+<resources>
+    <string name="test_sleep">휴면 모드 (테스트 앱)</string>
+    <string name="test_sleep_note">켜면 이 테스트 앱은 안 쓸 때 아무것도 하지 않아요. 화면에 없고 재생 중이 아닌 채 3분이 지나면 스스로 꺼지고, 앱을 열거나 위젯 버튼을 눌러야 깨어나요. 앱을 닫아 둔 채 내 Siren 기기 연결이나 좋아요한 곡 미리 준비를 시험할 때는 끄세요.</string>
+</resources>

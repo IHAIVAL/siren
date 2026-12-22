@@ -38,6 +38,7 @@ class PlaybackService : MediaSessionService() {
     override fun onTaskRemoved(rootIntent: Intent?) {
         // closing the app from Recents keeps the song playing; nothing playing: go
         if (session?.player?.playWhenReady != true) stopSelf()
+        (application as SirenApp).dormant.closed()
     }
 
     override fun onDestroy() {
