@@ -94,7 +94,7 @@ class WatchShotTest {
     private fun light(c: Int) = (Color.red(c) + Color.green(c) + Color.blue(c)) / 3
 
     @Test fun theCoverIsCentredAndNothingLeavesTheRoundScreen() {
-        for (dp in listOf(192, 225, 240)) {
+        for (dp in listOf(192, 216, 225, 240)) {
             val with = shot(dp, song, made(dp * 2))
             val px = dp * 2
             fun at(x: Float, y: Float) = with.getPixel((x * px).toInt(), (y * px).toInt())
