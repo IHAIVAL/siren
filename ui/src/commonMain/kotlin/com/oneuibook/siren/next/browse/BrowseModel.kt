@@ -289,6 +289,19 @@ class BrowseModel(
     /** What the unified library shows. */
     val shown = UnifiedShown(this)
 
+    /** Copies a service's playlist into a new shared one of the same name and songs (its picture is the first song's, as any's); says how it went. */
+    fun bring(playlist: BrowseItem) {
+        val pls = playlists ?: return
+        menu.say(com.oneuibook.siren.next.R.string.upl_bringing)
+        io.execute {
+            runCatching {
+                val songs = UnifiedLibrary.songsOf(this, playlist)
+                val p = pls.create(playlist.title, null) ?: throw IllegalStateException("not made")
+                pls.addEntries(p.id, songs)
+            }.fold({ menu.say(com.oneuibook.siren.next.R.string.upl_brought, playlist.title) }, { menu.say(com.oneuibook.siren.next.R.string.upl_bring_failed) })
+        }
+    }
+
     var tab by mutableStateOf(Tab.HOME)
     /** Bumped by pull to refresh: the pages load again from Spotify. */
     var refresh by mutableStateOf(0)
