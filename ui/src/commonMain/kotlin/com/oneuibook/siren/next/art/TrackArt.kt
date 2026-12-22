@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.art
 
+import com.oneuibook.siren.next.core.CoreNet
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
@@ -11,8 +12,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.ExecutorService
 
@@ -378,11 +377,7 @@ class TrackArtStore(
         private fun sha1(s: String) = MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
 
         fun download(url: String): ByteArray? = runCatching {
-            val c = URL(url).openConnection() as HttpURLConnection
-            c.instanceFollowRedirects = false
-            c.connectTimeout = 8000
-            c.readTimeout = 15000
-            try { if (c.responseCode == 200) c.inputStream.use { it.readBytes() } else null } finally { c.disconnect() }
+            CoreNet.send("GET", url).let { if (it.code == 200) it.body else null }
         }.getOrNull()
     }
 }

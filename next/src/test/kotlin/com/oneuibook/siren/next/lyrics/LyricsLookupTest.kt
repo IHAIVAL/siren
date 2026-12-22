@@ -181,7 +181,7 @@ class LyricsLookupTest {
 
     @Test fun q2AppleByIsrcEndsTheWaitAtOnce() {
         val net = LyricsHttp { url, _, _ -> if (url == AppleTtml.ttmlUrl("JPR652100061")) javaClass.classLoader!!.getResourceAsStream("apple-ttml/ja-word.ttml")!!.readBytes().toString(Charsets.UTF_8) else null }
-        val pick = SyncPick(listOf(AppleTtml(net), Slow("lrclib", 4000, synced("LRCLIB"))), Executors.newFixedThreadPool(2))
+        val pick = SyncPick(listOf(AppleTtml(net), Slow("lrclib", 4000, synced("LRCLIB"))))
         val t0 = System.currentTimeMillis()
         val r = pick.find(LyricsQuery("Someone", "夜空", "", 225_000, key = "spotify:q2", isrc = "JPR652100061"), false, null, "spotify:q2")!!
         assertEquals(AppleTtml.NAME, r.source)
@@ -191,7 +191,7 @@ class LyricsLookupTest {
 
     @Test fun q2AfterTheFirstFittingAnswerTheOthersGetAGraceOnly() {
         val io = Executors.newFixedThreadPool(3)
-        val pick = SyncPick(listOf(Slow("a", 0, synced("A")), Slow("b", 150, synced("B", word = true)), Slow("c", 3000, synced("C", word = true))), io,
+        val pick = SyncPick(listOf(Slow("a", 0, synced("A")), Slow("b", 150, synced("B", word = true)), Slow("c", 3000, synced("C", word = true))),
             waitMs = 5000, graceMs = 500)
         val t0 = System.currentTimeMillis()
         val r = pick.find(LyricsQuery("Vaundy", "花占い", "", 207_000), false)!!
@@ -201,7 +201,7 @@ class LyricsLookupTest {
     }
 
     @Test fun q2NeverLongerThanTheLimit() {
-        val pick = SyncPick(listOf(Slow("a", 3000, synced("A"))), Executors.newFixedThreadPool(1), waitMs = 300, graceMs = 100)
+        val pick = SyncPick(listOf(Slow("a", 3000, synced("A"))), waitMs = 300, graceMs = 100)
         val t0 = System.currentTimeMillis()
         assertEquals(null, pick.find(LyricsQuery("A", "B", "", 207_000), false))
         assertTrue(System.currentTimeMillis() - t0 < 1500)
@@ -275,19 +275,10 @@ class LyricsLookupTest {
         io.shutdown(); dir.deleteRecursively()
     }
 
-    @Test fun q4AFillSourcesPagesAreFetchedThreeAtATimeAndReadInOrder() {
-        val net = LyricsHttp { url, _, timeout -> assertEquals(4000, timeout); Thread.sleep(300); "body of $url" }
-        val urls = (1..5).map { "https://example.tistory.com/$it" }
-        val t0 = System.currentTimeMillis()
-        val got = Pages.inOrder(net, urls.asSequence()).take(3).toList()
-        val took = System.currentTimeMillis() - t0
-        assertEquals("read in their rank order", urls.take(3), got.map { it.first })
-        assertEquals("body of " + urls[2], got[2].second)
-        assertTrue("three pages in about one page's time: $took ms", took < 800)
-    }
+    // (Q4, a fill source's pages fetched three at a time and read in order: core/siren-lyrics, find/web.rs)
 
     @Test fun q6TheSourceSheetAndTheSelfTestHaveTheTimes() {
-        val pick = SyncPick(listOf(Slow("a", 120, synced("A")), Slow("b", 0, null)), Executors.newFixedThreadPool(2), waitMs = 2000, graceMs = 300)
+        val pick = SyncPick(listOf(Slow("a", 120, synced("A")), Slow("b", 0, null)), waitMs = 2000, graceMs = 300)
         pick.find(LyricsQuery("Vaundy", "花占い", "", 207_000, key = "spotify:q6"), false, null, "spotify:q6")
         val steps = LyricsTrail.of("spotify:q6")!!
         assertTrue(steps.toString(), steps.first { it.source == "a" }.ms >= 100)

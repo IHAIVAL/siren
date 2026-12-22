@@ -186,13 +186,13 @@ class FillTest {
         val http = reader(fetched)
         val web = WebSearch(http) { listOf("https://m.blog.naver.com/someone/1", "https://lyric.tistory.com/12", "https://example.com/yoasobi", "https://other.tistory.com/3") }
         val q = LyricsQuery("YOASOBI", "夜に駆ける", "", 180_000)
-        val r = WebTop(http, Found(web), web).fill(q, synced, true)!!
+        val r = WebTop(http, Found(web)).fill(q, synced, true)!!
         assertEquals("the Tistory post covers every line, the blog above it only some", "https://lyric.tistory.com/12", r.page)
         assertTrue(r.lines.all { !it.trans.isNullOrEmpty() })
         assertTrue("the page above it was read too", "https://m.blog.naver.com/someone/1" in fetched)
         // switched off in Settings: Tistory's pages are not read
         val fetched2 = java.util.Collections.synchronizedList(ArrayList<String>())
-        val noTistory = WebTop(reader(fetched2), Found(web), web).only(setOf("yure", "web")).fill(q, synced, true)!!
+        val noTistory = WebTop(reader(fetched2), Found(web)).only(setOf("yure", "web")).fill(q, synced, true)!!
         assertTrue(fetched2.none { it.contains("tistory") })
         assertEquals("https://m.blog.naver.com/someone/1", noTistory.page)
     }
@@ -287,13 +287,13 @@ class FillTest {
         val q = LyricsQuery("YOASOBI", "夜に駆ける", "", 180_000)
         // not in the song's search: one site search, as the song is Japanese and has no Korean lines yet
         results = listOf("https://lyric.tistory.com/12")
-        val y = YureFill(http, Found(web), web)
+        val y = YureFill(http, Found(web))
         assertNull(y.fill(q, synced, true))
         assertTrue(searches.any { it.startsWith("site:yure.me") })
         // in the song's search: read, no site search
         searches.clear(); fetched.clear()
         results = listOf("https://yure.me/song/yoasobi-yoru-ni-kakeru", "https://lyric.tistory.com/12")
-        val r = YureFill(http, Found(web), web).fill(q, synced, true)!!
+        val r = YureFill(http, Found(web)).fill(q, synced, true)!!
         assertTrue(r.source.startsWith("yure.me"))
         assertEquals("yure.me", LyricsInfo.translationSource(r))
         assertTrue(r.lines.all { !it.trans.isNullOrEmpty() })
@@ -304,7 +304,7 @@ class FillTest {
         assertTrue(fetched.none { it.contains("yure.me") })
         // a song that already has Korean lines: no site search
         searches.clear(); results = emptyList()
-        assertNull(YureFill(http, Found(web), web).fill(q, synced.copy(lines = synced.lines.map { it.copy(trans = "x") }), true))
+        assertNull(YureFill(http, Found(web)).fill(q, synced.copy(lines = synced.lines.map { it.copy(trans = "x") }), true))
         assertTrue(searches.none { it.startsWith("site:yure.me") })
     }
 

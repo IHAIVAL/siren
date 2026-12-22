@@ -93,18 +93,6 @@ class YtmCatalogTest {
         assertEquals("STARSHIP", r.videos[0].artist)
     }
 
-    @Test fun anAlbumWithAPlayButtonIsStillAnAlbum() {
-        val two = JSONObject("""{"title":{"runs":[{"text":"LILAC"}]},"subtitle":{"runs":[{"text":"앨범 • 아이유"}]},
-            "navigationEndpoint":{"browseEndpoint":{"browseId":"MPREb_YSzaOfn5zXc","browseEndpointContextSupportedConfigs":
-            {"browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_ALBUM"}}}},
-            "thumbnailOverlay":{"musicItemThumbnailOverlayRenderer":{"content":{"musicPlayButtonRenderer":
-            {"playNavigationEndpoint":{"watchEndpoint":{"videoId":"v7bnOxV4jAc"}}}}}}}""")
-        val a = YtmParse.twoRowItem(two)!!
-        assertEquals(YtmKind.ALBUM, a.kind)
-        assertEquals("MPREb_YSzaOfn5zXc", a.id)
-        assertFalse(a.playable)
-    }
-
     @Test fun anAlbumPageTakesItsOwnCoverAndGivesItsSongsTheAlbumAndArtist() {
         val http = FakeHttp { HttpResponse(200, fixture("album_detail.json")) }
         val d = YtmCatalog(http, "ko", "KR").detail("MPREb_LILAC", YtmKind.ALBUM)
@@ -140,13 +128,6 @@ class YtmCatalogTest {
         assertEquals("아이유", quick[1].artist)
         // Home was thin: Explore was asked too
         assertTrue(http.calls.any { it.body.optString("browseId") == "FEmusic_explore" })
-    }
-
-    @Test fun shelfTitlesDropTheAccountNameAndSeeAll() {
-        val shelf = JSONObject("""{"header":{"musicCarouselShelfBasicHeaderRenderer":{"strapline":{"runs":[{"text":"Jiho"}]},
-            "title":{"runs":[{"text":"다시 듣기"}]},"moreContentButton":{"buttonRenderer":{"text":{"runs":[{"text":"더보기"}]}}}}}}""")
-        assertEquals("다시 듣기", YtmParse.shelfTitle(shelf))
-        assertEquals("UC1234567890", YtmParse.normalizeArtistId("MPLAUC1234567890"))
     }
 
     @Test fun requestsAreSignedOutSearchAndBrowseOnly() {
@@ -236,40 +217,6 @@ class YtmCatalogTest {
         assertTrue(http.calls.all { it.url.contains("/browse?") })
     }
 
-    /**
-     * User 12-13 on b105 "유튜브 뮤직 검색에 곡은 안나오고 앨범, 아티스트, 플리만 나옴" (signed in or out) and "ytm 수정은
-     * 빗코드 보라고": a row that names its song (playlistItemData, or the play button) is that song even when its title
-     * leads to its album, as BitChord reads it; it was listed as an album. A row that is itself a link stays that
-     * album, with its play button.
-     */
-    @Test fun aRowThatNamesItsSongIsThatSongWhateverItsTitleLeadsTo() {
-        fun col(text: String, nav: String = "") = """{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"$text"$nav}]}}}"""
-        val toAlbum = ""","navigationEndpoint":{"browseEndpoint":{"browseId":"MPREb_BLOODY","browseEndpointContextSupportedConfigs":{"browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_ALBUM"}}}}"""
-        val song = JSONObject("""{"playlistItemData":{"videoId":"uz9NT98_ulk"},"flexColumns":[${col("BLOODY STREAM", toAlbum)},${col("노래 • Coda • 4:22")}]}""")
-        val a = YtmParse.listItem(song)!!
-        assertEquals(YtmKind.SONG, a.kind)
-        assertEquals("uz9NT98_ulk", a.id)
-        assertEquals(262_000L, a.durationMs)
-        // (named by its play button only)
-        val byButton = JSONObject("""{"overlay":{"musicItemThumbnailOverlayRenderer":{"content":{"musicPlayButtonRenderer":{"playNavigationEndpoint":{"watchEndpoint":{"videoId":"uz9NT98_ulk"}}}}}},
-            "flexColumns":[${col("BLOODY STREAM", toAlbum)},${col("노래 • Coda • 4:22")}]}""")
-        assertEquals(YtmKind.SONG, YtmParse.listItem(byButton)!!.kind)
-        // (an album's own row: the row is the link; its play button plays the album and does not make it a song)
-        val album = JSONObject("""{"navigationEndpoint":{"browseEndpoint":{"browseId":"MPREb_BLOODY","browseEndpointContextSupportedConfigs":{"browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_ALBUM"}}}},
-            "overlay":{"musicItemThumbnailOverlayRenderer":{"content":{"musicPlayButtonRenderer":{"playNavigationEndpoint":{"watchEndpoint":{"videoId":"uz9NT98_ulk"}}}}}},
-            "flexColumns":[${col("BLOODY STREAM")},${col("싱글 • Coda • 2013")}]}""")
-        val b = YtmParse.listItem(album)!!
-        assertEquals(YtmKind.ALBUM, b.kind)
-        assertEquals("MPREb_BLOODY", b.id)
-        // (a row that names no song and whose title leads to an album is still that album, as before)
-        val linkOnly = JSONObject("""{"flexColumns":[${col("BLOODY STREAM", toAlbum)},${col("싱글 • Coda")}]}""")
-        assertEquals(YtmKind.ALBUM, YtmParse.listItem(linkOnly)!!.kind)
-        // (the self test's line for a row: where it leads, what it names, what was made of it; no id)
-        val line = YtmParse.rowShape(song)
-        assertEquals("'BLOODY STREAM' / '노래 • Coda • 4:22' row none, title browse ALBUM, item id yes, play none -> SONG", line)
-        assertTrue(YtmParse.rowShape(album), YtmParse.rowShape(album).contains("row browse ALBUM, title none, item id no, play watch -> ALBUM"))
-    }
-
     /** The self test's search probe: both answers' shapes and rows, whether an account is behind it, never its headers. */
     @Test fun theSearchProbeTellsTheRowsAsTheyCame() {
         val text = YtmCatalog(searchHttp(), "ko", "KR", auth = { mapOf("Cookie" to "SECRETCOOKIE", "Authorization" to "SAPISIDHASH secret") }).probe("IVE")
@@ -290,22 +237,5 @@ class YtmCatalogTest {
         assertTrue(cat.lastSearch, cat.lastSearch.endsWith("signed out"))
         assertFalse(cat.lastSearch.contains("secret"))
         assertTrue(YtmCatalog(searchHttp(), "ko", "KR", auth = { mapOf("Cookie" to "c") }).also { it.search("IVE") }.lastSearch.endsWith("signed in"))
-    }
-
-    @Test fun videosStandInWhenThereAreNoSongs() {
-        val b = YtmParse.SearchBuilder()
-        b.add(YtmItem(YtmKind.SONG, "MVVID123456", "LOVE DIVE MV"), asVideo = true)
-        val r = b.build()
-        assertEquals(listOf("MVVID123456"), r.songs.map { it.id })
-        assertTrue(r.videos.isEmpty())
-    }
-
-    @Test fun lengthsAndSubtitles() {
-        assertEquals(177_000L, YtmParse.duration("IVE • 2:57"))
-        assertEquals(3_723_000L, YtmParse.duration("1:02:03"))
-        assertEquals(0L, YtmParse.duration("IVE"))
-        assertEquals("IVE", YtmParse.subtitleArtist("Song • IVE • I've IVE • 2:57"))
-        assertEquals("STARSHIP", YtmParse.subtitleArtist("동영상 • STARSHIP • 조회수 3.1억회 • 2:59"))
-        assertEquals("", YtmParse.subtitleArtist(""))
     }
 }

@@ -1,7 +1,6 @@
 package com.oneuibook.siren.next.lyrics
 
 import com.oneuibook.siren.next.settings.LyricsPrefs
-import com.oneuibook.siren.next.ytm.YtmLyrics
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,7 +11,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.util.Collections
-import java.util.concurrent.Executors
 
 /**
  * 12-12 (user "프리즘도 재탐구 · 신기능도", item 1): upstream Prism's lyrics sources — LyricsPlus, BetterLyrics, Portato,
@@ -47,7 +45,7 @@ class MoreSyncTest {
         val asked = Collections.synchronizedList(ArrayList<String>())
         val good = MoreSync.LP_MIRRORS[2]
         val http = LyricsHttp { url, _, _ -> asked += url; if (java.net.URI(url).host == good) lpBody else null }
-        val r = LyricsPlus(http, pool = Executors.newCachedThreadPool()).lookup(q, false)!!
+        val r = LyricsPlus(http).lookup(q, false)!!
         assertEquals("LyricsPlus", r.source)
         assertEquals("the server matched by the asked length", 214_000L, r.srcDurationMs)
         assertEquals(good, LyricsPlus.lastGood)
@@ -128,22 +126,8 @@ class MoreSyncTest {
         assertNull("a bad video id is not asked", YtmLyricsSource { "x" }.lookup(q.copy(key = "ytm:bad"), false))
     }
 
-    @Test fun youTubeMusicTabAndItsLines() {
-        val next = JSONObject("""{"contents":{"singleColumnMusicWatchNextResultsRenderer":{"tabbedRenderer":{"watchNextTabbedResultsRenderer":{"tabs":[
-            {"tabRenderer":{"title":"Up next"}},
-            {"tabRenderer":{"title":"Lyrics","endpoint":{"browseEndpoint":{"browseId":"MPLYt_abc","params":"p1"}}}}]}}}}}""")
-        assertEquals("MPLYt_abc" to "p1", YtmLyrics.tab(next))
-        assertNull(YtmLyrics.tab(JSONObject("""{"contents":{}}""")))
-        val timed = JSONObject("""{"contents":{"x":{"timedLyricsData":[
-            {"lyricLine":"Hi","cueRange":{"startTimeMilliseconds":"61230"}},{"lyricLine":"","cueRange":{"startTimeMilliseconds":"62000"}}]}}}""")
-        assertEquals("[01:01.23]Hi\n", YtmLyrics.text(timed))
-        val plain = JSONObject("""{"contents":{"musicDescriptionShelfRenderer":{"description":{"runs":[{"text":"Hi\n"},{"text":"There"}]}}}}""")
-        assertEquals("Hi\nThere", YtmLyrics.text(plain))
-        assertNull(YtmLyrics.text(JSONObject("{}")))
-    }
-
     @Test fun builtInOrderAndWordSyncBackupsRankOverLineSync() {
-        val ids = SyncPick.default(LyricsHttp { _, _, _ -> null }, Executors.newSingleThreadExecutor()).providers.map { it.id }
+        val ids = SyncPick.default(LyricsHttp { _, _, _ -> null }).providers.map { it.id }
         assertEquals("the lookup asks in the settings' built-in order", LyricsPrefs.SYNC, ids)
         assertEquals(listOf("apple_ttml", "lyricsplus", "betterlyrics", "portato", "unison", "ytm_lyrics", "netease", "lrclib", "qq", "kugou"), ids)
         val word = LyricsPlus.parse(lpBody)!!.copy(srcDurationMs = 214_000)

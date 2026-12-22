@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.browse
 
+import com.oneuibook.siren.next.core.CoreNet
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Handler
@@ -25,8 +26,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
@@ -130,26 +129,8 @@ object Images {
     const val MAX_BYTES = 12 * 1024 * 1024
 
     private fun download(url: String): ByteArray? = runCatching {
-        val c = URL(url).openConnection() as HttpURLConnection
-        c.instanceFollowRedirects = false
-        c.connectTimeout = 8000
-        c.readTimeout = 15000
-        try {
-            if (c.responseCode != 200 || c.contentLengthLong > MAX_BYTES) null else c.inputStream.use { capped(it) }
-        } finally { c.disconnect() }
+        CoreNet.send("GET", url, most = MAX_BYTES).let { if (it.code == 200) it.body else null }
     }.getOrNull()
-
-    /** [input] read whole, or null once it passes [max] bytes (a server that sends no length or a wrong one). */
-    fun capped(input: java.io.InputStream, max: Int = MAX_BYTES): ByteArray? {
-        val out = java.io.ByteArrayOutputStream()
-        val buf = ByteArray(16 * 1024)
-        while (true) {
-            val n = input.read(buf)
-            if (n < 0) return out.toByteArray()
-            if (out.size() + n > max) return null
-            out.write(buf, 0, n)
-        }
-    }
 }
 
 /**

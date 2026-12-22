@@ -1,0 +1,15 @@
+{
+"format": 1,
+"area": "lyrics",
+"topic": "genius-korean",
+"kotlin": "Genius.parseKoreanTranslation",
+"cases": [
+{"name": "among others", "in": {"body": "{\"response\": {\"song\": {\"translation_songs\": [{\"language\": \"en\", \"url\": \"https://genius.com/e\"}, {\"language\": \"KO\", \"url\": \"https://genius.com/k\"}]}}}"},
+ "out": "https://genius.com/k"},
+{"name": "by its path", "in": {"body": "{\"response\": {\"song\": {\"translation_songs\": [{\"language\": \"ko\", \"url\": \"\", \"path\": \"/k\"}]}}}"},
+ "out": "https://genius.com/k"},
+{"name": "elsewhere", "in": {"body": "{\"response\": {\"song\": {\"translation_songs\": [{\"language\": \"ko\", \"url\": \"https://e.example/k\"}]}}}"},
+ "out": null},
+{"name": "none", "in": {"body": "{\"response\": {\"song\": {\"translation_songs\": []}}}"}, "out": null}
+]
+}

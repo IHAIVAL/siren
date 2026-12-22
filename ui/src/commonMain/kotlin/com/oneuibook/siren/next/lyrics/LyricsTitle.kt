@@ -61,32 +61,10 @@ object LyricsTitle {
     fun resolve(trackId: String, title: String, artist: String, durationMs: Long, log: StringBuilder? = null): String? {
         if (trackId.isEmpty()) return null
         cached(trackId)?.let { return it.ifEmpty { null } }
-        val clean = LyricsText.cleanTitle(title)
-        if (!isLatinOnly(clean)) return null
         val l = lookup ?: return null
-        val a = LyricsText.primaryArtist(artist)
-        var found: String? = null
-        var src = ""
-        try {
-            if (l.genius != null && l.geniusOn()) {
-                found = originalTitleIn(a, clean, l.genius.search("$a $clean"))
-                if (found != null) src = "Genius"
-            }
-            if (found == null && l.netease != null) {
-                found = pick(clean, a, durationMs, l.netease.candidates("$a $clean"))
-                if (found != null) src = "NetEase"
-            }
-            if (found == null && l.qq != null) {
-                found = pick(clean, a, durationMs, l.qq.candidates("$a $clean"))
-                if (found != null) src = "QQ Music"
-            }
-        } catch (e: Exception) {
-            log?.append("title lookup: no answer (" + e.message + ")\n")
-            return null   // not remembered: no answer is not "none"
-        }
-        open().put(trackId.wire(), found?.wire(), src, now())
-        log?.append("title: " + clean + " → " + (found ?: "not found") + (if (found != null) " ($src)" else "") + "\n")
-        return found
+        val got = open().resolve(LyricsQuery(artist, title, "", durationMs, trackId).wire(), now(), l.genius?.takeIf { l.geniusOn() }?.core, l.netease?.core(), l.qq?.core())
+        log?.append(got.log)
+        return got.title
     }
 
     /** [resolve] for a lookup's query ([LyricsQuery.key] is the song). */

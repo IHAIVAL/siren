@@ -2,7 +2,7 @@
 # later, the PC use.
 [workspace]
 resolver = "3"
-members = ["siren-audio", "siren-ffi", "siren-golden", "siren-link", "siren-lyrics", "siren-match", "siren-play", "siren-store", "siren-sync", "siren-text"]
+members = ["siren-audio", "siren-ffi", "siren-golden", "siren-link", "siren-lyrics", "siren-match", "siren-net", "siren-play", "siren-sources", "siren-store", "siren-sync", "siren-text"]
 
 [workspace.package]
 # the core's own version, shown in Settings > About and in the self test; not next/VERSION
@@ -17,7 +17,9 @@ siren-golden = { path = "siren-golden" }
 siren-link = { path = "siren-link" }
 siren-lyrics = { path = "siren-lyrics" }
 siren-match = { path = "siren-match" }
+siren-net = { path = "siren-net" }
 siren-play = { path = "siren-play" }
+siren-sources = { path = "siren-sources" }
 siren-store = { path = "siren-store" }
 siren-sync = { path = "siren-sync" }
 siren-text = { path = "siren-text" }
@@ -34,6 +36,10 @@ symphonia-adapter-libopus = "0.3.0"
 rubato = { version = "5.1.1", default-features = false, features = ["fft_resampler"] }
 # (Siren 링크: the box around every message, the pairing's key agreement)
 ring = "0.17.14"
+# (the network: https only, with ring and not aws-lc-rs, so the app carries one crypto library)
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider", "gzip"] }
+rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
+tokio = { version = "1.55.0", default-features = false, features = ["net", "rt-multi-thread", "time"] }
 # (tests only: golden/ read as it is)
 serde_json = "1.0.157"
 

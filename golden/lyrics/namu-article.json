@@ -1,0 +1,26 @@
+{
+"format": 1,
+"area": "lyrics",
+"topic": "namu-article",
+"kotlin": "Namuwiki.isSongArticle, namesArtist",
+"cases": [
+{"name": "the song by the artist", "in": {"html": "<html><head><title>いばら(Ado) - 나무위키</title></head><body><p>Ado가 발매한 곡. 작사</p></body></html>", "artist": "Ado", "title": "いばら", "clean": "いばら"},
+ "out": {"song": true, "songByText": true, "names": true}},
+{"name": "a song in general", "in": {"html": "<html><head><title>밤(노래) - 나무위키</title></head><body><p>아이브의 노래. 작곡</p></body></html>", "artist": "IVE (아이브)", "title": "밤", "clean": "밤"},
+ "out": {"song": true, "songByText": true, "names": true}},
+{"name": "another singer's", "in": {"html": "<html><head><title>밤(잔나비) - 나무위키</title></head><body><p>작곡</p></body></html>", "artist": "Ado", "title": "밤", "clean": "밤"},
+ "out": {"song": false, "songByText": true, "names": false}},
+{"name": "the artist spelled another way", "in": {"html": "<html><head><title>back shot - 나무위키</title></head><body><p>오토다 마사노리의 곡, 발매</p></body></html>", "artist": "音田 雅則", "title": "back shot", "clean": "back shot"},
+ "out": {"song": false, "songByText": true, "names": false}},
+{"name": "the artist without the space", "in": {"html": "<html><head><title>back shot - 나무위키</title></head><body><p>音田雅則의 곡, 발매</p></body></html>", "artist": "音田 雅則", "title": "back shot", "clean": "back shot"},
+ "out": {"song": true, "songByText": true, "names": true}},
+{"name": "a romaji artist in Hangul", "in": {"html": "<html><head><title>Stellar - 나무위키</title></head><body><p>호시마치 스이세이의 곡, 수록</p></body></html>", "artist": "Hoshimachi Suisei", "title": "Stellar", "clean": "Stellar"},
+ "out": {"song": true, "songByText": true, "names": true}},
+{"name": "a longer name", "in": {"html": "<html><head><title>Supernovas - 나무위키</title></head><body><p>에스파 작사 aespa</p></body></html>", "artist": "aespa", "title": "Supernova", "clean": "Supernova"},
+ "out": {"song": true, "songByText": true, "names": true}},
+{"name": "not about a song", "in": {"html": "<html><head><title>밤 - 나무위키</title></head><body><p>해가 진 뒤. Ado</p></body></html>", "artist": "Ado", "title": "밤", "clean": "밤"},
+ "out": {"song": false, "songByText": false, "names": true}},
+{"name": "no title", "in": {"html": "<p>작사 Ado</p>", "artist": "Ado", "title": "밤", "clean": "밤"},
+ "out": {"song": false, "songByText": false, "names": true}}
+]
+}

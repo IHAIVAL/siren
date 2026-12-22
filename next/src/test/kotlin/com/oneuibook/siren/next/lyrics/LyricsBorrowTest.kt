@@ -11,7 +11,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import java.util.concurrent.Executors
 
 /**
  * P4 4.3 (old LyricsBorrowTest, all its cases): synced lyrics of another version of a song shown timed for this
@@ -143,12 +142,12 @@ class LyricsBorrowTest {
             "syncedLyrics":"[00:01.00]First line of the song\n[00:05.00]Second line of the song"}"""
         val body = "[" + item("Made Up Song (Live)", 295) + "," + item("Made Up Song", 200) + "]"
         val http = LyricsHttp { url, _, _ -> if (url.contains("lrclib.net/api/search?track_name=")) body else null }
-        val loose = Loose(listOf(Lrclib(http)), Executors.newFixedThreadPool(2))
+        val loose = Loose(listOf(Lrclib(http)))
         val q = LyricsQuery("Some Band", "Made Up Song - Live at the Hall", "", 300_000)
         val r = loose.find(q, wantKo = false)!!
         assertEquals("the studio version, though the other live one is closer in length", 200_000L, r.srcDurationMs)
         assertTrue(r.loose)
-        assertNull("off", Loose(listOf(Lrclib(http)), Executors.newSingleThreadExecutor(), enabled = { false }).find(q, false))
+        assertNull("off", Loose(listOf(Lrclib(http)), enabled = { false }).find(q, false))
         assertNull("never for karaoke", loose.find(q.copy(title = "Made Up Song (Karaoke)"), false))
         assertEquals("Made Up Song", Loose.baseTitle("Made Up Song [Live] ~2026 ver.~ - Remastered"))
     }

@@ -6,7 +6,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.net.URLEncoder
-import java.util.concurrent.Executors
 
 /**
  * A networked probe, skipped unless SIREN_LIVE=1 (CI's namu-probe workflow only): the real Namuwiki article and LRCLIB
@@ -84,7 +83,7 @@ class NamuLiveProbe {
         out("lrclib search: ${a.length()} results, duration ${durMs}ms")
         for (i in 0 until a.length()) { val o = a.getJSONObject(i); out("  lrclib #$i ${o.optDouble("duration")}s synced=${o.optString("syncedLyrics").isNotEmpty()} track=${mask(o.optString("trackName"))} album=${mask(o.optString("albumName"))} lines=${o.optString("syncedLyrics").lines().size}") }
         val q = LyricsQuery(artist, title, album, durMs, "probe:$title")
-        val pick = SyncPick.default(http, Executors.newFixedThreadPool(4))
+        val pick = SyncPick.default(http)
         val namu = Namuwiki(http, null)
         val log = StringBuilder()
         val m = namu.document(doc, artist, log)

@@ -1,0 +1,26 @@
+{
+"format": 1,
+"area": "lyrics",
+"topic": "namu-doc",
+"kotlin": "Namuwiki.docOf, articleUrl, docFits",
+"cases": [
+{"name": "the song", "in": {"url": "https://namu.wiki/w/%EB%B0%A4%28%EB%85%B8%EB%9E%98%29?from=x#s-2", "title": "밤"},
+ "out": {"doc": "밤(노래)", "url": "https://namu.wiki/w/%EB%B0%A4%28%EB%85%B8%EB%9E%98%29", "fits": true}},
+{"name": "a plus sign", "in": {"url": "https://namu.wiki/w/A+B%20C", "title": "A+B C"},
+ "out": {"doc": "A+B C", "url": "https://namu.wiki/w/A%2BB%20C", "fits": true}},
+{"name": "under another article", "in": {"url": "https://namu.wiki/w/%EC%95%A0%EB%8B%88/%EC%9D%8C%EC%95%85", "title": "밤"},
+ "out": {"doc": "애니/음악", "url": "https://namu.wiki/w/%EC%95%A0%EB%8B%88%2F%EC%9D%8C%EC%95%85", "fits": false}},
+{"name": "the song under the artist", "in": {"url": "https://namu.wiki/w/Ado/%E3%81%84%E3%81%B0%E3%82%89", "title": "いばら"},
+ "out": {"doc": "Ado/いばら", "url": "https://namu.wiki/w/Ado%2F%E3%81%84%E3%81%B0%E3%82%89", "fits": true}},
+{"name": "a romaji title, a Korean article", "in": {"url": "https://namu.wiki/w/%EC%9D%B4%EB%B0%94%EB%9D%BC", "title": "Ibara"},
+ "out": {"doc": "이바라", "url": "https://namu.wiki/w/%EC%9D%B4%EB%B0%94%EB%9D%BC", "fits": true}},
+{"name": "an English title, a Korean article", "in": {"url": "https://namu.wiki/w/%EC%84%A0%EB%AC%BC", "title": "Thanks"},
+ "out": {"doc": "선물", "url": "https://namu.wiki/w/%EC%84%A0%EB%AC%BC", "fits": false}},
+{"name": "a longer name", "in": {"url": "https://namu.wiki/w/Supernovas", "title": "Supernova"},
+ "out": {"doc": "Supernovas", "url": "https://namu.wiki/w/Supernovas", "fits": true}},
+{"name": "bad escapes", "in": {"url": "https://namu.wiki/w/%E3%81", "title": "밤"},
+ "out": {"doc": "�", "url": "https://namu.wiki/w/%EF%BF%BD", "fits": false}},
+{"name": "no article", "in": {"url": "https://namu.wiki/w/", "title": "밤"}, "out": {"doc": null, "url": null, "fits": null}},
+{"name": "another site", "in": {"url": "https://a.example/w/x", "title": "x"}, "out": {"doc": null, "url": null, "fits": null}}
+]
+}

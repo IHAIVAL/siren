@@ -180,7 +180,7 @@ class YtmFeedTest {
 
     @Test fun aKeptFeedReadsBackTheSame() {
         val f = YtmFeedParse.feed(json("feed_home_signedin.json")).copy(groups = YtmFeedParse.feed(json("feed_moods.json")).groups)
-        assertEquals(f, YtmFeedParse.fromJson(JSONObject(YtmFeedParse.toJson(f).toString())))
+        assertEquals(f, YtmFeedParse.saved(YtmFeedParse.written(f)))
     }
 
     @Test fun aFeedPageRouteCarriesItsLink() {
@@ -189,6 +189,6 @@ class YtmFeedTest {
         assertTrue(k.startsWith(YtmHome.KIND))
         assertEquals(l, YtmHome.linkOf(k, "집중"))
         assertEquals(YtmLink("전체", YtmFeeds.HOME, ""), YtmHome.linkOf(YtmHome.KIND + YtmFeeds.HOME + "|", "전체"))
-        assertNull(YtmFeedParse.chips(null).firstOrNull())
+        assertNull(YtmFeedParse.feed(JSONObject("""{"sectionListRenderer":{}}""")).chips.firstOrNull())
     }
 }

@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.lyrics
 
+import com.oneuibook.siren.next.core.CoreNet
 import android.content.Context
 import android.content.SharedPreferences
 import android.icu.util.ULocale
@@ -14,7 +15,6 @@ import android.view.translation.Translator
 import com.oneuibook.siren.next.SecureVault
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.util.Locale
@@ -426,20 +426,9 @@ object MachineTranslate {
 
     private fun post(url: String, type: String, body: String, vararg headers: Pair<String, String>, connectMs: Int = 6000, readMs: Int = 15000): String {
         require(allowed(url))
-        val h = URL(url).openConnection() as HttpURLConnection
-        h.instanceFollowRedirects = false
-        h.connectTimeout = connectMs
-        h.readTimeout = readMs
-        h.doOutput = true
-        h.requestMethod = "POST"
-        h.setRequestProperty("Content-Type", type)
-        h.setRequestProperty("User-Agent", "SirenNext (Android)")
-        for ((k, v) in headers) h.setRequestProperty(k, v)
-        try {
-            h.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-            val code = h.responseCode
-            if (code != 200) throw java.io.IOException("HTTP $code")
-            return h.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
-        } finally { h.disconnect() }
+        val a = CoreNet.send("POST", url, mapOf("Content-Type" to type, "User-Agent" to "SirenNext (Android)") + headers, body.toByteArray(Charsets.UTF_8),
+            hosts = HOSTS.toList(), connectMs = connectMs, readMs = readMs)
+        if (a.code != 200) throw java.io.IOException("HTTP ${a.code}")
+        return a.body.toString(Charsets.UTF_8)
     }
 }

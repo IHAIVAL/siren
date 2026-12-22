@@ -10,7 +10,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import java.util.concurrent.Executors
 
 /**
  * 0.0.17 T1–T9: Apple Music's TTML read and ranked, the hosts allowed, the ISRC and search paths (fixtures in
@@ -198,7 +197,7 @@ class AppleTtmlTest {
         val net = Net(mapOf(ttml to res("ja-word.ttml"))).let { n ->
             LyricsHttp { url, h, t -> if (url.startsWith("https://lrclib.net/api/get-cached")) lrclib else n.get(url, h, t) }
         }
-        val pick = SyncPick(listOf(AppleTtml(net), Lrclib(net)), Executors.newFixedThreadPool(2))
+        val pick = SyncPick(listOf(AppleTtml(net), Lrclib(net)))
         val r = pick.find(LyricsQuery("Someone", "夜空", "", 225_000, key = "spotify:t4", isrc = "JPR652100061"), false, null, "spotify:t4")!!
         assertEquals(AppleTtml.NAME, r.source)
     }
@@ -209,14 +208,14 @@ class AppleTtmlTest {
         val net = Net(mapOf(ttml to res("ja-word.ttml"))).let { n ->
             LyricsHttp { url, h, t -> if (url.startsWith("https://lrclib.net/api/get-cached")) lrclib else n.get(url, h, t) }
         }
-        val pick = SyncPick(listOf(AppleTtml(net), Lrclib(net)), Executors.newFixedThreadPool(2))
+        val pick = SyncPick(listOf(AppleTtml(net), Lrclib(net)))
         // (the TTML is for a 3:45 recording, the track is 3:00)
         val r = pick.find(LyricsQuery("Someone", "夜空", "", 180_000, key = "spotify:t4b", isrc = "JPR652100061"), false, null, "spotify:t4b")!!
         assertEquals("LRCLIB", r.source)
     }
 
     @Test fun builtInOrderPutsItFirst() {
-        assertEquals(AppleTtml.ID, SyncPick.default(LyricsHttp { _, _, _ -> null }, Executors.newSingleThreadExecutor()).providers.first().id)
+        assertEquals(AppleTtml.ID, SyncPick.default(LyricsHttp { _, _, _ -> null }).providers.first().id)
     }
 
     // ---------------------------------------------------------------- 2.0.0 b68 item 8 (花占い: no ISRC at hand)

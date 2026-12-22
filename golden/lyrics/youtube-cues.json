@@ -1,0 +1,18 @@
+{
+"format": 1,
+"area": "lyrics",
+"topic": "youtube-cues",
+"kotlin": "YouTube.parseJson3, parseXml",
+"cases": [
+{"name": "json3", "in": {"body": "{\"events\": [{\"tStartMs\": 0, \"dDurationMs\": 1000, \"segs\": [{\"utf8\": \"[音楽]\"}]}, {\"tStartMs\": 1200, \"dDurationMs\": 3000, \"segs\": [{\"utf8\": \"夜の\"}, {\"utf8\": \"街を\\n歩いてく\"}]}, {\"tStartMs\": 5000, \"dDurationMs\": 900, \"segs\": [{\"utf8\": \"♪ ひとつ ♪\"}]}, {\"tStartMs\": 6000, \"dDurationMs\": 1, \"segs\": [{\"utf8\": \"\\n\"}]}]}"},
+ "out": {"json3": [{"startMs": 1200, "durMs": 3000, "text": "夜の街を 歩いてく"}, {"startMs": 5000, "durMs": 900, "text": "ひとつ"}], "xml": []}},
+{"name": "json3 without a duration", "in": {"body": "{\"events\":[{\"tStartMs\":100},{\"tStartMs\":\"200\",\"segs\":[{\"utf8\":\"밤\"},{}]}]}"},
+ "out": {"json3": [{"startMs": 200, "text": "밤"}], "xml": []}},
+{"name": "text, in seconds", "in": {"body": "<?xml version=\"1.0\"?><transcript><text start=\"1.25\" dur=\"3.4\">Don&amp;#39;t &amp;quot;go&amp;quot;</text><text start=\"5\">밤\n거리</text><text dur=\"1\">no start</text></transcript>"},
+ "out": {"json3": [], "xml": [{"startMs": 1250, "durMs": 3400, "text": "Don't \"go\""}, {"startMs": 5000, "text": "밤 거리"}]}},
+{"name": "srv3, in ms", "in": {"body": "<timedtext format=\"3\"><body><p t=\"1200\" d=\"3400\" wp=\"1\"><s>夜の</s><s t=\"400\">街</s></p><p t=\"5000\">(拍手)</p><p t=\"6000\" d=\"10\">【 】</p></body></timedtext>"},
+ "out": {"json3": [], "xml": [{"startMs": 1200, "durMs": 3400, "text": "夜の街"}]}},
+{"name": "neither", "in": {"body": "error"}, "out": {"json3": [], "xml": []}},
+{"name": "cut off", "in": {"body": "{\"events\":["}, "out": {"json3": [], "xml": []}}
+]
+}
