@@ -29,14 +29,18 @@ if (!(Test-Path $defender)) { Say "FAIL no Defender here"; Done 2 }
 Say "Defender $($s.AMProductVersion), engine $($s.AMEngineVersion), signatures $($s.AntivirusSignatureVersion) of $($s.AntivirusSignatureLastUpdated.ToString('u')); real time $($s.RealTimeProtectionEnabled), $($s.AMRunningMode)"
 Say ("cloud: " + ((& $defender -ValidateMapsConnection | Out-String).Trim() -replace '\s+', ' '))
 
+# (as a browser marks what it downloaded; the packager leaves the program itself read-only)
+foreach ($f in $Path | ForEach-Object { Get-ChildItem $_ -Recurse -File } | Where-Object Extension -in ".exe", ".dll", ".jar", ".zip") {
+    $f.IsReadOnly = $false
+    Set-Content -LiteralPath $f.FullName -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3"
+}
+
 $found = $false
 foreach ($level in "Default", "High") {
     Set-MpPreference -CloudBlockLevel $level
     Start-Sleep 3
     foreach ($one in $Path) {
         $one = (Resolve-Path $one).Path
-        # (as a browser marks what it downloaded)
-        Get-ChildItem $one -Recurse -File -Include *.exe, *.dll, *.jar, *.zip | ForEach-Object { Set-Content -Path $_.FullName -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3" }
         $said = (& $defender -Scan -ScanType 3 -File $one -DisableRemediation | Out-String)
         $code = $LASTEXITCODE
         Say "$level, $([IO.Path]::GetFileName($one)): $(if ($code -eq 0) { 'nothing found' } else { "ended with $code" })"
