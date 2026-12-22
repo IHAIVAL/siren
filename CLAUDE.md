@@ -1,6 +1,6 @@
 # Siren — Claude Code 작업 규칙
 
-폴드·태블릿용 음악 앱 Siren입니다. 앱 모듈은 `next/`(Kotlin + Compose)이고, 화면이 아닌 부분은 단계마다 `core/`(Rust)로 옮기는 중입니다(`docs/RUST_PC_PLAN.md`).
+폴드·태블릿용 음악 앱 Siren입니다. 앱 모듈은 `next/`(Kotlin + Compose), 워치 앱은 `wear/`(폰 앱의 동반 앱, `docs/WATCH_PLAN.md`)이고, 화면이 아닌 부분은 단계마다 `core/`(Rust)로 옮기는 중입니다(`docs/RUST_PC_PLAN.md`).
 처음에는 Prism(MIT, `Bundelldebug/prism-music-android` 커밋 `2cde1c7`, 태그 `fork-base`)을 포크해 시작했고, 그 옛 앱(`app/`)은 2.8.7 뒤에 지웠습니다. 2026-12-21 포크 네트워크에서 분리해 지금은 독립 저장소입니다(Prism MIT 고지는 `LICENSE`·README에 유지).
 설계는 `docs/APP_REWRITE.md`, 버전은 `docs/VERSIONING.md`, 진행 상황과 결정은 `docs/PROGRESS.md`에 있습니다. 작업 전에 읽습니다.
 
@@ -42,7 +42,7 @@
 ## 코드
 
 - 새 Kotlin 파일은 패키지 `com.oneuibook.siren.next` 아래에 둡니다.
-- 앱에 들어가는 라이브러리는 Kotlin 표준 라이브러리 외에는 추가 전에 이유를 알리고 승인받습니다. 승인된 것: Siren Next의 InnerTubeX(GPL-3.0)와 Ktor(사용자 카드 2026-12-13), 음악 서버 SMB용 smbj 0.15.0과 딸린 것(Bouncy Castle bcprov, mbassador, asn-one, slf4j-api; 사용자 카드 2026-12-21 23:55 KST "smbj 추가 승인"), Rust 코어의 UniFFI·JNA·tokio·serde·serde_json(사용자 카드 2026-12-22 08:27 KST, 아직 직접 쓰는 것은 UniFFI와 JNA뿐). 테스트 전용(`testImplementation`)은 JUnit 4, Robolectric.
+- 앱에 들어가는 라이브러리는 Kotlin 표준 라이브러리 외에는 추가 전에 이유를 알리고 승인받습니다. 승인된 것: Siren Next의 InnerTubeX(GPL-3.0)와 Ktor(사용자 카드 2026-12-13), 음악 서버 SMB용 smbj 0.15.0과 딸린 것(Bouncy Castle bcprov, mbassador, asn-one, slf4j-api; 사용자 카드 2026-12-21 23:55 KST "smbj 추가 승인"), Rust 코어의 UniFFI·JNA·tokio·serde·serde_json(사용자 카드 2026-12-22 08:27 KST, 아직 직접 쓰는 것은 UniFFI와 JNA뿐). 워치 연결용 play-services-wearable 20.0.1(사용자 카드 2026-12-22 22:41 KST "Google 것 넣기". 소스 비공개라 정식 배포 전에 다시 물음). 테스트 전용(`testImplementation`)은 JUnit 4, Robolectric.
 - UI는 Jetpack Compose이고, Material 라이브러리는 쓰지 않습니다.
 - 문자열은 영어(`values`), 한국어(`values-ko`), 일본어(`values-ja`) 세 파일에 모두 넣습니다.
 
@@ -78,6 +78,7 @@
 
 ```
 .\gradlew.bat :next:assembleDebug        # 테스트용 APK "Siren (테스트)" (정식 앱과 같이 설치됨). Rust 코어까지 같이 빌드
+.\gradlew.bat :wear:assembleDebug        # 워치 앱(폰의 디버그 빌드와 같은 키로 서명돼야 서로 통함)
 .\gradlew.bat :next:testDebugUnitTest    # 단위 + 동작(Robolectric) 테스트
 adb install -r next\build\outputs\apk\debug\next-debug.apk
 ```
