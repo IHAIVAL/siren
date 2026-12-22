@@ -289,7 +289,10 @@ fun Plateau(
         val qualityNameItem = rows[Part.QUALITY_NAME]
         val qualityOnArtist = qualityNameItem.alpha > 0.01f
         val artistShown = if (!qualityOnArtist || nameLayout == null) artistItem else {
-            val textW = if (nameLayout.hasVisualOverflow) artistItem.box.w else minOf(artistItem.box.w, nameLayout.size.width / densityNow)
+            // (on a remote the name leaves the quality's mark its room)
+            val most = if (!s.output.remote) artistItem.box.w
+                else artistItem.box.w - PlateauRows.QUALITY_GAP - minOf(PlateauRows.QUALITY_REMOTE, artistItem.box.w * PlateauRows.QUALITY_REMOTE_SHARE)
+            val textW = if (nameLayout.hasVisualOverflow) most else minOf(most, nameLayout.size.width / densityNow)
             artistItem.copy(box = LBox(artistItem.box.l, artistItem.box.t, artistItem.box.l + textW + 1f, artistItem.box.b))
         }
         Label(s.track?.artist.orEmpty(), artistShown, fg.copy(alpha = if (face) 0.7f else BareInk.ARTIST), shadow, mark = "artist", onTap = actions::artist)
@@ -308,18 +311,21 @@ fun Plateau(
         val qualityInk = if (darkGround) small else fg.copy(alpha = maxOf(small.alpha, 0.7f))
         val qualityNameShown = if (!qualityOnArtist) qualityNameItem.copy(alpha = 0f) else {
             val l = artistShown.box.r + PlateauRows.QUALITY_GAP
-            if (artistItem.box.r - l < PlateauRows.QUALITY_MIN) qualityNameItem.copy(alpha = 0f)
+            if (!s.output.remote && artistItem.box.r - l < PlateauRows.QUALITY_MIN) qualityNameItem.copy(alpha = 0f)
             else qualityNameItem.copy(box = LBox(l, artistItem.box.t, artistItem.box.r, artistItem.box.b))
         }
         // (b105 item 10, user "재생처 표시 글자로 하지 말고 걍 로고로 하면 되잖아": where the song plays from is the
         // service's round mark at the line's head, its name only for TalkBack)
         val qualityLook = QualityLine(com.oneuibook.siren.next.settings.Looks.rainbow, QualityLook.hiRes(Quality.of(s)), fg.copy(alpha = 0.85f), if (darkGround) 0f else 1f - fk)
         val qualityFrom = playingFrom(s)
+        // (another device plays and this one is its remote: its mark and the device's name at the line's head)
+        val qualityRemote = if (s.output.remote) stringResource(R.string.quality_remote, s.output.name) else null
+        val qualitySteps = if (s.output.remote) Quality.remoteLine(s, stringResource(R.string.quality_by_app)) else Quality.line(s)
         // (the two never show at once: one is gone in the first 40 % of a movement, the other comes in the last 40 %)
-        FitLabel(Quality.line(s), qualityItem, qualityInk, shadow, center = 1f - compact, onClick = actions::quality,
-            look = qualityLook, logo = Quality.source(s), logoName = qualityFrom)
-        FitLabel(Quality.line(s), qualityNameShown, fg.copy(alpha = 0.5f), shadow, center = 0f, onClick = actions::quality,
-            look = qualityLook, logo = Quality.source(s), logoName = qualityFrom)
+        FitLabel(qualitySteps, qualityItem, qualityInk, shadow, center = 1f - compact, onClick = actions::quality,
+            look = qualityLook, logo = Quality.source(s), logoName = qualityFrom, remote = qualityRemote)
+        FitLabel(qualitySteps, qualityNameShown, fg.copy(alpha = 0.5f), shadow, center = 0f, onClick = actions::quality,
+            look = qualityLook, logo = Quality.source(s), logoName = qualityFrom, remote = qualityRemote)
         OutputChip(output, deviceItem.copy(box = LBox(maxOf(deviceItem.box.l, deviceItem.box.r - deviceW), deviceItem.box.t, deviceItem.box.r, deviceItem.box.b)),
             small, shadow, actions::output)
         // (3.6.0, user 12-20 "제목줄이랑 위아래도 안맞지 않나?": ＋ and the queue button stand on the title's letters'
@@ -801,8 +807,10 @@ internal fun playingFrom(s: com.oneuibook.siren.next.state.PlayerState): String?
 
 @Composable
 private fun FitLabel(steps: List<String>, item: PlateauRows.Item, color: Color, shadow: Shadow, center: Float, onClick: () -> Unit,
-                     look: QualityLine = QualityLine(), logo: com.oneuibook.siren.next.state.Source? = null, logoName: String? = null) {
-    if (item.alpha <= 0.01f || (steps.isEmpty() && logo == null)) return
+                     look: QualityLine = QualityLine(), logo: com.oneuibook.siren.next.state.Source? = null, logoName: String? = null,
+                     /** Another device plays: what its mark at the line's head is called (TalkBack), else null. */
+                     remote: String? = null) {
+    if (item.alpha <= 0.01f || (steps.isEmpty() && logo == null && remote == null)) return
     val measurer = rememberTextMeasurer()
     val style = TextStyle(color = color, fontSize = item.sp.sp, shadow = shadow)
     // (old PlayerBadge: the rainbow and the shine move 20 frames a second while the line is drawn)
@@ -815,18 +823,28 @@ private fun FitLabel(steps: List<String>, item: PlateauRows.Item, color: Color, 
     val mark = logo?.let { com.oneuibook.siren.next.browse.SourceMark.of(it) }
     Canvas(Modifier.place(item.box).ciMark("quality").menuAnchor("quality").graphicsLayer { alpha = item.alpha }
         .clickable(remember { MutableInteractionSource() }, null, onClick = onClick)
-        .then(if (logoName != null) Modifier.semantics { contentDescription = logoName } else Modifier)) {
+        .then(listOfNotNull(remote, logoName).joinToString(", ").let { n -> if (n.isNotEmpty()) Modifier.semantics { contentDescription = n } else Modifier })) {
         tick
         // (the mark as tall as the letters' line, a small gap, then the longest text that fits beside it; the two centred
         // together. 2.8.0 had the source's name as the line's first words)
-        val d = if (mark == null) 0f else QualityLogo.size(item.sp) * density
-        val gap = if (mark == null || steps.isEmpty()) 0f else QualityLogo.GAP * density
-        val room = size.width - d - gap
-        val fit = steps.firstOrNull { measurer.measure(it, style).size.width <= room } ?: steps.lastOrNull() ?: ""
+        val size1 = QualityLogo.size(item.sp) * density
+        val space = QualityLogo.GAP * density
+        // (the remote mark is before all and always there: where no words fit beside both marks the service's goes, then
+        // the words)
+        val rw = if (remote == null) 0f else size1
+        fun fits(before: Float) = steps.firstOrNull { measurer.measure(it, style).size.width <= size.width - before }
+        val withMark = fits(rw + (if (remote != null) space else 0f) + (if (mark != null) size1 + space else 0f))
+        val showMark = mark != null && (remote == null || withMark != null || steps.isEmpty())
+        val fit = withMark ?: if (remote == null) steps.lastOrNull() ?: "" else fits(rw + space) ?: ""
+        val d = if (showMark) size1 else 0f
+        val gap = if (!showMark || fit.isEmpty()) 0f else space
+        val rg = if (remote == null || (!showMark && fit.isEmpty())) 0f else space
         val m = measurer.measure(fit, style, maxLines = 1)
         val textW = if (fit.isEmpty()) 0 else m.size.width
-        val x0 = (size.width - d - gap - textW).coerceAtLeast(0f) / 2 * center
-        if (mark != null) {
+        val xr = (size.width - rw - rg - d - gap - textW).coerceAtLeast(0f) / 2 * center
+        val x0 = xr + rw + rg
+        if (remote != null) drawGlyph(Glyph.REMOTE, xr + rw / 2, size.height / 2, rw * QualityLogo.REMOTE, look.base)
+        if (mark != null && showMark) {
             val cy = size.height / 2
             drawCircle(mark.bg, d / 2, Offset(x0 + d / 2, cy))
             drawIntoCanvas { com.oneuibook.siren.next.browse.BIcons.draw(it.androidCanvas, mark.icon, x0 + d / 2, cy,
@@ -864,6 +882,8 @@ internal object QualityLogo {
     fun size(sp: Float): Float = sp * 1.1f
     /** dp between it and the words. */
     const val GAP = 5f
+    /** The remote mark's glyph against the service's round mark. */
+    const val REMOTE = 1.2f
 }
 
 /** How the quality line looks: the rainbow setting, a high-resolution file's shine, the letters' own colour, the ink (0 dark … 1 light plateau). */

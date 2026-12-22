@@ -109,7 +109,7 @@ class NetMusicTest {
         assertFalse(File(File(app.filesDir, "net"), server.id).exists())
         assertFalse(pic.exists())
         assertNull(net.sources.password(server.id))
-        assertTrue(fs.closed)
+        assertTrue(fs.closes())
     }
 
     @Test fun anAlbumWithNoPictureIsNotAskedAgain() {
@@ -237,7 +237,7 @@ class NetMusicTest {
         val key = lib.songs.first { it.title == "Tag 01 - One" }.net!!
         net.keepSongs(listOf(key), true)
         net.save(server.copy(pin = "ab", port = 4450, name = "Desk"), null)
-        assertTrue(fs.closed); assertTrue(net.keep.has(key))
+        assertTrue(fs.closes()); assertTrue(net.keep.has(key))
         net.save(server.copy(host = "other"), null)
         assertFalse(net.keep.has(key))
     }

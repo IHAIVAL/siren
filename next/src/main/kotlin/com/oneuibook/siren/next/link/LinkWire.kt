@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.link
 
+import com.oneuibook.siren.next.state.Quality
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -14,7 +15,9 @@ import org.json.JSONObject
  *  - `hand`  (2.11.0) a remote to the device it controls: "hand your song to `to`"; with `done`, that device to its
  *            remotes: "it went to `to`".
  *  - `watch` "I am your remote now" (on) / no longer (off): the device playing sends `state` to its watchers.
- *  - `state` the playing device's [LinkSession] as it is now (the next songs, the place, its time).
+ *  - `state` the playing device's [LinkSession] as it is now (the next songs, the place, its time), with `q`, the playing
+ *            song's quality, once it is known: `{"codec": "FLAC", "kbps": 1411, "bits": 24, "khz": 44.1}` (a figure it
+ *            does not know: 0 or left out). Only `state` carries it.
  *  - `cmd`   a remote's button: toggle, next, prev, seek (ms), shuffle, repeat, jump (index in 이어서 재생), back.
  *  - `dig`   (L3) every synced document's name and hash ([LinkSync]); sent when a device is found.
  *  - `doc`   (L3) one synced document, gzipped: a shared playlist, the app's likes, a song's lyric link and timing.
@@ -54,7 +57,19 @@ object LinkWire {
         return JSONObject().put("owner", s.owner).put("ctxKind", s.contextKind).put("ctxName", s.contextName).put("ctxUri", s.contextUri)
             .put("ctxArt", s.contextArt).put("plId", s.playlistId).put("songs", a).put("index", s.index).put("pos", s.positionMs)
             .put("playing", s.playing).put("shuffle", s.shuffle).put("repeat", s.repeat).put("at", s.atMs).put("radio", s.radio)
-            .put("device", s.device)
+            .put("device", s.device).also { o -> s.quality?.let { o.put("q", json(it)) } }
+    }
+
+    fun json(q: Quality): JSONObject = JSONObject().put("codec", q.codec).put("kbps", q.kbps).put("bits", q.bits)
+        // (44.1, not the Double nearest to the Float)
+        .put("khz", Math.round(q.khz * 1000.0) / 1000.0)
+
+    /** The playing song's quality; null when it is not said, or names no codec. A figure out of any reason is 0, not known. */
+    fun quality(o: JSONObject?): Quality? {
+        val codec = o?.optString("codec")?.trim()?.take(12).orEmpty()
+        if (o == null || codec.isEmpty()) return null
+        return Quality(codec, o.optInt("kbps").takeIf { it in 0..100_000 } ?: 0, o.optInt("bits").takeIf { it in 0..64 } ?: 0,
+            o.optDouble("khz", 0.0).takeIf { it in 0.0..10_000.0 }?.toFloat() ?: 0f)
     }
 
     fun session(o: JSONObject?): LinkSession? {
@@ -67,7 +82,7 @@ object LinkWire {
         return LinkSession(owner, o.optString("ctxKind"), o.optString("ctxName"), o.optString("ctxUri"), o.optString("ctxArt"),
             o.optString("plId"), songs, o.optInt("index").coerceIn(0, songs.size - 1), o.optLong("pos").coerceAtLeast(0),
             o.optBoolean("playing"), o.optBoolean("shuffle"), o.optString("repeat", "off"), o.optLong("at"), o.optBoolean("radio"),
-            o.optString("device"))
+            o.optString("device"), quality(o.optJSONObject("q")))
     }
 
     fun json(p: Peer): JSONObject = JSONObject().put("id", p.id).put("name", p.name).put("form", p.form).put("app", p.app)
@@ -127,6 +142,8 @@ data class LinkSession(
     /** A YouTube Music song's radio: the receiver starts the playing song's radio. */
     val radio: Boolean = false,
     val device: String = "",
+    /** The playing song's quality as the device playing knows it, only in its `state`; null until then. */
+    val quality: Quality? = null,
 ) {
     val current: LinkSong get() = songs[index]
 

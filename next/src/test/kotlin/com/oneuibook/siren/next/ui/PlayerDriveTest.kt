@@ -86,7 +86,8 @@ class PlayerDriveTest {
             "lyrics" to { it.toggleLyrics() },
             "queue" to { it.toggleSheet() },
             "queue, the strip beside its text" to { it.sheetUpOrDown() },
-            "queue, the lyrics' button" to { it.openQueue() },
+            "queue, the lyrics' button" to { it.lyricsQueue() },
+            "queue, asked for by the menu" to { it.openQueue() },
             "song info" to { it.openInfo() },
             "pulled up and let go" to { it.drag(it.sheet, 0.6f); it.release(it.sheet, 0f) },
         )
@@ -107,5 +108,16 @@ class PlayerDriveTest {
         m.drag(m.sheet, 0.2f); m.release(m.sheet, 0f)
         assertEquals("a pull let go on its way back down opens nothing", 0f, m.sheet.value, 0f)
         assertEquals("and grows nothing", 0f, m.expand.value, 0f)
+    }
+
+    /** User 12-23 "뒤로가기하니까 꺼진다": the player that showed a Siren now gone closes by itself, whatever is open in it. */
+    @Test fun shutClosesThePlayerFromWhereverItStands() {
+        for (onePane in listOf(false, true)) for (full in listOf(false, true)) for (open in listOf<(PlayerDrive) -> Unit>({}, { it.lyrics(true) }, { it.queue(true) }, { it.info(true) })) {
+            val m = motion(onePane); val d = PlayerDrive(m)
+            d.open(true); d.expand(full); open(d)
+            m.shut()
+            val s = d.state()
+            assertFalse(s.isOpen || s.isFull || s.lyricsOn || s.queueOn || s.infoOn)
+        }
     }
 }

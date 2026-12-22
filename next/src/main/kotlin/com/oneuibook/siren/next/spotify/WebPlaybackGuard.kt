@@ -38,7 +38,7 @@ object WebPlaybackGuard {
         return if (mainFrame) h == LOCAL_HOST else trustedOrigin(u)
     }
 
-    /** "Siren Next (갤럭시 Z 폴드6)": the Connect name, cut to 36 characters, no line breaks. */
+    /** "Siren 테스트 (갤럭시 Z 폴드6)": the Connect name, cut to 36 characters, no line breaks. */
     fun deviceName(label: String?, prefix: String): String {
         val clean = label?.replace(Regex("[\\r\\n\\t]+"), " ")?.trim().orEmpty()
         if (clean.isEmpty() || clean.equals("unknown", ignoreCase = true)) return prefix

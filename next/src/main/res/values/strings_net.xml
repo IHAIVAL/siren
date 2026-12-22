@@ -41,7 +41,8 @@
     <string name="net_show_all">All</string>
     <string name="net_show_phone">This phone</string>
     <string name="net_show_net">Network</string>
-    <string name="net_add_folder">Add a network folder</string>
+    <string name="net_add_folder">Add a music server</string>
+    <string name="net_value_none">NAS, shared PC folder, WebDAV, FTP</string>
     <string name="net_lyrics">Lyrics file (.lrc)</string>
     <string name="net_err_no_password">Type its password on this device once</string>
     <string name="net_shared_note">With Siren Link this list is the same on your other devices, also when you remove a server. Passwords never go along: type each once on each device.</string>

@@ -125,7 +125,7 @@ private fun LineOf(x: WatchLyrics.Line, now: Boolean, sung: Int, synced: Boolean
 
 /** The song's picture melted into its colours: a few pixels of it stretched over the screen, dark enough to read on. */
 @Composable
-private fun Backdrop(m: WatchModel) {
+internal fun Backdrop(m: WatchModel) {
     val p = m.picture?.takeIf { it.first == m.now.key }?.second
     val small = remember(p) { p?.let { android.graphics.Bitmap.createScaledBitmap(android.graphics.Bitmap.createScaledBitmap(it, 48, 48, true), 6, 6, true).asImageBitmap() } }
     val base = Color(m.now.base or (0xFF shl 24))

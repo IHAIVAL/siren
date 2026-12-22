@@ -201,8 +201,19 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
         run(sheet, 1f)
     }
 
-    /** The queue, up (the lyrics' ☰: old `if (panel == 1) setPanel(2)`, nothing while the lyrics are the second pane). */
-    fun openQueue() { if (second != Panel.LYRICS) queueUp() }
+    /** The queue, up and staying up (⋮, the widget, the button that stands for the strip): on the tablet's full window beside what is open. */
+    fun openQueue() {
+        if (panes && (second == Panel.QUEUE || first() == Panel.QUEUE)) return
+        if (!pick(Panel.QUEUE)) queueUp()
+    }
+
+    /**
+     * The lyrics' ☰: on the tablet's full window the queue beside them, and gone again, as the queue's own lyrics capsule
+     * does for the lyrics (user 12-23 "가사 펼치고재생중들어가면 삼분할이 아니라대체됨"; it was old `if (panel == 1)
+     * setPanel(2)`: the queue took the lyrics' place, and nothing at all while the lyrics were the second pane, "안눌림").
+     * Elsewhere the queue takes the lyrics' place.
+     */
+    fun lyricsQueue() { if (!pick(Panel.QUEUE)) queueUp() }
 
     /**
      * Back: the sheet, then the lyrics, then the full window, then the player. False when nothing was open.
@@ -214,6 +225,12 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
         split && expand.targetValue > 0f -> { run(expand, 0f); true }
         open.targetValue > 0f -> { run(open, 0f); true }
         else -> false
+    }
+
+    /** The whole player goes, from wherever it stands, with all that is open in it. */
+    fun shut() {
+        dropSecond()
+        run(sheet, 0f); runLyrics(0f); run(expand, 0f); run(open, 0f)
     }
 
     /** Something inside the player is open that Back closes before anything else (old NowPlaying.backStep's panes). */

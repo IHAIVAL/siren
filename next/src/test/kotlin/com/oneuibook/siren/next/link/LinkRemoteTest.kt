@@ -51,6 +51,33 @@ class LinkRemoteTest {
         assertEquals(10, f.log.size)
     }
 
+    /** User 12-23: the other device's quality is shown, and goes with its song and with the device. */
+    @Test fun theOtherDevicesQualityComesAndGoes() {
+        val a = app
+        val flac = com.oneuibook.siren.next.state.Quality("FLAC", 0, 24, 44.1f)
+        fun shown() = com.oneuibook.siren.next.state.Quality.of(a.store.value)
+        val pc = Peer("bbbbbbbb2", "RogAlly", "PC")
+        val s = LinkSession(LinkSession.DEVICE, songs = listOf(LinkSong("ytm", "abcdefghijk", "Idol", "YOASOBI", durationMs = 213_000),
+            LinkSong("ytm", "bbcdefghijk", "夜に駆ける", "YOASOBI", durationMs = 261_000)), playing = true, atMs = System.currentTimeMillis())
+        // (handed over with figures of the device it came from: not shown for this one)
+        a.link.remote.begin(pc, s.copy(quality = com.oneuibook.siren.next.state.Quality("AAC", 130)))
+        assertEquals(null, shown())
+        a.link.listener.onState(pc, s.copy(quality = flac))
+        assertEquals(flac, shown())
+        // this phone's own player writing does not show through
+        a.store.update { it.copy(fileQuality = com.oneuibook.siren.next.state.Quality("MP3", 128)) }
+        assertEquals(flac, shown())
+        a.link.listener.onState(pc, s.copy(index = 1))
+        assertEquals("the next song's is not known yet", null, shown())
+        a.link.listener.onState(pc, s.copy(index = 1, quality = flac))
+        // the song went on to the tablet: the PC's figures do not stay
+        a.link.remote.begin(Peer("cccccccc3", "탭 S10+", "TABLET"), a.link.remote.last)
+        assertEquals(null, shown())
+        a.link.listener.onState(Peer("cccccccc3", "탭 S10+", "TABLET"), s.copy(quality = flac))
+        a.link.remote.end(false)
+        assertEquals(null, a.store.value.fileQuality)
+    }
+
     @Test fun anotherDevicesStateIsShownAndItsButtonsAnswerAtOnce() {
         val a = app
         val tab = Peer("bbbbbbbb2", "탭 S10+", "TABLET")
