@@ -761,7 +761,8 @@ fun PlayerScreen(
             val glowLive = !onCover
             // (2.0.3 K1: the clip stands where it rests; while the form changes, its places at either end mixed by the one
             // progress, each end's column and plateau laid out at rest (this frame's own layout where it is at rest))
-            val clipRests = com.oneuibook.siren.next.layout.ClipPlace.restsOf(motion.progress, lay, kind.split) { q ->
+            val clipRests = com.oneuibook.siren.next.layout.ClipPlace.restsOf(motion.progress, lay, kind.split,
+                face = com.oneuibook.siren.next.settings.Looks.plateauFace) { q ->
                 Layout.compute(win, q, share, spot = Dock.spot(win, barFolded()), paneTwo = paneTwo, stripShow = com.oneuibook.siren.next.settings.Looks.strip,
                 face = com.oneuibook.siren.next.settings.Looks.plateauFace, volume = com.oneuibook.siren.next.settings.Looks.volumeBar) }
             // (2.0.1 b69 item 5 F1 / 2.0.3 G1, C3: the plateau in the clip's column sets its least width and a banded

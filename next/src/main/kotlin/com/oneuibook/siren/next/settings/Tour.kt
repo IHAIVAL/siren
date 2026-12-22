@@ -133,7 +133,7 @@ object Tour {
 
 /**
  * 3.6.0 item 7 (user 12-20 "이번 업데이트에도 신기능 설명 추가"): the 새 기능 page, in the tour's frame: shown once after an
- * update (its version's first two numbers in [PREF_SEEN]), never on a first install (the tour shows there, and this is
+ * update that has new cards ([CURRENT] in [PREF_SEEN]), never on a first install (the tour shows there, and this is
  * marked seen), again from Settings under 앱 둘러보기. Its last card opens the 꾸미기 cards ([Tour.DECOR]).
  */
 object News {
@@ -144,12 +144,16 @@ object News {
     /** "3.6.0" (or "3.6.0-b160"): "3.6". */
     fun key(version: String): String = version.split('.', '-').take(2).joinToString(".")
 
-    val CURRENT: String get() = key(com.oneuibook.siren.next.BuildConfig.VERSION_NAME)
+    /** The version whose news [DECK] tells, not the app's own (3.8.3): raised with new cards, so old ones don't open again. */
+    val CURRENT: String = key("3.7.0")
 
-    /** After an update, once: the tour seen before and this version's page not. Never under Robolectric unless asked. */
+    /** "3.10" after "3.9"; nothing seen is before all. */
+    private fun order(key: String?): Int = key?.split('.')?.map { it.toIntOrNull() ?: 0 }?.let { it[0] * 1000 + (it.getOrNull(1) ?: 0) } ?: -1
+
+    /** After an update, once: the tour seen before and these cards not. Never under Robolectric unless asked. */
     fun shouldAutoShow(prefs: SharedPreferences, current: String = CURRENT): Boolean {
         if (android.os.Build.FINGERPRINT == "robolectric" && !autoInTests) return false
-        return prefs.getBoolean(Tour.PREF_SEEN, false) && prefs.getString(PREF_SEEN, null) != current
+        return prefs.getBoolean(Tour.PREF_SEEN, false) && order(prefs.getString(PREF_SEEN, null)) < order(current)
     }
 
     fun markSeen(prefs: SharedPreferences, current: String = CURRENT) = prefs.edit().putString(PREF_SEEN, current).apply()
