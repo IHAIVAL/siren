@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Rust core (docs/RUST_PC_PLAN.md): its version, and RC0's output comparison in test builds. -->
+<resources>
+    <string name="core_version">コアのバージョン (Rust)</string>
+    <string name="output_test">音声出力の比較</string>
+    <string name="output_test_aaudio">Rustが直接開く (AAudio)</string>
+    <string name="output_test_track">AudioTrackがコアから受け取る</string>
+    <string name="output_test_idle">タップして再生</string>
+    <string name="output_test_note">同じ短い曲を2つの方式で繰り返し再生します。それぞれしばらく聴きながら、イコライザー、再生中のBluetoothへの切り替えと戻し、画面のオフとオンを試してください。下に出る数値(開始時間、途切れ、遅延)は自己診断レポートにも入ります。</string>
+    <string name="output_test_device">出力</string>
+    <string name="output_test_auto">システムが選んだ出力</string>
+    <string name="output_test_eq">端末のイコライザー</string>
+    <string name="output_test_copy">数値をコピー</string>
+</resources>

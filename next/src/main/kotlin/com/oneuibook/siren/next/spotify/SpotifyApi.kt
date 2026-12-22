@@ -213,6 +213,9 @@ class SpotifyApi(
     /** When [path]'s browsing may go again (the wait for all, or for its own kind). */
     private fun browseUntilFor(path: String): Long = maxOf(browseUntil, kindUntil[bucket(path)] ?: 0L)
 
+    /** Browsing [path] would go out now: no wait Spotify asked for, not refused lately, the day's budget not used up. */
+    fun freeFor(path: String): Boolean = browseUntilFor(path) <= now() && !refusedNow(path) && browseToday() < BROWSE_BUDGET
+
     /** Sends one request. Empty answers (204) give an empty object; a top-level array comes back under "items". */
     fun call(method: String, path: String, json: String? = null): JSONObject {
         val play = isPlayCommand(method, path)

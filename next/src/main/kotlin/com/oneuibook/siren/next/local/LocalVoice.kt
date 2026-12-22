@@ -171,7 +171,7 @@ class LocalVoice private constructor(
                     done(a?.let { first -> com.oneuibook.siren.next.ytm.YtmSource(com.oneuibook.siren.next.ytm.YtmRange(first,
                         com.oneuibook.siren.next.ytm.YtmRange::httpsFetch, { yt.resolve(videoId, fresh = true, itag = first.itag) }, FETCH,
                         broke = { au, at, e, again -> yt.noteBreak(au, at, e, again) }, head = yt.head(first.url))) })
-                    onReady = { yt.noteStart(videoId, "player had the address after ${t1 - t0} ms, ready to play ${android.os.SystemClock.elapsedRealtime() - t1} ms later") }
+                    onReady = { com.oneuibook.siren.next.browse.SearchTrace.sounded(videoId); yt.noteStart(videoId, "player had the address after ${t1 - t0} ms, ready to play ${android.os.SystemClock.elapsedRealtime() - t1} ms later") }
                     if (a == null) yt.noteStart(videoId, "player got no address after ${t1 - t0} ms")
                 }
             }.also { v -> v.wifi = wifiLock(c); synchronized(live) { live.add(v) } }

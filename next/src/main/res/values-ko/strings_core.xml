@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Rust core (docs/RUST_PC_PLAN.md): its version, and RC0's output comparison in test builds. -->
+<resources>
+    <string name="core_version">코어 버전 (Rust)</string>
+    <string name="output_test">소리 출력 비교</string>
+    <string name="output_test_aaudio">Rust가 직접 (AAudio)</string>
+    <string name="output_test_track">AudioTrack이 코어에서 받아</string>
+    <string name="output_test_idle">눌러서 재생</string>
+    <string name="output_test_note">같은 짧은 곡을 두 방식으로 되풀이해 틀어요. 방식마다 잠시 들으면서 이퀄라이저, 재생 중 블루투스로 옮겼다 돌아오기, 화면 껐다 켜기를 해 보세요. 아래에 나오는 숫자(시작 시간, 끊김, 지연)는 자가 진단 보고에도 들어가요.</string>
+    <string name="output_test_device">출력</string>
+    <string name="output_test_auto">시스템이 정한 곳</string>
+    <string name="output_test_eq">휴대폰 이퀄라이저</string>
+    <string name="output_test_copy">숫자 복사</string>
+</resources>

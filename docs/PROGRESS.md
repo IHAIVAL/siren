@@ -43,6 +43,50 @@
 - [실기기] 대기: 분할 화면·폰에서 상단바 아이콘과 ⋮ 색(짙은 커버, 밝은 커버, Canvas, 곡 넘길 때), 분할 화면 탐색 창 위쪽의 옅은 막, Spotify 재생 중 이어폰을 뽑을 때 바로
   멈추는지, Siren에서 출력을 바꿀 때 안 멈추는지.
 
+## 3.8.1 테스트 빌드: 합친 것 (2026-12-22, 브랜치 `claude/project-thread-tdik4h`)
+
+- 검색 속도(아래 절) 위에 차례로, 병합 커밋 하나씩: 3.8.0 최종 `3669479`(b167), HERO Canvas 폭 `18f69e6`, Rust 코어 RC0 `49da71e`.
+  "아이콘 색·폴백·이어폰 뽑기·가사" 수정은 커밋이 오면 합침.
+- 충돌은 목록·문서뿐: `next/build.gradle.kts`(테스트 목록, 라이브러리: smbj와 JNA 둘 다), `proguard-rules.pro`, `CLAUDE.md` 승인 라이브러리 줄, `SettingsPages.kt`의 화면 목록.
+- 합치기 전 검색 속도 브랜치: 단위 1,734개, 동작 40개(창 4종의 검사 994개). 실패 2개는 고침: 장르가 한 줄이 된 `BrowseShotTest` 기준, 재생 중 하단 바 시계가 끼어들던 새 `SearchStillTest`.
+
+## 3.8.1 검색 속도 손질 S0 + S1 (2026-12-22, 브랜치 `claude/project-thread-tdik4h`)
+
+계획 `docs/SEARCH_REDESIGN_PLAN.md`의 "첫 빌드 지시: S0 + S1". 지금 화면 그대로 속도만(새 화면 S2는 다음 빌드). 기준은 3.8.0 통합 브랜치(`037n34` @2155a75)
++ 계획 브랜치. 항목마다 커밋 하나, 새 라이브러리 없음.
+
+- S0 속도 재기: `browse/SearchTrace.kt`(글자 → 추천어·미리보기, Enter → 결과, 누름 → 소리, 요청 수, 키보드가 올라오는 1초의 놓친 프레임).
+  설정 > 디버그 > "검색 속도" 화면(사용자가 스크린샷으로 봄)과 자가진단 "search times" 줄. 친 글자는 남기지 않고 글자 수만.
+- R7: 빈 검색 화면의 장르는 가로 한 줄, 색만(커버 없음). 화면을 열 때 Spotify 검색 11번 → 0번.
+- R1: 결과 위에서 글자를 고치면 새 미리보기가 올 때까지 이전 결과가 흐리게 남음(전에는 통째로 사라짐).
+- R6: YouTube Music 미리보기 곡을 누르면 바로 재생(전에는 검색만 보내서 두 번 눌러야 했음).
+- R5: 누른 YouTube Music 곡은 바로 재생 표시, 하단 바 제목·커버도 바로. 곡을 미리 준비하는 것은 하지 않음(카드: 재 보고 결정). 문구 `ytm_opening` 삭제.
+- R4: YouTube Music 검색의 요청 두 개(전체, 노래)를 동시에. 먼저 온 전체 답을 보여 주고 노래 답이 오면 채움.
+- R12: Enter 검색만 웹 플레이어를 1.5초까지 기다리고 그 뒤 개발자 API(카드). 미리보기와 다른 화면은 8초 그대로. 개발자 API가 대기·한도 중이면 넘어가지 않음.
+- R3: 개발자 API로 갈 미리보기는 600 ms 뒤(웹 플레이어가 떠 있으면 400 ms 그대로). 앞 글자의 보관된 답에 지금 글자와 맞는 줄(제목·가수)이
+  5개 이상이면 묻지 않고 그 줄을 보여 줌. "Vaundy"를 천천히 치면 검색 5번 → 1번. Enter는 항상 온전한 검색.
+- R8: 검색 탭에서 키보드를 포커스와 함께 바로 부름(`delay(120)` 삭제). 키보드 높이는 배치할 때만 읽음(`FootPadding`, 하단 바는 `offset`):
+  올라오는 동안 페이지·하단 바 다시 만들기 0번(전에는 프레임마다).
+- R10: 친 글자는 검색창만 읽음(전에는 하단 바 전체). 내 기기 검색은 전용 스레드에서 마지막 글자 것만(`LocalLibrary.find`).
+- R11: 그림 대기열에서 화면을 떠난 줄의 것은 아직 시작 전이면 뺌(`Images.cancel`). 나머지 순서는 그대로.
+- Spotify 요청 수는 어디서도 늘지 않음. 예외는 R12의 앱을 막 켠 직후 Enter 한 번(+1, 카드로 정한 것).
+- 테스트: 새 `SearchTraceTest`, `SearchWebWaitTest`, `ImagesQueueTest`(단위), `SearchSpeedTest`(계획의 `SearchSpeedProbeTest`를 통과 기준으로 바꿈),
+  `YtmTapTest`, `SearchStillTest`(동작), 기존 `SearchPeekTest`·`YtmCatalogTest`·`LocalLibraryTest`에 추가. 장르 격자 때문에 고친 기존 확인은
+  `BrowseShotTest`의 검색 페이지 한 줄뿐: 그려진 비율 기준 0.12 → 0.1(격자가 한 줄이 되어 0.113, 줄이 없으면 0.004라 여전히 걸러짐).
+- [실기기] 대기: ① 설정 > 디버그 > 검색 속도 화면 스크린샷(Q4 "곡 미리 준비"를 이 숫자로 정함) ② 폰·폴드 울트라에서 키보드가 끊김 없이 올라오는지
+  ③ 결과 위에서 글자를 고쳐도 비지 않는지 ④ YouTube Music 곡을 누르면 바로 표시되는지, 소리까지 걸리는 시간 ⑤ 앱을 막 켠 직후 Enter 검색.
+
+## 3.8.1에 들어갈 것: 검은 띠를 잘라 낸 Canvas가 메인 전체 화면을 채움 (2026-12-22, 브랜치 `claude/project-thread-fvl0i9`, 3.8.0 `3669479` 위)
+
+- 사용자 12-22 10:14 KST(폴드 울트라 메인, Vaundy HERO): "hero는 자르고 나면 거의 풀스크린인데 이렇게 나옴".
+- 원인: HERO 파일은 1080×2340이고 띠를 뺀 그림은 1080×1317. 상자는 그림 비율을 따르고 있었지만, 띠 있는 영상은 "플래토 위에 전부 보임"
+  규칙(2.0.3 C3)이라 플래토 폭 544dp가 상한이 됨. 3.7.3의 3:4 폭은 띠 없는 영상에만 적용되던 것.
+- 고침(`ClipPlace.nearlyFull`): 창 폭으로 놓은 그림의 발이 마지막 구분선을 지나면 보통 영상처럼 자기 비율로 놓음 → 750×915dp, 아래 4.7 %만 화면 밖.
+  정사각형처럼 짧은 그림은 그대로 플래토 위에 전부 보임. 보통 세로 영상의 3:4도 그대로.
+- 같이 고친 것: 분할이 없는 창(와이드 폴드 메인 세로, 태블릿 세로)이 `expand` 0에서 분할로 여겨지던 것(`Rest.split`), 분할 칸에서 좌우 8dp 틈(90 % 이상이면 채움).
+  폴드 울트라 분할 화면과 가사 2단은 이미 칸 폭을 채우고 있어 그대로.
+- 테스트: `CanvasLinesTest` 2개, 실제 화면 렌더 `CanvasEdgeBandedTest`. [실기기] 대기: HERO 전체 화면 폭, 분할 ↔ 전체 화면 전환.
+
 ## 3.8.0 테스트 빌드: 합친 것 (2026-12-22, 브랜치 `claude/project-thread-037n34`)
 
 - 음악 서버(아래 절) 위에 차례로: 3.7.2 `441c60a`, 업데이트 알림 `5f84f07`, 테스트 앱 휴면 모드 `d83d1c8`, 3.7.3 `9582973`(+테스트 `4eae406`),
@@ -81,6 +125,68 @@
 - 테스트 도구: 앞 테스트가 남긴 Compose 디스패처 때문에 화면 테스트가 순서에 따라 실패하던 것 → `SettingsRegroupTest`의 해결 코드를 `ui/Frames.fresh()`로 옮겨 같이 씀.
 - APK 크기(릴리스, 서명 전, 이 클라우드에서 같은 방법으로): 기준 `1578a17` 28,971,338 B → 이 브랜치 30,890,513 B, **+1.9 MB**(계획 추정 1.5~3 MB 안).
   R8은 mbassador의 쓰지 않는 EL 필터(`javax.el`) 때문에 처음에 실패해서 `-dontwarn javax.el.**`를 넣음.
+
+## Rust 코어 RC0: 뼈대 (2026-12-22, 브랜치 `claude/project-thread-ubu643`, 3.7.2 @441c60a + 계획 문서 9b55cc1 위)
+
+`docs/RUST_PC_PLAN.md` §9의 RC0만. 앱의 동작은 그대로, Kotlin 로직은 옮기지 않음. `next/VERSION`은 올리지 않음(3.7.2).
+
+- `core/`: cargo 작업 공간 하나, 크레이트 `siren-ffi` 하나(코어 버전 0.1.0). 내보내는 것: `coreVersion()`, 시험용 WAV 만들기·읽기(`WavFile`), AAudio 출력(`AaudioPlayer`).
+- 빌드(`next/build.gradle.kts` 끝): 변형마다 `build<변형>Core`(cargo-ndk로 `.so`, CPU 종류는 그 변형의 `abiFilters`), `generate<변형>CoreBindings`(UniFFI가 쓴 Kotlin,
+  패키지 `com.oneuibook.siren.next.core.ffi`), `buildCoreHost`(이 컴퓨터용 라이브러리, 단위 테스트가 읽음), `installCargoNdk`. rustup만 깔려 있으면
+  `:next:assembleDebug` 한 번으로 전부 됨(고정한 Rust는 rustup이, NDK와 cargo-ndk는 Gradle 작업 `installNdk`·`installCargoNdk`가 받음. NDK 없는 SDK에서 확인).
+- 앱: `core/Core.kt`(버전, 못 읽으면 이유), 설정 > 정보 "코어 버전 (Rust)", 자가 진단 "phone and app"의 `core (Rust)` 줄. 앱을 켤 때는 코어를 읽지 않음(정보 화면이나 자가 진단이 처음 부를 때).
+- 소리 출력 비교(설정 > 디버그, 릴리스 빌드에는 없음, `core/OutputTest.kt` + `settings/OutputTestPage.kt`): 코어가 만든 8초 WAV(44.1kHz 16bit 스테레오)를 (가) Rust가 연 AAudio,
+  (나) 코어에서 PCM을 받는 AudioTrack으로 되풀이 재생. 둘 다 버퍼 1/4초, 저지연 모드 아님, 같은 오디오 세션. 재는 것: 눌러서 첫 소리까지, 100ms 이상 멈춘 곳과 그때의 출력 종류,
+  지연, 언더런, 세션·기기 번호, AAudio를 다시 연 횟수. AAudio는 출력이 바뀌면 스트림이 끝나서 멈춘 자리부터 새로 엶. 숫자는 화면, "숫자 복사", 자가 진단에(기기 이름 없음). RC3에서 통째로 지움.
+- R8: JNA를 통째로 유지(`proguard-rules.pro`), 바인딩은 앱 클래스 규칙이 유지. 릴리스 dex에 바인딩 클래스 108개와 JNA 클래스 전부가 남은 것을 확인.
+- CI: `next.yml`에 `cargo fmt`·`clippy`·`test`, 두 워크플로에 Rust 캐시와 NDK. 릴리스 스모크(`smoke.sh`)가 설정 > 정보를 열어 코어 버전이 보이는지 검사(없으면 실패).
+- 계획과 다른 점: tokio·serde·serde_json은 승인됐지만 RC0에서 쓰는 곳이 없어 넣지 않음(쓰는 단계에서). Rust는 클라우드에 깔린 1.97이 아니라 12-22의 안정판 1.100.1로 고정.
+- 새 테스트: `core/CoreTest`(순수 JVM에서 바인딩으로 버전, WAV 객체·바이트, 예외), `core/OutputTestGapsTest`, `settings/CoreRowsTest`, Rust 6개.
+
+전후 수치(전 = 3.7.2 @441c60a, 후 = 이 브랜치):
+
+| 항목 | 전 | 후 | 차이 |
+|---|---|---|---|
+| 릴리스 APK(서명 전, 같은 컴퓨터) | 28,946,754바이트 | 29,464,112바이트 | +517,358바이트(+1.8%): dex 257KB, `libsiren_ffi.so` 200KB, `libjnidispatch.so` 40KB, 라이선스 글 12KB |
+| 디버그 APK(arm64 + x86_64) | 82,519,970바이트 | 83,437,431바이트 | +917,461바이트 |
+| 차가운 시작(CI 에뮬레이터, 릴리스 빌드, 번갈아 30번씩) | 중앙값 2,364ms(1,511~4,215) | 중앙값 2,393ms(1,600~3,778) | +29ms, 흔들림 폭 안이라 차이 없음으로 봄 |
+| `next-release.yml` `assembleRelease` 단계 | 4분 01초 | 4분 15초(Rust 캐시 없음), 5분 15초(캐시 있음) | 같은 단계가 실행마다 1분쯤 흔들려 Rust 몫은 따로 못 가림 |
+| `next-release.yml` SDK 단계(NDK 받기 추가) | 5초 | 25~26초 | +21초 |
+| `next.yml` 테스트 + `assembleFast` | 43분 06초 | 아직 안 잼(돌리면 테스트 빌드가 나가므로 다음 테스트 빌드 때) | |
+
+- APK 안의 CPU 종류: 릴리스는 arm64-v8a만, 디버그는 arm64-v8a와 x86_64(둘 다 `libsiren_ffi.so`, `libjnidispatch.so`). `.so`는 16KB 정렬.
+- 테스트: 단위 1,619개 실패 0(네트워크 18개 건너뜀), 동작 테스트 37개 실패 0(창 4종의 검사 994개 통과), Rust 6개 통과, fmt·clippy 깨끗함.
+- CI 에뮬레이터(API 35): R8을 거친 정식 빌드의 설정 > 정보에 코어 0.1.0이 보임(`next-release.yml` 배포 없는 실행 50936913143). 소리 출력 비교(`fast` 빌드, 실행 50940096995)는 두 방식 모두 재생되고 오류 종료 없음:
+
+| 에뮬레이터(참고용, 실기기 숫자가 아님) | 첫 소리까지 | 지연 | 끊김·언더런 | 재생 중 "이 휴대폰"을 고르면 |
+|---|---|---|---|---|
+| Rust가 연 AAudio | 145~161ms | 246~332ms(흔들림) | 없음 | 스트림을 다시 열며 130~133ms 끊김 |
+| 코어에서 받는 AudioTrack | 30~38ms | 198~329ms(흔들림) | 없음 | 끊김 없음 |
+
+완료 조건: ① 클라우드는 확인(새로 받은 저장소에서 한 명령), Windows PC는 [실기기] ② ③ ④ ⑤ 됨(⑤의 `next.yml` 시간만 다음 테스트 빌드 때).
+
+[실기기] 확인할 것(결과 전에는 RC0 완료 아님):
+- [ ] 앱이 전과 같이 켜지고 재생됨
+- [ ] 설정 > 정보에 "코어 버전 (Rust)" 0.1.0
+- [ ] 설정 > 디버그 > 소리 출력 비교: 두 방식 모두 소리가 남, 끊김 없음
+- [ ] 두 방식에서 휴대폰 이퀄라이저를 바꾸면 소리가 바뀜
+- [ ] 재생 중 블루투스로 바꿨다가 되돌려도 이어짐
+- [ ] 재생 중 화면을 껐다 켜도 이어짐
+- [ ] "숫자 복사"로 두 방식의 수치 보내기(폴드 울트라, 탭 S10+). RC3의 출력 방식을 이 숫자로 정함
+- [ ] Windows PC에서 `.\gradlew.bat :next:assembleDebug` 한 번으로 빌드됨
+
+## Rust 코어 · 통합 UI · PC판 계획 (2026-12-22, 계획만)
+
+- 사용자 08:16 KST "플레이어 코드 RUST 교체 및 통합UI 작업 개시 PC판 준비". 계획서 `docs/RUST_PC_PLAN.md`(브랜치 `claude/project-thread-4rkw81`,
+  `main` c5892e7에서 시작). 코드는 바꾸지 않음.
+- 결정(사용자 카드): ① "통합UI" = 통합 모드(U0~U8)와 폰·PC 공용 화면 코드 **둘 다**(08:17). ② Rust 범위 = **화면 빼고 전부**(08:19.
+  계획 스레드의 추천은 "소리 엔진만"이었음).
+- 12-02 메모 "PC는 공식 Spotify 데스크톱을 고쳐 쓰는 쪽"은 대체됨: PC판은 같은 Rust 코어 + Compose Multiplatform 화면으로 만드는 앱.
+- 단계: Rust 코어 RC0~RC7, 공용 화면 SU0~SU3, PC판 PC0~PC5. 통합 모드 U0는 RC1+RC2, U2·U3는 RC4에서 Rust로 바로 만듦.
+- 문서와 코드의 차이(보고): `UNIFIED_MODE_PLAN.md` §8은 "U0~U3의 순수 Kotlin 부분을 PC판이 그대로 가져다 쓴다"고 적었으나, 이번 결정으로
+  그 부분은 Kotlin이 아니라 Rust 코어에 씁니다. 그 문서의 설계와 질문 1~8의 답은 그대로입니다.
+- 결정(사용자 카드 08:27 KST): ③ RC0 시작, 라이브러리 UniFFI·JNA·tokio·serde·serde_json 승인. 코드는 따로 여는 코드 스레드가 씀.
+- 남은 질문은 계획서 §11(한 번에 하나씩, 해당 단계에서).
 
 ## 저장소 정리 (2026-12-21, 포크 분리 뒤)
 
@@ -124,6 +230,29 @@
   목록에 "went to sleep (test app, not used)".
 - 테스트: `DormantTest` 13개.
 - [실기기] 대기: 3분 뒤 알림·기기 목록에서 사라지는지, 다시 열 때, 위젯 ▶, 재부팅 뒤 위젯, 정식 앱과 같이 있을 때.
+
+## 검색 화면 새 틀·반응 속도 계획 (2026-12-22, 계획만)
+
+- 사용자 "검색 ui 일신 및 반응성 개선". 계획서 `docs/SEARCH_REDESIGN_PLAN.md`(Fable, 브랜치 `claude/project-thread-k5dnny`, 기준 3.7.2
+  `441c60a`). 앱 코드는 바꾸지 않음. 비교 시트는 `/mnt/project-files/search-redesign/`.
+- 그림: `SearchMockTest`(Robolectric, 실제 앱 컴포넌트로 그림. 폰 411dp, 폴드 울트라 메인 707dp)가 지금 화면과 세 방향(1 지금 틀 다듬기,
+  2 상위 결과 카드, 3 한 목록)을 빈 화면·입력 중·결과 상태로 `next/build/outputs/ui-screens/search_*.png`에 그림. 커버는 그려 넣은 대역
+  (클라우드에서 이미지 호스트가 막힘, 환경 변수 `SEARCH_MOCK_COVERS` 폴더에 `sha1(주소)` 파일이 있으면 그것을 씀), 키보드는 자리 표시.
+  합친 줄의 소스 배지는 U0·U1이 있어야 실제로 나옴.
+- 측정(`SearchSpeedProbeTest`, 클라우드 JVM, 가짜 Spotify 응답, 단정 없음): 빈 검색 화면(Spotify)에서 장르 타일 때문에 검색 11번,
+  "Vaundy"를 글자마다 0.6초 쉬며 치면 미리 보기 검색 5번, 미리 보기가 온 뒤 Enter는 새 요청 0번, 결과 화면에서 한 글자 더 치면 노래 줄이
+  0개가 됐다가 다시 참, `LocalLibrary.search` 3만 곡 7.9 ms. **실기기 시간은 재지 않음**(S0에서 자가 진단에 검색 기록 줄을 넣자고 제안).
+- 원인 R1–R12와 단계 S0 측정 → S1 빠른 손질(화면 그대로) → S2 새 화면 → S3 합친 결과(U0·U1 뒤)는 계획서에. Spotify 요청 수는
+  늘리지 않는 쪽으로만. Rust 계획(RC5)에 맞춰 새 화면은 `SearchUiState` 하나만 읽게 함.
+- 결정 1(사용자 09:03 KST 12-22, 카드 "방향 3 · 한 목록" + 채팅 "아 검색중에만 한 목록. 완료후에는 큰 카드"): 입력 중은 한 목록, Enter 뒤에는
+  맨 위 결과가 큰 카드. 카드 아래(같은 줄 A / 가로 선반 B)를 그림으로 물음. `SearchMockTest.chosen*`가 그 모양을 일곱 화면 크기와 상태별로 그림.
+- 결정 1b(사용자 카드 09:12 KST 12-22 "B · 가로 선반"): 카드 아래는 노래 4곡 줄 + 앨범·아티스트·플레이리스트 가로 선반.
+- 결정 2(사용자 카드 09:13 KST 12-22 "한 줄로 줄임"): 빈 화면의 장르는 커버 없는 가로 한 줄(검색 0번).
+- 결정 3(사용자 카드 09:21 KST 12-22 "속도 손질 먼저"): S0 측정 + S1 빠른 손질을 지금 화면 그대로 먼저 빌드, 새 화면(S2)은 다음 빌드.
+- 결정 4(사용자 카드 09:25 KST 12-22 "재 보고 결정"): YouTube Music 맨 위 곡 주소 미리 받기는 넣지 않음. 누름→소리 시간을 실기기에서 잰 뒤 다시 물음.
+- 결정 5(사용자 카드 09:45 KST 12-22 "1.5초 뒤 개발자 API로"): 켠 직후 Enter 검색만 1.5초 뒤 개발자 API로.
+- 결정 다섯 개가 끝남. 계획서에 "첫 빌드 지시: S0 + S1" 절(11항목)을 넣음. 다음: Opus 코딩 스레드가 S0 + S1, 그 뒤 S2 새 화면.
+  남은 것: 결정 4는 실기기 측정 뒤 다시 물음. S2 전에 YouTube Music만·실패 화면을 선반 모양으로 다시 그림.
 
 ## 3.8.0 분할 화면 가운데 모서리 라운딩 (2026-12-22)
 
@@ -2066,6 +2195,9 @@ M1에서 `ytmWebPlayerEngine`, `ytmAlbumOpensDetailInsteadOfPlayingTrack`를 지
 | AGP | 9.5.3 | developer.android.com AGP 릴리스 노트. 최소 Gradle 9.6.0, JDK 17, build-tools 36.0.0, 최대 API 37 (11-29에 9.5.1, 12-05 Next `dba8e424`에서 9.5.3) |
 | Kotlin (KGP) | 2.5.0 | Maven Central 최신 안정판(11-29에 2.4.21, 12-05 Next `dba8e424`에서 2.5.0). AGP 9의 내장 Kotlin 사용, `buildscript` classpath로 고정(공식 "Migrate to built-in Kotlin" 문서 방식). 고정하지 않으면 AGP 9.5는 2.2.10을 씀 |
 | Compose BOM | 2026.12.00 | Google Maven. ui·foundation·animation·runtime 1.13.1 (12-19 확인: 최신 BOM, `docs/COMPOSE_113_PLAN.md`) |
+| Rust | 1.100.1 | static.rust-lang.org 안정판 채널(2026-11-25), `core/rust-toolchain.toml` (12-22 RC0) |
+| NDK | 28.2.13676358 | AGP 9.5의 기본값, `ndkVersion` (12-22 RC0) |
+| UniFFI, JNA, cargo-ndk | 0.33.0, 5.19.1, 4.1.2 | crates.io, Maven Central (12-22 RC0) |
 | JUnit | 4.13.2 | Maven Central |
 | Robolectric | 4.18.1 | Maven Central 최신 안정판. 테스트는 `@Config(sdk = 34)` |
 

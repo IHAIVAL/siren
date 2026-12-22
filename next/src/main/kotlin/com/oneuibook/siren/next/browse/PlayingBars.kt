@@ -39,6 +39,10 @@ data class NowPlaying(val key: String, val playing: Boolean,
     private companion object { const val SPOTIFY = "spotify:" }
 }
 
+/** The rows' mark: a tapped song still being opened ([BrowseModel.opening]), else the player's [track]. */
+fun nowPlaying(opening: com.oneuibook.siren.next.ytm.YtmItem?, track: String?, playing: Boolean, standsFor: String? = null): NowPlaying? =
+    opening?.let { NowPlaying("ytm:" + it.id, true) } ?: track?.let { NowPlaying(it, playing, standsFor) }
+
 val LocalNowPlaying = compositionLocalOf<NowPlaying?> { null }
 
 /** Whether [it] is the player's song (and so wears the playing mark). */

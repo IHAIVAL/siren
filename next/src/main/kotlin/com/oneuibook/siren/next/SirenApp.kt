@@ -570,7 +570,7 @@ class SirenApp : Application() {
             })
         }
         // On-device music (old LocalMusic): starting it pauses Spotify, and a Spotify play stops it (PlayRouter)
-        library = com.oneuibook.siren.next.local.LocalLibrary(this, io, prefs)
+        library = com.oneuibook.siren.next.local.LocalLibrary(this, io, prefs, finder = Executors.newSingleThreadExecutor { r -> Thread(r, "local-find") })
         net = com.oneuibook.siren.next.net.NetMusic(this, prefs, library)
         library.onReload = { io.execute { net.publish() } }
         com.oneuibook.siren.next.local.LocalArt.netMissing = { f -> net.makeArt(f) }

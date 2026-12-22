@@ -356,7 +356,7 @@ abstract class BehaviourRig {
         return null
     }
 
-    private fun nodes(): List<SemanticsNode> {
+    protected fun nodes(): List<SemanticsNode> {
         val out = ArrayList<SemanticsNode>()
         fun walk(n: SemanticsNode) { out += n; n.children.forEach(::walk) }
         root(act.window.decorView)?.let { it.measureAndLayoutForTest(); it.updateSemanticsForTest(); walk(it.semanticsOwner.unmergedRootSemanticsNode) }

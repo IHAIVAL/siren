@@ -4,14 +4,31 @@ package com.oneuibook.siren.next.browse
  * What the search page shows while a term is typed and not yet sent (b83 round item 2, "결과 미리보기", like Apple
  * Music): a few suggested terms, then the picked scope's top results with their covers. No drawing here.
  *
- * Asking is kept light (API diet): this device's songs at once; the other sources once, [WAIT_MS] after the last key,
- * only from [asks]; a newer term drops what an older one still waits for. Spotify is asked with the same address as
+ * Asking is kept light (API diet): this device's songs at once; the other sources once, [WAIT_MS] after the last key
+ * (Spotify's developer API [WAIT_DEVELOPER_MS]), only from [asks], and Spotify not while [ENOUGH] rows it gave for the
+ * letters before still fit; a newer term drops what an older one still waits for. Spotify is asked with the same address as
  * the search sent with Enter ([SearchState.PATH]), so its kept answer serves that search too; YouTube
  * Music's answers are kept here ([ytm]) for the same reason.
  */
 object SearchPeek {
     /** After the last key, how long the page waits before asking a source over the network. */
     const val WAIT_MS = 400L
+
+    /** As [WAIT_MS], when Spotify's developer API would be asked: its web player's page is not up (search speed plan R3). */
+    const val WAIT_DEVELOPER_MS = 600L
+
+    /** So many rows of a shorter term's kept answer that fit the letters typed since are the preview: nothing is asked. */
+    const val ENOUGH = 5
+
+    /** The shorter terms [q] was typed over whose answers may be kept, the longest first. */
+    fun shorter(q: String): List<String> = q.trim().let { t -> (t.length - 1 downTo 1).map { t.take(it).trim() }.distinct().filter(::asks) }
+
+    /** Whether [q] is in one of a row's [names] (its title, its artist), case and spaces ignored. */
+    fun fits(q: String, vararg names: String): Boolean {
+        fun flat(s: String) = s.lowercase().filterNot(Char::isWhitespace)
+        val t = flat(q)
+        return names.any { flat(it).contains(t) }
+    }
 
     /** Suggested terms over the results (the typed term itself first). */
     const val SUGGESTIONS = 3

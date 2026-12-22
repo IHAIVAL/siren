@@ -319,6 +319,8 @@ object SelfTest {
         val pi = try { a.packageManager.getPackageInfo(a.packageName, 0) } catch (e: Exception) { null }
         sb.append("app: Siren Next ").append(BuildConfig.VERSION_NAME).append(" (code ").append(pi?.longVersionCode ?: 0).append(", ")
             .append(BuildConfig.BUILD_TYPE).append(")\n")
+        sb.append("core (Rust): ").append(com.oneuibook.siren.next.core.Core.version).append('\n')
+        com.oneuibook.siren.next.core.OutputTest.report().lines().filter { it.isNotEmpty() }.forEach { sb.append("output test, ").append(it).append('\n') }
         sb.append("device: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append(" (").append(Build.DEVICE).append("), Android ")
             .append(Build.VERSION.RELEASE).append(" / API ").append(Build.VERSION.SDK_INT)
         oneUi()?.let { sb.append(", One UI ").append(it) }
@@ -720,6 +722,7 @@ object SelfTest {
         webPlayer(app)
         canvas(app)
         skips()
+        searches()
         lyricClock(app)
         homeRecent(app)
     }
@@ -745,6 +748,12 @@ object SelfTest {
         val text = lines.asReversed().joinToString("\n")
         if (other > 0) it.done("WARN", "$other of ${lines.size} presses brought another song", text)
         else it.done("PASS", "${lines.size} presses, each the song expected", text)
+    }
+
+    /** Search speed plan S0: the last searches' times and the keyboard's dropped frames, numbers only ([com.oneuibook.siren.next.browse.SearchTrace]). */
+    private fun searches() {
+        val lines = com.oneuibook.siren.next.browse.SearchTrace.lines()
+        add("browse", "search times").done("INFO", if (lines.isEmpty()) "no search since the app started" else "${lines.size} lines", lines.joinToString("\n").ifEmpty { null })
     }
 
     /** b67 C5: the lyrics' clock: reports a minute, how far off it was when each came, how often it took one at once. */

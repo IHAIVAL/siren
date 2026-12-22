@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings > debug > search speed (search speed plan S0) -->
+<resources>
+    <string name="speed_title">Search speed</string>
+    <string name="speed_value">Last searches: times and dropped frames</string>
+    <string name="speed_note">Times of the last searches since the app started. What you typed is not kept, only how many letters. Send a screenshot of this page.</string>
+    <string name="speed_none">No search since the app started.</string>
+    <string name="speed_search">Search %1$d · %2$d letters</string>
+    <string name="speed_suggest">Last letter → suggestions</string>
+    <string name="speed_preview">Last letter → first preview row</string>
+    <string name="speed_enter">Enter → first row</string>
+    <string name="speed_sound">YouTube Music song tapped → sound</string>
+    <string name="speed_sent">Requests sent</string>
+    <string name="speed_web">Waited for the web player</string>
+    <string name="speed_keyboard">While the keyboard rose</string>
+    <string name="speed_dropped">Dropped frames / all</string>
+    <string name="speed_longest">Longest frame</string>
+</resources>

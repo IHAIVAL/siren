@@ -1,0 +1,21 @@
+[package]
+name = "siren-ffi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+# cdylib: the .so/.dll the bindings load. lib: for tests.
+crate-type = ["cdylib", "lib"]
+
+[features]
+# the Kotlin generator (src/bin/uniffi-bindgen.rs): build machine only, never in the app's library
+bindgen = ["uniffi/cli", "uniffi/cargo-metadata"]
+
+[[bin]]
+name = "uniffi-bindgen"
+required-features = ["bindgen"]
+
+[dependencies]
+uniffi = { workspace = true }

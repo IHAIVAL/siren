@@ -2,6 +2,7 @@ package com.oneuibook.siren.next.local
 
 import android.content.Context
 import android.database.MatrixCursor
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -121,5 +122,27 @@ class LocalLibraryTest {
         assertEquals(2, asked)
         assertEquals(3, lib.tracksFor(lib.songs[0].albumKey).size)
         assertEquals(3, lib.tracksFor(lib.songs[0].artistKey).size)
+    }
+
+    /** Search speed plan R10: a search waits on its own thread, and only for a caller that still wants it. */
+    @Test fun onlyTheLatestTermIsLookedFor() {
+        val queue = ArrayDeque<Runnable>()
+        val lib = LocalLibrary(app, Executor { it.run() }, prefs, rows = { library() }, permitted = { true }, finder = { queue += it })
+        lib.load()
+        val l = lib.songs
+        val here = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined)
+        val got = ArrayList<String>()
+        fun ask(q: String) = here.launch { lib.find(l, q).also { got += q } }
+        val typed = l[0].title.lowercase()
+        val older = ask(typed.take(1))
+        older.cancel()
+        ask(typed)
+        assertEquals("not on the caller's thread", emptyList<String>(), got)
+        while (queue.isNotEmpty()) queue.removeFirst().run()
+        assertEquals(listOf(typed), got)
+        assertEquals(null, lib.found(l, typed.take(1)))
+        assertEquals(LocalLibrary.search(l, typed).map(LocalLibrary::item), lib.found(l, typed))
+        ask(typed)
+        assertTrue("found before: at once, not looked for again", queue.isEmpty() && got.size == 2)
     }
 }

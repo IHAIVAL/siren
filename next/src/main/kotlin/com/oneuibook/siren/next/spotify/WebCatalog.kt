@@ -25,6 +25,15 @@ interface WebCatalog {
      */
     fun askSoon(path: String, ms: Long): JSONObject? = ask(path, true)
 
+    /**
+     * [askSoon] would wait now: the page is still coming up, or learning a query [path] needs (asked, a page not started
+     * yet is started). False: it answers, or gives up, at once.
+     */
+    fun waits(path: String): Boolean = false
+
+    /** The page is up and knows the queries [path] needs: asked now, it answers without a wait. */
+    fun ready(path: String): Boolean = usable()
+
     /** The id of Spotify's radio playlist for a song or artist uri, or null. */
     fun radio(seedUri: String): String?
 

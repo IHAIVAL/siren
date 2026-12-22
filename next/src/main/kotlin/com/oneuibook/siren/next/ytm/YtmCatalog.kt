@@ -116,6 +116,9 @@ class YtmCatalog(
         private set
 
     companion object {
+        /** A search's second request goes out beside the first (no thread is kept when nothing is searched). */
+        private val pair = java.util.concurrent.Executors.newCachedThreadPool { r -> Thread(r, "siren-ytm-search").apply { isDaemon = true } }
+
         const val ORIGIN = "https://music.youtube.com"
         const val API_BASE = "$ORIGIN/youtubei/v1/"
         /** The web app's client (old value; InnerTube may ask for a newer one some day). */
@@ -208,9 +211,10 @@ class YtmCatalog(
         return try { JSONObject(r.body) } catch (e: Exception) { throw YtmError(r.code, "not JSON") }
     }
 
-    private fun search(query: String, params: String?): JSONObject {
+    private fun ask(query: String, params: String?): JSONObject {
         val body = JSONObject().put("query", query)
         if (!params.isNullOrEmpty()) body.put("params", params)
+        com.oneuibook.siren.next.browse.SearchTrace.sent(com.oneuibook.siren.next.state.Source.YTM)
         return post("search", body)
     }
 
@@ -224,11 +228,14 @@ class YtmCatalog(
      * what came is written down as counts in [lastSearch] for the self test. Asked from the cloud 12-13, a signed-out
      * search's rows were the same with and without a visitor id and a country: where the connection is and whether an
      * account is behind the request decide them.
+     *
+     * Search speed plan R4: the two are asked at the same time (they were one after the other), and [first] gets what
+     * the one that comes first has, on a worker thread, before this returns; what is returned is the same as ever.
      */
-    fun search(query: String): YtmSearch {
+    fun search(query: String, first: ((YtmSearch) -> Unit)? = null): YtmSearch {
         val q = query.trim()
         if (q.isEmpty()) return YtmSearch()
-        val r = searchOnce(q)
+        val r = searchOnce(q, first)
         lastSearch = r.second
         return r.first
     }
@@ -241,25 +248,38 @@ class YtmCatalog(
         val q = query.trim()
         if (q.isEmpty()) return emptyList()
         val b = YtmParse.SearchBuilder()
-        YtmParse.parseSearch(search(q, PARAMS_VIDEOS), b, songsOnly = true)
+        YtmParse.parseSearch(ask(q, PARAMS_VIDEOS), b, songsOnly = true)
         return b.songs.filter { it.playable && YtmStream.isVideoId(it.id) }.distinctBy { it.id }.take(max).map { it.copy(kind = YtmKind.VIDEO) }
     }
 
-    private fun searchOnce(q: String): Pair<YtmSearch, String> {
+    private fun searchOnce(q: String, first: ((YtmSearch) -> Unit)?): Pair<YtmSearch, String> {
+        val given = java.util.concurrent.atomic.AtomicBoolean(first == null)
+        fun give(all: JSONObject?, songs: JSONObject?) {
+            if ((all ?: songs) == null || !given.compareAndSet(false, true)) return
+            merged(all, songs).takeIf { it.songs.isNotEmpty() || it.videos.isNotEmpty() || it.albums.isNotEmpty() || it.artists.isNotEmpty() || it.playlists.isNotEmpty() }
+                ?.let { first?.invoke(it) }
+        }
         var err: YtmError? = null
-        val all = try { search(q, null) } catch (e: YtmError) { err = e; null }
-        val songs = try { search(q, PARAMS_SONGS) } catch (e: YtmError) { err = e; null }
+        val beside = java.util.concurrent.FutureTask { ask(q, PARAMS_SONGS).also { give(null, it) } }
+        pair.execute(beside)
+        val all = try { ask(q, null).also { if (!beside.isDone) give(it, null) } } catch (e: YtmError) { err = e; null }
+        val songs = try { beside.get() } catch (e: java.util.concurrent.ExecutionException) { err = e.cause as? YtmError ?: throw e.cause ?: e; null }
         if (all == null && songs == null) throw err!!
+        val r = merged(all, songs)
+        val shape = "top " + (r.top?.kind?.name ?: "-") + ", songs ${r.songs.size}, videos ${r.videos.size}, artists ${r.artists.size}, albums ${r.albums.size}, " +
+            "playlists ${r.playlists.size}; plain: " + (if (all == null) "failed" else YtmParse.shape(all)) + "; songs filter: " +
+            (if (songs == null) "failed" else YtmParse.shape(songs)) + "; " + (if (signedIn) "signed in" else "signed out")
+        return r to shape
+    }
+
+    /** One search out of its two answers (either may be missing). */
+    private fun merged(all: JSONObject?, songs: JSONObject?): YtmSearch {
         val b = YtmParse.SearchBuilder()
         // (b106: the Songs filter's rows first, in YouTube Music's own order for songs; the plain answer's rows, the top
         // card's other songs among them, came before them and pushed the searched song down the list)
         if (songs != null) YtmParse.parseSearch(songs, b, songsOnly = true)
         if (all != null) YtmParse.parseSearch(all, b, songsOnly = false)
-        val r = b.build()
-        val shape = "top " + (r.top?.kind?.name ?: "-") + ", songs ${r.songs.size}, videos ${r.videos.size}, artists ${r.artists.size}, albums ${r.albums.size}, " +
-            "playlists ${r.playlists.size}; plain: " + (if (all == null) "failed" else YtmParse.shape(all)) + "; songs filter: " +
-            (if (songs == null) "failed" else YtmParse.shape(songs)) + "; " + (if (signedIn) "signed in" else "signed out")
-        return r to shape
+        return b.build()
     }
 
     /**
@@ -288,7 +308,7 @@ class YtmCatalog(
         val sb = StringBuilder(if (signedIn) "signed in" else "signed out").append(", client ").append(CLIENT_NAME).append(' ').append(CLIENT_VERSION)
             .append(", hl ").append(hl).append(", gl ").append(gl).append('\n')
         for ((name, params) in listOf("plain" to null, "songs filter" to PARAMS_SONGS)) {
-            val res = try { search(query, params) } catch (e: YtmError) { sb.append(name).append(": failed, ").append(e.message).append('\n'); continue }
+            val res = try { ask(query, params) } catch (e: YtmError) { sb.append(name).append(": failed, ").append(e.message).append('\n'); continue }
             sb.append(name).append(": ").append(YtmParse.shape(res)).append('\n')
             val list = ArrayList<JSONObject>()
             YtmParse.rowsOf(res, list)
@@ -314,7 +334,7 @@ class YtmCatalog(
         val q = query.trim()
         if (q.isEmpty()) return emptyList()
         val out = ArrayList<YtmItem>()
-        YtmParse.items(search(q, params), out, 30)
+        YtmParse.items(ask(q, params), out, 30)
         return out
     }
 
@@ -360,7 +380,7 @@ class YtmCatalog(
         if (k == YtmKind.ARTIST && d.shelves.isEmpty() && d.title.isNotEmpty()) {
             runCatching {
                 val all = ArrayList<YtmItem>()
-                YtmParse.items(search(d.title, null), all, 40)
+                YtmParse.items(ask(d.title, null), all, 40)
                 val albums = all.filter { it.kind == YtmKind.ALBUM }.distinctBy { it.id }
                 val lists = all.filter { it.kind == YtmKind.PLAYLIST }.distinctBy { it.id }
                 val more = LinkedHashMap<String, List<YtmItem>>()
@@ -394,7 +414,7 @@ class YtmCatalog(
     fun artistId(name: String): String {
         val clean = name.split(Regex(",|&|feat\\.|ft\\."))[0].trim()
         if (clean.isEmpty()) return ""
-        val res = runCatching { search(clean, PARAMS_ARTISTS) }.getOrNull() ?: search(clean, null)
+        val res = runCatching { ask(clean, PARAMS_ARTISTS) }.getOrNull() ?: ask(clean, null)
         val all = ArrayList<YtmItem>()
         YtmParse.items(res, all, 20)
         all.firstOrNull { it.kind == YtmKind.ARTIST && it.id.isNotEmpty() }?.let { return YtmParse.normalizeArtistId(it.id) }

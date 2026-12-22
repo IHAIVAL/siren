@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Rust core (docs/RUST_PC_PLAN.md): its version, and RC0's output comparison in test builds. -->
+<resources>
+    <string name="core_version">Core version (Rust)</string>
+    <string name="output_test">Compare sound outputs</string>
+    <string name="output_test_aaudio">Rust opens it (AAudio)</string>
+    <string name="output_test_track">AudioTrack fed by the core</string>
+    <string name="output_test_idle">Tap to play</string>
+    <string name="output_test_note">The same short tune plays both ways, round and round. Play each for a while, then try the equalizer, switch to Bluetooth and back while it plays, and turn the screen off and on. The figures under each way (start time, gaps, latency) also go into the self test report.</string>
+    <string name="output_test_device">Output</string>
+    <string name="output_test_auto">Where the system sends it</string>
+    <string name="output_test_eq">Phone\'s equalizer</string>
+    <string name="output_test_copy">Copy the figures</string>
+</resources>

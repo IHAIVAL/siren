@@ -198,6 +198,9 @@ object Dock {
     fun chrome(g: Geo, h: Float): Float = h - minOf(g.pill.t, g.mini?.t ?: g.pill.t)
 }
 
+/** The most frames the keyboard's way up is watched for (a second at 240 Hz and some). */
+private const val RISE_FRAMES = 300
+
 private val EMPHASIZED = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
 private fun ink(dark: Boolean) = Color(if (dark) 0xFFFCFCFF else 0xFF010102)
@@ -214,6 +217,7 @@ fun BottomBar(
     /** The player has grown over the music bar: the bar is not drawn (it keeps its place; read as it is drawn). */
     miniCovered: () -> Boolean = { false },
 ) {
+    androidx.compose.runtime.SideEffect { com.oneuibook.siren.next.browse.Composed.bars++ }
     val s by app.store.state.collectAsState()
     val ready by app.art.ready.collectAsState()
     val places by m.nav.places.collectAsState()
@@ -223,13 +227,16 @@ fun BottomBar(
     val ctx = LocalContext.current
     val dark = m.app.dark(isSystemInDarkTheme()).also { theme.length }
     val accent = m.app.accent(ctx, dark, accentKey, m.coverAccent)
-    val playing = s.track != null && showMusic
+    // (search speed plan R5: a tapped YouTube Music song still being opened shows at once, over the one that plays on)
+    val opening = m.opening
+    val hasSong = s.track != null || opening != null
+    val playing = hasSong && showMusic
     val collapse by animateFloatAsState(if (folded && playing && !tablet && windowW < Dock.ROW_MIN_W) 1f else 0f,
         tween(Dock.COLLAPSE_MS, easing = EMPHASIZED), label = "fold")
     val miniShow by animateFloatAsState(if (playing) 1f else 0f, tween(280), label = "mini")
     // (0.0.7 feedback 5: the tabs' place follows whether there is a song, not the music bar's fade: the bar is hidden while
     // the player stands beside the pages and fades in when it folds away, and the tabs jumped to the middle and back)
-    val songPlace by animateFloatAsState(if (s.track != null) 1f else 0f, tween(280), label = "tabsPlace")
+    val songPlace by animateFloatAsState(if (hasSong) 1f else 0f, tween(280), label = "tabsPlace")
     val slots = if (searchLeft) listOf("search") + places else places + "search"
     val g = Dock.geometry(widthDp, heightDp, bottomInset, tablet, slots.size, miniShow, collapse, windowW, songPlace)
     val selected = slots.indexOfFirst { k -> (if (k == "search") Tab.SEARCH else NavTabs.tabOf(k)) == m.tab }
@@ -246,19 +253,29 @@ fun BottomBar(
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     val keys = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val keysNow = rememberUpdatedState(keys)
+    val hz = androidx.compose.ui.platform.LocalView.current.display?.refreshRate?.takeIf { it >= 30f } ?: 60f
     LaunchedEffect(searchOn) {
-        if (searchOn) { withFrameMillis { }; runCatching { focus.requestFocus() }; kotlinx.coroutines.delay(120); keys?.show() } else keys?.hide()
+        if (searchOn) {
+            withFrameMillis { }; runCatching { focus.requestFocus() }; keys?.show()
+            // (search speed plan S0: the frames dropped while the keyboard comes up)
+            val frames = com.oneuibook.siren.next.browse.SearchTrace.Frames((1e9 / hz).toLong())
+            var left = RISE_FRAMES
+            while (frames.ms < com.oneuibook.siren.next.browse.SearchTrace.RISE_MS && left-- > 0) androidx.compose.runtime.withFrameNanos { frames.frame(it) }
+            com.oneuibook.siren.next.browse.SearchTrace.rose(frames.result())
+        } else keys?.hide()
     }
     val first = places.firstOrNull() ?: NavTabs.HOME
     val labels = slots.map { k -> if (k == "search") ctx.getString(R.string.search) else ctx.getString(NavTabs.label(k, m.source)) }
     val icons = slots.map { k -> if (k == "search") BIcon.SEARCH else NavTabs.icon(k, m.source) }
-    val t = s.track
-    val art = t?.let { ready[it.id]?.cover }
-    val artImg = remember(art) { art?.asImageBitmap() }
+    val t = opening?.let { BarSong(it.title, it.artist) } ?: s.track?.let { BarSong(it.title, it.artist) }
+    val art = s.track?.let { ready[it.id]?.cover }
+    val trackImg = remember(art) { art?.asImageBitmap() }
+    val artImg = if (opening != null) rememberPicture(opening.thumb) else trackImg
     var now by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
     LaunchedEffect(s.playback.playing) { while (s.playback.playing) { withFrameMillis { }; now = android.os.SystemClock.elapsedRealtime(); kotlinx.coroutines.delay(250) } }
-    val pos = s.playback.positionAt(now)
-    val dur = s.playback.durationMs
+    val pos = if (opening != null) 0L else s.playback.positionAt(now)
+    val dur = if (opening != null) opening.durationMs else s.playback.durationMs
+    val going = opening != null || s.playback.playing
     val measurer = rememberTextMeasurer()
 
     // (b25, user "홈 스크롤이 안됨": the touches are taken only on the bar's band at the foot, never over the pages above it)
@@ -342,7 +359,7 @@ fun BottomBar(
     Box(modifier.fillMaxSize()) {
         // the glass of the music bar and of the tab pill, under what the canvas draws on them
         // (old drawMini, user 12-03 "하단 재생바 ... 블러 적용"; 2.5.1 design C: both are the one shared glass, [frosted])
-        val glow = if (t != null) s.palette.glow.take(2) else null
+        val glow = if (s.track != null) s.palette.glow.take(2) else null
         g.mini?.let { mini ->
             if (miniShow > 0.01f && t != null) Box(Modifier.offset(mini.l.dp, mini.t.dp).requiredSize(mini.w.coerceAtLeast(0f).dp, mini.h.coerceAtLeast(0f).dp)
                 .graphicsLayer { alpha = if (miniCovered()) 0f else 1f }
@@ -392,7 +409,7 @@ fun BottomBar(
                             IntSize((artS * dp).toInt(), (artS * dp).toInt()), alpha = miniShow)
                     } else drawRoundRect(Color(0x33FFFFFF), Offset(ax * dp, ay * dp), Size(artS * dp, artS * dp), CornerRadius(artR * dp), alpha = miniShow)
                     val playCx = mini.r - 14f - 20f
-                    drawGlyph(if (s.playback.playing) Glyph.PAUSE else Glyph.PLAY, playCx * dp, mini.cy * dp, (if (s.playback.playing) 22f else 21f) * dp, fg.copy(alpha = miniShow))
+                    drawGlyph(if (going) Glyph.PAUSE else Glyph.PLAY, playCx * dp, mini.cy * dp, (if (going) 22f else 21f) * dp, fg.copy(alpha = miniShow))
                     val tx = ax + artS + 10f
                     val avail = playCx - 20f - tx - 4f
                     val timed = dur > 0 && avail > 120f
@@ -447,22 +464,10 @@ fun BottomBar(
         Box(touchIn)
         if (searchOn || searchK > 0.01f) {
             val p = g.pill
-            val hint = ctx.getString(R.string.search_hint)
-            val style = TextStyle(color = ink(dark), fontSize = 16.sp)
-            androidx.compose.foundation.text.BasicTextField(m.search.text, { m.search.type(it) },
-                Modifier.offset((p.l + Dock.SEARCH_FIELD_IN).dp, (p.cy - 24f).dp)
-                    .requiredSize((p.w - Dock.SEARCH_FIELD_IN - Dock.SEARCH_CLOSE_W).coerceAtLeast(1f).dp, 48.dp)
-                    .graphicsLayer { alpha = ((searchNow.value - 0.4f) / 0.6f).coerceIn(0f, 1f) }
-                    .focusRequester(focus).testTag(Dock.TAG_SEARCH_FIELD),
-                singleLine = true, textStyle = style, cursorBrush = androidx.compose.ui.graphics.SolidColor(accent),
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
-                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { m.search.submit(); keys?.hide() }),
-                decorationBox = { inner ->
-                    Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.CenterStart) {
-                        if (m.search.text.isEmpty()) androidx.compose.foundation.text.BasicText(hint, style = style.copy(color = ink2(dark)), maxLines = 1)
-                        inner()
-                    }
-                })
+            SearchField(m.search, dark, accent, { keysNow.value?.hide() }, Modifier.offset((p.l + Dock.SEARCH_FIELD_IN).dp, (p.cy - 24f).dp)
+                .requiredSize((p.w - Dock.SEARCH_FIELD_IN - Dock.SEARCH_CLOSE_W).coerceAtLeast(1f).dp, 48.dp)
+                .graphicsLayer { alpha = ((searchNow.value - 0.4f) / 0.6f).coerceIn(0f, 1f) }
+                .focusRequester(focus).testTag(Dock.TAG_SEARCH_FIELD))
         }
         if (com.oneuibook.siren.next.ci.Ci.on) {
             Box(Modifier.place(g.pill).ciMark("dock"))
@@ -470,6 +475,34 @@ fun BottomBar(
             g.foldTab?.takeIf { collapse > 0.5f }?.let { Box(Modifier.place(it).ciMark("fold_tab")) }
         }
     }
+}
+
+/** The search field in the pill. The typed text is read here alone: a letter composes the field, not the bar (search speed plan R10). */
+@Composable
+private fun SearchField(s: com.oneuibook.siren.next.browse.SearchState, dark: Boolean, accent: Color, sent: () -> Unit, modifier: Modifier) {
+    val hint = androidx.compose.ui.res.stringResource(R.string.search_hint)
+    val style = TextStyle(color = ink(dark), fontSize = 16.sp)
+    androidx.compose.foundation.text.BasicTextField(s.text, { s.type(it) }, modifier,
+        singleLine = true, textStyle = style, cursorBrush = androidx.compose.ui.graphics.SolidColor(accent),
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { s.submit(); sent() }),
+        decorationBox = { inner ->
+            Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.CenterStart) {
+                if (s.text.isEmpty()) androidx.compose.foundation.text.BasicText(hint, style = style.copy(color = ink2(dark)), maxLines = 1)
+                inner()
+            }
+        })
+}
+
+/** The song named on the music bar. */
+private class BarSong(val title: String, val artist: String)
+
+/** A list picture for the music bar: the one the tapped row showed, at once. */
+@Composable
+private fun rememberPicture(url: String): ImageBitmap? {
+    var img by remember(url) { androidx.compose.runtime.mutableStateOf(url.ifEmpty { null }?.let { com.oneuibook.siren.next.browse.Images.cached(it, 160) }) }
+    LaunchedEffect(url) { if (img == null && url.isNotEmpty()) com.oneuibook.siren.next.browse.Images.load(url, 160) { img = it } }
+    return img
 }
 
 /** One line of text, [x] its start (or end / middle), [baseline] its baseline, cut with an ellipsis at [maxW] (dp). */

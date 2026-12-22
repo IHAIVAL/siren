@@ -112,7 +112,7 @@ class B203CanvasTest {
             val (cw, ch, cut) = clip
             val widths = (0..200).map { i ->
                 val p = Progress(open = 1f, expand = 1f, lyrics = i / 200f)
-                ClipPlace.place(ClipPlace.restsOf(p, now(p), now), cw, ch, cut.first, cut.second, crops).pic.w
+                ClipPlace.place(ClipPlace.restsOf(p, now(p), layout = now), cw, ch, cut.first, cut.second, crops).pic.w
             }
             val ends = listOf(0f, 1f).map { v ->
                 val l = full(ultra, v)

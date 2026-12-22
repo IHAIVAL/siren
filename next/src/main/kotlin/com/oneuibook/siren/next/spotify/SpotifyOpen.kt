@@ -151,6 +151,23 @@ object SpotifyOpen : WebCatalog {
         return get(path, true)
     }
 
+    override fun ready(path: String): Boolean = handles(path) && usable() && ready && web != null &&
+        SpotifyOpenMap.plan(path)?.queries?.all { hashFor(it.op) != null } == true
+
+    @Volatile private var warmedAt = 0L
+
+    override fun waits(path: String): Boolean {
+        if (!handles(path) || broken != null || System.currentTimeMillis() < failedUntil) return false
+        val plan = SpotifyOpenMap.plan(path) ?: return false
+        lastUse = System.currentTimeMillis()
+        if (!ready || web == null) {
+            // (asked again and again while waiting: the start is asked for once a second, [warm] may put it off)
+            if (lastUse - warmedAt > 1_000) { warmedAt = lastUse; warm() }
+            return true
+        }
+        return plan.queries.any { hashFor(it.op) == null } && waitingForHash(plan)
+    }
+
     /**
      * A hash [plan] lacks may still come: the page started a moment ago (its own first queries are coming in), or the
      * start-up learning (B3) is on one of its queries.

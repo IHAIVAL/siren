@@ -28,7 +28,7 @@ class YtmCatalogTest {
         val calls = ArrayList<Call>()
         override fun request(method: String, url: String, headers: Map<String, String>, body: String?): HttpResponse {
             val c = Call(method, url, headers, JSONObject(body ?: "{}"))
-            calls += c
+            synchronized(calls) { calls += c }
             return answer(c)
         }
     }
@@ -180,6 +180,29 @@ class YtmCatalogTest {
             try { cat.detail(id); fail("$id needs an account") } catch (_: IllegalArgumentException) {}
         }
         assertTrue(http.calls.isEmpty())
+    }
+
+    /**
+     * Search speed plan R4: a search's two requests went out one after the other. Together: it takes as long as one, the
+     * first answer is handed on when it comes, and the whole one is what it always was, whichever came first.
+     */
+    @Test fun aSearchsTwoRequestsGoOutTogether() {
+        fun slow(plainMs: Long, songsMs: Long) = Http { m, u, h, b ->
+            Thread.sleep(if (b.orEmpty().contains(YtmCatalog.PARAMS_SONGS)) songsMs else plainMs)
+            searchHttp().request(m, u, h, b)
+        }
+        val whole = YtmCatalog(searchHttp(), "ko", "KR").search("IVE")
+        val t0 = System.nanoTime()
+        assertEquals(whole, YtmCatalog(slow(400, 400), "ko", "KR").search("IVE"))
+        val ms = (System.nanoTime() - t0) / 1_000_000
+        assertTrue("two 400 ms requests took $ms ms", ms in 400..750)
+        val firsts = ArrayList<YtmSearch>()
+        assertEquals("the songs' answer first", whole, YtmCatalog(slow(500, 0), "ko", "KR").search("IVE") { firsts += it })
+        assertEquals("the plain answer first", whole, YtmCatalog(slow(0, 500), "ko", "KR").search("IVE") { firsts += it })
+        assertEquals("each handed on once", 2, firsts.size)
+        assertEquals("the songs, in the order they keep", listOf("Y8JFxS1HlDo", "KkW4bJ9C0eA"), firsts[0].songs.map { it.id })
+        assertTrue("nothing but songs yet", firsts[0].albums.isEmpty())
+        assertEquals(whole.albums, firsts[1].albums)
     }
 
     @Test fun aSearchFailsOnlyWhenBothRequestsFail() {
