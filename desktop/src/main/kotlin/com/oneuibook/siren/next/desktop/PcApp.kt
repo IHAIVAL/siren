@@ -8,7 +8,9 @@ import com.oneuibook.siren.next.desktop.ffi.MusicException
 import com.oneuibook.siren.next.desktop.ffi.MusicFolders
 import com.oneuibook.siren.next.desktop.ffi.MusicProgress
 import com.oneuibook.siren.next.desktop.ffi.MusicSong
+import com.oneuibook.siren.next.desktop.ffi.SpotifyLabel
 import com.oneuibook.siren.next.desktop.ffi.pickFolder
+import com.oneuibook.siren.next.desktop.ffi.spotifyLabel
 import java.io.File
 import java.text.Collator
 import java.util.concurrent.Executors
@@ -67,6 +69,19 @@ class PcApp(val dir: File) : AutoCloseable {
         if (f !in music.folders) useFolders(music.folders + f)
     }
 
+    /** What the try with Spotify's own app said last ([spotifyLabel]); "": it is being asked. */
+    var label by mutableStateOf<String?>(null)
+        private set
+
+    /** Can the "Lossless" label of Spotify's own app be read off the screen, as a screen reader would? */
+    fun tryLabel() {
+        if (label == "") return
+        label = ""
+        thread(name = "siren-label", isDaemon = true) {
+            label = runCatching { said(spotifyLabel(8_000u)) }.getOrElse { it.message ?: "$it" }
+        }
+    }
+
     fun removeFolder(f: String) = useFolders(music.folders - f)
 
     fun useFolders(l: List<String>) {
@@ -110,6 +125,7 @@ class PcApp(val dir: File) : AutoCloseable {
         "sound: " + out.report(), "player: ${if (player.now.error == null) "ok" else "stopped by an error"}",
         "folders: ${music.folders.size}, songs ${music.songs.size}, unread ${music.reading ?: 0}",
         "spotify: ${spotify.step}, WebView2 ${spotify.engine}, Widevine ${spotify.widevine}",
+        "label: ${label ?: "not tried"}",
         "errors: " + spotify.errors.takeLast(8).joinToString(" | ").ifEmpty { "none" },
     ).joinToString("\n")
 
@@ -120,6 +136,13 @@ class PcApp(val dir: File) : AutoCloseable {
     }
 
     companion object {
+        /** Where the label's word was seen (hundredths of the window), and nothing else of what the window says. */
+        internal fun said(l: SpotifyLabel): String = when {
+            !l.window -> "no Spotify window"
+            else -> "${l.elements} elements, ${l.waitedMs} ms" + (if (l.minimized) ", minimized" else "") + ", found ${l.found.size}" +
+                l.found.take(8).joinToString("") { " [${it.word}${if (it.exact) "" else " in ${it.letters} letters"}, ${it.kind}, ${(it.across * 100).toInt()}:${(it.down * 100).toInt()}]" }
+        }
+
         private const val FOLDERS = "music_folders"
         private fun order(s: MusicSong) = s.disc * 10_000L + if (s.track == 0) 9_999 else s.track
 

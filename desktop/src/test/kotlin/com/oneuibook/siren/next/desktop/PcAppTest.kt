@@ -3,6 +3,8 @@ package com.oneuibook.siren.next.desktop
 import com.oneuibook.siren.next.core.ffi.WavFile
 import com.oneuibook.siren.next.core.ffi.coreVersion
 import com.oneuibook.siren.next.core.ffi.writeTestWav
+import com.oneuibook.siren.next.desktop.ffi.LabelPlace
+import com.oneuibook.siren.next.desktop.ffi.SpotifyLabel
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -109,6 +111,12 @@ class PcAppTest {
             assertFalse(r, "Secret" in r || "Singer" in r || "code=" in r)
             assertTrue(r, "Siren PC $VERSION" in r)
         } finally { app.close() }
+    }
+
+    @Test fun `the look for Spotify's label tells where it is, and no other text`() {
+        val at = LabelPlace("Lossless", false, 21u, 50020, 0.5f, 0.954f)
+        assertEquals("1200 elements, 640 ms, found 1 [Lossless in 21 letters, 50020, 50:95]", PcApp.said(SpotifyLabel(true, false, 1200u, 640u, listOf(at))))
+        assertEquals("no Spotify window", PcApp.said(SpotifyLabel(false, false, 0u, 0u, emptyList())))
     }
 
     @Test fun `pictures come from Spotify's own hosts only`() {

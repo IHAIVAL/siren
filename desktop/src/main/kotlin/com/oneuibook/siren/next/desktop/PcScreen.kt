@@ -339,6 +339,15 @@ private fun Setup(app: PcApp) {
         val s = app.spotify
         if (s.step == SpotifyPc.Step.CONNECTING || s.step == SpotifyPc.Step.READY) Row { Button("이 PC에서 로그아웃", s::signOut) }
         else Label("로그인하지 않았습니다.", Soft)
+        Label("시험: Spotify 앱의 무손실 표시 읽기", size = 18, weight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
+        Label("Spotify 앱에서 무손실 곡을 틀고 창을 화면에 둔 채로 눌러 주세요. 화면의 글자만 읽고 Spotify는 건드리지 않습니다.", Soft)
+        app.label?.let { Label(when {
+            it.isEmpty() -> "찾는 중입니다. 8초쯤 걸립니다."
+            it == "no Spotify window" -> "Spotify 앱의 창을 찾지 못했습니다."
+            "found 0" in it -> "표시를 읽지 못했습니다. ($it)"
+            else -> "결과: $it"
+        }) }
+        Row { Button("읽어 보기", app::tryLabel) }
         Label("정보", size = 18, weight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
         Label("Siren PC $VERSION", Soft)
         Label("문제가 있으면 상태를 복사해서 보내 주세요. 곡, 폴더, 계정 이름은 들어가지 않습니다.", Soft)

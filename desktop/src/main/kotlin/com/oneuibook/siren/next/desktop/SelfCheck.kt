@@ -39,6 +39,9 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         waitFor(30) { spotify.errors.any { "_error:" in it || it.startsWith("sdk:") } }
         if (spotify.widevine != "yes") wrong += "no Widevine: ${spotify.widevine}"
         if (spotify.errors.none { it.startsWith("authentication_error:") }) wrong += "Spotify's player did not get as far as the sign-in"
+        app.tryLabel()   // (there is no Spotify app here: only that Windows answers)
+        waitFor(20) { !app.label.isNullOrEmpty() }
+        if (app.label != "no Spotify window") wrong += "the look for Spotify's window: ${app.label}"
         val vault = PcVault(File(out, "vault"))
         if (!vault.set("check", "봄") || vault["check"] != "봄") wrong += "Windows did not seal a secret"
         runCatching {

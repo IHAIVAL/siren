@@ -4,6 +4,7 @@
 
 #[cfg(any(windows, test))]
 mod feed;
+mod label;
 mod music;
 mod output;
 #[cfg(any(windows, test))]
