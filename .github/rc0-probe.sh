@@ -27,10 +27,16 @@ play() { # <place> <name>: plays 12 s, stops, reads the figures
   adb shell input tap $1; sleep 12; shot "$2"; adb shell dumpsys media.audio_flinger > "$OUT/flinger_$2.txt"
   adb shell input tap $1; sleep 2; figures "$2"
 }
-play "$A" 4_aaudio; play "$T" 5_track
-if [ -n "$S" ]; then adb shell input tap $A; sleep 4; adb shell input tap $S; sleep 6; shot 6_picked; adb shell input tap $A; sleep 2; figures "speaker picked while playing"; fi
+# (the rows move as their figures come and go, so each place is read again while nothing plays)
+AN="Rust opens it (AAudio)"; TN="AudioTrack fed by the core"
+play "$(place "$AN")" 4_aaudio; play "$(place "$TN")" 5_track
+for n in "$AN" "$TN"; do
+  A=$(place "$n"); S=$(place "This phone"); adb shell input tap $A; sleep 4; adb shell input tap $S; sleep 6; shot "6_picked_${n%% *}"
+  adb shell input tap $A; sleep 2; figures "speaker picked during $n"; adb shell input tap $(place "Where the system sends it"); sleep 1
+done
 # straight from one way to the other, then leaving the page while it plays
-adb shell input tap $A; sleep 3; adb shell input tap $T; sleep 3; adb shell input tap $A; sleep 3; adb shell input keyevent KEYCODE_BACK; sleep 3
+A=$(place "$AN"); T=$(place "$TN")
+adb shell input tap $A; sleep 3; adb shell input tap $T; sleep 3; shot 7_switched; adb shell input tap $A; sleep 3; adb shell input keyevent KEYCODE_BACK; sleep 3
 [ -n "$(adb shell pidof $PKG)" ] && echo "::notice::the app lives" || echo "::error::the app died"
 PID=$(adb shell pidof $PKG | tr -d '\r'); adb logcat -d | grep -E " $PID " | tail -1500 > "$OUT/app_log.txt"
 adb logcat -b crash -d > "$OUT/crash.txt"; [ -s "$OUT/crash.txt" ] && { echo "::error::crash"; head -30 "$OUT/crash.txt"; }
