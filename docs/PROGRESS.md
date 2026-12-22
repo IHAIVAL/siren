@@ -2,6 +2,26 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## PC판 0.2.0: 휴대폰의 진짜 화면 (2026-12-23, 브랜치 `claude/project-thread-h2ucww`)
+
+임시 화면을 지우고 공유 `ui/`(브랜치 `claude/project-thread-bzbz45`의 `f1fd5b6`)의 화면을 그대로 씀. 배치 1(페이지 2/3, 플레이어 1/3). `next/`의 코드와 `core/`는 바꾸지 않음.
+
+- 가져온 방법: 두 브랜치를 합치면 Rust 브랜치와 3.10.0이 `next/`에서 부딪혀서, `ui/`, `next/vendor`, 새 글(`next/src/main/res`)만 그대로 가져옴. Rust 브랜치가 3.10.0을 받으면 제대로 합치고 `ui/`는 그쪽 것을 씀.
+- 되는 것: 홈·탐색·보관함·검색·앨범·아티스트 페이지, 미러와 플래토가 있는 플레이어, 큐, 가사, 곡 메뉴, 슬립 타이머, 셔플·반복, 음질 줄(파일은 코덱·비트·kHz·kbps), 테마와 색, 가사 설정. 파일 음악과 Spotify가 한 플레이어를 번갈아 씀(`PcPlay.kt`).
+- 창(`PcShell.kt`): 손가락으로 끌면 목록이 넘어감(`Touch.kt`, Compose 데스크톱은 터치를 마우스로 받음). 뒤로는 Esc, Alt+←, 마우스 옆 단추.
+- 0.1.x의 로그인과 폴더는 첫 실행 때 옮겨 옴(`takeOver`). 로그인은 `SecureVault`를 Windows DPAPI로 잠가 저장.
+- 아직 없는 것: YouTube Music, 음악 서버, 통합 플레이리스트, Canvas·움직이는 커버, 가사 직접 연결·편집·공유, "다른 버전 가사", 출력 고르기, 링크, 배치 2·3. 화면에서 누르면 "PC판에는 아직 없는 기능"이라고 말함.
+- `ui/`에서 고친 것 두 곳(ui 스레드에도 알림): 음악 서버가 없으면 서버 표시를 그리지 않음(`NetMark`), 앱이 자기 글로 휴대폰 글을 바꿀 수 있음(`strings.gradle.kts`).
+- `next/`에서 바로 빌드하는 작은 규칙 파일 6개(`phoneParts`): ContextQueue, SleepTimer, SongStages, TrackBpm, PlayReasons, Controls. `ui/`로 옮기면 지움.
+- 라이브러리: `ui/shared.gradle.kts`가 휴대폰 앱에 이미 있는 haze(와 haze-blur) 2.2.0, accompanist lyrics-core 0.5.1, gaze capsule 2.1.1-patch2를 PC 앱에도 넣음. 새로 고른 것은 없음(코루틴의 Swing 디스패처 대신 `WindowDispatcher.kt`).
+- 테스트: Kotlin 24개 통과. `PcShellTest`는 창 전체를 1280×720으로 그림(`desktop/build/outputs/pc-shell`). 임시 화면과 함께 지운 테스트 3개: 그림 호스트 검사(`Covers`), "목록이 한 줄씩 옴", "로그인이 잠겨 있음"(같은 내용은 `takeOver` 테스트로). 나머지는 새 구조에 맞춰 옮김.
+
+[실기기] 사용자의 Windows PC에서:
+- [ ] 0.1.x에서 고른 폴더와 Spotify 로그인이 그대로 있음
+- [ ] 손가락으로 목록이 넘어가고, 단추가 한 번에 눌림
+- [ ] 폴더 곡과 Spotify 곡이 나오고, 가사가 맞춰 넘어감
+- [ ] 화면이 끊기지 않음(플레이어 펼치기, 가사)
+
 ## PC판 PC1: 첫 앱, 이른 빌드 (2026-12-23, 브랜치 `claude/project-thread-h2ucww`, RC3 `799cd59` 합침)
 
 사용자 00:51 KST 12-23 "PC 앱 빌드 속도 좀 붙이자". PC1 전체가 아니라, PC에서 실제로 음악을 틀 수 있는 가장 이른 빌드. `next/`와 `core/`는 바꾸지 않음. PC 앱 버전은 임시로 0.1.0(질문 7이 아직 열려 있음).
