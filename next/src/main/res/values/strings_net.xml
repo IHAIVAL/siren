@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Music servers: WebDAV, FTP, songs kept on the phone (docs/NETWORK_SOURCES_PLAN.md). -->
+<resources>
+    <string name="net_kind">What kind of server</string>
+    <string name="net_kind_dav">WebDAV (NAS, Nextcloud)</string>
+    <string name="net_kind_ftp">FTP</string>
+    <string name="net_address_hint_dav">Address, e.g. https://nas.example.com:5006/music</string>
+    <string name="net_address_hint_ftp">Address, e.g. 192.168.0.5/Music</string>
+    <string name="net_address_note_dav">The WebDAV address your NAS or cloud shows. On Synology: turn on HTTPS in the WebDAV Server package (port 5006). On Nextcloud: Files, Settings, WebDAV. Only encrypted addresses (https) work.</string>
+    <string name="net_address_note_ftp">Turn on FTP in your NAS or router, with FTPS (TLS) if it has it. The folder after the address is the music folder. If the server is always encrypted from the start, add port 990.</string>
+    <string name="net_bad_address_dav">Type it as https://address/folder</string>
+    <string name="net_bad_address_http">http:// is not encrypted. Turn on HTTPS on the server and type https://</string>
+    <string name="net_bad_address_ftp">Type it as address or address/folder</string>
+    <string name="net_plain">Connect without encryption</string>
+    <string name="net_plain_note">Without encryption, your password and the music cross the network readable by anyone on it. Use it only on your own home Wi-Fi, with a password you use nowhere else. If the server has FTPS, leave this off.</string>
+    <string name="net_trust">Trust this server only</string>
+    <string name="net_untrust">Stop trusting its certificate</string>
+    <string name="net_cert_note">The server has a certificate it made itself, as most NAS do. If this is your own server, trust it: Siren then accepts this one certificate for this server and no other. You can compare the fingerprint with the one in the server\'s settings.</string>
+    <string name="net_cert_changed_note">The server shows another certificate than the one you trusted. That is normal after renewing it or resetting the NAS. If you did neither, someone may be between you and the server: don\'t trust it.</string>
+    <string name="net_fingerprint">Certificate fingerprint (SHA-256)</string>
+    <string name="net_whole">Everything there</string>
+    <string name="net_err_cert">The phone doesn\'t know the server\'s certificate</string>
+    <string name="net_err_cert_changed">The server\'s certificate has changed</string>
+    <string name="net_err_no_tls">The server has no encryption (FTPS). Turn it on there, or turn on Connect without encryption</string>
+    <string name="net_err_no_dav">There is no WebDAV at this address</string>
+    <string name="net_mobile">Also on mobile data</string>
+    <string name="net_mobile_note">Off: away from Wi-Fi only songs kept on this phone play. On: servers that can be reached from outside play too, and use your data.</string>
+    <string name="net_keep">Keep on this phone</string>
+    <string name="net_kept">Kept on this phone</string>
+    <string name="net_keeping">Keeping… %1$d of %2$d</string>
+    <string name="net_unkeep">Remove from this phone</string>
+    <string name="net_keep_said">It will stay on this phone</string>
+    <string name="net_unkeep_said">Removed from this phone</string>
+    <string name="net_keep_songs">Songs</string>
+    <string name="net_keep_of">%1$d of %2$d</string>
+    <string name="net_keep_clear">Remove all of them</string>
+    <string name="net_keep_clear_confirm">Tap again to remove all of them</string>
+    <string name="net_keep_note">Pick songs in an album, an artist, a playlist or a song\'s menu. They play without the server and are never removed by themselves. They are copied on Wi-Fi while Siren is open.</string>
+    <string name="net_keep_full">The phone is nearly full. Make some space and the rest will be copied.</string>
+    <string name="net_keep_away">The rest is copied when the server can be reached on Wi-Fi.</string>
+    <string name="net_show_all">All</string>
+    <string name="net_show_phone">This phone</string>
+    <string name="net_show_net">Network</string>
+    <string name="net_add_folder">Add a network folder</string>
+</resources>

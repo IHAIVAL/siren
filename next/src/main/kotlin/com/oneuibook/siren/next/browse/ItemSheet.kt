@@ -253,6 +253,15 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions) {
         val e = if (it.type == com.oneuibook.siren.next.local.LocalLibrary.TYPE_TRACK) buildList {
             add(Entry(play, BIcon.PLAY_SMALL) { a.playLocal(listOf(it.id), 0) })
             if (m.playlists != null) add(Entry(addShared, BIcon.QUEUE) { share1() })
+            // (a song of the user's own music server: to stay on the phone, or not any more)
+            val net = (ctx.applicationContext as? com.oneuibook.siren.next.SirenApp)?.takeIf { x -> runCatching { x.net }.isSuccess }?.net
+            val n = it.id.removePrefix("local:net.").takeIf { x -> x != it.id }
+            if (net != null && n != null) {
+                val on = net.keep.wanted(n)
+                add(Entry(ctx.getString(if (on) R.string.net_unkeep else R.string.net_keep), if (on) BIcon.CLOSE else BIcon.DOWNLOAD) {
+                    net.keepSongs(listOf(n), !on); menu.say(if (on) R.string.net_unkeep_said else R.string.net_keep_said)
+                })
+            }
             if (it.albumUri.isNotEmpty()) add(Entry(goAl, BIcon.ALBUM) {
                 m.open(Route.Detail(BrowseItem(com.oneuibook.siren.next.local.LocalLibrary.TYPE_ALBUM, it.albumUri, it.albumUri, it.albumName)))
             })

@@ -391,9 +391,9 @@ class BrowseModel(
         if (!isLocalPlace(e.uri)) return null
         val lib = local ?: return null
         val st = lib.state.value
-        if (!st.permitted || !st.loaded) return null
         val songs = lib.tracksFor(e.uri)
-        if (songs.isEmpty()) return null
+        // (a music server's need neither the permission nor the phone's files read)
+        if (songs.isEmpty() || (!st.permitted || !st.loaded) && songs.none { it.net != null }) return null
         val album = com.oneuibook.siren.next.local.LocalLibrary.isAlbumKey(e.uri)
         val g = com.oneuibook.siren.next.local.LocalLibrary.groupItem(e.uri, songs, album)
         return g.copy(title = e.title.ifEmpty { g.title }, image = e.image ?: g.image)
@@ -416,6 +416,12 @@ class BrowseModel(
     /** When this run last asked for Spotify's history (R3); 0: not yet. */
     @Volatile var historyAskedAt = 0L
         private set
+    /** Which on-device songs the lists show ([com.oneuibook.siren.next.local.LocalLibrary.SHOW]); kept. */
+    private var localShowNow by mutableStateOf(prefs.getString(com.oneuibook.siren.next.local.LocalLibrary.SHOW, null) ?: com.oneuibook.siren.next.local.LocalLibrary.SHOW_ALL)
+    var localShow: String
+        get() = localShowNow
+        set(v) { localShowNow = v; prefs.edit().putString(com.oneuibook.siren.next.local.LocalLibrary.SHOW, v).apply() }
+
     var heardVersion by mutableStateOf(0)
         private set
     @Volatile private var heardList: List<BrowseItem>? = null

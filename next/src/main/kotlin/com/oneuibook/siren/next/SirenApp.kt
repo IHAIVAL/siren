@@ -1072,7 +1072,7 @@ class SirenApp : Application() {
         override fun held() = (store.value.playback.playing && elsewhere() && (spotify.sentAway || link.remote.on) && SystemClock.elapsedRealtime() - leftAt < FOLLOW_MS) ||
             link.busy || com.oneuibook.siren.next.selftest.SelfTest.running || com.oneuibook.siren.next.pregen.Pregen.running ||
             // (a music server just added or scanned again by hand: read to its end)
-            net.scanningForUser ||
+            net.scanningForUser || net.keep.busy ||
             // (paused by a call: the song goes on after it)
             (store.value.track != null && getSystemService(android.media.AudioManager::class.java)?.mode.let { it != null && it != android.media.AudioManager.MODE_NORMAL })
         override fun rest() {

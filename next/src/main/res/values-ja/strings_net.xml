@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ミュージックサーバー: WebDAV、FTP、端末に保存した曲 (docs/NETWORK_SOURCES_PLAN.md). -->
+<resources>
+    <string name="net_kind">サーバーの種類</string>
+    <string name="net_kind_dav">WebDAV (NAS、Nextcloud)</string>
+    <string name="net_kind_ftp">FTP</string>
+    <string name="net_address_hint_dav">アドレス (例: https://nas.example.com:5006/music)</string>
+    <string name="net_address_hint_ftp">アドレス (例: 192.168.0.5/Music)</string>
+    <string name="net_address_note_dav">NASやクラウドに表示されるWebDAVのアドレスです。SynologyはWebDAV ServerパッケージでHTTPSをオンにします(ポート5006)。Nextcloudは ファイル → 設定 → WebDAV にあります。暗号化されたアドレス(https)だけ使えます。</string>
+    <string name="net_address_note_ftp">NASやルーターの設定でFTPをオンにします。FTPS(TLS)があれば一緒にオンにしてください。アドレスの後ろのフォルダが音楽フォルダです。最初から暗号化するサーバーはポート990を付けてください。</string>
+    <string name="net_bad_address_dav">https://アドレス/フォルダ の形で入力してください</string>
+    <string name="net_bad_address_http">http:// は暗号化されません。サーバーでHTTPSをオンにして https:// で入力してください</string>
+    <string name="net_bad_address_ftp">アドレス または アドレス/フォルダ の形で入力してください</string>
+    <string name="net_plain">暗号化せずに接続</string>
+    <string name="net_plain_note">暗号化しないと、パスワードと音楽がそのまま流れ、同じネットワークの人に見られるおそれがあります。自宅のWi-Fiだけで、ほかで使っていないパスワードで使ってください。サーバーにFTPSがあればオフのままにしてください。</string>
+    <string name="net_trust">このサーバーだけ信頼</string>
+    <string name="net_untrust">証明書の信頼を取り消す</string>
+    <string name="net_cert_note">サーバーが自分で作った証明書を使っています。NASはたいていそうです。自分のサーバーなら信頼してください。このサーバーのこの証明書だけを受け入れ、ほかには影響しません。下のフィンガープリントをサーバーの設定と比べられます。</string>
+    <string name="net_cert_changed_note">前に信頼したものと違う証明書です。証明書を更新したりNASを初期化したなら正常です。心当たりがなければ、誰かが間に入っているおそれがあるので信頼しないでください。</string>
+    <string name="net_fingerprint">証明書のフィンガープリント (SHA-256)</string>
+    <string name="net_whole">すべて</string>
+    <string name="net_err_cert">スマホが知らないサーバー証明書です</string>
+    <string name="net_err_cert_changed">サーバーの証明書が変わりました</string>
+    <string name="net_err_no_tls">サーバーに暗号化(FTPS)がありません。サーバーでオンにするか「暗号化せずに接続」をオンにしてください</string>
+    <string name="net_err_no_dav">このアドレスにWebDAVはありません</string>
+    <string name="net_mobile">モバイルデータでも再生</string>
+    <string name="net_mobile_note">オフ: Wi-Fiの外では端末に保存した曲だけ再生します。オン: 外から接続できるサーバーの曲も再生し、データを使います。</string>
+    <string name="net_keep">端末に保存</string>
+    <string name="net_kept">端末に保存済み</string>
+    <string name="net_keeping">保存中 %2$d曲中 %1$d</string>
+    <string name="net_unkeep">端末から削除</string>
+    <string name="net_keep_said">この端末に保存します</string>
+    <string name="net_unkeep_said">この端末から削除しました</string>
+    <string name="net_keep_songs">保存した曲</string>
+    <string name="net_keep_of">%2$d曲中 %1$d</string>
+    <string name="net_keep_clear">すべて削除</string>
+    <string name="net_keep_clear_confirm">もう一度タップするとすべて削除します</string>
+    <string name="net_keep_note">アルバム、アーティスト、プレイリスト、曲のメニューで選びます。サーバーがなくても再生でき、自動では消えません。Wi-FiでSirenを開いている間に保存します。</string>
+    <string name="net_keep_full">スマホの空き容量がほとんどありません。空けると残りを保存します。</string>
+    <string name="net_keep_away">残りはWi-Fiでサーバーに接続できたときに保存します。</string>
+    <string name="net_show_all">すべて</string>
+    <string name="net_show_phone">このデバイス</string>
+    <string name="net_show_net">ネットワーク</string>
+    <string name="net_add_folder">ネットワークフォルダを追加</string>
+</resources>

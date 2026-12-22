@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 음악 서버: WebDAV, FTP, 기기에 저장한 곡 (docs/NETWORK_SOURCES_PLAN.md). -->
+<resources>
+    <string name="net_kind">서버 종류</string>
+    <string name="net_kind_dav">WebDAV (NAS, Nextcloud)</string>
+    <string name="net_kind_ftp">FTP</string>
+    <string name="net_address_hint_dav">주소 (예: https://nas.example.com:5006/music)</string>
+    <string name="net_address_hint_ftp">주소 (예: 192.168.0.5/Music)</string>
+    <string name="net_address_note_dav">NAS나 클라우드가 알려 주는 WebDAV 주소입니다. 시놀로지는 WebDAV Server 패키지에서 HTTPS를 켜세요(포트 5006). Nextcloud는 파일 → 설정 → WebDAV에 있습니다. 암호화된 주소(https)만 됩니다.</string>
+    <string name="net_address_note_ftp">NAS나 공유기 설정에서 FTP를 켜세요. FTPS(TLS)가 있으면 같이 켜는 것이 좋습니다. 주소 뒤의 폴더가 음악 폴더입니다. 처음부터 암호화하는 서버라면 포트 990을 붙이세요.</string>
+    <string name="net_bad_address_dav">https://주소/폴더 모양으로 입력하세요</string>
+    <string name="net_bad_address_http">http://는 암호화되지 않아요. 서버에서 HTTPS를 켜고 https://로 입력하세요</string>
+    <string name="net_bad_address_ftp">주소 또는 주소/폴더 모양으로 입력하세요</string>
+    <string name="net_plain">암호화 없이 연결</string>
+    <string name="net_plain_note">암호화하지 않으면 비밀번호와 음악이 그대로 오가서, 같은 네트워크에 있는 사람이 볼 수 있습니다. 우리 집 Wi-Fi에서만, 다른 곳에 쓰지 않는 비밀번호로 쓰세요. 서버에 FTPS가 있다면 끄고 쓰세요.</string>
+    <string name="net_trust">이 서버만 신뢰</string>
+    <string name="net_untrust">인증서 신뢰 취소</string>
+    <string name="net_cert_note">서버가 스스로 만든 인증서를 쓰고 있습니다. NAS는 대부분 그렇습니다. 내 서버가 맞으면 신뢰하세요. 이 서버의 이 인증서 하나만 받아들이고 다른 곳에는 영향이 없습니다. 아래 지문을 서버 설정에 나온 것과 비교할 수 있습니다.</string>
+    <string name="net_cert_changed_note">전에 신뢰한 것과 다른 인증서입니다. 인증서를 갱신했거나 NAS를 초기화했다면 정상입니다. 그런 적이 없다면 누군가 중간에서 가로채는 것일 수 있으니 신뢰하지 마세요.</string>
+    <string name="net_fingerprint">인증서 지문 (SHA-256)</string>
+    <string name="net_whole">전체</string>
+    <string name="net_err_cert">폰이 모르는 서버 인증서예요</string>
+    <string name="net_err_cert_changed">서버 인증서가 바뀌었어요</string>
+    <string name="net_err_no_tls">서버에 암호화(FTPS)가 없어요. 서버에서 켜거나 \'암호화 없이 연결\'을 켜세요</string>
+    <string name="net_err_no_dav">이 주소에는 WebDAV가 없어요</string>
+    <string name="net_mobile">모바일 데이터에서도 재생</string>
+    <string name="net_mobile_note">끄면 Wi-Fi 밖에서는 기기에 저장한 곡만 재생됩니다. 켜면 밖에서 접속되는 서버의 곡도 재생하고, 데이터를 씁니다.</string>
+    <string name="net_keep">기기에 저장</string>
+    <string name="net_kept">기기에 저장됨</string>
+    <string name="net_keeping">저장 중 %2$d곡 중 %1$d</string>
+    <string name="net_unkeep">기기에서 지우기</string>
+    <string name="net_keep_said">이 기기에 저장합니다</string>
+    <string name="net_unkeep_said">이 기기에서 지웠어요</string>
+    <string name="net_keep_songs">저장한 곡</string>
+    <string name="net_keep_of">%2$d곡 중 %1$d</string>
+    <string name="net_keep_clear">모두 지우기</string>
+    <string name="net_keep_clear_confirm">한 번 더 누르면 모두 지워요</string>
+    <string name="net_keep_note">앨범, 아티스트, 플레이리스트, 곡의 메뉴에서 고릅니다. 서버가 없어도 재생되고 저절로 지워지지 않습니다. Wi-Fi에서 Siren이 열려 있는 동안 받습니다.</string>
+    <string name="net_keep_full">폰 저장 공간이 거의 찼어요. 공간을 비우면 나머지를 받습니다.</string>
+    <string name="net_keep_away">나머지는 Wi-Fi에서 서버에 연결되면 받습니다.</string>
+    <string name="net_show_all">전체</string>
+    <string name="net_show_phone">이 기기</string>
+    <string name="net_show_net">네트워크</string>
+    <string name="net_add_folder">네트워크 폴더 추가</string>
+</resources>

@@ -102,16 +102,44 @@ object LocalPages {
         val st by lib.state.collectAsState()
         LaunchedEffect(Unit) { if (!st.loaded) lib.load() }
         val album = r.kind == ALBUMS
-        val groups = remember(st.songs, album) { groups(st.songs, album) }
+        val show = showing(m)
+        val groups = remember(st.songs, album, show) { groups(st.songs, album, show) }
         PageFrame(r.title, padding, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null) {
-            if (blocked(st, a)) return@PageFrame
+            if (blocked(m, st, a)) return@PageFrame
+            showChips(m, show)
             itemsIndexed(groups, key = { _, it -> it.uri }) { _, it -> EntityRow(it, round = !album) { m.openItem(it, a) } }
         }
     }
 
     /** The albums (or artists) as items, the one with the newest song first (old localGroups). */
-    fun groups(songs: List<LocalSong>, album: Boolean): List<BrowseItem> =
-        LocalLibrary.group(songs, album).map { (k, l) -> LocalLibrary.groupItem(k, l, album) }
+    fun groups(songs: List<LocalSong>, album: Boolean, show: String = LocalLibrary.SHOW_ALL): List<BrowseItem> {
+        val all = show == LocalLibrary.SHOW_ALL
+        // (an album is there with all its songs, but for a server's whose every song is on the phone too)
+        return LocalLibrary.group(if (all && album) songs else LocalLibrary.shown(songs, show), album)
+            .filter { (_, l) -> !all || l.any { !it.twin } }.map { (k, l) -> LocalLibrary.groupItem(k, l, album) }
+    }
+
+    /** Whether the user has a music server (the lists then offer to show its songs only). */
+    @Composable
+    fun hasNet(): Boolean {
+        val net = com.oneuibook.siren.next.settings.netMusic() ?: return false
+        val st by net.status.collectAsState()
+        return remember(st) { net.sources.list().isNotEmpty() }
+    }
+
+    /** Which songs the lists show now: the filter's choice, all of them without a server. */
+    @Composable
+    fun showing(m: BrowseModel): String = if (hasNet()) m.localShow else LocalLibrary.SHOW_ALL
+
+    const val TAG_SHOW = "local_show"
+
+    /** 전체 · 이 기기 · 네트워크 (plan 10): over the lists of every song, album and artist, once there is a server. */
+    fun LazyListScope.showChips(m: BrowseModel, show: String) = item(key = "show") {
+        if (hasNet()) LazyRow(Modifier.testTag(TAG_SHOW), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for ((k, label) in listOf(LocalLibrary.SHOW_ALL to R.string.net_show_all, LocalLibrary.SHOW_PHONE to R.string.net_show_phone, LocalLibrary.SHOW_NET to R.string.net_show_net))
+                item(key = k) { Chip(stringResource(label), k == show) { m.localShow = k } }
+        }
+    }
 
     /** The greeting for [hour] of the day (old localHome: morning from 5, afternoon from 12, evening from 18). */
     fun greeting(hour: Int): Int = if (hour in 5..11) R.string.greet_morning else if (hour in 12..17) R.string.greet_afternoon else R.string.greet_evening
@@ -131,9 +159,9 @@ object LocalPages {
         val hour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
         val albums = remember(st.songs) { groups(st.songs, true) }
         val artists = remember(st.songs) { groups(st.songs, false) }
-        val songs = remember(st.songs) { st.songs.map(LocalLibrary::item) }
+        val songs = remember(st.songs) { LocalLibrary.shown(st.songs).map(LocalLibrary::item) }
         PageFrame(stringResource(R.string.tab_home), padding, avatar = { AccountButton(m) }, onRefresh = { lib.reload() }) {
-            if (blocked(st, a)) return@PageFrame
+            if (blocked(m, st, a)) return@PageFrame
             item(key = "greet") { SectionTitle(stringResource(greeting(hour)), modifier = Modifier.testTag(TAG_HOME)) }
             item(key = "posters") {
                 val w = posterW(win)
@@ -180,8 +208,11 @@ object LocalPages {
                     GroupRow(stringResource(R.string.lib_artists), BIcon.ARTIST, onClick = { open(ARTISTS) })
                 }
             }
-            if (blocked(st, a)) return@PageFrame
-            item(key = "count") { Caption(stringResource(R.string.n_tracks, st.songs.size)) }
+            item(key = "scan") { ScanLine() }
+            if (blocked(m, st, a)) return@PageFrame
+            item(key = "count") { Caption(stringResource(R.string.n_tracks, remember(st.songs) { LocalLibrary.shown(st.songs).size })) }
+            // (the servers' songs show without it; the phone's own do not)
+            if (!st.permitted) item(key = "local_perm") { MessageCard(BIcon.NOTE, stringResource(R.string.local_permission), stringResource(R.string.allow), a::askLocalPermission) }
         }
     }
 
@@ -197,10 +228,10 @@ object LocalPages {
         val win = rememberWin()
         val railSq = rememberRailDp()
         var salt by rememberSaveable { mutableIntStateOf(0) }
-        val songs = remember(st.songs, salt) { st.songs.shuffled().take(5).map(LocalLibrary::item) }
+        val songs = remember(st.songs, salt) { LocalLibrary.shown(st.songs).shuffled().take(5).map(LocalLibrary::item) }
         val albums = remember(st.songs, salt) { groups(st.songs, true).shuffled().take(12) }
         PageFrame(stringResource(R.string.tab_explore), padding, avatar = { AccountButton(m) }) {
-            if (blocked(st, a)) return@PageFrame
+            if (blocked(m, st, a)) return@PageFrame
             item(key = "refresh") {
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 2.dp), horizontalArrangement = Arrangement.End) {
                     RefreshChip { salt++ }
@@ -218,18 +249,32 @@ object LocalPages {
 
     /**
      * Nothing to list yet (old localBlocked): the card asking for the permission, the wait while the files are read, or
-     * the note that none were found. True when one of them was put.
+     * the note that none were found. True when one of them was put. A music server's songs show whatever became of the
+     * phone's own.
      */
-    fun LazyListScope.blocked(st: LocalLibrary.State, a: BrowseActions): Boolean {
+    fun LazyListScope.blocked(m: BrowseModel, st: LocalLibrary.State, a: BrowseActions): Boolean {
         when {
+            st.songs.any { it.net != null } -> return false
             !st.permitted -> item(key = "local_perm") {
                 MessageCard(BIcon.NOTE, stringResource(R.string.local_permission), stringResource(R.string.allow), a::askLocalPermission)
             }
             !st.loaded -> item(key = "local_wait") { Skeleton.TrackRows(DETAIL_STANDINS) }
-            st.songs.isEmpty() -> item(key = "local_none") { MessageCard(BIcon.NOTE, stringResource(R.string.local_empty)) }
+            st.songs.isEmpty() -> item(key = "local_none") {
+                MessageCard(BIcon.NOTE, stringResource(R.string.local_empty), stringResource(R.string.net_add_folder)) { m.open(Route.Settings("net")) }
+            }
             else -> return false
         }
         return true
+    }
+
+    /** What the servers' scans are doing, while one runs: "거실 PC: 태그 읽는 중… 300곡 중 120". */
+    @Composable
+    fun ScanLine() {
+        val net = com.oneuibook.siren.next.settings.netMusic() ?: return
+        val st by net.status.collectAsState()
+        for (s in remember(st) { net.sources.list() }) st[s.id]?.takeIf { it.scanning }?.let {
+            Caption(s.label() + ": " + com.oneuibook.siren.next.settings.statusText(it).orEmpty())
+        }
     }
 }
 
@@ -248,8 +293,10 @@ fun LocalListPage(m: BrowseModel, a: BrowseActions, group: BrowseItem?, padding:
     val album = group != null && LocalLibrary.isAlbumKey(group.uri)
     val sortKey = if (album) "lsort_album" else "lsort_list"
     var sort by remember(sortKey) { mutableStateOf(m.prefs.getString(sortKey, null) ?: if (album) "track" else "added") }
-    val tracks = remember(st.songs, group?.uri, sort) {
-        LocalLibrary.sorted(if (group == null) st.songs else st.songs.filter { it.albumKey == group.uri || it.artistKey == group.uri }, sort)
+    val show = if (group == null) LocalPages.showing(m) else LocalLibrary.SHOW_ALL
+    val tracks = remember(st.songs, group?.uri, sort, show) {
+        LocalLibrary.sorted(if (group == null) LocalLibrary.shown(st.songs, show)
+            else st.songs.filter { it.albumKey == group.uri || it.artistKey == group.uri && !it.twin }, sort)
     }
     val items = remember(tracks) { tracks.map(LocalLibrary::item) }
     val ids = remember(items) { items.map { it.id } }
@@ -263,7 +310,8 @@ fun LocalListPage(m: BrowseModel, a: BrowseActions, group: BrowseItem?, padding:
         if (uri != null && group != null) lib.setCover(group.uri, uri)
     }
     PageFrame(title, padding, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null) {
-        if (with(LocalPages) { blocked(st, a) }) return@PageFrame
+        if (with(LocalPages) { blocked(m, st, a) }) return@PageFrame
+        if (group == null) with(LocalPages) { showChips(m, show) }
         item(key = "buttons") {
             Row(Modifier.fillMaxWidth().splitWidth(LocalSplitMove.current).testTag(LocalPages.TAG_LIST).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp)) {
                 PillButton(BIcon.PLAY_SMALL, stringResource(R.string.play), true, Modifier.weight(1f).height(48.dp)) {
@@ -279,6 +327,7 @@ fun LocalListPage(m: BrowseModel, a: BrowseActions, group: BrowseItem?, padding:
             val opts = if (album) listOf("track" to R.string.sort_track, "title" to R.string.sort_title, "added" to R.string.sort_added, "duration" to R.string.sort_duration)
                 else listOf("added" to R.string.sort_added, "title" to R.string.sort_title, "artist" to R.string.sort_artist, "duration" to R.string.sort_duration)
             LazyRow(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (group != null && net != null && tracks.any { it.net != null }) item { KeepChip(net, tracks.mapNotNull { it.net }) }
                 items(opts.size) { i ->
                     val (key, label) = opts[i]
                     Chip(stringResource(label), key == sort) { m.prefs.edit().putString(sortKey, key).apply(); sort = key }
@@ -315,6 +364,19 @@ fun LocalListPage(m: BrowseModel, a: BrowseActions, group: BrowseItem?, padding:
             }
         }
     }
+}
+
+/** "기기에 저장" for the songs [nets] of an album or artist: how far it is while they come, the check once all are here; a tap on either takes them off. */
+@Composable
+private fun KeepChip(net: com.oneuibook.siren.next.net.NetMusic, nets: List<String>) {
+    val st by net.keep.state.collectAsState()
+    val (picked, here) = remember(st, nets) { nets.count(net.keep::wanted) to nets.count(net.keep::has) }
+    val all = picked == nets.size
+    Chip(when {
+        !all -> stringResource(R.string.net_keep)
+        here == nets.size -> stringResource(R.string.net_kept)
+        else -> stringResource(R.string.net_keeping, here, nets.size)
+    }, all) { net.keepSongs(nets, !all) }
 }
 
 /**
