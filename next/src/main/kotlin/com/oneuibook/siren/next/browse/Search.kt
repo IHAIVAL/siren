@@ -19,10 +19,12 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,6 +32,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -43,9 +46,7 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.spotify.ApiError
 import com.oneuibook.siren.next.state.Source
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -84,6 +85,9 @@ class SearchState(private val prefs: SharedPreferences) {
         picked = s
         prefs.edit().putString(SearchScope.PREF, s.key).apply()
     }
+
+    /** A term is in the field that was not sent. */
+    val typing: Boolean get() = text.trim().let { it.isNotEmpty() && it != committed }
 
     fun type(q: String) { text = q; committed = null; SearchTrace.typed(q.trim().length) }
     fun submit(q: String = text) {
@@ -138,59 +142,67 @@ private class Results(val tracks: List<BrowseItem>, val artists: List<BrowseItem
     val empty get() = listOf(tracks, artists, albums, playlists, shows, episodes, books).all { it.isEmpty() }
 }
 
+/** A search whose results are on the page: its term, its run and where it looked. */
+private data class ShownSearch(val q: String, val run: Int, val scope: SearchScope)
+
 @Composable
 fun SearchPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
     val ctx = LocalContext.current
     val s = m.search
     val liked by m.checks.collectAsState()
-    val q = s.text.trim()
-    var suggestions by remember { mutableStateOf<List<String>>(emptyList()) }
-    // typing: suggestions after 120ms; Enter or a pick searches (C6)
-    LaunchedEffect(q, s.committed) {
-        if (q.isEmpty() || s.committed == q) { suggestions = emptyList(); return@LaunchedEffect }
-        delay(120)
-        val low = q.lowercase()
-        val instant = s.history().filter { it.lowercase().contains(low) }.take(3)
-        suggestions = instant
-        val remote = withContext(Dispatchers.IO) { SearchState.suggest(q) }
-        suggestions = (instant + remote).distinct().take(7)
-        if (suggestions.isNotEmpty()) SearchTrace.suggested()
-    }
-    val typing = q.isNotEmpty() && s.committed != q
-    var shownQ by remember { mutableStateOf("") }
-    // (while a new term is typed, the last results stay)
-    LaunchedEffect(q, s.run) {
-        if (q.isEmpty()) { shownQ = ""; return@LaunchedEffect }
-        if (s.committed == q) shownQ = q
-    }
     val scope = s.scope(m.source)
+    val sections: () -> List<Source> = {
+        SearchPlan.sections(scope, SearchAvail(local = m.local?.let { it.state.value.permitted } == true, spotify = m.loggedIn()))
+    }
+    val typing by remember(s) { computedStateOf { s.typing } }
+    val sent by remember(s, scope) { computedStateOf { s.committed?.takeUnless { s.typing }?.let { ShownSearch(it, s.run, scope) } } }
+    // (search speed plan R1, "글자 하나만 고쳐도 목록이 통째로 사라졌다가 다시 뜸": the results on the page when a letter is
+    // typed over them stay, faint, each source's until its preview for the new letters has come)
+    var kept by remember(scope) { mutableStateOf<ShownSearch?>(null) }
+    LaunchedEffect(s, scope) { snapshotFlow { s.text.isBlank() to sent }.collect { (blank, now) -> if (blank) kept = null else if (now != null) kept = now } }
+    val peeks = remember(scope) { SearchPeeks() }
+    PeekLoads(m, s, peeks, sections)
     PageFrame(stringResource(R.string.search), padding) {
         // (roadmap P1: where to search, apart from the browse source; the field is the bottom bar's)
         item(key = "scopes") { ScopeChips(scope) { s.pick(it) } }
-        val avail = SearchAvail(local = m.local?.let { it.state.value.permitted } == true, spotify = m.loggedIn())
-        val sections = SearchPlan.sections(scope, avail)
-        // (b83 round item 2: while a term is typed, the suggestions as rows and the top results, Apple Music's way)
-        if (typing) { peek(m, a, s, q, scope, sections, suggestions); return@PageFrame }
-        // (no genres where Spotify isn't searched: its tiles are Spotify searches)
-        if (shownQ.isEmpty()) { browse(s, genres = SearchPlan.genres(scope)); return@PageFrame }
-        if (sections.isEmpty()) { item(key = "search:none") { Caption(ctx.getString(R.string.search_no_source)) }; return@PageFrame }
-        val rows = SearchPlan.rows(scope)
+        val from = sections()
         // (each source loads on its own, all at once; one that fails says so in its place and the others' results stay.
         // Its key holds the term, the search and the scope: what a former search still loads is dropped with it)
-        for (src in sections) item(key = SearchPlan.key(scope, src, shownQ, s.run)) {
-            Column {
-                if (scope == SearchScope.ALL) SourceHead(src)
-                when (src) {
-                    Source.LOCAL -> if (m.local == null) Caption(ctx.getString(R.string.no_results)) else LocalPages.SearchResults(m, a, shownQ, rows)
-                    Source.SPOTIFY -> SpotifySearch(m, a, shownQ, s.run, liked)
-                    Source.YTM -> {
-                        val alone = scope == SearchScope.YTM
-                        YtmSearchResults(m, a, shownQ, rows, tabs = alone)
-                        // (songs picked for a shared playlist: the term's videos, checkable; a kind's tab lists its own)
-                        if (LocalSongPick.current != null && (!alone || ytmTab.value == YtmTab.ALL)) PickVideos(shownQ)
-                    }
-                }
+        fun results(src: Source, of: ShownSearch) = item(key = SearchPlan.key(scope, src, of.q, of.run)) {
+            Column(Modifier.graphicsLayer { alpha = if (s.typing) KEPT_ALPHA else 1f }) { SourceResults(m, a, src, of, liked) }
+        }
+        val now = sent
+        when {
+            // (b83 round item 2: while a term is typed, the suggestions as rows and the top results, Apple Music's way)
+            typing -> {
+                item(key = "peek:sug") { PeekTerms(s, peeks) }
+                val old = kept
+                for (src in from) if (old != null && !peeks.answered(src)) results(src, old) else peek(m, a, s, scope, src, peeks)
             }
+            // (no genres where Spotify isn't searched: its tiles are Spotify searches)
+            now == null -> browse(s, genres = SearchPlan.genres(scope))
+            from.isEmpty() -> item(key = "search:none") { Caption(ctx.getString(R.string.search_no_source)) }
+            else -> for (src in from) results(src, now)
+        }
+    }
+}
+
+/** How faint the last search's results are while another term is typed over them. */
+private const val KEPT_ALPHA = 0.45f
+
+/** One source's results for a search sent. */
+@Composable
+private fun SourceResults(m: BrowseModel, a: BrowseActions, src: Source, of: ShownSearch, liked: Set<String>) {
+    val rows = SearchPlan.rows(of.scope)
+    if (of.scope == SearchScope.ALL) SourceHead(src)
+    when (src) {
+        Source.LOCAL -> if (m.local == null) Caption(stringResource(R.string.no_results)) else LocalPages.SearchResults(m, a, of.q, rows)
+        Source.SPOTIFY -> SpotifySearch(m, a, of.q, of.run, liked)
+        Source.YTM -> {
+            val alone = of.scope == SearchScope.YTM
+            YtmSearchResults(m, a, of.q, rows, tabs = alone)
+            // (songs picked for a shared playlist: the term's videos, checkable; a kind's tab lists its own)
+            if (LocalSongPick.current != null && (!alone || ytmTab.value == YtmTab.ALL)) PickVideos(of.q)
         }
     }
 }
@@ -306,6 +318,7 @@ fun SquareCard(it: BrowseItem, size: androidx.compose.ui.unit.Dp, onClick: () ->
 
 /** Nothing typed: recent searches as chips, then one row of genres. */
 private fun androidx.compose.foundation.lazy.LazyListScope.browse(s: SearchState, genres: Boolean = true) {
+    s.run // (the list is cleared: read again)
     val hist = s.history()
     if (hist.isNotEmpty()) item(key = "hist") {
         val look = LocalLook.current

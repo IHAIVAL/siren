@@ -78,5 +78,27 @@ class SearchSpeedTest {
         assertEquals("searches an empty page sends", emptyList<String>(), f.sent.filter { "/search" in it })
         assertTrue("the genres' row: ${texts()}", nodes().any { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_GENRES })
         assertTrue("its first genre: ${texts()}", f.ctx.resources.getStringArray(R.array.genres)[1] in texts())
+
+        // a search sent, then one more letter typed over its results (R1): they stay, faint, until the new letters'
+        // preview is there; the page is never without song rows, not even for a frame
+        m.search.type("Vaundy")
+        settle()
+        m.search.submit("Vaundy")
+        settle()
+        assertTrue("the results: ${texts()}", songRows() > 0)
+        val asked = searches().size
+        m.search.type("Vaundy s")
+        val seen = ArrayList<Int>()
+        repeat(60) { step(); seen += songRows(); Thread.sleep(15) }
+        settle()
+        assertTrue("song rows in each frame after the letter: $seen", seen.all { it > 0 })
+        assertTrue("then the new letters' preview: ${songRows()}", songRows() in 1..4)
+        assertTrue("under the typed term: ${texts()}", "Vaundy s" in texts())
+        assertEquals("one search for the new term", asked + 1, searches().size)
+
+        // the field emptied: the empty page again, at once
+        m.search.type("")
+        step(); step()
+        assertEquals("song rows on the empty page", 0, songRows())
     }
 }
