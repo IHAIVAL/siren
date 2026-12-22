@@ -1,0 +1,33 @@
+{
+"format": 1,
+"area": "match",
+"topic": "ytm-spotify-id",
+"kotlin": "SirenApp.ytmSpotifyId",
+"cases": [
+{"name": "named apart, 3 s off, on the loose search", "in": {"title": "Love wins all", "artist": "아이유", "durationMs": 271000, "answers": {"Love wins all 아이유": [{"id": "a", "title": "Love wins all", "artist": "IU", "durationMs": 274000}]}},
+ "out": {"asked": ["track:\"Love wins all\" artist:\"아이유\"", "Love wins all 아이유"], "id": "a"}},
+{"name": "named apart, 3.001 s off", "in": {"title": "Love wins all", "artist": "아이유", "durationMs": 271000, "answers": {"Love wins all 아이유": [{"id": "a", "title": "Love wins all", "artist": "IU", "durationMs": 274001}]}},
+ "out": {"asked": ["track:\"Love wins all\" artist:\"아이유\"", "Love wins all 아이유", "Love wins all"], "id": ""}},
+{"name": "found by the title alone", "in": {"title": "Love wins all", "artist": "아이유", "durationMs": 271000, "answers": {"Love wins all": [{"id": "a", "title": "Love wins all", "artist": "IU", "durationMs": 271000}]}},
+ "out": {"asked": ["track:\"Love wins all\" artist:\"아이유\"", "Love wins all 아이유", "Love wins all"], "id": "a"}},
+{"name": "the strict search has it", "in": {"title": "Love wins all", "artist": "아이유", "durationMs": 271000, "answers": {"track:\"Love wins all\" artist:\"아이유\"": [{"id": "x", "title": "Other", "artist": "아이유", "durationMs": 271000}, {"id": "a", "title": "Love Wins All (Remastered)", "artist": "아이유 (IU)", "durationMs": 286000}]}},
+ "out": {"asked": ["track:\"Love wins all\" artist:\"아이유\""], "id": "a"}},
+{"name": "15.001 s off", "in": {"title": "Love wins all", "artist": "아이유", "durationMs": 271000, "answers": {"track:\"Love wins all\" artist:\"아이유\"": [{"id": "a", "title": "Love wins all", "artist": "아이유", "durationMs": 286001}]}},
+ "out": {"asked": ["track:\"Love wins all\" artist:\"아이유\"", "Love wins all 아이유", "Love wins all"], "id": ""}},
+{"name": "the same names before the nearer length", "in": {"title": "Love wins all", "artist": "아이유", "durationMs": 271000, "answers": {"track:\"Love wins all\" artist:\"아이유\"": [{"id": "near", "title": "Love wins all", "artist": "IU", "durationMs": 271000}, {"id": "named", "title": "Love wins all", "artist": "아이유", "durationMs": 280000}]}},
+ "out": {"asked": ["track:\"Love wins all\" artist:\"아이유\""], "id": "named"}},
+{"name": "named apart, length unknown", "in": {"title": "Love wins all", "artist": "아이유", "durationMs": 271000, "answers": {"track:\"Love wins all\" artist:\"아이유\"": [{"id": "a", "title": "Love wins all", "artist": "IU"}]}},
+ "out": {"asked": ["track:\"Love wins all\" artist:\"아이유\"", "Love wins all 아이유", "Love wins all"], "id": ""}},
+{"name": "the first search fails", "in": {"title": "Love wins all", "artist": "아이유", "durationMs": 271000, "answers": {"track:\"Love wins all\" artist:\"아이유\"": "fails"}},
+ "out": {"asked": ["track:\"Love wins all\" artist:\"아이유\""], "id": null}},
+{"name": "the second search fails", "in": {"title": "Love wins all", "artist": "아이유", "durationMs": 271000, "answers": {"Love wins all 아이유": "fails"}},
+ "out": {"asked": ["track:\"Love wins all\" artist:\"아이유\"", "Love wins all 아이유"], "id": null}},
+{"name": "nowhere", "in": {"title": "Love wins all", "artist": "아이유", "durationMs": 271000},
+ "out": {"asked": ["track:\"Love wins all\" artist:\"아이유\"", "Love wins all 아이유", "Love wins all"], "id": ""}},
+{"name": "an album", "in": {"title": "T", "artist": "A"}, "out": {"asked": ["track:\"T\" artist:\"A\"", "T A", "T"], "id": ""}},
+{"name": "a video named \"artist - title\"", "in": {"title": "IVE - LOVE DIVE (Official Video)", "artist": "starshipTV", "durationMs": 180000, "answers": {"track:\"LOVE DIVE\" artist:\"IVE\"": [{"id": "a", "title": "LOVE DIVE", "artist": "IVE", "durationMs": 178000}]}},
+ "out": {"asked": ["track:\"IVE - LOVE DIVE (Official Video)\" artist:\"starshipTV\"", "IVE - LOVE DIVE (Official Video) starshipTV", "IVE - LOVE DIVE (Official Video)"], "id": ""}},
+{"name": "no artist known", "in": {"title": "Title", "durationMs": 100000, "answers": {"Title": [{"id": "a", "title": "Title", "artist": "X", "durationMs": 101000}]}, "artist": ""},
+ "out": {"asked": ["track:\"Title\" artist:\"\"", "Title"], "id": "a"}}
+]
+}

@@ -1,0 +1,18 @@
+{
+"format": 1,
+"area": "play",
+"topic": "player-error-quiet",
+"kotlin": "spotify.PlayReasons.quietPlayerError",
+"cases": [
+{"name": "playback_error, playing here", "in": {"playingHere": true, "kind": "playback_error"}, "out": false},
+{"name": "playback_error", "in": {"kind": "playback_error"}, "out": true},
+{"name": "authentication_error, playing here", "in": {"playingHere": true, "kind": "authentication_error"}, "out": false},
+{"name": "authentication_error", "in": {"kind": "authentication_error"}, "out": true},
+{"name": "account_error, playing here", "in": {"playingHere": true, "kind": "account_error"}, "out": false},
+{"name": "account_error", "in": {"kind": "account_error"}, "out": false},
+{"name": "initialization_error, playing here", "in": {"playingHere": true, "kind": "initialization_error"}, "out": false},
+{"name": "initialization_error", "in": {"kind": "initialization_error"}, "out": false},
+{"name": "none, playing here", "in": {"playingHere": true, "kind": ""}, "out": false},
+{"name": "none", "in": {"kind": ""}, "out": false}
+]
+}

@@ -1,0 +1,30 @@
+{
+"format": 1,
+"area": "lyrics",
+"topic": "lyrics-plus",
+"kotlin": "LyricsPlus.parse",
+"cases": [
+{"name": "lines and syllables", "in": {"body": "{\"lyrics\": [{\"time\": 1000, \"duration\": 2000, \"text\": \"one two\", \"syllabus\": [{\"time\": 1000, \"duration\": 400, \"text\": \"one \"}, {\"time\": 1400, \"duration\": 600, \"text\": \"two\"}]}, {\"time\": 4000, \"duration\": 0, \"text\": \"three\"}]}"},
+ "out": {"lines": [{"startMs": 1000, "endMs": 3000, "text": "one two", "words": [{"startMs": 1000, "durMs": 400, "text": "one "}, {"startMs": 1400, "durMs": 600, "text": "two"}], "explicitEnd": true}, {"startMs": 4000, "text": "three"}], "synced": true}},
+{"name": "background syllables left out", "in": {"body": "{\"lyrics\": [{\"time\": 1000, \"duration\": 2000, \"text\": \"one (ooh)\", \"syllabus\": [{\"time\": 1000, \"duration\": 400, \"text\": \"one\"}, {\"time\": 1400, \"duration\": 600, \"text\": \"(ooh)\", \"isBackground\": true}]}]}"},
+ "out": {"lines": [{"startMs": 1000, "endMs": 3000, "text": "one", "words": [{"startMs": 1000, "durMs": 400, "text": "one"}], "explicitEnd": true}], "synced": true}},
+{"name": "only background", "in": {"body": "{\"lyrics\": [{\"time\": 1000, \"duration\": 2000, \"text\": \"(ooh)\", \"syllabus\": [{\"time\": 1400, \"duration\": 600, \"text\": \"(ooh)\", \"isBackground\": true}]}]}"},
+ "out": {"lines": [{"startMs": 1000, "endMs": 3000, "text": "(ooh)", "explicitEnd": true}], "synced": true}},
+{"name": "a syllable before its line", "in": {"body": "{\"lyrics\": [{\"time\": 1000, \"duration\": 2000, \"text\": \"x\", \"syllabus\": [{\"time\": 800, \"duration\": 0, \"text\": \"one\"}]}]}"},
+ "out": {"lines": [{"startMs": 800, "endMs": 3000, "text": "one", "words": [{"startMs": 800, "durMs": 1, "text": "one"}], "explicitEnd": true}], "synced": true}},
+{"name": "a line without a time", "in": {"body": "{\"lyrics\": [{\"text\": \"one\"}, {\"time\": 5, \"text\": \"two\"}]}"},
+ "out": {"lines": [{"startMs": 5, "text": "two"}], "synced": true}},
+{"name": "out of order", "in": {"body": "{\"lyrics\": [{\"time\": 9, \"text\": \"b b\"}, {\"time\": 5, \"text\": \"a a\"}]}"},
+ "out": {"lines": [{"startMs": 5, "text": "a a"}, {"startMs": 9, "text": "b b"}], "synced": true}},
+{"name": "times as text", "in": {"body": "{\"lyrics\": [{\"time\": \"1500\", \"duration\": \"20\", \"text\": \"a a\"}]}"},
+ "out": {"lines": [{"startMs": 1500, "endMs": 1520, "text": "a a", "explicitEnd": true}], "synced": true}},
+{"name": "no lyrics", "in": {"body": "{\"lyrics\": []}"}, "out": null},
+{"name": "another shape", "in": {"body": "{\"x\": 1}"}, "out": null},
+{"name": "not JSON", "in": {"body": "nope"}, "out": null},
+{"name": "null", "in": {"body": null}, "out": null},
+{"name": "from the tests: {\"type\":\"Word\",\"lyrics\":[         {\"time\":12000,\"duration\":2000,\"text\"", "in": {"body": "{\"type\":\"Word\",\"lyrics\":[\n        {\"time\":12000,\"duration\":2000,\"text\":\"\",\"syllabus\":[{\"time\":12000,\"duration\":500,\"text\":\"お\"},{\"time\":12500,\"duration\":400,\"text\":\"ど\"},\n          {\"time\":12900,\"duration\":300,\"text\":\"(ah)\",\"isBackground\":true},{\"time\":13000,\"duration\":900,\"text\":\"り\"}]},\n        {\"time\":15000,\"duration\":1500,\"text\":\"line only\"}]}"},
+ "out": {"lines": [{"startMs": 12000, "endMs": 14000, "text": "おどり", "words": [{"startMs": 12000, "durMs": 500, "text": "お"}, {"startMs": 12500, "durMs": 400, "text": "ど"}, {"startMs": 13000, "durMs": 900, "text": "り"}], "explicitEnd": true}, {"startMs": 15000, "endMs": 16500, "text": "line only", "explicitEnd": true}], "synced": true}},
+{"name": "from the tests: {\"lyrics\":[]}", "in": {"body": "{\"lyrics\":[]}"}, "out": null},
+{"name": "from the tests: not json", "in": {"body": "not json"}, "out": null}
+]
+}

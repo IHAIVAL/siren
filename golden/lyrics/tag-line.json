@@ -1,0 +1,33 @@
+{
+"format": 1,
+"area": "lyrics",
+"topic": "tag-line",
+"kotlin": "LyricsTimeline.isTagLine",
+"cases": [
+{"name": "Anime ver. MV", "in": {"s": "Anime ver. MV"}, "out": true},
+{"name": "(TV size)", "in": {"s": "(TV size)"}, "out": true},
+{"name": "MV", "in": {"s": "MV"}, "out": true},
+{"name": "M/V", "in": {"s": "M/V"}, "out": true},
+{"name": "[Verse]", "in": {"s": "[Verse]"}, "out": true},
+{"name": "version", "in": {"s": "version"}, "out": true},
+{"name": "aversion", "in": {"s": "aversion"}, "out": false},
+{"name": "a (b)", "in": {"s": "a (b)"}, "out": false},
+{"name": "(a) b", "in": {"s": "(a) b"}, "out": false},
+{"name": "【MV】", "in": {"s": "【MV】"}, "out": true},
+{"name": "full size", "in": {"s": "full size"}, "out": true},
+{"name": "never.", "in": {"s": "never."}, "out": false},
+{"name": "one ver.", "in": {"s": "one ver."}, "out": true},
+{"name": "music video", "in": {"s": "music video"}, "out": true},
+{"name": "VER.1", "in": {"s": "VER.1"}, "out": true},
+{"name": "애니ver.", "in": {"s": "애니ver."}, "out": true,
+ "onPhone": false},
+{"name": "アニメver. MV", "in": {"s": "アニメver. MV"}, "out": true},
+{"name": "TVサイズMV", "in": {"s": "TVサイズMV"}, "out": true,
+ "onPhone": false},
+{"name": "이 version은", "in": {"s": "이 version은"}, "out": true,
+ "onPhone": false},
+{"name": "empty", "in": {"s": ""}, "out": false},
+{"name": "First line", "in": {"s": "First line"}, "out": false},
+{"name": "a", "in": {"s": "a"}, "out": false}
+]
+}

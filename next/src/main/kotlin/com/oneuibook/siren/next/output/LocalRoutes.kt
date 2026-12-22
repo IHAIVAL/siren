@@ -207,6 +207,8 @@ class LocalRoutes(
         if (preferredId != null) letGo()
         moving = target
         picked = route
+        switched = target
+        switchedAt = android.os.SystemClock.elapsedRealtime()
         main.removeCallbacks(late)
         main.postDelayed(late, VERIFY_MS)
         log("to " + kindName(route) + ": asked the system")
@@ -223,6 +225,22 @@ class LocalRoutes(
         lastMoved = false
         log("to " + kindName(to) + ": not moved")
         if (localSong()) prefer(picked) else say(R.string.output_cannot_switch)
+    }
+
+    /** The output [switchTo] last asked for, and when. */
+    private var switched: Outputs.Route? = null
+    private var switchedAt = 0L
+
+    /**
+     * 3.8.1: the sound is on its way to an output picked in Siren (within [VERIFY_MS]). Android says "headphones gone"
+     * for that too when a Bluetooth device gives way to another output: no reason to pause. Not when the picked output
+     * itself went away meanwhile.
+     */
+    fun switching(): Boolean {
+        val to = switched ?: return false
+        if (android.os.SystemClock.elapsedRealtime() - switchedAt > VERIFY_MS) return false
+        read()
+        return _now.value.routes.any { it.sys == to.sys }
     }
 
     private fun say(res: Int) = android.widget.Toast.makeText(appContext, res, android.widget.Toast.LENGTH_LONG).show()

@@ -1,0 +1,29 @@
+{
+"format": 1,
+"area": "lyrics",
+"topic": "yrc",
+"kotlin": "LyricsText.parseYrc",
+"cases": [
+{"name": "words", "in": {"text": "[1000,2000](1000,400,0)one (1400,600,0)two\n[4000,1500](4000,1500,0)three"},
+ "out": {"lines": [{"startMs": 1000, "endMs": 3000, "text": "one two", "words": [{"startMs": 1000, "durMs": 400, "text": "one "}, {"startMs": 1400, "durMs": 600, "text": "two"}], "explicitEnd": true}, {"startMs": 4000, "endMs": 5500, "text": "three", "words": [{"startMs": 4000, "durMs": 1500, "text": "three"}], "explicitEnd": true}], "synced": true}},
+{"name": "credits in JSON before it", "in": {"text": "{\"t\":0,\"c\":[{\"tx\":\"作词\"}]}\n[1000,2000](1000,400,0)one"},
+ "out": {"lines": [{"startMs": 1000, "endMs": 3000, "text": "one", "words": [{"startMs": 1000, "durMs": 400, "text": "one"}], "explicitEnd": true}], "synced": true}},
+{"name": "a length of 0", "in": {"text": "[1000,0](1000,0,0)one"},
+ "out": {"lines": [{"startMs": 1000, "endMs": 1001, "text": "one", "words": [{"startMs": 1000, "durMs": 1, "text": "one"}], "explicitEnd": true}], "synced": true}},
+{"name": "an empty word", "in": {"text": "[1000,900](1000,400,0)(1400,500,0)two"},
+ "out": {"lines": [{"startMs": 1000, "endMs": 1900, "text": "two", "words": [{"startMs": 1400, "durMs": 500, "text": "two"}], "explicitEnd": true}], "synced": true}},
+{"name": "no words", "in": {"text": "[1000,900]one two"}, "out": null},
+{"name": "spaces only", "in": {"text": "[1000,900](1000,900,0)  "}, "out": null},
+{"name": "out of order", "in": {"text": "[4000,100](4000,100,0)b\n[1000,100](1000,100,0)a"},
+ "out": {"lines": [{"startMs": 1000, "endMs": 1100, "text": "a", "words": [{"startMs": 1000, "durMs": 100, "text": "a"}], "explicitEnd": true}, {"startMs": 4000, "endMs": 4100, "text": "b", "words": [{"startMs": 4000, "durMs": 100, "text": "b"}], "explicitEnd": true}], "synced": true}},
+{"name": "a bracket in a word", "in": {"text": "[1000,900](1000,400,0)(a)(1400,500,0)b"},
+ "out": {"lines": [{"startMs": 1000, "endMs": 1900, "text": "b", "words": [{"startMs": 1400, "durMs": 500, "text": "b"}], "explicitEnd": true}], "synced": true}},
+{"name": "Windows line ends", "in": {"text": "[1000,900](1000,900,0)one\u000d\n[2000,900](2000,900,0)two\u000d\n"},
+ "out": {"lines": [{"startMs": 1000, "endMs": 1900, "text": "one", "words": [{"startMs": 1000, "durMs": 900, "text": "one"}], "explicitEnd": true}, {"startMs": 2000, "endMs": 2900, "text": "two", "words": [{"startMs": 2000, "durMs": 900, "text": "two"}], "explicitEnd": true}], "synced": true}},
+{"name": "empty", "in": {"text": ""}, "out": null},
+{"name": "null", "in": {"text": null}, "out": null},
+{"name": "from the tests: [1000,2000]Hel(1000,500)lo(1500,500) [3000,1000]world(3000,1000)", "in": {"text": "[1000,2000]Hel(1000,500)lo(1500,500)\n[3000,1000]world(3000,1000)"}, "out": null},
+{"name": "from the tests: [1000,2000](1000,500,0)Hel(1500,500,0)lo", "in": {"text": "[1000,2000](1000,500,0)Hel(1500,500,0)lo"},
+ "out": {"lines": [{"startMs": 1000, "endMs": 3000, "text": "Hello", "words": [{"startMs": 1000, "durMs": 500, "text": "Hel"}, {"startMs": 1500, "durMs": 500, "text": "lo"}], "explicitEnd": true}], "synced": true}}
+]
+}

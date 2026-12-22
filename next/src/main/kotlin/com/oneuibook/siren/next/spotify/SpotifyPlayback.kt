@@ -687,6 +687,14 @@ class SpotifyPlayback(
         later(1200) { refresh(force = true) }
     }
 
+    /** The in-app player pauses at once, without the soft fade (3.8.1: headphones out, the fade would come from the speaker). */
+    fun pauseHere() {
+        if (!inAppActive || !store.value.playback.playing) return
+        optimistic { it.copy(playback = it.playback.copy(playing = false, positionMs = it.playback.positionAt(clock()), reportedAtMs = clock())) }
+        device.togglePlay(true, 0)
+        expectState()
+    }
+
     fun next() = skip(1)
     /** ⏮: past 3 s from the start of the song, else the song before. */
     fun previous() = if (store.value.playback.positionAt(clock()) > 3000) seek(0) else skip(-1)

@@ -8,6 +8,9 @@ import java.util.Locale
  */
 object LyricsText {
     private val TAG = Regex("\\[(\\d+):(\\d+)(?:[.:](\\d+))?]")
+    private val GAP = Regex("[ \\t]{2,}")
+    /** A singer's mark before a word-timed line ("v1: <00:01.00>…"): not sung. */
+    private val SINGER = Regex("\\s*(v\\d+|bg|[FMD])\\s*:\\s*")
     private val OFFSET_TAG = Regex("\\[offset:([+-]?\\d+)]", RegexOption.IGNORE_CASE)
     private val ELRC_WORD = Regex("<(\\d+):(\\d+)(?:[.:](\\d+))?>([^<]*)")
     private val YRC_LINE = Regex("^\\[(\\d+),(\\d+)](.*)$")
@@ -50,7 +53,12 @@ object LyricsText {
         return ko + ": " + text.substring(m.range.last + 1).trim()
     }
 
-    /** Standard LRC ([offset:±ms] honoured), enhanced LRC word timing, else the plain text unsynced. */
+    /**
+     * Standard LRC ([offset:±ms] honoured), enhanced LRC word timing, else the plain text unsynced. The times a line
+     * begins with are when it is sung (several: a repeated line). A time further in is a mark inside the line: the line
+     * keeps all its words (3.8.1: "[00:10.00]one [00:12.00]two" lost "one" and showed "two" twice). Such a mark gives no
+     * word timing: one stray mark must not make a line-synced file rank as a word-synced one.
+     */
     fun parse(synced: String?, plain: String?): Lyrics? {
         val lines = ArrayList<Line>()
         if (!synced.isNullOrEmpty() && synced != "null") {
@@ -58,10 +66,12 @@ object LyricsText {
             for (raw in synced.split("\n")) {
                 val tags = TAG.findAll(raw).toList()
                 if (tags.isEmpty()) continue
-                val body = raw.substring(tags.last().range.last + 1).trim()
-                val words = enhancedWords(body, offset)
+                var from = tags.first().range.first
+                val starts = tags.takeWhile { t -> raw.substring(from, t.range.first).isBlank().also { if (it) from = t.range.last + 1 } }
+                val body = (if (starts.size == tags.size) raw.substring(from) else raw.substring(from).replace(TAG, "").replace(GAP, " ")).trim()
+                val words = enhancedWords(body, offset, starts.map { tagMs(it.groupValues[1], it.groupValues[2], it.groupValues[3]) })
                 val text = words?.joinToString("") { it.text }?.trim() ?: body
-                for (m in tags) lines += Line(maxOf(0L, tagMs(m.groupValues[1], m.groupValues[2], m.groupValues[3]) - offset), 0, text, words)
+                for (m in starts) lines += Line(maxOf(0L, tagMs(m.groupValues[1], m.groupValues[2], m.groupValues[3]) - offset), 0, text, words)
             }
             lines.sortBy { it.startMs }
         }
@@ -79,14 +89,19 @@ object LyricsText {
         return ms
     }
 
-    private fun enhancedWords(body: String, offset: Long): List<Word>? {
+    /** [lineTimes]: the line's own, from the file. What stands before the first word time is sung from the line's time on (3.8.1: it was lost). */
+    private fun enhancedWords(body: String, offset: Long, lineTimes: List<Long>): List<Word>? {
         if ('<' !in body) return null
         val ms = ELRC_WORD.findAll(body).toList()
         if (ms.isEmpty()) return null
-        val starts = ms.map { maxOf(0L, tagMs(it.groupValues[1], it.groupValues[2], it.groupValues[3]) - offset) }
-        return ms.indices.map { i ->
+        val times = ms.map { tagMs(it.groupValues[1], it.groupValues[2], it.groupValues[3]) }.toMutableList()
+        val texts = ms.map { it.groupValues[4] }.toMutableList()
+        val lead = body.substring(0, ms.first().range.first)
+        if (lead.isNotBlank() && !SINGER.matches(lead)) { times.add(0, lineTimes.filter { it <= times[0] }.maxOrNull() ?: times[0]); texts.add(0, lead) }
+        val starts = times.map { maxOf(0L, it - offset) }
+        return starts.indices.map { i ->
             val d = if (i + 1 < starts.size) maxOf(80L, starts[i + 1] - starts[i]) else 500L
-            Word(starts[i], d, ms[i].groupValues[4])
+            Word(starts[i], d, texts[i])
         }
     }
 

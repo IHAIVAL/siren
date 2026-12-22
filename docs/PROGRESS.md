@@ -2,6 +2,47 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## 3.8.1 아이콘 색·폴백·이어폰·가사 (2026-12-22)
+
+- 사용자 "ㅇㅇ"(코디네이터가 정리한 목록 1~4번). 브랜치 `claude/project-thread-zgpswd`(3.8.0 위, 골든 브랜치 `fjb2do` 포함). 버전은 안 올림: 3.8.1 테스트 빌드에 합칠 때.
+
+### 폴백 모드: "Single Version" · "Original Mix" 원곡
+
+- `YtmFallback.otherVersion`: 괄호 안이나 " - " 뒤가 통째로 "발매된 그대로"라는 말일 때만(single / album / original + version, ver, mix, edit …) 다른 버전으로 보지 않음.
+  리믹스, 라이브, 커버, 사람 이름이 붙은 mix, "Extended Mix" 등은 전처럼 거름.
+- 테스트: `YtmFallbackTest.theOriginalWithItsReleasesNameIsTheSong`(받을 것과 거를 것 목록).
+- 바꾼 골든: `match/fallback-version.json` 3개("Song - Single Version", "Song (Original Mix)", "Song - Album Ver." → 다른 버전 아님).
+
+### 가운데에 시각이 하나 더 있는 가사 줄
+
+- `LyricsText.parse`: 줄 맨 앞에 이어진 시각만 그 줄이 불리는 때로 봄. 가운데·끝의 시각은 글자에서 지우고 줄은 온전히 둠. 단어 시각으로 쓰지는 않음(파일 하나가
+  단어별 가사로 잘못 순위에 오르지 않게). 단어별 LRC에서 첫 단어 시각 앞의 글자도 줄의 시각부터 불리는 첫 단어로 살림("v1:" 같은 가수 표시는 뺌).
+- 테스트: `lyrics/LrcMidTimeTest` 5개.
+- 바꾼 골든: `lyrics/lrc.json` 2개(위 두 경우), `lyrics/any.json` 1개("four": 모르는 JSON 모양을 LRC로 읽은 것. 전에도 지금도 쓸 수 없는 답이고, 같은 줄이 세 번 나오던 것이 한 줄이 됨).
+
+### 이어폰을 뽑으면 Spotify도 멈춤 (AUDIO_OUTPUT_PLAN O5)
+
+- 계획서 3.3 ⑥의 "Spotify 곡은 멈추지 않음"은 **코드와 달랐음**: `PlayRouter.onNoisy`가 이미 멈추고 있었음(`UnplugTest`). 실제로 비어 있던 곳:
+  부드러운 일시정지가 켜져 있으면 스피커로 소리가 새면서 서서히 멈췄고, Siren 안에서 출력을 바꿔도 멈출 수 있었음.
+- `SpotifyPlayback.pauseHere`: 이 폰의 Siren에서 재생 중일 때만, 페이드 없이 바로 멈춤(다시 재생되는 일 없음). 다른 Connect 기기나 다른 Siren을 조종 중이면 그대로 둠.
+- `LocalRoutes.switching`: Siren에서 고른 지 4초 안이고 고른 출력이 아직 목록에 있으면 뽑힌 것으로 보지 않음(Spotify, 내 기기 음악, YouTube Music 모두).
+- 테스트: `playback/UnplugAppTest` 5개(앱 전체에 실제 시스템 신호를 보냄).
+
+### 플레이어 위 아이콘 색
+
+- 사용자(폴드 울트라 분할 화면 스크린샷): 짙은 보라 플레이어 위에서 상단바 아이콘과 ⋮가 검정. 원인: 영상이나 가사 화면이 아니면 앱 테마만 보고 정했고(라이트 테마 = 검정),
+  분할 화면에서는 플레이어가 아예 말하지 않았음(`StatusInk`).
+- `ui/TopLight`: 화면을 그리는 `Stage`로 아이콘 뒤 자리만 아주 작게 한 번 더 그려 평균 밝기를 잼(배경, 미러, 커버, 그 위 Canvas의 정지 화면). 곡이 바뀔 때(전환 중간),
+  움직임이 멈춘 뒤, 배경이 만들어진 뒤에만 잼. 밝기 0.3(흰색 대비 3:1) 위면 검정. 두 테마 모두. 상단바와 ⋮는 따로 잼.
+  가사 화면은 전처럼 흰색. Canvas는 재생 중 프레임이 아니라 정지 화면 기준.
+- **분할 화면의 한계**: Android는 창 하나의 상단바 아이콘을 한 색으로만 그림. 배터리·시계가 있는 오른쪽, 곧 플레이어를 따르고, 흰 아이콘 밑의 밝은 창에는 위쪽에만
+  옅은 막(탐색 창 0.30, 밝은 커버 0.46)을 깖. 두 창이 다 밝을 때만 검정.
+- 테스트: `ui/TopLightShotTest` 7개(실제 플레이어 화면: 분할·폰·전체, 두 테마, 곡 넘김, Canvas), `StatusInkTest`에 2개.
+- 실기기에서 잰 것은 아직 없음(잴 때 걸리는 시간 포함).
+
+- [실기기] 대기: 분할 화면·폰에서 상단바 아이콘과 ⋮ 색(짙은 커버, 밝은 커버, Canvas, 곡 넘길 때), 분할 화면 탐색 창 위쪽의 옅은 막, Spotify 재생 중 이어폰을 뽑을 때 바로
+  멈추는지, Siren에서 출력을 바꿀 때 안 멈추는지.
+
 ## 3.8.1 테스트 빌드: 합친 것 (2026-12-22, 브랜치 `claude/project-thread-tdik4h`)
 
 - 검색 속도(아래 절) 위에 차례로, 병합 커밋 하나씩: 3.8.0 최종 `3669479`(b167), HERO Canvas 폭 `18f69e6`, Rust 코어 RC0 `49da71e`.
@@ -242,6 +283,20 @@
 - 한계: 분할 손잡이를 끄는 동안 영상 발끝이 칸 바닥에 닿는 순간 선에서 바닥으로 한 번에 옮겨 감(다른 선 사이 이동도 3.7.2부터 같은 방식).
 - [실기기] 대기: 커버의 The Last Of The Real Ones·だって僕は 경계, 분할 화면 발끝, 메인 전체 화면 폭과 양옆, 두 단 가사 화면의 막. 3.7.2의 [실기기]
   가운데 Night Visions 이음매, Demons 뒤집기, ⋮ 끄기도 아직 답 없음.
+## Rust로 옮기기 전 지금 동작 고정 (2026-12-22, 테스트만, 버전 그대로)
+
+- 사용자 승인 "ㅇㅇ"(코디네이터 제안 1번). Rust 계획은 `docs/RUST_PC_PLAN.md`(브랜치 `claude/project-thread-4rkw81`) §5.3.
+  브랜치 `claude/project-thread-fjb2do`(기준 3.7.2 441c60a). 앱 코드는 바꾸지 않음.
+- `golden/<영역>/<주제>.json` 108개, 4,268가지(폴백·대기열은 그 안에 단계 약 1,900개): 오늘의 Kotlin이 내는 답. 형식·다시 적는 법·옮길 때 조심할 것은 `golden/README.md`.
+  비교는 `next/src/test/…/golden/GoldenTest`(단위 테스트에 포함, 약 10초). `golden/`이 바뀌면 단위 테스트가 다시 돌게 `next/build.gradle.kts`에 입력으로 넣음.
+- 확인: 답 하나를 일부러 바꾸면 그 경우의 이름과 함께 실패, 파일을 빼도 실패. 전체 단위 테스트 실패 0(동작 테스트 `behaviourDebugUnitTest`는 돌리지 않음).
+- 적으면서 본 이상한 답(고치지 않음, 지금 답 그대로 적음):
+  - `YtmFallback.otherVersion`: YouTube Music 제목에 "Single Version", "Original Mix", "Album Ver."가 붙으면 원곡인데도 다른 버전으로 보고 고르지 않음. (3.8.1에서 고침)
+  - `UnifiedPlaylists.norm`: "①", "½", "Ⅳ"처럼 기호뿐인 제목은 빈 글자가 되어 같은 곡으로 짝지어지지 않음.
+  - LRC 한 줄 가운데 시각이 또 있으면("[00:10.00]one [00:12.00]two") 앞부분 "one"이 사라짐. (3.8.1에서 고침)
+  - 단어별 LRC에서 첫 단어 시각 앞의 글자가 사라짐. (3.8.1에서 고침)
+  - `SpotifyMapping.track`: Spotify가 곡 id를 null로 주면(PC의 내 파일을 재생할 때) `spotify:null`이라는 곡이 됨.
+  - 휴대폰의 정규식은 한글·가나도 글자로 보므로 "노래cover", "노래speed up", "애니ver."처럼 붙여 쓴 말을 휴대폰에서는 못 알아봄(PC 테스트에서는 알아봄).
 
 ## 3.7.2 Canvas·움직이는 커버 묶음 (2026-12-22)
 

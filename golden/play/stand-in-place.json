@@ -1,0 +1,18 @@
+{
+"format": 1,
+"area": "play",
+"topic": "stand-in-place",
+"kotlin": "ytm.StandInPlace.of, nameless",
+"cases": [
+{"name": "no list", "in": {"uri": null, "count": 7, "known": [{"kind": "PLAYLIST", "name": "A", "uri": "spotify:playlist:a"}]},
+ "out": {"place": {"kind": "NONE", "count": 7}, "nameless": false}},
+{"name": "a named one first", "in": {"uri": "spotify:playlist:a", "count": 7, "known": [{"kind": "PLAYLIST", "uri": "spotify:playlist:a"}, {"kind": "PLAYLIST", "name": "A", "uri": "spotify:playlist:a", "count": 3}]},
+ "out": {"place": {"kind": "PLAYLIST", "name": "A", "uri": "spotify:playlist:a", "count": 3}, "nameless": false}},
+{"name": "known without a name", "in": {"uri": "spotify:playlist:a", "count": 7, "known": [{"kind": "PLAYLIST", "uri": "spotify:playlist:a"}]},
+ "out": {"place": {"kind": "PLAYLIST", "uri": "spotify:playlist:a"}, "nameless": true}},
+{"name": "not known, an album", "in": {"uri": "spotify:album:b", "count": 7, "known": [{"kind": "PLAYLIST", "name": "A", "uri": "spotify:playlist:a"}]},
+ "out": {"place": {"kind": "ALBUM", "uri": "spotify:album:b", "count": 7}, "nameless": true}},
+{"name": "not known, a playlist", "in": {"uri": "spotify:playlist:b", "count": 7, "known": []},
+ "out": {"place": {"kind": "PLAYLIST", "uri": "spotify:playlist:b", "count": 7}, "nameless": true}}
+]
+}
