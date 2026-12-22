@@ -130,7 +130,13 @@ fun PlayerScreen(
     // the tablet split's share the user dragged to, kept per window width (§3.5)
     val prefs = remember { app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE) }
     val shareKey = "split_share_${win.w.toInt()}"
-    var picked by remember(shareKey) { mutableStateOf(prefs.getFloat(shareKey, -1f).takeIf { it > 0f }) }
+    // (a share left off the lines by an earlier version is put right as it is read)
+    var picked by remember(shareKey) {
+        val kept = prefs.getFloat(shareKey, -1f).takeIf { it > 0f }
+        val rest = kept?.let { SplitShare.rest(kind, win.w, it) }
+        if (rest != null && rest != kept) prefs.edit().putFloat(shareKey, rest).apply()
+        mutableStateOf(rest)
+    }
     val share = SplitShare.resolve(kind, win.w, picked)
     // (old: out of the full window the split comes back at the ratio it had before the handle was dragged there. The
     // drag to the full window goes through the largest share on its way, and that was what Next remembered and came
@@ -141,7 +147,7 @@ fun PlayerScreen(
         androidx.compose.runtime.snapshotFlow { motion.expand.value }.collect { e ->
             if (e >= 1f && shareBack.on) {
                 shareBack.on = false
-                val v = shareBack.value
+                val v = shareBack.value?.let { SplitShare.rest(kind, win.w, it) }
                 picked = v
                 prefs.edit().apply { if (v == null) remove(shareKey) else putFloat(shareKey, v) }.apply()
             } else if (e <= 0f && !shareBack.held) shareBack.on = false
@@ -164,10 +170,19 @@ fun PlayerScreen(
             if (keep) prefs.edit().putFloat(shareKey, to).apply()
         }
     }
+    // (user 12-23 "1대2아닌데": beside the pages the share rests on a third line whatever brought it there. A handle let go
+    // a little way into the full window goes back to the split through no snap of its own: it stood at the largest share)
+    val snapsNow = SplitShare.snaps(kind, win.w)
+    androidx.compose.runtime.LaunchedEffect(shareKey, snapsNow.size) {
+        if (snapsNow.size < 2) return@LaunchedEffect
+        androidx.compose.runtime.snapshotFlow {
+            val now = SplitShare.resolve(kind, win.w, picked)
+            if (dragging || motion.expand.targetValue > 0f || snapsNow.any { kotlin.math.abs(it - now) < 1e-4f }) null else SplitShare.rest(kind, win.w, now)
+        }.collect { to -> if (to != null && shareGlide.job?.isActive != true) glideShare(to) }
+    }
     // (item 27, user "탭 플레이어가 1/3인데 가사 누르면 자동으로 2/3 연장되면서 가사 나오게": the lyrics opened beside the
     // pages with the player at 1/3 widen it to 2/3; closed again, once they are gone, it goes back to 1/3 if nothing
     // else moved it. My default: back, as it was only widened for them)
-    val snapsNow = SplitShare.snaps(kind, win.w)
     androidx.compose.runtime.LaunchedEffect(shareKey, snapsNow.size) {
         if (snapsNow.size < 2) return@LaunchedEffect
         androidx.compose.runtime.snapshotFlow { motion.lyrics.targetValue > 0.5f && motion.expand.targetValue < 0.5f && motion.open.targetValue > 0.5f }

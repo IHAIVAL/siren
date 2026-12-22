@@ -319,6 +319,16 @@ class LayoutTest {
         assertEquals("a flick past the last line stays on it", s[1], SplitShare.snap(k, 1400f, s[1], -2000f)!!, 0f)
         assertNull("the 폴드 울트라 keeps its own way", SplitShare.snap(WindowKind.FOLD_SPLIT, 872f, 0.5f, 0f))
         assertTrue("a narrow tablet window stays free", SplitShare.snaps(k, 1100f).isEmpty())
+        // (user 12-23 "1대2아닌데", the Tab S10+ at 1244dp: the pages stood at 26 %, the largest share, neither line)
+        for (w in floatArrayOf(1244.4f, 1280f, 1400f)) {
+            val t = SplitShare.snaps(k, w)
+            assertEquals("w=$w", 2f / 3f, t[1], 1e-4f)
+            assertEquals("the largest share rests at 2/3", t[1], SplitShare.rest(k, w, SplitShare.max(w)), 0f)
+            assertEquals("the smallest at 1/3", t[0], SplitShare.rest(k, w, SplitShare.resolve(k, w, 0f)), 0f)
+            for (x in t) assertEquals("on a line already", x, SplitShare.rest(k, w, x), 0f)
+        }
+        assertEquals("no lines: as it was", 0.5f, SplitShare.rest(k, 1100f, 0.5f), 0f)
+        assertEquals("the 폴드 울트라 as it was", 0.5f, SplitShare.rest(WindowKind.FOLD_SPLIT, 872f, 0.5f), 0f)
     }
 
     /**

@@ -1556,6 +1556,45 @@ abstract class BehaviourRig {
         settle(1200)
     }
 
+    /**
+     * S15: the tablet's split and its two lines, pages 2/3 and 1/3. (User 12-23 "1대2아닌데", the pages at 26 %):
+     * whatever moved the player, beside the pages it rests on a line; a handle let go a little way into the full window
+     * left the largest share, and that was remembered.
+     */
+    protected fun tabletLines() {
+        val prefs = app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE)
+        val (one, two) = SplitShare.snaps(kind(), w)
+        val key = "split_share_${w.toInt()}"
+        // (the pane as it is drawn, not worked out again here)
+        fun pane() = (com.oneuibook.siren.next.selftest.SelfTest.drive as PlayerDrive).pane()!!
+        fun on(x: Float) = kotlin.math.abs(pane().w - (w - SplitShare.BAND) * x) < 0.5f && kotlin.math.abs(share() - x) < 1e-3f && motion.expand.value == 0f
+        fun say() = "pane=${pane()} share=${share()} saved=${prefs.getFloat(key, -1f)} expand=${motion.expand.value} lyrics=${motion.lyrics.value} sheet=${motion.sheet.value} info=${motion.info} second=${motion.second}"
+        fun handle(to: Float, steps: Int = 40) { val g = lay().handle!!; drag(g.cx, g.cy, to, g.cy, steps = steps, settleMs = 1500) }
+        at(1f)
+        settle(900)
+        handle(w / 3f)
+        check("S15", "핸들을 끌면 플레이어 2/3 (페이지 1/3)", on(two), say())
+        handle(SplitShare.SIDE_MIN - 60f)
+        check("S15", "전체화면 쪽으로 조금만 더 끌다 놓아도 정확히 1:2", on(two), say())
+        handle(2f, steps = 24)
+        val full = motion.expand.value
+        back()
+        settle(1200)
+        check("S15", "전체화면에서 뒤로: 정확히 1:2", full == 1f && on(two), "full=$full " + say())
+        handle(2f, steps = 24)
+        handle(SplitShare.SIDE_MIN - 40f)
+        check("S15", "전체화면에서 핸들로: 정확히 1:2", on(two), say())
+        for ((bad, want) in listOf(SplitShare.max(w) to two, 0.45f to one)) {
+            resize(h, w)
+            prefs.edit().putFloat(key, bad).commit()
+            resize(h, w)
+            settle(900)
+            check("S15", "어긋나게 저장된 비율($bad)은 불러올 때 바로잡음", on(want), say())
+        }
+        handle(w * 2f / 3f)
+        settle(600)
+    }
+
     /** A split window: the player beside the pages, the handle to the full window and back, past the end it closes. */
     protected fun splitChecks() {
         at(0f)
@@ -1729,6 +1768,7 @@ abstract class BehaviourRig {
                 motion.toggleLyrics()
                 settle(1500)
                 check("S7b", "가사 닫으면 플레이어 1/3로 돌아감", kotlin.math.abs(share() - snaps[0]) < 1e-3f, "share ${share()}")
+                tabletLines()
             } else {
                 val h0 = lay().handle!!
                 drag(h0.cx, h0.cy, h0.cx + 160f, h0.cy)
@@ -3179,7 +3219,7 @@ class BehaviourTest : BehaviourRig() {
         // (BEH_SPLIT: the 폴드 울트라's inner screen on its side only, a split, for a quick look at the split's checks)
         if (System.getenv("BEH_SPLIT") != null) { device("fold_ultra", 823f, 707f); windows(823f to 707f); done(); return }
         // (BEH_TABLET: the tablet only, its split's handle and panes; "panes": the panes on its side alone, for a quick look)
-        if (System.getenv("BEH_TABLET") == "panes") { device("tablet", 1400f, 876f); resize(1400f, 876f); tabletPanes(); done(); return }
+        if (System.getenv("BEH_TABLET") == "panes") { device("tablet", 1400f, 876f); resize(1400f, 876f); tabletPanes(); tabletLines(); done(); return }
         if (System.getenv("BEH_TABLET") != null) { device("tablet", 1400f, 876f); windows(876f to 1400f, 1400f to 876f); done(); return }
         // (BEH_CE: the phone's cover-photo checks only)
         if (System.getenv("BEH_CE") != null) { device("phone", 891f, 411f); resize(411f, 891f); coverEditChecks(); done(); return }
