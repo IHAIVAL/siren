@@ -266,6 +266,9 @@ class StandIns(
         val id = id ?: return s
         val ctx = context ?: return s
         if (list.standIn < 0 || s.track?.id != id) return s
+        // (a shared playlist's queue since on its own copy of this very recording says what comes next itself: two answers
+        // would replace each other without end)
+        if (host.mixed()?.playing(id) == true) return s
         return if (s.context == ctx && s.upNext == after) s else s.copy(context = ctx, upNext = after)
     }
 
