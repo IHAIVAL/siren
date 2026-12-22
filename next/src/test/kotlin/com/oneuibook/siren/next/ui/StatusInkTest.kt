@@ -35,4 +35,28 @@ class StatusInkTest {
         assertEquals(0f, StatusInk.moreInk(dark = false, lyrics = true, overClip = false), 0f)
         assertEquals(0f, StatusInk.moreInk(dark = true, lyrics = false, overClip = false), 0f)
     }
+
+    /** 3.8.1 (user 12-22, split view: black icons on a deep purple player): what is behind them says, not the theme. */
+    @Test fun whatIsBehindSays() {
+        assertEquals(false, StatusInk.playerSays(fullTop = true, clipUnderBar = false, lyrics = false, light = false))
+        assertEquals(true, StatusInk.playerSays(fullTop = true, clipUnderBar = false, lyrics = false, light = true))
+        assertEquals("a light clip", true, StatusInk.playerSays(fullTop = true, clipUnderBar = true, lyrics = false, light = true))
+        assertEquals("the lyrics page stays white", false, StatusInk.playerSays(fullTop = true, clipUnderBar = false, lyrics = true, light = true))
+        assertEquals(0f, StatusInk.moreInk(dark = false, lyrics = false, overClip = false, light = false), 0f)
+        assertEquals(1f, StatusInk.moreInk(dark = true, lyrics = false, overClip = true, light = true), 0f)
+        assertEquals(0f, StatusInk.moreInk(dark = false, lyrics = true, overClip = false, light = true), 0f)
+    }
+
+    /** One colour for the whole bar: beside the pages the player says it, and the light pane under white icons is veiled. */
+    @Test fun besideThePages() {
+        fun says(light: Boolean?, pagesLight: Boolean) = StatusInk.playerSays(fullTop = false, clipUnderBar = false, lyrics = false, light = light, beside = true, pagesLight = pagesLight)
+        assertEquals("dark player, light pages", false, says(false, true))
+        assertEquals("both light", true, says(true, true))
+        assertEquals("light player, dark pages", false, says(true, false))
+        assertNull("not known yet: the theme", says(null, true))
+        assertEquals(true, StatusInk.veil(beside = true, icons = false, paneLight = true))
+        assertEquals(false, StatusInk.veil(beside = true, icons = true, paneLight = true))
+        assertEquals(false, StatusInk.veil(beside = true, icons = false, paneLight = false))
+        assertEquals("the whole window has its own veil", false, StatusInk.veil(beside = false, icons = false, paneLight = true))
+    }
 }

@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -290,6 +291,10 @@ fun PlayerScreen(
         // (the pages' width once the player stands beside them: on its way open they move what would jump then, b42)
         val pagesBeside = remember(win, share, kind) { if (kind.split) Layout.compute(win, com.oneuibook.siren.next.state.Progress(open = 1f), share).pages?.w ?: 0f else 0f }
         lay.pages?.let { pages(Modifier.place(it), pagesBeside) }
+        // (3.8.1: how light the player is behind the status bar and ⋮, and the split view's veil for the light pane)
+        val topLight = remember { TopLight() }
+        var veilPages by remember { mutableStateOf(false) }
+        lay.pages?.let { BarVeil(LBox(it.l, 0f, it.r, win.insets.top + StatusInk.SPLIT_VEIL_BELOW), StatusInk.SPLIT_VEIL_PAGES, veilPages) }
 
         // the player's pane: everything in it is clipped to it, the mirror included
         // the song info comes up by a swipe where the player is one column (the split's pane beside the pages too: old
@@ -790,8 +795,38 @@ fun PlayerScreen(
             fun meltAt(k: Float) = CanvasSeam.meltRight(st?.r ?: o.w, lay.stageMelt, if (twoColClip) k else 0f)
             val stageMeltR = meltAt(clipK)
             val clipEdgeStage = if (twoColClip) CanvasSeam.bandStage(stageBox, clipBox) else stageBox
-            val playerInk = StatusInk.playerSays(fullTop, clipUnderBar && clipK >= 0.5f, lay.lyricsAlpha >= 0.5f)
-            androidx.compose.runtime.SideEffect { StatusInk.player = playerInk }
+            // (3.8.1, user 12-22 with a 폴드 울트라 split view: black icons and a black ⋮ on a deep purple player. They followed
+            // the app's theme wherever no clip and no lyrics were under them; now what is behind them is looked at,
+            // [TopLight], again for each song and once a movement has settled. The album side's bed is always dark)
+            val clipOn = clipShow.face?.takeIf { !onCover && clipK >= 0.5f }
+            val sceneArt = stageArt(shown.art, ownArt, ownK)
+            val clipStill = clipOn?.let { f -> clipShow.still(f) ?: clipShow.held?.takeIf { clipShow.heldClip?.file == f.file } }
+            val clipGlow = if (clipOn != null) clipShow.glow else null
+            val scene = sceneArt?.let { a ->
+                TopLight.Scene(a, paneBox, cv, lay.sheetTravel > 1f, lay.mirror, themeDark, lay.pour, lay.pourAt.offset(-o.l, -o.t), lay.wash, lay.coverAlpha, st,
+                    clip = clipStill?.asAndroidBitmap(), clipFile = if (clipOn != null) clipFit?.file else null, clipPic = if (clipOn != null) clipFit?.pic else null,
+                    glow = clipGlow?.let { g -> { c: android.graphics.Canvas, r: android.graphics.RectF -> paintGlow(c, g, r, 1f) } })
+            }
+            val beside = lay.pages != null && motion.open.value >= 0.5f && lay.pane.l > 0.5f && lay.pane.t <= 0.5f && lay.pane.r >= win.w - 0.5f
+            // (beside the pages the icons are at the bar's right end; across the window at both)
+            val barSpot = LBox(if (beside) o.w * 0.4f else 0f, 0f, o.w, win.insets.top.coerceAtLeast(8f))
+            val moreSpot = LBox(moreL.cx - moreL.w * 0.2f, moreL.cy - moreL.h * 0.25f, moreL.cx + moreL.w * 0.2f, moreL.cy + moreL.h * 0.25f)
+            // (a clip whose still is not read: not known, the old rule)
+            val blind = clipOn != null && clipStill == null
+            androidx.compose.runtime.LaunchedEffect(sceneArt, scene?.clip, clipGlow == null, scene?.places(), themeDark, beside, blind, topLight.tick) {
+                if (scene == null || blind) { topLight.clear(); return@LaunchedEffect }
+                // (a fade from song to song: with its middle; the same picture moving: once it stands)
+                if (!topLight.newPicture(scene)) repeat(TopLight.SETTLE_FRAMES) { androidx.compose.runtime.withFrameNanos { } }
+                else dissolve?.let { dv -> androidx.compose.runtime.snapshotFlow { dissolve !== dv || dv.k.value >= 0.5f }.first { it } }
+                topLight.look(scene, barSpot, moreSpot, d.density)
+            }
+            val turned = fk >= 0.5f
+            val barLight = if (turned) false else topLight.bar
+            val playerInk = StatusInk.playerSays(fullTop, clipUnderBar && clipK >= 0.5f, lay.lyricsAlpha >= 0.5f, barLight, beside, pagesLight = !themeDark)
+            androidx.compose.runtime.SideEffect {
+                StatusInk.player = playerInk
+                veilPages = StatusInk.veil(beside, playerInk, !themeDark)
+            }
             androidx.compose.runtime.DisposableEffect(Unit) { onDispose { StatusInk.player = null } }
             // (the background, the cover and its mirror are recorded: the strip's glass blurs them, old bgNode)
             Box(Modifier.fillMaxSize().hazeSource(stageBackdrop)) {
@@ -855,7 +890,8 @@ fun PlayerScreen(
                             round = if (c.onCover) lay.coverRadius else -1f) }
                     clipShow.face?.let { c -> if (!clipPending) Veil(c, { clipK }) }
                     // (2.0.1 S2: the veil under the status bar, and under ⋮ where ⋮ is on the clip, as strong as the clip shows)
-                    if (clipUnderBar) {
+                    // (3.8.1: not over a clip light enough for dark icons)
+                    if (clipUnderBar && barLight != true) {
                         val veilB = maxOf(win.insets.top - lay.pane.t + StatusInk.VEIL_BELOW, if (moreOverClip) moreL.b else 0f)
                         Box(Modifier.placeTop(LBox(paneBox.l, 0f, paneBox.r, veilB)).drawBehind {
                             drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(
@@ -1280,6 +1316,8 @@ fun PlayerScreen(
                 }
             }
             }
+            // (3.8.1: beside dark pages the icons stay light; a light cover under them gets the veil the pages would)
+            if (beside) BarVeil(LBox(0f, 0f, o.w, win.insets.top + StatusInk.SPLIT_VEIL_BELOW), StatusInk.SPLIT_VEIL_COVER, StatusInk.veil(true, playerInk, barLight == true && lay.lyricsAlpha < 0.5f))
             // ⋮ at the player's top right (old placeMoreTop)
             // (feedback 6: where the lyric buttons come up to ⋮'s dots on its row, ⋮'s touch area starts where they end, so
             // a tap on Sing is never taken by ⋮; the dots stay where they are)
@@ -1290,7 +1328,8 @@ fun PlayerScreen(
                 // (old applyInk: in the light theme ⋮ takes the plateau's dark ink with the card, white on the lyrics;
                 // diff item 7. It turns at once half way, never a grey ⋮ that reads as fading out: b27 L1)
                 // (2.0.1 S1: white over a shown clip too)
-                val k = StatusInk.moreInk(dark, lay.lyricsAlpha >= 0.5f, moreOverClip)
+                // (3.8.1: by what is behind the dots, [TopLight])
+                val k = StatusInk.moreInk(dark, lay.lyricsAlpha >= 0.5f, moreOverClip, if (turned) false else topLight.more)
                 GlyphIcon(Glyph.MORE_V, androidx.compose.ui.graphics.lerp(Color.White, Color(0xFF1C1C1E), k),
                     Modifier.offset(x = (lay.more.cx - moreTouch.cx).dp).size((lay.more.w * 0.5f).dp))
             }
@@ -1803,4 +1842,17 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.paintVeil(top: Floa
     drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Transparent, s to Color.Black.copy(alpha = a * 0.55f),
         minOf(0.97f, s + 0.25f) to Color.Black.copy(alpha = a), 1f to Color.Black.copy(alpha = a),
         startY = (t - at) * density, endY = (colB - at) * density), blendMode = mode)
+}
+
+/**
+ * 3.8.1: the split view's veil over a light pane ([at], dp) under light status bar icons: [strong] at its top, out along
+ * a smooth ease with no edge at its foot. It comes and goes over a quarter of a second.
+ */
+@Composable
+private fun BarVeil(at: LBox, strong: Float, on: Boolean) {
+    val k by androidx.compose.animation.core.animateFloatAsState(if (on) strong else 0f, androidx.compose.animation.core.tween(250), label = "barVeil")
+    if (k <= 0.004f || at.h <= 0f) return
+    Box(Modifier.placeTop(at).drawBehind {
+        drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(*Array(MELT_STOPS.size) { i -> MELT_STOPS[i].let { (t, c) -> t to c.copy(alpha = c.alpha * k) } }))
+    })
 }

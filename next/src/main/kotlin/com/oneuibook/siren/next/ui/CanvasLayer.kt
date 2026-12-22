@@ -645,7 +645,7 @@ fun DrawScope.drawAmbient(show: ClipShow, stage: android.graphics.RectF, k: Floa
 private val glowPaint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG or android.graphics.Paint.DITHER_FLAG)
 private val glowBitmaps = java.util.WeakHashMap<Ambient.Glow, Bitmap>()
 
-private fun paintGlow(c: android.graphics.Canvas, g: Ambient.Glow, stage: android.graphics.RectF, a: Float) {
+internal fun paintGlow(c: android.graphics.Canvas, g: Ambient.Glow, stage: android.graphics.RectF, a: Float) {
     if (a <= 0.004f) return
     val b = glowBitmaps.getOrPut(g) { Bitmap.createBitmap(g.px, g.w, g.h, Bitmap.Config.ARGB_8888) }
     glowPaint.alpha = (255f * a.coerceIn(0f, 1f)).toInt()
