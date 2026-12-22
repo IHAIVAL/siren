@@ -48,9 +48,6 @@ data class NetServer(
         else -> "\\\\" + host + (if (port != SMB_PORT) ":$port" else "") + "\\" + share
     }
 
-    /** The same place as [o]: what was found there still holds. */
-    fun samePlace(o: NetServer): Boolean = kind == o.kind && host == o.host && share == o.share
-
     companion object {
         const val SMB = "smb"
         const val DAV = "dav"

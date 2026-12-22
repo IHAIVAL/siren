@@ -123,7 +123,6 @@ class LocalPlayback(
     internal val shownRepeat: RepeatMode get() = store.value.repeat
 
     fun fullQueue(): List<LocalSong> = brain.phoneQueue().songs.map(LocalSong::of)
-    fun currentIndex(): Int = brain.phoneQueue().index.toInt()
 
     /**
      * [list] from its [idx]-th song; [sourceKey] / [sourceTitle]: the album or artist it is played from; [shuffle]: with
@@ -184,9 +183,6 @@ class LocalPlayback(
 
     /** The queue or the repeat mode changed: the song prepared to follow may be the wrong one now. */
     fun queueChanged() = brain.phoneQueueChanged()
-
-    /** Crossfade: near the end of the playing song, the next one starts (old crossfadeTick). */
-    fun crossfadeTick() = brain.phoneCrossfadeTick()
 
     /** A focus change (android.media.AudioManager's values). */
     fun onFocusChange(change: Int) = brain.phoneFocus(when (change) {
@@ -280,8 +276,6 @@ class LocalPlayback(
         const val PREF_RESUME = "resume_after_focus"
         /** The queue's ∞ (old pref "autoplay"): the phone's library after its files, YouTube Music's up-next after its songs. */
         const val PREF_AUTOPLAY = "autoplay"
-        /** A song's radio's place key: this and the seed's video id. */
-        const val RADIO_PREFIX = "ytmradio:"
 
         // android.media.AudioManager.AUDIOFOCUS_*
         const val GAIN = 1

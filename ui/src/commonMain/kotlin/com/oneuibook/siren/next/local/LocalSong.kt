@@ -37,8 +37,6 @@ data class LocalSong(
         net != null -> TrackId("local:net.$net")
         else -> TrackId("local:$id")
     }
-    /** Played from a stream (YouTube Music) or over the network (a music server), not from a file on the phone. */
-    val streamed: Boolean get() = ytm != null || net != null
     val artistKey: String get() = ARTIST_PREFIX + artist
 
     /** The player's track for it. */

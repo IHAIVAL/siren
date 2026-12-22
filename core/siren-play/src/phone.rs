@@ -1284,7 +1284,7 @@ impl Brain {
     }
 
     /// Crossfade: near the end of the playing song the next one starts.
-    pub fn phone_crossfade_tick(&mut self) {
+    fn phone_crossfade_tick(&mut self) {
         let Some(v) = self.phone.voice else { return };
         let p = &self.phone;
         if p.fading.is_some() || p.pausing || !self.phone_owns() || p.no_fade_from == Some(v) {
