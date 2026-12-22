@@ -214,7 +214,7 @@ private fun SpotifySearch(m: BrowseModel, a: BrowseActions, q: String, run: Int,
     // (asked again when Spotify's wait ends: here only, the other sources' results stay as they are)
     var again by remember { mutableStateOf(0) }
     val got = rememberLoaded(m.spotify, Triple(q, run, again)) {
-        val o = m.spotify.get(SearchState.PATH + com.oneuibook.siren.next.spotify.SpotifyBrowse.enc(q))
+        val o = m.spotify.getSent(SearchState.PATH + com.oneuibook.siren.next.spotify.SpotifyBrowse.enc(q))
         fun sub(k: String) = Items.of(o.optJSONObject(k)?.optJSONArray("items"))
         Results(sub("tracks"), sub("artists"), sub("albums"), sub("playlists"), sub("shows"), sub("episodes"), sub("audiobooks"))
     }

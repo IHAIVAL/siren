@@ -34,6 +34,8 @@ class SpotifyBrowse(
         const val MY_PLAYLISTS = "/me/playlists?limit=50"
         /** B2: how long a question the web player can answer waits for its page before the developer API is asked. */
         const val WEB_WAIT_MS = 8_000L
+        /** Search speed plan R12 (user card 12-22 "1.5초 뒤 개발자 API로"): as long as this for a search sent with Enter. */
+        const val SENT_WAIT_MS = 1_500L
 
         /** A term typed on the search page ([com.oneuibook.siren.next.browse.SearchState.PATH]). */
         internal const val TERM_SEARCH = "/search?type=track,artist,album"
@@ -269,6 +271,36 @@ class SpotifyBrowse(
         return if (n != null) cut(o, n) else o
     }
 
+    /**
+     * [get] for a search the user sent (Enter or a picked term): the web player's page is waited for [SENT_WAIT_MS] from
+     * now instead of [WEB_WAIT_MS], also where the preview of the same term waits for it already, then the developer API
+     * is asked (one request more, only while the page is not up; not when that API could not answer now).
+     */
+    fun getSent(path: String): JSONObject {
+        val c = canonical(path)
+        sentUntil[c] = now() + SENT_WAIT_MS
+        try { return get(path) } finally { sentUntil.remove(c) }
+    }
+
+    /** Searches sent with Enter → until when each waits for the web player's page. */
+    private val sentUntil = ConcurrentHashMap<String, Long>()
+    /** How a wait passes (tests: their clock). */
+    @Volatile internal var pause: (Long) -> Unit = { Thread.sleep(it) }
+
+    /** The web player's answer for [path], its page waited for: [WEB_WAIT_MS], a term's search until [sentUntil]. */
+    private fun webSoon(w: WebCatalog, path: String): JSONObject? {
+        if (!path.startsWith(TERM_SEARCH)) return w.askSoon(path, WEB_WAIT_MS)
+        val from = now()
+        while (w.waits(path)) {
+            val t = now()
+            val sent = sentUntil[path]
+            if (t - from >= WEB_WAIT_MS || (sent != null && t >= sent && api.freeFor(path))) { SearchTrace.waitedForWeb(t - from); return null }
+            pause(100)
+        }
+        SearchTrace.waitedForWeb(now() - from)
+        return w.askSoon(path, 0).also { if (it != null) SearchTrace.sent(Source.SPOTIFY) }
+    }
+
     private fun getExact(path: String): JSONObject {
         // (a page's first draw: a dropped answer too, so a pull to refresh keeps the rows it had until the fresh ones
         // come, rather than grey cards; Fable 0.0.13 b62 analysis, fix 2)
@@ -336,7 +368,7 @@ class SpotifyBrowse(
     private fun fetch(path: String): JSONObject {
         val w = web?.takeIf { it.handles(path) }
         if (w != null && w.usable() && webFirst(path))
-            runCatching { w.askSoon(path, WEB_WAIT_MS) }.getOrNull()?.let { o ->
+            runCatching { webSoon(w, path) }.getOrNull()?.let { o ->
                 if (webHollow(path, o)) { webEmpty.incrementAndGet(); lastWebEmpty = path } else { webAnswers.incrementAndGet(); return o }
             }
         try {
