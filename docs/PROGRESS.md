@@ -20,6 +20,14 @@
 - 테스트: `lyrics/LrcMidTimeTest` 5개.
 - 바꾼 골든: `lyrics/lrc.json` 2개(위 두 경우), `lyrics/any.json` 1개("four": 모르는 JSON 모양을 LRC로 읽은 것. 전에도 지금도 쓸 수 없는 답이고, 같은 줄이 세 번 나오던 것이 한 줄이 됨).
 
+### 이어폰을 뽑으면 Spotify도 멈춤 (AUDIO_OUTPUT_PLAN O5)
+
+- 계획서 3.3 ⑥의 "Spotify 곡은 멈추지 않음"은 **코드와 달랐음**: `PlayRouter.onNoisy`가 이미 멈추고 있었음(`UnplugTest`). 실제로 비어 있던 곳:
+  부드러운 일시정지가 켜져 있으면 스피커로 소리가 새면서 서서히 멈췄고, Siren 안에서 출력을 바꿔도 멈출 수 있었음.
+- `SpotifyPlayback.pauseHere`: 이 폰의 Siren에서 재생 중일 때만, 페이드 없이 바로 멈춤(다시 재생되는 일 없음). 다른 Connect 기기나 다른 Siren을 조종 중이면 그대로 둠.
+- `LocalRoutes.switching`: Siren에서 고른 지 4초 안이고 고른 출력이 아직 목록에 있으면 뽑힌 것으로 보지 않음(Spotify, 내 기기 음악, YouTube Music 모두).
+- 테스트: `playback/UnplugAppTest` 5개(앱 전체에 실제 시스템 신호를 보냄).
+
 <END381>
 
 ## 음악 서버(NAS·PC 공유 폴더) NS0 + SMB (2026-12-22, 브랜치 `claude/project-thread-037n34`)

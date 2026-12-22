@@ -60,7 +60,7 @@ class SirenApp : Application() {
     lateinit var motionArt: TrackArtStore
         internal set // tests put in a store with a made-up cover
     lateinit var routes: LocalRoutes
-        private set
+        internal set
     /** Spotify Canvas, the songs' looping clips (docs/CANVAS_PLAN.md), asked and kept with the art. */
     lateinit var canvas: com.oneuibook.siren.next.art.CanvasStore
     /** 2.5.2 M1–M6: Apple Music's moving covers, where a song has no Canvas. */
@@ -190,6 +190,9 @@ class SirenApp : Application() {
     /** Where Spotify last said it plays from, on this phone. */
     private var lastSpotifyContext: com.oneuibook.siren.next.state.PlayContext? = null
     private var lastSawTrack: com.oneuibook.siren.next.state.TrackId? = null
+
+    /** "Headphones gone" that is only the sound moving to an output picked in Siren (3.8.1): nothing pauses. */
+    private fun ownSwitch(): Boolean = ::routes.isInitialized && routes.switching()
 
     private fun fallbackOn(): Boolean = com.oneuibook.siren.next.ytm.YtmFallback.on(getSharedPreferences("siren", Context.MODE_PRIVATE))
 
@@ -571,7 +574,7 @@ class SirenApp : Application() {
         net = com.oneuibook.siren.next.net.NetMusic(this, prefs, library)
         library.onReload = { io.execute { net.publish() } }
         com.oneuibook.siren.next.local.LocalArt.netMissing = { f -> net.makeArt(f) }
-        val focus = com.oneuibook.siren.next.local.LocalFocus(this, { local.onFocusChange(it) }, { local.onNoisy() })
+        val focus = com.oneuibook.siren.next.local.LocalFocus(this, { local.onFocusChange(it) }, { if (!ownSwitch()) local.onNoisy() })
         local = com.oneuibook.siren.next.local.LocalPlayback(store, library, prefs,
             open = { t ->
                 t.ytm?.let { com.oneuibook.siren.next.local.LocalVoice.openYtm(this, it, io) }
@@ -687,7 +690,7 @@ class SirenApp : Application() {
         runCatching {
             registerReceiver(object : android.content.BroadcastReceiver() {
                 override fun onReceive(c: Context, i: android.content.Intent) {
-                    if (i.action == android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY)
+                    if (i.action == android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY && !ownSwitch())
                         play.onNoisy(prefs.getBoolean(com.oneuibook.siren.next.local.LocalPlayback.PREF_UNPLUG, true), store.value.playback.playing)
                 }
             }, android.content.IntentFilter(android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY))

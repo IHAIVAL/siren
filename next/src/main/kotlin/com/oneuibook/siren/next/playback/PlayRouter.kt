@@ -150,7 +150,9 @@ class PlayRouter(private val local: LocalPlayback, private val spotify: SpotifyP
      * the Spotify app is that app's to handle. On-device songs are paused by [LocalPlayback.onNoisy].
      */
     fun onNoisy(on: Boolean, playing: Boolean) {
-        if (unplugPausesSpotify(on, local.owns, spotify.inAppActive, playing)) spotify.toggle()
+        // (3.8.1: another Siren plays and this one is its remote: nothing sounds here)
+        if (far != null) return
+        if (unplugPausesSpotify(on, local.owns, spotify.inAppActive, playing)) spotify.pauseHere()
     }
 
     /** The remote's repeat button: the mode shown now, for the next one (the device playing answers with its own). */
