@@ -27,12 +27,6 @@ class WebSearch(http: LyricsHttp, google: ((String) -> List<String>?)? = null) {
      */
     fun blogSearch(q: String, log: StringBuilder?): List<Link>? = core.blogs(q.wire()).app(log)
 
-    /**
-     * Web pages for [q] (the Namuwiki article search): Google, Naver's web search, then DuckDuckGo and Bing. Null when none
-     * answered.
-     */
-    fun webSearch(q: String, log: StringBuilder?): List<Link>? = core.pages(q.wire()).app(log)
-
     private fun WebLinks.app(to: StringBuilder?): List<Link>? { to?.append(log); return links?.map { Link(it.url, it.title) } }
 
     /** An engine's result page: its links to other sites, in order (core/siren-lyrics, web.rs). */

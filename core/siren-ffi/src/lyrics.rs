@@ -98,11 +98,6 @@ pub fn lyrics_rank(found: Vec<Lyrics>, orders: Vec<i32>, track_ms: i64) -> Vec<u
     rank::rank(&found, track_ms).into_iter().map(|i| i as u32).collect()
 }
 
-#[uniffi::export]
-pub fn lyrics_length_group(src_ms: i64, track_ms: i64) -> i32 {
-    rank::length_group(src_ms, track_ms)
-}
-
 #[uniffi::remote(Record)]
 pub struct Query {
     pub artist: String,
@@ -409,16 +404,6 @@ pub fn page_from_sequential(lines: Vec<String>) -> Vec<PageLine> {
 #[uniffi::export]
 pub fn page_ordered(pairs: Vec<PageLine>) -> Vec<PageLine> {
     page::ordered(&pairs)
-}
-
-#[uniffi::export]
-pub fn page_kana_sound(orig: String) -> Option<String> {
-    page::kana_sound(&orig)
-}
-
-#[uniffi::export]
-pub fn page_sounds_like(sound: String, line: String) -> f32 {
-    page::sounds_like(&sound, &line)
 }
 
 #[uniffi::export]

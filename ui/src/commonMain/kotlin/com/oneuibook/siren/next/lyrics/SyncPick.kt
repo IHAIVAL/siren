@@ -1,7 +1,6 @@
 package com.oneuibook.siren.next.lyrics
 
 import com.oneuibook.siren.next.core.ffi.ProviderPick
-import com.oneuibook.siren.next.core.ffi.lyricsLengthGroup
 import com.oneuibook.siren.next.core.ffi.lyricsRank
 import com.oneuibook.siren.next.core.wire
 
@@ -23,9 +22,6 @@ object SyncOrder {
 
     /** [cands] best first; unsynced ones are left out. */
     fun rank(cands: List<Cand>, trackMs: Long): List<Cand> = lyricsRank(cands.map { it.lyrics.wire() }, cands.map { it.order }, trackMs).map { cands[it.toInt()] }
-
-    /** 0 as long as the track, 1 unknown, 2 far off. */
-    fun lengthGroup(l: Lyrics, trackMs: Long): Int = lyricsLengthGroup(l.srcDurationMs, trackMs)
 }
 
 /**

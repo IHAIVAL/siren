@@ -564,11 +564,6 @@ pub fn loose_base_title(title: String) -> String {
     loose::base_title(&title)
 }
 
-#[uniffi::export]
-pub fn loose_is_instrumental(title: String) -> bool {
-    loose::is_instrumental_title(&title)
-}
-
 /// Candidates by how well they are the song, ties in the providers' order.
 #[uniffi::export]
 pub fn lyrics_rank_cands(query: SongQuery, order: Vec<String>, cands: Vec<LyricsCand>) -> Vec<LyricsCand> {
@@ -611,10 +606,6 @@ impl WebSearcher {
 
     pub fn blogs(&self, words: String) -> WebLinks {
         logged(|log| self.0.blogs(&words, log))
-    }
-
-    pub fn pages(&self, words: String) -> WebLinks {
-        logged(|log| self.0.pages(&words, log))
     }
 }
 

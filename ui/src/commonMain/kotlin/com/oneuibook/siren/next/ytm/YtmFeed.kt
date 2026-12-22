@@ -80,9 +80,6 @@ object YtmFeeds {
 
     /** A mood, genre or chip's page, or a shelf's "more" page. */
     fun page(cat: YtmCatalog, link: YtmLink): YtmFeed = cat.feedPage(link.browseId, link.params, country())
-
-    /** A home chip, a mood button or a "more" link: whether its page is shown by [page] (a playlist or album opens its own page). */
-    fun isFeed(link: YtmLink): Boolean = link.browseId.startsWith("FE")
 }
 
 /** The feeds kept between visits (memory, and the app's cache folder off the main thread), keyed by page and account. */

@@ -1,7 +1,6 @@
 package com.oneuibook.siren.next.spotify
 
 import com.oneuibook.siren.next.core.ffi.deviceOfficialName
-import com.oneuibook.siren.next.core.ffi.isSiblingDevice
 import com.oneuibook.siren.next.core.wire
 import java.util.Locale
 
@@ -27,14 +26,6 @@ object DeviceNames {
 
     /** A name a Siren app registers on Connect, of this version or an older one: "Siren (…)", "Siren 테스트 (…)", "Siren Next (…)". */
     fun isRegistered(name: String): Boolean = REGISTERED.matches(name.trim())
-
-    /**
-     * The other Siren app on this same phone (b84: the release app and the test build side by side): a Siren device that
-     * is not this app's own ([ownId]) with the same phone name in brackets as this app's ([ownName], "Siren 테스트 (Galaxy
-     * Z Fold6)" ↔ "Siren (Galaxy Z Fold6)"; until both are 2.6.1 they may even be called the same). Another phone's or
-     * tablet's Siren has its own name.
-     */
-    fun isSibling(id: String, name: String, ownId: String?, ownName: String?): Boolean = isSiblingDevice(id, name, ownId, ownName.orEmpty())
 
     /** [rawName] with a known model code replaced by its official name; "" for an empty or "unknown" name. */
     fun resolve(rawName: String?, manufacturer: String = "", ko: Boolean = korean()): String =

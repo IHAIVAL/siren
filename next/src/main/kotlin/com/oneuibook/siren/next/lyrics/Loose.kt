@@ -2,7 +2,6 @@ package com.oneuibook.siren.next.lyrics
 
 import com.oneuibook.siren.next.core.ffi.looseBaseTitle
 import com.oneuibook.siren.next.core.ffi.looseFind
-import com.oneuibook.siren.next.core.ffi.looseIsInstrumental
 import com.oneuibook.siren.next.core.wire
 
 /**
@@ -38,8 +37,5 @@ class Loose(
          * removed, then everything after a spaced dash (" - "). 「」 and 『』 stay (often part of the title).
          */
         fun baseTitle(title: String?): String = looseBaseTitle(title.wire())
-
-        /** A karaoke / instrumental title: the loose lookup never looks for lyrics of these. */
-        fun isInstrumentalTitle(title: String?): Boolean = looseIsInstrumental(title.wire())
     }
 }

@@ -407,12 +407,6 @@ impl SpotifyPlayer {
     }
 }
 
-/// The other Siren app on this same phone.
-#[uniffi::export]
-pub fn is_sibling_device(id: String, name: String, own_id: Option<String>, own_name: String) -> bool {
-    is_sibling(&id, &name, own_id.as_deref(), &own_name)
-}
-
 /// The device a command goes to; `own`: the in-app player's id when it can be played on.
 #[uniffi::export]
 pub fn spotify_target(

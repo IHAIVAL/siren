@@ -5,7 +5,7 @@ use siren_lyrics::genius::{self, GeniusSong};
 use siren_lyrics::html;
 use siren_lyrics::namuwiki::{self, NamuArticle};
 use siren_lyrics::page::PageLine;
-use siren_lyrics::web::{self, PageKind, SearchEngine, WebLink};
+use siren_lyrics::web::{self, SearchEngine, WebLink};
 use siren_lyrics::youtube::{self, CaptionCue, CaptionTrack, YouTubeVideo};
 
 // ---- any page
@@ -40,21 +40,9 @@ pub fn search_links(engine: SearchEngine, html: String) -> Vec<WebLink> {
     web::links(engine, &html)
 }
 
-#[uniffi::remote(Enum)]
-pub enum PageKind {
-    Yure,
-    Tistory,
-    Other,
-}
-
 #[uniffi::export]
 pub fn web_page_url(url: String) -> Option<String> {
     web::page_url(&url)
-}
-
-#[uniffi::export]
-pub fn web_page_kind(url: String) -> PageKind {
-    web::kind(&url)
 }
 
 /// The order among answers about as good; no address is Namuwiki's article.
@@ -105,11 +93,6 @@ pub fn namu_doc_of(url: String) -> Option<String> {
 #[uniffi::export]
 pub fn namu_doc_fits(doc: String, title: String) -> bool {
     namuwiki::doc_fits(&doc, &title)
-}
-
-#[uniffi::export]
-pub fn namu_pick_docs(links: Vec<String>, artist: String, title: String, others: bool) -> Vec<String> {
-    namuwiki::pick_docs(links.iter().map(|l| &**l), &artist, &title, others)
 }
 
 #[uniffi::export]
@@ -241,14 +224,6 @@ pub fn youtube_pick(
     track_ms: i64,
 ) -> Vec<YouTubeVideo> {
     youtube::pick(&all, &artist, &clean, alt.as_deref(), track_ms)
-}
-
-/// Of the player API's answer (its JSON).
-#[uniffi::export]
-pub fn youtube_listed(player: String) -> Option<CaptionList> {
-    siren_text::json::object(&player)
-        .ok()
-        .map(|p| youtube::listed(&p).into())
 }
 
 /// Of a watch page.

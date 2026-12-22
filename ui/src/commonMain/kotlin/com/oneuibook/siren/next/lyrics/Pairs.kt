@@ -9,13 +9,11 @@ import com.oneuibook.siren.next.core.ffi.pageIsFootnoteLine
 import com.oneuibook.siren.next.core.ffi.pageIsJunkLine
 import com.oneuibook.siren.next.core.ffi.pageIsMetaLine
 import com.oneuibook.siren.next.core.ffi.pageIsRomajiLine
-import com.oneuibook.siren.next.core.ffi.pageKanaSound
 import com.oneuibook.siren.next.core.ffi.pageLay
 import com.oneuibook.siren.next.core.ffi.pageNoFootnotes
 import com.oneuibook.siren.next.core.ffi.pageOrdered
 import com.oneuibook.siren.next.core.ffi.pageOverlay
 import com.oneuibook.siren.next.core.ffi.pageRetime
-import com.oneuibook.siren.next.core.ffi.pageSoundsLike
 import com.oneuibook.siren.next.core.wire
 import com.oneuibook.siren.next.core.ffi.Keep as CoreKeep
 
@@ -49,9 +47,6 @@ object Pairs {
     private fun Laid.kept(): Lyrics? { log?.let(Log::add); return lyrics?.app() }
 
     fun hasLetters(s: String) = s.count { it.isLetter() } >= 2
-
-    /** Kana or kanji in [s] (a Japanese or Chinese line). */
-    fun hasCjk(s: String) = s.any { it in 'ぁ'..'ヿ' || Romaji.isHan(it) }
 
     /** A footnote's own line at a page's foot ("[6] 夢の中: …", "* 판단: …", "※ 의역"). */
     fun isFootnoteLine(s: String): Boolean = pageIsFootnoteLine(s.wire())
@@ -94,12 +89,6 @@ object Pairs {
 
     /** A page's two Korean lines the right way round, how it sounds and what it means (2.5.0 round TR2), without footnote marks. */
     fun ordered(pairs: List<PageLine>): List<PageLine> = pageOrdered(pairs.wire()).app()
-
-    /** How [orig]'s kana sound in Hangul, or null when fewer than 2 syllables tell (a line in kanji, a line in Latin letters). */
-    internal fun kanaSound(orig: String): String? = pageKanaSound(orig.wire())
-
-    /** The share of [sound]'s Hangul syllables found in [line] (each used once). */
-    internal fun soundsLike(sound: String, line: String): Float = pageSoundsLike(sound.wire(), line.wire())
 
     /** The page's translations and pronunciations on the synced lines, the lines left as they are (M1). Null as [retime]. */
     fun overlay(r: Lyrics, pairs: List<PageLine>, wantKo: Boolean): Lyrics? = pageOverlay(r.wire(), pairs.wire(), wantKo)?.app()

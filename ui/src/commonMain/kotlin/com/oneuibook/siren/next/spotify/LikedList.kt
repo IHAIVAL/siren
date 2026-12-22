@@ -100,9 +100,6 @@ class LikedList(
         }
     }
 
-    /** The kept list as it is (nothing asked); null when none. */
-    fun keptTracks(): List<JSONObject>? = synchronized(this) { kept()?.tracks }
-
     /** Signing out: the kept list goes. */
     fun forget() = synchronized(this) { mem = null; file?.delete() }
 
