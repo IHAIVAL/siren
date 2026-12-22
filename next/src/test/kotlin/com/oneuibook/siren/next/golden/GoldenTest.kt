@@ -26,7 +26,7 @@ class GoldenTest(private val topic: String) {
             assertEquals("topics without a file", emptyList<String>(), topics.keys.filter { !File(Golden.dir, "$it.json").isFile })
         }
 
-        internal val topics: Map<String, Topic> = (matchTopics + lyricsTopics + playTopics + spotifyTopic + linkTopics + syncTopics + audioTopics + sourcesTopics).associateBy { it.path }
+        internal val topics: Map<String, Topic> = (matchTopics + lyricsTopics + playTopics + spotifyTopic + routerTopic + linkTopics + syncTopics + audioTopics + sourcesTopics).associateBy { it.path }
 
         /** Asked only inside the core: its own tests read these (core/siren-play/tests/golden.rs). */
         private val inTheCore = setOf("play/local-saved", "play/focus")
