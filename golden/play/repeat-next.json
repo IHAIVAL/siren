@@ -1,0 +1,11 @@
+{
+"format": 1,
+"area": "play",
+"topic": "repeat-next",
+"kotlin": "playback.PlayRouter.nextRepeat",
+"cases": [
+{"name": "OFF", "in": {"repeat": "OFF"}, "out": "ALL"},
+{"name": "ALL", "in": {"repeat": "ALL"}, "out": "ONE"},
+{"name": "ONE", "in": {"repeat": "ONE"}, "out": "OFF"}
+]
+}

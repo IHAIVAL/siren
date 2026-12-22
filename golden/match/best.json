@@ -1,0 +1,22 @@
+{
+"format": 1,
+"area": "match",
+"topic": "best",
+"kotlin": "UnifiedPlaylists.best (the place in found)",
+"cases": [
+{"name": "none", "in": {"want": {"source": "spotify", "id": "1", "uri": "spotify:track:1", "title": "Song", "artist": "Artist", "isrc": "KRA301200001", "durationMs": 200000}, "found": []},
+ "out": null},
+{"name": "an ISRC match after a name match", "in": {"want": {"source": "spotify", "id": "1", "uri": "spotify:track:1", "title": "Song", "artist": "Artist", "isrc": "KRA301200001", "durationMs": 200000}, "found": [{"source": "spotify", "id": "2", "uri": "spotify:track:2", "title": "Song", "artist": "Artist"}, {"source": "spotify", "id": "3", "uri": "spotify:track:3", "title": "Other", "artist": "Other", "isrc": "KRA301200001"}]},
+ "out": 1},
+{"name": "the first of two name matches", "in": {"want": {"source": "spotify", "id": "1", "uri": "spotify:track:1", "title": "Song", "artist": "Artist", "isrc": "KRA301200001", "durationMs": 200000}, "found": [{"source": "spotify", "id": "9", "uri": "spotify:track:9", "title": "Other", "artist": "Artist"}, {"source": "spotify", "id": "2", "uri": "spotify:track:2", "title": "Song", "artist": "Artist", "durationMs": 214000}, {"source": "spotify", "id": "3", "uri": "spotify:track:3", "title": "Song", "artist": "Artist", "durationMs": 200000}]},
+ "out": 1},
+{"name": "only too long ones", "in": {"want": {"source": "spotify", "id": "1", "uri": "spotify:track:1", "title": "Song", "artist": "Artist", "isrc": "KRA301200001", "durationMs": 200000}, "found": [{"source": "spotify", "id": "2", "uri": "spotify:track:2", "title": "Song", "artist": "Artist", "durationMs": 300000}]},
+ "out": null},
+{"name": "from the tests / Hero", "in": {"want": {"source": "spotify", "id": "a", "uri": "spotify:track:a", "title": "Hero", "artist": "Vaundy", "isrc": "JPU901234567", "durationMs": 200000}, "found": [{"source": "spotify", "id": "o", "uri": "spotify:track:o", "title": "Other", "artist": "Other"}, {"source": "spotify", "id": "n", "uri": "spotify:track:n", "title": "Hero", "artist": "Vaundy", "durationMs": 199000}, {"source": "spotify", "id": "x", "uri": "spotify:track:x", "title": "Hero - 2024 Remaster", "artist": "Vaundy", "isrc": "JPU901234567", "durationMs": 200500}]},
+ "out": 2},
+{"name": "from the tests / Hero (2)", "in": {"want": {"source": "spotify", "id": "a", "uri": "spotify:track:a", "title": "Hero", "artist": "Vaundy", "isrc": "JPU901234567", "durationMs": 200000}, "found": [{"source": "spotify", "id": "o", "uri": "spotify:track:o", "title": "Other", "artist": "Other"}, {"source": "spotify", "id": "n", "uri": "spotify:track:n", "title": "Hero", "artist": "Vaundy", "durationMs": 199000}]},
+ "out": 1},
+{"name": "from the tests / Hero (3)", "in": {"want": {"source": "spotify", "id": "a", "uri": "spotify:track:a", "title": "Hero", "artist": "Vaundy", "isrc": "JPU901234567", "durationMs": 200000}, "found": [{"source": "spotify", "id": "l", "uri": "spotify:track:l", "title": "Hero (Live)", "artist": "Vaundy", "durationMs": 300000}]},
+ "out": null}
+]
+}

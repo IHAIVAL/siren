@@ -1,0 +1,18 @@
+{
+"format": 1,
+"area": "sources",
+"topic": "ytm-search",
+"kotlin": "YtmParse.parseSearch",
+"cases": [
+{"name": "all", "in": {"file": "next/src/test/resources/ytm/search_all.json"},
+ "out": {"top": {"kind": "ARTIST", "id": "UCIVEARTIST01", "title": "IVE", "subtitle": "아티스트", "thumb": "https://lh3.googleusercontent.com/IVE=w544-h544"}, "songs": [{"kind": "SONG", "id": "6ZUIwj3FgUY", "title": "I AM", "subtitle": "노래 • IVE • 3:04", "artist": "IVE", "thumb": "https://i.ytimg.com/vi/6ZUIwj3FgUY/hqdefault.jpg", "durationMs": 184000}, {"kind": "SONG", "id": "Y8JFxS1HlDo", "title": "LOVE DIVE", "subtitle": "IVE • LOVE DIVE • 2:57", "artist": "IVE", "album": "LOVE DIVE", "albumId": "MPREb_LOVEDIVE", "artistId": "UCIVEARTIST01", "thumb": "https://i.ytimg.com/vi/Y8JFxS1HlDo/hqdefault.jpg", "durationMs": 177000}], "videos": [{"kind": "VIDEO", "id": "MVVID123456", "title": "IVE 아이브 'LOVE DIVE' MV", "subtitle": "동영상 • STARSHIP • 조회수 3.1억회 • 2:59", "artist": "STARSHIP", "thumb": "https://i.ytimg.com/vi/MVVID123456/hqdefault.jpg", "durationMs": 179000}], "artists": [{"kind": "ARTIST", "id": "UCIVEARTIST01", "title": "IVE", "subtitle": "아티스트", "thumb": "https://lh3.googleusercontent.com/IVE=w544-h544"}], "albums": [{"kind": "ALBUM", "id": "MPREb_IVE01", "title": "I've IVE", "subtitle": "앨범 • IVE"}], "playlists": [{"kind": "PLAYLIST", "id": "VLPLabc123", "title": "IVE 노래 모음", "subtitle": "재생목록 • 누군가"}]}},
+{"name": "songs", "in": {"file": "next/src/test/resources/ytm/search_songs.json", "songsOnly": true},
+ "out": {"songs": [{"kind": "SONG", "id": "Y8JFxS1HlDo", "title": "LOVE DIVE", "subtitle": "IVE • LOVE DIVE • 2:57", "artist": "IVE", "thumb": "https://i.ytimg.com/vi/Y8JFxS1HlDo/hqdefault.jpg", "durationMs": 177000}, {"kind": "SONG", "id": "KkW4bJ9C0eA", "title": "After LIKE", "subtitle": "IVE • After LIKE • 2:57", "artist": "IVE", "thumb": "https://i.ytimg.com/vi/KkW4bJ9C0eA/hqdefault.jpg", "durationMs": 177000}]}},
+{"name": "songs, read as all", "in": {"file": "next/src/test/resources/ytm/search_songs.json"},
+ "out": {"songs": [{"kind": "SONG", "id": "Y8JFxS1HlDo", "title": "LOVE DIVE", "subtitle": "IVE • LOVE DIVE • 2:57", "artist": "IVE", "thumb": "https://i.ytimg.com/vi/Y8JFxS1HlDo/hqdefault.jpg", "durationMs": 177000}, {"kind": "SONG", "id": "KkW4bJ9C0eA", "title": "After LIKE", "subtitle": "IVE • After LIKE • 2:57", "artist": "IVE", "thumb": "https://i.ytimg.com/vi/KkW4bJ9C0eA/hqdefault.jpg", "durationMs": 177000}]}},
+{"name": "all, read as songs", "in": {"file": "next/src/test/resources/ytm/search_all.json", "songsOnly": true},
+ "out": {"songs": [{"kind": "SONG", "id": "Y8JFxS1HlDo", "title": "LOVE DIVE", "subtitle": "IVE • LOVE DIVE • 2:57", "artist": "IVE", "album": "LOVE DIVE", "albumId": "MPREb_LOVEDIVE", "artistId": "UCIVEARTIST01", "thumb": "https://i.ytimg.com/vi/Y8JFxS1HlDo/hqdefault.jpg", "durationMs": 177000}, {"kind": "SONG", "id": "MVVID123456", "title": "IVE 아이브 'LOVE DIVE' MV", "subtitle": "동영상 • STARSHIP • 조회수 3.1억회 • 2:59", "artist": "STARSHIP", "thumb": "https://i.ytimg.com/vi/MVVID123456/hqdefault.jpg", "durationMs": 179000}, {"kind": "SONG", "id": "POD12345678", "title": "Podcast Ep 1", "thumb": "https://i.ytimg.com/vi/POD12345678/hqdefault.jpg"}]}},
+{"name": "a page that is no search", "in": {"file": "next/src/test/resources/ytm/home.json"},
+ "out": {"songs": [{"kind": "SONG", "id": "JleoAppaxi0", "title": "Love wins all", "subtitle": "노래 • 아이유", "artist": "아이유", "thumb": "https://i.ytimg.com/vi/JleoAppaxi0/hqdefault.jpg"}], "albums": [{"kind": "ALBUM", "id": "MPREb_YSzaOfn5zXc", "title": "LILAC", "subtitle": "앨범 • 아이유(IU)"}]}}
+]
+}

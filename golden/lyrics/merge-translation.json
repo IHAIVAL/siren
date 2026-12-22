@@ -1,0 +1,20 @@
+{
+"format": 1,
+"area": "lyrics",
+"topic": "merge-translation",
+"kotlin": "LyricsText.mergeTranslation",
+"cases": [
+{"name": "near", "in": {"lyrics": {"lines": [{"startMs": 1000, "text": "夜の道"}, {"startMs": 3000, "text": "朝の道"}, {"startMs": 5000, "text": "la la"}], "synced": true}, "trans": {"lines": [{"startMs": 1100, "text": "밤길"}, {"startMs": 3000, "text": "아침 길"}], "synced": true}},
+ "out": {"lines": [{"startMs": 1000, "text": "夜の道", "trans": "밤길"}, {"startMs": 3000, "text": "朝の道", "trans": "아침 길"}, {"startMs": 5000, "text": "la la"}], "synced": true}},
+{"name": "599 and 600 ms", "in": {"lyrics": {"lines": [{"startMs": 1000, "text": "夜の道"}, {"startMs": 3000, "text": "朝の道"}, {"startMs": 5000, "text": "la la"}], "synced": true}, "trans": {"lines": [{"startMs": 1599, "text": "밤길"}, {"startMs": 3600, "text": "아침 길"}], "synced": true}},
+ "out": {"lines": [{"startMs": 1000, "text": "夜の道", "trans": "밤길"}, {"startMs": 3000, "text": "朝の道"}, {"startMs": 5000, "text": "la la"}], "synced": true}},
+{"name": "the nearest of two, the first when as near", "in": {"lyrics": {"lines": [{"startMs": 1000, "text": "夜の道"}, {"startMs": 3000, "text": "朝の道"}, {"startMs": 5000, "text": "la la"}], "synced": true}, "trans": {"lines": [{"startMs": 900, "text": "a a"}, {"startMs": 1100, "text": "b b"}], "synced": true}},
+ "out": {"lines": [{"startMs": 1000, "text": "夜の道", "trans": "a a"}, {"startMs": 3000, "text": "朝の道"}, {"startMs": 5000, "text": "la la"}], "synced": true}},
+{"name": "the same text, an empty one", "in": {"lyrics": {"lines": [{"startMs": 1000, "text": "夜の道"}, {"startMs": 3000, "text": "朝の道"}, {"startMs": 5000, "text": "la la"}], "synced": true}, "trans": {"lines": [{"startMs": 1000, "text": "夜の道"}, {"startMs": 3000}], "synced": true}},
+ "out": {"lines": [{"startMs": 1000, "text": "夜の道"}, {"startMs": 3000, "text": "朝の道"}, {"startMs": 5000, "text": "la la"}], "synced": true}},
+{"name": "none", "in": {"lyrics": {"lines": [{"startMs": 1000, "text": "夜の道"}, {"startMs": 3000, "text": "朝の道"}, {"startMs": 5000, "text": "la la"}], "synced": true}, "trans": {"synced": true}},
+ "out": {"lines": [{"startMs": 1000, "text": "夜の道"}, {"startMs": 3000, "text": "朝の道"}, {"startMs": 5000, "text": "la la"}], "synced": true}},
+{"name": "over a translation of its own", "in": {"lyrics": {"lines": [{"startMs": 1000, "text": "夜の道", "trans": "x"}], "synced": true}, "trans": {"lines": [{"startMs": 1000, "text": "밤길"}], "synced": true}},
+ "out": {"lines": [{"startMs": 1000, "text": "夜の道", "trans": "밤길"}], "synced": true}}
+]
+}

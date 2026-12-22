@@ -1,0 +1,24 @@
+{
+"format": 1,
+"area": "lyrics",
+"topic": "reads-same",
+"kotlin": "LyricsTitle.readsSame",
+"cases": [
+{"name": "Ibara / イバラ", "in": {"latin": "Ibara", "japanese": "イバラ"}, "out": true},
+{"name": "ibara / いばら", "in": {"latin": "ibara", "japanese": "いばら"}, "out": true},
+{"name": "Charles / シャルル", "in": {"latin": "Charles", "japanese": "シャルル"}, "out": false},
+{"name": "Tokyo / とうきょう", "in": {"latin": "Tokyo", "japanese": "とうきょう"}, "out": false},
+{"name": "Toukyou / とうきょう", "in": {"latin": "Toukyou", "japanese": "とうきょう"}, "out": true},
+{"name": "Shinzou / 心臓", "in": {"latin": "Shinzou", "japanese": "心臓"}, "out": false},
+{"name": "empty", "in": {"latin": "", "japanese": ""}, "out": false},
+{"name": "Gira Gira / ギラギラ", "in": {"latin": "Gira Gira", "japanese": "ギラギラ"}, "out": true},
+{"name": "GiraGira / ギラギラ", "in": {"latin": "GiraGira", "japanese": "ギラギラ"}, "out": true},
+{"name": "Usseewa / うっせぇわ", "in": {"latin": "Usseewa", "japanese": "うっせぇわ"}, "out": true},
+{"name": "Kaikai Kitan / かいかいきたん", "in": {"latin": "Kaikai Kitan", "japanese": "かいかいきたん"}, "out": true},
+{"name": "Ibara / ハナタバ", "in": {"latin": "Ibara", "japanese": "ハナタバ"}, "out": false},
+{"name": "Ibara no Michi / 茨の道", "in": {"latin": "Ibara no Michi", "japanese": "茨の道"}, "out": false},
+{"name": "Ibara / 唱", "in": {"latin": "Ibara", "japanese": "唱"}, "out": false},
+{"name": "Ibara / イバラギ", "in": {"latin": "Ibara", "japanese": "イバラギ"}, "out": false},
+{"name": "Ibara / 茨", "in": {"latin": "Ibara", "japanese": "茨"}, "out": false}
+]
+}

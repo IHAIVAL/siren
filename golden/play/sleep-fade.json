@@ -1,0 +1,19 @@
+{
+"format": 1,
+"area": "play",
+"topic": "sleep-fade",
+"kotlin": "playback.SleepTimer.fadeLevel",
+"tolerance": 1.0E-6,
+"cases": [
+{"name": "-1 ms left", "in": {"leftMs": -1}, "out": 0.0},
+{"name": "0 ms left", "in": {"leftMs": 0}, "out": 0.0},
+{"name": "1 ms left", "in": {"leftMs": 1}, "out": 1.25E-4},
+{"name": "1000 ms left", "in": {"leftMs": 1000}, "out": 0.125},
+{"name": "3999 ms left", "in": {"leftMs": 3999}, "out": 0.499875},
+{"name": "4000 ms left", "in": {"leftMs": 4000}, "out": 0.5},
+{"name": "7999 ms left", "in": {"leftMs": 7999}, "out": 0.999875},
+{"name": "8000 ms left", "in": {"leftMs": 8000}, "out": 1.0},
+{"name": "8001 ms left", "in": {"leftMs": 8001}, "out": 1.0},
+{"name": "60000 ms left", "in": {"leftMs": 60000}, "out": 1.0}
+]
+}

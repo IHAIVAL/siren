@@ -1,0 +1,19 @@
+{
+"format": 1,
+"area": "sources",
+"topic": "ytm-video-id",
+"kotlin": "YtmStream.isVideoId",
+"cases": [
+{"name": "\"abcdefghijk\"", "in": {"id": "abcdefghijk"}, "out": true},
+{"name": "\"ABC-_012345\"", "in": {"id": "ABC-_012345"}, "out": true},
+{"name": "\"abcdefghij\"", "in": {"id": "abcdefghij"}, "out": false},
+{"name": "\"abcdefghijkl\"", "in": {"id": "abcdefghijkl"}, "out": false},
+{"name": "\"\"", "in": {"id": ""}, "out": false},
+{"name": "\"abcdefghij \"", "in": {"id": "abcdefghij "}, "out": false},
+{"name": "\"abcdefghij\\n\"", "in": {"id": "abcdefghij\n"}, "out": false},
+{"name": "\"abcdefghijk\\n\"", "in": {"id": "abcdefghijk\n"}, "out": false},
+{"name": "\"abcdefghi.k\"", "in": {"id": "abcdefghi.k"}, "out": false},
+{"name": "\"가나다라마바사아자차카\"", "in": {"id": "가나다라마바사아자차카"}, "out": false},
+{"name": "\"abcdefghij１\"", "in": {"id": "abcdefghij１"}, "out": false}
+]
+}

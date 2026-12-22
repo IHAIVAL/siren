@@ -1,0 +1,24 @@
+{
+"format": 1,
+"area": "link",
+"topic": "remote-track",
+"kotlin": "LinkSessions.track",
+"cases": [
+{"name": "Spotify", "in": {"song": {"src": "spotify", "id": "sp1", "title": "Song 1", "artist": "Artist 1", "album": "Album 1", "art": "https://i.scdn.co/image/a1", "durationMs": 181000, "albumId": "al1", "artistId": "ar1"}, "peer": "tablet00001"},
+ "out": {"id": "spotify:sp1", "title": "Song 1", "artist": "Artist 1", "album": "Album 1", "durationMs": 181000, "artUrl": "https://i.scdn.co/image/a1", "albumId": "al1", "artistId": "ar1"}},
+{"name": "YouTube Music", "in": {"song": {"src": "ytm", "id": "video000001", "title": "Song 1", "artist": "Artist 1", "album": "Album 1", "art": "https://i.scdn.co/image/a1", "durationMs": 181000}, "peer": "tablet00001"},
+ "out": {"id": "ytm:video000001", "title": "Song 1", "artist": "Artist 1", "album": "Album 1", "durationMs": 181000, "artUrl": "https://i.scdn.co/image/a1"}},
+{"name": "a file", "in": {"song": {"src": "local", "id": "101", "title": "Song 1", "artist": "Artist 1", "album": "Album 1", "uri": "content://media/external/audio/media/101", "durationMs": 181000, "art": "https://x/y"}, "peer": "tablet00001"},
+ "out": {"id": "local:link.tablet00001.101", "title": "Song 1", "artist": "Artist 1", "album": "Album 1", "durationMs": 181000}},
+{"name": "a file this device has", "in": {"song": {"src": "local", "id": "101", "title": "Song 1", "artist": "Artist 1", "album": "Album 1", "uri": "content://media/external/audio/media/101", "durationMs": 181000}, "peer": "tablet00001", "mine": {"101": "local:7"}},
+ "out": {"id": "local:7", "title": "Song 1", "artist": "Artist 1", "album": "Album 1", "durationMs": 181000}},
+{"name": "a file, another one is here", "in": {"song": {"src": "local", "id": "101", "title": "Song 1", "artist": "Artist 1", "album": "Album 1", "uri": "content://media/external/audio/media/101", "durationMs": 181000}, "peer": "tablet00001", "mine": {"102": "local:7"}},
+ "out": {"id": "local:link.tablet00001.101", "title": "Song 1", "artist": "Artist 1", "album": "Album 1", "durationMs": 181000}},
+{"name": "no picture", "in": {"song": {"src": "spotify", "id": "sp1", "title": "Song 1", "artist": "Artist 1", "album": "Album 1", "art": "", "durationMs": 181000}, "peer": "tablet00001"},
+ "out": {"id": "spotify:sp1", "title": "Song 1", "artist": "Artist 1", "album": "Album 1", "durationMs": 181000}},
+{"name": "no name", "in": {"song": {"src": "spotify", "id": "x", "title": "", "artist": ""}, "peer": "tablet00001"}, "out": {"id": "spotify:x"}},
+{"name": "no id", "in": {"song": {"src": "spotify", "id": "", "title": "T", "artist": "A"}, "peer": "tablet00001"}, "out": null},
+{"name": "a source nobody knows", "in": {"song": {"src": "apple", "id": "5", "title": "T", "artist": "A"}, "peer": "tablet00001"},
+ "out": {"id": "spotify:5", "title": "T", "artist": "A"}}
+]
+}
