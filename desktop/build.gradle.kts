@@ -1,0 +1,99 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+
+plugins {
+    // the same Kotlin as the phone app (../build.gradle.kts)
+    id("org.jetbrains.kotlin.jvm") version "2.5.0"
+    id("org.jetbrains.kotlin.plugin.compose") version "2.5.0"
+    // (user card 12-23 00:12 KST, with cpal, wry and tao in native/)
+    id("org.jetbrains.compose") version "1.13.0"
+}
+
+// The probe's own version: not the phone app's, nor the PC version's (docs/RUST_PC_PLAN.md question 7 is open).
+version = "0.0.1"
+
+// Compose without Material, as on the phone (CLAUDE.md)
+configurations.configureEach {
+    exclude(group = "org.jetbrains.compose.material")
+    exclude(group = "org.jetbrains.compose.material3")
+}
+
+dependencies {
+    implementation(compose.desktop.currentOs)
+    // the bindings UniFFI writes call the libraries through JNA (the phone's version)
+    implementation("net.java.dev.jna:jna:5.19.1")
+    testImplementation("junit:junit:4.13.2")
+}
+
+kotlin { jvmToolchain(21) }
+
+// ---------------------------------------------------------------- the Rust side: ../core (as it is) and native/
+
+/** Builds one Rust library for this computer, and the Kotlin that calls it. */
+abstract class RustLibrary : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val sources: ConfigurableFileCollection
+    @get:Internal abstract val workspace: DirectoryProperty
+    @get:Input abstract val crate: Property<String>
+    @get:OutputDirectory abstract val library: DirectoryProperty
+    @get:OutputDirectory abstract val bindings: DirectoryProperty
+    @get:Inject abstract val exec: ExecOperations
+
+    private fun cargo(vararg args: String) {
+        exec.exec {
+            workingDir = workspace.get().asFile
+            commandLine(listOf("cargo") + args)
+        }
+    }
+
+    @TaskAction fun run() {
+        library.get().asFile.deleteRecursively()
+        bindings.get().asFile.deleteRecursively()
+        cargo("build", "--release", "--locked", "-p", crate.get())
+        val name = System.mapLibraryName(crate.get().replace('-', '_'))
+        val built = workspace.get().file("target/release/$name").asFile
+        built.copyTo(library.get().file(name).asFile)
+        cargo("run", "--locked", "-p", crate.get(), "--features", "bindgen", "--bin", "uniffi-bindgen", "--", "generate",
+            built.path, "--language", "kotlin", "--no-format", "--out-dir", bindings.get().asFile.path)
+    }
+}
+
+val rust = listOf("siren-ffi" to file("../core"), "siren-desktop" to file("native")).map { (name, dir) ->
+    tasks.register<RustLibrary>("build" + name.split('-').joinToString("") { it.replaceFirstChar(Char::uppercase) }) {
+        crate.set(name)
+        workspace.set(dir)
+        sources.from(fileTree(dir) { exclude("target") })
+        library.set(layout.buildDirectory.dir("rust/$name/library"))
+        bindings.set(layout.buildDirectory.dir("rust/$name/kotlin"))
+    }
+}
+
+// (Compose puts what is in <root>/common beside the app and says where, see Libraries.kt)
+val appLibraries = tasks.register<Sync>("appLibraries") {
+    rust.forEach { from(it.flatMap(RustLibrary::library)) }
+    into(layout.buildDirectory.dir("app-resources/common"))
+}
+
+sourceSets.main { rust.forEach { kotlin.srcDir(it.flatMap(RustLibrary::bindings)) } }
+
+tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(appLibraries) }
+tasks.test {
+    dependsOn(appLibraries)
+    systemProperty("compose.application.resources.dir", layout.buildDirectory.dir("app-resources/common").get().asFile.path)
+}
+
+compose.desktop {
+    application {
+        mainClass = "com.oneuibook.siren.next.desktop.MainKt"
+        nativeDistributions {
+            targetFormats(TargetFormat.Msi)
+            packageName = "SirenPcTest"
+            packageVersion = "1.0.0"
+            vendor = "Siren"
+            description = "Siren PC test"
+            appResourcesRootDir.set(layout.buildDirectory.dir("app-resources"))
+            // java.net.http: none; jdk.unsupported: JNA and Compose
+            modules("jdk.unsupported", "jdk.accessibility")
+        }
+        // (R8's counterpart for desktops, ProGuard, would need rules for JNA; the probe is not that big)
+        buildTypes.release.proguard { isEnabled.set(false) }
+    }
+}

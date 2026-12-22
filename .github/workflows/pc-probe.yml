@@ -1,0 +1,77 @@
+# The PC version's first probe (desktop/, docs/RUST_PC_PLAN.md stage PC0), built and tried on Windows. The zip and what the
+# probe said of the CI machine go onto branch u1-shots under pc/ (artifact downloads are blocked for the sessions).
+# Its own workflow: next.yml, the phone app's build, knows nothing of it. No release, no signing key.
+name: pc-probe
+on:
+  push:
+    branches: ['claude/project-thread-h2ucww']
+    paths: ['desktop/**', '.github/workflows/pc-probe.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pc-probe-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.cargo/registry
+            core/target
+            desktop/native/target
+          key: pc-${{ hashFiles('desktop/build.gradle.kts', 'desktop/native/Cargo.lock', 'core/Cargo.lock', 'core/rust-toolchain.toml') }}
+      - name: Rust checks
+        working-directory: desktop/native
+        run: cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked
+      - name: Tests and the app
+        run: ./gradlew --no-daemon -p desktop test createDistributable
+      - name: Try it on this machine
+        run: |
+          mkdir -p out
+          timeout 240 desktop/build/compose/binaries/main/app/SirenPcTest/SirenPcTest.exe --check "$(cygpath -w "$PWD/out")" || echo "::error::the probe ended with $?"
+          cat out/report.txt | tee -a "$GITHUB_STEP_SUMMARY" || true
+          python - <<'PY'
+          import os
+          p = 'out/report.txt'
+          text = open(p, encoding='utf-8').read() if os.path.exists(p) else 'no report'
+          print('::notice::' + text.replace('%', '%25').replace('\r', '').replace('\n', '%0A').encode('ascii', 'replace').decode())
+          PY
+      - name: Zip and hand over
+        run: |
+          SHA=$(git rev-parse --short HEAD)
+          FILE="siren-pc-test-0.0.1-$SHA.zip"
+          (cd desktop/build/compose/binaries/main/app && 7z a -tzip -mx=9 "$RUNNER_TEMP/$FILE" SirenPcTest > /dev/null)
+          ls -l "$RUNNER_TEMP/$FILE"
+          git clone -q --depth=1 --filter=blob:none --no-checkout --branch u1-shots "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$RUNNER_TEMP/shots"
+          cd "$RUNNER_TEMP/shots"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git sparse-checkout set --no-cone /pc/none
+          for i in 1 2 3 4 5; do
+            git fetch -q --depth=1 --filter=blob:none origin u1-shots
+            git checkout -q -f -B u1-shots FETCH_HEAD
+            mkdir -p "pc/check-$SHA"
+            cp "$RUNNER_TEMP/$FILE" pc/
+            cp "$GITHUB_WORKSPACE"/out/* "pc/check-$SHA/" || true
+            git add -f --sparse pc
+            git commit -q -m "Siren PC probe for $SHA"
+            git push -q origin u1-shots && break
+            sleep $((i * 3))
+          done
+          echo "::notice::https://github.com/${{ github.repository }}/raw/u1-shots/pc/$FILE"
