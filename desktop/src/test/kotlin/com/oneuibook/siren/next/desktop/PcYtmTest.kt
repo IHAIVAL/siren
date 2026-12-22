@@ -61,6 +61,10 @@ class PcYtmTest {
     }
     private fun titles() = store.value.upNext.map { it.title }
 
+    @Test fun `the report does not say which song`() {
+        assertEquals("a song: none (UNAVAILABLE), a song, visitor id sent", songless("video lYBUbBu4W08: none (UNAVAILABLE), video a-b_cdEFGH1, visitor id sent"))
+    }
+
     @Test fun `an album of YouTube Music's plays under its own name with the stream's quality`() {
         endless = false
         onWindow { play.playLocal(listOf(song(1), song(2), song(3)), 1, "ytm:MPREb_x", "Album") }

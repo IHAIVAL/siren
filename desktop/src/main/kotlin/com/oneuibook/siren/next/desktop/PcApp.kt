@@ -439,8 +439,8 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
         "sound: " + out.report(), "player: ${player.owner}, ${if (files.now.error == null) "ok" else "stopped by an error"}",
         "folders: ${folders.scan.value.folders.size}, songs ${folders.state.value.songs.size}, unread ${folders.scan.value.unread ?: 0}",
         "spotify: ${spotify.step}, ${if (auth.loggedIn) "signed in" else "signed out"}, WebView2 ${spotify.engine}, Widevine ${spotify.widevine}",
-        "youtube music: ${if (YtmAuth.signedIn) "signed in" else "signed out"}, ${YtmItx.lastLine ?: "no song asked"}, tokens ${YtmItx.guardLine()}" +
-            listOfNotNull(YtmStream.lastMiss, YtmStream.lastBreak).joinToString("") { ", $it" },
+        "youtube music: ${if (YtmAuth.signedIn) "signed in" else "signed out"}, " + songless("${YtmItx.lastLine ?: "no song asked"}, tokens ${YtmItx.guardLine()}" +
+            listOfNotNull(YtmStream.lastMiss, YtmStream.lastBreak).joinToString("") { ", $it" }),
         "label: ${label ?: "not tried"}", "touch: $touch", "media keys: ${keys.said}",
         "errors: " + spotify.errors.takeLast(8).joinToString(" | ").ifEmpty { "none" },
     ).joinToString("\n")
@@ -485,3 +485,6 @@ private object Dpapi : SecureVault.Seal {
     override fun seal(plain: String): String? = runCatching { Base64.getEncoder().encodeToString(com.oneuibook.siren.next.desktop.ffi.seal(plain.encodeToByteArray())) }.getOrNull()
     override fun open(sealed: String): String? = runCatching { com.oneuibook.siren.next.desktop.ffi.unseal(Base64.getDecoder().decode(sealed)).decodeToString() }.getOrNull()
 }
+
+/** [said] without which song it was about: the report's own promise (pc_report_note). */
+internal fun songless(said: String): String = said.replace(Regex("\\bvideo [\\w-]{11}(?![\\w-])"), "a song")
