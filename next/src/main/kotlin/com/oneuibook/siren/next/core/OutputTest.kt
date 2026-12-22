@@ -76,12 +76,12 @@ class OutputTest(context: Context, private val outputKind: () -> String) {
     private fun begin(way: Way) {
         val song = wav ?: File(app.cacheDir, "output_test.wav").let { f -> writeTestWav(f.path); WavFile.open(f.path) }.also { wav = it }
         SystemEq.attach(app, session)
-        am.requestAudioFocus(focus)
         val rate = song.info().sampleRate.toInt()
         val tapped = SystemClock.elapsedRealtime()
         val o = when (way) { Way.AAUDIO -> Aaudio(song); Way.AUDIO_TRACK -> Track(song, rate) }
         out = o
         gaps = Gaps(tapped)
+        am.requestAudioFocus(focus)
         o.play()
         playing = way
         var shown = 0L
