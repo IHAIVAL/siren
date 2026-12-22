@@ -424,8 +424,10 @@ const val TAG_NET_KEPT = "net_song_kept"
 @Composable
 fun NetMark(id: String) {
     if (!id.startsWith(NET_ID)) return
-    val net = com.oneuibook.siren.next.settings.netMusic()
-    val kept = if (net == null) false else { val st by net.keep.state.collectAsState(); remember(id, st) { net.keep.has(id.removePrefix(NET_ID)) } }
+    // (the PC has no servers yet; its own files have such names)
+    val net = com.oneuibook.siren.next.settings.netMusic() ?: return
+    val st by net.keep.state.collectAsState()
+    val kept = remember(id, st) { net.keep.has(id.removePrefix(NET_ID)) }
     val say = stringResource(if (kept) R.string.net_kept else R.string.net_title)
     Icon(if (kept) BIcon.DOWNLOAD else BIcon.STORAGE, LocalLook.current.text3,
         Modifier.size(20.dp).testTag(if (kept) TAG_NET_KEPT else TAG_NET).semantics { contentDescription = say }, size = 14f)
