@@ -75,7 +75,7 @@ class LocalVoiceOutputTest {
     /** A song of YouTube Music opened and, with [ready], prepared to play. */
     private fun open(id: String, ready: Boolean = true): Player {
         remember(id)
-        val v = LocalVoice.openYtm(c, id) { it.run() }
+        val v = LocalVoice.openStream(c, { it.run() }) { YtmStream.resolve(id)?.let { bytes() } }
         voices += v
         val p = made.last()
         v.prepare(0, true, {}, {}, {})
@@ -83,6 +83,12 @@ class LocalVoiceOutputTest {
         assertTrue(p.sourced)
         if (ready) { p.ready(); v.start() }
         return p
+    }
+
+    private fun bytes() = object : MediaDataSource() {
+        override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int) = -1
+        override fun getSize() = 0L
+        override fun close() {}
     }
 
     private fun Player.ready() {
@@ -107,7 +113,7 @@ class LocalVoiceOutputTest {
     @Test fun aSongWaitingForItsAddressTakesThePickWhenItComes() {
         remember("ddddddddddd")
         var late: Runnable? = null
-        val v = LocalVoice.openYtm(c, "ddddddddddd") { late = it }
+        val v = LocalVoice.openStream(c, { late = it }) { YtmStream.resolve("ddddddddddd")?.let { bytes() } }
         voices += v
         val p = made.last()
         v.prepare(0, false, {}, {}, {})
@@ -120,11 +126,7 @@ class LocalVoiceOutputTest {
     /** 3.8.0: a music server's song has its data source late too. */
     @Test fun aMusicServersSongKeepsThePickedOutput() {
         assertTrue(LocalVoice.prefer(buds))
-        val v = LocalVoice.openNet(c, { it.run() }) { object : MediaDataSource() {
-            override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int) = -1
-            override fun getSize() = 0L
-            override fun close() {}
-        } }
+        val v = LocalVoice.openStream(c, { it.run() }) { bytes() }
         voices += v
         v.prepare(0, false, {}, {}, {})
         shadowOf(Looper.getMainLooper()).idle()

@@ -6,6 +6,8 @@ import com.oneuibook.siren.next.local.Focus
 import com.oneuibook.siren.next.local.LocalLibrary
 import com.oneuibook.siren.next.local.LocalPlayback
 import com.oneuibook.siren.next.local.LocalSong
+import com.oneuibook.siren.next.core.ffi.FadeCurve
+import com.oneuibook.siren.next.local.LevelFade
 import com.oneuibook.siren.next.local.Voice
 import com.oneuibook.siren.next.playback.PlayRouter
 import com.oneuibook.siren.next.playback.SleepTimer
@@ -226,7 +228,12 @@ private class LocalQueuePlayer(start: JSONObject) : Steps.Player {
 
     private inner class FakeVoice(val song: LocalSong) : Voice {
         var from = 0L; var since = 0L; var on = false; var gone = false; var opened = false
-        var left = 1f; var right = 1f
+        private var l = 1f; private var r = 1f
+        /** Fades by the clock; what is written down saw them step by step: a crossfade every 40 ms, a pause every 16. */
+        private var step = 1; private var fadeAt = 0L
+        private val fades = LevelFade { now }
+        private val k get() = if (fades.running) fades.level((now - fadeAt) / step * step) else fades.now
+        val left get() = l * k; val right get() = r * k
         var next: FakeVoice? = null
         var ready = {}; var ended = {}; var broke = {}
         override val duration get() = song.durationMs
@@ -241,7 +248,11 @@ private class LocalQueuePlayer(start: JSONObject) : Steps.Player {
         override fun start() { call("start", song.uri, position); go() }
         override fun pause() { call("pause", song.uri); from = position; on = false }
         override fun seekTo(ms: Long) { call("seek", song.uri, ms); from = ms; since = now }
-        override fun setVolume(left: Float, right: Float) { this.left = left; this.right = right }
+        override fun setVolume(left: Float, right: Float) { l = left; r = right }
+        override fun fade(curve: FadeCurve, from: Float?, to: Float, ms: Int) {
+            step = if (curve == FadeCurve.SMOOTH) 16 else 40; fadeAt = now
+            fades.go(curve, from, to, ms)
+        }
         override fun follow(next: Voice?): Boolean { this.next = next as FakeVoice?; call("follow", next?.song?.uri); return true }
         override fun release() { call("release", song.uri); from = position; gone = true; on = false }
     }
