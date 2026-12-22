@@ -180,10 +180,12 @@ vs vsftpd-implicit 990 30200 $'ssl_enable=YES\nimplicit_ssl=YES\nforce_local_log
 
 # ProFTPD
 PM=$LAB/deb/usr/lib/proftpd
+# (1.3.9 has listing and file transfer as modules of their own; 1.3.8 has them built in)
+PL=""; for m in ls xfer; do [ -e "$PM/mod_$m.so" ] && PL="$PL"$'\n'"LoadModule mod_$m.c"; done
 cat > "$LAB/conf/proftpd.conf" <<X
 ServerType standalone
 ServerName lab
-ModulePath $PM
+ModulePath $PM$PL
 LoadModule mod_tls.c
 Port 2123
 DefaultAddress 127.0.0.1
