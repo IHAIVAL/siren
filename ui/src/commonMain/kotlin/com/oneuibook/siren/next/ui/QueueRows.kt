@@ -1,0 +1,215 @@
+package com.oneuibook.siren.next.ui
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.browse.AheadMark
+import com.oneuibook.siren.next.browse.Art
+import com.oneuibook.siren.next.browse.SourceMarks
+import com.oneuibook.siren.next.browse.aheadAlpha
+import com.oneuibook.siren.next.browse.aheadOf
+import com.oneuibook.siren.next.browse.isAway
+import com.oneuibook.siren.next.ci.ciMark
+import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.state.Track
+import com.oneuibook.siren.next.ytm.YtmFallback.Ahead
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+/** What the user does to the app's own queue; the first [count] rows are its. */
+internal class QueueEdit(val count: Int, val remove: (Int, Track) -> Unit, val move: (Int, Track, Int) -> Unit)
+
+/** A row held: [from] its place, [dy] how far it was taken from there; [to]: where it goes when it is let go. */
+private class Held(private val rows: Int) {
+    var from by mutableIntStateOf(-1)
+    var dy by mutableFloatStateOf(0f)
+    /** Under the finger; false: let go, and the queue is not in its new order yet. */
+    var held by mutableStateOf(false)
+    /** The rows' height, px. */
+    var row by mutableFloatStateOf(0f)
+
+    val top: Float get() = (from * row + dy).coerceIn(0f, (rows - 1).coerceAtLeast(0) * row)
+    val to: Int get() = if (from < 0 || row <= 0f) -1 else (top / row).roundToInt().coerceIn(0, rows - 1)
+
+    /** How far the [i]-th row stands from its place. */
+    fun shift(i: Int): Float = when {
+        from < 0 || i >= rows -> 0f
+        i == from -> if (held) top - from * row else (to - from) * row
+        i in (from + 1)..to -> -row
+        i in to until from -> row
+        else -> 0f
+    }
+}
+
+/** How much of a row's width it is swept away by. */
+private const val SWEEP = 0.4f
+
+/**
+ * The songs of 이어서 재생 (old queueRow + tapToPlay): a tap plays from that song. In the app's own queue ([edit]) a row is
+ * taken by its grip, or held anywhere, and put in another place, and swept to the left it goes out (UNIFIED_MODE_PLAN §4.3).
+ * [there]: another device plays, which has Spotify's songs only: the others are faint, and passed over.
+ */
+@Composable
+internal fun QueueRows(rows: List<Track>, now: Track?, edit: QueueEdit, there: Boolean, scroll: ScrollState, play: (Int) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var turn by remember { mutableIntStateOf(0) }
+    // (the rows are the queue's again: what was held belongs to the ones before)
+    val held = remember(rows, turn) { Held(edit.count) }
+    val latest by rememberUpdatedState(held)
+    // nothing came of what was asked: the row is back in its place (a queue that changed has it where it belongs)
+    fun putBack(was: Held) { scope.launch { delay(700); if (latest === was) turn++ } }
+    var place by remember { mutableFloatStateOf(0f) }
+    // (each row says where it is from once they are not all from one)
+    val mixed = remember(rows, now?.id) { (rows.map { it.id.source } + listOfNotNull(now?.id?.source)).distinct().size > 1 }
+
+    // a row held at the list's edge: the list goes on under it, until it is at its end
+    val edge by remember(held) {
+        derivedStateOf {
+            val y = place + held.top - scroll.value
+            if (!held.held || held.row <= 0f) 0 else if (y < held.row / 2f) -1 else if (y > scroll.viewportSize - held.row * 1.5f) 1 else 0
+        }
+    }
+    if (edge != 0) LaunchedEffect(held, edge) {
+        do {
+            val by = withFrameNanos { scroll.dispatchRawDelta(edge * held.row / 6f).also { held.dy += it } }
+        } while (by != 0f)
+    }
+
+    Column(Modifier.onGloballyPositioned { c: LayoutCoordinates -> place = c.positionInParent().y }) {
+        rows.forEachIndexed { i, t ->
+            val mine = i < edit.count
+            val shift = remember(held) { Animatable(0f) }
+            val to = held.shift(i)
+            LaunchedEffect(held, to) { if (held.held && held.from == i) shift.snapTo(to) else shift.animateTo(to, tween(160)) }
+            val swept = remember(held) { Animatable(0f) }
+            val up = held.held && held.from == i
+            val grab = if (!mine || edit.count < 2) null else Grab(
+                start = { held.from = i; held.dy = 0f; held.held = true },
+                by = { held.dy += it },
+                end = {
+                    held.held = false
+                    if (held.to != i) {
+                        edit.move(i, t, held.to)
+                        putBack(held)
+                    } else held.from = -1
+                },
+                cancel = { held.held = false; held.from = -1 },
+            )
+            var width by remember { mutableFloatStateOf(0f) }
+            Row(Modifier.fillMaxWidth().onSizeChanged { held.row = it.height.toFloat(); width = it.width.toFloat() }
+                .zIndex(if (held.from == i) 1f else 0f)
+                .graphicsLayer {
+                    translationY = shift.value
+                    translationX = swept.value
+                    if (swept.value < 0f) alpha = (1f + swept.value / width.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                    if (up) { scaleX = 1.02f; scaleY = 1.02f }
+                }
+                .padding(horizontal = PANEL_SIDE.dp, vertical = 2.dp).clip(RoundedCornerShape(14.dp))
+                .then(if (up) Modifier.background(Color(0xF0303036)) else Modifier)
+                .ciMark("queue_row_$i").tap { play(i) }
+                .then(if (!mine) Modifier else Modifier.pointerInput(held, i) {
+                    detectHorizontalDragGestures(
+                        onDragEnd = {
+                            scope.launch {
+                                if (swept.value < -width * SWEEP) { swept.animateTo(-width, tween(120)); edit.remove(i, t); putBack(held) }
+                                else swept.animateTo(0f, tween(160))
+                            }
+                        },
+                        onDragCancel = { scope.launch { swept.animateTo(0f, tween(160)) } },
+                    ) { c, d -> c.consume(); scope.launch { swept.snapTo((swept.value + d).coerceAtMost(0f)) } }
+                })
+                .then(if (grab == null) Modifier else Modifier.pointerInput(held, i) { grab.run { long() } })
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                // (2.8.2, user 12-13 "그럼 재생 안되는 곡좀 미리 표기해주라니까", "풀백 작동도 미리 표기": as the lists' rows)
+                val ahead = if (t.id.source == Source.SPOTIFY) aheadOf("spotify:track:" + t.id.local) else Ahead.PLAYS
+                val passed = isAway(t.id.value) || (there && mine && t.id.source != Source.SPOTIFY)
+                val faint = aheadAlpha(if (passed) Ahead.CANT else ahead)
+                Box(Modifier.size(44.dp)) {
+                    Art(t.artUrl, Modifier.size(44.dp).graphicsLayer { alpha = faint }, RoundedCornerShape(7.dp), px = 132)
+                    if (mixed) Box(Modifier.align(Alignment.BottomEnd).offset(4.dp, 4.dp)) { SourceMarks(listOf(t.id.source), 18.dp) }
+                }
+                Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp).graphicsLayer { alpha = faint }) {
+                    BasicText(t.title, style = TextStyle(color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    BasicText(t.artist, style = TextStyle(color = Color(0x99FFFFFF), fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                AheadMark(ahead, Color(0x99FFFFFF))
+                val drag = stringResource(R.string.lyrics_order_drag, t.title)
+                Box(Modifier.size(26.dp).then(if (grab == null) Modifier else Modifier.ciMark("queue_grip_$i").semantics { contentDescription = drag }
+                    .pointerInput(held, i) { grab.run { now() } }), contentAlignment = Alignment.Center) {
+                    GlyphIcon(Glyph.DRAG, Color(if (grab == null) 0x33FFFFFF else 0x99FFFFFF), Modifier.size(20.dp))
+                }
+            }
+        }
+    }
+}
+
+/** A row taken: at once by its grip, or after it was held. */
+private class Grab(val start: () -> Unit, val by: (Float) -> Unit, val end: () -> Unit, val cancel: () -> Unit) {
+    suspend fun PointerInputScope.now() = detectDragGestures({ start() }, { end() }, { cancel() }) { c, d -> c.consume(); by(d.y) }
+    /** Its end is this one's alone: put back where it was, the row is not played. */
+    suspend fun PointerInputScope.long() = awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        val held = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
+        start()
+        var done = false
+        try {
+            done = drag(held.id) { by(it.positionChange().y); it.consume() }
+            if (done) currentEvent.changes.forEach { if (it.changedToUp()) it.consume() }
+        } finally {
+            if (done) end() else cancel()
+        }
+    }
+}

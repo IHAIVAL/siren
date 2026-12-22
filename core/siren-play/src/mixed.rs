@@ -1,9 +1,12 @@
-//! A shared playlist playing: the app holds the queue and hands each song to its own source, one at a time. A song on the
-//! phone goes to the on-device player as a one-song list; a Spotify song is played as a single uri, and its end is read
-//! from the in-app device's states ([Mixed::spotify_state]). A song its source cannot play is looked for in the others
+//! The app's own queue: a shared playlist playing, or any list a song of another source was put into. It hands the songs
+//! to their own sources, those in a row that one player has at once ([Run]): the on-device player's as its list, Spotify's
+//! as uris. The on-device player says when it goes on to the next of them ([Mixed::phone_at]), Spotify's place is read from
+//! the in-app device's states ([Mixed::spotify_state]). A song its source cannot play is looked for in the others
 //! ([World::looks_in]): a file gone from the phone, a Spotify song while signed out, a YouTube Music song without a stream.
 //! Any other play turns the queue off ([Mixed::clear]; not while a song is being handed over,
 //! [Mixed::dispatching]).
+//!
+//! On a Connect device only Spotify's songs play ([World::elsewhere]): the others are passed over.
 //!
 //! It does nothing itself: each call answers what is to be done, in order ([Do]).
 
@@ -12,6 +15,7 @@ use crate::resolve::{Source, song};
 use crate::state::{Place, PlaceKind, Repeat, State, Track, TrackId};
 use siren_match::names::{Match, match_of};
 use siren_sync::entry::{Entry, LOCAL, Playlist, SPOTIFY, YTM};
+use siren_text::json::{Object, Value, read};
 use std::collections::VecDeque;
 use std::sync::Arc;
 
@@ -25,6 +29,17 @@ pub const END_SLACK_MS: i64 = 8_000;
 
 /// The app's own key of a shared playlist is this and its id.
 const URI_PREFIX: &str = "upl:";
+/// So many songs are handed over at once: Spotify takes no more later, the on-device player is given more as they run out.
+const RUN_SPOTIFY: usize = 100;
+const RUN_PHONE: usize = 25;
+/// With so few songs left the on-device player gets more.
+const RUN_LOW: usize = 3;
+/// A Spotify song whose player would go on to a song that is not the queue's next is ended this long before its end.
+const CUT_MS: i64 = 350;
+/// The songs kept across a restart when the list is no playlist to read again: so many, a few of them before the one it is
+/// on.
+const KEPT_MAX: usize = 1000;
+const KEPT_BEFORE: usize = 200;
 
 /// What is asked of the rest of the app while a song is chosen.
 pub trait World {
@@ -46,6 +61,14 @@ pub trait World {
             vec![Source::Phone]
         }
     }
+    /// Spotify plays on another device than this one (no Siren of the user's: that one gets the whole queue).
+    fn elsewhere(&self) -> bool {
+        false
+    }
+    /// YouTube Music's own next songs follow a list's end.
+    fn radio(&self) -> bool {
+        false
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,17 +84,26 @@ pub enum Note {
         named: bool,
     },
     FromYtm,
+    /// The song is not Spotify's, and the device playing takes only those.
+    OnlySpotify,
 }
 
 /// To be done, in order.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Do {
-    /// Plays a file, or a YouTube Music song, alone, the playlist named as where it plays from ([Mixed::source]).
-    PlayPhone(Arc<Entry>),
-    /// Plays a Spotify song alone, from a place in it.
+    /// Plays a file, or a YouTube Music song, the list named as where it plays from ([Mixed::source]), and the songs after
+    /// it.
+    PlayPhone {
+        song: Arc<Entry>,
+        after: Vec<Arc<Entry>>,
+    },
+    /// The on-device player's song plays on, with these after it in the place of those it had.
+    PhoneAfter(Vec<Arc<Entry>>),
+    /// Plays a Spotify song, from a place in it, and the songs after it.
     PlaySpotify {
         uri: String,
         from_ms: i64,
+        after: Vec<String>,
     },
     /// The same song on Spotify is looked for; the answer goes to [Mixed::found].
     FindOnSpotify {
@@ -92,6 +124,8 @@ pub enum Do {
     },
     /// The queue to keep for the next start of the app, or none when it is off.
     Keep(Option<Saved>),
+    /// The same for a queue that is no playlist as it is kept.
+    KeepWhole(Whole),
     /// After a restart, with nothing in the player: the song shown paused, so ▶ is there to go on with it.
     ShowPaused(Arc<Entry>),
     Say(Note),
@@ -102,6 +136,11 @@ pub enum Do {
     Changed,
     /// [Mixed::song_over], once what goes on now is done.
     Later(u32),
+    /// [Mixed::look] after so long.
+    Look {
+        ms: i64,
+        generation: u32,
+    },
 }
 
 /// What is kept across a restart: the playlist, its songs as they were (their uris, to see whether it was edited since),
@@ -155,6 +194,129 @@ impl Saved {
     }
 }
 
+/// A queue kept with its songs (format 2): where it plays from, the songs, its order as places among them, where it is.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Whole {
+    pub from: From,
+    pub songs: Vec<Arc<Entry>>,
+    pub slots: Vec<usize>,
+    pub index: usize,
+    pub shuffle: bool,
+}
+
+/// Where a queue plays from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct From {
+    pub kind: PlaceKind,
+    /// The shared playlist it began as, "" none.
+    pub playlist: String,
+    pub name: String,
+    pub art: Option<String>,
+    pub key: Option<String>,
+}
+
+impl Default for From {
+    fn default() -> Self {
+        Self {
+            kind: PlaceKind::Queue,
+            playlist: String::new(),
+            name: String::new(),
+            art: None,
+            key: None,
+        }
+    }
+}
+
+const KINDS: [(PlaceKind, &str); 6] = [
+    (PlaceKind::Album, "album"),
+    (PlaceKind::Playlist, "playlist"),
+    (PlaceKind::Artist, "artist"),
+    (PlaceKind::Autoplay, "autoplay"),
+    (PlaceKind::Queue, "queue"),
+    (PlaceKind::None, "none"),
+];
+
+impl Whole {
+    /// A line with the version, then one object.
+    pub fn encode(&self) -> String {
+        let kind = KINDS.iter().find(|k| k.0 == self.from.kind).map_or("queue", |k| k.1);
+        let slots = self.slots.iter().map(|i| Value::from(*i as i64)).collect();
+        let o = Object::new()
+            .put("kind", kind)
+            .put("playlist", &*self.from.playlist)
+            .put("name", &*self.from.name)
+            .put_some("art", self.from.art.as_deref())
+            .put_some("key", self.from.key.as_deref())
+            .put("shuffle", self.shuffle)
+            .put("index", self.index as i64)
+            .put("slots", Value::Array(slots))
+            .put("songs", Value::Array(self.songs.iter().map(|e| e.json()).collect()));
+        format!("2\n{}", Value::from(o).written())
+    }
+
+    pub fn decode(text: &str) -> Option<Self> {
+        let o = read(text.strip_prefix("2\n")?).ok()?;
+        let place = |v: i64| usize::try_from(v).ok();
+        let mut songs = Vec::new();
+        for v in o.array("songs")? {
+            songs.push(Arc::new(Entry::from_json(v)?));
+        }
+        let slots: Vec<usize> = o
+            .array("slots")?
+            .iter()
+            .map(|v| v.as_long().and_then(place))
+            .collect::<Option<_>>()?;
+        let index = place(o.long("index", -1))?;
+        let mut seen = vec![false; songs.len()];
+        let once = |i: &usize| seen.get_mut(*i).is_some_and(|s| !std::mem::replace(s, true));
+        if index >= slots.len() || slots.len() != songs.len() || !slots.iter().all(once) {
+            return None;
+        }
+        let kind = o.text("kind");
+        Some(Self {
+            from: From {
+                kind: KINDS.iter().find(|k| k.1 == kind).map_or(PlaceKind::Queue, |k| k.0),
+                playlist: o.text("playlist"),
+                name: o.text("name"),
+                art: some(&o.text("art")),
+                key: some(&o.text("key")),
+            },
+            songs,
+            slots,
+            index,
+            shuffle: o.bool("shuffle", false),
+        })
+    }
+}
+
+/// The songs a player was given at once: the one asked for, and those after it that it has too.
+#[derive(Debug, Default)]
+struct Run {
+    songs: Vec<Arc<Entry>>,
+    /// Their places in the queue.
+    at: Vec<usize>,
+    /// Which of them it is on.
+    on: usize,
+    /// The on-device player's own number of the first of them.
+    base: usize,
+    /// What Spotify goes on to after the last of them, which the queue does not: the last is not left to end by itself.
+    rest: Vec<Arc<Entry>>,
+    /// The same, when what it goes on to is not known.
+    cut: bool,
+    /// It was given to another device, the songs that are not Spotify's left out.
+    there: bool,
+}
+
+impl Run {
+    fn left(&self) -> usize {
+        self.songs.len().saturating_sub(self.on + 1)
+    }
+
+    fn is_cut(&self) -> bool {
+        self.cut || !self.rest.is_empty()
+    }
+}
+
 /// A Spotify song of the queue playing: what was heard of it.
 #[derive(Debug, Default)]
 struct Spotify {
@@ -164,6 +326,15 @@ struct Spotify {
     last_pos: i64,
     last_pos_at: i64,
     last_playing: bool,
+    duration: i64,
+    /// When it is looked at next, for a run that is cut.
+    look_at: Option<i64>,
+}
+
+impl Spotify {
+    fn by_clock(&self, now: i64) -> i64 {
+        self.last_pos + if self.last_playing { now - self.last_pos_at } else { 0 }
+    }
 }
 
 #[derive(Debug, Default)]
@@ -171,13 +342,16 @@ pub struct Mixed {
     active: bool,
     /// A song is being handed to its source: the play that does it does not turn the queue off.
     pub dispatching: bool,
-    playlist: String,
-    name: String,
-    art: Option<String>,
+    from: From,
+    /// Its songs or their order are not the playlist's any more.
+    edited: bool,
     original: Arc<Vec<Arc<Entry>>>,
     /// The queue, as places in [original] (the same song can be listed twice: shuffle off goes back to this one).
     slots: Arc<Vec<usize>>,
     index: usize,
+    /// The songs after the one it is on that were put there by hand end here.
+    added: usize,
+    run: Run,
     shuffle: bool,
     generation: u32,
     /// The song played in place of the listed one (a file gone, signed out), for the player state.
@@ -245,16 +419,16 @@ impl Mixed {
     }
 
     pub fn playlist(&self) -> &str {
-        &self.playlist
+        &self.from.playlist
     }
 
     pub fn name(&self) -> &str {
-        &self.name
+        &self.from.name
     }
 
-    /// Where its songs play from: the app's own key of the playlist.
+    /// Where its songs play from: the app's own key of the shared playlist, or the list's before it was the app's.
     pub fn source(&self) -> String {
-        format!("{URI_PREFIX}{}", self.playlist)
+        self.from.key.clone().unwrap_or_default()
     }
 
     /// Its songs, and its order as places among them.
@@ -283,6 +457,7 @@ impl Mixed {
         self.spotify = Spotify {
             expected: String::new(),
             saw_playing: false,
+            look_at: None,
             ..was.spotify
         };
         if was.active {
@@ -294,10 +469,70 @@ impl Mixed {
 
     fn take(&mut self, pl: &Playlist) {
         self.active = true;
-        self.playlist = pl.id.clone();
-        self.name = pl.name.clone();
-        self.art = some(cover_of(pl));
+        self.from = From {
+            kind: PlaceKind::Playlist,
+            playlist: pl.id.clone(),
+            name: pl.name.clone(),
+            art: some(cover_of(pl)),
+            key: Some(format!("{URI_PREFIX}{}", pl.id)),
+        };
+        self.edited = false;
+        self.added = 0;
+        self.run = Run::default();
         self.original = Arc::new(pl.tracks.clone());
+    }
+
+    /// The songs [songs] from [from], a list a player already plays: it is on the [index]-th of [slots], which goes on as
+    /// it is ([stand_in]: played in its place). What the player goes on to by itself is not the queue's: on Spotify the song
+    /// is ended here. [phone]: its number in the on-device player's own list.
+    #[allow(clippy::too_many_arguments)]
+    pub fn adopt(
+        &mut self,
+        from: From,
+        songs: Vec<Arc<Entry>>,
+        slots: Vec<usize>,
+        index: usize,
+        shuffle: bool,
+        stand_in: Option<Arc<Entry>>,
+        phone: Option<usize>,
+        playing: bool,
+        w: &dyn World,
+    ) {
+        self.active = true;
+        self.generation += 1;
+        self.waiting = false;
+        self.from = from;
+        self.edited = true;
+        self.added = 0;
+        self.original = Arc::new(songs);
+        self.slots = Arc::new(slots);
+        self.index = index;
+        self.shuffle = shuffle;
+        self.stand_in = stand_in;
+        let Some(cur) = self.queued(index).cloned() else {
+            self.active = false;
+            return;
+        };
+        self.run = Run {
+            songs: vec![cur.clone()],
+            at: vec![index],
+            base: phone.unwrap_or(0),
+            cut: phone.is_none(),
+            ..Run::default()
+        };
+        if phone.is_none() {
+            let now = w.now();
+            self.spotify = Spotify {
+                start: now - START_GRACE_MS,
+                expected: cur.id.clone(),
+                saw_playing: playing,
+                last_pos: w.position(),
+                last_pos_at: now,
+                last_playing: playing,
+                duration: cur.duration_ms,
+                look_at: None,
+            };
+        }
     }
 
     /// Plays [pl] from its [start]-th song; [shuffle]: the rest in a random order.
@@ -306,13 +541,40 @@ impl Mixed {
             return Vec::new();
         }
         self.take(pl);
-        self.slots = Arc::new((0..pl.tracks.len()).collect());
+        self.play_from(start, shuffle, start_ms, w)
+    }
+
+    /// The same for [songs], a list that is no shared playlist (the library's songs of every source): the queue is kept
+    /// with its songs. [from]: where it says it plays from.
+    pub fn play_list(
+        &mut self,
+        from: From,
+        songs: Vec<Arc<Entry>>,
+        start: i32,
+        shuffle: bool,
+        start_ms: i64,
+        w: &dyn World,
+    ) -> Vec<Do> {
+        if songs.is_empty() {
+            return Vec::new();
+        }
+        self.active = true;
+        self.from = from;
+        self.edited = true;
+        self.added = 0;
+        self.run = Run::default();
+        self.original = Arc::new(songs);
+        self.play_from(start, shuffle, start_ms, w)
+    }
+
+    fn play_from(&mut self, start: i32, shuffle: bool, start_ms: i64, w: &dyn World) -> Vec<Do> {
+        self.slots = Arc::new((0..self.original.len()).collect());
         self.index = (start.max(0) as usize).min(self.slots.len() - 1);
         self.shuffle = shuffle;
         if shuffle {
             self.shuffle_rest(w);
         }
-        self.play_current(start_ms, w)
+        self.play_current(start_ms, 0, w)
     }
 
     fn shuffle_rest(&mut self, w: &dyn World) {
@@ -322,6 +584,7 @@ impl Mixed {
         shuffle(slots, &draws);
         slots.insert(0, cur);
         self.index = 0;
+        self.added = 0;
     }
 
     pub fn set_shuffle(&mut self, on: bool, w: &dyn World) -> Vec<Do> {
@@ -334,8 +597,143 @@ impl Mixed {
         } else {
             self.index = self.slots[self.index];
             self.slots = Arc::new((0..self.original.len()).collect());
+            self.added = 0;
         }
-        vec![self.keep(), Do::Changed]
+        self.changed(w)
+    }
+
+    /// [song] right after the one playing, or ([next] false) after those put there by hand before. Another device that plays
+    /// the queue takes it into its own at that second place ([Added::BySpotify](crate::Added)).
+    pub fn insert(&mut self, song: Arc<Entry>, next: bool, w: &dyn World) -> Vec<Do> {
+        if !self.is_active() {
+            return Vec::new();
+        }
+        let first = self.index + 1;
+        let there = self.run.there && w.elsewhere();
+        let to = if next && !there {
+            first
+        } else {
+            self.added.clamp(first, self.slots.len())
+        };
+        self.added = self.added.max(first) + 1;
+        // (beside the song before it in the list's own order too, for when shuffle goes off)
+        let at = self.slots[to - 1] + 1;
+        Arc::make_mut(&mut self.original).insert(at, song);
+        let slots = Arc::make_mut(&mut self.slots);
+        slots.iter_mut().filter(|i| **i >= at).for_each(|i| *i += 1);
+        slots.insert(to, at);
+        self.edited = true;
+        if there {
+            let run = &mut self.run;
+            run.at.iter_mut().filter(|i| **i >= to).for_each(|i| *i += 1);
+            let k = run.at.partition_point(|i| *i < to);
+            let song = self.original[at].clone();
+            run.at.insert(k, to);
+            run.songs.insert(k, song);
+            return vec![self.keep(), Do::Changed];
+        }
+        self.changed(w)
+    }
+
+    /// The [i]-th song of the queue is taken out; not the one it is on.
+    pub fn remove(&mut self, i: usize, w: &dyn World) -> Vec<Do> {
+        if !self.is_active() || i == self.index || i >= self.slots.len() {
+            return Vec::new();
+        }
+        let slots = Arc::make_mut(&mut self.slots);
+        let at = slots.remove(i);
+        slots.iter_mut().filter(|i| **i > at).for_each(|i| *i -= 1);
+        Arc::make_mut(&mut self.original).remove(at);
+        if i < self.index {
+            self.index -= 1;
+        }
+        if i < self.added {
+            self.added -= 1;
+        }
+        self.edited = true;
+        self.changed(w)
+    }
+
+    /// The [i]-th song of the queue goes to the place [to]: both after the one it is on.
+    pub fn move_to(&mut self, i: usize, to: usize, w: &dyn World) -> Vec<Do> {
+        let after = self.index + 1..self.slots.len();
+        if !self.is_active() || i == to || !after.contains(&i) || !after.contains(&to) {
+            return Vec::new();
+        }
+        if self.shuffle {
+            let slots = Arc::make_mut(&mut self.slots);
+            let at = slots.remove(i);
+            slots.insert(to, at);
+        } else {
+            let songs = Arc::make_mut(&mut self.original);
+            let song = songs.remove(i);
+            songs.insert(to, song);
+        }
+        match (i < self.added, to < self.added) {
+            (true, false) => self.added -= 1,
+            (false, true) => self.added += 1,
+            _ => {}
+        }
+        self.edited = true;
+        self.changed(w)
+    }
+
+    /// The queue after the song it is on changed: the player that has it is given the right songs to go on with.
+    fn changed(&mut self, w: &dyn World) -> Vec<Do> {
+        let mut out = vec![self.keep(), Do::Changed];
+        if self.waiting || self.run.songs.is_empty() {
+            return out;
+        }
+        let on = self.run.on;
+        let mut handed = self.run.songs.split_off(on + 1);
+        handed.append(&mut self.run.rest);
+        self.run.at.truncate(on + 1);
+        self.run.at[on] = self.index;
+        let mut after = self.following(w);
+        let same = handed
+            .iter()
+            .zip(&after)
+            .take_while(|(a, i)| self.queued(**i).is_some_and(|b| Arc::ptr_eq(a, b)))
+            .count();
+        if !self.playing_now().is_some_and(|e| phone(e)) {
+            // (what Spotify has can't be changed: it plays on as far as it is still right)
+            self.run.rest = handed.split_off(same);
+            after.truncate(same);
+            self.give(after);
+            out.extend(self.watch_end(w));
+        } else if same < handed.len() || same < after.len() {
+            out.push(Do::PhoneAfter(self.give(after)));
+        } else {
+            self.give(after);
+        }
+        out
+    }
+
+    /// The places of the songs after the one it is on that its player can have too.
+    fn following(&self, w: &dyn World) -> Vec<usize> {
+        let Some(cur) = self.queued(self.index).filter(|_| self.stand_in.is_none()) else {
+            return Vec::new();
+        };
+        let after = self.index + 1..self.slots.len();
+        let song = |i: &usize| &self.original[self.slots[*i]];
+        if phone(cur) {
+            after
+                .take(RUN_PHONE)
+                .take_while(|i| song(i).source == YTM || (song(i).is_local() && w.local_playable(song(i))))
+                .collect()
+        } else if self.run.there {
+            after.filter(|i| !phone(song(i))).take(RUN_SPOTIFY).collect()
+        } else {
+            after.take(RUN_SPOTIFY).take_while(|i| !phone(song(i))).collect()
+        }
+    }
+
+    /// Its player has the songs at these places too: they are given back.
+    fn give(&mut self, after: Vec<usize>) -> Vec<Arc<Entry>> {
+        let songs: Vec<_> = after.iter().filter_map(|i| self.queued(*i).cloned()).collect();
+        self.run.songs.extend(songs.iter().cloned());
+        self.run.at.extend(after);
+        songs
     }
 
     pub fn toggle_shuffle(&mut self, w: &dyn World) -> Vec<Do> {
@@ -343,13 +741,51 @@ impl Mixed {
     }
 
     fn keep(&self) -> Do {
+        if self.edited {
+            return Do::KeepWhole(self.whole());
+        }
         Do::Keep(Some(Saved {
-            playlist: self.playlist.clone(),
+            playlist: self.from.playlist.clone(),
             uris: self.original.iter().map(|e| e.uri.clone()).collect(),
             slots: self.slots.to_vec(),
             index: self.index,
             shuffle: self.shuffle,
         }))
+    }
+
+    fn whole(&self) -> Whole {
+        let first = if self.slots.len() > KEPT_MAX {
+            self.index.saturating_sub(KEPT_BEFORE)
+        } else {
+            0
+        };
+        let kept: Vec<usize> = self.slots.iter().skip(first).take(KEPT_MAX).copied().collect();
+        let mut own = kept.clone();
+        own.sort_unstable();
+        Whole {
+            from: self.from.clone(),
+            songs: own.iter().map(|i| self.original[*i].clone()).collect(),
+            slots: kept.iter().filter_map(|i| own.binary_search(i).ok()).collect(),
+            index: self.index - first,
+            shuffle: self.shuffle,
+        }
+    }
+
+    /// The same for a queue kept with its songs.
+    pub fn restore_whole(&mut self, saved: Whole, player_on: Option<&str>, w: &dyn World) -> Option<Vec<Do>> {
+        if self.is_active() {
+            return None;
+        }
+        self.active = true;
+        self.from = saved.from;
+        self.edited = true;
+        self.added = 0;
+        self.run = Run::default();
+        self.original = Arc::new(saved.songs);
+        self.slots = Arc::new(saved.slots);
+        self.index = saved.index;
+        self.shuffle = saved.shuffle;
+        self.back(player_on, w)
     }
 
     /// After a restart: the queue kept in [saved] is back on [pl], nothing played. When the playlist was edited since, it
@@ -377,6 +813,10 @@ impl Mixed {
         if !same && self.shuffle {
             self.shuffle_rest(w);
         }
+        self.back(player_on, w)
+    }
+
+    fn back(&mut self, player_on: Option<&str>, w: &dyn World) -> Option<Vec<Do>> {
         self.stand_in = None;
         let cur = self.queued(self.index)?.clone();
         self.waiting = cur.track_id().as_deref() != player_on;
@@ -415,17 +855,22 @@ impl Mixed {
 
     /// ▶ after a restart: the song the queue was on plays (from its start); None when there is nothing to resume.
     pub fn resume(&mut self, w: &dyn World) -> Option<Vec<Do>> {
-        (self.waiting && self.is_active()).then(|| self.play_current(0, w))
+        (self.waiting && self.is_active()).then(|| self.play_current(0, 0, w))
     }
 
-    fn go(&mut self, to: usize, w: &dyn World) -> Vec<Do> {
+    /// The song at [to]; [dir]: the way it is reached, 0 when it was picked.
+    fn go(&mut self, to: usize, dir: i32, w: &dyn World) -> Vec<Do> {
         self.index = to;
-        self.play_current(0, w)
+        self.play_current(0, dir, w)
     }
 
     pub fn jump_to(&mut self, i: i32, w: &dyn World) -> Vec<Do> {
         match usize::try_from(i) {
-            Ok(i) if self.is_active() && i < self.slots.len() => self.go(i, w),
+            // (the device that plays has no such song: it plays on)
+            Ok(i) if self.is_active() && w.elsewhere() && self.queued(i).is_some_and(|e| phone(e)) => {
+                vec![Do::Say(Note::OnlySpotify)]
+            }
+            Ok(i) if self.is_active() && i < self.slots.len() => self.go(i, 0, w),
             _ => Vec::new(),
         }
     }
@@ -434,7 +879,7 @@ impl Mixed {
         if !self.is_active() {
             return Vec::new();
         }
-        self.go((self.index + 1) % self.slots.len(), w)
+        self.go((self.index + 1) % self.slots.len(), 1, w)
     }
 
     /// ⏮: past 3 s back to the start, else the song before.
@@ -451,7 +896,7 @@ impl Mixed {
             return Vec::new();
         }
         let n = self.slots.len();
-        self.go((self.index + n - 1) % n, w)
+        self.go((self.index + n - 1) % n, -1, w)
     }
 
     /// The song ended by itself (a file's player, or Spotify's state); None when the queue is off.
@@ -460,9 +905,9 @@ impl Mixed {
             return None;
         }
         Some(match w.repeat() {
-            Repeat::One => self.play_current(0, w),
-            _ if self.index + 1 < self.slots.len() => self.go(self.index + 1, w),
-            Repeat::All => self.go(0, w),
+            Repeat::One => self.play_current(0, 0, w),
+            _ if self.index + 1 < self.slots.len() => self.go(self.index + 1, 1, w),
+            Repeat::All => self.go(0, 1, w),
             Repeat::Off => vec![Do::Stopped],
         })
     }
@@ -470,7 +915,8 @@ impl Mixed {
     /// A state of the in-app Spotify device while a Spotify song of the queue plays: after 1.5 s, once it has been seen
     /// playing, a pause at 0 or within 1.5 s of the end is the end. A single uri played with repeat on starts over by
     /// itself (position back near 0 after the end), and Spotify's own autoplay moves on to another song; both are the end
-    /// too. With repeat one Spotify's own loop is left alone.
+    /// too. With repeat one Spotify's own loop is left alone. Another of the songs it was given: it is on that one now. The
+    /// queue's last song and Spotify moved on: its autoplay follows, and the queue is over.
     pub fn spotify_state(&mut self, id: &str, paused: bool, pos_ms: i64, dur_ms: i64, w: &dyn World) -> Vec<Do> {
         let Some(cur) = self.playing_now().filter(|_| self.is_active()) else {
             return Vec::new();
@@ -483,10 +929,17 @@ impl Mixed {
             s.last_pos = pos_ms;
             return Vec::new();
         }
+        if dur_ms > 0 {
+            s.duration = dur_ms;
+        }
         let mine = s.expected.is_empty() || s.expected == id;
+        if !mine && let Some(k) = self.handed(id) {
+            return self.moved_to(k, pos_ms, !paused, w);
+        }
+        let s = &mut self.spotify;
         let looped = mine && !paused && dur_ms > 5000 && s.last_pos >= dur_ms - 4000 && pos_ms < 2000;
         let moved_on = !mine && !id.is_empty();
-        let by_clock = s.last_pos + if s.last_playing { w.now() - s.last_pos_at } else { 0 };
+        let by_clock = s.by_clock(w.now());
         let stopped_at_end = paused
             && mine
             && ((pos_ms == 0 && (dur_ms <= 0 || by_clock >= dur_ms - END_SLACK_MS))
@@ -494,6 +947,15 @@ impl Mixed {
         if s.saw_playing && (looped || moved_on || stopped_at_end) {
             s.saw_playing = false;
             s.last_pos = 0;
+            // (the same song twice in a row)
+            let on = self.run.on + 1;
+            if looped && !self.run.is_cut() && self.run.songs.get(on).is_some_and(|e| e.id == id) {
+                return self.moved_to(on, pos_ms, true, w);
+            }
+            let last = self.index + 1 == self.slots.len() && w.repeat() == Repeat::Off;
+            if moved_on && last && !self.run.is_cut() {
+                return self.clear();
+            }
             return vec![Do::Later(self.generation)];
         }
         if !paused && pos_ms > 500 && mine {
@@ -504,7 +966,217 @@ impl Mixed {
             s.last_pos_at = w.now();
             s.last_playing = !paused;
         }
-        Vec::new()
+        self.watch_end(w).into_iter().collect()
+    }
+
+    /// Which of the songs after this one that Spotify was given is [id].
+    fn handed(&self, id: &str) -> Option<usize> {
+        let on = self.run.on + 1;
+        let i = self.run.songs.iter().skip(on).position(|e| e.id == id)?;
+        Some(on + i)
+    }
+
+    /// Its player went on by itself to the [k]-th of the songs it was given.
+    fn moved_to(&mut self, k: usize, pos_ms: i64, playing: bool, w: &dyn World) -> Vec<Do> {
+        let (Some(e), Some(at)) = (self.run.songs.get(k).cloned(), self.run.at.get(k)) else {
+            return Vec::new();
+        };
+        self.index = *at;
+        self.run.on = k;
+        self.generation += 1;
+        self.stand_in = None;
+        let mut out = vec![self.keep()];
+        if !phone(&e) {
+            let now = w.now();
+            self.spotify = Spotify {
+                start: now - START_GRACE_MS,
+                expected: e.id.clone(),
+                saw_playing: false,
+                last_pos: pos_ms,
+                last_pos_at: now,
+                last_playing: playing,
+                duration: e.duration_ms,
+                look_at: None,
+            };
+            // (back on this device, which plays the songs left out too)
+            if self.run.there && !w.elsewhere() {
+                let on = self.run.on;
+                let next = self.run.at[on..].windows(2).take_while(|p| p[1] == p[0] + 1).count();
+                self.run.there = false;
+                self.run.rest = self.run.songs.split_off(on + 1 + next);
+                self.run.at.truncate(on + 1 + next);
+            }
+            out.extend(self.watch_end(w));
+        }
+        out.push(Do::Changed);
+        out
+    }
+
+    /// Spotify's song is the last that is right of a run that is cut: when it is to be looked at again.
+    fn watch_end(&mut self, w: &dyn World) -> Option<Do> {
+        let s = &mut self.spotify;
+        // (another device's song is not known to the second: it goes on, and the queue puts it right then)
+        if self.run.there || !self.run.is_cut() || self.run.left() > 0 || !s.last_playing || s.duration <= 0 {
+            return None;
+        }
+        let now = w.now();
+        let ms = (s.duration - CUT_MS - s.by_clock(now)).max(0);
+        if s.look_at.is_some_and(|at| at <= now + ms && at >= now) {
+            return None;
+        }
+        s.look_at = Some(now + ms);
+        Some(Do::Look {
+            ms,
+            generation: self.generation,
+        })
+    }
+
+    /// Its Spotify song was put at [ms]: near its end put back to its start it has not started over by itself.
+    pub fn sought(&mut self, ms: i64, w: &dyn World) -> Vec<Do> {
+        if !self.is_active() || self.playing_now().is_none_or(|e| phone(e)) {
+            return Vec::new();
+        }
+        self.spotify.last_pos = ms;
+        self.spotify.last_pos_at = w.now();
+        self.watch_end(w).into_iter().collect()
+    }
+
+    /// What [Do::Look] put off: the song is over a moment before its end, so that what Spotify has next is not heard.
+    pub fn look(&mut self, generation: u32, w: &dyn World) -> Vec<Do> {
+        let s = &mut self.spotify;
+        let now = w.now();
+        if generation != self.generation || s.look_at.is_none_or(|at| at > now) {
+            return Vec::new();
+        }
+        s.look_at = None;
+        if !self.run.is_cut() || self.run.left() > 0 || !s.last_playing || w.repeat() == Repeat::One {
+            return Vec::new();
+        }
+        if s.duration - s.by_clock(now) > CUT_MS {
+            return self.watch_end(w).into_iter().collect();
+        }
+        self.song_over(generation, w)
+    }
+
+    /// The on-device player is on the [i]-th song of its own list, [id]: the queue follows when that is one it gave. Past
+    /// the last of them it plays what comes by itself after a list, and the queue is over.
+    pub fn phone_at(&mut self, i: usize, id: &str, w: &dyn World) -> Vec<Do> {
+        if !self.is_active() || self.waiting || !self.playing_now().is_some_and(|e| phone(e)) {
+            return Vec::new();
+        }
+        let Some(k) = i.checked_sub(self.run.base) else {
+            return Vec::new();
+        };
+        match self.run.songs.get(k) {
+            None if self.goes_on(w) => self.clear(),
+            Some(e) if k != self.run.on && e.track_id().as_deref() == Some(id) => {
+                let mut out = self.moved_to(k, 0, true, w);
+                if self.run.left() < RUN_LOW {
+                    let had = self.run.left();
+                    self.run.songs.truncate(k + 1);
+                    self.run.at.truncate(k + 1);
+                    let after = self.following(w);
+                    let more = after.len() > had;
+                    let songs = self.give(after);
+                    if more {
+                        out.push(Do::PhoneAfter(songs));
+                    }
+                }
+                out
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// The on-device player took only the first [n] of the songs it was given, as its own list from [base] on.
+    pub fn handed_over(&mut self, base: usize, n: usize) {
+        self.run.base = base;
+        self.run.songs.truncate(n.max(1));
+        self.run.at.truncate(n.max(1));
+    }
+
+    /// The on-device player's list from its song on, brought back after a restart: the songs of it that are the queue's.
+    pub fn phone_has(&mut self, base: usize, ids: &[String]) {
+        if self.waiting || !self.is_active() {
+            return;
+        }
+        let same = |(i, id): (usize, &String)| {
+            let e = self.queued(self.index + i);
+            e.and_then(|e| e.track_id()).as_ref() == Some(id)
+        };
+        let n = ids.iter().enumerate().take_while(|x| same(*x)).count();
+        self.run = Run { base, ..Run::default() };
+        self.give((self.index..self.index + n).collect());
+    }
+
+    /// The on-device player's `i`-th song may follow the one it plays without the queue being asked.
+    pub fn follows(&self, i: usize, w: &dyn World) -> bool {
+        w.repeat() != Repeat::One && (i < self.run.base + self.run.songs.len() || self.goes_on(w))
+    }
+
+    /// The queue's last song is YouTube Music's, and its up-next follows it.
+    pub fn goes_on(&self, w: &dyn World) -> bool {
+        self.is_active()
+            && self.index + 1 == self.slots.len()
+            && self.stand_in.is_none()
+            && self.queued(self.index).is_some_and(|e| e.source == YTM)
+            && w.repeat() == Repeat::Off
+            && w.radio()
+    }
+
+    /// 폴백 모드 is on the [k]-th song of those Spotify was given: another source plays it there, or ([spotify]) Spotify is
+    /// asked to go on from it.
+    pub fn list_at(&mut self, k: usize, spotify: bool, w: &dyn World) -> Vec<Do> {
+        if !self.is_active() || k >= self.run.songs.len() {
+            return Vec::new();
+        }
+        let moves = k != self.run.on;
+        let out = if moves {
+            self.moved_to(k, 0, false, w)
+        } else {
+            Vec::new()
+        };
+        if spotify {
+            self.spotify.start = w.now();
+            self.spotify.expected = self.run.songs[k].id.clone();
+            self.spotify.saw_playing = false;
+            self.spotify.last_pos = 0;
+        }
+        out
+    }
+
+    /// A state of the player while Spotify plays on another device: its place among the songs given to it. When it went on
+    /// past them the queue's next songs of Spotify's go there too; another song playing there is not the queue's.
+    pub fn follow_there(&mut self, id: &str, playing: bool, w: &dyn World) -> Vec<Do> {
+        let Some(id) = id
+            .strip_prefix("spotify:")
+            .filter(|_| self.is_active() && !self.waiting)
+        else {
+            return Vec::new();
+        };
+        if self.playing_now().is_none_or(|e| phone(e)) || w.now() - self.spotify.start < START_GRACE_MS {
+            return Vec::new();
+        }
+        if self.spotify.expected == id {
+            self.spotify.saw_playing |= playing;
+            return Vec::new();
+        }
+        // (someone may have gone back there)
+        let before = || self.run.songs.iter().take(self.run.on).rposition(|e| e.id == id);
+        if let Some(k) = self.handed(id).or_else(before) {
+            let out = self.moved_to(k, 0, playing, w);
+            self.spotify.saw_playing = playing;
+            return out;
+        }
+        if !self.spotify.saw_playing || !playing {
+            return Vec::new();
+        }
+        let more = (self.index + 1..self.slots.len()).any(|i| self.queued(i).is_some_and(|e| !phone(e)));
+        if self.run.left() == 0 && more {
+            self.go(self.index + 1, 1, w)
+        } else {
+            self.clear()
+        }
     }
 
     /// What [Do::Later] put off: the song of that [generation] is over.
@@ -515,14 +1187,48 @@ impl Mixed {
         self.ended(w).unwrap_or_default()
     }
 
-    /// [start_ms]: where a Spotify song starts (in the play itself: a seek after it would come too early).
-    fn play_current(&mut self, start_ms: i64, w: &dyn World) -> Vec<Do> {
+    /// The first song of Spotify's from the one it is on, the way [dir].
+    fn on_spotify_from(&self, dir: i32) -> Option<usize> {
+        let n = self.slots.len();
+        let mut i = self.index;
+        for _ in 0..n {
+            if self.queued(i).is_some_and(|e| !phone(e)) {
+                return Some(i);
+            }
+            i = if dir < 0 { (i + n - 1) % n } else { (i + 1) % n };
+        }
+        None
+    }
+
+    /// [start_ms]: where a Spotify song starts (in the play itself: a seek after it would come too early). [dir]: the way it
+    /// was reached, 0 when it was picked.
+    fn play_current(&mut self, start_ms: i64, dir: i32, w: &dyn World) -> Vec<Do> {
+        let there = w.elsewhere();
+        if there && self.queued(self.index).is_some_and(|e| phone(e)) {
+            let from = self.index;
+            let to = self.on_spotify_from(dir).filter(|_| dir != 0);
+            // (the end of the list is not gone round without repeat)
+            let round = dir > 0 && w.repeat() == Repeat::Off && to.is_some_and(|to| to < from);
+            match to.filter(|_| !round) {
+                Some(to) => self.index = to,
+                None if dir == 0 => return vec![Do::Say(Note::OnlySpotify)],
+                None => return self.clear(),
+            }
+        }
         self.waiting = false;
         let Some(e) = self.queued(self.index).filter(|_| self.active).cloned() else {
             return Vec::new();
         };
         self.generation += 1;
         self.stand_in = None;
+        if self.index >= self.added {
+            self.added = 0;
+        }
+        self.run = Run {
+            there,
+            ..Run::default()
+        };
+        self.run_from_here(w);
         let mut out = vec![self.keep()];
         if e.source == YTM {
             // (this phone's player, from its stream; without one: [Mixed::failed])
@@ -544,10 +1250,30 @@ impl Mixed {
         out
     }
 
-    fn play_phone(&mut self, e: Arc<Entry>) -> Do {
+    /// The song it is on and those after it that its player can have at once.
+    fn run_from_here(&mut self, w: &dyn World) {
+        let after = self.following(w);
+        self.run.songs.clear();
+        self.run.at.clear();
+        self.run.on = 0;
+        self.give(vec![self.index]);
+        self.give(after);
+    }
+
+    /// [song] plays in the place of the one it is on: alone.
+    fn alone(&mut self) {
+        self.run.songs.truncate(1);
+        self.run.at.truncate(1);
+    }
+
+    fn play_phone(&mut self, song: Arc<Entry>) -> Do {
         self.spotify.expected.clear();
         self.spotify.saw_playing = false;
-        Do::PlayPhone(e)
+        self.spotify.look_at = None;
+        Do::PlayPhone {
+            song,
+            after: self.run.songs.iter().skip(1).cloned().collect(),
+        }
     }
 
     fn play_spotify(&mut self, e: &Entry, start_ms: i64, w: &dyn World) -> Do {
@@ -559,10 +1285,13 @@ impl Mixed {
             last_pos: start_ms,
             last_pos_at: now,
             last_playing: false,
+            duration: e.duration_ms,
+            look_at: None,
         };
         Do::PlaySpotify {
             uri: e.uri.clone(),
             from_ms: start_ms,
+            after: self.run.songs.iter().skip(1).map(|e| e.uri.clone()).collect(),
         }
     }
 
@@ -610,7 +1339,7 @@ impl Mixed {
 
     /// The song it is on once more (the one that played in its place was not it).
     pub fn again(&mut self, w: &dyn World) -> Vec<Do> {
-        self.play_current(0, w)
+        self.play_current(0, 0, w)
     }
 
     /// The answer to [Do::FindOnYtm]: what its rules take is sure.
@@ -622,6 +1351,7 @@ impl Mixed {
             return self.look_on(entry, w);
         };
         self.stand_in = Some(same.clone());
+        self.alone();
         let play = self.play_phone(same);
         vec![Do::Say(Note::FromYtm), play, Do::Changed]
     }
@@ -670,6 +1400,7 @@ impl Mixed {
 
     fn play_same(&mut self, same: Arc<Entry>, on_spotify: bool, named: bool, w: &dyn World) -> Vec<Do> {
         self.stand_in = Some(same.clone());
+        self.alone();
         let (note, play) = if on_spotify {
             (Note::FromSpotify { named }, self.play_spotify(&same, 0, w))
         } else {
@@ -705,10 +1436,10 @@ impl Mixed {
             return None;
         }
         let place = Place {
-            kind: PlaceKind::Playlist,
-            name: self.name.clone(),
-            art: self.art.clone(),
-            uri: Some(self.source()),
+            kind: self.from.kind,
+            name: self.from.name.clone(),
+            art: self.from.art.clone(),
+            uri: self.from.key.clone(),
             count: self.slots.len() as i32,
         };
         let after = self

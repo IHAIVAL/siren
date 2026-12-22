@@ -27,7 +27,7 @@ const RADIO_PREFIX: &str = "ytmradio:";
 const RADIO_AHEAD: usize = 2;
 const RADIO_TAKE: usize = 25;
 
-const AUTOPLAY: &str = "autoplay";
+pub(crate) const AUTOPLAY: &str = "autoplay";
 const REPEAT: &str = "repeat";
 const LQ_IDS: &str = "lq_ids";
 const LQ_ORIG: &str = "lq_orig";
@@ -103,6 +103,8 @@ pub(crate) struct Phone {
     /// A new list makes the answers asked for the one before stale.
     list_gen: u64,
     radio_asking: bool,
+    /// The songs put after the playing one by hand end here.
+    added: usize,
     /// The list ran out while its up-next was still being asked for: the first song of the answer plays.
     play_on_radio: bool,
     // ---- the sound
@@ -150,6 +152,7 @@ impl Phone {
             radio_cont: None,
             list_gen: 0,
             radio_asking: false,
+            added: 0,
             play_on_radio: false,
             level: 1.0,
             pausing: false,
@@ -192,6 +195,15 @@ impl Phone {
         self.radio_cont = None;
         self.radio_asking = false;
         self.play_on_radio = false;
+        self.added = 0;
+    }
+
+    pub(crate) fn original(&self) -> &[Arc<PhoneSong>] {
+        &self.original
+    }
+
+    pub(crate) fn place(&self) -> &Place {
+        &self.source
     }
 
     /// Where the playing song plays from: one that came by itself plays "next by itself", else the list's own place.
@@ -326,6 +338,10 @@ impl Brain {
         self.phone.index = usize::try_from(idx).unwrap_or(0).min(list.len() - 1);
         self.phone.original.clone_from(&list);
         self.phone.queue = Arc::new(list);
+        // (the app's queue gives its songs in the order they play)
+        if self.mixed.dispatching {
+            return self.phone_start(0, true);
+        }
         if shuffled
             && !self.can_play(self.phone.index)
             && let Some(i) = self.following(true)
@@ -360,19 +376,66 @@ impl Brain {
 
     /// `song` goes right after the playing one. Nothing changes when this player is not the one playing.
     pub fn phone_play_next(&mut self, song: Arc<PhoneSong>) {
+        self.phone_insert(song, true);
+    }
+
+    /// The same, or (`next` false) after those put there by hand before.
+    pub(crate) fn phone_insert(&mut self, song: Arc<PhoneSong>, next: bool) {
         let Some(cur) = self.phone.current() else { return };
         if !self.phone_owns() {
             return;
         }
         self.drop_next();
-        let at = self.phone.index + 1;
+        let first = self.phone.index + 1;
+        let at = if next {
+            first
+        } else {
+            self.phone.added.clamp(first, self.phone.queue.len())
+        };
+        self.phone.added = self.phone.added.max(first) + 1;
+        let before = if at == first {
+            cur
+        } else {
+            self.phone.queue[at - 1].clone()
+        };
         self.phone.queue_mut().insert(at, song.clone());
         let o = &mut self.phone.original;
-        let at = o.iter().position(|s| *s == cur).map_or(o.len(), |i| i + 1);
+        let at = o.iter().position(|s| *s == before).map_or(o.len(), |i| i + 1);
         o.insert(at, song);
         self.show_list(false);
         self.save(true);
         self.phone_queue_changed();
+    }
+
+    /// The song playing goes on, with `songs` after it in the place of those it had: the app's queue changed.
+    pub(crate) fn phone_after(&mut self, songs: Vec<Arc<PhoneSong>>) {
+        self.drop_next();
+        let on = self.phone.index;
+        let q = self.phone.queue_mut();
+        q.truncate(on + 1);
+        q.extend(songs);
+        self.phone.original = (*self.phone.queue).clone();
+        self.save(true);
+        self.phone_queue_changed();
+    }
+
+    /// The app's queue has this player's list now: nothing is added to it by itself any more.
+    pub(crate) fn phone_list_is_queues(&mut self) {
+        self.phone.new_list();
+    }
+
+    /// Where this player is in its list, and its song, while it has the player.
+    pub(crate) fn phone_place(&self) -> Option<(usize, String)> {
+        let cur = self.phone.current().filter(|_| self.phone_owns())?;
+        Some((self.phone.index, cur.track_id()))
+    }
+
+    pub(crate) fn phone_song(&self) -> Option<Arc<PhoneSong>> {
+        self.phone.current()
+    }
+
+    pub(crate) fn phone_has_after(&self, row: i32) -> bool {
+        usize::try_from(row).is_ok_and(|r| self.phone.index + 1 + r < self.phone.queue.len())
     }
 
     /// The songs after this one, and with `place` where it plays from, are said anew.
@@ -456,6 +519,7 @@ impl Brain {
         rest.insert(0, cur);
         self.phone.queue = Arc::new(rest);
         self.phone.index = 0;
+        self.phone.added = 0;
     }
 
     pub fn phone_toggle_shuffle(&mut self) {
@@ -465,6 +529,7 @@ impl Brain {
             if on {
                 self.shuffle_rest();
             } else {
+                self.phone.added = 0;
                 self.phone.queue = Arc::new(self.phone.original.clone());
                 self.phone.index = self.phone.queue.iter().position(|s| *s == cur).unwrap_or(0);
             }
@@ -773,6 +838,7 @@ impl Brain {
             self.ensure_ticker();
         }
         self.save(true);
+        self.queue_follows_phone();
         self.maybe_extend();
     }
 
@@ -837,6 +903,17 @@ impl Brain {
 
     pub(crate) fn stop_here(&mut self) {
         self.rest_at(0);
+    }
+
+    /// Nothing follows the song that ended: it is not shown as playing any more.
+    pub(crate) fn phone_rest_if_over(&mut self) {
+        let Some(v) = self.phone.voice.filter(|_| self.phone_owns() && self.shown_playing()) else {
+            return;
+        };
+        let l = self.shell.look(v);
+        if !l.playing && l.duration_ms > 0 && l.position_ms >= l.duration_ms - END_SLACK_MS {
+            self.stop_here();
+        }
     }
 
     fn rest_at(&mut self, at: i64) {
@@ -1113,8 +1190,10 @@ impl Brain {
         if self.phone.queue.is_empty() || self.holds_next() {
             return None;
         }
+        let of_queue = self.phone_place().is_some_and(|p| self.mixed.playing(&p.1));
         match self.wanted_repeat() {
             Repeat::One => None,
+            _ if of_queue => self.following(false).filter(|i| self.mixed.follows(*i, &self.book)),
             r => self.following(r == Repeat::All),
         }
     }

@@ -232,6 +232,11 @@ class PlayerMenus(
             }
             menu.savingQueue = name to uris
         }
+        // (UNIFIED_MODE_PLAN §4.3: the queue with every source's songs, into a shared playlist, a new one or one there is)
+        val whole = app.queueEntries()
+        if (whole.isNotEmpty()) e += MenuEntry(str(R.string.queue_save_shared), BIcon.QUEUE) {
+            menu.sharing = com.oneuibook.siren.next.browse.SharePick(whole.map { it.toItem() }, app.store.value.context.name, whole.first().art.ifEmpty { null })
+        }
         val st = app.sleep.status(activity)
         e += MenuEntry(if (st == null) str(R.string.sleep_timer) else str(R.string.sleep_timer) + " · " + st, BIcon.CLOCK, checked = app.sleep.active()) {
             sleepMenu(host.anchor("more"))

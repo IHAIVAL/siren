@@ -152,17 +152,17 @@ impl Player {
     fn act(&mut self, todo: Vec<Do>) {
         for d in todo {
             let call = match d {
-                Do::PlayPhone(_) | Do::PlaySpotify { .. } => {
+                Do::PlayPhone { .. } | Do::PlaySpotify { .. } => {
                     // (every play puts another queue away, as the app's router does)
                     self.queue.dispatching = true;
                     assert!(self.queue.clear().is_empty() && self.queue.is_active());
                     self.queue.dispatching = false;
                     match d {
-                        Do::PlayPhone(e) => {
+                        Do::PlayPhone { song: e, .. } => {
                             let how = if e.source == "ytm" { "playYtm" } else { "playLocal" };
                             json!([how, e.id, self.queue.source(), self.queue.name()])
                         }
-                        Do::PlaySpotify { uri, from_ms } => json!(["playSpotify", uri, from_ms]),
+                        Do::PlaySpotify { uri, from_ms, .. } => json!(["playSpotify", uri, from_ms]),
                         _ => unreachable!(),
                     }
                 }
@@ -202,6 +202,7 @@ impl Player {
                         Note::FromSpotify { named: false } => "upl_fallback_spotify",
                         Note::FromSpotify { named: true } => "upl_fallback_spotify_name",
                         Note::FromYtm => "upl_fallback_ytm",
+                        Note::OnlySpotify => "queue_only_spotify",
                     }
                 ]),
                 Do::Seek(ms) => json!(["seek", ms]),
@@ -211,6 +212,8 @@ impl Player {
                     self.put_off.push(g);
                     json!(["later"])
                 }
+                Do::PhoneAfter(l) => json!(["after", l.iter().map(|e| e.id.clone()).collect::<Vec<_>>()]),
+                Do::KeepWhole(_) | Do::Look { .. } => unreachable!("a playlist as it is"),
             };
             self.calls.push(call);
         }

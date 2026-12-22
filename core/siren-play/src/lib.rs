@@ -20,7 +20,7 @@ mod store;
 
 pub use phone::{Focus, FocusAction, focus_action};
 pub use router::unplug_pauses_spotify;
-pub use shared::Shared;
+pub use shared::{Added, Shared};
 pub use shell::{Curve, Look, Setting, Settings, Shell};
 pub use sleep::fade_level;
 pub use stand_in::{answers, nameless, stand_in_place};
@@ -71,6 +71,7 @@ pub(crate) enum Due {
     SleepFade(u32),
     SleepLook(u32),
     FullLevel,
+    QueueLook(u32),
 }
 
 pub struct Brain {
@@ -298,6 +299,7 @@ impl Player {
                 Some(Due::SleepFade(set)) => b.sleep_fade(set),
                 Some(Due::SleepLook(set)) => b.sleep_look(set),
                 Some(Due::FullLevel) => b.level(1.0),
+                Some(Due::QueueLook(g)) => b.queue_look(g),
             }
             Flow::Done
         });

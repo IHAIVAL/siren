@@ -53,6 +53,11 @@ abstract class SirenApp(home: File) : android.content.Context(home) {
     /** A row of 이어서 재생 was tapped: it plays, with the list after it. */
     abstract fun playFromQueue(i: Int)
 
+    /** The rows of 이어서 재생 that are the app's own queue's (0: another player's list), and what the user does to them. */
+    open fun queueLeft(): Int = 0
+    open fun queueRemove(i: Int, t: Track) {}
+    open fun queueMove(i: Int, t: Track, to: Int) {}
+
     /** Sing: on for this song only, and only when its lyrics have a pronunciation line. */
     abstract fun toggleSing()
 }
