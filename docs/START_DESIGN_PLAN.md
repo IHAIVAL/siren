@@ -133,6 +133,8 @@
 ## 7. 코드 계획 (Opus 스레드)
 
 바탕: 화면 공유 브랜치(`claude/project-thread-bzbz45`)가 들어간 뒤의 통합 브랜치. 거기서 `Looks.kt`, `AppPrefs.kt`, `NavTabs.kt`, `BottomBar.kt`는 `ui/src/commonMain`에 있고 `Tour.kt`, `PlayerPreview.kt`, `SettingsPages.kt`는 아직 `next/`에 있습니다(옮긴 것은 `git mv`뿐이라 합칠 때 따라옵니다).
+3.11.0 다음 빌드의 바탕은 3.11.0(`claude/project-thread-4ap90z`)에 `yn0kpx` @ `40b3795`와 `bzbz45` @ `3879d23`을 합친 것이 될 예정이고(통합 스레드의 말, 12-23 03:48 KST. 아직 올라오지 않음), 그 전에 시작한다면 `yn0kpx` @ `40b3795` 위에서 시작합니다.
+3.11.0에서 설정 첫 화면의 계정 바로 아래에 "음악 서버" 줄이 생겼습니다. "디자인 고르기" 줄은 그와 상관없이 화면 꾸미기 묶음의 맨 위입니다.
 
 - **D1 덱의 카드 종류**: `Tour.Deck`의 카드를 "글 카드(아이콘, 제목, 본문)"와 "고르는 카드(COLOR, PLAYER, BAR)"로. `Tour.DECOR` = 고르는 카드 세 장, `Tour.DECOR_FIRST`는 그 첫 자리. `Tour.FULL`은 5절의 순서.
 - **D2 같이 쓰는 부품**: 강조 색 동그라미를 `Appearance`에서 함수로 빼고(설정 페이지의 모양·동작·`accent:<키>` 설명 그대로), 칩 줄 하나(테마, 조작부 모양, 검색 위치가 같이 씀). 스위치는 `OneUiSwitch`.
