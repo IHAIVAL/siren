@@ -20,10 +20,12 @@ import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.HttpResponse
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
 import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.ui.Frames
 import com.oneuibook.siren.next.ytm.YtmAuth
 import com.oneuibook.siren.next.ytm.YtmCatalog
 import org.json.JSONObject
 import org.junit.After
+import org.junit.Before
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -49,6 +51,8 @@ import java.util.concurrent.TimeUnit
 class SearchAllPageTest {
     private var shown: ActivityController<ComponentActivity>? = null
     private val own = ytmFor
+    // (given at once, the frames of a row's shimmer never end: a step of the clock then lasted until the slow source had answered)
+    @Before fun frames() { Frames.pace(); Frames.fresh() }
     @After fun close() { shown?.pause()?.stop()?.destroy(); ytmFor = own; YtmAuth.signOut() }
 
     private fun root(v: View): RootForTest? {
@@ -150,13 +154,21 @@ class SearchAllPageTest {
 
         // Spotify slow and YouTube Music there: it is waited for a moment, then YouTube Music's rows show, and stay when Spotify's come
         val late = CountDownLatch(1)
-        f.answers[SearchState.PATH + SpotifyBrowse.enc("slow")] = { late.await(20, TimeUnit.SECONDS); HttpResponse(200, spotify.toString()) }
-        m.search.type("")
-        m.search.submit("slow")
-        // (the wait runs on the real clock: looked at as soon as YouTube Music's answer is there)
-        for (i in 0 until 400) { if (m.search.answers.of(Source.YTM).value?.found != null) break; Thread.sleep(5); step() }
-        assertTrue("YouTube Music has answered", m.search.answers.of(Source.YTM).value?.found != null)
-        assertEquals("Spotify's places are kept at first", 0, texts().count { it == "Only On YouTube" })
+        for (q in SLOW) f.answers[SearchState.PATH + SpotifyBrowse.enc(q)] = { late.await(20, TimeUnit.SECONDS); HttpResponse(200, spotify.toString()) }
+        // (the wait runs on the real clock: looked at as soon as YouTube Music's answer is there. A machine that needs longer
+        // than the wait to draw that one frame has seen nothing either way, so it looks again with another search)
+        val keptAtFirst = SLOW.any { q ->
+            m.search.type("")
+            m.search.submit(q)
+            var from = System.nanoTime()
+            for (i in 0 until 400) { if (m.search.answers.of(Source.YTM).value?.found != null) break; Thread.sleep(5); from = System.nanoTime(); step() }
+            assertTrue("YouTube Music has answered", m.search.answers.of(Source.YTM).value?.found != null)
+            val there = texts().count { it == "Only On YouTube" }
+            val inTime = System.nanoTime() - from < TimeUnit.MILLISECONDS.toNanos(SearchPlan.PATIENCE_MS)
+            if (inTime) assertEquals("Spotify's places are kept at first", 0, there)
+            inTime
+        }
+        assertTrue("one of the searches was looked at within the wait", keptAtFirst)
         settle(80)
         assertEquals("then YouTube Music's show: ${texts()}", 1, texts().count { it == "Only On YouTube" })
         val led = places().first { it.first == "Only On YouTube" }
@@ -176,4 +188,6 @@ class SearchAllPageTest {
         assertTrue("no word of YouTube Music: ${marks("Tokyo Flash")}", nodes().none { n -> n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().any { yt in it } })
         assertTrue("nor its videos' chip", str(R.string.ytm_videos) !in texts())
     }
+
+    private companion object { val SLOW = listOf("slow", "slow again", "slow once more", "slow a last time") }
 }
