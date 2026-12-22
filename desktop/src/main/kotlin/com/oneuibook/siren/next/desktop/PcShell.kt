@@ -1,12 +1,11 @@
 package com.oneuibook.siren.next.desktop
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -17,7 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
@@ -43,6 +42,7 @@ import com.oneuibook.siren.next.browse.PageHead
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.SplitMove
 import com.oneuibook.siren.next.browse.Win
+import com.oneuibook.siren.next.browse.pageStart
 import com.oneuibook.siren.next.desktop.ffi.soundPlaces
 import com.oneuibook.siren.next.layout.Layout
 import com.oneuibook.siren.next.layout.WindowKind
@@ -86,6 +86,9 @@ fun PcShell(app: PcApp, screen: Pair<Float, Float>? = null, given: PlayerMotion?
     val menus = remember { MenuHost() }
     menus.others = { m.menu.item != null || m.menu.picking != null || m.menu.asking != null || m.menu.savingQueue != null || app.myMotionAsk != null }
     menus.closeOthers = { m.menu.close(); m.menu.picking = null; m.menu.answer(false); m.menu.savingQueue = null; app.myMotionAsk = null }
+    // (first on the way back's list, so last asked: with nothing left to close, to where the user was before)
+    BackHandler(app.trail.hasBack) { app.trail.back() }
+    LaunchedEffect(app) { snapshotFlow { app.trail.place() }.collect { app.trail.seen() } }
     val split = remember { mutableStateOf(false) }
     /** Out of the way of a page that opens. */
     val leave = {
@@ -148,14 +151,17 @@ fun PcShell(app: PcApp, screen: Pair<Float, Float>? = null, given: PlayerMotion?
                     val over = { motion.open.value >= Layout.GROW_OPAQUE }
                     val covered = remember(besideW, motion) { if (besideW > 0f) ({ motion.expand.value >= 1f }) else over }
                     BoxWithConstraints(mod) {
-                        val column by animateFloatAsState(if (places) PcLayout.library(win.w, if (besideW > 0f && hasTrack) besideW else maxWidth.value, app.layout.narrow) else 0f, tween(250), label = "library")
+                        val pane = maxWidth.value
+                        val library = if (places) PcLayout.library(win.w, if (besideW > 0f && hasTrack) besideW else pane, app.layout.narrow) else 0f
+                        val column = animateFloatAsState(library, tween(250), label = "library")
+                        val head = remember(places, library) { if (places) PageHead(PcLayout.HEAD.dp, avatar = false, start = library.dp) { column.value.dp } else PageHead() }
                         val move = remember(besideW, motion, places) { if (besideW > 0f && !places) SplitMove({ motion.open.value }, besideW) else null }
-                        Row(Modifier.fillMaxSize()) {
-                            if (column > 0f) LibraryColumn(app, app.layout, column)
-                            CompositionLocalProvider(LocalPagesCovered provides covered, LocalPageHead provides if (places) PageHead(PcLayout.HEAD.dp, avatar = false) else PageHead()) {
-                                Pages(app, Modifier.weight(1f).fillMaxHeight(), win, kind, actions, beside, barFolded, over, lift, letGo, move,
-                                    top = if (!places) null else ({ PlacesRow(app, app.layout, this@BoxWithConstraints.maxWidth.value - column, it, Modifier.align(Alignment.TopCenter)) })) { motion.run(motion.open, 1f) }
-                            }
+                        // (the pages lie under the library and the row, whose glass shows their background)
+                        CompositionLocalProvider(LocalPagesCovered provides covered, LocalPageHead provides head) {
+                            Pages(app, Modifier.fillMaxSize(), win, kind, actions, beside, barFolded, over, lift, letGo, move, top = if (!places) null else ({ pages ->
+                                LibraryColumn(app, app.layout, library, { column.value }, pages)
+                                PlacesRow(app, app.layout, pane - library, pages, Modifier.align(Alignment.TopCenter).pageStart(head))
+                            })) { motion.run(motion.open, 1f) }
                         }
                     }
                 }

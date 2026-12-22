@@ -48,11 +48,13 @@ import com.oneuibook.siren.next.playback.TrackBpm
 import com.oneuibook.siren.next.settings.CanvasLook
 import com.oneuibook.siren.next.settings.Looks
 import com.oneuibook.siren.next.spotify.ApiError
+import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.PlayReasons
 import com.oneuibook.siren.next.spotify.SpotifyApi
 import com.oneuibook.siren.next.spotify.SpotifyAuth
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
 import com.oneuibook.siren.next.spotify.UpNext
+import com.oneuibook.siren.next.spotify.UrlHttp
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.PlayerStore
 import com.oneuibook.siren.next.state.Quality
@@ -78,13 +80,14 @@ import kotlin.concurrent.thread
 
 /**
  * Siren on the PC behind the shared screens: what the phone's SirenApp.onCreate makes, with this PC's own files, players
- * and folders. [dir]: where it keeps its data. Made on the window's thread, before the window. Not here yet: YouTube Music,
+ * and folders. [dir]: where it keeps its data. Made on the window's thread, before the window. [http]: how Spotify is reached. Not here yet: YouTube Music,
  * music servers, shared playlists, lyrics of a song's other versions, Canvas and Apple's moving covers.
  */
-class PcApp(val dir: File) : SirenApp(File(dir, "app")), AutoCloseable {
+class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir, "app")), AutoCloseable {
     val prefs: SharedPreferences = getSharedPreferences("siren", Context.MODE_PRIVATE)
     val settings = PcSettings(File(dir, "settings"))
     val layout = PcLayout(prefs)
+    val trail by lazy { PcTrail(browse) }
     val out = SongOut()
     /** The output picked for the user's own songs ([SongOut.goTo]). */
     var place: String? = settings["output"]?.ifEmpty { null }
@@ -109,8 +112,8 @@ class PcApp(val dir: File) : SirenApp(File(dir, "app")), AutoCloseable {
         folders = PcLibrary(File(dir, "music"), prefs) { getString(R.string.unknown_artist) }
         library = folders
         lyricOffsets = LyricOffsets(prefs)
-        auth = SpotifyAuth(prefs)
-        api = SpotifyApi(auth, prefs)
+        auth = SpotifyAuth(prefs, http)
+        api = SpotifyApi(auth, prefs, http)
         art()
         browse = BrowseModel(SpotifyBrowse(api, File(cacheDir, "browse")), prefs, { auth.loggedIn }, io, auth,
             likedFile = File(filesDir, "liked.json"), likedIo = one("siren-liked"))

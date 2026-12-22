@@ -27,6 +27,8 @@ import com.oneuibook.siren.next.layout.WindowKind
 import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.ui.Dock
 import com.oneuibook.siren.next.ui.rememberBarFold
+import com.oneuibook.siren.next.browse.LocalPageHead
+import com.oneuibook.siren.next.browse.pageStart
 import com.oneuibook.siren.next.ui.BottomBar
 
 /** The browse pages with the bottom bar over their foot; scrolling down folds the bar (Settings > bottom bar). */
@@ -64,7 +66,9 @@ internal fun Pages(
     androidx.compose.runtime.LaunchedEffect(s.track?.id, m.opening) { m.opened(s.track?.id?.value) }
     val searching = m.tab == com.oneuibook.siren.next.browse.Tab.SEARCH
     BoxWithConstraints(mod) {
-        val w = maxWidth.value
+        // (beside the window's library, where it has one)
+        val head = LocalPageHead.current
+        val w = (maxWidth - head.start).value
         @Suppress("NAME_SHADOWING") val folded = folded && !searching
         val h = maxHeight.value
         // on a split the player is beside the pages: no music bar there
@@ -99,7 +103,7 @@ internal fun Pages(
                 paused = { !kind.split && barCovered() })
         }
         top?.invoke(this, backdrop)
-        if (bar) BottomBar(app, m, w, h, barFold, foot, tablet, openPlayer, Modifier.offset { androidx.compose.ui.unit.IntOffset(0, -raise()) }, showMusic = music, windowW = win.w,
+        if (bar) BottomBar(app, m, w, h, barFold, foot, tablet, openPlayer, Modifier.pageStart(head).offset { androidx.compose.ui.unit.IntOffset(0, -raise()) }, showMusic = music, windowW = win.w,
             onOpenDrag = lift, onOpenRelease = letGo, backdrop = backdrop, miniCovered = barCovered)
     }
 }
