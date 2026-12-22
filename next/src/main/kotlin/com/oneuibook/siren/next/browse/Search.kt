@@ -4,15 +4,11 @@ import android.content.SharedPreferences
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,8 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -177,8 +171,8 @@ fun SearchPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
         val sections = SearchPlan.sections(scope, avail)
         // (b83 round item 2: while a term is typed, the suggestions as rows and the top results, Apple Music's way)
         if (typing) { peek(m, a, s, q, scope, sections, suggestions); return@PageFrame }
-        // (no genre grid where Spotify isn't searched: its tiles are Spotify searches)
-        if (shownQ.isEmpty()) { browse(m, s, genres = SearchPlan.genres(scope)); return@PageFrame }
+        // (no genres where Spotify isn't searched: its tiles are Spotify searches)
+        if (shownQ.isEmpty()) { browse(s, genres = SearchPlan.genres(scope)); return@PageFrame }
         if (sections.isEmpty()) { item(key = "search:none") { Caption(ctx.getString(R.string.search_no_source)) }; return@PageFrame }
         val rows = SearchPlan.rows(scope)
         // (each source loads on its own, all at once; one that fails says so in its place and the others' results stay.
@@ -310,8 +304,8 @@ fun SquareCard(it: BrowseItem, size: androidx.compose.ui.unit.Dp, onClick: () ->
     }
 }
 
-/** Nothing typed: recent searches as chips, then the genre grid (old showBrowse). */
-private fun androidx.compose.foundation.lazy.LazyListScope.browse(m: BrowseModel, s: SearchState, genres: Boolean = true) {
+/** Nothing typed: recent searches as chips, then one row of genres. */
+private fun androidx.compose.foundation.lazy.LazyListScope.browse(s: SearchState, genres: Boolean = true) {
     val hist = s.history()
     if (hist.isNotEmpty()) item(key = "hist") {
         val look = LocalLook.current
@@ -327,36 +321,26 @@ private fun androidx.compose.foundation.lazy.LazyListScope.browse(m: BrowseModel
     }
     if (!genres) return
     item(key = "genresHead") { SectionTitle(stringResource(R.string.browse_genres)) }
+    // (search speed plan R7, user card 12-22 "한 줄로 줄임": one row, colours only. The grid's covers were a Spotify search
+    // each, 11 on an empty page, ahead of the user's own search in the line)
     item(key = "genres") {
         val names = LocalContext.current.resources.getStringArray(R.array.genres)
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            val cols = (maxWidth.value / 200f).toInt().coerceIn(2, 4)
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                (1 until names.size).chunked(cols).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        row.forEach { i -> GenreTile(m, names[i], i, Modifier.weight(1f)) { s.submit(SearchState.QUERIES[i]) } }
-                        repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
-                    }
-                }
-            }
+        LazyRow(Modifier.testTag(TAG_GENRES), contentPadding = PaddingValues(horizontal = PAGE_MARGIN.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items((1 until names.size).toList()) { i -> GenreTile(names[i], i) { s.submit(SearchState.QUERIES[i]) } }
         }
     }
 }
 
-/** A genre's colours, its name at the bottom left and, tilted into the corner, a cover from that genre (user 12-02). */
+const val TAG_GENRES = "search_genres"
+
+/** A genre's colours and its name at the bottom left. */
 @Composable
-private fun GenreTile(m: BrowseModel, label: String, i: Int, modifier: Modifier, onClick: () -> Unit) {
+private fun GenreTile(label: String, i: Int, onClick: () -> Unit) {
     val (c1, c2) = SearchState.GENRE_COLORS[i % SearchState.GENRE_COLORS.size]
     val shape = RoundedCornerShape(12.dp)
-    val art = if (i < ExploreRows.GENRE_QUERY.size && m.loggedIn())
-        (rememberLoaded(m.spotify, "genre$i") { Items.of(m.spotify.search("track", ExploreRows.GENRE_QUERY[i])).firstNotNullOfOrNull { it.image } } as? Loaded.Ok)?.value
-    else null
-    Box(modifier.height(96.dp).pressable(Press.BUTTON, onClick).background(Brush.linearGradient(listOf(Color(c1), Color(c2))), shape)
-        .clip(shape)) {
-        if (art != null) Art(art, Modifier.align(Alignment.BottomEnd).offset(x = 10.dp, y = 8.dp).size(72.dp).rotate(25f).shadow(4.dp, RoundedCornerShape(6.dp)),
-            RoundedCornerShape(6.dp), px = 160)
-        BasicText(label, Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = 68.dp, bottom = 12.dp),
-            style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White, shadow = Shadow(Color(0x40000000), Offset(0f, 3f), 12f)))
+    Box(Modifier.size(132.dp, 76.dp).pressable(Press.BUTTON, onClick).background(Brush.linearGradient(listOf(Color(c1), Color(c2))), shape).clip(shape)) {
+        BasicText(label, Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = 10.dp, bottom = 12.dp),
+            style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White, shadow = Shadow(Color(0x40000000), Offset(0f, 3f), 12f)),
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
-
