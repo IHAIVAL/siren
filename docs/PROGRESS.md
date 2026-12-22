@@ -9,7 +9,7 @@
 - 폰 앱에 닿은 곳: `watch/`(새 폴더, 앱과 만나는 곳은 `SirenWatch.kt`의 `PhonePlayer` 하나), 매니페스트의 서비스 하나, 의존성 한 줄,
   `PlayerMenus.kt`의 좋아요 도우미 둘을 `playlist/AppLike.kt`로 옮김(동작 같음). 워치가 묻지 않으면 아무 일도 하지 않음.
 - 휴면 모드: 자는 테스트 앱에서는 이 서비스도 꺼짐(`DormantTest`에 더함). 워치가 깨우지 못함.
-- 워치 화면은 실제 코드로 그려 보여 줌(`/mnt/project-files/watch/`). 커버 전체(A)와 꽉 채움(B) 중 **A로 정함**(사용자 23:08 KST "ㄴㄴ 니 생각이 맞나").
+- 워치 화면은 실제 코드로 그려 보여 줌(`/mnt/project-files/watch/`). 커버 전체(A, 폭 49 %)와 꽉 채움(B)의 **정확히 중간**으로 정함(사용자 23:08 KST "타협안", 23:10 "반으로 맞추라고 반으로"): 커버 폭 74.5 %, 위 5 %, 어두운 정도도 중간. 둥근 가장자리에 커버 모서리만 잘림.
 - CI `next.yml`: 폰 테스트 빌드 옆에 `siren-watch-<버전>-b<번호>-<커밋>.apk`도 `u1-shots`의 `next/`에 올림(같은 키). 아직 CI에서 돌려 보지 않음. `next-release.yml`은 그대로.
 - 크기: 워치 APK 2.4 MB(줄인 테스트 빌드). 폰 테스트 APK 31,665,515 → 32,165,317바이트(+0.5 MB, 앞은 CI b175, 뒤는 클라우드에서 만든 것).
 - 테스트: 새로 `WatchWireTest` 6, `WatchDeskTest` 10(폰), `WatchModelTest` 6, `WatchShotTest` 3(워치, 192·225·240dp 둥근 화면). 모두 통과.

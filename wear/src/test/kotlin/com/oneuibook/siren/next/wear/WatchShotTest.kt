@@ -7,6 +7,8 @@ import android.graphics.Color
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.platform.AndroidUiDispatcher
 import com.oneuibook.siren.next.watch.WatchAsk
 import com.oneuibook.siren.next.watch.WatchLook
 import com.oneuibook.siren.next.watch.WatchLyrics
@@ -18,6 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -25,9 +28,11 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowChoreographer
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.util.concurrent.TimeUnit
+import java.time.Duration
+import kotlin.coroutines.ContinuationInterceptor
 
 /**
  * 워치용 토대: the real screen on round watches, small and large. With SIREN_WATCH_SHOTS set to a folder of covers the
@@ -43,10 +48,23 @@ class WatchShotTest {
         override fun send(ask: WatchAsk, failed: (Phone.Lost) -> Unit) {}
     }
 
-    // (Compose starts what tells it of changed states once in a process, on the first test's looper: told by hand here)
-    private fun pass(ms: Long) = repeat((ms / 50).toInt()) {
-        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
-        shadowOf(android.os.Looper.getMainLooper()).idleFor(50, TimeUnit.MILLISECONDS)
+    /** The phone tests' ui/Frames.kt, what is needed of it: frames come as the test clock moves, and nothing of an earlier test is waited for. */
+    @Before fun fresh() {
+        ShadowChoreographer.setPaused(true)
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
+        val c = AndroidUiDispatcher::class.java
+        fun f(n: String) = c.getDeclaredField(n).apply { isAccessible = true }
+        val d = AndroidUiDispatcher.Main[ContinuationInterceptor] as AndroidUiDispatcher
+        synchronized(f("lock").get(d)!!) { f("scheduledTrampolineDispatch").setBoolean(d, false); f("scheduledFrameDispatch").setBoolean(d, false) }
+        c.getDeclaredMethod("performTrampolineDispatch").apply { isAccessible = true }.invoke(d)
+        synchronized(f("lock").get(d)!!) { (f("toRunOnFrame").get(d) as MutableList<*>).clear() }
+    }
+
+    private fun pass(ms: Long) {
+        Snapshot.sendApplyNotifications()
+        val l = shadowOf(android.os.Looper.getMainLooper())
+        l.idle()
+        repeat((ms / 16).toInt()) { l.idleFor(Duration.ofMillis(16)) }
     }
 
     private fun shot(dp: Int, now: WatchNow, jpeg: ByteArray?, lyrics: WatchLyrics? = null, page: Boolean = false, then: WatchModel.() -> Unit = {}): Bitmap {
@@ -75,17 +93,18 @@ class WatchShotTest {
     private val song = WatchNow("k", "Title", "Artist", playing = false, positionMs = 60_000, durationMs = 240_000, volume = 40, base = 0xFF305080.toInt(), accent = 0xFF40C0FF.toInt())
     private fun light(c: Int) = (Color.red(c) + Color.green(c) + Color.blue(c)) / 3
 
-    @Test fun theCoverIsWholeAndNothingLeavesTheRoundScreen() {
+    @Test fun theCoverIsHalfwayAndNothingLeavesTheRoundScreen() {
         for (dp in listOf(192, 225, 240)) {
             val with = shot(dp, song, made(dp * 2))
             val px = dp * 2
             fun at(x: Float, y: Float) = with.getPixel((x * px).toInt(), (y * px).toInt())
-            // the cover's four corners are on the screen, uncovered
-            val h = WatchLook.COVER / 2 - 0.01f
-            for (x in listOf(0.5f - h, 0.5f + h)) for (y in listOf(WatchLook.COVER_TOP + 0.01f, WatchLook.COVER_TOP + WatchLook.COVER - 0.01f)) {
-                assertTrue("$dp", (x - 0.5f) * (x - 0.5f) + (y - 0.5f) * (y - 0.5f) < 0.25f)
-                assertEquals("$dp corner $x $y", 0xE0, Color.red(at(x, y)), 6)
-            }
+            // halfway between the whole cover and one that fills the screen (user 12-22 "반으로 맞추라고"): the middles of its
+            // head and sides are on the screen and uncovered, the mirror goes on beyond them, only its corners are cut
+            assertEquals((0.49f + 1f) / 2, WatchLook.COVER, 0.001f)
+            val l = 0.5f - WatchLook.COVER / 2
+            for ((x, y) in listOf(0.5f to WatchLook.COVER_TOP + 0.01f, l + 0.01f to 0.3f, 1 - l - 0.01f to 0.3f, 0.5f to 0.45f))
+                assertEquals("$dp cover $x $y", 0xE0, Color.red(at(x, y)), 6)
+            for (x in listOf(l - 0.015f, 1 - l + 0.015f)) assertEquals("$dp mirror $x", 0x30, Color.red(at(x, 0.52f)), 12)
             // white marks (title, buttons, heart, lyrics) are all inside the ring
             for (y in 0 until px step 2) for (x in 0 until px step 2) {
                 val dx = x - px / 2f; val dy = y - px / 2f

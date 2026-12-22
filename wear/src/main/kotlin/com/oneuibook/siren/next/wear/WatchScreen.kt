@@ -32,6 +32,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -129,11 +131,11 @@ private fun Song(m: WatchModel, d: Dp, away: () -> Float, lyrics: () -> Unit) {
         Button(Glyph.PREV, stringResource(R.string.previous), d, 0.28f, row, 0.115f, onClick = m::previous)
         Button(if (n.playing) Glyph.PAUSE else Glyph.PLAY, stringResource(if (n.playing) R.string.pause else R.string.play), d, 0.5f, row, 0.155f, onClick = m::toggle)
         Button(Glyph.NEXT, stringResource(R.string.next), d, 0.72f, row, 0.115f, onClick = m::next)
-        // (beside the cover, where the round screen is widest)
-        val side = (1f - WatchLook.COVER) / 4 + 0.012f
-        val mid = WatchLook.COVER_TOP + WatchLook.COVER * 0.62f
-        Button(if (n.liked) Glyph.HEART_FILL else Glyph.HEART, stringResource(if (n.liked) R.string.unlike else R.string.like), d, side, mid, 0.1f, onClick = m::like)
-        Button(Glyph.LYRICS, stringResource(R.string.lyrics), d, 1f - side, mid, 0.1f, onClick = lyrics)
+        // (at the two sides, where the round screen is widest)
+        val side = 0.14f
+        val mid = 0.404f
+        Button(if (n.liked) Glyph.HEART_FILL else Glyph.HEART, stringResource(if (n.liked) R.string.unlike else R.string.like), d, side, mid, 0.1f, onCover = true, onClick = m::like)
+        Button(Glyph.LYRICS, stringResource(R.string.lyrics), d, 1f - side, mid, 0.1f, onCover = true, onClick = lyrics)
     }
 }
 
@@ -146,8 +148,8 @@ private fun Picture(m: WatchModel) {
         Canvas(Modifier.fillMaxSize()) {
             drawRect(base)
             if (v != null) drawImage(v.second.asImageBitmap(), dstSize = androidx.compose.ui.unit.IntSize(size.width.roundToInt(), size.height.roundToInt()))
-            // (the mirror under the words a shade darker, whatever the cover's colours)
-            drawRect(Brush.verticalGradient(WatchLook.COVER_TOP + WatchLook.COVER to Color.Transparent, 0.68f to Color.Black.copy(alpha = 0.34f), 1f to Color.Black.copy(alpha = 0.5f)))
+            // (the cover's foot and the mirror under the words darker, only as far up as the words need)
+            drawRect(Brush.verticalGradient(0.5f to Color.Transparent, 0.7f to Color.Black.copy(alpha = 0.56f), 1f to Color.Black.copy(alpha = 0.64f)))
         }
     }
 }
@@ -172,10 +174,12 @@ private fun Line(text: String, d: Dp, y: Float, w: Float, size: Float, weight: F
 internal fun fixed(size: Dp) = with(LocalDensity.current) { size.toSp() }
 
 @Composable
-private fun Button(g: Glyph, name: String, d: Dp, x: Float, y: Float, size: Float, onClick: () -> Unit) {
+private fun Button(g: Glyph, name: String, d: Dp, x: Float, y: Float, size: Float, onCover: Boolean = false, onClick: () -> Unit) {
     val touch = d * TOUCH
     Box(Modifier.offset(d * x - touch / 2, d * y - touch / 2).size(touch).semantics { contentDescription = name }
         .clickable(remember { MutableInteractionSource() }, null, onClick = onClick), contentAlignment = Alignment.Center) {
+        // (over the bare cover, which may be white: the glyph's own soft shadow, no plate behind it)
+        if (onCover) GlyphIcon(g, Color.Black.copy(alpha = 0.75f), Modifier.blur(d * 0.014f, BlurredEdgeTreatment.Unbounded).size(d * size * 1.06f))
         GlyphIcon(g, Color.White, Modifier.size(d * size))
     }
 }

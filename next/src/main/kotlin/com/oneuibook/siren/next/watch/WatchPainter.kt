@@ -10,7 +10,7 @@ import kotlin.math.max
 
 /**
  * The song's picture for a watch, made here so it is the player's own look (the cover with its mirrors, [Art.sheet]) and
- * the watch only lays it down: the cover whole in the upper half, the mirrors running out under the title and buttons.
+ * the watch only lays it down: the cover ([WatchLook]), the mirrors running on from it to the round edge.
  */
 object WatchPainter {
     /** Watch screens are 384 to 480 px wide; a wrong number from the other side makes no huge picture. */
