@@ -212,6 +212,8 @@ object Dock {
 
 /** The most frames the keyboard's way up is watched for (a second at 240 Hz and some). */
 private const val RISE_FRAMES = 300
+/** How long after them the parts of the last frames have been told ([com.oneuibook.siren.next.ci.FrameStats.between]). */
+private const val RISE_TOLD_MS = 200L
 
 private val EMPHASIZED = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
@@ -277,12 +279,17 @@ fun BottomBar(
     val hz = androidx.compose.ui.platform.LocalView.current.display?.refreshRate?.takeIf { it >= 30f } ?: 60f
     LaunchedEffect(searchOn) {
         if (searchOn) {
+            val where = com.oneuibook.siren.next.browse.SearchTrace.Where(com.oneuibook.siren.next.browse.SearchTrace.opens(),
+                results = m.search.committed != null, playing = app.store.value.playback.playing)
             withFrameMillis { }; runCatching { focus.requestFocus() }; keys?.show()
             // (search speed plan S0: the frames dropped while the keyboard comes up)
             val frames = com.oneuibook.siren.next.browse.SearchTrace.Frames((1e9 / hz).toLong())
             var left = RISE_FRAMES
             while (frames.ms < com.oneuibook.siren.next.browse.SearchTrace.RISE_MS && left-- > 0) androidx.compose.runtime.withFrameNanos { frames.frame(it) }
-            com.oneuibook.siren.next.browse.SearchTrace.rose(frames.result())
+            // (what those frames' time went into is told a moment after they are shown)
+            kotlinx.coroutines.delay(RISE_TOLD_MS)
+            val cost = com.oneuibook.siren.next.browse.SearchTrace.Cost.of(com.oneuibook.siren.next.ci.FrameStats.between(frames.from, frames.to), (1e9 / hz).toLong())
+            com.oneuibook.siren.next.browse.SearchTrace.rose(frames.result(cost, where))
         } else keys?.hide()
     }
     val first = places.firstOrNull() ?: NavTabs.HOME

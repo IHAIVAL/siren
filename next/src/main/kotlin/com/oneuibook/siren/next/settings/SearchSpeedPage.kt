@@ -31,7 +31,19 @@ internal fun SearchSpeedPage() {
     SearchTrace.keyboards().firstOrNull()?.let { k ->
         Group(stringResource(R.string.speed_keyboard)) {
             Line(stringResource(R.string.speed_dropped), "${k.dropped} / ${k.frames + k.dropped}")
-            Line(stringResource(R.string.speed_longest), "${k.worstMs} ms")
+            Line(stringResource(R.string.speed_longest), stringResource(R.string.speed_longest_at, k.worstMs, k.worstAtMs))
+            Line(stringResource(R.string.speed_rate), "${k.hz} Hz")
+            k.cost?.let { c ->
+                for ((label, p) in listOf(R.string.speed_cost_wait to c.wait, R.string.speed_cost_ui to c.ui, R.string.speed_cost_render to c.render, R.string.speed_cost_gpu to c.gpu))
+                    Line(stringResource(label), stringResource(R.string.speed_cost, p.over, p.worstMs))
+            }
+            k.where?.let { w ->
+                Line(stringResource(R.string.speed_where), listOf(stringResource(if (w.first) R.string.speed_where_first else R.string.speed_where_again),
+                    stringResource(if (w.results) R.string.speed_where_results else R.string.speed_where_empty),
+                    stringResource(if (w.playing) R.string.speed_where_playing else R.string.speed_where_quiet)).joinToString(" · "))
+            }
+            val before = SearchTrace.keyboards().drop(1)
+            if (before.isNotEmpty()) Line(stringResource(R.string.speed_before), before.joinToString("\n") { "${it.dropped} / ${it.frames + it.dropped} · ${it.worstMs} ms" })
         }
     }
     if (searches.isEmpty()) Caption(stringResource(R.string.speed_none))
@@ -40,7 +52,8 @@ internal fun SearchSpeedPage() {
             Line(stringResource(R.string.speed_suggest), ms(s.suggestMs))
             Line(stringResource(R.string.speed_preview), bySource(s.preview) { "$it ms" })
             Line(stringResource(R.string.speed_enter), bySource(s.rows) { "$it ms" })
-            Line(stringResource(R.string.speed_sound), ms(s.soundMs))
+            Line(stringResource(R.string.speed_sound), s.starts.map { "${it.ms} ms " + stringResource(if (it.known) R.string.speed_sound_known else R.string.speed_sound_asked) }
+                .joinToString("\n").ifEmpty { "-" })
             Line(stringResource(R.string.speed_sent), bySource(s.sent) { "$it" })
             Line(stringResource(R.string.speed_web), "${s.webWaitMs} ms")
         }

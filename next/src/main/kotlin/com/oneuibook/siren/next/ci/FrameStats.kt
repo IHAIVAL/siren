@@ -80,6 +80,22 @@ object FrameStats {
     private class Worst(val total: Long, val text: String)
     private val worst = ArrayList<Worst>()
 
+    // ---- the last frames' parts, for a stretch looked at by itself ([between]; guarded by lock) ----
+    private const val LAST = 512
+    private val lastAt = LongArray(LAST)
+    private val lastParts = arrayOfNulls<LongArray>(LAST)
+    private var lastHead = 0
+
+    /**
+     * The frames begun from [from] to [to] (System.nanoTime), the oldest first: each delay, input, animation, layout,
+     * draw, sync, issue, swap, gpu, total in ns. Empty in release builds. A frame is told a few frames after it is shown.
+     */
+    @JvmStatic fun between(from: Long, to: Long): List<LongArray> = synchronized(lock) {
+        (0 until LAST).map { (lastHead + it) % LAST }.filter { lastParts[it] != null && lastAt[it] in from..to }.map { lastParts[it]!! }
+    }
+
+    internal fun keep(at: Long, parts: LongArray) = synchronized(lock) { lastAt[lastHead] = at; lastParts[lastHead] = parts; lastHead = (lastHead + 1) % LAST }
+
     private var handler: Handler? = null
     private var window: Window? = null
     private val listener = Window.OnFrameMetricsAvailableListener { _, m, drop -> onFrame(m, drop) }
@@ -188,6 +204,7 @@ object FrameStats {
             m.getMetric(FrameMetrics.COMMAND_ISSUE_DURATION), m.getMetric(FrameMetrics.SWAP_BUFFERS_DURATION), gpu, total)
         val intended = m.getMetric(FrameMetrics.INTENDED_VSYNC_TIMESTAMP)
         val vsync = m.getMetric(FrameMetrics.VSYNC_TIMESTAMP)
+        keep(intended, p)
         // the UI thread's part of this frame, where its sections ran
         val uiEnd = vsync + p[1] + p[2] + p[3] + p[4] + 1_000_000L
         val isJank = total > deadline + 500_000L || gpu > deadline
