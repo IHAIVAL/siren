@@ -253,6 +253,10 @@ Symphonia가 못 읽는 형식(APE, WMA, DSD, AC-3)은 Android에서만 지금�
 
 - **PC0 확인 (S, 사용자 PC에서)**: ① 코어가 Windows에서 빌드되고 소리가 나는지 ② Compose 창이 뜨는지 ③ 숨은 WebView2에서 Spotify 웹
   플레이어가 소리를 내는지(DRM, 자동 재생 정책). ③의 결과가 질문 5를 정합니다.
+  **결과(12-23 00:40 KST, 사용자 PC에서 한 번, 셋 다 통과. 코드 `desktop/`, 브랜치 `claude/project-thread-h2ucww`)**:
+  ① 코어 0.3.0이 Windows용으로 빌드되고 PCM이 cpal/WASAPI로 나감: 첫 소리 64ms, 끊김 없음, 44.1kHz → 48kHz 믹스. 재생 중 출력 전환은 안 해 봄.
+  ② Compose Multiplatform 1.13.0 창: Direct3D, 80fps.
+  ③ 숨은 WebView2(159)의 공식 Web Playback SDK: Widevine 3초 뒤 준비, 요청 265ms 뒤 곡 시작, 페이지를 누를 필요 없음, 숨은 페이지가 느려지지 않음(가장 긴 멈춤 251ms).
 - **PC1 첫 빌드 (L)**: 폴더의 음악 + 플레이어 화면 + 가사. RC3, RC4(a), SU2가 먼저 있어야 함.
 - **PC2**: YouTube Music(로그인 창, 봇 확인 토큰용 WebView2, InnerTubeX의 JVM 빌드).
 - **PC3**: Spotify(PC0 결과에 따른 방식).
@@ -284,8 +288,12 @@ U0 = RC1+RC2,  U2·U3 = RC4,  U1·U4·U5·U6·U7 = 각 코어 부분 뒤에 화�
 2. ~~Rust 범위~~ **화면 빼고 전부**(§1).
 3. ~~RC0 시작과 라이브러리 승인~~ **시작, 승인**(사용자 카드 12-22 08:27 KST): UniFFI, JNA, tokio, serde, serde_json을 넣고 RC0를 시작한다.
    뒤 단계의 라이브러리(§12의 RC1 줄부터)는 그 단계에서 다시 묻는다.
-4. PC판의 대상: Windows 10/11 64비트만으로 시작할지(추천), macOS·Linux도 볼지. PC0 전에.
-5. Spotify 소리를 어떻게 낼지. PC0 ③ 뒤에.
+4. PC판의 대상: **Windows 10/11 64비트로 진행**(추천안. 사용자 12-22 22:19 KST "러스트 그냥 묻지말고 전부 쭉 해"에 따라 묻지 않고 추천안으로 감.
+   사용자가 다르게 말하면 고침). PC0는 Windows 11(10.0.26320) x64, 150% 배율의 사용자 PC(ROG Ally)에서 통과. Windows 10은 아직 돌려 보지 않음.
+   macOS·Linux는 계획에 없음.
+5. Spotify 소리를 어떻게 낼지: **(가) 공식 웹 플레이어로 진행**(PC0 ③ 통과, 추천안. 사용자가 말로 고른 것은 아니고 위와 같은 지시에 따름).
+   (나) librespot는 사용자가 직접 예외를 정할 때만. 따로 열려 있는 것: "Spotify 앱으로 무손실 재생" 옵션(사용자 12-22 19:52 KST 물음,
+   공식 앱이 소리를 내고 Siren이 조종. 리모컨 상태에서도 무손실이 유지되는지 확인 전, 사용자의 답 대기).
    - (가) 지금처럼 공식 웹 플레이어(폰은 WebView, PC는 WebView2). 추천. 규칙 안, AAC 256kbps.
    - (나) librespot(0.8.0, MIT): Rust로 Spotify를 직접 재생. 엔진을 지나므로 크로스페이드·끊김 없는 연결이 Spotify 곡에도 되고
      Vorbis 320kbps. 하지만 비공식 프로토콜이라 Spotify가 막으면 멈추고, 계정 제재 위험이 있으며, CLAUDE.md의 "DRM 우회 금지"에
@@ -330,8 +338,9 @@ CLAUDE.md 규칙(Kotlin 표준 라이브러리 외에는 추가 전에 승인)�
 | RC1~RC2 | quick-xml, 암호(aes-gcm 등 링크가 지금 쓰는 것과 같은 알고리즘) |
 | RC3 | symphonia, symphonia-adapter-libopus(+libopus), rubato, (PC) cpal, lofty |
 | RC5 | reqwest, rustls, rustls-platform-verifier |
-| SU0 | Compose Multiplatform 1.13.0(JetBrains 플러그인. Android에서는 지금의 Jetpack Compose와 같은 것으로 풀림) |
-| PC1~PC4 | souvlaki, WebView2 호스트(wry 0.58.2 또는 직접), keyring 4.2.0 |
+| SU0 | Compose Multiplatform 1.13.0(JetBrains 플러그인. Android에서는 지금의 Jetpack Compose와 같은 것으로 풀림). **PC용으로 승인됨(사용자 카드 12-23 00:12 KST)**. Android 앱에 넣는 것은 SU0에서 |
+| PC0 | **승인됨(사용자 카드 12-23 00:12 KST, PC만)**: Compose Multiplatform 1.13.0, cpal 0.18.2, wry 0.58.2, tao 0.38.0 |
+| PC1~PC4 | souvlaki, keyring 4.2.0 |
 
 빌드 도구(cargo-ndk, Rust 툴체인)는 APK에 들어가지 않습니다.
 
