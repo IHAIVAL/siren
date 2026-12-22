@@ -1442,7 +1442,9 @@ name = "siren-net"
 version = "0.4.0"
 dependencies = [
  "reqwest",
+ "ring",
  "rustls",
+ "rustls-platform-verifier",
  "tokio",
 ]
 
@@ -1460,8 +1462,13 @@ dependencies = [
 name = "siren-sources"
 version = "0.4.0"
 dependencies = [
+ "quick-xml",
+ "ring",
  "siren-golden",
  "siren-net",
+ "siren-play",
+ "siren-store",
+ "siren-sync",
  "siren-text",
 ]
 

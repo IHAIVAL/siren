@@ -50,10 +50,16 @@ pub fn open(agent: &str, trust: Option<Arc<dyn Trust>>) {
     };
 }
 
+/// Who judges the servers' certificates.
+pub(crate) fn trust() -> Option<Arc<dyn Trust>> {
+    let s = SHARED.lock().unwrap_or_else(PoisonError::into_inner);
+    s.trust.clone()
+}
+
 /// (rustls calls it deprecated because it has no post-quantum key exchange; ring is what the core carries, for the Siren
 /// link too)
 #[allow(deprecated)]
-fn provider() -> CryptoProvider {
+pub(crate) fn provider() -> CryptoProvider {
     ring::default_provider()
 }
 

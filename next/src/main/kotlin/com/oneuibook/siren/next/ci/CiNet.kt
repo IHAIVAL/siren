@@ -96,8 +96,8 @@ object CiNet {
         val want = listOf("가을 아침" to 40, "비밀의 화원" to 30, "만남" to 15, "Long" to 420) +
             if ("ヨルシカ" in s.folders) listOf("藍二乗" to 30, "八月、某、月明かり" to 20, "詩書きとコーヒー" to 20) else emptyList()
         val bad = want.filter { (t, sec) -> l.none { it.title == t && Math.abs(it.durationMs - sec * 1000) < 1500 } }
-        if (st?.error != null) runCatching { com.oneuibook.siren.next.net.NetMusic.openFs(s, PW).let { fs -> try { fs.list("아이유") } finally { fs.close() } } }
-            .onFailure { say("INFO $name listing: " + Log.getStackTraceString(it).replace('\n', '|').take(3000)) }
+        if (st?.error != null) app.net.failure(s.copy(folders = listOf("아이유")), PW)
+            ?.let { say("INFO $name listing: ${it.kind} ${it.message}") }
         check(st?.error == null && l.size == want.size && bad.isEmpty(), "$name scan with tags: ${l.size} songs in $took ms, error ${st?.error}" +
             if (bad.isEmpty()) "" else ", not right: $bad of " + l.map { it.title + "/" + it.artist + "/" + it.durationMs })
         check(l.any { it.artist == "노사연" }, "$name old Korean tag: " + l.firstOrNull { it.title == "만남" }?.artist)
@@ -211,7 +211,7 @@ object CiNet {
         // the play cache on: once a song is here whole, the server is not missed
         app.getSharedPreferences("siren", 0).edit().putInt(NetCache.PREF, 1024).commit()
         ui { app.play.playLocal(listOf(long, kept), 0, null, "lab") }
-        val copied = waitFor(120_000) { app.net.cache.used() > 20_000_000 && app.net.dataSource(long.net!!)?.let { d -> (d !is com.oneuibook.siren.next.net.NetDataSource).also { d.close() } } == true }
+        val copied = waitFor(120_000) { app.net.cache.used() > 20_000_000 && app.net.dataSource(long.net!!)?.let { d -> d.here.also { d.close() } } == true }
         check(copied >= 0, "$name Long copied to the play cache in $copied ms while it plays")
         relay.cut()
         ui { app.play.seek(400_000) }

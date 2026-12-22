@@ -200,8 +200,13 @@ class NetSettingsPageTest {
         act.setContent { away = com.oneuibook.siren.next.browse.isAway("local:net.0a1b2c41.0011223344556677") }
         fun settle() = repeat(10) { Thread.sleep(15); com.oneuibook.siren.next.ui.Frames.run(48) }
         settle(); assertEquals(false, away)
-        app.net.reach.lost("0a1b2c41"); settle(); assertEquals(true, away)
-        app.net.reach.forget("0a1b2c41"); settle(); assertEquals(false, away)
+        java.net.ServerSocket(0, 5, java.net.InetAddress.getByName("127.0.0.1")).use { there ->
+            app.net.sources.save(NetServer("0a1b2c41", NetServer.SMB, "NAS", "127.0.0.1", there.localPort, "Music", listOf("")), "pw")
+            try {
+                app.net.onNetwork("cell", false); settle(); assertEquals(true, away)
+                app.net.onNetwork("wifi", true); settle(); assertEquals(false, away)
+            } finally { app.net.sources.remove("0a1b2c41") }
+        }
     }
 
     /** Android 17 keeps the home network behind a permission: asked for with the first check, and offered on the list while it is off. */

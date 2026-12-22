@@ -19,7 +19,7 @@ import java.security.SecureRandom
  *
  * [kind]: [SMB], [DAV] or [FTP]. [share]: the SMB share, or the path of the WebDAV address ("" for FTP); [folders]:
  * folders inside it ("" = all of it). [user] empty: a guest sign-in. [plain]: FTP without encryption, turned on by the
- * user. [pin]: the fingerprint of the server's own certificate, once the user trusted it ([NetTls]).
+ * user. [pin]: the fingerprint of the server's own certificate, once the user trusted it ([NetError.CERT]).
  */
 data class NetServer(
     val id: String,
@@ -77,7 +77,19 @@ data class NetServer(
             if ("://" in s) return null
             val (host, port) = hostPort(s.substringBefore('/'), DAV_PORT) ?: return null
             val path = s.substringAfter('/', "").substringBefore('?').substringBefore('#')
-            return Parsed(host, port, path.split('/').filter { it.isNotBlank() }.joinToString("/") { DavFs.decode(it) }, "")
+            return Parsed(host, port, path.split('/').filter { it.isNotBlank() }.joinToString("/") { percent(it) }, "")
+        }
+
+        /** A part of a web address as it reads ("%EC%9D%8C" the letter it stands for). */
+        private fun percent(s: String): String {
+            if ('%' !in s) return s
+            val out = java.io.ByteArrayOutputStream()
+            var i = 0
+            while (i < s.length) {
+                val h = if (s[i] == '%' && i + 2 < s.length) s.substring(i + 1, i + 3).toIntOrNull(16) else null
+                if (h != null) { out.write(h); i += 3 } else { out.write(s[i].toString().toByteArray()); i++ }
+            }
+            return NetText.decode(out.toByteArray())
         }
 
         /** "ftp://192.168.0.5:2121/Music", "nas/Music": the path is a folder of the account's. */

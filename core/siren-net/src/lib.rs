@@ -10,6 +10,7 @@
 //!
 //! A request blocks the thread that makes it, as the Kotlin it replaces did.
 
+pub mod server;
 mod trust;
 mod wire;
 

@@ -1,5 +1,7 @@
 package com.oneuibook.siren.next.net
 
+import android.database.MatrixCursor
+import com.oneuibook.siren.next.local.PhoneLibrary
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -9,28 +11,36 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import java.io.File
 import java.io.RandomAccessFile
+import java.security.MessageDigest
 import java.security.cert.CertificateFactory
-import java.security.cert.X509Certificate
+import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 
 /**
- * The readers against real server software (.github/net-lab: Samba, Apache, nginx, WsgiDAV, vsftpd, ProFTPD, Pure-FTPd, an
- * FTP server without UTF-8), when NET_LAB names the folder `up.sh` was given; left out everywhere else.
+ * The servers against real server software (.github/net-lab: Samba, Apache, nginx, WsgiDAV, vsftpd, ProFTPD, Pure-FTPd, an
+ * FTP server without UTF-8), when NET_LAB names the folder `up.sh` was given; left out everywhere else. SMB's reader is the
+ * app's and is tried here; the core's own readers are in core/siren-sources/tests/lab.rs. Every server is then used the way
+ * the app does it.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 class NetLabTest(private val name: String, private val s: NetServer) {
     private val lab = File(System.getenv("NET_LAB") ?: "/nowhere")
     private val music = File(lab, "music")
     private val pin by lazy {
-        NetTls.fingerprint(File(lab, "cert/cert.pem").inputStream().use { CertificateFactory.getInstance("X.509").generateCertificate(it) } as X509Certificate)
+        val c = File(lab, "cert/cert.pem").inputStream().use { CertificateFactory.getInstance("X.509").generateCertificate(it) }
+        MessageDigest.getInstance("SHA-256").digest(c.encoded).joinToString("") { "%02x".format(it) }
     }
     private val secure = s.kind == NetServer.DAV || s.kind == NetServer.FTP && !s.plain
     private val opened = ArrayList<NetFs>()
 
-    private fun open(x: NetServer = s.copy(pin = if (secure) pin else ""), pw: String? = PW): NetFs = NetMusic.openFs(x, pw).also { opened += it }
+    private fun open(x: NetServer = s, pw: String? = PW): NetFs {
+        assumeTrue(s.kind == NetServer.SMB)
+        return SmbFs(x.host, x.port, x.share, x.user, x.domain, pw).also { opened += it }
+    }
 
     @Before fun only() = assumeTrue(music.isDirectory)
     @org.junit.After fun shut() = opened.forEach { it.close() }
@@ -47,17 +57,10 @@ class NetLabTest(private val name: String, private val s: NetServer) {
     private fun kind(f: () -> Unit): String? = try { f(); null } catch (e: NetError) { e.kind }
 
     @Test fun signingIn() {
-        if (secure) {
-            val e = runCatching { open(s.copy(pin = "")).list("") }.exceptionOrNull() as NetError
-            assertEquals(NetError.CERT, e.kind)
-            assertEquals(pin, e.cert)
-            assertEquals(NetError.CERT_CHANGED, kind { open(s.copy(pin = "ab".repeat(32))).list("") })
-        }
         assertEquals(NetError.SIGN_IN, kind { open(pw = "wrong").list("") })
-        assertEquals(NetError.UNREACHABLE, kind { open(s.copy(port = 1, pin = pin)).list("") })
+        assertEquals(NetError.UNREACHABLE, kind { open(s.copy(port = 1)).list("") })
         assertEquals(NetError.NO_FOLDER, kind { open().list("no such folder") })
         assertNull(open().stat("Long/no such song.flac"))
-        if (s.kind == NetServer.FTP && s.plain && name == "vsftpd-plain") assertEquals(NetError.NO_TLS, kind { open(s.copy(plain = false, pin = pin)).list("") })
     }
 
     @Test fun everyFileIsFoundAsItIs() {
@@ -82,14 +85,10 @@ class NetLabTest(private val name: String, private val s: NetServer) {
         val fs = open()
         for (f in music.walkTopDown().filter { it.isFile && mine(it.relativeTo(music).path) && it.length() < 3_000_000 }) {
             val p = f.relativeTo(music).path
-            // (as after a new start: an old server's names not listed yet)
-            val x = open()
-            val r = NetRange.forTags(x, p, f.length(), Long.MAX_VALUE)
             val b = ByteArray(f.length().toInt())
             var at = 0
-            while (at < b.size) at += r.read(at.toLong(), b, at, b.size - at)
+            while (at < b.size) at += fs.read(p, at.toLong(), b, at, b.size - at)
             assertArrayEquals(p, f.readBytes(), b)
-            x.close()
             assertEquals(-1, fs.read(p, f.length(), ByteArray(10), 0, 10))
         }
     }
@@ -126,17 +125,53 @@ class NetLabTest(private val name: String, private val s: NetServer) {
         println("NETLAB $name seek median ${seeks.sorted()[seeks.size / 2]} ms, max ${seeks.max()} ms; whole ${f.length() / 1_000_000} MB in ${(System.nanoTime() - t) / 1_000_000} ms; all ${(System.nanoTime() - start) / 1_000_000} ms")
     }
 
-    @Test fun aBigFolder() {
-        val roots = if (name == "old-sjis") listOf("Long") else listOf("Big", "Flat")
-        val fs = open()
+    /** Added, scanned, found again by a second scan, and its songs' bytes read as the player reads them. */
+    @Test fun theAppFindsAndReadsItsSongs() {
+        val app = RuntimeEnvironment.getApplication()
+        val prefs = app.getSharedPreferences("net_lab", 0).also { it.edit().clear().commit() }
+        val now = Executor { it.run() }
+        val lib = PhoneLibrary(app, now, prefs, rows = { MatrixCursor(PhoneLibrary.COLUMNS) }, permitted = { true }).also { it.load() }
+        val net = NetMusic(app, prefs, lib, tags = { _, _ -> NetTags() }, scanIo = now)
+        val at = s.copy(pin = if (secure) pin else "")
+        if (secure) net.failure(s, PW).let { assertEquals(NetError.CERT, it?.kind); assertEquals(pin, it?.cert) }
+        assertEquals(NetError.SIGN_IN, net.check(at, "wrong"))
+        assertNull(net.failure(at, PW))
         val t = System.nanoTime()
-        val i = NetScanner(fs, roots, { null }).list(NetIndex())
+        assertTrue(net.save(at, PW))
         val ms = (System.nanoTime() - t) / 1_000_000
-        val want = roots.sumOf { r -> File(music, r).walkTopDown().count { it.isFile && NetNames.isAudio(it.name) } }
-        assertEquals(want, i.files.size)
-        val again = NetScanner(fs, roots, { null }).list(i)
-        assertEquals(i.files.map { it.key to it.path }.sortedBy { it.second }, again.files.map { it.key to it.path }.sortedBy { it.second })
-        println("NETLAB $name listed ${i.files.size} files in $ms ms")
+        try {
+            assertNull(net.status.value.getValue(s.id).error)
+            fun songs() = lib.songs.filter { it.net != null }.associate { it.net!! to it.title }
+            val first = songs()
+            val files = music.walkTopDown().filter { it.isFile && it.extension in AUDIO }.map { it.relativeTo(music).path }.toList()
+            // (the two old servers know one language each, and Samba shows other names for Windows' forbidden ones: all songs are there all the same)
+            if (!name.startsWith("old")) assertEquals(files.size, first.size) else assertTrue("${first.size}", first.size > 10)
+            net.scan(s.id)
+            assertEquals(first, songs())
+            // (as after a new start: an old server's names not listed yet)
+            val again = NetMusic(app, prefs, lib, scanIo = now, clock = { System.currentTimeMillis() }).also { it.start() }
+            var read = 0
+            for (f in files.filter { mine(it) }.map { File(music, it) }.filter { it.length() < 3_000_000 }) {
+                val want = f.readBytes()
+                val song = first.keys.filter { again.size(it) == want.size.toLong() }.map { n ->
+                    again.dataSource(n)!!.use { d ->
+                        val b = ByteArray(want.size); var got = 0
+                        while (got < b.size) { val n1 = d.readAt(got.toLong(), b, got, minOf(100_000, b.size - got)); assertTrue(n1 > 0); got += n1 }
+                        assertEquals(-1, d.readAt(b.size.toLong(), ByteArray(1), 0, 1))
+                        b
+                    }
+                }
+                assertTrue(f.path, song.any { it.contentEquals(want) })
+                read++
+            }
+            assertTrue("$read", read > 0)
+            val long = first.keys.maxBy { again.size(it) }
+            RandomAccessFile(File(music, LONG), "r").use { raf ->
+                val w = ByteArray(5000).also { raf.seek(raf.length() / 2); raf.readFully(it) }
+                assertArrayEquals(w, again.part(long, raf.length() / 2, w.size))
+            }
+            println("NETLAB $name added ${first.size} songs in $ms ms, read $read whole; ${again.selfTest().single().summary}")
+        } finally { net.remove(s.id) }
     }
 
     @Test fun aConnectionCutOffIsMadeAgain() {
@@ -152,6 +187,7 @@ class NetLabTest(private val name: String, private val s: NetServer) {
 
     companion object {
         const val PW = "siren-pass"
+        val AUDIO = setOf("mp3", "flac", "m4a", "mp4", "aac", "ogg", "oga", "opus", "wav", "aif", "aiff", "mka", "ape", "wv", "3gp")
         const val LONG = "Long/Long/01 - Long.flac"
         private fun server(kind: String, port: Int, share: String = "", plain: Boolean = false) =
             NetServer("0a1b2c3d", kind, "lab", "127.0.0.1", port, share, listOf(""), "siren", plain = plain)

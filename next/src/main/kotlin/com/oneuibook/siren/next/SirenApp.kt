@@ -352,7 +352,7 @@ class SirenApp : Application() {
         local = com.oneuibook.siren.next.local.LocalPlayback(store, library, prefs,
             open = { t ->
                 t.ytm?.let { com.oneuibook.siren.next.local.SongVoice.openYtm(this, it, io) }
-                    ?: t.net?.let { n -> com.oneuibook.siren.next.local.SongVoice.openNet(this, io) { net.dataSource(n) } }
+                    ?: t.net?.let { n -> com.oneuibook.siren.next.local.SongVoice.openNet(this, io, net, n) }
                     ?: com.oneuibook.siren.next.local.SongVoice.open(this, t)
             },
             focus = focus, clock = SystemClock::elapsedRealtime,

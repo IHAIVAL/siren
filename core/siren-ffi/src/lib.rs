@@ -2,6 +2,7 @@
 
 mod app;
 mod find;
+mod folders;
 mod kept;
 mod link;
 mod lyrics;

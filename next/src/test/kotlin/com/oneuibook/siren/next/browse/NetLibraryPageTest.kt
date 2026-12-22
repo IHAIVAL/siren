@@ -21,10 +21,8 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.local.LocalLibrary
 import com.oneuibook.siren.next.local.PhoneLibrary
-import com.oneuibook.siren.next.net.NetFile
-import com.oneuibook.siren.next.net.NetIndex
+import com.oneuibook.siren.next.net.NetMusic
 import com.oneuibook.siren.next.net.NetServer
-import com.oneuibook.siren.next.net.NetSongs
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -66,9 +64,12 @@ class NetLibraryPageTest {
     private fun serve() {
         val s = NetServer(id, NetServer.DAV, "거실 NAS", "nas.invalid", 443, "music", listOf(""))
         app.net.sources.save(s, "pw")
-        fun file(n: Int, title: String, ms: Long) = NetFile("%016x".format(n), "앨범/$n.flac", 1000, 5, 1, true, title, "가온", "서버 앨범", "가온", n, 1, ms)
-        val i = NetIndex(listOf(file(1, "둘 다 있는 곡", 181_000), file(2, "서버에만 있는 곡", 210_000), file(3, "夜明けの歌", 230_000)), scanned = 5)
-        lib.setNet(NetSongs.of(s, i, true, "?") { it }.songs)
+        fun file(n: Int, title: String, ms: Long) =
+            """{"k":"${"%016x".format(n)}","p":"앨범/$n.flac","s":1000,"m":5,"a":1,"tg":true,"t":"$title","ar":"가온","al":"서버 앨범","aa":"가온","tr":$n,"dc":1,"d":$ms}"""
+        val kept = File(app.filesDir, "net/$id/index.json").apply { parentFile!!.mkdirs() }
+        kept.writeText("""{"v":1,"scanned":5,"covers":{},"files":[${file(1, "둘 다 있는 곡", 181_000)},${file(2, "서버에만 있는 곡", 210_000)},${file(3, "夜明けの歌", 230_000)}]}""")
+        NetMusic(app, app.getSharedPreferences("siren", 0), lib, scanIo = { it.run() }, reachIo = {}, clock = { 5 }).start()
+        kept.delete()
         // (the pages ask the app whether there is a server; its status says so)
         app.net.start(); Thread.sleep(300)
     }

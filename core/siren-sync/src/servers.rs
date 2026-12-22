@@ -15,7 +15,7 @@ const SMB_PORT: i32 = 445;
 
 /// Where a server is and which of its folders hold music ("" = all of it). [plain]: FTP without encryption, turned on by
 /// the user; [pin]: the fingerprint of the server's own certificate, once trusted.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Server {
     pub id: String,
     pub kind: String,
@@ -84,7 +84,7 @@ fn texts(l: &[String]) -> Value {
 }
 
 /// A folder as the user typed it: "/", "\" and spaces trimmed, "\" made "/".
-fn clean_path(p: &str) -> String {
+pub fn clean_path(p: &str) -> String {
     let parts: Vec<&str> = p
         .split(['\\', '/'])
         .map(trim)
