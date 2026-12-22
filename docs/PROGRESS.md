@@ -13,6 +13,13 @@
 - 테스트: `YtmFallbackTest.theOriginalWithItsReleasesNameIsTheSong`(받을 것과 거를 것 목록).
 - 바꾼 골든: `match/fallback-version.json` 3개("Song - Single Version", "Song (Original Mix)", "Song - Album Ver." → 다른 버전 아님).
 
+### 가운데에 시각이 하나 더 있는 가사 줄
+
+- `LyricsText.parse`: 줄 맨 앞에 이어진 시각만 그 줄이 불리는 때로 봄. 가운데·끝의 시각은 글자에서 지우고 줄은 온전히 둠. 단어 시각으로 쓰지는 않음(파일 하나가
+  단어별 가사로 잘못 순위에 오르지 않게). 단어별 LRC에서 첫 단어 시각 앞의 글자도 줄의 시각부터 불리는 첫 단어로 살림("v1:" 같은 가수 표시는 뺌).
+- 테스트: `lyrics/LrcMidTimeTest` 5개.
+- 바꾼 골든: `lyrics/lrc.json` 2개(위 두 경우), `lyrics/any.json` 1개("four": 모르는 JSON 모양을 LRC로 읽은 것. 전에도 지금도 쓸 수 없는 답이고, 같은 줄이 세 번 나오던 것이 한 줄이 됨).
+
 <END381>
 
 ## 음악 서버(NAS·PC 공유 폴더) NS0 + SMB (2026-12-22, 브랜치 `claude/project-thread-037n34`)
@@ -128,8 +135,8 @@
 - 적으면서 본 이상한 답(고치지 않음, 지금 답 그대로 적음):
   - `YtmFallback.otherVersion`: YouTube Music 제목에 "Single Version", "Original Mix", "Album Ver."가 붙으면 원곡인데도 다른 버전으로 보고 고르지 않음. (3.8.1에서 고침)
   - `UnifiedPlaylists.norm`: "①", "½", "Ⅳ"처럼 기호뿐인 제목은 빈 글자가 되어 같은 곡으로 짝지어지지 않음.
-  - LRC 한 줄 가운데 시각이 또 있으면("[00:10.00]one [00:12.00]two") 앞부분 "one"이 사라짐.
-  - 단어별 LRC에서 첫 단어 시각 앞의 글자가 사라짐.
+  - LRC 한 줄 가운데 시각이 또 있으면("[00:10.00]one [00:12.00]two") 앞부분 "one"이 사라짐. (3.8.1에서 고침)
+  - 단어별 LRC에서 첫 단어 시각 앞의 글자가 사라짐. (3.8.1에서 고침)
   - `SpotifyMapping.track`: Spotify가 곡 id를 null로 주면(PC의 내 파일을 재생할 때) `spotify:null`이라는 곡이 됨.
   - 휴대폰의 정규식은 한글·가나도 글자로 보므로 "노래cover", "노래speed up", "애니ver."처럼 붙여 쓴 말을 휴대폰에서는 못 알아봄(PC 테스트에서는 알아봄).
 
