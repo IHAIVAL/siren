@@ -82,6 +82,13 @@
     <string name="search_kind_album">앨범</string>
     <string name="search_kind_playlist">플레이리스트</string>
     <string name="search_clear">지우기</string>
+    <!-- search redesign S2 -->
+    <string name="search_top">상위 결과</string>
+    <string name="search_all_songs">노래 모두 보기</string>
+    <string name="search_all_videos">동영상 모두 보기</string>
+    <string name="search_source_failed">%1$s 결과를 불러오지 못했어요</string>
+    <string name="search_where">검색할 곳</string>
+    <string name="search_forget">최근 검색어에서 %1$s 지우기</string>
     <string name="search_suggestions">추천 검색어</string>
     <string name="search_rate_limited">Spotify가 잠시 기다려 달라고 했어요. %1$d초 뒤에 다시 검색해요.</string>
     <string name="browse_genres">장르 둘러보기</string>
@@ -299,7 +306,6 @@
     <string name="ytm_play_next">다음에 재생</string>
     <string name="ytm_next_added">이 곡 다음에 재생해요</string>
     <string name="ytm_next_cant">YouTube Music 곡은 YouTube Music이나 내 기기 곡이 재생 중일 때만 다음 곡으로 넣을 수 있어요</string>
-    <string name="ytm_search_failed">YouTube Music을 검색하지 못했어요.</string>
     <string name="set_ytm_account">YouTube Music 계정</string>
     <string name="ytm_account_note">Siren은 YouTube 로그인 쿠키만 이 휴대폰에 암호화해 보관해요. 곡은 Siren 자체 플레이어로 재생되고 백그라운드에서도 계속 나와요. 로그아웃해도 Spotify 로그인은 그대로예요.</string>
     <string name="ytm_library_signin">YouTube Music에 로그인하면 보관함이 보여요.</string>

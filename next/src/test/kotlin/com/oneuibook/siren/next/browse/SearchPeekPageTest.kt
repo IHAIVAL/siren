@@ -91,15 +91,14 @@ class SearchPeekPageTest {
             n!!.config[SemanticsActions.OnClick].action!!.invoke()
             settle()
         }
-        // the first row with [t] under the source label [head], down the page: on CI Google's suggestions answer for
-        // real, and a suggestion of the same name sits above the sources (a suggestion searches, it doesn't play)
-        fun tapUnder(head: String, t: String) {
-            val ns = nodes()
-            val from = ns.indexOfFirst { head in it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { x -> x.text } }
-            assertTrue("no \"$head\" on the page", from >= 0)
-            val hits = ns.drop(from + 1).filter { it.config.getOrNull(SemanticsActions.OnClick) != null && t in textsOf(it) }
-            val n = hits.first { h -> hits.none { it !== h && it in all(h) } }
-            n.config[SemanticsActions.OnClick].action!!.invoke()
+        fun card() = nodes().count { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_TOP_CARD }
+        fun says(n: SemanticsNode, what: String) = all(n).any { what in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }
+        // the row with [t] that wears [mark]'s source: on CI Google's suggestions answer for real, and a suggestion of the
+        // same name sits above the rows (a suggestion searches, it doesn't play)
+        fun tapOf(mark: String, t: String) {
+            val n = nodes().filter { it.config.getOrNull(SemanticsActions.OnClick) != null && t in textsOf(it) && says(it, mark) }.minByOrNull { all(it).size }
+            assertTrue("no \"$t\" of $mark on the page: ${texts()}", n != null)
+            n!!.config[SemanticsActions.OnClick].action!!.invoke()
             settle()
         }
         settle()
@@ -122,7 +121,7 @@ class SearchPeekPageTest {
         val song = f.ctx.getString(R.string.search_kind_song)
         assertTrue("what each row is: $t", artist in t && "$song · Vaundy" in t && "${f.ctx.getString(R.string.search_kind_album)} · Vaundy" in t)
         assertTrue("the artist named as typed comes first: $t", t.indexOf(artist) < t.indexOf("$song · Vaundy"))
-        assertFalse("the full results' section titles are not shown yet: $t", f.ctx.getString(R.string.songs) in t)
+        assertEquals("the card waits for Enter: $t", 0, card())
 
         // a song of the preview plays with its source, and the term goes to the recent searches
         tap("怪獣の花唄")
@@ -132,18 +131,18 @@ class SearchPeekPageTest {
         // Enter: the full results, from the preview's answer (Spotify not asked again)
         m.search.submit("Vaundy")
         settle()
-        assertTrue("the full results: ${texts()}", f.ctx.getString(R.string.songs) in texts() && "怪獣の花唄" in texts())
+        assertTrue("the full results: ${texts()}", card() == 1 && "怪獣の花唄" in texts())
         assertEquals("the preview's answer is used again", 1, searches().size)
 
-        // all: this device's songs at once, each source under its label
+        // all: this device's songs at once, each row with its source's mark
         m.search.pick(SearchScope.ALL)
         m.search.type("踊")
         step(); step()
-        assertTrue("this device's songs without a wait: ${texts()}", "踊り子" in texts() && f.ctx.getString(R.string.source_local) in texts())
+        assertTrue("this device's songs without a wait: ${texts()}", "踊り子" in texts() && nodes().any { "踊り子" in textsOf(it) && says(it, f.ctx.getString(R.string.source_local)) })
         assertFalse("not the songs that don't match", "Solo" in texts())
         settle()
-        assertFalse("a source that had no answer says nothing in the preview: ${texts()}", texts().any { it.startsWith(f.ctx.getString(R.string.load_failed)) })
-        tapUnder(f.ctx.getString(R.string.source_local), "踊り子")
+        assertFalse("a source that had no answer says nothing in the preview: ${texts()}", nodes().any { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_SEARCH_FAILED })
+        tapOf(f.ctx.getString(R.string.source_local), "踊り子")
         assertEquals("local:1", played.last())
     }
 }

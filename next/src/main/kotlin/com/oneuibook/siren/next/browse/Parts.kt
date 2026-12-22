@@ -437,13 +437,15 @@ fun TrackRow(
     it: BrowseItem, liked: Boolean, onClick: () -> Unit, number: Int = 0, onMore: (() -> Unit)? = null,
     /** A number before the picture (an on-device album in track order, old LocalListPage: 26dp wide, the row 8dp in). */
     lead: String? = null,
+    /** The search page: whose the song is ([RowLine]), its line in other words, and the top result's larger row. */
+    marks: List<Source> = emptyList(), line: String = it.subtitle, big: Boolean = false,
 ) {
     val look = LocalLook.current
     val menu = LocalItemMenu.current
     // (user 12-13 "공용플리 직접 곡추가": songs picked for a shared playlist; a song row, of any source, checks instead of playing)
     val pick = LocalSongPick.current
     val entry = if (pick != null) remember(it) { com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromItem(it) } else null
-    if (pick != null && entry != null) { PickRow(it, liked, pick, entry, number, lead); return }
+    if (pick != null && entry != null) { PickRow(it, liked, pick, entry, number, lead, marks, line); return }
     // (b106: a YouTube Music song's row has its menu too, wherever it is listed)
     val more = onMore ?: if ((it.isTrack || it.type == com.oneuibook.siren.next.local.LocalLibrary.TYPE_TRACK || ItemMenu.isYtmSong(it)) && menu != null) ({ menu(it) }) else null
     // (12-12 item 2, upstream Prism A1B8: the player's song wears four bars in place of its number, or over its picture,
@@ -462,16 +464,19 @@ fun TrackRow(
         if (number > 0) Box(Modifier.size(28.dp, 46.dp), contentAlignment = Alignment.Center) {
             if (active) PlayingBars(now!!.playing, look.accent, Modifier.size(28.dp, 46.dp))
             else BasicText("$number", style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = look.text2))
-        } else Box(Modifier.size(46.dp).alpha(faint), contentAlignment = Alignment.Center) {
-            Art(it.image, Modifier.size(46.dp), RoundedCornerShape(13.dp), px = 160)
-            if (active && lead == null) {
-                Box(Modifier.size(46.dp).background(Color(0x73000000), RoundedCornerShape(13.dp)))
-                PlayingBars(now!!.playing, Color.White, Modifier.size(46.dp))
+        } else {
+            val art = if (big) RowArt.BIG else RowArt.SIZE
+            Box(Modifier.size(art).alpha(faint), contentAlignment = Alignment.Center) {
+                Art(it.image, Modifier.size(art), RowArt.shape(big), px = 160)
+                if (active && lead == null) {
+                    Box(Modifier.size(art).background(Color(0x73000000), RowArt.shape(big)))
+                    PlayingBars(now!!.playing, Color.White, Modifier.size(art))
+                }
             }
         }
         Column(Modifier.weight(1f).padding(start = 15.dp, end = 6.dp).alpha(faint)) {
-            BasicText(it.title, style = Type.rowTitle.copy(color = if (active) look.accent else look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            BasicText(it.subtitle, Modifier.padding(top = 3.5.dp), style = Type.rowSub.copy(color = look.text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(it.title, style = RowArt.title(big).copy(color = if (active) look.accent else look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            RowLine(line, marks)
         }
         // (user 12-03 "좋아요 한 노래는 탐색창에서도 보이게": the plateau's ✓ in every song list)
         AheadMark(ahead, look.text2)
@@ -480,12 +485,32 @@ fun TrackRow(
     }
 }
 
+/** A row's picture and title: a list's, and the search page's top result's larger one. */
+internal object RowArt {
+    val SIZE = 46.dp
+    val BIG = 58.dp
+    fun shape(big: Boolean) = RoundedCornerShape(if (big) 15.dp else 13.dp)
+    fun title(big: Boolean) = if (big) Type.rowTitle.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold) else Type.rowTitle
+}
+
+/** A row's second line, led by the marks of the services it is found on (the search page, where rows of several stand together). */
+@Composable
+internal fun RowLine(text: String, marks: List<Source> = emptyList()) {
+    val style = Type.rowSub.copy(color = LocalLook.current.text2)
+    if (marks.isEmpty()) { BasicText(text, Modifier.padding(top = 3.5.dp), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis); return }
+    Row(Modifier.padding(top = 3.5.dp), verticalAlignment = Alignment.CenterVertically) {
+        SourceMarks(marks)
+        BasicText(text, Modifier.padding(start = 6.dp), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
 /**
  * [TrackRow] while songs are picked ([SongPick]): the same picture (or number), title and line, the liked ✓, then the
  * check box where the ⋯ was; a tap checks or unchecks, a song the playlist already has says so.
  */
 @Composable
-private fun PickRow(it: BrowseItem, liked: Boolean, pick: SongPick, e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry, number: Int, lead: String?) {
+private fun PickRow(it: BrowseItem, liked: Boolean, pick: SongPick, e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry, number: Int, lead: String?,
+                    marks: List<Source>, line: String) {
     val look = LocalLook.current
     val already = pick.inPlaylist(e.uri)
     val on = pick.has(e.uri)
@@ -500,7 +525,7 @@ private fun PickRow(it: BrowseItem, liked: Boolean, pick: SongPick, e: com.oneui
         } else Art(it.image, Modifier.size(46.dp), RoundedCornerShape(13.dp), px = 160)
         Column(Modifier.weight(1f).padding(start = 15.dp, end = 6.dp)) {
             BasicText(it.title, style = Type.rowTitle.copy(color = if (on) look.accent else look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            BasicText(it.subtitle, Modifier.padding(top = 3.5.dp), style = Type.rowSub.copy(color = look.text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            RowLine(line, marks)
         }
         if (liked) Icon(BIcon.CHECK, look.accent, Modifier.size(24.dp).semantics { contentDescription = "liked" }, size = 16f)
         PickBox(on, already)

@@ -512,8 +512,14 @@ object SpotifyOpenMap {
             JSONObject().put("id", id).put("name", d.optString("name")).put("uri", "spotify:audiobook:$id").put("type", "audiobook")
                 .put("authors", authors).put("images", images(d.optJSONObject("coverArt")))
         })
+        // (search redesign S2: what Spotify itself puts first, the search page's large card; the same answer had it all along)
+        s.optJSONObject("topResultsV2")?.optJSONArray("itemsV2")?.optJSONObject(0)?.optJSONObject("item")?.optJSONObject("data")
+            ?.optString("uri")?.takeIf { it.isNotEmpty() }?.let { out.put(TOP, it) }
         return out
     }
+
+    /** Not one of the Web API's names: a search answer's top result, its uri. */
+    const val TOP = "siren_top"
 
     // ------------------------------------------------------------------ the user's library (signed in)
 

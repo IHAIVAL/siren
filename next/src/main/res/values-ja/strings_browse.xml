@@ -82,6 +82,13 @@
     <string name="search_kind_album">アルバム</string>
     <string name="search_kind_playlist">プレイリスト</string>
     <string name="search_clear">消去</string>
+    <!-- search redesign S2 -->
+    <string name="search_top">上位の検索結果</string>
+    <string name="search_all_songs">曲をすべて表示</string>
+    <string name="search_all_videos">動画をすべて表示</string>
+    <string name="search_source_failed">%1$s の結果を読み込めませんでした</string>
+    <string name="search_where">検索する場所</string>
+    <string name="search_forget">最近の検索から %1$s を削除</string>
     <string name="search_suggestions">検索候補</string>
     <string name="search_rate_limited">Spotifyから少し待つよう求められました。%1$d秒後にもう一度検索します。</string>
     <string name="browse_genres">ジャンルを見る</string>
@@ -299,7 +306,6 @@
     <string name="ytm_play_next">次に再生</string>
     <string name="ytm_next_added">この曲の次に再生します</string>
     <string name="ytm_next_cant">YouTube Musicの曲は、YouTube Musicか端末の曲を再生しているときだけ次の曲に入れられます</string>
-    <string name="ytm_search_failed">YouTube Music を検索できませんでした。</string>
     <string name="set_ytm_account">YouTube Musicアカウント</string>
     <string name="ytm_account_note">SirenはYouTubeのログインCookieだけをこの端末に暗号化して保存します。曲はSiren自身のプレーヤーで再生され、バックグラウンドでも続きます。ログアウトしてもSpotifyのログインはそのままです。</string>
     <string name="ytm_library_signin">YouTube Musicにログインするとライブラリが表示されます。</string>

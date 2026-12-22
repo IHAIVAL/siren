@@ -8,14 +8,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -23,15 +17,12 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
-import com.oneuibook.siren.next.spotify.UrlHttp
-import com.oneuibook.siren.next.ytm.Ytm
 import com.oneuibook.siren.next.ytm.YtmHandoff
 import com.oneuibook.siren.next.ytm.YtmItem
 import com.oneuibook.siren.next.ytm.YtmSearch
 import com.oneuibook.siren.next.ytm.YtmStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -49,46 +40,13 @@ const val TAG_YTM_NOTE = "ytm_note"
 /** The line under a signed-out search that came without songs. */
 const val TAG_YTM_SIGN_IN = "ytm_sign_in"
 
-/**
- * YouTube Music's own kinds of a search (b106, user 12-13 "빗코드 검색결과도 참고": BitChord's All / Songs / Videos /
- * Albums / Artists; its way, one filtered search a kind). Shown where YouTube Music alone is searched.
- */
-enum class YtmTab(val label: Int, val params: String?) {
-    ALL(R.string.search_all, null),
-    SONGS(R.string.songs, com.oneuibook.siren.next.ytm.YtmCatalog.PARAMS_SONGS),
-    VIDEOS(R.string.ytm_videos, com.oneuibook.siren.next.ytm.YtmCatalog.PARAMS_VIDEOS),
-    ALBUMS(R.string.albums, com.oneuibook.siren.next.ytm.YtmCatalog.PARAMS_ALBUMS),
-    ARTISTS(R.string.artists, com.oneuibook.siren.next.ytm.YtmCatalog.PARAMS_ARTISTS),
-}
-
-const val TAG_YTM_TABS = "ytm_tabs"
 const val TAG_YTM_VIDEO = "ytm_video_row"
-
-/** The kind picked last: kept over the searches that follow. */
-internal val ytmTab = mutableStateOf(YtmTab.ALL)
-
-private sealed interface YtmLoad {
-    data object Loading : YtmLoad
-    /** [songs] and [videos] of the whole answer [all], or one kind's [list]. */
-    data class Ok(val songs: List<YtmItem> = emptyList(), val videos: List<YtmItem> = emptyList(), val all: YtmSearch = YtmSearch(),
-                  val list: List<YtmItem> = emptyList()) : YtmLoad
-    data object Failed : YtmLoad
-}
-
-private fun okOf(rows: List<YtmItem>, r: YtmSearch) = YtmLoad.Ok(ytmSongs(rows), ytmVideos(rows), r)
 
 /** A tapped row whose stream did not come: its song is looked for elsewhere, or why nothing played. */
 internal sealed interface YtmRowState {
     data object Finding : YtmRowState
     data class Missing(val why: YtmHandoff.Miss) : YtmRowState
 }
-
-/** The songs read from a search's albums' pages, by the search's words (not read twice for one term). */
-private val albumRows = SearchPeek.Memo<List<YtmItem>>()
-/** One kind's rows, by the kind and the search's words. */
-internal val kindRows = SearchPeek.Memo<List<YtmItem>>()
-/** Whether the kept answers were asked signed in: an account's search is another answer than a signed-out one. */
-@Volatile internal var keptSignedIn: Boolean? = null
 
 /** The songs to list: the top result when it is a song or video, then songs, then videos, each once. */
 internal fun ytmRows(r: YtmSearch): List<YtmItem> =
@@ -186,121 +144,6 @@ internal fun YtmTapNote(taps: YtmTaps, id: String) {
         YtmRowState.Finding -> Caption(ctx.getString(R.string.ytm_finding))
         is YtmRowState.Missing -> Caption(ctx.getString(missText(st.why)))
         null -> {}
-    }
-}
-
-/** [tabs]: with the kinds' picker above (YouTube Music searched alone). */
-@Composable
-internal fun YtmSearchResults(m: BrowseModel, a: BrowseActions, q: String, max: Int, tabs: Boolean = false) {
-    val ctx = LocalContext.current
-    val catalog = Ytm.catalog
-    var again by remember { mutableStateOf(0) }
-    val tab = if (tabs) ytmTab.value else YtmTab.ALL
-    var got by remember(q, tab) { mutableStateOf<YtmLoad>(YtmLoad.Loading) }
-    val signedIn = com.oneuibook.siren.next.ytm.YtmAuth.account.collectAsState().value != null
-    LaunchedEffect(q, again, signedIn, tab) {
-        if (keptSignedIn != signedIn) { if (keptSignedIn != null) { SearchPeek.ytm.clear(); albumRows.clear(); kindRows.clear() }; keptSignedIn = signedIn }
-        got = YtmLoad.Loading
-        got = withContext(Dispatchers.IO) {
-            try {
-                if (tab != YtmTab.ALL) {
-                    val k = tab.name + "\n" + q
-                    return@withContext YtmLoad.Ok(list = kindRows.get(k) ?: catalog.searchList(q, tab.params).also { kindRows.put(k, it) })
-                }
-                // (the live preview's answer for this term, when it has one: not asked twice, b83 round item 2)
-                // (R4: what the first of its two requests brings is drawn at once, the whole answer when it has come)
-                val here = kotlin.coroutines.coroutineContext
-                val r = SearchPeek.ytm.get(q) ?: catalog.search(q) { p -> if (here.isActive && ytmRows(p).isNotEmpty()) got = okOf(ytmRows(p), p) }.also { SearchPeek.ytm.put(q, it) }
-                // (2.8.2, user 12-13 "유튜브 뮤직 검색에 곡은 안나오고 앨범, 아티스트, 플리만 나옴": an answer without one
-                // song or video row still has the albums, and their pages their songs: those are listed)
-                val rows = ytmRows(r).ifEmpty { if (r.albums.isEmpty()) emptyList() else albumRows.get(q) ?: catalog.albumSongs(r, q).also { albumRows.put(q, it) } }
-                okOf(rows, r)
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e // the term changed or the page left: not a failed search, so no "search failed" line
-            } catch (e: Exception) {
-                YtmLoad.Failed
-            }
-        }
-    }
-    if (got is YtmLoad.Ok) LaunchedEffect(Unit) { SearchTrace.shown(com.oneuibook.siren.next.state.Source.YTM) }
-    val menu = LocalItemMenu.current
-    val taps = remember(q) { YtmTaps(m, a) }
-
-    @Composable
-    fun Songs(list: List<YtmItem>) = list.forEachIndexed { i, s ->
-        val row = ytmRow(s)
-        TrackRow(row, false, { taps.play(list, i) }, onMore = menu?.let { f -> { f(row) } })
-        YtmTapNote(taps, s.id)
-    }
-
-    @Composable
-    fun Videos(list: List<YtmItem>) = list.forEachIndexed { i, s ->
-        val row = ytmRow(s)
-        YtmVideoRow(row, ytmVideoLine(s.subtitle, s.artist), ytmLength(s), { taps.play(list, i) }, menu?.let { f -> { f(row) } })
-        YtmTapNote(taps, s.id)
-    }
-
-    Column {
-        if (tabs) {
-            val all = YtmTab.entries.toList()
-            SegmentedPicker(all.map { ctx.getString(it.label) }, all.indexOf(tab),
-                Modifier.testTag(TAG_YTM_TABS).padding(start = PAGE_MARGIN.dp, end = PAGE_MARGIN.dp, top = 6.dp, bottom = 4.dp).fillMaxWidth()) { ytmTab.value = all[it] }
-        }
-        when (val g = got) {
-            YtmLoad.Loading -> Skeleton.TrackRows(8)
-            YtmLoad.Failed -> Box(Modifier.pressable(Press.ROW, { again++ })) {
-                Caption(ctx.getString(R.string.ytm_search_failed) + " · " + ctx.getString(R.string.retry))
-            }
-            is YtmLoad.Ok -> when (tab) {
-                YtmTab.ALL -> {
-                    if (g.songs.isEmpty() && g.videos.isEmpty() && g.all.artists.isEmpty() && g.all.albums.isEmpty() && g.all.playlists.isEmpty()) { Caption(ctx.getString(R.string.no_results)); return@Column }
-                    // (b106, user 12-13 with a signed-in phone's page: "검색하면 나오는구만", the songs still not seen. They were
-                    // there, 20 of them, under the three rails and off a phone's first screen. Songs first, as Spotify's
-                    // results are; then the videos, by themselves; the rails after them)
-                    if (g.songs.isNotEmpty() || g.videos.isNotEmpty()) Box(Modifier.testTag(TAG_YTM_NOTE)) { Caption(ctx.getString(R.string.ytm_search_note)) }
-                    // (with the kinds' picker a kind's whole list is one tap away: the first few of each here)
-                    val nSongs = minOf(max, if (tabs) 8 else 30)
-                    if (g.songs.isNotEmpty()) {
-                        SectionTitle(ctx.getString(R.string.songs))
-                        Songs(g.songs.take(nSongs))
-                        if (tabs && g.songs.size > nSongs) ShowAll(ctx.getString(R.string.show_all)) { ytmTab.value = YtmTab.SONGS }
-                    }
-                    val nVideos = minOf(max, if (tabs) 5 else 3)
-                    // (songs picked for a shared playlist: the term's videos are listed whole under the results, [PickVideos])
-                    if (g.videos.isNotEmpty() && LocalSongPick.current == null) {
-                        SectionTitle(ctx.getString(R.string.ytm_videos))
-                        Videos(g.videos.take(nVideos))
-                        if (tabs && g.videos.size > nVideos) ShowAll(ctx.getString(R.string.show_all)) { ytmTab.value = YtmTab.VIDEOS }
-                    }
-                    // (an answer without one song, signed out: on the user's phone YouTube Music gave a signed-out search
-                    // no song row at all and a signed-in one twenty, self test 12-13 15:50)
-                    if (g.songs.isEmpty() && g.videos.isEmpty() && !signedIn) Box(Modifier.testTag(TAG_YTM_SIGN_IN)) { Caption(ctx.getString(R.string.ytm_search_sign_in)) }
-                    // (YTM pages: the term's artists, albums and playlists open their YouTube Music pages, as Spotify's do)
-                    ResultRail(ctx.getString(R.string.artists), g.all.artists.map { YtmPages.related(it) }, m, a)
-                    ResultRail(ctx.getString(R.string.albums), g.all.albums.map { YtmPages.release(it, false).copy(subtitle = it.subtitle) }, m, a)
-                    ResultRail(ctx.getString(R.string.playlists), g.all.playlists.map { Ytm.item(it) }, m, a)
-                }
-                else -> {
-                    val list = g.list.filter { x -> when (tab) {
-                        YtmTab.ALBUMS -> x.kind == com.oneuibook.siren.next.ytm.YtmKind.ALBUM
-                        YtmTab.ARTISTS -> x.kind == com.oneuibook.siren.next.ytm.YtmKind.ARTIST
-                        else -> x.playable
-                    } }
-                    if (list.isEmpty()) {
-                        Caption(ctx.getString(R.string.no_results))
-                        if (!signedIn && (tab == YtmTab.SONGS || tab == YtmTab.VIDEOS)) Box(Modifier.testTag(TAG_YTM_SIGN_IN)) { Caption(ctx.getString(R.string.ytm_search_sign_in)) }
-                        return@Column
-                    }
-                    when (tab) {
-                        YtmTab.SONGS -> Songs(list.take(30))
-                        // (the Videos filter's rows are videos whatever their type says; the artist's own first)
-                        YtmTab.VIDEOS -> Videos((list.filter { it.official } + list.filterNot { it.official }).take(30))
-                        YtmTab.ALBUMS -> list.take(30).forEach { x -> val it = YtmPages.release(x, false).copy(subtitle = x.subtitle); EntityRow(it, round = false) { m.openItem(it, a) } }
-                        else -> list.take(30).forEach { x -> val it = YtmPages.related(x); EntityRow(it, round = true) { m.openItem(it, a) } }
-                    }
-                }
-            }
-        }
     }
 }
 

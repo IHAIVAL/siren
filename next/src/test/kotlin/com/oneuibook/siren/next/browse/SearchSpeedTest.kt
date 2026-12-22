@@ -99,7 +99,8 @@ class SearchSpeedTest {
         settle()
         assertTrue("song rows in each frame after the letter: $seen", seen.all { it > 0 })
         assertTrue("then the new letters' preview: ${songRows()}", songRows() in 1..4)
-        assertTrue("under the typed term: ${texts()}", "Vaundy s" in texts())
+        // (S2: the typed term is in the field, not on the page again once there are suggestions; what the page shows is its answer)
+        assertEquals("the page's answer is the typed term's", "Vaundy s", m.search.answers.of(Source.SPOTIFY).value?.found?.q)
         assertEquals("one search for the new term", asked + 1, searches().size)
 
         // the field emptied: the empty page again, at once
