@@ -69,6 +69,9 @@ internal fun NetSettings(m: BrowseModel) {
     Group(null) { GroupRow(stringResource(R.string.net_add), BIcon.PLUS, onClick = { m.open(Route.Settings(EDIT + NEW)) }) }
     Caption(stringResource(R.string.net_note))
     if (servers.isNotEmpty()) {
+        // (with another Siren of the user's paired: the list is kept the same on both)
+        val app = LocalContext.current.applicationContext as? com.oneuibook.siren.next.SirenApp
+        if (app != null && remember { runCatching { app.link.on && app.link.code() != null }.getOrDefault(false) }) Caption(stringResource(R.string.net_shared_note))
         Group(null) {
             var mobile by remember { mutableStateOf(net.mobile) }
             Toggle(BIcon.WAVE, stringResource(R.string.net_mobile), mobile) { mobile = it; net.mobile = it }
@@ -325,6 +328,7 @@ private fun errorText(kind: String?): String = stringResource(when (kind) {
     NetError.CERT_CHANGED -> R.string.net_err_cert_changed
     NetError.NO_TLS -> R.string.net_err_no_tls
     NetError.NO_DAV -> R.string.net_err_no_dav
+    NetError.NO_PASSWORD -> R.string.net_err_no_password
     else -> R.string.net_err_other
 })
 

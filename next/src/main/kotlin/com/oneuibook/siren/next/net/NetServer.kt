@@ -152,11 +152,27 @@ class NetSources(private val prefs: SharedPreferences) {
         if (password != null && !SecureVault.put(prefs, passwordKey(s.id), password)) return false
         val l = list().filter { it.id != s.id } + s
         prefs.edit().putString(PREF, JSONArray(l.map { it.toJson() }).toString()).apply()
+        if (password != null) needPassword(s.id, false)
         return true
     }
 
+    /** Whether [id]'s password was never typed on this device (the server came from another of the user's Sirens). */
+    fun needsPassword(id: String): Boolean = id in prefs.getStringSet(NEED, emptySet()).orEmpty()
+
+    fun needPassword(id: String, need: Boolean) {
+        val now = prefs.getStringSet(NEED, emptySet()).orEmpty()
+        if (need != id in now) prefs.edit().putStringSet(NEED, if (need) now + id else now - id).apply()
+    }
+
+    /** When each server was last changed, on whichever device; one taken away as a negative time (the user's Sirens keep the same list). */
+    fun stamps(): Map<String, Long> = runCatching { JSONObject(prefs.getString(STAMPS, "{}")!!) }.getOrNull()
+        ?.let { o -> o.keys().asSequence().associateWith { o.optLong(it) } } ?: emptyMap()
+
+    fun stamp(id: String, at: Long) { prefs.edit().putString(STAMPS, JSONObject(stamps() + (id to at)).toString()).apply() }
+
     fun remove(id: String) {
         SecureVault.remove(prefs, passwordKey(id))
+        needPassword(id, false)
         prefs.edit().putString(PREF, JSONArray(list().filter { it.id != id }.map { it.toJson() }).toString()).apply()
     }
 
@@ -164,6 +180,9 @@ class NetSources(private val prefs: SharedPreferences) {
 
     companion object {
         const val PREF = "net_servers"
+        const val STAMPS = "net_servers_at"
+        // (its name has no "password": the settings backup would leave it out)
+        const val NEED = "net_servers_unsigned"
         fun passwordKey(id: String) = "net_password_$id"
     }
 }

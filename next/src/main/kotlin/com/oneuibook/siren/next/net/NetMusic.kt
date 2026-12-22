@@ -101,9 +101,33 @@ class NetMusic(
     }
 
     /** Adds or changes [s] ([password] null: kept); its songs are scanned again from the start when its place changed. */
-    fun save(s: NetServer, password: String?): Boolean {
+    fun save(s: NetServer, password: String?): Boolean = put(s, password).also { if (it) told(s.id, clock()) }
+
+    /** A server was added, changed or taken away here ([told] to the user's other Sirens). */
+    @Volatile var changed: ((String) -> Unit)? = null
+    private fun told(id: String, at: Long) { sources.stamp(id, at); changed?.invoke(id) }
+
+    /** The servers as the user's other Sirens keep them too ([com.oneuibook.siren.next.link.NetDocs]). */
+    val shared = object : com.oneuibook.siren.next.link.NetDocs.Here {
+        override fun servers() = sources.list()
+        override fun changedAt(id: String) = Math.abs(sources.stamps()[id] ?: 0L)
+        override fun gone() = sources.stamps().filterValues { it < 0 }.keys
+        override fun put(s: NetServer, at: Long) {
+            val mine = sources.get(s.id)
+            val same = mine != null && mine.samePlace(s) && mine.port == s.port
+            // (its password was never typed here: not tried without one, or the server may lock the account)
+            if (s.user.isNotEmpty() && !same) sources.needPassword(s.id, true)
+            // (a password goes only to the place it was typed for)
+            if (this@NetMusic.put(if (same) s.copy(pin = mine!!.pin) else s, if (same) null else "", typed = false)) sources.stamp(s.id, at)
+        }
+        override fun drop(id: String, at: Long) { if (sources.get(id) != null) take(id); sources.stamp(id, -at) }
+    }
+
+    private fun put(s: NetServer, password: String?, typed: Boolean = true): Boolean {
         val before = sources.get(s.id)
+        val need = !typed && sources.needsPassword(s.id)
         if (!sources.save(s, password)) return false
+        if (need) sources.needPassword(s.id, true)
         if (before == null || password != null || before.copy(name = s.name, folders = s.folders) != s) closeFs(s.id)
         if (before != null && !before.samePlace(s)) {
             // (another server: what was found on the old one is not it)
@@ -118,7 +142,9 @@ class NetMusic(
     }
 
     /** Takes [id] away with its scan, its pictures and its password. */
-    fun remove(id: String) {
+    fun remove(id: String) { take(id); told(id, -clock()) }
+
+    private fun take(id: String) {
         bump(id)
         sources.remove(id)
         closeFs(id)
@@ -169,6 +195,7 @@ class NetMusic(
         val s = sources.get(id)
         if (s == null || (generation[id] ?: 0) != gen) { setStatus(id) { it.copy(scanning = false) }; return }
         val stop = { (generation[id] ?: 0) != gen }
+        if (sources.needsPassword(id)) { setStatus(id) { it.copy(scanning = false, error = NetError.NO_PASSWORD) }; return }
         try {
             val fs = fs(s)
             val sc = NetScanner(fs, s.folders, { e -> tags(fs, e) }, clock)
@@ -248,6 +275,9 @@ class NetMusic(
         return indexes[id]?.byKey?.get(key)?.let { cache.has(net, it) } ?: false
     }
 
+    /** Whether servers are asked at all on the network there is now. */
+    fun reachable(): Boolean = atHome || mobile
+
     /** Android 17 (targetSdk 37): a server on the home network is behind the permission Siren 링크 uses too. */
     fun permitted(): Boolean = android.os.Build.VERSION.SDK_INT < 37 ||
         app.checkSelfPermission(PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -320,6 +350,12 @@ class NetMusic(
             // (one that is only here goes from the lists with its file)
             scanIo.execute { publish() }
         }
+    }
+
+    /** Each server tried out for the self-test. Not the main thread. */
+    fun selfTest(): List<NetCheck.Result> = sources.list().map { s ->
+        if (sources.needsPassword(s.id)) NetCheck.Result(false, NetError.NO_PASSWORD, s.kind)
+        else NetCheck.run(s, { connect(s, sources.password(s.id)) }, indexes[s.id]?.files?.maxByOrNull { it.size })
     }
 
     /** Every song kept on the phone may go. */

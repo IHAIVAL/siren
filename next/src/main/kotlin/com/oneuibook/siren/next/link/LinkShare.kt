@@ -25,6 +25,7 @@ class LinkShare(private val app: SirenApp) {
 
     private lateinit var playlists: PlaylistDocs
     private lateinit var lyrics: LyricDocs
+    private lateinit var servers: NetDocs
     private lateinit var sync: LinkSync
     var installed = false
         private set
@@ -34,11 +35,15 @@ class LinkShare(private val app: SirenApp) {
         val pl = app.playlists
         pl.device = { app.link.myId }
         playlists = PlaylistDocs(pl, { app.link.myId }, findHere = { e -> findHere(e) },
+            hasNet = { id -> app.net.sources.get(id.removePrefix("net.").substringBefore('.')) != null },
             spotifyOf = { id -> app.sync.spotifyCopyOf(id) }, adoptSpotify = { id, s -> app.sync.adoptCopy(id, s) })
         lyrics = LyricDocs(app.lyricPins, app.lyricOffsets, File(app.filesDir, LYRIC_STAMPS), { app.main.post(it) }, shown = { id ->
             app.main.post { app.store.value.track?.takeIf { it.id == id }?.let { app.lyrics.again(it) } }
         })
-        sync = LinkSync(listOf(playlists, lyrics)) { to, kind, body -> app.main.post { app.link.sendSync(to, kind, body) } }
+        // (first: a server is known before the playlists with its songs)
+        servers = NetDocs(app.net.shared)
+        app.net.changed = { id -> servers.changed(id); soon() }
+        sync = LinkSync(listOf(servers, playlists, lyrics)) { to, kind, body -> app.main.post { app.link.sendSync(to, kind, body) } }
         pl.changed = { id -> playlists.changed(id); soon() }
         app.lyricPins.changed = { k -> exec.execute { lyrics.pinChanged(k) }; soon() }
         app.lyricOffsets.changed = { id -> exec.execute { lyrics.offsetChanged(id) }; soon() }

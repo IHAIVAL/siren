@@ -251,4 +251,45 @@ class NetMusicTest {
         net.save(server.copy(host = "other"), null)
         assertFalse(net.keep.has(key))
     }
+
+    /** Q8: a server from another of the user's devices: known at once, asked only once its password was typed here; a password never follows the server to another place. */
+    @Test fun aServerFromAnotherDevice() {
+        val told = ArrayList<String>(); net.changed = { told += it }
+        var asked = 0
+        lib.load()
+        val mine = server.copy(user = "me")
+        net.shared.put(mine, 77)
+        assertEquals(77L, net.shared.changedAt(server.id))
+        assertEquals(0, lib.songs.count { it.net != null })
+        assertEquals(NetError.NO_PASSWORD, net.status.value.getValue(server.id).error)
+        assertFalse(net.selfTest().single().ok)
+        net.scan(server.id)
+        assertEquals("still not asked", 0, fs.reads + asked)
+        assertTrue("came from there: not told back", told.isEmpty())
+        net.save(mine, "pw")
+        assertEquals(2, lib.songs.count { it.net != null })
+        assertEquals(listOf(server.id), told); assertEquals(50_000_000L, net.shared.changedAt(server.id))
+        // (renamed there: the password and the trusted certificate stay)
+        net.save(mine.copy(pin = "ab"), null)
+        net.shared.put(mine.copy(name = "Desk"), 60_000_000)
+        assertEquals("pw", net.sources.password(server.id)); assertEquals("ab", net.sources.get(server.id)!!.pin)
+        assertEquals(2, lib.songs.count { it.net != null })
+        net.shared.put(mine.copy(host = "elsewhere"), 60_000_001)
+        assertNull(net.sources.password(server.id)); assertEquals("", net.sources.get(server.id)!!.pin)
+        assertEquals(NetError.NO_PASSWORD, net.status.value.getValue(server.id).error)
+        net.shared.drop(server.id, 60_000_002)
+        assertTrue(net.sources.list().isEmpty()); assertEquals(setOf(server.id), net.shared.gone())
+        net.save(server, "pw"); net.remove(server.id)
+        assertEquals(listOf(server.id), net.shared.gone().toList()); assertEquals(50_000_000L, net.shared.changedAt(server.id))
+    }
+
+    /** The self-test's line says how the server does and nothing of where or whose it is. */
+    @Test fun theSelfTestTriesEachServer() {
+        lib.load(); net.save(server.copy(user = "someone"), "pw")
+        val r = net.selfTest().single()
+        assertTrue(r.detail, r.ok && "Mbit/s" in r.summary && "a jump in it" in r.detail)
+        for (x in listOf("someone", server.host, "pw\n", "Music", "One")) assertFalse(r.detail, x in r.detail)
+        fs.down = true
+        assertEquals(NetError.UNREACHABLE, net.selfTest().single().summary)
+    }
 }

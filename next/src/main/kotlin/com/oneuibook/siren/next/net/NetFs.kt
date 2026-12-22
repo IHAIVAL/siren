@@ -49,6 +49,8 @@ class NetError(val kind: String, message: String, cause: Throwable? = null, val 
         const val NO_TLS = "no_tls"
         /** Something answers, but it is no WebDAV server (or that address of it is none). */
         const val NO_DAV = "no_dav"
+        /** The server came from another of the user's devices, its password was never typed on this one. */
+        const val NO_PASSWORD = "no_password"
         const val OTHER = "other"
     }
 }

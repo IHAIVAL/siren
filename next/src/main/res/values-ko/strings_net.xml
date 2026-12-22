@@ -42,4 +42,7 @@
     <string name="net_show_phone">이 기기</string>
     <string name="net_show_net">네트워크</string>
     <string name="net_add_folder">네트워크 폴더 추가</string>
+    <string name="net_lyrics">가사 파일 (.lrc)</string>
+    <string name="net_err_no_password">이 기기에서 비밀번호를 한 번 입력하세요</string>
+    <string name="net_shared_note">Siren 링크로 연결한 다른 기기와 이 목록이 같아집니다. 서버를 지워도 같이 지워집니다. 비밀번호는 보내지 않으니 기기마다 한 번씩 입력하세요.</string>
 </resources>

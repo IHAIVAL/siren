@@ -160,6 +160,7 @@ object SelfTest {
         phase = "playback"; notifyUi()
         playback(app)
         link(app)
+        musicServers(app)
         inAppPlayer(app)
         phase = "spotify"; notifyUi()
         spotify(app)
@@ -628,6 +629,27 @@ object SelfTest {
             !l.permitted() -> "local network permission not given"
             else -> "found " + peers.size + (if (l.remote.on) ", remote" else "")
         }, sb.toString())
+    }
+
+    /**
+     * The user's music servers (docs/NETWORK_SOURCES_PLAN.md 8): each signed in to, a folder listed, a song read and
+     * jumped in. Never an address, a name or an account; the mobile data rule is kept.
+     */
+    private fun musicServers(app: SirenApp) {
+        val net = runCatching { app.net }.getOrNull() ?: return
+        val l = net.sources.list()
+        if (l.isEmpty()) return
+        for (s in l) if ('.' in s.host || ':' in s.host) privates.add(s.host)
+        val k = net.keep.state.value
+        val head = "local network permission: " + net.permitted() + ", kept on the phone: " + k.saved + " of " + k.wanted + (k.stuck?.let { " (waits: $it)" } ?: "")
+        if (!net.reachable()) { add("playback", "music servers").done("INFO", "away: " + l.size + " servers not tried", head); return }
+        val it = add("playback", "music servers")
+        val r = net.selfTest()
+        val st = net.status.value
+        it.done(if (r.all { x -> x.ok }) "PASS" else "WARN", r.joinToString("; ") { x -> x.summary }, head + "\n" + r.withIndex().joinToString("\n") { (i, x) ->
+            val n = st[l[i].id]
+            "server " + (i + 1) + ": " + x.detail + "\nscan: " + (n?.found ?: 0) + " songs, tags of " + (n?.tagged ?: 0) + ", last failure: " + (n?.error ?: "none")
+        })
     }
 
     /**
