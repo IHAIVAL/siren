@@ -127,7 +127,8 @@ fun PageFrame(
 ) {
     androidx.compose.runtime.SideEffect { Composed.pages++ }
     val look = LocalLook.current
-    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val head = LocalPageHead.current
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + head.room
     val dens = LocalDensity.current
     val root = onBack == null
     // big title out of view: the bar's small title shows (tab pages only; sub pages always show it)
@@ -229,13 +230,18 @@ fun PageFrame(
                 BasicText(title, style = Type.barTitle.copy(color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             // (at the page's right end; on the split's way open it goes with the player to where the narrower page has it)
-            if (avatar != null) Box(Modifier.graphicsLayer {
+            if (avatar != null && head.avatar) Box(Modifier.graphicsLayer {
                 translationX = move?.let { it.at(pageW / density, 0f, it.toW * density - pageW) } ?: 0f
             }.testTag(TAG_AVATAR).padding(end = 16.dp)) { avatar() }
         }
         if (onRefresh != null) PullBadge(pull, top)
     }
 }
+
+/** What a window keeps over its pages (the PC's row with the places and the search field): its height, and whether the account button is still the page's. */
+class PageHead(val room: Dp = 0.dp, val avatar: Boolean = true)
+
+val LocalPageHead = staticCompositionLocalOf { PageHead() }
 
 internal const val TAG_AVATAR = "page_avatar"
 
