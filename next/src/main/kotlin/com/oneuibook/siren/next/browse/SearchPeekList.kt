@@ -38,6 +38,7 @@ import com.oneuibook.siren.next.ytm.YtmSearch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
 /*
@@ -153,7 +154,7 @@ internal fun PeekLoads(m: BrowseModel, s: SearchState, peeks: SearchPeeks, secti
             Source.LOCAL -> LocalLoad(m, q, peeks.local)
             // (the search Enter sends, [SearchState.PATH], so its kept answer serves that search too; not while Spotify
             // asks to wait)
-            Source.SPOTIFY -> PeekLoad(q, m.loggedIn(), peeks.spotify) { t ->
+            Source.SPOTIFY -> PeekLoad(q, m.loggedIn(), peeks.spotify) { t, _ ->
                 if (m.spotify.browseWaitMs() > 0) return@PeekLoad null
                 val o = m.spotify.get(SearchState.PATH + SpotifyBrowse.enc(t))
                 fun sub(k: String) = Items.of(o.optJSONObject(k)?.optJSONArray("items"))
@@ -162,7 +163,7 @@ internal fun PeekLoads(m: BrowseModel, s: SearchState, peeks: SearchPeeks, secti
             // (signed out, the chip's own search; kept in [SearchPeek.ytm])
             Source.YTM -> {
                 val catalog = remember { YtmCatalog(UrlHttp) }
-                PeekLoad(q, true, peeks.ytm) { t -> SearchPeek.ytm.get(t) ?: catalog.search(t).also { SearchPeek.ytm.put(t, it) } }
+                PeekLoad(q, true, peeks.ytm) { t, first -> SearchPeek.ytm.get(t) ?: catalog.search(t, first).also { SearchPeek.ytm.put(t, it) } }
             }
         }
     }
@@ -171,14 +172,15 @@ internal fun PeekLoads(m: BrowseModel, s: SearchState, peeks: SearchPeeks, secti
 /**
  * A source's answer for the typed term: asked [SearchPeek.WAIT_MS] after the last key, once [SearchPeek.asks] and
  * [ready]; a newer term cancels the wait (and drops a late answer). The last answer stays until the next comes; a failed
- * one shows nothing (the search sent with Enter says why). [load] runs off the main thread.
+ * one shows nothing (the search sent with Enter says why). [load] runs off the main thread; what
+ * it hands to `first` is shown until its whole answer is there.
  */
 @Composable
-private fun <T> PeekLoad(q: String, ready: Boolean, to: MutableState<Peeked<T>?>, load: (String) -> T?) {
+private fun <T> PeekLoad(q: String, ready: Boolean, to: MutableState<Peeked<T>?>, load: (String, first: (T) -> Unit) -> T?) {
     LaunchedEffect(to, q, ready) {
         if (!ready || !SearchPeek.asks(q)) { if (!ready || to.value != null) to.value = Peeked(q, null); return@LaunchedEffect }
         delay(SearchPeek.WAIT_MS)
-        to.value = Peeked(q, try { withContext(Dispatchers.IO) { load(q) } } catch (e: CancellationException) { throw e } catch (e: Exception) { null })
+        to.value = Peeked(q, try { withContext(Dispatchers.IO) { load(q) { if (isActive) to.value = Peeked(q, it) } } } catch (e: CancellationException) { throw e } catch (e: Exception) { null })
     }
 }
 

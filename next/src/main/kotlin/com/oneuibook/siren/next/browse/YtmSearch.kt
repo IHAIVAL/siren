@@ -31,6 +31,7 @@ import com.oneuibook.siren.next.ytm.YtmSearch
 import com.oneuibook.siren.next.ytm.YtmStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -73,6 +74,8 @@ private sealed interface YtmLoad {
                   val list: List<YtmItem> = emptyList()) : YtmLoad
     data object Failed : YtmLoad
 }
+
+private fun okOf(rows: List<YtmItem>, r: YtmSearch) = YtmLoad.Ok(ytmSongs(rows), ytmVideos(rows), r)
 
 /** A tapped row whose stream did not come: its song is looked for elsewhere, or why nothing played. */
 internal sealed interface YtmRowState {
@@ -205,11 +208,13 @@ internal fun YtmSearchResults(m: BrowseModel, a: BrowseActions, q: String, max: 
                     return@withContext YtmLoad.Ok(list = kindRows.get(k) ?: catalog.searchList(q, tab.params).also { kindRows.put(k, it) })
                 }
                 // (the live preview's answer for this term, when it has one: not asked twice, b83 round item 2)
-                val r = SearchPeek.ytm.get(q) ?: catalog.search(q).also { SearchPeek.ytm.put(q, it) }
+                // (R4: what the first of its two requests brings is drawn at once, the whole answer when it has come)
+                val here = kotlin.coroutines.coroutineContext
+                val r = SearchPeek.ytm.get(q) ?: catalog.search(q) { p -> if (here.isActive && ytmRows(p).isNotEmpty()) got = okOf(ytmRows(p), p) }.also { SearchPeek.ytm.put(q, it) }
                 // (2.8.2, user 12-13 "유튜브 뮤직 검색에 곡은 안나오고 앨범, 아티스트, 플리만 나옴": an answer without one
                 // song or video row still has the albums, and their pages their songs: those are listed)
                 val rows = ytmRows(r).ifEmpty { if (r.albums.isEmpty()) emptyList() else albumRows.get(q) ?: catalog.albumSongs(r, q).also { albumRows.put(q, it) } }
-                YtmLoad.Ok(ytmSongs(rows), ytmVideos(rows), r)
+                okOf(rows, r)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e // the term changed or the page left: not a failed search, so no "search failed" line
             } catch (e: Exception) {
