@@ -57,7 +57,7 @@ object CanvasFit {
     /**
      * b68 item 1 B2' (user "커버는 자르지 않고 메인은 … 이쁘게"): which windows show a banded clip's picture alone — the
      * main screens (the unfolded inner screen whole or split, a tablet, a tall inner screen upright). The cover screen and
-     * a phone, upright or on its side, keep the whole file, bands and all.
+     * a phone keep the whole file, bands and all, but for the bar-shaped ones ([toTitleLine], 3.8.2).
      */
     fun cropsBands(kind: WindowKind): Boolean = when (kind) {
         WindowKind.UPRIGHT_SINGLE, WindowKind.WIDE_SINGLE, WindowKind.WIDE_SIDE, WindowKind.FOLD_SPLIT, WindowKind.TABLET_SPLIT -> true
@@ -87,6 +87,21 @@ object CanvasFit {
      * cost: 25 % of a 9:16 clip, 38 % of a 9:19.5 one (a 3:4 one stands at [box]'s own 690, 5 %, as before).
      */
     fun fullWidth(stage: Box, plate: Box): Float = maxOf(plate.w, minOf(stage.w, stage.h * FULL_SHAPE))
+
+    /**
+     * 3.8.2 (user 12-22 16:41 KST on HERO, 폴드 울트라 cover screen: "바형에서도 3:4로 하기보다던 구분선에 제목 위까진 븥여야할듯";
+     * replaces 12-07's "커버는 자르지 않고" there): the windows where a banded clip's picture alone fills the space from the
+     * top of the screen down to the line above the title ([ClipPlace.toTitle]): a bar phone and the 폴드 울트라 cover screen.
+     */
+    fun toTitleLine(kind: WindowKind): Boolean = kind == WindowKind.PHONE
+
+    /**
+     * 3.8.2: the most of its width a banded picture may lose each side there. HERO loses 11.4 % on the 폴드 울트라 cover
+     * screen (13.7 % with the plateau's face on), a square one 18.4 % (20.2 %): up to a square it always reaches the line.
+     * A wider one could not without losing a third a side: it keeps to [SPLIT_ZOOM].
+     */
+    fun titleCut(ar: Float): Float = if (ar <= 1.05f) TITLE_CUT else SPLIT_ZOOM
+    const val TITLE_CUT = 0.21f
 
     /** [SPLIT_ZOOM] on the windows with a split pane (its split end only, [ClipPlace.Rest.split]), else 0. */
     fun splitZoom(kind: WindowKind): Float =
@@ -335,10 +350,13 @@ object ClipPlace {
               /** 3.6.1: a user's own tall cover photo, no clip: placed from the cover's top ([stillCol]). */
               still: Boolean = false,
               /** 3.7.2: [CanvasFit.plateFloor] of the window, used at its full window ends. */
-              plateWide: Boolean = false): CanvasFit.Placed =
+              plateWide: Boolean = false,
+              /** 3.8.2: [CanvasFit.toTitleLine] of the window. */
+              toTitle: Boolean = false): CanvasFit.Placed =
         mix(rests.map { r ->
             // (3.7.2: an ordinary clip's foot on a divider line where one fits; banded files and still photos as before)
             if (!still && cutTop <= 0 && cutBottom <= 0) CanvasFit.toLines(r.col, w, h, r.lines)?.let { return@map it to r.weight }
+            if (!still && toTitle) toTitle(r, w, h, cutTop, cutBottom, pos)?.let { return@map it to r.weight }
             if (!still && crops && !r.split) nearlyFull(r, w, h, cutTop, cutBottom, plateWide)?.let { return@map it to r.weight }
             // (on one column of two the cover stands in the column's middle, not under the status bar: the photo stands
             // with its middle on the cover's, inside the column; elsewhere from the cover's top)
@@ -359,6 +377,36 @@ object ClipPlace {
         val ph = h - cutTop - cutBottom
         if (cutTop <= 0 || cutBottom <= 0 || ph <= 0 || w <= 0 || r.lines.isEmpty()) return null
         if (r.col.t + r.col.w * ph / w <= r.lines.max()) return null
+        return ownShape(r, w, h, cutTop, cutBottom, plateWide)
+    }
+
+    /**
+     * 3.8.2 ([CanvasFit.toTitleLine]): a banded clip's picture from the top of its column down to the plateau's top, the
+     * line above the title, as wide as that takes, its sides cut by at most [CanvasFit.titleCut] each. Short of the line
+     * then (a wide one), it stands at [pos] of the space above it. One that already reaches further at the column's own
+     * width (a short phone) is an ordinary clip of its own shape. Null: no bands, or no plateau in the column.
+     */
+    fun toTitle(r: Rest, w: Int, h: Int, cutTop: Int, cutBottom: Int, pos: Float): CanvasFit.Placed? {
+        val ph = h - cutTop - cutBottom
+        if (cutTop <= 0 || cutBottom <= 0 || ph <= 0 || w <= 0 || r.lines.isEmpty() || r.col.w <= 0f) return null
+        val open = r.plateau.t - r.col.t
+        val ar = w.toFloat() / ph
+        if (r.col.w / ar > open + TITLE_SLACK) return ownShape(r, w, h, cutTop, cutBottom, plateWide = false)
+        val fw = maxOf(r.col.w, minOf(open * ar, r.col.w / (1f - 2f * CanvasFit.titleCut(ar))))
+        val hh = fw / ar
+        val t = r.col.t + pos.coerceIn(0f, 1f) * (open - hh).let { if (it < 0.5f) 0f else it }
+        val l = r.col.l + (r.col.w - fw) / 2f
+        val s = fw / w
+        return CanvasFit.Placed(Box(r.col.l, t, r.col.r, t + hh), Box(l, t - cutTop * s, l + fw, t + hh + cutBottom * s),
+            CanvasFit.SOFT * r.col.w, CanvasFit.OPEN_SOFT * r.col.w)
+    }
+
+    /** (a foot this little past the line above the title is on it: HERO on a 360 × 780 phone, 1dp) */
+    private const val TITLE_SLACK = 8f
+
+    /** A banded clip's picture placed as an ordinary clip of its own shape, the file laid round it. */
+    private fun ownShape(r: Rest, w: Int, h: Int, cutTop: Int, cutBottom: Int, plateWide: Boolean): CanvasFit.Placed {
+        val ph = h - cutTop - cutBottom
         val p = CanvasFit.toLines(r.col, w, ph, r.lines)
             ?: CanvasFit.placed(r.col, w, ph, 0, 0, crops = true, plateau = r.plateau, inColumn = r.inColumn, plateWide = plateWide)
         // (the file round its picture, the bands outside the picture's box)

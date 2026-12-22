@@ -216,3 +216,21 @@ class CanvasEdgeBandedTest : CanvasEdge() {
         assertTrue("the top is the picture's", mean(b, 200..1600, 2..12) > 25f)
     }
 }
+
+/**
+ * 3.8.2 (user 12-22 16:41 KST "바형에서도 … 구분선에 제목 위까진 븥여야할듯"): the same clip on the 폴드 울트라 cover screen, from
+ * the top of the screen to the line above the title; its sides (the green stripes) are past the screen's edges.
+ */
+class CanvasEdgeBandedCoverTest : CanvasEdge() {
+    @Config(sdk = [35], qualifiers = "ko-w391dp-h960dp-400dpi")
+    @Test fun aBandedPictureReachesTheTitleOnTheCoverScreen() {
+        val b = shot(391f, 960f, 2.5f, 1080, 2340, bands = ClipBands.Cut(511, 512))
+        for (y in listOf(90f, 300f, 520f)) for (x in listOf(3f, 100f, 290f, 387f)) {
+            val c = b.getPixel((x * 2.5f).toInt(), (y * 2.5f).toInt())
+            assertTrue("the picture's middle at $x, $y: ${Integer.toHexString(c)}", (c shr 16 and 255) > 150 && (c shr 8 and 255) < 110)
+        }
+        assertTrue("the top is the picture's", mean(b, 100..800, 2..12) > 25f)
+        // (its foot at the line above the title, 618: soft, no black under it)
+        evenAcrossRow("the foot", b, 2.5f, 618f, 200f, 300f)
+    }
+}
