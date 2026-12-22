@@ -1,0 +1,13 @@
+Siren PC 0.3.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.4.0
+sound: nothing open, opened again 0; 
+player: FILES, stopped by an error
+folders: 1, songs 24, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+label: no Spotify window
+touch: ok
+media keys: ok
+errors: authentication_error: Authentication failed
+
+OK
