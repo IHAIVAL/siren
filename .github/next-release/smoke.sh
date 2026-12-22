@@ -48,6 +48,28 @@ at 0.9 0.1; adb exec-out screencap -p > "$OUT/account.png"
 # the touches must have done something: the four tab screens and the popup differ
 U=$(md5sum "$OUT"/tab_*.png "$OUT/account.png" | cut -d' ' -f1 | sort -u | wc -l)
 [ "$U" -ge 4 ] || { echo "::error::the touches changed nothing ($U different screens of 5)"; fail=1; }
+# the Rust core answers in the R8-shrunk app (its bindings are found by name): its version in Settings > About
+see() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb shell cat /sdcard/ui.xml; }
+tap() { # <text>: taps it, scrolling down for it if it is off the screen or behind the bottom bar
+  for k in 1 2 3 4 5; do
+    P=$(see | python3 -c '
+import re, sys
+x, name, low = sys.stdin.read(), sys.argv[1], int(sys.argv[2])
+m = re.search(r"text=\"" + re.escape(name) + r"\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", x)
+y = (int(m[2]) + int(m[4])) // 2 if m else 0
+if m and (y < low or name == "Library"): print((int(m[1]) + int(m[3])) // 2, y)' "$1" $((H * 85 / 100)))
+    [ -n "$P" ] && { adb shell input tap $P; sleep 3; dismiss; return 0; }
+    adb shell input swipe $((W / 2)) $((H * 7 / 10)) $((W / 2)) $((H * 3 / 10)) 300; sleep 2
+  done
+  echo "::warning::\"$1\" is not on the screen"; return 1
+}
+CORE=$(sed -n 's/^version = "\(.*\)"/\1/p' core/Cargo.toml | head -1)
+# (the search page has no account button: back out of it to the library first)
+for k in 1 2 3; do see | grep -q 'text="Library"' && break; adb shell input keyevent KEYCODE_BACK; sleep 2; done
+tap Library && at 0.9 0.1 && tap Settings && tap About
+adb exec-out screencap -p > "$OUT/about.png"
+if see | grep -q "text=\"$CORE\""; then echo "::notice::Rust core $CORE answers in the release build"
+else echo "::error::Settings > About does not show the Rust core's version $CORE (about.png, about.xml)"; see > "$OUT/about.xml"; fail=1; fi
 adb shell input keyevent KEYCODE_BACK; sleep 3
 [ -n "$(adb shell pidof "$PKG" | tr -d '\r')" ] || { echo "::error::$PKG died during the touches"; fail=1; }
 adb logcat -d > "$OUT/logcat.txt"

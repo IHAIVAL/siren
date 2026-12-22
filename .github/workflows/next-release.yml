@@ -16,7 +16,7 @@ on:
   push:
     tags: ['next-v*']
     branches: [main]
-    paths: ['.github/workflows/next-release.yml', '.github/next-release/**', 'next/**', 'docs/release-notes/next-v*']
+    paths: ['.github/workflows/next-release.yml', '.github/next-release/**', 'next/**', 'core/**', 'docs/release-notes/next-v*']
   workflow_dispatch:
 permissions:
   contents: read
@@ -48,7 +48,16 @@ jobs:
             ~/.gradle/caches
             ~/.gradle/wrapper
           key: gradle-next-release-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties') }}
-      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" > /dev/null
+      # the Rust core (core/, docs/RUST_PC_PLAN.md): Gradle builds it with the runner's own rustup, which brings the pinned
+      # Rust by itself; the crates and what they compile to are kept between runs
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            core/target
+            .gradle/cargo-ndk-*
+          key: rust-next-release-${{ hashFiles('core/Cargo.lock', 'core/rust-toolchain.toml') }}
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" "ndk;28.2.13676358" > /dev/null
       - id: ver
         name: Version from the tag (must equal next/VERSION)
         run: |

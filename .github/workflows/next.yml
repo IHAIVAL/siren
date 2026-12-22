@@ -6,7 +6,7 @@ name: next
 on:
   push:
     branches: [main]
-    paths: ['next/**', 'settings.gradle.kts', 'build.gradle.kts', 'gradle/**', '.github/workflows/next.yml']
+    paths: ['next/**', 'core/**', 'settings.gradle.kts', 'build.gradle.kts', 'gradle/**', '.github/workflows/next.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -40,7 +40,16 @@ jobs:
             ~/.gradle/caches
             ~/.gradle/wrapper
           key: gradle-next-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties') }}
-      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" > /dev/null
+      # the Rust core (core/, docs/RUST_PC_PLAN.md): Gradle builds it with the runner's own rustup, which brings the pinned
+      # Rust by itself; the crates and what they compile to are kept between runs
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            core/target
+            .gradle/cargo-ndk-*
+          key: rust-next-${{ hashFiles('core/Cargo.lock', 'core/rust-toolchain.toml') }}
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" "ndk;28.2.13676358" > /dev/null
       - run: |
           echo "VER=$(cat next/VERSION)" >> "$GITHUB_ENV"
           echo "CODE=${{ github.run_number }}" >> "$GITHUB_ENV"
@@ -77,6 +86,9 @@ jobs:
           else
             echo "::warning::SIREN_KEYSTORE_B64 / SIREN_KEYSTORE_PASSWORD missing: the test build is signed with this branch's own debug key"
           fi
+      - name: Rust core checks
+        working-directory: core
+        run: cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked
       - run: chmod +x gradlew && ./gradlew --no-daemon --continue :next:testDebugUnitTest :next:assembleFast -PsirenVersionName="$VER" -PsirenVersionCode="$CODE" -PsirenRelayUrl="${RELAY_URL:-}" -PsirenRelayKey="${RELAY_KEY:-}"
       - if: always()
         run: rm -f keystore.properties "$RUNNER_TEMP/siren-test.jks"

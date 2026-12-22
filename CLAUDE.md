@@ -1,6 +1,6 @@
 # Siren — Claude Code 작업 규칙
 
-폴드·태블릿용 음악 앱 Siren입니다. 앱 모듈은 `next/`(Kotlin + Compose)입니다.
+폴드·태블릿용 음악 앱 Siren입니다. 앱 모듈은 `next/`(Kotlin + Compose)이고, 화면이 아닌 부분은 단계마다 `core/`(Rust)로 옮기는 중입니다(`docs/RUST_PC_PLAN.md`).
 처음에는 Prism(MIT, `Bundelldebug/prism-music-android` 커밋 `2cde1c7`, 태그 `fork-base`)을 포크해 시작했고, 그 옛 앱(`app/`)은 2.8.7 뒤에 지웠습니다. 2026-12-21 포크 네트워크에서 분리해 지금은 독립 저장소입니다(Prism MIT 고지는 `LICENSE`·README에 유지).
 설계는 `docs/APP_REWRITE.md`, 버전은 `docs/VERSIONING.md`, 진행 상황과 결정은 `docs/PROGRESS.md`에 있습니다. 작업 전에 읽습니다.
 
@@ -42,9 +42,19 @@
 ## 코드
 
 - 새 Kotlin 파일은 패키지 `com.oneuibook.siren.next` 아래에 둡니다.
-- 앱에 들어가는 라이브러리는 Kotlin 표준 라이브러리 외에는 추가 전에 이유를 알리고 승인받습니다. 승인된 것: Siren Next의 InnerTubeX(GPL-3.0)와 Ktor(사용자 카드 2026-12-13), 음악 서버 SMB용 smbj 0.15.0과 딸린 것(Bouncy Castle bcprov, mbassador, asn-one, slf4j-api; 사용자 카드 2026-12-21 23:55 KST "smbj 추가 승인"). 테스트 전용(`testImplementation`)은 JUnit 4, Robolectric.
+- 앱에 들어가는 라이브러리는 Kotlin 표준 라이브러리 외에는 추가 전에 이유를 알리고 승인받습니다. 승인된 것: Siren Next의 InnerTubeX(GPL-3.0)와 Ktor(사용자 카드 2026-12-13), 음악 서버 SMB용 smbj 0.15.0과 딸린 것(Bouncy Castle bcprov, mbassador, asn-one, slf4j-api; 사용자 카드 2026-12-21 23:55 KST "smbj 추가 승인"), Rust 코어의 UniFFI·JNA·tokio·serde·serde_json(사용자 카드 2026-12-22 08:27 KST, 아직 직접 쓰는 것은 UniFFI와 JNA뿐). 테스트 전용(`testImplementation`)은 JUnit 4, Robolectric.
 - UI는 Jetpack Compose이고, Material 라이브러리는 쓰지 않습니다.
 - 문자열은 영어(`values`), 한국어(`values-ko`), 일본어(`values-ja`) 세 파일에 모두 넣습니다.
+
+## Rust 코어 (`core/`)
+
+- 크레이트를 새로 넣으려면 Kotlin 라이브러리와 똑같이 먼저 승인받습니다(`docs/RUST_PC_PLAN.md` §12에 단계별 목록).
+- 툴체인은 `core/rust-toolchain.toml`에, 의존성은 `core/Cargo.lock`에 고정합니다. UniFFI는 정확한 버전(`=`)으로 둡니다(생성기와 라이브러리가 같아야 함).
+- Kotlin 바인딩은 Gradle이 빌드할 때 만듭니다(패키지 `…next.core.ffi`). 만들어진 파일은 고치지도 커밋하지도 않습니다. Android와 PC가 같은 바인딩을 쓰므로 `#[uniffi::export]`한 것은 모든 OS에서 있어야 하고, OS마다 다른 부분은 그 안쪽에서 `cfg`로 나눕니다.
+- 오디오 콜백 스레드에서는 잠금, 메모리 할당, 파일 접근, 패닉이 없게 합니다. `unsafe`에는 `// SAFETY:` 한 줄을 붙입니다.
+- `network_security_config`는 Rust 소켓에 적용되지 않습니다. 코어에서 네트워크를 쓰게 되면 https 전용과 호스트 허용 목록을 코어에 같은 수준으로 만듭니다.
+- 코어 버전은 `core/Cargo.toml`의 `[workspace.package] version`(앱 버전과 별개). 설정 > 정보와 자가 진단에 보입니다.
+- 커밋 전에 `core/`에서: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`.
 
 ## Git과 라이선스
 
@@ -59,7 +69,7 @@
 - 실기기 확인은 Windows PC의 로컬 Code 세션에서 합니다. 클라우드 세션은 개인 환경 `siren`(Google Maven·Gradle 배포판 허용)에서만
   빌드와 Robolectric 테스트가 됩니다. 기본 환경에서는 `dl.google.com`, `downloads.gradle.org`가 막혀 빌드할 수 없습니다.
   클라우드에서는 Maven Central 요청이 간헐적으로 404가 나므로 `docs/PROGRESS.md`의 "클라우드 빌드 환경 메모"를 따릅니다.
-- 필요한 도구: JDK 21, Android SDK(compileSdk는 `next/build.gradle.kts`, platform-tools; AGP 9.5는 build-tools 36.0.0을 씀), Git.
+- 필요한 도구: JDK 21, [rustup](https://rustup.rs)(고정한 Rust와 Android 타깃은 첫 빌드 때 스스로 받음. Windows는 Visual Studio C++ 빌드 도구도 필요), Android SDK(compileSdk는 `next/build.gradle.kts`, platform-tools; AGP 9.5는 build-tools 36.0.0을 씀)와 NDK(`ndkVersion`은 `next/build.gradle.kts`), Git. NDK와 cargo-ndk는 없으면 첫 빌드가 받습니다.
 - 프로젝트 경로, Android SDK 경로, `GRADLE_USER_HOME`은 ASCII 경로로 둡니다(한글 사용자 폴더 주의).
 - 실기기: 폴드6, 탭 S10+를 USB 디버깅으로 연결하고 `adb devices`로 확인.
 - 빌드 도구 버전은 기억으로 정하지 않고, 공식 릴리스 노트에서 확인해 고정합니다. 현재 고정값은 `docs/PROGRESS.md`에 있습니다.
@@ -67,7 +77,7 @@
 표준 명령(PowerShell):
 
 ```
-.\gradlew.bat :next:assembleDebug        # 테스트용 APK "Siren (테스트)" (정식 앱과 같이 설치됨)
+.\gradlew.bat :next:assembleDebug        # 테스트용 APK "Siren (테스트)" (정식 앱과 같이 설치됨). Rust 코어까지 같이 빌드
 .\gradlew.bat :next:testDebugUnitTest    # 단위 + 동작(Robolectric) 테스트
 adb install -r next\build\outputs\apk\debug\next-debug.apk
 ```

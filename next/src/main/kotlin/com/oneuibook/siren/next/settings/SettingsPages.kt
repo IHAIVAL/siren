@@ -88,7 +88,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
         "navbar" -> R.string.nav_bar; "content", "look_home" -> R.string.set_content; "playback" -> R.string.set_playback
         "look_player" -> R.string.set_player_screen; "look_cover" -> R.string.set_look_cover
         "sound" -> R.string.sound_title; "sound_dsp" -> R.string.bpa_dsp_section
-        "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "news" -> R.string.news_title; "decor" -> R.string.tour_decor_title; "feedback" -> R.string.feedback_title; "pregen_gaps" -> R.string.pregen_gaps; "pregen_made" -> R.string.pregen_made; "art_change" -> R.string.art_change; "link" -> R.string.link_title; "widget" -> R.string.set_widget; "net" -> R.string.net_title; "search_speed" -> R.string.speed_title; else -> if (page.startsWith(EDIT)) R.string.net_edit_title else R.string.tab_settings
+        "output_test" -> R.string.output_test; "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "news" -> R.string.news_title; "decor" -> R.string.tour_decor_title; "feedback" -> R.string.feedback_title; "pregen_gaps" -> R.string.pregen_gaps; "pregen_made" -> R.string.pregen_made; "art_change" -> R.string.art_change; "link" -> R.string.link_title; "widget" -> R.string.set_widget; "net" -> R.string.net_title; "search_speed" -> R.string.speed_title; else -> if (page.startsWith(EDIT)) R.string.net_edit_title else R.string.tab_settings
     })
     // (3.7.0 S4: 플레이어 화면's preview, held still over the list or at its left; none while the player itself is beside)
     val preview = page == "look_player" && ctx.applicationContext is com.oneuibook.siren.next.SirenApp && LocalPreviewHost.current?.beside != true
@@ -133,6 +133,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
                     "widget" -> WidgetSettings()
                     // (music servers: docs/NETWORK_SOURCES_PLAN.md 10)
                     "net" -> NetSettings(m)
+                    "output_test" -> OutputTestPage()
                     else -> if (page.startsWith(EDIT)) NetServerPage(m, page.removePrefix(EDIT)) else Main(m)
                 }
                 Spacer(Modifier.height(24.dp))
@@ -242,6 +243,8 @@ private fun Main(m: BrowseModel) {
                 var log by remember { mutableStateOf(com.oneuibook.siren.next.ci.FrameStats.messages) }
                 Toggle(BIcon.WAVE, stringResource(R.string.frame_messages), log) { log = it; com.oneuibook.siren.next.ci.FrameStats.setMessages(ctx, it) }
             }
+            // (Rust core RC0, docs/RUST_PC_PLAN.md: its two ways of making sound, compared on the device)
+            GroupRow(stringResource(R.string.output_test), BIcon.HEADPHONES, onClick = { go("output_test") })
         }
     }
     if (BuildConfig.TEST_APP) Caption(stringResource(R.string.test_sleep_note))
@@ -750,6 +753,7 @@ private fun About(m: BrowseModel) {
     val act = ctx as? Activity
     Group(null) {
         GroupRow(stringResource(R.string.version), BIcon.INFO, BuildConfig.VERSION_NAME)
+        GroupRow(stringResource(R.string.core_version), BIcon.SETTINGS, com.oneuibook.siren.next.core.Core.version)
     }
     val loading = stringResource(R.string.loading)
     val failed = stringResource(R.string.upd_failed); val latest = stringResource(R.string.upd_latest)

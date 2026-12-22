@@ -1,6 +1,7 @@
 // Siren Next (docs/APP_REWRITE.md): the whole app rebuilt in Kotlin + Compose, beside the old app/ until the swap (N14).
 // Libraries: Kotlin standard library, Compose and other official AndroidX only (user 12-05); anything else needs approval.
 import java.util.Properties
+import org.gradle.process.ExecOperations
 
 plugins {
     id("com.android.application")
@@ -21,6 +22,10 @@ android {
             minorApiLevel = 1
         }
     }
+
+    // builds the Rust core (below) and strips the native libraries. AGP 9.5's own default, named so that CI caches and
+    // PCs hold the same one
+    ndkVersion = "28.2.13676358"
 
     defaultConfig {
         // own package so it installs next to Siren (user 12-05 "Siren Next"); N14 moves it to io.github.ihaival.siren
@@ -155,6 +160,10 @@ dependencies {
     // 1.85.2 (MIT-style), mbassador 1.3.2 (MIT), asn-one 0.6.0 (Apache-2.0), slf4j-api 2.0.18 (MIT; no binding: its
     // messages go nowhere). SMB 2/3 only.
     implementation("com.hierynomus:smbj:0.15.0")
+    // The Rust core's bindings (core/, docs/RUST_PC_PLAN.md; user card 12-22 08:27 KST): the Kotlin that UniFFI writes calls
+    // the library through JNA. The .aar holds JNA's own native part for Android, the jar the one for a JVM (unit tests)
+    implementation("net.java.dev.jna:jna:5.19.1@aar")
+    testImplementation("net.java.dev.jna:jna:5.19.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
 }
@@ -198,4 +207,145 @@ afterEvaluate {
 // The label comes from src/release/res ("Siren").
 androidComponents {
     onVariants(selector().withBuildType("release")) { it.applicationId.set("io.github.ihaival.siren") }
+}
+
+// ---------------------------------------------------------------- the Rust core (core/, docs/RUST_PC_PLAN.md stage RC0)
+// Every variant gets the core's .so for its own CPU kinds and the Kotlin that calls it; unit tests load a build for this
+// computer. Beside the Android SDK it needs rustup only: that brings the pinned Rust (core/rust-toolchain.toml), and the tasks
+// below bring the NDK and cargo-ndk.
+
+/** Runs cargo in core/. */
+abstract class CargoTask : DefaultTask() {
+    @get:Inject abstract val execs: ExecOperations
+    @get:Internal abstract val coreDir: DirectoryProperty
+
+    protected fun cargo(args: List<String>, extraPath: File? = null, env: Map<String, String> = emptyMap()) {
+        val exe = if (System.getProperty("os.name").startsWith("Windows")) "cargo.exe" else "cargo"
+        // (an IDE's Gradle does not always see the PATH rustup set up)
+        val home = System.getenv("CARGO_HOME")?.let(::File) ?: File(System.getProperty("user.home"), ".cargo")
+        val pathKey = System.getenv().keys.firstOrNull { it.equals("PATH", ignoreCase = true) } ?: "PATH"
+        val path = listOfNotNull(extraPath?.path, home.resolve("bin").path) + System.getenv(pathKey).orEmpty().split(File.pathSeparator)
+        val cargo = path.map { File(it, exe) }.firstOrNull { it.isFile }
+            ?: throw GradleException("Siren's core is built with Rust, and cargo was not found: install rustup from https://rustup.rs and build again")
+        execs.exec {
+            workingDir = coreDir.get().asFile
+            environment(pathKey, path.joinToString(File.pathSeparator))
+            environment(env)
+            commandLine(listOf(cargo.path) + args)
+        }
+    }
+}
+
+/** cargo-ndk, the pinned version, once per checkout (kept over a clean). */
+abstract class InstallCargoNdk : CargoTask() {
+    @get:Input abstract val version: Property<String>
+    @get:OutputDirectory abstract val root: DirectoryProperty
+
+    @TaskAction fun run() = cargo(listOf("install", "cargo-ndk", "--version", version.get(), "--locked", "--root", root.get().asFile.path))
+}
+
+/** The NDK [version] into the Android SDK, when it is not there (AGP brings one only for its own C++ builds). */
+abstract class InstallNdk : DefaultTask() {
+    @get:Inject abstract val execs: ExecOperations
+    @get:Input abstract val version: Property<String>
+    @get:Internal abstract val sdk: DirectoryProperty
+
+    @TaskAction fun run() {
+        val manager = sdk.get().file("cmdline-tools/latest/bin/sdkmanager" + if (System.getProperty("os.name").startsWith("Windows")) ".bat" else "").asFile
+        val name = "ndk;${version.get()}"
+        // (no answer to a licence question: one not accepted yet is the user's to accept)
+        if (manager.isFile) execs.exec { commandLine(manager.path, "--sdk_root=${sdk.get().asFile.path}", name); isIgnoreExitValue = true }
+        if (!there(sdk.get(), version.get())) throw GradleException("Siren's core needs \"$name\": install it with Android Studio's SDK Manager (SDK Tools > NDK) or sdkmanager, then build again")
+    }
+
+    companion object {
+        fun there(sdk: Directory, version: String) = sdk.file("ndk/$version/source.properties").asFile.isFile
+    }
+}
+
+/** The core for this computer: unit tests load it and the bindings are read from it. */
+abstract class BuildCoreHost : CargoTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val sources: ConfigurableFileCollection
+    @get:OutputDirectory abstract val out: DirectoryProperty
+
+    @TaskAction fun run() {
+        cargo(listOf("build", "--locked", "-p", "siren-ffi"))
+        val lib = System.mapLibraryName("siren_ffi")
+        coreDir.get().file("target/debug/$lib").asFile.copyTo(out.get().file(lib).asFile, overwrite = true)
+    }
+}
+
+/** The Kotlin side of the core, written by UniFFI. */
+abstract class CoreBindings : CargoTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val sources: ConfigurableFileCollection
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val host: DirectoryProperty
+    @get:OutputDirectory abstract val out: DirectoryProperty
+
+    @TaskAction fun run() {
+        out.get().asFile.deleteRecursively()
+        cargo(listOf("run", "--locked", "-p", "siren-ffi", "--features", "bindgen", "--bin", "uniffi-bindgen", "--", "generate",
+            host.get().file(System.mapLibraryName("siren_ffi")).asFile.path, "--language", "kotlin", "--no-format", "--out-dir", out.get().asFile.path))
+    }
+}
+
+/** The core's .so for each of [abis]. */
+abstract class BuildCoreAndroid : CargoTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val sources: ConfigurableFileCollection
+    @get:Input abstract val abis: ListProperty<String>
+    @get:Input abstract val minSdk: Property<Int>
+    @get:Input abstract val ndkVersion: Property<String>
+    @get:Internal abstract val sdk: DirectoryProperty
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.NONE) abstract val cargoNdk: DirectoryProperty
+    @get:OutputDirectory abstract val out: DirectoryProperty
+
+    @TaskAction fun run() {
+        out.get().asFile.deleteRecursively()
+        cargo(listOf("ndk") + abis.get().flatMap { listOf("-t", it) } +
+            listOf("-P", minSdk.get().toString(), "-o", out.get().asFile.path, "build", "--release", "--locked", "-p", "siren-ffi"),
+            cargoNdk.get().dir("bin").asFile, mapOf("ANDROID_NDK_HOME" to sdk.get().dir("ndk/${ndkVersion.get()}").asFile.path))
+    }
+}
+
+val core = rootProject.layout.projectDirectory.dir("core")
+val coreSources = fileTree(core) { exclude("target") }
+tasks.withType<CargoTask>().configureEach { coreDir.set(core) }
+
+val installCargoNdk = tasks.register<InstallCargoNdk>("installCargoNdk") {
+    version.set("4.1.2")
+    root.set(rootProject.layout.projectDirectory.dir(".gradle/cargo-ndk-4.1.2"))
+}
+val installNdk = tasks.register<InstallNdk>("installNdk") {
+    version.set(android.ndkVersion)
+    sdk.set(androidComponents.sdkComponents.sdkDirectory)
+    onlyIf { !InstallNdk.there(sdk.get(), version.get()) }
+}
+val coreHost = tasks.register<BuildCoreHost>("buildCoreHost") {
+    sources.from(coreSources)
+    out.set(layout.buildDirectory.dir("core/host"))
+}
+androidComponents {
+    onVariants { v ->
+        val name = v.name.replaceFirstChar { it.uppercase() }
+        val bindings = tasks.register<CoreBindings>("generate${name}CoreBindings") {
+            sources.from(coreSources)
+            host.set(coreHost.flatMap { it.out })
+        }
+        v.sources.kotlin!!.addGeneratedSourceDirectory(bindings, CoreBindings::out)
+        val libs = tasks.register<BuildCoreAndroid>("build${name}Core") {
+            sources.from(coreSources)
+            // (the same CPU kinds as the other native libraries of this variant: defaultConfig's and its build type's)
+            abis.set((android.defaultConfig.ndk.abiFilters + android.buildTypes.getByName(v.buildType!!).ndk.abiFilters).sorted())
+            minSdk.set(v.minSdk.apiLevel)
+            ndkVersion.set(android.ndkVersion)
+            dependsOn(installNdk)
+            sdk.set(sdkComponents.sdkDirectory)
+            cargoNdk.set(installCargoNdk.flatMap { it.root })
+        }
+        v.sources.jniLibs!!.addGeneratedSourceDirectory(libs, BuildCoreAndroid::out)
+    }
+}
+tasks.withType<Test>().configureEach {
+    val host = coreHost.flatMap { it.out }
+    inputs.dir(host).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("coreHost")
+    systemProperty("jna.library.path", host.get().asFile.path)
 }

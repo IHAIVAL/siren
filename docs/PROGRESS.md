@@ -79,6 +79,68 @@
 - APK 크기(릴리스, 서명 전, 이 클라우드에서 같은 방법으로): 기준 `1578a17` 28,971,338 B → 이 브랜치 30,890,513 B, **+1.9 MB**(계획 추정 1.5~3 MB 안).
   R8은 mbassador의 쓰지 않는 EL 필터(`javax.el`) 때문에 처음에 실패해서 `-dontwarn javax.el.**`를 넣음.
 
+## Rust 코어 RC0: 뼈대 (2026-12-22, 브랜치 `claude/project-thread-ubu643`, 3.7.2 @441c60a + 계획 문서 9b55cc1 위)
+
+`docs/RUST_PC_PLAN.md` §9의 RC0만. 앱의 동작은 그대로, Kotlin 로직은 옮기지 않음. `next/VERSION`은 올리지 않음(3.7.2).
+
+- `core/`: cargo 작업 공간 하나, 크레이트 `siren-ffi` 하나(코어 버전 0.1.0). 내보내는 것: `coreVersion()`, 시험용 WAV 만들기·읽기(`WavFile`), AAudio 출력(`AaudioPlayer`).
+- 빌드(`next/build.gradle.kts` 끝): 변형마다 `build<변형>Core`(cargo-ndk로 `.so`, CPU 종류는 그 변형의 `abiFilters`), `generate<변형>CoreBindings`(UniFFI가 쓴 Kotlin,
+  패키지 `com.oneuibook.siren.next.core.ffi`), `buildCoreHost`(이 컴퓨터용 라이브러리, 단위 테스트가 읽음), `installCargoNdk`. rustup만 깔려 있으면
+  `:next:assembleDebug` 한 번으로 전부 됨(고정한 Rust는 rustup이, NDK와 cargo-ndk는 Gradle 작업 `installNdk`·`installCargoNdk`가 받음. NDK 없는 SDK에서 확인).
+- 앱: `core/Core.kt`(버전, 못 읽으면 이유), 설정 > 정보 "코어 버전 (Rust)", 자가 진단 "phone and app"의 `core (Rust)` 줄. 앱을 켤 때는 코어를 읽지 않음(정보 화면이나 자가 진단이 처음 부를 때).
+- 소리 출력 비교(설정 > 디버그, 릴리스 빌드에는 없음, `core/OutputTest.kt` + `settings/OutputTestPage.kt`): 코어가 만든 8초 WAV(44.1kHz 16bit 스테레오)를 (가) Rust가 연 AAudio,
+  (나) 코어에서 PCM을 받는 AudioTrack으로 되풀이 재생. 둘 다 버퍼 1/4초, 저지연 모드 아님, 같은 오디오 세션. 재는 것: 눌러서 첫 소리까지, 100ms 이상 멈춘 곳과 그때의 출력 종류,
+  지연, 언더런, 세션·기기 번호, AAudio를 다시 연 횟수. AAudio는 출력이 바뀌면 스트림이 끝나서 멈춘 자리부터 새로 엶. 숫자는 화면, "숫자 복사", 자가 진단에(기기 이름 없음). RC3에서 통째로 지움.
+- R8: JNA를 통째로 유지(`proguard-rules.pro`), 바인딩은 앱 클래스 규칙이 유지. 릴리스 dex에 바인딩 클래스 108개와 JNA 클래스 전부가 남은 것을 확인.
+- CI: `next.yml`에 `cargo fmt`·`clippy`·`test`, 두 워크플로에 Rust 캐시와 NDK. 릴리스 스모크(`smoke.sh`)가 설정 > 정보를 열어 코어 버전이 보이는지 검사(없으면 실패).
+- 계획과 다른 점: tokio·serde·serde_json은 승인됐지만 RC0에서 쓰는 곳이 없어 넣지 않음(쓰는 단계에서). Rust는 클라우드에 깔린 1.97이 아니라 12-22의 안정판 1.100.1로 고정.
+- 새 테스트: `core/CoreTest`(순수 JVM에서 바인딩으로 버전, WAV 객체·바이트, 예외), `core/OutputTestGapsTest`, `settings/CoreRowsTest`, Rust 6개.
+
+전후 수치(전 = 3.7.2 @441c60a, 후 = 이 브랜치):
+
+| 항목 | 전 | 후 | 차이 |
+|---|---|---|---|
+| 릴리스 APK(서명 전, 같은 컴퓨터) | 28,946,754바이트 | 29,464,112바이트 | +517,358바이트(+1.8%): dex 257KB, `libsiren_ffi.so` 200KB, `libjnidispatch.so` 40KB, 라이선스 글 12KB |
+| 디버그 APK(arm64 + x86_64) | 82,519,970바이트 | 83,437,431바이트 | +917,461바이트 |
+| 차가운 시작(CI 에뮬레이터, 릴리스 빌드, 번갈아 30번씩) | 중앙값 2,364ms(1,511~4,215) | 중앙값 2,393ms(1,600~3,778) | +29ms, 흔들림 폭 안이라 차이 없음으로 봄 |
+| `next-release.yml` `assembleRelease` 단계 | 4분 01초 | 4분 15초(Rust 캐시 없음), 5분 15초(캐시 있음) | 같은 단계가 실행마다 1분쯤 흔들려 Rust 몫은 따로 못 가림 |
+| `next-release.yml` SDK 단계(NDK 받기 추가) | 5초 | 25~26초 | +21초 |
+| `next.yml` 테스트 + `assembleFast` | 43분 06초 | 아직 안 잼(돌리면 테스트 빌드가 나가므로 다음 테스트 빌드 때) | |
+
+- APK 안의 CPU 종류: 릴리스는 arm64-v8a만, 디버그는 arm64-v8a와 x86_64(둘 다 `libsiren_ffi.so`, `libjnidispatch.so`). `.so`는 16KB 정렬.
+- 테스트: 단위 1,619개 실패 0(네트워크 18개 건너뜀), 동작 테스트 37개 실패 0(창 4종의 검사 994개 통과), Rust 6개 통과, fmt·clippy 깨끗함.
+- CI 에뮬레이터(API 35): R8을 거친 정식 빌드의 설정 > 정보에 코어 0.1.0이 보임(`next-release.yml` 배포 없는 실행 50936913143). 소리 출력 비교(`fast` 빌드, 실행 50940096995)는 두 방식 모두 재생되고 오류 종료 없음:
+
+| 에뮬레이터(참고용, 실기기 숫자가 아님) | 첫 소리까지 | 지연 | 끊김·언더런 | 재생 중 "이 휴대폰"을 고르면 |
+|---|---|---|---|---|
+| Rust가 연 AAudio | 145~161ms | 246~332ms(흔들림) | 없음 | 스트림을 다시 열며 130~133ms 끊김 |
+| 코어에서 받는 AudioTrack | 30~38ms | 198~329ms(흔들림) | 없음 | 끊김 없음 |
+
+완료 조건: ① 클라우드는 확인(새로 받은 저장소에서 한 명령), Windows PC는 [실기기] ② ③ ④ ⑤ 됨(⑤의 `next.yml` 시간만 다음 테스트 빌드 때).
+
+[실기기] 확인할 것(결과 전에는 RC0 완료 아님):
+- [ ] 앱이 전과 같이 켜지고 재생됨
+- [ ] 설정 > 정보에 "코어 버전 (Rust)" 0.1.0
+- [ ] 설정 > 디버그 > 소리 출력 비교: 두 방식 모두 소리가 남, 끊김 없음
+- [ ] 두 방식에서 휴대폰 이퀄라이저를 바꾸면 소리가 바뀜
+- [ ] 재생 중 블루투스로 바꿨다가 되돌려도 이어짐
+- [ ] 재생 중 화면을 껐다 켜도 이어짐
+- [ ] "숫자 복사"로 두 방식의 수치 보내기(폴드 울트라, 탭 S10+). RC3의 출력 방식을 이 숫자로 정함
+- [ ] Windows PC에서 `.\gradlew.bat :next:assembleDebug` 한 번으로 빌드됨
+
+## Rust 코어 · 통합 UI · PC판 계획 (2026-12-22, 계획만)
+
+- 사용자 08:16 KST "플레이어 코드 RUST 교체 및 통합UI 작업 개시 PC판 준비". 계획서 `docs/RUST_PC_PLAN.md`(브랜치 `claude/project-thread-4rkw81`,
+  `main` c5892e7에서 시작). 코드는 바꾸지 않음.
+- 결정(사용자 카드): ① "통합UI" = 통합 모드(U0~U8)와 폰·PC 공용 화면 코드 **둘 다**(08:17). ② Rust 범위 = **화면 빼고 전부**(08:19.
+  계획 스레드의 추천은 "소리 엔진만"이었음).
+- 12-02 메모 "PC는 공식 Spotify 데스크톱을 고쳐 쓰는 쪽"은 대체됨: PC판은 같은 Rust 코어 + Compose Multiplatform 화면으로 만드는 앱.
+- 단계: Rust 코어 RC0~RC7, 공용 화면 SU0~SU3, PC판 PC0~PC5. 통합 모드 U0는 RC1+RC2, U2·U3는 RC4에서 Rust로 바로 만듦.
+- 문서와 코드의 차이(보고): `UNIFIED_MODE_PLAN.md` §8은 "U0~U3의 순수 Kotlin 부분을 PC판이 그대로 가져다 쓴다"고 적었으나, 이번 결정으로
+  그 부분은 Kotlin이 아니라 Rust 코어에 씁니다. 그 문서의 설계와 질문 1~8의 답은 그대로입니다.
+- 결정(사용자 카드 08:27 KST): ③ RC0 시작, 라이브러리 UniFFI·JNA·tokio·serde·serde_json 승인. 코드는 따로 여는 코드 스레드가 씀.
+- 남은 질문은 계획서 §11(한 번에 하나씩, 해당 단계에서).
+
 ## 저장소 정리 (2026-12-21, 포크 분리 뒤)
 
 - 사용자가 저장소를 Prism 포크 네트워크에서 분리함(API `fork: false`). Prism MIT 고지(`LICENSE`, README 출처 줄)는 유지.
@@ -2072,6 +2134,9 @@ M1에서 `ytmWebPlayerEngine`, `ytmAlbumOpensDetailInsteadOfPlayingTrack`를 지
 | AGP | 9.5.3 | developer.android.com AGP 릴리스 노트. 최소 Gradle 9.6.0, JDK 17, build-tools 36.0.0, 최대 API 37 (11-29에 9.5.1, 12-05 Next `dba8e424`에서 9.5.3) |
 | Kotlin (KGP) | 2.5.0 | Maven Central 최신 안정판(11-29에 2.4.21, 12-05 Next `dba8e424`에서 2.5.0). AGP 9의 내장 Kotlin 사용, `buildscript` classpath로 고정(공식 "Migrate to built-in Kotlin" 문서 방식). 고정하지 않으면 AGP 9.5는 2.2.10을 씀 |
 | Compose BOM | 2026.12.00 | Google Maven. ui·foundation·animation·runtime 1.13.1 (12-19 확인: 최신 BOM, `docs/COMPOSE_113_PLAN.md`) |
+| Rust | 1.100.1 | static.rust-lang.org 안정판 채널(2026-11-25), `core/rust-toolchain.toml` (12-22 RC0) |
+| NDK | 28.2.13676358 | AGP 9.5의 기본값, `ndkVersion` (12-22 RC0) |
+| UniFFI, JNA, cargo-ndk | 0.33.0, 5.19.1, 4.1.2 | crates.io, Maven Central (12-22 RC0) |
 | JUnit | 4.13.2 | Maven Central |
 | Robolectric | 4.18.1 | Maven Central 최신 안정판. 테스트는 `@Config(sdk = 34)` |
 

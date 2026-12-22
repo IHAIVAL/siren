@@ -96,7 +96,7 @@ JDK 21과 Android SDK가 필요합니다. 앱 모듈은 `next/`예요.
 이 저장소의 소스 코드는 MIT입니다([`LICENSE`](LICENSE)).
 초기 코드와 Spotify Connect 처리 등 일부는 [Prism](https://github.com/Bundelldebug/prism-music-android)(MIT)에서 가져왔고, 원 저작권 고지는 `LICENSE`에 함께 있습니다.
 
-배포 APK에는 YouTube Music 재생에 쓰는 [InnerTubeX](https://github.com/MetrolistGroup/innertubex)(GPL-3.0)가 들어 있어서, **APK 전체는 GPL-3.0 조건을 따릅니다.** 그 소스는 이 저장소와 InnerTubeX 저장소에 모두 공개돼 있어요.
+배포 APK에는 YouTube Music 재생에 쓰는 [InnerTubeX](https://github.com/MetrolistGroup/innertubex)(GPL-3.0)가 들어 있어서, **APK 전체는 GPL-3.0 조건을 따릅니다.** 그 소스는 이 저장소와 InnerTubeX 저장소에 모두 공개돼 있어요. Rust 코어를 부르는 데에는 [UniFFI](https://github.com/mozilla/uniffi-rs)(MPL-2.0)와 [JNA](https://github.com/java-native-access/jna)(Apache-2.0)를 써요.
 가사 화면은 [Accompanist Lyrics UI](https://github.com/6xingyv/accompanist-lyrics-ui)(Apache-2.0)를 고쳐 씁니다(`next/vendor/lyrics-ui`).
 
 Spotify는 Spotify AB, YouTube Music은 Google LLC, Apple Music은 Apple Inc.의 상표입니다.
