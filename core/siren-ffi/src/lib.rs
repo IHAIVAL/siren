@@ -3,6 +3,7 @@
 mod app;
 mod kept;
 mod lyrics;
+mod net;
 mod output_test;
 mod pages;
 mod play;

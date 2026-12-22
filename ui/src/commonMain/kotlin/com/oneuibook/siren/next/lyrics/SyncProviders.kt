@@ -1,10 +1,9 @@
 package com.oneuibook.siren.next.lyrics
 
 import com.oneuibook.siren.next.BuildConfig
+import com.oneuibook.siren.next.core.CoreNet
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 import java.util.Base64
 
@@ -23,31 +22,20 @@ fun interface LyricsHttp {
         get(url, headers, timeoutMs).let { HttpAnswer(if (it != null) 200 else 404, it) }
 
     companion object {
-        /** The app's own name as User-Agent (honest, as the old app), redirects followed within https. */
+        /** The app's own name as User-Agent (honest, as the old app), redirects followed within https (the core's client). */
         val URL: LyricsHttp = object : LyricsHttp {
             override fun get(url: String, headers: Map<String, String>, timeoutMs: Int): String? = answer(url, headers, timeoutMs).body
 
             override fun answer(url: String, headers: Map<String, String>, timeoutMs: Int): HttpAnswer {
-                require(url.startsWith("https://")) { "lyrics requests are https only" }
-                val h = URL(url).openConnection() as HttpURLConnection
-                try {
-                    h.instanceFollowRedirects = true
-                    h.connectTimeout = 4500
-                    h.readTimeout = timeoutMs
-                    h.setRequestProperty("User-Agent", "SirenNext/" + BuildConfig.VERSION_NAME + " (Android)")
-                    headers.forEach { (k, v) -> h.setRequestProperty(k, v) }
-                    val code = h.responseCode
-                    if (!h.url.protocol.equals("https", true)) return HttpAnswer(-1, null)
-                    return HttpAnswer(code, if (code != 200) null else h.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
-                } finally {
-                    h.disconnect()
-                }
+                val agent = mapOf("User-Agent" to "SirenNext/" + BuildConfig.VERSION_NAME + " (Android)")
+                val a = CoreNet.send("GET", url, agent + headers, follow = true, connectMs = 4500, readMs = timeoutMs)
+                return HttpAnswer(a.code, if (a.code != 200) null else a.body.toString(Charsets.UTF_8))
             }
         }
     }
 }
 
-/** An HTTP answer: [code] the status (−1: not over https), [body] for 200 only. */
+/** An HTTP answer: [code] the status, [body] for 200 only. */
 data class HttpAnswer(val code: Int, val body: String?) {
     /** The server said the thing is not there (404, 410), as opposed to failing to answer. */
     val notThere: Boolean get() = code == 404 || code == 410

@@ -1,10 +1,10 @@
 package com.oneuibook.siren.next.art
 
+import com.oneuibook.siren.next.core.CoreNet
+import com.oneuibook.siren.next.core.CoreNet.header
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.HttpURLConnection
 import java.net.URI
-import java.net.URL
 import java.net.URLEncoder
 import java.util.Base64
 
@@ -272,26 +272,9 @@ object AppleWeb {
         // (the token only ever to the API host; the web player's page and scripts from its own host)
         val api = apiAllowed(url)
         if (!api && !webAllowed(url)) return null
-        val c = URL(url).openConnection() as HttpURLConnection
-        try {
-            c.instanceFollowRedirects = false
-            c.connectTimeout = 8000
-            c.readTimeout = 20000
-            for ((k, v) in headers) if (k != "Authorization" || api) c.setRequestProperty(k, v)
-            val code = c.responseCode
-            if (code != 200) return AppleMotion.Got(code, null, c.getHeaderField("Location"))
-            if (c.contentLengthLong > max) return AppleMotion.Got(code, null, tooBig = true)
-            val out = java.io.ByteArrayOutputStream()
-            val buf = ByteArray(32 * 1024)
-            c.inputStream.use { s ->
-                while (true) {
-                    val n = s.read(buf)
-                    if (n < 0) break
-                    out.write(buf, 0, n)
-                    if (out.size() > max) return AppleMotion.Got(code, null, tooBig = true)
-                }
-            }
-            AppleMotion.Got(code, out.toByteArray())
-        } finally { c.disconnect() }
+        val a = try {
+            CoreNet.send("GET", url, headers.filterKeys { it != "Authorization" || api }, hosts = listOf(if (api) API_HOST else WEB_HOST), readMs = 20000, most = max)
+        } catch (e: CoreNet.TooLong) { return AppleMotion.Got(200, null, tooBig = true) }
+        AppleMotion.Got(a.code, a.body.takeIf { a.code == 200 }, a.header("location"))
     }.getOrNull()
 }

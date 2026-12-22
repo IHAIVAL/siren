@@ -269,6 +269,7 @@ class SirenApp : Application() {
         super.onCreate()
         com.oneuibook.siren.next.ci.Startup.processStarted(this)
         com.oneuibook.siren.next.selftest.Exits.install(this)
+        com.oneuibook.siren.next.core.PhoneTrust.open()
         val prefs = getSharedPreferences("siren", Context.MODE_PRIVATE)
         dormant = com.oneuibook.siren.next.rest.Dormant(this, main, restHost)
         store = PlayerStore()
