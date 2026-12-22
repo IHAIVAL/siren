@@ -62,10 +62,12 @@ if m: print((int(m[1]) + int(m[3])) // 2, (int(m[2]) + int(m[4])) // 2)' "$1")
   echo "::warning::\"$1\" is not on the screen"; return 1
 }
 CORE=$(sed -n 's/^version = "\(.*\)"/\1/p' core/Cargo.toml | head -1)
-tap Settings && tap About
+# (the search page has no account button: back out of it to the library first)
+for k in 1 2 3; do see | grep -q 'text="Library"' && break; adb shell input keyevent KEYCODE_BACK; sleep 2; done
+tap Library && at 0.9 0.1 && tap Settings && tap About
 adb exec-out screencap -p > "$OUT/about.png"
 if see | grep -q "text=\"$CORE\""; then echo "::notice::Rust core $CORE answers in the release build"
-else echo "::error::Settings > About does not show the Rust core's version $CORE (about.png)"; fail=1; fi
+else echo "::error::Settings > About does not show the Rust core's version $CORE (about.png, about.xml)"; see > "$OUT/about.xml"; fail=1; fi
 adb shell input keyevent KEYCODE_BACK; sleep 3
 [ -n "$(adb shell pidof "$PKG" | tr -d '\r')" ] || { echo "::error::$PKG died during the touches"; fail=1; }
 adb logcat -d > "$OUT/logcat.txt"
