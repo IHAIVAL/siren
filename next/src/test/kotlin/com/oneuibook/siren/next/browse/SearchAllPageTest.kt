@@ -52,10 +52,9 @@ class SearchAllPageTest {
     private var shown: ActivityController<ComponentActivity>? = null
     private val own = ytmFor
     private val order = SearchMerge.first
-    // (the app itself says here that Spotify, signed out, can't play: this page has it signed in)
     // (given at once, the frames of a row's shimmer never end: a step of the clock then lasted until the slow source had answered)
-    @Before fun frames() { Frames.pace(); Frames.fresh(); SearchMerge.first = { Source.SPOTIFY.takeIf { s -> s in it } } }
-    @After fun close() { shown?.pause()?.stop()?.destroy(); ytmFor = own; SearchMerge.first = order; YtmAuth.signOut() }
+    @Before fun frames() { Frames.pace(); Frames.fresh() }
+    @After fun close() { SearchMerge.first = order; shown?.pause()?.stop()?.destroy(); ytmFor = own; YtmAuth.signOut() }
 
     private fun root(v: View): RootForTest? {
         if (v is RootForTest) return v
@@ -89,6 +88,8 @@ class SearchAllPageTest {
         YtmAuth.init(f.prefs)
         assertTrue(YtmAuth.save("SAPISID=test; other=1"))
 
+        // (the app this test runs in is signed out of Spotify and says so; here all three can play)
+        SearchMerge.first = { null }
         val played = ArrayList<String>()
         m.pickSource(Source.SPOTIFY)
         m.search.pick(SearchScope.ALL)
