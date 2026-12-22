@@ -3,7 +3,7 @@ package com.oneuibook.siren.next.settings
 import android.content.SharedPreferences
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,13 +23,16 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -50,6 +53,7 @@ import com.oneuibook.siren.next.ytm.YtmAuth
 import com.oneuibook.siren.next.ytm.YtmFallback
 import com.oneuibook.siren.next.browse.Icon
 import com.oneuibook.siren.next.browse.LocalLook
+import com.oneuibook.siren.next.browse.LocalPageW
 import com.oneuibook.siren.next.browse.Press
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.browse.Route
@@ -70,20 +74,30 @@ object Tour {
     /** Tests start the app many times: the tour opens by itself only on a device, or when a test asks. */
     var autoInTests = false
 
-    /**
-     * The feature cards (this device's music first). 3.6.0 item 6 (user 12-20 "앱 시작할때 꾸미기 메뉴 상세 설명 추가"):
-     * three 꾸미기 cards after 하단바, on where the settings that change the look are (colour and player, covers, bottom
-     * bar / lyrics / widget); [PREF_SEEN] stays, those who saw the tour get the 새 기능 page ([News]).
-     */
-    val ICONS = listOf(BIcon.HOME, BIcon.PLAY, BIcon.LYRICS, BIcon.INFO, BIcon.SIDEBAR, BIcon.LIST,
-        BIcon.APPEARANCE, BIcon.ALBUM, BIcon.SETTINGS, BIcon.CHECK)
-    val TITLES = listOf(R.string.tour_1_t, R.string.tour_2_t, R.string.tour_3_t, R.string.tour_4_t, R.string.tour_5_t,
-        R.string.tour_6_t, R.string.tour_10_t, R.string.tour_11_t, R.string.tour_12_t, R.string.tour_8_t)
-    val BODIES = listOf(R.string.tour_1_b, R.string.tour_2_b, R.string.tour_3_b, R.string.tour_4_b, R.string.tour_5_b,
-        R.string.tour_6_b, R.string.tour_10_b, R.string.tour_11_b, R.string.tour_12_b, R.string.tour_8_b)
+    /** One card: its icon, its words; [pick]: a design card instead, something to choose under a live picture ([DesignPick]). */
+    class Card(val icon: BIcon, val title: Int, val body: Int, val pick: DesignPick.Kind? = null)
 
-    /** 3.6.0 item 6: where the 꾸미기 cards start ([News] opens the tour there). */
-    val DECOR_FIRST = TITLES.indexOf(R.string.tour_10_t)
+    /**
+     * The three design cards (docs/START_DESIGN_PLAN.md, user 12-23 03:03 KST "앱 시작할때 디자인 컨피규레이션 UI"): the
+     * colours, the player's look, the bottom bar. In place of 3.6.0's 꾸미기 ①②③, which told where the settings are.
+     */
+    private val PICKS = listOf(
+        Card(BIcon.APPEARANCE, R.string.pick_color_t, R.string.pick_color_b, DesignPick.Kind.COLOR),
+        Card(BIcon.PLAY, R.string.pick_player_t, R.string.pick_player_b, DesignPick.Kind.PLAYER),
+        Card(BIcon.SIDEBAR, R.string.pick_bar_t, R.string.pick_bar_b, DesignPick.Kind.BAR))
+
+    /**
+     * The feature cards (this device's music first), the design cards after 하단바. [PREF_SEEN] stays: those who saw the
+     * tour open the design cards from the 새 기능 page ([News]) or Settings > 화면 꾸미기.
+     */
+    val CARDS = listOf(
+        Card(BIcon.HOME, R.string.tour_1_t, R.string.tour_1_b),
+        Card(BIcon.PLAY, R.string.tour_2_t, R.string.tour_2_b),
+        Card(BIcon.LYRICS, R.string.tour_3_t, R.string.tour_3_b),
+        Card(BIcon.INFO, R.string.tour_4_t, R.string.tour_4_b),
+        Card(BIcon.SIDEBAR, R.string.tour_5_t, R.string.tour_5_b),
+        Card(BIcon.LIST, R.string.tour_6_t, R.string.tour_6_b)) + PICKS +
+        Card(BIcon.CHECK, R.string.tour_8_t, R.string.tour_8_b)
 
     /** The sign-in steps after the feature cards. */
     enum class Step { MAIN, FALLBACK, YTM }
@@ -114,14 +128,16 @@ object Tour {
      * A set of cards in the tour's frame: [signIn] the whole tour (its sign-in steps after the cards, the guide at its end);
      * else [done] when it closes. [action]: one card's button (its index, its label, what it opens).
      */
-    class Deck(val icons: List<BIcon>, val titles: List<Int>, val bodies: List<Int>, val signIn: Boolean,
-               val done: (BrowseModel) -> Unit = {}, val action: Triple<Int, Int, (BrowseModel) -> Unit>? = null)
+    class Deck(val cards: List<Card>, val signIn: Boolean,
+               val done: (BrowseModel) -> Unit = {}, val action: Triple<Int, Int, (BrowseModel) -> Unit>? = null,
+               /** The last card's button. */
+               val end: Int = R.string.tour_done)
 
     /** The whole tour. */
-    val FULL = Deck(ICONS, TITLES, BODIES, signIn = true)
+    val FULL = Deck(CARDS, signIn = true)
 
-    /** 3.6.0 item 6: the 꾸미기 cards alone ([News]' last card opens them, Route.Settings("decor")). */
-    val DECOR = (DECOR_FIRST until DECOR_FIRST + 3).let { r -> Deck(r.map { ICONS[it] }, r.map { TITLES[it] }, r.map { BODIES[it] }, signIn = false) }
+    /** The design cards alone, Route.Settings("decor"): from the 새 기능 page and from the top of Settings > 화면 꾸미기. */
+    val DECOR = Deck(PICKS, signIn = false, end = R.string.cover_edit_done)
 
     /** A sideways swipe of [dx], [dy] (dp) turns the page: far enough and mostly sideways (old fling: 48dp, 1.5×). */
     fun turn(dx: Float, dy: Float): Int = when {
@@ -134,7 +150,7 @@ object Tour {
 /**
  * 3.6.0 item 7 (user 12-20 "이번 업데이트에도 신기능 설명 추가"): the 새 기능 page, in the tour's frame: shown once after an
  * update that has new cards ([CURRENT] in [PREF_SEEN]), never on a first install (the tour shows there, and this is
- * marked seen), again from Settings under 앱 둘러보기. Its last card opens the 꾸미기 cards ([Tour.DECOR]).
+ * marked seen), again from Settings under 앱 둘러보기. Its first card opens the design cards ([Tour.DECOR]).
  */
 object News {
     const val PREF_SEEN = "news_seen"
@@ -158,13 +174,17 @@ object News {
 
     fun markSeen(prefs: SharedPreferences, current: String = CURRENT) = prefs.edit().putString(PREF_SEEN, current).apply()
 
-    // (3.7.0 S5: the settings' new groups first; 3.6's cards after it, as an update from before 3.6 has not seen them)
-    val DECK = Tour.Deck(
-        listOf(BIcon.SLIDERS, BIcon.ALBUM, BIcon.APPEARANCE, BIcon.HOME, BIcon.LYRICS, BIcon.SLIDERS),
-        listOf(R.string.news_6_t, R.string.news_1_t, R.string.news_2_t, R.string.news_3_t, R.string.news_4_t, R.string.news_5_t),
-        listOf(R.string.news_6_b, R.string.news_1_b, R.string.news_2_b, R.string.news_3_b, R.string.news_4_b, R.string.news_5_b),
+    // (the design cards first, docs/START_DESIGN_PLAN.md 4; then 3.7's and 3.6's. [CURRENT] stays until the next official
+    // release writes its own cards, plan 6)
+    val DECK = Tour.Deck(listOf(
+        Tour.Card(BIcon.APPEARANCE, R.string.news_7_t, R.string.news_7_b),
+        Tour.Card(BIcon.SLIDERS, R.string.news_6_t, R.string.news_6_b),
+        Tour.Card(BIcon.ALBUM, R.string.news_1_t, R.string.news_1_b),
+        Tour.Card(BIcon.PLAY, R.string.news_2_t, R.string.news_2_b),
+        Tour.Card(BIcon.HOME, R.string.news_3_t, R.string.news_3_b),
+        Tour.Card(BIcon.LYRICS, R.string.news_4_t, R.string.news_4_b)),
         signIn = false, done = { m -> markSeen(m.prefs) },
-        action = Triple(5, R.string.news_decor) { m -> m.open(Route.Settings("decor")) })
+        action = Triple(0, R.string.news_decor) { m -> m.open(Route.Settings("decor")) })
 }
 
 @Composable
@@ -173,88 +193,99 @@ internal fun TourPage(m: BrowseModel, a: BrowseActions, deck: Tour.Deck = Tour.F
     var step by remember { mutableIntStateOf(0) }
     var main by remember { mutableStateOf(Accounts.main(m)) }
     LaunchedEffect(Unit) { if (deck.signIn) Tour.markSeen(m.prefs) else deck.done(m) }
-    val cards = deck.titles.size
+    val cards = deck.cards.size
     val after = if (deck.signIn) Tour.steps(main) else emptyList()
     val n = cards + after.size
     val last = step == n - 1
     val sign = if (step >= cards) after[step - cards] else null
+    val card = if (sign == null) deck.cards[step] else null
+    // (a design card with a picture is wide on a wide page; beside the player itself the picture is not drawn, so it isn't)
+    val pageW = LocalPageW.current.takeIf { it > 0f } ?: LocalConfiguration.current.screenWidthDp.toFloat()
+    val picture = card?.pick?.picture == true && LocalPreviewHost.current?.beside != true
+    val wide = picture && pageW >= PlayerPreviewSize.WIDE_PAGE
     fun go(i: Int) { step = i.coerceIn(0, n - 1) }
     fun finish() { if (deck.signIn) Tour.finish(m) else m.back() }
     val d = LocalDensity.current.density
+    // (the swipe below outlives a step and the main service's choice, which changes how many steps there are)
+    val lastStep by rememberUpdatedState(n - 1)
     BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 20.dp), contentAlignment = Alignment.TopCenter) {
         val shape = RoundedCornerShape(26.dp)
         Column(
-            Modifier.width(min(440.dp, maxWidth - 36.dp)).background(look.card, shape)
+            Modifier.width(if (wide) min(760.dp, maxWidth - 48.dp) else min(440.dp, maxWidth - 36.dp)).background(look.card, shape)
                 .border(0.6.dp, if (look.dark) Color(0x18FFFFFF) else Color(0x0E000000), shape)
                 .pointerInput(Unit) {
-                    var dx = 0f; var dy = 0f
-                    detectDragGestures(onDragStart = { dx = 0f; dy = 0f }, onDragEnd = {
-                        when (Tour.turn(dx / d, dy / d)) { 1 -> if (step < n - 1) step++; -1 -> if (step > 0) step-- }
-                    }) { ch, drag -> ch.consume(); dx += drag.x; dy += drag.y }
+                    // (sideways only: up and down is the page's, a card can be taller than it, e.g. the colour card with its sliders)
+                    var from = Offset.Zero; var at = Offset.Zero
+                    detectHorizontalDragGestures(onDragStart = { from = it; at = it }, onDragEnd = {
+                        when (Tour.turn((at.x - from.x) / d, (at.y - from.y) / d)) { 1 -> if (step < lastStep) step++; -1 -> if (step > 0) step-- }
+                    }) { ch, _ -> ch.consume(); at = ch.position }
                 }
-                .padding(start = 24.dp, end = 24.dp, top = 30.dp, bottom = 28.dp),
+                .padding(start = 24.dp, end = 24.dp, top = if (card?.pick != null) 26.dp else 30.dp, bottom = if (card?.pick != null) 26.dp else 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            val icon = when (sign) { null -> deck.icons[step]; Tour.Step.MAIN -> BIcon.PROFILE; Tour.Step.FALLBACK -> BIcon.INFINITY; Tour.Step.YTM -> BIcon.LINK }
-            Box(Modifier.size(64.dp).background(look.accent.copy(alpha = if (look.dark) 0.18f else 0.10f), CircleShape), contentAlignment = Alignment.Center) {
-                Icon(icon, look.accent, Modifier.size(32.dp), size = 30f)
-            }
-            BasicText("${step + 1} / $n", Modifier.padding(top = 16.dp), style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = look.text2))
-            val title = when (sign) { null -> deck.titles[step]; Tour.Step.MAIN -> R.string.tour_main_t; Tour.Step.FALLBACK -> R.string.tour_fb_t; Tour.Step.YTM -> R.string.tour_ytm_t }
-            BasicText(stringResource(title), Modifier.padding(top = 6.dp),
-                style = TextStyle(fontSize = 21.sp, fontWeight = FontWeight.SemiBold, color = look.text, textAlign = TextAlign.Center))
-            val bodyStyle = TextStyle(fontSize = 15.sp, color = look.text, lineHeight = 15.sp * 1.4f)
-            when (sign) {
-                null -> {
-                    BasicText(stringResource(deck.bodies[step]), Modifier.fillMaxWidth().padding(top = 16.dp), style = bodyStyle)
-                    deck.action?.takeIf { it.first == step }?.let { (_, label, open) ->
-                        val text = stringResource(label)
-                        Box(Modifier.padding(top = 16.dp).height(44.dp).background(look.accent.copy(alpha = if (look.dark) 0.18f else 0.10f), CircleShape)
-                            .pressable(Press.BUTTON, { open(m) }).semantics { contentDescription = text }.padding(horizontal = 22.dp),
-                            contentAlignment = Alignment.Center) {
-                            BasicText(text, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = look.accent))
+            if (card?.pick != null) DesignPickCard(m, card, card.pick, "${step + 1} / $n", wide, picture)
+            else {
+                val icon = when (sign) { null -> card!!.icon; Tour.Step.MAIN -> BIcon.PROFILE; Tour.Step.FALLBACK -> BIcon.INFINITY; Tour.Step.YTM -> BIcon.LINK }
+                Box(Modifier.size(64.dp).background(look.accent.copy(alpha = if (look.dark) 0.18f else 0.10f), CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(icon, look.accent, Modifier.size(32.dp), size = 30f)
+                }
+                BasicText("${step + 1} / $n", Modifier.padding(top = 16.dp), style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = look.text2))
+                val title = when (sign) { null -> card!!.title; Tour.Step.MAIN -> R.string.tour_main_t; Tour.Step.FALLBACK -> R.string.tour_fb_t; Tour.Step.YTM -> R.string.tour_ytm_t }
+                BasicText(stringResource(title), Modifier.padding(top = 6.dp),
+                    style = TextStyle(fontSize = 21.sp, fontWeight = FontWeight.SemiBold, color = look.text, textAlign = TextAlign.Center))
+                val bodyStyle = TextStyle(fontSize = 15.sp, color = look.text, lineHeight = 15.sp * 1.4f)
+                when (sign) {
+                    null -> {
+                        BasicText(stringResource(card!!.body), Modifier.fillMaxWidth().padding(top = 16.dp), style = bodyStyle)
+                        deck.action?.takeIf { it.first == step }?.let { (_, label, open) ->
+                            val text = stringResource(label)
+                            Box(Modifier.padding(top = 16.dp).height(44.dp).background(look.accent.copy(alpha = if (look.dark) 0.18f else 0.10f), CircleShape)
+                                .pressable(Press.BUTTON, { open(m) }).semantics { contentDescription = text }.padding(horizontal = 22.dp),
+                                contentAlignment = Alignment.Center) {
+                                BasicText(text, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = look.accent))
+                            }
                         }
                     }
-                }
-                Tour.Step.MAIN -> {
-                    BasicText(stringResource(R.string.tour_main_b), Modifier.fillMaxWidth().padding(top = 16.dp), style = bodyStyle)
-                    Choice(Source.SPOTIFY, stringResource(R.string.tour_main_spotify), main == Source.SPOTIFY) { main = Source.SPOTIFY; Accounts.choose(m, Source.SPOTIFY) }
-                    Choice(Source.YTM, stringResource(R.string.tour_main_ytm), main == Source.YTM) { main = Source.YTM; Accounts.choose(m, Source.YTM) }
-                }
-                Tour.Step.FALLBACK -> {
-                    BasicText(stringResource(R.string.tour_fb_b), Modifier.fillMaxWidth().padding(top = 16.dp), style = bodyStyle)
-                    var on by remember { mutableStateOf(YtmFallback.chosen(m.prefs)) }
-                    Row(Modifier.fillMaxWidth().padding(top = 14.dp).background(look.chip, RoundedCornerShape(18.dp))
-                        .pressable(Press.ROW, { on = !on; YtmFallback.set(m.prefs, on) }).padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            BasicText(stringResource(R.string.fallback_mode), style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Medium, color = look.text))
-                            // (it needs YouTube Music's sign-in, the next page, user 12-13)
-                            val signed by YtmAuth.account.collectAsState()
-                            BasicText(stringResource(if (signed != null) R.string.fallback_mode_note else R.string.fallback_needs_ytm_next), Modifier.padding(top = 2.dp),
-                                style = TextStyle(fontSize = 13.sp, color = look.text2))
-                        }
-                        OneUiSwitch(on) { on = it; YtmFallback.set(m.prefs, it) }
+                    Tour.Step.MAIN -> {
+                        BasicText(stringResource(R.string.tour_main_b), Modifier.fillMaxWidth().padding(top = 16.dp), style = bodyStyle)
+                        Choice(Source.SPOTIFY, stringResource(R.string.tour_main_spotify), main == Source.SPOTIFY) { main = Source.SPOTIFY; Accounts.choose(m, Source.SPOTIFY) }
+                        Choice(Source.YTM, stringResource(R.string.tour_main_ytm), main == Source.YTM) { main = Source.YTM; Accounts.choose(m, Source.YTM) }
                     }
-                }
-                Tour.Step.YTM -> {
-                    val acc by YtmAuth.account.collectAsState()
-                    BasicText(stringResource(R.string.tour_ytm_b), Modifier.fillMaxWidth().padding(top = 16.dp), style = bodyStyle)
-                    val who = acc
-                    if (who != null) BasicText(stringResource(R.string.tour_ytm_in, who.name.ifEmpty { "YouTube Music" }), Modifier.fillMaxWidth().padding(top = 12.dp),
-                        style = bodyStyle.copy(color = look.accent, fontWeight = FontWeight.SemiBold))
-                    else {
-                        val label = stringResource(R.string.ytm_signin)
-                        Box(Modifier.padding(top = 16.dp).height(44.dp).background(look.accent.copy(alpha = if (look.dark) 0.18f else 0.10f), CircleShape)
-                            .pressable(Press.BUTTON, { a.signIn(Source.YTM) }).semantics { contentDescription = label }.padding(horizontal = 22.dp),
-                            contentAlignment = Alignment.Center) {
-                            BasicText(label, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = look.accent))
+                    Tour.Step.FALLBACK -> {
+                        BasicText(stringResource(R.string.tour_fb_b), Modifier.fillMaxWidth().padding(top = 16.dp), style = bodyStyle)
+                        var on by remember { mutableStateOf(YtmFallback.chosen(m.prefs)) }
+                        Row(Modifier.fillMaxWidth().padding(top = 14.dp).background(look.chip, RoundedCornerShape(18.dp))
+                            .pressable(Press.ROW, { on = !on; YtmFallback.set(m.prefs, on) }).padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                BasicText(stringResource(R.string.fallback_mode), style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Medium, color = look.text))
+                                // (it needs YouTube Music's sign-in, the next page, user 12-13)
+                                val signed by YtmAuth.account.collectAsState()
+                                BasicText(stringResource(if (signed != null) R.string.fallback_mode_note else R.string.fallback_needs_ytm_next), Modifier.padding(top = 2.dp),
+                                    style = TextStyle(fontSize = 13.sp, color = look.text2))
+                            }
+                            OneUiSwitch(on) { on = it; YtmFallback.set(m.prefs, it) }
                         }
                     }
-                    if (main == Source.SPOTIFY && who == null && YtmFallback.chosen(m.prefs)) BasicText(stringResource(R.string.fallback_needs_ytm_long),
-                        Modifier.fillMaxWidth().padding(top = 12.dp), style = bodyStyle.copy(color = look.text2))
-                    if (main == Source.SPOTIFY) BasicText(stringResource(if (m.auth?.configured == true) R.string.tour_9_ready else R.string.tour_9_setup),
-                        Modifier.fillMaxWidth().padding(top = 16.dp), style = bodyStyle.copy(color = look.text2))
+                    Tour.Step.YTM -> {
+                        val acc by YtmAuth.account.collectAsState()
+                        BasicText(stringResource(R.string.tour_ytm_b), Modifier.fillMaxWidth().padding(top = 16.dp), style = bodyStyle)
+                        val who = acc
+                        if (who != null) BasicText(stringResource(R.string.tour_ytm_in, who.name.ifEmpty { "YouTube Music" }), Modifier.fillMaxWidth().padding(top = 12.dp),
+                            style = bodyStyle.copy(color = look.accent, fontWeight = FontWeight.SemiBold))
+                        else {
+                            val label = stringResource(R.string.ytm_signin)
+                            Box(Modifier.padding(top = 16.dp).height(44.dp).background(look.accent.copy(alpha = if (look.dark) 0.18f else 0.10f), CircleShape)
+                                .pressable(Press.BUTTON, { a.signIn(Source.YTM) }).semantics { contentDescription = label }.padding(horizontal = 22.dp),
+                                contentAlignment = Alignment.Center) {
+                                BasicText(label, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = look.accent))
+                            }
+                        }
+                        if (main == Source.SPOTIFY && who == null && YtmFallback.chosen(m.prefs)) BasicText(stringResource(R.string.fallback_needs_ytm_long),
+                            Modifier.fillMaxWidth().padding(top = 12.dp), style = bodyStyle.copy(color = look.text2))
+                        if (main == Source.SPOTIFY) BasicText(stringResource(if (m.auth?.configured == true) R.string.tour_9_ready else R.string.tour_9_setup),
+                            Modifier.fillMaxWidth().padding(top = 16.dp), style = bodyStyle.copy(color = look.text2))
+                    }
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalArrangement = Arrangement.Center) {
@@ -270,7 +301,7 @@ internal fun TourPage(m: BrowseModel, a: BrowseActions, deck: Tour.Deck = Tour.F
                     BasicText(left, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = look.accent))
                 }
                 Spacer(Modifier.weight(1f))
-                val right = stringResource(when { !last -> R.string.tour_next; deck.signIn && Tour.needsSpotifySetup(m) -> R.string.setup_spotify; else -> R.string.tour_done })
+                val right = stringResource(when { !last -> R.string.tour_next; deck.signIn && Tour.needsSpotifySetup(m) -> R.string.setup_spotify; else -> deck.end })
                 Box(Modifier.height(44.dp).background(look.accent, CircleShape).pressable(Press.BUTTON, { if (!last) go(step + 1) else finish() })
                     .semantics { contentDescription = right }.padding(horizontal = 22.dp), contentAlignment = Alignment.Center) {
                     BasicText(right, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White))

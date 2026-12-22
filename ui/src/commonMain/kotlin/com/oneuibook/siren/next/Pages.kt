@@ -72,7 +72,7 @@ internal fun Pages(
         // the old Dock: the tablet row in a tablet-sized window (wide, ≥ 840dp: Classic.tabletDock)
         val tablet = com.oneuibook.siren.next.layout.Classic.tabletDock(win.w, win.h)
         val places by m.nav.places.collectAsState()
-        val folds = folded && collapses && music && !tablet && win.w < Dock.ROW_MIN_W
+        val folds = folded && collapses && music && Dock.folds(win.w, win.h)
         val bar = top == null || music
         val barH = if (!bar) 0f else Dock.chrome(Dock.geometry(w, h, foot, tablet, places.size + 1, if (music) 1f else 0f, if (folds) 1f else 0f, win.w), h)
         // (the bar and the pages' foot under it go by the one fold)
