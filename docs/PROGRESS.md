@@ -2,16 +2,18 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
-## PC판 0.3.0 준비: 미디어 키 (2026-12-23, 브랜치 `claude/project-thread-h2ucww`)
+## PC판 0.3.0 준비: 미디어 키와 출력 고르기 (2026-12-23, 브랜치 `claude/project-thread-h2ucww`)
 
 - 키보드의 미디어 키와 Windows의 재생 창(음량 옆, 잠금 화면)이 Siren의 곡을 보이고 조작함: 재생·일시정지, 이전·다음, 위치 옮기기, 커버(`desktop/native/src/controls.rs`, `MediaKeys.kt`). 계획의 souvlaki 대신 이미 쓰는 `windows` 크레이트의 기능만 더 켬(새 라이브러리 없음).
 - Spotify 페이지(WebView2)는 미디어 키를 받지 않게 함: 그러지 않으면 Windows에 재생 창이 둘 뜸.
 - CI의 확인: 다른 프로그램의 자리에서 Windows에 곡을 물어 제목과 가수가 맞는지, 거기서 누른 "다음"이 앱에 오는지.
+- 출력 고르기: 플레이어의 "이 PC"를 누르면 이 PC의 출력 목록이 뜨고, 내 음악 파일은 고른 곳에서 나옴(재생 중에도 이어짐, 다음 실행에도 기억). 고른 것이 없어지면 Windows 기본 출력으로. Spotify는 숨은 브라우저가 소리를 내서 언제나 Windows 기본 출력.
 - 모르는 것: 재생 창에 앱 이름이 "Siren"으로 나오는지. Java의 실행 파일로 켜서 다른 이름일 수 있음.
 
 [실기기]
 - [ ] 키보드나 이어폰의 재생·다음 단추가 폴더 곡과 Spotify 곡에서 먹힘
 - [ ] Windows 음량 창에 곡이 하나만 뜨고 커버가 맞음
+- [ ] "이 PC"에서 다른 출력을 고르면 파일 음악이 그쪽에서 이어짐
 
 ## PC판 배치 2: 위쪽 줄 + 왼쪽 보관함 (2026-12-23, 브랜치 `claude/project-thread-h2ucww`, 아직 전달 안 함)
 
