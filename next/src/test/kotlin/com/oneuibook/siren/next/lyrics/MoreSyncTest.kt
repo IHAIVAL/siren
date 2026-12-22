@@ -1,7 +1,6 @@
 package com.oneuibook.siren.next.lyrics
 
 import com.oneuibook.siren.next.settings.LyricsPrefs
-import com.oneuibook.siren.next.ytm.YtmLyrics
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -125,20 +124,6 @@ class MoreSyncTest {
         assertEquals("the very recording", 214_000L, r.srcDurationMs)
         assertFalse(YtmLyricsSource { "Hi\nThere" }.lookup(q.copy(key = "ytm:dQw4w9WgXcQ"), false)!!.synced)
         assertNull("a bad video id is not asked", YtmLyricsSource { "x" }.lookup(q.copy(key = "ytm:bad"), false))
-    }
-
-    @Test fun youTubeMusicTabAndItsLines() {
-        val next = JSONObject("""{"contents":{"singleColumnMusicWatchNextResultsRenderer":{"tabbedRenderer":{"watchNextTabbedResultsRenderer":{"tabs":[
-            {"tabRenderer":{"title":"Up next"}},
-            {"tabRenderer":{"title":"Lyrics","endpoint":{"browseEndpoint":{"browseId":"MPLYt_abc","params":"p1"}}}}]}}}}}""")
-        assertEquals("MPLYt_abc" to "p1", YtmLyrics.tab(next))
-        assertNull(YtmLyrics.tab(JSONObject("""{"contents":{}}""")))
-        val timed = JSONObject("""{"contents":{"x":{"timedLyricsData":[
-            {"lyricLine":"Hi","cueRange":{"startTimeMilliseconds":"61230"}},{"lyricLine":"","cueRange":{"startTimeMilliseconds":"62000"}}]}}}""")
-        assertEquals("[01:01.23]Hi\n", YtmLyrics.text(timed))
-        val plain = JSONObject("""{"contents":{"musicDescriptionShelfRenderer":{"description":{"runs":[{"text":"Hi\n"},{"text":"There"}]}}}}""")
-        assertEquals("Hi\nThere", YtmLyrics.text(plain))
-        assertNull(YtmLyrics.text(JSONObject("{}")))
     }
 
     @Test fun builtInOrderAndWordSyncBackupsRankOverLineSync() {

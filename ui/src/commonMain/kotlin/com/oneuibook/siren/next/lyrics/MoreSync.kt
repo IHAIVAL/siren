@@ -81,6 +81,6 @@ class Unison(http: LyricsHttp) : CoreProvider(LyricsProvider.unison(LyricsHttp.n
 /**
  * A YouTube Music song's own Lyrics tab (upstream LyricsSources.youtubeMusic): only for songs played from YouTube Music
  * (key "ytm:<video id>"), the very recording, so its length is the track's. [read]: the tab as LRC when YouTube Music
- * times it (`timedLyricsData`), else its plain text, or null ([com.oneuibook.siren.next.ytm.YtmLyrics]).
+ * times it (`timedLyricsData`), else its plain text, or null ([com.oneuibook.siren.next.ytm.YtmCatalog.lyrics]).
  */
 class YtmLyricsSource(read: (String) -> String?) : CoreProvider(LyricsProvider.ytmTab(asking(read)))

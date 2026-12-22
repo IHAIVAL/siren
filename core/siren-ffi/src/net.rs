@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use siren_net::{NetError, Request, Trust, Untrusted};
+use siren_net::{Answer, Http, Net, NetError, Request, Trust, Untrusted};
 
 /// The phone's word on a server's certificates (its trust manager, with the app's network_security_config).
 #[uniffi::export(with_foreign)]
@@ -90,6 +90,23 @@ impl std::fmt::Display for NetFailure {
     }
 }
 
+impl From<uniffi::UnexpectedUniFFICallbackError> for NetFailure {
+    fn from(e: uniffi::UnexpectedUniFFICallbackError) -> NetFailure {
+        NetFailure::Failed { why: e.reason }
+    }
+}
+
+impl From<NetFailure> for NetError {
+    fn from(e: NetFailure) -> NetError {
+        match e {
+            NetFailure::Refused { why } => NetError::Refused(why),
+            NetFailure::Timeout => NetError::Timeout,
+            NetFailure::TooLong => NetError::TooLong,
+            NetFailure::Failed { why } => NetError::Failed(why),
+        }
+    }
+}
+
 impl From<NetError> for NetFailure {
     fn from(e: NetError) -> NetFailure {
         match e {
@@ -125,4 +142,57 @@ pub fn net_send(request: NetRequest) -> Result<NetAnswer, NetFailure> {
             .collect(),
         body: answer.body,
     })
+}
+
+// ---- where the sources' requests go
+
+/// A made-up web, for tests.
+#[uniffi::export(with_foreign)]
+pub trait SourceWeb: Send + Sync {
+    fn send(&self, request: NetRequest) -> Result<NetAnswer, NetFailure>;
+}
+
+struct MadeUp(Arc<dyn SourceWeb>);
+
+impl Http for MadeUp {
+    fn send(&self, r: &Request) -> Result<Answer, NetError> {
+        let header = |(name, value): &(&str, &str)| NetHeader {
+            name: name.to_string(),
+            value: value.to_string(),
+        };
+        let sent = self.0.send(NetRequest {
+            method: r.method.into(),
+            url: r.url.into(),
+            headers: r.headers.iter().map(header).collect(),
+            body: r.body.clone(),
+            hosts: r.hosts.map(|h| h.iter().map(|h| h.to_string()).collect()),
+            follow: r.follow,
+            connect_ms: r.connect_ms,
+            read_ms: r.read_ms,
+            most: None,
+        })?;
+        Ok(Answer {
+            code: sent.code as u16,
+            headers: sent.headers.into_iter().map(|h| (h.name, h.value)).collect(),
+            body: sent.body,
+        })
+    }
+}
+
+/// Where the sources' requests go.
+#[derive(uniffi::Object)]
+pub struct SourceNet(pub(crate) Arc<dyn Http>);
+
+#[uniffi::export]
+impl SourceNet {
+    /// The core's own client.
+    #[uniffi::constructor]
+    pub fn core() -> Arc<SourceNet> {
+        Arc::new(SourceNet(Arc::new(Net)))
+    }
+
+    #[uniffi::constructor]
+    pub fn made_up(web: Arc<dyn SourceWeb>) -> Arc<SourceNet> {
+        Arc::new(SourceNet(Arc::new(MadeUp(web))))
+    }
 }

@@ -403,18 +403,6 @@ class YtmStreamTest {
         assertEquals("user upload (YouTube video)", YtmStream.typeWords(YtmStream.typeOf(vid)))
         assertEquals("YouTube Music song (official audio)", YtmStream.typeWords("MUSIC_VIDEO_TYPE_ATV"))
         assertEquals("official music video", YtmStream.typeWords("MUSIC_VIDEO_TYPE_OMV"))
-        // (a row's play button carries it)
-        val row = JSONObject().put("musicResponsiveListItemRenderer", JSONObject()
-            .put("flexColumns", JSONArray().put(JSONObject().put("musicResponsiveListItemFlexColumnRenderer", JSONObject()
-                .put("text", JSONObject().put("runs", JSONArray().put(JSONObject().put("text", "怪獣の花唄")))))))
-            .put("playlistItemData", JSONObject().put("videoId", vid))
-            .put("overlay", JSONObject().put("musicItemThumbnailOverlayRenderer", JSONObject().put("content", JSONObject()
-                .put("musicPlayButtonRenderer", JSONObject().put("playNavigationEndpoint", JSONObject().put("watchEndpoint", JSONObject()
-                    .put("videoId", vid).put("watchEndpointMusicSupportedConfigs", JSONObject().put("watchEndpointMusicConfig",
-                        JSONObject().put("musicVideoType", "MUSIC_VIDEO_TYPE_ATV"))))))))))
-        val out = ArrayList<YtmItem>()
-        YtmParse.items(row, out, 5)
-        assertEquals("MUSIC_VIDEO_TYPE_ATV", out.single().videoType)
     }
 
     @Test fun onlyYouTubeMediaHostsOverHttps() {

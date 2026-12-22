@@ -52,7 +52,7 @@ class YtmLikes(
     fun pending(): Map<String, Boolean> = synchronized(lock) { read() }
 
     private fun send(videoId: String, on: Boolean): Boolean = try {
-        catalog().call(if (on) "like/like" else "like/removelike", JSONObject().put("target", JSONObject().put("videoId", videoId)))
+        catalog().like(videoId, on)
         true
     } catch (e: YtmError) {
         // (signed out meanwhile: what waits is dropped, the app's like stays)

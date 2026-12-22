@@ -1386,6 +1386,7 @@ dependencies = [
  "siren-match",
  "siren-net",
  "siren-play",
+ "siren-sources",
  "siren-store",
  "siren-sync",
  "siren-text",
@@ -1437,6 +1438,15 @@ dependencies = [
  "siren-golden",
  "siren-match",
  "siren-sync",
+ "siren-text",
+]
+
+[[package]]
+name = "siren-sources"
+version = "0.4.0"
+dependencies = [
+ "siren-golden",
+ "siren-net",
  "siren-text",
 ]
 
