@@ -1,6 +1,7 @@
 package com.oneuibook.siren.next.playback
 
 import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.core.ffi.Added
 import com.oneuibook.siren.next.core.ffi.Far
 import com.oneuibook.siren.next.core.ffi.ListSong
 import com.oneuibook.siren.next.core.ffi.Note
@@ -88,7 +89,7 @@ class PlayRouter(private val local: LocalPlayback, spotify: SpotifyPlayback, pri
     private val far: Remote? get() = remote?.takeIf { it.on }
 
     private val brain = local.brain
-    /** The shared playlist playing. */
+    /** The app's own queue: a shared playlist, or a list a song of another source was put into. */
     val mixed = MixedQueue(brain)
     val sleep = SleepTimer(brain)
 
@@ -120,8 +121,11 @@ class PlayRouter(private val local: LocalPlayback, spotify: SpotifyPlayback, pri
     fun playLocal(list: List<LocalSong>, index: Int, sourceKey: String? = null, sourceTitle: String? = null, shuffle: Boolean = false) =
         brain.playPhone(list.map { it.core() }, index, sourceKey?.wire(), sourceTitle?.wire(), shuffle)
 
-    /** A YouTube Music song right after the playing one; false when the phone's player is not the one playing. */
-    fun playNext(song: LocalSong): Boolean = if (far != null) false else local.playNext(song)
+    /**
+     * [e] right after the playing song, or (not [next]) after those put there before: in the list that plays when its player
+     * has [e] too, else what plays becomes the app's queue, the playing song not cut. [Added.BY_SPOTIFY]: Spotify is asked.
+     */
+    fun enqueue(e: Entry, next: Boolean): Added = brain.enqueue(e.wire(), next)
 
     /** A YouTube Music song's radio (user 12-12): [seed] plays, its radio follows, named [name]. */
     fun playYtmRadio(seed: LocalSong, name: String) = brain.playRadio(seed.core(), name.wire())
@@ -207,6 +211,7 @@ class PlayRouter(private val local: LocalPlayback, spotify: SpotifyPlayback, pri
             Note.LoginNeeded -> R.string.login_needed
             Note.NotFound -> R.string.upl_not_found
             Note.FromYtm -> R.string.upl_fallback_ytm
+            Note.OnlySpotify -> R.string.queue_only_spotify
             is Note.FromPhone -> if (n.named) R.string.upl_fallback_local_name else R.string.upl_fallback_local
             is Note.FromSpotify -> if (n.named) R.string.upl_fallback_spotify_name else R.string.upl_fallback_spotify
         })

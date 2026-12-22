@@ -1218,8 +1218,7 @@ fun PlayerScreen(
                     motion.run(motion.sheet, 0f)
                     if (kind.split) motion.run(motion.expand, 0f) else motion.run(motion.open, 0f)
                 }
-                else Queue(Modifier.at(lay.sheetPanel).graphicsLayer { alpha = lay.queueAlpha.coerceIn(0f, 1f) }, app, s.upNext,
-                    s.context.name.ifEmpty { s.track?.album.orEmpty() }, s.context.uri, s.shuffle, s.repeat, actions, top = if (lay.sheetTravel > 1f) 4f else 0f,
+                else Queue(Modifier.at(lay.sheetPanel).graphicsLayer { alpha = lay.queueAlpha.coerceIn(0f, 1f) }, app, s, actions, top = if (lay.sheetTravel > 1f) 4f else 0f,
                     end = if (lay.sheetTravel > 1f) PANEL_SIDE else Layout.queueEnd(lay.sheetPanel, lay.more),
                     toLyrics = if (lay.wash > 0f) null else ({ motion.toggleLyrics() })) {
                     // (old leaveForPage, as the song info's)
@@ -1243,8 +1242,7 @@ fun PlayerScreen(
                 Panel.INFO -> SongInfo(Modifier.at(lay.pane2.copy(t = Layout.infoTop(lay.content.t + win.insets.top, lay.pane2, lay.more))).ciMark("pane2").testTag(TAG_PANE2).graphicsLayer { alpha = a2 }, app, shown.track ?: s.track) {
                     motion.run(motion.sheet, 0f); motion.run(motion.expand, 0f)
                 }
-                Panel.QUEUE -> Queue(Modifier.at(lay.pane2.copy(t = Layout.queueTop(lay.more))).ciMark("pane2").testTag(TAG_PANE2).graphicsLayer { alpha = a2 }, app, s.upNext,
-                    s.context.name.ifEmpty { s.track?.album.orEmpty() }, s.context.uri, s.shuffle, s.repeat, actions, top = 0f,
+                Panel.QUEUE -> Queue(Modifier.at(lay.pane2.copy(t = Layout.queueTop(lay.more))).ciMark("pane2").testTag(TAG_PANE2).graphicsLayer { alpha = a2 }, app, s, actions, top = 0f,
                     end = Layout.queueEnd(lay.pane2, lay.more), toLyrics = { motion.toggleLyrics() }) {
                     motion.run(motion.sheet, 0f); motion.run(motion.expand, 0f)
                 }
@@ -1560,20 +1558,24 @@ private const val SHEET_R = 24f
  */
 @Composable
 private fun Queue(
-    m: Modifier, app: SirenApp, rows: List<com.oneuibook.siren.next.state.Track>, from: String, fromUri: String?, shuffle: Boolean,
-    repeat: com.oneuibook.siren.next.state.RepeatMode, actions: PlateauActions, top: Float, end: Float, toLyrics: (() -> Unit)?, leave: () -> Unit,
+    m: Modifier, app: SirenApp, s: com.oneuibook.siren.next.state.PlayerState, actions: PlateauActions, top: Float, end: Float,
+    toLyrics: (() -> Unit)?, leave: () -> Unit,
 ) {
+    val rows = s.upNext
+    val from = s.context.name.ifEmpty { s.track?.album.orEmpty() }
+    val fromUri = s.context.uri
+    val scroll = rememberScrollState()
     // (old placeQueue: 4dp over the list in the phone's sheet, none beside the cover)
-    Column(m.verticalScroll(rememberScrollState()).padding(top = top.dp, bottom = 16.dp)) {
+    Column(m.verticalScroll(scroll).padding(top = top.dp, bottom = 16.dp)) {
         // (old loadQueue: a row of wide capsules, shuffle, repeat and autoplay ∞, and beside the cover the way over to the
         // lyrics; diff item 30)
         // (b42, user "다음 재생도!": the queue stands as far from the sides as the plateau, as the song info's cards do:
         // its capsules and its rows' faces 8dp in (were 24 and 16), the writing 14 inside them)
         Row(Modifier.fillMaxWidth().padding(start = PANEL_SIDE.dp, end = end.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            val one = repeat == com.oneuibook.siren.next.state.RepeatMode.ONE
+            val one = s.repeat == com.oneuibook.siren.next.state.RepeatMode.ONE
             var auto by remember { mutableStateOf(app.browse.prefs.getBoolean(AUTOPLAY, true)) }
-            Toggle(Glyph.SHUFFLE, shuffle, Modifier.weight(1f)) { actions.shuffle() }
-            Toggle(if (one) Glyph.REPEAT_ONE else Glyph.REPEAT, repeat != com.oneuibook.siren.next.state.RepeatMode.OFF, Modifier.weight(1f)) { actions.repeat() }
+            Toggle(Glyph.SHUFFLE, s.shuffle, Modifier.weight(1f)) { actions.shuffle() }
+            Toggle(if (one) Glyph.REPEAT_ONE else Glyph.REPEAT, s.repeat != com.oneuibook.siren.next.state.RepeatMode.OFF, Modifier.weight(1f)) { actions.repeat() }
             Toggle(Glyph.INFINITY, auto, Modifier.weight(1f).ciMark("queue_autoplay")) {
                 auto = !auto
                 app.browse.prefs.edit().putBoolean(AUTOPLAY, auto).apply()
@@ -1604,24 +1606,8 @@ private fun Queue(
         }
         if (rows.isEmpty()) BasicText(stringResource(R.string.queue_empty), Modifier.padding(horizontal = (PANEL_SIDE + 14f).dp, vertical = 10.dp),
             style = TextStyle(color = Color(0x99FFFFFF), fontSize = 14.sp))
-        // (old queueRow + tapToPlay: a tap plays from that song; the grip at the right; diff item 29)
-        rows.forEachIndexed { i, t ->
-            Row(Modifier.fillMaxWidth().padding(horizontal = PANEL_SIDE.dp, vertical = 2.dp).clip(RoundedCornerShape(14.dp))
-                .ciMark("queue_row_$i").tap { app.playFromQueue(i) }.padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                // (2.8.2, user 12-13 "그럼 재생 안되는 곡좀 미리 표기해주라니까", "풀백 작동도 미리 표기": as the lists' rows)
-                val ahead = if (t.id.source == com.oneuibook.siren.next.state.Source.SPOTIFY) com.oneuibook.siren.next.browse.aheadOf("spotify:track:" + t.id.local)
-                    else com.oneuibook.siren.next.ytm.YtmFallback.Ahead.PLAYS
-                val faint = com.oneuibook.siren.next.browse.aheadAlpha(if (com.oneuibook.siren.next.browse.isAway(t.id.value)) com.oneuibook.siren.next.ytm.YtmFallback.Ahead.CANT else ahead)
-                com.oneuibook.siren.next.browse.Art(t.artUrl, Modifier.size(44.dp).graphicsLayer { alpha = faint }, RoundedCornerShape(7.dp), px = 132)
-                Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp).graphicsLayer { alpha = faint }) {
-                    BasicText(t.title, style = TextStyle(color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    BasicText(t.artist, style = TextStyle(color = Color(0x99FFFFFF), fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                com.oneuibook.siren.next.browse.AheadMark(ahead, Color(0x99FFFFFF))
-                Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) { GlyphIcon(Glyph.DRAG, Color(0x66FFFFFF), Modifier.size(20.dp)) }
-            }
-        }
+        QueueRows(rows, s.track, QueueEdit(minOf(app.queueLeft(), rows.size), app::queueRemove, app::queueMove),
+            s.output.kind == com.oneuibook.siren.next.state.OutputDevice.Kind.CONNECT, scroll) { app.playFromQueue(it) }
     }
 }
 

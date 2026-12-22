@@ -128,6 +128,17 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
             .fold({ say(R.string.added_to_queue) }, { say(R.string.action_failed) })
     }
 
+    /** [it] into what plays, right after the playing song or (not [next]) after those put there before, and what came of it said. */
+    fun enqueue(a: BrowseActions, it: BrowseItem, next: Boolean) {
+        val e = com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromItem(it) ?: return say(R.string.queue_cant)
+        when (a.enqueue(e, next)) {
+            com.oneuibook.siren.next.core.ffi.Added.YES -> say(if (next) R.string.play_next_added else R.string.added_to_queue)
+            com.oneuibook.siren.next.core.ffi.Added.NO -> say(R.string.queue_cant)
+            // (Spotify plays its own list: its queue takes the song)
+            com.oneuibook.siren.next.core.ffi.Added.BY_SPOTIFY -> addToQueue(it)
+        }
+    }
+
     /** The playlists a song can go in: the user's own and the collaborative ones (old addToPlaylistDialog). */
     fun ownPlaylists(): List<BrowseItem> {
         val all = Items.of(spotify.page("/me/playlists?limit=50"))
@@ -248,12 +259,18 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions) {
         val open = stringResource(R.string.open_in_spotify); val share = stringResource(R.string.share)
         val radioTitle = stringResource(R.string.radio_title, it.artistName.ifEmpty { it.title })
         val addShared = stringResource(R.string.upl_add_track)
-        val ytmNext = stringResource(R.string.ytm_play_next)
+        val next = stringResource(R.string.play_next)
+        // (UNIFIED_MODE_PLAN §4.3: on every source's songs)
+        fun MutableList<Entry>.addQueue() {
+            add(Entry(next, BIcon.PLAYLIST_GO) { menu.enqueue(a, it, true) })
+            add(Entry(queue, BIcon.LIST) { menu.enqueue(a, it, false) })
+        }
         val ytmRadio = stringResource(R.string.ytm_radio_name, it.title)
         val share1 = { menu.sharing = SharePick(listOf(it), it.title, it.image) }
         // (a song on this phone, old trackMenu's isLoc branch: play, into a shared playlist, its album, its artist)
         val e = if (it.type == com.oneuibook.siren.next.local.LocalLibrary.TYPE_TRACK) buildList {
             add(Entry(play, BIcon.PLAY_SMALL) { a.playLocal(listOf(it.id), 0) })
+            addQueue()
             if (m.playlists != null) add(Entry(addShared, BIcon.QUEUE) { share1() })
             // (a song of the user's own music server: to stay on the phone, or not any more)
             val net = (ctx.applicationContext as? com.oneuibook.siren.next.SirenApp)?.takeIf { x -> runCatching { x.net }.isSuccess }?.net
@@ -272,10 +289,10 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions) {
             })
         } else if (ItemMenu.isYtmSong(it)) buildList {
             // (b106, user 12-13 "유튭뮤 검색 결과에도 삼점메뉴 넣기": a YouTube Music song's own menu. Not in it: Spotify's
-            // playlists and queue, which take Spotify's songs only)
+            // playlists, which take Spotify's songs only)
             val y = com.oneuibook.siren.next.ytm.Ytm.ytmItem(it)
             add(Entry(play, BIcon.PLAY_SMALL) { a.playYtm(listOf(y), 0) })
-            add(Entry(ytmNext, BIcon.LIST) { menu.say(if (a.ytmNext(y)) R.string.ytm_next_added else R.string.ytm_next_cant) })
+            addQueue()
             if (m.playlists != null) add(Entry(addShared, BIcon.QUEUE) { share1() })
             if (it.albumUri.isNotEmpty()) add(Entry(goAl, BIcon.ALBUM) {
                 m.openYtm(com.oneuibook.siren.next.ytm.YtmItem(com.oneuibook.siren.next.ytm.YtmKind.ALBUM, it.albumUri, it.albumName))
@@ -287,7 +304,7 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions) {
             add(Entry(share, BIcon.LINK) { if (!ItemMenu.share(ctx, it.copy(type = com.oneuibook.siren.next.ytm.Ytm.TYPE_SONG))) menu.say(R.string.action_failed) })
         } else buildList {
             add(Entry(play, BIcon.PLAY_SMALL) { a.playUris(listOf(it.uri), 0) })
-            add(Entry(queue, BIcon.LIST) { menu.addToQueue(it) })
+            if (it.isTrack) addQueue() else add(Entry(queue, BIcon.LIST) { menu.addToQueue(it) })
             if (it.isTrack) add(Entry(addPl, BIcon.QUEUE) { menu.picking = it })
             if (it.isTrack && m.playlists != null) add(Entry(addShared, BIcon.LIST) { share1() })
             if (it.albumUri.isNotEmpty()) add(Entry(goAl, BIcon.ALBUM) {

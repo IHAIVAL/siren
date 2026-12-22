@@ -304,9 +304,10 @@
     <string name="ytm_miss_not_song">찾을 곡 이름이 없어요.</string>
     <string name="ytm_search_sign_in">이 검색에는 곡이 오지 않았어요. 설정 &gt; 계정에서 YouTube Music에 로그인하면 곡이 나올 수 있어요.</string>
     <string name="ytm_videos">동영상</string>
-    <string name="ytm_play_next">다음에 재생</string>
-    <string name="ytm_next_added">이 곡 다음에 재생해요</string>
-    <string name="ytm_next_cant">YouTube Music 곡은 YouTube Music이나 내 기기 곡이 재생 중일 때만 다음 곡으로 넣을 수 있어요</string>
+    <string name="play_next">다음에 재생</string>
+    <string name="play_next_added">이 곡 다음에 재생해요</string>
+    <string name="queue_cant">지금 재생 중인 곳에는 이 곡을 넣을 수 없어요</string>
+    <string name="queue_only_spotify">이 기기에서는 Spotify 곡만 재생할 수 있어요</string>
     <string name="set_ytm_account">YouTube Music 계정</string>
     <string name="ytm_account_note">Siren은 YouTube 로그인 쿠키만 이 휴대폰에 암호화해 보관해요. 곡은 Siren 자체 플레이어로 재생되고 백그라운드에서도 계속 나와요. 로그아웃해도 Spotify 로그인은 그대로예요.</string>
     <string name="ytm_library_signin">YouTube Music에 로그인하면 보관함이 보여요.</string>

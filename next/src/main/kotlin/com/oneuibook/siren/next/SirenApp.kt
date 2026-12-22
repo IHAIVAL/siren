@@ -929,17 +929,17 @@ class SirenApp : Application() {
     internal val sameSong by lazy { com.oneuibook.siren.next.playback.SameSong(this, com.oneuibook.siren.next.ci.Ci.on) }
 
     /**
-     * The shared playlist's queue as it was when the app last closed (user "이어가"), back without playing: not over
-     * something already playing, and forgotten when its playlist or its song is gone.
+     * The app's queue as it was when the app last closed (user "이어가"), back without playing: not over something already
+     * playing, and forgotten when its playlist or its song is gone.
      */
     private fun restoreMixed(prefs: android.content.SharedPreferences) {
         val k = com.oneuibook.siren.next.playlist.MixedQueue.PREF_SAVED
         val saved = prefs.getString(k, null) ?: return
-        val of = com.oneuibook.siren.next.core.ffi.sharedSavedPlaylist(saved.wire()) ?: return
+        val of = com.oneuibook.siren.next.core.ffi.sharedSavedPlaylist(saved.wire())
         val s = store.value
         if (s.playback.playing || mixed.isActive) return
-        val pl = browse.playlists?.get(of)
-        if (pl == null || !mixed.restore(saved, pl)) prefs.edit().remove(k).apply()
+        val pl = of?.let { browse.playlists?.get(it) }
+        if ((of != null && pl == null) || !mixed.restore(saved, pl)) prefs.edit().remove(k).apply()
     }
 
     /**
@@ -952,6 +952,18 @@ class SirenApp : Application() {
 
     /** A row of 이어서 재생 tapped (Siren 링크: a remote's row plays on the device it is the remote of). */
     fun playFromQueue(i: Int) { if (::link.isInitialized && link.remote.on) link.remote.jump(i) else play.playFromQueue(i) }
+
+    /** The rows of 이어서 재생 that are the app's own queue's (0: another player's list), and what the user does to them. */
+    fun queueLeft(): Int = if (::link.isInitialized && link.remote.on) 0 else mixed.left
+    fun queueRemove(i: Int, t: com.oneuibook.siren.next.state.Track) = mixed.remove(i, t.id)
+    fun queueMove(i: Int, t: com.oneuibook.siren.next.state.Track, to: Int) = mixed.move(i, t.id, to)
+
+    /** What plays, as a shared playlist's songs: the whole of the app's own queue, else the playing song and those after it. */
+    fun queueEntries(): List<com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry> {
+        if (queueLeft() > 0) return mixed.fullQueue()
+        val s = store.value
+        return (listOfNotNull(s.track) + s.upNext).mapNotNull { com.oneuibook.siren.next.playlist.AppLike.entryOf(this, it) }
+    }
 
     /** Sing (§3.3): on for this song only, and only when its lyrics have a pronunciation line. */
     fun toggleSing() {
