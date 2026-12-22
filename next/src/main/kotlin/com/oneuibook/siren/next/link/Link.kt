@@ -616,11 +616,47 @@ class Link(private val app: SirenApp) {
             private set
         /** The other device went away: its last state stays shown, paused; ▶ plays it here. */
         private var orphan = false
-        /** Nothing is heard of the other device any more ([lost]). */
-        val gone: Boolean get() = orphan
         private var shown: PlayerState? = null
+        /** Since when the other device is shown playing without a break (its silence counts from here at the earliest). */
+        private var playingFrom = 0L
+
+        private val leftFlow = MutableStateFlow(false)
+        /**
+         * The other device went away: the open player, which showed that device, closes ([AppShell]; user 12-23 "탭이
+         * 안꺼짐?", "화면만", "뒤로가기하니까 꺼진다"). The song stays in the music bar, paused.
+         */
+        val left: StateFlow<Boolean> = leftFlow
+        fun leftSeen() { leftFlow.value = false }
+
+        /**
+         * A phone that leaves the Wi-Fi closes nothing: its connection just goes quiet, and the hub's own watch takes up
+         * to a minute to see it, the song shown playing all the while. Shown playing, it says its state every
+         * [STATE_EVERY_MS]; quiet for [QUIET_MS], it is gone.
+         */
+        private val listening = object : Runnable {
+            override fun run() {
+                if (peer == null || orphan) return
+                hear()
+                if (peer != null && !orphan) main.postDelayed(this, HEAR_EVERY_MS)
+            }
+        }
+
+        /** One look of [listening] (tests call it themselves). */
+        internal fun hear() {
+            val p = peer ?: return
+            if (orphan || shown?.playback?.playing != true || clock() - playingFrom <= QUIET_MS) return
+            hub?.check(p.id, QUIET_MS)
+        }
+
+        /** What is shown from now on. */
+        private fun show(st: PlayerState) {
+            if (st.playback.playing && shown?.playback?.playing != true) playingFrom = clock()
+            shown = st
+        }
 
         override val on: Boolean get() = peer != null
+        /** The device this is the remote of went away: what is shown is only what was last heard of it. */
+        val lost: Boolean get() = peer != null && orphan
 
         fun begin(p: Peer, s: LinkSession?) {
             // (2.11.0: a remote plays nothing itself and has nothing waiting to play: only the other device's view and
@@ -628,6 +664,9 @@ class Link(private val app: SirenApp) {
             emptyHere()
             peer = p
             orphan = false
+            leftFlow.value = false
+            main.removeCallbacks(listening)
+            main.postDelayed(listening, HEAR_EVERY_MS)
             hub?.watch(p.id, true)
             // (the quality is the last device's: this one says its own)
             if (s != null) update(p, s.copy(quality = null))
@@ -640,7 +679,7 @@ class Link(private val app: SirenApp) {
             last = s
             val mine: (LinkSong) -> TrackId? = { x -> if (x.src == "local" && s.device == myId) runCatching { TrackId.of(Source.LOCAL, x.id) }.getOrNull() else null }
             app.store.pin = null
-            app.store.update { st -> LinkSessions.view(st, s, p, wall(), clock(), mine).also { shown = it } }
+            app.store.update { st -> LinkSessions.view(st, s, p, wall(), clock(), mine).also(::show) }
             app.store.pin = ::overlay
         }
 
@@ -653,7 +692,7 @@ class Link(private val app: SirenApp) {
         /** Shown at once, before the other device answers (it answers with its own state). */
         private fun optimistic(f: (PlayerState) -> PlayerState) {
             val v = shown ?: return
-            shown = f(v)
+            show(f(v))
             app.store.update { it }
         }
 
@@ -684,7 +723,12 @@ class Link(private val app: SirenApp) {
          */
         fun moveTo(to: Peer) {
             val p = peer ?: return
-            if (to.id == p.id) return
+            if (to.id == p.id) {
+                // (it went away and is in the list again: picked by hand, this is its remote again and it says what it
+                // plays now. Never by itself)
+                if (orphan) begin(to, null)
+                return
+            }
             if (orphan) { val s = last ?: return; end(false); sendHand(to, s.copy(positionMs = s.positionAt(wall()), atMs = wall()), back = false, forRemote = null); return }
             if (hub?.handTo(p.id, to.id) != true) { lost(); return }
             moving = to.id
@@ -722,10 +766,12 @@ class Link(private val app: SirenApp) {
         /** A shared playlist started while a remote. */
         fun playMixed(pl: UnifiedPlaylists.Playlist, index: Int, shuffle: Boolean) = send(LinkSessions.mixedList(pl, index, shuffle, wall(), myId))
 
-        /** The other device is gone (left the Wi-Fi, closed): what it played stays shown, paused. */
+        /** The other device is gone (left the Wi-Fi, closed): what it played stays shown, paused, and the player closes. */
         fun lost() {
             if (peer == null) return
             orphan = true
+            main.removeCallbacks(listening)
+            leftFlow.value = true
             optimistic { it.copy(playback = it.playback.copy(playing = false, positionMs = it.playback.positionAt(clock()), reportedAtMs = clock())) }
             say(app.getString(R.string.link_lost, peer?.name.orEmpty()))
         }
@@ -743,6 +789,8 @@ class Link(private val app: SirenApp) {
             if (tell && !orphan) hub?.watch(p.id, false)
             peer = null; last = null; shown = null; orphan = false
             moving = null
+            leftFlow.value = false
+            main.removeCallbacks(listening)
             main.removeCallbacks(moveFailed)
             app.store.pin = null
             app.store.update { it.copy(output = OutputDevice.THIS_PHONE, playback = it.playback.copy(playing = false), fileQuality = null) }
@@ -764,6 +812,9 @@ class Link(private val app: SirenApp) {
         /** 2.11.0: how long a remote waits for the device it controls to say its song went where the remote asked. */
         const val MOVE_MS = 12_000L
         const val STATE_EVERY_MS = 10_000L
+        /** The device this one is the remote of, shown playing: gone after this long without a word (two states missed). */
+        const val QUIET_MS = 25_000L
+        const val HEAR_EVERY_MS = 5_000L
         const val RESOLVE_MS = 6_000L
         /** 2.10.3: after another Siren's playback changed, `/me/player` this much later ([followMoved]). */
         const val MOVED_ASK_MS = 1_500L

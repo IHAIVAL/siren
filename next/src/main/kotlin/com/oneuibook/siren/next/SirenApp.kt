@@ -1121,7 +1121,7 @@ class SirenApp : Application() {
             stopService(Intent(this, PlaybackService::class.java))
         }
         // (no session while another device plays that this phone only controls: its card is an ordinary notification)
-        if (::remoteCard.isInitialized) remoteCard.follow(s, barred = here || !dormant.awake || (::link.isInitialized && link.remote.gone), told = ::link.isInitialized && link.remote.on)
+        if (::remoteCard.isInitialized) remoteCard.follow(s, barred = here || !dormant.awake || (::link.isInitialized && link.remote.lost), told = ::link.isInitialized && link.remote.on)
         // No audio focus of the app's own (b30 "재생 안되고", proven on the emulator 12-05: the app took focus as the
         // state turned playing, the WebView's Chromium then asked for it for the SDK's sound, the app heard "lost" and
         // paused, every time). The in-app device's sound is the WebView's, and Chromium holds focus for it: another

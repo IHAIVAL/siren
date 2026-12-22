@@ -190,4 +190,118 @@ class LinkHandOverTest {
         assertFalse("not the S20's remote: it asked for the song back", a.link.remote.on)
         assertNull(heard.log.firstOrNull { it.startsWith("hand") })
     }
+
+    /**
+     * User 12-23, tablet to phone and then the phone's Wi-Fi off: "재생은 잘 넘어감. 근데 탭이 안꺼짐?", "화면만", "뒤로가기하니까
+     * 꺼진다". The phone's connection is not closed, it only goes quiet: the tablet (this app) showed the song playing for
+     * up to a minute, and its open player stayed after that.
+     */
+    @Test fun thePhoneThatTookTheSongLeavesTheWifiWithoutAWordAndTheTabletStopsShowingItPlaying() {
+        val a = app
+        var now = System.currentTimeMillis()
+        fun timed(id: String) = LinkHub(id, LinkCrypto(LinkCode.key(code), LinkCode.group(code)), { now })
+        fun pass(ms: Long) { now += ms; org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(ms)) }
+        val mine = timed(me)
+        a.link.hubForTest(mine)
+        val fold = timed("foldfold01").also { it.me = Peer("foldfold01", "Z Fold6", "FOLDABLE") }
+        val heard = Heard().also { fold.listener = it }
+        wire(mine, fold)
+        sharedPlaylistHere()
+        a.link.hand(mine.peer("foldfold01")!!)
+        pump()
+        fold.got(me, heard.lastHid)
+        pump()
+        val playing = heard.lastTake!!.copy(playing = true, atMs = System.currentTimeMillis())
+        fold.state(me, playing)
+        pump()
+        val remote = a.link.remote
+        assertTrue(a.store.value.playback.playing)
+
+        // (the phone says its state every ten seconds: nothing changes, one late or lost)
+        repeat(6) { pass(Link.STATE_EVERY_MS); fold.state(me, playing); pump(); remote.hear() }
+        pass(Link.STATE_EVERY_MS + 5_000); remote.hear()
+        assertTrue("one state missed is not gone", a.store.value.playback.playing)
+        fold.state(me, playing); pump()
+
+        // the phone's Wi-Fi goes off: no word any more, and no close either
+        pass(Link.QUIET_MS); remote.hear()
+        assertTrue(a.store.value.playback.playing)
+        assertFalse(remote.left.value)
+        pass(1); remote.hear()
+        assertFalse("no longer shown playing", a.store.value.playback.playing)
+        assertTrue("the open player is told to close", remote.left.value)
+        assertEquals("the song stays, to go on with here by hand", "Idol", a.store.value.track!!.title)
+        assertNull("the phone is no longer offered", mine.peer("foldfold01"))
+        assertFalse("nothing starts here by itself", a.mixed.isActive || a.local.owns)
+        // (this device's own player reporting something later does not bring it back)
+        a.store.update { it.copy(playback = it.playback.copy(playing = true)) }
+        assertFalse(a.store.value.playback.playing)
+        remote.end(false)
+        assertFalse("nothing left to close for the next player", remote.left.value)
+    }
+
+    /** ▶ pressed on the remote after a long quiet pause: the other device gets its time to answer before it counts as gone. */
+    @Test fun aPausedDeviceIsNotGoneForBeingQuiet() {
+        val a = app
+        var now = System.currentTimeMillis()
+        fun timed(id: String) = LinkHub(id, LinkCrypto(LinkCode.key(code), LinkCode.group(code)), { now })
+        fun pass(ms: Long) { now += ms; org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(ms)) }
+        val mine = timed(me)
+        a.link.hubForTest(mine)
+        val tab = timed("tabtabtab1").also { it.me = Peer("tabtabtab1", "탭 S10+", "TABLET") }
+        val heard = Heard().also { tab.listener = it }
+        wire(mine, tab)
+        val s = LinkSession(LinkSession.DEVICE, songs = listOf(LinkSong("ytm", "abcdefghijk", "Idol", "YOASOBI", durationMs = 213_000)),
+            positionMs = 30_000, playing = false, atMs = System.currentTimeMillis())
+        a.link.attach(mine.peer("tabtabtab1")!!)
+        tab.state(me, s)
+        pump()
+        pass(45_000); a.link.remote.hear()
+        assertFalse(a.link.remote.left.value)
+        a.play.toggle()
+        pump()
+        assertTrue(heard.log.contains("cmd toggle"))
+        pass(5_000); a.link.remote.hear()
+        assertTrue("shown playing while the tablet answers", a.store.value.playback.playing)
+        assertFalse(a.link.remote.left.value)
+        a.link.remote.end(false)
+    }
+
+    /** 12-23: the phone comes back after it was lost: nothing changes here by itself; picked in the list, it is controlled again. */
+    @Test fun aLostDevicePickedAgainInTheListIsControlledAgain() {
+        val a = app
+        val mine = hub(me)
+        a.link.hubForTest(mine)
+        val playing = LinkSession(LinkSession.DEVICE, songs = listOf(LinkSong("ytm", "abcdefghijk", "Idol", "YOASOBI", durationMs = 213_000)),
+            positionMs = 30_000, playing = true, atMs = System.currentTimeMillis())
+        val remote = a.link.remote
+        val fold = Peer("foldfold01", "Z Fold6", "FOLDABLE")
+        remote.begin(fold, playing)
+        a.link.listener.onGone(fold)
+        assertTrue(remote.lost)
+
+        val (back, heard) = other("foldfold01", "Z Fold6", "FOLDABLE", title = "群青")
+        wire(mine, back)
+        assertTrue("not by itself", remote.lost)
+        assertFalse(a.store.value.playback.playing)
+        assertFalse(heard.log.contains("watch true"))
+
+        // (as a tap on its row does)
+        val pick = com.oneuibook.siren.next.output.OutputPick(a)
+        val row = com.oneuibook.siren.next.output.Outputs.rows(a.store.value.output, emptyList(), null, null, null, spotify = false,
+            sirens = mine.peers.value, sirenLost = remote.lost).first { it is com.oneuibook.siren.next.output.Outputs.Row.Siren }
+        pick.pick(row, null)
+        pump()
+        assertFalse(remote.lost)
+        assertTrue("it is asked what it plays: " + heard.log, heard.log.contains("watch true"))
+        assertTrue("no song is sent to it", heard.log.none { it.startsWith("take") })
+        back.state(me, playing.copy(songs = listOf(LinkSong("ytm", "bbcdefghijk", "群青", "YOASOBI", durationMs = 248_000))))
+        pump()
+        assertEquals("群青", a.store.value.track!!.title)
+        assertTrue(a.store.value.playback.playing)
+        a.play.toggle()
+        pump()
+        assertTrue("its buttons go there again", heard.log.contains("cmd toggle"))
+        remote.end(false)
+    }
 }

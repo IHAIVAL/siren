@@ -20,7 +20,8 @@ class OutputPick(private val app: SirenApp) {
 
     fun rows(connect: List<Device>?, limited: Boolean): List<Outputs.Row> {
         val local = app.routes.now.value
-        return Outputs.rows(app.store.value.output, local.routes, local.current, connect, SpotifyWebDevice.deviceId, limited, spotify, app.link.peers.value)
+        return Outputs.rows(app.store.value.output, local.routes, local.current, connect, SpotifyWebDevice.deviceId, limited, spotify, app.link.peers.value,
+            app.link.remote.lost)
     }
 
     /** The name a device's row shows. (item 26: this device's own row says what it is: "이 태블릿" on a tablet) */

@@ -897,7 +897,7 @@ private fun MyMotionGroup() {
                 null -> if (e.shape == com.oneuibook.siren.next.art.MyMotionGate.Shape.SQUARE) R.string.my_cover_shape_video_square else R.string.my_cover_shape_video_tall
             })
             val kind = stringResource(if (e.album) R.string.my_motion_kind_album else R.string.my_motion_kind_song, shape, sizeText(e.bytes))
-            GroupRow(e.label.ifEmpty { kind }, if (e.album) BIcon.ALBUM else BIcon.NOTE, kind, trailing = {
+            GroupRow(e.label.ifEmpty { kind }, if (e.album) BIcon.ALBUM else BIcon.NOTE, if (e.label.isEmpty()) null else kind, trailing = {
                 com.oneuibook.siren.next.browse.Icon(BIcon.CLOSE, look.text2, Modifier.size(40.dp).testTag("my_motion_remove:" + e.key)
                     .pressable(com.oneuibook.siren.next.browse.Press.ICON, {
                         store.remove(e.key)

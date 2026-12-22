@@ -44,7 +44,7 @@ object SpotifyWebDevice : InAppDevice {
     }
 
     /**
-     * The Connect name's prefix: "Siren" for the release app, "Siren Next" for the test build beside it (b84, user 12-12
+     * The Connect name's prefix: "Siren" for the release app, "Siren 테스트" for the test build beside it (b84, user 12-12
      * "테스트앱 쓸때 자꾸 본앱 잡혀서 불편함 / 커넥트": both called themselves "Siren Next (Galaxy Z Fold6)").
      */
     val NAME_PREFIX: String = DeviceNames.sirenPrefix(com.oneuibook.siren.next.BuildConfig.APPLICATION_ID)
@@ -426,7 +426,7 @@ object SpotifyWebDevice : InAppDevice {
     }
 
     private fun deviceName(c: Context): String {
-        // (C6: the phone's official name, "Siren Next (Galaxy Z Fold6)", not its model code)
+        // (C6: the phone's official name, "Siren 테스트 (Galaxy Z Fold6)", not its model code)
         val label = DeviceNames.localDeviceName(c).ifEmpty { null }
             ?: runCatching { Settings.Global.getString(c.contentResolver, Settings.Global.DEVICE_NAME) }.getOrNull()
             ?: android.os.Build.MODEL
