@@ -7,11 +7,9 @@ import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.BrowseItem
 import com.oneuibook.siren.next.browse.ItemMenu
 import com.oneuibook.siren.next.browse.Route
-import com.oneuibook.siren.next.output.DeviceForm
-import com.oneuibook.siren.next.output.LocalRoutes
+import com.oneuibook.siren.next.output.OutputPick
 import com.oneuibook.siren.next.output.Outputs
 import com.oneuibook.siren.next.settings.SystemEq
-import com.oneuibook.siren.next.spotify.SpotifyWebDevice
 import com.oneuibook.siren.next.state.OutputDevice
 import com.oneuibook.siren.next.state.Quality
 import com.oneuibook.siren.next.state.Source
@@ -32,6 +30,7 @@ class PlayerMenus(
     private val leave: () -> Unit,
 ) {
     private fun str(id: Int, vararg a: Any) = activity.getString(id, *a)
+    private val outputs = OutputPick(app)
 
     /** Tap on the quality line (old audioInfoSheet): the song's quality, the output, mixer and volume, then the switches. */
     fun sound() {
@@ -86,33 +85,19 @@ class PlayerMenus(
     fun output() {
         val a = host.anchor("device")
         app.routes.read()
-        val spotify = app.store.value.track?.id?.source?.phonePlayer != true
-        // (item 26: this device's own row says what it is: "이 태블릿" on a tablet, with its icon)
-        val form = DeviceForm.of(activity)
+        val spotify = outputs.spotify
         val build = { connect: List<com.oneuibook.siren.next.spotify.Device>?, limited: Boolean ->
-            val s = app.store.value
-            val local = app.routes.now.value
-            val rows = Outputs.rows(s.output, local.routes, local.current, connect, SpotifyWebDevice.deviceId, limited, spotify, app.link.peers.value)
+            val rows = outputs.rows(connect, limited)
             val e = ArrayList<MenuEntry>()
             for (r in rows) when (r) {
-                is Outputs.Row.Local -> {
-                    val route = r.route
-                    val name = when {
-                        route == null -> str(DeviceForm.labelRes(form))
-                        route.name.isNotEmpty() -> route.name
-                        route.kind == OutputDevice.Kind.USB -> str(R.string.output_usb)
-                        else -> str(R.string.output_wired)
-                    }
-                    e += MenuEntry(name, glyph = if (route == null) DeviceForm.glyph(form) else Outputs.routeGlyph(route), checked = r.current, checkable = true) { pick(r) }
-                }
-                is Outputs.Row.Connect -> e += MenuEntry(r.device.name, glyph = Outputs.connectGlyph(r.device.type, r.device.name), checked = r.current, checkable = true,
-                    dim = r.device.restricted) { pick(r) }
+                is Outputs.Row.Local, is Outputs.Row.Siren, is Outputs.Row.Connect ->
+                    e += MenuEntry(outputs.name(activity, r), glyph = outputs.glyph(activity, r), checked = r.current, checkable = true,
+                        dim = r is Outputs.Row.Connect && r.device.restricted) { pick(r) }
                 is Outputs.Row.ConnectNote -> e += MenuEntry(str(if (r.limited) R.string.output_limit else R.string.output_no_devices))
                 Outputs.Row.FindBluetooth -> e += MenuEntry(str(R.string.output_find_bt), glyph = Glyph.BLUETOOTH) { pick(r) }
                 Outputs.Row.ConnectHeader -> {}
                 // (Siren 링크: the user's other Sirens; the one this device is the remote of is checked)
                 Outputs.Row.SirenHeader -> e += MenuEntry(str(R.string.link_title))
-                is Outputs.Row.Siren -> e += MenuEntry(r.peer.name, glyph = Outputs.sirenGlyph(r.peer.form), checked = r.current, checkable = true) { pick(r) }
             }
             if (spotify) e += MenuEntry(str(R.string.open_spotify_app), BIcon.LINK) { ItemMenu.openInSpotify(activity, "spotify:") }
             e
@@ -126,25 +111,11 @@ class PlayerMenus(
                     app.spotify.devices({ l -> app.main.post { if (host.key == k && host.shown != null) host.update(build(l, false)) } }, {})
             }, Outputs.REFETCH_MS)
         }
-        if (spotify) app.spotify.devices({ l -> app.main.post { show(l, false) } }, { err -> app.main.post { show(emptyList(), err.code == 429) } })
+        if (spotify) outputs.devices { l, limited -> show(l, limited) }
         else show(null, false)
     }
 
-    private fun pick(row: Outputs.Row) {
-        val s = app.store.value
-        val own = s.track?.id?.source?.phonePlayer == true
-        for (step in Outputs.pick(row, s.output, app.routes.now.value.current, own && !app.routes.switches, s.track != null)) when (step) {
-            Outputs.Step.TakeHere -> app.spotify.takeHere()
-            is Outputs.Step.Transfer -> app.spotify.transfer(step.device)
-            is Outputs.Step.SystemRoute -> app.routes.pick(activity, step.route, own)
-            is Outputs.Step.Prefer -> app.routes.pick(activity, step.route, own)
-            Outputs.Step.BluetoothSettings -> LocalRoutes.bluetoothSettings(activity)
-            Outputs.Step.Restricted -> android.widget.Toast.makeText(activity, R.string.output_restricted, android.widget.Toast.LENGTH_SHORT).show()
-            is Outputs.Step.Hand -> app.link.hand(step.peer)
-            is Outputs.Step.Attach -> app.link.attach(step.peer)
-            Outputs.Step.GiveBack -> app.link.giveBack()
-        }
-    }
+    private fun pick(row: Outputs.Row) = outputs.pick(row, activity)
 
     private fun entryOf(t: com.oneuibook.siren.next.state.Track) = com.oneuibook.siren.next.playlist.AppLike.entryOf(app, t)
 

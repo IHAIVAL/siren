@@ -131,10 +131,11 @@ class LocalRoutes(
     /**
      * 3.7.4: an output picked in Siren ([route] null: this phone's speaker); [own]: an on-device song plays. The first
      * pick on Android 14+ asks for "nearby devices", then goes on by itself. Refused once, it is not asked for again.
+     * [a] null: picked on the watch, nothing is asked on the phone.
      */
-    fun pick(a: Activity, route: Outputs.Route?, own: Boolean) {
+    fun pick(a: Activity?, route: Outputs.Route?, own: Boolean) {
         read()
-        if (needsPermission && !prefs().getBoolean(PREF_DENIED, false)) {
+        if (a != null && needsPermission && !prefs().getBoolean(PREF_DENIED, false)) {
             waiting = Waiting(route, own)
             // (the reason first; without a word where the system will not show its question, another permission of the group being held)
             if (GROUP.none { appContext.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) say(R.string.output_ask_nearby)

@@ -71,13 +71,17 @@ import kotlin.math.roundToInt
  * far the lyrics have come in from the right (0 the song, 1 the lyrics); a swipe right from the song leaves the app.
  */
 @Composable
-fun WatchScreen(m: WatchModel, leave: () -> Unit, openLyrics: Boolean = false) {
+fun WatchScreen(m: WatchModel, leave: () -> Unit, open: Beside? = null) {
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
         val d = maxWidth
         val px = with(LocalDensity.current) { d.toPx() }
-        val at = remember { Animatable(if (openLyrics) 1f else 0f) }
+        val at = remember { Animatable(if (open != null) 1f else 0f) }
+        // (what comes in from the right: the lyrics by a swipe or their button, the output list by its button only)
+        var beside by remember { mutableStateOf(open ?: Beside.LYRICS) }
         val scope = rememberCoroutineScope()
         fun go(to: Float) { scope.launch { at.animateTo(to, tween(260)) } }
+        val listed = beside == Beside.OUTPUTS && at.targetValue > 0f
+        LaunchedEffect(listed) { if (listed) m.openOutputs() else m.closeOutputs() }
         BackHandler(enabled = at.targetValue > 0f) { go(0f) }
         // (the finger carries the lyrics in and out; what it pulls past the song to the right leaves the app)
         var out by remember { mutableFloatStateOf(0f) }
@@ -88,15 +92,21 @@ fun WatchScreen(m: WatchModel, leave: () -> Unit, openLyrics: Boolean = false) {
                 at.snapTo(to.coerceIn(0f, 1f))
             }
         }
-        Box(Modifier.fillMaxSize().draggable(drag, Orientation.Horizontal, onDragStarted = { out = 0f }, onDragStopped = { v ->
+        Box(Modifier.fillMaxSize().draggable(drag, Orientation.Horizontal, onDragStarted = { out = 0f; if (at.value == 0f) beside = Beside.LYRICS }, onDragStopped = { v ->
             if (out > LEAVE || (out > 0.05f && v > px * 2)) leave() else go(if (v < -px) 1f else if (v > px) 0f else if (at.value > 0.5f) 1f else 0f)
         })) {
-            Song(m, d, { at.value }) { go(1f) }
-            if (at.value > 0f) LyricsPage(m, d, Modifier.graphicsLayer { translationX = (1f - at.value) * size.width; alpha = at.value }, active = at.targetValue == 1f)
+            Song(m, d, { at.value }) { beside = it; go(1f) }
+            if (at.value > 0f) {
+                val side = Modifier.graphicsLayer { translationX = (1f - at.value) * size.width; alpha = at.value }
+                if (beside == Beside.LYRICS) LyricsPage(m, d, side, active = at.targetValue == 1f) else OutputsPage(m, d, side, active = at.targetValue == 1f)
+            }
             Ring(m)
         }
     }
 }
+
+/** What stands beside the song. */
+enum class Beside { LYRICS, OUTPUTS }
 
 private const val LEAVE = 0.3f
 /** How long the volume stands in the title's place after the last turn. */
@@ -107,7 +117,7 @@ private const val TURN_STEP = 4
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Song(m: WatchModel, d: Dp, away: () -> Float, lyrics: () -> Unit) {
+private fun Song(m: WatchModel, d: Dp, away: () -> Float, show: (Beside) -> Unit) {
     val n = m.now
     val focus = remember { FocusRequester() }
     val haptic = LocalHapticFeedback.current
@@ -135,7 +145,10 @@ private fun Song(m: WatchModel, d: Dp, away: () -> Float, lyrics: () -> Unit) {
         val side = 0.14f
         val mid = 0.404f
         Button(if (n.liked) Glyph.HEART_FILL else Glyph.HEART, stringResource(if (n.liked) R.string.unlike else R.string.like), d, side, mid, 0.1f, onCover = true, onClick = m::like)
-        Button(Glyph.LYRICS, stringResource(R.string.lyrics), d, 1f - side, mid, 0.1f, onCover = true, onClick = lyrics)
+        Button(Glyph.LYRICS, stringResource(R.string.lyrics), d, 1f - side, mid, 0.1f, onCover = true) { show(Beside.LYRICS) }
+        // (where the sound is, at the head; a tap opens the list)
+        val icon = runCatching { Glyph.valueOf(n.outputGlyph) }.getOrDefault(Glyph.SPEAKER)
+        Button(icon, stringResource(R.string.output) + ", " + n.output, d, 0.5f, 0.118f, 0.092f, onCover = true) { show(Beside.OUTPUTS) }
     }
 }
 

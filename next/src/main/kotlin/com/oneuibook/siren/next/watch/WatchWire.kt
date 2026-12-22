@@ -21,6 +21,8 @@ object WatchWire {
     const val NOW = "/siren/now"
     const val ART = "/siren/art"
     const val LYRICS = "/siren/lyrics"
+    /** Phone → watch: a [WatchOutputs]. */
+    const val OUTPUTS = "/siren/outputs"
     /** The capability the phone app tells the watch it has (res/values/wear.xml). */
     const val CAPABILITY = "siren_phone"
 
@@ -34,9 +36,9 @@ object WatchWire {
 /** A press or a wish from the watch. [at]: the watch's clock when it was sent, answered in [WatchNow.echo]. */
 data class WatchAsk(
     val what: String,
-    /** [VOLUME]: 0–100; [SEEK]: ms. */
+    /** [VOLUME]: 0–100; [SEEK]: ms; [OUTPUTS]: 1 the list is open, 0 closed. */
     val arg: Long = 0,
-    /** [OPEN]: the watch screen's width in pixels, and the song whose picture it still has. */
+    /** [OPEN]: the watch screen's width in pixels, and the song whose picture it still has. [PICK]: the picked row's key ([have]). */
     val px: Int = 0,
     val have: String = "",
     val at: Long = 0,
@@ -54,6 +56,10 @@ data class WatchAsk(
         const val LIKE = "like"
         const val VOLUME = "volume"
         const val SEEK = "seek"
+        /** The output list opened or closed on the watch ([arg]). */
+        const val OUTPUTS = "outputs"
+        /** A device picked in it ([have]). */
+        const val PICK = "pick"
 
         fun of(b: ByteArray): WatchAsk? = json(b)?.let { o ->
             val what = o.optString("what").ifEmpty { return null }
@@ -75,8 +81,9 @@ data class WatchNow(
     val liked: Boolean = false,
     /** 0–100; -1: this output's volume is not the phone's to set. */
     val volume: Int = -1,
-    /** Where it sounds; "" on the phone itself. */
+    /** Where it sounds, by name. [outputGlyph]: its icon (a ui/Glyphs.kt name). */
     val output: String = "",
+    val outputGlyph: String = "",
     /** The cover's colours: the darkest wash and the brightest glow (ARGB). */
     val base: Int = 0xFF101010.toInt(),
     val accent: Int = 0xFFFFFFFF.toInt(),
@@ -86,7 +93,7 @@ data class WatchNow(
     val hasSong: Boolean get() = key.isNotEmpty()
 
     fun bytes(): ByteArray = JSONObject().put("key", key).put("title", title).put("artist", artist).put("playing", playing)
-        .put("pos", positionMs).put("dur", durationMs).put("clock", clock).put("liked", liked).put("vol", volume).put("out", output)
+        .put("pos", positionMs).put("dur", durationMs).put("clock", clock).put("liked", liked).put("vol", volume).put("out", output).put("outIcon", outputGlyph)
         .put("base", base).put("accent", accent).put("echo", echo).toString().toByteArray()
 
     /** The same but for the time: a message that only says the song went on as expected is not worth sending. */
@@ -101,7 +108,7 @@ data class WatchNow(
     companion object {
         fun of(b: ByteArray): WatchNow? = json(b)?.let { o ->
             WatchNow(o.optString("key"), o.optString("title"), o.optString("artist"), o.optBoolean("playing"), o.optLong("pos"), o.optLong("dur"),
-                o.optLong("clock"), o.optBoolean("liked"), o.optInt("vol", -1), o.optString("out"), o.optInt("base", 0xFF101010.toInt()),
+                o.optLong("clock"), o.optBoolean("liked"), o.optInt("vol", -1), o.optString("out"), o.optString("outIcon"), o.optInt("base", 0xFF101010.toInt()),
                 o.optInt("accent", 0xFFFFFFFF.toInt()), o.optLong("echo"))
         }
     }
@@ -157,6 +164,26 @@ data class WatchLyrics(val key: String, val synced: Boolean, val lines: List<Lin
                 Line(l.optLong("s", -1), l.optLong("e", -1), l.optString("t"), l.optString("k"),
                     if (w == null) emptyList() else (0 until w.length() / 3).map { Span(w.optInt(it * 3), w.optLong(it * 3 + 1), w.optLong(it * 3 + 2)) })
             })
+        }
+    }
+}
+
+/** Where the sound can go, as the player's own list has it ([com.oneuibook.siren.next.output.Outputs]). [note]: why there are no more. */
+data class WatchOutputs(val rows: List<Row>, val note: String = "") {
+    /** [key]: what [WatchAsk.PICK] names it by. [enabled] false: listed, but it can't be controlled from here. */
+    data class Row(val key: String, val name: String, val glyph: String, val current: Boolean, val enabled: Boolean = true)
+
+    fun bytes(): ByteArray = JSONObject().put("note", note).put("rows", JSONArray().apply {
+        rows.forEach { put(JSONObject().put("key", it.key).put("name", it.name).put("icon", it.glyph).put("on", it.current).put("ok", it.enabled)) }
+    }).toString().toByteArray()
+
+    companion object {
+        fun of(b: ByteArray): WatchOutputs? {
+            val o = json(b) ?: return null
+            val a = o.optJSONArray("rows") ?: return null
+            return WatchOutputs((0 until a.length()).mapNotNull { a.optJSONObject(it) }.map {
+                Row(it.optString("key"), it.optString("name"), it.optString("icon"), it.optBoolean("on"), it.optBoolean("ok", true))
+            }, o.optString("note"))
         }
     }
 }

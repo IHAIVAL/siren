@@ -5,6 +5,7 @@ import android.os.Looper
 import com.oneuibook.siren.next.watch.WatchAsk
 import com.oneuibook.siren.next.watch.WatchLyrics
 import com.oneuibook.siren.next.watch.WatchNow
+import com.oneuibook.siren.next.watch.WatchOutputs
 import com.oneuibook.siren.next.watch.WatchPicture
 import com.oneuibook.siren.next.watch.WatchWire
 import kotlinx.coroutines.CoroutineScope
@@ -85,6 +86,26 @@ class WatchModelTest {
         val v = phone.asked.filter { it.what == WatchAsk.VOLUME }.map { it.arg }
         assertEquals(90L, v.last()); assertTrue("$v", v.size <= 3)
         tell(song.copy(volume = -1)); assertFalse(m.turn(4))
+    }
+
+    private fun list(at: String) = phone.on!!(WatchWire.OUTPUTS, WatchOutputs(listOf("local", "buds", "tv").map { WatchOutputs.Row(it, it, "SPEAKER", it == at, it != "tv") }, "").bytes())
+    private fun picks() = phone.asked.filter { it.what == WatchAsk.PICK }.map { it.have }
+
+    @Test fun aPickedDeviceTurnsUntilTheSoundIsThereOrSaysItIsNot() {
+        m.show(450); tell(song); list("local"); assertNull(m.outputs)
+        m.openOutputs(); assertEquals(1L, phone.asked.last().arg); list("local"); assertEquals(3, m.outputs!!.rows.size)
+        m.pick("local"); m.pick("tv"); m.pick("gone"); assertTrue(picks().isEmpty())
+        m.pick("buds"); m.pick("buds"); assertEquals(listOf("buds"), picks()); assertEquals("buds", m.going)
+        tell(song); list("buds"); assertNull(m.going); pass(WatchModel.MOVE_MS + 1); assertNull(m.stuck)
+        m.pick("local"); tell(song); pass(WatchModel.MOVE_MS + 1); assertNull(m.going); assertEquals("local", m.stuck)
+        // (it got there late after all)
+        list("local"); assertNull(m.stuck)
+        m.closeOutputs(); assertEquals(0L, phone.asked.last().arg); list("buds"); assertEquals("local", m.outputs!!.rows.single { it.current }.key)
+    }
+
+    @Test fun theOpenListIsAskedForAgainWhenTheWatchWakes() {
+        m.show(450); tell(song); m.openOutputs(); m.hide(); phone.asked.clear(); m.show(450)
+        assertEquals(listOf(WatchAsk.OPEN, WatchAsk.OUTPUTS), phone.asked.map { it.what })
     }
 
     @Test fun theLettersSungSoFar() {

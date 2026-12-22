@@ -16,4 +16,7 @@
     <string name="no_answer">Open Siren on your phone</string>
     <string name="nothing">Nothing playing</string>
     <string name="no_lyrics">No lyrics</string>
+    <string name="output">Output device</string>
+    <string name="output_stuck">Couldn\'t move there. Check your phone</string>
+    <string name="output_loading">Loading devices</string>
 </resources>
