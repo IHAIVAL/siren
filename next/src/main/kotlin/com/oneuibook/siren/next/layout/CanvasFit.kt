@@ -97,8 +97,6 @@ object CanvasFit {
      * 가장 먼 선"): the most of an ordinary clip's width a divider line may cut away on each side.
      */
     const val LINE_CUT = 0.12f
-    /** 3.7.2: a clip's foot on a divider line fades over this much (dp), so the line shows no hard edge. */
-    const val LINE_FOOT = 10f
 
     /**
      * 3.7.2 (docs/CANVAS_ROUND_PLAN.md 1): an ordinary clip [w] × [h] in [col] grown from the column's top down to one of the
@@ -110,6 +108,9 @@ object CanvasFit {
      * past the last line but short of the column's foot (a 9:19.5 one in the 폴드 울트라 split pane: 808 of 872dp, half
      * way through the 재생 중 strip) keeps its width and is cut at the last line (765). Null else (a foot at or past the
      * column's own, where no edge shows; or a clip no line reaches within the cap): the rule before.
+     *
+     * A foot on a line is in the open, so it fades over [OPEN_SOFT] of the column's width (47dp on the cover screen;
+     * 3.7.2's 10dp still read as an edge, 6-1).
      */
     fun toLines(col: Box, w: Int, h: Int, lines: List<Float>, cap: Float = LINE_CUT): Placed? {
         if (w <= 0 || h <= 0 || col.w <= 0f || lines.isEmpty()) return null
@@ -126,7 +127,7 @@ object CanvasFit {
         val hh = y - col.t
         val fw = maxOf(col.w, hh * ar)
         val file = Box.ltwh(col.l + (col.w - fw) / 2f, col.t, fw, hh)
-        return Placed(Box(col.l, col.t, col.r, y), file, SOFT * col.w, LINE_FOOT)
+        return Placed(Box(col.l, col.t, col.r, y), file, SOFT * col.w, OPEN_SOFT * col.w)
     }
 
     /** The soft band's share of the clip's short side where it meets its glow (0.0.16 C3). */

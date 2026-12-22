@@ -30,7 +30,7 @@ class CanvasLinesTest {
             assertEquals("$name shape kept", w.toFloat() / h, p.file.w / p.file.h, 0.001f)
             assertEquals("$name cut a side", side, cut(p), 0.002f)
             assertTrue("$name never more than 12 % a side", cut(p) <= CanvasFit.LINE_CUT + 0.0005f)
-            assertEquals("$name soft foot at the line", CanvasFit.LINE_FOOT, p.foot, 0.01f)
+            assertEquals("$name soft foot at the line", CanvasFit.OPEN_SOFT * col.w, p.foot, 0.01f)
         }
         check("bar phone 9:16 (under the buttons)", phone, phoneLines, 720, 1280, 784f, 0.034f)
         check("bar phone 3:4 (under the quality row)", phone, phoneLines, 720, 960, 691f, 0.103f)

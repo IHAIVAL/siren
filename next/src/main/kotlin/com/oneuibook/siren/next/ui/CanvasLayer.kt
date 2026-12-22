@@ -921,7 +921,9 @@ object CanvasSeam {
  * ([ClipShow.seamGlow]) laid out over [pane] as the stage's, faded from whole at its left to nothing at its right.
  */
 @Composable
-fun CanvasSeamBand(show: ClipShow, band: LBox, pane: LBox, k: () -> Float) {
+fun CanvasSeamBand(show: ClipShow, band: LBox, pane: LBox, k: () -> Float,
+                   /** 3.7.3: laid over the band's own glow, given the band's top (dp): the veil behind the controls. */
+                   veil: (DrawScope.(Float) -> Unit)? = null) {
     if (show.face == null || band.w <= 0.5f) return
     val paneR = remember { android.graphics.RectF() }
     Canvas(Modifier.placeTop(band).graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }) {
@@ -936,6 +938,7 @@ fun CanvasSeamBand(show: ClipShow, band: LBox, pane: LBox, k: () -> Float) {
             if (was != null && was !== g && t < 1f) paintGlow(c, was, paneR, a)
             paintGlow(c, g, paneR, a * (if (was != null && was !== g) t else 1f))
         }
+        veil?.invoke(this, band.t)
         val stops = SOFT_STOPS.map { (x, s) -> x to androidx.compose.ui.graphics.Color.Black.copy(alpha = 1f - s) }.toTypedArray()
         drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(*stops), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
     }
