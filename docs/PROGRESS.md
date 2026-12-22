@@ -2,6 +2,25 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## PC판 PC0: 시험판 (2026-12-23, 브랜치 `claude/project-thread-h2ucww`, RC2 `3070b96` 위)
+
+계획 `docs/RUST_PC_PLAN.md`(브랜치 `claude/project-thread-4rkw81`)의 PC0. PC판이 아니라, 필요한 조각이 실제 Windows에서 되는지 보는 작은 창. `next/`와 `core/`는 바꾸지 않음.
+
+- 새 폴더 `desktop/`: 휴대폰 앱과 따로 도는 Gradle 빌드(Android SDK 없이 됨). `.\gradlew.bat -p desktop run`.
+  - ① 소리: 코어가 만든 시험 소리의 PCM(`WavFile.read`)을 cpal(WASAPI)이 받아 냄. 계획 §11 질문 6의 나눔 그대로. 출력 기기가 바뀌면 새로 열고 멈춘 자리에서 이어감.
+  - ② 창: Compose Multiplatform(Material 없음). 그리는 방식, 초당 프레임, 배율을 적음.
+  - ③ Spotify: 숨은 WebView2(wry·tao)에서 공식 Web Playback SDK. 휴대폰의 `SpotifyWebDevice` 페이지를 줄인 것. 이 결과가 질문 5를 정함.
+- 라이브러리(사용자 카드 12-23 00:12 KST "셋 다 넣기"): Compose Multiplatform 1.13.0, cpal 0.18.2, wry 0.58.2·tao 0.38.0(wry가 쓰는 webview2-com·windows-core 포함). 휴대폰 앱에는 들어가지 않음.
+- 보안(휴대폰 `WebPlaybackGuard`와 같은 규칙): 재생 페이지는 자기 주소 밖으로 못 나가고, 메시지마다 nonce, 권한 요청·새 창·내려받기 거절. 로그인 창은 https와 정한 호스트만 열고 닫으면 쿠키가 남지 않음.
+  토큰은 숨은 페이지 안에만 있고 Kotlin·파일·결과 글에 없음. Client ID도 저장하지 않음. 돌아오는 주소는 휴대폰과 같은 `sirenmusic://callback`이라 Spotify 개발자 페이지에서 바꿀 것이 없음.
+- 만들기와 확인: `.github/workflows/pc-probe.yml`(Windows 러너). 앱을 `--check`로 실제로 띄워 코어, 창, Widevine, SDK가 Spotify까지 가는지(틀린 토큰을 거절당하는지) 보고, zip과 결과를 `u1-shots`의 `pc/`에 올림.
+- 글은 한국어뿐(버리는 시험판이라 세 언어 규칙을 적용하지 않음). 서명이 없어 처음 실행할 때 Windows가 경고함.
+
+[실기기] 사용자의 Windows PC에서(결과 전에는 PC0 완료 아님):
+- [ ] 창이 뜨고 시험 소리가 끊기지 않음
+- [ ] 숨은 창에서 Spotify 곡이 나오고, 창을 최소화해도 이어짐
+- [ ] 결과 글을 받아 질문 4(Windows 판)와 질문 5(Spotify 소리)를 정함
+
 ## Rust 코어 RC2: 저장 데이터 (2026-12-22, 브랜치 `claude/project-thread-yn0kpx`, RC1 `9dd036b` + 3.9.0 `48891b1` 위)
 
 사용자 22:12 KST "ㅇㅇ", 22:19 KST "러스트 그냥 묻지말고 전부 쭉 해"(RC2부터 RC7까지 단계 사이에 묻지 않고 이어서). 화면에 보이는 변화는 없어야 정상. `next/VERSION`은 올리지 않음.
