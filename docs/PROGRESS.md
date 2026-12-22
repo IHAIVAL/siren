@@ -2,6 +2,23 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## PC판 배치 2: 위쪽 줄 + 왼쪽 보관함 (2026-12-23, 브랜치 `claude/project-thread-h2ucww`, 아직 전달 안 함)
+
+`docs/RUST_PC_PLAN.md` §11 Q8의 고친 안. 이어서 만드는 곳은 스레드 "Build the PC home and library layout"(브랜치 `claude/project-thread-1wjx22`).
+
+- 됨(`PcLayout.kt`): 위쪽 줄(뒤로·앞으로, 홈, 탐색, 검색 칸, 계정), 왼쪽 보관함(종류 고르기, 좋아요 표시한 곡, 목록, 내 파일의 앨범·아티스트), 커버만 남게 접기, 자리가 모자라면 스스로 접힘, 설정 > 테마와 색 > "창 배치"(기본 2, `pc_layout`), Ctrl+K, 앞으로(Alt+→, 마우스 옆 단추). 창이 840dp보다 좁으면 두 배치 모두 휴대폰 화면.
+- 남음: 보관함 뒤로 페이지 배경이 이어지기(지금은 회색), 보관함의 ＋, 가사를 열었을 때 검색 칸이 돋보기만 남기, 좋아요 곡 수, 설정의 작은 그림, 그다음 배치 3.
+- `ui/`에서 고친 것: `LocalPageHead`(페이지 위에 비워 둘 높이, 계정 단추를 페이지가 그릴지), `BrowseModel.forward()`, `Pages(top = …)`, `Listing`·`rememberListing`(보관함 목록 읽기를 `ListingPage`에서 꺼냄, 동작은 같음), `SearchField`가 `internal`. 모두 기본값이 지금 휴대폰의 모양.
+
+## PC판: Windows가 SirenPc.exe를 막은 일 (2026-12-23)
+
+사용자의 PC(Windows 11 Insider)에서 Defender가 0.1.1의 `SirenPc.exe`를 `Trojan:Win32/Ulthar.A!ml`로 막음.
+
+- 확인한 것: 받은 압축 파일은 CI가 만든 그대로이고, `SirenPc.exe`는 JDK의 jpackage가 넣는 실행 파일에 이름과 버전 정보만 바꾼 것(서명 없음). 0.1.0, 0.1.1, 0.2.0에서 같은 파일이고 우리 코드는 들어 있지 않음. "!ml"은 기계 학습의 추정이라는 뜻. "무손실 표시 읽기" 시험은 이 파일에 없어서 원인이 아님.
+- 바꾼 것: `SirenPc.exe`를 빼고, Eclipse 재단의 서명이 있는 Java 실행 파일(`javaw.exe`)로 켬. 켜는 파일은 `Siren.cmd`(`handOver` 작업).
+- CI(`desktop/scan.ps1`)가 전달할 폴더를 Defender로 검사하고(클라우드 연결, 기본과 높음 두 단계), 걸리면 빌드가 실패함. 다만 CI의 Defender는 막혔던 파일도 통과시켰으므로, 통과가 사용자 PC에서의 통과를 보장하지는 않음.
+- 제안만(사용자 결정 필요): Microsoft에 오진 신고, 코드 서명.
+
 ## PC판 0.2.0: 휴대폰의 진짜 화면 (2026-12-23, 브랜치 `claude/project-thread-h2ucww`)
 
 임시 화면을 지우고 공유 `ui/`(브랜치 `claude/project-thread-bzbz45`의 `f1fd5b6`)의 화면을 그대로 씀. 배치 1(페이지 2/3, 플레이어 1/3). `next/`의 코드와 `core/`는 바꾸지 않음.
