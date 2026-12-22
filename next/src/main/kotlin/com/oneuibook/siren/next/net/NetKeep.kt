@@ -1,9 +1,11 @@
 package com.oneuibook.siren.next.net
 
+import com.oneuibook.siren.next.core.ffi.StayingSong
+import com.oneuibook.siren.next.core.ffi.stayingSongsRead
+import com.oneuibook.siren.next.core.ffi.stayingSongsWrite
+import com.oneuibook.siren.next.core.wire
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import org.json.JSONArray
-import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
@@ -53,23 +55,13 @@ class NetKeep(
     private fun name(net: String, f: NetFile) = "$net-${f.modified}-${f.size}"
 
     private fun load() {
-        val a = runCatching { JSONArray(File(dir, LIST).readText()) }.getOrNull() ?: return
-        for (i in 0 until a.length()) {
-            val o = a.optJSONObject(i) ?: continue
-            val net = o.optString("n", "")
-            if (NetSongs.split(net) != null) want[net] = o.optJSONObject("f")?.let(NetFile::of) ?: continue
-        }
+        for (s in stayingSongsRead(File(dir, LIST).path)) want[s.net] = NetFile.of(s.file)
         wantedNow = want.keys.toHashSet()
     }
 
     private fun save() {
         wantedNow = want.keys.toHashSet()
-        runCatching {
-            dir.mkdirs()
-            val tmp = File(dir, "$LIST.tmp")
-            tmp.writeText(JSONArray(want.map { (n, f) -> JSONObject().put("n", n).put("f", f.toJson()) }).toString())
-            if (!tmp.renameTo(File(dir, LIST))) { File(dir, LIST).delete(); tmp.renameTo(File(dir, LIST)) }
-        }
+        stayingSongsWrite(File(dir, LIST).path, want.map { (n, f) -> StayingSong(n.wire(), f.core()) })
     }
 
     private fun scanFiles() {

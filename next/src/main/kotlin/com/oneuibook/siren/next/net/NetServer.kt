@@ -2,7 +2,14 @@ package com.oneuibook.siren.next.net
 
 import android.content.SharedPreferences
 import com.oneuibook.siren.next.SecureVault
-import org.json.JSONArray
+import com.oneuibook.siren.next.core.ffi.Server
+import com.oneuibook.siren.next.core.ffi.serverJson
+import com.oneuibook.siren.next.core.ffi.serverOfJson
+import com.oneuibook.siren.next.core.ffi.serverStampsJson
+import com.oneuibook.siren.next.core.ffi.serverStampsOf
+import com.oneuibook.siren.next.core.ffi.serversJson
+import com.oneuibook.siren.next.core.ffi.serversOfJson
+import com.oneuibook.siren.next.core.wire
 import org.json.JSONObject
 import java.security.SecureRandom
 
@@ -27,9 +34,9 @@ data class NetServer(
     val plain: Boolean = false,
     val pin: String = "",
 ) {
-    fun toJson(): JSONObject = JSONObject().put("id", id).put("kind", kind).put("name", name).put("host", host).put("port", port)
-        .put("share", share).put("folders", JSONArray(folders)).put("user", user).put("domain", domain)
-        .also { if (plain) it.put("plain", true); if (pin.isNotEmpty()) it.put("pin", pin) }
+    fun toJson(): JSONObject = JSONObject(serverJson(core()))
+
+    internal fun core() = Server(id.wire(), kind.wire(), name.wire(), host.wire(), port, share.wire(), folders.wire(), user.wire(), domain.wire(), plain, pin.wire())
 
     /** What the user sees for it: its name, else "host/share". */
     fun label(): String = name.ifBlank { if (share.isEmpty()) host else "$host/$share" }
@@ -53,16 +60,9 @@ data class NetServer(
         const val FTP_PORT = 21
         val KINDS = listOf(SMB, DAV, FTP)
 
-        fun of(o: JSONObject): NetServer? {
-            val id = o.optString("id", "")
-            if (!ID.matches(id)) return null
-            val fa = o.optJSONArray("folders")
-            val folders = if (fa == null) listOf("") else (0 until fa.length()).map { netCleanPath(fa.optString(it, "")) }.distinct()
-            // (a kind a newer Siren knows: left as it is, not taken for a shared folder)
-            return NetServer(id, o.optString("kind", SMB), o.optString("name", ""), o.optString("host", "").trim(),
-                o.optInt("port", SMB_PORT), o.optString("share", "").trim(), folders.ifEmpty { listOf("") },
-                o.optString("user", ""), o.optString("domain", ""), o.optBoolean("plain"), o.optString("pin", ""))
-        }
+        fun of(o: JSONObject): NetServer? = serverOfJson(o.toString().wire())?.let(::of)
+
+        internal fun of(s: Server) = NetServer(s.id, s.kind, s.name, s.host, s.port, s.share, s.folders, s.user, s.domain, s.plain, s.pin)
 
         /** An address of [kind] as the user may type it; null when it is none. */
         fun parse(kind: String, address: String): Parsed? = when (kind) {
@@ -99,8 +99,6 @@ data class NetServer(
             if (host.isEmpty() || host.any { it.isWhitespace() || it == '@' || it == '\\' } || close < 0 && ':' in host) return null
             return host to port
         }
-
-        private val ID = Regex("[0-9a-f]{8}")
 
         /** A new server's id: 8 random hex digits (part of its songs' ids, never shown). */
         fun newId(): String {
@@ -140,18 +138,16 @@ data class NetServer(
  * names with "password" in them).
  */
 class NetSources(private val prefs: SharedPreferences) {
-    fun list(): List<NetServer> {
-        val a = runCatching { JSONArray(prefs.getString(PREF, "[]")) }.getOrNull() ?: return emptyList()
-        return (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(NetServer::of) }
-    }
+    fun list(): List<NetServer> = serversOfJson(prefs.getString(PREF, "").wire()).map(NetServer::of)
+
+    private fun put(l: List<NetServer>) = prefs.edit().putString(PREF, serversJson(l.map { it.core() })).apply()
 
     fun get(id: String): NetServer? = list().firstOrNull { it.id == id }
 
     /** Adds or replaces [s]; [password] null keeps the one kept, "" removes it (a guest sign-in). */
     fun save(s: NetServer, password: String?): Boolean {
         if (password != null && !SecureVault.put(prefs, passwordKey(s.id), password)) return false
-        val l = list().filter { it.id != s.id } + s
-        prefs.edit().putString(PREF, JSONArray(l.map { it.toJson() }).toString()).apply()
+        put(list().filter { it.id != s.id } + s)
         if (password != null) needPassword(s.id, false)
         return true
     }
@@ -165,15 +161,14 @@ class NetSources(private val prefs: SharedPreferences) {
     }
 
     /** When each server was last changed, on whichever device; one taken away as a negative time (the user's Sirens keep the same list). */
-    fun stamps(): Map<String, Long> = runCatching { JSONObject(prefs.getString(STAMPS, "{}")!!) }.getOrNull()
-        ?.let { o -> o.keys().asSequence().associateWith { o.optLong(it) } } ?: emptyMap()
+    fun stamps(): Map<String, Long> = serverStampsOf(prefs.getString(STAMPS, "").wire())
 
-    fun stamp(id: String, at: Long) { prefs.edit().putString(STAMPS, JSONObject(stamps() + (id to at)).toString()).apply() }
+    fun stamp(id: String, at: Long) { prefs.edit().putString(STAMPS, serverStampsJson(stamps() + (id to at))).apply() }
 
     fun remove(id: String) {
         SecureVault.remove(prefs, passwordKey(id))
         needPassword(id, false)
-        prefs.edit().putString(PREF, JSONArray(list().filter { it.id != id }.map { it.toJson() }).toString()).apply()
+        put(list().filter { it.id != id })
     }
 
     fun password(id: String): String? = SecureVault.get(prefs, passwordKey(id))

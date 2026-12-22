@@ -1,7 +1,11 @@
 package com.oneuibook.siren.next.net
 
-import org.json.JSONArray
-import org.json.JSONObject
+import com.oneuibook.siren.next.core.ffi.ServerFile
+import com.oneuibook.siren.next.core.ffi.ServerIndex
+import com.oneuibook.siren.next.core.ffi.serverIndexRead
+import com.oneuibook.siren.next.core.ffi.serverIndexRemove
+import com.oneuibook.siren.next.core.ffi.serverIndexWrite
+import com.oneuibook.siren.next.core.wire
 import java.io.File
 
 /**
@@ -29,22 +33,16 @@ data class NetFile(
     /** How many times the phone's reader failed on it so far ([NetScanner.READ_MAX]). */
     val failed: Int = 0,
 ) {
-    fun toJson(): JSONObject = JSONObject().put("k", key).put("p", path).put("s", size).put("m", modified).put("a", added)
-        .put("tg", tagged).put("t", title).put("ar", artist).put("al", album).put("aa", albumArtist).put("tr", track)
-        .put("dc", disc).put("d", durationMs)
-        .also { if (lrc.isNotEmpty()) it.put("l", lrc); if (failed > 0) it.put("x", failed) }
+    internal fun core() = ServerFile(key.wire(), path.wire(), size, modified, added, tagged, title.wire(), artist.wire(), album.wire(), albumArtist.wire(),
+        track, disc, durationMs, lrc.wire(), failed)
 
     fun withTags(t: NetTags?): NetFile = if (t == null) copy(tagged = true, failed = 0) else copy(tagged = true, failed = 0, title = t.title.trim(),
         artist = t.artist.trim(), album = t.album.trim(), albumArtist = t.albumArtist.trim(), track = t.track, disc = t.disc,
         durationMs = t.durationMs)
 
     companion object {
-        fun of(o: JSONObject): NetFile? {
-            val k = o.optString("k", ""); val p = o.optString("p", "")
-            if (k.isEmpty() || p.isEmpty()) return null
-            return NetFile(k, p, o.optLong("s"), o.optLong("m"), o.optLong("a"), o.optBoolean("tg"), o.optString("t", ""),
-                o.optString("ar", ""), o.optString("al", ""), o.optString("aa", ""), o.optInt("tr"), o.optInt("dc"), o.optLong("d"), o.optString("l", ""), o.optInt("x"))
-        }
+        internal fun of(f: ServerFile) = NetFile(f.key, f.path, f.size, f.modified, f.added, f.tagged, f.title, f.artist, f.album, f.albumArtist,
+            f.track, f.disc, f.durationMs, f.lrc, f.failed)
     }
 }
 
@@ -62,31 +60,15 @@ data class NetIndex(val files: List<NetFile> = emptyList(), val covers: Map<Stri
     /** [files] by their keys. */
     val byKey: Map<String, NetFile> by lazy { files.associateBy { it.key } }
 
-    fun toJson(): JSONObject {
-        val c = JSONObject()
-        for ((k, v) in covers) c.put(k, v)
-        return JSONObject().put("v", 1).put("scanned", scanned).put("covers", c).put("files", JSONArray(files.map { it.toJson() }))
-    }
-
     companion object {
-        fun of(o: JSONObject): NetIndex {
-            val fa = o.optJSONArray("files") ?: JSONArray()
-            val files = (0 until fa.length()).mapNotNull { fa.optJSONObject(it)?.let(NetFile::of) }
-            val co = o.optJSONObject("covers")
-            val covers = HashMap<String, String>()
-            if (co != null) for (k in co.keys()) covers[k] = co.optString(k, "")
-            return NetIndex(files, covers, o.optLong("scanned"))
-        }
+        /** The index kept in [f] (the core's); empty when there is none, what can still be read of it when it is broken. */
+        fun load(f: File): NetIndex = serverIndexRead(f.path).let { i -> NetIndex(i.files.map(NetFile::of), i.covers, i.scanned) }
 
-        /** The index kept in [f]; empty when there is none or it cannot be read. */
-        fun load(f: File): NetIndex = runCatching { if (f.exists()) of(JSONObject(f.readText())) else NetIndex() }.getOrDefault(NetIndex())
+        /** Writes [i] to [f] whole or not at all; false when it could not be. */
+        fun save(f: File, i: NetIndex): Boolean =
+            serverIndexWrite(f.path, ServerIndex(i.files.map { it.core() }, i.covers.entries.associate { (k, v) -> k.wire() to v.wire() }, i.scanned))
 
-        /** Writes [i] to [f] whole or not at all (a temporary file renamed over it). */
-        fun save(f: File, i: NetIndex) {
-            f.parentFile?.mkdirs()
-            val tmp = File(f.parentFile, f.name + ".tmp")
-            tmp.writeText(i.toJson().toString())
-            if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
-        }
+        /** The index in [f] goes, and what a write cut short left beside it. */
+        fun remove(f: File) = serverIndexRemove(f.path)
     }
 }

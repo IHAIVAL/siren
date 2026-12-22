@@ -7,6 +7,7 @@ pub mod merge;
 pub mod playlists;
 pub mod recap;
 pub mod sending;
+pub mod servers;
 
 pub use entry::{Entry, Playlist};
 

@@ -7,6 +7,7 @@ mod playlists;
 mod recap;
 mod same_song;
 mod sending;
+mod servers;
 mod sound;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};

@@ -134,7 +134,7 @@ class NetMusic(
             bump(s.id)
             cache.clear(s.id)
             keep.clear(s.id)
-            scanIo.execute { indexes.remove(s.id); runCatching { indexFile(s.id).delete() }; publish() }
+            scanIo.execute { indexes.remove(s.id); NetIndex.remove(indexFile(s.id)); publish() }
         }
         reach.forget(s.id)
         scan(s.id)

@@ -102,6 +102,8 @@ class NetKeepTest {
 
     @Test fun theListOfAServerRemembersTheWordsBesideASong() {
         val i = NetIndex(listOf(song(1).second.copy(lrc = "M/1.lrc", title = "T", tagged = true)))
-        assertEquals(i.files, NetIndex.of(i.toJson()).files)
+        val f = File(dir, "index.json")
+        NetIndex.save(f, i)
+        assertEquals(i.files, NetIndex.load(f).files)
     }
 }
