@@ -16,18 +16,10 @@ configurations.configureEach {
 
 dependencies {
     implementation(compose.desktop.currentOs)
-    // the phone's frosted glass, the same version (../next/build.gradle.kts)
-    implementation("dev.chrisbanes.haze:haze:2.2.0")
-    implementation("dev.chrisbanes.haze:haze-blur:2.2.0")
-    // the lyrics' lines (their screen's source is ../next/vendor/lyrics-ui) and the rounded shape it uses, the phone's versions
-    implementation("com.mocharealm.accompanist:lyrics-core:0.5.1")
-    implementation("com.mocharealm.gaze:capsule:2.1.1-patch2")
-    // the Rust core's bindings call it through JNA (the phone's version)
-    implementation("net.java.dev.jna:jna:5.19.1")
     testImplementation("junit:junit:4.13.2")
 }
 
-apply(from = "strings.gradle.kts")
+apply(from = "shared.gradle.kts")
 
 // The Kotlin that calls the Rust core, written by UniFFI from the core built for this computer (as desktop/ and next/ do)
 abstract class CoreBindings : DefaultTask() {
@@ -59,14 +51,7 @@ val coreBindings = tasks.register<CoreBindings>("coreBindings") {
 kotlin { jvmToolchain(21) }
 
 sourceSets {
-    main {
-        kotlin.setSrcDirs(listOf("src/commonMain/kotlin", "src/desktopMain/kotlin", "../next/vendor/lyrics-ui/src",
-            files(layout.buildDirectory.dir("strings/kotlin")).builtBy("pcStrings"), coreBindings.flatMap { it.bindings }))
-        // (the lyrics library's Android half; the PC's is in src/desktopMain/kotlin/com/mocharealm)
-        kotlin.exclude("**/AndroidMeshGlyphBatch.kt", "**/LyricsGlyphBackend.android.kt", "**/LyricsTrace.android.kt",
-            "**/*Boundaries.android.kt", "**/LyricsLayerPaintObserver.android.kt")
-        resources.setSrcDirs(listOf(files(layout.buildDirectory.dir("strings/resources")).builtBy("pcStrings")))
-    }
+    main { kotlin.srcDir(coreBindings.flatMap { it.bindings }) }
     // (and the phone's own tests of what is shared, as they are: the ones that run in Robolectric for android.graphics run
     // here over the PC's stand-ins, src/desktopTest/kotlin/org/robolectric)
     test {
