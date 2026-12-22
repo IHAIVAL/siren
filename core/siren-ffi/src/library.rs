@@ -39,6 +39,27 @@ pub fn library_artists(rows: Vec<Item>) -> Vec<Vec<u32>> {
     places(library::artists(&rows))
 }
 
+/// The places in [found] of another source's albums that may be [want], by a name in the other script.
+#[uniffi::export]
+pub fn library_maybe_album(want: Item, found: Vec<Item>) -> Vec<u32> {
+    library::maybe_album(&want, &found)
+        .into_iter()
+        .map(|i| i as u32)
+        .collect()
+}
+
+/// Two albums' songs are the same.
+#[uniffi::export]
+pub fn library_same_tracks(a: Vec<Item>, b: Vec<Item>) -> bool {
+    library::same_tracks(&a, &b)
+}
+
+/// The place in [found] of a song that is [song] by the artist [name].
+#[uniffi::export]
+pub fn library_artist_by_song(name: String, song: Item, found: Vec<Item>) -> Option<u32> {
+    library::artist_by_song(&name, &song, &found).map(|i| i as u32)
+}
+
 #[uniffi::remote(Record)]
 pub struct Service {
     pub source: String,
