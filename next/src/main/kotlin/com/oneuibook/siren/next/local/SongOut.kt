@@ -87,9 +87,10 @@ object SongOut {
         if (heldFor != null && heldFor !== voice) forget()
         heldFor = null
         voice.play()
+        // (also while it still runs out the song before: it would come to rest under this one)
+        quietFrom = -1
         if (running) return
         running = true
-        quietFrom = -1
         wake(true)
         runCatching { track?.play() }
         if (thread == null) thread = Thread(::feed, "siren-output").apply { isDaemon = true; start() }

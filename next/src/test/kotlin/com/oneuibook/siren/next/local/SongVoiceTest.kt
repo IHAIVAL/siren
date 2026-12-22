@@ -164,6 +164,22 @@ class SongVoiceTest {
         assertEquals((1..24_000).toList(), numbers())
     }
 
+    /** The output runs on for a moment after a song's end and then rests: a song started just then is heard all the same. */
+    @Test fun aSongStartedWhileTheOutputComesToRestPlays() {
+        val waits = listOf(0L, 5, 10, 15, 20, 25, 30, 35, 40, 50, 60, 80)
+        for (wait in waits) {
+            val (a, ha) = open(wav("a$wait.wav", 0, 3_000))
+            val (b, hb) = open(wav("b$wait.wav", 3_000, 3_000))
+            a.start()
+            until { ha.ended }
+            Thread.sleep(wait)
+            b.start()
+            until { hb.ended }
+            a.release(); b.release()
+        }
+        assertEquals(waits.size * 6_000, numbers().size)
+    }
+
     @Test fun aPauseHoldsTheOutputAndTheSongGoesOnThere() {
         val (v, h) = open(wav("a.wav", 0, 28_000))
         v.start()
