@@ -41,7 +41,12 @@ class LocalPlaybackTest {
         var at = 0L
         var on = false
         var gone = false
-        var vol = 1f
+        private var left = 1f
+        private var right = 1f
+        /** Its fades go by the test's clock. */
+        private val fades = LevelFade { clock }
+        val vol get() = left * fades.now
+        val volR get() = right * fades.now
         var completed: () -> Unit = {}
         var failed: () -> Unit = {}
         /** 2.5.2 B-5: with [slowOpen] on, the file answers only when the test calls this. */
@@ -56,10 +61,10 @@ class LocalPlaybackTest {
         override fun start() { on = true }
         override fun pause() { on = false }
         override fun seekTo(ms: Long) { if (opened || !earlySeekDropped) at = ms }
-        var volR = 1f
         var dur = 180_000L
         var followed: Voice? = null
-        override fun setVolume(left: Float, right: Float) { vol = left; volR = right }
+        override fun setVolume(left: Float, right: Float) { this.left = left; this.right = right }
+        override fun fade(curve: com.oneuibook.siren.next.core.ffi.FadeCurve, from: Float?, to: Float, ms: Int) = fades.go(curve, from, to, ms)
         override fun follow(next: Voice?): Boolean { followed = next; return true }
         override val duration get() = dur
         override val position get() = at

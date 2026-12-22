@@ -2,16 +2,17 @@
 # later, the PC use.
 [workspace]
 resolver = "3"
-members = ["siren-ffi", "siren-golden", "siren-lyrics", "siren-match", "siren-store", "siren-sync", "siren-text"]
+members = ["siren-audio", "siren-ffi", "siren-golden", "siren-lyrics", "siren-match", "siren-store", "siren-sync", "siren-text"]
 
 [workspace.package]
 # the core's own version, shown in Settings > About and in the self test; not next/VERSION
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 license = "MIT"
 publish = false
 
 [workspace.dependencies]
+siren-audio = { path = "siren-audio" }
 siren-golden = { path = "siren-golden" }
 siren-lyrics = { path = "siren-lyrics" }
 siren-match = { path = "siren-match" }
@@ -25,6 +26,10 @@ quick-xml = "0.43.0"
 regex = { version = "1.13.2", default-features = false, features = ["std", "perf-literal", "perf-onepass", "unicode-case", "unicode-gencat", "unicode-perl", "unicode-script"] }
 regex-syntax = { version = "0.8.12", default-features = false, features = ["std", "unicode-gencat", "unicode-script"] }
 unicode-normalization = "0.1.26"
+# (the sound engine: every format but Opus, Opus by the original libopus, another sample rate)
+symphonia = { version = "0.6.1", default-features = false, features = ["opt-simd", "all-meta", "aac", "alac", "flac", "mp3", "pcm", "vorbis", "aiff", "caf", "isomp4", "mkv", "ogg", "wav"] }
+symphonia-adapter-libopus = "0.3.0"
+rubato = { version = "5.1.1", default-features = false, features = ["fft_resampler"] }
 # (tests only: golden/ read as it is)
 serde_json = "1.0.157"
 
@@ -32,6 +37,12 @@ serde_json = "1.0.157"
 # phone runs
 [profile.dev]
 overflow-checks = false
+
+# (sound is too much arithmetic for code that is not optimized: its tests would take minutes)
+[profile.dev.package.siren-audio]
+opt-level = 2
+[profile.dev.package."*"]
+opt-level = 2
 
 [profile.release]
 lto = true

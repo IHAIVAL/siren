@@ -1,5 +1,7 @@
 package com.oneuibook.siren.next.golden
 
+import com.oneuibook.siren.next.core.ffi.FadeCurve
+import com.oneuibook.siren.next.core.ffi.fadeCurve
 import com.oneuibook.siren.next.core.ffi.SendingFile
 import com.oneuibook.siren.next.link.LinkCode
 import com.oneuibook.siren.next.link.LinkHand
@@ -118,9 +120,9 @@ internal val syncTopics = listOf(
 internal val audioTopics = listOf(
     Calls("audio/balance", "LocalSound.channelGains", 1e-6) { LocalSound.channelGains(it.getInt("balance")) },
     Calls("audio/balance-slider", "LocalSound.balanceOf") { LocalSound.balanceOf(it.getDouble("x").toFloat()) },
-    Calls("audio/fade-curves", "LocalSound.fadeCurve, xfadeIn, xfadeOut", 1e-6) {
+    Calls("audio/fade-curves", "fadeCurve (SMOOTH, CROSS_IN, CROSS_OUT)", 1e-6) {
         val k = it.getDouble("k").toFloat()
-        mapOf("pause" to LocalSound.fadeCurve(k), "in" to LocalSound.xfadeIn(k), "out" to LocalSound.xfadeOut(k))
+        mapOf("pause" to fadeCurve(FadeCurve.SMOOTH, k), "in" to fadeCurve(FadeCurve.CROSS_IN, k), "out" to fadeCurve(FadeCurve.CROSS_OUT, k))
     },
     Calls("audio/replay-gain-tags", "ReplayGain.parse (latin1: the file's bytes, one character each)", 1e-5) { tags(ReplayGain.parse(it.getString("latin1").toByteArray(Charsets.ISO_8859_1))) },
     Calls("audio/replay-gain-factor", "ReplayGain.factor", 1e-6) {

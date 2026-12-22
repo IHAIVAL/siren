@@ -68,7 +68,7 @@ class LocalRoutes(
     }
 
     init {
-        com.oneuibook.siren.next.local.LocalVoice.routed = { read() }
+        com.oneuibook.siren.next.local.SongOut.routed = { read() }
         look()
         am.registerAudioDeviceCallback(callback, main)
         // (the system's own list a moment later: it asks the media service, not while the app starts)
@@ -110,13 +110,13 @@ class LocalRoutes(
 
     /** Where the on-device song goes: what its player says while it plays (3.7.4: never just the pick), else the pick. */
     private fun ownRoute(devs: Array<AudioDeviceInfo>): Outputs.Route? {
-        val real = com.oneuibook.siren.next.local.LocalVoice.playsTo()
+        val real = com.oneuibook.siren.next.local.SongOut.playsTo()
         return if (real != null) route(real) else devs.firstOrNull { it.id == preferredId }?.let { route(it) }
     }
 
     private fun letGo() {
         preferredId = null
-        com.oneuibook.siren.next.local.LocalVoice.prefer(null)
+        com.oneuibook.siren.next.local.SongOut.prefer(null)
     }
 
     /**
@@ -180,7 +180,7 @@ class LocalRoutes(
             else -> match(devs.mapNotNull { x -> route(x)?.let { it to x } }, route)
         }
         preferredId = d?.id
-        val taken = com.oneuibook.siren.next.local.LocalVoice.prefer(d)
+        val taken = com.oneuibook.siren.next.local.SongOut.prefer(d)
         log("on-device song to " + kindName(route) + (if (d == null) ": not found" else if (!taken) ": refused" else ""))
         // (3.7.4: a refused output is not shown as the output; the player goes where the system says)
         if (d != null && !taken) letGo()

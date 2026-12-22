@@ -139,6 +139,7 @@ abstract class BehaviourRig {
         override fun pause() { on = false }
         override fun seekTo(ms: Long) { at = ms }
         override fun setVolume(left: Float, right: Float) {}
+        override fun fade(curve: com.oneuibook.siren.next.core.ffi.FadeCurve, from: Float?, to: Float, ms: Int) {}
         override fun follow(next: com.oneuibook.siren.next.local.Voice?) = false
         override val duration get() = 0L
         override val position get() = at

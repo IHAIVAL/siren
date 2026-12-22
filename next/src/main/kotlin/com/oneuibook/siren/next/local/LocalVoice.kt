@@ -16,7 +16,10 @@ import android.os.PowerManager
 import android.provider.OpenableColumns
 import com.oneuibook.siren.next.state.Quality
 
-/** A song file played by android.media.MediaPlayer (old LocalMusic.start: media usage, a wake lock while it plays). */
+/**
+ * A song played by the phone's own player, android.media.MediaPlayer (media usage, a wake lock while it plays): only what
+ * the core does not read ([SongVoice]), a WMA or AC-3 file for one.
+ */
 class LocalVoice private constructor(
     private val mp: MediaPlayer,
     /** Told once when the player is ready to play (a stream's start times, [com.oneuibook.siren.next.ytm.YtmStream.starts]). */
@@ -35,12 +38,11 @@ class LocalVoice private constructor(
     private var data: android.media.MediaDataSource? = null
     private var followedBy: LocalVoice? = null
     /** A stream's Wi-Fi lock (null for a file). */
-    private var wifi: android.net.wifi.WifiManager.WifiLock? = null
-
-    private fun keepWifi(on: Boolean) {
-        val w = wifi ?: return
-        runCatching { if (on && !gone) { if (!w.isHeld) w.acquire() } else if (w.isHeld) w.release() }
-    }
+    private var wifi: Wifi? = null
+    private fun keepWifi(on: Boolean) { wifi?.keep(on && !gone) }
+    private var left = 1f
+    private var right = 1f
+    private val level = LevelFade(android.os.SystemClock::elapsedRealtime)
 
     override fun prepare(seekTo: Long, play: Boolean, prepared: () -> Unit, completed: () -> Unit, failed: () -> Unit) {
         mp.setOnPreparedListener { p ->
@@ -87,7 +89,31 @@ class LocalVoice private constructor(
     override fun start() { if (ready && !gone) { runCatching { mp.start() }; keepWifi(true) } }
     override fun pause() { if (ready && !gone) runCatching { mp.pause() }; keepWifi(false) }
     override fun seekTo(ms: Long) { if (ready && !gone) runCatching { mp.seekTo(ms.toInt()) } }
-    override fun setVolume(left: Float, right: Float) { if (!gone) runCatching { mp.setVolume(left, right) } }
+    override fun setVolume(left: Float, right: Float) {
+        this.left = left
+        this.right = right
+        tellVolume()
+    }
+
+    // (MediaPlayer's 1.0 is the file's own level: it can't play louder)
+    private fun tellVolume() {
+        val k = level.now
+        if (!gone) runCatching { mp.setVolume((left * k).coerceAtMost(1f), (right * k).coerceAtMost(1f)) }
+    }
+
+    override fun fade(curve: com.oneuibook.siren.next.core.ffi.FadeCurve, from: Float?, to: Float, ms: Int) {
+        level.go(curve, from, to, ms)
+        MAIN.removeCallbacks(fadeStep)
+        fadeStep.run()
+    }
+
+    private val fadeStep: Runnable = object : Runnable {
+        override fun run() {
+            tellVolume()
+            if (!gone && level.running) MAIN.postDelayed(this, FADE_STEP_MS)
+        }
+    }
+
     override fun follow(next: Voice?): Boolean {
         if (gone || !ready) return false
         val n = (next as? LocalVoice)?.mp
@@ -107,8 +133,7 @@ class LocalVoice private constructor(
 
     companion object {
         private val MAIN = android.os.Handler(android.os.Looper.getMainLooper())
-        /** The stream's range fetches (a few at once: the one playing and the ones ahead). */
-        private val FETCH = java.util.concurrent.Executors.newFixedThreadPool(3) { r -> Thread(r, "siren-ytm-range").apply { isDaemon = true } }
+        private const val FADE_STEP_MS = 16L
         /** b83 item 12: the players alive, so a picked output reaches the one playing at once. */
         private val live = HashSet<LocalVoice>()
         @Volatile private var preferred: android.media.AudioDeviceInfo? = null
@@ -134,14 +159,10 @@ class LocalVoice private constructor(
 
 
         /** Opens [t]'s file; null when it cannot be opened (deleted, unreadable). */
-        fun open(c: Context, t: LocalSong): Voice? {
+        fun open(c: Context, t: LocalSong): LocalVoice? {
             val mp = MediaPlayer()
             return try {
-                // (one audio session for every on-device player: the song fading in or following gaplessly plays
-                // through the same system equalizer as the one before; old LocalMusic.session)
-                runCatching { mp.audioSessionId = session(c) }
-                mp.setWakeMode(c.applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
-                mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                set(c, mp)
                 mp.setDataSource(c.applicationContext, Uri.parse(t.uri))
                 LocalVoice(mp).also { v -> synchronized(live) { live.add(v) }; v.sourced() }
             } catch (e: Exception) {
@@ -150,63 +171,26 @@ class LocalVoice private constructor(
             }
         }
 
-        /**
-         * A YouTube Music song (user 12-12 "직접받기"): the same player and settings as a file, fed from YouTube's stream
-         * in small ranges held in memory ([com.oneuibook.siren.next.ytm.YtmRange]); the address is asked for on [io]
-         * first (remembered while good, [com.oneuibook.siren.next.ytm.YtmStream.resolve]). Nothing is written to a file.
-         */
-        fun openYtm(c: Context, videoId: String, io: java.util.concurrent.Executor): Voice {
+        /** A stream or a music server's song; [source] is asked for its bytes on [io] and hands null when there are none. */
+        fun openStream(c: Context, io: java.util.concurrent.Executor, readied: () -> Unit = {}, source: () -> android.media.MediaDataSource?): LocalVoice {
             val mp = MediaPlayer()
+            set(c, mp)
+            return LocalVoice(mp, readied) { done -> io.execute { done(runCatching(source).getOrNull()) } }
+                .also { v -> v.wifi = Wifi(c); synchronized(live) { live.add(v) } }
+        }
+
+        private fun set(c: Context, mp: MediaPlayer) {
             runCatching { mp.audioSessionId = session(c) }
             mp.setWakeMode(c.applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
             mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
-            val yt = com.oneuibook.siren.next.ytm.YtmStream
-            var onReady: (() -> Unit)? = null
-            return LocalVoice(mp, { onReady?.invoke() }) { done ->
-                io.execute {
-                    // (2.8.5: how long each part of a start takes goes to the self test, [YtmStream.starts])
-                    val t0 = android.os.SystemClock.elapsedRealtime()
-                    val a = runCatching { yt.resolve(videoId) }.getOrNull()
-                    val t1 = android.os.SystemClock.elapsedRealtime()
-                    done(a?.let { first -> com.oneuibook.siren.next.ytm.YtmSource(com.oneuibook.siren.next.ytm.YtmRange(first,
-                        com.oneuibook.siren.next.ytm.YtmRange::httpsFetch, { yt.resolve(videoId, fresh = true, itag = first.itag) }, FETCH,
-                        broke = { au, at, e, again -> yt.noteBreak(au, at, e, again) }, head = yt.head(first.url))) })
-                    onReady = { com.oneuibook.siren.next.browse.SearchTrace.sounded(videoId); yt.noteStart(videoId, "player had the address after ${t1 - t0} ms, ready to play ${android.os.SystemClock.elapsedRealtime() - t1} ms later") }
-                    if (a == null) yt.noteStart(videoId, "player got no address after ${t1 - t0} ms")
-                }
-            }.also { v -> v.wifi = wifiLock(c); synchronized(live) { live.add(v) } }
         }
-
-        /**
-         * A music server's song (docs/NETWORK_SOURCES_PLAN.md 6): the same player and settings as a file, fed in ranges
-         * read over the network ([com.oneuibook.siren.next.net.NetRange]); [source] connects on [io] first and hands
-         * null when the server cannot be had. Keeps Wi-Fi awake while it plays, as a stream does.
-         */
-        fun openNet(c: Context, io: java.util.concurrent.Executor, source: () -> android.media.MediaDataSource?): Voice {
-            val mp = MediaPlayer()
-            runCatching { mp.audioSessionId = session(c) }
-            mp.setWakeMode(c.applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
-            mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
-            return LocalVoice(mp) { done -> io.execute { done(runCatching { source() }.getOrNull()) } }
-                .also { v -> v.wifi = wifiLock(c); synchronized(live) { live.add(v) } }
-        }
-
-        /**
-         * A stream's song keeps Wi-Fi awake while it plays (the screen off: the radio would otherwise doze between
-         * ranges); a file needs none. Released on pause, at the end and on release.
-         */
-        @Suppress("DEPRECATION")
-        private fun wifiLock(c: Context): android.net.wifi.WifiManager.WifiLock? = runCatching {
-            (c.applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager)
-                .createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF, "siren:ytm").apply { setReferenceCounted(false) }
-        }.getOrNull()
 
         private var sessionId = 0
 
-        /** The on-device players' shared audio session, 0 before the first song (the system equalizer's panel takes it). */
+        /** The on-device songs' one audio session ([SongOut] and every player), 0 before the first song (the system equalizer's panel takes it). */
         fun audioSession(): Int = sessionId
 
-        private fun session(c: Context): Int {
+        internal fun session(c: Context): Int {
             if (sessionId == 0) {
                 val am = c.getSystemService(Context.AUDIO_SERVICE) as AudioManager
                 sessionId = am.generateAudioSessionId()
@@ -214,6 +198,23 @@ class LocalVoice private constructor(
                 com.oneuibook.siren.next.settings.SystemEq.attach(c, sessionId)
             }
             return sessionId
+        }
+    }
+
+    /**
+     * A stream's song keeps Wi-Fi awake while it plays (the screen off: the radio would otherwise doze between ranges); a
+     * file needs none.
+     */
+    class Wifi(c: Context) {
+        @Suppress("DEPRECATION")
+        private val lock: android.net.wifi.WifiManager.WifiLock? = runCatching {
+            (c.applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager)
+                .createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF, "siren:ytm").apply { setReferenceCounted(false) }
+        }.getOrNull()
+
+        fun keep(on: Boolean) {
+            val w = lock ?: return
+            runCatching { if (on) { if (!w.isHeld) w.acquire() } else if (w.isHeld) w.release() }
         }
     }
 }

@@ -324,6 +324,7 @@ object SelfTest {
         val broken = a.filesDir.walkTopDown().maxDepth(2).filter { ".broken" in it.name }.map { it.name + " " + it.length() + " bytes" }.toList()
         sb.append("saved files: ").append(if (broken.isEmpty()) "none broken" else "broken, put aside: " + broken.joinToString(", ")).append('\n')
         sb.append("same songs written down: ").append(app.songLinks.size()).append(" pairs\n")
+        sb.append("on-device sound (core): ").append(com.oneuibook.siren.next.local.SongOut.report()).append('\n')
         com.oneuibook.siren.next.core.OutputTest.report().lines().filter { it.isNotEmpty() }.forEach { sb.append("output test, ").append(it).append('\n') }
         sb.append("device: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append(" (").append(Build.DEVICE).append("), Android ")
             .append(Build.VERSION.RELEASE).append(" / API ").append(Build.VERSION.SDK_INT)

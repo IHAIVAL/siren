@@ -1,6 +1,10 @@
 package com.oneuibook.siren.next.local
 
 import android.content.SharedPreferences
+import com.oneuibook.siren.next.core.ffi.FadeCurve
+import com.oneuibook.siren.next.core.ffi.balanceGains
+import com.oneuibook.siren.next.core.ffi.balanceOfSlider
+import com.oneuibook.siren.next.core.ffi.fadeCurve
 
 /**
  * The sound settings of the on-device player and the in-app Spotify player (old LocalMusic F1 + BitPerfect's DSP part):
@@ -44,32 +48,38 @@ class LocalSound(
         fun pauseFadeMs(p: SharedPreferences): Int = if (p.getBoolean(PREF_FADE_PAUSE, false)) PAUSE_FADE_MS else 0
         fun balance(p: SharedPreferences): Int = p.getInt(PREF_BALANCE, 0).coerceIn(-100, 100)
 
-        /** [left, right] from a balance of -100..100: the side it leans away from goes down (old BitPerfect.channelGains). */
-        fun channelGains(balance: Int): FloatArray {
-            val bal = balance.coerceIn(-100, 100) / 100f
-            val l = if (bal > 0f) 1f - bal else 1f
-            val r = if (bal < 0f) 1f + bal else 1f
-            return floatArrayOf(l, r)
-        }
+        /** [left, right] from a balance of -100..100: the side it leans away from goes down. */
+        fun channelGains(balance: Int): FloatArray = balanceGains(balance).let { floatArrayOf(it.left, it.right) }
 
-        /** A slider's place (0..1) as a balance; within 5 of the centre it snaps there (old BitPerfectDsp). */
-        fun balanceOf(x: Float): Int {
-            val b = Math.round(x * 200f) - 100
-            return if (Math.abs(b) < 6) 0 else b
-        }
+        /** A slider's place (0..1) as a balance; within 5 of the centre it snaps there. */
+        fun balanceOf(x: Float): Int = balanceOfSlider(x)
+    }
+}
 
-        /** The crossfade's level for the song coming in at [k] of the way (0..1); the old one gets 1 - this. */
-        fun fadeCurve(k: Float): Float {
-            val x = k.coerceIn(0f, 1f)
-            return x * x * (3f - 2f * x)
-        }
+/** A level that fades by the clock, for the players that can't do it themselves (the core's mixer does its own). */
+class LevelFade(private val clock: () -> Long) {
+    private var curve = FadeCurve.SMOOTH
+    private var from = 1f
+    private var to = 1f
+    private var at = 0L
+    private var ms = 0
 
-        /**
-         * 2.5.2 B-5: the crossfade's two levels, equal power (sin / cos of a quarter turn): in² + out² = 1 all the way,
-         * so the middle of the fade is not a dip (the smoothstep pair above gives 0.5 + 0.5 there, about 3 dB down).
-         * The pause / play fades keep [fadeCurve].
-         */
-        fun xfadeIn(k: Float): Float = kotlin.math.sin(k.coerceIn(0f, 1f) * (Math.PI / 2).toFloat())
-        fun xfadeOut(k: Float): Float = if (k >= 1f) 0f else kotlin.math.cos(k.coerceIn(0f, 1f) * (Math.PI / 2).toFloat())
+    /** From [from] (null: from where it is) to [to] in [ms]. */
+    fun go(curve: FadeCurve, from: Float?, to: Float, ms: Int) {
+        this.from = from ?: now
+        this.curve = curve
+        this.to = to
+        this.ms = ms
+        at = clock()
+    }
+
+    val running: Boolean get() = clock() - at < ms
+    val now: Float get() = level(clock() - at)
+
+    /** The level [t] ms into the fade. */
+    fun level(t: Long): Float {
+        if (t >= ms) return to
+        val c = fadeCurve(curve, t / ms.toFloat())
+        return from + (to - from) * if (curve == FadeCurve.CROSS_OUT) 1f - c else c
     }
 }

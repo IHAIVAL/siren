@@ -1,5 +1,7 @@
 package com.oneuibook.siren.next.local
 
+import com.oneuibook.siren.next.core.ffi.FadeCurve
+import com.oneuibook.siren.next.core.ffi.fadeCurve
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -69,8 +71,9 @@ class LocalSoundTest {
         assertEquals(0.25f, ReplayGain.factor(t, ReplayGain.MODE_ALBUM), 0.001f)
         // album mode without an album gain: the track's
         assertEquals(0.5f, ReplayGain.factor(ReplayGain.Tags(-6.0206f, null, null, null), ReplayGain.MODE_ALBUM), 0.001f)
-        // a gain above 0 dB can't raise MediaPlayer past 1.0
-        assertEquals(1f, ReplayGain.factor(ReplayGain.Tags(4f, null, null, null), ReplayGain.MODE_TRACK), 0f)
+        // a gain above 0 dB raises a quiet song (the core's mixer, not MediaPlayer's 1.0 any more), as far as its peak lets it
+        assertEquals(1.5849f, ReplayGain.factor(ReplayGain.Tags(4f, null, null, null), ReplayGain.MODE_TRACK), 0.001f)
+        assertEquals(1.25f, ReplayGain.factor(ReplayGain.Tags(4f, 0.8f, null, null), ReplayGain.MODE_TRACK), 0.001f)
         // the peak keeps it from clipping: -1 dB gain (0.891) with a 1.25 peak plays at 0.8
         assertEquals(0.8f, ReplayGain.factor(ReplayGain.Tags(-1f, 1.25f, null, null), ReplayGain.MODE_TRACK), 0.001f)
     }
@@ -82,24 +85,24 @@ class LocalSoundTest {
 
     // ---------------------------------------------------------------- audio focus
     @Test fun crossfadeCurve() {
-        assertEquals(0f, LocalSound.fadeCurve(0f), 0f)
-        assertEquals(0.5f, LocalSound.fadeCurve(0.5f), 0.001f)
-        assertEquals(1f, LocalSound.fadeCurve(1f), 0f)
-        assertEquals(1f, LocalSound.fadeCurve(2f), 0f)
-        assertTrue(LocalSound.fadeCurve(0.25f) < 0.25f)
+        assertEquals(0f, fadeCurve(FadeCurve.SMOOTH, 0f), 0f)
+        assertEquals(0.5f, fadeCurve(FadeCurve.SMOOTH, 0.5f), 0.001f)
+        assertEquals(1f, fadeCurve(FadeCurve.SMOOTH, 1f), 0f)
+        assertEquals(1f, fadeCurve(FadeCurve.SMOOTH, 2f), 0f)
+        assertTrue(fadeCurve(FadeCurve.SMOOTH, 0.25f) < 0.25f)
     }
 
     @Test fun crossfadeIsEqualPower() {
         // (2.5.2 B-5) the two levels' power adds up to one all the way through
         for (i in 0..20) {
             val k = i / 20f
-            val inK = LocalSound.xfadeIn(k); val out = LocalSound.xfadeOut(k)
+            val inK = fadeCurve(FadeCurve.CROSS_IN, k); val out = fadeCurve(FadeCurve.CROSS_OUT, k)
             assertEquals(1f, inK * inK + out * out, 0.0001f)
         }
-        assertEquals(0f, LocalSound.xfadeIn(0f), 0f); assertEquals(1f, LocalSound.xfadeOut(0f), 0f)
-        assertEquals(1f, LocalSound.xfadeIn(1f), 0.0001f); assertEquals(0f, LocalSound.xfadeOut(1f), 0f)
-        assertEquals(0.7071f, LocalSound.xfadeIn(0.5f), 0.001f)
-        assertEquals(1f, LocalSound.xfadeIn(3f), 0.0001f); assertEquals(0f, LocalSound.xfadeOut(-1f) - 1f, 0.0001f)
+        assertEquals(0f, fadeCurve(FadeCurve.CROSS_IN, 0f), 0f); assertEquals(1f, fadeCurve(FadeCurve.CROSS_OUT, 0f), 0f)
+        assertEquals(1f, fadeCurve(FadeCurve.CROSS_IN, 1f), 0.0001f); assertEquals(0f, fadeCurve(FadeCurve.CROSS_OUT, 1f), 0f)
+        assertEquals(0.7071f, fadeCurve(FadeCurve.CROSS_IN, 0.5f), 0.001f)
+        assertEquals(1f, fadeCurve(FadeCurve.CROSS_IN, 3f), 0.0001f); assertEquals(0f, fadeCurve(FadeCurve.CROSS_OUT, -1f) - 1f, 0.0001f)
     }
 
     @Test fun balanceLowersTheOtherSide() {

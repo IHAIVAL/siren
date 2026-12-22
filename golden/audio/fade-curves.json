@@ -2,7 +2,7 @@
 "format": 1,
 "area": "audio",
 "topic": "fade-curves",
-"kotlin": "LocalSound.fadeCurve, xfadeIn, xfadeOut",
+"kotlin": "fadeCurve (SMOOTH, CROSS_IN, CROSS_OUT)",
 "tolerance": 1.0E-6,
 "cases": [
 {"name": "-1", "in": {"k": -1}, "out": {"pause": 0.0, "in": 0.0, "out": 1.0}},

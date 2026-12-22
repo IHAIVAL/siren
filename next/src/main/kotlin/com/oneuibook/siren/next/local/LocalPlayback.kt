@@ -1,6 +1,7 @@
 package com.oneuibook.siren.next.local
 
 import android.content.SharedPreferences
+import com.oneuibook.siren.next.core.ffi.FadeCurve
 import com.oneuibook.siren.next.spotify.SpotifyMapping
 import com.oneuibook.siren.next.state.ContextKind
 import com.oneuibook.siren.next.state.OutputDevice
@@ -13,8 +14,8 @@ import com.oneuibook.siren.next.state.Source
 import java.util.Random
 
 /**
- * One song file being played (android.media.MediaPlayer in the app, [LocalVoice.open]; a made-up one in tests). The
- * callbacks come on the main thread.
+ * One song being played (in the app [SongVoice], the core's engine; a made-up one in tests). The callbacks come on the main
+ * thread.
  */
 interface Voice {
     /** Plays once the file is ready ([prepared] is told), from [seekTo] ms; [play] false: stays paused there. */
@@ -22,8 +23,13 @@ interface Voice {
     fun start()
     fun pause()
     fun seekTo(ms: Long)
-    /** The player's two channel volumes, 0..1 (balance, ReplayGain, the sleep timer and the fades multiplied). */
+    /** The levels of its two channels, 1 being the song's own (balance, ReplayGain and the sleep timer multiplied). */
     fun setVolume(left: Float, right: Float)
+    /**
+     * Its own level over [setVolume], 1 at first: from [from] (null: from where it is) to [to] in [ms] (0: at once), and it
+     * stays there.
+     */
+    fun fade(curve: FadeCurve, from: Float?, to: Float, ms: Int)
     /**
      * Gapless (old setNextMediaPlayer): [next], prepared, starts the moment this one ends; null: none. False when it
      * is refused.
@@ -115,17 +121,12 @@ class LocalPlayback(
     // ---- the sound (old LocalMusic F1)
     /** Siren's own level over the song's gains (0..1): the sleep timer's fade. */
     private var level = 1f
-    /** The playing voice's own level in a crossfade or a soft pause (0..1). */
-    private var mixK = 1f
     /** A soft pause is running: the voice still sounds while it fades, but it counts as paused. */
     private var pausing = false
     private var rampGen = 0
     /** The song before, fading out under the new one (null: none), and its file. */
     private var fading: Voice? = null
     private var fadingUri: String? = null
-    private var fadingBase = 1f
-    private var fadeStart = 0L
-    private var fadeLen = 0
     private var fadeGen = 0
     /** 2.5.2 B-5: the incoming song of the running crossfade answered (prepared) and sounds. */
     private var xfReady = false
@@ -342,7 +343,6 @@ class LocalPlayback(
         voice = v
         unready = v
         pendingSeekMs = -1L
-        mixK = 1f
         apply()
         // (named first: what the file answers, at once or later, is then the last word on whether it plays)
         announce(t, seekTo, playing = play)
@@ -543,7 +543,7 @@ class LocalPlayback(
         endFade()
         pausing = false
         runCatching { voice?.takeIf { it.playing }?.pause() }
-        if (mixK < 1f) { mixK = 1f; apply() }
+        voice?.full()
         sync()
     }
 
@@ -678,13 +678,18 @@ class LocalPlayback(
 
     // ---- the sound: gains, fades, gapless, crossfade (old LocalMusic F1)
 
-    /** The playing voice's volumes: the song's gains × the level × its fade (old applyChannelBalance). */
+    /** The volumes of the playing voice, and of the one fading out under it: the song's gains × the level (old applyChannelBalance). */
     fun apply() {
-        val v = voice ?: return
-        val g = sound.gains(queue.getOrNull(index)?.uri)
-        val k = level * mixK
-        runCatching { v.setVolume(g[0] * k, g[1] * k) }
+        fun tell(v: Voice?, uri: String?) {
+            val g = sound.gains(uri)
+            runCatching { v?.setVolume(g[0] * level, g[1] * level) }
+        }
+        tell(voice, queue.getOrNull(index)?.uri)
+        if (fading != null) tell(fading, fadingUri)
     }
+
+    /** At its own level again, whatever fade it was in. */
+    private fun Voice.full() { runCatching { fade(FadeCurve.SMOOTH, null, 1f, 0) } }
 
     /** A sound setting changed (balance, ReplayGain, its mode): the playing song at once, its tags read if needed. */
     fun soundChanged() {
@@ -753,7 +758,6 @@ class LocalPlayback(
         nextVoice = null
         nextIdx = -1
         nextSet = false
-        mixK = 1f
         runCatching { old?.release() }
         // (the end-of-song watch hands over a song that never sent its completion: the next one is not sounding yet)
         if (!runCatching { n.playing }.getOrDefault(true)) runCatching { n.start() }
@@ -808,13 +812,9 @@ class LocalPlayback(
         xfReady = false
         fading = old
         fadingUri = queue.getOrNull(index)?.uri
-        fadingBase = mixK
         voice = n
         index = ni
-        mixK = 0f
         apply()
-        fadeStart = clock()
-        fadeLen = len
         val gen = ++fadeGen
         val watchGen = ++generation
         var ready = false
@@ -824,11 +824,12 @@ class LocalPlayback(
                 if (voice === n) {
                     ready = true
                     xfReady = true
-                    fadeStart = clock()
+                    // (2.5.2 B-5: equal power, sin / cos, so the sum of the two songs' power stays level through the middle)
+                    runCatching { old.fade(FadeCurve.CROSS_OUT, null, 0f, len); n.fade(FadeCurve.CROSS_IN, 0f, 1f, len) }
                     n.start()
                     sync()
                     watch(watchGen, n, -1L, 0)
-                    fadeStep(gen)
+                    later(len.toLong()) { if (gen == fadeGen) endFade() }
                 }
             },
             completed = { ended(n) },
@@ -858,7 +859,6 @@ class LocalPlayback(
         }
         voice = old
         index = back
-        mixK = fadingBase
         noFadeFrom = old
         runCatching { n?.release() }
         val at = runCatching { old.position }.getOrDefault(0L)
@@ -867,21 +867,6 @@ class LocalPlayback(
         watch(++generation, old, -1L, 0)
         sync()
         return true
-    }
-
-    private fun fadeStep(gen: Int) {
-        val f = fading ?: return
-        if (gen != fadeGen) return
-        val k = if (fadeLen <= 0) 1f else (clock() - fadeStart) / fadeLen.toFloat()
-        // (2.5.2 B-5: equal power, sin / cos, so the sum of the two songs' power stays level through the middle)
-        val inK = LocalSound.xfadeIn(k)
-        mixK = inK
-        apply()
-        val g = sound.gains(fadingUri)
-        val out = LocalSound.xfadeOut(k) * fadingBase * level
-        runCatching { f.setVolume(g[0] * out, g[1] * out) }
-        if (k >= 1f) { endFade(); return }
-        later(FADE_STEP_MS) { fadeStep(gen) }
     }
 
     /** The old song is gone (faded out, ended, or the user moved on): released, the new one at full level. */
@@ -893,45 +878,28 @@ class LocalPlayback(
         xfFrom = null
         xfReady = false
         runCatching { f.release() }
-        if (!pausing && mixK < 1f) { mixK = 1f; apply() }
+        if (!pausing) voice?.full()
     }
 
     /** Soft resume: the voice starts silent and comes up over [LocalSound.PAUSE_FADE_MS]. */
     private fun rampIn(v: Voice) {
-        mixK = 0f
-        apply()
-        val t0 = clock()
-        val gen = ++rampGen
-        fun step() {
-            if (v !== voice || pausing || gen != rampGen) return
-            val k = (clock() - t0) / LocalSound.PAUSE_FADE_MS.toFloat()
-            mixK = LocalSound.fadeCurve(k)
-            apply()
-            if (k < 1f) later(RAMP_STEP_MS) { step() }
-        }
-        step()
+        rampGen++
+        runCatching { v.fade(FadeCurve.SMOOTH, 0f, 1f, LocalSound.PAUSE_FADE_MS) }
     }
 
     /** Soft pause: down over [LocalSound.PAUSE_FADE_MS], then paused (it counts as paused at once). */
     private fun rampOutAndPause() {
         val v = voice ?: return
         pausing = true
-        val from = mixK
-        val t0 = clock()
         val gen = ++rampGen
-        fun step() {
-            if (v !== voice || !pausing || gen != rampGen) return
-            val k = (clock() - t0) / LocalSound.PAUSE_FADE_MS.toFloat()
-            mixK = from * (1f - LocalSound.fadeCurve(k))
-            apply()
-            if (k < 1f) { later(RAMP_STEP_MS) { step() }; return }
+        runCatching { v.fade(FadeCurve.SMOOTH, null, 0f, LocalSound.PAUSE_FADE_MS) }
+        later(LocalSound.PAUSE_FADE_MS.toLong()) {
+            if (v !== voice || !pausing || gen != rampGen) return@later
             pausing = false
             runCatching { if (v.playing) v.pause() }
-            mixK = 1f
-            apply()
+            v.full()
             sync()
         }
-        step()
     }
 
     // ---- audio focus and unplugged headphones (old PlaybackGuard, the on-device half)
@@ -1012,10 +980,8 @@ class LocalPlayback(
         const val STUCK_TICKS = 3
         /** Songs failing one after another: stop after this many. */
         const val FAIL_MAX = 3
-        /** The crossfade's check (old FadeTicker), the crossfade's steps, the soft pause's steps. */
+        /** The crossfade's check (old FadeTicker). */
         const val TICK_MS = 250L
-        const val FADE_STEP_MS = 40L
-        const val RAMP_STEP_MS = 16L
         const val PREF_UNPLUG = "pause_on_unplug"
         const val PREF_RESUME = "resume_after_focus"
         const val LQ_IDS = "lq_ids"; const val LQ_ORIG = "lq_orig"; const val LQ_INDEX = "lq_index"; const val LQ_POS = "lq_pos"

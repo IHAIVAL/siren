@@ -381,7 +381,7 @@ object YtmStream {
     internal var startsClock: () -> Long = { android.os.SystemClock.elapsedRealtime() }
     private fun ms(since: Long) = (System.nanoTime() - since) / 1_000_000
 
-    /** The player's part of a start, noted by it ([com.oneuibook.siren.next.local.LocalVoice]). */
+    /** The player's part of a start, noted by it ([com.oneuibook.siren.next.local.SongVoice]). */
     fun noteStart(videoId: String, what: String) { starts.add("video $videoId: $what") }
 
     /**
