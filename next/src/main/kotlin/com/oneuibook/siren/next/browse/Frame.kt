@@ -1,6 +1,7 @@
 package com.oneuibook.siren.next.browse
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
@@ -170,6 +171,23 @@ fun PageFrame(
             }
             .then(if (backdrop != null) Modifier.background(backdrop) else Modifier.background(look.bg))
             .albumWash(LocalWash.current, look.dark, breath, washWidth))
+        // MOCK ONLY (bottom-bar-edge rig, never to main): the page's background laid again over the list's foot, as the
+        // header's backing is at its head, clear at [FootMock.clearDp] above the page's foot and solid at [FootMock.solidDp]
+        if (FootMock.mode == 1 || FootMock.mode == 2) Box(Modifier.matchParentSize()
+            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                val clear = size.height - FootMock.clearDp.dp.toPx()
+                val solid = size.height - FootMock.solidDp.dp.toPx()
+                drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.25f to Color.Black.copy(alpha = 0.156f), 0.5f to Color.Black.copy(alpha = 0.5f),
+                    0.75f to Color.Black.copy(alpha = 0.844f), 1f to Color.Black, startY = clear, endY = solid),
+                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+            }
+            .then(if (backdrop != null) Modifier.background(backdrop) else Modifier.background(look.bg))
+            .albumWash(LocalWash.current, look.dark, breath, washWidth))
+        androidx.compose.runtime.LaunchedEffect(FootMock.scroll, FootMock.back) {
+            if (FootMock.scroll >= 0f) { state.scrollToItem(0); state.scrollBy(FootMock.scroll); if (FootMock.back > 0f) state.scrollBy(-FootMock.back) }
+        }
         // (over the bar's wash, which reaches a little past the bar's foot, and over the rows going under it)
         if (pin != null && pinTop > 0.dp) Box(Modifier.padding(top = top + 64.dp).fillMaxWidth().height(pinTop).background(look.bg)) { pin() }
         else if (pin != null && pinStart > 0.dp) Box(Modifier.padding(top = top + 64.dp, bottom = padding.calculateBottomPadding()).width(pinStart).fillMaxHeight()) { pin() }
@@ -187,6 +205,15 @@ fun PageFrame(
         }
         if (onRefresh != null) PullBadge(pull, top)
     }
+}
+
+/** MOCK ONLY (bottom-bar-edge rig): which foot treatment the page draws, and how far the list is scrolled (px). */
+object FootMock {
+    var mode by mutableStateOf(0)
+    var clearDp by mutableStateOf(0f)
+    var solidDp by mutableStateOf(0f)
+    var scroll by mutableStateOf(-1f)
+    var back by mutableStateOf(0f)
 }
 
 internal const val TAG_AVATAR = "page_avatar"
