@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,7 +88,7 @@ internal fun LazyListScope.peek(m: BrowseModel, a: BrowseActions, s: SearchState
         when (src) {
             Source.LOCAL -> PeekLocal(m, a, s, peeks.local.value?.value.orEmpty(), shape, head)
             Source.SPOTIFY -> PeekSpotify(m, a, s, peeks.spotify.value, shape, head)
-            Source.YTM -> PeekYtm(s, peeks.ytm.value?.value, shape)
+            Source.YTM -> PeekYtm(m, a, s, peeks.ytm.value, shape)
         }
     }
 
@@ -230,17 +231,21 @@ private fun PeekSpotify(m: BrowseModel, a: BrowseActions, s: SearchState, answer
 }
 
 /**
- * YouTube Music's songs. A tap sends the search: its page finds the song on this phone or Spotify
- * ([com.oneuibook.siren.next.ytm.YtmHandoff]) and says when it can't.
+ * YouTube Music's songs. A tap plays, the answer's others after it, as a row of the results does ([YtmTaps]; search
+ * speed plan R6: it sent the search, so a song took two taps).
  */
 @Composable
-private fun PeekYtm(s: SearchState, got: YtmSearch?, shape: SearchPeek.Shape) {
-    val songs = remember(got) { got?.let(::ytmRows).orEmpty().take(shape.songs) }
+private fun PeekYtm(m: BrowseModel, a: BrowseActions, s: SearchState, answer: Peeked<YtmSearch>?, shape: SearchPeek.Shape) {
+    val got = answer?.value
+    val songs = remember(got) { got?.let(::ytmRows).orEmpty() }
     LaunchedEffect(got) { if (songs.isNotEmpty()) SearchTrace.previewed(Source.YTM) }
+    val scope = rememberCoroutineScope()
+    val taps = remember(answer?.q) { YtmTaps(m, a, scope) }
     if (songs.isEmpty()) return
     Column {
-        songs.forEach { y ->
-            PeekSong(BrowseItem(YTM_ROW, y.id, "ytm:" + y.id, y.title, y.subtitle.ifEmpty { y.artist }, y.thumb.ifEmpty { null }), false) { s.submit(s.text) }
+        songs.take(shape.songs).forEachIndexed { i, y ->
+            PeekSong(ytmRow(y), false) { s.keep(s.text); taps.play(songs, i) }
+            YtmTapNote(taps, y.id)
         }
     }
 }

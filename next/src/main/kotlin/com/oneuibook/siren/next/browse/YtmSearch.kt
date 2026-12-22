@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -29,6 +30,7 @@ import com.oneuibook.siren.next.ytm.YtmHandoff
 import com.oneuibook.siren.next.ytm.YtmItem
 import com.oneuibook.siren.next.ytm.YtmSearch
 import com.oneuibook.siren.next.ytm.YtmStream
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -74,7 +76,7 @@ private sealed interface YtmLoad {
 }
 
 /** What a tapped row is doing: being looked for, or why nothing played. */
-private sealed interface YtmRowState {
+internal sealed interface YtmRowState {
     data object Opening : YtmRowState
     data object Finding : YtmRowState
     data class Missing(val why: YtmHandoff.Miss) : YtmRowState
@@ -124,6 +126,49 @@ internal fun ytmLength(x: YtmItem): String {
 internal fun ytmRow(s: YtmItem): BrowseItem = BrowseItem(YTM_ROW, s.id, "ytm:" + s.id, s.title, s.subtitle.ifEmpty { s.artist }, s.thumb.ifEmpty { null },
     durationMs = s.durationMs, albumUri = s.albumId, albumName = s.album, artistUri = s.artistId, artistName = s.artist)
 
+/** Tapped YouTube Music songs of one list, and what each row says meanwhile ([YtmTapNote]). */
+@Stable
+internal class YtmTaps(private val m: BrowseModel, private val a: BrowseActions, private val scope: CoroutineScope) {
+    internal val rows = mutableStateMapOf<String, YtmRowState>()
+
+    /** The [i]-th of [list] plays, the list's others after it. */
+    fun play(list: List<YtmItem>, i: Int) {
+        val s = list[i]
+        if (rows[s.id] == YtmRowState.Finding || rows[s.id] == YtmRowState.Opening) return
+        rows[s.id] = YtmRowState.Opening
+        SearchTrace.tapped(s.id)
+        val spotifyIn = m.loggedIn()
+        val local = m.local?.state?.value?.takeIf { it.permitted && it.loaded }?.songs
+            ?.map { YtmHandoff.Candidate(it.trackId.value, it.title, it.artist, it.durationMs) }
+        scope.launch {
+            // (the address asked once here; the player takes the remembered one)
+            val direct = withContext(Dispatchers.IO) { runCatching { YtmStream.resolve(s.id) }.getOrNull() }
+            if (direct != null) { rows.remove(s.id); a.playYtm(list, i); return@launch }
+            rows[s.id] = YtmRowState.Finding
+            val r = withContext(Dispatchers.IO) {
+                YtmHandoff.find(s, local, spotifyIn, { text -> spotifyTracks(m, text) }, { t1, a1, t2, a2 -> UnifiedPlaylists.sameSong(t1, a1, t2, a2) })
+            }
+            when (r) {
+                is YtmHandoff.Result.Local -> { rows.remove(s.id); a.playLocal(listOf(r.id), 0) }
+                is YtmHandoff.Result.Spotify -> { rows.remove(s.id); a.playUris(listOf(r.uri), 0) }
+                is YtmHandoff.Result.Missing -> rows[s.id] = YtmRowState.Missing(r.why)
+            }
+        }
+    }
+}
+
+/** Under a tapped row: what is being done for it, or why nothing played. */
+@Composable
+internal fun YtmTapNote(taps: YtmTaps, id: String) {
+    val ctx = LocalContext.current
+    when (val st = taps.rows[id]) {
+        YtmRowState.Opening -> Caption(ctx.getString(R.string.ytm_opening))
+        YtmRowState.Finding -> Caption(ctx.getString(R.string.ytm_finding))
+        is YtmRowState.Missing -> Caption(ctx.getString(missText(st.why)))
+        null -> {}
+    }
+}
+
 /** [tabs]: with the kinds' picker above (YouTube Music searched alone). */
 @Composable
 internal fun YtmSearchResults(m: BrowseModel, a: BrowseActions, q: String, max: Int, tabs: Boolean = false) {
@@ -156,57 +201,22 @@ internal fun YtmSearchResults(m: BrowseModel, a: BrowseActions, q: String, max: 
         }
     }
     if (got is YtmLoad.Ok) LaunchedEffect(Unit) { SearchTrace.shown(com.oneuibook.siren.next.state.Source.YTM) }
-    val rows = remember(q) { mutableStateMapOf<String, YtmRowState>() }
-    val scope = rememberCoroutineScope()
     val menu = LocalItemMenu.current
-
-    /** The [i]-th of [list] plays, the list's others after it. */
-    fun play(list: List<YtmItem>, i: Int) {
-        val s = list[i]
-        if (rows[s.id] == YtmRowState.Finding || rows[s.id] == YtmRowState.Opening) return
-        rows[s.id] = YtmRowState.Opening
-        SearchTrace.tapped(s.id)
-        val spotifyIn = m.loggedIn()
-        val local = m.local?.state?.value?.takeIf { it.permitted && it.loaded }?.songs
-            ?.map { YtmHandoff.Candidate(it.trackId.value, it.title, it.artist, it.durationMs) }
-        scope.launch {
-            // (the address asked once here; the player takes the remembered one)
-            val direct = withContext(Dispatchers.IO) { runCatching { YtmStream.resolve(s.id) }.getOrNull() }
-            if (direct != null) { rows.remove(s.id); a.playYtm(list, i); return@launch }
-            rows[s.id] = YtmRowState.Finding
-            val r = withContext(Dispatchers.IO) {
-                YtmHandoff.find(s, local, spotifyIn, { text -> spotifyTracks(m, text) }, { t1, a1, t2, a2 -> UnifiedPlaylists.sameSong(t1, a1, t2, a2) })
-            }
-            when (r) {
-                is YtmHandoff.Result.Local -> { rows.remove(s.id); a.playLocal(listOf(r.id), 0) }
-                is YtmHandoff.Result.Spotify -> { rows.remove(s.id); a.playUris(listOf(r.uri), 0) }
-                is YtmHandoff.Result.Missing -> rows[s.id] = YtmRowState.Missing(r.why)
-            }
-        }
-    }
-
-    @Composable
-    fun State(id: String) {
-        when (val st = rows[id]) {
-            YtmRowState.Opening -> Caption(ctx.getString(R.string.ytm_opening))
-            YtmRowState.Finding -> Caption(ctx.getString(R.string.ytm_finding))
-            is YtmRowState.Missing -> Caption(ctx.getString(missText(st.why)))
-            null -> {}
-        }
-    }
+    val scope = rememberCoroutineScope()
+    val taps = remember(q) { YtmTaps(m, a, scope) }
 
     @Composable
     fun Songs(list: List<YtmItem>) = list.forEachIndexed { i, s ->
         val row = ytmRow(s)
-        TrackRow(row, false, { play(list, i) }, onMore = menu?.let { f -> { f(row) } })
-        State(s.id)
+        TrackRow(row, false, { taps.play(list, i) }, onMore = menu?.let { f -> { f(row) } })
+        YtmTapNote(taps, s.id)
     }
 
     @Composable
     fun Videos(list: List<YtmItem>) = list.forEachIndexed { i, s ->
         val row = ytmRow(s)
-        YtmVideoRow(row, ytmVideoLine(s.subtitle, s.artist), ytmLength(s), { play(list, i) }, menu?.let { f -> { f(row) } })
-        State(s.id)
+        YtmVideoRow(row, ytmVideoLine(s.subtitle, s.artist), ytmLength(s), { taps.play(list, i) }, menu?.let { f -> { f(row) } })
+        YtmTapNote(taps, s.id)
     }
 
     Column {
