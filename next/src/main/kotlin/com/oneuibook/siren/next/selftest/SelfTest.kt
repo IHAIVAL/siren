@@ -332,7 +332,9 @@ object SelfTest {
         val b = a.windowManager.currentWindowMetrics.bounds
         sb.append("window: ").append(Math.round(b.width() / den)).append('x').append(Math.round(b.height() / den)).append("dp, density ").append(den)
             .append(if (a.isInMultiWindowMode) ", split screen" else "").append(", refresh ")
-            .append(String.format(Locale.US, "%.0f", a.display?.refreshRate ?: 0f)).append(" Hz\n")
+            .append(String.format(Locale.US, "%.0f", a.display?.refreshRate ?: 0f)).append(" Hz")
+            // (the split's corners follow it, Layout.splitR; 0: the device tells none)
+            .append(", screen corners ").append(String.format(Locale.US, "%.1f", com.oneuibook.siren.next.screenCorner(a.display) / den)).append("dp\n")
         val pm = a.getSystemService(android.os.PowerManager::class.java)
         sb.append("battery saver: ").append(pm?.isPowerSaveMode).append('\n')
         sb.append("network: ").append(network(a)).append('\n')

@@ -412,6 +412,16 @@
 - 결정 다섯 개가 끝남. 계획서에 "첫 빌드 지시: S0 + S1" 절(11항목)을 넣음. 다음: Opus 코딩 스레드가 S0 + S1, 그 뒤 S2 새 화면.
   남은 것: 결정 4는 실기기 측정 뒤 다시 물음. S2 전에 YouTube Music만·실패 화면을 선반 모양으로 다시 그림.
 
+## 분할 화면 모서리를 기기 화면 곡률로 (2026-12-22, 3.9.0 위)
+
+- 사용자(22:29 KST, 폴드 울트라 메인): "이거 폰마다 다른데 이게 맞나, 지금 20dp는 폰이랑 엄청 다름". 브랜치 `claude/project-thread-26fg4c`.
+- 20dp 고정 대신 지금 켜진 화면의 모서리 반지름(`Display.getRoundedCorner`, 네 모서리 중 가장 큰 값)을 씀: `AppShell.screenCorner` → `WindowSpec.corner` →
+  `Layout.splitR`. 창을 잴 때마다 다시 읽음(접기, 회전). 창의 인셋(`WindowInsets.getRoundedCorner`)이 아니라 디스플레이 값이라 안드로이드 화면 분할 안에서도 있음.
+- 기기가 값을 안 주거나 0이면 `Layout.SPLIT_R` 20dp, 아무리 커도 `SPLIT_R_MAX` 60dp. 전체 화면으로 갈 때 0으로 줄어드는 구간은 반지름의 4배.
+- 자가 진단의 "window:" 줄에 "screen corners …dp" 추가(기기가 실제로 주는 값 확인용).
+- 테스트: `SplitCornersTest`가 반지름 0(없음)·9·28·48dp로 돌고, 재생 중 줄 커버·플래토·가사 머리 커버·가사·하단바가 모서리에 안 잘리는지 봄. `SplitCornersShotTest.theScreensOwnRadius`.
+- [실기기] 대기: 폴드 울트라 메인에서 바깥 모서리와 가운데 모서리가 같은 모양인지(클라우드에는 이 기기의 실제 값이 없음). 탭 S10+, 와이드 폴드.
+
 ## 3.8.0 분할 화면 가운데 모서리 라운딩 (2026-12-22)
 
 - 사용자(09:25 KST, 폴드 울트라 메인 분할 화면): "가운데 분할선이 걍 직선이네. 라운딩이 없어". 브랜치 `claude/project-thread-26fg4c`(3.7.3 위).

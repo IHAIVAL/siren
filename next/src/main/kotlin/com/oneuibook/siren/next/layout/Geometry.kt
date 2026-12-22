@@ -39,6 +39,8 @@ data class WindowSpec(
     val density: Float = 2.625f,
     /** The window is shared with another app (Android's split screen, multi-window): [StripShow.AUTO] has no strip there. */
     val multiWindow: Boolean = false,
+    /** The corner radius of the screen the window is on, as the device tells it (dp); 0: it tells none ([Layout.splitR]). */
+    val corner: Float = 0f,
 ) {
     val box: Box get() = Box(0f, 0f, w, h)
     val landscape: Boolean get() = w > h

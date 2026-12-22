@@ -276,12 +276,20 @@ object Layout {
     const val CHIP_H = 30f
     const val CHIP_FOOT = 2f
     const val CHIP_ROW_UP = 8f + CHIP_H / 2f
-    /** The panes' corners at the band (dp): the app's squircle, the bottom bar's, the plateau's and the cards' 20. */
+    /** The panes' corners at the band (dp) where the device tells none of its screen's: the bottom bar's and the cards' 20. */
     const val SPLIT_R = 20f
-    /** The band this near the window's left edge (dp), its corners start closing: none left at the edge. */
-    const val SPLIT_R_WAY = 4f * SPLIT_R
-    /** The corners at the band with its left edge at [l]: whole, and to nothing as it goes into the window's edge. */
-    fun bandR(l: Float) = SPLIT_R * smooth((l / SPLIT_R_WAY).coerceIn(0f, 1f))
+    /** At most this (dp), whatever a device tells. */
+    const val SPLIT_R_MAX = 60f
+    /**
+     * The panes' corners at the band (dp): the screen's own, so a pane's four corners are alike (user 12-22 22:29 KST "이거
+     * 폰마다 다른데 이게 맞나, 지금 20dp는 폰이랑 엄청 다름"; it was [SPLIT_R] everywhere).
+     */
+    fun splitR(win: WindowSpec) = if (win.corner > 0.5f) minOf(win.corner, SPLIT_R_MAX) else SPLIT_R
+    /**
+     * The corners at the band with its left edge at [l], [r] where whole: they close over the last four radii before the
+     * window's left edge, none left there.
+     */
+    fun bandR(l: Float, r: Float) = r * smooth((l / (4f * r)).coerceIn(0f, 1f))
     /** The handle's touch strip, centred on the band (old SplitHandle: 24dp wide to touch, the whole height). */
     const val HANDLE_W = 24f
     /**
@@ -460,7 +468,7 @@ object Layout {
         // (b25, user "전체화면일때 핸들 항상 나타나게": a 4dp strip at x 0 was under the back swipe; old: 24dp, centre 14dp)
         val hx = maxOf(band.l + SplitShare.BAND / 2f, PARKED_X)
         val hh = if (band.l + SplitShare.BAND / 2f < PARKED_X) minOf(HANDLE_PARKED_H, win.h) else win.h
-        out = out.copy(handle = Box(hx - HANDLE_W / 2f, win.h / 2f - hh / 2f, hx + HANDLE_W / 2f, win.h / 2f + hh / 2f), bandR = bandR(band.l))
+        out = out.copy(handle = Box(hx - HANDLE_W / 2f, win.h / 2f - hh / 2f, hx + HANDLE_W / 2f, win.h / 2f + hh / 2f), bandR = bandR(band.l, splitR(win)))
         // opening: the pages keep the whole window until the pane is there, then make room once (b32 item 2, user 12-06:
         // narrowed with the pane they were laid out again on every frame, the recent tiles resizing, a black gap beside
         // them; old slideInPlayer / setOpenP, user 12-03 19:11 "올릴때 탐색창 전환 애니메이션 그지").
@@ -475,9 +483,9 @@ object Layout {
             out = g.copy(
                 pages = full, band = gb, bandAlpha = g.paneAlpha, handleTouch = false,
                 // (the pane's own corners there never go under the band's, so what turns black at the end is only what
-                // shows behind them; the pages' side fades in with it over the last [SPLIT_R] of the way up)
+                // shows behind them; the pages' side fades in with it over the last radius, at least [SPLIT_R], of the way up)
                 paneRL = maxOf(g.paneR, out.bandR),
-                bandCorner = if (out.bandR <= 0f) 0f else smooth((1f - maxOf(g.pane.t, win.h - g.pane.b) / SPLIT_R).coerceIn(0f, 1f)),
+                bandCorner = if (out.bandR <= 0f) 0f else smooth((1f - maxOf(g.pane.t, win.h - g.pane.b) / maxOf(out.bandR, SPLIT_R)).coerceIn(0f, 1f)),
                 handle = Box(gb.cx - HANDLE_W / 2f, gb.cy - hh / 2f, gb.cx + HANDLE_W / 2f, gb.cy + hh / 2f),
             )
         }
