@@ -39,6 +39,8 @@ class PlayerMenus(
         val now = app.routes.now.value.current
         val e = ArrayList<MenuEntry>()
         val q = Quality.of(s)
+        // (another device plays: its name at the head, and none of this phone's own output, mixer and volume)
+        val remote = s.output.remote
         // (user 12-12 "재생소스 확인법": the song's source first; "web player quality" only for Spotify's, whose figures are its web player's)
         val src = Quality.source(s)
         val from = when (src) {
@@ -48,18 +50,18 @@ class PlayerMenus(
             com.oneuibook.siren.next.state.Source.LOCAL -> str(R.string.nav_source_local)
             null -> null
         }
-        val figures = q?.steps()?.first()?.let { if (src == com.oneuibook.siren.next.state.Source.SPOTIFY) it + " · " + str(R.string.snd_song_web) else it }
+        val figures = q?.steps()?.first()?.let { if (q == Quality.SPOTIFY_WEB && src == com.oneuibook.siren.next.state.Source.SPOTIFY) it + " · " + str(R.string.snd_song_web) else it }
         val songLine = listOfNotNull(from, figures).joinToString(" · ")
-        e += MenuEntry(if (songLine.isNotEmpty()) str(R.string.snd_song_fmt, songLine) else str(R.string.snd_song_unknown), BIcon.WAVE)
+        e += MenuEntry(if (songLine.isNotEmpty() && !(q == null && s.output.kind == OutputDevice.Kind.CONNECT)) str(R.string.snd_song_fmt, songLine) else str(R.string.snd_song_unknown), BIcon.WAVE)
         val kind = when (now?.kind) {
             OutputDevice.Kind.BLUETOOTH -> str(R.string.snd_kind_bt)
             OutputDevice.Kind.USB -> str(R.string.snd_kind_usb)
             OutputDevice.Kind.WIRED -> str(R.string.snd_kind_wired)
             else -> str(R.string.snd_kind_speaker)
         }
-        e += MenuEntry(str(R.string.snd_output_fmt, kind), glyph = now?.let { Outputs.routeGlyph(it) } ?: Glyph.DEVICE_PHONE)
+        if (!remote) e += MenuEntry(str(R.string.snd_output_fmt, kind), glyph = now?.let { Outputs.routeGlyph(it) } ?: Glyph.DEVICE_PHONE)
         val am = activity.getSystemService(AudioManager::class.java)
-        if (am != null) {
+        if (am != null && !remote) {
             runCatching {
                 val sr = am.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)?.toInt()
                 val fb = am.getProperty(AudioManager.PROPERTY_OUTPUT_FRAMES_PER_BUFFER)?.toInt()
@@ -69,14 +71,15 @@ class PlayerMenus(
             if (max > 0) e += MenuEntry(str(R.string.snd_volume_fmt, Math.round(100f * am.getStreamVolume(AudioManager.STREAM_MUSIC) / max)), BIcon.WAVE)
         }
         // (Spotify's web player is never hi-res: old tier "none")
-        e += MenuEntry(str(R.string.hires_none), BIcon.WAVE)
+        if (!remote) e += MenuEntry(str(R.string.hires_none), BIcon.WAVE)
         if (SystemEq.available(activity)) e += MenuEntry(str(R.string.eq_title), BIcon.SLIDERS) { SystemEq.open(activity) }
         e += MenuEntry(str(R.string.snd_switch_output), glyph = now?.let { Outputs.routeGlyph(it) } ?: Glyph.DEVICE_PHONE) { output() }
         e += MenuEntry(str(R.string.snd_system), BIcon.SETTINGS) {
             runCatching { activity.startActivity(Intent(android.provider.Settings.ACTION_SOUND_SETTINGS)) }
         }
         e += MenuEntry(str(R.string.sound_more), BIcon.SETTINGS) { leave(); app.browse.open(Route.Settings("sound")) }
-        host.pop(e, heading = now?.name?.takeIf { it.isNotEmpty() } ?: str(R.string.this_device), anchor = host.anchor("quality"))
+        host.pop(e, heading = if (remote) str(R.string.quality_remote, s.output.name) else now?.name?.takeIf { it.isNotEmpty() } ?: str(R.string.this_device),
+            anchor = host.anchor("quality"))
     }
 
     /**

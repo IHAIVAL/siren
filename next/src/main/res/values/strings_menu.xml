@@ -4,6 +4,8 @@
     <string name="snd_song_fmt">Song: %1$s</string>
     <string name="snd_song_web">web player quality</string>
     <string name="snd_song_unknown">Song: as set in Spotify on the playing device</string>
+    <string name="quality_by_app">as set in the Spotify app</string>
+    <string name="quality_remote">Remote for %1$s</string>
     <string name="snd_output_fmt">Output: %1$s</string>
     <string name="snd_kind_bt">Bluetooth</string>
     <string name="snd_kind_usb">USB</string>
