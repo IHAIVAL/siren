@@ -55,15 +55,16 @@ abstract class CanvasEdge {
     private fun flat(w: Int, h: Int, c: Int): Bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply { eraseColor(c) }
 
     /** A [w] × [h] clip's first picture: black in its [bands], a green stripe down each side of its picture (a twentieth). */
-    private fun banded(w: Int, h: Int, bands: ClipBands.Cut): Bitmap = flat(w, h, 0xFF000000.toInt()).also { b ->
+    private fun banded(w: Int, h: Int, bands: ClipBands.Cut, c0: Int): Bitmap = flat(w, h, 0xFF000000.toInt()).also { b ->
         val c = Canvas(b); val p = android.graphics.Paint()
         val t = bands.top.toFloat(); val f = (h - bands.bottom).toFloat()
-        p.color = pink; c.drawRect(0f, t, w.toFloat(), f, p)
+        p.color = c0; c.drawRect(0f, t, w.toFloat(), f, p)
         p.color = 0xFF20E040.toInt(); c.drawRect(0f, t, w * 0.05f, f, p); c.drawRect(w * 0.95f, t, w.toFloat(), f, p)
     }
 
     /** The player on a [w] × [h] dp window, whole ([expand] 1) or split, a [cw] × [ch] clip whole on it ([bands]: black rows baked into it). */
-    protected fun shot(w: Float, h: Float, density: Float, cw: Int, ch: Int, expand: Float = 0f, lyrics: Float = 0f, bands: ClipBands.Cut? = null): Bitmap {
+    protected fun shot(w: Float, h: Float, density: Float, cw: Int, ch: Int, expand: Float = 0f, lyrics: Float = 0f, bands: ClipBands.Cut? = null,
+                       /** The picture it stands at; its glow is always the pink of the whole clip. */ now: Int = pink): Bitmap {
         val app = (RuntimeEnvironment.getApplication() as SirenApp).also { it.noSession = true }
         val dir = File(app.cacheDir, "edge").apply { deleteRecursively(); mkdirs() }
         val cover = java.io.ByteArrayOutputStream().also { flat(64, 64, 0xFF405060.toInt()).compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
@@ -87,7 +88,7 @@ abstract class CanvasEdge {
             fetch = { _, f, _ -> f.writeBytes(ByteArray(64)); CanvasStore.Fetched.OK },
             strip = { a, b -> a.copyTo(b, true); intArrayOf(cw, ch) },
             judge = { bands?.let { ClipBands.Verdict(it.top, it.bottom, ch, 3, 0, null) } },
-            firstPicture = { _, out -> out.outputStream().use { (bands?.let { banded(cw, ch, it) } ?: flat(cw / 4, ch / 4, pink)).compress(Bitmap.CompressFormat.PNG, 100, it) } })
+            firstPicture = { _, out -> out.outputStream().use { (bands?.let { banded(cw, ch, it, now) } ?: flat(cw / 4, ch / 4, pink)).compress(Bitmap.CompressFormat.PNG, 100, it) } })
         app.lyrics = LyricsStore(File(dir, "lyrics").apply { mkdirs() }, Executors.newSingleThreadExecutor(), { _, _ -> null })
         val play = Playback(playing = true, positionMs = 21_000, reportedAtMs = android.os.SystemClock.elapsedRealtime(), durationMs = 210_000)
         app.store.update { it.copy(track = track, playback = play) }
@@ -258,5 +259,41 @@ class CanvasEdgeBandedLyricsTest : CanvasEdge() {
         // (its sides, the green stripes, never run out past the column into the lyrics)
         for (x in 376..440 step 4) { val c = b.getPixel((x * 2.5f).toInt(), 750); assertTrue("no stripe at $x: ${Integer.toHexString(c)}", (c shr 8 and 255) <= (c shr 16 and 255) + 40) }
         evenAcrossRow("the foot", b, 2.5f, 575f, 20f, 300f)
+    }
+}
+
+/**
+ * 3.9.1 (user 12-22 22:29 KST, 폴드 울트라 split view: "접었을땬 상단 블러 둘어가는데 스플릿에선 없네"): in the split pane the same
+ * picture, at the size it had, is seen to end on the line above the title, with its own blur over it at the status bar.
+ */
+class CanvasEdgeBandedSplitTest : CanvasEdge() {
+    @Config(sdk = [35], qualifiers = "ko-w750dp-h872dp-400dpi")
+    @Test fun aBandedPictureReachesTheTitleInTheSplitPane() {
+        val b = shot(750f, 872f, 2.5f, 1080, 2340, bands = ClipBands.Cut(511, 512))
+        // (the pane is the right one, 377–750; the line above the title at 547, half a fade, 22dp, under it the foot)
+        for (y in listOf(12f, 90f, 300f, 480f)) for (x in listOf(390f, 560f, 740f)) {
+            val c = b.getPixel((x * 2.5f).toInt(), (y * 2.5f).toInt())
+            assertTrue("the picture's middle at $x, $y: ${Integer.toHexString(c)}", (c shr 16 and 255) > 120 && (c shr 8 and 255) < 110)
+        }
+        evenAcrossRow("the line above the title", b, 2.5f, 547f, 500f, 700f)
+        evenAcrossRow("the foot", b, 2.5f, 569.4f, 500f, 700f)
+        evenAcrossRow("the top", b, 2.5f, 22.4f, 400f, 700f)
+    }
+}
+
+/**
+ * 3.9.1 (폴드 울트라 cover, 12-22 22:28 KST, HERO at a black picture under a grey strip): what fills the status bar over the
+ * picture is the picture as it is now, not the average of the whole clip.
+ */
+class CanvasEdgeDarkTopTest : CanvasEdge() {
+    @Config(sdk = [35], qualifiers = "ko-w391dp-h960dp-400dpi")
+    @Test fun theTopIsAsDarkAsThePicture() {
+        val b = shot(391f, 960f, 2.5f, 1080, 2340, bands = ClipBands.Cut(511, 512), now = 0xFF040404.toInt())
+        for (y in listOf(2, 20, 50, 90, 130, 180)) {
+            val m = mean(b, 200..800, y..y + 4)
+            assertTrue("as dark as the picture at $y px: $m", m < 12f)
+        }
+        // (the glow under the picture is the clip's own as before)
+        assertTrue("the glow under it", mean(b, 200..800, 1700..1720) > 30f)
     }
 }

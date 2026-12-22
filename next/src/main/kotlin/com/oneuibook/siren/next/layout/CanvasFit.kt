@@ -383,9 +383,11 @@ object ClipPlace {
             if (!still && cutTop <= 0 && cutBottom <= 0) CanvasFit.toLines(r.col, w, h, r.lines)?.let { return@map it to r.weight }
             if (!still && toTitle) toTitle(r, w, h, cutTop, cutBottom, pos, seen = true)?.let { return@map it to r.weight }
             // (3.8.2: one column of two, HERO beside the lyrics on the 폴드 울트라 main, 457 → 575dp: down to the line above the
-            // title too, as beside the pages by at most [zoom] a side; one that reaches it uncut stays as it was)
-            if (!still && crops && zoom > 0f && r.inColumn && !r.split && r.col.w * (h - cutTop - cutBottom) / w < r.plateau.t - r.col.t)
-                toTitle(r, w, h, cutTop, cutBottom, pos, zoom)?.let { return@map it to r.weight }
+            // title too, as beside the pages by at most [zoom] a side; one that reaches it uncut stays as it was. 3.9.1, user
+            // 12-22 22:29 KST on HERO, 폴드 울트라 split view: "접었을땬 상단 블러 둘어가는데 스플릿에선 없네": the split pane too,
+            // the size it had, and both seen to end on the line under a blurred status bar as on the bar screens)
+            if (!still && crops && zoom > 0f && (r.split || r.inColumn) && r.col.w * (h - cutTop - cutBottom) / w < r.plateau.t - r.col.t)
+                toTitle(r, w, h, cutTop, cutBottom, pos, zoom, seen = true)?.let { return@map it to r.weight }
             if (!still && crops && !r.split) nearlyFull(r, w, h, cutTop, cutBottom, plateWide)?.let { return@map it to r.weight }
             // (on one column of two the cover stands in the column's middle, not under the status bar: the photo stands
             // with its middle on the cover's, inside the column; elsewhere from the cover's top)
@@ -416,7 +418,7 @@ object ClipPlace {
      * width (a short phone) is an ordinary clip of its own shape. Null: no bands, or no plateau in the column.
      *
      * 3.8.4 (user 12-22 19:56 KST on HERO, 폴드 울트라 cover: "영상크기는 딱 좋고 상단바에 블러 넣어서 제목 바로 위까지 맞추자는거였으"):
-     * [seen], the bar screens: the same size, moved down by half its foot's fade, so what is seen to end (the fade's middle,
+     * [seen], the bar screens (3.9.1: and the split pane, and the column beside the lyrics): the same size, moved down by half its foot's fade, so what is seen to end (the fade's middle,
      * as [underButtons]) is on the line and the fade is out at the title; the room that opens at the top is the glow, and
      * the picture comes out of it over as wide a band as its foot's (폴드 울트라 cover: 23dp of glow, 47dp of fade, the status
      * bar's 36 to 44dp behind them).

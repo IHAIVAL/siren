@@ -8,6 +8,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
@@ -21,11 +22,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.viewinterop.AndroidView
@@ -160,6 +166,11 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
             }
         }
     }
+
+    /** 3.9.1: counts the clip's pictures while [beats] (its top's blur is drawn from them, [TopBlur]). */
+    var beat by androidx.compose.runtime.mutableIntStateOf(0)
+        internal set
+    internal var beats = false
 
     var view: TextureView? = null
     /** The clip's last picture from its view (the tests give their own). */
@@ -706,13 +717,20 @@ fun CanvasClip(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox? = null, p
         }
     }
     val c = show.clip
+    // (3.9.1: the live picture a second time, for the blur over its top, [TopBlur]; recorded only where there is one)
+    val stripOn = glow && round < 0f && stage != null && pane != null && topBlurK(fit, stage, top) > 0.004f
+    val live = androidx.compose.ui.graphics.rememberGraphicsLayer()
     // (drawn whole until its first picture, when it is still empty: a view never drawn gets no surface to play into;
     // over a held picture it comes in by [ClipShow.fresh], never quite 0 for the same reason; 3.3.0 E4: a still-only clip
     // has no view, its picture is the held one)
     if (c != null && !c.stillOnly) Box(Modifier.placeTop(fit).clipped().graphicsLayer {
         val fr = show.fresh.value
         alpha = if (show.shown.value < 0.001f) 1f else if (fr >= 1f) k().coerceIn(0f, 1f) else (k() * fr).coerceIn(0.004f, 1f)
-    }) {
+    }.then(if (stripOn) Modifier.drawWithContent {
+        drawContent()
+        show.beat
+        live.record { this@drawWithContent.drawContent() }
+    } else Modifier)) {
       androidx.compose.runtime.key(c.file) {
         AndroidView(factory = { ctx ->
             TextureView(ctx).apply {
@@ -721,7 +739,7 @@ fun CanvasClip(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox? = null, p
                     override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) = show.surfaceReady(st)
                     override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {}
                     override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean { show.surfaceGone(st); return true }
-                    override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
+                    override fun onSurfaceTextureUpdated(st: SurfaceTexture) { if (show.beats) show.beat++ }
                 }
                 show.view = this
                 // (a view made again after its surface went: the clip goes on in the new one)
@@ -734,8 +752,77 @@ fun CanvasClip(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox? = null, p
     // laid over the clip's last [com.oneuibook.siren.next.layout.CanvasFit.SOFT] of its short side, from nothing to whole, so neither sharpness nor light steps there.
     // An edge at the stage's own edge has no seam and no band; redrawn only when the glow changes, never per clip frame.
     // b68 C3: the sides too, where a clip stands whole in the middle of a wide stage with its glow either side)
-    if (glow && round < 0f && stage != null && pane != null) CanvasEdges(show, fit, k, stage, pane, soft, foot, top)
+    if (glow && round < 0f && stage != null && pane != null) {
+        CanvasEdges(show, fit, k, stage, pane, soft, foot, top)
+        androidx.compose.runtime.SideEffect { show.beats = stripOn }
+        if (stripOn) TopBlur(fit, stage, top, k) {
+            show.held?.let { pic -> pictureAt(pic, inner) }
+            if (c != null && !c.stillOnly && !live.isReleased) {
+                // (this strip is drawn again with every picture of the clip)
+                show.beat
+                live.alpha = if (show.held == null) 1f else show.fresh.value.coerceIn(0f, 1f)
+                drawLayer(live)
+            }
+        }
+    }
 }
+
+/** [pic], a clip's whole file, drawn at [at] (dp, this canvas). */
+private fun DrawScope.pictureAt(pic: androidx.compose.ui.graphics.ImageBitmap, at: LBox) = drawImage(pic,
+    dstOffset = androidx.compose.ui.unit.IntOffset((at.l * density).toInt(), (at.t * density).toInt()),
+    dstSize = androidx.compose.ui.unit.IntSize((at.w * density).toInt(), (at.h * density).toInt()),
+    filterQuality = androidx.compose.ui.graphics.FilterQuality.Low)
+
+/**
+ * 3.9.1: how much of the room over a picture's top ([fit] in [stage]) is its own blur ([TopBlur]) and not the glow: all of it
+ * where the room is no more than about half the picture's [top] fade (a picture moved down to meet the title,
+ * [com.oneuibook.siren.next.layout.ClipPlace.toTitle]), none where it is as wide as the fade or wider (a wide picture in the
+ * middle of its space, a tall cover photo from the cover's top).
+ */
+internal fun topBlurK(fit: LBox, stage: LBox, top: Float): Float {
+    val room = fit.t - stage.t
+    if (room <= 0.5f || top <= 0f) return 0f
+    return ((1f - room / top) / 0.4f).coerceIn(0f, 1f)
+}
+
+/**
+ * 3.9.1 (폴드 울트라 cover, HERO at a black picture, 12-22 22:28 KST: the strip under the status bar stood grey over it): the
+ * room over a picture's top is the picture's own top, turned up over its edge and blurred, as it is at that moment, and
+ * the picture comes out of it over its [top] fade. The glow there is the average of all the clip's pictures (b84), so on a
+ * picture darker than most it stood out as a lit strip. [picture] draws the picture, this canvas's corner at [fit]'s.
+ */
+@Composable
+private fun TopBlur(fit: LBox, stage: LBox, top: Float, k: () -> Float, picture: DrawScope.() -> Unit) {
+    val room = fit.t - stage.t
+    val s = topBlurK(fit, stage, top)
+    if (s <= 0.004f) return
+    Box(Modifier.placeTop(LBox(fit.l, stage.t, fit.r, fit.t + top)).graphicsLayer {
+        compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+        alpha = k().coerceIn(0f, 1f) * s
+    }.drawWithContent {
+        drawContent()
+        val stops = SOFT_STOPS.map { (x, a) -> x to androidx.compose.ui.graphics.Color.Black.copy(alpha = 1f - a) }.toTypedArray()
+        drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(*stops, startY = room * density, endY = size.height),
+            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+    }) {
+        Canvas(Modifier.fillMaxSize().graphicsLayer {
+            clip = true
+            val r = TOP_BLUR * density
+            renderEffect = androidx.compose.ui.graphics.BlurEffect(r, r, androidx.compose.ui.graphics.TileMode.Clamp)
+        }) {
+            val y = room * density
+            // (turned up a little inside the picture: its first rows hold what is left of a black band's edge)
+            val fold = kotlin.math.ceil(y + TOP_FOLD * density)
+            clipRect(top = fold) { translate(0f, y) { picture() } }
+            clipRect(bottom = fold) { scale(1f, -1f, Offset(0f, fold)) { translate(0f, y) { picture() } } }
+        }
+    }
+}
+
+/** The blur of the strip over a picture's top (dp). */
+private const val TOP_BLUR = 14f
+/** How far inside the picture its top is turned up (dp). */
+private const val TOP_FOLD = 2f
 
 /**
  * 2.5.0 round CA1: with no glow (the phone-shaped windows), the clip's own edges at [fit] (dp, in [stage]) fade out over the
@@ -781,7 +868,12 @@ fun CanvasEdges(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox, pane: LB
 /** The soft bands at [fit]'s edges inside [stage], each [glow] drawn over [pane] and faded in from the picture. */
 @Composable
 private fun Edges(fit: LBox, k: () -> Float, stage: LBox, pane: LBox, band: Float, foot: Float, top: Float, glow: DrawScope.(android.graphics.RectF, Float) -> Unit) {
-    for (e in edgeBands(fit, stage, band, foot, top)) SoftBand(e.at, pane, k, e.side, glow, EDGE_PAD)
+    // (3.9.1: where the picture's own blur is over its top, [TopBlur], the glow's band there gives way to it)
+    val own = topBlurK(fit, stage, top)
+    for (e in edgeBands(fit, stage, band, foot, top)) {
+        if (e.side == Side.TOP && own >= 0.996f) continue
+        SoftBand(e.at, pane, if (e.side == Side.TOP) ({ k() * (1f - own) }) else k, e.side, glow, EDGE_PAD)
+    }
 }
 
 /** One soft band: its box (past the picture's edge by [EDGE_PAD] on its outer side) and which edge it is on. */
@@ -854,7 +946,10 @@ fun StillFace(show: ClipShow, c: Clip, pic: androidx.compose.ui.graphics.ImageBi
             drawImage(pic, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()), filterQuality = filter)
         }
     }
-    if (glow && round < 0f) Edges(pc.pic, k, edgeStage, pane, pc.soft, pc.foot, pc.top, paint)
+    if (glow && round < 0f) {
+        Edges(pc.pic, k, edgeStage, pane, pc.soft, pc.foot, pc.top, paint)
+        TopBlur(pc.pic, edgeStage, pc.top, k) { pictureAt(pic, inner) }
+    }
 }
 
 /** Which edge of the clip a soft band is on: the glow is whole at that edge. */

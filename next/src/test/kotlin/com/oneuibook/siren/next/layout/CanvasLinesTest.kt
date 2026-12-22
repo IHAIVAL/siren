@@ -177,12 +177,21 @@ class CanvasLinesTest {
         val (sl, split) = at(0f, 0f, 1080, 2340, 511, 512)
         val col = (sl.clipStage ?: sl.stage)?.w ?: sl.content.w
         assertTrue("no gap at the split pane's sides: ${split.pic.w} of $col", split.pic.w >= col - 0.5f)
+        // (3.9.1, user 12-22 22:29 KST "접었을땬 상단 블러 둘어가는데 스플릿에선 없네": the size it had, as tall as the space over
+        // the line, its fade's middle on the line, the room over it half that fade)
+        val line = sl.plateau.t - sl.content.t; val half = col * 0.06f
+        assertEquals("its height as before", line, split.pic.h, 0.01f)
+        assertEquals("its shape", line * 1080f / 1317f, split.file.w, 0.1f)
+        assertEquals("seen to end on the line", line, split.pic.b - half, 0.01f)
+        assertEquals("the room at the top", half, split.pic.t, 0.01f)
+        assertEquals("the top's fade as the foot's", split.foot, split.top, 0.01f)
         // (the lyrics open: as wide as its column)
         val (ll, two) = at(1f, 1f, 1080, 2340, 511, 512)
         assertEquals("the column's width", ll.clipStage!!.w, two.pic.w, 0.5f)
         // (3.8.2: down to the line above the title, 10.2 % off each side)
-        assertEquals("from the top", 0f, two.pic.t, 0.01f)
-        assertEquals("the line above the title", ll.plateau.t - ll.content.t, two.pic.b, 0.01f)
+        // (3.9.1: seen to end on it, as in the split pane)
+        assertEquals("under its own blur", two.foot / 2f, two.pic.t, 0.01f)
+        assertEquals("the line above the title", ll.plateau.t - ll.content.t, two.pic.b - two.foot / 2f, 0.01f)
         assertEquals("its sides", 0.102f, (two.pic.l - two.file.l) / two.file.w, 0.001f)
         // (a square picture: whole above the plateau, the user's card of 12-08)
         val (fl, square) = at(1f, 0f, 1080, 1920, 420, 420)
@@ -204,7 +213,9 @@ class CanvasLinesTest {
                 val kind = WindowKind.of(win); val rests = ClipPlace.restsOf(p, lay(p), kind.split, layout = lay); val r = rests.single()
                 val now = ClipPlace.place(rests, 1080, 2340, 511, 512, CanvasFit.cropsBands(kind), zoom = CanvasFit.splitZoom(kind), plateWide = CanvasFit.plateFloor(kind))
                 val before = CanvasFit.placed(r.col, 1080, 2340, 511, 512, true, r.plateau, 0f, if (r.split) CanvasFit.splitZoom(kind) else 0f, r.inColumn, plateWide = CanvasFit.plateFloor(kind) && !r.split)
-                assertTrue("$kind $ex: ${before.pic.w} → ${now.pic.w}", now.pic.w >= before.pic.w - 0.01f)
+                // (3.9.1: the split pane's picture box ends at the pane's sides, its file past them as wide as it was)
+                assertTrue("$kind $ex: ${before.file.w} → ${now.file.w}", now.file.w >= before.file.w - 0.01f)
+                assertTrue("$kind $ex fills what it filled", now.pic.w >= minOf(before.pic.w, r.col.w) - 0.01f)
                 if (!r.split) assertTrue("$kind $ex inside the column", now.pic.w <= r.col.w + 0.01f)
             }
     }
