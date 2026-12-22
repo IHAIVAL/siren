@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
@@ -68,6 +69,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
@@ -180,6 +182,8 @@ private fun Modifier.accountSwipe(s: AccountSwipe): Modifier = composed {
             try {
                 s.drag(over / w)
                 up = horizontalDrag(first.id) { track.addPosition(it.uptimeMillis, it.position); s.drag(it.positionChange().x / w); it.consume() }
+                // (moves without a distance are not told above: the lift says how long the finger had been resting)
+                if (up) currentEvent.changes.firstOrNull { it.changedToUpIgnoreConsumed() }?.let { track.addPosition(it.uptimeMillis, it.position) }
             } finally {
                 s.release(scope, minOf(AccountSwipe.STEP_DP.dp.toPx() / w, 0.5f), if (up) track.calculateVelocity().x / density else null)
             }
@@ -197,18 +201,24 @@ private fun AccountPages(count: Int, s: AccountSwipe, modifier: Modifier, page: 
 }
 
 /**
- * The pages' account button: the chosen source's picture with its badge; a tap opens the account popup, a swipe left or
- * right goes to the next source without it ([AccountSwipe]). The phone's back gesture leaves the picture itself alone.
+ * The pages' account button: the chosen place's picture with its badge (every source as one: the picture of the first
+ * account signed in, in the play order); a tap opens the account popup, a swipe left or right goes to the next place without it ([AccountSwipe]). The phone's back gesture leaves the picture itself alone.
  */
 @Composable
 fun AccountButton(m: BrowseModel) {
     val profile by m.profile.collectAsState()
     val ytm by com.oneuibook.siren.next.ytm.YtmAuth.account.collectAsState()
     val s = m.accountSwipe
-    val near by remember(s) { derivedStateOf { m.sources[s.at.roundToInt().coerceIn(m.sources.indices)] } }
+    val near by remember(s) { derivedStateOf { m.modes[s.at.roundToInt().coerceIn(m.modes.indices)] } }
     Avatar(near, Modifier.systemGestureExclusion().accountSwipe(s), onClick = { m.accountOpen = true }) {
-        AccountPages(m.sources.size, s, Modifier.fillMaxSize()) {
-            AvatarFace(when (m.sources[it]) { Source.SPOTIFY -> profile; Source.YTM -> ytm?.let { y -> Profile(y.name, y.photo.ifEmpty { null }) }; else -> null })
+        fun face(p: Source?): Profile? = when (p) {
+            Source.SPOTIFY -> profile
+            Source.YTM -> ytm?.let { y -> Profile(y.name, y.photo.ifEmpty { null }) }
+            else -> null
+        }
+        AccountPages(m.modes.size, s, Modifier.fillMaxSize()) {
+            val mode = m.modes[it]
+            AvatarFace(if (mode == BrowseMode.UNIFIED) com.oneuibook.siren.next.playback.PlayOrder.of(m.prefs).firstNotNullOfOrNull(::face) else face(mode.source))
         }
     }
 }
@@ -227,12 +237,12 @@ object AccountSizes {
     const val POP_R_DP = 26
 }
 
-private fun names(s: Source, local: String) = when (s) {
-    Source.LOCAL -> local; Source.SPOTIFY -> "Spotify"; Source.YTM -> "YouTube Music"
+private fun names(s: Source?, local: String, all: String) = when (s) {
+    null -> all; Source.LOCAL -> local; Source.SPOTIFY -> "Spotify"; Source.YTM -> "YouTube Music"
 }
 
-private fun icon(s: Source) = when (s) {
-    Source.LOCAL -> BIcon.PRISM; Source.SPOTIFY -> BIcon.SPOTIFY; Source.YTM -> BIcon.PLAY_SMALL
+private fun icon(s: Source?) = when (s) {
+    null -> BIcon.UNIFIED; Source.LOCAL -> BIcon.PRISM; Source.SPOTIFY -> BIcon.SPOTIFY; Source.YTM -> BIcon.PLAY_SMALL
 }
 
 /**
@@ -270,7 +280,7 @@ fun AccountPopup(m: BrowseModel, a: BrowseActions) {
             }
             .background(pop, RoundedCornerShape(AccountSizes.POP_R_DP.dp)).border(1.dp, rim, RoundedCornerShape(AccountSizes.POP_R_DP.dp))
             .clickable(remember { MutableInteractionSource() }, null) {}) {
-            SourceToggle(m.sources, m.accountSwipe.to) { m.accountSwipe.drop(); m.pickSource(m.sources[it]) }
+            SourceToggle(m.modes, m.accountSwipe.to) { m.accountSwipe.drop(); m.pickMode(m.modes[it]) }
             ProfileCard(m, a) { close(it) }
             Row(Modifier.padding(start = AccountSizes.PAD_DP.dp, end = AccountSizes.PAD_DP.dp, top = AccountSizes.GAP_DP.dp, bottom = AccountSizes.PAD_DP.dp),
                 horizontalArrangement = Arrangement.spacedBy(AccountSizes.GAP_DP.dp)) {
@@ -284,20 +294,22 @@ fun AccountPopup(m: BrowseModel, a: BrowseActions) {
 }
 
 /**
- * The Buds noise-control style toggle (old SourceToggle; user 12-03 "조금 작아도 됨"): a round button per source on one
- * track, the chosen one filled with the accent and the fill gliding to the one tapped, each source's name under it.
+ * The Buds noise-control style toggle (old SourceToggle; user 12-03 "조금 작아도 됨"): a round button per place (every source
+ * as one, then each source) on one track, the chosen one filled with the accent and the fill gliding to the one tapped, each source's name under it.
  */
 @Composable
-fun SourceToggle(sources: List<Source>, chosen: Int, pick: (Int) -> Unit) {
+fun SourceToggle(places: List<BrowseMode>, chosen: Int, pick: (Int) -> Unit) {
+    val sources = places.map { it.source }
     val look = LocalLook.current
     val at = remember { Animatable(chosen.toFloat()) }
     LaunchedEffect(chosen) { at.animateTo(chosen.toFloat(), tween(280, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f))) }
     val local = stringResource(R.string.source_local)
+    val all = stringResource(R.string.nav_source_all)
     val ink = if (look.dark) Color.White else Color(0xFF0A0A0C)
     val grey = Color(0xFF8E8C94)
     val dens = LocalDensity.current
-    BoxWithConstraints(Modifier.fillMaxWidth().height(AccountSizes.TOGGLE_H_DP.dp).semantics { contentDescription = names(sources[chosen], local) }
-        .pointerInput(sources) {
+    BoxWithConstraints(Modifier.fillMaxWidth().height(AccountSizes.TOGGLE_H_DP.dp).semantics { contentDescription = names(sources[chosen], local, all) }
+        .pointerInput(places) {
             detectTapGestureUp { x ->
                 val w = size.width.toFloat()
                 val pad = with(dens) { (26 + AccountSizes.BTN_DP / 2f).dp.toPx() }
@@ -320,11 +332,13 @@ fun SourceToggle(sources: List<Source>, chosen: Int, pick: (Int) -> Unit) {
         }
         sources.forEachIndexed { i, s ->
             val on = (1f - abs(at.value - i)).coerceIn(0f, 1f)
-            Icon(icon(s), lerp(grey, Color.White, on), Modifier.offset(cx(i.toFloat()) - 10.dp, cy - 10.dp).size(20.dp))
+            // (the three rings are finer than the sources' glyphs: a little larger)
+            val g = if (s == null) 11.dp else 10.dp
+            Icon(icon(s), lerp(grey, Color.White, on), Modifier.offset(cx(i.toFloat()) - g, cy - g).size(g * 2))
             // (four sources since 12-05: a label gets the room between two buttons and wraps to two lines, "YouTube / Music")
             val room = (w - pad * 2) / (sources.size - 1) + 2.dp
             Box(Modifier.offset(cx(i.toFloat()) - room / 2, cy + r + 5.dp).width(room), contentAlignment = Alignment.TopCenter) {
-                BasicText(names(s, local), style = TextStyle(fontSize = 11.5.sp, lineHeight = 13.sp, fontWeight = FontWeight.Medium, color = lerp(ink, look.accent, on),
+                BasicText(names(s, local, all), style = TextStyle(fontSize = 11.5.sp, lineHeight = 13.sp, fontWeight = FontWeight.Medium, color = lerp(ink, look.accent, on),
                     textAlign = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -333,29 +347,33 @@ fun SourceToggle(sources: List<Source>, chosen: Int, pick: (Int) -> Unit) {
 
 private suspend fun PointerInputScope.detectTapGestureUp(onUp: (Float) -> Unit) = detectTapGestures(onTap = { onUp(it.x) })
 
-/** The chosen source's profile card; a left or right swipe brings the next source's in from the side, inside the card's box. */
+/** The chosen place's profile card; a left or right swipe brings the next place's in from the side, inside the card's box. */
 @Composable
 private fun ProfileCard(m: BrowseModel, a: BrowseActions, close: (() -> Unit) -> Unit) {
     val look = LocalLook.current
     val swipe = m.accountSwipe
+    fun open(s: Source) {
+        val signedIn = signedIn(m, s)
+        when {
+            s == Source.SPOTIFY && signedIn -> close { m.open(Route.Settings("account")) }
+            s == Source.SPOTIFY -> close { a.login() }
+            s == Source.YTM && signedIn -> close { m.open(Route.Settings("ytm_account")) }
+            s == Source.LOCAL -> if (m.local?.state?.value?.permitted == false) close { a.askLocalPermission() }
+            else -> close { a.signIn(s) }
+        }
+    }
     val fill = if (look.dark) Color(0x1AFFFFFF) else Color(0x0D000000)
     val stroke = if (look.dark) Color(0x14FFFFFF) else Color(0x0F000000)
     val shape = RoundedCornerShape(AccountSizes.R_DP.dp)
     Box(Modifier.padding(horizontal = AccountSizes.PAD_DP.dp).padding(top = (AccountSizes.PAD_DP - 2).dp)
         .fillMaxWidth().height(AccountSizes.CARD_H_DP.dp).testTag(TAG_ACCOUNT_CARD).background(fill, shape).border(1.dp, stroke, shape).clip(shape)
         .accountSwipe(swipe)
-        .pressable(Press.ROW, {
-            val s = m.sources[swipe.to]
-            val signedIn = signedIn(m, s)
-            when {
-                s == Source.SPOTIFY && signedIn -> close { m.open(Route.Settings("account")) }
-                s == Source.SPOTIFY -> close { a.login() }
-                s == Source.YTM && signedIn -> close { m.open(Route.Settings("ytm_account")) }
-                s == Source.LOCAL -> if (m.local?.state?.value?.permitted == false) close { a.askLocalPermission() }
-                else -> close { a.signIn(s) }
-            }
-        })) {
-        AccountPages(m.sources.size, swipe, Modifier.fillMaxSize()) { ProfileFace(m, m.sources[it]) }
+        // (every source as one: each account's line is its own button)
+        .pressable(Press.ROW, m.modes[swipe.to].source?.let { s -> { open(s) } })) {
+        AccountPages(m.modes.size, swipe, Modifier.fillMaxSize()) { i ->
+            val s = m.modes[i].source
+            if (s != null) ProfileFace(m, s) else AllFace(m, ::open)
+        }
     }
 }
 
@@ -363,10 +381,11 @@ internal const val TAG_ACCOUNT_CARD = "account_card"
 
 private fun signedIn(m: BrowseModel, s: Source) = (s == Source.SPOTIFY && m.loggedIn()) || (s == Source.YTM && com.oneuibook.siren.next.ytm.YtmAuth.account.value != null)
 
-/** What the profile card says of [s]: its picture, name and service. */
+/** What an account card or line says of a source: its picture, its name (or the way in) and what it is. */
+private class Account(val signedIn: Boolean, val image: String?, val title: String, val sub: String?)
+
 @Composable
-private fun ProfileFace(m: BrowseModel, s: Source) {
-    val look = LocalLook.current
+private fun account(m: BrowseModel, s: Source): Account {
     val profile by m.profile.collectAsState()
     val ytm by com.oneuibook.siren.next.ytm.YtmAuth.account.collectAsState()
     val signedIn = signedIn(m, s)
@@ -379,15 +398,50 @@ private fun ProfileFace(m: BrowseModel, s: Source) {
         // (the songs on this device, or the way to the permission: old account card of 내 기기 음악)
         Source.LOCAL -> local to (localState?.let { if (!it.permitted) stringResource(R.string.allow) else if (it.loaded) stringResource(R.string.n_tracks, it.songs.size) else null })
     }
+    return Account(signedIn, image, title, sub)
+}
+
+/** [s]'s picture, [size] across, with its badge [out] past its edge. */
+@Composable
+private fun AccountPicture(s: Source, of: Account, size: Dp, glyph: Dp, badge: Dp, out: Dp, modifier: Modifier = Modifier) {
+    val look = LocalLook.current
+    Box(modifier.size(size)) {
+        if (of.signedIn && of.image != null) Art(of.image, Modifier.fillMaxSize(), CircleShape, px = 160, glyph = BIcon.PROFILE)
+        else Box(Modifier.fillMaxSize().background(if (look.dark) Color(0xFF2C2C30) else Color(0xFFE9E7EB), CircleShape), contentAlignment = Alignment.Center) {
+            Icon(icon(s), Color(0xFF8E8C94), Modifier.size(glyph))
+        }
+        SourceBadge(s, Modifier.align(Alignment.BottomEnd).offset(x = out, y = out).size(badge))
+    }
+}
+
+/** The card of every source as one: each on a line of its own, tapped as its card is. */
+@Composable
+private fun AllFace(m: BrowseModel, open: (Source) -> Unit) {
+    val look = LocalLook.current
+    Column(Modifier.fillMaxSize().padding(vertical = 6.dp)) {
+        for (s in listOf(Source.SPOTIFY, Source.YTM, Source.LOCAL)) {
+            val of = account(m, s)
+            Row(Modifier.fillMaxWidth().weight(1f).pressable(Press.ROW, { open(s) }).padding(start = 14.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                AccountPicture(s, of, 30.dp, 15.dp, 14.dp, 3.dp)
+                BasicText(of.title, Modifier.weight(1f).padding(start = 12.dp, end = 8.dp),
+                    style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (look.dark) Color.White else Color(0xFF0A0A0C)),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (of.sub != null) BasicText(of.sub, style = TextStyle(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = look.accent), maxLines = 1)
+            }
+        }
+    }
+}
+
+/** The card of [s]: its picture, name and service. */
+@Composable
+private fun ProfileFace(m: BrowseModel, s: Source) {
+    val look = LocalLook.current
+    val of = account(m, s)
+    val title = of.title
+    val sub = of.sub
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         val av = AccountSizes.AVATAR_DP.dp
-        Box(Modifier.padding(top = 14.dp).size(av)) {
-            if (signedIn && image != null) Art(image, Modifier.fillMaxSize(), CircleShape, px = 160, glyph = BIcon.PROFILE)
-            else Box(Modifier.fillMaxSize().background(if (look.dark) Color(0xFF2C2C30) else Color(0xFFE9E7EB), CircleShape), contentAlignment = Alignment.Center) {
-                Icon(icon(s), Color(0xFF8E8C94), Modifier.size(26.dp))
-            }
-            SourceBadge(s, Modifier.align(Alignment.BottomEnd).offset(x = 2.dp, y = 2.dp).size(av * 0.38f))
-        }
+        AccountPicture(s, of, av, 26.dp, av * 0.38f, 2.dp, Modifier.padding(top = 14.dp))
         BasicText(title, Modifier.padding(top = if (sub == null) 12.dp else 8.dp, start = 8.dp, end = 8.dp),
             style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (look.dark) Color.White else Color(0xFF0A0A0C), textAlign = TextAlign.Center),
             maxLines = 1, overflow = TextOverflow.Ellipsis)

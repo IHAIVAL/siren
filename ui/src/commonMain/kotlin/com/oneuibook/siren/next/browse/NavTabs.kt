@@ -61,7 +61,7 @@ class NavTabs(private val prefs: SharedPreferences) {
         fun icon(kind: String, mode: BrowseMode): BIcon = when (kind) {
             HOME -> BIcon.HOME; EXPLORE -> BIcon.EXPLORE; LIBRARY -> BIcon.LIBRARY; SONGS -> BIcon.NOTE; PLAYLISTS -> BIcon.QUEUE
             ALBUMS -> BIcon.ALBUM; ARTISTS -> BIcon.ARTIST; SHARED -> BIcon.LIST; RECAP -> BIcon.RECAP; SETTINGS -> BIcon.SETTINGS
-            SOURCE -> when (mode) { BrowseMode.UNIFIED -> BIcon.INFINITY; BrowseMode.LOCAL -> BIcon.PRISM; BrowseMode.YTM -> BIcon.PLAY_SMALL; BrowseMode.SPOTIFY -> BIcon.SPOTIFY }
+            SOURCE -> when (mode) { BrowseMode.UNIFIED -> BIcon.UNIFIED; BrowseMode.LOCAL -> BIcon.PRISM; BrowseMode.YTM -> BIcon.PLAY_SMALL; BrowseMode.SPOTIFY -> BIcon.SPOTIFY }
             else -> BIcon.HOME
         }
 

@@ -12,7 +12,11 @@ object SpotifyHistory {
 
 // The shared playlists' pages have not come over yet (their stage is the link's): nothing on the PC leads to them.
 
-object SharedPages { @Suppress("UNUSED_PARAMETER") fun sharedOf(it: BrowseItem, appOf: (String) -> String?, there: (String) -> Boolean): String? = null }
+object SharedPages {
+    /** The app's likes are one of the shared playlists: no unified mode without them. */
+    const val HERE = false
+    @Suppress("UNUSED_PARAMETER") fun sharedOf(it: BrowseItem, appOf: (String) -> String?, there: (String) -> Boolean): String? = null
+}
 
 @Suppress("UNUSED_PARAMETER") @Composable
 fun SharedListPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, root: Boolean = false) {}

@@ -5,10 +5,12 @@ import com.oneuibook.siren.next.core.ffi.libraryAlbums
 import com.oneuibook.siren.next.core.ffi.libraryArtists
 import com.oneuibook.siren.next.core.wire
 import com.oneuibook.siren.next.local.LocalLibrary
+import com.oneuibook.siren.next.playback.PlayOrder
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ytm.Ytm
 import com.oneuibook.siren.next.ytm.YtmAuth
+import com.oneuibook.siren.next.ytm.YtmError
 
 /**
  * A row of the unified library: one song, album, artist or playlist, as each source that has it lists it, in the user's
@@ -17,6 +19,9 @@ import com.oneuibook.siren.next.ytm.YtmAuth
 data class LibraryRow(val all: List<BrowseItem>, /** The app's own playlist. */ val shared: String? = null) {
     val item: BrowseItem get() = all[0]
     val sources: List<Source> = if (shared != null) emptyList() else all.map(UnifiedLibrary::sourceOf).distinct()
+
+    /** The row as [source]'s list has it: that one shown and opened, the others after it. */
+    fun from(source: Source): LibraryRow = if (sources.firstOrNull() == source) this else copy(all = all.sortedBy { UnifiedLibrary.sourceOf(it) != source })
 }
 
 /**
@@ -31,6 +36,9 @@ object UnifiedLibrary {
         LocalLibrary.isLocal(it) || it.type == LocalLibrary.TYPE_TRACK -> Source.LOCAL
         else -> Source.SPOTIFY
     }
+
+    /** The user's play order; Spotify, which plays only signed in, last while it is not. */
+    fun order(m: BrowseModel): List<Source> = PlayOrder.of(m.prefs).sortedBy { it == Source.SPOTIFY && !m.loggedIn() }
 
     /** The sources whose lists of [kind] can be read now, in [order]. */
     fun sources(m: BrowseModel, kind: Kind, order: List<Source>): List<Source> = order.filter {
@@ -65,14 +73,39 @@ object UnifiedLibrary {
     }
 
     /**
-     * The playlists: the app's own on top in their order, then the services' by name. Spotify's copy of one of the app's
+     * The playlists: the app's own on top, then each service's, all in their own order. Spotify's copy of one of the app's
      * ([copyOf]: a Spotify playlist's id to that one's) is not listed, and nor are the app's likes: they are the songs' list.
      */
     fun playlists(shared: List<UnifiedPlaylists.Playlist>, lists: List<List<BrowseItem>>, copyOf: (String) -> String?): List<LibraryRow> {
         val own = shared.mapTo(HashSet()) { it.id }
         return shared.filter { !it.liked }.map { LibraryRow(listOf(shared(it)), it.id) } +
-            byName(lists.flatten().filter { sourceOf(it) != Source.SPOTIFY || copyOf(it.id) !in own }.map { LibraryRow(listOf(it)) })
+            lists.flatten().filter { sourceOf(it) != Source.SPOTIFY || copyOf(it.id) !in own }.map { LibraryRow(listOf(it)) }
     }
+
+    /** "Spotify 3 · YouTube Music 1 · 내 기기 음악 4": how many songs of [p] each source plays; null when empty. */
+    fun counts(p: UnifiedPlaylists.Playlist, localName: String): String? {
+        val lo = p.tracks.count { it.local }
+        val yt = p.tracks.count { it.ytm }
+        val sp = p.tracks.size - lo - yt
+        val l = buildList { if (sp > 0) add("Spotify $sp"); if (yt > 0) add("YouTube Music $yt"); if (lo > 0) add("$localName $lo") }
+        return l.takeIf { it.isNotEmpty() }?.joinToString(" · ")
+    }
+
+    /**
+     * Every song of a service's playlist, for a shared copy of it; off the main thread. Throws when it can't be read to
+     * its end: a copy with songs missing would pass for the whole one.
+     */
+    fun songsOf(m: BrowseModel, playlist: BrowseItem): List<UnifiedPlaylists.Entry> {
+        val rows = if (sourceOf(playlist) == Source.YTM) {
+            val r = Ytm.library.playlist(YtmPages.playlistId(playlist.id))
+            if (!r.whole) throw YtmError(0, "not whole")
+            r.rows.map { YtmPages.song(it) }
+        } else SavedLists.all(m.spotify, "/playlists/${playlist.id}/items?limit=50", pages = WHOLE_PAGES)
+        return rows.mapNotNull { UnifiedPlaylists.Entry.fromItem(it) }.ifEmpty { throw IllegalStateException("no songs") }
+    }
+
+    /** The most a Spotify playlist holds is 10,000 songs. */
+    private const val WHOLE_PAGES = 200
 
     fun shared(p: UnifiedPlaylists.Playlist) =
         BrowseItem("playlist", p.id, UnifiedPlaylists.URI_PREFIX + p.id, p.name, p.desc, p.coverArt().ifEmpty { null }, count = p.tracks.size)

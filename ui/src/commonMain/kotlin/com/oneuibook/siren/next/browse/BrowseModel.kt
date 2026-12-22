@@ -276,10 +276,10 @@ class BrowseModel(
     val sources = listOf(Source.LOCAL, Source.SPOTIFY, Source.YTM)
 
     /** The account popup's places: every source as one, then [sources]. */
-    val modes = BrowseMode.entries.toList()
+    val modes = BrowseMode.entries.filter { it != BrowseMode.UNIFIED || SharedPages.HERE }
 
-    /** The account picture's swipe between [sources]; kept here because the page it is on changes with the source. */
-    val accountSwipe = AccountSwipe({ sources.size }, { sources.indexOf(source) }) { pickSource(sources[it]) }
+    /** The account picture's swipe between [modes]; kept here because the page it is on changes with the place. */
+    val accountSwipe = AccountSwipe({ modes.size }, { modes.indexOf(mode) }) { pickMode(modes[it]) }
 
     var tab by mutableStateOf(Tab.HOME)
     /** Bumped by pull to refresh: the pages load again from Spotify. */

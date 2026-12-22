@@ -59,6 +59,8 @@ import com.oneuibook.siren.next.spotify.SpotifySync
  * one, and the picker that adds songs to one (the app's playlists, then my Spotify playlists through [SpotifySync]).
  */
 object SharedPages {
+    /** The app has the shared playlists here, and the unified mode with them ([BrowseModel.modes]). */
+    const val HERE = true
     const val TAG_LIST = "shared_list"
     const val TAG_DETAIL = "shared_detail"
     const val TAG_COVER_SONG = "shared_cover_song"
@@ -75,13 +77,7 @@ object SharedPages {
     }
 
     /** "Spotify 3 · YouTube Music 1 · 이 기기 4" (old detail line), or null when empty. */
-    fun counts(p: UnifiedPlaylists.Playlist, localName: String): String? {
-        val lo = p.tracks.count { it.local }
-        val yt = p.tracks.count { it.ytm }
-        val sp = p.tracks.size - lo - yt
-        val l = buildList { if (sp > 0) add("Spotify $sp"); if (yt > 0) add("YouTube Music $yt"); if (lo > 0) add("$localName $lo") }
-        return l.takeIf { it.isNotEmpty() }?.joinToString(" · ")
-    }
+    fun counts(p: UnifiedPlaylists.Playlist, localName: String): String? = UnifiedLibrary.counts(p, localName)
 
     /**
      * The shared playlist a page's item stands for: Spotify's copy of one holds its Spotify songs only, so opened it
