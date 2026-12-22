@@ -74,6 +74,8 @@ object Outputs {
         spotify: Boolean = true,
         /** Siren 링크: the user's other Sirens reachable now. */
         sirens: List<Peer> = emptyList(),
+        /** The Siren [output] names went away: back in the list it is one to pick again, not the one playing. */
+        sirenLost: Boolean = false,
     ): List<Row> {
         val here = !output.remote
         val others = routes.filter { it.kind != OutputDevice.Kind.THIS_PHONE }
@@ -84,7 +86,7 @@ object Outputs {
         others.forEach { r -> out += Row.Local(r, here && !onSpeaker && same(r, systemRoute)) }
         if (sirens.isNotEmpty()) {
             out += Row.SirenHeader
-            sirens.forEach { p -> out += Row.Siren(p, output.kind == OutputDevice.Kind.SIREN && output.id == p.id) }
+            sirens.forEach { p -> out += Row.Siren(p, !sirenLost && output.kind == OutputDevice.Kind.SIREN && output.id == p.id) }
         }
         // (a Siren of the list is not listed again as its Spotify Connect device)
         val sirenDevices = sirens.mapNotNull { it.spotifyDevice.ifEmpty { null } }.toSet()

@@ -655,6 +655,8 @@ class Link(private val app: SirenApp) {
         }
 
         override val on: Boolean get() = peer != null
+        /** The device this is the remote of went away: what is shown is only what was last heard of it. */
+        val lost: Boolean get() = peer != null && orphan
 
         fun begin(p: Peer, s: LinkSession?) {
             // (2.11.0: a remote plays nothing itself and has nothing waiting to play: only the other device's view and
@@ -721,7 +723,12 @@ class Link(private val app: SirenApp) {
          */
         fun moveTo(to: Peer) {
             val p = peer ?: return
-            if (to.id == p.id) return
+            if (to.id == p.id) {
+                // (it went away and is in the list again: picked by hand, this is its remote again and it says what it
+                // plays now. Never by itself)
+                if (orphan) begin(to, null)
+                return
+            }
             if (orphan) { val s = last ?: return; end(false); sendHand(to, s.copy(positionMs = s.positionAt(wall()), atMs = wall()), back = false, forRemote = null); return }
             if (hub?.handTo(p.id, to.id) != true) { lost(); return }
             moving = to.id

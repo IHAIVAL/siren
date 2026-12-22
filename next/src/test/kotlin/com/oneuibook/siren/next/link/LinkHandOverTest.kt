@@ -266,4 +266,42 @@ class LinkHandOverTest {
         assertFalse(a.link.remote.left.value)
         a.link.remote.end(false)
     }
+
+    /** 12-23: the phone comes back after it was lost: nothing changes here by itself; picked in the list, it is controlled again. */
+    @Test fun aLostDevicePickedAgainInTheListIsControlledAgain() {
+        val a = app
+        val mine = hub(me)
+        a.link.hubForTest(mine)
+        val playing = LinkSession(LinkSession.DEVICE, songs = listOf(LinkSong("ytm", "abcdefghijk", "Idol", "YOASOBI", durationMs = 213_000)),
+            positionMs = 30_000, playing = true, atMs = System.currentTimeMillis())
+        val remote = a.link.remote
+        val fold = Peer("foldfold01", "Z Fold6", "FOLDABLE")
+        remote.begin(fold, playing)
+        a.link.listener.onGone(fold)
+        assertTrue(remote.lost)
+
+        val (back, heard) = other("foldfold01", "Z Fold6", "FOLDABLE", title = "群青")
+        wire(mine, back)
+        assertTrue("not by itself", remote.lost)
+        assertFalse(a.store.value.playback.playing)
+        assertFalse(heard.log.contains("watch true"))
+
+        // (as a tap on its row does)
+        val pick = com.oneuibook.siren.next.output.OutputPick(a)
+        val row = com.oneuibook.siren.next.output.Outputs.rows(a.store.value.output, emptyList(), null, null, null, spotify = false,
+            sirens = mine.peers.value, sirenLost = remote.lost).first { it is com.oneuibook.siren.next.output.Outputs.Row.Siren }
+        pick.pick(row, null)
+        pump()
+        assertFalse(remote.lost)
+        assertTrue("it is asked what it plays: " + heard.log, heard.log.contains("watch true"))
+        assertTrue("no song is sent to it", heard.log.none { it.startsWith("take") })
+        back.state(me, playing.copy(songs = listOf(LinkSong("ytm", "bbcdefghijk", "群青", "YOASOBI", durationMs = 248_000))))
+        pump()
+        assertEquals("群青", a.store.value.track!!.title)
+        assertTrue(a.store.value.playback.playing)
+        a.play.toggle()
+        pump()
+        assertTrue("its buttons go there again", heard.log.contains("cmd toggle"))
+        remote.end(false)
+    }
 }
