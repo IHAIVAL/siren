@@ -48,7 +48,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
 
-/** Settings > General > 네트워크 폴더 (docs/NETWORK_SOURCES_PLAN.md 10): the servers, each with its scan's state. */
+/** The settings' first page: the servers' names, or what kinds there can be while there is none. */
+@Composable
+internal fun netValue(): String {
+    val net = netMusic()
+    val status = net?.status?.collectAsState()?.value
+    val names = remember(net, status) { net?.sources?.list().orEmpty().joinToString(", ") { it.label() } }
+    return names.ifEmpty { stringResource(R.string.net_value_none) }
+}
+
+/** Settings > 음악 서버 (docs/NETWORK_SOURCES_PLAN.md 10): the servers, each with its scan's state. */
 @Composable
 internal fun NetSettings(m: BrowseModel) {
     val net = netMusic() ?: return
