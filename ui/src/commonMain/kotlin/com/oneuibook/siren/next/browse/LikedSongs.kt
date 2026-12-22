@@ -55,6 +55,9 @@ class LikedSongs(
     private val _ids = MutableStateFlow<Set<String>>(emptySet())
     /** Spotify track ids known to be liked. */
     val ids: StateFlow<Set<String>> = _ids
+    private val _whole = MutableStateFlow(false)
+    /** The whole list was read once: [ids] is how many there are (before, only the ones met so far). */
+    val whole: StateFlow<Boolean> = _whole
     /** When the whole list was last read, and its count and newest song then. */
     @Volatile private var listAt = 0L
     @Volatile private var listTotal = -1
@@ -70,6 +73,7 @@ class LikedSongs(
             val a = o.optJSONArray("liked") ?: JSONArray()
             _ids.value = (0 until a.length()).map { a.getString(it) }.toSet()
             listAt = o.optLong("list_at", 0L)
+            _whole.value = listAt > 0L
             listTotal = o.optInt("list_total", -1)
             listHead = o.optString("list_head", "")
         }
@@ -86,7 +90,7 @@ class LikedSongs(
     /** Signed out: nothing is known any more. */
     fun forget() {
         generation++
-        _ids.value = emptySet(); listAt = 0L; listTotal = -1; listHead = ""; prefs?.edit()?.remove(PREF)?.apply()
+        _ids.value = emptySet(); _whole.value = false; listAt = 0L; listTotal = -1; listHead = ""; prefs?.edit()?.remove(PREF)?.apply()
         slow.execute { list.forget() }
     }
 
@@ -144,6 +148,7 @@ class LikedSongs(
             r.unchanged || r.whole -> {
                 if (!r.unchanged || firstTime) _ids.value = withWaiting(r.ids().toSet(), _ids.value)
                 listAt = now(); listTotal = r.total; listHead = r.head
+                _whole.value = true
                 save()
                 onWhole?.let { f -> runCatching { f(r.tracks) } }
             }
