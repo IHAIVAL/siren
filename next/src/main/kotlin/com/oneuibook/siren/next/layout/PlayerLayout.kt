@@ -35,6 +35,13 @@ data class PlayerLayout(
      * pane instead of appearing at once when it is there (b62 recording `97cec114`, the line popping in).
      */
     val bandAlpha: Float = 1f,
+    /**
+     * The corners the two panes turn to the band (3.8.0, user 12-22 "가운데 분할선이 걍 직선이네. 라운딩이 없어"): the band
+     * opens at its head and foot into this radius on both sides (dp, [Layout.bandR]), [bandCorner] strong: whole beside the
+     * pages, coming in as the growing pane reaches the window's head and foot.
+     */
+    val bandR: Float = 0f,
+    val bandCorner: Float = 1f,
     /** The grip takes no touch until the player is open (it is only drawn on its way in). */
     val handleTouch: Boolean = true,
     val cover: Box,
@@ -127,6 +134,8 @@ data class PlayerLayout(
     val thumbK: Float = 1f,
     /** The pane's corner radius (dp): round while the player grows out of the music bar, square at rest. */
     val paneR: Float = 0f,
+    /** The same for its two left corners: beside the pages they end in the band's corners ([bandR]), not square. */
+    val paneRL: Float = 0f,
     /**
      * Opening and closing (b32 item 2, user "재생바 → 플레이어 변하는 전환"; old NowPlaying.dispatchDraw, the rect from
      * miniR to the player's place): [pane] is what shows, grown out of the music bar; the content stays laid out for the
@@ -267,6 +276,12 @@ object Layout {
     const val CHIP_H = 30f
     const val CHIP_FOOT = 2f
     const val CHIP_ROW_UP = 8f + CHIP_H / 2f
+    /** The panes' corners at the band (dp): the app's squircle, the bottom bar's, the plateau's and the cards' 20. */
+    const val SPLIT_R = 20f
+    /** The band this near the window's left edge (dp), its corners start closing: none left at the edge. */
+    const val SPLIT_R_WAY = 4f * SPLIT_R
+    /** The corners at the band with its left edge at [l]: whole, and to nothing as it goes into the window's edge. */
+    fun bandR(l: Float) = SPLIT_R * smooth((l / SPLIT_R_WAY).coerceIn(0f, 1f))
     /** The handle's touch strip, centred on the band (old SplitHandle: 24dp wide to touch, the whole height). */
     const val HANDLE_W = 24f
     /**
@@ -445,7 +460,7 @@ object Layout {
         // (b25, user "전체화면일때 핸들 항상 나타나게": a 4dp strip at x 0 was under the back swipe; old: 24dp, centre 14dp)
         val hx = maxOf(band.l + SplitShare.BAND / 2f, PARKED_X)
         val hh = if (band.l + SplitShare.BAND / 2f < PARKED_X) minOf(HANDLE_PARKED_H, win.h) else win.h
-        out = out.copy(handle = Box(hx - HANDLE_W / 2f, win.h / 2f - hh / 2f, hx + HANDLE_W / 2f, win.h / 2f + hh / 2f))
+        out = out.copy(handle = Box(hx - HANDLE_W / 2f, win.h / 2f - hh / 2f, hx + HANDLE_W / 2f, win.h / 2f + hh / 2f), bandR = bandR(band.l))
         // opening: the pages keep the whole window until the pane is there, then make room once (b32 item 2, user 12-06:
         // narrowed with the pane they were laid out again on every frame, the recent tiles resizing, a black gap beside
         // them; old slideInPlayer / setOpenP, user 12-03 19:11 "올릴때 탐색창 전환 애니메이션 그지").
@@ -459,6 +474,10 @@ object Layout {
             val hh = minOf(out.handle?.h ?: gb.h, gb.h)
             out = g.copy(
                 pages = full, band = gb, bandAlpha = g.paneAlpha, handleTouch = false,
+                // (the pane's own corners there never go under the band's, so what turns black at the end is only what
+                // shows behind them; the pages' side fades in with it over the last [SPLIT_R] of the way up)
+                paneRL = maxOf(g.paneR, out.bandR),
+                bandCorner = if (out.bandR <= 0f) 0f else smooth((1f - maxOf(g.pane.t, win.h - g.pane.b) / SPLIT_R).coerceIn(0f, 1f)),
                 handle = Box(gb.cx - HANDLE_W / 2f, gb.cy - hh / 2f, gb.cx + HANDLE_W / 2f, gb.cy + hh / 2f),
             )
         }
@@ -492,6 +511,7 @@ object Layout {
         val r = lerp(bar.h / 2f, 38f * (1f - k) * 1.4f, (k * 1.2f).coerceIn(0f, 1f))
         return l.copy(
             pane = pane, frame = rest, scale = sc, cover = cover, sheet = sheetOf(cover), paneR = if (k >= 0.999f) 0f else r,
+            paneRL = if (k >= 0.999f) 0f else r,
             paneAlpha = (k / GROW_OPAQUE).coerceIn(0f, 1f), barText = 1f - smooth((k / BAR_TEXT_GONE).coerceIn(0f, 1f)), bar = BarSpot(bar, art),
         )
     }

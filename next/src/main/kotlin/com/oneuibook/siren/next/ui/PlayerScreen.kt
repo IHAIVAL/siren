@@ -290,9 +290,6 @@ fun PlayerScreen(
         // (the pages' width once the player stands beside them: on its way open they move what would jump then, b42)
         val pagesBeside = remember(win, share, kind) { if (kind.split) Layout.compute(win, com.oneuibook.siren.next.state.Progress(open = 1f), share).pages?.w ?: 0f else 0f }
         lay.pages?.let { pages(Modifier.place(it), pagesBeside) }
-        // (parked in the full window: the grip alone, no band; old user 12-03 "펼치면 핸들만 남아야지. 바는 왜남아")
-        lay.band?.takeIf { motion.expand.value < 0.999f && lay.bandAlpha > 0.004f }
-            ?.let { Box(Modifier.place(it).graphicsLayer { alpha = lay.bandAlpha }.background(Color.Black)) }
 
         // the player's pane: everything in it is clipped to it, the mirror included
         // the song info comes up by a swipe where the player is one column (the split's pane beside the pages too: old
@@ -709,7 +706,9 @@ fun PlayerScreen(
         Ci.state = { "kind=${kind.name} open=${motion.open.value} expand=${motion.expand.value} lyrics=${motion.lyrics.value} sheet=${motion.sheet.value} info=${motion.info} pane2=${motion.second?.name ?: "-"} win=${win.w}x${win.h}dp density=${win.density} nav=${win.insets.bottom} gest=${win.insets.gesture} top=${win.insets.top}" }
         // (opening and closing: the pane is the part that shows, grown out of the music bar; its content is laid out
         // once, for the pane at rest, and only drawn smaller: nothing in it is measured again on the way, b32 item 2)
-        Box(Modifier.place(lay.pane).ciMark("pane").graphicsLayer { alpha = lay.paneAlpha }.let { if (lay.paneR > 0.5f) it.clip(RoundedCornerShape(lay.paneR.dp)) else it.clipToBounds() }.background(Color.Black)) {
+        Box(Modifier.place(lay.pane).ciMark("pane").graphicsLayer { alpha = lay.paneAlpha }.let {
+            if (maxOf(lay.paneR, lay.paneRL) > 0.5f) it.clip(RoundedCornerShape(lay.paneRL.dp, lay.paneR.dp, lay.paneR.dp, lay.paneRL.dp)) else it.clipToBounds()
+        }.background(Color.Black)) {
           val o = lay.content
           Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).requiredSize(o.w.coerceAtLeast(0f).dp, o.h.coerceAtLeast(0f).dp)
               .graphicsLayer { scaleX = lay.scale; scaleY = lay.scale; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f) }
@@ -1314,6 +1313,8 @@ fun PlayerScreen(
               })
           }
         }
+        // (parked in the full window: the grip alone, no band; old user 12-03 "펼치면 핸들만 남아야지. 바는 왜남아")
+        if (lay.band != null && motion.expand.value < 0.999f && lay.bandAlpha > 0.004f) SplitBand(lay)
         lay.handle?.takeIf { lay.bandAlpha > 0.004f }?.let { h ->
             Handle(Modifier.place(h).ciMark("handle").graphicsLayer { alpha = lay.bandAlpha }, win, motion, { SplitShare.resolve(kind, win.w, picked) },
                 touch = lay.handleTouch,
@@ -1592,6 +1593,41 @@ private const val AUTOPLAY = "autoplay"
 private fun Toggle(g: Glyph, on: Boolean, m: Modifier, onClick: () -> Unit) {
     Box(m.height(36.dp).background(if (on) Color(0xE6FFFFFF) else Color(0x29FFFFFF), RoundedCornerShape(50)).tap(onClick),
         contentAlignment = Alignment.Center) { GlyphIcon(g, if (on) Color(0xFF1C1C1E) else Color.White, Modifier.size(20.dp)) }
+}
+
+/**
+ * The black band between the pages and the player, over both: at its head and foot it opens into the panes' round corners
+ * (3.8.0, [PlayerLayout.bandR]). Drawn over the panes, not cut out of them: whatever a pane shows there, a clip's
+ * TextureView, the mirror, the glow, the bottom bar, a sheet, ends on the one curve, and no pane needs a clip for it.
+ */
+@Composable
+private fun SplitBand(lay: PlayerLayout) {
+    val path = remember { androidx.compose.ui.graphics.Path() }
+    Box(Modifier.fillMaxSize().drawBehind {
+        val b = lay.band ?: return@drawBehind
+        // (on whole pixels, as the panes beside it are placed)
+        fun px(v: Float) = kotlin.math.round(v * density)
+        val l = px(b.l); val t = px(b.t); val r = px(lay.pane.l); val f = px(b.b)
+        drawRect(Color.Black, androidx.compose.ui.geometry.Offset(l, t), androidx.compose.ui.geometry.Size(maxOf(0f, r - l), f - t), alpha = lay.bandAlpha)
+        val c = lay.bandR * density
+        val k = lay.bandAlpha * lay.bandCorner
+        if (c < 0.5f || k <= 0.004f) return@drawBehind
+        path.rewind()
+        // the four corners, each the square between a pane's corner and its arc
+        for (side in 0..1) for (end in 0..1) {
+            val x = if (side == 0) l else r
+            val y = if (end == 0) t else f
+            val sx = if (side == 0) -1f else 1f
+            val sy = if (end == 0) 1f else -1f
+            val cx = x + sx * c
+            val cy = y + sy * c
+            path.moveTo(x, y)
+            path.lineTo(x, cy)
+            path.arcTo(androidx.compose.ui.geometry.Rect(cx - c, cy - c, cx + c, cy + c), if (side == 0) 0f else 180f, 90f * sx * sy, false)
+            path.close()
+        }
+        drawPath(path, Color.Black, alpha = k)
+    })
 }
 
 /**
