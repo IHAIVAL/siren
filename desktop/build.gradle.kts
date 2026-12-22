@@ -138,6 +138,7 @@ tasks.register<Sync>("handOver") {
         val args = all("java-options").filterNot { it.startsWith("-Djpackage") } + listOf("-cp", all("app.classpath").joinToString(";")) + all("app.mainclass")
         val to = out.get().asFile
         to.resolve("app/siren.args").writeText(args.joinToString("\n") { "\"$it\"" })
-        to.resolve("Siren.cmd").writeText(listOf("@echo off", "cd /d \"%~dp0\"", "start \"\" \"runtime\\bin\\javaw.exe\" @app\\siren.args %*", "").joinToString("\r\n"))
+        // (Java's launcher reads its own path in the PC's one code page: by the folder's short name it also starts from a folder in another language)
+        to.resolve("Siren.cmd").writeText(listOf("@echo off", "cd /d \"%~dps0.\"", "start \"\" \"%~dps0runtime\\bin\\javaw.exe\" @app\\siren.args %*", "").joinToString("\r\n"))
     }
 }

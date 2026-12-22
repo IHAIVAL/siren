@@ -64,11 +64,11 @@ jobs:
       - name: Try it on this machine
         shell: pwsh
         run: |
-          $to = "$env:RUNNER_TEMP\새 폴더"; mkdir $to | Out-Null
+          $to = "$env:LOCALAPPDATA\새 폴더"; mkdir $to | Out-Null
           Copy-Item -Recurse desktop/build/hand-over/Siren $to/Siren
           Get-AuthenticodeSignature $to/Siren/runtime/bin/javaw.exe | Format-List Status, SignerCertificate
           Start-Process -WorkingDirectory C:\ "$to\Siren\Siren.cmd" -ArgumentList '--check', "$PWD\out"
-          foreach ($i in 1..60) { Start-Sleep 5; if (!(Get-Process javaw -ErrorAction SilentlyContinue)) { break } }
+          foreach ($i in 1..60) { Start-Sleep 5; if (!(Get-Process javaw -ErrorAction SilentlyContinue)) { break }; if ($i -eq 36) { Get-Process javaw | Format-List Path, MainWindowTitle } }
           if (!(Test-Path out/report.txt)) { Write-Host '::error::the app did not report'; exit 1 }
       - name: What it said
         run: |

@@ -70,8 +70,8 @@ import dev.chrisbanes.haze.HazeState
 
 /** How the window is laid out (docs/RUST_PC_PLAN.md §11 Q8), the user's choice in 설정 > 테마와 색. A window under [WIDE] dp is a phone's in each. */
 class PcLayout(private val prefs: SharedPreferences) {
-    /** 1: a tablet's, the places in the bar below; 2: the places and the search field in a row above, the library at the left. */
-    var kind by mutableIntStateOf(prefs.getInt("pc_layout", 2).coerceIn(1, 2))
+    /** 1: a tablet's, the places in the bar below; 2: the places and the search field in a row above, the library at the left (the first choice once it is finished). */
+    var kind by mutableIntStateOf(prefs.getInt("pc_layout", 1).coerceIn(1, 2))
         private set
     /** The library's column shows its covers only, by the user's hand. */
     var narrow by mutableStateOf(prefs.getBoolean("pc_library_narrow", false))
