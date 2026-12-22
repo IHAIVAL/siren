@@ -223,7 +223,8 @@ class CanvasEdgeBandedTest : CanvasEdge() {
 
 /**
  * 3.8.2 (user 12-22 16:41 KST "바형에서도 … 구분선에 제목 위까진 븥여야할듯"): the same clip on the 폴드 울트라 cover screen, from
- * the top of the screen to the line above the title; its sides (the green stripes) are past the screen's edges.
+ * the top of the screen to the line above the title; its sides (the green stripes) are past the screen's edges. 3.8.4 (user
+ * 12-22 19:56 KST "상단바에 블러 넣어서 제목 바로 위까지"): 23dp lower, the glow over it.
  */
 class CanvasEdgeBandedCoverTest : CanvasEdge() {
     @Config(sdk = [35], qualifiers = "ko-w391dp-h960dp-400dpi")
@@ -234,8 +235,14 @@ class CanvasEdgeBandedCoverTest : CanvasEdge() {
             assertTrue("the picture's middle at $x, $y: ${Integer.toHexString(c)}", (c shr 16 and 255) > 150 && (c shr 8 and 255) < 110)
         }
         assertTrue("the top is the picture's", mean(b, 100..800, 2..12) > 25f)
-        // (its foot at the line above the title, 618: soft, no black under it)
-        evenAcrossRow("the foot", b, 2.5f, 618f, 200f, 300f)
+        // (its foot half a fade under the line above the title, 641: soft, no black under it)
+        evenAcrossRow("the foot", b, 2.5f, 641f, 200f, 300f)
+        evenAcrossRow("the line above the title", b, 2.5f, 618f, 200f, 300f)
+        // (its top out of the glow, at 23dp, and where the fade ends: no line)
+        evenAcrossRow("the top", b, 2.5f, 23f, 40f, 340f)
+        evenAcrossRow("the top's fade", b, 2.5f, 70f, 40f, 300f)
+        // (no black band of the file in the strip the glow fills)
+        for (x in listOf(3f, 100f, 290f, 387f)) assertTrue("the glow at the top", mean(b, (x * 2.5f).toInt()..(x * 2.5f).toInt() + 4, 5..40) > 60f)
     }
 }
 

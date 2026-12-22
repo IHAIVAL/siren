@@ -787,7 +787,8 @@ fun PlayerScreen(
             @Composable fun Veil(c: com.oneuibook.siren.next.art.Clip, k: () -> Float) {
                 if (veiled && !c.onCover) ClipVeil(clipBox, veilPlateau.t, placeClip(c).pic.b, k)
             }
-            val clipUnderBar = clipFit != null && !onCover && clipK > 0.001f && clipFit.pic.t + lay.pane.t < win.insets.top
+            // (3.8.4: a picture whose fade begins in the bar counts, CanvasFit.Placed.top: 25dp down under a 24dp bar)
+            val clipUnderBar = clipFit != null && !onCover && clipK > 0.001f && clipFit.pic.t + lay.pane.t < maxOf(win.insets.top, clipFit.top)
             val fullTop = motion.open.value >= 0.5f && lay.pane.t <= 0.5f && lay.pane.l <= 0.5f && lay.pane.r >= win.w - 0.5f
             val moreL = lay.more.offset(-o.l, -o.t)
             val moreOverClip = clipFit != null && clipK >= 0.5f && moreL.cx in clipBox.l..clipBox.r && moreL.cy in clipBox.t..clipBox.b
@@ -888,7 +889,7 @@ fun PlayerScreen(
                     clipShow.face?.let { c -> val pc = placeClip(c); CanvasAmbient(clipShow, paneBox, pc.pic, { if (glowLive) clipK else 0f }, crop = pc) }
                     // (b68 B3: a picture's foot in the open, above the plateau, gets the wider soft band, CanvasFit.placed)
                     clipShow.face?.let { c -> val pc = placeClip(c)
-                        CanvasClip(clipShow, pc.pic, { clipK }, clipEdgeStage, paneBox, file = pc.file, soft = pc.soft, foot = pc.foot, glow = glowLive,
+                        CanvasClip(clipShow, pc.pic, { clipK }, clipEdgeStage, paneBox, file = pc.file, soft = pc.soft, foot = pc.foot, top = pc.top, glow = glowLive,
                             round = if (c.onCover) lay.coverRadius else -1f) }
                     clipShow.face?.let { c -> if (!clipPending) Veil(c, { clipK }) }
                     // (2.0.1 S2: the veil under the status bar, and under ⋮ where ⋮ is on the clip, as strong as the clip shows)

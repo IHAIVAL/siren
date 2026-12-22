@@ -211,7 +211,9 @@ class CanvasLinesTest {
 
     /**
      * 3.8.2 (user 12-22 16:41 KST "바형에서도 3:4로 하기보다던 구분선에 제목 위까진 븥여야할듯"): on a bar screen a banded
-     * clip's picture fills the space from the screen's top down to the line above the title, its sides cut.
+     * clip's picture fills the space from the screen's top down to the line above the title, its sides cut. 3.8.4 (user
+     * 12-22 19:56 KST "영상크기는 딱 좋고 상단바에 블러 넣어서 제목 바로 위까지 맞추자는거였으"): that size, half its foot's fade lower,
+     * so it is seen to end on the line; the glow over it, at the status bar, and a fade out of it as wide as the foot's.
      */
     @Test fun aBandedPictureOnABarScreenReachesTheTitle() {
         fun at(win: WindowSpec, face: Boolean, w: Int, h: Int, t: Int, b: Int, lyrics: Float = 0f): Pair<PlayerLayout, CanvasFit.Placed> {
@@ -226,20 +228,26 @@ class CanvasLinesTest {
             // (HERO, and a square picture)
             for ((c, cut) in listOf(intArrayOf(1080, 2340, 511, 512) to (if (face) 0.137f else 0.114f), intArrayOf(1080, 1920, 420, 420) to (if (face) 0.202f else 0.184f))) {
                 val (l, p) = at(cover, face, c[0], c[1], c[2], c[3])
-                assertEquals("from the top", 0f, p.pic.t, 0.01f)
-                assertEquals("to the line above the title", l.plateau.t - l.content.t, p.pic.b, 0.01f)
+                val fade = 391f * 0.12f; val line = l.plateau.t - l.content.t
+                assertEquals("as tall as from the top to the line", line, p.pic.h, 0.01f)
+                assertEquals("its fade's middle on the line above the title", line, p.pic.b - fade / 2f, 0.01f)
+                assertEquals("the foot's fade", fade, p.foot, 0.01f)
+                assertEquals("the top's as wide", fade, p.top, 0.01f)
+                assertTrue("the status bar over the glow and the fade: ${p.pic.t}", p.pic.t in 20f..36f && p.pic.t + p.top >= 44f)
+                assertTrue("the fade out at the title's ink", p.pic.b <= line + 25f)
                 assertEquals("the screen's width", 391f, p.pic.w, 0.01f)
                 assertEquals("the sides cut", cut, side(p), 0.001f)
                 assertEquals("alike", p.pic.l - p.file.l, p.file.r - p.pic.r, 0.01f)
                 val s = p.file.w / c[0]
                 assertEquals("its own shape", c[1] * s, p.file.h, 0.1f)
-                assertEquals("the top band off the screen", -c[2] * s, p.file.t, 0.01f)
+                assertEquals("the top band over it, cut away", p.pic.t - c[2] * s, p.file.t, 0.01f)
                 assertEquals("the foot's under it", p.pic.b + c[3] * s, p.file.b, 0.1f)
             }
             // (a 16:9 one: no more than 12 % a side, in the middle of the space)
             val (l, wide) = at(cover, face, 1080, 1920, 656, 656)
             assertEquals(0.12f, side(wide), 0.001f)
             assertEquals((l.plateau.t - l.content.t) / 2f, wide.pic.cy, 0.1f)
+            assertEquals("its top's fade as its sides'", wide.soft, wide.top, 0.01f)
             // (an ordinary clip as before)
             val rest = lay9(cover, face)
             assertEquals(CanvasFit.toLines(rest.col, 720, 1280, rest.lines), at(cover, face, 720, 1280, 0, 0).second)
@@ -250,7 +258,7 @@ class CanvasLinesTest {
         // (phones: to the title line at least, the width full, never more cut than on the cover screen)
         for ((w, h) in listOf(360f to 640f, 360f to 780f, 384f to 832f, 411f to 891f, 412f to 915f)) for (face in listOf(true, false)) {
             val (l, p) = at(WindowSpec(w, h, Insets(top = 32f, bottom = 16f), density = 2.8f), face, 1080, 2340, 511, 512)
-            assertTrue("$w × $h: ${p.pic.b} of ${l.plateau.t}", p.pic.t == 0f && p.pic.b >= l.plateau.t - l.content.t - 0.01f && p.pic.w == w)
+            assertTrue("$w × $h: ${p.pic.b} of ${l.plateau.t}", (p.pic.t == 0f || kotlin.math.abs(p.pic.t - w * 0.06f) < 8.01f) && p.pic.b >= l.plateau.t - l.content.t - 0.01f && p.pic.w == w)
             assertTrue("$w × $h cut ${side(p)}", side(p) in 0f..0.137f)
         }
         // (the 와이드 폴드 cover screen is no bar: the whole file as before)
