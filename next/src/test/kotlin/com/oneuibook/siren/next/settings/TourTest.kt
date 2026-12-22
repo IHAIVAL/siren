@@ -57,6 +57,13 @@ class TourTest {
             News.markSeen(f.prefs, "3.6")
             assertFalse(News.shouldAutoShow(f.prefs, "3.6"))
             assertTrue("the next version's page", News.shouldAutoShow(f.prefs, "3.7"))
+            // (3.8.3: the cards are still 3.7's, whatever the app's version: who has seen them is not shown them again,
+            // nor is a test device that was marked with the app's own 3.8)
+            assertEquals("the cards' version", "3.7", News.CURRENT)
+            assertTrue("an update from 3.6", News.shouldAutoShow(f.prefs))
+            for (seen in listOf("3.7", "3.8")) { News.markSeen(f.prefs, seen); assertFalse("seen at $seen", News.shouldAutoShow(f.prefs)) }
+            News.markSeen(f.prefs, "3.9")
+            assertTrue("3.10 is after 3.9", News.shouldAutoShow(f.prefs, "3.10"))
         } finally { News.autoInTests = false }
         // (3.7.0 S5: the settings' new groups first, 3.6's five after it)
         assertEquals(6, News.DECK.titles.size)
