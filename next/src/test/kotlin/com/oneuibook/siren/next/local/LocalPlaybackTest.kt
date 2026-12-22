@@ -505,19 +505,6 @@ class LocalPlaybackTest {
         assertTrue(store.value.upNext.all { it.artUrl == "file:///covers/7.jpg?v=2" })
     }
 
-    @Test fun focusDecisions() {
-        assertEquals("pause", LocalPlayback.focusAction(LocalPlayback.LOSS, playing = true, pausedByFocus = false, resumeOn = true))
-        assertNull(LocalPlayback.focusAction(LocalPlayback.LOSS, playing = false, pausedByFocus = false, resumeOn = true))
-        assertEquals("resume", LocalPlayback.focusAction(LocalPlayback.GAIN, playing = false, pausedByFocus = true, resumeOn = true))
-        assertNull(LocalPlayback.focusAction(LocalPlayback.GAIN, playing = false, pausedByFocus = true, resumeOn = false))
-    }
-
-    @Test fun savedIdsSkipSongsThatAreGone() {
-        val l = songs()
-        assertEquals("2,3,4", LocalPlayback.idList(l, 1))
-        assertEquals(listOf("Song 2", "Song 4"), LocalPlayback.fromIds("2,99,4", l.associateBy { it.id }).map { it.title })
-    }
-
     /** 0.0.9 emulator QA: Song 03 reached its end and stayed "playing" there; no completion came. */
     @Test fun aSongStuckAtItsEndGoesOn() {
         p.play(songs(), 0, "lalbum:7", "Album")

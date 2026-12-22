@@ -427,17 +427,6 @@ internal val playTopics = listOf(
         MixedQueue.Saved.decode(o.text("text"))?.let { mapOf("saved" to it, "again" to it.encode()) }
     },
     Steps("play/local-queue", "local.LocalPlayback (the phone's own player: files and YouTube Music songs)", tolerance = 0.002, start = ::LocalQueuePlayer),
-    Calls("play/local-saved", "local.LocalPlayback.fromIds, idList, ytmOf, ytmList") { o ->
-        val byId = o.list<LocalSong>("library").associateBy { it.id }
-        val ytm = LocalPlayback.ytmOf(o.text("ytm"))
-        val l = LocalPlayback.fromIds(o.text("ids"), byId, ytm)
-        mapOf("songs" to l.map { it.uri }, "ytm" to ytm.toSortedMap().mapValues { (_, v) -> mapOf("song" to v.first, "auto" to v.second) },
-            "ids" to LocalPlayback.idList(l, o.optInt("from")), "ytmAgain" to LocalPlayback.ytmList(l, ytm.filter { it.value.second }.keys))
-    },
-    Calls("play/focus", "local.LocalPlayback.focusAction") { o ->
-        val change = when (o.getString("change")) { "GAIN" -> LocalPlayback.GAIN; "LOSS" -> LocalPlayback.LOSS; "LOSS_TRANSIENT" -> LocalPlayback.LOSS_TRANSIENT; else -> -3 }
-        LocalPlayback.focusAction(change, o.optBoolean("playing"), o.optBoolean("pausedByFocus"), o.optBoolean("resumeOn"))
-    },
     Calls("play/repeat-next", "playback.PlayRouter.nextRepeat") { PlayRouter.nextRepeat(RepeatMode.valueOf(it.getString("repeat"))) },
     Calls("play/unplug-spotify", "playback.PlayRouter.unplugPausesSpotify") {
         PlayRouter.unplugPausesSpotify(it.optBoolean("on"), it.optBoolean("localOwns"), it.optBoolean("inApp"), it.optBoolean("playing"))

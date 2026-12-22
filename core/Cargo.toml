@@ -2,7 +2,7 @@
 # later, the PC use.
 [workspace]
 resolver = "3"
-members = ["siren-audio", "siren-ffi", "siren-golden", "siren-lyrics", "siren-match", "siren-store", "siren-sync", "siren-text"]
+members = ["siren-audio", "siren-ffi", "siren-golden", "siren-lyrics", "siren-match", "siren-play", "siren-store", "siren-sync", "siren-text"]
 
 [workspace.package]
 # the core's own version, shown in Settings > About and in the self test; not next/VERSION
@@ -16,6 +16,7 @@ siren-audio = { path = "siren-audio" }
 siren-golden = { path = "siren-golden" }
 siren-lyrics = { path = "siren-lyrics" }
 siren-match = { path = "siren-match" }
+siren-play = { path = "siren-play" }
 siren-store = { path = "siren-store" }
 siren-sync = { path = "siren-sync" }
 siren-text = { path = "siren-text" }

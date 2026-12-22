@@ -3,7 +3,6 @@ package com.oneuibook.siren.next.net
 import android.content.Context
 import android.database.MatrixCursor
 import com.oneuibook.siren.next.local.LocalLibrary
-import com.oneuibook.siren.next.local.LocalPlayback
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -111,15 +110,6 @@ class NetMusicTest {
         assertFalse(pic.exists())
         assertNull(net.sources.password(server.id))
         assertTrue(fs.closed)
-    }
-
-    @Test fun theKeptQueueFindsServerSongsAgain() {
-        lib.load(); net.save(server, "pw")
-        val l = lib.songs
-        val ids = LocalPlayback.idList(l, 0)
-        assertTrue(ids.contains("n:0a1b2c3d."))
-        val back = LocalPlayback.fromIds(ids, l.filter { it.net == null }.associateBy { it.id }, emptyMap(), l.filter { it.net != null }.associateBy { it.net!! })
-        assertEquals(l.map { it.trackId }, back.map { it.trackId })
     }
 
     @Test fun anAlbumWithNoPictureIsNotAskedAgain() {

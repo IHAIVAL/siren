@@ -3,6 +3,7 @@
 mod kept;
 mod lyrics;
 mod output_test;
+mod play;
 mod playlists;
 mod recap;
 mod same_song;

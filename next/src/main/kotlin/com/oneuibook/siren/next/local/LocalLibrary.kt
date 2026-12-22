@@ -10,6 +10,7 @@ import android.os.Build
 import android.provider.MediaStore
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.BrowseItem
+import com.oneuibook.siren.next.core.ffi.PhoneSong
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -55,7 +56,12 @@ data class LocalSong(
     /** The player's track for it. */
     fun track(): Track = Track(trackId, title, artist, albumGroup ?: album, durationMs, art.ifEmpty { null }, albumId = ytmAlbum, artistId = ytmArtist)
 
+    internal fun core() = PhoneSong(id, uri, title, artist, album, albumId, durationMs, added, disc, trackNo, albumKey, albumGroup, art, ytm, ytmAlbum, ytmArtist, net)
+
     companion object {
+        internal fun of(s: PhoneSong) = LocalSong(s.id, s.uri, s.title, s.artist, s.album, s.albumId, s.durationMs, s.added, s.disc, s.trackNo, s.albumKey,
+            s.albumGroup, s.art, s.ytm, s.ytmAlbum, s.ytmArtist, s.net)
+
         const val ARTIST_PREFIX = "lartist:"
 
         /** A YouTube Music song to play from its stream ([ytm]). */

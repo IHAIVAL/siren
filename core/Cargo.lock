@@ -715,6 +715,7 @@ dependencies = [
  "siren-audio",
  "siren-lyrics",
  "siren-match",
+ "siren-play",
  "siren-store",
  "siren-sync",
  "siren-text",
@@ -746,6 +747,16 @@ dependencies = [
  "regex",
  "siren-golden",
  "siren-store",
+ "siren-text",
+]
+
+[[package]]
+name = "siren-play"
+version = "0.4.0"
+dependencies = [
+ "siren-golden",
+ "siren-match",
+ "siren-sync",
  "siren-text",
 ]
 

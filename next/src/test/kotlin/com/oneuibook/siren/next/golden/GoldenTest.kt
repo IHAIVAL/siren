@@ -26,11 +26,14 @@ class GoldenTest(private val topic: String) {
             assertEquals("topics without a file", emptyList<String>(), topics.keys.filter { !File(Golden.dir, "$it.json").isFile })
         }
 
-        internal val topics: Map<String, Topic> = (matchTopics + lyricsTopics + playTopics + linkTopics + syncTopics + audioTopics + sourcesTopics).associateBy { it.path }
+        internal val topics: Map<String, Topic> = (matchTopics + lyricsTopics + playTopics + spotifyTopic + linkTopics + syncTopics + audioTopics + sourcesTopics).associateBy { it.path }
 
-        /** Every file there is: one without its topic here fails, so that none lies unread. */
+        /** Asked only inside the core: its own tests read these (core/siren-play/tests/golden.rs). */
+        private val inTheCore = setOf("play/local-saved", "play/focus")
+
+        /** Every other file there is: one without its topic here fails, so that none lies unread. */
         @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
         fun files(): List<Array<Any>> = Golden.dir.walkTopDown().filter { it.extension == "json" }
-            .map { it.relativeTo(Golden.dir).path.removeSuffix(".json").replace(File.separatorChar, '/') }.sorted().map { arrayOf<Any>(it) }.toList()
+            .map { it.relativeTo(Golden.dir).path.removeSuffix(".json").replace(File.separatorChar, '/') }.filter { it !in inTheCore }.sorted().map { arrayOf<Any>(it) }.toList()
     }
 }

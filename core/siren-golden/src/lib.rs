@@ -1,7 +1,7 @@
 //! For the tests only, never in the app: `golden/<area>/<topic>.json` at the repository root, what the Kotlin code
 //! answered before the move (golden/README.md). Kotlin's own reader of the same files is next's `golden/Golden.kt`.
 
-pub use serde_json::{Value, json};
+pub use serde_json::{Map, Value, json};
 use std::path::PathBuf;
 
 /// Runs every case of the file through [answer]; panics with the ones that answer otherwise.
@@ -14,14 +14,54 @@ pub fn check_part(path: &str, part: &str, answer: impl Fn(&Value) -> Value) {
     check_of(path, |out| &out[part], answer);
 }
 
-fn check_of(path: &str, of: impl Fn(&Value) -> &Value, answer: impl Fn(&Value) -> Value) {
-    let file = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("../../golden/{path}.json"));
-    let root: Value = serde_json::from_str(&std::fs::read_to_string(&file).expect("the file")).expect("its JSON");
-    let tolerance = root["tolerance"].as_f64().unwrap_or(0.0);
-    let cases = root["cases"].as_array().expect("cases");
-    assert!(root["format"] == 1 && !cases.is_empty(), "{path}: not a file of cases");
+/// Runs every case of a file of steps: [start] makes what a case begins with, which then does each step in turn and
+/// answers how things are after it.
+pub fn check_steps<P>(path: &str, start: impl Fn(&Value) -> P, step: impl Fn(&mut P, &Value) -> Value) {
+    let (cases, tolerance) = cases_of(path);
     let mut wrong = Vec::new();
-    for c in cases {
+    for c in &cases {
+        let mut p = start(&c["in"]);
+        for (i, s) in c["steps"].as_array().expect("steps").iter().enumerate() {
+            let got = step(&mut p, s);
+            if !same(&s["then"], &got, tolerance) {
+                let (name, what) = (&c["name"], &s["do"]);
+                wrong.push(format!(
+                    "{name}, step {i} ({what})\n    written down: {}\n    now:          {got}",
+                    s["then"]
+                ));
+                // (what comes after it follows from it)
+                break;
+            }
+        }
+    }
+    answered(path, &wrong, cases.len());
+}
+
+fn cases_of(path: &str) -> (Vec<Value>, f64) {
+    let file = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("../../golden/{path}.json"));
+    let mut root: Value = serde_json::from_str(&std::fs::read_to_string(&file).expect("the file")).expect("its JSON");
+    let tolerance = root["tolerance"].as_f64().unwrap_or(0.0);
+    let ok = root["format"] == 1;
+    let Value::Array(cases) = root["cases"].take() else {
+        panic!("{path}: no cases")
+    };
+    assert!(ok && !cases.is_empty(), "{path}: not a file of cases");
+    (cases, tolerance)
+}
+
+fn answered(path: &str, wrong: &[String], of: usize) {
+    assert!(
+        wrong.is_empty(),
+        "{path}: {} of {of} differ\n{}",
+        wrong.len(),
+        wrong[..wrong.len().min(5)].join("\n")
+    );
+}
+
+fn check_of(path: &str, of: impl Fn(&Value) -> &Value, answer: impl Fn(&Value) -> Value) {
+    let (cases, tolerance) = cases_of(path);
+    let mut wrong = Vec::new();
+    for c in &cases {
         let want = of(&c["out"]);
         let got = answer(&c["in"]);
         if !same(want, &got, tolerance) {
@@ -31,13 +71,7 @@ fn check_of(path: &str, of: impl Fn(&Value) -> &Value, answer: impl Fn(&Value) -
             ));
         }
     }
-    assert!(
-        wrong.is_empty(),
-        "{path}: {} of {} differ\n{}",
-        wrong.len(),
-        cases.len(),
-        wrong[..wrong.len().min(5)].join("\n")
-    );
+    answered(path, &wrong, cases.len());
 }
 
 fn same(a: &Value, b: &Value, tolerance: f64) -> bool {
