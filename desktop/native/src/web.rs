@@ -262,6 +262,11 @@ mod os {
         }
     }
 
+    /// wry's own, and without the media keys: Siren answers them itself (`controls.rs`), and Windows would show the page as a
+    /// second player beside it.
+    const ENGINE: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,HardwareMediaKeyHandling \
+                          --autoplay-policy=no-user-gesture-required";
+
     /// Both pages share one browser engine, which takes only one set of these.
     fn builder<'a>(context: &'a mut WebContext) -> WebViewBuilder<'a> {
         WebViewBuilder::new_with_web_context(context)
@@ -271,6 +276,7 @@ mod os {
             .with_download_started_handler(|_, _| false)
             .with_general_autofill_enabled(false)
             .with_browser_accelerator_keys(false)
+            .with_additional_browser_args(ENGINE)
     }
 
     fn player(

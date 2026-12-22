@@ -2,6 +2,7 @@
 //! browser engine (WebView2) Spotify's own web player plays in, the user's music folders, and a few small things
 //! ([`shell`]). Built on every system so that the bindings are the same; most of it only works on Windows.
 
+mod controls;
 #[cfg(any(windows, test))]
 mod feed;
 mod label;
