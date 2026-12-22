@@ -117,6 +117,20 @@ class LocalVoiceOutputTest {
         assertSame(buds, p.device)
     }
 
+    /** 3.8.0: a music server's song has its data source late too. */
+    @Test fun aMusicServersSongKeepsThePickedOutput() {
+        assertTrue(LocalVoice.prefer(buds))
+        val v = LocalVoice.openNet(c, { it.run() }) { object : MediaDataSource() {
+            override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int) = -1
+            override fun getSize() = 0L
+            override fun close() {}
+        } }
+        voices += v
+        v.prepare(0, false, {}, {}, {})
+        shadowOf(Looper.getMainLooper()).idle()
+        assertSame(buds, made.last().device)
+    }
+
     @Test fun theLabelIsWhereTheSongReallyGoes() {
         shadowOf(am).setOutputDevices(listOf(speaker, buds))
         val r = LocalRoutes(c, null)

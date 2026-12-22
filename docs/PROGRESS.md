@@ -43,6 +43,14 @@
 - [실기기] 대기: 분할 화면·폰에서 상단바 아이콘과 ⋮ 색(짙은 커버, 밝은 커버, Canvas, 곡 넘길 때), 분할 화면 탐색 창 위쪽의 옅은 막, Spotify 재생 중 이어폰을 뽑을 때 바로
   멈추는지, Siren에서 출력을 바꿀 때 안 멈추는지.
 
+## 3.8.0 테스트 빌드: 합친 것 (2026-12-22, 브랜치 `claude/project-thread-037n34`)
+
+- 음악 서버(아래 절) 위에 차례로: 3.7.2 `441c60a`, 업데이트 알림 `5f84f07`, 테스트 앱 휴면 모드 `d83d1c8`, 3.7.3 `9582973`(+테스트 `4eae406`),
+  분할 화면 경계 둥근 모서리 `ecb0cf1`, 3.7.4 출력 전환 `10fed4a`.
+- 맞물린 곳: 서버 색인 읽기·훑기는 `dormant.whenAwake`에서 시작, 사용자가 시작한 훑기 중에는 휴면하지 않음(`NetMusic.scanningForUser` →
+  `restHost.held`), 업데이트 확인 예약은 `Dormant.jobs`, 서버 곡도 고른 출력으로 나감(`LocalVoice.sourced`).
+- [실기기] 대기: 네트워크 폴더(PC 공유 폴더), 재생 캐시, 휴면 모드, 분할 화면 모서리(Canvas 재생 중, 손잡이로 전체 화면 왕복), 출력 전환.
+
 ## 음악 서버(NAS·PC 공유 폴더) NS0 + SMB (2026-12-22, 브랜치 `claude/project-thread-037n34`)
 
 계획 `docs/NETWORK_SOURCES_PLAN.md`(브랜치 `claude/project-thread-0w0ljd`), 사용자 "서버 진도". `main` + 3.7.1 계획 문서(78n34x)에서 시작.

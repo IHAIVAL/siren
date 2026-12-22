@@ -49,7 +49,20 @@ abstract class CanvasEdge {
     private val pink = 0xFFC85AA0.toInt()
     private val track = Track(TrackId("spotify:edge"), "Edge", "Artist", "Album", 210_000, artUrl = "https://example.invalid/edge.png")
 
-    @Before fun pace() = Frames.pace()
+    /**
+     * (The first picture read in a JVM is read here, on the test's own thread: when a worker thread read it first, the
+     * native graphics can look their java.nio classes up from there, find none and abort the JVM. One behaviour test's JVM
+     * went that way in CI run 164, which one the log does not say; a precaution here.)
+     */
+    @Before fun pace() {
+        Frames.pace()
+        val png = java.io.ByteArrayOutputStream().also { flat(2, 2, pink).compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        android.graphics.BitmapFactory.decodeByteArray(png, 0, png.size)
+        val f = File.createTempFile("first", ".png").apply { writeBytes(png) }
+        android.graphics.BitmapFactory.decodeFile(f.path)
+        java.io.FileInputStream(f).use { android.graphics.BitmapFactory.decodeStream(it) }
+        f.delete()
+    }
 
     private fun flat(w: Int, h: Int, c: Int): Bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply { eraseColor(c) }
 

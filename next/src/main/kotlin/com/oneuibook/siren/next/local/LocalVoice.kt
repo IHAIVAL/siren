@@ -187,7 +187,6 @@ class LocalVoice private constructor(
             runCatching { mp.audioSessionId = session(c) }
             mp.setWakeMode(c.applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
             mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
-            preferred?.let { d -> runCatching { mp.setPreferredDevice(d) } }
             return LocalVoice(mp) { done -> io.execute { done(runCatching { source() }.getOrNull()) } }
                 .also { v -> v.wifi = wifiLock(c); synchronized(live) { live.add(v) } }
         }
