@@ -155,6 +155,7 @@ internal fun YtmSearchResults(m: BrowseModel, a: BrowseActions, q: String, max: 
             }
         }
     }
+    if (got is YtmLoad.Ok) LaunchedEffect(Unit) { SearchTrace.shown(com.oneuibook.siren.next.state.Source.YTM) }
     val rows = remember(q) { mutableStateMapOf<String, YtmRowState>() }
     val scope = rememberCoroutineScope()
     val menu = LocalItemMenu.current
@@ -164,6 +165,7 @@ internal fun YtmSearchResults(m: BrowseModel, a: BrowseActions, q: String, max: 
         val s = list[i]
         if (rows[s.id] == YtmRowState.Finding || rows[s.id] == YtmRowState.Opening) return
         rows[s.id] = YtmRowState.Opening
+        SearchTrace.tapped(s.id)
         val spotifyIn = m.loggedIn()
         val local = m.local?.state?.value?.takeIf { it.permitted && it.loaded }?.songs
             ?.map { YtmHandoff.Candidate(it.trackId.value, it.title, it.artist, it.durationMs) }

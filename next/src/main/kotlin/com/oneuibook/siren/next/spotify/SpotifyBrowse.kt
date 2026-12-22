@@ -1,5 +1,7 @@
 package com.oneuibook.siren.next.spotify
 
+import com.oneuibook.siren.next.browse.SearchTrace
+import com.oneuibook.siren.next.state.Source
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -32,6 +34,9 @@ class SpotifyBrowse(
         const val MY_PLAYLISTS = "/me/playlists?limit=50"
         /** B2: how long a question the web player can answer waits for its page before the developer API is asked. */
         const val WEB_WAIT_MS = 8_000L
+
+        /** A term typed on the search page ([com.oneuibook.siren.next.browse.SearchState.PATH]). */
+        internal const val TERM_SEARCH = "/search?type=track,artist,album"
 
         private val FILTER = Regex("\\b(tag|year|genre):")
 
@@ -335,6 +340,7 @@ class SpotifyBrowse(
                 if (webHollow(path, o)) { webEmpty.incrementAndGet(); lastWebEmpty = path } else { webAnswers.incrementAndGet(); return o }
             }
         try {
+            if (path.startsWith(TERM_SEARCH)) SearchTrace.sent(Source.SPOTIFY)
             return api.call("GET", path)
         } catch (e: ApiError) {
             if (w == null || e.code !in WEB_AFTER) throw e

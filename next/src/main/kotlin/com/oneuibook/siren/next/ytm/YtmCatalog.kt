@@ -211,6 +211,7 @@ class YtmCatalog(
     private fun search(query: String, params: String?): JSONObject {
         val body = JSONObject().put("query", query)
         if (!params.isNullOrEmpty()) body.put("params", params)
+        com.oneuibook.siren.next.browse.SearchTrace.sent(com.oneuibook.siren.next.state.Source.YTM)
         return post("search", body)
     }
 

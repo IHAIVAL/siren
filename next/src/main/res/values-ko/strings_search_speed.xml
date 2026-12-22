@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings > debug > search speed (search speed plan S0) -->
+<resources>
+    <string name="speed_title">검색 속도</string>
+    <string name="speed_value">최근 검색에 걸린 시간과 끊긴 프레임</string>
+    <string name="speed_note">앱을 켠 뒤 최근 검색에 걸린 시간이에요. 검색어는 남기지 않고 글자 수만 적어요. 이 화면을 캡처해서 보내 주세요.</string>
+    <string name="speed_none">앱을 켠 뒤 검색한 적이 없어요.</string>
+    <string name="speed_search">검색 %1$d · %2$d글자</string>
+    <string name="speed_suggest">마지막 글자 → 추천 검색어</string>
+    <string name="speed_preview">마지막 글자 → 미리보기 첫 줄</string>
+    <string name="speed_enter">Enter → 결과 첫 줄</string>
+    <string name="speed_sound">YouTube Music 곡 누름 → 소리</string>
+    <string name="speed_sent">보낸 요청 수</string>
+    <string name="speed_web">웹 플레이어를 기다린 시간</string>
+    <string name="speed_keyboard">키보드가 올라오는 동안</string>
+    <string name="speed_dropped">끊긴 프레임 / 전체</string>
+    <string name="speed_longest">가장 길게 걸린 프레임</string>
+</resources>

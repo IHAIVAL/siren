@@ -228,6 +228,7 @@ object LocalPages {
         val found = remember(st.songs, q) { LocalLibrary.search(st.songs, q).map(LocalLibrary::item) }
         val checks by m.checks.collectAsState()
         if (found.isEmpty()) { Caption(stringResource(R.string.no_results)); return }
+        LaunchedEffect(found) { SearchTrace.shown(com.oneuibook.siren.next.state.Source.LOCAL) }
         Column {
             SectionTitle(stringResource(R.string.songs))
             // (beside the other sources' results only the first few; a song plays on in all that was found)

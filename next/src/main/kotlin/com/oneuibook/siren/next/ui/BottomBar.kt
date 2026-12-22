@@ -246,8 +246,15 @@ fun BottomBar(
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     val keys = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val keysNow = rememberUpdatedState(keys)
+    val hz = androidx.compose.ui.platform.LocalView.current.display?.refreshRate?.takeIf { it >= 30f } ?: 60f
     LaunchedEffect(searchOn) {
-        if (searchOn) { withFrameMillis { }; runCatching { focus.requestFocus() }; kotlinx.coroutines.delay(120); keys?.show() } else keys?.hide()
+        if (searchOn) {
+            withFrameMillis { }; runCatching { focus.requestFocus() }; kotlinx.coroutines.delay(120); keys?.show()
+            // (search speed plan S0: the frames dropped while the keyboard comes up)
+            val frames = com.oneuibook.siren.next.browse.SearchTrace.Frames((1e9 / hz).toLong())
+            while (frames.ms < com.oneuibook.siren.next.browse.SearchTrace.RISE_MS) androidx.compose.runtime.withFrameNanos { frames.frame(it) }
+            com.oneuibook.siren.next.browse.SearchTrace.rose(frames.result())
+        } else keys?.hide()
     }
     val first = places.firstOrNull() ?: NavTabs.HOME
     val labels = slots.map { k -> if (k == "search") ctx.getString(R.string.search) else ctx.getString(NavTabs.label(k, m.source)) }

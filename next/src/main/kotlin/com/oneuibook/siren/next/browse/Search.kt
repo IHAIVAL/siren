@@ -91,11 +91,12 @@ class SearchState(private val prefs: SharedPreferences) {
         prefs.edit().putString(SearchScope.PREF, s.key).apply()
     }
 
-    fun type(q: String) { text = q; committed = null }
+    fun type(q: String) { text = q; committed = null; SearchTrace.typed(q.trim().length) }
     fun submit(q: String = text) {
         text = q.trim()
         if (text.isEmpty()) { committed = null; return }
         committed = text
+        SearchTrace.entered(text.length)
         pushHistory(text)
         run++
     }
@@ -159,6 +160,7 @@ fun SearchPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
         suggestions = instant
         val remote = withContext(Dispatchers.IO) { SearchState.suggest(q) }
         suggestions = (instant + remote).distinct().take(7)
+        if (suggestions.isNotEmpty()) SearchTrace.suggested()
     }
     val typing = q.isNotEmpty() && s.committed != q
     var shownQ by remember { mutableStateOf("") }
@@ -223,7 +225,7 @@ private fun SpotifySearch(m: BrowseModel, a: BrowseActions, q: String, run: Int,
             })
             if (got.code == 429 && got.reason != "budget" && wait > 0) LaunchedEffect(Unit) { delay(wait + 500); again++ }
         }
-        is Loaded.Ok -> SearchResults(m, a, got.value, liked)
+        is Loaded.Ok -> { LaunchedEffect(Unit) { if (!got.value.empty) SearchTrace.shown(Source.SPOTIFY) }; SearchResults(m, a, got.value, liked) }
     }
 }
 

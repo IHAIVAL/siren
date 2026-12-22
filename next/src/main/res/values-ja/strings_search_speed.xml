@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings > debug > search speed (search speed plan S0) -->
+<resources>
+    <string name="speed_title">検索の速さ</string>
+    <string name="speed_value">最近の検索にかかった時間と落ちたフレーム</string>
+    <string name="speed_note">アプリを開いてからの最近の検索にかかった時間です。検索した言葉は残さず、文字数だけを記録します。この画面のスクリーンショットを送ってください。</string>
+    <string name="speed_none">アプリを開いてからまだ検索していません。</string>
+    <string name="speed_search">検索 %1$d · %2$d文字</string>
+    <string name="speed_suggest">最後の文字 → 検索候補</string>
+    <string name="speed_preview">最後の文字 → プレビューの最初の行</string>
+    <string name="speed_enter">Enter → 結果の最初の行</string>
+    <string name="speed_sound">YouTube Music の曲をタップ → 音</string>
+    <string name="speed_sent">送ったリクエスト数</string>
+    <string name="speed_web">ウェブプレーヤーを待った時間</string>
+    <string name="speed_keyboard">キーボードが出るあいだ</string>
+    <string name="speed_dropped">落ちたフレーム / 全体</string>
+    <string name="speed_longest">いちばん長いフレーム</string>
+</resources>

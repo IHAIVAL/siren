@@ -127,6 +127,7 @@ private fun PeekLocal(m: BrowseModel, a: BrowseActions, s: SearchState, q: Strin
     val checks by m.checks.collectAsState()
     val found = remember(st.songs, q) { LocalLibrary.search(st.songs, q.trim()).map(LocalLibrary::item) }
     if (found.isEmpty()) return
+    LaunchedEffect(found) { SearchTrace.previewed(Source.LOCAL) }
     Column {
         if (head) SourceHead(Source.LOCAL)
         found.take(shape.songs).forEachIndexed { i, t -> PeekSong(t, t.id in checks) { s.keep(q); a.playLocal(found.map { it.id }, i) } }
@@ -150,6 +151,7 @@ private fun PeekSpotify(m: BrowseModel, a: BrowseActions, s: SearchState, q: Str
             SpotifyPeek(sub("tracks"), sub("albums"), sub("artists"))
         }
     } ?: return
+    LaunchedEffect(got) { if (got.tracks.isNotEmpty() || got.albums.isNotEmpty() || got.artists.isNotEmpty()) SearchTrace.previewed(Source.SPOTIFY) }
     LaunchedEffect(got) { m.liked.check(got.tracks.take(shape.songs).map { it.id }) }
     val rows = SearchPeek.order(q, got.tracks, got.albums, got.artists, shape) { it.title }
     if (rows.isEmpty()) return
@@ -179,6 +181,7 @@ private fun PeekYtm(s: SearchState, q: String, shape: SearchPeek.Shape) {
         SearchPeek.ytm.get(t) ?: withContext(Dispatchers.IO) { catalog.search(t) }.also { SearchPeek.ytm.put(t, it) }
     } ?: return
     val songs = ytmRows(got).take(shape.songs)
+    LaunchedEffect(got) { if (songs.isNotEmpty()) SearchTrace.previewed(Source.YTM) }
     if (songs.isEmpty()) return
     Column {
         songs.forEach { y ->

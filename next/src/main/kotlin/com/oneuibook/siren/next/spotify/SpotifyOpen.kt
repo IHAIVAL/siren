@@ -135,20 +135,31 @@ object SpotifyOpen : WebCatalog {
     override fun askSoon(path: String, ms: Long): JSONObject? {
         if (!handles(path) || Looper.myLooper() == Looper.getMainLooper()) return null
         val plan = SpotifyOpenMap.plan(path) ?: return null
-        val until = System.currentTimeMillis() + ms
+        val from = System.currentTimeMillis()
+        val up = awaitUp(plan, from + ms)
+        // (search speed plan S0: what a typed term waited for the page, and whether it was asked)
+        if (path.startsWith(SpotifyBrowse.TERM_SEARCH)) {
+            com.oneuibook.siren.next.browse.SearchTrace.waitedForWeb(System.currentTimeMillis() - from)
+            if (up) com.oneuibook.siren.next.browse.SearchTrace.sent(com.oneuibook.siren.next.state.Source.SPOTIFY)
+        }
+        return if (up) get(path, true) else null
+    }
+
+    /** Waits until [until] for the page to be up and to know [plan]'s queries; false: it is not, or it failed. */
+    private fun awaitUp(plan: SpotifyOpenMap.Plan, until: Long): Boolean {
         lastUse = System.currentTimeMillis()
         if (!ready || web == null) {
             warm()
             while (!(ready && web != null)) {
-                if (broken != null || System.currentTimeMillis() >= until || System.currentTimeMillis() < failedUntil) return null
+                if (broken != null || System.currentTimeMillis() >= until || System.currentTimeMillis() < failedUntil) return false
                 Thread.sleep(150)
             }
         }
         while (plan.queries.any { hashFor(it.op) == null }) {
-            if (!waitingForHash(plan) || System.currentTimeMillis() >= until) return null
+            if (!waitingForHash(plan) || System.currentTimeMillis() >= until) return false
             Thread.sleep(150)
         }
-        return get(path, true)
+        return true
     }
 
     /**

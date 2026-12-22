@@ -88,7 +88,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
         "navbar" -> R.string.nav_bar; "content", "look_home" -> R.string.set_content; "playback" -> R.string.set_playback
         "look_player" -> R.string.set_player_screen; "look_cover" -> R.string.set_look_cover
         "sound" -> R.string.sound_title; "sound_dsp" -> R.string.bpa_dsp_section
-        "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "news" -> R.string.news_title; "decor" -> R.string.tour_decor_title; "feedback" -> R.string.feedback_title; "pregen_gaps" -> R.string.pregen_gaps; "pregen_made" -> R.string.pregen_made; "art_change" -> R.string.art_change; "link" -> R.string.link_title; "widget" -> R.string.set_widget; "net" -> R.string.net_title; else -> if (page.startsWith(EDIT)) R.string.net_edit_title else R.string.tab_settings
+        "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "news" -> R.string.news_title; "decor" -> R.string.tour_decor_title; "feedback" -> R.string.feedback_title; "pregen_gaps" -> R.string.pregen_gaps; "pregen_made" -> R.string.pregen_made; "art_change" -> R.string.art_change; "link" -> R.string.link_title; "widget" -> R.string.set_widget; "net" -> R.string.net_title; "search_speed" -> R.string.speed_title; else -> if (page.startsWith(EDIT)) R.string.net_edit_title else R.string.tab_settings
     })
     // (3.7.0 S4: 플레이어 화면's preview, held still over the list or at its left; none while the player itself is beside)
     val preview = page == "look_player" && ctx.applicationContext is com.oneuibook.siren.next.SirenApp && LocalPreviewHost.current?.beside != true
@@ -120,6 +120,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
                     "scrobble" -> ScrobbleSettings(m)
                     "about" -> About(m)
                     "selftest" -> SelfTestSettings(m)
+                    "search_speed" -> SearchSpeedPage()
                     "guide" -> SetupGuidePage(m, a)
                     "tour" -> TourPage(m, a)
                     "news" -> TourPage(m, a, News.DECK)
@@ -188,6 +189,8 @@ private fun Main(m: BrowseModel) {
     Group(stringResource(R.string.debug_group)) {
         val ctx = LocalContext.current
         GroupRow(stringResource(R.string.selftest_title), BIcon.CHECK, com.oneuibook.siren.next.selftest.SelfTest.summaryLine(ctx), { go("selftest") })
+        // (search speed plan S0: the last searches' times, for a screenshot)
+        GroupRow(stringResource(R.string.speed_title), BIcon.SEARCH, stringResource(R.string.speed_value), { go("search_speed") })
         // (user 12-22 "테스트 앱에 휴면모드 넣어": on as it comes; off to try what runs off screen, e.g. Siren 링크)
         if (BuildConfig.TEST_APP) {
             var rest by remember { mutableStateOf(com.oneuibook.siren.next.rest.Dormant.on(ctx)) }
