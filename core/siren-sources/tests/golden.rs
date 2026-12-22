@@ -2,7 +2,7 @@
 
 use siren_golden::{Map, Value, check, json, text, without_empty};
 use siren_sources::spotify::{api, web};
-use siren_sources::ytm::{self, Item, Kind, catalog, feed, parse, radio};
+use siren_sources::ytm::{self, Item, Kind, catalog, feed, parse, radio, stream};
 use siren_text::json as read;
 
 /// A whole answer, kept as a file: a path from the repository's root.
@@ -114,6 +114,27 @@ fn ytm_addresses() {
         json!(catalog::needs_account(&text(c, "id")))
     });
     check("sources/ytm-video-id", |c| json!(ytm::is_video_id(&text(c, "id"))));
+    check("sources/media-url-allowed", |c| {
+        json!(stream::is_media_url(&text(c, "url")))
+    });
+}
+
+#[test]
+fn ytm_stream_pick() {
+    let audio = |a: &stream::Audio| {
+        without_empty(json!({
+            "videoId": a.video_id, "url": a.url, "itag": a.itag, "mime": a.mime, "kbps": a.kbps, "bytes": a.bytes, "khz": a.khz.to_string().parse::<f64>().unwrap(),
+            "durationMs": a.duration_ms, "client": a.client, "ua": a.ua, "expiresAtMs": a.expires_at_ms,
+        }))
+    };
+    check("sources/ytm-stream-pick", |c| {
+        let player = read::object(&c["player"].to_string()).unwrap();
+        let client = &stream::CLIENTS[c["client"].as_u64().unwrap_or(0) as usize];
+        all(
+            &stream::pick(&player, &text(c, "videoId"), client, c["now"].as_i64().unwrap()),
+            audio,
+        )
+    });
 }
 
 // ---- Spotify

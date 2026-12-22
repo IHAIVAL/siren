@@ -1,0 +1,575 @@
+//! YouTube Music's direct stream (user 12-12 "직접받기"): the player answer read, the audio picked, the limits kept (as the
+//! app's YtmStreamTest had it).
+
+use siren_net::{Answer, Http, NetError, Request};
+use siren_sources::ytm::range::{Fault, Runner};
+use siren_sources::ytm::stream::{
+    AUTH_BOUNDARY, Audio, CHUNK, CLIENTS, EXPIRY_MARGIN_MS, Host, Premium, Streams, VISITOR, VISITOR_MS, fetch,
+    is_media_url, pick,
+};
+use siren_text::json::{self, Object, Value};
+use std::sync::atomic::{AtomicI64, Ordering::Relaxed};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+const VID: &str = "abcdefghijk";
+const OTHER: &str = "abcdefghijz";
+const THIRD: &str = "abcdefghijy";
+
+/// A format, with [more] put in place of or beside its own names.
+fn format(itag: i32, mime: &str, kbps: i32, more: Object) -> Value {
+    let url = format!("https://rr1---sn-test.googlevideo.com/videoplayback?id=x&itag={itag}");
+    let o = Object::new()
+        .put("itag", itag)
+        .put("mimeType", mime)
+        .put("bitrate", kbps * 1000)
+        .put("averageBitrate", kbps * 1000)
+        .put("contentLength", "3449447")
+        .put("approxDurationMs", "213000")
+        .put("audioSampleRate", "44100")
+        .put("url", url);
+    let (own, more) = (Value::from(o), Value::from(more));
+    let left = own.entries().iter().filter(|(k, _)| !more.has(k));
+    Value::Object(left.chain(more.entries()).cloned().collect())
+}
+
+fn aac(itag: i32, kbps: i32, more: Object) -> Value {
+    format(itag, r#"audio/mp4; codecs="mp4a.40.2""#, kbps, more)
+}
+
+fn answer(status: &str, formats: Vec<Value>) -> Object {
+    let reason = if status == "OK" { "" } else { "Sign in" };
+    Object::new()
+        .put(
+            "playabilityStatus",
+            Object::new().put("status", status).put("reason", reason),
+        )
+        .put("videoDetails", Object::new().put("lengthSeconds", "213"))
+        .put(
+            "streamingData",
+            Object::new()
+                .put("expiresInSeconds", "21540")
+                .put("adaptiveFormats", Value::Array(formats)),
+        )
+}
+
+fn full() -> Vec<Value> {
+    vec![
+        format(137, r#"video/mp4; codecs="avc1.640028""#, 4000, Object::new()),
+        format(139, r#"audio/mp4; codecs="mp4a.40.5""#, 50, Object::new()),
+        aac(140, 130, Object::new()),
+        format(249, r#"audio/webm; codecs="opus""#, 49, Object::new()),
+        format(251, r#"audio/webm; codecs="opus""#, 136, Object::new()),
+    ]
+}
+
+#[derive(Clone)]
+struct Call {
+    headers: Vec<(String, String)>,
+    body: Value,
+}
+
+impl Call {
+    fn header(&self, name: &str) -> Option<&str> {
+        let h = self.headers.iter().find(|(k, _)| k.eq_ignore_ascii_case(name));
+        h.map(|(_, v)| &**v)
+    }
+
+    fn client(&self) -> &Value {
+        self.body.child("context").unwrap().child("client").unwrap()
+    }
+
+    fn version(&self) -> String {
+        self.client().text("clientVersion")
+    }
+}
+
+type Play = Box<dyn Fn(&Call) -> (u16, String) + Send + Sync>;
+/// Which media fetches are refused: by the User-Agent and the first byte.
+type Refuse = Box<dyn Fn(&str, i64) -> Option<Fault> + Send + Sync>;
+
+/// Player requests in [calls]; visitor id requests apart in [visits], answered with "VD1", "VD2", …; media fetches in
+/// [fetched] (User-Agent, from, to).
+struct Fake {
+    play: Mutex<Play>,
+    refuse: Mutex<Refuse>,
+    calls: Mutex<Vec<Call>>,
+    visits: Mutex<Vec<Call>>,
+    fetched: Mutex<Vec<(String, i64, i64)>>,
+    started: Mutex<Vec<String>>,
+    now: AtomicI64,
+}
+
+struct Shared(Arc<Fake>);
+
+impl Http for Shared {
+    fn send(&self, r: &Request) -> Result<Answer, NetError> {
+        let answer = |code, body: Vec<u8>| Answer {
+            code,
+            headers: Vec::new(),
+            body,
+        };
+        let header = |(k, v): &(&str, &str)| (k.to_string(), v.to_string());
+        let mut call = Call {
+            headers: r.headers.iter().map(header).collect(),
+            body: Value::Null,
+        };
+        for name in ["Cookie", "Authorization", "X-Goog-AuthUser"] {
+            assert_eq!(call.header(name), None, "signed out");
+        }
+        assert!(!r.follow);
+        if r.method == "GET" {
+            let (url, range) = r.url.rsplit_once("&range=").unwrap();
+            assert!(is_media_url(url) && r.hosts == Some(&[".googlevideo.com"]));
+            let (from, to) = range.split_once('-').unwrap();
+            let (from, to): (i64, i64) = (from.parse().unwrap(), to.parse().unwrap());
+            let agent = call.header("User-Agent").unwrap().to_string();
+            self.0.fetched.lock().unwrap().push((agent.clone(), from, to));
+            return match (self.0.refuse.lock().unwrap())(&agent, from) {
+                None => Ok(answer(200, vec![0; (to - from + 1) as usize])),
+                Some(Fault::Refused(code)) => Ok(answer(code, Vec::new())),
+                Some(f) => Err(NetError::Failed(f.to_string())),
+            };
+        }
+        assert_eq!(r.hosts, Some(&["www.youtube.com"][..]));
+        call.body = json::object(std::str::from_utf8(r.body.as_ref().unwrap()).unwrap()).unwrap();
+        if r.url == VISITOR {
+            let mut visits = self.0.visits.lock().unwrap();
+            visits.push(call);
+            let id = Object::new().put("visitorData", format!("VD{}", visits.len()));
+            let body = Value::from(Object::new().put("responseContext", id)).written();
+            return Ok(answer(200, body.into_bytes()));
+        }
+        let (code, body) = (self.0.play.lock().unwrap())(&call);
+        self.0.calls.lock().unwrap().push(call);
+        Ok(answer(code, body.into_bytes()))
+    }
+}
+
+impl Host for Shared {
+    fn premium(&self, _: &str, _: &[String], _: Option<&str>) -> Option<Premium> {
+        None
+    }
+
+    fn started(&self, line: &str) {
+        self.0.started.lock().unwrap().push(line.into());
+    }
+}
+
+/// A made-up YouTube and the streams that ask it. [beside]: the first range is fetched with the check (off in most: they
+/// count the check's fetches).
+fn made(beside: bool, play: impl Fn(&Call) -> (u16, String) + Send + Sync + 'static) -> (Arc<Fake>, Arc<Streams>) {
+    let f = Arc::new(Fake {
+        play: Mutex::new(Box::new(play)),
+        refuse: Mutex::new(Box::new(|_, _| None)),
+        calls: Mutex::default(),
+        visits: Mutex::default(),
+        fetched: Mutex::default(),
+        started: Mutex::default(),
+        now: AtomicI64::new(1_000_000),
+    });
+    let clock = f.clone();
+    let s = Streams::new(
+        Arc::new(Shared(f.clone())),
+        Arc::new(Shared(f.clone())),
+        Arc::new(move || clock.now.load(Relaxed)),
+        beside.then(at_once),
+    );
+    (f, Arc::new(s))
+}
+
+fn at_once() -> Runner {
+    Arc::new(|job| job())
+}
+
+fn ok(formats: Vec<Value>) -> (u16, String) {
+    (200, Value::from(answer("OK", formats)).written())
+}
+
+fn says(status: &str) -> (u16, String) {
+    (200, Value::from(answer(status, Vec::new())).written())
+}
+
+impl Fake {
+    fn calls(&self) -> Vec<Call> {
+        self.calls.lock().unwrap().clone()
+    }
+
+    fn visits(&self) -> usize {
+        self.visits.lock().unwrap().len()
+    }
+
+    fn fetched(&self) -> Vec<(String, i64, i64)> {
+        std::mem::take(&mut *self.fetched.lock().unwrap())
+    }
+
+    fn refuse(&self, f: impl Fn(&str, i64) -> Option<Fault> + Send + Sync + 'static) {
+        *self.refuse.lock().unwrap() = Box::new(f);
+    }
+
+    fn play(&self, f: impl Fn(&Call) -> (u16, String) + Send + Sync + 'static) {
+        *self.play.lock().unwrap() = Box::new(f);
+    }
+
+    fn later(&self, ms: i64) {
+        self.now.fetch_add(ms, Relaxed);
+    }
+}
+
+const PAST: (i64, i64) = (AUTH_BOUNDARY, AUTH_BOUNDARY + CHUNK - 1);
+
+/// 2.8.5, user 12-13 "걍 유튜브 뮤직 컨텐츠를 누르고 재생까지 오래걸림": the song's first range is fetched beside the check of
+/// the range past the first megabyte, and both are handed to the player with the address, once: the player's first read
+/// waits for no fetch of its own, and the checked range is not fetched twice.
+#[test]
+fn the_first_range_comes_with_the_address_and_the_checked_one_is_kept() {
+    let (f, s) = made(true, |_| ok(full()));
+    let a = s.resolve(VID, false, 0).unwrap();
+    let asked = f.fetched();
+    assert_eq!(asked, [(a.ua.clone(), 0, CHUNK - 1), (a.ua.clone(), PAST.0, PAST.1)]);
+    let head = s.head(&a.url);
+    assert_eq!(head.iter().map(|(at, _)| *at).collect::<Vec<_>>(), [0, AUTH_BOUNDARY]);
+    let size = |s: &siren_sources::ytm::range::Slot| s.wait(Duration::ZERO).unwrap().len() as i64;
+    assert!(head.iter().all(|(_, slot)| size(slot) == CHUNK));
+    assert!(s.head(&a.url).is_empty(), "handed over once");
+    // (the player reads the start and past the megabyte from what came with the address)
+    s.forget(VID);
+    let r = s.open(VID, Arc::new(|_| ())).unwrap();
+    f.fetched();
+    assert_eq!(r.read(0, 100).unwrap().len(), 100);
+    assert_eq!(r.read(AUTH_BOUNDARY + 5, 100).unwrap().len(), 100);
+    assert!(f.fetched().is_empty(), "no fetch of its own for those");
+    // (how long it took is kept for the self test, without the address)
+    let line = f.started.lock().unwrap().last().unwrap().clone();
+    assert!(line.contains(&format!("video {VID}: address from ")) && line.contains("range past 1 MB came"));
+    assert!(!line.contains("googlevideo"));
+    // (a client refused past the megabyte hands nothing over; the next client's ranges are)
+    f.refuse(|ua, from| (ua == CLIENTS[0].ua && from >= AUTH_BOUNDARY).then_some(Fault::Refused(403)));
+    let b = s.resolve(OTHER, false, 0).unwrap();
+    assert_eq!(b.client, CLIENTS[1].label());
+    assert_eq!(s.head(&b.url).len(), 2);
+}
+
+#[test]
+fn a_first_range_that_failed_is_fetched_by_the_player_as_any_other() {
+    let (f, s) = made(true, |_| ok(full()));
+    // (the first range's fetch fails once, the check's comes)
+    let failed = Mutex::new(false);
+    f.refuse(move |_, from| {
+        let first = from == 0 && !std::mem::replace(&mut *failed.lock().unwrap(), true);
+        first.then(|| Fault::Network("network".into()))
+    });
+    let r = s.open(VID, at_once()).unwrap();
+    assert_eq!(r.read(0, 64).unwrap().len(), 64);
+    assert_eq!(f.fetched().iter().filter(|(_, from, _)| *from == 0).count(), 2);
+}
+
+#[test]
+fn aac_first_then_opus_then_he_aac() {
+    let a = pick(&answer("OK", full()).into(), VID, &CLIENTS[0], 1_000_000);
+    assert_eq!(a.iter().map(|a| a.itag).collect::<Vec<_>>(), [140, 251, 249, 139]);
+    let best = &a[0];
+    assert_eq!(best.codec(), "AAC");
+    assert_eq!(best.kbps, 130);
+    assert_eq!(best.duration_ms, 213_000);
+    assert_eq!(best.khz, 44.1);
+    assert_eq!(best.expires_at_ms, 1_000_000 + 21_540_000);
+    assert_eq!(best.ua, CLIENTS[0].ua);
+}
+
+#[test]
+fn formats_that_cannot_be_played_as_they_are_are_passed_over() {
+    let o = Object::new;
+    let bad = vec![
+        aac(140, 130, o().put("url", "").put("signatureCipher", "s=x&url=y")),
+        aac(141, 256, o().put("drmFamilies", Value::Array(vec!["WIDEVINE".into()]))),
+        aac(142, 200, o().put("isDrc", true)),
+        aac(143, 190, o().put("audioTrack", o().put("audioIsDefault", false))),
+        aac(
+            144,
+            180,
+            o().put("url", "http://rr1---sn-test.googlevideo.com/videoplayback"),
+        ),
+        aac(145, 170, o().put("url", "https://evil.example/videoplayback")),
+        aac(146, 160, o().put("contentLength", "")),
+        format(251, r#"audio/webm; codecs="opus""#, 136, o()),
+    ];
+    let a = pick(&answer("OK", bad).into(), VID, &CLIENTS[0], 0);
+    assert_eq!(a.iter().map(|a| a.itag).collect::<Vec<_>>(), [251]);
+}
+
+#[test]
+fn signed_out_and_as_the_native_client() {
+    // (no cookie, no token, no account index: the made-up web says so of every request)
+    let (f, s) = made(false, |_| ok(full()));
+    assert!(s.resolve(VID, false, 0).is_some());
+    let [c] = &f.calls()[..] else { panic!() };
+    assert_eq!(c.header("User-Agent"), Some(CLIENTS[0].ua));
+    assert_eq!(c.client().text("clientName"), "ANDROID_VR");
+    assert_eq!(c.client().int("androidSdkVersion", 0), 32);
+    assert_eq!(c.body.text("videoId"), VID);
+}
+
+#[test]
+fn an_anonymous_visitor_id_goes_with_the_player_request() {
+    // (b92: without it YouTube asked the user's phone to sign in; user approved sending it, card 12-12 23:39 KST)
+    let (f, s) = made(false, |_| ok(full()));
+    s.resolve(VID, false, 0);
+    assert_eq!(f.visits(), 1);
+    let [c] = &f.calls()[..] else { panic!() };
+    assert_eq!(c.client().text("visitorData"), "VD1");
+    assert_eq!(c.header("X-Goog-Visitor-Id"), Some("VD1"));
+    assert_eq!(c.header("X-YouTube-Client-Name"), Some("28"));
+    // (kept: the next song asks with the same one)
+    s.resolve(OTHER, false, 0);
+    assert_eq!(f.visits(), 1);
+    f.later(VISITOR_MS);
+    s.resolve(THIRD, false, 0);
+    assert_eq!(f.visits(), 2, "a new one after it ages");
+}
+
+#[test]
+fn asked_to_sign_in_a_new_visitor_id_is_tried_once() {
+    let (f, s) = made(false, |c| match &*c.client().text("visitorData") {
+        "VD1" => says("LOGIN_REQUIRED"),
+        _ => ok(full()),
+    });
+    let a = s.resolve(VID, false, 0).unwrap();
+    assert_eq!(a.client, CLIENTS[0].label());
+    assert_eq!((f.visits(), f.calls().len()), (2, 2));
+}
+
+/// 3.0.1 (user 12-17 "유튜브 자막을 못가져오던데"): the player answer beside its audio (the caption tracks), asked as a song's
+/// audio is: signed out, the visitor id, a new one once when asked to sign in, the next client after that.
+#[test]
+fn the_player_answer_beside_its_audio() {
+    let first = "1.65.10";
+    let (f, s) = made(false, move |c| {
+        if c.client().text("visitorData") == "VD1" || c.version() == first {
+            return says("LOGIN_REQUIRED");
+        }
+        (
+            200,
+            Value::from(answer("OK", full()).put("captions", Object::new().put("ko", 1))).written(),
+        )
+    });
+    let p = s.details(VID).unwrap();
+    assert!(!p.has("streamingData"), "no address is handed on");
+    assert_eq!(p.child("videoDetails").unwrap().text("lengthSeconds"), "213");
+    assert_eq!(p.child("captions").unwrap().int("ko", 0), 1);
+    // the first client twice (a new visitor id once), then the second
+    assert_eq!(f.visits(), 2);
+    let versions: Vec<String> = f.calls().iter().map(Call::version).collect();
+    assert_eq!(versions, [first, first, "1.43.32"]);
+    assert!(f.calls().iter().all(|c| c.header("X-Goog-Visitor-Id").is_some()));
+    let said = "ANDROID_VR 1.65.10: LOGIN_REQUIRED; ANDROID_VR 1.43.32: OK";
+    assert_eq!(s.last().details.unwrap(), said);
+    // no client says OK, a broken answer, not a video id: nothing
+    f.play(|c| {
+        if c.header("User-Agent") == Some(CLIENTS[2].ua) {
+            (500, String::new())
+        } else {
+            says("LOGIN_REQUIRED")
+        }
+    });
+    assert_eq!(s.details(VID), None);
+    assert!(s.last().details.unwrap().ends_with("IOS 20.10.4: HTTP 500"));
+    let before = (f.calls().len(), f.visits());
+    assert_eq!(s.details("../player"), None);
+    assert_eq!((f.calls().len(), f.visits()), before, "never asked");
+}
+
+#[test]
+fn the_ios_client_is_the_last_one_asked_and_why_nothing_played_is_kept() {
+    let (f, s) = made(false, |c| match &*c.client().text("clientName") {
+        "IOS" => ok(full()),
+        _ => says("LOGIN_REQUIRED"),
+    });
+    let a = s.resolve(VID, false, 0).unwrap();
+    assert_eq!((&*a.client, &*a.ua), ("IOS 20.10.4", CLIENTS[2].ua));
+    assert_eq!(s.last().miss, None);
+    f.play(|_| says("LOGIN_REQUIRED"));
+    assert_eq!(s.resolve(OTHER, false, 0), None);
+    let miss = s.last().miss.unwrap();
+    assert!(miss.starts_with("video abcdefghijz, visitor id sent"), "{miss}");
+    assert_eq!(miss.lines().count(), 1 + CLIENTS.len());
+    assert!(miss.contains("LOGIN_REQUIRED") && !miss.contains("googlevideo"));
+}
+
+#[test]
+fn the_next_client_is_asked_when_the_first_gives_nothing() {
+    let (f, s) = made(false, |c| match &*c.version() {
+        "1.65.10" => says("UNPLAYABLE"),
+        _ => ok(full()),
+    });
+    let a = s.resolve(VID, false, 0).unwrap();
+    assert_eq!((a.client, &*a.ua), (CLIENTS[1].label(), CLIENTS[1].ua));
+    assert_eq!(f.calls().len(), 2);
+}
+
+#[test]
+fn the_address_is_remembered_until_close_to_its_expiry() {
+    let (f, s) = made(false, |_| ok(full()));
+    let a = s.resolve(VID, false, 0);
+    assert_eq!(s.resolve(VID, false, 0), a);
+    assert_eq!(s.known(VID), a);
+    assert_eq!(f.calls().len(), 1);
+    f.now.store(a.unwrap().expires_at_ms - EXPIRY_MARGIN_MS + 1, Relaxed);
+    s.resolve(VID, false, 0);
+    assert_eq!(f.calls().len(), 2, "asked again near the expiry");
+    f.later(1_000);
+    s.resolve(VID, true, 0);
+    assert_eq!(f.calls().len(), 3, "asked again when refused");
+}
+
+#[test]
+fn a_new_address_mid_song_is_for_the_same_format() {
+    // (the song reads Opus 251; a fresh answer would pick AAC 140 first: the same itag is kept, the bytes line up)
+    let (_, s) = made(false, |_| ok(full()));
+    let a = s.resolve(VID, true, 251).unwrap();
+    assert_eq!((a.itag, &*a.codec()), (251, "Opus"));
+    // (not offered any more: the best one, the stream then checks the length)
+    s.forget(VID);
+    assert_eq!(s.resolve(VID, true, 999).unwrap().itag, 140);
+}
+
+#[test]
+fn nothing_playable_is_none() {
+    let (f, s) = made(false, |_| says("UNPLAYABLE"));
+    assert_eq!(s.resolve(VID, false, 0), None);
+    f.play(|_| (403, String::new()));
+    assert_eq!(s.resolve(VID, false, 0), None);
+    assert_eq!(s.resolve("../player", false, 0), None, "not a video id: never asked");
+}
+
+#[test]
+fn answer_lines_carry_no_address() {
+    let (_, s) = made(false, |_| ok(full()));
+    let line = s.ask(VID, &CLIENTS[0], None).line();
+    let said = "ANDROID_VR 1.65.10: HTTP 200 OK, 4 audio formats (best itag 140 AAC 130kbps 44.1kHz";
+    assert!(line.starts_with(said), "{line}");
+    assert!(!line.contains("googlevideo"));
+}
+
+#[test]
+fn the_probe_fetches_the_first_range_and_one_past_the_first_megabyte_and_reports_no_address() {
+    let (f, s) = made(false, |_| ok(full()));
+    let p = s.probe(VID);
+    assert_eq!(p.status, "PASS");
+    let asked = f.fetched();
+    assert_eq!(asked[0], (CLIENTS[0].ua.into(), 0, 65_535));
+    assert_eq!(asked[1], (CLIENTS[0].ua.into(), PAST.0, PAST.1));
+    assert_eq!(
+        asked.len(),
+        2 * CLIENTS.len(),
+        "each client's best format, two ranges each"
+    );
+    assert!(!p.summary.contains("googlevideo") && !p.detail.contains("googlevideo"));
+    assert!(p.detail.contains("first range: 65536 bytes"), "{}", p.detail);
+    assert!(p.detail.contains("past 1 MB: OK"), "{}", p.detail);
+    f.refuse(|_, _| Some(Fault::Refused(403)));
+    let p = s.probe(VID);
+    assert_eq!(p.status, "FAIL");
+    assert!(p.detail.contains("first range: HTTP 403"), "{}", p.detail);
+    // (b97: the first megabyte comes, nothing after it: the minute-long song)
+    f.refuse(|_, from| (from >= AUTH_BOUNDARY).then_some(Fault::Refused(403)));
+    let p = s.probe(VID);
+    assert_eq!(p.status, "FAIL");
+    assert!(p.summary.starts_with("only the first megabyte comes"), "{}", p.summary);
+    assert!(p.detail.contains("past 1 MB: HTTP 403"), "{}", p.detail);
+    f.fetched();
+    f.play(|_| says("LOGIN_REQUIRED"));
+    assert_eq!(s.probe(VID).status, "FAIL");
+    assert!(f.fetched().is_empty());
+}
+
+#[test]
+fn an_address_whose_bytes_stop_at_the_first_megabyte_is_passed_over_for_the_next_client() {
+    // (b97 "1분 넘어가면 끊기는": the first client's bytes stop at 1 MB, the second's go on)
+    let (f, s) = made(false, |_| ok(full()));
+    f.refuse(|ua, from| (ua == CLIENTS[0].ua && from >= AUTH_BOUNDARY).then_some(Fault::Refused(403)));
+    assert_eq!(s.resolve(VID, false, 0).unwrap().client, CLIENTS[1].label());
+    assert_eq!(f.fetched()[0], (CLIENTS[0].ua.into(), PAST.0, PAST.1));
+    // (asked again for the same song: the refused client is not asked at all)
+    f.later(1_000);
+    let before = f.calls().len();
+    assert_eq!(s.resolve(VID, true, 0).unwrap().client, CLIENTS[1].label());
+    assert!(f.calls()[before..].iter().all(|c| c.version() != "1.65.10"));
+    // (another song: the refused client is asked last for a while)
+    let before = f.calls().len();
+    s.resolve(OTHER, false, 0);
+    assert_eq!(f.calls()[before].version(), "1.43.32");
+    // (every client capped: nothing to play, and why is kept)
+    f.refuse(|_, from| (from >= AUTH_BOUNDARY).then_some(Fault::Refused(403)));
+    assert_eq!(s.resolve(THIRD, false, 0), None);
+    let miss = s.last().miss.unwrap();
+    assert!(
+        miss.contains("bytes past the first megabyte refused (HTTP 403 at 1024 KB)"),
+        "{miss}"
+    );
+    assert!(!miss.contains("googlevideo"));
+}
+
+#[test]
+fn a_short_file_is_checked_from_its_start_and_a_network_failure_tells_nothing() {
+    let (f, s) = made(false, |_| {
+        ok(vec![aac(140, 130, Object::new().put("contentLength", "300000"))])
+    });
+    assert!(s.resolve(VID, false, 0).is_some());
+    assert_eq!(f.fetched()[0], (CLIENTS[0].ua.into(), 0, 299_999));
+    f.refuse(|_, _| Some(Fault::Network("network".into())));
+    assert!(
+        s.resolve(OTHER, false, 0).is_some(),
+        "a check the network failed is no refusal: the address is tried"
+    );
+}
+
+#[test]
+fn a_stream_that_breaks_while_playing_is_kept_and_its_client_passed_over() {
+    let (f, s) = made(false, |_| ok(full()));
+    let a = s.resolve(VID, false, 0).unwrap();
+    assert_eq!(a.client, CLIENTS[0].label());
+    f.later(62_000);
+    s.note_break(&a, 1_048_576, &Fault::Refused(403), true);
+    let line = s.last().broke.unwrap();
+    let said = "video abcdefghijk, ANDROID_VR 1.65.10, itag 140: HTTP 403 at 1024 KB of 3368 KB (30%), 62s after";
+    assert!(line.starts_with(said), "{line}");
+    assert!(
+        line.ends_with("address asked again: yes") && !line.contains("googlevideo"),
+        "{line}"
+    );
+    assert_eq!(s.known(VID), None, "forgotten: the reopen asks again");
+    assert_eq!(s.resolve(VID, false, 0).unwrap().client, CLIENTS[1].label());
+    // (a network that went away says nothing about the client)
+    let b = s.resolve(OTHER, false, 0).unwrap();
+    s.note_break(&b, 0, &Fault::TimedOut, false);
+    assert!(s.last().broke.unwrap().contains("timed out at 0 KB"));
+}
+
+#[test]
+fn only_youtube_media_hosts_over_https_and_never_with_a_cookie() {
+    assert!(is_media_url("https://rr3---sn-ab12.googlevideo.com/videoplayback?x=1"));
+    for url in [
+        "http://rr3---sn-ab12.googlevideo.com/videoplayback",
+        "https://googlevideo.com.evil.example/videoplayback",
+        "https://evil.example/?u=.googlevideo.com",
+    ] {
+        assert!(!is_media_url(url));
+        let a = Audio {
+            url: url.into(),
+            ..Audio::default()
+        };
+        assert!(matches!(fetch(&siren_net::Net, &a, 0, 9), Err(Fault::Network(_))));
+    }
+    // (the signed-in player's address: its own headers go, a cookie or a sign-in never; the made-up web says so)
+    let (f, _) = made(false, |_| ok(full()));
+    let headers = ["Cookie", "authorization", "Origin", "User-Agent"].map(|k| (k.to_string(), "x".to_string()));
+    let a = Audio {
+        url: "https://r1.googlevideo.com/v?x".into(),
+        ua: "UA".into(),
+        headers: headers.into(),
+        ..Audio::default()
+    };
+    assert_eq!(fetch(&Shared(f.clone()), &a, 0, 9).unwrap().len(), 10);
+    assert_eq!(f.fetched(), [("UA".into(), 0, 9)]);
+}

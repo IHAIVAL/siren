@@ -14,14 +14,12 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
+import com.oneuibook.siren.next.core.CoreNet
+import com.oneuibook.siren.next.core.ffi.NetAnswer
 import com.oneuibook.siren.next.R
-import com.oneuibook.siren.next.spotify.Http
-import com.oneuibook.siren.next.spotify.HttpResponse
-import com.oneuibook.siren.next.spotify.UrlHttp
 import com.oneuibook.siren.next.ytm.YtmHandoff
 import com.oneuibook.siren.next.ytm.YtmItem
 import com.oneuibook.siren.next.ytm.YtmKind
-import com.oneuibook.siren.next.ytm.YtmRange
 import com.oneuibook.siren.next.ytm.YtmSearch
 import com.oneuibook.siren.next.ytm.YtmStream
 import org.json.JSONArray
@@ -49,31 +47,32 @@ import java.util.concurrent.TimeUnit
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w411dp-h891dp-mdpi")
 class YtmTapTest {
-    private val headRunner = YtmStream.headRunner
     /** YouTube answers for a video once its latch is open; [blocked] ones have no playable stream. */
     private val gates = HashMap<String, CountDownLatch>()
     private val blocked = HashSet<String>()
 
     @Before fun setUp() {
-        YtmStream.forget(); YtmStream.useItx = false; YtmStream.headRunner = null
-        YtmStream.fetch = { _, _, from, to -> ByteArray((to - from + 1).toInt()) }
-        YtmStream.http = Http { _, url, _, body ->
-            if (url == YtmStream.VISITOR_URL) return@Http HttpResponse(200, """{"responseContext":{"visitorData":"VD"}}""")
-            val id = JSONObject(body ?: "{}").optString("videoId")
+        YtmStream.startOver(CoreNet.madeUp { r ->
+            fun json(s: String) = NetAnswer(200, emptyList(), s.toByteArray())
+            if (r.method == "GET") {
+                val (from, to) = r.url.substringAfter("&range=").split('-').map { it.toLong() }
+                return@madeUp NetAnswer(200, emptyList(), ByteArray((to - from + 1).toInt()))
+            }
+            if (r.url.contains("/visitor_id")) return@madeUp json("""{"responseContext":{"visitorData":"VD"}}""")
+            val id = JSONObject(r.body?.decodeToString() ?: "{}").optString("videoId")
             gates[id]?.await(20, TimeUnit.SECONDS)
             val ok = id !in blocked
-            HttpResponse(200, JSONObject().put("playabilityStatus", JSONObject().put("status", if (ok) "OK" else "UNPLAYABLE").put("reason", ""))
+            json(JSONObject().put("playabilityStatus", JSONObject().put("status", if (ok) "OK" else "UNPLAYABLE").put("reason", ""))
                 .put("videoDetails", JSONObject().put("lengthSeconds", "213"))
                 .put("streamingData", JSONObject().put("expiresInSeconds", "21540").put("adaptiveFormats", JSONArray().apply {
                     if (ok) put(JSONObject().put("itag", 140).put("mimeType", "audio/mp4; codecs=\"mp4a.40.2\"").put("bitrate", 130_000)
                         .put("contentLength", "3000000").put("approxDurationMs", "213000").put("url", "https://r1.googlevideo.com/videoplayback?id=$id"))
                 })).toString())
-        }
+        }, beside = false, premium = false)
     }
 
     @After fun tearDown() {
-        YtmStream.forget(); YtmStream.http = UrlHttp; YtmStream.fetch = YtmRange::httpsFetch
-        YtmStream.useItx = true; YtmStream.headRunner = headRunner
+        YtmStream.startOver()
     }
 
     private fun root(v: View): RootForTest? {

@@ -30,7 +30,7 @@ import java.io.File
  * 없다니까?", "bitchord 구현법을 참고해 걍 안되는건 전부"): the account the user signed in with ([YtmAuth], their own
  * cookie; nobody else's) asks for the song, as BitChord does, so a Premium account gets its own audio (Opus ~256 kbps,
  * itag 774) instead of the signed-out 128 kbps. InnerTubeX picks the client, solves the player's cipher (QuickJS) and asks
- * [YtmBotGuard] for PO tokens. Its answer becomes a [YtmAudio] played the same way ([YtmRange], memory only, nothing
+ * [YtmBotGuard] for PO tokens. Its answer becomes a [YtmAudio] played the same way (the core's ranges, memory only, nothing
  * saved). HLS and SABR answers are not taken (the platform player reads plain ranges). Null, or nothing set up: the
  * signed-out clients of [YtmStream] are asked as before. Addresses, cookies and tokens are never logged or reported.
  */

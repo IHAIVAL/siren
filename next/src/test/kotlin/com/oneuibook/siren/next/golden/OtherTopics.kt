@@ -147,9 +147,6 @@ internal val sourcesTopics = listOf(
     Calls("sources/spotify-queue", "UpNext.parse") { UpNext.parse(it.getJSONObject("json")) },
     Calls("sources/spotify-sdk", "SdkState.parse, SpotifyMapping.trackOf") { SdkState.parse(it.getString("text"))?.let { s -> mapOf("state" to s, "track" to SpotifyMapping.trackOf(s)) } },
     Calls("sources/spotify-devices", "SpotifyMapping.visibleDevices (their ids)") { SpotifyMapping.visibleDevices(it.list<Device>("devices"), it.text("ownId"), it.text("ownName")).map { d -> d.id } },
-    Calls("sources/ytm-stream-pick", "YtmStream.pick (client: its place in CLIENTS)", 1e-6) {
-        YtmStream.pick(it.getJSONObject("player"), it.getString("videoId"), YtmStream.CLIENTS[it.optInt("client")], it.getLong("now"))
-    },
     // ---- whole answers, kept as files: `file` is a path from the repository root
     Calls("sources/spotify-web-plan", "SpotifyOpenMap.plan (what the web player is asked for an API path)") {
         SpotifyOpenMap.plan(it.getString("path"))?.let { p ->

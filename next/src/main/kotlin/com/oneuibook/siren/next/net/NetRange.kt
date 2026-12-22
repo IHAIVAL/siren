@@ -9,7 +9,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
 /**
- * One server file read in ranges for the player while it plays (plan 6, the way [com.oneuibook.siren.next.ytm.YtmRange]
+ * One server file read in ranges for the player while it plays (plan 6, the way the core's ytm/range.rs
  * feeds a YouTube Music song): a few ranges in memory, the next ones fetched ahead on [ahead]. A range that fails is
  * tried again a few times (the connection comes back by itself, [NetFs]) before the player hears of it.
  *
