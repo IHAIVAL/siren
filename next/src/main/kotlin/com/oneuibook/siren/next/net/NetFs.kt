@@ -26,15 +26,29 @@ interface NetFs : Closeable {
 
     /** Lets the connection go; the next call makes another (the phone changed networks). */
     fun reset() {}
+
+    /** A file is read best in order, from one place on (FTP: every other place is a new connection). */
+    val inOrder: Boolean get() = false
 }
 
-/** The server could not be reached or refused the sign-in ([kind]: one of the KIND_ values, shown in words by the app). */
-class NetError(val kind: String, message: String, cause: Throwable? = null) : IOException(message, cause) {
+/**
+ * The server could not be reached or refused the sign-in ([kind]: one of the values below, shown in words by the app).
+ * [cert]: the fingerprint of the certificate it showed ([CERT], [CERT_CHANGED]).
+ */
+class NetError(val kind: String, message: String, cause: Throwable? = null, val cert: String? = null) : IOException(message, cause) {
     companion object {
         const val UNREACHABLE = "unreachable"
         const val SIGN_IN = "sign_in"
         const val NO_SHARE = "no_share"
         const val NO_FOLDER = "no_folder"
+        /** Its certificate is none the phone trusts, or is made out to another name ([NetTls]). */
+        const val CERT = "cert"
+        /** It shows another certificate than the one the user trusted. */
+        const val CERT_CHANGED = "cert_changed"
+        /** It has no encryption to offer (an FTP server; only the user may go on without). */
+        const val NO_TLS = "no_tls"
+        /** Something answers, but it is no WebDAV server (or that address of it is none). */
+        const val NO_DAV = "no_dav"
         const val OTHER = "other"
     }
 }

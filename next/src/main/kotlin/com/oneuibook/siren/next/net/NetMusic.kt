@@ -300,6 +300,8 @@ class NetMusic(
 
         fun openFs(s: NetServer, password: String?): NetFs = when (s.kind) {
             NetServer.SMB -> SmbFs(s.host, s.port, s.share, s.user, s.domain, password)
+            NetServer.DAV -> DavFs(s.host, s.port, s.share, s.user, password, NetTls(s.host, s.port, s.pin))
+            NetServer.FTP -> FtpFs(s.host, s.port, s.user, password, s.plain, NetTls(s.host, s.port, s.pin))
             else -> throw NetError(NetError.OTHER, "unknown kind ${s.kind}")
         }
 
