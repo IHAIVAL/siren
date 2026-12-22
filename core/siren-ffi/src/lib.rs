@@ -15,6 +15,8 @@ mod sending;
 mod servers;
 mod sound;
 mod spotify;
+mod spotify_answers;
+mod spotify_browse;
 mod ytm;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};

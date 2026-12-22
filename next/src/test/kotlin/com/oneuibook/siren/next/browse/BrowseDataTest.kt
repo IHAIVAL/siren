@@ -138,7 +138,7 @@ class BrowseDataTest {
         assertTrue(runCatching { f.spotify.get("/me/playlists?limit=50") }.isFailure)
         assertEquals(1, asked.size)
         assertEquals(null, f.spotify.saved("/me/playlists?limit=50"))
-        assertEquals(1, f.spotify.webEmpty.get())
+        assertEquals(1, f.spotify.webEmpty)
         // a catalog answer still comes from the web player first
         val album = JSONObject(Fixtures.album("x", "X", "Y").toString())
         f.spotify.web = object : com.oneuibook.siren.next.spotify.WebCatalog {

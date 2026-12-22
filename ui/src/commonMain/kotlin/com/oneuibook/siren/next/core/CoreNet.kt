@@ -23,13 +23,15 @@ object CoreNet {
         try {
             netSend(NetRequest(method, url.wire(), headers.map { NetHeader(it.key.wire(), it.value.wire()) }, body, hosts, follow, connectMs.toULong(), readMs.toULong(), most?.toUInt()))
         } catch (e: NetFailure) {
-            throw when (e) {
-                is NetFailure.Timeout -> SocketTimeoutException("timeout")
-                is NetFailure.TooLong -> TooLong()
-                is NetFailure.Refused -> IOException(e.why)
-                is NetFailure.Failed -> IOException(e.why)
-            }
+            throw failed(e)
         }
+
+    fun failed(e: NetFailure): IOException = when (e) {
+        is NetFailure.Timeout -> SocketTimeoutException("timeout")
+        is NetFailure.TooLong -> TooLong()
+        is NetFailure.Refused -> IOException(e.why)
+        is NetFailure.Failed -> IOException(e.why)
+    }
 
     class TooLong : IOException("the answer is too long")
 

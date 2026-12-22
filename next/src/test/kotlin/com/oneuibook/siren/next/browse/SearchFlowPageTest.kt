@@ -19,6 +19,7 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
 import com.oneuibook.siren.next.spotify.SpotifyOpenMap
+import com.oneuibook.siren.next.spotify.WebAnswers
 import com.oneuibook.siren.next.state.Source
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
@@ -61,7 +62,7 @@ class SearchFlowPageTest {
     @Test fun fromTheFirstLetterToTheCardAndBack() {
         val f = Fixtures("search_flow")
         val m = f.model
-        val answer = SpotifyOpenMap.search(JSONObject(javaClass.classLoader!!.getResource("spotify-open/searchDesktop.json").readText()),
+        val answer = WebAnswers.search(JSONObject(javaClass.classLoader!!.getResource("spotify-open/searchDesktop.json").readText()),
             setOf("track", "artist", "album", "playlist", "show", "episode", "audiobook"), 8, 0)
         for (q in listOf("Vaundy", "aiko")) f.ok(SearchState.PATH + SpotifyBrowse.enc(q), answer.toString())
         val rows = { MatrixCursor(PhoneLibrary.COLUMNS).apply { addRow(arrayOf<Any?>(1L, "Phone Song", "Vaundy", "strobo", 10L, 200_000L, 300L, 1, "Vaundy")) } }

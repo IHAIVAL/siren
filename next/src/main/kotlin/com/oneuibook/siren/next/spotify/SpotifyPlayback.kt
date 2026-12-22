@@ -316,6 +316,4 @@ class SpotifyPlayback(
     }
 }
 
-private fun Device.core() = CoreDevice(id, name, type, active, restricted, volume)
-
 private fun SpotifySnapshot.core() = Heard(track?.core(), playing, positionMs, shuffle, Repeat.entries[repeat.ordinal], contextUri, device?.core())

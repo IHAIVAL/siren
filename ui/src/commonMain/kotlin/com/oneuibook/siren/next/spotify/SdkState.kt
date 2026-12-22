@@ -1,6 +1,10 @@
 package com.oneuibook.siren.next.spotify
 
-import org.json.JSONObject
+import com.oneuibook.siren.next.core.ffi.CoverImage
+import com.oneuibook.siren.next.core.ffi.PlayerState
+import com.oneuibook.siren.next.core.ffi.coverOfWidth
+import com.oneuibook.siren.next.core.ffi.spotifyPlayerState
+import com.oneuibook.siren.next.core.wire
 
 /** One `player_state_changed` from the Web Playback SDK, as the page sends it. Pure, so it is tested without a WebView. */
 data class SdkState(
@@ -27,34 +31,17 @@ data class SdkState(
     val next: List<SdkState> = emptyList(),
 ) {
     /** The image closest to [px] wide, not narrower where one is. */
-    fun image(px: Int): String? = images.sortedBy { it.second }.let { l -> (l.firstOrNull { it.second >= px } ?: l.lastOrNull())?.first }
+    fun image(px: Int): String? = coverOfWidth(images.core(), px)
+
+    internal fun core(): PlayerState = PlayerState(paused, positionMs, durationMs, shuffle, repeatMode, contextUri.wire(), trackId.wire(),
+        trackUri.wire(), name.wire(), album.wire(), albumUri.wire(), artists.wire(), artistUris.wire(), images.core(), next.map { it.core() })
 
     companion object {
-        fun parse(json: String): SdkState? = runCatching { of(JSONObject(json)) }.getOrNull()
+        fun parse(json: String): SdkState? = spotifyPlayerState(json.wire())?.app()
 
-        private fun of(o: JSONObject): SdkState {
-            val nx = o.optJSONArray("next")
-            val ars = o.optJSONArray("artists")
-            val imgs = o.optJSONArray("images")
-            return SdkState(
-                paused = o.optBoolean("paused", true),
-                positionMs = o.optLong("position"),
-                durationMs = o.optLong("duration"),
-                shuffle = o.optBoolean("shuffle"),
-                repeatMode = o.optInt("repeat_mode"),
-                contextUri = o.optString("context_uri"),
-                trackId = o.optString("id"),
-                trackUri = o.optString("uri"),
-                name = o.optString("name"),
-                album = o.optString("album_name"),
-                albumUri = o.optString("album_uri"),
-                artists = (0 until (ars?.length() ?: 0)).mapNotNull { ars!!.optJSONObject(it)?.optString("name") },
-                artistUris = (0 until (ars?.length() ?: 0)).mapNotNull { ars!!.optJSONObject(it)?.optString("uri")?.ifEmpty { null } },
-                images = (0 until (imgs?.length() ?: 0)).mapNotNull { i ->
-                    imgs!!.optJSONObject(i)?.let { it.optString("url").ifEmpty { null }?.to(it.optInt("width")) }
-                }.sortedByDescending { it.second },
-                next = (0 until (nx?.length() ?: 0)).mapNotNull { i -> nx!!.optJSONObject(i)?.let { of(it) }?.takeIf { it.trackId.isNotEmpty() } },
-            )
-        }
+        private fun List<Pair<String, Int>>.core() = map { CoverImage(it.first.wire(), it.second) }
+
+        private fun PlayerState.app(): SdkState = SdkState(paused, positionMs, durationMs, shuffle, repeatMode, contextUri, trackId, trackUri,
+            name, album, albumUri, artists, artistUris, images.map { it.url to it.width }, next.map { it.app() })
     }
 }

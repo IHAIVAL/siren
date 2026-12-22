@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
 import com.oneuibook.siren.next.spotify.SpotifyOpenMap
+import com.oneuibook.siren.next.spotify.WebAnswers
 import com.oneuibook.siren.next.state.Source
 import org.json.JSONArray
 import org.json.JSONObject
@@ -48,7 +49,7 @@ class SearchSpeedTest {
     @Test fun theSearchPageAnswersAtOnceAndAsksLittle() {
         val f = Fixtures("search_speed")
         val m = f.model
-        val answer = SpotifyOpenMap.search(JSONObject(javaClass.classLoader!!.getResource("spotify-open/searchDesktop.json").readText()),
+        val answer = WebAnswers.search(JSONObject(javaClass.classLoader!!.getResource("spotify-open/searchDesktop.json").readText()),
             setOf("track", "artist", "album", "playlist", "show", "episode", "audiobook"), 8, 0)
         val terms = listOf("V", "Va", "Vau", "Vaun", "Vaund", "Vaundy", "Vaundy s")
         for (q in terms) f.ok(SearchState.PATH + SpotifyBrowse.enc(q), answer.toString())

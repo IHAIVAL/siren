@@ -2,6 +2,7 @@
 //! asked through a [`Shell`] and tells what happened; the state every screen draws from is the [`Store`]'s.
 
 mod book;
+pub mod device_names;
 pub mod host;
 pub mod known;
 pub mod list;
@@ -14,6 +15,7 @@ mod shell;
 mod sleep;
 pub mod song;
 pub mod spotify;
+pub mod spotify_answers;
 mod stand_in;
 pub mod state;
 mod store;

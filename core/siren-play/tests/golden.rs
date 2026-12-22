@@ -1,12 +1,16 @@
 //! The Kotlin player's answers before the move (golden/play).
 
 use siren_golden::{Map, Value, check, check_steps, json, list, long, text, without_empty};
+use siren_play::device_names::resolve;
 use siren_play::song::{Kept, PhoneSong, id_list, tokens, ytm_list, ytm_of};
-use siren_play::state::{Change, Place, PlaceKind, Repeat, State, on_phone_player};
+use siren_play::spotify::Device;
+use siren_play::spotify_answers::{self, SdkState};
+use siren_play::state::{Change, Place, PlaceKind, Repeat, State, Track, on_phone_player};
 use siren_play::{
     Curve, Focus, FocusAction, Look, Player, Setting, Settings, Shell, Store, Watcher, focus_action, nameless,
     stand_in_place,
 };
+use siren_text::json as read;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 
@@ -671,6 +675,91 @@ fn place_of_a_stand_in() {
         let p = stand_in_place(o["uri"].as_str(), long(o, "count") as i32, &known);
         json!({ "place": place(&p), "nameless": nameless(&p) })
     });
+}
+
+// ---- Spotify's answers
+
+fn answer(c: &Value) -> read::Value {
+    read::read(&c["json"].to_string()).unwrap()
+}
+
+fn track(t: &Track) -> Value {
+    without_empty(json!({
+        "id": t.id, "title": t.title, "artist": t.artist, "album": t.album, "durationMs": t.duration_ms, "artUrl": t.art,
+        "albumId": t.album_id, "artistId": t.artist_id,
+    }))
+}
+
+fn sdk_state(s: &SdkState) -> Value {
+    let images: Vec<_> = s.images.iter().map(|i| json!([i.url, i.width])).collect();
+    let next: Vec<_> = s.next.iter().map(sdk_state).collect();
+    without_empty(json!({
+        "paused": s.paused, "positionMs": s.position_ms, "durationMs": s.duration_ms, "shuffle": s.shuffle,
+        "repeatMode": s.repeat_mode, "contextUri": s.context_uri, "trackId": s.track_id, "trackUri": s.track_uri,
+        "name": s.name, "album": s.album, "albumUri": s.album_uri, "artists": s.artists, "artistUris": s.artist_uris,
+        "images": images, "next": next,
+    }))
+}
+
+#[test]
+fn what_spotify_says_is_playing() {
+    check("sources/spotify-player", |c| {
+        let Some(p) = spotify_answers::player(&answer(c), false) else {
+            return Value::Null;
+        };
+        let mut o = without_empty(json!({
+            "track": p.track.as_ref().map(track), "playing": p.playing, "positionMs": p.position_ms, "shuffle": p.shuffle,
+            "contextUri": p.context_uri,
+        }));
+        o["repeat"] = repeat(p.repeat).into();
+        if let Some(d) = p.device {
+            o["device"] = without_empty(json!({
+                "id": d.id, "name": d.name, "type": d.kind, "active": d.active, "restricted": d.restricted,
+                "volume": d.volume,
+            }));
+        }
+        o
+    });
+    check("sources/spotify-queue", |c| {
+        spotify_answers::queue(&answer(c)).iter().map(track).collect()
+    });
+    check("sources/spotify-sdk", |c| {
+        let Some(s) = SdkState::parse(&text(c, "text")) else {
+            return Value::Null;
+        };
+        json!({ "state": sdk_state(&s), "track": s.track().as_ref().map(track) })
+    });
+    check("sources/spotify-devices", |c| {
+        let of = |d: &Value| Device {
+            id: text(d, "id"),
+            name: text(d, "name"),
+            kind: text(d, "type"),
+            active: d["active"] == true,
+            restricted: false,
+            volume: -1,
+        };
+        let own = c["ownId"].as_str();
+        let shown = |d: &Device| spotify_answers::is_shown(d, own, &text(c, "ownName"));
+        let all = list(c, "devices", of);
+        all.into_iter().filter(shown).map(|d| d.id).collect()
+    });
+}
+
+#[test]
+fn products_names() {
+    for (raw, maker, korean, name) in [
+        ("SM-F956N", "", false, "Galaxy Z Fold6"),
+        ("SM-F956N", "", true, "갤럭시 Z 폴드6"),
+        ("Samsung SM-S948N", "", false, "Galaxy S26 Ultra"),
+        ("16Z90S-G.AA7BK", "", false, "LG gram 16"),
+        ("UX3405MA", "", false, "ASUS Zenbook"),
+        ("SM-X999", "samsung", false, "Samsung SM-X999"),
+        ("Living room TV", "", false, "Living room TV"),
+        ("Galaxy Book6 Ultra - PVAL", "", true, "갤럭시 북6 울트라"),
+        ("unknown", "", false, ""),
+    ] {
+        assert_eq!(resolve(raw, maker, korean), name);
+    }
 }
 
 #[test]

@@ -1,6 +1,7 @@
 //! What the sources answer is read as their Kotlin read it (golden/sources).
 
 use siren_golden::{Map, Value, check, json, text, without_empty};
+use siren_sources::spotify::{api, web};
 use siren_sources::ytm::{self, Item, Kind, catalog, feed, parse, radio};
 use siren_text::json as read;
 
@@ -113,4 +114,43 @@ fn ytm_addresses() {
         json!(catalog::needs_account(&text(c, "id")))
     });
     check("sources/ytm-video-id", |c| json!(ytm::is_video_id(&text(c, "id"))));
+}
+
+// ---- Spotify
+
+/// A golden answer's own reader, for what is JSON itself.
+fn as_json(v: &read::Value) -> Value {
+    siren_golden::parse(&v.written())
+}
+
+#[test]
+fn spotify_requests() {
+    check("sources/spotify-url-allowed", |c| {
+        api::is_allowed_url(&text(c, "url")).into()
+    });
+    check("sources/spotify-request", |c| {
+        let (method, path) = (text(c, "method"), text(c, "path"));
+        json!({
+            "kind": api::kind(&path), "bucket": api::bucket(&path), "refusalKey": api::refusal_key(&path),
+            "play": api::is_play_command(&method, &path), "browsing": api::is_browsing(&method, &path),
+        })
+    });
+}
+
+#[test]
+fn spotify_web_player() {
+    // (first: the plans were written down with these artists' names known, so their profiles are not asked)
+    check("sources/spotify-web-answer", |c| {
+        let plan = web::plan(&text(c, "path")).unwrap();
+        let files = c["files"].as_array().unwrap();
+        let answers: Vec<_> = files.iter().map(|f| file(&json!({"file": f}), "file")).collect();
+        as_json(&plan.build(&answers).unwrap())
+    });
+    check("sources/spotify-web-plan", |c| {
+        let Some(plan) = web::plan(&text(c, "path")) else {
+            return Value::Null;
+        };
+        let query = |q: &web::Query| json!({"op": q.op, "vars": as_json(&q.vars), "learnPath": q.learn});
+        json!({"signIn": plan.sign_in, "queries": all(&plan.queries, query)})
+    });
 }

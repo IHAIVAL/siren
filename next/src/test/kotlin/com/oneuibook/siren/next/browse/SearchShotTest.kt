@@ -53,6 +53,7 @@ import com.oneuibook.siren.next.layout.Classic
 import com.oneuibook.siren.next.local.PhoneLibrary
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
 import com.oneuibook.siren.next.spotify.SpotifyOpenMap
+import com.oneuibook.siren.next.spotify.WebAnswers
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ui.BottomBar
 import com.oneuibook.siren.next.ui.Dock
@@ -126,7 +127,7 @@ class SearchShotTest {
         f.prefs.edit().putString("search_history", listOf("Vaundy", "Vaundy 踊り子", "요루시카", "King Gnu 白日", "aiko", "米津玄師 Lemon").joinToString("\n")).commit()
         val m = f.model
         m.app.setTheme(if (dark) "dark" else "light")
-        val answer = SpotifyOpenMap.search(JSONObject(javaClass.classLoader!!.getResource("spotify-open/searchDesktop.json").readText()),
+        val answer = WebAnswers.search(JSONObject(javaClass.classLoader!!.getResource("spotify-open/searchDesktop.json").readText()),
             setOf("track", "artist", "album", "playlist", "show", "episode", "audiobook"), 8, 0)
         for (q in listOf("Vau", "Vaundy")) f.ok(SearchState.PATH + SpotifyBrowse.enc(q), answer.toString())
         val tracks = answer.getJSONObject("tracks").getJSONArray("items")

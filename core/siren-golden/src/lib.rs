@@ -88,6 +88,11 @@ fn same(a: &Value, b: &Value, tolerance: f64) -> bool {
     }
 }
 
+/// JSON as the code under test wrote it.
+pub fn parse(s: &str) -> Value {
+    serde_json::from_str(s).expect("JSON")
+}
+
 /// A text of a case, "" when it is left out.
 pub fn text(v: &Value, name: &str) -> String {
     v[name].as_str().unwrap_or_default().into()

@@ -1447,6 +1447,7 @@ version = "0.4.0"
 dependencies = [
  "siren-golden",
  "siren-net",
+ "siren-store",
  "siren-text",
 ]
 

@@ -2,6 +2,9 @@
 //! whole ([Kept::write]), and one that cannot be read whole gives what can still be read and is put aside, never written
 //! over ([Kept::read]).
 
+mod sha1;
+
+pub use sha1::sha1_name;
 use siren_text::json::{self, Value};
 use std::collections::HashMap;
 use std::ffi::OsString;
