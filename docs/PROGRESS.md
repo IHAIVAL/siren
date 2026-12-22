@@ -19,6 +19,7 @@
 - 테스트: 전체 1,968개를 한 번 돌려 9개 실패(네트워크 18개 건너뜀, 화면 동작 58개는 모두 통과). 9개 모두 내 변경 쪽이고, 고친 뒤 그 둘이 든 묶음(572개, 357개)을 다시 돌려 실패 0. 고친 뒤의 전체 실행은 RC4에서 함.
   `GoldenTest`의 위 8ms 하나, `SongVoiceTest` 8개는 테스트 환경(Robolectric이 샌드박스마다 바인딩을 다시 읽어 코어의 답이 마지막 샌드박스로만 감)이라 `core/OneCore.kt`가 한 번만 읽게 함
   (357개짜리 묶음이 이것 없이 9개 실패, 있으면 0개). 앱에는 없는 문제. Rust 127개 통과, fmt·clippy 깨끗함. 지운 테스트 없음.
+- `CLAUDE.md`는 고치지 않음(사용자 확인을 받은 뒤에). 제안하는 문구: 승인된 라이브러리 줄에 "계획 §12의 단계별 크레이트(사용자 2026-12-22 22:19 KST; librespot 제외), 지금 쓰는 것은 symphonia, symphonia-adapter-libopus(libopus), rubato", 필요한 도구 줄에 "NDK, CMake(libopus용), cargo-ndk는 없으면 첫 빌드가 받음".
 - 남겨 둔 것: 음질 표시(`LocalQuality`)는 아직 Android의 `MediaExtractor`가 읽음. 개발자 설정의 "소리 출력 비교"(RC0)는 아래 확인이 끝나면 지움.
   유선 무손실 전용 모드(O6)는 넣지 않았고, 출력이 `SongOut` 한 곳이라 그때 거기만 바꾸면 됨.
 
