@@ -2,6 +2,29 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## 통합 모드 화면 시안 (2026-12-23, 시안만, 브랜치 `claude/project-thread-7mvrlm`)
+
+- 계획 `docs/UNIFIED_MODE_PLAN.md`의 U4b(보관함)·U5(홈, 탐색)와 열린 질문 9(홈의 줄)를 위한 그림. **앱 동작은 바뀌지 않음.**
+  이 브랜치는 앱 코드에 그림용 훅(`UnifiedMock`, `GlassMock`, `strings_unified_mock.xml`)이 들어 있으므로 **합치지 않음.** 코딩은 통합 브랜치에서 시작하고 여기서는 크기·순서·문구만 가져감.
+- 그리는 장치: `next/src/test/…/browse/UnifiedMockTest.kt`. 실제 `BrowseHost`·`PageFrame`·`BottomBar`·`AccountPopup`·`RecentTileGrid`·`TrackColumns`·`EntityRow`·`TrackRow`·`Chip`·`SourceMarks`로
+  폰(411×891), 폴드 울트라 안쪽(707×823), 반쪽 칸(347×823), 태블릿 칸(933×876)을 그림. 테스트 하나를 Gradle 한 번에:
+  `UNIFIED_MOCK_COVERS=<커버 폴더> ./gradlew :next:testDebugUnitTest --rerun --tests '…browse.UnifiedMockTest.phone' -x :next:behaviourDebugUnitTest`(다른 이름: `phoneWhole`, `fold`, `foldHalf`, `tablet`, `cost`).
+  그림과 묶음 시트: `/mnt/project-files/unified-mode/`(`0_overview.jpg` … `5_extras.jpg`, `shots/`, `src/`).
+- 계정 팝업: 토글이 통합 / 내 기기 음악 / Spotify / YouTube Music 네 칸(`PlaceToggle`). 통합일 때 카드는 지금 높이 그대로 세 줄(Spotify 계정, YouTube Music 계정, 내 기기 음악 N곡).
+  프로필 버튼은 재생 순서의 첫 로그인 계정 사진 + 작은 통합 표시(다른 안: 두 사진 겹침. 작고 복잡해서 추천하지 않음).
+- 보관함: 첫 화면은 지금 묶음(리캡, 좋아요 표시한 곡, 플레이리스트, 앨범, 아티스트, 최근 재생) + "Spotify" 묶음(팟캐스트, 저장한 에피소드, 오디오북) + 최근 저장한 곡.
+  목록 네 가지는 같은 칩 줄(좋아요·앨범·아티스트: 전체 / Spotify / YouTube Music / 내 기기, 플레이리스트: 전체 / 공용 / Spotify / YouTube Music).
+  줄의 둘째 줄 앞에 그 항목이 있는 소스 표시를 재생 순서대로(첫 표시 = 누르면 재생되는 소스). 플레이리스트는 공용 → Spotify(그쪽 순서) → YouTube Music(그쪽 순서), 공용에는 표시 없이 "공용 · Spotify 12 · YouTube Music 5". 앨범·아티스트는 이름순.
+- 탐색: 합치지 않고 칩으로 소스 하나씩(Spotify / YouTube Music / 내 기기), 마지막 선택 기억. 좁은 칸(400dp 미만)에서는 "새로 추천"이 그림만 있는 버튼.
+- 홈 두 안(질문 9, 사용자 카드로 물음):
+  - 가(추천) 짧은 홈, 여섯 줄: 최근 재생(모든 소스) → 최근·많이 들은 곡 → 플레이리스트 → 빠른 선곡(YouTube Music) → 오늘의 추천(Spotify) → 최근 추가한 음악(내 기기). 폰에서 화면 두 장.
+  - 나 전부 보이는 홈, 열일곱 줄(세 소스의 지금 줄 전부). 폰에서 화면 다섯 장.
+  - 소스 표시 규칙: 한 소스에서 온 줄은 제목 옆에 한 번, 섞인 줄은 타일·카드 모서리에 작게, 곡에는 없음(붙여 본 그림 `5_extras.jpg`는 어수선함).
+- Spotify 요청 수(`UnifiedMockTest.cost`, 실제 `HomePage`에 가짜 Spotify를 붙여 셈. 아무것도 보관하지 않은 첫 실행): 가 7번(/me, 최근 재생, 내 플레이리스트, 오늘의 추천 2번, 최근 재생한 곳의 이름 찾기 2번),
+  나 19번(지금 Spotify 홈을 전부 켠 것과 같음. 그중 8번이 아티스트별 새 음반). 가에서 오늘의 추천을 "회원님을 위한 최신 음악"으로 바꾸면 14번. 다시 열면 둘 다 0번(목록 보관). YouTube Music 요청은 세지 않음(한도 문제 없음).
+- 코딩 때 볼 것(그림을 그리다 찾음): ① `Chip`의 높이가 한글 글자와 영문 글자에서 2dp쯤 달라 한 줄에 섞이면 어긋남 → 높이를 고정. ② 토글 네 칸에서는 "YouTube Music" 이름표가 두 줄이 됨(폰, 폴드 모두). ③ `SectionTitle`·`TrackColumns`·`EntityRow`·`RecentTileGrid`에 소스 표시 인자가 필요.
+- 답: (대기)
+
 ## 계정 스와이프: 사진에서 바로, 카드는 상자 안에서 (2026-12-23, 브랜치 `claude/project-thread-jdinq2`, `6291119` 위)
 
 - 사용자 03:26 KST(3.10.0 녹화) "메뉴 안열어도 계정 스와이프 되게", "열어서 스와이프 할때 옆에서 나타나지도 않고 박스 밖으로 사라짐". 버전은 올리지 않음(3.11.0 다음 빌드용).
