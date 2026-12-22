@@ -338,8 +338,8 @@ object Classic {
         } else {
             coverW = col; coverH = col
         }
-        // (the 와이드 폴드 cover screen on its side, the cover's column [coverShare] of the window, the cover centred in it;
-        // the block in the rest)
+        // (the 와이드 폴드 cover screen on its side, user 12-05: a 40 % cover column, the cover centred in it; the block in the
+        // other 60 %)
         val seam = if (coverShare > 0f) W * coverShare else coverW + coverW * LAND_BLEED_SHARE
         val room = lineRoom(fs)
         val more = Box(W - 12f - MORE_WIDE, s + 8f, W - 12f, s + 8f + MORE_WIDE)

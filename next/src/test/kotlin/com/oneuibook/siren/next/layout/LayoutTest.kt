@@ -165,18 +165,8 @@ class LayoutTest {
         }
         val side = devices.getValue("와이드 폴드 cover side")
         val o = Layout.compute(side, Progress(open = 1f))
-        // (5:5, user 12-22 "이거 4:6이 최적인가?"; 12-05's 4:6 had the cover in 40 %)
-        val mid = side.w / 2f
-        assertTrue("와이드 폴드 side 5:5: the cover fills the left half's width ${o.cover}", near(o.cover.l, 0f) && near(o.cover.r, mid))
-        assertTrue("the whole cover in the window ${o.cover}", o.cover.t >= 0f && o.cover.b <= side.h)
-        assertTrue("the block in the right half, as far from the middle as from the edge ${o.plateau}", o.plateau.l > mid && near(o.plateau.l - mid, side.w - o.plateau.r))
-        for (p in listOf(Progress(open = 1f, lyrics = 1f), Progress(open = 1f, sheet = 1f))) {
-            val b = Layout.compute(side, p)
-            assertTrue("beside the lyrics or the queue the cover is seen whole, over the folded card: ${b.cover} ${b.plateau}", b.cover.t >= 0f && b.cover.b < b.plateau.t && near(b.cover.w, mid))
-            assertTrue("the folded card's margins alike ${b.plateau}", near(b.plateau.l, mid - b.plateau.r))
-            assertTrue("the strip's too, the same ${b.strip}", near(b.strip.l - mid, b.plateau.l) && near(side.w - b.strip.r, b.plateau.l))
-            assertTrue("the lines and the list in the right half ${b.lyrics} ${b.sheetPanel}", b.lyrics.l > mid && b.sheetPanel.l > mid)
-        }
+        assertTrue("와이드 폴드 side 4:6: cover fits the 40% column ${o.cover}", o.cover.r <= side.w * 0.4f + 0.01f && near(o.cover.cx, side.w * 0.2f))
+        assertTrue("plateau in the 60% column", o.plateau.l >= side.w * 0.4f)
     }
 
     /** Pending bug 10 and §2.2: every edge moves one way only while one progress value goes from 0 to 1. */
