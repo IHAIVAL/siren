@@ -12,6 +12,10 @@ fi
 if [ ! -x "$LAB/deb/usr/sbin/vsftpd" ]; then
   (cd "$LAB/deb" && chmod 777 . && apt-get download -qq vsftpd proftpd-core proftpd-mod-crypto libnginx-mod-http-dav-ext 2>/dev/null && for d in *.deb; do dpkg -x "$d" .; done)
 fi
+# (ProFTPD's own libraries, which unpacking does not bring)
+if ldd "$LAB/deb/usr/sbin/proftpd" | grep -q 'not found'; then
+  apt-get install -y -qq --no-install-recommends libmemcached11t64 libmemcachedutil2t64 libhiredis1.1.0 libpcre2-posix3 >>"$LAB/log/apt.log" 2>&1
+fi
 [ -x "$LAB/py/bin/python" ] || { python3 -m venv "$LAB/py" && "$LAB/py/bin/pip" -q install wsgidav==4.3.3 cheroot pyftpdlib==2.0.1 pyopenssl; }
 [ -d "$M/Flat" ] || python3 "$HERE/music.py" "$M" "$BIG"
 id siren >/dev/null 2>&1 || useradd -M -d "$M" -s /bin/bash siren

@@ -185,8 +185,13 @@ object CiNet {
         // (what was read ahead plays on; a jump away from it needs the server)
         Thread.sleep(3_000)
         ui { app.play.seek(20_000) }
+        // (user 12-12: a stream that breaks is held at its place, never skipped; ▶ asks once more, and a server that is
+        // still gone hands over to the next song that can play)
+        val held = waitFor(60_000) { !app.store.value.playback.playing }
+        check(held >= 0 && title() == "Long" && pos() in 15_000..30_000, "$name server gone in the middle of a song: held after $held ms at ${pos()} ms of ${title()}")
+        ui { app.play.toggle() }
         val next = waitFor(60_000) { title() == "비밀의 화원" && app.store.value.playback.playing }
-        check(next >= 0, "$name server gone in the middle of a song: the kept song plays after $next ms (now ${title()}, playing ${app.store.value.playback.playing})")
+        check(next >= 0, "$name ▶ while it is gone: the kept song plays after $next ms")
         check(s.id in app.net.reach.down.value && !app.net.playable(long.net!!) && app.net.playable(kept.net!!), "$name its songs are dimmed, the kept one is not")
         val n = songs(app, s).size
         app.net.scan(s.id)
