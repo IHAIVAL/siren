@@ -48,6 +48,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.BuildConfig
@@ -157,6 +158,8 @@ private fun Main(m: BrowseModel) {
     // (3.7.0 settings regroup S2, user's card 12-20 20:06 KST "첫 화면에 묶음으로": what the app looks like, how it plays and
     // sounds, the app itself; docs/SETTINGS_REGROUP_PLAN.md 3. Was one 애플리케이션 group)
     Group(stringResource(R.string.set_group_look)) {
+        // (docs/START_DESIGN_PLAN.md 4: the guide's three design cards alone, for those who have been through it)
+        GroupRow(stringResource(R.string.tour_decor_title), BIcon.SLIDERS, onClick = { go("decor") })
         GroupRow(stringResource(R.string.set_appearance), BIcon.APPEARANCE, onClick = { go("appearance") })
         GroupRow(stringResource(R.string.set_player_screen), BIcon.WAVE, onClick = { go("look_player") })
         GroupRow(stringResource(R.string.set_look_cover), BIcon.VIDEO, onClick = { go("look_cover") })
@@ -420,45 +423,51 @@ fun Toggle(icon: BIcon, title: String, on: Boolean, onChange: (Boolean) -> Unit)
 
 @Composable
 private fun Appearance(m: BrowseModel) {
-    val ctx = LocalContext.current
-    val look = LocalLook.current
     val theme by m.app.theme.collectAsState()
-    val key by m.app.accentKey.collectAsState()
-    val rgb by m.app.rgb.collectAsState()
     val names = listOf(R.string.theme_system, R.string.theme_light, R.string.theme_dark).map { stringResource(it) }
     Group(stringResource(R.string.set_theme)) {
         AppPrefs.THEMES.forEachIndexed { i, t -> if (i > 0) GroupSeparator(); Option(names[i], t == theme) { m.app.setTheme(t) } }
     }
     // accent: seven colours, the phone's, a custom one, the playing cover's (5 to a row)
     Group(stringResource(R.string.set_accent)) {
-        Column(Modifier.padding(start = 10.dp, end = 10.dp, top = 14.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            AppPrefs.KEYS.chunked(5).forEach { row ->
-                Row(Modifier.fillMaxWidth()) {
-                    row.forEach { k ->
-                        val sel = k == key
-                        val col = m.app.accent(ctx, look.dark, k, m.coverAccent)
-                        Column(Modifier.weight(1f).pressable(Press.ICON, { m.app.setAccent(k) }).semantics { contentDescription = "accent:$k" }
-                            .padding(vertical = 4.dp, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.size(44.dp).then(if (sel) Modifier.border(2.2.dp, col, CircleShape) else Modifier), contentAlignment = Alignment.Center) {
-                                val wheel = k == "album" && m.coverAccent == 0
-                                Box(Modifier.size(36.dp).background(if (wheel) Brush.sweepGradient(listOf(Color(0xFFE92D44), Color(0xFFF2C21F),
-                                    Color(0xFF28B457), Color(0xFF387AFF), Color(0xFF7B61FF), Color(0xFFE92D44))) else SolidColor(col), CircleShape), contentAlignment = Alignment.Center) {
-                                    val glyph = when { sel -> BIcon.CHECK; k == "album" -> BIcon.ALBUM; k == "custom" -> BIcon.SLIDERS; else -> null }
-                                    if (glyph != null) Icon(glyph, Color.White, Modifier.size(20.dp), size = 18f)
-                                }
-                            }
-                            BasicText(stringResource(AppPrefs.LABELS[AppPrefs.KEYS.indexOf(k)]), Modifier.padding(top = 4.dp),
-                                style = TextStyle(fontSize = 11.5.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
-                                    color = if (sel) look.text else look.text2, textAlign = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-            if (key == "custom") Rgb(rgb) { m.app.setRgb(it) }
-        }
+        AccentSwatches(m, Modifier.padding(start = 10.dp, end = 10.dp, top = 14.dp, bottom = 10.dp), 10.dp)
     }
     Caption(stringResource(R.string.accent_note))
+}
+
+/** The accent's ten swatches, five to a row [gap] apart, and the custom one's sliders while it is chosen (테마와 색, the guide's colour card). */
+@Composable
+internal fun AccentSwatches(m: BrowseModel, modifier: Modifier, gap: Dp) {
+    val ctx = LocalContext.current
+    val look = LocalLook.current
+    val key by m.app.accentKey.collectAsState()
+    val rgb by m.app.rgb.collectAsState()
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(gap)) {
+        AppPrefs.KEYS.chunked(5).forEach { row ->
+            Row(Modifier.fillMaxWidth()) {
+                row.forEach { k ->
+                    val sel = k == key
+                    val col = m.app.accent(ctx, look.dark, k, m.coverAccent)
+                    Column(Modifier.weight(1f).pressable(Press.ICON, { m.app.setAccent(k) }).semantics { contentDescription = "accent:$k" }
+                        .padding(vertical = 4.dp, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.size(44.dp).then(if (sel) Modifier.border(2.2.dp, col, CircleShape) else Modifier), contentAlignment = Alignment.Center) {
+                            val wheel = k == "album" && m.coverAccent == 0
+                            Box(Modifier.size(36.dp).background(if (wheel) Brush.sweepGradient(listOf(Color(0xFFE92D44), Color(0xFFF2C21F),
+                                Color(0xFF28B457), Color(0xFF387AFF), Color(0xFF7B61FF), Color(0xFFE92D44))) else SolidColor(col), CircleShape), contentAlignment = Alignment.Center) {
+                                val glyph = when { sel -> BIcon.CHECK; k == "album" -> BIcon.ALBUM; k == "custom" -> BIcon.SLIDERS; else -> null }
+                                if (glyph != null) Icon(glyph, Color.White, Modifier.size(20.dp), size = 18f)
+                            }
+                        }
+                        BasicText(stringResource(AppPrefs.LABELS[AppPrefs.KEYS.indexOf(k)]), Modifier.padding(top = 4.dp),
+                            style = TextStyle(fontSize = 11.5.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (sel) look.text else look.text2, textAlign = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+        if (key == "custom") Rgb(rgb) { m.app.setRgb(it) }
+    }
 }
 
 /** The custom accent (user 12-01 "강조 색상도 rgb 셀렉터 추가"): a swatch with its hex code over red, green and blue sliders. */

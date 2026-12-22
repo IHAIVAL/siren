@@ -22,26 +22,25 @@ class TourTest {
             Tour.markSeen(f.prefs)
             assertFalse(Tour.shouldAutoShow(f.prefs))
         } finally { Tour.autoInTests = false }
-        assertEquals(Tour.TITLES.size, Tour.BODIES.size)
-        assertEquals(Tour.TITLES.size, Tour.ICONS.size)
+        assertEquals("no card twice", Tour.CARDS.size, Tour.CARDS.map { it.title }.toSet().size)
     }
 
-    /** 3.6.0 item 6: three 꾸미기 cards after 하단바, before the last card; the same three alone from the 새 기능 page. */
-    @Test fun theDecorCardsFollowTheBottomBar() {
-        val bar = Tour.TITLES.indexOf(com.oneuibook.siren.next.R.string.tour_6_t)
-        assertEquals(bar + 1, Tour.DECOR_FIRST)
-        assertEquals(listOf(com.oneuibook.siren.next.R.string.tour_10_t, com.oneuibook.siren.next.R.string.tour_11_t, com.oneuibook.siren.next.R.string.tour_12_t),
-            Tour.TITLES.subList(Tour.DECOR_FIRST, Tour.DECOR_FIRST + 3))
-        assertEquals(com.oneuibook.siren.next.R.string.tour_8_t, Tour.TITLES.last())
-        assertEquals(Tour.TITLES.subList(Tour.DECOR_FIRST, Tour.DECOR_FIRST + 3), Tour.DECOR.titles)
-        assertEquals(Tour.DECOR.titles.size, Tour.DECOR.bodies.size)
+    /** The three design cards after 하단바 (they were the text cards 꾸미기 ①②③), before the last card; the same three alone. */
+    @Test fun theDesignCardsFollowTheBottomBar() {
+        val bar = Tour.CARDS.indexOfFirst { it.title == com.oneuibook.siren.next.R.string.tour_6_t }
+        val picks = Tour.CARDS.subList(bar + 1, bar + 4)
+        assertEquals(DesignPick.Kind.entries.toList(), picks.map { it.pick })
+        assertEquals("nothing else to choose", 3, Tour.CARDS.count { it.pick != null })
+        assertEquals(com.oneuibook.siren.next.R.string.tour_8_t, Tour.CARDS.last().title)
+        assertEquals(picks, Tour.DECOR.cards)
+        assertEquals(Tour.CARDS, Tour.FULL.cards)
         assertFalse(Tour.DECOR.signIn)
         assertEquals("not bumped: those who saw it get the 새 기능 page", "tour_seen_v2", Tour.PREF_SEEN)
     }
 
     /**
      * 3.6.0 item 7: the 새 기능 page once after an update (the tour seen before, this version's page not); a first install
-     * has the tour and this version's page as seen; its last card opens the 꾸미기 cards.
+     * has the tour and this version's page as seen; its first card opens the design cards.
      */
     @Test fun theNewsPageShowsOnceAfterAnUpdate() {
         assertEquals("3.6", News.key("3.6.0"))
@@ -65,13 +64,11 @@ class TourTest {
             News.markSeen(f.prefs, "3.9")
             assertTrue("3.10 is after 3.9", News.shouldAutoShow(f.prefs, "3.10"))
         } finally { News.autoInTests = false }
-        // (3.7.0 S5: the settings' new groups first, 3.6's five after it)
-        assertEquals(6, News.DECK.titles.size)
-        assertEquals(com.oneuibook.siren.next.R.string.news_6_t, News.DECK.titles.first())
-        assertEquals(News.DECK.titles.size, News.DECK.bodies.size)
-        assertEquals(News.DECK.titles.size, News.DECK.icons.size)
+        // (the design cards' own first, then 3.7's settings groups and 3.6's four; it took 3.6's 꾸미기 card's place)
+        assertEquals(6, News.DECK.cards.size)
+        assertEquals(listOf(com.oneuibook.siren.next.R.string.news_7_t, com.oneuibook.siren.next.R.string.news_6_t), News.DECK.cards.take(2).map { it.title })
         val (card, _, open) = News.DECK.action!!
-        assertEquals(News.DECK.titles.size - 1, card)
+        assertEquals("the first card's button", 0, card)
         val m = f.model
         m.open(Route.Settings("news"))
         open(m)
