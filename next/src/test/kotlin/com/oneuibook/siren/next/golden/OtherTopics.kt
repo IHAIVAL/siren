@@ -40,8 +40,8 @@ import org.json.JSONObject
 import org.robolectric.RuntimeEnvironment
 import java.io.File
 
-private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
-private fun unhex(s: String) = s.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+internal fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
+internal fun unhex(s: String) = s.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
 
 /** The part of the player's state a remote or a session is made from. */
 internal fun JSONObject.playerState(k: String): PlayerState = optJSONObject(k)?.let { o ->
