@@ -125,7 +125,7 @@ fun SharedListPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, roo
         }
         if (list.isEmpty()) item(key = "empty") { MessageCard(BIcon.LIST, stringResource(R.string.upl_empty), stringResource(R.string.upl_create)) { naming = true } }
         itemsIndexed(list, key = { _, p -> p.id }) { _, p ->
-            EntityRow(BrowseItem("playlist", p.id, UnifiedPlaylists.URI_PREFIX + p.id, p.name, p.desc, p.coverArt().ifEmpty { null }, count = p.tracks.size)) {
+            EntityRow(UnifiedLibrary.shared(p)) {
                 m.open(Route.Shared(p.id))
             }
         }

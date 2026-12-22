@@ -1,0 +1,100 @@
+package com.oneuibook.siren.next.browse
+
+import com.oneuibook.siren.next.core.ffi.Item
+import com.oneuibook.siren.next.core.ffi.libraryAlbums
+import com.oneuibook.siren.next.core.ffi.libraryArtists
+import com.oneuibook.siren.next.core.wire
+import com.oneuibook.siren.next.local.LocalLibrary
+import com.oneuibook.siren.next.playlist.UnifiedPlaylists
+import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.ytm.Ytm
+import com.oneuibook.siren.next.ytm.YtmAuth
+
+/**
+ * A row of the unified library: one song, album, artist or playlist, as each source that has it lists it, in the user's
+ * play order. [item] is what the row shows and opens.
+ */
+data class LibraryRow(val all: List<BrowseItem>, /** The app's own playlist. */ val shared: String? = null) {
+    val item: BrowseItem get() = all[0]
+    val sources: List<Source> = if (shared != null) emptyList() else all.map(UnifiedLibrary::sourceOf).distinct()
+}
+
+/**
+ * The sources' libraries put together (docs/UNIFIED_MODE_PLAN.md §4.4). Which rows are the same is the core's to say
+ * (siren-match, library.rs); here each source's list is read and turned into what it asks for. No drawing.
+ */
+object UnifiedLibrary {
+    enum class Kind { PLAYLISTS, ALBUMS, ARTISTS }
+
+    fun sourceOf(it: BrowseItem): Source = when {
+        Ytm.isYtm(it) || it.uri.startsWith(UnifiedPlaylists.YTM_URI) -> Source.YTM
+        LocalLibrary.isLocal(it) || it.type == LocalLibrary.TYPE_TRACK -> Source.LOCAL
+        else -> Source.SPOTIFY
+    }
+
+    /** The sources whose lists of [kind] can be read now, in [order]. */
+    fun sources(m: BrowseModel, kind: Kind, order: List<Source>): List<Source> = order.filter {
+        when (it) {
+            Source.SPOTIFY -> m.loggedIn()
+            Source.YTM -> YtmAuth.signedIn
+            Source.LOCAL -> kind != Kind.PLAYLISTS && m.local != null
+        }
+    }
+
+    /** [source]'s list of [kind], whole; off the main thread. */
+    fun load(m: BrowseModel, source: Source, kind: Kind): List<BrowseItem> = when (source) {
+        Source.SPOTIFY -> when (kind) {
+            Kind.PLAYLISTS -> SavedLists.all(m.spotify, Listings.path("playlists"))
+            Kind.ALBUMS -> SavedLists.all(m.spotify, SavedLists.ALBUMS)
+            Kind.ARTISTS -> SavedLists.all(m.spotify, SavedLists.ARTISTS, "artists")
+        }
+        Source.YTM -> YtmLibraryPages.load(when (kind) {
+            Kind.PLAYLISTS -> YtmLibraryPages.PLAYLISTS
+            Kind.ALBUMS -> YtmLibraryPages.ALBUMS
+            Kind.ARTISTS -> YtmLibraryPages.ARTISTS
+        }).map(Ytm::item)
+        Source.LOCAL -> if (kind == Kind.PLAYLISTS) emptyList() else LocalPages.groups(m.local?.songs.orEmpty(), kind == Kind.ALBUMS)
+    }
+
+    /** The albums (or artists) of several sources, each once, by name. */
+    fun together(lists: List<List<BrowseItem>>, kind: Kind, order: List<Source>): List<LibraryRow> {
+        val all = lists.flatten()
+        val rows = all.map(::wire)
+        val groups = if (kind == Kind.ALBUMS) libraryAlbums(rows) else libraryArtists(rows)
+        return byName(groups.map { g -> row(g.map { all[it.toInt()] }, order) })
+    }
+
+    /**
+     * The playlists: the app's own on top in their order, then the services' by name. Spotify's copy of one of the app's
+     * ([copyOf]: a Spotify playlist's id to that one's) is not listed, and nor are the app's likes: they are the songs' list.
+     */
+    fun playlists(shared: List<UnifiedPlaylists.Playlist>, lists: List<List<BrowseItem>>, copyOf: (String) -> String?): List<LibraryRow> {
+        val own = shared.mapTo(HashSet()) { it.id }
+        return shared.filter { !it.liked }.map { LibraryRow(listOf(shared(it)), it.id) } +
+            byName(lists.flatten().filter { sourceOf(it) != Source.SPOTIFY || copyOf(it.id) !in own }.map { LibraryRow(listOf(it)) })
+    }
+
+    fun shared(p: UnifiedPlaylists.Playlist) =
+        BrowseItem("playlist", p.id, UnifiedPlaylists.URI_PREFIX + p.id, p.name, p.desc, p.coverArt().ifEmpty { null }, count = p.tracks.size)
+
+    /** The songs of [p] with each one's sources in one row; [groups] as [UnifiedPlaylists.together] gives them. */
+    fun songs(p: UnifiedPlaylists.Playlist, groups: List<List<Int>>, order: List<Source>): List<LibraryRow> =
+        groups.map { g -> row(g.mapNotNull { p.tracks.getOrNull(it)?.toItem() }, order) }
+
+    private fun row(of: List<BrowseItem>, order: List<Source>) = LibraryRow(of.sortedBy { order.indexOf(sourceOf(it)) })
+
+    private fun byName(l: List<LibraryRow>): List<LibraryRow> {
+        val col = java.text.Collator.getInstance()
+        return l.map { col.getCollationKey(it.item.title) to it }.sortedBy { it.first }.map { it.second }
+    }
+
+    private val YEAR = Regex("\\d{4}")
+
+    private fun wire(it: BrowseItem): Item {
+        val s = sourceOf(it)
+        // (YouTube Music's line of an album: "앨범 • 아이유 • 2021", the first word in the account's language)
+        val artist = if (s == Source.YTM && it.artistName.isEmpty()) it.subtitle.split('•', '·').map { p -> p.trim() }
+            .filter { p -> p.isNotEmpty() && !p.matches(YEAR) }.joinToString(", ") else it.subtitle.ifEmpty { it.artistName }
+        return Item("${s.prefix}:${it.id}".wire(), it.title.wire(), artist.wire(), it.albumName.wire(), "", it.durationMs)
+    }
+}
