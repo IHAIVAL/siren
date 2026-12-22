@@ -42,12 +42,11 @@ object YtmFallback {
     /** What the core knows of the songs: their names, which Spotify can't play here, what lookups came to (siren-play's known.rs). */
     internal val songs = KnownSongs(object : KnownListener {
         override fun changed() = changes.update { it + 1 }
-        override fun paired(uri: String, videoId: String) { paired?.invoke(uri, videoId) }
         override fun log(line: String) = log.add(line)
     })
 
     /** The video ids played in place of Spotify's songs (user 12-12 "현재 재생중인 곡 재생소스 확인법 필요함"): the quality line says so. */
-    fun isStandIn(videoId: String): Boolean = videoId.isNotEmpty() && songs.isStandIn(videoId.wire())
+    fun isStandIn(videoId: String): Boolean = videoId.isNotEmpty() && songs.isStandIn("ytm:$videoId".wire())
 
     /** Signed in to YouTube Music (a test's own answer). */
     @Volatile var signedIn: () -> Boolean = { YtmAuth.signedIn }
@@ -131,13 +130,13 @@ object YtmFallback {
     /** Looks a listed song up in the background, set by the app: a row that shows a song Spotify can't play asks once. */
     @Volatile var finder: ((Want) -> Unit)? = null
 
-    /** The player's song [playerKey] ("ytm:" + video id) plays in the place of the list's song [uri]. */
-    fun stoodFor(playerKey: String, uri: String) = songs.standsIn(playerKey.removePrefix("ytm:").wire(), uri.wire())
+    /** The player's song [playerKey] ("ytm:" + video id, a file's id) plays in the place of the list's song [uri]. */
+    fun stoodFor(playerKey: String, uri: String) = songs.standsIn(playerKey.wire(), uri.wire())
     /** The list song [playerKey] (the player's song) stands in for, when it is the stand-in. */
     fun standsFor(playerKey: String): String? = songs.standsFor(playerKey.wire())
 
     /**
-     * The list's song the player's song [playerKey] ("ytm:" + video id) has stood in for, or null: its names and length
+     * The list's song the player's song [playerKey] has stood in for, or null: its names and length
      * are what its lyrics are looked up with (b106).
      */
     fun listSong(playerKey: String): Want? = songs.listSong(playerKey.wire())?.let(Want::of)
@@ -185,9 +184,6 @@ object YtmFallback {
     /** A song not found is looked for again after this long, one whose search came without one song row after this long. */
     const val MISS_MS = 10 * 60_000L
     const val FAIL_MS = 60_000L
-
-    /** A list's song was found on YouTube Music (its Spotify uri, the video id): written down in the app's song links. */
-    @Volatile var paired: ((String, String) -> Unit)? = null
 
     /** The last lookups and what they came to, for the self test (song names; nothing of the account). */
     val log = com.oneuibook.siren.next.playback.RingLog(60) { logClock() }

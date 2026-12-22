@@ -93,7 +93,7 @@ import java.util.concurrent.Executor
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SearchShotTest {
-    @Before fun pace() = Frames.pace()
+    @Before fun pace() { Frames.pace(); Frames.fresh() }
 
     @Config(sdk = [35], qualifiers = "ko-w411dp-h891dp-night-420dpi")
     @Test fun phone() = shots("phone", 411f, 891f, all = true)
@@ -117,7 +117,14 @@ class SearchShotTest {
     @Config(sdk = [35], qualifiers = "ko-w1400dp-h876dp-night-xhdpi")
     @Test fun tablet() = shots("tablet", 1400f, 876f)
 
-    private fun shots(device: String, w: Float, h: Float, winW: Float = w, dark: Boolean = true, all: Boolean = false) {
+    /** S3, signed in to YouTube Music: "전체" before its answer and after, the whole page (a window as tall as it). */
+    @Config(sdk = [35], qualifiers = "ko-w411dp-h2200dp-night-420dpi")
+    @Test fun allSourcesPhone() = shots("s3phone", 411f, 2200f, ytmIn = true)
+
+    @Config(sdk = [35], qualifiers = "ko-w707dp-h1700dp-night-420dpi")
+    @Test fun allSourcesFold() = shots("s3fold", 707f, 1700f, ytmIn = true)
+
+    private fun shots(device: String, w: Float, h: Float, winW: Float = w, dark: Boolean = true, all: Boolean = false, ytmIn: Boolean = false) {
         val app = (RuntimeEnvironment.getApplication() as SirenApp).also { it.noSession = true }
         Images.fetch = ::cover
         Images.dir = null
@@ -136,7 +143,7 @@ class SearchShotTest {
         val rows = { MatrixCursor(PhoneLibrary.COLUMNS).apply {
             addRow(arrayOf<Any?>(1L, "踊り子", "Vaundy", "踊り子", 10L, 229_000L, 300L, 1, "Vaundy"))
             addRow(arrayOf<Any?>(2L, "怪獣の花唄", "Vaundy", "strobo", 11L, 225_000L, 200L, 4, "Vaundy"))
-            addRow(arrayOf<Any?>(3L, "Tokyo Flash", "Vaundy", "strobo", 11L, 223_000L, 100L, 2, "Vaundy"))
+            addRow(arrayOf<Any?>(3L, "Tokyo Flash", "Vaundy", "strobo", 11L, if (ytmIn) 258_000L else 223_000L, 100L, 2, "Vaundy"))
         } }
         PhoneLibrary(f.ctx, Executor { it.run() }, f.prefs, rows = rows, permitted = { true }).also { it.load(); m.local = it }
         // YouTube Music's answer (songs, then videos; made up from the same songs)
@@ -173,6 +180,24 @@ class SearchShotTest {
             File(File("build/outputs/ui-screens").apply { mkdirs() }, "search_${device}_$name.png").outputStream().use { draw().compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
 
+        if (ytmIn) {
+            val gate = java.util.concurrent.CountDownLatch(1)
+            val own = ytmFor
+            ytmFor = { com.oneuibook.siren.next.ytm.YtmCatalog(com.oneuibook.siren.next.spotify.Http { _, _, _, _ -> gate.await(60, java.util.concurrent.TimeUnit.SECONDS); com.oneuibook.siren.next.spotify.HttpResponse(500, "") }, "ko", "KR") }
+            try {
+                com.oneuibook.siren.next.ytm.YtmAuth.init(f.prefs)
+                assertTrue(com.oneuibook.siren.next.ytm.YtmAuth.save("SAPISID=test"))
+                keptSignedIn = true
+                SearchPeek.ytm.clear()
+                m.search.submit("Vaundy"); snap("1_before")
+                // (the songs' true lengths, by which the rows of one song are told)
+                SearchPeek.ytm.put("Vaundy", YtmSearch(yt.top, yt.songs.zip(songs) { y, t -> y.copy(durationMs = t.durationMs) }, yt.videos, yt.artists, yt.albums))
+                m.search.answers.again++; snap("2_after")
+                m.search.kind = SearchKind.SONGS; snap("3_songs"); m.search.kind = null
+                m.search.choosing = true; snap("4_menu"); m.search.choosing = false
+            } finally { gate.countDown(); ytmFor = own; com.oneuibook.siren.next.ytm.YtmAuth.signOut() }
+            return
+        }
         fun typed(q: String, name: String) { keys = q.isNotEmpty(); m.search.type(q); snap(name) }
         fun sent(q: String, name: String) { keys = false; m.search.submit(q); snap(name) }
         // (the suggested terms come from Google; here they are put in)

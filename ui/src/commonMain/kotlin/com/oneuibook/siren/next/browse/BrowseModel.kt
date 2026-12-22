@@ -33,8 +33,9 @@ interface BrowseActions {
     /** [playYtm] from a page: [placeUri] / [placeTitle] the album, playlist or artist it plays from ("ytm:" + browse id). */
     fun playYtm(songs: List<com.oneuibook.siren.next.ytm.YtmItem>, index: Int, placeUri: String?, placeTitle: String?) {}
     /** The permission to read the device's music files (the system asks). */
-    /** A YouTube Music song's menu (b106): right after the playing song, false when the phone's player isn't playing. */
-    fun ytmNext(song: com.oneuibook.siren.next.ytm.YtmItem): Boolean = false
+    /** A song's menu: right after the playing song, or (not [next]) after those put there before. */
+    fun enqueue(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry, next: Boolean): com.oneuibook.siren.next.core.ffi.Added =
+        com.oneuibook.siren.next.core.ffi.Added.NO
     /** A YouTube Music song's radio, named [name]: the song plays, its radio follows. */
     fun ytmRadio(song: com.oneuibook.siren.next.ytm.YtmItem, name: String) {}
     fun askLocalPermission() {}
@@ -104,6 +105,10 @@ class BrowseModel(
     val scrobbler = com.oneuibook.siren.next.scrobble.Scrobbler(prefs, scrobbleHttp, io)
     /** Theme and accent (Settings > Appearance); the shell reads them too. */
     val app = com.oneuibook.siren.next.settings.AppPrefs(prefs)
+    /** The songs of different sources found to be the same (the app sets it; null: nothing is written down). */
+    var links: com.oneuibook.siren.next.core.ffi.SongLinkFile? = null
+    /** The same song from another source, for a song's menu (the app sets it; null: no such row). */
+    var elsewhere: Elsewhere? = null
     /** Settings > Lyrics, read by the player's lyrics code too. */
     val lyrics = com.oneuibook.siren.next.settings.LyricsPrefs(prefs) { java.util.Locale.getDefault().language == "ko" }
     /** The playing cover's colour for the "album" accent (0: none yet); the shell sets it. */

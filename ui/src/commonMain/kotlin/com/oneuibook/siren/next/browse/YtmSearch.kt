@@ -14,6 +14,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.core.ffi.Usable
+import com.oneuibook.siren.next.playback.PlayOrder
+import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
 import com.oneuibook.siren.next.ytm.YtmHandoff
@@ -120,7 +123,15 @@ internal class YtmTaps(private val m: BrowseModel, private val a: BrowseActions)
             m.opening = null
             rows[s.id] = YtmRowState.Finding
             val r = withContext(Dispatchers.IO) {
-                YtmHandoff.find(s, local, spotifyIn, { text -> spotifyTracks(m, text) })
+                val me = "ytm:" + s.id
+                YtmHandoff.find(s, local, spotifyIn, PlayOrder.others(Source.YTM, m.prefs, Usable(spotifyIn, false, local != null, false)),
+                    known = { on -> m.links?.on(me, on.prefix, System.currentTimeMillis())?.let { if (on == Source.SPOTIFY) "spotify:track:" + it.substringAfter(':') else it } },
+                    rejected = { m.links?.isRejected(me, it) == true }) { text ->
+                    YtmHandoff.candidates(m.spotify.get("/search?type=track&limit=10&q=" + SpotifyBrowse.enc(text)).optJSONObject("tracks")?.optJSONArray("items"))
+                }.also { r ->
+                    val id = (r as? YtmHandoff.Result.Local)?.id ?: (r as? YtmHandoff.Result.Spotify)?.uri
+                    if (id != null) m.links?.put(me, YtmHandoff.playerId(id), false, System.currentTimeMillis())
+                }
             }
             // (nothing plays over a song picked while the same one was looked for elsewhere)
             val stale = m.opening != null
@@ -176,15 +187,6 @@ internal fun YtmVideoRow(it: BrowseItem, line: String, length: String, onClick: 
         }
         if (length.isNotEmpty()) androidx.compose.foundation.text.BasicText(length, style = Type.rowSub.copy(color = look.text2), maxLines = 1)
         if (onMore != null) Icon(BIcon.MORE, look.text2, Modifier.size(40.dp).pressable(Press.ICON, onMore), size = 18f)
-    }
-}
-
-/** Spotify's tracks for a search text (the same request as a shared playlist's stand-in, SirenApp.findOnSpotify). */
-private fun spotifyTracks(m: BrowseModel, text: String): List<YtmHandoff.Candidate> {
-    val a = m.spotify.get("/search?type=track&limit=10&q=" + SpotifyBrowse.enc(text)).optJSONObject("tracks")?.optJSONArray("items")
-        ?: return emptyList()
-    return (0 until a.length()).mapNotNull { i ->
-        Items.item(a.optJSONObject(i))?.let { YtmHandoff.Candidate(it.uri, it.title, it.subtitle, it.durationMs) }
     }
 }
 

@@ -23,7 +23,7 @@ fun CoreTrack.app() = Track(TrackId(id), title, artist, album, durationMs, art, 
 
 fun Quality.core() = CoreQuality(codec, kbps, bits, khz)
 
-private fun PlayContext.core() = Place(PlaceKind.entries[kind.ordinal], name, artUrl, uri, count)
+internal fun PlayContext.core() = Place(PlaceKind.entries[kind.ordinal], name, artUrl, uri, count)
 private fun Place.app() = PlayContext(ContextKind.entries[kind.ordinal], name, art, uri, count)
 
 private fun Playback.core() = CorePlayback(playing, positionMs, reportedAtMs, speed, durationMs, seekMark, heardMs, heardAtMs)

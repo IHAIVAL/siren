@@ -27,6 +27,8 @@ enum class Glyph {
     BUDS3, BUDS4, BUDS2, BUDS_LIVE, BUDS_ON,
     /** 3.6.4: the volume bar's ends (old Icons VOLUME_LOW / VOLUME): a speaker, one wave or two. */
     VOLUME_LOW, VOLUME,
+    /** The quality line's mark while another device plays and this one is its remote: a remote control sending. */
+    REMOTE,
 }
 
 @Composable
@@ -292,6 +294,14 @@ internal object Glyphs {
                 stroke(1.9f)
                 r.set(10.5f, 8.5f, 17.5f, 15.5f); c.drawArc(r, -50f, 100f, false, p)
                 if (g == Glyph.VOLUME) { r.set(10f, 5f, 21.5f, 19f); c.drawArc(r, -52f, 104f, false, p) }
+            }
+            Glyph.REMOTE -> {
+                stroke(1.9f)
+                r.set(7.6f, 9.6f, 16.4f, 22.4f); c.drawRoundRect(r, 2.6f, 2.6f, p)
+                r.set(8.2f, 4.6f, 15.8f, 12.2f); c.drawArc(r, -140f, 100f, false, p)
+                r.set(4.6f, 1f, 19.4f, 15.8f); c.drawArc(r, -138f, 96f, false, p)
+                fill()
+                c.drawCircle(12f, 14f, 1.7f, p)
             }
             Glyph.SPEAKER -> {
                 stroke(1.8f)

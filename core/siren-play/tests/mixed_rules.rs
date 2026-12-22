@@ -130,6 +130,10 @@ struct App {
     /// The queue last kept for the next start, and the songs shown paused after one.
     kept: Option<Saved>,
     shown: Vec<String>,
+    whole: Option<Whole>,
+    /// The songs the phone's player was given anew after the one playing.
+    after: Vec<Vec<String>>,
+    looks: Vec<(i64, u32)>,
 }
 
 impl App {
@@ -158,18 +162,24 @@ impl App {
             ends: Vec::new(),
             kept: None,
             shown: Vec::new(),
+            whole: None,
+            after: Vec::new(),
+            looks: Vec::new(),
         }
     }
 
     fn act(&mut self, todo: Vec<Do>) {
         for d in todo {
             match d {
-                Do::PlayPhone(e) if e.source == "ytm" => self.log.push(format!("ytm:{}@{}", e.id, self.q.source())),
-                Do::PlayPhone(e) => self
-                    .log
-                    .push(format!("local:{}@{}/{}", e.id, self.q.source(), self.q.name())),
-                Do::PlaySpotify { uri, from_ms: 0 } => self.log.push(uri),
-                Do::PlaySpotify { uri, from_ms } => self.log.push(format!("{uri}@{from_ms}")),
+                Do::PlayPhone { song: e, .. } if e.source == "ytm" => {
+                    self.log.push(format!("ytm:{}@{}", e.id, self.q.source()))
+                }
+                Do::PlayPhone { song: e, .. } => {
+                    self.log
+                        .push(format!("local:{}@{}/{}", e.id, self.q.source(), self.q.name()))
+                }
+                Do::PlaySpotify { uri, from_ms: 0, .. } => self.log.push(uri),
+                Do::PlaySpotify { uri, from_ms, .. } => self.log.push(format!("{uri}@{from_ms}")),
                 Do::FindOnSpotify { entry, generation } => {
                     let answer = (entry, generation, self.w.spotify_same.clone());
                     match &mut self.held {
@@ -177,6 +187,7 @@ impl App {
                         None => self.found(answer),
                     }
                 }
+                Do::FindOnYtm { entry, .. } => self.log.push(format!("look for {} on ytm", entry.id)),
                 Do::Confirm {
                     same,
                     generation,
@@ -197,6 +208,9 @@ impl App {
                 Do::Later(g) if self.hold_end => self.ends.push(g),
                 Do::Later(g) => self.over(g),
                 Do::Changed => {}
+                Do::PhoneAfter(l) => self.after.push(l.iter().map(|e| e.id.clone()).collect()),
+                Do::KeepWhole(s) => self.whole = Some(s),
+                Do::Look { ms, generation } => self.looks.push((ms, generation)),
             }
         }
     }
@@ -387,7 +401,9 @@ fn a_spotify_song_ends_when_it_starts_over_or_spotify_moves_on() {
     a.w.now += 2_000;
     a.spotify("sp3", false, 10_000, 180_000);
     a.spotify("other", false, 1_000, 150_000);
-    assert_eq!(1, a.stops, "Spotify's autoplay moved on = the end (repeat off stops)");
+    // (12-13: at the end of the list its last song's own autoplay goes on; the old queue stopped here)
+    assert_eq!(0, a.stops);
+    assert!(!a.q.is_active(), "Spotify's autoplay moved on = the queue is over");
 }
 
 #[test]

@@ -87,7 +87,9 @@ class SearchUiTest {
     @Test fun aKindShowsThatKindOfEverySourceAndAPickOnlyWhatCanBeChecked() {
         val l = Answer(local(3), sent = true); val s = Answer(spotify(8), sent = true)
         val songs = ui(ask(true, kind = SearchKind.SONGS), l, s)
-        assertEquals(11, songs.rows.size)
+        // (S3: the device's three are Spotify's first three, so 8 rows and not 11)
+        assertEquals(8, songs.rows.size)
+        assertEquals("the same song once, with both marks", listOf(Source.LOCAL, Source.SPOTIFY), songs.rows[0].marks)
         assertNull(songs.top)
         assertEquals(listOf("strobo"), ui(ask(true, kind = SearchKind.ALBUMS), l, s).rows.map { it.item.title })
         val pick = ui(ask(true, picking = true), l, s)

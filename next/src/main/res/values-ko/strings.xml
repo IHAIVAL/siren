@@ -141,7 +141,7 @@
     <string name="motion_over_canvas">Canvas 대신 움직이는 커버 우선</string>
     <string name="output_cannot_switch">Siren에서는 이 소리를 그쪽으로 옮길 수 없어요. 휴대폰의 블루투스 설정에서 바꿔 주세요.</string>
     <!-- music servers (docs/NETWORK_SOURCES_PLAN.md) -->
-    <string name="net_title">네트워크 폴더</string>
+    <string name="net_title">음악 서버</string>
     <string name="net_edit_title">서버</string>
     <string name="net_add">서버 추가</string>
     <string name="net_note">PC 공유 폴더나 NAS의 음악을 재생합니다. 곡은 내 기기 음악에 함께 보이고, 비밀번호는 이 폰에만 암호화해 둡니다.</string>

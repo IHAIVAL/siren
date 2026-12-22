@@ -15,7 +15,9 @@ class FakeFs : NetFs {
     var reads = 0
     var lists = 0
     val unreadable = HashSet<String>()
-    var closed = false
+    private val shut = java.util.concurrent.CountDownLatch(1)
+    /** Closed, or about to be: the app closes a server's connection on a thread of its own. */
+    fun closes() = shut.await(5, java.util.concurrent.TimeUnit.SECONDS)
 
     fun put(path: String, bytes: ByteArray = ByteArray(1000) { (it % 251).toByte() }, modified: Long = 1000L) { files[path] = F(bytes, modified) }
 
@@ -52,5 +54,5 @@ class FakeFs : NetFs {
         return n
     }
 
-    override fun close() { closed = true }
+    override fun close() { shut.countDown() }
 }

@@ -1,6 +1,7 @@
 package com.oneuibook.siren.next.playback
 
 import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.core.ffi.Added
 import com.oneuibook.siren.next.core.ffi.Far
 import com.oneuibook.siren.next.core.ffi.ListSong
 import com.oneuibook.siren.next.core.ffi.Note
@@ -34,6 +35,8 @@ class PlayRouter(private val local: LocalPlayback, spotify: SpotifyPlayback, pri
         /** A short note on screen; [title]: the song it is about. */
         fun say(res: Int, title: String? = null) {}
 
+        /** 재생 우선순위 as it is kept ([PlayOrder]). */
+        fun order(): String = ""
         /** 폴백 모드 is on and YouTube Music signed in to. */
         fun fallbackOn(): Boolean = false
         /** The Spotify account's kind, as last read. */
@@ -86,7 +89,7 @@ class PlayRouter(private val local: LocalPlayback, spotify: SpotifyPlayback, pri
     private val far: Remote? get() = remote?.takeIf { it.on }
 
     private val brain = local.brain
-    /** The shared playlist playing. */
+    /** The app's own queue: a shared playlist, or a list a song of another source was put into. */
     val mixed = MixedQueue(brain)
     val sleep = SleepTimer(brain)
 
@@ -118,8 +121,11 @@ class PlayRouter(private val local: LocalPlayback, spotify: SpotifyPlayback, pri
     fun playLocal(list: List<LocalSong>, index: Int, sourceKey: String? = null, sourceTitle: String? = null, shuffle: Boolean = false) =
         brain.playPhone(list.map { it.core() }, index, sourceKey?.wire(), sourceTitle?.wire(), shuffle)
 
-    /** A YouTube Music song right after the playing one; false when the phone's player is not the one playing. */
-    fun playNext(song: LocalSong): Boolean = if (far != null) false else local.playNext(song)
+    /**
+     * [e] right after the playing song, or (not [next]) after those put there before: in the list that plays when its player
+     * has [e] too, else what plays becomes the app's queue, the playing song not cut. [Added.BY_SPOTIFY]: Spotify is asked.
+     */
+    fun enqueue(e: Entry, next: Boolean): Added = brain.enqueue(e.wire(), next)
 
     /** A YouTube Music song's radio (user 12-12): [seed] plays, its radio follows, named [name]. */
     fun playYtmRadio(seed: LocalSong, name: String) = brain.playRadio(seed.core(), name.wire())
@@ -129,6 +135,12 @@ class PlayRouter(private val local: LocalPlayback, spotify: SpotifyPlayback, pri
 
     /** The Spotify list playing, as 폴백 모드 follows it, and the song a stand-in plays for (for the tests). */
     internal fun standInFor(): StandInList = brain.standInList()
+
+    /** The playing song plays in another's place. */
+    val standingIn: Boolean get() = brain.standingIn()
+
+    /** "이 곡이 아니에요": the song playing in another's place is not it; another is looked for. */
+    fun notThis() = brain.notThis()
 
     /** 폴백 모드's list is put away: nothing of it goes on here. */
     fun clearStandIn() = brain.clearStandIn()
@@ -167,6 +179,7 @@ class PlayRouter(private val local: LocalPlayback, spotify: SpotifyPlayback, pri
             }
         }
 
+        override fun order() = app.order()
         override fun fallbackOn() = app.fallbackOn()
         override fun product() = app.product()?.wire()
         override fun looksAhead() = app.looksAhead()
@@ -197,6 +210,8 @@ class PlayRouter(private val local: LocalPlayback, spotify: SpotifyPlayback, pri
         override fun note(n: Note) = app.say(when (n) {
             Note.LoginNeeded -> R.string.login_needed
             Note.NotFound -> R.string.upl_not_found
+            Note.FromYtm -> R.string.upl_fallback_ytm
+            Note.OnlySpotify -> R.string.queue_only_spotify
             is Note.FromPhone -> if (n.named) R.string.upl_fallback_local_name else R.string.upl_fallback_local
             is Note.FromSpotify -> if (n.named) R.string.upl_fallback_spotify_name else R.string.upl_fallback_spotify
         })

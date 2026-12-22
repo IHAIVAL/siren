@@ -2,10 +2,13 @@
 //! which of them Spotify can't play here, and what looking for them on YouTube Music came to. Asked from any thread (every
 //! row of a list asks), while a lookup waits for YouTube Music on another.
 
+use crate::resolve::Source;
 use siren_match::fallback::{self, Kind, Row};
+use siren_match::links::{Links, Sure};
 use siren_text::{is_blank, take};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 /// A song not found is looked for again after this long.
 pub const MISS_MS: i64 = 10 * 60_000;
@@ -87,6 +90,23 @@ pub struct YtmRow {
 }
 
 impl YtmRow {
+    /// The song `w` as the player's song `id`, found another day: named as its list names it.
+    fn known(id: &str, w: &ListSong) -> Self {
+        Self {
+            kind: RowKind::Song,
+            id: id.strip_prefix("ytm:").unwrap_or(id).to_owned(),
+            title: w.title.clone(),
+            subtitle: String::new(),
+            artist: w.artist.clone(),
+            album: w.album.clone(),
+            album_id: String::new(),
+            artist_id: String::new(),
+            thumb: w.art.clone().unwrap_or_default(),
+            duration_ms: w.duration_ms,
+            video_type: String::new(),
+        }
+    }
+
     fn playable(&self) -> bool {
         matches!(self.kind, RowKind::Song | RowKind::Video)
     }
@@ -194,8 +214,6 @@ pub enum Ahead {
 pub trait Listener: Send + Sync {
     /// What is known of a song changed: the rows showing it read again.
     fn changed(&self);
-    /// A list's song was found on YouTube Music.
-    fn paired(&self, uri: &str, video_id: &str);
     /// The last lookups and what they came to, for the self test (song names; nothing of the account).
     fn log(&self, line: String);
 }
@@ -244,9 +262,11 @@ struct Notes {
     /// Songs Spotify passed over or refused on this phone, while the app runs.
     cant_here: HashSet<String>,
     hits: HashMap<String, YtmRow>,
+    /// The songs YouTube Music doesn't have that this device does.
+    files: HashSet<String>,
     misses: HashMap<String, i64>,
     fails: HashMap<String, i64>,
-    /// The video ids played in place of Spotify's songs.
+    /// The player's songs that played in the place of a list's.
     stand_ins: HashSet<String>,
     /// The stand-in playing: the player's id of it, and the list's song it plays for.
     standing_for: Option<(String, String)>,
@@ -255,7 +275,7 @@ struct Notes {
 impl Notes {
     fn known(&self, uri: &str, now: i64) -> Option<bool> {
         let within = |l: &HashMap<String, i64>, ms| l.get(uri).is_some_and(|t| now - t < ms);
-        if self.hits.contains_key(uri) {
+        if self.hits.contains_key(uri) || self.files.contains(uri) {
             Some(true)
         } else if within(&self.misses, MISS_MS) || within(&self.fails, FAIL_MS) {
             Some(false)
@@ -270,7 +290,6 @@ struct Deaf;
 
 impl Listener for Deaf {
     fn changed(&self) {}
-    fn paired(&self, _uri: &str, _video_id: &str) {}
     fn log(&self, _line: String) {}
 }
 
@@ -280,8 +299,25 @@ impl Default for Known {
     }
 }
 
+/// The player's id of the song at `uri` ("spotify:track:…"); a song of another source is asked for by that id already.
+fn id_of(uri: &str) -> String {
+    match uri.strip_prefix(TRACK) {
+        Some(id) => format!("spotify:{id}"),
+        None => uri.to_owned(),
+    }
+}
+
+/// The day's clock, as the pairs are kept by.
+fn today() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as i64)
+}
+
 pub struct Known {
     notes: Mutex<Notes>,
+    /// The songs of different sources found to be the same, when the app keeps them.
+    links: Mutex<Option<Arc<Mutex<Links>>>>,
     listener: Arc<dyn Listener>,
 }
 
@@ -289,8 +325,47 @@ impl Known {
     pub fn new(listener: Arc<dyn Listener>) -> Self {
         Self {
             notes: Mutex::default(),
+            links: Mutex::default(),
             listener,
         }
+    }
+
+    pub fn keep_links(&self, links: Option<Arc<Mutex<Links>>>) {
+        *self.links.lock().unwrap_or_else(PoisonError::into_inner) = links;
+    }
+
+    fn links<T>(&self, of: impl FnOnce(&mut Links) -> T) -> Option<T> {
+        let links = self.links.lock().unwrap_or_else(PoisonError::into_inner).clone()?;
+        let mut links = links.lock().unwrap_or_else(PoisonError::into_inner);
+        Some(of(&mut links))
+    }
+
+    /// The songs `a` and `b` (the player's ids) are the same.
+    pub fn pair(&self, a: &str, b: &str, sure: Sure) {
+        self.links(|l| l.put(a, b, sure, today()));
+    }
+
+    /// The song `id` as `on` has it, when it was found lately: the player's id there.
+    pub fn linked(&self, id: &str, on: Source) -> Option<String> {
+        self.links(|l| l.on(id, on.name(), today()).map(str::to_owned))?
+    }
+
+    /// `a` and `b` were found to be the same, or the user took them for it.
+    pub fn are_linked(&self, a: &str, b: &str) -> bool {
+        self.links(|l| l.of(a).iter().any(|x| x.0 == b)).unwrap_or_default()
+    }
+
+    /// The user says the song `id` is not the one at `uri`: it is not taken for it again, and another is looked for.
+    pub fn reject(&self, uri: &str, id: &str) {
+        self.links(|l| l.reject(&id_of(uri), id, today()));
+        {
+            let n = &mut *self.notes();
+            n.hits.remove(uri);
+            n.files.remove(uri);
+            n.misses.remove(uri);
+            n.fails.remove(uri);
+        }
+        self.listener.changed();
     }
 
     fn notes(&self) -> MutexGuard<'_, Notes> {
@@ -361,9 +436,18 @@ impl Known {
         }
     }
 
-    /// What an earlier lookup of `uri` came to: true found, false not on YouTube Music (for a while), None not looked up.
+    /// What an earlier lookup of `uri` came to: true found, false not on YouTube Music (for a while) nor among this device's
+    /// music, None not looked up.
     pub fn known(&self, uri: &str, now: i64) -> Option<bool> {
         self.notes().known(uri, now)
+    }
+
+    /// The song `uri` is among this device's music.
+    pub fn on_phone(&self, uri: &str) {
+        let new = self.notes().files.insert(uri.to_owned());
+        if new {
+            self.listener.changed();
+        }
     }
 
     pub fn hit(&self, uri: &str) -> Option<YtmRow> {
@@ -372,15 +456,15 @@ impl Known {
 
     // ---- the stand-ins
 
-    /// `video_id` plays in the place of the list's song `uri`.
-    pub fn stands_in(&self, video_id: &str, uri: &str) {
+    /// The player's song `id` plays in the place of the list's song `uri`.
+    pub fn stands_in(&self, id: &str, uri: &str) {
         let n = &mut *self.notes();
-        n.stand_ins.insert(video_id.to_owned());
-        n.standing_for = Some((format!("ytm:{video_id}"), uri.to_owned()));
+        n.stand_ins.insert(id.to_owned());
+        n.standing_for = Some((id.to_owned(), uri.to_owned()));
     }
 
-    pub fn is_stand_in(&self, video_id: &str) -> bool {
-        self.notes().stand_ins.contains(video_id)
+    pub fn is_stand_in(&self, id: &str) -> bool {
+        self.notes().stand_ins.contains(id)
     }
 
     /// The list's song the player's song `id` stands in for, when it is the stand-in.
@@ -395,14 +479,16 @@ impl Known {
     /// The list's song the player's song `id` has stood in for: its names and length are what its lyrics are looked up
     /// with.
     pub fn list_song(&self, id: &str) -> Option<ListSong> {
-        let video = id.strip_prefix("ytm:")?;
         let n = &mut *self.notes();
-        if !n.stand_ins.contains(video) {
+        if !n.stand_ins.contains(id) {
             return None;
         }
         let uri = match &n.standing_for {
             Some((of, uri)) if of == id => uri.clone(),
-            _ => n.hits.iter().find(|(_, y)| y.id == video)?.0.clone(),
+            _ => {
+                let video = id.strip_prefix("ytm:")?;
+                n.hits.iter().find(|(_, y)| y.id == video)?.0.clone()
+            }
         };
         n.names.get(&uri)
     }
@@ -411,7 +497,7 @@ impl Known {
 
     /// `w` on YouTube Music (waits for its answer). The plain search is asked only when the songs alone don't have it, and
     /// the albums only then: the phone's search can answer without one song row while the song's album is there and its
-    /// page lists the song. What was found is kept, so a song met again starts at once.
+    /// page lists the song. What was found is kept, so a song met again starts at once, after a restart too.
     pub fn look_up(&self, w: &ListSong, now: i64, s: &dyn Searches) -> Found {
         {
             let n = self.notes();
@@ -425,14 +511,21 @@ impl Known {
                 return Found::Failed;
             }
         }
+        let id = id_of(&w.uri);
+        if let Some(y) = self.linked(&id, Source::Ytm) {
+            self.log(format!("{}{y}, found before", wanted_line(w)));
+            return self.found(w, YtmRow::known(&y, w));
+        }
         let want = w.searched();
         let q = fallback::query(&want);
         let mut failed: Option<Failed> = None;
         let mut got = |a: Answer| {
-            a.unwrap_or_else(|e| {
+            let mut rows = a.unwrap_or_else(|e| {
                 failed.get_or_insert(e);
                 Vec::new()
-            })
+            });
+            self.links(|l| rows.retain(|y| !l.is_rejected(&id, &format!("ytm:{}", y.id))));
+            rows
         };
         let mut rows = got(s.songs(&q));
         let mut y = pick(&want, &rows);
@@ -453,8 +546,12 @@ impl Known {
             return self.not_taken(w, now, &rows, failed.as_ref());
         };
         self.log(format!("{}took {}{via}", wanted_line(w), y.line()));
+        self.pair(&id, &format!("ytm:{}", y.id), Sure::Name);
+        self.found(w, y)
+    }
+
+    fn found(&self, w: &ListSong, y: YtmRow) -> Found {
         self.notes().hits.insert(w.uri.clone(), y.clone());
-        self.listener.paired(&w.uri, &y.id);
         self.listener.changed();
         Found::Song(Box::new(y))
     }
@@ -560,6 +657,7 @@ impl Known {
 
     /// Nothing is kept from the songs and lookups before (tests).
     pub fn forget(&self) {
+        self.keep_links(None);
         *self.notes() = Notes::default();
     }
 }

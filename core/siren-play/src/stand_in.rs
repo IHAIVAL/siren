@@ -1,13 +1,16 @@
-//! 폴백 모드 inside the Spotify list playing: what [`crate::list::ListFallback`] says, done. Which of its songs YouTube
-//! Music plays in Spotify's place is looked up, said, shown and started here.
+//! 폴백 모드 inside the Spotify list playing: what [`crate::list::ListFallback`] says, done. Which of its songs another
+//! source plays in Spotify's place (YouTube Music, a file of this device; [`crate::resolve`]) is looked up, said, shown and
+//! started here.
 
 use crate::Brain;
 use crate::host::Said;
 use crate::known::{Found, ListSong, YtmRow, cant_play, wholesale};
 use crate::list::{Act, Heard, UP_NEXT_MAX};
+use crate::resolve::{Source, others};
 use crate::song::PhoneSong;
 use crate::spotify::{Problem, REMOTE_GONE, STARTING, TRANSFER_FAILED};
 use crate::state::{Place, PlaceKind, Playback, Repeat, State, Track, TrackId};
+use std::collections::VecDeque;
 use std::sync::Arc;
 
 const TRACK: &str = "spotify:track:";
@@ -26,6 +29,10 @@ struct Asked {
     /// What was known of it before this lookup.
     already: Option<bool>,
     passes: i32,
+    /// Where it is still to be looked for.
+    left: VecDeque<Source>,
+    /// YouTube Music's answer, said when no other source has it either.
+    said: Option<Said>,
 }
 
 #[derive(Default)]
@@ -33,7 +40,7 @@ pub(crate) struct StandIn {
     /// A stand-in is being looked up and its song is shown in the player meanwhile: what was shown before it, to put back.
     looking_back: Option<State>,
     looking: bool,
-    /// One stand-in at a time: a newer one, or another play, makes an older lookup's answer stale.
+    /// One stand-in at a time: a newer one, or another play, makes an older lookup's answer stale. 0: none.
     ticket: u64,
     asked: Option<Asked>,
     /// While a stand-in plays: its id, where the list plays from and the list's songs after it.
@@ -43,6 +50,8 @@ pub(crate) struct StandIn {
     /// Where Spotify last said it plays from, on this phone.
     spotify_place: Option<Place>,
     seen: Option<TrackId>,
+    /// The list followed is a song of the shared playlist playing, handed to Spotify by its queue.
+    of_shared: bool,
 }
 
 /// Where a stand-in plays from: the place at `uri` out of the ones the player `known` (a named one first), else one made
@@ -104,17 +113,23 @@ fn song_of(y: YtmRow) -> PhoneSong {
 }
 
 impl Brain {
+    /// Something else may play the list's song `uri`, which Spotify can't: YouTube Music in 폴백 모드, or a file here.
+    fn has_stand_in(&self, uri: &str) -> bool {
+        self.book.host.fallback_on() || self.book.file_of(uri).is_some()
+    }
+
     /// 폴백 모드 on with an account that can't play through Spotify at all: every play goes to YouTube Music.
     fn never_spotify(&self) -> bool {
         self.book.host.fallback_on() && cant_play(self.book.host.product().as_deref())
     }
 
     fn repeats_all(&self) -> bool {
-        self.store.with(|s| s.repeat) == Repeat::All
+        // (the app's queue goes round itself)
+        self.store.with(|s| s.repeat) == Repeat::All && !self.mixed.is_active()
     }
 
     /// The list place of the stand-in playing now.
-    fn stand_in_now(&self) -> Option<i32> {
+    pub(crate) fn stand_in_now(&self) -> Option<i32> {
         let at = self.list.stand_in();
         let id = self.stand_in.id.as_ref()?;
         (at >= 0 && self.store.with(|s| s.is_on(id)) && self.phone_owns()).then_some(at)
@@ -122,7 +137,7 @@ impl Brain {
 
     fn forget_stand_in(&mut self) {
         let s = &mut self.stand_in;
-        s.ticket += 1;
+        s.ticket = 0;
         s.asked = None;
         s.id = None;
         s.place = None;
@@ -141,14 +156,17 @@ impl Brain {
     /// just refused everything, and a tapped song it can't play go to YouTube Music at once: true.
     pub(crate) fn list_asked(&mut self, context: Option<&str>, uris: &[String], index: i32, exact: bool) -> bool {
         self.forget_stand_in();
+        self.stand_in.of_shared = self.mixed.dispatching;
         self.list
             .asked(context.map(str::to_owned), uris.to_vec(), index, 0, exact, &self.book);
         self.list
             .shown_before(self.store.with(|s| s.track.as_ref().and_then(uri_of)));
         let tapped = usize::try_from(index).ok().and_then(|i| uris.get(i));
         if let Some(uri) = tapped
-            && self.book.host.fallback_on()
-            && (self.never_spotify() || self.list.down(&self.book) || (exact && self.list.cant(uri, &self.book)))
+            && (cant_play(self.book.host.product().as_deref())
+                || self.list.down(&self.book)
+                || (exact && self.list.cant(uri, &self.book)))
+            && self.has_stand_in(uri)
         {
             self.go(stand_in(index, 0, false), true, PASS_MAX);
             return true;
@@ -268,10 +286,26 @@ impl Brain {
                     parked,
                     already: None,
                     passes,
+                    left: VecDeque::new(),
+                    said: None,
                 };
                 self.look_for_stand_in(asked, fresh);
             }
         }
+    }
+
+    /// The list is of songs the app's queue gave: the queue is on the same one.
+    fn queue_at(&mut self, index: i32, spotify: bool) {
+        if self.stand_in.of_shared
+            && let Ok(i) = usize::try_from(index)
+        {
+            self.queue_list_at(i, spotify);
+        }
+    }
+
+    /// Where the stand-in playing plays from.
+    pub(crate) fn stand_in_place(&self) -> Option<Place> {
+        self.stand_in.place.clone().filter(|_| self.stand_in_now().is_some())
     }
 
     fn list_uri(&self, index: i32) -> Option<String> {
@@ -295,6 +329,7 @@ impl Brain {
         self.list
             .shown_before(self.store.with(|s| s.track.as_ref().and_then(uri_of)));
         self.phone_stop_for_other();
+        self.queue_at(index, true);
         let Some(spotify) = &self.book.spotify else { return };
         match context {
             Some(c) => spotify.play_context(&c, Some(uri), uris, index, 0, false),
@@ -305,7 +340,8 @@ impl Brain {
     /// The list's song `a` names, looked up on YouTube Music and played from there; not found: said, and the list goes on.
     fn look_for_stand_in(&mut self, mut a: Asked, fresh: bool) {
         let Some(uri) = self.list_uri(a.index) else { return };
-        self.stand_in.ticket += 1;
+        self.last_token += 1;
+        self.stand_in.ticket = self.last_token;
         self.stand_in.asked = None;
         self.book.known.log(format!(
             "list #{} of {} stands in (dir {}{}{})",
@@ -324,28 +360,50 @@ impl Brain {
         {
             s.yield_to_other();
         }
-        // (폴백 모드 went off meanwhile: nothing is looked up, the list goes on with Spotify's songs; and an episode, the
-        // owner's own file: nothing to look for)
-        let want = self.book.known.wanted(&uri).filter(|_| self.book.host.fallback_on());
-        let Some(w) = want else {
-            self.pass_on(&a);
-            return;
-        };
+        // (폴백 모드 went off meanwhile and the phone's music is not there: nothing is looked up, the list goes on with
+        // Spotify's songs; and an episode, the owner's own file: nothing to look for)
+        a.left = others(&[Source::Spotify], self.book.host.order(), self.book.stand_ins()).into();
         a.already = self.book.known.known(&uri, self.shell.clock());
-        // (not looked up yet: said, and the player shows the song being looked for instead of the one Spotify went on to)
-        if a.already.is_none() {
-            if fresh || a.parked {
-                self.book.host.say(Said::Looking, &w.title);
-            }
-            if a.parked && !owns {
-                self.show_looking(&w);
-            }
-        }
-        self.stand_in.asked = Some(a);
-        self.book.host.look_up(w, Some(self.stand_in.ticket), false);
+        self.look_on(a, fresh);
     }
 
-    /// On neither: the list goes on in the way it was moving; a tapped song leaves things as they are.
+    /// The song `a` names is looked for in the next of the sources left.
+    fn look_on(&mut self, mut a: Asked, fresh: bool) {
+        let want = self.list_uri(a.index).and_then(|u| self.book.known.wanted(&u));
+        while let (Some(s), Some(w)) = (a.left.pop_front(), &want) {
+            if s != Source::Ytm {
+                if let Some(song) = self.book.file_of(&w.uri) {
+                    self.book
+                        .known
+                        .pair(&track_of(w).id, &song.track_id(), siren_match::links::Sure::Name);
+                    self.start_stand_in(&a, song);
+                    return;
+                }
+                continue;
+            }
+            // (not looked up yet: said, and the player shows the song being looked for instead of the one Spotify went on to)
+            if a.already.is_none() {
+                if fresh || a.parked {
+                    self.book.host.say(Said::Looking, &w.title);
+                }
+                if a.parked && !self.phone_owns() {
+                    self.show_looking(w);
+                }
+            }
+            self.stand_in.asked = Some(a);
+            self.book.host.look_up(w.clone(), Some(self.stand_in.ticket), false);
+            return;
+        }
+        // (said once: a song known to be on neither is passed quietly the next time round; a tapped one is always answered)
+        if let (Some(said), Some(w)) = (a.said, &want)
+            && (a.already.is_none() || a.dir == 0)
+        {
+            self.book.host.say(said, &w.title);
+        }
+        self.pass_on(&a);
+    }
+
+    /// On none of them: the list goes on in the way it was moving; a tapped song leaves things as they are.
     fn pass_on(&mut self, a: &Asked) {
         let next = if a.passes > 0 {
             let (all, never) = (self.repeats_all(), self.never_spotify());
@@ -363,37 +421,54 @@ impl Brain {
         if ticket != self.stand_in.ticket {
             return;
         }
-        let Some(a) = self.stand_in.asked.take() else { return };
-        let said = match found {
-            Found::Song(y) => {
-                self.start_stand_in(&a, *y);
+        let Some(mut a) = self.stand_in.asked.take() else {
+            return;
+        };
+        a.said = Some(match found {
+            Found::Song(mut y) => {
+                // (a row read off an album's page signed in comes without its length: the list's song's until the player
+                // knows it)
+                if y.duration_ms <= 0 {
+                    let w = self.list_uri(a.index).and_then(|u| self.book.known.wanted(&u));
+                    y.duration_ms = w.map_or(0, |w| w.duration_ms);
+                }
+                self.start_stand_in(&a, song_of(*y));
                 return;
             }
             Found::None => Said::NotThere,
             Found::Failed => Said::NoAnswer,
-        };
-        // (said once: a song known to be on neither is passed quietly the next time round; a tapped one is always answered)
-        if (a.already.is_none() || a.dir == 0)
-            && let Some(w) = self.list_uri(a.index).and_then(|u| self.book.known.wanted(&u))
-        {
-            self.book.host.say(said, &w.title);
-        }
-        self.pass_on(&a);
+        });
+        self.look_on(a, false);
     }
 
-    fn start_stand_in(&mut self, a: &Asked, mut y: YtmRow) {
+    /// The song standing in is not the list's: it is not taken for it again, and another is looked for; there is none: the
+    /// list goes on.
+    pub(crate) fn not_this_stand_in(&mut self) -> bool {
+        let Some(at) = self.stand_in_now() else { return false };
+        let Some((uri, id)) = self.list_uri(at).zip(self.stand_in.id.clone()) else {
+            return false;
+        };
+        self.book.known.reject(&uri, &id);
+        self.go(stand_in(at, 1, false), true, PASS_MAX);
+        true
+    }
+
+    fn start_stand_in(&mut self, a: &Asked, song: PhoneSong) {
         let Some(uri) = self.list_uri(a.index) else { return };
         let known = self.book.known.clone();
         self.stand_in.looking = false;
         self.stand_in.looking_back = None;
         self.list.standing_in(a.index);
-        // (a row read off an album's page signed in comes without its length: the list's song's until the player knows it)
-        if y.duration_ms <= 0 {
-            y.duration_ms = known.wanted(&uri).map_or(0, |w| w.duration_ms);
+        self.queue_at(a.index, false);
+        known.stands_in(&song.track_id(), &uri);
+        if song.ytm.is_none() {
+            known.on_phone(&uri);
         }
-        known.stands_in(&y.id, &uri);
-        let song = song_of(y);
         self.stand_in.id = Some(song.track_id());
+        // (a list the user tapped while a shared playlist played: that queue is over now, not before its song was found)
+        if !self.stand_in.of_shared {
+            self.shared_clear();
+        }
         // (a shared playlist's Spotify song: the place and the next songs are that playlist's)
         let shared = self.mixed.place();
         let is_shared = shared.is_some();
@@ -408,7 +483,7 @@ impl Brain {
             (place, after.collect())
         });
         self.stand_in.after = Arc::new(after);
-        let title = if place.name.is_empty() {
+        let title = if place.name.is_empty() && song.ytm.is_some() {
             "YouTube Music"
         } else {
             &place.name
@@ -427,6 +502,7 @@ impl Brain {
             .list
             .from(a.index, dir, self.repeats_all(), self.never_spotify(), &self.book);
         if let Some(Act::StandIn { index, .. }) = next
+            && self.book.host.fallback_on()
             && let Some(w) = self.list_uri(index).and_then(|u| known.wanted(&u))
         {
             self.book.host.look_up(w, None, false);
@@ -475,9 +551,13 @@ impl Brain {
         if repeat == Repeat::One {
             return false;
         }
-        let act = self
-            .list
-            .from(at, 1, repeat == Repeat::All, self.never_spotify(), &self.book);
+        let act = self.list.from(
+            at,
+            1,
+            repeat == Repeat::All && !self.mixed.is_active(),
+            self.never_spotify(),
+            &self.book,
+        );
         if act.is_some() {
             self.go(act, false, PASS_MAX);
             return true;
@@ -495,7 +575,8 @@ impl Brain {
     /// whose song already plays finds no ask waiting.
     pub(crate) fn refused(&mut self, p: &Problem) -> bool {
         let elsewhere = self.book.spotify.as_ref().is_some_and(|s| s.reported().is_some()) && !self.book.in_app();
-        if !self.book.host.fallback_on() || elsewhere || !answers(p.code) {
+        let asked = self.list.waiting().and_then(|i| self.list_uri(i));
+        if elsewhere || !answers(p.code) || !asked.is_some_and(|u| self.has_stand_in(&u)) {
             return false;
         }
         let act = self.list.refused(wholesale(p.code, &p.detail, &p.message), &self.book);

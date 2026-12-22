@@ -1,17 +1,21 @@
 //! What is around the players: 폴백 모드's songs, the shared playlist playing, the user's other device, the sleep timer. The
 //! brain ([`PlayBrain`]) is joined to them once, and asks the app through [`PlayHost`].
 
+use crate::kept::SongLinkFile;
 use crate::play::PlayBrain;
 use crate::playlists::{WholePlaylist, playlist};
 use crate::spotify::SpotifyPlayer;
 use siren_play as play;
+use siren_play::Added;
 use siren_play::host::{Host, Said};
 use siren_play::known::{self, Ahead, Failed, Found, Known, ListSong, Listener, Pages, RowKind, Searches, YtmRow};
 use siren_play::mixed::{Note, Saved};
+use siren_play::resolve::{self, Order, Source, Usable};
 use siren_play::song::PhoneSong;
 use siren_play::spotify::Problem;
+use siren_play::state::Place;
 use siren_sync::Entry;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 #[uniffi::remote(Record)]
 pub struct ListSong {
@@ -110,8 +114,6 @@ impl From<LookedUp> for Found {
 pub trait KnownListener: Send + Sync {
     /// What is known of a song changed: the rows showing it read again.
     fn changed(&self);
-    /// A list's song was found on YouTube Music.
-    fn paired(&self, uri: String, video_id: String);
     fn log(&self, line: String);
 }
 
@@ -120,9 +122,6 @@ struct Told(Arc<dyn KnownListener>);
 impl Listener for Told {
     fn changed(&self) {
         self.0.changed();
-    }
-    fn paired(&self, uri: &str, video_id: &str) {
-        self.0.paired(uri.into(), video_id.into());
     }
     fn log(&self, line: String) {
         self.0.log(line);
@@ -200,11 +199,24 @@ impl KnownSongs {
     pub fn hit(&self, uri: String) -> Option<YtmRow> {
         self.0.hit(&uri)
     }
-    pub fn stands_in(&self, video_id: String, uri: String) {
-        self.0.stands_in(&video_id, &uri);
+    /// The player's song `id` plays in the place of the list's song `uri`.
+    pub fn stands_in(&self, id: String, uri: String) {
+        self.0.stands_in(&id, &uri);
     }
-    pub fn is_stand_in(&self, video_id: String) -> bool {
-        self.0.is_stand_in(&video_id)
+    pub fn is_stand_in(&self, id: String) -> bool {
+        self.0.is_stand_in(&id)
+    }
+    /// Where the songs found to be the same are written down; none: nowhere.
+    pub fn keep_links(&self, links: Option<Arc<SongLinkFile>>) {
+        self.0.keep_links(links.map(|l| l.links()));
+    }
+    /// The song `uri` is among this device's music.
+    pub fn on_phone(&self, uri: String) {
+        self.0.on_phone(&uri);
+    }
+    /// The user says the player's song `id` is not the one at `uri`.
+    pub fn reject(&self, uri: String, id: String) {
+        self.0.reject(&uri, &id);
     }
     pub fn stands_for(&self, id: String) -> Option<String> {
         self.0.stands_for(&id)
@@ -303,6 +315,8 @@ pub enum Note {
     NotFound,
     FromPhone { named: bool },
     FromSpotify { named: bool },
+    FromYtm,
+    OnlySpotify,
 }
 
 /// What the brain asks of the app around the players. Nothing here may throw or wait; what takes its time is answered under
@@ -312,6 +326,9 @@ pub trait PlayHost: Send + Sync {
     /// Another Siren plays and this one is its remote.
     fn remote(&self) -> bool;
     fn far(&self, what: Far);
+
+    /// The order the user wants the sources asked in ([`play_order`]).
+    fn order(&self) -> String;
 
     /// 폴백 모드 is on and YouTube Music signed in to.
     fn fallback_on(&self) -> bool;
@@ -354,6 +371,9 @@ impl Host for App {
     }
     fn far(&self, what: play::host::Far) {
         self.0.far(what.into());
+    }
+    fn order(&self) -> Order {
+        resolve::order(&self.0.order())
     }
     fn fallback_on(&self) -> bool {
         self.0.fallback_on()
@@ -405,13 +425,62 @@ impl Host for App {
     }
 }
 
+#[uniffi::remote(Enum)]
+pub enum Source {
+    Spotify,
+    Ytm,
+    Phone,
+}
+
+#[uniffi::remote(Record)]
+pub struct Usable {
+    pub spotify: bool,
+    pub ytm: bool,
+    pub phone: bool,
+    pub elsewhere: bool,
+}
+
+/// The sources in the order `kept` in the settings, all three.
+#[uniffi::export]
+pub fn play_order(kept: String) -> Vec<Source> {
+    resolve::order(&kept).into()
+}
+
+/// How an order is kept.
+#[uniffi::export]
+pub fn play_order_kept(order: Vec<Source>) -> String {
+    let names: Vec<&str> = order.into_iter().map(Source::name).collect();
+    names.join(",")
+}
+
+/// Of the sources a row `has`, the one it plays from.
+#[uniffi::export]
+pub fn plays_from(has: Vec<Source>, kept: String, now: Usable) -> Option<Source> {
+    resolve::first(&has, resolve::order(&kept), now)
+}
+
+/// Where the same song is looked for when it can't play from the ones `tried`.
+#[uniffi::export]
+pub fn looks_in(tried: Vec<Source>, kept: String, now: Usable) -> Vec<Source> {
+    resolve::others(&tried, resolve::order(&kept), now)
+}
+
+/// `same` is `e`'s recording, sure enough to play in its place without asking.
+#[uniffi::export]
+pub fn surely_same(e: Entry, same: Entry) -> bool {
+    resolve::surely(&e, &same)
+}
+
 /// The shared playlist playing, without its songs.
 #[derive(uniffi::Record)]
 pub struct SharedNow {
     pub active: bool,
+    /// The shared playlist it began as, "" another list.
     pub playlist: String,
     pub index: u32,
     pub waiting: bool,
+    /// The songs after the one it is on.
+    pub left: u32,
 }
 
 /// The Spotify list playing, as 폴백 모드 follows it.
@@ -433,7 +502,15 @@ pub struct SleepNow {
     pub end_of_song: bool,
 }
 
-/// The playlist whose queue is kept in `saved`.
+/// What came of putting a song into what plays.
+#[uniffi::remote(Enum)]
+pub enum Added {
+    Yes,
+    No,
+    BySpotify,
+}
+
+/// The playlist whose queue is kept in `saved`; None for one kept with its songs.
 #[uniffi::export]
 pub fn shared_saved_playlist(saved: String) -> Option<String> {
     Saved::decode(&saved).map(|s| s.playlist)
@@ -471,6 +548,18 @@ pub fn unplug_pauses_spotify(on: bool, phone_owns: bool, in_app: bool, playing: 
 impl PlayBrain {
     pub fn join(&self, spotify: Arc<SpotifyPlayer>, known: Arc<KnownSongs>, host: Arc<dyn PlayHost>) {
         self.0.join(spotify.player(), known.0.clone(), Arc::new(App(host)));
+    }
+
+    /// A song plays in another's place now. Never from inside a call.
+    pub fn standing_in(&self) -> bool {
+        self.0.standing_in()
+    }
+
+    /// The song playing in another's place is not it: another is looked for.
+    pub fn not_this(&self) {
+        self.0.run(|b| {
+            b.not_this();
+        });
     }
 
     // ---- what the app answers
@@ -578,6 +667,7 @@ impl PlayBrain {
             active: s.active,
             index: s.index as u32,
             waiting: s.waiting,
+            left: s.left as u32,
             playlist: s.playlist,
         }
     }
@@ -588,17 +678,36 @@ impl PlayBrain {
         let pl = playlist(pl);
         self.0.run(move |b| b.shared_play(&pl, start, shuffled, start_ms));
     }
+    /// Songs of any source as the app's own queue, `at` where it says it plays from (`count` is not read).
+    pub fn play_list(&self, songs: Vec<Entry>, at: Place, start: i32, shuffled: bool, start_ms: i64) {
+        self.0.run(move |b| b.play_list(songs, at, start, shuffled, start_ms));
+    }
     pub fn shared_clear(&self) {
         self.0.run(|b| b.shared_clear());
     }
-    /// The queue kept in `saved` is back on `pl`, nothing played; false: it can't be.
-    pub fn shared_restore(&self, saved: String, pl: WholePlaylist) -> bool {
-        let pl = playlist(pl);
+    /// The queue kept in `saved` is back, nothing played; false: it can't be. `pl`: the playlist it is of.
+    pub fn shared_restore(&self, saved: String, pl: Option<WholePlaylist>) -> bool {
+        let pl = pl.map(playlist);
         let was_on = self.0.shared().active;
         self.0.run(move |b| {
-            b.shared_restore(&saved, &pl);
+            b.shared_restore(&saved, pl.as_ref());
         });
         !was_on && self.0.shared().active
+    }
+    /// `song` right after the one playing, or (`next` false) after those put there before.
+    pub fn enqueue(&self, song: Entry, next: bool) -> Added {
+        let came = Arc::new(Mutex::new(Added::Yes));
+        let tell = came.clone();
+        self.0
+            .run(move |b| *tell.lock().unwrap_or_else(PoisonError::into_inner) = b.enqueue(song, next));
+        *came.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+    /// The `row`-th of the songs after the one playing, `id`, goes out, or to the place `to` of them.
+    pub fn queue_remove(&self, row: u32, id: String) {
+        self.0.run(move |b| b.queue_remove(row as usize, &id));
+    }
+    pub fn queue_move(&self, row: u32, id: String, to: u32) {
+        self.0.run(move |b| b.queue_move(row as usize, &id, to as usize));
     }
     /// A state of the in-app Spotify player.
     pub fn shared_spotify_state(&self, id: String, paused: bool, pos_ms: i64, dur_ms: i64) {
