@@ -106,10 +106,9 @@ class FilePreferences(private val file: File?) : SharedPreferences {
 
     private companion object {
         /** One writer for all files, so writes keep their order. */
-        val writer = Executors.newSingleThreadExecutor { r -> Thread(r, "siren-prefs") }.also { w ->
+        val writer = Executors.newSingleThreadExecutor { r -> Thread(r, "siren-prefs").apply { isDaemon = true } }.also { w ->
             // (what was set last is on disk when the app goes)
             Runtime.getRuntime().addShutdownHook(Thread { w.shutdown(); w.awaitTermination(3, java.util.concurrent.TimeUnit.SECONDS) })
-            (w as java.util.concurrent.ThreadPoolExecutor).threadFactory = java.util.concurrent.ThreadFactory { r -> Thread(r, "siren-prefs").apply { isDaemon = true } }
         }
 
         fun text(m: Map<String, Any>): String = JSONObject().also { o ->

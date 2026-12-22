@@ -49,15 +49,6 @@ import com.oneuibook.siren.next.ui.place
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 
-/**
- * What the settings' player preview needs from the shell: the app's window, as the player is laid out for it, and
- * whether the real player stands beside the pages now (a split), where the preview is not shown: the player itself
- * changes there (docs/SETTINGS_REGROUP_PLAN.md §5).
- */
-class PreviewHost(val win: WindowSpec, val beside: Boolean)
-
-val LocalPreviewHost = androidx.compose.runtime.compositionLocalOf<PreviewHost?> { null }
-
 object PlayerPreviewSize {
     /** The preview above the list: at most this share of the page's height … */
     const val SHARE = 0.4f

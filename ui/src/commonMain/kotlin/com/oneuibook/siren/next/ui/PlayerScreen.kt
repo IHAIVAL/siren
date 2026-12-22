@@ -829,7 +829,7 @@ fun PlayerScreen(
             val playerInk = StatusInk.playerSays(fullTop, clipUnderBar && clipK >= 0.5f, lay.lyricsAlpha >= 0.5f, barLight, beside, pagesLight = !themeDark)
             androidx.compose.runtime.SideEffect {
                 StatusInk.player = playerInk
-                veilPages = StatusInk.veil(beside, playerInk, !themeDark)
+                veilPages = win.statusBar && StatusInk.veil(beside, playerInk, !themeDark)
             }
             androidx.compose.runtime.DisposableEffect(Unit) { onDispose { StatusInk.player = null } }
             // (the background, the cover and its mirror are recorded: the strip's glass blurs them, old bgNode)
@@ -1321,7 +1321,7 @@ fun PlayerScreen(
             }
             }
             // (3.8.1: beside dark pages the icons stay light; a light cover under them gets the veil the pages would)
-            if (beside) BarVeil(LBox(0f, 0f, o.w, win.insets.top + StatusInk.SPLIT_VEIL_BELOW), StatusInk.SPLIT_VEIL_COVER, StatusInk.veil(true, playerInk, barLight == true && lay.lyricsAlpha < 0.5f))
+            if (beside) BarVeil(LBox(0f, 0f, o.w, win.insets.top + StatusInk.SPLIT_VEIL_BELOW), StatusInk.SPLIT_VEIL_COVER, win.statusBar && StatusInk.veil(true, playerInk, barLight == true && lay.lyricsAlpha < 0.5f))
             // ⋮ at the player's top right (old placeMoreTop)
             // (feedback 6: where the lyric buttons come up to ⋮'s dots on its row, ⋮'s touch area starts where they end, so
             // a tap on Sing is never taken by ⋮; the dots stay where they are)

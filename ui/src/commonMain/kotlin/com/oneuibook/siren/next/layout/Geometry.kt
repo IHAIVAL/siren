@@ -41,6 +41,8 @@ data class WindowSpec(
     val multiWindow: Boolean = false,
     /** The corner radius of the screen the window is on, as the device tells it (dp); 0: it tells none ([Layout.splitR]). */
     val corner: Float = 0f,
+    /** The system draws its own icons over the window's top (a phone's status bar); false in a PC's window, which needs no veil for them. */
+    val statusBar: Boolean = true,
 ) {
     val box: Box get() = Box(0f, 0f, w, h)
     val landscape: Boolean get() = w > h
