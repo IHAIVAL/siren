@@ -1164,7 +1164,7 @@ class SirenApp : Application() {
             override fun loggedIn() = auth.loggedIn
             // (roadmap P3: an ISRC match first, a name match only when the lengths are close)
             override fun findLocal(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry) = com.oneuibook.siren.next.playlist.UnifiedPlaylists.best(e,
-                library.songs.filter { com.oneuibook.siren.next.playlist.UnifiedPlaylists.sameSong(e.title, e.artist, it.title, it.artist) && local.playable(it) }
+                com.oneuibook.siren.next.playlist.UnifiedPlaylists.sameSongs(e.title, e.artist, library.songs, { it.title }, { it.artist }).filter { local.playable(it) }
                     .mapNotNull { com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromItem(com.oneuibook.siren.next.local.LocalLibrary.item(it)) })
             override fun findOnSpotify(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry, done: (com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry?) -> Unit) {
                 io.execute {
@@ -1252,9 +1252,8 @@ class SirenApp : Application() {
                 browse.spotify.get("/search?type=track&limit=10&q=" + com.oneuibook.siren.next.spotify.SpotifyBrowse.enc(q)).optJSONObject("tracks")?.optJSONArray("items")
             }.getOrElse { return null } ?: continue
             val found = (0 until a.length()).mapNotNull { i -> com.oneuibook.siren.next.browse.Items.item(a.optJSONObject(i)) }
-            ym.pickAllowingNamedApart(w, found, { it.title }, { it.subtitle }, { it.durationMs }) { t1, a1, t2, a2 ->
-                com.oneuibook.siren.next.playlist.UnifiedPlaylists.sameSong(t1, a1, t2, a2)
-            }?.let { return it.uri.removePrefix("spotify:track:") }
+            ym.pickAllowingNamedApart(w, found, { it.title }, { it.subtitle }, { it.durationMs })
+                ?.let { return it.uri.removePrefix("spotify:track:") }
         }
         return ""
     }

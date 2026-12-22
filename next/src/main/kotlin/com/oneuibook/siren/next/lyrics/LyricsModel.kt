@@ -21,7 +21,9 @@ data class Line(
     /** A note of the app's own over the lyrics ("다른 버전 가사 · 시간은 대략", [LyricsBorrow]): shown as a credit line. */
     val note: Boolean = false,
 ) {
-    val credit: Boolean get() = note || LyricsText.isCreditLine(text)
+    /** (asked of the core once a line: the page asks it of every line at every frame) */
+    @Transient private var creditLine: Boolean? = null
+    val credit: Boolean get() = note || (creditLine ?: LyricsText.isCreditLine(text).also { creditLine = it })
 }
 
 /** A song's lyrics. [srcDurationMs]: the length of the recording these lyrics belong to (0 unknown). */

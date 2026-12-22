@@ -18,4 +18,6 @@ name = "uniffi-bindgen"
 required-features = ["bindgen"]
 
 [dependencies]
+siren-lyrics = { workspace = true }
+siren-match = { workspace = true }
 uniffi = { workspace = true }

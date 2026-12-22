@@ -21,7 +21,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Press.pressable
-import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
 import com.oneuibook.siren.next.spotify.UrlHttp
 import com.oneuibook.siren.next.ytm.Ytm
@@ -163,7 +162,7 @@ internal class YtmTaps(private val m: BrowseModel, private val a: BrowseActions)
             m.opening = null
             rows[s.id] = YtmRowState.Finding
             val r = withContext(Dispatchers.IO) {
-                YtmHandoff.find(s, local, spotifyIn, { text -> spotifyTracks(m, text) }, { t1, a1, t2, a2 -> UnifiedPlaylists.sameSong(t1, a1, t2, a2) })
+                YtmHandoff.find(s, local, spotifyIn, { text -> spotifyTracks(m, text) })
             }
             // (nothing plays over a song picked while the same one was looked for elsewhere)
             val stale = m.opening != null

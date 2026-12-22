@@ -1,54 +1,32 @@
 package com.oneuibook.siren.next.lyrics
 
+import com.oneuibook.siren.next.core.ffi.lyricsLengthGroup
+import com.oneuibook.siren.next.core.ffi.lyricsRank
 import java.util.concurrent.ExecutorCompletionService
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.TimeUnit
 
 /**
  * Which synced lyrics a song gets (§3.3, user 12-05, replaces word sync → popularity):
- *  1. the lyrics' recording is as long as the track (within [LENGTH_OK_MS]); far off goes to the back,
+ *  1. the lyrics' recording is as long as the track (within 3 s); far off goes to the back,
  *  2. word sync before line sync,
  *  3. the first sung line starts closest to where the vocals start,
  *  4. source order.
  *
  * Nobody tells the app where the vocals start, so rule 3 takes the candidates' own answer: the median of their first
- * sung lines. Starts within [START_TIE_MS] of each other count as the same, so rule 4 decides between them.
+ * sung lines. Starts within 0.5 s of each other count as the same, so rule 4 decides between them.
  * Foreign lyrics with Korean lines in the originals' places come last of all (old rule, "Cry Baby"); plain lyrics only
- * when nobody has synced ones.
+ * when nobody has synced ones. The order is worked out in the core (core/siren-lyrics, rank.rs).
  */
 object SyncOrder {
-    const val LENGTH_OK_MS = 3000L
-    const val START_TIE_MS = 500L
-
     /** A provider's answer with its place in the source order. */
     data class Cand(val lyrics: Lyrics, val order: Int)
 
     /** [cands] best first; unsynced ones are left out. */
-    fun rank(cands: List<Cand>, trackMs: Long): List<Cand> {
-        val synced = cands.filter { it.lyrics.synced && it.lyrics.lines.isNotEmpty() }
-        val starts = synced.map { it.lyrics.firstStartMs }.filter { it >= 0 }.sorted()
-        val vocal = if (starts.isEmpty()) -1L else starts[starts.size / 2]
-        return synced.sortedWith(compareBy<Cand>(
-            { if (LyricsText.mixedKorean(it.lyrics)) 1 else 0 },
-            { lengthGroup(it.lyrics, trackMs) },
-            { if (it.lyrics.wordSynced) 0 else 1 },
-            { startBucket(it.lyrics, vocal) },
-            { it.order },
-        ))
-    }
+    fun rank(cands: List<Cand>, trackMs: Long): List<Cand> = lyricsRank(cands.map { it.lyrics.wire() }, cands.map { it.order }, trackMs).map { cands[it.toInt()] }
 
     /** 0 as long as the track, 1 unknown, 2 far off. */
-    fun lengthGroup(l: Lyrics, trackMs: Long): Int = when {
-        trackMs <= 0 || l.srcDurationMs <= 0 -> 1
-        kotlin.math.abs(l.srcDurationMs - trackMs) <= LENGTH_OK_MS -> 0
-        else -> 2
-    }
-
-    private fun startBucket(l: Lyrics, vocal: Long): Long {
-        val s = l.firstStartMs
-        if (vocal < 0 || s < 0) return Long.MAX_VALUE
-        return kotlin.math.abs(s - vocal) / START_TIE_MS
-    }
+    fun lengthGroup(l: Lyrics, trackMs: Long): Int = lyricsLengthGroup(l.srcDurationMs, trackMs)
 }
 
 /**

@@ -118,7 +118,7 @@ internal object GoldenJson {
         return o
     }
 
-    private fun fields(c: Class<*>) = c.declaredFields.filter { !Modifier.isStatic(it.modifiers) && !it.isSynthetic }.onEach { it.isAccessible = true }
+    private fun fields(c: Class<*>) = c.declaredFields.filter { !Modifier.isStatic(it.modifiers) && !Modifier.isTransient(it.modifiers) && !it.isSynthetic }.onEach { it.isAccessible = true }
 
     private const val WIDE = 110
 
@@ -137,8 +137,6 @@ internal object GoldenJson {
             } else {
                 val out = line(c.get("out"))
                 append(if (out.length + c.getJSONObject("in").toString().length > WIDE) ",\n \"out\": " else ", \"out\": ").append(out)
-                // (kept as it is: not recorded by a test run, golden/README.md)
-                if (c.has("onPhone")) append(",\n \"onPhone\": ").append(line(c.get("onPhone")))
             }
             append(if (i < cases.size - 1) "},\n" else "}\n")
         }

@@ -49,7 +49,7 @@ class LinkShare(private val app: SirenApp) {
     private fun findHere(e: UnifiedPlaylists.Entry): UnifiedPlaylists.Entry? {
         val l = app.library.state.value
         if (!l.loaded || !l.permitted) return null
-        val s = l.songs.firstOrNull { it.ytm == null && UnifiedPlaylists.sameSong(e.title, e.artist, it.title, it.artist) &&
+        val s = UnifiedPlaylists.sameSongs(e.title, e.artist, l.songs, { it.title }, { it.artist }).firstOrNull { it.ytm == null &&
             (e.durationMs <= 0 || it.durationMs <= 0 || Math.abs(e.durationMs - it.durationMs) <= 3_000L) } ?: return null
         return e.copy(id = s.trackId.local, uri = s.uri)
     }

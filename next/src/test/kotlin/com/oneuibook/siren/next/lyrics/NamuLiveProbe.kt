@@ -112,8 +112,9 @@ class NamuLiveProbe {
     private fun align(q: LyricsQuery, base: Lyrics, m: Namuwiki.Match, namu: Namuwiki) {
         out("synced: ${base.source} lines=${base.lines.size} synced=${base.synced}")
         base.lines.forEachIndexed { i, l -> out("S$i ${l.startMs} ${mask(l.text)} tr=${!l.trans.isNullOrBlank()}") }
-        Pairs.trace = { out("  $it") }
-        val r = try { Pairs.retime(base, m.pairs, true) } finally { Pairs.trace = null }
+        Pairs.Log.clear()
+        val r = Pairs.retime(base, m.pairs, true)
+        out(Pairs.Log.text())
         out("retime: ${if (r == null) "NULL" else "lines=${r.lines.size} translated=${r.lines.count { !it.trans.isNullOrBlank() }}"}")
         r?.lines?.forEachIndexed { i, l -> out("R$i ${l.startMs} ${mask(l.text)} tr=${!l.trans.isNullOrBlank()}") }
         val (ap, n) = Pairs.apply(base, m.pairs)

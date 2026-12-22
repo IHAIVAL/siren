@@ -1,7 +1,10 @@
 # golden: 오늘의 Kotlin 동작을 받아 적은 것
 
 Rust로 옮길 때(`docs/RUST_PC_PLAN.md`) 고친 버그가 되살아나지 않게, 3.7.2(441c60a)의 Kotlin 코드가 내는 답을 입력과 함께 적어 둔 파일입니다.
-Kotlin과 Rust가 같은 파일로 검사합니다. 지금은 Kotlin 쪽 `next/src/test/…/golden/GoldenTest`가 단위 테스트와 함께 돕니다.
+Kotlin과 Rust가 같은 파일로 검사합니다. Kotlin 쪽은 `next/src/test/…/golden/GoldenTest`가 단위 테스트와 함께 돌고, Rust로 옮긴 폴더는
+`core/<crate>/tests/golden.rs`가 `cargo test`로 직접 검사합니다. 옮긴 뒤의 `GoldenTest`는 앱이 부르는 그대로(Kotlin 껍데기 → Rust)를 봅니다.
+
+- 옮김: `match/` 전부, `lyrics/` 전부(가사 줄 찾기 `line-at`, `timeline`의 `slot`, 저장 형식 `store`는 아직 Kotlin). 나머지 폴더는 Kotlin만.
 
 **여기 적힌 답은 "옳은 답"이 아니라 "지금의 답"입니다.** 이상해 보이는 답도 그대로 적었습니다. 고치고 싶으면 옮기는 일과 따로 고치고 그때 다시 적습니다.
 
@@ -44,9 +47,9 @@ Kotlin과 Rust가 같은 파일로 검사합니다. 지금은 Kotlin 쪽 `next/s
 
 ## 옮길 때 조심할 것
 
-- **`onPhone`이 있는 답은 Rust가 `out`이 아니라 `onPhone`을 내야 합니다.** 정규식의 `\b \w \s \d`가 휴대폰(ICU)에서는 모든 문자에, PC의 자바에서는 ASCII에만
-  맞습니다. `노래cover`의 `\bcover`가 그 예입니다. `onPhone`은 자바의 `UNICODE_CHARACTER_CLASS`를 모든 정규식에 켜고 낸 답이고, 휴대폰에서 잰 것은 아닙니다.
-  Rust `regex`의 기본값(유니코드)이 휴대폰 쪽입니다.
+- 정규식의 `\b \w \s \d`는 휴대폰(ICU)에서는 모든 문자에, PC의 자바에서는 ASCII에만 맞습니다. `노래cover`의 `\bcover`가 그 예입니다.
+  적어 둔 답은 휴대폰 쪽입니다. Rust `regex`의 기본값(유니코드)이 그쪽이라 그대로 쓰면 되고, 줄 끝(`.`, `$`)만 `siren_text::DOT`·`END`를 씁니다.
+  (3.8.3까지 갈리던 10개에는 PC 답 `out`과 휴대폰 답 `onPhone`이 같이 있었는데, 이제 PC와 휴대폰이 같은 Rust를 쓰므로 휴대폰 답 하나만 남겼습니다.)
 - 글자는 UTF-16 단위로 다룹니다. 글자마다 거르는 함수는 BMP 밖의 글자(이모지, 𠮷)를 버리고, 길이 제한(`Peer`의 이름 60자)도 UTF-16으로 셉니다.
   이모지 가운데가 잘리는 경우는 JSON으로 적을 수 없어 뺐습니다. Rust는 글자 경계에서 자르면 됩니다.
 - 글자열 크기 비교(`sync/playlist-merge`)도 UTF-16 순서입니다. Rust의 `str` 비교와 BMP 밖에서 다릅니다.
@@ -57,10 +60,11 @@ Kotlin과 Rust가 같은 파일로 검사합니다. 지금은 Kotlin 쪽 `next/s
 ```
 ./gradlew :next:testDebugUnitTest -x behaviourDebugUnitTest --tests '*GoldenTest'
 GOLDEN_RECORD=1 ./gradlew :next:testDebugUnitTest -x behaviourDebugUnitTest --tests '*GoldenTest'
+(cd core && cargo test)
 ```
 
 둘째 줄은 비교하지 않고 답(`out`, `then`)을 지금 코드로 다시 적습니다. **동작을 일부러 바꾼 때만** 쓰고, 바뀐 줄을 커밋에서 하나씩 확인합니다.
-경우를 더하려면 `in`(과 `do`, `at`)만 적고 둘째 줄을 돌립니다. `onPhone`은 다시 적히지 않으니 그 경우의 답이 바뀌면 손으로 고칩니다.
+경우를 더하려면 `in`(과 `do`, `at`)만 적고 둘째 줄을 돌립니다.
 새 주제는 `MatchTopics`·`LyricsTopics`·`PlayTopics`·`OtherTopics` 가운데 하나에 넣습니다. 주제 없는 파일, 파일 없는 주제는 실패합니다.
 
 ## 없는 것

@@ -1,5 +1,7 @@
 package com.oneuibook.siren.next.lyrics
 
+import com.oneuibook.siren.next.core.ffi.lyricsKoreanShare
+import com.oneuibook.siren.next.core.ffi.pageEnough
 import org.json.JSONObject
 import java.io.File
 
@@ -125,11 +127,7 @@ class Fill(private val sources: List<FillSource>, private val misses: Misses? = 
         const val ENOUGH = 0.6f
 
         /** The share of the lines wanting a Korean line (sung, with letters, not Korean already) that have one. */
-        fun share(r: Lyrics): Float {
-            val want = r.lines.filter { !it.credit && it.text.any(Char::isLetter) && !LyricsText.hasHangul(it.text) }
-            if (want.isEmpty()) return 1f
-            return want.count { !it.trans.isNullOrBlank() } / want.size.toFloat()
-        }
+        fun share(r: Lyrics): Float = lyricsKoreanShare(r.wire())
 
         /** The user's order (0.0.7 feedback 18, 12-07): yure.me → Tistory → Namuwiki → other blogs → YouTube → Genius (Bugs removed, user 12-20 "웹 출처에 벅스 지우라니까"). */
         fun default(http: LyricsHttp, missFile: File, player: ((String) -> JSONObject?)? = null): Fill {
@@ -228,11 +226,7 @@ internal fun onLyrics(base: Lyrics, pairs: List<PageLine>, source: String, keepM
  * The pairs' Korean lines on [base] by their text, when a quarter of the lines (at least 2) match; null otherwise
  * (another song or version; old LyricsGenius.apply).
  */
-internal fun enough(base: Lyrics, pairs: List<PageLine>): Lyrics? {
-    if (base.lines.isEmpty() || pairs.isEmpty()) return null
-    val (r, n) = Pairs.apply(base, pairs)
-    return if (n >= maxOf(2, minOf(base.lines.size, pairs.size) / 4)) r else null
-}
+internal fun enough(base: Lyrics, pairs: List<PageLine>): Lyrics? = pageEnough(base.wire(), pairs.wire())?.app()
 
 internal fun join(a: String, b: String) = if (b.isEmpty()) a else "$a · $b"
 

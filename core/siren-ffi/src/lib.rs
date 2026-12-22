@@ -1,6 +1,8 @@
 //! What Kotlin sees of Siren's core. Android and the PC load the same bindings (UniFFI + JNA).
 
+mod lyrics;
 mod output_test;
+mod same_song;
 
 uniffi::setup_scaffolding!();
 

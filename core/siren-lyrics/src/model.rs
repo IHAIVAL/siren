@@ -1,0 +1,117 @@
+use crate::credit::is_credit_line;
+use siren_text::is_blank;
+
+/// One word of word-synced lyrics (ms).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Word {
+    pub start_ms: i64,
+    pub dur_ms: i64,
+    pub text: String,
+}
+
+impl Word {
+    pub fn end_ms(&self) -> i64 {
+        self.start_ms + self.dur_ms
+    }
+}
+
+/// One lyric line.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Line {
+    /// −1: unsynced.
+    pub start_ms: i64,
+    pub end_ms: i64,
+    pub text: String,
+    pub words: Option<Vec<Word>>,
+    /// The source's own Korean line.
+    pub trans: Option<String>,
+    /// How it sounds in Hangul.
+    pub pron: Option<String>,
+    /// The end came with the lyrics (word timing, YRC, a blank marker), not estimated.
+    pub explicit_end: bool,
+    /// A note of the app's own over the lyrics ("다른 버전 가사 · 시간은 대략"): shown as a credit line.
+    pub note: bool,
+}
+
+impl Line {
+    pub fn new(start_ms: i64, end_ms: i64, text: impl Into<String>) -> Line {
+        Line {
+            start_ms,
+            end_ms,
+            text: text.into(),
+            words: None,
+            trans: None,
+            pron: None,
+            explicit_end: end_ms > start_ms,
+            note: false,
+        }
+    }
+
+    /// The line with its words, if there are any.
+    pub(crate) fn with(self, words: Vec<Word>) -> Line {
+        Line {
+            words: (!words.is_empty()).then_some(words),
+            ..self
+        }
+    }
+
+    pub fn credit(&self) -> bool {
+        self.note || is_credit_line(&self.text)
+    }
+
+    /// Its words, none for a line that is not word-synced.
+    pub(crate) fn sung(&self) -> &[Word] {
+        self.words.as_deref().unwrap_or_default()
+    }
+}
+
+/// A song's lyrics.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct Lyrics {
+    pub lines: Vec<Line>,
+    pub synced: bool,
+    pub source: String,
+    /// The length of the recording these lyrics belong to (0 unknown).
+    pub src_duration_ms: i64,
+    /// The web page the lines (or the Korean ones) were read from, if any.
+    pub page: Option<String>,
+    /// Synced lyrics of another recording of the song, shown with borrowed timing ([crate::borrow]).
+    pub loose: bool,
+    /// The lyric version's tempo when it is known (0 unknown), to space its lines on this recording's.
+    pub src_bpm: f32,
+    /// The engine that translated the lines without a translation of their own, if any.
+    pub trans_by: Option<String>,
+}
+
+impl Lyrics {
+    /// The lines, synced or not; None when there is none.
+    pub(crate) fn of(lines: Vec<Line>, synced: bool) -> Option<Lyrics> {
+        (!lines.is_empty()).then(|| Lyrics {
+            lines,
+            synced,
+            ..Lyrics::default()
+        })
+    }
+
+    pub fn word_synced(&self) -> bool {
+        self.lines.iter().any(|l| !l.sung().is_empty())
+    }
+
+    /// The first sung line's start (credit lines skipped), or −1.
+    pub(crate) fn first_start_ms(&self) -> i64 {
+        self.lines
+            .iter()
+            .find(|l| l.start_ms >= 0 && !l.credit())
+            .map_or(-1, |l| l.start_ms)
+    }
+}
+
+/// An optional text that is there and not blank.
+pub(crate) fn told(s: &Option<String>) -> Option<&str> {
+    s.as_deref().filter(|t| !is_blank(t))
+}
+
+/// An optional text that is there and not empty.
+pub(crate) fn some(s: &Option<String>) -> Option<&str> {
+    s.as_deref().filter(|t| !t.is_empty())
+}

@@ -1,5 +1,9 @@
 package com.oneuibook.siren.next.lyrics
 
+import com.oneuibook.siren.next.core.ffi.timelineIsTagLine
+import com.oneuibook.siren.next.core.ffi.timelineShown
+import com.oneuibook.siren.next.core.wire
+
 /**
  * What the lyrics renderer draws (§3.3), worked out from the lyrics without drawing: one list for the page and for the
  * preview over the plateau, the line being sung at a time, and how much of it is sung.
@@ -9,8 +13,6 @@ object LyricsTimeline {
     const val BREAK_MS = 5000L
     /** A line stays the sung one this long after its end. */
     const val HOLD_MS = 400L
-    /** Letters fill at most this slowly when the lyrics have no word timing. */
-    const val LETTER_MS = 450L
 
     /**
      * A line as drawn. [caption]: the translation first, then the pronunciation with Sing on (never in the preview);
@@ -38,62 +40,18 @@ object LyricsTimeline {
         data object Quiet : Slot
     }
 
-    private val TAG_LINE = Regex("(?i)(\\bver\\.|\\bversion\\b|\\bM/?V\\b|music video|\\bTV size\\b|\\bfull size\\b|^\\s*[(\\[【].*[)\\]】]\\s*$)")
-
     /** A tag before the first lyric ("Anime ver. MV", "(TV size)"), not a lyric. */
-    fun isTagLine(t: String): Boolean = TAG_LINE.containsMatchIn(t)
+    fun isTagLine(t: String): Boolean = timelineIsTagLine(t.wire())
 
     /**
-     * The lines to draw. The page keeps credit lines (dimmed, [Shown.credit]); the [preview] leaves them out and never
-     * shows the pronunciation. Blank lines go (their time is a break).
+     * The lines to draw (core/siren-lyrics, timeline.rs). The page keeps credit lines (dimmed, [Shown.credit]); the
+     * [preview] leaves them out and never shows the pronunciation. Blank lines go (their time is a break).
+     * [koreanCredits]: the app speaks Korean, so the credit lines' labels do too.
      */
-    fun shown(l: Lyrics, sing: Boolean, preview: Boolean, koreanCredits: Boolean = false): List<Shown> {
-        val src = l.lines.filter { it.text.isNotBlank() && it.text.trim() != "♪" }
-        val firstLyric = src.indexOfFirst { !it.credit && !isTagLine(it.text) }
-        val out = ArrayList<Shown>(src.size)
-        for ((i, line) in src.withIndex()) {
-            val credit = line.credit || (firstLyric >= 0 && i < firstLyric) || firstLyric < 0
-            if (credit && preview) continue
-            val trans = line.trans?.takeIf { it.isNotBlank() }
-            val pron = line.pron?.takeIf { sing && !preview && it.isNotBlank() }
-            val caption = listOfNotNull(trans, pron).joinToString("\n").ifEmpty { null }
-            val pronFrom = if (trans != null && pron != null) trans.length + 1 else -1
-            // ([koreanCredits]: the app speaks Korean, so the credit lines' labels do too)
-            val text = line.text.trim().let { if (koreanCredits && line.credit) LyricsText.creditInKorean(it) else it }
-            if (!l.synced || line.startMs < 0) { out += Shown(-1, -1, text, caption, credit, emptyList(), pronFrom); continue }
-            if (credit) { out += Shown(line.startMs, line.startMs, text, caption, true, emptyList(), pronFrom); continue }
-            val next = src.drop(i + 1).firstOrNull { it.startMs >= 0 }?.startMs ?: -1
-            val end = when {
-                line.endMs > line.startMs -> line.endMs
-                next > line.startMs -> next
-                else -> line.startMs + 4000
-            }
-            out += Shown(line.startMs, end, text, caption, false, spans(line, text, end), pronFrom)
+    fun shown(l: Lyrics, sing: Boolean, preview: Boolean, koreanCredits: Boolean = false): List<Shown> =
+        timelineShown(l.wire(), sing, preview, koreanCredits).map { s ->
+            Shown(s.startMs, s.endMs, s.text, s.caption, s.credit, s.spans.map { Span(it.toChar, it.startMs, it.endMs) }, s.pronFrom)
         }
-        return out
-    }
-
-    /** Word timing as character spans; without it the letters fill evenly, at most [LETTER_MS] each. */
-    private fun spans(line: Line, text: String, end: Long): List<Span> {
-        val w = line.words
-        if (!w.isNullOrEmpty()) {
-            val out = ArrayList<Span>(w.size)
-            var at = 0
-            for (word in w) {
-                // the word's letters in the line's text, from where the last one ended
-                val t = word.text.trim()
-                val found = if (t.isEmpty()) -1 else text.indexOf(t, at)
-                at = if (found >= 0) found + t.length else (at + word.text.length).coerceAtMost(text.length)
-                out += Span(at, word.startMs, word.endMs)
-            }
-            if (at < text.length) out[out.size - 1] = out.last().copy(toChar = text.length)
-            return out
-        }
-        val letters = text.count { !it.isWhitespace() }
-        if (letters == 0) return emptyList()
-        val span = minOf(end - line.startMs, maxOf(800L, letters * LETTER_MS))
-        return listOf(Span(text.length, line.startMs, line.startMs + span.coerceAtLeast(1)))
-    }
 
     /** The slot at [posMs]: the sung line, the dots in a break over [BREAK_MS] (or before a late first line), or quiet. */
     fun slot(lines: List<Shown>, posMs: Long): Slot {

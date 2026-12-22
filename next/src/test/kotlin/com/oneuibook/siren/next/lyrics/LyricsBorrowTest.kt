@@ -36,11 +36,12 @@ class LyricsBorrowTest {
     }
 
     @Test fun creditLinesAreNotTheStart() {
-        assertEquals(1, LyricsBorrow.firstSung(studio()))
+        val d = LyricsBorrow.forTrack(studio(), "Made Up Song", 200_000, 35_000, null)!!
+        assertEquals("the line moved to the marked start is the first sung one", 1, d.lines.indexOfFirst { it.startMs == 35_000L })
     }
 
     @Test fun retimeShiftsEveryLineAndWordKeepingTheSpacing() {
-        val d = LyricsBorrow.retime(studio(), 35_000, 1.0)
+        val d = LyricsBorrow.forTrack(studio(), "Made Up Song", 200_000, 35_000, null)!!
         assertEquals(15_000L, d.lines[0].startMs)           // the credit line keeps its place before the song
         assertEquals(35_000L, d.lines[1].startMs)
         assertEquals(38_000L, d.lines[1].endMs)
@@ -125,7 +126,7 @@ class LyricsBorrowTest {
         assertSame(same, LyricsBorrow.forTrack(same, "Made Up Song - Live at the Hall", 230_000, -1, "note"))
         val plain = studio(synced = false)
         assertSame(plain, LyricsBorrow.forTrack(plain, "Made Up Song - Live at the Hall", 230_000, -1, "note"))
-        assertFalse(LyricsBorrow.applies(plain))
+        assertFalse(LyricsBorrow.applies(plain, 230_000))
     }
 
     /** 0.0.9 feedback 2: lyrics linked by hand before the mark existed are timed by their own length too. */
