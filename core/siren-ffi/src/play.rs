@@ -620,7 +620,6 @@ impl PlayBrain {
         self.0.run(|b| b.phone_queue_changed());
     }
 
-
     pub fn phone_art_changed(&self, album_key: String, art: String) {
         self.0.run(move |b| b.phone_art_changed(&album_key, &art));
     }

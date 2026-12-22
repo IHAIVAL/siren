@@ -11,6 +11,8 @@ pub mod library;
 pub mod lyrics;
 pub mod parse;
 pub mod radio;
+pub mod range;
+pub mod stream;
 
 pub use catalog::{Account, Catalog, Error};
 

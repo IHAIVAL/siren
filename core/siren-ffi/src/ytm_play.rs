@@ -1,0 +1,231 @@
+//! A YouTube Music song's sound (siren-sources, ytm::stream and ytm::range): the address found, the bytes read.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use siren_sources::ytm::is_video_id;
+use siren_sources::ytm::range::{Fault, Range, Runner, threads};
+use siren_sources::ytm::stream::{self, Audio as YtmAudio, Host, Premium, Streams};
+
+use crate::net::SourceNet;
+
+/// The first ranges fetched at once beside their checks, and the ranges of the songs playing.
+const BESIDE: usize = 2;
+const AHEAD: usize = 3;
+
+/// One audio-only format of a video. `url` is never written to a log or a report.
+#[uniffi::remote(Record)]
+pub struct YtmAudio {
+    pub video_id: String,
+    pub url: String,
+    pub itag: i32,
+    pub mime: String,
+    pub kbps: i32,
+    pub bytes: i64,
+    pub khz: f32,
+    pub duration_ms: i64,
+    /// The client that asked ("ANDROID_VR 1.65.10"), and the User-Agent the bytes must be fetched with.
+    pub client: String,
+    pub ua: String,
+    /// When YouTube stops serving `url`, and when it was asked for (wall clock ms).
+    pub expires_at_ms: i64,
+    pub asked_at_ms: i64,
+    /// Other headers the bytes must be fetched with (never a cookie).
+    pub headers: HashMap<String, String>,
+}
+
+/// "AAC", "HE-AAC", "Opus".
+#[uniffi::export]
+pub fn ytm_audio_codec(audio: YtmAudio) -> String {
+    audio.codec()
+}
+
+/// "itag 140 AAC 130kbps 44.1kHz, 3449447 bytes, ANDROID_VR 1.65.10": no address.
+#[uniffi::export]
+pub fn ytm_audio_line(audio: YtmAudio) -> String {
+    audio.describe()
+}
+
+#[uniffi::export]
+pub fn ytm_is_video_id(id: String) -> bool {
+    is_video_id(&id)
+}
+
+/// Only https addresses on YouTube's media hosts are fetched.
+#[uniffi::export]
+pub fn ytm_is_media_url(url: String) -> bool {
+    stream::is_media_url(&url)
+}
+
+/// What the app's signed-in player said: the audio, or why none (no address).
+#[derive(uniffi::Record)]
+pub struct YtmPremium {
+    pub audio: Option<YtmAudio>,
+    pub line: Option<String>,
+}
+
+#[uniffi::export(with_foreign)]
+pub trait YtmHost: Send + Sync {
+    /// The video's audio by the app's signed-in player, less the profiles refused for it; `visitor`: the anonymous visitor
+    /// id. None: it is not set up. Must not throw.
+    fn premium(&self, video: String, refused: Vec<String>, visitor: Option<String>) -> Option<YtmPremium>;
+
+    /// How long a song's start took, for the self test. No address. Must not throw.
+    fn started(&self, line: String);
+}
+
+struct App(Arc<dyn YtmHost>);
+
+impl Host for App {
+    fn premium(&self, video: &str, refused: &[String], visitor: Option<&str>) -> Option<Premium> {
+        let said = self
+            .0
+            .premium(video.into(), refused.to_vec(), visitor.map(String::from));
+        said.map(|p| Premium {
+            audio: p.audio,
+            line: p.line,
+        })
+    }
+
+    fn started(&self, line: &str) {
+        self.0.started(line.into());
+    }
+}
+
+/// What went wrong last, for the self test. No address in any of them.
+#[derive(uniffi::Record)]
+pub struct YtmLast {
+    /// Why the last song that could not be played failed: each client's answer line.
+    pub miss: Option<String>,
+    /// The last stream that broke while playing: where, how, which client.
+    pub broke: Option<String>,
+    /// What `details` learnt at its last call: each client's answer.
+    pub details: Option<String>,
+}
+
+#[derive(uniffi::Record)]
+pub struct YtmProbe {
+    pub status: String,
+    pub summary: String,
+    pub detail: String,
+}
+
+#[derive(Debug, uniffi::Error)]
+pub enum YtmStopped {
+    Failed { why: String },
+}
+
+impl std::fmt::Display for YtmStopped {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let YtmStopped::Failed { why } = self;
+        f.write_str(why)
+    }
+}
+
+impl From<Fault> for YtmStopped {
+    fn from(f: Fault) -> YtmStopped {
+        YtmStopped::Failed { why: f.to_string() }
+    }
+}
+
+/// The addresses of songs, asked for and remembered. Every call may block: a worker thread's.
+#[derive(uniffi::Object)]
+pub struct YtmStreams {
+    streams: Arc<Streams>,
+    ahead: Runner,
+}
+
+#[uniffi::export]
+impl YtmStreams {
+    /// `beside`: a song's first range is fetched while its address is checked.
+    #[uniffi::constructor]
+    pub fn open(net: Arc<SourceNet>, host: Arc<dyn YtmHost>, beside: bool) -> Arc<YtmStreams> {
+        let now = || {
+            let since = SystemTime::now().duration_since(UNIX_EPOCH);
+            since.map_or(0, |d| d.as_millis() as i64)
+        };
+        let beside = beside.then(|| threads(BESIDE));
+        Arc::new(YtmStreams {
+            streams: Arc::new(Streams::new(net.0.clone(), Arc::new(App(host)), Arc::new(now), beside)),
+            ahead: threads(AHEAD),
+        })
+    }
+
+    /// Whether YouTube gave an anonymous visitor id (the kept one while it is good).
+    pub fn has_visitor(&self) -> bool {
+        self.streams.visitor(false).is_some()
+    }
+
+    /// The audio to play for the video, none when no client gave a playable one. `fresh`: asked again. `itag`: the format a
+    /// playing song already reads (0: any).
+    pub fn resolve(&self, video: String, fresh: bool, itag: i32) -> Option<YtmAudio> {
+        self.streams.resolve(&video, fresh, itag)
+    }
+
+    /// The remembered audio, if any; nothing is asked.
+    pub fn known(&self, video: String) -> Option<YtmAudio> {
+        self.streams.known(&video)
+    }
+
+    /// The address is remembered and good: `resolve` answers without asking.
+    pub fn ready(&self, video: String) -> bool {
+        self.streams.ready(&video)
+    }
+
+    /// The next play asks for a new address (the stream broke mid-song).
+    pub fn forget(&self, video: String) {
+        self.streams.forget(&video);
+    }
+
+    /// The player API's answer beside the audio, as JSON; none when no client said OK.
+    pub fn details(&self, video: String) -> Option<String> {
+        self.streams.details(&video).map(|v| v.written())
+    }
+
+    /// The song's bytes for the player; none when nobody gave an address.
+    pub fn bytes(&self, video: String) -> Option<Arc<YtmBytes>> {
+        let range = self.streams.open(&video, self.ahead.clone())?;
+        Some(Arc::new(YtmBytes(range)))
+    }
+
+    /// The device probe of the self test. Nothing is played or kept.
+    pub fn probe(&self, video: String) -> YtmProbe {
+        let p = self.streams.probe(&video);
+        YtmProbe {
+            status: p.status.into(),
+            summary: p.summary,
+            detail: p.detail,
+        }
+    }
+
+    pub fn last(&self) -> YtmLast {
+        let last = self.streams.last();
+        YtmLast {
+            miss: last.miss,
+            broke: last.broke,
+            details: last.details,
+        }
+    }
+}
+
+/// A song's stream, read in small ranges held in memory; nothing is written to a file.
+#[derive(uniffi::Object)]
+pub struct YtmBytes(Range);
+
+#[uniffi::export]
+impl YtmBytes {
+    pub fn size(&self) -> i64 {
+        self.0.size()
+    }
+
+    /// At most `most` bytes from `at` on; none past the end. Waits for them.
+    pub fn read(&self, at: i64, most: u32) -> Result<Vec<u8>, YtmStopped> {
+        Ok(self.0.read(at, most as usize)?)
+    }
+
+    /// What waits for bytes gets none any more.
+    pub fn stop(&self) {
+        self.0.close();
+    }
+}

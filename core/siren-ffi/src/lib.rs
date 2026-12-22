@@ -26,6 +26,7 @@ mod spotify_answers;
 mod spotify_browse;
 mod translate;
 mod ytm;
+mod ytm_play;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
