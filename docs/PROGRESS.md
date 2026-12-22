@@ -18,6 +18,7 @@
 - PC 앱 0.2.0이 이 화면으로 돌기 시작한 뒤(`h2ucww` @ `29a4871`): PC가 `next/`에서 바로 빌드하던 작은 파일 여섯(`ContextQueue`, `SleepTimer`, `SongStages`, `TrackBpm`, `PlayReasons`, `settings/Controls`)도 옮김.
   PC 쪽에서 고친 둘(음악 서버가 없으면 서버 표시를 그리지 않음, 앱이 자기 문자열로 폰 문자열을 바꿀 수 있음)을 받음. 폰은 서버가 늘 있어 그대로. PC 테스트 전체와 폰의 관련 테스트(설정, 네트워크, 옮긴 파일의 것) 통과, 폰 전체는 다시 돌리지 않음.
   `lyrics/Loose.kt`는 옮기지 않고 남김: `LyricsLink`를 나눠야 하는데 Rust로 옮길 파일(RC5)이라 그때 함께.
+- PC 배치 2를 만들며 고친 공용 화면(`435e1e93`)도 받음: 화면 위에 둘 줄의 자리(`LocalPageHead`), 앞으로 가기, 보관함 목록을 화면 밖에서 읽기(`rememberListing`). 폰은 쓰지 않아 그대로이고, 폰의 화면·플레이어 단위 테스트와 화면별 테스트, 워치 컴파일, PC 테스트 전체 통과.
 - 눈에 띈 것(고치지 않음): `look/BackgroundTransition.kt`는 쓰는 곳이 없어 보임.
 
 ## 3.10.0 테스트 빌드: 합친 것 (2026-12-22, 브랜치 `claude/project-thread-4ap90z`)
