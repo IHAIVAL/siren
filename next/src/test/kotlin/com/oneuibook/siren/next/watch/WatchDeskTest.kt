@@ -56,6 +56,11 @@ class WatchDeskTest {
         override fun outputs() = WatchOutputs((listOf("local", "local:buds") + spotify).map { WatchOutputs.Row(it, it, "SPEAKER", it == at, true) }, "")
         override fun look(then: () -> Unit) { looked++; there = then }
         override fun pickOutput(key: String) { did += "pick $key"; at = key; outputsChanged.value++ }
+        val shelves = HashMap<String, WatchShelf.Shelf>()
+        val read = ArrayList<String>()
+        override fun firstShelf() = "root"
+        override fun shelf(key: String): WatchShelf.Shelf { read += key; return shelves[key] ?: WatchShelf.Shelf(note = "no $key") }
+        override suspend fun thumb(image: String): ByteArray? = if (image == "none") null else image.toByteArray()
         override fun like() { did += "like"; liked = !liked; likesChanged.value++ }
     }
     private class Sent(val path: String, val bytes: ByteArray) { val now get() = WatchNow.of(bytes)!! }
@@ -112,6 +117,58 @@ class WatchDeskTest {
         }
         assertTrue(sent.last { it.path == WatchWire.NOW }.now.liked)
         assertEquals(6, player.did.size)
+    }
+
+    private fun rows(from: Int, n: Int, image: String? = null) = List(n) { i ->
+        WatchShelf.Row(com.oneuibook.siren.next.browse.BrowseItem("track", "${from + i}", "u${from + i}", "T${from + i}"), WatchList.Row("T${from + i}"), image ?: "p${(from + i) % 8}")
+    }
+    private fun browse(key: String, have: Int = 0) { desk.ask("w", WatchAsk(WatchAsk.BROWSE, have.toLong(), have = key, at = 30)); pass() }
+    private fun told() = sent.filter { it.path == WatchWire.LIST }.map { WatchList.of(it.bytes)!! }
+
+    @Test fun aListGoesInPagesWithEachPictureOnce() {
+        val did = player.did
+        player.shelves["songs"] = WatchShelf.Shelf("Songs", rows(0, 40), next = { WatchShelf.Shelf(rows = rows(40, 5)) }, playable = true) { l, i, sh -> did += "play ${l.size} $i $sh" }
+        browse("songs"); assertTrue("no watch app is open", sent.isEmpty())
+        open(); sent.clear(); browse("songs")
+        val a = told().single()
+        assertEquals("songs", a.key); assertEquals(WatchDesk.PAGE, a.rows.size); assertEquals(0, a.from); assertTrue(a.more && a.playable)
+        assertEquals(30, sent.first { it.path == WatchWire.NOW }.now.echo)
+        val got = sent.filter { it.path == WatchWire.THUMBS }.map { WatchThumbs.of(it.bytes)!!.all }
+        assertEquals("eight pictures in all, a few at a time", listOf(6, 2), got.map { it.size })
+        assertEquals("p0", String(got.flatMap { it.entries }.associate { it.key to it.value }[a.rows[0].thumb]!!))
+        assertTrue(sent.indexOfFirst { it.path == WatchWire.LIST } < sent.indexOfFirst { it.path == WatchWire.THUMBS })
+        sent.clear(); browse("songs", 30)
+        assertEquals(listOf("T30", "T39"), told().single().rows.let { listOf(it.first().title, it.last().title) }); assertEquals(30, told().single().from)
+        browse("songs", 40)
+        assertEquals("T40", told().last().rows.first().title); assertFalse(told().last().more)
+        assertTrue("the same pictures are not sent again", sent.none { it.path == WatchWire.THUMBS })
+        assertEquals("the rows shown are the rows kept", listOf("songs"), player.read)
+        // the very row the watch shows, in the whole list
+        desk.ask("w", WatchAsk(WatchAsk.PLAY, 41, have = "songs")); pass(); assertEquals("play 45 41 false", did.last())
+        desk.ask("w", WatchAsk(WatchAsk.PLAY, WatchAsk.SHUFFLED, have = "songs")); pass(); assertEquals("play 45 0 true", did.last())
+        desk.ask("w", WatchAsk(WatchAsk.PLAY, 99, have = "songs")); pass(); assertEquals(2, did.size)
+    }
+
+    @Test fun aPageThatCannotBeReadEndsTheList() {
+        player.shelves["root"] = WatchShelf.Shelf(rows = rows(0, 3, "none"), next = { error("offline") })
+        open(); sent.clear(); browse("")
+        assertEquals("root", told().single().key); assertTrue(told().single().more)
+        assertTrue("a picture that is not there", sent.none { it.path == WatchWire.THUMBS })
+        browse("root", 3)
+        assertTrue(told().last().rows.isEmpty()); assertFalse(told().last().more)
+        // one that can't be read says why, and is read again the next time
+        browse("x"); browse("x")
+        assertEquals("no x", told().last().note); assertEquals(2, player.read.count { it == "x" })
+    }
+
+    @Test fun aListThePhoneForgotIsReadAgainToPlay() {
+        val did = player.did
+        player.shelves["songs"] = WatchShelf.Shelf(rows = rows(0, 3) + WatchShelf.Row(com.oneuibook.siren.next.browse.BrowseItem("album", "a", "a", "A"), WatchList.Row("A", open = "a"))) { l, i, sh -> did += "play $i $sh" }
+        desk.ask("w", WatchAsk(WatchAsk.PLAY, 1, have = "songs")); pass()
+        assertEquals(listOf("play 1 false"), did)
+        // (a row that opens a list plays nothing, nor does a list that is no whole)
+        desk.ask("w", WatchAsk(WatchAsk.PLAY, 3, have = "songs")); desk.ask("w", WatchAsk(WatchAsk.PLAY, WatchAsk.ALL, have = "songs")); pass()
+        assertEquals(1, did.size)
     }
 
     @Test fun aLikeGivenOnThePhoneIsTold() {

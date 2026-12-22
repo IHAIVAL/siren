@@ -4,6 +4,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
@@ -23,6 +25,11 @@ object WatchWire {
     const val LYRICS = "/siren/lyrics"
     /** Phone → watch: a [WatchOutputs]. */
     const val OUTPUTS = "/siren/outputs"
+    /** Phone → watch: a [WatchList]; the small pictures of its rows ([WatchThumbs]). */
+    const val LIST = "/siren/list"
+    const val THUMBS = "/siren/thumbs"
+    /** Phone → watch, a data item: a [WatchPlaying], there as long as a song is (also with the watch app closed). */
+    const val PLAYING = "/siren/playing"
     /** The capability the phone app tells the watch it has (res/values/wear.xml). */
     const val CAPABILITY = "siren_phone"
 
@@ -38,9 +45,10 @@ object WatchWire {
 /** A press or a wish from the watch. [at]: the watch's clock when it was sent, answered in [WatchNow.echo]. */
 data class WatchAsk(
     val what: String,
-    /** [OPEN]: 1 a glance of the tile (no lyrics), 0 the app; [VOLUME]: 0–100; [SEEK]: ms; [OUTPUTS]: 1 the list is open, 0 closed. */
+    /** [OPEN]: 1 a glance of the tile (no lyrics), 0 the app; [VOLUME]: 0–100; [SEEK]: ms; [OUTPUTS]: 1 the list is open, 0 closed;
+     *  [BROWSE]: how many rows of the list the watch has; [PLAY]: the row, or [ALL] / [SHUFFLED]. */
     val arg: Long = 0,
-    /** [OPEN]: the watch screen's width in pixels, and the song whose picture it still has. [PICK]: the picked row's key ([have]). */
+    /** [OPEN]: the watch screen's width in pixels, and the song whose picture it still has. [PICK]: the picked row's key; [BROWSE], [PLAY]: the list's ([have]). */
     val px: Int = 0,
     val have: String = "",
     val at: Long = 0,
@@ -62,6 +70,12 @@ data class WatchAsk(
         const val OUTPUTS = "outputs"
         /** A device picked in it ([have]). */
         const val PICK = "pick"
+        /** A list to look through ([have]: [WatchList.key], "" the first one), or its next rows. */
+        const val BROWSE = "browse"
+        /** A song of a list the watch was given, or the whole list. */
+        const val PLAY = "play"
+        const val ALL = -1L
+        const val SHUFFLED = -2L
 
         fun of(b: ByteArray): WatchAsk? = json(b)?.let { o ->
             val what = o.optString("what").ifEmpty { return null }
@@ -154,12 +168,8 @@ data class WatchLyrics(val key: String, val synced: Boolean, val lines: List<Lin
     fun lineAt(ms: Long): Int = if (!synced) -1 else lines.indexOfLast { it.startMs in 0..ms }
 
     companion object {
-        /** Unpacked lyrics larger than this are not lyrics. */
-        private const val MAX = 2_000_000
-
         fun of(b: ByteArray): WatchLyrics? {
-            val raw = runCatching { GZIPInputStream(ByteArrayInputStream(b)).use { it.readNBytes(MAX + 1) } }.getOrNull()?.takeIf { it.size <= MAX } ?: return null
-            val o = json(raw) ?: return null
+            val o = unzip(b)?.let(::json) ?: return null
             val a = o.optJSONArray("lines") ?: return null
             return WatchLyrics(o.optString("key"), o.optBoolean("synced"), (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { l ->
                 val w = l.optJSONArray("w")
@@ -189,5 +199,81 @@ data class WatchOutputs(val rows: List<Row>, val note: String = "") {
         }
     }
 }
+
+/**
+ * A list to play from, as the phone's own pages have it: the first one ([sources] to choose from, liked songs, playlists,
+ * what was played lately), a list of playlists, or the songs of one. [playable]: it can be played as a whole.
+ */
+data class WatchList(
+    val key: String, val title: String = "", val rows: List<Row> = emptyList(), val playable: Boolean = false,
+    val sources: List<Source> = emptyList(), val from: Int = 0, val more: Boolean = false, val note: String = "",
+) {
+    /** [open]: the list it opens; "": a song, played by its place in the list. [icon]: a browse/Icons.kt name, for a row without a picture. [head]: the title over it and the rows after. */
+    data class Row(val title: String, val sub: String = "", val open: String = "", val icon: String = "", val thumb: String = "", val head: String = "")
+    /** [open]: the first list of this source. [icon] on [ink] and [back], as the phone's source marks. */
+    data class Source(val name: String, val open: String, val icon: String, val back: Int, val ink: Int, val on: Boolean)
+
+    fun bytes(): ByteArray {
+        val out = ByteArrayOutputStream()
+        GZIPOutputStream(out).use { it.write(JSONObject().put("key", key).put("title", title).put("play", playable).put("from", from).put("more", more).put("note", note)
+            .put("rows", JSONArray().apply { rows.forEach { r -> put(JSONArray().put(r.title).put(r.sub).put(r.open).put(r.icon).put(r.thumb).put(r.head)) } })
+            .put("sources", JSONArray().apply { sources.forEach { s -> put(JSONArray().put(s.name).put(s.open).put(s.icon).put(s.back).put(s.ink).put(s.on)) } })
+            .toString().toByteArray()) }
+        return out.toByteArray()
+    }
+
+    companion object {
+        fun of(b: ByteArray): WatchList? {
+            val o = unzip(b)?.let(::json) ?: return null
+            fun rows(n: String) = o.optJSONArray(n).let { a -> if (a == null) emptyList() else (0 until a.length()).mapNotNull { a.optJSONArray(it) } }
+            return WatchList(o.optString("key"), o.optString("title"), rows("rows").map { Row(it.optString(0), it.optString(1), it.optString(2), it.optString(3), it.optString(4), it.optString(5)) },
+                o.optBoolean("play"), rows("sources").map { Source(it.optString(0), it.optString(1), it.optString(2), it.optInt(3), it.optInt(4), it.optBoolean(5)) },
+                o.optInt("from"), o.optBoolean("more"), o.optString("note"))
+        }
+    }
+}
+
+/**
+ * What the phone plays, for a watch whose Siren is closed: its entry in the watch's Now Bar. [session]: the phone shows
+ * the song itself (its media session), which a watch with Wear OS 7.1 puts there on its own. [at]: a new one is a sign of life.
+ */
+data class WatchPlaying(val key: String, val title: String, val artist: String, val playing: Boolean, val session: Boolean, val at: Long = 0) {
+    fun bytes(): ByteArray = JSONObject().put("key", key).put("title", title).put("artist", artist).put("playing", playing).put("session", session).put("at", at).toString().toByteArray()
+
+    companion object {
+        /** The phone says it again this often while it plays; a watch that hears nothing for longer than [LIFE_MS] takes the entry away. */
+        const val AGAIN_MS = 600_000L
+        const val LIFE_MS = 1_500_000L
+        /** A paused song stays this long. */
+        const val PAUSED_MS = 300_000L
+
+        fun of(b: ByteArray): WatchPlaying? = json(b)?.let { o ->
+            WatchPlaying(o.optString("key").ifEmpty { return null }, o.optString("title"), o.optString("artist"), o.optBoolean("playing"), o.optBoolean("session"), o.optLong("at"))
+        }
+    }
+}
+
+/** Small pictures by the name their rows give them ([WatchList.Row.thumb]). */
+class WatchThumbs(val all: Map<String, ByteArray>) {
+    fun bytes(): ByteArray {
+        val out = ByteArrayOutputStream()
+        DataOutputStream(out).use { d -> all.forEach { (k, v) -> d.writeUTF(k); d.writeInt(v.size); d.write(v) } }
+        return out.toByteArray()
+    }
+
+    companion object {
+        fun of(b: ByteArray): WatchThumbs? = runCatching {
+            val m = LinkedHashMap<String, ByteArray>()
+            DataInputStream(ByteArrayInputStream(b)).use { d ->
+                while (d.available() > 0) { val k = d.readUTF(); val n = d.readInt(); if (n < 0 || n > d.available()) return null; m[k] = d.readNBytes(n) }
+            }
+            WatchThumbs(m)
+        }.getOrNull()
+    }
+}
+
+/** Unpacked, unless it is larger than anything the two apps send. */
+private fun unzip(b: ByteArray): ByteArray? = runCatching { GZIPInputStream(ByteArrayInputStream(b)).use { it.readNBytes(MAX_UNZIPPED + 1) } }.getOrNull()?.takeIf { it.size <= MAX_UNZIPPED }
+private const val MAX_UNZIPPED = 2_000_000
 
 private fun json(b: ByteArray): JSONObject? = runCatching { JSONObject(String(b)) }.getOrNull()

@@ -50,4 +50,13 @@ object WatchPainter {
             q -= 12
         }
     }
+
+    /** A row's picture: the middle square of [b], small. */
+    fun thumb(b: Bitmap): ByteArray {
+        val q = minOf(b.width, b.height)
+        val s = Bitmap.createScaledBitmap(Bitmap.createBitmap(b, (b.width - q) / 2, (b.height - q) / 2, q, q), THUMB, THUMB, true)
+        return ByteArrayOutputStream().also { s.compress(Bitmap.CompressFormat.JPEG, 82, it) }.toByteArray()
+    }
+    /** 40 dp and a little on the sharpest watch screens. */
+    const val THUMB = 96
 }

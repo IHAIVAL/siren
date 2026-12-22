@@ -31,6 +31,19 @@ class WatchWireTest {
         assertNull(WatchPicture.of(ByteArray(0))); assertNull(WatchAsk.of("{}".toByteArray()))
     }
 
+    @Test fun listsAndTheirPictures() {
+        val l = WatchList("k", "플레이리스트", listOf(WatchList.Row("A", "42", open = "o", thumb = "t", head = "h"), WatchList.Row("B", icon = "HEART")), true,
+            listOf(WatchList.Source("Spotify", "s", "SPOTIFY", 0xFF1ED760.toInt(), 0xFF000000.toInt(), true)), 30, true, "note")
+        assertEquals(l, WatchList.of(l.bytes()))
+        assertEquals(null, WatchList.of("no list".toByteArray()))
+        val t = WatchThumbs.of(WatchThumbs(mapOf("a" to byteArrayOf(1, 2), "b" to byteArrayOf())).bytes())!!
+        assertEquals(listOf("a", "b"), t.all.keys.toList()); assertEquals(listOf<Byte>(1, 2), t.all["a"]!!.toList())
+        // (cut short, or a size that is not there)
+        assertEquals(null, WatchThumbs.of(WatchThumbs(mapOf("a" to byteArrayOf(1, 2))).bytes().dropLast(1).toByteArray()))
+        val p = WatchPlaying("spotify:T", "제목", "가수", playing = true, session = false, at = 5)
+        assertEquals(p, WatchPlaying.of(p.bytes())); assertEquals(null, WatchPlaying.of("{}".toByteArray()))
+    }
+
     @Test fun aFieldOfANewerAppIsPassedOver() {
         assertEquals("next", WatchAsk.of("""{"what":"next","later":{"x":1}}""".toByteArray())!!.what)
     }
