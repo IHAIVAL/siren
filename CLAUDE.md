@@ -35,6 +35,8 @@
 ## 보안 (약화 금지, 새 코드도 같은 수준)
 
 - `allowBackup=false`, 평문 통신 금지(`network_security_config`)
+  - 예외(사용자 2026-12-22 22:27 KST "일단 webdav랑 ftb랑 캐싱이랑 다 만들어서 줘", 계획 `docs/NETWORK_SOURCES_PLAN.md`의 추천대로): 사용자가 직접 추가한 FTP 서버만, 그 서버 화면에서 "암호화 없이 연결"을 켰을 때 평문 FTP로 연결합니다(`next/…/net/FtpFs.kt`). 기본은 FTPS이고 저절로 평문으로 내려가지 않으며, 켠 동안 경고를 보여 줍니다. WebDAV는 https만. `network_security_config`는 그대로 둡니다.
+  - 음악 서버의 TLS(`next/…/net/NetTls.kt`): 폰이 모르는 인증서(NAS가 스스로 만든 것)는 거부하고, 사용자가 지문을 보고 "이 서버만 신뢰"를 눌렀을 때만 그 서버의 그 인증서 하나를 받습니다. 바뀌면 다시 거부하고, 모든 인증서를 받는 코드는 두지 않습니다. 서버 비밀번호는 `SecureVault`에만 두고 링크·백업·로그·리포트에 넣지 않습니다.
 - WebView 오리진 허용 목록과 브리지 nonce (`SpotifyWeb`)
 - API 호스트 허용 목록 (`SpotifyApi.isAllowedApiUrl`)
 - 업데이트 APK의 패키지명·서명 인증서 검증 (`next/…/settings/Updater.kt`)
