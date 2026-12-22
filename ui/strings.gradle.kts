@@ -37,7 +37,8 @@ abstract class PcStrings : DefaultTask() {
     @TaskAction fun run() {
         val texts = LinkedHashMap<String, LinkedHashMap<String, List<String>>>()   // language -> name -> text (or a list's)
         val lists = sortedSetOf<String>(); val names = sortedSetOf<String>()
-        res.files.sorted().forEach { f ->
+        // (an app's own files after the phone's: where both name a text, the app's is used)
+        res.files.sortedWith(compareBy({ "/next/src/main/res/" !in it.invariantSeparatorsPath }, { it })).forEach { f ->
             val lang = f.parentFile.name.removePrefix("values").removePrefix("-").ifEmpty { "en" }
             val root = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(f).documentElement
             val into = texts.getOrPut(lang) { LinkedHashMap() }

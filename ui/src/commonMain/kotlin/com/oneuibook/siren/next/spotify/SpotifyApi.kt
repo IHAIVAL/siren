@@ -188,6 +188,9 @@ class SpotifyApi(
     /** How long browsing still waits (ms): every kind (a wait for one kind only shows on the pages that need it, C13). */
     fun browseWaitMs(): Long = (browseUntil - now()).coerceAtLeast(0)
 
+    /** Spotify said "too many requests" of any kind and that wait is not over: nothing nobody is waiting for is asked. */
+    fun backedOff(): Boolean = now().let { t -> t < browseUntil || t < playUntil || t < slowUntil || kindUntil.values.any { t < it } }
+
     /**
      * C13: QUOTA_EXCEEDED kept per [bucket] (before, one stopped every browsing request up to a day): bucket → until. A
      * second bucket out of quota while the first still waits means the quota is one for all after all: everything waits.

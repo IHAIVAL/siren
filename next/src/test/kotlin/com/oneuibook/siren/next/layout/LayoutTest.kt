@@ -281,9 +281,11 @@ class LayoutTest {
         assertEquals("⋮ further down: 8dp under the status bar", 8f, Layout.infoTop(0f, queue.sheetPanel, queue.more.offset(0f, 100f)), 0.1f)
         val two = at(1f, pane2 = 1f)
         // (a third: the cover the column's width, half the room over it above; the small card 8dp in. 2.9.2: the small card
-        // 147 → COMPACT_H dp tall, its top and the cover lower by the difference and half of it)
-        assertTrue("1:1:1 cover ${two.cover}", near(two.cover.l, 0f) && near(two.cover.r, 1400f / 3f, 0.1f) && near(two.cover.t, 82f - (Classic.STRIP_DOCK_GAP - 8f) / 2f + (147f - PlateauRows.COMPACT_H) / 2f, 0.6f) && near(two.plateau.l, 8f) &&
-            near(two.plateau.r, 1400f / 3f - 8f, 0.1f) && near(two.plateau.t, 645f - (Classic.STRIP_DOCK_GAP - 8f) + (147f - PlateauRows.COMPACT_H), 0.6f) && two.cover.b <= two.plateau.t - Classic.STAGE_CARD_GAP + 0.05f)
+        // 147 → COMPACT_H dp tall, its top and the cover lower by the difference and half of it. User 12-23 "제목 너무 큼":
+        // here the phone's block at its own size, NARROW_H)
+        assertTrue("1:1:1 the phone's block ${two.plateau}", near(two.plateau.h, PlateauRows.NARROW_H) && near(two.plateauNarrow, 1f) && near(one.plateauNarrow, 0f))
+        assertTrue("1:1:1 cover ${two.cover}", near(two.cover.l, 0f) && near(two.cover.r, 1400f / 3f, 0.1f) && near(two.cover.t, 82f - (Classic.STRIP_DOCK_GAP - 8f) / 2f + (147f - PlateauRows.NARROW_H) / 2f, 0.6f) && near(two.plateau.l, 8f) &&
+            near(two.plateau.r, 1400f / 3f - 8f, 0.1f) && near(two.plateau.t, 645f - (Classic.STRIP_DOCK_GAP - 8f) + (147f - PlateauRows.NARROW_H), 0.6f) && two.cover.b <= two.plateau.t - Classic.STAGE_CARD_GAP + 0.05f)
         assertTrue("1:1:1 strip under the card ${two.strip}", near(two.strip.l, two.plateau.l) && near(two.strip.r, two.plateau.r))
         // (b68 Z4: the first pane's buttons end at that pane's edge, clear of the second pane, where the queue's are)
         assertTrue("1:1:1 the first pane's buttons in their pane ${two.chips} ${two.pane2}", two.chips.r <= two.pane2.l)
@@ -304,6 +306,24 @@ class LayoutTest {
         assertEquals(0f, Layout.compute(win, Progress(open = 1f, expand = 0.5f, lyrics = 1f, pane2 = 1f)).pane2Alpha, 0f)
     }
 
+    /**
+     * The tablet's pane going from its one column to its two with the queue or the song info pulled up as a sheet (user
+     * 12-23, one step an opening): between the two ends everything moves, and nothing jumps from a frame to the next.
+     */
+    @Test fun thePulledUpSheetGoesOverToTheSecondColumnWithoutAJump() {
+        val win = WindowSpec(1244.4f, 777.8f, density = 2.25f)
+        val (from, to) = SplitShare.snaps(WindowKind.TABLET_SPLIT, win.w)
+        fun at(k: Float?, sheet: Float = 1f, two: Boolean? = null) = Layout.compute(win, Progress(open = 1f, sheet = sheet), from + (to - from) * (k ?: if (two == true) 1f else 0f), paneTwo = two, paneTwoK = k)
+        for (sheet in listOf(0.55f, 1f)) {
+            fun boxes(l: PlayerLayout) = listOf(l.cover, l.plateau, l.strip, l.sheetPanel)
+            fun apart(a: PlayerLayout, b: PlayerLayout) = boxes(a).zip(boxes(b)).maxOf { (x, y) -> listOf(x.l - y.l, x.t - y.t, x.r - y.r, x.b - y.b).maxOf { kotlin.math.abs(it) } }
+            assertEquals("starts where the one column stands", 0f, apart(at(0f, sheet), at(null, sheet, false)), 0.5f)
+            assertEquals("ends where the two columns stand", 0f, apart(at(1f, sheet), at(null, sheet, true)), 0.5f)
+            val whole = apart(at(0f, sheet), at(1f, sheet))
+            for (i in 1..40) assertTrue("step $i of 40", apart(at((i - 1) / 40f, sheet), at(i / 40f, sheet)) < whole / 10f + 1f)
+        }
+    }
+
     /** 2.0.0 b68 item 27 (user "딱 붙는게 애니메이션 유리할듯" / "삼분할선 두개"): the tablet's handle settles on a third line. */
     @Test fun tabletHandleSnapsToThirds() {
         val k = WindowKind.TABLET_SPLIT
@@ -317,6 +337,16 @@ class LayoutTest {
         assertEquals("a flick past the last line stays on it", s[1], SplitShare.snap(k, 1400f, s[1], -2000f)!!, 0f)
         assertNull("the 폴드 울트라 keeps its own way", SplitShare.snap(WindowKind.FOLD_SPLIT, 872f, 0.5f, 0f))
         assertTrue("a narrow tablet window stays free", SplitShare.snaps(k, 1100f).isEmpty())
+        // (user 12-23 "1대2아닌데", the Tab S10+ at 1244dp: the pages stood at 26 %, the largest share, neither line)
+        for (w in floatArrayOf(1244.4f, 1280f, 1400f)) {
+            val t = SplitShare.snaps(k, w)
+            assertEquals("w=$w", 2f / 3f, t[1], 1e-4f)
+            assertEquals("the largest share rests at 2/3", t[1], SplitShare.rest(k, w, SplitShare.max(w)), 0f)
+            assertEquals("the smallest at 1/3", t[0], SplitShare.rest(k, w, SplitShare.resolve(k, w, 0f)), 0f)
+            for (x in t) assertEquals("on a line already", x, SplitShare.rest(k, w, x), 0f)
+        }
+        assertEquals("no lines: as it was", 0.5f, SplitShare.rest(k, 1100f, 0.5f), 0f)
+        assertEquals("the 폴드 울트라 as it was", 0.5f, SplitShare.rest(WindowKind.FOLD_SPLIT, 872f, 0.5f), 0f)
     }
 
     /**

@@ -22,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ytm.Ytm
 import com.oneuibook.siren.next.ytm.YtmAuth
 import com.oneuibook.siren.next.ytm.YtmFeed
@@ -117,12 +118,12 @@ object YtmHome {
 
     /** A home shelf: songs in card columns (quick picks), anything else as a row of covers (artists round). */
     @Composable
-    private fun ShelfRow(m: BrowseModel, a: BrowseActions, s: YtmShelf, number: Int, size: Dp) {
+    internal fun ShelfRow(m: BrowseModel, a: BrowseActions, s: YtmShelf, number: Int, size: Dp, mark: Source? = null, liked: Set<String> = emptySet()) {
         Column {
-            SectionTitle(s.title, number)
+            SectionTitle(s.title, number, mark = mark)
             if (s.rows) {
                 val songs = s.playable
-                TrackColumns(songs.map(Ytm::item), { false }) { i -> a.playYtm(songs, i) }
+                TrackColumns(songs.map(Ytm::item), { "ytm:" + it.id in liked }) { i -> a.playYtm(songs, i) }
             } else {
                 val cards = s.items.map(Ytm::item)
                 // (flat: the rails that scale are only the three the user asked for, HomeMotionTest)
@@ -133,15 +134,25 @@ object YtmHome {
         }
     }
 
+    /**
+     * The home feed for the unified home: the one this home keeps, asked again when [again] changes, but not sooner than
+     * [FEED_AGAIN_MS] after the last time unless [askAgain] was called.
+     */
+    @Composable
+    internal fun rememberHomeFeed(again: Int): YtmFeed? = rememberFeed("home||${account()}", again, FEED_AGAIN_MS) { YtmFeeds.home(catalog, null) }.feed
+
+    internal fun askAgain() = asked.clear()
+
     // ---- explore
 
     @Composable
-    private fun Explore(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
+    internal fun Explore(m: BrowseModel, a: BrowseActions, padding: PaddingValues, head: ExploreHead? = null) {
         val win = rememberWin()
         val ctx = LocalContext.current
         var again by remember { mutableIntStateOf(0) }
         val st = rememberFeed("explore|${account()}", again) { YtmFeeds.explore(catalog) }
         PageFrame(stringResource(R.string.tab_explore), padding, avatar = { AccountButton(m) }, onRefresh = { again++ }) {
+            if (head != null) item(key = "head") { head(null) }
             val f = st.feed
             if (f == null) {
                 item(key = "state") { if (st.failed) LoadFailed(Loaded.Failed(0, "")) { again++ } else Spinner(160) }
@@ -224,12 +235,16 @@ object YtmHome {
 
     // ---- loading
 
+    /** When each feed was last asked for in this run. */
+    private val asked = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private const val FEED_AGAIN_MS = 30L * 60_000
+
     /** A feed being read: [feed] what is shown (kept or fresh), [failed] nothing could be read. */
     private class FeedState(val feed: YtmFeed?, val failed: Boolean)
 
     /** [load] read off the main thread: what was kept first (memory at once, the disk a frame later), then fresh. */
     @Composable
-    private fun rememberFeed(key: String, again: Int, load: () -> YtmFeed): FeedState {
+    private fun rememberFeed(key: String, again: Int, freshMs: Long = 0, load: () -> YtmFeed): FeedState {
         YtmKeep.use(LocalContext.current.cacheDir)
         var feed by remember(key) { mutableStateOf(YtmKeep.memory(key)) }
         var failed by remember(key) { mutableStateOf(false) }
@@ -237,10 +252,13 @@ object YtmHome {
             if (feed == null) withContext(Dispatchers.IO) { YtmKeep.saved(key) }?.let { if (feed == null) feed = it }
         }
         LaunchedEffect(key, again) {
+            val at = android.os.SystemClock.elapsedRealtime()
+            if (feed != null && asked[key]?.let { at - it < freshMs } == true) return@LaunchedEffect
             failed = false
             val got = withContext(Dispatchers.IO) { runCatching { load() } }
             got.getOrNull()?.let { f ->
                 feed = f
+                asked[key] = at
                 withContext(Dispatchers.IO) { YtmKeep.put(key, f) }
             }
             if (got.isFailure && got.exceptionOrNull() is kotlinx.coroutines.CancellationException) throw got.exceptionOrNull()!!

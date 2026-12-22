@@ -176,14 +176,19 @@ fun rememberWin(): Win {
 
 /** Section title, led by its number in the faint grey while the rows are being trimmed (old Widgets.section + numbered). */
 @Composable
-fun SectionTitle(text: String, number: Int = 0, modifier: Modifier = Modifier) {
+fun SectionTitle(text: String, number: Int = 0, modifier: Modifier = Modifier, /** The one source the row is from (the unified home). */ mark: Source? = null) {
     val look = LocalLook.current
     val t: AnnotatedString = buildAnnotatedString {
         if (number > 0) withStyle(SpanStyle(color = look.text3)) { append("$number  ") }
         append(text)
     }
-    BasicText(t, modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 28.dp, bottom = 14.dp),
-        style = Type.section.copy(color = look.text), maxLines = 2, overflow = TextOverflow.Ellipsis)
+    val at = modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 28.dp, bottom = 14.dp)
+    val style = Type.section.copy(color = look.text)
+    if (mark == null) { BasicText(t, at, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis); return }
+    Row(at, verticalAlignment = Alignment.CenterVertically) {
+        BasicText(t, Modifier.weight(1f, fill = false), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Box(Modifier.padding(start = 8.dp)) { SourceMarks(listOf(mark), 17.dp) }
+    }
 }
 
 /** Grey caption under a section (old Widgets.caption). */
@@ -425,8 +430,10 @@ const val TAG_NET_KEPT = "net_song_kept"
 @Composable
 fun NetMark(id: String) {
     if (!id.startsWith(NET_ID)) return
-    val net = com.oneuibook.siren.next.settings.netMusic()
-    val kept = if (net == null) false else { val st by net.keep.state.collectAsState(); remember(id, st) { net.keep.has(id.removePrefix(NET_ID)) } }
+    // (the PC has no servers yet; its own files have such names)
+    val net = com.oneuibook.siren.next.settings.netMusic() ?: return
+    val st by net.keep.state.collectAsState()
+    val kept = remember(id, st) { net.keep.has(id.removePrefix(NET_ID)) }
     val say = stringResource(if (kept) R.string.net_kept else R.string.net_title)
     Icon(if (kept) BIcon.DOWNLOAD else BIcon.STORAGE, LocalLook.current.text3,
         Modifier.size(20.dp).testTag(if (kept) TAG_NET_KEPT else TAG_NET).semantics { contentDescription = say }, size = 14f)
@@ -761,9 +768,12 @@ fun PillButton(icon: BIcon, label: String, accent: Boolean, modifier: Modifier, 
 @Composable
 fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
     val look = LocalLook.current
-    BasicText(label, Modifier.pressable(Press.BUTTON, onClick).background(if (on) look.accent else look.chip, SquircleShape)
+    // (one height whatever the script: a Korean label's line is taller than a Latin one's, and "Spotify" stands by "내 기기")
+    Box(Modifier.pressable(Press.BUTTON, onClick).background(if (on) look.accent else look.chip, SquircleShape)
         .then(if (on) Modifier else Modifier.border(0.8.dp, if (look.dark) Color(0x29FFFFFF) else Color(0x1A000000), SquircleShape))
-        .padding(horizontal = 14.dp, vertical = 8.dp), style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = if (on) Color.White else look.text))
+        .height(33.dp).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+        BasicText(label, style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = if (on) Color.White else look.text))
+    }
 }
 
 /** The accent "Show all  N" line under a list. */

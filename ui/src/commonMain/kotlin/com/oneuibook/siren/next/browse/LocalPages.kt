@@ -221,7 +221,7 @@ object LocalPages {
      * them as its hero and grid; here they are Next's rows.)
      */
     @Composable
-    private fun Explore(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
+    internal fun Explore(m: BrowseModel, a: BrowseActions, padding: PaddingValues, head: ExploreHead? = null) {
         val lib = m.local ?: return
         val st by lib.state.collectAsState()
         LaunchedEffect(Unit) { if (!st.loaded) lib.load() }
@@ -231,8 +231,9 @@ object LocalPages {
         val songs = remember(st.songs, salt) { LocalLibrary.shown(st.songs).shuffled().take(5).map(LocalLibrary::item) }
         val albums = remember(st.songs, salt) { groups(st.songs, true).shuffled().take(12) }
         PageFrame(stringResource(R.string.tab_explore), padding, avatar = { AccountButton(m) }) {
+            if (head != null) item(key = "head") { head(if (songs.isNotEmpty()) ({ salt++ }) else null) }
             if (blocked(m, st, a)) return@PageFrame
-            item(key = "refresh") {
+            if (head == null) item(key = "refresh") {
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 2.dp), horizontalArrangement = Arrangement.End) {
                     RefreshChip { salt++ }
                 }

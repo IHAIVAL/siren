@@ -109,6 +109,10 @@ object Dock {
         return Geo(pill, foldTab, m, false)
     }
 
+    /** Whether the bar folds at all in a window [winW] × [winH] dp: the phone's bar only (the rows keep their tabs). */
+    fun folds(winW: Float, winH: Float): Boolean =
+        winW < ROW_MIN_W && !com.oneuibook.siren.next.layout.Classic.tabletDock(winW, winH)
+
     /** The cover's picture on the music bar [mini] (old Dock.miniRects). */
     fun art(mini: LBox, tablet: Boolean): LBox {
         val s = mini.h - (if (tablet) 16f else 20f)

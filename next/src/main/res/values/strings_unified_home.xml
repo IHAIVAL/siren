@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The unified home (docs/UNIFIED_MODE_PLAN.md U5) -->
+    <string name="home_quick_picks">Quick picks</string>
+    <string name="home_device_added">Recently added music</string>
+    <string name="home_ytm_rest">Other home rows</string>
+    <string name="home_device_albums">Albums on this device</string>
+</resources>

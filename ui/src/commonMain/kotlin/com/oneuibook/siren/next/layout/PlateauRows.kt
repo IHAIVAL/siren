@@ -96,11 +96,13 @@ object PlateauRows {
      * then [sheet] as above. (b67, user "축소 플래토 안하기로 했잖아": the lyrics page has the whole card too; its
      * compact form is gone)
      */
-    fun of(w: Float, sheet: Float, form: Form = Form(), to: Form = form, k: Float = 0f, fold: Float = 0f, compact: Float = 0f): Rows {
+    fun of(w: Float, sheet: Float, form: Form = Form(), to: Form = form, k: Float = 0f, fold: Float = 0f, compact: Float = 0f, narrow: Float = 0f): Rows {
         val s = sheet.coerceIn(0f, 1f)
         val c = compact.coerceIn(0f, 1f)
         val f = if (to == form || k <= 0f) classic(w, form) else if (k >= 1f) classic(w, to) else mix(classic(w, form), classic(w, to), k)
-        val cf = if (c <= 0f) f else if (to == form || k <= 0f) compactForm(w, form) else if (k >= 1f) compactForm(w, to) else mix(compactForm(w, form), compactForm(w, to), k)
+        val n = narrow.coerceIn(0f, 1f)
+        fun small(x: Form) = mix(compactForm(w, x), narrowForm(w, x), n)
+        val cf = if (c <= 0f) f else if (to == form || k <= 0f) small(form) else if (k >= 1f) small(to) else mix(small(form), small(to), k)
         val a = mix(mix(f, cf, c), folded(w), fold.coerceIn(0f, 1f))
         return mix(a, mini(w, form), s)
     }
@@ -144,7 +146,7 @@ object PlateauRows {
     const val FOLD_TIME_W = 58f
     const val FOLD_PLAY_DP = 21.5f * TRANSPORT_UP
 
-    fun height(sheet: Float, form: Form = Form(), compact: Float = 0f): Float = lerp(lerp(form.h, COMPACT_H, compact), MINI_H, sheet)
+    fun height(sheet: Float, form: Form = Form(), compact: Float = 0f, narrow: Float = 0f): Float = lerp(lerp(form.h, compactH(narrow), compact), MINI_H, sheet)
 
     /**
      * The small plateau's height (the tablet's lyrics page and panes): the raised block from its face down, scaled by
@@ -152,10 +154,13 @@ object PlateauRows {
      * block with a larger title and buttons, 115dp; 2.0.0 b68: the card's lower part)
      */
     val COMPACT_H: Float get() = (MINI_H - MINI_FACE) * COMPACT_SCALE
+    /** The same in the tablet's narrow column ([narrowForm]): the phone's block at its own size. */
+    val NARROW_H: Float get() = MINI_H - MINI_FACE
+    /** The small plateau's height on its way from one pane to two ([narrow] 0..1). */
+    fun compactH(narrow: Float): Float = lerp(COMPACT_H, NARROW_H, narrow.coerceIn(0f, 1f))
     /**
      * The small plateau against the phone's raised block: the tablet's card one pane open (544dp) over the phone's block
-     * (395dp: 411 less the plateau's 8dp sides). One scale for the card's every width, so its height stays one while the
-     * panes move; a narrower card (1:1:1) gives its title less room.
+     * (395dp: 411 less the plateau's 8dp sides). Not in the 1:1:1's narrow column, a phone wide: [narrowForm].
      */
     const val COMPACT_SCALE = 1.375f
 
@@ -461,13 +466,19 @@ object PlateauRows {
      */
     private fun compactForm(w: Float, f: Form = Form()): Rows {
         val k = COMPACT_SCALE
-        val base = raised(w / k, f, faceTop = true)
+        val base = raised(w / k, f, faceTop = true, skips = true)
         fun big(b: Box): Box = Box(b.l * k, b.t * k, b.r * k, b.b * k)
         // (the glyph sizes of the parts it hides stay as they are: shuffle / repeat come and go at their own size)
         return Rows(base.items.mapValues { (_, x) -> Item(big(x.box), x.alpha, if (x.alpha > 0f) x.sp * k else x.sp) },
             base.height * k, base.wave, base.face * k)
     }
 
+    /**
+     * The small plateau in the tablet's 1:1:1, whose column is about a phone wide: the phone's raised block itself, ＋ and
+     * ⏯ alone and the title at its own size (user 12-23 on the Tab S10+ "이거 이전곡 다음곡 빼고 플러스 라님? 제목 너무 큼":
+     * [compactForm]'s ⏮ ⏯ ⏭ took half the row and the larger title had to scroll). A swipe on the cover changes the song.
+     */
+    private fun narrowForm(w: Float, f: Form): Rows = raised(w, f, faceTop = true, skips = false)
 
     /**
      * The raised block (sheet up), as the old phone's (user 12-05 screenshot, "이거에 배경만 넣어"), now on the plateau's
@@ -475,10 +486,13 @@ object PlateauRows {
      * row, a small ⏮ ⏯ ⏭ (0.62 of their size) at its right; the flat progress bar; the times under it with the quality
      * between them (user 12-05). Shuffle, repeat, ＋ ♡ ⋮ and the output fade where they go.
      */
-    private fun mini(w: Float, f: Form): Rows = raised(w, f, faceTop = false)
+    private fun mini(w: Float, f: Form): Rows = raised(w, f, faceTop = false, skips = false)
 
-    /** The raised block's rows; [faceTop]: the small plateau's ([compactForm]), its face at the top (no lyric line over it). */
-    private fun raised(w: Float, f: Form, faceTop: Boolean): Rows = Builder(w).run {
+    /**
+     * The raised block's rows; [faceTop]: the small plateau's, its face at the top (no lyric line over it); [skips]: ⏮ ⏯ ⏭
+     * ([compactForm]), else ⏯ and ＋.
+     */
+    private fun raised(w: Float, f: Form, faceTop: Boolean, skips: Boolean): Rows = Builder(w).run {
         // (old layoutMini under `top`: the line's pill ends 50dp down, the row's middle at 82, the bar's line 38 under it,
         // the times 14 under the line, the sheet at 156; the block starts MINI_TOP under `top`. Ally QA 12-06: the block's
         // content sat 8.5dp lower than the old one)
@@ -498,16 +512,16 @@ object PlateauRows {
         val ts = play / playFull
         // (3.6.1, user 12-20 "올린 플레이어에서 플러스, 재생 버튼만 나오게": the raised block holds ＋ and ⏯ alone, ＋'s ink
         // ending on the bar's right end, ⏯ one transport step (44dp) left of it; the title's room ends 8dp before ⏯. The
-        // small plateau ([faceTop]) keeps ⏮ ⏯ ⏭ and no ＋, the title's room ending at their 3 × 44dp)
+        // small plateau ([skips]) keeps ⏮ ⏯ ⏭ and no ＋, the title's room ending at their 3 × 44dp)
         val plusR = plusRight(PAD, MINI_PLUS)
-        val playCx = if (faceTop) w - 82f else w - plusR - MINI_PLUS / 2 - 44f
-        val right = if (faceTop) minOf(w - PAD - 3 * 44f, PAD + (w - 76f) * MINI_TITLE_SCALE)
+        val playCx = if (skips) w - 82f else w - plusR - MINI_PLUS / 2 - 44f
+        val right = if (skips) minOf(w - PAD - 3 * 44f, PAD + (w - 76f) * MINI_TITLE_SCALE)
             else minOf(playCx - play / 2 - 8f, PAD + (w - 76f) * MINI_TITLE_SCALE)
         put(Part.TITLE, Box(PAD, row - half, right, row - half + titleH))
         val artist = Box(PAD, row - half + titleH, right, row + half)
         put(Part.ARTIST, artist)
         put(Part.QUALITY_NAME, artist, sp = artist.h * LABEL_SP)
-        if (faceTop) actions(row, 40f, 0f) else actions(row, MINI_PLUS, right = plusR)
+        if (skips) actions(row, 40f, 0f) else actions(row, MINI_PLUS, right = plusR)
         val line = MINI_LINE - up
         bar(line)
         hidden(Part.ELAPSED, Box(PAD, line + 4f, PAD + 64f, line + 24f))
@@ -522,7 +536,7 @@ object PlateauRows {
         // full card's rows are now)
         at(Part.PLAY, playCx, play, (if (f.cover) PLAY_COVER_DP else PLAY_DP) * ts)
         val skip = skipFull * ts
-        if (faceTop) {
+        if (skips) {
             at(Part.NEXT, w - 38f, skip, SKIP_DP * ts)
             at(Part.PREV, w - 126f, skip, SKIP_DP * ts)
         } else {

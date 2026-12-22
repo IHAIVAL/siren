@@ -21,6 +21,8 @@ class NavTabs(private val prefs: SharedPreferences) {
         const val PREF_SEARCH_LEFT = "nav_search_left"
         /** The streaming source the switch goes back to from the device's music. */
         const val PREF_LAST_STREAM = "last_stream_source"
+        /** The switch goes back to every source as one, not to [PREF_LAST_STREAM]. */
+        const val PREF_LAST_UNIFIED = "last_stream_unified"
         const val MAX = 4
 
         const val HOME = "home"
@@ -56,29 +58,29 @@ class NavTabs(private val prefs: SharedPreferences) {
             else -> null
         }
 
-        fun icon(kind: String, source: Source): BIcon = when (kind) {
+        fun icon(kind: String, mode: BrowseMode): BIcon = when (kind) {
             HOME -> BIcon.HOME; EXPLORE -> BIcon.EXPLORE; LIBRARY -> BIcon.LIBRARY; SONGS -> BIcon.NOTE; PLAYLISTS -> BIcon.QUEUE
             ALBUMS -> BIcon.ALBUM; ARTISTS -> BIcon.ARTIST; SHARED -> BIcon.LIST; RECAP -> BIcon.RECAP; SETTINGS -> BIcon.SETTINGS
-            SOURCE -> when (source) { Source.LOCAL -> BIcon.PRISM; Source.YTM -> BIcon.PLAY_SMALL; Source.SPOTIFY -> BIcon.SPOTIFY }
+            SOURCE -> when (mode) { BrowseMode.UNIFIED -> BIcon.UNIFIED; BrowseMode.LOCAL -> BIcon.PRISM; BrowseMode.YTM -> BIcon.PLAY_SMALL; BrowseMode.SPOTIFY -> BIcon.SPOTIFY }
             else -> BIcon.HOME
         }
 
         /** The short name under the place's icon. */
-        fun label(kind: String, source: Source): Int = when (kind) {
+        fun label(kind: String, mode: BrowseMode): Int = when (kind) {
             HOME -> R.string.tab_home; EXPLORE -> R.string.tab_explore; LIBRARY -> R.string.tab_library; SONGS -> R.string.nav_songs
             PLAYLISTS -> R.string.lib_playlists; ALBUMS -> R.string.lib_albums; ARTISTS -> R.string.lib_artists
             SHARED -> R.string.nav_shared; RECAP -> R.string.recap_title; SETTINGS -> R.string.tab_settings
-            SOURCE -> when (source) {
-                Source.LOCAL -> R.string.nav_source_local
-                Source.YTM -> R.string.nav_source_ytm; Source.SPOTIFY -> R.string.nav_source_spotify
+            SOURCE -> when (mode) {
+                BrowseMode.UNIFIED -> R.string.nav_source_all; BrowseMode.LOCAL -> R.string.nav_source_local
+                BrowseMode.YTM -> R.string.nav_source_ytm; BrowseMode.SPOTIFY -> R.string.nav_source_spotify
             }
             else -> R.string.tab_home
         }
 
         /** The longer name in the settings list and the add menu. */
-        fun title(kind: String, source: Source): Int = when (kind) {
+        fun title(kind: String, mode: BrowseMode): Int = when (kind) {
             SHARED -> R.string.upl_title; SOURCE -> R.string.nav_source_switch
-            else -> label(kind, source)
+            else -> label(kind, mode)
         }
     }
 
@@ -122,7 +124,14 @@ class NavTabs(private val prefs: SharedPreferences) {
         _places.value = DEFAULT; _collapses.value = true; _searchLeft.value = false
     }
 
-    /** The source the switch goes to: the device's music, or back to the last streaming source. */
+    /** What the switch goes to: the device's music, or back to what was shown before it. */
+    fun nextMode(current: BrowseMode): BrowseMode = when {
+        current != BrowseMode.LOCAL -> BrowseMode.LOCAL
+        prefs.getBoolean(PREF_LAST_UNIFIED, false) -> BrowseMode.UNIFIED
+        else -> BrowseMode.of(nextSource(Source.LOCAL))
+    }
+
+    /** The source of [nextMode]: the device's music, or back to the last streaming source. */
     fun nextSource(current: Source): Source {
         if (current != Source.LOCAL) return Source.LOCAL
         return Source.ofPrefix(prefs.getString(PREF_LAST_STREAM, "") ?: "")?.takeIf { it != Source.LOCAL } ?: Source.SPOTIFY

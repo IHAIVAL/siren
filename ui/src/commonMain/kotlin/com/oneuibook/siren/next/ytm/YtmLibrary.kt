@@ -19,6 +19,8 @@ class YtmLibrary(private val catalog: YtmCatalog) {
         const val LIKED_PLAYLIST = "LM"
         /** How many pages of a list are read at most (100 rows a page or so). */
         const val MAX_PAGES = 20
+        /** A playlist holds at most 5,000 songs. */
+        private const val PLAYLIST_PAGES = 60
 
         /** A playlist's id for edits: a browse id "VLPL…" without its "VL". */
         fun playlistId(id: String): String = if (id.startsWith("VL")) id.substring(2) else id
@@ -26,27 +28,58 @@ class YtmLibrary(private val catalog: YtmCatalog) {
 
     val signedIn: Boolean get() = catalog.signedIn
 
-    fun likedSongs(limit: Int = 2000): List<YtmItem> = list(LIKED_SONGS, limit) { it.playable }
+    fun likedSongs(limit: Int = 2000): List<YtmItem> = liked(limit).rows
+    /** [likedSongs], and whether they are all of them. */
+    fun liked(limit: Int = 2000): Read = read(LIKED_SONGS, limit) { it.playable }
     fun playlists(limit: Int = 500): List<YtmItem> = list(PLAYLISTS, limit) { it.kind == YtmKind.PLAYLIST && it.id != "VLLM" }
     fun albums(limit: Int = 500): List<YtmItem> = list(ALBUMS, limit) { it.kind == YtmKind.ALBUM }
     fun artists(limit: Int = 500): List<YtmItem> =
         list(ARTISTS, limit) { it.kind == YtmKind.ARTIST }.map { it.copy(id = YtmParse.normalizeArtistId(it.id)) }
 
+    /** A list as it was read; [whole]: to its end, not up to the limit or a page that did not come. */
+    class Read(val rows: List<YtmItem>, val whole: Boolean)
+
     /** One library list, page after page; [keep] drops the cards that are not the list's (e.g. "새 재생목록"). */
-    fun list(browseId: String, limit: Int, keep: (YtmItem) -> Boolean): List<YtmItem> {
-        if (!signedIn) return emptyList()
-        val out = ArrayList<YtmItem>()
+    fun list(browseId: String, limit: Int, keep: (YtmItem) -> Boolean): List<YtmItem> = read(browseId, limit, keep).rows
+
+    fun read(browseId: String, limit: Int, keep: (YtmItem) -> Boolean): Read {
+        if (!signedIn) return Read(emptyList(), false)
+        val out = LinkedHashMap<String, YtmItem>()
         var res = catalog.call("browse", JSONObject().put("browseId", browseId))
         var pages = 0
+        var whole = false
         while (true) {
             val rows = ArrayList<YtmItem>()
             YtmParse.items(res, rows, Int.MAX_VALUE)
-            for (r in rows) if (keep(r) && out.none { it.id == r.id }) out += r
+            for (r in rows) if (keep(r)) out.putIfAbsent(r.id, r)
             val cont = YtmParse.continuation(res)
-            if (cont.isEmpty() || out.size >= limit || ++pages >= MAX_PAGES) break
+            if (cont.isEmpty()) { whole = true; break }
+            if (out.size >= limit || ++pages >= MAX_PAGES) break
             res = runCatching { catalog.more("browse", cont) }.getOrNull() ?: break
         }
-        return if (out.size > limit) out.subList(0, limit) else out
+        return Read(out.values.take(limit), whole && out.size <= limit)
+    }
+
+    /**
+     * The songs of the playlist page [browseId] ("VLPL…") to their end; signed out too, a public one. Only the
+     * playlist's own list: under it YouTube Music goes on with songs it suggests.
+     */
+    fun playlist(browseId: String): Read {
+        val out = LinkedHashMap<String, YtmItem>()
+        var res = catalog.browse(browseId)
+        var part = find(res, "musicPlaylistShelfRenderer") ?: find(res, "musicShelfRenderer") ?: return Read(emptyList(), false)
+        var pages = 0
+        while (true) {
+            val rows = ArrayList<YtmItem>()
+            YtmParse.items(part, rows, Int.MAX_VALUE)
+            for (r in rows) if (r.playable) out.putIfAbsent(r.id, r)
+            val cont = YtmParse.continuation(part)
+            if (cont.isEmpty()) return Read(out.values.toList(), true)
+            if (++pages >= PLAYLIST_PAGES) break
+            res = runCatching { catalog.more("browse", cont) }.getOrNull() ?: break
+            part = find(res, "musicPlaylistShelfContinuation") ?: find(res, "appendContinuationItemsAction") ?: break
+        }
+        return Read(out.values.toList(), false)
     }
 
     /** The account's name and picture (account menu), also kept in [YtmAuth]; null when it could not be read. */

@@ -136,6 +136,12 @@
     <string name="nav_songs">曲</string>
     <string name="nav_shared">共有</string>
     <string name="recap_title">リキャップ</string>
+    <string name="nav_source_all">統合</string>
+    <string name="upl_bring">共有プレイリストに取り込む</string>
+    <string name="upl_bringing">すべての曲を読み込み中…</string>
+    <string name="upl_brought">共有プレイリストに取り込みました: %1$s</string>
+    <string name="upl_bring_failed">すべての曲を読み込めなかったため、取り込みませんでした。</string>
+    <string name="lib_source_failed">%1$sのリストを読み込めませんでした。</string>
     <string name="nav_source_local">デバイス</string>
     <string name="nav_source_spotify">Spotify</string>
     <string name="nav_source_switch">ソース切替</string>
@@ -313,7 +319,7 @@
     <string name="ytm_library_empty">まだ何もありません。</string>
     <string name="ytm_library_failed">YouTube Musicのライブラリを読み込めませんでした。</string>
     <string name="panel_expand">歌詞・曲情報・次に再生を開くと全画面に</string>
-    <string name="panel_expand_note">スプリットビューで歌詞、曲情報、次に再生を開くと、プレーヤーが全画面に広がります。</string>
+    <string name="panel_expand_note">スプリットビューで歌詞、曲情報、次に再生を開くと、プレーヤーが全画面に広がります。タブレットでは1つ開くごとに1/3、2/3、全画面と1段階ずつ広がり、閉じると1段階戻ります。</string>
     <string name="album_like">Spotifyでいいね</string>
     <string name="album_unlike">Spotifyのいいねを取り消す</string>
     <string name="lyrics_size_side_preview">横画面のプレビュー</string>

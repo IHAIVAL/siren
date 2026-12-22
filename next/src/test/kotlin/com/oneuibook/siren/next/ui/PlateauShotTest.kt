@@ -52,15 +52,14 @@ class PlateauShotTest {
         override fun output() {}
     }
 
-    private fun shot(name: String, sheet: Float, dark: Boolean = true, state: PlayerState = this.state, after: Long = 0L, compact: Float = 0f): Pair<Bitmap, Float> {
-        val w = 395f
-        val h = PlateauRows.height(sheet, compact = compact)
+    private fun shot(name: String, sheet: Float, dark: Boolean = true, state: PlayerState = this.state, after: Long = 0L, compact: Float = 0f, narrow: Float = 0f, w: Float = 395f): Pair<Bitmap, Float> {
+        val h = PlateauRows.height(sheet, compact = compact, narrow = narrow)
         val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         act.setContent {
             Box(Modifier.fillMaxSize().background(Color(0xFF202838))) {
                 Plateau(state, LBox(8f, 8f, 8f + w, 8f + h), sheet, PlateauRows.Form(), OutputLabel("Galaxy Buds3 Pro", Glyph.EARBUDS), none,
                     { m, sp -> androidx.compose.foundation.text.BasicText("Lyric line here", m, style = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = androidx.compose.ui.unit.TextUnit(sp, androidx.compose.ui.unit.TextUnitType.Sp))) }, dark,
-                    compact = compact)
+                    compact = compact, narrow = narrow)
             }
         }
         ShadowLooper.idleMainLooper()
@@ -120,6 +119,29 @@ class PlateauShotTest {
         val bar = r[Part.BAR].box
         val right = LBox(395f / 2f, r[Part.ARTIST].box.t, r[Part.PREV].box.l - 4f, bar.t)
         assertEquals("no output name under the title row's right", 0, bright(b, d, right))
+    }
+
+    /**
+     * User 12-23 on the Tab S10+'s 1:1:1 "이거 이전곡 다음곡 빼고 플러스 라님? 제목 너무 큼": its card draws ＋ and ⏯, no ⏮ ⏭,
+     * a long title ends before ⏯, and the quality that had no room behind the artist's name is there again. (Pictures:
+     * n4_plateau_narrow_*, "was" the card as it stood.)
+     */
+    @Test fun theNarrowCardDrawsPlusAndPlayAlone() {
+        val F = com.oneuibook.siren.next.layout.TitleFlow
+        // (a third of the tablet's 1244dp less the card's 8dp sides)
+        val w = 1244.4f / 3f - 16f
+        val long = state.copy(track = state.track!!.copy(title = "아이브 엠파시 그리고 줄보다 훨씬 더 긴 노래 제목", artist = "IVE (아이브)"))
+        try {
+            F.testMs = 0L
+            shot("narrow_was", 0f, state = long, compact = 1f, w = w)
+            shot("narrow_short", 0f, compact = 1f, narrow = 1f, w = w)
+            val (b, d) = shot("narrow_long", 0f, state = long, compact = 1f, narrow = 1f, w = w)
+            val r = PlateauRows.of(w, 0f, compact = 1f, narrow = 1f)
+            assertTrue("the title", bright(b, d, r[Part.TITLE].box) > 40)
+            assertTrue("⏯", bright(b, d, r[Part.PLAY].box) > 40)
+            assertTrue("＋ or its ✓", bright(b, d, r[Part.ACTIONS].box) > 10 || colourful(b, d, r[Part.ACTIONS].box) > 10)
+            assertEquals("the title clear of ⏯", 0, bright(b, d, LBox(r[Part.TITLE].box.r + 1f, r[Part.TITLE].box.t, r[Part.PLAY].box.l - 1f, r[Part.TITLE].box.b)))
+        } finally { F.testMs = -1L }
     }
 
     /** P1 (old PlayerBadge, PlayerComposeTest's badge picture): the rainbow setting's hues and a Hi-Res file's warm shine, clock held. */

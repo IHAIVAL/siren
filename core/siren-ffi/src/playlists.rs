@@ -158,7 +158,7 @@ pub(crate) fn done(d: Done) -> PlaylistDone {
 /// files/unified_playlists_v1.json: what is in it, and every change.
 #[derive(uniffi::Object)]
 pub struct PlaylistFile {
-    lists: Arc<Mutex<Playlists>>,
+    pub(crate) lists: Arc<Mutex<Playlists>>,
     first: Mutex<Option<News>>,
 }
 

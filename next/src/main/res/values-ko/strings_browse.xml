@@ -136,6 +136,12 @@
     <string name="nav_songs">노래</string>
     <string name="nav_shared">공용</string>
     <string name="recap_title">리캡</string>
+    <string name="nav_source_all">통합</string>
+    <string name="upl_bring">공용으로 가져오기</string>
+    <string name="upl_bringing">곡을 모두 읽는 중…</string>
+    <string name="upl_brought">공용 플레이리스트로 가져왔어요: %1$s</string>
+    <string name="upl_bring_failed">곡을 다 읽지 못해서 가져오지 않았어요.</string>
+    <string name="lib_source_failed">%1$s 목록을 불러오지 못했어요.</string>
     <string name="nav_source_local">내 기기</string>
     <string name="nav_source_spotify">Spotify</string>
     <string name="nav_source_switch">로컬·스트리밍 전환</string>
@@ -313,7 +319,7 @@
     <string name="ytm_library_empty">아직 아무것도 없어요.</string>
     <string name="ytm_library_failed">YouTube Music 보관함을 불러오지 못했어요.</string>
     <string name="panel_expand">가사·곡 정보·다음 재생을 열 때 전체화면으로</string>
-    <string name="panel_expand_note">스플릿뷰에서 가사, 곡 정보, 다음 재생을 열면 플레이어가 전체화면으로 넓어져요.</string>
+    <string name="panel_expand_note">스플릿뷰에서 가사, 곡 정보, 다음 재생을 열면 플레이어가 전체화면으로 넓어져요. 태블릿에서는 하나 열 때마다 1/3, 2/3, 전체화면 순서로 한 단계씩 넓어지고, 닫으면 한 단계 되돌아가요.</string>
     <string name="album_like">Spotify에 좋아요</string>
     <string name="album_unlike">Spotify 좋아요 취소</string>
     <string name="lyrics_size_side_preview">가로 화면 미리보기</string>

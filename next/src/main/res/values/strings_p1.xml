@@ -40,17 +40,27 @@
     <string name="tour_5_b">On wide screens the cover and player sit on the left, lyrics or the queue on the right. Fold, unfold or use split screen with another app and you carry on where you were.</string>
     <string name="tour_6_t">Bottom bar</string>
     <string name="tour_6_b">On a phone, scrolling down folds the tabs into a search button and the music bar moves down beside it. The switch button goes between on-device music and streaming.\nSettings &gt; Bottom bar changes the tabs, their order and the search button side.</string>
-    <!-- 3.6.0 item 6: 꾸미기 cards -->
-    <string name="tour_10_t">Make it yours ① Colour and player</string>
-    <string name="tour_10_b">Settings &gt; Look &gt; Theme and colours &gt; Accent color: the colour of buttons, selections and the seek bar. Pick \"Album\" and it follows the playing cover.\nSettings &gt; Look &gt; Player screen: the control card surface (the glass card under the controls; off by default, only text and buttons over the cover), the seek bar wave, the full length instead of time left, the song change animation.\nSettings &gt; Look &gt; Player screen &gt; Now-playing bar: Auto, Always on, Always off. When it is off the queue button sits beside ＋ and the output device at the right end of the artist line.\nSettings &gt; Look &gt; Player screen &gt; Rainbow quality text.</string>
-    <string name="tour_11_t">Make it yours ② Covers</string>
-    <string name="tour_11_b">Player ⋮ &gt; Edit cover: your own photo or video as this song\'s or album\'s cover. A square one takes the cover\'s place, a tall photo or video fills the Canvas place, a wide photo runs out to both sides on a wide screen. Move and zoom it on the crop screen. On-device albums also have \"Change cover\" on their page.\nCanvas videos are turned on and off in Settings &gt; Look &gt; Covers and videos &gt; Canvas videos; for one song, \"Show cover\" in the player\'s ⋮ shows the cover only.</string>
-    <string name="tour_12_t">Make it yours ③ Bottom bar, lyrics, widget</string>
-    <string name="tour_12_b">Settings &gt; Bottom bar: the tabs, their order and the search button side.\nAa on the lyrics screen: text size (each screen its own), translation and pronunciation. Settings &gt; Lyrics too.\nSettings &gt; Home screen widget: its shape and colours. Resized on the home screen, it takes that size\'s shape.</string>
+    <!-- the design cards (docs/START_DESIGN_PLAN.md), then the player preview's sample song -->
+    <string name="pick_color_t">Pick your colors</string>
+    <string name="pick_color_b">The app\'s brightness and accent color. A tap changes them right away.</string>
+    <string name="pick_player_t">Player look</string>
+    <string name="pick_player_b">The controls under the cover. The picture changes as you tap.</string>
+    <string name="pick_bar_t">Pick your bottom bar</string>
+    <string name="pick_bar_b">The real bar at the bottom of the screen changes right away.</string>
+    <string name="pick_note">You can skip this. Change it any time in Settings &gt; Look.</string>
+    <string name="pick_theme_system">System</string>
+    <string name="pick_face_text">Text only</string>
+    <string name="pick_face_glass">Glass card</string>
+    <string name="pick_face_glow">Glass + cover glow</string>
+    <string name="pick_volume">Volume bar</string>
+    <string name="pick_collapse">Fold tabs while scrolling</string>
+    <string name="preview_song">Sample song</string>
     <!-- 3.6.0 item 7: 새 기능 -->
     <string name="news_title">What\'s new</string>
-    <string name="tour_decor_title">Make it yours at a glance</string>
-    <string name="news_decor">Make it yours at a glance</string>
+    <string name="tour_decor_title">Choose the design</string>
+    <string name="news_decor">Choose the design</string>
+    <string name="news_7_t">Choose the design</string>
+    <string name="news_7_b">Pick the colors, the player\'s look and the bottom bar while a live picture shows the result. What you use now is already picked, and nothing changes until you tap. Also at the top of Settings &gt; Look.</string>
     <string name="news_6_t">Settings regrouped</string>
     <string name="news_6_b">Everything that changes how the app looks is now under Settings &gt; Look: the player screen, covers and videos, home and explore, the bottom bar and the widget. The player screen page shows a small player on top that changes as you flip its switches. New there: a volume bar under the buttons, and a switch for the cover glow on the control card.</string>
     <string name="news_1_t">Edit cover</string>
@@ -61,8 +71,6 @@
     <string name="news_3_b">The home screen widget changes its shape with its size (one line, square, a card with lyrics and up next). Settings &gt; Home screen widget sets its colours, its frame and cover shapes and the lyrics size.</string>
     <string name="news_4_t">Lyrics</string>
     <string name="news_4_b">Lyrics are found in YouTube captions too. Reading the words in videos and finding lyrics on Namuwiki got better, and the order of web lyrics sources was tuned.</string>
-    <string name="news_5_t">Make it yours</string>
-    <string name="news_5_b">Where to change colours, the player, covers, the bottom bar, lyrics and the widget, on three cards. Also in Settings &gt; App tour.</string>
     <string name="tour_8_t">Tell us when something is off</string>
     <string name="tour_8_b">This is an alpha, so expect bugs. Write what bothers you in Settings &gt; Send feedback and attach screenshots. Settings &gt; Debug &gt; Self test checks this device in one go and sends the result to the developer. You can see this tour again under Settings &gt; App tour.</string>
     <string name="tour_9_t">Let\'s go</string>

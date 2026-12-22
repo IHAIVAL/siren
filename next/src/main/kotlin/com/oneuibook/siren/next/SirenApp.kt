@@ -126,6 +126,7 @@ class SirenApp : Application() {
             if (field && !v) leftAt = SystemClock.elapsedRealtime()
             field = v
             if (::away.isInitialized) away.app(v)
+            if (::remoteCard.isInitialized) remoteCard.app(v)
             if (::dormant.isInitialized) dormant.look()
         }
     /** When the app last left the screen. */
@@ -135,6 +136,9 @@ class SirenApp : Application() {
         private set
     /** 2.8.7: the other Connect device's songs followed with the app off screen, for the session's card ([com.oneuibook.siren.next.spotify.AwayFollow]). */
     private lateinit var away: com.oneuibook.siren.next.spotify.AwayFollow
+    /** User 12-23: the notification while this phone is only another device's remote (no media session then, [gate]). */
+    lateinit var remoteCard: com.oneuibook.siren.next.playback.RemoteCard
+        private set
     /** Song tempos (old TrackBpm): the quality line's BPM; [com.oneuibook.siren.next.playback.TrackBpm.forVersion] for borrowed lyrics. */
     lateinit var tempo: com.oneuibook.siren.next.playback.TrackBpm
         private set
@@ -445,9 +449,16 @@ class SirenApp : Application() {
         away = com.oneuibook.siren.next.spotify.AwayFollow({ if (ci) 0L else spotify.awayPollMs() }, { force -> spotify.refresh(force) },
             { ms, r -> main.postDelayed(r, ms) }, { main.removeCallbacks(it) })
         away.app(onScreen)
+        remoteCard = com.oneuibook.siren.next.playback.RemoteCard(
+            on = { prefs.getBoolean(com.oneuibook.siren.next.playback.RemoteCard.PREF, true) && !com.oneuibook.siren.next.playback.RemoteCardFace.blocked(this) },
+            clock = SystemClock::elapsedRealtime, later = { ms, r -> main.postDelayed(r, ms) }, cancel = { main.removeCallbacks(it) },
+            hasCover = { id -> art.ready.value[id]?.cover != null },
+            canAsk = { !ci && auth.loggedIn && !api.backedOff() }, ask = { spotify.refresh(force = true) },
+            face = com.oneuibook.siren.next.playback.RemoteCardFace(this) { id -> art.ready.value[id]?.cover })
+        remoteCard.app(onScreen)
         runCatching {
             registerReceiver(object : android.content.BroadcastReceiver() {
-                override fun onReceive(c: Context, i: android.content.Intent) { away.screen(i.action == android.content.Intent.ACTION_SCREEN_ON) }
+                override fun onReceive(c: Context, i: android.content.Intent) { (i.action == android.content.Intent.ACTION_SCREEN_ON).let { away.screen(it); remoteCard.screen(it) } }
             }, android.content.IntentFilter().apply { addAction(android.content.Intent.ACTION_SCREEN_ON); addAction(android.content.Intent.ACTION_SCREEN_OFF) })
         }
         library.onArt = { key, picture -> main.post { local.artChanged(key, picture) } }
@@ -763,6 +774,8 @@ class SirenApp : Application() {
             { id -> lyricOffsets.shiftOf(id) }, SystemClock::elapsedRealtime, { ms, f -> main.postDelayed(f, ms) }, { sessionPlayer.changed() })
         sessionPlayer.lyricLine = { lockLyrics.line }
         scope.launch { store.state.collect { lockLyrics.follow() } }
+        // (the remote's card takes a cover as soon as it is there)
+        scope.launch { art.ready.collect { remoteCard.look() } }
         scope.launch { lyrics.lyrics.collect { lockLyrics.follow() } }
         // Settings > Lyrics changed: look the lyrics up again
         scope.launch {
@@ -821,9 +834,10 @@ class SirenApp : Application() {
         override fun inUse() = onScreen || (store.value.track != null && store.value.playback.playing && !elsewhere())
         /**
          * Another device's playback that was sent there from here (the card in the status bar follows it) for an hour at
-         * the most: it plays on without this app. One only found playing elsewhere holds nothing.
+         * the most: it plays on without this app. One only found playing elsewhere holds nothing, unless its card is up
+         * ([remoteCard]: the user controls it from there), the same hour.
          */
-        override fun held() = (store.value.playback.playing && elsewhere() && (spotify.sentAway || link.remote.on) && SystemClock.elapsedRealtime() - leftAt < FOLLOW_MS) ||
+        override fun held() = (store.value.playback.playing && elsewhere() && (spotify.sentAway || link.remote.on || remoteCard.shown != null) && SystemClock.elapsedRealtime() - leftAt < FOLLOW_MS) ||
             link.busy || com.oneuibook.siren.next.selftest.SelfTest.running || com.oneuibook.siren.next.pregen.Pregen.running ||
             // (a music server just added or scanned again by hand: read to its end)
             net.scanningForUser || net.keep.busy ||
@@ -854,6 +868,8 @@ class SirenApp : Application() {
             controller = null
             stopService(Intent(this, PlaybackService::class.java))
         }
+        // (no session while another device plays that this phone only controls: its card is an ordinary notification)
+        if (::remoteCard.isInitialized) remoteCard.follow(s, barred = here || !dormant.awake || (::link.isInitialized && link.remote.lost), told = ::link.isInitialized && link.remote.on)
         // No audio focus of the app's own (b30 "재생 안되고", proven on the emulator 12-05: the app took focus as the
         // state turned playing, the WebView's Chromium then asked for it for the SDK's sound, the app heard "lost" and
         // paused, every time). The in-app device's sound is the WebView's, and Chromium holds focus for it: another
@@ -895,18 +911,22 @@ class SirenApp : Application() {
             tell = { h -> say(if (h != null) getString(R.string.like_queued_hours, h.toInt()) else getString(R.string.like_queued)) })
         browse.liked.waiting = likes
         browse.liked.held = { id -> sync.pendingLike("spotify:track:$id") }
-        // (user 12-11 "♡ 좋아요, ＋ 플리 추가": the songs already liked on Spotify become the app's likes once, from the
-        // liked list the ✓ read anyway: no request of its own)
-        browse.liked.onWhole = { tracks ->
-            if (!prefs.getBoolean(com.oneuibook.siren.next.playlist.UnifiedPlaylists.PREF_LIKES_TAKEN, false)) {
-                pl.importLiked(tracks.mapNotNull { o ->
-                    val x = com.oneuibook.siren.next.browse.Items.item(o) ?: return@mapNotNull null
-                    com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromItem(x)
-                        ?.copy(isrc = o.optJSONObject("external_ids")?.optString("isrc").orEmpty())
-                })
-                prefs.edit().putBoolean(com.oneuibook.siren.next.playlist.UnifiedPlaylists.PREF_LIKES_TAKEN, true).apply()
-            }
-        }
+        // (user 12-11 "♡ 좋아요, ＋ 플리 추가": the songs liked on Spotify become the app's likes, from the liked list the ✓
+        // reads anyway: no request of its own; since U4 those liked there later too, and YouTube Music's in the unified mode)
+        val likesIn = com.oneuibook.siren.next.playlist.LikesIn(filesDir, prefs, pl,
+            ytm = { com.oneuibook.siren.next.ytm.Ytm.library.takeIf { it.signedIn }?.liked() },
+            takenBack = {
+                val yt = com.oneuibook.siren.next.playlist.UnifiedPlaylists.YTM_URI
+                val toYtm = ytmLikes.pending()
+                val toSpotify = likes.all()
+                fun(uri: String): Boolean = if (uri.startsWith(yt)) toYtm[uri.removePrefix(yt)] == false
+                    else sync.pendingLike(uri) == false || toSpotify[uri.substringAfterLast(':')] == false
+            },
+            sends = sync::enabled)
+        browse.likesIn = likesIn
+        browse.liked.onWhole = { likesIn.spotify(it) }
+        com.oneuibook.siren.next.ytm.YtmAuth.onSignOut = { io.execute { likesIn.ytmOut() } }
+        if (!ci) dormant.whenAwake { browse.takeYtmLikes() }
         // (Siren 링크: the user's other Sirens on the same Wi-Fi; off until Settings > 내 Siren 기기)
         link = com.oneuibook.siren.next.link.Link(this)
         link.install()

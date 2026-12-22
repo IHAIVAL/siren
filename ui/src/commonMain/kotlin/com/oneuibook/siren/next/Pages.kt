@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next
 
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
@@ -33,7 +34,10 @@ import com.oneuibook.siren.next.ui.BottomBar
 internal fun Pages(
     app: SirenApp, mod: Modifier, win: WindowSpec, kind: WindowKind, actions: BrowseActions, playerOpen: Boolean,
     barFolded: androidx.compose.runtime.MutableState<Boolean>, barCovered: () -> Boolean,
-    lift: (Float) -> Unit, letGo: (Float) -> Unit, move: com.oneuibook.siren.next.browse.SplitMove?, openPlayer: () -> Unit,
+    lift: (Float) -> Unit, letGo: (Float) -> Unit, move: com.oneuibook.siren.next.browse.SplitMove?,
+    /** Over the pages, given what its glass blurs: the PC's row with the places. The bottom bar is then there only while the music is not beside the pages. */
+    top: (@Composable BoxScope.(dev.chrisbanes.haze.HazeState) -> Unit)? = null,
+    openPlayer: () -> Unit,
 ) {
     val m = app.browse
     val s by app.store.state.collectAsState()
@@ -68,8 +72,9 @@ internal fun Pages(
         // the old Dock: the tablet row in a tablet-sized window (wide, ≥ 840dp: Classic.tabletDock)
         val tablet = com.oneuibook.siren.next.layout.Classic.tabletDock(win.w, win.h)
         val places by m.nav.places.collectAsState()
-        val folds = folded && collapses && music && !tablet && win.w < Dock.ROW_MIN_W
-        val barH = Dock.chrome(Dock.geometry(w, h, foot, tablet, places.size + 1, if (music) 1f else 0f, if (folds) 1f else 0f, win.w), h)
+        val folds = folded && collapses && music && Dock.folds(win.w, win.h)
+        val bar = top == null || music
+        val barH = if (!bar) 0f else Dock.chrome(Dock.geometry(w, h, foot, tablet, places.size + 1, if (music) 1f else 0f, if (folds) 1f else 0f, win.w), h)
         // (the bar and the pages' foot under it go by the one fold)
         val barFold = rememberBarFold(folds)
         val pillPlace = remember(h, foot, tablet, win.w, raise, dens) { Dock.pillPlace(h, foot, tablet, win.w, { barFold.value }) { raise() / dens.density } }
@@ -79,7 +84,7 @@ internal fun Pages(
         // (the pages size their cards for the app's window, as the shell measured it)
         androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.browse.LocalWin provides com.oneuibook.siren.next.browse.Win(win.w, win.h),
             com.oneuibook.siren.next.browse.LocalSplitMove provides move,
-            com.oneuibook.siren.next.browse.LocalPillPlace provides pillPlace,
+            com.oneuibook.siren.next.browse.LocalPillPlace provides pillPlace.takeIf { bar },
             // (3.7.0 S4: Settings > 플레이어 화면's preview: this window, and whether the player is beside the pages now)
             com.oneuibook.siren.next.settings.LocalPreviewHost provides com.oneuibook.siren.next.settings.PreviewHost(win, kind.split && playerOpen),
             // (b105 item 7: the rails size their cards for the pages' own width)
@@ -93,7 +98,8 @@ internal fun Pages(
                 // (2.5.1 A-1: home's glow rests while the full player covers the pages; beside them, in the split, it goes on)
                 paused = { !kind.split && barCovered() })
         }
-        BottomBar(app, m, w, h, barFold, foot, tablet, openPlayer, Modifier.offset { androidx.compose.ui.unit.IntOffset(0, -raise()) }, showMusic = music, windowW = win.w,
+        top?.invoke(this, backdrop)
+        if (bar) BottomBar(app, m, w, h, barFold, foot, tablet, openPlayer, Modifier.offset { androidx.compose.ui.unit.IntOffset(0, -raise()) }, showMusic = music, windowW = win.w,
             onOpenDrag = lift, onOpenRelease = letGo, backdrop = backdrop, miniCovered = barCovered)
     }
 }

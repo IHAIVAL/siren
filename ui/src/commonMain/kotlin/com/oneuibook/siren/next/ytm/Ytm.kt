@@ -1,6 +1,7 @@
 package com.oneuibook.siren.next.ytm
 
 import com.oneuibook.siren.next.browse.BrowseItem
+import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.UrlHttp
 
 /**
@@ -12,7 +13,9 @@ import com.oneuibook.siren.next.spotify.UrlHttp
  */
 object Ytm {
     /** The app's InnerTube client (blocking calls: use a worker thread). */
-    val catalog: YtmCatalog by lazy { YtmCatalog(UrlHttp, auth = { YtmAuth.headers() }) }
+    val catalog: YtmCatalog by lazy { YtmCatalog({ method, url, headers, body -> http.request(method, url, headers, body) }, auth = { YtmAuth.headers() }) }
+    /** The network it asks (tests answer from fixtures). */
+    @Volatile internal var http: Http = UrlHttp
     val library: YtmLibrary by lazy { YtmLibrary(catalog) }
 
     // ---- YouTube Music rows as browse items (types below; uri "ytm:<id>"; the YtmItem's own fields kept in the item)

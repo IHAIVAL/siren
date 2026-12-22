@@ -113,7 +113,7 @@ object AlbumHead {
     fun Head(cover: String?, clip: Clip?, title: String, artist: String, meta: String, notes: AppleMotion.Notes?, wideSide: () -> Float, narrowW: Dp?,
              wideness: () -> Float, onNotes: () -> Unit, onArtist: (() -> Unit)?, onPlay: () -> Unit, onShuffle: () -> Unit, onAdd: (() -> Unit)?) {
         val look = LocalLook.current
-        val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + LocalPageHead.current.room
         val f = { wideness().coerceIn(0f, 1f) }
         // (the lines of the names from centred under each other to under the first one's start)
         val lines = remember(wideness) { object : Alignment.Horizontal {

@@ -243,7 +243,18 @@ class SettingsRegroupTest {
             // (the wave held flat: it moves with the clock, and the pictures are compared)
             look(Looks.WAVE, false)
             look(Looks.PLATEAU_FACE, false); look(Looks.VOLUME_BAR, false); Looks.setStrip(scratch, StripShow.ON); look(Looks.PLATEAU_GLOW, true)
-            s.settle()
+            // (no song: the sample cover, whole before the pictures are compared)
+            val app = org.robolectric.RuntimeEnvironment.getApplication() as com.oneuibook.siren.next.SirenApp
+            val until = System.currentTimeMillis() + 20_000
+            do s.settle() while (app.art.ready.value.values.none { it.whole } && System.currentTimeMillis() < until)
+            // (its background is made off the main thread and comes a moment later: until the picture has stood still)
+            var last = shot(v, "base"); var same = 0
+            while (same < 5 && System.currentTimeMillis() < until) {
+                Thread.sleep(50); s.settle()
+                val now = shot(v, "base")
+                same = if (differ(last, now) == 0) same + 1 else 0
+                last = now
+            }
             val base = shot(v, "base")
             Looks.setStrip(scratch, StripShow.OFF); s.settle()
             val noStrip = shot(v, "strip_off")

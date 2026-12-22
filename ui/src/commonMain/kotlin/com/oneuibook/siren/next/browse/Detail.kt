@@ -156,6 +156,8 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
         albumLiked = withContext(Dispatchers.IO) { runCatching { SavedLists.albumSaved(m.spotify, item.id) }.getOrDefault(false) }
     }
     val sharable = m.playlists != null && tracks.any { it.isTrack }
+    // (docs/UNIFIED_MODE_PLAN.md §4.4: a service's playlist copied into one of the app's own, whatever plays its songs)
+    val bringable = m.playlists != null && !isAlbum && !DetailLoad.isShow(item) && tracks.any { com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromItem(it) != null }
     if (isAlbum) AlbumBody(m, item, padding, got, tracks, liked, albumArtist, motionClip, albumNotes, { notesOpen = true },
         { i, sh -> play(i, sh) }, if (sharable || spotifyAlbum) ({ pageMenu = true }) else null, { attempt++ })
     else PageFrame(item.title, padding, onBack = { m.back() }) {
@@ -176,7 +178,7 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
                         Spacer(Modifier.width(12.dp))
                         PillButton(BIcon.SHUFFLE, stringResource(R.string.shuffle), false, Modifier.weight(1f).height(48.dp)) { play(0, true) }
                         // (old DetailPage menu's "공용 플레이리스트에 모두 추가", PORT_PLAN 3.2: the page's songs into a shared playlist)
-                        if (m.playlists != null && tracks.any { it.isTrack } && !DetailLoad.isShow(item)) {
+                        if (bringable || (sharable && !DetailLoad.isShow(item))) {
                             Spacer(Modifier.width(4.dp))
                             Icon(BIcon.MORE, look.text2, Modifier.size(48.dp).pressable(Press.ICON, { pageMenu = true }), size = 18f)
                         }
@@ -224,6 +226,7 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
             }
             m.menu.sharing = SharePick(songs, item.title, item.image)
         }
+        if (bringable) SheetRow(stringResource(R.string.upl_bring), BIcon.UNIFIED) { dismiss(); m.bring(item) }
     } }
 }
 
