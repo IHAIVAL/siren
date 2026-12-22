@@ -15,6 +15,9 @@
 - PC에서 그려 본 것: `PcScreensTest`(1280×720)가 홈+플레이어, 보관함+가사, 검색, 전체 화면 플레이어를 폰과 같은 코드로 그림. 배경 그림은 폰과 PC의 차이가 255단계 중 최대 4.
 - 돌린 것(클라우드): 폰 단위 테스트 2,045개 통과. 앱을 조작하는 테스트 묶음 62개 중 61개 통과, `YtmSearchOrderTest` 하나는 가끔 실패하던 것으로(3.10.0 쪽 `e61ffb39`가 고침) 그 수정을 합친 뒤 7개 모두 통과.
   PC 쪽 `./gradlew -p ui test` 통과, PC 앱 브랜치(`h2ucww` @ `49fcd7bc`)에 끼워 컴파일됨. **돌리지 않은 것**: 실기기, 정식 APK 만들기와 크기 비교, Windows에서 이 화면 띄우기.
+- PC 앱 0.2.0이 이 화면으로 돌기 시작한 뒤(`h2ucww` @ `29a4871`): PC가 `next/`에서 바로 빌드하던 작은 파일 여섯(`ContextQueue`, `SleepTimer`, `SongStages`, `TrackBpm`, `PlayReasons`, `settings/Controls`)도 옮김.
+  PC 쪽에서 고친 둘(음악 서버가 없으면 서버 표시를 그리지 않음, 앱이 자기 문자열로 폰 문자열을 바꿀 수 있음)을 받음. 폰은 서버가 늘 있어 그대로. PC 테스트 전체와 폰의 관련 테스트(설정, 네트워크, 옮긴 파일의 것) 통과, 폰 전체는 다시 돌리지 않음.
+  `lyrics/Loose.kt`는 옮기지 않고 남김: `LyricsLink`를 나눠야 하는데 Rust로 옮길 파일(RC5)이라 그때 함께.
 - 눈에 띈 것(고치지 않음): `look/BackgroundTransition.kt`는 쓰는 곳이 없어 보임.
 
 ## 3.10.0 테스트 빌드: 합친 것 (2026-12-22, 브랜치 `claude/project-thread-4ap90z`)
