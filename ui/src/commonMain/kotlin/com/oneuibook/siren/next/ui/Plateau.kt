@@ -98,6 +98,8 @@ interface PlateauActions {
     fun artist() {}
     /** The queue button left of ＋ (the 재생 중 strip off, now-playing bar §1): the queue. */
     fun queue() {}
+    /** The one row's lyrics button ([com.oneuibook.siren.next.layout.Classic.Form.LINE]). */
+    fun lyrics() {}
     /** 3.6.4: the volume bar's level, 0–1, or -1 where there is none ([com.oneuibook.siren.next.playback.PlayerVolume]). */
     fun volume(): Float = -1f
     /** 3.6.4: the volume bar set to [v] (0–1); [done]: the finger let go. */
@@ -146,16 +148,21 @@ fun Plateau(
     /** Drawn inside the card under its glow (old drawPlateauLyricsBg: the player's background and mirror at its place). */
     /** The played part, the wave, the thumb, ＋'s ✓ ([PlayerAccent], Settings > 화면 > 강조 색상). */
     accent: Color = Color(com.oneuibook.siren.next.settings.AppPrefs.ACCENT_DEFAULT),
+    /** The rows stand on nothing of their own: white, with the preview's shadow. Not so on a glass the caller has drawn under them. */
+    bare: Boolean = !face,
+    /** The one row's small cover, drawn into its place, and which of its panels is open. */
+    cover: (@Composable (Modifier) -> Unit)? = null,
+    panel: com.oneuibook.siren.next.state.Panel? = null,
     ground: @Composable () -> Unit = {},
 ) {
     if (box.w <= 1f || box.h <= 1f) return
     // the light theme: the old ink colour for text and buttons, a light face (old Ui.INK, plateauSolid); folded to the
     // music bar on a phone on its side, white on its dark face in either theme (old FoldBar); no face: white
     val fk = fold.coerceIn(0f, 1f)
-    val fg = androidx.compose.ui.graphics.lerp(if (dark || !face) Color.White else Color(INK), Color.White, fk)
+    val fg = androidx.compose.ui.graphics.lerp(if (dark || bare) Color.White else Color(INK), Color.White, fk)
     // (3.6.0, user 12-20 "플래토 끄면 좌우폭 더 넓게": with no face the rows reach 16dp from the pane's edge; folded, the
     // music bar's own)
-    val rows = PlateauRows.of(box.w, sheet, form, formTo, formK, fold, compact).let { r -> if (face) r else PlateauRows.widen(r, box.w, 1f - fk) }
+    val rows = PlateauRows.of(box.w, sheet, form, formTo, formK, fold, compact).let { r -> if (!bare) r else PlateauRows.widen(r, box.w, 1f - fk) }
     val playing = s.playback.playing
     // (0.0.15 frame report A, "plateau.face" redrawn and the plateau composed again every frame: the clock is read only
     // where it is drawn, the bar every frame in a layer of its own, the face's glow at about 30 frames a second in its
@@ -183,11 +190,14 @@ fun Plateau(
     val densityNow = density()
     val foldNow = androidx.compose.runtime.rememberUpdatedState(fk)
     val foldTap = androidx.compose.runtime.rememberUpdatedState(onFoldTap)
+    // (one row: the output is its icon alone, and a tap beside the buttons is the row's, as the folded card's)
+    val line = form.kind == com.oneuibook.siren.next.layout.Classic.Form.LINE
+    val lineNow = androidx.compose.runtime.rememberUpdatedState(line)
 
     Box(
         Modifier.offset(box.l.dp, box.t.dp).requiredSize(box.w.dp, box.h.dp).ciMark("plateau")
             // the plateau takes its touches (none reach the cover); folded, a tap is the folded card's
-            .pointerInput(Unit) { detectTapGestures { if (foldNow.value > 0.5f) foldTap.value?.invoke() } },
+            .pointerInput(Unit) { detectTapGestures { if (foldNow.value > 0.5f || lineNow.value) foldTap.value?.invoke() } },
     ) {
         // (the card's face: the whole box, but for the raised block, where it starts under the lyric line: rows.face)
         val face0 = rows.face.coerceIn(0f, box.h - 1f)
@@ -221,7 +231,7 @@ fun Plateau(
           }
         }
         // (§3: the rows over the mirror with the lyric preview's letter shadow, one effect on their layer)
-        Box(Modifier.fillMaxSize().then(if (face) Modifier else Modifier.graphicsLayer { renderEffect = previewShadow(density) })) {
+        Box(Modifier.fillMaxSize().then(if (!bare) Modifier else Modifier.graphicsLayer { renderEffect = previewShadow(density) })) {
         val bar = rows[Part.BAR]
         // (§1, the strip off: the output at the artist's line's right end; the artist's name ends 8dp before it, "…")
         val deviceItem = rows[Part.DEVICE]
@@ -274,11 +284,11 @@ fun Plateau(
                 ) { ch, _ -> scrub = (ch.position.x / size.width).coerceIn(0f, 1f) }
             }) {
             seekBar(frac(), SeekWave.k(rows.wave, waveK, scrub != null, waveOn), now, scrub != null, nameLift, accent,
-                if (face) Color(TRACK) else Color.White.copy(alpha = BareInk.TRACK))
+                if (!bare) Color(TRACK) else Color.White.copy(alpha = BareInk.TRACK))
         }
         // (3.6.0 item 5: with the face off the letters are white over the cover in either theme: the dark theme's shadow,
         // the faint inks raised (BareInk), the rainbow on its dark-ground basis)
-        val darkGround = dark || !face
+        val darkGround = dark || bare
         val shadow = if (darkGround) Shadow(Color(0x66000000), blurRadius = 5f * density()) else Shadow.None
         val titleText = s.track?.title.orEmpty()
         Label(titleText, rows[Part.TITLE], fg, shadow, bold = true, mark = "title", flow = true)
@@ -292,12 +302,12 @@ fun Plateau(
             val textW = if (nameLayout.hasVisualOverflow) artistItem.box.w else minOf(artistItem.box.w, nameLayout.size.width / densityNow)
             artistItem.copy(box = LBox(artistItem.box.l, artistItem.box.t, artistItem.box.l + textW + 1f, artistItem.box.b))
         }
-        Label(s.track?.artist.orEmpty(), artistShown, fg.copy(alpha = if (face) 0.7f else BareInk.ARTIST), shadow, mark = "artist", onTap = actions::artist)
+        Label(s.track?.artist.orEmpty(), artistShown, fg.copy(alpha = if (!bare) 0.7f else BareInk.ARTIST), shadow, mark = "artist", onTap = actions::artist)
         rows[Part.LYRIC].let { li ->
             if (lyric != null && li.alpha > 0.01f) lyric(Modifier.place(li.box).ciMark("lyric_pill").testTag(TAG_PILL).graphicsLayer { alpha = li.alpha }, li.sp)
         }
         // (old FoldBar: its second line, the time too, at 70 %)
-        val small = fg.copy(alpha = (if (face) 0.6f else BareInk.SMALL) + 0.1f * fk)
+        val small = fg.copy(alpha = (if (!bare) 0.6f else BareInk.SMALL) + 0.1f * fk)
         // (old elapsed / remain: Ui.medium)
         Label(time(pos), rows[Part.ELAPSED], small, shadow, weight = FontWeight.Medium)
         // (old FoldBar's time: Ui.regular)
@@ -320,7 +330,17 @@ fun Plateau(
             look = qualityLook, logo = Quality.source(s), logoName = qualityFrom)
         FitLabel(Quality.line(s), qualityNameShown, fg.copy(alpha = 0.5f), shadow, center = 0f, onClick = actions::quality,
             look = qualityLook, logo = Quality.source(s), logoName = qualityFrom)
-        OutputChip(output, deviceItem.copy(box = LBox(maxOf(deviceItem.box.l, deviceItem.box.r - deviceW), deviceItem.box.t, deviceItem.box.r, deviceItem.box.b)),
+        val on = fg
+        if (line) {
+            fun ink(p: com.oneuibook.siren.next.state.Panel) = if (panel == p) Color.White else fg
+            rows[Part.COVER].let { c -> if (cover != null) cover(Modifier.place(c.box).graphicsLayer { alpha = c.alpha }) }
+            Button(rows[Part.MORE], Glyph.MORE_V, fg, 1f, R.string.a11y_more, actions::more)
+            Button(rows[Part.WORDS], Glyph.LYRICS, ink(com.oneuibook.siren.next.state.Panel.LYRICS), 1f, R.string.set_lyrics, actions::lyrics,
+                under = accent.takeIf { panel == com.oneuibook.siren.next.state.Panel.LYRICS })
+            Button(rows[Part.QUEUE], Glyph.LIST, ink(com.oneuibook.siren.next.state.Panel.QUEUE), 1f, R.string.lyrics_queue, actions::queue,
+                under = accent.takeIf { panel == com.oneuibook.siren.next.state.Panel.QUEUE })
+            Button(deviceItem, output.glyph, fg, 1f, R.string.this_phone, actions::output, named = deviceName, at = "device")
+        } else OutputChip(output, deviceItem.copy(box = LBox(maxOf(deviceItem.box.l, deviceItem.box.r - deviceW), deviceItem.box.t, deviceItem.box.r, deviceItem.box.b)),
             small, shadow, actions::output)
         // (3.6.0, user 12-20 "제목줄이랑 위아래도 안맞지 않나?": ＋ and the queue button stand on the title's letters'
         // middle, not its line's: a title with Japanese or Korean in it is laid on that font's taller line and its letters
@@ -338,9 +358,8 @@ fun Plateau(
         }
         Actions(onTitle(rows[Part.ACTIONS]), s.track?.appLiked == true, fg, actions, accent)
         // (§1, the strip off: the queue button left of ＋, the lyrics page's queue button's glyph)
-        Button(onTitle(rows[Part.QUEUE]), Glyph.LIST, fg, 1f, R.string.lyrics_queue, actions::queue)
-        val on = fg
-        val off = fg.copy(alpha = if (face) 0.38f else BareInk.OFF)
+        if (!line) Button(onTitle(rows[Part.QUEUE]), Glyph.LIST, fg, 1f, R.string.lyrics_queue, actions::queue)
+        val off = fg.copy(alpha = if (!bare) 0.38f else BareInk.OFF)
         Button(rows[Part.SHUFFLE], Glyph.SHUFFLE, if (s.shuffle) on else off, if (s.shuffle) PlateauRows.ON_SCALE else 1f, R.string.a11y_shuffle, actions::shuffle)
         Button(rows[Part.PREV], Glyph.PREV, on, 1f, R.string.a11y_previous, actions::previous)
         Button(rows[Part.PLAY], if (playing) Glyph.PAUSE else Glyph.PLAY, on, 1f, if (playing) R.string.a11y_pause else R.string.a11y_play, actions::toggle)
@@ -350,8 +369,8 @@ fun Plateau(
             if (rep) PlateauRows.ON_SCALE else 1f, R.string.a11y_repeat, actions::repeat)
         // (3.6.4: the volume bar under the buttons, the setting on)
         rows[Part.VOLUME].let { vi ->
-            if (vi.alpha > 0.01f) VolumeBar(vi, actions, fg.copy(alpha = if (face) 0.7f else BareInk.SMALL), accent,
-                if (face) Color(TRACK) else Color.White.copy(alpha = BareInk.TRACK), fg)
+            if (vi.alpha > 0.01f) VolumeBar(vi, actions, fg.copy(alpha = if (!bare) 0.7f else BareInk.SMALL), accent,
+                if (!bare) Color(TRACK) else Color.White.copy(alpha = BareInk.TRACK), fg)
         }
         }
     }
@@ -913,10 +932,12 @@ private fun Actions(item: PlateauRows.Item, liked: Boolean, fg: Color, a: Platea
 }
 
 @Composable
-private fun Button(item: PlateauRows.Item, g: Glyph, color: Color, glyph: Float, label: Int, onClick: () -> Unit) {
+private fun Button(item: PlateauRows.Item, g: Glyph, color: Color, glyph: Float, label: Int, onClick: () -> Unit,
+                   /** A round light under it: what it opens is open. [named] in place of [label], [at] its menu's place. */
+                   under: Color? = null, named: String? = null, at: String? = null) {
     if (item.alpha <= 0.01f) return
-    val desc = stringResource(label)
-    val mark = when (g) { Glyph.LIST -> "queue_p"; Glyph.PLAY, Glyph.PAUSE -> "play"; Glyph.NEXT -> "next"; Glyph.PREV -> "prev"; Glyph.SHUFFLE -> "shuffle"
+    val desc = named ?: stringResource(label)
+    val mark = at ?: when (g) { Glyph.LIST -> "queue_p"; Glyph.PLAY, Glyph.PAUSE -> "play"; Glyph.NEXT -> "next"; Glyph.PREV -> "prev"; Glyph.SHUFFLE -> "shuffle"
         Glyph.REPEAT, Glyph.REPEAT_ONE -> "repeat"; Glyph.PLUS, Glyph.CHECK -> "plus"; Glyph.HEART, Glyph.HEART_FILL -> "like"; Glyph.MORE_V -> "more_p"; else -> "" }
     // (BitChord study 12-12: a short haptic by meaning for play/pause, skip and a like)
     val haptic = when (g) { Glyph.PLAY, Glyph.PAUSE -> Haptics.Kind.PLAY; Glyph.NEXT, Glyph.PREV -> Haptics.Kind.SKIP
@@ -925,6 +946,7 @@ private fun Button(item: PlateauRows.Item, g: Glyph, color: Color, glyph: Float,
     Box(Modifier.place(item.box).then(if (mark.isEmpty()) Modifier else Modifier.ciMark(mark).menuAnchor(mark)).graphicsLayer { alpha = item.alpha }
         .clickable(remember { MutableInteractionSource() }, null, onClick = { haptic?.let { Haptics.play(view, it) }; onClick() })
         .semantics { contentDescription = desc }, contentAlignment = Alignment.Center) {
+        if (under != null) Box(Modifier.fillMaxSize().background(under, androidx.compose.foundation.shape.CircleShape))
         // (the glyph at its own size, old IconView.sizeDp, not its box's share)
         GlyphIcon(g, color, Modifier.requiredSize((item.sp * glyph).dp))
     }
