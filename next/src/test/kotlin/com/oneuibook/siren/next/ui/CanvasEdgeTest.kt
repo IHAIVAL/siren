@@ -51,7 +51,8 @@ abstract class CanvasEdge {
 
     /**
      * (The first picture read in a JVM is read here, on the test's own thread: when a worker thread read it first, the
-     * native graphics looked their java.nio classes up from there, found none and aborted the JVM, CI run 164.)
+     * native graphics can look their java.nio classes up from there, find none and abort the JVM. One behaviour test's JVM
+     * went that way in CI run 164, which one the log does not say; a precaution here.)
      */
     @Before fun pace() {
         Frames.pace()
