@@ -202,6 +202,8 @@ abstract class BehaviourRig {
         app.play = com.oneuibook.siren.next.playback.PlayRouter(app.local, app.spotify, object : com.oneuibook.siren.next.playback.PlayRouter.Host {
             override fun playedFrom(i: Int) = app.upNext.playedFrom(i)
         })
+        // (a queue row goes by way of the link, which plays it through the players it was made with)
+        app.link = com.oneuibook.siren.next.link.Link(app)
         f.model.local = app.library
         app.noSession = true
         app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE).edit().clear().commit()
