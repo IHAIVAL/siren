@@ -4,7 +4,7 @@ Rust로 옮길 때(`docs/RUST_PC_PLAN.md`) 고친 버그가 되살아나지 않�
 Kotlin과 Rust가 같은 파일로 검사합니다. Kotlin 쪽은 `next/src/test/…/golden/GoldenTest`가 단위 테스트와 함께 돌고, Rust로 옮긴 폴더는
 `core/<crate>/tests/golden.rs`가 `cargo test`로 직접 검사합니다. 옮긴 뒤의 `GoldenTest`는 앱이 부르는 그대로(Kotlin 껍데기 → Rust)를 봅니다.
 
-- 옮김: `match/` 전부, `lyrics/` 전부(가사 줄 찾기 `line-at`, `timeline`의 `slot`, 저장 형식 `store`는 아직 Kotlin). 나머지 폴더는 Kotlin만.
+- 옮김: `match/` 전부, `lyrics/` 전부(가사 줄 찾기 `line-at`, `timeline`의 `slot`은 매 프레임 부르는 것이라 Kotlin), `sync/`의 `playlist-merge`, `shared-playlist-file`, `liked-queue-file`. 나머지는 Kotlin만.
 
 **여기 적힌 답은 "옳은 답"이 아니라 "지금의 답"입니다.** 이상해 보이는 답도 그대로 적었습니다. 고치고 싶으면 옮기는 일과 따로 고치고 그때 다시 적습니다.
 
