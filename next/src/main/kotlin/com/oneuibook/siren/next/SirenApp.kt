@@ -11,6 +11,7 @@ import android.os.SystemClock
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.oneuibook.siren.next.art.TrackArtStore
+import com.oneuibook.siren.next.core.wire
 import com.oneuibook.siren.next.output.LocalRoutes
 import com.oneuibook.siren.next.playback.PlaybackService
 import com.oneuibook.siren.next.playback.PlayerControls
@@ -476,6 +477,7 @@ class SirenApp : Application() {
         com.oneuibook.siren.next.ytm.YtmFallback.finder = { w -> lookForMark(w) }
         // (user 12-13: 폴백 모드 needs YouTube Music's sign-in; signed out, it stops and says so. The stand-in playing
         // plays on to its end, no other is looked up or started)
+        com.oneuibook.siren.next.ytm.YtmFallback.paired = { uri, video -> if (uri.startsWith("spotify:track:")) sameSong("spotify:" + uri.removePrefix("spotify:track:"), "ytm:$video") }
         com.oneuibook.siren.next.ytm.YtmFallback.onStopped = { say(getString(R.string.fallback_signed_out)) }
         // (YouTube Music through InnerTubeX, signed in: built on the first song that asks)
         com.oneuibook.siren.next.ytm.YtmItx.init(this)
@@ -1239,6 +1241,15 @@ class SirenApp : Application() {
     }
 
     /**
+     * The songs of different sources found to be the same one (docs/UNIFIED_MODE_PLAN.md §4.1, files/song_links_v1.json):
+     * only written down for now; what plays is looked for as before.
+     */
+    internal val songLinks by lazy { com.oneuibook.siren.next.core.ffi.SongLinkFile.open(filesDir.absolutePath.wire()) }
+
+    /** The player's songs [a] and [b] are the same, by name (a worker thread). */
+    private fun sameSong(a: String, b: String) { if (!com.oneuibook.siren.next.ci.Ci.on) songLinks.put(a.wire(), b.wire(), false, System.currentTimeMillis()) }
+
+    /**
      * b97: a YouTube Music song's Spotify track id for its Canvas: the hand-off's searches ([com.oneuibook.siren.next.ytm.YtmMatch.spotifyQueries])
      * and its match (title, artist, length; a name written otherwise when the lengths agree). "" none; null not asked
      * (signed out, the search failed). Blocking.
@@ -1253,7 +1264,7 @@ class SirenApp : Application() {
             }.getOrElse { return null } ?: continue
             val found = (0 until a.length()).mapNotNull { i -> com.oneuibook.siren.next.browse.Items.item(a.optJSONObject(i)) }
             ym.pickAllowingNamedApart(w, found, { it.title }, { it.subtitle }, { it.durationMs })
-                ?.let { return it.uri.removePrefix("spotify:track:") }
+                ?.let { return it.uri.removePrefix("spotify:track:").also { id -> sameSong("spotify:$id", t.id.value) } }
         }
         return ""
     }

@@ -202,6 +202,9 @@ object YtmFallback {
     private val fails = java.util.concurrent.ConcurrentHashMap<String, Long>()
     const val FAIL_MS = 60_000L
 
+    /** A list's song was found on YouTube Music (its Spotify uri, the video id): written down in the app's song links. */
+    @Volatile var paired: ((String, String) -> Unit)? = null
+
     /** The last lookups and what they came to, for the self test (song names; nothing of the account). */
     val log = com.oneuibook.siren.next.playback.RingLog(60) { logClock() }
     /** The log's clock (a test has no phone clock). */
@@ -248,6 +251,7 @@ object YtmFallback {
             (if (y != null) "took " + line(y) + via else "none of ${rows.size} rows [" + rows.distinctBy { it.id }.take(NONE_ROWS).joinToString("; ") { line(it) } + "]"))
         if (y == null) { misses[w.uri] = now; bump(); return Found.None }
         hits[w.uri] = y
+        paired?.invoke(w.uri, y.id)
         bump()
         return Found.Song(y)
     }

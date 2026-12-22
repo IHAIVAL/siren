@@ -320,6 +320,10 @@ object SelfTest {
         sb.append("app: Siren Next ").append(BuildConfig.VERSION_NAME).append(" (code ").append(pi?.longVersionCode ?: 0).append(", ")
             .append(BuildConfig.BUILD_TYPE).append(")\n")
         sb.append("core (Rust): ").append(com.oneuibook.siren.next.core.Core.version).append('\n')
+        // (files that could not be read whole, put aside instead of written over: core/siren-store)
+        val broken = a.filesDir.walkTopDown().maxDepth(2).filter { ".broken" in it.name }.map { it.name + " " + it.length() + " bytes" }.toList()
+        sb.append("saved files: ").append(if (broken.isEmpty()) "none broken" else "broken, put aside: " + broken.joinToString(", ")).append('\n')
+        sb.append("same songs written down: ").append(app.songLinks.size()).append(" pairs\n")
         com.oneuibook.siren.next.core.OutputTest.report().lines().filter { it.isNotEmpty() }.forEach { sb.append("output test, ").append(it).append('\n') }
         sb.append("device: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append(" (").append(Build.DEVICE).append("), Android ")
             .append(Build.VERSION.RELEASE).append(" / API ").append(Build.VERSION.SDK_INT)
