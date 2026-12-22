@@ -2,6 +2,26 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## PC판 0.4.0 준비: YouTube Music (2026-12-23, 브랜치 `claude/project-thread-h2ucww`, 단계 PC2)
+
+사용자 카드 04:31 KST "InnerTubeX와 Ktor 넣기". 새 라이브러리는 이 둘뿐이고 버전은 휴대폰과 같음(innertubex-desktop v0.7.0, Ktor 3.5.2). InnerTubeX가 GPL-3.0이라 PC 앱도 GPL-3.0 저작물.
+
+- 휴대폰의 코드를 그대로 빌드함(`phoneParts`): `YtmStream`, `YtmRange`, `YtmItx`, `YtmBotGuard`, `YtmRadio`, `YtmLyrics`. `next/`는 바꾸지 않음. 이것들이 쓰는 Android 이름(`WebView`, `MediaDataSource`, `Log`, `SuppressLint`)은 `ui/src/desktopMain`에 둠.
+- 규칙도 휴대폰과 같음: 재생만 하고 파일로 저장하지 않음(메모리만), DRM 형식은 건너뜀, 쿠키는 사용자 본인 것만이고 미디어 요청·로그·리포트에 넣지 않음, 프록시·VPN 없음.
+- 로그인: Google의 로그인 창(`web.rs`의 `google`)이 정해진 호스트만 열고, YouTube Music 쿠키는 `SecureVault`(Windows DPAPI)로 잠가 보관. 창은 InPrivate라 브라우저 쪽에는 남지 않음.
+- 봇 확인 토큰: 숨은 WebView2에 우리 페이지를 `https://www.youtube.com` 주소로 띄움(YouTube에서 받아 오는 것은 없음). 휴대폰의 `YtmBotGuard`가 그 안에서 돎.
+- 재생: 코어의 `openSource`로 512KB씩 읽음. 앨범·플레이리스트·라디오·"다음에 재생"·목록이 끝나면 이어서(∞). 스트림이 끊기면 그 자리에서 한 번 더 받아 보고, 안 되면 멈춰서 알림. 고른 출력으로 나감.
+- 화면: 홈·탐색·검색·보관함·계정 페이지와 왼쪽 보관함이 YouTube Music을 고르면 그 목록을 보임. 설정에 계정 줄.
+- Java의 https는 "Origin" 헤더를 조용히 버려서 켤 때 허용함(`sun.net.http.allowRestrictedHeaders`): YouTube Music의 로그인 요청에 필요함.
+- 아직 없는 것: YouTube Music 곡의 ♡(통합 플레이리스트가 온 뒤), Spotify를 대신하는 폴백 모드.
+- 반복·셔플 단추가 눌린 직후 잠깐 옛 모양으로 돌아가던 것을 고침(CI의 Windows 테스트가 찾음).
+- 테스트: `PcYtmTest`(새로), `PcPlayerTest`에 스트림 셋, `PcShellTest`에 YouTube Music 화면, `web.rs`의 호스트 규칙. CI의 `--check`는 로그인 없이 검색, 토큰 만들기, 한 곡 재생을 해 보고 `youtube.txt`에 적음.
+
+[실기기] 사용자의 Windows PC에서:
+- [ ] YouTube Music 로그인 창에서 로그인이 되고 창이 스스로 닫힘 (Google이 이 브라우저를 거절하지 않는지)
+- [ ] 보관함의 플레이리스트가 보이고, 곡이 Premium 음질(Opus 256kbps 안팎)로 나옴
+- [ ] 1분을 넘겨도 끊기지 않고, 목록이 끝나면 비슷한 곡이 이어짐
+
 ## PC판 0.3.0 준비: 미디어 키와 출력 고르기 (2026-12-23, 브랜치 `claude/project-thread-h2ucww`)
 
 - 키보드의 미디어 키와 Windows의 재생 창(음량 옆, 잠금 화면)이 Siren의 곡을 보이고 조작함: 재생·일시정지, 이전·다음, 위치 옮기기, 커버(`desktop/native/src/controls.rs`, `MediaKeys.kt`). 계획의 souvlaki 대신 이미 쓰는 `windows` 크레이트의 기능만 더 켬(새 라이브러리 없음).
