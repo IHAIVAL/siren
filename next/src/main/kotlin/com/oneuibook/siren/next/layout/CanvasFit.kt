@@ -302,7 +302,7 @@ object ClipPlace {
                /**
                 * 3.7.2 (docs/CANVAS_ROUND_PLAN.md 1): the plateau's divider lines there (the content's y, top first): above
                 * the lyrics' preview, the plateau's top, under the artist, under the quality row, under the buttons (half way
-                * to the 재생 중 strip where it shows). Empty where the plateau is not in the clip's column.
+                * to the 재생 중 strip, [underButtons]). Empty where the plateau is not in the clip's column.
                 */
                val lines: List<Float> = emptyList())
 
@@ -310,22 +310,45 @@ object ClipPlace {
     fun restsOf(p: com.oneuibook.siren.next.state.Progress, now: PlayerLayout,
                 /** 3.8.1: the window has a split ([WindowKind.split]); without one it is always the full window ([Rest.split]). */
                 splits: Boolean = true,
+                /** 3.8.3: the plateau's face is on ([underButtons]). */
+                face: Boolean = false,
                 layout: (com.oneuibook.siren.next.state.Progress) -> PlayerLayout): List<Rest> = rests(p).map { (q, wt) ->
         val r = if (q == p) now else layout(q)
         val o = r.content
         val col = (r.clipStage ?: r.stage)?.offset(-o.l, -o.t) ?: Box(0f, 0f, o.w, o.h)
         val pl = r.plateau.offset(-o.l, -o.t)
         Rest(col, pl, wt, split = splits && q.expand < 0.5f, inColumn = col.w < o.w - 1f, cover = r.cover.offset(-o.l, -o.t),
-            lines = if (CanvasFit.plateauIn(col, pl) == null) emptyList() else linesOf(r, pl))
+            lines = if (CanvasFit.plateauIn(col, pl) == null) emptyList() else linesOf(r, pl, face, col.w))
     }
 
+    /**
+     * 3.8.3 (user 12-22 17:56 KST "분할선 말인데 버튼 아래보단 그 아래요소와의 중앙점이 더 맞지 않나"): the last line, where a clip
+     * is seen to end half way between the buttons' foot (the volume bar's where it is on) and the top of what comes next,
+     * the 재생 중 strip: its glass with the plateau's [face] on, else its grabber or its cover. A clip's foot fades over
+     * [CanvasFit.OPEN_SOFT] of the column's width [colW], all of it above the foot, so what is seen to end is the fade's
+     * middle: the foot stands half a fade under the middle, never past the strip's top. (Was the middle of the card's foot
+     * and the strip's box, 853 on the 폴드 울트라 cover screen: the fade's middle, 830, right under the buttons at 822.)
+     * With the strip off, or not under the card, the same distance under the buttons as if it stood there.
+     */
+    private fun underButtons(r: PlayerLayout, pl: Box, rows: PlateauRows.Rows, face: Boolean, colW: Float): Float {
+        val play = rows[PlateauRows.Part.PLAY]
+        val volume = rows[PlateauRows.Part.VOLUME]
+        val foot = pl.t + (if (volume.alpha > 0.5f) volume.box.cy + VOLUME_HALF else play.box.cy + play.sp * PLAY_INK_HALF)
+        val stripT = (r.strip.t - r.content.t).let { if (it > pl.b) it else pl.b + Classic.STRIP_DOCK_GAP }
+        val next = stripT + (if (face) 0f else if (r.stripWide >= 0.5f) (r.strip.h - 40f) / 2f else 7f)
+        return minOf((minOf(foot, pl.b) + next) / 2f + CanvasFit.OPEN_SOFT * colW / 2f, next)
+    }
+
+    /** The ⏯ glyph's ink from its middle down, a share of its size (its bars span 16 of 24, Glyph.PAUSE). */
+    private const val PLAY_INK_HALF = 8f / 24f
+    /** The volume bar's from its line down (its speakers, 18dp). */
+    private const val VOLUME_HALF = 9f
+
     /** 3.7.2: [Rest.lines] of the layout [r] whose plateau is [pl] (the content's coordinates). */
-    fun linesOf(r: PlayerLayout, pl: Box): List<Float> {
+    fun linesOf(r: PlayerLayout, pl: Box, face: Boolean = false, colW: Float = pl.w): List<Float> {
         val o = r.content
         val rows = PlateauRows.of(pl.w, 0f, r.form)
-        val stripT = r.strip.t - o.t
-        // (under the buttons, or the volume bar where it is on: half way to the 재생 중 strip where it shows under the card)
-        val b = if (r.stripAlpha > 0.5f && stripT > pl.b) (pl.b + stripT) / 2f else pl.b
+        val b = underButtons(r, pl, rows, face, colW).coerceAtMost(o.h)
         return listOfNotNull(
             r.preview.takeIf { it.h > 1f }?.let { it.t - o.t },
             pl.t,

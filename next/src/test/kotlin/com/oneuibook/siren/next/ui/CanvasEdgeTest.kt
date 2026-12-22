@@ -152,6 +152,8 @@ class CanvasEdgeCoverTest : CanvasEdge() {
         val b = shot(391f, 960f, 2.5f, 720, 1280)
         // (the line under the buttons, away from the strip's handle in the middle)
         evenAcrossRow("cover foot", b, 2.5f, 853f, 20f, 120f)
+        // (3.8.3: the clip's foot is here now, over the strip's cover)
+        evenAcrossRow("cover foot, 3.8.3", b, 2.5f, 872f, 20f, 120f)
     }
 }
 
@@ -162,6 +164,7 @@ class CanvasEdgeSplitTest : CanvasEdge() {
         // (the pane is the right one, 377–750: its last line, and where 3.7.2 ended the clip in the 재생 중 strip)
         evenAcrossRow("pane foot", b, 2.5f, 765f, 390f, 480f)
         evenAcrossRow("inside the strip", b, 2.5f, 808f, 380f, 388f)
+        evenAcrossRow("pane foot, 3.8.3", b, 2.5f, 786f, 380f, 394f)
     }
 }
 
@@ -181,6 +184,7 @@ class CanvasEdgeLyricsTest : CanvasEdge() {
     @Test fun theFootBesideTheLyrics() {
         val b = shot(750f, 872f, 2.5f, 1080, 2340, expand = 1f, lyrics = 1f)
         evenAcrossRow("left column's foot", b, 2.5f, 774f, 12f, 100f)
+        evenAcrossRow("left column's foot, 3.8.3", b, 2.5f, 793f, 2f, 16f)
         // (from the column over its seam to the lyrics nothing is lighter than both: no bright stripe between them, and the
         // lyrics' side as it is under them, the cover's own colours. 3.8.1: it said "only darker", which held for the first
         // frame's stand-in ground alone; the ground made for the light theme, now there when the picture is taken, is lighter

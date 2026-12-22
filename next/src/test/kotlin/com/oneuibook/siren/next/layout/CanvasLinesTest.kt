@@ -162,7 +162,7 @@ class CanvasLinesTest {
         fun at(expand: Float, lyrics: Float, w: Int, h: Int, t: Int, b: Int): Pair<PlayerLayout, CanvasFit.Placed> {
             val p = com.oneuibook.siren.next.state.Progress(open = 1f, expand = expand, lyrics = lyrics)
             val l = lay(p); val kind = WindowKind.of(win)
-            return l to ClipPlace.place(ClipPlace.restsOf(p, l, kind.split, ::lay), w, h, t, b, CanvasFit.cropsBands(kind),
+            return l to ClipPlace.place(ClipPlace.restsOf(p, l, kind.split, layout = ::lay), w, h, t, b, CanvasFit.cropsBands(kind),
                 zoom = CanvasFit.splitZoom(kind), plateWide = CanvasFit.plateFloor(kind))
         }
         val (_, full) = at(1f, 0f, 1080, 2340, 511, 512)
@@ -201,7 +201,7 @@ class CanvasLinesTest {
             for (ex in listOf(0f, 1f)) {
                 val p = com.oneuibook.siren.next.state.Progress(open = 1f, expand = ex)
                 val lay = { q: com.oneuibook.siren.next.state.Progress -> Layout.compute(win, q, face = false) }
-                val kind = WindowKind.of(win); val rests = ClipPlace.restsOf(p, lay(p), kind.split, lay); val r = rests.single()
+                val kind = WindowKind.of(win); val rests = ClipPlace.restsOf(p, lay(p), kind.split, layout = lay); val r = rests.single()
                 val now = ClipPlace.place(rests, 1080, 2340, 511, 512, CanvasFit.cropsBands(kind), zoom = CanvasFit.splitZoom(kind), plateWide = CanvasFit.plateFloor(kind))
                 val before = CanvasFit.placed(r.col, 1080, 2340, 511, 512, true, r.plateau, 0f, if (r.split) CanvasFit.splitZoom(kind) else 0f, r.inColumn, plateWide = CanvasFit.plateFloor(kind) && !r.split)
                 assertTrue("$kind $ex: ${before.pic.w} → ${now.pic.w}", now.pic.w >= before.pic.w - 0.01f)
@@ -217,7 +217,7 @@ class CanvasLinesTest {
         fun at(win: WindowSpec, face: Boolean, w: Int, h: Int, t: Int, b: Int, lyrics: Float = 0f): Pair<PlayerLayout, CanvasFit.Placed> {
             val lay = { q: com.oneuibook.siren.next.state.Progress -> Layout.compute(win, q, face = face) }
             val p = com.oneuibook.siren.next.state.Progress(open = 1f, lyrics = lyrics); val kind = WindowKind.of(win)
-            return lay(p) to ClipPlace.place(ClipPlace.restsOf(p, lay(p), kind.split, lay), w, h, t, b, CanvasFit.cropsBands(kind), CanvasFit.POS_COVER,
+            return lay(p) to ClipPlace.place(ClipPlace.restsOf(p, lay(p), kind.split, face, lay), w, h, t, b, CanvasFit.cropsBands(kind), CanvasFit.POS_COVER,
                 CanvasFit.splitZoom(kind), plateWide = CanvasFit.plateFloor(kind), toTitle = CanvasFit.toTitleLine(kind))
         }
         fun side(p: CanvasFit.Placed) = (p.pic.l - p.file.l) / p.file.w
@@ -262,7 +262,7 @@ class CanvasLinesTest {
     private fun lay9(win: WindowSpec, face: Boolean): ClipPlace.Rest {
         val lay = { q: com.oneuibook.siren.next.state.Progress -> Layout.compute(win, q, face = face) }
         val p = com.oneuibook.siren.next.state.Progress(open = 1f)
-        return ClipPlace.restsOf(p, lay(p), false, lay).single()
+        return ClipPlace.restsOf(p, lay(p), false, face, lay).single()
     }
 
     /** 3.8.2: the windows whose column the picture already fills down to the title keep it uncut beside the lyrics. */
@@ -271,12 +271,48 @@ class CanvasLinesTest {
             WindowSpec(1400f, 876f, Insets(top = 24f, bottom = 24f), density = 2f))) {
             val lay = { q: com.oneuibook.siren.next.state.Progress -> Layout.compute(win, q, face = false) }
             val p = com.oneuibook.siren.next.state.Progress(open = 1f, expand = 1f, lyrics = 1f); val kind = WindowKind.of(win)
-            val r = ClipPlace.restsOf(p, lay(p), kind.split, lay)
+            val r = ClipPlace.restsOf(p, lay(p), kind.split, layout = lay)
             val hero = ClipPlace.place(r, 1080, 2340, 511, 512, true, zoom = CanvasFit.splitZoom(kind), plateWide = CanvasFit.plateFloor(kind))
             assertEquals("uncut on $win", hero.file.w, hero.pic.w, 0.01f)
             // (a 16:9 one: at most 12 % a side)
             val wide = ClipPlace.place(r, 1080, 1920, 656, 656, true, zoom = CanvasFit.splitZoom(kind), plateWide = CanvasFit.plateFloor(kind))
             assertTrue("$win", (wide.pic.l - wide.file.l) / wide.file.w <= 0.1201f && wide.pic.w == r.single().col.w)
+        }
+    }
+
+    /**
+     * 3.8.3 (user 12-22 17:56 KST "분할선 말인데 버튼 아래보단 그 아래요소와의 중앙점이 더 맞지 않나"): a clip on the last line is seen
+     * to end (its fade's middle) half way between the buttons' ink and the 재생 중 strip's grabber or cover, never past it.
+     */
+    @Test fun theLastLineIsHalfWayToWhatIsUnderTheButtons() {
+        fun check(name: String, win: WindowSpec, p: com.oneuibook.siren.next.state.Progress, strip: StripShow, volume: Boolean, cut: Float?) {
+            val lay = { q: com.oneuibook.siren.next.state.Progress -> Layout.compute(win, q, face = false, volume = volume, stripShow = strip) }
+            val l = lay(p); val kind = WindowKind.of(win); val o = l.content
+            val r = ClipPlace.restsOf(p, l, kind.split, layout = lay).single()
+            val rows = PlateauRows.of(r.plateau.w, 0f, l.form); val play = rows[PlateauRows.Part.PLAY]
+            val foot = r.plateau.t + if (volume) rows[PlateauRows.Part.VOLUME].box.cy + 9f else play.box.cy + play.sp / 3f
+            val next = l.strip.t - o.t + if (l.stripWide >= 0.5f) (l.strip.h - 40f) / 2f else 7f
+            val line = r.lines.max()
+            assertTrue("$name: under the buttons ($foot), not past what is next ($next): $line", line > foot && line <= next + 0.01f)
+            val seen = line - CanvasFit.OPEN_SOFT * r.col.w / 2f
+            assertEquals("$name: seen to end half way", (foot + next) / 2f, seen, if (volume || strip == StripShow.OFF) 5.5f else 0.05f)
+            if (cut != null) {
+                val c = CanvasFit.toLines(r.col, 720, 1280, r.lines)!!
+                assertEquals("$name: on it", line, c.pic.b, 0.01f)
+                assertEquals("$name: a 9:16 clip's sides", cut, (c.pic.l - c.file.l) / c.file.w, 0.001f)
+            }
+        }
+        val cover = WindowSpec(391f, 960f, Insets(top = 36f, bottom = 16f), density = 2.475f)
+        val main = WindowSpec(750f, 872f, Insets(top = 36f, bottom = 16f), density = 2.475f)
+        val home = com.oneuibook.siren.next.state.Progress(open = 1f)
+        // (853 → 872 and 765 → 786: 9.3 → 10.2 % and 6.7 → 7.8 % off each side)
+        check("폴드 울트라 cover", cover, home, StripShow.ON, false, 0.102f)
+        check("폴드 울트라 split", main, home, StripShow.ON, false, 0.078f)
+        check("beside the lyrics", main, home.copy(expand = 1f, lyrics = 1f), StripShow.ON, false, 0.080f)
+        check("phone 360", WindowSpec(360f, 780f, Insets(top = 32f, bottom = 16f), density = 3f), home, StripShow.ON, false, 0.036f)
+        for (strip in listOf(StripShow.ON, StripShow.OFF)) for (volume in listOf(false, true)) {
+            check("cover $strip $volume", cover, home, strip, volume, null)
+            check("split $strip $volume", main, home, strip, volume, null)
         }
     }
 }
