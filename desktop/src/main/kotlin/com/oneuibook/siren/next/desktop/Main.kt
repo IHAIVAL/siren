@@ -24,6 +24,7 @@ import java.awt.Dimension
 import java.awt.EventQueue
 import java.awt.GraphicsEnvironment
 import java.io.File
+import javax.imageio.ImageIO
 
 /** The PC app's own version (docs/RUST_PC_PLAN.md question 7 is open). */
 const val VERSION = "0.2.0"
@@ -75,7 +76,11 @@ fun main(args: Array<String>) {
                 f != null
             },
         ) {
-            remember { window.minimumSize = Dimension(MIN_W, MIN_H) }
+            remember {
+                window.minimumSize = Dimension(MIN_W, MIN_H)
+                // (the phone's icon: next/src/main/res/drawable/ic_launcher_siren_*.xml)
+                window.iconImage = ImageIO.read(PcApp::class.java.getResource("/siren.png"))
+            }
             LaunchedEffect(Unit) {
                 while (true) {
                     delay(500)

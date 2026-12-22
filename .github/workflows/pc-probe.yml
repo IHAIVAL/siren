@@ -42,7 +42,7 @@ jobs:
         working-directory: desktop/native
         run: cargo fmt --check && cargo clippy --locked --workspace --all-targets -- -D warnings && cargo test --locked --workspace
       - name: Tests and the app
-        run: ./gradlew --no-daemon -p desktop test createDistributable
+        run: ./gradlew --no-daemon -p desktop test handOver
       # (after a failed test too: the core alone takes ten minutes here)
       - uses: actions/cache/save@v4
         if: always() && steps.cache.outputs.cache-hit != 'true'
@@ -59,11 +59,19 @@ jobs:
         shell: pwsh
         run: |
           mkdir out -Force | Out-Null
-          & desktop/scan.ps1 -Path desktop/build/compose/binaries/main/app/SirenPc -Report out/defender.txt
+          & desktop/scan.ps1 -Path desktop/build/hand-over/Siren -Report out/defender.txt
+      # (from a folder with a Korean name and a space, by the file the user opens)
       - name: Try it on this machine
+        shell: pwsh
         run: |
-          mkdir -p out
-          timeout 300 desktop/build/compose/binaries/main/app/SirenPc/SirenPc.exe --check "$(cygpath -w "$PWD/out")" || echo "::error::the app ended with $?"
+          $to = "$env:RUNNER_TEMP\새 폴더"; mkdir $to | Out-Null
+          Copy-Item -Recurse desktop/build/hand-over/Siren $to/Siren
+          Get-AuthenticodeSignature $to/Siren/runtime/bin/javaw.exe | Format-List Status, SignerCertificate
+          Start-Process -WorkingDirectory C:\ "$to\Siren\Siren.cmd" -ArgumentList '--check', "$PWD\out"
+          foreach ($i in 1..60) { Start-Sleep 5; if (!(Get-Process javaw -ErrorAction SilentlyContinue)) { break } }
+          if (!(Test-Path out/report.txt)) { Write-Host '::error::the app did not report'; exit 1 }
+      - name: What it said
+        run: |
           cat out/report.txt | tee -a "$GITHUB_STEP_SUMMARY" || true
           python - <<'PY'
           import os
@@ -75,7 +83,7 @@ jobs:
         run: |
           SHA=$(git rev-parse --short HEAD)
           FILE="siren-pc-0.2.0-$SHA.zip"
-          (cd desktop/build/compose/binaries/main/app && 7z a -tzip -mx=9 "$RUNNER_TEMP/$FILE" SirenPc > /dev/null)
+          (cd desktop/build/hand-over && 7z a -tzip -mx=9 "$RUNNER_TEMP/$FILE" Siren > /dev/null)
           ls -l "$RUNNER_TEMP/$FILE"
           git clone -q --depth=1 --filter=blob:none --no-checkout --branch u1-shots "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$RUNNER_TEMP/shots"
           cd "$RUNNER_TEMP/shots"

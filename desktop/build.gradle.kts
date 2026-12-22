@@ -115,3 +115,29 @@ compose.desktop {
         buildTypes.release.proguard { isEnabled.set(false) }
     }
 }
+
+// ---------------------------------------------------------------- what is handed over
+
+/**
+ * The app's folder as it is given to the user. jpackage's SirenPc.exe is Java's launcher with our name written into it, signed by
+ * no one, and Defender refused it on the user's PC (Trojan:Win32/Ulthar.A!ml, a guess by machine learning). So the app starts the
+ * plain Java way instead: Siren.cmd opens javaw.exe, as the Eclipse Foundation made and signed it, with the list jpackage wrote.
+ * A Siren.exe can come back when Siren has a signature of its own.
+ */
+tasks.register<Sync>("handOver") {
+    val made = layout.buildDirectory.dir("compose/binaries/main/app/SirenPc")
+    val java = javaToolchains.launcherFor(project.java.toolchain).map { it.metadata.installationPath }
+    val out = layout.buildDirectory.dir("hand-over/Siren")
+    dependsOn("createDistributable")
+    from(made) { exclude("SirenPc.exe", "app/SirenPc.cfg", "app/.jpackage.xml") }
+    from(java.map { it.file("bin/javaw.exe") }) { into("runtime/bin") }
+    into(out)
+    doLast {
+        val cfg = made.get().file("app/SirenPc.cfg").asFile.readLines()
+        fun all(name: String) = cfg.filter { it.startsWith("$name=") }.map { it.substringAfter('=').replace("\$APPDIR", "app").replace('\\', '/') }
+        val args = all("java-options").filterNot { it.startsWith("-Djpackage") } + listOf("-cp", all("app.classpath").joinToString(";")) + all("app.mainclass")
+        val to = out.get().asFile
+        to.resolve("app/siren.args").writeText(args.joinToString("\n") { "\"$it\"" })
+        to.resolve("Siren.cmd").writeText(listOf("@echo off", "cd /d \"%~dp0\"", "start \"\" \"runtime\\bin\\javaw.exe\" @app\\siren.args %*", "").joinToString("\r\n"))
+    }
+}
