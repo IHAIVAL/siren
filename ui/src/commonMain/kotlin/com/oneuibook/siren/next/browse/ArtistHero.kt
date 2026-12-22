@@ -376,7 +376,7 @@ private fun WideHead(title: String, spotImage: String?, shown: ArtistLook.Shown?
 @Composable
 private fun RoundHead(title: String, shown: ArtistLook.Shown?, thumb: android.graphics.Bitmap?, pageW: androidx.compose.ui.unit.Dp) {
     val look = LocalLook.current
-    val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + LocalPageHead.current.room
     val side = (pageW * ArtistLook.ROUND_PART).coerceIn(ArtistLook.ROUND_MIN, ArtistLook.ROUND_MAX)
     Box(Modifier.fillMaxWidth().clipToBounds()) {
         if (thumb != null) Image(thumb.asImageBitmap(), null, Modifier.matchParentSize().blur(ArtistLook.BACKDROP_BLUR),

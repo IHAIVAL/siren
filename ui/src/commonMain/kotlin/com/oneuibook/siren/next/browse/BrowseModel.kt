@@ -272,16 +272,24 @@ class BrowseModel(
     }
     private val stacks = Tab.entries.associateWith { mutableStateListOf<Route>() }
     fun stack(t: Tab = tab): List<Route> = stacks.getValue(t)
-    fun open(r: Route) { stacks.getValue(tab) += r }
+    fun open(r: Route) { stacks.getValue(tab) += r; gone.getValue(tab).clear() }
+    /** The pages [back] left, the last one last: what the PC's "forward" opens again. */
+    private val gone = Tab.entries.associateWith { mutableStateListOf<Route>() }
+    val hasForward: Boolean get() = gone.getValue(tab).isNotEmpty()
+    fun forward(): Boolean {
+        val r = gone.getValue(tab).removeLastOrNull() ?: return false
+        stacks.getValue(tab) += r
+        return true
+    }
     fun back(): Boolean {
         val s = stacks.getValue(tab)
         if (s.isEmpty()) return false
-        s.removeAt(s.lastIndex)
+        gone.getValue(tab) += s.removeAt(s.lastIndex)
         return true
     }
     /** A tab tapped again: back to its root page. */
     fun select(t: Tab) {
-        if (t == tab) { stacks.getValue(t).clear(); return }
+        if (t == tab) { stacks.getValue(t).clear(); gone.getValue(t).clear(); return }
         // (another tab while songs are picked: the pick ends, as leaving search does)
         if (t != Tab.SEARCH) songPick = null
         if (t == Tab.SEARCH) beforeSearch = tab
