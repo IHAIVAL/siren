@@ -141,7 +141,7 @@
     <string name="motion_over_canvas">Moving cover over Canvas</string>
     <string name="output_cannot_switch">Siren can\'t move this sound there. Switch it in your phone\'s Bluetooth settings.</string>
     <!-- music servers (docs/NETWORK_SOURCES_PLAN.md) -->
-    <string name="net_title">Network folders</string>
+    <string name="net_title">Music servers</string>
     <string name="net_edit_title">Server</string>
     <string name="net_add">Add a server</string>
     <string name="net_note">Play the music in a PC\'s shared folder or on a NAS. Its songs show in On this device; the password stays on this phone, encrypted.</string>

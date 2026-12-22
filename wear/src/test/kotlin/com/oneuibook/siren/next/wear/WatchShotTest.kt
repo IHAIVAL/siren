@@ -10,6 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.platform.AndroidUiDispatcher
 import com.oneuibook.siren.next.watch.WatchAsk
+import com.oneuibook.siren.next.watch.WatchList
 import com.oneuibook.siren.next.watch.WatchLook
 import com.oneuibook.siren.next.watch.WatchLyrics
 import com.oneuibook.siren.next.watch.WatchNow
@@ -46,7 +47,8 @@ class WatchShotTest {
         lateinit var on: (String, ByteArray) -> Unit
         override fun listen(on: (String, ByteArray) -> Unit) { this.on = on }
         override fun unlisten() {}
-        override fun send(ask: WatchAsk, failed: (Phone.Lost) -> Unit) {}
+        val asked = ArrayList<WatchAsk>()
+        override fun send(ask: WatchAsk, failed: (Phone.Lost) -> Unit) { asked += ask }
     }
 
     /** The phone tests' ui/Frames.kt, what is needed of it: frames come as the test clock moves, and nothing of an earlier test is waited for. */
@@ -68,7 +70,7 @@ class WatchShotTest {
         repeat((ms / 16).toInt()) { l.idleFor(Duration.ofMillis(16)) }
     }
 
-    private fun shot(dp: Int, now: WatchNow, jpeg: ByteArray?, lyrics: WatchLyrics? = null, page: Beside? = null, then: WatchModel.() -> Unit = {}): Bitmap {
+    private fun shot(dp: Int, now: WatchNow, jpeg: ByteArray?, lyrics: WatchLyrics? = null, page: Beside? = null, dim: Boolean = false, touch: (ComponentActivity) -> Unit = {}, then: WatchModel.() -> Unit = {}): Bitmap {
         RuntimeEnvironment.setQualifiers("+ko-rKR-w${dp}dp-h${dp}dp-round-xhdpi")
         val m = WatchModel(Silent, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), SystemClock::elapsedRealtime) { BitmapFactory.decodeByteArray(it, 0, it.size) }
         m.show(dp * 2)
@@ -76,9 +78,10 @@ class WatchShotTest {
         Silent.on(WatchWire.NOW, now.copy(clock = SystemClock.elapsedRealtime()).bytes())
         lyrics?.let { Silent.on(WatchWire.LYRICS, it.bytes()) }
         val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
-        act.setContent { WatchScreen(m, leave = {}, open = page) }
+        act.setContent { WatchScreen(m, leave = {}, open = page, dim = dim) }
         pass(1000)
         m.then(); pass(500)
+        touch(act)
         val b = Bitmap.createBitmap(dp * 2, dp * 2, Bitmap.Config.ARGB_8888)
         act.window.decorView.draw(Canvas(b))
         m.hide(); act.finish()
@@ -148,6 +151,65 @@ class WatchShotTest {
             }
             assertTrue("$dp bright $bright", bright > 300); assertTrue("$dp mark $mark", mark > 20)
         }
+    }
+
+    private fun drag(act: ComponentActivity, x0: Float, y0: Float, x1: Float, y1: Float) {
+        val v = act.window.decorView
+        val t = SystemClock.uptimeMillis()
+        fun e(a: Int, k: Float) { android.view.MotionEvent.obtain(t, SystemClock.uptimeMillis(), a, (x0 + (x1 - x0) * k) * v.width, (y0 + (y1 - y0) * k) * v.height, 0).let { v.dispatchTouchEvent(it); it.recycle() }; pass(16) }
+        e(android.view.MotionEvent.ACTION_DOWN, 0f); for (i in 1..12) e(android.view.MotionEvent.ACTION_MOVE, i / 12f); e(android.view.MotionEvent.ACTION_UP, 1f)
+        pass(600)
+        // (the phone answers what it was asked)
+        Silent.on(WatchWire.NOW, song.copy(clock = SystemClock.elapsedRealtime()).bytes()); pass(32)
+    }
+    private fun songs(n: Int) = List(n) { WatchList.Row("곡 $it", "가수") }
+    private fun root() = WatchList("root", rows = listOf(WatchList.Row("좋아요", open = "l", icon = "HEART"), WatchList.Row("플레이리스트", open = "p", icon = "LIST"), WatchList.Row("앨범", "가수", open = "a", head = "최근 재생")),
+        sources = listOf(WatchList.Source("Spotify", "root", "SPOTIFY", 0xFF1ED760.toInt(), Color.BLACK, true)))
+    private fun send(l: WatchList) { Silent.on(WatchWire.LIST, l.bytes()); pass(300) }
+
+    /** 12-23 "탐색기능도 없음": the lists come up with a swipe up, the song's screen itself is as it was. */
+    @Test fun theListsComeUpFromBelowAndGoTheWayTheyCame() {
+        lateinit var m: WatchModel
+        shot(225, song, made(450), then = { m = this }, touch = { a ->
+            Silent.asked.clear()
+            drag(a, 0.5f, 0.8f, 0.5f, 0.7f); assertTrue("a short pull is none", Silent.asked.none { it.what == WatchAsk.BROWSE } || m.lists.size == 1)
+            drag(a, 0.5f, 0.75f, 0.5f, 0.1f)
+            assertEquals(WatchAsk.BROWSE, Silent.asked.last().what)
+            send(root())
+            m.into(m.lists[0].rows[1]); send(WatchList("p", "플레이리스트", songs(3)))
+            drag(a, 0.2f, 0.5f, 0.95f, 0.5f); assertEquals("a swipe right goes one list back", listOf("root"), m.lists.map { it.key })
+            // (down from the first row: the song again; the lists are not asked for any more)
+            drag(a, 0.5f, 0.3f, 0.5f, 0.95f)
+            Silent.asked.clear(); drag(a, 0.9f, 0.55f, 0.1f, 0.55f)
+            assertTrue(Silent.asked.none { it.what == WatchAsk.BROWSE })
+            drag(a, 0.1f, 0.55f, 0.95f, 0.55f); drag(a, 0.5f, 0.75f, 0.5f, 0.1f)
+            assertEquals("root", Silent.asked.last { it.what == WatchAsk.BROWSE }.have)
+            // a song that starts brings its own screen back
+            send(WatchList("root", rows = songs(4), playable = true)); m.play(m.lists[0], 2)
+            Silent.on(WatchWire.NOW, song.copy(key = "z", playing = true, clock = SystemClock.elapsedRealtime()).bytes()); pass(600)
+            assertEquals(1, m.started); Silent.asked.clear()
+            drag(a, 0.5f, 0.75f, 0.5f, 0.1f); assertEquals(WatchAsk.BROWSE, Silent.asked.last().what)
+        })
+    }
+
+    @Test fun theListsFitTheRoundScreen() {
+        for (dp in listOf(192, 225, 240)) for (l in listOf(root(), WatchList("s", "아주 긴 이름의 플레이리스트 하나", songs(12), playable = true))) {
+            val px = dp * 2
+            val b = shot(dp, song.copy(base = Color.BLACK), null, page = Beside.BROWSE, then = { send(l) })
+            assertTrue("$dp ${l.key} is empty", (0 until px * px).count { light(b.getPixel(it % px, it / px)) > 150 } > px)
+            // nothing bright between the lists and the ring: no row is cut by the round edge
+            val cut = (0 until 360).count { a -> val k = px / 2 * 0.945; light(b.getPixel((px / 2 + k * Math.cos(Math.toRadians(a.toDouble()))).toInt(), (px / 2 + k * Math.sin(Math.toRadians(a.toDouble()))).toInt())) > 150 }
+            assertTrue("$dp ${l.key}: cut at $cut places", cut == 0)
+        }
+    }
+
+    /** At most 15 % of a dimmed screen is lit (Wear OS always-on guidance), and nothing of the cover. */
+    @Test fun theDimmedScreenIsNearlyBlack() {
+        val b = shot(240, song, made(480), dim = true)
+        val lit = (0 until 480 * 480).count { light(b.getPixel(it % 480, it / 480)) > 20 }
+        assertTrue("$lit", lit in 500..480 * 480 * 15 / 100)
+        val text = (300..320).any { y -> (0 until 480).any { x -> light(b.getPixel(x, y)) > 100 } }
+        assertTrue("the song's name at its place", text)
     }
 
     @Test fun shots() {

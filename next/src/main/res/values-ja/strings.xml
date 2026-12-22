@@ -141,7 +141,7 @@
     <string name="motion_over_canvas">Canvasより動くカバーを優先</string>
     <string name="output_cannot_switch">Sirenからはこの音をそこへ切り替えられません。端末のBluetooth設定で切り替えてください。</string>
     <!-- music servers (docs/NETWORK_SOURCES_PLAN.md) -->
-    <string name="net_title">ネットワークフォルダ</string>
+    <string name="net_title">ミュージックサーバー</string>
     <string name="net_edit_title">サーバー</string>
     <string name="net_add">サーバーを追加</string>
     <string name="net_note">PCの共有フォルダやNASの音楽を再生します。曲は「このデバイスの音楽」に一緒に表示され、パスワードはこのスマホにだけ暗号化して保存します。</string>

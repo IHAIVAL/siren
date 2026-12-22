@@ -104,8 +104,8 @@ object Outputs {
         return out
     }
 
-    /** A Siren app's own Connect device, by the name it registers ("Siren Next (Galaxy S20+)", "Siren (…)"). */
-    internal fun sirenDevice(name: String): Boolean = Regex("^Siren( Next)?( \\(.*\\))?$").matches(name.trim())
+    /** A Siren app's own Connect device, by the name it registers ("Siren 테스트 (Galaxy S20+)", "Siren (…)"). */
+    internal fun sirenDevice(name: String): Boolean = com.oneuibook.siren.next.spotify.DeviceNames.isRegistered(name)
 
     internal fun same(a: Route, b: Route?): Boolean = b != null && (
         (if (a.sys.isEmpty() && b.sys.isEmpty()) a.id == b.id else a.sys == b.sys) || (a.kind == b.kind && a.name.trim().equals(b.name.trim(), true)))
