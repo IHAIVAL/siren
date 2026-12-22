@@ -386,9 +386,9 @@
   {"do": "wait", "at": 5400, "then": {"calls": [["pause", "content://media/1"]], "song": "local:1", "playing": false, "positionMs": 5280, "upNext": ["local:2"], "from": {"kind": "NONE", "count": 2}}},
   {"do": "toggle", "at": 6400, "then": {"calls": [["requestFocus"], ["start", "content://media/1", 5280]], "song": "local:1", "playing": true, "positionMs": 5280, "upNext": ["local:2"], "from": {"kind": "NONE", "count": 2}, "sounding": [["content://media/1", 5280, 0.0, 0.0]]}},
   {"do": "wait", "at": 6800, "then": {"song": "local:1", "playing": true, "positionMs": 5680, "upNext": ["local:2"], "from": {"kind": "NONE", "count": 2}, "sounding": [["content://media/1", 5680, 1.0, 1.0]]}},
-  {"do": "toggle", "at": 7800, "then": {"song": "local:1", "playing": false, "positionMs": 6688, "upNext": ["local:2"], "from": {"kind": "NONE", "count": 2}, "sounding": [["content://media/1", 6688, 1.0, 1.0]]}},
-  {"do": "toggle", "at": 7900, "then": {"calls": [["requestFocus"]], "song": "local:1", "playing": true, "positionMs": 6788, "upNext": ["local:2"], "from": {"kind": "NONE", "count": 2}, "sounding": [["content://media/1", 6788, 0.0, 0.0]]}},
-  {"do": "wait", "at": 8300, "then": {"song": "local:1", "playing": true, "positionMs": 7188, "upNext": ["local:2"], "from": {"kind": "NONE", "count": 2}, "sounding": [["content://media/1", 7188, 1.0, 1.0]]}}
+  {"do": "toggle", "at": 7800, "then": {"song": "local:1", "playing": false, "positionMs": 6680, "upNext": ["local:2"], "from": {"kind": "NONE", "count": 2}, "sounding": [["content://media/1", 6680, 1.0, 1.0]]}},
+  {"do": "toggle", "at": 7900, "then": {"calls": [["requestFocus"]], "song": "local:1", "playing": true, "positionMs": 6780, "upNext": ["local:2"], "from": {"kind": "NONE", "count": 2}, "sounding": [["content://media/1", 6780, 0.0, 0.0]]}},
+  {"do": "wait", "at": 8300, "then": {"song": "local:1", "playing": true, "positionMs": 7180, "upNext": ["local:2"], "from": {"kind": "NONE", "count": 2}, "sounding": [["content://media/1", 7180, 1.0, 1.0]]}}
  ]},
 {"name": "balance and the sleep timer’s level", "in": {"songs": [{"id": 1, "uri": "content://media/1", "title": "Song 1", "artist": "Artist", "album": "Album", "albumId": 7, "durationMs": 180000, "albumKey": "lalbum:7", "art": "art7"}], "prefs": {"bp_balance": 20, "gapless": false}},
  "steps": [
