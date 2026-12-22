@@ -30,6 +30,10 @@
     <string name="pc_label_reading">読み取り中…</string>
     <string name="pc_report">状態をコピー</string>
     <string name="pc_report_note">曲名、フォルダー、アカウント情報は含まれません。</string>
+    <string name="pc_layout">ウィンドウの配置</string>
+    <string name="pc_layout_1">下のタブ</string>
+    <string name="pc_layout_2">上のバー＋左のライブラリ</string>
+    <string name="pc_layout_note">ウィンドウが狭いときは、どちらもスマホの画面になります。</string>
     <!-- in place of the phone's -->
     <string name="local_empty">まだ曲がありません。音楽のあるフォルダを追加してください。</string>
     <string name="net_add_folder">音楽フォルダを追加</string>

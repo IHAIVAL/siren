@@ -67,6 +67,8 @@ fun main(args: Array<String>) {
                 val f = when {
                     e.type != KeyEventType.KeyDown -> null
                     e.key == Key.Escape || e.key == Key.DirectionLeft && e.isAltPressed -> ({ BackStack.back(); Unit })
+                    e.key == Key.DirectionRight && e.isAltPressed -> ({ app.browse.forward(); Unit })
+                    e.key == Key.K && e.isCtrlPressed -> ({ app.layout.search(app.browse) })
                     e.key == Key.Spacebar -> app.play::toggle
                     e.key == Key.DirectionRight && e.isCtrlPressed -> app.play::next
                     e.key == Key.DirectionLeft && e.isCtrlPressed -> app.play::previous
@@ -88,7 +90,7 @@ fun main(args: Array<String>) {
                 }
             }
             if (check != null) LaunchedEffect(Unit) { SelfCheck(app, check).run(window) }
-            LaunchedEffect(Unit) { app.touch = Touch.on(window) }
+            LaunchedEffect(Unit) { app.touch = Touch.on(window) { app.browse.forward() } }
             PcShell(app, screen = screen.width.toFloat() to screen.height.toFloat())
         }
     }

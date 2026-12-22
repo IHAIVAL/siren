@@ -20,10 +20,10 @@ import javax.swing.SwingUtilities
  * A finger on the PC's screen. Windows hands Java a finger as the mouse, and Compose lets nothing be dragged by a mouse, so
  * no list would move under a finger and no page be pushed aside. What the first button does in [window] is therefore given to
  * the screens as a finger's doing; the wheel, the hovering and the other buttons stay the mouse's. A drag with a mouse moves
- * the lists too, as on the phone's own emulator. The mouse's button on the side goes back.
+ * the lists too, as on the phone's own emulator. The mouse's buttons on the side go back and forward.
  */
 @OptIn(InternalComposeUiApi::class)
-class Touch private constructor(private val window: ComposeWindow, private val scene: () -> ComposeScene?) : EventQueue() {
+class Touch private constructor(private val window: ComposeWindow, private val forward: () -> Unit, private val scene: () -> ComposeScene?) : EventQueue() {
     private var down = false
 
     override fun dispatchEvent(e: AWTEvent) {
@@ -34,6 +34,7 @@ class Touch private constructor(private val window: ComposeWindow, private val s
     private fun take(e: MouseEvent): Boolean {
         if (SwingUtilities.getWindowAncestor(e.component) !== window && e.component !== window) return false
         if (e.id == MouseEvent.MOUSE_PRESSED && e.button == SIDE) { BackStack.back(); return true }
+        if (e.id == MouseEvent.MOUSE_PRESSED && e.button == SIDE + 1) { forward(); return true }
         val type = when {
             e.id == MouseEvent.MOUSE_PRESSED && e.button == MouseEvent.BUTTON1 -> PointerEventType.Press
             e.id == MouseEvent.MOUSE_DRAGGED && down -> PointerEventType.Move
@@ -64,10 +65,10 @@ class Touch private constructor(private val window: ComposeWindow, private val s
         private const val SIDE = 4
 
         /** On the window's thread, once [window] is shown; what became of it, for the report. */
-        fun on(window: ComposeWindow): String {
+        fun on(window: ComposeWindow, forward: () -> Unit): String {
             val find = { runCatching { sceneOf(window) } }
             find().exceptionOrNull()?.let { return "as a mouse: $it" }
-            Toolkit.getDefaultToolkit().systemEventQueue.push(Touch(window) { find().getOrNull() })
+            Toolkit.getDefaultToolkit().systemEventQueue.push(Touch(window, forward) { find().getOrNull() })
             return "ok"
         }
 

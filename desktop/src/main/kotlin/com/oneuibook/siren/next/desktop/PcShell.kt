@@ -1,8 +1,12 @@
 package com.oneuibook.siren.next.desktop
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -14,10 +18,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.Pages
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.BIcon
@@ -27,11 +33,13 @@ import com.oneuibook.siren.next.browse.CoverEditor
 import com.oneuibook.siren.next.browse.ItemMenu
 import com.oneuibook.siren.next.browse.ItemSheets
 import com.oneuibook.siren.next.browse.LocalLook
+import com.oneuibook.siren.next.browse.LocalPageHead
 import com.oneuibook.siren.next.browse.LocalPagesCovered
 import com.oneuibook.siren.next.browse.LocalWin
 import com.oneuibook.siren.next.browse.Look
 import com.oneuibook.siren.next.browse.MyMotionAsk
 import com.oneuibook.siren.next.browse.MyMotionSheet
+import com.oneuibook.siren.next.browse.PageHead
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.SplitMove
 import com.oneuibook.siren.next.browse.Win
@@ -62,7 +70,7 @@ import java.text.DateFormat
 import java.util.Date
 
 /**
- * The window's whole inside: the phone's AppShell for the PC, layout 1 (a tablet's screens; docs/RUST_PC_PLAN.md §11 Q8).
+ * The window's whole inside: the phone's AppShell for the PC, laid out as [PcLayout] says.
  * The pages with the bottom bar, the player beside or over them, and the sheets and menus over both. [screen]: its two sides in dp
  * (null: the window's), which tell a tablet's shape from a phone's.
  */
@@ -133,12 +141,21 @@ fun PcShell(app: PcApp, screen: Pair<Float, Float>? = null, given: PlayerMotion?
             Box(Modifier.fillMaxSize().hazeSource(back)) {
                 val beside by remember(motion) { derivedStateOf { motion.open.value >= 1f } }
                 val barFolded = remember { mutableStateOf(false) }
+                // (a narrow window is a phone's in every layout)
+                val places = app.layout.kind == 2 && win.w >= PcLayout.WIDE
                 PlayerScreen(app, win, motion, host, plateau, barFolded = { barFolded.value && m.nav.collapses.value }) { mod, besideW ->
-                    val move = remember(besideW, motion) { if (besideW > 0f) SplitMove({ motion.open.value }, besideW) else null }
                     val over = { motion.open.value >= Layout.GROW_OPAQUE }
                     val covered = remember(besideW, motion) { if (besideW > 0f) ({ motion.expand.value >= 1f }) else over }
-                    CompositionLocalProvider(LocalPagesCovered provides covered) {
-                        Pages(app, mod, win, kind, actions, beside, barFolded, over, lift, letGo, move) { motion.run(motion.open, 1f) }
+                    BoxWithConstraints(mod) {
+                        val column by animateFloatAsState(if (places) PcLayout.library(win.w, if (besideW > 0f && hasTrack) besideW else maxWidth.value, app.layout.narrow) else 0f, tween(250), label = "library")
+                        val move = remember(besideW, motion, places) { if (besideW > 0f && !places) SplitMove({ motion.open.value }, besideW) else null }
+                        Row(Modifier.fillMaxSize()) {
+                            if (column > 0f) LibraryColumn(app, app.layout, column)
+                            CompositionLocalProvider(LocalPagesCovered provides covered, LocalPageHead provides if (places) PageHead(PcLayout.HEAD.dp, avatar = false) else PageHead()) {
+                                Pages(app, Modifier.weight(1f).fillMaxHeight(), win, kind, actions, beside, barFolded, over, lift, letGo, move,
+                                    top = if (!places) null else ({ PlacesRow(app, app.layout, this@BoxWithConstraints.maxWidth.value - column, it, Modifier.align(Alignment.TopCenter)) })) { motion.run(motion.open, 1f) }
+                            }
+                        }
                     }
                 }
             }

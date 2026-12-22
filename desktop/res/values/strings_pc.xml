@@ -30,6 +30,10 @@
     <string name="pc_label_reading">Reading…</string>
     <string name="pc_report">Copy the status for a report</string>
     <string name="pc_report_note">No song names, folders or account details are in it.</string>
+    <string name="pc_layout">Window layout</string>
+    <string name="pc_layout_1">Bar below</string>
+    <string name="pc_layout_2">Row above + library</string>
+    <string name="pc_layout_note">On a narrow window both look like the phone's screens.</string>
     <!-- in place of the phone's -->
     <string name="local_empty">No songs here yet. Add the folder your music is in.</string>
     <string name="net_add_folder">Add a music folder</string>

@@ -83,6 +83,7 @@ import kotlin.concurrent.thread
 class PcApp(val dir: File) : SirenApp(File(dir, "app")), AutoCloseable {
     val prefs: SharedPreferences = getSharedPreferences("siren", Context.MODE_PRIVATE)
     val settings = PcSettings(File(dir, "settings"))
+    val layout = PcLayout(prefs)
     val out = SongOut()
     val files = PcPlayer(out)
     val folders: PcLibrary

@@ -56,6 +56,7 @@ class PcShellTest {
             app = PcApp(File(dir, "app"))
             PcSettings.page = { _, page, padding, root -> PcSettingsPage(app, page, padding, root) }
             app.browse.pickSource(Source.LOCAL)
+            app.layout.choose(1)
         }
         app.folders.load()
         scene = ImageComposeScene(1280, 720, Density(1f)) { PcShell(app) }
@@ -121,5 +122,44 @@ class PcShellTest {
         shot("player_more")
         EventQueue.invokeAndWait { BackStack.back() }
         shot("player_again")
+    }
+
+    @Test fun `layout 2 has the places above and the library at the left, layout 1 the bar below`() {
+        songs()
+        EventQueue.invokeAndWait { app.layout.choose(2) }
+        shot("2_home")
+        // (the first album in the library's column, then back and forward in the row)
+        tap(140f, 150f)
+        shot("2_album")
+        val page = app.browse.stack().single()
+        EventQueue.invokeAndWait { BackStack.back() }
+        assertTrue(app.browse.stack().isEmpty() && app.browse.hasForward)
+        shot("2_back", 1f)
+        tap(280f + 4 + 8 + 44 + 22, 38f)
+        assertEquals(listOf(page), app.browse.stack().toList())
+        // (Ctrl+K, and what is typed is searched for)
+        EventQueue.invokeAndWait { app.layout.search(app.browse); app.browse.search.type("Harbour") }
+        shot("2_search", 2f)
+        assertEquals(Tab.SEARCH, app.browse.tab)
+        EventQueue.invokeAndWait { app.browse.closeSearch(); app.browse.select(Tab.HOME) }
+        val l = app.library.songs.filter { it.album == "Harbour" }.sortedBy { it.trackNo }
+        EventQueue.invokeAndWait { app.play.playLocal(l, 0, l[0].albumKey, "Harbour") }
+        shot("2_player", 3f)
+        EventQueue.invokeAndWait { app.layout.narrow(true) }
+        shot("2_narrow")
+        EventQueue.invokeAndWait { app.browse.open(Route.Settings("appearance")) }
+        shot("2_settings")
+        EventQueue.invokeAndWait { app.layout.narrow(false); app.layout.choose(1) }
+        shot("2_to_1")
+        val again = PcLayout(app.prefs)
+        assertEquals(1 to false, again.kind to again.narrow)
+    }
+
+    @Test fun `the library gives way to the pages`() {
+        assertEquals(PcLayout.LIBRARY, PcLayout.library(1280f, 853f, false))
+        assertEquals(PcLayout.COVERS, PcLayout.library(1280f, 853f, true))
+        assertEquals(PcLayout.COVERS, PcLayout.library(1000f, 1000f, false))
+        // (lyrics open: the pages are a third)
+        assertEquals(PcLayout.COVERS, PcLayout.library(1280f, 427f, false))
     }
 }
