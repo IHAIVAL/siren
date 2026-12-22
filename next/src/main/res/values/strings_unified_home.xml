@@ -3,6 +3,6 @@
     <!-- The unified home (docs/UNIFIED_MODE_PLAN.md U5) -->
     <string name="home_quick_picks">Quick picks</string>
     <string name="home_device_added">Recently added music</string>
-    <string name="home_ytm_rest">Rest of YouTube Music\'s home</string>
+    <string name="home_ytm_rest">Other home rows</string>
     <string name="home_device_albums">Albums on this device</string>
 </resources>

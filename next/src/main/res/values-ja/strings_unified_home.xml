@@ -3,6 +3,6 @@
     <!-- The unified home (docs/UNIFIED_MODE_PLAN.md U5) -->
     <string name="home_quick_picks">クイック選曲</string>
     <string name="home_device_added">最近追加した音楽</string>
-    <string name="home_ytm_rest">YouTube Musicホームの残り</string>
+    <string name="home_ytm_rest">ホームのほかの列</string>
     <string name="home_device_albums">デバイスのアルバム</string>
 </resources>

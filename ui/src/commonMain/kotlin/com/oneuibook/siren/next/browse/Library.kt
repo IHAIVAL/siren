@@ -84,10 +84,12 @@ fun LibraryPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refres
 
 /** Songs in one rounded card (old: card 26dp, 16dp in from the sides). */
 @Composable
-fun TrackCard(l: List<BrowseItem>, liked: Set<String>, numbered: Boolean = false, onMore: ((BrowseItem) -> Unit)? = null, play: (Int) -> Unit) {
+fun TrackCard(l: List<BrowseItem>, liked: Set<String>, numbered: Boolean = false, onMore: ((BrowseItem) -> Unit)? = null,
+              /** The services the [Int]-th is found on ([RowLine]). */
+              marks: (Int) -> List<com.oneuibook.siren.next.state.Source> = { emptyList() }, play: (Int) -> Unit) {
     val look = LocalLook.current
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).background(look.card, RoundedCornerShape(26.dp))) {
-        l.forEachIndexed { i, it -> TrackRow(it, it.id in liked, { play(i) }, if (numbered) i + 1 else 0, onMore?.let { f -> { f(it) } }) }
+        l.forEachIndexed { i, it -> TrackRow(it, it.id in liked, { play(i) }, if (numbered) i + 1 else 0, onMore?.let { f -> { f(it) } }, marks = marks(i)) }
     }
 }
 
@@ -155,6 +157,7 @@ fun rememberListing(m: BrowseModel, kind: String, state: androidx.compose.founda
 fun ListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: PaddingValues, root: Boolean = false) {
     // (YouTube Music's library lists, docs/YTM_MODE.md K3)
     if (YtmLibraryPages.isYtmKind(r.kind)) { YtmListingPage(m, a, r, padding, root); return }
+    if (UnifiedPages.isKind(r.kind)) { UnifiedListingPage(m, a, r, padding, root); return }
     val ctx = LocalContext.current
     val liked by m.checks.collectAsState()
     val title = r.title.ifEmpty { if (r.kind == "liked") ctx.getString(R.string.lib_liked) else "" }
@@ -187,7 +190,9 @@ fun ListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: Pad
 
 /** A playlist, album, artist or show row: picture (round for artists), name, its line and song count, chevron (old entityRow). */
 @Composable
-fun EntityRow(it: BrowseItem, round: Boolean = it.isArtist, onClick: () -> Unit) {
+fun EntityRow(it: BrowseItem, round: Boolean = it.isArtist,
+              /** The services it is found on, leading its second line as a song row's. */
+              marks: List<com.oneuibook.siren.next.state.Source> = emptyList(), onClick: () -> Unit) {
     val look = LocalLook.current
     Row(Modifier.fillMaxWidth().pressable(Press.ROW, onClick).padding(horizontal = 16.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
         Art(it.image, Modifier.size(58.dp), if (round) CircleShape else RoundedCornerShape(8.dp), px = 160, glyph = if (round) BIcon.ARTIST else BIcon.NOTE)
@@ -199,8 +204,11 @@ fun EntityRow(it: BrowseItem, round: Boolean = it.isArtist, onClick: () -> Unit)
                 it.count >= 0 -> listOf(it.subtitle, stringResource(R.string.n_tracks, it.count)).filter { s -> s.isNotEmpty() }.joinToString(" · ")
                 else -> it.subtitle
             }
-            BasicText(sub, Modifier.padding(top = 3.dp), style = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, color = look.text2), maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (marks.isNotEmpty()) { SourceMarks(marks); Spacer(Modifier.width(6.dp)) }
+                BasicText(sub, style = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, color = look.text2), maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
         }
         Icon(BIcon.CHEVRON, look.text3, Modifier.size(18.dp), size = 15f)
     }

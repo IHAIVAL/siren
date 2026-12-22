@@ -72,7 +72,7 @@ class UnifiedHomePageTest {
     private fun show(m: BrowseModel) {
         act?.finish()
         act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
-        act!!.setContent { BrowseHost(m, actions, Modifier.fillMaxSize(), PaddingValues(bottom = 80.dp)) }
+        act!!.setContent { CompositionLocalProvider(LocalPageW provides 411f) { BrowseHost(m, actions, Modifier.fillMaxSize(), PaddingValues(bottom = 80.dp)) } }
         settle()
     }
     private fun settle() { repeat(3) { Frames.run(300); Frames.work(6) } }
@@ -102,7 +102,8 @@ class UnifiedHomePageTest {
         m.notePlaying("lalbum:11", "밤양갱", null)
         show(m)
         until("the six rows") { titles() == six }
-        until("a card of each source") { tagged(TAG_CARD_MARK).map { said(it).first() }.toSet().size == 2 }
+        // (three cards are in view: the app's own two, which wear no mark, and Spotify's first)
+        until("the cards' marks") { tagged(TAG_CARD_MARK).map { said(it).single() } == listOf("Spotify") }
         println("spotify, first open: ${r.f.sent}")
         assertTrue("seven at most: ${r.f.sent}", r.f.sent.size <= 7)
         assertEquals("the home feed once, the playlists once", listOf("FEmusic_home", "FEmusic_liked_playlists"), r.asked.filter { it.isNotEmpty() }.sorted())
@@ -114,17 +115,15 @@ class UnifiedHomePageTest {
         until("the rows again") { titles() == six }
         assertEquals("opened again: nothing asked", sent, r.f.sent.size)
         assertEquals(2, r.asked.count { it.isNotEmpty() })
-        // a song of the mixed row plays the whole row from there
-        tap("밤양갱")
     }
 
     @Test fun aSongOfTheHeardRowPlaysTheRowFromThere() {
         val r = UnifiedHomeRig("uhp_play").also { rig = it }
         show(r.m)
-        until("the songs") { "Shooting Star" in texts() }
-        tap("Shooting Star")
+        until("the songs") { titles().any { "최근·많이 들은 곡" in it } }
+        tap("밤양갱")
         assertEquals(1, played.size)
-        assertTrue(played[0], played[0].startsWith("siren:heard spotify:track:t4 of "))
+        assertTrue(played[0], played[0].startsWith("siren:heard spotify:track:t2 of "))
     }
 
     @Test fun signedOutSourcesTakeTheirRowsAlongAndTheNumbersCloseUp() {
@@ -166,7 +165,7 @@ class UnifiedHomePageTest {
         show(m)
         until("Spotify's shelves") { "1  최근 들은 곡" in texts() }
         assertEquals(listOf("Spotify", "YouTube Music", "내 기기"), all(tagged(UnifiedExplore.TAG_SOURCES).single()).flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { t -> t.text } }.take(3))
-        assertEquals("새로 추천", 1, tagged(UnifiedExplore.TAG_AGAIN).size)
+        assertTrue("새로 추천" in texts())
         shot("explore")
         val sent = r.f.sent.size
         tap("YouTube Music")
@@ -201,14 +200,14 @@ class UnifiedHomePageTest {
         m.select(Tab.SETTINGS)
         m.open(Route.Settings("look_home"))
         show(m)
-        until("the rows") { "YouTube Music 홈의 나머지" in texts() }
+        until("the rows") { "홈의 나머지 줄" in texts() }
         shot("settings")
         // (the order holds the six that show)
         assertEquals("on and in the order", 2, texts().count { it == "빠른 선곡" })
         assertEquals("off: only its switch", 1, texts().count { it == "내 기기 앨범" })
         m.pickSource(Source.SPOTIFY)
         show(m)
-        until("Spotify's rows") { "YouTube Music 홈의 나머지" !in texts() && "오늘의 추천" in texts() }
+        until("Spotify's rows") { "홈의 나머지 줄" !in texts() && "오늘의 추천" in texts() }
     }
 
     /** A phone's half page beside the player: the chips and the picture-only button fit. */

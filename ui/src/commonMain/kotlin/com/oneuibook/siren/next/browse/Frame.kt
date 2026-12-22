@@ -362,14 +362,14 @@ private fun PullBadge(p: Pull, top: Dp) {
 }
 
 /**
- * The account button: the chosen source's profile picture ([face], clipped to the circle) with that source's small badge
+ * The account button: the chosen place's profile picture ([face], clipped to the circle) with that place's small badge
  * at its bottom right (user 12-05), no border (user 12-03). [modifier]: what else the picture answers to (its swipe).
  */
 @Composable
-fun Avatar(source: Source, modifier: Modifier = Modifier, size: Dp = 46.dp, onClick: () -> Unit, face: @Composable () -> Unit) {
+fun Avatar(mode: BrowseMode, modifier: Modifier = Modifier, size: Dp = 46.dp, onClick: () -> Unit, face: @Composable () -> Unit) {
     Box(Modifier.size(size).then(modifier).pressable(Press.ICON, onClick).semantics { contentDescription = "account" }) {
         Box(Modifier.fillMaxSize().clip(CircleShape)) { face() }
-        SourceBadge(source, Modifier.align(Alignment.BottomEnd).offset(x = 2.dp, y = 2.dp).size(size * 0.38f))
+        ModeBadge(mode, Modifier.align(Alignment.BottomEnd).offset(x = 2.dp, y = 2.dp).size(size * 0.38f))
     }
 }
 
@@ -396,10 +396,17 @@ internal data class SourceMark(val bg: Color, val icon: BIcon, val ink: Color) {
 
 /** The small round service mark (Spotify / YouTube Music / this device's music). */
 @Composable
-fun SourceBadge(source: Source, modifier: Modifier) {
-    val (bg, icon) = SourceMark.of(source)
+fun SourceBadge(source: Source, modifier: Modifier) = Badge(SourceMark.of(source), modifier)
+
+/** [SourceBadge] of an account popup's place; every source as one has its own, in the accent. */
+@Composable
+fun ModeBadge(mode: BrowseMode, modifier: Modifier) =
+    Badge(mode.source?.let { SourceMark.of(it) } ?: SourceMark(LocalLook.current.accent, BIcon.UNIFIED, Color.White), modifier)
+
+@Composable
+private fun Badge(mark: SourceMark, modifier: Modifier) {
     val look = LocalLook.current
-    Box(modifier.background(look.bg, CircleShape).padding(1.5.dp).background(bg, CircleShape), contentAlignment = Alignment.Center) {
-        Icon(icon, SourceMark.of(source).ink, Modifier.fillMaxSize(SourceMark.GLYPH))
+    Box(modifier.background(look.bg, CircleShape).padding(1.5.dp).background(mark.bg, CircleShape), contentAlignment = Alignment.Center) {
+        Icon(mark.icon, mark.ink, Modifier.fillMaxSize(SourceMark.GLYPH))
     }
 }

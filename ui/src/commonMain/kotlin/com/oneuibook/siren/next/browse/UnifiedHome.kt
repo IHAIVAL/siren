@@ -44,7 +44,7 @@ import org.json.JSONArray
 enum class UnifiedRow(val title: Int, val icon: BIcon, val source: Source?, val on: Boolean) {
     RECENT(R.string.home_recent, BIcon.CLOCK, null, true),
     HEARD(R.string.home_heard, BIcon.NOTE, null, true),
-    PLAYLISTS(R.string.home_playlists, BIcon.LIST, null, true),
+    PLAYLISTS(R.string.lib_playlists, BIcon.LIST, null, true),
     QUICK(R.string.home_quick_picks, BIcon.WAVE, Source.YTM, true),
     TODAY(R.string.home_today, BIcon.ALBUM, Source.SPOTIFY, true),
     ADDED(R.string.home_device_added, BIcon.ALBUM, Source.LOCAL, true),
@@ -143,10 +143,9 @@ class UnifiedHome(private val m: BrowseModel) {
      * Off the main thread.
      */
     internal fun playlists(sharedLine: String, ask: Boolean): List<BrowseItem> {
-        val shared = m.playlists?.list().orEmpty()
-        val own = shared.mapTo(HashSet()) { it.id }
-        val spotify = if (m.loggedIn()) Items.of(spotifyPage(SpotifyBrowse.MY_PLAYLISTS, ask)).filter { m.sync?.appPlaylistOf(it.id) !in own } else emptyList()
-        return shared.filter { !it.liked }.map { UnifiedLibrary.shared(it).copy(subtitle = sharedLine) } + spotify + ytmPlaylists(ask)
+        val spotify = if (m.loggedIn()) Items.of(spotifyPage(SpotifyBrowse.MY_PLAYLISTS, ask)) else emptyList()
+        return UnifiedLibrary.playlists(m.playlists?.list().orEmpty(), listOf(spotify, ytmPlaylists(ask))) { m.sync?.appPlaylistOf(it) }
+            .map { if (it.shared != null) it.item.copy(subtitle = sharedLine) else it.item }
     }
 
     private fun ytmPlaylists(ask: Boolean): List<BrowseItem> {
@@ -172,7 +171,6 @@ class UnifiedHome(private val m: BrowseModel) {
         private const val YTM_AGAIN_MS = 30L * 60_000
         /** The place the row's songs play from. */
         const val HEARD_URI = "siren:heard"
-        const val LIKED_URI = "siren:liked"
 
         /** [it] as [BrowseModel.checks] has it. */
         fun checkOf(it: BrowseItem): String = if (UnifiedLibrary.sourceOf(it) == Source.YTM) "ytm:" + it.id else it.id
@@ -189,11 +187,11 @@ fun UnifiedHomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
     val profile by m.profile.collectAsState()
     val checks by m.checks.collectAsState()
     val files = m.local?.state?.collectAsState()?.value
+    val spotify = m.loggedIn()
     LaunchedEffect(Unit) {
-        m.loadProfile()
+        if (spotify) m.loadProfile()
         m.local?.let { if (!it.state.value.loaded) it.load() }
     }
-    val spotify = m.loggedIn()
     val device = files?.songs?.isNotEmpty() == true
     val rows = home.rows { when (it) { Source.SPOTIFY -> spotify; Source.YTM -> account != null; Source.LOCAL -> device } }
     val feed = if (rows.any { it == UnifiedRow.QUICK || it == UnifiedRow.YTM_REST }) YtmHome.rememberHomeFeed(m.refresh) else null
@@ -228,7 +226,7 @@ fun UnifiedHomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
                     val version = m.playlists?.version?.collectAsState()?.value
                     var got by remember { mutableStateOf(emptyList<LibraryRow>()) }
                     LaunchedEffect(version) { got = withContext(Dispatchers.IO) { home.liked() } }
-                    Songs(m, a, got, checks, k, r.title, UnifiedHome.LIKED_URI)
+                    Songs(m, a, got, checks, k, r.title, UnifiedPages.SONGS_URI)
                 } }
                 UnifiedRow.QUICK -> { val k = ++n; feed?.quick()?.let { s -> item(key = r.id) { YtmHome.ShelfRow(m, a, s, k, sq, mark, checks) } } }
                 UnifiedRow.YTM_REST -> feed?.shelves.orEmpty().filter { it !== feed?.quick() }.forEachIndexed { i, s ->

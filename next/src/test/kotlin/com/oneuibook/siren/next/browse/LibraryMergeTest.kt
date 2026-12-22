@@ -55,8 +55,25 @@ class LibraryMergeTest {
         val yt = listOf(Ytm.item(YtmItem(YtmKind.PLAYLIST, "VLPL1", "Morning")))
         val copies = mapOf("copy" to "upl_z", "old" to "upl_deleted")
         val rows = UnifiedLibrary.playlists(own, listOf(sp, yt)) { copies[it] }
-        assertEquals(listOf("Zoo ", "Beach ", "Gone spotify", "Morning ytm", "Night spotify"), shown(rows))
+        assertEquals("each in its own order", listOf("Zoo ", "Beach ", "Night spotify", "Gone spotify", "Morning ytm"), shown(rows))
         assertEquals(listOf("upl_z", "upl_b", null, null, null), rows.map { it.shared })
+        assertEquals(listOf("Zoo ", "Beach "), shown(UnifiedPages.chosen(rows, UnifiedPages.SHARED)))
+        assertEquals(listOf("Morning ytm"), shown(UnifiedPages.chosen(rows, "ytm")))
+        assertEquals(rows, UnifiedPages.chosen(rows, ""))
+    }
+
+    @Test fun aSourcesChipShowsAndOpensThatSourcesOwn() {
+        val rows = UnifiedLibrary.together(listOf(listOf(spAlbum("1", "Lilac", "IU"), spAlbum("2", "Ants", "B")), listOf(ytAlbum("1", "Lilac", "앨범 • IU • 2021"))), Kind.ALBUMS, order)
+        val yt = UnifiedPages.chosen(rows, "ytm")
+        assertEquals(listOf("Lilac ytm+spotify"), shown(yt))
+        assertEquals("ytm:MPREb_1", yt[0].item.uri)
+        assertTrue(UnifiedPages.chosen(rows, "local").isEmpty())
+    }
+
+    @Test fun aSharedPlaylistSaysHowManySongsEachSourcePlays() {
+        val p = UnifiedPlaylists.Playlist("upl_1", "Zoo", tracks = listOf(Entry("ytm", "a"), Entry("spotify", "b"), Entry("spotify", "c"), Entry("local", "4")))
+        assertEquals("Spotify 2 · YouTube Music 1 · My music 1", UnifiedLibrary.counts(p, "My music"))
+        assertEquals(null, UnifiedLibrary.counts(p.copy(tracks = emptyList()), "My music"))
     }
 
     @Test fun aLikedSongOfTwoSourcesIsOneRow() {

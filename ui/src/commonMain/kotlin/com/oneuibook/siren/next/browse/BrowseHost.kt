@@ -109,19 +109,20 @@ fun BrowseHost(
                     LocalCardGlass provides (tab == Tab.HOME && route == null), LocalSongPick provides if (tab == Tab.SEARCH) pick else null) {
                     // (내 기기 음악: its own home, explore, library and lists, old `if (LocalMusic.on()) localHome(p)`)
                     val local = m.source == com.oneuibook.siren.next.state.Source.LOCAL && m.local != null
+                    // (every source as one, docs/UNIFIED_MODE_PLAN.md U4–U5: its own home, explore, library and lists)
+                    val all = m.unified
                     // (YouTube Music, docs/YTM_MODE.md: the library and its list tabs read the signed-in account)
                     val ytm = m.source == com.oneuibook.siren.next.state.Source.YTM
-                    fun lib(kind: String) = YtmLibraryPages.kindFor(m.source, kind)
-                    // (통합 모드: every source's, docs/UNIFIED_MODE_PLAN.md U5)
-                    if (route == null && m.unified && tab == Tab.HOME) UnifiedHomePage(m, a, padding)
-                    else if (route == null && m.unified && tab == Tab.EXPLORE) UnifiedExplore.Page(m, a, padding)
+                    fun lib(kind: String) = if (all) UnifiedPages.KIND + kind else YtmLibraryPages.kindFor(m.source, kind)
+                    if (route == null && all && tab == Tab.HOME) UnifiedHomePage(m, a, padding)
+                    else if (route == null && all && tab == Tab.EXPLORE) UnifiedExplore.Page(m, a, padding)
                     else if (route == null && local && LocalPages.root(tab) != null) LocalPages.Root(m, a, tab, padding)
                     // (YouTube Music: its own home feed and explore page, user 12-12 "유튜브 뮤직 메인 소스")
                     else if (route == null && ytm && YtmHome.root(tab) != null) YtmHome.Root(m, a, tab, padding)
                     else if (route == null) when (tab) {
                         Tab.HOME -> HomePage(m, a, padding, m.refresh)
                         Tab.EXPLORE -> ExplorePage(m, a, padding, m.refresh)
-                        Tab.LIBRARY -> if (ytm) YtmLibraryRoot(m, a, padding) else LibraryPage(m, a, padding, m.refresh)
+                        Tab.LIBRARY -> if (all) UnifiedLibraryRoot(m, a, padding) else if (ytm) YtmLibraryRoot(m, a, padding) else LibraryPage(m, a, padding, m.refresh)
                         Tab.SEARCH -> SearchPage(m, a, padding)
                         Tab.SONGS -> ListingPage(m, a, Route.Listing(stringResource(R.string.lib_liked), lib("liked")), padding, root = true)
                         Tab.PLAYLISTS -> ListingPage(m, a, Route.Listing(stringResource(R.string.lib_playlists), lib("playlists")), padding, root = true)

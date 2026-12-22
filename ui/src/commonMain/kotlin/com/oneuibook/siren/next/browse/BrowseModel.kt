@@ -49,6 +49,11 @@ interface BrowseActions {
     fun sleepStatus(): String? = null
     /** A newer version is known: a dot on the update tile. */
     fun updateKnown(): Boolean = false
+    /**
+     * Songs of any source from the [index]-th, each played where it is, as the place [uri] named [title] (the unified
+     * library's likes); [shuffle]: the rest in a random order.
+     */
+    fun playSongs(songs: List<com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry>, index: Int, uri: String, title: String, shuffle: Boolean) {}
     /** A shared playlist ([com.oneuibook.siren.next.playlist.UnifiedPlaylists]) from its [index]-th song (PORT_PLAN 3.2). */
     fun playShared(id: String, index: Int, shuffle: Boolean) {}
     /** Sign-in for a source other than Spotify (N11, N12). */
@@ -278,10 +283,26 @@ class BrowseModel(
     val sources = listOf(Source.LOCAL, Source.SPOTIFY, Source.YTM)
 
     /** The account popup's places: every source as one, then [sources]. */
-    val modes = BrowseMode.entries.toList()
+    val modes = BrowseMode.entries.filter { it != BrowseMode.UNIFIED || SharedPages.HERE }
 
-    /** The account picture's swipe between [sources]; kept here because the page it is on changes with the source. */
-    val accountSwipe = AccountSwipe({ sources.size }, { sources.indexOf(source) }) { pickSource(sources[it]) }
+    /** The account picture's swipe between [modes]; kept here because the page it is on changes with the place. */
+    val accountSwipe = AccountSwipe({ modes.size }, { modes.indexOf(mode) }) { pickMode(modes[it]) }
+
+    /** What the unified library shows. */
+    val shown = UnifiedShown(this)
+
+    /** Copies a service's playlist into a new shared one of the same name and songs (its picture is the first song's, as any's); says how it went. */
+    fun bring(playlist: BrowseItem) {
+        val pls = playlists ?: return
+        menu.say(com.oneuibook.siren.next.R.string.upl_bringing)
+        io.execute {
+            runCatching {
+                val songs = UnifiedLibrary.songsOf(this, playlist)
+                val p = pls.create(playlist.title, null) ?: throw IllegalStateException("not made")
+                pls.addEntries(p.id, songs)
+            }.fold({ menu.say(com.oneuibook.siren.next.R.string.upl_brought, playlist.title) }, { menu.say(com.oneuibook.siren.next.R.string.upl_bring_failed) })
+        }
+    }
 
     var tab by mutableStateOf(Tab.HOME)
     /** Bumped by pull to refresh: the pages load again from Spotify. */

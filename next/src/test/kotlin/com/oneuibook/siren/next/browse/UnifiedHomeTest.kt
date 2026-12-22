@@ -30,7 +30,7 @@ class UnifiedHomeTest {
     private fun playing(id: String, title: String, artist: String, uri: String? = null, name: String = "", at: Long = 0) = PlayerState(
         track = Track(TrackId(id), title, artist, "Album", 201_000, "https://i.scdn.co/image/$title"),
         context = PlayContext(if (uri == null) ContextKind.NONE else ContextKind.PLAYLIST, name, null, uri),
-        playback = Playback(playing = true, positionMs = at, reportedAtMs = 0, durationMs = 201_000))
+        playback = Playback(playing = true, positionMs = 0, reportedAtMs = at, durationMs = 201_000))
 
     private val short = listOf(UnifiedRow.RECENT, UnifiedRow.HEARD, UnifiedRow.PLAYLISTS, UnifiedRow.QUICK, UnifiedRow.TODAY, UnifiedRow.ADDED)
 
@@ -54,9 +54,9 @@ class UnifiedHomeTest {
         val m = r.m
         // heard half a minute: a file, then its Spotify twin's neighbour on YouTube Music; the last one only just began
         m.onState(playing("local:2", "밤양갱", "비비"), now = 0)
-        m.onState(playing("ytm:AAAAAAAAAAA", "Drama", "aespa"), now = 40_000)
-        m.onState(playing("spotify:t9", "Skipped", "Nobody", at = 40_000), now = 80_000)
-        m.onState(playing("spotify:t4", "Shooting Star", "XG", at = 80_000), now = 85_000)
+        m.onState(playing("ytm:AAAAAAAAAAA", "Drama", "aespa", at = 40_000), now = 40_000)
+        m.onState(playing("spotify:t9", "Skipped", "Nobody", at = 80_000), now = 80_000)
+        m.onState(playing("spotify:t4", "Shooting Star", "XG", at = 85_000), now = 85_000)
         assertEquals(listOf("AAAAAAAAAAA", "local:2"), m.heardByAppAll().map { it.id })
         assertTrue("Spotify's own row takes Spotify's songs only", m.heardByApp().isEmpty())
         val rows = m.unifiedHome.heard(r.f.ctx, true)

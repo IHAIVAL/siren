@@ -17,8 +17,9 @@ import java.io.File
 /** The unified home with all three sources: [Fixtures]' Spotify, a signed-in YouTube Music, three albums on the phone, two playlists of the app's own. */
 class UnifiedHomeRig(name: String, ytm: Boolean = true, device: Boolean = true, spotify: Boolean = true) {
     val f = Fixtures(name).also { it.library() }
-    /** The app's model: [Fixtures]' own is always signed in to Spotify. */
-    val m = if (spotify) f.model else BrowseModel(f.spotify, f.prefs, { false }, f.now)
+    /** The app's model on threads of its own: [Fixtures]' waits a minute on the screen's thread for the liked list to be whole. */
+    private val io = java.util.concurrent.Executors.newCachedThreadPool { Thread(it, "rig").apply { isDaemon = true } }
+    val m = BrowseModel(f.spotify, f.prefs, { spotify }, io)
     /** What YouTube Music was asked (browse ids). */
     val asked: MutableList<String> = java.util.Collections.synchronizedList(ArrayList())
 
@@ -54,7 +55,7 @@ class UnifiedHomeRig(name: String, ytm: Boolean = true, device: Boolean = true, 
         m.pickMode(BrowseMode.UNIFIED)
     }
 
-    fun close() { YtmAuth.signOut(); Ytm.http = UrlHttp; YtmKeep.clear(); YtmLibraryPages.forget(); YtmHome.askAgain(); RecapStore.reset() }
+    fun close() { io.shutdownNow(); YtmAuth.signOut(); Ytm.http = UrlHttp; YtmKeep.clear(); YtmLibraryPages.forget(); YtmHome.askAgain(); RecapStore.reset() }
 
     private fun fixture(name: String) = javaClass.classLoader!!.getResourceAsStream("ytm/$name")!!.use { it.readBytes().toString(Charsets.UTF_8) }
 }

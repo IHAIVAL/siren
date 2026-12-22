@@ -218,7 +218,7 @@ class YtmCatalog(
         return post("search", body)
     }
 
-    private fun browse(browseId: String): JSONObject = post("browse", JSONObject().put("browseId", browseId))
+    internal fun browse(browseId: String): JSONObject = post("browse", JSONObject().put("browseId", browseId))
 
     /**
      * A full search (old searchAll): the unfiltered answer (top result and its shelves) and the Songs-filtered one, so
