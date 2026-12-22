@@ -14,6 +14,7 @@ use siren_lyrics::find::more::{self, BetterLyrics, LyricsPlus, Unison};
 use siren_lyrics::find::namu::{self, Article, Find, Log, Namuwiki};
 use siren_lyrics::find::providers::{Kugou, Lrclib, NetEase, QqMusic, YtmTab};
 use siren_lyrics::find::sync::SyncPick;
+use siren_lyrics::find::tempo::{self, Tempos};
 use siren_lyrics::find::trail::{self, Step, What};
 use siren_lyrics::find::web::{self, Google, Once, WebSearch};
 use siren_lyrics::find::youtube::{self, YouTube};
@@ -224,6 +225,48 @@ impl IsrcSearch {
             why: g.why,
         }
     }
+}
+
+/// Songs' tempos, one JSON file.
+#[derive(uniffi::Object)]
+pub struct TempoFile(Tempos);
+
+#[uniffi::export]
+impl TempoFile {
+    #[uniffi::constructor]
+    pub fn open(net: Arc<LyricsNet>, path: Option<String>) -> Arc<TempoFile> {
+        Arc::new(TempoFile(Tempos::open(net.0.clone(), path.map(PathBuf::from))))
+    }
+
+    /// 0: looked for lately, there is none. None: to be looked for.
+    pub fn known(&self, song: String, now: i64) -> Option<f32> {
+        self.0.known(&song, now)
+    }
+
+    pub fn of_file(&self, song: String, head: Vec<u8>, now: i64) -> f32 {
+        self.0.of_file(&song, &head, now)
+    }
+
+    pub fn find(
+        &self,
+        song: String,
+        isrc: Option<String>,
+        artist: String,
+        title: String,
+        duration_ms: i64,
+        now: i64,
+    ) -> f32 {
+        self.0.find(&song, isrc.as_deref(), &artist, &title, duration_ms, now)
+    }
+
+    pub fn of_version(&self, artist: String, title: String, duration_ms: i64, now: i64) -> f32 {
+        self.0.of_version(&artist, &title, duration_ms, now)
+    }
+}
+
+#[uniffi::export]
+pub fn tempo_tag(head: Vec<u8>) -> f32 {
+    tempo::tag(&head)
 }
 
 #[uniffi::remote(Record)]

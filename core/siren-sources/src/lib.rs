@@ -4,7 +4,9 @@
 pub mod apple;
 pub mod clips;
 pub mod folders;
+mod md5;
 pub mod pictures;
+pub mod scrobble;
 pub mod spotify;
 pub mod suggest;
 pub mod ytm;

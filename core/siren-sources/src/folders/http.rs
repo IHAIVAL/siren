@@ -6,6 +6,7 @@
 
 use super::fs::{Asked, Failure, Kind};
 use super::tls;
+use crate::md5::md5;
 use ring::digest;
 use ring::rand::{SecureRandom, SystemRandom};
 use siren_net::server::{ServerTls, Stream, Versions, connect};
@@ -315,7 +316,7 @@ fn digest_line(a: &Challenge, user: &str, pw: &str, method: &str, target: &str, 
         if sha {
             hex(digest::digest(&digest::SHA256, s.as_bytes()).as_ref())
         } else {
-            hex(&md5(s.as_bytes()))
+            md5(&s)
         }
     };
     let (realm, nonce) = (part("realm"), part("nonce"));
@@ -499,44 +500,6 @@ fn base64(b: &[u8]) -> String {
     out
 }
 
-/// MD5, which a Digest sign-in is made of (RFC 1321). For nothing else: it protects nothing by itself.
-fn md5(b: &[u8]) -> [u8; 16] {
-    const SHIFT: [[u32; 4]; 4] = [[7, 12, 17, 22], [5, 9, 14, 20], [4, 11, 16, 23], [6, 10, 15, 21]];
-    static SINES: LazyLock<[u32; 64]> =
-        LazyLock::new(|| std::array::from_fn(|i| ((i as f64 + 1.0).sin().abs() * 4_294_967_296.0) as u32));
-    let mut whole = b.to_vec();
-    whole.push(0x80);
-    whole.resize((whole.len() + 8).next_multiple_of(64) - 8, 0);
-    whole.extend_from_slice(&(b.len() as u64 * 8).to_le_bytes());
-    let mut sum = [0x6745_2301u32, 0xefcd_ab89, 0x98ba_dcfe, 0x1032_5476];
-    for block in whole.as_chunks::<64>().0 {
-        let word = |i: usize| u32::from_le_bytes([block[4 * i], block[4 * i + 1], block[4 * i + 2], block[4 * i + 3]]);
-        let [mut a, mut b, mut c, mut d] = sum;
-        for i in 0..64 {
-            let (f, g) = match i / 16 {
-                0 => (b & c | !b & d, i),
-                1 => (d & b | !d & c, (5 * i + 1) % 16),
-                2 => (b ^ c ^ d, (3 * i + 5) % 16),
-                _ => (c ^ (b | !d), 7 * i % 16),
-            };
-            let turned = a
-                .wrapping_add(f)
-                .wrapping_add(SINES[i])
-                .wrapping_add(word(g))
-                .rotate_left(SHIFT[i / 16][i % 4]);
-            (a, d, c, b) = (d, c, b, b.wrapping_add(turned));
-        }
-        for (s, v) in sum.iter_mut().zip([a, b, c, d]) {
-            *s = s.wrapping_add(v);
-        }
-    }
-    let mut out = [0; 16];
-    for (o, s) in out.as_chunks_mut::<4>().0.iter_mut().zip(sum) {
-        o.copy_from_slice(&s.to_le_bytes());
-    }
-    out
-}
-
 /// (the versions of TLS a WebDAV server is offered)
 pub(super) const VERSIONS: Versions = Versions::Both;
 
@@ -560,10 +523,10 @@ mod tests {
 
     #[test]
     fn sums_are_the_known_ones() {
-        assert_eq!(hex(&md5(b"")), "d41d8cd98f00b204e9800998ecf8427e");
-        assert_eq!(hex(&md5(b"abc")), "900150983cd24fb0d6963f7d28e17f72");
+        assert_eq!(md5(""), "d41d8cd98f00b204e9800998ecf8427e");
+        assert_eq!(md5("abc"), "900150983cd24fb0d6963f7d28e17f72");
         let long = "12345678901234567890123456789012345678901234567890123456789012345678901234567890";
-        assert_eq!(hex(&md5(long.as_bytes())), "57edf4a22be3c955ac49da2e2107b67a");
+        assert_eq!(md5(long), "57edf4a22be3c955ac49da2e2107b67a");
         assert_eq!(
             ["", "f", "fo", "foo", "foob"].map(|s| base64(s.as_bytes())),
             ["", "Zg==", "Zm8=", "Zm9v", "Zm9vYg=="]

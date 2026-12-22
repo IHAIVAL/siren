@@ -16,6 +16,7 @@ mod play;
 mod playlists;
 mod recap;
 mod same_song;
+mod scrobble;
 mod sending;
 mod servers;
 mod share;
@@ -23,6 +24,7 @@ mod sound;
 mod spotify;
 mod spotify_answers;
 mod spotify_browse;
+mod translate;
 mod ytm;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};

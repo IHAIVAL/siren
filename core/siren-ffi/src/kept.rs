@@ -99,7 +99,7 @@ pub struct Translation {
 
 /// Machine translations made before.
 #[derive(uniffi::Object)]
-pub struct TranslationFile(Mutex<Translations>);
+pub struct TranslationFile(pub(crate) Mutex<Translations>);
 
 #[uniffi::export]
 impl TranslationFile {

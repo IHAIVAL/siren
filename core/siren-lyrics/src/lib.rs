@@ -23,6 +23,7 @@ pub mod pairs;
 pub mod rank;
 pub mod song;
 pub mod timeline;
+pub mod translate;
 pub mod ttml;
 pub mod web;
 pub mod youtube;
