@@ -30,16 +30,9 @@ jobs:
       - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" "ndk;28.2.13676358" > /dev/null
       - run: |
           keytool -genkeypair -keystore /tmp/k.jks -storetype PKCS12 -storepass probe-only -keypass probe-only -alias siren -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Siren probe" > /dev/null 2>&1
-          git worktree add -q /tmp/base 441c60a
-          for d in . /tmp/base; do printf 'storeFile=/tmp/k.jks\nstorePassword=probe-only\nkeyAlias=siren\nkeyPassword=probe-only\n' > "$d/keystore.properties"; done
+          printf 'storeFile=/tmp/k.jks\nstorePassword=probe-only\nkeyAlias=siren\nkeyPassword=probe-only\n' > keystore.properties
           mkdir -p out
-          T0=$(date +%s); ./gradlew -q :next:assembleRelease -PsirenSmokeX86=true -PsirenVersionCode=5; T1=$(date +%s)
-          cp next/build/outputs/apk/release/next-release.apk out/new.apk
           ./gradlew -q :next:assembleFast -PsirenSmokeX86=true -PsirenVersionCode=5; cp next/build/outputs/apk/fast/next-fast.apk out/fast.apk
-          ./gradlew --stop > /dev/null
-          cd /tmp/base; chmod +x gradlew; T2=$(date +%s); ./gradlew -q :next:assembleRelease -PsirenSmokeX86=true -PsirenVersionCode=5; T3=$(date +%s)
-          cp next/build/outputs/apk/release/next-release.apk "$GITHUB_WORKSPACE/out/base.apk"
-          echo "::notice::release build: new (cold caches) $((T1 - T0)) s, base (warm caches) $((T3 - T2)) s"
       - uses: actions/upload-artifact@v4
         with: { name: probe-apks, path: out, retention-days: 1 }
   probe:
