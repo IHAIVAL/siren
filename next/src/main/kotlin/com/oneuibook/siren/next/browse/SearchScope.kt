@@ -5,9 +5,9 @@ import com.oneuibook.siren.next.state.Source
 /**
  * Where a search looks (2.5.0 roadmap 2.5 / P1): every source that can answer, or one of them. It is picked with the
  * chips on the search page and kept apart from [BrowseModel.source], the account popup's choice that decides the other
- * pages; what a result plays with is its own source's, not this. YouTube Music (last, integration 12-11) is searched
- * signed out and only when its chip is picked, not in [ALL]: its songs play from YouTube's stream (user 12-12), else
- * from the phone or Spotify ([com.oneuibook.siren.next.ytm.YtmHandoff]).
+ * pages; what a result plays with is its own source's, not this. YouTube Music is searched in [ALL] only while signed
+ * in to it (S3; signed out, Korea's search answers without one song), and by its own chip either way: its songs play
+ * from YouTube's stream (user 12-12), else from the phone or Spotify ([com.oneuibook.siren.next.ytm.YtmHandoff]).
  */
 enum class SearchScope(val key: String, val source: Source?) {
     ALL("all", null), LOCAL("local", Source.LOCAL), SPOTIFY("spotify", Source.SPOTIFY),
@@ -21,7 +21,7 @@ enum class SearchScope(val key: String, val source: Source?) {
 
         /**
          * Before one is picked: the browse source's, as 2.5.0 searched. The account popup's YouTube Music stays on all
-         * (2.5.0 behaviour kept): its chip is a pick of its own, so a search never goes to YouTube Music unasked.
+         * (2.5.0 behaviour kept), which since S3 asks YouTube Music too while signed in.
          */
         fun following(browse: Source): SearchScope = when (browse) {
             Source.LOCAL -> LOCAL
@@ -33,8 +33,8 @@ enum class SearchScope(val key: String, val source: Source?) {
     }
 }
 
-/** Which sources can answer a search now: songs on this device may be read, Spotify signed in. */
-data class SearchAvail(val local: Boolean, val spotify: Boolean)
+/** Which sources can answer a search now: songs on this device may be read, Spotify and YouTube Music signed in. */
+data class SearchAvail(val local: Boolean, val spotify: Boolean, val ytm: Boolean = false)
 
 /** Why a source's search gave nothing: each source says its own, the others' results stay. */
 enum class SearchProblem { SIGN_IN, WAIT, BUDGET, FAILED }
@@ -46,13 +46,24 @@ object SearchPlan {
 
     /**
      * The sources asked, in the chips' order (the account popup's: 내 기기 음악, Spotify, YouTube Music).
-     * All: only the ones that can answer, each on its own, at the same time (never YouTube Music). One picked: that one,
-     * even when it can't answer, so the page says why (sign in, allow).
+     * All: only the ones that can answer, each on its own, at the same time. One picked: that one, even when it can't
+     * answer, so the page says why (sign in, allow).
      */
     fun sections(scope: SearchScope, avail: SearchAvail): List<Source> = when (scope) {
-        SearchScope.ALL -> listOfNotNull(Source.LOCAL.takeIf { avail.local }, Source.SPOTIFY.takeIf { avail.spotify })
+        SearchScope.ALL -> listOfNotNull(Source.LOCAL.takeIf { avail.local }, Source.SPOTIFY.takeIf { avail.spotify }, Source.YTM.takeIf { avail.ytm })
         else -> listOf(scope.source!!)
     }
+
+    /**
+     * The order [sections]' rows stand in: as they are, YouTube Music's after Spotify's whichever answers first, so a
+     * search looks the same each time. [ytmFirst]: Spotify was waited for and had not come ([PATIENCE_MS]), so YouTube
+     * Music's rows are on the page and Spotify's come after them.
+     */
+    fun order(sections: List<Source>, ytmFirst: Boolean): List<Source> =
+        if (ytmFirst && Source.YTM in sections) sections.filter { it == Source.LOCAL } + Source.YTM + sections.filter { it != Source.LOCAL && it != Source.YTM } else sections
+
+    /** So long YouTube Music's answer waits for Spotify's, once it is there. */
+    const val PATIENCE_MS = 800L
 
     /** Rows each source shows. */
     fun rows(scope: SearchScope): Int = if (scope == SearchScope.ALL) ALL_ROWS else Int.MAX_VALUE
