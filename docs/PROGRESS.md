@@ -2,6 +2,33 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## Rust 코어 RC3: 소리 엔진 (2026-12-23, 브랜치 `claude/project-thread-yn0kpx`, RC2 위)
+
+사용자 22:19 KST 12-22 "러스트 그냥 묻지말고 전부 쭉 해". `next/VERSION`은 올리지 않음. 휴대폰 확인 전이라 끝난 것은 아님(아래 목록).
+
+- 바뀐 것: 기기 파일, YouTube Music 스트림, 네트워크 폴더의 곡을 코어(`siren-audio`)가 디코딩하고 섞고, 앱은 `AudioTrack` 하나에 흘려 넣음. 코어 0.4.0.
+  끊김 없이 잇기, 크로스페이드, 페이드, 볼륨 맞추기(ReplayGain), 좌우 균형이 모두 샘플 단위로 코어 안에서 됨. 곡마다 `MediaPlayer`를 하나씩 띄우던 것이 없어짐.
+  앱 쪽 파일은 `local/SongOut.kt`(출력 하나), `local/SongVoice.kt`(곡 하나). 이퀄라이저(시스템)는 그 출력에 붙고, 출력 기기 고르기는 전과 같음.
+- `MediaPlayer`는 코어가 못 읽는 곡에만 남음(`local/LocalVoice.kt`): 길이의 절반 속도로 저장된 AAC(HE-AAC), 3채널 이상, AC-3·WMA 등 다른 형식, 192kHz 초과. 곡을 열 때 저절로 갈림.
+- 일부러 달라진 것: 원본보다 크게 하라는 볼륨 맞추기 값(+dB)이 이제 실제로 커짐(전에는 `MediaPlayer`가 원본보다 키우지 못해 무시됨). 넘치는 소리는 코어가 눌러 깨지지 않게 함.
+  이 때문에 `golden/audio/replay-gain-factor.json` 58개 중 12개를 다시 적음. 일시정지 페이드가 끝나는 때가 정확해져 `golden/play/local-queue.json`의 한 경우의 위치가 8ms 달라짐.
+- 라이브러리(계획 §12의 RC3 줄): symphonia 0.6.1(MPL-2.0), symphonia-adapter-libopus 0.3.0(MIT/Apache-2.0)과 opusic-sys 0.7.9(libopus, BSD-3-Clause), rubato 5.1.1(MIT/Apache-2.0).
+  libopus만 C라서 CMake 3.31.6으로 빌드함. NDK처럼 없으면 첫 빌드가 받음. PC용 cpal과 태그용 lofty는 PC1에서.
+- 크기(릴리스 APK, 서명 전): 32,835,823 → 34,142,071바이트, +1,306,248바이트(+4.0%). `libsiren_ffi.so`가 압축해 2.4MB. R8을 거친 dex에 바인딩 함수 493개가 모두 남은 것을 확인.
+- 만들다 찾은 버그 하나(내보내기 전에 고침): 앞 곡 뒤의 무음을 흘려보내는 동안 새 곡을 시작하면 출력이 그대로 멈춰 새 곡이 조용했음. 회귀 테스트 `SongVoiceTest.aSongStartedWhileTheOutputComesToRestPlays`.
+- 테스트: 전체 1,968개를 한 번 돌려 9개 실패(네트워크 18개 건너뜀, 화면 동작 58개는 모두 통과). 9개 모두 내 변경 쪽이고, 고친 뒤 그 둘이 든 묶음(572개, 357개)을 다시 돌려 실패 0. 고친 뒤의 전체 실행은 RC4에서 함.
+  `GoldenTest`의 위 8ms 하나, `SongVoiceTest` 8개는 테스트 환경(Robolectric이 샌드박스마다 바인딩을 다시 읽어 코어의 답이 마지막 샌드박스로만 감)이라 `core/OneCore.kt`가 한 번만 읽게 함
+  (357개짜리 묶음이 이것 없이 9개 실패, 있으면 0개). 앱에는 없는 문제. Rust 127개 통과, fmt·clippy 깨끗함. 지운 테스트 없음.
+- 남겨 둔 것: 음질 표시(`LocalQuality`)는 아직 Android의 `MediaExtractor`가 읽음. 개발자 설정의 "소리 출력 비교"(RC0)는 아래 확인이 끝나면 지움.
+  유선 무손실 전용 모드(O6)는 넣지 않았고, 출력이 `SongOut` 한 곳이라 그때 거기만 바꾸면 됨.
+
+[실기기] 확인할 것(결과 전에는 RC3 완료 아님):
+- [ ] FLAC 24bit, MP3, M4A, Opus 파일과 YouTube Music 곡이 전처럼 나고 곡 이동·탐색이 됨
+- [ ] 라이브 앨범이 곡 사이에 끊기지 않음, 크로스페이드와 일시정지 페이드
+- [ ] 재생 중 블루투스 ↔ 스피커 전환, 이퀄라이저가 들림, 화면 끄고 켜기, 화면 끄고 1시간, 통화 뒤에 이어짐
+- [ ] 배터리가 전보다 눈에 띄게 닳지 않음, 탭 S10+에서도 위와 같음
+- [ ] 설정 > 정보에 "코어 버전 (Rust)" 0.4.0
+
 ## Rust 코어 RC2: 저장 데이터 (2026-12-22, 브랜치 `claude/project-thread-yn0kpx`, RC1 `9dd036b` + 3.9.0 `48891b1` 위)
 
 사용자 22:12 KST "ㅇㅇ", 22:19 KST "러스트 그냥 묻지말고 전부 쭉 해"(RC2부터 RC7까지 단계 사이에 묻지 않고 이어서). 화면에 보이는 변화는 없어야 정상. `next/VERSION`은 올리지 않음.
