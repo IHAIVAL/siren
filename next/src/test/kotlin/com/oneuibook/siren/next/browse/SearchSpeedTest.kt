@@ -73,10 +73,10 @@ class SearchSpeedTest {
         val songs = (0 until 8).map { answer.getJSONObject("tracks").getJSONArray("items").getJSONObject(it).getString("name") }
         fun songRows() = texts().count { it in songs }
 
-        // the empty page asks Spotify nothing (R7: its genre tiles were 11 searches), and shows the genres in one row
+        // the empty page asks Spotify nothing (R7: its genre tiles were 11 searches), and shows the genres
         settle()
         assertEquals("searches an empty page sends", emptyList<String>(), f.sent.filter { "/search" in it })
-        assertTrue("the genres' row: ${texts()}", nodes().any { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_GENRES })
+        assertTrue("the genres: ${texts()}", nodes().any { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_GENRES })
         assertTrue("its first genre: ${texts()}", f.ctx.resources.getStringArray(R.array.genres)[1] in texts())
 
         // a slow typist, a pause after every letter (R3): was a search for each of the five terms from two letters on

@@ -7,12 +7,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import kotlin.math.roundToInt
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -174,7 +176,8 @@ fun SearchPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
     val sections: () -> List<Source> = { SearchPlan.sections(scope, SearchAvail(local = device?.value?.permitted == true, spotify = m.loggedIn())) }
     SearchLoads(m, s, scope, sections)
     val win = rememberWin()
-    val cols = SearchParts.cols(LocalPageW.current.takeIf { it > 0f } ?: win.w)
+    val pageW = LocalPageW.current.takeIf { it > 0f } ?: win.w
+    val cols = SearchParts.cols(pageW)
     val picking = LocalSongPick.current != null
     val ytmIn = com.oneuibook.siren.next.ytm.YtmAuth.account.collectAsState().value != null
     // (read by the list and not by the page's frame: a letter typed composes neither the frame nor the bar, R10)
@@ -196,13 +199,13 @@ fun SearchPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
         }
     }
     Box(Modifier.fillMaxSize()) {
-        PageFrame(stringResource(R.string.search), padding, state = state) {
+        PageFrame(stringResource(R.string.search), padding, state = state, titleStart = TITLE_START.dp) {
             val u = ui
             val t = taps.value
             item(key = "filters") { SearchParts.Filters(s, u) }
             when (u.view) {
                 // (no genres where Spotify isn't searched: its tiles are Spotify searches)
-                SearchUi.View.EMPTY -> browse(s, genres = SearchPlan.genres(scope), cols)
+                SearchUi.View.EMPTY -> browse(s, genres = SearchPlan.genres(scope), cols, pageW)
                 SearchUi.View.NO_SOURCE -> item(key = "none") { Caption(stringResource(R.string.search_no_source)) }
                 SearchUi.View.LIST -> with(SearchParts) { list(u, s, t, liked) }
                 SearchUi.View.RESULTS -> with(SearchParts) { results(u, s, t, m, a, liked) }
@@ -238,8 +241,8 @@ fun SquareCard(it: BrowseItem, size: androidx.compose.ui.unit.Dp, onClick: () ->
     }
 }
 
-/** Nothing typed: the recent terms as rows, each with its own ✕, then one row of genres. */
-private fun androidx.compose.foundation.lazy.LazyListScope.browse(s: SearchState, genres: Boolean, cols: Int) {
+/** Nothing typed: the recent terms as rows, each with its own ✕, then the genres. */
+private fun androidx.compose.foundation.lazy.LazyListScope.browse(s: SearchState, genres: Boolean, cols: Int, pageW: Float) {
     s.run // (the list is cleared, or one is taken off it: read again)
     // (a phone: the newest few, so the genres are on the first screen too; the older ones come up as those go)
     val hist = s.history().take(if (cols > 1) 10 else RECENTS)
@@ -261,25 +264,39 @@ private fun androidx.compose.foundation.lazy.LazyListScope.browse(s: SearchState
     }
     if (!genres) return
     item(key = "genresHead") { SectionTitle(stringResource(R.string.browse_genres)) }
-    // (search speed plan R7, user card 12-22 "한 줄로 줄임": one row, colours only. The grid's covers were a Spotify search
-    // each, 11 on an empty page, ahead of the user's own search in the line)
-    item(key = "genres") {
+    // (search speed plan R7: colours only, the covers were a Spotify search each, 11 on an empty page. User 12-22 "여기 왜
+    // 한줄이지": rows that fill the page, not the one sideways row they were in 3.8.1)
+    val tiles = Genres.cols(pageW)
+    items((1 until SearchState.QUERIES.size).chunked(tiles), key = { "genres:" + it[0] }) { row ->
         val names = LocalContext.current.resources.getStringArray(R.array.genres)
-        LazyRow(Modifier.testTag(TAG_GENRES), contentPadding = PaddingValues(horizontal = PAGE_MARGIN.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items((1 until names.size).toList()) { i -> GenreTile(names[i], i) { s.submit(SearchState.QUERIES[i]) } }
+        Row(Modifier.testTag(TAG_GENRES).padding(start = PAGE_MARGIN.dp, end = PAGE_MARGIN.dp, bottom = Genres.GAP.dp), horizontalArrangement = Arrangement.spacedBy(Genres.GAP.dp)) {
+            for (i in row) GenreTile(names[i], i, Modifier.weight(1f)) { s.submit(SearchState.QUERIES[i]) }
+            repeat(tiles - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }
+
+/** The genres' grid: two beside each other on a phone, on a wider page as many as stay about that wide. */
+internal object Genres {
+    const val GAP = 10
+    /** A tile's width with two on a phone. */
+    private const val TILE = 180f
+
+    fun cols(pageW: Float): Int = maxOf(2, ((pageW - PAGE_MARGIN * 2 + GAP) / (TILE + GAP)).roundToInt())
+}
+
+/** The big title's letters stand about 1.3dp further in from its start than a section heading's do from its own (22dp). */
+private const val TITLE_START = 20.7f
 
 const val TAG_GENRES = "search_genres"
 private const val RECENTS = 6
 
 /** A genre's colours and its name at the bottom left. */
 @Composable
-private fun GenreTile(label: String, i: Int, onClick: () -> Unit) {
+private fun GenreTile(label: String, i: Int, modifier: Modifier, onClick: () -> Unit) {
     val (c1, c2) = SearchState.GENRE_COLORS[i % SearchState.GENRE_COLORS.size]
     val shape = RoundedCornerShape(12.dp)
-    Box(Modifier.size(132.dp, 76.dp).pressable(Press.BUTTON, onClick).background(Brush.linearGradient(listOf(Color(c1), Color(c2))), shape).clip(shape)) {
+    Box(modifier.height(84.dp).pressable(Press.BUTTON, onClick).background(Brush.linearGradient(listOf(Color(c1), Color(c2))), shape).clip(shape)) {
         BasicText(label, Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = 10.dp, bottom = 12.dp),
             style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White, shadow = Shadow(Color(0x40000000), Offset(0f, 3f), 12f)),
             maxLines = 1, overflow = TextOverflow.Ellipsis)

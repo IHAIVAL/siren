@@ -179,6 +179,7 @@ class SearchShotTest {
         fun suggest() { m.search.answers.terms = listOf("Vau", "Vaundy", "Vaundy 踊り子", "Vaundy 怪獣の花唄") }
 
         snap("empty")
+        checkGenres(act, w, ::draw)
         m.search.type("Vau"); keys = true; Frames.run(1000); Frames.work(20); suggest(); snap("typing")
         checkList(act, w)
         sent("Vaundy", "results")
@@ -212,6 +213,25 @@ class SearchShotTest {
     private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
     private fun nodes(act: ComponentActivity) = all(root(act.window.decorView)!!.also { it.measureAndLayoutForTest() }.semanticsOwner.unmergedRootSemanticsNode)
     private fun List<SemanticsNode>.at(t: String) = firstOrNull { it.config.getOrNull(SemanticsProperties.Text)?.any { x -> x.text == t } == true }?.boundsInRoot ?: error("no \"$t\" on the page")
+
+    /** Nothing typed: two genres beside each other on a phone, more where it is wide, in rows down the page (user 12-22 "여기 왜 한줄이지"). */
+    private fun checkGenres(act: ComponentActivity, w: Float, draw: () -> Bitmap) {
+        val n = nodes(act)
+        val rows = listOf("K-POP", "팝", "힙합", "R&B", "J-POP").map { n.at(it) }.groupBy { it.bottom.toInt() / 40 }.values.map { it.size }
+        val cols = Genres.cols(w)
+        assertEquals("the first row", minOf(5, cols), rows[0])
+        assertTrue("and more rows under it", n.count { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_GENRES } >= 2)
+        // the headings' letters start at one edge (the same screenshot: about 26, 19 and 23dp)
+        val b = draw()
+        val ink = listOf("검색", "최근 검색어", "장르 둘러보기").map { t ->
+            val r = n.at(t)
+            val ground = b.getPixel(2, r.center.y.toInt())
+            fun far(p: Int) = listOf(16, 8, 0).any { kotlin.math.abs((p shr it and 255) - (ground shr it and 255)) > 90 }
+            (r.left.toInt() until r.right.toInt()).first { x -> (r.top.toInt() until r.bottom.toInt()).any { y -> far(b.getPixel(x, y)) } } / act.resources.displayMetrics.density
+        }
+        println("search headings' left edges: $ink")
+        assertTrue("the headings line up: $ink", ink.max() - ink.min() <= 1f)
+    }
 
     /** While typing: the terms, the top result, the songs, one under another; beside each other on a wide page. No card, no shelf. */
     private fun checkList(act: ComponentActivity, w: Float) {
