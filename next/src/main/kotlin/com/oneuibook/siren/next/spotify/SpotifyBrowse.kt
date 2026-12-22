@@ -282,6 +282,9 @@ class SpotifyBrowse(
         try { return get(path) } finally { sentUntil.remove(c) }
     }
 
+    /** [path] asked now is the web player's to answer, not the developer API's (search speed plan R3). */
+    fun webNow(path: String): Boolean = web?.let { it.handles(path) && it.usable() && webFirst(path) && it.ready(path) } == true
+
     /** Searches sent with Enter → until when each waits for the web player's page. */
     private val sentUntil = ConcurrentHashMap<String, Long>()
     /** How a wait passes (tests: their clock). */

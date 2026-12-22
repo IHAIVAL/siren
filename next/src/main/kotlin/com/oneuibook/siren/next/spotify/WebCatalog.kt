@@ -31,6 +31,9 @@ interface WebCatalog {
      */
     fun waits(path: String): Boolean = false
 
+    /** The page is up and knows the queries [path] needs: asked now, it answers without a wait. */
+    fun ready(path: String): Boolean = usable()
+
     /** The id of Spotify's radio playlist for a song or artist uri, or null. */
     fun radio(seedUri: String): String?
 

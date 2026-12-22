@@ -55,4 +55,15 @@ class SearchPeekTest {
         t = 1001
         assertNull("too old", memo.get("b"))
     }
+
+    /** Search speed plan R3: the answers kept for the letters before, the longest first, and what of them still fits. */
+    @Test fun aLongerTermIsLookedForInWhatIsKept() {
+        assertEquals("one Latin letter was never asked", listOf("Vaun", "Vau", "Va"), SearchPeek.shorter("Vaund"))
+        assertEquals(listOf("love", "lov", "lo"), SearchPeek.shorter("love d"))
+        assertEquals("one syllable is", listOf("怪獣", "怪"), SearchPeek.shorter("怪獣の"))
+        assertEquals(emptyList<String>(), SearchPeek.shorter("V"))
+        assertEquals(true, SearchPeek.fits("vaun", "怪獣の花唄", "Vaundy"))
+        assertEquals("spaces don't tell terms apart", true, SearchPeek.fits("lovedi", "LOVE DIVE", "IVE"))
+        assertEquals("one name holds it whole", false, SearchPeek.fits("dive ive", "LOVE DIVE", "IVE"))
+    }
 }

@@ -79,6 +79,12 @@ class SearchSpeedTest {
         assertTrue("the genres' row: ${texts()}", nodes().any { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_GENRES })
         assertTrue("its first genre: ${texts()}", f.ctx.resources.getStringArray(R.array.genres)[1] in texts())
 
+        // a slow typist, a pause after every letter (R3): was a search for each of the five terms from two letters on
+        // (a LaunchedEffect's delay runs on the real clock here: the pauses are real)
+        for (q in terms.take(6)) { m.search.type(q); repeat(14) { Thread.sleep(50); step(50) }; if (q.length > 2) assertTrue("rows for \"$q\": ${texts()}", songRows() > 0) }
+        assertTrue("searches while \"Vaundy\" was typed: ${searches()}", searches().size in 1..4)
+        assertEquals("the letters whose rows were kept were not asked", listOf("Va"), searches().map { it.substringAfter("q=") })
+
         // a search sent, then one more letter typed over its results (R1): they stay, faint, until the new letters'
         // preview is there; the page is never without song rows, not even for a frame
         m.search.type("Vaundy")

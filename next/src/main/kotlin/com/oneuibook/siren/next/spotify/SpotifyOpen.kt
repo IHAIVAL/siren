@@ -151,6 +151,9 @@ object SpotifyOpen : WebCatalog {
         return get(path, true)
     }
 
+    override fun ready(path: String): Boolean = handles(path) && usable() && ready && web != null &&
+        SpotifyOpenMap.plan(path)?.queries?.all { hashFor(it.op) != null } == true
+
     @Volatile private var warmedAt = 0L
 
     override fun waits(path: String): Boolean {

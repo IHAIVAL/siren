@@ -154,11 +154,9 @@ internal fun PeekLoads(m: BrowseModel, s: SearchState, peeks: SearchPeeks, secti
             Source.LOCAL -> LocalLoad(m, q, peeks.local)
             // (the search Enter sends, [SearchState.PATH], so its kept answer serves that search too; not while Spotify
             // asks to wait)
-            Source.SPOTIFY -> PeekLoad(q, m.loggedIn(), peeks.spotify) { t, _ ->
-                if (m.spotify.browseWaitMs() > 0) return@PeekLoad null
-                val o = m.spotify.get(SearchState.PATH + SpotifyBrowse.enc(t))
-                fun sub(k: String) = Items.of(o.optJSONObject(k)?.optJSONArray("items"))
-                SpotifyPeek(sub("tracks"), sub("albums"), sub("artists"))
+            Source.SPOTIFY -> PeekLoad(q, m.loggedIn(), peeks.spotify, narrowed = { t -> narrowed(m.spotify, t) },
+                wait = { t -> if (m.spotify.webNow(SearchState.PATH + SpotifyBrowse.enc(t))) SearchPeek.WAIT_MS else SearchPeek.WAIT_DEVELOPER_MS }) { t, _ ->
+                if (m.spotify.browseWaitMs() > 0) null else SpotifyPeek.of(m.spotify.get(SearchState.PATH + SpotifyBrowse.enc(t)))
             }
             // (signed out, the chip's own search; kept in [SearchPeek.ytm])
             Source.YTM -> {
@@ -170,16 +168,28 @@ internal fun PeekLoads(m: BrowseModel, s: SearchState, peeks: SearchPeeks, secti
 }
 
 /**
- * A source's answer for the typed term: asked [SearchPeek.WAIT_MS] after the last key, once [SearchPeek.asks] and
+ * Search speed plan R3: what a kept answer for fewer of [q]'s letters has for all of them, when that is
+ * [SearchPeek.ENOUGH] rows; null: too little is kept, or [q]'s own answer is. From memory only.
+ */
+private fun narrowed(spotify: SpotifyBrowse, q: String): SpotifyPeek? {
+    fun kept(t: String) = runCatching { spotify.fromMemory { spotify.get(SearchState.PATH + SpotifyBrowse.enc(t)) } }.getOrNull()
+    if (kept(q) != null) return null
+    return SearchPeek.shorter(q).firstNotNullOfOrNull { t -> kept(t)?.let(SpotifyPeek::of)?.fitting(q)?.takeIf { it.size >= SearchPeek.ENOUGH } }
+}
+
+/**
+ * A source's answer for the typed term: what [narrowed] has at once, else asked [wait] ([SearchPeek.WAIT_MS]) after the last key, once [SearchPeek.asks] and
  * [ready]; a newer term cancels the wait (and drops a late answer). The last answer stays until the next comes; a failed
  * one shows nothing (the search sent with Enter says why). [load] runs off the main thread; what
  * it hands to `first` is shown until its whole answer is there.
  */
 @Composable
-private fun <T> PeekLoad(q: String, ready: Boolean, to: MutableState<Peeked<T>?>, load: (String, first: (T) -> Unit) -> T?) {
+private fun <T> PeekLoad(q: String, ready: Boolean, to: MutableState<Peeked<T>?>, narrowed: (String) -> T? = { null },
+                         wait: (String) -> Long = { SearchPeek.WAIT_MS }, load: (String, first: (T) -> Unit) -> T?) {
     LaunchedEffect(to, q, ready) {
         if (!ready || !SearchPeek.asks(q)) { if (!ready || to.value != null) to.value = Peeked(q, null); return@LaunchedEffect }
-        delay(SearchPeek.WAIT_MS)
+        withContext(Dispatchers.IO) { narrowed(q) }?.let { to.value = Peeked(q, it); return@LaunchedEffect }
+        delay(wait(q))
         to.value = Peeked(q, try { withContext(Dispatchers.IO) { load(q) { if (isActive) to.value = Peeked(q, it) } } } catch (e: CancellationException) { throw e } catch (e: Exception) { null })
     }
 }
@@ -205,7 +215,22 @@ private fun PeekLocal(m: BrowseModel, a: BrowseActions, s: SearchState, found: L
     }
 }
 
-internal class SpotifyPeek(val tracks: List<BrowseItem>, val albums: List<BrowseItem>, val artists: List<BrowseItem>)
+internal class SpotifyPeek(val tracks: List<BrowseItem>, val albums: List<BrowseItem>, val artists: List<BrowseItem>) {
+    val size get() = tracks.size + albums.size + artists.size
+
+    /** The rows [q] is in, by title or artist. */
+    fun fitting(q: String): SpotifyPeek {
+        fun List<BrowseItem>.fit() = filter { SearchPeek.fits(q, it.title, it.subtitle) }
+        return SpotifyPeek(tracks.fit(), albums.fit(), artists.filter { SearchPeek.fits(q, it.title) })
+    }
+
+    companion object {
+        fun of(o: org.json.JSONObject): SpotifyPeek {
+            fun sub(k: String) = Items.of(o.optJSONObject(k)?.optJSONArray("items"))
+            return SpotifyPeek(sub("tracks"), sub("albums"), sub("artists"))
+        }
+    }
+}
 
 /** Spotify's songs, album and artist of the preview. */
 @Composable
