@@ -187,4 +187,27 @@ class NetSettingsPageTest {
         app.net.reach.lost("0a1b2c41"); settle(); assertEquals(true, away)
         app.net.reach.forget("0a1b2c41"); settle(); assertEquals(false, away)
     }
+
+    /** Android 17 keeps the home network behind a permission: asked for with the first check, and offered on the list while it is off. */
+    @Config(sdk = [35])
+    @Test fun android17sPermissionIsAskedForWithTheFirstCheck() {
+        org.robolectric.util.ReflectionHelpers.setStaticField(android.os.Build.VERSION::class.java, "SDK_INT", 37)
+        try {
+            assertTrue(!app.net.permitted())
+            val r = rig { EDIT + NEW }
+            r.settle()
+            r.nodes().first { it.config.getOrNull(SemanticsActions.SetText) != null }.config[SemanticsActions.SetText].action!!.invoke(AnnotatedString("\\\\PC\\Music"))
+            r.settle()
+            r.tap(r.act.getString(R.string.net_check))
+            assertEquals(listOf(com.oneuibook.siren.next.net.NetMusic.PERMISSION),
+                org.robolectric.Shadows.shadowOf(r.act).lastRequestedPermission?.requestedPermissions?.toList())
+            app.net.sources.save(NetServer("0a1b2c42", NetServer.SMB, "NAS", "nas", 445, "Music", listOf("")), "pw")
+            val l = rig { "net" }
+            l.settle()
+            assertTrue(l.texts().toString(), l.act.getString(R.string.link_permission) in l.texts())
+        } finally {
+            app.net.sources.remove("0a1b2c42")
+            org.robolectric.util.ReflectionHelpers.setStaticField(android.os.Build.VERSION::class.java, "SDK_INT", 35)
+        }
+    }
 }

@@ -203,6 +203,10 @@ class NetMusic(
         return indexes[id]?.byKey?.get(key)?.let { cache.has(net, it) } ?: false
     }
 
+    /** Android 17 (targetSdk 37): a server on the home network is behind the permission Siren 링크 uses too. */
+    fun permitted(): Boolean = android.os.Build.VERSION.SDK_INT < 37 ||
+        app.checkSelfPermission(PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
     /** Asks the servers again whether they are there (a page of their songs is shown, a dimmed song was tapped). */
     fun check(again: Boolean = false) = reach.check(sources.list(), again) { cache.again() }
 
@@ -280,6 +284,7 @@ class NetMusic(
     }
 
     companion object {
+        const val PERMISSION = com.oneuibook.siren.next.link.Link.PERMISSION
         const val DAY_MS = 24L * 3600 * 1000
 
         fun openFs(s: NetServer, password: String?): NetFs = when (s.kind) {

@@ -1,5 +1,7 @@
 package com.oneuibook.siren.next.settings
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -52,6 +54,12 @@ internal fun NetSettings(m: BrowseModel) {
     val net = netMusic() ?: return
     val status by net.status.collectAsState()
     val servers = remember(status) { net.sources.list() }
+    // (Android 17: taken back, or a phone whose servers came with a backup)
+    var allowed by remember { mutableStateOf(net.permitted()) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> allowed = ok; if (ok) servers.forEach { net.scan(it.id) } }
+    if (servers.isNotEmpty() && !allowed) Group(null) {
+        GroupRow(stringResource(R.string.link_permission), BIcon.KEY, stringResource(R.string.net_permission_note), { ask.launch(NetMusic.PERMISSION) })
+    }
     if (servers.isNotEmpty()) Group(null) {
         servers.forEachIndexed { i, s ->
             if (i > 0) GroupSeparator()
@@ -113,6 +121,11 @@ internal fun NetServerPage(m: BrowseModel, id: String) {
     var removing by remember { mutableStateOf(false) }
     val status by net.status.collectAsState()
 
+    // (Android 17: asked for with the first check or save, which goes on once it is answered)
+    var then by remember { mutableStateOf<() -> Unit>({}) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { then() }
+    fun allowed(f: () -> Unit) { if (net.permitted()) f() else { then = f; ask.launch(NetMusic.PERMISSION) } }
+
     fun draft(): NetServer? {
         val p = NetServer.parseSmb(address) ?: return null
         val u = user.trim()
@@ -144,12 +157,14 @@ internal fun NetServerPage(m: BrowseModel, id: String) {
                 else -> null
             }, onClick = onClick@{
                 val s = draft() ?: run { checked = NetError.OTHER; return@onClick }
-                checking = true
-                io.execute {
-                    val r = net.check(s.copy(folders = listOf(NetServer.parseSmb(address)?.folder ?: "")), password())
-                    main.post {
-                        checking = false; checked = r ?: ""
-                        if (r == null) list(s, NetServer.parseSmb(address)?.folder ?: "")
+                allowed {
+                    checking = true
+                    io.execute {
+                        val r = net.check(s.copy(folders = listOf(NetServer.parseSmb(address)?.folder ?: "")), password())
+                        main.post {
+                            checking = false; checked = r ?: ""
+                            if (r == null) list(s, NetServer.parseSmb(address)?.folder ?: "")
+                        }
                     }
                 }
             })
@@ -184,8 +199,10 @@ internal fun NetServerPage(m: BrowseModel, id: String) {
         GroupRow(stringResource(R.string.save), BIcon.DOWNLOAD, onClick = onClick@{
             val s = draft() ?: run { checked = NetError.OTHER; return@onClick }
             val p = if (pw.isNotEmpty()) pw else if (old == null) "" else null
-            if (!net.save(s, p)) android.widget.Toast.makeText(ctx, R.string.action_failed, android.widget.Toast.LENGTH_SHORT).show()
-            else m.back()
+            allowed {
+                if (!net.save(s, p)) android.widget.Toast.makeText(ctx, R.string.action_failed, android.widget.Toast.LENGTH_SHORT).show()
+                else m.back()
+            }
         })
         if (old != null) {
             GroupRow(stringResource(R.string.net_rescan), BIcon.REPEAT, statusText(status[old.id]), { net.scan(old.id) })

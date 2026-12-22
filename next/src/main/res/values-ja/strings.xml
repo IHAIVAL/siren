@@ -177,4 +177,5 @@
     <string name="net_cache_size">サイズ</string>
     <string name="net_cache_clear">キャッシュを空にする</string>
     <string name="net_cache_note">再生中の曲と次の曲をこの端末に保存します。Wi-Fiが切れても続けて再生でき、次に聴くときはサーバーがなくても再生できます。長く聴いていない曲から削除されます。</string>
+    <string name="net_permission_note">同じWi-Fiのミュージックサーバーに接続するために必要です</string>
 </resources>

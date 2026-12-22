@@ -177,4 +177,5 @@
     <string name="net_cache_size">Size</string>
     <string name="net_cache_clear">Empty the cache</string>
     <string name="net_cache_note">The song that is playing and the next one are kept on this phone, so they play on when Wi-Fi drops and need no server the next time. The songs not heard for longest are removed first.</string>
+    <string name="net_permission_note">Needed to reach the music servers on your Wi-Fi</string>
 </resources>
