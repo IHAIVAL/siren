@@ -9,7 +9,7 @@ plugins {
 }
 
 // The PC app's own version (docs/RUST_PC_PLAN.md question 7 is open); the same as VERSION in Main.kt.
-version = "0.3.0"
+version = "0.4.0"
 
 // Compose without Material, as on the phone (CLAUDE.md)
 configurations.configureEach {
@@ -21,6 +21,12 @@ dependencies {
     implementation(compose.desktop.currentOs)
     // the bindings UniFFI writes call the libraries through JNA (the phone's version)
     implementation("net.java.dev.jna:jna:5.19.1")
+    // YouTube Music, the phone's way and versions (../next/build.gradle.kts): user card 12-23 04:31 KST "InnerTubeX와 Ktor 넣기".
+    // InnerTubeX is GPL-3.0, so the PC app that carries it is a GPL-3.0 work.
+    implementation("com.github.MetrolistGroup.innertubex:innertubex-desktop:v0.7.0")
+    implementation("io.ktor:ktor-client-android:3.5.2")
+    implementation("io.ktor:ktor-client-content-negotiation:3.5.2")
+    implementation("io.ktor:ktor-serialization-kotlinx-json:3.5.2")
     testImplementation("junit:junit:4.13.2")
 }
 
@@ -37,11 +43,18 @@ val phoneParts = tasks.register<Sync>("phoneParts") {
     from("../next/src/main/kotlin") {
         val next = "com/oneuibook/siren/next"
         include("$next/browse/ContextQueue.kt", "$next/playback/SleepTimer.kt", "$next/playback/SongStages.kt",
-            "$next/playback/TrackBpm.kt", "$next/spotify/PlayReasons.kt", "$next/settings/Controls.kt")
+            "$next/playback/TrackBpm.kt", "$next/spotify/PlayReasons.kt", "$next/settings/Controls.kt",
+            "$next/ytm/YtmStream.kt", "$next/ytm/YtmRange.kt", "$next/ytm/YtmItx.kt", "$next/ytm/YtmBotGuard.kt",
+            "$next/ytm/YtmRadio.kt", "$next/ytm/YtmLyrics.kt")
     }
     into(layout.buildDirectory.dir("phone-parts"))
 }
-kotlin.sourceSets.main { kotlin.srcDir(phoneParts) }
+kotlin.sourceSets.main {
+    kotlin.srcDir(phoneParts)
+    // (ui/'s own build has no sound of YouTube Music and says so in a file of this name; here is the phone's)
+    val silent = file("../ui/src/desktopMain/kotlin/com/oneuibook/siren/next/ytm/YtmStream.kt")
+    kotlin.exclude { it.file == silent }
+}
 
 // ---------------------------------------------------------------- the Rust side: ../core (as it is) and native/
 
@@ -92,7 +105,11 @@ val appLibraries = tasks.register<Sync>("appLibraries") {
 sourceSets.main { rust.forEach { kotlin.srcDir(it.flatMap(RustLibrary::bindings)) } }
 
 tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(appLibraries) }
+// (Java's own https drops an "Origin" it is given, Android's sends it: YouTube Music's lists are asked with one)
+val SENDS_ORIGIN = "-Dsun.net.http.allowRestrictedHeaders=true"
+
 tasks.test {
+    jvmArgs(SENDS_ORIGIN)
     testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
     dependsOn(appLibraries)
     systemProperty("compose.application.resources.dir", layout.buildDirectory.dir("app-resources/common").get().asFile.path)
@@ -101,6 +118,7 @@ tasks.test {
 compose.desktop {
     application {
         mainClass = "com.oneuibook.siren.next.desktop.MainKt"
+        jvmArgs += SENDS_ORIGIN
         nativeDistributions {
             targetFormats(TargetFormat.Msi)
             packageName = "SirenPc"

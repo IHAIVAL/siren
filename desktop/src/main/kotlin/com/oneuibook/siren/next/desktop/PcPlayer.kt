@@ -2,20 +2,28 @@ package com.oneuibook.siren.next.desktop
 
 import com.oneuibook.siren.next.core.ffi.SoundEvents
 import com.oneuibook.siren.next.core.ffi.SoundVoice
-import com.oneuibook.siren.next.desktop.ffi.MusicSong
+import com.oneuibook.siren.next.core.ffi.SoundSource
+import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.state.RepeatMode
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
- * Plays a list of song files on this PC, one after the other without a gap. A stand-in: stage RC4 brings the phone's own
- * queue and player rules into the core, and this goes. All it does happens on a thread of its own.
+ * Plays a list of songs on this PC, one after the other without a gap: files, and streams of YouTube Music. [sound]: where a
+ * song's sound is; null: gone. A stand-in: stage RC4 brings the phone's own queue and player rules into the core, and this
+ * goes. All it does happens on a thread of its own.
  */
-class PcPlayer(private val out: SongOut) : AutoCloseable {
+class PcPlayer(private val out: SongOut, private val sound: (LocalSong) -> Sound?) : AutoCloseable {
+    sealed interface Sound {
+        class Path(val file: String) : Sound
+        /** [close]: nothing asks for its bytes any more. */
+        class Bytes(val source: SoundSource, val close: () -> Unit) : Sound
+    }
+
     /** [queue]: in the order it plays; [plain]: as it was given. */
-    data class Now(val queue: List<MusicSong> = emptyList(), val index: Int = 0, val playing: Boolean = false, val error: String? = null,
-                   val plain: List<MusicSong> = queue, val shuffle: Boolean = false, val repeat: RepeatMode = RepeatMode.OFF) {
-        val song: MusicSong? get() = queue.getOrNull(index)
+    data class Now(val queue: List<LocalSong> = emptyList(), val index: Int = 0, val playing: Boolean = false, val error: String? = null,
+                   val plain: List<LocalSong> = queue, val shuffle: Boolean = false, val repeat: RepeatMode = RepeatMode.OFF) {
+        val song: LocalSong? get() = queue.getOrNull(index)
 
         /** The place after this one; [asked]: by the user, who leaves a song that repeats. */
         fun after(asked: Boolean): Int? = when {
@@ -44,7 +52,14 @@ class PcPlayer(private val out: SongOut) : AutoCloseable {
     /** Told when a song ended and [held] let nothing follow. */
     var stopped: () -> Unit = {}
 
-    private class Song(var index: Int) { var voice: SoundVoice? = null; var ready = false; var seek = 0L }
+    private class Song(var index: Int, val from: Long) {
+        var voice: SoundVoice? = null
+        var close: () -> Unit = {}
+        var ready = false
+        var seek = from
+        /** A stream that broke was opened once more where it was. */
+        var again = false
+    }
 
     private val own = Executors.newSingleThreadExecutor { Thread(it, "siren-player").apply { isDaemon = true } }
     // ---- all of these on [own]'s thread, but read from others
@@ -55,7 +70,7 @@ class PcPlayer(private val out: SongOut) : AutoCloseable {
 
     init { out.broken += { run { change { it.copy(playing = false, error = NO_OUTPUT) } } } }
 
-    fun play(list: List<MusicSong>, index: Int, shuffle: Boolean = shuffleAsked) {
+    fun play(list: List<LocalSong>, index: Int, shuffle: Boolean = shuffleAsked) {
         if (index !in list.indices) return
         shuffleAsked = shuffle
         run {
@@ -64,6 +79,24 @@ class PcPlayer(private val out: SongOut) : AutoCloseable {
             start(if (shuffle) shuffled(n) else n)
         }
     }
+
+    /** [songs] at the queue's end. */
+    fun add(songs: List<LocalSong>) = run {
+        change { it.copy(queue = it.queue + songs, plain = it.plain + songs) }
+        if (next == null) follow()
+    }
+
+    /** [song] right after the one playing. */
+    fun insert(song: LocalSong) = run {
+        change { n ->
+            val at = n.plain.indexOf(n.song) + 1
+            n.copy(queue = n.queue.take(n.index + 1) + song + n.queue.drop(n.index + 1), plain = n.plain.take(at) + song + n.plain.drop(at))
+        }
+        follow()
+    }
+
+    /** The song playing plays on, and what came after it goes. */
+    fun only() = run { change { n -> listOfNotNull(n.song).let { n.copy(queue = it, plain = it, index = 0) } }; follow() }
 
     /** To the [index]-th of the queue as it plays. */
     fun jump(index: Int) = run { if (index in now.queue.indices) start(now.copy(index = index, playing = true)) }
@@ -140,27 +173,32 @@ class PcPlayer(private val out: SongOut) : AutoCloseable {
         c.index = now.index
         c.voice?.follow(null)
         letGo(next)
-        next = following()?.let(::open)
+        next = following()?.let { open(it) }
     }
 
-    private fun start(to: Now) {
+    private fun start(to: Now, at: Long = 0) {
         letGo(next)
         next = null
         letGo(current)
         change { to.copy(error = null) }
         started()
-        current = open(to.index)
+        current = open(to.index, at)
     }
 
-    private fun open(index: Int): Song {
-        val s = Song(index)
-        s.voice = out.engine.openPath(now.queue[index].file, 0u, object : SoundEvents {
+    private fun open(index: Int, at: Long = 0): Song {
+        val s = Song(index, at)
+        val events = object : SoundEvents {
             fun told(what: () -> Unit) = run { if (s === current || s === next) what() }
             override fun ready() = told { ready(s) }
             override fun ended() = told { ended(s) }
             override fun failed(why: String) = told { failed(s, why) }
             override fun unsupported(why: String) = told { failed(s, why) }
-        })
+        }
+        when (val from = sound(now.queue[index])) {
+            null -> run { if (s === current || s === next) failed(s, "gone") }
+            is Sound.Path -> s.voice = out.engine.openPath(from.file, at.toULong(), events)
+            is Sound.Bytes -> { s.close = from.close; s.voice = out.engine.openSource(from.source, at.toULong(), events) }
+        }
         return s
     }
 
@@ -170,9 +208,9 @@ class PcPlayer(private val out: SongOut) : AutoCloseable {
         val c = current ?: return
         if (s === c) {
             failures = 0
-            if (s.seek > 0) s.voice?.seek(s.seek.toULong())
+            if (s.seek != s.from) s.voice?.seek(s.seek.toULong())
             if (now.playing) s.voice?.let(out::play)
-            next = following()?.let(::open)
+            next = following()?.let { open(it) }
             changed()
         } else c.voice?.follow(s.voice)
     }
@@ -199,16 +237,35 @@ class PcPlayer(private val out: SongOut) : AutoCloseable {
 
     private fun failed(s: Song, why: String) {
         if (s === next) { letGo(s); next = null; return }
+        if ((s.ready || s.again) && now.song?.streamed == true) return broke(s)
         // (a list of files that all fail is not run through)
         val after = now.after(asked = true)
         if (++failures < GIVE_UP && after != null && after != s.index) start(now.copy(index = after))
         else change { it.copy(playing = false, error = why) }
     }
 
+    /** A stream stopped coming in the middle of its song: asked for once more from there, then held there. */
+    private fun broke(s: Song) {
+        val at = positionMs()
+        letGo(next)
+        next = null
+        letGo(s)
+        if (s.again || !now.playing) {
+            s.ready = false
+            s.seek = at
+            change { it.copy(playing = false, error = HELD) }
+        } else current = open(s.index, at).also { it.again = true }
+    }
+
     private fun resume() {
         val c = current
         if (now.song == null) return
-        if (c?.voice == null || now.error != null) return start(now.copy(playing = true))
+        if (c?.voice == null || now.error != null) {
+            val held = now.error == HELD
+            start(now.copy(playing = true), if (held) c?.seek ?: 0 else 0)
+            current?.again = held
+            return
+        }
         change { it.copy(playing = true) }
         started()
         if (c.ready) c.voice?.let(out::play)
@@ -230,6 +287,7 @@ class PcPlayer(private val out: SongOut) : AutoCloseable {
     private fun letGo(s: Song?) {
         val v = s?.voice ?: return
         s.voice = null
+        s.close()
         v.release()
         out.moved(v)
         v.close()
@@ -237,6 +295,8 @@ class PcPlayer(private val out: SongOut) : AutoCloseable {
 
     companion object {
         const val NO_OUTPUT = "no output"
+        /** The song's stream broke; it stands where it was and goes on from there when asked. */
+        const val HELD = "stream held"
         private const val RESTART_MS = 3000
         private const val GIVE_UP = 5
     }

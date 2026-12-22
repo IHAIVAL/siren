@@ -3,7 +3,7 @@
 <resources>
     <string name="pc_this">This PC</string>
     <string name="pc_default_output">Windows\' own output</string>
-    <string name="pc_output_note">Your own music plays there. Spotify plays where Windows does.</string>
+    <string name="pc_output_note">Your own music and YouTube Music play there. Spotify plays where Windows does.</string>
     <string name="pc_not_yet">Not in the PC version yet</string>
     <string name="pc_update_note">PC test version %1$s. New ones are handed out by hand for now.</string>
     <string name="pc_no_output">There is nothing to play sound on.</string>
@@ -41,4 +41,8 @@
     <!-- in place of the phone's -->
     <string name="local_empty">No songs here yet. Add the folder your music is in.</string>
     <string name="net_add_folder">Add a music folder</string>
+    <string name="pc_ytm_sign_in_title">YouTube Music sign-in</string>
+    <string name="pc_ytm_sign_in_failed">Could not sign in to YouTube Music: %1$s</string>
+    <!-- the phone's text under the same name, said of a PC -->
+    <string name="ytm_account_note">Siren keeps only YouTube\'s sign-in cookie, encrypted on this PC for your Windows account. Songs play in Siren\'s own player. Signing out leaves Spotify signed in.</string>
 </resources>

@@ -68,7 +68,7 @@ jobs:
           Copy-Item -Recurse desktop/build/hand-over/Siren $to/Siren
           Get-AuthenticodeSignature $to/Siren/runtime/bin/javaw.exe | Format-List Status, SignerCertificate
           Start-Process -WorkingDirectory C:\ "$to\Siren\Siren.cmd" -ArgumentList '--check', "$PWD\out"
-          foreach ($i in 1..60) { Start-Sleep 5; if (!(Get-Process javaw -ErrorAction SilentlyContinue)) { break } }
+          foreach ($i in 1..84) { Start-Sleep 5; if (!(Get-Process javaw -ErrorAction SilentlyContinue)) { break } }
           if (!(Test-Path out/report.txt)) { Write-Host '::error::the app did not report'; exit 1 }
       - name: What it said
         run: |
@@ -82,7 +82,7 @@ jobs:
       - name: Zip and hand over
         run: |
           SHA=$(git rev-parse --short HEAD)
-          FILE="siren-pc-0.3.0-$SHA.zip"
+          FILE="siren-pc-0.4.0-$SHA.zip"
           (cd desktop/build/hand-over && 7z a -tzip -mx=9 "$RUNNER_TEMP/$FILE" Siren > /dev/null)
           ls -l "$RUNNER_TEMP/$FILE"
           git clone -q --depth=1 --filter=blob:none --no-checkout --branch u1-shots "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$RUNNER_TEMP/shots"

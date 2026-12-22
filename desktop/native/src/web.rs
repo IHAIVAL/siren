@@ -1,7 +1,9 @@
-//! Spotify's official Web Playback SDK in a hidden WebView2, as the phone plays it in a hidden WebView. Two pages at most:
-//! the player (hidden, Siren's own page, the only one that can talk to the app) and Spotify's sign-in (a window, only while
-//! signing in). The rules of the phone's `WebPlaybackGuard`: the player never leaves its page, every message carries the
-//! nonce, and the sign-in opens nothing but the hosts it needs.
+//! Spotify's official Web Playback SDK in a hidden WebView2, as the phone plays it in a hidden WebView: the player (hidden,
+//! Siren's own page) and Spotify's sign-in (a window, only while signing in). The rules of the phone's `WebPlaybackGuard`:
+//! the player never leaves its page, every message carries the nonce, and the sign-in opens nothing but the hosts it needs.
+//!
+//! YouTube Music's two pages live in the same engine: Google's sign-in (the phone's `YtmLogin`) and the hidden page its
+//! `YtmBotGuard` runs in, Siren's own text under YouTube's address; that page asks the network for nothing of YouTube's.
 
 use crate::DesktopError;
 use std::sync::Arc;
@@ -18,6 +20,26 @@ pub trait WebListener: Send + Sync {
     /// The sign-in wanted to go to a host that is not on the list; the host only.
     fn host_refused(&self, host: String);
     /// The browser engine could not be started or a page could not be made.
+    fn failed(&self, reason: String);
+}
+
+/// A hidden page of the app's own ([`WebPlayer::page`]). Told on the browser's own thread: return quickly.
+#[uniffi::export(with_foreign)]
+pub trait PageListener: Send + Sync {
+    fn loaded(&self);
+    fn said(&self, message: String);
+    /// It could not be made.
+    fn failed(&self, reason: String);
+}
+
+/// Google's sign-in for YouTube Music. Told on the browser's own thread: return quickly.
+#[uniffi::export(with_foreign)]
+pub trait AccountListener: Send + Sync {
+    /// Signed in: YouTube Music's cookie, a secret. The window is closed and nothing of it stays in the engine.
+    fn signed_in(&self, cookie: String);
+    fn closed(&self);
+    /// The host only.
+    fn host_refused(&self, host: String);
     fn failed(&self, reason: String);
 }
 
@@ -47,6 +69,25 @@ impl WebPlayer {
     /// Shows Spotify's sign-in page in a window of its own, with nothing kept of it afterwards.
     pub fn sign_in(&self, address: String, title: String) {
         self.0.sign_in(address, title);
+    }
+
+    /// Loads `page` (HTML) hidden as if it were `https://www.youtube.com/`; its scripts speak through `window.ipc`. `id`: the
+    /// caller's own name for it.
+    pub fn page(&self, id: u32, page: String, listener: Arc<dyn PageListener>) {
+        self.0.page(id, page, listener);
+    }
+
+    pub fn page_run(&self, id: u32, script: String) {
+        self.0.page_run(id, script);
+    }
+
+    pub fn page_end(&self, id: u32) {
+        self.0.page_end(id);
+    }
+
+    /// Shows Google's sign-in from `address` on in a window of its own, until YouTube Music has an account.
+    pub fn sign_in_youtube(&self, address: String, title: String, listener: Arc<dyn AccountListener>) {
+        self.0.sign_in_youtube(address, title, listener);
     }
 
     /// Whether the player page is making sound, as the browser engine itself sees it. None when it does not answer.
@@ -90,6 +131,48 @@ mod rules {
             SIGN_IN
                 .iter()
                 .any(|s| h == *s || h.strip_suffix(s).is_some_and(|r| r.ends_with('.')))
+        })
+    }
+
+    /// YouTube Music, whose cookie the app asks its lists with.
+    pub const MUSIC: &str = "https://music.youtube.com/";
+
+    pub fn is_youtube_page(address: &str) -> bool {
+        host(address).as_deref() == Some("www.youtube.com")
+    }
+
+    fn within(host: &str, site: &str) -> bool {
+        host == site || host.strip_suffix(site).is_some_and(|r| r.ends_with('.'))
+    }
+
+    /// The pages Google's sign-in may walk through (the phone's `YtmLogin.isAllowed`).
+    pub fn may_sign_in_to_youtube_at(address: &str) -> bool {
+        host(address).is_some_and(|h| {
+            within(&h, "google.com")
+                || within(&h, "youtube.com")
+                || h.ends_with(".gstatic.com")
+                || h.ends_with(".googleusercontent.com")
+                || h.strip_prefix("accounts.google.").is_some_and(|r| {
+                    !r.is_empty() && r.len() <= 6 && r.bytes().all(|b| b.is_ascii_lowercase() || b == b'.')
+                })
+        })
+    }
+
+    /// A page of YouTube after the sign-in: its cookie may be read there.
+    pub fn on_youtube(address: &str) -> bool {
+        host(address).is_some_and(|h| within(&h, "youtube.com"))
+    }
+
+    /// YouTube's own page with no account cookie yet: on to YouTube Music, whose page sets it.
+    pub fn wants_music(address: &str) -> bool {
+        on_youtube(address) && !address.starts_with(MUSIC) && !address.contains("/signin")
+    }
+
+    /// A cookie with an account in it (the phone's `YtmAuth.sapisid`).
+    pub fn has_account(cookie: &str) -> bool {
+        cookie.split("; ").any(|c| {
+            c.split_once('=')
+                .is_some_and(|(n, v)| (n == "SAPISID" || n == "__Secure-3PAPISID") && !v.is_empty())
         })
     }
 
@@ -141,6 +224,45 @@ mod rules {
         }
 
         #[test]
+        fn youtubes_sign_in_opens_googles_hosts_only() {
+            for ok in [
+                "https://accounts.google.com/ServiceLogin?x=1",
+                "https://accounts.google.co.kr/x",
+                "https://www.youtube.com/signin",
+                "https://music.youtube.com/",
+                "https://ssl.gstatic.com/x",
+            ] {
+                assert!(may_sign_in_to_youtube_at(ok), "{ok}");
+            }
+            for no in [
+                "http://accounts.google.com/",
+                "https://notgoogle.com/",
+                "https://accounts.google.example.org/",
+                "https://accounts.google.com@example.org/",
+                "https://youtube.com.example.org/",
+                "https://gstatic.com.example/",
+                "file:///c:/x",
+            ] {
+                assert!(!may_sign_in_to_youtube_at(no), "{no}");
+            }
+        }
+
+        #[test]
+        fn an_account_is_looked_for_on_youtube_only() {
+            assert!(on_youtube("https://m.youtube.com/"));
+            assert!(!on_youtube(
+                "https://accounts.google.com/?continue=https://music.youtube.com/"
+            ));
+            assert!(wants_music("https://www.youtube.com/"));
+            assert!(!wants_music("https://www.youtube.com/signin?next=x"));
+            assert!(!wants_music(MUSIC));
+            assert!(has_account("YSC=a; SAPISID=b/c"));
+            assert!(has_account("__Secure-3PAPISID=b"));
+            assert!(!has_account("YSC=a; SAPISID="));
+            assert!(!has_account("XSAPISID=a"));
+        }
+
+        #[test]
         fn a_message_needs_the_nonce() {
             assert_eq!(message("abc", "abc\tready"), Some("ready"));
             assert_eq!(message("abc", "abc\ta\tb"), Some("a\tb"));
@@ -153,8 +275,9 @@ mod rules {
 
 #[cfg(windows)]
 mod os {
-    use super::{WebListener, rules};
+    use super::{AccountListener, PageListener, WebListener, rules};
     use crate::DesktopError;
+    use std::collections::HashMap;
     use std::sync::mpsc::{Sender, channel};
     use std::sync::{Arc, Mutex, PoisonError};
     use std::time::Duration;
@@ -164,17 +287,37 @@ mod os {
     use tao::platform::run_return::EventLoopExtRunReturn;
     use tao::platform::windows::{EventLoopBuilderExtWindows, WindowBuilderExtWindows};
     use tao::window::{Window, WindowBuilder};
-    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_8;
-    use windows_core::{BOOL, Interface};
+    use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2_2, ICoreWebView2_8, ICoreWebView2CookieList};
+    use webview2_com::{GetCookiesCompletedHandler, take_pwstr};
+    use windows_core::{BOOL, HSTRING, Interface, PWSTR};
     use wry::http::{Request, Response, header};
-    use wry::{PermissionResponse, WebContext, WebView, WebViewBuilder, WebViewBuilderExtWindows, WebViewExtWindows};
+    use wry::{
+        PageLoadEvent, PermissionResponse, WebContext, WebView, WebViewBuilder, WebViewBuilderExtWindows,
+        WebViewExtWindows,
+    };
 
     enum Ask {
         Run(String),
         SignIn(String, String),
         SignedIn,
         Sounding(Sender<Option<bool>>),
+        Page(u32, String, Arc<dyn PageListener>),
+        PageRun(u32, String),
+        PageEnd(u32),
+        Account(String, String, Arc<dyn AccountListener>),
+        /// Google's sign-in came to this address.
+        AccountAt(String),
+        AccountToMusic,
+        AccountKept(String),
         Close,
+    }
+
+    /// Google's sign-in while it stands open.
+    struct Account {
+        view: WebView,
+        window: Window,
+        listener: Arc<dyn AccountListener>,
+        sent_to_music: bool,
     }
 
     /// The pages live on a thread of their own: WebView2 answers only the thread that made it.
@@ -198,6 +341,8 @@ mod os {
                     Err(e) => return listener.failed(e),
                 };
                 let mut sign_in: Option<(WebView, Window)> = None;
+                let mut pages: HashMap<u32, (WebView, Window)> = HashMap::new();
+                let mut account: Option<Account> = None;
                 events.run_return(move |event, windows, flow| {
                     *flow = ControlFlow::Wait;
                     match event {
@@ -216,6 +361,64 @@ mod os {
                         Event::UserEvent(Ask::Sounding(tell)) => {
                             let _ = tell.send(sounding(&player.0));
                         }
+                        Event::UserEvent(Ask::Page(id, page, listener)) => {
+                            match hidden(windows, &mut context, page, listener.clone()) {
+                                Ok(p) => {
+                                    pages.insert(id, p);
+                                }
+                                Err(e) => listener.failed(e),
+                            }
+                        }
+                        Event::UserEvent(Ask::PageRun(id, script)) => {
+                            // (one that ended answers nothing, which is what its caller waits for)
+                            if let Some(p) = pages.get(&id) {
+                                let _ = p.0.evaluate_script(&script);
+                            }
+                        }
+                        Event::UserEvent(Ask::PageEnd(id)) => {
+                            pages.remove(&id);
+                        }
+                        Event::UserEvent(Ask::Account(address, title, listener)) => {
+                            match google(windows, &mut context, address, title, &ask, listener.clone()) {
+                                Ok((view, window)) => {
+                                    account = Some(Account {
+                                        view,
+                                        window,
+                                        listener,
+                                        sent_to_music: false,
+                                    });
+                                }
+                                Err(e) => listener.failed(e),
+                            }
+                        }
+                        Event::UserEvent(Ask::AccountAt(address)) => {
+                            if let Some(a) = account.as_ref().filter(|_| rules::on_youtube(&address)) {
+                                let ask = ask.clone();
+                                let read = music_cookie(&a.view, move |cookie| {
+                                    let _ = if rules::has_account(&cookie) {
+                                        ask.send_event(Ask::AccountKept(cookie))
+                                    } else if rules::wants_music(&address) {
+                                        ask.send_event(Ask::AccountToMusic)
+                                    } else {
+                                        Ok(())
+                                    };
+                                });
+                                if let Err(e) = read {
+                                    a.listener.failed(e.to_string());
+                                }
+                            }
+                        }
+                        Event::UserEvent(Ask::AccountToMusic) => {
+                            if let Some(a) = account.as_mut().filter(|a| !a.sent_to_music) {
+                                a.sent_to_music = true;
+                                let _ = a.view.load_url(rules::MUSIC);
+                            }
+                        }
+                        Event::UserEvent(Ask::AccountKept(cookie)) => {
+                            if let Some(a) = account.take() {
+                                a.listener.signed_in(cookie);
+                            }
+                        }
                         Event::UserEvent(Ask::Close) => *flow = ControlFlow::Exit,
                         Event::WindowEvent {
                             event: WindowEvent::CloseRequested,
@@ -224,6 +427,15 @@ mod os {
                         } if sign_in.as_ref().is_some_and(|(_, w)| w.id() == window_id) => {
                             sign_in = None;
                             listener.sign_in_closed();
+                        }
+                        Event::WindowEvent {
+                            event: WindowEvent::CloseRequested,
+                            window_id,
+                            ..
+                        } if account.as_ref().is_some_and(|a| a.window.id() == window_id) => {
+                            if let Some(a) = account.take() {
+                                a.listener.closed();
+                            }
                         }
                         _ => {}
                     }
@@ -250,6 +462,22 @@ mod os {
             self.ask(Ask::SignIn(address, title));
         }
 
+        pub fn page(&self, id: u32, page: String, listener: Arc<dyn PageListener>) {
+            self.ask(Ask::Page(id, page, listener));
+        }
+
+        pub fn page_run(&self, id: u32, script: String) {
+            self.ask(Ask::PageRun(id, script));
+        }
+
+        pub fn page_end(&self, id: u32) {
+            self.ask(Ask::PageEnd(id));
+        }
+
+        pub fn sign_in_youtube(&self, address: String, title: String, listener: Arc<dyn AccountListener>) {
+            self.ask(Ask::Account(address, title, listener));
+        }
+
         pub fn sounding(&self) -> Option<bool> {
             let (tell, told) = channel();
             self.ask(Ask::Sounding(tell));
@@ -267,7 +495,7 @@ mod os {
     const ENGINE: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,HardwareMediaKeyHandling \
                           --autoplay-policy=no-user-gesture-required";
 
-    /// Both pages share one browser engine, which takes only one set of these.
+    /// All pages share one browser engine, which takes only one set of these.
     fn builder<'a>(context: &'a mut WebContext) -> WebViewBuilder<'a> {
         WebViewBuilder::new_with_web_context(context)
             .with_autoplay(true)
@@ -279,6 +507,22 @@ mod os {
             .with_additional_browser_args(ENGINE)
     }
 
+    fn unseen(windows: &EventLoopWindowTarget<Ask>) -> Result<Window, String> {
+        WindowBuilder::new()
+            .with_visible(false)
+            .with_skip_taskbar(true)
+            .with_inner_size(LogicalSize::new(320, 240))
+            .build(windows)
+            .map_err(|e| e.to_string())
+    }
+
+    fn html(page: &str) -> Response<std::borrow::Cow<'static, [u8]>> {
+        Response::builder()
+            .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
+            .body(page.as_bytes().to_vec().into())
+            .unwrap_or_default()
+    }
+
     fn player(
         windows: &EventLoopWindowTarget<Ask>,
         context: &mut WebContext,
@@ -286,20 +530,10 @@ mod os {
         nonce: String,
         listener: Arc<dyn WebListener>,
     ) -> Result<(WebView, Window), String> {
-        let window = WindowBuilder::new()
-            .with_visible(false)
-            .with_skip_taskbar(true)
-            .with_inner_size(LogicalSize::new(320, 240))
-            .build(windows)
-            .map_err(|e| e.to_string())?;
+        let window = unseen(windows)?;
         let view = builder(context)
             .with_https_scheme(true)
-            .with_custom_protocol("siren".to_owned(), move |_, _| {
-                Response::builder()
-                    .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
-                    .body(page.clone().into_bytes().into())
-                    .unwrap_or_default()
-            })
+            .with_custom_protocol("siren".to_owned(), move |_, _| html(&page))
             .with_url("siren://player/")
             .with_navigation_handler(|to| rules::is_player(&to) || to == "siren://player/")
             .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
@@ -349,6 +583,102 @@ mod os {
         Ok((view, window))
     }
 
+    /// A page of the app's own that answers for `https://www.youtube.com/`: wry serves a "www" of ours in place of every
+    /// `https://www.` address, so nothing of YouTube's is loaded into it. Its messages carry their caller's own nonce.
+    fn hidden(
+        windows: &EventLoopWindowTarget<Ask>,
+        context: &mut WebContext,
+        page: String,
+        listener: Arc<dyn PageListener>,
+    ) -> Result<(WebView, Window), String> {
+        let window = unseen(windows)?;
+        let told = listener.clone();
+        let view = builder(context)
+            .with_https_scheme(true)
+            .with_custom_protocol("www".to_owned(), move |_, _| html(&page))
+            .with_url("www://youtube.com/")
+            .with_navigation_handler(|to| rules::is_youtube_page(&to) || to == "www://youtube.com/")
+            .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
+            .with_on_page_load_handler(move |e, _| {
+                if matches!(e, PageLoadEvent::Finished) {
+                    told.loaded();
+                }
+            })
+            .with_ipc_handler(move |r: Request<String>| {
+                if rules::is_youtube_page(&r.uri().to_string()) {
+                    listener.said(r.into_body());
+                }
+            })
+            .build(&window)
+            .map_err(|e| e.to_string())?;
+        Ok((view, window))
+    }
+
+    fn google(
+        windows: &EventLoopWindowTarget<Ask>,
+        context: &mut WebContext,
+        address: String,
+        title: String,
+        ask: &EventLoopProxy<Ask>,
+        listener: Arc<dyn AccountListener>,
+    ) -> Result<(WebView, Window), String> {
+        let window = WindowBuilder::new()
+            .with_title(title)
+            .with_inner_size(LogicalSize::new(520, 700))
+            .build(windows)
+            .map_err(|e| e.to_string())?;
+        let ask = ask.clone();
+        let view = builder(context)
+            .with_incognito(true)
+            .with_url(address)
+            .with_navigation_handler(move |to| {
+                let ok = rules::may_sign_in_to_youtube_at(&to);
+                if !ok {
+                    listener.host_refused(rules::host(&to).unwrap_or_else(|| "not https".to_owned()));
+                }
+                ok
+            })
+            .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
+            .with_on_page_load_handler(move |e, address| {
+                if matches!(e, PageLoadEvent::Finished) {
+                    let _ = ask.send_event(Ask::AccountAt(address));
+                }
+            })
+            .build(&window)
+            .map_err(|e| e.to_string())?;
+        Ok((view, window))
+    }
+
+    /// Hands `done` what YouTube Music would be sent as a cookie by this page. (Not waited for here: the engine answers on
+    /// this thread, once it is free again.)
+    fn music_cookie(view: &WebView, done: impl FnOnce(String) + 'static) -> windows_core::Result<()> {
+        let page = view.webview().cast::<ICoreWebView2_2>()?;
+        let told = GetCookiesCompletedHandler::create(Box::new(move |code, list| {
+            code?;
+            done(list.map(cookies).transpose()?.unwrap_or_default());
+            Ok(())
+        }));
+        // SAFETY: `page` is alive (its WebView is borrowed), this is the thread that made it, and the engine keeps `told` itself.
+        unsafe { page.CookieManager()?.GetCookies(&HSTRING::from(rules::MUSIC), &told) }
+    }
+
+    fn cookies(list: ICoreWebView2CookieList) -> windows_core::Result<String> {
+        let mut all = Vec::new();
+        // SAFETY: called on the engine's own thread with the list it handed over; every text it gives is freed by `take_pwstr`.
+        unsafe {
+            let mut n = 0;
+            list.Count(&mut n)?;
+            for i in 0..n {
+                let c = list.GetValueAtIndex(i)?;
+                let (mut name, mut value) = (PWSTR::null(), PWSTR::null());
+                c.Name(&mut name)?;
+                c.Value(&mut value)?;
+                all.push(format!("{}={}", take_pwstr(name), take_pwstr(value)));
+            }
+        }
+        Ok(all.join("; "))
+    }
+
     fn sounding(view: &WebView) -> Option<bool> {
         let page = view.webview().cast::<ICoreWebView2_8>().ok()?;
         let mut on = BOOL::default();
@@ -360,7 +690,7 @@ mod os {
 
 #[cfg(not(windows))]
 mod os {
-    use super::WebListener;
+    use super::{AccountListener, PageListener, WebListener};
     use crate::DesktopError;
     use std::sync::Arc;
 
@@ -381,6 +711,18 @@ mod os {
         pub fn run(&self, _: String) {}
 
         pub fn sign_in(&self, _: String, _: String) {}
+
+        pub fn page(&self, _: u32, _: String, listener: Arc<dyn PageListener>) {
+            listener.failed("Windows only".to_owned());
+        }
+
+        pub fn page_run(&self, _: u32, _: String) {}
+
+        pub fn page_end(&self, _: u32) {}
+
+        pub fn sign_in_youtube(&self, _: String, _: String, listener: Arc<dyn AccountListener>) {
+            listener.failed("Windows only".to_owned());
+        }
 
         pub fn sounding(&self) -> Option<bool> {
             None

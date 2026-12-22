@@ -16,21 +16,28 @@ import com.oneuibook.siren.next.state.Quality
 import com.oneuibook.siren.next.state.RepeatMode
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
+import com.oneuibook.siren.next.ytm.YtmKind
+import com.oneuibook.siren.next.ytm.YtmParse
 import java.util.concurrent.Executor
 import kotlin.math.abs
 
 /**
- * The one way to the PC's two players for the screens (the phone's PlayRouter): the user's files ([files]) and Spotify's
- * web player ([spotify]). One of them plays at a time; what it does is written into [store]. A stand-in until stage RC4, as
- * [PcPlayer] is. On the window's thread.
+ * The one way to the PC's two players for the screens (the phone's PlayRouter): Siren's own for the user's files and YouTube
+ * Music's songs ([files]), and Spotify's web player ([spotify]). One of them plays at a time; what it does is written into
+ * [store]. A stand-in until stage RC4, as [PcPlayer] is. On the window's thread.
  */
 class PcPlay(
     private val store: PlayerStore, private val files: PcPlayer, private val spotify: SpotifyPc, private val library: PcLibrary, private val io: Executor,
-    private val quality: (String) -> Quality?,
+    /** Asks the disk or the network. */
+    private val quality: (LocalSong) -> Quality?,
     /** The Spotify player's own next songs. */
     private val ahead: (TrackId, List<Track>) -> Unit,
     /** It did not play: "file", "output" or what [SpotifyPc.onError] says, and why. */
     private val failed: (where: String, why: String) -> Unit,
+    /** More songs YouTube Music would play after [seed], or after those [page] came with (null: none), and the next page's name; asks the network. */
+    private val radio: (seed: LocalSong, page: String?) -> Pair<List<LocalSong>, String?>? = { _, _ -> null },
+    /** The queue's ∞ is on. */
+    private val autoplay: () -> Boolean = { false },
 ) : PlayRouter {
     enum class Owner { NONE, FILES, SPOTIFY }
 
@@ -52,14 +59,16 @@ class PcPlay(
         tick()
     }
 
-    // ---- the user's files
+    // ---- the user's files and YouTube Music's songs
 
     override fun playLocal(list: List<LocalSong>, index: Int, sourceKey: String?, sourceTitle: String?, shuffle: Boolean) {
-        val songs = list.mapNotNull { library.file(it.trackId.value) }
-        val at = songs.indexOf(list.getOrNull(index)?.let { library.file(it.trackId.value) })
+        val songs = list.filter { it.ytm != null || library.file(it.trackId.value) != null }
+        val at = songs.indexOf(list.getOrNull(index))
         if (at < 0) return failed("file", "")
+        newList()
         place = when {
             sourceKey == null -> PlayContext(ContextKind.QUEUE, sourceTitle.orEmpty())
+            sourceKey.startsWith(YTM) || sourceKey.startsWith(RADIO) -> PlayContext(placeKind(sourceKey), sourceTitle.orEmpty(), list.first().art.ifEmpty { null }, sourceKey, list.size)
             sourceKey.startsWith(LocalSong.ARTIST_PREFIX) -> PlayContext(ContextKind.ARTIST, sourceTitle.orEmpty(), list.first().art.ifEmpty { null }, sourceKey, list.size)
             else -> PlayContext(ContextKind.ALBUM, sourceTitle.orEmpty(), list.first().art.ifEmpty { null }, sourceKey, list.size)
         }
@@ -67,6 +76,59 @@ class PcPlay(
         // (a list asked for shuffled starts anywhere in it)
         files.play(songs, if (shuffle && index == 0) songs.indices.random() else at, shuffle || store.value.shuffle)
         files.repeat(store.value.repeat)
+    }
+
+    private fun placeKind(key: String): ContextKind = when (if (key.startsWith(YTM)) YtmParse.kindOf(key.removePrefix(YTM), "") else null) {
+        YtmKind.ALBUM -> ContextKind.ALBUM
+        YtmKind.ARTIST -> ContextKind.ARTIST
+        else -> ContextKind.PLAYLIST
+    }
+
+    // ---- what YouTube Music plays on with
+
+    /** The songs the ∞ added: they play from nowhere the user picked. */
+    private val added = HashSet<String>()
+    private var page: String? = null
+    private var asking = false
+    private var lists = 0
+
+    private fun newList() { lists++; added.clear(); page = null; asking = false }
+
+    private val isRadio: Boolean get() = place.uri?.startsWith(RADIO) == true
+
+    /** [seed] plays (or plays on), and its radio after it. */
+    fun playRadio(seed: LocalSong, name: String) {
+        val key = RADIO + (seed.ytm ?: return)
+        if (owner != Owner.FILES || files.now.song?.ytm != seed.ytm) return playLocal(listOf(seed), 0, key, name)
+        newList()
+        place = PlayContext(ContextKind.PLAYLIST, name, seed.art.ifEmpty { null }, key)
+        files.only()
+    }
+
+    /** False: this player is not the one playing. */
+    fun playNext(song: LocalSong): Boolean = (owner == Owner.FILES && files.now.song != null).also { if (it) files.insert(song) }
+
+    /** Near a radio's end, and at the end of a list of YouTube Music's songs with the ∞ on, the songs after it are asked for. */
+    private fun extend(n: PcPlayer.Now) {
+        val last = n.queue.lastOrNull()?.takeIf { it.ytm != null && n.song?.ytm != null } ?: return
+        if (asking || n.queue.size - 1 - n.index > (if (isRadio) RADIO_AHEAD else 0)) return
+        if (!isRadio && (!autoplay() || n.repeat != RepeatMode.OFF)) return
+        asking = true
+        val my = lists
+        io.execute {
+            val more = runCatching { radio(last, page) }.getOrNull()
+            main.post {
+                if (my != lists) return@post
+                page = more?.second?.ifEmpty { null }
+                val have = files.now.queue.mapNotNullTo(HashSet()) { it.ytm }
+                val songs = more?.first.orEmpty().filter { s -> s.ytm != null && have.add(s.ytm) }.take(RADIO_TAKE)
+                // (none came: not asked again and again while this song plays)
+                if (songs.isEmpty()) return@post
+                asking = false
+                if (!isRadio) songs.mapTo(added) { it.trackId.value }
+                files.add(songs)
+            }
+        }
     }
 
     private fun take(o: Owner) {
@@ -78,7 +140,8 @@ class PcPlay(
         sound()
     }
 
-    private fun track(id: String): Track? = library.song("local:net.$id")?.track()
+    /** (the library may have learnt a file's cover since the song was queued) */
+    private fun track(s: LocalSong): Track = (library.song(s.trackId.value) ?: s).track()
 
     /** The file's player is the one heard, and something in it changed. */
     private fun showFile() {
@@ -88,22 +151,35 @@ class PcPlay(
         val now = clock()
         val at = files.positionMs()
         val order = n.queue.drop(n.index + 1) + if (n.repeat == RepeatMode.ALL) n.queue.take(n.index) else emptyList()
-        val id = TrackId("local:net." + song.id)
+        val id = song.trackId
         val fresh = store.value.track?.id != id
-        val next = order.take(AHEAD).mapNotNull { track(it.id) }
+        val next = order.take(AHEAD).map(::track)
+        val from = if (id.value in added) PlayContext(ContextKind.AUTOPLAY, place.name) else place
         store.update { s ->
-            val t = s.track?.takeIf { it.id == id } ?: track(song.id) ?: Track(id, song.title, song.artist, song.album, song.durationMs)
+            val t = s.track?.takeIf { it.id == id } ?: track(song)
             val b = if (s.track?.id == id) s else s.withTrack(t, s.palette)
-            b.copy(upNext = next, context = place, shuffle = files.shuffleAsked, repeat = files.repeatAsked,
+            b.copy(upNext = next, context = from, shuffle = files.shuffleAsked, repeat = files.repeatAsked,
                 playback = b.playback.copy(playing = n.playing, positionMs = at, reportedAtMs = now, durationMs = files.durationMs(), heardMs = -1))
         }
-        if (fresh || store.value.fileQuality == null) readQuality(id, song.file)
-        n.error.let { e -> if (e != null && e != told) failed(if (e == PcPlayer.NO_OUTPUT) "output" else "file", e); told = e }
+        if (fresh || store.value.fileQuality == null) readQuality(id, song)
+        n.error.let { e -> if (e != null && e != told) failed(when { e == PcPlayer.NO_OUTPUT -> "output"; e == PcPlayer.HELD -> "held"; song.ytm != null -> "stream"; else -> "file" }, e); told = e }
+        extend(n)
     }
 
-    private fun readQuality(id: TrackId, file: String) = io.execute {
-        val q = quality(file) ?: return@execute
-        main.post { store.update { if (it.track?.id == id && it.fileQuality != q) it.copy(fileQuality = q) else it } }
+    /** What a song's quality is being asked for. */
+    private var reading: TrackId? = null
+
+    private fun readQuality(id: TrackId, song: LocalSong) {
+        // (a stream's is asked on the network, and the player tells of itself many times till it comes)
+        if (reading == id) return
+        reading = id
+        io.execute {
+            val q = quality(song)
+            main.post {
+                if (reading == id) reading = null
+                if (q != null) store.update { if (it.track?.id == id && it.fileQuality != q) it.copy(fileQuality = q) else it }
+            }
+        }
     }
 
     /** The bar's clock and the player's drift apart while a song is opened or the output is another. */
@@ -230,5 +306,10 @@ class PcPlay(
         const val NEAR_MS = 1200L
         const val SEEK_WAIT_MS = 2000L
         const val RESTART_MS = 3000L
+        const val YTM = "ytm:"
+        // ---- the phone's (LocalPlayback)
+        const val RADIO = "ytmradio:"
+        const val RADIO_AHEAD = 2
+        const val RADIO_TAKE = 25
     }
 }

@@ -26,6 +26,7 @@ import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.HttpResponse
 import com.oneuibook.siren.next.spotify.SpotifyApi
 import com.oneuibook.siren.next.state.Panel
+import com.oneuibook.siren.next.state.Quality
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
@@ -263,6 +264,19 @@ class PcShellTest {
         tap(PcLayout.COVERS + 4 + 8 + 88 + 4 + 104 + 22, 38f)
         shot("3_lyrics_search", 1f)
         assertEquals(Tab.SEARCH, app.browse.tab)
+    }
+
+    @Test fun `YouTube Music asks for its account in its pages, its library and the settings`() {
+        EventQueue.invokeAndWait { app.layout.choose(2); app.browse.pickSource(Source.YTM); app.browse.select(Tab.LIBRARY) }
+        assertTrue(colours(shot("5_ytm_library", 2f)) > 20)
+        EventQueue.invokeAndWait { app.browse.open(Route.Settings("ytm_account")) }
+        assertTrue(colours(shot("5_ytm_account", 1f)) > 20)
+        // (no browser engine here: said, nothing opened)
+        EventQueue.invokeAndWait { PcActions(app, {}, {}).signIn(Source.YTM) }
+        shot("5_ytm_sign_in", 1f)
+        val t = Track(TrackId.of(Source.YTM, "dQw4w9WgXcQ"), "Never Gonna Give You Up", "Rick Astley", "Whenever You Need Somebody", 213_000, null, artistId = "UCx")
+        EventQueue.invokeAndWait { app.store.update { it.copy(track = t, fileQuality = Quality("Opus", 256, 0, 48f)) } }
+        shot("5_ytm_player", 3f)
     }
 
     @Test fun `layout 2 in other windows and in the dark`() {

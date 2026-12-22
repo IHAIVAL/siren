@@ -55,7 +55,9 @@ class SpotifyPc(private val io: Executor, private val backend: Backend) : WebLis
     /** Something the user should know: what ("play", "account_error", …) and why. */
     var onError: (where: String, why: String) -> Unit = { _, _ -> }
 
-    @Volatile private var web: WebPlayer? = null
+    /** The browser engine, for the pages beside the player's too. */
+    @Volatile var web: WebPlayer? = null
+        private set
     @Volatile private var device: String? = null
     /** A song was asked for, and the player has not begun it. */
     @Volatile private var starting = false
@@ -174,7 +176,7 @@ class SpotifyPc(private val io: Executor, private val backend: Backend) : WebLis
 
     private fun run(script: String) { web?.run(script) }
 
-    private fun note(where: String, what: String) {
+    fun note(where: String, what: String) {
         errors += "$where: $what"
         while (errors.size > 40) errors.removeAt(0)
     }

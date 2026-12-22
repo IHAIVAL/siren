@@ -3,7 +3,7 @@
 <resources>
     <string name="pc_this">このPC</string>
     <string name="pc_default_output">Windowsの既定の出力</string>
-    <string name="pc_output_note">自分の音楽ファイルだけが選んだ出力で鳴ります。SpotifyはWindowsの既定の出力で鳴ります。</string>
+    <string name="pc_output_note">自分の音楽ファイルとYouTube Musicだけが選んだ出力で鳴ります。SpotifyはWindowsの既定の出力で鳴ります。</string>
     <string name="pc_not_yet">PC版にはまだない機能です</string>
     <string name="pc_update_note">PCテスト版 %1$sです。新しい版は今のところ手動で受け取ります。</string>
     <string name="pc_no_output">音を出す装置がありません。</string>
@@ -41,4 +41,8 @@
     <!-- in place of the phone's -->
     <string name="local_empty">まだ曲がありません。音楽のあるフォルダを追加してください。</string>
     <string name="net_add_folder">音楽フォルダを追加</string>
+    <string name="pc_ytm_sign_in_title">YouTube Musicログイン</string>
+    <string name="pc_ytm_sign_in_failed">YouTube Musicにログインできませんでした: %1$s</string>
+    <!-- the phone's text under the same name, said of a PC -->
+    <string name="ytm_account_note">SirenはYouTubeのログインCookieだけを、このPCにWindowsアカウントで暗号化して保存します。曲はSiren自身のプレーヤーで再生されます。ログアウトしてもSpotifyのログインはそのままです。</string>
 </resources>

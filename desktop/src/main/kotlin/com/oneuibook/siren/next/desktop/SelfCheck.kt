@@ -8,6 +8,11 @@ import com.oneuibook.siren.next.core.ffi.writeTestWav
 import com.oneuibook.siren.next.desktop.ffi.MediaButton
 import com.oneuibook.siren.next.spotify.UrlHttp
 import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.ytm.Ytm
+import com.oneuibook.siren.next.ytm.YtmBotGuard
+import com.oneuibook.siren.next.ytm.YtmCatalog
+import com.oneuibook.siren.next.ytm.YtmItx
+import com.oneuibook.siren.next.ytm.YtmStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -22,7 +27,7 @@ import kotlin.system.exitProcess
 /**
  * The app without anybody at the PC (CI's Windows machine, .github/workflows/pc-probe.yml): reads a folder of songs, plays
  * one as far as the machine has an output, pulls the list of them as a finger would, goes back with the mouse's button, asks
- * Spotify's player to connect with a token it must refuse, writes `report.txt` and pictures of the window into [out], and
+ * Spotify's player to connect with a token it must refuse, plays a song of YouTube Music's signed out, writes `report.txt` and pictures of the window into [out], and
  * ends with 0 when everything that needs no speaker and no account worked.
  */
 class SelfCheck(private val app: PcApp, private val out: File) {
@@ -59,6 +64,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
             if (song.artist !in seen || app.keys.last != MediaButton.NEXT) wrong += "Windows' media controls: $seen, ${app.keys.last}, ${app.keys.said}"
         }
         spotify()
+        youtube(window)
         app.tryLabel()   // (there is no Spotify app here: only that Windows answers)
         waitFor(20) { !app.label.isNullOrEmpty() }
         if (app.label != "no Spotify window") wrong += "the look for Spotify's window: ${app.label}"
@@ -104,6 +110,32 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         if (spotify.widevine != "yes") wrong += "no Widevine: ${spotify.widevine}"
         if (spotify.errors.none { it.startsWith("authentication_error:") }) wrong += "Spotify's player did not get as far as the sign-in"
         app.auth.logout()
+    }
+
+    /** YouTube Music as far as it goes without an account: its lists, a token of BotGuard's from the hidden page, and a song. */
+    private suspend fun youtube(window: ComposeWindow) {
+        val lines = ArrayList<String>()
+        val found = runCatching { Ytm.catalog.searchList("Rick Astley Never Gonna Give You Up", YtmCatalog.PARAMS_SONGS) }
+        lines += "search: ${found.map { it.size }}"
+        if (found.getOrNull().isNullOrEmpty()) wrong += "YouTube Music's search: ${found.exceptionOrNull()}"
+        val guard = YtmBotGuard(app)
+        val visitor = YtmStream.visitorData()
+        val token = visitor?.let { guard.getPoToken(YtmStream.PROBE_VIDEOS[0], it, null) }
+        lines += "token: visitor ${visitor != null}, minted ${guard.minted}, ${guard.lastError ?: "ok"}"
+        if (visitor != null && token == null) wrong += "no token of BotGuard's: ${guard.lastError}"
+        guard.close()
+        if (!YtmItx.warm()) wrong += "InnerTubeX was not made"
+        found.getOrNull()?.firstOrNull { it.playable }?.let { song ->
+            onWindow { app.browse.pickSource(Source.YTM); PcActions(app, {}, {}).playYtm(listOf(song), 0, null, null) }
+            waitFor(40) { app.files.positionMs() > 3000 || app.files.now.error != null }
+            // (YouTube may refuse a machine of a computing centre, and there may be no output: told, not held against the app)
+            lines += "song: at ${app.files.positionMs()} ms, ${app.files.now.error ?: "no error"}, ${app.store.value.fileQuality}, then ${app.store.value.upNext.size} more"
+            delay(1500)
+            picture(window, "youtube")
+            onWindow { if (app.files.now.playing) app.play.toggle() }
+        }
+        lines += YtmStream.starts.lines().takeLast(6)
+        File(out, "youtube.txt").writeText(lines.joinToString("\n") + "\n")
     }
 
     private suspend fun onWindow(f: () -> Unit) = withContext(Dispatchers.Main) { f() }

@@ -1,11 +1,14 @@
 package com.oneuibook.siren.next.desktop
 
 import com.oneuibook.siren.next.desktop.ffi.DesktopException
-import com.oneuibook.siren.next.desktop.ffi.MusicSong
+import com.oneuibook.siren.next.core.ffi.SoundReadException
+import com.oneuibook.siren.next.core.ffi.SoundSource
+import com.oneuibook.siren.next.local.LocalSong
 import com.sun.jna.Pointer
 import com.oneuibook.siren.next.state.RepeatMode
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -18,7 +21,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.math.abs
 
 /** An output that hears in real time, as Windows does, and keeps what it heard. */
-private class FakeOutput(override val name: String, val rate: Int, aheadMs: Int) : PcOutput {
+internal class FakeOutput(override val name: String, val rate: Int, aheadMs: Int) : PcOutput {
     private val room = rate * aheadMs / 1000
     private val waiting = ArrayDeque<Float>()
     private val kept = ArrayList<Float>()
@@ -51,12 +54,28 @@ private class FakeOutput(override val name: String, val rate: Int, aheadMs: Int)
     override fun close() { closed = true }
 }
 
+/** A song's bytes from somewhere far: what is past [until] does not come. */
+internal class Stream(private val bytes: ByteArray) : SoundSource {
+    @Volatile var until = Int.MAX_VALUE
+    @Volatile var opened = 0
+    @Volatile var closed = 0
+    override fun open(): ULong { opened++; return bytes.size.toULong() }
+    override fun read(at: ULong, len: UInt): ByteArray {
+        val from = at.toInt()
+        val to = minOf(from + len.toInt(), bytes.size)
+        if (to > until) throw SoundReadException.Failed("HTTP 403")
+        return if (from >= to) ByteArray(0) else bytes.copyOfRange(from, to)
+    }
+    fun close() { closed++ }
+}
+
 class PcPlayerTest {
     @get:Rule val tmp = TemporaryFolder()
     private val outputs = CopyOnWriteArrayList<FakeOutput>()
     private var none = false
     private lateinit var out: SongOut
     private lateinit var player: PcPlayer
+    private val streams = HashMap<String, Stream>()
 
     @Before fun open() {
         Libraries.find()
@@ -64,13 +83,13 @@ class PcPlayerTest {
             if (none) throw DesktopException.Missing("none")
             FakeOutput(place ?: "out ${outputs.size + 1}", rate, ahead).also { outputs += it }
         }
-        player = PcPlayer(out)
+        player = PcPlayer(out) { s -> streams[s.ytm]?.let { PcPlayer.Sound.Bytes(it, it::close) } ?: PcPlayer.Sound.Path(s.uri) }
     }
 
     @After fun close() = player.close()
 
     /** A file of [ms] whose every sample is [level]. */
-    private fun song(level: Float, ms: Int = 400, rate: Int = 44_100): MusicSong {
+    private fun song(level: Float, ms: Int = 400, rate: Int = 44_100): LocalSong {
         val f = tmp.newFile("$level-$rate.wav")
         val n = rate * ms / 1000
         val b = ByteBuffer.allocate(44 + n * 4).order(ByteOrder.LITTLE_ENDIAN)
@@ -78,7 +97,7 @@ class PcPlayerTest {
             .putShort(4).putShort(16).put("data".toByteArray()).putInt(n * 4)
         repeat(n * 2) { b.putShort((level * 32768).toInt().toShort()) }
         f.writeBytes(b.array())
-        return MusicSong(f.name, f.path, "$level", "", "", "", null, 0, 0, ms.toLong(), 0)
+        return LocalSong(0, f.path, "$level", "", "", 0, ms.toLong(), 0, 0, 0, "", net = f.name)
     }
 
     private fun waitFor(what: String, seconds: Int = 10, done: () -> Boolean) {
@@ -184,7 +203,7 @@ class PcPlayerTest {
 
     @Test fun `a file that is no song is passed over`() {
         val bad = File(tmp.root, "bad.mp3").apply { writeText("no song") }
-        player.play(listOf(song(0.25f, 200), song(0.5f, 200).copy(file = bad.path), song(0.75f, 200)), 0)
+        player.play(listOf(song(0.25f, 200), song(0.5f, 200).copy(uri = bad.path), song(0.75f, 200)), 0)
         waitFor("the end") { !player.now.playing && player.now.index == 2 }
         assertEquals(listOf(0.25f, 0.75f), heard().map { it.first })
     }
@@ -226,6 +245,54 @@ class PcPlayerTest {
         player.heldChanged()
         waitFor("the end") { stopped && !player.now.playing }
         assertEquals(listOf(0.25f), heard().map { it.first })
+    }
+
+    /** The same as a song of YouTube Music's. */
+    private fun streamed(level: Float, ms: Int): Pair<LocalSong, Stream> {
+        val f = song(level, ms)
+        val id = "stream%05d".format(streams.size)
+        val s = Stream(File(f.uri).readBytes()).also { streams[id] = it }
+        return LocalSong.ofYtm(id, "$level", "", "", ms.toLong(), "") to s
+    }
+
+    @Test fun `streams and files play on from one to the other`() {
+        val (a, bytes) = streamed(0.25f, 400)
+        player.play(listOf(a, song(0.5f), streamed(0.75f, 400).first), 0)
+        waitFor("the end") { !player.now.playing && player.now.index == 2 }
+        assertEquals(listOf(0.25f to 400, 0.5f to 400, 0.75f to 400), heard())
+        assertEquals(1 to 1, bytes.opened to bytes.closed)
+    }
+
+    @Test fun `a stream that breaks is asked for again where it was, then held there`() {
+        val (a, bytes) = streamed(0.5f, 20_000)
+        player.play(listOf(a, song(0.25f)), 0)
+        waitFor("sound") { player.positionMs() > 200 }
+        bytes.until = 0
+        player.seek(12_000)
+        waitFor("held") { player.now.error == PcPlayer.HELD }
+        assertEquals(2, bytes.opened)
+        assertEquals(0, player.now.index)
+        assertFalse(player.now.playing)
+        assertTrue("${player.positionMs()}", player.positionMs() in 11_900..13_000)
+        bytes.until = Int.MAX_VALUE
+        player.toggle()
+        waitFor("going on from there") { player.now.playing && player.positionMs() in 12_100..14_000 }
+        assertEquals(null, player.now.error)
+    }
+
+    @Test fun `songs join the queue at its end and right after the one playing`() {
+        val (a, b, c) = listOf(song(0.25f, 700), song(0.5f, 300), song(0.75f, 300))
+        player.play(listOf(a), 0)
+        waitFor("sound") { player.positionMs() > 20 }
+        player.add(listOf(c))
+        player.insert(b)
+        waitFor("the queue") { player.now.queue == listOf(a, b, c) }
+        assertEquals(listOf(a, b, c), player.now.plain)
+        waitFor("the end") { !player.now.playing && player.now.index == 2 }
+        assertEquals(listOf(0.25f to 700, 0.5f to 300, 0.75f to 300), heard())
+        player.play(listOf(a, b, c), 1)
+        player.only()
+        waitFor("the others gone") { player.now.queue == listOf(b) && player.now.index == 0 }
     }
 
     @Test fun `settings and secrets stay`() {

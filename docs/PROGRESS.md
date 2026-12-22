@@ -4,13 +4,13 @@
 
 ## PC판 배치 3: 아래 재생 줄 + 오른쪽 가사 (2026-12-23, 브랜치 `claude/project-thread-1wjx22`, 아직 전달 안 함)
 
-`docs/RUST_PC_PLAN.md` §11 Q8의 마지막 배치. 위쪽 줄과 왼쪽 보관함은 배치 2와 같은 것을 그대로 씀. 첫 선택은 그대로 배치 2이고, 배치 2 뒤의 따로 된 커밋이라 배치 2까지만 전달할 수도 있음(`440bd4d`까지).
+`docs/RUST_PC_PLAN.md` §11 Q8의 마지막 배치. 위쪽 줄과 왼쪽 보관함은 배치 2와 같은 것을 그대로 씀. 첫 선택은 그대로 배치 2이고, 배치 2 뒤의 따로 된 커밋이라 배치 2까지만 전달할 수도 있음(`claude/project-thread-h2ucww`).
 
 - 재생 줄(`PcPlayRow.kt`): 하나뿐인 플래토를 한 줄로 놓은 모양(`Classic.Form.LINE`, `PlateauRows.line`). 작은 커버와 제목, ＋, ⋮ | 재생 단추와 재생바 | 음질, 가사, 이어서 재생, 출력, 음량. 단추는 모두 44dp 이상. 줄이 좁으면 음질, 음량 순서로 빠짐(음질은 창이 1280dp면 "PCM 16bit/44.1kHz"까지 들어감).
 - 오른쪽 칸(`PcSidePanel.kt`): 가사 | 이어서 재생 | 곡 정보를 위의 이름으로 옮겨 다님. 시안은 이 자리에 커버와 제목이 있었는데, 바로 아래 줄에 같은 것이 있어 이름으로 바꿈. 뒤로를 누르면 페이지보다 이 칸이 먼저 닫힘.
 - 커버를 누르면 줄에서 창 전체 플레이어로 커짐. 열려 있던 가사는 그대로 따라감. 뒤로를 누르면 줄로 돌아감.
 - 배치를 바꿔도 노래, 페이지, 열린 가사가 그대로임. 창 전체로 보던 플레이어도 그대로 남음. 창이 840dp보다 좁으면 배치 3도 휴대폰 화면.
-- 음량(`PcPlay.volume`): 기억하고, 파일 음악과 Spotify에 함께 적용. 배치 1·2에는 음량 막대가 없지만 같은 값으로 나옴.
+- 음량(`PcPlay.volume`): 기억하고, 파일 음악, YouTube Music, Spotify에 함께 적용. 배치 1·2에는 음량 막대가 없지만 같은 값으로 나옴.
 - `ui/`에서 고친 것: 플래토의 한 줄 모양, 플레이어가 페이지 옆에 서지 않는 창(`Layout.compute(alone)`, `PlayerScreen(row)`), 페이지 오른쪽을 물리는 `PageHead(end)`, 아래 탭 대신 창의 줄이 있는 `Pages(rowRoom)`. 기본값은 모두 지금 휴대폰의 모양.
 - 테스트: `LineRowTest`(824~1904dp에서 겹치거나 44dp보다 작은 단추가 없음), `PcShellTest`에 배치 3(재생, 칸 세 가지, 전체 화면, 음량, 배치 바꾸기, 다섯 창 크기, 라이트·다크).
 - 안 만든 것: 작은 창(460×96)의 재생 줄.
@@ -18,9 +18,29 @@
 [실기기] 사용자의 Windows PC에서:
 - [ ] 설정 > 테마와 색 > "창 배치"에서 셋째 그림을 고르면 노래가 끊기지 않고 아래 줄로 바뀜
 - [ ] 아래 줄의 단추와 재생바, 음량이 손가락으로 잘 눌리고 끌림
-- [ ] 음량이 파일 음악과 Spotify에 모두 먹고, 앱을 다시 켜도 그대로임
+- [ ] 음량이 파일 음악, YouTube Music, Spotify에 모두 먹고, 앱을 다시 켜도 그대로임
 - [ ] 가사를 열어도 홈과 보관함을 그대로 쓸 수 있음
 - [ ] 커버를 누르면 전체 화면이 부드럽게 커지고, 뒤로로 줄에 돌아옴
+
+## PC판 0.4.0 준비: YouTube Music (2026-12-23, 브랜치 `claude/project-thread-h2ucww`, 단계 PC2)
+
+사용자 카드 04:31 KST "InnerTubeX와 Ktor 넣기". 새 라이브러리는 이 둘뿐이고 버전은 휴대폰과 같음(innertubex-desktop v0.7.0, Ktor 3.5.2). InnerTubeX가 GPL-3.0이라 PC 앱도 GPL-3.0 저작물.
+
+- 휴대폰의 코드를 그대로 빌드함(`phoneParts`): `YtmStream`, `YtmRange`, `YtmItx`, `YtmBotGuard`, `YtmRadio`, `YtmLyrics`. `next/`는 바꾸지 않음. 이것들이 쓰는 Android 이름(`WebView`, `MediaDataSource`, `Log`, `SuppressLint`)은 `ui/src/desktopMain`에 둠.
+- 규칙도 휴대폰과 같음: 재생만 하고 파일로 저장하지 않음(메모리만), DRM 형식은 건너뜀, 쿠키는 사용자 본인 것만이고 미디어 요청·로그·리포트에 넣지 않음, 프록시·VPN 없음.
+- 로그인: Google의 로그인 창(`web.rs`의 `google`)이 정해진 호스트만 열고, YouTube Music 쿠키는 `SecureVault`(Windows DPAPI)로 잠가 보관. 창은 InPrivate라 브라우저 쪽에는 남지 않음.
+- 봇 확인 토큰: 숨은 WebView2에 우리 페이지를 `https://www.youtube.com` 주소로 띄움(YouTube에서 받아 오는 것은 없음). 휴대폰의 `YtmBotGuard`가 그 안에서 돎.
+- 재생: 코어의 `openSource`로 512KB씩 읽음. 앨범·플레이리스트·라디오·"다음에 재생"·목록이 끝나면 이어서(∞). 스트림이 끊기면 그 자리에서 한 번 더 받아 보고, 안 되면 멈춰서 알림. 고른 출력으로 나감.
+- 화면: 홈·탐색·검색·보관함·계정 페이지와 왼쪽 보관함이 YouTube Music을 고르면 그 목록을 보임. 설정에 계정 줄.
+- Java의 https는 "Origin" 헤더를 조용히 버려서 켤 때 허용함(`sun.net.http.allowRestrictedHeaders`): YouTube Music의 로그인 요청에 필요함.
+- 아직 없는 것: YouTube Music 곡의 ♡(통합 플레이리스트가 온 뒤), Spotify를 대신하는 폴백 모드.
+- 반복·셔플 단추가 눌린 직후 잠깐 옛 모양으로 돌아가던 것을 고침(CI의 Windows 테스트가 찾음).
+- 테스트: `PcYtmTest`(새로), `PcPlayerTest`에 스트림 셋, `PcShellTest`에 YouTube Music 화면, `web.rs`의 호스트 규칙. CI의 `--check`는 로그인 없이 검색, 토큰 만들기, 한 곡 재생을 해 보고 `youtube.txt`에 적음.
+
+[실기기] 사용자의 Windows PC에서:
+- [ ] YouTube Music 로그인 창에서 로그인이 되고 창이 스스로 닫힘 (Google이 이 브라우저를 거절하지 않는지)
+- [ ] 보관함의 플레이리스트가 보이고, 곡이 Premium 음질(Opus 256kbps 안팎)로 나옴
+- [ ] 1분을 넘겨도 끊기지 않고, 목록이 끝나면 비슷한 곡이 이어짐
 
 ## PC판 0.3.0 준비: 미디어 키와 출력 고르기 (2026-12-23, 브랜치 `claude/project-thread-h2ucww`)
 
