@@ -1,6 +1,8 @@
-# What the PC version needs from Windows itself (docs/RUST_PC_PLAN.md stage PC0): the sound output and the browser engine
-# Spotify plays in. A workspace of its own, so core/ stays as it is: core/ makes the sound, this hands it to Windows.
+# What the PC version needs from Windows itself (docs/RUST_PC_PLAN.md stage PC1): the sound output, the browser engine
+# Spotify plays in, the music folders. A workspace of its own, so core/ stays as it is: core/ makes the sound, this hands it to Windows.
 [workspace]
+members = ["folders"]
+resolver = "3"
 
 [package]
 name = "siren-desktop"
@@ -21,6 +23,9 @@ name = "uniffi-bindgen"
 required-features = ["bindgen"]
 
 [dependencies]
+siren-folders = { path = "folders" }
+# (how the app keeps its files, the core's)
+siren-store = { path = "../../core/siren-store" }
 # the same version as core/Cargo.toml: generator and library must match
 uniffi = { version = "=0.33.0", default-features = false, features = ["macro-scaffolding"] }
 
@@ -32,6 +37,8 @@ wry = { version = "0.58.2", default-features = false, features = ["os-webview"] 
 # what wry itself uses, named here to ask the page's engine whether it is playing sound
 webview2-com = "0.39.1"
 windows-core = "0.62"
+# (the crate cpal and tao call Windows with; named for the folder window and DPAPI)
+windows = { version = "0.62.2", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging"] }
 
 [profile.release]
 lto = true
