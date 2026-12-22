@@ -9,6 +9,7 @@ mod recap;
 mod same_song;
 mod sending;
 mod sound;
+mod spotify;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 

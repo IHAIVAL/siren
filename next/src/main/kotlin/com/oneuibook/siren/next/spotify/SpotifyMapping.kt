@@ -1,8 +1,5 @@
 package com.oneuibook.siren.next.spotify
 
-import com.oneuibook.siren.next.state.ContextKind
-import com.oneuibook.siren.next.state.OutputDevice
-import com.oneuibook.siren.next.state.PlayContext
 import com.oneuibook.siren.next.state.RepeatMode
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
@@ -82,24 +79,6 @@ object SpotifyMapping {
             albumId = s.albumUri.substringAfter("spotify:album:", ""), artistId = s.artistUris.firstOrNull()?.substringAfter("spotify:artist:", "").orEmpty())
     }
 
-    fun fromSdk(s: SdkState, deviceId: String, deviceName: String): SpotifySnapshot = SpotifySnapshot(
-        track = trackOf(s),
-        playing = !s.paused,
-        positionMs = s.positionMs,
-        shuffle = s.shuffle,
-        repeat = when (s.repeatMode) { 1 -> RepeatMode.ALL; 2 -> RepeatMode.ONE; else -> RepeatMode.OFF },
-        contextUri = s.contextUri.ifEmpty { null },
-        device = Device(deviceId, deviceName, "Smartphone", active = true),
-    )
-
-    fun contextOf(uri: String?): PlayContext = when {
-        uri == null -> PlayContext(ContextKind.NONE)
-        uri.startsWith("spotify:album:") -> PlayContext(ContextKind.ALBUM, uri = uri)
-        uri.startsWith("spotify:playlist:") || uri.contains(":collection") -> PlayContext(ContextKind.PLAYLIST, uri = uri)
-        uri.startsWith("spotify:artist:") -> PlayContext(ContextKind.ARTIST, uri = uri)
-        else -> PlayContext(ContextKind.NONE, uri = uri)
-    }
-
     /**
      * The Connect list without the official Spotify app on phones and tablets (user 12-03): a phone or tablet that is not
      * a Siren player is left out unless it is the one playing, so where the sound is stays visible.
@@ -114,10 +93,5 @@ object SpotifyMapping {
     fun devices(o: JSONObject?): List<Device> {
         val a = o?.optJSONArray("devices") ?: return emptyList()
         return (0 until a.length()).mapNotNull { device(a.optJSONObject(it)) }
-    }
-
-    fun output(d: Device?, inAppId: String?): OutputDevice = when {
-        d == null || d.id == inAppId -> OutputDevice.THIS_PHONE
-        else -> OutputDevice(d.id, d.name, OutputDevice.Kind.CONNECT, d.type)
     }
 }

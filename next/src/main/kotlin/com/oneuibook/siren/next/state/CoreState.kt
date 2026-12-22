@@ -1,11 +1,13 @@
 package com.oneuibook.siren.next.state
 
+import android.content.SharedPreferences
 import com.oneuibook.siren.next.core.ffi.NumberNow
 import com.oneuibook.siren.next.core.ffi.OutputKind
 import com.oneuibook.siren.next.core.ffi.Place
 import com.oneuibook.siren.next.core.ffi.PlaceKind
 import com.oneuibook.siren.next.core.ffi.QualityNow
 import com.oneuibook.siren.next.core.ffi.Repeat
+import com.oneuibook.siren.next.core.ffi.Setting
 import com.oneuibook.siren.next.core.ffi.StateChange
 import com.oneuibook.siren.next.core.ffi.TextNow
 import com.oneuibook.siren.next.core.ffi.TrackNow
@@ -62,3 +64,15 @@ internal fun PlayerState.with(c: StateChange): PlayerState = copy(
     bpm = c.bpm.let { b -> if (b == null) bpm else b.v },
     fileQuality = c.quality.let { q -> if (q == null) fileQuality else q.v?.let { Quality(it.codec, it.kbps, it.bits, it.khz) } },
 )
+
+/** Settings the core wants kept, all at once. */
+internal fun SharedPreferences.keep(settings: List<Setting>) {
+    val e = edit()
+    for (s in settings) when (s) {
+        is Setting.Text -> e.putString(s.name, s.v)
+        is Setting.Flag -> e.putBoolean(s.name, s.v)
+        is Setting.Number -> e.putInt(s.name, s.v)
+        is Setting.Long -> e.putLong(s.name, s.v)
+    }
+    e.apply()
+}

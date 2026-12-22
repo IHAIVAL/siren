@@ -3,7 +3,7 @@
 use siren_golden::{Map, Value, check, check_steps, json, list, long, text, without_empty};
 use siren_play::song::{Kept, PhoneSong, id_list, tokens, ytm_list, ytm_of};
 use siren_play::state::{Change, Place, PlaceKind, Repeat, State, on_phone_player};
-use siren_play::{Curve, Focus, FocusAction, Look, Player, Setting, Shell, Store, Watcher, focus_action};
+use siren_play::{Curve, Focus, FocusAction, Look, Player, Setting, Settings, Shell, Store, Watcher, focus_action};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 
@@ -178,19 +178,7 @@ impl Phone {
     }
 }
 
-impl Shell for Phone {
-    fn clock(&self) -> i64 {
-        self.w().now
-    }
-    fn later(&self, ms: i64, token: u64) {
-        let mut w = self.w();
-        let at = w.now + ms;
-        w.due.push((at, token));
-    }
-    fn draws(&self, n: usize) -> Vec<usize> {
-        let mut w = self.w();
-        w.draws.drain(..n.saturating_sub(1)).collect()
-    }
+impl Settings for Phone {
     fn text(&self, name: &str) -> Option<String> {
         match self.w().settings.get(name) {
             Some(Setting::Text(_, t)) => t.clone(),
@@ -223,6 +211,21 @@ impl Shell for Phone {
             };
             w.settings.insert(name.to_owned(), s);
         }
+    }
+}
+
+impl Shell for Phone {
+    fn clock(&self) -> i64 {
+        self.w().now
+    }
+    fn later(&self, ms: i64, token: u64) {
+        let mut w = self.w();
+        let at = w.now + ms;
+        w.due.push((at, token));
+    }
+    fn draws(&self, n: usize) -> Vec<usize> {
+        let mut w = self.w();
+        w.draws.drain(..n.saturating_sub(1)).collect()
     }
     fn open(&self, id: u64, song: &PhoneSong) -> bool {
         self.call(json!(["open", song.uri]));

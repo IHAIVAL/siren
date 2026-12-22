@@ -4,7 +4,7 @@
 use siren_play as play;
 use siren_play::song::PhoneSong;
 use siren_play::state::*;
-use siren_play::{Curve, Focus, Look};
+use siren_play::{Curve, Focus, Look, Settings, Shell};
 use std::sync::Arc;
 
 #[uniffi::remote(Enum)]
@@ -218,6 +218,12 @@ impl play::Watcher for Told {
 #[derive(uniffi::Object)]
 pub struct StateStore(Arc<play::Store>);
 
+impl StateStore {
+    pub(crate) fn state(&self) -> Arc<play::Store> {
+        self.0.clone()
+    }
+}
+
 #[uniffi::export]
 impl StateStore {
     #[uniffi::constructor]
@@ -328,16 +334,7 @@ fn small(n: usize) -> u32 {
     u32::try_from(n).unwrap_or(u32::MAX)
 }
 
-impl play::Shell for Phone {
-    fn clock(&self) -> i64 {
-        self.0.clock()
-    }
-    fn later(&self, ms: i64, token: u64) {
-        self.0.later(ms, token);
-    }
-    fn draws(&self, n: usize) -> Vec<usize> {
-        self.0.draws(small(n)).into_iter().map(|d| d as usize).collect()
-    }
+impl Settings for Phone {
     fn text(&self, name: &str) -> Option<String> {
         self.0.text(name.into())
     }
@@ -352,6 +349,18 @@ impl play::Shell for Phone {
     }
     fn keep(&self, settings: Vec<play::Setting>) {
         self.0.keep(settings.into_iter().map(Setting::from).collect());
+    }
+}
+
+impl Shell for Phone {
+    fn clock(&self) -> i64 {
+        self.0.clock()
+    }
+    fn later(&self, ms: i64, token: u64) {
+        self.0.later(ms, token);
+    }
+    fn draws(&self, n: usize) -> Vec<usize> {
+        self.0.draws(small(n)).into_iter().map(|d| d as usize).collect()
     }
     fn open(&self, voice: u64, song: &PhoneSong) -> bool {
         self.0.open(voice, song.clone())

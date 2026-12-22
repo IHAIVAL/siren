@@ -28,19 +28,36 @@ pub enum Setting {
     Long(&'static str, i64),
 }
 
-pub trait Shell: Send + Sync {
+/// The app's settings.
+pub trait Settings: Send + Sync {
+    fn text(&self, name: &str) -> Option<String>;
+    fn flag(&self, name: &str, or: bool) -> bool;
+    fn int(&self, name: &str, or: i32) -> i32;
+    fn long(&self, name: &str, or: i64) -> i64;
+    fn keep(&self, settings: Vec<Setting>);
+}
+
+/// How long the fades of a pause and a resume take.
+pub(crate) const PAUSE_FADE_MS: i32 = 280;
+const CROSSFADE_MAX_S: i32 = 12;
+
+/// 0: off.
+pub(crate) fn crossfade_ms<S: Settings + ?Sized>(s: &S) -> i32 {
+    s.int("crossfade_s", 0).clamp(0, CROSSFADE_MAX_S) * 1000
+}
+
+/// 0: a pause is at once.
+pub(crate) fn pause_fade_ms<S: Settings + ?Sized>(s: &S) -> i32 {
+    if s.flag("fade_pause", false) { PAUSE_FADE_MS } else { 0 }
+}
+
+pub trait Shell: Settings {
     /// Monotonic (ms).
     fn clock(&self) -> i64;
     /// Calls [`crate::Player::due`] with `token` in `ms`.
     fn later(&self, ms: i64, token: u64);
     /// The numbers that shuffle `n` things: below n, below n - 1 … below 2.
     fn draws(&self, n: usize) -> Vec<usize>;
-
-    fn text(&self, name: &str) -> Option<String>;
-    fn flag(&self, name: &str, or: bool) -> bool;
-    fn int(&self, name: &str, or: i32) -> i32;
-    fn long(&self, name: &str, or: i64) -> i64;
-    fn keep(&self, settings: Vec<Setting>);
 
     // ---- this device's own player: songs opened, each under a number of its own
 

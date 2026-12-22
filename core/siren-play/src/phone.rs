@@ -1,7 +1,7 @@
 //! This device's own player (Kotlin's LocalPlayback): a queue of files, YouTube Music songs and music servers' songs, its
 //! order as picked and shuffled, one voice at a time, and the sound between songs: the pause's fade, gapless, crossfade.
 
-use crate::shell::{Curve, Look, Setting};
+use crate::shell::{Curve, Look, PAUSE_FADE_MS, Setting, crossfade_ms, pause_fade_ms};
 use crate::song::{KEPT_MAX, Kept, PhoneSong, id_list, tokens, ytm_list, ytm_of};
 use crate::state::{Output, Place, PlaceKind, Playback, Repeat, Track, on_phone_player};
 use crate::{Brain, Due, Flow};
@@ -21,9 +21,6 @@ const STUCK_TICKS: i32 = 3;
 const FAIL_MAX: i32 = 3;
 /// The crossfade's check.
 const TICK_MS: i64 = 250;
-/// How long the fades of a pause and a resume take.
-const PAUSE_FADE_MS: i32 = 280;
-const CROSSFADE_MAX_S: i32 = 12;
 /// A song's radio's place key: this and the seed's video id.
 const RADIO_PREFIX: &str = "ytmradio:";
 /// A radio asks for its next page this many songs before its end, and takes so many of an answer.
@@ -1071,11 +1068,11 @@ impl Brain {
     // ---- the sound: gains, fades, gapless, crossfade
 
     fn fade_pause(&self) -> bool {
-        self.shell.flag("fade_pause", false)
+        pause_fade_ms(&*self.shell) > 0
     }
 
     fn crossfade_ms(&self) -> i64 {
-        i64::from(self.shell.int("crossfade_s", 0).clamp(0, CROSSFADE_MAX_S)) * 1000
+        i64::from(crossfade_ms(&*self.shell))
     }
 
     /// The levels of the playing voice and of the one fading out under it.

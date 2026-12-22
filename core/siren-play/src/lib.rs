@@ -6,11 +6,12 @@ pub mod mixed;
 mod phone;
 mod shell;
 pub mod song;
+pub mod spotify;
 pub mod state;
 mod store;
 
 pub use phone::{Focus, FocusAction, focus_action};
-pub use shell::{Curve, Look, Setting, Shell};
+pub use shell::{Curve, Look, Setting, Settings, Shell};
 pub use store::{Store, Watcher};
 
 use phone::Phone;

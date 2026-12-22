@@ -3,6 +3,7 @@ package com.oneuibook.siren.next.spotify
 import android.content.Context
 import android.os.Build
 import android.provider.Settings
+import com.oneuibook.siren.next.core.ffi.isSiblingDevice
 import java.util.Locale
 
 /*
@@ -244,12 +245,7 @@ object DeviceNames {
      * Z Fold6)" ↔ "Siren (Galaxy Z Fold6)"; until both are 2.6.1 they may even be called the same). Another phone's or
      * tablet's Siren has its own name.
      */
-    fun isSibling(id: String, name: String, ownId: String?, ownName: String?): Boolean {
-        if (ownName.isNullOrEmpty() || id == ownId || !isSirenName(name) || !isSirenName(ownName)) return false
-        fun phone(n: String) = n.trim().substringAfter('(', "").substringBeforeLast(')').trim()
-        val a = phone(name); val b = phone(ownName)
-        return a.isNotEmpty() && a == b
-    }
+    fun isSibling(id: String, name: String, ownId: String?, ownName: String?): Boolean = isSiblingDevice(id, name, ownId, ownName.orEmpty())
 
     /** [rawName] with a known model code replaced by its official name; "" for an empty or "unknown" name. */
     fun resolve(rawName: String?, manufacturer: String = "", ko: Boolean = korean()): String {

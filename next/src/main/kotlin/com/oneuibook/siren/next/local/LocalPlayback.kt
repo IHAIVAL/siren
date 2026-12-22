@@ -15,6 +15,7 @@ import com.oneuibook.siren.next.state.PlayerStore
 import com.oneuibook.siren.next.state.Quality
 import com.oneuibook.siren.next.state.RepeatMode
 import com.oneuibook.siren.next.state.core
+import com.oneuibook.siren.next.state.keep
 import com.oneuibook.siren.next.ytm.YtmStream
 import java.util.Random
 
@@ -224,16 +225,7 @@ class LocalPlayback(
         override fun flag(name: String, or: Boolean) = prefs.getBoolean(name, or)
         override fun number(name: String, or: Int) = prefs.getInt(name, or)
         override fun long(name: String, or: Long) = prefs.getLong(name, or)
-        override fun keep(settings: List<Setting>) {
-            val e = prefs.edit()
-            for (s in settings) when (s) {
-                is Setting.Text -> e.putString(s.name, s.v)
-                is Setting.Flag -> e.putBoolean(s.name, s.v)
-                is Setting.Number -> e.putInt(s.name, s.v)
-                is Setting.Long -> e.putLong(s.name, s.v)
-            }
-            e.apply()
-        }
+        override fun keep(settings: List<Setting>) = prefs.keep(settings)
 
         override fun open(voice: ULong, song: PhoneSong): Boolean {
             voices[voice] = open(LocalSong.of(song)) ?: return false
