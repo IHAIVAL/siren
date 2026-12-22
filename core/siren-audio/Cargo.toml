@@ -1,0 +1,14 @@
+[package]
+name = "siren-audio"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rubato = { workspace = true }
+symphonia = { workspace = true }
+symphonia-adapter-libopus = { workspace = true }
+
+[dev-dependencies]
+siren-golden = { workspace = true }

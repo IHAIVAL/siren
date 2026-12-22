@@ -1,0 +1,358 @@
+//! The sound engine (siren-audio) as the app drives it: songs opened from a file or from Kotlin's own bytes, and the
+//! mixed samples for the output Kotlin opened.
+
+use crate::hold;
+use siren_audio::gain::{self, Curve};
+use siren_audio::source::{FileSource, Source};
+use siren_audio::tags::{self, Tags};
+use siren_audio::{Engine, Events, Mixer, Voice};
+use std::io;
+use std::sync::{Arc, Mutex};
+
+#[derive(Debug, uniffi::Error)]
+pub enum SoundReadError {
+    Failed { reason: String },
+}
+
+impl std::fmt::Display for SoundReadError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Self::Failed { reason } = self;
+        f.write_str(reason)
+    }
+}
+
+impl std::error::Error for SoundReadError {}
+
+impl From<uniffi::UnexpectedUniFFICallbackError> for SoundReadError {
+    fn from(e: uniffi::UnexpectedUniFFICallbackError) -> Self {
+        Self::Failed { reason: e.reason }
+    }
+}
+
+/// A song's bytes held by Kotlin: a stream's ranges, a music server's file.
+#[uniffi::export(with_foreign)]
+pub trait SoundSource: Send + Sync {
+    /// Called first and once, where waiting is no harm; answers how many bytes there are.
+    fn open(&self) -> Result<u64, SoundReadError>;
+    /// Up to `len` bytes from `at` on; none at the end.
+    fn read(&self, at: u64, len: u32) -> Result<Vec<u8>, SoundReadError>;
+}
+
+/// What becomes of a song. Told on the engine's threads: nothing here may take long.
+#[uniffi::export(with_foreign)]
+pub trait SoundEvents: Send + Sync {
+    fn ready(&self);
+    fn ended(&self);
+    fn failed(&self, why: String);
+    /// Not a format read here: the phone's own player may know it.
+    fn unsupported(&self, why: String);
+}
+
+struct Told(Arc<dyn SoundEvents>);
+
+impl Events for Told {
+    fn ready(&self) {
+        self.0.ready();
+    }
+    fn ended(&self) {
+        self.0.ended();
+    }
+    fn failed(&self, why: String) {
+        self.0.failed(why);
+    }
+    fn unsupported(&self, why: String) {
+        self.0.unsupported(why);
+    }
+}
+
+struct Foreign {
+    src: Arc<dyn SoundSource>,
+    len: u64,
+}
+
+impl Source for Foreign {
+    fn read_at(&self, pos: u64, buf: &mut [u8]) -> io::Result<usize> {
+        if pos >= self.len || buf.is_empty() {
+            return Ok(0);
+        }
+        let len = u32::try_from(buf.len()).unwrap_or(u32::MAX);
+        let b = self.src.read(pos, len).map_err(|e| io::Error::other(e.to_string()))?;
+        let n = b.len().min(buf.len());
+        buf[..n].copy_from_slice(&b[..n]);
+        Ok(n)
+    }
+
+    fn len(&self) -> u64 {
+        self.len
+    }
+}
+
+#[derive(uniffi::Record)]
+pub struct SoundFill {
+    /// Frames written; none when the rate changed.
+    pub frames: u32,
+    /// Frames a second of what comes next.
+    pub rate: u32,
+    /// Something plays, or waits for its samples.
+    pub playing: bool,
+}
+
+#[derive(uniffi::Object)]
+pub struct SoundEngine {
+    engine: Arc<Engine>,
+    /// (only the output's thread takes it, so it never waits)
+    mixer: Mutex<Mixer>,
+}
+
+#[uniffi::export]
+impl SoundEngine {
+    #[uniffi::constructor]
+    pub fn new(rate: u32) -> Arc<Self> {
+        let (engine, mixer) = Engine::new(rate);
+        Arc::new(Self {
+            engine,
+            mixer: Mutex::new(mixer),
+        })
+    }
+
+    /// Mixes the next `frames` into the memory at `address`: room for two 32-bit floats a frame, the output's own buffer,
+    /// which must stay where it is until this returns.
+    pub fn fill(&self, address: u64, frames: u32) -> SoundFill {
+        // SAFETY: the caller hands the address of a direct ByteBuffer it holds, of at least `frames` frames and aligned
+        // to 4 (Kotlin's SongOut, the only caller), and nothing else touches it during the call.
+        let buf = unsafe { std::slice::from_raw_parts_mut(address as *mut f32, frames as usize * 2) };
+        let f = hold(&self.mixer).fill(buf);
+        SoundFill {
+            frames: f.frames as u32,
+            rate: f.rate,
+            playing: f.playing,
+        }
+    }
+
+    /// Frames mixed since the start.
+    pub fn mixed(&self) -> u64 {
+        self.engine.mixed()
+    }
+
+    /// To be called often while the output runs, with how many of the mixed frames were heard.
+    pub fn tend(&self, heard: u64) {
+        self.engine.tend(heard);
+    }
+
+    /// The output threw away what it had not played.
+    pub fn cut(&self) {
+        self.engine.cut();
+    }
+
+    /// Opens the file behind a descriptor, which is this song's from here on (closed with it), `len` bytes from `start`
+    /// (None: all of it).
+    pub fn open_descriptor(
+        &self,
+        fd: i32,
+        start: u64,
+        len: Option<u64>,
+        start_ms: u64,
+        events: Arc<dyn SoundEvents>,
+    ) -> Arc<SoundVoice> {
+        self.open(
+            move || descriptor(fd).and_then(|f| FileSource::new(f, start, len)),
+            start_ms,
+            events,
+        )
+    }
+
+    pub fn open_path(&self, path: String, start_ms: u64, events: Arc<dyn SoundEvents>) -> Arc<SoundVoice> {
+        self.open(
+            move || FileSource::new(std::fs::File::open(path)?, 0, None),
+            start_ms,
+            events,
+        )
+    }
+
+    pub fn open_source(
+        &self,
+        source: Arc<dyn SoundSource>,
+        start_ms: u64,
+        events: Arc<dyn SoundEvents>,
+    ) -> Arc<SoundVoice> {
+        let open = move || {
+            let len = source.open().map_err(|e| io::Error::other(e.to_string()))?;
+            Ok(Foreign { src: source, len })
+        };
+        self.open(open, start_ms, events)
+    }
+}
+
+impl SoundEngine {
+    fn open<S: Source + 'static>(
+        &self,
+        open: impl FnOnce() -> io::Result<S> + Send + 'static,
+        start_ms: u64,
+        events: Arc<dyn SoundEvents>,
+    ) -> Arc<SoundVoice> {
+        let open = move || open().map(|s| Arc::new(s) as Arc<dyn Source>);
+        Arc::new(SoundVoice(self.engine.open(open, start_ms, Arc::new(Told(events)))))
+    }
+}
+
+#[cfg(unix)]
+fn descriptor(fd: i32) -> io::Result<std::fs::File> {
+    use std::os::fd::{FromRawFd, OwnedFd};
+    if fd < 0 {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    // SAFETY: Kotlin detached it from its owner (ParcelFileDescriptor.detachFd), so it is open and nobody else closes it.
+    Ok(unsafe { OwnedFd::from_raw_fd(fd) }.into())
+}
+
+#[cfg(not(unix))]
+fn descriptor(_: i32) -> io::Result<std::fs::File> {
+    Err(io::ErrorKind::Unsupported.into())
+}
+
+/// One song in a [`SoundEngine`].
+#[derive(uniffi::Object)]
+pub struct SoundVoice(Voice);
+
+#[uniffi::export]
+impl SoundVoice {
+    pub fn play(&self) {
+        self.0.play();
+    }
+    pub fn pause(&self) {
+        self.0.pause();
+    }
+    pub fn seek(&self, ms: u64) {
+        self.0.seek(ms);
+    }
+    /// The levels of its two channels, 1 being the song's own.
+    pub fn gain(&self, left: f32, right: f32) {
+        self.0.gain(left, right);
+    }
+    /// Its level over [`SoundVoice::gain`], in `ms` (0: at once) from `from` (None: from where it is) to `to`.
+    pub fn fade(&self, curve: FadeCurve, from: Option<f32>, to: f32, ms: u32) {
+        self.0.fade(curve, from, to, ms);
+    }
+    /// The song that starts with the frame after this one's last.
+    pub fn follow(&self, next: Option<Arc<SoundVoice>>) {
+        self.0.follow(next.as_ref().map(|n| &n.0));
+    }
+    pub fn position_ms(&self, heard: u64) -> u64 {
+        self.0.position_ms(heard)
+    }
+    pub fn duration_ms(&self) -> u64 {
+        self.0.duration_ms()
+    }
+    pub fn playing(&self, heard: u64) -> bool {
+        self.0.playing(heard)
+    }
+    pub fn release(&self) {
+        self.0.release();
+    }
+}
+
+pub type FadeCurve = Curve;
+
+#[uniffi::remote(Enum)]
+pub enum FadeCurve {
+    Smooth,
+    CrossIn,
+    CrossOut,
+}
+
+/// How far a fade is at `k` (0..1) of its way; [`Curve::CrossOut`] goes from 1 to 0.
+#[uniffi::export]
+pub fn fade_curve(curve: FadeCurve, k: f32) -> f32 {
+    gain::curve(curve, k)
+}
+
+#[derive(uniffi::Record)]
+pub struct ChannelGains {
+    pub left: f32,
+    pub right: f32,
+}
+
+#[uniffi::export]
+pub fn balance_gains(balance: i32) -> ChannelGains {
+    let [left, right] = gain::balance(balance);
+    ChannelGains { left, right }
+}
+
+#[uniffi::export]
+pub fn balance_of_slider(x: f32) -> i32 {
+    gain::balance_of(x)
+}
+
+pub type GainTags = Tags;
+
+#[uniffi::remote(Record)]
+pub struct GainTags {
+    pub track_gain: Option<f32>,
+    pub track_peak: Option<f32>,
+    pub album_gain: Option<f32>,
+    pub album_peak: Option<f32>,
+}
+
+/// The ReplayGain values in a part of an audio file (its start, or its end).
+#[uniffi::export]
+pub fn read_gain_tags(bytes: Vec<u8>) -> GainTags {
+    tags::parse(&bytes)
+}
+
+#[uniffi::export]
+pub fn replay_gain(tags: GainTags, album: bool) -> f32 {
+    gain::replay_gain(&tags, album)
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use std::os::fd::IntoRawFd;
+    use std::sync::mpsc::{Sender, channel};
+    use std::time::Duration;
+
+    struct Says(Mutex<Sender<String>>);
+
+    impl Says {
+        fn say(&self, what: &str) {
+            let _ = hold(&self.0).send(what.to_owned());
+        }
+    }
+
+    impl SoundEvents for Says {
+        fn ready(&self) {
+            self.say("ready");
+        }
+        fn ended(&self) {
+            self.say("ended");
+        }
+        fn failed(&self, why: String) {
+            self.say(&why);
+        }
+        fn unsupported(&self, why: String) {
+            self.say(&why);
+        }
+    }
+
+    /// As Android hands a song over: a descriptor, with the file somewhere inside it (an asset, a backup).
+    #[test]
+    fn a_descriptor_is_a_song() {
+        let wav = include_bytes!("../../siren-audio/tests/media/pcm24.wav");
+        let path = std::env::temp_dir().join(format!("siren-fd-{}", std::process::id()));
+        std::fs::write(&path, [&[7; 100], &wav[..], &[7; 100]].concat()).expect("written");
+        let fd = std::fs::File::open(&path).expect("there").into_raw_fd();
+        std::fs::remove_file(&path).expect("removed");
+        let (tell, told) = channel();
+        let e = SoundEngine::new(44_100);
+        let v = e.open_descriptor(fd, 100, Some(wav.len() as u64), 0, Arc::new(Says(Mutex::new(tell))));
+        assert_eq!(told.recv_timeout(Duration::from_secs(10)).as_deref(), Ok("ready"));
+        v.play();
+        let mut buf = vec![0f32; 2 * 4410];
+        // (the first answer may be only that the song has another rate)
+        let mut fill = || e.fill(buf.as_mut_ptr() as u64, 4410);
+        let f = Some(fill()).filter(|f| f.frames > 0).unwrap_or_else(fill);
+        assert!(f.playing && f.frames == 4410);
+        assert!(buf.iter().any(|s| *s != 0.0));
+        assert!(v.duration_ms() > 0);
+    }
+}
