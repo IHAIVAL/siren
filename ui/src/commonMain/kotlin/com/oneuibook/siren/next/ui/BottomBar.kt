@@ -156,8 +156,8 @@ fun BottomBar(
         } else keys?.hide()
     }
     val first = places.firstOrNull() ?: NavTabs.HOME
-    val labels = slots.map { k -> if (k == "search") ctx.getString(R.string.search) else ctx.getString(NavTabs.label(k, m.source)) }
-    val icons = slots.map { k -> if (k == "search") BIcon.SEARCH else NavTabs.icon(k, m.source) }
+    val labels = slots.map { k -> if (k == "search") ctx.getString(R.string.search) else ctx.getString(NavTabs.label(k, m.mode)) }
+    val icons = slots.map { k -> if (k == "search") BIcon.SEARCH else NavTabs.icon(k, m.mode) }
     val t = opening?.let { BarSong(it.title, it.artist) } ?: s.track?.let { BarSong(it.title, it.artist) }
     val art = s.track?.let { ready[it.id]?.cover }
     val trackImg = remember(art) { art?.asImageBitmap() }
@@ -349,7 +349,7 @@ fun BottomBar(
                 drawIntoCanvas { BIcons.draw(it.androidCanvas, BIcon.SEARCH, pill.cx * dp, pill.cy * dp, 24f * dp, ink(dark).copy(alpha = fa).toArgb()) }
                 g.foldTab?.let { ft ->
                     val on = NavTabs.tabOf(first) == m.tab
-                    drawIntoCanvas { BIcons.draw(it.androidCanvas, NavTabs.icon(first, m.source), ft.cx * dp, ft.cy * dp, 24f * dp, (if (on) accent else ink(dark)).copy(alpha = fa).toArgb()) }
+                    drawIntoCanvas { BIcons.draw(it.androidCanvas, NavTabs.icon(first, m.mode), ft.cx * dp, ft.cy * dp, 24f * dp, (if (on) accent else ink(dark)).copy(alpha = fa).toArgb()) }
                 }
             }
         }

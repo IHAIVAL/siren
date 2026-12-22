@@ -136,6 +136,7 @@
     <string name="nav_songs">노래</string>
     <string name="nav_shared">공용</string>
     <string name="recap_title">리캡</string>
+    <string name="nav_source_all">통합</string>
     <string name="nav_source_local">내 기기</string>
     <string name="nav_source_spotify">Spotify</string>
     <string name="nav_source_switch">로컬·스트리밍 전환</string>

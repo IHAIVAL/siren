@@ -78,7 +78,8 @@ class SearchState(private val prefs: SharedPreferences) {
     var picked by mutableStateOf(SearchScope.of(prefs.getString(SearchScope.PREF, null)))
         private set
 
-    /** Where searches look while [browse] is the browse source. */
+    /** Where searches look while [mode] is what the pages show. */
+    fun scope(mode: BrowseMode): SearchScope = mode.source?.let(::scope) ?: picked ?: SearchScope.ALL
     fun scope(browse: Source): SearchScope = SearchScope.effective(picked, browse)
 
     /** A source chip tapped: searches look there from now on (what was searched is searched there at once). */
@@ -169,7 +170,7 @@ class SearchState(private val prefs: SharedPreferences) {
 fun SearchPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
     val s = m.search
     val liked = m.checks.collectAsState()
-    val scope = s.scope(m.source)
+    val scope = s.scope(m.mode)
     val got = s.answers
     remember(scope) { got.scoped(scope) }
     val device = m.local?.state?.collectAsState()

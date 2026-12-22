@@ -501,7 +501,7 @@ private fun NavBar(m: BrowseModel) {
     val up = stringResource(R.string.nav_move_up); val down = stringResource(R.string.nav_move_down); val remove = stringResource(R.string.nav_remove_tab)
     Group(stringResource(R.string.nav_tabs)) {
         places.forEachIndexed { i, k ->
-            GroupRow(stringResource(NavTabs.title(k, m.source)), NavTabs.icon(k, m.source)) {
+            GroupRow(stringResource(NavTabs.title(k, m.mode)), NavTabs.icon(k, m.mode)) {
                 MoveButton(true, i > 0, up) { nav.move(i, -1) }
                 MoveButton(false, i < places.size - 1, down) { nav.move(i, 1) }
                 val look = LocalLook.current
@@ -515,7 +515,7 @@ private fun NavBar(m: BrowseModel) {
         if (places.size < NavTabs.MAX) {
             GroupRow(stringResource(R.string.nav_add_tab), BIcon.PLUS, onClick = { adding = !adding })
             if (adding) nav.addable().forEach { k ->
-                GroupRow(stringResource(NavTabs.title(k, m.source)), NavTabs.icon(k, m.source), onClick = { nav.add(k); adding = false })
+                GroupRow(stringResource(NavTabs.title(k, m.mode)), NavTabs.icon(k, m.mode), onClick = { nav.add(k); adding = false })
             }
         }
         GroupRow(stringResource(R.string.nav_reset), BIcon.REPEAT, onClick = { nav.reset() })
