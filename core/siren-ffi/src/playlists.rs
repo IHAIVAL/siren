@@ -155,7 +155,7 @@ fn news(n: News) -> PlaylistNews {
     }
 }
 
-fn done(d: Done) -> PlaylistDone {
+pub(crate) fn done(d: Done) -> PlaylistDone {
     PlaylistDone {
         ok: d.ok,
         count: d.count as u32,
@@ -168,7 +168,7 @@ fn done(d: Done) -> PlaylistDone {
 /// files/unified_playlists_v1.json: what is in it, and every change.
 #[derive(uniffi::Object)]
 pub struct PlaylistFile {
-    lists: Mutex<Playlists>,
+    pub(crate) lists: Mutex<Playlists>,
     first: Mutex<Option<News>>,
 }
 

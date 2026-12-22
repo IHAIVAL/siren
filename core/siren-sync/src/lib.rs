@@ -1,8 +1,10 @@
-//! What the user keeps in the app and shares between devices: the shared playlists and likes ([playlists]), two devices'
-//! copies put together ([merge]), what still has to go to Spotify ([sending]), and the play history ([recap]). The files
-//! are the ones the Kotlin app wrote, in the same form. Nothing here fetches.
+//! What the user keeps in the app and shares between devices: the shared playlists and likes ([playlists]), the likes given
+//! in the services' own apps ([likes]), two devices' copies put together ([merge]), what still has to go to Spotify
+//! ([sending]), and the play history ([recap]). The files are the ones the Kotlin app wrote, in the same form. Nothing here
+//! fetches.
 
 pub mod entry;
+pub mod likes;
 pub mod merge;
 pub mod playlists;
 pub mod recap;
