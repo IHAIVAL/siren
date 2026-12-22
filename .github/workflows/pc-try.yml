@@ -1,0 +1,48 @@
+# A quick try of how the PC app is started by Java's own launcher, on the build already made.
+name: pc-try
+on:
+  push:
+    branches: ['claude/project-thread-h2ucww']
+    paths: ['.github/workflows/pc-try.yml']
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: The build
+        run: |
+          $f = Invoke-RestMethod -Headers @{ Authorization = "Bearer ${{ github.token }}" } "https://api.github.com/repos/${{ github.repository }}/contents/pc?ref=u1-shots" | Where-Object name -like '*df3d61c.zip'
+          Invoke-WebRequest $f.download_url -OutFile b.zip; 7z x b.zip -ob | Out-Null
+          $a = (Get-ChildItem b -Recurse -Filter SirenPc.cfg).Directory.Parent.FullName
+          Get-Content $a\app\SirenPc.cfg
+          Copy-Item $env:JAVA_HOME\bin\javaw.exe, $env:JAVA_HOME\bin\java.exe $a\runtime\bin
+          Get-ChildItem $a\runtime\bin | Format-Wide -Column 5
+          $c = Get-Content $a\app\SirenPc.cfg
+          function all($n) { $c | Where-Object { $_.StartsWith("$n=") } | ForEach-Object { $_.Substring($n.Length + 1).Replace('$APPDIR', 'app').Replace('\', '/') } }
+          $x = @(all 'java-options' | Where-Object { !$_.StartsWith('-Djpackage') }) + @('-cp', ((all 'app.classpath') -join ';'), (all 'app.mainclass'))
+          [IO.File]::WriteAllText("$a\app\siren.args", (($x | ForEach-Object { '"' + $_ + '"' }) -join "`n"))
+          Get-Content $a\app\siren.args
+          New-Item -ItemType Directory C:\plain, "$env:LOCALAPPDATA\새 폴더" | Out-Null
+          Copy-Item -Recurse $a C:\plain\Siren; Copy-Item -Recurse $a "$env:LOCALAPPDATA\새 폴더\Siren"
+      - name: Ways to start it
+        run: |
+          $short = (New-Object -ComObject Scripting.FileSystemObject).GetFolder("$env:LOCALAPPDATA\새 폴더\Siren").ShortPath
+          "short: $short"
+          foreach ($t in @(@('plain', 'C:\plain\Siren', 'java'), @('korean', "$env:LOCALAPPDATA\새 폴더\Siren", 'java'), @('short', $short, 'java'), @('short-w', $short, 'javaw'))) {
+            "=== $($t[0])"
+            $o = "C:\out-$($t[0])"; mkdir $o | Out-Null
+            $p = Start-Process -PassThru -NoNewWindow -WorkingDirectory $t[1] "$($t[1])\runtime\bin\$($t[2]).exe" -ArgumentList '@app\siren.args', '--check', $o -RedirectStandardOutput "$o\stdout" -RedirectStandardError "$o\stderr"
+            if (!$p.WaitForExit(100000)) { "still running: $($p.MainWindowTitle)"; & $env:JAVA_HOME\bin\jstack $p.Id 2>$null | Select-String -Context 0,12 'AWT-EventQueue|"main"' ; $p.Kill($true) } else { "exit $($p.ExitCode)" }
+            Get-Content $o\stdout, $o\stderr -ErrorAction SilentlyContinue | Select-Object -First 40
+            Get-ChildItem $o | ForEach-Object Name
+            if (Test-Path $o\report.txt) { Get-Content $o\report.txt -TotalCount 12 }
+          }
