@@ -29,6 +29,11 @@ class PcPlayer(private val out: SongOut) : AutoCloseable {
 
     @Volatile var now = Now()
         private set
+    /** As asked last; [now] has them a moment later, when this player's thread came to it. */
+    @Volatile var shuffleAsked = false
+        private set
+    @Volatile var repeatAsked = RepeatMode.OFF
+        private set
     /** Told on this player's thread whenever [now] or the place in the song is another. */
     var changed: () -> Unit = {}
     /** Told when a song starts here: whatever else plays must stop. */
@@ -50,21 +55,27 @@ class PcPlayer(private val out: SongOut) : AutoCloseable {
 
     init { out.broken += { run { change { it.copy(playing = false, error = NO_OUTPUT) } } } }
 
-    fun play(list: List<MusicSong>, index: Int, shuffle: Boolean = now.shuffle) = run {
-        if (index !in list.indices) return@run
-        failures = 0
-        val n = Now(list, index, true, repeat = now.repeat)
-        start(if (shuffle) shuffled(n) else n)
+    fun play(list: List<MusicSong>, index: Int, shuffle: Boolean = shuffleAsked) {
+        if (index !in list.indices) return
+        shuffleAsked = shuffle
+        run {
+            failures = 0
+            val n = Now(list, index, true, repeat = now.repeat)
+            start(if (shuffle) shuffled(n) else n)
+        }
     }
 
     /** To the [index]-th of the queue as it plays. */
     fun jump(index: Int) = run { if (index in now.queue.indices) start(now.copy(index = index, playing = true)) }
 
-    fun shuffle(on: Boolean) = run {
-        val n = now
-        if (on == n.shuffle) return@run
-        change { if (on) shuffled(n) else n.copy(queue = n.plain, index = n.plain.indexOf(n.song).coerceAtLeast(0), shuffle = false) }
-        follow()
+    fun shuffle(on: Boolean) {
+        shuffleAsked = on
+        run {
+            val n = now
+            if (on == n.shuffle) return@run
+            change { if (on) shuffled(n) else n.copy(queue = n.plain, index = n.plain.indexOf(n.song).coerceAtLeast(0), shuffle = false) }
+            follow()
+        }
     }
 
     /** How loud, 0–1: the sleep timer's way out. */
@@ -73,7 +84,10 @@ class PcPlayer(private val out: SongOut) : AutoCloseable {
 
     fun heldChanged() = run { follow() }
 
-    fun repeat(to: RepeatMode) = run { if (to != now.repeat) { change { it.copy(repeat = to) }; follow() } }
+    fun repeat(to: RepeatMode) {
+        repeatAsked = to
+        run { if (to != now.repeat) { change { it.copy(repeat = to) }; follow() } }
+    }
 
     fun toggle() = run { if (now.playing) pauseNow() else resume() }
 

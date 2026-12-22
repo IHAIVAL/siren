@@ -94,7 +94,7 @@ class PcPlay(
         store.update { s ->
             val t = s.track?.takeIf { it.id == id } ?: track(song.id) ?: Track(id, song.title, song.artist, song.album, song.durationMs)
             val b = if (s.track?.id == id) s else s.withTrack(t, s.palette)
-            b.copy(upNext = next, context = place, shuffle = n.shuffle, repeat = n.repeat,
+            b.copy(upNext = next, context = place, shuffle = files.shuffleAsked, repeat = files.repeatAsked,
                 playback = b.playback.copy(playing = n.playing, positionMs = at, reportedAtMs = now, durationMs = files.durationMs(), heardMs = -1))
         }
         if (fresh || store.value.fileQuality == null) readQuality(id, song.file)

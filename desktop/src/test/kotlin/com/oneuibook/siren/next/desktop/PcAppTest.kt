@@ -27,6 +27,7 @@ import org.junit.Test
 import java.awt.EventQueue
 import java.io.File
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
 
 class PcAppTest {
     @Before fun libraries() = Libraries.find()
@@ -207,6 +208,25 @@ class PcAppTest {
             // (what the files' player still has to say is not shown)
             EventQueue.invokeAndWait { app.browse.logout(PcActions(app, {}) {}) }
             assertNull(app.store.value.track)
+        } finally { app.close() }
+    }
+
+    @Test fun `repeat and shuffle show what was pressed though the player says its old word once more`() {
+        val app = app()
+        try {
+            app.folders.useFolders(songs())
+            waitFor("the songs") { app.library.songs.size == 2 && app.folders.scan.value.unread == null }
+            EventQueue.invokeAndWait { app.play.playLocal(app.library.songs, 0) }
+            waitFor("the file") { app.store.value.track != null }
+            val busy = CountDownLatch(1)
+            app.files.held = { busy.await(); false }
+            app.files.heldChanged()   // (its thread has other things to do)
+            EventQueue.invokeAndWait { app.play.cycleRepeat(); app.play.toggleShuffle(); app.files.changed() }
+            repeat(2) { EventQueue.invokeAndWait {} }
+            assertEquals(RepeatMode.ALL to true, app.store.value.repeat to app.store.value.shuffle)
+            busy.countDown()
+            waitFor("the player") { app.files.now.repeat == RepeatMode.ALL && app.files.now.shuffle }
+            assertEquals(RepeatMode.ALL to true, app.store.value.repeat to app.store.value.shuffle)
         } finally { app.close() }
     }
 
