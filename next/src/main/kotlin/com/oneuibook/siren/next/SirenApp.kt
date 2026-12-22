@@ -864,6 +864,10 @@ class SirenApp : Application() {
         com.oneuibook.siren.next.lyrics.LyricsTitle.lookup = com.oneuibook.siren.next.lyrics.LyricsTitle.Lookup(
             com.oneuibook.siren.next.lyrics.Genius(LyricsHttp.URL), { "genius" in browse.lyrics.asked(sync = false) },
             pick.providers.firstOrNull { it.id == "netease" }, pick.providers.firstOrNull { it.id == "qq" })
+        // (the .lrc beside a song on the user's own music server comes before every provider)
+        fun fileWords(q: com.oneuibook.siren.next.lyrics.LyricsQuery, wantKo: Boolean) = q.key.takeIf { it.startsWith("local:net.") }?.let {
+            com.oneuibook.siren.next.lyrics.FileWords.of(runCatching { net.words(it.removePrefix("local:net.")) }.getOrNull(), getString(R.string.net_lyrics), q.durationMs, wantKo)
+        }
         lyrics = LyricsStore(java.io.File(cacheDir, com.oneuibook.siren.next.settings.LYRICS_DIR), Executors.newSingleThreadExecutor(), { q, key ->
             if (ci) return@LyricsStore com.oneuibook.siren.next.ci.CiSpotify.lyrics()
             val lp = browse.lyrics
@@ -871,7 +875,7 @@ class SirenApp : Application() {
             com.oneuibook.siren.next.lyrics.LyricsTrail.begin(key)
             val sync = lp.asked(sync = true)
             // (2.0.0 b68 Q1: the synced lyrics show at once, the translation is laid on when it comes)
-            val synced = pick.find(q, wantKo, sync, key)?.also { lyrics.early(key, it) }
+            val synced = com.oneuibook.siren.next.lyrics.FileWords.first(fileWords(q, wantKo)) { pick.find(q, wantKo, sync, key) }?.also { lyrics.early(key, it) }
             // (Q3: a song skipped past goes no further than what it has)
             if (lyrics.stopped(key)) return@LyricsStore synced
             val quick = synced?.let { quickMachine(it, key) }
@@ -917,7 +921,10 @@ class SirenApp : Application() {
         if (!ci) runCatching { com.oneuibook.siren.next.settings.UpdateNotice.schedule(this) }
         lyricsLink = com.oneuibook.siren.next.lyrics.LyricsLink(pins, pick.providers,
             com.oneuibook.siren.next.lyrics.Namuwiki(LyricsHttp.URL, null), com.oneuibook.siren.next.lyrics.Genius(LyricsHttp.URL), LyricsHttp.URL, io,
-            auto = { q -> pick.find(q, korean && browse.lyrics.koTrans(), browse.lyrics.asked(sync = true)) },
+            auto = { q ->
+                val wantKo = korean && browse.lyrics.koTrans()
+                com.oneuibook.siren.next.lyrics.FileWords.first(fileWords(q, wantKo)) { pick.find(q, wantKo, browse.lyrics.asked(sync = true)) }
+            },
             wantKo = { korean && browse.lyrics.koTrans() },
             pastedLabel = { getString(R.string.lyrics_src_pasted) },
             changed = { t -> lyrics.again(t) },
@@ -1072,7 +1079,7 @@ class SirenApp : Application() {
         override fun held() = (store.value.playback.playing && elsewhere() && (spotify.sentAway || link.remote.on) && SystemClock.elapsedRealtime() - leftAt < FOLLOW_MS) ||
             link.busy || com.oneuibook.siren.next.selftest.SelfTest.running || com.oneuibook.siren.next.pregen.Pregen.running ||
             // (a music server just added or scanned again by hand: read to its end)
-            net.scanningForUser ||
+            net.scanningForUser || net.keep.busy ||
             // (paused by a call: the song goes on after it)
             (store.value.track != null && getSystemService(android.media.AudioManager::class.java)?.mode.let { it != null && it != android.media.AudioManager.MODE_NORMAL })
         override fun rest() {

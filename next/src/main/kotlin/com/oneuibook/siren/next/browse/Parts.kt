@@ -417,6 +417,20 @@ fun isAway(id: String): Boolean {
 
 private const val NET_ID = "local:net."
 
+const val TAG_NET = "net_song"
+const val TAG_NET_KEPT = "net_song_kept"
+
+/** The mark of a music server's song ([id], "local:net.…"; plan 10): a disk, or an arrow down once it stays on the phone. */
+@Composable
+fun NetMark(id: String) {
+    if (!id.startsWith(NET_ID)) return
+    val net = com.oneuibook.siren.next.settings.netMusic()
+    val kept = if (net == null) false else { val st by net.keep.state.collectAsState(); remember(id, st) { net.keep.has(id.removePrefix(NET_ID)) } }
+    val say = stringResource(if (kept) R.string.net_kept else R.string.net_title)
+    Icon(if (kept) BIcon.DOWNLOAD else BIcon.STORAGE, LocalLook.current.text3,
+        Modifier.size(20.dp).testTag(if (kept) TAG_NET_KEPT else TAG_NET).semantics { contentDescription = say }, size = 14f)
+}
+
 /** The row's mark for [a]: YouTube Music's logo for a song 폴백 모드 will play, "재생 불가" for one nothing will. */
 @Composable
 fun AheadMark(a: YtmFallback.Ahead, color: Color) {
@@ -480,6 +494,7 @@ fun TrackRow(
         }
         // (user 12-03 "좋아요 한 노래는 탐색창에서도 보이게": the plateau's ✓ in every song list)
         AheadMark(ahead, look.text2)
+        NetMark(it.id)
         if (liked) Icon(BIcon.CHECK, look.accent, Modifier.size(24.dp).semantics { contentDescription = "liked" }, size = 16f)
         if (more != null) Icon(BIcon.MORE, look.text2, Modifier.size(40.dp).pressable(Press.ICON, more), size = 18f)
     }

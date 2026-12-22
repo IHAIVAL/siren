@@ -521,7 +521,8 @@ class Link(private val app: SirenApp) {
         // (a song file the other device has and this one doesn't: the same song from YouTube Music, for the playing
         // one and a few after it; the rest wait for L4, streaming from that device)
         fun file(x: LinkSong, i: Int): LocalSong? {
-            byId["local:" + x.id]?.let { return it }
+            // (a music server's song has the same id on every device that has the server)
+            (if (x.id.startsWith("net.")) app.library.byId() else byId)["local:" + x.id]?.takeIf(app.local.playable)?.let { return it }
             LinkMatch.file(x, lib)?.let { return it }
             if (i < s.index || i > s.index + YTM_AHEAD || clock() > deadline) return null
             return runCatching { app.ytmSame(x.title, x.artist, x.durationMs) }.getOrNull()?.let { LocalSong.ofYtm(it) }

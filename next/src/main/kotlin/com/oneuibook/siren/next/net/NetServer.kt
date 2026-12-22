@@ -10,8 +10,9 @@ import java.security.SecureRandom
  * A music server the user added (plan 4, 7): where it is and which of its folders hold music. The password is never
  * part of it: it is kept in [SecureVault] only ([NetSources.password]).
  *
- * [kind]: [SMB] for now (WebDAV and FTP come later, plan 3). [share]: the SMB share; [folders]: folders inside it
- * ("" = the whole share). [user] empty: a guest sign-in.
+ * [kind]: [SMB], [DAV] or [FTP]. [share]: the SMB share, or the path of the WebDAV address ("" for FTP); [folders]:
+ * folders inside it ("" = all of it). [user] empty: a guest sign-in. [plain]: FTP without encryption, turned on by the
+ * user. [pin]: the fingerprint of the server's own certificate, once the user trusted it ([NetTls]).
  */
 data class NetServer(
     val id: String,
@@ -23,25 +24,80 @@ data class NetServer(
     val folders: List<String>,
     val user: String = "",
     val domain: String = "",
+    val plain: Boolean = false,
+    val pin: String = "",
 ) {
     fun toJson(): JSONObject = JSONObject().put("id", id).put("kind", kind).put("name", name).put("host", host).put("port", port)
         .put("share", share).put("folders", JSONArray(folders)).put("user", user).put("domain", domain)
+        .also { if (plain) it.put("plain", true); if (pin.isNotEmpty()) it.put("pin", pin) }
 
     /** What the user sees for it: its name, else "host/share". */
-    fun label(): String = name.ifBlank { "$host/$share" }
+    fun label(): String = name.ifBlank { if (share.isEmpty()) host else "$host/$share" }
+
+    /** The address as it is typed ([parse] gives the same server back); folders are not in it. */
+    fun address(): String = when (kind) {
+        DAV -> "https://" + host + (if (port != DAV_PORT) ":$port" else "") + "/" + share.replace("%", "%25").replace("?", "%3F").replace("#", "%23")
+        FTP -> "ftp://" + host + if (port != FTP_PORT) ":$port" else ""
+        else -> "\\\\" + host + (if (port != SMB_PORT) ":$port" else "") + "\\" + share
+    }
+
+    /** The same place as [o]: what was found there still holds. */
+    fun samePlace(o: NetServer): Boolean = kind == o.kind && host == o.host && share == o.share
 
     companion object {
         const val SMB = "smb"
+        const val DAV = "dav"
+        const val FTP = "ftp"
         const val SMB_PORT = 445
+        const val DAV_PORT = 443
+        const val FTP_PORT = 21
+        val KINDS = listOf(SMB, DAV, FTP)
 
         fun of(o: JSONObject): NetServer? {
             val id = o.optString("id", "")
             if (!ID.matches(id)) return null
             val fa = o.optJSONArray("folders")
             val folders = if (fa == null) listOf("") else (0 until fa.length()).map { netCleanPath(fa.optString(it, "")) }.distinct()
+            // (a kind a newer Siren knows: left as it is, not taken for a shared folder)
             return NetServer(id, o.optString("kind", SMB), o.optString("name", ""), o.optString("host", "").trim(),
                 o.optInt("port", SMB_PORT), o.optString("share", "").trim(), folders.ifEmpty { listOf("") },
-                o.optString("user", ""), o.optString("domain", ""))
+                o.optString("user", ""), o.optString("domain", ""), o.optBoolean("plain"), o.optString("pin", ""))
+        }
+
+        /** An address of [kind] as the user may type it; null when it is none. */
+        fun parse(kind: String, address: String): Parsed? = when (kind) {
+            DAV -> parseDav(address)
+            FTP -> parseFtp(address)
+            else -> parseSmb(address)
+        }
+
+        /** "https://nas.local:5006/music", "nas/remote.php/dav/files/me": the path is where everything starts. Never http. */
+        fun parseDav(address: String): Parsed? {
+            val s = address.trim().replace(Regex("^(https|davs|webdavs)://", RegexOption.IGNORE_CASE), "")
+            if ("://" in s) return null
+            val (host, port) = hostPort(s.substringBefore('/'), DAV_PORT) ?: return null
+            val path = s.substringAfter('/', "").substringBefore('?').substringBefore('#')
+            return Parsed(host, port, path.split('/').filter { it.isNotBlank() }.joinToString("/") { DavFs.decode(it) }, "")
+        }
+
+        /** "ftp://192.168.0.5:2121/Music", "nas/Music": the path is a folder of the account's. */
+        fun parseFtp(address: String): Parsed? {
+            val s = address.trim().replace(Regex("^(ftps?|ftpes)://", RegexOption.IGNORE_CASE), "")
+            if ("://" in s) return null
+            val (host, port) = hostPort(s.substringBefore('/'), FTP_PORT) ?: return null
+            return Parsed(host, port, "", netCleanPath(s.substringAfter('/', "")))
+        }
+
+        /** "host", "host:port", "[::1]:port". */
+        private fun hostPort(s0: String, usual: Int): Pair<String, Int>? {
+            val s = s0.trim()
+            val close = s.lastIndexOf(']')
+            val colon = s.lastIndexOf(':').takeIf { it > close } ?: -1
+            // (an account in the address would keep its password in it)
+            val host = if (colon >= 0) s.substring(0, colon) else s
+            val port = if (colon >= 0) s.substring(colon + 1).toIntOrNull()?.takeIf { it in 1..65535 } ?: return null else usual
+            if (host.isEmpty() || host.any { it.isWhitespace() || it == '@' || it == '\\' } || close < 0 && ':' in host) return null
+            return host to port
         }
 
         private val ID = Regex("[0-9a-f]{8}")
@@ -96,11 +152,27 @@ class NetSources(private val prefs: SharedPreferences) {
         if (password != null && !SecureVault.put(prefs, passwordKey(s.id), password)) return false
         val l = list().filter { it.id != s.id } + s
         prefs.edit().putString(PREF, JSONArray(l.map { it.toJson() }).toString()).apply()
+        if (password != null) needPassword(s.id, false)
         return true
     }
 
+    /** Whether [id]'s password was never typed on this device (the server came from another of the user's Sirens). */
+    fun needsPassword(id: String): Boolean = id in prefs.getStringSet(NEED, emptySet()).orEmpty()
+
+    fun needPassword(id: String, need: Boolean) {
+        val now = prefs.getStringSet(NEED, emptySet()).orEmpty()
+        if (need != id in now) prefs.edit().putStringSet(NEED, if (need) now + id else now - id).apply()
+    }
+
+    /** When each server was last changed, on whichever device; one taken away as a negative time (the user's Sirens keep the same list). */
+    fun stamps(): Map<String, Long> = runCatching { JSONObject(prefs.getString(STAMPS, "{}")!!) }.getOrNull()
+        ?.let { o -> o.keys().asSequence().associateWith { o.optLong(it) } } ?: emptyMap()
+
+    fun stamp(id: String, at: Long) { prefs.edit().putString(STAMPS, JSONObject(stamps() + (id to at)).toString()).apply() }
+
     fun remove(id: String) {
         SecureVault.remove(prefs, passwordKey(id))
+        needPassword(id, false)
         prefs.edit().putString(PREF, JSONArray(list().filter { it.id != id }.map { it.toJson() }).toString()).apply()
     }
 
@@ -108,6 +180,9 @@ class NetSources(private val prefs: SharedPreferences) {
 
     companion object {
         const val PREF = "net_servers"
+        const val STAMPS = "net_servers_at"
+        // (its name has no "password": the settings backup would leave it out)
+        const val NEED = "net_servers_unsigned"
         fun passwordKey(id: String) = "net_password_$id"
     }
 }

@@ -129,4 +129,73 @@ class NetScannerTest {
         sc.tag(sc.list(NetIndex()), batch = 25) { seen += it.files.count { f -> f.tagged } }
         assertEquals(listOf(25, 50), seen)
     }
+
+    /** The Wi-Fi went in the middle of the walk: nothing is taken for gone. */
+    @Test fun aServerLostOnTheWayFailsTheScan() {
+        val fs = server().apply { put("Music/B/x.flac"); unreadable += "Music/Artist" }
+        var n = 0
+        val flaky = object : NetFs by fs {
+            override fun list(dir: String): List<NetEntry> { if (dir == "Music" && n++ > 0) throw NetError(NetError.UNREACHABLE, "gone"); return fs.list(dir) }
+        }
+        try { NetScanner(flaky, listOf("Music"), ::tags) { now }.list(NetIndex()); fail() } catch (e: NetError) { assertEquals(NetError.UNREACHABLE, e.kind) }
+    }
+
+    @Test fun aFolderThatCannotBeReadNowKeepsWhatWasFoundInIt() {
+        val fs = server().apply { put("Music/B/x.flac") }
+        val first = scanner(fs).let { it.tag(it.list(NetIndex())) }
+        fs.unreadable += "Music/Artist/Album"
+        fs.files.remove("Music/B/x.flac")
+        val second = scanner(fs).list(first)
+        assertEquals(first.files.filter { "Album" in it.path }.sortedBy { it.path }, second.files.sortedBy { it.path })
+        assertEquals("Music/Artist/Album/cover.jpg", second.covers["Music/Artist/Album"])
+    }
+
+    /** A connection that breaks while a song's tags are read says nothing about the song: it is read again another time. */
+    @Test fun songsTheConnectionBrokeOnStayUnread() {
+        val fs = FakeFs().apply { for (i in 0..9) put("Music/$i.flac", ByteArray(100 + i)) }
+        val once = NetScanner(fs, listOf("Music"), { e -> if (e.name == "3.flac") throw java.io.IOException("cut") else tags(e) }) { now }
+        val a = once.tag(once.list(NetIndex()))
+        assertEquals(listOf("Music/3.flac"), a.files.filter { !it.tagged }.map { it.path })
+        // gone for good: it stops after three, and keeps those read before
+        var seen: NetIndex? = null
+        val gone = NetScanner(fs, listOf("Music"), { e -> if (e.name >= "5") throw java.io.IOException("cut") else tags(e) }) { now }
+        try { gone.tag(gone.list(NetIndex())) { seen = it }; fail() } catch (_: java.io.IOException) {}
+        assertEquals(5, seen!!.files.count { it.tagged })
+    }
+
+    @Test fun theWordsBesideASongAreRemembered() {
+        val fs = FakeFs().apply { put("Music/01 - A.flac"); put("Music/01 - a.LRC"); put("Music/02 - B.flac"); put("Music/._02 - B.lrc") }
+        val i = scanner(fs).list(NetIndex())
+        assertEquals(listOf("Music/01 - a.LRC", ""), i.files.sortedBy { it.path }.map { it.lrc })
+        // (put there later: seen by the next scan, the song is not read again for it)
+        fs.put("Music/02 - B.lrc")
+        val t = scanner(fs).tag(i)
+        assertEquals("Music/02 - B.lrc", scanner(fs).list(t).files.single { it.path.endsWith("B.flac") }.also { assertTrue(it.tagged) }.lrc)
+    }
+
+    @Test fun aBigLibraryMovedAsAWholeIsRecognisedFast() {
+        val fs = FakeFs()
+        repeat(20_000) { fs.put("Music/%05d.flac".format(it), ByteArray(8)) }
+        val first = scanner(fs).list(NetIndex())
+        val moved = FakeFs().apply { for ((p, f) in fs.files) files[p.replace("Music/", "Music/Sorted/")] = f }
+        val t = System.nanoTime()
+        val second = scanner(moved).list(first)
+        assertEquals(first.files.map { it.key }.toSet(), second.files.map { it.key }.toSet())
+        assertTrue("${(System.nanoTime() - t) / 1_000_000} ms", System.nanoTime() - t < 5_000_000_000)
+    }
+
+    /** Net-lab on an emulator just started: the phone's own reader failed on every song, and they kept their file names for good. */
+    @Test fun aReaderThatFailsIsAskedAgain() {
+        val fs = FakeFs().apply { for (i in 1..3) put("Music/$i.flac", ByteArray(100 + i)) }
+        var calls = 0
+        val s = NetScanner(fs, listOf("Music"), { e -> if (++calls <= 3 || e.name == "2.flac") null else tags(e) }) { now }
+        val a = s.tag(s.list(NetIndex()))
+        assertEquals("the end of the same scan reads the others", setOf("Music/1.flac", "Music/3.flac"), a.files.filter { it.tagged }.map { it.path }.toSet())
+        assertEquals(6, calls)
+        val b = s.tag(s.list(a))
+        assertTrue("a file it cannot read at all: given up at the third time", b.files.all { it.tagged })
+        assertEquals("", b.files.single { it.path == "Music/2.flac" }.title)
+        assertEquals(7, calls)
+        s.tag(s.list(b)); assertEquals(7, calls)
+    }
 }

@@ -42,6 +42,11 @@ data class LocalSong(
      * ([com.oneuibook.siren.next.net.NetSongs]). Null for a file on the phone. Its [id] is 0, its [uri] "net:" + this.
      */
     val net: String? = null,
+    /**
+     * A music server's song that is on the phone too (same title, artist and length, plan Q7): the lists of every song
+     * show the phone's only; its own album stays whole.
+     */
+    val twin: Boolean = false,
 ) {
     val trackId: TrackId get() = when {
         ytm != null -> TrackId("ytm:$ytm")
@@ -370,7 +375,33 @@ class LocalLibrary(
 
         /** The phone's songs and the servers' together, newest first (the phone's first when as new). */
         fun both(media: List<LocalSong>, net: List<LocalSong>): List<LocalSong> =
-            if (net.isEmpty()) media else (media + net).sortedByDescending { it.added }
+            if (net.isEmpty()) media else (media + twins(media, net)).sortedByDescending { it.added }
+
+        /** [net] with those marked that are among [media] too ([LocalSong.twin]). */
+        fun twins(media: List<LocalSong>, net: List<LocalSong>): List<LocalSong> {
+            if (media.isEmpty()) return net
+            fun key(t: LocalSong) = t.title.trim().lowercase(Locale.ROOT) + "\u0001" + t.artist.trim().lowercase(Locale.ROOT)
+            val here = HashMap<String, MutableList<Long>>()
+            for (t in media) if (t.durationMs > 0) here.getOrPut(key(t)) { ArrayList(1) } += t.durationMs
+            return net.map { t ->
+                val twin = t.durationMs > 0 && here[key(t)]?.any { kotlin.math.abs(it - t.durationMs) <= TWIN_MS } == true
+                if (twin == t.twin) t else t.copy(twin = twin)
+            }
+        }
+
+        /** The same recording in another file format is this much longer or shorter at the most. */
+        const val TWIN_MS = 2000L
+
+        /** Which songs a list shows (plan 10): all (one that is on the phone and on a server once), the phone's, the servers'. */
+        const val SHOW = "net_show"
+        const val SHOW_ALL = "all"
+        const val SHOW_PHONE = "phone"
+        const val SHOW_NET = "net"
+        fun shown(songs: List<LocalSong>, show: String = SHOW_ALL): List<LocalSong> = when (show) {
+            SHOW_PHONE -> songs.filter { it.net == null }
+            SHOW_NET -> songs.filter { it.net != null }
+            else -> if (songs.none { it.twin }) songs else songs.filter { !it.twin }
+        }
 
         fun group(songs: List<LocalSong>, byAlbum: Boolean): Map<String, List<LocalSong>> {
             val m = LinkedHashMap<String, MutableList<LocalSong>>()
@@ -399,7 +430,7 @@ class LocalLibrary(
         /** Songs whose title, artist or album has [q] in it (old localSearch). */
         fun search(songs: List<LocalSong>, q: String): List<LocalSong> {
             val s = q.lowercase(Locale.ROOT)
-            return songs.filter { it.title.lowercase(Locale.ROOT).contains(s) || it.artist.lowercase(Locale.ROOT).contains(s) || it.album.lowercase(Locale.ROOT).contains(s) }
+            return songs.filter { !it.twin && (it.title.lowercase(Locale.ROOT).contains(s) || it.artist.lowercase(Locale.ROOT).contains(s) || it.album.lowercase(Locale.ROOT).contains(s)) }
         }
 
         /** The sorts of a list page: an album's "track" (its default), else "added" first (old LocalListPage.sorted). */

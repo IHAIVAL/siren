@@ -114,6 +114,6 @@ object PlaylistMerge {
 
     private fun key(e: Entry): String = e.toJson().toString()
 
-    /** One song in the liked songs: a song on a phone by its device and number, others by the player's id. */
-    private fun song(e: Entry): String = if (e.local) "local:" + e.dev + ":" + e.id else e.trackId()?.value ?: e.uri
+    /** One song in the liked songs: a song on a phone by its device and number, a music server's by its own id, others by the player's id. */
+    private fun song(e: Entry): String = if (e.net) "local:" + e.id else if (e.local) "local:" + e.dev + ":" + e.id else e.trackId()?.value ?: e.uri
 }

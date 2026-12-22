@@ -510,7 +510,7 @@ class LocalPlayback(
             // (the phone's library follows the phone's songs only, not a YouTube Music list)
             queue.getOrNull(index)?.ytm == null && prefs.getBoolean(PREF_AUTOPLAY, true) && library.songs.size > 1 -> {
                 // autoplay: keep going with the rest of the library instead of stopping
-                val rest = ArrayList(library.songs.filter(playable))
+                val rest = ArrayList(library.songs.filter { !it.twin && playable(it) })
                 if (rest.isEmpty()) { stopHere(); return }
                 rest.shuffle(random())
                 index = queue.size

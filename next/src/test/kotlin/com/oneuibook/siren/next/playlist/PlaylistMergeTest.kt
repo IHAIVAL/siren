@@ -81,6 +81,16 @@ class PlaylistMergeTest {
         assertEquals(listOf("ab"), rids(unliked))
     }
 
+    /** 3.9.0: a music server's song has one id on every device: liked on two of them it is one song; a phone's own files are told apart by the device. */
+    @Test fun aServersSongLikedOnTwoDevicesIsLikedOnce() {
+        fun liked(vararg r: Entry) = Doc(UnifiedPlaylists.LIKED_ID, Playlist(UnifiedPlaylists.LIKED_ID, "liked", tracks = r.toList()))
+        fun song(id: String, rid: String, dev: String) = Entry(UnifiedPlaylists.SRC_LOCAL, id, "u", "T", "A", rid = rid, at = 1, dev = dev)
+        val net = "net.0a1b2c3d.0011223344556677"
+        val m = PlaylistMerge.merge(liked(song(net, "r1", "phone"), song("12", "r2", "phone")), liked(song(net, "r3", "tablet"), song("12", "r4", "tablet")))
+        assertEquals(listOf("r1", "r2", "r4"), rids(m).sorted())
+        same(m, PlaylistMerge.merge(liked(song(net, "r3", "tablet"), song("12", "r4", "tablet")), liked(song(net, "r1", "phone"), song("12", "r2", "phone"))))
+    }
+
     @Test fun theDocGoesThroughJson() {
         val d = Doc("upl_x", pl(row("r1", "1", 10), gone = mapOf("r0" to 5), orderAt = 7, by = "d"), 3, "spid")
         val back = Doc.fromJson(org.json.JSONObject(d.toJson().toString()))!!
