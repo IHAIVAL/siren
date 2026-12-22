@@ -178,6 +178,17 @@ class WatchDeskTest {
         assertEquals("local:buds", sent.last { it.path == WatchWire.NOW }.now.output)
     }
 
+    /** The tile's look: the song and its picture, no lyrics, soon forgotten; the app opened meanwhile gets the rest. */
+    @Test fun aTilesGlanceGetsNoLyrics() {
+        player.words = WatchDesk.Words(listOf(LyricsTimeline.Shown(1000, 2000, "a", null, false, emptyList())), true, 0)
+        fun glance(have: String) { desk.ask("w", WatchAsk(WatchAsk.OPEN, 1, 450, have, 50)); pass() }
+        glance(""); assertEquals(listOf(WatchWire.ART, WatchWire.NOW), paths())
+        desk.ask("w", WatchAsk(WatchAsk.CLOSE)); sent.clear(); glance("ytm:a"); assertEquals(listOf(WatchWire.NOW), paths())
+        pass(WatchWire.GLANCE_MS); assertFalse(desk.open)
+        glance("ytm:a"); sent.clear(); open(); assertEquals(1, paths().count { it == WatchWire.LYRICS })
+        glance("ytm:a"); pass(WatchWire.GLANCE_MS + 1000); assertTrue(desk.open)
+    }
+
     @Test fun aSongWithNoLyricsSendsNone() {
         open()
         assertEquals(0, sent.count { it.path == WatchWire.LYRICS })

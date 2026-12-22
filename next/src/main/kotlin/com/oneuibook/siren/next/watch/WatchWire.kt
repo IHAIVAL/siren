@@ -29,6 +29,8 @@ object WatchWire {
     /** How long the phone goes on telling a watch that says nothing more, and how often an open watch app asks again. */
     const val LEASE_MS = 5 * 60_000L
     const val RENEW_MS = 4 * 60_000L
+    /** The same for a tile's glance ([WatchAsk.OPEN] with arg 1), if its goodbye is lost. */
+    const val GLANCE_MS = 15_000L
     /** The most one message may weigh (the data layer's own limit is 100 KB). */
     const val MAX_BYTES = 90_000
 }
@@ -36,7 +38,7 @@ object WatchWire {
 /** A press or a wish from the watch. [at]: the watch's clock when it was sent, answered in [WatchNow.echo]. */
 data class WatchAsk(
     val what: String,
-    /** [VOLUME]: 0–100; [SEEK]: ms; [OUTPUTS]: 1 the list is open, 0 closed. */
+    /** [OPEN]: 1 a glance of the tile (no lyrics), 0 the app; [VOLUME]: 0–100; [SEEK]: ms; [OUTPUTS]: 1 the list is open, 0 closed. */
     val arg: Long = 0,
     /** [OPEN]: the watch screen's width in pixels, and the song whose picture it still has. [PICK]: the picked row's key ([have]). */
     val px: Int = 0,

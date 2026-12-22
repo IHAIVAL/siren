@@ -199,16 +199,19 @@ private fun Button(g: Glyph, name: String, d: Dp, x: Float, y: Float, size: Floa
 /** 48 dp on a 225 dp screen. */
 private const val TOUCH = 0.215f
 
+/** Why there is no song to show, for the app and the tile. */
+internal fun noteOf(l: WatchModel.Link): Int = when (l) {
+    WatchModel.Link.CONNECTING -> R.string.connecting
+    WatchModel.Link.NO_PHONE -> R.string.no_phone
+    WatchModel.Link.NO_SIREN -> R.string.no_siren
+    WatchModel.Link.NO_ANSWER -> R.string.no_answer
+    WatchModel.Link.OK -> R.string.nothing
+}
+
 /** No song to show, and why. A tap asks the phone again. */
 @Composable
 private fun Note(m: WatchModel, d: Dp) {
-    val s = stringResource(when (m.link) {
-        WatchModel.Link.CONNECTING -> R.string.connecting
-        WatchModel.Link.NO_PHONE -> R.string.no_phone
-        WatchModel.Link.NO_SIREN -> R.string.no_siren
-        WatchModel.Link.NO_ANSWER -> R.string.no_answer
-        WatchModel.Link.OK -> R.string.nothing
-    })
+    val s = stringResource(noteOf(m.link))
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)).clickable(remember { MutableInteractionSource() }, null, onClick = m::retry), contentAlignment = Alignment.Center) {
         BasicText(s, Modifier.width(d * 0.7f), style = TextStyle(color = Color.White, fontSize = 15.sp, textAlign = TextAlign.Center))
     }

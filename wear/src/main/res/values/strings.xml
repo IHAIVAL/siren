@@ -19,4 +19,6 @@
     <string name="output">Output device</string>
     <string name="output_stuck">Couldn\'t move there. Check your phone</string>
     <string name="output_loading">Loading devices</string>
+    <string name="tile_about">What the phone plays, with its buttons</string>
+    <string name="tile_old">Tap to see what plays now</string>
 </resources>

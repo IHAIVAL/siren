@@ -73,6 +73,8 @@ class WatchDesk(
         var picture = ""
         var now: WatchNow? = null
         var words: WatchLyrics? = null
+        /** The tile looks for a moment, the app is not open: no lyrics for it. */
+        var glance = false
         /** Its output list is open; what it shows. */
         var listing = false
         var outputs: WatchOutputs? = null
@@ -104,14 +106,17 @@ class WatchDesk(
     private fun open(node: String, a: WatchAsk) {
         val was = watches[node]
         if (was != null) {
-            was.until = clock() + WatchWire.LEASE_MS
+            // (a glance while the app is open changes nothing for the app)
+            if (a.arg != 1L) was.glance = false
+            was.until = maxOf(was.until, clock() + lease(was))
             was.echo = a.at
+            was.picture = a.have
             // (the watch app was started again: it has nothing any more)
-            if (a.have.isEmpty()) { was.picture = ""; was.words = null; was.listing = false }
+            if (a.have.isEmpty()) { was.words = null; was.listing = false }
             scope.launch { tell(was, answer = true); extras(was) }
             return
         }
-        val w = Watch(node, a.px).apply { until = clock() + WatchWire.LEASE_MS; echo = a.at; picture = a.have }
+        val w = Watch(node, a.px).apply { glance = a.arg == 1L; until = clock() + lease(this); echo = a.at; picture = a.have }
         watches[node] = w
         w.job = scope.launch {
             launch {
@@ -127,6 +132,8 @@ class WatchDesk(
             }
         }
     }
+
+    private fun lease(w: Watch) = if (w.glance) WatchWire.GLANCE_MS else WatchWire.LEASE_MS
 
     private fun close(node: String) { watches.remove(node)?.job?.cancel() }
 
@@ -183,6 +190,7 @@ class WatchDesk(
 
     private suspend fun extras(w: Watch) {
         picture(w)
+        if (w.glance) return
         val s = player.state.value
         val t = s.track ?: return
         val had = w.words

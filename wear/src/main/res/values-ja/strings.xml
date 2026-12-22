@@ -19,4 +19,6 @@
     <string name="output">出力デバイス</string>
     <string name="output_stuck">切り替えられませんでした。スマートフォンを確認してください</string>
     <string name="output_loading">デバイスを読み込み中</string>
+    <string name="tile_about">スマートフォンで再生中の曲とボタン</string>
+    <string name="tile_old">タップして今の曲を表示</string>
 </resources>
