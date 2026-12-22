@@ -2,5 +2,8 @@
 //! read into the app's rows and pages. Which hosts may be asked is decided here, for every request.
 
 pub mod apple;
+pub mod clips;
+pub mod pictures;
 pub mod spotify;
+pub mod suggest;
 pub mod ytm;

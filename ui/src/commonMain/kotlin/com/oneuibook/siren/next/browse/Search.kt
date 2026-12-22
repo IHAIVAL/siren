@@ -1,6 +1,7 @@
 package com.oneuibook.siren.next.browse
 
 import com.oneuibook.siren.next.core.CoreNet
+import com.oneuibook.siren.next.core.wire
 import android.content.SharedPreferences
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -50,8 +51,6 @@ import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.state.Source
-import org.json.JSONArray
-import java.net.URLEncoder
 import java.util.Locale
 
 /**
@@ -139,19 +138,9 @@ class SearchState(private val prefs: SharedPreferences) {
         /** What a genre tile searches (old ExplorePage.QUERIES). */
         val QUERIES = listOf("top hits", "k-pop", "pop", "hip hop", "r&b", "j-pop", "rock", "indie", "jazz", "classical", "ballad", "electronic")
 
-        /** Suggested terms from the search engine's suggest feed (old SearchSuggest): up to 8 distinct. */
-        fun suggest(q: String, get: (String) -> String? = ::httpGet): List<String> = runCatching {
-            val hl = Locale.getDefault().language.ifEmpty { "ko" }
-            val body = get("https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&hl=" +
-                URLEncoder.encode(hl, "UTF-8") + "&q=" + URLEncoder.encode(q, "UTF-8")) ?: return emptyList()
-            val a = JSONArray(body).optJSONArray(1) ?: return emptyList()
-            (0 until a.length()).map { a.optString(it).trim() }.filter { it.isNotEmpty() }.distinct().take(8)
-        }.getOrDefault(emptyList())
-
-        private fun httpGet(url: String): String? {
-            val a = CoreNet.send("GET", url, hosts = listOf("suggestqueries.google.com"), connectMs = 3500, readMs = 4500)
-            return if (a.code == 200) a.body.toString(Charsets.UTF_8) else null
-        }
+        /** Suggested terms from the search engine's suggest feed (old SearchSuggest): up to 8 distinct. [get]: a test's answer. */
+        fun suggest(q: String, get: ((String) -> String?)? = null): List<String> =
+            CoreNet.pictures(get?.let { g -> { url -> g(url)?.toByteArray() } }).suggest(q.wire(), Locale.getDefault().language.ifEmpty { "ko" }.wire())
     }
 }
 

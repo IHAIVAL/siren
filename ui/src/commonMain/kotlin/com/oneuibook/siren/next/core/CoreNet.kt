@@ -51,6 +51,10 @@ object CoreNet {
         }
     })
 
+    /** Where pictures come from: [fetch] (a test's; null: no picture), else the network. */
+    internal fun pictures(fetch: ((String) -> ByteArray?)?): SourceNet =
+        if (fetch == null) sources else madeUp { r -> fetch(r.url)?.let { NetAnswer(200, emptyList(), it) } }
+
     /** The answer's first header of this [name] (in small letters). */
     fun NetAnswer.header(name: String): String? = headers.firstOrNull { it.name == name }?.value
 }

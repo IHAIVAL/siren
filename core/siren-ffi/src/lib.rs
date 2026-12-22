@@ -8,6 +8,7 @@ mod lyrics;
 mod net;
 mod output_test;
 mod pages;
+mod pictures;
 mod play;
 mod playlists;
 mod recap;
