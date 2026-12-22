@@ -1,0 +1,13 @@
+{
+"format": 1,
+"area": "lyrics",
+"topic": "line-at",
+"kotlin": "Lyrics.lineAt (one answer for each of at)",
+"cases": [
+{"name": "80 ms early, credit lines never", "in": {"lyrics": {"lines": [{"text": "作词 : X"}, {"startMs": 1000, "text": "one"}, {"startMs": 3000, "text": "two"}, {"startMs": 3000, "text": "three"}, {"startMs": 5000, "text": "note", "note": true}], "synced": true}, "at": [-1, 0, 500, 919, 920, 1000, 2919, 2920, 9000]},
+ "out": [-1, -1, -1, -1, 1, 1, 1, 3, 3]},
+{"name": "unsynced", "in": {"lyrics": {"lines": [{"startMs": -1, "text": "a", "explicitEnd": true}, {"startMs": -1, "text": "b", "explicitEnd": true}]}, "at": [0, 1000]},
+ "out": [1, 1]},
+{"name": "none", "in": {"lyrics": {"synced": true}, "at": [0]}, "out": [-1]}
+]
+}

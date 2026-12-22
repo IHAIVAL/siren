@@ -1,0 +1,30 @@
+{
+"format": 1,
+"area": "lyrics",
+"topic": "original-title-genius",
+"kotlin": "LyricsTitle.originalTitleIn",
+"cases": [
+{"name": "the title in brackets, Odo", "in": {"artist": "Ado", "title": "Odo", "hits": [{"id": 1, "title": "踊 (Odo)", "artists": "Ado", "url": "u"}]}, "out": "踊"},
+{"name": "the title in brackets, Ibara", "in": {"artist": "Ado", "title": "Ibara", "hits": [{"id": 1, "title": "踊 (Odo)", "artists": "Ado", "url": "u"}]}, "out": null},
+{"name": "read the same, Odo", "in": {"artist": "Ado", "title": "Odo", "hits": [{"id": 1, "title": "イバラ", "artists": "Ado", "url": "u"}]}, "out": null},
+{"name": "read the same, Ibara", "in": {"artist": "Ado", "title": "Ibara", "hits": [{"id": 1, "title": "イバラ", "artists": "Ado", "url": "u"}]}, "out": "イバラ"},
+{"name": "read the same, another word in brackets, Odo", "in": {"artist": "Ado", "title": "Odo", "hits": [{"id": 1, "title": "イバラ (Thorn)", "artists": "Ado", "url": "u"}]}, "out": null},
+{"name": "read the same, another word in brackets, Ibara", "in": {"artist": "Ado", "title": "Ibara", "hits": [{"id": 1, "title": "イバラ (Thorn)", "artists": "Ado", "url": "u"}]}, "out": "イバラ"},
+{"name": "a translation, Odo", "in": {"artist": "Ado", "title": "Odo", "hits": [{"id": 1, "title": "踊 (Odo)", "artists": "Ado", "url": "u", "translation": true}]},
+ "out": null},
+{"name": "a translation, Ibara", "in": {"artist": "Ado", "title": "Ibara", "hits": [{"id": 1, "title": "踊 (Odo)", "artists": "Ado", "url": "u", "translation": true}]},
+ "out": null},
+{"name": "another artist, Odo", "in": {"artist": "Ado", "title": "Odo", "hits": [{"id": 1, "title": "踊 (Odo)", "artists": "X", "url": "u"}]}, "out": null},
+{"name": "another artist, Ibara", "in": {"artist": "Ado", "title": "Ibara", "hits": [{"id": 1, "title": "踊 (Odo)", "artists": "X", "url": "u"}]}, "out": null},
+{"name": "full-width brackets, Odo", "in": {"artist": "Ado", "title": "Odo", "hits": [{"id": 1, "title": "踊（Odo）", "artists": "Ado", "url": "u"}]}, "out": "踊"},
+{"name": "full-width brackets, Ibara", "in": {"artist": "Ado", "title": "Ibara", "hits": [{"id": 1, "title": "踊（Odo）", "artists": "Ado", "url": "u"}]}, "out": null},
+{"name": "none, Odo", "in": {"artist": "Ado", "title": "Odo", "hits": []}, "out": null},
+{"name": "none, Ibara", "in": {"artist": "Ado", "title": "Ibara", "hits": []}, "out": null},
+{"name": "from the tests: Ibara", "in": {"artist": "Ado", "title": "Ibara", "hits": [{"id": 1, "title": "Ado - イバラ (Ibara) (한국어 번역)", "artists": "Genius Korean Translations (한국어 번역)", "url": "https://genius.com/Genius-korean-ado-ibara", "translation": true}, {"id": 2, "title": "唱 (Show)", "artists": "Ado", "url": "https://genius.com/Ado-show-lyrics"}, {"id": 3, "title": "イバラ (Ibara)", "artists": "Ado", "url": "https://genius.com/Ado-ibara-lyrics"}]},
+ "out": "イバラ"},
+{"name": "from the tests: Show", "in": {"artist": "Ado", "title": "Show", "hits": [{"id": 1, "title": "Ado - イバラ (Ibara) (한국어 번역)", "artists": "Genius Korean Translations (한국어 번역)", "url": "https://genius.com/Genius-korean-ado-ibara", "translation": true}, {"id": 2, "title": "唱 (Show)", "artists": "Ado", "url": "https://genius.com/Ado-show-lyrics"}, {"id": 3, "title": "イバラ (Ibara)", "artists": "Ado", "url": "https://genius.com/Ado-ibara-lyrics"}]},
+ "out": "唱"},
+{"name": "from the tests: Ibara (2)", "in": {"artist": "Someone", "title": "Ibara", "hits": [{"id": 1, "title": "Ado - イバラ (Ibara) (한국어 번역)", "artists": "Genius Korean Translations (한국어 번역)", "url": "https://genius.com/Genius-korean-ado-ibara", "translation": true}, {"id": 2, "title": "唱 (Show)", "artists": "Ado", "url": "https://genius.com/Ado-show-lyrics"}, {"id": 3, "title": "イバラ (Ibara)", "artists": "Ado", "url": "https://genius.com/Ado-ibara-lyrics"}]},
+ "out": null}
+]
+}

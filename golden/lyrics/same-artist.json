@@ -1,0 +1,33 @@
+{
+"format": 1,
+"area": "lyrics",
+"topic": "same-artist",
+"kotlin": "LyricsText.primaryArtist, sameArtist",
+"cases": [
+{"name": "IU / IU", "in": {"want": "IU", "found": "IU"}, "out": {"primary": "IU", "same": true}},
+{"name": "IU, V / IU", "in": {"want": "IU, V", "found": "IU"}, "out": {"primary": "IU", "same": true}},
+{"name": "A & B / B", "in": {"want": "A & B", "found": "B"}, "out": {"primary": "A", "same": false}},
+{"name": "A & B / a", "in": {"want": "A & B", "found": "a"}, "out": {"primary": "A", "same": true}},
+{"name": "AC/DC / ACDC", "in": {"want": "AC/DC", "found": "ACDC"}, "out": {"primary": "AC/DC", "same": true}},
+{"name": "아이유 / IU", "in": {"want": "아이유", "found": "IU"}, "out": {"primary": "아이유", "same": false}},
+{"name": "아이유 (IU) / IU", "in": {"want": "아이유 (IU)", "found": "IU"}, "out": {"primary": "아이유 (IU)", "same": true}},
+{"name": "A", "in": {"want": "", "found": "A"}, "out": {"primary": "", "same": false}},
+{"name": "A (2)", "in": {"want": "A", "found": ""}, "out": {"primary": "A", "same": false}},
+{"name": "YOASOBI / Yoasobi, Ayase", "in": {"want": "YOASOBI", "found": "Yoasobi, Ayase"}, "out": {"primary": "YOASOBI", "same": true}},
+{"name": "The Beatles / Beatles", "in": {"want": "The Beatles", "found": "Beatles"}, "out": {"primary": "The Beatles", "same": true}},
+{"name": ",A / A", "in": {"want": ",A", "found": "A"}, "out": {"primary": "", "same": false}},
+{"name": "Duo / Duo", "in": {"want": "Duo", "found": "Duo"}, "out": {"primary": "Duo", "same": true}},
+{"name": "Vaundy / VAUNDY", "in": {"want": "Vaundy", "found": "VAUNDY"}, "out": {"primary": "Vaundy", "same": true}},
+{"name": "Vaundy / Someone Else", "in": {"want": "Vaundy", "found": "Someone Else"}, "out": {"primary": "Vaundy", "same": false}},
+{"name": "Vaundy / Vaundy", "in": {"want": "Vaundy", "found": "Vaundy"}, "out": {"primary": "Vaundy", "same": true}},
+{"name": "Vaundy / Osamu", "in": {"want": "Vaundy", "found": "Osamu"}, "out": {"primary": "Vaundy", "same": false}},
+{"name": "Vaundy / Karaoke Hits", "in": {"want": "Vaundy", "found": "Karaoke Hits"}, "out": {"primary": "Vaundy", "same": false}},
+{"name": "A / A", "in": {"want": "A", "found": "A"}, "out": {"primary": "A", "same": true}},
+{"name": "Ado / Ado", "in": {"want": "Ado", "found": "Ado"}, "out": {"primary": "Ado", "same": true}},
+{"name": "Ado / Someone", "in": {"want": "Ado", "found": "Someone"}, "out": {"primary": "Ado", "same": false}},
+{"name": "Someone / Ado", "in": {"want": "Someone", "found": "Ado"}, "out": {"primary": "Someone", "same": false}},
+{"name": "米津玄師 / 米津玄師", "in": {"want": "米津玄師", "found": "米津玄師"}, "out": {"primary": "米津玄師", "same": true}},
+{"name": "Some Band / Some Band", "in": {"want": "Some Band", "found": "Some Band"}, "out": {"primary": "Some Band", "same": true}},
+{"name": "Some Band / Other Singer", "in": {"want": "Some Band", "found": "Other Singer"}, "out": {"primary": "Some Band", "same": false}}
+]
+}

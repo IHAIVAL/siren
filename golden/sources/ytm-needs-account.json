@@ -1,0 +1,28 @@
+{
+"format": 1,
+"area": "sources",
+"topic": "ytm-needs-account",
+"kotlin": "YtmCatalog.needsAccount",
+"cases": [
+{"name": "VLLM", "in": {"id": "VLLM"}, "out": true},
+{"name": "LM", "in": {"id": "LM"}, "out": true},
+{"name": "VLLM2", "in": {"id": "VLLM2"}, "out": false},
+{"name": "FEmusic_liked_playlists", "in": {"id": "FEmusic_liked_playlists"}, "out": true},
+{"name": "FEmusic_liked_videos", "in": {"id": "FEmusic_liked_videos"}, "out": true},
+{"name": "FEmusic_library_landing", "in": {"id": "FEmusic_library_landing"}, "out": true},
+{"name": "FEmusic_library_privately_owned_tracks", "in": {"id": "FEmusic_library_privately_owned_tracks"}, "out": true},
+{"name": "FEmusic_history", "in": {"id": "FEmusic_history"}, "out": true},
+{"name": "FEmusic_listening_review", "in": {"id": "FEmusic_listening_review"}, "out": true},
+{"name": "MPLYt_x", "in": {"id": "MPLYt_x"}, "out": true},
+{"name": "MPLY", "in": {"id": "MPLY"}, "out": true},
+{"name": "MPREb_x", "in": {"id": "MPREb_x"}, "out": false},
+{"name": "UCabc", "in": {"id": "UCabc"}, "out": false},
+{"name": "VLPLabc", "in": {"id": "VLPLabc"}, "out": false},
+{"name": "FEmusic_home", "in": {"id": "FEmusic_home"}, "out": false},
+{"name": "FEmusic_explore", "in": {"id": "FEmusic_explore"}, "out": false},
+{"name": "FEmusic_charts", "in": {"id": "FEmusic_charts"}, "out": false},
+{"name": "FEmusic_moods_and_genres", "in": {"id": "FEmusic_moods_and_genres"}, "out": false},
+{"name": "femusic_history", "in": {"id": "femusic_history"}, "out": false},
+{"name": "empty", "in": {"id": ""}, "out": false}
+]
+}

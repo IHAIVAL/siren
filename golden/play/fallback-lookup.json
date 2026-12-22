@@ -1,0 +1,86 @@
+{
+"format": 1,
+"area": "play",
+"topic": "fallback-lookup",
+"kotlin": "ytm.YtmFallback.lookup, saw, wanted, known, hit, unplayable, ahead, forgetMisses",
+"cases": [
+{"name": "found among the songs, then kept", "in": {},
+ "steps": [
+  {"do": "lookup", "at": 0, "want": {"uri": "spotify:track:w", "title": "Night Road", "artist": "Someone", "durationMs": 200000, "playable": true}, "songs": [{"kind": "SONG", "id": "bad00000001", "title": "Other", "artist": "Nobody", "durationMs": 200000}, {"kind": "SONG", "id": "good0000001", "title": "Night Road", "artist": "Someone", "durationMs": 200000}], "then": {"answer": {"found": "good0000001"}, "calls": [["songs", "Night Road Someone"]], "known": true, "unplayable": false, "hit": "good0000001"}},
+  {"do": "lookup", "at": 9000000000, "want": {"uri": "spotify:track:w", "title": "Night Road", "artist": "Someone", "durationMs": 200000, "playable": true}, "then": {"answer": {"found": "good0000001"}, "known": true, "unplayable": false, "hit": "good0000001"}},
+  {"do": "row", "at": 10, "uri": "spotify:track:w", "on": true, "then": {"row": "PLAYS", "known": true, "unplayable": false, "hit": "good0000001"}}
+ ]},
+{"name": "found among all rows", "in": {},
+ "steps": [
+  {"do": "lookup", "at": 0, "want": {"uri": "spotify:track:w", "title": "Night Road", "artist": "Someone", "durationMs": 200000, "playable": true}, "songs": [{"kind": "SONG", "id": "bad00000001", "title": "Other", "artist": "Nobody", "durationMs": 200000}], "all": [{"kind": "VIDEO", "id": "mv000000001", "title": "Night Road", "artist": "Someone", "durationMs": 200000, "videoType": "MUSIC_VIDEO_TYPE_OMV"}], "then": {"answer": {"found": "mv000000001"}, "calls": [["songs", "Night Road Someone"], ["all", "Night Road Someone"]], "known": true, "unplayable": false, "hit": "mv000000001"}}
+ ]},
+{"name": "found on its album’s page", "in": {},
+ "steps": [
+  {"do": "lookup", "at": 0, "want": {"uri": "spotify:track:w", "title": "Night Road", "artist": "Someone", "durationMs": 200000, "playable": true, "album": "The Album"}, "songs": [{"kind": "SONG", "id": "bad00000001", "title": "Other", "artist": "Nobody", "durationMs": 200000}], "all": [{"kind": "SONG", "id": "bad00000001", "title": "Other", "artist": "Nobody", "durationMs": 200000}], "albums": [{"kind": "SONG", "id": "bad00000001", "title": "Other", "artist": "Nobody", "durationMs": 200000}, {"kind": "SONG", "id": "good0000001", "title": "Night Road", "artist": "Someone", "durationMs": 200000}], "then": {"answer": {"found": "good0000001"}, "calls": [["songs", "Night Road Someone"], ["all", "Night Road Someone"], ["albums"]], "known": true, "unplayable": false, "hit": "good0000001"}}
+ ]},
+{"name": "not there: asked again after ten minutes", "in": {},
+ "steps": [
+  {"do": "lookup", "at": 0, "want": {"uri": "spotify:track:w", "title": "Night Road", "artist": "Someone", "durationMs": 200000, "playable": true}, "songs": [{"kind": "SONG", "id": "bad00000001", "title": "Other", "artist": "Nobody", "durationMs": 200000}], "then": {"answer": "None", "calls": [["songs", "Night Road Someone"], ["all", "Night Road Someone"], ["albums"]], "known": false, "unplayable": false, "hit": null}},
+  {"do": "lookup", "at": 599999, "want": {"uri": "spotify:track:w", "title": "Night Road", "artist": "Someone", "durationMs": 200000, "playable": true}, "songs": [{"kind": "SONG", "id": "good0000001", "title": "Night Road", "artist": "Someone", "durationMs": 200000}], "then": {"answer": "None", "known": false, "unplayable": false, "hit": null}},
+  {"do": "row", "at": 599999, "uri": "spotify:track:w", "on": true, "then": {"row": "PLAYS", "known": false, "unplayable": false, "hit": null}},
+  {"do": "lookup", "at": 600000, "want": {"uri": "spotify:track:w", "title": "Night Road", "artist": "Someone", "durationMs": 200000, "playable": true}, "songs": [{"kind": "SONG", "id": "good0000001", "title": "Night Road", "artist": "Someone", "durationMs": 200000}], "then": {"answer": {"found": "good0000001"}, "calls": [["songs", "Night Road Someone"]], "known": true, "unplayable": false, "hit": "good0000001"}}
+ ]},
+{"name": "not a row at all: asked again after a minute", "in": {},
+ "steps": [
+  {"do": "lookup", "at": 0, "want": {"uri": "spotify:track:w", "title": "Night Road", "artist": "Someone", "durationMs": 200000, "playable": true}, "then": {"answer": "Failed", "calls": [["songs", "Night Road Someone"], ["all", "Night Road Someone"], ["albums"]], "known": false, "unplayable": false, "hit": null}},
+  {"do": "lookup", "at": 59999, "want": {"uri": "spotify:track:w", "title": "Night Road", "artist": "Someone", "durationMs": 200000, "playable": true}, "songs": [{"kind": "SONG", "id": "good0000001", "title": "Night Road", "artist": "Someone", "durationMs": 200000}], "then": {"answer": "Failed", "known": false, "unplayable": false, "hit": null}},
+  {"do": "lookup", "at": 60000, "want": {"uri": "spotify:track:w", "title": "Night Road", "artist": "Someone", "durationMs": 200000, "playable": true}, "songs": [{"kind": "SONG", "id": "good0000001", "title": "Night Road", "artist": "Someone", "durationMs": 200000}], "then": {"answer": {"found": "good0000001"}, "calls": [["songs", "Night Road Someone"]], "known": true, "unplayable": false, "hit": "good0000001"}}
+ ]},
+{"name": "no network: asked again next time", "in": {},
+ "steps": [
+  {"do": "lookup", "at": 0, "want": {"uri": "spotify:track:w", "title": "Night Road", "artist": "Someone", "durationMs": 200000, "playable": true}, "songs": "fails", "all": "fails", "albums": "fails", "then": {"answer": "Failed", "calls": [["songs", "Night Road Someone"], ["all", "Night Road Someone"], ["albums"]], "known": null, "unplayable": false, "hit": null}},
+  {"do": "lookup", "at": 1, "want": {"uri": "spotify:track:w", "title": "Night Road", "artist": "Someone", "durationMs": 200000, "playable": true}, "songs": [{"kind": "SONG", "id": "good0000001", "title": "Night Road", "artist": "Someone", "durationMs": 200000}], "then": {"answer": {"found": "good0000001"}, "calls": [["songs", "Night Road Someone"]], "known": true, "unplayable": false, "hit": "good0000001"}}
+ ]},
+{"name": "the songs came, the rest failed", "in": {},
+ "steps": [
+  {"do": "lookup", "at": 0, "want": {"uri": "spotify:track:w", "title": "Night Road", "artist": "Someone", "durationMs": 200000, "playable": true}, "songs": [{"kind": "SONG", "id": "bad00000001", "title": "Other", "artist": "Nobody", "durationMs": 200000}], "all": "fails", "then": {"answer": "Failed", "calls": [["songs", "Night Road Someone"], ["all", "Night Road Someone"], ["albums"]], "known": null, "unplayable": false, "hit": null}},
+  {"do": "lookup", "at": 1, "want": {"uri": "spotify:track:w", "title": "Night Road", "artist": "Someone", "durationMs": 200000, "playable": true}, "songs": [{"kind": "SONG", "id": "good0000001", "title": "Night Road", "artist": "Someone", "durationMs": 200000}], "then": {"answer": {"found": "good0000001"}, "calls": [["songs", "Night Road Someone"]], "known": true, "unplayable": false, "hit": "good0000001"}}
+ ]},
+{"name": "only the album pages failed", "in": {},
+ "steps": [
+  {"do": "lookup", "at": 0, "want": {"uri": "spotify:track:w", "title": "Night Road", "artist": "Someone", "durationMs": 200000, "playable": true}, "songs": [{"kind": "SONG", "id": "bad00000001", "title": "Other", "artist": "Nobody", "durationMs": 200000}], "albums": "fails", "then": {"answer": "Failed", "calls": [["songs", "Night Road Someone"], ["all", "Night Road Someone"], ["albums"]], "known": null, "unplayable": false, "hit": null}},
+  {"do": "lookup", "at": 1, "want": {"uri": "spotify:track:w", "title": "Night Road", "artist": "Someone", "durationMs": 200000, "playable": true}, "then": {"answer": "Failed", "calls": [["songs", "Night Road Someone"], ["all", "Night Road Someone"], ["albums"]], "known": false, "unplayable": false, "hit": null}}
+ ]},
+{"name": "misses forgotten: a hit stays", "in": {},
+ "steps": [
+  {"do": "lookup", "at": 0, "want": {"uri": "spotify:track:w", "title": "Night Road", "artist": "Someone", "durationMs": 200000, "playable": true}, "songs": [{"kind": "SONG", "id": "bad00000001", "title": "Other", "artist": "Nobody", "durationMs": 200000}], "then": {"answer": "None", "calls": [["songs", "Night Road Someone"], ["all", "Night Road Someone"], ["albums"]], "known": false, "unplayable": false, "hit": null}},
+  {"do": "lookup", "at": 0, "want": {"uri": "spotify:track:v", "title": "Night Road", "artist": "Someone", "durationMs": 200000, "playable": true}, "songs": [{"kind": "SONG", "id": "good0000001", "title": "Night Road", "artist": "Someone", "durationMs": 200000}], "then": {"answer": {"found": "good0000001"}, "calls": [["songs", "Night Road Someone"]], "known": true, "unplayable": false, "hit": "good0000001"}},
+  {"do": "forgetMisses", "at": 1, "then": {}},
+  {"do": "lookup", "at": 2, "want": {"uri": "spotify:track:w", "title": "Night Road", "artist": "Someone", "durationMs": 200000, "playable": true}, "songs": [{"kind": "SONG", "id": "good0000001", "title": "Night Road", "artist": "Someone", "durationMs": 200000}], "then": {"answer": {"found": "good0000001"}, "calls": [["songs", "Night Road Someone"]], "known": true, "unplayable": false, "hit": "good0000001"}},
+  {"do": "lookup", "at": 2, "want": {"uri": "spotify:track:v", "title": "Night Road", "artist": "Someone", "durationMs": 200000, "playable": true}, "then": {"answer": {"found": "good0000001"}, "known": true, "unplayable": false, "hit": "good0000001"}}
+ ]},
+{"name": "what a list says before it is played", "in": {"listed": [{"uri": "spotify:track:a", "title": "Night Road", "artist": "Someone", "durationMs": 200000, "playable": true, "listed": true}, {"uri": "spotify:track:b", "title": "Night Road", "artist": "Someone", "durationMs": 200000, "playable": false, "listed": true}, {"uri": "spotify:track:c", "title": "Night Road", "artist": "Someone", "durationMs": 200000, "playable": true}]},
+ "steps": [
+  {"do": "row", "at": 0, "uri": "spotify:track:a", "on": true, "then": {"row": "PLAYS", "known": null, "unplayable": false, "hit": null}},
+  {"do": "row", "at": 0, "uri": "spotify:track:a", "on": false, "then": {"row": "PLAYS", "known": null, "unplayable": false, "hit": null}},
+  {"do": "row", "at": 0, "uri": "spotify:track:b", "on": true, "then": {"row": "LOOKING", "known": null, "unplayable": true, "hit": null}},
+  {"do": "row", "at": 0, "uri": "spotify:track:b", "on": false, "then": {"row": "CANT", "known": null, "unplayable": true, "hit": null}},
+  {"do": "row", "at": 0, "uri": "spotify:track:c", "on": true, "then": {"row": "PLAYS", "known": null, "unplayable": false, "hit": null}},
+  {"do": "row", "at": 0, "uri": "spotify:track:c", "on": false, "then": {"row": "PLAYS", "known": null, "unplayable": false, "hit": null}},
+  {"do": "row", "at": 0, "uri": "spotify:track:x", "on": true, "then": {"row": "PLAYS", "known": null, "unplayable": false, "hit": null}},
+  {"do": "row", "at": 0, "uri": "spotify:track:x", "on": false, "then": {"row": "PLAYS", "known": null, "unplayable": false, "hit": null}},
+  {"do": "cant", "at": 1, "uri": "spotify:track:c", "then": {"known": null, "unplayable": true, "hit": null}},
+  {"do": "row", "at": 1, "uri": "spotify:track:c", "on": true, "then": {"row": "LOOKING", "known": null, "unplayable": true, "hit": null}},
+  {"do": "lookup", "at": 2, "want": {"uri": "spotify:track:b", "title": "Night Road", "artist": "Someone", "durationMs": 200000, "playable": false, "listed": true}, "songs": [{"kind": "SONG", "id": "bad00000001", "title": "Other", "artist": "Nobody", "durationMs": 200000}], "then": {"answer": "None", "calls": [["songs", "Night Road Someone"], ["all", "Night Road Someone"], ["albums"]], "known": false, "unplayable": true, "hit": null}},
+  {"do": "row", "at": 3, "uri": "spotify:track:b", "on": true, "then": {"row": "CANT", "known": false, "unplayable": true, "hit": null}},
+  {"do": "lookup", "at": 3, "want": {"uri": "spotify:track:c", "title": "Night Road", "artist": "Someone", "durationMs": 200000, "playable": true}, "songs": [{"kind": "SONG", "id": "good0000001", "title": "Night Road", "artist": "Someone", "durationMs": 200000}], "then": {"answer": {"found": "good0000001"}, "calls": [["songs", "Night Road Someone"]], "known": true, "unplayable": true, "hit": "good0000001"}},
+  {"do": "row", "at": 3, "uri": "spotify:track:c", "on": true, "then": {"row": "STAND_IN", "known": true, "unplayable": true, "hit": "good0000001"}},
+  {"do": "row", "at": 3, "uri": "spotify:track:c", "on": false, "then": {"row": "CANT", "known": true, "unplayable": true, "hit": "good0000001"}}
+ ]},
+{"name": "names kept from rows", "in": {},
+ "steps": [
+  {"do": "saw", "at": 0, "want": {"uri": "spotify:track:n", "title": "Night Road", "artist": "Someone", "durationMs": 200000, "playable": true, "art": "p1", "album": "A", "albumId": "a1", "listed": true}, "then": {"kept": {"uri": "spotify:track:n", "title": "Night Road", "artist": "Someone", "durationMs": 200000, "art": "p1", "album": "A", "albumId": "a1", "playable": true, "listed": true}, "known": null, "unplayable": false, "hit": null}},
+  {"do": "saw", "at": 0, "want": {"uri": "spotify:track:n", "title": "Night Road", "artist": "Someone", "durationMs": 0, "playable": true}, "then": {"kept": {"uri": "spotify:track:n", "title": "Night Road", "artist": "Someone", "durationMs": 200000, "art": "p1", "album": "A", "albumId": "a1", "playable": true, "listed": true}, "known": null, "unplayable": false, "hit": null}},
+  {"do": "saw", "at": 0, "want": {"uri": "spotify:track:n", "title": "New name", "artist": "Someone", "durationMs": 200000, "playable": true, "art": "p2"}, "then": {"kept": {"uri": "spotify:track:n", "title": "New name", "artist": "Someone", "durationMs": 200000, "art": "p2", "album": "A", "albumId": "a1", "playable": true, "listed": true}, "known": null, "unplayable": false, "hit": null}},
+  {"do": "saw", "at": 0, "want": {"uri": "spotify:track:n", "title": "Night Road", "artist": "Someone", "durationMs": 200000, "playable": false, "listed": true}, "then": {"kept": {"uri": "spotify:track:n", "title": "Night Road", "artist": "Someone", "durationMs": 200000, "art": "p2", "album": "A", "albumId": "a1", "listed": true}, "known": null, "unplayable": true, "hit": null}},
+  {"do": "saw", "at": 0, "want": {"uri": "spotify:track:n", "title": "Night Road", "artist": "Someone", "durationMs": 200000, "playable": true}, "then": {"kept": {"uri": "spotify:track:n", "title": "Night Road", "artist": "Someone", "durationMs": 200000, "art": "p2", "album": "A", "albumId": "a1", "listed": true}, "known": null, "unplayable": true, "hit": null}},
+  {"do": "saw", "at": 0, "want": {"uri": "spotify:track:m", "title": " ", "artist": "Someone", "durationMs": 200000, "playable": true}, "then": {"kept": null, "known": null, "unplayable": false, "hit": null}},
+  {"do": "saw", "at": 0, "want": {"uri": "local:5", "title": "Night Road", "artist": "Someone", "durationMs": 200000, "playable": true}, "then": {"kept": null, "known": null, "unplayable": false, "hit": null}}
+ ]}
+]
+}

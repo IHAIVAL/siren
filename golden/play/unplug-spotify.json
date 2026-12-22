@@ -1,0 +1,24 @@
+{
+"format": 1,
+"area": "play",
+"topic": "unplug-spotify",
+"kotlin": "playback.PlayRouter.unplugPausesSpotify",
+"cases": [
+{"name": "none", "in": {}, "out": false},
+{"name": "on", "in": {"on": true}, "out": false},
+{"name": "localOwns", "in": {"localOwns": true}, "out": false},
+{"name": "on, localOwns", "in": {"on": true, "localOwns": true}, "out": false},
+{"name": "inApp", "in": {"inApp": true}, "out": false},
+{"name": "on, inApp", "in": {"on": true, "inApp": true}, "out": false},
+{"name": "localOwns, inApp", "in": {"localOwns": true, "inApp": true}, "out": false},
+{"name": "on, localOwns, inApp", "in": {"on": true, "localOwns": true, "inApp": true}, "out": false},
+{"name": "playing", "in": {"playing": true}, "out": false},
+{"name": "on, playing", "in": {"on": true, "playing": true}, "out": false},
+{"name": "localOwns, playing", "in": {"localOwns": true, "playing": true}, "out": false},
+{"name": "on, localOwns, playing", "in": {"on": true, "localOwns": true, "playing": true}, "out": false},
+{"name": "inApp, playing", "in": {"inApp": true, "playing": true}, "out": false},
+{"name": "on, inApp, playing", "in": {"on": true, "inApp": true, "playing": true}, "out": true},
+{"name": "localOwns, inApp, playing", "in": {"localOwns": true, "inApp": true, "playing": true}, "out": false},
+{"name": "on, localOwns, inApp, playing", "in": {"on": true, "localOwns": true, "inApp": true, "playing": true}, "out": false}
+]
+}

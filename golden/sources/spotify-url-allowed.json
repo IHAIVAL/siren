@@ -1,0 +1,26 @@
+{
+"format": 1,
+"area": "sources",
+"topic": "spotify-url-allowed",
+"kotlin": "SpotifyApi.isAllowedApiUrl",
+"cases": [
+{"name": "None", "in": {"url": null}, "out": false},
+{"name": "empty", "in": {"url": ""}, "out": false},
+{"name": "https://api.spotify.com/v1/me", "in": {"url": "https://api.spotify.com/v1/me"}, "out": true},
+{"name": "https://api.spotify.com/", "in": {"url": "https://api.spotify.com/"}, "out": true},
+{"name": "https://api.spotify.com", "in": {"url": "https://api.spotify.com"}, "out": false},
+{"name": "http://api.spotify.com/v1/me", "in": {"url": "http://api.spotify.com/v1/me"}, "out": false},
+{"name": "HTTPS://api.spotify.com/v1/me", "in": {"url": "HTTPS://api.spotify.com/v1/me"}, "out": false},
+{"name": "https://API.spotify.com/v1/me", "in": {"url": "https://API.spotify.com/v1/me"}, "out": false},
+{"name": "https://api.spotify.com.evil.com/v1", "in": {"url": "https://api.spotify.com.evil.com/v1"}, "out": false},
+{"name": "https://api.spotify.com@evil.com/", "in": {"url": "https://api.spotify.com@evil.com/"}, "out": false},
+{"name": "https://api.spotify.com:443/v1", "in": {"url": "https://api.spotify.com:443/v1"}, "out": false},
+{"name": "https://evil.com/https://api.spotify.com/", "in": {"url": "https://evil.com/https://api.spotify.com/"}, "out": false},
+{"name": " https://api.spotify.com/v1", "in": {"url": " https://api.spotify.com/v1"}, "out": false},
+{"name": "https://accounts.spotify.com/api/token", "in": {"url": "https://accounts.spotify.com/api/token"}, "out": false},
+{"name": "https://api-partner.spotify.com/", "in": {"url": "https://api-partner.spotify.com/"}, "out": false},
+{"name": "https://apixspotify.com/", "in": {"url": "https://apixspotify.com/"}, "out": false},
+{"name": "//api.spotify.com/v1", "in": {"url": "//api.spotify.com/v1"}, "out": false},
+{"name": "/v1/me", "in": {"url": "/v1/me"}, "out": false}
+]
+}

@@ -105,6 +105,20 @@
 - 한계: 분할 손잡이를 끄는 동안 영상 발끝이 칸 바닥에 닿는 순간 선에서 바닥으로 한 번에 옮겨 감(다른 선 사이 이동도 3.7.2부터 같은 방식).
 - [실기기] 대기: 커버의 The Last Of The Real Ones·だって僕は 경계, 분할 화면 발끝, 메인 전체 화면 폭과 양옆, 두 단 가사 화면의 막. 3.7.2의 [실기기]
   가운데 Night Visions 이음매, Demons 뒤집기, ⋮ 끄기도 아직 답 없음.
+## Rust로 옮기기 전 지금 동작 고정 (2026-12-22, 테스트만, 버전 그대로)
+
+- 사용자 승인 "ㅇㅇ"(코디네이터 제안 1번). Rust 계획은 `docs/RUST_PC_PLAN.md`(브랜치 `claude/project-thread-4rkw81`) §5.3.
+  브랜치 `claude/project-thread-fjb2do`(기준 3.7.2 441c60a). 앱 코드는 바꾸지 않음.
+- `golden/<영역>/<주제>.json` 108개, 4,268가지(폴백·대기열은 그 안에 단계 약 1,900개): 오늘의 Kotlin이 내는 답. 형식·다시 적는 법·옮길 때 조심할 것은 `golden/README.md`.
+  비교는 `next/src/test/…/golden/GoldenTest`(단위 테스트에 포함, 약 10초). `golden/`이 바뀌면 단위 테스트가 다시 돌게 `next/build.gradle.kts`에 입력으로 넣음.
+- 확인: 답 하나를 일부러 바꾸면 그 경우의 이름과 함께 실패, 파일을 빼도 실패. 전체 단위 테스트 실패 0(동작 테스트 `behaviourDebugUnitTest`는 돌리지 않음).
+- 적으면서 본 이상한 답(고치지 않음, 지금 답 그대로 적음):
+  - `YtmFallback.otherVersion`: YouTube Music 제목에 "Single Version", "Original Mix", "Album Ver."가 붙으면 원곡인데도 다른 버전으로 보고 고르지 않음.
+  - `UnifiedPlaylists.norm`: "①", "½", "Ⅳ"처럼 기호뿐인 제목은 빈 글자가 되어 같은 곡으로 짝지어지지 않음.
+  - LRC 한 줄 가운데 시각이 또 있으면("[00:10.00]one [00:12.00]two") 앞부분 "one"이 사라짐.
+  - 단어별 LRC에서 첫 단어 시각 앞의 글자가 사라짐.
+  - `SpotifyMapping.track`: Spotify가 곡 id를 null로 주면(PC의 내 파일을 재생할 때) `spotify:null`이라는 곡이 됨.
+  - 휴대폰의 정규식은 한글·가나도 글자로 보므로 "노래cover", "노래speed up", "애니ver."처럼 붙여 쓴 말을 휴대폰에서는 못 알아봄(PC 테스트에서는 알아봄).
 
 ## 3.7.2 Canvas·움직이는 커버 묶음 (2026-12-22)
 

@@ -170,6 +170,13 @@ dependencies {
 tasks.withType<Test>().configureEach {
     if (name == "testDebugUnitTest") filter { excludeTestsMatching("*.BehaviourTest"); excludeTestsMatching("*.LyricsShotTest"); excludeTestsMatching("*.CaptionClockTest"); excludeTestsMatching("*.ListingRetryTest"); excludeTestsMatching("*.ArtistPageTest"); excludeTestsMatching("*.ArtistPageWideTest"); excludeTestsMatching("*.SearchPageTest"); excludeTestsMatching("*.AlbumPageTest"); excludeTestsMatching("*.AlbumPageWideTest"); excludeTestsMatching("*.SharedCoverSheetTest"); excludeTestsMatching("*.SongPickPageTest"); excludeTestsMatching("*.SearchPeekPageTest"); excludeTestsMatching("*.RailWidthDragTest"); excludeTestsMatching("*.RailWidthLocalDragTest"); excludeTestsMatching("*.YtmSearchOrderTest"); excludeTestsMatching("*.SharedCopyPageTest"); excludeTestsMatching("*.ArtChangeDemoTest"); excludeTestsMatching("*.LinkSettingsPairTest"); excludeTestsMatching("*.RecentAllPageTest"); excludeTestsMatching("*.WidgetSettingsPageTest"); excludeTestsMatching("*.CoverEditorTest"); excludeTestsMatching("*.CanvasEdge*Test"); isFailOnNoMatchingTests = false }
 }
+// golden/ (golden/README.md) is read by golden/GoldenTest: a changed answer there runs the unit tests again.
+tasks.withType<Test>().configureEach {
+    if (name == "testDebugUnitTest") {
+        inputs.dir(rootProject.file("golden")).withPropertyName("golden").withPathSensitivity(PathSensitivity.RELATIVE)
+        inputs.property("goldenRecord", providers.environmentVariable("GOLDEN_RECORD").orElse(""))
+    }
+}
 afterEvaluate {
     val unit = tasks.named<Test>("testDebugUnitTest")
     val behaviour = tasks.register<Test>("behaviourDebugUnitTest") {

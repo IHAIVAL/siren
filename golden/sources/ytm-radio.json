@@ -1,0 +1,13 @@
+{
+"format": 1,
+"area": "sources",
+"topic": "ytm-radio",
+"kotlin": "YtmRadioParse.page",
+"cases": [
+{"name": "next_radio", "in": {"file": "next/src/test/resources/ytm/next_radio.json"},
+ "out": {"songs": [{"kind": "SONG", "id": "lYBUbBu4W08", "title": "Never Gonna Give You Up", "subtitle": "Rick Astley - 주제 • 조회수 1.4억회 • 좋아요 134만개", "artist": "Rick Astley", "artistId": "UCwZEU0wAwIyZb4x5G_KJp2w", "thumb": "https://i.ytimg.com/vi/lYBUbBu4W08/hq720.jpg?sqp=-oaymwEKCNUGEN8DIABIWg&rs=AMzJL3mW5zA4jtQKo8WAunDja_qNIRd2Pg", "durationMs": 214000}, {"kind": "SONG", "id": "mw3kSNIxjqo", "title": "Taylor Swift - Patient Zero (Official Music Video)", "subtitle": "Taylor Swift • 조회수 3514만회 • 좋아요 51만개", "artist": "Taylor Swift", "artistId": "UCqECaJ8Gagnn7YCbPEzWH6g", "thumb": "https://i.ytimg.com/vi/mw3kSNIxjqo/hq720.jpg?sqp=-oaymwEKCNUGEN8DIABIWg&rs=AMzJL3llMQtSozF3L69U3MVAOOltoZWpQw", "durationMs": 313000}, {"kind": "SONG", "id": "hDU4GB1PTxc", "title": "Taylor Swift - I Knew It, I Knew You (from Toy Story 5)", "subtitle": "Taylor Swift • 조회수 3754만회 • 좋아요 35만개", "artist": "Taylor Swift", "artistId": "UCqECaJ8Gagnn7YCbPEzWH6g", "thumb": "https://i.ytimg.com/vi/hDU4GB1PTxc/hq720.jpg?sqp=-oaymwEKCNUGEN8DIABIWg&rs=AMzJL3kBsNeBNnHqNNllaOlh40cTnxkn8w", "durationMs": 184000}, {"kind": "SONG", "id": "ABCDEFGHIJ1", "title": "夜に駆ける", "subtitle": "YOASOBI • THE BOOK • 2021", "artist": "YOASOBI", "album": "THE BOOK", "albumId": "MPREb_album1", "artistId": "UCvpredjG93ifbCP1Y77JyFA", "thumb": "https://lh3.googleusercontent.com/abc=w544-h544-l90-rj", "durationMs": 261000}], "continuation": "CBcSOBILRkZhbUVxMVBpbFEiEVJEQU1WTWxZQlViQnU0VzA4OBbQAQH6ARAzRjM0MkVCRTg0MkYyQTM0GAo%3D", "playlistId": "RDAMVMlYBUbBu4W08"}},
+{"name": "next_more", "in": {"file": "next/src/test/resources/ytm/next_more.json"},
+ "out": {"songs": [{"kind": "SONG", "id": "6p-lDYPR2P8", "title": "Madonna - Material Girl (Official Video) [HD]", "subtitle": "Madonna • 조회수 2.3억회 • 좋아요 203만개", "artist": "Madonna", "artistId": "UC81VD6eeuLLSfyY_D-N8sVw", "thumb": "https://i.ytimg.com/vi/6p-lDYPR2P8/hq720.jpg?sqp=-oaymwEKCNUGEN8DIABIWg&rs=AMzJL3mrgAjdqRTUCbBiIQwkAQGUnzT2bw", "durationMs": 286000}, {"kind": "SONG", "id": "wh4ktk93lEQ", "title": "Michael Sembello - Maniac (From \"Flashdance\") (Official Audio)", "subtitle": "Iconic Movie Soundtracks • 조회수 282만회 • 좋아요 2.1만개", "artist": "Iconic Movie Soundtracks", "artistId": "UCMXdNf2gVY4RrEGunUYKJxw", "thumb": "https://i.ytimg.com/vi/wh4ktk93lEQ/hq720.jpg?sqp=-oaymwEKCNUGEN8DIABIWg&rs=AMzJL3mlzWMGupHso-5EpNtOUxgtmGvN5A", "durationMs": 245000}], "playlistId": "RDAMVMdQw4w9WgXcQ"}},
+{"name": "home", "in": {"file": "next/src/test/resources/ytm/home.json"}, "out": {}}
+]
+}
