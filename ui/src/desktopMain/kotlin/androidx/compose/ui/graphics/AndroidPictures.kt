@@ -16,3 +16,8 @@ fun ImageBitmap.asAndroidBitmap(): android.graphics.Bitmap = android.graphics.Bi
 
 fun Path.asAndroidPath(): android.graphics.Path = android.graphics.Path(asSkiaPath())
 fun android.graphics.Path.asComposePath(): Path = skia().asComposePath()
+
+fun android.graphics.RenderEffect.asComposeRenderEffect(): RenderEffect = filter.asComposeRenderEffect()
+
+/** A brush over a small per-pixel program, as it stands when it is asked for. */
+fun ShaderBrush(shader: android.graphics.RuntimeShader): ShaderBrush = ShaderBrush(shader.make().asComposeShader())

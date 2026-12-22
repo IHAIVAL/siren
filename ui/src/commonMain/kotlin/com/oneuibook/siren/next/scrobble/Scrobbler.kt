@@ -127,7 +127,7 @@ class Scrobbler(
         .put("artist", firstArtist(t.artist)).put("track", t.title).put("album", t.album)
         .put("dur", t.durationMs / 1000L).put("ts", at).put("spotify", t.id.value.startsWith(Source.SPOTIFY.prefix + ":"))
 
-    private fun pending(): JSONArray = runCatching { JSONArray(prefs.getString(P_PENDING, "[]")) }.getOrDefault(JSONArray())
+    private fun pending(): JSONArray = runCatching { JSONArray(prefs.getString(P_PENDING, null) ?: "[]") }.getOrDefault(JSONArray())
     fun pendingCount(): Int = pending().length()
 
     private fun submit(t: Track, at: Long) {

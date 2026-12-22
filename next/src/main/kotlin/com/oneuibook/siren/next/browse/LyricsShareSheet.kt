@@ -7,13 +7,9 @@ import androidx.compose.ui.res.stringResource
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.lyrics.LyricsCard
-import com.oneuibook.siren.next.state.Track
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-/** What the share sheet is for: the song, its lines' texts as shown, and the line sung when it opened (−1: none). */
-class ShareLines(val track: Track, val texts: List<String>, val at: Int)
 
 /**
  * "가사 공유" (old shareLyricsMenu, F1): the lines from two before the sung one, at most 10, the sung one in the accent

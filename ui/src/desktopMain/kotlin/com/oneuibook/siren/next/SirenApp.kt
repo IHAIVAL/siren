@@ -1,0 +1,62 @@
+package com.oneuibook.siren.next
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.oneuibook.siren.next.state.Track
+import java.io.File
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+
+/**
+ * The app as the shared screens see it, on the PC: the same names as the phone's SirenApp, [home] the folder it keeps its
+ * data in. The PC app (desktop/) makes one, fills in the parts below and gives it to the window as LocalContext.
+ */
+abstract class SirenApp(home: File) : android.content.Context(home) {
+    lateinit var store: com.oneuibook.siren.next.state.PlayerStore
+    lateinit var art: com.oneuibook.siren.next.art.TrackArtStore
+    lateinit var motionArt: com.oneuibook.siren.next.art.TrackArtStore
+    lateinit var canvas: com.oneuibook.siren.next.art.CanvasStore
+    lateinit var motion: com.oneuibook.siren.next.art.MotionStore
+    lateinit var myMotion: com.oneuibook.siren.next.art.MyMotionStore
+    lateinit var notes: com.oneuibook.siren.next.art.AlbumNotes
+    lateinit var lyricOffsets: com.oneuibook.siren.next.lyrics.LyricOffsets
+    lateinit var lyrics: com.oneuibook.siren.next.lyrics.LyricsStore
+    lateinit var browse: com.oneuibook.siren.next.browse.BrowseModel
+    lateinit var upNext: com.oneuibook.siren.next.spotify.UpNext
+    lateinit var library: com.oneuibook.siren.next.local.LocalLibrary
+    lateinit var play: com.oneuibook.siren.next.playback.PlayRouter
+    /** Not set on the PC yet: music servers come with their stage. */
+    lateinit var net: com.oneuibook.siren.next.net.NetMusic
+    val local = com.oneuibook.siren.next.local.LocalPlayback()
+
+    /** An album page's moving cover and words are asked for (its uri, artist, name; whether the cover may move). */
+    var followAlbumPage: (uri: String, artist: String, name: String, cover: Boolean) -> Unit = { _, _, _, _ -> }
+    var clips: com.oneuibook.siren.next.playback.ClipPlayers = com.oneuibook.siren.next.playback.MediaClips
+    val lyricClock = com.oneuibook.siren.next.state.LyricClock()
+
+    // (the sheets that stand open, as on the phone)
+    var linking by mutableStateOf<Track?>(null)
+    var editing by mutableStateOf<Track?>(null)
+    var sharing by mutableStateOf<com.oneuibook.siren.next.browse.ShareLines?>(null)
+    var myMotionAsk by mutableStateOf<com.oneuibook.siren.next.browse.MyMotionAsk?>(null)
+    var coverEdit by mutableStateOf<com.oneuibook.siren.next.browse.CoverEditJob?>(null)
+    var lyricsInfo by mutableStateOf<Track?>(null)
+
+    val main = android.os.Handler(android.os.Looper.getMainLooper())
+    val io: ExecutorService = Executors.newFixedThreadPool(4) { r -> Thread(r, "siren-io").apply { isDaemon = true } }
+
+    /** Where the sound is, for the plateau's label. */
+    @androidx.compose.runtime.Composable
+    abstract fun output(): com.oneuibook.siren.next.ui.OutputLabel
+
+    /** A row of 이어서 재생 was tapped: it plays, with the list after it. */
+    abstract fun playFromQueue(i: Int)
+
+    /** Sing: on for this song only, and only when its lyrics have a pronunciation line. */
+    abstract fun toggleSing()
+}
+
+/** The plateau's output label. */
+@androidx.compose.runtime.Composable
+fun outputLabel(app: SirenApp): com.oneuibook.siren.next.ui.OutputLabel = app.output()

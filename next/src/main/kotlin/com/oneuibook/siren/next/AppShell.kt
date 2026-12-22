@@ -55,6 +55,8 @@ import com.oneuibook.siren.next.ui.LocalMenus
 import com.oneuibook.siren.next.ui.MenuHost
 import com.oneuibook.siren.next.ui.MenuLayer
 import com.oneuibook.siren.next.ui.menuTouches
+import com.oneuibook.siren.next.ui.StatusInk
+import com.oneuibook.siren.next.ui.Apply
 
 /**
  * The display's long and short sides (dp) when a test stands in for a device (null: the real display). The display's
@@ -106,7 +108,7 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
     val look = com.oneuibook.siren.next.browse.Look(dark, m.app.accent(activity, dark, accentKey, m.coverAccent))
     // (2.0.1 S3: the bars' icons follow the app's theme, not the system's; the player and the artist page say over it)
     androidx.compose.runtime.SideEffect { com.oneuibook.siren.next.ui.StatusInk.theme = !dark }
-    com.oneuibook.siren.next.ui.StatusInk.Apply(activity.window)
+    StatusInk.Apply(activity.window)
     // (2.5.0 round S1: ⋮ 스탠바이 모드, on while the player is open)
     val playerOpen by remember { androidx.compose.runtime.computedStateOf { motion.open.targetValue >= 0.5f } }
     com.oneuibook.siren.next.ui.Standby.Apply(activity.window, playerOpen)

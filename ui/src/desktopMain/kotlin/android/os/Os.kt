@@ -51,4 +51,8 @@ class Handler(@Suppress("UNUSED_PARAMETER") looper: Looper) {
 /** [SDK_INT]: Skia and Compose here do all the newest Android does. */
 object Build {
     object VERSION { @JvmField val SDK_INT: Int = 36 }
+    object VERSION_CODES { const val UPSIDE_DOWN_CAKE = 34; const val BAKLAVA = 36 }
 }
+
+/** Whether the computer saves power: not asked yet, so it never does. */
+class PowerManager private constructor() { val isPowerSaveMode: Boolean get() = false }

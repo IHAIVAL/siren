@@ -14,6 +14,8 @@ import androidx.compose.runtime.setValue
 import com.oneuibook.siren.next.spotify.ApiError
 import com.oneuibook.siren.next.spotify.SpotifyPlayback
 import com.oneuibook.siren.next.spotify.SpotifyWebDevice
+import com.oneuibook.siren.next.ui.StatusInk
+import com.oneuibook.siren.next.ui.barStyles
 
 /** The one activity: [AppShell] (pages, bottom bar, player), the Spotify sign-in answer, polling while on screen. */
 class MainActivity : ComponentActivity() {
@@ -22,7 +24,7 @@ class MainActivity : ComponentActivity() {
     private var error by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        com.oneuibook.siren.next.ui.StatusInk.barStyles().let { (status, nav) -> enableEdgeToEdge(status, nav) }
+        StatusInk.barStyles().let { (status, nav) -> enableEdgeToEdge(status, nav) }
         super.onCreate(savedInstanceState)
         com.oneuibook.siren.next.ci.Startup.activityCreated()
         app.dormant.wake("opened")

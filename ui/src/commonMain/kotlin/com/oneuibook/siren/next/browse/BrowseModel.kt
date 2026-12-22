@@ -336,7 +336,7 @@ class BrowseModel(
     @Volatile private var seenList: List<SeenPlace>? = null
 
     fun seen(): List<SeenPlace> = seenList ?: runCatching {
-        val a = JSONArray(prefs.getString("home_seen", "[]"))
+        val a = JSONArray(prefs.getString("home_seen", null) ?: "[]")
         // (an Apple Music place kept before its source went, 12-12, is left out: no page opens it any more)
         (0 until a.length()).mapNotNull { i -> a.optJSONArray(i)?.takeIf { it.length() == 3 }?.let { SeenPlace(it.optString(0), it.optString(1), it.optString(2).ifEmpty { null }) } }
             .filter { placeKept(it.uri) }
@@ -456,7 +456,7 @@ class BrowseModel(
 
     /** The songs the app played lately, newest first (R2). */
     fun heardByApp(): List<BrowseItem> = heardList ?: runCatching {
-        val a = JSONArray(prefs.getString("home_heard_app", "[]"))
+        val a = JSONArray(prefs.getString("home_heard_app", null) ?: "[]")
         (0 until a.length()).mapNotNull { i ->
             a.optJSONObject(i)?.let { o ->
                 BrowseItem("track", o.optString("id"), o.optString("uri"), o.optString("t"), o.optString("a"), o.optString("i").ifEmpty { null },
