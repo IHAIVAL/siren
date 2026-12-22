@@ -290,6 +290,6 @@ object YtmFallback {
     /** The account behind the searches changed (signed in or out): what was not found is looked for again. */
     fun forgetMisses() { misses.clear(); fails.clear(); bump() }
 
-    /** Tests: nothing kept from the lookups before. */
-    internal fun forgetLookups() { hits.clear(); misses.clear(); fails.clear(); cantHere.clear() }
+    /** Tests: nothing kept from the songs and lookups before. */
+    internal fun forgetLookups() { synchronized(names) { names.clear() }; hits.clear(); misses.clear(); fails.clear(); cantHere.clear() }
 }
