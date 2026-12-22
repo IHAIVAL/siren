@@ -22,7 +22,7 @@ class MainActivity : ComponentActivity() {
     private var error by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        com.oneuibook.siren.next.ui.StatusInk.barStyles().let { (status, nav) -> enableEdgeToEdge(status, nav) }
         super.onCreate(savedInstanceState)
         com.oneuibook.siren.next.ci.Startup.activityCreated()
         app.dormant.wake("opened")
