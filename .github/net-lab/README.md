@@ -19,3 +19,6 @@ folder of 5,000 songs) and serves it, read-only for Siren, from real server soft
 Account `siren` / `siren-pass` (made up for this folder). `./down.sh <dir>` stops only what `up.sh` started.
 The checks: `LC_ALL=C.UTF-8 NET_LAB=<dir> ./gradlew :next:testDebugUnitTest --tests '*NetLab*'` (left out when `NET_LAB` is not set;
 `NET_LAB_ONLY=vsftpd` for some of the servers; the UTF-8 locale is for the test's own reading of the Korean file names).
+
+`.github/workflows/net-lab.yml` runs the shrunk app itself against these servers on an emulator (`device.sh`, the app's side is
+`ci/CiNet.kt`): Android's own tag reader and player, jumps in a song, a server that goes away while a song plays.
