@@ -11,10 +11,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
 import com.oneuibook.siren.next.art.Art
 import com.oneuibook.siren.next.layout.Box
 import com.oneuibook.siren.next.look.Stage
+import com.oneuibook.siren.next.look.androidCanvas
 
 /**
  * The player's stage (look/Stage: album background, the track's mirror sheet, the cover) in the pane the
@@ -47,7 +47,7 @@ fun CoverStage(
         stage.coverRadius = radius * d
         box.set(cover.l * d, cover.t * d, cover.r * d, cover.b * d)
         drawIntoCanvas { cv ->
-            val c = cv.nativeCanvas
+            val c = cv.androidCanvas
             if (coverOnly) { stage.drawCover(c, a.cover, box, 1f); return@drawIntoCanvas }
             pane.set(0f, 0f, size.width, size.height)
             val at = pourAt?.let { pourBox.set(it.l * d, it.t * d, it.r * d, it.b * d); pourBox }
@@ -68,7 +68,7 @@ fun FlipBed(art: Art?, region: com.oneuibook.siren.next.layout.Box, flip: Float,
     Canvas(modifier) {
         val a = art ?: return@Canvas
         r.set(region.l * density, region.t * density, region.r * density, region.b * density)
-        drawIntoCanvas { stage.drawBed(it.nativeCanvas, a.cover, r, density, flip) }
+        drawIntoCanvas { stage.drawBed(it.androidCanvas, a.cover, r, density, flip) }
     }
 }
 
@@ -91,7 +91,7 @@ fun StageGround(art: Art?, pane: Box, cover: Box, phone: Boolean, mirror: Float,
         paneR.set(pane.l * d, pane.t * d, pane.r * d, pane.b * d)
         box.set(cover.l * d, cover.t * d, cover.r * d, cover.b * d)
         val at = pourAt?.let { pourBox.set(it.l * d, it.t * d, it.r * d, it.b * d); pourBox }
-        drawIntoCanvas { stage.drawGround(it.nativeCanvas, a.cover, a.sheet, paneR, box, d, phone, mirror, dark, pour, at) }
+        drawIntoCanvas { stage.drawGround(it.androidCanvas, a.cover, a.sheet, paneR, box, d, phone, mirror, dark, pour, at) }
     }
 }
 
@@ -114,7 +114,7 @@ fun StageBack(art: Art?, modifier: Modifier = Modifier.fillMaxSize(), dark: Bool
         val d = density
         pane.set(0f, 0f, size.width, size.height)
         val at = pourAt?.let { pourBox.set(it.l * d, it.t * d, it.r * d, it.b * d); pourBox }
-        drawIntoCanvas { stage.drawBack(it.nativeCanvas, a.cover, pane, d, dark = dark, pour = if (at == null) 0f else pour, pourAt = at) }
+        drawIntoCanvas { stage.drawBack(it.androidCanvas, a.cover, pane, d, dark = dark, pour = if (at == null) 0f else pour, pourAt = at) }
     }
 }
 

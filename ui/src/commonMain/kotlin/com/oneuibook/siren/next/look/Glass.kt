@@ -20,7 +20,6 @@ import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeInput
@@ -79,7 +78,7 @@ fun Modifier.glass(
                 val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
                 p.color = 0x01FFFFFF
                 p.setShadowLayer(14f * density, 0f, 4f * density, Color.Black.copy(alpha = min(1f, shadow * k * (if (dark) 2.2f else 1f))).toArgb())
-                c.nativeCanvas.drawPath(outline.path().asAndroidPath(), p)
+                c.androidCanvas.drawPath(outline.path().asAndroidPath(), p)
             }
             drawContent()
             if (!dark) drawOutline(outline, Color(0x12000000).copy(alpha = 0x12 / 255f * k), style = Stroke(max(1f, Glass.HAIRLINE * density)))

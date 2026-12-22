@@ -32,7 +32,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import java.io.File
 import java.time.Duration
 
 /**
@@ -232,8 +231,7 @@ class DormantTest {
 
     /** What plans work for later goes through the one gate ([Dormant.jobs]; the alarm is the mode's own). */
     @Test fun nobodyPlansWorkPastTheGate() {
-        val src = File("src/main/kotlin").takeIf { it.isDirectory } ?: File("next/src/main/kotlin")
-        val past = src.walkTopDown().filter { it.extension == "kt" && it.name != "Dormant.kt" }
+        val past = com.oneuibook.siren.next.Sources.all().filter { it.name != "Dormant.kt" }
             .filter { f -> f.readText().let { "JobScheduler::class" in it || "AlarmManager::class" in it } }.map { it.name }.toList()
         assertEquals("ask Dormant.jobs instead", emptyList<String>(), past)
     }

@@ -5,7 +5,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 import kotlin.math.abs
 
 /** 2.5.1 A-1 (home's glow breath) and A-4 (the three cover rails that move; widths since 2.8.x). */
@@ -76,12 +75,11 @@ class HomeMotionTest {
 
     /** The rails that scale are the three asked for and no others: Spotify home's album and playlist rows, local albums. */
     @Test fun scaledRailsAreOnlyTheThreeAskedFor() {
-        val main = File("src/main/kotlin")
-        val uses = main.walkTopDown().filter { it.isFile && it.extension == "kt" }.flatMap { f ->
+        val uses = com.oneuibook.siren.next.Sources.all().flatMap { f ->
             f.readLines().mapIndexedNotNull { i, line -> if (Regex("""\bscaled\s*=""").containsMatchIn(line)) "${f.name}:${i + 1}" else null }
         }.map { it.substringBefore(':') }.toList()
         assertEquals(listOf("Home.kt", "Home.kt", "LocalPages.kt"), uses.sorted())
-        val home = File(main, "com/oneuibook/siren/next/browse/Home.kt").readText()
+        val home = com.oneuibook.siren.next.Sources.file("browse/Home.kt").readText()
         assertTrue(home.contains("\"/me/top/artists?limit=15&time_range=medium_term\", sq, refresh, scale = false)"))
         assertTrue(home.contains("\"/me/playlists?limit=50\", sq, refresh, scale = true)"))
     }

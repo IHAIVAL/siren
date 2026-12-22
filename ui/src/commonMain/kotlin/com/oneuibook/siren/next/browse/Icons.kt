@@ -10,8 +10,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import com.oneuibook.siren.next.look.androidCanvas
 import kotlin.math.PI
 
 /**
@@ -25,7 +25,7 @@ enum class BIcon { HOME, EXPLORE, LIBRARY, SETTINGS, SEARCH, QUEUE, PROFILE, PLA
 fun Icon(icon: BIcon, color: Color, modifier: Modifier, size: Float = 0f) {
     ComposeCanvas(modifier) {
         val s = if (size > 0f) size * density else minOf(this.size.width, this.size.height)
-        drawIntoCanvas { BIcons.draw(it.nativeCanvas, icon, this.size.width / 2f, this.size.height / 2f, s, color.toArgb()) }
+        drawIntoCanvas { BIcons.draw(it.androidCanvas, icon, this.size.width / 2f, this.size.height / 2f, s, color.toArgb()) }
     }
 }
 
@@ -83,7 +83,7 @@ internal object BIcons {
         when (id) {
             BIcon.HOME -> {
                 fill();
-                P.setPathEffect(ROUND1);
+                P.pathEffect = ROUND1;
                 p.moveTo(12f, 2.6f); p.lineTo(22.4f, 11.6f); p.lineTo(19.6f, 11.6f); p.lineTo(19.6f, 21f);
                 p.lineTo(14.4f, 21f); p.lineTo(14.4f, 15.2f); p.lineTo(9.6f, 15.2f); p.lineTo(9.6f, 21f);
                 p.lineTo(4.4f, 21f); p.lineTo(4.4f, 11.6f); p.lineTo(1.6f, 11.6f); p.close();
@@ -91,11 +91,11 @@ internal object BIcons {
             }
             BIcon.EXPLORE -> {
                 fill();
-                p.setFillType(Path.FillType.EVEN_ODD);
+                p.fillType = Path.FillType.EVEN_ODD;
                 p.addCircle(12f, 12f, 10f, Path.Direction.CW);
                 p.moveTo(16.6f, 7.4f); p.lineTo(13.9f, 13.9f); p.lineTo(7.4f, 16.6f); p.lineTo(10.1f, 10.1f); p.close();
                 c.drawPath(p, P);
-                p.setFillType(Path.FillType.WINDING);
+                p.fillType = Path.FillType.WINDING;
             }
             BIcon.LIBRARY -> {
                 fill();
@@ -137,7 +137,7 @@ internal object BIcons {
             BIcon.SEARCH -> {
                 stroke(2.5f);
                 c.drawCircle(10.4f, 10.4f, 6.6f, P);
-                P.setStrokeWidth(3f);
+                P.strokeWidth = 3f;
                 c.drawLine(15.4f, 15.4f, 20.6f, 20.6f, P);
             }
             BIcon.QUEUE -> {
@@ -145,7 +145,7 @@ internal object BIcons {
                 c.drawLine(3f, 6f, 11.5f, 6f, P);
                 c.drawLine(3f, 10.6f, 11.5f, 10.6f, P);
                 c.drawLine(3f, 15.2f, 8.5f, 15.2f, P);
-                P.setStrokeWidth(2.3f);
+                P.strokeWidth = 2.3f;
                 c.drawLine(16.4f, 3.8f, 16.4f, 17.2f, P);
                 c.drawLine(16.4f, 3.8f, 20.6f, 5.4f, P);
                 fill();
@@ -165,7 +165,7 @@ internal object BIcons {
             }
             BIcon.PLAY, BIcon.PLAY_SMALL -> {
                 fill();
-                P.setPathEffect(ROUND2);
+                P.pathEffect = ROUND2;
                 p.moveTo(6.5f, 3.8f); p.lineTo(20.4f, 12f); p.lineTo(6.5f, 20.2f); p.close();
                 c.drawPath(p, P);
             }
@@ -242,9 +242,9 @@ internal object BIcons {
                 c.drawPath(p, P);
                 if (id == BIcon.REPEAT_ONE) {
                     fill();
-                    P.setTextSize(7.5f);
-                    P.setTextAlign(Paint.Align.CENTER);
-                    P.setFakeBoldText(true);
+                    P.textSize = 7.5f;
+                    P.textAlign = Paint.Align.CENTER;
+                    P.isFakeBoldText = true;
                     c.drawText("1", 12f, 14.6f, P);
                 }
             }
@@ -321,14 +321,14 @@ internal object BIcons {
             BIcon.STORAGE -> {
                 fill();
                 R.set(2.6f, 11f, 21.4f, 20.4f); c.drawRoundRect(R, 2.6f, 2.6f, P);
-                P.setPathEffect(ROUND1);
+                P.pathEffect = ROUND1;
                 p.moveTo(5.4f, 4f); p.lineTo(18.6f, 4f); p.lineTo(21.2f, 10f); p.lineTo(2.8f, 10f); p.close();
                 c.drawPath(p, P);
             }
             BIcon.INFO -> {
                 stroke(1.8f);
                 c.drawCircle(12f, 12f, 9.2f, P);
-                P.setStrokeWidth(2.1f);
+                P.strokeWidth = 2.1f;
                 c.drawLine(12f, 11f, 12f, 16.6f, P);
                 fill();
                 c.drawCircle(12f, 7.6f, 1.3f, P);
@@ -431,7 +431,7 @@ internal object BIcons {
                 R.set(2.8f, 4.8f, 21.2f, 19.2f);
                 c.drawRoundRect(R, 3.2f, 3.2f, P);
                 fill();
-                P.setPathEffect(ROUND1);
+                P.pathEffect = ROUND1;
                 p.moveTo(10.0f, 8.8f); p.lineTo(15.6f, 12.0f); p.lineTo(10.0f, 15.2f); p.close();
                 c.drawPath(p, P);
             }
@@ -492,7 +492,7 @@ internal object BIcons {
                 c.drawPath(p, P);
                 p.reset();
                 stroke(1.68f);
-                P.setStrokeCap(Paint.Cap.ROUND);
+                P.strokeCap = Paint.Cap.ROUND;
                 p.moveTo(2.88f, 21.72f);
                 p.cubicTo(5.28f, 20.52f, 6.24f, 22.44f, 9.12f, 21.24f);
                 p.cubicTo(12.00f, 20.04f, 12.48f, 20.04f, 15.36f, 21.24f);

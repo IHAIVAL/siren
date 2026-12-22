@@ -87,12 +87,13 @@ abstract class PhoneSources : DefaultTask() {
         from.forEach { it.copyTo(out.get().file(it.name).asFile) }
     }
 }
-val phone = rootProject.layout.projectDirectory.dir("next/src/main/kotlin/com/oneuibook/siren/next")
+// (the phone app's code: next/ and the parts of ui/ it takes in, ui/README.md)
+val phone = listOf("next/src/main", "ui/src/commonMain", "ui/src/androidMain").map { rootProject.layout.projectDirectory.dir("$it/kotlin/com/oneuibook/siren/next") }
 androidComponents {
     onVariants(selector().withBuildType("release")) { it.applicationId.set("io.github.ihaival.siren") }
     onVariants { v ->
         val t = tasks.register<PhoneSources>("take${v.name.replaceFirstChar { it.uppercase() }}PhoneSources") {
-            from.from(listOf("watch/WatchWire.kt", "watch/WatchClock.kt", "watch/WatchLook.kt", "ui/Glyphs.kt").map { phone.file(it) })
+            from.from(listOf("watch/WatchWire.kt", "watch/WatchClock.kt", "watch/WatchLook.kt", "ui/Glyphs.kt", "look/AndroidCanvas.kt").map { f -> phone.map { it.file(f).asFile }.first { it.isFile } })
         }
         v.sources.kotlin!!.addGeneratedSourceDirectory(t, PhoneSources::out)
     }

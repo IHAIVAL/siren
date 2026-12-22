@@ -11,8 +11,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import com.oneuibook.siren.next.look.androidCanvas
 
 /**
  * The player's icons, hand-drawn on a 24×24 grid (the old app's own glyphs, same shapes; no icon library, no Material).
@@ -37,7 +37,7 @@ fun GlyphIcon(g: Glyph, color: Color, modifier: Modifier) {
 /** Draws [g] centred at ([cx], [cy]) [size] px wide. */
 fun DrawScope.drawGlyph(g: Glyph, cx: Float, cy: Float, size: Float, color: Color) {
     if (size <= 0f || color.alpha <= 0f) return
-    drawIntoCanvas { Glyphs.draw(it.nativeCanvas, g, cx, cy, size, color.toArgb()) }
+    drawIntoCanvas { Glyphs.draw(it.androidCanvas, g, cx, cy, size, color.toArgb()) }
 }
 
 internal object Glyphs {

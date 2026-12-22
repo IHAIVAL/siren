@@ -45,7 +45,6 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
@@ -72,6 +71,7 @@ import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.layout.PlateauRows
 import com.oneuibook.siren.next.layout.PlateauRows.Part
 import com.oneuibook.siren.next.layout.TitleFlow
+import com.oneuibook.siren.next.look.androidCanvas
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.Quality
 import com.oneuibook.siren.next.state.RepeatMode
@@ -829,7 +829,7 @@ private fun FitLabel(steps: List<String>, item: PlateauRows.Item, color: Color, 
         if (mark != null) {
             val cy = size.height / 2
             drawCircle(mark.bg, d / 2, Offset(x0 + d / 2, cy))
-            drawIntoCanvas { com.oneuibook.siren.next.browse.BIcons.draw(it.nativeCanvas, mark.icon, x0 + d / 2, cy,
+            drawIntoCanvas { com.oneuibook.siren.next.browse.BIcons.draw(it.androidCanvas, mark.icon, x0 + d / 2, cy,
                 d * com.oneuibook.siren.next.browse.SourceMark.GLYPH, mark.ink.toArgb()) }
         }
         if (fit.isEmpty()) return@Canvas

@@ -32,12 +32,12 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.viewinterop.AndroidView
 import com.oneuibook.siren.next.art.Clip
 import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.look.Ambient
+import com.oneuibook.siren.next.look.androidCanvas
 import com.oneuibook.siren.next.playback.ClipPlayer
 import com.oneuibook.siren.next.playback.ClipPlayers
 import kotlinx.coroutines.CoroutineScope
@@ -646,7 +646,7 @@ fun DrawScope.drawAmbient(show: ClipShow, stage: android.graphics.RectF, k: Floa
     val t = show.glowIn
     val ft = com.oneuibook.siren.next.ci.FrameStats.begin("canvas.ambient")
     drawIntoCanvas { cv ->
-        val c = cv.nativeCanvas
+        val c = cv.androidCanvas
         if (was != null && was !== g && t < 1f) paintGlow(c, was, stage, k)
         paintGlow(c, g, stage, k * (if (was != null && was !== g) t else 1f))
     }
@@ -931,7 +931,7 @@ fun StillFace(show: ClipShow, c: Clip, pic: androidx.compose.ui.graphics.ImageBi
         show.stillGlow(c, pic, pane.w * d, pane.h * d, (pc.pic.l - pane.l) * d, (pc.pic.t - pane.t) * d, (pc.pic.r - pane.l) * d, (pc.pic.b - pane.t) * d, cutT, cutB)
     }
     val paint: DrawScope.(android.graphics.RectF, Float) -> Unit = { r, a ->
-        if (live) drawAmbient(show, r, a) else if (own != null) drawIntoCanvas { paintGlow(it.nativeCanvas, own, r, a) }
+        if (live) drawAmbient(show, r, a) else if (own != null) drawIntoCanvas { paintGlow(it.androidCanvas, own, r, a) }
     }
     val stageR = remember { android.graphics.RectF() }
     if (glow) Canvas(Modifier.place(pane).graphicsLayer { }) {
@@ -1029,7 +1029,7 @@ fun CanvasSeamBand(show: ClipShow, band: LBox, pane: LBox, k: () -> Float,
         val was = show.seamWas
         val t = show.seamIn
         drawIntoCanvas { cv ->
-            val c = cv.nativeCanvas
+            val c = cv.androidCanvas
             if (was != null && was !== g && t < 1f) paintGlow(c, was, paneR, a)
             paintGlow(c, g, paneR, a * (if (was != null && was !== g) t else 1f))
         }

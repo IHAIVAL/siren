@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
+import com.oneuibook.siren.next.look.androidCanvas
 import com.oneuibook.siren.next.look.frosted
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,7 +45,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.focus.focusRequester
@@ -328,7 +328,7 @@ fun BottomBar(
             }
             fun tabs(col: Color) = slots.indices.forEach { i ->
                 val cx = pill.l + 5f + slotW * (i + 0.5f)
-                drawIntoCanvas { BIcons.draw(it.nativeCanvas, icons[i], cx * dp, (pill.cy - 7.5f) * dp, 23f * dp, col.toArgb()) }
+                drawIntoCanvas { BIcons.draw(it.androidCanvas, icons[i], cx * dp, (pill.cy - 7.5f) * dp, 23f * dp, col.toArgb()) }
                 text(measurer, labels[i], cx, pill.cy + (if (g.tablet) 17f else 18.5f), slotW - 4f, 12f, col,
                     if (i == selected) FontWeight.Bold else FontWeight.Medium, center = true)
             }
@@ -341,15 +341,15 @@ fun BottomBar(
             // (search mode: the glyph at the field's left, ✕ at the pill's right end, old drawTabs' G style)
             val sa = ((searchK - 0.25f) / 0.75f).coerceIn(0f, 1f)
             if (sa > 0.01f) drawIntoCanvas {
-                BIcons.draw(it.nativeCanvas, BIcon.SEARCH, (pill.l + 25f) * dp, pill.cy * dp, 20f * dp, ink2(dark).copy(alpha = sa).toArgb())
-                BIcons.draw(it.nativeCanvas, BIcon.CLOSE, (pill.r - 24f) * dp, pill.cy * dp, 18f * dp, ink2(dark).copy(alpha = sa).toArgb())
+                BIcons.draw(it.androidCanvas, BIcon.SEARCH, (pill.l + 25f) * dp, pill.cy * dp, 20f * dp, ink2(dark).copy(alpha = sa).toArgb())
+                BIcons.draw(it.androidCanvas, BIcon.CLOSE, (pill.r - 24f) * dp, pill.cy * dp, 18f * dp, ink2(dark).copy(alpha = sa).toArgb())
             }
             val fa = ((collapse - 0.35f) / 0.65f).coerceIn(0f, 1f)
             if (fa > 0.01f) {
-                drawIntoCanvas { BIcons.draw(it.nativeCanvas, BIcon.SEARCH, pill.cx * dp, pill.cy * dp, 24f * dp, ink(dark).copy(alpha = fa).toArgb()) }
+                drawIntoCanvas { BIcons.draw(it.androidCanvas, BIcon.SEARCH, pill.cx * dp, pill.cy * dp, 24f * dp, ink(dark).copy(alpha = fa).toArgb()) }
                 g.foldTab?.let { ft ->
                     val on = NavTabs.tabOf(first) == m.tab
-                    drawIntoCanvas { BIcons.draw(it.nativeCanvas, NavTabs.icon(first, m.source), ft.cx * dp, ft.cy * dp, 24f * dp, (if (on) accent else ink(dark)).copy(alpha = fa).toArgb()) }
+                    drawIntoCanvas { BIcons.draw(it.androidCanvas, NavTabs.icon(first, m.source), ft.cx * dp, ft.cy * dp, 24f * dp, (if (on) accent else ink(dark)).copy(alpha = fa).toArgb()) }
                 }
             }
         }
