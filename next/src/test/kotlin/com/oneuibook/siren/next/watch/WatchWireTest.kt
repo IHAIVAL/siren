@@ -1,0 +1,61 @@
+package com.oneuibook.siren.next.watch
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/** 워치용 토대: what the watch and the phone say to each other comes out as it went in, and rubbish is passed over. */
+@RunWith(RobolectricTestRunner::class)
+class WatchWireTest {
+    private val now = WatchNow("spotify:a", "제목", "가수", true, 10_000, 200_000, 5_000, true, 40, "Buds", 0xFF102030.toInt(), 0xFFAABBCC.toInt(), 77)
+
+    @Test fun everyMessageComesOutAsItWent() {
+        val a = WatchAsk(WatchAsk.SEEK, 61_500, 450, "spotify:a", 99)
+        assertEquals(a, WatchAsk.of(a.bytes()))
+        assertEquals(now, WatchNow.of(now.bytes()))
+        val p = WatchPicture.of(WatchPicture("ytm:가", byteArrayOf(1, 2, 3)).bytes())!!
+        assertEquals("ytm:가", p.key); assertEquals(listOf<Byte>(1, 2, 3), p.jpeg.toList())
+        val l = WatchLyrics("spotify:a", true, listOf(WatchLyrics.Line(1000, 3000, "君の", "너의", listOf(WatchLyrics.Span(1, 1000, 1500), WatchLyrics.Span(2, 1500, 3000))), WatchLyrics.Line(3000, 4000, "la")))
+        assertEquals(l, WatchLyrics.of(l.bytes()))
+    }
+
+    @Test fun rubbishIsPassedOver() {
+        val b = byteArrayOf(9, 9, 9)
+        assertNull(WatchAsk.of(b)); assertNull(WatchNow.of(b)); assertNull(WatchPicture.of(b)); assertNull(WatchLyrics.of(b))
+        assertNull(WatchPicture.of(ByteArray(0))); assertNull(WatchAsk.of("{}".toByteArray()))
+    }
+
+    @Test fun aFieldOfANewerAppIsPassedOver() {
+        assertEquals("next", WatchAsk.of("""{"what":"next","later":{"x":1}}""".toByteArray())!!.what)
+    }
+
+    @Test fun theSongRunsOnByItself() {
+        assertEquals(12_500, now.positionAt(7_500)); assertEquals(200_000, now.positionAt(900_000)); assertEquals(10_000, now.copy(playing = false).positionAt(7_500))
+        assertTrue(now.sameBut(now.copy(positionMs = 1, clock = 2, echo = 3))); assertFalse(now.sameBut(now.copy(liked = false)))
+    }
+
+    @Test fun theLineSungNow() {
+        val l = WatchLyrics("a", true, listOf(WatchLyrics.Line(1000, 2000, "a"), WatchLyrics.Line(2000, 3000, "b")))
+        assertEquals(listOf(-1, 0, 1, 1), listOf(500L, 1000L, 2000L, 9000L).map(l::lineAt))
+        assertEquals(-1, l.copy(synced = false).lineAt(1500))
+    }
+
+    /** The phone's clock is 1,000,000 ahead; the quickest there-and-back wins, a restarted phone starts anew. */
+    @Test fun thePhonesClock() {
+        val c = WatchClock()
+        c.heard(1_000_500, 0, 500)
+        assertEquals(1_000_600, c.phone(600))
+        c.heard(1_001_300, 1_000, 1_600)   // 600 there and back: 300 old
+        assertEquals(1_001_600, c.phone(1_600))
+        c.heard(1_002_050, 2_000, 2_100)   // 100: surer
+        assertEquals(1_002_100, c.phone(2_100))
+        c.heard(1_003_000, 3_000, 4_000)   // slow: no word
+        assertEquals(1_004_000, c.phone(4_000))
+        c.heard(50, 0, 5_000)
+        assertEquals(50, c.phone(5_000))
+    }
+}

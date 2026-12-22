@@ -201,7 +201,7 @@ class DormantTest {
 
     @Test fun everyPartButTheWidgetsIsSwitchedOff() {
         val parts = Dormant.parts(app).map { it.name }
-        for (c in listOf(PlaybackService::class.java, MediaButtons::class.java, PregenJob::class.java)) assertTrue(c.name, c.name in parts)
+        for (c in listOf(PlaybackService::class.java, MediaButtons::class.java, PregenJob::class.java, com.oneuibook.siren.next.watch.SirenWatch::class.java)) assertTrue(c.name, c.name in parts)
         assertFalse("the launcher would drop the widget", parts.any { ".widget." in it })
         pass(Dormant.START_MS)
         // no other app finds a music player to start
