@@ -22,6 +22,9 @@
     <!-- Settings > update: installs a newer Siren Next after checking its package name and signing certificate -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- the daily check for a newer release goes on after the phone restarts (settings/UpdateNotice.kt) -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <!-- Settings > EQ opens the phone's own equalizer, shown only when one answers -->
     <queries>
         <intent>
@@ -200,6 +203,12 @@
         <!-- P5 (old PregenJob): liked songs' lyrics and mirrors made ahead, on Wi-Fi, battery not low (Settings > Storage) -->
         <service
             android:name=".pregen.PregenJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- user 12-22: once a day, a notification when a newer release is out (Settings > 정보 > 업데이트) -->
+        <service
+            android:name=".settings.UpdateJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>

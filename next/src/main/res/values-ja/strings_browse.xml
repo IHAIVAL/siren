@@ -206,6 +206,10 @@
     <string name="version">バージョン</string>
     <string name="upd_group">アップデート</string>
     <string name="upd_auto">アップデートを自動で確認</string>
+    <string name="upd_notify">新しいバージョンを通知</string>
+    <string name="upd_notify_text">タップして新しい点を確認し、アップデートできます。</string>
+    <string name="upd_notify_off">Sirenの通知がオフになっています</string>
+    <string name="upd_notify_off_open">本体の設定でオンにする</string>
     <string name="upd_available">新しいバージョン %1$s</string>
     <string name="upd_now">アップデート</string>
     <string name="upd_later">後で</string>
