@@ -122,3 +122,4 @@
 163	3.7.2	441c60a	2026-12-21T18:02:22Z	siren-3.7.2-b163-441c60a.apk	3.7.2: version and progress
 165	3.7.4	10fed4a	2026-12-22T01:01:14Z	siren-3.7.4-b165-10fed4a.apk	3.7.4: version and progress
 167	3.8.0	3669479	2026-12-22T01:46:53Z	siren-3.8.0-b167-3669479.apk	3.8.0: music servers (PC shared folder, NAS) in 내 기기 음악 with a play cache, sleep mode of the test app, round split corners, update notifications
+170	3.8.1	010c00c	2026-12-22T05:43:32Z	siren-3.8.1-b170-010c00c.apk	3.8.1: TopLightShotTest closes its screens
