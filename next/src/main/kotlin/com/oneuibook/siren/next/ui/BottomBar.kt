@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -66,6 +67,7 @@ import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.BIcons
 import com.oneuibook.siren.next.browse.BrowseModel
 import com.oneuibook.siren.next.browse.NavTabs
+import com.oneuibook.siren.next.browse.PillPlace
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.layout.lerp
@@ -194,6 +196,16 @@ object Dock {
         return com.oneuibook.siren.next.layout.BarSpot(mini, art(mini, tablet))
     }
 
+    /**
+     * Where the pill stands over the pages' foot in a pages' area [h] dp tall (the pages end their list behind it,
+     * [com.oneuibook.siren.next.browse.PageFoot]): the bar's own [geometry] at its [fold] now, [raise] dp up over the
+     * keyboard. Only the pill's height over the foot is asked, which neither the area's width nor its tabs change.
+     */
+    internal fun pillPlace(h: Float, nav: Float, tablet: Boolean, winW: Float, fold: () -> Float, raise: () -> Float): PillPlace {
+        fun pill() = geometry(winW, h, nav, tablet, 1, 0f, fold()).pill
+        return PillPlace(top = { h - pill().t + raise() }, foot = { h - pill().b + raise() })
+    }
+
     /** The height the bar covers above the area's foot (the pages pad by this). */
     fun chrome(g: Geo, h: Float): Float = h - minOf(g.pill.t, g.mini?.t ?: g.pill.t)
 }
@@ -206,9 +218,17 @@ private val EMPHASIZED = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 private fun ink(dark: Boolean) = Color(if (dark) 0xFFFCFCFF else 0xFF010102)
 private fun ink2(dark: Boolean) = Color(if (dark) 0xFF99999E else 0xFF77777A)
 
+/** The bar's fold (0 open .. 1 folded) on its way to [folded]: the one value the bar and the pages' foot under it go by. */
+@Composable
+fun rememberBarFold(folded: Boolean): State<Float> =
+    animateFloatAsState(if (folded) 1f else 0f, tween(Dock.COLLAPSE_MS, easing = EMPHASIZED), label = "fold")
+
 @Composable
 fun BottomBar(
-    app: SirenApp, m: BrowseModel, widthDp: Float, heightDp: Float, folded: Boolean, bottomInset: Float, tablet: Boolean,
+    app: SirenApp, m: BrowseModel, widthDp: Float, heightDp: Float,
+    /** How far the bar is folded now, 0..1 ([rememberBarFold]; the pages' foot goes by the same value). */
+    fold: State<Float>,
+    bottomInset: Float, tablet: Boolean,
     onOpenPlayer: () -> Unit, modifier: Modifier = Modifier, showMusic: Boolean = true, windowW: Float = widthDp,
     /** A drag up from the music bar moves the player with the finger (dp, up negative), then lets go (dp a second). */
     onOpenDrag: ((Float) -> Unit)? = null, onOpenRelease: ((Float) -> Unit)? = null,
@@ -231,8 +251,7 @@ fun BottomBar(
     val opening = m.opening
     val hasSong = s.track != null || opening != null
     val playing = hasSong && showMusic
-    val collapse by animateFloatAsState(if (folded && playing && !tablet && windowW < Dock.ROW_MIN_W) 1f else 0f,
-        tween(Dock.COLLAPSE_MS, easing = EMPHASIZED), label = "fold")
+    val collapse by fold
     val miniShow by animateFloatAsState(if (playing) 1f else 0f, tween(280), label = "mini")
     // (0.0.7 feedback 5: the tabs' place follows whether there is a song, not the music bar's fade: the bar is hidden while
     // the player stands beside the pages and fades in when it folds away, and the tabs jumped to the middle and back)

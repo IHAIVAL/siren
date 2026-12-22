@@ -44,6 +44,7 @@ import com.oneuibook.siren.next.state.PlayerState
 import kotlinx.coroutines.flow.first
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ui.Dock
+import com.oneuibook.siren.next.ui.rememberBarFold
 import com.oneuibook.siren.next.ui.BottomBar
 import com.oneuibook.siren.next.ui.PlateauActions
 import com.oneuibook.siren.next.ui.PlayerHost
@@ -362,13 +363,18 @@ private fun Pages(
         // the old Dock: the tablet row in a tablet-sized window (wide, ≥ 840dp: Classic.tabletDock)
         val tablet = com.oneuibook.siren.next.layout.Classic.tabletDock(win.w, win.h)
         val places by m.nav.places.collectAsState()
-        val barH = Dock.chrome(Dock.geometry(w, h, foot, tablet, places.size + 1, if (music) 1f else 0f, if (folded && collapses && music && win.w < Dock.ROW_MIN_W) 1f else 0f, win.w), h)
+        val folds = folded && collapses && music && !tablet && win.w < Dock.ROW_MIN_W
+        val barH = Dock.chrome(Dock.geometry(w, h, foot, tablet, places.size + 1, if (music) 1f else 0f, if (folds) 1f else 0f, win.w), h)
+        // (the bar and the pages' foot under it go by the one fold)
+        val barFold = rememberBarFold(folds)
+        val pillPlace = remember(h, foot, tablet, win.w, raise, dens) { Dock.pillPlace(h, foot, tablet, win.w, { barFold.value }) { raise() / dens.density } }
         val cover = s.palette.corners.take(3)
         // (the pages are what the bars' frost blurs, old Glass.Backdrop)
         val backdrop = rememberHazeState()
         // (the pages size their cards for the app's window, as the shell measured it)
         androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.browse.LocalWin provides com.oneuibook.siren.next.browse.Win(win.w, win.h),
             com.oneuibook.siren.next.browse.LocalSplitMove provides move,
+            com.oneuibook.siren.next.browse.LocalPillPlace provides pillPlace,
             // (3.7.0 S4: Settings > 플레이어 화면's preview: this window, and whether the player is beside the pages now)
             com.oneuibook.siren.next.settings.LocalPreviewHost provides com.oneuibook.siren.next.settings.PreviewHost(win, kind.split && playerOpen),
             // (b105 item 7: the rails size their cards for the pages' own width)
@@ -382,7 +388,7 @@ private fun Pages(
                 // (2.5.1 A-1: home's glow rests while the full player covers the pages; beside them, in the split, it goes on)
                 paused = { !kind.split && barCovered() })
         }
-        BottomBar(app, m, w, h, folded && collapses, foot, tablet, openPlayer, Modifier.offset { androidx.compose.ui.unit.IntOffset(0, -raise()) }, showMusic = music, windowW = win.w,
+        BottomBar(app, m, w, h, barFold, foot, tablet, openPlayer, Modifier.offset { androidx.compose.ui.unit.IntOffset(0, -raise()) }, showMusic = music, windowW = win.w,
             onOpenDrag = lift, onOpenRelease = letGo, backdrop = backdrop, miniCovered = barCovered)
     }
 }

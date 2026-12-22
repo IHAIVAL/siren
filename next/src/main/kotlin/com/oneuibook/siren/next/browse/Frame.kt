@@ -5,6 +5,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.drawWithContent
@@ -78,6 +79,16 @@ internal class FootPadding(private val head: PaddingValues = PaddingValues(), pr
     override fun calculateRightPadding(layoutDirection: androidx.compose.ui.unit.LayoutDirection) = head.calculateRightPadding(layoutDirection)
     override fun calculateBottomPadding() = bottom()
 }
+
+/**
+ * Where the bottom bar's tab pill stands over the pages, its [top] and its [foot] in dp above the pages' foot. Both are
+ * read as a page is measured and drawn, so the backing under the pill ([PageFoot]) goes with the bar's fold and with the
+ * keyboard without composing the page again.
+ */
+internal class PillPlace(val top: () -> Float, val foot: () -> Float)
+
+/** The pill over the pages (the shell's); null: no bar over them, and nothing is laid under one. */
+internal val LocalPillPlace = staticCompositionLocalOf<PillPlace?> { null }
 
 /** How many times page frames and the bottom bar were composed (for the checks that typing and the keyboard don't). */
 internal object Composed {
@@ -191,6 +202,27 @@ fun PageFrame(
             }
             .then(if (backdrop != null) Modifier.background(backdrop) else Modifier.background(look.bg))
             .albumWash(LocalWash.current, look.dark, breath, washWidth))
+        // the bottom bar's side of the same (user 12-22, the cards' names showing under and beside the floating pill; card
+        // "가 · 바 밑만 정리"): the page's own background laid again over the list's foot, so the list ends behind the pill
+        // and its lower half and the gap under it stand on the plain page. The bar itself is not touched. Only this strip
+        // is a layer; what is drawn in it is as tall as the page, so its colours meet the page's own.
+        LocalPillPlace.current?.let { pill ->
+            Box(Modifier.align(Alignment.BottomStart).testTag(TAG_FOOT_BACK)
+                .graphicsLayer { clip = true; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    val clear = size.height - PageFoot.clear(pill).dp.toPx()
+                    val solid = size.height - PageFoot.solid(pill).dp.toPx()
+                    drawRect(Brush.verticalGradient(*PageFoot.FADE, startY = clear, endY = solid), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                }
+                .layout { m, c ->
+                    val h = kotlin.math.ceil(PageFoot.clear(pill).dp.toPx()).toInt().coerceIn(0, c.maxHeight)
+                    val p = m.measure(androidx.compose.ui.unit.Constraints.fixed(c.maxWidth, c.maxHeight))
+                    layout(p.width, h) { p.place(0, h - p.height) }
+                }
+                .then(if (backdrop != null) Modifier.background(backdrop) else Modifier.background(look.bg))
+                .albumWash(LocalWash.current, look.dark, breath, washWidth))
+        }
         // (over the bar's wash, which reaches a little past the bar's foot, and over the rows going under it)
         if (pin != null && pinTop > 0.dp) Box(Modifier.padding(top = top + 64.dp).fillMaxWidth().height(pinTop).background(look.bg)) { pin() }
         else if (pin != null && pinStart > 0.dp) Box(Modifier.padding(remember(padding, top) { FootPadding(PaddingValues(top = top + 64.dp)) { padding.calculateBottomPadding() } }).width(pinStart).fillMaxHeight()) { pin() }
@@ -227,6 +259,22 @@ internal object PageBar {
     const val SOLID_DP = 60f
     /** dp of fade under it. */
     const val FADE_DP = 18f
+}
+
+internal const val TAG_FOOT_BACK = "page_foot_back"
+
+/** The backing under the bottom bar's pill: the page's background, solid up to the pill's foot, gone by the pill's top. */
+internal object PageFoot {
+    /** dp under the pill's top edge where the list is still whole. */
+    const val CLEAR_IN = 6f
+    /** dp over the pill's bottom edge where the list is gone. */
+    const val SOLID_IN = 8f
+    /** Smoothstep from the list to the background. */
+    val FADE = arrayOf(0f to Color.Transparent, 0.25f to Color.Black.copy(alpha = 0.156f), 0.5f to Color.Black.copy(alpha = 0.5f),
+        0.75f to Color.Black.copy(alpha = 0.844f), 1f to Color.Black)
+
+    fun clear(p: PillPlace): Float = p.top() - CLEAR_IN
+    fun solid(p: PillPlace): Float = p.foot() + SOLID_IN
 }
 
 /** The round tint under a bar button over a picture (b83 album page): dark on a dark page, light on a light one. */

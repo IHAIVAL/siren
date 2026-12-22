@@ -50,7 +50,7 @@ class TouchThroughTest {
         act.setContent {
             Box(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxSize().clickable { pageTaps++ }.pointerInput(Unit) { detectVerticalDragGestures { _, d -> pageDrag += d } })
-                BottomBar(app, app.browse, 411f, 891f, folded = false, bottomInset = 24f, tablet = false, onOpenPlayer = { opened++ },
+                BottomBar(app, app.browse, 411f, 891f, fold = rememberBarFold(false), bottomInset = 24f, tablet = false, onOpenPlayer = { opened++ },
                     modifier = Modifier.fillMaxSize())
             }
         }
