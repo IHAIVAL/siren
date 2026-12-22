@@ -2,12 +2,16 @@ package com.oneuibook.siren.next.local
 
 import android.content.Context
 import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.media.MediaDataSource
 import android.media.MediaPlayer
 import android.os.Looper
+import com.oneuibook.siren.next.output.LocalRoutes
+import com.oneuibook.siren.next.state.OutputDevice
 import com.oneuibook.siren.next.ytm.YtmAudio
 import com.oneuibook.siren.next.ytm.YtmStream
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -56,6 +60,8 @@ class LocalVoiceOutputTest {
     companion object { val made = ArrayList<Player>() }
 
     private val c: Context = RuntimeEnvironment.getApplication()
+    private val am = c.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private val speaker = AudioDeviceInfoBuilder.newBuilder().setType(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER).build()
     private val buds = AudioDeviceInfoBuilder.newBuilder().setType(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP).build()
     private val voices = ArrayList<Voice>()
 
@@ -109,5 +115,29 @@ class LocalVoiceOutputTest {
         assertNull(p.device)
         late!!.run(); shadowOf(Looper.getMainLooper()).idle()
         assertSame(buds, p.device)
+    }
+
+    @Test fun theLabelIsWhereTheSongReallyGoes() {
+        shadowOf(am).setOutputDevices(listOf(speaker, buds))
+        val r = LocalRoutes(c, null)
+        r.localSong = { true }
+        val p = open("eeeeeeeeeee")
+        p.routed = buds
+        r.prefer(r.now.value.routes.first { it.kind == OutputDevice.Kind.THIS_PHONE })
+        assertEquals("still the buds: not said to be the speaker", OutputDevice.Kind.BLUETOOTH, r.now.value.current?.kind)
+        p.routed = speaker
+        r.read()
+        assertEquals(OutputDevice.Kind.THIS_PHONE, r.now.value.current?.kind)
+    }
+
+    @Test fun aRefusedOutputIsLetGo() {
+        shadowOf(am).setOutputDevices(listOf(speaker, buds))
+        val r = LocalRoutes(c, null)
+        r.localSong = { true }
+        val p = open("fffffffffff")
+        p.refuses = true
+        r.prefer(r.now.value.routes.first { it.kind == OutputDevice.Kind.BLUETOOTH })
+        assertNull(r.preferredId)
+        assertEquals(c.getString(com.oneuibook.siren.next.R.string.output_cannot_switch), org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
     }
 }

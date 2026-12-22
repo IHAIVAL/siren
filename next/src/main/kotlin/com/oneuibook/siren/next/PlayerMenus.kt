@@ -132,11 +132,12 @@ class PlayerMenus(
 
     private fun pick(row: Outputs.Row) {
         val s = app.store.value
-        for (step in Outputs.pick(row, s.output, app.routes.now.value.current, s.track?.id?.source?.phonePlayer == true, s.track != null)) when (step) {
+        val own = s.track?.id?.source?.phonePlayer == true
+        for (step in Outputs.pick(row, s.output, app.routes.now.value.current, own && !app.routes.switches, s.track != null)) when (step) {
             Outputs.Step.TakeHere -> app.spotify.takeHere()
             is Outputs.Step.Transfer -> app.spotify.transfer(step.device)
-            is Outputs.Step.SystemRoute -> app.routes.switchTo(activity, step.route)
-            is Outputs.Step.Prefer -> app.routes.prefer(step.route)
+            is Outputs.Step.SystemRoute -> app.routes.pick(activity, step.route, own)
+            is Outputs.Step.Prefer -> app.routes.pick(activity, step.route, own)
             Outputs.Step.BluetoothSettings -> LocalRoutes.bluetoothSettings(activity)
             Outputs.Step.Restricted -> android.widget.Toast.makeText(activity, R.string.output_restricted, android.widget.Toast.LENGTH_SHORT).show()
             is Outputs.Step.Hand -> app.link.hand(step.peer)

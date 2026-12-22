@@ -50,9 +50,11 @@ class MainActivity : ComponentActivity() {
         vto.addOnDrawListener(first)
     }
 
-    /** The music files permission was answered (old code 41): the library is read. */
+    /** The music files permission was answered (old code 41): the library is read; an output pick's: the sound moves. */
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        // (3.7.4: an output picked before "nearby devices" was answered goes on)
+        if (requestCode == com.oneuibook.siren.next.output.LocalRoutes.REQUEST) app.routes.answered(cancelled = grantResults.isEmpty())
         if (requestCode == REQ_LOCAL) app.library.reload { app.main.post { app.local.restore() } }
     }
 

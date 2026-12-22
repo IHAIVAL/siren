@@ -140,4 +140,13 @@
     <string name="lyrics_not_found">Couldn\'t find lyrics</string>
     <string name="motion_over_canvas">Moving cover over Canvas</string>
     <string name="output_cannot_switch">Siren can\'t move this sound there. Switch it in your phone\'s Bluetooth settings.</string>
+    <string name="output_ask_nearby">To move the sound to another device, Siren needs the \"Nearby devices\" permission.</string>
+    <string name="output_need_nearby">Siren can\'t move the sound without the \"Nearby devices\" permission. Allow it in your phone\'s app settings for Siren.</string>
+    <string name="output_probe">Output switching</string>
+    <string name="output_probe_old">Not supported on this Android version</string>
+    <string name="output_probe_permission">\"Nearby devices\" is not allowed</string>
+    <string name="output_probe_blocked">Allowed, but this phone blocks it</string>
+    <string name="output_probe_ready">%1$d outputs</string>
+    <string name="output_probe_moved">last switch worked</string>
+    <string name="output_probe_failed">last switch failed</string>
 </resources>

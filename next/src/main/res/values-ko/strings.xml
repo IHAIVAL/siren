@@ -140,4 +140,13 @@
     <string name="lyrics_not_found">가사를 찾지 못했어요</string>
     <string name="motion_over_canvas">Canvas 대신 움직이는 커버 우선</string>
     <string name="output_cannot_switch">Siren에서는 이 소리를 그쪽으로 옮길 수 없어요. 휴대폰의 블루투스 설정에서 바꿔 주세요.</string>
+    <string name="output_ask_nearby">소리를 다른 기기로 옮기려면 \"근처 기기\" 권한이 필요해요.</string>
+    <string name="output_need_nearby">\"근처 기기\" 권한이 없어서 소리를 옮길 수 없어요. 휴대폰 설정의 Siren 앱 권한에서 허용해 주세요.</string>
+    <string name="output_probe">출력 전환</string>
+    <string name="output_probe_old">이 Android 버전에서는 안 돼요</string>
+    <string name="output_probe_permission">\"근처 기기\" 권한 없음</string>
+    <string name="output_probe_blocked">권한은 있지만 휴대폰이 막고 있어요</string>
+    <string name="output_probe_ready">출력 %1$d개</string>
+    <string name="output_probe_moved">마지막 전환 성공</string>
+    <string name="output_probe_failed">마지막 전환 실패</string>
 </resources>
