@@ -131,7 +131,7 @@ class StillFaceTest {
         s.set(c, active = true, playing = true, cover = false, slid = true)
         val standing = render {
             CanvasAmbient(s, pane, pc.pic, { 1f }, crop = pc)
-            CanvasClip(s, pc.pic, { 1f }, pane, pane, file = pc.file, soft = pc.soft, foot = pc.foot)
+            CanvasClip(s, pc.pic, { 1f }, pane, pane, file = pc.file, soft = pc.soft, foot = pc.foot, top = pc.top)
         }
         assertNotNull("the standing clip's glow, from its still", s.glow)
         for (y in listOf(560, 590, 600, 605, 612, 640, 700, 780)) {

@@ -2690,13 +2690,15 @@ abstract class BehaviourRig {
         val pStage = lay().let { it.clipStage ?: it.stage ?: it.pane }
         // (3.8.2, user 12-22 16:41 KST "바형에서도 3:4로 하기보다던 구분선에 제목 위까진 븥여야할듯": the picture between the
         // bands from the top of the screen to the line above the title, in the middle, its sides past the screen's by at
-        // most 21 % each. Was, 2.5.0 V1/V2: the whole file, its picture at the setting's share of the space, 50 %)
+        // most 21 % each. Was, 2.5.0 V1/V2: the whole file, its picture at the setting's share of the space, 50 %.
+        // 3.8.4, user 12-22 19:56 KST "상단바에 블러 넣어서 제목 바로 위까지 맞추자": that size, 6 % of the screen's width lower)
         val pPlat = lay().plateau
         val pBand = 22 * 1280 / 100
         val pS = (pPlat.t - pStage.t) / (1280 - 2 * pBand)
         val pLeft = pv?.let { v -> val xy = IntArray(2); v.getLocationInWindow(xy); xy[0] / d }
-        val pWant = LBox((pStage.l + pStage.r - 720 * pS) / 2f, pStage.t - pBand * pS, (pStage.l + pStage.r + 720 * pS) / 2f, pPlat.t + pBand * pS)
-        check("CV12", "폰 / 커버 화면: 띠 사이의 그림이 화면 맨 위부터 제목 위 구분선까지, 좌우만 잘림",
+        val pDown = 0.06f * pStage.w
+        val pWant = LBox((pStage.l + pStage.r - 720 * pS) / 2f, pStage.t + pDown - pBand * pS, (pStage.l + pStage.r + 720 * pS) / 2f, pPlat.t + pDown + pBand * pS)
+        check("CV12", "폰 / 커버 화면: 띠 사이의 그림이 상단바 블러 아래부터 제목 바로 위까지, 좌우만 잘림",
             pv != null && pTop != null && pLeft != null && kotlin.math.abs(pTop - pWant.t) < 1f && kotlin.math.abs(pLeft - pWant.l) < 1f &&
                 kotlin.math.abs(pv.height / d - pWant.h) < 2f && kotlin.math.abs(pv.width / d - pWant.w) < 2f &&
                 pWant.l <= pStage.l && (pStage.l - pWant.l) / pWant.w <= 0.21f,
