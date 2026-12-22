@@ -174,9 +174,12 @@ fn once(tracks: &mut Vec<Arc<Entry>>, gone: &mut BTreeMap<String, i64>) {
     });
 }
 
-/// One song in the liked songs: a song on a phone by its device and number, others by the player's id.
+/// One song in the liked songs: a song on a phone by its device and number, a music server's by its own id, others by the
+/// player's id.
 fn song(e: &Entry) -> String {
-    if e.is_local() {
+    if e.is_net() {
+        format!("local:{}", e.id)
+    } else if e.is_local() {
         format!("local:{}:{}", e.dev, e.id)
     } else {
         e.track_id().unwrap_or_else(|| e.uri.clone())

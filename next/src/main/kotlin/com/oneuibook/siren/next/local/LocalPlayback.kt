@@ -253,7 +253,7 @@ class LocalPlayback(
 
         override fun playable(song: PhoneSong) = playable(LocalSong.of(song))
         override fun librarySize() = library.songs.size.toUInt()
-        override fun library(): List<PhoneSong> = library.songs.filter(playable).map { it.core() }
+        override fun library(): List<PhoneSong> = library.songs.filter { !it.twin && playable(it) }.map { it.core() }
         override fun find(files: List<Long>, net: List<String>): List<PhoneSong> {
             val (ids, keys) = files.toHashSet() to net.toHashSet()
             return library.songs.filter { s -> s.net?.let { it in keys } ?: (s.id in ids) }.map { it.core() }

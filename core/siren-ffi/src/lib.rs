@@ -9,6 +9,7 @@ mod playlists;
 mod recap;
 mod same_song;
 mod sending;
+mod servers;
 mod sound;
 mod spotify;
 

@@ -750,7 +750,7 @@ fun PlayerScreen(
             // (b68 V1: the clip's own column, the stage without the cover's melt)
             val clipBox = lay.clipStage?.offset(-o.l, -o.t) ?: stageBox
             // (b68 item 1 B2': on the main screens a clip with baked black bands shows its picture alone, fitted as its
-            // picture; phones and the cover screen: CanvasFit.toTitleLine, 3.8.2)
+            // picture; phones and the cover screen: CanvasFit.toTitleLine, 3.8.2; the 와이드 폴드 cover on its side: CanvasFit.fillsColumn)
             val cropBands = com.oneuibook.siren.next.layout.CanvasFit.cropsBands(kind)
             // (2.8.2, user 12-13 on b105 with a phone's screenshot "여기 앰비언트 캔버스 평균값 안들어감": the clip's glow, its
             // frames averaged into one still, is round the clip on every window. 2.5.0 round CA1 had left the
@@ -773,7 +773,8 @@ fun PlayerScreen(
                 if (c.onCover) com.oneuibook.siren.next.layout.CanvasFit.onCover(cv)
                 else com.oneuibook.siren.next.layout.ClipPlace.place(clipRests, c.w, c.h, c.cut?.top ?: 0, c.cut?.bottom ?: 0, cropBands, clipPos,
                     com.oneuibook.siren.next.layout.CanvasFit.splitZoom(kind), still = c.stillOnly, plateWide = com.oneuibook.siren.next.layout.CanvasFit.plateFloor(kind),
-                    toTitle = com.oneuibook.siren.next.layout.CanvasFit.toTitleLine(kind))
+                    toTitle = com.oneuibook.siren.next.layout.CanvasFit.toTitleLine(kind),
+                    fillColumn = com.oneuibook.siren.next.layout.CanvasFit.fillsColumn(kind))
             // (2.0.1 b69 item 4, user "캔버스 켜지면 상단바 안보일때 있네": S1 the status bar's icons and ⋮ follow what is under
             // them: white over a shown clip and over the lyrics page; S2 a light veil at the top of a clip under the bar)
             val clipFit = clipShow.face?.let { placeClip(it) }

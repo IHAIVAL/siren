@@ -1,0 +1,201 @@
+package com.oneuibook.siren.next.watch
+
+import com.oneuibook.siren.next.art.Art
+import com.oneuibook.siren.next.lyrics.LyricsTimeline
+import com.oneuibook.siren.next.state.OutputDevice
+import com.oneuibook.siren.next.state.PlayerState
+import com.oneuibook.siren.next.state.TrackId
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+
+/**
+ * The phone's side of the watch app (docs/WATCH_PLAN.md 3): takes the watch's presses to the player and tells an open
+ * watch app what plays. With no watch app on screen it does nothing at all: it starts with a watch's
+ * [WatchAsk.OPEN] and ends with its [WatchAsk.CLOSE], a watch out of reach, or [WatchWire.LEASE_MS] without a word.
+ *
+ * Told only what changed: the place in the song runs on the watch by itself, a new one goes out after a seek or a stall
+ * ([DRIFT_MS]). A new song's picture goes before its name, so the watch changes both at once. On the main thread.
+ */
+class WatchDesk(
+    private val player: Player,
+    private val port: Port,
+    private val scope: CoroutineScope,
+    private val clock: () -> Long,
+    private val work: CoroutineDispatcher,
+) {
+    /** What the desk needs of the player. */
+    interface Player {
+        val state: StateFlow<PlayerState>
+        val art: StateFlow<Map<TrackId, Art>>
+        /** Changes when a song's lyrics are found, linked by hand or moved. */
+        val lyricsChanged: Flow<*>
+        /** Changes when a like is given or taken back anywhere; [liked]: the playing song's (the store's own is written on screen only). */
+        val likesChanged: Flow<*>
+        fun liked(): Boolean
+        /** The song's lyrics as the preview shows them, and how far they are moved (ms, later positive); null: none (yet). */
+        fun lyrics(s: PlayerState): Words?
+        fun volume(): Int
+        fun setVolume(pct: Int)
+        fun toggle()
+        fun next()
+        fun previous()
+        fun seek(ms: Long)
+        fun like()
+    }
+    class Words(val lines: List<LyricsTimeline.Shown>, val synced: Boolean, val shiftMs: Long)
+
+    interface Port {
+        /** Sends to the watch [node]; [lost] when it can't be reached. */
+        fun send(node: String, path: String, bytes: ByteArray, lost: () -> Unit)
+    }
+
+    private class Watch(val node: String, val px: Int) {
+        var job: Job? = null
+        var until = 0L
+        var picture = ""
+        var now: WatchNow? = null
+        var words: WatchLyrics? = null
+        /** The open watch app's last question not answered yet. */
+        var echo = 0L
+    }
+    private val watches = HashMap<String, Watch>()
+    val open: Boolean get() = watches.isNotEmpty()
+
+    fun ask(node: String, a: WatchAsk) {
+        when (a.what) {
+            WatchAsk.OPEN -> open(node, a)
+            WatchAsk.CLOSE -> close(node)
+            else -> {
+                watches[node]?.echo = a.at
+                scope.launch { act(a); watches[node]?.let { tell(it, answer = true) } }
+            }
+        }
+    }
+
+    private fun open(node: String, a: WatchAsk) {
+        val was = watches[node]
+        if (was != null) {
+            was.until = clock() + WatchWire.LEASE_MS
+            was.echo = a.at
+            // (the watch app was started again: it has nothing any more)
+            if (a.have.isEmpty()) { was.picture = ""; was.words = null }
+            scope.launch { tell(was, answer = true); extras(was) }
+            return
+        }
+        val w = Watch(node, a.px).apply { until = clock() + WatchWire.LEASE_MS; echo = a.at; picture = a.have }
+        watches[node] = w
+        w.job = scope.launch {
+            launch {
+                while (true) { val left = w.until - clock(); if (left <= 0) break; delay(left) }
+                close(node)
+            }
+            combine(player.state, player.art, player.lyricsChanged, player.likesChanged) { _, _, _, _ -> }.conflate().collect {
+                song(w)
+                tell(w, answer = w.echo != 0L)
+                extras(w)
+                delay(PACE_MS)
+            }
+        }
+    }
+
+    private fun close(node: String) { watches.remove(node)?.job?.cancel() }
+
+    private suspend fun act(a: WatchAsk) {
+        // (the press started the app: the song it had last comes back in a moment, as for the widget's buttons)
+        if (player.state.value.track == null) withTimeoutOrNull(WAIT_MS) { player.state.first { it.track != null } } ?: return
+        when (a.what) {
+            WatchAsk.TOGGLE -> player.toggle()
+            WatchAsk.NEXT -> player.next()
+            WatchAsk.PREVIOUS -> player.previous()
+            WatchAsk.LIKE -> player.like()
+            WatchAsk.VOLUME -> player.setVolume(a.arg.toInt().coerceIn(0, 100))
+            WatchAsk.SEEK -> player.seek(a.arg.coerceAtLeast(0))
+        }
+    }
+
+    /** Another song than the watch has: its picture first, waited for a moment. */
+    private suspend fun song(w: Watch) {
+        val t = player.state.value.track ?: return
+        if (w.picture == t.id.value) return
+        if (w.now != null && w.now?.key != t.id.value && player.art.value[t.id] == null)
+            withTimeoutOrNull(ART_WAIT_MS) { player.art.first { it[t.id] != null || player.state.value.track?.id != t.id } }
+        picture(w)
+    }
+
+    private suspend fun picture(w: Watch) {
+        val t = player.state.value.track ?: return
+        if (w.picture == t.id.value) return
+        val art = player.art.value[t.id] ?: return
+        val jpeg = withContext(work) { runCatching { WatchPainter.jpeg(art, w.px) }.getOrNull() } ?: return
+        if (watches[w.node] !== w) return
+        w.picture = t.id.value
+        send(w, WatchWire.ART, WatchPicture(t.id.value, jpeg).bytes())
+    }
+
+    private fun tell(w: Watch, answer: Boolean) {
+        val n = now(player.state.value)
+        val last = w.now
+        if (!answer && last != null && n.sameBut(last) && kotlin.math.abs(n.positionMs - last.positionAt(n.clock)) < DRIFT_MS) return
+        w.now = n
+        send(w, WatchWire.NOW, n.copy(echo = w.echo).bytes())
+        w.echo = 0
+    }
+
+    private suspend fun extras(w: Watch) {
+        picture(w)
+        val s = player.state.value
+        val t = s.track ?: return
+        val had = w.words
+        val l = player.lyrics(s)
+        val x = withContext(work) { pack(t.id.value, l) }
+        // (the same lyrics again, or none while the watch knows of none)
+        if (x == had || (x.lines.isEmpty() && had?.key != x.key)) return
+        if (watches[w.node] !== w) return
+        w.words = x
+        val b = x.bytes()
+        if (b.size <= WatchWire.MAX_BYTES) send(w, WatchWire.LYRICS, b)
+    }
+
+    private fun send(w: Watch, path: String, b: ByteArray) = port.send(w.node, path, b) { scope.launch { if (watches[w.node] === w) close(w.node) } }
+
+    internal fun now(s: PlayerState): WatchNow {
+        val at = clock()
+        val t = s.track ?: return WatchNow(clock = at)
+        return WatchNow(
+            key = t.id.value, title = t.title, artist = t.artist, playing = s.playback.playing,
+            // (where the player itself says it is: the lyrics' own time)
+            positionMs = s.playback.heardAt(at), durationMs = if (s.playback.durationMs > 0) s.playback.durationMs else t.durationMs, clock = at,
+            liked = player.liked(), volume = player.volume(),
+            output = if (s.output.kind == OutputDevice.Kind.THIS_PHONE) "" else s.output.name,
+            base = s.palette.base, accent = s.palette.glow.firstOrNull() ?: 0xFFFFFFFF.toInt(),
+        )
+    }
+
+    companion object {
+        /** At most one round of news this often. */
+        const val PACE_MS = 200L
+        /** The song is this far from where the watch has it: told. */
+        const val DRIFT_MS = 400L
+        const val ART_WAIT_MS = 900L
+        const val WAIT_MS = 3000L
+
+        /** [l] for the watch; no lines: the song has none. */
+        internal fun pack(key: String, l: Words?): WatchLyrics {
+            if (l == null) return WatchLyrics(key, false, emptyList())
+            fun t(ms: Long) = if (ms < 0) ms else (ms + l.shiftMs).coerceAtLeast(0)
+            return WatchLyrics(key, l.synced, l.lines.map { x ->
+                WatchLyrics.Line(t(x.startMs), t(x.endMs), x.text, x.caption.orEmpty(), x.spans.map { WatchLyrics.Span(it.toChar, t(it.startMs), t(it.endMs)) })
+            })
+        }
+    }
+}

@@ -19,6 +19,7 @@ object NetNames {
     fun ext(name: String): String = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
     fun isAudio(name: String): Boolean = !name.startsWith("._") && ext(name) in AUDIO
     fun isImage(name: String): Boolean = !name.startsWith("._") && ext(name) in IMAGE
+    fun isLyrics(name: String): Boolean = !name.startsWith("._") && ext(name) == "lrc"
     fun skipDir(name: String): Boolean = name.startsWith(".") || name.lowercase(Locale.ROOT) in SKIP
 
     /** The folder's cover among its pictures ([images]: names), or null: a cover name first, else its only picture. */
@@ -35,8 +36,8 @@ object NetNames {
     private val NUMBERED = Regex("^(?:(\\d{1,2})[-.](\\d{1,3})(?=[\\s\\-._)])|(\\d{2,3})(?=[\\s\\-._)])|(\\d)(?=\\s*[-._)]))\\s*[-._)]*\\s*(.+)$")
 
     fun fromName(fileName: String): FromName {
-        val base = fileName.substringBeforeLast('.').trim()
-        val m = NUMBERED.matchEntire(base) ?: return FromName(0, 0, base.ifEmpty { fileName })
+        val base = NetText.shown(fileName).substringBeforeLast('.').trim()
+        val m = NUMBERED.matchEntire(base) ?: return FromName(0, 0, base.ifEmpty { NetText.shown(fileName) })
         val title = m.groupValues[5].trim().trimStart('-', '.', '_', ')', ' ')
         if (title.isEmpty()) return FromName(0, 0, base)
         val g = m.groupValues

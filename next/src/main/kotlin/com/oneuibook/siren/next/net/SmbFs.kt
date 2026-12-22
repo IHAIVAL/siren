@@ -41,6 +41,8 @@ class SmbFs(
     private var session: Session? = null
     private var share: DiskShare? = null
     @Volatile private var closed = false
+    /** The server or the share takes encrypted connections only (it said no to one that is signed and not encrypted). */
+    private var sealed = false
 
     /** Files kept open for reading (the one playing, the one fetched ahead, the one being tagged). */
     private val open = object : LinkedHashMap<String, File>(8, 0.75f, true) {
@@ -55,10 +57,20 @@ class SmbFs(
     private fun disk(): DiskShare {
         if (closed) throw IOException("closed")
         share?.takeIf { it.isConnected }?.let { return it }
+        return try { connected() } catch (e: NetError) {
+            if (sealed || user.isBlank() || (e.cause as? SMBApiException)?.status != NtStatus.STATUS_ACCESS_DENIED) throw e
+            sealed = true
+            // (an account without the right to it gets the same answer twice)
+            try { connected() } catch (again: IOException) { sealed = false; throw again }
+        }
+    }
+
+    private fun connected(): DiskShare {
         drop()
         val config = SmbConfig.builder()
             .withDialects(SMB2Dialect.SMB_3_1_1, SMB2Dialect.SMB_3_0_2, SMB2Dialect.SMB_3_0, SMB2Dialect.SMB_2_1, SMB2Dialect.SMB_2_0_2)
             .withSigningRequired(user.isNotBlank())
+            .withEncryptData(sealed)
             .withDfsEnabled(false)
             .withTimeout(20, TimeUnit.SECONDS)
             .withSoTimeout(30, TimeUnit.SECONDS)

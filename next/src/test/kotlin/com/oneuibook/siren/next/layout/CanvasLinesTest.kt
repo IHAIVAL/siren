@@ -177,12 +177,21 @@ class CanvasLinesTest {
         val (sl, split) = at(0f, 0f, 1080, 2340, 511, 512)
         val col = (sl.clipStage ?: sl.stage)?.w ?: sl.content.w
         assertTrue("no gap at the split pane's sides: ${split.pic.w} of $col", split.pic.w >= col - 0.5f)
+        // (3.9.1, user 12-22 22:29 KST "접었을땬 상단 블러 둘어가는데 스플릿에선 없네": the size it had, as tall as the space over
+        // the line, its fade's middle on the line, the room over it half that fade)
+        val line = sl.plateau.t - sl.content.t; val half = col * 0.06f
+        assertEquals("its height as before", line, split.pic.h, 0.01f)
+        assertEquals("its shape", line * 1080f / 1317f, split.file.w, 0.1f)
+        assertEquals("seen to end on the line", line, split.pic.b - half, 0.01f)
+        assertEquals("the room at the top", half, split.pic.t, 0.01f)
+        assertEquals("the top's fade as the foot's", split.foot, split.top, 0.01f)
         // (the lyrics open: as wide as its column)
         val (ll, two) = at(1f, 1f, 1080, 2340, 511, 512)
         assertEquals("the column's width", ll.clipStage!!.w, two.pic.w, 0.5f)
         // (3.8.2: down to the line above the title, 10.2 % off each side)
-        assertEquals("from the top", 0f, two.pic.t, 0.01f)
-        assertEquals("the line above the title", ll.plateau.t - ll.content.t, two.pic.b, 0.01f)
+        // (3.9.1: seen to end on it, as in the split pane)
+        assertEquals("under its own blur", two.foot / 2f, two.pic.t, 0.01f)
+        assertEquals("the line above the title", ll.plateau.t - ll.content.t, two.pic.b - two.foot / 2f, 0.01f)
         assertEquals("its sides", 0.102f, (two.pic.l - two.file.l) / two.file.w, 0.001f)
         // (a square picture: whole above the plateau, the user's card of 12-08)
         val (fl, square) = at(1f, 0f, 1080, 1920, 420, 420)
@@ -204,7 +213,9 @@ class CanvasLinesTest {
                 val kind = WindowKind.of(win); val rests = ClipPlace.restsOf(p, lay(p), kind.split, layout = lay); val r = rests.single()
                 val now = ClipPlace.place(rests, 1080, 2340, 511, 512, CanvasFit.cropsBands(kind), zoom = CanvasFit.splitZoom(kind), plateWide = CanvasFit.plateFloor(kind))
                 val before = CanvasFit.placed(r.col, 1080, 2340, 511, 512, true, r.plateau, 0f, if (r.split) CanvasFit.splitZoom(kind) else 0f, r.inColumn, plateWide = CanvasFit.plateFloor(kind) && !r.split)
-                assertTrue("$kind $ex: ${before.pic.w} → ${now.pic.w}", now.pic.w >= before.pic.w - 0.01f)
+                // (3.9.1: the split pane's picture box ends at the pane's sides, its file past them as wide as it was)
+                assertTrue("$kind $ex: ${before.file.w} → ${now.file.w}", now.file.w >= before.file.w - 0.01f)
+                assertTrue("$kind $ex fills what it filled", now.pic.w >= minOf(before.pic.w, r.col.w) - 0.01f)
                 if (!r.split) assertTrue("$kind $ex inside the column", now.pic.w <= r.col.w + 0.01f)
             }
     }
@@ -265,6 +276,54 @@ class CanvasLinesTest {
         val short = WindowSpec(475f, 751f, Insets(top = 36f, bottom = 16f), density = 2.625f)
         val f = at(short, true, 1080, 2340, 511, 512).second
         assertEquals(f.pic, f.file)
+    }
+
+    /**
+     * The 와이드 폴드 cover screen on its side (user 12-22 "폴드8 커버 가로 어떻게 뜨지 지금?"): a banded clip's picture fills the
+     * cover's column, no band in it, and does not move as the lyrics open; other clips and windows as before.
+     */
+    @Test fun aBandedPictureFillsTheColumnOfTheWideFoldsCoverOnItsSide() {
+        val win = WindowSpec(751f, 475f, Insets(top = 24f), density = 2.625f)
+        assertEquals(listOf(WindowKind.SHORT_SIDE), WindowKind.entries.filter { CanvasFit.fillsColumn(it) })
+        assertEquals(WindowKind.SHORT_SIDE, WindowKind.of(win))
+        for (face in listOf(true, false)) {
+            val lay = { q: com.oneuibook.siren.next.state.Progress -> Layout.compute(win, q, face = face) }
+            fun rests(lyrics: Float) = com.oneuibook.siren.next.state.Progress(open = 1f, lyrics = lyrics).let { ClipPlace.restsOf(it, lay(it), false, face, lay) }
+            fun at(lyrics: Float, w: Int, h: Int, t: Int, b: Int, fill: Boolean = true) =
+                ClipPlace.place(rests(lyrics), w, h, t, b, CanvasFit.cropsBands(WindowKind.SHORT_SIDE), CanvasFit.POS_COVER, fillColumn = fill)
+            fun side(p: CanvasFit.Placed) = (p.pic.l - p.file.l) / p.file.w
+            val col = rests(0f).single().col
+            assertTrue("the cover's column: $col", col.l == 0f && col.t == 0f && col.b == 475f && col.w in 290f..310f)
+            // (HERO, and a square picture: the whole column)
+            for ((c, cut) in listOf(intArrayOf(1080, 2340, 511, 512) to 0.114f, intArrayOf(1080, 1920, 420, 420) to 0.184f)) {
+                val p = at(0f, c[0], c[1], c[2], c[3])
+                for ((want, got) in listOf(col.l to p.pic.l, col.t to p.pic.t, col.r to p.pic.r, col.b to p.pic.b)) assertEquals("the column $col: ${p.pic}", want, got, 0.01f)
+                assertEquals("the sides cut", cut, side(p), 0.002f)
+                assertEquals("alike", p.pic.l - p.file.l, p.file.r - p.pic.r, 0.01f)
+                val s = p.file.w / c[0]
+                assertEquals("its own shape", c[1] * s, p.file.h, 0.1f)
+                assertEquals("the top band over it", col.t - c[2] * s, p.file.t, 0.01f)
+                assertEquals("the foot's under it", col.b + c[3] * s, p.file.b, 0.1f)
+                for (i in 1..20) at(i / 20f, c[0], c[1], c[2], c[3]).let { q ->
+                    assertEquals("still at $i", p.file.t, q.file.t, 0.01f); assertEquals("still at $i", p.file.b, q.file.b, 0.01f)
+                    assertEquals("still at $i", p.pic.r, q.pic.r, 0.01f)
+                }
+            }
+            // (a 16:9 one: no more than 12 % a side, in the column's middle, its top and foot soft)
+            val wide = at(0f, 1080, 1920, 656, 656)
+            assertEquals(0.12f, side(wide), 0.001f)
+            assertEquals(col.cy, wide.pic.cy, 0.1f)
+            assertEquals(CanvasFit.OPEN_SOFT * col.w, wide.top, 0.01f)
+            assertEquals(wide.top, wide.foot, 0.01f)
+            // (one taller than the column: the width, uncut, its middle in the column's)
+            val tall = at(0f, 1080, 2340, 60, 60)
+            assertEquals(0f, side(tall), 0.0001f)
+            assertEquals(col.cy, tall.pic.cy, 0.1f)
+            assertTrue("no gap: ${tall.pic}", tall.pic.t < col.t && tall.pic.b > col.b)
+            // (a clip with no bands as before, the lyrics open or not)
+            for (ly in listOf(0f, 1f)) for ((w, h) in listOf(720 to 1280, 720 to 960, 720 to 720, 1080 to 2340))
+                assertEquals("$w × $h", at(ly, w, h, 0, 0, fill = false), at(ly, w, h, 0, 0))
+        }
     }
 
     private fun lay9(win: WindowSpec, face: Boolean): ClipPlace.Rest {

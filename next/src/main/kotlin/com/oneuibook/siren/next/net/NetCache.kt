@@ -53,6 +53,12 @@ class NetCache(
     /** The whole song [net] on the phone, or null. */
     fun whole(net: String, f: NetFile): File? = File(dir, name(net, f)).takeIf { it.length() == f.size && f.size > 0 }
 
+    /** Hands the whole song [net] over to [to] (it is to stay on the phone, [NetKeep]); false when it isn't here. */
+    fun handOver(net: String, f: NetFile, to: File): Boolean {
+        val k = whole(net, f) ?: return false
+        return k.renameTo(to).also { if (it) changed() }
+    }
+
     /** The kept song [net] for the player (it now counts as just heard), or null. */
     fun open(net: String, f: NetFile): KeptSource? {
         val k = whole(net, f) ?: return null

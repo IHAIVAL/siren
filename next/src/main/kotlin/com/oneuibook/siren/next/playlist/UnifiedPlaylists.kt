@@ -100,6 +100,8 @@ class UnifiedPlaylists(
         override fun hashCode(): Int = listOf(source, id, uri, title, artist, album, art, artistUri, albumUri, isrc, durationMs).hashCode()
 
         val local: Boolean get() = source == SRC_LOCAL
+        /** A song of a music server ("net.<server>.<key>"): the same id on every device that has the server. */
+        val net: Boolean get() = local && id.startsWith("net.")
         /** A YouTube Music song (user 12-12): this phone's player plays it from its stream. */
         val ytm: Boolean get() = source == SRC_YTM
         /** Played by this phone's own player (a file or a YouTube Music song), not by Spotify. */

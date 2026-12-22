@@ -177,6 +177,7 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
             d.density,
             // (now-playing bar §1: the strip's auto setting has none in a window shared with another app)
             multiWindow = activity.isInMultiWindowMode,
+            corner = screenCorner(androidx.compose.ui.platform.LocalView.current.display) / d.density,
         )
         val kind = WindowKind.of(win)
         split = kind.split
@@ -322,6 +323,14 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
     }
     }
 }
+
+/**
+ * The corner radius (px) of the screen [display] is on now, the largest of its four (a foldable's cover screen has smaller
+ * ones at the hinge); 0 where it tells none. Read again with each window the shell measures: a fold swaps the screen under
+ * the same display. The display's own, not the window's insets': those have none for a corner the window does not reach.
+ */
+internal fun screenCorner(display: android.view.Display?): Float =
+    (0..3).maxOf { display?.getRoundedCorner(it)?.radius ?: 0 }.toFloat()
 
 /** The browse pages with the bottom bar over their foot; scrolling down folds the bar (Settings > bottom bar). */
 @Composable

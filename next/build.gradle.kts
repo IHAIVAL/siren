@@ -164,6 +164,10 @@ dependencies {
     // the library through JNA. The .aar holds JNA's own native part for Android, the jar the one for a JVM (unit tests)
     implementation("net.java.dev.jna:jna:5.19.1@aar")
     testImplementation("net.java.dev.jna:jna:5.19.1")
+    // The watch app's messages (watch/, docs/WATCH_PLAN.md): Google's data layer, the only way a phone app and its watch app
+    // talk over the watch's own Bluetooth link. User card 12-22 22:41 KST "Google 것 넣기". Closed source (Android SDK
+    // terms): to be looked at again before a release, the APK being a GPL-3.0 work
+    implementation("com.google.android.gms:play-services-wearable:20.0.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
 }

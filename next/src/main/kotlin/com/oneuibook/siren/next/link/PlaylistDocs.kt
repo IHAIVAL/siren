@@ -23,6 +23,8 @@ class PlaylistDocs(
     private val pl: UnifiedPlaylists,
     private val me: () -> String,
     private val findHere: (Entry) -> Entry? = { null },
+    /** Whether this device has the music server of a song (its id, "net.<server>.<key>"). */
+    private val hasNet: (String) -> Boolean = { true },
     private val spotifyOf: (String) -> String = { "" },
     private val adoptSpotify: (String, String) -> Unit = { _, _ -> },
 ) : SyncDocs {
@@ -75,7 +77,7 @@ class PlaylistDocs(
     override fun prepare() {
         for (id in pl.syncIds()) {
             val p = pl.syncState(id).first
-            if (p == null || p.tracks.none { it.oid.isNotEmpty() }) continue
+            if (p == null || p.tracks.none { it.oid.isNotEmpty() || it.net && !hasNet(it.id) }) continue
             if (here(sent(p), p).tracks == p.tracks) continue
             pl.applyRemote(id) { cur, dropped -> cur?.let { here(sent(it), it) } to dropped }
         }
@@ -88,6 +90,8 @@ class PlaylistDocs(
         tracks = p.tracks.map { e ->
             when {
                 e.oid.isNotEmpty() -> e.copy(id = e.oid, uri = e.ouri, oid = "", ouri = "")
+                // (a song of a music server is the same one on every device)
+                e.net -> e.copy(dev = "")
                 e.local && e.dev.isEmpty() -> e.copy(dev = me())
                 else -> e
             }
@@ -98,7 +102,12 @@ class PlaylistDocs(
     private fun here(p: Playlist, now: Playlist?): Playlist {
         val mine = me()
         val tracks = p.tracks.map { e ->
-            if (!e.local || e.dev.isEmpty() || e.dev == mine) e
+            if (e.net) {
+                // (a server this device doesn't have: its own file of the song, else the row as it is, for when it has)
+                val f = if (hasNet(e.id)) null else findHere(e)
+                if (f != null) e.copy(id = f.id, uri = f.uri, oid = e.id, ouri = e.uri) else e.copy(dev = "")
+            }
+            else if (!e.local || e.dev.isEmpty() || e.dev == mine) e
             else {
                 val f = findHere(e)
                 if (f != null) e.copy(id = f.id, uri = f.uri, oid = e.id, ouri = e.uri)
