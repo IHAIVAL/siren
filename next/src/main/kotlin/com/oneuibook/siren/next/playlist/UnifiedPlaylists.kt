@@ -85,6 +85,8 @@ class UnifiedPlaylists(
         override fun hashCode(): Int = listOf(source, id, uri, title, artist, album, art, artistUri, albumUri, isrc, durationMs).hashCode()
 
         val local: Boolean get() = source == SRC_LOCAL
+        /** A song of a music server ("net.<server>.<key>"): the same id on every device that has the server. */
+        val net: Boolean get() = local && id.startsWith("net.")
         /** A YouTube Music song (user 12-12): this phone's player plays it from its stream. */
         val ytm: Boolean get() = source == SRC_YTM
         /** Played by this phone's own player (a file or a YouTube Music song), not by Spotify. */
@@ -350,7 +352,7 @@ class UnifiedPlaylists(
 
     /** A row about to be put in: a fresh row id, when, and (a song on this phone) this device's. */
     private fun stamp(e: Entry): Entry = e.copy(rid = newRid(), at = if (e.at != 0L) e.at else now(),
-        dev = if (e.local && e.dev.isEmpty() && e.oid.isEmpty()) device() else e.dev)
+        dev = if (e.net) "" else if (e.local && e.dev.isEmpty() && e.oid.isEmpty()) device() else e.dev)
 
     /** [rows] taken out of [p]: written down as gone (row id → now) for the Drive sync. */
     private fun without(p: Playlist, rows: List<Entry>): Playlist {
