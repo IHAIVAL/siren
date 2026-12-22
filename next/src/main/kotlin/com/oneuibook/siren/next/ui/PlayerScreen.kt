@@ -582,6 +582,10 @@ fun PlayerScreen(
         androidx.compose.runtime.LaunchedEffect(s.track?.id) { com.oneuibook.siren.next.playback.SkipTrace.state(s.track?.id) }
         val pageable = { motion.open.value >= 0.95f && motion.progress.lyrics <= 0.001f && motion.progress.sheet <= 0.001f && swipeUp() &&
             moves.flip.value <= 0.001f && moves.flipTo <= 0f }
+        // (user 12-23: the tablet's 1:1:1 has no ⏮ ⏭ in its narrow card, so a swipe on the cover changes the song there as
+        // on the one-column player; the cover and its mirror slide inside their own column)
+        val columnPaged = { motion.panes && motion.second != null && motion.pane2.value >= 0.999f && moves.flip.value <= 0.001f && moves.flipTo <= 0f }
+        fun pageW(l: PlayerLayout) = if (columnPaged()) l.stage?.w ?: l.content.w else l.content.w
         val has = { d: Int -> !app.upNext.noNeighbor(d, sNow) }
         val beforeNow by androidx.compose.runtime.rememberUpdatedState(before)
         // (the song a pull brings in, asked for its art if it has none yet: its cover's picture is read at once)
@@ -639,11 +643,13 @@ fun PlayerScreen(
                     val l = layNow
                     val wx = o.x / density + l.content.l
                     // (not from the system back-gesture zones at the window's edges, 24dp; old inBackZone)
-                    on = pageable() && o.y / density + l.content.t < region(l) && wx > BACK_ZONE && wx < winW - BACK_ZONE
+                    val wy = o.y / density + l.content.t
+                    on = (if (columnPaged()) l.stage?.let { wx < it.r } == true && wy < l.plateau.t else pageable() && wy < region(l)) &&
+                        wx > BACK_ZONE && wx < winW - BACK_ZONE
                     if (on) { moves.grab(); travel = 0f; vt.resetTracking(); moves.press(false) }
                 },
                 onDragEnd = {
-                    if (on) moves.release(vt.calculateVelocity().x / density, layNow.content.w, has,
+                    if (on) moves.release(vt.calculateVelocity().x / density, pageW(layNow), has,
                         { d -> Haptics.play(hapticView, Haptics.Kind.SKIP); if (d > 0) actions.next() else actions.previous() }, shownNow)
                     on = false
                 },
@@ -651,7 +657,7 @@ fun PlayerScreen(
                 if (!on) return@detectHorizontalDragGestures
                 travel += dx / density
                 vt.addPosition(ch.uptimeMillis, androidx.compose.ui.geometry.Offset(travel, 0f))
-                moves.drag(travel, layNow.content.w, has, neighbor)
+                moves.drag(travel, pageW(layNow), has, neighbor)
                 ch.consume()
             }
         }.pointerInput(kind) {
@@ -1014,12 +1020,18 @@ fun PlayerScreen(
             // that is read yet; the dim square only where nothing of it is there)
             if (!landed && moves.dir != 0 && (sw != 0f || moves.holdFor != null)) {
                 val inArt = moves.incoming?.let { ready[it.id] }
-                val dx = sw + if (moves.dir > 0) o.w else -o.w
+                // (in the 1:1:1's column: beside the cover there, inside the column and melting out at its edge as the cover does)
+                val column = st?.takeIf { columnPaged() }
+                val dx = sw + (column?.w ?: o.w) * (if (moves.dir > 0) 1f else -1f)
                 // (b67 N3: a song with a clip comes in as its clip's first picture, where its clip will play)
                 val inClip = moves.incoming?.id?.takeIf { clipActive && clipsOn && it !in coverPicked }?.let { clipsHere[it] }
                 val inStill = clipShow.still(inClip)
                 val inK = if (inStill != null) clipHide else 0f
-                Box(Modifier.fillMaxSize().graphicsLayer { translationX = dx.dp.toPx() }) {
+                Box(Modifier.fillMaxSize().then(if (column == null) Modifier else Modifier.drawWithContent {
+                    clipRect(column.l.dp.toPx(), column.t.dp.toPx(), column.r.dp.toPx(), column.b.dp.toPx()) {
+                        meltRight(stageMeltR.dp.toPx(), lay.stageMelt.dp.toPx()) { this@drawWithContent.drawContent() }
+                    }
+                }).graphicsLayer { translationX = dx.dp.toPx() }) {
                     if (inArt != null) CoverStage(inArt, cv, if (o.t <= 0.5f) win.insets.top else 0f, phone = lay.sheetTravel > 1f,
                         mirror = lay.mirror * (1f - inK), dark = themeDark, coverK = 1f - inK)
                     // (b68 J5: a song not known at all comes in as the stage's own ground, the album's colours, not a flat
@@ -1296,7 +1308,7 @@ fun PlayerScreen(
                 // (0.0.7 feedback 4, "상단 가사 원문만 띄워서 크기 확보": the original line alone, larger by what the
                 // translation took)
                 pillLines?.let { pl0 -> { m, sp -> LyricsPreview(pl0, lpos, m, LyricsStyle(sp * RAISED_LINE_K, sp * 0.8f), fit = true, captions = false) } },
-                dark, lay.formTo, lay.formK, lay.plateauFold, compact = lay.plateauCompact, foldWash = if (lay.plateauFold > 0f) foldWash else null,
+                dark, lay.formTo, lay.formK, lay.plateauFold, compact = lay.plateauCompact, narrow = lay.plateauNarrow, foldWash = if (lay.plateauFold > 0f) foldWash else null,
                 // (0.0.7 feedback 16, "커버 가로에서 하단바 눌렀는데 가사 전체 종료가 아니라 탐색으로 가짐": the folded card
                 // under the cover is the lyrics' way back to the player)
                 onFoldTap = { if (motion.lyrics.targetValue > 0.5f) motion.toggleLyrics() }, face = com.oneuibook.siren.next.settings.Looks.plateauFace,

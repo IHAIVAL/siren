@@ -1512,6 +1512,43 @@ abstract class BehaviourRig {
         tap(st.l + 70f, st.cy)
         settle(1400)
         check("T12", "곡 정보 | 대기열 1:1:1", motion.second == Panel.QUEUE && motion.sheet.value >= 0.99f && motion.info && thirds(lay()), row(""))
+
+        // T13 (user 12-23 "이거 이전곡 다음곡 빼고 플러스 라님? 제목 너무 큼"): the 1:1:1's card has ⏯ and ＋ alone, so a swipe
+        // on the cover changes the song there, the cover sliding inside its own column; one pane: ⏮ ⏯ ⏭ as before
+        fun has(id: Int) = nodes().any { n -> n.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(act.getString(id)) == true }
+        val prev = com.oneuibook.siren.next.R.string.a11y_previous; val next = com.oneuibook.siren.next.R.string.a11y_next
+        check("T13", "삼분할: ⏮ ⏭ 없이 ⏯와 ＋만", !has(prev) && !has(next) && has(com.oneuibook.siren.next.R.string.a11y_pause) && has(com.oneuibook.siren.next.R.string.a11y_add), row(""))
+        run {
+            val kept = app.store.value
+            val c = lay().cover
+            val cy = c.t + c.h * 0.4f
+            // (the second pane's ground, which the cover must not slide over)
+            val px = ((lay().pane2.cx) * d).toInt(); val py = (h * 0.7f * d).toInt()
+            app.store.update { it.copy(upNext = listOf(Track(TrackId("spotify:t2"), "밤양갱", "비비"))) }
+            settle(300)
+            f.sent.clear()
+            val was = shot().getPixel(px, py)
+            val held = press(c.cx + c.w * 0.3f, cy, c.cx - c.w * 0.25f, cy, steps = 8)
+            val mid = shot()
+            mid.compress(Bitmap.CompressFormat.PNG, 100, File("build/outputs/ui-screens/panes_3_swipe.png").outputStream())
+            check("T13", "삼분할: 커버를 미는 동안 옆 칸은 그대로", mid.getPixel(px, py) == was, "was=$was now=${mid.getPixel(px, py)}")
+            act.window.decorView.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, held, c.cx - c.w * 0.25f, cy))
+            settle(400)
+            check("T13", "삼분할: 커버를 왼쪽으로 밀면 다음 곡", f.sent.any { it.startsWith("POST /me/player/next") }, f.sent.joinToString().take(160))
+            // (the song asked for comes, as Spotify's answer brings it: until then the cover's place is held for it)
+            app.store.update { it.copy(track = it.upNext.first(), upNext = emptyList()) }
+            settle(1500)
+            f.sent.clear()
+            drag(c.cx - c.w * 0.3f, cy, c.cx + c.w * 0.3f, cy, steps = 8, settleMs = 400)
+            check("T13", "삼분할: 오른쪽으로 밀면 이전 곡 (3초 지났으면 처음으로)", f.sent.any { it.startsWith("POST /me/player/previous") || it.startsWith("PUT /me/player/seek?position_ms=0") } && f.sent.none { it.startsWith("POST /me/player/next") }, f.sent.joinToString().take(160))
+            check("T13", "밀어도 삼분할 그대로", motion.second == Panel.QUEUE && motion.info && thirds(lay()), row(""))
+            settle(3600)
+            app.store.update { kept }
+            settle(600)
+        }
+        back()
+        settle(900)
+        check("T13", "한 패널이면 ⏮ ⏯ ⏭ 그대로", motion.second == null && has(prev) && has(next), row(""))
         motion.dropSecond()
         at(1f, expand = 1f)
         motion.info = false

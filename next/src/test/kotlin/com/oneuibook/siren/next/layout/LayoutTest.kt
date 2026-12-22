@@ -281,9 +281,11 @@ class LayoutTest {
         assertEquals("⋮ further down: 8dp under the status bar", 8f, Layout.infoTop(0f, queue.sheetPanel, queue.more.offset(0f, 100f)), 0.1f)
         val two = at(1f, pane2 = 1f)
         // (a third: the cover the column's width, half the room over it above; the small card 8dp in. 2.9.2: the small card
-        // 147 → COMPACT_H dp tall, its top and the cover lower by the difference and half of it)
-        assertTrue("1:1:1 cover ${two.cover}", near(two.cover.l, 0f) && near(two.cover.r, 1400f / 3f, 0.1f) && near(two.cover.t, 82f - (Classic.STRIP_DOCK_GAP - 8f) / 2f + (147f - PlateauRows.COMPACT_H) / 2f, 0.6f) && near(two.plateau.l, 8f) &&
-            near(two.plateau.r, 1400f / 3f - 8f, 0.1f) && near(two.plateau.t, 645f - (Classic.STRIP_DOCK_GAP - 8f) + (147f - PlateauRows.COMPACT_H), 0.6f) && two.cover.b <= two.plateau.t - Classic.STAGE_CARD_GAP + 0.05f)
+        // 147 → COMPACT_H dp tall, its top and the cover lower by the difference and half of it. User 12-23 "제목 너무 큼":
+        // here the phone's block at its own size, NARROW_H)
+        assertTrue("1:1:1 the phone's block ${two.plateau}", near(two.plateau.h, PlateauRows.NARROW_H) && near(two.plateauNarrow, 1f) && near(one.plateauNarrow, 0f))
+        assertTrue("1:1:1 cover ${two.cover}", near(two.cover.l, 0f) && near(two.cover.r, 1400f / 3f, 0.1f) && near(two.cover.t, 82f - (Classic.STRIP_DOCK_GAP - 8f) / 2f + (147f - PlateauRows.NARROW_H) / 2f, 0.6f) && near(two.plateau.l, 8f) &&
+            near(two.plateau.r, 1400f / 3f - 8f, 0.1f) && near(two.plateau.t, 645f - (Classic.STRIP_DOCK_GAP - 8f) + (147f - PlateauRows.NARROW_H), 0.6f) && two.cover.b <= two.plateau.t - Classic.STAGE_CARD_GAP + 0.05f)
         assertTrue("1:1:1 strip under the card ${two.strip}", near(two.strip.l, two.plateau.l) && near(two.strip.r, two.plateau.r))
         // (b68 Z4: the first pane's buttons end at that pane's edge, clear of the second pane, where the queue's are)
         assertTrue("1:1:1 the first pane's buttons in their pane ${two.chips} ${two.pane2}", two.chips.r <= two.pane2.l)

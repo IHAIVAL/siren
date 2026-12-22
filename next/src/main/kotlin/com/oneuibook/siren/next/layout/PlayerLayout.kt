@@ -62,6 +62,8 @@ data class PlayerLayout(
      * the raised block's look, title and artist, no output; 2.9.5: that block scaled whole, [PlateauRows.COMPACT_SCALE]).
      */
     val plateauCompact: Float = 0f,
+    /** 1: the small plateau in the tablet's 1:1:1, ＋ and ⏯ at the phone's size ([PlateauRows.of]'s narrow). */
+    val plateauNarrow: Float = 0f,
     /** How much the mirror shows (old: off on the lyrics page; kept beside the lyrics on two columns). */
     val mirror: Float = 1f,
     /** The phone's lyrics background (old pourCover): the cover page at [pourAt] blurred over the pane, by this much. */
@@ -386,7 +388,7 @@ object Layout {
             plateau = lerp(a.plateau, b.plateau, e),
             plateauAlpha = lerp(a.plateauAlpha, b.plateauAlpha, e),
             plateauFold = lerp(a.plateauFold, b.plateauFold, e),
-            plateauCompact = lerp(a.plateauCompact, b.plateauCompact, e),
+            plateauCompact = lerp(a.plateauCompact, b.plateauCompact, e), plateauNarrow = lerp(a.plateauNarrow, b.plateauNarrow, e),
             mirror = lerp(a.mirror, b.mirror, mk),
             pour = lerp(a.pour, b.pour, mk), pourAt = lerp(a.pourAt, b.pourAt, e), wash = lerp(a.wash, b.wash, e),
             raise = lerp(a.raise, b.raise, e), queueAlpha = lerp(a.queueAlpha, b.queueAlpha, e),
@@ -739,7 +741,7 @@ object Layout {
                 val vis = half * Classic.LAND_BLEED_SHARE
                 val cardX = pane.l + FLOAT
                 val cardW = half - 2f * FLOAT
-                val cardH = PlateauRows.COMPACT_H
+                val cardH = PlateauRows.compactH(p.pane2)
                 // (§1: the strip off, the card's foot on its line, the strip's box under it, hidden)
                 val dock = if (r.stripOn) r.strip.h + Classic.STRIP_DOCK_GAP else 0f
                 card = Box(cardX, stripB - dock - cardH, cardX + cardW, stripB - dock)
@@ -864,7 +866,7 @@ object Layout {
         return PlayerLayout(
             kind = kind, pages = null, pane = pane, band = null, handle = null,
             cover = coverNow, sheet = sheetOf(coverNow),
-            plateau = lerp(restCard, card, l), plateauFold = fold, plateauCompact = if (tablet) l else 0f,
+            plateau = lerp(restCard, card, l), plateauFold = fold, plateauCompact = if (tablet) l else 0f, plateauNarrow = if (tablet) p.pane2 else 0f,
             form = if (l >= 1f) formTo else form, formTo = formTo, formK = if (l >= 1f) 0f else l,
             // (b30, user "가사창 계속 재생창 위 버튼 전부 겹쳐짐": the queue opened from the lyrics takes their place in the right
             // column, as old setPanel(2) did; the lyrics and their buttons go while it comes, and come back as it goes)

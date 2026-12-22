@@ -132,6 +132,8 @@ fun Plateau(
     fold: Float = 0f,
     /** 1: the small plateau (no title rows; PlayerLayout.plateauCompact, the tablet's panes). */
     compact: Float = 0f,
+    /** 1: that one in a column a phone wide, ＋ and ⏯ alone (PlayerLayout.plateauNarrow, the tablet's 1:1:1). */
+    narrow: Float = 0f,
     /** The cover, tiny and blurred ([washOf]): the folded card's face, old FoldBar. */
     foldWash: androidx.compose.ui.graphics.ImageBitmap? = null,
     /** A tap on the folded card (0.0.7 feedback 16: it closes the lyrics, back to the player). */
@@ -155,7 +157,7 @@ fun Plateau(
     val fg = androidx.compose.ui.graphics.lerp(if (dark || !face) Color.White else Color(INK), Color.White, fk)
     // (3.6.0, user 12-20 "플래토 끄면 좌우폭 더 넓게": with no face the rows reach 16dp from the pane's edge; folded, the
     // music bar's own)
-    val rows = PlateauRows.of(box.w, sheet, form, formTo, formK, fold, compact).let { r -> if (face) r else PlateauRows.widen(r, box.w, 1f - fk) }
+    val rows = PlateauRows.of(box.w, sheet, form, formTo, formK, fold, compact, narrow).let { r -> if (face) r else PlateauRows.widen(r, box.w, 1f - fk) }
     val playing = s.playback.playing
     // (0.0.15 frame report A, "plateau.face" redrawn and the plateau composed again every frame: the clock is read only
     // where it is drawn, the bar every frame in a layer of its own, the face's glow at about 30 frames a second in its
