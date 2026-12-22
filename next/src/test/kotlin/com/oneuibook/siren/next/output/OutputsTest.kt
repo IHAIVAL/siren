@@ -137,7 +137,7 @@ class OutputsTest {
         val test = Device("s20web", "Siren 테스트 (승원의 S20+)", "Smartphone")
         assertEquals(listOf(Row.Connect(tv, false)),
             Outputs.rows(OutputDevice.THIS_PHONE, listOf(speaker), speaker, listOf(test, tv), "me").filterIsInstance<Row.Connect>())
-        assertTrue(Outputs.sirenDevice(com.oneuibook.siren.next.spotify.SpotifyWebDevice.NAME_PREFIX + " (Galaxy Tab S10+)"))
+        assertTrue(Outputs.sirenDevice(com.oneuibook.siren.next.spotify.DeviceNames.sirenPrefix(com.oneuibook.siren.next.BuildConfig.APPLICATION_ID) + " (Galaxy Tab S10+)"))
     }
 
     /** 2.10.3 (user 12-14 screenshot): "다른 기기가 없어요" is not said under the user's other Sirens; the request limit still is. */

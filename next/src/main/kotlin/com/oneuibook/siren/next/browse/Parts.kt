@@ -715,7 +715,8 @@ fun Group(header: String?, content: @Composable () -> Unit) {
 
 /**
  * A group row: a coloured circle with a white icon (One UI settings, user 12-01 "항목별 색 원 + 흰 아이콘"), the title,
- * a value under it in the accent (clickable rows) or at the right, and [trailing] (a switch, a check).
+ * a value under it in the accent (clickable rows) or at the right, and [trailing] (a switch, a check). Beside a [trailing]
+ * the value is under the title too, in grey (3.11.0, user 12-23 "칸 늘리고 줄바꿈으로 배치": a cover's name had three narrow lines).
  */
 @Composable
 fun GroupRow(title: String, icon: BIcon? = null, value: String? = null, onClick: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) {
@@ -726,9 +727,9 @@ fun GroupRow(title: String, icon: BIcon? = null, value: String? = null, onClick:
             Icon(icon, Color.White, Modifier.size(20.dp), size = 18f)
         }
         val titleStyle = TextStyle(fontSize = 16.5.sp, fontWeight = FontWeight.Medium, color = look.text)
-        if (value != null && onClick != null && trailing == null) Column(Modifier.weight(1f)) {
+        if (value != null && (onClick != null || trailing != null)) Column(Modifier.weight(1f)) {
             BasicText(title, style = titleStyle)
-            BasicText(value, Modifier.padding(top = 2.dp), style = TextStyle(fontSize = 14.sp, color = look.accent))
+            BasicText(value, Modifier.padding(top = 2.dp), style = TextStyle(fontSize = 14.sp, color = if (onClick != null) look.accent else look.text2))
         } else {
             BasicText(title, Modifier.weight(1f), style = titleStyle)
             if (value != null) BasicText(value, Modifier.padding(start = 8.dp).widthIn(max = 180.dp), style = TextStyle(fontSize = 15.sp, color = look.text2),
