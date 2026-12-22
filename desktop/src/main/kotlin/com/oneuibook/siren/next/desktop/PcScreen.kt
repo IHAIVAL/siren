@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -144,7 +145,7 @@ private fun Albums(app: PcApp, go: (Page) -> Unit) {
 
 @Composable
 private fun Tile(app: PcApp, art: String, title: String, by: String, onClick: () -> Unit) =
-    Column(Modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick), Arrangement.spacedBy(2.dp)) {
+    Column(Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = onClick), Arrangement.spacedBy(2.dp)) {
         Cover(app.covers, art, 300, 16.dp, Modifier.fillMaxWidth().aspectRatio(1f))
         Label(title, size = 14, weight = FontWeight.SemiBold, lines = 1, modifier = Modifier.padding(start = 2.dp, top = 6.dp))
         Label(by, Soft, 13, lines = 1, modifier = Modifier.padding(start = 2.dp))
