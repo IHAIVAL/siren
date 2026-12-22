@@ -24,8 +24,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -56,12 +58,17 @@ import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.Sheet
 import com.oneuibook.siren.next.browse.Tab
+import com.oneuibook.siren.next.browse.YtmLibraryPages
 import com.oneuibook.siren.next.browse.rememberListing
 import com.oneuibook.siren.next.look.frosted
 import com.oneuibook.siren.next.spotify.ApiError
 import com.oneuibook.siren.next.state.Source
 import dev.chrisbanes.haze.HazeState
 import org.json.JSONObject
+import com.oneuibook.siren.next.ytm.Ytm
+import com.oneuibook.siren.next.ytm.YtmAuth
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * The library at the window's left, glass over the pages' own background: what the user keeps, by kind; [width] under
@@ -74,6 +81,7 @@ internal fun LibraryColumn(app: PcApp, layout: PcLayout, width: Float, now: () -
     val glow = rememberGlow(app)
     val open = width >= 100f
     val local = m.source == Source.LOCAL
+    val ytm = m.source == Source.YTM
     val kinds = if (local) listOf("albums", "artists") else listOf("playlists", "albums", "artists")
     var picked by remember { mutableStateOf("playlists") }
     val kind = picked.takeIf { it in kinds } ?: kinds.first()
@@ -88,7 +96,7 @@ internal fun LibraryColumn(app: PcApp, layout: PcLayout, width: Float, now: () -
                 RowButton(BIcon.LIBRARY, stringResource(R.string.tab_library), m.tab == Tab.LIBRARY, plain = true) { m.go(NavTabs.LIBRARY) }
                 if (open) {
                     BasicText(stringResource(R.string.tab_library), Modifier.padding(start = 4.dp).weight(1f), style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = look.text), maxLines = 1)
-                    if (local || m.loggedIn()) RowButton(BIcon.PLUS, stringResource(if (local) R.string.pc_folder_add else R.string.pl_create), false, plain = true) {
+                    if (local || !ytm && m.loggedIn()) RowButton(BIcon.PLUS, stringResource(if (local) R.string.pc_folder_add else R.string.pl_create), false, plain = true) {
                         if (local) app.addFolder() else newPlaylist(app)
                     }
                     RowButton(BIcon.CHEVRON, stringResource(R.string.pc_library_narrow), false, flip = true, plain = true) { layout.narrow(true) }
@@ -106,6 +114,7 @@ internal fun LibraryColumn(app: PcApp, layout: PcLayout, width: Float, now: () -
                 val state = rememberLazyListState()
                 when {
                     local -> LocalRows(app, kind, open, state)
+                    ytm -> YtmRows(app, kind, open, state)
                     !m.loggedIn() -> if (open) BasicText(stringResource(R.string.lib_signin), Modifier.padding(18.dp), style = TextStyle(fontSize = 13.sp, color = look.text2))
                     else -> SpotifyRows(app, kind, open, state)
                 }
@@ -140,6 +149,37 @@ private fun SpotifyRows(app: PcApp, kind: String, open: Boolean, state: LazyList
         items(m, list.all, kind, open)
         if (list.failed != null) item(key = "again") {
             Box(Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) { RowButton(BIcon.REPEAT, stringResource(R.string.retry), false) { list.attempt++ } }
+        }
+    }
+}
+
+/** YouTube Music's, as the phone's library page reads them ([YtmLibraryPages]). */
+@Composable
+private fun YtmRows(app: PcApp, kind: String, open: Boolean, state: LazyListState) {
+    val m = app.browse
+    val account by YtmAuth.account.collectAsState()
+    if (account == null) {
+        if (open) BasicText(stringResource(R.string.ytm_library_signin), Modifier.padding(horizontal = 4.dp).pressable(Press.ROW, { app.ytmSignIn() }).padding(14.dp), style = TextStyle(fontSize = 13.sp, color = LocalLook.current.text2))
+        return
+    }
+    val of = YtmLibraryPages.kindFor(Source.YTM, kind)
+    var rows by remember(of) { mutableStateOf(YtmLibraryPages.kept(of)) }
+    var failed by remember(of) { mutableStateOf(false) }
+    var attempt by remember { mutableIntStateOf(0) }
+    LaunchedEffect(of, attempt, m.refresh) {
+        failed = false
+        withContext(Dispatchers.IO) { runCatching { YtmLibraryPages.load(of) } }.onSuccess { rows = it }.onFailure { failed = rows == null }
+    }
+    val l = remember(rows) { rows.orEmpty().map(Ytm::item) }
+    Rows(state) {
+        if (kind == "playlists") item(key = "liked") {
+            LibraryRow(stringResource(R.string.lib_liked), "", open, { m.open(Route.Listing(app.getString(R.string.lib_liked), YtmLibraryPages.LIKED)) }) {
+                Box(Modifier.size(COVER.dp).background(LocalLook.current.accent, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) { Icon(BIcon.HEART_FILL, Color.White, Modifier.size(22.dp)) }
+            }
+        }
+        items(m, l, kind, open)
+        if (failed) item(key = "again") {
+            Box(Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) { RowButton(BIcon.REPEAT, stringResource(R.string.retry), false) { attempt++ } }
         }
     }
 }

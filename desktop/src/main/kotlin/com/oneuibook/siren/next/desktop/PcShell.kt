@@ -49,6 +49,7 @@ import com.oneuibook.siren.next.layout.WindowKind
 import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.look.GlassBack
 import com.oneuibook.siren.next.look.LocalGlassBack
+import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.playback.SleepTimer
 import com.oneuibook.siren.next.state.Quality
 import com.oneuibook.siren.next.state.RepeatMode
@@ -64,6 +65,9 @@ import com.oneuibook.siren.next.ui.PlayerHost
 import com.oneuibook.siren.next.ui.PlayerMotion
 import com.oneuibook.siren.next.ui.PlayerScreen
 import com.oneuibook.siren.next.ui.menuTouches
+import com.oneuibook.siren.next.ytm.Ytm
+import com.oneuibook.siren.next.ytm.YtmItem
+import com.oneuibook.siren.next.ytm.YtmKind
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import org.json.JSONObject
@@ -195,7 +199,13 @@ private class PcPlateau(private val app: PcApp, private val menus: PcMenus, priv
 
     /** The artist's page; the player makes room for it. */
     override fun artist() {
-        val t = app.store.value.track?.takeIf { it.id.source == Source.SPOTIFY } ?: return
+        val now = app.store.value.track
+        if (now?.id?.source == Source.YTM && now.artistId.isNotEmpty()) {
+            leave()
+            app.browse.openYtm(YtmItem(YtmKind.ARTIST, now.artistId, now.artist.substringBefore(", ")))
+            return
+        }
+        val t = now?.takeIf { it.id.source == Source.SPOTIFY } ?: return
         app.io.execute {
             // (asked only when the player does not know the artist)
             val a = if (t.artistId.isNotEmpty()) JSONObject().put("id", t.artistId).put("name", t.artist.substringBefore(", "))
@@ -217,7 +227,7 @@ private class PcMenus(private val app: PcApp, private val host: MenuHost, privat
     fun sound() {
         val s = app.store.value
         val spotify = Quality.source(s) == Source.SPOTIFY
-        val from = Quality.source(s)?.let { str(if (spotify) R.string.nav_source_spotify else R.string.nav_source_local) }
+        val from = Quality.source(s)?.let { str(if (spotify) R.string.nav_source_spotify else if (it == Source.YTM) R.string.nav_source_ytm else R.string.nav_source_local) }
         val figures = Quality.of(s)?.steps()?.first()?.let { if (spotify) it + " · " + str(R.string.snd_song_web) else it }
         val song = listOfNotNull(from, figures).joinToString(" · ")
         host.pop(listOf(MenuEntry(if (song.isEmpty()) str(R.string.snd_song_unknown) else str(R.string.snd_song_fmt, song), BIcon.WAVE),
@@ -267,6 +277,17 @@ private class PcMenus(private val app: PcApp, private val host: MenuHost, privat
                 menu.savingQueue = now.context.name.ifEmpty { str(R.string.queue_save_name, DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date())) } to uris
             }
         }
+        if (t.id.source == Source.YTM) {
+            e += MenuEntry(str(R.string.radio_song), BIcon.INFINITY) {
+                leave()
+                app.player.playRadio(LocalSong.ofYtm(t.id.local, t.title, t.artist, t.album, t.durationMs, t.artUrl.orEmpty(), t.albumId, t.artistId), str(R.string.ytm_radio_name, t.title))
+            }
+            e += MenuEntry(str(R.string.ytm_dislike), BIcon.CLOSE) {
+                if (Ytm.catalog.signedIn) app.io.execute { runCatching { Ytm.catalog.dislike(t.id.local) } }
+                menu.say(R.string.ytm_disliked_skip)
+                app.play.next()
+            }
+        }
         e += MenuEntry(str(R.string.up_next), BIcon.LIST) { openQueue() }
         e += MenuEntry(str(R.string.my_motion), BIcon.ALBUM) { app.myMotionAsk = MyMotionAsk(t, t.artist, t.album, t.artUrl) }
         val left = app.sleep.status(app)
@@ -293,6 +314,15 @@ internal class PcActions(private val app: PcApp, private val sleep: () -> Unit, 
         val list = ids.mapNotNull(app.folders::song)
         app.play.playLocal(list, list.indexOfFirst { it.trackId.value == ids.getOrNull(index) }.coerceAtLeast(0), sourceKey, sourceTitle, shuffle)
     }
+    override fun playYtm(songs: List<YtmItem>, index: Int, placeUri: String?, placeTitle: String?) {
+        val list = songs.filter { it.playable }
+        if (list.isEmpty()) return
+        val at = list.indexOfFirst { it.id == songs.getOrNull(index)?.id }.coerceAtLeast(0)
+        app.play.playLocal(list.map(app::ytmSong), at, placeUri, if (placeUri != null) placeTitle else "YouTube Music")
+    }
+    override fun ytmNext(song: YtmItem): Boolean = app.player.playNext(app.ytmSong(song))
+    override fun ytmRadio(song: YtmItem, name: String) = app.player.playRadio(app.ytmSong(song), name)
+    override fun signIn(source: Source) { if (source == Source.YTM) app.ytmSignIn() }
     override fun openPlayer() = open()
     override fun login() { if (!app.signIn()) app.browse.open(Route.Settings("guide")) }
     override fun checkUpdate() { app.say(app.getString(R.string.pc_update_note, VERSION)) }

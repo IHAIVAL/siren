@@ -13,6 +13,9 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // InnerTubeX, as in ../settings.gradle.kts
+        mavenLocal { content { includeGroup("com.github.MetrolistGroup.innertubex") } }
+        maven("https://jitpack.io") { content { includeGroup("com.github.MetrolistGroup.innertubex") } }
     }
 }
 

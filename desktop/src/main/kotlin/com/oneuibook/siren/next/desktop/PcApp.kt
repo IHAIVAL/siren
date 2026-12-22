@@ -24,11 +24,13 @@ import com.oneuibook.siren.next.browse.ContextQueue
 import com.oneuibook.siren.next.browse.Images
 import com.oneuibook.siren.next.browse.Items
 import com.oneuibook.siren.next.browse.RecapStore
+import com.oneuibook.siren.next.browse.YtmLibraryPages
 import com.oneuibook.siren.next.core.ffi.coreVersion
 import com.oneuibook.siren.next.desktop.ffi.SpotifyLabel
 import com.oneuibook.siren.next.desktop.ffi.pickFolder
 import com.oneuibook.siren.next.desktop.ffi.songQuality
 import com.oneuibook.siren.next.desktop.ffi.spotifyLabel
+import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.lyrics.AppleTtml
 import com.oneuibook.siren.next.lyrics.Fill
 import com.oneuibook.siren.next.lyrics.IsrcFind
@@ -63,6 +65,13 @@ import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
 import com.oneuibook.siren.next.ui.Glyph
 import com.oneuibook.siren.next.ui.OutputLabel
+import com.oneuibook.siren.next.ytm.Ytm
+import com.oneuibook.siren.next.ytm.YtmAuth
+import com.oneuibook.siren.next.ytm.YtmItem
+import com.oneuibook.siren.next.ytm.YtmItx
+import com.oneuibook.siren.next.ytm.YtmLyrics
+import com.oneuibook.siren.next.ytm.YtmRadio
+import com.oneuibook.siren.next.ytm.YtmStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -80,8 +89,8 @@ import kotlin.concurrent.thread
 
 /**
  * Siren on the PC behind the shared screens: what the phone's SirenApp.onCreate makes, with this PC's own files, players
- * and folders. [dir]: where it keeps its data. Made on the window's thread, before the window. [http]: how Spotify is reached. Not here yet: YouTube Music,
- * music servers, shared playlists, lyrics of a song's other versions, Canvas and Apple's moving covers.
+ * and folders. [dir]: where it keeps its data. Made on the window's thread, before the window. [http]: how Spotify is reached.
+ * Not here yet: music servers, shared playlists, lyrics of a song's other versions, Canvas and Apple's moving covers.
  */
 class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir, "app")), AutoCloseable {
     val prefs: SharedPreferences = getSharedPreferences("siren", Context.MODE_PRIVATE)
@@ -92,11 +101,13 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
     /** The output picked for the user's own songs ([SongOut.goTo]). */
     var place: String? = settings["output"]?.ifEmpty { null }
         private set
-    val files = PcPlayer(out)
+    val files = PcPlayer(out, ::soundOf)
     val folders: PcLibrary
     val auth: SpotifyAuth
     val api: SpotifyApi
     val spotify: SpotifyPc
+    val ytm: PcYtm
+    private val ytmRadio by lazy { YtmRadio(Ytm.catalog) }
     val player: PcPlay
     val sleep: SleepTimer
     val keys: MediaKeys
@@ -105,6 +116,8 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
     init {
         BuildConfig.VERSION_NAME = VERSION
         SecureVault.seal = Dpapi
+        YtmAuth.init(prefs)
+        YtmItx.init(this)
         takeOver(PcVault(File(dir, "vault")), settings, prefs)
         Looks.load(prefs)
         CanvasLook.load(prefs)
@@ -122,7 +135,10 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
         if (!auth.loggedIn && !prefs.contains("source")) browse.pickSource(Source.LOCAL)
         lyrics()
         spotify = SpotifyPc(io, account)
-        player = PcPlay(store, files, spotify, folders, io, ::qualityOf, ahead = { id, l -> upNext.fromPlayer(id, l) }, failed = ::failed)
+        ytm = PcYtm({ spotify.web }, spotify::note)
+        player = PcPlay(store, files, spotify, folders, io, ::qualityOf, ahead = { id, l -> upNext.fromPlayer(id, l) }, failed = ::failed,
+            radio = { seed, page -> (if (page != null) ytmRadio.more(page) else ytmRadio.start(seed.ytm!!)).let { p -> p.songs.map(::ytmSong) to p.continuation } },
+            autoplay = { prefs.getBoolean("autoplay", true) })
         play = player
         upNext()
         sleep = SleepTimer(store, { play.toggle() }, player::level, main)
@@ -142,8 +158,43 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
     fun start() {
         out.goTo(place)
         folders.load()
-        thread(name = "siren-start", isDaemon = true) { spotify.start(File(dir, "web")) }
+        thread(name = "siren-start", isDaemon = true) {
+            spotify.start(File(dir, "web"))
+            // (as the phone: what the first song would otherwise wait for, and the account's name when it is not known)
+            if (YtmAuth.signedIn) {
+                runCatching { YtmStream.warm() }
+                if (YtmAuth.account.value?.name?.isEmpty() == true) runCatching { Ytm.library.account() }
+            }
+        }
     }
+
+    // ---- YouTube Music
+
+    fun ytmSong(y: YtmItem): LocalSong {
+        YtmStream.noteType(y.id, y.videoType)
+        return LocalSong.ofYtm(y.id, y.title, y.artist, y.album, y.durationMs, y.thumb, y.albumId, y.artistId)
+    }
+
+    /** Opens Google's sign-in for YouTube Music. */
+    fun ytmSignIn() {
+        if (spotify.step == SpotifyPc.Step.NO_ENGINE) { say(getString(R.string.pc_no_webview)); return }
+        ytm.signIn(getString(R.string.pc_ytm_sign_in_title)) { what ->
+            when {
+                what == null -> {}
+                what.isNotEmpty() -> say(getString(R.string.pc_ytm_sign_in_failed, what))
+                else -> io.execute {
+                    main.post { browse.pickSource(Source.YTM); browse.refresh++ }
+                    runCatching { Ytm.library.account() }
+                    runCatching { YtmStream.warm() }
+                }
+            }
+        }
+    }
+
+    fun ytmSignOut() { YtmAuth.signOut(); YtmLibraryPages.forget() }
+
+    private fun soundOf(s: LocalSong): PcPlayer.Sound? =
+        s.ytm?.let { v -> YtmBytes(v).let { PcPlayer.Sound.Bytes(it, it::close) } } ?: folders.file(s.trackId.value)?.let { PcPlayer.Sound.Path(it.file) }
 
     private fun quiet(name: String) = { r: Runnable -> Thread(r, name).apply { isDaemon = true } }
     private fun one(name: String): ExecutorService = Executors.newSingleThreadExecutor(quiet(name))
@@ -182,7 +233,8 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
         val http = LyricsHttp.URL
         val ttmlMisses = Misses(File(cacheDir, "lyrics_ttml_miss.json"), AppleTtml.MISS_TTL_MS)
         val isrcFind = IsrcFind(http, File(filesDir, IsrcFind.FILE))
-        val pick = SyncPick.default(http, Executors.newFixedThreadPool(SyncPick.THREADS, quiet("siren-sync")), ::isrcOf, ttmlMisses, isrcFind)
+        val pick = SyncPick.default(http, Executors.newFixedThreadPool(SyncPick.THREADS, quiet("siren-sync")), ::isrcOf, ttmlMisses, isrcFind,
+            ytmLyrics = { v -> YtmLyrics.read(Ytm.catalog, v) })
         val fill = Fill.default(http, File(cacheDir, "lyrics_miss.json"))
         LyricsTitle.file = File(filesDir, LyricsTitle.FILE)
         lyrics = LyricsStore(File(cacheDir, "lyrics"), one("siren-lyrics"), { q, key ->
@@ -261,8 +313,8 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
         }
     }
 
-    private fun qualityOf(file: String): Quality? =
-        runCatching { songQuality(file) }.getOrNull()?.let { Quality(it.codec, it.kbps.toInt(), it.bits.toInt(), it.hz.toInt() / 1000f) }
+    private fun qualityOf(s: LocalSong): Quality? = s.ytm?.let { v -> runCatching { YtmStream.resolve(v)?.quality() }.getOrNull() }
+        ?: folders.file(s.trackId.value)?.let { runCatching { songQuality(it.file) }.getOrNull() }?.let { Quality(it.codec, it.kbps.toInt(), it.bits.toInt(), it.hz.toInt() / 1000f) }
 
     // ---- what the shared screens ask of it
 
@@ -324,6 +376,8 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
         val text = when (where) {
             "output" -> getString(R.string.pc_no_output)
             "file" -> getString(R.string.pc_file_failed)
+            "stream" -> getString(R.string.playback_failed)
+            "held" -> getString(R.string.stream_held)
             "offline" -> getString(R.string.pc_offline)
             "account_error" -> getString(R.string.why_premium)
             "token", "authentication_error" -> getString(R.string.why_signed_out)
@@ -332,7 +386,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
             else -> getString(R.string.pc_spotify_failed)
         }
         // (an account that never signed in here has nothing to be told of its player)
-        if (auth.loggedIn || where == "output" || where == "file" || where == "sign-in") say(text)
+        if (auth.loggedIn || where in setOf("output", "file", "stream", "held", "sign-in")) say(text)
     }
 
     /** [why]: what Spotify answered to a play, "<code> <reason>". */
@@ -384,6 +438,8 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
         "sound: " + out.report(), "player: ${player.owner}, ${if (files.now.error == null) "ok" else "stopped by an error"}",
         "folders: ${folders.scan.value.folders.size}, songs ${folders.state.value.songs.size}, unread ${folders.scan.value.unread ?: 0}",
         "spotify: ${spotify.step}, ${if (auth.loggedIn) "signed in" else "signed out"}, WebView2 ${spotify.engine}, Widevine ${spotify.widevine}",
+        "youtube music: ${if (YtmAuth.signedIn) "signed in" else "signed out"}, ${YtmItx.lastLine ?: "no song asked"}, tokens ${YtmItx.guardLine()}" +
+            listOfNotNull(YtmStream.lastMiss, YtmStream.lastBreak).joinToString("") { ", $it" },
         "label: ${label ?: "not tried"}", "touch: $touch", "media keys: ${keys.said}",
         "errors: " + spotify.errors.takeLast(8).joinToString(" | ").ifEmpty { "none" },
     ).joinToString("\n")

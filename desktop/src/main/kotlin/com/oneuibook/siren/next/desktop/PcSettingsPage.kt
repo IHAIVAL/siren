@@ -55,6 +55,7 @@ import com.oneuibook.siren.next.core.ffi.coreVersion
 import com.oneuibook.siren.next.settings.AppPrefs
 import com.oneuibook.siren.next.settings.OneUiSwitch
 import com.oneuibook.siren.next.spotify.SpotifyAuth
+import com.oneuibook.siren.next.ytm.YtmAuth
 import java.awt.Toolkit
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.StringSelection
@@ -80,7 +81,7 @@ fun PcSettingsPage(app: PcApp, page: String, padding: PaddingValues, root: Boole
                     "net" -> Folders(app)
                     "account" -> Account(app)
                     "guide" -> Guide(app)
-                    "ytm_account" -> Caption(stringResource(R.string.pc_not_yet))
+                    "ytm_account" -> YtmAccount(app)
                     "appearance" -> Appearance(app)
                     "lyrics" -> Lyrics(app)
                     "about" -> About(app)
@@ -105,6 +106,9 @@ private fun Main(app: PcApp) {
         GroupRow(stringResource(R.string.pc_folders), BIcon.STORAGE, songs(app, scan), { go("net") })
         GroupSeparator()
         GroupRow(stringResource(R.string.set_spotify_account), BIcon.SPOTIFY, profile?.name?.ifEmpty { null } ?: state(app), { go("account") })
+        GroupSeparator()
+        val ytm by YtmAuth.account.collectAsState()
+        GroupRow(stringResource(R.string.set_ytm_account), BIcon.NOTE, ytm?.let { it.name.ifEmpty { stringResource(R.string.connected) } } ?: stringResource(R.string.not_connected), { go("ytm_account") })
     }
     Group(null) {
         GroupRow(stringResource(R.string.set_appearance), BIcon.APPEARANCE, onClick = { go("appearance") })
@@ -193,6 +197,25 @@ private fun Account(app: PcApp) {
         GroupRow(stringResource(R.string.pc_label), BIcon.WAVE, if (said == "") stringResource(R.string.pc_label_reading) else said, { app.tryLabel() })
     }
     Caption(stringResource(R.string.pc_label_note))
+}
+
+/** The phone's page of the YouTube Music account. */
+@Composable
+private fun YtmAccount(app: PcApp) {
+    val account by YtmAuth.account.collectAsState()
+    Group(stringResource(R.string.set_status)) {
+        val signed = account
+        if (signed != null) {
+            GroupRow(signed.name.ifEmpty { null } ?: stringResource(R.string.connected), BIcon.PROFILE)
+            GroupSeparator()
+            GroupRow(stringResource(R.string.logout), BIcon.LOGOUT, onClick = { app.ytmSignOut() })
+        } else {
+            GroupRow(stringResource(R.string.not_connected), BIcon.PROFILE)
+            GroupSeparator()
+            GroupRow(stringResource(R.string.ytm_signin), BIcon.LINK, onClick = { app.ytmSignIn() })
+        }
+    }
+    Caption(stringResource(R.string.ytm_account_note))
 }
 
 private val CLIENT_ID = Regex("(?<![0-9A-Fa-f])[0-9A-Fa-f]{32}(?![0-9A-Fa-f])")

@@ -3,7 +3,7 @@
 <resources>
     <string name="pc_this">이 PC</string>
     <string name="pc_default_output">Windows 기본 출력</string>
-    <string name="pc_output_note">내 음악 파일만 고른 곳에서 나와요. Spotify는 Windows 기본 출력에서 나와요.</string>
+    <string name="pc_output_note">내 음악 파일과 YouTube Music만 고른 곳에서 나와요. Spotify는 Windows 기본 출력에서 나와요.</string>
     <string name="pc_not_yet">PC판에는 아직 없는 기능이에요</string>
     <string name="pc_update_note">PC 테스트판 %1$s이에요. 새 버전은 아직 직접 받아야 해요.</string>
     <string name="pc_no_output">소리를 낼 장치가 없어요.</string>
@@ -39,4 +39,8 @@
     <!-- in place of the phone's -->
     <string name="local_empty">아직 곡이 없어요. 음악이 있는 폴더를 추가해 주세요.</string>
     <string name="net_add_folder">음악 폴더 추가</string>
+    <string name="pc_ytm_sign_in_title">YouTube Music 로그인</string>
+    <string name="pc_ytm_sign_in_failed">YouTube Music에 로그인하지 못했어요: %1$s</string>
+    <!-- the phone's text under the same name, said of a PC -->
+    <string name="ytm_account_note">Siren은 YouTube 로그인 쿠키만 이 PC에 내 Windows 계정으로 암호화해 보관해요. 곡은 Siren 자체 플레이어로 재생돼요. 로그아웃해도 Spotify 로그인은 그대로예요.</string>
 </resources>
