@@ -16,10 +16,16 @@ import com.oneuibook.siren.next.browse.NavTabs
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.core.ffi.writeTestWav
+import com.oneuibook.siren.next.layout.Classic
+import com.oneuibook.siren.next.layout.PlateauRows
+import com.oneuibook.siren.next.lyrics.Line
+import com.oneuibook.siren.next.lyrics.Lyrics
+import com.oneuibook.siren.next.lyrics.LyricsStore
 import com.oneuibook.siren.next.settings.PcSettings
 import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.HttpResponse
 import com.oneuibook.siren.next.spotify.SpotifyApi
+import com.oneuibook.siren.next.state.Panel
 import com.oneuibook.siren.next.state.Quality
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
@@ -41,6 +47,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.file.Files
 import java.util.Locale
+import java.util.concurrent.Executors
 import javax.imageio.ImageIO
 
 /** The whole window on a handheld's 1280×720 dp, with the user's own songs. Pictures in build/outputs/pc-shell. */
@@ -281,6 +288,113 @@ class PcShellTest {
             EventQueue.invokeAndWait { scene.close(); scene = window(w, h) }
             assertTrue(colours(shot("4_${w}x$h", 3f)) > 100)
         }
+    }
+
+    /** Lines of a song's own, a second and a half each. */
+    private fun sing() = EventQueue.invokeAndWait {
+        val lines = listOf("Every street is a river now", "And we are lanterns drifting down", "Say my name when the signal clears", "I'll be the first one at the door",
+            "Hold on, the morning is close", "Open your eyes and let it in", "The city hums, and so do we", "Nothing here is out of tune")
+        app.lyrics = LyricsStore(File(dir, "lyrics"), Executors.newSingleThreadExecutor(), { _, _ ->
+            Lyrics(lines.mapIndexed { i, t -> Line(i * 1500L, i * 1500L + 1400, t, trans = "모든 거리가 이제 강이 되고") }, true, "test")
+        })
+    }
+
+    private fun rowPart(p: PlateauRows.Part, w: Float = 1280f, h: Float = 720f): Pair<Float, Float> {
+        val b = PlayRow.box(w, h)
+        val r = PlateauRows.of(b.w, 0f, PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H))[p].box
+        return b.l + r.cx to b.t + r.cy
+    }
+    private fun press(p: PlateauRows.Part, w: Float = 1280f, h: Float = 720f) = rowPart(p, w, h).let { (x, y) -> tap(x, y) }
+
+    @Test fun `layout 3 plays along the foot, with the lyrics and the queue in a panel at the right`() {
+        songs()
+        sing()
+        EventQueue.invokeAndWait { app.layout.choose(3) }
+        shot("5_empty")
+        val l = app.library.songs.filter { it.album == "Harbour" }.sortedBy { it.trackNo }
+        EventQueue.invokeAndWait { app.play.playLocal(l, 0, l[0].albumKey, "Harbour") }
+        shot("5_home", 3f)
+        // (it plays, and the player stays shut under its row)
+        assertEquals(0f, motion.open.value)
+        press(PlateauRows.Part.NEXT)
+        shot("5_next", 0.5f)
+        assertEquals(l[1].trackId, app.store.value.track?.id)
+        press(PlateauRows.Part.WORDS)
+        shot("5_lyrics", 2.5f)
+        assertEquals(Panel.LYRICS, motion.panel())
+        press(PlateauRows.Part.QUEUE)
+        shot("5_queue")
+        assertEquals(Panel.QUEUE, motion.panel())
+        EventQueue.invokeAndWait { motion.show(Panel.INFO) }
+        shot("5_info")
+        // (back closes it before the pages go anywhere)
+        val tab = app.browse.tab
+        EventQueue.invokeAndWait { BackStack.back(); BackStack.back() }
+        shot("5_shut")
+        assertEquals(null to tab, motion.panel() to app.browse.tab)
+        // (the cover opens the player over the window, with what was open)
+        press(PlateauRows.Part.WORDS)
+        shot("5_lyrics_again")
+        press(PlateauRows.Part.COVER)
+        shot("5_opening", 0.12f)
+        shot("5_open", 2f)
+        assertEquals(1f, motion.open.value)
+        EventQueue.invokeAndWait { BackStack.back() }
+        shot("5_open_cover")
+        assertEquals(1f to 0f, motion.open.value to motion.lyrics.value)
+        EventQueue.invokeAndWait { BackStack.back() }
+        shot("5_closed")
+        assertEquals(0f, motion.open.value)
+        // (how loud: tapped in the middle of its line, and kept)
+        val v = rowPart(PlateauRows.Part.VOLUME)
+        tap(v.first, v.second)
+        assertEquals(0.5f, app.player.volume, 0.02f)
+        assertEquals(app.player.volume, app.prefs.getFloat("pc_volume", 1f))
+        shot("5_volume", 0.5f)
+    }
+
+    @Test fun `the song, the page and the open lyrics stay as the layout is chosen`() {
+        songs()
+        sing()
+        val l = app.library.songs.filter { it.album == "Harbour" }.sortedBy { it.trackNo }
+        EventQueue.invokeAndWait { app.layout.choose(2); app.play.playLocal(l, 0, l[0].albumKey, "Harbour"); app.browse.open(Route.Settings("appearance")) }
+        shot("6_two", 2f)
+        EventQueue.invokeAndWait { motion.toggleLyrics() }
+        shot("6_two_lyrics", 2f)
+        val page = app.browse.stack().toList()
+        EventQueue.invokeAndWait { app.layout.choose(3) }
+        shot("6_to_three", 0.04f)
+        shot("6_three")
+        assertEquals(0f to Panel.LYRICS, motion.open.value to motion.panel())
+        EventQueue.invokeAndWait { app.layout.choose(1) }
+        shot("6_one")
+        assertEquals(listOf(1f, 0f, 1f), listOf(motion.open.value, motion.expand.value, motion.lyrics.value))
+        assertEquals(page, app.browse.stack().toList())
+        assertEquals(l[0].trackId, app.store.value.track?.id)
+        // (the whole window stays the whole window)
+        EventQueue.invokeAndWait { motion.run(motion.expand, 1f) }
+        shot("6_one_full")
+        EventQueue.invokeAndWait { app.layout.choose(3) }
+        shot("6_three_full")
+        assertEquals(1f, motion.open.value)
+    }
+
+    @Test fun `layout 3 in other windows and in the dark`() {
+        songs()
+        sing()
+        val l = app.library.songs.filter { it.album == "Harbour" }.sortedBy { it.trackNo }
+        EventQueue.invokeAndWait { app.layout.choose(3); app.browse.app.setTheme("dark"); app.play.playLocal(l, 0, l[0].albumKey, "Harbour") }
+        shot("7_dark", 3f)
+        EventQueue.invokeAndWait { motion.toggleLyrics() }
+        shot("7_dark_lyrics", 2f)
+        for ((w, h) in listOf(1440 to 900, 960 to 700, 840 to 600, 700 to 720)) {
+            EventQueue.invokeAndWait { scene.close(); scene = window(w, h) }
+            assertTrue(colours(shot("7_${w}x$h", 3f)) > 100)
+        }
+        EventQueue.invokeAndWait { app.browse.app.setTheme("light"); scene.close(); scene = window(960, 700) }
+        shot("7_light", 1f)
+        EventQueue.invokeAndWait { motion.toggleLyrics() }
+        shot("7_light_lyrics", 2f)
     }
 
     @Test fun `the library gives way to the pages`() {

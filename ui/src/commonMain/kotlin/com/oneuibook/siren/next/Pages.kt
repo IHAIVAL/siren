@@ -39,6 +39,8 @@ internal fun Pages(
     lift: (Float) -> Unit, letGo: (Float) -> Unit, move: com.oneuibook.siren.next.browse.SplitMove?,
     /** Over the pages, given what its glass blurs: the PC's row with the places. The bottom bar is then there only while the music is not beside the pages. */
     top: (@Composable BoxScope.(dev.chrisbanes.haze.HazeState) -> Unit)? = null,
+    /** What the music's own row in [top] covers of the pages' foot, dp: there is no bottom bar then. */
+    rowRoom: Float? = null,
     openPlayer: () -> Unit,
 ) {
     val m = app.browse
@@ -68,17 +70,17 @@ internal fun Pages(
     BoxWithConstraints(mod) {
         // (beside the window's library, where it has one)
         val head = LocalPageHead.current
-        val w = (maxWidth - head.start).value
+        val w = (maxWidth - head.start - head.end).value
         @Suppress("NAME_SHADOWING") val folded = folded && !searching
         val h = maxHeight.value
         // on a split the player is beside the pages: no music bar there
-        val music = (s.track != null || m.opening != null) && (!kind.split || !playerOpen)
+        val music = rowRoom == null && (s.track != null || m.opening != null) && (!kind.split || !playerOpen)
         // the old Dock: the tablet row in a tablet-sized window (wide, ≥ 840dp: Classic.tabletDock)
         val tablet = com.oneuibook.siren.next.layout.Classic.tabletDock(win.w, win.h)
         val places by m.nav.places.collectAsState()
         val folds = folded && collapses && music && !tablet && win.w < Dock.ROW_MIN_W
         val bar = top == null || music
-        val barH = if (!bar) 0f else Dock.chrome(Dock.geometry(w, h, foot, tablet, places.size + 1, if (music) 1f else 0f, if (folds) 1f else 0f, win.w), h)
+        val barH = if (!bar) rowRoom ?: 0f else Dock.chrome(Dock.geometry(w, h, foot, tablet, places.size + 1, if (music) 1f else 0f, if (folds) 1f else 0f, win.w), h)
         // (the bar and the pages' foot under it go by the one fold)
         val barFold = rememberBarFold(folds)
         val pillPlace = remember(h, foot, tablet, win.w, raise, dens) { Dock.pillPlace(h, foot, tablet, win.w, { barFold.value }) { raise() / dens.density } }
@@ -100,7 +102,7 @@ internal fun Pages(
             BrowseHost(m, actions, Modifier.fillMaxSize().hazeSource(backdrop).nestedScroll(fold),
                 padding = pagePad, cover = cover, sheets = false,
                 // (2.5.1 A-1: home's glow rests while the full player covers the pages; beside them, in the split, it goes on)
-                paused = { !kind.split && barCovered() })
+                paused = { (!kind.split || rowRoom != null) && barCovered() })
         }
         top?.invoke(this, backdrop)
         if (bar) BottomBar(app, m, w, h, barFold, foot, tablet, openPlayer, Modifier.pageStart(head).offset { androidx.compose.ui.unit.IntOffset(0, -raise()) }, showMusic = music, windowW = win.w,

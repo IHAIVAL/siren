@@ -72,10 +72,10 @@ import kotlinx.coroutines.withContext
 
 /**
  * The library at the window's left, glass over the pages' own background: what the user keeps, by kind; [width] under
- * 100 dp, its covers only. [now]: its width on the way there, what is in it is laid out once for [width].
+ * 100 dp, its covers only. [now]: its width on the way there, what is in it is laid out once for [width]. [foot]: what is under it.
  */
 @Composable
-internal fun LibraryColumn(app: PcApp, layout: PcLayout, width: Float, now: () -> Float, back: HazeState) {
+internal fun LibraryColumn(app: PcApp, layout: PcLayout, width: Float, now: () -> Float, back: HazeState, foot: () -> Float = { 0f }) {
     val m = app.browse
     val look = LocalLook.current
     val glow = rememberGlow(app)
@@ -86,7 +86,7 @@ internal fun LibraryColumn(app: PcApp, layout: PcLayout, width: Float, now: () -
     var picked by remember { mutableStateOf("playlists") }
     val kind = picked.takeIf { it in kinds } ?: kinds.first()
     Box(Modifier.layout { mm, c ->
-        val p = mm.measure(Constraints.fixed(now().dp.roundToPx(), c.maxHeight))
+        val p = mm.measure(Constraints.fixed(now().dp.roundToPx(), (c.maxHeight - foot().dp.roundToPx()).coerceAtLeast(0)))
         layout(p.width, p.height) { p.place(0, 0) }
     }.padding(start = PcLayout.GAP.dp, top = PcLayout.GAP.dp, bottom = PcLayout.GAP.dp, end = 4.dp).testTag(TAG_LIBRARY)
         .frosted(back, SHAPE, look.dark, wash = glow)) {

@@ -50,23 +50,37 @@ private fun DrawScope.window(kind: Int, ground: Color, ink: Color, accent: Color
     val thing = ink.copy(alpha = 0.26f)
     val g = PcLayout.GAP
     drawRect(ground)
-    // the player, the last third: its cover, name, line and buttons
-    val pages = WINDOW.width * 2f / 3f
+    // the player: the last third with its cover, name, line and buttons, or a row along the foot with the panel over it
+    val row = kind == 3
+    val pages = if (row) WINDOW.width - PcLayout.panel(WINDOW.width) else WINDOW.width * 2f / 3f
     val side = WINDOW.width - pages
-    drawRect(accent.copy(alpha = 0.30f), Offset(pages * k, 0f), Size(side * k, size.height))
-    box(pages + side * 0.13f, 60f, side * 0.74f, side * 0.74f, 26f, accent.copy(alpha = 0.75f))
-    box(pages + 30f, 470f, side * 0.5f, 34f, 17f, thing)
-    box(pages + 30f, 550f, side - 60f, 12f, 6f, thing)
-    for (i in 0..2) dot(pages + side * (0.25f + i * 0.25f), 640f, if (i == 1) 34f else 24f, thing)
-    val left = if (kind == 2) PcLayout.LIBRARY else 0f
-    val top = if (kind == 2) PcLayout.HEAD else 0f
+    val foot = if (row) WINDOW.height - PlayRow.ROOM else WINDOW.height - g
+    if (row) {
+        box(pages + 4f, g, side - g - 4f, foot - g, 26f, accent.copy(alpha = 0.30f))
+        for (i in 0..5) box(pages + 34f, 90f + i * 80f, (side - 90f) * (if (i % 2 == 0) 1f else 0.7f), 26f, 13f, if (i == 2) accent else thing)
+        val b = PlayRow.box(WINDOW.width, WINDOW.height)
+        box(b.l, b.t, b.w, b.h, 26f, glass)
+        box(b.l + 12f, b.t + 12f, 56f, 56f, 12f, accent.copy(alpha = 0.75f))
+        box(b.l + 82f, b.t + 31f, 150f, 18f, 9f, thing)
+        for (i in 0..2) dot(b.cx + (i - 1) * 70f, b.t + 28f, if (i == 1) 18f else 13f, thing)
+        box(b.cx - 200f, b.t + 58f, 400f, 8f, 4f, thing)
+        for (i in 0..2) dot(b.r - 40f - i * 50f, b.cy, 14f, thing)
+    } else {
+        drawRect(accent.copy(alpha = 0.30f), Offset(pages * k, 0f), Size(side * k, size.height))
+        box(pages + side * 0.13f, 60f, side * 0.74f, side * 0.74f, 26f, accent.copy(alpha = 0.75f))
+        box(pages + 30f, 470f, side * 0.5f, 34f, 17f, thing)
+        box(pages + 30f, 550f, side - 60f, 12f, 6f, thing)
+        for (i in 0..2) dot(pages + side * (0.25f + i * 0.25f), 640f, if (i == 1) 34f else 24f, thing)
+    }
+    val left = if (kind >= 2) PcLayout.LIBRARY else 0f
+    val top = if (kind >= 2) PcLayout.HEAD else 0f
     // what is on the page
-    val row = pages - left - 60f
-    for (r in 0..1) for (c in 0..1) box(left + 30f + c * (row / 2f + 10f), top + 70f + r * 90f, row / 2f - 10f, 74f, 18f, thing)
-    for (c in 0..2) box(left + 30f + c * (row / 3f + 8f), top + 290f, row / 3f - 16f, row / 3f - 16f, 22f, thing)
-    if (kind == 2) {
-        box(g, g, left - g - 4f, WINDOW.height - g * 2f, 26f, glass)
-        for (i in 0..7) {
+    val wide = pages - left - 60f
+    for (r in 0..1) for (c in 0..1) box(left + 30f + c * (wide / 2f + 10f), top + 70f + r * 90f, wide / 2f - 10f, 74f, 18f, thing)
+    for (c in 0..2) box(left + 30f + c * (wide / 3f + 8f), top + 290f, wide / 3f - 16f, wide / 3f - 16f, 22f, thing)
+    if (kind >= 2) {
+        box(g, g, left - g - 4f, foot - g, 26f, glass)
+        for (i in 0..(if (row) 6 else 7)) {
             box(g + 14f, 110f + i * 70f, 50f, 50f, 12f, if (i == 0) accent else thing)
             box(g + 78f, 126f + i * 70f, 130f, 18f, 9f, thing)
         }

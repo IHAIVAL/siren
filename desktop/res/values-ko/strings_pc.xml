@@ -33,7 +33,9 @@
     <string name="pc_layout">창 배치</string>
     <string name="pc_layout_1">아래 탭 줄</string>
     <string name="pc_layout_2">위쪽 줄 + 왼쪽 보관함</string>
-    <string name="pc_layout_note">창이 좁으면 둘 다 휴대폰 화면처럼 보여요.</string>
+    <string name="pc_layout_3">아래 재생 줄 + 오른쪽 가사</string>
+    <string name="pc_layout_note">창이 좁으면 셋 다 휴대폰 화면처럼 보여요.</string>
+    <string name="pc_song_info">곡 정보</string>
     <string name="pc_library_narrow">커버만 보기</string>
     <string name="pc_library_widen">이름도 보기</string>
     <!-- in place of the phone's -->

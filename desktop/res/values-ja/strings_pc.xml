@@ -33,7 +33,9 @@
     <string name="pc_layout">ウィンドウの配置</string>
     <string name="pc_layout_1">下のタブ</string>
     <string name="pc_layout_2">上のバー＋左のライブラリ</string>
-    <string name="pc_layout_note">ウィンドウが狭いときは、どちらもスマホの画面になります。</string>
+    <string name="pc_layout_3">下の再生バー＋右の歌詞</string>
+    <string name="pc_layout_note">ウィンドウが狭いときは、どれもスマホの画面になります。</string>
+    <string name="pc_song_info">曲情報</string>
     <string name="pc_library_narrow">カバーだけ表示</string>
     <string name="pc_library_widen">名前も表示</string>
     <!-- in place of the phone's -->

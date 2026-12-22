@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +52,7 @@ import com.oneuibook.siren.next.look.GlassBack
 import com.oneuibook.siren.next.look.LocalGlassBack
 import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.playback.SleepTimer
+import com.oneuibook.siren.next.state.Panel
 import com.oneuibook.siren.next.state.Quality
 import com.oneuibook.siren.next.state.RepeatMode
 import com.oneuibook.siren.next.state.Source
@@ -102,7 +104,7 @@ fun PcShell(app: PcApp, screen: Pair<Float, Float>? = null, given: PlayerMotion?
     }
     val pm = remember { PcMenus(app, menus, openQueue = { motion.openQueue() }, leave = leave) }
     val actions = remember { PcActions(app, { pm.sleepMenu() }) { motion.run(motion.open, 1f) } }
-    val plateau = remember { PcPlateau(app, pm, leave) }
+    val plateau = remember { PcPlateau(app, motion, pm, leave) }
 
     val theme by m.app.theme.collectAsState()
     val accentKey by m.app.accentKey.collectAsState()
@@ -133,13 +135,23 @@ fun PcShell(app: PcApp, screen: Pair<Float, Float>? = null, given: PlayerMotion?
             val win = WindowSpec(maxWidth.value, maxHeight.value, displayLong = maxOf(display.first, display.second, maxWidth.value),
                 displayShort = minOf(display.first, display.second), density = density, statusBar = false)
             val kind = WindowKind.of(win)
-            split.value = kind.split
+            // (layout 3 has the player along the foot and opens it over the pages. The player goes to its place there and back
+            // before the window is laid out the other way, so no frame shows it where it does not belong)
+            val row = app.layout.kind == 3 && win.w >= PcLayout.WIDE
+            var alone by remember { mutableStateOf(row) }
+            LaunchedEffect(row) {
+                if (row) { if (kind.split && motion.expand.targetValue < 0.5f) motion.open.snapTo(0f); motion.expand.snapTo(1f) }
+                else if (alone) { motion.expand.snapTo(motion.open.targetValue); if (kind.split && app.store.value.track != null) motion.open.snapTo(1f) }
+                alone = row
+            }
+            val splits = kind.split && !alone
+            split.value = splits
             // (a wide window shows the player beside the pages once something plays)
             val hasTrack = s.track != null
-            LaunchedEffect(kind.split, hasTrack) { if (kind.split && hasTrack && motion.open.targetValue < 1f) motion.run(motion.open, 1f) }
+            LaunchedEffect(splits, row, hasTrack) { if (splits && !row && hasTrack && motion.open.targetValue < 1f) motion.run(motion.open, 1f) }
             val host = remember { object : PlayerHost { override fun output() = pm.output() } }
             // (the music bar's drag up opens the player with the finger)
-            val span = if (kind.split) Dock.spot(win).bar.t.coerceAtLeast(120f) else OPEN_DRAG_DP
+            val span = if (splits) Dock.spot(win).bar.t.coerceAtLeast(120f) else OPEN_DRAG_DP
             val lift = remember(span) { { dy: Float -> motion.drag(motion.open, -dy / span); Unit } }
             val letGo = remember(span) { { vy: Float ->
                 val k = motion.open.value
@@ -150,21 +162,30 @@ fun PcShell(app: PcApp, screen: Pair<Float, Float>? = null, given: PlayerMotion?
                 val beside by remember(motion) { derivedStateOf { motion.open.value >= 1f } }
                 val barFolded = remember { mutableStateOf(false) }
                 // (a narrow window is a phone's in every layout)
-                val places = app.layout.kind == 2 && win.w >= PcLayout.WIDE
-                PlayerScreen(app, win, motion, host, plateau, barFolded = { barFolded.value && m.nav.collapses.value }) { mod, besideW ->
+                val places = app.layout.kind >= 2 && win.w >= PcLayout.WIDE
+                PlayerScreen(app, win, motion, host, plateau, barFolded = { barFolded.value && m.nav.collapses.value }, row = if (alone) remember(win.w, win.h) { PlayRow.spot(win.w, win.h) } else null) { mod, besideW ->
                     val over = { motion.open.value >= Layout.GROW_OPAQUE }
                     val covered = remember(besideW, motion) { if (besideW > 0f) ({ motion.expand.value >= 1f }) else over }
                     BoxWithConstraints(mod) {
                         val pane = maxWidth.value
-                        val library = if (places) PcLayout.library(win.w, if (besideW > 0f && hasTrack) besideW else pane, app.layout.narrow) else 0f
+                        val panelW = PcLayout.panel(win.w)
+                        val panel = if (alone && hasTrack && motion.panel() != null) panelW else 0f
+                        val panelNow = animateFloatAsState(panel, tween(250), label = "panel")
+                        val foot = if (alone && hasTrack) PlayRow.ROOM else 0f
+                        val rowNow = animateFloatAsState(if (alone && hasTrack) 1f else 0f, tween(250), label = "row")
+                        val library = if (places) PcLayout.library(win.w, if (besideW > 0f && hasTrack) besideW else pane - panel, app.layout.narrow) else 0f
                         val column = animateFloatAsState(library, tween(250), label = "library")
-                        val head = remember(places, library) { if (places) PageHead(PcLayout.HEAD.dp, avatar = false, start = library.dp) { column.value.dp } else PageHead() }
+                        val head = remember(places, library, panel) { if (places) PageHead(PcLayout.HEAD.dp, avatar = false, start = library.dp, end = panel.dp, endNow = { panelNow.value.dp }) { column.value.dp } else PageHead() }
                         val move = remember(besideW, motion, places) { if (besideW > 0f && !places) SplitMove({ motion.open.value }, besideW) else null }
                         // (the pages lie under the library and the row, whose glass shows their background)
                         CompositionLocalProvider(LocalPagesCovered provides covered, LocalPageHead provides head) {
-                            Pages(app, Modifier.fillMaxSize(), win, kind, actions, beside, barFolded, over, lift, letGo, move, top = if (!places) null else ({ pages ->
-                                LibraryColumn(app, app.layout, library, { column.value }, pages)
-                                PlacesRow(app, app.layout, pane - library, pages, Modifier.align(Alignment.TopCenter).pageStart(head))
+                            Pages(app, Modifier.fillMaxSize(), win, kind, actions, beside, barFolded, over, lift, letGo, move, rowRoom = foot.takeIf { alone }, top = if (!places) null else ({ pages ->
+                                LibraryColumn(app, app.layout, library, { column.value }, pages) { rowNow.value * (PlayRow.ROOM - PcLayout.GAP) }
+                                PlacesRow(app, app.layout, pane - library - panel, pages, Modifier.align(Alignment.TopCenter).pageStart(head))
+                                if (alone) {
+                                    SidePanel(app, motion, plateau, panelW, { panelNow.value }, foot, leave)
+                                    if (rowNow.value > 0f) with(PlayRow) { Row(app, motion, win.w, win.h, pages, { rowNow.value }, plateau, lift, letGo) { motion.run(motion.open, 1f) } }
+                                }
                             })) { motion.run(motion.open, 1f) }
                         }
                     }
@@ -182,7 +203,7 @@ fun PcShell(app: PcApp, screen: Pair<Float, Float>? = null, given: PlayerMotion?
 }
 
 /** The plateau's buttons. */
-private class PcPlateau(private val app: PcApp, private val menus: PcMenus, private val leave: () -> Unit) : PlateauActions {
+private class PcPlateau(private val app: PcApp, private val motion: PlayerMotion, private val menus: PcMenus, private val leave: () -> Unit) : PlateauActions {
     override fun toggle() = app.play.toggle()
     override fun next() = app.play.next()
     override fun previous() = app.play.previous()
@@ -196,6 +217,13 @@ private class PcPlateau(private val app: PcApp, private val menus: PcMenus, priv
     override fun more() = menus.more()
     override fun output() = menus.output()
     override fun quality() = menus.sound()
+    override fun queue() = motion.show(Panel.QUEUE)
+    override fun lyrics() = motion.show(Panel.LYRICS)
+    override fun volume(): Float = app.player.volume
+    override fun setVolume(v: Float, done: Boolean) {
+        app.player.volume = v
+        if (done) app.prefs.edit().putFloat("pc_volume", app.player.volume).apply()
+    }
 
     /** The artist's page; the player makes room for it. */
     override fun artist() {

@@ -140,6 +140,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
             radio = { seed, page -> (if (page != null) ytmRadio.more(page) else ytmRadio.start(seed.ytm!!)).let { p -> p.songs.map(::ytmSong) to p.continuation } },
             autoplay = { prefs.getBoolean("autoplay", true) })
         play = player
+        player.volume = prefs.getFloat("pc_volume", 1f)
         upNext()
         sleep = SleepTimer(store, { play.toggle() }, player::level, main)
         sleep.onHoldNext = { files.heldChanged() }
