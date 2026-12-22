@@ -371,7 +371,7 @@ fun BottomBar(
 
 /** The search field in the pill. The typed text is read here alone: a letter composes the field, not the bar (search speed plan R10). */
 @Composable
-private fun SearchField(s: com.oneuibook.siren.next.browse.SearchState, dark: Boolean, accent: Color, sent: () -> Unit, modifier: Modifier) {
+internal fun SearchField(s: com.oneuibook.siren.next.browse.SearchState, dark: Boolean, accent: Color, sent: () -> Unit, modifier: Modifier) {
     val hint = androidx.compose.ui.res.stringResource(R.string.search_hint)
     val style = TextStyle(color = ink(dark), fontSize = 16.sp)
     androidx.compose.foundation.text.BasicTextField(s.text, { s.type(it) }, modifier,

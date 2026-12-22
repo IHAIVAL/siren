@@ -107,21 +107,16 @@ object Listings {
     fun isTracks(kind: String) = kind == "liked" || kind == "recent" || kind == "episodes" || kind.startsWith("top:")
 }
 
-/** A library list or chart: play / shuffle for songs, rows of songs or entities, the next page when near the end. */
-@Composable
-fun ListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: PaddingValues, root: Boolean = false) {
-    // (YouTube Music's library lists, docs/YTM_MODE.md K3)
-    if (YtmLibraryPages.isYtmKind(r.kind)) { YtmListingPage(m, a, r, padding, root); return }
-    val ctx = LocalContext.current
-    val liked by m.checks.collectAsState()
-    val title = r.title.ifEmpty { if (r.kind == "liked") ctx.getString(R.string.lib_liked) else "" }
-    val all = remember(r) { mutableStateListOf<BrowseItem>() }
-    var next by remember(r) { mutableStateOf<String?>(Listings.path(r.kind)) }
+/** One of [Listings] as far as it was read. */
+class Listing(private val m: BrowseModel, private val kind: String) {
+    val all = mutableStateListOf<BrowseItem>()
+    private var next by mutableStateOf<String?>(Listings.path(kind))
     // (0.0.12 feedback D+: why it failed, asked again when Spotify's wait ends, or by the button)
-    var failed by remember(r) { mutableStateOf<Loaded.Failed?>(null) }
-    var loading by remember(r) { mutableStateOf(false) }
-    val state = rememberLazyListState()
-    val tracks = Listings.isTracks(r.kind)
+    var failed by mutableStateOf<Loaded.Failed?>(null)
+    var loading by mutableStateOf(false)
+        private set
+    var attempt by mutableStateOf(0)
+
     suspend fun more() {
         val p = next ?: return
         if (loading || failed != null) return
@@ -133,20 +128,40 @@ fun ListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: Pad
             next = src.optString("next").takeIf { it.isNotEmpty() && it != "null" }?.removePrefix("https://api.spotify.com/v1")
             val l = Items.of(src.optJSONArray("items"))
             all += l
-            if (r.kind == "liked") m.liked.learn(l.map { it.id }) else if (tracks) m.liked.check(l.map { it.id })
+            if (kind == "liked") m.liked.learn(l.map { it.id }) else if (Listings.isTracks(kind)) m.liked.check(l.map { it.id })
         }.onFailure { failed = failedOf(it, m.spotify) }
     }
-    var attempt by remember(r) { mutableStateOf(0) }
-    LaunchedEffect(r, attempt) { failed = null; more() }
+}
+
+/** The list [kind], a page read now and the next ones as [state] nears its end; read anew for another [key]. */
+@Composable
+fun rememberListing(m: BrowseModel, kind: String, state: androidx.compose.foundation.lazy.LazyListState, key: Any = kind): Listing {
+    val l = remember(key) { Listing(m, kind) }
+    LaunchedEffect(l, l.attempt) { l.failed = null; l.more() }
     // (Spotify asked to wait: the page asks again by itself once the wait is over, for as long as it is open)
-    LaunchedEffect(failed) {
-        val f = failed ?: return@LaunchedEffect
+    LaunchedEffect(l, l.failed) {
+        val f = l.failed ?: return@LaunchedEffect
         if (!f.waiting) return@LaunchedEffect
         kotlinx.coroutines.delay(maxOf(f.waitMs, 5_000L) + 500)
-        attempt++
+        l.attempt++
     }
-    val nearEnd by remember { computedStateOf { (state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= state.layoutInfo.totalItemsCount - 8 } }
-    LaunchedEffect(nearEnd, all.size) { if (nearEnd && all.isNotEmpty()) more() }
+    val nearEnd by remember(state) { computedStateOf { (state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= state.layoutInfo.totalItemsCount - 8 } }
+    LaunchedEffect(l, nearEnd, l.all.size) { if (nearEnd && l.all.isNotEmpty()) l.more() }
+    return l
+}
+
+/** A library list or chart: play / shuffle for songs, rows of songs or entities, the next page when near the end. */
+@Composable
+fun ListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: PaddingValues, root: Boolean = false) {
+    // (YouTube Music's library lists, docs/YTM_MODE.md K3)
+    if (YtmLibraryPages.isYtmKind(r.kind)) { YtmListingPage(m, a, r, padding, root); return }
+    val ctx = LocalContext.current
+    val liked by m.checks.collectAsState()
+    val title = r.title.ifEmpty { if (r.kind == "liked") ctx.getString(R.string.lib_liked) else "" }
+    val state = rememberLazyListState()
+    val tracks = Listings.isTracks(r.kind)
+    val list = rememberListing(m, r.kind, state, r)
+    val all = list.all
     // (a bottom-bar place: the tab's first page, big title and the account button, no back)
     PageFrame(title, padding, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null, state = state) {
         if (tracks) item(key = "buttons") {
@@ -162,10 +177,10 @@ fun ListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: Pad
             if (tracks) TrackRow(it, it.id in liked, { m.playList(a, r.kind, all, i) })
             else EntityRow(it) { m.openItem(it, a) }
         }
-        val f = failed
-        if (loading) item { if (tracks) Skeleton.TrackRows(if (all.isEmpty()) DETAIL_STANDINS else 3) else Skeleton.EntityRows(if (all.isEmpty()) DETAIL_STANDINS else 3, r.kind == "artists") }
+        val f = list.failed
+        if (list.loading) item { if (tracks) Skeleton.TrackRows(if (all.isEmpty()) DETAIL_STANDINS else 3) else Skeleton.EntityRows(if (all.isEmpty()) DETAIL_STANDINS else 3, r.kind == "artists") }
         else if (f != null && r.kind == "episodes" && (f.code == 401 || f.code == 403) && all.isEmpty()) item { Caption(stringResource(R.string.lib_episodes_scope)) }
-        else if (f != null) item { LoadFailed(f) { attempt++ } }
+        else if (f != null) item { LoadFailed(f) { list.attempt++ } }
         else if (all.isEmpty()) item { Caption(stringResource(R.string.empty)) }
     }
 }
