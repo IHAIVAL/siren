@@ -38,18 +38,18 @@ object CiNet {
         return -1
     }
 
-    /** [pin]: the lab certificate's fingerprint. */
-    fun start(app: SirenApp, pin: String) {
+    /** [pin]: the lab certificate's fingerprint; [only]: the servers to check (names starting with one of these, a comma between; empty: all). */
+    fun start(app: SirenApp, pin: String, only: String) {
         if (!Ci.on) return
         thread(name = "netlab") {
-            try { run(app, pin) } catch (e: Throwable) { failed++; say("FAIL stopped: " + Log.getStackTraceString(e).replace('\n', '|')) }
+            try { run(app, pin, only) } catch (e: Throwable) { failed++; say("FAIL stopped: " + Log.getStackTraceString(e).replace('\n', '|')) }
             say("done failed=$failed")
         }
     }
 
     private val FOLDERS = listOf("아이유", "ヨルシカ", "옛날 노래", "Long")
 
-    private fun run(app: SirenApp, pin: String) {
+    private fun run(app: SirenApp, pin: String, only: String) {
         fun server(id: String, kind: String, port: Int, share: String = "", plain: Boolean = false, folders: List<String> = FOLDERS, host: String = HOST) =
             NetServer(id, kind, "lab", host, port, share, folders, "siren", plain = plain, pin = if (kind == NetServer.SMB || plain) "" else pin)
         val all = listOf(
@@ -68,10 +68,11 @@ object CiNet {
         )
         app.getSharedPreferences("siren", 0).edit().putInt(NetCache.PREF, 0).commit()
         app.library.load {}
-        for ((name, s) in all) runCatching { one(app, name, s) }.onFailure { check(false, "$name: " + Log.getStackTraceString(it).replace('\n', '|')) }
-        for ((name, s) in listOf(all[0], all[2], all[6])) big(app, name, s.copy(id = "0000001" + s.id.last(), folders = listOf("Flat")))
-        lost(app, "samba", server("00000021", NetServer.SMB, 4445, "music", host = "127.0.0.1"), 4445)
-        lost(app, "apache", server("00000022", NetServer.DAV, 8443, "dav", host = "127.0.0.1"), 8443)
+        fun asked(name: String) = only.isEmpty() || only.split(',').any { name.startsWith(it) }
+        for ((name, s) in all.filter { asked(it.first) }) runCatching { one(app, name, s) }.onFailure { check(false, "$name: " + Log.getStackTraceString(it).replace('\n', '|')) }
+        if (only.isEmpty()) for ((name, s) in listOf(all[0], all[2], all[6])) big(app, name, s.copy(id = "0000001" + s.id.last(), folders = listOf("Flat")))
+        if (asked("samba")) lost(app, "samba", server("00000021", NetServer.SMB, 4445, "music", host = "127.0.0.1"), 4445)
+        if (asked("apache")) lost(app, "apache", server("00000022", NetServer.DAV, 8443, "dav", host = "127.0.0.1"), 8443)
     }
 
     private fun add(app: SirenApp, s: NetServer): Long {
@@ -93,6 +94,8 @@ object CiNet {
         val want = listOf("가을 아침" to 40, "비밀의 화원" to 30, "만남" to 15, "Long" to 420) +
             if ("ヨルシカ" in s.folders) listOf("藍二乗" to 30, "八月、某、月明かり" to 20, "詩書きとコーヒー" to 20) else emptyList()
         val bad = want.filter { (t, sec) -> l.none { it.title == t && Math.abs(it.durationMs - sec * 1000) < 1500 } }
+        if (st?.error != null) runCatching { com.oneuibook.siren.next.net.NetMusic.openFs(s, PW).let { fs -> try { fs.list("아이유") } finally { fs.close() } } }
+            .onFailure { say("INFO $name listing: " + Log.getStackTraceString(it).replace('\n', '|').take(3000)) }
         check(st?.error == null && l.size == want.size && bad.isEmpty(), "$name scan with tags: ${l.size} songs in $took ms, error ${st?.error}" +
             if (bad.isEmpty()) "" else ", not right: $bad of " + l.map { it.title + "/" + it.artist + "/" + it.durationMs })
         check(l.any { it.artist == "노사연" }, "$name old Korean tag: " + l.firstOrNull { it.title == "만남" }?.artist)
@@ -190,8 +193,11 @@ object CiNet {
         val held = waitFor(60_000) { !app.store.value.playback.playing }
         check(held >= 0 && title() == "Long" && pos() in 15_000..30_000, "$name server gone in the middle of a song: held after $held ms at ${pos()} ms of ${title()}")
         ui { app.play.toggle() }
-        val next = waitFor(60_000) { title() == "비밀의 화원" && app.store.value.playback.playing }
-        check(next >= 0, "$name ▶ while it is gone: the kept song plays after $next ms")
+        Thread.sleep(8_000)
+        check(title() == "Long" && !app.store.value.playback.playing, "$name ▶ while it is gone: held again at ${pos()} ms of ${title()}")
+        ui { app.play.next() }
+        val next = waitFor(30_000) { title() == "비밀의 화원" && app.store.value.playback.playing }
+        check(next >= 0, "$name the next song, kept on the phone, plays after $next ms")
         check(s.id in app.net.reach.down.value && !app.net.playable(long.net!!) && app.net.playable(kept.net!!), "$name its songs are dimmed, the kept one is not")
         val n = songs(app, s).size
         app.net.scan(s.id)

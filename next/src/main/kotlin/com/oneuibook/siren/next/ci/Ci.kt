@@ -50,7 +50,7 @@ object Ci {
                 // (as the old app's CiHooks.seed: the album from its first song)
                 "seed" -> app.spotify.playContext(CiSpotify.ALBUM_URI, CiSpotify.trackUri(0), CiSpotify.uris(), 0)
                 "pause" -> if (app.store.value.playback.playing) app.spotify.toggle()
-                "netlab" -> CiNet.start(app, i.getStringExtra("pin").orEmpty())
+                "netlab" -> CiNet.start(app, i.getStringExtra("pin").orEmpty(), i.getStringExtra("only").orEmpty())
                 "close" -> reset(false)
                 "open" -> reset(true)
             }

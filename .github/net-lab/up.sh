@@ -198,6 +198,7 @@ PassivePorts 30300 30390
 UseIPv6 off
 UseReverseDNS off
 TLSEngine on
+TLSLog $LAB/log/proftpd.tls.log
 TLSRequired off
 TLSRSACertificateFile $C/cert.pem
 TLSRSACertificateKeyFile $C/key.pem
