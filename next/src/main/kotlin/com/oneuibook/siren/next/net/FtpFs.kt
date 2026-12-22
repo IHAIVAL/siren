@@ -79,7 +79,8 @@ class FtpFs(
             mlsd = feat.any { it.startsWith("MLST") || it.startsWith("MLSD") }
             utf8 = feat.any { it == "UTF8" }
             if (utf8) send("OPTS UTF8 ON")
-            if (send("TYPE I").code >= 400) throw IOException("no binary transfers")
+            val type = send("TYPE I")
+            if (type.code >= 400) throw IOException("no binary transfers: " + type.text.take(120))
             val pwd = send("PWD")
             home = if (pwd.code != 257) "" else pwd.text.substringAfter('"', "").substringBeforeLast('"').replace("\"\"", "\"").trimEnd('/')
         }

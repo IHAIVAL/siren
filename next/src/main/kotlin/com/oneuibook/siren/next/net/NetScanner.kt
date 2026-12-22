@@ -114,7 +114,12 @@ class NetScanner(
         val used = files.mapTo(HashSet()) { it.key }
         var n = 0
         var lost = 0
-        for (i in files.indices) {
+        // (the phone's reader failed on it, which may be the reader's own trouble, e.g. a phone just started: once more at the end)
+        val again = ArrayList<Int>()
+        var at = 0
+        while (at < files.size + again.size) {
+            val i = if (at < files.size) at else again[at - files.size]
+            at++
             val f = files[i]
             if (f.tagged) continue
             if (cancel()) break
@@ -125,6 +130,11 @@ class NetScanner(
                 continue
             } catch (_: Exception) { null }
             lost = 0
+            if (t == null && f.failed + 1 < READ_MAX) {
+                files[i] = f.copy(failed = f.failed + 1)
+                if (at <= files.size) again += i
+                continue
+            }
             var nf = f.withTags(t)
             // (renamed: same size, title, artist and length as one that is gone; only for a file new in this scan)
             if (t != null && t.title.isNotBlank()) {
@@ -154,6 +164,8 @@ class NetScanner(
     }
 
     companion object {
+        /** A file the phone's reader fails on this many times has no tags (its names stand); until then the next scan tries it again. */
+        const val READ_MAX = 3
         /** This many songs in a row that the connection broke on: the server is gone. */
         const val LOST_MAX = 3
     }

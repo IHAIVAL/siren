@@ -26,13 +26,15 @@ data class NetFile(
     val durationMs: Long = 0,
     /** The path of the words beside it ("01 - Song.lrc" for "01 - Song.flac"), "" none. */
     val lrc: String = "",
+    /** How many times the phone's reader failed on it so far ([NetScanner.READ_MAX]). */
+    val failed: Int = 0,
 ) {
     fun toJson(): JSONObject = JSONObject().put("k", key).put("p", path).put("s", size).put("m", modified).put("a", added)
         .put("tg", tagged).put("t", title).put("ar", artist).put("al", album).put("aa", albumArtist).put("tr", track)
         .put("dc", disc).put("d", durationMs)
-        .also { if (lrc.isNotEmpty()) it.put("l", lrc) }
+        .also { if (lrc.isNotEmpty()) it.put("l", lrc); if (failed > 0) it.put("x", failed) }
 
-    fun withTags(t: NetTags?): NetFile = if (t == null) copy(tagged = true) else copy(tagged = true, title = t.title.trim(),
+    fun withTags(t: NetTags?): NetFile = if (t == null) copy(tagged = true, failed = 0) else copy(tagged = true, failed = 0, title = t.title.trim(),
         artist = t.artist.trim(), album = t.album.trim(), albumArtist = t.albumArtist.trim(), track = t.track, disc = t.disc,
         durationMs = t.durationMs)
 
@@ -41,7 +43,7 @@ data class NetFile(
             val k = o.optString("k", ""); val p = o.optString("p", "")
             if (k.isEmpty() || p.isEmpty()) return null
             return NetFile(k, p, o.optLong("s"), o.optLong("m"), o.optLong("a"), o.optBoolean("tg"), o.optString("t", ""),
-                o.optString("ar", ""), o.optString("al", ""), o.optString("aa", ""), o.optInt("tr"), o.optInt("dc"), o.optLong("d"), o.optString("l", ""))
+                o.optString("ar", ""), o.optString("al", ""), o.optString("aa", ""), o.optInt("tr"), o.optInt("dc"), o.optLong("d"), o.optString("l", ""), o.optInt("x"))
         }
     }
 }

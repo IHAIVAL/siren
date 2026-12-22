@@ -183,4 +183,19 @@ class NetScannerTest {
         assertEquals(first.files.map { it.key }.toSet(), second.files.map { it.key }.toSet())
         assertTrue("${(System.nanoTime() - t) / 1_000_000} ms", System.nanoTime() - t < 5_000_000_000)
     }
+
+    /** Net-lab on an emulator just started: the phone's own reader failed on every song, and they kept their file names for good. */
+    @Test fun aReaderThatFailsIsAskedAgain() {
+        val fs = FakeFs().apply { for (i in 1..3) put("Music/$i.flac", ByteArray(100 + i)) }
+        var calls = 0
+        val s = NetScanner(fs, listOf("Music"), { e -> if (++calls <= 3 || e.name == "2.flac") null else tags(e) }) { now }
+        val a = s.tag(s.list(NetIndex()))
+        assertEquals("the end of the same scan reads the others", setOf("Music/1.flac", "Music/3.flac"), a.files.filter { it.tagged }.map { it.path }.toSet())
+        assertEquals(6, calls)
+        val b = s.tag(s.list(a))
+        assertTrue("a file it cannot read at all: given up at the third time", b.files.all { it.tagged })
+        assertEquals("", b.files.single { it.path == "Music/2.flac" }.title)
+        assertEquals(7, calls)
+        s.tag(s.list(b)); assertEquals(7, calls)
+    }
 }
