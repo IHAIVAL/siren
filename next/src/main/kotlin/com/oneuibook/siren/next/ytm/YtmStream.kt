@@ -497,6 +497,9 @@ object YtmStream {
     /** The remembered audio of [videoId], if any (the quality line reads it without asking again). */
     fun known(videoId: String): YtmAudio? = cache[videoId]
 
+    /** [videoId]'s address is remembered and good: [resolve] answers without asking. */
+    fun ready(videoId: String): Boolean = cache[videoId]?.let { it.expiresAtMs - EXPIRY_MARGIN_MS > clock() } == true
+
     /** What the self test reports for one video (plan Y0): a status, a line, and the steps. No address in any of them. */
     class Probe(val status: String, val summary: String, val detail: String)
 

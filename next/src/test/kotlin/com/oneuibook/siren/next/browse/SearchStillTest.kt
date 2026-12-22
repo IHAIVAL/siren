@@ -42,7 +42,15 @@ class SearchStillTest : BehaviourRig() {
         boot(411f, 891f)
         // (paused: while a song plays the music bar's time moves the bar on four times a second, whatever is typed)
         app.store.update { it.copy(playback = it.playback.copy(playing = false)) }
+        // (the user's phone 12-22, 38 of 120 frames dropped: the keyboard comes up while the pill still turns into the
+        // field, which made the whole bar again on every frame of its 280 ms; the checks below begin after it)
+        settle(600)
+        val before = Composed.bars
         app.browse.select(Tab.SEARCH)
+        for (i in 1..20) keyboard(48 * i)
+        assertTrue("bottom bars composed as search opens with the keyboard: ${Composed.bars - before}", Composed.bars - before in 1..4)
+        assertTrue("the morph went on: the field shows", find(Dock.TAG_SEARCH_FIELD) != null)
+        keyboard(0)
         settle(1500)
         val field = find(Dock.TAG_SEARCH_FIELD)
         assertTrue("the field has the focus", field?.config?.getOrNull(SemanticsProperties.Focused) == true)

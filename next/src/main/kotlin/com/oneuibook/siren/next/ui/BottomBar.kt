@@ -212,6 +212,8 @@ object Dock {
 
 /** The most frames the keyboard's way up is watched for (a second at 240 Hz and some). */
 private const val RISE_FRAMES = 300
+/** How long after them the parts of the last frames have been told ([com.oneuibook.siren.next.ci.FrameStats.between]). */
+private const val RISE_TOLD_MS = 200L
 
 private val EMPHASIZED = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
@@ -267,20 +269,27 @@ fun BottomBar(
     // pill turns into the search field over 280 ms, the tabs fading out, a search glyph at its left and ✕ at its right
     // end; the field takes the keyboard. ✕ empties it and goes back to the tab search was opened from.)
     val searchOn = m.tab == Tab.SEARCH
-    val searchK by animateFloatAsState(if (searchOn) 1f else 0f, tween(Dock.SEARCH_MS, easing = EMPHASIZED), label = "search")
-    val searchNow = rememberUpdatedState(searchK)
+    // (3.8.1, user's phone 12-22, 38 of 120 frames dropped as the keyboard rose: read as the bar is drawn, never as it is
+    // composed; the morph runs while the keyboard comes up and made the whole bar again on each of its frames)
+    val searchNow = animateFloatAsState(if (searchOn) 1f else 0f, tween(Dock.SEARCH_MS, easing = EMPHASIZED), label = "search")
+    val searchSeen by remember { androidx.compose.runtime.computedStateOf { searchNow.value > 0.01f } }
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     val keys = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val keysNow = rememberUpdatedState(keys)
     val hz = androidx.compose.ui.platform.LocalView.current.display?.refreshRate?.takeIf { it >= 30f } ?: 60f
     LaunchedEffect(searchOn) {
         if (searchOn) {
+            val where = com.oneuibook.siren.next.browse.SearchTrace.Where(com.oneuibook.siren.next.browse.SearchTrace.opens(),
+                results = m.search.committed != null, playing = app.store.value.playback.playing)
             withFrameMillis { }; runCatching { focus.requestFocus() }; keys?.show()
             // (search speed plan S0: the frames dropped while the keyboard comes up)
             val frames = com.oneuibook.siren.next.browse.SearchTrace.Frames((1e9 / hz).toLong())
             var left = RISE_FRAMES
             while (frames.ms < com.oneuibook.siren.next.browse.SearchTrace.RISE_MS && left-- > 0) androidx.compose.runtime.withFrameNanos { frames.frame(it) }
-            com.oneuibook.siren.next.browse.SearchTrace.rose(frames.result())
+            // (what those frames' time went into is told a moment after they are shown)
+            kotlinx.coroutines.delay(RISE_TOLD_MS)
+            val cost = com.oneuibook.siren.next.browse.SearchTrace.Cost.of(com.oneuibook.siren.next.ci.FrameStats.between(frames.from, frames.to), (1e9 / hz).toLong())
+            com.oneuibook.siren.next.browse.SearchTrace.rose(frames.result(cost, where))
         } else keys?.hide()
     }
     val first = places.firstOrNull() ?: NavTabs.HOME
@@ -443,6 +452,7 @@ fun BottomBar(
             }
             // the tab pill (and, folded, the first tab's button)
             val pill = g.pill
+            val searchK = searchNow.value
             val tabsA = (1f - collapse * 2.2f).coerceIn(0f, 1f) * (1f - searchK * 2.4f).coerceIn(0f, 1f)
             val slotW = (pill.w - 10f) / slots.size
             val lensCx = pill.l + 5f + slotW * (lens + 0.5f)
@@ -481,7 +491,7 @@ fun BottomBar(
             }
         }
         Box(touchIn)
-        if (searchOn || searchK > 0.01f) {
+        if (searchOn || searchSeen) {
             val p = g.pill
             SearchField(m.search, dark, accent, { keysNow.value?.hide() }, Modifier.offset((p.l + Dock.SEARCH_FIELD_IN).dp, (p.cy - 24f).dp)
                 .requiredSize((p.w - Dock.SEARCH_FIELD_IN - Dock.SEARCH_CLOSE_W).coerceAtLeast(1f).dp, 48.dp)

@@ -13,6 +13,13 @@ import org.robolectric.RobolectricTestRunner
  */
 @RunWith(RobolectricTestRunner::class)
 class FrameStatsTest {
+    /** A stretch's own frames, the oldest first, also past the ring's end (the keyboard's rise in Settings > 디버그 > 검색 속도). */
+    @Test fun framesOfAStretchAreToldApart() {
+        for (i in 1L..700L) FrameStats.keep(i * 10, longArrayOf(i))
+        assertEquals(listOf(600L, 601L, 602L), FrameStats.between(6_000, 6_025).map { it[0] })
+        assertEquals("too old: gone", 0, FrameStats.between(0, 1_000).size)
+    }
+
     @Test fun sectionsAreCountedAndTheReportStartsOver() {
         assertTrue("on in debug builds", FrameStats.enabled)
         FrameStats.report(true)

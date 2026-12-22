@@ -65,6 +65,20 @@ object StatusInk {
         }
     }
 
+    /**
+     * The status and the navigation bar's styles for the activity's edge-to-edge helper. The helper sets the icons again
+     * on every configuration change (unfolding, turning), by the phone's theme unless told otherwise: b170's icons went
+     * black over a dark clip and stayed so, as what [Apply] wants had not changed. So it asks here, and both write one
+     * colour. (The scrims are the helper's own for old Androids; from 10 on it leaves them clear.)
+     */
+    fun barStyles(): Pair<androidx.activity.SystemBarStyle, androidx.activity.SystemBarStyle> {
+        fun style(dark: () -> Boolean?) = androidx.activity.SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT) { res ->
+            val night = res.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
+            !(dark() ?: !night)
+        }
+        return style { darkIcons() } to style { theme }
+    }
+
     /** S2: the veil at a shown clip's top, black this strong at the top to nothing at the foot. */
     const val VEIL = 0.28f
     /** S2: the veil's height under the status bar. */
