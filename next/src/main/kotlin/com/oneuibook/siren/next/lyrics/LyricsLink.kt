@@ -2,11 +2,13 @@ package com.oneuibook.siren.next.lyrics
 
 import com.oneuibook.siren.next.core.ffi.Pick
 import com.oneuibook.siren.next.core.ffi.Pin
+import com.oneuibook.siren.next.core.ffi.lyricsCandScore
 import com.oneuibook.siren.next.core.ffi.lyricsPin
 import com.oneuibook.siren.next.core.ffi.lyricsPinPut
 import com.oneuibook.siren.next.core.ffi.lyricsPinPutRaw
 import com.oneuibook.siren.next.core.ffi.lyricsPinRaw
 import com.oneuibook.siren.next.core.ffi.lyricsPinned
+import com.oneuibook.siren.next.core.ffi.lyricsRankCands
 import com.oneuibook.siren.next.core.wire
 import com.oneuibook.siren.next.state.Track
 import org.json.JSONObject
@@ -164,13 +166,8 @@ class LyricsLink(
     }
 
     /** Sorted by [score], ties in the providers' order and then as each provider gave them. */
-    fun rank(t: Track, cands: List<LyricsCand>): List<LyricsCand> {
-        val order = providers.map { it.id }
-        return cands.withIndex().sortedWith(compareBy(
-            { score(t.title, t.artist, t.durationMs, it.value) },
-            { order.indexOf(it.value.provider).let { i -> if (i < 0) order.size else i } },
-            { it.index })).map { it.value }
-    }
+    fun rank(t: Track, cands: List<LyricsCand>): List<LyricsCand> =
+        lyricsRankCands(query(t).wire(), providers.map { it.id.wire() }, cands.map { it.wire() }).map { it.app() }
 
     fun providerName(id: String): String = providers.firstOrNull { it.id == id }?.name ?: when (id) {
         GENIUS -> "Genius"; NAMU -> "Namuwiki"; WEB -> "Web"; PASTE -> pastedLabel(); YOUTUBE, VIDEO -> "YouTube"; else -> id
@@ -553,30 +550,11 @@ class LyricsLink(
         const val PROVIDER_TIMEOUT_MS = 6000L
         private val GENIUS_SONG = Regex("genius://songs/(\\d+)|\"song_id\"\\s*:\\s*(\\d+)")
 
-        /** 0 same title key, 1 one contains the other, 2 otherwise. */
-        fun titleLevel(a: String, b: String): Int {
-            val x = LyricsText.norm(LyricsText.cleanTitle(a)); val y = LyricsText.norm(LyricsText.cleanTitle(b))
-            if (x == y) return 0
-            return if (x.isNotEmpty() && y.isNotEmpty() && (x.contains(y) || y.contains(x))) 1 else 2
-        }
-
-        /** 0 same main artist or one contains the other (both known), 1 otherwise. */
-        fun artistLevel(a: String, b: String): Int {
-            val x = LyricsText.norm(LyricsText.primaryArtist(a)); val y = LyricsText.norm(LyricsText.primaryArtist(b))
-            return if (x.isNotEmpty() && y.isNotEmpty() && (x == y || x.contains(y) || y.contains(x))) 0 else 1
-        }
-
         /**
          * Old L1-B3, smaller is better: title level × 400 + artist level × 400 + min(length difference in s, 600) (30 when
          * a length is unknown) + 150 for plain-only lyrics + 100 for a version mismatch.
          */
-        fun score(title: String, artist: String, durationMs: Long, c: LyricsCand): Int {
-            val diff = if (durationMs > 0 && c.durationMs > 0) kotlin.math.abs(c.durationMs - durationMs) / 1000L else 30L
-            var s = titleLevel(title, c.title) * 400 + artistLevel(artist, c.artist) * 400 + minOf(diff, 600L).toInt()
-            if (c.synced == false) s += 150
-            if (LyricsText.versionMismatch(title, c.title)) s += 100
-            return s
-        }
+        fun score(title: String, artist: String, durationMs: Long, c: LyricsCand): Int = lyricsCandScore(title.wire(), artist.wire(), durationMs, c.wire())
 
         /** The Namuwiki article an address points at, or null for another address. */
         fun namuDocOf(url: String): String? {

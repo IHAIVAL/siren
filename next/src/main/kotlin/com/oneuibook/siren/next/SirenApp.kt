@@ -593,11 +593,11 @@ class SirenApp : Application() {
         val ttmlMisses = com.oneuibook.siren.next.lyrics.Misses(java.io.File(cacheDir, "lyrics_ttml_miss.json"), com.oneuibook.siren.next.lyrics.AppleTtml.MISS_TTL_MS)
         // (2.0.0 b68 L1: an ISRC not at hand from Deezer's public search, kept per song in files/)
         val isrcFind = com.oneuibook.siren.next.lyrics.IsrcFind(LyricsHttp.URL, java.io.File(filesDir, com.oneuibook.siren.next.lyrics.IsrcFind.FILE))
-        val pick = SyncPick.default(LyricsHttp.URL, Executors.newFixedThreadPool(SyncPick.THREADS), isrcOf, ttmlMisses, isrcFind,
+        val pick = SyncPick.default(LyricsHttp.URL, isrcOf, ttmlMisses, isrcFind,
             ytmLyrics = { v -> com.oneuibook.siren.next.ytm.YtmLyrics.read(com.oneuibook.siren.next.ytm.Ytm.catalog, v) })
         val fill = Fill.default(LyricsHttp.URL, java.io.File(cacheDir, "lyrics_miss.json"), com.oneuibook.siren.next.ytm.YtmStream::details)
         // (old L1-B4: another version's lyrics when nothing had any; `lyr_loose`, on by default, no settings row in 0.20.0)
-        val loose = com.oneuibook.siren.next.lyrics.Loose(pick.providers, Executors.newFixedThreadPool(4),
+        val loose = com.oneuibook.siren.next.lyrics.Loose(pick.providers,
             enabled = { prefs.getBoolean(com.oneuibook.siren.next.lyrics.Loose.PREF, true) })
         // (lyrics linked by hand are kept in files/, not the cache: clearing the lyrics cache keeps them, old LyricsPin)
         val pins = com.oneuibook.siren.next.lyrics.LyricsPins(java.io.File(filesDir, "lyrics_pin"))

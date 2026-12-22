@@ -12,7 +12,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.util.Collections
-import java.util.concurrent.Executors
 
 /**
  * 12-12 (user "프리즘도 재탐구 · 신기능도", item 1): upstream Prism's lyrics sources — LyricsPlus, BetterLyrics, Portato,
@@ -47,7 +46,7 @@ class MoreSyncTest {
         val asked = Collections.synchronizedList(ArrayList<String>())
         val good = MoreSync.LP_MIRRORS[2]
         val http = LyricsHttp { url, _, _ -> asked += url; if (java.net.URI(url).host == good) lpBody else null }
-        val r = LyricsPlus(http, pool = Executors.newCachedThreadPool()).lookup(q, false)!!
+        val r = LyricsPlus(http).lookup(q, false)!!
         assertEquals("LyricsPlus", r.source)
         assertEquals("the server matched by the asked length", 214_000L, r.srcDurationMs)
         assertEquals(good, LyricsPlus.lastGood)
@@ -143,7 +142,7 @@ class MoreSyncTest {
     }
 
     @Test fun builtInOrderAndWordSyncBackupsRankOverLineSync() {
-        val ids = SyncPick.default(LyricsHttp { _, _, _ -> null }, Executors.newSingleThreadExecutor()).providers.map { it.id }
+        val ids = SyncPick.default(LyricsHttp { _, _, _ -> null }).providers.map { it.id }
         assertEquals("the lookup asks in the settings' built-in order", LyricsPrefs.SYNC, ids)
         assertEquals(listOf("apple_ttml", "lyricsplus", "betterlyrics", "portato", "unison", "ytm_lyrics", "netease", "lrclib", "qq", "kugou"), ids)
         val word = LyricsPlus.parse(lpBody)!!.copy(srcDurationMs = 214_000)

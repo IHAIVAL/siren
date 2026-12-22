@@ -49,8 +49,8 @@ class LyricsPoolTest {
     private fun top(h: LyricsHttp, google: List<String>, withNamu: Boolean = true): WebTop {
         val web = WebSearch(h) { google }
         // (Settings > Lyrics' Namuwiki row switched on: [Fill.run] gives the turn its kinds)
-        return if (withNamu) WebTop(h, Found(web), web, namu = NamuFill(Namuwiki(h, null))).only(WebTop.KINDS + WebTop.NAMU)
-        else WebTop(h, Found(web), web)
+        return if (withNamu) WebTop(h, Found(web), namu = NamuFill(Namuwiki(h, null))).only(WebTop.KINDS + WebTop.NAMU)
+        else WebTop(h, Found(web))
     }
 
     /**
@@ -68,7 +68,7 @@ class LyricsPoolTest {
         // in the fill order: the web's turn takes Namuwiki, and its step is Namuwiki's
         val dir = Files.createTempDirectory("pool").toFile()
         val namu = NamuFill(Namuwiki(h, null))
-        val webTop2 = WebTop(h, Found(WebSearch(h) { google }), WebSearch(h) { google }, namu = namu)
+        val webTop2 = WebTop(h, Found(WebSearch(h) { google }), namu = namu)
         val got = Fill(listOf(webTop2, namu), Misses(java.io.File(dir, "m.json"))).run(q, synced, wantKo = true, key = "pool1")!!
         assertEquals(6, got.lines.count { it.trans != null })
         val steps = LyricsTrail.of("pool1")!!
@@ -156,7 +156,7 @@ class LyricsPoolTest {
             if (Namuwiki.docOf(url) == "back shot (오토다 마사노리의 노래)") article(6) else null
         }
         val web = WebSearch(h) { searches.incrementAndGet(); listOf("https://namu.wiki/w/back%20shot%20(%EC%98%A4%ED%86%A0%EB%8B%A4%20%EB%A7%88%EC%82%AC%EB%85%B8%EB%A6%AC%EC%9D%98%20%EB%85%B8%EB%9E%98)") }
-        val r = WebTop(h, Found(web), web, namu = NamuFill(Namuwiki(h, web))).only(WebTop.KINDS + WebTop.NAMU).fill(q, synced, true)
+        val r = WebTop(h, Found(web), namu = NamuFill(Namuwiki(h, web))).only(WebTop.KINDS + WebTop.NAMU).fill(q, synced, true)
         assertNotNull("the article the search named", r)
         assertEquals("뒤돌아본 그 순간", r!!.lines[1].trans)
         assertTrue("no search of namu.wiki alone", searches.get() <= 2)
