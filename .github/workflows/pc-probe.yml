@@ -1,5 +1,5 @@
-# The PC version's first probe (desktop/, docs/RUST_PC_PLAN.md stage PC0), built and tried on Windows. The zip and what the
-# probe said of the CI machine go onto branch u1-shots under pc/ (artifact downloads are blocked for the sessions).
+# The PC app (desktop/, docs/RUST_PC_PLAN.md from stage PC1 on), built and tried on Windows. The zip and what the app said of
+# the CI machine go onto branch u1-shots under pc/ (artifact downloads are blocked for the sessions).
 # Its own workflow: next.yml, the phone app's build, knows nothing of it. No release, no signing key.
 name: pc-probe
 on:
@@ -38,13 +38,13 @@ jobs:
           key: pc-${{ hashFiles('desktop/build.gradle.kts', 'desktop/native/Cargo.lock', 'core/Cargo.lock', 'core/rust-toolchain.toml') }}
       - name: Rust checks
         working-directory: desktop/native
-        run: cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked
+        run: cargo fmt --check && cargo clippy --locked --workspace --all-targets -- -D warnings && cargo test --locked --workspace
       - name: Tests and the app
         run: ./gradlew --no-daemon -p desktop test createDistributable
       - name: Try it on this machine
         run: |
           mkdir -p out
-          timeout 240 desktop/build/compose/binaries/main/app/SirenPcTest/SirenPcTest.exe --check "$(cygpath -w "$PWD/out")" || echo "::error::the probe ended with $?"
+          timeout 300 desktop/build/compose/binaries/main/app/SirenPc/SirenPc.exe --check "$(cygpath -w "$PWD/out")" || echo "::error::the app ended with $?"
           cat out/report.txt | tee -a "$GITHUB_STEP_SUMMARY" || true
           python - <<'PY'
           import os
@@ -55,8 +55,8 @@ jobs:
       - name: Zip and hand over
         run: |
           SHA=$(git rev-parse --short HEAD)
-          FILE="siren-pc-test-0.0.1-$SHA.zip"
-          (cd desktop/build/compose/binaries/main/app && 7z a -tzip -mx=9 "$RUNNER_TEMP/$FILE" SirenPcTest > /dev/null)
+          FILE="siren-pc-0.1.0-$SHA.zip"
+          (cd desktop/build/compose/binaries/main/app && 7z a -tzip -mx=9 "$RUNNER_TEMP/$FILE" SirenPc > /dev/null)
           ls -l "$RUNNER_TEMP/$FILE"
           git clone -q --depth=1 --filter=blob:none --no-checkout --branch u1-shots "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$RUNNER_TEMP/shots"
           cd "$RUNNER_TEMP/shots"
@@ -70,7 +70,7 @@ jobs:
             cp "$RUNNER_TEMP/$FILE" pc/
             cp "$GITHUB_WORKSPACE"/out/* "pc/check-$SHA/" || true
             git add -f --sparse pc
-            git commit -q -m "Siren PC probe for $SHA"
+            git commit -q -m "Siren PC for $SHA"
             git push -q origin u1-shots && break
             sleep $((i * 3))
           done

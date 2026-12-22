@@ -8,8 +8,8 @@ plugins {
     id("org.jetbrains.compose") version "1.13.0"
 }
 
-// The probe's own version: not the phone app's, nor the PC version's (docs/RUST_PC_PLAN.md question 7 is open).
-version = "0.0.1"
+// The PC app's own version (docs/RUST_PC_PLAN.md question 7 is open); the same as VERSION in Main.kt.
+version = "0.1.0"
 
 // Compose without Material, as on the phone (CLAUDE.md)
 configurations.configureEach {
@@ -85,15 +85,15 @@ compose.desktop {
         mainClass = "com.oneuibook.siren.next.desktop.MainKt"
         nativeDistributions {
             targetFormats(TargetFormat.Msi)
-            packageName = "SirenPcTest"
+            packageName = "SirenPc"
             packageVersion = "1.0.0"
             vendor = "Siren"
-            description = "Siren PC test"
+            description = "Siren"
             appResourcesRootDir.set(layout.buildDirectory.dir("app-resources"))
             // java.net.http: none; jdk.unsupported: JNA and Compose
             modules("jdk.unsupported", "jdk.accessibility")
         }
-        // (R8's counterpart for desktops, ProGuard, would need rules for JNA; the probe is not that big)
+        // (R8's counterpart for desktops, ProGuard, would need rules for JNA; it is not that big)
         buildTypes.release.proguard { isEnabled.set(false) }
     }
 }

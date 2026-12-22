@@ -1,38 +1,35 @@
 <!DOCTYPE html><html><head><meta charset="utf-8"><title>Siren</title>
 <script>try{Object.defineProperty(navigator,'mediaSession',{configurable:true,get:function(){return {metadata:null,playbackState:'none',setActionHandler:function(){},setPositionState:function(){}};}});}catch(e){}</script>
 <script>
-// The PC probe's hidden Spotify page: the phone's page (SpotifyWebDevice.PAGE) cut down to what PC0 asks: does the
-// browser engine play Spotify, hidden, and without a click in the page. The sign-in (Authorization Code + PKCE, the user's
-// own Client ID) is finished here, so the token never leaves this page: not to Kotlin, a file, a log or the report.
+// Siren PC's hidden Spotify page: the phone's page (SpotifyWebDevice.PAGE) in WebView2. The official player, the sign-in
+// (Authorization Code + PKCE, the user's own Client ID) and the lists. The access token never leaves this page; the refresh
+// token goes to Kotlin once, to be kept sealed (PcVault), and comes back at the next start.
 (function () {
   'use strict';
   var NONCE = '__NONCE__', RETURN = 'sirenmusic://callback';
-  var SCOPES = 'streaming user-read-email user-read-private user-modify-playback-state user-read-playback-state user-library-read user-read-recently-played';
-  var clientId = '', verifier = '', state = '', token = '', device = '', player = null, sdk = null, askedAt = 0, heard = false;
+  var SCOPES = 'user-read-private user-read-email user-read-playback-state user-modify-playback-state user-read-currently-playing ' +
+    'user-read-recently-played user-top-read user-library-read user-library-modify playlist-read-private playlist-read-collaborative ' +
+    'playlist-modify-public playlist-modify-private ugc-image-upload user-follow-read user-follow-modify streaming user-read-playback-position';
+  var clientId = '', verifier = '', state = '', token = '', until = 0, refresh = '', asking = null, device = '', player = null, sdk = null;
+  var ready = [];
 
+  function clean(s) { return String(s === undefined || s === null ? '' : s).replace(/[\t\r\n]+/g, ' '); }
   function say() { window.ipc.postMessage(NONCE + '\t' + Array.prototype.slice.call(arguments).join('\t')); }
-  function fail(where, e) { say('error', where, String((e && e.message) || e).replace(/\s+/g, ' ').slice(0, 200)); }
+  function fail(where, e) { say('error', where, clean((e && e.message) || e).slice(0, 200)); }
   function text(bytes) { return btoa(String.fromCharCode.apply(null, new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
   function random(n) { return text(crypto.getRandomValues(new Uint8Array(n))); }
 
-  // ---- which copy protection the engine has. Windows may fetch Widevine only at the first use, so ask for a while.
-  function drm(system) {
-    return navigator.requestMediaKeySystemAccess(system, [{ initDataTypes: ['cenc'], audioCapabilities: [{ contentType: 'audio/mp4; codecs="mp4a.40.2"' }] }])
-      .then(function (a) { return a.createMediaKeys(); }).then(function () { return 'yes'; }, function (e) { return 'no (' + (e.name || e) + ')'; });
-  }
+  // ---- copy protection: Windows may fetch Widevine only at the first use, so ask for a while.
   var drmFrom = performance.now();
   (function check() {
-    Promise.all([drm('com.widevine.alpha'), drm('com.microsoft.playready.recommendation')]).then(function (r) {
-      var s = Math.round((performance.now() - drmFrom) / 1000);
-      say('drm', r[0], r[1], s);
-      if (r[0] !== 'yes' && s < 90) setTimeout(check, 3000);
-    });
+    navigator.requestMediaKeySystemAccess('com.widevine.alpha', [{ initDataTypes: ['cenc'], audioCapabilities: [{ contentType: 'audio/mp4; codecs="mp4a.40.2"' }] }])
+      .then(function (a) { return a.createMediaKeys(); }).then(function () { return 'yes'; }, function (e) { return 'no (' + (e.name || e) + ')'; })
+      .then(function (r) {
+        var s = Math.round((performance.now() - drmFrom) / 1000);
+        say('drm', r, s);
+        if (r !== 'yes' && s < 90) setTimeout(check, 3000);
+      });
   })();
-
-  // ---- the longest stand-still of this hidden page, every 5 s
-  (function () { var last = performance.now(), max = 0, t0 = last;
-    setInterval(function () { var n = performance.now(); max = Math.max(max, n - last); last = n;
-      if (n - t0 >= 5000) { say('beat', Math.round(max), document.visibilityState); max = 0; t0 = n; } }, 250); })();
 
   // ---- sign-in
   window.sirenSignIn = function (id) {
@@ -47,14 +44,29 @@
     verifier = ''; state = '';   // one use only
     if (q.get('error')) return fail('sign-in', q.get('error'));
     if (!v || !q.get('code') || q.get('state') !== s) return fail('sign-in', 'state mismatch');
-    fetch('https://accounts.spotify.com/api/token', { method: 'POST', body: new URLSearchParams({ grant_type: 'authorization_code',
-      code: q.get('code'), redirect_uri: RETURN, client_id: clientId, code_verifier: v }) })
-      .then(function (r) { return r.json(); })
-      .then(function (t) {
-        if (!t.access_token) throw new Error(t.error_description || t.error || 'no token');
-        token = t.access_token; say('signed-in'); connect();
-      }).catch(function (e) { fail('token', e); });
+    ask({ grant_type: 'authorization_code', code: q.get('code'), redirect_uri: RETURN, client_id: clientId, code_verifier: v })
+      .then(function () { say('signed-in'); connect(); }, function (e) { fail('token', e); });
   };
+  /** The sign-in of the last time. */
+  window.sirenResume = function (id, kept) {
+    clientId = id; refresh = kept;
+    fresh().then(function () { say('signed-in'); connect(); }, function (e) { fail(e.refused ? 'token' : 'offline', e); });
+  };
+  function ask(form) {
+    return fetch('https://accounts.spotify.com/api/token', { method: 'POST', body: new URLSearchParams(form) }).then(function (r) {
+      return r.json().then(function (t) {
+        if (!t.access_token) { var e = new Error(t.error_description || t.error || 'no token'); e.refused = r.status === 400 || r.status === 401; throw e; }
+        token = t.access_token; until = Date.now() + ((t.expires_in || 3600) - 120) * 1000;
+        if (t.refresh_token && t.refresh_token !== refresh) { refresh = t.refresh_token; say('keep', refresh); }
+      });
+    });
+  }
+  function fresh() {
+    if (Date.now() < until) return Promise.resolve();
+    if (!refresh) return Promise.reject(new Error('not signed in'));
+    return asking = asking || ask({ grant_type: 'refresh_token', refresh_token: refresh, client_id: clientId })
+      .finally(function () { asking = null; });
+  }
 
   // ---- the player
   function load() {
@@ -68,56 +80,79 @@
   function connect() {
     load().then(function () {
       if (player) player.disconnect();
-      player = new Spotify.Player({ name: 'Siren PC (test)', volume: 1.0, enableMediaSession: false, getOAuthToken: function (cb) { cb(token); } });
-      player.addListener('ready', function (e) { device = e.device_id; say('ready'); });
-      player.addListener('not_ready', function () { say('not-ready'); });
+      device = '';
+      player = new Spotify.Player({ name: 'Siren PC', volume: 1.0, enableMediaSession: false,
+        getOAuthToken: function (cb) { fresh().then(function () { cb(token); }, function (e) { fail(e.refused ? 'token' : 'offline', e); }); } });
+      player.addListener('ready', function (e) { device = e.device_id; say('ready'); ready.splice(0).forEach(function (f) { f(); }); });
+      player.addListener('not_ready', function () { device = ''; say('not-ready'); });
       ['initialization_error', 'authentication_error', 'account_error', 'playback_error', 'autoplay_failed'].forEach(function (n) {
         player.addListener(n, function (e) { fail(n, (e && e.message) || ''); });
       });
-      player.addListener('player_state_changed', function (s) {
-        if (!s) { say('gone'); return; }
-        var t = (s.track_window || {}).current_track || {};
-        if (!s.paused && !heard && askedAt) { heard = true; say('started', Math.round(performance.now() - askedAt)); }
-        say('state', s.paused ? 'paused' : 'playing', Math.round(s.position || 0), t.name || '', ((t.artists || [])[0] || {}).name || '');
-      });
+      player.addListener('player_state_changed', function (s) { tell('state', s); });
       player.connect();
     }).catch(function (e) { fail('sdk', e); });
   }
-  function api(method, path, body) {
-    return fetch('https://api.spotify.com/v1' + path, { method: method, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-      body: body ? JSON.stringify(body) : undefined }).then(function (r) {
-      if (r.ok) return r.status === 204 ? null : r.text().then(function (t) { try { return JSON.parse(t); } catch (e) { return null; } });
-      return r.text().then(function (t) { var m = ''; try { m = JSON.parse(t).error.message; } catch (e) {} throw new Error(r.status + ' ' + m); });
-    });
+  function tell(kind, s) {
+    if (!s) { if (kind === 'state') say('gone'); return; }
+    var t = (s.track_window || {}).current_track || {}, a = t.album || {};
+    say(kind, s.paused ? 'paused' : 'playing', Math.round(s.position || 0), Math.round(s.duration || 0), clean(t.uri),
+      clean(t.name), clean((t.artists || []).map(function (x) { return x.name; }).join(', ')), clean(a.name), picture(a.images));
   }
-  function aSong() {
-    return api('GET', '/me/tracks?limit=1').then(function (l) {
-      var i = l && l.items && l.items[0]; if (i) return i.track.uri;
-      return api('GET', '/me/player/recently-played?limit=1').then(function (p) {
-        var j = p && p.items && p.items[0]; if (j) return j.track.uri;
-        throw new Error('no liked or recent song');
+  function picture(images) {
+    var l = (images || []).slice().sort(function (a, b) { return (b.width || 0) - (a.width || 0); });
+    return l.length ? clean(l[0].url) : '';
+  }
+
+  // ---- Spotify's Web API, with the paths Kotlin names (SpotifyPc)
+  function api(method, path, body) {
+    return fresh().then(function () {
+      return fetch('https://api.spotify.com/v1' + path, { method: method, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: body ? JSON.stringify(body) : undefined });
+    }).then(function (r) {
+      if (r.ok) return r.status === 204 ? null : r.text().then(function (t) { try { return JSON.parse(t); } catch (e) { return null; } });
+      return r.text().then(function (t) {
+        var m = ''; try { m = JSON.parse(t).error.message; } catch (e) {}
+        var e = new Error(r.status + ' ' + m); e.status = r.status; e.wait = Number(r.headers.get('Retry-After') || 0); throw e;
       });
     });
   }
-  window.sirenPlay = function () {
-    heard = false;
-    aSong().then(function (uri) {
-      askedAt = performance.now();
-      var tries = 0;
+  /** A page of a list: 'row' for each entry, then 'rows' with how many there are in all. Never asked again by itself. */
+  window.sirenList = function (ask, path) {
+    api('GET', path).then(function (l) {
+      ((l && l.items) || []).forEach(function (i) {
+        var t = i && (i.track || i.item || i);
+        if (!t || !t.uri || t.is_local) return;
+        var by = t.artists ? t.artists.map(function (x) { return x.name; }).join(', ') : (t.owner || {}).display_name;
+        say('row', ask, clean(t.uri), clean(t.name), clean(by), clean((t.album || {}).name), Math.round(t.duration_ms || 0), picture((t.album || t).images));
+      });
+      say('rows', ask, (l && l.total) || 0, l && l.next ? 'more' : 'end');
+    }, function (e) { say('rows-failed', ask, e.status || 0, e.wait || 0, clean(e.message)); });
+  };
+  function here(go) { if (device) go(); else ready.push(go); }
+  /** [context]: a playlist's or album's address, or ''. [songs]: the list's own songs. [at]: which of them. */
+  window.sirenPlay = function (context, songs, at) {
+    ready = [];
+    here(function () {
+      if (player.activateElement) player.activateElement();
+      var tries = 0, body = context ? { context_uri: context, offset: { uri: songs[at] } } : { uris: songs, offset: { position: at } };
       (function go() {
-        api('PUT', '/me/player/play?device_id=' + encodeURIComponent(device), { uris: [uri] }).catch(function (e) {
+        api('PUT', '/me/player/play?device_id=' + encodeURIComponent(device), body).catch(function (e) {
           // (a device just registered is not known everywhere yet)
-          if (/^404/.test(e.message) && ++tries < 5) setTimeout(go, 1000); else fail('play', e);
+          if (e.status === 404 && ++tries < 5) setTimeout(go, 1000); else fail('play', e);
         });
       })();
-    }).catch(function (e) { fail('play', e); });
+    });
   };
-  window.sirenPause = function () { if (player) player.pause(); };
-  window.sirenAsk = function () {
-    if (player) player.getCurrentState().then(function (s) { if (s) say('position', s.paused ? 'paused' : 'playing', Math.round(s.position)); }, function () {});
-  };
+  function command(f) { return function (x) { if (player) Promise.resolve(f(player, x)).catch(function (e) { fail('command', e); }); }; }
+  window.sirenPause = command(function (p) { return p.pause(); });
+  window.sirenResumePlay = command(function (p) { return p.resume(); });
+  window.sirenNext = command(function (p) { return p.nextTrack(); });
+  window.sirenPrevious = command(function (p) { return p.previousTrack(); });
+  window.sirenSeek = command(function (p, ms) { return p.seek(ms); });
+  window.sirenAsk = function () { if (player) player.getCurrentState().then(function (s) { tell('position', s); }, function () {}); };
+  window.sirenSignOut = function () { token = ''; until = 0; refresh = ''; device = ''; if (player) { player.disconnect(); player = null; } };
   // (the CI check: a token Spotify refuses. "authentication_error" back means the SDK found its copy protection and reached Spotify;
   // without the protection it says "initialization_error")
-  window.sirenRefused = function () { token = 'not-a-token'; connect(); };
+  window.sirenRefused = function () { token = 'not-a-token'; until = Date.now() + 60000; connect(); };
 })();
 </script></head><body></body></html>

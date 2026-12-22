@@ -2,60 +2,81 @@ package com.oneuibook.siren.next.desktop
 
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.awt.ComposeWindow
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import kotlinx.coroutines.delay
 import java.awt.Dimension
 import java.awt.GraphicsEnvironment
 import java.io.File
 
-const val VERSION = "0.0.1"
+/** The PC app's own version (docs/RUST_PC_PLAN.md question 7 is open). */
+const val VERSION = "0.1.0"
 
-/** `--check <folder>`: what CI runs, see [SelfCheck]; otherwise the window the user goes through. */
+/** `--check <folder>`: what CI runs, see [SelfCheck]; otherwise the app. */
 fun main(args: Array<String>) {
     Libraries.find()
-    val probe = Probe(VERSION)
-    val check = args.indexOf("--check").takeIf { it >= 0 }?.let { SelfCheck(probe, File(args.getOrElse(it + 1) { "." })) }
-    probe.start()
+    val check = args.indexOf("--check").takeIf { it >= 0 }?.let { File(args.getOrElse(it + 1) { "." }) }
+    val dir = check?.resolve("data") ?: PcApp.dataDir
+    val one = OnlyOne.of(dir) ?: return
+    val app = PcApp(dir)
     // (never larger than the screen: a handheld has 1280×720 dp, less its taskbar)
     val screen = GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
-    val size = DpSize(minOf(1120, screen.width).dp, minOf(700, screen.height).dp)
+    val size = DpSize(
+        (app.settings.int("window_w") ?: 1200).coerceIn(MIN_W, maxOf(MIN_W, screen.width)).dp,
+        (app.settings.int("window_h") ?: 760).coerceIn(MIN_H, maxOf(MIN_H, screen.height)).dp,
+    )
+    val full = if (app.settings["window_full"] == "true") WindowPlacement.Maximized else WindowPlacement.Floating
+    app.start()
     application {
+        val state = rememberWindowState(full, position = WindowPosition(Alignment.Center), size = size)
         Window(
-            onCloseRequest = { probe.close(); exitApplication() },
-            title = "Siren PC 시험",
-            state = rememberWindowState(position = WindowPosition(Alignment.Center), size = size),
+            onCloseRequest = {
+                app.settings["window_full"] = "${state.placement == WindowPlacement.Maximized}"
+                if (state.placement == WindowPlacement.Floating) {
+                    app.settings["window_w"] = "${state.size.width.value.toInt()}"
+                    app.settings["window_h"] = "${state.size.height.value.toInt()}"
+                }
+                app.close()
+                exitApplication()
+            },
+            title = "Siren",
+            state = state,
+            onKeyEvent = { e ->
+                // (what a text field did not take)
+                val f = when {
+                    e.type != KeyEventType.KeyDown -> null
+                    e.key == Key.Spacebar -> app::toggle
+                    e.key == Key.DirectionRight && e.isCtrlPressed -> app::next
+                    e.key == Key.DirectionLeft && e.isCtrlPressed -> app::previous
+                    else -> null
+                }
+                f?.invoke()
+                f != null
+            },
         ) {
-            remember { window.minimumSize = Dimension(460, 520) }
-            LaunchedEffect(Unit) { measure(probe, window) }
-            check?.let { LaunchedEffect(Unit) { it.run(window) } }
-            ProbeScreen(probe)
+            remember { window.minimumSize = Dimension(MIN_W, MIN_H) }
+            LaunchedEffect(Unit) {
+                while (true) {
+                    delay(500)
+                    if (one.called()) { state.isMinimized = false; window.toFront(); window.requestFocus() }
+                }
+            }
+            if (check != null) LaunchedEffect(Unit) { SelfCheck(app, check).run(window) }
+            PcScreen(app)
         }
     }
 }
 
-/** Two seconds of frames, once the window has settled. */
-@OptIn(ExperimentalComposeUiApi::class)
-private suspend fun measure(probe: Probe, window: ComposeWindow) {
-    probe.renderer = window.renderApi.toString()
-    probe.scale = window.graphicsConfiguration.defaultTransform.scaleX.toFloat()
-    val start = withFrameNanos { it }
-    var from = start
-    var frames = 0
-    while (true) {
-        val now = withFrameNanos { it }
-        if (now - start < 1_000_000_000L) { from = now; continue }
-        frames++
-        if (now - from >= 2_000_000_000L) {
-            probe.fps = (frames * 1e9 / (now - from)).toInt()
-            return
-        }
-    }
-}
+private const val MIN_W = 420
+private const val MIN_H = 560
