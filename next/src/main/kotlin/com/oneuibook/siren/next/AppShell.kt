@@ -5,9 +5,9 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBars
 import dev.chrisbanes.haze.hazeSource
@@ -344,14 +344,17 @@ private fun Pages(
     }
     // (0.0.7 feedback 11, the search field in the bar: the bar stands over the keyboard while it is up, and it does not
     // fold in search, old setSearchMode → setCollapsed(false))
+    // (search speed plan R8: how far it is up is read as things are placed, never as the pages are composed; every frame
+    // of its way up made them all again)
     val dens = LocalDensity.current
-    val ime = WindowInsets.ime.getBottom(dens) / dens.density
+    val ime = WindowInsets.ime
+    val foot = win.insets.bottom
+    val raise: () -> Int = remember(ime, dens, foot) { { (ime.getBottom(dens) - (foot * dens.density).toInt()).coerceAtLeast(0) } }
     // (search speed plan R5: a tapped YouTube Music song's mark until the player has it)
     androidx.compose.runtime.LaunchedEffect(s.track?.id, m.opening) { m.opened(s.track?.id?.value) }
     val searching = m.tab == com.oneuibook.siren.next.browse.Tab.SEARCH
     BoxWithConstraints(mod) {
         val w = maxWidth.value
-        val foot = maxOf(win.insets.bottom, ime)
         @Suppress("NAME_SHADOWING") val folded = folded && !searching
         val h = maxHeight.value
         // on a split the player is beside the pages: no music bar there
@@ -373,12 +376,13 @@ private fun Pages(
             // (12-12 item 2: the song rows' playing mark)
             com.oneuibook.siren.next.browse.LocalNowPlaying provides com.oneuibook.siren.next.browse.nowPlaying(m.opening, s.track?.id?.value, s.playback.playing,
                 s.track?.let { com.oneuibook.siren.next.ytm.YtmFallback.standsFor(it.id.value) })) {
+            val pagePad = remember(barH, raise, dens) { com.oneuibook.siren.next.browse.FootPadding { barH.dp + with(dens) { raise().toDp() } } }
             BrowseHost(m, actions, Modifier.fillMaxSize().hazeSource(backdrop).nestedScroll(fold),
-                padding = PaddingValues(bottom = barH.dp), cover = cover, sheets = false,
+                padding = pagePad, cover = cover, sheets = false,
                 // (2.5.1 A-1: home's glow rests while the full player covers the pages; beside them, in the split, it goes on)
                 paused = { !kind.split && barCovered() })
         }
-        BottomBar(app, m, w, h, folded && collapses, foot, tablet, openPlayer, Modifier.fillMaxSize(), showMusic = music, windowW = win.w,
+        BottomBar(app, m, w, h, folded && collapses, foot, tablet, openPlayer, Modifier.offset { androidx.compose.ui.unit.IntOffset(0, -raise()) }, showMusic = music, windowW = win.w,
             onOpenDrag = lift, onOpenRelease = letGo, backdrop = backdrop, miniCovered = barCovered)
     }
 }

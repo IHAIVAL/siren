@@ -198,6 +198,9 @@ object Dock {
     fun chrome(g: Geo, h: Float): Float = h - minOf(g.pill.t, g.mini?.t ?: g.pill.t)
 }
 
+/** The most frames the keyboard's way up is watched for (a second at 240 Hz and some). */
+private const val RISE_FRAMES = 300
+
 private val EMPHASIZED = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
 private fun ink(dark: Boolean) = Color(if (dark) 0xFFFCFCFF else 0xFF010102)
@@ -214,6 +217,7 @@ fun BottomBar(
     /** The player has grown over the music bar: the bar is not drawn (it keeps its place; read as it is drawn). */
     miniCovered: () -> Boolean = { false },
 ) {
+    androidx.compose.runtime.SideEffect { com.oneuibook.siren.next.browse.Composed.bars++ }
     val s by app.store.state.collectAsState()
     val ready by app.art.ready.collectAsState()
     val places by m.nav.places.collectAsState()
@@ -252,10 +256,11 @@ fun BottomBar(
     val hz = androidx.compose.ui.platform.LocalView.current.display?.refreshRate?.takeIf { it >= 30f } ?: 60f
     LaunchedEffect(searchOn) {
         if (searchOn) {
-            withFrameMillis { }; runCatching { focus.requestFocus() }; kotlinx.coroutines.delay(120); keys?.show()
+            withFrameMillis { }; runCatching { focus.requestFocus() }; keys?.show()
             // (search speed plan S0: the frames dropped while the keyboard comes up)
             val frames = com.oneuibook.siren.next.browse.SearchTrace.Frames((1e9 / hz).toLong())
-            while (frames.ms < com.oneuibook.siren.next.browse.SearchTrace.RISE_MS) androidx.compose.runtime.withFrameNanos { frames.frame(it) }
+            var left = RISE_FRAMES
+            while (frames.ms < com.oneuibook.siren.next.browse.SearchTrace.RISE_MS && left-- > 0) androidx.compose.runtime.withFrameNanos { frames.frame(it) }
             com.oneuibook.siren.next.browse.SearchTrace.rose(frames.result())
         } else keys?.hide()
     }

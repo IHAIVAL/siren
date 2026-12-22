@@ -26,10 +26,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.hazeSource
@@ -88,9 +85,7 @@ fun BrowseHost(
         // boxes, its pages leave room at the foot for the pick bar, and the bar is the bottom bar's glass over them)
         val pick = m.songPick?.takeIf { m.tab == Tab.SEARCH }
         val pickBack = rememberHazeState()
-        val dir = LocalLayoutDirection.current
-        val pagePad = if (pick == null) padding else PaddingValues(start = padding.calculateStartPadding(dir), top = padding.calculateTopPadding(),
-            end = padding.calculateEndPadding(dir), bottom = padding.calculateBottomPadding() + SongPick.ROOM_DP.dp)
+        val pagePad = remember(padding, pick == null) { if (pick == null) padding else FootPadding(padding) { padding.calculateBottomPadding() + SongPick.ROOM_DP.dp } }
         Box(modifier) {
             // (b32, user "화면 전환될때마다 홈화면 1프레임씩 뜸": the page was looked up in the stack as it is NOW, so after a
             // pop the page still fading out had no route left and drew the tab's first page, home, for its whole exit;
@@ -135,7 +130,7 @@ fun BrowseHost(
                 } }
             }
             if (pick != null) PickBar(pick, pickBack, cover.takeIf { it.size >= 2 },
-                Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = padding.calculateBottomPadding() + 10.dp),
+                Modifier.align(Alignment.BottomCenter).padding(remember(padding) { FootPadding(PaddingValues(horizontal = 12.dp)) { padding.calculateBottomPadding() + 10.dp } }),
                 onAdd = { m.finishPick() }, onCancel = { m.closeSearch() })
             AccountPopup(m, a)
             if (sheets) ItemSheets(m, a)

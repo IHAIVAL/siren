@@ -68,6 +68,24 @@ import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.state.Source
 
 /**
+ * Room at a page's foot (the bottom bar's, and the keyboard's while it is up): [bottom] is read as the page is measured,
+ * so a keyboard on its way up doesn't compose the page again (search speed plan R8). With [head]: room at the top and
+ * the start too.
+ */
+internal class FootPadding(private val head: PaddingValues = PaddingValues(), private val bottom: () -> Dp) : PaddingValues {
+    override fun calculateLeftPadding(layoutDirection: androidx.compose.ui.unit.LayoutDirection) = head.calculateLeftPadding(layoutDirection)
+    override fun calculateTopPadding() = head.calculateTopPadding()
+    override fun calculateRightPadding(layoutDirection: androidx.compose.ui.unit.LayoutDirection) = head.calculateRightPadding(layoutDirection)
+    override fun calculateBottomPadding() = bottom()
+}
+
+/** How many times page frames and the bottom bar were composed (for the checks that typing and the keyboard don't). */
+internal object Composed {
+    @Volatile var pages = 0
+    @Volatile var bars = 0
+}
+
+/**
  * A browse page: its list under a header bar (status bar + 60dp). Tab pages put their big title at the left of the
  * header's avatar row (user 12-01 "제목 글자들을 사용자 아이콘 열 좌측에 정렬"), scrolling with the list; pages opened from
  * them show "‹ Title" in the bar (old Page + Header). Scrolled, the bar washes the page under it (old header's wash).
@@ -101,6 +119,7 @@ fun PageFrame(
     pin: (@Composable () -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
+    androidx.compose.runtime.SideEffect { Composed.pages++ }
     val look = LocalLook.current
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val dens = LocalDensity.current
@@ -139,10 +158,12 @@ fun PageFrame(
             .then(if (backdrop != null) Modifier.background(backdrop) else Modifier.background(look.bg))
             .albumWash(LocalWash.current, look.dark, breath, washWidth))
         CompositionLocalProvider(LocalCardBack provides cardBack) {
+        val headTop = (if (fullBleed) 0.dp else top + if (root) 14.dp else 64.dp) + (if (pin != null) pinTop else 0.dp)
+        val headStart = if (pin != null) pinStart else 0.dp
+        val room = remember(padding, headTop, headStart) { FootPadding(PaddingValues(top = headTop, start = headStart)) { padding.calculateBottomPadding() + 24.dp } }
         LazyColumn(Modifier.fillMaxSize().then(if (pullConn != null) Modifier.nestedScroll(pullConn) else Modifier)
             .graphicsLayer { translationY = pull.shown.value * 0.65f }, state = state,
-            contentPadding = PaddingValues(top = (if (fullBleed) 0.dp else top + if (root) 14.dp else 64.dp) + (if (pin != null) pinTop else 0.dp),
-                bottom = padding.calculateBottomPadding() + 24.dp, start = if (pin != null) pinStart else 0.dp),
+            contentPadding = room,
             cacheWindow = PAGE_CACHE) {
             if (root) item(key = "bigTitle") {
                 Row(Modifier.fillMaxWidth().height(46.dp).padding(start = 24.dp, end = 84.dp).graphicsLayer { alpha = 1f - titleA },
@@ -172,7 +193,7 @@ fun PageFrame(
             .albumWash(LocalWash.current, look.dark, breath, washWidth))
         // (over the bar's wash, which reaches a little past the bar's foot, and over the rows going under it)
         if (pin != null && pinTop > 0.dp) Box(Modifier.padding(top = top + 64.dp).fillMaxWidth().height(pinTop).background(look.bg)) { pin() }
-        else if (pin != null && pinStart > 0.dp) Box(Modifier.padding(top = top + 64.dp, bottom = padding.calculateBottomPadding()).width(pinStart).fillMaxHeight()) { pin() }
+        else if (pin != null && pinStart > 0.dp) Box(Modifier.padding(remember(padding, top) { FootPadding(PaddingValues(top = top + 64.dp)) { padding.calculateBottomPadding() } }).width(pinStart).fillMaxHeight()) { pin() }
         Row(Modifier.fillMaxWidth().padding(top = top + 14.dp).height(46.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) Box(Modifier.padding(start = 16.dp).size(44.dp).pressable(Press.ICON, onBack).semantics { contentDescription = "back" }
                 .then(if (roundBar) Modifier.background(roundTint(look), SquircleShape) else Modifier),
