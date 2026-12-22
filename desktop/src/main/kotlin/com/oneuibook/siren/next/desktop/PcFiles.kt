@@ -22,7 +22,7 @@ internal fun swapIn(f: File, text: String) {
     Files.move(tmp.toPath(), f.toPath(), REPLACE_EXISTING, ATOMIC_MOVE)
 }
 
-/** What the app remembers on this PC, by name: the PC's SharedPreferences (screens use the phone's names). */
+/** What the window remembers, by name; all else is in the app's SharedPreferences, by the phone's names. */
 class PcSettings(private val file: File) {
     private val all = Properties().apply { runCatching { load(StringReader(file.readText())) } }
 
@@ -37,12 +37,9 @@ class PcSettings(private val file: File) {
         runCatching { swapIn(file, StringWriter().also { all.store(it, null) }.toString()) }
     }
 
-    /** Several values as one (folders: a line each, no folder's name has a line end in it). */
-    fun list(name: String): List<String> = get(name)?.lines()?.filter { it.isNotEmpty() }.orEmpty()
-    fun setList(name: String, l: List<String>) = set(name, l.joinToString("\n").ifEmpty { null })
 }
 
-/** Sign-ins, each in a file only this Windows user can read (DPAPI): the phone's SecureVault. */
+/** Where 0.1.x kept its sign-in, each in a file only this Windows user can read; now the app's SecureVault has it ([takeOver]). */
 class PcVault(private val dir: File, private val seal: (ByteArray) -> ByteArray = ::seal, private val unseal: (ByteArray) -> ByteArray = ::unseal) {
     operator fun get(name: String): String? = runCatching { unseal(file(name).readBytes()).decodeToString() }.getOrNull()
 

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The PC app's own texts; the rest are the phone's (../next/src/main/res). -->
+<resources>
+    <string name="pc_this">이 PC</string>
+    <string name="pc_default_output">Windows 기본 출력</string>
+    <string name="pc_output_note">다른 출력은 Windows 소리 설정에서 고르면 Siren이 따라가요.</string>
+    <string name="pc_not_yet">PC판에는 아직 없는 기능이에요</string>
+    <string name="pc_update_note">PC 테스트판 %1$s이에요. 새 버전은 아직 직접 받아야 해요.</string>
+    <string name="pc_no_output">소리를 낼 장치가 없어요.</string>
+    <string name="pc_file_failed">이 파일을 틀지 못했어요.</string>
+    <string name="pc_offline">Spotify에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.</string>
+    <string name="pc_spotify_failed">Spotify가 이 곡을 틀지 못했어요.</string>
+    <string name="pc_no_webview">Windows의 WebView2가 없어 Spotify를 쓸 수 없어요.</string>
+    <string name="pc_sign_in_title">Spotify 로그인</string>
+    <string name="pc_sign_in_failed">로그인하지 못했어요: %1$s</string>
+    <string name="pc_sign_in_host">로그인 창에서는 %1$s을(를) 열 수 없어요. Spotify 화면에서 이메일로 로그인해 주세요.</string>
+    <string name="pc_pick_folder">음악이 있는 폴더</string>
+    <string name="pc_folders">음악 폴더</string>
+    <string name="pc_folder_add">폴더 추가</string>
+    <string name="pc_folders_note">Siren은 파일을 읽기만 해요. 폴더를 목록에서 빼도 파일은 지워지지 않아요.</string>
+    <string name="pc_reading">곡 정보를 읽는 중: %1$d곡 남음</string>
+    <string name="pc_looking">곡을 찾는 중…</string>
+    <string name="pc_songs">%1$d곡</string>
+    <string name="pc_spotify_state_none">로그인 안 됨</string>
+    <string name="pc_spotify_state_signing">다른 창에서 로그인하는 중</string>
+    <string name="pc_spotify_state_connecting">연결하는 중…</string>
+    <string name="pc_spotify_state_ready">이 PC에서 재생할 준비가 됐어요</string>
+    <string name="pc_label">Spotify 앱의 음질 표시 읽어 보기</string>
+    <string name="pc_label_note">시험용이에요. Spotify 앱 창을 연 채 곡을 틀고 눌러 주세요. Siren은 그 창에 보이는 글자만 한 번 읽어요.</string>
+    <string name="pc_label_reading">읽는 중…</string>
+    <string name="pc_report">상태 복사</string>
+    <string name="pc_report_note">곡 이름, 폴더, 계정 정보는 들어가지 않아요.</string>
+    <!-- in place of the phone's -->
+    <string name="local_empty">아직 곡이 없어요. 음악이 있는 폴더를 추가해 주세요.</string>
+    <string name="net_add_folder">음악 폴더 추가</string>
+</resources>

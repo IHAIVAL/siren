@@ -9,7 +9,7 @@ plugins {
 }
 
 // The PC app's own version (docs/RUST_PC_PLAN.md question 7 is open); the same as VERSION in Main.kt.
-version = "0.1.1"
+version = "0.2.0"
 
 // Compose without Material, as on the phone (CLAUDE.md)
 configurations.configureEach {
@@ -28,6 +28,20 @@ kotlin { jvmToolchain(21) }
 
 // The phone's own screens (ui/), with the libraries they bring (ui/README.md)
 apply(from = "../ui/shared.gradle.kts")
+
+// (the PC's own texts beside them, res/values, values-ko and values-ja)
+tasks.named("pcStrings") { (property("res") as ConfigurableFileCollection).from(fileTree("res") { include("*/*.xml") }) }
+
+// Rules and small parts of the phone's that are not in ui/ yet and need nothing of a phone, built from where they are
+val phoneParts = tasks.register<Sync>("phoneParts") {
+    from("../next/src/main/kotlin") {
+        val next = "com/oneuibook/siren/next"
+        include("$next/browse/ContextQueue.kt", "$next/playback/SleepTimer.kt", "$next/playback/SongStages.kt",
+            "$next/playback/TrackBpm.kt", "$next/spotify/PlayReasons.kt", "$next/settings/Controls.kt")
+    }
+    into(layout.buildDirectory.dir("phone-parts"))
+}
+kotlin.sourceSets.main { kotlin.srcDir(phoneParts) }
 
 // ---------------------------------------------------------------- the Rust side: ../core (as it is) and native/
 
@@ -94,7 +108,7 @@ compose.desktop {
             description = "Siren"
             appResourcesRootDir.set(layout.buildDirectory.dir("app-resources"))
             // java.net.http: none; jdk.unsupported: JNA and Compose
-            modules("jdk.unsupported", "jdk.accessibility")
+            modules("jdk.unsupported", "jdk.accessibility", "jdk.crypto.ec")
         }
         // (R8's counterpart for desktops, ProGuard, would need rules for JNA; it is not that big)
         buildTypes.release.proguard { isEnabled.set(false) }

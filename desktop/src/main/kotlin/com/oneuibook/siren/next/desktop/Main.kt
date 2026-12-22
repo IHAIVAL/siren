@@ -1,10 +1,13 @@
 package com.oneuibook.siren.next.desktop
 
+import android.widget.Toast
+import androidx.activity.compose.BackStack
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
@@ -15,13 +18,15 @@ import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import com.oneuibook.siren.next.settings.PcSettings
 import kotlinx.coroutines.delay
 import java.awt.Dimension
+import java.awt.EventQueue
 import java.awt.GraphicsEnvironment
 import java.io.File
 
 /** The PC app's own version (docs/RUST_PC_PLAN.md question 7 is open). */
-const val VERSION = "0.1.1"
+const val VERSION = "0.2.0"
 
 /** `--check <folder>`: what CI runs, see [SelfCheck]; otherwise the app. */
 fun main(args: Array<String>) {
@@ -29,7 +34,11 @@ fun main(args: Array<String>) {
     val check = args.indexOf("--check").takeIf { it >= 0 }?.let { File(args.getOrElse(it + 1) { "." }) }
     val dir = check?.resolve("data") ?: PcApp.dataDir
     val one = OnlyOne.of(dir) ?: return
-    val app = PcApp(dir)
+    var made: PcApp? = null
+    EventQueue.invokeAndWait { made = PcApp(dir) }
+    val app = made!!
+    PcSettings.page = { _, page, padding, root -> PcSettingsPage(app, page, padding, root) }
+    Toast.shown = { app.browse.menu.say(it) }
     // (never larger than the screen: a handheld has 1280×720 dp, less its taskbar)
     val screen = GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
     val size = DpSize(
@@ -56,9 +65,10 @@ fun main(args: Array<String>) {
                 // (what a text field did not take)
                 val f = when {
                     e.type != KeyEventType.KeyDown -> null
-                    e.key == Key.Spacebar -> app::toggle
-                    e.key == Key.DirectionRight && e.isCtrlPressed -> app::next
-                    e.key == Key.DirectionLeft && e.isCtrlPressed -> app::previous
+                    e.key == Key.Escape || e.key == Key.DirectionLeft && e.isAltPressed -> ({ BackStack.back(); Unit })
+                    e.key == Key.Spacebar -> app.play::toggle
+                    e.key == Key.DirectionRight && e.isCtrlPressed -> app.play::next
+                    e.key == Key.DirectionLeft && e.isCtrlPressed -> app.play::previous
                     else -> null
                 }
                 f?.invoke()
@@ -73,7 +83,8 @@ fun main(args: Array<String>) {
                 }
             }
             if (check != null) LaunchedEffect(Unit) { SelfCheck(app, check).run(window) }
-            PcScreen(app)
+            LaunchedEffect(Unit) { app.touch = Touch.on(window) }
+            PcShell(app, screen = screen.width.toFloat() to screen.height.toFloat())
         }
     }
 }

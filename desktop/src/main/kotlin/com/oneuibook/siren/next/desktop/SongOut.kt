@@ -98,6 +98,9 @@ class SongOut(private val open: (rate: Int, aheadMs: Int) -> PcOutput = ::Window
     /** How many of the engine's frames were heard. */
     fun heard(): ULong = synchronized(lock) { heardNow() }.toULong()
 
+    /** What Windows calls the output that is open. */
+    val device: String? get() = synchronized(lock) { out?.name }
+
     /** The output for the self test. */
     fun report(): String = synchronized(lock) {
         (out?.let { "$rate Hz, ${it.report()}" } ?: "nothing open") + ", opened again $reopened" + names.joinToString(prefix = "; ")

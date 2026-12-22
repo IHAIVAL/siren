@@ -1,72 +1,348 @@
 package com.oneuibook.siren.next.desktop
 
+import android.content.Context
+import android.content.SharedPreferences
+import android.net.Uri
+import android.os.SystemClock
+import android.widget.Toast
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
+import com.oneuibook.siren.next.BuildConfig
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.SecureVault
+import com.oneuibook.siren.next.SirenApp
+import com.oneuibook.siren.next.art.AlbumNotes
+import com.oneuibook.siren.next.art.CanvasStore
+import com.oneuibook.siren.next.art.MotionStore
+import com.oneuibook.siren.next.art.MyMotionStore
+import com.oneuibook.siren.next.art.TrackArtStore
+import com.oneuibook.siren.next.browse.BrowseModel
+import com.oneuibook.siren.next.browse.ContextQueue
+import com.oneuibook.siren.next.browse.Images
+import com.oneuibook.siren.next.browse.Items
+import com.oneuibook.siren.next.browse.RecapStore
 import com.oneuibook.siren.next.core.ffi.coreVersion
-import com.oneuibook.siren.next.desktop.ffi.MusicException
-import com.oneuibook.siren.next.desktop.ffi.MusicFolders
-import com.oneuibook.siren.next.desktop.ffi.MusicProgress
-import com.oneuibook.siren.next.desktop.ffi.MusicSong
 import com.oneuibook.siren.next.desktop.ffi.SpotifyLabel
 import com.oneuibook.siren.next.desktop.ffi.pickFolder
+import com.oneuibook.siren.next.desktop.ffi.songQuality
 import com.oneuibook.siren.next.desktop.ffi.spotifyLabel
+import com.oneuibook.siren.next.lyrics.AppleTtml
+import com.oneuibook.siren.next.lyrics.Fill
+import com.oneuibook.siren.next.lyrics.IsrcFind
+import com.oneuibook.siren.next.lyrics.LyricOffsets
+import com.oneuibook.siren.next.lyrics.LyricsFor
+import com.oneuibook.siren.next.lyrics.LyricsHttp
+import com.oneuibook.siren.next.lyrics.LyricsQuery
+import com.oneuibook.siren.next.lyrics.LyricsStore
+import com.oneuibook.siren.next.lyrics.LyricsText
+import com.oneuibook.siren.next.lyrics.LyricsTitle
+import com.oneuibook.siren.next.lyrics.LyricsTrail
+import com.oneuibook.siren.next.lyrics.Misses
+import com.oneuibook.siren.next.lyrics.SyncPick
+import com.oneuibook.siren.next.playback.SleepTimer
+import com.oneuibook.siren.next.playback.SongStages
+import com.oneuibook.siren.next.playback.TrackBpm
+import com.oneuibook.siren.next.settings.CanvasLook
+import com.oneuibook.siren.next.settings.Looks
+import com.oneuibook.siren.next.spotify.ApiError
+import com.oneuibook.siren.next.spotify.PlayReasons
+import com.oneuibook.siren.next.spotify.SpotifyApi
+import com.oneuibook.siren.next.spotify.SpotifyAuth
+import com.oneuibook.siren.next.spotify.SpotifyBrowse
+import com.oneuibook.siren.next.spotify.UpNext
+import com.oneuibook.siren.next.state.PlayerState
+import com.oneuibook.siren.next.state.PlayerStore
+import com.oneuibook.siren.next.state.Quality
+import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.state.Track
+import com.oneuibook.siren.next.state.TrackId
+import com.oneuibook.siren.next.ui.Glyph
+import com.oneuibook.siren.next.ui.OutputLabel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
+import org.json.JSONObject
 import java.io.File
-import java.text.Collator
+import java.util.Base64
+import java.util.Locale
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import kotlin.concurrent.thread
 
-/** An album of the user's folders. */
-class Album(val key: String, val title: String, val artist: String, val songs: List<MusicSong>)
-
-/** Siren on the PC behind its screens: what it plays, the user's music folders, Spotify, and what it remembers. */
-class PcApp(val dir: File) : AutoCloseable {
-    enum class Source { FOLDERS, SPOTIFY }
-
-    /** The user's folders as they were last read. [reading]: how many songs' tags are still to be read; null: nothing is. */
-    data class Music(val folders: List<String> = emptyList(), val songs: List<MusicSong> = emptyList(), val albums: List<Album> = emptyList(), val reading: Int? = null)
-
+/**
+ * Siren on the PC behind the shared screens: what the phone's SirenApp.onCreate makes, with this PC's own files, players
+ * and folders. [dir]: where it keeps its data. Made on the window's thread, before the window. Not here yet: YouTube Music,
+ * music servers, shared playlists, lyrics of a song's other versions, Canvas and Apple's moving covers.
+ */
+class PcApp(val dir: File) : SirenApp(File(dir, "app")), AutoCloseable {
+    val prefs: SharedPreferences = getSharedPreferences("siren", Context.MODE_PRIVATE)
     val settings = PcSettings(File(dir, "settings"))
     val out = SongOut()
-    val player = PcPlayer(out)
-    val spotify = SpotifyPc(PcVault(File(dir, "vault")), "Spotify 로그인")
-    /** Whose song the player shows. */
-    var source by mutableStateOf(settings["source"]?.let { s -> Source.entries.firstOrNull { it.name == s } } ?: Source.FOLDERS)
-        private set
-    var music by mutableStateOf(Music(settings.list(FOLDERS)))
-        private set
-    private val folders = MusicFolders(File(dir, "music/index.json").path, music.folders)
-    val covers = Covers(folders::picture)
-    private val scans = Executors.newSingleThreadExecutor { Thread(it, "siren-scan").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }
+    val files = PcPlayer(out)
+    val folders: PcLibrary
+    val auth: SpotifyAuth
+    val api: SpotifyApi
+    val spotify: SpotifyPc
+    val player: PcPlay
+    val sleep: SleepTimer
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     init {
-        player.started = { turn(Source.FOLDERS); spotify.pause() }
-        spotify.started = { turn(Source.SPOTIFY); player.pause() }
+        BuildConfig.VERSION_NAME = VERSION
+        SecureVault.seal = Dpapi
+        takeOver(PcVault(File(dir, "vault")), settings, prefs)
+        Looks.load(prefs)
+        CanvasLook.load(prefs)
+        store = PlayerStore()
+        folders = PcLibrary(File(dir, "music"), prefs) { getString(R.string.unknown_artist) }
+        library = folders
+        lyricOffsets = LyricOffsets(prefs)
+        auth = SpotifyAuth(prefs)
+        api = SpotifyApi(auth, prefs)
+        art()
+        browse = BrowseModel(SpotifyBrowse(api, File(cacheDir, "browse")), prefs, { auth.loggedIn }, io, auth,
+            likedFile = File(filesDir, "liked.json"), likedIo = one("siren-liked"))
+        browse.local = folders
+        // (no Spotify there yet: the user's own music is what there is to see)
+        if (!auth.loggedIn && !prefs.contains("source")) browse.pickSource(Source.LOCAL)
+        lyrics()
+        spotify = SpotifyPc(io, account)
+        player = PcPlay(store, files, spotify, folders, io, ::qualityOf, ahead = { id, l -> upNext.fromPlayer(id, l) }, failed = ::failed)
+        play = player
+        upNext()
+        sleep = SleepTimer(store, { play.toggle() }, player::level, main)
+        sleep.onHoldNext = { files.heldChanged() }
+        files.held = { sleep.endOfSong }
+        files.stopped = { main.post { sleep.consumeEndOfSong() } }
+        follow()
     }
 
     fun start() {
-        scan()
+        folders.load()
         thread(name = "siren-start", isDaemon = true) { spotify.start(File(dir, "web")) }
     }
 
-    private fun turn(to: Source) { source = to; settings["source"] = to.name }
+    private fun quiet(name: String) = { r: Runnable -> Thread(r, name).apply { isDaemon = true } }
+    private fun one(name: String): ExecutorService = Executors.newSingleThreadExecutor(quiet(name))
 
-    // ---- what plays, whichever it is
+    // ---- the parts, as the phone makes them
 
-    val playing: Boolean get() = if (source == Source.SPOTIFY) spotify.now?.playing == true else player.now.playing
-    fun toggle() = if (source == Source.SPOTIFY) spotify.toggle() else player.toggle()
-    fun next() = if (source == Source.SPOTIFY) spotify.next() else player.next()
-    fun previous() = if (source == Source.SPOTIFY) spotify.previous() else player.previous()
-    fun seek(ms: Long) = if (source == Source.SPOTIFY) spotify.seek(ms) else player.seek(ms)
-    fun positionMs(): Long = if (source == Source.SPOTIFY) spotify.now?.positionMs(System.nanoTime()) ?: 0 else player.positionMs()
-    fun durationMs(): Long = if (source == Source.SPOTIFY) spotify.now?.durationMs ?: 0 else player.durationMs()
+    private fun art() {
+        art = TrackArtStore(cacheDir, one("siren-art"), Executors.newFixedThreadPool(2, quiet("siren-cover")))
+        art.local = { folders.picture(it, TrackArtStore.MAX_COVER_PX) }
+        Images.dir = File(cacheDir, "browse_img")
+        Images.local = { key, px -> folders.picture(key, px) }
+        myMotion = MyMotionStore(File(filesDir, MyMotionStore.DIR), File(filesDir, MyMotionStore.COVER_DIR), File(filesDir, MyMotionStore.RECORD), one("siren-my-covers"))
+        myMotion.tidy()
+        myMotion.localAlbum = { t -> library.albumKeyOf(t.id) }
+        myMotion.localNames = { k -> library.tracksFor(k).map { it.artist to (it.albumGroup ?: it.album) }.distinct() }
+        art.artOf = { t -> myMotion.coverKey(t) }
+        art.wideOf = { key -> myMotion.wideFile(key)?.let { folders.picture("file://" + it.path, TrackArtStore.MAX_COVER_PX) } }
+        Images.swap = { u -> myMotion.albumCover(u) }
+        // (nothing plays a clip on the PC yet, so none is asked for)
+        val none = MotionStore.Look(null)
+        canvas = CanvasStore(File(cacheDir, CanvasStore.DIR), io, { null }, { CanvasStore.Mode.OFF }, { false })
+        motion = MotionStore(File(cacheDir, MotionStore.DIR), io, { none }, { none }, asking = { false })
+        motionArt = TrackArtStore(File(cacheDir, "motion_art"), io)
+        motionArt.ownOnly = true
+        notes = AlbumNotes(File(filesDir, AlbumNotes.FILE), io, { _, _ -> none }, { Triple(null, "", false) }, asking = { false })
+    }
 
-    // ---- the folders
+    /** A song's ISRC from an answer of Spotify's already kept, or null. */
+    private fun isrcOf(key: String): String? = runCatching {
+        val id = TrackId(key)
+        if (id.source != Source.SPOTIFY) null else browse.spotify.saved("/tracks/${id.local}")?.optJSONObject("external_ids")?.optString("isrc")
+    }.getOrNull()?.trim()?.ifEmpty { null }
+
+    private fun lyrics() {
+        val korean = Locale.getDefault().language == "ko"
+        val http = LyricsHttp.URL
+        val ttmlMisses = Misses(File(cacheDir, "lyrics_ttml_miss.json"), AppleTtml.MISS_TTL_MS)
+        val isrcFind = IsrcFind(http, File(filesDir, IsrcFind.FILE))
+        val pick = SyncPick.default(http, Executors.newFixedThreadPool(SyncPick.THREADS, quiet("siren-sync")), ::isrcOf, ttmlMisses, isrcFind)
+        val fill = Fill.default(http, File(cacheDir, "lyrics_miss.json"))
+        LyricsTitle.file = File(filesDir, LyricsTitle.FILE)
+        lyrics = LyricsStore(File(cacheDir, "lyrics"), one("siren-lyrics"), { q, key ->
+            val lp = browse.lyrics
+            val wantKo = korean && lp.koTrans()
+            LyricsTrail.begin(key)
+            val sync = lp.asked(sync = true)
+            // (the synced lyrics show at once, the translation is laid on when it comes)
+            val synced = pick.find(q, wantKo, sync, key)?.also { lyrics.early(key, it) }
+            if (lyrics.stopped(key)) return@LyricsStore synced
+            fill.run(q, synced, wantKo, key, lp.asked(sync = false), stop = { lyrics.stopped(key) })
+                ?.let { LyricsText.fitEnds(it, q.durationMs) }
+        }, forget = { fill.forget(it); ttmlMisses.forget(it) }, aheadIo = one("siren-lyrics-ahead"),
+            isrcKnown = { k -> AppleTtml.ID !in browse.lyrics.asked(sync = true) || isrcOf(k) != null || !isrcFind.saved(k).isNullOrEmpty() },
+            lateIsrc = { t -> AppleTtml.ID in browse.lyrics.asked(sync = true) &&
+                (isrcOf(t.id.value) != null || isrcFind.find(LyricsQuery(t.artist, t.title, t.album, t.durationMs, t.id.value)).isrc != null) })
+    }
+
+    private fun upNext() {
+        upNext = UpNext(store, { api.call("GET", "/me/player/queue") },
+            fallback = { uri, id, title ->
+                ContextQueue.after(browse.spotify, uri, id, title)?.map {
+                    Track(TrackId.of(Source.SPOTIFY, it.id), it.title, it.subtitle, it.albumName, it.durationMs, it.image, albumId = it.albumUri.substringAfter("spotify:album:", ""))
+                }
+            },
+            nameOf = { uri ->
+                val p = uri.split(":")
+                fun named(o: JSONObject, songs: Int) = o.optString("name").ifEmpty { null }?.let { it to maxOf(0, songs) }
+                when {
+                    p.size == 3 && p[1] == "playlist" -> browse.spotify.get("/playlists/${p[2]}").let { named(it, Items.total(it)) }
+                    p.size == 3 && p[1] == "album" -> browse.spotify.get("/albums/${p[2]}").let { named(it, it.optInt("total_tracks", 0)) }
+                    else -> null
+                }
+            },
+            io = { io.execute(it) }, later = { ms, f -> main.postDelayed(f, ms) }, clock = SystemClock::elapsedRealtime)
+        browse.spotify.onQueueAdd = { main.post { upNext.changed() } }
+    }
+
+    private fun follow() {
+        val stages = SongStages(SystemClock::elapsedRealtime) { ms, f -> main.postDelayed(f, ms) }
+        val tempo = TrackBpm(LyricsHttp.URL, io, File(cacheDir, TrackBpm.FILE), uriOf = { t -> folders.file(t.id.value)?.file },
+            readHead = { f -> TrackBpm.head { File(f).inputStream() } }, isrcOf = { isrcOf("spotify:$it") })
+        var tempoFor: TrackId? = null
+        fun ahead(s: PlayerState) {
+            art.follow(if (stages.due(SongStages.ART_AHEAD_MS)) s else s.copy(upNext = s.upNext.take(SongStages.ART_AT_ONCE)))
+            lyrics.follow(s, ahead = stages.due(SongStages.LYRICS_AHEAD_MS))
+        }
+        scope.launch {
+            store.state.collect { s ->
+                val t = s.track
+                if (t != null && t.id != tempoFor) {
+                    tempoFor = t.id
+                    tempo.request(t) { bpm -> main.post { store.update { if (it.track?.id == t.id && it.bpm != bpm) it.copy(bpm = bpm) else it } } }
+                }
+                stages.follow(t?.id) { ahead(store.value) }
+                ahead(s)
+                myMotion.follow(s)
+                lyricOffsets.follow(listOfNotNull(t?.id) + s.upNext.take(1).map { it.id })
+                if (t?.id?.source == Source.SPOTIFY) upNext.follow(s)
+                RecapStore.onState(this@PcApp, t, s.playback.playing)
+                browse.scrobbler.onState(t, s.playback.playing)
+                browse.onState(s)
+            }
+        }
+        scope.launch {
+            var first = true
+            browse.lyrics.version.collect { if (!first) lyrics.reset(store.value, clearDisk = false); first = false }
+        }
+        scope.launch {
+            myMotion.changes.collect { n -> if (n > 0) { store.value.prebuild.forEach { art.remake(it) }; Images.version++ } }
+        }
+        // the cover's colours become the player's once its art is made
+        scope.launch {
+            combine(store.state, art.ready) { s, ready -> s.track?.let { ready[it.id]?.palette } }
+                .collect { p -> if (p != null && p != store.value.palette) store.update { it.copy(palette = p) } }
+        }
+    }
+
+    private fun qualityOf(file: String): Quality? =
+        runCatching { songQuality(file) }.getOrNull()?.let { Quality(it.codec, it.kbps.toInt(), it.bits.toInt(), it.hz.toInt() / 1000f) }
+
+    // ---- what the shared screens ask of it
+
+    @Composable override fun output() = OutputLabel(stringResource(R.string.pc_this), Glyph.DEVICE_PC)
+
+    override fun playFromQueue(i: Int) {
+        if (player.owner == PcPlay.Owner.FILES) { player.jump(i); return }
+        val s = store.value
+        val spot = s.upNext.filter { it.id.source == Source.SPOTIFY }
+        val t = s.upNext.getOrNull(i)?.takeIf { it.id.source == Source.SPOTIFY } ?: return
+        val uris = spot.map { "spotify:track:" + it.id.local }
+        val at = spot.indexOfFirst { it.id == t.id }.coerceAtLeast(0)
+        upNext.playedFrom(i)
+        val ctx = s.context.uri
+        if (ctx != null && (ctx.contains(":playlist:") || ctx.contains(":album:"))) play.playContext(ctx, uris[at], uris, at) else play.playUris(uris, at)
+    }
+
+    override fun toggleSing() {
+        val l = (store.value.track?.let { lyrics.lyrics.value[it.id] } as? LyricsFor.Found)?.lyrics
+        store.update { it.withSing(!it.singOn, l?.hasPron == true) }
+    }
+
+    override fun shared() { say(getString(R.string.copied)) }
+
+    fun say(text: String) = main.post { Toast.makeText(this, text, Toast.LENGTH_SHORT).show() }
+
+    // ---- Spotify's account
+
+    private val account: SpotifyPc.Backend get() = object : SpotifyPc.Backend {
+        override val signedIn: Boolean get() = auth.loggedIn
+        override fun token(): String = auth.token()
+        override fun call(method: String, path: String, json: String?): JSONObject = api.call(method, path, json)
+        override fun refused() { main.post { auth.logout(); browse.refresh++ } }
+        override fun returned(address: String) {
+            runCatching { auth.handleRedirect(Uri.parse(address)) }.fold({
+                main.post {
+                    browse.refresh++
+                    browse.loadProfile()
+                    browse.pickSource(Source.SPOTIFY)
+                    spotify.connect()
+                }
+            }) { e ->
+                spotify.signOut()
+                // (said no on Spotify's page: nothing to tell)
+                if ((e as? ApiError)?.reason != "login" || "denied" !in e.message.orEmpty()) say(getString(R.string.pc_sign_in_failed, (e as? ApiError)?.message ?: e.javaClass.simpleName))
+            }
+        }
+    }
+
+    /** Opens Spotify's sign-in; false: no Client ID to do it with yet. */
+    fun signIn(): Boolean {
+        if (!auth.configured) return false
+        if (spotify.step == SpotifyPc.Step.NO_ENGINE) say(getString(R.string.pc_no_webview))
+        else runCatching { auth.authorizeUrl() }.onSuccess { spotify.signIn(it, getString(R.string.pc_sign_in_title)) }.onFailure { say("${it.message}") }
+        return true
+    }
+
+    private fun failed(where: String, why: String) {
+        val text = when (where) {
+            "output" -> getString(R.string.pc_no_output)
+            "file" -> getString(R.string.pc_file_failed)
+            "offline" -> getString(R.string.pc_offline)
+            "account_error" -> getString(R.string.why_premium)
+            "token", "authentication_error" -> getString(R.string.why_signed_out)
+            "sign-in" -> getString(R.string.pc_sign_in_host, why)
+            "play" -> playFailed(why)
+            else -> getString(R.string.pc_spotify_failed)
+        }
+        // (an account that never signed in here has nothing to be told of its player)
+        if (auth.loggedIn || where == "output" || where == "file" || where == "sign-in") say(text)
+    }
+
+    /** [why]: what Spotify answered to a play, "<code> <reason>". */
+    private fun playFailed(why: String): String {
+        val code = why.substringBefore(' ').toIntOrNull() ?: 0
+        if (code == 0) return getString(R.string.pc_offline)
+        val reason = why.substringAfter(' ', "")
+        val known = when (PlayReasons.kind(code, reason, reason)) {
+            PlayReasons.Kind.NOT_CONTROLLABLE -> R.string.why_not_controllable
+            PlayReasons.Kind.PREMIUM -> R.string.why_premium
+            PlayReasons.Kind.RATE_LIMITED -> R.string.why_rate_limited
+            PlayReasons.Kind.NO_DEVICE -> R.string.why_no_device
+            PlayReasons.Kind.CANT_PLAY_THIS -> R.string.why_cant_play_this
+            PlayReasons.Kind.NO_MORE_SONGS -> R.string.why_no_more_songs
+            PlayReasons.Kind.SIGNED_OUT -> R.string.why_signed_out
+            else -> return getString(R.string.play_failed_code, "$code")
+        }
+        return getString(known)
+    }
+
+    // ---- the PC's own
 
     /** Opens Windows' window for a folder; the one chosen is read from then on. */
     fun addFolder() = thread(name = "siren-pick", isDaemon = true) {
-        val f = runCatching { pickFolder("음악이 있는 폴더") }.getOrNull() ?: return@thread
-        if (f !in music.folders) useFolders(music.folders + f)
+        val f = runCatching { pickFolder(getString(R.string.pc_pick_folder)) }.getOrNull() ?: return@thread
+        val l = folders.scan.value.folders
+        if (f !in l) folders.useFolders(l + f)
     }
 
     /** What the try with Spotify's own app said last ([spotifyLabel]); "": it is being asked. */
@@ -82,56 +358,23 @@ class PcApp(val dir: File) : AutoCloseable {
         }
     }
 
-    fun removeFolder(f: String) = useFolders(music.folders - f)
-
-    fun useFolders(l: List<String>) {
-        settings.setList(FOLDERS, l)
-        music = music.copy(folders = l)
-        scan()
-    }
-
-    /** Looks for new and changed files. */
-    fun scan() {
-        folders.stop()
-        scans.execute {
-            show(null)
-            val l = music.folders
-            music = music.copy(reading = if (l.isEmpty()) null else 0)
-            try {
-                folders.scan(l, object : MusicProgress {
-                    override fun found(songs: UInt, read: UInt) = show((songs - read).toInt())
-                })
-            } catch (_: MusicException) { }
-            show(null)
-        }
-    }
-
-    private fun show(reading: Int?) {
-        val songs = folders.songs(true, "알 수 없는 가수").sortedWith(byTitle)
-        val albums = songs.groupBy { it.albumKey }.map { (k, l) ->
-            val f = l.minBy(::order)
-            val by = l.map { it.artist }.distinct()
-            Album(k, f.albumGroup ?: f.album, if (by.size == 1) by[0] else "여러 가수", l.sortedBy(::order))
-        }.sortedWith { a, b -> collator.compare(a.title, b.title) }
-        music = music.copy(songs = songs, albums = albums, reading = reading)
-    }
-
-    private val collator = Collator.getInstance()
-    private val byTitle = Comparator<MusicSong> { a, b -> collator.compare(a.title, b.title) }
+    /** How the window takes a finger ([Touch]), for the report. */
+    var touch = "not asked"
 
     /** For the user to send when something is wrong: no song, folder, account or token. */
     fun report(): String = listOf(
         "Siren PC $VERSION", Pc.system(), "core " + try { coreVersion() } catch (e: Throwable) { "$e" },
-        "sound: " + out.report(), "player: ${if (player.now.error == null) "ok" else "stopped by an error"}",
-        "folders: ${music.folders.size}, songs ${music.songs.size}, unread ${music.reading ?: 0}",
-        "spotify: ${spotify.step}, WebView2 ${spotify.engine}, Widevine ${spotify.widevine}",
-        "label: ${label ?: "not tried"}",
+        "sound: " + out.report(), "player: ${player.owner}, ${if (files.now.error == null) "ok" else "stopped by an error"}",
+        "folders: ${folders.scan.value.folders.size}, songs ${folders.state.value.songs.size}, unread ${folders.scan.value.unread ?: 0}",
+        "spotify: ${spotify.step}, ${if (auth.loggedIn) "signed in" else "signed out"}, WebView2 ${spotify.engine}, Widevine ${spotify.widevine}",
+        "label: ${label ?: "not tried"}", "touch: $touch",
         "errors: " + spotify.errors.takeLast(8).joinToString(" | ").ifEmpty { "none" },
     ).joinToString("\n")
 
     override fun close() {
-        folders.stop()
-        player.close()
+        scope.cancel()
+        folders.close()
+        files.close()
         spotify.close()
     }
 
@@ -143,9 +386,27 @@ class PcApp(val dir: File) : AutoCloseable {
                 l.found.take(8).joinToString("") { " [${it.word}${if (it.exact) "" else " in ${it.letters} letters"}, ${it.kind}, ${(it.across * 100).toInt()}:${(it.down * 100).toInt()}]" }
         }
 
-        private const val FOLDERS = "music_folders"
-        private fun order(s: MusicSong) = s.disc * 10_000L + if (s.track == 0) 9_999 else s.track
-
         val dataDir: File get() = File(System.getenv("LOCALAPPDATA") ?: System.getProperty("java.io.tmpdir"), "Siren")
     }
+}
+
+/** What 0.1.x kept its own way, its sign-in and folders, is where the shared screens look for it from now on. */
+internal fun takeOver(vault: PcVault, settings: PcSettings, prefs: SharedPreferences) {
+    val id = vault["spotify_client"]
+    val token = vault["spotify_refresh"]
+    if (id != null && !prefs.contains("client_id")) {
+        prefs.edit().putString("client_id", id).apply()
+        if (token != null && SecureVault.put(prefs, "refresh_token", token)) prefs.edit().putString("granted_scope", SpotifyAuth.SCOPES).apply()
+    }
+    if (id != null) { vault.set("spotify_client", null); vault.set("spotify_refresh", null) }
+    settings["music_folders"]?.let { l ->
+        if (!prefs.contains(PcLibrary.FOLDERS)) prefs.edit().putString(PcLibrary.FOLDERS, l).apply()
+        settings["music_folders"] = null
+    }
+}
+
+/** The user's secrets, sealed by Windows for this Windows user (DPAPI); on another computer or as another user they do not open. */
+private object Dpapi : SecureVault.Seal {
+    override fun seal(plain: String): String? = runCatching { Base64.getEncoder().encodeToString(com.oneuibook.siren.next.desktop.ffi.seal(plain.encodeToByteArray())) }.getOrNull()
+    override fun open(sealed: String): String? = runCatching { com.oneuibook.siren.next.desktop.ffi.unseal(Base64.getDecoder().decode(sealed)).decodeToString() }.getOrNull()
 }

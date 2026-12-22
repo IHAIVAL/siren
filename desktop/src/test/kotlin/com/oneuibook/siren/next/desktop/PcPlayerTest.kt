@@ -3,6 +3,7 @@ package com.oneuibook.siren.next.desktop
 import com.oneuibook.siren.next.desktop.ffi.DesktopException
 import com.oneuibook.siren.next.desktop.ffi.MusicSong
 import com.sun.jna.Pointer
+import com.oneuibook.siren.next.state.RepeatMode
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -172,12 +173,51 @@ class PcPlayerTest {
         assertEquals(listOf(0.25f, 0.75f), heard().map { it.first })
     }
 
+    @Test fun `repeat brings the list round, and one song again`() {
+        player.repeat(RepeatMode.ALL)
+        player.play(listOf(song(0.25f, 300), song(0.5f, 300)), 0)
+        waitFor("the second") { player.now.index == 1 }
+        waitFor("the first again") { player.now.index == 0 }
+        player.repeat(RepeatMode.ONE)
+        val was = heard().size
+        waitFor("the same once more") { heard().size == was && heard().last().second > 500 }
+        assertEquals(0, player.now.index)
+        // (asked for: the other)
+        player.next()
+        waitFor("the second") { player.now.index == 1 }
+    }
+
+    @Test fun `shuffle keeps the song playing, and its end is the list's`() {
+        val l = (1..6).map { song(it / 10f, 9000) }
+        player.play(l, 2)
+        player.shuffle(true)
+        waitFor("shuffle") { player.now.shuffle }
+        assertEquals(l[2], player.now.song)
+        assertEquals(0, player.now.index)
+        assertEquals(l.toSet(), player.now.queue.toSet())
+        player.shuffle(false)
+        waitFor("as it was") { !player.now.shuffle }
+        assertEquals(l to 2, player.now.queue to player.now.index)
+    }
+
+    @Test fun `the sleep timer lets the song end and nothing follow`() {
+        var hold = false
+        var stopped = false
+        player.held = { hold }
+        player.stopped = { stopped = true }
+        player.play(listOf(song(0.25f, 500), song(0.5f, 500)), 0)
+        hold = true
+        player.heldChanged()
+        waitFor("the end") { stopped && !player.now.playing }
+        assertEquals(listOf(0.25f), heard().map { it.first })
+    }
+
     @Test fun `settings and secrets stay`() {
         val f = File(tmp.root, "d/settings")
-        PcSettings(f).run { set("window", "1200x700"); setList("folders", listOf("C:\\음악", "D:\\a b")); set("gone", "x"); set("gone", null) }
+        PcSettings(f).run { set("window", "1200x700"); set("folders", "C:\\음악\nD:\\a b"); set("gone", "x"); set("gone", null) }
         PcSettings(f).run {
             assertEquals("1200x700", get("window"))
-            assertEquals(listOf("C:\\음악", "D:\\a b"), list("folders"))
+            assertEquals("C:\\음악\nD:\\a b", get("folders"))
             assertEquals(null, get("gone"))
         }
         fun turn(b: ByteArray) = ByteArray(b.size) { (b[it].toInt() xor 0x55).toByte() }

@@ -6,28 +6,37 @@ import androidx.compose.runtime.setValue
 import com.oneuibook.siren.next.desktop.ffi.WebListener
 import com.oneuibook.siren.next.desktop.ffi.WebPlayer
 import com.oneuibook.siren.next.desktop.ffi.webEngineVersion
+import com.oneuibook.siren.next.spotify.ApiError
+import com.oneuibook.siren.next.spotify.SdkState
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.security.SecureRandom
 import java.util.Base64
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
-/** A Spotify song, or a playlist ([uri] says which). */
-data class SpotifyRow(val uri: String, val title: String, val by: String, val album: String, val durationMs: Long, val art: String)
-
 /**
- * Spotify on the PC: its own web player, hidden in this PC's WebView2 (resources/spotify.html). The sign-in is kept sealed
- * in [vault]; the access token never comes here, and neither goes into [errors]. Told by the browser's thread, read by the
- * screen's.
+ * Spotify's own web player on the PC, hidden in this PC's WebView2 (resources/spotify.html): the phone's SpotifyWebDevice
+ * and the part of its SpotifyPlayback that plays here. The sign-in is the phone's too (SpotifyAuth): the page gets an
+ * access token when its player asks for one and keeps nothing. No token goes into [errors]. Told by the browser's thread,
+ * which must not wait: what asks the network runs on [io].
  */
-class SpotifyPc(private val vault: PcVault, private val signInTitle: String) : WebListener, AutoCloseable {
-    enum class Step { NO_ENGINE, STARTING, SIGNED_OUT, SIGNING_IN, CONNECTING, READY }
-
-    data class Now(val song: SpotifyRow, val playing: Boolean, val positionMs: Long, val atNs: Long, val durationMs: Long) {
-        fun positionMs(nowNs: Long): Long = (positionMs + if (playing) (nowNs - atNs) / 1_000_000 else 0).coerceIn(0, maxOf(durationMs, positionMs))
+class SpotifyPc(private val io: Executor, private val backend: Backend) : WebListener, AutoCloseable {
+    /** The account behind the player; both ask the network and throw [ApiError]. */
+    interface Backend {
+        val signedIn: Boolean
+        fun token(): String
+        fun call(method: String, path: String, json: String?): JSONObject
+        /** Spotify does not take the kept sign-in any more. */
+        fun refused()
+        /** The sign-in window came back with [address]. */
+        fun returned(address: String)
     }
+
+    enum class Step { NO_ENGINE, STARTING, SIGNED_OUT, SIGNING_IN, CONNECTING, READY }
 
     var step by mutableStateOf(Step.STARTING)
         private set
@@ -36,23 +45,25 @@ class SpotifyPc(private val vault: PcVault, private val signInTitle: String) : W
     /** "yes", or the browser's reason. */
     var widevine by mutableStateOf<String?>(null)
         private set
-    var now by mutableStateOf<Now?>(null)
-        private set
-    var lastError by mutableStateOf<String?>(null)
-        private set
     /** For the self test: never a token, a song or an address. */
     val errors = CopyOnWriteArrayList<String>()
-    /** Told when a song starts here: whatever else plays must stop. */
-    var started: () -> Unit = {}
+
+    /** What the player says; [asked]: at [SdkState]'s regular check, not because something changed. */
+    var onState: (s: SdkState, asked: Boolean) -> Unit = { _, _ -> }
+    /** Another device took the song over, or nothing is loaded. */
+    var onGone: () -> Unit = {}
+    /** Something the user should know: what ("play", "account_error", …) and why. */
+    var onError: (where: String, why: String) -> Unit = { _, _ -> }
 
     @Volatile private var web: WebPlayer? = null
+    @Volatile private var device: String? = null
     /** A song was asked for, and the player has not begun it. */
     @Volatile private var starting = false
     @Volatile private var wantsPause = false
-
-    private class Ask(val rows: ArrayList<SpotifyRow>, val done: (Result<List<SpotifyRow>>, more: Boolean) -> Unit)
-    private val asks = ConcurrentHashMap<Int, Ask>()
-    private val asked = AtomicInteger()
+    @Volatile private var playing = false
+    /** A play that waits for the player to be there. */
+    @Volatile private var waiting: (() -> Unit)? = null
+    private val plays = AtomicInteger()
 
     fun start(dataDir: File) {
         if (web != null) return
@@ -63,79 +74,96 @@ class SpotifyPc(private val vault: PcVault, private val signInTitle: String) : W
         web = WebPlayer.open(dataDir.path, page, nonce, this)
         thread(name = "siren-web-watch", isDaemon = true) {
             // (the player tells of changes only; its place in the song drifts from the clock's when it had to wait for bytes)
-            while (web != null) { if (now?.playing == true) run("window.sirenAsk()"); Thread.sleep(2000) }
+            while (web != null) { if (playing) run("window.sirenAsk()"); Thread.sleep(CHECK_MS) }
         }
     }
 
-    /** [id]: the user's own Client ID; null: the one of the last time. */
-    fun signIn(id: String? = clientId) {
-        val clean = id?.trim()?.takeIf(::isClientId) ?: return
-        vault.set(CLIENT, clean)
-        lastError = null
+    /** Opens Spotify's sign-in ([address]: SpotifyAuth.authorizeUrl) in a window of its own. */
+    fun signIn(address: String, title: String) {
+        val w = web ?: return
         step = Step.SIGNING_IN
-        run("window.sirenSignIn('$clean')")
+        w.signIn(address, title)
     }
 
-    val clientId: String? get() = vault[CLIENT]?.takeIf(::isClientId)
+    /** With the account that is signed in now. */
+    fun connect() {
+        step = Step.CONNECTING
+        run("window.sirenConnect()")
+    }
 
     fun signOut() {
-        vault.set(REFRESH, null)
         run("window.sirenSignOut()")
-        now = null
-        lastError = null
-        step = Step.SIGNED_OUT
-    }
-
-    // ---- the lists: a page of at most 50 at a time, asked for by the screen and never again by itself
-
-    fun playlists(offset: Int, done: (Result<List<SpotifyRow>>, Boolean) -> Unit) = list("/me/playlists?limit=50&offset=$offset", done)
-    fun liked(offset: Int, done: (Result<List<SpotifyRow>>, Boolean) -> Unit) = list("/me/tracks?limit=50&offset=$offset", done)
-    fun playlist(uri: String, offset: Int, done: (Result<List<SpotifyRow>>, Boolean) -> Unit) {
-        val id = uri.takeIf(::isUri)?.removePrefix("spotify:playlist:") ?: return
-        list("/playlists/$id/items?limit=50&offset=$offset", done)
-    }
-
-    private fun list(path: String, done: (Result<List<SpotifyRow>>, Boolean) -> Unit) {
-        val n = asked.incrementAndGet()
-        asks[n] = Ask(ArrayList(), done)
-        run("window.sirenList($n, '$path')")
+        device = null; playing = false; starting = false; waiting = null
+        if (step != Step.NO_ENGINE) step = Step.SIGNED_OUT
     }
 
     // ---- playing
 
-    /** The [index]-th of [songs], and on from there; [context]: the playlist they are, so that Spotify goes on in it. */
-    fun play(songs: List<SpotifyRow>, index: Int, context: String? = null) {
-        val song = songs.getOrNull(index)?.takeIf { isUri(it.uri) } ?: return
-        lastError = null
+    /**
+     * Plays the album, playlist or artist [context] from [song] (null: from its start), else [songs] from the [at]-th;
+     * these too when Spotify refuses the place.
+     */
+    fun play(context: String?, song: String?, songs: List<String>, at: Int, positionMs: Long) {
+        val my = plays.incrementAndGet()
         wantsPause = false
         starting = true
-        started()
-        // (shown at once; the player's own word follows)
-        now = Now(song, false, 0, System.nanoTime(), song.durationMs)
-        val uris = songs.map { it.uri }.filter(::isUri)
-        val from = (uris.indexOf(song.uri) - BEFORE).coerceAtLeast(0)
-        val part = uris.drop(from).take(MOST)
-        run("window.sirenPlay('${context?.takeIf(::isUri).orEmpty()}', [${part.joinToString(",") { "'$it'" }}], ${uris.indexOf(song.uri) - from})")
+        run("window.sirenWake()")
+        val go = { io.execute { ask(my, context, song, songs, at, positionMs) } }
+        if (device != null) go() else waiting = go
+        if (step == Step.SIGNED_OUT && backend.signedIn) connect()
     }
 
-    fun toggle() { val n = now ?: return; if (n.playing) pause() else { wantsPause = false; started(); run("window.sirenResumePlay()") } }
-    fun pause() {
-        // (paused already: nothing to wait for, or a song started from the phone later would be stopped)
-        val n = now?.takeIf { it.playing || starting } ?: return
+    private fun ask(my: Int, context: String?, song: String?, songs: List<String>, at: Int, positionMs: Long) {
+        val asks = listOfNotNull(context?.takeIf(::isUri)?.let { inPlace(it, song, positionMs) }, songs(songs, at, positionMs))
+        var last: ApiError? = null
+        for (body in asks) for (n in 1..TRIES) {
+            val id = device ?: break
+            if (my != plays.get()) return
+            try {
+                backend.call("PUT", "/me/player/play?device_id=$id", body)
+                return
+            } catch (e: ApiError) {
+                last = e
+                // (a device just registered is not known everywhere yet)
+                if (e.code != 404 || n == TRIES) break
+                Thread.sleep(AGAIN_MS)
+            } catch (e: Exception) {
+                last = ApiError(0, e.message ?: "$e")
+                break
+            }
+        }
+        if (my != plays.get()) return
         starting = false
+        note("play", last?.let { "${it.code} ${it.reason}" } ?: "nothing to play")
+        onError("play", last?.let { if (it.code == 0) "0" else "${it.code} ${it.reason.ifEmpty { it.message.orEmpty() }}" }.orEmpty())
+    }
+
+    fun resume() { wantsPause = false; starting = true; run("window.sirenWake()"); run("window.sirenResumePlay()") }
+
+    fun pause() {
+        plays.incrementAndGet()
+        waiting = null
+        // (paused already: nothing to wait for, or a song started from the phone later would be stopped)
+        if (!playing && !starting) return
+        starting = false
+        playing = false
         wantsPause = true
-        now = n.copy(playing = false, positionMs = n.positionMs(System.nanoTime()), atNs = System.nanoTime())
         run("window.sirenPause()")
     }
+
     fun next() = run("window.sirenNext()")
     fun previous() = run("window.sirenPrevious()")
-    fun seek(ms: Long) {
-        now = now?.copy(positionMs = ms, atNs = System.nanoTime())
-        run("window.sirenSeek(${ms.coerceAtLeast(0)})")
-    }
+    fun seek(ms: Long) = run("window.sirenSeek(${ms.coerceAtLeast(0)})")
+    fun level(k: Float) = run("window.sirenLevel(${k.coerceIn(0f, 1f)})")
 
-    /** The CI check without an account, see the page. */
-    fun askRefused() = run("window.sirenRefused()")
+    fun shuffle(on: Boolean) = set("shuffle?state=$on")
+    /** [to]: "off", "context", "track". */
+    fun repeat(to: String) = set("repeat?state=$to")
+
+    private fun set(what: String) {
+        val id = device ?: return
+        io.execute { runCatching { backend.call("PUT", "/me/player/$what&device_id=$id", null) }.onFailure { errors += "$what: ${(it as? ApiError)?.code}" } }
+    }
 
     override fun close() {
         val w = web ?: return
@@ -148,7 +176,7 @@ class SpotifyPc(private val vault: PcVault, private val signInTitle: String) : W
 
     private fun note(where: String, what: String) {
         errors += "$where: $what"
-        lastError = "$where: $what"
+        while (errors.size > 40) errors.removeAt(0)
     }
 
     // ---- told by the browser's thread
@@ -160,63 +188,66 @@ class SpotifyPc(private val vault: PcVault, private val signInTitle: String) : W
         when (m.first()) {
             "drm" -> {
                 widevine = at(1)
-                if (step == Step.STARTING) {
-                    val (id, kept) = clientId to vault[REFRESH]?.takeIf(::isToken)
-                    step = if (id != null && kept != null) Step.CONNECTING else Step.SIGNED_OUT
-                    if (step == Step.CONNECTING) run("window.sirenResume('$id', '$kept')")
-                }
+                if (step == Step.STARTING) if (backend.signedIn) connect() else step = Step.SIGNED_OUT
             }
-            "address" -> web?.signIn(at(1), signInTitle)
-            "keep" -> if (isToken(at(1)) && !vault.set(REFRESH, at(1))) errors += "vault: the sign-in could not be kept"
-            "signed-in" -> step = Step.CONNECTING
-            "ready" -> step = Step.READY
-            "not-ready" -> if (step == Step.READY) step = Step.CONNECTING
-            "gone" -> now = null
+            "token" -> io.execute { hand() }
+            "ready" -> if (isDevice(at(1))) {
+                device = at(1)
+                step = Step.READY
+                waiting?.let { waiting = null; it() }
+            }
+            "not-ready" -> { device = null; if (step == Step.READY) step = Step.CONNECTING }
+            "gone" -> { playing = false; onGone() }
             "state", "position" -> {
-                // (another device took the song over, or nothing is loaded)
-                if (at(4).isEmpty()) return
-                val playing = at(1) == "playing"
-                if (playing && wantsPause) {
+                val s = SdkState.parse(at(1))?.takeIf { it.trackId.isNotEmpty() } ?: return
+                if (!s.paused && wantsPause) {
                     // (what the player still says right after a pause was asked for; or the song asked for before it only starts now)
                     if (m.first() == "state") run("window.sirenPause()")
                     return
                 }
-                if (!playing) wantsPause = false else starting = false
-                val song = SpotifyRow(at(4), at(5), at(6), at(7), at(3).toLongOrNull() ?: 0, at(8).takeIf { it.startsWith("https://") }.orEmpty())
-                if (playing && now?.playing != true) started()
-                now = Now(song, playing, at(2).toLongOrNull() ?: 0, System.nanoTime(), song.durationMs)
-            }
-            "row" -> asks[at(1).toIntOrNull()]?.rows?.add(SpotifyRow(at(2), at(3), at(4), at(5), at(6).toLongOrNull() ?: 0, at(7).takeIf { it.startsWith("https://") }.orEmpty()))
-            "rows" -> asks.remove(at(1).toIntOrNull())?.let { it.done(Result.success(it.rows), at(3) == "more") }
-            "rows-failed" -> {
-                errors += "list: ${at(2)}"
-                asks.remove(at(1).toIntOrNull())?.done?.invoke(Result.failure(ListFailed(at(2).toIntOrNull() ?: 0, at(3).toIntOrNull() ?: 0)), false)
+                if (s.paused) {
+                    wantsPause = false
+                    // (the song before, while the one asked for is on its way)
+                    if (starting) return
+                } else starting = false
+                playing = !s.paused
+                onState(s, m.first() == "position")
             }
             "error" -> {
                 note(at(1), at(2))
-                if (at(1) == "play") starting = false
                 when (at(1)) {
-                    // (Spotify does not take the kept sign-in any more)
-                    "token" -> { vault.set(REFRESH, null); step = Step.SIGNED_OUT }
-                    "sign-in", "sdk", "authentication_error", "account_error", "initialization_error" -> step = Step.SIGNED_OUT
-                    "offline" -> if (step != Step.READY) step = Step.SIGNED_OUT
+                    // (the next play tries once more)
+                    "sdk", "account_error", "initialization_error", "authentication_error" -> { step = Step.SIGNED_OUT; starting = false; waiting = null }
+                    "autoplay_failed", "playback_error" -> starting = false
                 }
+                onError(at(1), at(2))
             }
         }
     }
 
-    /** [status]: Spotify's answer, 0: none came. [waitS]: it asks for so long a wait. */
-    class ListFailed(val status: Int, val waitS: Int) : Exception("$status")
-
-    override fun signedIn(address: String) {
-        // (percent-encoded by the browser; a quote or a backslash could end the script's string)
-        if (address.any { it == '\'' || it == '\\' || it == '<' || it.isISOControl() }) return note("sign-in", "odd return address")
-        run("window.sirenReturned('$address')")
+    /** The page's player asked for a token. */
+    private fun hand() {
+        try {
+            val t = backend.token()
+            if (isToken(t)) run("window.sirenToken('$t')") else note("token", "odd")
+        } catch (e: ApiError) {
+            note("token", "${e.code}")
+            // (400 and 401: the kept sign-in is over; else Spotify only did not answer)
+            if (e.code == 400 || e.code == 401) { step = Step.SIGNED_OUT; backend.refused(); onError("token", "${e.code}") } else onError("offline", "${e.code}")
+        } catch (e: Exception) {
+            note("token", e.javaClass.simpleName)
+            onError("offline", "")
+        }
     }
+
+    override fun signedIn(address: String) = io.execute { backend.returned(address) }
 
     override fun signInClosed() { if (step == Step.SIGNING_IN) step = Step.SIGNED_OUT }
 
-    override fun hostRefused(host: String) = note("sign-in", "host not on the list: $host")
+    override fun hostRefused(host: String) {
+        note("sign-in", "host not on the list: $host")
+        onError("sign-in", host)
+    }
 
     override fun failed(reason: String) {
         note("webview2", reason)
@@ -224,16 +255,29 @@ class SpotifyPc(private val vault: PcVault, private val signInTitle: String) : W
     }
 
     companion object {
-        private const val CLIENT = "spotify_client"
-        private const val REFRESH = "spotify_refresh"
+        private const val CHECK_MS = 2000L
+        private const val TRIES = 5
+        private const val AGAIN_MS = 1000L
         /** Songs sent along with the one to play. */
-        private const val MOST = 200
+        private const val MOST = 100
         private const val BEFORE = 20
 
-        // (nothing else gets into the page's scripts)
-        fun isClientId(s: String) = s.length == 32 && s.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
+        // (nothing else gets into the page's scripts and Spotify's addresses)
         fun isToken(s: String) = s.length in 20..2000 && s.all { it in '0'..'9' || it in 'a'..'z' || it in 'A'..'Z' || it in "-_.~+/=" }
+        fun isDevice(s: String) = s.length in 1..128 && s.all { it in '0'..'9' || it in 'a'..'z' || it in 'A'..'Z' }
         fun isUri(s: String) = URI.matches(s)
-        private val URI = Regex("spotify:(track|episode|album|playlist):[0-9A-Za-z]{1,64}")
+        private val URI = Regex("spotify:(track|episode|album|playlist|artist):[0-9A-Za-z]{1,64}|spotify:user:[^:/?#\\s]{1,128}:collection")
+
+        internal fun inPlace(context: String, song: String?, positionMs: Long): String = JSONObject().put("context_uri", context)
+            .apply { if (song != null && isUri(song)) put("offset", JSONObject().put("uri", song)) }.put("position_ms", positionMs).toString()
+
+        /** null: there is none to play. */
+        internal fun songs(songs: List<String>, at: Int, positionMs: Long): String? {
+            val song = songs.getOrNull(at)?.takeIf(::isUri) ?: return null
+            // (an odd one among them would have Spotify refuse them all)
+            val before = songs.take(at).filter(::isUri).takeLast(BEFORE)
+            val part = before + song + songs.drop(at + 1).filter(::isUri).take(MOST - 1 - before.size)
+            return JSONObject().put("uris", JSONArray(part)).put("offset", JSONObject().put("position", before.size)).put("position_ms", positionMs).toString()
+        }
     }
 }

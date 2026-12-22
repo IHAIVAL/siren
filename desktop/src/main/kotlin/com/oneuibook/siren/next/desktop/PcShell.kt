@@ -1,0 +1,269 @@
+package com.oneuibook.siren.next.desktop
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import com.oneuibook.siren.next.Pages
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.browse.BIcon
+import com.oneuibook.siren.next.browse.BrowseActions
+import com.oneuibook.siren.next.browse.BrowseItem
+import com.oneuibook.siren.next.browse.CoverEditor
+import com.oneuibook.siren.next.browse.ItemMenu
+import com.oneuibook.siren.next.browse.ItemSheets
+import com.oneuibook.siren.next.browse.LocalLook
+import com.oneuibook.siren.next.browse.LocalPagesCovered
+import com.oneuibook.siren.next.browse.LocalWin
+import com.oneuibook.siren.next.browse.Look
+import com.oneuibook.siren.next.browse.MyMotionAsk
+import com.oneuibook.siren.next.browse.MyMotionSheet
+import com.oneuibook.siren.next.browse.Route
+import com.oneuibook.siren.next.browse.SplitMove
+import com.oneuibook.siren.next.browse.Win
+import com.oneuibook.siren.next.layout.Layout
+import com.oneuibook.siren.next.layout.WindowKind
+import com.oneuibook.siren.next.layout.WindowSpec
+import com.oneuibook.siren.next.look.GlassBack
+import com.oneuibook.siren.next.look.LocalGlassBack
+import com.oneuibook.siren.next.playback.SleepTimer
+import com.oneuibook.siren.next.state.Quality
+import com.oneuibook.siren.next.state.RepeatMode
+import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.ui.Dock
+import com.oneuibook.siren.next.ui.Glyph
+import com.oneuibook.siren.next.ui.LocalMenus
+import com.oneuibook.siren.next.ui.MenuEntry
+import com.oneuibook.siren.next.ui.MenuHost
+import com.oneuibook.siren.next.ui.MenuLayer
+import com.oneuibook.siren.next.ui.PlateauActions
+import com.oneuibook.siren.next.ui.PlayerHost
+import com.oneuibook.siren.next.ui.PlayerMotion
+import com.oneuibook.siren.next.ui.PlayerScreen
+import com.oneuibook.siren.next.ui.menuTouches
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
+import org.json.JSONObject
+import java.text.DateFormat
+import java.util.Date
+
+/**
+ * The window's whole inside: the phone's AppShell for the PC, layout 1 (a tablet's screens; docs/RUST_PC_PLAN.md §11 Q8).
+ * The pages with the bottom bar, the player beside or over them, and the sheets and menus over both. [screen]: its two sides in dp
+ * (null: the window's), which tell a tablet's shape from a phone's.
+ */
+@Composable
+fun PcShell(app: PcApp, screen: Pair<Float, Float>? = null, given: PlayerMotion? = null) = CompositionLocalProvider(LocalContext provides app) {
+    val scope = rememberCoroutineScope()
+    val motion = given ?: remember { PlayerMotion(scope) }
+    val m = app.browse
+    val density = LocalDensity.current.density
+    val s by app.store.state.collectAsState()
+    val liked by m.liked.ids.collectAsState()
+    val menus = remember { MenuHost() }
+    menus.others = { m.menu.item != null || m.menu.picking != null || m.menu.asking != null || m.menu.savingQueue != null || app.myMotionAsk != null }
+    menus.closeOthers = { m.menu.close(); m.menu.picking = null; m.menu.answer(false); m.menu.savingQueue = null; app.myMotionAsk = null }
+    val split = remember { mutableStateOf(false) }
+    /** Out of the way of a page that opens. */
+    val leave = {
+        motion.run(motion.sheet, 0f)
+        if (split.value) motion.run(motion.expand, 0f) else motion.run(motion.open, 0f)
+        Unit
+    }
+    val pm = remember { PcMenus(app, menus, openQueue = { motion.openQueue() }, leave = leave) }
+    val actions = remember { PcActions(app, { pm.sleepMenu() }) { motion.run(motion.open, 1f) } }
+    val plateau = remember { PcPlateau(app, pm, leave) }
+
+    val theme by m.app.theme.collectAsState()
+    val accentKey by m.app.accentKey.collectAsState()
+    val dark = m.app.dark(isSystemInDarkTheme()).also { theme.length }
+    val look = Look(dark, m.app.accent(app, dark, accentKey, m.coverAccent))
+
+    // (the plateau's heart and ✓ follow the liked songs the pages know; the cover's colour is the "album" accent)
+    val tid = s.track?.id
+    LaunchedEffect(tid) { tid?.takeIf { it.source == Source.SPOTIFY }?.let { m.liked.check(listOf(it.local)) } }
+    val checks by m.checks.collectAsState()
+    LaunchedEffect(tid, liked, checks) {
+        val t = app.store.value.track ?: return@LaunchedEffect
+        val spotify = t.id.source == Source.SPOTIFY
+        val on = t.copy(liked = if (spotify) t.id.local in liked else t.liked, appLiked = (if (spotify) t.id.local else t.id.value) in checks)
+        if (on != t) app.store.update { if (it.track?.id == t.id) it.copy(track = it.track?.copy(liked = on.liked, appLiked = on.appLiked)) else it }
+    }
+    LaunchedEffect(s.palette) { m.coverAccent = s.palette.corners.firstOrNull() ?: 0 }
+    // (their sheets have not come over yet)
+    LaunchedEffect(app.linking, app.editing, app.sharing, app.lyricsInfo) {
+        if (app.linking == null && app.editing == null && app.sharing == null && app.lyricsInfo == null) return@LaunchedEffect
+        app.linking = null; app.editing = null; app.sharing = null; app.lyricsInfo = null
+        app.say(app.getString(R.string.pc_not_yet))
+    }
+
+    CompositionLocalProvider(LocalMenus provides menus, LocalLook provides look) {
+        BoxWithConstraints(Modifier.fillMaxSize().menuTouches(menus)) {
+            val display = screen ?: (maxWidth.value to maxHeight.value)
+            val win = WindowSpec(maxWidth.value, maxHeight.value, displayLong = maxOf(display.first, display.second, maxWidth.value),
+                displayShort = minOf(display.first, display.second), density = density, statusBar = false)
+            val kind = WindowKind.of(win)
+            split.value = kind.split
+            // (a wide window shows the player beside the pages once something plays)
+            val hasTrack = s.track != null
+            LaunchedEffect(kind.split, hasTrack) { if (kind.split && hasTrack && motion.open.targetValue < 1f) motion.run(motion.open, 1f) }
+            val host = remember { object : PlayerHost { override fun output() = pm.output() } }
+            // (the music bar's drag up opens the player with the finger)
+            val span = if (kind.split) Dock.spot(win).bar.t.coerceAtLeast(120f) else OPEN_DRAG_DP
+            val lift = remember(span) { { dy: Float -> motion.drag(motion.open, -dy / span); Unit } }
+            val letGo = remember(span) { { vy: Float ->
+                val k = motion.open.value
+                motion.run(motion.open, if (vy < -OPEN_FLING_DP || (vy <= OPEN_FLING_DP && k > 0.35f)) 1f else 0f); Unit
+            } }
+            val back = rememberHazeState()
+            Box(Modifier.fillMaxSize().hazeSource(back)) {
+                val beside by remember(motion) { derivedStateOf { motion.open.value >= 1f } }
+                val barFolded = remember { mutableStateOf(false) }
+                PlayerScreen(app, win, motion, host, plateau, barFolded = { barFolded.value && m.nav.collapses.value }) { mod, besideW ->
+                    val move = remember(besideW, motion) { if (besideW > 0f) SplitMove({ motion.open.value }, besideW) else null }
+                    val over = { motion.open.value >= Layout.GROW_OPAQUE }
+                    val covered = remember(besideW, motion) { if (besideW > 0f) ({ motion.expand.value >= 1f }) else over }
+                    CompositionLocalProvider(LocalPagesCovered provides covered) {
+                        Pages(app, mod, win, kind, actions, beside, barFolded, over, lift, letGo, move) { motion.run(motion.open, 1f) }
+                    }
+                }
+            }
+            val glass = remember(back, s.palette) { GlassBack(back, s.palette.glow.take(2).takeIf { s.track != null && it.size >= 2 }) }
+            CompositionLocalProvider(LocalGlassBack provides glass, LocalWin provides Win(win.w, win.h)) {
+                ItemSheets(m, actions)
+                app.myMotionAsk?.let { MyMotionSheet(app, it) }
+                app.coverEdit?.let { j -> CoverEditor(j) { if (app.coverEdit === j) app.coverEdit = null } }
+                MenuLayer(menus, dark)
+            }
+        }
+    }
+}
+
+/** The plateau's buttons. */
+private class PcPlateau(private val app: PcApp, private val menus: PcMenus, private val leave: () -> Unit) : PlateauActions {
+    override fun toggle() = app.play.toggle()
+    override fun next() = app.play.next()
+    override fun previous() = app.play.previous()
+    override fun seek(ms: Long) = app.play.seek(ms)
+    override fun shuffle() = app.play.toggleShuffle()
+    override fun repeat() {
+        app.play.cycleRepeat()
+        app.say(app.getString(when (app.store.value.repeat) { RepeatMode.ONE -> R.string.repeat_one; RepeatMode.ALL -> R.string.repeat_all; else -> R.string.repeat_off }))
+    }
+    override fun add() = menus.plus()
+    override fun more() = menus.more()
+    override fun output() = menus.output()
+    override fun quality() = menus.sound()
+
+    /** The artist's page; the player makes room for it. */
+    override fun artist() {
+        val t = app.store.value.track?.takeIf { it.id.source == Source.SPOTIFY } ?: return
+        app.io.execute {
+            // (asked only when the player does not know the artist)
+            val a = if (t.artistId.isNotEmpty()) JSONObject().put("id", t.artistId).put("name", t.artist.substringBefore(", "))
+                else runCatching { app.browse.spotify.get("/tracks/${t.id.local}").optJSONArray("artists")?.optJSONObject(0) }.getOrNull() ?: return@execute
+            val id = a.optString("id").ifEmpty { return@execute }
+            app.main.post {
+                leave()
+                app.browse.open(Route.Artist(BrowseItem("artist", id, "spotify:artist:$id", a.optString("name", t.artist))))
+            }
+        }
+    }
+}
+
+/** The player's menus (the phone's PlayerMenus), with what there is on a PC. */
+private class PcMenus(private val app: PcApp, private val host: MenuHost, private val openQueue: () -> Unit, private val leave: () -> Unit) {
+    private fun str(id: Int, vararg a: Any) = app.getString(id, *a)
+
+    /** The quality line: where the song comes from and what it is, and where the sound goes. */
+    fun sound() {
+        val s = app.store.value
+        val spotify = Quality.source(s) == Source.SPOTIFY
+        val from = Quality.source(s)?.let { str(if (spotify) R.string.nav_source_spotify else R.string.nav_source_local) }
+        val figures = Quality.of(s)?.steps()?.first()?.let { if (spotify) it + " · " + str(R.string.snd_song_web) else it }
+        val song = listOfNotNull(from, figures).joinToString(" · ")
+        host.pop(listOf(MenuEntry(if (song.isEmpty()) str(R.string.snd_song_unknown) else str(R.string.snd_song_fmt, song), BIcon.WAVE),
+            MenuEntry(str(R.string.snd_output_fmt, app.out.device ?: str(R.string.pc_default_output)), glyph = Glyph.DEVICE_PC)),
+            heading = str(R.string.pc_this), anchor = host.anchor("quality"))
+    }
+
+    fun output() = host.pop(listOf(MenuEntry(str(R.string.pc_this), glyph = Glyph.DEVICE_PC, checked = true, checkable = true), MenuEntry(str(R.string.pc_output_note))),
+        anchor = host.anchor("device"))
+
+    /** ＋: the song is liked on Spotify, or not any more; a file has no list to go to yet. */
+    fun plus() {
+        val t = app.store.value.track ?: return
+        if (t.id.source != Source.SPOTIFY) { app.say(str(R.string.pc_not_yet)); return }
+        val on = t.id.local !in app.browse.liked.ids.value
+        app.browse.liked.set(t.id.local, on) { ok -> if (!ok) app.say(str(R.string.action_failed)) }
+    }
+
+    /** ⋮: the song's actions as a sheet with the song on top. */
+    fun more() {
+        val s = app.store.value
+        val t = s.track ?: return
+        val menu = app.browse.menu
+        val e = ArrayList<MenuEntry>()
+        if (t.id.source == Source.SPOTIFY) {
+            val item = BrowseItem("track", t.id.local, "spotify:track:" + t.id.local, t.title, t.artist, t.artUrl, t.artUrl, durationMs = t.durationMs, albumName = t.album, artistName = t.artist)
+            e += MenuEntry(str(R.string.open_in_spotify), BIcon.LINK) { ItemMenu.openInSpotify(app, item.uri) }
+            e += MenuEntry(str(R.string.radio_song), BIcon.INFINITY) {
+                leave()
+                menu.radio(item) { p -> if (p != null) app.main.post { app.play.playContext(p.uri, null, emptyList(), 0) } }
+            }
+            e += MenuEntry(str(R.string.share), BIcon.LINK) { if (!ItemMenu.share(app, item)) menu.say(R.string.action_failed) }
+            e += MenuEntry(str(R.string.queue_save), BIcon.PLAYLIST_GO) {
+                val now = app.store.value
+                val uris = (listOfNotNull(now.track) + now.upNext).filter { it.id.source == Source.SPOTIFY }.map { "spotify:track:" + it.id.local }.distinct()
+                menu.savingQueue = now.context.name.ifEmpty { str(R.string.queue_save_name, DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date())) } to uris
+            }
+        }
+        e += MenuEntry(str(R.string.up_next), BIcon.LIST) { openQueue() }
+        e += MenuEntry(str(R.string.my_motion), BIcon.ALBUM) { app.myMotionAsk = MyMotionAsk(t, t.artist, t.album, t.artUrl) }
+        val left = app.sleep.status(app)
+        e += MenuEntry(if (left == null) str(R.string.sleep_timer) else str(R.string.sleep_timer) + " · " + left, BIcon.CLOCK, checked = app.sleep.active()) { sleepMenu(host.anchor("more")) }
+        host.sheet(t.title, t.artist, t.artUrl, e)
+    }
+
+    fun sleepMenu(anchor: Rect = host.anchor()) {
+        val e = ArrayList<MenuEntry>()
+        if (app.sleep.active()) e += MenuEntry(str(R.string.sleep_off), BIcon.CLOSE) { app.sleep.cancel(app) }
+        for (n in SleepTimer.MINUTES) e += MenuEntry(str(R.string.sleep_min, n), BIcon.CLOCK) { app.sleep.start(app, n) }
+        e += MenuEntry(str(R.string.sleep_end_track), BIcon.NOTE, checked = app.sleep.endOfSong) { app.sleep.stopAtEndOfSong(app) }
+        host.pop(e, heading = str(R.string.sleep_timer), anchor = anchor)
+    }
+}
+
+/** What the pages ask of the shell. */
+internal class PcActions(private val app: PcApp, private val sleep: () -> Unit, private val open: () -> Unit) : BrowseActions {
+    override fun sleepTimer() = sleep()
+    override fun sleepStatus(): String? = app.sleep.status(app)
+    override fun playContext(contextUri: String, offsetUri: String?, fallbackUris: List<String>, fallbackIndex: Int) = app.play.playContext(contextUri, offsetUri, fallbackUris, fallbackIndex)
+    override fun playUris(uris: List<String>, index: Int) = app.play.playUris(uris, index)
+    override fun playLocal(ids: List<String>, index: Int, sourceKey: String?, sourceTitle: String?, shuffle: Boolean) {
+        val list = ids.mapNotNull(app.folders::song)
+        app.play.playLocal(list, list.indexOfFirst { it.trackId.value == ids.getOrNull(index) }.coerceAtLeast(0), sourceKey, sourceTitle, shuffle)
+    }
+    override fun openPlayer() = open()
+    override fun login() { if (!app.signIn()) app.browse.open(Route.Settings("guide")) }
+    override fun checkUpdate() { app.say(app.getString(R.string.pc_update_note, VERSION)) }
+    override fun loggedOut() { app.spotify.signOut(); app.player.forgetSpotify() }
+    override fun lyricsChanged(clearCache: Boolean) = app.lyrics.reset(app.store.value, clearCache)
+}
+
+private const val OPEN_FLING_DP = 400f
+private const val OPEN_DRAG_DP = 280f

@@ -1,23 +1,16 @@
 <!DOCTYPE html><html><head><meta charset="utf-8"><title>Siren</title>
 <script>try{Object.defineProperty(navigator,'mediaSession',{configurable:true,get:function(){return {metadata:null,playbackState:'none',setActionHandler:function(){},setPositionState:function(){}};}});}catch(e){}</script>
 <script>
-// Siren PC's hidden Spotify page: the phone's page (SpotifyWebDevice.PAGE) in WebView2. The official player, the sign-in
-// (Authorization Code + PKCE, the user's own Client ID) and the lists. The access token never leaves this page; the refresh
-// token goes to Kotlin once, to be kept sealed (PcVault), and comes back at the next start.
+// Siren PC's hidden Spotify page: the phone's page (SpotifyWebDevice.PAGE) in WebView2. The official player alone:
+// the sign-in is Kotlin's (SpotifyAuth), which hands this page an access token each time the player asks for one.
 (function () {
   'use strict';
-  var NONCE = '__NONCE__', RETURN = 'sirenmusic://callback';
-  var SCOPES = 'user-read-private user-read-email user-read-playback-state user-modify-playback-state user-read-currently-playing ' +
-    'user-read-recently-played user-top-read user-library-read user-library-modify playlist-read-private playlist-read-collaborative ' +
-    'playlist-modify-public playlist-modify-private ugc-image-upload user-follow-read user-follow-modify streaming user-read-playback-position';
-  var clientId = '', verifier = '', state = '', token = '', until = 0, refresh = '', asking = null, device = '', player = null, sdk = null;
-  var ready = [];
+  var NONCE = '__NONCE__';
+  var player = null, sdk = null, wanting = [];
 
   function clean(s) { return String(s === undefined || s === null ? '' : s).replace(/[\t\r\n]+/g, ' '); }
   function say() { window.ipc.postMessage(NONCE + '\t' + Array.prototype.slice.call(arguments).join('\t')); }
   function fail(where, e) { say('error', where, clean((e && e.message) || e).slice(0, 200)); }
-  function text(bytes) { return btoa(String.fromCharCode.apply(null, new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
-  function random(n) { return text(crypto.getRandomValues(new Uint8Array(n))); }
 
   // ---- copy protection: Windows may fetch Widevine only at the first use, so ask for a while.
   var drmFrom = performance.now();
@@ -31,42 +24,8 @@
       });
   })();
 
-  // ---- sign-in
-  window.sirenSignIn = function (id) {
-    clientId = id; verifier = random(48); state = random(16);
-    crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)).then(function (h) {
-      say('address', 'https://accounts.spotify.com/authorize?' + new URLSearchParams({ response_type: 'code', client_id: id, scope: SCOPES,
-        redirect_uri: RETURN, state: state, code_challenge_method: 'S256', code_challenge: text(h) }));
-    }).catch(function (e) { fail('sign-in', e); });
-  };
-  window.sirenReturned = function (address) {
-    var q = new URLSearchParams(address.split('?')[1] || ''), v = verifier, s = state;
-    verifier = ''; state = '';   // one use only
-    if (q.get('error')) return fail('sign-in', q.get('error'));
-    if (!v || !q.get('code') || q.get('state') !== s) return fail('sign-in', 'state mismatch');
-    ask({ grant_type: 'authorization_code', code: q.get('code'), redirect_uri: RETURN, client_id: clientId, code_verifier: v })
-      .then(function () { say('signed-in'); connect(); }, function (e) { fail('token', e); });
-  };
-  /** The sign-in of the last time. */
-  window.sirenResume = function (id, kept) {
-    clientId = id; refresh = kept;
-    fresh().then(function () { say('signed-in'); connect(); }, function (e) { fail(e.refused ? 'token' : 'offline', e); });
-  };
-  function ask(form) {
-    return fetch('https://accounts.spotify.com/api/token', { method: 'POST', body: new URLSearchParams(form) }).then(function (r) {
-      return r.json().then(function (t) {
-        if (!t.access_token) { var e = new Error(t.error_description || t.error || 'no token'); e.refused = r.status === 400 || r.status === 401; throw e; }
-        token = t.access_token; until = Date.now() + ((t.expires_in || 3600) - 120) * 1000;
-        if (t.refresh_token && t.refresh_token !== refresh) { refresh = t.refresh_token; say('keep', refresh); }
-      });
-    });
-  }
-  function fresh() {
-    if (Date.now() < until) return Promise.resolve();
-    if (!refresh) return Promise.reject(new Error('not signed in'));
-    return asking = asking || ask({ grant_type: 'refresh_token', refresh_token: refresh, client_id: clientId })
-      .finally(function () { asking = null; });
-  }
+  // ---- the player's ask for a token goes to Kotlin and the answer comes back here
+  window.sirenToken = function (t) { wanting.splice(0).forEach(function (cb) { cb(t); }); };
 
   // ---- the player
   function load() {
@@ -77,82 +36,47 @@
       document.head.appendChild(s);
     });
   }
-  function connect() {
+  window.sirenConnect = function () {
     load().then(function () {
       if (player) player.disconnect();
-      device = '';
       player = new Spotify.Player({ name: 'Siren PC', volume: 1.0, enableMediaSession: false,
-        getOAuthToken: function (cb) { fresh().then(function () { cb(token); }, function (e) { fail(e.refused ? 'token' : 'offline', e); }); } });
-      player.addListener('ready', function (e) { device = e.device_id; say('ready'); ready.splice(0).forEach(function (f) { f(); }); });
-      player.addListener('not_ready', function () { device = ''; say('not-ready'); });
+        getOAuthToken: function (cb) { wanting.push(cb); say('token'); } });
+      player.addListener('ready', function (e) { say('ready', clean(e.device_id)); });
+      player.addListener('not_ready', function () { say('not-ready'); });
       ['initialization_error', 'authentication_error', 'account_error', 'playback_error', 'autoplay_failed'].forEach(function (n) {
         player.addListener(n, function (e) { fail(n, (e && e.message) || ''); });
       });
       player.addListener('player_state_changed', function (s) { tell('state', s); });
       player.connect();
     }).catch(function (e) { fail('sdk', e); });
+  };
+  // (as the phone's page says it, for SdkState.kt; JSON has no tab or line end of its own)
+  function song(t) {
+    var a = (t && t.album) || {};
+    return { id: (t && t.id) || '', uri: (t && t.uri) || '', name: (t && t.name) || '', duration: Math.round((t && t.duration_ms) || 0),
+      album_name: a.name || '', album_uri: a.uri || '',
+      images: (a.images || []).map(function (i) { return { url: i.url, width: i.width || 0 }; }),
+      artists: ((t && t.artists) || []).map(function (x) { return { name: x.name, uri: x.uri }; }) };
   }
   function tell(kind, s) {
     if (!s) { if (kind === 'state') say('gone'); return; }
-    var t = (s.track_window || {}).current_track || {}, a = t.album || {};
-    say(kind, s.paused ? 'paused' : 'playing', Math.round(s.position || 0), Math.round(s.duration || 0), clean(t.uri),
-      clean(t.name), clean((t.artists || []).map(function (x) { return x.name; }).join(', ')), clean(a.name), picture(a.images));
-  }
-  function picture(images) {
-    var l = (images || []).slice().sort(function (a, b) { return (b.width || 0) - (a.width || 0); });
-    return l.length ? clean(l[0].url) : '';
+    var w = s.track_window || {}, o = song(w.current_track);
+    o.paused = !!s.paused; o.position = Math.round(s.position || 0); o.duration = Math.round(s.duration || o.duration);
+    o.shuffle = !!s.shuffle; o.repeat_mode = s.repeat_mode || 0; o.context_uri = (s.context && s.context.uri) || '';
+    o.next = (w.next_tracks || []).slice(0, 2).map(song);
+    say(kind, JSON.stringify(o));
   }
 
-  // ---- Spotify's Web API, with the paths Kotlin names (SpotifyPc)
-  function api(method, path, body) {
-    return fresh().then(function () {
-      return fetch('https://api.spotify.com/v1' + path, { method: method, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-        body: body ? JSON.stringify(body) : undefined });
-    }).then(function (r) {
-      if (r.ok) return r.status === 204 ? null : r.text().then(function (t) { try { return JSON.parse(t); } catch (e) { return null; } });
-      return r.text().then(function (t) {
-        var m = ''; try { m = JSON.parse(t).error.message; } catch (e) {}
-        var e = new Error(r.status + ' ' + m); e.status = r.status; e.wait = Number(r.headers.get('Retry-After') || 0); throw e;
-      });
-    });
-  }
-  /** A page of a list: 'row' for each entry, then 'rows' with how many there are in all. Never asked again by itself. */
-  window.sirenList = function (ask, path) {
-    api('GET', path).then(function (l) {
-      ((l && l.items) || []).forEach(function (i) {
-        var t = i && (i.track || i.item || i);
-        if (!t || !t.uri || t.is_local) return;
-        var by = t.artists ? t.artists.map(function (x) { return x.name; }).join(', ') : (t.owner || {}).display_name;
-        say('row', ask, clean(t.uri), clean(t.name), clean(by), clean((t.album || {}).name), Math.round(t.duration_ms || 0), picture((t.album || t).images));
-      });
-      say('rows', ask, (l && l.total) || 0, l && l.next ? 'more' : 'end');
-    }, function (e) { say('rows-failed', ask, e.status || 0, e.wait || 0, clean(e.message)); });
-  };
-  function here(go) { if (device) go(); else ready.push(go); }
-  /** [context]: a playlist's or album's address, or ''. [songs]: the list's own songs. [at]: which of them. */
-  window.sirenPlay = function (context, songs, at) {
-    ready = [];
-    here(function () {
-      if (player.activateElement) player.activateElement();
-      var tries = 0, body = context ? { context_uri: context, offset: { uri: songs[at] } } : { uris: songs, offset: { position: at } };
-      (function go() {
-        api('PUT', '/me/player/play?device_id=' + encodeURIComponent(device), body).catch(function (e) {
-          // (a device just registered is not known everywhere yet)
-          if (e.status === 404 && ++tries < 5) setTimeout(go, 1000); else fail('play', e);
-        });
-      })();
-    });
-  };
   function command(f) { return function (x) { if (player) Promise.resolve(f(player, x)).catch(function (e) { fail('command', e); }); }; }
+  /** Before a song is asked for: the browser lets the page sound. */
+  window.sirenWake = command(function (p) { return p.activateElement && p.activateElement(); });
+  window.sirenLevel = command(function (p, k) { return p.setVolume(k); });
   window.sirenPause = command(function (p) { return p.pause(); });
   window.sirenResumePlay = command(function (p) { return p.resume(); });
   window.sirenNext = command(function (p) { return p.nextTrack(); });
   window.sirenPrevious = command(function (p) { return p.previousTrack(); });
   window.sirenSeek = command(function (p, ms) { return p.seek(ms); });
   window.sirenAsk = function () { if (player) player.getCurrentState().then(function (s) { tell('position', s); }, function () {}); };
-  window.sirenSignOut = function () { token = ''; until = 0; refresh = ''; device = ''; if (player) { player.disconnect(); player = null; } };
-  // (the CI check: a token Spotify refuses. "authentication_error" back means the SDK found its copy protection and reached Spotify;
-  // without the protection it says "initialization_error")
-  window.sirenRefused = function () { token = 'not-a-token'; until = Date.now() + 60000; connect(); };
+  window.sirenSignOut = function () { wanting = []; if (player) { player.disconnect(); player = null; } };
 })();
 </script></head><body></body></html>
