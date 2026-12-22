@@ -156,6 +156,14 @@ class OutputsTest {
         assertEquals(Glyph.DEVICE_TABLET, Outputs.label(remoteOfTab, speaker).glyph)
     }
 
+    /** 12-23: the Siren that left the Wi-Fi and came back stood checked in the list, so a tap on it did nothing. */
+    @Test fun aSirenThatWentAwayIsOneToPickAgain() {
+        val rows = Outputs.rows(remoteOfTab, listOf(speaker), speaker, null, "me", spotify = false, sirens = listOf(tab), sirenLost = true)
+        val row = rows.first { it is Row.Siren }
+        assertEquals(Row.Siren(tab, false), row)
+        assertEquals(listOf(Step.Hand(tab)), Outputs.pick(row, remoteOfTab, speaker))
+    }
+
     @Test fun sirenPicks() {
         // something here: it goes there; nothing here: that Siren's remote; nothing anywhere: nothing
         assertEquals(listOf(Step.Hand(tab)), Outputs.pick(Row.Siren(tab, false), OutputDevice.THIS_PHONE, speaker))

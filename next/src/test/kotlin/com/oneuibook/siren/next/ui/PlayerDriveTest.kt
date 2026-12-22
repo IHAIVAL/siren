@@ -109,4 +109,15 @@ class PlayerDriveTest {
         assertEquals("a pull let go on its way back down opens nothing", 0f, m.sheet.value, 0f)
         assertEquals("and grows nothing", 0f, m.expand.value, 0f)
     }
+
+    /** User 12-23 "뒤로가기하니까 꺼진다": the player that showed a Siren now gone closes by itself, whatever is open in it. */
+    @Test fun shutClosesThePlayerFromWhereverItStands() {
+        for (onePane in listOf(false, true)) for (full in listOf(false, true)) for (open in listOf<(PlayerDrive) -> Unit>({}, { it.lyrics(true) }, { it.queue(true) }, { it.info(true) })) {
+            val m = motion(onePane); val d = PlayerDrive(m)
+            d.open(true); d.expand(full); open(d)
+            m.shut()
+            val s = d.state()
+            assertFalse(s.isOpen || s.isFull || s.lyricsOn || s.queueOn || s.infoOn)
+        }
+    }
 }

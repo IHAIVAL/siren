@@ -227,6 +227,12 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
         else -> false
     }
 
+    /** The whole player goes, from wherever it stands, with all that is open in it. */
+    fun shut() {
+        dropSecond()
+        run(sheet, 0f); runLyrics(0f); run(expand, 0f); run(open, 0f)
+    }
+
     /** Something inside the player is open that Back closes before anything else (old NowPlaying.backStep's panes). */
     val inner: Boolean get() = second != null || sheet.targetValue > 0f || lyrics.targetValue > 0f
 
