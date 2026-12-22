@@ -22,7 +22,7 @@ const FAIL_MAX: i32 = 3;
 /// The crossfade's check.
 const TICK_MS: i64 = 250;
 /// A song's radio's place key: this and the seed's video id.
-const RADIO_PREFIX: &str = "ytmradio:";
+pub const RADIO_PREFIX: &str = "ytmradio:";
 /// A radio asks for its next page this many songs before its end, and takes so many of an answer.
 const RADIO_AHEAD: usize = 2;
 const RADIO_TAKE: usize = 25;

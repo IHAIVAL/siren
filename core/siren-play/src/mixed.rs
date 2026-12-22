@@ -373,18 +373,6 @@ fn some(s: &str) -> Option<String> {
     (!s.is_empty()).then(|| s.to_owned())
 }
 
-/// The chosen picture, else the first song's.
-fn cover_of(pl: &Playlist) -> &str {
-    let of_song = || {
-        pl.tracks
-            .iter()
-            .map(|t| t.art.as_str())
-            .find(|a| !a.is_empty())
-            .unwrap_or_default()
-    };
-    if pl.cover.is_empty() { of_song() } else { &pl.cover }
-}
-
 /// The player's track (3:30 when the length is unknown).
 pub fn track(e: &Entry) -> Option<Track> {
     Some(Track {
@@ -473,7 +461,7 @@ impl Mixed {
             kind: PlaceKind::Playlist,
             playlist: pl.id.clone(),
             name: pl.name.clone(),
-            art: some(cover_of(pl)),
+            art: some(pl.cover_art()),
             key: Some(format!("{URI_PREFIX}{}", pl.id)),
         };
         self.edited = false;

@@ -1,0 +1,399 @@
+//! [`Session`]s made from what plays here, and what a remote shows of another device's.
+
+use crate::wire::{MAX_SONGS, Owner, Peer, STATE_NEXT, Session, Song};
+use siren_play::song::PhoneSong;
+use siren_play::spotify::is_siren_name;
+use siren_play::state::{Output, OutputKind, Place, PlaceKind, Playback, Quality, Repeat, State, Track};
+use siren_sync::entry::{Entry, LOCAL, SPOTIFY, YTM};
+use std::ops::Range;
+use std::sync::Arc;
+
+/// Songs kept before the playing one when a long queue is cut to [`MAX_SONGS`].
+pub const BEFORE: usize = 20;
+/// The place of a shared playlist.
+const SHARED: &str = "upl:";
+
+/// The wall clock and the monotonic one, read together, and who says it.
+#[derive(Clone, Copy)]
+pub struct Now<'a> {
+    pub wall: i64,
+    pub clock: i64,
+    pub device: &'a str,
+}
+
+impl From<&Track> for Song {
+    fn from(t: &Track) -> Self {
+        let (src, id) = t.id.split_once(':').unwrap_or_default();
+        Self {
+            src: src.into(),
+            id: id.into(),
+            title: t.title.clone(),
+            artist: t.artist.clone(),
+            album: t.album.clone(),
+            duration_ms: t.duration_ms,
+            art: t.art.clone().unwrap_or_default(),
+            album_id: t.album_id.clone(),
+            artist_id: t.artist_id.clone(),
+            ..Self::default()
+        }
+    }
+}
+
+impl From<&PhoneSong> for Song {
+    fn from(s: &PhoneSong) -> Self {
+        let what = Self {
+            title: s.title.clone(),
+            artist: s.artist.clone(),
+            album: s.album_group.as_ref().unwrap_or(&s.album).clone(),
+            duration_ms: s.duration_ms,
+            ..Self::default()
+        };
+        match &s.ytm {
+            Some(v) => Self {
+                src: YTM.into(),
+                id: v.clone(),
+                art: s.art.clone(),
+                album_id: s.ytm_album.clone(),
+                artist_id: s.ytm_artist.clone(),
+                ..what
+            },
+            None => Self {
+                src: LOCAL.into(),
+                id: s.id.to_string(),
+                uri: s.uri.clone(),
+                ..what
+            },
+        }
+    }
+}
+
+/// None for a song of a shared playlist with neither an id nor a uri.
+fn of_entry(e: &Entry) -> Option<Song> {
+    let last = |uri: &str| uri.rsplit_once(':').map_or("", |(_, id)| id).to_owned();
+    let (_, id) = e
+        .track_id()?
+        .split_once(':')
+        .map(|(s, i)| (s.to_owned(), i.to_owned()))?;
+    let local = e.is_local();
+    let known = |s: &str| if local { s.to_owned() } else { String::new() };
+    Some(Song {
+        src: match &*e.source {
+            LOCAL => LOCAL,
+            YTM => YTM,
+            _ => SPOTIFY,
+        }
+        .into(),
+        id,
+        title: e.title.clone(),
+        artist: e.artist.clone(),
+        album: e.album.clone(),
+        duration_ms: e.duration_ms,
+        art: if local { String::new() } else { e.art.clone() },
+        isrc: e.isrc.clone(),
+        album_id: last(&e.album_uri),
+        artist_id: last(&e.artist_uri),
+        uri: known(&e.uri),
+    })
+}
+
+/// The part of a queue of `n` songs that goes with the `index`-th: at most `max`, from `before` songs before it.
+pub fn window(n: usize, index: usize, max: usize, before: usize) -> Range<usize> {
+    let from = index
+        .min(n.saturating_sub(1))
+        .saturating_sub(before)
+        .min(n.saturating_sub(max));
+    from..n.min(from + max)
+}
+
+fn repeat_name(r: Repeat) -> &'static str {
+    match r {
+        Repeat::All => "all",
+        Repeat::One => "one",
+        Repeat::Off => "off",
+    }
+}
+
+pub fn repeat_of(name: &str) -> Repeat {
+    match name {
+        "all" => Repeat::All,
+        "one" => Repeat::One,
+        _ => Repeat::Off,
+    }
+}
+
+const KINDS: [(PlaceKind, &str); 6] = [
+    (PlaceKind::Album, "ALBUM"),
+    (PlaceKind::Playlist, "PLAYLIST"),
+    (PlaceKind::Artist, "ARTIST"),
+    (PlaceKind::Autoplay, "AUTOPLAY"),
+    (PlaceKind::Queue, "QUEUE"),
+    (PlaceKind::None, "NONE"),
+];
+
+fn kind_name(k: PlaceKind) -> &'static str {
+    KINDS.iter().find(|(x, _)| *x == k).map_or("NONE", |(_, n)| n)
+}
+
+fn kind_of(name: &str) -> PlaceKind {
+    KINDS
+        .iter()
+        .find(|(_, n)| *n == name)
+        .map_or(PlaceKind::None, |(k, _)| *k)
+}
+
+fn session(owner: Owner, st: &State, place: &Place, songs: Vec<Song>, index: usize, now: Now) -> Session {
+    Session {
+        owner,
+        kind: kind_name(place.kind).into(),
+        name: place.name.clone(),
+        place: place.uri.clone().unwrap_or_default(),
+        art: place.art.clone().unwrap_or_default(),
+        playlist: String::new(),
+        songs,
+        index,
+        position_ms: st.playback.position_at(now.clock),
+        playing: st.playback.playing,
+        shuffle: st.shuffle,
+        repeat: repeat_name(st.repeat).into(),
+        at_ms: now.wall,
+        radio: false,
+        device: now.device.into(),
+        quality: None,
+    }
+}
+
+/// Spotify plays (in Siren's own player, or 폴백 모드's stand-in for its list): the playing song and the `next` after it;
+/// the place's uri lets the other device play the whole playlist or album from this song.
+pub fn spotify(st: &State, next: usize, now: Now) -> Option<Session> {
+    let is_spotify = |t: &&Track| t.id.starts_with("spotify:");
+    let t = st.track.as_ref().filter(is_spotify)?;
+    let songs = [t]
+        .into_iter()
+        .chain(st.up_next.iter().filter(is_spotify).take(next))
+        .map(Song::from)
+        .collect();
+    Some(session(Owner::Spotify, st, &st.context, songs, 0, now))
+}
+
+/// The device's own player plays: its queue as it is.
+pub fn device<S: AsRef<PhoneSong>>(
+    queue: &[S],
+    index: usize,
+    st: &State,
+    radio: bool,
+    (max, before): (usize, usize),
+    now: Now,
+) -> Option<Session> {
+    let at = index.min(queue.len().checked_sub(1)?);
+    let w = window(queue.len(), at, max, before);
+    let songs = queue[w.clone()].iter().map(|s| s.as_ref().into()).collect();
+    Some(Session {
+        radio,
+        ..session(Owner::Device, st, &st.context, songs, at - w.start, now)
+    })
+}
+
+/// A shared playlist, or the app's queue of songs of every source.
+pub struct SharedQueue<'a> {
+    /// In the order it plays.
+    pub queue: &'a [Entry],
+    pub index: usize,
+    pub playlist: &'a str,
+    pub name: &'a str,
+    pub art: Option<String>,
+}
+
+pub fn mixed(q: &SharedQueue, st: &State, (max, before): (usize, usize), now: Now) -> Option<Session> {
+    let at = q.index.min(q.queue.len().checked_sub(1)?);
+    let w = window(q.queue.len(), at, max, before);
+    let picked: Vec<(usize, Song)> = w.filter_map(|i| Some((i, of_entry(&q.queue[i])?))).collect();
+    if picked.is_empty() {
+        return None;
+    }
+    let index = picked.iter().position(|(i, _)| *i == at).unwrap_or(0);
+    let place = Place {
+        kind: PlaceKind::Playlist,
+        name: q.name.into(),
+        art: q.art.clone(),
+        uri: Some(format!("{SHARED}{}", q.playlist)),
+        count: 0,
+    };
+    let songs = picked.into_iter().map(|(_, s)| s).collect();
+    Some(Session {
+        playlist: q.playlist.into(),
+        ..session(Owner::Mixed, st, &place, songs, index, now)
+    })
+}
+
+/// `s` with the quality of what `st` plays, for this device's remotes. Not while the two name different songs (a shared
+/// playlist on its way to its next song): the last song's figures never go out with the next one.
+pub fn with_quality(s: Session, st: &State) -> Session {
+    let x = s.current();
+    let same = st.track.as_ref().is_some_and(|t| {
+        t.id.split_once(':') == Some((&x.src, &x.id))
+            || (x.src == LOCAL && t.id.starts_with("local:") && t.title == x.title && t.artist == x.artist)
+    });
+    let quality = if same { quality_of(st) } else { None };
+    Session { quality, ..s }
+}
+
+/// The quality of what `st` plays; None when it cannot be known. (Another device's is not, but another Siren plays Spotify
+/// through the same web player.)
+pub(crate) fn quality_of(st: &State) -> Option<Quality> {
+    let web = || Quality {
+        codec: "AAC".into(),
+        kbps: 256,
+        bits: 0,
+        khz: 44.1,
+    };
+    let of_spotify = st.track.as_ref()?.id.starts_with("spotify:");
+    match st.output.kind {
+        OutputKind::Siren => st.quality.clone(),
+        OutputKind::Connect => (of_spotify && is_siren_name(&st.output.name)).then(web),
+        _ if of_spotify => Some(web()),
+        _ => st.quality.clone(),
+    }
+}
+
+/// A list asked for here while this device is another's remote, to play over there from its first moment.
+fn asked(owner: Owner, songs: Vec<Song>, index: usize, now: Now) -> Session {
+    let st = State {
+        playback: Playback {
+            playing: true,
+            ..Playback::default()
+        },
+        ..State::default()
+    };
+    Session {
+        kind: String::new(),
+        position_ms: 0,
+        ..session(owner, &st, &Place::none(), songs, index, now)
+    }
+}
+
+fn at(index: i32, n: usize) -> Option<(usize, Range<usize>)> {
+    let at = usize::try_from(index).unwrap_or(0).min(n.checked_sub(1)?);
+    let w = window(n, at, MAX_SONGS, BEFORE);
+    Some((at - w.start, w))
+}
+
+pub fn spotify_list(place: Option<&str>, uris: &[String], index: i32, now: Now) -> Option<Session> {
+    let (index, w) = at(index, uris.len())?;
+    let place = place.unwrap_or_default();
+    let kind = if place.contains(":album:") {
+        PlaceKind::Album
+    } else if place.contains(":playlist:") {
+        PlaceKind::Playlist
+    } else {
+        PlaceKind::None
+    };
+    let song = |uri: &String| Song {
+        src: SPOTIFY.into(),
+        id: uri.rsplit(':').next().unwrap_or_default().into(),
+        ..Song::default()
+    };
+    Some(Session {
+        kind: kind_name(kind).into(),
+        place: place.into(),
+        ..asked(Owner::Spotify, uris[w].iter().map(song).collect(), index, now)
+    })
+}
+
+/// `key`, `title`: the album or artist they are played from.
+pub fn device_list(
+    list: &[PhoneSong],
+    index: i32,
+    key: Option<String>,
+    title: Option<String>,
+    radio: bool,
+    now: Now,
+) -> Option<Session> {
+    let (index, w) = at(index, list.len())?;
+    Some(Session {
+        kind: if radio { "PLAYLIST".into() } else { String::new() },
+        name: title.unwrap_or_default(),
+        place: key.unwrap_or_default(),
+        radio,
+        ..asked(Owner::Device, list[w].iter().map(Song::from).collect(), index, now)
+    })
+}
+
+pub fn mixed_list(q: &SharedQueue, shuffle: bool, now: Now) -> Option<Session> {
+    let s = mixed(q, &State::default(), (MAX_SONGS, BEFORE), now)?;
+    Some(Session {
+        position_ms: 0,
+        playing: true,
+        shuffle,
+        ..s
+    })
+}
+
+/// How a song of `peer`'s shows on a remote: a song file of that device is not this one's, so it gets an id of its own (no
+/// lyrics, likes or picture of this device's file of the same number are taken for it), unless `mine` says which file of this
+/// device it is.
+pub fn track(s: &Song, peer: &str, mine: &dyn Fn(&Song) -> Option<String>) -> Track {
+    let local = s.src == LOCAL;
+    let id = match &*s.src {
+        LOCAL => mine(s).unwrap_or_else(|| format!("local:link.{peer}.{}", s.id)),
+        YTM => format!("ytm:{}", s.id),
+        _ => format!("spotify:{}", s.id),
+    };
+    Track {
+        id,
+        title: s.title.clone(),
+        artist: s.artist.clone(),
+        album: s.album.clone(),
+        duration_ms: s.duration_ms,
+        art: Some(s.art.clone()).filter(|a| !a.is_empty() && !local),
+        liked: false,
+        album_id: s.album_id.clone(),
+        artist_id: s.artist_id.clone(),
+        app_liked: false,
+    }
+}
+
+/// `st` as the remote of `peer` shows it: that device's song, list, place, time, shuffle and repeat.
+pub fn view(st: &State, s: &Session, peer: &Peer, now: Now, mine: &dyn Fn(&Song) -> Option<String>) -> State {
+    /// Farther from where it was shown than this, the song was moved.
+    const SEEK_MS: i64 = 2500;
+    let some = |s: &str| (!s.is_empty()).then(|| s.to_owned());
+    let mut tracks = s.songs[s.index..].iter().map(|x| track(x, &peer.id, mine));
+    let t = tracks.next().expect("a session has its playing song");
+    let next: Vec<Track> = tracks.take(STATE_NEXT).collect();
+    let place = s.position_at(now.wall);
+    let mut v = st.clone();
+    let duration_ms = t.duration_ms;
+    if v.is_on(&t.id) {
+        if (v.playback.position_at(now.clock) - place).abs() > SEEK_MS {
+            v.playback.seek_mark += 1;
+        }
+        v.up_next = Arc::new(next);
+    } else {
+        v.go_to(t, next);
+    }
+    v.context = Place {
+        kind: kind_of(&s.kind),
+        name: s.name.clone(),
+        art: some(&s.art),
+        uri: some(&s.place),
+        count: 0,
+    };
+    v.playback = Playback {
+        playing: s.playing,
+        position_ms: place,
+        reported_at_ms: now.clock,
+        duration_ms,
+        seek_mark: v.playback.seek_mark,
+        ..Playback::default()
+    };
+    v.shuffle = s.shuffle;
+    v.repeat = repeat_of(&s.repeat);
+    v.output = Output {
+        id: peer.id.clone(),
+        name: peer.name.clone(),
+        kind: OutputKind::Siren,
+        form: peer.form.clone(),
+    };
+    v.quality = s.quality.clone();
+    v
+}

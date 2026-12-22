@@ -77,9 +77,8 @@ class AppShellTest {
     /** User 12-23 "탭이 안꺼짐?", "화면만": the Siren this one is the remote of goes away and the open player closes. */
     @Test fun thePlayerOpenOnAnotherSirenClosesOnceThatOneIsGone() {
         val app = RuntimeEnvironment.getApplication() as SirenApp
-        val fold = com.oneuibook.siren.next.link.Peer("foldfold01", "Z Fold6", "FOLDABLE")
-        val s = com.oneuibook.siren.next.link.LinkSession(com.oneuibook.siren.next.link.LinkSession.DEVICE, playing = true, atMs = System.currentTimeMillis(),
-            songs = listOf(com.oneuibook.siren.next.link.LinkSong("ytm", "abcdefghijk", "Idol", "YOASOBI", durationMs = 213_000)))
+        val s = com.oneuibook.siren.next.link.old.LinkSession(com.oneuibook.siren.next.link.old.LinkSession.DEVICE, playing = true, atMs = System.currentTimeMillis(),
+            songs = listOf(com.oneuibook.siren.next.link.old.LinkSong("ytm", "abcdefghijk", "Idol", "YOASOBI", durationMs = 213_000)))
         fun drive() = com.oneuibook.siren.next.selftest.SelfTest.drive
         fun waitUntil(what: String, f: () -> Boolean) {
             var i = 0
@@ -90,11 +89,12 @@ class AppShellTest {
         com.oneuibook.siren.next.ui.Frames.fresh()
         val a = Robolectric.buildActivity(MainActivity::class.java).setup()
         try {
-            app.link.remote.begin(fold, s)
+            val fold = com.oneuibook.siren.next.link.OldSirens(app).device("foldfold01", "Z Fold6", "FOLDABLE")
+            fold.shows(s)
             waitUntil("the player is there") { drive() != null }
             drive()!!.open(true)
             waitUntil("open") { drive()!!.state().let { it.isOpen && it.settled } }
-            app.link.listener.onGone(fold)
+            fold.leave()
             waitUntil("closed by itself") { drive()!!.state().let { !it.isOpen && it.settled } }
             assertEquals("Idol", app.store.value.track!!.title)
             assertTrue(!app.store.value.playback.playing)

@@ -302,6 +302,37 @@ impl From<play::host::Far> for Far {
     }
 }
 
+impl From<Far> for play::host::Far {
+    fn from(f: Far) -> Self {
+        match f {
+            Far::Toggle => Self::Toggle,
+            Far::Next => Self::Next,
+            Far::Previous => Self::Previous,
+            Far::Seek { ms } => Self::Seek(ms),
+            Far::Shuffle => Self::Shuffle,
+            Far::Repeat => Self::Repeat,
+            Far::Spotify { context, uris, index } => Self::Spotify { context, uris, index },
+            Far::Phone {
+                list,
+                index,
+                key,
+                title,
+                shuffled,
+            } => Self::Phone {
+                list,
+                index,
+                key,
+                title,
+                shuffled,
+            },
+            Far::Radio { seed, name } => Self::Radio {
+                seed: Box::new(seed),
+                name,
+            },
+        }
+    }
+}
+
 #[uniffi::remote(Enum)]
 pub enum Said {
     Looking,

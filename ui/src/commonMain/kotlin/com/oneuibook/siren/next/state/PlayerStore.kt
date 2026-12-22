@@ -15,31 +15,18 @@ class PlayerStore(initial: PlayerState = PlayerState()) {
     val state: StateFlow<PlayerState> = flow
     val value: PlayerState get() = flow.value
 
-    /**
-     * Siren 링크 (plan §5): while this device is another Siren's remote, what that device plays is laid over every
-     * write ([com.oneuibook.siren.next.link.LinkRemote]), so this phone's own players, still reporting, never show
-     * through; the layout's values (Sing) still change. Null: nothing laid over.
-     */
-    @Volatile var pin: ((PlayerState) -> PlayerState)? = null
-        set(v) { field = v; update { it } }
-
-    /** What the core changed; the answer is what [pin] laid over it. */
     private inner class Watcher : StateWatcher {
-        override fun changed(c: StateChange): StateChange? = synchronized(flow) {
-            val n = flow.value.with(c)
-            val shown = pin?.invoke(n) ?: n
-            flow.value = shown
-            if (shown === n) null else shown.changeFrom(n)
-        }
+        override fun changed(c: StateChange) = synchronized(flow) { flow.value = flow.value.with(c) }
     }
 
     internal val core = StateStore(Watcher()).also { c -> initial.changeFrom(PlayerState())?.let(c::put) }
 
+    /** While this device is another Siren's remote, what that one plays lies over whatever is written here (the core has it). */
     fun update(f: (PlayerState) -> PlayerState) = synchronized(flow) {
         val was = flow.value
-        val n = f(was).let { pin?.invoke(it) ?: it }
+        val n = f(was)
         // (the core first: what follows the state may ask the core about it)
-        n.changeFrom(was)?.let(core::put)
-        flow.value = n
+        val over = n.changeFrom(was)?.let(core::put)
+        flow.value = if (over == null) n else n.with(over)
     }
 }

@@ -1,0 +1,166 @@
+//! This device's own players, as a hand-over and another device's remote work them.
+
+use siren_play::song::PhoneSong;
+use siren_play::spotify::Spotify;
+use siren_play::{Player, RADIO_PREFIX, Store};
+use siren_sync::entry::{Entry, Playlist};
+use std::sync::Arc;
+
+/// A button of the player.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Press {
+    Toggle,
+    Next,
+    Previous,
+    Seek(i64),
+    Shuffle,
+    Repeat,
+    /// A row of 이어서 재생.
+    Jump(i32),
+}
+
+/// What is asked to play here. `ms`: from there in its first song.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Play {
+    /// A Spotify playlist or album from its song `offset`; refused, `uris` from `index`. On this device's own player.
+    Context {
+        context: String,
+        offset: String,
+        uris: Vec<String>,
+        index: i32,
+        ms: i64,
+    },
+    Uris {
+        uris: Vec<String>,
+        index: i32,
+        ms: i64,
+    },
+    Phone {
+        list: Vec<PhoneSong>,
+        index: i32,
+        key: Option<String>,
+        title: Option<String>,
+    },
+    Radio {
+        seed: PhoneSong,
+        name: String,
+    },
+    /// Its first song, if a Spotify one, on this device's own player.
+    Shared {
+        playlist: Playlist,
+        index: i32,
+        ms: i64,
+    },
+}
+
+/// Whose queue plays here.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Queue {
+    Shared {
+        queue: Vec<Entry>,
+        index: usize,
+        playlist: String,
+    },
+    Phone {
+        queue: Arc<Vec<Arc<PhoneSong>>>,
+        index: usize,
+        radio: bool,
+    },
+    Spotify,
+}
+
+pub trait Here: Send + Sync {
+    fn press(&self, b: Press);
+    fn play(&self, p: Play);
+    fn queue(&self) -> Queue;
+    /// Nothing plays here and nothing here waits to play. Only this device's own sound is stopped, never Spotify's
+    /// playback, which may be the other device's by now; and the queues are put away, which would take this player's stop as
+    /// a song's end and start their next song.
+    fn empty(&self);
+    /// This device's own Spotify player plays the track and has said so since `since`.
+    fn plays_here(&self, track: &str, since: i64) -> bool;
+    fn ask_spotify(&self);
+}
+
+/// The app's players.
+pub struct Players {
+    pub player: Arc<Player>,
+    pub spotify: Arc<Spotify>,
+    pub store: Arc<Store>,
+}
+
+impl Here for Players {
+    fn press(&self, b: Press) {
+        self.player.run(move |p| match b {
+            Press::Toggle => p.toggle(),
+            Press::Next => p.next(),
+            Press::Previous => p.previous(),
+            Press::Seek(ms) => p.seek(ms),
+            Press::Shuffle => p.toggle_shuffle(),
+            Press::Repeat => p.cycle_repeat(),
+            Press::Jump(row) => p.jump(row),
+        });
+    }
+
+    fn play(&self, what: Play) {
+        if let Play::Shared { .. } = what {
+            self.spotify.play_next_here();
+        }
+        self.player.run(move |p| match what {
+            Play::Context {
+                context,
+                offset,
+                uris,
+                index,
+                ms,
+            } => p.play_context(&context, Some(offset), uris, index, ms, true),
+            Play::Uris { uris, index, ms } => p.play_uris(uris, index, ms, true),
+            Play::Phone {
+                list,
+                index,
+                key,
+                title,
+            } => p.play_phone(list, index, key, title, false),
+            Play::Radio { seed, name } => p.play_radio(seed, name),
+            Play::Shared { playlist, index, ms } => p.shared_play(&playlist, index, false, ms),
+        });
+    }
+
+    fn queue(&self) -> Queue {
+        let shared = self.player.shared();
+        if shared.active {
+            return Queue::Shared {
+                queue: shared.queue(),
+                index: shared.index,
+                playlist: shared.playlist,
+            };
+        }
+        if !self.player.phone_owns() {
+            return Queue::Spotify;
+        }
+        let (queue, index) = self.player.phone_queue();
+        let radio = |u: &String| u.starts_with(RADIO_PREFIX);
+        Queue::Phone {
+            queue,
+            index,
+            radio: self.store.with(|s| s.context.uri.as_ref().is_some_and(radio)),
+        }
+    }
+
+    fn empty(&self) {
+        self.player.run(|p| p.phone_pause_now());
+        self.spotify.pause_own();
+        self.player.run(|p| {
+            p.shared_clear();
+            p.clear_stand_in();
+        });
+    }
+
+    fn plays_here(&self, track: &str, since: i64) -> bool {
+        self.spotify.plays_here(track, since)
+    }
+
+    fn ask_spotify(&self) {
+        self.spotify.refresh(true);
+    }
+}

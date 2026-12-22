@@ -2,6 +2,7 @@
 
 mod app;
 mod kept;
+mod link;
 mod lyrics;
 mod output_test;
 mod play;
@@ -10,6 +11,7 @@ mod recap;
 mod same_song;
 mod sending;
 mod servers;
+mod share;
 mod sound;
 mod spotify;
 

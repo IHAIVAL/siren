@@ -150,6 +150,16 @@ pub struct Playlist {
 }
 
 impl Playlist {
+    /// The playlist's picture, "" none.
+    pub fn cover_art(&self) -> &str {
+        let of_song = || self.tracks.iter().map(|e| &*e.art).find(|a| !a.is_empty());
+        if self.cover.is_empty() {
+            of_song().unwrap_or_default()
+        } else {
+            &self.cover
+        }
+    }
+
     pub fn json(&self) -> Value {
         let gone = Value::Object(self.gone.iter().map(|(k, v)| (k.clone(), Value::Long(*v))).collect());
         Object::new()

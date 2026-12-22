@@ -16,6 +16,12 @@ pub const FILE: &str = "unified_playlists_v1.json";
 const COVERS: &str = "covers";
 const FILE_KEY: &str = "file://";
 
+/// Whether a playlist's cover is a photo chosen on this phone.
+pub fn is_photo(cover: &str) -> bool {
+    let file = cover.split('?').next().unwrap_or_default();
+    cover.starts_with(FILE_KEY) && file.contains(&format!("/{COVERS}/"))
+}
+
 /// What a change has to know of the outside.
 #[derive(Clone, Debug, Default)]
 pub struct Now {

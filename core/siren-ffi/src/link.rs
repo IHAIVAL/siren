@@ -1,0 +1,381 @@
+//! Siren 링크: the user's Sirens on the same Wi-Fi.
+
+use crate::app::Far;
+use crate::play::{PlayBrain, StateStore};
+use crate::playlists::{WholePlaylist, playlist};
+use crate::spotify::SpotifyPlayer;
+use siren_link::here::Players;
+use siren_link::link::{self, About, Link, Pairing, Service, Status};
+use siren_link::net::Carrier;
+use siren_link::wire::Peer;
+use siren_link::{code, pair};
+use siren_play::song::PhoneSong;
+use std::net::{IpAddr, SocketAddr, SocketAddrV6};
+use std::sync::Arc;
+
+/// Another Siren of the user's: who it is and what it plays.
+#[uniffi::remote(Record)]
+pub struct Peer {
+    pub id: String,
+    pub name: String,
+    /// "PHONE", "FOLDABLE", "TABLET".
+    #[uniffi(default = "PHONE")]
+    pub form: String,
+    #[uniffi(default = "")]
+    pub app: String,
+    /// Its own Spotify Connect device id, when it has one: that row is not listed twice.
+    #[uniffi(default = "")]
+    pub spotify_device: String,
+    #[uniffi(default = "")]
+    pub title: String,
+    #[uniffi(default = "")]
+    pub artist: String,
+    #[uniffi(default = false)]
+    pub playing: bool,
+}
+
+/// What a device announces on the network and looks for there.
+#[uniffi::remote(Enum)]
+pub enum Service {
+    Siren,
+    Pairing,
+}
+
+#[uniffi::remote(Record)]
+pub struct About {
+    pub name: String,
+    pub form: String,
+    pub app: String,
+    pub spotify_device: String,
+}
+
+#[uniffi::remote(Enum)]
+pub enum Pairing {
+    Idle,
+    Showing { code: String, until: i64 },
+    Joining,
+    Done { added: bool },
+    Expired,
+    Failed,
+}
+
+/// What the screens show of the link.
+#[uniffi::remote(Record)]
+pub struct Status {
+    pub peers: Vec<Peer>,
+    pub running: bool,
+    pub remote: Option<Peer>,
+    pub lost: bool,
+    pub left: bool,
+    pub pairing: Pairing,
+    pub busy: bool,
+    pub problem: String,
+}
+
+/// Said to the person, with the other device's name.
+#[derive(uniffi::Enum)]
+pub enum LinkNote {
+    HandFailed { name: String },
+    NothingPlayable,
+    Lost { name: String },
+}
+
+/// Where a device was found. `scope`: the network an IPv6 address of one network only is on, else 0.
+#[derive(uniffi::Record)]
+pub struct Address {
+    pub ip: Vec<u8>,
+    pub scope: u32,
+    pub port: u16,
+}
+
+impl Address {
+    fn socket(self) -> Option<SocketAddr> {
+        let ip = <[u8; 4]>::try_from(&*self.ip)
+            .map(IpAddr::from)
+            .or_else(|_| <[u8; 16]>::try_from(&*self.ip).map(IpAddr::from))
+            .ok()?;
+        Some(match ip {
+            IpAddr::V4(ip) => (ip, self.port).into(),
+            IpAddr::V6(ip) => SocketAddrV6::new(ip, self.port, 0, self.scope).into(),
+        })
+    }
+}
+
+/// What the link asks of the app and the system. Nothing here may throw. What it calls back into the link from inside a call
+/// is done after that call. All on the main thread, but for `wake`, `resolve` and the last three.
+#[uniffi::export(with_foreign)]
+pub trait LinkShell: Send + Sync {
+    /// The wall clock and the monotonic one (ms).
+    fn wall(&self) -> i64;
+    fn clock(&self) -> i64;
+    /// Calls [`SirenLink::due`] with `token` in `ms`.
+    fn later(&self, ms: i64, token: u64);
+    /// Calls [`SirenLink::work`] on the main thread. From any thread.
+    fn wake(&self);
+
+    /// Switched on, in a group, let onto the network, and the app not at rest.
+    fn allowed(&self) -> bool;
+    fn on_screen(&self) -> bool;
+    fn about(&self) -> About;
+    fn secret(&self) -> Option<Vec<u8>>;
+    /// Keeps the group's secret, in place of any before, and switches the link on.
+    fn keep_secret(&self, secret: Vec<u8>);
+
+    /// Announces `name` at `port`: [`SirenLink::trouble`] when it can't.
+    fn announce(&self, what: Service, name: String, port: u16);
+    /// Looks (again) for others: [`SirenLink::found`], `lost`.
+    fn look(&self, what: Service);
+    /// No longer announces it nor looks for it.
+    fn quiet(&self, what: Service);
+    /// Where a found name is; may take seconds.
+    fn resolve(&self, what: Service, name: String) -> Option<Address>;
+
+    fn say(&self, n: LinkNote);
+    /// [`SirenLink::now`] is another.
+    fn changed(&self);
+    /// The song of the library with the player's id "local:<id>", when it can be played now.
+    fn file(&self, id: String) -> Option<PhoneSong>;
+    fn files(&self) -> Vec<PhoneSong>;
+    /// The same song on YouTube Music.
+    fn on_ytm(&self, title: String, artist: String, duration_ms: i64) -> Option<PhoneSong>;
+}
+
+struct Around(Arc<dyn LinkShell>);
+
+impl link::Shell for Around {
+    fn wall(&self) -> i64 {
+        self.0.wall()
+    }
+    fn clock(&self) -> i64 {
+        self.0.clock()
+    }
+    fn later(&self, ms: i64, token: u64) {
+        self.0.later(ms, token);
+    }
+    fn wake(&self) {
+        self.0.wake();
+    }
+    fn allowed(&self) -> bool {
+        self.0.allowed()
+    }
+    fn on_screen(&self) -> bool {
+        self.0.on_screen()
+    }
+    fn about(&self) -> About {
+        self.0.about()
+    }
+    fn secret(&self) -> Option<Vec<u8>> {
+        self.0.secret()
+    }
+    fn keep_secret(&self, secret: &[u8]) {
+        self.0.keep_secret(secret.to_vec());
+    }
+    fn announce(&self, what: Service, name: &str, port: u16) {
+        self.0.announce(what, name.into(), port);
+    }
+    fn look(&self, what: Service) {
+        self.0.look(what);
+    }
+    fn quiet(&self, what: Service) {
+        self.0.quiet(what);
+    }
+    fn resolve(&self, what: Service, name: &str) -> Option<SocketAddr> {
+        self.0.resolve(what, name.into())?.socket()
+    }
+    fn say(&self, n: link::Note) {
+        self.0.say(match n {
+            link::Note::HandFailed(name) => LinkNote::HandFailed { name },
+            link::Note::NothingPlayable => LinkNote::NothingPlayable,
+            link::Note::Lost(name) => LinkNote::Lost { name },
+        });
+    }
+    fn changed(&self) {
+        self.0.changed();
+    }
+    fn file(&self, id: &str) -> Option<PhoneSong> {
+        self.0.file(id.into())
+    }
+    fn files(&self) -> Vec<PhoneSong> {
+        self.0.files()
+    }
+    fn on_ytm(&self, title: &str, artist: &str, duration_ms: i64) -> Option<PhoneSong> {
+        self.0.on_ytm(title.into(), artist.into(), duration_ms)
+    }
+}
+
+/// Another way for the group's talk than the Wi-Fi's sockets.
+#[uniffi::export(with_foreign)]
+pub trait LinkCarrier: Send + Sync {
+    fn frame(&self, way: u64, frame: Vec<u8>);
+    fn close(&self, way: u64);
+}
+
+struct Carried(Arc<dyn LinkCarrier>);
+
+impl Carrier for Carried {
+    fn frame(&self, way: u64, frame: Vec<u8>) {
+        self.0.frame(way, frame);
+    }
+    fn close(&self, way: u64) {
+        self.0.close(way);
+    }
+}
+
+#[derive(uniffi::Object)]
+pub struct SirenLink(pub(crate) Arc<Link>);
+
+/// The random id a device keeps for its group.
+#[uniffi::export]
+pub fn link_new_id() -> String {
+    link::new_id()
+}
+
+/// An old group's 20-character code as it was typed; null when it is not one. Its characters are that group's secret.
+#[uniffi::export]
+pub fn link_code(typed: String) -> Option<String> {
+    code::normalize(&typed)
+}
+
+/// "123 456".
+#[uniffi::export]
+pub fn pair_code_shown(code: String) -> String {
+    pair::shown(&code)
+}
+
+#[uniffi::export]
+impl SirenLink {
+    #[uniffi::constructor]
+    pub fn new(
+        my_id: String,
+        shell: Arc<dyn LinkShell>,
+        brain: Arc<PlayBrain>,
+        spotify: Arc<SpotifyPlayer>,
+        store: Arc<StateStore>,
+    ) -> Self {
+        let store = store.state();
+        let here = Players {
+            player: brain.0.clone(),
+            spotify: spotify.player(),
+            store: store.clone(),
+        };
+        Self(Arc::new(Link::new(
+            my_id,
+            Arc::new(Around(shell)),
+            Arc::new(here),
+            store,
+        )))
+    }
+
+    // ---- at any time, from inside a call too
+
+    pub fn is_remote(&self) -> bool {
+        self.0.is_remote()
+    }
+    pub fn now(&self) -> Status {
+        self.0.now()
+    }
+
+    // ---- what the shell answers
+
+    pub fn work(&self) {
+        self.0.work();
+    }
+    pub fn due(&self, token: u64) {
+        self.0.due(token);
+    }
+    pub fn found(&self, what: Service, name: String) {
+        self.0.found(what, name);
+    }
+    pub fn lost(&self, what: Service, name: String) {
+        self.0.lost(what, name);
+    }
+    /// `looking`: it could not look; else it could not announce.
+    pub fn trouble(&self, what: Service, problem: String, looking: bool) {
+        self.0.trouble(what, problem, looking);
+    }
+    /// The Wi-Fi is there (again), or is gone.
+    pub fn wifi(&self, there: bool) {
+        self.0.wifi(there);
+    }
+
+    // ---- what the app does
+
+    /// It came on screen, something started playing, a setting changed: the link starts if it is wanted.
+    pub fn start(&self) {
+        self.0.start();
+    }
+    /// Switched off, or the app goes to rest.
+    pub fn stop(&self) {
+        self.0.stop();
+    }
+    /// What plays here, or how this device tells of itself, is another.
+    pub fn state_changed(&self) {
+        self.0.state_changed();
+    }
+
+    pub fn start_pairing(&self) {
+        self.0.start_pairing();
+    }
+    /// False: not six digits.
+    pub fn join(&self, typed: String) -> bool {
+        self.0.join(&typed)
+    }
+    pub fn cancel_pairing(&self) {
+        self.0.cancel_pairing();
+    }
+    pub fn new_group(&self) {
+        self.0.new_group();
+    }
+
+    /// What plays here, or on the device this one is the remote of, goes on on `to`.
+    pub fn hand(&self, to: Peer) {
+        self.0.hand(to);
+    }
+    /// This device becomes `to`'s remote.
+    pub fn attach(&self, to: Peer) {
+        self.0.attach(to);
+    }
+    /// "이 휴대폰" while this device is a remote.
+    pub fn give_back(&self) {
+        self.0.give_back();
+    }
+
+    pub fn far(&self, what: Far) {
+        self.0.far(what.into());
+    }
+    /// False: this device is no remote, and it is to play here.
+    pub fn play_shared(&self, pl: WholePlaylist, index: i32, shuffled: bool) -> bool {
+        self.0.play_shared(playlist(pl), index, shuffled)
+    }
+    /// A row of 이어서 재생, wherever it plays.
+    pub fn jump(&self, row: i32) {
+        self.0.jump(row);
+    }
+    /// The player was closed because the other device left.
+    pub fn left_seen(&self) {
+        self.0.left_seen();
+    }
+    /// `tell`: the other device hears that it is watched no more.
+    pub fn end_remote(&self, tell: bool) {
+        self.0.end_remote(tell);
+    }
+    /// One look whether the other device still says a word; the link does it by itself every few seconds.
+    pub fn hear(&self) {
+        self.0.hear();
+    }
+
+    // ---- another carrier than the Wi-Fi
+
+    pub fn carry(&self, carrier: Arc<dyn LinkCarrier>, secret: Vec<u8>) {
+        self.0.carry(Arc::new(Carried(carrier)), secret);
+    }
+    pub fn opened(&self, way: u64) {
+        self.0.opened(way);
+    }
+    pub fn received(&self, way: u64, frame: Vec<u8>) {
+        self.0.received(way, frame);
+    }
+    pub fn closed(&self, way: u64) {
+        self.0.closed(way);
+    }
+}

@@ -202,15 +202,15 @@ impl From<StateChange> for Change {
 
 #[uniffi::export(with_foreign)]
 pub trait StateWatcher: Send + Sync {
-    /// Told of every change the core makes, right then. Answers what is laid over the state now, null: nothing.
-    fn changed(&self, c: StateChange) -> Option<StateChange>;
+    /// Told of every change the core makes, right then.
+    fn changed(&self, c: StateChange);
 }
 
 struct Told(Arc<dyn StateWatcher>);
 
 impl play::Watcher for Told {
-    fn changed(&self, c: Change) -> Option<Change> {
-        self.0.changed(c.into()).map(Change::from)
+    fn changed(&self, c: Change) {
+        self.0.changed(c.into());
     }
 }
 
@@ -231,9 +231,10 @@ impl StateStore {
         Self(Arc::new(play::Store::new(State::default(), Arc::new(Told(watcher)))))
     }
 
-    /// A change made by the app itself; the watcher is not told of it.
-    pub fn put(&self, c: StateChange) {
-        self.0.put(c.into());
+    /// A change made by the app itself; the watcher is not told of it. Answers what lies over it (another Siren plays and
+    /// this one shows it), null: nothing.
+    pub fn put(&self, c: StateChange) -> Option<StateChange> {
+        self.0.put(c.into()).map(StateChange::from)
     }
 }
 
@@ -458,7 +459,7 @@ impl Shell for Phone {
 }
 
 #[derive(uniffi::Object)]
-pub struct PlayBrain(pub(crate) play::Player);
+pub struct PlayBrain(pub(crate) Arc<play::Player>);
 
 /// This phone's own queue and the place in it.
 #[derive(uniffi::Record)]
@@ -471,7 +472,7 @@ pub struct PhoneQueue {
 impl PlayBrain {
     #[uniffi::constructor]
     pub fn new(shell: Arc<dyn PlayShell>, store: Arc<StateStore>) -> Self {
-        Self(play::Player::new(Arc::new(Phone(shell)), store.0.clone()))
+        Self(Arc::new(play::Player::new(Arc::new(Phone(shell)), store.0.clone())))
     }
 
     // ---- what the shell answers

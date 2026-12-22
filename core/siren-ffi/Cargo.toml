@@ -19,6 +19,7 @@ required-features = ["bindgen"]
 
 [dependencies]
 siren-audio = { workspace = true }
+siren-link = { workspace = true }
 siren-lyrics = { workspace = true }
 siren-match = { workspace = true }
 siren-play = { workspace = true }

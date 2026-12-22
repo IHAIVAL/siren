@@ -107,12 +107,15 @@ class NetMusic(
     @Volatile var changed: ((String) -> Unit)? = null
     private fun told(id: String, at: Long) { sources.stamp(id, at); changed?.invoke(id) }
 
-    /** The servers as the user's other Sirens keep them too ([com.oneuibook.siren.next.link.NetDocs]). */
-    val shared = object : com.oneuibook.siren.next.link.NetDocs.Here {
-        override fun servers() = sources.list()
-        override fun changedAt(id: String) = Math.abs(sources.stamps()[id] ?: 0L)
-        override fun gone() = sources.stamps().filterValues { it < 0 }.keys
-        override fun put(s: NetServer, at: Long) {
+    /** The servers as the user's other Sirens keep them too ([com.oneuibook.siren.next.link.LinkShare]). */
+    val shared = Shared()
+
+    inner class Shared {
+        fun servers() = sources.list()
+        /** When each was last changed on some device; one taken away as a negative time. */
+        fun stamps() = sources.stamps()
+        /** [s] from another device: as it is there; this device's password and trusted certificate stay when the place is the same. */
+        fun put(s: NetServer, at: Long) {
             val mine = sources.get(s.id)
             val same = mine != null && mine.samePlace(s) && mine.port == s.port
             // (its password was never typed here: not tried without one, or the server may lock the account)
@@ -120,7 +123,7 @@ class NetMusic(
             // (a password goes only to the place it was typed for)
             if (this@NetMusic.put(if (same) s.copy(pin = mine!!.pin) else s, if (same) null else "", typed = false)) sources.stamp(s.id, at)
         }
-        override fun drop(id: String, at: Long) { if (sources.get(id) != null) take(id); sources.stamp(id, -at) }
+        fun drop(id: String, at: Long) { if (sources.get(id) != null) take(id); sources.stamp(id, -at) }
     }
 
     private fun put(s: NetServer, password: String?, typed: Boolean = true): Boolean {

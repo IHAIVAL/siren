@@ -657,7 +657,7 @@ fn from(p: Place) -> From {
 }
 
 /// A song of this device's player as a queue keeps it.
-fn entry_of(s: &PhoneSong) -> Entry {
+pub fn entry_of(s: &PhoneSong) -> Entry {
     let id = s.track_id();
     let (source, id) = id.split_once(':').unwrap_or((LOCAL, ""));
     Entry {

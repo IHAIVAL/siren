@@ -66,9 +66,7 @@ fn repeat(r: Repeat) -> &'static str {
 
 struct Nobody;
 impl Watcher for Nobody {
-    fn changed(&self, _: Change) -> Option<Change> {
-        None
-    }
+    fn changed(&self, _: Change) {}
 }
 
 /// A fade as it was written down: a crossfade was heard every 40 ms, a pause every 16.

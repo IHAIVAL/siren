@@ -1,11 +1,11 @@
 package com.oneuibook.siren.next.golden
 
-import com.oneuibook.siren.next.link.LinkCode
-import com.oneuibook.siren.next.link.LinkCrypto
-import com.oneuibook.siren.next.link.LinkHub
-import com.oneuibook.siren.next.link.LinkPair
-import com.oneuibook.siren.next.link.LinkSession
-import com.oneuibook.siren.next.link.Peer
+import com.oneuibook.siren.next.link.old.LinkCode
+import com.oneuibook.siren.next.link.old.LinkCrypto
+import com.oneuibook.siren.next.link.old.LinkHub
+import com.oneuibook.siren.next.link.old.LinkPair
+import com.oneuibook.siren.next.link.old.LinkSession
+import com.oneuibook.siren.next.link.old.Peer
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.SecureRandom

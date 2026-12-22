@@ -3,6 +3,7 @@ package com.oneuibook.siren.next.playlist
 import com.oneuibook.siren.next.browse.BrowseItem
 import com.oneuibook.siren.next.core.ffi.Now
 import com.oneuibook.siren.next.core.ffi.PlaylistDone
+import com.oneuibook.siren.next.core.ffi.PlaylistEdit
 import com.oneuibook.siren.next.core.ffi.PlaylistFile
 import com.oneuibook.siren.next.core.ffi.PlaylistHead
 import com.oneuibook.siren.next.core.ffi.PlaylistNews
@@ -52,7 +53,7 @@ class UnifiedPlaylists(
      * the rows of songs on this phone (another device's number means another file), and on a new order.
      */
     @Volatile var device: () -> String = { "" }
-    /** A playlist was changed HERE (not by [applyRemote]): the Drive sync sends it; called outside the lock. */
+    /** A playlist was changed HERE (not by [take]): Siren 링크 tells the user's other Sirens; called outside the lock. */
     @Volatile var changed: ((String) -> Unit)? = null
 
     /** What [SpotifySync] is told (old static calls). */
@@ -172,7 +173,7 @@ class UnifiedPlaylists(
     data class Playlist(
         val id: String, val name: String, val desc: String = "", val tracks: List<Entry> = emptyList(), val cover: String = "",
         /**
-         * Siren 링크 L3 ([PlaylistMerge]): when the name and description were set, when the cover was chosen, when (and on
+         * Siren 링크 (core/siren-sync, merge.rs): when the name and description were set, when the cover was chosen, when (and on
          * which device) the songs were last put in another order, and the rows taken out (row id → when).
          */
         val nameAt: Long = 0, val coverAt: Long = 0, val orderAt: Long = 0, val orderBy: String = "",
@@ -392,32 +393,13 @@ class UnifiedPlaylists(
         return edit { moveTrack(id.wire(), from.toUInt(), to.toUInt(), it) }.ok.also { if (it) told(id) }
     }
 
-    // ---- Siren 링크 L3: the Drive sync's side (docs/SIREN_LINK_PLAN.md §7)
+    // ---- Siren 링크 (docs/SIREN_LINK_PLAN.md §7)
 
-    /** Every playlist id this phone knows: kept ones and deleted ones. */
-    fun syncIds(): Set<String> = synchronized(lock) { file().syncIds().toSet() }
+    /** What the core keeps the same on the user's other Sirens (core/siren-link, share.rs). */
+    internal fun core(): PlaylistFile = synchronized(lock) { file() }
 
-    /** [id] as the sync sees it: the playlist (or null) and when it was deleted (0: never). */
-    fun syncState(id: String): Pair<Playlist?, Long> = synchronized(lock) { get(id) to file().droppedAt(id.wire()) }
-
-    /**
-     * Another device's change, put together with this phone's ([PlaylistMerge]): [p] replaces the playlist (null: it is
-     * deleted, at [droppedAt]). Nothing goes to Spotify or YouTube Music (the device that made the change sent it) and
-     * [changed] is not called. A new playlist goes on top, under the liked songs.
-     */
-    fun applyRemote(id: String, p: Playlist?, droppedAt: Long) = applyRemote(id) { _, _ -> p to droppedAt }
-
-    /**
-     * As above, with [f] given what is here now (under the lock: a change made here meanwhile is not lost, [f] puts it
-     * together) and returning the playlist and when it was deleted.
-     */
-    fun applyRemote(id: String, f: (Playlist?, Long) -> Pair<Playlist?, Long>) {
-        synchronized(lock) {
-            val (cur, at) = syncState(id)
-            val (p, droppedAt) = f(cur, at)
-            edit { apply(id.wire(), p?.wire(), droppedAt, it) }
-        }
-    }
+    /** Another device's change. Nothing goes to Spotify or YouTube Music (the device that made it sent it), and [changed] is not called. */
+    internal fun take(change: PlaylistEdit) { edit { change.make(it) } }
 
     /** Reads the file again (tests). */
     fun resetForTest() = synchronized(lock) { kept = null; file(); Unit }

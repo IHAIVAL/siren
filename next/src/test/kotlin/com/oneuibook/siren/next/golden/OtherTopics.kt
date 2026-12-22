@@ -3,20 +3,16 @@ package com.oneuibook.siren.next.golden
 import com.oneuibook.siren.next.core.ffi.FadeCurve
 import com.oneuibook.siren.next.core.ffi.fadeCurve
 import com.oneuibook.siren.next.core.ffi.SendingFile
-import com.oneuibook.siren.next.link.LinkCode
-import com.oneuibook.siren.next.link.LinkHand
-import com.oneuibook.siren.next.link.LinkSession
-import com.oneuibook.siren.next.link.LinkSessions
-import com.oneuibook.siren.next.link.LinkSong
-import com.oneuibook.siren.next.link.LinkWire
-import com.oneuibook.siren.next.link.LyricDocs
-import com.oneuibook.siren.next.link.Peer
+import com.oneuibook.siren.next.link.old.LinkCode
+import com.oneuibook.siren.next.link.old.LinkHand
+import com.oneuibook.siren.next.link.old.LinkSession
+import com.oneuibook.siren.next.link.old.LinkSessions
+import com.oneuibook.siren.next.link.old.LinkSong
+import com.oneuibook.siren.next.link.old.LinkWire
+import com.oneuibook.siren.next.link.old.Peer
 import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.local.LocalSound
 import com.oneuibook.siren.next.local.ReplayGain
-import com.oneuibook.siren.next.lyrics.LyricOffsets
-import com.oneuibook.siren.next.lyrics.LyricsPins
-import com.oneuibook.siren.next.playlist.PlaylistMerge
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.spotify.Device
 import com.oneuibook.siren.next.spotify.SdkState
@@ -95,10 +91,6 @@ private fun mine(o: JSONObject): (LinkSong) -> TrackId? = { s -> o.optJSONObject
 
 /** What several devices, or a device and Spotify, are brought to agree on, and the files it is kept in. */
 internal val syncTopics = listOf(
-    Calls("sync/playlist-merge", "PlaylistMerge.merge (a with b, and b with a)") {
-        val a = PlaylistMerge.Doc.fromJson(it.getJSONObject("a"))!!; val b = PlaylistMerge.Doc.fromJson(it.getJSONObject("b"))!!
-        mapOf("merged" to PlaylistMerge.merge(a, b).toJson(), "sameOtherWay" to (PlaylistMerge.merge(a, b) == PlaylistMerge.merge(b, a)))
-    },
     Calls("sync/shared-playlist-file", "UnifiedPlaylists.Playlist.fromJson, toJson (one item of unified_playlists_v1.json)") {
         UnifiedPlaylists.Playlist.fromJson(it.getJSONObject("json"))?.let { p -> mapOf("playlist" to p, "json" to p.toJson(), "cover" to p.coverArt()) }
     },
@@ -107,12 +99,6 @@ internal val syncTopics = listOf(
         it.optJSONObject("json")?.let { o -> File(dir, "spotify_sync_v1.json").writeText(o.toString()) }
         val f = SendingFile.open(dir.path)
         mapOf("json" to JSONObject(f.json()), "pending" to f.pending().toInt())
-    },
-    Calls("sync/lyric-link-merge", "LyricDocs.merge (a with b, and b with a)") { o ->
-        // (the merge reads its two arguments only: the stores behind it stay empty)
-        val app = RuntimeEnvironment.getApplication()
-        val d = LyricDocs(LyricsPins(app.cacheDir), LyricOffsets(app.getSharedPreferences("golden", 0)), File(app.cacheDir, "golden-stamps"), {})
-        mapOf("ab" to d.merge(o.getJSONObject("a"), o.getJSONObject("b")), "ba" to d.merge(o.getJSONObject("b"), o.getJSONObject("a")))
     },
 )
 

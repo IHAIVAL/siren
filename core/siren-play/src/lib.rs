@@ -18,9 +18,9 @@ mod stand_in;
 pub mod state;
 mod store;
 
-pub use phone::{Focus, FocusAction, focus_action};
+pub use phone::{Focus, FocusAction, RADIO_PREFIX, focus_action};
 pub use router::unplug_pauses_spotify;
-pub use shared::{Added, Shared};
+pub use shared::{Added, Shared, entry_of};
 pub use shell::{Curve, Look, Setting, Settings, Shell};
 pub use sleep::fade_level;
 pub use stand_in::{answers, nameless, stand_in_place};

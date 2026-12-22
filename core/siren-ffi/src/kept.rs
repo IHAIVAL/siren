@@ -85,22 +85,6 @@ pub fn lyrics_pin_put(file: String, key: String, p: Pin, now: i64) -> bool {
     kept::write_pin(Path::new(&file), &key, &p, now)
 }
 
-/// The link as the user's other devices are sent it.
-#[uniffi::export]
-pub fn lyrics_pin_raw(file: String, key: String) -> Option<String> {
-    kept::raw_pin(Path::new(&file), &key)
-}
-
-#[uniffi::export]
-pub fn lyrics_pin_put_raw(file: String, key: String, text: String) -> bool {
-    kept::put_raw_pin(Path::new(&file), &key, &text)
-}
-
-#[uniffi::export]
-pub fn lyrics_pinned(dir: String) -> Vec<String> {
-    kept::pinned(Path::new(&dir))
-}
-
 /// The names in the JSON object [text] put into the file's, over the same ones there. False: [text] is none.
 #[uniffi::export]
 pub fn file_merge(file: String, text: String) -> bool {

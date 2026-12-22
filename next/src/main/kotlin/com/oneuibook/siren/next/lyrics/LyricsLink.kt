@@ -4,9 +4,6 @@ import com.oneuibook.siren.next.core.ffi.Pick
 import com.oneuibook.siren.next.core.ffi.Pin
 import com.oneuibook.siren.next.core.ffi.lyricsPin
 import com.oneuibook.siren.next.core.ffi.lyricsPinPut
-import com.oneuibook.siren.next.core.ffi.lyricsPinPutRaw
-import com.oneuibook.siren.next.core.ffi.lyricsPinRaw
-import com.oneuibook.siren.next.core.ffi.lyricsPinned
 import com.oneuibook.siren.next.core.wire
 import com.oneuibook.siren.next.state.Track
 import org.json.JSONObject
@@ -26,7 +23,7 @@ import com.oneuibook.siren.next.core.ffi.Fill as CoreFill
  * its lyrics as loaded; [Entry.fill] is the page or pasted text whose lines were put on them. [Entry.lyrics] are the two
  * together. Either may be missing (picked automatically).
  */
-class LyricsPins(private val dir: File, private val now: () -> Long = System::currentTimeMillis) {
+class LyricsPins(val dir: File, private val now: () -> Long = System::currentTimeMillis) {
     /** A song's link was made or taken back HERE (its key): the Drive sync sends it (Siren 링크 L3b). */
     @Volatile var changed: ((String) -> Unit)? = null
 
@@ -68,19 +65,6 @@ class LyricsPins(private val dir: File, private val now: () -> Long = System::cu
     fun writeNone(key: String): Boolean = write(key, Entry(NONE, "", "", "", 0, null))
 
     fun remove(key: String): Boolean = file(key).delete().also { if (it) changed?.invoke(key) }
-
-    // ---- Siren 링크 L3b: the Drive sync's side
-
-    /** The song's link file as it is kept (null: none, or not this song's). */
-    fun raw(key: String): JSONObject? = lyricsPinRaw(path(key), key.wire())?.let { JSONObject(it) }
-
-    /** Another device's link for the song, kept as it came ([raw] gives it back); null takes it away. Not [changed]. */
-    fun putRaw(key: String, o: JSONObject?) {
-        if (o == null) file(key).delete() else lyricsPinPutRaw(path(key), key.wire(), o.toString().wire())
-    }
-
-    /** Every song linked here (the first sync reads them all). */
-    fun keys(): List<String> = lyricsPinned(dir.path.wire())
 
     companion object {
         const val NONE = "none"

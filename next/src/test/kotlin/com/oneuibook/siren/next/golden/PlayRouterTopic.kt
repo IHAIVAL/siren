@@ -11,6 +11,7 @@ import com.oneuibook.siren.next.local.Focus
 import com.oneuibook.siren.next.local.LocalLibrary
 import com.oneuibook.siren.next.local.PhoneLibrary
 import com.oneuibook.siren.next.local.LocalPlayback
+import com.oneuibook.siren.next.core.ffi.Far
 import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.local.Voice
 import com.oneuibook.siren.next.playback.PlayRouter
@@ -283,10 +284,17 @@ private class AllPlayers(start: JSONObject) : Steps.Player {
         })
         play.remote = object : PlayRouter.Remote {
             override val on get() = remoteOn
-            override fun cmd(c: String, arg: Long) = call("remote", c, arg)
-            override fun playSpotify(contextUri: String?, uris: List<String>, index: Int) = call("remote", "spotify", contextUri, uris, index)
-            override fun playDevice(list: List<LocalSong>, index: Int, sourceKey: String?, sourceTitle: String?, shuffle: Boolean) = call("remote", "phone", list.map { it.uri }, index, sourceKey, sourceTitle, shuffle)
-            override fun playRadio(seed: LocalSong, name: String) = call("remote", "radio", seed.uri, name)
+            override fun far(what: Far) = when (what) {
+                Far.Toggle -> call("remote", "toggle", 0L)
+                Far.Next -> call("remote", "next", 0L)
+                Far.Previous -> call("remote", "prev", 0L)
+                is Far.Seek -> call("remote", "seek", what.ms)
+                Far.Shuffle -> call("remote", "shuffle", 0L)
+                Far.Repeat -> call("remote", "repeat", 0L)
+                is Far.Spotify -> call("remote", "spotify", what.context, what.uris, what.index)
+                is Far.Phone -> call("remote", "phone", what.list.map { LocalSong.of(it).uri }, what.index, what.key, what.title, what.shuffled)
+                is Far.Radio -> call("remote", "radio", LocalSong.of(what.seed).uri, what.name)
+            }
         }
         scope.launch { store.state.collect { play.watch() } }
         scope.launch { store.state.collect(::follow) }

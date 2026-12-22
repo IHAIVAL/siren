@@ -26,7 +26,8 @@ import com.oneuibook.siren.next.browse.Group
 import com.oneuibook.siren.next.browse.GroupRow
 import com.oneuibook.siren.next.browse.GroupSeparator
 import com.oneuibook.siren.next.link.Link
-import com.oneuibook.siren.next.link.LinkPair
+import com.oneuibook.siren.next.core.ffi.Pairing
+import com.oneuibook.siren.next.core.ffi.pairCodeShown
 import kotlinx.coroutines.delay
 
 /**
@@ -60,7 +61,7 @@ internal fun LinkSettings() {
 
 /** The page below the switch while it is on. */
 @Composable
-private fun LinkOn(link: Link, peers: List<com.oneuibook.siren.next.link.Peer>, running: Boolean, changed: () -> Unit) {
+private fun LinkOn(link: Link, peers: List<com.oneuibook.siren.next.core.ffi.Peer>, running: Boolean, changed: () -> Unit) {
     val ctx = LocalContext.current
     if (!link.permitted()) {
         Group(null) {
@@ -78,14 +79,14 @@ private fun LinkOn(link: Link, peers: List<com.oneuibook.siren.next.link.Peer>, 
     val bad = stringResource(R.string.link_code_bad)
     Group(stringResource(R.string.link_code_group)) {
         when (val p = pairing) {
-            is Link.Pairing.Showing -> {
+            is Pairing.Showing -> {
                 var left by remember(p) { mutableLongStateOf(p.until - SystemClock.elapsedRealtime()) }
                 LaunchedEffect(p) { while (left > 0) { delay(1000); left = p.until - SystemClock.elapsedRealtime() } }
                 val sec = (left.coerceAtLeast(0L) + 999L) / 1000L
-                GroupRow(LinkPair.format(p.code), BIcon.KEY, stringResource(R.string.link_code_left, "%d:%02d".format(sec / 60, sec % 60)),
+                GroupRow(pairCodeShown(p.code), BIcon.KEY, stringResource(R.string.link_code_left, "%d:%02d".format(sec / 60, sec % 60)),
                     { link.cancelPairing() })
             }
-            Link.Pairing.Joining -> GroupRow(stringResource(R.string.link_joining), BIcon.CLOCK, onClick = { link.cancelPairing() })
+            Pairing.Joining -> GroupRow(stringResource(R.string.link_joining), BIcon.CLOCK, onClick = { link.cancelPairing() })
             else -> GroupRow(stringResource(R.string.link_add_device), BIcon.PLUS, stringResource(R.string.link_add_device_note), {
                 entering = false; link.startPairing()
             })
@@ -102,9 +103,9 @@ private fun LinkOn(link: Link, peers: List<com.oneuibook.siren.next.link.Peer>, 
         }
     }
     when (val p = pairing) {
-        is Link.Pairing.Done -> Caption(stringResource(if (p.added) R.string.link_paired_added else R.string.link_paired_joined))
-        Link.Pairing.Expired -> Caption(stringResource(R.string.link_code_expired))
-        Link.Pairing.Failed -> Caption(stringResource(R.string.link_pair_failed))
+        is Pairing.Done -> Caption(stringResource(if (p.added) R.string.link_paired_added else R.string.link_paired_joined))
+        Pairing.Expired -> Caption(stringResource(R.string.link_code_expired))
+        Pairing.Failed -> Caption(stringResource(R.string.link_pair_failed))
         else -> Caption(stringResource(R.string.link_code_note))
     }
     var naming by remember { mutableStateOf(false) }

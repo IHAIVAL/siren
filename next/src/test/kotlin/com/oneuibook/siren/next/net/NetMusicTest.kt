@@ -249,7 +249,7 @@ class NetMusicTest {
         lib.load()
         val mine = server.copy(user = "me")
         net.shared.put(mine, 77)
-        assertEquals(77L, net.shared.changedAt(server.id))
+        assertEquals(77L, kotlin.math.abs(net.shared.stamps().getValue(server.id)))
         assertEquals(0, lib.songs.count { it.net != null })
         assertEquals(NetError.NO_PASSWORD, net.status.value.getValue(server.id).error)
         assertFalse(net.selfTest().single().ok)
@@ -258,7 +258,7 @@ class NetMusicTest {
         assertTrue("came from there: not told back", told.isEmpty())
         net.save(mine, "pw")
         assertEquals(2, lib.songs.count { it.net != null })
-        assertEquals(listOf(server.id), told); assertEquals(50_000_000L, net.shared.changedAt(server.id))
+        assertEquals(listOf(server.id), told); assertEquals(50_000_000L, kotlin.math.abs(net.shared.stamps().getValue(server.id)))
         // (renamed there: the password and the trusted certificate stay)
         net.save(mine.copy(pin = "ab"), null)
         net.shared.put(mine.copy(name = "Desk"), 60_000_000)
@@ -268,9 +268,9 @@ class NetMusicTest {
         assertNull(net.sources.password(server.id)); assertEquals("", net.sources.get(server.id)!!.pin)
         assertEquals(NetError.NO_PASSWORD, net.status.value.getValue(server.id).error)
         net.shared.drop(server.id, 60_000_002)
-        assertTrue(net.sources.list().isEmpty()); assertEquals(setOf(server.id), net.shared.gone())
+        assertTrue(net.sources.list().isEmpty()); assertEquals(setOf(server.id), net.shared.stamps().filterValues { it < 0 }.keys)
         net.save(server, "pw"); net.remove(server.id)
-        assertEquals(listOf(server.id), net.shared.gone().toList()); assertEquals(50_000_000L, net.shared.changedAt(server.id))
+        assertEquals(listOf(server.id), net.shared.stamps().filterValues { it < 0 }.keys.toList()); assertEquals(50_000_000L, kotlin.math.abs(net.shared.stamps().getValue(server.id)))
     }
 
     /** The self-test's line says how the server does and nothing of where or whose it is. */

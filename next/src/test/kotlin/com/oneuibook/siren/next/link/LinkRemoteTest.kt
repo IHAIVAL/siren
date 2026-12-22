@@ -2,6 +2,9 @@ package com.oneuibook.siren.next.link
 
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.core.ffi.Added
+import com.oneuibook.siren.next.core.ffi.Far
+import com.oneuibook.siren.next.link.old.LinkSession
+import com.oneuibook.siren.next.link.old.LinkSong
 import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.playback.PlayRouter
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
@@ -22,10 +25,19 @@ class LinkRemoteTest {
     private class Fake : PlayRouter.Remote {
         override var on = true
         val log = ArrayList<String>()
-        override fun cmd(c: String, arg: Long) { log += "$c $arg" }
-        override fun playSpotify(contextUri: String?, uris: List<String>, index: Int) { log += "spotify $contextUri ${uris.size} $index" }
-        override fun playDevice(list: List<LocalSong>, index: Int, sourceKey: String?, sourceTitle: String?, shuffle: Boolean) { log += "device ${list.size} $index $sourceTitle" }
-        override fun playRadio(seed: LocalSong, name: String) { log += "radio ${seed.ytm} $name" }
+        override fun far(what: Far) {
+            log += when (what) {
+                Far.Toggle -> "toggle 0"
+                Far.Next -> "next 0"
+                Far.Previous -> "prev 0"
+                is Far.Seek -> "seek ${what.ms}"
+                Far.Shuffle -> "shuffle 0"
+                Far.Repeat -> "repeat 0"
+                is Far.Spotify -> "spotify ${what.context} ${what.uris.size} ${what.index}"
+                is Far.Phone -> "device ${what.list.size} ${what.index} ${what.title}"
+                is Far.Radio -> "radio ${LocalSong.of(what.seed).ytm} ${what.name}"
+            }
+        }
     }
 
     @Test fun whileARemoteEveryButtonAndPlayGoesThere() {
@@ -56,34 +68,43 @@ class LinkRemoteTest {
         val a = app
         val flac = com.oneuibook.siren.next.state.Quality("FLAC", 0, 24, 44.1f)
         fun shown() = com.oneuibook.siren.next.state.Quality.of(a.store.value)
-        val pc = Peer("bbbbbbbb2", "RogAlly", "PC")
+        val others = OldSirens(a)
+        val pc = others.device("bbbbbbbb2", "RogAlly", "PC")
+        val tab = others.device("cccccccc3", "탭 S10+", "TABLET")
         val s = LinkSession(LinkSession.DEVICE, songs = listOf(LinkSong("ytm", "abcdefghijk", "Idol", "YOASOBI", durationMs = 213_000),
             LinkSong("ytm", "bbcdefghijk", "夜に駆ける", "YOASOBI", durationMs = 261_000)), playing = true, atMs = System.currentTimeMillis())
-        // (handed over with figures of the device it came from: not shown for this one)
-        a.link.remote.begin(pc, s.copy(quality = com.oneuibook.siren.next.state.Quality("AAC", 130)))
+        // (handed over from here, where its figures are known: not shown for the other)
+        val e = UnifiedPlaylists.Entry(UnifiedPlaylists.SRC_YTM, "abcdefghijk", "ytm:abcdefghijk", "Idol", "YOASOBI", durationMs = 213_000)
+        val pl = UnifiedPlaylists.Playlist("p1", "괴꽃", tracks = listOf(e))
+        assertTrue(a.mixed.restore(listOf("1", "p1", "0", "0", "0", e.uri).joinToString("\n"), pl))
+        a.store.update { it.copy(fileQuality = com.oneuibook.siren.next.state.Quality("AAC", 130)) }
+        a.link.hand(pc.row); others.pump()
+        pc.hub.got(others.me, pc.lastHid); others.pump()
+        assertEquals("Idol", a.store.value.track!!.title)
         assertEquals(null, shown())
-        a.link.listener.onState(pc, s.copy(quality = flac))
+        pc.says(s.copy(quality = flac))
         assertEquals(flac, shown())
         // this phone's own player writing does not show through
         a.store.update { it.copy(fileQuality = com.oneuibook.siren.next.state.Quality("MP3", 128)) }
         assertEquals(flac, shown())
-        a.link.listener.onState(pc, s.copy(index = 1))
+        pc.says(s.copy(index = 1))
         assertEquals("the next song's is not known yet", null, shown())
-        a.link.listener.onState(pc, s.copy(index = 1, quality = flac))
+        pc.says(s.copy(index = 1, quality = flac))
         // the song went on to the tablet: the PC's figures do not stay
-        a.link.remote.begin(Peer("cccccccc3", "탭 S10+", "TABLET"), a.link.remote.last)
+        pc.hub.handTo(others.me, "cccccccc3", done = true); others.pump()
+        assertEquals("탭 S10+", a.link.remote.peer!!.name)
         assertEquals(null, shown())
-        a.link.listener.onState(Peer("cccccccc3", "탭 S10+", "TABLET"), s.copy(quality = flac))
+        tab.says(s.copy(quality = flac))
         a.link.remote.end(false)
         assertEquals(null, a.store.value.fileQuality)
     }
 
     @Test fun anotherDevicesStateIsShownAndItsButtonsAnswerAtOnce() {
         val a = app
-        val tab = Peer("bbbbbbbb2", "탭 S10+", "TABLET")
+        val tab = OldSirens(a).device("bbbbbbbb2", "탭 S10+", "TABLET")
         val s = LinkSession(LinkSession.DEVICE, songs = listOf(LinkSong("ytm", "abcdefghijk", "Idol", "YOASOBI", durationMs = 213_000),
             LinkSong("ytm", "bbcdefghijk", "夜に駆ける", "YOASOBI", durationMs = 261_000)), playing = true, atMs = System.currentTimeMillis())
-        a.link.remote.begin(tab, s)
+        tab.shows(s)
         assertTrue(a.link.remote.on)
         assertEquals(OutputDevice.Kind.SIREN, a.store.value.output.kind)
         assertEquals("Idol", a.store.value.track!!.title)

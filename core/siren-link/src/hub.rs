@@ -1,0 +1,339 @@
+//! The group's talk, whatever carries it: who is there, sealing and opening every message, dropping what is not the
+//! group's or comes again. The carrier brings what came and carries out what [`Out`] says.
+//!
+//! A frame is the sender's device id (one byte of length, then the id) and the sealed box.
+
+use crate::random;
+use crate::seal::{Replay, Seal};
+use crate::wire::{CMD, DIG, DOC, GOT, HAND, HERE, Peer, STATE, Session, TAKE, WATCH, valid_id};
+use siren_text::json::{Object, Value, object};
+use siren_text::{take, units};
+
+const PING: &str = "ping";
+/// Every so often each device hears a word, so that a way that died without closing is found.
+pub const TICK_MS: i64 = 15_000;
+/// A way nothing came on for this long is closed.
+const SILENT_MS: i64 = 50_000;
+
+/// One way to one other device.
+pub type Way = u64;
+
+#[derive(Debug, PartialEq)]
+pub enum Out {
+    Frame(Way, Vec<u8>),
+    Close(Way),
+    /// The devices in reach are others now, or say something else of themselves.
+    Peers,
+    Heard(Box<Heard>),
+}
+
+/// What another device said, or that it is there no more.
+#[derive(Debug, PartialEq)]
+pub enum Heard {
+    /// `hid`: the hand-over's id, to be answered with `got` ("" from a remote's own new play).
+    Take {
+        from: Peer,
+        session: Session,
+        back: bool,
+        hid: String,
+        watch: bool,
+    },
+    Got {
+        from: Peer,
+        hid: String,
+    },
+    Hand {
+        from: Peer,
+        to: String,
+        done: bool,
+    },
+    State {
+        from: Peer,
+        session: Session,
+    },
+    Watch {
+        from: Peer,
+        on: bool,
+    },
+    Cmd {
+        from: Peer,
+        cmd: String,
+        arg: i64,
+    },
+    /// `dig` or `doc` ([`crate::wire`]).
+    Sync {
+        from: Peer,
+        kind: &'static str,
+        body: Value,
+    },
+    Gone(Peer),
+}
+
+struct Line {
+    way: Way,
+    peer: Option<Peer>,
+    heard_at: i64,
+}
+
+pub struct Hub {
+    my_id: String,
+    seal: Seal,
+    lines: Vec<Line>,
+    replay: Replay,
+    me: Peer,
+    peers: Vec<Peer>,
+    out: Vec<Out>,
+}
+
+impl Hub {
+    pub fn new(my_id: &str, seal: Seal) -> Self {
+        Self {
+            my_id: my_id.to_owned(),
+            seal,
+            lines: Vec::new(),
+            replay: Replay::default(),
+            me: Peer {
+                id: my_id.to_owned(),
+                form: "PHONE".into(),
+                ..Peer::default()
+            },
+            peers: Vec::new(),
+            out: Vec::new(),
+        }
+    }
+
+    /// What there is to do since the last time.
+    pub fn out(&mut self) -> Vec<Out> {
+        std::mem::take(&mut self.out)
+    }
+
+    /// The other devices of the group in reach, by name.
+    pub fn peers(&self) -> &[Peer] {
+        &self.peers
+    }
+
+    pub fn peer(&self, id: &str) -> Option<&Peer> {
+        self.peers.iter().find(|p| p.id == id)
+    }
+
+    /// How this device tells of itself; a change goes to everyone.
+    pub fn set_me(&mut self, me: Peer, now: i64) {
+        if me == self.me {
+            return;
+        }
+        self.me = me;
+        for i in 0..self.lines.len() {
+            if self.lines[i].peer.is_some() {
+                self.say(self.lines[i].way, HERE, Object::new().put("p", self.me.json()), now);
+            }
+        }
+    }
+
+    /// A new way to a device (dialled or taken): it is told who this one is at once.
+    pub fn opened(&mut self, way: Way, now: i64) {
+        self.lines.push(Line {
+            way,
+            peer: None,
+            heard_at: now,
+        });
+        self.say(way, HERE, Object::new().put("p", self.me.json()), now);
+    }
+
+    pub fn closed(&mut self, way: Way) {
+        let Some(i) = self.lines.iter().position(|l| l.way == way) else {
+            return;
+        };
+        let Some(p) = self.lines.remove(i).peer else { return };
+        if !self.lines.iter().any(|l| l.is_to(&p.id)) {
+            self.publish();
+            self.out.push(Out::Heard(Heard::Gone(p).into()));
+        }
+    }
+
+    pub fn received(&mut self, way: Way, frame: &[u8], now: i64) {
+        if let Some(h) = self.read(way, frame, now) {
+            self.out.push(Out::Heard(h.into()));
+        }
+    }
+
+    fn read(&mut self, way: Way, frame: &[u8], now: i64) -> Option<Heard> {
+        let at = self.lines.iter().position(|l| l.way == way)?;
+        let (n, rest) = frame.split_first()?;
+        let (from, sealed) = rest.split_at_checked(usize::from(*n))?;
+        let from = std::str::from_utf8(from).ok()?;
+        if !valid_id(from) || from == self.my_id {
+            return None;
+        }
+        let plain = self.seal.open(from, sealed)?;
+        let o = object(&String::from_utf8_lossy(&plain)).ok()?;
+        if !self.replay.fresh(o.long("mid", 0), o.long("ts", 0), now) {
+            return None;
+        }
+        let kind = o.text("k");
+        if kind == HERE {
+            let p = o.child("p").and_then(Peer::read).filter(|p| p.id == from)?;
+            self.here(at, p, now);
+            return None;
+        }
+        let line = &mut self.lines[at];
+        let from = line.peer.clone().filter(|p| p.id == from)?;
+        line.heard_at = now;
+        let session = || o.child("s").and_then(Session::read);
+        let short = |name: &str| take(&o.text(name), 32).to_owned();
+        Some(match &*kind {
+            TAKE => Heard::Take {
+                from,
+                session: session()?,
+                back: o.bool("back", false),
+                hid: short("hid"),
+                watch: o.bool("watch", true),
+            },
+            GOT => Heard::Got {
+                from,
+                hid: Some(short("hid")).filter(|h| !h.is_empty())?,
+            },
+            HAND => Heard::Hand {
+                from,
+                to: Some(o.text("to")).filter(|t| valid_id(t))?,
+                done: o.bool("done", false),
+            },
+            STATE => Heard::State {
+                from,
+                session: session()?,
+            },
+            WATCH => Heard::Watch {
+                from,
+                on: o.bool("on", false),
+            },
+            CMD => Heard::Cmd {
+                from,
+                cmd: o.text("c"),
+                arg: o.long("arg", 0),
+            },
+            DIG => Heard::Sync {
+                from,
+                kind: DIG,
+                body: o,
+            },
+            DOC => Heard::Sync {
+                from,
+                kind: DOC,
+                body: o,
+            },
+            _ => return None,
+        })
+    }
+
+    fn here(&mut self, at: usize, p: Peer, now: i64) {
+        let id = p.id.clone();
+        let line = &mut self.lines[at];
+        let (way, first) = (line.way, line.peer.is_none());
+        line.peer = Some(p);
+        line.heard_at = now;
+        // (one way per device: an older one to the same device goes)
+        if first {
+            for old in self.lines.extract_if(.., |l| l.way != way && l.is_to(&id)) {
+                self.out.push(Out::Close(old.way));
+            }
+        }
+        self.publish();
+    }
+
+    pub fn take(&mut self, to: &str, s: &Session, back: bool, hid: &str, watch: bool, now: i64) -> bool {
+        let body = Object::new()
+            .put("s", s.json())
+            .put("back", back)
+            .put("hid", hid)
+            .put("watch", watch);
+        self.send(to, TAKE, body, now)
+    }
+
+    pub fn got(&mut self, to: &str, hid: &str, now: i64) -> bool {
+        self.send(to, GOT, Object::new().put("hid", hid), now)
+    }
+
+    pub fn hand_to(&mut self, to: &str, target: &str, done: bool, now: i64) -> bool {
+        self.send(to, HAND, Object::new().put("to", target).put("done", done), now)
+    }
+
+    pub fn state(&mut self, to: &str, s: &Session, now: i64) -> bool {
+        self.send(to, STATE, Object::new().put("s", s.json()), now)
+    }
+
+    pub fn watch(&mut self, to: &str, on: bool, now: i64) -> bool {
+        self.send(to, WATCH, Object::new().put("on", on), now)
+    }
+
+    pub fn cmd(&mut self, to: &str, cmd: &str, arg: i64, now: i64) -> bool {
+        self.send(to, CMD, Object::new().put("c", cmd).put("arg", arg), now)
+    }
+
+    /// False when `to` is not in reach now.
+    pub fn send(&mut self, to: &str, kind: &str, body: Object, now: i64) -> bool {
+        let way = self.lines.iter().rfind(|l| l.is_to(to)).map(|l| l.way);
+        if let Some(way) = way {
+            self.say(way, kind, body, now);
+        }
+        way.is_some()
+    }
+
+    /// Every [`TICK_MS`].
+    pub fn tick(&mut self, now: i64) {
+        self.close_where(|l| now - l.heard_at > SILENT_MS);
+        let there: Vec<Way> = self.lines.iter().filter(|l| l.peer.is_some()).map(|l| l.way).collect();
+        for way in there {
+            self.say(way, PING, Object::new(), now);
+        }
+    }
+
+    /// The way to `id` is closed when nothing came on it for `ms`: a device shown playing sends its state every few
+    /// seconds, so its silence tells much sooner than [`SILENT_MS`] that it left the Wi-Fi without a word.
+    pub fn check(&mut self, id: &str, ms: i64, now: i64) {
+        self.close_where(|l| l.is_to(id) && now - l.heard_at > ms);
+    }
+
+    /// Every way closed: the link switched off, the Wi-Fi gone.
+    pub fn close_all(&mut self) {
+        self.close_where(|_| true);
+    }
+
+    fn close_where(&mut self, which: impl Fn(&Line) -> bool) {
+        let these: Vec<Way> = self.lines.iter().filter(|l| which(l)).map(|l| l.way).collect();
+        for way in these {
+            self.out.push(Out::Close(way));
+            self.closed(way);
+        }
+    }
+
+    fn say(&mut self, way: Way, kind: &str, body: Object, now: i64) {
+        let said: Value = body
+            .put("k", kind)
+            .put("ts", now)
+            .put("mid", i64::from_le_bytes(random()))
+            .into();
+        let id = self.my_id.as_bytes();
+        let sealed = self.seal.seal(&self.my_id, said.written().as_bytes());
+        let frame = [&[id.len() as u8], id, &sealed].concat();
+        self.out.push(Out::Frame(way, frame));
+    }
+
+    fn publish(&mut self) {
+        let mut all: Vec<Peer> = Vec::new();
+        for p in self.lines.iter().filter_map(|l| l.peer.as_ref()) {
+            if !all.iter().any(|o| o.id == p.id) {
+                all.push(p.clone());
+            }
+        }
+        all.sort_by_cached_key(|p| units(&p.name.to_lowercase()));
+        if all != self.peers {
+            self.peers = all;
+            self.out.push(Out::Peers);
+        }
+    }
+}
+
+impl Line {
+    fn is_to(&self, id: &str) -> bool {
+        self.peer.as_ref().is_some_and(|p| p.id == id)
+    }
+}

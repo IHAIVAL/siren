@@ -1,0 +1,942 @@
+//! The link as this device has it: who is in reach, handing what plays from one Siren to another, and this device as
+//! another's remote.
+//!
+//! It runs while the app is on screen or something plays here (or this device is a remote, or is watched by one), and ends
+//! [`IDLE_MS`] after that. Everything is done on the app's main thread, one thing after the other: what comes from inside
+//! another call, or from a thread of the link's own, waits for its turn ([`Link::work`]).
+
+use crate::here::Here;
+use crate::hub::{Hub, Out, TICK_MS, Way};
+use crate::net::{Carrier, Door, Lines, Said, dial, dials, peer_id, service_name};
+use crate::seal::Seal;
+use crate::session::{self, Now};
+use crate::share::{Share, Thing};
+use crate::wire::{Peer, Session, playback_moved};
+use crate::{code, pair, random};
+use siren_play::Store;
+use siren_play::host::Far;
+use siren_play::song::PhoneSong;
+use siren_play::state::{Quality, Repeat, State};
+use siren_sync::entry::Playlist;
+use siren_text::json::{Object, Value};
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::io;
+use std::net::{SocketAddr, TcpStream};
+use std::sync::atomic::{AtomicBool, Ordering::*};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, TryLockError};
+use std::thread;
+
+mod hand;
+mod pairing;
+
+pub const IDLE_MS: i64 = 60_000;
+/// A hand-over waits this long for the other device's "got"; nothing changes here without it.
+pub const GOT_MS: i64 = 5_000;
+/// A remote waits this long for the device it controls to say that its song went where the remote asked.
+pub const MOVE_MS: i64 = 12_000;
+pub const STATE_EVERY_MS: i64 = 10_000;
+/// Changes one after another go to the watchers together.
+const STATE_SOON_MS: i64 = 250;
+/// The device this one is the remote of, shown playing, is gone after this long without a word: two states missed. (A phone
+/// that leaves the Wi-Fi closes nothing; the hub's own watch takes up to a minute to see it.)
+pub const QUIET_MS: i64 = 25_000;
+const HEAR_EVERY_MS: i64 = 5_000;
+/// After another Siren's playback changed, Spotify needs a moment to name the device it plays on now.
+const MOVED_ASK_MS: i64 = 1_500;
+/// A song handed over that does not start within this is not put to its time any more.
+const START_MS: i64 = 20_000;
+/// The hand-overs remembered, so that one that comes again does not start again.
+const TAKEN: usize = 32;
+
+/// What a device announces on the network and looks for there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Service {
+    /// A Siren of a group.
+    Siren,
+    /// A Siren showing a pairing code.
+    Pairing,
+}
+
+/// Said to the person.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Note {
+    HandFailed(String),
+    NothingPlayable,
+    Lost(String),
+}
+
+/// What the app tells of itself.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct About {
+    pub name: String,
+    pub form: String,
+    pub app: String,
+    pub spotify_device: String,
+}
+
+/// The app and the system around the link.
+pub trait Shell: Send + Sync {
+    fn wall(&self) -> i64;
+    /// Monotonic (ms).
+    fn clock(&self) -> i64;
+    /// Calls [`Link::due`] with `token` in `ms`, on the main thread.
+    fn later(&self, ms: i64, token: u64);
+    /// Calls [`Link::work`] on the main thread. From any thread.
+    fn wake(&self);
+
+    /// Switched on, in a group, let onto the network, and the app not at rest.
+    fn allowed(&self) -> bool;
+    fn on_screen(&self) -> bool;
+    fn about(&self) -> About;
+    fn secret(&self) -> Option<Vec<u8>>;
+    /// Keeps the group's secret, in place of any before, and switches the link on.
+    fn keep_secret(&self, secret: &[u8]);
+
+    /// Announces `name` at `port`; [`Link::trouble`] when it can't.
+    fn announce(&self, what: Service, name: &str, port: u16);
+    /// Looks (again) for others: [`Link::found`], [`Link::lost`].
+    fn look(&self, what: Service);
+    /// No longer announces it nor looks for it.
+    fn quiet(&self, what: Service);
+    /// Where a found name is; may take seconds. From a thread of the link's own, one at a time.
+    fn resolve(&self, what: Service, name: &str) -> Option<SocketAddr>;
+
+    fn say(&self, n: Note);
+    /// [`Link::now`] is another.
+    fn changed(&self);
+    /// The song of this device's library with the player's id "local:<id>", when it can be played now. This and the next two
+    /// from a thread of the link's own.
+    fn file(&self, id: &str) -> Option<PhoneSong>;
+    fn files(&self) -> Vec<PhoneSong>;
+    /// The same song on YouTube Music.
+    fn on_ytm(&self, title: &str, artist: &str, duration_ms: i64) -> Option<PhoneSong>;
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum Pairing {
+    #[default]
+    Idle,
+    /// This device shows `code` until `until` (the monotonic clock).
+    Showing {
+        code: String,
+        until: i64,
+    },
+    /// Looking for the device that shows the typed code.
+    Joining,
+    /// Another device has the group from this one (`added`), or this one from another.
+    Done {
+        added: bool,
+    },
+    Expired,
+    Failed,
+}
+
+/// What the screens show of the link.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Status {
+    /// The user's other Sirens in reach.
+    pub peers: Vec<Peer>,
+    pub running: bool,
+    /// The device this one is the remote of.
+    pub remote: Option<Peer>,
+    /// It went away: what is shown is what was last heard of it.
+    pub lost: bool,
+    /// It went away, and an open player, which showed it, is to close.
+    pub left: bool,
+    pub pairing: Pairing,
+    /// A song is on its way to another device, or a pairing goes on.
+    pub busy: bool,
+    /// What went wrong on the network last, "" nothing.
+    pub problem: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum Due {
+    Idle,
+    /// Ask Spotify where it plays now.
+    AskMoved,
+    PushState,
+    HandFailed,
+    Hear,
+    MoveFailed,
+    PairExpired,
+    PairNotFound,
+    Tick,
+    Settle,
+}
+
+/// A hand-over sent and not answered yet.
+struct Handing {
+    hid: String,
+    to: Peer,
+    session: Session,
+    /// The answer to that device's "back": this one is nobody's remote after it.
+    back: bool,
+    /// A remote of this device asked for it: this one stays empty and that remote follows the song.
+    for_remote: bool,
+}
+
+/// A song from another device that was started here and is to be put to its time once it plays.
+struct Starting {
+    id: String,
+    /// The play itself started there.
+    placed: bool,
+    ms: i64,
+    playing: bool,
+    repeat: Repeat,
+    since: i64,
+}
+
+struct Remote {
+    peer: Peer,
+    /// Its last state.
+    last: Option<Session>,
+    lost: bool,
+    /// What is shown of it is playing; None: nothing is shown of it yet.
+    shown: Option<bool>,
+    /// Since when it is shown playing without a break: its silence counts from here at the earliest.
+    playing_from: i64,
+}
+
+/// The network, while the link runs.
+struct Net {
+    door: Arc<Door>,
+    lines: Arc<Lines>,
+    group: String,
+    /// The group's devices seen on the Wi-Fi, by id: the names they are announced under.
+    seen: HashMap<String, String>,
+    dialing: HashSet<String>,
+}
+
+#[derive(PartialEq, Default)]
+struct Sent {
+    track: Option<String>,
+    playing: bool,
+    shuffle: bool,
+    repeat: Option<Repeat>,
+    place: Option<String>,
+    seek_mark: i32,
+    next: Vec<String>,
+    /// (known a moment after the song starts: said again then)
+    quality: Option<Quality>,
+}
+
+impl Sent {
+    fn of(st: &State) -> Self {
+        Self {
+            track: st.track.as_ref().map(|t| t.id.clone()),
+            playing: st.playback.playing,
+            shuffle: st.shuffle,
+            repeat: Some(st.repeat),
+            place: st.context.uri.clone(),
+            seek_mark: st.playback.seek_mark,
+            next: st.up_next.iter().take(3).map(|t| t.id.clone()).collect(),
+            quality: session::quality_of(st),
+        }
+    }
+}
+
+struct Desk {
+    me: Arc<Shared>,
+    hub: Option<Hub>,
+    carrier: Option<Arc<dyn Carrier>>,
+    net: Option<Net>,
+    last_way: Way,
+    problem: String,
+    peers: Vec<Peer>,
+    /// The devices in reach that the share was told of.
+    met: HashSet<String>,
+    /// The devices that are this one's remotes.
+    watchers: Vec<String>,
+    sent: Sent,
+    was_playing: bool,
+    handing: Option<Handing>,
+    taken: VecDeque<String>,
+    starting: Option<Starting>,
+    settling: Option<Starting>,
+    remote: Option<Remote>,
+    left: bool,
+    /// The device this remote asked to have the song handed to, until the device playing says it went.
+    moving: Option<String>,
+    pairing: Pairing,
+    /// The pairing going on, by number, and the port it listens on.
+    pair: Option<(u64, Option<Arc<Door>>)>,
+    last_pair: u64,
+    /// The one device a typed code is tried on was found.
+    exchanging: bool,
+    typed: String,
+    timers: HashMap<Due, u64>,
+    last_token: u64,
+}
+
+type Job = Box<dyn FnOnce(&mut Desk) + Send>;
+
+/// What every thread of the link may use.
+struct Shared {
+    my_id: String,
+    shell: Arc<dyn Shell>,
+    here: Arc<dyn Here>,
+    store: Arc<Store>,
+    jobs: Mutex<VecDeque<Job>>,
+    now: Mutex<Status>,
+    is_remote: AtomicBool,
+    resolving: Mutex<()>,
+    share: OnceLock<Share>,
+}
+
+fn hold<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl Shared {
+    /// From a thread of the link's own.
+    fn post(&self, job: impl FnOnce(&mut Desk) + Send + 'static) {
+        hold(&self.jobs).push_back(Box::new(job));
+        self.shell.wake();
+    }
+
+    fn times(&self) -> Now<'_> {
+        Now {
+            wall: self.shell.wall(),
+            clock: self.shell.clock(),
+            device: &self.my_id,
+        }
+    }
+
+    /// Only one name is looked up at a time: older systems take no more.
+    fn resolve(&self, what: Service, name: &str) -> Option<SocketAddr> {
+        let _one = hold(&self.resolving);
+        self.shell.resolve(what, name)
+    }
+}
+
+pub struct Link {
+    desk: Mutex<Desk>,
+    shared: Arc<Shared>,
+}
+
+/// A device's id for the group: random, kept by the app.
+pub fn new_id() -> String {
+    const SIGNS: &[u8; 36] = b"abcdefghijklmnopqrstuvwxyz0123456789";
+    // (of 256 numbers the first 252 are seven of each sign)
+    let mut id = String::new();
+    while id.len() < 12 {
+        let some: [u8; 16] = random();
+        let fair = some.iter().filter(|n| **n < 252);
+        id.extend(fair.take(12 - id.len()).map(|n| char::from(SIGNS[usize::from(n % 36)])));
+    }
+    id
+}
+
+fn one_of(n: usize) -> usize {
+    (u64::from_le_bytes(random()) % n.max(1) as u64) as usize
+}
+
+impl Link {
+    pub fn new(my_id: String, shell: Arc<dyn Shell>, here: Arc<dyn Here>, store: Arc<Store>) -> Self {
+        let shared = Arc::new(Shared {
+            my_id,
+            shell,
+            here,
+            store,
+            jobs: Mutex::default(),
+            now: Mutex::default(),
+            is_remote: AtomicBool::new(false),
+            resolving: Mutex::default(),
+            share: OnceLock::new(),
+        });
+        let desk = Desk {
+            me: shared.clone(),
+            hub: None,
+            carrier: None,
+            net: None,
+            last_way: 0,
+            problem: String::new(),
+            peers: Vec::new(),
+            met: HashSet::new(),
+            watchers: Vec::new(),
+            sent: Sent::default(),
+            was_playing: false,
+            handing: None,
+            taken: VecDeque::new(),
+            starting: None,
+            settling: None,
+            remote: None,
+            left: false,
+            moving: None,
+            pairing: Pairing::Idle,
+            pair: None,
+            last_pair: 0,
+            exchanging: false,
+            typed: String::new(),
+            timers: HashMap::new(),
+            last_token: 0,
+        };
+        Self {
+            desk: Mutex::new(desk),
+            shared,
+        }
+    }
+
+    // ---- what may be asked at any time, from inside a call too
+
+    pub fn my_id(&self) -> &str {
+        &self.shared.my_id
+    }
+
+    pub fn is_remote(&self) -> bool {
+        self.shared.is_remote.load(Acquire)
+    }
+
+    pub fn now(&self) -> Status {
+        hold(&self.shared.now).clone()
+    }
+
+    // ---- what the app does (all on the main thread)
+
+    fn run(&self, job: impl FnOnce(&mut Desk) + Send + 'static) {
+        hold(&self.shared.jobs).push_back(Box::new(job));
+        self.work();
+    }
+
+    /// Does what waits, unless that is being done.
+    pub fn work(&self) {
+        while !hold(&self.shared.jobs).is_empty() {
+            let mut d = match self.desk.try_lock() {
+                Ok(d) => d,
+                Err(TryLockError::Poisoned(d)) => d.into_inner(),
+                Err(TryLockError::WouldBlock) => return,
+            };
+            let Some(job) = hold(&self.shared.jobs).pop_front() else {
+                continue;
+            };
+            job(&mut d);
+            d.publish();
+        }
+    }
+
+    pub fn due(&self, token: u64) {
+        self.run(move |d| d.due(token));
+    }
+
+    /// The app came on screen, something started playing, a setting changed: the link starts if it is wanted, and ends
+    /// later if not.
+    pub fn start(&self) {
+        self.run(Desk::wake);
+    }
+
+    /// Switched off, or the app goes to rest: off the network now.
+    pub fn stop(&self) {
+        self.run(|d| {
+            d.cancel(Due::Idle);
+            d.end_pairing();
+            d.stop();
+        });
+    }
+
+    /// What plays here, or how this device tells of itself, is another.
+    pub fn state_changed(&self) {
+        self.run(Desk::state_changed);
+    }
+
+    /// The Wi-Fi is there (again), or is gone.
+    pub fn wifi(&self, there: bool) {
+        self.run(move |d| {
+            let Some(n) = &mut d.net else { return };
+            n.seen.clear();
+            if there {
+                d.me.shell.look(Service::Siren);
+            } else {
+                d.talk(|h, _| h.close_all());
+            }
+        });
+    }
+
+    pub fn found(&self, what: Service, name: String) {
+        self.run(move |d| match what {
+            Service::Siren => {
+                let Some(n) = &mut d.net else { return };
+                let Some(id) = peer_id(&name, &n.group, &d.me.my_id) else {
+                    return;
+                };
+                n.seen.insert(id.clone(), name);
+                d.dial(&id);
+            }
+            Service::Pairing => d.pair_found(name),
+        });
+    }
+
+    pub fn lost(&self, what: Service, name: String) {
+        self.run(move |d| {
+            if what == Service::Siren
+                && let Some(n) = &mut d.net
+                && let Some(id) = peer_id(&name, &n.group, &d.me.my_id)
+            {
+                n.seen.remove(&id);
+            }
+        });
+    }
+
+    /// The system could not announce or look: `problem` for the settings page.
+    pub fn trouble(&self, what: Service, problem: String, looking: bool) {
+        self.run(move |d| match what {
+            Service::Siren => d.problem = problem,
+            Service::Pairing if looking && d.pairing == Pairing::Joining => d.pairing_over(Pairing::Failed),
+            Service::Pairing => {}
+        });
+    }
+
+    /// Another carrier than the Wi-Fi brings the group's talk: the hub starts with it, and it says which ways it has.
+    pub fn carry(&self, carrier: Arc<dyn Carrier>, secret: Vec<u8>) {
+        self.run(move |d| d.begin(&secret, carrier));
+    }
+
+    pub fn opened(&self, way: Way) {
+        self.run(move |d| {
+            d.talk(|h, now| h.opened(way, now));
+        });
+    }
+
+    pub fn received(&self, way: Way, frame: Vec<u8>) {
+        self.run(move |d| {
+            d.talk(|h, now| h.received(way, &frame, now));
+        });
+    }
+
+    pub fn closed(&self, way: Way) {
+        self.run(move |d| {
+            d.talk(|h, _| h.closed(way));
+        });
+    }
+
+    // ---- pairing
+
+    /// Shows a one-time code for [`pair::CODE_MS`]; the first device that tries it gets the group, made now if there is none.
+    /// One try: right or wrong, the code is gone after it.
+    pub fn start_pairing(&self) {
+        self.run(Desk::show_code);
+    }
+
+    /// `typed` on this device: the device showing it is looked for and this one takes its group. False: not six digits.
+    pub fn join(&self, typed: &str) -> bool {
+        let code = pair::normalize(typed);
+        let is_code = code.is_some();
+        if let Some(code) = code {
+            self.run(move |d| d.join(code));
+        }
+        is_code
+    }
+
+    pub fn cancel_pairing(&self) {
+        self.run(Desk::end_pairing);
+    }
+
+    /// A new secret here: every other device must be paired again.
+    pub fn new_group(&self) {
+        self.run(|d| {
+            d.end_pairing();
+            d.keep(&code::new_secret());
+        });
+    }
+
+    // ---- handing over
+
+    /// Another Siren picked in the output list: what plays here (or over there, when this device is a remote) goes on on it.
+    pub fn hand(&self, to: Peer) {
+        self.run(move |d| d.hand(to));
+    }
+
+    /// Nothing plays here and `to` has a song: this device becomes its remote.
+    pub fn attach(&self, to: Peer) {
+        self.run(move |d| d.attach(to));
+    }
+
+    /// "이 휴대폰" while this device is a remote: the other device hands its playback back.
+    pub fn give_back(&self) {
+        self.run(|d| {
+            let to = d.remote.as_ref().map(|r| r.peer.id.clone());
+            let asked = to.is_some_and(|to| d.talk(|h, now| h.cmd(&to, "back", 0, now)) == Some(true));
+            if !asked {
+                // (it is gone: what was last heard of it plays here)
+                d.resume_here();
+            }
+        });
+    }
+
+    // ---- as a remote
+
+    /// A button or a new play while this device is a remote.
+    pub fn far(&self, what: Far) {
+        self.run(move |d| d.far(what));
+    }
+
+    /// A shared playlist started while this device is a remote; false: it is not one, and it is to play here.
+    pub fn play_shared(&self, p: Playlist, index: i32, shuffled: bool) -> bool {
+        let far = self.is_remote();
+        if far {
+            self.run(move |d| d.play_shared(&p, index, shuffled));
+        }
+        far
+    }
+
+    /// A row of 이어서 재생.
+    pub fn jump(&self, row: i32) {
+        self.run(move |d| d.jump(row));
+    }
+
+    /// The player was closed.
+    pub fn left_seen(&self) {
+        self.run(|d| d.left = false);
+    }
+
+    /// No longer a remote; `tell`: the other device hears that.
+    pub fn end_remote(&self, tell: bool) {
+        self.run(move |d| d.end_remote(tell));
+    }
+
+    /// One look whether the device shown playing still says a word; every [`HEAR_EVERY_MS`] by itself.
+    pub fn hear(&self) {
+        self.run(Desk::hear);
+    }
+
+    /// From now on the things in `share` are kept the same on every device of the group. Once.
+    pub fn keep_same(&self, share: Share) {
+        self.run(move |d| {
+            for p in &d.peers {
+                share.met(&p.id);
+            }
+            let _ = d.me.share.set(share);
+        });
+    }
+
+    /// The user changed `key` here: it goes to the others.
+    pub fn changed_here(&self, what: Thing, key: String) {
+        if let Some(s) = self.shared.share.get() {
+            s.changed(what, key);
+        }
+    }
+
+    /// A word of the share for another device, dropped when that is not in reach. From any thread.
+    pub(crate) fn post_sync(&self, to: String, kind: &'static str, body: Value) {
+        self.shared.post(move |d| {
+            d.talk(|h, now| h.send(&to, kind, Object::of(body), now));
+        });
+    }
+}
+
+impl Desk {
+    fn publish(&mut self) {
+        let status = Status {
+            peers: self.peers.clone(),
+            running: self.net.is_some(),
+            remote: self.remote.as_ref().map(|r| r.peer.clone()),
+            lost: self.remote.as_ref().is_some_and(|r| r.lost),
+            left: self.left,
+            pairing: self.pairing.clone(),
+            busy: self.handing.is_some() || self.pair.is_some(),
+            problem: self.problem.clone(),
+        };
+        let is_new = {
+            let mut now = hold(&self.me.now);
+            let is_new = *now != status;
+            *now = status;
+            is_new
+        };
+        if is_new {
+            self.me.shell.changed();
+        }
+    }
+
+    // ---- time
+
+    /// Puts off `what`, in place of the same put off before.
+    fn later(&mut self, what: Due, ms: i64) {
+        self.last_token += 1;
+        self.timers.insert(what, self.last_token);
+        self.me.shell.later(ms, self.last_token);
+    }
+
+    fn cancel(&mut self, what: Due) {
+        self.timers.remove(&what);
+    }
+
+    fn due(&mut self, token: u64) {
+        let Some(what) = self.timers.iter().find(|(_, t)| **t == token).map(|(w, _)| *w) else {
+            return;
+        };
+        self.timers.remove(&what);
+        match what {
+            Due::Idle if self.wanted() => self.wake(),
+            Due::Idle => self.stop(),
+            Due::AskMoved => {
+                let of_spotify = |s: &State| s.track.as_ref().is_some_and(|t| t.id.starts_with("spotify:"));
+                if self.remote.is_none() && self.me.store.with(of_spotify) {
+                    self.me.here.ask_spotify();
+                }
+            }
+            Due::PushState => self.push_state(),
+            Due::HandFailed => {
+                if let Some(h) = self.handing.take()
+                    && !h.for_remote
+                {
+                    // (nothing changed here: it plays on)
+                    self.me.shell.say(Note::HandFailed(h.to.name));
+                }
+            }
+            Due::Hear => {
+                self.hear();
+                if self.remote.as_ref().is_some_and(|r| !r.lost) {
+                    self.later(Due::Hear, HEAR_EVERY_MS);
+                }
+            }
+            Due::MoveFailed => {
+                if let Some(to) = self.moving.take() {
+                    self.me.shell.say(Note::HandFailed(self.name_of(&to)));
+                }
+            }
+            Due::PairExpired => {
+                if matches!(self.pairing, Pairing::Showing { .. }) {
+                    self.pairing_over(Pairing::Expired);
+                }
+            }
+            Due::PairNotFound => {
+                if !self.exchanging {
+                    self.pairing_over(Pairing::Failed);
+                }
+            }
+            Due::Tick => self.tick(),
+            Due::Settle => self.settle(),
+        }
+    }
+
+    // ---- running
+
+    fn wanted(&self) -> bool {
+        self.me.shell.allowed()
+            && (self.me.shell.on_screen()
+                || self.me.store.with(|s| s.playback.playing)
+                || self.remote.is_some()
+                || !self.watchers.is_empty()
+                || self.handing.is_some())
+    }
+
+    fn wake(&mut self) {
+        if self.wanted() {
+            self.start();
+        }
+        self.later(Due::Idle, IDLE_MS);
+    }
+
+    fn start(&mut self) {
+        if self.net.is_some() {
+            return;
+        }
+        let Some(secret) = self.me.shell.secret() else {
+            return;
+        };
+        self.problem.clear();
+        let door = match Door::open() {
+            Ok(d) => d,
+            Err(e) => {
+                self.problem = format!("listen: {e}");
+                return;
+            }
+        };
+        let lines = Arc::new(Lines::default());
+        let group = code::group(&secret);
+        self.begin(&secret, lines.clone());
+        self.net = Some(Net {
+            door: door.clone(),
+            lines,
+            group: group.clone(),
+            seen: HashMap::new(),
+            dialing: HashSet::new(),
+        });
+        let me = self.me.clone();
+        let port = door.port;
+        let own = Arc::downgrade(&door);
+        let waits = move || {
+            while let Some(s) = door.accept() {
+                let own = own.clone();
+                me.post(move |d| {
+                    // (not of a run that is over)
+                    if d.net.as_ref().is_some_and(|n| Arc::as_ptr(&n.door) == own.as_ptr()) {
+                        d.open(s);
+                    }
+                });
+            }
+        };
+        if let Err(e) = named("siren-link-accept", waits) {
+            self.problem = format!("listen: {e}");
+        }
+        self.me
+            .shell
+            .announce(Service::Siren, &service_name(&group, &self.me.my_id), port);
+        self.me.shell.look(Service::Siren);
+        self.later(Due::Tick, TICK_MS);
+    }
+
+    fn begin(&mut self, secret: &[u8], carrier: Arc<dyn Carrier>) {
+        let seal = Seal::new(&code::key(secret), &code::group(secret));
+        self.hub = Some(Hub::new(&self.me.my_id, seal));
+        self.carrier = Some(carrier);
+        self.tell_of_me();
+    }
+
+    fn stop(&mut self) {
+        self.cancel(Due::Tick);
+        if let Some(n) = self.net.take() {
+            self.me.shell.quiet(Service::Siren);
+            n.door.shut();
+        }
+        self.talk(|h, _| h.close_all());
+        self.hub = None;
+        self.carrier = None;
+        self.met.clear();
+        self.peers.clear();
+        self.watchers.clear();
+        self.problem.clear();
+        self.lose_remote();
+    }
+
+    fn tick(&mut self) {
+        let Some(n) = &self.net else { return };
+        let seen: Vec<String> = n.seen.keys().cloned().collect();
+        self.talk(Hub::tick);
+        for id in seen {
+            self.dial(&id);
+        }
+        self.later(Due::Tick, TICK_MS);
+    }
+
+    /// `id` is dialled when that is this device's part, there is no way to it and none is on its way.
+    fn dial(&mut self, id: &str) {
+        let there = self.peers.iter().any(|p| p.id == id);
+        let Some(n) = &mut self.net else { return };
+        let Some(name) = n.seen.get(id).cloned() else { return };
+        if there || !dials(&self.me.my_id, id) || !n.dialing.insert(id.to_owned()) {
+            return;
+        }
+        let (me, id) = (self.me.clone(), id.to_owned());
+        let door = Arc::downgrade(&n.door);
+        let calls = move || {
+            let s = me.resolve(Service::Siren, &name).and_then(|to| dial(to).ok());
+            me.post(move |d| {
+                let Some(n) = &mut d.net else { return };
+                if Arc::as_ptr(&n.door) != door.as_ptr() {
+                    return;
+                }
+                n.dialing.remove(&id);
+                if let Some(s) = s {
+                    d.open(s);
+                }
+            });
+        };
+        let _ = named("siren-link-dial", calls);
+    }
+
+    fn open(&mut self, s: TcpStream) {
+        let Some(n) = &self.net else { return };
+        self.last_way += 1;
+        let (way, me, lines) = (self.last_way, self.me.clone(), n.lines.clone());
+        let say = move |said: Said| {
+            let from = Arc::downgrade(&lines);
+            me.post(move |d| {
+                let Some(n) = &d.net else { return };
+                if Arc::as_ptr(&n.lines) != from.as_ptr() {
+                    return;
+                }
+                match said {
+                    Said::Frame(f) => {
+                        d.talk(|h, now| h.received(way, &f, now));
+                    }
+                    Said::Closed => {
+                        n.lines.close(way);
+                        d.talk(|h, _| h.closed(way));
+                    }
+                }
+            });
+        };
+        if n.lines.open(way, s, say).is_ok() {
+            self.talk(|h, now| h.opened(way, now));
+        }
+    }
+
+    /// Something for the hub; what it wants done is done before this comes back. None: the link does not run.
+    fn talk<T>(&mut self, f: impl FnOnce(&mut Hub, i64) -> T) -> Option<T> {
+        let now = self.me.shell.wall();
+        let h = self.hub.as_mut()?;
+        let answer = f(h, now);
+        let out = h.out();
+        for o in out {
+            match o {
+                Out::Frame(way, f) => {
+                    if let Some(c) = &self.carrier {
+                        c.frame(way, f);
+                    }
+                }
+                Out::Close(way) => {
+                    if let Some(c) = &self.carrier {
+                        c.close(way);
+                    }
+                }
+                Out::Peers => self.peers_changed(),
+                Out::Heard(h) => self.heard(*h),
+            }
+        }
+        Some(answer)
+    }
+
+    fn peers_changed(&mut self) {
+        let Some(h) = &self.hub else { return };
+        let now = h.peers().to_vec();
+        let before = std::mem::replace(&mut self.peers, now);
+        if playback_moved(&before, &self.peers) {
+            // Another Siren started, stopped or changed what it plays, so a Spotify song shown playing elsewhere, or here, may
+            // have moved. Several changes in a row ask once.
+            self.later(Due::AskMoved, MOVED_ASK_MS);
+        }
+        self.met.retain(|id| self.peers.iter().any(|p| p.id == *id));
+        for p in &self.peers {
+            let new = self.met.insert(p.id.clone());
+            if let Some(s) = self.me.share.get().filter(|_| new) {
+                s.met(&p.id);
+            }
+        }
+    }
+
+    fn name_of(&self, id: &str) -> String {
+        let p = self.peers.iter().find(|p| p.id == id);
+        p.map(|p| p.name.clone()).unwrap_or_default()
+    }
+
+    fn tell_of_me(&mut self) {
+        if self.hub.is_none() {
+            return;
+        }
+        let a = self.me.shell.about();
+        let mut p = Peer {
+            id: self.me.my_id.clone(),
+            name: a.name,
+            form: a.form,
+            app: a.app,
+            spotify_device: a.spotify_device,
+            ..Peer::default()
+        };
+        // (a remote does not offer its song: the device playing it does)
+        if self.remote.is_none() {
+            self.me.store.with(|s| {
+                if let Some(t) = &s.track {
+                    p.title.clone_from(&t.title);
+                    p.artist.clone_from(&t.artist);
+                    p.playing = s.playback.playing;
+                }
+            });
+        }
+        self.talk(|h, now| h.set_me(p, now));
+    }
+}
+
+fn named(name: &str, job: impl FnOnce() + Send + 'static) -> io::Result<()> {
+    thread::Builder::new().name(name.into()).spawn(job).map(drop)
+}

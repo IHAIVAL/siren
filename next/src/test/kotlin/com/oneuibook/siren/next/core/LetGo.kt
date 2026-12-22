@@ -1,7 +1,11 @@
 package com.oneuibook.siren.next.core
 
+import com.oneuibook.siren.next.core.ffi.About
+import com.oneuibook.siren.next.core.ffi.LinkCarrier
+import com.oneuibook.siren.next.core.ffi.LinkShell
 import com.oneuibook.siren.next.core.ffi.PlayHost
 import com.oneuibook.siren.next.core.ffi.PlayShell
+import com.oneuibook.siren.next.core.ffi.ShareHome
 import com.oneuibook.siren.next.core.ffi.SpotifyShell
 import com.oneuibook.siren.next.core.ffi.StateWatcher
 import org.robolectric.pluginapi.TestEnvironmentLifecyclePlugin
@@ -14,7 +18,7 @@ import java.lang.reflect.Proxy
  * place, so what the core still asks for them goes nowhere.
  */
 class LetGo : TestEnvironmentLifecyclePlugin {
-    override fun onSetupApplicationState() = listOf(PlayShell::class.java, PlayHost::class.java, SpotifyShell::class.java, StateWatcher::class.java).forEach(::empty)
+    override fun onSetupApplicationState() = listOf(PlayShell::class.java, LinkShell::class.java, LinkCarrier::class.java, ShareHome::class.java, PlayHost::class.java, SpotifyShell::class.java, StateWatcher::class.java).forEach(::empty)
 
     private fun empty(kind: Class<*>) {
         val c = Class.forName(kind.packageName + ".FfiConverterType" + kind.simpleName)
@@ -33,6 +37,7 @@ class LetGo : TestEnvironmentLifecyclePlugin {
             Float::class.javaPrimitiveType -> 0f
             String::class.java -> ""
             List::class.java -> emptyList<Any>()
+            About::class.java -> About("", "", "", "")
             else -> null
         }
     }

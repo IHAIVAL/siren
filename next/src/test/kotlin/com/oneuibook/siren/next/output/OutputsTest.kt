@@ -108,7 +108,7 @@ class OutputsTest {
     }
     // ---- Siren 링크 (docs/SIREN_LINK_PLAN.md §5)
 
-    private val tab = com.oneuibook.siren.next.link.Peer("bbbbbbbb2", "탭 S10+", "TABLET", spotifyDevice = "tabweb", title = "Idol", playing = true)
+    private val tab = com.oneuibook.siren.next.core.ffi.Peer("bbbbbbbb2", "탭 S10+", "TABLET", spotifyDevice = "tabweb", title = "Idol", playing = true)
     private val tabConnect = Device("tabweb", "Siren Next (갤럭시 탭 S10+)", "Computer")
     private val remoteOfTab = OutputDevice("bbbbbbbb2", "탭 S10+", Kind.SIREN, "TABLET")
 

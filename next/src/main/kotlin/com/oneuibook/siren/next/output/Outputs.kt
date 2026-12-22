@@ -1,6 +1,6 @@
 package com.oneuibook.siren.next.output
 
-import com.oneuibook.siren.next.link.Peer
+import com.oneuibook.siren.next.core.ffi.Peer
 import com.oneuibook.siren.next.spotify.Device
 import com.oneuibook.siren.next.state.OutputDevice
 import com.oneuibook.siren.next.ui.Glyph

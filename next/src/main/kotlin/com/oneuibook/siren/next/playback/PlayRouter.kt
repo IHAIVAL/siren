@@ -79,11 +79,7 @@ class PlayRouter(private val local: LocalPlayback, spotify: SpotifyPlayback, pri
      */
     interface Remote {
         val on: Boolean
-        /** toggle, next, prev, seek ([arg] ms), shuffle, repeat. */
-        fun cmd(c: String, arg: Long = 0)
-        fun playSpotify(contextUri: String?, uris: List<String>, index: Int)
-        fun playDevice(list: List<LocalSong>, index: Int, sourceKey: String?, sourceTitle: String?, shuffle: Boolean)
-        fun playRadio(seed: LocalSong, name: String)
+        fun far(what: Far)
     }
     var remote: Remote? = null
     private val far: Remote? get() = remote?.takeIf { it.on }
@@ -164,20 +160,7 @@ class PlayRouter(private val local: LocalPlayback, spotify: SpotifyPlayback, pri
     /** What the core asks, in its own types. */
     private inner class Asked : PlayHost {
         override fun remote() = far != null
-        override fun far(what: Far) {
-            val r = remote ?: return
-            when (what) {
-                Far.Toggle -> r.cmd("toggle")
-                Far.Next -> r.cmd("next")
-                Far.Previous -> r.cmd("prev")
-                is Far.Seek -> r.cmd("seek", what.ms)
-                Far.Shuffle -> r.cmd("shuffle")
-                Far.Repeat -> r.cmd("repeat")
-                is Far.Spotify -> r.playSpotify(what.context, what.uris, what.index)
-                is Far.Phone -> r.playDevice(what.list.map(LocalSong::of), what.index, what.key, what.title, what.shuffled)
-                is Far.Radio -> r.playRadio(LocalSong.of(what.seed), what.name)
-            }
-        }
+        override fun far(what: Far) { remote?.far(what) }
 
         override fun order() = app.order()
         override fun fallbackOn() = app.fallbackOn()

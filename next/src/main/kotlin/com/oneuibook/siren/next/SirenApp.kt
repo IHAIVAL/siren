@@ -953,7 +953,7 @@ class SirenApp : Application() {
         ?: java.util.Locale.getDefault().country
 
     /** A row of 이어서 재생 tapped (Siren 링크: a remote's row plays on the device it is the remote of). */
-    fun playFromQueue(i: Int) { if (::link.isInitialized && link.remote.on) link.remote.jump(i) else play.playFromQueue(i) }
+    fun playFromQueue(i: Int) { if (::link.isInitialized) link.jump(i) else play.playFromQueue(i) }
 
     /** The rows of 이어서 재생 that are the app's own queue's (0: another player's list), and what the user does to them. */
     fun queueLeft(): Int = if (::link.isInitialized && link.remote.on) 0 else mixed.left

@@ -1,0 +1,294 @@
+//! The shared playlists and the app's likes as documents `pl_<id>` ([`merge::Doc`]).
+//!
+//! As sent, a playlist is the same on every device: the liked songs' name is not sent (each device names them in its own
+//! language), nor a photo chosen as the cover (it stays where it is), and a song on a phone is its own device's file. Here
+//! another device's file becomes this one's of the same song, or a stand-in that plays nothing and is shown dimmed; it is
+//! looked for again before every exchange, so a song copied here later turns up.
+
+use super::{Home, Kind};
+use siren_match::names::Named;
+use siren_play::song::PhoneSong;
+use siren_sync::entry::{Entry, LIKED, Playlist};
+use siren_sync::merge::{self, Doc};
+use siren_sync::playlists::{Playlists, is_photo};
+use siren_sync::sending::Sending;
+use siren_text::json::Value;
+use siren_text::take;
+use std::cell::OnceCell;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+/// The liked songs' name as sent: a playlist needs one.
+const LIKED_NAME: &str = "liked";
+/// Another device's file is this one's when their lengths are this near.
+const NEAR_MS: i64 = 3_000;
+
+pub(super) struct Lists {
+    me: String,
+    lists: Arc<Mutex<Playlists>>,
+    sending: Arc<Mutex<Sending>>,
+    home: Arc<dyn Home>,
+    changed: Vec<String>,
+}
+
+fn hold<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn is_id(s: &str) -> bool {
+    (1..=64).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+impl Lists {
+    pub fn new(me: &str, lists: Arc<Mutex<Playlists>>, sending: Arc<Mutex<Sending>>, home: Arc<dyn Home>) -> Self {
+        Self {
+            me: me.into(),
+            lists,
+            sending,
+            home,
+            changed: Vec::new(),
+        }
+    }
+
+    fn around(&self) -> Around {
+        Around {
+            me: self.me.clone(),
+            home: self.home.clone(),
+            files: OnceCell::new(),
+            servers: OnceCell::new(),
+        }
+    }
+}
+
+impl Kind for Lists {
+    fn prefix(&self) -> &'static str {
+        "pl_"
+    }
+
+    fn key(&self, doc: &Value) -> Option<String> {
+        Some(doc.text("id")).filter(|k| is_id(k))
+    }
+
+    fn all(&mut self) -> Vec<String> {
+        let mut ids = hold(&self.lists).sync_ids();
+        ids.retain(|id| is_id(id));
+        ids
+    }
+
+    fn changed(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.changed)
+    }
+
+    fn change(&mut self, key: &str) {
+        if is_id(key) && !self.changed.iter().any(|k| k == key) {
+            self.changed.push(key.into());
+        }
+    }
+
+    fn here(&mut self, key: &str) -> Option<Value> {
+        let doc = {
+            let l = hold(&self.lists);
+            Doc {
+                id: key.into(),
+                playlist: l.get(key).map(|p| sent(p, &self.me)),
+                dropped_at: l.dropped_at(key),
+                spotify: String::new(),
+            }
+        };
+        if doc.playlist.is_none() && doc.dropped_at == 0 {
+            return None;
+        }
+        let spotify = hold(&self.sending).state().copy_of(key).unwrap_or_default().into();
+        Some(Doc { spotify, ..doc }.json())
+    }
+
+    fn merge(&self, a: &Value, b: &Value) -> Value {
+        match (Doc::from_json(a), Doc::from_json(b)) {
+            (None, _) => b.clone(),
+            (Some(x), Some(y)) if x.id == y.id => merge::docs(&x, &y).json(),
+            _ => a.clone(),
+        }
+    }
+
+    fn keep(&mut self, key: &str, doc: &Value) {
+        let Some(theirs) = Doc::from_json(doc) else { return };
+        let copy = Arc::new(Mutex::new(String::new()));
+        let (id, copied, around) = (key.to_owned(), copy.clone(), self.around());
+        self.home.edit(Box::new(move |lists, now| {
+            let (mine, dropped_at) = (lists.get(&id).cloned(), lists.dropped_at(&id));
+            // (a change made here since this playlist was read is kept: put together once more)
+            let d = if mine.is_none() && dropped_at == 0 {
+                theirs
+            } else {
+                let mine = Doc {
+                    id: id.clone(),
+                    playlist: mine.as_ref().map(|p| sent(p, &around.me)),
+                    dropped_at,
+                    spotify: theirs.spotify.clone(),
+                };
+                merge::docs(&mine, &theirs)
+            };
+            if d.playlist.is_some() {
+                *hold(&copied) = d.spotify;
+            }
+            let p = d.playlist.map(|p| around.here(p, mine.as_ref()));
+            lists.apply(&id, p, d.dropped_at, now)
+        }));
+        let copy = std::mem::take(&mut *hold(&copy));
+        if !copy.is_empty() && key != LIKED {
+            hold(&self.sending).adopt(key, &copy, self.home.now());
+        }
+    }
+
+    /// Another device's files are looked for again: the library may have been read since, or a server added.
+    fn prepare(&mut self) {
+        let around = self.around();
+        let ids = hold(&self.lists).sync_ids();
+        for id in ids {
+            let Some(p) = hold(&self.lists).get(&id).cloned() else {
+                continue;
+            };
+            let elsewhere = |e: &Arc<Entry>| !e.oid.is_empty() || e.is_net() && !around.has_server(&e.id);
+            if !p.tracks.iter().any(elsewhere) {
+                continue;
+            }
+            let found = around.here(sent(&p, &self.me), Some(&p));
+            if found
+                .tracks
+                .iter()
+                .zip(&p.tracks)
+                .all(|(a, b)| a.id == b.id && a.uri == b.uri)
+            {
+                continue;
+            }
+            let around = self.around();
+            self.home.edit(Box::new(move |lists, now| {
+                let p = lists.get(&id).cloned();
+                let dropped_at = lists.dropped_at(&id);
+                let p = p.map(|p| around.here(sent(&p, &around.me), Some(&p)));
+                lists.apply(&id, p, dropped_at, now)
+            }));
+        }
+    }
+}
+
+/// `p` as sent: the same on every device.
+fn sent(p: &Playlist, me: &str) -> Playlist {
+    let tracks = p.tracks.iter().map(|e| {
+        if !e.oid.is_empty() {
+            Arc::new(Entry {
+                id: e.oid.clone(),
+                uri: e.ouri.clone(),
+                oid: String::new(),
+                ouri: String::new(),
+                ..Entry::clone(e)
+            })
+        } else if e.is_net() && !e.dev.is_empty() {
+            // (a song of a music server is the same one on every device)
+            Arc::new(Entry {
+                dev: String::new(),
+                ..Entry::clone(e)
+            })
+        } else if e.is_local() && !e.is_net() && e.dev.is_empty() {
+            Arc::new(Entry {
+                dev: me.into(),
+                ..Entry::clone(e)
+            })
+        } else {
+            e.clone()
+        }
+    });
+    Playlist {
+        name: if p.id == LIKED {
+            LIKED_NAME.into()
+        } else {
+            p.name.clone()
+        },
+        cover: if is_photo(&p.cover) {
+            String::new()
+        } else {
+            p.cover.clone()
+        },
+        tracks: tracks.collect(),
+        ..p.clone()
+    }
+}
+
+/// This device's own files and servers, asked for once.
+struct Around {
+    me: String,
+    home: Arc<dyn Home>,
+    files: OnceCell<Vec<PhoneSong>>,
+    servers: OnceCell<Vec<String>>,
+}
+
+impl Around {
+    /// `id`: "net.<server>.<key>".
+    fn has_server(&self, id: &str) -> bool {
+        let ids = self
+            .servers
+            .get_or_init(|| self.home.servers().into_iter().map(|s| s.id).collect());
+        let server = id.strip_prefix("net.").and_then(|r| r.split('.').next());
+        server.is_some_and(|s| ids.iter().any(|i| i == s))
+    }
+
+    /// This device's file of the song: the title, the first artist and the length.
+    fn file(&self, e: &Entry) -> Option<&PhoneSong> {
+        let files = self.files.get_or_init(|| self.home.files());
+        let song = Named::new(&e.title, &e.artist);
+        files.iter().find(|f| {
+            f.ytm.is_none()
+                && (e.duration_ms <= 0 || f.duration_ms <= 0 || (e.duration_ms - f.duration_ms).abs() <= NEAR_MS)
+                && song.is(&f.title, &f.artist)
+        })
+    }
+
+    /// `p` as sent made this device's: other devices' files, and its own chosen photo kept.
+    fn here(&self, p: Playlist, mine: Option<&Playlist>) -> Playlist {
+        let tracks = p.tracks.iter().map(|e| self.row(e)).collect();
+        let photo = mine.map(|m| &m.cover).filter(|c| p.cover.is_empty() && is_photo(c));
+        Playlist {
+            tracks,
+            cover: photo.cloned().unwrap_or(p.cover),
+            ..p
+        }
+    }
+
+    fn row(&self, e: &Arc<Entry>) -> Arc<Entry> {
+        let known = if e.is_net() {
+            self.has_server(&e.id)
+        } else {
+            !e.is_local() || e.dev.is_empty() || e.dev == self.me
+        };
+        let elsewhere = |id: String, uri: String| {
+            Arc::new(Entry {
+                id,
+                uri,
+                oid: e.id.clone(),
+                ouri: e.uri.clone(),
+                ..Entry::clone(e)
+            })
+        };
+        if let Some(f) = (!known).then(|| self.file(e)).flatten() {
+            let id = f.track_id();
+            return elsewhere(id.split_once(':').map_or("", |(_, i)| i).into(), f.uri.clone());
+        }
+        if e.is_net() {
+            // (without the server the row stays as it is, for when it is there)
+            return if e.dev.is_empty() {
+                e.clone()
+            } else {
+                Arc::new(Entry {
+                    dev: String::new(),
+                    ..Entry::clone(e)
+                })
+            };
+        }
+        if known {
+            return e.clone();
+        }
+        elsewhere(
+            format!("x{}_{}", take(&e.dev, 8), e.id),
+            format!("sirenlink://{}/{}", e.dev, e.id),
+        )
+    }
+}

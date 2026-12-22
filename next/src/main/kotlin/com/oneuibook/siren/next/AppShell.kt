@@ -350,7 +350,7 @@ internal abstract class PlayActions(protected val app: SirenApp) : BrowseActions
         picked()
         val pl = app.playlists.get(id) ?: return
         // (Siren 링크: a remote plays it on the device it is the remote of)
-        if (app.link.remote.on) app.link.remote.playMixed(pl, index, shuffle) else app.mixed.play(pl, index, shuffle)
+        if (!app.link.remote.playMixed(pl, index, shuffle)) app.mixed.play(pl, index, shuffle)
     }
     override fun playLocal(ids: List<String>, index: Int, sourceKey: String?, sourceTitle: String?, shuffle: Boolean) {
         picked()
