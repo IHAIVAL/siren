@@ -10,8 +10,11 @@
     <!-- Siren 링크: the user's other Sirens on the same Wi-Fi (Android 17 gates the local network behind it) -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
-    <!-- the sound page reads the Bluetooth codec in use (PORT_PLAN P2 2.8); asked only from that page -->
+    <!-- the sound page reads the Bluetooth codec in use (PORT_PLAN P2 2.8). 3.7.4: Android 14 lets an app switch the
+         phone's media output only when it holds both of these (output/SystemRoutes.kt). Siren never scans. Asked when an
+         output is picked for the first time, and from the sound page -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
     <!-- On-device music (local/): the device's song files, read through MediaStore -->
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />

@@ -63,6 +63,14 @@ class OutputsTest {
         assertEquals(emptyList<Step>(), Outputs.pick(Row.Local(buds, true), OutputDevice.THIS_PHONE, buds, localSong = true))
     }
 
+    /** 3.7.4: two system routes are the same by their system id (both have no AudioDeviceInfo id). */
+    @Test fun systemRoutesAreToldApart() {
+        val a = Outputs.Route(0, "Buds", Kind.BLUETOOTH, "a"); val b = Outputs.Route(0, "JBL", Kind.BLUETOOTH, "b")
+        val rows = Outputs.rows(OutputDevice.THIS_PHONE, listOf(a, b), b, null, "me", spotify = false)
+        assertEquals(listOf(Row.Local(null, false), Row.Local(a, false), Row.Local(b, true), Row.FindBluetooth), rows)
+        assertEquals(listOf(Step.SystemRoute(a)), Outputs.pick(Row.Local(a, false), OutputDevice.THIS_PHONE, b))
+    }
+
     @Test fun labelFollowsWhereTheSoundIs() {
         assertEquals("Living room TV", Outputs.label(connectTv, buds).name)
         assertEquals(Glyph.SPEAKER, Outputs.label(connectTv, buds).glyph)

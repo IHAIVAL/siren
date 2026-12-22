@@ -72,12 +72,21 @@ object CanvasFit {
     const val SPLIT_ZOOM = 0.12f
 
     /**
-     * 3.7.2 (docs/CANVAS_ROUND_PLAN.md 2, user 12-21 "자르는게 아래도 좀 먹은거 같은데 맞나?", card 12-22 00:40 KST "가: 플래토
-     * 폭에 맞춤"): on the 폴드 울트라 main screen's full window (the split's other end, or its window without a split) an
-     * ordinary clip is as wide as the plateau, soft bands and all (544dp; it was [sharpFloor]'s 618 × 1099, 21 % of its
-     * foot off the screen, now 10 %). Its full window end only ([ClipPlace.Rest.split] false); the other windows as before.
+     * The windows whose full end ([ClipPlace.Rest.split] false) gives an ordinary clip the least width [fullWidth]: the
+     * 폴드 울트라 main screen (the split's other end, or its window without a split). The other windows keep [sharpFloor].
      */
     fun plateFloor(kind: WindowKind): Boolean = kind == WindowKind.FOLD_SPLIT || kind == WindowKind.WIDE_SINGLE
+
+    /** 3.7.3: the shape (width to height) an ordinary clip takes at least of a [plateFloor] window, [fullWidth]. */
+    const val FULL_SHAPE = 3f / 4f
+
+    /**
+     * 3.7.3 (docs/CANVAS_ROUND_PLAN.md 6-2, user 12-22 08:28 KST "전체화면 너무 좁다. 다시 3:4까진 확장"): the least width there
+     * is three quarters of the [stage]'s height, inside the stage and never under the [plate]au's: 654dp of 750 on the
+     * 폴드 울트라 main (3.7.2 had the plateau's 544, "가: 플래토 폭에 맞춤"). From the top; the foot past the screen is the
+     * cost: 25 % of a 9:16 clip, 38 % of a 9:19.5 one (a 3:4 one stands at [box]'s own 690, 5 %, as before).
+     */
+    fun fullWidth(stage: Box, plate: Box): Float = maxOf(plate.w, minOf(stage.w, stage.h * FULL_SHAPE))
 
     /** [SPLIT_ZOOM] on the windows with a split pane (its split end only, [ClipPlace.Rest.split]), else 0. */
     fun splitZoom(kind: WindowKind): Float =
@@ -88,15 +97,20 @@ object CanvasFit {
      * 가장 먼 선"): the most of an ordinary clip's width a divider line may cut away on each side.
      */
     const val LINE_CUT = 0.12f
-    /** 3.7.2: a clip's foot on a divider line fades over this much (dp), so the line shows no hard edge. */
-    const val LINE_FOOT = 10f
 
     /**
      * 3.7.2 (docs/CANVAS_ROUND_PLAN.md 1): an ordinary clip [w] × [h] in [col] grown from the column's top down to one of the
      * plateau's divider [lines] (the content's y, any order): the furthest down that cuts at most [LINE_CUT] of its width on
      * each side and lies at or below the clip's own foot at the column's width (it only grows, never shrinks). Its picture
-     * box is the column's width down to the line, its file wider, centred, the sides cut. Null where no line fits (a clip
-     * already longer than the last line, or a column wider than the clip's shape): the rule before.
+     * box is the column's width down to the line, its file wider, centred, the sides cut.
+     *
+     * 3.7.3 (docs/CANVAS_ROUND_PLAN.md 6-3, user 12-22 08:28 KST "스플릿뷰에서 잘리는데 이상하네"): a clip whose own foot is
+     * past the last line but short of the column's foot (a 9:19.5 one in the 폴드 울트라 split pane: 808 of 872dp, half
+     * way through the 재생 중 strip) keeps its width and is cut at the last line (765). Null else (a foot at or past the
+     * column's own, where no edge shows; or a clip no line reaches within the cap): the rule before.
+     *
+     * A foot on a line is in the open, so it fades over [OPEN_SOFT] of the column's width (47dp on the cover screen;
+     * 3.7.2's 10dp still read as an edge, 6-1).
      */
     fun toLines(col: Box, w: Int, h: Int, lines: List<Float>, cap: Float = LINE_CUT): Placed? {
         if (w <= 0 || h <= 0 || col.w <= 0f || lines.isEmpty()) return null
@@ -105,11 +119,15 @@ object CanvasFit {
         val y = lines.filter { y ->
             val hh = y - col.t
             hh >= own - 0.5f && (1f - col.w / (hh * ar)) / 2f <= cap + 0.0005f
-        }.maxOrNull() ?: return null
+        }.maxOrNull() ?: run {
+            val last = lines.max()
+            if (col.t + own <= last || col.t + own >= col.b - 0.5f) return null
+            return Placed(Box(col.l, col.t, col.r, last), Box.ltwh(col.l, col.t, col.w, own), SOFT * col.w, OPEN_SOFT * col.w)
+        }
         val hh = y - col.t
         val fw = maxOf(col.w, hh * ar)
         val file = Box.ltwh(col.l + (col.w - fw) / 2f, col.t, fw, hh)
-        return Placed(Box(col.l, col.t, col.r, y), file, SOFT * col.w, LINE_FOOT)
+        return Placed(Box(col.l, col.t, col.r, y), file, SOFT * col.w, OPEN_SOFT * col.w)
     }
 
     /** The soft band's share of the clip's short side where it meets its glow (0.0.16 C3). */
@@ -157,13 +175,13 @@ object CanvasFit {
                zoom: Float = 0f,
                /** b84: [stage] is one column of two (the plateau may come into it with the lyrics). */
                inColumn: Boolean = false,
-               /** 3.7.2: an ordinary clip's least width is the plateau's own, soft bands and all ([plateFloor]), not [sharpFloor]. */
+               /** 3.7.3: an ordinary clip's least width is [fullWidth] ([plateFloor]), not [sharpFloor]. */
                plateWide: Boolean = false): Placed {
         val plate = plateauIn(stage, plateau)
         val ph = h - cutTop - cutBottom
         val cut = cutTop > 0 && cutBottom > 0 && ph > 0 && w > 0 && h > 0
         if (!crops || !cut) {
-            val floor = if (plate != null && w > 0 && h > 0) (if (plateWide) plate.w else sharpFloor(plate.w, w.toFloat() / h)) else 0f
+            val floor = if (plate != null && w > 0 && h > 0) (if (plateWide) fullWidth(stage, plate) else sharpFloor(plate.w, w.toFloat() / h)) else 0f
             // (b84, user 12-12 "이거 왜 축소되는거지?", HERO on the 폴드 울트라 main: with the plateau in the clip's column
             // (lyrics open) a narrow clip stood 404dp wide at the top, without it 436dp centred; now the same either way)
             val column = !cut && (plate == null || inColumn)

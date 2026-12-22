@@ -290,9 +290,6 @@ fun PlayerScreen(
         // (the pages' width once the player stands beside them: on its way open they move what would jump then, b42)
         val pagesBeside = remember(win, share, kind) { if (kind.split) Layout.compute(win, com.oneuibook.siren.next.state.Progress(open = 1f), share).pages?.w ?: 0f else 0f }
         lay.pages?.let { pages(Modifier.place(it), pagesBeside) }
-        // (parked in the full window: the grip alone, no band; old user 12-03 "펼치면 핸들만 남아야지. 바는 왜남아")
-        lay.band?.takeIf { motion.expand.value < 0.999f && lay.bandAlpha > 0.004f }
-            ?.let { Box(Modifier.place(it).graphicsLayer { alpha = lay.bandAlpha }.background(Color.Black)) }
 
         // the player's pane: everything in it is clipped to it, the mirror included
         // the song info comes up by a swipe where the player is one column (the split's pane beside the pages too: old
@@ -709,7 +706,9 @@ fun PlayerScreen(
         Ci.state = { "kind=${kind.name} open=${motion.open.value} expand=${motion.expand.value} lyrics=${motion.lyrics.value} sheet=${motion.sheet.value} info=${motion.info} pane2=${motion.second?.name ?: "-"} win=${win.w}x${win.h}dp density=${win.density} nav=${win.insets.bottom} gest=${win.insets.gesture} top=${win.insets.top}" }
         // (opening and closing: the pane is the part that shows, grown out of the music bar; its content is laid out
         // once, for the pane at rest, and only drawn smaller: nothing in it is measured again on the way, b32 item 2)
-        Box(Modifier.place(lay.pane).ciMark("pane").graphicsLayer { alpha = lay.paneAlpha }.let { if (lay.paneR > 0.5f) it.clip(RoundedCornerShape(lay.paneR.dp)) else it.clipToBounds() }.background(Color.Black)) {
+        Box(Modifier.place(lay.pane).ciMark("pane").graphicsLayer { alpha = lay.paneAlpha }.let {
+            if (maxOf(lay.paneR, lay.paneRL) > 0.5f) it.clip(RoundedCornerShape(lay.paneRL.dp, lay.paneR.dp, lay.paneR.dp, lay.paneRL.dp)) else it.clipToBounds()
+        }.background(Color.Black)) {
           val o = lay.content
           Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).requiredSize(o.w.coerceAtLeast(0f).dp, o.h.coerceAtLeast(0f).dp)
               .graphicsLayer { scaleX = lay.scale; scaleY = lay.scale; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f) }
@@ -771,6 +770,16 @@ fun PlayerScreen(
             // (2.0.1 b69 item 4, user "캔버스 켜지면 상단바 안보일때 있네": S1 the status bar's icons and ⋮ follow what is under
             // them: white over a shown clip and over the lyrics page; S2 a light veil at the top of a clip under the bar)
             val clipFit = clipShow.face?.let { placeClip(it) }
+            // (3.7.2, docs/CANVAS_ROUND_PLAN.md 1: with the plateau's face off, a dark veil behind the controls of a clip
+            // that reaches under them, as strong as the clip shows. 3.7.3, 6-1, user 12-22 08:28 KST "캠버스 잘리는데 전환이 좀
+            // 어색하고": over the clip's whole column down to its foot, not the clip's own box alone, so neither the clip's
+            // foot nor its sides end in a step where the glow goes on unveiled. It goes wherever the clip's picture goes
+            // (sliding in, landing, leaving, turning), so it never comes or goes in one frame)
+            val veilPlateau = lay.plateau.offset(-o.l, -o.t)
+            val veiled = !com.oneuibook.siren.next.settings.Looks.plateauFace && com.oneuibook.siren.next.layout.CanvasFit.plateauIn(clipBox, veilPlateau) != null
+            @Composable fun Veil(c: com.oneuibook.siren.next.art.Clip, k: () -> Float) {
+                if (veiled && !c.onCover) ClipVeil(clipBox, veilPlateau.t, placeClip(c).pic.b, k)
+            }
             val clipUnderBar = clipFit != null && !onCover && clipK > 0.001f && clipFit.pic.t + lay.pane.t < win.insets.top
             val fullTop = motion.open.value >= 0.5f && lay.pane.t <= 0.5f && lay.pane.l <= 0.5f && lay.pane.r >= win.w - 0.5f
             val moreL = lay.more.offset(-o.l, -o.t)
@@ -793,7 +802,9 @@ fun PlayerScreen(
                 // (2.5.0 S1–S4, user "분할 블러 가사만인것도 이상하네. 반반": on two columns the clip's slow glow runs over its
                 // column's edge under the stage, half the clip's colours and half the lyrics' on the line, CanvasSeam.band)
                 if (twoColClip && glowLive && clipShow.face != null)
-                    CanvasSeamBand(clipShow, CanvasSeam.band(clipBox, lay.stageMelt), paneBox, { clipK * lay.coverAlpha })
+                    // (3.7.3: under the same veil as the column it runs out of, else it stands as a bright stripe beside it)
+                    CanvasSeamBand(clipShow, CanvasSeam.band(clipBox, lay.stageMelt), paneBox, { clipK * lay.coverAlpha },
+                        veil = if (veiled && clipFit != null) ({ top -> paintVeil(veilPlateau.t, clipBox.b, clipFit.pic.b, 1f, top, androidx.compose.ui.graphics.BlendMode.SrcAtop) }) else null)
                 // (b68 N1, user "ㅇㅇ" to the lyrics pane on the cover's colours: the clip's glow stays in its own column, the
                 // stage below; the other column keeps the cover's background, whatever the clip shows. b65 G7's glow over the
                 // whole pane is gone)
@@ -836,26 +847,13 @@ fun PlayerScreen(
                     if (pendingStill != null && shownClip != null)
                         StillFace(clipShow, shownClip, pendingStill, placeClip(shownClip), paneBox, clipEdgeStage, { clipHide },
                             glow = !shownClip.onCover, round = if (shownClip.onCover) lay.coverRadius else -1f)
+                    if (pendingStill != null && shownClip != null) Veil(shownClip, { clipHide })
                     clipShow.face?.let { c -> val pc = placeClip(c); CanvasAmbient(clipShow, paneBox, pc.pic, { if (glowLive) clipK else 0f }, crop = pc) }
                     // (b68 B3: a picture's foot in the open, above the plateau, gets the wider soft band, CanvasFit.placed)
                     clipShow.face?.let { c -> val pc = placeClip(c)
                         CanvasClip(clipShow, pc.pic, { clipK }, clipEdgeStage, paneBox, file = pc.file, soft = pc.soft, foot = pc.foot, glow = glowLive,
                             round = if (c.onCover) lay.coverRadius else -1f) }
-                    // (3.7.2, docs/CANVAS_ROUND_PLAN.md 1: with the plateau's face off, a dark veil over the clip behind the
-                    // controls, from 72dp above the plateau's top down to the clip's foot, as strong as the clip shows: the
-                    // times and the quality line stay readable over a bright clip grown to a divider line)
-                    clipFit?.let { cf ->
-                        val plt = lay.plateau.offset(-o.l, -o.t)
-                        val vt = plt.t - CLIP_VEIL_ABOVE
-                        if (!onCover && !com.oneuibook.siren.next.settings.Looks.plateauFace && cf.pic.b > plt.t && clipK > 0.001f &&
-                            com.oneuibook.siren.next.layout.CanvasFit.plateauIn(clipBox, plt) != null)
-                            Box(Modifier.placeTop(LBox(cf.pic.l, vt, cf.pic.r, cf.pic.b)).drawBehind {
-                                val a = CLIP_VEIL * clipK.coerceIn(0f, 1f)
-                                val k = (CLIP_VEIL_ABOVE / (cf.pic.b - vt)).coerceIn(0.05f, 0.9f)
-                                drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Transparent, k to Color.Black.copy(alpha = a * 0.55f),
-                                    minOf(0.97f, k + 0.25f) to Color.Black.copy(alpha = a), 1f to Color.Black.copy(alpha = a)))
-                            })
-                    }
+                    clipShow.face?.let { c -> if (!clipPending) Veil(c, { clipK }) }
                     // (2.0.1 S2: the veil under the status bar, and under ⋮ where ⋮ is on the clip, as strong as the clip shows)
                     if (clipUnderBar) {
                         val veilB = maxOf(win.insets.top - lay.pane.t + StatusInk.VEIL_BELOW, if (moreOverClip) moreL.b else 0f)
@@ -925,9 +923,11 @@ fun PlayerScreen(
                             val pic = dv.picture
                             val oc = dv.clip
                             // (3.6.0 item 4: the leaving clip's picture stands as it stood, its glow and soft edges, StillFace)
-                            if (pic != null && oc != null) StillFace(clipShow, oc, pic, placeClip(oc), paneBox, clipEdgeStage, { 1f },
-                                glow = !oc.onCover, round = if (oc.onCover) lay.coverRadius else -1f)
-                            else CoverStage(dv.leaving, cv, if (o.t <= 0.5f) win.insets.top else 0f,
+                            if (pic != null && oc != null) {
+                                StillFace(clipShow, oc, pic, placeClip(oc), paneBox, clipEdgeStage, { 1f },
+                                    glow = !oc.onCover, round = if (oc.onCover) lay.coverRadius else -1f)
+                                Veil(oc, { 1f })
+                            } else CoverStage(dv.leaving, cv, if (o.t <= 0.5f) win.insets.top else 0f,
                                 phone = lay.sheetTravel > 1f, mirror = lay.mirror,
                                 pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash, dark = themeDark, radius = lay.coverRadius, coverK = lay.thumbK)
                         }
@@ -962,6 +962,7 @@ fun PlayerScreen(
                             // soft edges turning with it as the clip has them standing; 3.6.0 item 4: one StillFace)
                             StillFace(clipShow, fc, face, pc, paneBox, clipEdgeStage, { 1f }, glow = glowLive,
                                 round = if (fc.onCover) lay.coverRadius else -1f, live = true, filter = androidx.compose.ui.graphics.FilterQuality.Medium)
+                            Veil(fc, { 1f })
                         } else CoverStage(shown.art, cv, if (o.t <= 0.5f) win.insets.top else 0f,
                             phone = lay.sheetTravel > 1f, mirror = lay.mirror,
                             pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash, dark = themeDark, radius = lay.coverRadius, coverK = lay.thumbK)
@@ -987,9 +988,11 @@ fun PlayerScreen(
                     // (3.6.0 item 4, user 12-20 "플래토 껐을때 전환효과 이상": the incoming still stands as it will once landed,
                     // its glow under it and its soft foot, StillFace; it was the picture clipped square over the album's
                     // flat ground, which the card had hidden)
-                    if (inStill != null && inClip != null)
+                    if (inStill != null && inClip != null) {
                         StillFace(clipShow, inClip, inStill, placeClip(inClip), paneBox, clipEdgeStage, { inK },
                             glow = !inClip.onCover, round = if (inClip.onCover) lay.coverRadius else -1f)
+                        Veil(inClip, { inK })
+                    }
                 }
             }
             // the album side (old AlbumBack), turning in from edge-on for the second half
@@ -1310,6 +1313,8 @@ fun PlayerScreen(
               })
           }
         }
+        // (parked in the full window: the grip alone, no band; old user 12-03 "펼치면 핸들만 남아야지. 바는 왜남아")
+        if (lay.band != null && motion.expand.value < 0.999f && lay.bandAlpha > 0.004f) SplitBand(lay)
         lay.handle?.takeIf { lay.bandAlpha > 0.004f }?.let { h ->
             Handle(Modifier.place(h).ciMark("handle").graphicsLayer { alpha = lay.bandAlpha }, win, motion, { SplitShare.resolve(kind, win.w, picked) },
                 touch = lay.handleTouch,
@@ -1342,7 +1347,9 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.meltRight(right: Fl
         c.saveLayer(androidx.compose.ui.geometry.Rect(0f, 0f, right + 1f, size.height), androidx.compose.ui.graphics.Paint())
         clipRect(right = right + 1f) { block() }
         drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(*MELT_STOPS, startX = end - w, endX = end),
-            topLeft = androidx.compose.ui.geometry.Offset(end - w, 0f), size = androidx.compose.ui.geometry.Size(w + 2f, size.height),
+            // (3.7.3: well past the layer's own edge: at a fraction of a pixel (375dp = 937.5px on the 폴드 울트라) the layer's
+            // last column of pixels stayed unmelted, a light line down the seam)
+            topLeft = androidx.compose.ui.geometry.Offset(end - w, 0f), size = androidx.compose.ui.geometry.Size(w + 4f, size.height),
             blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
         c.restore()
     }
@@ -1589,6 +1596,41 @@ private fun Toggle(g: Glyph, on: Boolean, m: Modifier, onClick: () -> Unit) {
 }
 
 /**
+ * The black band between the pages and the player, over both: at its head and foot it opens into the panes' round corners
+ * (3.8.0, [PlayerLayout.bandR]). Drawn over the panes, not cut out of them: whatever a pane shows there, a clip's
+ * TextureView, the mirror, the glow, the bottom bar, a sheet, ends on the one curve, and no pane needs a clip for it.
+ */
+@Composable
+private fun SplitBand(lay: PlayerLayout) {
+    val path = remember { androidx.compose.ui.graphics.Path() }
+    Box(Modifier.fillMaxSize().drawBehind {
+        val b = lay.band ?: return@drawBehind
+        // (on whole pixels, as the panes beside it are placed)
+        fun px(v: Float) = kotlin.math.round(v * density)
+        val l = px(b.l); val t = px(b.t); val r = px(lay.pane.l); val f = px(b.b)
+        drawRect(Color.Black, androidx.compose.ui.geometry.Offset(l, t), androidx.compose.ui.geometry.Size(maxOf(0f, r - l), f - t), alpha = lay.bandAlpha)
+        val c = lay.bandR * density
+        val k = lay.bandAlpha * lay.bandCorner
+        if (c < 0.5f || k <= 0.004f) return@drawBehind
+        path.rewind()
+        // the four corners, each the square between a pane's corner and its arc
+        for (side in 0..1) for (end in 0..1) {
+            val x = if (side == 0) l else r
+            val y = if (end == 0) t else f
+            val sx = if (side == 0) -1f else 1f
+            val sy = if (end == 0) 1f else -1f
+            val cx = x + sx * c
+            val cy = y + sy * c
+            path.moveTo(x, y)
+            path.lineTo(x, cy)
+            path.arcTo(androidx.compose.ui.geometry.Rect(cx - c, cy - c, cx + c, cy + c), if (side == 0) 0f else 180f, 90f * sx * sy, false)
+            path.close()
+        }
+        drawPath(path, Color.Black, alpha = k)
+    })
+}
+
+/**
  * The grip on the split's band: dragged left the player covers the pages (Progress.expand), let go it settles. On a
  * tablet the band first moves the split (remembered), and covers the pages past the largest share (§3.5).
  */
@@ -1735,3 +1777,30 @@ private suspend fun mainLater(ms: Long) = kotlinx.coroutines.suspendCancellableC
 /** 3.7.2 (docs/CANVAS_ROUND_PLAN.md 1): the dark veil behind the controls over a clip, its strength and how far above the plateau it starts (dp). */
 private const val CLIP_VEIL = 0.62f
 private const val CLIP_VEIL_ABOVE = 72f
+
+/**
+ * 3.7.3 (docs/CANVAS_ROUND_PLAN.md 6-1): the dark veil over the clip's whole column [col], from [CLIP_VEIL_ABOVE] above the
+ * plateau's top [top] to the column's foot, [k] strong; [foot]: the clip's own foot ([paintVeil]).
+ */
+@Composable
+private fun ClipVeil(col: LBox, top: Float, foot: Float, k: () -> Float) {
+    val t = top - CLIP_VEIL_ABOVE
+    if (col.b <= t + 1f) return
+    Box(Modifier.placeTop(LBox(col.l, t, col.r, col.b)).drawBehind { paintVeil(top, col.b, foot, k(), t) })
+}
+
+/**
+ * The veil on this canvas, whose top is at [at] (dp, as [top], [colB] the column's foot and [foot] are). None for a clip
+ * whose [foot] is at or above the plateau's top; it comes in over the next [CLIP_VEIL_ABOVE] below it (every divider line
+ * under the plateau's top is past that), so a clip growing or shrinking past it never makes the column jump.
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.paintVeil(top: Float, colB: Float, foot: Float, k: Float, at: Float,
+        mode: androidx.compose.ui.graphics.BlendMode = androidx.compose.ui.graphics.BlendMode.SrcOver) {
+    val t = top - CLIP_VEIL_ABOVE
+    val a = CLIP_VEIL * ((foot - top) / CLIP_VEIL_ABOVE).coerceIn(0f, 1f) * k.coerceIn(0f, 1f)
+    if (a <= 0.001f || colB <= t + 1f) return
+    val s = (CLIP_VEIL_ABOVE / (colB - t)).coerceIn(0.05f, 0.9f)
+    drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Transparent, s to Color.Black.copy(alpha = a * 0.55f),
+        minOf(0.97f, s + 0.25f) to Color.Black.copy(alpha = a), 1f to Color.Black.copy(alpha = a),
+        startY = (t - at) * density, endY = (colB - at) * density), blendMode = mode)
+}

@@ -1,0 +1,199 @@
+package com.oneuibook.siren.next.ui
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import com.oneuibook.siren.next.SirenApp
+import com.oneuibook.siren.next.art.CanvasStore
+import com.oneuibook.siren.next.art.TrackArtStore
+import com.oneuibook.siren.next.layout.Insets
+import com.oneuibook.siren.next.layout.WindowSpec
+import com.oneuibook.siren.next.lyrics.LyricsStore
+import com.oneuibook.siren.next.playback.ClipPlayer
+import com.oneuibook.siren.next.playback.ClipPlayers
+import com.oneuibook.siren.next.settings.Looks
+import com.oneuibook.siren.next.state.Playback
+import com.oneuibook.siren.next.state.Track
+import com.oneuibook.siren.next.state.TrackId
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.util.concurrent.Executors
+import kotlin.math.abs
+
+/**
+ * 3.7.3, docs/CANVAS_ROUND_PLAN.md 6-1 (user 12-22 08:28 KST "캠버스 잘리는데 전환이 좀 어색하고"): with the plateau's face off
+ * the real player shows no step where a clip meets its glow. The clip is one flat colour and so is its glow, so all that
+ * could step there is the dark veil behind the controls (3.7.2: 107 → 41 at the foot on the 폴드 울트라 cover screen, 47 → 17
+ * at the sides on its main screen). The clip's own still stands for it: a clip's view draws nothing here.
+ *
+ * One class a window (they run in a JVM each, next/build.gradle.kts): only the first activity of a JVM has a frame clock
+ * that moves, and the clip never comes in on another.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+abstract class CanvasEdge {
+    private val pink = 0xFFC85AA0.toInt()
+    private val track = Track(TrackId("spotify:edge"), "Edge", "Artist", "Album", 210_000, artUrl = "https://example.invalid/edge.png")
+
+    /**
+     * (The first picture read in a JVM is read here, on the test's own thread: when a worker thread read it first, the
+     * native graphics can look their java.nio classes up from there, find none and abort the JVM. One behaviour test's JVM
+     * went that way in CI run 164, which one the log does not say; a precaution here.)
+     */
+    @Before fun pace() {
+        Frames.pace()
+        val png = java.io.ByteArrayOutputStream().also { flat(2, 2, pink).compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        android.graphics.BitmapFactory.decodeByteArray(png, 0, png.size)
+        val f = File.createTempFile("first", ".png").apply { writeBytes(png) }
+        android.graphics.BitmapFactory.decodeFile(f.path)
+        java.io.FileInputStream(f).use { android.graphics.BitmapFactory.decodeStream(it) }
+        f.delete()
+    }
+
+    private fun flat(w: Int, h: Int, c: Int): Bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply { eraseColor(c) }
+
+    /** The player on a [w] × [h] dp window, whole ([expand] 1) or split, a [cw] × [ch] clip whole on it. */
+    protected fun shot(w: Float, h: Float, density: Float, cw: Int, ch: Int, expand: Float = 0f, lyrics: Float = 0f): Bitmap {
+        val app = (RuntimeEnvironment.getApplication() as SirenApp).also { it.noSession = true }
+        val dir = File(app.cacheDir, "edge").apply { deleteRecursively(); mkdirs() }
+        val cover = java.io.ByteArrayOutputStream().also { flat(64, 64, 0xFF405060.toInt()).compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        val prefs = app.getSharedPreferences("siren", Context.MODE_PRIVATE)
+        Looks.setCanvas(prefs, CanvasStore.Mode.ALWAYS)
+        Looks.set(prefs, Looks.PLATEAU_FACE, false)
+        app.art = TrackArtStore(File(dir, "art").apply { mkdirs() }, Executors.newSingleThreadExecutor()) { cover }
+        app.clips = object : ClipPlayers {
+            override val needsSurface = false
+            // (its first frame never comes: the still stays)
+            override fun make() = object : ClipPlayer {
+                override fun open(file: File, surface: android.view.Surface?, firstFrame: () -> Unit) {}
+                override fun play(on: Boolean) {}
+                override val durationMs = 300L
+                override fun release() {}
+            }
+            override fun frames(file: File, everyMs: Long, w: Int, h: Int): List<IntArray> = listOf(IntArray(w * h) { pink })
+        }
+        app.canvas = CanvasStore(File(dir, "canvas").apply { mkdirs() }, { it.run() }, { CanvasStore.Answer("https://canvaz.scdn.co/x/v.mp4") },
+            { CanvasStore.Mode.ALWAYS }, { false },
+            fetch = { _, f, _ -> f.writeBytes(ByteArray(64)); CanvasStore.Fetched.OK },
+            strip = { a, b -> a.copyTo(b, true); intArrayOf(cw, ch) },
+            judge = { null },
+            firstPicture = { _, out -> out.outputStream().use { flat(cw / 4, ch / 4, pink).compress(Bitmap.CompressFormat.PNG, 100, it) } })
+        app.lyrics = LyricsStore(File(dir, "lyrics").apply { mkdirs() }, Executors.newSingleThreadExecutor(), { _, _ -> null })
+        val play = Playback(playing = true, positionMs = 21_000, reportedAtMs = android.os.SystemClock.elapsedRealtime(), durationMs = 210_000)
+        app.store.update { it.copy(track = track, playback = play) }
+        app.art.follow(app.store.value)
+        app.canvas.follow(app.store.value)
+        val until = System.currentTimeMillis() + 10_000
+        while ((app.art.ready.value[track.id] == null || app.canvas.ready.value[track.id] == null) && System.currentTimeMillis() < until) Thread.sleep(20)
+        assertTrue("the clip is there", app.canvas.ready.value[track.id]?.still != null)
+        val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val m = PlayerMotion(CoroutineScope(Dispatchers.Unconfined), open = false)
+        runBlocking { m.expand.snapTo(expand); m.lyrics.snapTo(lyrics) }
+        act.setContent {
+            PlayerScreen(app, WindowSpec(w, h, Insets(top = 30f, bottom = 16f), density = density), m, object : PlayerHost { override fun output() {} }, NoActions) { _, _ -> }
+        }
+        Frames.run(600)
+        // (the player shut: the clip's still is read; opened, the clip comes in on it at once)
+        Frames.work(20)
+        runBlocking { m.open.snapTo(1f) }
+        Frames.run(600)
+        var n = 0
+        while (ClipTrace.shownK < 0.99f && n++ < 100) { Thread.sleep(20); Frames.run(96) }
+        assertEquals("the clip whole", 1f, ClipTrace.shownK, 0.01f)
+        Frames.work(20)
+        Frames.run(1500)
+        val b = Bitmap.createBitmap((w * density).toInt(), (h * density).toInt(), Bitmap.Config.ARGB_8888)
+        act.window.decorView.draw(Canvas(b))
+        File("build/outputs/ui-screens").apply { mkdirs() }.let { d ->
+            File(d, "edge_${w.toInt()}_${cw}x${ch}_${expand.toInt()}${lyrics.toInt()}.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        act.finish()
+        return b
+    }
+
+    private fun light(c: Int) = ((c shr 16 and 255) + (c shr 8 and 255) + (c and 255)) / 3f
+
+    /** The mean brightness of [xs] × [ys] pixels. */
+    protected fun mean(b: Bitmap, xs: IntRange, ys: IntRange): Float {
+        var s = 0f; var n = 0
+        for (y in ys) for (x in xs) { s += light(b.getPixel(x, y)); n++ }
+        return s / n
+    }
+
+    /** No step across the line [y] (dp), the pixels [x0]–[x1] (dp), 6 rows each side. */
+    protected fun evenAcrossRow(what: String, b: Bitmap, d: Float, y: Float, x0: Float, x1: Float) {
+        val xs = (x0 * d).toInt()..(x1 * d).toInt(); val p = (y * d).toInt()
+        val above = mean(b, xs, p - 7..p - 2); val below = mean(b, xs, p + 1..p + 6)
+        assertTrue("$what: something is shown ($above, $below)", above > 8f && below > 8f)
+        assertTrue("$what: no step, $above → $below", abs(above - below) <= 6f)
+    }
+
+    protected fun evenAcrossColumn(what: String, b: Bitmap, d: Float, x: Float, y0: Float, y1: Float) {
+        val ys = (y0 * d).toInt()..(y1 * d).toInt(); val p = (x * d).toInt()
+        val left = mean(b, p - 7..p - 2, ys); val right = mean(b, p + 1..p + 6, ys)
+        assertTrue("$what: something is shown ($left, $right)", left > 8f && right > 8f)
+        assertTrue("$what: no step, $left → $right", abs(left - right) <= 6f)
+    }
+}
+
+class CanvasEdgeCoverTest : CanvasEdge() {
+    @Config(sdk = [35], qualifiers = "ko-w391dp-h960dp-400dpi")
+    @Test fun theFootOnTheCoverScreen() {
+        val b = shot(391f, 960f, 2.5f, 720, 1280)
+        // (the line under the buttons, away from the strip's handle in the middle)
+        evenAcrossRow("cover foot", b, 2.5f, 853f, 20f, 120f)
+    }
+}
+
+class CanvasEdgeSplitTest : CanvasEdge() {
+    @Config(sdk = [35], qualifiers = "ko-w750dp-h872dp-400dpi")
+    @Test fun theFootInTheSplitPane() {
+        val b = shot(750f, 872f, 2.5f, 1080, 2340)
+        // (the pane is the right one, 377–750: its last line, and where 3.7.2 ended the clip in the 재생 중 strip)
+        evenAcrossRow("pane foot", b, 2.5f, 765f, 390f, 480f)
+        evenAcrossRow("inside the strip", b, 2.5f, 808f, 380f, 388f)
+    }
+}
+
+class CanvasEdgeMainTest : CanvasEdge() {
+    @Config(sdk = [35], qualifiers = "ko-w750dp-h872dp-400dpi")
+    @Test fun theSidesOnTheMainScreen() {
+        val b = shot(750f, 872f, 2.5f, 720, 1280, expand = 1f)
+        // (654dp wide in 750: 48 and 702, beside the controls, 103–647)
+        evenAcrossColumn("left side", b, 2.5f, 48f, 620f, 860f)
+        evenAcrossColumn("right side", b, 2.5f, 702f, 620f, 860f)
+    }
+}
+
+/** Two columns: the veil keeps to the clip's own; the lyrics' side of the screen is not darkened. */
+class CanvasEdgeLyricsTest : CanvasEdge() {
+    @Config(sdk = [35], qualifiers = "ko-w750dp-h872dp-400dpi")
+    @Test fun theFootBesideTheLyrics() {
+        val b = shot(750f, 872f, 2.5f, 1080, 2340, expand = 1f, lyrics = 1f)
+        evenAcrossRow("left column's foot", b, 2.5f, 774f, 12f, 100f)
+        // (from the column over its seam to the lyrics it only gets darker: no bright stripe between them, and the
+        // lyrics' side as it is under them, the cover's own colours)
+        val rows = (690 * 2.5f).toInt()..(700 * 2.5f).toInt()
+        val across = (340..420 step 8).map { x -> mean(b, (x * 2.5f).toInt()..(x * 2.5f).toInt() + 4, rows) }
+        for (i in 1 until across.size) assertTrue("no stripe at the seam: $across", across[i] <= across[0] + 6f)
+        // (nor a line one pixel wide in it: each column of pixels no lighter than the one before)
+        val fine = ((360 * 2.5f).toInt()..(395 * 2.5f).toInt()).map { x -> mean(b, x..x, rows) }
+        for (i in 1 until fine.size) assertTrue("no line at the seam, pixel $i: ${fine[i - 1]} → ${fine[i]}", fine[i] <= fine[i - 1] + 3f)
+        val words = mean(b, (440 * 2.5f).toInt()..(700 * 2.5f).toInt(), rows)
+        assertEquals("the lyrics' side is not veiled past the seam", words, across.last(), 3f)
+    }
+}

@@ -1,6 +1,5 @@
 package com.oneuibook.siren.next.settings
 
-import android.Manifest
 import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -64,17 +63,21 @@ internal fun soundChanged(c: android.content.Context) {
 fun SoundSettings(m: BrowseModel) {
     val ctx = LocalContext.current
     val act = ctx as? Activity
+    val app = ctx.applicationContext as? SirenApp
     var tick by remember { mutableIntStateOf(0) }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        app?.routes?.read()
         AudioInfo.init(ctx, force = true) { tick++ }
         tick++
     }
-    val spec = remember(tick) { AudioInfo.current(ctx) }
+    // (3.7.4: the output the sound really goes to, followed; it was guessed from what is connected)
+    val now = app?.routes?.now?.collectAsState()?.value
+    val spec = remember(tick, now) { AudioInfo.current(ctx, now?.current) }
     Group(stringResource(R.string.bpa_signal_path)) { SignalPath(spec) }
     // (the link's codec is read only with "Nearby devices"; asked here only, when the row is tapped)
     if (spec.isBt && !AudioInfo.btAllowed(ctx)) {
         Group(null) {
-            GroupRow(stringResource(R.string.bt_codec_show), BIcon.HEADPHONES, onClick = { runCatching { ask.launch(Manifest.permission.BLUETOOTH_CONNECT) } })
+            GroupRow(stringResource(R.string.bt_codec_show), BIcon.HEADPHONES, onClick = { runCatching { ask.launch(com.oneuibook.siren.next.output.SystemRoutes.PERMISSIONS) } })
         }
         Caption(stringResource(R.string.bt_codec_note))
     }
