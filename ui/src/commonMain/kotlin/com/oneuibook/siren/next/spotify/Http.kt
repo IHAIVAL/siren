@@ -2,11 +2,8 @@ package com.oneuibook.siren.next.spotify
 
 import com.oneuibook.siren.next.core.CoreNet
 import com.oneuibook.siren.next.core.ffi.NetAnswer
-import com.oneuibook.siren.next.core.ffi.NetFailure
 import com.oneuibook.siren.next.core.ffi.NetHeader
-import com.oneuibook.siren.next.core.ffi.NetRequest
 import com.oneuibook.siren.next.core.ffi.SourceNet
-import com.oneuibook.siren.next.core.ffi.SourceWeb
 import com.oneuibook.siren.next.core.wire
 
 data class HttpResponse(val code: Int, val body: String, val headers: Map<String, String> = emptyMap()) {
@@ -29,14 +26,8 @@ object UrlHttp : Http {
 /** [waitMs]: how long Spotify asked browsing to wait, when that is why it failed (0 otherwise). */
 class ApiError(val code: Int, message: String, val reason: String = "", val waitMs: Long = 0) : Exception(message)
 
-private val CORE by lazy { SourceNet.core() }
-
 /** Where the core's sources ask: its own client for [UrlHttp], this itself for a fake. */
-internal fun Http.net(): SourceNet = if (this === UrlHttp) CORE else SourceNet.madeUp(object : SourceWeb {
-    override fun send(request: NetRequest): NetAnswer = try {
-        val a = request(request.method, request.url, request.headers.associate { it.name to it.value }, request.body?.toString(Charsets.UTF_8))
-        NetAnswer(a.code, a.headers.map { NetHeader(it.key.lowercase(), it.value.wire()) }, a.body.toByteArray(Charsets.UTF_8))
-    } catch (e: java.io.IOException) {
-        throw NetFailure.Failed(e.message ?: "network")
-    }
-})
+internal fun Http.net(): SourceNet = if (this === UrlHttp) CoreNet.sources else CoreNet.madeUp { r ->
+    val a = request(r.method, r.url, r.headers.associate { it.name to it.value }, r.body?.toString(Charsets.UTF_8))
+    NetAnswer(a.code, a.headers.map { NetHeader(it.key.lowercase(), it.value.wire()) }, a.body.toByteArray(Charsets.UTF_8))
+}

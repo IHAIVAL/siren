@@ -46,7 +46,7 @@ class AppleWebTest {
     private val other = jwt("SomeoneElse", 1_900_000_000L, "b3RoZXJzaWduYXR1cmVvdGhlcnNp")
     private val browse = """<html><head><script type="module" crossorigin src="/assets/vendor~1a2b.js"></script>
         <script type="module" crossorigin src="/assets/index~9f8e7d.js"></script></head></html>"""
-    private val script = """var a="$other";const t="$good";"""
+    private var script = """var a="$other";const t="$good";"""
 
     private fun ok(s: String) = AppleMotion.Got(200, s.toByteArray())
 
@@ -117,8 +117,13 @@ class AppleWebTest {
         web { ok(albumAnswer) }
         AppleWeb.albumSquare("1", "us"); AppleWeb.albumSquare("2", "us")
         assertEquals(1, asked.count { it.url.endsWith("/browse") })
-        assertNull(AppleWeb.tokenIn("x=\"" + jwt("AMPWebPlay", 1000L) + "\"", now))
-        assertEquals(good, AppleWeb.tokenIn(script, now)!!.first)
+        assertTrue(asked.filter { it.url.startsWith("https://amp-api.music.apple.com/") }.all { it.headers["Authorization"] == "Bearer $good" })
+        // (one past its end: not taken, nothing asked with it)
+        AppleWeb.reset(); asked.clear()
+        script = "x=\"" + jwt("AMPWebPlay", 1000L) + "\""
+        assertNull(AppleWeb.albumSquare("1", "us").first)
+        assertTrue(asked.none { it.headers.containsKey("Authorization") })
+        assertTrue(AppleWeb.state(), AppleWeb.state().startsWith("no token"))
     }
 
     @Test fun a401ReadsTheTokenAgainOnce() {

@@ -169,7 +169,7 @@ impl Http for MadeUp {
             follow: r.follow,
             connect_ms: r.connect_ms,
             read_ms: r.read_ms,
-            most: None,
+            most: Some(r.most as u32),
         })?;
         Ok(Answer {
             code: sent.code as u16,

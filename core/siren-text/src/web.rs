@@ -159,6 +159,62 @@ impl<'a> Uri<'a> {
     }
 }
 
+/// `URI(base).resolve(to).toString()`; None where either is no address.
+pub fn resolve(base: &str, to: &str) -> Option<String> {
+    let (b, t) = (Uri::parse(base)?, Uri::parse(to)?);
+    let (Some(base_path), Some(path)) = (b.raw_path, t.raw_path) else {
+        return Some(to.into());
+    };
+    let (Some(scheme), None) = (b.scheme, t.scheme) else {
+        return Some(to.into());
+    };
+    if to.starts_with('#') {
+        return Some(format!("{}{to}", base.split('#').next()?));
+    }
+    let tail = &to[to.find(['?', '#']).unwrap_or(to.len())..];
+    if !to[..to.len() - tail.len()]
+        .strip_suffix(path)?
+        .trim_matches('/')
+        .is_empty()
+    {
+        return Some(format!("{scheme}:{to}"));
+    }
+    let head = base.split(['?', '#']).next()?.strip_suffix(base_path)?;
+    if path.starts_with('/') {
+        return Some(format!("{head}{path}{tail}"));
+    }
+    let dir = &base_path[..base_path.rfind('/').map_or(0, |i| i + 1)];
+    Some(format!("{head}{}{tail}", normal(&format!("{dir}{path}"))))
+}
+
+/// A path without its `.` and `..` steps; doubled slashes become one when there are any of those or of these.
+fn normal(path: &str) -> String {
+    let odd = |s: &str| s == "." || s == "..";
+    if !path.contains("//") && !path.split('/').any(odd) {
+        return path.into();
+    }
+    let mut out: Vec<&str> = Vec::new();
+    for step in path.split_inclusive('/').filter(|s| *s != "/") {
+        match step.trim_end_matches('/') {
+            "." => {}
+            ".." => drop(out.pop()),
+            _ => out.push(step),
+        }
+    }
+    format!("{}{}", if path.starts_with('/') { "/" } else { "" }, out.concat())
+}
+
+/// The host, in small letters, of an address that is https and names no port and no user; None for any other. What the
+/// allow-lists are held against.
+pub fn https_host(url: &str) -> Option<String> {
+    let u = Uri::parse(url)?;
+    if u.scheme == Some("https") && u.user_info.is_none() && u.port == -1 {
+        u.host_lowercase()
+    } else {
+        None
+    }
+}
+
 /// (user, host, port) of `user@host:port`.
 fn server(a: &str) -> Option<(Option<&str>, &str, i32)> {
     let (user, a) = match a.split_once('@') {
@@ -216,6 +272,35 @@ mod tests {
         assert_eq!(encode("夜 a+b~*"), "%E5%A4%9C+a%2Bb%7E*");
         assert_eq!(decode("%E5%A4%9C+a%2Bb").as_deref(), Some("夜 a+b"));
         assert_eq!([decode("100%"), decode("%zz")], [None, None]);
+    }
+
+    #[test]
+    fn from_one_address_to_another() {
+        let from = |to: &str| resolve("https://a.com/x/y/z.m3u8?q=1#f", to).unwrap();
+        assert_eq!(from("v.m3u8?a=b"), "https://a.com/x/y/v.m3u8?a=b");
+        assert_eq!(from("/v/../u"), "https://a.com/v/../u");
+        assert_eq!(from("v/./w/../u"), "https://a.com/x/y/v/u");
+        assert_eq!(from("../../../v//w/.."), "https://a.com/v/");
+        assert_eq!(from("//b.com/v"), "https://b.com/v");
+        assert_eq!(from("http://b.com/../v"), "http://b.com/../v");
+        assert_eq!(from("#g"), "https://a.com/x/y/z.m3u8?q=1#g");
+        assert_eq!(from("?r=2"), "https://a.com/x/y/?r=2");
+        assert_eq!(from(""), "https://a.com/x/y/");
+        assert_eq!(resolve("https://a.com/x", "a b"), None);
+    }
+
+    #[test]
+    fn only_a_plain_https_address_has_a_host_to_allow() {
+        assert_eq!(https_host("https://A.com/x").as_deref(), Some("a.com"));
+        for no in [
+            "http://a.com/",
+            "https://a.com:443/",
+            "https://u@a.com/",
+            "https:a",
+            "a.com",
+        ] {
+            assert_eq!(https_host(no), None, "{no}");
+        }
     }
 
     #[test]
