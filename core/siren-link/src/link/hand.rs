@@ -664,6 +664,8 @@ impl Desk {
         };
         self.cancel(Due::Hear);
         self.left = true;
+        // (known before the player's state is: the notification of a remote goes by both)
+        self.publish();
         self.show_already(|s, clock| {
             s.playback.position_ms = s.playback.position_at(clock);
             s.playback.reported_at_ms = clock;
