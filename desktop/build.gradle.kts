@@ -26,6 +26,9 @@ dependencies {
 
 kotlin { jvmToolchain(21) }
 
+// The phone's own screens (ui/), with the libraries they bring (ui/README.md)
+apply(from = "../ui/shared.gradle.kts")
+
 // ---------------------------------------------------------------- the Rust side: ../core (as it is) and native/
 
 /** Builds one Rust library for this computer, and the Kotlin that calls it. */
