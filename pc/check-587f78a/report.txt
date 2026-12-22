@@ -1,0 +1,15 @@
+Siren PC 시험 0.0.1 결과
+PC: Windows Server 2025 (10.0.26100.34034, amd64)
+코어: 0.3.0
+창: DIRECT3D, 0 fps, 배율 1.0
+
+[소리] 답 없음
+오류 reason=no sound output
+
+[Spotify] 답 없음
+WebView2 158.0.4370.61, Widevine yes (1초), PlayReady no (NotSupportedError)
+단계 SIGNED_OUT, 시작 없음, 위치 0초, 엔진이 본 소리 ?
+숨은 창 visible, 가장 오래 멈춘 시간 265 ms
+오류 authentication_error: Authentication failed
+
+OK
