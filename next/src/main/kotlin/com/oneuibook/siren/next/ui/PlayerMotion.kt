@@ -6,10 +6,13 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import com.oneuibook.siren.next.layout.LyricsIn
 import com.oneuibook.siren.next.state.Panel
 import com.oneuibook.siren.next.state.Progress
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -49,12 +52,12 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     fun release(a: Animatable<Float, *>, velocity: Float): kotlinx.coroutines.Job {
         val to = Settle.target(a.value, velocity)
         // (the song info or the queue pulled up by hand and let go on its way up is opened as a tap opens it)
-        if (a === sheet && to >= 1f) grow()
+        if (a === sheet && to >= 1f) grow(from = 0)
         return run(a, to)
     }
 
     fun toggleLyrics() {
-        if (pick(Panel.LYRICS)) return
+        if (pick(Panel.LYRICS) || besideInFull(Panel.LYRICS)) return
         // (b32, user "가사 안눌림": beside the cover the queue has the lyrics' place, so its lyrics button gives the place
         // back, old setPanel(1): the lyrics are there under the queue as it goes)
         if (onePane && sheet.targetValue > 0f) { scope.launch { lyrics.snapTo(1f) }; run(sheet, 0f); return }
@@ -66,11 +69,70 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     /**
      * Settings > 화면 (user 12-13 "폴드에서도 가사, 곡정보, 다음재생 누를때 자동확장 이거 옵션으로"): the player beside the
      * pages takes the whole window as its lyrics, song info or queue is opened; the screen sets it (the split, the
-     * setting on). Closing them leaves the player as wide as it is.
+     * setting on). Closing them leaves the player as wide as it is, but on the tablet ([lines]).
      */
     var growForPanel = false
 
-    private fun grow() { if (growForPanel && expand.targetValue < 0.5f) run(expand, 1f) }
+    /** The tablet's split, its handle resting on two lines (pages 2/3, then 1/3): whether the player is at the first, and to the second. */
+    class Lines(val atFirst: () -> Boolean, val toSecond: () -> Unit)
+
+    /**
+     * Set by the screen where the split has them. There [growForPanel] goes one step an opening (user 12-23 "태블릿에서 자동
+     * 전체화면 켜면 한단계씯이 아니라 한번에 전체로 가네", "ㅇㅇㅇ" to 1/3 → 2/3 → the whole window), what is open staying beside
+     * what opens in the whole window; closing it again takes the step back ([followPanels]; the first step is the screen's).
+     */
+    var lines: Lines? = null
+    /** How many panels were open when one more took the whole window (null: none did, or a finger moved the handle since). */
+    private var grownFrom by mutableStateOf<Int?>(null)
+    /** Asked for from the split with another panel open: it comes in beside that one once the window is the whole one. */
+    private var beside by mutableStateOf<Panel?>(null)
+
+    /** How many panels are open, or on their way in. */
+    val openPanels: Int get() = listOfNotNull(first(), second, beside).size
+
+    private fun grow(from: Int = openPanels) {
+        if (!growForPanel || expand.targetValue >= 0.5f) return
+        val l = lines
+        if (l != null) {
+            if (l.atFirst()) { l.toSecond(); return }
+            grownFrom = from
+        }
+        run(expand, 1f)
+    }
+
+    /** With [lines], the player at the second one and another panel open: the whole window, [p] beside it there. */
+    private fun besideInFull(p: Panel): Boolean {
+        val l = lines ?: return false
+        val f = first() ?: return false
+        if (!growForPanel || f == p || expand.targetValue >= 0.5f || l.atFirst()) return false
+        grownFrom = openPanels
+        beside = p
+        run(expand, 1f)
+        return true
+    }
+
+    /** The window is the whole one, two panes wide ([panes]): what waited to come in beside the first does. */
+    fun arrived() {
+        val p = beside ?: return
+        beside = null
+        if (first() != p) pick(p)
+    }
+
+    /** A finger has the handle, or the window is another: how wide the player is from here on is not an opening's doing. */
+    fun forgetGrown() { grownFrom = null; beside = null }
+
+    /** Runs while the player is on the screen: the panel the whole window was taken for closed again, the split comes back. */
+    suspend fun followPanels() {
+        snapshotFlow { grownFrom }.collectLatest { from ->
+            if (from == null) return@collectLatest
+            snapshotFlow { openPanels > from && expand.targetValue > 0.5f }.first { it }
+            // (once it is gone from the screen, so one thing moves at a time)
+            val gone = { if (from == 0) lyrics.value <= 0.001f && sheet.value <= 0.001f else pane2.value <= 0.001f }
+            snapshotFlow { expand.targetValue < 0.5f || (openPanels <= from && gone()) }.first { it }
+            run(expand, 0f)
+            forgetGrown()
+        }
+    }
 
     /** The lyrics' run time for a whole way (old: 520 ms on the wide full window, 380 elsewhere); the screen sets it. */
     var lyricsMs = LyricsIn.MS
@@ -160,6 +222,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
 
     /** The queue, up; once it is, on two columns the lyrics under it are closed (nothing of them shows by then). */
     private fun queueUp() {
+        if (besideInFull(Panel.QUEUE)) return
         // (old setPanel(2): the queue asked for as the first while it is the second moves over)
         if (second == Panel.QUEUE) dropSecond()
         info = false
@@ -174,7 +237,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
      * over to the queue; with the queue up, down.
      */
     fun toggleSheet() {
-        if (pick(Panel.QUEUE)) return
+        if (pick(Panel.QUEUE) || besideInFull(Panel.QUEUE)) return
         if (sheet.targetValue > 0.5f) { if (info) info = false else run(sheet, 0f); return }
         queueUp()
     }
@@ -194,7 +257,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
 
     /** The song info, up (two columns: a swipe up, old showWideInfo). */
     fun openInfo() {
-        if (pick(Panel.INFO)) return
+        if (pick(Panel.INFO) || besideInFull(Panel.INFO)) return
         if (!info) infoOverQueue = sheet.targetValue > 0.5f
         info = true
         grow()

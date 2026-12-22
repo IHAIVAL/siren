@@ -306,6 +306,24 @@ class LayoutTest {
         assertEquals(0f, Layout.compute(win, Progress(open = 1f, expand = 0.5f, lyrics = 1f, pane2 = 1f)).pane2Alpha, 0f)
     }
 
+    /**
+     * The tablet's pane going from its one column to its two with the queue or the song info pulled up as a sheet (user
+     * 12-23, one step an opening): between the two ends everything moves, and nothing jumps from a frame to the next.
+     */
+    @Test fun thePulledUpSheetGoesOverToTheSecondColumnWithoutAJump() {
+        val win = WindowSpec(1244.4f, 777.8f, density = 2.25f)
+        val (from, to) = SplitShare.snaps(WindowKind.TABLET_SPLIT, win.w)
+        fun at(k: Float?, sheet: Float = 1f, two: Boolean? = null) = Layout.compute(win, Progress(open = 1f, sheet = sheet), from + (to - from) * (k ?: if (two == true) 1f else 0f), paneTwo = two, paneTwoK = k)
+        for (sheet in listOf(0.55f, 1f)) {
+            fun boxes(l: PlayerLayout) = listOf(l.cover, l.plateau, l.strip, l.sheetPanel)
+            fun apart(a: PlayerLayout, b: PlayerLayout) = boxes(a).zip(boxes(b)).maxOf { (x, y) -> listOf(x.l - y.l, x.t - y.t, x.r - y.r, x.b - y.b).maxOf { kotlin.math.abs(it) } }
+            assertEquals("starts where the one column stands", 0f, apart(at(0f, sheet), at(null, sheet, false)), 0.5f)
+            assertEquals("ends where the two columns stand", 0f, apart(at(1f, sheet), at(null, sheet, true)), 0.5f)
+            val whole = apart(at(0f, sheet), at(1f, sheet))
+            for (i in 1..40) assertTrue("step $i of 40", apart(at((i - 1) / 40f, sheet), at(i / 40f, sheet)) < whole / 10f + 1f)
+        }
+    }
+
     /** 2.0.0 b68 item 27 (user "딱 붙는게 애니메이션 유리할듯" / "삼분할선 두개"): the tablet's handle settles on a third line. */
     @Test fun tabletHandleSnapsToThirds() {
         val k = WindowKind.TABLET_SPLIT

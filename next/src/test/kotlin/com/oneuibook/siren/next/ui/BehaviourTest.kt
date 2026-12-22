@@ -1557,9 +1557,10 @@ abstract class BehaviourRig {
     }
 
     /**
-     * S15: the tablet's split and its two lines, pages 2/3 and 1/3. (User 12-23 "1대2아닌데", the pages at 26 %):
+     * S15, S16: the tablet's split and its two lines, pages 2/3 and 1/3. S15 (user 12-23 "1대2아닌데", the pages at 26 %):
      * whatever moved the player, beside the pages it rests on a line; a handle let go a little way into the full window
-     * left the largest share, and that was remembered.
+     * left the largest share, and that was remembered. S16 (the same day "한단계씯이 아니라 한번에 전체로 가네", "ㅇㅇㅇ" to
+     * 1/3 → 2/3 → the whole window): with the setting on each opening goes one step, each closing takes it back.
      */
     protected fun tabletLines() {
         val prefs = app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE)
@@ -1591,6 +1592,40 @@ abstract class BehaviourRig {
             settle(900)
             check("S15", "어긋나게 저장된 비율($bad)은 불러올 때 바로잡음", on(want), say())
         }
+
+        fun set(on: Boolean) = com.oneuibook.siren.next.settings.Looks.set(prefs, com.oneuibook.siren.next.settings.Looks.PANEL_EXPAND, on)
+        set(true)
+        try {
+            settle(600)
+            check("S16", "처음: 플레이어 1/3", on(one), say())
+            val pv = lay().preview
+            tap(pv.cx, pv.cy)
+            settle(1500)
+            check("S16", "가사를 열면 2/3까지만", on(two) && motion.lyrics.value == 1f, say())
+            val aa = textAt("Aa")
+            if (aa != null) tap(aa.first - 38f, aa.second)
+            settle(2400)
+            check("S16", "거기서 대기열을 열면 전체화면, 가사 옆에", motion.expand.value == 1f && motion.lyrics.value == 1f && motion.second == Panel.QUEUE && motion.pane2.value == 1f, say())
+            back()
+            settle(2000)
+            check("S16", "뒤로: 대기열이 닫히고 2/3로, 가사는 그대로", on(two) && motion.second == null && motion.lyrics.value == 1f, say())
+            back()
+            settle(1800)
+            check("S16", "뒤로: 가사가 닫히고 1/3로", on(one) && motion.lyrics.value == 0f && motion.open.value == 1f, say())
+            val pl = lay().plateau
+            drag(pl.cx, pl.t + 20f, pl.cx, h * 0.25f, steps = 24, settleMs = 1800)
+            check("S16", "곡 정보를 손으로 올려도 2/3까지만", on(two) && motion.sheet.value == 1f && motion.info, say())
+            back()
+            settle(1800)
+            check("S16", "곡 정보를 닫으면 1/3로", on(one) && motion.sheet.value == 0f, say())
+            handle(w / 3f)
+            motion.toggleSheet()
+            settle(1500)
+            check("S16", "2/3에 놓고 대기열을 열면 전체화면", motion.expand.value == 1f && motion.sheet.value == 1f && !motion.info, say())
+            back()
+            settle(1800)
+            check("S16", "닫으면 놓아 둔 2/3로", on(two) && motion.sheet.value == 0f, say())
+        } finally { set(false) }
         handle(w * 2f / 3f)
         settle(600)
     }

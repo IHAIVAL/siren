@@ -349,6 +349,8 @@ object Layout {
          * it while the handle is dragged and sets it by where the handle settles, so nothing jumps on the way.
          */
         paneTwo: Boolean? = null,
+        /** The queue or song info pulled up as a sheet there while the pane goes from one column to two (0 → 1) or back; null: [paneTwo]. */
+        paneTwoK: Float? = null,
         /** The 재생 중 strip setting (now-playing bar §1); the layout decides it per pane ([StripShow.shows]). */
         stripShow: StripShow = StripShow.ON,
         /** 3.6.2: the plateau's face (Looks.plateauFace); off, the phone-shaped card spreads ([Classic.Rest.faceOff]). */
@@ -370,52 +372,59 @@ object Layout {
         val pagesSplit = Box(0f, 0f, bandBox.l, win.h)
         // beside the pages ↔ the whole window: both ends laid out, everything moves between them (§3.5: nothing teleports,
         // the plateau moves as one block, the pages stay still under the player)
-        val a = content(kind, split, win, p, m, inSplit = true, paneTwo = paneTwo ?: SplitShare.paneTwoColumns(kind, paneW), strip = stripShow, face = face, volume = volume)
+        fun beside(two: Boolean) = content(kind, split, win, p, m, inSplit = true, paneTwo = two, strip = stripShow, face = face, volume = volume)
         val b = content(kind, full, win, p, m, inSplit = false, strip = stripShow, face = face, volume = volume)
         val e = p.expand
-        // (b67, user "가사에서 전체로 갈때 꺼내지는 아래쪽 미러가 약하네": from the split's lyrics page, which has no mirror and
-        // the poured cover, to the whole window, which has the mirror, the two crossed half way and the mirror came up
-        // weak all the way; now the end with the mirror has it from the first quarter of the way on, whichever way it goes)
-        val mk = if (b.mirror >= a.mirror) (e / MIRROR_WAY).coerceIn(0f, 1f) else (1f - (1f - e) / MIRROR_WAY).coerceIn(0f, 1f)
-        var out = PlayerLayout(
-            kind = kind,
-            pages = pagesSplit,
-            pane = lerp(a.pane, b.pane, e),
-            band = lerp(bandBox, Box(0f, 0f, 0f, win.h), e),
-            handle = null,
-            cover = lerp(a.cover, b.cover, e),
-            sheet = lerp(a.sheet, b.sheet, e),
-            plateau = lerp(a.plateau, b.plateau, e),
-            plateauAlpha = lerp(a.plateauAlpha, b.plateauAlpha, e),
-            plateauFold = lerp(a.plateauFold, b.plateauFold, e),
-            plateauCompact = lerp(a.plateauCompact, b.plateauCompact, e), plateauNarrow = lerp(a.plateauNarrow, b.plateauNarrow, e),
-            mirror = lerp(a.mirror, b.mirror, mk),
-            pour = lerp(a.pour, b.pour, mk), pourAt = lerp(a.pourAt, b.pourAt, e), wash = lerp(a.wash, b.wash, e),
-            raise = lerp(a.raise, b.raise, e), queueAlpha = lerp(a.queueAlpha, b.queueAlpha, e),
-            form = if (e >= 1f) b.form else a.form, formTo = b.form, formK = if (e >= 1f) 0f else e,
-            strip = lerp(a.strip, b.strip, e),
-            stripAlpha = lerp(a.stripAlpha, b.stripAlpha, e),
-            stripContent = lerp(a.stripContent, b.stripContent, e),
-            stripWide = lerp(a.stripWide, b.stripWide, e),
-            more = lerp(a.more, b.more, e),
-            moreAlpha = lerp(a.moreAlpha, b.moreAlpha, e),
-            preview = lerp(a.preview, b.preview, e), previewPill = if (e >= 0.5f) b.previewPill else a.previewPill,
-            lyrics = lerp(a.lyrics, b.lyrics, e),
-            lyricsAlpha = lerp(a.lyricsAlpha, b.lyricsAlpha, e),
-            lyricsFoot = if (a.lyricsFoot == null && b.lyricsFoot == null) null
-                else if (e >= 1f) b.lyricsFoot else if (e <= 0f) a.lyricsFoot
-                else lerp(a.lyricsFoot ?: a.lyrics.b, b.lyricsFoot ?: b.lyrics.b, e),
-            // (the look snaps at half way, as old setBig did, so the lines are not measured again every frame)
-            lyricsSp = if (e >= 0.5f) b.lyricsSp else a.lyricsSp,
-            lyricsAnchor = lerp(a.lyricsAnchor, b.lyricsAnchor, e),
-            chips = lerp(a.chips, b.chips, e),
-            mini = lerp(a.mini, b.mini, e), sheetTravel = lerp(a.sheetTravel, b.sheetTravel, e),
-            sheetPanel = lerp(a.sheetPanel, b.sheetPanel, e),
-            pane2 = b.pane2, pane2Chips = b.pane2Chips, pane2Alpha = if (e >= 1f) b.pane2Alpha else 0f,
-            stage = if (a.stage == null && b.stage == null) null else lerp(a.stage ?: a.pane, b.stage ?: b.pane, e),
-            stageMelt = lerp(a.stageMelt, b.stageMelt, e),
-            thumbK = lerp(a.thumbK, b.thumbK, e),
-        )
+        // everything between two whole layouts, [e] of the way
+        fun between(a: PlayerLayout, b: PlayerLayout, e: Float): PlayerLayout {
+            // (b67, user "가사에서 전체로 갈때 꺼내지는 아래쪽 미러가 약하네": from the split's lyrics page, which has no mirror and
+            // the poured cover, to the whole window, which has the mirror, the two crossed half way and the mirror came up
+            // weak all the way; now the end with the mirror has it from the first quarter of the way on, whichever way it goes)
+            val mk = if (b.mirror >= a.mirror) (e / MIRROR_WAY).coerceIn(0f, 1f) else (1f - (1f - e) / MIRROR_WAY).coerceIn(0f, 1f)
+            return PlayerLayout(
+                kind = kind,
+                pages = pagesSplit,
+                pane = lerp(a.pane, b.pane, e),
+                band = lerp(bandBox, Box(0f, 0f, 0f, win.h), e),
+                handle = null,
+                cover = lerp(a.cover, b.cover, e),
+                sheet = lerp(a.sheet, b.sheet, e),
+                plateau = lerp(a.plateau, b.plateau, e),
+                plateauAlpha = lerp(a.plateauAlpha, b.plateauAlpha, e),
+                plateauFold = lerp(a.plateauFold, b.plateauFold, e),
+                plateauCompact = lerp(a.plateauCompact, b.plateauCompact, e), plateauNarrow = lerp(a.plateauNarrow, b.plateauNarrow, e),
+                mirror = lerp(a.mirror, b.mirror, mk),
+                pour = lerp(a.pour, b.pour, mk), pourAt = lerp(a.pourAt, b.pourAt, e), wash = lerp(a.wash, b.wash, e),
+                raise = lerp(a.raise, b.raise, e), queueAlpha = lerp(a.queueAlpha, b.queueAlpha, e),
+                form = if (e >= 1f) b.form else a.form, formTo = b.form, formK = if (e >= 1f) 0f else e,
+                strip = lerp(a.strip, b.strip, e),
+                stripAlpha = lerp(a.stripAlpha, b.stripAlpha, e),
+                stripContent = lerp(a.stripContent, b.stripContent, e),
+                stripWide = lerp(a.stripWide, b.stripWide, e),
+                more = lerp(a.more, b.more, e),
+                moreAlpha = lerp(a.moreAlpha, b.moreAlpha, e),
+                preview = lerp(a.preview, b.preview, e), previewPill = if (e >= 0.5f) b.previewPill else a.previewPill,
+                lyrics = lerp(a.lyrics, b.lyrics, e),
+                lyricsAlpha = lerp(a.lyricsAlpha, b.lyricsAlpha, e),
+                lyricsFoot = if (a.lyricsFoot == null && b.lyricsFoot == null) null
+                    else if (e >= 1f) b.lyricsFoot else if (e <= 0f) a.lyricsFoot
+                    else lerp(a.lyricsFoot ?: a.lyrics.b, b.lyricsFoot ?: b.lyrics.b, e),
+                // (the look snaps at half way, as old setBig did, so the lines are not measured again every frame)
+                lyricsSp = if (e >= 0.5f) b.lyricsSp else a.lyricsSp,
+                lyricsAnchor = lerp(a.lyricsAnchor, b.lyricsAnchor, e),
+                chips = lerp(a.chips, b.chips, e),
+                mini = lerp(a.mini, b.mini, e), sheetTravel = lerp(a.sheetTravel, b.sheetTravel, e),
+                sheetPanel = lerp(a.sheetPanel, b.sheetPanel, e),
+                pane2 = b.pane2, pane2Chips = b.pane2Chips, pane2Alpha = if (e >= 1f) b.pane2Alpha else 0f,
+                stage = if (a.stage == null && b.stage == null) null else lerp(a.stage ?: a.pane, b.stage ?: b.pane, e),
+                stageMelt = lerp(a.stageMelt, b.stageMelt, e),
+                thumbK = lerp(a.thumbK, b.thumbK, e),
+            )
+        }
+        val a = if (paneTwoK != null) between(beside(false), beside(true), paneTwoK) else beside(paneTwo ?: SplitShare.paneTwoColumns(kind, paneW))
+        var out = between(a, b, e)
+        // (between its columns the pane's plateau is on its own way from one form to the other)
+        if (paneTwoK != null && e <= 0f) out = out.copy(form = a.form, formTo = a.formTo, formK = a.formK)
         // (0.0.8 b49 feedback 2: the lyrics stay put. Split and full window put the lines in the same column (5:5: the
         // window's right half, the same insets) under the same sung line; the page is laid out once in the box covering
         // both ends and only its clip moves, so the library never lays the lines out again on the way. Before, the box

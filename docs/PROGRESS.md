@@ -2,6 +2,16 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## 탭 자동 전체화면은 한 번에 한 단계씩 (2026-12-23, 브랜치 `claude/project-thread-c5chzy`)
+
+- 사용자 "태블릿에서 자동 전체화면 켜면 한단계씯이 아니라 한번에 전체로 가네", 제안(한 번 열 때마다 1/3 → 2/3 → 전체)에 "ㅇㅇㅇ".
+- 설정 "가사·곡 정보·다음 재생을 열 때 전체화면으로"를 켰을 때, 선이 둘인 분할(탭)에서만: 플레이어가 1/3이면 2/3로, 2/3면 전체화면으로. 2/3에서 열린 것이 있으면 전체화면에서 새로 연 것과 나란히(1:1:1).
+  닫거나 뒤로 가면 연 만큼 되돌아감. 그 사이에 핸들을 직접 옮겼으면 옮긴 자리에 그대로 둠(`PlayerMotion.lines`, `followPanels`).
+- 폴드 울트라는 전과 같음(바로 전체화면, 닫아도 넓은 채). 설정 설명 글에 탭의 동작을 더함(세 언어).
+- 대기열을 손으로 올리는 동안 플레이어가 2/3로 넓어져 두 칸이 되면 끌던 판이 튀지 않고 둘째 칸으로 건너감(`Layout.compute`의 `paneTwoK`).
+- 테스트: `PlayerDriveTest.onTheTabletEachOpeningGoesOneStepAndClosingTakesItBack`, `LayoutTest.thePulledUpSheetGoesOverToTheSecondColumnWithoutAJump`, `BehaviourTest` S16.
+- [실기기] 대기: 탭 S10+에서 설정을 켜고 가사 → 대기열 → 뒤로 → 뒤로.
+
 ## 탭 분할은 늘 정확히 1:2나 2:1에서 멈춤 (2026-12-23, 브랜치 `claude/project-thread-c5chzy`)
 
 - 사용자 2026-12-23(분할 화면 사진, 페이지가 26%) "1대2아닌데".
