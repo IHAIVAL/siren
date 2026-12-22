@@ -69,7 +69,7 @@
 - 실기기 확인은 Windows PC의 로컬 Code 세션에서 합니다. 클라우드 세션은 개인 환경 `siren`(Google Maven·Gradle 배포판 허용)에서만
   빌드와 Robolectric 테스트가 됩니다. 기본 환경에서는 `dl.google.com`, `downloads.gradle.org`가 막혀 빌드할 수 없습니다.
   클라우드에서는 Maven Central 요청이 간헐적으로 404가 나므로 `docs/PROGRESS.md`의 "클라우드 빌드 환경 메모"를 따릅니다.
-- 필요한 도구: JDK 21, [rustup](https://rustup.rs)(고정한 Rust와 Android 타깃은 첫 빌드 때 스스로 받음. Windows는 Visual Studio C++ 빌드 도구도 필요), Android SDK(compileSdk는 `next/build.gradle.kts`, platform-tools; AGP 9.5는 build-tools 36.0.0을 씀)와 NDK(`ndkVersion`은 `next/build.gradle.kts`), Git. cargo-ndk는 Gradle이 `.gradle/`에 받습니다.
+- 필요한 도구: JDK 21, [rustup](https://rustup.rs)(고정한 Rust와 Android 타깃은 첫 빌드 때 스스로 받음. Windows는 Visual Studio C++ 빌드 도구도 필요), Android SDK(compileSdk는 `next/build.gradle.kts`, platform-tools; AGP 9.5는 build-tools 36.0.0을 씀)와 NDK(`ndkVersion`은 `next/build.gradle.kts`), Git. NDK와 cargo-ndk는 없으면 첫 빌드가 받습니다.
 - 프로젝트 경로, Android SDK 경로, `GRADLE_USER_HOME`은 ASCII 경로로 둡니다(한글 사용자 폴더 주의).
 - 실기기: 폴드6, 탭 S10+를 USB 디버깅으로 연결하고 `adb devices`로 확인.
 - 빌드 도구 버전은 기억으로 정하지 않고, 공식 릴리스 노트에서 확인해 고정합니다. 현재 고정값은 `docs/PROGRESS.md`에 있습니다.

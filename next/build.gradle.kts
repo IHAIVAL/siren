@@ -199,7 +199,8 @@ androidComponents {
 
 // ---------------------------------------------------------------- the Rust core (core/, docs/RUST_PC_PLAN.md stage RC0)
 // Every variant gets the core's .so for its own CPU kinds and the Kotlin that calls it; unit tests load a build for this
-// computer. Needs rustup only: it brings the pinned Rust (core/rust-toolchain.toml), and Gradle brings the NDK and cargo-ndk.
+// computer. Beside the Android SDK it needs rustup only: that brings the pinned Rust (core/rust-toolchain.toml), and the tasks
+// below bring the NDK and cargo-ndk.
 
 /** Runs cargo in core/. */
 abstract class CargoTask : DefaultTask() {
@@ -229,6 +230,25 @@ abstract class InstallCargoNdk : CargoTask() {
     @get:OutputDirectory abstract val root: DirectoryProperty
 
     @TaskAction fun run() = cargo(listOf("install", "cargo-ndk", "--version", version.get(), "--locked", "--root", root.get().asFile.path))
+}
+
+/** The NDK [version] into the Android SDK, when it is not there (AGP brings one only for its own C++ builds). */
+abstract class InstallNdk : DefaultTask() {
+    @get:Inject abstract val execs: ExecOperations
+    @get:Input abstract val version: Property<String>
+    @get:Internal abstract val sdk: DirectoryProperty
+
+    @TaskAction fun run() {
+        val manager = sdk.get().file("cmdline-tools/latest/bin/sdkmanager" + if (System.getProperty("os.name").startsWith("Windows")) ".bat" else "").asFile
+        val name = "ndk;${version.get()}"
+        // (no answer to a licence question: one not accepted yet is the user's to accept)
+        if (manager.isFile) execs.exec { commandLine(manager.path, "--sdk_root=${sdk.get().asFile.path}", name); isIgnoreExitValue = true }
+        if (!there(sdk.get(), version.get())) throw GradleException("Siren's core needs \"$name\": install it with Android Studio's SDK Manager (SDK Tools > NDK) or sdkmanager, then build again")
+    }
+
+    companion object {
+        fun there(sdk: Directory, version: String) = sdk.file("ndk/$version/source.properties").asFile.isFile
+    }
 }
 
 /** The core for this computer: unit tests load it and the bindings are read from it. */
@@ -262,7 +282,7 @@ abstract class BuildCoreAndroid : CargoTask() {
     @get:Input abstract val abis: ListProperty<String>
     @get:Input abstract val minSdk: Property<Int>
     @get:Input abstract val ndkVersion: Property<String>
-    @get:Internal abstract val ndk: DirectoryProperty
+    @get:Internal abstract val sdk: DirectoryProperty
     @get:InputDirectory @get:PathSensitive(PathSensitivity.NONE) abstract val cargoNdk: DirectoryProperty
     @get:OutputDirectory abstract val out: DirectoryProperty
 
@@ -270,7 +290,7 @@ abstract class BuildCoreAndroid : CargoTask() {
         out.get().asFile.deleteRecursively()
         cargo(listOf("ndk") + abis.get().flatMap { listOf("-t", it) } +
             listOf("-P", minSdk.get().toString(), "-o", out.get().asFile.path, "build", "--release", "--locked", "-p", "siren-ffi"),
-            cargoNdk.get().dir("bin").asFile, mapOf("ANDROID_NDK_HOME" to ndk.get().asFile.path))
+            cargoNdk.get().dir("bin").asFile, mapOf("ANDROID_NDK_HOME" to sdk.get().dir("ndk/${ndkVersion.get()}").asFile.path))
     }
 }
 
@@ -281,6 +301,11 @@ tasks.withType<CargoTask>().configureEach { coreDir.set(core) }
 val installCargoNdk = tasks.register<InstallCargoNdk>("installCargoNdk") {
     version.set("4.1.2")
     root.set(rootProject.layout.projectDirectory.dir(".gradle/cargo-ndk-4.1.2"))
+}
+val installNdk = tasks.register<InstallNdk>("installNdk") {
+    version.set(android.ndkVersion)
+    sdk.set(androidComponents.sdkComponents.sdkDirectory)
+    onlyIf { !InstallNdk.there(sdk.get(), version.get()) }
 }
 val coreHost = tasks.register<BuildCoreHost>("buildCoreHost") {
     sources.from(coreSources)
@@ -300,7 +325,8 @@ androidComponents {
             abis.set((android.defaultConfig.ndk.abiFilters + android.buildTypes.getByName(v.buildType!!).ndk.abiFilters).sorted())
             minSdk.set(v.minSdk.apiLevel)
             ndkVersion.set(android.ndkVersion)
-            ndk.set(sdkComponents.ndkDirectory)
+            dependsOn(installNdk)
+            sdk.set(sdkComponents.sdkDirectory)
             cargoNdk.set(installCargoNdk.flatMap { it.root })
         }
         v.sources.jniLibs!!.addGeneratedSourceDirectory(libs, BuildCoreAndroid::out)
