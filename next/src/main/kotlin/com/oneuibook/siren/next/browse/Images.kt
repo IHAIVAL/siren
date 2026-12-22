@@ -28,7 +28,9 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
-import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 /**
  * Pictures of the browse pages (covers, artist photos, avatars): https only, kept on disk and in memory, decoded no
@@ -38,9 +40,13 @@ object Images {
     private val mem = object : LruCache<String, ImageBitmap>(48 * 1024 * 1024) {
         override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4
     }
-    private val io = Executors.newFixedThreadPool(4)
+    private val io = ThreadPoolExecutor(4, 4, 0L, TimeUnit.MILLISECONDS, LinkedBlockingQueue())
     private val main = Handler(Looper.getMainLooper())
-    private val waiting = HashMap<String, MutableList<(ImageBitmap?) -> Unit>>()
+    /** One asked for a picture on its way ([load]), to take back with [cancel]. */
+    class Ticket internal constructor(internal val key: String, internal val done: (ImageBitmap?) -> Unit)
+    /** A picture on its way: its work, and who asked for it. */
+    private class Coming(val work: Runnable, val asked: MutableList<Ticket>)
+    private val waiting = HashMap<String, Coming>()
     @Volatile var dir: File? = null
     /** Tests answer from here instead of the network. */
     @Volatile var fetch: (String) -> ByteArray? = ::download
@@ -66,24 +72,35 @@ object Images {
     private fun key(url: String, px: Int) = url + "#" + bucket(px)
     private fun bucket(px: Int) = when { px <= 160 -> 160; px <= 320 -> 320; px <= 640 -> 640; else -> 1280 }
 
-    /** [done] runs on the main thread (null: no picture). */
-    fun load(asked: String, px: Int, done: (ImageBitmap?) -> Unit) {
+    /** [done] runs on the main thread (null: no picture). Returns what [cancel] takes; null: it was in memory. */
+    fun load(asked: String, px: Int, done: (ImageBitmap?) -> Unit): Ticket? {
         val url = swapped(asked)
         val k = key(url, px)
-        mem.get(k)?.let { done(it); return }
-        synchronized(waiting) {
-            val l = waiting[k]
-            if (l != null) { l += done; return }
-            waiting[k] = mutableListOf(done)
-        }
-        io.execute {
+        mem.get(k)?.let { done(it); return null }
+        val t = Ticket(k, done)
+        val work = Runnable {
             val b = runCatching {
                 if (com.oneuibook.siren.next.local.LocalArt.isLocal(url)) local?.invoke(url, bucket(px))?.asImageBitmap()
                 else decode(bytes(url) ?: return@runCatching null, bucket(px))
             }.getOrNull()
             if (b != null) mem.put(k, b)
-            main.post { synchronized(waiting) { waiting.remove(k) }?.forEach { it(b) } }
+            main.post { synchronized(waiting) { waiting.remove(k) }?.asked?.forEach { it.done(b) } }
         }
+        synchronized(waiting) {
+            val c = waiting[k]
+            if (c != null) c.asked += t else { waiting[k] = Coming(work, mutableListOf(t)); io.execute(work) }
+        }
+        return t
+    }
+
+    /**
+     * The one that asked no longer wants its picture (search speed plan R11: rows scrolled or typed away kept their places
+     * before the ones now on the screen): not fetched when nobody else asked for it and it has not begun. The others keep
+     * their order.
+     */
+    fun cancel(t: Ticket) = synchronized(waiting) {
+        val c = waiting[t.key]
+        if (c != null && c.asked.remove(t) && c.asked.isEmpty() && io.remove(c.work)) waiting.remove(t.key)
     }
 
     /** A picture's bytes, from the disk copy when there is one (else fetched and kept). Off the main thread. */
@@ -146,8 +163,8 @@ fun Art(url: String?, modifier: Modifier, shape: Shape, px: Int = 320, glyph: BI
     var img by remember(url, px, v) { mutableStateOf(url?.let { Images.cached(it, px) }) }
     if (url != null && img == null) DisposableEffect(url, px, v) {
         var live = true
-        Images.load(url, px) { if (live) img = it }
-        onDispose { live = false }
+        val t = Images.load(url, px) { if (live) img = it }
+        onDispose { live = false; if (t != null) Images.cancel(t) }
     }
     var m = modifier.clip(shape).background(look.placeholder)
     if (rim) m = m.border(0.7.dp, look.coverRim, shape)
