@@ -303,4 +303,142 @@ class LinkHandOverTest {
         assertTrue("its buttons go there again", heard.log.contains("cmd toggle"))
         remote.end(false)
     }
+
+    /** A remote's buttons do here what the same buttons here do. */
+    @Test fun aRemotesButtonsWorkThePlayerHere() {
+        val a = app
+        val mine = hub(me)
+        a.link.hubForTest(mine)
+        val (tab, _) = other("tabtabtab1", "탭 S10+", "TABLET")
+        wire(mine, tab)
+        sharedPlaylistHere()
+        tab.watch(me, true)
+        val shuffled = a.store.value.shuffle
+        tab.cmd(me, "shuffle"); pump()
+        assertEquals(!shuffled, a.store.value.shuffle)
+        tab.cmd(me, "shuffle"); pump()
+        assertEquals(shuffled, a.store.value.shuffle)
+        val repeat = a.store.value.repeat
+        tab.cmd(me, "repeat"); pump()
+        assertEquals(com.oneuibook.siren.next.playback.PlayRouter.nextRepeat(repeat), a.store.value.repeat)
+        tab.cmd(me, "jump", 0); pump()
+        assertEquals("the first of the songs after it", 1, a.mixed.index)
+        tab.cmd(me, "nonsense", 1); pump()
+        assertEquals(1, a.mixed.index)
+        a.mixed.clearActive()
+    }
+
+    /** What is asked to play on a remote is sent to the device that plays; nothing of it plays here. */
+    @Test fun whatIsPlayedOnARemotePlaysOverThere() {
+        val a = app
+        val mine = hub(me)
+        a.link.hubForTest(mine)
+        val (tab, heard) = other("tabtabtab1", "탭 S10+", "TABLET", title = "Idol")
+        wire(mine, tab)
+        a.link.attach(mine.peer("tabtabtab1")!!)
+        pump()
+        fun sent(what: () -> Unit): LinkSession { heard.lastTake = null; what(); pump(); return heard.lastTake!! }
+
+        var s = sent { a.play.playContext("spotify:album:x", "spotify:track:b", listOf("spotify:track:a", "spotify:track:b"), 0) }
+        assertEquals(listOf(LinkSession.SPOTIFY, "ALBUM", "spotify:album:x", 1), listOf(s.owner, s.contextKind, s.contextUri, s.index))
+        assertEquals(listOf("a", "b"), s.songs.map { it.id })
+        assertTrue(s.playing)
+        assertEquals("a remote's own play waits for no answer", "", heard.lastHid)
+
+        val ytm = com.oneuibook.siren.next.local.LocalSong.ofYtm("abcdefghijk", "Idol", "YOASOBI", "", 213_000, "")
+        s = sent { a.play.playLocal(listOf(ytm, ytm.copy(ytm = "bbcdefghijk", title = "群青")), 1, "albumkey", "Mix") }
+        assertEquals(listOf(LinkSession.DEVICE, "albumkey", "Mix", 1, false), listOf(s.owner, s.contextUri, s.contextName, s.index, s.radio))
+        assertEquals("群青", s.current.title)
+
+        s = sent { a.play.playYtmRadio(ytm, "Idol 라디오") }
+        assertEquals(listOf(LinkSession.DEVICE, "ytmradio:abcdefghijk", "Idol 라디오", "PLAYLIST", true), listOf(s.owner, s.contextUri, s.contextName, s.contextKind, s.radio))
+
+        val e = UnifiedPlaylists.Entry(UnifiedPlaylists.SRC_YTM, "abcdefghijk", "ytm:abcdefghijk", "Idol", "YOASOBI", durationMs = 213_000)
+        s = sent { a.link.remote.playMixed(UnifiedPlaylists.Playlist("p1", "괴꽃", tracks = listOf(e, e.copy(source = UnifiedPlaylists.SRC_SPOTIFY,
+            id = "4uLU6hMCjMI75M1A2tKUQC", uri = "spotify:track:4uLU6hMCjMI75M1A2tKUQC", title = "群青"))), 1, true) }
+        assertEquals(listOf(LinkSession.MIXED, "p1", "괴꽃", 1, true), listOf(s.owner, s.playlistId, s.contextName, s.index, s.shuffle))
+        assertEquals(listOf("ytm", "spotify"), s.songs.map { it.src })
+
+        a.link.remote.jump(3); pump()
+        assertEquals("cmd jump", heard.log.last())
+        assertFalse(a.mixed.isActive || a.local.owns)
+        a.link.remote.end(true); pump()
+        assertEquals("watch false", heard.log.last())
+    }
+
+    /** "이 휴대폰" on a remote: the other device is asked for it, and answers with a hand-over of its own; the remote is over with that. */
+    @Test fun aRemoteTakesTheSongBack() {
+        val a = app
+        val mine = hub(me)
+        a.link.hubForTest(mine)
+        val (tab, heard) = other("tabtabtab1", "탭 S10+", "TABLET", title = "Idol")
+        wire(mine, tab)
+        a.link.attach(mine.peer("tabtabtab1")!!)
+        pump()
+        a.link.giveBack(); pump()
+        assertEquals("cmd back", heard.log.last())
+        assertTrue("a remote until it comes", a.link.remote.on)
+        val s = LinkSession(LinkSession.DEVICE, songs = listOf(LinkSong("spotify", "4uLU6hMCjMI75M1A2tKUQC", "Idol", "YOASOBI")), atMs = System.currentTimeMillis())
+        tab.take(me, s, back = true, hid = "hand00001", watch = false); pump()
+        assertFalse(a.link.remote.on)
+        assertEquals("got", heard.log.last())
+        assertEquals(OutputDevice.Kind.THIS_PHONE, a.store.value.output.kind)
+    }
+
+    /** A song that comes to a device that is another's remote: it is that one's remote no more, and says so. */
+    @Test fun aSongHandedToARemoteEndsIt() {
+        val a = app
+        val mine = hub(me)
+        a.link.hubForTest(mine)
+        val (tab, tabHeard) = other("tabtabtab1", "탭 S10+", "TABLET", title = "Idol")
+        val (fold, foldHeard) = other("foldfold01", "Z Fold6", "FOLDABLE")
+        wire(mine, tab); wire(mine, fold)
+        a.link.attach(mine.peer("tabtabtab1")!!); pump()
+        val s = LinkSession(LinkSession.DEVICE, songs = listOf(LinkSong("spotify", "4uLU6hMCjMI75M1A2tKUQC", "Idol", "YOASOBI")), atMs = System.currentTimeMillis())
+        fold.take(me, s, hid = "hand00001", watch = true); pump()
+        assertFalse(a.link.remote.on)
+        assertEquals("watch false", tabHeard.log.last())
+        assertEquals("got", foldHeard.log.last())
+    }
+
+    /** A remote of this device sends the song on: it goes there, this device is empty after the answer and nobody's remote. */
+    @Test fun aRemoteOfThisDeviceSendsTheSongOn() {
+        val a = app
+        val mine = hub(me)
+        a.link.hubForTest(mine)
+        val (tab, tabHeard) = other("tabtabtab1", "탭 S10+", "TABLET")
+        val (fold, foldHeard) = other("foldfold01", "Z Fold6", "FOLDABLE")
+        wire(mine, tab); wire(mine, fold)
+        sharedPlaylistHere()
+        tab.handTo(me, "foldfold01", done = false); pump()
+        assertTrue("not of a device that does not watch this one", foldHeard.log.none { it.startsWith("take") })
+        tab.watch(me, true)
+        tab.handTo(me, "foldfold01", done = false); pump()
+        assertEquals("take Idol back=false watch=false", foldHeard.log.last())
+        assertTrue(a.mixed.isActive)
+        fold.got(me, foldHeard.lastHid); pump()
+        assertFalse(a.mixed.isActive)
+        assertFalse(a.link.remote.on)
+        assertEquals("hand foldfold01 done=true", tabHeard.log.last())
+    }
+
+    /** The device that played is gone; another one picked gets the song as it was last heard. */
+    @Test fun aLostSongGoesOnOnAnotherDevice() {
+        val a = app
+        val mine = hub(me)
+        a.link.hubForTest(mine)
+        val (fold, heard) = other("foldfold01", "Z Fold6", "FOLDABLE")
+        wire(mine, fold)
+        val tab = Peer("tabtabtab1", "탭 S10+", "TABLET")
+        a.link.remote.begin(tab, LinkSession(LinkSession.DEVICE, songs = listOf(LinkSong("ytm", "abcdefghijk", "Idol", "YOASOBI", durationMs = 213_000)),
+            positionMs = 30_000, playing = true, atMs = System.currentTimeMillis()))
+        a.link.listener.onGone(tab)
+        a.link.hand(mine.peer("foldfold01")!!); pump()
+        assertEquals("take Idol back=false watch=true", heard.log.last())
+        assertTrue(heard.lastTake!!.positionMs >= 30_000)
+        assertFalse(a.link.remote.on)
+        fold.got(me, heard.lastHid); pump()
+        assertEquals("Z Fold6", a.link.remote.peer!!.name)
+        a.link.remote.end(false)
+    }
 }
