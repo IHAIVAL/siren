@@ -49,7 +49,9 @@ import java.util.concurrent.TimeUnit
 class SearchAllPageTest {
     private var shown: ActivityController<ComponentActivity>? = null
     private val own = ytmFor
-    @After fun close() { shown?.pause()?.stop()?.destroy(); ytmFor = own; YtmAuth.signOut() }
+    private val order = SearchMerge.first
+
+    @After fun close() { SearchMerge.first = order; shown?.pause()?.stop()?.destroy(); ytmFor = own; YtmAuth.signOut() }
 
     private fun root(v: View): RootForTest? {
         if (v is RootForTest) return v
@@ -83,6 +85,8 @@ class SearchAllPageTest {
         YtmAuth.init(f.prefs)
         assertTrue(YtmAuth.save("SAPISID=test; other=1"))
 
+        // (the app this test runs in is signed out of Spotify and says so; here all three can play)
+        SearchMerge.first = { null }
         val played = ArrayList<String>()
         m.pickSource(Source.SPOTIFY)
         m.search.pick(SearchScope.ALL)
