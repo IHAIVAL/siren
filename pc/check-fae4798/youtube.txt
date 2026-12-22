@@ -1,0 +1,11 @@
+search: Success(20)
+token: visitor true, minted 2, ok
+song: at 0 ms, no address, null, then 21 more
+samples from 0 s: 0 ms of 0, 48000 Hz, loudest 0.00, first after -1 ms, failed: no address
+samples from 90 s: 0 ms of 0, 48000 Hz, loudest 0.00, first after -1 ms, failed: no address
+-9s video JdBRw9AOQbY: address none after 3425 ms [visitor id 0 ms, InnerTubeX nothing 3137 ms, ANDROID_VR 1.65.10 LOGIN_REQUIRED 166 ms, ANDROID_VR 1.43.32 LOGIN_REQUIRED 63 ms, IOS 20.10.4 LOGIN_REQUIRED 57 ms]
+-6s video HzdD8kbDzZA: address none after 3099 ms [visitor id 0 ms, InnerTubeX nothing 2796 ms, ANDROID_VR 1.65.10 LOGIN_REQUIRED 154 ms, ANDROID_VR 1.43.32 LOGIN_REQUIRED 65 ms, IOS 20.10.4 LOGIN_REQUIRED 83 ms]
+-6s video dEOmR6b0IqM: address none after 3735 ms [visitor id 0 ms, InnerTubeX nothing 3455 ms, ANDROID_VR 1.65.10 LOGIN_REQUIRED 153 ms, ANDROID_VR 1.43.32 LOGIN_REQUIRED 58 ms, IOS 20.10.4 LOGIN_REQUIRED 67 ms]
+-3s video dEOmR6b0IqM: address none after 2323 ms [visitor id 0 ms, InnerTubeX nothing 2015 ms, ANDROID_VR 1.65.10 LOGIN_REQUIRED 169 ms, ANDROID_VR 1.43.32 LOGIN_REQUIRED 64 ms, IOS 20.10.4 LOGIN_REQUIRED 73 ms]
+-2s video lYBUbBu4W08: address none after 2192 ms [visitor id 0 ms, InnerTubeX nothing 1927 ms, ANDROID_VR 1.65.10 LOGIN_REQUIRED 147 ms, ANDROID_VR 1.43.32 LOGIN_REQUIRED 57 ms, IOS 20.10.4 LOGIN_REQUIRED 59 ms]
+-0s video lYBUbBu4W08: address none after 2349 ms [visitor id 0 ms, InnerTubeX nothing 2048 ms, ANDROID_VR 1.65.10 LOGIN_REQUIRED 155 ms, ANDROID_VR 1.43.32 LOGIN_REQUIRED 58 ms, IOS 20.10.4 LOGIN_REQUIRED 87 ms]
