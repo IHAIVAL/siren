@@ -93,17 +93,22 @@ class WatchShotTest {
     private val song = WatchNow("k", "Title", "Artist", playing = false, positionMs = 60_000, durationMs = 240_000, volume = 40, base = 0xFF305080.toInt(), accent = 0xFF40C0FF.toInt())
     private fun light(c: Int) = (Color.red(c) + Color.green(c) + Color.blue(c)) / 3
 
-    @Test fun theCoverIsHalfwayAndNothingLeavesTheRoundScreen() {
+    @Test fun theCoverIsCentredAndNothingLeavesTheRoundScreen() {
         for (dp in listOf(192, 225, 240)) {
             val with = shot(dp, song, made(dp * 2))
             val px = dp * 2
             fun at(x: Float, y: Float) = with.getPixel((x * px).toInt(), (y * px).toInt())
-            // halfway between the whole cover and one that fills the screen (user 12-22 "반으로 맞추라고"): the middles of its
+            // 85 % of the diameter wide (user 12-22 "지름의 85퍼센트가 폭이되게"): the middles of its
             // head and sides are on the screen and uncovered, the mirror goes on beyond them, only its corners are cut
-            assertEquals((0.49f + 1f) / 2, WatchLook.COVER, 0.001f)
+            assertEquals(0.85f, WatchLook.COVER, 0.001f)
             val l = 0.5f - WatchLook.COVER / 2
             for ((x, y) in listOf(0.5f to WatchLook.COVER_TOP + 0.01f, l + 0.01f to 0.3f, 1 - l - 0.01f to 0.3f, 0.5f to 0.45f))
                 assertEquals("$dp cover $x $y", 0xE0, Color.red(at(x, y)), 6)
+            // and in the very middle ("중앙엔 맞춰"): as much mirror on each of its four sides, counted along the middle lines
+            fun edge(p: (Int) -> Int): Int = (0 until px / 2).first { val c = p(it); Color.red(c) > Color.blue(c) * 2 }
+            val c = px / 2
+            val sides = listOf(edge { with.getPixel(it, c) }, edge { with.getPixel(px - 1 - it, c) }, edge { with.getPixel(c - px / 6, it) }, edge { with.getPixel(c - px / 6, px - 1 - it) })
+            assertTrue("$dp sides $sides", sides.max() - sides.min() <= 1)
             for (x in listOf(l - 0.015f, 1 - l + 0.015f)) assertEquals("$dp mirror $x", 0x30, Color.red(at(x, 0.52f)), 12)
             // white marks (title, buttons, heart, lyrics) are all inside the ring
             for (y in 0 until px step 2) for (x in 0 until px step 2) {
