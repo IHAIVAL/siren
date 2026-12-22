@@ -1,0 +1,729 @@
+//! What plays, on its way from one device to another, and this device as another's remote.
+
+use super::{
+    Desk, Due, GOT_MS, HEAR_EVERY_MS, Handing, MOVE_MS, Note, QUIET_MS, Remote, START_MS, STATE_EVERY_MS,
+    STATE_SOON_MS, Sent, Starting, TAKEN, named, new_id, one_of,
+};
+use crate::find::{Found, find};
+use crate::here::{Play, Press, Queue};
+use crate::hub::Heard;
+use crate::session::{self, BEFORE, List, SharedQueue, repeat_of};
+use crate::wire::{MAX_SONGS, Owner, Peer, STATE_NEXT, Session, Song};
+use siren_play::RADIO_PREFIX;
+use siren_play::host::Far;
+use siren_play::state::{Output, State};
+use siren_sync::entry::{Entry, Playlist, SPOTIFY};
+use std::sync::Arc;
+use std::sync::atomic::Ordering::*;
+
+/// Where the `index`-th of `songs` stands to play first over there; `shuffled`: in front, the others in a random order after
+/// it (the other device plays them as they come).
+fn started_at(songs: &mut [Entry], index: i32, shuffled: bool) -> usize {
+    let at = usize::try_from(index).unwrap_or(0).min(songs.len().saturating_sub(1));
+    if !shuffled || songs.is_empty() {
+        return at;
+    }
+    songs.swap(0, at);
+    for i in (2..songs.len()).rev() {
+        songs.swap(i, 1 + one_of(i));
+    }
+    0
+}
+
+impl Desk {
+    // ---- what plays here
+
+    pub(super) fn state_changed(&mut self) {
+        let playing = self.me.store.with(|s| s.playback.playing);
+        if playing != self.was_playing {
+            self.was_playing = playing;
+            if playing {
+                self.wake();
+            }
+        }
+        self.tell_of_me();
+        self.started();
+        if self.watchers.is_empty() {
+            return;
+        }
+        let sent = self.me.store.with(Sent::of);
+        if sent != self.sent {
+            self.sent = sent;
+            self.later(Due::PushState, STATE_SOON_MS);
+        }
+    }
+
+    pub(super) fn push_state(&mut self) {
+        self.cancel(Due::PushState);
+        if self.hub.is_none() || self.watchers.is_empty() {
+            return;
+        }
+        if let Some(s) = self.current(STATE_NEXT + 1, 0) {
+            let s = self.me.store.with(|st| session::with_quality(s, st));
+            for w in self.watchers.clone() {
+                self.talk(|h, now| h.state(&w, &s, now));
+            }
+        }
+        // (the time runs on by itself over there; once in a while it is put right)
+        self.later(Due::PushState, STATE_EVERY_MS);
+    }
+
+    /// What plays here as a session; while this device is a remote, the other device's as last heard.
+    fn current(&self, max: usize, before: usize) -> Option<Session> {
+        let now = self.me.times();
+        if let Some(r) = &self.remote {
+            return r.last.as_ref().map(|s| s.moved_to(now.wall));
+        }
+        let queue = self.me.here.queue();
+        let cut = (max, before);
+        self.me.store.with(|st| match &queue {
+            Queue::Shared { queue, index, playlist } => {
+                let q = SharedQueue {
+                    queue,
+                    index: *index,
+                    of: if playlist.is_empty() {
+                        List::Place(&st.context)
+                    } else {
+                        List::Playlist {
+                            id: playlist,
+                            name: &st.context.name,
+                            art: st.context.art.clone(),
+                        }
+                    },
+                };
+                session::mixed(&q, st, cut, now)
+            }
+            Queue::Phone { queue, index, radio } => session::device(queue, *index, st, *radio, cut, now),
+            Queue::Spotify => session::spotify(st, max - 1, now),
+        })
+    }
+
+    // ---- handing over
+
+    /// What plays here goes to `to`: it answers "got" at once, and only then does this device stop.
+    fn send(&mut self, to: Peer, s: Session, back: bool, for_remote: bool) {
+        if self.hub.is_none() {
+            return;
+        }
+        let (hid, id) = (new_id(), to.id.clone());
+        self.handing = Some(Handing {
+            hid: hid.clone(),
+            to,
+            session: s.clone(),
+            back,
+            for_remote,
+        });
+        let watch = !back && !for_remote;
+        if self.talk(|h, now| h.take(&id, &s, back, &hid, watch, now)) == Some(true) {
+            self.later(Due::HandFailed, GOT_MS);
+            self.wake();
+        } else {
+            self.later(Due::HandFailed, 0);
+        }
+    }
+
+    /// `h.to` has the song: nothing plays here any more. This device becomes its remote when the song was handed over here.
+    fn handed(&mut self, h: Handing) {
+        self.me.here.empty();
+        // (the remotes of this device follow the song there)
+        for w in std::mem::take(&mut self.watchers) {
+            self.talk(|hub, now| hub.hand_to(&w, &h.to.id, true, now));
+        }
+        if !h.back && !h.for_remote {
+            self.begin_remote(h.to, Some(h.session));
+        }
+    }
+
+    pub(super) fn hand(&mut self, to: Peer) {
+        if self.hub.is_none() {
+            return;
+        }
+        if self.remote.is_some() {
+            self.move_to(to);
+            return;
+        }
+        match self.current(MAX_SONGS, BEFORE) {
+            Some(s) => {
+                self.send(to, s, false, false);
+                self.tell_of_me();
+            }
+            None => self.attach(to),
+        }
+    }
+
+    pub(super) fn attach(&mut self, to: Peer) {
+        self.end_remote(true);
+        self.begin_remote(to, None);
+    }
+
+    // ---- what the others say
+
+    pub(super) fn heard(&mut self, h: Heard) {
+        match h {
+            Heard::Take {
+                from,
+                session,
+                back,
+                hid,
+                watch,
+            } => {
+                // (answered at once, before anything starts: the sender stops on it)
+                if !hid.is_empty() {
+                    self.talk(|h, now| h.got(&from.id, &hid, now));
+                    if self.taken.contains(&hid) {
+                        return;
+                    }
+                    self.taken.push_back(hid);
+                    if self.taken.len() > TAKEN {
+                        self.taken.pop_front();
+                    }
+                }
+                if !back {
+                    self.end_remote(true);
+                } else if self.is_remote_of(&from.id) {
+                    self.end_remote(false);
+                }
+                // (what waited here to go to another device is of no use now)
+                self.handing = None;
+                self.cancel(Due::HandFailed);
+                if watch {
+                    self.watched_by(from.id);
+                }
+                self.start_here(session);
+                self.wake();
+            }
+            Heard::Got { from, hid } => {
+                if let Some(h) = self.handing.take_if(|h| h.hid == hid && h.to.id == from.id) {
+                    self.cancel(Due::HandFailed);
+                    self.handed(h);
+                }
+            }
+            Heard::Hand { from, to, done: true } => {
+                if self.is_remote_of(&from.id) {
+                    self.followed(&to);
+                }
+            }
+            // (a remote of this device picked `to`: what plays here goes there, and that remote follows it)
+            Heard::Hand { from, to, .. } => {
+                if self.watchers.contains(&from.id)
+                    && let Some(target) = self.peer(&to)
+                    && let Some(s) = self.current(MAX_SONGS, BEFORE)
+                {
+                    let back = to == from.id;
+                    self.send(target, s, back, !back);
+                }
+            }
+            Heard::State { from, session } => {
+                if self.is_remote_of(&from.id) {
+                    self.show_session(from, session);
+                }
+            }
+            Heard::Watch { from, on: true } => {
+                self.watched_by(from.id);
+                self.sent = Sent::default();
+                self.later(Due::PushState, 0);
+            }
+            Heard::Watch { from, .. } => self.watchers.retain(|w| *w != from.id),
+            Heard::Cmd { from, cmd, arg } => self.pressed(&from, &cmd, arg),
+            Heard::Sync { from, kind, body } => {
+                if let Some(s) = self.me.share.get() {
+                    s.heard(from, kind, body);
+                }
+            }
+            Heard::Gone(p) => {
+                self.watchers.retain(|w| *w != p.id);
+                if self.is_remote_of(&p.id) {
+                    self.lose_remote();
+                }
+                if self.handing.as_ref().is_some_and(|h| h.to.id == p.id) {
+                    self.later(Due::HandFailed, 0);
+                }
+            }
+        }
+    }
+
+    fn pressed(&mut self, from: &Peer, cmd: &str, arg: i64) {
+        let b = match cmd {
+            "toggle" => Press::Toggle,
+            "next" => Press::Next,
+            "prev" => Press::Previous,
+            "seek" => Press::Seek(arg.max(0)),
+            "shuffle" => Press::Shuffle,
+            "repeat" => Press::Repeat,
+            "jump" => return self.jump(arg as i32),
+            "back" => {
+                // (handed over as any song: this device is empty once the other answers)
+                if let Some(to) = self.peer(&from.id) {
+                    self.watchers.retain(|w| *w != from.id);
+                    if let Some(s) = self.current(MAX_SONGS, BEFORE) {
+                        self.send(to, s, true, false);
+                    }
+                }
+                return;
+            }
+            _ => return,
+        };
+        self.me.here.press(b);
+    }
+
+    fn peer(&self, id: &str) -> Option<Peer> {
+        self.peers.iter().find(|p| p.id == id).cloned()
+    }
+
+    fn is_remote_of(&self, id: &str) -> bool {
+        self.remote.as_ref().is_some_and(|r| r.peer.id == id)
+    }
+
+    fn watched_by(&mut self, id: String) {
+        if !self.watchers.contains(&id) {
+            self.watchers.push(id);
+        }
+    }
+
+    // ---- starting a session here
+
+    fn start_here(&mut self, s: Session) {
+        if s.owner == Owner::Spotify {
+            self.start_spotify(&s);
+            return;
+        }
+        let me = self.me.clone();
+        let looks = move || {
+            let found = find(&*me.shell, &s, &me.my_id);
+            me.post(move |d| d.start_found(&s, found));
+        };
+        let _ = named("siren-link-find", looks);
+    }
+
+    /// On this device's own player: Spotify may name another device playing, the one the song just came from. From the
+    /// session's place in the play itself: a seek sent after it comes while the song still loads, and is lost.
+    fn start_spotify(&mut self, s: &Session) {
+        let songs: Vec<&Song> = s.songs.iter().filter(|x| x.src == SPOTIFY).collect();
+        let place = songs.iter().position(|x| *x == s.current());
+        let at = place.unwrap_or(0);
+        let Some(first) = songs.get(at) else { return };
+        let uris: Vec<String> = songs.iter().map(|x| format!("spotify:track:{}", x.id)).collect();
+        let ms = place.map_or(0, |_| s.position_at(self.me.shell.wall()).max(0));
+        let index = at as i32;
+        let play = if [":playlist:", ":album:"].iter().any(|k| s.place.contains(k)) {
+            Play::Context {
+                context: s.place.clone(),
+                offset: uris[at].clone(),
+                uris,
+                index,
+                ms,
+            }
+        } else {
+            Play::Uris { uris, index, ms }
+        };
+        let id = format!("spotify:{}", first.id);
+        self.me.here.play(play);
+        self.put_right_later(id, s, true, true);
+    }
+
+    fn start_found(&mut self, s: &Session, found: Found) {
+        let from = |i: &usize| *i >= s.index;
+        match found {
+            Found::Songs(songs) => {
+                let Some(at) = songs.iter().position(|(i, _)| from(i)) else {
+                    self.me.shell.say(Note::NothingPlayable);
+                    return;
+                };
+                let same = songs[at].0 == s.index;
+                let list: Vec<_> = songs.into_iter().map(|(_, x)| x).collect();
+                let first = &list[at];
+                let id = first.track_id();
+                let some = |s: &String| (!s.is_empty()).then(|| s.clone());
+                self.me.here.play(if s.radio && first.ytm.is_some() {
+                    Play::Radio {
+                        seed: first.clone(),
+                        name: s.name.clone(),
+                    }
+                } else {
+                    Play::Phone {
+                        list,
+                        index: at as i32,
+                        key: some(&s.place),
+                        title: some(&s.name),
+                    }
+                });
+                self.put_right_later(id, s, same, false);
+            }
+            Found::Entries(songs) => {
+                let Some(at) = songs.iter().position(|(i, _)| from(i)) else {
+                    self.me.shell.say(Note::NothingPlayable);
+                    return;
+                };
+                let (i, first) = &songs[at];
+                let (same, id) = (*i == s.index, first.track_id());
+                // (as `start_spotify`)
+                let placed = first.source == SPOTIFY;
+                let ms = if placed && same {
+                    s.position_at(self.me.shell.wall()).max(0)
+                } else {
+                    0
+                };
+                let songs = songs.into_iter().map(|(_, e)| e);
+                let index = at as i32;
+                self.me.here.play(if s.playlist.is_empty() {
+                    Play::List {
+                        songs: songs.collect(),
+                        at: session::place_of(s),
+                        index,
+                        ms,
+                    }
+                } else {
+                    let playlist = Playlist {
+                        id: format!("link.{}", s.playlist),
+                        name: s.name.clone(),
+                        tracks: songs.map(Arc::new).collect(),
+                        ..Playlist::default()
+                    };
+                    Play::Shared { playlist, index, ms }
+                });
+                if let Some(id) = id {
+                    self.put_right_later(id, s, same, placed);
+                }
+            }
+        }
+    }
+
+    /// Once `id` plays here it goes to the session's time, unless the play itself started there (`placed`), is paused if it
+    /// was, and repeats as it did. `same`: it is the song the session was on.
+    fn put_right_later(&mut self, id: String, s: &Session, same: bool, placed: bool) {
+        self.starting = Some(Starting {
+            id,
+            placed,
+            ms: if same { s.position_at(self.me.shell.wall()) } else { 0 },
+            playing: s.playing,
+            repeat: repeat_of(&s.repeat),
+            since: self.me.shell.clock(),
+        });
+    }
+
+    /// Looks whether it plays now. A Spotify song does once this device's own player says so: the state names it playing at
+    /// once, before the play even went out.
+    fn started(&mut self) {
+        let Some(s) = &self.starting else { return };
+        if self.me.shell.clock() > s.since + START_MS {
+            self.starting = None;
+            return;
+        }
+        let plays = self.me.store.with(|st| st.is_on(&s.id) && st.playback.playing)
+            && s.id
+                .strip_prefix("spotify:")
+                .is_none_or(|id| self.me.here.plays_here(id, s.since));
+        if plays {
+            self.settling = self.starting.take();
+            self.later(Due::Settle, 0);
+        }
+    }
+
+    pub(super) fn settle(&mut self) {
+        /// Nearer to its start than this, the song is left alone.
+        const NEAR_MS: i64 = 1_500;
+        let Some(s) = self.settling.take() else { return };
+        let here = &self.me.here;
+        if !s.placed && s.ms > NEAR_MS {
+            here.press(Press::Seek(s.ms));
+        }
+        if !s.playing {
+            here.press(Press::Toggle);
+        }
+        let mut r = self.me.store.with(|st| st.repeat);
+        for _ in 0..2 {
+            if r != s.repeat {
+                here.press(Press::Repeat);
+                r = r.next();
+            }
+        }
+    }
+
+    // ---- this device as a remote
+
+    /// A remote plays nothing itself and has nothing waiting to play: it has the other device's view and its buttons.
+    fn begin_remote(&mut self, to: Peer, s: Option<Session>) {
+        self.me.here.empty();
+        let id = to.id.clone();
+        match &mut self.remote {
+            Some(r) => {
+                r.peer = to.clone();
+                r.lost = false;
+            }
+            None => {
+                self.remote = Some(Remote {
+                    peer: to.clone(),
+                    last: None,
+                    lost: false,
+                    shown: None,
+                    playing_from: 0,
+                });
+            }
+        }
+        self.me.is_remote.store(true, Release);
+        self.left = false;
+        self.later(Due::Hear, HEAR_EVERY_MS);
+        self.talk(|h, now| h.watch(&id, true, now));
+        if let Some(s) = s {
+            // (its figures are the last device's: this one says its own)
+            self.show_session(to, Session { quality: None, ..s });
+        }
+        self.tell_of_me();
+        self.wake();
+    }
+
+    fn show_session(&mut self, from: Peer, s: Session) {
+        let now = self.me.times();
+        let my_id = &self.me.my_id;
+        let mine = |x: &Song| (x.src == "local" && s.device == *my_id).then(|| format!("local:{}", x.id));
+        let shown = self.me.store.show(|st| session::view(st, &s, &from, now, &mine));
+        if let Some(r) = &mut self.remote {
+            r.peer = from;
+            r.last = Some(s);
+            r.shows(&shown, now.clock);
+        }
+    }
+
+    /// Shown at once, before the other device answers with its own state.
+    fn show_already(&mut self, f: impl FnOnce(&mut State, i64)) {
+        let clock = self.me.shell.clock();
+        if let Some(r) = &mut self.remote
+            && r.shown.is_some()
+        {
+            let shown = self.me.store.show(|s| {
+                let mut s = s.clone();
+                f(&mut s, clock);
+                s
+            });
+            r.shows(&shown, clock);
+        }
+    }
+
+    pub(super) fn hear(&mut self) {
+        let clock = self.me.shell.clock();
+        let quiet = |r: &&Remote| !r.lost && r.shown == Some(true) && clock - r.playing_from > QUIET_MS;
+        if let Some(id) = self.remote.as_ref().filter(quiet).map(|r| r.peer.id.clone()) {
+            self.talk(|h, now| h.check(&id, QUIET_MS, now));
+        }
+    }
+
+    pub(super) fn far(&mut self, what: Far) {
+        let now = self.me.times();
+        let s = match what {
+            Far::Toggle => return self.press("toggle", 0),
+            Far::Next => return self.press("next", 0),
+            Far::Previous => return self.press("prev", 0),
+            Far::Seek(ms) => return self.press("seek", ms),
+            Far::Shuffle => return self.press("shuffle", 0),
+            Far::Repeat => return self.press("repeat", 0),
+            Far::Spotify { context, uris, index } => session::spotify_list(context.as_deref(), &uris, index, now),
+            Far::Phone {
+                list,
+                index,
+                key,
+                title,
+                shuffled,
+            } => {
+                let index = if shuffled { one_of(list.len()) as i32 } else { index };
+                session::device_list(&list, index, key, title, false, now)
+            }
+            Far::Radio { seed, name } => {
+                let key = format!("{RADIO_PREFIX}{}", seed.ytm.as_deref().unwrap_or_default());
+                session::device_list(&[*seed], 0, Some(key), Some(name), true, now)
+            }
+            Far::Queue {
+                mut songs,
+                at,
+                index,
+                shuffled,
+            } => {
+                let q = SharedQueue {
+                    index: started_at(&mut songs, index, shuffled),
+                    queue: &songs,
+                    of: List::Place(&at),
+                };
+                session::mixed_list(&q, shuffled, now)
+            }
+        };
+        self.play_far(s);
+    }
+
+    fn press(&mut self, button: &str, arg: i64) {
+        let Some(r) = &self.remote else { return };
+        if r.lost {
+            if button == "toggle" {
+                self.resume_here();
+            }
+            return;
+        }
+        let id = r.peer.id.clone();
+        match button {
+            "toggle" => self.show_already(|s, clock| {
+                s.playback.position_ms = s.playback.position_at(clock);
+                s.playback.reported_at_ms = clock;
+                s.playback.playing = !s.playback.playing;
+            }),
+            "seek" => self.show_already(|s, clock| {
+                s.playback.position_ms = arg;
+                s.playback.reported_at_ms = clock;
+                s.playback.seek_mark += 1;
+            }),
+            "shuffle" => self.show_already(|s, _| s.shuffle = !s.shuffle),
+            "repeat" => self.show_already(|s, _| s.repeat = s.repeat.next()),
+            _ => {}
+        }
+        self.talk(|h, now| h.cmd(&id, button, arg, now));
+    }
+
+    pub(super) fn jump(&mut self, row: i32) {
+        match &self.remote {
+            Some(r) => {
+                let id = r.peer.id.clone();
+                self.talk(|h, now| h.cmd(&id, "jump", i64::from(row), now));
+            }
+            None => self.me.here.press(Press::Jump(row)),
+        }
+    }
+
+    pub(super) fn play_shared(&mut self, p: &Playlist, index: i32, shuffled: bool) {
+        let mut queue: Vec<Entry> = p.tracks.iter().map(|e| (**e).clone()).collect();
+        let q = SharedQueue {
+            index: started_at(&mut queue, index, shuffled),
+            queue: &queue,
+            of: List::Playlist {
+                id: &p.id,
+                name: &p.name,
+                art: Some(p.cover_art().to_owned()).filter(|a| !a.is_empty()),
+            },
+        };
+        let s = session::mixed_list(&q, shuffled, self.me.times());
+        self.play_far(s);
+    }
+
+    /// A new play while this device is a remote: over there, or here when that device is gone.
+    fn play_far(&mut self, s: Option<Session>) {
+        let (Some(s), Some(r)) = (s, &self.remote) else { return };
+        if r.lost {
+            self.end_remote(false);
+            self.start_here(s);
+        } else {
+            let id = r.peer.id.clone();
+            self.talk(|h, now| h.take(&id, &s, false, "", true, now));
+        }
+    }
+
+    /// Another Siren picked while this one is a remote: the device playing is asked to hand its song there, and this remote
+    /// then follows the song ([`Self::followed`]).
+    fn move_to(&mut self, to: Peer) {
+        let Some(r) = &self.remote else { return };
+        let id = r.peer.id.clone();
+        if r.lost {
+            if to.id == id {
+                // (it is in the list again and was picked by hand: never by itself)
+                self.begin_remote(to, None);
+            } else if let Some(s) = r.last.as_ref().map(|s| s.moved_to(self.me.shell.wall())) {
+                self.end_remote(false);
+                self.send(to, s, false, false);
+            }
+            return;
+        }
+        if to.id == id {
+            return;
+        }
+        if self.talk(|h, now| h.hand_to(&id, &to.id, false, now)) == Some(true) {
+            self.moving = Some(to.id);
+            self.later(Due::MoveFailed, MOVE_MS);
+        } else {
+            self.lose_remote();
+        }
+    }
+
+    /// The device this one controlled handed its song to `to`: this is that one's remote now, the song shown as last heard.
+    fn followed(&mut self, to: &str) {
+        self.moving = None;
+        self.cancel(Due::MoveFailed);
+        let last = self.remote.as_ref().and_then(|r| r.last.clone());
+        match (self.peer(to), last) {
+            (Some(p), Some(s)) if to != self.me.my_id => self.begin_remote(p, Some(s)),
+            (Some(p), None) if to != self.me.my_id => {
+                self.end_remote(false);
+                self.attach(p);
+            }
+            _ => self.end_remote(false),
+        }
+    }
+
+    /// The other device left without a word: what it played stays shown, paused, and ▶ plays it here.
+    pub(super) fn lose_remote(&mut self) {
+        let name = match &mut self.remote {
+            Some(r) if !r.lost => {
+                r.lost = true;
+                r.peer.name.clone()
+            }
+            _ => return,
+        };
+        self.cancel(Due::Hear);
+        self.left = true;
+        // (known before the player's state is: the notification of a remote goes by both)
+        self.publish();
+        self.show_already(|s, clock| {
+            s.playback.position_ms = s.playback.position_at(clock);
+            s.playback.reported_at_ms = clock;
+            s.playback.playing = false;
+        });
+        self.me.shell.say(Note::Lost(name));
+    }
+
+    /// What was last heard plays here.
+    pub(super) fn resume_here(&mut self) {
+        let last = self.remote.as_ref().and_then(|r| r.last.as_ref());
+        let s = last.map(|s| Session {
+            at_ms: 0,
+            playing: true,
+            ..s.moved_to(self.me.shell.wall())
+        });
+        self.end_remote(false);
+        if let Some(s) = s {
+            self.start_here(s);
+        }
+    }
+
+    pub(super) fn end_remote(&mut self, tell: bool) {
+        let Some(r) = self.remote.take() else { return };
+        self.me.is_remote.store(false, Release);
+        if tell && !r.lost {
+            self.talk(|h, now| h.watch(&r.peer.id, false, now));
+        }
+        self.moving = None;
+        self.left = false;
+        self.cancel(Due::Hear);
+        self.cancel(Due::MoveFailed);
+        self.me.store.unshow(|s| {
+            s.output = Output::this_phone();
+            s.playback.playing = false;
+            s.quality = None;
+        });
+        self.tell_of_me();
+    }
+}
+
+impl Remote {
+    fn shows(&mut self, s: &State, clock: i64) {
+        let playing = s.playback.playing;
+        if playing && self.shown != Some(true) {
+            self.playing_from = clock;
+        }
+        self.shown = Some(playing);
+    }
+}
+
+impl Session {
+    /// The same with its place as it is at `wall`.
+    fn moved_to(&self, wall: i64) -> Self {
+        Self {
+            position_ms: self.position_at(wall),
+            at_ms: wall,
+            ..self.clone()
+        }
+    }
+}

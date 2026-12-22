@@ -73,4 +73,37 @@ class AppShellTest {
             com.oneuibook.siren.next.settings.Updater.known = null
         }
     }
+
+    /** User 12-23 "탭이 안꺼짐?", "화면만": the Siren this one is the remote of goes away and the open player closes. */
+    @Test fun thePlayerOpenOnAnotherSirenClosesOnceThatOneIsGone() {
+        val app = RuntimeEnvironment.getApplication() as SirenApp
+        val s = com.oneuibook.siren.next.link.old.LinkSession(com.oneuibook.siren.next.link.old.LinkSession.DEVICE, playing = true, atMs = System.currentTimeMillis(),
+            songs = listOf(com.oneuibook.siren.next.link.old.LinkSong("ytm", "abcdefghijk", "Idol", "YOASOBI", durationMs = 213_000)))
+        fun drive() = com.oneuibook.siren.next.selftest.SelfTest.drive
+        fun waitUntil(what: String, f: () -> Boolean) {
+            var i = 0
+            while (i++ < 40 && !f()) com.oneuibook.siren.next.ui.Frames.run(80)
+            assertTrue(what + ", " + drive()?.state(), f())
+        }
+        com.oneuibook.siren.next.ui.Frames.pace()
+        com.oneuibook.siren.next.ui.Frames.fresh()
+        val a = Robolectric.buildActivity(MainActivity::class.java).setup()
+        try {
+            val fold = com.oneuibook.siren.next.link.OldSirens(app).device("foldfold01", "Z Fold6", "FOLDABLE")
+            fold.shows(s)
+            waitUntil("the player is there") { drive() != null }
+            drive()!!.open(true)
+            waitUntil("open") { drive()!!.state().let { it.isOpen && it.settled } }
+            fold.leave()
+            waitUntil("closed by itself") { drive()!!.state().let { !it.isOpen && it.settled } }
+            assertEquals("Idol", app.store.value.track!!.title)
+            assertTrue(!app.store.value.playback.playing)
+            // (opened again by hand it stays: the word was for once)
+            drive()!!.open(true)
+            waitUntil("open again") { drive()!!.state().let { it.isOpen && it.settled } }
+        } finally {
+            app.link.remote.end(false)
+            a.pause().stop().destroy()
+        }
+    }
 }

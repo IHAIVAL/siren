@@ -279,6 +279,7 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
             ArtistHero(artist.title, spotImage, shown, follow, past, onPlay = { play(0) }, onShuffle = { play(0, true) },
                 scrolled = { if (state.firstVisibleItemIndex == 0) state.firstVisibleItemScrollOffset.toFloat() else 0f })
         }
+        places(m, a, item.copy(title = artist.title), topL, top is Loaded.Loading, centred = true)
         val releases = (rel as? Loaded.Ok)?.value
         if (wideLayout) {
             // (12-2) the newest release and the popular songs side by side under the head, Apple's own arrangement

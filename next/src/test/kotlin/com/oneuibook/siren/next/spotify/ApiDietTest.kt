@@ -3,6 +3,7 @@ package com.oneuibook.siren.next.spotify
 import android.content.Context
 import android.net.Uri
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -126,12 +127,15 @@ class ApiDietTest {
         answers += HttpResponse(429, """{"error":{"status":429,"reason":"QUOTA_EXCEEDED"}}""", mapOf("Retry-After" to "3600"))
         runCatching { api.call("GET", "/search?q=x&type=track") }
         val again = SpotifyApi(SpotifyAuth(prefs, http) { clock }, prefs, http, { clock }, { clock += it }, { day })
+        assertTrue("one kind out of quota: nothing nobody is waiting for is asked", again.backedOff())
         assertEquals(listOf("GET /albums/*" to 2), again.kindsToday().filter { it.first == "GET /albums/*" })
         assertEquals(listOf("GET /search"), again.quotaKindsToday())
         assertTrue(again.report(), again.report().contains("QUOTA_EXCEEDED today for: GET /search"))
         day = "20261207"
         assertTrue(again.kindsToday().isEmpty())
         assertTrue(again.quotaKindsToday().isEmpty())
+        clock += 3_600_000
+        assertFalse(again.backedOff())
     }
 
     @Test fun kinds() {

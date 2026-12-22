@@ -42,6 +42,11 @@ impl Entry {
         self.source == LOCAL
     }
 
+    /// A song of a music server ("net.<server>.<key>"): the same id on every device that has the server.
+    pub fn is_net(&self) -> bool {
+        self.is_local() && self.id.starts_with("net.")
+    }
+
     /// The player's id of this song; None when it has none.
     pub fn track_id(&self) -> Option<String> {
         let id = if self.id.is_empty() {
@@ -145,6 +150,16 @@ pub struct Playlist {
 }
 
 impl Playlist {
+    /// The playlist's picture, "" none.
+    pub fn cover_art(&self) -> &str {
+        let of_song = || self.tracks.iter().map(|e| &*e.art).find(|a| !a.is_empty());
+        if self.cover.is_empty() {
+            of_song().unwrap_or_default()
+        } else {
+            &self.cover
+        }
+    }
+
     pub fn json(&self) -> Value {
         let gone = Value::Object(self.gone.iter().map(|(k, v)| (k.clone(), Value::Long(*v))).collect());
         Object::new()

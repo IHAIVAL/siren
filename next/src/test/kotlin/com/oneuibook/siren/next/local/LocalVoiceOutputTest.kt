@@ -8,8 +8,6 @@ import android.media.MediaPlayer
 import android.os.Looper
 import com.oneuibook.siren.next.output.LocalRoutes
 import com.oneuibook.siren.next.state.OutputDevice
-import com.oneuibook.siren.next.ytm.YtmAudio
-import com.oneuibook.siren.next.ytm.YtmStream
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -27,7 +25,6 @@ import org.robolectric.annotation.Implements
 import org.robolectric.annotation.RealObject
 import org.robolectric.shadows.AudioDeviceInfoBuilder
 import org.robolectric.shadows.ShadowMediaPlayer
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * 3.7.4: a YouTube Music song opened after an output was picked plays there too. The platform's player drops an output it
@@ -65,17 +62,9 @@ class LocalVoiceOutputTest {
     private val buds = AudioDeviceInfoBuilder.newBuilder().setType(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP).build()
     private val voices = ArrayList<Voice>()
 
-    @Suppress("UNCHECKED_CAST")
-    private fun remember(id: String) {
-        val f = YtmStream::class.java.getDeclaredField("cache").apply { isAccessible = true }
-        (f.get(YtmStream) as ConcurrentHashMap<String, YtmAudio>)[id] =
-            YtmAudio(id, "https://r1.googlevideo.com/$id", 140, "audio/mp4; codecs=\"mp4a.40.2\"", 130, 1000L, 44.1f, 200_000L, "T", "ua", System.currentTimeMillis() + 3_600_000)
-    }
-
     /** A song of YouTube Music opened and, with [ready], prepared to play. */
     private fun open(id: String, ready: Boolean = true): Player {
-        remember(id)
-        val v = LocalVoice.openStream(c, { it.run() }) { YtmStream.resolve(id)?.let { bytes() } }
+        val v = LocalVoice.openStream(c, { it.run() }) { bytes() }
         voices += v
         val p = made.last()
         v.prepare(0, true, {}, {}, {})
@@ -111,9 +100,8 @@ class LocalVoiceOutputTest {
     }
 
     @Test fun aSongWaitingForItsAddressTakesThePickWhenItComes() {
-        remember("ddddddddddd")
         var late: Runnable? = null
-        val v = LocalVoice.openStream(c, { late = it }) { YtmStream.resolve("ddddddddddd")?.let { bytes() } }
+        val v = LocalVoice.openStream(c, { late = it }) { bytes() }
         voices += v
         val p = made.last()
         v.prepare(0, false, {}, {}, {})

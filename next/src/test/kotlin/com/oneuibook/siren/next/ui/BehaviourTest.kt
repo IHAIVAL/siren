@@ -122,8 +122,8 @@ abstract class BehaviourRig {
 
     protected var localAllowed = false
 
-    // id, title, artist, album, album id, duration, added, track, album artist (LocalLibrary.COLUMNS)
-    private fun localRows() = android.database.MatrixCursor(com.oneuibook.siren.next.local.LocalLibrary.COLUMNS).apply {
+    // id, title, artist, album, album id, duration, added, track, album artist (PhoneLibrary.COLUMNS)
+    private fun localRows() = android.database.MatrixCursor(com.oneuibook.siren.next.local.PhoneLibrary.COLUMNS).apply {
         addRow(arrayOf<Any?>(1L, "Zulu Dawn", "Device Band", "Garage Tapes", 10L, 200_000L, 500L, 2, null))
         addRow(arrayOf<Any?>(2L, "Amber Road", "Device Band", "Garage Tapes", 10L, 180_000L, 500L, 1, null))
         addRow(arrayOf<Any?>(3L, "Mellow Tide", "Device Band", "Garage Tapes", 10L, 150_000L, 500L, 3, null))
@@ -194,12 +194,16 @@ abstract class BehaviourRig {
             clock = SystemClock::elapsedRealtime)
         // (내 기기 음악: a made-up library of five songs on two albums and a voice that plays nothing; the one way to the
         // player's commands is made again for this Spotify side)
-        app.library = com.oneuibook.siren.next.local.LocalLibrary(app, { it.run() }, f.prefs, rows = { localRows() }, permitted = { localAllowed })
+        app.library = com.oneuibook.siren.next.local.PhoneLibrary(app, { it.run() }, f.prefs, rows = { localRows() }, permitted = { localAllowed })
         app.local = com.oneuibook.siren.next.local.LocalPlayback(app.store, app.library, f.prefs, open = { LocalVoiceFake() },
             focus = object : com.oneuibook.siren.next.local.Focus { override fun request() = true; override fun abandon() {} },
             clock = SystemClock::elapsedRealtime)
         app.local.onTakeOver = { app.spotify.yieldToOther() }
-        app.play = com.oneuibook.siren.next.playback.PlayRouter(app.local, app.spotify)
+        app.play = com.oneuibook.siren.next.playback.PlayRouter(app.local, app.spotify, object : com.oneuibook.siren.next.playback.PlayRouter.Host {
+            override fun playedFrom(i: Int) = app.upNext.playedFrom(i)
+        })
+        // (a queue row goes by way of the link, which plays it through the players it was made with)
+        app.link = com.oneuibook.siren.next.link.Link(app)
         f.model.local = app.library
         app.noSession = true
         app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE).edit().clear().commit()
@@ -756,15 +760,22 @@ abstract class BehaviourRig {
             tap(aa.first - 38f, aa.second)
             settle(600)
             val tags = nodes().mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }
-            check("L3", "가사에서 ☰ 누르면 대기열이 가사 자리를 대신함 (가사·버튼 안 겹침)",
+            // (user 12-23: on the tablet's full window the queue opens beside the lyrics, 1:1:1; T8 has the rest)
+            val two = motion.panes
+            if (two) {
+                check("L3", "태블릿 전체 화면: 가사에서 ☰ 누르면 대기열이 가사 옆에", motion.second == Panel.QUEUE && motion.lyrics.value >= 0.99f && TAG_PAGE in tags && textAt("Aa") != null,
+                    "second=${motion.second} lyrics=${motion.lyrics.value} tags=$tags")
+                motion.dropSecond()
+                at(1f, 1f, 1f)
+            } else check("L3", "가사에서 ☰ 누르면 대기열이 가사 자리를 대신함 (가사·버튼 안 겹침)",
                 motion.sheet.value >= 0.99f && TAG_PAGE !in tags && textAt("Aa") == null, "sheet=${motion.sheet.value} tags=$tags")
-            back()
-            settle(600)
+            if (!two) { back(); settle(600) }
             // (two columns, old `wide`: the queue took the lyrics' place for good, setPanel(2), and Back closes it to the
             // player; one column, old fullBleed: back to the page under it, the lyrics. Ally QA 12-06: Next went back to
             // the lyrics on two columns too)
             val beside = motion.onePane
-            if (beside) check("L3", "두 칸: 가사에서 연 대기열을 뒤로가기로 닫으면 재생 화면으로 (0.20.0과 같음)",
+            if (two) {}
+            else if (beside) check("L3", "두 칸: 가사에서 연 대기열을 뒤로가기로 닫으면 재생 화면으로 (0.20.0과 같음)",
                 motion.sheet.value <= 0.01f && motion.lyrics.value <= 0.01f, "sheet=${motion.sheet.value} lyrics=${motion.lyrics.value}")
             else check("L3", "뒤로가기로 대기열 닫히고 가사 다시 보임", motion.sheet.value <= 0.01f && motion.lyrics.value >= 0.99f &&
                 TAG_PAGE in nodes().mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }, "sheet=${motion.sheet.value} lyrics=${motion.lyrics.value}")
@@ -1332,7 +1343,7 @@ abstract class BehaviourRig {
      * (the second moving into the first's place); a third kind replaces the second; Back closes the second first; the
      * split keeps the first only. Next had them half and half, one at a time.
      */
-    private fun tabletPanes() {
+    protected fun tabletPanes() {
         // (pictures for the side-by-side look check against 0.20.0's u1_tablet_panes_* shots)
         fun keep(name: String) = File(File("build/outputs/ui-screens").apply { mkdirs() }, "panes_$name.png").outputStream().use { shot().compress(Bitmap.CompressFormat.PNG, 100, it) }
         fun tags() = nodes().mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }
@@ -1409,6 +1420,218 @@ abstract class BehaviourRig {
         back()
         settle(900)
         motion.info = false
+        tabletPaneButtons(::keep, ::pane2At)
+    }
+
+    /**
+     * T8–T12 (user 12-23 02:56 KST, Tab S10+ 3.10.0: "가사 펼치고재생중들어가면 삼분할이 아니라대체됨. 그후 가사 누르면
+     * 삼분할됨.근데가사쪽 버튼이 한줄 아래고 안눌림"): the lyrics' ☰ opens the queue beside them, as the queue's own capsule
+     * opens the lyrics beside it, so either order gives cover | first | second, a third each; the lyrics' buttons stand on
+     * ⋮'s row, ending short of its dots, whichever pane they are over, and every one of them answers a tap where it is
+     * drawn. The song info beside the lyrics or the queue the same.
+     */
+    private fun tabletPaneButtons(keep: (String) -> Unit, pane2At: () -> LBox?) {
+        val sizeRow = act.getString(com.oneuibook.siren.next.R.string.lyrics_size)
+        fun thirds(l: com.oneuibook.siren.next.layout.PlayerLayout) = kotlin.math.abs(l.cover.r - w / 3f) < 1f && kotlin.math.abs(l.pane2.l - (w * 2f / 3f + 16f)) < 1f
+        fun menuUp() = nodes().any { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text.startsWith(sizeRow) } == true }
+        fun row(what: String) = "$what Aa=${textAt("Aa")} Sing=${textAt("Sing")} more=${lay().more} second=${motion.second} lyrics=${motion.lyrics.value} sheet=${motion.sheet.value} info=${motion.info} pane2=${lay().pane2}"
+        // the lyrics' buttons on ⋮'s row, ending DOTS_GAP short of the dots where ⋮ is over their pane, and Aa and Sing answering
+        fun buttons(id: String, what: String, byDots: Boolean) {
+            val aa = textAt("Aa"); val sing = textAt("Sing"); val m = lay().more
+            val end = sing?.let { nodes().last { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Sing" } == true }.boundsInRoot.right / d + 14f }
+            check(id, "$what: 가사 버튼이 ⋮ 줄에", aa != null && sing != null && kotlin.math.abs(aa.second - m.cy) < 1f && kotlin.math.abs(sing.second - m.cy) < 1f &&
+                (!byDots || kotlin.math.abs(end!! - (Layout.dotsLeft(m) - Layout.DOTS_GAP)) < 1f), row("end=$end"))
+            if (aa == null || sing == null) return
+            tap(aa.first, aa.second)
+            val up = menuUp()
+            if (up) back()
+            check(id, "$what: Aa 누르면 가사 팝업", up && !menuUp() && textAt("Aa") != null, row("up=$up"))
+            val was = app.store.value.singOn
+            // (near its right end, where ⋮'s own touch area reaches)
+            tap(end!! - 3f, sing.second)
+            val turned = app.store.value.singOn != was
+            check(id, "$what: Sing 누르면 켜짐", turned && !menuUp(), row("sing $was → ${app.store.value.singOn}"))
+            if (turned) app.toggleSing()
+            settle(300)
+        }
+        fun list() { val aa = textAt("Aa"); if (aa != null) tap(aa.first - 38f, aa.second); settle(1400) }
+
+        // (a pronunciation line, so Sing is there too)
+        app.lyrics.amend(track.id) { r -> r.copy(lines = r.lines.mapIndexed { i, l -> if (i == 1) l.copy(pron = "요루니 카케루 키미노 코에가") else l }) }
+        settle(1200)
+
+        // the lyrics first, then the queue by their ☰
+        at(1f, expand = 1f, lyrics = 1f)
+        settle(900)
+        list()
+        keep("3_lyrics_then_queue")
+        check("T8", "가사 열고 ☰ 누르면 대기열이 옆에 열려 1:1:1 (가사 자리를 대신하지 않음)", motion.second == Panel.QUEUE && motion.lyrics.value >= 0.99f && motion.sheet.value <= 0.01f &&
+            thirds(lay()) && pane2At() != null && textAt("Aa") != null, row(""))
+        if (motion.second == Panel.QUEUE) {
+            buttons("T8", "가사 | 대기열", byDots = false)
+            list()
+            check("T8", "☰ 다시 누르면 대기열만 닫히고 가사는 그대로", motion.second == null && motion.lyrics.value >= 0.99f && motion.sheet.value <= 0.01f, row(""))
+        }
+
+        // the queue first, then the lyrics by its capsule
+        motion.dropSecond()
+        at(1f, expand = 1f, sheet = 1f)
+        settle(900)
+        val cap = nodes().lastOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_QUEUE_LYRICS }?.boundsInRoot
+        if (cap != null) tap(cap.center.x / d, cap.center.y / d)
+        settle(1400)
+        keep("3_queue_then_lyrics")
+        check("T9", "대기열 열고 가사 누르면 가사가 옆에 열려 1:1:1", motion.second == Panel.LYRICS && motion.sheet.value >= 0.99f && !motion.info && thirds(lay()) && pane2At() != null, row("cap=$cap"))
+        buttons("T9", "대기열 | 가사", byDots = true)
+        val head = pane2At()
+        list()
+        check("T9", "대기열 | 가사: ☰ 누르면 대기열이 닫히고 가사가 그 자리로", motion.second == null && motion.lyrics.value >= 0.99f && motion.sheet.value <= 0.01f, row(""))
+        check("T9", "가사 줄은 어느 칸에서나 같은 높이에서 시작", head != null && kotlin.math.abs(head.t - lay().lyrics.t) < 1f, "second=$head first=${lay().lyrics}")
+
+        // the song info beside the lyrics; the lyrics' ☰ then puts the queue in the song info's place, the lyrics staying
+        val pl = lay().plateau
+        drag(pl.cx, pl.t + 20f, pl.cx, pl.t + 20f - 100f, steps = 30, settleMs = 1400)
+        keep("3_lyrics_info")
+        check("T10", "가사 | 곡 정보 1:1:1", motion.second == Panel.INFO && motion.lyrics.value >= 0.99f && thirds(lay()), row(""))
+        buttons("T10", "가사 | 곡 정보", byDots = false)
+        list()
+        check("T10", "가사 | 곡 정보에서 ☰ 누르면 대기열이 곡 정보 자리에, 가사는 그대로", motion.second == Panel.QUEUE && motion.lyrics.value >= 0.99f && motion.sheet.value <= 0.01f, row(""))
+
+        // the song info first, the lyrics beside it
+        motion.dropSecond()
+        motion.info = true
+        at(1f, expand = 1f, sheet = 1f)
+        settle(900)
+        motion.toggleLyrics()
+        settle(1400)
+        keep("3_info_lyrics")
+        check("T11", "곡 정보 | 가사 1:1:1", motion.second == Panel.LYRICS && motion.sheet.value >= 0.99f && motion.info && thirds(lay()), row(""))
+        buttons("T11", "곡 정보 | 가사", byDots = true)
+
+        // the song info first, the queue beside it by the strip
+        motion.dropSecond()
+        at(1f, expand = 1f, sheet = 1f)
+        settle(900)
+        val st = lay().strip
+        tap(st.l + 70f, st.cy)
+        settle(1400)
+        check("T12", "곡 정보 | 대기열 1:1:1", motion.second == Panel.QUEUE && motion.sheet.value >= 0.99f && motion.info && thirds(lay()), row(""))
+
+        // T13 (user 12-23 "이거 이전곡 다음곡 빼고 플러스 라님? 제목 너무 큼"): the 1:1:1's card has ⏯ and ＋ alone, so a swipe
+        // on the cover changes the song there, the cover sliding inside its own column; one pane: ⏮ ⏯ ⏭ as before
+        fun has(id: Int) = nodes().any { n -> n.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(act.getString(id)) == true }
+        val prev = com.oneuibook.siren.next.R.string.a11y_previous; val next = com.oneuibook.siren.next.R.string.a11y_next
+        check("T13", "삼분할: ⏮ ⏭ 없이 ⏯와 ＋만", !has(prev) && !has(next) && has(com.oneuibook.siren.next.R.string.a11y_pause) && has(com.oneuibook.siren.next.R.string.a11y_add), row(""))
+        run {
+            val kept = app.store.value
+            val c = lay().cover
+            val cy = c.t + c.h * 0.4f
+            // (the second pane's ground, which the cover must not slide over)
+            val px = ((lay().pane2.cx) * d).toInt(); val py = (h * 0.7f * d).toInt()
+            app.store.update { it.copy(upNext = listOf(Track(TrackId("spotify:t2"), "밤양갱", "비비"))) }
+            settle(300)
+            f.sent.clear()
+            val was = shot().getPixel(px, py)
+            val held = press(c.cx + c.w * 0.3f, cy, c.cx - c.w * 0.25f, cy, steps = 8)
+            val mid = shot()
+            mid.compress(Bitmap.CompressFormat.PNG, 100, File("build/outputs/ui-screens/panes_3_swipe.png").outputStream())
+            check("T13", "삼분할: 커버를 미는 동안 옆 칸은 그대로", mid.getPixel(px, py) == was, "was=$was now=${mid.getPixel(px, py)}")
+            act.window.decorView.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, held, c.cx - c.w * 0.25f, cy))
+            settle(400)
+            check("T13", "삼분할: 커버를 왼쪽으로 밀면 다음 곡", f.sent.any { it.startsWith("POST /me/player/next") }, f.sent.joinToString().take(160))
+            // (the song asked for comes, as Spotify's answer brings it: until then the cover's place is held for it)
+            app.store.update { it.copy(track = it.upNext.first(), upNext = emptyList()) }
+            settle(1500)
+            f.sent.clear()
+            drag(c.cx - c.w * 0.3f, cy, c.cx + c.w * 0.3f, cy, steps = 8, settleMs = 400)
+            check("T13", "삼분할: 오른쪽으로 밀면 이전 곡 (3초 지났으면 처음으로)", f.sent.any { it.startsWith("POST /me/player/previous") || it.startsWith("PUT /me/player/seek?position_ms=0") } && f.sent.none { it.startsWith("POST /me/player/next") }, f.sent.joinToString().take(160))
+            check("T13", "밀어도 삼분할 그대로", motion.second == Panel.QUEUE && motion.info && thirds(lay()), row(""))
+            settle(3600)
+            app.store.update { kept }
+            settle(600)
+        }
+        back()
+        settle(900)
+        check("T13", "한 패널이면 ⏮ ⏯ ⏭ 그대로", motion.second == null && has(prev) && has(next), row(""))
+        motion.dropSecond()
+        at(1f, expand = 1f)
+        motion.info = false
+        app.lyrics.amend(track.id) { r -> r.copy(lines = r.lines.map { it.copy(pron = null) }) }
+        settle(1200)
+    }
+
+    /**
+     * S15, S16: the tablet's split and its two lines, pages 2/3 and 1/3. S15 (user 12-23 "1대2아닌데", the pages at 26 %):
+     * whatever moved the player, beside the pages it rests on a line; a handle let go a little way into the full window
+     * left the largest share, and that was remembered. S16 (the same day "한단계씯이 아니라 한번에 전체로 가네", "ㅇㅇㅇ" to
+     * 1/3 → 2/3 → the whole window): with the setting on each opening goes one step, each closing takes it back.
+     */
+    protected fun tabletLines() {
+        val prefs = app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE)
+        val (one, two) = SplitShare.snaps(kind(), w)
+        val key = "split_share_${w.toInt()}"
+        // (the pane as it is drawn, not worked out again here)
+        fun pane() = (com.oneuibook.siren.next.selftest.SelfTest.drive as PlayerDrive).pane()!!
+        fun on(x: Float) = kotlin.math.abs(pane().w - (w - SplitShare.BAND) * x) < 0.5f && kotlin.math.abs(share() - x) < 1e-3f && motion.expand.value == 0f
+        fun say() = "pane=${pane()} share=${share()} saved=${prefs.getFloat(key, -1f)} expand=${motion.expand.value} lyrics=${motion.lyrics.value} sheet=${motion.sheet.value} info=${motion.info} second=${motion.second}"
+        fun handle(to: Float, steps: Int = 40) { val g = lay().handle!!; drag(g.cx, g.cy, to, g.cy, steps = steps, settleMs = 1500) }
+        at(1f)
+        settle(900)
+        handle(w / 3f)
+        check("S15", "핸들을 끌면 플레이어 2/3 (페이지 1/3)", on(two), say())
+        handle(SplitShare.SIDE_MIN - 60f)
+        check("S15", "전체화면 쪽으로 조금만 더 끌다 놓아도 정확히 1:2", on(two), say())
+        handle(2f, steps = 24)
+        val full = motion.expand.value
+        back()
+        settle(1200)
+        check("S15", "전체화면에서 뒤로: 정확히 1:2", full == 1f && on(two), "full=$full " + say())
+        handle(2f, steps = 24)
+        handle(SplitShare.SIDE_MIN - 40f)
+        check("S15", "전체화면에서 핸들로: 정확히 1:2", on(two), say())
+        for ((bad, want) in listOf(SplitShare.max(w) to two, 0.45f to one)) {
+            resize(h, w)
+            prefs.edit().putFloat(key, bad).commit()
+            resize(h, w)
+            settle(900)
+            check("S15", "어긋나게 저장된 비율($bad)은 불러올 때 바로잡음", on(want), say())
+        }
+
+        fun set(on: Boolean) = com.oneuibook.siren.next.settings.Looks.set(prefs, com.oneuibook.siren.next.settings.Looks.PANEL_EXPAND, on)
+        set(true)
+        try {
+            settle(600)
+            check("S16", "처음: 플레이어 1/3", on(one), say())
+            val pv = lay().preview
+            tap(pv.cx, pv.cy)
+            settle(1500)
+            check("S16", "가사를 열면 2/3까지만", on(two) && motion.lyrics.value == 1f, say())
+            val aa = textAt("Aa")
+            if (aa != null) tap(aa.first - 38f, aa.second)
+            settle(2400)
+            check("S16", "거기서 대기열을 열면 전체화면, 가사 옆에", motion.expand.value == 1f && motion.lyrics.value == 1f && motion.second == Panel.QUEUE && motion.pane2.value == 1f, say())
+            back()
+            settle(2000)
+            check("S16", "뒤로: 대기열이 닫히고 2/3로, 가사는 그대로", on(two) && motion.second == null && motion.lyrics.value == 1f, say())
+            back()
+            settle(1800)
+            check("S16", "뒤로: 가사가 닫히고 1/3로", on(one) && motion.lyrics.value == 0f && motion.open.value == 1f, say())
+            val pl = lay().plateau
+            drag(pl.cx, pl.t + 20f, pl.cx, h * 0.25f, steps = 24, settleMs = 1800)
+            check("S16", "곡 정보를 손으로 올려도 2/3까지만", on(two) && motion.sheet.value == 1f && motion.info, say())
+            back()
+            settle(1800)
+            check("S16", "곡 정보를 닫으면 1/3로", on(one) && motion.sheet.value == 0f, say())
+            handle(w / 3f)
+            motion.toggleSheet()
+            settle(1500)
+            check("S16", "2/3에 놓고 대기열을 열면 전체화면", motion.expand.value == 1f && motion.sheet.value == 1f && !motion.info, say())
+            back()
+            settle(1800)
+            check("S16", "닫으면 놓아 둔 2/3로", on(two) && motion.sheet.value == 0f, say())
+        } finally { set(false) }
+        handle(w * 2f / 3f)
+        settle(600)
     }
 
     /** A split window: the player beside the pages, the handle to the full window and back, past the end it closes. */
@@ -1584,6 +1807,7 @@ abstract class BehaviourRig {
                 motion.toggleLyrics()
                 settle(1500)
                 check("S7b", "가사 닫으면 플레이어 1/3로 돌아감", kotlin.math.abs(share() - snaps[0]) < 1e-3f, "share ${share()}")
+                tabletLines()
             } else {
                 val h0 = lay().handle!!
                 drag(h0.cx, h0.cy, h0.cx + 160f, h0.cy)
@@ -3033,7 +3257,8 @@ class BehaviourTest : BehaviourRig() {
         boot(411f, 891f)
         // (BEH_SPLIT: the 폴드 울트라's inner screen on its side only, a split, for a quick look at the split's checks)
         if (System.getenv("BEH_SPLIT") != null) { device("fold_ultra", 823f, 707f); windows(823f to 707f); done(); return }
-        // (BEH_TABLET: the tablet only, its split's handle and panes)
+        // (BEH_TABLET: the tablet only, its split's handle and panes; "panes": the panes on its side alone, for a quick look)
+        if (System.getenv("BEH_TABLET") == "panes") { device("tablet", 1400f, 876f); resize(1400f, 876f); tabletPanes(); tabletLines(); done(); return }
         if (System.getenv("BEH_TABLET") != null) { device("tablet", 1400f, 876f); windows(876f to 1400f, 1400f to 876f); done(); return }
         // (BEH_CE: the phone's cover-photo checks only)
         if (System.getenv("BEH_CE") != null) { device("phone", 891f, 411f); resize(411f, 891f); coverEditChecks(); done(); return }

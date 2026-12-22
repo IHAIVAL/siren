@@ -1,5 +1,7 @@
 package com.oneuibook.siren.next.browse
 
+import com.oneuibook.siren.next.core.CoreNet
+import com.oneuibook.siren.next.core.wire
 import android.content.SharedPreferences
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -49,10 +51,6 @@ import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.state.Source
-import org.json.JSONArray
-import java.net.HttpURLConnection
-import java.net.URL
-import java.net.URLEncoder
 import java.util.Locale
 
 /**
@@ -78,7 +76,8 @@ class SearchState(private val prefs: SharedPreferences) {
     var picked by mutableStateOf(SearchScope.of(prefs.getString(SearchScope.PREF, null)))
         private set
 
-    /** Where searches look while [browse] is the browse source. */
+    /** Where searches look while [mode] is what the pages show. */
+    fun scope(mode: BrowseMode): SearchScope = mode.source?.let(::scope) ?: picked ?: SearchScope.ALL
     fun scope(browse: Source): SearchScope = SearchScope.effective(picked, browse)
 
     /** A source chip tapped: searches look there from now on (what was searched is searched there at once). */
@@ -101,6 +100,9 @@ class SearchState(private val prefs: SharedPreferences) {
         kind != null -> { kind = null; true }
         else -> false
     }
+
+    /** The search sent last, told from an earlier one of the same term. */
+    internal val searched: String get() = "$run:$committed"
 
     /** A term is in the field that was not sent. */
     val typing: Boolean get() = text.trim().let { it.isNotEmpty() && it != committed }
@@ -140,22 +142,9 @@ class SearchState(private val prefs: SharedPreferences) {
         /** What a genre tile searches (old ExplorePage.QUERIES). */
         val QUERIES = listOf("top hits", "k-pop", "pop", "hip hop", "r&b", "j-pop", "rock", "indie", "jazz", "classical", "ballad", "electronic")
 
-        /** Suggested terms from the search engine's suggest feed (old SearchSuggest): up to 8 distinct. */
-        fun suggest(q: String, get: (String) -> String? = ::httpGet): List<String> = runCatching {
-            val hl = Locale.getDefault().language.ifEmpty { "ko" }
-            val body = get("https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&hl=" +
-                URLEncoder.encode(hl, "UTF-8") + "&q=" + URLEncoder.encode(q, "UTF-8")) ?: return emptyList()
-            val a = JSONArray(body).optJSONArray(1) ?: return emptyList()
-            (0 until a.length()).map { a.optString(it).trim() }.filter { it.isNotEmpty() }.distinct().take(8)
-        }.getOrDefault(emptyList())
-
-        private fun httpGet(url: String): String? {
-            val h = URL(url).openConnection() as HttpURLConnection
-            h.instanceFollowRedirects = false
-            h.connectTimeout = 3500
-            h.readTimeout = 4500
-            return try { if (h.responseCode == 200) h.inputStream.use { it.readBytes().toString(Charsets.UTF_8) } else null } finally { h.disconnect() }
-        }
+        /** Suggested terms from the search engine's suggest feed (old SearchSuggest): up to 8 distinct. [get]: a test's answer. */
+        fun suggest(q: String, get: ((String) -> String?)? = null): List<String> =
+            CoreNet.pictures(get?.let { g -> { url -> g(url)?.toByteArray() } }).suggest(q.wire(), Locale.getDefault().language.ifEmpty { "ko" }.wire())
     }
 }
 
@@ -169,22 +158,22 @@ class SearchState(private val prefs: SharedPreferences) {
 fun SearchPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
     val s = m.search
     val liked = m.checks.collectAsState()
-    val scope = s.scope(m.source)
+    val scope = s.scope(m.mode)
     val got = s.answers
     remember(scope) { got.scoped(scope) }
     val device = m.local?.state?.collectAsState()
-    val sections: () -> List<Source> = { SearchPlan.sections(scope, SearchAvail(local = device?.value?.permitted == true, spotify = m.loggedIn())) }
+    val ytmIn = com.oneuibook.siren.next.ytm.YtmAuth.account.collectAsState().value != null
+    val sections: () -> List<Source> = { SearchPlan.sections(scope, SearchAvail(local = device?.value?.permitted == true, spotify = m.loggedIn(), ytm = ytmIn)) }
     SearchLoads(m, s, scope, sections)
     val win = rememberWin()
     val pageW = LocalPageW.current.takeIf { it > 0f } ?: win.w
     val cols = SearchParts.cols(pageW)
     val picking = LocalSongPick.current != null
-    val ytmIn = com.oneuibook.siren.next.ytm.YtmAuth.account.collectAsState().value != null
     // (read by the list and not by the page's frame: a letter typed composes neither the frame nor the bar, R10)
     val ui by remember(s, scope, cols, picking, ytmIn) {
         computedStateOf {
             val q = s.text.trim()
-            val ask = SearchAsk(q, sent = q.isNotEmpty() && !s.typing, scope, sections(), s.kind, picking, cols)
+            val ask = SearchAsk(q, sent = q.isNotEmpty() && !s.typing, scope, SearchPlan.order(sections(), got.ytmFirst == s.searched), s.kind, picking, cols)
             SearchUi.of(ask, got.terms, ytmIn, got.kindList) { got.of(it).value }
         }
     }

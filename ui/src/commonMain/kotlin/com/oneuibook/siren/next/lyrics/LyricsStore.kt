@@ -1,16 +1,22 @@
 package com.oneuibook.siren.next.lyrics
 
+import com.oneuibook.siren.next.core.ffi.lyricsForget
+import com.oneuibook.siren.next.core.ffi.lyricsJson
+import com.oneuibook.siren.next.core.ffi.lyricsKeep
+import com.oneuibook.siren.next.core.ffi.lyricsKept
+import com.oneuibook.siren.next.core.ffi.lyricsOfJson
+import com.oneuibook.siren.next.core.wire
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
-import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.ExecutorService
+import com.oneuibook.siren.next.core.ffi.Kept as CoreKept
 
 /** A track's lyrics as the screens see them: still looking, none found, or found. */
 sealed interface LyricsFor {
@@ -129,9 +135,7 @@ class LyricsStore(
         synchronized(asked) { asked.clear() }
         known.value = emptyMap()
         io.execute {
-            dir.listFiles()?.forEach { f ->
-                if (clearDisk || runCatching { JSONObject(f.readText()).optJSONObject("lyrics") == null }.getOrDefault(true)) f.delete()
-            }
+            lyricsForget(dir.path.wire(), clearDisk)
         }
         follow(s)
     }
@@ -271,39 +275,20 @@ class LyricsStore(
     }
 
     /**
-     * What is kept on disk: [noIsrc] lyrics found while the song's ISRC was unknown (L4); [partial] what a lookup cut
-     * short had found (Q3): shown, and the song looked up again.
+     * What is kept on disk (core/siren-lyrics, kept.rs, says for how long): [noIsrc] lyrics found while the song's ISRC was
+     * unknown (L4); [partial] what a lookup cut short had found (Q3): shown, and the song looked up again.
      */
     private class Kept(val v: LyricsFor, val noIsrc: Boolean, val partial: Boolean = false)
 
-    private fun read(id: TrackId): Kept? = runCatching {
-        val f = file(id)
-        if (!f.isFile) return null
-        val o = JSONObject(f.readText())
-        val age = now() - o.optLong("at")
-        val l = o.optJSONObject("lyrics")
-        if (l == null) { if (age > NONE_KEEP_MS) null else Kept(LyricsFor.None, false) }
-        else if (age > FOUND_KEEP_MS) null
-        // (lyrics laid on a page's lines under an older rule are laid again once: 0.0.15 frame report 4, lines left out;
-        // 2.0.0 b68 M4: every filled one, Namuwiki's too, whose source names the filling one before the synced one)
-        else if ((l.has("page") || l.optString("source").contains(" · ")) && o.optInt("r") < RULES) null
-        // (Bugs removed, user 12-20 "웹 출처에 벅스 지우라니까": its kept lyrics and translations are looked up again)
-        else if (fromBugs(l.optString("source"))) null
-        else Kept(LyricsFor.Found(LyricsJson.from(l)), o.optBoolean("ni", false), o.optBoolean("part", false))
-    }.getOrNull()
+    private fun read(id: TrackId): Kept? = lyricsKept(file(id).path.wire(), now())?.let { k ->
+        Kept(k.lyrics?.let { LyricsFor.Found(it.app()) } ?: LyricsFor.None, k.noIsrc, k.partial)
+    }
 
     private fun write(id: TrackId, v: LyricsFor, partial: Boolean = false) {
         if (v is LyricsFor.Looking) return
-        runCatching {
-            dir.mkdirs()
-            val o = JSONObject().put("at", now()).put("r", RULES)
-            if (partial) o.put("part", true)
-            if (v is LyricsFor.Found) {
-                o.put("lyrics", LyricsJson.to(v.lyrics))
-                if (!v.lyrics.source.contains(AppleTtml.NAME) && !runCatching { isrcKnown(id.value) }.getOrDefault(true)) o.put("ni", true)
-            }
-            file(id).writeText(o.toString())
-        }
+        val l = (v as? LyricsFor.Found)?.lyrics
+        val noIsrc = l != null && !l.source.contains(AppleTtml.NAME) && !runCatching { isrcKnown(id.value) }.getOrDefault(true)
+        lyricsKeep(file(id).path.wire(), CoreKept(l?.wire(), noIsrc, partial), now())
     }
 
     /** The last [KEEP] lookups' times (Q6, "가사 매칭속도도 좀"): the self-test's "lyrics:" line. */
@@ -328,47 +313,14 @@ class LyricsStore(
     }
 
     companion object {
-        const val FOUND_KEEP_MS = 30L * 24 * 3600 * 1000
-        const val NONE_KEEP_MS = 24L * 3600 * 1000
         /** How many songs ahead are looked up (Q5, my default). */
         const val AHEAD = 2
-        /**
-         * The rule a page's lines were laid on synced lyrics with; kept lyrics from a page under an older one are looked
-         * up again. 1: 0.0.17, the lines a page has between found ones are kept (Pairs.Keep.BETWEEN). 2: 2.0.0 b68 M1/M2,
-         * word-synced lyrics keep their lines (Pairs.lay), page lines timed inside their line's span. 3: the 2.5.0 round,
-         * a page line over several synced lines (TR1) and the page's two Korean lines the right way round (TR2).
-         */
-        const val RULES = 3
-
-        /** Lyrics Bugs gave or filled ("Bugs", "Bugs · LRCLIB"), from before it was removed. */
-        fun fromBugs(source: String) = source == "Bugs" || source.startsWith("Bugs ·")
     }
 }
 
-/** Lyrics to and from the disk cache. */
+/** Lyrics as the disk cache and the user's other devices have them (core/siren-lyrics, kept.rs). */
 object LyricsJson {
-    fun to(l: Lyrics): JSONObject = JSONObject()
-        .put("synced", l.synced).put("source", l.source).put("dur", l.srcDurationMs)
-        .apply { l.page?.let { put("page", it) }; if (l.loose) put("lz", true); if (l.srcBpm > 0f) put("sb", l.srcBpm.toDouble()); l.transBy?.let { put("tb", it) } }
-        .put("lines", JSONArray().apply {
-            l.lines.forEach { x ->
-                put(JSONObject().put("s", x.startMs).put("e", x.endMs).put("t", x.text).put("x", x.explicitEnd)
-                    .apply {
-                        x.trans?.let { put("tr", it) }
-                        x.pron?.let { put("pr", it) }
-                        x.words?.let { w -> put("w", JSONArray().apply { w.forEach { put(JSONArray().put(it.startMs).put(it.durMs).put(it.text)) } }) }
-                    })
-            }
-        })
-
-    fun from(o: JSONObject): Lyrics {
-        val a = o.getJSONArray("lines")
-        val lines = (0 until a.length()).map { i ->
-            val x = a.getJSONObject(i)
-            val w = x.optJSONArray("w")?.let { wa -> (0 until wa.length()).map { j -> val e = wa.getJSONArray(j); Word(e.getLong(0), e.getLong(1), e.getString(2)) } }
-            Line(x.getLong("s"), x.getLong("e"), x.getString("t"), w, x.optString("tr").ifEmpty { null }, x.optString("pr").ifEmpty { null }, x.getBoolean("x"))
-        }
-        return Lyrics(lines, o.getBoolean("synced"), o.optString("source"), o.optLong("dur"), o.optString("page").ifEmpty { null },
-            o.optBoolean("lz", false), o.optDouble("sb", 0.0).toFloat(), o.optString("tb").ifEmpty { null })
-    }
+    fun to(l: Lyrics): JSONObject = JSONObject(lyricsJson(l.wire()))
+    /** Throws for what is no lyrics. */
+    fun from(o: JSONObject): Lyrics = requireNotNull(lyricsOfJson(o.toString().wire())) { "not lyrics" }.app()
 }

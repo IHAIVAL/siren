@@ -1,0 +1,12 @@
+{
+"format": 1,
+"area": "lyrics",
+"topic": "genius-page",
+"kotlin": "Genius.pageLines",
+"cases": [
+{"name": "two containers, the header left out", "in": {"html": "<div id=\"x\"><div class=\"a\" data-lyrics-container=\"true\"><div data-exclude-from-selection=\"true\">12 Contributors<div>Translations</div></div>[Verse 1]<br/>I walk the night alone<br/>Just one more wish<br/>Hear my voice again<br><a href=\"/1\"><span>We&#x27;re <i>burning</i></span></a></div><p>ad</p><div data-lyrics-container=\"true\">[Chorus]<br/><div><b>nested</b></div><br/>You might also like<br/>12Embed</div></div>"},
+ "out": ["[Verse 1]", "I walk the night alone", "Just one more wish", "Hear my voice again", "We're burning", "[Chorus]", "nested"]},
+{"name": "cut off", "in": {"html": "<div data-lyrics-container=\"true\">a<br>b"}, "out": []},
+{"name": "none", "in": {"html": "<p>x</p>"}, "out": []}
+]
+}

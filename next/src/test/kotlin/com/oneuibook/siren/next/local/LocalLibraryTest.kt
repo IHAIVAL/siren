@@ -19,7 +19,7 @@ class LocalLibraryTest {
     private val app = RuntimeEnvironment.getApplication() as Context
     private val prefs = app.getSharedPreferences("local_lib_test", Context.MODE_PRIVATE)
 
-    private fun rows(vararg r: Array<Any?>) = MatrixCursor(LocalLibrary.COLUMNS).apply { r.forEach { addRow(it) } }
+    private fun rows(vararg r: Array<Any?>) = MatrixCursor(PhoneLibrary.COLUMNS).apply { r.forEach { addRow(it) } }
 
     // id, title, artist, album, album id, duration, added, track (disc × 1000 + track), album artist
     private fun library() = rows(
@@ -39,18 +39,18 @@ class LocalLibraryTest {
     }
 
     @Test fun discsOfAnAlbumShareOneKeyWhenMerging() {
-        val merged = LocalLibrary.read(library(), "Unknown", merge = true)
+        val merged = PhoneLibrary.read(library(), "Unknown", merge = true)
         assertEquals(merged[0].albumKey, merged[2].albumKey)
         assertTrue(merged[0].albumKey.startsWith("lalbumx:"))
         assertEquals("Best", merged[0].albumGroup)
         assertEquals(1, merged[0].disc); assertEquals(2, merged[2].disc)
         assertEquals("lalbum:12", merged[3].albumKey)
-        val apart = LocalLibrary.read(library(), "Unknown", merge = false)
+        val apart = PhoneLibrary.read(library(), "Unknown", merge = false)
         assertEquals("lalbum:10", apart[0].albumKey); assertEquals("lalbum:11", apart[2].albumKey)
     }
 
     @Test fun rowsBecomeSongs() {
-        val l = LocalLibrary.read(library(), "Unknown", merge = true)
+        val l = PhoneLibrary.read(library(), "Unknown", merge = true)
         assertEquals("local:1", l[0].trackId.value)
         assertEquals(2, l[0].trackNo)
         assertEquals("Unknown", l[3].artist)   // MediaStore's "<unknown>"
@@ -59,22 +59,22 @@ class LocalLibraryTest {
     }
 
     @Test fun trackNumberCarriesTheDisc() {
-        val l = LocalLibrary.read(rows(arrayOf(9L, "T", "A", "Al", 5L, 1L, 1L, 2007, null)), "?", merge = true)
+        val l = PhoneLibrary.read(rows(arrayOf(9L, "T", "A", "Al", 5L, 1L, 1L, 2007, null)), "?", merge = true)
         assertEquals(2, l[0].disc); assertEquals(7, l[0].trackNo)
     }
 
     @Test fun oneArtKeyPerAlbumFromItsFirstSong() {
-        val l = LocalLibrary.withArt(LocalLibrary.read(library(), "?", merge = true))
+        val l = PhoneLibrary.withArt(PhoneLibrary.read(library(), "?", merge = true))
         // (the album's representative: disc 1, track 1 = song 2, whose MediaStore album is 10)
         assertTrue(l[0].art.startsWith("content://media/external/audio/albums/10#song="))
         assertTrue(l[0].art.endsWith("/2"))
         assertEquals(l[0].art, l[2].art)
-        val own = LocalLibrary.withArt(l) { if (it == l[3].albumKey) "file:///covers/12.jpg?v=1" else null }
+        val own = PhoneLibrary.withArt(l) { if (it == l[3].albumKey) "file:///covers/12.jpg?v=1" else null }
         assertEquals("file:///covers/12.jpg?v=1", own[3].art)
     }
 
     @Test fun albumInTrackOrderAndTheOtherSorts() {
-        val l = LocalLibrary.read(library(), "?", merge = true)
+        val l = PhoneLibrary.read(library(), "?", merge = true)
         val album = l.filter { it.albumKey == l[0].albumKey }
         assertEquals(listOf("Alpha", "Bravo", "Charlie"), LocalLibrary.sorted(album, "track").map { it.title })
         assertEquals(listOf("Alpha", "Bravo", "Charlie", "Solo"), LocalLibrary.sorted(l, "title").map { it.title })
@@ -83,7 +83,7 @@ class LocalLibraryTest {
     }
 
     @Test fun searchLooksInTitleArtistAndAlbum() {
-        val l = LocalLibrary.read(library(), "?", merge = true)
+        val l = PhoneLibrary.read(library(), "?", merge = true)
         assertEquals(listOf("Alpha"), LocalLibrary.search(l, "alp").map { it.title })
         assertEquals(3, LocalLibrary.search(l, "ZED").size)
         assertEquals(listOf("Solo"), LocalLibrary.search(l, "other").map { it.title })
@@ -91,7 +91,7 @@ class LocalLibraryTest {
     }
 
     @Test fun groupsAsItems() {
-        val l = LocalLibrary.withArt(LocalLibrary.read(library(), "?", merge = true))
+        val l = PhoneLibrary.withArt(PhoneLibrary.read(library(), "?", merge = true))
         val albums = LocalLibrary.group(l, true)
         assertEquals(2, albums.size)
         val best = LocalLibrary.groupItem(albums.keys.first(), albums.values.first(), album = true)
@@ -105,7 +105,7 @@ class LocalLibraryTest {
 
     @Test fun nothingIsReadWithoutThePermission() {
         var asked = 0
-        val lib = LocalLibrary(app, Executor { it.run() }, prefs, rows = { asked++; library() }, permitted = { false })
+        val lib = PhoneLibrary(app, Executor { it.run() }, prefs, rows = { asked++; library() }, permitted = { false })
         lib.load()
         assertEquals(0, asked)
         assertFalse(lib.state.value.permitted); assertFalse(lib.state.value.loaded)
@@ -113,7 +113,7 @@ class LocalLibraryTest {
 
     @Test fun loadsOnceAndReloadsWhenAsked() {
         var asked = 0
-        val lib = LocalLibrary(app, Executor { it.run() }, prefs, rows = { asked++; library() }, permitted = { true })
+        val lib = PhoneLibrary(app, Executor { it.run() }, prefs, rows = { asked++; library() }, permitted = { true })
         var done = 0
         lib.load { done++ }
         assertTrue(lib.state.value.loaded); assertEquals(4, lib.songs.size); assertEquals(1, done)
@@ -127,7 +127,7 @@ class LocalLibraryTest {
     /** Search speed plan R10: a search waits on its own thread, and only for a caller that still wants it. */
     @Test fun onlyTheLatestTermIsLookedFor() {
         val queue = ArrayDeque<Runnable>()
-        val lib = LocalLibrary(app, Executor { it.run() }, prefs, rows = { library() }, permitted = { true }, finder = { queue += it })
+        val lib = PhoneLibrary(app, Executor { it.run() }, prefs, rows = { library() }, permitted = { true }, finder = { queue += it })
         lib.load()
         val l = lib.songs
         val here = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined)
@@ -144,5 +144,23 @@ class LocalLibraryTest {
         assertEquals(LocalLibrary.search(l, typed).map(LocalLibrary::item), lib.found(l, typed))
         ask(typed)
         assertTrue("found before: at once, not looked for again", queue.isEmpty() && got.size == 2)
+    }
+
+    /** Plan Q7: a song that is on the phone and on a music server is one row in the lists of every song; its album there stays whole. */
+    @Test fun aSongOnBothIsShownOnce() {
+        fun song(title: String, ms: Long, net: String? = null, artist: String = "A") = LocalSong(if (net == null) title.hashCode().toLong() else 0, title, title, artist, "LP", 1, ms, 5, 0, 1, if (net == null) "lalbum:1" else "lalbumn:s:1", net = net)
+        val phone = listOf(song("One", 200_000), song("Short", 60_000), song("NoLength", 0))
+        val l = LocalLibrary.both(phone, listOf(song("one ", 201_500, "s.1"), song("Short", 90_000, "s.2"), song("NoLength", 0, "s.3"), song("One", 200_000, "s.4", artist = "B")))
+        assertEquals(listOf("s.1"), l.filter { it.twin }.map { it.net })
+        assertEquals(6, LocalLibrary.shown(l).size)
+        assertEquals(3, LocalLibrary.shown(l, LocalLibrary.SHOW_PHONE).size)
+        assertEquals(4, LocalLibrary.shown(l, LocalLibrary.SHOW_NET).size)
+        assertEquals(2, LocalLibrary.search(l, "one").size)
+        assertEquals(4, com.oneuibook.siren.next.browse.LocalPages.groups(l, true).single { it.uri == "lalbumn:s:1" }.count)
+        // (the phone's file is deleted: the server's one shows)
+        assertTrue(LocalLibrary.both(emptyList(), l.filter { it.net != null }.map { it.copy(twin = false) }).none { it.twin })
+        val only = LocalLibrary.both(phone, listOf(song("One", 200_000, "s.1")))
+        assertTrue(com.oneuibook.siren.next.browse.LocalPages.groups(only, true).none { it.uri == "lalbumn:s:1" })
+        assertEquals(1, com.oneuibook.siren.next.browse.LocalPages.groups(only, true, LocalLibrary.SHOW_NET).size)
     }
 }

@@ -37,6 +37,8 @@ class ArtistKeep(
         val shape: Int = SHAPE_UNKNOWN,
         /** The moving photo's width over its height. [pageRead]: how the page was read ([PAGE_READ]; older: read again). */
         val motionAspect: Float = 1f, val pageRead: Int = 0,
+        /** The artist's id on each source it was found on, this one's own among them (UNIFIED_MODE_PLAN U6). Empty: none was looked for. */
+        val on: Map<String, String> = emptyMap(),
     ) {
         /** The photo goes across the page (every record but a round one, Spotify's photo included). */
         val wide get() = shape != SHAPE_ROUND
@@ -46,6 +48,7 @@ class ArtistKeep(
             .put("bg", bg).put("k", key).put("t1", text1).put("hw", heroW).put("hh", heroH).put("lw", logoW).put("lh", logoH)
             .put("th", thumb).put("mv", motion).put("hu", heroUrl).put("lu", logoUrl).put("su", spotUrl).put("sb", spotBg).put("sk", spotKey).put("st", spotThumb)
             .put("ma", motionAspect.toDouble()).put("pr", pageRead)
+            .apply { if (on.isNotEmpty()) put("on", JSONObject().also { o -> on.forEach { (s, id) -> o.put(s, id) } }) }
 
         companion object {
             fun of(o: JSONObject) = Rec(
@@ -55,6 +58,7 @@ class ArtistKeep(
                 o.optString("th"), o.optString("mv"), o.optString("hu"), o.optString("lu"), o.optString("su"), o.optInt("sb"), o.optInt("sk"), o.optString("st"),
                 o.optInt("sh", SHAPE_UNKNOWN),
                 o.optDouble("ma", 1.0).toFloat(), o.optInt("pr", 0),
+                o.optJSONObject("on")?.let { l -> l.keys().asSequence().associateWith { l.optString(it) } }.orEmpty(),
             )
         }
     }
@@ -157,6 +161,8 @@ class ArtistKeep(
         load()
         val m = r.id in order
         val d = dirOf(r.id, m)
+        // (found on another source while this was being read)
+        @Suppress("NAME_SHADOWING") val r = (mine[r.id] ?: seen[r.id])?.on?.let { r.copy(on = it + r.on) } ?: r
         for ((name, b) in listOf(HERO to hero, LOGO to logo, SPOT to spot)) {
             if (b == null) continue
             val f = File(d, name)
@@ -165,6 +171,19 @@ class ArtistKeep(
         }
         if (m) { mine[r.id] = r; trimMine(); saveMine() }
         else { seen.remove(r.id); seen[r.id] = r; trimSeen(); saveSeen() }
+    }
+
+    /** The artist [id] by its id on every source known to have it; empty: on no other. */
+    @Synchronized fun places(id: String): Map<String, String> {
+        load()
+        return get(id)?.on?.ifEmpty { null } ?: (mine.values.asSequence() + seen.values).map { it.on }.firstOrNull { id in it.values }.orEmpty()
+    }
+
+    /** [ids], by source, are one artist, [names] its name on each: kept with each of the services' records. */
+    @Synchronized fun join(ids: Map<String, String>, names: Map<String, String>) {
+        val all = ids.values.fold(emptyMap<String, String>()) { a, id -> a + places(id) } + ids
+        // (a device's artist is no record here: its key is its name)
+        for ((s, id) in all) if (s != com.oneuibook.siren.next.state.Source.LOCAL.prefix) put((get(id) ?: Rec(id, names[s].orEmpty(), seen = now())).copy(on = all))
     }
 
     /** The artist's page was opened (the last [SEEN_MAX] opened are kept). */

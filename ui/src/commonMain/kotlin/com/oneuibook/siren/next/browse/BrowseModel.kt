@@ -33,8 +33,9 @@ interface BrowseActions {
     /** [playYtm] from a page: [placeUri] / [placeTitle] the album, playlist or artist it plays from ("ytm:" + browse id). */
     fun playYtm(songs: List<com.oneuibook.siren.next.ytm.YtmItem>, index: Int, placeUri: String?, placeTitle: String?) {}
     /** The permission to read the device's music files (the system asks). */
-    /** A YouTube Music song's menu (b106): right after the playing song, false when the phone's player isn't playing. */
-    fun ytmNext(song: com.oneuibook.siren.next.ytm.YtmItem): Boolean = false
+    /** A song's menu: right after the playing song, or (not [next]) after those put there before. */
+    fun enqueue(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry, next: Boolean): com.oneuibook.siren.next.core.ffi.Added =
+        com.oneuibook.siren.next.core.ffi.Added.NO
     /** A YouTube Music song's radio, named [name]: the song plays, its radio follows. */
     fun ytmRadio(song: com.oneuibook.siren.next.ytm.YtmItem, name: String) {}
     fun askLocalPermission() {}
@@ -48,6 +49,11 @@ interface BrowseActions {
     fun sleepStatus(): String? = null
     /** A newer version is known: a dot on the update tile. */
     fun updateKnown(): Boolean = false
+    /**
+     * Songs of any source from the [index]-th, each played where it is, as the place [uri] named [title] (the unified
+     * library's likes); [shuffle]: the rest in a random order.
+     */
+    fun playSongs(songs: List<com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry>, index: Int, uri: String, title: String, shuffle: Boolean) {}
     /** A shared playlist ([com.oneuibook.siren.next.playlist.UnifiedPlaylists]) from its [index]-th song (PORT_PLAN 3.2). */
     fun playShared(id: String, index: Int, shuffle: Boolean) {}
     /** Sign-in for a source other than Spotify (N11, N12). */
@@ -104,6 +110,10 @@ class BrowseModel(
     val scrobbler = com.oneuibook.siren.next.scrobble.Scrobbler(prefs, scrobbleHttp, io)
     /** Theme and accent (Settings > Appearance); the shell reads them too. */
     val app = com.oneuibook.siren.next.settings.AppPrefs(prefs)
+    /** The songs of different sources found to be the same (the app sets it; null: nothing is written down). */
+    var links: com.oneuibook.siren.next.core.ffi.SongLinkFile? = null
+    /** The same song from another source, for a song's menu (the app sets it; null: no such row). */
+    var elsewhere: Elsewhere? = null
     /** Settings > Lyrics, read by the player's lyrics code too. */
     val lyrics = com.oneuibook.siren.next.settings.LyricsPrefs(prefs) { java.util.Locale.getDefault().language == "ko" }
     /** The playing cover's colour for the "album" accent (0: none yet); the shell sets it. */
@@ -115,6 +125,7 @@ class BrowseModel(
         io.execute { spotify.erase("/") }
         _profile.value = null
         liked.forget()
+        likesIn?.let { io.execute { it.spotifyOut() } }
         a.loggedOut()
         refresh++
     }
@@ -136,6 +147,8 @@ class BrowseModel(
         out
     }
     val homePrefs = HomePrefs(prefs)
+    /** The unified home's rows (Settings > 홈·탐색 화면 while [unified]) and what it read last. */
+    val unifiedHome by lazy { UnifiedHome(this) }
     val search = SearchState(prefs)
 
     /** Work a page starts that goes on when the page is left; on the main thread. */
@@ -171,15 +184,41 @@ class BrowseModel(
     private val _profile = MutableStateFlow<Profile?>(null)
     val profile: StateFlow<Profile?> = _profile
 
-    /** The source chosen in the account popup's toggle; kept across starts. */
+    /** The source chosen in the account popup's toggle; kept across starts. While [unified], the one whose home shows. */
     var source by mutableStateOf(Source.ofPrefix(prefs.getString("source", "") ?: "") ?: Source.SPOTIFY)
         private set
 
+    /** Every source as one ([BrowseMode.UNIFIED]); off until it is picked, kept across starts. */
+    var unified by mutableStateOf(prefs.getBoolean(PREF_UNIFIED, false) && source != Source.LOCAL)
+        private set
+
+    val mode: BrowseMode get() = if (unified) BrowseMode.UNIFIED else BrowseMode.of(source)
+
+    fun pickMode(m: BrowseMode) {
+        val s = m.source
+        if (s != null) { pickSource(s); return }
+        if (source == Source.LOCAL) pickSource(nav.nextSource(Source.LOCAL))
+        unified = true
+        prefs.edit().putBoolean(PREF_UNIFIED, true).putBoolean(NavTabs.PREF_LAST_UNIFIED, true).apply()
+        takeYtmLikes()
+    }
+
     fun pickSource(s: Source) {
-        if (s == source) return
+        if (s == source && !unified) return
         source = s
-        prefs.edit().putString("source", s.prefix).apply()
-        if (s != Source.LOCAL) prefs.edit().putString(NavTabs.PREF_LAST_STREAM, s.prefix).apply()
+        unified = false
+        val e = prefs.edit().putString("source", s.prefix).putBoolean(PREF_UNIFIED, false)
+        if (s != Source.LOCAL) e.putString(NavTabs.PREF_LAST_STREAM, s.prefix).putBoolean(NavTabs.PREF_LAST_UNIFIED, false)
+        e.apply()
+    }
+
+    /** What brings in the likes given in the services' own apps; the app sets it. */
+    var likesIn: com.oneuibook.siren.next.playlist.LikesIn? = null
+
+    /** YouTube Music's likes come into the app's while [unified], about once a day; [shown]: the likes are on the screen. */
+    fun takeYtmLikes(shown: Boolean = false) {
+        val l = likesIn ?: return
+        if (unified && com.oneuibook.siren.next.ytm.YtmAuth.signedIn && l.ytmDue(shown)) io.execute { l.ytm() }
     }
 
     val nav = NavTabs(prefs)
@@ -226,7 +265,7 @@ class BrowseModel(
 
     /** A bottom-bar place tapped: its tab (again: back to its root), or the source switch. */
     fun go(kind: String) {
-        if (kind == NavTabs.SOURCE) { pickSource(nav.nextSource(source)); return }
+        if (kind == NavTabs.SOURCE) { pickMode(nav.nextMode(mode)); return }
         NavTabs.tabOf(kind)?.let { select(it) }
     }
 
@@ -242,6 +281,28 @@ class BrowseModel(
      * Apple Music went with its playback, user 12-12 "애플뮤직의 재생 클라이언트 기능을 제거").
      */
     val sources = listOf(Source.LOCAL, Source.SPOTIFY, Source.YTM)
+
+    /** The account popup's places: every source as one, then [sources]. */
+    val modes = BrowseMode.entries.filter { it != BrowseMode.UNIFIED || SharedPages.HERE }
+
+    /** The account picture's swipe between [modes]; kept here because the page it is on changes with the place. */
+    val accountSwipe = AccountSwipe({ modes.size }, { modes.indexOf(mode) }) { pickMode(modes[it]) }
+
+    /** What the unified library shows. */
+    val shown = UnifiedShown(this)
+
+    /** Copies a service's playlist into a new shared one of the same name and songs (its picture is the first song's, as any's); says how it went. */
+    fun bring(playlist: BrowseItem) {
+        val pls = playlists ?: return
+        menu.say(com.oneuibook.siren.next.R.string.upl_bringing)
+        io.execute {
+            runCatching {
+                val songs = UnifiedLibrary.songsOf(this, playlist)
+                val p = pls.create(playlist.title, null) ?: throw IllegalStateException("not made")
+                pls.addEntries(p.id, songs)
+            }.fold({ menu.say(com.oneuibook.siren.next.R.string.upl_brought, playlist.title) }, { menu.say(com.oneuibook.siren.next.R.string.upl_bring_failed) })
+        }
+    }
 
     var tab by mutableStateOf(Tab.HOME)
     /** Bumped by pull to refresh: the pages load again from Spotify. */
@@ -272,7 +333,19 @@ class BrowseModel(
     }
     private val stacks = Tab.entries.associateWith { mutableStateListOf<Route>() }
     fun stack(t: Tab = tab): List<Route> = stacks.getValue(t)
-    fun open(r: Route) { stacks.getValue(tab) += r }
+    fun open(r: Route) {
+        (r as? Route.Detail)?.item?.let(::knowYtm)
+        (r as? Route.Artist)?.item?.let(::knowYtm)
+        stacks.getValue(tab) += r
+    }
+    /** The page of [from], when it is the one on top, gives way to that of [to], the same on another source: Back goes where it came from. */
+    fun swap(from: BrowseItem, to: BrowseItem) {
+        val s = stacks.getValue(tab)
+        val top = when (val r = s.lastOrNull()) { is Route.Detail -> r.item; is Route.Artist -> r.item; else -> null }
+        if (top?.uri != from.uri) return
+        knowYtm(to)
+        s[s.lastIndex] = if (to.isArtist) Route.Artist(to) else Route.Detail(to)
+    }
     /** [t] with [pages] open on it, as they were (the PC's back and forward). */
     fun show(t: Tab, pages: List<Route>) {
         val s = stacks.getValue(t)
@@ -363,7 +436,11 @@ class BrowseModel(
         val kept = l.firstOrNull { it.uri == contextUri }
         val head = if (front?.uri == contextUri) SeenPlace(contextUri, title.ifEmpty { front.title }, front.image ?: image)
             else SeenPlace(contextUri, title.ifEmpty { kept?.title ?: "" }, image ?: kept?.image)
-        val next = (listOf(head) + l.filter { it.uri != contextUri }).take(SEEN_KEEP)
+        // (YouTube Music's are counted apart: Spotify's home doesn't show them, and has as many of its own as before)
+        val (ytm, rest) = l.filter { it.uri != contextUri }.partition { isYtmPlace(it.uri) }
+        val here = isYtmPlace(contextUri)
+        val keep = (ytm.take(if (here) SEEN_KEEP - 1 else SEEN_KEEP) + rest.take(if (here) SEEN_KEEP else SEEN_KEEP - 1)).mapTo(HashSet()) { it.uri }
+        val next = listOf(head) + l.filter { it.uri in keep }
         seenList = next
         val a = JSONArray()
         next.forEach { a.put(JSONArray().put(it.uri).put(it.title).put(it.image ?: "")) }
@@ -376,7 +453,34 @@ class BrowseModel(
      * (0.0.17 recent-local L1, as 0.20.0's RecentSeen.note: "lalbum…", "lartist:").
      */
     private fun placeKept(uri: String): Boolean = uri == "liked" || uri.endsWith(":collection") || uri.startsWith("spotify:playlist:") ||
-        uri.startsWith("spotify:album:") || uri.startsWith("spotify:artist:") || isLocalPlace(uri) || isSharedPlace(uri)
+        uri.startsWith("spotify:album:") || uri.startsWith("spotify:artist:") || isLocalPlace(uri) || isSharedPlace(uri) || isYtmPlace(uri)
+
+    // ---- YouTube Music's places (the unified home's recent tiles)
+
+    /** The albums, playlists and artists of YouTube Music opened in this run: the player says a place's name, not its picture. */
+    private val ytmKnown = HashMap<String, String>()
+    private fun knowYtm(it: BrowseItem) {
+        val image = it.image ?: return
+        if (com.oneuibook.siren.next.ytm.Ytm.isYtm(it) && !com.oneuibook.siren.next.ytm.Ytm.isYtmSong(it)) ytmKnown[it.uri] = image
+    }
+
+    /** The picture of the place [uri]; an album played without its page opened has its song's. */
+    private fun ytmImage(uri: String, t: com.oneuibook.siren.next.state.Track): String? = ytmKnown[uri]
+        ?: seen().firstOrNull { it.uri == uri }?.image
+        ?: listOf(YtmLibraryPages.PLAYLISTS, YtmLibraryPages.ALBUMS, YtmLibraryPages.ARTISTS)
+            .firstNotNullOfOrNull { k -> YtmLibraryPages.kept(k)?.firstOrNull { "ytm:" + it.id == uri }?.thumb?.ifEmpty { null } }
+        ?: t.artUrl.takeIf { ytmType(uri) == com.oneuibook.siren.next.ytm.Ytm.TYPE_ALBUM && t.id.source == Source.YTM }
+
+    /** What a browse id of YouTube Music is the page of. */
+    private fun ytmType(uri: String): String = uri.removePrefix("ytm:").let {
+        if (it.startsWith("MPRE")) com.oneuibook.siren.next.ytm.Ytm.TYPE_ALBUM
+        else if (it.startsWith("UC") || it.startsWith("MPLA")) com.oneuibook.siren.next.ytm.Ytm.TYPE_ARTIST
+        else com.oneuibook.siren.next.ytm.Ytm.TYPE_PLAYLIST
+    }
+
+    /** A YouTube Music place seen playing as a tile of the unified home. */
+    fun ytmPlace(e: SeenPlace): BrowseItem? =
+        if (isYtmPlace(e.uri)) BrowseItem(ytmType(e.uri), e.uri.removePrefix("ytm:"), e.uri, e.title, image = e.image, bigImage = e.image) else null
 
     /**
      * A shared playlist seen playing as a recent tile (2.11.1, user 12-15 "메인 홈에 통합 플리 안나오는거 아직도", as 0.20.0's
@@ -450,36 +554,61 @@ class BrowseModel(
             // (2.11.3, user "웹 플리를 가져오나 커버 실종": a playlist or artist whose own picture the player does not give
             // kept the playing song's cover as its tile and page head (J-Pop Mix under King Gnu's album); only an album's
             // songs carry its picture)
-            notePlaying(uri, name, s.context.artUrl ?: if (album) t.artUrl else null)
+            notePlaying(uri, name, s.context.artUrl ?: if (isYtmPlace(uri)) ytmImage(uri, t) else if (album) t.artUrl else null)
             lastLooseLocal = null
         } else if (t != null && s.playback.playing && t.id.source == Source.LOCAL) looseLocalAlbum(t)
         if (t != null && s.playback.playing) playedSinceHistory = true
         val prev = lastState
         val pt = prev?.track
-        if (pt != null && pt.id != t?.id && pt.id.source == Source.SPOTIFY && prev.playback.positionAt(now) >= HEARD_MS) noteHeard(pt)
+        if (pt != null && pt.id != t?.id && prev.playback.positionAt(now) >= HEARD_MS) {
+            if (pt.id.source == Source.SPOTIFY) noteHeard(pt)
+            noteHeardAll(pt)
+        }
         lastState = s
     }
 
     /** The songs the app played lately, newest first (R2). */
-    fun heardByApp(): List<BrowseItem> = heardList ?: runCatching {
-        val a = JSONArray(prefs.getString("home_heard_app", null) ?: "[]")
+    fun heardByApp(): List<BrowseItem> = heardList ?: readSongs("home_heard_app").also { heardList = it }
+
+    private fun readSongs(key: String): List<BrowseItem> = runCatching {
+        val a = JSONArray(prefs.getString(key, null) ?: "[]")
         (0 until a.length()).mapNotNull { i ->
             a.optJSONObject(i)?.let { o ->
-                BrowseItem("track", o.optString("id"), o.optString("uri"), o.optString("t"), o.optString("a"), o.optString("i").ifEmpty { null },
+                BrowseItem(o.optString("y").ifEmpty { "track" }, o.optString("id"), o.optString("uri"), o.optString("t"), o.optString("a"), o.optString("i").ifEmpty { null },
                     durationMs = o.optLong("d"), albumName = o.optString("al"))
             }
         }
-    }.getOrDefault(emptyList()).also { heardList = it }
+    }.getOrDefault(emptyList())
+
+    private fun keepSongs(key: String, l: List<BrowseItem>) {
+        val a = JSONArray()
+        l.forEach { a.put(JSONObject().put("id", it.id).put("uri", it.uri).put("t", it.title).put("a", it.subtitle).put("i", it.image ?: "")
+            .put("d", it.durationMs).put("al", it.albumName).apply { if (!it.isTrack) put("y", it.type) }) }
+        prefs.edit().putString(key, a.toString()).apply()
+    }
+
+    /** [heardByApp] of every source, for the unified home. */
+    var heardAllVersion by mutableStateOf(0)
+        private set
+    @Volatile private var heardAllList: List<BrowseItem>? = null
+    fun heardByAppAll(): List<BrowseItem> = heardAllList
+        ?: (if (prefs.contains(HEARD_ALL)) readSongs(HEARD_ALL) else heardByApp()).also { heardAllList = it }
+
+    private fun noteHeardAll(t: com.oneuibook.siren.next.state.Track) {
+        // (a file's address is the library's to say when the row is made)
+        val item = com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromTrack(t, if (t.id.source == Source.LOCAL) t.id.value else null)?.toItem() ?: return
+        val next = (listOf(item) + heardByAppAll().filter { it.id != item.id }).take(HEARD_ALL_KEEP)
+        heardAllList = next
+        keepSongs(HEARD_ALL, next)
+        heardAllVersion++
+    }
 
     private fun noteHeard(t: com.oneuibook.siren.next.state.Track) {
         val id = t.id.local
         val item = BrowseItem("track", id, "spotify:track:$id", t.title, t.artist, t.artUrl, durationMs = t.durationMs, albumName = t.album)
         val next = (listOf(item) + heardByApp().filter { it.id != id }).take(HEARD_KEEP)
         heardList = next
-        val a = JSONArray()
-        next.forEach { a.put(JSONObject().put("id", it.id).put("uri", it.uri).put("t", it.title).put("a", it.subtitle).put("i", it.image ?: "")
-            .put("d", it.durationMs).put("al", it.albumName)) }
-        prefs.edit().putString("home_heard_app", a.toString()).apply()
+        keepSongs("home_heard_app", next)
         heardVersion++
     }
 
@@ -516,13 +645,17 @@ class BrowseModel(
     companion object {
         /** Title of the liked-songs page when opened from a tile (the page reads its own string). */
         const val LIKED_TITLE = ""
+        const val PREF_UNIFIED = "unified"
         /** How long the last pull's loading can hold off the next pull. */
         const val REFRESH_BUSY_MS = 20_000L
         /** A song heard this long goes to the front of "최근·많이 들은 곡" (R2). */
         const val HEARD_MS = 30_000L
         const val HEARD_KEEP = 20
+        private const val HEARD_ALL = "home_heard_all"
+        private const val HEARD_ALL_KEEP = 30
         /** Places seen playing that are kept: the sources' homes each take theirs from one list (0.0.17 L1, H4). */
         const val SEEN_KEEP = 30
+        fun isYtmPlace(uri: String): Boolean = uri.startsWith("ytm:")
         fun isSharedPlace(uri: String): Boolean = uri.startsWith(com.oneuibook.siren.next.playlist.UnifiedPlaylists.URI_PREFIX)
         fun isLocalPlace(uri: String): Boolean = uri.startsWith("lalbum") || uri.startsWith(com.oneuibook.siren.next.local.LocalSong.ARTIST_PREFIX)
         /** Spotify's history asked again after a play and this long (R3). */

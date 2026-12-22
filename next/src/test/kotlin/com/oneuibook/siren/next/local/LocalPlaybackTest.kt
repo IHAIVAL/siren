@@ -89,7 +89,7 @@ class LocalPlaybackTest {
 
     @Before fun setUp() {
         prefs.edit().clear().commit()
-        library = LocalLibrary(app, Executor { it.run() }, prefs, rows = { MatrixCursor(LocalLibrary.COLUMNS) }, permitted = { true })
+        library = PhoneLibrary(app, Executor { it.run() }, prefs, rows = { MatrixCursor(PhoneLibrary.COLUMNS) }, permitted = { true })
         p = player()
     }
 
@@ -293,8 +293,8 @@ class LocalPlaybackTest {
 
     @Test fun aYouTubeMusicListDoesNotRunOnIntoThePhonesLibrary() {
         val all = songs()
-        library = LocalLibrary(app, Executor { it.run() }, prefs, rows = {
-            MatrixCursor(LocalLibrary.COLUMNS).apply { all.forEach { addRow(arrayOf<Any?>(it.id, it.title, it.artist, it.album, it.albumId, it.durationMs, it.added, it.trackNo, null)) } }
+        library = PhoneLibrary(app, Executor { it.run() }, prefs, rows = {
+            MatrixCursor(PhoneLibrary.COLUMNS).apply { all.forEach { addRow(arrayOf<Any?>(it.id, it.title, it.artist, it.album, it.albumId, it.durationMs, it.added, it.trackNo, null)) } }
         }, permitted = { true })
         library.load()
         p = player()
@@ -468,8 +468,8 @@ class LocalPlaybackTest {
 
     @Test fun theQueueComesBackPausedAfterAStart() {
         val all = songs()
-        library = LocalLibrary(app, Executor { it.run() }, prefs, rows = {
-            MatrixCursor(LocalLibrary.COLUMNS).apply { all.forEach { addRow(arrayOf<Any?>(it.id, it.title, it.artist, it.album, it.albumId, it.durationMs, it.added, it.trackNo, null)) } }
+        library = PhoneLibrary(app, Executor { it.run() }, prefs, rows = {
+            MatrixCursor(PhoneLibrary.COLUMNS).apply { all.forEach { addRow(arrayOf<Any?>(it.id, it.title, it.artist, it.album, it.albumId, it.durationMs, it.added, it.trackNo, null)) } }
         }, permitted = { true })
         library.load()
         p = player()
@@ -503,19 +503,6 @@ class LocalPlaybackTest {
         assertEquals("file:///covers/7.jpg?v=2", store.value.track?.artUrl)
         assertEquals("file:///covers/7.jpg?v=2", remade)
         assertTrue(store.value.upNext.all { it.artUrl == "file:///covers/7.jpg?v=2" })
-    }
-
-    @Test fun focusDecisions() {
-        assertEquals("pause", LocalPlayback.focusAction(LocalPlayback.LOSS, playing = true, pausedByFocus = false, resumeOn = true))
-        assertNull(LocalPlayback.focusAction(LocalPlayback.LOSS, playing = false, pausedByFocus = false, resumeOn = true))
-        assertEquals("resume", LocalPlayback.focusAction(LocalPlayback.GAIN, playing = false, pausedByFocus = true, resumeOn = true))
-        assertNull(LocalPlayback.focusAction(LocalPlayback.GAIN, playing = false, pausedByFocus = true, resumeOn = false))
-    }
-
-    @Test fun savedIdsSkipSongsThatAreGone() {
-        val l = songs()
-        assertEquals("2,3,4", LocalPlayback.idList(l, 1))
-        assertEquals(listOf("Song 2", "Song 4"), LocalPlayback.fromIds("2,99,4", l.associateBy { it.id }).map { it.title })
     }
 
     /** 0.0.9 emulator QA: Song 03 reached its end and stayed "playing" there; no completion came. */
@@ -858,11 +845,13 @@ class LocalPlaybackTest {
         p.playable = { it.net == null }
         p.onUnreachable = { said++ }
         val l = served(2, 3)
-        assertFalse(p.refuses(l, 0)); assertTrue(p.refuses(l, 1)); assertEquals(1, said)
-        assertFalse("a shuffle takes another song", p.refuses(l, 1, shuffle = true))
-        assertTrue(p.refuses(l.subList(1, 3), 0, shuffle = true))
-        p.play(l, 1, shuffle = true)
+        fun tapped(list: List<LocalSong>, i: Int, shuffle: Boolean = false) = p.brain.playPhone(list.map { it.core() }, i, null, null, shuffle)
+        tapped(l, 0); assertEquals(0, said); assertEquals("Song 1", shownTitle)
+        tapped(l, 1); assertEquals(1, said); assertEquals("what plays plays on", "Song 1", shownTitle)
+        tapped(l, 1, shuffle = true)
+        assertEquals("a shuffle takes another song", 1, said)
         assertNull(l.first { it.title == shownTitle }.net)
+        tapped(l.subList(1, 3), 0, shuffle = true); assertEquals(2, said)
     }
 
     @Test fun anAlbumWhoseRestIsAwayStopsAtItsEnd() {

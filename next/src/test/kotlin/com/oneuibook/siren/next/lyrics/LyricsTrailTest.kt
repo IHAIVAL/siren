@@ -8,7 +8,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import java.util.concurrent.Executors
 
 /** 0.0.7 feedback 12 ("가사출처 자세히"): each source's answer is kept for the source sheet, and the page's site. */
 @RunWith(RobolectricTestRunner::class)
@@ -26,7 +25,7 @@ class LyricsTrailTest {
         LyricsTrail.begin(key)
         val word = Lyrics(lines(true), true, "QQ", 200_000)
         val line = Lyrics(lines(false), true, "NetEase", 200_000)
-        val pick = SyncPick(listOf(P("netease", line), P("lrclib", null), P("qq", word)), Executors.newFixedThreadPool(3))
+        val pick = SyncPick(listOf(P("netease", line), P("lrclib", null), P("qq", word)))
         val got = pick.find(q, false, null, key)
         assertEquals(word.source, got?.source)
         val misses = Misses(java.io.File.createTempFile("miss", ".json").apply { delete() })

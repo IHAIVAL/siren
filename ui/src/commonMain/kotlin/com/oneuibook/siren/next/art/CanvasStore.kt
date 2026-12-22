@@ -1,5 +1,11 @@
 package com.oneuibook.siren.next.art
 
+import com.oneuibook.siren.next.core.CoreNet
+import com.oneuibook.siren.next.core.ffi.CanvasFile
+import com.oneuibook.siren.next.core.ffi.CanvasLine
+import com.oneuibook.siren.next.core.ffi.ClipFetched
+import com.oneuibook.siren.next.core.ffi.canvasAllowed
+import com.oneuibook.siren.next.core.wire
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
@@ -8,7 +14,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import java.io.File
-import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executor
 
@@ -43,11 +48,11 @@ open class Clip(
  * Spotify Canvas, the songs' looping clips (docs/CANVAS_PLAN.md 2.2, 10): asked and kept for the playing song and the next
  * two, as [TrackArtStore] makes their art, and published in [ready] once a clip is on disk. Spotify songs only.
  *
- *  - S1 a clip is taken from [HOSTS] only, without following a redirect;
+ *  - S1 a clip is taken from Spotify's clip host only ([allowed]), without following a redirect;
  *  - S2 one over [MAX_BYTES] is not kept;
  *  - S3 its sound track is taken off ([strip]) so its player never opens a sound output;
  *  - S4 kept in the cache as `<id>.mp4` and never fetched again; past [MAX_TOTAL] the ones longest unused go;
- *  - S5 a song without one is written down and not asked again for [NONE_MS];
+ *  - S5 a song without one is written down and not asked again for 7 days;
  *  - S6 [mode] "Wi-Fi only" asks nothing on a metered network (the clips kept still play);
  *  - O1 the liked songs' clips in [likedDir] (data, never trimmed by itself; read before the cache), made by [ahead]
  *    up to [LIKED_CAP] (O3), dropped when the like goes;
@@ -141,7 +146,7 @@ class CanvasStore(
      * 2.5.2 M5: Canvas's word on the Spotify song [key]: true a clip, false none (written down lately), null not known
      * yet. Apple's moving cover is looked up only after a false.
      */
-    fun said(key: String): Boolean? = record.get(key)?.let { r -> if (r.has) true else if (clock() - r.at < NONE_MS) false else null }
+    fun said(key: String): Boolean? = record.said(key, clock())
 
     /** b97: YouTube Music songs → their Spotify track id ("" none), found this run. */
     private val matched = java.util.concurrent.ConcurrentHashMap<TrackId, String>()
@@ -237,8 +242,7 @@ class CanvasStore(
             keyOf(id) ?: run { lastSkip = "no Spotify song for this YouTube Music song"; return }
         }
         known(key)?.let { c -> if (c.file.parentFile == dir) c.file.setLastModified(clock()); publish(id, c); return }
-        val r = record.get(key)
-        if (r != null && !r.has && clock() - r.at < NONE_MS) return
+        if (said(key) == false) return
         if (mode() == Mode.OFF || (mode() == Mode.WIFI && metered())) { retry(id); return }
         val c = fetchInto(key, dir) ?: run { retry(id); return }
         trimDisk()
@@ -279,19 +283,21 @@ class CanvasStore(
 
     private fun retry(id: TrackId) = synchronized(this) { later[id] = clock() + RETRY_MS }
 
-    private fun none(key: String) = record.put(key, Rec(false, at = clock()))
+    private fun none(key: String) = record.none(key, clock())
 
     /** Every "none" written down goes (asked again); the clips stay. */
-    fun forgetNone() = record.retain { k -> record.get(k)?.has == true }
+    fun forgetNone() = record.forgetNone()
 
     /** Songs in the record with a clip / written down as none. */
-    fun counts(): Pair<Int, Int> = record.counts()
+    fun counts(): Pair<Int, Int> = record.all().values.partition { it.has }.let { (with, without) -> with.size to without.size }
 
     /** b68 B1 (self test): the judged clips, song id → (banded, the verdict's words). */
-    fun bands(): Map<String, Pair<Boolean, String>> = record.judged()
+    fun bands(): Map<String, Pair<Boolean, String>> =
+        record.all().filter { it.value.has && it.value.judged }.mapValues { (_, r) -> (r.cut != null) to (r.note ?: "") }
 
     /** 2.5.0 D3 (self test): clips whose frames could not be read for their bands, song id → (tries, the words). */
-    fun unread(): Map<String, Pair<Int, String>> = record.unread()
+    fun unread(): Map<String, Pair<Int, String>> =
+        record.all().filter { it.value.has && !it.value.judged && it.value.tries > 0 }.mapValues { (_, r) -> r.tries to (r.note ?: "") }
 
     private fun publish(id: TrackId, c: Clip) = made.update { it + (id to c) }
 
@@ -327,7 +333,7 @@ class CanvasStore(
     /**
      * The liked song [key]'s clip in [likedDir] (the calling thread): one the cache has is moved there, else it is asked
      * and fetched. False when it has none, could not be asked, or the folder is at [LIKED_CAP] (O3: no more fetched).
-     * A song written down as none in the last [NONE_MS] is not asked again.
+     * A song written down as none in the last 7 days is not asked again.
      */
     fun ahead(key: String): Boolean {
         val ld = likedDir ?: return false
@@ -335,7 +341,7 @@ class CanvasStore(
         val r = record.get(key)
         val mine = File(ld, "$key.mp4")
         if (mine.isFile && mine.length() > 0L && r?.has == true) return true
-        if (r != null && !r.has && clock() - r.at < NONE_MS) return false
+        if (said(key) == false) return false
         val cached = File(dir, "$key.mp4")
         if (r?.has == true && cached.isFile && cached.length() > 0L) {
             ld.mkdirs()
@@ -351,8 +357,7 @@ class CanvasStore(
 
     /** [key] needs nothing asked now: its clip is in the data folder, or it was written down as none lately. */
     fun aheadKnown(key: String): Boolean {
-        val r = record.get(key) ?: return false
-        if (!r.has) return clock() - r.at < NONE_MS
+        if (said(key) != true) return said(key) == false
         return likedDir?.let { File(it, "$key.mp4") }?.let { it.isFile && it.length() > 0L } == true
     }
 
@@ -381,18 +386,17 @@ class CanvasStore(
     fun clear() {
         dir.listFiles()?.forEach { it.delete() }
         // (the liked songs' clips stay, and their lines with them)
-        record.retain { key -> likedDir?.let { File(it, "$key.mp4").isFile } == true }
+        record.keepOnly(likedDir?.list().orEmpty().filter { it.endsWith(".mp4") }.map { it.removeSuffix(".mp4") })
         synchronized(this) { later.clear() }
         made.value = emptyMap()
     }
 
     companion object {
-        /** The clips' only host (S1; R1 tells whether Spotify serves them from another, then it is added here by name). */
-        val HOSTS = setOf("canvaz.scdn.co")
         const val MAX_BYTES = 12L * 1024 * 1024
         const val MAX_TOTAL = 200L * 1024 * 1024
         /** O3 (Q4, the plan's default). */
         const val LIKED_CAP = 1024L * 1024 * 1024
+        /** How long "this song has none" holds (the core's). */
         const val NONE_MS = 7L * 24 * 3600 * 1000
         const val RETRY_MS = 10L * 60 * 1000
         /** 2.5.0 D2: how many runs may try to read a clip's frames for its bands before it is left unjudged. */
@@ -405,87 +409,30 @@ class CanvasStore(
         const val RECORD = "keep/canvas.json"
         private val ID = Regex("[A-Za-z0-9]{1,64}")
 
-        fun allowed(url: String): Boolean {
-            val u = runCatching { URL(url) }.getOrNull() ?: return false
-            return u.protocol == "https" && u.host.lowercase() in HOSTS && (u.port == -1 || u.port == 443)
-        }
+        /** An address a clip may be taken from: Spotify's clip host only (S1). */
+        fun allowed(url: String): Boolean = canvasAllowed(url.wire())
 
-        /** The clip at [url] into [to], never more than [limit] bytes, no redirect followed (as TrackArtStore.download). */
-        fun download(url: String, to: File, limit: Long): Fetched = runCatching {
-            val c = URL(url).openConnection() as HttpURLConnection
-            c.instanceFollowRedirects = false
-            c.connectTimeout = 8000
-            c.readTimeout = 20000
-            try {
-                if (c.responseCode != 200) return@runCatching Fetched.FAILED
-                if (c.contentLengthLong > limit) return@runCatching Fetched.TOO_BIG
-                var n = 0L
-                val buf = ByteArray(64 * 1024)
-                c.inputStream.use { input ->
-                    to.outputStream().use { out ->
-                        while (true) {
-                            val r = input.read(buf)
-                            if (r < 0) break
-                            n += r
-                            if (n > limit) return@runCatching Fetched.TOO_BIG
-                            out.write(buf, 0, r)
-                        }
-                    }
-                }
-                if (n > 0) Fetched.OK else Fetched.FAILED
-            } finally { c.disconnect() }
-        }.getOrDefault(Fetched.FAILED)
+        /** The clip at [url] into [to], never more than [limit] bytes, no redirect followed: from Spotify's clip host or Apple's video hosts only. */
+        fun download(url: String, to: File, limit: Long): Fetched = when (CoreNet.sources.clip(url.wire(), to.path.wire(), limit)) {
+            ClipFetched.OK -> Fetched.OK
+            ClipFetched.TOO_BIG -> Fetched.TOO_BIG
+            ClipFetched.FAILED -> Fetched.FAILED
+        }
     }
 }
 
-/** O4: the Canvas record, one JSON file read once and written on each change (song id → [CanvasStore.Rec]). */
+/** O4: the Canvas record (song id → [CanvasStore.Rec]), one JSON file: the core's (core/siren-sources/src/clips.rs). */
 class CanvasRecord(private val file: File) {
-    private var map: HashMap<String, CanvasStore.Rec>? = null
+    private val core by lazy { CanvasFile.open(file.path.wire(), ClipBands.RULES) }
 
-    @Synchronized fun get(key: String): CanvasStore.Rec? = all()[key]
+    fun get(key: String): CanvasStore.Rec? = core.get(key.wire())?.app()
+    fun put(key: String, r: CanvasStore.Rec) = core.put(key.wire(), CanvasLine(r.has, r.w, r.h, r.at, r.bt, r.bb, r.note?.wire(), r.rules, r.tries))
+    fun none(key: String, now: Long) = core.putNone(key.wire(), now)
+    /** True a clip, false none (written down lately), null not known. */
+    fun said(key: String, now: Long): Boolean? = core.said(key.wire(), now)
+    fun forgetNone() = core.forgetNone()
+    fun keepOnly(keys: List<String>) = core.keepOnly(keys.wire())
+    fun all(): Map<String, CanvasStore.Rec> = core.all().mapValues { it.value.app() }
 
-    @Synchronized fun put(key: String, r: CanvasStore.Rec) { all()[key] = r; save() }
-
-    @Synchronized fun retain(keep: (String) -> Boolean) { all().keys.retainAll(keep); save() }
-
-    @Synchronized fun counts(): Pair<Int, Int> = all().values.count { it.has } to all().values.count { !it.has }
-
-    @Synchronized fun unread(): Map<String, Pair<Int, String>> =
-        all().filter { it.value.has && !it.value.judged && it.value.tries > 0 }.mapValues { (_, r) -> r.tries to (r.note ?: "") }
-
-    @Synchronized fun judged(): Map<String, Pair<Boolean, String>> =
-        all().filter { it.value.has && it.value.judged }.mapValues { (_, r) -> (r.cut != null) to (r.note ?: "") }
-
-    private fun all(): HashMap<String, CanvasStore.Rec> = map ?: load().also { map = it }
-
-    private fun load(): HashMap<String, CanvasStore.Rec> {
-        val out = HashMap<String, CanvasStore.Rec>()
-        runCatching {
-            val o = org.json.JSONObject(file.readText())
-            for (k in o.keys()) {
-                val e = o.getJSONObject(k)
-                // (an older record's "l", the preview luminance, is left unread: b65 G3)
-                out[k] = CanvasStore.Rec(e.optBoolean("c"), e.optInt("w"), e.optInt("h"), e.optLong("t"),
-                    e.optInt("bt", -1), e.optInt("bb", -1), e.optString("bn").takeIf { it.isNotEmpty() }, e.optInt("bv", 1), e.optInt("bx", 0))
-            }
-        }
-        return out
-    }
-
-    private fun save() {
-        val o = org.json.JSONObject()
-        for ((k, r) in all()) {
-            val e = org.json.JSONObject().put("c", r.has).put("t", r.at)
-            if (r.has) e.put("w", r.w).put("h", r.h)
-            if (r.has && r.judged) { e.put("bt", r.bt).put("bb", r.bb).put("bv", r.rules); r.note?.let { e.put("bn", it) } }
-            else if (r.has && r.tries > 0) { e.put("bx", r.tries); r.note?.let { e.put("bn", it) } }
-            o.put(k, e)
-        }
-        runCatching {
-            file.parentFile?.mkdirs()
-            val tmp = File(file.parentFile, file.name + ".tmp")
-            tmp.writeText(o.toString())
-            if (!tmp.renameTo(file)) tmp.delete()
-        }
-    }
+    private fun CanvasLine.app() = CanvasStore.Rec(has, w, h, at, above, below, note, rules, tries)
 }

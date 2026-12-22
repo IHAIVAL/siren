@@ -1,0 +1,18 @@
+[package]
+name = "siren-sources"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+quick-xml = { workspace = true }
+ring = { workspace = true }
+siren-net = { workspace = true }
+siren-play = { workspace = true }
+siren-store = { workspace = true }
+siren-sync = { workspace = true }
+siren-text = { workspace = true }
+
+[dev-dependencies]
+siren-golden = { workspace = true }

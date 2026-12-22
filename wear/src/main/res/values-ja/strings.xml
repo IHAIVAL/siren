@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Siren (テスト)</string>
+    <string name="play">再生</string>
+    <string name="pause">一時停止</string>
+    <string name="next">次の曲</string>
+    <string name="previous">前の曲</string>
+    <string name="like">いいね</string>
+    <string name="unlike">いいねを取り消す</string>
+    <string name="lyrics">歌詞</string>
+    <string name="volume">音量 %1$d</string>
+    <string name="volume_none">このデバイスの音量は調節できません</string>
+    <string name="connecting">スマートフォンに接続中</string>
+    <string name="no_phone">スマートフォンに接続されていません</string>
+    <string name="no_siren">スマートフォンにSirenがありません</string>
+    <string name="no_answer">スマートフォンでSirenを開いてください</string>
+    <string name="nothing">再生中の曲はありません</string>
+    <string name="nothing_pick">タップして曲を選ぶ</string>
+    <string name="no_lyrics">歌詞がありません</string>
+    <string name="output">出力デバイス</string>
+    <string name="output_stuck">切り替えられませんでした。スマートフォンを確認してください</string>
+    <string name="output_loading">デバイスを読み込み中</string>
+    <string name="tile_about">スマートフォンで再生中の曲とボタン</string>
+    <string name="tile_old">タップして今の曲を表示</string>
+    <string name="now_playing">再生中</string>
+    <string name="preview_title">真夜中のドライブ</string>
+    <string name="preview_artist">Siren</string>
+    <string name="shuffle">シャッフル</string>
+    <string name="play_failed">再生できませんでした。スマートフォンを確認してください</string>
+</resources>

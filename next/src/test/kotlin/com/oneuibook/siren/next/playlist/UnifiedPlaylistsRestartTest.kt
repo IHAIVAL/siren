@@ -1,6 +1,9 @@
 package com.oneuibook.siren.next.playlist
 
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -73,5 +76,18 @@ class UnifiedPlaylistsRestartTest {
         assertEquals(0, a.importLiked(listOf(sp("1"), sp("3"))))
         val b = UnifiedPlaylists(dir, { "Liked" })
         assertTrue(b.isLiked(sp("3").trackId()))
+    }
+
+    @Test fun anOldFileGetsRowIdsAndATombstoneItemIsSkippedByOldReaders() {
+        File(dir, UnifiedPlaylists.FILE_NAME).writeText(JSONArray().put(JSONObject().put("id", "upl_a").put("name", "A")
+            .put("tracks", JSONArray().put(sp("1").toJson()))).toString())
+        val pl = UnifiedPlaylists(dir, { "Liked" })
+        val rid = pl.get("upl_a")!!.tracks[0].rid
+        assertEquals(10, rid.length)
+        assertEquals("kept across a restart", rid, UnifiedPlaylists(dir, { "Liked" }).get("upl_a")!!.tracks[0].rid)
+        pl.delete("upl_a")
+        val a = JSONArray(File(dir, UnifiedPlaylists.FILE_NAME).readText())
+        assertNull("an old Siren reads no playlist from the delete mark", UnifiedPlaylists.Playlist.fromJson(a.getJSONObject(0)))
+        assertTrue("when it was deleted is kept", a.getJSONObject(0).getLong("gone") > 0)
     }
 }

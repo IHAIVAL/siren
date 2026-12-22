@@ -389,7 +389,7 @@ class SpotifySyncTest {
         var t = 1_000_000L
         val s = SpotifySync(dir, prefs, pls, api, now = { t })
         s.liked(track("a"), true)
-        t += SpotifySync.MAX_AGE_MS - 1
+        t += 60 * 60 * 1000L - 1
         s.onAppEvent()
         assertTrue("under an hour: still waiting", api.calls.isEmpty())
         t += 1

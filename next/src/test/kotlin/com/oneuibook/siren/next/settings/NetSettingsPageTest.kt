@@ -90,13 +90,29 @@ class NetSettingsPageTest {
 
     private val app = RuntimeEnvironment.getApplication() as SirenApp
 
-    @Test fun generalHasTheRowThatOpensIt() {
-        val r = rig { "general" }
+    /** 3.11.0 (user 12-23 "서버 설정은 계정이랑 동격으로 올려"): on the first page right under 계정, and no longer inside 일반. */
+    @Test fun theFirstPageHasTheRowThatOpensItRightUnderTheAccount() {
+        app.net.sources.list().forEach { app.net.sources.remove(it.id) }
+        var page by androidx.compose.runtime.mutableStateOf("")
+        val r = rig { page }
         r.settle()
         val title = r.act.getString(R.string.net_title)
-        assertTrue(r.texts().toString(), title in r.texts())
+        val t = r.texts()
+        val at = t.indexOf(title)
+        // (the account's row is its name and its value)
+        assertEquals(t.toString(), t.indexOf(r.act.getString(R.string.set_account)) + 2, at)
+        assertEquals("no server yet: what it can be", r.act.getString(R.string.net_value_none), t[at + 1])
+        r.shot("first_page")
         r.tap(title)
         assertEquals(listOf<Route>(Route.Settings("net")), r.m.stack())
+        page = "general"
+        r.settle()
+        assertTrue(r.texts().toString(), title !in r.texts() && r.act.getString(R.string.merge_discs) in r.texts())
+        app.net.sources.save(NetServer("0a1b2c3d", NetServer.SMB, "거실 PC", "desktop", 445, "Music", listOf("")), "pw")
+        page = ""
+        r.settle()
+        assertTrue("its name once there is one: ${r.texts()}", r.texts().let { it[it.indexOf(title) + 1] } == "거실 PC")
+        app.net.sources.remove("0a1b2c3d")
     }
 
     @Test fun theListShowsTheServersAndTheAddRow() {
@@ -153,7 +169,7 @@ class NetSettingsPageTest {
         app.net.sources.save(NetServer("0a1b2c3f", NetServer.SMB, "거실 PC", "desktop", 445, "Music", listOf("앨범", "라이브")), "pw")
         val l = rig { "net" }
         l.settle()
-        assertTrue(l.texts().toString(), "네트워크 폴더" in l.texts())
+        assertTrue(l.texts().toString(), "음악 서버" in l.texts())
         l.shot("ko_list")
         val k = rig { EDIT + "0a1b2c3f" }
         k.settle()
@@ -184,8 +200,13 @@ class NetSettingsPageTest {
         act.setContent { away = com.oneuibook.siren.next.browse.isAway("local:net.0a1b2c41.0011223344556677") }
         fun settle() = repeat(10) { Thread.sleep(15); com.oneuibook.siren.next.ui.Frames.run(48) }
         settle(); assertEquals(false, away)
-        app.net.reach.lost("0a1b2c41"); settle(); assertEquals(true, away)
-        app.net.reach.forget("0a1b2c41"); settle(); assertEquals(false, away)
+        java.net.ServerSocket(0, 5, java.net.InetAddress.getByName("127.0.0.1")).use { there ->
+            app.net.sources.save(NetServer("0a1b2c41", NetServer.SMB, "NAS", "127.0.0.1", there.localPort, "Music", listOf("")), "pw")
+            try {
+                app.net.onNetwork("cell", false); settle(); assertEquals(true, away)
+                app.net.onNetwork("wifi", true); settle(); assertEquals(false, away)
+            } finally { app.net.sources.remove("0a1b2c41") }
+        }
     }
 
     /** Android 17 keeps the home network behind a permission: asked for with the first check, and offered on the list while it is off. */
@@ -209,5 +230,111 @@ class NetSettingsPageTest {
             app.net.sources.remove("0a1b2c42")
             org.robolectric.util.ReflectionHelpers.setStaticField(android.os.Build.VERSION::class.java, "SDK_INT", 35)
         }
+    }
+
+    private fun Rig.type(i: Int, text: String) {
+        nodes().filter { it.config.getOrNull(SemanticsActions.SetText) != null }[i].config[SemanticsActions.SetText].action!!.invoke(AnnotatedString(text))
+        settle()
+    }
+    /** A touch on the page's (one) switch. */
+    private fun Rig.switch() {
+        val b = nodes().single { it.config.getOrNull(SemanticsProperties.ToggleableState) != null }.boundsInRoot.center
+        val v = root() as View
+        val t = android.os.SystemClock.uptimeMillis()
+        for ((i, k) in listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP).withIndex())
+            v.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + i * 20, k, b.x, b.y, 0))
+        settle()
+    }
+    private fun Rig.has(id: Int, vararg a: Any) = act.getString(id, *a) in texts()
+
+    /** NS5: the kind is picked for a new server; each says how its address looks, and what is wrong with one typed. */
+    @Config(qualifiers = "ko-w411dp-h891dp-xxhdpi")
+    @Test fun theKindsOfServers() {
+        val r = rig { EDIT + NEW }
+        r.settle()
+        r.tap(r.act.getString(R.string.net_kind_dav))
+        assertTrue(r.texts().toString(), r.has(R.string.net_address_hint_dav) && r.has(R.string.net_address_note_dav))
+        assertTrue(!r.has(R.string.net_plain))
+        r.type(0, "http://nas.local/music")
+        assertTrue(r.texts().toString(), r.has(R.string.net_bad_address_http))
+        r.type(0, "https://nas.local:5006/음악")
+        assertTrue(!r.has(R.string.net_bad_address_http) && !r.has(R.string.net_bad_address_dav))
+        r.shot("ko_dav")
+        r.tap(r.act.getString(R.string.net_kind_ftp))
+        assertTrue(r.has(R.string.net_plain) && !r.has(R.string.net_plain_note))
+        r.type(0, "192.168.0.5/Music")
+        r.switch()
+        assertTrue("the warning is there while it is on", r.has(R.string.net_plain_note))
+        r.shot("ko_ftp_plain")
+        r.switch()
+        assertTrue(!r.has(R.string.net_plain_note))
+    }
+
+    /** NS5: a trusted certificate is shown whole and can be let go; another address does not take it along. */
+    @Config(qualifiers = "ko-w411dp-h891dp-xxhdpi")
+    @Test fun theTrustedCertificateBelongsToItsServer() {
+        val pin = "0123456789abcdef".repeat(4)
+        app.net.sources.save(NetServer("0a1b2c43", NetServer.DAV, "NAS", "nas.local", 5006, "music", listOf(""), "me", pin = pin), "pw")
+        val r = rig { EDIT + "0a1b2c43" }
+        r.settle()
+        fun shown() = r.texts().any { "0123 4567 89AB CDEF" in it }
+        assertTrue(r.texts().toString(), shown() && r.has(R.string.net_untrust))
+        r.shot("ko_dav_kept")
+        r.type(0, "https://nas.local:5006/other")
+        assertTrue(shown())
+        r.type(0, "https://evil.local:5006/music")
+        assertTrue(!shown() && !r.has(R.string.net_untrust))
+        app.net.sources.remove("0a1b2c43")
+    }
+
+    /** What stays on the phone, and playing over mobile data (off until asked for). */
+    @Config(qualifiers = "ko-w411dp-h891dp-xxhdpi")
+    @Test fun keptSongsAndMobileData() {
+        app.net.sources.list().forEach { app.net.sources.remove(it.id) }
+        app.net.sources.save(NetServer("0a1b2c44", NetServer.FTP, "NAS", "nas", 21, "", listOf("Music")), "pw")
+        val r = rig { "net" }
+        r.settle()
+        assertTrue(r.texts().toString(), r.has(R.string.net_keep_note) && r.has(R.string.net_mobile) && !r.has(R.string.net_keep_clear))
+        assertTrue(!app.net.mobile)
+        r.switch()
+        assertTrue(app.net.mobile)
+        r.switch()
+        assertTrue(!app.net.mobile)
+        r.shot("ko_list_all")
+        app.net.sources.remove("0a1b2c44")
+    }
+
+    /**
+     * The page against real servers (.github/net-lab, when NET_LAB is set): a certificate of the server's own making is
+     * refused, shown, trusted by a tap and saved with the server; a server without encryption says so.
+     */
+    @Test fun trustingARealServer() {
+        val lab = File(System.getenv("NET_LAB") ?: "/nowhere")
+        org.junit.Assume.assumeTrue(File(lab, "music").isDirectory)
+        fun Rig.waitFor(what: String, f: () -> Boolean) { val end = System.currentTimeMillis() + 15_000; while (!f() && System.currentTimeMillis() < end) { settle(); org.robolectric.shadows.ShadowLooper.idleMainLooper() }; assertTrue("$what: " + texts(), f()) }
+        app.net.sources.list().forEach { app.net.sources.remove(it.id) }
+        val r = rig { EDIT + NEW }
+        r.settle()
+        r.tap(r.act.getString(R.string.net_kind_dav))
+        r.type(0, "https://127.0.0.1:8443/dav"); r.type(1, "Apache"); r.type(2, "siren"); r.type(3, "siren-pass")
+        r.tap(r.act.getString(R.string.net_check))
+        r.waitFor("refused") { r.has(R.string.net_err_cert) && r.has(R.string.net_trust) && r.has(R.string.net_cert_note) }
+        r.shot("lab_cert")
+        r.tap(r.act.getString(R.string.net_trust))
+        r.waitFor("trusted") { r.has(R.string.net_ok) && "ヨルシカ" in r.texts() }
+        r.shot("lab_ok")
+        r.tap(r.act.getString(R.string.save))
+        val s = app.net.sources.list().single()
+        assertEquals(64, s.pin.length)
+        app.net.remove(s.id)
+        val f = rig { EDIT + NEW }
+        f.settle()
+        f.tap(f.act.getString(R.string.net_kind_ftp))
+        f.type(0, "127.0.0.1:2121"); f.type(2, "siren"); f.type(3, "siren-pass")
+        f.tap(f.act.getString(R.string.net_check))
+        f.waitFor("no encryption") { f.has(R.string.net_err_no_tls) }
+        f.switch()
+        f.tap(f.act.getString(R.string.net_check))
+        f.waitFor("plain") { f.has(R.string.net_ok) }
     }
 }

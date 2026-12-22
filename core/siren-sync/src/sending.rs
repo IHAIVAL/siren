@@ -1,6 +1,6 @@
 //! What the app's own likes and shared playlists still have to tell Spotify: the batches written down in
 //! files/spotify_sync_v1.json ([Sending]), and the player's likes waiting for Spotify's limit ([Likes]). The asking itself
-//! is not here.
+//! is in [`crate::send`].
 
 use crate::entry::LIKED;
 use siren_store::Kept;
@@ -10,7 +10,7 @@ use std::path::PathBuf;
 
 pub const FILE: &str = "spotify_sync_v1.json";
 /// How a Spotify playlist picked in the add list is named among the targets.
-const PICKED: &str = "sp:";
+pub(crate) const PICKED: &str = "sp:";
 
 /// A Spotify song or episode: what can go in Liked Songs and in a Spotify playlist (a file on the phone cannot).
 pub fn sendable(uri: &str) -> bool {

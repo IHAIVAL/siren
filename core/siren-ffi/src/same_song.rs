@@ -139,12 +139,6 @@ pub fn fallback_pick(want: Want, found: Vec<Row>) -> Option<u32> {
     fallback::pick(&want, &found).map(|i| i as u32)
 }
 
-/// The places in [found] of the albums to open, the likeliest first.
-#[uniffi::export]
-pub fn fallback_albums(want: Want, found: Vec<Row>) -> Vec<u32> {
-    fallback::albums(&want, &found).into_iter().map(|i| i as u32).collect()
-}
-
 #[uniffi::export]
 pub fn fallback_other_version(want: String, found: String) -> bool {
     fallback::other_version(&want, &found)

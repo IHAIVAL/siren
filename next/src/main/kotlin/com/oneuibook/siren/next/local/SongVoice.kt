@@ -13,12 +13,10 @@ import com.oneuibook.siren.next.core.ffi.SoundEvents
 import com.oneuibook.siren.next.core.ffi.SoundReadException
 import com.oneuibook.siren.next.core.ffi.SoundSource
 import com.oneuibook.siren.next.core.ffi.SoundVoice
-import com.oneuibook.siren.next.ytm.YtmRange
-import com.oneuibook.siren.next.ytm.YtmSource
+import com.oneuibook.siren.next.net.NetMusic
 import com.oneuibook.siren.next.ytm.YtmStream
 import java.io.File
 import java.util.concurrent.Executor
-import java.util.concurrent.Executors
 
 /**
  * A song played by the core (siren-audio): a file, a YouTube Music stream or a music server's song, heard through [SongOut].
@@ -138,8 +136,6 @@ class SongVoice private constructor(
 
     companion object {
         private val MAIN = Handler(Looper.getMainLooper())
-        /** The stream's range fetches (a few at once: the one playing and the ones ahead). */
-        private val FETCH = Executors.newFixedThreadPool(3) { r -> Thread(r, "siren-ytm-range").apply { isDaemon = true } }
         private const val FADE_SLACK_MS = 20
         private val live = HashSet<SongVoice>()
 
@@ -171,8 +167,7 @@ class SongVoice private constructor(
 
         /**
          * A YouTube Music song (user 12-12 "직접받기"): fed from YouTube's stream in small ranges held in memory
-         * ([YtmRange]); the address is asked for first (remembered while good, [YtmStream.resolve]). Nothing is written to a
-         * file.
+         * ([YtmStream.open]); the address is asked for first (remembered while good). Nothing is written to a file.
          */
         fun openYtm(c: Context, videoId: String, io: Executor): Voice {
             val app = c.applicationContext
@@ -180,26 +175,29 @@ class SongVoice private constructor(
             val source = {
                 // (2.8.5: how long each part of a start takes goes to the self test, [YtmStream.starts])
                 val t0 = SystemClock.elapsedRealtime()
-                val first = runCatching { YtmStream.resolve(videoId) }.getOrNull()
+                val first = runCatching { YtmStream.open(videoId) }.getOrNull()
                 val t1 = SystemClock.elapsedRealtime()
                 if (first == null) YtmStream.noteStart(videoId, "player got no address after ${t1 - t0} ms")
                 onReady = {
                     SearchTrace.sounded(videoId)
                     YtmStream.noteStart(videoId, "player had the address after ${t1 - t0} ms, ready to play ${SystemClock.elapsedRealtime() - t1} ms later")
                 }
-                first?.let {
-                    YtmSource(YtmRange(it, YtmRange::httpsFetch, { YtmStream.resolve(videoId, fresh = true, itag = it.itag) }, FETCH,
-                        broke = { au, at, e, again -> YtmStream.noteBreak(au, at, e, again) }, head = YtmStream.head(it.url)))
-                }
+                first
             }
             return stream(app, io, { onReady() }, source)
         }
 
         /**
-         * A music server's song (docs/NETWORK_SOURCES_PLAN.md 6), fed in ranges read over the network
-         * ([com.oneuibook.siren.next.net.NetRange]); [source] connects first and hands null when the server cannot be had.
+         * A music server's song (docs/NETWORK_SOURCES_PLAN.md 6), "<server>.<key>": the core reads it in ranges over the
+         * network itself; what it does not play goes to the phone's player from the same place.
          */
-        fun openNet(c: Context, io: Executor, source: () -> MediaDataSource?): Voice = stream(c.applicationContext, io, {}, source)
+        fun openNet(c: Context, io: Executor, music: NetMusic, song: String): Voice {
+            val app = c.applicationContext
+            SongOut.attach(app)
+            val s = music.stream(song)
+            return live(SongVoice({ at, told -> SongOut.engine.openServer(s, at.toULong(), told) },
+                other = { LocalVoice.openStream(app, io, {}) { music.dataSource(song) } }, wifi = LocalVoice.Wifi(app), close = s::shut))
+        }
 
         private fun stream(app: Context, io: Executor, readied: () -> Unit, source: () -> MediaDataSource?): Voice {
             SongOut.attach(app)

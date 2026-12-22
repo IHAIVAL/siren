@@ -24,7 +24,11 @@ internal class Calls(path: String, kotlin: String, tolerance: Double? = null, va
 /** Every case is a life of one object: `in` makes it, then each of `steps` is done in order, and `then` must follow it. */
 internal class Steps(path: String, kotlin: String, tolerance: Double? = null, val start: (JSONObject) -> Player) : Topic(path, kotlin, tolerance) {
     /** Does one step and says what followed: the answer, the object's state, what it called. */
-    fun interface Player { fun step(s: JSONObject): Map<String, Any?> }
+    fun interface Player {
+        fun step(s: JSONObject): Map<String, Any?>
+        /** The case is done: what it left running stops. */
+        fun over() {}
+    }
 }
 
 internal object Golden {
@@ -51,6 +55,7 @@ internal object Golden {
                     val p = t.start(c.getJSONObject("in"))
                     for ((i, s) in c.getJSONArray("steps").objects().withIndex())
                         if (!answer(wrong, "$name, step ${i + 1} (${s.optString("do")})", s, "then", t.tolerance) { p.step(s) }) break
+                    p.over()
                 }
             }
         }

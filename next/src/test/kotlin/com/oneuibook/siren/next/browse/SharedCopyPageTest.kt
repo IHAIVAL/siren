@@ -12,10 +12,12 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.spotify.SpotifySync
+import com.oneuibook.siren.next.ui.Frames
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -33,6 +35,9 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w411dp-h891dp-mdpi")
 class SharedCopyPageTest {
+    // (given at once, the frames of a cover's shimmer never end where its picture can't be had)
+    @Before fun frames() { Frames.pace(); Frames.fresh() }
+
     private val actions = object : BrowseActions {
         override fun playContext(contextUri: String, offsetUri: String?, fallbackUris: List<String>, fallbackIndex: Int) {}
         override fun playUris(uris: List<String>, index: Int) {}

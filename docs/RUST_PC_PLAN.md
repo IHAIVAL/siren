@@ -218,8 +218,10 @@ Symphonia가 못 읽는 형식(APE, WMA, DSD, AC-3)은 Android에서만 지금�
 - **RC5 소스와 가사 찾기 (L)**: Spotify·YouTube Music 목록과 검색, 가사 찾기(나무위키, YouTube 자막, 웹 검색, Apple TTML, 번역),
   그림(Canvas, 움직이는 커버), BPM, 스크로블. 코어의 HTTP가 여기서 본격적으로 쓰임. 소스별로 스레드를 나눔.
   [실기기] 홈·검색·페이지가 전과 같은지, Spotify 요청 수가 늘지 않았는지(자가 진단의 요청 수 줄).
+  코드 끝남(2026-12-23, `7frekz`), 휴대폰 확인 대기. 옮긴 것과 남긴 것은 `PROGRESS.md`의 "Rust 코어 RC5".
 - **RC6 동기화 · 링크 · 네트워크 폴더 (L)**: `SpotifySync`, 좋아요 따라잡기, Siren 링크 전부, 네트워크 폴더(SMB는 Rust로 바꿀지 여기서 판단).
 - **RC7 마무리 (M)**: 남은 Kotlin 로직 정리, 자가 진단 줄을 코어에서, 문서. 지운 파일과 옮긴 테스트의 목록 보고.
+  RC2~RC7 코드 끝남(2026-12-23, `yn0kpx` 한 줄로 합침), 휴대폰 확인 대기. 목록과 크기는 `PROGRESS.md`의 "Rust 코어 RC7".
 
 ### 공용 화면 (SU)
 

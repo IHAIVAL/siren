@@ -22,6 +22,12 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- the remote's card (playback/RemoteCard.kt): kept in step while another device on the network plays, which Android
+         counts as "connected device" work and wants one of the network permissions for (CHANGE_NETWORK_STATE; Siren changes
+         nothing with it); and asked to show as a Live Update (One UI: the Now Bar) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <!-- Settings > update: installs a newer Siren Next after checking its package name and signing certificate -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
@@ -125,6 +131,12 @@
             </intent-filter>
         </service>
 
+        <!-- the remote's card: no media session (the Buds would follow it, b83 item 11), so not a media service either -->
+        <service
+            android:name=".playback.RemoteCardService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+
         <!-- 2.0.0 item 20: media keys from other apps (Good Lock's remote, music widgets), as 0.20.0's MediaButtons -->
         <receiver
             android:name=".playback.MediaButtons"
@@ -208,6 +220,17 @@
             android:name=".pregen.PregenJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- the watch app (docs/WATCH_PLAN.md): Google Play services hands its presses over here, only from an app with this
+             package and signing key on a paired watch. Exported because Play services binds to it; it knows one path -->
+        <service
+            android:name=".watch.SirenWatch"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data android:scheme="wear" android:host="*" android:path="/siren/ask" />
+            </intent-filter>
+        </service>
 
         <!-- user 12-22: once a day, a notification when a newer release is out (Settings > 정보 > 업데이트) -->
         <service

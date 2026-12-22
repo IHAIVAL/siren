@@ -1,7 +1,10 @@
 //! What still has to go to Spotify (siren-sync).
 
 use crate::hold;
+use crate::playlists::PlaylistFile;
+use siren_sync::send::{self, Refusal, Sent};
 use siren_sync::sending::{Likes, Sending, State};
+use siren_text::json::{self, Value};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
@@ -50,6 +53,12 @@ pub fn sending_sendable(uri: String) -> bool {
     siren_sync::sending::sendable(&uri)
 }
 
+/// Changes that go to Spotify together.
+#[uniffi::export]
+pub fn sending_enough() -> u32 {
+    send::ENOUGH as u32
+}
+
 /// Where a song's like stands.
 #[derive(uniffi::Enum)]
 pub enum Waiting {
@@ -63,14 +72,14 @@ pub enum Waiting {
 
 /// files/spotify_sync_v1.json: the likes and playlist songs not sent yet.
 #[derive(uniffi::Object)]
-pub struct SendingFile(Mutex<Sending>);
+pub struct SendingFile(pub(crate) Arc<Mutex<Sending>>);
 
 #[uniffi::export]
 impl SendingFile {
     /// Reads what is kept in the app's folder [dir].
     #[uniffi::constructor]
     pub fn open(dir: String) -> Arc<SendingFile> {
-        Arc::new(SendingFile(Mutex::new(Sending::open(dir))))
+        Arc::new(SendingFile(Arc::new(Mutex::new(Sending::open(dir)))))
     }
 
     pub fn state(&self) -> SendingState {
@@ -98,14 +107,6 @@ impl SendingFile {
         }
     }
 
-    pub fn copy_of(&self, id: String) -> Option<String> {
-        hold(&self.0).state().copy_of(&id).map(str::to_owned)
-    }
-
-    pub fn waiting_for(&self, target: String) -> Vec<String> {
-        hold(&self.0).state().waiting_for(&target).to_vec()
-    }
-
     pub fn liked(&self, uris: Vec<String>, on: bool, now: i64) {
         hold(&self.0).liked(&uris, on, now);
     }
@@ -118,40 +119,69 @@ impl SendingFile {
         hold(&self.0).deleted(&id, now);
     }
 
-    pub fn adopt(&self, id: String, spotify: String, now: i64) {
-        hold(&self.0).adopt(&id, &spotify, now);
+    /// Once, and again with [force]: the likes and playlists made before anything was sent wait too.
+    pub fn backfill(&self, lists: Arc<PlaylistFile>, force: bool, now: i64) {
+        send::backfill(&self.0, &lists.lists(), force, now);
     }
 
-    pub fn backfill(&self, likes: Vec<String>, lists: Vec<String>, force: bool, now: i64) {
-        hold(&self.0).backfill(&likes, &lists, force, now);
+    /// So much waits that it is sent now.
+    pub fn is_enough(&self) -> bool {
+        hold(&self.0).is_enough()
     }
 
-    pub fn likes_sent(&self, uris: Vec<String>, on: bool, now: i64) {
-        hold(&self.0).likes_sent(&uris, on, now);
+    /// The same, or the first of it has waited long.
+    pub fn is_due(&self, now: i64) -> bool {
+        hold(&self.0).is_due(now)
     }
 
-    pub fn adds_sent(&self, target: String, n: u32, now: i64) {
-        hold(&self.0).adds_sent(&target, n as usize, now);
+    /// Sends what waits, one send at a time. On a worker's thread: may take minutes.
+    pub fn send(&self, lists: Arc<PlaylistFile>, api: Arc<dyn SendingApi>) -> Sent {
+        send::send(&self.0, &lists.lists(), &Asked(api))
     }
+}
 
-    pub fn copy_made(&self, id: String, spotify: String, uris: Vec<String>) {
-        hold(&self.0).copy_made(&id, &spotify, &uris);
+/// What one send did: songs sent, songs still waiting, and why it stopped early ("" it did not).
+#[uniffi::remote(Record)]
+pub struct Sent {
+    pub songs: u64,
+    pub left: u64,
+    pub error: String,
+}
+
+/// What Spotify said: a JSON object; or null, with its code (0: none came) and the name of what went wrong.
+#[derive(uniffi::Record)]
+pub struct SendingAnswer {
+    pub json: Option<String>,
+    pub code: i32,
+    pub name: String,
+}
+
+/// Spotify's Web API for [`SendingFile::send`]. Nothing here may throw.
+#[uniffi::export(with_foreign)]
+pub trait SendingApi: Send + Sync {
+    fn ask(&self, method: String, path: String, body: Option<String>) -> SendingAnswer;
+    /// Who is signed in, "" unknown.
+    fn user(&self) -> String;
+    /// The wall clock (ms).
+    fn now(&self) -> i64;
+}
+
+struct Asked(Arc<dyn SendingApi>);
+
+impl send::Api for Asked {
+    fn ask(&self, method: &str, path: &str, body: Option<String>) -> Result<Value, Refusal> {
+        let a = self.0.ask(method.into(), path.into(), body);
+        let no = Refusal {
+            code: a.code,
+            name: a.name,
+        };
+        a.json.and_then(|j| json::object(&j).ok()).ok_or(no)
     }
-
-    pub fn target_done(&self, target: String) {
-        hold(&self.0).target_done(&target);
+    fn user(&self) -> String {
+        self.0.user()
     }
-
-    pub fn drop_target(&self, target: String) {
-        hold(&self.0).drop_target(&target);
-    }
-
-    pub fn target_gone(&self, target: String) {
-        hold(&self.0).target_gone(&target);
-    }
-
-    pub fn ended(&self, error: String) -> u32 {
-        hold(&self.0).ended(&error) as u32
+    fn now(&self) -> i64 {
+        self.0.now()
     }
 }
 

@@ -221,7 +221,7 @@ object LocalPages {
      * them as its hero and grid; here they are Next's rows.)
      */
     @Composable
-    private fun Explore(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
+    internal fun Explore(m: BrowseModel, a: BrowseActions, padding: PaddingValues, head: ExploreHead? = null) {
         val lib = m.local ?: return
         val st by lib.state.collectAsState()
         LaunchedEffect(Unit) { if (!st.loaded) lib.load() }
@@ -231,8 +231,9 @@ object LocalPages {
         val songs = remember(st.songs, salt) { LocalLibrary.shown(st.songs).shuffled().take(5).map(LocalLibrary::item) }
         val albums = remember(st.songs, salt) { groups(st.songs, true).shuffled().take(12) }
         PageFrame(stringResource(R.string.tab_explore), padding, avatar = { AccountButton(m) }) {
+            if (head != null) item(key = "head") { head(if (songs.isNotEmpty()) ({ salt++ }) else null) }
             if (blocked(m, st, a)) return@PageFrame
-            item(key = "refresh") {
+            if (head == null) item(key = "refresh") {
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 2.dp), horizontalArrangement = Arrangement.End) {
                     RefreshChip { salt++ }
                 }
@@ -311,7 +312,7 @@ fun LocalListPage(m: BrowseModel, a: BrowseActions, group: BrowseItem?, padding:
     }
     PageFrame(title, padding, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null) {
         if (with(LocalPages) { blocked(m, st, a) }) return@PageFrame
-        if (group == null) with(LocalPages) { showChips(m, show) }
+        if (group == null) with(LocalPages) { showChips(m, show) } else places(m, a, group, items)
         item(key = "buttons") {
             Row(Modifier.fillMaxWidth().splitWidth(LocalSplitMove.current).testTag(LocalPages.TAG_LIST).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp)) {
                 PillButton(BIcon.PLAY_SMALL, stringResource(R.string.play), true, Modifier.weight(1f).height(48.dp)) {

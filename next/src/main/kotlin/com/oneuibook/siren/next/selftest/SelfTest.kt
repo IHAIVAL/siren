@@ -160,6 +160,7 @@ object SelfTest {
         phase = "playback"; notifyUi()
         playback(app)
         link(app)
+        musicServers(app)
         inAppPlayer(app)
         phase = "spotify"; notifyUi()
         spotify(app)
@@ -323,7 +324,7 @@ object SelfTest {
         // (files that could not be read whole, put aside instead of written over: core/siren-store)
         val broken = a.filesDir.walkTopDown().maxDepth(2).filter { ".broken" in it.name }.map { it.name + " " + it.length() + " bytes" }.toList()
         sb.append("saved files: ").append(if (broken.isEmpty()) "none broken" else "broken, put aside: " + broken.joinToString(", ")).append('\n')
-        sb.append("same songs written down: ").append(app.songLinks.size()).append(" pairs\n")
+        sb.append("same songs written down: ").append(app.sameSong.links.size()).append(" pairs\n")
         sb.append("on-device sound (core): ").append(com.oneuibook.siren.next.local.SongOut.report()).append('\n')
         com.oneuibook.siren.next.core.OutputTest.report().lines().filter { it.isNotEmpty() }.forEach { sb.append("output test, ").append(it).append('\n') }
         sb.append("device: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append(" (").append(Build.DEVICE).append("), Android ")
@@ -337,7 +338,9 @@ object SelfTest {
         val b = a.windowManager.currentWindowMetrics.bounds
         sb.append("window: ").append(Math.round(b.width() / den)).append('x').append(Math.round(b.height() / den)).append("dp, density ").append(den)
             .append(if (a.isInMultiWindowMode) ", split screen" else "").append(", refresh ")
-            .append(String.format(Locale.US, "%.0f", a.display?.refreshRate ?: 0f)).append(" Hz\n")
+            .append(String.format(Locale.US, "%.0f", a.display?.refreshRate ?: 0f)).append(" Hz")
+            // (the split's corners follow it, Layout.splitR; 0: the device tells none)
+            .append(", screen corners ").append(String.format(Locale.US, "%.1f", com.oneuibook.siren.next.screenCorner(a.display) / den)).append("dp\n")
         val pm = a.getSystemService(android.os.PowerManager::class.java)
         sb.append("battery saver: ").append(pm?.isPowerSaveMode).append('\n')
         sb.append("network: ").append(network(a)).append('\n')
@@ -636,6 +639,27 @@ object SelfTest {
     }
 
     /**
+     * The user's music servers (docs/NETWORK_SOURCES_PLAN.md 8): each signed in to, a folder listed, a song read and
+     * jumped in. Never an address, a name or an account; the mobile data rule is kept.
+     */
+    private fun musicServers(app: SirenApp) {
+        val net = runCatching { app.net }.getOrNull() ?: return
+        val l = net.sources.list()
+        if (l.isEmpty()) return
+        for (s in l) if ('.' in s.host || ':' in s.host) privates.add(s.host)
+        val k = net.keep.state.value
+        val head = "local network permission: " + net.permitted() + ", kept on the phone: " + k.saved + " of " + k.wanted + (k.stuck?.let { " (waits: $it)" } ?: "")
+        if (!net.reachable()) { add("playback", "music servers").done("INFO", "away: " + l.size + " servers not tried", head); return }
+        val it = add("playback", "music servers")
+        val r = net.selfTest()
+        val st = net.status.value
+        it.done(if (r.all { x -> x.ok }) "PASS" else "WARN", r.joinToString("; ") { x -> x.summary }, head + "\n" + r.withIndex().joinToString("\n") { (i, x) ->
+            val n = st[l[i].id]
+            "server " + (i + 1) + ": " + x.detail + "\nscan: " + (n?.found ?: 0) + " songs, tags of " + (n?.tagged ?: 0) + ", last failure: " + (n?.error ?: "none")
+        })
+    }
+
+    /**
      * 2.0.1 b69 item 3 P1 ("버벅이면 3초쯤에서 돌아": back to the same spot, play and pause in turns): the in-app player's
      * page heartbeat, its last states, every command the app sent it and by whom, Spotify's answers and what was done
      * with them, the hidden web pages alive, and whether another Siren app is installed or has a player on this Spotify
@@ -680,8 +704,8 @@ object SelfTest {
         sb.append("signed in: ").append(app.auth.loggedIn).append(", streaming scope: ").append(app.auth.hasScope("streaming")).append('\n')
         sb.append("waiting: ").append(if (left > 0) (left / 60_000).toString() + " min (" + app.api.lastRateReason + ")" else "no").append('\n')
         sb.append("web player fallback: ").append(if (SpotifyOpen.enabled()) "on" else "off").append(", usable ").append(SpotifyOpen.usable())
-            .append(", signed in ").append(SpotifyOpen.signedIn()).append(", answers this run ").append(app.browse.spotify.webAnswers.get())
-            .append(" (failed ").append(app.browse.spotify.webFailed.get()).append(')')
+            .append(", signed in ").append(SpotifyOpen.signedIn()).append(", answers this run ").append(app.browse.spotify.webAnswers)
+            .append(" (failed ").append(app.browse.spotify.webFailed).append(')')
         // (2.5.0 round L1: the web sign-in window's last steps, hosts only)
         sb.append("\nweb sign-in (last 30): ").append(com.oneuibook.siren.next.playback.EventLogs.signIn.lines().ifEmpty { listOf("not opened this run") }.joinToString(" | "))
         when {
@@ -696,13 +720,13 @@ object SelfTest {
         // (A10: how many requests today, of what kind, and every 429; to see whether a "couldn't load" was Spotify's limit)
         val rq = add("spotify", "requests (today and this run)")
         val today = app.api.browseToday()
-        rq.done(if (app.api.count429.get() > 0 || today >= SpotifyApi.BROWSE_BUDGET) "WARN" else "INFO",
-            "${app.api.apiToday()} today (${today} browsing), 429 × ${app.api.count429.get()}", app.api.report())
+        rq.done(if (app.api.count429 > 0 || today >= SpotifyApi.BROWSE_BUDGET) "WARN" else "INFO",
+            "${app.api.apiToday()} today (${today} browsing), 429 × ${app.api.count429}", app.api.report())
         // (2.0.0 item 9, F6: the liked list's pages by where they came from, and the songs made ahead, their run and state)
         val lk = add("spotify", "liked list and songs made ahead")
         val list = app.browse.liked.list
         lk.done(if (list.devPages.get() > 10 || (com.oneuibook.siren.next.pregen.Pregen.running && app.onScreen)) "WARN" else "INFO",
-            "pages web ${list.webPages.get()} / developer API ${list.devPages.get()}, 429 × ${app.api.count429.get()}, pregen " +
+            "pages web ${list.webPages.get()} / developer API ${list.devPages.get()}, 429 × ${app.api.count429}, pregen " +
                 (if (com.oneuibook.siren.next.pregen.Pregen.running) "running" else "idle"),
             list.line() + "\n" + com.oneuibook.siren.next.pregen.Pregen.line() + "\nstopped: " + (com.oneuibook.siren.next.pregen.Pregen.stopped ?: "no"))
         for ((name, path, key) in listOf(Triple("Web API answer (/me)", "/me", "id"), Triple("player state (/me/player)", "/me/player", "device"),
@@ -875,7 +899,7 @@ object SelfTest {
         else { bad++; parts.add("public playlist failed"); detail.append("playlist: ").append(SpotifyOpen.lastFailure).append('\n') }
         // (API_MIN_PLAN B3: which queries the page taught the app, so a report shows what is still missing)
         detail.append("queries: ").append(SpotifyOpen.knownQueries())
-        app?.browse?.spotify?.let { s -> detail.append("\nempty web answers not used: ").append(s.webEmpty.get()).append(s.lastWebEmpty?.let { " (last $it)" } ?: "") }
+        app?.browse?.spotify?.let { s -> detail.append("\nempty web answers not used: ").append(s.webEmpty).append(s.lastWebEmpty?.let { " (last $it)" } ?: "") }
         lib.done(if (bad == 0) "PASS" else "FAIL", parts.joinToString(", "), detail.toString(), SystemClock.elapsedRealtime() - t0)
     }
 

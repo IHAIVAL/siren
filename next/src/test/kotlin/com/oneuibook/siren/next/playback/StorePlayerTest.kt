@@ -46,6 +46,22 @@ class StorePlayerTest {
         assertEquals(RepeatMode.ONE, state.repeat)
     }
 
+    /** 12-23 (워치 시스템 컨트롤러 사진): what the phone's session tells every controller outside, the watch's among them. */
+    @Test fun otherControllersAreOfferedPreviousAndNext() {
+        val c = org.robolectric.RuntimeEnvironment.getApplication()
+        val s = androidx.media3.session.MediaSession.Builder(c, StorePlayer({ state }, controls)).setId("skips").build()
+        ShadowLooper.idleMainLooper()
+        // (Robolectric keeps nothing of a platform session: what Media3 is about to give it, for its own player)
+        fun Any.ask(name: String, vararg args: Pair<Class<*>, Any>): Any = generateSequence<Class<*>>(javaClass) { it.superclass }.flatMap { it.declaredMethods.toList() }
+            .first { it.name == name && it.parameterTypes.toList() == args.map { a -> a.first } }.apply { isAccessible = true }.invoke(this, *args.map { it.second }.toTypedArray())!!
+        val impl = s.ask("getImpl")
+        val player = impl.ask("getPlayerWrapper")
+        val told = impl.ask("getMediaSessionLegacyStub").ask("createPlaybackStateCompat", player.javaClass to player).ask("getActions") as Long
+        val want = android.media.session.PlaybackState.ACTION_SKIP_TO_NEXT or android.media.session.PlaybackState.ACTION_SKIP_TO_PREVIOUS or android.media.session.PlaybackState.ACTION_PLAY_PAUSE
+        assertEquals(want, told and want)
+        s.release()
+    }
+
     @Test fun theLockScreenLineTakesTheArtistRowUnderTheTitle() {
         // (2.5.2 B-3) "♪ line" in the artist's place, "title · artist" as the display title; title and album stay
         val p = StorePlayer({ state }, controls)

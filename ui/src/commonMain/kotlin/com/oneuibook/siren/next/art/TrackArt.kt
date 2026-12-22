@@ -1,5 +1,7 @@
 package com.oneuibook.siren.next.art
 
+import com.oneuibook.siren.next.core.CoreNet
+import com.oneuibook.siren.next.core.wire
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
@@ -11,8 +13,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.ExecutorService
 
@@ -56,7 +56,8 @@ class TrackArtStore(
      * left and right beside the cover instead of the cover turned over.
      */
     private val buildWide: (Bitmap, Int) -> com.oneuibook.siren.next.look.MirrorCanvas.Sheet = com.oneuibook.siren.next.look.MirrorCanvas::buildWide,
-    private val fetch: (String) -> ByteArray? = ::download,
+    /** A test's answers in the network's place. */
+    private val fetch: ((String) -> ByteArray?)? = null,
 ) {
     private val made = MutableStateFlow<Map<TrackId, Art>>(emptyMap())
     val ready: StateFlow<Map<TrackId, Art>> = made
@@ -214,19 +215,8 @@ class TrackArtStore(
         return Picture(cover, wide)
     }
 
-    private fun cached(url: String): ByteArray? {
-        if (!url.startsWith("https://")) return null
-        val dir = File(cacheDir, "covers").apply { mkdirs() }
-        // (b106, user 12-13 "썸네일로 만든 앨범커버 화질은 이게 최선이야?": a YouTube Music song's cover is asked as large as
-        // YouTube has it, the smaller ones only where that one is not there; kept under the largest's name, so a
-        // smaller copy kept before is not taken for it)
-        val asks = com.oneuibook.siren.next.ytm.YtmArt.best(url)
-        val f = File(dir, sha1(asks.first()))
-        if (f.isFile && f.length() > 0) return f.readBytes()
-        val b = asks.firstNotNullOfOrNull { fetch(it) } ?: return null
-        runCatching { val tmp = File(dir, f.name + ".tmp"); tmp.writeBytes(b); tmp.renameTo(f) }
-        return b
-    }
+    /** The cover as large as its source has it (b106), from the disk copy when there is one. */
+    private fun cached(url: String): ByteArray? = CoreNet.pictures(fetch).cover(url.wire(), File(cacheDir, "covers").path.wire())
 
     // ---- the mirror sheets on disk ----
 
@@ -376,14 +366,6 @@ class TrackArtStore(
         private const val WIDE_MARK = "#sides"
 
         private fun sha1(s: String) = MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
-
-        fun download(url: String): ByteArray? = runCatching {
-            val c = URL(url).openConnection() as HttpURLConnection
-            c.instanceFollowRedirects = false
-            c.connectTimeout = 8000
-            c.readTimeout = 15000
-            try { if (c.responseCode == 200) c.inputStream.use { it.readBytes() } else null } finally { c.disconnect() }
-        }.getOrNull()
     }
 }
 

@@ -4,6 +4,7 @@
 
 pub mod json;
 pub mod number;
+pub mod web;
 
 pub use regex;
 use regex::Regex;
@@ -158,6 +159,10 @@ pub fn take(s: &str, n: usize) -> &str {
 
 pub fn nfkc(s: &str) -> String {
     s.nfkc().collect()
+}
+
+pub fn nfc(s: &str) -> String {
+    s.nfc().collect()
 }
 
 pub fn nfd(s: &str) -> String {

@@ -30,7 +30,6 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
 
 /**
  * b105 round, polish items (12-13): split-view rail cards (item 7), the search's segmented sources (item 9), the
@@ -94,9 +93,11 @@ class B105PolishTest {
     // ---- item 10: "재생처 표시 글자로 하지 말고 걍 로고로"
 
     @Test fun qualityLineHasTheMarkNotTheName() {
-        val src = File("src/main/kotlin/com/oneuibook/siren/next/ui/Plateau.kt").readText()
-        val call = src.substringAfter("FitLabel(Quality.line(").substringBefore("OutputChip(")
-        assertTrue("the line's words without the source's name: $call", call.startsWith("s),"))
+        val src = com.oneuibook.siren.next.Sources.file("ui/Plateau.kt").readText()
+        val call = src.substringAfter("val qualitySteps = ").substringBefore("OutputChip(")
+        // (a remote's line has the playing device's name instead, user 12-23)
+        assertTrue("the line's words without the source's name: $call", call.lineSequence().first().endsWith("else Quality.line(s)"))
+        assertEquals("both places draw those words", 2, call.split("FitLabel(qualitySteps, ").size - 1)
         assertTrue("the mark is drawn from the source", call.contains("logo = Quality.source(s)"))
         // (the marks are the account popup's: the same colours and glyphs)
         assertEquals(androidx.compose.ui.graphics.Color(0xFF1ED760), SourceMark.of(Source.SPOTIFY).bg)

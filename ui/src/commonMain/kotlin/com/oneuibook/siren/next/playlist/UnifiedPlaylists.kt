@@ -1,7 +1,21 @@
 package com.oneuibook.siren.next.playlist
 
 import com.oneuibook.siren.next.browse.BrowseItem
+import com.oneuibook.siren.next.core.ffi.Now
+import com.oneuibook.siren.next.core.ffi.PlaylistDone
+import com.oneuibook.siren.next.core.ffi.PlaylistEdit
+import com.oneuibook.siren.next.core.ffi.PlaylistFile
+import com.oneuibook.siren.next.core.ffi.PlaylistHead
+import com.oneuibook.siren.next.core.ffi.PlaylistNews
+import com.oneuibook.siren.next.core.ffi.SeenLikes
+import com.oneuibook.siren.next.core.ffi.LikeService
 import com.oneuibook.siren.next.core.ffi.Song
+import com.oneuibook.siren.next.core.ffi.SongLinkFile
+import com.oneuibook.siren.next.core.ffi.WholePlaylist
+import com.oneuibook.siren.next.core.ffi.playlistEntryJson
+import com.oneuibook.siren.next.core.ffi.playlistEntryOf
+import com.oneuibook.siren.next.core.ffi.playlistJson
+import com.oneuibook.siren.next.core.ffi.playlistOf
 import com.oneuibook.siren.next.core.ffi.songBest
 import com.oneuibook.siren.next.core.ffi.songMatch
 import com.oneuibook.siren.next.core.ffi.songNorm
@@ -15,19 +29,16 @@ import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.nio.charset.StandardCharsets
-import java.util.Locale
-import java.util.UUID
+import com.oneuibook.siren.next.core.ffi.Entry as CoreEntry
 import com.oneuibook.siren.next.core.ffi.Match as CoreMatch
 import com.oneuibook.siren.next.core.ffi.sameSong as coreSameSong
 import com.oneuibook.siren.next.core.ffi.sameSongs as coreSameSongs
 
 /**
  * Shared playlists ("공용 플레이리스트", old UnifiedPlaylist, PORT_PLAN 3.1–3.2): Spotify songs and songs on this phone in
- * one list, kept in `files/unified_playlists_v1.json` (written to a temporary file, then swapped in). The app's own likes
+ * one list, kept in `files/unified_playlists_v1.json` by the core (core/siren-sync). The app's own likes
  * (＋) are one of them, with the fixed id [LIKED_ID] (old 12-02, "그럼 저거 로컬 플레이리스트, 좋아요만 동작하게 하자": no
  * Spotify call then; [SpotifySync] sends them later, in batches).
  *
@@ -45,7 +56,7 @@ class UnifiedPlaylists(
      * the rows of songs on this phone (another device's number means another file), and on a new order.
      */
     @Volatile var device: () -> String = { "" }
-    /** A playlist was changed HERE (not by [applyRemote]): the Drive sync sends it; called outside the lock. */
+    /** A playlist was changed HERE (not by [take]): Siren 링크 tells the user's other Sirens; called outside the lock. */
     @Volatile var changed: ((String) -> Unit)? = null
 
     /** What [SpotifySync] is told (old static calls). */
@@ -115,30 +126,18 @@ class UnifiedPlaylists(
         else BrowseItem("track", id, uri, title, artist, art.ifEmpty { null }, durationMs = durationMs, albumUri = albumUri, albumName = album,
             artistUri = artistUri, artistName = artist)
 
-        fun toJson(): JSONObject = JSONObject().put("source", source).put("id", id).put("uri", uri).put("title", title).put("artist", artist)
-            .put("album", album).put("art", art).put("artistUri", artistUri).put("albumUri", albumUri).put("isrc", isrc).put("durationMs", durationMs)
-            .also { o ->
-                if (rid.isNotEmpty()) o.put("rid", rid)
-                if (at != 0L) o.put("at", at)
-                if (dev.isNotEmpty()) o.put("dev", dev)
-                if (oid.isNotEmpty()) o.put("oid", oid).put("ouri", ouri)
-            }
+        /** The row as the file has it (core/siren-sync, entry.rs). */
+        fun toJson(): JSONObject = JSONObject(playlistEntryJson(wire()))
+
+        internal fun wire() = CoreEntry(source.wire(), id.wire(), uri.wire(), title.wire(), artist.wire(), album.wire(), art.wire(),
+            artistUri.wire(), albumUri.wire(), isrc.wire(), durationMs, rid.wire(), at, dev.wire(), oid.wire(), ouri.wire())
 
         companion object {
-            fun fromJson(o: JSONObject?): Entry? {
-                if (o == null) return null
-                val e = Entry(o.optString("source", SRC_SPOTIFY), o.optString("id", ""), o.optString("uri", ""), o.optString("title", ""),
-                    o.optString("artist", ""), o.optString("album", ""), o.optString("art", ""), o.optString("artistUri", ""),
-                    o.optString("albumUri", ""), o.optString("isrc", ""), o.optLong("durationMs", 0L),
-                    o.optString("rid", ""), o.optLong("at", 0L), o.optString("dev", ""), o.optString("oid", ""), o.optString("ouri", ""))
-                if (e.uri.isEmpty()) return null
-                // (YouTube Music songs play again since 12-12, from their streams: kept when their video id is whole)
-                if (e.source == SRC_YTM || e.uri.startsWith(YTM_URI)) {
-                    val v = e.id.ifEmpty { e.uri.removePrefix(YTM_URI) }
-                    return if (YtmStream.isVideoId(v)) e.copy(source = SRC_YTM, id = v, uri = YTM_URI + v) else null
-                }
-                return e
-            }
+            /** Null for a row without a uri, or a YouTube Music song whose video id is not whole. */
+            fun fromJson(o: JSONObject?): Entry? = o?.let { playlistEntryOf(it.toString().wire()) }?.let { of(it) }
+
+            internal fun of(e: CoreEntry) = Entry(e.source, e.id, e.uri, e.title, e.artist, e.album, e.art, e.artistUri, e.albumUri, e.isrc,
+                e.durationMs, e.rid, e.at, e.dev, e.oid, e.ouri)
 
             /** A song row's item (old fromItem): a Spotify song, a file on the phone or a YouTube Music song; else null. */
             fun fromItem(it: BrowseItem?): Entry? {
@@ -177,7 +176,7 @@ class UnifiedPlaylists(
     data class Playlist(
         val id: String, val name: String, val desc: String = "", val tracks: List<Entry> = emptyList(), val cover: String = "",
         /**
-         * Siren 링크 L3 ([PlaylistMerge]): when the name and description were set, when the cover was chosen, when (and on
+         * Siren 링크 (core/siren-sync, merge.rs): when the name and description were set, when the cover was chosen, when (and on
          * which device) the songs were last put in another order, and the rows taken out (row id → when).
          */
         val nameAt: Long = 0, val coverAt: Long = 0, val orderAt: Long = 0, val orderBy: String = "",
@@ -191,28 +190,20 @@ class UnifiedPlaylists(
         fun songCovers(): List<String> = tracks.map { it.art }.filter { it.isNotEmpty() }.distinct()
         val liked: Boolean get() = id == LIKED_ID
 
-        fun toJson(): JSONObject = JSONObject().put("id", id).put("name", name).put("desc", desc).put("cover", cover)
-            .put("tracks", JSONArray().also { a -> tracks.forEach { a.put(it.toJson()) } })
-            .also { o ->
-                if (nameAt != 0L) o.put("nameAt", nameAt)
-                if (coverAt != 0L) o.put("coverAt", coverAt)
-                if (orderAt != 0L) o.put("orderAt", orderAt).put("orderBy", orderBy)
-                if (gone.isNotEmpty()) o.put("gone", JSONObject().also { g -> gone.toSortedMap().forEach { (k, v) -> g.put(k, v) } })
-            }
+        /** The playlist as the file has it (core/siren-sync, entry.rs). */
+        fun toJson(): JSONObject = JSONObject(playlistJson(wire()))
+
+        internal fun wire() = WholePlaylist(
+            PlaylistHead(id.wire(), name.wire(), desc.wire(), cover.wire(), nameAt, coverAt, orderAt, orderBy.wire(), gone.mapKeys { it.key.wire() }),
+            tracks.map { it.wire() })
 
         companion object {
-            fun fromJson(o: JSONObject?): Playlist? {
-                if (o == null) return null
-                val id = o.optString("id", ""); val name = o.optString("name", "")
-                if (id.isEmpty() || name.isEmpty()) return null
-                val a = o.optJSONArray("tracks")
-                val l = ArrayList<Entry>()
-                if (a != null) for (i in 0 until a.length()) Entry.fromJson(a.optJSONObject(i))?.let { l += it }
-                val gone = HashMap<String, Long>()
-                o.optJSONObject("gone")?.let { g -> for (k in g.keys()) gone[k] = g.optLong(k) }
-                return Playlist(id, name, o.optString("desc", ""), l, o.optString("cover", ""), o.optLong("nameAt", 0L),
-                    o.optLong("coverAt", 0L), o.optLong("orderAt", 0L), o.optString("orderBy", ""), gone)
-            }
+            /** Null without an id or a name. */
+            fun fromJson(o: JSONObject?): Playlist? = o?.let { playlistOf(it.toString().wire()) }?.let { of(it) }
+
+            internal fun of(p: WholePlaylist) = of(p.head, p.rows.map { Entry.of(it) })
+            internal fun of(h: PlaylistHead, tracks: List<Entry>) =
+                Playlist(h.id, h.name, h.desc, tracks, h.cover, h.nameAt, h.coverAt, h.orderAt, h.orderBy, h.gone)
         }
     }
 
@@ -231,11 +222,6 @@ class UnifiedPlaylists(
         /** The folder of the chosen photos: the one LocalArt reads "file://" keys from (with the phone albums' own covers). */
         const val COVER_DIR = "covers"
         private const val FILE_KEY = "file://"
-        private const val RID_CHARS = "abcdefghijkmnpqrstuvwxyz23456789"
-        private val rnd = java.security.SecureRandom()
-
-        /** A row id: 10 random characters (Siren 링크 L3). */
-        fun newRid(): String = String(CharArray(10) { RID_CHARS[rnd.nextInt(RID_CHARS.length)] })
 
         /** Whether [cover] is a photo kept on this phone (its file is not synced: each device keeps its own). */
         fun isPhotoCover(cover: String): Boolean = cover.startsWith(FILE_KEY) && cover.substringBefore('?').contains("/$COVER_DIR/")
@@ -278,12 +264,9 @@ class UnifiedPlaylists(
     }
 
     private val lock = Any()
-    private var cache: MutableList<Playlist>? = null
-    /**
-     * Playlists deleted here or on another device (id → when), kept so the Drive sync deletes them everywhere (Siren
-     * 링크 L3). In the file as `{"id", "gone"}` items, which an older Siren skips (no name).
-     */
-    private val dropped = HashMap<String, Long>()
+    /** The file and every change of it (core/siren-sync, playlists.rs); the screens read [cache], what it last told. */
+    private var kept: PlaylistFile? = null
+    private var cache: List<Playlist> = emptyList()
     private val _version = MutableStateFlow(0)
     /** Bumped on every change: pages draw again. */
     val version: StateFlow<Int> = _version
@@ -291,110 +274,49 @@ class UnifiedPlaylists(
     /** The app's liked songs, as player ids (＋'s ✓, the ✓ in song lists). */
     val likedIds: StateFlow<Set<TrackId>> = _likedIds
 
-    private fun file() = File(dir, FILE_NAME)
+    private fun outside() = Now(now(), device().wire(), likedName().wire())
 
-    private fun loaded(): MutableList<Playlist> {
-        cache?.let { return it }
-        val l = ArrayList<Playlist>()
-        dropped.clear()
-        var named = false
-        runCatching {
-            val f = file()
-            if (f.isFile && f.length() in 1..(8L * 1024 * 1024)) {
-                val a = JSONArray(f.readText(StandardCharsets.UTF_8))
-                for (i in 0 until a.length()) {
-                    val o = a.optJSONObject(i) ?: continue
-                    if (o.has("gone") && !o.has("name")) { o.optString("id").takeIf { it.isNotEmpty() }?.let { dropped[it] = o.optLong("gone") }; continue }
-                    Playlist.fromJson(o)?.let { p ->
-                        // (rows from before the Drive sync get their ids once, and the file is written again)
-                        val t = p.tracks.map { e -> if (e.rid.isEmpty()) { named = true; stamp(e) } else e }
-                        l += p.copy(cover = checkedCover(p), tracks = t)
-                    }
-                }
-            }
+    private fun file(): PlaylistFile = kept ?: PlaylistFile.open(dir.absolutePath.wire(), outside()).also { f ->
+        kept = f
+        cache = emptyList()
+        f.first()?.let { take(it) }
+    }
+
+    /** What the core changed, taken over into [cache]. */
+    private fun take(n: PlaylistNews) {
+        val changed = n.changed.associateBy { it.head.id }
+        val old = cache.associateBy { it.id }
+        cache = n.ids.mapNotNull { id ->
+            val c = changed[id] ?: return@mapNotNull old[id]
+            val rows = old[id]?.tracks.orEmpty()
+            val from = c.from.toInt(); val to = from + c.cut.toInt()
+            Playlist.of(c.head, rows.subList(0, from) + c.rows.map { Entry.of(it) } + rows.subList(to, rows.size))
         }
-        cache = l
-        if (named) save(l, bump = false) else publish(l)
-        return l
+        _likedIds.value = cache.firstOrNull { it.id == LIKED_ID }?.tracks?.mapNotNull { it.trackId() }?.toSet() ?: emptySet()
     }
 
-    private fun publish(l: List<Playlist>) {
-        _likedIds.value = l.firstOrNull { it.id == LIKED_ID }?.tracks?.mapNotNull { it.trackId() }?.toSet() ?: emptySet()
-    }
-
-    private fun save(l: MutableList<Playlist>, bump: Boolean = true) {
-        publish(l)
-        if (bump) _version.value++
-        runCatching {
-            val text = JSONArray().also { a ->
-                l.forEach { a.put(it.toJson()) }
-                dropped.toSortedMap().forEach { (k, v) -> a.put(JSONObject().put("id", k).put("gone", v)) }
-            }.toString()
-            val f = file()
-            f.parentFile?.mkdirs()
-            val tmp = File(f.parentFile, "$FILE_NAME.tmp")
-            tmp.writeText(text, StandardCharsets.UTF_8)
-            if (!tmp.renameTo(f)) { f.writeText(text, StandardCharsets.UTF_8); tmp.delete() }
-        }
-    }
-
-    private fun replace(l: MutableList<Playlist>, p: Playlist) { val i = l.indexOfFirst { it.id == p.id }; if (i >= 0) l[i] = p }
-
-    /** A row about to be put in: a fresh row id, when, and (a song on this phone) this device's. */
-    private fun stamp(e: Entry): Entry = e.copy(rid = newRid(), at = if (e.at != 0L) e.at else now(),
-        dev = if (e.net) "" else if (e.local && e.dev.isEmpty() && e.oid.isEmpty()) device() else e.dev)
-
-    /** [rows] taken out of [p]: written down as gone (row id → now) for the Drive sync. */
-    private fun without(p: Playlist, rows: List<Entry>): Playlist {
-        if (rows.isEmpty()) return p
-        val t = now()
-        val ids = rows.map { it.rid }.toSet()
-        return p.copy(tracks = p.tracks.filterNot { it.rid in ids }, gone = p.gone + rows.filter { it.rid.isNotEmpty() }.associate { it.rid to t })
+    /** One change ([f]), and what is new of it. */
+    private fun edit(f: PlaylistFile.(Now) -> PlaylistDone): PlaylistDone = synchronized(lock) {
+        file().f(outside()).also { d -> d.news?.let { take(it); _version.value++ } }
     }
 
     private fun told(id: String) { changed?.invoke(id) }
 
-    fun list(): List<Playlist> = synchronized(lock) { ArrayList(loaded()) }
+    fun list(): List<Playlist> = synchronized(lock) { file(); cache }
 
-    fun get(id: String?): Playlist? = if (id == null) null else synchronized(lock) { loaded().firstOrNull { it.id == id } }
+    fun get(id: String?): Playlist? = if (id == null) null else list().firstOrNull { it.id == id }
 
     /** A new playlist on top; null without a name. */
     fun create(name: String?, desc: String?): Playlist? {
-        if (name.isNullOrBlank()) return null
-        return synchronized(lock) {
-            val l = loaded()
-            val p = Playlist("upl_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12), name.trim(), desc?.trim().orEmpty(), nameAt = now())
-            l.add(0, p)
-            save(l)
-            p
-        }.also { told(it.id) }
+        val d = edit { create(name.wire(), desc.wire(), it) }
+        if (!d.ok) return null
+        return get(d.id).also { told(d.id) }
     }
 
-    fun rename(id: String, name: String?, desc: String?): Boolean {
-        if (name.isNullOrBlank()) return false
-        return synchronized(lock) {
-            val l = loaded()
-            val p = l.firstOrNull { it.id == id } ?: return false
-            replace(l, p.copy(name = name.trim(), desc = desc?.trim().orEmpty(), nameAt = now()))
-            save(l)
-            true
-        }.also { if (it) told(id) }
-    }
+    fun rename(id: String, name: String?, desc: String?): Boolean =
+        edit { rename(id.wire(), name.wire(), desc.wire(), it) }.ok.also { if (it) told(id) }
 
-    fun delete(id: String): Boolean {
-        val gone = synchronized(lock) {
-            val l = loaded()
-            val i = l.indexOfFirst { it.id == id }
-            if (i < 0) return false
-            l.removeAt(i)
-            dropped[id] = now()
-            save(l)
-            runCatching { coverFile(id).delete() }
-            true
-        }
-        if (gone) { sync?.deleted(id); told(id) }
-        return gone
-    }
+    fun delete(id: String): Boolean = edit { delete(id.wire(), it) }.ok.also { if (it) { sync?.deleted(id); told(id) } }
 
     // ---- the chosen cover (b83 item 9)
 
@@ -402,58 +324,27 @@ class UnifiedPlaylists(
     fun coverFile(id: String): File = File(File(dir, COVER_DIR), "$id.jpg")
 
     /**
-     * A stored [Playlist.cover] as it can be shown: a photo's key points at this folder's [coverFile] again (the files
-     * folder may have moved) and is dropped when the file is gone; anything else as it is.
-     */
-    private fun checkedCover(p: Playlist): String {
-        // (a phone album's own cover chosen from the songs is a "file://" key too, but of another file)
-        if (!p.cover.startsWith(FILE_KEY) || !p.cover.substringBefore('?').endsWith("/$COVER_DIR/${p.id}.jpg")) return p.cover
-        val f = coverFile(p.id)
-        if (!f.isFile) return ""
-        return FILE_KEY + f.absolutePath + "?v=" + p.cover.substringAfterLast("?v=", "0")
-    }
-
-    /**
      * [id]'s cover is one of its songs' pictures ([art] among [Playlist.songCovers]), or the first song's again ([art]
      * ""); a photo chosen before is deleted. False for anything else.
      */
-    fun setCover(id: String, art: String): Boolean = synchronized(lock) {
-        val l = loaded()
-        val p = l.firstOrNull { it.id == id } ?: return false
-        if (art.isNotEmpty() && art !in p.songCovers()) return false
-        runCatching { coverFile(id).delete() }
-        if (p.cover != art) { replace(l, p.copy(cover = art, coverAt = now())); save(l) }
-        true
-    }.also { if (it) told(id) }
+    fun setCover(id: String, art: String): Boolean = edit { setCover(id.wire(), art.wire(), it) }.ok.also { if (it) told(id) }
 
     /**
      * [id]'s cover is the photo just written to [coverFile]. The key changes with every photo ([stamp]), so no picture
      * kept in memory under the last one is shown. False when the file isn't there.
      */
-    fun coverFromFile(id: String, stamp: Long = System.currentTimeMillis()): Boolean = synchronized(lock) {
-        val l = loaded()
-        val p = l.firstOrNull { it.id == id } ?: return false
-        val f = coverFile(id)
-        if (!f.isFile || f.length() == 0L) return false
-        replace(l, p.copy(cover = FILE_KEY + f.absolutePath + "?v=" + stamp, coverAt = now()))
-        save(l)
-        true
-    }.also { if (it) told(id) }
+    fun coverFromFile(id: String, stamp: Long = System.currentTimeMillis()): Boolean =
+        edit { coverFromFile(id.wire(), stamp, it) }.ok.also { if (it) told(id) }
 
     // ---- likes kept in the app
 
     /** The liked songs' playlist, made (named [likedName]) when [make] and it is not there. */
-    fun liked(make: Boolean): Playlist? = synchronized(lock) {
-        val l = loaded()
-        l.firstOrNull { it.id == LIKED_ID } ?: if (!make) null else Playlist(LIKED_ID, likedName()).also { l.add(0, it); save(l) }
-    }
-
-    private fun same(e: Entry, t: TrackId) = e.trackId() == t
+    fun liked(make: Boolean): Playlist? = get(LIKED_ID) ?: if (!make) null else { edit { makeLiked(it) }; get(LIKED_ID) }
 
     /** Whether [t] is among the app's liked songs. */
     fun isLiked(t: TrackId?): Boolean {
         if (t == null) return false
-        synchronized(lock) { loaded() }
+        list()
         return t in likedIds.value
     }
 
@@ -462,29 +353,12 @@ class UnifiedPlaylists(
      * written down for Spotify too (old 12-02: the app's likes go there, gathered; files on the phone stay here).
      */
     fun toggleLiked(e: Entry?): Boolean {
-        val t = e?.trackId() ?: return false
-        val sent = ArrayList<Pair<String, Boolean>>()
-        val now = synchronized(lock) {
-            val l = loaded()
-            val p = l.firstOrNull { it.id == LIKED_ID }
-            if (p != null && p.tracks.any { same(it, t) }) {
-                p.tracks.filter { same(it, t) }.forEach { sent += it.uri to false }
-                replace(l, without(p, p.tracks.filter { same(it, t) }))
-                save(l)
-                false
-            } else {
-                if (e.uri.isEmpty()) return false
-                val base = p ?: Playlist(LIKED_ID, likedName()).also { l.add(0, it) }
-                if (p == null) save(l)
-                replace(l, base.copy(tracks = listOf(stamp(e)) + base.tracks))
-                save(l)
-                sent += e.uri to true
-                true
-            }
-        }
-        sent.forEach { (u, on) -> sync?.liked(u, on) }
+        if (e == null) return false
+        val d = edit { toggleLiked(e.wire(), it) }
+        if (d.news == null) return false
+        d.likes.forEach { sync?.liked(it.uri, it.on) }
         told(LIKED_ID)
-        return now
+        return d.ok
     }
 
     /**
@@ -492,99 +366,58 @@ class UnifiedPlaylists(
      * app's own and in Spotify's order; songs already liked here are left as they are. Nothing goes to Spotify (they
      * are liked there already). How many were added.
      */
-    fun importLiked(es: List<Entry>): Int = synchronized(lock) {
-        val l = loaded()
-        val p = l.firstOrNull { it.id == LIKED_ID }
-        val have = p?.tracks?.mapNotNull { it.trackId() }?.toMutableSet() ?: mutableSetOf()
-        val add = es.filter { it.uri.isNotEmpty() && it.trackId()?.let(have::add) == true }.map { stamp(it) }
-        if (add.isEmpty()) return 0
-        val base = p ?: Playlist(LIKED_ID, likedName()).also { l.add(0, it) }
-        replace(l, base.copy(tracks = base.tracks + add))
-        save(l)
-        add.size
-    }.also { if (it > 0) told(LIKED_ID) }
+    fun importLiked(es: List<Entry>): Int =
+        edit { now -> importLiked(es.map { it.wire() }, now) }.count.toInt().also { if (it > 0) told(LIKED_ID) }
+
+    /**
+     * The likes given in a service's own app ([s], its list as it is now) come into the app's: all of them the first
+     * time, later those that are new since [seen]. They only come in, and nothing goes back to the service. How many came.
+     */
+    fun takeLikes(s: LikeService, seen: SeenLikes): Int =
+        edit { takeLikes(s, seen, it) }.count.toInt().also { if (it > 0) told(LIKED_ID) }
+
+    /**
+     * The songs of [id] with the same song of several sources in one: the places of each one's rows in
+     * [Playlist.tracks] ([links]: the songs known to be the same, or known not to be).
+     */
+    fun together(id: String, links: SongLinkFile?): List<List<Int>> =
+        synchronized(lock) { file().together(id.wire(), links) }.map { l -> l.map { it.toInt() } }
 
     fun addEntry(id: String, e: Entry?): Boolean = e != null && addEntries(id, listOf(e)) > 0
 
     /** Adds several songs at once (one save), e.g. a whole album; how many were added. */
     fun addEntries(id: String, es: List<Entry?>): Int {
         val add = es.filterNotNull().filter { it.uri.isNotEmpty() }
-        val n = synchronized(lock) {
-            val l = loaded()
-            val p = l.firstOrNull { it.id == id } ?: return 0
-            if (add.isEmpty()) return 0
-            replace(l, p.copy(tracks = p.tracks + add.map { stamp(it) }))
-            save(l)
-            add.size
-        }
+        val n = edit { now -> add(id.wire(), add.map { it.wire() }, now) }.count.toInt()
+        if (n == 0) return 0
         told(id)
         if (id == LIKED_ID) add.forEach { sync?.liked(it.uri, true) } else sync?.added(id, add.map { it.uri })
         return n
     }
 
     fun removeTrack(id: String, index: Int): Boolean {
-        val gone = synchronized(lock) {
-            val l = loaded()
-            val p = l.firstOrNull { it.id == id } ?: return false
-            if (index !in p.tracks.indices) return false
-            val g = p.tracks[index]
-            replace(l, if (g.rid.isNotEmpty()) without(p, listOf(g)) else p.copy(tracks = p.tracks.filterIndexed { i, _ -> i != index }))
-            save(l)
-            g
-        }
+        if (index < 0) return false
+        val d = edit { remove(id.wire(), index.toUInt(), it) }
+        if (!d.ok) return false
         told(id)
         // (taken out of the liked songs is a like taken back; other playlists' removals stay in the app)
-        if (id == LIKED_ID) sync?.liked(gone.uri, false)
+        d.likes.forEach { sync?.liked(it.uri, it.on) }
         return true
     }
 
-    fun moveTrack(id: String, from: Int, to: Int): Boolean = synchronized(lock) {
-        val l = loaded()
-        val p = l.firstOrNull { it.id == id } ?: return false
-        if (from !in p.tracks.indices || to !in p.tracks.indices || from == to) return false
-        val t = p.tracks.toMutableList()
-        t.add(to, t.removeAt(from))
-        replace(l, p.copy(tracks = t, orderAt = now(), orderBy = device()))
-        save(l)
-        true
-    }.also { if (it) told(id) }
-
-    // ---- Siren 링크 L3: the Drive sync's side (docs/SIREN_LINK_PLAN.md §7)
-
-    /** Every playlist id this phone knows: kept ones and deleted ones. */
-    fun syncIds(): Set<String> = synchronized(lock) { loaded().map { it.id }.toSet() + dropped.keys }
-
-    /** [id] as the sync sees it: the playlist (or null) and when it was deleted (0: never). */
-    fun syncState(id: String): Pair<Playlist?, Long> = synchronized(lock) { loaded().firstOrNull { it.id == id } to (dropped[id] ?: 0L) }
-
-    /**
-     * Another device's change, put together with this phone's ([PlaylistMerge]): [p] replaces the playlist (null: it is
-     * deleted, at [droppedAt]). Nothing goes to Spotify or YouTube Music (the device that made the change sent it) and
-     * [changed] is not called. A new playlist goes on top, under the liked songs.
-     */
-    fun applyRemote(id: String, p: Playlist?, droppedAt: Long) = applyRemote(id) { _, _ -> p to droppedAt }
-
-    /**
-     * As above, with [f] given what is here now (under the lock: a change made here meanwhile is not lost, [f] puts it
-     * together) and returning the playlist and when it was deleted.
-     */
-    fun applyRemote(id: String, f: (Playlist?, Long) -> Pair<Playlist?, Long>) {
-        synchronized(lock) {
-            val l = loaded()
-            val (p, droppedAt) = f(l.firstOrNull { it.id == id }, dropped[id] ?: 0L)
-            if (droppedAt > 0) dropped[id] = droppedAt else dropped.remove(id)
-            val i = l.indexOfFirst { it.id == id }
-            if (p == null) {
-                if (i >= 0) { l.removeAt(i); runCatching { coverFile(id).delete() } }
-            } else {
-                val q = if (id == LIKED_ID) p.copy(name = l.getOrNull(i)?.name ?: likedName()) else p
-                if (i >= 0) l[i] = q.copy(cover = checkedCover(q))
-                else l.add(if (l.firstOrNull()?.id == LIKED_ID && id != LIKED_ID) 1 else 0, q.copy(cover = checkedCover(q)))
-            }
-            save(l)
-        }
+    fun moveTrack(id: String, from: Int, to: Int): Boolean {
+        if (from < 0 || to < 0) return false
+        return edit { moveTrack(id.wire(), from.toUInt(), to.toUInt(), it) }.ok.also { if (it) told(id) }
     }
 
+    // ---- Siren 링크 (docs/SIREN_LINK_PLAN.md §7)
+
+    /** What the core keeps the same on the user's other Sirens (core/siren-link, share.rs). */
+    internal fun core(): PlaylistFile = synchronized(lock) { file() }
+
+    /** Another device's change. Nothing goes to Spotify or YouTube Music (the device that made it sent it), and [changed] is not called. */
+    internal fun take(change: PlaylistEdit) { edit { change.make(it) } }
+
     /** Reads the file again (tests). */
-    fun resetForTest() = synchronized(lock) { cache = null; loaded(); Unit }
+    fun resetForTest() = synchronized(lock) { kept = null; file(); Unit }
 }

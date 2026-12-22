@@ -1,5 +1,7 @@
 package com.oneuibook.siren.next.art
 
+import com.oneuibook.siren.next.core.ffi.MotionFile
+import com.oneuibook.siren.next.core.wire
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
@@ -7,7 +9,6 @@ import com.oneuibook.siren.next.state.TrackId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
-import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.Executor
 
@@ -27,7 +28,7 @@ import java.util.concurrent.Executor
  *  - M3 the H.264 variant at most 1080 wide, when it is one file ([fileOf]), from Apple's video hosts only, no redirect,
  *    at most [MAX_BYTES]; its sound track taken off and its first picture kept, as a Canvas clip. Kept per Apple album
  *    (one file for all its songs) in [dir]; past [MAX_TOTAL] the ones longest unused go. A song or album with none is
- *    written down and not asked again for [NONE_MS]; a fault is asked again after [RETRY_MS].
+ *    written down and not asked again for 7 days; a fault is asked again after [RETRY_MS].
  *  - Its own switch rules it, not the Canvas one (2.9.5, user "영상 끄면 그것도 꺼지는거야"); [asking] keeps it off a
  *    metered network unless Canvas is set to "항상".
  *
@@ -52,7 +53,8 @@ class MotionStore(
 ) {
     class Look(val value: String?, val why: String = "", val retry: Boolean = false)
 
-    private val record = MotionRecord(recordFile ?: File(dir, "record.json"))
+    /** Which Apple album a song's is ("" none), and which albums have a moving cover (the core's). */
+    private val record by lazy { MotionFile.open((recordFile ?: File(dir, "record.json")).path.wire()) }
 
     private val made = MutableStateFlow<Map<TrackId, Clip>>(emptyMap())
     val ready: StateFlow<Map<TrackId, Clip>> = made
@@ -101,7 +103,7 @@ class MotionStore(
      */
     fun followPage(key: String, find: () -> Look) {
         if (!shows() || key in pageMade.value) return
-        record.song(key)?.album?.takeIf { it.isNotEmpty() }?.let { a -> clipOf(a)?.let { c -> publishPage(key, c); return } }
+        record.albumOf(key.wire(), clock())?.takeIf { it.isNotEmpty() }?.let { a -> clipOf(a)?.let { c -> publishPage(key, c); return } }
         if (!asking()) return
         val go = synchronized(this) {
             (key !in pagePending && clock() >= (pageLater[key] ?: 0L)).also { if (it) pagePending += key }
@@ -123,18 +125,15 @@ class MotionStore(
     }
 
     private fun known(id: TrackId): Clip? {
-        val album = record.song(id.value)?.album?.takeIf { it.isNotEmpty() } ?: return null
+        val album = record.albumOf(id.value.wire(), clock())?.takeIf { it.isNotEmpty() } ?: return null
         return clipOf(album)
     }
 
     private fun clipOf(album: String): Clip? {
-        val r = record.album(album) ?: return null
-        if (!r.has || r.w <= 0 || r.h <= 0) return null
+        val r = record.size(album)?.takeIf { it.w > 0 && it.h > 0 } ?: return null
         val f = File(dir, "$album.mp4").takeIf { it.isFile && it.length() > 0L } ?: return null
         return Clip(f, r.w, r.h, onCover = true)
     }
-
-    private fun fresh(at: Long) = clock() - at < NONE_MS
 
     private fun take(t: Track) = take(t.id.value, { albumOf(t) }, { retry(t.id) }) { publish(t.id, it) }
 
@@ -143,11 +142,9 @@ class MotionStore(
      * written down ("" for none; a fault not). Blocking: off the main thread. Shared by the album page's editor's notes.
      */
     fun appleAlbum(key: String, find: () -> Look): Look { synchronized(albumLock) {
-        val s = record.song(key)
-        if (s != null && (s.album.isNotEmpty() || (fresh(s.at) && s.v >= MotionRecord.LOOK_V))) return Look(s.album.ifEmpty { null }, "written down as none")
+        record.albumOf(key.wire(), clock())?.let { return Look(it.ifEmpty { null }, "written down as none") }
         val a = find()
-        if (a.value.isNullOrEmpty()) { if (!a.retry) record.putSong(key, MotionRecord.Song("", clock())); return a }
-        record.putSong(key, MotionRecord.Song(a.value, clock()))
+        if (!a.value.isNullOrEmpty() || !a.retry) record.putAlbumOf(key.wire(), a.value.wire(), clock())
         return a
     } }
 
@@ -160,8 +157,7 @@ class MotionStore(
         val album = a.value
         if (album.isNullOrEmpty()) { lastSkip = "album: " + a.why; if (a.retry) again(); return }
         clipOf(album)?.let { c -> c.file.setLastModified(clock()); out(c); return }
-        val r = record.album(album)
-        if (r != null && !r.has && fresh(r.at) && r.v >= MotionRecord.LOOK_V) return
+        if (record.hasNone(album.wire(), clock())) return
         val master = squareOf(album)
         val url = master.value
         if (url.isNullOrEmpty()) {
@@ -191,13 +187,13 @@ class MotionStore(
         f.setLastModified(clock())
         val still = File(dir, "$album.jpg.part")
         if (runCatching { firstPicture(f, still) }.getOrDefault(false) && still.length() > 0L) still.renameTo(File(dir, "$album.jpg")) else still.delete()
-        record.putAlbum(album, MotionRecord.Album(true, size[0], size[1], clock()))
+        record.putCover(album.wire(), size[0], size[1], clock())
         lastSkip = null
         trimDisk()
         out(Clip(f, size[0], size[1], onCover = true))
     }
 
-    private fun none(album: String, why: String) = record.putAlbum(album, MotionRecord.Album(false, at = clock(), note = why))
+    private fun none(album: String, why: String) = record.putNone(album.wire(), why.wire(), clock())
 
     private fun retry(id: TrackId) = synchronized(this) { later[id] = clock() + RETRY_MS }
 
@@ -217,7 +213,7 @@ class MotionStore(
     }
 
     /** Albums kept with a moving cover / written down as none (the self test). */
-    fun counts(): Pair<Int, Int> = record.counts()
+    fun counts(): Pair<Int, Int> = record.counts().let { it.with to it.without }
 
     /** Bytes kept (Settings' "보관한 영상" counts them with Canvas's). */
     fun bytes(): Long = dir.listFiles { x -> x.name.endsWith(".mp4") }?.sumOf { it.length() } ?: 0L
@@ -225,7 +221,7 @@ class MotionStore(
     /** Settings > "지우기": every kept cover and what was written down go. */
     fun clear() {
         dir.listFiles()?.forEach { it.delete() }
-        record.retain { false }
+        record.clear()
         synchronized(this) { later.clear(); pageLater.clear() }
         made.value = emptyMap()
         pageMade.value = emptyMap()
@@ -235,7 +231,6 @@ class MotionStore(
         /** The 12-08 self test's 1080 × 1080 file was 10 MB for 22.7 s. */
         const val MAX_BYTES = 24L * 1024 * 1024
         const val MAX_TOTAL = 200L * 1024 * 1024
-        const val NONE_MS = 7L * 24 * 3600 * 1000
         const val RETRY_MS = 10L * 60 * 1000
         const val MEMORY = 8
         const val DIR = "apple_motion"
@@ -243,54 +238,5 @@ class MotionStore(
 
         /** An album page's key in the record: "page:" + the album's uri ("spotify:album:…", "apple:album:…"). */
         fun pageKey(albumUri: String) = "page:$albumUri"
-    }
-}
-
-/** The moving covers' record: song → its Apple album ("" none), album → its cover or none. One JSON file. */
-class MotionRecord(private val file: File) {
-    companion object {
-        /**
-         * The look's version: 2 = b92's words-only searches; 3 = b97's catalog with the web player's token; 4 = 2.8.2's
-         * other stores and the web player's page followed to where it moved. A "none" (song or album) written by an
-         * older look is asked again once.
-         */
-        const val LOOK_V = 4
-    }
-
-    /** [v]: the album search a "none" was written by ([LOOK_V]); one from an older search is asked again. */
-    data class Song(val album: String, val at: Long, val v: Int = LOOK_V)
-    data class Album(val has: Boolean, val w: Int = 0, val h: Int = 0, val at: Long = 0L, val note: String? = null, val v: Int = LOOK_V)
-
-    private var songs: HashMap<String, Song>? = null
-    private var albums: HashMap<String, Album>? = null
-
-    @Synchronized fun song(key: String): Song? { load(); return songs!![key] }
-    @Synchronized fun album(key: String): Album? { load(); return albums!![key] }
-    @Synchronized fun putSong(key: String, s: Song) { load(); songs!![key] = s; save() }
-    @Synchronized fun putAlbum(key: String, a: Album) { load(); albums!![key] = a; save() }
-    @Synchronized fun counts(): Pair<Int, Int> { load(); return albums!!.values.count { it.has } to albums!!.values.count { !it.has } }
-    @Synchronized fun retain(keep: (String) -> Boolean) { load(); albums!!.keys.retainAll(keep); songs!!.clear(); save() }
-
-    private fun load() {
-        if (songs != null) return
-        val ss = HashMap<String, Song>(); val aa = HashMap<String, Album>()
-        runCatching {
-            val o = JSONObject(file.readText())
-            o.optJSONObject("s")?.let { s -> for (k in s.keys()) s.optJSONObject(k)?.let { e -> ss[k] = Song(e.optString("a"), e.optLong("t"), e.optInt("v", 1)) } }
-            o.optJSONObject("a")?.let { a -> for (k in a.keys()) a.optJSONObject(k)?.let { e ->
-                aa[k] = Album(e.optBoolean("c"), e.optInt("w"), e.optInt("h"), e.optLong("t"), e.optString("n").takeIf { it.isNotEmpty() }, e.optInt("v", 1)) } }
-        }
-        songs = ss; albums = aa
-    }
-
-    private fun save() {
-        val s = JSONObject(); for ((k, v) in songs!!) s.put(k, JSONObject().put("a", v.album).put("t", v.at).put("v", v.v))
-        val a = JSONObject(); for ((k, v) in albums!!) a.put(k, JSONObject().put("c", v.has).put("w", v.w).put("h", v.h).put("t", v.at).put("v", v.v).also { e -> v.note?.let { e.put("n", it) } })
-        runCatching {
-            file.parentFile?.mkdirs()
-            val tmp = File(file.parentFile, file.name + ".tmp")
-            tmp.writeText(JSONObject().put("s", s).put("a", a).toString())
-            if (!tmp.renameTo(file)) tmp.delete()
-        }
     }
 }

@@ -4,7 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * 2.5.1 design C (user's spec 12-11): the tab pill, the music bar and home's cards share one frosted material,
@@ -12,8 +11,7 @@ import java.io.File
  * and none of them sets a blur, saturation, tint or rim of its own. Read from the sources, as the material is drawn.
  */
 class DesignCGlassTest {
-    private val main = File("src/main/kotlin/com/oneuibook/siren/next")
-    private fun src(path: String) = File(main, path).readText()
+    private fun src(path: String) = com.oneuibook.siren.next.Sources.file(path).readText()
 
     @Test fun theSharedMaterialIsTheBarsGlassAtTheLeastBlur() {
         val glass = src("look/Glass.kt")
@@ -45,7 +43,7 @@ class DesignCGlassTest {
     @Test fun homeCardsAreGlassOnlyOnHome() {
         val host = src("browse/BrowseHost.kt")
         assertTrue(host.contains("LocalCardGlass provides (tab == Tab.HOME && route == null)"))
-        val uses = main.walkTopDown().filter { it.isFile && it.extension == "kt" }
+        val uses = com.oneuibook.siren.next.Sources.all()
             .filter { Regex("""LocalCardGlass provides""").containsMatchIn(it.readText()) }.map { it.name }.toList()
         assertEquals(listOf("BrowseHost.kt"), uses)
     }

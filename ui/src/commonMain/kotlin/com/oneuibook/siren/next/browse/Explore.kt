@@ -115,19 +115,23 @@ object ExploreRows {
     }
 }
 
+/** What the unified explore puts over a source's page; it is given that page's "새로 추천" (null: it has none). */
+typealias ExploreHead = @Composable (again: (() -> Unit)?) -> Unit
+
 @Composable
-fun ExplorePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refresh: Int) {
+fun ExplorePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refresh: Int, head: ExploreHead? = null) {
     val ctx = LocalContext.current
     val win = rememberWin()
     val profile by m.profile.collectAsState()
     val liked by m.checks.collectAsState()
     var salt by rememberSaveable { mutableIntStateOf(0) }
     PageFrame(stringResource(R.string.tab_explore), padding, avatar = { AccountButton(m) }) {
+        if (head != null) item(key = "head") { head(if (m.loggedIn()) ({ salt++ }) else null) }
         if (!m.loggedIn()) {
             item { MessageCard(BIcon.PROFILE, ctx.getString(R.string.connect_message), ctx.getString(R.string.connect_spotify), a::login) }
             return@PageFrame
         }
-        item(key = "refresh") {
+        if (head == null) item(key = "refresh") {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 2.dp), horizontalArrangement = Arrangement.End) {
                 RefreshChip { salt++ }
             }

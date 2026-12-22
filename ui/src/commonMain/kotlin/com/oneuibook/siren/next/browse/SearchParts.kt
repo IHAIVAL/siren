@@ -90,7 +90,7 @@ internal object SearchParts {
                 .pressable(Press.BUTTON, { s.choosing = !s.choosing }, stringResource(R.string.search_where))
                 .background(look.chip, SquircleShape).border(0.8.dp, if (look.dark) Color(0x29FFFFFF) else Color(0x1A000000), SquircleShape)
                 .padding(start = 10.dp, end = 8.dp, top = 6.5.dp, bottom = 6.5.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (u.ask.from.isNotEmpty()) { SourceMarks(u.ask.from, 17.dp); Spacer(Modifier.width(6.dp)) }
+                if (u.ask.from.isNotEmpty()) { SourceMarks(SearchMerge.SHOWN.filter { it in u.ask.from }, 17.dp); Spacer(Modifier.width(6.dp)) }
                 BasicText(stringResource(scopeName(u.ask.scope)), style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = look.text))
                 Icon(BIcon.CHEVRON, look.text2, Modifier.padding(start = 2.dp).size(16.dp).rotate(90f), size = 12f)
             }
@@ -145,7 +145,8 @@ internal object SearchParts {
             item(key = "gap") { Spacer(Modifier.height(8.dp)) }
             rows("row", u.rows, u, t, liked)
             if (u.songBones > 0) item(key = "bones") { Skeleton.TrackRows(u.songBones) }
-            failed(u, t)
+            failed(u, t, late = false)
+            failed(u, t, late = true)
             return
         }
         val card = u.top != null || u.topBone
@@ -178,21 +179,31 @@ internal object SearchParts {
         }
         if ((!card || cols == 1) && u.songBones > 0) item(key = "bones") { Skeleton.TrackRows(u.songBones) }
         if ((!card || cols == 1) && u.allSongs) item(key = "allSongs") { more() }
-        failed(u, t)
+        failed(u, t, late = false)
         if (u.signIn) item(key = "signIn") { SignIn() }
-        if (u.videos.isNotEmpty()) {
+        fun videos() {
+            if (u.videos.isEmpty()) return
             item(key = "videosHead") { SectionTitle(stringResource(R.string.ytm_videos)) }
             rows("video", u.videos, u, t, liked)
             item(key = "allVideos") { ShowAll(stringResource(R.string.search_all_videos)) { s.kind = SearchKind.VIDEOS } }
         }
-        val (books, shelves) = u.shelves.partition { it.kind == null && !it.shows }
-        shelves.forEach { shelf(it, m, a) }
+        val alone = u.ask.scope != SearchScope.ALL
+        if (alone) videos()
+        val (late, own) = u.shelves.partition { it.late }
+        val (books, shelves) = own.partition { it.kind == null && !it.shows }
+        // (whose a card is, where the shelves hold two services')
+        val marked = Source.SPOTIFY in u.ask.from && Source.YTM in u.ask.from
+        shelves.forEach { shelf(it, m, a, marked) }
         if (u.shelfBone) item(key = "shelfBone") { Column(Modifier.padding(top = 40.dp)) { Skeleton.ReleaseRail(SHELF) } }
         if (u.episodes.isNotEmpty()) {
             item(key = "episodesHead") { SectionTitle(stringResource(R.string.search_episodes)) }
             rows("episode", u.episodes, u, t, liked)
         }
-        books.forEach { shelf(it, m, a) }
+        books.forEach { shelf(it, m, a, marked) }
+        // (S3: what only the source that follows has stands under all of the first one's, so nothing moves when it comes)
+        late.forEach { shelf(it, m, a, marked) }
+        if (!alone) videos()
+        failed(u, t, late = true)
         if (u.ask.picking && u.ask.scope == SearchScope.YTM) item(key = "pickVideos") { PickVideos(u.ask.q) }
         // (how YouTube Music's rows play, at the foot: the card and the songs come first)
         if (u.ask.scope == SearchScope.YTM && (u.songs.isNotEmpty() || u.videos.isNotEmpty())) item(key = "note") {
@@ -202,16 +213,24 @@ internal object SearchParts {
 
     private val SHELF = 120.dp
 
-    private fun LazyListScope.shelf(x: SearchShelf, m: BrowseModel, a: BrowseActions) = item(key = "shelf:${x.kind}:${x.shows}") {
+    private fun LazyListScope.shelf(x: SearchShelf, m: BrowseModel, a: BrowseActions, marked: Boolean) = item(key = "shelf:${x.kind}:${x.shows}") {
         SectionTitle(stringResource(x.kind?.let(::kindName) ?: if (x.shows) R.string.lib_shows else R.string.lib_audiobooks))
-        Rail(x.hits, SHELF, 10, key = { it.key }) { _, h -> if (h.item.isArtist) ArtistCard(h.item, SHELF) { m.openItem(h.item, a) } else SquareCard(h.item, SHELF) { m.openItem(h.item, a) } }
+        Rail(x.hits, SHELF, 10, key = { it.key }) { _, h ->
+            Box {
+                if (h.item.isArtist) ArtistCard(h.item, SHELF) { m.openItem(h.item, a) } else SquareCard(h.item, SHELF) { m.openItem(h.item, a) }
+                if (marked) Box(Modifier.size(SHELF)) { SourceMarks(h.marks, 22.dp, Modifier.align(Alignment.BottomEnd).padding(if (h.item.isArtist) 4.dp else 6.dp)) }
+            }
+        }
     }
 
     @Composable
     private fun SignIn() = Box(Modifier.testTag(TAG_YTM_SIGN_IN)) { Caption(stringResource(R.string.ytm_search_sign_in)) }
 
-    /** A source that did not answer: the others' rows stay, and a line under them says which and why, with another try where one helps. */
-    private fun LazyListScope.failed(u: SearchUi, t: SearchTaps) = u.failed.forEach { (src, f) ->
+    /**
+     * A source that did not answer: the others' rows stay, and a line under them says which and why, with another try where
+     * one helps. [late]: YouTube Music beside Spotify, whose line stands under everything so that it moves nothing.
+     */
+    private fun LazyListScope.failed(u: SearchUi, t: SearchTaps, late: Boolean) = u.failed.filter { (src, _) -> (src == Source.YTM && Source.SPOTIFY in u.ask.from) == late }.forEach { (src, f) ->
         item(key = "failed:" + src.prefix) {
             val look = LocalLook.current
             val shape = RoundedCornerShape(16.dp)
@@ -281,15 +300,16 @@ internal object SearchParts {
         val it = h.item
         val menu = LocalItemMenu.current
         val word = u.kind == null
+        val plays = h.plays
         Column(if (h.src in u.faint) Modifier.graphicsLayer { alpha = KEPT_ALPHA } else Modifier) {
             when {
                 h.kind == SearchKind.VIDEOS && LocalSongPick.current == null -> h.ytm.let { y ->
                     YtmVideoRow(it, ytmVideoLine(it.subtitle, it.artistName), y?.let(::ytmLength).orEmpty(), { t.tap(h) }, menu?.let { f -> { f(it) } })
                 }
-                h.queue != null -> TrackRow(it, it.id in liked, { t.tap(h) }, marks = listOf(h.src), line = line(h, word), big = big)
+                h.queue != null -> TrackRow(it, it.id in liked || h.also.any { x -> x.item.id in liked }, { t.tap(h) }, marks = h.marks, line = line(h, word), big = big, plays = plays.item)
                 else -> Entity(h, line(h, word), big) { t.tap(h) }
             }
-            if (h.src == Source.YTM && h.queue != null) YtmTapNote(t.ytm, it.id)
+            if (plays.src == Source.YTM && h.queue != null) YtmTapNote(t.ytm, plays.item.id)
         }
     }
 
@@ -337,22 +357,23 @@ internal object SearchParts {
         val on by animateFloatAsState(if (colours != null) 1f else 0f, tween(300), label = "tint")
         val menu = LocalItemMenu.current
         val song = h.queue != null
+        val plays = h.plays
         val wash = colours?.let { (a, b) -> Brush.linearGradient(listOf(a.copy(alpha = 0.55f * on), b.copy(alpha = 0.30f * on), Color.Transparent)) }
-        Column(modifier.testTag(TAG_TOP_CARD).pressable(Press.ROW, { t.tap(h) }, onLong = if (song && menu != null) ({ menu(it) }) else null)
+        Column(modifier.testTag(TAG_TOP_CARD).pressable(Press.ROW, { t.tap(h) }, onLong = if (song && menu != null) ({ menu(plays.item) }) else null)
             .background(look.card, shape).then(if (wash != null) Modifier.background(wash, shape) else Modifier).border(0.7.dp, look.cardRim, shape).padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Art(it.image, Modifier.size(96.dp), if (it.isArtist) CircleShape else RoundedCornerShape(20.dp), px = 320, glyph = if (it.isArtist) BIcon.ARTIST else BIcon.NOTE)
                 Column(Modifier.weight(1f).padding(start = 16.dp)) {
                     BasicText(stringResource(R.string.search_top), style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = look.text2))
                     BasicText(it.title, Modifier.padding(top = 2.dp), style = TextStyle(fontSize = 27.sp, fontWeight = FontWeight.Bold, color = look.text), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    RowLine(line(h, word = true), listOf(h.src))
+                    RowLine(line(h, word = true), h.marks)
                 }
             }
             Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PillButton(BIcon.PLAY, stringResource(R.string.play), true, Modifier.weight(1f).height(46.dp)) { t.play(h, shuffle = false) }
                 if (!song && h.kind != null) PillButton(BIcon.SHUFFLE, stringResource(R.string.shuffle), false, Modifier.weight(1f).height(46.dp)) { t.play(h, shuffle = true) }
             }
-            if (h.src == Source.YTM && song) YtmTapNote(t.ytm, it.id)
+            if (plays.src == Source.YTM && song) YtmTapNote(t.ytm, plays.item.id)
         }
     }
 }
@@ -374,11 +395,13 @@ internal fun SourceMenu(s: SearchState, on: SearchScope) {
             .graphicsLayer { val z = 0.8f + 0.2f * k; scaleX = z; scaleY = z; alpha = k; transformOrigin = TransformOrigin(0.1f, 0f) }
             .width(MENU_W).background(if (look.dark) Color(0xFF161618) else Color(0xFFFAFAFC), shape)
             .border(1.dp, if (look.dark) Color(0x33FFFFFF) else Color(0x24000000), shape).padding(vertical = 6.dp)) {
+            // (what "all" is made of: YouTube Music only while signed in to it)
+            val everywhere = SearchMerge.SHOWN.filter { it != Source.YTM || com.oneuibook.siren.next.ytm.YtmAuth.signedIn }
             for (x in SearchScope.entries) {
                 val picked = x == on
                 Row(Modifier.fillMaxWidth().pressable(Press.ROW, { s.choosing = false; s.pick(x) }).semantics { selected = picked }
                     .padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.widthIn(min = 38.dp)) { SourceMarks(x.source?.let { listOf(it) } ?: listOf(Source.LOCAL, Source.SPOTIFY), 20.dp) }
+                    Box(Modifier.widthIn(min = (20 + 16 * (everywhere.size - 1) + 2).dp)) { SourceMarks(x.source?.let { listOf(it) } ?: everywhere, 20.dp) }
                     BasicText(stringResource(scopeName(x)), Modifier.weight(1f).padding(start = 8.dp), style = TextStyle(fontSize = 16.sp,
                         fontWeight = if (picked) FontWeight.SemiBold else FontWeight.Normal, color = if (picked) look.accent else look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (picked) Icon(BIcon.CHECK, look.accent, Modifier.size(22.dp), size = 16f)
@@ -392,10 +415,10 @@ private val MENU_W = 232.dp
 
 /** The services a result is found on, their marks overlapping. */
 @Composable
-internal fun SourceMarks(src: List<Source>, size: Dp = 15.dp) {
+internal fun SourceMarks(src: List<Source>, size: Dp = 15.dp, modifier: Modifier = Modifier) {
     val step = size - 4.dp
     val names = src.map { stringResource(when (it) { Source.LOCAL -> R.string.source_local; Source.SPOTIFY -> R.string.nav_source_spotify; Source.YTM -> R.string.nav_source_ytm }) }.joinToString(", ")
-    Box(Modifier.size(size + step * (src.size - 1).coerceAtLeast(0), size).semantics { contentDescription = names }) {
+    Box(modifier.size(size + step * (src.size - 1).coerceAtLeast(0), size).semantics { contentDescription = names }) {
         src.forEachIndexed { i, s -> SourceBadge(s, Modifier.offset(x = step * i).size(size)) }
     }
 }

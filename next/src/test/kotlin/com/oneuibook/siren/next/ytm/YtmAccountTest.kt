@@ -98,9 +98,32 @@ class YtmAccountTest {
         val liked = lib.likedSongs()
         assertEquals(listOf("aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc"), liked.map { it.id })
         assertEquals("LOVE DIVE", liked[0].title)
-        assertEquals(YtmLibrary.LIKED_SONGS, http.calls[0].body.getString("browseId"))
+        assertEquals("FEmusic_liked_videos", http.calls[0].body.getString("browseId"))
         assertTrue(http.calls[1].url.contains("continuation=TOK2"))
         assertEquals(2, http.calls.size)
+    }
+
+    /** (U4 "공용으로 가져오기") Every song of a playlist, and none of those YouTube Music suggests under it. */
+    @Test fun aPlaylistIsReadToItsEndWithoutTheSongsSuggestedUnderIt() {
+        fun next(token: String) = JSONObject().put("continuationItemRenderer", JSONObject().put("continuationEndpoint",
+            JSONObject().put("continuationCommand", JSONObject().put("token", token))))
+        val first = JSONObject().put("contents", JSONObject().put("sectionListRenderer", JSONObject()
+            .put("contents", JSONArray()
+                .put(JSONObject().put("musicPlaylistShelfRenderer", JSONObject().put("contents", JSONArray().put(song("aaaaaaaaaaa", "LOVE DIVE")).put(next("TOK2")))))
+                .put(JSONObject().put("musicShelfRenderer", JSONObject().put("contents", JSONArray().put(song("sssssssssss", "Suggested"))))))
+            .put("continuations", JSONArray().put(JSONObject().put("nextContinuationData", JSONObject().put("continuation", "SUGGEST"))))))
+        val second = JSONObject().put("onResponseReceivedActions", JSONArray().put(JSONObject().put("appendContinuationItemsAction",
+            JSONObject().put("continuationItems", JSONArray().put(song("ccccccccccc", "Kitsch"))))))
+        var broken = false
+        val http = FakeHttp { c -> if (c.body.has("continuation") && broken) HttpResponse(500, "") else
+            HttpResponse(200, (if (c.body.optString("continuation") == "TOK2") second else first).toString()) }
+        val lib = YtmLibrary(YtmCatalog(http, "ko", "KR", auth = { null }))
+        val r = lib.playlist("VLPLx")
+        assertEquals(listOf("LOVE DIVE", "Kitsch"), r.rows.map { it.title })
+        assertTrue(r.whole)
+        assertEquals("the suggestions are not asked for", 2, http.calls.size)
+        broken = true
+        assertFalse("a page that did not come: not the whole playlist", lib.playlist("VLPLx").whole)
     }
 
     @Test fun ytmRowsRoundTripThroughBrowseItems() {

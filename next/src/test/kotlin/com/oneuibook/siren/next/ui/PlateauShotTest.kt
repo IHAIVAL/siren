@@ -52,15 +52,14 @@ class PlateauShotTest {
         override fun output() {}
     }
 
-    private fun shot(name: String, sheet: Float, dark: Boolean = true, state: PlayerState = this.state, after: Long = 0L, compact: Float = 0f): Pair<Bitmap, Float> {
-        val w = 395f
-        val h = PlateauRows.height(sheet, compact = compact)
+    private fun shot(name: String, sheet: Float, dark: Boolean = true, state: PlayerState = this.state, after: Long = 0L, compact: Float = 0f, narrow: Float = 0f, w: Float = 395f): Pair<Bitmap, Float> {
+        val h = PlateauRows.height(sheet, compact = compact, narrow = narrow)
         val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         act.setContent {
             Box(Modifier.fillMaxSize().background(Color(0xFF202838))) {
                 Plateau(state, LBox(8f, 8f, 8f + w, 8f + h), sheet, PlateauRows.Form(), OutputLabel("Galaxy Buds3 Pro", Glyph.EARBUDS), none,
                     { m, sp -> androidx.compose.foundation.text.BasicText("Lyric line here", m, style = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = androidx.compose.ui.unit.TextUnit(sp, androidx.compose.ui.unit.TextUnitType.Sp))) }, dark,
-                    compact = compact)
+                    compact = compact, narrow = narrow)
             }
         }
         ShadowLooper.idleMainLooper()
@@ -122,6 +121,29 @@ class PlateauShotTest {
         assertEquals("no output name under the title row's right", 0, bright(b, d, right))
     }
 
+    /**
+     * User 12-23 on the Tab S10+'s 1:1:1 "이거 이전곡 다음곡 빼고 플러스 라님? 제목 너무 큼": its card draws ＋ and ⏯, no ⏮ ⏭,
+     * a long title ends before ⏯, and the quality that had no room behind the artist's name is there again. (Pictures:
+     * n4_plateau_narrow_*, "was" the card as it stood.)
+     */
+    @Test fun theNarrowCardDrawsPlusAndPlayAlone() {
+        val F = com.oneuibook.siren.next.layout.TitleFlow
+        // (a third of the tablet's 1244dp less the card's 8dp sides)
+        val w = 1244.4f / 3f - 16f
+        val long = state.copy(track = state.track!!.copy(title = "아이브 엠파시 그리고 줄보다 훨씬 더 긴 노래 제목", artist = "IVE (아이브)"))
+        try {
+            F.testMs = 0L
+            shot("narrow_was", 0f, state = long, compact = 1f, w = w)
+            shot("narrow_short", 0f, compact = 1f, narrow = 1f, w = w)
+            val (b, d) = shot("narrow_long", 0f, state = long, compact = 1f, narrow = 1f, w = w)
+            val r = PlateauRows.of(w, 0f, compact = 1f, narrow = 1f)
+            assertTrue("the title", bright(b, d, r[Part.TITLE].box) > 40)
+            assertTrue("⏯", bright(b, d, r[Part.PLAY].box) > 40)
+            assertTrue("＋ or its ✓", bright(b, d, r[Part.ACTIONS].box) > 10 || colourful(b, d, r[Part.ACTIONS].box) > 10)
+            assertEquals("the title clear of ⏯", 0, bright(b, d, LBox(r[Part.TITLE].box.r + 1f, r[Part.TITLE].box.t, r[Part.PLAY].box.l - 1f, r[Part.TITLE].box.b)))
+        } finally { F.testMs = -1L }
+    }
+
     /** P1 (old PlayerBadge, PlayerComposeTest's badge picture): the rainbow setting's hues and a Hi-Res file's warm shine, clock held. */
     @Test fun qualityLineRainbowAndShine() {
         val prefs = org.robolectric.RuntimeEnvironment.getApplication().getSharedPreferences("looks_test", android.content.Context.MODE_PRIVATE)
@@ -153,6 +175,32 @@ class PlateauShotTest {
             }
             assertTrue("the shine's warm light on the letters ($warm)", warm > 3)
         } finally { QualityLook.testMs = -1L; S.set(prefs, S.RAINBOW, false) }
+    }
+
+    /**
+     * User 12-23 "리모컨인건 구분 가능해야해": beside an artist's name too long for its row the quality goes on this phone, but on a
+     * remote the name ends early and the remote mark stands after it, whatever the device is called.
+     */
+    @Test fun aRemotesMarkIsNeverDropped() {
+        val prefs = org.robolectric.RuntimeEnvironment.getApplication().getSharedPreferences("looks_test", android.content.Context.MODE_PRIVATE)
+        com.oneuibook.siren.next.settings.Looks.set(prefs, com.oneuibook.siren.next.settings.Looks.RAINBOW, false)
+        val far = state.copy(track = state.track!!.copy(id = TrackId("ytm:abcdefghijk"), artist = "A very long artist's name with somebody else and one more after that"),
+            output = OutputDevice("b", "A long name of a tablet in the living room", OutputDevice.Kind.SIREN), fileQuality = com.oneuibook.siren.next.state.Quality("FLAC", 1411, 24, 44.1f))
+        for ((sheet, compact) in listOf(1f to 0f, 0f to 1f)) {
+            val (b, d) = shot("remote_mark_${sheet}_$compact", sheet, state = far, compact = compact)
+            val row = PlateauRows.of(395f, sheet, compact = compact)[Part.ARTIST].box
+            val from = row.r - minOf(PlateauRows.QUALITY_REMOTE, row.w * PlateauRows.QUALITY_REMOTE_SHARE)
+            assertEquals("the name ends before the mark", 0, light(b, d, LBox(from - 5f, row.t, from - 1f, row.b)))
+            assertTrue("the mark", light(b, d, LBox(from, row.t, from + 18f, row.b)) > 20)
+        }
+    }
+
+    private fun light(b: Bitmap, d: Float, part: LBox): Int {
+        val v = ArrayList<Int>()
+        for (y in ((part.t + 8f) * d).toInt() until ((part.b + 8f) * d).toInt()) for (x in ((part.l + 8f) * d).toInt() until ((part.r + 8f) * d).toInt()) v += b.getPixel(x, y) shr 8 and 255
+        // (against the ground there, a glow of its own colours)
+        val ground = v.sorted()[v.size / 4]
+        return v.count { it > ground + 60 }
     }
 
     /** Pixels of the title's row that differ between two pictures. */

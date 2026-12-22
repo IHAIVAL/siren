@@ -274,6 +274,14 @@ impl From<bool> for Value {
 pub struct Object(Vec<(String, Value)>);
 
 impl Object {
+    /// To put more into an object that was read; empty for anything else.
+    pub fn of(v: Value) -> Object {
+        match v {
+            Value::Object(all) => Object(all),
+            _ => Object::default(),
+        }
+    }
+
     pub fn new() -> Object {
         Object::default()
     }

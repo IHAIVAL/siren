@@ -62,6 +62,8 @@ data class PlayerLayout(
      * the raised block's look, title and artist, no output; 2.9.5: that block scaled whole, [PlateauRows.COMPACT_SCALE]).
      */
     val plateauCompact: Float = 0f,
+    /** 1: the small plateau in the tablet's 1:1:1, ＋ and ⏯ at the phone's size ([PlateauRows.of]'s narrow). */
+    val plateauNarrow: Float = 0f,
     /** How much the mirror shows (old: off on the lyrics page; kept beside the lyrics on two columns). */
     val mirror: Float = 1f,
     /** The phone's lyrics background (old pourCover): the cover page at [pourAt] blurred over the pane, by this much. */
@@ -121,6 +123,8 @@ data class PlayerLayout(
      * of the window (old pane2Rect), shown by [pane2Alpha]. The first is [lyrics] or [sheetPanel].
      */
     val pane2: Box = Box(0f, 0f, 0f, 0f),
+    /** The lyrics' buttons where the lyrics are the second pane: on ⋮'s row, as [chips]. */
+    val pane2Chips: Box = Box(0f, 0f, 0f, 0f),
     val pane2Alpha: Float = 0f,
     val header: Box = Box(0f, 0f, 0f, 0f),
     val headerAlpha: Float = 0f,
@@ -199,9 +203,8 @@ object LyricsLook {
     const val BIG_PAD = PAD
     /** The lines' own inset inside the lyrics view (ui/LyricsView): their first letter stands this far past the text box. */
     const val LINE_IN = 16f
-    /** Where the lyrics' buttons keep ending (the lines' old insets: one column, beside the cover). */
+    /** Where the lyrics' buttons keep ending on one column (the lines' old inset). */
     const val CHIP_PAD = 28f
-    const val BIG_CHIP_PAD = 26f
     const val ANCHOR = 0.22f
     const val BIG_ANCHOR = 0.30f
     /** The unfolded screen's lines: [PAD] in from the window's right half's sides (0.0.7: 34). */
@@ -346,6 +349,8 @@ object Layout {
          * it while the handle is dragged and sets it by where the handle settles, so nothing jumps on the way.
          */
         paneTwo: Boolean? = null,
+        /** The queue or song info pulled up as a sheet there while the pane goes from one column to two (0 → 1) or back; null: [paneTwo]. */
+        paneTwoK: Float? = null,
         /** The 재생 중 strip setting (now-playing bar §1); the layout decides it per pane ([StripShow.shows]). */
         stripShow: StripShow = StripShow.ON,
         /** 3.6.2: the plateau's face (Looks.plateauFace); off, the phone-shaped card spreads ([Classic.Rest.faceOff]). */
@@ -371,52 +376,59 @@ object Layout {
         val pagesSplit = Box(0f, 0f, bandBox.l, win.h)
         // beside the pages ↔ the whole window: both ends laid out, everything moves between them (§3.5: nothing teleports,
         // the plateau moves as one block, the pages stay still under the player)
-        val a = content(kind, split, win, p, m, inSplit = true, paneTwo = paneTwo ?: SplitShare.paneTwoColumns(kind, paneW), strip = stripShow, face = face, volume = volume)
+        fun beside(two: Boolean) = content(kind, split, win, p, m, inSplit = true, paneTwo = two, strip = stripShow, face = face, volume = volume)
         val b = content(kind, full, win, p, m, inSplit = false, strip = stripShow, face = face, volume = volume)
         val e = p.expand
-        // (b67, user "가사에서 전체로 갈때 꺼내지는 아래쪽 미러가 약하네": from the split's lyrics page, which has no mirror and
-        // the poured cover, to the whole window, which has the mirror, the two crossed half way and the mirror came up
-        // weak all the way; now the end with the mirror has it from the first quarter of the way on, whichever way it goes)
-        val mk = if (b.mirror >= a.mirror) (e / MIRROR_WAY).coerceIn(0f, 1f) else (1f - (1f - e) / MIRROR_WAY).coerceIn(0f, 1f)
-        var out = PlayerLayout(
-            kind = kind,
-            pages = pagesSplit,
-            pane = lerp(a.pane, b.pane, e),
-            band = lerp(bandBox, Box(0f, 0f, 0f, win.h), e),
-            handle = null,
-            cover = lerp(a.cover, b.cover, e),
-            sheet = lerp(a.sheet, b.sheet, e),
-            plateau = lerp(a.plateau, b.plateau, e),
-            plateauAlpha = lerp(a.plateauAlpha, b.plateauAlpha, e),
-            plateauFold = lerp(a.plateauFold, b.plateauFold, e),
-            plateauCompact = lerp(a.plateauCompact, b.plateauCompact, e),
-            mirror = lerp(a.mirror, b.mirror, mk),
-            pour = lerp(a.pour, b.pour, mk), pourAt = lerp(a.pourAt, b.pourAt, e), wash = lerp(a.wash, b.wash, e),
-            raise = lerp(a.raise, b.raise, e), queueAlpha = lerp(a.queueAlpha, b.queueAlpha, e),
-            form = if (e >= 1f) b.form else a.form, formTo = b.form, formK = if (e >= 1f) 0f else e,
-            strip = lerp(a.strip, b.strip, e),
-            stripAlpha = lerp(a.stripAlpha, b.stripAlpha, e),
-            stripContent = lerp(a.stripContent, b.stripContent, e),
-            stripWide = lerp(a.stripWide, b.stripWide, e),
-            more = lerp(a.more, b.more, e),
-            moreAlpha = lerp(a.moreAlpha, b.moreAlpha, e),
-            preview = lerp(a.preview, b.preview, e), previewPill = if (e >= 0.5f) b.previewPill else a.previewPill,
-            lyrics = lerp(a.lyrics, b.lyrics, e),
-            lyricsAlpha = lerp(a.lyricsAlpha, b.lyricsAlpha, e),
-            lyricsFoot = if (a.lyricsFoot == null && b.lyricsFoot == null) null
-                else if (e >= 1f) b.lyricsFoot else if (e <= 0f) a.lyricsFoot
-                else lerp(a.lyricsFoot ?: a.lyrics.b, b.lyricsFoot ?: b.lyrics.b, e),
-            // (the look snaps at half way, as old setBig did, so the lines are not measured again every frame)
-            lyricsSp = if (e >= 0.5f) b.lyricsSp else a.lyricsSp,
-            lyricsAnchor = lerp(a.lyricsAnchor, b.lyricsAnchor, e),
-            chips = lerp(a.chips, b.chips, e),
-            mini = lerp(a.mini, b.mini, e), sheetTravel = lerp(a.sheetTravel, b.sheetTravel, e),
-            sheetPanel = lerp(a.sheetPanel, b.sheetPanel, e),
-            pane2 = b.pane2, pane2Alpha = if (e >= 1f) b.pane2Alpha else 0f,
-            stage = if (a.stage == null && b.stage == null) null else lerp(a.stage ?: a.pane, b.stage ?: b.pane, e),
-            stageMelt = lerp(a.stageMelt, b.stageMelt, e),
-            thumbK = lerp(a.thumbK, b.thumbK, e),
-        )
+        // everything between two whole layouts, [e] of the way
+        fun between(a: PlayerLayout, b: PlayerLayout, e: Float): PlayerLayout {
+            // (b67, user "가사에서 전체로 갈때 꺼내지는 아래쪽 미러가 약하네": from the split's lyrics page, which has no mirror and
+            // the poured cover, to the whole window, which has the mirror, the two crossed half way and the mirror came up
+            // weak all the way; now the end with the mirror has it from the first quarter of the way on, whichever way it goes)
+            val mk = if (b.mirror >= a.mirror) (e / MIRROR_WAY).coerceIn(0f, 1f) else (1f - (1f - e) / MIRROR_WAY).coerceIn(0f, 1f)
+            return PlayerLayout(
+                kind = kind,
+                pages = pagesSplit,
+                pane = lerp(a.pane, b.pane, e),
+                band = lerp(bandBox, Box(0f, 0f, 0f, win.h), e),
+                handle = null,
+                cover = lerp(a.cover, b.cover, e),
+                sheet = lerp(a.sheet, b.sheet, e),
+                plateau = lerp(a.plateau, b.plateau, e),
+                plateauAlpha = lerp(a.plateauAlpha, b.plateauAlpha, e),
+                plateauFold = lerp(a.plateauFold, b.plateauFold, e),
+                plateauCompact = lerp(a.plateauCompact, b.plateauCompact, e), plateauNarrow = lerp(a.plateauNarrow, b.plateauNarrow, e),
+                mirror = lerp(a.mirror, b.mirror, mk),
+                pour = lerp(a.pour, b.pour, mk), pourAt = lerp(a.pourAt, b.pourAt, e), wash = lerp(a.wash, b.wash, e),
+                raise = lerp(a.raise, b.raise, e), queueAlpha = lerp(a.queueAlpha, b.queueAlpha, e),
+                form = if (e >= 1f) b.form else a.form, formTo = b.form, formK = if (e >= 1f) 0f else e,
+                strip = lerp(a.strip, b.strip, e),
+                stripAlpha = lerp(a.stripAlpha, b.stripAlpha, e),
+                stripContent = lerp(a.stripContent, b.stripContent, e),
+                stripWide = lerp(a.stripWide, b.stripWide, e),
+                more = lerp(a.more, b.more, e),
+                moreAlpha = lerp(a.moreAlpha, b.moreAlpha, e),
+                preview = lerp(a.preview, b.preview, e), previewPill = if (e >= 0.5f) b.previewPill else a.previewPill,
+                lyrics = lerp(a.lyrics, b.lyrics, e),
+                lyricsAlpha = lerp(a.lyricsAlpha, b.lyricsAlpha, e),
+                lyricsFoot = if (a.lyricsFoot == null && b.lyricsFoot == null) null
+                    else if (e >= 1f) b.lyricsFoot else if (e <= 0f) a.lyricsFoot
+                    else lerp(a.lyricsFoot ?: a.lyrics.b, b.lyricsFoot ?: b.lyrics.b, e),
+                // (the look snaps at half way, as old setBig did, so the lines are not measured again every frame)
+                lyricsSp = if (e >= 0.5f) b.lyricsSp else a.lyricsSp,
+                lyricsAnchor = lerp(a.lyricsAnchor, b.lyricsAnchor, e),
+                chips = lerp(a.chips, b.chips, e),
+                mini = lerp(a.mini, b.mini, e), sheetTravel = lerp(a.sheetTravel, b.sheetTravel, e),
+                sheetPanel = lerp(a.sheetPanel, b.sheetPanel, e),
+                pane2 = b.pane2, pane2Chips = b.pane2Chips, pane2Alpha = if (e >= 1f) b.pane2Alpha else 0f,
+                stage = if (a.stage == null && b.stage == null) null else lerp(a.stage ?: a.pane, b.stage ?: b.pane, e),
+                stageMelt = lerp(a.stageMelt, b.stageMelt, e),
+                thumbK = lerp(a.thumbK, b.thumbK, e),
+            )
+        }
+        val a = if (paneTwoK != null) between(beside(false), beside(true), paneTwoK) else beside(paneTwo ?: SplitShare.paneTwoColumns(kind, paneW))
+        var out = between(a, b, e)
+        // (between its columns the pane's plateau is on its own way from one form to the other)
+        if (paneTwoK != null && e <= 0f) out = out.copy(form = a.form, formTo = a.formTo, formK = a.formK)
         // (0.0.8 b49 feedback 2: the lyrics stay put. Split and full window put the lines in the same column (5:5: the
         // window's right half, the same insets) under the same sung line; the page is laid out once in the box covering
         // both ends and only its clip moves, so the library never lays the lines out again on the way. Before, the box
@@ -535,7 +547,7 @@ object Layout {
         cover = cover.offset(dx, dy), sheet = sheet.offset(dx, dy), plateau = plateau.offset(dx, dy),
         preview = preview.offset(dx, dy), lyrics = lyrics.offset(dx, dy), lyricsFoot = lyricsFoot?.plus(dy), lyricsView = lyricsView?.offset(dx, dy), chips = chips.offset(dx, dy),
         mini = mini.offset(dx, dy), sheetPanel = sheetPanel.offset(dx, dy), strip = strip.offset(dx, dy), more = more.offset(dx, dy),
-        pane2 = pane2.offset(dx, dy),
+        pane2 = pane2.offset(dx, dy), pane2Chips = pane2Chips.offset(dx, dy),
         header = header.offset(dx, dy), ghosts = ghosts.map { it.copy(box = it.box.offset(dx, dy)) },
         stage = stage?.offset(dx, dy),
     )
@@ -742,7 +754,7 @@ object Layout {
                 val vis = half * Classic.LAND_BLEED_SHARE
                 val cardX = pane.l + FLOAT
                 val cardW = half - 2f * FLOAT
-                val cardH = PlateauRows.COMPACT_H
+                val cardH = PlateauRows.compactH(p.pane2)
                 // (§1: the strip off, the card's foot on its line, the strip's box under it, hidden)
                 val dock = if (r.stripOn) r.strip.h + Classic.STRIP_DOCK_GAP else 0f
                 card = Box(cardX, stripB - dock - cardH, cardX + cardW, stripB - dock)
@@ -817,11 +829,16 @@ object Layout {
         // every layout where they share ⋮'s row; it ended at the panel's inner pad, ~45dp short of the dots)
         // (2.0.0 b68 Z4, the tablet's 1:1:1: with a second pane the first one's buttons end at their own pane's edge, not by
         // ⋮ over the second pane, where the queue's or the second lyrics' buttons are; they move along as the second comes)
-        val chipsR = (dotsLeft(r.more) - DOTS_GAP + CHIP_END).let { byDots -> if (tablet) lerp(byDots, minOf(byDots, panel.r), p.pane2) else byDots }
+        val byDots = dotsLeft(r.more) - DOTS_GAP + CHIP_END
+        val chipsR = if (tablet) lerp(byDots, minOf(byDots, panel.r), p.pane2) else byDots
         // (the buttons themselves on ⋮'s middle: they stand CHIP_FOOT over their row's foot. Ally QA 12-06: the row was
         // centred there, the buttons 3dp under it)
         val chipsB = r.more.cy + CHIP_H / 2f + CHIP_FOOT
         val chipsTop = Box(text.l, chipsB - CHIPS_H, chipsR, chipsB)
+        // (the lyrics as the second pane, user 12-23 "가사쪽 버튼이 한줄 아래고": their buttons on the same row, by ⋮, which is
+        // over that pane; they come in with it. They stood at the pane's own top, a row under ⋮)
+        val chips2R = byDots + pane2.r - (pane.r - TABLET_PANE_IN)
+        val pane2Chips = if (tablet) Box(pane2.l, chipsB - CHIPS_H, chips2R, chipsB) else pane2
         // (old anchorY: 0.30 of the panel from its own top, the buttons' band included)
         val anchorY = if (unfolded) win.insets.top + LyricsLook.BIG_ANCHOR * (win.h - win.insets.top - win.insets.bottom)
             else panelTop + (panel.b - panelTop) * LyricsLook.BIG_ANCHOR
@@ -862,7 +879,7 @@ object Layout {
         return PlayerLayout(
             kind = kind, pages = null, pane = pane, band = null, handle = null,
             cover = coverNow, sheet = sheetOf(coverNow),
-            plateau = lerp(restCard, card, l), plateauFold = fold, plateauCompact = if (tablet) l else 0f,
+            plateau = lerp(restCard, card, l), plateauFold = fold, plateauCompact = if (tablet) l else 0f, plateauNarrow = if (tablet) p.pane2 else 0f,
             form = if (l >= 1f) formTo else form, formTo = formTo, formK = if (l >= 1f) 0f else l,
             // (b30, user "가사창 계속 재생창 위 버튼 전부 겹쳐짐": the queue opened from the lyrics takes their place in the right
             // column, as old setPanel(2) did; the lyrics and their buttons go while it comes, and come back as it goes)
@@ -880,7 +897,7 @@ object Layout {
             more = r.more, moreAlpha = 1f,
             stage = stage, stageMelt = melt,
             // (old pane2Alpha: the second pane fades in over the last 70 % of its way in)
-            pane2 = pane2, pane2Alpha = ((p.pane2 - 0.3f) / 0.7f).coerceIn(0f, 1f),
+            pane2 = pane2, pane2Chips = pane2Chips, pane2Alpha = ((p.pane2 - 0.3f) / 0.7f).coerceIn(0f, 1f),
         )
     }
 

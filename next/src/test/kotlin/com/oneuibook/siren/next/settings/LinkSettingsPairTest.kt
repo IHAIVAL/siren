@@ -15,7 +15,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SirenApp
-import com.oneuibook.siren.next.link.Link
+import com.oneuibook.siren.next.core.ffi.Pairing
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -66,15 +66,15 @@ class LinkSettingsPairTest {
         row!!.config[SemanticsActions.OnClick].action!!.invoke()
         settle()
         val p = link.pairing.value
-        assertTrue("showing a code after the tap: $p", p is Link.Pairing.Showing)
-        val code = (p as Link.Pairing.Showing).code
+        assertTrue("showing a code after the tap: $p", p is Pairing.Showing)
+        val code = (p as Pairing.Showing).code
         // (the page redraws on a later frame: CI's slower machine needed more than the first settle)
         var tries = 0
         while (tries++ < 40 && texts().none { it.replace(" ", "") == code }) settle()
         assertTrue("the code on the page: ${texts()}", texts().any { it.replace(" ", "") == code })
         ShadowLooper.idleMainLooper(3000, TimeUnit.MILLISECONDS)
         settle()
-        assertTrue("still showing 3 s later: ${link.pairing.value}", link.pairing.value is Link.Pairing.Showing)
+        assertTrue("still showing 3 s later: ${link.pairing.value}", link.pairing.value is Pairing.Showing)
         // (the page leaving ends it)
         act.finish()
         Robolectric.buildActivity(ComponentActivity::class.java)

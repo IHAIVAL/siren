@@ -110,7 +110,13 @@ class SpotifyPlaybackTest {
         assertEquals(listOf("tab", "mine"), SpotifyMapping.visibleDevices(list, "mine", "Siren Next (Galaxy Z Fold6)").map { it.id })
         assertEquals(listOf("rel", "tab", "mine"), SpotifyMapping.visibleDevices(list.map { if (it.id == "rel") it.copy(active = true) else it }, "mine", "Siren Next (Galaxy Z Fold6)").map { it.id })
         assertEquals("Siren", DeviceNames.sirenPrefix("io.github.ihaival.siren"))
-        assertEquals("Siren Next", DeviceNames.sirenPrefix("io.github.ihaival.siren.next"))
+        assertEquals("Siren 테스트", DeviceNames.sirenPrefix("io.github.ihaival.siren.next"))
+        // (3.11.0: the test app's name changed; the release app, and a list still holding the old name, know it as the same phone's)
+        val test = Device("test", "Siren 테스트 (Galaxy Z Fold6)", "Computer", active = true)
+        assertEquals("mine", SpotifyPlayback.target(test, "mine", playing = false, ownName = "Siren (Galaxy Z Fold6)"))
+        assertEquals("mine", SpotifyPlayback.target(rel.copy(name = me), "mine", playing = false, ownName = test.name))
+        assertEquals(emptyList<String>(), SpotifyMapping.visibleDevices(listOf(test.copy(active = false)), "mine", "Siren (Galaxy Z Fold6)").map { it.id })
+        assertEquals("never renamed", test.name, SpotifyMapping.devices(org.json.JSONObject("""{"devices":[{"id":"test","name":"${test.name}","type":"Computer"}]}""")).single().name)
     }
 
     @Test fun commandsGoToTheReportedDeviceNeverOurOwn() {
@@ -157,7 +163,7 @@ class SpotifyPlaybackTest {
         pb.onSdkState(sdk("T1", 10_000))
         pb.onForeground()
         assertEquals(0, sent.count { it.startsWith("GET /me/player") })
-        clock += SpotifyPlayback.FOREGROUND_FRESH_MS + 1
+        clock += FOREGROUND_FRESH_MS + 1
         routes["GET /me/player"] = { HttpResponse(200, player("T1", "PHONE", "Siren Next")) }
         pb.onForeground()
         assertEquals("its last state is old: asked once", 1, sent.count { it.startsWith("GET /me/player") })
@@ -243,7 +249,7 @@ class SpotifyPlaybackTest {
         pb.onProblem = { problems += it }
         dev.ready = true; dev.deviceId = "PHONE"; dev.lastError = "playback_error: no EME"
         pb.playUris(listOf("spotify:track:A"), 0)
-        runTimers(clock + SpotifyPlayback.SOUND_WAIT_MS + 10)
+        runTimers(clock + SOUND_WAIT_MS + 10)
         assertEquals(listOf(SpotifyPlayback.NO_SOUND), problems.map { it.code })
         assertTrue(problems[0].detail.contains("EME"))
         // when it does sound, nothing is said
@@ -251,7 +257,7 @@ class SpotifyPlaybackTest {
         pb.playUris(listOf("spotify:track:B"), 0)
         clock += 300
         pb.onSdkState(SdkState(false, 300, 200000, false, 0, "", "B", "spotify:track:B", "S", "Al", "", listOf("A"), emptyList(), emptyList()))
-        runTimers(clock + SpotifyPlayback.SOUND_WAIT_MS + 10)
+        runTimers(clock + SOUND_WAIT_MS + 10)
         assertTrue(problems.toString(), problems.isEmpty())
     }
 
@@ -355,7 +361,7 @@ class SpotifyPlaybackTest {
         assertTrue(sent.toString(), sent.none { it.startsWith("POST") })
         // 2.5 s on, the session names another song than the one shown (its change was missed): asked once
         session.title = "Song T2"
-        runTimers(clock + SpotifyPlayback.SESSION_SKIP_CHECK_MS)
+        runTimers(clock + SESSION_SKIP_CHECK_MS)
         assertTrue(sent.toString(), sent.any { it.startsWith("GET /me/player") })
     }
 
@@ -376,11 +382,11 @@ class SpotifyPlaybackTest {
         pb.applyApi(org.json.JSONObject(player("T1", "TAB", "Tab")), clock)
         assertEquals("195 s left: at most 90 s apart", SpotifyPlayback.POLL_MAX_MS, pb.pollMs())
         clock += 180_000
-        assertEquals("15 s left: asked just after the song's end", 15_000L + SpotifyPlayback.POLL_END_MARGIN_MS, pb.pollMs())
+        assertEquals("15 s left: asked just after the song's end", 15_000L + POLL_END_MARGIN_MS, pb.pollMs())
         pb.applyApi(org.json.JSONObject(player("T1", "TAB", "Tab", playing = false)), clock)
         assertEquals("paused: 90 s", SpotifyPlayback.POLL_MAX_MS, pb.pollMs())
         session.live = true; session.title = "Song T1"
-        assertEquals(SpotifyPlayback.POLL_SESSION_MS, pb.pollMs())
+        assertEquals(POLL_SESSION_MS, pb.pollMs())
         // our own device plays: it reports by itself, and the session is not used for it
         dev.ready = true; dev.deviceId = "PHONE"
         pb.applyApi(org.json.JSONObject(player("T1", "PHONE", "Siren Next")), clock + 10_000)
@@ -536,7 +542,7 @@ class SpotifyPlaybackTest {
         dev.ready = true; dev.deviceId = "NEW"
         runTimers(clock + 300)
         assertTrue(sent.toString(), sent.any { it.startsWith("PUT /me/player ") && it.contains("NEW") && it.contains("\"play\":false") })
-        runTimers(clock + SpotifyPlayback.RETRY_AFTER_TRANSFER_MS)
+        runTimers(clock + RETRY_AFTER_TRANSFER_MS)
         assertEquals(2, sent.count { it.startsWith("PUT /me/player/play?device_id=NEW") })
         assertEquals("restarted+transfer", pb.lastRecovery)
         assertTrue(sent.toString(), sent.none { it.contains("TV") || it.contains("S25") })
@@ -546,10 +552,10 @@ class SpotifyPlaybackTest {
         sent.clear(); dev.calls.clear(); problems.clear()
         dev.ready = false; dev.deviceId = null
         pb.playUris(listOf("spotify:track:B"), 0)
-        runTimers(clock + SpotifyPlayback.READY_WAIT_MS + 500)
+        runTimers(clock + READY_WAIT_MS + 500)
         assertTrue(dev.calls.toString(), "restart" in dev.calls)
         assertTrue(sent.toString(), sent.none { it.startsWith("PUT /me/player/play {") })
-        runTimers(clock + SpotifyPlayback.READY_WAIT_MS + 500)
+        runTimers(clock + READY_WAIT_MS + 500)
         assertEquals("still nothing: said", 0, problems.last().code)
     }
 
@@ -600,7 +606,7 @@ class SpotifyPlaybackTest {
         // (b) ⏯ goes to the page, nothing comes back
         pb.toggle()
         assertTrue(sent.toString(), sent.none { it.startsWith("GET /me/player") })
-        runTimers(clock + SpotifyPlayback.STATE_WAIT_MS)
+        runTimers(clock + STATE_WAIT_MS)
         assertEquals(1, sent.count { it.startsWith("GET /me/player?") })
         assertEquals("Desk PC", store.value.output.name)
         // back on this phone: a command that does bring a state back asks nothing
@@ -611,7 +617,7 @@ class SpotifyPlaybackTest {
         pb.seek(20_000)
         clock += 100
         pb.onSdkState(sdk("T1", 20_000))
-        runTimers(clock + SpotifyPlayback.STATE_WAIT_MS)
+        runTimers(clock + STATE_WAIT_MS)
         assertTrue(sent.toString(), sent.none { it.startsWith("GET /me/player") })
         // (a) the page's empty state
         clock += 5000
@@ -632,7 +638,7 @@ class SpotifyPlaybackTest {
         pb.onSdkState(sdk("T1", 6000))
         pb.onSdkState(sdk("T1", 6100))
         assertTrue("the 4 s limit holds: $sent", sent.none { it.startsWith("GET /me/player") })
-        runTimers(clock + SpotifyPlayback.REFRESH_MIN_MS)
+        runTimers(clock + REFRESH_MIN_MS)
         assertEquals("asked once", 1, sent.count { it.startsWith("GET /me/player?") })
         assertEquals(OutputDevice.THIS_PHONE, store.value.output)
         assertTrue(pb.inAppActive)
@@ -678,14 +684,14 @@ class SpotifyPlaybackTest {
         runTimers(asked + 8000)
         assertEquals("still waited for at 8 s", "Living room TV", store.value.output.name)
         assertTrue(problems.isEmpty())
-        runTimers(asked + SpotifyPlayback.TRANSFER_CONFIRM_MS)
+        runTimers(asked + TRANSFER_CONFIRM_MS)
         assertEquals("Desk PC", store.value.output.name)
         assertEquals(listOf(SpotifyPlayback.TRANSFER_FAILED), problems.map { it.code })
         assertEquals("Living room TV", problems[0].detail)
         // E2: it arrived late after all: looked for once more at 30 s and simply taken
         where = "TV"
         routes["GET /me/player"] = { HttpResponse(200, player("T1", "TV", "Living room TV")) }
-        runTimers(asked + SpotifyPlayback.TRANSFER_LATE_MS)
+        runTimers(asked + TRANSFER_LATE_MS)
         assertEquals("Living room TV", store.value.output.name)
         assertEquals(1, problems.size)
         routes["GET /me/player"] = { HttpResponse(200, player("T1", where, if (where == "PC") "Desk PC" else "Tab")) }
@@ -754,7 +760,7 @@ class SpotifyPlaybackTest {
         pb.onProblem = { problems += it }
         sent.clear()
         routes["GET /me/player?"] = { HttpResponse(200, player("T2", "TV", "Living room TV")) }
-        runTimers(clock + SpotifyPlayback.REMOTE_LAST_CHECK_MS + 10)
+        runTimers(clock + REMOTE_LAST_CHECK_MS + 10)
         assertEquals(sent.toString(), 1, sent.count { it.startsWith("GET /me/player") })
         assertTrue(problems.toString(), problems.isEmpty())
         assertEquals("T2", store.value.track?.id?.local)
@@ -813,7 +819,7 @@ class SpotifyPlaybackTest {
         clock += 200
         sent.clear()
         pb.onSdkState(sdk("T1", 10_200, paused = true))
-        runTimers(clock + SpotifyPlayback.REFRESH_MIN_MS)
+        runTimers(clock + REFRESH_MIN_MS)
         assertTrue(sent.toString(), sent.none { it.startsWith("GET /me/player?") })
         // playing again, then taken by the Fold's Siren: the page only says paused
         clock += 10_000
@@ -824,7 +830,7 @@ class SpotifyPlaybackTest {
         routes["GET /me/player"] = { HttpResponse(200, player("T1", "FOLD", "Siren (Galaxy Z Fold6)")) }
         sent.clear()
         pb.onSdkState(sdk("T1", 20_000, paused = true))
-        runTimers(clock + SpotifyPlayback.REFRESH_MIN_MS)
+        runTimers(clock + REFRESH_MIN_MS)
         assertEquals(sent.toString(), 1, sent.count { it.startsWith("GET /me/player?") })
         assertEquals("Siren (Galaxy Z Fold6)", store.value.output.name)
         assertFalse(pb.inAppActive)
@@ -854,12 +860,12 @@ class SpotifyPlaybackTest {
         pb.seek(8_253)
         clock += 300
         assertTrue(pb.retryRefusedSeek())
-        runTimers(clock + SpotifyPlayback.SEEK_RETRY_MS)
-        assertEquals(dev.calls.toString(), listOf("seek 8253", "seek ${8_253 + 300 + SpotifyPlayback.SEEK_RETRY_MS}"), dev.calls.filter { it.startsWith("seek") })
+        runTimers(clock + SEEK_RETRY_MS)
+        assertEquals(dev.calls.toString(), listOf("seek 8253", "seek ${8_253 + 300 + SEEK_RETRY_MS}"), dev.calls.filter { it.startsWith("seek") })
         assertFalse("once: a second refusal is said", pb.retryRefusedSeek())
         // a seek refused long after it was sent is not ours to send again
         pb.seek(20_000)
-        clock += SpotifyPlayback.SEEK_RETRY_WINDOW_MS + 1
+        clock += SEEK_RETRY_WINDOW_MS + 1
         assertFalse(pb.retryRefusedSeek())
     }
 
@@ -882,7 +888,7 @@ class SpotifyPlaybackTest {
         assertTrue("from where it was: $at", at >= 5_000)
         assertFalse("not again at once", pb.relist())
         // (on another device: nothing here to play again)
-        clock += SpotifyPlayback.RELIST_MS + 1
+        clock += RELIST_MS + 1
         pb.applyApi(org.json.JSONObject(player("T1", "TAB", "Tab")), clock)
         assertFalse(pb.relist())
     }
@@ -909,7 +915,7 @@ class SpotifyPlaybackTest {
         dev.ready = true; dev.deviceId = "PHONE"
         routes["GET /me/player?"] = { HttpResponse(200, player("T1", "TV", "TV")) }
         pb.refresh(force = true)
-        clock += SpotifyPlayback.REMOTE_FRESH_MS + 1
+        clock += REMOTE_FRESH_MS + 1
         routes["GET /me/player?"] = { HttpResponse(200, player("T1", "TV", "TV", playing = false)) }
         sent.clear()
         pb.playUris(listOf("spotify:track:A"), 0)
@@ -920,7 +926,7 @@ class SpotifyPlaybackTest {
         // another device took over meanwhile (item 25): the play goes there and the output says so
         routes["GET /me/player?"] = { HttpResponse(200, player("T1", "TV", "TV")) }
         clock += 5000; pb.refresh(force = true)
-        clock += SpotifyPlayback.REMOTE_FRESH_MS + 1
+        clock += REMOTE_FRESH_MS + 1
         routes["GET /me/player?"] = { HttpResponse(200, player("T1", "PC", "Desk PC")) }
         sent.clear(); dev.calls.clear()
         pb.playUris(listOf("spotify:track:A"), 0)
@@ -953,7 +959,7 @@ class SpotifyPlaybackTest {
         routes["GET /me/player?"] = { HttpResponse(200, player("T1", "TV", "Living room TV", playing = false)) }
         sent.clear()
         pb.playUris(listOf("spotify:track:A"), 0)
-        runTimers(clock + SpotifyPlayback.REMOTE_LAST_CHECK_MS + 10)
+        runTimers(clock + REMOTE_LAST_CHECK_MS + 10)
         assertEquals(listOf(SpotifyPlayback.REMOTE_GONE), problems.map { it.code })
         assertEquals(2, sent.count { it.startsWith("GET /me/player") })
         assertFalse("the real state is shown", store.value.playback.playing)
@@ -1072,7 +1078,7 @@ class SpotifyPlaybackTest {
         assertEquals("sent there: as on screen", pb.pollMs(), pb.awayPollMs())
         assertEquals(SpotifyPlayback.POLL_MAX_MS, pb.awayPollMs())
         clock += 180_000
-        assertEquals("15 s left: just after the song's end", 15_000L + SpotifyPlayback.POLL_END_MARGIN_MS, pb.awayPollMs())
+        assertEquals("15 s left: just after the song's end", 15_000L + POLL_END_MARGIN_MS, pb.awayPollMs())
         pb.transfer(Device("PHONE", "Phone", "Smartphone"))
         assertEquals("taken back to this phone: nothing", 0L, pb.awayPollMs())
     }
@@ -1097,5 +1103,25 @@ class SpotifyPlaybackTest {
         sent.clear()
         runTimers(clock + 20_000)
         assertEquals("playing: no more extra checks: $sent", 0, sent.count { it.startsWith("GET /me/player") && !it.contains("devices") })
+    }
+
+    /** The waits as they are to be (the core has its own, siren-play's spotify.rs). */
+    private companion object {
+        const val FOREGROUND_FRESH_MS = 5 * 60_000L
+        const val POLL_END_MARGIN_MS = 1_500L
+        const val POLL_SESSION_MS = 180_000L
+        const val READY_WAIT_MS = 8000L
+        const val REFRESH_MIN_MS = 4000L
+        const val RELIST_MS = 20_000L
+        const val REMOTE_FRESH_MS = 10_000L
+        const val REMOTE_LAST_CHECK_MS = 4000L
+        const val RETRY_AFTER_TRANSFER_MS = 350L
+        const val SEEK_RETRY_MS = 1_000L
+        const val SEEK_RETRY_WINDOW_MS = 3_000L
+        const val SESSION_SKIP_CHECK_MS = 2500L
+        const val SOUND_WAIT_MS = 6000L
+        const val STATE_WAIT_MS = 1500L
+        const val TRANSFER_CONFIRM_MS = 15_000L
+        const val TRANSFER_LATE_MS = 30_000L
     }
 }

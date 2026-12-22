@@ -32,7 +32,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import java.io.File
 import java.time.Duration
 
 /**
@@ -134,6 +133,8 @@ class DormantTest {
         val pc = OutputDevice("pc", "PC", OutputDevice.Kind.CONNECT)
         assertTrue(pc.remote)
         use()
+        // (with no card of it on the phone: the test below)
+        app.getSharedPreferences("siren", 0).edit().putBoolean(com.oneuibook.siren.next.playback.RemoteCard.PREF, false).commit()
         play(true, pc)
         app.onScreen = false
         pass(Dormant.GRACE_MS)
@@ -145,6 +146,20 @@ class DormantTest {
         assertTrue("sent from here", app.dormant.awake)
         pass(15 * 60_000L)
         assertFalse("not for ever", app.dormant.awake)
+    }
+
+    /** User 12-23: a device only found playing has the remote's card; the user controls it from there. */
+    @Test fun theRemotesCardKeepsItWhileItIsUpAndGoesWithIt() {
+        use()
+        play(true, OutputDevice("pc", "PC", OutputDevice.Kind.CONNECT))
+        assertTrue(app.remoteCard.shown != null)
+        app.onScreen = false
+        pass(Dormant.GRACE_MS)
+        assertTrue(app.dormant.awake)
+        // (nothing more is heard of it: the card goes, then the app)
+        pass(10 * 60_000L)
+        assertEquals(null, app.remoteCard.shown)
+        assertFalse(app.dormant.awake)
     }
 
     @Test fun backInTimeNothingHappened() {
@@ -201,7 +216,7 @@ class DormantTest {
 
     @Test fun everyPartButTheWidgetsIsSwitchedOff() {
         val parts = Dormant.parts(app).map { it.name }
-        for (c in listOf(PlaybackService::class.java, MediaButtons::class.java, PregenJob::class.java)) assertTrue(c.name, c.name in parts)
+        for (c in listOf(PlaybackService::class.java, MediaButtons::class.java, PregenJob::class.java, com.oneuibook.siren.next.watch.SirenWatch::class.java)) assertTrue(c.name, c.name in parts)
         assertFalse("the launcher would drop the widget", parts.any { ".widget." in it })
         pass(Dormant.START_MS)
         // no other app finds a music player to start
@@ -232,8 +247,7 @@ class DormantTest {
 
     /** What plans work for later goes through the one gate ([Dormant.jobs]; the alarm is the mode's own). */
     @Test fun nobodyPlansWorkPastTheGate() {
-        val src = File("src/main/kotlin").takeIf { it.isDirectory } ?: File("next/src/main/kotlin")
-        val past = src.walkTopDown().filter { it.extension == "kt" && it.name != "Dormant.kt" }
+        val past = com.oneuibook.siren.next.Sources.all().filter { it.name != "Dormant.kt" }
             .filter { f -> f.readText().let { "JobScheduler::class" in it || "AlarmManager::class" in it } }.map { it.name }.toList()
         assertEquals("ask Dormant.jobs instead", emptyList<String>(), past)
     }

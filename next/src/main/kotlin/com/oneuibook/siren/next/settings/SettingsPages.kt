@@ -48,6 +48,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.BuildConfig
@@ -70,8 +71,10 @@ import com.oneuibook.siren.next.browse.PageFrame
 import com.oneuibook.siren.next.browse.Press
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.browse.Route
+import com.oneuibook.siren.next.browse.UnifiedRow
 import com.oneuibook.siren.next.spotify.SpotifyAuth
 import com.oneuibook.siren.next.spotify.SpotifyOpen
+import com.oneuibook.siren.next.state.Source
 import java.io.File
 
 /**
@@ -150,6 +153,8 @@ private fun Main(m: BrowseModel) {
     Group(null) {
         val main = if (Accounts.main(m) == com.oneuibook.siren.next.state.Source.YTM) "YouTube Music" else "Spotify"
         GroupRow(stringResource(R.string.set_account), BIcon.PROFILE, stringResource(R.string.acc_main_value, main), { go("accounts") })
+        // (3.11.0, user 12-23 "서버 설정은 계정이랑 동격으로 올려": the PC's and the NAS' music, was a row inside 일반)
+        GroupRow(stringResource(R.string.net_title), BIcon.STORAGE, netValue(), { go("net") })
         // (Siren 링크: the user's other Sirens on the same Wi-Fi)
         val link = (LocalContext.current.applicationContext as com.oneuibook.siren.next.SirenApp).link
         GroupRow(stringResource(R.string.link_title), BIcon.DEVICE, linkValue(link), { go("link") })
@@ -157,6 +162,8 @@ private fun Main(m: BrowseModel) {
     // (3.7.0 settings regroup S2, user's card 12-20 20:06 KST "첫 화면에 묶음으로": what the app looks like, how it plays and
     // sounds, the app itself; docs/SETTINGS_REGROUP_PLAN.md 3. Was one 애플리케이션 group)
     Group(stringResource(R.string.set_group_look)) {
+        // (docs/START_DESIGN_PLAN.md 4: the guide's three design cards alone, for those who have been through it)
+        GroupRow(stringResource(R.string.tour_decor_title), BIcon.SLIDERS, onClick = { go("decor") })
         GroupRow(stringResource(R.string.set_appearance), BIcon.APPEARANCE, onClick = { go("appearance") })
         GroupRow(stringResource(R.string.set_player_screen), BIcon.WAVE, onClick = { go("look_player") })
         GroupRow(stringResource(R.string.set_look_cover), BIcon.VIDEO, onClick = { go("look_cover") })
@@ -385,8 +392,6 @@ private fun General(m: BrowseModel) {
     Group(stringResource(R.string.source_local)) {
         var merge by remember { mutableStateOf(m.prefs.getBoolean("merge_discs", true)) }
         Toggle(BIcon.ALBUM, stringResource(R.string.merge_discs), merge) { merge = it; m.prefs.edit().putBoolean("merge_discs", it).apply(); m.local?.reload() }
-        // (the PC's and the NAS' music folders, joined to 내 기기 음악: docs/NETWORK_SOURCES_PLAN.md 10)
-        GroupRow(stringResource(R.string.net_title), BIcon.STORAGE, onClick = { m.open(Route.Settings("net")) })
     }
     Caption(stringResource(R.string.merge_discs_note))
     if (Build.VERSION.SDK_INT < 33) return
@@ -420,45 +425,51 @@ fun Toggle(icon: BIcon, title: String, on: Boolean, onChange: (Boolean) -> Unit)
 
 @Composable
 private fun Appearance(m: BrowseModel) {
-    val ctx = LocalContext.current
-    val look = LocalLook.current
     val theme by m.app.theme.collectAsState()
-    val key by m.app.accentKey.collectAsState()
-    val rgb by m.app.rgb.collectAsState()
     val names = listOf(R.string.theme_system, R.string.theme_light, R.string.theme_dark).map { stringResource(it) }
     Group(stringResource(R.string.set_theme)) {
         AppPrefs.THEMES.forEachIndexed { i, t -> if (i > 0) GroupSeparator(); Option(names[i], t == theme) { m.app.setTheme(t) } }
     }
     // accent: seven colours, the phone's, a custom one, the playing cover's (5 to a row)
     Group(stringResource(R.string.set_accent)) {
-        Column(Modifier.padding(start = 10.dp, end = 10.dp, top = 14.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            AppPrefs.KEYS.chunked(5).forEach { row ->
-                Row(Modifier.fillMaxWidth()) {
-                    row.forEach { k ->
-                        val sel = k == key
-                        val col = m.app.accent(ctx, look.dark, k, m.coverAccent)
-                        Column(Modifier.weight(1f).pressable(Press.ICON, { m.app.setAccent(k) }).semantics { contentDescription = "accent:$k" }
-                            .padding(vertical = 4.dp, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.size(44.dp).then(if (sel) Modifier.border(2.2.dp, col, CircleShape) else Modifier), contentAlignment = Alignment.Center) {
-                                val wheel = k == "album" && m.coverAccent == 0
-                                Box(Modifier.size(36.dp).background(if (wheel) Brush.sweepGradient(listOf(Color(0xFFE92D44), Color(0xFFF2C21F),
-                                    Color(0xFF28B457), Color(0xFF387AFF), Color(0xFF7B61FF), Color(0xFFE92D44))) else SolidColor(col), CircleShape), contentAlignment = Alignment.Center) {
-                                    val glyph = when { sel -> BIcon.CHECK; k == "album" -> BIcon.ALBUM; k == "custom" -> BIcon.SLIDERS; else -> null }
-                                    if (glyph != null) Icon(glyph, Color.White, Modifier.size(20.dp), size = 18f)
-                                }
-                            }
-                            BasicText(stringResource(AppPrefs.LABELS[AppPrefs.KEYS.indexOf(k)]), Modifier.padding(top = 4.dp),
-                                style = TextStyle(fontSize = 11.5.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
-                                    color = if (sel) look.text else look.text2, textAlign = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-            if (key == "custom") Rgb(rgb) { m.app.setRgb(it) }
-        }
+        AccentSwatches(m, Modifier.padding(start = 10.dp, end = 10.dp, top = 14.dp, bottom = 10.dp), 10.dp)
     }
     Caption(stringResource(R.string.accent_note))
+}
+
+/** The accent's ten swatches, five to a row [gap] apart, and the custom one's sliders while it is chosen (테마와 색, the guide's colour card). */
+@Composable
+internal fun AccentSwatches(m: BrowseModel, modifier: Modifier, gap: Dp) {
+    val ctx = LocalContext.current
+    val look = LocalLook.current
+    val key by m.app.accentKey.collectAsState()
+    val rgb by m.app.rgb.collectAsState()
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(gap)) {
+        AppPrefs.KEYS.chunked(5).forEach { row ->
+            Row(Modifier.fillMaxWidth()) {
+                row.forEach { k ->
+                    val sel = k == key
+                    val col = m.app.accent(ctx, look.dark, k, m.coverAccent)
+                    Column(Modifier.weight(1f).pressable(Press.ICON, { m.app.setAccent(k) }).semantics { contentDescription = "accent:$k" }
+                        .padding(vertical = 4.dp, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.size(44.dp).then(if (sel) Modifier.border(2.2.dp, col, CircleShape) else Modifier), contentAlignment = Alignment.Center) {
+                            val wheel = k == "album" && m.coverAccent == 0
+                            Box(Modifier.size(36.dp).background(if (wheel) Brush.sweepGradient(listOf(Color(0xFFE92D44), Color(0xFFF2C21F),
+                                Color(0xFF28B457), Color(0xFF387AFF), Color(0xFF7B61FF), Color(0xFFE92D44))) else SolidColor(col), CircleShape), contentAlignment = Alignment.Center) {
+                                val glyph = when { sel -> BIcon.CHECK; k == "album" -> BIcon.ALBUM; k == "custom" -> BIcon.SLIDERS; else -> null }
+                                if (glyph != null) Icon(glyph, Color.White, Modifier.size(20.dp), size = 18f)
+                            }
+                        }
+                        BasicText(stringResource(AppPrefs.LABELS[AppPrefs.KEYS.indexOf(k)]), Modifier.padding(top = 4.dp),
+                            style = TextStyle(fontSize = 11.5.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (sel) look.text else look.text2, textAlign = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+        if (key == "custom") Rgb(rgb) { m.app.setRgb(it) }
+    }
 }
 
 /** The custom accent (user 12-01 "강조 색상도 rgb 셀렉터 추가"): a swatch with its hex code over red, green and blue sliders. */
@@ -501,7 +512,7 @@ private fun NavBar(m: BrowseModel) {
     val up = stringResource(R.string.nav_move_up); val down = stringResource(R.string.nav_move_down); val remove = stringResource(R.string.nav_remove_tab)
     Group(stringResource(R.string.nav_tabs)) {
         places.forEachIndexed { i, k ->
-            GroupRow(stringResource(NavTabs.title(k, m.source)), NavTabs.icon(k, m.source)) {
+            GroupRow(stringResource(NavTabs.title(k, m.mode)), NavTabs.icon(k, m.mode)) {
                 MoveButton(true, i > 0, up) { nav.move(i, -1) }
                 MoveButton(false, i < places.size - 1, down) { nav.move(i, 1) }
                 val look = LocalLook.current
@@ -515,7 +526,7 @@ private fun NavBar(m: BrowseModel) {
         if (places.size < NavTabs.MAX) {
             GroupRow(stringResource(R.string.nav_add_tab), BIcon.PLUS, onClick = { adding = !adding })
             if (adding) nav.addable().forEach { k ->
-                GroupRow(stringResource(NavTabs.title(k, m.source)), NavTabs.icon(k, m.source), onClick = { nav.add(k); adding = false })
+                GroupRow(stringResource(NavTabs.title(k, m.mode)), NavTabs.icon(k, m.mode), onClick = { nav.add(k); adding = false })
             }
         }
         GroupRow(stringResource(R.string.nav_reset), BIcon.REPEAT, onClick = { nav.reset() })
@@ -529,6 +540,24 @@ private fun NavBar(m: BrowseModel) {
  */
 @Composable
 private fun HomeLook(m: BrowseModel) {
+    if (m.unified) UnifiedRows(m) else HomeRowsLook(m)
+    // (user 12-01: the cover-colour wash behind home and explore can be switched off)
+    var wash by remember { mutableStateOf(m.prefs.getBoolean(AlbumWash.PREF, true)) }
+    Group(null) { Toggle(BIcon.EXPLORE, stringResource(R.string.explore_wash), wash) { wash = it; m.prefs.edit().putBoolean(AlbumWash.PREF, it).apply() } }
+    Caption(stringResource(R.string.explore_wash_note))
+    // (old AppearancePage, user 12-02 shelf motion: off puts the titles on the covers of Explore's album and playlist shelves)
+    var below by remember { mutableStateOf(Looks.titlesBelow) }
+    Group(null) { Toggle(BIcon.ALBUM, stringResource(R.string.shelf_titles_below), below) { below = it; Looks.set(m.prefs, Looks.TITLES_BELOW, it) } }
+    Caption(stringResource(R.string.shelf_titles_below_note))
+    // (ARTIST_PAGE_PLAN §3: the artist page's photo, logo and colours from Apple Music's public page; off: Spotify's photo)
+    var appleArtist by remember { mutableStateOf(Looks.appleArtist) }
+    Group(null) { Toggle(BIcon.ARTIST, stringResource(R.string.artist_apple_look), appleArtist) { appleArtist = it; Looks.set(m.prefs, Looks.APPLE_ARTIST, it) } }
+    Caption(stringResource(R.string.artist_apple_look_note))
+}
+
+/** The rows of Spotify's home and the order of the user's five. */
+@Composable
+private fun HomeRowsLook(m: BrowseModel) {
     val hp = m.homePrefs
     var version by remember { mutableIntStateOf(0) }
     val titles = mapOf("recap" to R.string.home_recap, "recent" to R.string.home_recent, "today" to R.string.home_today,
@@ -558,18 +587,44 @@ private fun HomeLook(m: BrowseModel) {
         }
     }
     Group(null) { GroupRow(stringResource(R.string.home_order_reset), BIcon.REPEAT, onClick = { m.prefs.edit().remove("home_order").apply(); version++; m.refresh++ }) }
-    // (user 12-01: the cover-colour wash behind home and explore can be switched off)
-    var wash by remember { mutableStateOf(m.prefs.getBoolean(AlbumWash.PREF, true)) }
-    Group(null) { Toggle(BIcon.EXPLORE, stringResource(R.string.explore_wash), wash) { wash = it; m.prefs.edit().putBoolean(AlbumWash.PREF, it).apply() } }
-    Caption(stringResource(R.string.explore_wash_note))
-    // (old AppearancePage, user 12-02 shelf motion: off puts the titles on the covers of Explore's album and playlist shelves)
-    var below by remember { mutableStateOf(Looks.titlesBelow) }
-    Group(null) { Toggle(BIcon.ALBUM, stringResource(R.string.shelf_titles_below), below) { below = it; Looks.set(m.prefs, Looks.TITLES_BELOW, it) } }
-    Caption(stringResource(R.string.shelf_titles_below_note))
-    // (ARTIST_PAGE_PLAN §3: the artist page's photo, logo and colours from Apple Music's public page; off: Spotify's photo)
-    var appleArtist by remember { mutableStateOf(Looks.appleArtist) }
-    Group(null) { Toggle(BIcon.ARTIST, stringResource(R.string.artist_apple_look), appleArtist) { appleArtist = it; Looks.set(m.prefs, Looks.APPLE_ARTIST, it) } }
-    Caption(stringResource(R.string.artist_apple_look_note))
+}
+
+/** 통합 모드: the unified home's rows, each with the source it is from, and the order of the ones that show. */
+@Composable
+private fun UnifiedRows(m: BrowseModel) {
+    val home = m.unifiedHome
+    var version by remember { mutableIntStateOf(0) }
+    val order = remember(version) { home.order() }
+    fun changed() { version++; m.refresh++ }
+    @Composable fun sourceName(r: UnifiedRow) = r.source?.let { stringResource(when (it) {
+        Source.SPOTIFY -> R.string.nav_source_spotify; Source.YTM -> R.string.nav_source_ytm; Source.LOCAL -> R.string.nav_source_local
+    }) }
+    Group(stringResource(R.string.set_home_sections)) {
+        var recap by remember { mutableStateOf(m.homePrefs.on("recap")) }
+        Toggle(BIcon.RECAP, stringResource(R.string.home_recap), recap) { recap = it; m.homePrefs.set("recap", it); m.refresh++ }
+        UnifiedRow.entries.forEach { r ->
+            var on by remember { mutableStateOf(home.on(r)) }
+            GroupRow(stringResource(r.title), r.icon, sourceName(r)) {
+                Box(Modifier.padding(start = 10.dp)) { OneUiSwitch(on) { on = it; home.set(r, it); changed() } }
+            }
+        }
+    }
+    val shown = order.filter { home.on(it) }
+    val up = stringResource(R.string.nav_move_up); val down = stringResource(R.string.nav_move_down)
+    fun swap(x: UnifiedRow, y: UnifiedRow) {
+        home.setOrder(order.map { if (it == x) y else if (it == y) x else it })
+        changed()
+    }
+    if (shown.isNotEmpty()) Group(stringResource(R.string.home_order)) {
+        shown.forEachIndexed { i, r ->
+            if (i > 0) GroupSeparator()
+            GroupRow(stringResource(r.title), value = sourceName(r)) {
+                MoveButton(true, i > 0, up) { swap(r, shown[i - 1]) }
+                MoveButton(false, i < shown.size - 1, down) { swap(r, shown[i + 1]) }
+            }
+        }
+    }
+    Group(null) { GroupRow(stringResource(R.string.home_order_reset), BIcon.REPEAT, onClick = { home.resetOrder(); changed() }) }
 }
 
 /** Playback: scrobbling, how songs follow and stop, and the Spotify app (3.7.0 S1: the player's look went to 플레이어 화면). */
@@ -580,6 +635,13 @@ private fun Playback(m: BrowseModel) {
         GroupRow(stringResource(R.string.scrobble), BIcon.RECAP, m.scrobbler.connectedNames() ?: stringResource(R.string.eq_state_off),
             { m.open(Route.Settings("scrobble")) })
     }
+    // (UNIFIED_MODE_PLAN §4.2, user 12-13 "스포티-유튭뮤-내기기")
+    Group(stringResource(R.string.play_order)) {
+        DragOrder(com.oneuibook.siren.next.playback.PlayOrder.of(m.prefs).map { it.prefix },
+            name = { stringResource(com.oneuibook.siren.next.browse.sourceName(com.oneuibook.siren.next.state.Source.ofPrefix(it)!!)) },
+            moved = { l -> com.oneuibook.siren.next.playback.PlayOrder.set(m.prefs, l.mapNotNull(com.oneuibook.siren.next.state.Source::ofPrefix)) })
+    }
+    Caption(stringResource(R.string.play_order_note))
     // (old PlaybackPage's listening group, F1 user 12-01: unplugged headphones, calls and prompts)
     Group(stringResource(R.string.grp_listening)) {
         // (old listeningRows order: crossfade, gapless, the pause fade, ReplayGain, then unplug and calls; PORT_PLAN P2)
@@ -593,11 +655,38 @@ private fun Playback(m: BrowseModel) {
     Caption(stringResource(R.string.listening_note))
     Caption(stringResource(R.string.crossfade_note))
     Caption(stringResource(R.string.rg_note))
+    RemoteCardGroup(m)
     Group(null) {
         GroupRow(stringResource(R.string.open_spotify_app), BIcon.LINK, onClick = {
             runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("spotify:")).setPackage("com.spotify.music")) }
         })
     }
+}
+
+/**
+ * User 12-23: the notification while another device plays and this phone is its remote ([RemoteCard]), its switch, and
+ * what stands in its way on this phone: Siren's notifications off, or Live Updates (One UI's Now Bar) not let through.
+ */
+@Composable
+private fun RemoteCardGroup(m: BrowseModel) {
+    val ctx = LocalContext.current
+    val F = com.oneuibook.siren.next.playback.RemoteCardFace
+    Group(stringResource(R.string.remote_card_group)) {
+        var on by remember { mutableStateOf(m.prefs.getBoolean(com.oneuibook.siren.next.playback.RemoteCard.PREF, true)) }
+        Toggle(BIcon.NOTE, stringResource(R.string.remote_card), on) {
+            on = it
+            m.prefs.edit().putBoolean(com.oneuibook.siren.next.playback.RemoteCard.PREF, it).apply()
+            (ctx.applicationContext as? com.oneuibook.siren.next.SirenApp)?.remoteCard?.look()
+        }
+        var blocked by remember { mutableStateOf(F.blocked(ctx)) }
+        var unpromoted by remember { mutableStateOf(F.promotable(ctx) == false) }
+        androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { blocked = F.blocked(ctx); unpromoted = F.promotable(ctx) == false; onPauseOrDispose { } }
+        if (on && blocked) GroupRow(stringResource(R.string.upd_notify_off), BIcon.INFO, stringResource(R.string.upd_notify_off_open), {
+            runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName)) }
+        })
+        else if (on && unpromoted) GroupRow(stringResource(R.string.remote_card_now_bar), BIcon.INFO, stringResource(R.string.upd_notify_off_open), { F.openPromotion(ctx) })
+    }
+    Caption(stringResource(R.string.remote_card_note))
 }
 
 /**
@@ -870,7 +959,7 @@ private fun MyMotionGroup() {
                 null -> if (e.shape == com.oneuibook.siren.next.art.MyMotionGate.Shape.SQUARE) R.string.my_cover_shape_video_square else R.string.my_cover_shape_video_tall
             })
             val kind = stringResource(if (e.album) R.string.my_motion_kind_album else R.string.my_motion_kind_song, shape, sizeText(e.bytes))
-            GroupRow(e.label.ifEmpty { kind }, if (e.album) BIcon.ALBUM else BIcon.NOTE, kind, trailing = {
+            GroupRow(e.label.ifEmpty { kind }, if (e.album) BIcon.ALBUM else BIcon.NOTE, if (e.label.isEmpty()) null else kind, trailing = {
                 com.oneuibook.siren.next.browse.Icon(BIcon.CLOSE, look.text2, Modifier.size(40.dp).testTag("my_motion_remove:" + e.key)
                     .pressable(com.oneuibook.siren.next.browse.Press.ICON, {
                         store.remove(e.key)

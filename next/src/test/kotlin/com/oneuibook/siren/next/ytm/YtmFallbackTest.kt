@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.ytm
 
+import com.oneuibook.siren.next.spotify.SpotifyPlayback
 import com.oneuibook.siren.next.browse.BrowseItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -21,12 +22,11 @@ class YtmFallbackTest {
     }
 
     @Test fun aWaitOrAnotherDeviceGoneIsNotAnsweredByTheFallback() {
-        val starting = 900; val remote = intArrayOf(901, 902)
-        assertFalse(YtmFallback.answers(starting, starting, remote))
-        assertFalse(YtmFallback.answers(901, starting, remote))
-        assertTrue("Premium required", YtmFallback.answers(403, starting, remote))
-        assertTrue("the request limit", YtmFallback.answers(429, starting, remote))
-        assertTrue("no device", YtmFallback.answers(0, starting, remote))
+        assertFalse(YtmFallback.answers(SpotifyPlayback.STARTING))
+        assertFalse(YtmFallback.answers(SpotifyPlayback.REMOTE_GONE))
+        assertTrue("Premium required", YtmFallback.answers(403))
+        assertTrue("the request limit", YtmFallback.answers(429))
+        assertTrue("no device", YtmFallback.answers(0))
     }
 
     @Test fun aSongsNameIsKeptFromTheListItWasShownIn() {

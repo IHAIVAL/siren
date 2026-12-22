@@ -16,6 +16,8 @@ tests/ui/.cache/
 *.mov
 *.mkv
 *.webm
+# (a made-up test tone, no recording: core/siren-audio/tests/media/make.sh)
+!core/siren-audio/tests/media/opus.webm
 *.avi
 Screen_Recording_*
 # Gradle / Android Studio

@@ -61,6 +61,10 @@ android {
         compose = true
     }
 
+    // the screens and rules shared with the PC version (ui/README.md): taken in as source and compiled here with the
+    // phone's own Compose, so nothing is added to the APK
+    sourceSets.getByName("main").kotlin.srcDir("../ui/src/commonMain/kotlin")
+    sourceSets.getByName("main").kotlin.srcDir("../ui/src/androidMain/kotlin")
     // (lyrics-ui 2.0.0's source, vendored: vendor/lyrics-ui/README.md)
     sourceSets.getByName("main").kotlin.srcDir("vendor/lyrics-ui/src")
     // (what only the test app has: its sleep mode's alarm receiver; the release manifest is src/main's alone)
@@ -117,6 +121,8 @@ android {
             isIncludeAndroidResources = true
             all {
                 it.testLogging { events("failed") }
+                // Every test's app stays in memory: it and the core's objects hold each other (870 of them fill Gradle's 512 MB).
+                it.maxHeapSize = "2g"
             }
         }
     }
@@ -164,6 +170,10 @@ dependencies {
     // the library through JNA. The .aar holds JNA's own native part for Android, the jar the one for a JVM (unit tests)
     implementation("net.java.dev.jna:jna:5.19.1@aar")
     testImplementation("net.java.dev.jna:jna:5.19.1")
+    // The watch app's messages (watch/, docs/WATCH_PLAN.md): Google's data layer, the only way a phone app and its watch app
+    // talk over the watch's own Bluetooth link. User card 12-22 22:41 KST "Google 것 넣기". Closed source (Android SDK
+    // terms): to be looked at again before a release, the APK being a GPL-3.0 work
+    implementation("com.google.android.gms:play-services-wearable:20.0.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
 }
@@ -176,9 +186,10 @@ dependencies {
 // when it comes back (the page tests, browse/YtmSearchOrderTest): after another UI test the answer's step never runs.
 // So does settings/LinkSettingsPairTest (2.10.2: its page never redrew the code after other UI tests), and
 // browse/CoverEditorTest (3.4.0: in the full unit run its shape chip's tap never reached the editor; alone it passes).
-// So do browse/PageFootTest and ui/PageFootShellTest (the one page put at one place after another).
+// So do browse/PageFootTest and ui/PageFootShellTest (the one page put at one place after another), and
+// browse/AccountSwipeTest (its slides are watched frame by frame), browse/UnifiedPagesTest, browse/UnifiedHomePageTest and browse/UnifiedPlacesTest.
 tasks.withType<Test>().configureEach {
-    if (name == "testDebugUnitTest") filter { excludeTestsMatching("*.BehaviourTest"); excludeTestsMatching("*.LyricsShotTest"); excludeTestsMatching("*.CaptionClockTest"); excludeTestsMatching("*.ListingRetryTest"); excludeTestsMatching("*.ArtistPageTest"); excludeTestsMatching("*.ArtistPageWideTest"); excludeTestsMatching("*.SearchPageTest"); excludeTestsMatching("*.AlbumPageTest"); excludeTestsMatching("*.AlbumPageWideTest"); excludeTestsMatching("*.SharedCoverSheetTest"); excludeTestsMatching("*.SongPickPageTest"); excludeTestsMatching("*.SearchPeekPageTest"); excludeTestsMatching("*.RailWidthDragTest"); excludeTestsMatching("*.RailWidthLocalDragTest"); excludeTestsMatching("*.YtmSearchOrderTest"); excludeTestsMatching("*.SharedCopyPageTest"); excludeTestsMatching("*.ArtChangeDemoTest"); excludeTestsMatching("*.LinkSettingsPairTest"); excludeTestsMatching("*.RecentAllPageTest"); excludeTestsMatching("*.WidgetSettingsPageTest"); excludeTestsMatching("*.CoverEditorTest"); excludeTestsMatching("*.SearchSpeedTest"); excludeTestsMatching("*.YtmTapTest"); excludeTestsMatching("*.SearchStillTest"); excludeTestsMatching("*.SearchShotTest"); excludeTestsMatching("*.SearchFlowPageTest"); excludeTestsMatching("*.PageFoot*Test"); excludeTestsMatching("*.CanvasEdge*Test"); isFailOnNoMatchingTests = false }
+    if (name == "testDebugUnitTest") filter { excludeTestsMatching("*.BehaviourTest"); excludeTestsMatching("*.LyricsShotTest"); excludeTestsMatching("*.CaptionClockTest"); excludeTestsMatching("*.ListingRetryTest"); excludeTestsMatching("*.ArtistPageTest"); excludeTestsMatching("*.ArtistPageWideTest"); excludeTestsMatching("*.SearchPageTest"); excludeTestsMatching("*.AlbumPageTest"); excludeTestsMatching("*.AlbumPageWideTest"); excludeTestsMatching("*.SharedCoverSheetTest"); excludeTestsMatching("*.SongPickPageTest"); excludeTestsMatching("*.SearchPeekPageTest"); excludeTestsMatching("*.RailWidthDragTest"); excludeTestsMatching("*.RailWidthLocalDragTest"); excludeTestsMatching("*.YtmSearchOrderTest"); excludeTestsMatching("*.SharedCopyPageTest"); excludeTestsMatching("*.ArtChangeDemoTest"); excludeTestsMatching("*.LinkSettingsPairTest"); excludeTestsMatching("*.RecentAllPageTest"); excludeTestsMatching("*.UnifiedHomePageTest"); excludeTestsMatching("*.WidgetSettingsPageTest"); excludeTestsMatching("*.CoverEditorTest"); excludeTestsMatching("*.SearchSpeedTest"); excludeTestsMatching("*.YtmTapTest"); excludeTestsMatching("*.SearchStillTest"); excludeTestsMatching("*.SearchShotTest"); excludeTestsMatching("*.SearchFlowPageTest"); excludeTestsMatching("*.SearchAllPageTest"); excludeTestsMatching("*.PageFoot*Test"); excludeTestsMatching("*.CanvasEdge*Test"); isFailOnNoMatchingTests = false; excludeTestsMatching("*.AccountSwipeTest"); excludeTestsMatching("*.UnifiedPagesTest"); excludeTestsMatching("*.UnifiedPlacesTest") }
 }
 // golden/ (golden/README.md) is read by golden/GoldenTest: a changed answer there runs the unit tests again.
 tasks.withType<Test>().configureEach {
@@ -194,7 +205,7 @@ afterEvaluate {
         group = "verification"
         testClassesDirs = files(provider { unit.get().testClassesDirs })
         classpath = files(provider { unit.get().classpath })
-        filter { includeTestsMatching("*.BehaviourTest"); includeTestsMatching("*.LyricsShotTest"); includeTestsMatching("*.CaptionClockTest"); includeTestsMatching("*.ListingRetryTest"); includeTestsMatching("*.ArtistPageTest"); includeTestsMatching("*.ArtistPageWideTest"); includeTestsMatching("*.SearchPageTest"); includeTestsMatching("*.AlbumPageTest"); includeTestsMatching("*.AlbumPageWideTest"); includeTestsMatching("*.SharedCoverSheetTest"); includeTestsMatching("*.SongPickPageTest"); includeTestsMatching("*.SearchPeekPageTest"); includeTestsMatching("*.RailWidthDragTest"); includeTestsMatching("*.RailWidthLocalDragTest"); includeTestsMatching("*.YtmSearchOrderTest"); includeTestsMatching("*.SharedCopyPageTest"); includeTestsMatching("*.ArtChangeDemoTest"); includeTestsMatching("*.LinkSettingsPairTest"); includeTestsMatching("*.RecentAllPageTest"); includeTestsMatching("*.WidgetSettingsPageTest"); includeTestsMatching("*.CoverEditorTest"); includeTestsMatching("*.SearchSpeedTest"); includeTestsMatching("*.YtmTapTest"); includeTestsMatching("*.SearchStillTest"); includeTestsMatching("*.SearchShotTest"); includeTestsMatching("*.SearchFlowPageTest"); includeTestsMatching("*.PageFoot*Test"); includeTestsMatching("*.CanvasEdge*Test") }
+        filter { includeTestsMatching("*.BehaviourTest"); includeTestsMatching("*.LyricsShotTest"); includeTestsMatching("*.CaptionClockTest"); includeTestsMatching("*.ListingRetryTest"); includeTestsMatching("*.ArtistPageTest"); includeTestsMatching("*.ArtistPageWideTest"); includeTestsMatching("*.SearchPageTest"); includeTestsMatching("*.AlbumPageTest"); includeTestsMatching("*.AlbumPageWideTest"); includeTestsMatching("*.SharedCoverSheetTest"); includeTestsMatching("*.SongPickPageTest"); includeTestsMatching("*.SearchPeekPageTest"); includeTestsMatching("*.RailWidthDragTest"); includeTestsMatching("*.RailWidthLocalDragTest"); includeTestsMatching("*.YtmSearchOrderTest"); includeTestsMatching("*.SharedCopyPageTest"); includeTestsMatching("*.ArtChangeDemoTest"); includeTestsMatching("*.LinkSettingsPairTest"); includeTestsMatching("*.RecentAllPageTest"); includeTestsMatching("*.UnifiedHomePageTest"); includeTestsMatching("*.WidgetSettingsPageTest"); includeTestsMatching("*.CoverEditorTest"); includeTestsMatching("*.SearchSpeedTest"); includeTestsMatching("*.YtmTapTest"); includeTestsMatching("*.SearchStillTest"); includeTestsMatching("*.SearchShotTest"); includeTestsMatching("*.SearchFlowPageTest"); includeTestsMatching("*.SearchAllPageTest"); includeTestsMatching("*.PageFoot*Test"); includeTestsMatching("*.CanvasEdge*Test"); includeTestsMatching("*.AccountSwipeTest"); includeTestsMatching("*.UnifiedPagesTest"); includeTestsMatching("*.UnifiedPlacesTest") }
         setForkEvery(1)
         testLogging { events("failed") }
         mustRunAfter(unit)

@@ -30,31 +30,12 @@ class ScrobblerTest {
             !up -> HttpResponse(503, "")
             url.endsWith("validate-token") -> HttpResponse(200, """{"valid":true,"user_name":"me"}""")
             url.endsWith("submit-listens") -> HttpResponse(200, """{"status":"ok"}""")
-            url.startsWith(Scrobbler.LASTFM_API) && body!!.contains("auth.getMobileSession") -> HttpResponse(200, """{"session":{"name":"fm","key":"SK"}}""")
+            url.startsWith("https://ws.audioscrobbler.com/2.0/") && body!!.contains("auth.getMobileSession") -> HttpResponse(200, """{"session":{"name":"fm","key":"SK"}}""")
             else -> HttpResponse(200, "{}")
         }
     }
     private val s = Scrobbler(prefs, http, Executor { it.run() }, { clock }, { 1_700_000_000_000L })
     private fun t(src: Source, id: String, dur: Long = 200_000) = Track(TrackId.of(src, id), "Song $id", "IVE, aespa", "Album", dur)
-
-    @Test fun theListenRuleAndWhichSongsCount() {
-        assertFalse(Scrobbler.counts(30_000, 30_000))
-        assertTrue(Scrobbler.counts(200_000, 100_000)); assertFalse(Scrobbler.counts(200_000, 99_999))
-        assertTrue("four minutes of a long song", Scrobbler.counts(900_000, 240_000))
-        assertTrue(Scrobbler.eligible("local:content://x", false)); assertTrue(Scrobbler.eligible("ytm:1", false))
-        // (an Apple Music song kept from before its playback was removed, 12-12: no source, not sent)
-        assertFalse(Scrobbler.eligible("apple:1", false))
-        assertFalse(Scrobbler.eligible("spotify:abc", false)); assertTrue(Scrobbler.eligible("spotify:abc", true))
-        assertEquals("IVE", Scrobbler.firstArtist("IVE, aespa"))
-        assertFalse(Scrobbler.isAllowedUrl("https://evil.example/2.0/")); assertTrue(Scrobbler.isAllowedUrl(Scrobbler.LB_API + "x"))
-    }
-
-    @Test fun lastfmSignatureIsSortedNamesValuesAndSecret() {
-        // md5("api_keyKmethodtrack.scrobbleskSKS") with format left out
-        val sig = Scrobbler.lastfmSig(linkedMapOf("sk" to "SK", "method" to "track.scrobble", "api_key" to "K", "format" to "json"), "S")
-        val want = java.security.MessageDigest.getInstance("MD5").digest("api_keyKmethodtrack.scrobbleskSKS".toByteArray()).joinToString("") { "%02x".format(it) }
-        assertEquals(want, sig)
-    }
 
     @Test fun listenBrainzGetsNowPlayingThenTheListenOncePlayedHalf() {
         var err: String? = "x"

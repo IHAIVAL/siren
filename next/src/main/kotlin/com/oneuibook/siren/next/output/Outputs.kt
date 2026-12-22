@@ -1,6 +1,6 @@
 package com.oneuibook.siren.next.output
 
-import com.oneuibook.siren.next.link.Peer
+import com.oneuibook.siren.next.core.ffi.Peer
 import com.oneuibook.siren.next.spotify.Device
 import com.oneuibook.siren.next.state.OutputDevice
 import com.oneuibook.siren.next.ui.Glyph
@@ -19,16 +19,18 @@ object Outputs {
     data class Route(val id: Int, val name: String, val kind: OutputDevice.Kind, val sys: String = "")
 
     sealed interface Row {
+        /** The sound is there now. */
+        val current: Boolean get() = false
         /** [route] null: this phone's own speaker. */
-        data class Local(val route: Route?, val current: Boolean) : Row
-        data class Connect(val device: Device, val current: Boolean) : Row
+        data class Local(val route: Route?, override val current: Boolean) : Row
+        data class Connect(val device: Device, override val current: Boolean) : Row
         data object ConnectHeader : Row
         /** No Connect device to show, or the list could not be loaded ([limited]: Spotify's request limit). */
         data class ConnectNote(val limited: Boolean) : Row
         data object FindBluetooth : Row
         /** Siren 링크: "내 Siren 기기", the user's other Sirens on the same Wi-Fi. */
         data object SirenHeader : Row
-        data class Siren(val peer: Peer, val current: Boolean) : Row
+        data class Siren(val peer: Peer, override val current: Boolean) : Row
     }
 
     /** What picking a row does, in order. */
@@ -72,6 +74,8 @@ object Outputs {
         spotify: Boolean = true,
         /** Siren 링크: the user's other Sirens reachable now. */
         sirens: List<Peer> = emptyList(),
+        /** The Siren [output] names went away: back in the list it is one to pick again, not the one playing. */
+        sirenLost: Boolean = false,
     ): List<Row> {
         val here = !output.remote
         val others = routes.filter { it.kind != OutputDevice.Kind.THIS_PHONE }
@@ -82,7 +86,7 @@ object Outputs {
         others.forEach { r -> out += Row.Local(r, here && !onSpeaker && same(r, systemRoute)) }
         if (sirens.isNotEmpty()) {
             out += Row.SirenHeader
-            sirens.forEach { p -> out += Row.Siren(p, output.kind == OutputDevice.Kind.SIREN && output.id == p.id) }
+            sirens.forEach { p -> out += Row.Siren(p, !sirenLost && output.kind == OutputDevice.Kind.SIREN && output.id == p.id) }
         }
         // (a Siren of the list is not listed again as its Spotify Connect device)
         val sirenDevices = sirens.mapNotNull { it.spotifyDevice.ifEmpty { null } }.toSet()
@@ -102,8 +106,8 @@ object Outputs {
         return out
     }
 
-    /** A Siren app's own Connect device, by the name it registers ("Siren Next (Galaxy S20+)", "Siren (…)"). */
-    internal fun sirenDevice(name: String): Boolean = Regex("^Siren( Next)?( \\(.*\\))?$").matches(name.trim())
+    /** A Siren app's own Connect device, by the name it registers ("Siren 테스트 (Galaxy S20+)", "Siren (…)"). */
+    internal fun sirenDevice(name: String): Boolean = com.oneuibook.siren.next.spotify.DeviceNames.isRegistered(name)
 
     internal fun same(a: Route, b: Route?): Boolean = b != null && (
         (if (a.sys.isEmpty() && b.sys.isEmpty()) a.id == b.id else a.sys == b.sys) || (a.kind == b.kind && a.name.trim().equals(b.name.trim(), true)))

@@ -16,6 +16,12 @@ pub const FILE: &str = "unified_playlists_v1.json";
 const COVERS: &str = "covers";
 const FILE_KEY: &str = "file://";
 
+/// Whether a playlist's cover is a photo chosen on this phone.
+pub fn is_photo(cover: &str) -> bool {
+    let file = cover.split('?').next().unwrap_or_default();
+    cover.starts_with(FILE_KEY) && file.contains(&format!("/{COVERS}/"))
+}
+
 /// What a change has to know of the outside.
 #[derive(Clone, Debug, Default)]
 pub struct Now {
@@ -163,7 +169,7 @@ impl Playlists {
     }
 
     /// The change is kept and told.
-    fn saved(&mut self, done: Done) -> Done {
+    pub(crate) fn saved(&mut self, done: Done) -> Done {
         self.save();
         Done {
             news: Some(self.news()),
@@ -300,6 +306,12 @@ impl Playlists {
             self.lists.insert(0, Arc::new(p));
             0
         })
+    }
+
+    /// The app's likes changed by [f].
+    pub(crate) fn edit_liked(&mut self, now: &Now, f: impl FnOnce(&mut Vec<Arc<Entry>>)) {
+        let i = self.liked_place(now);
+        self.edit(i, |p| f(&mut p.tracks));
     }
 
     /// The liked songs' playlist is made when it is not there.
@@ -497,12 +509,14 @@ fn places(p: &Playlist, is: impl Fn(&Entry) -> bool) -> Vec<usize> {
 }
 
 /// A row about to be put in: a fresh row id, when, and (a song on this phone) this device's.
-fn stamped(mut e: Entry, now: &Now) -> Entry {
+pub(crate) fn stamped(mut e: Entry, now: &Now) -> Entry {
     e.rid = row_id();
     if e.at == 0 {
         e.at = now.ms;
     }
-    if e.is_local() && e.dev.is_empty() && e.oid.is_empty() {
+    if e.is_net() {
+        e.dev.clear();
+    } else if e.is_local() && e.dev.is_empty() && e.oid.is_empty() {
         e.dev = now.device.clone();
     }
     e

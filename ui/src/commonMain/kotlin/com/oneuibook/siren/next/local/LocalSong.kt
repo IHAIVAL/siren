@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.local
 
+import com.oneuibook.siren.next.core.ffi.PhoneSong
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
 
@@ -22,7 +23,7 @@ data class LocalSong(
     val ytmArtist: String = "",
     /**
      * A song file on one of the user's music servers (docs/NETWORK_SOURCES_PLAN.md): "<server id>.<key>"
-     * (net/NetSongs). Null for a file on the phone. Its [id] is 0, its [uri] "net:" + this.
+     * (`folders` in core/siren-sources). Null for a file on the phone. Its [id] is 0, its [uri] "net:" + this.
      */
     val net: String? = null,
     /**
@@ -36,14 +37,17 @@ data class LocalSong(
         net != null -> TrackId("local:net.$net")
         else -> TrackId("local:$id")
     }
-    /** Played from a stream (YouTube Music) or over the network (a music server), not from a file on the phone. */
-    val streamed: Boolean get() = ytm != null || net != null
     val artistKey: String get() = ARTIST_PREFIX + artist
 
     /** The player's track for it. */
     fun track(): Track = Track(trackId, title, artist, albumGroup ?: album, durationMs, art.ifEmpty { null }, albumId = ytmAlbum, artistId = ytmArtist)
 
+    internal fun core() = PhoneSong(id, uri, title, artist, album, albumId, durationMs, added, disc, trackNo, albumKey, albumGroup, art, ytm, ytmAlbum, ytmArtist, net)
+
     companion object {
+        internal fun of(s: PhoneSong) = LocalSong(s.id, s.uri, s.title, s.artist, s.album, s.albumId, s.durationMs, s.added, s.disc, s.trackNo, s.albumKey,
+            s.albumGroup, s.art, s.ytm, s.ytmAlbum, s.ytmArtist, s.net)
+
         const val ARTIST_PREFIX = "lartist:"
 
         /** A YouTube Music song to play from its stream ([ytm]). */

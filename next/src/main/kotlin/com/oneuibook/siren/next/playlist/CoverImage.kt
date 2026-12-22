@@ -13,7 +13,7 @@ import java.util.concurrent.Executors
  * A photo the user picked made into a shared playlist's cover (b83 item 9; 3.3.0 E7: the square chosen on the edit
  * screen, [read] and [cut], where it was its centre square), at most [MAX_PX] a side,
  * as a JPEG in the app's own folder (a copy: the photo itself may go away, and no permission to read it later is kept).
- * The same way the phone albums' own covers are made (LocalLibrary.setCover).
+ * The same way the phone albums' own covers are made (PhoneLibrary.setCover).
  */
 object CoverImage {
     const val MAX_PX = 1024

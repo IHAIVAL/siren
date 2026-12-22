@@ -4,6 +4,8 @@
     <string name="snd_song_fmt">Song: %1$s</string>
     <string name="snd_song_web">web player quality</string>
     <string name="snd_song_unknown">Song: as set in Spotify on the playing device</string>
+    <string name="quality_by_app">as set in the Spotify app</string>
+    <string name="quality_remote">Remote for %1$s</string>
     <string name="snd_output_fmt">Output: %1$s</string>
     <string name="snd_kind_bt">Bluetooth</string>
     <string name="snd_kind_usb">USB</string>
@@ -16,6 +18,7 @@
     <string name="hires_none">Standard audio</string>
     <string name="sound_more">More sound settings</string>
     <string name="queue_save">Save queue as playlist</string>
+    <string name="queue_save_shared">Save queue to a shared playlist</string>
     <string name="queue_save_name">Queue %1$s</string>
     <string name="unlike">Remove from Liked Songs</string>
     <string name="sleep_off">Turn off</string>

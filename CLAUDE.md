@@ -1,6 +1,6 @@
 # Siren — Claude Code 작업 규칙
 
-폴드·태블릿용 음악 앱 Siren입니다. 앱 모듈은 `next/`(Kotlin + Compose)이고, 화면이 아닌 부분은 단계마다 `core/`(Rust)로 옮기는 중입니다(`docs/RUST_PC_PLAN.md`).
+폴드·태블릿용 음악 앱 Siren입니다. 앱 모듈은 `next/`(Kotlin + Compose), 워치 앱은 `wear/`(폰 앱의 동반 앱, `docs/WATCH_PLAN.md`)이고, 화면이 아닌 부분은 단계마다 `core/`(Rust)로 옮기는 중입니다(`docs/RUST_PC_PLAN.md`).
 처음에는 Prism(MIT, `Bundelldebug/prism-music-android` 커밋 `2cde1c7`, 태그 `fork-base`)을 포크해 시작했고, 그 옛 앱(`app/`)은 2.8.7 뒤에 지웠습니다. 2026-12-21 포크 네트워크에서 분리해 지금은 독립 저장소입니다(Prism MIT 고지는 `LICENSE`·README에 유지).
 설계는 `docs/APP_REWRITE.md`, 버전은 `docs/VERSIONING.md`, 진행 상황과 결정은 `docs/PROGRESS.md`에 있습니다. 작업 전에 읽습니다.
 
@@ -35,6 +35,8 @@
 ## 보안 (약화 금지, 새 코드도 같은 수준)
 
 - `allowBackup=false`, 평문 통신 금지(`network_security_config`)
+  - 예외(사용자 2026-12-22 22:27 KST "일단 webdav랑 ftb랑 캐싱이랑 다 만들어서 줘", 계획 `docs/NETWORK_SOURCES_PLAN.md`의 추천대로): 사용자가 직접 추가한 FTP 서버만, 그 서버 화면에서 "암호화 없이 연결"을 켰을 때 평문 FTP로 연결합니다(`next/…/net/FtpFs.kt`). 기본은 FTPS이고 저절로 평문으로 내려가지 않으며, 켠 동안 경고를 보여 줍니다. WebDAV는 https만. `network_security_config`는 그대로 둡니다.
+  - 음악 서버의 TLS(`next/…/net/NetTls.kt`): 폰이 모르는 인증서(NAS가 스스로 만든 것)는 거부하고, 사용자가 지문을 보고 "이 서버만 신뢰"를 눌렀을 때만 그 서버의 그 인증서 하나를 받습니다. 바뀌면 다시 거부하고, 모든 인증서를 받는 코드는 두지 않습니다. 서버 비밀번호는 `SecureVault`에만 두고 링크·백업·로그·리포트에 넣지 않습니다.
 - WebView 오리진 허용 목록과 브리지 nonce (`SpotifyWeb`)
 - API 호스트 허용 목록 (`SpotifyApi.isAllowedApiUrl`)
 - 업데이트 APK의 패키지명·서명 인증서 검증 (`next/…/settings/Updater.kt`)
@@ -42,7 +44,7 @@
 ## 코드
 
 - 새 Kotlin 파일은 패키지 `com.oneuibook.siren.next` 아래에 둡니다.
-- 앱에 들어가는 라이브러리는 Kotlin 표준 라이브러리 외에는 추가 전에 이유를 알리고 승인받습니다. 승인된 것: Siren Next의 InnerTubeX(GPL-3.0)와 Ktor(사용자 카드 2026-12-13), 음악 서버 SMB용 smbj 0.15.0과 딸린 것(Bouncy Castle bcprov, mbassador, asn-one, slf4j-api; 사용자 카드 2026-12-21 23:55 KST "smbj 추가 승인"), Rust 코어의 UniFFI·JNA·tokio·serde·serde_json(사용자 카드 2026-12-22 08:27 KST, 아직 직접 쓰는 것은 UniFFI와 JNA뿐). Rust 코어의 regex(regex-syntax가 딸려 옴)·unicode-normalization·quick-xml(사용자 카드 2026-12-22 21:04 KST). PC판(`desktop/`)의 Compose Multiplatform·cpal·wry·tao(사용자 카드 2026-12-23 00:12 KST, 휴대폰 앱에는 넣지 않음)와 InnerTubeX(GPL-3.0)·Ktor(사용자 카드 2026-12-23 04:31 KST, 그래서 PC 앱도 GPL-3.0 저작물). 테스트 전용(`testImplementation`)은 JUnit 4, Robolectric.
+- 앱에 들어가는 라이브러리는 Kotlin 표준 라이브러리 외에는 추가 전에 이유를 알리고 승인받습니다. 승인된 것: Siren Next의 InnerTubeX(GPL-3.0)와 Ktor(사용자 카드 2026-12-13), 음악 서버 SMB용 smbj 0.15.0과 딸린 것(Bouncy Castle bcprov, mbassador, asn-one, slf4j-api; 사용자 카드 2026-12-21 23:55 KST "smbj 추가 승인"), Rust 코어의 UniFFI·JNA·tokio·serde·serde_json(사용자 카드 2026-12-22 08:27 KST, 아직 직접 쓰는 것은 UniFFI와 JNA뿐). Rust 코어의 regex(regex-syntax가 딸려 옴)·unicode-normalization·quick-xml(사용자 카드 2026-12-22 21:04 KST). 워치 연결용 play-services-wearable 20.0.1(사용자 카드 2026-12-22 22:41 KST "Google 것 넣기". 소스 비공개라 정식 배포 전에 다시 물음). 워치 앱(`wear/`)에만 타일용 Wear Tiles 1.6.2와 ProtoLayout 1.4.2(Apache-2.0, 사용자 카드 2026-12-23 00:12 KST "넣기"), 나우바용 wear-ongoing 1.1.1과 시계 화면용 watchface-complications-data-source 1.3.0(Apache-2.0, 사용자 카드 2026-12-23 03:16 KST "둘 다 넣기"). PC판(`desktop/`)의 Compose Multiplatform·cpal·wry·tao(사용자 카드 2026-12-23 00:12 KST, 휴대폰 앱에는 넣지 않음)와 InnerTubeX(GPL-3.0)·Ktor(사용자 카드 2026-12-23 04:31 KST, 그래서 PC 앱도 GPL-3.0 저작물). 테스트 전용(`testImplementation`)은 JUnit 4, Robolectric.
 - UI는 Jetpack Compose이고, Material 라이브러리는 쓰지 않습니다.
 - 문자열은 영어(`values`), 한국어(`values-ko`), 일본어(`values-ja`) 세 파일에 모두 넣습니다.
 
@@ -78,6 +80,7 @@
 
 ```
 .\gradlew.bat :next:assembleDebug        # 테스트용 APK "Siren (테스트)" (정식 앱과 같이 설치됨). Rust 코어까지 같이 빌드
+.\gradlew.bat :wear:assembleDebug        # 워치 앱(폰의 디버그 빌드와 같은 키로 서명돼야 서로 통함)
 .\gradlew.bat :next:testDebugUnitTest    # 단위 + 동작(Robolectric) 테스트
 adb install -r next\build\outputs\apk\debug\next-debug.apk
 ```

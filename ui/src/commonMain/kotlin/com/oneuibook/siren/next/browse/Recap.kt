@@ -185,10 +185,13 @@ private fun SpotifyRecap(m: BrowseModel, a: BrowseActions, period: Int) {
     }
 }
 
+/** How many of each list a recap shows. */
+private const val SHOWN = 15
+
 @Composable
 private fun LocalRecap(m: BrowseModel, a: BrowseActions, period: RecapStore.Period) {
     val ctx = LocalContext.current
-    val s = remember(period, m.refresh) { RecapStore.summary(ctx, period, localOnly = true) }
+    val s = remember(period, m.refresh) { RecapStore.summary(ctx, period, localOnly = true, most = SHOWN) }
     if (s.totalPlays == 0) { MessageCard(BIcon.RECAP, stringResource(R.string.recap_empty)); return }
     SummaryRecap(m, a, s, stringResource(R.string.recap_local))
 }
@@ -201,7 +204,7 @@ private fun LocalRecap(m: BrowseModel, a: BrowseActions, period: RecapStore.Peri
 private fun HistoryRecap(m: BrowseModel, a: BrowseActions, ymPrefix: String?, info: RecapStore.ImportInfo) {
     val ctx = LocalContext.current
     var s by remember { mutableStateOf<RecapStore.Summary?>(null) }
-    LaunchedEffect(ymPrefix, m.refresh) { s = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { RecapStore.history(ctx, ymPrefix) } }
+    LaunchedEffect(ymPrefix, m.refresh) { s = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { RecapStore.history(ctx, ymPrefix, SHOWN) } }
     val got = s ?: run { Skeleton.TrackRows(8); return }
     Column {
         if (got.totalPlays == 0) MessageCard(BIcon.RECAP, stringResource(R.string.recap_empty))
@@ -222,14 +225,14 @@ private fun SummaryRecap(m: BrowseModel, a: BrowseActions, s: RecapStore.Summary
         if (s.topArtists.isNotEmpty()) {
             SectionTitle(stringResource(R.string.recap_top_artists))
             RankedCard {
-                s.topArtists.take(15).forEachIndexed { i, e ->
+                s.topArtists.take(SHOWN).forEachIndexed { i, e ->
                     RankedArtistRow(BrowseItem("lartist", e.artist, "lartist:" + e.artist, e.name, ctx.getString(R.string.recap_plays, e.plays), e.art.ifEmpty { null }), i + 1) { find(e.name) }
                 }
             }
         }
         if (s.topTracks.isNotEmpty()) {
             SectionTitle(stringResource(R.string.recap_top_tracks))
-            val l = s.topTracks.take(15).map { e ->
+            val l = s.topTracks.take(SHOWN).map { e ->
                 BrowseItem("ltrack", e.id, e.uri, e.name, e.artist + " · " + ctx.getString(R.string.recap_plays, e.plays), e.art.ifEmpty { null }, durationMs = e.durationMs, albumName = e.album)
             }
             // (a song the history only knows by name: searched for)

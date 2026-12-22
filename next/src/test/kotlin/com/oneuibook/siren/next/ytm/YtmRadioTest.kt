@@ -67,12 +67,6 @@ class YtmRadioTest {
         assertEquals(313_000L, video.durationMs)
     }
 
-    @Test fun aChannelsTopicNameIsTheArtist() {
-        assertEquals("Rick Astley", YtmRadioParse.cleanArtist("Rick Astley - 주제"))
-        assertEquals("Rick Astley", YtmRadioParse.cleanArtist("Rick Astley - Topic"))
-        assertEquals("Hi-Fi - Set", YtmRadioParse.cleanArtist("Hi-Fi - Set"))
-    }
-
     @Test fun theNextPageComesFromTheContinuation() {
         val http = radioHttp()
         val r = YtmRadio(YtmCatalog(http, "ko", "KR"))

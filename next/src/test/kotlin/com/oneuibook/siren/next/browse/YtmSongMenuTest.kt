@@ -17,6 +17,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.core.ffi.Added
+import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.ytm.Ytm
 import com.oneuibook.siren.next.ytm.YtmItem
 import com.oneuibook.siren.next.ytm.YtmKind
@@ -47,7 +49,7 @@ class YtmSongMenuTest {
         override fun openPlayer() {}
         override fun login() {}
         override fun playYtm(songs: List<YtmItem>, index: Int) { played += songs[index].id }
-        override fun ytmNext(song: YtmItem): Boolean { nexted += song.id; return takesNext }
+        override fun enqueue(e: UnifiedPlaylists.Entry, next: Boolean): Added { nexted += (if (next) "" else "+") + e.id; return if (takesNext) Added.YES else Added.NO }
         override fun ytmRadio(song: YtmItem, name: String) { radios += song.id + " / " + name }
     }
     private val song = YtmItem(YtmKind.SONG, "menusong001", "怪獣の花唄", "노래 • Vaundy • strobo • 3:46", "Vaundy", album = "strobo",
@@ -105,11 +107,10 @@ class YtmSongMenuTest {
         f.model.menu.item = ytmRow(song)
         val read = show { Box(Modifier.size(411.dp, 891.dp)) { ItemSheets(f.model, actions) } }
         val rows = pressables(read()).map { texts(it) }.filter { it.size == 1 }.map { it[0] }
-        val want = listOfNotNull(ctx.getString(R.string.play), ctx.getString(R.string.ytm_play_next),
+        val want = listOfNotNull(ctx.getString(R.string.play), ctx.getString(R.string.play_next), ctx.getString(R.string.add_to_queue),
             ctx.getString(R.string.upl_add_track).takeIf { f.model.playlists != null }, ctx.getString(R.string.go_album), ctx.getString(R.string.go_artist),
             ctx.getString(R.string.radio_song), ctx.getString(R.string.share))
         assertEquals(want, rows.filter { it in want })
-        assertFalse("Spotify's queue takes no such song", ctx.getString(R.string.add_to_queue) in rows)
         assertFalse(ctx.getString(R.string.pl_add_track) in rows)
         assertFalse(ctx.getString(R.string.open_in_spotify) in rows)
     }
@@ -124,14 +125,19 @@ class YtmSongMenuTest {
 
     @Test fun playNextSaysWhetherTheSongWasPutNext() {
         val f = Fixtures("ytm_song_menu_next")
-        pick(R.string.ytm_play_next, f)
+        pick(R.string.play_next, f)
         assertEquals(listOf("menusong001"), nexted)
-        assertEquals(R.string.ytm_next_added, f.model.menu.notice)
-        // (Spotify is the one playing: its queue takes no YouTube Music song, and the menu says so)
+        assertEquals(R.string.play_next_added, f.model.menu.notice)
+        // (another device plays, which takes no YouTube Music song: the menu says so)
         takesNext = false
         val g = Fixtures("ytm_song_menu_next2")
-        pick(R.string.ytm_play_next, g)
-        assertEquals(R.string.ytm_next_cant, g.model.menu.notice)
+        pick(R.string.play_next, g)
+        assertEquals(R.string.queue_cant, g.model.menu.notice)
+        takesNext = true
+        val h = Fixtures("ytm_song_menu_next3")
+        pick(R.string.add_to_queue, h)
+        assertEquals("+menusong001", nexted.last())
+        assertEquals(R.string.added_to_queue, h.model.menu.notice)
     }
 
     @Test fun playAndRadioGoToYouTubeMusicWithTheSong() {

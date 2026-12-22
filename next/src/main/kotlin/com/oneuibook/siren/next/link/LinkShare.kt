@@ -1,95 +1,93 @@
 package com.oneuibook.siren.next.link
 
 import com.oneuibook.siren.next.SirenApp
-import com.oneuibook.siren.next.playlist.UnifiedPlaylists
+import com.oneuibook.siren.next.core.ffi.PhoneSong
+import com.oneuibook.siren.next.core.ffi.PlaylistEdit
+import com.oneuibook.siren.next.core.ffi.Server
+import com.oneuibook.siren.next.core.ffi.ShareHome
+import com.oneuibook.siren.next.core.ffi.Thing
+import com.oneuibook.siren.next.core.ffi.Timing
+import com.oneuibook.siren.next.core.wire
+import com.oneuibook.siren.next.net.NetServer
+import com.oneuibook.siren.next.state.TrackId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import org.json.JSONObject
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
-import java.util.concurrent.Executors
+import java.util.Base64
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
 
 /**
- * Siren 링크 L3 + L3b glue (docs/SIREN_LINK_PLAN.md §7; user 12-14 "1": over the link itself, no Google, no setup): the
- * shared playlists, the app's likes and each song's lyric link and timing are kept the same on the user's paired Sirens
- * whenever they see each other ([Link] tells [found] / [received]). A change here goes out [SOON_MS] later.
- *
- * [LinkSync] runs on a thread of its own; what it sends is posted to the main thread, where the link's hub lives.
+ * Siren 링크 L3 + L3b (docs/SIREN_LINK_PLAN.md §7; user 12-14 "1": over the link itself, no Google, no setup): the shared
+ * playlists, the app's likes, each song's lyric link and timing and the music servers are kept the same on the user's paired
+ * Sirens whenever they see each other. The core does it (core/siren-link, share.rs) on a thread of its own; here is what it
+ * asks of the app.
  */
 class LinkShare(private val app: SirenApp) {
     data class Status(val lastAt: Long = 0L, val from: String = "")
 
-    private val exec = Executors.newSingleThreadExecutor { r -> Thread(r, "siren-link-sync").apply { isDaemon = true } }
     private val flow = MutableStateFlow(Status())
     /** When something last came from another device, and from which (Settings > 내 Siren 기기). */
     val status: StateFlow<Status> = flow
 
-    private lateinit var playlists: PlaylistDocs
-    private lateinit var lyrics: LyricDocs
-    private lateinit var sync: LinkSync
-    var installed = false
-        private set
-
     fun install() {
-        installed = true
-        val pl = app.playlists
-        pl.device = { app.link.myId }
-        playlists = PlaylistDocs(pl, { app.link.myId }, findHere = { e -> findHere(e) },
-            spotifyOf = { id -> app.sync.spotifyCopyOf(id) }, adoptSpotify = { id, s -> app.sync.adoptCopy(id, s) })
-        lyrics = LyricDocs(app.lyricPins, app.lyricOffsets, File(app.filesDir, LYRIC_STAMPS), { app.main.post(it) }, shown = { id ->
-            app.main.post { app.store.value.track?.takeIf { it.id == id }?.let { app.lyrics.again(it) } }
-        })
-        sync = LinkSync(listOf(playlists, lyrics)) { to, kind, body -> app.main.post { app.link.sendSync(to, kind, body) } }
-        pl.changed = { id -> playlists.changed(id); soon() }
-        app.lyricPins.changed = { k -> exec.execute { lyrics.pinChanged(k) }; soon() }
-        app.lyricOffsets.changed = { id -> exec.execute { lyrics.offsetChanged(id) }; soon() }
-        app.link.peers.value.forEach { found(it.id) }
+        val link = app.link.core
+        app.playlists.device = { app.link.myId }
+        link.keepSame(app.playlists.core(), app.sync.core(), app.lyricPins.dir.path.wire(), File(app.filesDir, LYRIC_STAMPS).path.wire(), Home())
+        app.playlists.changed = { link.changedHere(Thing.PLAYLIST, it.wire()) }
+        app.lyricPins.changed = { link.changedHere(Thing.LYRICS_LINK, it.wire()) }
+        app.lyricOffsets.changed = { link.changedHere(Thing.LYRICS_TIMING, it.value.wire()) }
+        app.net.changed = { link.changedHere(Thing.SERVER, it) }
     }
 
-    /** Another device's song file: this phone's file of the same song (title, first artist, length within 3 s). */
-    private fun findHere(e: UnifiedPlaylists.Entry): UnifiedPlaylists.Entry? {
-        val l = app.library.state.value
-        if (!l.loaded || !l.permitted) return null
-        val s = UnifiedPlaylists.sameSongs(e.title, e.artist, l.songs, { it.title }, { it.artist }).firstOrNull { it.ytm == null &&
-            (e.durationMs <= 0 || it.durationMs <= 0 || Math.abs(e.durationMs - it.durationMs) <= 3_000L) } ?: return null
-        return e.copy(id = s.trackId.local, uri = s.uri)
-    }
+    private inner class Home : ShareHome {
+        override fun now() = System.currentTimeMillis()
+        override fun pack(text: String) = LinkShare.pack(text)
+        override fun unpack(packed: String) = LinkShare.unpack(packed)
+        override fun came(device: String) { flow.value = Status(System.currentTimeMillis(), device) }
 
-    /** A paired device came into reach (main thread). */
-    fun found(peer: String) {
-        if (!installed) return
-        exec.execute { runCatching { sync.hello(peer) } }
-    }
+        override fun files(): List<PhoneSong> = app.library.state.value.let { l -> if (l.loaded && l.permitted) l.songs.map { it.core() } else emptyList() }
+        override fun edit(change: PlaylistEdit) = app.playlists.take(change)
 
-    /** A sync message from [peer] (main thread). */
-    fun received(peer: String, name: String, kind: String, body: JSONObject) {
-        if (!installed) return
-        exec.execute {
-            runCatching {
-                when (kind) {
-                    LinkWire.DIG -> sync.digest(peer, body.optJSONObject("d"))
-                    LinkWire.DOC -> {
-                        val before = sync.got
-                        sync.doc(peer, body)
-                        if (sync.got != before) flow.value = Status(System.currentTimeMillis(), name)
-                    }
-                }
-            }
+        override fun timing(song: String) = app.lyricOffsets.kept(TrackId(song)).let { (shift, start) -> Timing(shift, start) }
+        override fun setTiming(song: String, t: Timing) = app.lyricOffsets.putKept(TrackId(song), t.shift, t.start) { app.main.post(it) }
+        override fun timed() = app.lyricOffsets.keptIds().map { it.value.wire() }
+        /** (its lyrics are read again when it is the one playing) */
+        override fun relinked(song: String) {
+            app.main.post { app.store.value.track?.takeIf { it.id.value == song }?.let { app.lyrics.again(it) } }
         }
-    }
 
-    private val flush = Runnable {
-        val peers = app.link.peers.value.map { it.id }
-        exec.execute { runCatching { sync.push(peers) } }
-    }
-
-    /** A change here: out in a moment (changes one after another go together). */
-    fun soon() {
-        app.main.removeCallbacks(flush)
-        app.main.postDelayed(flush, SOON_MS)
+        override fun servers() = app.net.shared.servers().map { it.core() }
+        override fun serverStamps() = app.net.shared.stamps()
+        override fun putServer(s: Server, at: Long) = app.net.shared.put(NetServer.of(s), at)
+        override fun dropServer(id: String, at: Long) = app.net.shared.drop(id, at)
     }
 
     companion object {
         const val LYRIC_STAMPS = "link_sync_lyrics_v1.json"
-        const val SOON_MS = 2_000L
+        /** A bad or hostile document unpacks to no more than this. */
+        private const val MOST = 16 * 1024 * 1024
+
+        fun pack(s: String): String {
+            val b = ByteArrayOutputStream()
+            GZIPOutputStream(b).use { it.write(s.toByteArray()) }
+            return Base64.getEncoder().encodeToString(b.toByteArray())
+        }
+
+        fun unpack(z: String): String? = runCatching {
+            val out = ByteArrayOutputStream()
+            GZIPInputStream(ByteArrayInputStream(Base64.getDecoder().decode(z))).use { gz ->
+                val b = ByteArray(16 * 1024)
+                while (true) {
+                    val n = gz.read(b)
+                    if (n < 0) break
+                    out.write(b, 0, n)
+                    if (out.size() > MOST) return null
+                }
+            }
+            String(out.toByteArray())
+        }.getOrNull()
     }
 }

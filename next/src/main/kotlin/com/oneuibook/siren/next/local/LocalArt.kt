@@ -14,6 +14,13 @@ import java.io.File
  * picture; a plain content URI = a song.
  */
 object LocalArt {
+    /**
+     * The sample cover in the app itself (res/drawable-nodpi/preview_cover, drawn for Siren, no album's), for the settings'
+     * player preview while no song has been played (docs/START_DESIGN_PLAN.md 3). Its v goes up with the picture: the
+     * mirror sheet on the disk is kept under this key.
+     */
+    const val SAMPLE = "file://sample/preview_cover?v=1"
+
     fun isLocal(key: String?): Boolean = key != null && (key.startsWith("content://") || key.startsWith("file://"))
 
     /**
@@ -36,6 +43,7 @@ object LocalArt {
     fun load(c: Context, key: String, px: Int = 640,
              /** 3.7.2: the folder a file key must be in (Apple's moving covers' first pictures); the user's covers' by default. */
              within: File = File(c.filesDir, "covers")): Bitmap? = runCatching {
+        if (key == SAMPLE) return@runCatching BitmapFactory.decodeResource(c.resources, com.oneuibook.siren.next.R.drawable.preview_cover)
         if (key.startsWith("file://")) {
             // (only the covers this app keeps: nothing else is read by a file key)
             val path = key.substring(7).substringBefore('?')

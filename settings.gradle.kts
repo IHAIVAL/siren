@@ -21,3 +21,5 @@ dependencyResolutionManagement {
 rootProject.name = "siren"
 // Siren Next (docs/APP_REWRITE.md); the old :app module was removed after 2.8.7
 include(":next")
+// the watch app (docs/WATCH_PLAN.md)
+include(":wear")

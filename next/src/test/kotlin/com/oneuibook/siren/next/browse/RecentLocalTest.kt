@@ -2,6 +2,7 @@ package com.oneuibook.siren.next.browse
 
 import android.database.MatrixCursor
 import com.oneuibook.siren.next.local.LocalLibrary
+import com.oneuibook.siren.next.local.PhoneLibrary
 import com.oneuibook.siren.next.state.ContextKind
 import com.oneuibook.siren.next.state.PlayContext
 import com.oneuibook.siren.next.state.Playback
@@ -26,12 +27,12 @@ class RecentLocalTest {
 
     private fun library(f: Fixtures, permitted: () -> Boolean = { true }): LocalLibrary {
         // id, title, artist, album, album id, duration, added, track, album artist
-        val rows = { MatrixCursor(LocalLibrary.COLUMNS).apply {
+        val rows = { MatrixCursor(PhoneLibrary.COLUMNS).apply {
             addRow(arrayOf<Any?>(1L, "踊り子", "Vaundy", "strobo", 10L, 200_000L, 300L, 1, "Vaundy"))
             addRow(arrayOf<Any?>(2L, "東京フラッシュ", "Vaundy", "strobo", 10L, 200_000L, 300L, 2, "Vaundy"))
             addRow(arrayOf<Any?>(3L, "Solo", "Other", "Other", 12L, 90_000L, 100L, 1, null))
         } }
-        return LocalLibrary(f.ctx, Executor { it.run() }, f.prefs, rows = rows, permitted = permitted).also { it.load(); f.model.local = it }
+        return PhoneLibrary(f.ctx, Executor { it.run() }, f.prefs, rows = rows, permitted = permitted).also { it.load(); f.model.local = it }
     }
 
     private fun state(id: TrackId, uri: String?, name: String = "", kind: ContextKind = ContextKind.ALBUM) = PlayerState(

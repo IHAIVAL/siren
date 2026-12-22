@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -57,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -375,19 +377,23 @@ private fun PullBadge(p: Pull, top: Dp) {
 }
 
 /**
- * The account button: the chosen source's profile picture with that source's small badge at its bottom right (user
- * 12-05), no border (user 12-03). No picture: the profile glyph.
+ * The account button: the chosen place's profile picture ([face], clipped to the circle) with that place's small badge
+ * at its bottom right (user 12-05), no border (user 12-03). [modifier]: what else the picture answers to (its swipe).
  */
 @Composable
-fun Avatar(profile: Profile?, source: Source, size: Dp = 46.dp, onClick: () -> Unit) {
-    val look = LocalLook.current
-    Box(Modifier.size(size).pressable(Press.ICON, onClick).semantics { contentDescription = "account" }) {
-        if (profile?.image != null) Art(profile.image, Modifier.fillMaxSize(), CircleShape, px = 160, glyph = BIcon.PROFILE)
-        else Box(Modifier.fillMaxSize().background(look.chip, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(BIcon.PROFILE, look.text, Modifier.size(size * 0.56f))
-        }
-        SourceBadge(source, Modifier.align(Alignment.BottomEnd).offset(x = 2.dp, y = 2.dp).size(size * 0.38f))
+fun Avatar(mode: BrowseMode, modifier: Modifier = Modifier, size: Dp = 46.dp, onClick: () -> Unit, face: @Composable () -> Unit) {
+    Box(Modifier.size(size).then(modifier).pressable(Press.ICON, onClick).semantics { contentDescription = "account" }) {
+        Box(Modifier.fillMaxSize().clip(CircleShape)) { face() }
+        ModeBadge(mode, Modifier.align(Alignment.BottomEnd).offset(x = 2.dp, y = 2.dp).size(size * 0.38f))
     }
+}
+
+/** A profile picture filling its box ([Avatar] clips it). No picture: the profile glyph. */
+@Composable
+fun AvatarFace(profile: Profile?) {
+    val look = LocalLook.current
+    if (profile?.image != null) Art(profile.image, Modifier.fillMaxSize(), RectangleShape, px = 160, glyph = BIcon.PROFILE)
+    else Box(Modifier.fillMaxSize().background(look.chip), contentAlignment = Alignment.Center) { Icon(BIcon.PROFILE, look.text, Modifier.fillMaxSize(0.56f)) }
 }
 
 /** A service's round mark: its colour, its glyph and the glyph's ink ([SourceBadge], the plateau's quality line). */
@@ -405,10 +411,17 @@ internal data class SourceMark(val bg: Color, val icon: BIcon, val ink: Color) {
 
 /** The small round service mark (Spotify / YouTube Music / this device's music). */
 @Composable
-fun SourceBadge(source: Source, modifier: Modifier) {
-    val (bg, icon) = SourceMark.of(source)
+fun SourceBadge(source: Source, modifier: Modifier) = Badge(SourceMark.of(source), modifier)
+
+/** [SourceBadge] of an account popup's place; every source as one has its own, in the accent. */
+@Composable
+fun ModeBadge(mode: BrowseMode, modifier: Modifier) =
+    Badge(mode.source?.let { SourceMark.of(it) } ?: SourceMark(LocalLook.current.accent, BIcon.UNIFIED, Color.White), modifier)
+
+@Composable
+private fun Badge(mark: SourceMark, modifier: Modifier) {
     val look = LocalLook.current
-    Box(modifier.background(look.bg, CircleShape).padding(1.5.dp).background(bg, CircleShape), contentAlignment = Alignment.Center) {
-        Icon(icon, SourceMark.of(source).ink, Modifier.fillMaxSize(SourceMark.GLYPH))
+    Box(modifier.background(look.bg, CircleShape).padding(1.5.dp).background(mark.bg, CircleShape), contentAlignment = Alignment.Center) {
+        Icon(mark.icon, mark.ink, Modifier.fillMaxSize(SourceMark.GLYPH))
     }
 }

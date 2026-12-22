@@ -1,0 +1,23 @@
+{
+"format": 1,
+"area": "lyrics",
+"topic": "search-links",
+"kotlin": "WebSearch.parseNaverWeb, parseNaverBlog, parseDaumBlog, parseDuckDuckGo, parseBing",
+"cases": [
+{"name": "naver web", "in": {"engine": "naver web", "html": "<a href=\"https://namu.wiki/w/%EB%B0%A4#s-1\">a</a><a href=\"https://search.naver.com/x\">n</a><a href=\"https://a.tistory.com/1?x=1&amp;y=2\">b</a><a href=\"https://namu.wiki/w/%EB%B0%A4#s-2\">again</a><a href=\"http://old.example/\">h</a><a href=\"https://ssl.pstatic.net/a.js\">p</a><a href=\"https://bad host/\">x</a>"},
+ "out": [{"url": "https://namu.wiki/w/%EB%B0%A4"}, {"url": "https://a.tistory.com/1?x=1&y=2"}]},
+{"name": "a host with an underscore (the phone reads it)", "in": {"engine": "naver web", "html": "<a href=\"https://my_blog.tistory.com/1\">b</a>"},
+ "out": [{"url": "https://my_blog.tistory.com/1"}]},
+{"name": "naver blog", "in": {"engine": "naver blog", "html": "<div data-url=\"https://blog.naver.com/someone/223000000001\"></div><div data-url=\"https://blog.naver.com/\"></div><div data-url=\"https://b.tistory.com/12\"></div>"},
+ "out": [{"url": "https://blog.naver.com/someone/223000000001"}, {"url": "https://b.tistory.com/12"}]},
+{"name": "daum blog", "in": {"engine": "daum blog", "html": "{\"TH_WEB_URL_0\" : \"http://b.tistory.com/12\",\"x\":1}{\"TH_WEB_URL_0\":\"https://b.tistory.com/\"}{\"TH_WEB_URL_0\":\"https://c.tistory.com/m/3?a=1&amp;b=2\"}"},
+ "out": [{"url": "http://b.tistory.com/12"}, {"url": "https://c.tistory.com/m/3?a=1&b=2"}]},
+{"name": "duckduckgo", "in": {"engine": "duckduckgo", "html": "<a class=\"result__a\" href=\"//duckduckgo.com/l/?uddg=https%3A%2F%2Fyure.me%2F1%3Fa%3Db&amp;rut=1\">밤 <b>가사</b></a><a class=\"result__snippet\" href=\"//duckduckgo.com/l/?uddg=https%3A%2F%2Fz.com\">no</a><a class=\"big result__a\" href=\"https://d.example/x\">direct &amp; plain</a><a class=\"result__a\" href=\"//duckduckgo.com/y.js?ad=1\">ad</a>"},
+ "out": [{"url": "https://yure.me/1?a=b", "title": "밤 가사"}, {"url": "https://d.example/x", "title": "direct & plain"}]},
+{"name": "bing", "in": {"engine": "bing", "html": "<li class=\"b_algo\" data-x=\"1\"><h2><a href=\"https://www.bing.com/ck/a?!&amp;&amp;p=1&amp;u=a1aHR0cHM6Ly95dXJlLm1lLzE&amp;ntb=1\">제목 <strong>하나</strong></a></h2></li><li class=\"b_algo\"><a href=\"https://www.microsoft.com/x\">own</a><a href=\"https://e.example/2\">둘</a></li>"},
+ "out": [{"url": "https://yure.me/1", "title": "제목 하나"}, {"url": "https://e.example/2", "title": "둘"}]},
+{"name": "bing without its blocks", "in": {"engine": "bing", "html": "<div><a href=\"https://www.bing.com/ck/a?u=a1aHR0cHM6Ly95dXJlLm1lLzE\">x</a><a href=\"https://www.bing.com/ck/a?u=zz\">y</a></div>"},
+ "out": [{"url": "https://yure.me/1"}]},
+{"name": "no answer", "in": {"engine": "bing", "html": null}, "out": []}
+]
+}

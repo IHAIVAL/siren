@@ -48,6 +48,25 @@ class ArtistKeepTest {
         assertNull(again.file("a1", ArtistKeep.LOGO))
     }
 
+    @Test fun anArtistFoundOnAnotherSourceIsKeptWithBoth() {
+        val (f, c) = dirs("places")
+        val k = ArtistKeep(f, c, { clock })
+        k.put(ArtistKeep.Rec("sp1", "IU", found = true, appleAt = clock))
+        val before = k.get("sp1")!!
+        k.join(mapOf("spotify" to "sp1", "ytm" to "UC1"), mapOf("spotify" to "IU", "ytm" to "아이유"))
+        // (its page's look read meanwhile, from the record as it was before)
+        k.put(before.copy(bg = 7))
+        k.join(mapOf("local" to "lartist:아이유", "ytm" to "UC1"), emptyMap())
+        val again = ArtistKeep(f, c, { clock })
+        val all = mapOf("spotify" to "sp1", "ytm" to "UC1", "local" to "lartist:아이유")
+        for (id in all.values) assertEquals(all, again.places(id))
+        assertEquals("아이유", again.get("UC1")!!.name)
+        assertEquals(7, again.get("sp1")!!.bg)
+        assertTrue(again.get("sp1")!!.found)
+        assertNull("the device's has no record: its key is its name", again.get("lartist:아이유"))
+        assertEquals(emptyMap<String, String>(), again.places("sp2"))
+    }
+
     @Test fun mineLiveInTheDataFolderAndOthersInTheCache() {
         val (f, c) = dirs("tiers")
         val k = ArtistKeep(f, c, { clock })

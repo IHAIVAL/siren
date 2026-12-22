@@ -6,10 +6,9 @@ import android.net.Uri
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBars
+import com.oneuibook.siren.next.local.ofYtm
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.foundation.layout.navigationBars
@@ -22,12 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -44,8 +38,6 @@ import com.oneuibook.siren.next.state.PlayerState
 import kotlinx.coroutines.flow.first
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ui.Dock
-import com.oneuibook.siren.next.ui.rememberBarFold
-import com.oneuibook.siren.next.ui.BottomBar
 import com.oneuibook.siren.next.ui.PlateauActions
 import com.oneuibook.siren.next.ui.PlayerHost
 import com.oneuibook.siren.next.ui.PlayerMotion
@@ -54,6 +46,8 @@ import com.oneuibook.siren.next.ui.LocalMenus
 import com.oneuibook.siren.next.ui.MenuHost
 import com.oneuibook.siren.next.ui.MenuLayer
 import com.oneuibook.siren.next.ui.menuTouches
+import com.oneuibook.siren.next.ui.StatusInk
+import com.oneuibook.siren.next.ui.Apply
 
 /**
  * The display's long and short sides (dp) when a test stands in for a device (null: the real display). The display's
@@ -105,7 +99,7 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
     val look = com.oneuibook.siren.next.browse.Look(dark, m.app.accent(activity, dark, accentKey, m.coverAccent))
     // (2.0.1 S3: the bars' icons follow the app's theme, not the system's; the player and the artist page say over it)
     androidx.compose.runtime.SideEffect { com.oneuibook.siren.next.ui.StatusInk.theme = !dark }
-    com.oneuibook.siren.next.ui.StatusInk.Apply(activity.window)
+    StatusInk.Apply(activity.window)
     // (2.5.0 round S1: ⋮ 스탠바이 모드, on while the player is open)
     val playerOpen by remember { androidx.compose.runtime.computedStateOf { motion.open.targetValue >= 0.5f } }
     com.oneuibook.siren.next.ui.Standby.Apply(activity.window, playerOpen)
@@ -146,6 +140,9 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
     // (12-12 item 4: a file opened from another app plays, and the player opens for it)
     val fileOpened by DefaultApp.openPlayer.collectAsState()
     LaunchedEffect(fileOpened) { if (fileOpened) { DefaultApp.opened(); motion.run(motion.open, 1f) } }
+    // (user 12-23: the Siren this device was the remote of is gone, so the player that showed it closes)
+    val remoteLeft by app.link.remote.left.collectAsState()
+    LaunchedEffect(remoteLeft) { if (remoteLeft) { app.link.remote.leftSeen(); motion.shut() } }
     // (the card widget, user 12-13: a tap on its cover opens the player, its lyrics button the lyrics page, its 이어서 재생
     // button the queue; a tap that started the app waits a moment for the last queue to come back)
     val widgetAsk by com.oneuibook.siren.next.widget.WidgetOpen.asked.collectAsState()
@@ -177,6 +174,7 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
             d.density,
             // (now-playing bar §1: the strip's auto setting has none in a window shared with another app)
             multiWindow = activity.isInMultiWindowMode,
+            corner = screenCorner(androidx.compose.ui.platform.LocalView.current.display) / d.density,
         )
         val kind = WindowKind.of(win)
         split = kind.split
@@ -323,75 +321,13 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
     }
 }
 
-/** The browse pages with the bottom bar over their foot; scrolling down folds the bar (Settings > bottom bar). */
-@Composable
-private fun Pages(
-    app: SirenApp, mod: Modifier, win: WindowSpec, kind: WindowKind, actions: BrowseActions, playerOpen: Boolean,
-    barFolded: androidx.compose.runtime.MutableState<Boolean>, barCovered: () -> Boolean,
-    lift: (Float) -> Unit, letGo: (Float) -> Unit, move: com.oneuibook.siren.next.browse.SplitMove?, openPlayer: () -> Unit,
-) {
-    val m = app.browse
-    val s by app.store.state.collectAsState()
-    val collapses by m.nav.collapses.collectAsState()
-    var folded by barFolded
-    val fold = remember(collapses) {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (collapses && available.y < -6f) folded = true
-                else if (available.y > 6f) folded = false
-                return Offset.Zero
-            }
-        }
-    }
-    // (0.0.7 feedback 11, the search field in the bar: the bar stands over the keyboard while it is up, and it does not
-    // fold in search, old setSearchMode → setCollapsed(false))
-    // (search speed plan R8: how far it is up is read as things are placed, never as the pages are composed; every frame
-    // of its way up made them all again)
-    val dens = LocalDensity.current
-    val ime = WindowInsets.ime
-    val foot = win.insets.bottom
-    val raise: () -> Int = remember(ime, dens, foot) { { (ime.getBottom(dens) - (foot * dens.density).toInt()).coerceAtLeast(0) } }
-    // (search speed plan R5: a tapped YouTube Music song's mark until the player has it)
-    androidx.compose.runtime.LaunchedEffect(s.track?.id, m.opening) { m.opened(s.track?.id?.value) }
-    val searching = m.tab == com.oneuibook.siren.next.browse.Tab.SEARCH
-    BoxWithConstraints(mod) {
-        val w = maxWidth.value
-        @Suppress("NAME_SHADOWING") val folded = folded && !searching
-        val h = maxHeight.value
-        // on a split the player is beside the pages: no music bar there
-        val music = (s.track != null || m.opening != null) && (!kind.split || !playerOpen)
-        // the old Dock: the tablet row in a tablet-sized window (wide, ≥ 840dp: Classic.tabletDock)
-        val tablet = com.oneuibook.siren.next.layout.Classic.tabletDock(win.w, win.h)
-        val places by m.nav.places.collectAsState()
-        val folds = folded && collapses && music && !tablet && win.w < Dock.ROW_MIN_W
-        val barH = Dock.chrome(Dock.geometry(w, h, foot, tablet, places.size + 1, if (music) 1f else 0f, if (folds) 1f else 0f, win.w), h)
-        // (the bar and the pages' foot under it go by the one fold)
-        val barFold = rememberBarFold(folds)
-        val pillPlace = remember(h, foot, tablet, win.w, raise, dens) { Dock.pillPlace(h, foot, tablet, win.w, { barFold.value }) { raise() / dens.density } }
-        val cover = s.palette.corners.take(3)
-        // (the pages are what the bars' frost blurs, old Glass.Backdrop)
-        val backdrop = rememberHazeState()
-        // (the pages size their cards for the app's window, as the shell measured it)
-        androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.browse.LocalWin provides com.oneuibook.siren.next.browse.Win(win.w, win.h),
-            com.oneuibook.siren.next.browse.LocalSplitMove provides move,
-            com.oneuibook.siren.next.browse.LocalPillPlace provides pillPlace,
-            // (3.7.0 S4: Settings > 플레이어 화면's preview: this window, and whether the player is beside the pages now)
-            com.oneuibook.siren.next.settings.LocalPreviewHost provides com.oneuibook.siren.next.settings.PreviewHost(win, kind.split && playerOpen),
-            // (b105 item 7: the rails size their cards for the pages' own width)
-            com.oneuibook.siren.next.browse.LocalPageW provides w,
-            // (12-12 item 2: the song rows' playing mark)
-            com.oneuibook.siren.next.browse.LocalNowPlaying provides com.oneuibook.siren.next.browse.nowPlaying(m.opening, s.track?.id?.value, s.playback.playing,
-                s.track?.let { com.oneuibook.siren.next.ytm.YtmFallback.standsFor(it.id.value) })) {
-            val pagePad = remember(barH, raise, dens) { com.oneuibook.siren.next.browse.FootPadding { barH.dp + with(dens) { raise().toDp() } } }
-            BrowseHost(m, actions, Modifier.fillMaxSize().hazeSource(backdrop).nestedScroll(fold),
-                padding = pagePad, cover = cover, sheets = false,
-                // (2.5.1 A-1: home's glow rests while the full player covers the pages; beside them, in the split, it goes on)
-                paused = { !kind.split && barCovered() })
-        }
-        BottomBar(app, m, w, h, barFold, foot, tablet, openPlayer, Modifier.offset { androidx.compose.ui.unit.IntOffset(0, -raise()) }, showMusic = music, windowW = win.w,
-            onOpenDrag = lift, onOpenRelease = letGo, backdrop = backdrop, miniCovered = barCovered)
-    }
-}
+/**
+ * The corner radius (px) of the screen [display] is on now, the largest of its four (a foldable's cover screen has smaller
+ * ones at the hinge); 0 where it tells none. Read again with each window the shell measures: a fold swaps the screen under
+ * the same display. The display's own, not the window's insets': those have none for a corner the window does not reach.
+ */
+internal fun screenCorner(display: android.view.Display?): Float =
+    (0..3).maxOf { display?.getRoundedCorner(it)?.radius ?: 0 }.toFloat()
 
 /** The playing song as a browse item, for the song sheets. */
 private fun itemOf(s: PlayerState): BrowseItem? {
@@ -401,10 +337,8 @@ private fun itemOf(s: PlayerState): BrowseItem? {
         albumName = t.album, artistName = t.artist)
 }
 
-/** What the pages ask of the shell. */
-private class ShellActions(private val app: SirenApp, private val activity: Activity, private val sleep: () -> Unit, private val open: () -> Unit) : BrowseActions {
-    override fun sleepTimer() = sleep()
-    override fun sleepStatus(): String? = app.sleep.status(activity)
+/** What a tap on a song or a list plays, on the phone's pages and on the watch ([com.oneuibook.siren.next.watch.WatchShelf]). */
+internal abstract class PlayActions(protected val app: SirenApp) : BrowseActions {
     /** Another song was picked: one still being opened no longer plays over it ([com.oneuibook.siren.next.browse.YtmTaps]). */
     private fun picked() { app.browse.opening = null }
     override fun playContext(contextUri: String, offsetUri: String?, fallbackUris: List<String>, fallbackIndex: Int) {
@@ -416,7 +350,20 @@ private class ShellActions(private val app: SirenApp, private val activity: Acti
         picked()
         val pl = app.playlists.get(id) ?: return
         // (Siren 링크: a remote plays it on the device it is the remote of)
-        if (app.link.remote.on) app.link.remote.playMixed(pl, index, shuffle) else app.mixed.play(pl, index, shuffle)
+        if (!app.link.remote.playMixed(pl, index, shuffle)) app.mixed.play(pl, index, shuffle)
+    }
+    override fun playSongs(songs: List<com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry>, index: Int, uri: String, title: String, shuffle: Boolean) {
+        picked()
+        if (!app.link.remote.on) {
+            app.mixed.play(songs, com.oneuibook.siren.next.state.PlayContext(com.oneuibook.siren.next.state.ContextKind.PLAYLIST, title, uri = uri), index, shuffle)
+            return
+        }
+        // (Siren 링크: the other device is told of a list both have, and the likes are one: from the same song there)
+        val song = songs.getOrNull(index) ?: return
+        val likes = app.playlists.get(com.oneuibook.siren.next.playlist.UnifiedPlaylists.LIKED_ID)
+        val at = likes?.tracks?.indexOfFirst { it.uri == song.uri } ?: -1
+        // (one that is not liked: as a tap on it alone)
+        if (likes != null && at >= 0) app.link.remote.playMixed(likes, at, shuffle) else app.browse.openItem(song.toItem(), this)
     }
     override fun playLocal(ids: List<String>, index: Int, sourceKey: String?, sourceTitle: String?, shuffle: Boolean) {
         picked()
@@ -431,8 +378,14 @@ private class ShellActions(private val app: SirenApp, private val activity: Acti
         val at = list.indexOfFirst { it.ytm == songs.getOrNull(index)?.id }.coerceAtLeast(0)
         app.play.playLocal(list, at, placeUri, if (placeUri != null) placeTitle else "YouTube Music")
     }
-    override fun ytmNext(song: com.oneuibook.siren.next.ytm.YtmItem): Boolean = app.play.playNext(com.oneuibook.siren.next.local.LocalSong.ofYtm(song))
+    override fun enqueue(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry, next: Boolean) = app.play.enqueue(e, next)
     override fun ytmRadio(song: com.oneuibook.siren.next.ytm.YtmItem, name: String) = app.play.playYtmRadio(com.oneuibook.siren.next.local.LocalSong.ofYtm(song), name)
+}
+
+/** What the pages ask of the shell. */
+private class ShellActions(app: SirenApp, private val activity: Activity, private val sleep: () -> Unit, private val open: () -> Unit) : PlayActions(app) {
+    override fun sleepTimer() = sleep()
+    override fun sleepStatus(): String? = app.sleep.status(activity)
     // (YTM mode: Google's sign-in page; once kept, the account's name and picture are read in the background)
     override fun signIn(source: Source) {
         if (source != Source.YTM) return
@@ -441,7 +394,7 @@ private class ShellActions(private val app: SirenApp, private val activity: Acti
         }
     }
     override fun askLocalPermission() {
-        val p = mutableListOf(com.oneuibook.siren.next.local.LocalLibrary.permission())
+        val p = mutableListOf(com.oneuibook.siren.next.local.PhoneLibrary.permission())
         runCatching { activity.requestPermissions(p.toTypedArray(), MainActivity.REQ_LOCAL) }
     }
     override fun openPlayer() = open()

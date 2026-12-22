@@ -94,6 +94,40 @@ class PlateauRowsTest {
     }
 
     /**
+     * The small plateau in the tablet's 1:1:1 (user 12-23 on the Tab S10+ "이거 이전곡 다음곡 빼고 플러스 라님? 제목 너무
+     * 큼"): the phone's raised block from its face down, part for part: ＋ and ⏯, the title at the phone's size with the
+     * room ⏮ ⏭ took. On the way from one pane nothing leaves the card or covers a button.
+     */
+    @Test fun narrowIsThePhonesRaisedBlock() {
+        val two = PlateauRows.Form(Classic.Form.TWO_COL)
+        // (the card in the third column of the tablet at 1244, 1280 and 1400dp)
+        for (w in floatArrayOf(398f, 410f, 451f)) for (f in listOf(PlateauRows.Form(), two)) {
+            val raised = PlateauRows.of(w, 1f, f)
+            val r = PlateauRows.of(w, 0f, f, compact = 1f, narrow = 1f)
+            assertEquals(PlateauRows.NARROW_H, r.height, 0.01f)
+            assertEquals(raised.height - raised.face, r.height, 0.01f)
+            for (p in listOf(Part.TITLE, Part.ARTIST, Part.QUALITY_NAME, Part.PLAY, Part.ACTIONS, Part.BAR)) {
+                assertEquals("$p shown", 1f, r[p].alpha, 0f)
+                val want = raised[p].box.offset(0f, -raised.face); val got = r[p].box
+                for ((x, y) in listOf(want.l to got.l, want.t to got.t, want.r to got.r, want.b to got.b)) assertEquals("$p $want $got", x, y, 0.01f)
+                assertEquals("$p size", raised[p].sp, r[p].sp, 0.001f)
+            }
+            for (p in listOf(Part.PREV, Part.NEXT, Part.SHUFFLE, Part.REPEAT, Part.DEVICE, Part.LYRIC, Part.ELAPSED, Part.REMAIN)) assertEquals("no $p", 0f, r[p].alpha, 0f)
+            val one = PlateauRows.of(w, 0f, f, compact = 1f)
+            assertEquals("the title at the full card's size", PlateauRows.TITLE_SP * 34f, r[Part.TITLE].sp, 0.01f)
+            assertTrue("smaller letters in more room: ${one[Part.TITLE]} → ${r[Part.TITLE]}",
+                r[Part.TITLE].sp < one[Part.TITLE].sp * 0.75f && r[Part.TITLE].box.w > one[Part.TITLE].box.w * 1.2f)
+            for (n in steps) {
+                val m = PlateauRows.of(w, 0f, f, compact = 1f, narrow = n)
+                assertEquals(PlateauRows.compactH(n), m.height, 0.01f)
+                val inside = Box(-PlateauRows.PLUS_INK_HALF - 8f, 0f, w + 8f, m.height)
+                for ((p, it) in m.items) if (it.alpha > 0.5f && p != Part.BAR) assertTrue("$p w=$w n=$n ${it.box}", inside.contains(it.box))
+                assertTrue("n=$n", m[Part.TITLE].box.r <= m[Part.PLAY].box.l + 0.01f)
+            }
+        }
+    }
+
+    /**
      * 2.0.0 b68 item 29 (user "플래토 재생 다음 이전 버튼만 조금 더 키우기"): on every form and width ⏯ ⏮ ⏭'s glyphs are
      * 15 % over the old sizes and still inside their touch boxes; shuffle / repeat keep 23dp.
      */

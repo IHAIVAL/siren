@@ -1,0 +1,306 @@
+//! What Sirens say to each other inside the sealed box (docs/SIREN_LINK_PLAN.md §4): JSON, read as leniently as org.json
+//! does, since the other device may be of another version.
+//!
+//!  - `here`  who this device is and what it plays now ([`Peer`]): on connecting, and when it changes.
+//!  - `take`  "play this here": a [`Session`]; `back` when it answers a give-back; `hid` the hand-over's id, `watch` whether
+//!    the sender becomes this device's remote.
+//!  - `got`   "I have hand-over `hid`": the sender stops at once.
+//!  - `hand`  a remote to the device it controls: "hand your song to `to`"; with `done`, that device to its remotes: "it went
+//!    to `to`".
+//!  - `watch` "I am your remote now" (on), or no longer: the device playing sends `state` to its watchers.
+//!  - `state` the playing device's session as it is now, with `q`, the playing song's quality, once it is known.
+//!  - `cmd`   a remote's button: toggle, next, prev, seek (ms), shuffle, repeat, jump (a row of 이어서 재생), back.
+//!  - `dig`, `doc`  what the devices keep the same: every document's name and hash, and one document.
+
+use siren_play::state::Quality;
+use siren_text::json::{Object, Value};
+use siren_text::{is_letter_or_digit_unit, len, take, trim};
+
+pub const HERE: &str = "here";
+pub const TAKE: &str = "take";
+pub const WATCH: &str = "watch";
+pub const STATE: &str = "state";
+pub const CMD: &str = "cmd";
+pub const GOT: &str = "got";
+pub const HAND: &str = "hand";
+pub const DIG: &str = "dig";
+pub const DOC: &str = "doc";
+
+/// Most songs a session carries: the playing one and those around it.
+pub const MAX_SONGS: usize = 200;
+/// Songs after the playing one a `state` carries (이어서 재생 on the remote).
+pub const STATE_NEXT: usize = 50;
+
+/// One song as another Siren must find it: its source, that source's id, and what it is (a song file is found by name).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Song {
+    /// "spotify", "ytm" or "local".
+    pub src: String,
+    /// The Spotify track id, the video id, or the sending device's number of its file.
+    pub id: String,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub duration_ms: i64,
+    pub art: String,
+    pub isrc: String,
+    pub album_id: String,
+    pub artist_id: String,
+    /// A song file's uri on the sending device: only that device can open it.
+    pub uri: String,
+}
+
+impl Song {
+    pub fn json(&self) -> Value {
+        Object::new()
+            .put("src", &*self.src)
+            .put("id", &*self.id)
+            .put("title", &*self.title)
+            .put("artist", &*self.artist)
+            .put("album", &*self.album)
+            .put("ms", self.duration_ms)
+            .put("art", &*self.art)
+            .put("isrc", &*self.isrc)
+            .put("albumId", &*self.album_id)
+            .put("artistId", &*self.artist_id)
+            .put("uri", &*self.uri)
+            .into()
+    }
+
+    pub fn read(o: &Value) -> Option<Self> {
+        let (src, id) = (o.text("src"), o.text("id"));
+        if !o.is_object() || !["spotify", "ytm", "local"].contains(&&*src) || id.is_empty() {
+            return None;
+        }
+        Some(Self {
+            src,
+            id,
+            title: o.text("title"),
+            artist: o.text("artist"),
+            album: o.text("album"),
+            duration_ms: o.long("ms", 0),
+            art: o.text("art"),
+            isrc: o.text("isrc"),
+            album_id: o.text("albumId"),
+            artist_id: o.text("artistId"),
+            uri: o.text("uri"),
+        })
+    }
+}
+
+/// Whose queue a session is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Owner {
+    /// Spotify's list.
+    Spotify,
+    /// The device's own player: song files, YouTube Music songs, a song's radio.
+    Device,
+    /// A shared playlist, or the app's queue of songs of every source.
+    Mixed,
+}
+
+impl Owner {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Spotify => "spotify",
+            Self::Device => "device",
+            Self::Mixed => "mixed",
+        }
+    }
+
+    pub fn of(name: &str) -> Option<Self> {
+        [Self::Spotify, Self::Device, Self::Mixed]
+            .into_iter()
+            .find(|o| o.name() == name)
+    }
+}
+
+/// A playback any Siren can start again: whose queue it is, where it plays from, its songs and the playing one, the time.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Session {
+    pub owner: Owner,
+    /// The place's kind as Kotlin names it ("PLAYLIST").
+    pub kind: String,
+    pub name: String,
+    pub place: String,
+    pub art: String,
+    pub playlist: String,
+    /// Never empty.
+    pub songs: Vec<Song>,
+    pub index: usize,
+    pub position_ms: i64,
+    pub playing: bool,
+    pub shuffle: bool,
+    /// "off", "all" or "one".
+    pub repeat: String,
+    /// The sender's wall clock when `position_ms` was read; 0: the place does not run on.
+    pub at_ms: i64,
+    /// A YouTube Music song's radio: the receiver starts the playing song's radio.
+    pub radio: bool,
+    /// The device whose files the "local" songs are.
+    pub device: String,
+    /// The playing song's quality as the device playing knows it, only in its `state`.
+    pub quality: Option<Quality>,
+}
+
+impl Session {
+    pub fn current(&self) -> &Song {
+        &self.songs[self.index]
+    }
+
+    /// Where the playing song is at `now` (wall clock) on this device.
+    pub fn position_at(&self, now: i64) -> i64 {
+        const LONGEST: i64 = 6 * 3_600_000;
+        let p = if self.playing && self.at_ms > 0 {
+            self.position_ms + (now - self.at_ms).clamp(0, LONGEST)
+        } else {
+            self.position_ms
+        };
+        match self.current().duration_ms {
+            d if d > 0 => p.clamp(0, d),
+            _ => p,
+        }
+    }
+
+    pub fn json(&self) -> Value {
+        Object::new()
+            .put("owner", self.owner.name())
+            .put("ctxKind", &*self.kind)
+            .put("ctxName", &*self.name)
+            .put("ctxUri", &*self.place)
+            .put("ctxArt", &*self.art)
+            .put("plId", &*self.playlist)
+            .put("songs", Value::Array(self.songs.iter().map(Song::json).collect()))
+            .put("index", self.index as i64)
+            .put("pos", self.position_ms)
+            .put("playing", self.playing)
+            .put("shuffle", self.shuffle)
+            .put("repeat", &*self.repeat)
+            .put("at", self.at_ms)
+            .put("radio", self.radio)
+            .put("device", &*self.device)
+            .put_some("q", self.quality.as_ref().map(quality_json))
+            .into()
+    }
+
+    pub fn read(o: &Value) -> Option<Self> {
+        let owner = Owner::of(&o.text("owner"))?;
+        let songs: Vec<Song> = o
+            .array("songs")?
+            .iter()
+            .take(MAX_SONGS)
+            .filter_map(Song::read)
+            .collect();
+        let last = songs.len().checked_sub(1)?;
+        Some(Self {
+            owner,
+            kind: o.text("ctxKind"),
+            name: o.text("ctxName"),
+            place: o.text("ctxUri"),
+            art: o.text("ctxArt"),
+            playlist: o.text("plId"),
+            songs,
+            index: usize::try_from(o.int("index", 0)).unwrap_or(0).min(last),
+            position_ms: o.long("pos", 0).max(0),
+            playing: o.bool("playing", false),
+            shuffle: o.bool("shuffle", false),
+            repeat: o.text_or("repeat", "off"),
+            at_ms: o.long("at", 0),
+            radio: o.bool("radio", false),
+            device: o.text("device"),
+            quality: o.child("q").and_then(quality),
+        })
+    }
+}
+
+fn quality_json(q: &Quality) -> Value {
+    // (44.1, not the double nearest to the float)
+    let khz = (f64::from(q.khz) * 1000.0).round() / 1000.0;
+    Object::new()
+        .put("codec", &*q.codec)
+        .put("kbps", q.kbps)
+        .put("bits", q.bits)
+        .put("khz", Value::Double(khz))
+        .into()
+}
+
+/// None when it names no codec. A figure out of any reason is 0, not known.
+fn quality(o: &Value) -> Option<Quality> {
+    let codec = take(trim(&o.text("codec")), 12).to_owned();
+    if codec.is_empty() {
+        return None;
+    }
+    let within = |name: &str, most: i32| Some(o.int(name, 0)).filter(|n| (0..=most).contains(n)).unwrap_or(0);
+    let khz = o.double("khz", 0.0);
+    Some(Quality {
+        codec,
+        kbps: within("kbps", 100_000),
+        bits: within("bits", 64),
+        khz: if (0.0..=10_000.0).contains(&khz) {
+            khz as f32
+        } else {
+            0.0
+        },
+    })
+}
+
+/// Another Siren of the group as it said itself in `here`: who it is and what it plays.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Peer {
+    pub id: String,
+    pub name: String,
+    /// "PHONE", "FOLDABLE", "TABLET".
+    pub form: String,
+    pub app: String,
+    /// Its own Spotify Connect device id, when it has one: that row is not listed twice.
+    pub spotify_device: String,
+    pub title: String,
+    pub artist: String,
+    pub playing: bool,
+}
+
+impl Peer {
+    pub fn json(&self) -> Value {
+        Object::new()
+            .put("id", &*self.id)
+            .put("name", &*self.name)
+            .put("form", &*self.form)
+            .put("app", &*self.app)
+            .put("spotifyDevice", &*self.spotify_device)
+            .put("title", &*self.title)
+            .put("artist", &*self.artist)
+            .put("playing", self.playing)
+            .into()
+    }
+
+    pub fn read(o: &Value) -> Option<Self> {
+        let id = o.text("id");
+        let short = |name: &str, n: usize| take(&o.text(name), n).to_owned();
+        valid_id(&id).then(|| Self {
+            name: short("name", 60),
+            form: o.text_or("form", "PHONE"),
+            app: short("app", 32),
+            spotify_device: short("spotifyDevice", 80),
+            title: short("title", 200),
+            artist: short("artist", 200),
+            playing: o.bool("playing", false),
+            id,
+        })
+    }
+}
+
+/// A device's id: 8 to 32 letters and digits.
+pub fn valid_id(id: &str) -> bool {
+    (8..=32).contains(&len(id)) && id.chars().all(is_letter_or_digit_unit)
+}
+
+/// Another Siren started or stopped playing, or plays another song, so Spotify's playback may have moved. A device coming or
+/// going alone is not that.
+pub fn playback_moved(before: &[Peer], now: &[Peer]) -> bool {
+    now.iter().any(|p| {
+        before
+            .iter()
+            .rfind(|o| o.id == p.id)
+            .is_some_and(|o| o.playing != p.playing || (p.playing && o.title != p.title))
+    })
+}

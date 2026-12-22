@@ -1,0 +1,25 @@
+{
+"format": 1,
+"area": "lyrics",
+"topic": "youtube-address",
+"kotlin": "YouTube.videoIdOf, withFormat",
+"cases": [
+{"name": "https://youtu.be/dQw4w9WgXcQ?t=1", "in": {"url": "https://youtu.be/dQw4w9WgXcQ?t=1"},
+ "out": {"id": "dQw4w9WgXcQ", "json3": "https://youtu.be/dQw4w9WgXcQ?t=1&fmt=json3"}},
+{"name": "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1", "in": {"url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1"},
+ "out": {"id": "dQw4w9WgXcQ", "json3": "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1&fmt=json3"}},
+{"name": "https://music.youtube.com/watch?list=x&v=dQw4w9WgXcQ", "in": {"url": "https://music.youtube.com/watch?list=x&v=dQw4w9WgXcQ"},
+ "out": {"id": "dQw4w9WgXcQ", "json3": "https://music.youtube.com/watch?list=x&v=dQw4w9WgXcQ&fmt=json3"}},
+{"name": "https://m.youtube.com/shorts/abc_-123", "in": {"url": "https://m.youtube.com/shorts/abc_-123"},
+ "out": {"id": "abc_-123", "json3": "https://m.youtube.com/shorts/abc_-123&fmt=json3"}},
+{"name": "https://www.youtube.com/live/abc123?x", "in": {"url": "https://www.youtube.com/live/abc123?x"},
+ "out": {"id": "abc123", "json3": "https://www.youtube.com/live/abc123?x&fmt=json3"}},
+{"name": "https://www.youtube.com/embed/", "in": {"url": "https://www.youtube.com/embed/"}, "out": {"id": null, "json3": "https://www.youtube.com/embed/&fmt=json3"}},
+{"name": "https://www.youtube.com/api/timedtext?v=1&fmt=srv3&lang=ko", "in": {"url": "https://www.youtube.com/api/timedtext?v=1&fmt=srv3&lang=ko"},
+ "out": {"id": null, "json3": "https://www.youtube.com/api/timedtext?v=1&fmt=json3&lang=ko"}},
+{"name": "https://e.example/watch?v=dQw4w9WgXcQ", "in": {"url": "https://e.example/watch?v=dQw4w9WgXcQ"},
+ "out": {"id": null, "json3": "https://e.example/watch?v=dQw4w9WgXcQ&fmt=json3"}},
+{"name": "https://youtu.be/<bad>", "in": {"url": "https://youtu.be/<bad>"}, "out": {"id": null, "json3": "https://youtu.be/<bad>&fmt=json3"}},
+{"name": "empty", "in": {"url": ""}, "out": {"id": null, "json3": "&fmt=json3"}}
+]
+}

@@ -16,7 +16,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.nio.file.Files
 import java.util.concurrent.AbstractExecutorService
-import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
@@ -84,16 +83,14 @@ class LyricsPickTest {
 
     @Test
     fun pickAsksEveryProviderAndFitsEnds() {
-        val io = Executors.newFixedThreadPool(4)
-        val pick = SyncPick(listOf(Named("p0", lyr("p0", 240_000)), Named("p1", null), Named("p2", lyr("p2", 180_500))), io)
+        val pick = SyncPick(listOf(Named("p0", lyr("p0", 240_000)), Named("p1", null), Named("p2", lyr("p2", 180_500))))
         val r = pick.find(LyricsQuery("A", "T", "", 180_000), wantKorean = true)!!
         assertEquals("p2", r.source)
         assertTrue(r.lines.all { it.endMs > it.startMs })
         // plain lyrics only when nobody has synced ones
-        val plain = SyncPick(listOf(Named("p0", Lyrics(listOf(Line(-1, 0, "x")), false, "plain")), Named("p1", null)), io)
+        val plain = SyncPick(listOf(Named("p0", Lyrics(listOf(Line(-1, 0, "x")), false, "plain")), Named("p1", null)))
         assertEquals("plain", plain.find(LyricsQuery("A", "T", "", 180_000), true)!!.source)
-        assertNull(SyncPick(listOf(Named("p0", null)), io).find(LyricsQuery("A", "T", "", 0), true))
-        io.shutdown()
+        assertNull(SyncPick(listOf(Named("p0", null))).find(LyricsQuery("A", "T", "", 0), true))
     }
 
     @Test
@@ -102,11 +99,9 @@ class LyricsPickTest {
         val http = LyricsHttp { url, _, _ ->
             if (url.contains("get-cached")) JSONObject().put("duration", 180).put("syncedLyrics", lrc).put("plainLyrics", "").toString() else null
         }
-        val io = Executors.newSingleThreadExecutor()
-        val r = SyncPick(listOf(Lrclib(http)), io).find(LyricsQuery("A", "Hello", "", 180_000), true)!!
+        val r = SyncPick(listOf(Lrclib(http))).find(LyricsQuery("A", "Hello", "", 180_000), true)!!
         assertEquals(listOf("Hello", "World"), r.lines.map { it.text })
         assertEquals(listOf("안녕", "세상"), r.lines.map { it.trans })
-        io.shutdown()
     }
 
     @Test
