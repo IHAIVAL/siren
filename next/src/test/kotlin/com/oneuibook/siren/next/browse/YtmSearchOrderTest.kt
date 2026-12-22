@@ -65,6 +65,8 @@ class YtmSearchOrderTest {
         f.model.search.submit(q)
         f.model.search.kind = kind
         com.oneuibook.siren.next.ui.Frames.pace()
+        // (a run an earlier test left asked for: now and then the page's first effect never ran, and no answer was drawn)
+        com.oneuibook.siren.next.ui.Frames.fresh()
         val shown = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         val act = shown.get()
         act.setContent {

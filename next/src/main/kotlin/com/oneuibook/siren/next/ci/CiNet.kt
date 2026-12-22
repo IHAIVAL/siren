@@ -90,6 +90,8 @@ object CiNet {
         if (s.pin.isNotEmpty()) app.net.failure(s.copy(pin = ""), PW).let { check(it?.kind == NetError.CERT && it.cert == s.pin, "$name unknown certificate: ${it?.kind}") }
         val took = add(app, s)
         val st = app.net.status.value[s.id]
+        // (the library takes a scan's last songs on its own thread, a moment after the scan says it ended)
+        waitFor(5_000) { songs(app, s).let { x -> x.isNotEmpty() && x.all { it.durationMs > 0 } } }
         val l = songs(app, s)
         val want = listOf("가을 아침" to 40, "비밀의 화원" to 30, "만남" to 15, "Long" to 420) +
             if ("ヨルシカ" in s.folders) listOf("藍二乗" to 30, "八月、某、月明かり" to 20, "詩書きとコーヒー" to 20) else emptyList()
