@@ -76,3 +76,18 @@ fn old_korean_words_are_read() {
     let t = t.expect("read");
     assert_eq!([t.title, t.artist, t.album], ["좋은 날", "아이유", "Real"]);
 }
+
+#[test]
+fn what_a_file_is_made_of() {
+    let of = |name: &str| {
+        let q = tags::quality(&media(name)).expect("read");
+        (q.codec, q.bits, q.hz, q.kbps > 0)
+    };
+    assert_eq!(of("song.flac"), ("FLAC", 16, 44_100, true));
+    assert_eq!(of("plain.wav"), ("PCM", 16, 44_100, true));
+    assert_eq!(of("id3v24.mp3"), ("MP3", 0, 44_100, true));
+    assert_eq!(of("song.m4a"), ("AAC", 0, 44_100, true));
+    assert_eq!(of("song.ogg"), ("Vorbis", 0, 44_100, true));
+    assert_eq!(of("song.opus"), ("Opus", 0, 48_000, true));
+    assert_eq!(tags::quality(&media("make.sh")), None);
+}

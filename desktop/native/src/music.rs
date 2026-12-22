@@ -68,6 +68,27 @@ pub struct MusicSong {
     pub added: i64,
 }
 
+/// What a song file is made of; 0 or "": not known.
+#[derive(Debug, uniffi::Record)]
+pub struct SongQuality {
+    pub codec: String,
+    pub kbps: u32,
+    pub bits: u32,
+    pub hz: u32,
+}
+
+/// `file`: [`MusicSong::file`]. Reads its head.
+#[uniffi::export]
+pub fn song_quality(file: String) -> Option<SongQuality> {
+    let q = tags::quality(file.as_ref())?;
+    Some(SongQuality {
+        codec: q.codec.to_owned(),
+        kbps: q.kbps,
+        bits: q.bits,
+        hz: q.hz,
+    })
+}
+
 #[derive(uniffi::Object)]
 pub struct MusicFolders {
     index: Mutex<Index>,

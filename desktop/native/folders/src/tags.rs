@@ -6,6 +6,8 @@ use crate::old_text::mended;
 use std::fs::File;
 use std::io;
 use std::path::Path;
+use symphonia::core::codecs::audio::AudioCodecId;
+use symphonia::core::codecs::audio::well_known::*;
 use symphonia::core::errors::Error;
 use symphonia::core::formats::probe::Hint;
 use symphonia::core::formats::{FormatOptions, FormatReader, TrackType};
@@ -65,6 +67,50 @@ pub fn picture(path: &Path) -> Option<Vec<u8>> {
     let all = || (said.iter().flat_map(|r| r.media.visuals.iter())).filter(|v| !v.data.is_empty());
     let front = all().find(|v| v.usage == Some(StandardVisualKey::FrontCover));
     front.or_else(|| all().next()).map(|v| v.data.to_vec())
+}
+
+/// What a song file is made of, for the player's quality line; 0: not known.
+#[derive(Debug, Default, PartialEq)]
+pub struct Quality {
+    pub codec: &'static str,
+    /// The file's, its picture and words counted in: what a bit rate that is nowhere written comes to.
+    pub kbps: u32,
+    pub bits: u32,
+    pub hz: u32,
+}
+
+pub fn quality(path: &Path) -> Option<Quality> {
+    let f = open(path).ok()?;
+    let track = f.default_track(TrackType::Audio)?;
+    let p = track.codec_params.as_ref()?.audio()?;
+    let bytes = std::fs::metadata(path).ok()?.len();
+    let ms = length(&*f).and_then(|l| u64::try_from(l).ok()).filter(|l| *l > 0);
+    let codec = codec(p.codec);
+    Some(Quality {
+        codec,
+        kbps: ms.map_or(0, |l| u32::try_from(bytes * 8 / l).unwrap_or(0)),
+        // (a decoder's own word length says nothing about a song that was packed with losses)
+        bits: if matches!(codec, "FLAC" | "ALAC" | "PCM") {
+            p.bits_per_sample.or(p.bits_per_coded_sample).unwrap_or(0)
+        } else {
+            0
+        },
+        hz: p.sample_rate.unwrap_or(0),
+    })
+}
+
+/// The phone's names (LocalQuality.codecName).
+fn codec(id: AudioCodecId) -> &'static str {
+    match id {
+        CODEC_ID_FLAC => "FLAC",
+        CODEC_ID_ALAC => "ALAC",
+        CODEC_ID_MP3 => "MP3",
+        CODEC_ID_AAC => "AAC",
+        CODEC_ID_OPUS => "Opus",
+        CODEC_ID_VORBIS => "Vorbis",
+        id if (CODEC_ID_PCM_S32LE..=CODEC_ID_PCM_F64BE_PLANAR).contains(&id) => "PCM",
+        _ => "",
+    }
 }
 
 fn open(path: &Path) -> Result<Box<dyn FormatReader>, Error> {
