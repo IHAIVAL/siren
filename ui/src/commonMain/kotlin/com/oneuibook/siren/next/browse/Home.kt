@@ -245,7 +245,7 @@ fun HomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refresh: 
                 when (key) {
                     "recent" -> RecentGrid(m, num, refresh)
                     "foryou" -> HeardRow(m, a, num, refresh, liked)
-                    "artists" -> ApiRail(m, a, num, stringResource(R.string.home_artists), HOME_ARTISTS, sq, refresh, scale = false)
+                    "artists" -> ApiRail(m, a, num, stringResource(R.string.home_artists), "/me/top/artists?limit=15&time_range=medium_term", sq, refresh, scale = false)
                     "playlists" -> ApiRail(m, a, num, stringResource(R.string.home_playlists), "/me/playlists?limit=50", sq, refresh, scale = true)
                     "charts" -> Charts(m, num, sq)
                 }

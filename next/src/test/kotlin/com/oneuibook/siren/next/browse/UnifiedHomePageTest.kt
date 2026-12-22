@@ -115,15 +115,17 @@ class UnifiedHomePageTest {
         until("the rows again") { titles() == six }
         assertEquals("opened again: nothing asked", sent, r.f.sent.size)
         assertEquals(2, r.asked.count { it.isNotEmpty() })
+        println("spotify, first, both opens: ${r.f.sent.size} ${r.f.sent}")
     }
 
     @Test fun aSongOfTheHeardRowPlaysTheRowFromThere() {
         val r = UnifiedHomeRig("uhp_play").also { rig = it }
         show(r.m)
-        until("the songs") { titles().any { "최근·많이 들은 곡" in it } }
-        tap("밤양갱")
+        // (a song no other row has)
+        until("the songs") { "アイドル" in texts() }
+        tap("アイドル")
         assertEquals(1, played.size)
-        assertTrue(played[0], played[0].startsWith("siren:heard spotify:track:t2 of "))
+        assertTrue(played[0], played[0].startsWith("siren:heard spotify:track:t3 of "))
     }
 
     @Test fun signedOutSourcesTakeTheirRowsAlongAndTheNumbersCloseUp() {

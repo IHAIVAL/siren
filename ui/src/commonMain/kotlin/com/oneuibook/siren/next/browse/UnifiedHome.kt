@@ -92,6 +92,7 @@ class UnifiedHome(private val m: BrowseModel) {
     internal val heardKept = Kept<LibraryRow>()
     internal val playlistsKept = Kept<BrowseItem>()
     @Volatile private var ytmListsAt = 0L
+    private val ytmLock = Any()
 
     /** Pull to refresh: YouTube Music's lists are asked again too. */
     fun askAgain() {
@@ -148,7 +149,8 @@ class UnifiedHome(private val m: BrowseModel) {
             .map { if (it.shared != null) it.item.copy(subtitle = sharedLine) else it.item }
     }
 
-    private fun ytmPlaylists(ask: Boolean): List<BrowseItem> {
+    /** One reader at a time: the row is read again while the first answer is still on its way, and must not ask twice. */
+    private fun ytmPlaylists(ask: Boolean): List<BrowseItem> = synchronized(ytmLock) {
         if (!YtmAuth.signedIn) return emptyList()
         val now = android.os.SystemClock.elapsedRealtime()
         val kept = YtmLibraryPages.kept(YtmLibraryPages.PLAYLISTS)
@@ -218,8 +220,8 @@ fun UnifiedHomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
                     val got = rememberRow(m, home.playlistsKept, who, listOf(m.refresh, version)) { home.playlists(line, it) }
                     if (got?.isEmpty() != true) Column {
                         SectionTitle(stringResource(r.title), k)
-                        if (got == null) Rail(List(6) { it }, sq, scaled = true) { _, _ -> CoverCard(null, sq, null) }
-                        else Rail(got, sq, key = { it.uri }, scaled = true) { _, it -> MarkedCard(it, sq) { m.openItem(it, a) } }
+                        if (got == null) Rail(List(6) { it }, sq) { _, _ -> CoverCard(null, sq, null) }
+                        else Rail(got, sq, key = { it.uri }) { _, it -> MarkedCard(it, sq) { m.openItem(it, a) } }
                     }
                 } }
                 UnifiedRow.LIKED -> { val k = ++n; item(key = r.id) {
