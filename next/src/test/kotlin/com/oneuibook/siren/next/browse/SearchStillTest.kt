@@ -40,6 +40,8 @@ class SearchStillTest : BehaviourRig() {
 
     @Test fun theKeyboardAndTheLettersLeaveThePageBe() {
         boot(411f, 891f)
+        // (paused: while a song plays the music bar's time moves the bar on four times a second, whatever is typed)
+        app.store.update { it.copy(playback = it.playback.copy(playing = false)) }
         app.browse.select(Tab.SEARCH)
         settle(1500)
         val field = find(Dock.TAG_SEARCH_FIELD)
