@@ -19,6 +19,8 @@ import com.oneuibook.siren.next.local.PhoneLibrary
 import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.HttpResponse
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
+import com.oneuibook.siren.next.core.ffi.Usable
+import com.oneuibook.siren.next.playback.PlayOrder
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ytm.YtmAuth
 import com.oneuibook.siren.next.ytm.YtmCatalog
@@ -49,7 +51,8 @@ import java.util.concurrent.TimeUnit
 class SearchAllPageTest {
     private var shown: ActivityController<ComponentActivity>? = null
     private val own = ytmFor
-    @After fun close() { shown?.pause()?.stop()?.destroy(); ytmFor = own; YtmAuth.signOut() }
+    private val ownFirst = SearchMerge.first
+    @After fun close() { shown?.pause()?.stop()?.destroy(); ytmFor = own; SearchMerge.first = ownFirst; YtmAuth.signOut() }
 
     private fun root(v: View): RootForTest? {
         if (v is RootForTest) return v
@@ -83,6 +86,8 @@ class SearchAllPageTest {
         YtmAuth.init(f.prefs)
         assertTrue(YtmAuth.save("SAPISID=test; other=1"))
 
+        // (the app's own rule, with every source able to play: the test's app is not signed in to Spotify)
+        SearchMerge.first = { has -> PlayOrder.from(has, f.prefs, Usable(spotify = true, ytm = true, phone = true, elsewhere = false)) }
         val played = ArrayList<String>()
         m.pickSource(Source.SPOTIFY)
         m.search.pick(SearchScope.ALL)
