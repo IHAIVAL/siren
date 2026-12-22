@@ -178,7 +178,7 @@ data class PlayerLayout(
 }
 
 /** Where the player grows out of: the music bar and the cover's picture on it (dp, the window's). */
-data class BarSpot(val bar: Box, val art: Box)
+data class BarSpot(val bar: Box, val art: Box, /** Where the bar's names end; null: 96dp before its right end, as the music bar's do. */ val names: Float? = null)
 
 /**
  * The old lyrics view's two looks and its text insets (LyricsView pad / setBig / syncLyricsPlace): the phone's 26sp
@@ -352,6 +352,8 @@ object Layout {
         face: Boolean = true,
         /** 3.6.4: the volume bar under the buttons (Looks.volumeBar), [Classic.Rest.volume]. */
         volume: Boolean = false,
+        /** The player is never beside the pages: shut, or the whole window over them (the PC's layout 3). */
+        alone: Boolean = false,
     ): PlayerLayout {
         val from = spot ?: com.oneuibook.siren.next.ui.Dock.spot(win)
         val kind = WindowKind.of(win)
@@ -360,6 +362,8 @@ object Layout {
             val content = content(kind, full, win, p, m, inSplit = false, strip = stripShow, face = face, volume = volume)
             return grow(content, win, p.open, from).copy(pages = if (p.open < 1f) full else null)
         }
+        // (the pages stay as they are under it, as beside it)
+        if (alone) return grow(content(kind, full, win, p, m, inSplit = false, strip = stripShow, face = face, volume = volume), win, p.open, from).copy(pages = full)
         val span = win.w - SplitShare.BAND
         val paneW = span * share
         val split = Box(win.w - paneW, 0f, win.w, win.h)

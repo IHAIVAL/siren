@@ -243,15 +243,16 @@ fun PageFrame(
  * height, whether the account button is still the page's, and the library's width, [start] where it comes to rest and
  * [startNow] on its way there. A page's background goes on under both; what is on the page starts beside and below them.
  */
-class PageHead(val room: Dp = 0.dp, val avatar: Boolean = true, val start: Dp = 0.dp, val startNow: (() -> Dp)? = null)
+class PageHead(val room: Dp = 0.dp, val avatar: Boolean = true, val start: Dp = 0.dp, val end: Dp = 0.dp, val endNow: () -> Dp = { 0.dp }, val startNow: (() -> Dp)? = null)
 
 /** What is on a page, beside the window's library ([PageHead]); its way is read as it is laid out. */
 internal fun Modifier.pageStart(head: PageHead): Modifier {
     val now = head.startNow ?: return this
     return layout { m, c ->
         val x = now().roundToPx().coerceIn(0, c.maxWidth)
-        val p = m.measure(c.copy(minWidth = (c.minWidth - x).coerceAtLeast(0), maxWidth = c.maxWidth - x))
-        layout(p.width + x, p.height) { p.place(x, 0) }
+        val r = head.endNow().roundToPx().coerceIn(0, c.maxWidth - x)
+        val p = m.measure(c.copy(minWidth = (c.minWidth - x - r).coerceAtLeast(0), maxWidth = c.maxWidth - x - r))
+        layout(p.width + x + r, p.height) { p.place(x, 0) }
     }
 }
 
