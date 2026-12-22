@@ -15,7 +15,7 @@
 사용자의 PC(Windows 11 Insider)에서 Defender가 0.1.1의 `SirenPc.exe`를 `Trojan:Win32/Ulthar.A!ml`로 막음.
 
 - 확인한 것: 받은 압축 파일은 CI가 만든 그대로이고, `SirenPc.exe`는 JDK의 jpackage가 넣는 실행 파일에 이름과 버전 정보만 바꾼 것(서명 없음). 0.1.0, 0.1.1, 0.2.0에서 같은 파일이고 우리 코드는 들어 있지 않음. "!ml"은 기계 학습의 추정이라는 뜻. "무손실 표시 읽기" 시험은 이 파일에 없어서 원인이 아님.
-- 바꾼 것: `SirenPc.exe`를 빼고, Eclipse 재단의 서명이 있는 Java 실행 파일(`javaw.exe`)로 켬. 켜는 파일은 `Siren.cmd`(`handOver` 작업). Java의 실행 파일은 자기 경로를 PC의 코드 페이지로만 읽어서, 다른 언어 이름의 폴더에서는 켜지지 않음(CI의 영어 Windows에서 "새 폴더"로 확인). 그래서 폴더의 짧은 이름으로 켬.
+- 바꾼 것: `SirenPc.exe`를 빼고, Eclipse 재단의 서명이 있는 Java 실행 파일(`javaw.exe`)로 켬. 켜는 파일은 `Siren.cmd`(`handOver` 작업). Java는 자기 파일을 PC의 코드 페이지로 찾아서, 그 언어에 없는 글자의 폴더에서는 켜지지 않음(CI의 영어 Windows에서 "새 폴더"로 확인, 짧은 이름으로도 안 됨). 한국어 Windows의 한글 폴더는 코드 페이지에 있는 글자라 될 것으로 보지만 아직 확인하지 못함.
 - CI(`desktop/scan.ps1`)가 전달할 폴더를 Defender로 검사하고(클라우드 연결, 기본과 높음 두 단계), 걸리면 빌드가 실패함. 다만 CI의 Defender는 막혔던 파일도 통과시켰으므로, 통과가 사용자 PC에서의 통과를 보장하지는 않음.
 - 제안만(사용자 결정 필요): Microsoft에 오진 신고, 코드 서명.
 
