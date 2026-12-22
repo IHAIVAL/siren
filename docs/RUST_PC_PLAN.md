@@ -157,7 +157,7 @@ desktop/  PC 껍데기: 창, 트레이, 미디어 키, WebView2 호스트, 설�
 | 디코딩 | Symphonia + libopus | symphonia 0.6.1 MPL-2.0, 어댑터 0.3.0 | FLAC·MP3·AAC-LC·ALAC·Vorbis·WAV는 순수 Rust, Opus는 libopus(BSD). YouTube Music의 AAC(itag 140/141)와 Opus(251/774) 모두 됨 |
 | 리샘플 | rubato | 5.1.1 MIT | 크로스페이드에서 두 곡의 샘플레이트가 다를 때 |
 | PC 출력 | cpal(WASAPI) | 0.18.2 Apache-2.0 | |
-| Android 출력 | RC0에서 실기기로 결정 | | (가) Rust가 AAudio를 직접 엶 (나) Kotlin의 AudioTrack이 코어에서 PCM을 받아 씀. 시스템 이퀄라이저(세션 id), 출력 기기 고르기, 블루투스 전환 때 끊김을 재 보고 고름 |
+| Android 출력 | AudioTrack(Kotlin)이 코어의 PCM을 받아 씀 | Android API | 12-22 결정(§11 질문 6). 버린 안: Rust가 AAudio를 직접 엶(출력 전환 때 스트림을 새로 열어야 함) |
 | 태그 | lofty | 0.26.0 MIT/Apache | PC의 폴더 스캔, ReplayGain·BPM 태그 |
 | PC 미디어 키 | souvlaki | 0.9.3 MIT | Windows 미디어 컨트롤(SMTC) |
 | 화면 | Compose Multiplatform | 1.13.0 Apache-2.0 | 지금 Compose 코드 24,635줄을 그대로 PC에서 씀. Material 없음 규칙 그대로 |
@@ -288,10 +288,17 @@ U0 = RC1+RC2,  U2·U3 = RC4,  U1·U4·U5·U6·U7 = 각 코어 부분 뒤에 화�
      Vorbis 320kbps. 하지만 비공식 프로토콜이라 Spotify가 막으면 멈추고, 계정 제재 위험이 있으며, CLAUDE.md의 "DRM 우회 금지"에
      사용자의 예외 결정이 따로 필요합니다.
    - (다) PC는 리모컨만(공식 Spotify 앱이 소리를 내고 Siren은 조종).
-6. Android 출력 방식 (가)/(나): RC0 실기기 결과로 계획 스레드가 정하고 보고(묻지 않음).
-   RC0(`claude/project-thread-ubu643` @ 49da71e3)의 에뮬레이터 숫자(참고용, 12-22): (가) AAudio는 시작 145~161ms, 재생 중 출력 기기를
-   바꾸면 약 130ms 끊김. (나) AudioTrack은 시작 30~38ms, 끊김 없음. 지연은 겹치고 둘 다 언더런 없음. 실기기 숫자가 오면 확정합니다.
-   RC0는 tokio·serde·serde_json을 아직 넣지 않았고(쓰는 곳이 없어서) Rust를 1.100.1로 고정했습니다.
+6. ~~Android 출력 방식~~ **결정(계획 스레드, 12-22 16:46 KST): (나) Kotlin의 AudioTrack이 코어에서 PCM을 받아 쓴다.**
+   - 실기기 숫자(사용자 12-22 16:45 KST, 3.8.1 b170, 한 번씩): AAudio 시작 30ms / AudioTrack 시작 61ms, 지연 427 / 425ms, 둘 다 끊김·언더런 없음,
+     44.1kHz, 같은 세션 id. 숫자로는 비김(에뮬레이터에서는 시작 시간이 반대였음: AAudio 145~161ms, AudioTrack 30~38ms).
+   - 고른 이유: 재생 중 출력 기기를 바꿀 때 AudioTrack은 돌고 있는 트랙에 `setPreferredDevice`만 하면 되고, AAudio는 스트림을 새로 열어야
+     함(에뮬레이터에서 약 130ms 무음). 세션 id(시스템 이퀄라이저), 오디오 속성, 경로 변경을 지금처럼 Android API가 맡음. 코어의 unsafe 코드가 적음.
+   - 값: PCM이 Rust → Kotlin으로 넘어감(이번 측정에서 언더런 없음). 시작이 31ms 늦었던 것은 한 번 잰 값이라 RC3에서 다시 잼.
+   - **RC3 전에 실기기로 확인할 것(하나라도 실패하면 이 결정을 다시 엶)**: 재생 중 블루투스 ↔ 휴대폰 스피커 전환, 시스템 이퀄라이저가 걸리는지,
+     화면 끄고 켜기, 탭 S10+. 이번 숫자는 출력 전환 없이 잰 것(AAudio `reopened 0`)이라 전환은 아직 기기에서 재지 않았음.
+   - 따라오는 설계: 코어의 믹서는 "PCM을 채워 주는 쪽"이고 출력은 껍데기가 엶(Android = AudioTrack, PC = cpal). 재생 위치는 넘긴 프레임 수에서
+     출력 지연(`AudioTrack.getTimestamp`)을 뺀 값. 블루투스에서 지연이 약 0.4초라 가사 시각이 이 값에 달려 있음.
+   - RC0(`claude/project-thread-ubu643`)는 tokio·serde·serde_json을 아직 넣지 않았고(쓰는 곳이 없어서) Rust를 1.100.1로 고정함.
 7. 버전: 코어가 재생을 맡는 RC4 빌드를 4.0.0으로 할지, PC판의 버전을 폰과 같은 줄로 갈지. RC4 때.
 8. PC 창의 배치 목업(실제 렌더): SU3 전에.
 9. `UNIFIED_MODE_PLAN`의 남은 질문 9~11은 그 문서대로 해당 단계에서.
