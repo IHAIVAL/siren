@@ -600,11 +600,38 @@ private fun Playback(m: BrowseModel) {
     Caption(stringResource(R.string.listening_note))
     Caption(stringResource(R.string.crossfade_note))
     Caption(stringResource(R.string.rg_note))
+    RemoteCardGroup(m)
     Group(null) {
         GroupRow(stringResource(R.string.open_spotify_app), BIcon.LINK, onClick = {
             runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("spotify:")).setPackage("com.spotify.music")) }
         })
     }
+}
+
+/**
+ * User 12-23: the notification while another device plays and this phone is its remote ([RemoteCard]), its switch, and
+ * what stands in its way on this phone: Siren's notifications off, or Live Updates (One UI's Now Bar) not let through.
+ */
+@Composable
+private fun RemoteCardGroup(m: BrowseModel) {
+    val ctx = LocalContext.current
+    val F = com.oneuibook.siren.next.playback.RemoteCardFace
+    Group(stringResource(R.string.remote_card_group)) {
+        var on by remember { mutableStateOf(m.prefs.getBoolean(com.oneuibook.siren.next.playback.RemoteCard.PREF, true)) }
+        Toggle(BIcon.NOTE, stringResource(R.string.remote_card), on) {
+            on = it
+            m.prefs.edit().putBoolean(com.oneuibook.siren.next.playback.RemoteCard.PREF, it).apply()
+            (ctx.applicationContext as? com.oneuibook.siren.next.SirenApp)?.remoteCard?.look()
+        }
+        var blocked by remember { mutableStateOf(F.blocked(ctx)) }
+        var unpromoted by remember { mutableStateOf(F.promotable(ctx) == false) }
+        androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { blocked = F.blocked(ctx); unpromoted = F.promotable(ctx) == false; onPauseOrDispose { } }
+        if (on && blocked) GroupRow(stringResource(R.string.upd_notify_off), BIcon.INFO, stringResource(R.string.upd_notify_off_open), {
+            runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName)) }
+        })
+        else if (on && unpromoted) GroupRow(stringResource(R.string.remote_card_now_bar), BIcon.INFO, stringResource(R.string.upd_notify_off_open), { F.openPromotion(ctx) })
+    }
+    Caption(stringResource(R.string.remote_card_note))
 }
 
 /**

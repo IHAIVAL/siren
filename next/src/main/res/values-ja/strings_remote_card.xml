@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the notification while this phone is another device's remote (playback/RemoteCard.kt) -->
+<resources>
+    <string name="remote_card_group">ほかの機器を操作しているとき</string>
+    <string name="remote_card">曲とボタンのある通知</string>
+    <string name="remote_card_now_bar">Now Barには表示されません</string>
+    <string name="remote_card_note">ほかの機器で再生中で、このスマホがリモコンのとき、曲とボタンを通知に表示します。メディア再生として登録しないので、イヤホンを引き寄せず、音量キーもこのスマホのままです。Spotifyの機器では、画面がオンのときだけ、曲の終わりに1回ずつSpotifyに確認します。\nNow BarはAndroid 16からです。Galaxyでは開発者向けオプションの「Live notifications for all apps」をオンにしないと表示されないことがあります。</string>
+    <string name="remote_card_channel">リモコン</string>
+    <string name="remote_card_playing_on">%1$sで再生中</string>
+</resources>
