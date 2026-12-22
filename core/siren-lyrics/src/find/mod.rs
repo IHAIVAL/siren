@@ -15,6 +15,7 @@ pub mod more;
 pub mod namu;
 pub mod providers;
 pub mod sync;
+pub mod tempo;
 pub mod titles;
 pub mod trail;
 pub mod web;

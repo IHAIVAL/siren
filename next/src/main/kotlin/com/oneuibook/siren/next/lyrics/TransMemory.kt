@@ -24,7 +24,7 @@ object TransMemory {
     @Volatile var file: File? = null
         set(f) = synchronized(lock) { field = f; kept = null }
 
-    private fun open(): TranslationFile = synchronized(lock) { kept ?: TranslationFile.open(file?.path?.wire(), MAX.toUInt()).also { kept = it } }
+    internal fun open(): TranslationFile = synchronized(lock) { kept ?: TranslationFile.open(file?.path?.wire(), MAX.toUInt()).also { kept = it } }
 
     /** The translation kept for [text], or null. */
     fun get(engine: String, target: String, text: String): String? = open().get(engine.wire(), target.wire(), text.wire())

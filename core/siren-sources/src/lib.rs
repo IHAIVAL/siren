@@ -3,7 +3,9 @@
 
 pub mod apple;
 pub mod clips;
+mod md5;
 pub mod pictures;
+pub mod scrobble;
 pub mod spotify;
 pub mod suggest;
 pub mod ytm;

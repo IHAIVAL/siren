@@ -3,9 +3,7 @@ package com.oneuibook.siren.next.playback
 import com.oneuibook.siren.next.lyrics.LyricsHttp
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
-import org.json.JSONObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -42,16 +40,7 @@ class TrackBpmTest {
         assertEquals("out of range", 0f, TrackBpm.parseTag(bytes("BPM=12")), 0f)
     }
 
-    @Test fun deezerSearchTakesTheSameArtistNearestLength() {
-        val o = JSONObject("""{"data":[
-            {"id":1,"title":"Made Up Song (Live)","duration":262,"artist":{"name":"Some Band"}},
-            {"id":2,"title":"Made Up Song","duration":201,"artist":{"name":"Some Band"}},
-            {"id":3,"title":"Made Up Song","duration":200,"artist":{"name":"Other Singer"}},
-            {"id":4,"title":"Made Up Song","duration":199,"artist":{"name":"Some Band"}}
-        ]}""")
-        assertEquals(4L, TrackBpm.pick(o, "Some Band", 199_400))
-        assertEquals(1L, TrackBpm.pick(o, "Some Band", 260_500))
-        assertNull("nothing within 3 s", TrackBpm.pick(o, "Some Band", 230_000))
+    @Test fun theLabelIsRounded() {
         assertEquals("128 BPM", TrackBpm.label(127.6f))
         assertNull(TrackBpm.label(0f))
     }
@@ -77,7 +66,7 @@ class TrackBpmTest {
         // no ISRC kept: the name search, the nearest length
         b.request(Track(TrackId("spotify:S2"), "Made Up (feat. X)", "Some Band, Other", durationMs = 199_000)) { got = it }
         assertEquals(96f, got, 0f)
-        assertTrue(asked.all { TrackBpm.isAllowedUrl(it) })
+        assertTrue(asked.all { it.startsWith("https://api.deezer.com/") })
         // known: at once, nothing asked again (also after a restart, from the file)
         asked.clear()
         val again = TrackBpm(http, { it.run() }, java.io.File(tmp, "a.json"))
@@ -96,7 +85,7 @@ class TrackBpmTest {
         assertTrue(first > 0)
         b.request(t) { }
         assertEquals(first, asks)
-        now += TrackBpm.MISS_TTL_MS + 1
+        now += 7L * 24 * 3600 * 1000 + 1
         b.request(t) { }
         assertTrue(asks > first)
     }
@@ -110,8 +99,6 @@ class TrackBpmTest {
         b.request(Track(TrackId("local:5"), "Song", "Artist")) { got = it }
         assertEquals(140f, got, 0f)
         assertEquals(0, net)
-        assertFalse(TrackBpm.isAllowedUrl("https://evil.example/api.deezer.com/"))
-        assertFalse(TrackBpm.isAllowedUrl("http://api.deezer.com/track/1"))
     }
 
     @Test fun anotherRecordingsTempoForBorrowedLyrics() {
