@@ -2,6 +2,28 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## 검색 S3: "전체"에 YouTube Music, 같은 곡은 한 줄 (2026-12-22, 브랜치 `claude/project-thread-u9st1y`)
+
+- 바탕: 3.10.0을 합치던 `claude/project-thread-4ap90z` @ `71c04c5`. 받은 기준은 3.9.0 `48891b1`이었으나, 같은 곡 판정을 Rust에서 부르려면 RC1이 있어야 해서 둘 다 든 커밋을 골랐음. 버전은 올리지 않음(3.10.0 다음 빌드용).
+- **한 줄로 합치기** `browse/SearchMerge.kt`: 어느 줄이 같은 곡인지는 폴백 모드의 규칙(`YtmFallback.pick` → `core/siren-match` `fallback.rs`)을 부름. 새 규칙은 쓰지 않음.
+  커버·라이브·리믹스는 따로, 길이 차이는 15초까지. 한 줄에 소스 마크가 여럿 붙고, 누르면 Spotify → YouTube Music → 내 기기 순서로 있는 것을 재생(사용자 12-13). 메뉴와 재생 중 표시도 재생될 쪽 것.
+- **늦게 온 답이 화면을 밀지 않음**: 줄 순서는 누가 먼저 답하든 내 기기 → Spotify → YouTube Music. Spotify가 오면 바로 다 그리고, YouTube Music은 마크로 붙거나 뒤에만 더해짐
+  (앨범·아티스트·플레이리스트 선반의 끝, 그쪽에만 있는 선반과 동영상, 실패 줄은 맨 아래). 마크가 하나 늘 때 그 줄의 둘째 줄 글자만 옆으로 미끄러짐.
+- YouTube Music이 먼저 왔으면 Spotify를 0.8초까지만 더 기다리고(`SearchPlan.PATIENCE_MS`, Spotify가 실패했으면 0), 그 뒤에는 YouTube Music 줄이 앞, 늦게 온 Spotify 줄이 뒤.
+- **요청 수**: Spotify는 그대로(`SearchSpeedTest`가 그대로 통과). YouTube Music은 Enter(또는 추천어 선택)에만 물음. 글자를 치는 동안 "전체"의 노래 세 줄은 그것 없이도 차고, 로그아웃 상태 미리보기 답에는 한국에서 곡이 없음.
+  설계(통합 모드 U1 "미리보기도 같은 합치기")와 다른 점은 이것 하나. 내 기기와 Spotify는 치는 동안에도 합침. Spotify에 로그인하지 않았으면 YouTube Music이 칩에서와 같이 치는 동안에도 답함.
+- **YouTube Music 로그인 안 함**: "전체"는 전과 같음(묻지 않음, 마크·동영상 칩 없음, 안내 줄 없음).
+- 공유 플레이리스트에 넣을 곡 고르기는 합치지 않음(어느 소스의 곡을 넣을지가 고르는 것이므로). 앨범·아티스트·플레이리스트도 두 서비스의 것을 합치지 않고, 카드 모서리에 소스 마크.
+- 합치는 계산은 답을 화면에 내기 전에 메인 스레드 밖에서. 최적화한 코어, 클라우드 JVM 중앙값: 파일 3,000곡이 걸리는 검색어 + Spotify 8곡 8.3 ms, Spotify 8 + YouTube Music 40곡 4.0 ms, 셋 모두 47 ms(이것은 YouTube Music이 붙을 때만). 폰에서는 재지 않음.
+- 테스트: 새로 `SearchMergeTest` 9, `SearchAllPageTest` 1(실제 페이지에서 요청 수, 자리, 마크, 재생, 늦은 Spotify, 로그아웃), `SearchScopeTest` 1, `SearchShotTest` 그림 둘. **바뀐 기존 검사**(지시된 동작이 바뀐 것):
+  - `SearchUiTest`의 노래 목록 11줄 → 8줄(같은 곡 셋이 합쳐짐) + 마크 검사 추가.
+  - `SearchScopeTest.youTubeMusicChipIsLastAndNeverPartOfAll` → `…PartOfAllOnlyWhileSignedIn`: "전체"에 절대 안 들어감 → 로그인했을 때만 들어감.
+- 돌린 것(클라우드): 단위 테스트 전체 1,932개 실패 0(건너뜀 18), 페이지·동작 테스트 15묶음 31개 실패 0(`BehaviourTest`와 검색 묶음 전부 포함. 늘 클라우드에서 끝나지 않는 `AlbumPageTest`·`SharedCopyPageTest`와 검색과 상관없는 나머지 묶음은 돌리지 않음). APK는 만들지 않음.
+- 그대로 둔 것: Spotify 답 안에 같은 곡이 두 번 있으면(싱글과 앨범) 두 줄. 소스 하나 안의 중복은 S3의 범위가 아님.
+- 그림: `/mnt/project-files/search-redesign/s3_1_all_sources.jpg`(커버는 그린 대역, 유리 흐림은 테스트에서 안 그려짐).
+- [실기기] 대기: ① Enter 뒤 결과가 뜨는 시간이 3.9.0과 같은지(설정 > 디버그 > 검색 속도, 소스별 숫자) ② YouTube Music이 붙을 때 줄이 움직이지 않는지 ③ 마크가 여럿인 곡을 누르면 Spotify로 나오는지
+  ④ 같은 곡이 두 줄로 남거나 다른 곡이 합쳐진 예 ⑤ YouTube Music 로그아웃 상태에서 전과 같은지 ⑥ 선반 카드의 마크가 거슬리지 않는지.
+
 ## 워치: 출력 기기 고르기와 타일 (2026-12-23, 브랜치 `claude/project-thread-t67e59`, 토대 `266e9df` 위)
 
 - 3.10.0은 토대(`266e9df`)까지만 가져감. 이 절은 **그 다음 빌드**에 들어감. 버전은 올리지 않음.

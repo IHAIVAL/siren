@@ -1,6 +1,7 @@
 package com.oneuibook.siren.next.browse
 
 import android.provider.Settings
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -453,6 +454,8 @@ fun TrackRow(
     lead: String? = null,
     /** The search page: whose the song is ([RowLine]), its line in other words, and the top result's larger row. */
     marks: List<Source> = emptyList(), line: String = it.subtitle, big: Boolean = false,
+    /** The same song where a tap plays it, when that is another source's than the one the row came from (the search page, S3). */
+    plays: BrowseItem = it,
 ) {
     val look = LocalLook.current
     val menu = LocalItemMenu.current
@@ -461,14 +464,14 @@ fun TrackRow(
     val entry = if (pick != null) remember(it) { com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromItem(it) } else null
     if (pick != null && entry != null) { PickRow(it, liked, pick, entry, number, lead, marks, line); return }
     // (b106: a YouTube Music song's row has its menu too, wherever it is listed)
-    val more = onMore ?: if ((it.isTrack || it.type == com.oneuibook.siren.next.local.LocalLibrary.TYPE_TRACK || ItemMenu.isYtmSong(it)) && menu != null) ({ menu(it) }) else null
+    val more = onMore ?: if ((plays.isTrack || plays.type == com.oneuibook.siren.next.local.LocalLibrary.TYPE_TRACK || ItemMenu.isYtmSong(plays)) && menu != null) ({ menu(plays) }) else null
     // (12-12 item 2, upstream Prism A1B8: the player's song wears four bars in place of its number, or over its picture,
     // moving while it plays, still while paused; its title in the accent)
     val now = LocalNowPlaying.current
-    val active = now?.matches(it) == true
-    val ahead = if (it.isTrack) aheadOf(it.uri) else YtmFallback.Ahead.PLAYS
+    val active = now?.matches(it) == true || (plays !== it && now?.matches(plays) == true)
+    val ahead = if (plays.isTrack) aheadOf(plays.uri) else YtmFallback.Ahead.PLAYS
     // (plan 4: a server's song dims while its server isn't there)
-    val faint = if (isAway(it.id)) aheadAlpha(YtmFallback.Ahead.CANT) else aheadAlpha(ahead)
+    val faint = if (isAway(plays.id)) aheadAlpha(YtmFallback.Ahead.CANT) else aheadAlpha(ahead)
     Row(Modifier.fillMaxWidth().pressable(Press.ROW, onClick, onLong = more).padding(start = if (lead != null) 8.dp else 20.dp, end = if (more != null) 10.dp else 20.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (lead != null) Box(Modifier.size(26.dp, 44.dp), contentAlignment = Alignment.Center) {
@@ -514,7 +517,8 @@ internal fun RowLine(text: String, marks: List<Source> = emptyList()) {
     val style = Type.rowSub.copy(color = LocalLook.current.text2)
     if (marks.isEmpty()) { BasicText(text, Modifier.padding(top = 3.5.dp), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis); return }
     Row(Modifier.padding(top = 3.5.dp), verticalAlignment = Alignment.CenterVertically) {
-        SourceMarks(marks)
+        // (a mark that joins as another source answers slides the line aside, no jump)
+        SourceMarks(marks, modifier = Modifier.animateContentSize(tween(180)))
         BasicText(text, Modifier.padding(start = 6.dp), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

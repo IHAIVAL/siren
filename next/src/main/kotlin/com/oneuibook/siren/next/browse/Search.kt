@@ -102,6 +102,9 @@ class SearchState(private val prefs: SharedPreferences) {
         else -> false
     }
 
+    /** The search sent last, told from an earlier one of the same term. */
+    internal val searched: String get() = "$run:$committed"
+
     /** A term is in the field that was not sent. */
     val typing: Boolean get() = text.trim().let { it.isNotEmpty() && it != committed }
 
@@ -173,18 +176,18 @@ fun SearchPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
     val got = s.answers
     remember(scope) { got.scoped(scope) }
     val device = m.local?.state?.collectAsState()
-    val sections: () -> List<Source> = { SearchPlan.sections(scope, SearchAvail(local = device?.value?.permitted == true, spotify = m.loggedIn())) }
+    val ytmIn = com.oneuibook.siren.next.ytm.YtmAuth.account.collectAsState().value != null
+    val sections: () -> List<Source> = { SearchPlan.sections(scope, SearchAvail(local = device?.value?.permitted == true, spotify = m.loggedIn(), ytm = ytmIn)) }
     SearchLoads(m, s, scope, sections)
     val win = rememberWin()
     val pageW = LocalPageW.current.takeIf { it > 0f } ?: win.w
     val cols = SearchParts.cols(pageW)
     val picking = LocalSongPick.current != null
-    val ytmIn = com.oneuibook.siren.next.ytm.YtmAuth.account.collectAsState().value != null
     // (read by the list and not by the page's frame: a letter typed composes neither the frame nor the bar, R10)
     val ui by remember(s, scope, cols, picking, ytmIn) {
         computedStateOf {
             val q = s.text.trim()
-            val ask = SearchAsk(q, sent = q.isNotEmpty() && !s.typing, scope, sections(), s.kind, picking, cols)
+            val ask = SearchAsk(q, sent = q.isNotEmpty() && !s.typing, scope, SearchPlan.order(sections(), got.ytmFirst == s.searched), s.kind, picking, cols)
             SearchUi.of(ask, got.terms, ytmIn, got.kindList) { got.of(it).value }
         }
     }
