@@ -68,6 +68,8 @@ import kotlin.math.abs
 fun AccountButton(m: BrowseModel) {
     val profile by m.profile.collectAsState()
     val ytm by com.oneuibook.siren.next.ytm.YtmAuth.account.collectAsState()
+    // MOCK ONLY (unified-mode screens rig, never to main)
+    if (UnifiedMock.on) { UnifiedAvatar(profile, UnifiedMock.ytm ?: ytm?.let { Profile(it.name, it.photo.ifEmpty { null }) }) { m.accountOpen = true }; return }
     Avatar(when (m.source) { Source.SPOTIFY -> profile; Source.YTM -> ytm?.let { Profile(it.name, it.photo.ifEmpty { null }) }; else -> null }, m.source) { m.accountOpen = true }
 }
 
@@ -128,8 +130,15 @@ fun AccountPopup(m: BrowseModel, a: BrowseActions) {
             }
             .background(pop, RoundedCornerShape(AccountSizes.POP_R_DP.dp)).border(1.dp, rim, RoundedCornerShape(AccountSizes.POP_R_DP.dp))
             .clickable(remember { MutableInteractionSource() }, null) {}) {
+            // MOCK ONLY (unified-mode screens rig, never to main): the toggle's fourth place, first, and its card
+            if (UnifiedMock.on) {
+                val local = stringResource(R.string.source_local)
+                PlaceToggle(listOf(null) + m.sources.map { icon(it) }, listOf(stringResource(R.string.mode_unified)) + m.sources.map { names(it, local) }, 0) {}
+                UnifiedCard(m)
+            } else {
             SourceToggle(m.sources, m.sources.indexOf(m.source)) { m.pickSource(m.sources[it]) }
             ProfileCard(m, a) { close(it) }
+            }
             Row(Modifier.padding(start = AccountSizes.PAD_DP.dp, end = AccountSizes.PAD_DP.dp, top = AccountSizes.GAP_DP.dp, bottom = AccountSizes.PAD_DP.dp),
                 horizontalArrangement = Arrangement.spacedBy(AccountSizes.GAP_DP.dp)) {
                 val st = a.sleepStatus()
@@ -147,14 +156,21 @@ fun AccountPopup(m: BrowseModel, a: BrowseActions) {
  */
 @Composable
 fun SourceToggle(sources: List<Source>, chosen: Int, pick: (Int) -> Unit) {
+    val local = stringResource(R.string.source_local)
+    PlaceToggle(sources.map { icon(it) }, sources.map { names(it, local) }, chosen, pick)
+}
+
+/** MOCK (unified-mode screens rig): [SourceToggle]'s track for any places; a null icon is the 통합 glyph. */
+@Composable
+fun PlaceToggle(icons: List<BIcon?>, labels: List<String>, chosen: Int, pick: (Int) -> Unit) {
+    val sources = labels
     val look = LocalLook.current
     val at = remember { Animatable(chosen.toFloat()) }
     LaunchedEffect(chosen) { at.animateTo(chosen.toFloat(), tween(280, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f))) }
-    val local = stringResource(R.string.source_local)
     val ink = if (look.dark) Color.White else Color(0xFF0A0A0C)
     val grey = Color(0xFF8E8C94)
     val dens = LocalDensity.current
-    BoxWithConstraints(Modifier.fillMaxWidth().height(AccountSizes.TOGGLE_H_DP.dp).semantics { contentDescription = names(sources[chosen], local) }
+    BoxWithConstraints(Modifier.fillMaxWidth().height(AccountSizes.TOGGLE_H_DP.dp).semantics { contentDescription = sources[chosen] }
         .pointerInput(sources) {
             detectTapGestureUp { x ->
                 val w = size.width.toFloat()
@@ -178,11 +194,13 @@ fun SourceToggle(sources: List<Source>, chosen: Int, pick: (Int) -> Unit) {
         }
         sources.forEachIndexed { i, s ->
             val on = (1f - abs(at.value - i)).coerceIn(0f, 1f)
-            Icon(icon(s), lerp(grey, Color.White, on), Modifier.offset(cx(i.toFloat()) - 10.dp, cy - 10.dp).size(20.dp))
+            val glyph = icons[i]
+            if (glyph != null) Icon(glyph, lerp(grey, Color.White, on), Modifier.offset(cx(i.toFloat()) - 10.dp, cy - 10.dp).size(20.dp))
+            else UnifiedGlyph(lerp(grey, Color.White, on), Modifier.offset(cx(i.toFloat()) - 11.dp, cy - 11.dp).size(22.dp))
             // (four sources since 12-05: a label gets the room between two buttons and wraps to two lines, "YouTube / Music")
             val room = (w - pad * 2) / (sources.size - 1) + 2.dp
             Box(Modifier.offset(cx(i.toFloat()) - room / 2, cy + r + 5.dp).width(room), contentAlignment = Alignment.TopCenter) {
-                BasicText(names(s, local), style = TextStyle(fontSize = 11.5.sp, lineHeight = 13.sp, fontWeight = FontWeight.Medium, color = lerp(ink, look.accent, on),
+                BasicText(s, style = TextStyle(fontSize = 11.5.sp, lineHeight = 13.sp, fontWeight = FontWeight.Medium, color = lerp(ink, look.accent, on),
                     textAlign = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -274,5 +292,87 @@ private fun Tile(icon: BIcon, label: String, tint: Color?, dot: Boolean, modifie
         }
         BasicText(label, Modifier.align(Alignment.BottomCenter).padding(bottom = 9.dp, start = 5.dp, end = 5.dp),
             style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = ink, textAlign = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+// ---- MOCK ONLY (unified-mode screens rig, never to main) ----
+
+/** The 통합 glyph: three rings overlapping, one for each source that plays. */
+@Composable
+internal fun UnifiedGlyph(color: Color, modifier: Modifier) {
+    Canvas(modifier) {
+        val r = size.minDimension * 0.27f
+        val w = size.minDimension * 0.085f
+        val c = Offset(size.width / 2f, size.height / 2f)
+        val d = size.minDimension * 0.19f
+        val st = androidx.compose.ui.graphics.drawscope.Stroke(w)
+        drawCircle(color, r, Offset(c.x, c.y - d * 0.95f), style = st)
+        drawCircle(color, r, Offset(c.x - d * 1.05f, c.y + d * 0.8f), style = st)
+        drawCircle(color, r, Offset(c.x + d * 1.05f, c.y + d * 0.8f), style = st)
+    }
+}
+
+/** The 통합 mark, as a source's round badge: the accent with the glyph. */
+@Composable
+internal fun UnifiedBadge(modifier: Modifier) {
+    val look = LocalLook.current
+    Box(modifier.background(look.bg, CircleShape).padding(1.5.dp).background(look.accent, CircleShape), contentAlignment = Alignment.Center) {
+        UnifiedGlyph(Color.White, Modifier.fillMaxSize(0.86f))
+    }
+}
+
+/** The pages' account button in 통합 ([UnifiedMock.avatar]). */
+@Composable
+internal fun UnifiedAvatar(spotify: Profile?, ytm: Profile?, size: androidx.compose.ui.unit.Dp = 46.dp, kind: Int = UnifiedMock.avatar, onClick: () -> Unit) {
+    val look = LocalLook.current
+    val first = spotify ?: ytm
+    Box(Modifier.size(size).pressable(Press.ICON, onClick).semantics { contentDescription = "account" }) {
+        if (kind == 1 && spotify?.image != null && ytm?.image != null) {
+            // two pictures: the first in the play order in front
+            val s = size * 0.70f
+            Art(ytm.image, Modifier.align(Alignment.BottomEnd).size(s), CircleShape, px = 160, glyph = BIcon.PROFILE)
+            Box(Modifier.align(Alignment.TopStart).size(s + 4.dp).offset((-2).dp, (-2).dp).background(look.bg, CircleShape).padding(2.dp)) {
+                Art(spotify.image, Modifier.fillMaxSize(), CircleShape, px = 160, glyph = BIcon.PROFILE)
+            }
+        } else {
+            if (first?.image != null) Art(first.image, Modifier.fillMaxSize(), CircleShape, px = 160, glyph = BIcon.PROFILE)
+            else Box(Modifier.fillMaxSize().background(look.chip, CircleShape), contentAlignment = Alignment.Center) { Icon(BIcon.PROFILE, look.text, Modifier.size(size * 0.56f)) }
+            if (kind == 0) UnifiedBadge(Modifier.align(Alignment.BottomEnd).offset(x = 2.dp, y = 2.dp).size(size * 0.38f))
+        }
+    }
+}
+
+/** The account popup's card in 통합: every source on a line of its own (picture with its mark, name, what it is). */
+@Composable
+private fun UnifiedCard(m: BrowseModel) {
+    val look = LocalLook.current
+    val profile by m.profile.collectAsState()
+    val ytm by com.oneuibook.siren.next.ytm.YtmAuth.account.collectAsState()
+    val localState = m.local?.state?.collectAsState()?.value
+    val fill = if (look.dark) Color(0x1AFFFFFF) else Color(0x0D000000)
+    val stroke = if (look.dark) Color(0x14FFFFFF) else Color(0x0F000000)
+    val shape = RoundedCornerShape(AccountSizes.R_DP.dp)
+    val ink = if (look.dark) Color.White else Color(0xFF0A0A0C)
+    @Composable fun line(s: Source, image: String?, title: String, sub: String?) {
+        Row(Modifier.fillMaxWidth().height(((AccountSizes.CARD_H_DP - 12) / 3f).dp).padding(start = 14.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(30.dp)) {
+                if (image != null) Art(image, Modifier.fillMaxSize(), CircleShape, px = 160, glyph = BIcon.PROFILE)
+                else Box(Modifier.fillMaxSize().background(if (look.dark) Color(0xFF2C2C30) else Color(0xFFE9E7EB), CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(icon(s), Color(0xFF8E8C94), Modifier.size(15.dp))
+                }
+                SourceBadge(s, Modifier.align(Alignment.BottomEnd).offset(x = 3.dp, y = 3.dp).size(14.dp))
+            }
+            BasicText(title, Modifier.weight(1f).padding(start = 12.dp, end = 8.dp), style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = ink),
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (sub != null) BasicText(sub, style = TextStyle(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = look.accent), maxLines = 1)
+        }
+    }
+    Column(Modifier.padding(horizontal = AccountSizes.PAD_DP.dp).padding(top = (AccountSizes.PAD_DP - 2).dp).fillMaxWidth().height(AccountSizes.CARD_H_DP.dp)
+        .background(fill, shape).border(1.dp, stroke, shape).padding(vertical = 6.dp)) {
+        val local = stringResource(R.string.source_local)
+        line(Source.SPOTIFY, profile?.image, profile?.name?.ifEmpty { null } ?: stringResource(R.string.connect_spotify), if (profile != null) "Spotify" else null)
+        val y = UnifiedMock.ytm ?: ytm?.let { Profile(it.name, it.photo.ifEmpty { null }) }
+        line(Source.YTM, y?.image, y?.name?.ifEmpty { null } ?: stringResource(R.string.ytm_signin), if (y != null) "YouTube Music" else null)
+        line(Source.LOCAL, null, local, (localState?.takeIf { it.loaded }?.songs?.size ?: UnifiedMock.localSongs).takeIf { it > 0 }?.let { stringResource(R.string.n_tracks, it) })
     }
 }

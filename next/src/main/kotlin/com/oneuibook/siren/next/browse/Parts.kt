@@ -176,11 +176,20 @@ fun rememberWin(): Win {
 
 /** Section title, led by its number in the faint grey while the rows are being trimmed (old Widgets.section + numbered). */
 @Composable
-fun SectionTitle(text: String, number: Int = 0, modifier: Modifier = Modifier) {
+fun SectionTitle(text: String, number: Int = 0, modifier: Modifier = Modifier,
+                 /** MOCK (unified-mode screens rig): the one service the whole row comes from, its mark after the title. */
+                 marks: List<Source> = emptyList()) {
     val look = LocalLook.current
     val t: AnnotatedString = buildAnnotatedString {
         if (number > 0) withStyle(SpanStyle(color = look.text3)) { append("$number  ") }
         append(text)
+    }
+    if (marks.isNotEmpty()) {
+        Row(modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 28.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            BasicText(t, Modifier.weight(1f, fill = false), style = Type.section.copy(color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            SourceMarks(marks, 17.dp, Modifier.padding(start = 8.dp))
+        }
+        return
     }
     BasicText(t, modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 28.dp, bottom = 14.dp),
         style = Type.section.copy(color = look.text), maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -562,7 +571,9 @@ fun RowSeparator(start: Dp = 74.dp, end: Dp = 14.dp) {
  * "최대 FIT", "추천곡 스크롤바 … 목록 위로"); as many columns as fit at about the folded page's width (old trackColumns).
  */
 @Composable
-fun TrackColumns(items: List<BrowseItem>, liked: (BrowseItem) -> Boolean, play: (Int) -> Unit) {
+fun TrackColumns(items: List<BrowseItem>, liked: (BrowseItem) -> Boolean,
+                 /** MOCK (unified-mode screens rig): a song's services, their marks leading its second line. */
+                 marks: (BrowseItem) -> List<Source> = { emptyList() }, play: (Int) -> Unit) {
     val look = LocalLook.current
     val back = LocalCardBack.current
     val cols = items.chunked(3)
@@ -597,7 +608,7 @@ fun TrackColumns(items: List<BrowseItem>, liked: (BrowseItem) -> Boolean, play: 
                                 .padding(vertical = 4.dp)) {
                                 col.forEachIndexed { r, it ->
                                     if (r > 0) RowSeparator()
-                                    TrackRow(it, liked(it), { play(ci * 3 + r) })
+                                    TrackRow(it, liked(it), { play(ci * 3 + r) }, marks = marks(it))
                                 }
                             }
                         }
@@ -761,9 +772,13 @@ fun PillButton(icon: BIcon, label: String, accent: Boolean, modifier: Modifier, 
 @Composable
 fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
     val look = LocalLook.current
-    BasicText(label, Modifier.pressable(Press.BUTTON, onClick).background(if (on) look.accent else look.chip, SquircleShape)
+    // MOCK (통합 시안): one height whatever the script (a Korean label's line is taller than a Latin one's), so
+    // "Spotify" and "내 기기" chips in one row are level
+    Box(Modifier.pressable(Press.BUTTON, onClick).background(if (on) look.accent else look.chip, SquircleShape)
         .then(if (on) Modifier else Modifier.border(0.8.dp, if (look.dark) Color(0x29FFFFFF) else Color(0x1A000000), SquircleShape))
-        .padding(horizontal = 14.dp, vertical = 8.dp), style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = if (on) Color.White else look.text))
+        .height(33.dp).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+        BasicText(label, style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = if (on) Color.White else look.text))
+    }
 }
 
 /** The accent "Show all  N" line under a list. */

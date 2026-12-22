@@ -112,7 +112,10 @@ fun BrowseHost(
                     // (YouTube Music, docs/YTM_MODE.md: the library and its list tabs read the signed-in account)
                     val ytm = m.source == com.oneuibook.siren.next.state.Source.YTM
                     fun lib(kind: String) = YtmLibraryPages.kindFor(m.source, kind)
-                    if (route == null && local && LocalPages.root(tab) != null) LocalPages.Root(m, a, tab, padding)
+                    // MOCK ONLY (unified-mode screens rig, never to main)
+                    val mock = UnifiedMock.root
+                    if (route == null && mock != null && tab in UnifiedMock.roots) mock(m, a, tab, padding)
+                    else if (route == null && local && LocalPages.root(tab) != null) LocalPages.Root(m, a, tab, padding)
                     // (YouTube Music: its own home feed and explore page, user 12-12 "유튜브 뮤직 메인 소스")
                     else if (route == null && ytm && YtmHome.root(tab) != null) YtmHome.Root(m, a, tab, padding)
                     else if (route == null) when (tab) {
@@ -160,6 +163,8 @@ internal fun Page(m: BrowseModel, a: BrowseActions, r: Route, padding: PaddingVa
         // (the artist page has its own colour instead of the wash, ARTIST_PAGE_PLAN C2)
         is Route.Artist -> ArtistPage(m, a, r.item, padding)
         is Route.Listing -> when {
+            // MOCK ONLY (unified-mode screens rig, never to main)
+            r.kind.startsWith(UnifiedMock.KIND) -> UnifiedMock.listing?.invoke(m, a, r, padding) ?: Unit
             r.kind.startsWith(LocalPages.KIND) -> LocalPages.Listing(m, a, r, padding, root = false)
             r.kind.startsWith(YtmHome.KIND) -> YtmHome.Listing(m, a, r, padding)
             else -> ListingPage(m, a, r, padding)

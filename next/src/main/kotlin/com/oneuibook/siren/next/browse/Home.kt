@@ -384,10 +384,15 @@ internal fun rememberLocalRead(m: BrowseModel): Boolean {
 
 /** The recent places' tiles laid out as the home's grid (two across a phone page, four on a wide one); any source's. */
 @Composable
-internal fun RecentTileGrid(tiles: List<BrowseItem>, open: (BrowseItem) -> Unit) {
+internal fun RecentTileGrid(tiles: List<BrowseItem>,
+                            /** MOCK (unified-mode screens rig): a tile's service, its small mark on the picture's corner. */
+                            mark: (BrowseItem) -> com.oneuibook.siren.next.state.Source? = { null }, open: (BrowseItem) -> Unit) {
     RecentTilesLayout(tiles.size, { i -> tiles[i].uri.ifEmpty { tiles[i].type + tiles[i].id } }) { i, h ->
         val t = tiles[i]
-        RecentTile(t, h, Modifier.testTag(TAG_RECENT)) { open(t) }
+        Box {
+            RecentTile(t, h, Modifier.testTag(TAG_RECENT).fillMaxWidth()) { open(t) }
+            mark(t)?.let { SourceBadge(it, Modifier.padding(start = h - 17.dp, top = h - 17.dp).size(15.dp)) }
+        }
     }
 }
 

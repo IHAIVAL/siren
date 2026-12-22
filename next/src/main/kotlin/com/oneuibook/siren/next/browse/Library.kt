@@ -172,7 +172,9 @@ fun ListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: Pad
 
 /** A playlist, album, artist or show row: picture (round for artists), name, its line and song count, chevron (old entityRow). */
 @Composable
-fun EntityRow(it: BrowseItem, round: Boolean = it.isArtist, onClick: () -> Unit) {
+fun EntityRow(it: BrowseItem, round: Boolean = it.isArtist,
+              /** MOCK (unified-mode screens rig): the services the row is found on, leading its second line as a song row's. */
+              marks: List<com.oneuibook.siren.next.state.Source> = emptyList(), onClick: () -> Unit) {
     val look = LocalLook.current
     Row(Modifier.fillMaxWidth().pressable(Press.ROW, onClick).padding(horizontal = 16.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
         Art(it.image, Modifier.size(58.dp), if (round) CircleShape else RoundedCornerShape(8.dp), px = 160, glyph = if (round) BIcon.ARTIST else BIcon.NOTE)
@@ -184,6 +186,11 @@ fun EntityRow(it: BrowseItem, round: Boolean = it.isArtist, onClick: () -> Unit)
                 it.count >= 0 -> listOf(it.subtitle, stringResource(R.string.n_tracks, it.count)).filter { s -> s.isNotEmpty() }.joinToString(" · ")
                 else -> it.subtitle
             }
+            if (marks.isNotEmpty()) Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                SourceMarks(marks)
+                BasicText(sub, Modifier.padding(start = 6.dp), style = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, color = look.text2), maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            } else
             BasicText(sub, Modifier.padding(top = 3.dp), style = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, color = look.text2), maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }

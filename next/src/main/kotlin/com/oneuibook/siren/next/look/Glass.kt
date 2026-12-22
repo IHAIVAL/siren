@@ -23,6 +23,10 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeState
@@ -41,6 +45,12 @@ import kotlin.math.roundToInt
  * the cover's colours washed in from two corners, and a hairline in the light theme. Android 12 and 13 draw a moving
  * surface flat instead (old movingBlurOk), as do surfaces with nothing recorded behind them.
  */
+
+/** MOCK ONLY (bottom-bar-edge rig): the bar's backdrop and its blurred picture, window sized. */
+object GlassMock {
+    var back: HazeState? = null
+    var image by androidx.compose.runtime.mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
+}
 
 /** What the menus and sheets over the whole app are glass over: the app under them, and the cover's wash colours. */
 class GlassBack(val back: HazeState, val wash: List<Int>?)
@@ -70,6 +80,8 @@ fun Modifier.glass(
         }
     }
     val input = remember(back) { back?.let { HazeInput.Sources(it) } }
+    val mock = back != null && back === GlassMock.back
+    var mockAt by remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
     return this
         .drawWithContent {
             val k = a.value()
@@ -87,7 +99,12 @@ fun Modifier.glass(
         .clip(shape)
         // (the blur runs on the smallest copy Haze offers, half a side: the old Glass blurred a quarter-size copy, and
         // Haze's default of 0.79 a side cost frames in the menus and under the bars; Ally frame times 12-06)
-        .then(if (blurred && input != null) Modifier.hazeBlur(input, style, performanceMode = HazePerformanceMode.Performance) else Modifier)
+        // MOCK ONLY (bottom-bar-edge rig, never to main): the test window is drawn in software, where Haze's blur does
+        // not show, so the rig hands the blurred copy of what is behind (same radius, same colour lift) as a picture
+        .then(if (mock) Modifier.onGloballyPositioned { mockAt = it.positionInRoot() }.drawBehind {
+            GlassMock.image?.let { drawImage(it, androidx.compose.ui.geometry.Offset(-mockAt.x, -mockAt.y)) }
+        // (the rig's other glass, home's cards over the page's smooth wash: no Haze, which paints a grey ground in software)
+        } else if (GlassMock.back != null) Modifier else if (blurred && input != null) Modifier.hazeBlur(input, style, performanceMode = HazePerformanceMode.Performance) else Modifier)
         .drawBehind {
             val k = a.value()
             if (k <= 0.001f) return@drawBehind

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MOCK ONLY (unified-mode screens rig, never to main) -->
+<resources>
+    <string name="mode_unified">통합</string>
+</resources>
