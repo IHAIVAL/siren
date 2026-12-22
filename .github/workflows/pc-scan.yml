@@ -23,7 +23,7 @@ jobs:
           java-version: '21'
       - name: The builds
         run: |
-          mkdir builds, zips | Out-Null
+          mkdir builds, zips -Force | Out-Null
           $all = Invoke-RestMethod -Headers @{ Authorization = "Bearer ${{ github.token }}" } "https://api.github.com/repos/${{ github.repository }}/contents/pc?ref=u1-shots"
           foreach ($f in $all | Where-Object name -like '*.zip') {
             Invoke-WebRequest $f.download_url -OutFile "zips/$($f.name)"

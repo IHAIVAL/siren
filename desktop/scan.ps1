@@ -8,7 +8,7 @@ function Say($s) { $lines.Add("$s"); Write-Host $s }
 function Done($code) { if ($Report) { $lines | Set-Content -Encoding utf8 $Report }; exit $code }
 
 $defender = Get-ChildItem "$env:ProgramData\Microsoft\Windows Defender\Platform\*\MpCmdRun.exe" -ErrorAction SilentlyContinue |
-    Sort-Object { [version]($_.Directory.Name -replace '-.*') } | Select-Object -Last 1
+    Where-Object { $_.Directory.Name -match '^\d+(\.\d+)+' } | Sort-Object { [version]($_.Directory.Name -replace '-.*') } | Select-Object -Last 1
 $defender = if ($defender) { $defender.FullName } else { "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" }
 if (!(Test-Path $defender)) { Say "FAIL no Defender here"; Done 2 }
 
