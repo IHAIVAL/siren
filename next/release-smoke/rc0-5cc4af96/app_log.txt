@@ -1,0 +1,243 @@
+12-22 00:47:41.172  3589  3589 I ival.siren.next: Using CollectorTypeCMC GC.
+12-22 00:47:41.173  3589  3589 W ival.siren.next: Unexpected CPU variant for x86: x86_64.
+12-22 00:47:41.173  3589  3589 W ival.siren.next: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, goldmont-without-sha-xsaves, tremont, kabylake, default
+12-22 00:47:41.179  3589  3589 E ival.siren.next: Not starting debugger since process cannot load the jdwp agent.
+12-22 00:47:41.330  3589  3589 D nativeloader: Load libframework-connectivity-tiramisu-jni.so using APEX ns com_android_tethering for caller /apex/com.android.tethering/javalib/framework-connectivity-t.jar: ok
+12-22 00:47:41.451  3589  3589 D ApplicationLoaders: Returning zygote-cached class loader: /system_ext/framework/androidx.window.extensions.jar
+12-22 00:47:41.454  3589  3589 D ApplicationLoaders: Returning zygote-cached class loader: /system_ext/framework/androidx.window.sidecar.jar
+12-22 00:47:41.456  3589  3589 D nativeloader: Configuring clns-7 for other apk /data/app/~~VRPZMwbQz-cpBqD5Q9vlQg==/io.github.ihaival.siren.next-4u9s7te98JG5o8IRog2y8Q==/base.apk. target_sdk_version=37, uses_libraries=, library_path=/data/app/~~VRPZMwbQz-cpBqD5Q9vlQg==/io.github.ihaival.siren.next-4u9s7te98JG5o8IRog2y8Q==/lib/x86_64:/data/app/~~VRPZMwbQz-cpBqD5Q9vlQg==/io.github.ihaival.siren.next-4u9s7te98JG5o8IRog2y8Q==/base.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/io.github.ihaival.siren.next
+12-22 00:47:41.519  3589  3589 V GraphicsEnvironment: Currently set values for:
+12-22 00:47:41.519  3589  3589 V GraphicsEnvironment:   angle_gl_driver_selection_pkgs=[]
+12-22 00:47:41.519  3589  3589 V GraphicsEnvironment:   angle_gl_driver_selection_values=[]
+12-22 00:47:41.519  3589  3589 V GraphicsEnvironment: Global.Settings values are invalid: number of packages: 0, number of values: 0
+12-22 00:47:41.519  3589  3589 V GraphicsEnvironment: Neither updatable production driver nor prerelease driver is supported.
+12-22 00:47:42.214  3589  3589 W HWUI    : Unknown dataspace 0
+12-22 00:47:42.608  3589  3612 I EGL_emulation: Opening libGLESv1_CM_emulation.so
+12-22 00:47:42.609  3589  3612 I EGL_emulation: Opening libGLESv2_emulation.so
+12-22 00:47:42.689  3589  3612 W HWUI    : Failed to choose config with EGL_SWAP_BEHAVIOR_PRESERVED, retrying without...
+12-22 00:47:42.690  3589  3612 W HWUI    : Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-22 00:47:42.850  3589  3612 I Gralloc4: mapper 4.x is not supported
+12-22 00:47:44.245  3589  3589 I Choreographer: Skipped 118 frames!  The application may be doing too much work on its main thread.
+12-22 00:47:44.288  3589  3610 I WebViewFactory: Loading com.google.android.webview version 124.0.6367.219 (code 636771938)
+12-22 00:47:44.289  3589  3610 V ResourcesManager: The following library key has been added: ResourcesKey{ mHash=e4d378d mResDir=null mSplitDirs=[] mOverlayDirs=[/product/overlay/EmulationPixel7/EmulationPixel7Overlay.apk,/product/overlay/NavigationBarModeGestural/NavigationBarModeGesturalOverlay.apk] mLibDirs=[/data/app/~~ahztZ3EphRCkGOva8UvkvQ==/com.google.android.webview-yAzWCA2chGiIsKJK-yRO3w==/WebViewGoogle.apk,/data/app/~~eYNFvIgvNGlFy05btR8AGQ==/com.google.android.trichromelibrary_636771938-oIa5zmUHTkGU6k-t4mQGDg==/TrichromeLibrary.apk,/system_ext/framework/androidx.window.extensions.jar] mDisplayId=0 mOverrideConfig=v35 mCompatInfo={420dpi always-compat} mLoaders=[]}
+12-22 00:47:44.290  3589  3610 W ziparchive: Unable to open '/data/app/~~eYNFvIgvNGlFy05btR8AGQ==/com.google.android.trichromelibrary_636771938-oIa5zmUHTkGU6k-t4mQGDg==/TrichromeLibrary.dm': No such file or directory
+12-22 00:47:44.290  3589  3610 W ziparchive: Unable to open '/data/app/~~eYNFvIgvNGlFy05btR8AGQ==/com.google.android.trichromelibrary_636771938-oIa5zmUHTkGU6k-t4mQGDg==/TrichromeLibrary.dm': No such file or directory
+12-22 00:47:44.290  3589  3610 W ival.siren.next: Entry not found
+12-22 00:47:44.290  3589  3610 D nativeloader: Configuring clns-8 for other apk /data/app/~~eYNFvIgvNGlFy05btR8AGQ==/com.google.android.trichromelibrary_636771938-oIa5zmUHTkGU6k-t4mQGDg==/TrichromeLibrary.apk. target_sdk_version=34, uses_libraries=ALL, library_path=/data/app/~~ahztZ3EphRCkGOva8UvkvQ==/com.google.android.webview-yAzWCA2chGiIsKJK-yRO3w==/lib/x86_64:/data/app/~~ahztZ3EphRCkGOva8UvkvQ==/com.google.android.webview-yAzWCA2chGiIsKJK-yRO3w==/WebViewGoogle.apk!/lib/x86_64:/data/app/~~eYNFvIgvNGlFy05btR8AGQ==/com.google.android.trichromelibrary_636771938-oIa5zmUHTkGU6k-t4mQGDg==/TrichromeLibrary.apk!/lib/x86_64, permitted_path=/data:/mnt/expand
+12-22 00:47:44.291  3589  3610 D ApplicationLoaders: Returning zygote-cached class loader: /system_ext/framework/androidx.window.extensions.jar
+12-22 00:47:44.292  3589  3610 D nativeloader: Configuring clns-9 for other apk /data/app/~~ahztZ3EphRCkGOva8UvkvQ==/com.google.android.webview-yAzWCA2chGiIsKJK-yRO3w==/WebViewGoogle.apk. target_sdk_version=34, uses_libraries=, library_path=/data/app/~~ahztZ3EphRCkGOva8UvkvQ==/com.google.android.webview-yAzWCA2chGiIsKJK-yRO3w==/lib/x86_64:/data/app/~~ahztZ3EphRCkGOva8UvkvQ==/com.google.android.webview-yAzWCA2chGiIsKJK-yRO3w==/WebViewGoogle.apk!/lib/x86_64:/data/app/~~eYNFvIgvNGlFy05btR8AGQ==/com.google.android.trichromelibrary_636771938-oIa5zmUHTkGU6k-t4mQGDg==/TrichromeLibrary.apk!/lib/x86_64, permitted_path=/data:/mnt/expand
+12-22 00:47:44.307  3589  3598 I HWUI    : Davey! duration=1842ms; Flags=1, FrameTimelineVsyncId=11330, IntendedVsync=62756567953, Vsync=62773234619, InputEventId=0, HandleInputStart=62784088823, AnimationStart=62784089193, PerformTraversalsStart=62784089344, DrawStart=63393966625, FrameDeadline=62773234619, FrameInterval=62784086429, FrameStartTime=16666666, SyncQueued=63409508122, SyncStart=63411024199, IssueDrawCommandsStart=63411398564, SwapBuffers=63674349243, FrameCompleted=64600679024, DequeueBufferDuration=3675, QueueBufferDuration=168500, GpuCompleted=64600679024, SwapBuffersCompleted=63696361612, DisplayPresentTime=0, CommandSubmissionCompleted=63674349243, 
+12-22 00:47:44.330  3589  3610 I cr_WVCFactoryProvider: Loaded version=124.0.6367.219 minSdkVersion=29 isBundle=false multiprocess=true packageId=2
+12-22 00:47:44.501  3589  3589 W WindowOnBackDispatcher: OnBackInvokedCallback is not enabled for the application.
+12-22 00:47:44.501  3589  3589 W WindowOnBackDispatcher: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+12-22 00:47:44.516  3589  3589 I ImeTracker: io.github.ihaival.siren.next:9db28cdc: onRequestHide at ORIGIN_CLIENT reason HIDE_SOFT_INPUT fromUser false
+12-22 00:47:44.516  3589  3589 I ImeTracker: io.github.ihaival.siren.next:9db28cdc: onFailed at PHASE_CLIENT_VIEW_SERVED
+12-22 00:47:44.516  3589  3589 D InsetsController: hide(ime(), fromIme=false)
+12-22 00:47:44.517  3589  3610 D nativeloader: Load /data/app/~~eYNFvIgvNGlFy05btR8AGQ==/com.google.android.trichromelibrary_636771938-oIa5zmUHTkGU6k-t4mQGDg==/TrichromeLibrary.apk!/lib/x86_64/libmonochrome_64.so using ns clns-9 from class loader (caller=/data/app/~~ahztZ3EphRCkGOva8UvkvQ==/com.google.android.webview-yAzWCA2chGiIsKJK-yRO3w==/WebViewGoogle.apk): ok
+12-22 00:47:44.518  3589  3589 I ImeTracker: io.github.ihaival.siren.next:9a73ae: onRequestHide at ORIGIN_CLIENT reason HIDE_SOFT_INPUT_BY_INSETS_API fromUser false
+12-22 00:47:44.518  3589  3589 I ImeTracker: io.github.ihaival.siren.next:9a73ae: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+12-22 00:47:44.546  3589  3610 D nativeloader: Load /system/lib64/libwebviewchromium_plat_support.so using ns clns-9 from class loader (caller=/data/app/~~ahztZ3EphRCkGOva8UvkvQ==/com.google.android.webview-yAzWCA2chGiIsKJK-yRO3w==/WebViewGoogle.apk): ok
+12-22 00:47:44.673  3589  3664 I chromium: [1222/004744.665876:INFO:variations_seed_loader.cc(66)] Failed to open file for reading.: No such file or directory (2)
+12-22 00:47:44.675  3589  3664 I cr_VariationsUtils: Failed reading seed file "/data/user/0/io.github.ihaival.siren.next/app_webview/variations_seed_new"
+12-22 00:47:44.675  3589  3664 I chromium: [1222/004744.675890:INFO:variations_seed_loader.cc(66)] Failed to open file for reading.: No such file or directory (2)
+12-22 00:47:44.675  3589  3664 I cr_VariationsUtils: Failed reading seed file "/data/user/0/io.github.ihaival.siren.next/app_webview/variations_seed"
+12-22 00:47:44.677  3589  3664 I cr_VariationsUtils: Requesting new seed from IVariationsSeedServer
+12-22 00:47:44.785  3589  3610 I cr_LibraryLoader: Successfully loaded native library
+12-22 00:47:44.785  3589  3610 I cr_CachingUmaRecorder: Flushed 6 samples from 6 histograms, 0 samples were dropped.
+12-22 00:47:45.778  3589  3589 I Choreographer: Skipped 62 frames!  The application may be doing too much work on its main thread.
+12-22 00:47:45.821  3589  3643 I HWUI    : Davey! duration=3487ms; Flags=0, FrameTimelineVsyncId=11354, IntendedVsync=62806567951, Vsync=64773234539, InputEventId=0, HandleInputStart=64773649298, AnimationStart=64773650029, PerformTraversalsStart=65047185353, DrawStart=65047275536, FrameDeadline=64623234545, FrameInterval=64773536521, FrameStartTime=16666666, SyncQueued=65238032202, SyncStart=65238051871, IssueDrawCommandsStart=65238155104, SwapBuffers=65901794432, FrameCompleted=66293990687, DequeueBufferDuration=3224, QueueBufferDuration=266485, GpuCompleted=66293990687, SwapBuffersCompleted=65905777976, DisplayPresentTime=0, CommandSubmissionCompleted=65901794432, 
+12-22 00:47:46.296  3589  3598 I HWUI    : Davey! duration=1399ms; Flags=0, FrameTimelineVsyncId=11639, IntendedVsync=64789901205, Vsync=65256567853, InputEventId=0, HandleInputStart=65269634126, AnimationStart=65269635237, PerformTraversalsStart=65275698926, DrawStart=65275754858, FrameDeadline=66323234477, FrameInterval=65268719209, FrameStartTime=16666666, SyncQueued=65284384280, SyncStart=65905798547, IssueDrawCommandsStart=66306775879, SwapBuffers=66418263538, FrameCompleted=66810711952, DequeueBufferDuration=2804, QueueBufferDuration=136422, GpuCompleted=66810711952, SwapBuffersCompleted=66430325993, DisplayPresentTime=0, CommandSubmissionCompleted=66418263538, 
+12-22 00:47:46.418  3589  3612 D EGL_emulation: app_time_stats: avg=1083.66ms min=517.05ms max=2209.41ms count=3
+12-22 00:47:46.476  3589  3598 I HWUI    : Davey! duration=1724ms; Flags=0, FrameTimelineVsyncId=11693, IntendedVsync=65273234519, Vsync=66306567811, InputEventId=0, HandleInputStart=66329444981, AnimationStart=66329445973, PerformTraversalsStart=66478508824, DrawStart=66478554061, FrameDeadline=66839901123, FrameInterval=66306682480, FrameStartTime=16666666, SyncQueued=66482694499, SyncStart=66484103457, IssueDrawCommandsStart=66484572693, SwapBuffers=66939532914, FrameCompleted=66999477130, DequeueBufferDuration=3736, QueueBufferDuration=651776, GpuCompleted=66999477130, SwapBuffersCompleted=66947548856, DisplayPresentTime=0, CommandSubmissionCompleted=66939532914, 
+12-22 00:47:47.291  3589  3784 D ProfileInstaller: Installing profile for io.github.ihaival.siren.next
+12-22 00:47:59.982  3589  3593 I ival.siren.next: Background concurrent mark compact GC freed 6908KB AllocSpace bytes, 33(1672KB) LOS objects, 49% free, 4760KB/9521KB, paused 56us,9.950ms total 115.332ms
+12-22 00:47:59.988  3589  3595 W ival.siren.next: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~ahztZ3EphRCkGOva8UvkvQ==/com.google.android.webview-yAzWCA2chGiIsKJK-yRO3w==/WebViewGoogle.apk' with 2 weak references
+12-22 00:48:10.448  3589  3612 D EGL_emulation: app_time_stats: avg=24029.71ms min=24029.71ms max=24029.71ms count=1
+12-22 00:48:11.461  3589  3612 D EGL_emulation: app_time_stats: avg=1010.99ms min=1010.99ms max=1010.99ms count=1
+12-22 00:48:12.062  3589  3592 I ival.siren.next: Compiler allocated 6105KB to compile void com.oneuibook.siren.next.ui.BottomBarKt.BottomBar(com.oneuibook.siren.next.SirenApp, com.oneuibook.siren.next.browse.BrowseModel, float, float, boolean, float, boolean, kotlin.jvm.functions.Function0, androidx.compose.ui.Modifier, boolean, float, kotlin.jvm.functions.Function1, kotlin.jvm.functions.Function1, dev.chrisbanes.haze.HazeState, kotlin.jvm.functions.Function0, androidx.compose.runtime.Composer, int, int, int)
+12-22 00:48:27.546  3589  3589 W WindowOnBackDispatcher: OnBackInvokedCallback is not enabled for the application.
+12-22 00:48:27.546  3589  3589 W WindowOnBackDispatcher: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+12-22 00:48:27.555  3589  3592 W ival.siren.next: Missing inline cache for void androidx.navigationevent.NavigationEventProcessor.updateEnabledHandlerInfo$navigationevent(androidx.navigationevent.NavigationEventHandler)
+12-22 00:48:27.557  3589  3612 D EGL_emulation: app_time_stats: avg=3209.24ms min=54.75ms max=15433.62ms count=5
+12-22 00:48:35.948  3589  3612 D EGL_emulation: app_time_stats: avg=1378.98ms min=60.56ms max=7810.81ms count=6
+12-22 00:48:37.005  3589  3612 D EGL_emulation: app_time_stats: avg=116.90ms min=50.58ms max=209.65ms count=9
+12-22 00:48:42.967  3589  3592 I ival.siren.next: Method exceeds compiler instruction limit: 20847 in void com.oneuibook.siren.next.ui.PlayerScreenKt.PlayerScreen(com.oneuibook.siren.next.SirenApp, com.oneuibook.siren.next.layout.WindowSpec, com.oneuibook.siren.next.ui.PlayerMotion, com.oneuibook.siren.next.ui.PlayerHost, com.oneuibook.siren.next.ui.PlateauActions, kotlin.jvm.functions.Function0, kotlin.jvm.functions.Function4, androidx.compose.runtime.Composer, int, int)
+12-22 00:48:42.977  3589  3612 D EGL_emulation: app_time_stats: avg=5970.75ms min=5970.75ms max=5970.75ms count=1
+12-22 00:48:47.400  3589  3612 D EGL_emulation: app_time_stats: avg=736.90ms min=82.33ms max=3809.14ms count=6
+12-22 00:48:51.783  3589  3589 D nativeloader: Load /data/app/~~VRPZMwbQz-cpBqD5Q9vlQg==/io.github.ihaival.siren.next-4u9s7te98JG5o8IRog2y8Q==/lib/x86_64/libjnidispatch.so using ns clns-7 from class loader (caller=/data/app/~~VRPZMwbQz-cpBqD5Q9vlQg==/io.github.ihaival.siren.next-4u9s7te98JG5o8IRog2y8Q==/base.apk!classes2.dex): ok
+12-22 00:48:51.803  3589  3612 D EGL_emulation: app_time_stats: avg=733.89ms min=107.12ms max=3776.78ms count=6
+12-22 00:48:57.027  3589  3612 D EGL_emulation: app_time_stats: avg=1036.53ms min=56.83ms max=4657.32ms count=5
+12-22 00:49:02.082  3589  3612 D EGL_emulation: app_time_stats: avg=988.88ms min=53.68ms max=4521.01ms count=5
+12-22 00:49:06.648  3589  3612 D EGL_emulation: app_time_stats: avg=740.09ms min=54.93ms max=3941.66ms count=6
+12-22 00:49:07.762  3589  3612 D EGL_emulation: app_time_stats: avg=158.66ms min=106.60ms max=189.77ms count=7
+12-22 00:49:11.422  3589  3612 D EGL_emulation: app_time_stats: avg=901.97ms min=54.72ms max=3270.74ms count=4
+12-22 00:49:22.671  3589  4576 I AAudio  : AAudioStreamBuilder_openStream() called ----------------------------------------
+12-22 00:49:22.673  3589  4576 I AudioStreamBuilder: rate   =  44100, channels  = 2, channelMask = 0x80000003, format   = 1, sharing = SH, dir = OUTPUT
+12-22 00:49:22.673  3589  4576 I AudioStreamBuilder: device =      0, sessionId = 113, perfMode = 10, callback: ON with frames = 0
+12-22 00:49:22.673  3589  4576 I AudioStreamBuilder: usage  =      1, contentType = 2, inputPreset = 0, allowedCapturePolicy = 0
+12-22 00:49:22.673  3589  4576 I AudioStreamBuilder: privacy sensitive = false, opPackageName = (null), attributionTag = (null)
+12-22 00:49:22.674  3589  4576 D AudioStreamBuilder: build() MMAP not used because AAUDIO_PERFORMANCE_MODE_LOW_LATENCY not requested.
+12-22 00:49:22.674  3589  4576 D AudioStreamBuilder: build() MMAP not used because sessionId specified.
+12-22 00:49:22.674  3589  4576 D ival.siren.next: PlayerBase::PlayerBase()
+12-22 00:49:22.674  3589  4576 D AudioStreamTrack: open(), request notificationFrames = 0, frameCount = 11025
+12-22 00:49:22.679  3589  4576 D AAudioStream: setState(s#1) from 0 to 2
+12-22 00:49:22.683  3589  4576 I AAudio  : AAudioStreamBuilder_openStream() returns 0 = AAUDIO_OK for s#1 ----------------
+12-22 00:49:22.684  3589  4576 D AAudio  : AAudioStream_requestStart(s#1) called --------------
+12-22 00:49:22.684  3589  4576 D AAudioStream: setState(s#1) from 2 to 3
+12-22 00:49:22.687  3589  4576 D AAudio  : AAudioStream_requestStart(s#1) returned 0 ---------
+12-22 00:49:22.688  3589  3599 D AudioStreamLegacy: onAudioDeviceUpdate(deviceId = 2)
+12-22 00:49:22.703  3589  3612 D EGL_emulation: app_time_stats: avg=1880.21ms min=102.23ms max=10599.21ms count=6
+12-22 00:49:22.813  3589  4647 D AAudioStream: setState(s#1) from 3 to 4
+12-22 00:49:23.716  3589  3612 D EGL_emulation: app_time_stats: avg=506.28ms min=501.04ms max=511.52ms count=2
+12-22 00:49:25.232  3589  3612 D EGL_emulation: app_time_stats: avg=757.97ms min=517.46ms max=998.49ms count=2
+12-22 00:49:26.748  3589  3612 D EGL_emulation: app_time_stats: avg=505.35ms min=498.77ms max=517.23ms count=3
+12-22 00:49:28.248  3589  3612 D EGL_emulation: app_time_stats: avg=499.93ms min=499.12ms max=500.38ms count=3
+12-22 00:49:29.251  3589  3612 D EGL_emulation: app_time_stats: avg=501.45ms min=499.41ms max=503.48ms count=2
+12-22 00:49:30.264  3589  3612 D EGL_emulation: app_time_stats: avg=506.55ms min=498.66ms max=514.44ms count=2
+12-22 00:49:31.781  3589  3612 D EGL_emulation: app_time_stats: avg=505.48ms min=499.92ms max=516.59ms count=3
+12-22 00:49:33.298  3589  3612 D EGL_emulation: app_time_stats: avg=758.30ms min=499.94ms max=1016.67ms count=2
+12-22 00:49:34.799  3589  3612 D EGL_emulation: app_time_stats: avg=500.34ms min=499.83ms max=501.18ms count=3
+12-22 00:49:34.960  3589  4576 D AAudio  : AAudioStream_close(s#1) called ---------------
+12-22 00:49:34.960  3589  4576 D AAudioStream: setState(s#1) from 4 to 11
+12-22 00:49:34.960  3589  4576 D AudioTrack: stop(15): called with 545688 frames delivered
+12-22 00:49:34.961  3589  4576 D AAudioStream: setState(s#1) from 11 to 12
+12-22 00:49:34.961  3589  4576 D AAudioStream: ~AudioStream(s#1) mPlayerBase strongCount = 2
+12-22 00:49:34.962  3589  4576 D AAudio  : AAudioStream_close(s#1) returned 0 ---------
+12-22 00:49:38.961  3589  4576 I AAudio  : AAudioStreamBuilder_openStream() called ----------------------------------------
+12-22 00:49:38.961  3589  4576 I AudioStreamBuilder: rate   =  44100, channels  = 2, channelMask = 0x80000003, format   = 1, sharing = SH, dir = OUTPUT
+12-22 00:49:38.961  3589  4576 I AudioStreamBuilder: device =      0, sessionId = 113, perfMode = 10, callback: ON with frames = 0
+12-22 00:49:38.961  3589  4576 I AudioStreamBuilder: usage  =      1, contentType = 2, inputPreset = 0, allowedCapturePolicy = 0
+12-22 00:49:38.961  3589  4576 I AudioStreamBuilder: privacy sensitive = false, opPackageName = (null), attributionTag = (null)
+12-22 00:49:38.961  3589  4576 D AudioStreamBuilder: build() MMAP not used because AAUDIO_PERFORMANCE_MODE_LOW_LATENCY not requested.
+12-22 00:49:38.961  3589  4576 D AudioStreamBuilder: build() MMAP not used because sessionId specified.
+12-22 00:49:38.961  3589  4576 D ival.siren.next: PlayerBase::PlayerBase()
+12-22 00:49:38.961  3589  4576 D AudioStreamTrack: open(), request notificationFrames = 0, frameCount = 11025
+12-22 00:49:38.964  3589  4576 D AAudioStream: setState(s#2) from 0 to 2
+12-22 00:49:38.965  3589  4576 I AAudio  : AAudioStreamBuilder_openStream() returns 0 = AAUDIO_OK for s#2 ----------------
+12-22 00:49:38.966  3589  4576 D AAudio  : AAudioStream_requestStart(s#2) called --------------
+12-22 00:49:38.966  3589  4576 D AAudioStream: setState(s#2) from 2 to 3
+12-22 00:49:38.967  3589  4576 D AAudio  : AAudioStream_requestStart(s#2) returned 0 ---------
+12-22 00:49:38.967  3589  4393 D AudioStreamLegacy: onAudioDeviceUpdate(deviceId = 2)
+12-22 00:49:38.969  3589  4770 D AAudioStream: setState(s#2) from 3 to 4
+12-22 00:49:38.981  3589  3612 D EGL_emulation: app_time_stats: avg=2091.07ms min=166.92ms max=4015.22ms count=2
+12-22 00:49:39.981  3589  3612 D EGL_emulation: app_time_stats: avg=500.06ms min=499.84ms max=500.28ms count=2
+12-22 00:49:40.998  3589  3612 D EGL_emulation: app_time_stats: avg=508.22ms min=499.79ms max=516.64ms count=2
+12-22 00:49:42.514  3589  3612 D EGL_emulation: app_time_stats: avg=758.36ms min=516.95ms max=999.77ms count=2
+12-22 00:49:44.014  3589  3612 D EGL_emulation: app_time_stats: avg=500.01ms min=499.64ms max=500.33ms count=3
+12-22 00:49:45.031  3589  3612 D EGL_emulation: app_time_stats: avg=508.31ms min=500.22ms max=516.40ms count=2
+12-22 00:49:46.048  3589  3612 D EGL_emulation: app_time_stats: avg=508.32ms min=499.48ms max=517.16ms count=2
+12-22 00:49:47.065  3589  3612 D EGL_emulation: app_time_stats: avg=508.82ms min=499.53ms max=518.11ms count=2
+12-22 00:49:48.564  3589  3612 D EGL_emulation: app_time_stats: avg=499.46ms min=498.40ms max=500.10ms count=3
+12-22 00:49:49.581  3589  3612 D EGL_emulation: app_time_stats: avg=508.38ms min=499.58ms max=517.18ms count=2
+12-22 00:49:50.598  3589  3612 D EGL_emulation: app_time_stats: avg=508.59ms min=500.05ms max=517.13ms count=2
+12-22 00:49:51.278  3589  4576 D AAudio  : AAudioStream_close(s#2) called ---------------
+12-22 00:49:51.278  3589  4576 D AAudioStream: setState(s#2) from 4 to 11
+12-22 00:49:51.278  3589  4576 D AudioTrack: stop(16): called with 545688 frames delivered
+12-22 00:49:51.279  3589  4576 D AAudioStream: setState(s#2) from 11 to 12
+12-22 00:49:51.279  3589  4576 D AAudioStream: ~AudioStream(s#2) mPlayerBase strongCount = 2
+12-22 00:49:51.279  3589  4576 D AAudio  : AAudioStream_close(s#2) returned 0 ---------
+12-22 00:49:55.278  3589  4576 I AAudio  : AAudioStreamBuilder_openStream() called ----------------------------------------
+12-22 00:49:55.278  3589  4576 I AudioStreamBuilder: rate   =  44100, channels  = 2, channelMask = 0x80000003, format   = 1, sharing = SH, dir = OUTPUT
+12-22 00:49:55.278  3589  4576 I AudioStreamBuilder: device =      0, sessionId = 113, perfMode = 10, callback: ON with frames = 0
+12-22 00:49:55.278  3589  4576 I AudioStreamBuilder: usage  =      1, contentType = 2, inputPreset = 0, allowedCapturePolicy = 0
+12-22 00:49:55.278  3589  4576 I AudioStreamBuilder: privacy sensitive = false, opPackageName = (null), attributionTag = (null)
+12-22 00:49:55.280  3589  4576 D AudioStreamBuilder: build() MMAP not used because AAUDIO_PERFORMANCE_MODE_LOW_LATENCY not requested.
+12-22 00:49:55.280  3589  4576 D AudioStreamBuilder: build() MMAP not used because sessionId specified.
+12-22 00:49:55.280  3589  4576 D ival.siren.next: PlayerBase::PlayerBase()
+12-22 00:49:55.280  3589  4576 D AudioStreamTrack: open(), request notificationFrames = 0, frameCount = 11025
+12-22 00:49:55.282  3589  4576 D AAudioStream: setState(s#3) from 0 to 2
+12-22 00:49:55.284  3589  4576 I AAudio  : AAudioStreamBuilder_openStream() returns 0 = AAUDIO_OK for s#3 ----------------
+12-22 00:49:55.284  3589  4576 D AAudio  : AAudioStream_requestStart(s#3) called --------------
+12-22 00:49:55.284  3589  4576 D AAudioStream: setState(s#3) from 2 to 3
+12-22 00:49:55.285  3589  4576 D AAudio  : AAudioStream_requestStart(s#3) returned 0 ---------
+12-22 00:49:55.286  3589  4393 D AudioStreamLegacy: onAudioDeviceUpdate(deviceId = 2)
+12-22 00:49:55.298  3589  3612 D EGL_emulation: app_time_stats: avg=1566.54ms min=198.03ms max=3999.95ms count=3
+12-22 00:49:55.410  3589  4816 D AAudioStream: setState(s#3) from 3 to 4
+12-22 00:49:56.314  3589  3612 D EGL_emulation: app_time_stats: avg=508.20ms min=499.68ms max=516.71ms count=2
+12-22 00:49:57.331  3589  3612 D EGL_emulation: app_time_stats: avg=508.26ms min=499.56ms max=516.95ms count=2
+12-22 00:49:58.347  3589  3612 D EGL_emulation: app_time_stats: avg=508.20ms min=499.63ms max=516.78ms count=2
+12-22 00:49:59.300  3589  4576 D AAudio  : AAudioStream_close(s#3) called ---------------
+12-22 00:49:59.300  3589  4576 D AAudioStream: setState(s#3) from 4 to 11
+12-22 00:49:59.300  3589  4576 D AudioTrack: stop(17): called with 181896 frames delivered
+12-22 00:49:59.301  3589  4576 D AAudioStream: setState(s#3) from 11 to 12
+12-22 00:49:59.301  3589  4576 D AAudioStream: ~AudioStream(s#3) mPlayerBase strongCount = 2
+12-22 00:49:59.301  3589  4576 D AAudio  : AAudioStream_close(s#3) returned 0 ---------
+12-22 00:49:59.301  3589  4576 I AAudio  : AAudioStreamBuilder_openStream() called ----------------------------------------
+12-22 00:49:59.301  3589  4576 I AudioStreamBuilder: rate   =  44100, channels  = 2, channelMask = 0x80000003, format   = 1, sharing = SH, dir = OUTPUT
+12-22 00:49:59.301  3589  4576 I AudioStreamBuilder: device =      2, sessionId = 113, perfMode = 10, callback: ON with frames = 0
+12-22 00:49:59.301  3589  4576 I AudioStreamBuilder: usage  =      1, contentType = 2, inputPreset = 0, allowedCapturePolicy = 0
+12-22 00:49:59.301  3589  4576 I AudioStreamBuilder: privacy sensitive = false, opPackageName = (null), attributionTag = (null)
+12-22 00:49:59.302  3589  4576 D AudioStreamBuilder: build() MMAP not used because AAUDIO_PERFORMANCE_MODE_LOW_LATENCY not requested.
+12-22 00:49:59.302  3589  4576 D AudioStreamBuilder: build() MMAP not used because sessionId specified.
+12-22 00:49:59.302  3589  4576 D ival.siren.next: PlayerBase::PlayerBase()
+12-22 00:49:59.303  3589  4576 D AudioStreamTrack: open(), request notificationFrames = 0, frameCount = 11025
+12-22 00:49:59.305  3589  4576 D AAudioStream: setState(s#4) from 0 to 2
+12-22 00:49:59.305  3589  4576 I AAudio  : AAudioStreamBuilder_openStream() returns 0 = AAUDIO_OK for s#4 ----------------
+12-22 00:49:59.305  3589  4576 D AAudio  : AAudioStream_requestStart(s#4) called --------------
+12-22 00:49:59.306  3589  4576 D AAudioStream: setState(s#4) from 2 to 3
+12-22 00:49:59.306  3589  4576 D AAudio  : AAudioStream_requestStart(s#4) returned 0 ---------
+12-22 00:49:59.320  3589  4393 D AudioStreamLegacy: onAudioDeviceUpdate(deviceId = 2)
+12-22 00:49:59.402  3589  3612 D EGL_emulation: app_time_stats: avg=527.46ms min=87.98ms max=966.95ms count=2
+12-22 00:49:59.431  3589  4823 D AAudioStream: setState(s#4) from 3 to 4
+12-22 00:50:00.864  3589  3612 D EGL_emulation: app_time_stats: avg=487.29ms min=445.05ms max=516.51ms count=3
+12-22 00:50:01.881  3589  3612 D EGL_emulation: app_time_stats: avg=508.28ms min=499.86ms max=516.70ms count=2
+12-22 00:50:03.398  3589  3612 D EGL_emulation: app_time_stats: avg=505.60ms min=499.88ms max=517.01ms count=3
+12-22 00:50:04.414  3589  3612 D EGL_emulation: app_time_stats: avg=508.00ms min=499.84ms max=516.16ms count=2
+12-22 00:50:05.434  3589  3612 D EGL_emulation: app_time_stats: avg=509.70ms min=500.36ms max=519.04ms count=2
+12-22 00:50:05.615  3589  4576 D AAudio  : AAudioStream_close(s#4) called ---------------
+12-22 00:50:05.615  3589  4576 D AAudioStream: setState(s#4) from 4 to 11
+12-22 00:50:05.615  3589  4576 D AudioTrack: stop(18): called with 280917 frames delivered
+12-22 00:50:05.616  3589  4576 D AAudioStream: setState(s#4) from 11 to 12
+12-22 00:50:05.617  3589  4576 D AAudioStream: ~AudioStream(s#4) mPlayerBase strongCount = 2
+12-22 00:50:05.617  3589  4576 D AAudio  : AAudioStream_close(s#4) returned 0 ---------
+12-22 00:50:09.611  3589  4576 I AAudio  : AAudioStreamBuilder_openStream() called ----------------------------------------
+12-22 00:50:09.611  3589  4576 I AudioStreamBuilder: rate   =  44100, channels  = 2, channelMask = 0x80000003, format   = 1, sharing = SH, dir = OUTPUT
+12-22 00:50:09.611  3589  4576 I AudioStreamBuilder: device =      2, sessionId = 113, perfMode = 10, callback: ON with frames = 0
+12-22 00:50:09.611  3589  4576 I AudioStreamBuilder: usage  =      1, contentType = 2, inputPreset = 0, allowedCapturePolicy = 0
+12-22 00:50:09.611  3589  4576 I AudioStreamBuilder: privacy sensitive = false, opPackageName = (null), attributionTag = (null)
+12-22 00:50:09.612  3589  4576 D AudioStreamBuilder: build() MMAP not used because AAUDIO_PERFORMANCE_MODE_LOW_LATENCY not requested.
+12-22 00:50:09.612  3589  4576 D AudioStreamBuilder: build() MMAP not used because sessionId specified.
+12-22 00:50:09.612  3589  4576 D ival.siren.next: PlayerBase::PlayerBase()
+12-22 00:50:09.612  3589  4576 D AudioStreamTrack: open(), request notificationFrames = 0, frameCount = 11025
+12-22 00:50:09.614  3589  4576 D AAudioStream: setState(s#5) from 0 to 2
+12-22 00:50:09.615  3589  4576 I AAudio  : AAudioStreamBuilder_openStream() returns 0 = AAUDIO_OK for s#5 ----------------
+12-22 00:50:09.616  3589  4576 D AAudio  : AAudioStream_requestStart(s#5) called --------------
+12-22 00:50:09.616  3589  4576 D AAudioStream: setState(s#5) from 2 to 3
+12-22 00:50:09.616  3589  4576 D AAudio  : AAudioStream_requestStart(s#5) returned 0 ---------
+12-22 00:50:09.617  3589  3599 D AudioStreamLegacy: onAudioDeviceUpdate(deviceId = 2)
+12-22 00:50:09.631  3589  3612 D EGL_emulation: app_time_stats: avg=2098.32ms min=196.74ms max=3999.91ms count=2
+12-22 00:50:09.741  3589  4855 D AAudioStream: setState(s#5) from 3 to 4
+12-22 00:50:10.648  3589  3612 D EGL_emulation: app_time_stats: avg=508.59ms min=500.23ms max=516.96ms count=2
+12-22 00:50:12.164  3589  3612 D EGL_emulation: app_time_stats: avg=758.04ms min=499.44ms max=1016.63ms count=2
+12-22 00:50:12.633  3589  4576 D AAudio  : AAudioStream_close(s#5) called ---------------
+12-22 00:50:12.633  3589  4576 D AAudioStream: setState(s#5) from 4 to 11
+12-22 00:50:12.633  3589  4576 D AudioTrack: stop(19): called with 137800 frames delivered
+12-22 00:50:12.634  3589  4576 D AAudioStream: setState(s#5) from 11 to 12
+12-22 00:50:12.634  3589  4576 D AAudioStream: ~AudioStream(s#5) mPlayerBase strongCount = 2
+12-22 00:50:12.634  3589  4576 D AAudio  : AAudioStream_close(s#5) returned 0 ---------
+12-22 00:50:15.654  3589  4576 I AAudio  : AAudioStreamBuilder_openStream() called ----------------------------------------
+12-22 00:50:15.655  3589  4576 I AudioStreamBuilder: rate   =  44100, channels  = 2, channelMask = 0x80000003, format   = 1, sharing = SH, dir = OUTPUT
+12-22 00:50:15.655  3589  4576 I AudioStreamBuilder: device =      2, sessionId = 113, perfMode = 10, callback: ON with frames = 0
+12-22 00:50:15.655  3589  4576 I AudioStreamBuilder: usage  =      1, contentType = 2, inputPreset = 0, allowedCapturePolicy = 0
+12-22 00:50:15.655  3589  4576 I AudioStreamBuilder: privacy sensitive = false, opPackageName = (null), attributionTag = (null)
+12-22 00:50:15.655  3589  4576 D AudioStreamBuilder: build() MMAP not used because AAUDIO_PERFORMANCE_MODE_LOW_LATENCY not requested.
+12-22 00:50:15.655  3589  4576 D AudioStreamBuilder: build() MMAP not used because sessionId specified.
+12-22 00:50:15.655  3589  4576 D ival.siren.next: PlayerBase::PlayerBase()
+12-22 00:50:15.655  3589  4576 D AudioStreamTrack: open(), request notificationFrames = 0, frameCount = 11025
+12-22 00:50:15.658  3589  4576 D AAudioStream: setState(s#6) from 0 to 2
+12-22 00:50:15.658  3589  4576 I AAudio  : AAudioStreamBuilder_openStream() returns 0 = AAUDIO_OK for s#6 ----------------
+12-22 00:50:15.659  3589  4576 D AAudio  : AAudioStream_requestStart(s#6) called --------------
+12-22 00:50:15.659  3589  4576 D AAudioStream: setState(s#6) from 2 to 3
+12-22 00:50:15.661  3589  4576 D AAudio  : AAudioStream_requestStart(s#6) returned 0 ---------
+12-22 00:50:15.662  3589  4834 D AudioStreamLegacy: onAudioDeviceUpdate(deviceId = 2)
+12-22 00:50:15.681  3589  3612 D EGL_emulation: app_time_stats: avg=1758.30ms min=483.14ms max=3033.47ms count=2
+12-22 00:50:15.786  3589  4867 D AAudioStream: setState(s#6) from 3 to 4
+12-22 00:50:17.197  3589  3612 D EGL_emulation: app_time_stats: avg=505.47ms min=499.68ms max=516.75ms count=3
+12-22 00:50:18.215  3589  3612 D EGL_emulation: app_time_stats: avg=508.62ms min=500.85ms max=516.39ms count=2
+12-22 00:50:19.157  3589  4576 D AAudio  : AAudioStream_close(s#6) called ---------------
+12-22 00:50:19.158  3589  4576 D AAudioStream: setState(s#6) from 4 to 11
+12-22 00:50:19.159  3589  4576 D AudioTrack: stop(20): called with 159848 frames delivered
+12-22 00:50:19.183  3589  4576 D AAudioStream: setState(s#6) from 11 to 12
+12-22 00:50:19.183  3589  4576 D AAudioStream: ~AudioStream(s#6) mPlayerBase strongCount = 2
+12-22 00:50:19.183  3589  4576 D AAudio  : AAudioStream_close(s#6) returned 0 ---------
+12-22 00:50:19.228  3589  3612 D EGL_emulation: app_time_stats: avg=202.62ms min=111.66ms max=472.55ms count=5
