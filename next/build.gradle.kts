@@ -69,6 +69,8 @@ android {
     sourceSets.getByName("main").kotlin.srcDir("vendor/lyrics-ui/src")
     // (what only the test app has: its sleep mode's alarm receiver; the release manifest is src/main's alone)
     sourceSets.getByName("debug").manifest.srcFile("src/testapp/AndroidManifest.xml")
+    // (and its gray launcher icon, user 12-23)
+    sourceSets.getByName("debug").res.srcDir("src/testapp/res")
 
     signingConfigs {
         if (keystoreProps.getProperty("storeFile") != null) {
@@ -110,6 +112,7 @@ android {
         }
     }
     sourceSets.getByName("fast").manifest.srcFile("src/testapp/AndroidManifest.xml")
+    sourceSets.getByName("fast").res.srcDir("src/testapp/res")
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

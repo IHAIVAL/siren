@@ -56,6 +56,8 @@ android {
             matchingFallbacks += listOf("release")
         }
     }
+    // (the test app's gray launcher icon, the phone's own files; the release build keeps src/main's)
+    for (t in listOf("debug", "fast")) sourceSets.getByName(t).res.srcDir("../next/src/testapp/res")
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
