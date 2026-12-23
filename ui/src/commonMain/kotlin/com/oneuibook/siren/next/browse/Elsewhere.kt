@@ -28,6 +28,8 @@ interface Elsewhere {
     fun find(it: BrowseItem, on: Source): String?
     /** A song of [on] is taken for [it] already. */
     fun isFound(it: BrowseItem, on: Source): Boolean
+    /** The player's id of [it] on [on] when it is taken for it already; nobody is asked. */
+    fun known(it: BrowseItem, on: Source): String? = if (isFound(it, on)) find(it, on) else null
     /** That song is not [it]: not taken for it again. */
     fun reject(it: BrowseItem, on: Source)
 }

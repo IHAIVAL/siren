@@ -117,6 +117,12 @@ object YtmKeep {
         runCatching { file.parentFile?.mkdirs(); file.writeText(YtmFeedParse.written(f)) }
     }
 
+    /** [key]'s feed is no longer so: asked for again when it is wanted next. */
+    fun forget(key: String) {
+        mem.remove(key)
+        file(key)?.delete()
+    }
+
     /** Signed out of YouTube Music: the account's feeds go. */
     fun clear() {
         mem.clear()

@@ -41,6 +41,9 @@ object YtmPages {
         val subscribed: Boolean? = null,
         /** An artist's subscribers and listeners of a month, in YouTube Music's words. */
         val heard: String = "",
+        /** The playlist an album's songs are, and whether the account has the album in its library (null: signed out). */
+        val listId: String = "",
+        val saved: Boolean? = null,
     )
 
     /** The pages read this run, newest last (a page opened again shows at once and is read again behind it). */
@@ -87,6 +90,16 @@ object YtmPages {
         com.oneuibook.siren.next.ytm.YtmFactsKeep.app?.forget(page.channelId)
     }
 
+    /**
+     * Keeps [page]'s album in the signed-in account's library ([on]) or lets it go (blocking: a worker thread); whether it
+     * is there after, as YouTube Music's page of it says. Throws [YtmError].
+     */
+    fun saveAlbum(item: BrowseItem, page: Page, on: Boolean, catalog: YtmCatalog = this.catalog()): Boolean {
+        com.oneuibook.siren.next.ytm.YtmLibrary(catalog).saveAlbum(page.listId, on)
+        UnifiedPicks.albumsChanged()
+        return runCatching { load(item, catalog).saved }.getOrNull() ?: on
+    }
+
     /** A playlist is browsed as "VL" + its id (cards give "VLPL…", songs' links "PL…" / "OLAK5uy_…"). */
     fun playlistId(id: String): String = if (id.startsWith("VL") || id.startsWith("MPRE")) id else "VL$id"
 
@@ -110,7 +123,7 @@ object YtmPages {
                     albumUri = s.albumUri.ifEmpty { head.id }) else s
             }
         }
-        return Page(head, songs, about = d.about)
+        return Page(head, songs, about = d.about, listId = if (album) d.listId else "", saved = if (album) d.saved else null)
     }
 
     /**

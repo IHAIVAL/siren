@@ -256,6 +256,7 @@ class YtmCatalog(
     internal fun playlist(browseId: String): YtmLibrary.Read = asking { playlist(browseId.wire()) }.let { YtmLibrary.Read(it.rows.apps(), it.whole) }
     internal fun profile(): YtmAuth.Account? = core.profile()?.let { YtmAuth.Account(it.name, it.photo) }
     internal fun addToPlaylist(playlist: String, videoId: String) = asking { addToPlaylist(playlist.wire(), videoId.wire()) }
+    internal fun saveAlbum(listId: String, on: Boolean) = asking { saveAlbum(listId.wire(), on) }
     internal fun createPlaylist(title: String, videoIds: List<String>): String = asking { createPlaylist(title.wire(), videoIds.wire()) }
 
     private fun <T> asking(what: YtmClient.() -> T): T = try {

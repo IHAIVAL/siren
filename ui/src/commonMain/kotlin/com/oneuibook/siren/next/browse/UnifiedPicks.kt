@@ -73,6 +73,12 @@ class SpotifyHome(val made: List<BrowseItem>, val lists: List<BrowseItem>) {
 class UnifiedPicks(private val m: BrowseModel) {
     companion object {
         private const val DAY_MS = 24L * 60 * 60_000
+        private const val ALBUMS = "albums"
+        private fun dailyKey(name: String) = "$name|" + YtmHome.account()
+
+        /** The account saved an album, or let one go: today's list is asked for again. */
+        fun albumsChanged() = YtmKeep.forget(dailyKey(ALBUMS))
+
         /** About two hours of songs. */
         const val MIX_SONGS = 30
         /** Fewer songs than this make no mix. */
@@ -207,12 +213,12 @@ class UnifiedPicks(private val m: BrowseModel) {
     }
 
     /** The account's saved albums, asked for once a day. */
-    private fun savedAlbums(ask: Boolean): List<YtmItem> = daily("albums", ask) { Ytm.library.albums() }
+    private fun savedAlbums(ask: Boolean): List<YtmItem> = daily(ALBUMS, ask) { Ytm.library.albums() }
 
     /** [load]'s items kept a day for this account; while [ask] is false, or it fails, those of before. */
     private fun daily(name: String, ask: Boolean, load: () -> List<YtmItem>): List<YtmItem> {
         if (!YtmAuth.signedIn) return emptyList()
-        val key = "$name|" + YtmHome.account()
+        val key = dailyKey(name)
         val was = YtmKeep.saved(key)
         if (!ask || was != null && System.currentTimeMillis() - YtmKeep.at(key) < DAY_MS) return was?.shelves?.firstOrNull()?.items.orEmpty()
         val got = runCatching(load).getOrNull() ?: return was?.shelves?.firstOrNull()?.items.orEmpty()

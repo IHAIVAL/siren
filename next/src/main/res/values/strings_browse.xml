@@ -325,5 +325,11 @@
     <string name="panel_expand_note">When the player stands beside the pages (split view), opening one of them widens the player to the whole screen. On a tablet it goes one step at a time, 1/3, then 2/3, then the whole screen, and closing it takes the step back.</string>
     <string name="album_like">Like on Spotify</string>
     <string name="album_unlike">Remove Spotify like</string>
+    <string name="ytm_pl_add">Add to YouTube Music playlist</string>
+    <string name="open_in_ytm">Open in YouTube Music</string>
+    <string name="ytm_album_save">Save to YouTube Music library</string>
+    <string name="ytm_album_unsave">Remove from YouTube Music library</string>
+    <string name="ytm_album_saved">Saved to YouTube Music library</string>
+    <string name="ytm_album_unsaved">Removed from YouTube Music library</string>
     <string name="lyrics_size_side_preview">Lyrics preview on a phone on its side</string>
 </resources>
