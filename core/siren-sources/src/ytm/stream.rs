@@ -706,7 +706,7 @@ impl Streams {
             // ("video <id>: none (…)": which song is in the line already)
             (None, Some(why)) => {
                 let why = why.strip_prefix(&format!("video {video}: ")).unwrap_or(why);
-                format!("nothing ({})", take(why, 120))
+                format!("nothing ({})", take(why, 200))
             }
         };
         asked.steps.push(format!("InnerTubeX {word} {} ms", ms(t)));

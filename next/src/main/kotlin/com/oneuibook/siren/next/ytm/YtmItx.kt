@@ -117,7 +117,7 @@ object YtmItx {
                 }
             }
         } catch (e: StreamResolveException) {
-            lastLine = "video $videoId: none (${e.reason})" + if (signedIn) ", signed in" else ", signed out"
+            lastLine = "video $videoId: none (${why(e)})" + if (signedIn) ", signed in" else ", signed out"
             return null
         } catch (e: Exception) {
             lastLine = "video $videoId: stopped (${e.javaClass.simpleName})"
@@ -130,6 +130,14 @@ object YtmItx {
         }
         lastLine = "video $videoId: " + a.describe()
         return a
+    }
+
+    /** Why InnerTubeX gave nothing, with what the last clients it asked came to ("WEB_REMIX__nopo playability:UNPLAYABLE"): words
+     *  of its own, no address, token or account in them. */
+    fun why(e: StreamResolveException): String {
+        val asked = e.diagnostics?.attempts.orEmpty().filterNot { it.outcome.startsWith("selection:") }
+            .map { (it.profileId ?: it.clientName) + " " + it.outcome.substringBefore(',') }.distinct().takeLast(3)
+        return e.reason.name + if (asked.isEmpty()) "" else ": " + asked.joinToString(", ")
     }
 
     /** An InnerTubeX stream as the player's [YtmAudio]; null when it is not plain ranges on YouTube's media hosts. */

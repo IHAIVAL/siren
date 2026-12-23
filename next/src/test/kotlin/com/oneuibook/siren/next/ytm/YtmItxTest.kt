@@ -3,6 +3,9 @@ package com.oneuibook.siren.next.ytm
 import com.metrolist.innertubex.cipher.PlayerConfigRepository
 import com.metrolist.innertubex.cipher.RemotePlayerConfigStore
 import com.metrolist.innertubex.extraction.ExtractedStream
+import com.metrolist.innertubex.extraction.StreamAttemptDiagnostic
+import com.metrolist.innertubex.extraction.StreamDiagnostics
+import com.metrolist.innertubex.extraction.StreamResolveException
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.android.Android
 import kotlinx.coroutines.runBlocking
@@ -45,6 +48,17 @@ class YtmItxTest {
         assertNull("plain http", YtmItx.audioOf(stream(url = "http://rr2---sn-test.googlevideo.com/v?x"), true, 0))
         assertNull("no length: ranges cannot be planned", YtmItx.audioOf(stream(bytes = null), true, 0))
         assertNull(YtmItx.profileOf("ANDROID_VR 1.65.10"))
+    }
+
+    @Test fun whyNothingCameNamesTheLastClientsAsked() {
+        fun attempt(client: String, profile: String?, outcome: String) = StreamAttemptDiagnostic(client, profile, "Mozilla/5.0 test", outcome)
+        fun failed(vararg attempts: StreamAttemptDiagnostic) = StreamResolveException(StreamResolveException.Reason.NO_PLAYABLE_STREAM,
+            "Unable to resolve stream data.", diagnostics = StreamDiagnostics(attempts.toList(), usedAuthenticatedWatchPage = true))
+        assertEquals("NO_PLAYABLE_STREAM: WEB_REMIX__nopo playability:UNPLAYABLE, WEB_REMIX cipher:IllegalStateException", YtmItx.why(failed(
+            attempt("TVHTML5", null, "selection:login_required"),
+            attempt("WEB_REMIX", "WEB_REMIX__nopo", "playability:UNPLAYABLE"),
+            attempt("WEB_REMIX", null, "cipher:IllegalStateException"))))
+        assertEquals("NO_PLAYABLE_STREAM", YtmItx.why(failed()))
     }
 
     /** 12-23: the table named before was on a host path InnerTubeX refuses, so it was never read. A kept, fresh table from
