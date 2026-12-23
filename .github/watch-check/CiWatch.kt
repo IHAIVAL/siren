@@ -53,7 +53,7 @@ internal object CiWatch {
             w.stage.collect { s ->
                 say("$s at ${SystemClock.elapsedRealtime() - began} ms")
                 val end = when (s) {
-                    is Stage.Code -> if (asked++ == 0 && code.isNotEmpty()) { w.code(code); false } else true
+                    is Stage.Code -> if (asked++ == 0 && code.isNotEmpty()) { main.launch { delay(500); w.code(code) }; false } else true
                     is Stage.Looking -> s.note != null
                     is Stage.Sent, is Stage.Failed -> true
                     else -> false

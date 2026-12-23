@@ -11,9 +11,13 @@ has() { case "$2" in *"$1"*) note "PASS $3: $2";; *) bad=1; note "FAIL $3: $2 (n
 # <adb …> <pairing: 1 also opens the pairing screen's server>; sets TLS and PAIR, the two ports on the device
 wireless() {
   local a="$1" b i before
-  b=$($a shell dumpsys wifi | grep -o 'BSSID: [0-9a-f:]\{17\}' | grep -v 00:00:00:00:00:00 | grep -v 'BSSID: 02:00:00:00:00:00' | head -1 | cut -c8- | tr -d '\r')
+  # (an emulated watch joins no Wi-Fi by itself)
+  for i in $(seq 1 8); do
+    b=$($a shell cmd wifi status | grep -o 'BSSID: [0-9a-f:]\{17\}' | head -1 | cut -c8-); [ -n "$b" ] && break
+    $a shell cmd wifi start-scan > /dev/null; $a shell cmd wifi connect-network AndroidWifi open > /dev/null; sleep 5
+  done
   $a shell service call adb 4 i32 1 s16 "$b" > /dev/null
-  for i in $(seq 1 15); do
+  for i in $(seq 1 8); do
     $a shell settings put global adb_wifi_enabled 1; sleep 2
     TLS=$($a shell getprop service.adb.tls.port | tr -d '\r')
     [ "$($a shell settings get global adb_wifi_enabled | tr -d '\r')" = 1 ] && [ -n "$TLS" ] && [ "$TLS" != 0 ] && break
@@ -46,7 +50,7 @@ app() { # <seconds> <what> <extras …>: sets SAID to the check's last line
 there() { $W shell cmd package list packages --show-versioncode $PKG | tr -d '\r' | sed -n "s/^package:$PKG versionCode://p"; }
 
 for a in "$P" "$W"; do $a wait-for-device; $a root > /dev/null; sleep 3; $a wait-for-device; $a logcat -G 8M; $a shell svc power stayon true; $a shell settings put global hide_error_dialogs 1; done
-note "INFO watch: Android $($W shell getprop ro.build.version.release | tr -d '\r') (API $($W shell getprop ro.build.version.sdk | tr -d '\r')), $($W shell getprop ro.product.model | tr -d '\r'), watch $($W shell cmd package has-feature android.hardware.type.watch | tr -d '\r')"
+note "INFO watch: Android $($W shell getprop ro.build.version.release | tr -d '\r') (API $($W shell getprop ro.build.version.sdk | tr -d '\r')), $($W shell getprop ro.product.model | tr -d '\r'), watch $($W shell cmd package has-feature android.hardware.type.watch | tr -d '\r'), asks for the key $($W shell getprop ro.adb.secure | tr -d '\r')"
 $P install -r "$APK" | tail -1
 MINE=$($P shell cmd package list packages --show-versioncode $PKG | tr -d '\r' | sed 's/.*versionCode://')
 $P shell pm grant $PKG android.permission.POST_NOTIFICATIONS 2> /dev/null
@@ -68,6 +72,15 @@ note "== again, without digits"
 wireless "$W" 0; reach "$W"
 app 120 watch --es connect 41000
 has "Sent(quiet=false) leftOn=false knows=true" "$SAID" "the watch knows this phone"
+if [ "$($W shell getprop ro.adb.secure | tr -d '\r')" = 1 ]; then
+  note "== the watch forgot the phone"
+  $W shell service call adb 3 > /dev/null; sleep 2; wireless "$W" 0; reach "$W"
+  app 120 watch --es connect 41000
+  has "FORGOTTEN" "$SAID" "it asks for digits again"
+  wireless "$W" 1; reach "$W"
+  app 180 watch --es pair 37000 --es connect 41000 --es code $CODE
+  has "Sent(quiet=false) leftOn=false knows=true" "$SAID" "with new digits"
+fi
 note "== a Siren of another key"
 $W uninstall $PKG > /dev/null
 unzip -o -q "$APK" assets/watch/siren-watch.apk -d /tmp/x

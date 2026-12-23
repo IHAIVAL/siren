@@ -8,7 +8,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: watch-check-${{ github.ref }}
+  group: watch-check-${{ github.run_id }}
   cancel-in-progress: true
 jobs:
   device:
@@ -35,7 +35,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: /tmp/phone.apk
-          key: watch-check-ce66cb92205cd9a0ea1f6c5359cbb4805c7570b255e8e712db5d5610d756b8c9 # (for now: the app of 2e1edd7, while the script is tried)
+          key: watch-check-${{ hashFiles('next/**', 'ui/**', 'wear/**', 'core/**', '*.gradle.kts', '.github/watch-check/*.kt', '.github/watch-check/hooks.sh') }}
       - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" "ndk;28.2.13676358" "emulator" "$WATCH_IMAGE" "$PHONE_IMAGE" > /dev/null
       - name: The app
         if: steps.apk.outputs.cache-hit != 'true'
@@ -66,14 +66,14 @@ jobs:
           echo no | avdmanager create avd -n watch -k "$WATCH_IMAGE" -d wearos_large_round > /dev/null
           ls "$ANDROID_AVD_HOME"
           start() { nohup emulator -avd "$1" -port "$2" -memory "$3" -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot > "/tmp/$1.log" 2>&1 & }
-          start watch 5556 2048
+          start phone 5554 3072; start watch 5556 2048
           up() { [ "$(adb -s "emulator-$1" shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ]; }
-          for _ in $(seq 1 150); do up 5556 && break; [ "$(pgrep -c qemu-system)" -ge 1 ] || [ $SECONDS -lt 60 ] || break; sleep 4; done
-          adb devices; tail -n 15 /tmp/watch.log
-          up 5556
+          for _ in $(seq 1 150); do up 5554 && up 5556 && break; [ "$(pgrep -c qemu-system)" -ge 2 ] || [ $SECONDS -lt 60 ] || break; sleep 4; done
+          adb devices; tail -n 15 /tmp/phone.log /tmp/watch.log
+          up 5554 && up 5556
       - name: From the phone to the watch
         timeout-minutes: 25
-        run: bash .github/watch-check/probe.sh
+        run: bash .github/watch-check/device.sh /tmp/phone.apk /tmp/out
       - uses: actions/upload-artifact@v4
         if: always()
         with:
