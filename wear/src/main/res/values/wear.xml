@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What this app tells the phone the watch is paired with (watch/WatchWire.WATCH_BUILD): that it is there, and its build -->
+<resources>
+    <string-array name="android_wear_capabilities" translatable="false">
+        <item>@string/wear_build</item>
+    </string-array>
+</resources>

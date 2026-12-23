@@ -16,6 +16,8 @@ class WatchWireTest {
     @Test fun everyMessageComesOutAsItWent() {
         val a = WatchAsk(WatchAsk.SEEK, 61_500, 450, "spotify:a", 99)
         assertEquals(a, WatchAsk.of(a.bytes()))
+        assertEquals(190L, WatchAsk.of(WatchAsk(WatchAsk.OPEN, build = 190).bytes())!!.build)
+        assertEquals("a watch app of before 3.14.0 does not say its build", 0L, WatchAsk.of("""{"what":"open","px":480}""".toByteArray())!!.build)
         assertEquals(now, WatchNow.of(now.bytes()))
         val p = WatchPicture.of(WatchPicture("ytm:가", byteArrayOf(1, 2, 3)).bytes())!!
         assertEquals("ytm:가", p.key); assertEquals(listOf<Byte>(1, 2, 3), p.jpeg.toList())

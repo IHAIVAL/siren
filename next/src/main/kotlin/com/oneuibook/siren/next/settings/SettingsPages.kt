@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
@@ -90,17 +91,20 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
         "navbar" -> R.string.nav_bar; "content", "look_home" -> R.string.set_content; "playback" -> R.string.set_playback
         "look_player" -> R.string.set_player_screen; "look_cover" -> R.string.set_look_cover
         "sound" -> R.string.sound_title; "sound_dsp" -> R.string.bpa_dsp_section; "signal_path" -> R.string.sig_check
-        "output_test" -> R.string.output_test; "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "news" -> R.string.news_title; "decor" -> R.string.tour_decor_title; "feedback" -> R.string.feedback_title; "pregen_gaps" -> R.string.pregen_gaps; "pregen_made" -> R.string.pregen_made; "art_change" -> R.string.art_change; "link" -> R.string.link_title; "widget" -> R.string.set_widget; "net" -> R.string.net_title; "search_speed" -> R.string.speed_title; else -> if (page.startsWith(EDIT)) R.string.net_edit_title else R.string.tab_settings
+        "output_test" -> R.string.output_test; "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "news" -> R.string.news_title; "decor" -> R.string.tour_decor_title; "feedback" -> R.string.feedback_title; "pregen_gaps" -> R.string.pregen_gaps; "pregen_made" -> R.string.pregen_made; "art_change" -> R.string.art_change; "link" -> R.string.link_title; "watch" -> R.string.watch_title; "widget" -> R.string.set_widget; "net" -> R.string.net_title; "search_speed" -> R.string.speed_title; "licenses" -> R.string.licenses; else -> if (page.startsWith(EDIT)) R.string.net_edit_title else R.string.tab_settings
     })
     // (3.7.0 S4: 플레이어 화면's preview, held still over the list or at its left; none while the player itself is beside)
     val preview = page == "look_player" && ctx.applicationContext is com.oneuibook.siren.next.SirenApp && LocalPreviewHost.current?.beside != true
     val conf = androidx.compose.ui.platform.LocalConfiguration.current
     val pageW = com.oneuibook.siren.next.browse.LocalPageW.current.takeIf { it > 0f } ?: conf.screenWidthDp.toFloat()
     val pageH = com.oneuibook.siren.next.browse.LocalWin.current?.h ?: conf.screenHeightDp.toFloat()
-    PageFrame(title, padding, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null,
+    val license = remember(page) { if (page.startsWith(Licenses.PAGE)) page.removePrefix(Licenses.PAGE) else null }
+    val text = remember(license) { license?.let { Licenses.pieces(ctx, it) } }
+    PageFrame(license?.let { Licenses.title(ctx, it) } ?: title, padding, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null,
         pinTop = PlayerPreviewSize.band(pageW, pageH).dp, pinStart = PlayerPreviewSize.column(pageW).dp,
         pin = if (preview) ({ PlayerPreview(Modifier.fillMaxSize()) }) else null) {
-        item(key = page) {
+        if (text != null) licenseText(text)
+        else item(key = page) {
             Column(Modifier.fillMaxWidth()) {
                 when (page) {
                     "accounts" -> AccountsPage(m, a)
@@ -122,6 +126,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
                     "lyrics" -> LyricsSettings(m, a)
                     "scrobble" -> ScrobbleSettings(m)
                     "about" -> About(m)
+                    "licenses" -> LicensesPage(m)
                     "selftest" -> SelfTestSettings(m)
                     "search_speed" -> SearchSpeedPage()
                     "guide" -> SetupGuidePage(m, a)
@@ -133,6 +138,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
                     "pregen_made" -> PregenMadePage()
                     "art_change" -> ArtChangePage(m)
                     "link" -> LinkSettings()
+                    "watch" -> WatchSettings()
                     "widget" -> WidgetSettings()
                     // (music servers: docs/NETWORK_SOURCES_PLAN.md 10)
                     "net" -> NetSettings(m)
@@ -158,6 +164,8 @@ private fun Main(m: BrowseModel) {
         // (Siren 링크: the user's other Sirens on the same Wi-Fi)
         val link = (LocalContext.current.applicationContext as com.oneuibook.siren.next.SirenApp).link
         GroupRow(stringResource(R.string.link_title), BIcon.DEVICE, linkValue(link), { go("link") })
+        // (user 12-23 "하이라이트 빼고 다 필요하긴 하네": Siren put on the watch from the phone)
+        GroupRow(stringResource(R.string.watch_title), BIcon.WATCH, onClick = { go("watch") })
     }
     // (3.7.0 settings regroup S2, user's card 12-20 20:06 KST "첫 화면에 묶음으로": what the app looks like, how it plays and
     // sounds, the app itself; docs/SETTINGS_REGROUP_PLAN.md 3. Was one 애플리케이션 group)
@@ -395,10 +403,10 @@ internal fun WebSignInRow(ctx: android.content.Context, tick: Int, changed: () -
 private fun mask(id: String) = if (id.length <= 8) id else id.take(4) + "…" + id.takeLast(4)
 
 @Composable
-internal fun Field(state: TextFieldState, label: String, done: String, input: InputTransformation? = null, onDone: () -> Unit) {
+internal fun Field(state: TextFieldState, label: String, done: String, input: InputTransformation? = null, keyboard: KeyboardOptions = KeyboardOptions.Default, onDone: () -> Unit) {
     val look = LocalLook.current
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        SirenField(state, label, Modifier.weight(1f), input = input)
+        SirenField(state, label, Modifier.weight(1f), keyboard = keyboard, input = input)
         BasicText(done, Modifier.padding(start = 8.dp).pressable(Press.BUTTON, onDone).padding(10.dp),
             style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = look.accent))
     }
@@ -819,6 +827,7 @@ private fun About(m: BrowseModel) {
             })
         }
     }
+    Group(null) { GroupRow(stringResource(R.string.licenses), BIcon.LIST, onClick = { m.open(Route.Settings("licenses")) }) }
     Caption(stringResource(R.string.about_note))
 }
 

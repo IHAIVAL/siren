@@ -25,6 +25,7 @@ mod spotify;
 mod spotify_answers;
 mod spotify_browse;
 mod translate;
+mod watch;
 mod ytm;
 mod ytm_play;
 

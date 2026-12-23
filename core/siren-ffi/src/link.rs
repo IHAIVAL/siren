@@ -89,7 +89,7 @@ pub struct Address {
 }
 
 impl Address {
-    fn socket(self) -> Option<SocketAddr> {
+    pub(crate) fn socket(self) -> Option<SocketAddr> {
         let ip = <[u8; 4]>::try_from(&*self.ip)
             .map(IpAddr::from)
             .or_else(|_| <[u8; 16]>::try_from(&*self.ip).map(IpAddr::from))
