@@ -70,7 +70,7 @@
     <string name="watch_fail_key_note">Restart the phone and try again.</string>
     <string name="watch_fail_not_watch">That device is not a watch</string>
     <string name="watch_fail_not_watch_note">Nothing was installed. Turn off wireless debugging on other phones and tablets, then try again.</string>
-    <string name="watch_fail_other_key">The Siren on the watch came from somewhere else</string>
+    <string name="watch_fail_other_key">The watch has another Siren</string>
     <string name="watch_fail_other_key_note">It is signed with another key, so this one cannot go over it.</string>
     <string name="watch_fail_full">The watch has no room left</string>
     <string name="watch_fail_full_note">Remove something from the watch and try again.</string>

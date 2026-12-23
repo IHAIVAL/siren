@@ -55,7 +55,7 @@
     <string name="watch_installed_note">워치의 Siren이 대답했어요.</string>
     <string name="watch_off_done">워치의 무선 디버깅은 껐어요. 개발자 옵션과 ADB 디버깅은 켜진 채로 있으니, 원하면 워치에서 끄세요.</string>
     <string name="watch_left_on">워치의 무선 디버깅이 아직 켜져 있어요. 다 했으면 워치에서 설정 &gt; 개발자 옵션 &gt; 무선 디버깅을 꺼 주세요.</string>
-    <string name="watch_switch_off">끝나면 워치의 무선 디버깅 끄기</string>
+    <string name="watch_switch_off">끝나면 무선 디버깅 끄기</string>
     <string name="watch_again">다시 하기</string>
     <string name="watch_anew">워치의 Siren을 지우고 다시 설치</string>
     <string name="watch_anew_note">워치에서 Siren만 지워요.</string>
@@ -70,8 +70,8 @@
     <string name="watch_fail_key_note">폰을 다시 시작한 뒤 해 보세요.</string>
     <string name="watch_fail_not_watch">그 기기는 워치가 아니에요</string>
     <string name="watch_fail_not_watch_note">아무것도 설치하지 않았어요. 다른 폰이나 태블릿의 무선 디버깅을 끄고 다시 해 보세요.</string>
-    <string name="watch_fail_other_key">워치의 Siren이 다른 곳에서 만든 것이에요</string>
-    <string name="watch_fail_other_key_note">서명이 달라서 그 위에 설치할 수 없어요.</string>
+    <string name="watch_fail_other_key">워치에 서명이 다른 Siren이 있어요</string>
+    <string name="watch_fail_other_key_note">그 위에는 설치할 수 없어요.</string>
     <string name="watch_fail_full">워치에 남은 공간이 없어요</string>
     <string name="watch_fail_full_note">워치에서 안 쓰는 앱을 지우고 다시 해 보세요.</string>
     <string name="watch_fail_refused">워치가 설치를 거절했어요</string>

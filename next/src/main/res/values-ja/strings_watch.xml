@@ -70,7 +70,7 @@
     <string name="watch_fail_key_note">スマートフォンを再起動してから試してください。</string>
     <string name="watch_fail_not_watch">その機器はウォッチではありません</string>
     <string name="watch_fail_not_watch_note">何もインストールしていません。ほかのスマートフォンやタブレットのワイヤレスデバッグをオフにして、もう一度試してください。</string>
-    <string name="watch_fail_other_key">ウォッチのSirenは別の場所で作られたものです</string>
+    <string name="watch_fail_other_key">ウォッチに別のSirenがあります</string>
     <string name="watch_fail_other_key_note">署名が違うため、上書きできません。</string>
     <string name="watch_fail_full">ウォッチの空き容量が足りません</string>
     <string name="watch_fail_full_note">ウォッチの使わないアプリを削除して、もう一度試してください。</string>
