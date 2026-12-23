@@ -13,6 +13,7 @@
   - 고침: 코어가 만든 스레드는 한 번 Kotlin을 부르면 끝날 때까지 붙어 있음(`Native.detach(false)`). 바인딩 생성기(`core/siren-ffi/src/bin/uniffi-bindgen.rs`)가 모든 콜백 앞에 넣음. UniFFI가 만드는 코드의 모양이 바뀌면 빌드가 멈춤.
   - 테스트 `CoreTest.aThreadOfTheCoresStaysTheSameThreadWhileItLives`(고치기 전 실패, 뒤 통과).
   - 3.12.0까지는 겹쳐 부르는 곳이 없음(코드로 봄). PC판은 경고만 나지만 같은 고침을 받을 것.
+- `CLAUDE.md`(사용자 카드 12:54 KST "적기"): 승인된 러스트 크레이트, CMake, 러스트로 옮긴 파일의 자리를 적음. 예외와 보안 규칙의 뜻은 그대로. 아래 RC3·RC5·RC7 절의 "확인 대기"는 이것으로 끝남.
 - 새 확인 장치 `.github/workflows/update-check.yml` + `.github/update-check/`: 진짜 릴리스 APK를 에뮬레이터에 깔고, 옛 빌드(`OLD`)에서 저장한 것이 업데이트 뒤에도 같은지, 곡이 나오는지, 앱을 새로 켜서 YouTube Music을 처음 검색하는 것을 30번 봄.
   앱의 코드에는 아무것도 더하지 않음(확인용 파일은 CI에서만 끼워 넣음).
 
