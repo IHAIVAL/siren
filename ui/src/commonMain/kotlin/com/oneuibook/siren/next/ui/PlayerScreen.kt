@@ -615,6 +615,20 @@ fun PlayerScreen(
         // album's art everywhere else. The user's own square ones are the song's art already (TrackArtStore.artOf))
         val motionArts by app.motionArt.ready.collectAsState()
         val ownArt = shownId?.let { id -> motionArts[id]?.takeIf { shownClip != null && shownClip.onCover && shownClip.file == motionClips[id]?.file } }
+        // (docs/CIDER_MOTION_PLAN.md §7 step 3: the lyrics' blurred ground is made while nothing asks for it yet, for the
+        // songs whose art is ready and at both ends of the split's way; a movement finds it there, look/Poured)
+        val looks = com.oneuibook.siren.next.settings.Looks
+        androidx.compose.runtime.LaunchedEffect(ready, ownArt, win, settledShare, paneTwo, alone, looks.strip, looks.plateauFace, looks.volumeBar) {
+            val covers = (listOfNotNull(ownArt) + ready.values).map { it.cover }
+            for (e in if (splits) listOf(0f, 1f) else listOf(0f)) {
+                val at = Layout.compute(win, com.oneuibook.siren.next.state.Progress(open = 1f, expand = e, lyrics = 1f), settledShare, paneTwo = paneTwo,
+                    stripShow = looks.strip, face = looks.plateauFace, volume = looks.volumeBar, alone = alone)
+                if (at.pour < 0.5f) continue
+                val p = at.content; val c = at.pourAt
+                for (a in covers) com.oneuibook.siren.next.look.Poured.ahead(a, android.graphics.RectF(p.l, p.t, p.r, p.b), android.graphics.RectF(c.l, c.t, c.r, c.b))
+            }
+        }
+        val pourMoves = motion.expand.value > 0f && motion.expand.value < 1f || share != settledShare || twoK != null
         // (3.7.2, docs/CANVAS_ROUND_PLAN.md 4: the album side's ground and the clip's picture are made while the long
         // press counts (the cover rising), not on the turn's first frame; that frame took 30–50 ms the first time and the
         // turn, timed, jumped a quarter of the way. The picture that turns is still read at the long press itself)
@@ -943,7 +957,7 @@ fun PlayerScreen(
                 // (b84 T1: while the cover's layer fades its poured cover is under it too, so the lyrics page's blur
                 // neither drops out at the movement's start nor jumps in at its end)
                 val pourUnder = lay.coverAlpha < 0.999f && lay.pour > 0.004f
-                CrossArt(shown.art, ownArt, ownK) { a -> StageBack(a, dark = themeDark, pour = if (pourUnder) lay.pour else 0f, pourAt = if (pourUnder) lay.pourAt.offset(-o.l, -o.t) else null) }
+                CrossArt(shown.art, ownArt, ownK) { a -> StageBack(a, dark = themeDark, pour = if (pourUnder) lay.pour else 0f, pourAt = if (pourUnder) lay.pourAt.offset(-o.l, -o.t) else null, pourMoves = pourMoves) }
                 // (2.5.0 S1–S4, user "분할 블러 가사만인것도 이상하네. 반반": on two columns the clip's slow glow runs over its
                 // column's edge under the stage, half the clip's colours and half the lyrics' on the line, CanvasSeam.band)
                 if (twoColClip && glowLive && clipShow.face != null)
@@ -988,7 +1002,7 @@ fun PlayerScreen(
                 }) {
                     CrossArt(shown.art, ownArt, ownK) { a -> CoverStage(a, cv, if (o.t <= 0.5f) win.insets.top else 0f,
                         phone = lay.sheetTravel > 1f, mirror = lay.mirror * (1f - if (glowLive) faceK else 0f),
-                        pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), dark = themeDark, radius = lay.coverRadius,
+                        pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), pourMoves = pourMoves, dark = themeDark, radius = lay.coverRadius,
                         coverK = (1f - faceK) * lay.thumbK, left = if (turning && flying) FlipFrame.leftK(FlipFrame.shrink(fk)) else -1f) }
                     // (3.6.0 item 4: the landing frame's still stands as its clip will, StillFace)
                     if (pendingStill != null && shownClip != null)
@@ -1069,7 +1083,7 @@ fun PlayerScreen(
                                 Veil(oc, { 1f })
                             } else CoverStage(dv.leaving, cv, if (o.t <= 0.5f) win.insets.top else 0f,
                                 phone = lay.sheetTravel > 1f, mirror = lay.mirror,
-                                pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), dark = themeDark, radius = lay.coverRadius, coverK = lay.thumbK)
+                                pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), pourMoves = pourMoves, dark = themeDark, radius = lay.coverRadius, coverK = lay.thumbK)
                         }
                     }
                 }
@@ -1442,7 +1456,7 @@ fun PlayerScreen(
                 glow = com.oneuibook.siren.next.settings.Looks.plateauGlow,
                 accent = PlayerAccent.animated(app.browse.app, com.oneuibook.siren.next.settings.Looks.plateauFace, themeDark, s.palette.corners.firstOrNull() ?: 0)) {
                 CrossArt(shown.art, ownArt, ownK) { a -> StageGround(a, LBox(o.l - pl.l, o.t - pl.t, o.r - pl.l, o.b - pl.t), lay.cover.offset(-pl.l, -pl.t),
-                    phone = lay.sheetTravel > 1f, mirror = lay.mirror * (1f - cardK), dark = themeDark, pour = lay.pour, pourAt = lay.pourAt.offset(-pl.l, -pl.t)) }
+                    phone = lay.sheetTravel > 1f, mirror = lay.mirror * (1f - cardK), dark = themeDark, pour = lay.pour, pourAt = lay.pourAt.offset(-pl.l, -pl.t), pourMoves = pourMoves) }
                 // (a clip showing: the card's ground is its glow where the mirror was; the clip's foot behind the card
                 // does not show through, as the cover's does not, 4.1)
                 // (b68 N5: only as much as the card lies over the clip's column; a card in the other column, on two columns,

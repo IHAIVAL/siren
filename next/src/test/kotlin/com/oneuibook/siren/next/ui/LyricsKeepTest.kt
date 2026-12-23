@@ -1,58 +1,22 @@
 package com.oneuibook.siren.next.ui
 
-import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.os.Looper
-import android.view.View
-import android.view.ViewGroup
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.node.RootForTest
-import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import com.mocharealm.accompanist.lyrics.ui.LyricsHooks
-import com.oneuibook.siren.next.SirenApp
-import com.oneuibook.siren.next.art.CanvasStore
-import com.oneuibook.siren.next.art.TrackArtStore
-import com.oneuibook.siren.next.browse.Images
 import com.oneuibook.siren.next.layout.Insets
 import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.lyrics.Line
 import com.oneuibook.siren.next.lyrics.Lyrics
-import com.oneuibook.siren.next.lyrics.LyricsFor
-import com.oneuibook.siren.next.lyrics.LyricsStore
-import com.oneuibook.siren.next.settings.Looks
-import com.oneuibook.siren.next.state.ContextKind
-import com.oneuibook.siren.next.state.PlayContext
-import com.oneuibook.siren.next.state.Playback
-import com.oneuibook.siren.next.state.Track
-import com.oneuibook.siren.next.state.TrackId
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import org.robolectric.shadows.ShadowChoreographer
-import java.io.ByteArrayOutputStream
 import java.io.File
-import java.time.Duration
-import java.util.concurrent.Executors
 
 /**
  * docs/CIDER_MOTION_PLAN.md §7 step 1 (frame record of 3.13.0, 폴드 울트라): each time the lyrics page opened, or the queue
@@ -61,81 +25,13 @@ import java.util.concurrent.Executors
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class LyricsKeepTest {
-    private lateinit var app: SirenApp
-    private lateinit var act: ComponentActivity
-    private var ctl: org.robolectric.android.controller.ActivityController<ComponentActivity>? = null
-    /** The frames are drawn too, now and then (not where the cover changes: its shader needs a GPU). */
-    private var drawn = true
-    private lateinit var motion: PlayerMotion
-    private lateinit var bmp: Bitmap
-    private val window = mutableStateOf<WindowSpec?>(null)
+class LyricsKeepTest : PlayerRig() {
     private var count = LyricsHooks.rasterized.get()
     private val said = StringBuilder()
-    private val words = listOf("ドリブルして歩いていく", "夜の向こうへ駆けていく僕らは", "まだ知らない歌を歌っている", "晴れた日の午後に君を思い出す")
 
-    @Before fun pace() { Frames.pace(); Frames.fresh() }
+    @After fun unwatch() = watch(false)
 
-    @After fun quiet() { watch(false); ctl?.pause()?.stop()?.destroy(); ctl = null; Frames.run(100) }
-
-    private fun song(n: Int, ms: Long) = Lyrics(List(n) { i ->
-        Line(i * (ms / n), (i + 1) * (ms / n), words[i % words.size] + " " + i, trans = "드리블하며 걸어가 " + i)
-    }, synced = true)
-
-    private fun track(n: Int, ms: Long) = Track(TrackId("spotify:keep$n"), "곡 $n", "가수", "앨범", ms, artUrl = "https://example.invalid/k.png")
-
-    /** The player at rest with a song of [n] lines playing at [at] ms, its lyrics found. */
-    private fun open(n: Int, w: Float, h: Float, density: Float, at: Long = 99_000, ms: Long = 220_000) {
-        app = (RuntimeEnvironment.getApplication() as SirenApp).also { it.noSession = true }
-        val dir = File(app.cacheDir, "keep").apply { deleteRecursively(); mkdirs() }
-        val pic = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF406080.toInt()) }
-        val png = ByteArrayOutputStream().also { pic.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
-        Images.fetch = { png }
-        Looks.setCanvas(app.getSharedPreferences("siren", Context.MODE_PRIVATE), CanvasStore.Mode.OFF)
-        app.art = TrackArtStore(File(dir, "art").apply { mkdirs() }, Executors.newSingleThreadExecutor()) { png }
-        app.lyrics = LyricsStore(File(dir, "lyrics").apply { mkdirs() }, Executors.newSingleThreadExecutor(), { q, _ ->
-            song(q.title.substringAfter(" ").toInt(), ms) })
-        play(n, at, ms)
-        window.value = WindowSpec(w, h, Insets(top = 30f, bottom = 16f), density = density)
-        act = Robolectric.buildActivity(ComponentActivity::class.java).setup().also { ctl = it }.get()
-        act.setContent {
-            val scope = rememberCoroutineScope()
-            motion = remember { PlayerMotion(scope, open = true) }
-            PlayerScreen(app, window.value!!, motion,
-                object : PlayerHost { override fun output() {} }, NoActions) { m, _ -> Box(m.background(Color(0xFF101012))) }
-        }
-        bmp = Bitmap.createBitmap((w * density).toInt(), (h * density).toInt(), Bitmap.Config.ARGB_8888)
-        Frames.run(600)
-        Frames.work(20)
-        ShadowChoreographer.setFrameDelay(Duration.ofMillis(8))
-        settle(120)
-        made("at rest")
-    }
-
-    private fun play(n: Int, at: Long, ms: Long) {
-        val t = track(n, ms)
-        app.store.update {
-            it.copy(track = t, playback = Playback(playing = true, positionMs = at, reportedAtMs = android.os.SystemClock.elapsedRealtime(), durationMs = ms),
-                upNext = emptyList(), context = PlayContext(ContextKind.ALBUM, "앨범", count = 11))
-        }
-        app.art.follow(app.store.value)
-        app.lyrics.follow(app.store.value)
-        val until = System.currentTimeMillis() + 10_000
-        while (app.lyrics.lyrics.value[t.id] !is LyricsFor.Found && System.currentTimeMillis() < until) Thread.sleep(20)
-    }
-
-    /** One frame at 120 a second. */
-    private fun step() {
-        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(8))
-        // (laid out as the device's frame does: Robolectric's own pass does not come after another test's)
-        root(act.window.decorView)?.measureAndLayoutForTest()
-    }
-
-    private fun draw() { bmp.eraseColor(0); act.window.decorView.draw(Canvas(bmp)) }
-
-    /** [frames] frames, the workers given time to finish what they make. */
-    private fun settle(frames: Int = 200) = repeat(frames) { step(); Thread.sleep(2); if (drawn && it % 25 == 0) draw() }
+    private fun atRest(n: Int, at: Long = 99_000, ms: Long = 220_000) { open(n, 391f, 960f, 2.5f, at, ms); made("at rest") }
 
     /** Line pictures made since last asked. */
     private fun made(what: String): Long {
@@ -155,9 +51,6 @@ class LyricsKeepTest {
     private val went = HashMap<String, Int>()
     private fun watch(on: Boolean) { went.clear(); LyricsHooks.begin = if (on) { n -> synchronized(went) { went.merge(n, 1, Int::plus) }; 0L } else null }
 
-    private fun root(v: View): RootForTest? = if (v is RootForTest) v else (v as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { root(g.getChildAt(it)) } }
-    private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
-    private fun page() = all(root(act.window.decorView)!!.semanticsOwner.rootSemanticsNode).firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_PAGE }
     /** Where the lines stand, px from the first at its place; null: no page on screen. */
     private fun place(): Float? = page()?.let { p -> all(p).firstNotNullOfOrNull { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) }?.value?.invoke() }
 
@@ -168,7 +61,7 @@ class LyricsKeepTest {
     /** 폴드 울트라's cover screen, a song of 44 lines (5 s each): opened, shut, and the queue up and down over them. */
     @Config(sdk = [35], qualifiers = "ko-w391dp-h960dp-400dpi")
     @Test fun theLinesAreNotMadeAgain() {
-        open(44, 391f, 960f, 2.5f)
+        atRest(44)
         val first = toggleLyrics("first open")
         val shut = toggleLyrics("close")
         val again = listOf(toggleLyrics("open 2"), toggleLyrics("close 2"), toggleLyrics("open 3"))
@@ -184,7 +77,7 @@ class LyricsKeepTest {
     /** The page is there, hidden: the player moves, and nothing of the lyrics is measured, drawn or read out. */
     @Config(sdk = [35], qualifiers = "ko-w391dp-h960dp-400dpi")
     @Test fun hiddenItTakesNoPart() {
-        open(44, 391f, 960f, 2.5f)
+        atRest(44)
         toggleLyrics("open"); toggleLyrics("close")
         position(101_000, playing = false)
         settle(60)
@@ -201,7 +94,7 @@ class LyricsKeepTest {
     /** Shown again it stands at the line sung now, from its first frame to its last: no scroll, nothing to catch up with. */
     @Config(sdk = [35], qualifiers = "ko-w391dp-h960dp-400dpi")
     @Test fun itComesBackAtTheSungLine() {
-        open(44, 391f, 960f, 2.5f)
+        atRest(44)
         toggleLyrics("open")
         val before = place()!!
         toggleLyrics("close")
@@ -229,7 +122,7 @@ class LyricsKeepTest {
     @Config(sdk = [35], qualifiers = "ko-w391dp-h960dp-400dpi")
     @Test fun itLetsGo() {
         drawn = false
-        open(44, 391f, 960f, 2.5f)
+        atRest(44)
         // (what the preview over the plateau holds: the sung line)
         val rest = held()
         fun opened(what: String) { toggleLyrics("open, $what"); assertTrue("$what: ${held()}\n$said", held() > rest + 5_000_000); toggleLyrics("close") }
@@ -259,7 +152,7 @@ class LyricsKeepTest {
     /** A long song to its end: what is held stays within the limit and the lines on screen. */
     @Config(sdk = [35], qualifiers = "ko-w391dp-h960dp-400dpi")
     @Test fun aLongSongStaysWithinTheLimit() {
-        open(84, 391f, 960f, 2.5f, at = 500, ms = 84_000)
+        atRest(84, at = 500, ms = 84_000)
         toggleLyrics("open")
         var most = 0L
         repeat(60) { settle(125); most = maxOf(most, held()) }

@@ -113,7 +113,12 @@ class Paint(flags: Int) {
     }
 }
 
-open class Shader internal constructor(internal val skia: org.jetbrains.skia.Shader) {
+open class Shader internal constructor(private val made: org.jetbrains.skia.Shader) {
+    /** As a paint takes it, at the time it is given to the paint. */
+    internal var skia: org.jetbrains.skia.Shader = made
+        private set
+    fun setLocalMatrix(m: Matrix?) { skia = if (m == null) made else made.makeWithLocalMatrix(m.skia()) }
+
     enum class TileMode(internal val skia: FilterTileMode) {
         CLAMP(FilterTileMode.CLAMP), REPEAT(FilterTileMode.REPEAT), MIRROR(FilterTileMode.MIRROR), DECAL(FilterTileMode.DECAL)
     }
@@ -134,6 +139,10 @@ class RadialGradient(cx: Float, cy: Float, radius: Float, colors: IntArray, stop
     Shader(org.jetbrains.skia.Shader.makeRadialGradient(cx, cy, radius, gradient(colors, stops, tile))) {
     constructor(cx: Float, cy: Float, radius: Float, center: Int, edge: Int, tile: TileMode) : this(cx, cy, radius, intArrayOf(center, edge), null, tile)
 }
+
+/** A picture as a paint, smoothed, going on past its edges as [x] and [y] say. */
+class BitmapShader(b: Bitmap, x: TileMode, y: TileMode) :
+    Shader(b.image().makeShader(x.skia, y.skia, org.jetbrains.skia.SamplingMode.LINEAR, null))
 
 enum class BlendMode(internal val skia: org.jetbrains.skia.BlendMode) {
     CLEAR(org.jetbrains.skia.BlendMode.CLEAR), SRC(org.jetbrains.skia.BlendMode.SRC), DST(org.jetbrains.skia.BlendMode.DST),

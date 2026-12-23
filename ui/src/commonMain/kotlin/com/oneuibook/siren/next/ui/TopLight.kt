@@ -91,7 +91,7 @@ class TopLight {
         if (s.coverAlpha > 0.004f) {
             val layer = if (s.coverAlpha < 0.999f) c.saveLayerAlpha(pane, (255f * s.coverAlpha).roundToInt()) else c.save()
             s.stage?.let { c.clipRect(it.l * d, it.t * d, it.r * d, it.b * d) }
-            stage.draw(c, s.art.cover, s.art.sheet, pane, at.dp(s.cover, d), d, 0f, s.phone, mirrorK = s.mirror, dark = s.dark, pour = s.pour, pourAt = p)
+            stage.draw(c, s.art.cover, s.art.sheet, pane, at.dp(s.cover, d), d, 0f, s.phone, mirrorK = s.mirror, dark = s.dark, pour = s.pour, pourAt = p, pourMoves = true)
             if (s.clip != null && s.clipFile != null && s.clipPic != null && !s.clip.isRecycled) {
                 s.glow?.invoke(c, pane)
                 c.clipRect(clipR.dp(s.clipPic, d))
