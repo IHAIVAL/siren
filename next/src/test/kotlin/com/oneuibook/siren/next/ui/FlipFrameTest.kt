@@ -113,11 +113,30 @@ class FlipFrameTest {
                 val i = f.frameInside(m); val at = f.frame(m)
                 assertEquals(at.l, f.dx(m) + s * i.l, 1e-2f); assertEquals(at.b, f.dy(m) + s * i.b, 1e-2f)
             }
-            assertEquals(thumb, f.frame(1f))
+            f.frame(1f).let { assertEquals(thumb.l, it.l, 1e-2f); assertEquals(thumb.t, it.t, 1e-2f); assertEquals(thumb.r, it.r, 1e-2f); assertEquals(thumb.b, it.b, 1e-2f) }
+            // (it only ever gets smaller, and is square, the cover's, before it is there)
+            for (i in 1..50) assertTrue("$i", f.frame(i / 50f).h < f.frame((i - 1) / 50f).h && f.frame(i / 50f).w < f.frame((i - 1) / 50f).w)
+            f.frame(0.9f).let { assertEquals(1f, it.h / it.w, 0.06f) }
             assertEquals(Flight.THUMB_RADIUS, f.radius(1f), 1e-5f)
             // (it starts as it stood: a pane's square corners, the cover's own round ones; no light on its edge at either end)
             assertEquals(if (whole) 0f else 4f, f.radius(0f), 1e-5f)
             assertEquals(0f, f.rim(0f), 0f); assertEquals(0f, f.rim(1f), 0f)
         }
+    }
+
+    /** User 12-23 20:48 KST "맨 위는 앨범을 보여줘야지": the clip alone where it stands, the album's cover alone well before it lands. */
+    @Test fun theClipTurnsIntoTheCoverOnTheWay() {
+        assertEquals(0f, FlipFrame.coverK(0f), 0f)
+        assertEquals(0f, FlipFrame.coverK(0.1f), 0f)
+        assertEquals(1f, FlipFrame.coverK(0.8f), 1e-5f)
+        assertEquals(1f, FlipFrame.coverK(1f), 0f)
+        val k = frames().take(49).map { FlipFrame.coverK(FlipFrame.shrink(it)) }
+        for (i in 1 until k.size) assertTrue("frame $i", k[i] >= k[i - 1] && k[i] - k[i - 1] < 0.25f)
+        // (what it fills on the picture is the cover's own place once landed, and never past the player's pane)
+        val pane = com.oneuibook.siren.next.layout.Box(0f, 0f, 391f, 960f)
+        val cover = com.oneuibook.siren.next.layout.Box.square(0f, 40f, 391f)
+        val f = Flight(true, pane, cover, com.oneuibook.siren.next.layout.Box.square(24f, 59f, 64f), 4f)
+        for (i in 0..20) f.frameInside(i / 20f).let { assertTrue("$it", it.l > -0.01f && it.t > -0.01f && it.r < 391.01f && it.b < 960.01f) }
+        f.frameInside(1f).let { assertEquals(cover.t, it.t, 1e-2f); assertEquals(cover.b, it.b, 1e-2f); assertEquals(cover.r, it.r, 1e-2f) }
     }
 }
