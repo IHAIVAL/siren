@@ -29,3 +29,14 @@ Changes made here (Siren, 12-06):
   returned null and the page drew nothing until the new geometry was ready, then its lines came back one a frame.
   `KaraokeLyricsView` passes `warmUp` (`warmShownLines`): the replacement's rasters for the lines it will show are made
   first, so the scenes change in one frame. Other lyrics (another song) start empty, as published.
+- 3.15.0 (docs/CIDER_MOTION_PLAN.md §7 step 1, frame record of 3.13.0: each opening of the lyrics page made the pictures
+  of 42–45 of a 44-line song):
+  - `KaraokeLyricsView(standing)`: the page is kept but not shown. The list stands at the sung line and moves with it at
+    once, no scroll, no springs, no follow (`LyricsLazyListState.standing`, `standAt`, `LyricsAutoScroll.kt`), and is
+    measured by hand as the line changes, Compose not measuring what is not placed. A new list takes its first place the
+    same way: as published it started at the first line and scrolled down to the sung one, making every line on the way.
+  - `LyricsLazyColumn.kt`, `LyricsScrollChainState.reach()`: while the springs move, as much is laid out beyond the view
+    as they reach, where it was a whole view on either side: each line the song went on by had 17 more lines made.
+  - `LyricsRenderResources.kt`: the picture cache has a limit in bytes (`RasterCachePolicy.MAX_BYTES`, 24 MB), none in
+    lines (was 24 lines / 16 MB); `close()` frees a scene's pictures as it goes (`RememberLyricsScene.kt`), and
+    `LyricsHooks.letGo()` all that is not on screen. `LyricsHooks.heldBytes` counts them.

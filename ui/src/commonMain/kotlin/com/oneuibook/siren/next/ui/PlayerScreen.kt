@@ -1162,6 +1162,13 @@ fun PlayerScreen(
             // the lyrics' own clock: the song's position less the user's shift (Aa > 가사 여기서 시작, 지금 시작)
             val off = app.lyricOffsets.shiftOf(s.track?.id)
             val lpos = { lyricNow() - off }
+            // (the same for the lyrics page's whole life)
+            val lposNow by androidx.compose.runtime.rememberUpdatedState(lpos)
+            val offNow by androidx.compose.runtime.rememberUpdatedState(off)
+            val lyricsPos = remember { { lposNow() } }
+            val lyricsSeek = remember { { ms: Long -> app.play.seek(ms + offNow) } }
+            val lyricsKeep = remember { LyricsKeep() }
+            if (words == null) lyricsKeep.drop()
             val version by app.browse.lyrics.version.collectAsState()
             // (old setBig: 26sp lines 22dp apart, or the big look beside the cover / in the unfolded split; diff item 27)
             // (0.0.7 feedback 7 and 13: the preview and the page each have their size on the cover screen and on the main
@@ -1241,21 +1248,35 @@ fun PlayerScreen(
                 androidx.compose.runtime.DisposableEffect(Unit) { onDispose { com.oneuibook.siren.next.ci.FrameStats.page(null) } }
                 // (one lambda for the page's life, read at draw time: the foot moves with the controls every frame)
                 val lyricsFootEdge = remember { { val l = layNow; val v = l.lyricsView ?: l.lyrics; (minOf(l.lyrics.b, l.lyricsFoot ?: l.lyrics.b) - v.t).dp } }
-                if (inK > 0.004f && lay.lyrics.h > 1f) {
-                    // (feedback 2: laid out in the steady view, the part shown clipped out of it)
-                    val view = lay.lyricsView ?: lay.lyrics
+                // (docs/CIDER_MOTION_PLAN.md §7 step 1: once opened the page stays, hidden, [LyricsKeep]; it is there from the
+                // movement's first frame, before anything of it shows. The box round it takes the movement, so its lines are
+                // not gone through again on every frame)
+                val room = lay.lyrics.h > 1f
+                val coming = !shut && room && lay.lyricsAlpha > 0f && motion.progress.sheet < 1f
+                val seen = inK > 0.004f && room
+                // (the player shut with the lyrics open in it: nobody sees them)
+                val away = motion.progress.open <= 0f
+                // (feedback 2: laid out in the steady view, the part shown clipped out of it)
+                val view = lay.lyricsView ?: lay.lyrics
+                lyricsKeep.page(LyricsKeep.Page(page, view, lay.lyricsAnchor, style, lay.lyricsFoot != null, header, footer), coming, s.track?.id, win)?.let { p ->
                     val clip = lay.lyrics
-                    LyricsPage(page, lpos, { app.play.seek(it + off) }, Modifier.at(view).ciMark("lyrics").testTag(TAG_PAGE).graphicsLayer {
-                        alpha = inK; translationY = LyricsIn.PAGE_RISE.dp.toPx() * (1f - inK)
-                    }.drawWithContent {
-                        val t0 = com.oneuibook.siren.next.ci.FrameStats.begin("lyrics.page")
-                        if (lay.lyricsView == null) drawContent()
-                        else clipRect(0f, (clip.t - view.t).dp.toPx(), size.width, (clip.b - view.t).dp.toPx()) { this@drawWithContent.drawContent() }
-                        com.oneuibook.siren.next.ci.FrameStats.end("lyrics.page", t0)
-                    }, anchor = lay.lyricsAnchor.dp, style = style, header = header, footer = footer,
-                        // (plan C4: the lines down to the foot, fading out over the last 24dp, so nothing of them shows
-                        // through the floating plateau; b68 K3: inside the library's one layer, no second layer of ours)
-                        footEdge = if (lay.lyricsFoot != null) lyricsFootEdge else null)
+                    val m = if (!seen) Modifier.requiredSize(p.view.w.dp, p.view.h.dp).placedWhen(false)
+                        else Modifier.at(view).ciMark("lyrics").testTag(TAG_PAGE).placedWhen(true).graphicsLayer {
+                            alpha = inK; translationY = LyricsIn.PAGE_RISE.dp.toPx() * (1f - inK)
+                        }.drawWithContent {
+                            val t0 = com.oneuibook.siren.next.ci.FrameStats.begin("lyrics.page")
+                            if (lay.lyricsView == null) drawContent()
+                            else clipRect(0f, (clip.t - view.t).dp.toPx(), size.width, (clip.b - view.t).dp.toPx()) { this@drawWithContent.drawContent() }
+                            com.oneuibook.siren.next.ci.FrameStats.end("lyrics.page", t0)
+                        }
+                    androidx.compose.runtime.key(lyricsKeep.made) {
+                        Box(m) {
+                            LyricsPage(p.lines, lyricsPos, lyricsSeek, Modifier.fillMaxSize(), anchor = p.anchor.dp, style = p.style, header = p.header, footer = p.footer,
+                                // (plan C4: the lines down to the foot, fading out over the last 24dp, so nothing of them shows
+                                // through the floating plateau; b68 K3: inside the library's one layer, no second layer of ours)
+                                footEdge = if (p.foot) lyricsFootEdge else null, resting = !coming || away, unseen = !seen || away)
+                        }
+                    }
                 }
                 // (old placePaneViews: the lyrics in the second pane, their lines BIG_PAD in; top and sung line as in the first)
                 val a2 = lay.pane2Alpha * motion.swap.value

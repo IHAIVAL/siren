@@ -50,4 +50,16 @@ object LyricsHooks {
     @JvmField val rasterBytes = java.util.concurrent.atomic.AtomicLong()
     /** (Siren 2.0.3 R4) Line rasters evicted before they were ever drawn (made for nothing). */
     @JvmField val evictedUnused = java.util.concurrent.atomic.AtomicLong()
+    /** (Siren 3.15.0) Bytes of line pictures held now, all pages together. */
+    @JvmField val heldBytes = java.util.concurrent.atomic.AtomicLong()
+
+    /** Every page's line pictures, for [letGo]; a page that is gone drops out by itself. */
+    internal val pages: MutableSet<com.mocharealm.accompanist.lyrics.ui.internal.rendering.LyricsRenderResources> =
+        java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(java.util.WeakHashMap()))
+
+    /**
+     * (Siren 3.15.0) The system wants memory: a page on screen keeps only the pictures of the lines it shows, one that
+     * stands hidden keeps none, and the app must not show that one again (its lines would stay empty).
+     */
+    fun letGo() { synchronized(pages) { pages.toList() }.forEach { it.letGo() } }
 }

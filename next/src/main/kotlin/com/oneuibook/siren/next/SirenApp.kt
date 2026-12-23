@@ -268,6 +268,18 @@ class SirenApp : Application() {
         library.remakeArt()
     }
 
+    /**
+     * The system wants memory: the lyrics' line pictures go but for those on screen ([com.oneuibook.siren.next.ui.LyricsMemory]).
+     * Android 14 and later says so only as the app leaves the screen and in the background; before, also while it runs short.
+     */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        @Suppress("DEPRECATION")
+        if (level >= TRIM_MEMORY_RUNNING_LOW) com.oneuibook.siren.next.ui.LyricsMemory.letGo()
+    }
+
+    override fun onLowMemory() { super.onLowMemory(); com.oneuibook.siren.next.ui.LyricsMemory.letGo() }
+
     override fun onCreate() {
         super.onCreate()
         com.oneuibook.siren.next.ci.Startup.processStarted(this)
