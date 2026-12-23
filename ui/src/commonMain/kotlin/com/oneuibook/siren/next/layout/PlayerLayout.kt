@@ -136,6 +136,12 @@ data class PlayerLayout(
      * "가사화면에서 스크롤 업 했을때 겹침": the cover, title and ＋ stayed under the small plateau).
      */
     val thumbK: Float = 1f,
+    /**
+     * How far [cover] stands over its resting place (dp): under the phone's queue / info sheet the cover and its mirror go
+     * up as one piece until the cover's own top is the pane's (user 12-23 20:47 KST "이거 올렸을때 미러도 같이 밀려서 앨범만
+     * 보여야지"). The stage is drawn as it rests and moved by this ([com.oneuibook.siren.next.ui.CoverStage]'s lift).
+     */
+    val coverLift: Float = 0f,
     /** The pane's corner radius (dp): round while the player grows out of the music bar, square at rest. */
     val paneR: Float = 0f,
     /** The same for its two left corners: beside the pages they end in the band's corners ([bandR]), not square. */
@@ -393,7 +399,7 @@ object Layout {
                 pane = lerp(a.pane, b.pane, e),
                 band = lerp(bandBox, Box(0f, 0f, 0f, win.h), e),
                 handle = null,
-                cover = lerp(a.cover, b.cover, e),
+                cover = lerp(a.cover, b.cover, e), coverLift = lerp(a.coverLift, b.coverLift, e),
                 sheet = lerp(a.sheet, b.sheet, e),
                 plateau = lerp(a.plateau, b.plateau, e),
                 plateauAlpha = lerp(a.plateauAlpha, b.plateauAlpha, e),
@@ -620,7 +626,10 @@ object Layout {
         // one ⋮ at the player's top right that never fades for the lyrics: on the lyrics page it comes down to the small
         // cover's middle and ＋ sits just left of it (old NowPlaying moreDy / plusDx; b27 user "삼점메뉴도 사라졌다 나타나게")
         val more = r.more.offset(0f, l * (thumb.cy - r.more.cy))
-        val cover = lerp(coverBig, thumb, l)
+        // (user 12-23 20:47 KST "이거 올렸을때 미러도 같이 밀려서 앨범만 보여야지": under the coming sheet the cover goes up with
+        // its mirror, the mirror over it out past the pane's top; the lyrics page's small cover stays and fades, thumbK)
+        val lift = p.sheet * (1f - l) * maxOf(0f, coverBig.t - pane.t)
+        val cover = lerp(coverBig, thumb, l).offset(0f, -lift)
         // (docs/LYRICS_CONTROLS_PLAN.md C1-C3, user 12-07 "영상처럼 띄웠다가 가사만": on the lyrics page the small plateau and
         // the buttons' row float over the lines and leave a while after the last touch, fading and dropping 12dp; the
         // queue raised from the lyrics always has its block)
@@ -675,7 +684,7 @@ object Layout {
         val sheetPanel = Box(pane.l, strip.b, pane.r, strip.b + pane.b - stripUp.b)
         return PlayerLayout(
             kind = kind, pages = null, pane = pane, band = null, handle = null,
-            cover = cover, sheet = sheetOf(cover),
+            cover = cover, coverLift = lift, sheet = sheetOf(cover),
             plateau = lerp(plateau, mini, s), plateauAlpha = 1f - hide, form = PlateauRows.Form.of(r),
             preview = lerp(r.preview, raised, s), previewRoom = raised.b - top - LYRIC_TOP,
             lyrics = lyricsBox, lyricsAlpha = l, lyricsFoot = lyricsFoot,

@@ -37,6 +37,11 @@ fun CoverStage(
     coverK: Float = 1f,
     /** ≥ 0: the cover is on its way to the album side, or there: only its blur in its place (look/Stage). */
     left: Float = -1f,
+    /**
+     * How far the cover stands over its resting place, dp (PlayerLayout.coverLift): the whole stage is drawn as it rests, once,
+     * and only moved, so the cover, its mirror and the mirror's melting are one piece.
+     */
+    lift: Float = 0f,
     /** With [coverOnly], a cover shown [shown] times this size is read from its halves (look/Halves). */
     halves: com.oneuibook.siren.next.look.Halves? = null, shown: () -> Float = { 1f },
 ) {
@@ -45,12 +50,14 @@ fun CoverStage(
     val pane = remember { RectF() }
     val box = remember { RectF() }
     val pourBox = remember { RectF() }
-    Canvas(modifier) {
+    // (to a 64th of a dp, so the resting place is the same number all the way and nothing is drawn again on it)
+    val rest = if (lift == 0f) cover else cover.offset(0f, lift).let { Box(it.l, near(it.t), it.r, near(it.b)) }
+    Canvas(if (coverOnly) modifier else modifier.graphicsLayer { translationY = -lift * density }) {
         tick
         val a = art ?: return@Canvas
         val d = density
         stage.coverRadius = radius * d
-        box.set(cover.l * d, cover.t * d, cover.r * d, cover.b * d)
+        box.set(rest.l * d, rest.t * d, rest.r * d, rest.b * d)
         drawIntoCanvas { cv ->
             val c = cv.androidCanvas
             if (coverOnly) { stage.drawCover(c, a.cover, box, 1f, halves, shown()); return@drawIntoCanvas }
@@ -60,6 +67,8 @@ fun CoverStage(
         }
     }
 }
+
+private fun near(v: Float) = Math.round(v * 64f) / 64f
 
 /** What the album side lies on (look/Stage.drawBed, old drawFlipBed): the cover's deep blur, darkened, over [modifier]'s box. */
 @Composable
