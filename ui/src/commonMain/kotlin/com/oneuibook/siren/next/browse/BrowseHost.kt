@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.res.stringResource
 import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.ui.LocalMenus
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -68,12 +69,9 @@ fun BrowseHost(
         val homeShown = m.tab == Tab.HOME && stack.isEmpty() && wash.any { it.alpha > 0f }
         val shown by rememberUpdatedState(homeShown)
         val breath = rememberWashBreath { shown && !paused() }
-        BackHandler(enabled = stack.isNotEmpty() || m.accountOpen || m.menu.item != null || m.menu.picking != null || m.menu.sharing != null || m.menu.asking != null || m.tab == Tab.SEARCH) {
+        // (a menu or a sheet over the pages takes Back itself, whichever of them was put on the screen last)
+        BackHandler(enabled = LocalMenus.current?.open != true && (stack.isNotEmpty() || m.accountOpen || m.tab == Tab.SEARCH)) {
             when {
-                m.menu.asking != null -> m.menu.answer(false)
-                m.menu.sharing != null -> { m.menu.sharing = null; m.menu.unlike = null }
-                m.menu.picking != null -> m.menu.picking = null
-                m.menu.item != null -> m.menu.close()
                 m.accountOpen -> m.accountOpen = false
                 // (the search field's page: Back closes the sources' menu, then drops the picked kind (S2), then leaves
                 // search as its ✕ does, old onExitSearch)

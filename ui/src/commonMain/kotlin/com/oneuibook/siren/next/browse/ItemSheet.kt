@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -35,6 +36,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
@@ -63,6 +65,7 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.spotify.ApiError
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
+import com.oneuibook.siren.next.ui.LocalMenus
 import com.oneuibook.siren.next.ui.PlayerMotion
 import com.oneuibook.siren.next.ui.SirenField
 import com.oneuibook.siren.next.ui.fingerDrag
@@ -428,12 +431,12 @@ internal object SheetPull {
 
 /**
  * A sheet from the bottom of the browse pane: scrim, rounded top, handle, the item's art / title / subtitle, a divider,
- * then the rows; dragging the header down or tapping the scrim closes it (old GlassMenu.bottomSheet). It comes and goes
+ * then the rows; dragging the header down, tapping the scrim or Back closes it (old GlassMenu.bottomSheet). It comes and goes
  * on the queue panel's spring, at the finger's speed where one lets it go, and a flick down closes it however short
  * (docs/SMALL_MOTION_PLAN.md 3, user 12-23 on the film).
  */
 @Composable
-internal fun Sheet(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit, closeNow: Boolean = false,
+internal fun Sheet(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit,
                    rows: @Composable ((dismiss: () -> Unit) -> Unit)) {
     val look = LocalLook.current
     val k = remember(key) { Animatable(0f).apply { updateBounds(0f, 1f) } }
@@ -454,8 +457,10 @@ internal fun Sheet(key: String, title: String, subtitle: String, art: String?, o
         }
     }
     val dismiss: () -> Unit = { leave(null) }
-    // (closed from outside: Back through the app's menu host)
-    LaunchedEffect(closeNow) { if (closeNow) dismiss() }
+    // (Back is the sheet's while it is here, on its way out too: nothing under it takes a step for it)
+    BackHandler { dismiss() }
+    val menus = LocalMenus.current
+    DisposableEffect(menus) { menus?.let { it.sheets++ }; onDispose { menus?.let { it.sheets-- } } }
     // (old GlassMenu bottom sheet: the pop tint as given over the app blurred 6dp, the cover's wash, 17dp sampled around
     // it; where nothing is recorded under it (a sheet inside the pages) it is drawn solid so the page does not show through)
     val panel = if (look.dark) Color(0xFF161618) else Color(0xFFFAFAFC)

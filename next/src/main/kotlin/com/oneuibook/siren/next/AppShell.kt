@@ -71,8 +71,7 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
     val liked by m.liked.ids.collectAsState()
     // the one menu host (old GlassMenu): popovers and sheets over everything, closed first by Back
     val menus = remember { MenuHost() }
-    menus.others = { m.menu.item != null || m.menu.picking != null || m.menu.sharing != null || m.menu.asking != null || m.menu.savingQueue != null || app.linking != null || app.lyricsInfo != null || app.editing != null || app.sharing != null || app.myMotionAsk != null || app.coverEdit != null }
-    menus.closeOthers = { m.menu.close(); m.menu.picking = null; m.menu.sharing = null; m.menu.unlike = null; m.menu.answer(false); m.menu.savingQueue = null; app.linking = null; app.lyricsInfo = null; app.editing = null; app.sharing = null; app.myMotionAsk = null; app.coverEdit?.cancel?.invoke(); app.coverEdit = null }
+    menus.others = { app.coverEdit != null }
     // the app tour on the first launch, once (old MainActivity: TourPage.shouldAutoShow)
     // (3.6.0 item 7: after an update, the 새 기능 page once; a first install has the tour, and that version's page as seen)
     LaunchedEffect(Unit) {

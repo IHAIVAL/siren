@@ -29,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -99,7 +100,7 @@ class MenuHost {
 
     var shown by mutableStateOf<Shown?>(null)
         private set
-    /** Closing: the shown menu plays its way out, then [shown] goes. */
+    /** Closing: the shown popover plays its way out, then [shown] goes. */
     var closing by mutableStateOf(false)
         private set
     private var serial = 0
@@ -110,11 +111,13 @@ class MenuHost {
     internal val anchors = HashMap<String, Rect>()
     internal var lastDown = Offset.Unspecified
 
-    /** Other sheets over the app (the browse song menu and playlist picker), closed by Back first too. */
+    /** How many bottom sheets stand over the app: each counts itself and takes Back itself ([Sheet]). */
+    internal var sheets by mutableIntStateOf(0)
+    /** What else stands over the app with a Back of its own (the cover editor). */
     var others: () -> Boolean = { false }
-    var closeOthers: () -> Unit = {}
 
-    val open: Boolean get() = shown != null || others()
+    /** Something stands over the app: a Back is not for the pages or the player under it. */
+    val open: Boolean get() = shown != null || sheets > 0 || others()
 
     /** The marked button under the last touch, else a point there (old anchorOf(v)). */
     fun anchor(prefer: String? = null): Rect {
@@ -144,12 +147,8 @@ class MenuHost {
         closing = false; shown = s
     }
 
-    /** Closes the shown menu (true), else another sheet (true), else nothing to close (false). */
-    fun dismiss(): Boolean {
-        if (shown != null) { if (!closing) closing = true; return true }
-        if (others()) { closeOthers(); return true }
-        return false
-    }
+    /** The shown popover plays its way out. */
+    fun dismiss() { if (shown is Pop) closing = true }
 
     internal fun gone(k: Int) { if (k == key) { shown = null; closing = false } }
 }
@@ -197,14 +196,13 @@ private val ACCENT: Color @Composable get() = com.oneuibook.siren.next.browse.Lo
 @Composable
 fun MenuLayer(host: MenuHost, dark: Boolean, modifier: Modifier = Modifier.fillMaxSize()) {
     Box(modifier) {
-        BackHandler(enabled = host.open) { host.dismiss() }
+        BackHandler(enabled = host.shown is MenuHost.Pop) { host.dismiss() }
         when (val s = host.shown) {
             is MenuHost.Pop -> Popover(host, s, host.key, dark)
             is MenuHost.BottomSheet -> {
                 val k = host.key
-                // (the sheet plays its own way out; a Back or a row closes it the same way)
                 var tick by remember(k) { mutableStateOf(0) }
-                Sheet(key = "menu$k", title = s.title, subtitle = s.subtitle, art = s.art, onClose = { host.gone(k) }, closeNow = host.closing) { dismiss ->
+                Sheet(key = "menu$k", title = s.title, subtitle = s.subtitle, art = s.art, onClose = { host.gone(k) }) { dismiss ->
                     s.entries.forEach { e ->
                         val title = remember(e, tick) { if (tick == 0) e.title else e.retitle?.invoke() ?: e.title }
                         SheetRow(title, e.icon ?: BIcon.NOTE, color = if (e.checked) ACCENT else null) {
