@@ -258,6 +258,18 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
         missing = lost
     }
 
+    /** Why the last move to its place did not happen, for as long as this Siren runs; null: there was none, or it did. */
+    var notPlaced by mutableStateOf<String?>(null); private set
+    private var lostThere: String? = null
+
+    /** Started in place of one that could not take over; [lost]: the file that was missing there. (Kept for the settings: words over the window are gone after a moment.) */
+    fun fellBack(lost: String?) {
+        lostThere = lost?.substringAfterLast('/')
+        val why = if (lost != null) getString(R.string.pc_place_missing, lostThere!!) else getString(R.string.pc_fell_back)
+        notPlaced = why
+        if (missing.isEmpty()) say(why)
+    }
+
     fun missingLine(lost: List<String>): String =
         lost.first().substringAfterLast('/').let { if (lost.size == 1) getString(R.string.pc_missing, it) else getString(R.string.pc_missing_more, it, lost.size - 1) }
 
@@ -709,7 +721,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
         "youtube music: ${if (YtmAuth.signedIn) "signed in, " + YtmItx.accountLine() else "signed out"}, " + songless("${YtmItx.lastLine ?: "no song asked"}, tokens ${YtmItx.guardLine()}" +
             listOfNotNull(YtmStream.lastMiss, YtmStream.lastBreak).joinToString("") { ", $it" }) + (ytmBroke?.let { "\nyoutube music did not get ready: $it" } ?: ""),
         "files: " + Pc.files() + missing.takeIf { it.isNotEmpty() }?.let { ", missing ${it.size}: " + it.take(5).joinToString() }.orEmpty(),
-        "place: ${if (home.installed) "installed" else if (home.here == null) "none" else "unpacked"}, there ${home.version()}, update ${update.step.value}",
+        "place: ${if (notPlaced != null) "fell back (${lostThere ?: "the new one did not open"}), " else ""}${if (home.installed) "installed" else if (home.here == null) "none" else "unpacked"}, there ${home.version()}, update ${update.step.value}",
         "label: ${label ?: "not tried"}", "touch: $touch", "media keys: ${keys.said}", "taskbar: ${tray.said}",
         "errors: " + spotify.errors.takeLast(8).joinToString(" | ").ifEmpty { "none" },
     ).joinToString("\n")

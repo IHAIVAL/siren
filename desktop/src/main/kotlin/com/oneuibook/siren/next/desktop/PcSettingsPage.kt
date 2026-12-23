@@ -417,6 +417,7 @@ private fun Lyrics(app: PcApp) {
 @Composable
 private fun About(app: PcApp) {
     app.missing.takeIf { it.isNotEmpty() }?.let { Caption(app.missingLine(it)) }
+    app.notPlaced?.let { Caption(it) }
     Group(null) {
         GroupRow(stringResource(R.string.version), BIcon.INFO, "Siren PC $VERSION · core " + remember { runCatching { coreVersion() }.getOrDefault("?") })
         GroupSeparator()

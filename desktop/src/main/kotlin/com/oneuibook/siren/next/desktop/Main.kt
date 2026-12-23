@@ -138,8 +138,7 @@ private fun siren(args: Array<String>) {
                 app.startMs = Duration.between(ProcessHandle.current().info().startInstant().orElse(Instant.now()), Instant.now()).toMillis()
                 home.isUp()
                 app.lookForMissing()
-                if (FELL_BACK in args && app.missing.isEmpty()) app.say(after(FELL_BACK)?.takeUnless { it.startsWith("-") || it == "." }?.let { app.getString(R.string.pc_place_missing, it.substringAfterLast('/')) }
-                    ?: app.getString(R.string.pc_fell_back))
+                if (FELL_BACK in args) app.fellBack(after(FELL_BACK)?.takeUnless { it.startsWith("-") || it == "." })
                 // (once the start is over: what an update left behind goes, and a newer one is looked for)
                 delay(20_000)
                 withContext(Dispatchers.IO) { home.tidy() }
