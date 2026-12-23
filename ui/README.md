@@ -34,7 +34,7 @@
 | `PcSettings.page` | 설정 화면 |
 | `SpotifyOpen.signed`, `BuildConfig.VERSION_NAME`, `SirenApp.output()` | 로그인 여부, 버전, 출력 이름 |
 
-아직 PC에 없는 것: 움직이는 커버와 Canvas(`CanvasStore` OFF, `MotionStore` `asking = false`), 음악 서버, 공유 플레이리스트 화면, 영상 가사 읽기, 구글 로그인.
+아직 PC에 없는 것: 움직이는 커버와 Canvas(`CanvasStore` OFF, `MotionStore` `asking = false`), 음악 서버, 영상 가사 읽기, 구글 로그인.
 
 ## 확인
 
