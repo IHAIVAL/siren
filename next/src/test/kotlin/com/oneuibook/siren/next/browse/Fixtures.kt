@@ -17,8 +17,11 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.Executor
 
-/** A signed-in Spotify answering API paths from [answers] (path without the host → JSON), counting what was sent. */
-class Fixtures(name: String = "browse_test") {
+/**
+ * A signed-in Spotify answering API paths from [answers] (path without the host → JSON), counting what was sent.
+ * [likedIo]: where the liked list is read; null: at once on the calling thread, its first minute's wait too.
+ */
+class Fixtures(name: String = "browse_test", likedIo: java.util.concurrent.Executor? = null) {
     init { com.oneuibook.siren.next.ui.Frames.firstPicture() }
     val ctx: Context = RuntimeEnvironment.getApplication()
     val prefs = ctx.getSharedPreferences(name, Context.MODE_PRIVATE).also { it.edit().clear().commit() }
@@ -43,7 +46,7 @@ class Fixtures(name: String = "browse_test") {
     val dir = File(ctx.cacheDir, "$name-cache").apply { deleteRecursively() }
     val spotify = SpotifyBrowse(api, dir) { clock }
     val now = Executor { it.run() }
-    val model = BrowseModel(spotify, prefs, { true }, now)
+    val model = BrowseModel(spotify, prefs, { true }, now, likedIo = likedIo)
 
     fun ok(path: String, json: String) { answers[path] = { HttpResponse(200, json) } }
 
