@@ -18,6 +18,8 @@ class PlayerDrive(private val motion: PlayerMotion) : Drive {
     @Volatile var clipNow: () -> String? = { null }
     /** b83 item 6: the album side's songs' end and the preview's drawn top, dp in the window (tests). */
     @Volatile var albumEnd: () -> Pair<Float, Float> = { Float.NaN to Float.NaN }
+    /** How far a long press's picture is on its way to the album side (CoverMoves.flip), and that way (tests). */
+    @Volatile var flight: () -> Pair<Float, Flight>? = { null }
 
     override fun state(): DriveState {
         val m = motion

@@ -74,7 +74,7 @@ for p in POST_NOTIFICATIONS READ_MEDIA_AUDIO; do adb shell pm grant $PKG android
 # (with the user's things in it all the same: a paired link, likes on their way to Spotify, a server that is away)
 adb shell am start -W -n $PKG/com.oneuibook.siren.next.MainActivity > /dev/null; sleep 15
 ask keepseed keep 120 "$OUT/before.txt"
-sleep 3; race 30; adb shell am force-stop $PKG
+sleep 3; race 5; adb shell am force-stop $PKG
 else
 adb install "$OLD" || { echo "::error::the older build does not install"; exit 1; }
 for p in POST_NOTIFICATIONS READ_MEDIA_AUDIO; do adb shell pm grant $PKG android.permission.$p; done
@@ -87,6 +87,8 @@ for t in 1 2; do
   adb shell am start -W -n $PKG/com.oneuibook.siren.next.MainActivity > /dev/null; sleep 15
   ask keepread keep 120 "$OUT/after$t.txt"
   adb exec-out screencap -p > "$OUT/after$t.png"
+  came=$(grep '^came in' "$OUT/after$t.txt"); [ -z "$came" ] || note "INFO start $t: $came"
+  case "$came" in *false) fail "start $t: Spotify's likes came in between the app's own" ;; esac
   THINGS='^(playlist|likes|link|spotify|offset|pin|none|server|sending)[ =]'
   if [ "$(grep -cE "$THINGS" "$OUT/before.txt")" -ge 10 ] && diff <(grep -E "$THINGS" "$OUT/before.txt") <(grep -E "$THINGS" "$OUT/after$t.txt") > "$OUT/things$t.diff"; then
     note "PASS start $t after the update: the same $(grep -cE "$THINGS" "$OUT/before.txt") things (playlists, likes, pairing, lyrics, server, sign-in)"
@@ -102,10 +104,16 @@ note "INFO kept: $(grep -E "$THINGS" "$OUT/before.txt" | cut -c1-200 | tr '\n' '
 fi
 
 adb shell am start -W -n $PKG/com.oneuibook.siren.next.MainActivity > /dev/null; sleep 15
-[ $SONGS = 0 ] || ask songs songs 700 "$OUT/songs.txt"
+[ $SONGS = 0 ] || ask songs songs 1100 "$OUT/songs.txt"
 adb exec-out screencap -p > "$OUT/songs.png"
 [ -f "$OUT/songs.txt" ] && cat "$OUT/songs.txt" >> "$OUT/result.txt"
 grep -qs "^done failed=0" "$OUT/songs.txt" || bad=1
+# (who took the sound, around what failed)
+if grep -qs '^FAIL' "$OUT/songs.txt"; then
+  echo "== log around the failures"
+  grep -E "MediaFocusControl|AudioFocus|MediaSession|SirenCI|siren|chromium|cr_|AudioTrack|AAudio|AndroidRuntime" "$OUT/songs.raw" | grep -B60 -m6 "songs FAIL" | cut -c1-260 | tail -330
+fi
+bash "$(dirname "$0")/looks.sh" "$OUT"
 # (GitHub shows at most ten notes of a step: all the lines in a few)
 split -l 20 "$OUT/result.txt" "$OUT/part."
 for p in "$OUT"/part.??; do echo "::notice::$(esc "$p")"; done

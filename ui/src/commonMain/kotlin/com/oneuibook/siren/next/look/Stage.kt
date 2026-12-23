@@ -64,14 +64,19 @@ class Stage(private val changed: () -> Unit) {
     fun draw(c: Canvas, cover: Bitmap, sheet: MirrorCanvas.Sheet?, pane: RectF, coverRect: RectF, density: Float, statusInset: Float, phone: Boolean,
              k: Float = 1f, mirrorK: Float = 1f, dark: Boolean = true, pour: Float = 0f, pourAt: RectF? = null,
              /** The cover's own strength (a Canvas clip over it takes its place, docs/CANVAS_PLAN.md 4.1). */
-             coverK: Float = 1f) {
+             coverK: Float = 1f,
+             /** ≥ 0: the cover has left its place for the album side, and how far that shows round it ([leftBehind]). */
+             left: Float = -1f,
+             /** [pourAt] is on its way between two places the cover rests in ([pouredBetween]). */
+             pourMoves: Boolean = false) {
         val t0 = com.oneuibook.siren.next.ci.FrameStats.begin("stage")
-        try { drawStage(c, cover, sheet, pane, coverRect, density, statusInset, phone, k, mirrorK, dark, pour, pourAt, coverK) }
+        this.pourMoves = pourMoves
+        try { drawStage(c, cover, sheet, pane, coverRect, density, statusInset, phone, k, mirrorK, dark, pour, pourAt, coverK, left) }
         finally { com.oneuibook.siren.next.ci.FrameStats.end("stage", t0) }
     }
 
     private fun drawStage(c: Canvas, cover: Bitmap, sheet: MirrorCanvas.Sheet?, pane: RectF, coverRect: RectF, density: Float, statusInset: Float, phone: Boolean,
-             k: Float, mirrorK: Float, dark: Boolean, pour: Float, pourAt: RectF?, coverK: Float) {
+             k: Float, mirrorK: Float, dark: Boolean, pour: Float, pourAt: RectF?, coverK: Float, left: Float) {
         rect.set(pane); art.set(coverRect)
         this.pour = pour; pourArt.set(pourAt ?: coverRect)
         this.density = density; this.statusInset = statusInset; this.phone = phone
@@ -84,7 +89,7 @@ class Stage(private val changed: () -> Unit) {
                 if (a < 0.999f) { val fl = c.saveLayerAlpha(rect, (255f * a).roundToInt()); mirrors(c, cover, sheet); c.restoreToCount(fl) }
                 else mirrors(c, cover, sheet)
             }
-            if (coverK > 0.004f) drawCover(c, cover, art, coverK)
+            if (left >= 0f) leftBehind(c, cover, left) else if (coverK > 0.004f) drawCover(c, cover, art, coverK)
         } finally { c.restoreToCount(clip) }
     }
 
@@ -107,7 +112,7 @@ class Stage(private val changed: () -> Unit) {
         return softBmp!!
     }
 
-    // ---- what the cover turns over on (old drawFlipBed / drawBedImage) ----
+    // ---- what the album side lies on (old drawFlipBed / drawBedImage) ----
     private val bedPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG).apply {
         // (old soft()'s artBgPaint filter: saturation 1.45, contrast 1.12, 6 % darker)
         val cm = android.graphics.ColorMatrix().apply { setSaturation(1.45f) }
@@ -116,51 +121,23 @@ class Stage(private val changed: () -> Unit) {
         colorFilter = android.graphics.ColorMatrixColorFilter(cm)
     }
     private val bedM = Matrix()
-    private val bedFadePaint = Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) }
-    private var bedFade: android.graphics.LinearGradient? = null
-    private var bedFadeB = -1f
-    private var bedFadeH = -1f
+    private val softPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
 
-    /**
-     * The bed under the turning cover: the cover's deep blur, darkened ([BED_DARK]), over [region] (px), and going on
-     * [BED_TAIL_DP] under it, fading out over what is there as the turn comes in ([flip] 0..1), so the region's end shows
-     * no hard line.
-     */
-    /** 3.7.2: makes [drawBed]'s blur of [cover] ahead, while the long press counts, so the turn's first frame has it. */
+    /** 3.7.2: makes [drawBed]'s blur of [cover] ahead, while the long press counts, so its first frame has it. */
     fun warmBed(cover: Bitmap) { if (!cover.isRecycled) soft(cover) }
 
-    fun drawBed(c: Canvas, cover: Bitmap, region: RectF, density: Float, flip: Float) {
+    /** The album side's ground: the cover's deep blur, darkened ([BED_DARK]), over [region] (px), the whole player. */
+    fun drawBed(c: Canvas, cover: Bitmap, region: RectF) {
         if (cover.isRecycled || region.width() <= 0f || region.height() <= 0f) return
         val b = soft(cover)
-        val th = (BED_TAIL_DP * density).roundToInt().toFloat()
-        val bottom = region.bottom.roundToInt().toFloat()
-        fun image() {
-            val w = region.width(); val h = region.height() + th
-            val k = max(w / b.width, h / b.height)
-            bedM.setScale(k, k)
-            bedM.postTranslate(region.centerX() - b.width * k / 2f, region.top + h / 2f - b.height * k / 2f)
-            c.drawBitmap(b, bedM, bedPaint)
-            c.drawColor(BED_DARK)
-        }
+        val k = max(region.width() / b.width, region.height() / b.height)
+        bedM.setScale(k, k)
+        bedM.postTranslate(region.centerX() - b.width * k / 2f, region.centerY() - b.height * k / 2f)
         val sc = c.save()
-        c.clipRect(region.left, region.top, region.right, bottom)
-        image()
+        c.clipRect(region)
+        c.drawBitmap(b, bedM, bedPaint)
+        c.drawColor(BED_DARK)
         c.restoreToCount(sc)
-        val t = (flip * 2f).coerceIn(0f, 1f)
-        if (t <= 0.004f) return
-        val layer = c.saveLayerAlpha(region.left, bottom, region.right, bottom + th, (255f * t).roundToInt())
-        c.clipRect(region.left, bottom, region.right, bottom + th)
-        image()
-        if (bedFade == null || bedFadeB != bottom || bedFadeH != th) {
-            bedFadeB = bottom; bedFadeH = th
-            // (old SMOOTH_FADE: 9 stops of 1 − smoothstep)
-            val pos = FloatArray(9) { it / 8f }
-            val cols = IntArray(9) { val x = it / 8f; ((255f * (1f - x * x * (3f - 2f * x))).roundToInt() shl 24) }
-            bedFade = android.graphics.LinearGradient(0f, bottom, 0f, bottom + th - 1f, cols, pos, android.graphics.Shader.TileMode.CLAMP)
-        }
-        bedFadePaint.shader = bedFade
-        c.drawRect(region.left - 1f, bottom - 1f, region.right + 1f, bottom + th + 2f, bedFadePaint)
-        c.restoreToCount(layer)
     }
 
     /**
@@ -170,9 +147,9 @@ class Stage(private val changed: () -> Unit) {
      * does not show through it. Ally QA 12-06: Next's card showed the cover's columns down its whole face.
      */
     fun drawGround(c: Canvas, cover: Bitmap, sheet: MirrorCanvas.Sheet?, pane: RectF, coverRect: RectF, density: Float, phone: Boolean,
-                   mirrorK: Float = 1f, dark: Boolean = true, pour: Float = 0f, pourAt: RectF? = null) {
+                   mirrorK: Float = 1f, dark: Boolean = true, pour: Float = 0f, pourAt: RectF? = null, pourMoves: Boolean = false) {
         rect.set(pane); art.set(coverRect)
-        this.pour = pour; pourArt.set(pourAt ?: coverRect)
+        this.pour = pour; this.pourMoves = pourMoves; pourArt.set(pourAt ?: coverRect)
         this.density = density; this.phone = phone
         val clip = c.save()
         c.clipRect(rect)
@@ -189,12 +166,53 @@ class Stage(private val changed: () -> Unit) {
     /** The background only (old drawImmersiveBack), for the page behind a pane that has no cover of its own. */
     fun drawBack(c: Canvas, cover: Bitmap, pane: RectF, density: Float, k: Float = 1f, dark: Boolean = true,
                  /** The poured cover with it (b84 T1: under a cover layer that is fading, the same as that layer's). */
-                 pour: Float = 0f, pourAt: RectF? = null) {
-        rect.set(pane); this.density = density; this.pour = pour
+                 pour: Float = 0f, pourAt: RectF? = null, pourMoves: Boolean = false) {
+        rect.set(pane); this.density = density; this.pour = pour; this.pourMoves = pourMoves
         if (pourAt != null) pourArt.set(pourAt)
         val clip = c.save()
         c.clipRect(rect)
         try { back(c, cover, k, dark) } finally { c.restoreToCount(clip) }
+    }
+
+    /**
+     * The cover's place with the cover gone to the album side (docs/COVER_TURN_PLAN.md 3-2): its own deep blur. The mirror
+     * sheet has the cover in its middle, so a second one of it stood there; the stage's plain background there ended in
+     * hard lines against the mirror. The mirror is sharp where it meets the cover, so as the cover leaves ([left] 0..1)
+     * the blur also runs out over it, mirrored as it is and fading ([SPILL] of the cover's side): no line at the cover's foot.
+     */
+    private fun leftBehind(c: Canvas, cover: Bitmap, left: Float) {
+        if (cover.isRecycled) return
+        if (left > 0.004f) {
+            val x = art.width() * SPILL; val y = art.height() * SPILL
+            spillAt.set(art.left - x, art.top - y, art.right + x, art.bottom + y)
+            softPaint.alpha = (255f * left.coerceAtMost(1f)).roundToInt()
+            c.drawBitmap(spill(cover), null, spillAt, softPaint)
+        }
+        softPaint.alpha = 255
+        c.drawBitmap(soft(cover), null, art, softPaint)
+    }
+
+    private var spillBmp: Bitmap? = null
+    private var spillFor: Bitmap? = null
+    private val spillAt = RectF()
+
+    /** [soft] going on past its edges, turned over at each, whole there and gone at [SPILL] of its side. */
+    private fun spill(cover: Bitmap): Bitmap {
+        spillBmp?.let { if (spillFor === cover) return it }
+        val b = soft(cover); val w = b.width; val h = b.height
+        val px = IntArray(w * h).also { b.getPixels(it, 0, w, 0, 0, w, h) }
+        val ex = (w * SPILL).roundToInt(); val ey = (h * SPILL).roundToInt(); val ow = w + 2 * ex
+        fun back(i: Int, n: Int) = if (i < 0) -1 - i else if (i >= n) 2 * n - 1 - i else i
+        fun keep(i: Int, n: Int, e: Int): Float {
+            val t = ((if (i < 0) -i else if (i >= n) i - n + 1 else 0) / e.toFloat()).coerceIn(0f, 1f)
+            return 1f - t * t * (3f - 2f * t)
+        }
+        val out = IntArray(ow * (h + 2 * ey)) { o ->
+            val x = o % ow - ex; val y = o / ow - ey
+            ((255f * keep(x, w, ex) * keep(y, h, ey)).roundToInt() shl 24) or (px[back(y, h) * w + back(x, w)] and 0xFFFFFF)
+        }
+        return Bitmap.createBitmap(ow, h + 2 * ey, Bitmap.Config.ARGB_8888).apply { setPixels(out, 0, ow, 0, 0, ow, h + 2 * ey) }
+            .also { spillBmp = it; spillFor = cover }
     }
 
     // ---- background (drawImmersiveBack0) ----
@@ -217,11 +235,13 @@ class Stage(private val changed: () -> Unit) {
 
     // ---- the poured cover page (old pourCover / drawPouredCover): the phone's lyrics and queue background ----
     private var pour = 0f
+    private var pourMoves = false
     private val pourArt = RectF()
-    private var pouredBmp: Bitmap? = null
-    private var pouredFor: Bitmap? = null
-    private var pouredKey = 0
+    private val pouredAt = FloatArray(5)
+    private var pouredPage: Poured.Page? = null
     private val pouredPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
+    private val betweenPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
+    private val betweenM = Matrix()
 
     /**
      * The phone's cover page (the cover at its resting place [pourArt] and its mirror under it) as a small blurred copy
@@ -233,32 +253,42 @@ class Stage(private val changed: () -> Unit) {
         // (2.0.3 M1: the cover's place against the pane's, never either alone: the plateau's ground is drawn in the
         // plateau's own coordinates, so as the plateau moved (the lyrics page's controls dipping 12dp) both moved alike
         // and the same picture was blurred again on the main thread every frame, RenderThread sample 2.0.2)
-        val key = intArrayOf(System.identityHashCode(src), (pourArt.left - rect.left).roundToInt(), (pourArt.top - rect.top).roundToInt(),
-            pourArt.width().roundToInt(), pourArt.height().roundToInt(), rect.width().roundToInt(), rect.height().roundToInt()).contentHashCode()
-        if (pouredBmp == null || pouredFor !== src || pouredKey != key) {
-            val sc = POURED_W / rect.width()
-            val pw = POURED_W
-            val ph = max(2, (rect.height() * sc).roundToInt())
-            val b = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888)
-            val bc = Canvas(b)
-            val p = Paint(Paint.FILTER_BITMAP_FLAG)
-            val d = RectF((pourArt.left - rect.left) * sc, (pourArt.top - rect.top) * sc, (pourArt.right - rect.left) * sc, (pourArt.bottom - rect.top) * sc)
-            bc.drawBitmap(src, null, d, p)
-            bc.save(); bc.scale(1f, -1f, 0f, d.bottom); bc.drawBitmap(src, null, d, p); bc.restore()
-            val fade = Paint()
-            fade.shader = android.graphics.LinearGradient(0f, d.bottom, 0f, d.bottom + d.height(), 0x00000000, 0xFF000000.toInt(), android.graphics.Shader.TileMode.CLAMP)
-            fade.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT)
-            bc.drawRect(0f, d.bottom, pw.toFloat(), ph.toFloat(), fade)
-            val px = IntArray(pw * ph)
-            b.getPixels(px, 0, pw, 0, 0, pw, ph)
-            Blur.box3(px, pw, ph, max(1, (pw / POURED_BLUR_DIV).roundToInt()))
-            Blur.dither(px, pw)
-            b.setPixels(px, 0, pw, 0, 0, pw, ph)
-            pouredBmp = b; pouredFor = src; pouredKey = key
-            pouredMade.incrementAndGet()
+        Poured.place(rect, pourArt, pouredAt)
+        var page = pouredPage?.takeIf { it.shows(src, pouredAt) } ?: Poured.find(src, pouredAt)
+        if (page == null) {
+            if (pourMoves && pouredBetween(c, src, (k * POURED_A).coerceIn(0f, 1f))) return
+            page = Poured.make(src, pouredAt)
+            pouredHere.incrementAndGet()
         }
+        pouredPage = page
         pouredPaint.alpha = (255f * (k * POURED_A).coerceIn(0f, 1f)).roundToInt()
-        c.drawBitmap(pouredBmp!!, null, rect, pouredPaint)
+        c.drawBitmap(page.bmp, null, rect, pouredPaint)
+    }
+
+    /**
+     * On the way between two places the cover rests in: the pages of both, each laid so that its cover is where the cover
+     * is now, its edges going on outwards, the one crossing into the other as the place nears it, [k] together. At either
+     * end this is that end's page as it is. False with no page of [src] at all.
+     */
+    private fun pouredBetween(c: Canvas, src: Bitmap, k: Float): Boolean {
+        val (a, b) = Poured.near(src, pouredAt) ?: return false
+        val da = a.far(pouredAt)
+        val t = if (b == null) 0f else da / max(1e-3f, da + b.far(pouredAt))
+        // (b over a: as much of a as leaves k in all)
+        lay(c, a, k * (1f - t) / max(1e-3f, 1f - k * t))
+        if (b != null) lay(c, b, k * t)
+        return true
+    }
+
+    private fun lay(c: Canvas, p: Poured.Page, k: Float) {
+        if (k <= 0.004f) return
+        val sx = pourArt.width() / max(1e-3f, p.at[2] - p.at[0]); val sy = pourArt.height() / max(1e-3f, p.at[3] - p.at[1])
+        betweenM.setScale(sx, sy)
+        betweenM.postTranslate(pourArt.left - p.at[0] * sx, pourArt.top - p.at[1] * sy)
+        p.shader.setLocalMatrix(betweenM)
+        betweenPaint.shader = p.shader
+        betweenPaint.alpha = (255f * k.coerceAtMost(1f)).roundToInt()
+        c.drawRect(rect, betweenPaint)
     }
 
     private fun fxState(cover: Bitmap, dark: Boolean): BackgroundState? {
@@ -305,6 +335,7 @@ class Stage(private val changed: () -> Unit) {
     }
 
     // ---- the cover ----
+    private val coverAt = RectF()
     private val coverP = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
     private val coverM = Matrix()
 
@@ -312,7 +343,7 @@ class Stage(private val changed: () -> Unit) {
     var coverRadius = 0f
     private val coverClip = android.graphics.Path()
 
-    fun drawCover(c: Canvas, cover: Bitmap, r: RectF, a: Float) {
+    fun drawCover(c: Canvas, cover: Bitmap, r: RectF, a: Float, halves: Halves? = null, shown: Float = 1f) {
         if (r.width() < 1f || r.height() < 1f) return
         val s = max(r.width() / cover.width, r.height() / cover.height)
         coverM.setScale(s, s)
@@ -321,7 +352,12 @@ class Stage(private val changed: () -> Unit) {
         val sv = c.save()
         if (coverRadius > 0.5f) { coverClip.rewind(); coverClip.addRoundRect(r, coverRadius, coverRadius, android.graphics.Path.Direction.CW); c.clipPath(coverClip) }
         else c.clipRect(r)
-        c.drawBitmap(cover, coverM, coverP)
+        if (halves != null) {
+            val x = r.left + (r.width() - cover.width * s) / 2f; val y = r.top + (r.height() - cover.height * s) / 2f
+            coverAt.set(x, y, x + cover.width * s, y + cover.height * s)
+            halves.draw(c, cover, coverAt, shown)
+        }
+        else c.drawBitmap(cover, coverM, coverP)
         c.restoreToCount(sv)
     }
 
@@ -337,6 +373,7 @@ class Stage(private val changed: () -> Unit) {
      * album background (user 12-03 20:31).
      */
     private fun mirrors(c: Canvas, cover: Bitmap, sheet: MirrorCanvas.Sheet) {
+        if (Without.MIRROR.now) return
         val ly = c.saveLayer(rect, null)
         val t0 = com.oneuibook.siren.next.ci.FrameStats.begin("stage.mirror")
         MirrorCanvas.draw(c, sheet, art, 1f)
@@ -391,19 +428,18 @@ class Stage(private val changed: () -> Unit) {
     }
 
     companion object {
-        /** (2.0.3 M3) Poured cover pages blurred since the frame report last read it. */
+        /** (2.0.3 M3) Poured cover pages blurred since the frame report last read it; and how many of them by a drawing itself, on the main thread. */
         @JvmField val pouredMade = java.util.concurrent.atomic.AtomicInteger()
+        @JvmField val pouredHere = java.util.concurrent.atomic.AtomicInteger()
         private const val BLACK = 0xFF000000.toInt()
-        /** Old BED_DARK: the darkening over the blurred cover the album side lies on; the bed's fade under the region. */
+        /** Old BED_DARK: the darkening over the blurred cover the album side lies on. */
         private const val BED_DARK = 0xB8141416.toInt()
-        private const val BED_TAIL_DP = 120f
-        /** Old pourCover: the cover is shrunk to this width, blurred by width / div, laid at this alpha. */
-        private const val POURED_W = 96
-        private const val POURED_BLUR_DIV = 22f
+        /** Old pourCover: the blurred page ([Poured]) is laid at this alpha. */
         private const val POURED_A = 0.9f
         /** Old soft(): the album side's bed is the cover this wide, blurred by this radius. */
         private const val SOFT_W = 96
         private const val SOFT_R = 8
+        private const val SPILL = 0.3f
         /** Build at once on the drawing thread (the unit tests look at a frame right after asking). */
         @JvmField var inline = false
         private val WORK = Executors.newSingleThreadExecutor { r -> Thread(r, "siren-mirror").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }

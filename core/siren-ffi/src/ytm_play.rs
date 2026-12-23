@@ -63,6 +63,8 @@ pub fn ytm_is_media_url(url: String) -> bool {
 pub struct YtmPremium {
     pub audio: Option<YtmAudio>,
     pub line: Option<String>,
+    /// The account asked for it without the token that YouTube lets Premium alone go without.
+    pub tokenless: bool,
 }
 
 #[uniffi::export(with_foreign)]
@@ -70,6 +72,10 @@ pub trait YtmHost: Send + Sync {
     /// The video's audio by the app's signed-in player, less the profiles refused for it; `visitor`: the anonymous visitor
     /// id. None: it is not set up. Must not throw.
     fn premium(&self, video: String, refused: Vec<String>, visitor: Option<String>) -> Option<YtmPremium>;
+
+    /// Whether the signed-in account's songs have to be asked for with a token: kept for the account by the app. Must not
+    /// throw.
+    fn needs_token(&self, needs: bool);
 
     /// How long a song's start took, for the self test. No address. Must not throw.
     fn started(&self, line: String);
@@ -85,7 +91,12 @@ impl Host for App {
         said.map(|p| Premium {
             audio: p.audio,
             line: p.line,
+            tokenless: p.tokenless,
         })
+    }
+
+    fn needs_token(&self, needs: bool) {
+        self.0.needs_token(needs);
     }
 
     fn started(&self, line: &str) {

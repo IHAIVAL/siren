@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBars
 import com.oneuibook.siren.next.local.ofYtm
-import dev.chrisbanes.haze.hazeSource
+import com.oneuibook.siren.next.look.glassSource
 import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.mandatorySystemGestures
@@ -71,8 +71,7 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
     val liked by m.liked.ids.collectAsState()
     // the one menu host (old GlassMenu): popovers and sheets over everything, closed first by Back
     val menus = remember { MenuHost() }
-    menus.others = { m.menu.item != null || m.menu.picking != null || m.menu.sharing != null || m.menu.asking != null || m.menu.savingQueue != null || app.linking != null || app.lyricsInfo != null || app.editing != null || app.sharing != null || app.myMotionAsk != null || app.coverEdit != null }
-    menus.closeOthers = { m.menu.close(); m.menu.picking = null; m.menu.sharing = null; m.menu.unlike = null; m.menu.answer(false); m.menu.savingQueue = null; app.linking = null; app.lyricsInfo = null; app.editing = null; app.sharing = null; app.myMotionAsk = null; app.coverEdit?.cancel?.invoke(); app.coverEdit = null }
+    menus.others = { app.coverEdit != null }
     // the app tour on the first launch, once (old MainActivity: TourPage.shouldAutoShow)
     // (3.6.0 item 7: after an update, the 새 기능 page once; a first install has the tour, and that version's page as seen)
     LaunchedEffect(Unit) {
@@ -277,12 +276,12 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
         // (old MainActivity.onMiniDragEnd: open on a flick up faster than 400dp/s, or past 35% when not flung down)
         val letGo = remember(span) { { vy: Float ->
             val k = motion.open.value
-            motion.run(motion.open, if (vy < -OPEN_FLING_DP || (vy <= OPEN_FLING_DP && k > 0.35f)) 1f else 0f); Unit
+            motion.run(motion.open, if (vy < -OPEN_FLING_DP || (vy <= OPEN_FLING_DP && k > 0.35f)) 1f else 0f, -vy / span); Unit
         } }
         // (the app under the menus is recorded: their glass blurs it, old GlassMenu over Glass.Backdrop. Ally QA 12-06: the
         // old sheets were frosted with the cover's colours in them, Next's plain white)
         val appBack = rememberHazeState()
-        Box(Modifier.fillMaxSize().hazeSource(appBack)) {
+        Box(Modifier.fillMaxSize().glassSource(appBack)) {
             // (the pages make room for the player beside them once it is there, not on its way: b32 item 2; the music bar
             // is drawn until the player growing out of it covers it)
             val beside by remember(motion) { androidx.compose.runtime.computedStateOf { motion.open.value >= 1f } }
@@ -295,7 +294,7 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
                     if (besideW > 0f) ({ motion.expand.value >= 1f }) else ({ motion.open.value >= com.oneuibook.siren.next.layout.Layout.GROW_OPAQUE })
                 }
                 androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.browse.LocalPagesCovered provides covered) {
-                    Pages(app, mod, win, kind, actions, beside, barFolded, { motion.open.value >= com.oneuibook.siren.next.layout.Layout.GROW_OPAQUE }, lift, letGo, move) { motion.run(motion.open, 1f) }
+                    Pages(app, mod, win, kind, actions, beside, barFolded, { motion.open.value >= com.oneuibook.siren.next.layout.Layout.GROW_OPAQUE }, lift, letGo, move, miniDown = motion::drawAhead) { motion.run(motion.open, 1f) }
                 }
             }
         }

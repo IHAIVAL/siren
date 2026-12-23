@@ -6,6 +6,12 @@ data class Word(val startMs: Long, val durMs: Long, val text: String) {
 }
 
 /**
+ * What sounds behind a line (background vocals), sung along with it or after it: its text without the brackets it is
+ * written in, [words] empty when only the line is timed.
+ */
+data class Backing(val startMs: Long, val endMs: Long, val text: String, val words: List<Word> = emptyList(), val trans: String? = null, val pron: String? = null)
+
+/**
  * One lyric line. [startMs] −1: unsynced. [trans]: the source's own Korean line (never machine translation unless the
  * user turns that on, N10); [pron]: how it sounds in Hangul (Sing, §3.3).
  */
@@ -20,6 +26,9 @@ data class Line(
     val explicitEnd: Boolean = endMs > startMs,
     /** A note of the app's own over the lyrics ("다른 버전 가사 · 시간은 대략", [LyricsBorrow]): shown as a credit line. */
     val note: Boolean = false,
+    /** Who sings it: the song's singers numbered from 1 as the lyrics name them, −1 all together, 0 when they do not say. */
+    val voice: Int = 0,
+    val backing: Backing? = null,
 ) {
     /** (asked of the core once a line: the page asks it of every line at every frame) */
     @Transient private var creditLine: Boolean? = null

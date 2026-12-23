@@ -682,7 +682,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
         "sound: " + out.report(), "player: " + (if (local.owns) "own" else if (store.value.track == null) "nothing" else if (store.value.output.remote) "another device" else "spotify here") + (if (broken.isEmpty()) "" else ", ${broken.size} files not opened"),
         "start: $startMs ms", "folders: ${folders.scan.value.folders.size}, songs ${folders.state.value.songs.size}, unread ${folders.scan.value.unread ?: 0}",
         "spotify: ${spotify.step}, ${if (auth.loggedIn) "signed in" else "signed out"}, WebView2 ${spotify.engine}, Widevine ${spotify.widevine}",
-        "youtube music: ${if (YtmAuth.signedIn) "signed in" else "signed out"}, " + songless("${YtmItx.lastLine ?: "no song asked"}, tokens ${YtmItx.guardLine()}" +
+        "youtube music: ${if (YtmAuth.signedIn) "signed in, " + YtmItx.accountLine() else "signed out"}, " + songless("${YtmItx.lastLine ?: "no song asked"}, tokens ${YtmItx.guardLine()}" +
             listOfNotNull(YtmStream.lastMiss, YtmStream.lastBreak).joinToString("") { ", $it" }),
         "place: ${if (home.installed) "installed" else if (home.here == null) "none" else "unpacked"}, there ${home.version()}, update ${update.step.value}",
         "label: ${label ?: "not tried"}", "touch: $touch", "media keys: ${keys.said}", "taskbar: ${tray.said}",

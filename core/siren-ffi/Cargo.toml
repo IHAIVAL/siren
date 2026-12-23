@@ -18,6 +18,7 @@ name = "uniffi-bindgen"
 required-features = ["bindgen"]
 
 [dependencies]
+siren-adb = { workspace = true }
 siren-audio = { workspace = true }
 siren-link = { workspace = true }
 siren-lyrics = { workspace = true }

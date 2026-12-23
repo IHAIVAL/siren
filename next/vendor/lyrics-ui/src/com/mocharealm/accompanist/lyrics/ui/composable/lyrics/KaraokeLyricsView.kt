@@ -108,6 +108,10 @@ fun KaraokeLyricsView(
     // viewport's one layer; null: they run to the view's foot, as published)
     footEdge: (() -> Dp)? = null,
     footFade: Dp = 0.dp,
+    // (Siren 3.15.0: the page is kept but not shown: the lines stand at the sung one, moving with it at once, and the
+    // pictures round it are made as the song goes on; shown again, it goes on from there. False: as published, but for a
+    // new list's first place, which is the sung line's)
+    standing: Boolean = false,
 ) {
     val currentProvider by rememberUpdatedState(currentPosition)
     val timeProvider = remember { { currentProvider() } }
@@ -140,6 +144,8 @@ fun KaraokeLyricsView(
             warmUp = { next -> warmShownLines(next, listState.firstVisibleItemIndex, viewPx, gapPx, phoneticNow) },
         ) ?: return@BoxWithConstraints
         val timeline = scene.timeline
+        remember(listState) { if (listState.fresh) listState.standing = true }
+        if (standing && !listState.standing) listState.standing = true
         // A single main-vocal row, excluding phonetics, translation and nested vocals.
         // Reuse prepared metrics so font size, line height and font scale stay consistent.
         val breathingLineHeight = remember(scene.lyrics, density) {
@@ -181,7 +187,23 @@ fun KaraokeLyricsView(
         ) {
             mapping.itemIndex(timeline.focus.value.firstIndex)
         }
-        SideEffect { listState.setInterludeItem(focus.activeInterludeIndex?.let(mapping::itemIndex) ?: -1) }
+        SideEffect {
+            listState.setInterludeItem(focus.activeInterludeIndex?.let(mapping::itemIndex) ?: -1)
+            listState.sungItem = { mapping.itemIndex(timeline.focus.value.firstIndex) }
+            scene.resources.hidden = standing
+        }
+        LaunchedEffect(listState, timeline, standing) {
+            if (standing) {
+                // (a drag or a follow under way ends; what is not placed is not measured by itself as its state changes)
+                listState.isManualScrolling = false
+                snapshotFlow { listState.sungItem() to listState.isScrollInProgress }.collect { listState.remeasurement?.forceRemeasure() }
+            } else if (listState.standing) {
+                // (on screen: the time has reached the lines, and the sung one its place, before they follow again)
+                snapshotFlow { listState.ready }.first { it }
+                repeat(2) { withFrameNanos { } }
+                listState.standing = false
+            }
+        }
         val listItems =
             remember(scene.lyrics, timeline, mapping) {
                 sourceIndices.map { index ->
@@ -211,7 +233,9 @@ fun KaraokeLyricsView(
                                         8f * density.density
                                     else 0f) +
                                     (line?.translation?.size?.height ?: 0) +
-                                    (line?.phonetic?.size?.height ?: 0))
+                                    (line?.phonetic?.size?.height ?: 0) +
+                                    // (Siren, duet: the background vocals are always there)
+                                    (line?.after?.sumOf { it.settledHeight(timeline.state, showTranslation, showPhonetic, density.density, nested = true).toDouble() } ?: 0.0).toFloat())
                                 .toInt(),
                     )
                 }

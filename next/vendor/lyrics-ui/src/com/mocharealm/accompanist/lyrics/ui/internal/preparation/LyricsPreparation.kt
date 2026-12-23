@@ -179,9 +179,16 @@ private fun prepareLine(
             textMotion = TextMotion.Animated,
             lineBreak = LineBreak.Paragraph,
         )
-    val animatedPhoneticStyle = phoneticStyle.copy(textMotion = TextMotion.Animated)
+    // (Siren, duet: background vocals' captions are smaller than the line's by as much as the vocals are)
+    val captionScale =
+        if (accompaniment && accompanimentStyle.fontSize.isSp && normalStyle.fontSize.isSp)
+            accompanimentStyle.fontSize.value / normalStyle.fontSize.value
+        else 1f
+    fun caption(style: TextStyle) =
+        if (captionScale == 1f || !style.fontSize.isSp) style else style.copy(fontSize = style.fontSize * captionScale)
+    val animatedPhoneticStyle = caption(phoneticStyle).copy(textMotion = TextMotion.Animated)
     val animatedTranslationStyle =
-        translationStyle.copy(
+        caption(translationStyle).copy(
             textMotion = TextMotion.Animated,
             lineBreak = LineBreak.Paragraph,
         )
@@ -307,12 +314,9 @@ private fun prepareLine(
                 layoutWidth, fontScale,
             )
         }
-    val mainTextStart = line.syllables.minOfOrNull { it.start } ?: line.start
-    fun textStart(nestedLine: PreparedLine) =
-        nestedLine.source.syllables.minOfOrNull { it.start } ?: nestedLine.source.start
-    val orderedNested = nested.sortedBy { textStart(it) }
-    val before = orderedNested.filter { textStart(it) < mainTextStart }
-    val after = orderedNested.filter { textStart(it) >= mainTextStart }
+    // (Siren, duet: background vocals go under their line, those that start before it too; as published these went over it)
+    val before = emptyList<PreparedLine>()
+    val after = nested.sortedBy { it.source.syllables.minOfOrNull { s -> s.start } ?: it.source.start }
     val translationText = line.translation?.takeIf { it.isNotBlank() }
     val wrappedTranslation =
         translationText?.let {
@@ -325,10 +329,12 @@ private fun prepareLine(
             val aligned = alignPhoneticLineBreaks(phonetic, translationRows)
             wrapTextWithBalancedLineBreaks(aligned, animatedPhoneticStyle, layoutWidth, measurer)
         }
+    // (Siren, duet: a row on the right ends at its last letter, not at the space it was broken at)
+    val rowEnd = Regex("[ \\u3000]+(?=[\\r\\n])")
     fun captionLayout(text: String?, style: TextStyle) =
         text?.let {
             measurer.measure(
-                it,
+                if (rightAligned) it.replace(rowEnd, "") else it,
                 style.copy(textAlign = if (rightAligned) TextAlign.Right else TextAlign.Left),
                 constraints = Constraints(maxWidth = layoutWidth.toInt().coerceAtLeast(1)),
             )

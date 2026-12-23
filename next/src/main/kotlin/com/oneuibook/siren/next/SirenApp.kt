@@ -268,6 +268,18 @@ class SirenApp : Application() {
         library.remakeArt()
     }
 
+    /**
+     * The system wants memory: the lyrics' line pictures go but for those on screen ([com.oneuibook.siren.next.ui.LyricsMemory]).
+     * Android 14 and later says so only as the app leaves the screen and in the background; before, also while it runs short.
+     */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        @Suppress("DEPRECATION")
+        if (level >= TRIM_MEMORY_RUNNING_LOW) com.oneuibook.siren.next.ui.LyricsMemory.letGo()
+    }
+
+    override fun onLowMemory() { super.onLowMemory(); com.oneuibook.siren.next.ui.LyricsMemory.letGo() }
+
     override fun onCreate() {
         super.onCreate()
         com.oneuibook.siren.next.ci.Startup.processStarted(this)
@@ -801,7 +813,7 @@ class SirenApp : Application() {
             { s, raw -> com.oneuibook.siren.next.lyrics.LyricsBorrow.forTrack(raw, s.track?.title, s.track?.durationMs ?: 0L,
                 lyricOffsets.startOf(s.track?.id), null, s.bpm ?: 0f) ?: raw }) { id -> lyricOffsets.shiftOf(id) }
         // the watch's Now Bar, on a phone whose watch has Siren (docs/WATCH_PLAN.md 8)
-        dormant.whenAwake { com.oneuibook.siren.next.watch.SirenWatch.follow(this) }
+        dormant.whenAwake { com.oneuibook.siren.next.watch.Watch.follow(this) }
         // the cover's colours become the player's once its art is made (the plateau glow follows, §3.1)
         scope.launch {
             // (user 12-12 "커버도 걍 평균값 벹어": while the song's Canvas plays, its averaged still's colours)
@@ -890,6 +902,7 @@ class SirenApp : Application() {
         // (Siren 링크: the user's other Sirens on the same Wi-Fi; off until Settings > 내 Siren 기기)
         link = com.oneuibook.siren.next.link.Link(this)
         link.install()
+        com.oneuibook.siren.next.watch.Watch.start(this)
         if (!ci) dormant.whenAwake { shared.start() }
         // back online (roadmap P2): what stopped for no network or a server error goes again now, not at the next start
         if (!ci) dormant.whenAwake { runCatching {

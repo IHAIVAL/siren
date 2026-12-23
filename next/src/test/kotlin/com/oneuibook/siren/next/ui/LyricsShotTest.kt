@@ -13,9 +13,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.oneuibook.siren.next.lyrics.Backing
 import com.oneuibook.siren.next.lyrics.Line
 import com.oneuibook.siren.next.lyrics.Lyrics
 import com.oneuibook.siren.next.lyrics.LyricsTimeline
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -34,7 +36,8 @@ class LyricsShotTest {
     /** Where the synced page's letters start in a page 24dp in: the library's 16dp inside it. */
     private val SYNCED_START = 24f + 16f
 
-    @Before fun pace() = Frames.pace()
+    // (each test its own frames: after another one a page stayed empty)
+    @Before fun pace() { Frames.pace(); Frames.fresh() }
 
     private val song = Lyrics(listOf(
         Line(0, 0, "作词 : Someone"),
@@ -265,5 +268,120 @@ class LyricsShotTest {
         assertTrue("footer drawn", greenRows.isNotEmpty())
         val lastLit = (0 until b.height).last { y -> (0 until b.width).any { x -> val c = b.getPixel(x, y); (c shr 16 and 255) > 90 && (c shr 8 and 255) > 90 && (c and 255) > 90 } }
         assertTrue("footer under the last line ($lastLit, ${greenRows.first()})", greenRows.first() > lastLit)
+    }
+
+    /**
+     * (user 12-23 on the picture of the queue sheet, "이라믄 가사 작아질필요 없지 않나") The sheet up leaves the line and its
+     * translation as large as they are over the cover; a translation with no room goes, and only a line taller than the
+     * room by itself is drawn smaller, all of it.
+     */
+    @Test fun theSheetLeavesTheLineItsSize() {
+        val lines = LyricsTimeline.shown(song, sing = false, preview = true)
+        // how tall the drawn line is, dp, in a box of 100dp with [room] dp over its foot
+        fun tall(name: String, room: Float?, up: Float = 1f): Float {
+            var top = Float.NaN
+            // (the line reaches further right than its translation: drawn, not only the translation, which is ready first)
+            val d = shot("rise_$name", 411, 160, drawn = { bright(it, it.width / 2, 0, it.width, it.height, min = 60) > 0 }) {
+                LyricsPreview(lines, { 13_000L }, Modifier.padding(top = 50.dp).size(360.dp, 100.dp), LyricsStyle.ofSp(24f), onTop = { top = it },
+                    rise = room?.let { LineRise(it) { up } })
+            }.second
+            return 100f - top / d
+        }
+        val rest = tall("rest", null)
+        assertTrue("a line on two rows with its translation: $rest", rest > 70f)
+        assertEquals("room for all", rest, tall("room", rest + 1f), 0.5f)
+        assertEquals("the sheet down", rest, tall("down", 20f, up = 0f), 0.5f)
+        val alone = tall("alone", rest - 4f)
+        assertTrue("without its translation: $alone of $rest", alone < rest - 12f && alone > rest - 40f)
+        assertEquals("the line itself the same size in less room", alone, tall("alone2", alone + 1f), 0.5f)
+        assertEquals("a line with no room: all of it, in the room", alone * 0.8f, tall("small", alone * 0.8f), 1f)
+        val half = tall("half", rest - 4f, up = 0.5f)
+        assertTrue("on its way: $half between $alone and $rest", half > alone + 2f && half < rest - 2f)
+    }
+
+    private val duet = Lyrics(listOf(
+        Line(1000, 4000, "Leave the light on", trans = "불을 켜 둬", voice = 1, backing = Backing(3000, 6000, "ooh the light", trans = "오 불빛")),
+        Line(5000, 7000, "I will be home", trans = "집에 갈게", voice = 2, backing = Backing(6500, 9000, "be home")),
+        Line(8000, 9500, "Two windows", voice = -1),
+        Line(18_000, 20_000, "One more mile", voice = 2),
+    ), synced = true)
+
+    private fun rightmost(b: Bitmap, y0: Int, y1: Int, min: Int): Int =
+        (b.width - 1 downTo 0).firstOrNull { x -> bright(b, x, y0, x + 1, y1, min) > 0 } ?: -1
+
+    /**
+     * (12-23, "듀엣 좌우 가사와 배경 보컬") The lyrics page of a duet: the other singer's line ends at the lines' right edge,
+     * its translation too, and the background vocals are under their line's translation, on its side and smaller. The next
+     * line goes to its place at its start, the last one's background vocals sounding on.
+     */
+    @Test fun aDuetsPage() {
+        val lines = LyricsTimeline.shown(duet, sing = false, preview = false)
+        fun page(at: Long) = shot("duet_page_$at", 411, 700) {
+            LyricsPage(lines, { at }, {}, Modifier.padding(horizontal = 24.dp).size(363.dp, 700.dp), anchor = 200.dp)
+        }
+        // the letters between two heights (dp): where they begin and end, and how tall all of them are
+        fun Pair<Bitmap, Float>.box(from: Int, to: Int): FloatArray {
+            val (b, d) = this
+            val y0 = (from * d).toInt(); val y1 = (to * d).toInt()
+            val rows = (y0 until y1).filter { bright(b, 0, it, b.width, it + 1, 80) > 0 }
+            assertTrue("letters between $from and $to dp", rows.isNotEmpty())
+            return floatArrayOf(leftmost(b, y0, y1, 80) / d, rightmost(b, y0, y1, 80) / d, (rows.last() - rows.first()) / d)
+        }
+        val left = SYNCED_START; val right = 411f - SYNCED_START
+        val first = page(3_600)
+        val line = first.box(196, 236); val behind = first.box(264, 290)
+        assertEquals("the first singer's line on the left", left, line[0], 3f)
+        assertEquals("what sounds behind it under its translation, on its side", left, behind[0], 3f)
+        assertTrue("and smaller: ${behind[2]} of ${line[2]}", behind[2] < line[2] * 0.85f)
+        val second = page(5_400)
+        val other = second.box(196, 236); val caption = second.box(236, 262)
+        assertEquals("the other singer's line at the right edge, in its place while the first one's background sounds", right, other[1], 3f)
+        assertTrue("and not from the left: ${other[0]}", other[0] > 120f)
+        assertEquals("its translation too", right, caption[1], 3f)
+        assertTrue(caption[0] > 200f)
+    }
+
+    /** (user 12-23 on the pictures of a duet, "미리보기에선 하지 말자 이거") The preview of a duet, point for point as one singer's. */
+    @Test fun aDuetsPreviewLooksAsOneSingers() {
+        val alone = duet.copy(lines = duet.lines.map { it.copy(voice = 0, backing = null) })
+        // (a line and its background; the other singer's; its background alone; a break)
+        for (at in listOf(3_600L, 5_400L, 7_600L, 14_000L)) {
+            val (a, b) = listOf(duet, alone).mapIndexed { i, l ->
+                val pre = LyricsTimeline.shown(l, sing = true, preview = true)
+                shot("duet_preview_${at}_$i", 411, 160, drawn = { at == 7_600L || bright(it, 0, 0, it.width, it.height, 120) > 0 }) {
+                    LyricsPreview(pre, { at }, Modifier.offset(24.dp, 20.dp).size(363.dp, 110.dp))
+                }.first
+            }
+            assertTrue("at $at", a.sameAs(b))
+        }
+    }
+
+    /**
+     * One line of the preview fades into the next: never less light than the fainter of the two gives, never more than the
+     * brighter one. (The line went out for the frame the fade began in, and flashed back in the one after it.)
+     */
+    @Test fun theLineChangeDoesNotFlash() {
+        val pre = LyricsTimeline.shown(duet.copy(lines = listOf(Line(1000, 4000, "Leave the light on"), Line(4000, 7000, "I will be home then"))), sing = false, preview = true)
+        val clock = androidx.compose.runtime.mutableLongStateOf(3_990L)
+        val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        act.setContent { Box(Modifier.fillMaxSize().background(Color.Black)) {
+            LyricsPreview(pre, { clock.longValue }, Modifier.offset(24.dp, 20.dp).size(363.dp, 110.dp))
+        } }
+        val d = act.resources.displayMetrics.density
+        val bmp = Bitmap.createBitmap((411 * d).toInt(), (160 * d).toInt(), Bitmap.Config.ARGB_8888)
+        val px = IntArray(bmp.width * bmp.height)
+        fun light(): Long {
+            bmp.eraseColor(0); act.window.decorView.draw(Canvas(bmp))
+            bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+            return px.sumOf { (it and 255).toLong() }
+        }
+        fun rest(): Long { repeat(12) { Frames.work(); root(act.window.decorView)?.measureAndLayoutForTest(); Frames.run(64) }; return light() }
+        val before = rest()
+        assertTrue("the first line drawn", before > 0)
+        clock.longValue = 4_010L
+        val frames = (1..30).map { Frames.run(16); if (it % 4 == 0) Frames.work(2); light() }
+        val after = rest()
+        val low = minOf(before, after) * 0.8; val high = maxOf(before, after) * 1.2
+        assertTrue("$before → $after: $frames", frames.all { it > low && it < high })
     }
 }

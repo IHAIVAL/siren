@@ -184,13 +184,21 @@ fun LyricsLazyColumn(
                     val top = contentPadding.calculateTopPadding().roundToPx()
                     val bottom = contentPadding.calculateBottomPadding().roundToPx()
                     val spacing = itemSpacing.roundToPx()
-                    val buffer =
-                        beyondBounds.roundToPx() +
-                            if (scrollChain != null && state.chain.active) height else 0
+                    // (Siren 3.15.0: as far as the springs reach now, not a whole view; reach grows only as the list
+                    // scrolls, and tryPlacementScroll looks at it again on each step, before the frame is drawn)
+                    val beyond = beyondBounds.roundToPx()
+                    // (read here: the list is measured again as the springs start and rest)
+                    val springing = scrollChain != null && state.chain.active
+                    fun buffer() = beyond + if (springing) state.chain.reach().roundToInt() else 0
+                    val buffer = Snapshot.withoutReadObservation { buffer() }
                     val childWidth = (width - left - right).coerceAtLeast(0)
+                    // (Siren 3.15.0: read here, so the list is measured again as the sung item changes)
+                    val stand = if (state.standing) state.sungItem().coerceAtMost(items.lastIndex) else -1
                     Snapshot.withoutReadObservation {
                         state.configure(items, indices, childWidth, spacing, top, bottom, height)
+                        if (stand >= 0) state.standAt(stand)
                         state.chain.configure(items.size, scrollChain, state.position, height)
+                        if (stand >= 0) state.chain.reset(state.position)
                     }
                     val position = Snapshot.withoutReadObservation { state.position }
                     val startIndex =
@@ -242,6 +250,8 @@ fun LyricsLazyColumn(
                     Snapshot.withoutReadObservation {
                         if (layoutChanged) state.recordLayoutChange()
                         state.updateRange(top, bottom, height)
+                        // (Siren 3.15.0: the items over it now have their measured heights)
+                        if (stand >= 0) state.standAt(stand)
                         state.chain.rebase(state.position)
                     }
                     state.chain.retain(startIndex, index)
@@ -275,11 +285,13 @@ fun LyricsLazyColumn(
                         positions[i] = top + itemTop
                         itemTop += measured[i].height.toDouble() + spacing
                     }
+                    if (stand >= 0) Snapshot.withoutReadObservation { state.chain.reset(state.position) }
                     val measuredEnd = index
                     val endTop = itemTop
                     val chainWasActive = state.chain.active
                     state.tryPlacementScroll = {
                         val current = state.position
+                        val buffer = buffer()
                         val first =
                             state.heights.itemAt((current - top - buffer).coerceAtLeast(0.0))
                         val covered =

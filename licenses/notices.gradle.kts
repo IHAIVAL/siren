@@ -16,13 +16,16 @@ import java.util.zip.ZipInputStream
  *   extra["licenses.target"]    = what that is built for       "x86_64-pc-windows-msvc", or "aarch64-linux-android"
  *   extra["licenses.inside"]    = a text written by hand about what no list tells (Skia inside Skiko, source taken in and changed, ...);
  *                                 not needed where there is no such thing (the watch)
+ *   extra["licenses.more"]      = further lists of the app,    not needed; for the phone mapOf("licensesFast" to "fastRuntimeClasspath"): a build
+ *                                 for builds with other        of it with other libraries, made by a task of that name into a folder of that name
+ *                                 libraries                    beside build/licenses
  *   extra["licenses.beside"]    = whole texts to lie beside    not needed; for the phone listOf("../licenses/texts/onnxruntime-1.32.0.txt"),
  *                                 which is ThirdPartyNotices.txt of Microsoft's own onnxruntime package of the version the app uses
  *   apply(from = "../licenses/notices.gradle.kts")
  */
 fun told(name: String) = checkNotNull(extra["licenses.$name"]) { "say licenses.$name first" }
 val app = told("app") as String
-val classpath = told("classpath") as String
+@Suppress("UNCHECKED_CAST") val lists = mapOf("licenses" to told("classpath") as String) + (if (extra.has("licenses.more")) extra["licenses.more"] as Map<String, String> else emptyMap())
 @Suppress("UNCHECKED_CAST") val rust = told("rust") as Map<String, String>
 val target = told("target") as String
 val inside = if (extra.has("licenses.inside")) file(extra["licenses.inside"] as String) else null
@@ -54,7 +57,7 @@ fun texts(z: ZipInputStream, into: MutableList<String>) {
     }
 }
 
-fun jars(): List<Part> = configurations[classpath].resolvedConfiguration.resolvedArtifacts.map { a ->
+fun jars(classpath: String): List<Part> = configurations[classpath].resolvedConfiguration.resolvedArtifacts.map { a ->
     val id = a.moduleVersion.id
     fun pom(group: String, name: String, version: String): GPathResult =
         XmlSlurper(false, false).parse(configurations.detachedConfiguration(dependencies.create("$group:$name:$version@pom")).apply { isTransitive = false }.singleFile)
@@ -100,10 +103,10 @@ fun crates(workspace: File, root: String): List<Part> {
     }
 }
 
-val licenses = tasks.register("licenses") {
+for ((task, classpath) in lists) tasks.register(task) {
     val texts = here.resolve("texts")
     val own = file("../LICENSE")
-    val to = layout.buildDirectory.dir("licenses")
+    val to = layout.buildDirectory.dir(task)
     inputs.files(configurations[classpath], here, listOfNotNull(inside), beside, own, rust.keys.map { "$it/Cargo.lock" })
     inputs.property("target", target)
     outputs.dir(to)
@@ -113,7 +116,7 @@ val licenses = tasks.register("licenses") {
         out.mkdirs()
         own.copyTo(out.resolve("Siren-MIT.txt"))
         for (f in beside) f.copyTo(out.resolve(f.name))
-        val parts = (jars() + rust.flatMap { (folder, crate) -> crates(file(folder), crate) }).distinctBy { it.name to it.version }.sortedBy { it.name.lowercase() }
+        val parts = (jars(classpath) + rust.flatMap { (folder, crate) -> crates(file(folder), crate) }).distinctBy { it.name to it.version }.sortedBy { it.name.lowercase() }
         val gpl = parts.any { "innertubex" in it.name }
         for (n in listOfNotNull("GPL-3.0.txt".takeIf { gpl }, "Apache-2.0.txt", "MPL-2.0.txt".takeIf { parts.any { p -> "MPL" in p.licence || "Mozilla" in p.licence } })) texts.resolve(n).copyTo(out.resolve(n))
         val notices = LinkedHashMap<String, Pair<String, MutableList<String>>>()
@@ -133,6 +136,8 @@ val licenses = tasks.register("licenses") {
                 append("https://github.com/rust-lang/rust\n\n")
             }
             append("The libraries in it. The licences many of them share are beside this file in full; the source of each is at its address.\n\n")
+            if (parts.any { it.name.startsWith("com.google.android.gms:") })
+                append("The exception is Google's Play services libraries (com.google.android.gms): Google gives them out without their source.\n\n")
             for (p in parts) append("${p.name} ${p.version}: ${p.licence}" + (if (p.home.isEmpty()) "" else ", ${p.home}") + "\n")
             if (inside != null) append(line).append("What comes with them or lies inside them:\n\n").append(inside.readText().trim())
             for ((t, of) in notices.values) append(line).append(of.joinToString(", ")).append("\n\n").append(t)

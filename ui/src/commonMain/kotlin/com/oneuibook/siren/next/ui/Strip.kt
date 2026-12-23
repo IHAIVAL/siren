@@ -103,7 +103,7 @@ fun NowStrip(
         if (face) Box(Modifier.fillMaxSize().glass(back, RoundedCornerShape(r.dp), faceTint, dark, blurDp = 28f, alpha = { 1f - sk }, wash = wash,
             shadow = 0.30f, rawTint = true))
         // (§3: the rest over the mirror with the lyric preview's letter shadow while the strip is not the sheet's head)
-        Box(Modifier.fillMaxSize().then(if (face || sk >= 0.5f) Modifier else Modifier.testTag(TAG_STRIP_BARE).graphicsLayer { renderEffect = previewShadow(density) })) {
+        Box(Modifier.fillMaxSize().then(if (face || sk >= 0.5f) Modifier else Modifier.testTag(TAG_STRIP_BARE).graphicsLayer { renderEffect = if (com.oneuibook.siren.next.look.Without.BLUR.now) null else previewShadow(density) })) {
         Canvas(Modifier.fillMaxSize()) {
             val g = 1f - wide
             if (g > 0.01f) {

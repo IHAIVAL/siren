@@ -37,6 +37,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextMotion
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -55,6 +56,7 @@ import com.mocharealm.accompanist.lyrics.ui.composable.lyrics.KaraokeLineText
 import com.mocharealm.accompanist.lyrics.ui.composable.lyrics.KaraokeLyricsView
 import com.mocharealm.accompanist.lyrics.ui.composable.lyrics.LyricsAnchor
 import com.mocharealm.accompanist.lyrics.ui.composable.lyrics.LyricsFade
+import com.mocharealm.accompanist.lyrics.ui.internal.rendering.BackingAlpha
 import com.oneuibook.siren.next.lyrics.LyricsTimeline
 import com.oneuibook.siren.next.lyrics.LyricsTimeline.Shown
 import com.oneuibook.siren.next.lyrics.LyricsTimeline.Slot
@@ -70,9 +72,13 @@ import kotlin.math.roundToInt
 data class LyricsStyle(val lineSp: Float = 26f, val captionSp: Float = 17f) {
     /** The same look [k] times larger (Settings > Lyrics > size, Aa). */
     fun scaled(k: Float) = LyricsStyle(lineSp * k, captionSp * k)
+    /** The background vocals under a line. */
+    val backSp get() = lineSp * BACK
 
     companion object {
         val DEFAULT = LyricsStyle()
+        /** How large background vocals are to their line; how strong: BackingAlpha (the library). */
+        const val BACK = 0.7f
         /** Lines [sp] large, their captions in the default proportion. */
         fun ofSp(sp: Float) = LyricsStyle(sp, sp * DEFAULT.captionSp / DEFAULT.lineSp)
         /**
@@ -88,7 +94,8 @@ data class LyricsStyle(val lineSp: Float = 26f, val captionSp: Float = 17f) {
  * only as a whole filled letter by letter over its span; a credit line has no time span, so it is never the sung one,
  * and its text is never lit;
  * the caption (translation, then the pronunciation with Sing) goes in the row the library draws at full strength (its
- * "phonetic" row; its "translation" row is drawn at 20 %).
+ * "phonetic" row; its "translation" row is drawn at 20 %). The other singer's lines of a duet stand on the right, their
+ * captions too, and a line's background vocals go under it, smaller ([LyricsStyle.BACK]), with their own caption.
  */
 object LyricsAcc {
     /** A time no song reaches (a day in). */
@@ -103,51 +110,65 @@ object LyricsAcc {
         // timed at a moment that never comes: it keeps the look of a line still to be sung, and with no span of its
         // own it is never the sung one)
         if (l.credit) return KaraokeLine.MainKaraokeLine(
-            listOf(KaraokeSyllable(l.text, NEVER, NEVER + 1)), null, KaraokeAlignment.Unspecified, start, start, null,
+            listOf(KaraokeSyllable(l.text, NEVER, NEVER + 1)), null, side(l.right), start, start, null,
         )
         val end = max(l.endMs, l.startMs + 1).toInt()
         val syl = syllables(l)
         val caption = caption(l)
         return if (syl.isEmpty()) SyncedLine(l.text, null, start, end, caption)
-        else KaraokeLine.MainKaraokeLine(syl, null, KaraokeAlignment.Unspecified, start, max(end, syl.last().end), caption)
+        else KaraokeLine.MainKaraokeLine(syl, null, side(l.right), start, max(end, syl.last().end), caption, listOfNotNull(l.behind?.let { back(it, l.right) }))
     }
+
+    /** Background vocals as the library's, on their line's side; null: nothing in them to draw. */
+    fun back(b: LyricsTimeline.Behind, right: Boolean): KaraokeLine.AccompanimentKaraokeLine? {
+        val syl = pieces(b.text, b.spans)
+        if (syl.isEmpty()) return null
+        val start = b.startMs.coerceAtLeast(0).toInt()
+        return KaraokeLine.AccompanimentKaraokeLine(syl, null, side(right), start, maxOf(start + 1, b.endMs.toInt(), syl.last().end), caption(b.caption, b.pronFrom))
+    }
+
+    /** (Unspecified is the left as the text reads: what every line had before there were duets) */
+    private fun side(right: Boolean) = if (right) KaraokeAlignment.End else KaraokeAlignment.Unspecified
 
     /**
      * [l]'s caption for the library: the pronunciation, where there is one after the translation, marked where it begins
      * (CAPTION_PART), so each fills on its own and a translation on two rows fills as one (2.11.3).
      */
-    fun caption(l: Shown): String? {
-        val c = l.caption ?: return null
-        if (l.pronFrom <= 0 || l.pronFrom >= c.length) return c
-        return c.substring(0, l.pronFrom) + com.mocharealm.accompanist.lyrics.ui.internal.rendering.CAPTION_PART + c.substring(l.pronFrom)
+    fun caption(l: Shown): String? = caption(l.caption, l.pronFrom)
+
+    private fun caption(c: String?, pronFrom: Int): String? {
+        if (c == null || pronFrom <= 0 || pronFrom >= c.length) return c
+        return c.substring(0, pronFrom) + com.mocharealm.accompanist.lyrics.ui.internal.rendering.CAPTION_PART + c.substring(pronFrom)
     }
 
     /** The timed pieces of a line: its words as timed, or, where only the line is timed, its [units] sharing the line's span. */
-    fun syllables(l: Shown): List<KaraokeSyllable> {
-        if (l.spans.isEmpty()) return emptyList()
-        if (l.spans.size > 1) {
-            val out = ArrayList<KaraokeSyllable>(l.spans.size)
+    fun syllables(l: Shown): List<KaraokeSyllable> = pieces(l.text, l.spans)
+
+    private fun pieces(text: String, spans: List<LyricsTimeline.Span>): List<KaraokeSyllable> {
+        if (spans.isEmpty()) return emptyList()
+        if (spans.size > 1) {
+            val out = ArrayList<KaraokeSyllable>(spans.size)
             var from = 0
-            for (s in l.spans) {
-                val to = s.toChar.coerceIn(from, l.text.length)
-                if (to > from) out += KaraokeSyllable(l.text.substring(from, to), s.startMs.toInt(), max(s.endMs, s.startMs).toInt())
+            for (s in spans) {
+                val to = s.toChar.coerceIn(from, text.length)
+                if (to > from) out += KaraokeSyllable(text.substring(from, to), s.startMs.toInt(), max(s.endMs, s.startMs).toInt())
                 from = to
             }
             return out
         }
-        val s = l.spans[0]
-        val parts = units(l.text)
+        val s = spans[0]
+        val parts = units(text)
         if (parts.isEmpty()) return emptyList()
         // (each piece's share of the span is its letters' share, spaces not counted)
         val weights = parts.map { p -> p.count { !it.isWhitespace() }.coerceAtLeast(1) }
         val total = weights.sum().toDouble()
         val span = (s.endMs - s.startMs).coerceAtLeast(1).toDouble()
         var acc = 0
-        return parts.mapIndexed { n, text ->
+        return parts.mapIndexed { n, part ->
             val a = s.startMs + (span * acc / total).roundToInt()
             acc += weights[n]
             val b = s.startMs + (span * acc / total).roundToInt()
-            KaraokeSyllable(text, a.toInt(), max(a + 1, b).toInt())
+            KaraokeSyllable(part, a.toInt(), max(a + 1, b).toInt())
         }
     }
 
@@ -199,13 +220,22 @@ object LyricsAcc {
     }
 }
 
-/** The time as Compose state, set every frame: the library reads it through a snapshot flow (old 12-03 21:18, "추적가사 안되고"). */
+/**
+ * The time as Compose state, set every frame: the library reads it through a snapshot flow (old 12-03 21:18, "추적가사
+ * 안되고"). [marks]: the page is hidden, and only the moments its sung line changes matter ([LyricsRest]).
+ */
 @Composable
-private fun clock(position: () -> Long): () -> Int {
+private fun clock(position: () -> Long, marks: IntArray? = null): () -> Int {
     val pos by rememberUpdatedState(position)
     val now = remember { mutableIntStateOf(pos().toInt()) }
+    // (shown again: the song's time from the first frame on, not that of the clock's last look)
+    remember(marks == null) { if (marks == null) now.intValue = pos().toInt() }
     // (0.0.15 frame report A: paused, the clock rests, never asking for a frame each vsync for a time that stands still)
-    LaunchedEffect(Unit) {
+    LaunchedEffect(marks) {
+        while (marks != null) {
+            withFrameMillis { now.intValue = pos().toInt() }
+            kotlinx.coroutines.delay(LyricsRest.wait(marks, now.intValue))
+        }
         var still = 0
         while (true) {
             withFrameMillis { val p = pos().toInt(); if (p == now.intValue) still++ else { still = 0; now.intValue = p } }
@@ -219,6 +249,9 @@ private fun styles(s: LyricsStyle): Pair<TextStyle, TextStyle> {
     return TextStyle(fontSize = s.lineSp.sp, fontWeight = FontWeight.Bold, textMotion = TextMotion.Animated) to
         TextStyle(fontSize = s.captionSp.sp, fontWeight = FontWeight.Bold, textMotion = TextMotion.Animated)
 }
+
+/** Background vocals' letters; their caption is as much smaller than a line's (the library, LyricsPreparation.kt). */
+private fun backStyle(s: LyricsStyle) = TextStyle(fontSize = s.backSp.sp, fontWeight = FontWeight.Bold, textMotion = TextMotion.Animated)
 
 /**
  * The lyrics page's lines. [anchor]: where the sung line sits from the top. A tap on a line seeks there; a drag scrolls
@@ -240,6 +273,10 @@ fun LyricsPage(
      * [Layout.LYRICS_FOOT_FADE] above it inside the library's own layer (the page drew a second whole-view layer for it).
      */
     footEdge: (() -> Dp)? = null,
+    /** Not on its way in and not shown ([LyricsKeep]): its clock only looks when the sung line changes. */
+    resting: Boolean = false,
+    /** Not seen yet: the lines stand at the sung one, moving with it at once. */
+    unseen: Boolean = resting,
 ) {
     val (main, sub) = remember(style) { styles(style) }
     if (lines.none { !it.credit && it.startMs >= 0 }) {
@@ -248,9 +285,18 @@ fun LyricsPage(
         Column(modifier.verticalScroll(rememberScrollState())
             .padding(start = LyricsLook.LIB_INSET.dp, end = LyricsLook.LIB_INSET.dp, top = 8.dp, bottom = 48.dp)) {
             header?.let { Box(Modifier.padding(top = 14.dp)) { it() } }
+            val back = backStyle(style)
+            // (a duet's lines leave a fifth of the width free on the other side, as the library's do)
+            val wide = if (lines.any { it.right } && lines.any { !it.right }) 0.8f else 1f
             for (l in lines) {
-                BasicText(l.text, Modifier.fillMaxWidth().padding(top = 14.dp), style = main.copy(color = Color.White.copy(alpha = if (l.credit) 0.45f else 1f)))
-                l.caption?.let { BasicText(it, Modifier.fillMaxWidth().padding(top = 3.dp), style = sub.copy(color = Color.White.copy(alpha = 0.9f))) }
+                val side = if (l.right) TextAlign.Right else TextAlign.Unspecified
+                val at = Modifier.align(if (l.right) androidx.compose.ui.AbsoluteAlignment.Right else androidx.compose.ui.AbsoluteAlignment.Left).fillMaxWidth(wide)
+                BasicText(l.text, at.padding(top = 14.dp), style = main.copy(color = Color.White.copy(alpha = if (l.credit) 0.45f else 1f), textAlign = side))
+                l.caption?.let { BasicText(it, at.padding(top = 3.dp), style = sub.copy(color = Color.White.copy(alpha = 0.9f), textAlign = side)) }
+                l.behind?.let { b ->
+                    BasicText(b.text, at.padding(top = 6.dp), style = back.copy(color = Color.White.copy(alpha = BackingAlpha), textAlign = side))
+                    b.caption?.let { BasicText(it, at.padding(top = 2.dp), style = sub.copy(fontSize = sub.fontSize * LyricsStyle.BACK, color = Color.White.copy(alpha = BackingAlpha), textAlign = side)) }
+                }
             }
             footer?.let { Box(Modifier.padding(top = 14.dp)) { it() } }
         }
@@ -258,11 +304,13 @@ fun LyricsPage(
     }
     val lyrics = remember(lines) { LyricsAcc.convert(lines) }
     val seek by rememberUpdatedState(onSeek)
+    val marks = remember(lyrics) { LyricsRest.marks(lyrics) }
     KaraokeLyricsView(
-        rememberLyricsLazyListState(), lyrics, clock(position),
+        rememberLyricsLazyListState(), lyrics, clock(position, marks.takeIf { resting }),
         { line -> com.oneuibook.siren.next.ci.FrameStats.seeked(); seek(line.start.toLong()) }, {},
         modifier = modifier.probeNote(),
         normalLineTextStyle = main,
+        accompanimentLineTextStyle = remember(style) { backStyle(style) },
         translationTextStyle = sub,
         phoneticTextStyle = sub.copy(fontWeight = FontWeight.SemiBold, textMotion = TextMotion.Static),
         // (old 12-03 21:37, "가사 올라가는게 겁나 버벅댐": no blur by distance, the lines keep their dimming)
@@ -283,6 +331,7 @@ fun LyricsPage(
         blendMode = if (footEdge != null) androidx.compose.ui.graphics.BlendMode.SrcOver else androidx.compose.ui.graphics.BlendMode.Plus,
         footEdge = footEdge,
         footFade = com.oneuibook.siren.next.layout.Layout.LYRICS_FOOT_FADE.dp,
+        standing = unseen,
     )
 }
 
@@ -293,8 +342,11 @@ fun LyricsPage(
 @Composable
 private fun Modifier.probeNote(): Modifier {
     val p = com.oneuibook.siren.next.ci.LyricsProbe.state.intValue
-    if (p == com.mocharealm.accompanist.lyrics.ui.LyricsHooks.PROBE_NONE) return this
-    val text = androidx.compose.ui.res.stringResource(com.oneuibook.siren.next.R.string.lyrics_probe_on, com.oneuibook.siren.next.settings.probeLabel(p))
+    // (3.15.0: and what a frame record is taken without, look/Without)
+    val out = com.oneuibook.siren.next.look.Without.entries.filter { it.now }.map { com.oneuibook.siren.next.settings.withoutLabel(it) }
+    if (p == com.mocharealm.accompanist.lyrics.ui.LyricsHooks.PROBE_NONE && out.isEmpty()) return this
+    val text = androidx.compose.ui.res.stringResource(com.oneuibook.siren.next.R.string.lyrics_probe_on,
+        ((if (p == com.mocharealm.accompanist.lyrics.ui.LyricsHooks.PROBE_NONE) emptyList() else listOf(com.oneuibook.siren.next.settings.probeLabel(p))) + out).joinToString(", "))
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Color.White.copy(alpha = 0.7f))
     return this.drawWithContent {
@@ -322,12 +374,14 @@ fun LyricsSourceLine(text: String, top: Boolean, onTap: () -> Unit) {
  * library draws a caption at full strength from the line's first moment. A line taller than the room grows upward,
  * never smaller (0.0.7 feedback 2, "작아지는 문제"); with [fit] (the raised block's line, at the window's top) it is
  * drawn smaller instead, all of it. [captions] false: the original line only (0.0.7 feedback 4). A break shows the
- * library's breathing dots. [onTop] hears where the drawn line starts, px from the box's top (b83 item 6).
+ * library's breathing dots. [onTop] hears where the drawn line starts, px from the box's top (b83 item 6). [rise]: the
+ * queue / info sheet coming up under it ([LineRise]).
  */
 @Composable
 fun LyricsPreview(
     lines: List<Shown>, position: () -> Long, modifier: Modifier = Modifier, style: LyricsStyle = LyricsStyle.DEFAULT,
     fit: Boolean = false, captions: Boolean = true, onTop: ((Float) -> Unit)? = null,
+    rise: LineRise? = null,
 ) {
     val now = clock(position)
     val lyrics = remember(lines) { LyricsAcc.convert(lines.map { it.copy(caption = null) }) }
@@ -342,7 +396,8 @@ fun LyricsPreview(
     SlotFade(slot.key(), modifier) { key, fade ->
         // (old 12-03 22:24: the library keeps 16dp each side of a line; the line is laid out 32dp wider than the box and
         // 16dp to its left, so its text starts at the box's edge, under the plateau's title)
-        Fitted(Modifier.fillMaxSize(), fit, shadow = true, alpha = fade, onTop = onTop) {
+        val under = remember { CaptionRoom() }
+        Fitted(Modifier.fillMaxSize(), fit, shadow = true, alpha = fade, onTop = onTop, rise = rise, under = under) {
             if (key <= -2) {
                 val b = slot as? Slot.Break
                 if (b != null) KaraokeBreathingDots(
@@ -353,7 +408,7 @@ fun LyricsPreview(
             } else {
                 val caption = if (captions) lines.getOrNull(key)?.caption else null
                 when (val line = lyrics.lines.getOrNull(key)) {
-                    is KaraokeLine -> Column {
+                    is KaraokeLine -> LineAndCaption(Modifier, rise, under) {
                         KaraokeLineText(
                             line, now,
                             normalLineTextStyle = main, translationTextStyle = sub, accompanimentLineTextStyle = sub, phoneticTextStyle = sub,
@@ -363,7 +418,7 @@ fun LyricsPreview(
                         if (caption != null) FollowingCaption(caption, { LyricsAcc.progress(line, now()) }, sub.copy(color = ink),
                             Modifier.fillMaxWidth().padding(horizontal = LINE_INSET.dp))
                     }
-                    is SyncedLine -> Column(Modifier.padding(horizontal = LINE_INSET.dp)) {
+                    is SyncedLine -> LineAndCaption(Modifier.padding(horizontal = LINE_INSET.dp), rise, under) {
                         BasicText(line.content, Modifier.fillMaxWidth(), style = main.copy(color = ink))
                         if (caption != null) BasicText(caption, Modifier.fillMaxWidth().padding(top = 2.dp), style = sub.copy(color = ink))
                     }
@@ -448,25 +503,63 @@ private const val LINE_INSET = com.oneuibook.siren.next.layout.LyricsLook.LINE_I
 private const val FIT_MIN = 0.5f
 
 /**
+ * The queue / song info sheet coming up under the preview (user 12-23 "이라믄 가사 작아질필요 없지 않나"): the line goes up
+ * with the player's block as large as it is, its translation with it. [k]: how far (0..1); [room]: from the box's foot up
+ * to the status bar there (dp). A translation with no room leaves on the way, the line coming down onto its place; only a
+ * line that is taller than the room by itself is drawn smaller.
+ */
+class LineRise(val room: Float, val k: () -> Float)
+
+/** The height of the caption under a line, as last measured (px): what the line comes down by when the caption leaves. */
+private class CaptionRoom { var h = 0 }
+
+/** A line with its caption under it, a plain column until [rise] has no room for both ([LineRise]). */
+@Composable
+private fun LineAndCaption(modifier: Modifier, rise: LineRise?, under: CaptionRoom, content: @Composable () -> Unit) {
+    Layout(content, modifier) { ms, c ->
+        val ps = ms.map { it.measure(c.copy(minWidth = 0, minHeight = 0)) }
+        val h = ps.sumOf { it.height }
+        under.h = if (ps.size > 1) ps.last().height else 0
+        layout(ps.maxOfOrNull { it.width } ?: 0, h) {
+            val gone = rise.gone(h, under.h, density)
+            var y = (under.h * gone).roundToInt()
+            ps.forEachIndexed { i, p ->
+                if (i == 0 || gone <= 0f) p.place(0, y) else p.placeWithLayer(0, h - p.height) { alpha = (1f - 2f * gone).coerceAtLeast(0f) }
+                y += p.height
+            }
+        }
+    }
+}
+
+/** How far a caption [caption] px tall has left a line of [h] px in all: with the rise where the two have no room, else not. */
+private fun LineRise?.gone(h: Int, caption: Int, density: Float): Float =
+    if (this == null || caption == 0 || h <= room * density) 0f else k().coerceIn(0f, 1f)
+
+/**
  * One line at the box's bottom, 16dp wider than the box on each side. Taller than the box, it reaches over the box's
  * top; with [fit], it is drawn smaller about its text's bottom left instead.
  */
 @Composable
 private fun Fitted(modifier: Modifier, fit: Boolean, shadow: Boolean = false, alpha: () -> Float = { 1f }, onTop: ((Float) -> Unit)? = null,
-                   content: @Composable () -> Unit) {
+                   rise: LineRise? = null, under: CaptionRoom? = null, content: @Composable () -> Unit) {
     Layout(content, modifier) { ms, c ->
         val inset = LINE_INSET.dp.roundToPx()
         val w = c.maxWidth + 2 * inset
         val p = ms.firstOrNull()?.measure(Constraints(minWidth = w, maxWidth = w))
         layout(c.maxWidth, c.maxHeight) {
             if (p == null) return@layout
-            val k = if (fit && p.height > c.maxHeight && p.height > 0) max(FIT_MIN, c.maxHeight.toFloat() / p.height) else 1f
+            val caption = under?.h ?: 0
+            val gone = rise.gone(p.height, caption, density)
+            val line = p.height - if (gone > 0f) caption else 0
+            val k = if (fit && p.height > c.maxHeight && p.height > 0) max(FIT_MIN, c.maxHeight.toFloat() / p.height)
+                else if (rise != null && line > rise.room * density) 1f - (1f - max(FIT_MIN, rise.room * density / line)) * rise.k().coerceIn(0f, 1f)
+                else 1f
             // (b83 item 6: where the line's drawing starts, px from the box's top, over it when negative)
-            onTop?.invoke(c.maxHeight - p.height * k)
+            onTop?.invoke(c.maxHeight - (p.height - caption * gone) * k)
             p.placeWithLayer(-inset, c.maxHeight - p.height) {
                 scaleX = k; scaleY = k
                 // (the whole line's layer, overflow above the box included: the shadow never cuts the line, b65 G9)
-                if (shadow) renderEffect = previewShadow(density)
+                if (shadow) renderEffect = if (com.oneuibook.siren.next.look.Without.LYRIC_BLUR.now) null else previewShadow(density)
                 // (the slot's fade, on this layer: it holds the whole line, so fading it never cuts what is over the top)
                 this.alpha = alpha()
                 transformOrigin = TransformOrigin(if (p.width > 0) inset.toFloat() / p.width else 0f, 1f)
@@ -500,8 +593,10 @@ private fun SlotFade(key: Int, modifier: Modifier, content: @Composable (Int, ()
         // each slot keyed by its own index: the leaving line keeps its composition, and with it the lyrics library's
         // finished layout (laid out off the main thread), so it does not go blank for the frames a new one would take
         for (s in if (leaving != null) listOf(leaving, cur) else listOf(cur)) key(s) {
+            // (which way a slot goes is what this composition drew, not [prev] read while drawing: that changes a frame
+            // before the slots do, and the line blinked out as the fade began and the last one flashed back at its end)
             val out = s == leaving
-            content(s) { if (prev == null) 1f else if (out) 1f - k.value else k.value }
+            content(s, if (leaving == null) { { 1f } } else if (out) { { 1f - k.value } } else { { k.value } })
         }
     }
 }

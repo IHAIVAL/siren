@@ -52,7 +52,7 @@ object MoreSync {
 
 /**
  * LyricsPlus (`/v2/lyrics/get`): every mirror asked at once, the first good answer wins and its mirror is asked first
- * next time (upstream lyricsPlus). Syllables marked as background vocals are left out, as the TTML reader does.
+ * next time (upstream lyricsPlus). Syllables marked as background vocals are left out.
  */
 class LyricsPlus(http: LyricsHttp, isrcOf: (String) -> String? = { null }) : CoreProvider(LyricsProvider.lyricsPlus(LyricsHttp.net(http), asking(isrcOf))) {
     companion object {

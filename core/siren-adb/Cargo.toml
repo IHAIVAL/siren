@@ -1,0 +1,11 @@
+[package]
+name = "siren-adb"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+curve25519-dalek = { workspace = true }
+ring = { workspace = true }
+rustls = { workspace = true }

@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxSize
-import dev.chrisbanes.haze.hazeSource
+import com.oneuibook.siren.next.look.glassSource
 import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,6 +41,8 @@ internal fun Pages(
     top: (@Composable BoxScope.(dev.chrisbanes.haze.HazeState) -> Unit)? = null,
     /** What the music's own row in [top] covers of the pages' foot, dp: there is no bottom bar then. */
     rowRoom: Float? = null,
+    /** A finger went down on the music bar. */
+    miniDown: () -> Unit = {},
     openPlayer: () -> Unit,
 ) {
     val m = app.browse
@@ -50,6 +52,7 @@ internal fun Pages(
     val fold = remember(collapses) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                com.oneuibook.siren.next.look.Moving.scroll()
                 if (collapses && available.y < -6f) folded = true
                 else if (available.y > 6f) folded = false
                 return Offset.Zero
@@ -99,13 +102,13 @@ internal fun Pages(
             com.oneuibook.siren.next.browse.LocalNowPlaying provides com.oneuibook.siren.next.browse.nowPlaying(m.opening, s.track?.id?.value, s.playback.playing,
                 s.track?.let { com.oneuibook.siren.next.ytm.YtmFallback.standsFor(it.id.value) })) {
             val pagePad = remember(barH, raise, dens) { com.oneuibook.siren.next.browse.FootPadding { barH.dp + with(dens) { raise().toDp() } } }
-            BrowseHost(m, actions, Modifier.fillMaxSize().hazeSource(backdrop).nestedScroll(fold),
+            BrowseHost(m, actions, Modifier.fillMaxSize().glassSource(backdrop).nestedScroll(fold),
                 padding = pagePad, cover = cover, sheets = false,
                 // (2.5.1 A-1: home's glow rests while the full player covers the pages; beside them, in the split, it goes on)
                 paused = { (!kind.split || rowRoom != null) && barCovered() })
         }
         top?.invoke(this, backdrop)
         if (bar) BottomBar(app, m, w, h, barFold, foot, tablet, openPlayer, Modifier.pageStart(head).offset { androidx.compose.ui.unit.IntOffset(0, -raise()) }, showMusic = music, windowW = win.w,
-            onOpenDrag = lift, onOpenRelease = letGo, backdrop = backdrop, miniCovered = barCovered)
+            onOpenDrag = lift, onOpenRelease = letGo, backdrop = backdrop, miniCovered = barCovered, onMiniDown = miniDown)
     }
 }

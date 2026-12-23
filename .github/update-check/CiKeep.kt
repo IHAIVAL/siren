@@ -70,7 +70,8 @@ object CiKeep {
         app.lyricPins.write(PIN, LyricsPins.Entry("lrclib", "4242", "곡", "가수", 201_000,
             Lyrics(listOf(Line(1_000, text = "첫 줄"), Line(5_500, text = "다음 줄")), true, "LRCLIB")))
         app.lyricPins.writeNone(NONE)
-        ui { app.net.save(NetServer("0000beef", NetServer.DAV, "거실 NAS", "nas.invalid", 5006, "dav", listOf("음악"), "siren"), "비밀번호!") }
+        // (a shared folder: the one kind 3.8.3 knows, the official version people have)
+        ui { app.net.save(NetServer("0000beef", NetServer.SMB, "거실 NAS", "nas.invalid", 445, "music", listOf("음악"), "siren"), "비밀번호!") }
         app.getSharedPreferences("siren", 0).edit().putString("keep_text", "한글 \"값\"").putInt("keep_int", 7).commit()
         Thread.sleep(4_000)
     }
@@ -78,9 +79,13 @@ object CiKeep {
     private fun read(app: SirenApp) {
         val pl = app.playlists
         // (the liked songs' list last changes its order with a like: the rows are said in their order)
+        // (Spotify's own liked songs come into the app's after them, as they should: since 3.15.0 a short list at once, not a
+        // minute later. The made-up Spotify's are told apart by their ids and said on a line of their own.)
         for (p in pl.list().sortedBy { it.id }) {
-            say("playlist ${p.id}=${p.name.replace(' ', '_')} songs=${p.tracks.size} cover=${sha(p.coverArt())} rows=" +
-                sha(p.tracks.joinToString("\n") { listOf(it.source, it.id, it.uri, it.title, it.artist, it.album, it.art, it.isrc, it.durationMs, it.rid, it.at, it.dev).joinToString("|") }))
+            val rows = p.tracks.filter { p.id != UnifiedPlaylists.LIKED_ID || it.source != UnifiedPlaylists.SRC_SPOTIFY || it.id.startsWith("ciKeep") }
+            if (rows.size < p.tracks.size) say("came in: ${p.tracks.size - rows.size} of Spotify's own likes, after the others: ${p.tracks.take(rows.size) == rows}")
+            say("playlist ${p.id}=${p.name.replace(' ', '_')} songs=${rows.size} cover=${sha(p.coverArt())} rows=" +
+                sha(rows.joinToString("\n") { listOf(it.source, it.id, it.uri, it.title, it.artist, it.album, it.art, it.isrc, it.durationMs, it.rid, it.at, it.dev).joinToString("|") }))
         }
         say("likes=" + songs().map { if (pl.isLiked(it.trackId())) '1' else '0' }.joinToString(""))
         val prefs = app.getSharedPreferences("siren", 0)

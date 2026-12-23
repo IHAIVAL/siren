@@ -99,13 +99,13 @@ class TrackArtStore(
     /** Builds what [s] needs: the current track and the next two (never waits for one in progress). */
     fun follow(s: PlayerState) {
         val ids = s.prebuild.map { it.id }
-        synchronized(this) { needed.clear(); needed += ids }
+        synchronized(this) { needed.clear(); needed += ids; front = s.track?.id }
         for (t in s.prebuild) request(t)
     }
 
     /** One more song's art, before everything else (the one ⏭ or a swipe on the cover brings in, b65 G11). */
     fun want(t: Track) {
-        synchronized(this) { needed += t.id }
+        synchronized(this) { needed += t.id; front = t.id }
         request(t, urgent = true)
     }
 
@@ -123,9 +123,24 @@ class TrackArtStore(
     /** A song's picture changed (the user's own cover for an on-device album): it is made again from [t]'s address now. */
     fun remake(t: Track) {
         // (3.3.0: a read or a sheet of its old picture still under way is dropped, so it never lands over the new one)
-        synchronized(this) { memory.remove(t.id); pending.remove(t.id); asked.remove(t.id); jobs.removeAll { it.id == t.id } }
+        synchronized(this) { memory.remove(t.id); pending.remove(t.id); asked.remove(t.id); resting.remove(t.id); jobs.removeAll { it.id == t.id } }
         request(t)
     }
+
+    // 3.15.0 (number 1 of the ideas of 12-23): the art of a song that is only ahead waits while anything moves (look/Moving).
+    /** The song shown, or on its way in: its art waits for nothing. */
+    private var front: TrackId? = null
+    /** What the songs ahead wait with: the next step of each one's art (its read, or its full sheet). */
+    private val resting = HashMap<TrackId, () -> Unit>()
+
+    /** [step] of [id]'s art: now for the song in [front], at the next rest for one ahead. */
+    private fun step(id: TrackId, step: () -> Unit) {
+        if (synchronized(this) { (id == front).also { if (!it) resting[id] = step } }) { step(); return }
+        com.oneuibook.siren.next.look.Moving.atRest { if (synchronized(this) { (resting[id] === step).also { if (it) resting.remove(id) } }) step() }
+    }
+
+    /** [id] has come to the [front]: what it waited with goes on now. */
+    private fun goOn(id: TrackId) { synchronized(this) { if (id == front) resting.remove(id) else null }?.invoke() }
 
     /** The address each song's art was last asked from: a read or a sheet made from an older one is not published. */
     private val asked = HashMap<TrackId, String>()
@@ -136,9 +151,9 @@ class TrackArtStore(
     private fun request(t: Track, urgent: Boolean = false) {
         val url = urlOf(t) ?: return
         if (memory.get(t.id)?.whole == true) return
-        if (!pending.add(t.id)) { if (urgent) bump(t.id); return }
+        if (!pending.add(t.id)) { if (urgent || t.id == front && t.id in resting) bump(t.id); goOn(t.id); return }
         asked[t.id] = url
-        quick.execute {
+        step(t.id) { quick.execute {
             val read = runCatching { first(url) }.getOrNull()
             if (read == null) { synchronized(this) { if (asked[t.id] == url) pending.remove(t.id) }; return@execute }
             if (!current(t.id, url)) return@execute
@@ -149,7 +164,7 @@ class TrackArtStore(
             if (!current(t.id, url)) return@execute
             publish(t.id, Art(first.cover, first.palette, fast, whole = false))
             queueSheet(Job(t.id, url, first.cover, first.palette, read.wide), urgent)
-        }
+        } }
     }
 
     /** A song's full sheet still to be made ([wide]: the video's picture its cover was cut from). */
@@ -163,8 +178,9 @@ class TrackArtStore(
     private val needed = LinkedHashSet<TrackId>()
 
     private fun queueSheet(job: Job, urgent: Boolean) {
-        synchronized(this) { if (urgent) jobs.addFirst(job) else jobs.addLast(job) }
-        io.execute { makeSheet() }
+        // (the song shown before the ones ahead, whose own turns may still wait for a rest)
+        synchronized(this) { if (urgent || job.id == front) jobs.addFirst(job) else jobs.addLast(job) }
+        step(job.id) { io.execute { makeSheet() } }
     }
 
     /** [id]'s sheet to the head of the queue (⏭ while it waits behind the songs ahead). */
@@ -183,8 +199,8 @@ class TrackArtStore(
         if (!current(job.id, job.url)) { sheet?.let { sh -> io.execute { runCatching { saveSheet(job.url, sh) } } }; return }
         if (sheet != null) publish(job.id, Art(job.cover, job.palette, sheet))
         synchronized(this) { pending.remove(job.id) }
-        // (written after the songs waiting for their art: the file is for the next time)
-        sheet?.let { sh -> io.execute { runCatching { saveSheet(job.url, sh) } } }
+        // (written after the songs waiting for their art, and while nothing moves: the file is for the next time)
+        sheet?.let { sh -> com.oneuibook.siren.next.look.Moving.atRest { io.execute { runCatching { saveSheet(job.url, sh) } } } }
     }
 
     @Synchronized
@@ -322,6 +338,7 @@ class TrackArtStore(
             val url = synchronized(this) { farWanted.removeFirstOrNull().also { if (it == null) farBusy = false } } ?: return
             val made = runCatching {
                 if (hasSheet(url)) return@runCatching false
+                com.oneuibook.siren.next.look.Moving.awaitRest()
                 val pic = pictureOf(url) ?: return@runCatching false
                 val sheet = sheetOf(pic.cover, pic.wide, com.oneuibook.siren.next.look.MirrorCanvas.CELL)
                 // (the song came near meanwhile and its own sheet was written: that one stays)

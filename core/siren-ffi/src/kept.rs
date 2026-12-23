@@ -14,6 +14,7 @@ pub struct Kept {
     pub lyrics: Option<Lyrics>,
     pub no_isrc: bool,
     pub partial: bool,
+    pub no_singers: bool,
 }
 
 #[uniffi::remote(Record)]

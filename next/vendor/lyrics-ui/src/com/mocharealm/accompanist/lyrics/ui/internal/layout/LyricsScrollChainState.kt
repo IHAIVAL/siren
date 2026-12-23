@@ -150,6 +150,17 @@ internal class LyricsScrollChainState {
 
     fun offset(index: Int): Float = offsets.getOrNull(index)?.floatValue ?: 0f
 
+    /**
+     * (Siren 3.15.0) How far the farthest retained item is drawn from its place, px: what has to be laid out round the
+     * view for the springs. As published that was a whole view on either side while any of them moved, so each line the
+     * song went on by laid out and drew the pictures of some seventeen lines nobody saw.
+     */
+    fun reach(): Float {
+        var far = 0f
+        for (i in first until end) far = maxOf(far, abs(offsets[i].floatValue))
+        return far.coerceAtMost(limit)
+    }
+
     val retainedCount
         get() = end - first
 

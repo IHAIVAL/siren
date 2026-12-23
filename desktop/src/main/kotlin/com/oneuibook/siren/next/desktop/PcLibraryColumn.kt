@@ -1,6 +1,5 @@
 package com.oneuibook.siren.next.desktop
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -247,9 +246,7 @@ private fun LibraryRow(name: String, sub: String, open: Boolean, onClick: () -> 
 /** ＋ with every source as one: a shared playlist, which opens once it is there. */
 private fun newShared(m: BrowseModel) {
     m.menu.portal[NEW] = {
-        var closing by remember { mutableStateOf(false) }
-        BackHandler { closing = true }
-        PlaylistForm(m, null, created = { m.open(Route.Shared(it.id)) }, closing = closing) { m.menu.portal.remove(NEW) }
+        PlaylistForm(m, null, created = { m.open(Route.Shared(it.id)) }) { m.menu.portal.remove(NEW) }
     }
 }
 
@@ -258,9 +255,7 @@ private fun newPlaylist(app: PcApp) {
     val m = app.browse
     m.menu.portal[NEW] = {
         val name = remember { TextFieldState() }
-        var closing by remember { mutableStateOf(false) }
-        BackHandler { closing = true }
-        Sheet(NEW, stringResource(R.string.pl_create), "", null, { m.menu.portal.remove(NEW) }, closing) { dismiss ->
+        Sheet(NEW, stringResource(R.string.pl_create), "", null, { m.menu.portal.remove(NEW) }) { dismiss ->
             NameRow(name) {
                 val n = name.text.trim().toString()
                 if (n.isNotEmpty()) { dismiss(); app.io.execute { make(app, n) } }

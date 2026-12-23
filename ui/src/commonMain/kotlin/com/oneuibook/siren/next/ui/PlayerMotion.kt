@@ -8,7 +8,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import com.oneuibook.siren.next.layout.LyricsIn
 import com.oneuibook.siren.next.state.Panel
 import com.oneuibook.siren.next.state.Progress
 import kotlinx.coroutines.CoroutineScope
@@ -18,18 +17,17 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 /**
- * The player's movements (§2.2): four progress values, each moved by a finger or run to an end, time-based (the sheet on a
- * spring), never past its end (no "또잉"). The layout reads [progress] every frame; nothing else animates positions.
+ * The player's movements (§2.2): four progress values, each moved by a finger or run to an end on a spring that takes the
+ * finger's speed on, never past its end (no "또잉"). The layout reads [progress] every frame; nothing else animates positions.
  */
 class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
-    val open = Animatable(if (open) 1f else 0f)
-    val expand = Animatable(0f)
-    val lyrics = Animatable(0f)
-    /** (held between its ends: a let-go faster than its spring needs stops there, never past, [SHEET_SPRING]) */
-    val sheet = Animatable(0f).apply { updateBounds(0f, 1f) }
+    val open = way(if (open) 1f else 0f)
+    val expand = way(0f)
+    val lyrics = way(0f)
+    val sheet = way(0f)
 
     /** The tablet's second pane: out past the right edge → a third of the window (old pane2K). */
-    val pane2 = Animatable(0f)
+    val pane2 = way(0f)
 
     /** The lyrics page's floating controls: 1 shown, 0 gone ([ControlsClock] drives it; back to 1 whenever the lyrics are shut). */
     val controls = Animatable(1f)
@@ -45,17 +43,62 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     }
 
     /**
-     * Runs [a] to [to] at the motion's pace (a full run [FULL_MS], a shorter one in proportion). The sheet instead goes on a
-     * spring ([SHEET_SPRING]) that takes the finger's speed on ([velocity], progress a second; none given: its own at the
-     * moment), so nothing changes pace as the finger lifts, and a tap starts it from rest.
+     * Runs [a] to [to] on its spring ([springOf]), taking the finger's speed on ([velocity], progress a second; none given:
+     * its own at the moment): nothing changes pace as the finger lifts or as it is turned back on its way, and a tap starts
+     * it from rest.
      */
-    fun run(a: Animatable<Float, *>, to: Float, velocity: Float? = null) = scope.launch {
-        if (a === sheet) sheet.animateTo(to, SHEET_SPRING, initialVelocity = velocity ?: sheet.velocity)
-        else a.animateTo(to, tween(Settle.durationMs(a.value, to), easing = EASE))
+    fun run(a: Animatable<Float, *>, to: Float, velocity: Float? = null) = scope.launch { go(a, to, velocity) }
+
+    private suspend fun go(a: Animatable<Float, *>, to: Float, velocity: Float? = null) {
+        // (the frame record keeps each kind of movement apart; one that is there already has no frames)
+        val m = if (a.value == to) 0L else com.oneuibook.siren.next.ci.FrameStats.moveBegan(nameOf(a, to > a.value))
+        // (and what can wait does, look/Moving; the player comes over the pages as it opens or takes the whole window)
+        val moves = a.value != to; val covers = moves && to > a.value && (a === open || a === expand)
+        if (moves) com.oneuibook.siren.next.look.Moving.begin(covers)
+        try { a.animateTo(to, springOf(a), initialVelocity = velocity ?: a.velocity) }
+        finally { if (moves) com.oneuibook.siren.next.look.Moving.end(covers); com.oneuibook.siren.next.ci.FrameStats.moveEnded(m) }
     }
 
+    /** The movement's name in the frame record; [up]: null under a finger. */
+    private fun nameOf(a: Animatable<Float, *>, up: Boolean?): String {
+        fun way(what: String, there: String, back: String) = if (up == null) "$what by finger" else "$what " + if (up) there else back
+        return when {
+            a === lyrics -> way("lyrics", "open", "close")
+            a === sheet -> way("panel", "up", "down")
+            a === expand -> way("whole window", "in", "out")
+            a === pane2 -> way("second pane", "in", "out")
+            else -> way("player", "open", "close")
+        }
+    }
+
+    /**
+     * The shut player is drawn where it will stand, all but unseen ([AHEAD_ALPHA]), for a frame (3.15.0, number 2 of the
+     * ideas of 12-23). Shut, it is laid out under the window's foot, where the GPU leaves it out, so its cover, its
+     * mirror and its letters went up to it in the first frame of the opening. The screen reads it as it draws.
+     */
+    var ahead by mutableStateOf(false)
+        private set
+    private var aheadJob: kotlinx.coroutines.Job? = null
+
+    /** A finger is down on the music bar: the player may open next ([ahead]). */
+    fun drawAhead() {
+        if (open.value > 0f || open.isRunning || aheadJob?.isActive == true || com.oneuibook.siren.next.look.Without.AHEAD.now) return
+        aheadJob = scope.launch {
+            val m = com.oneuibook.siren.next.ci.FrameStats.moveBegan("player drawn ahead")
+            ahead = true
+            // (the first is given as this frame, or the next, begins, the second as the one after it does: one is drawn)
+            try { repeat(2) { androidx.compose.runtime.withFrameNanos { } } } finally { ahead = false; com.oneuibook.siren.next.ci.FrameStats.moveEnded(m) }
+        }
+    }
+
+    private fun springOf(a: Animatable<Float, *>) = if (a === sheet || a === lyrics) PANEL_SPRING else PLAYER_SPRING
+
     /** A finger moved [a] by [delta] (progress units). */
-    fun drag(a: Animatable<Float, *>, delta: Float) = scope.launch { a.snapTo((a.value + delta).coerceIn(0f, 1f)) }
+    fun drag(a: Animatable<Float, *>, delta: Float): kotlinx.coroutines.Job {
+        com.oneuibook.siren.next.ci.FrameStats.moveTouched(nameOf(a, null))
+        com.oneuibook.siren.next.look.Moving.step()
+        return scope.launch { a.snapTo((a.value + delta).coerceIn(0f, 1f)) }
+    }
 
     /** The finger let go at [velocity] (progress units a second): to the end it was flung to, else the nearer one. */
     fun release(a: Animatable<Float, *>, velocity: Float): kotlinx.coroutines.Job {
@@ -143,13 +186,8 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
         }
     }
 
-    /** The lyrics' run time for a whole way (old: 520 ms on the wide full window, 380 elsewhere); the screen sets it. */
-    var lyricsMs = LyricsIn.MS
+    fun runLyrics(to: Float) = run(lyrics, to)
 
-    /** The lyrics to [to] at the old pace and ease (Ui.EMPHASIZED: slow start, so the cover never jumps). */
-    fun runLyrics(to: Float) = scope.launch {
-        lyrics.animateTo(to, tween(maxOf(Settle.MIN_MS, (lyricsMs * abs(to - lyrics.value)).toInt()), easing = EMPHASIZED))
-    }
     /** What the sheet shows: the song info (true) or the queue (old NowPlaying.sheetInfo). */
     var info by mutableStateOf(false)
 
@@ -184,7 +222,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     }
 
     private fun runPane2(to: Float, end: () -> Unit = {}) = scope.launch {
-        pane2.animateTo(to, tween(maxOf(Settle.MIN_MS, (PANE2_MS * abs(to - pane2.value)).toInt()), easing = EMPHASIZED))
+        go(pane2, to)
         end()
     }
 
@@ -323,19 +361,25 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     companion object {
         /** One Ui-like ease: quick start, long soft end. */
         val EASE = CubicBezierEasing(0.22f, 0.25f, 0f, 1f)
+        /** The small movements of buttons, menus and names (docs/SMALL_MOTION_PLAN.md): one that arrives, one that leaves. */
+        val OUT = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+        val IN = CubicBezierEasing(0.4f, 0f, 1f, 1f)
+        /** (held between its ends: a let-go faster than its spring needs stops there, never past) */
+        private fun way(at: Float) = Animatable(at).apply { updateBounds(0f, 1f) }
+
         /**
-         * The queue / info sheet's let-go and tap (docs/CIDER_MOTION_PLAN.md 2 and 6, user 12-23 "애니메이션 쫀쫀함이 너무
-         * 달라"): critically damped, no way past its end; as stiff as measured on the user's recording. It rests once it
-         * is within half a pixel of the end (0.0005 of about 500dp).
+         * Let go or tapped (docs/CIDER_MOTION_PLAN.md 6, user 12-23 "애니메이션 쫀쫀함이 너무 달라"): critically damped, no way
+         * past the end, at rest once within half a pixel of it (0.0005 of about 500dp). The queue / info sheet and the lyrics
+         * as stiff as measured on the user's recording of Cider: 99 % of the way in 242 ms.
          */
-        val SHEET_SPRING = spring(dampingRatio = 1f, stiffness = 750f, visibilityThreshold = 0.0005f)
-        /** The second pane's way in or out (old PANE2_MS). */
-        const val PANE2_MS = 420
+        val PANEL_SPRING = spring(dampingRatio = 1f, stiffness = 750f, visibilityThreshold = 0.0005f)
+        /** The player itself, the full window and the second pane: as long as they took before (99 % in 332 ms). */
+        val PLAYER_SPRING = spring(dampingRatio = 1f, stiffness = 400f, visibilityThreshold = 0.0005f)
         /** The lyrics page's controls leaving and coming back (plan §1: 300 ms out, 200 ms in). */
         const val CONTROLS_OUT_MS = 300
         const val CONTROLS_IN_MS = 200
-        /** Old Ui.EMPHASIZED (0.2, 0, 0, 1). */
-        val EMPHASIZED = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+        /** What the player drawn ahead shows of itself ([ahead]): one step of 255, which is drawn and which no eye sees. */
+        const val AHEAD_ALPHA = 1f / 255f
     }
 }
 

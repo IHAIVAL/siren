@@ -37,10 +37,13 @@ internal class LyricsRenderResources(
     private val displayUnitCache = DisplayUnitRasterCache()
     private val retainedLines = mutableMapOf<PreparedLine, Int>()
     private val recentlyUsed = mutableListOf<PreparedLine>()
-    private val maxCachedLines = 24
-    private val maxCachedBytes = 16L * 1024 * 1024
     private val rasterBytes = mutableMapOf<PreparedLine, Long>()
     private var cachedBytes = 0L
+    /** (Siren 3.15.0) The page stands hidden ([letGo] leaves it nothing); closed: its page is gone, nothing is kept any more. */
+    @Volatile var hidden = false
+    private var closed = false
+
+    init { com.mocharealm.accompanist.lyrics.ui.LyricsHooks.pages.add(this) }
     /**
      * (Siren 2.0.3 R1) The texture warm-up window ([LyricsTexturePrefetch]): never evicted while it is the window, and the
      * budget grows to hold it half again. 2.0.2 kept 24 lines / 16 MB while the window held 8 lines of ~2.4 MB: warmed
@@ -103,7 +106,7 @@ internal class LyricsRenderResources(
     private fun publishRaster(line: PreparedLine, color: Color, raster: PreparedLineRaster): PreparedLineRaster =
         cacheLock.withLock {
             cachedRaster(line, color) ?: raster.also {
-                if (it.matches(this.color)) store(line, it)
+                if (!closed && it.matches(this.color)) store(line, it)
             }
         }
 
@@ -126,23 +129,48 @@ internal class LyricsRenderResources(
 
     private fun store(line: PreparedLine, raster: PreparedLineRaster) {
         val state = rasters.getValue(line)
-        rasterBytes.put(line, raster.byteCount)?.let { cachedBytes -= it }
-        cachedBytes += raster.byteCount
+        rasterBytes.put(line, raster.byteCount)?.let { hold(-it) }
+        hold(raster.byteCount)
         state.value = raster
         touch(line)
         trim()
     }
 
     private fun trim() {
-        val gone = RasterCachePolicy.evict(recentlyUsed, rasterBytes, cachedBytes, warmLines, maxCachedLines, maxCachedBytes) {
+        val gone = RasterCachePolicy.evict(recentlyUsed, rasterBytes, cachedBytes, warmLines, Int.MAX_VALUE, RasterCachePolicy.MAX_BYTES) {
             (retainedLines[it] ?: 0) > 0
         }
         for (line in gone) {
-            recentlyUsed.remove(line)
-            rasters.getValue(line).value = null
-            rasterBytes.remove(line)?.let { cachedBytes -= it }
+            drop(line)
             if (!drawnLines.remove(line)) com.mocharealm.accompanist.lyrics.ui.LyricsHooks.evictedUnused.incrementAndGet()
         }
+    }
+
+    private fun drop(line: PreparedLine) {
+        recentlyUsed.remove(line)
+        rasters.getValue(line).value = null
+        rasterBytes.remove(line)?.let { hold(-it) }
+    }
+
+    private fun hold(bytes: Long) {
+        cachedBytes += bytes
+        com.mocharealm.accompanist.lyrics.ui.LyricsHooks.heldBytes.addAndGet(bytes)
+    }
+
+    /** (Siren 3.15.0) The system wants memory ([com.mocharealm.accompanist.lyrics.ui.LyricsHooks.letGo]). */
+    fun letGo() = cacheLock.withLock {
+        for (line in recentlyUsed.toList()) if (hidden || (retainedLines[line] ?: 0) == 0) drop(line)
+    }
+
+    /** (Siren 3.15.0) Its page is on screen or kept ready: what is made is held. */
+    fun open() = cacheLock.withLock { closed = false }
+
+    /** (Siren 3.15.0) Its page is gone (another song, another size): all it held goes at once, not when it is next looked at. */
+    fun close() = cacheLock.withLock {
+        closed = true
+        warmLines = emptySet()
+        for (line in recentlyUsed.toList()) drop(line)
+        drawnLines.clear()
     }
 
     fun row(row: PreparedRow): RowRenderState = rows.getValue(row)
@@ -165,6 +193,14 @@ internal class LyricsRenderResources(
  * drawn and were made again at every line advance).
  */
 internal object RasterCachePolicy {
+    /**
+     * (Siren 3.15.0, frame record of 3.13.0: the lyrics page stays between openings) What a page may hold of line
+     * pictures: bytes, not lines, one being 0.9–1.6 MB on a cover screen and up to 2.4 MB on a large one. A screen of
+     * lines and the warm-up's six ahead are 9–14 lines; this holds them and as many sung ones behind them, for a finger
+     * that goes back. Lines on screen and the warm-up's window stay whatever they weigh ([evict]).
+     */
+    const val MAX_BYTES = 24L * 1024 * 1024
+
     fun <T> evict(order: List<T>, bytes: Map<T, Long>, total: Long, warm: Set<T>, maxLines: Int, maxBytes: Long, pinned: (T) -> Boolean): List<T> {
         var warmBytes = 0L
         for (l in warm) warmBytes += bytes[l] ?: 0L

@@ -35,7 +35,7 @@ class StatusInkWindowTest {
     private val app get() = RuntimeEnvironment.getApplication() as SirenApp
     private lateinit var shown: ActivityController<MainActivity>
 
-    @Before fun fresh() { Frames.pace(); Frames.fresh(); forget() }
+    @Before fun fresh() { Frames.pace(); Frames.fresh(); Frames.alone(); forget() }
     @After fun close() { if (::shown.isInitialized) shown.pause().stop().destroy(); WidgetOpen.taken(); forget() }
 
     private fun forget() { StatusInk.player = null; StatusInk.page = null; StatusInk.theme = null }
@@ -77,7 +77,10 @@ class StatusInkWindowTest {
     private fun windowNavDark(): Boolean = shown.get().window.let { WindowCompat.getInsetsController(it, it.decorView).isAppearanceLightNavigationBars }
 
     private fun check(what: String, dark: Boolean) {
-        assertEquals("$what: the icons we mean are dark", dark, StatusInk.darkIcons())
+        // (failed twice in CI, runs 186 and 189, and never here: what each says, should it come again)
+        val said = "player ${StatusInk.player}, page ${StatusInk.page}, theme ${StatusInk.theme}, asked ${WidgetOpen.asked.value}, song ${app.store.value.track?.title}, " +
+            "cover whole ${app.store.value.track?.let { app.art.ready.value[it.id]?.whole }}, screens ${Frames.standing()}"
+        assertEquals("$what: the icons we mean are dark ($said)", dark, StatusInk.darkIcons())
         assertEquals("$what: the window's icons are dark", dark, windowDark())
         assertEquals("$what: the navigation bar's follow the theme", StatusInk.theme, windowNavDark())
     }

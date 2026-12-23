@@ -121,6 +121,8 @@ fun BottomBar(
     backdrop: dev.chrisbanes.haze.HazeState? = null,
     /** The player has grown over the music bar: the bar is not drawn (it keeps its place; read as it is drawn). */
     miniCovered: () -> Boolean = { false },
+    /** A finger went down on the music bar, where it opens the player (not on ▶). */
+    onMiniDown: () -> Unit = {},
 ) {
     androidx.compose.runtime.SideEffect { com.oneuibook.siren.next.browse.Composed.bars++ }
     val s by app.store.state.collectAsState()
@@ -192,6 +194,7 @@ fun BottomBar(
     val pos = if (opening != null) 0L else s.playback.positionAt(now)
     val dur = if (opening != null) opening.durationMs else s.playback.durationMs
     val going = opening != null || s.playback.playing
+    val pauseK = playPause(going)
     val measurer = rememberTextMeasurer()
 
     // (b25, user "홈 스크롤이 안됨": the touches are taken only on the bar's band at the foot, never over the pages above it)
@@ -199,6 +202,8 @@ fun BottomBar(
     val downAt = remember { arrayOf(Offset.Zero) }
     val geoNow = rememberUpdatedState(g)
     val bandNow = rememberUpdatedState(band)
+    val showNow = rememberUpdatedState(miniShow)
+    val downNow = rememberUpdatedState(onMiniDown)
     val dragNow = rememberUpdatedState(onOpenDrag)
     val releaseNow = rememberUpdatedState(onOpenRelease)
     val view = androidx.compose.ui.platform.LocalView.current
@@ -236,7 +241,11 @@ fun BottomBar(
         // where the finger went down (the drag below learns of it only once it has moved past the touch slop, by which
         // time a quick flick up from the bar has left the bar's band)
         .pointerInput(Unit) {
-            awaitEachGesture { downAt[0] = awaitFirstDown(requireUnconsumed = false).position }
+            awaitEachGesture {
+                downAt[0] = awaitFirstDown(requireUnconsumed = false).position
+                val x = downAt[0].x / density; val y = downAt[0].y / density + bandNow.value
+                if (showNow.value > 0.5f && geoNow.value.mini?.let { x >= it.l && x < it.r - 14f - 40f && y in it.t..it.b } == true) downNow.value()
+            }
         }
         .pointerInput(Unit) {
             // (keyed on nothing: while the player rises the pages under it shrink and the bar's geometry changes; a new
@@ -329,7 +338,7 @@ fun BottomBar(
                             IntSize((artS * dp).toInt(), (artS * dp).toInt()), alpha = miniShow)
                     } else drawRoundRect(Color(0x33FFFFFF), Offset(ax * dp, ay * dp), Size(artS * dp, artS * dp), CornerRadius(artR * dp), alpha = miniShow)
                     val playCx = mini.r - 14f - 20f
-                    drawGlyph(if (going) Glyph.PAUSE else Glyph.PLAY, playCx * dp, mini.cy * dp, (if (going) 22f else 21f) * dp, fg.copy(alpha = miniShow))
+                    drawPlayPause(pauseK.value, playCx * dp, mini.cy * dp, (21f + pauseK.value) * dp, fg.copy(alpha = miniShow))
                     val tx = ax + artS + 10f
                     val avail = playCx - 20f - tx - 4f
                     val timed = dur > 0 && avail > 120f

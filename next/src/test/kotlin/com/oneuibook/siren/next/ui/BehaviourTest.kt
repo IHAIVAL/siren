@@ -1203,13 +1203,14 @@ abstract class BehaviourRig {
                 drag(pl.cx, pl.t + pl.h * 0.25f, pl.cx, pl.t + pl.h * 0.25f - h * 0.45f, steps = 60, settleMs = 1200)
                 check("I3", "천천히 화면 45% 위로 끌어도 곡 정보가 올라옴", motion.sheet.value >= 0.99f && motion.info,
                     "sheet=${motion.sheet.value} info=${motion.info} travel=${lay().sheetTravel}")
+                // (3.12.0, user 12-23 "이라믄 가사 작아질필요 없지 않나": that line is the preview itself, as large as over the cover)
                 // R1 (b32, user "곡 정보, 다음재생 띄울때 가사를 플래토 안에 놓지 말것(.20.0 참조)"): in the block raised over
                 // the sheet the lyric line stands above the card's background, which starts at the title's row; the
                 // background had run from the block's top, the line inside it.
                 run {
                     val ns = nodes()
                     fun tagged(t: String) = ns.lastOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == t }
-                    val pill = tagged(TAG_PILL)?.boundsInRoot
+                    val pill = tagged(TAG_PREVIEW)?.boundsInRoot
                     val faceN = tagged(TAG_FACE)
                     val face = faceN?.let { it.boundsInRoot.top / d + (it.config.getOrNull(FaceTop) ?: 0f) }
                     val title = textAt(track.title)

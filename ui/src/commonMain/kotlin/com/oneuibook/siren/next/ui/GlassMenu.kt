@@ -3,6 +3,8 @@ package com.oneuibook.siren.next.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -27,15 +29,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import com.oneuibook.siren.next.look.glass
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.isSpecified
@@ -47,6 +50,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -96,7 +100,7 @@ class MenuHost {
 
     var shown by mutableStateOf<Shown?>(null)
         private set
-    /** Closing: the shown menu plays its way out, then [shown] goes. */
+    /** Closing: the shown popover plays its way out, then [shown] goes. */
     var closing by mutableStateOf(false)
         private set
     private var serial = 0
@@ -107,11 +111,13 @@ class MenuHost {
     internal val anchors = HashMap<String, Rect>()
     internal var lastDown = Offset.Unspecified
 
-    /** Other sheets over the app (the browse song menu and playlist picker), closed by Back first too. */
+    /** How many bottom sheets stand over the app: each counts itself and takes Back itself ([Sheet]). */
+    internal var sheets by mutableIntStateOf(0)
+    /** What else stands over the app with a Back of its own (the cover editor). */
     var others: () -> Boolean = { false }
-    var closeOthers: () -> Unit = {}
 
-    val open: Boolean get() = shown != null || others()
+    /** Something stands over the app: a Back is not for the pages or the player under it. */
+    val open: Boolean get() = shown != null || sheets > 0 || others()
 
     /** The marked button under the last touch, else a point there (old anchorOf(v)). */
     fun anchor(prefer: String? = null): Rect {
@@ -134,14 +140,15 @@ class MenuHost {
         shown = Pop(s.anchor, s.heading, entries, s.minWDp)
     }
 
-    private fun show(s: Shown) { closing = false; shown = s; key = ++serial }
-
-    /** Closes the shown menu (true), else another sheet (true), else nothing to close (false). */
-    fun dismiss(): Boolean {
-        if (shown != null) { if (!closing) closing = true; return true }
-        if (others()) { closeOthers(); return true }
-        return false
+    private fun show(s: Shown) {
+        // (the same button again while its popover leaves: that one comes back from where it is, its rows as they are now)
+        val was = shown
+        if (!(closing && was is Pop && s is Pop && was.anchor == s.anchor && was.heading == s.heading)) key = ++serial
+        closing = false; shown = s
     }
+
+    /** The shown popover plays its way out. */
+    fun dismiss() { if (shown is Pop) closing = true }
 
     internal fun gone(k: Int) { if (k == key) { shown = null; closing = false } }
 }
@@ -169,6 +176,11 @@ private const val EDGE_H_DP = 16f
 private const val EDGE_H_WIDE_DP = 24f
 private const val RADIUS_DP = 26f
 
+/** The popover's way in, and out: how long, how much smaller (docs/SMALL_MOTION_PLAN.md 2). */
+private val POP_IN = spring<Float>(dampingRatio = 1f, stiffness = 520f)
+private const val POP_OUT_MS = 150
+private const val POP_OUT_SHRINK = 0.01f
+
 // (old popTint / popText / popStroke at the default glass level: dense enough for the text over any cover, either theme)
 private fun popTint(dark: Boolean) = Color(if (dark) 0xE6161618 else 0xEBFAFAFC)
 private fun popText(dark: Boolean) = Color(if (dark) 0xFFFFFFFF else 0xFF0A0A0C)
@@ -184,14 +196,13 @@ private val ACCENT: Color @Composable get() = com.oneuibook.siren.next.browse.Lo
 @Composable
 fun MenuLayer(host: MenuHost, dark: Boolean, modifier: Modifier = Modifier.fillMaxSize()) {
     Box(modifier) {
-        BackHandler(enabled = host.open) { host.dismiss() }
+        BackHandler(enabled = host.shown is MenuHost.Pop) { host.dismiss() }
         when (val s = host.shown) {
             is MenuHost.Pop -> Popover(host, s, host.key, dark)
             is MenuHost.BottomSheet -> {
                 val k = host.key
-                // (the sheet plays its own way out; a Back or a row closes it the same way)
                 var tick by remember(k) { mutableStateOf(0) }
-                Sheet(key = "menu$k", title = s.title, subtitle = s.subtitle, art = s.art, onClose = { host.gone(k) }, closeNow = host.closing) { dismiss ->
+                Sheet(key = "menu$k", title = s.title, subtitle = s.subtitle, art = s.art, onClose = { host.gone(k) }) { dismiss ->
                     s.entries.forEach { e ->
                         val title = remember(e, tick) { if (tick == 0) e.title else e.retitle?.invoke() ?: e.title }
                         SheetRow(title, e.icon ?: BIcon.NOTE, color = if (e.checked) ACCENT else null) {
@@ -210,15 +221,21 @@ fun MenuLayer(host: MenuHost, dark: Boolean, modifier: Modifier = Modifier.fillM
  * side with more room; inside the safe area with 8dp above and below and 16dp (24dp from 600dp) at the sides; never the
  * whole height (one row stays free); start edge on the button's start, or end on its end for a button on the end half,
  * centred on a centred button. It grows from that corner: scale 0.9 → 1 on a critically damped spring (stiffness 520),
- * the glass in over the first 70 %, the rows from 15 %; it leaves on a quicker spring (900), rows first.
+ * the glass in over the first 70 %, the rows from 15 %. It leaves from how it stands, whole, in 150 ms and one hundredth
+ * smaller (docs/SMALL_MOTION_PLAN.md 2, user 12-23 on the film), and what is under it takes touches from that moment on,
+ * under the card itself too: it lies over the button it came from.
  */
 @Composable
 private fun Popover(host: MenuHost, s: MenuHost.Pop, key: Int, dark: Boolean) {
     val v = remember(key) { Animatable(0f) }
-    val scope = rememberCoroutineScope()
+    // (how much of it is still there: 1 but while it leaves, or comes back before it had left)
+    val stay = remember(key) { Animatable(1f) }
     LaunchedEffect(key, host.closing) {
-        if (host.closing) { v.animateTo(0f, spring(dampingRatio = 1f, stiffness = 900f)); host.gone(key) }
-        else v.animateTo(1f, spring(dampingRatio = 1f, stiffness = 520f))
+        if (host.closing) { stay.animateTo(0f, tween(POP_OUT_MS, easing = PlayerMotion.OUT)); host.gone(key) }
+        else {
+            launch { stay.animateTo(1f, POP_IN) }
+            v.animateTo(1f, POP_IN)
+        }
     }
     val dens = LocalDensity.current
     val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
@@ -229,7 +246,7 @@ private fun Popover(host: MenuHost, s: MenuHost.Pop, key: Int, dark: Boolean) {
     var down by remember(key) { mutableStateOf(true) }
     val glass = com.oneuibook.siren.next.look.LocalGlassBack.current
     // a tap outside the card closes it (and goes no further)
-    Box(Modifier.fillMaxSize().pointerInput(key) {
+    if (!host.closing) Box(Modifier.fillMaxSize().pointerInput(key) {
         awaitEachGesture {
             val d = awaitFirstDown(requireUnconsumed = false)
             if (!target.contains(d.position)) { d.consume(); host.dismiss() }
@@ -239,33 +256,34 @@ private fun Popover(host: MenuHost, s: MenuHost.Pop, key: Int, dark: Boolean) {
         val shape = RoundedCornerShape(RADIUS_DP.dp)
         Box(Modifier.ciMark("menu").graphicsLayer {
             val k = v.value.coerceIn(0f, 1f)
-            val sc = 0.9f + 0.1f * k
+            val sc = 0.9f + 0.1f * k - POP_OUT_SHRINK * (1f - stay.value)
             scaleX = sc; scaleY = sc
             val px = pivot(s, target, host)
             transformOrigin = TransformOrigin(
                 if (target.width > 0f) ((px - target.left) / target.width).coerceIn(0f, 1f) else 0f,
                 if (down) 0f else 1f)
-            alpha = if (host.closing) ((k - 0.1f) / 0.6f).coerceIn(0f, 1f) else (k * 1.4f).coerceIn(0f, 1f)
+            alpha = (k * 1.4f).coerceIn(0f, 1f) * stay.value.coerceIn(0f, 1f)
         }.then(if (glass == null) Modifier.shadow(14.dp, shape, ambientColor = Color.Black.copy(alpha = 0.22f), spotColor = Color.Black.copy(alpha = 0.22f))
                 .background(popTint(dark), shape)
             else Modifier).border(androidx.compose.ui.unit.Dp.Hairline, popStroke(dark), shape)) {
             // (old GlassMenu: the pop tint as given over the app blurred 6dp, the cover's wash. It is placed again as the
             // card grows, so the blur knows where the card is over the app)
-            if (glass != null) Box(Modifier.matchParentSize().offset { v.value; androidx.compose.ui.unit.IntOffset.Zero }
+            if (glass != null) Box(Modifier.matchParentSize().offset { v.value; stay.value; androidx.compose.ui.unit.IntOffset.Zero }
                 .glass(glass.back, shape, popTint(dark), dark, blurDp = 6f, wash = glass.wash, shadow = 0.22f, rawTint = true))
             Column(Modifier.graphicsLayer {
                 val k = v.value.coerceIn(0f, 1f)
-                alpha = if (host.closing) ((k - 0.4f) / 0.6f).coerceIn(0f, 1f) else ((k - 0.15f) / 0.65f).coerceIn(0f, 1f)
+                alpha = ((k - 0.15f) / 0.65f).coerceIn(0f, 1f)
             }.padding(top = if (s.heading != null) 6.dp else 0.dp)) {
                 s.heading?.let {
                     Box(Modifier.fillMaxWidth().height(36.dp).padding(start = textStart.dp, end = 18.dp), contentAlignment = Alignment.CenterStart) {
                         BasicText(it, style = TextStyle(color = popText2(dark), fontSize = 13.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(top = if (s.heading != null) 0.dp else 6.dp, bottom = 6.dp)) {
+                val scroll = rememberScrollState()
+                Column((if (host.closing) Modifier.scrolledAsIs(scroll) else Modifier.verticalScroll(scroll)).padding(top = if (s.heading != null) 0.dp else 6.dp, bottom = 6.dp)) {
                     // (b52 QA: a step on one row (size −) changes what its pair (size +) says too: every row reads its title again)
                     var tick by remember(key) { mutableStateOf(0) }
-                    s.entries.forEach { e -> PopRow(e, anyCheck, fg, tick) { if (e.stays) { e.run(); tick++ } else { host.dismiss(); e.run() } } }
+                    s.entries.forEach { e -> PopRow(e, anyCheck, fg, tick, taps = !host.closing) { if (e.stays) { e.run(); tick++ } else { host.dismiss(); e.run() } } }
                 }
             }
         }
@@ -309,11 +327,20 @@ private fun pivot(s: MenuHost.Pop, target: Rect, host: MenuHost): Float {
     return if (s.anchor.center.x > (target.left + target.right) / 2f) target.right else target.left
 }
 
-/** A popover row (old GlassMenu row): 46dp; the check column when the menu has checks; 16sp; the icon at the end. */
+/** Rows standing where [scroll] has them, as verticalScroll draws them, but no longer for a finger. */
+private fun Modifier.scrolledAsIs(scroll: ScrollState): Modifier = clipToBounds().layout { m, c ->
+    val p = m.measure(c.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+    layout(p.width, p.height.coerceIn(c.minHeight, c.maxHeight)) { p.place(0, -scroll.value) }
+}
+
+/**
+ * A popover row (old GlassMenu row): 46dp; the check column when the menu has checks; 16sp; the icon at the end. Without
+ * [taps] a touch goes through it.
+ */
 @Composable
-private fun PopRow(e: MenuEntry, anyCheck: Boolean, fg: Color, tick: Int, onTap: () -> Unit) {
+private fun PopRow(e: MenuEntry, anyCheck: Boolean, fg: Color, tick: Int, taps: Boolean, onTap: () -> Unit) {
     val title = remember(e, tick) { if (tick == 0) e.title else e.retitle?.invoke() ?: e.title }
-    Row(Modifier.fillMaxWidth().height(46.dp).graphicsLayer { alpha = if (e.dim) 0.4f else 1f }.tap { onTap() }
+    Row(Modifier.fillMaxWidth().height(46.dp).graphicsLayer { alpha = if (e.dim) 0.4f else 1f }.then(if (taps) Modifier.tap { onTap() } else Modifier)
         .padding(start = (if (anyCheck) 12 else 18).dp, end = 18.dp), verticalAlignment = Alignment.CenterVertically) {
         if (anyCheck) Box(Modifier.padding(end = 8.dp).size(22.dp), contentAlignment = Alignment.Center) {
             if (e.checked) GlyphIcon(Glyph.CHECK, ACCENT, Modifier.size(17.dp))

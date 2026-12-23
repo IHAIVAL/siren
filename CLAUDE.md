@@ -16,13 +16,13 @@
 
 - Cider의 코드·아이콘·이미지·오디오 프리셋 사용, Cider APK 디컴파일 참고.
 - DRM 우회, 스트리밍 음원 추출·저장, 프록시·VPN 지역 제한 우회.
-  - 예외(사용자 결정 2026-12-12 13:28 KST "직접받기 bichird 참고"): Siren Next의 YouTube Music 곡은 YouTube에서 오디오 스트림 주소를 직접 받아 재생합니다(`next/…/ytm/YtmStream.kt`). 재생만 하고 파일로 저장하지 않으며(메모리 재생 버퍼뿐), 암호화(DRM) 형식은 건너뛰고, 로그아웃 상태로만(쿠키·남의 토큰 없음), 프록시·VPN 없이. BitChord·Echo 등 GPL 앱의 코드는 복사하지 않습니다(방식만 참고).
+  - 예외(사용자 결정 2026-12-12 13:28 KST "직접받기 bichird 참고"): Siren Next의 YouTube Music 곡은 YouTube에서 오디오 스트림 주소를 직접 받아 재생합니다(`core/siren-sources/src/ytm/stream.rs`, 앱 쪽 창구는 `next/…/ytm/YtmStream.kt`). 재생만 하고 파일로 저장하지 않으며(메모리 재생 버퍼뿐), 암호화(DRM) 형식은 건너뛰고, 로그아웃 상태로만(쿠키·남의 토큰 없음), 프록시·VPN 없이. BitChord·Echo 등 GPL 앱의 코드는 복사하지 않습니다(방식만 참고).
     - 추가 승인(사용자 카드 2026-12-12 23:39 KST "봇 확인 우회를 직접 승인"): 재생 요청에 익명 방문자 ID(visitorData)를 붙이고 iOS 클라이언트를 예비로 씁니다. 계정·쿠키는 여전히 쓰지 않습니다.
     - 변경(사용자 2026-12-13 "국내는 무료 없다니까?", "bitchord 구현법을 참고해 걍 안되는건 전부", 카드 02:12 KST "InnerTubeX 라이브러리 추가"): 재생 요청은 먼저 사용자 본인의 YouTube Music 로그인 쿠키로 InnerTubeX(`MetrolistGroup/innertubex`, GPL-3.0)를 통해 보내고(Premium 음질), PO 토큰은 숨은 WebView에서 YouTube BotGuard로 만듭니다(`ytm/YtmBotGuard.kt`). 쿠키는 미디어 요청·로그·리포트에 넣지 않습니다. 실패하면 로그아웃 클라이언트로. 이 라이브러리 때문에 Siren Next APK는 GPL-3.0 저작물입니다.
 - 남의 토큰 사용(Apple Music 웹 플레이어, Cider 서버 등).
   - 예외(사용자 결정 2026-12-12 "bitchord 구현법을 참고해 걍 안되는건 전부", 토큰 카드에 "항상"): Siren Next는 Apple Music
     웹 플레이어(music.apple.com) 스크립트에 들어 있는 익명 토큰(발급자 AMPWebPlay)으로 Apple 카탈로그(`amp-api.music.apple.com`)에서
-    움직이는 커버·앨범 설명·아티스트 영상만 읽습니다(`next/…/art/AppleWeb.kt`). 토큰은 메모리에만 두고(파일·로그·자가진단에 없음)
+    움직이는 커버·앨범 설명·아티스트 영상만 읽습니다(`core/siren-sources/src/apple/catalog.rs`, 창구는 `ui/…/art/AppleWeb.kt`). 토큰은 메모리에만 두고(파일·로그·자가진단에 없음)
     카탈로그 호스트에만 보내며, 로그인·사용자 토큰·재생에는 쓰지 않습니다. BitChord 코드는 복사하지 않습니다(방식만 참고).
 - 원본 저장소 `Bundelldebug/prism-music-android`에 push 또는 PR.
 
@@ -35,16 +35,17 @@
 ## 보안 (약화 금지, 새 코드도 같은 수준)
 
 - `allowBackup=false`, 평문 통신 금지(`network_security_config`)
-  - 예외(사용자 2026-12-22 22:27 KST "일단 webdav랑 ftb랑 캐싱이랑 다 만들어서 줘", 계획 `docs/NETWORK_SOURCES_PLAN.md`의 추천대로): 사용자가 직접 추가한 FTP 서버만, 그 서버 화면에서 "암호화 없이 연결"을 켰을 때 평문 FTP로 연결합니다(`next/…/net/FtpFs.kt`). 기본은 FTPS이고 저절로 평문으로 내려가지 않으며, 켠 동안 경고를 보여 줍니다. WebDAV는 https만. `network_security_config`는 그대로 둡니다.
-  - 음악 서버의 TLS(`next/…/net/NetTls.kt`): 폰이 모르는 인증서(NAS가 스스로 만든 것)는 거부하고, 사용자가 지문을 보고 "이 서버만 신뢰"를 눌렀을 때만 그 서버의 그 인증서 하나를 받습니다. 바뀌면 다시 거부하고, 모든 인증서를 받는 코드는 두지 않습니다. 서버 비밀번호는 `SecureVault`에만 두고 링크·백업·로그·리포트에 넣지 않습니다.
+  - 예외(사용자 2026-12-22 22:27 KST "일단 webdav랑 ftb랑 캐싱이랑 다 만들어서 줘", 계획 `docs/NETWORK_SOURCES_PLAN.md`의 추천대로): 사용자가 직접 추가한 FTP 서버만, 그 서버 화면에서 "암호화 없이 연결"을 켰을 때 평문 FTP로 연결합니다(`core/siren-sources/src/folders/ftp.rs`). 기본은 FTPS이고 저절로 평문으로 내려가지 않으며, 켠 동안 경고를 보여 줍니다. WebDAV는 https만. `network_security_config`는 그대로 둡니다.
+  - 음악 서버의 TLS(`core/siren-net/src/server.rs`): 폰이 모르는 인증서(NAS가 스스로 만든 것)는 거부하고, 사용자가 지문을 보고 "이 서버만 신뢰"를 눌렀을 때만 그 서버의 그 인증서 하나를 받습니다. 바뀌면 다시 거부하고, 모든 인증서를 받는 코드는 두지 않습니다. 서버 비밀번호는 `SecureVault`에만 두고 링크·백업·로그·리포트에 넣지 않습니다.
+  - 예외(사용자 2026-12-23 15:55 KST "ㅇㅇ"): 워치 앱 설치용 ADB 연결(`core/siren-adb`)에서만 워치의 인증서를 따지지 않습니다(무선 디버깅에서는 워치가 인증서로 자신을 증명하지 않음). 대신 6자리 코드로 짝을 맺고, 설치는 워치의 Siren이 블루투스로 같은 빌드라고 답해야 성공입니다. 보내는 것은 검사한 Siren 워치 앱과 정해진 명령뿐이고, 키는 Android Keystore에만 둡니다. 다른 연결은 모두 그대로 거부합니다.
 - WebView 오리진 허용 목록과 브리지 nonce (`SpotifyWeb`)
-- API 호스트 허용 목록 (`SpotifyApi.isAllowedApiUrl`)
+- API 호스트 허용 목록 (`SpotifyApi.isAllowedApiUrl`, 검사는 `core/siren-sources/src/spotify/api.rs`)
 - 업데이트 APK의 패키지명·서명 인증서 검증 (`next/…/settings/Updater.kt`)
 
 ## 코드
 
 - 새 Kotlin 파일은 패키지 `com.oneuibook.siren.next` 아래에 둡니다.
-- 앱에 들어가는 라이브러리는 Kotlin 표준 라이브러리 외에는 추가 전에 이유를 알리고 승인받습니다. 승인된 것: Siren Next의 InnerTubeX(GPL-3.0)와 Ktor(사용자 카드 2026-12-13), 음악 서버 SMB용 smbj 0.15.0과 딸린 것(Bouncy Castle bcprov, mbassador, asn-one, slf4j-api; 사용자 카드 2026-12-21 23:55 KST "smbj 추가 승인"), Rust 코어의 UniFFI·JNA·tokio·serde·serde_json(사용자 카드 2026-12-22 08:27 KST, 아직 직접 쓰는 것은 UniFFI와 JNA뿐). Rust 코어의 regex(regex-syntax가 딸려 옴)·unicode-normalization·quick-xml(사용자 카드 2026-12-22 21:04 KST). 워치 연결용 play-services-wearable 20.0.1(사용자 카드 2026-12-22 22:41 KST "Google 것 넣기". 소스 비공개라 정식 배포 전에 다시 물음). 워치 앱(`wear/`)에만 타일용 Wear Tiles 1.6.2와 ProtoLayout 1.4.2(Apache-2.0, 사용자 카드 2026-12-23 00:12 KST "넣기"), 나우바용 wear-ongoing 1.1.1과 시계 화면용 watchface-complications-data-source 1.3.0(Apache-2.0, 사용자 카드 2026-12-23 03:16 KST "둘 다 넣기"). PC판(`desktop/`)의 Compose Multiplatform·cpal·wry·tao(사용자 카드 2026-12-23 00:12 KST, 휴대폰 앱에는 넣지 않음)와 InnerTubeX(GPL-3.0)·Ktor(사용자 카드 2026-12-23 04:31 KST, 그래서 PC 앱도 GPL-3.0 저작물). 테스트 전용(`testImplementation`)은 JUnit 4, Robolectric.
+- 앱에 들어가는 라이브러리는 Kotlin 표준 라이브러리 외에는 추가 전에 이유를 알리고 승인받습니다. 승인된 것: Siren Next의 InnerTubeX(GPL-3.0)와 Ktor(사용자 카드 2026-12-13), InnerTubeX 0.14.0에 딸린 QuackJS 0.1.4(GPL-3.0; 사용자 2026-12-23 15:38 KST "ㅇㅇ"), 음악 서버 SMB용 smbj 0.15.0과 딸린 것(Bouncy Castle bcprov, mbassador, asn-one, slf4j-api; 사용자 카드 2026-12-21 23:55 KST "smbj 추가 승인"), Rust 코어의 UniFFI·JNA·tokio·serde·serde_json(사용자 카드 2026-12-22 08:27 KST, 아직 직접 쓰는 것은 UniFFI와 JNA뿐). Rust 코어의 regex(regex-syntax가 딸려 옴)·unicode-normalization·quick-xml(사용자 카드 2026-12-22 21:04 KST). 그 뒤 단계의 크레이트는 `docs/RUST_PC_PLAN.md` §12의 목록대로 승인됨(사용자 2026-12-22 22:19 KST "러스트 그냥 묻지말고 전부 쭉 해", 이 목록은 카드 2026-12-23 12:54 KST "적기"; librespot 제외): 소리 symphonia·symphonia-adapter-libopus(libopus)·rubato, 링크 암호 ring, 네트워크 reqwest·rustls(ring)·rustls-platform-verifier·tokio. 워치 앱 설치의 6자리 코드(SPAKE2)용 curve25519-dalek 5.1.0(BSD-3-Clause, 사용자 2026-12-23 15:55 KST). 워치 연결용 play-services-wearable 20.0.1(사용자 카드 2026-12-22 22:41 KST "Google 것 넣기". 소스 비공개라 테스트 빌드에만 넣고 정식 빌드에는 없음, 사용자 카드 2026-12-23 21:03 KST "정식 버전에서는 빼기"). 워치 앱(`wear/`)에만 타일용 Wear Tiles 1.6.2와 ProtoLayout 1.4.2(Apache-2.0, 사용자 카드 2026-12-23 00:12 KST "넣기"), 나우바용 wear-ongoing 1.1.1과 시계 화면용 watchface-complications-data-source 1.3.0(Apache-2.0, 사용자 카드 2026-12-23 03:16 KST "둘 다 넣기"). PC판(`desktop/`)의 Compose Multiplatform·cpal·wry·tao(사용자 카드 2026-12-23 00:12 KST, 휴대폰 앱에는 넣지 않음)와 InnerTubeX(GPL-3.0)·Ktor(사용자 카드 2026-12-23 04:31 KST, 그래서 PC 앱도 GPL-3.0 저작물). 테스트 전용(`testImplementation`)은 JUnit 4, Robolectric.
 - UI는 Jetpack Compose이고, Material 라이브러리는 쓰지 않습니다.
 - 문자열은 영어(`values`), 한국어(`values-ko`), 일본어(`values-ja`) 세 파일에 모두 넣습니다.
 
@@ -54,7 +55,7 @@
 - 툴체인은 `core/rust-toolchain.toml`에, 의존성은 `core/Cargo.lock`에 고정합니다. UniFFI는 정확한 버전(`=`)으로 둡니다(생성기와 라이브러리가 같아야 함).
 - Kotlin 바인딩은 Gradle이 빌드할 때 만듭니다(패키지 `…next.core.ffi`). 만들어진 파일은 고치지도 커밋하지도 않습니다. Android와 PC가 같은 바인딩을 쓰므로 `#[uniffi::export]`한 것은 모든 OS에서 있어야 하고, OS마다 다른 부분은 그 안쪽에서 `cfg`로 나눕니다.
 - 오디오 콜백 스레드에서는 잠금, 메모리 할당, 파일 접근, 패닉이 없게 합니다. `unsafe`에는 `// SAFETY:` 한 줄을 붙입니다.
-- `network_security_config`는 Rust 소켓에 적용되지 않습니다. 코어에서 네트워크를 쓰게 되면 https 전용과 호스트 허용 목록을 코어에 같은 수준으로 만듭니다.
+- `network_security_config`는 Rust 소켓에 적용되지 않습니다. 그래서 코어의 웹 요청은 `siren-net`으로만 보냅니다: https만, 키·토큰·쿠키가 붙는 요청은 갈 수 있는 호스트를 적고, Android에서는 인증서를 폰이 판단합니다(`next/…/core/PhoneTrust.kt`).
 - 코어 버전은 `core/Cargo.toml`의 `[workspace.package] version`(앱 버전과 별개). 설정 > 정보와 자가 진단에 보입니다.
 - 커밋 전에 `core/`에서: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`.
 
@@ -71,7 +72,7 @@
 - 실기기 확인은 Windows PC의 로컬 Code 세션에서 합니다. 클라우드 세션은 개인 환경 `siren`(Google Maven·Gradle 배포판 허용)에서만
   빌드와 Robolectric 테스트가 됩니다. 기본 환경에서는 `dl.google.com`, `downloads.gradle.org`가 막혀 빌드할 수 없습니다.
   클라우드에서는 Maven Central 요청이 간헐적으로 404가 나므로 `docs/PROGRESS.md`의 "클라우드 빌드 환경 메모"를 따릅니다.
-- 필요한 도구: JDK 21, [rustup](https://rustup.rs)(고정한 Rust와 Android 타깃은 첫 빌드 때 스스로 받음. Windows는 Visual Studio C++ 빌드 도구도 필요), Android SDK(compileSdk는 `next/build.gradle.kts`, platform-tools; AGP 9.5는 build-tools 36.0.0을 씀)와 NDK(`ndkVersion`은 `next/build.gradle.kts`), Git. NDK와 cargo-ndk는 없으면 첫 빌드가 받습니다.
+- 필요한 도구: JDK 21, [rustup](https://rustup.rs)(고정한 Rust와 Android 타깃은 첫 빌드 때 스스로 받음. Windows는 Visual Studio C++ 빌드 도구도 필요), Android SDK(compileSdk는 `next/build.gradle.kts`, platform-tools; AGP 9.5는 build-tools 36.0.0을 씀)와 NDK(`ndkVersion`은 `next/build.gradle.kts`), Git. NDK, CMake(libopus용), cargo-ndk는 없으면 첫 빌드가 받습니다.
 - 프로젝트 경로, Android SDK 경로, `GRADLE_USER_HOME`은 ASCII 경로로 둡니다(한글 사용자 폴더 주의).
 - 실기기: 폴드6, 탭 S10+를 USB 디버깅으로 연결하고 `adb devices`로 확인.
 - 빌드 도구 버전은 기억으로 정하지 않고, 공식 릴리스 노트에서 확인해 고정합니다. 현재 고정값은 `docs/PROGRESS.md`에 있습니다.

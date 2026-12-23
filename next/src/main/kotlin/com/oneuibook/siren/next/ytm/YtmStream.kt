@@ -51,11 +51,13 @@ object YtmStream {
             if (!premium || !YtmItx.ready) return null
             return try {
                 val a = YtmItx.resolve(video, refused.toSet(), if (YtmAuth.signedIn) null else visitor)
-                YtmPremium(a, if (a == null) YtmItx.lastLine else null)
+                YtmPremium(a, if (a == null) YtmItx.lastLine else null, a != null && YtmItx.tokenless(a))
             } catch (e: Throwable) {
-                YtmPremium(null, "stopped (" + e.javaClass.simpleName + ")")
+                YtmPremium(null, "stopped (" + e.javaClass.simpleName + ")", false)
             }
         }
+
+        override fun needsToken(needs: Boolean) { runCatching { YtmAuth.noteNeedsToken(needs) } }
 
         override fun started(line: String) { runCatching { starts.add(line) } }
     }

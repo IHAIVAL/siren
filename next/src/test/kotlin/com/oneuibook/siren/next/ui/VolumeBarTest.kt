@@ -62,7 +62,7 @@ class VolumeBarTest {
         act.setContent {
             Box(Modifier.fillMaxSize().background(Color(ground))) {
                 Plateau(state, LBox(8f, 8f, 8f + w, 8f + rows.height), 0f, form, OutputLabel("Buds", Glyph.EARBUDS), actions,
-                    null, true, face = false, accent = accent)
+                    true, face = false, accent = accent)
             }
         }
         ShadowLooper.idleMainLooper()

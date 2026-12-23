@@ -75,6 +75,23 @@ class SheetLookTest {
         assertTrue("never none over a clip", SheetLook.shade(0.02f, true, face) >= 0.5f)
     }
 
+    /** The shade is whole at the lyric line's foot, and well on its way behind the middle of its first row, one row or four, right under the status bar too. */
+    @Test fun theShadeReachesUpBehindTheLyricLine() {
+        for (head in listOf(186f, 240f, 307f)) {
+            val foot = head - Layout.FLOAT - com.oneuibook.siren.next.layout.PlateauRows.MINI_H + com.oneuibook.siren.next.layout.PlateauRows.MINI_LYRIC
+            for (tall in listOf(0f, 34f, 56f, 90f, 134f)) {
+                val (from, whole, end) = SheetLook.shadeAt(head, 30f, tall)
+                assertTrue("$head $tall whole by the line's foot", whole < foot)
+                assertTrue("$head $tall comes in from $from to $whole", whole - from >= 30f)
+                assertTrue("behind the sheet's corners", end >= head + SheetLook.R)
+                // (a line taller than its room is drawn smaller, or without its translation: LineRise)
+                if (tall < 34f || foot - tall < 34f) continue
+                val t = ((foot - tall + 17f - from) / (whole - from)).coerceIn(0f, 1f)
+                assertTrue("$head $tall behind the first row: $t", t * t * (3f - 2f * t) >= 0.35f)
+            }
+        }
+    }
+
     /** The clip stays where it rests while the sheet comes up over it. */
     @Test fun aClipDoesNotMoveUnderTheSheet() {
         for (win in listOf(WindowSpec(391f, 960f, Insets(top = 30f, bottom = 16f)), WindowSpec(475f, 751f, Insets(top = 30f, bottom = 16f)), WindowSpec(750f, 872f, Insets(top = 30f, bottom = 16f)))) {
@@ -100,9 +117,12 @@ class SheetLookTest {
         Looks.setCanvas(app.getSharedPreferences("siren", Context.MODE_PRIVATE), CanvasStore.Mode.OFF)
         app.art = TrackArtStore(File(app.cacheDir, "sl").apply { deleteRecursively(); mkdirs() }, Executors.newSingleThreadExecutor()) { png }
         app.store.update { it.copy(track = Track(TrackId("spotify:sl"), "곡", "가수", "앨범", 220_000, artUrl = "https://example.invalid/sl.png"), playback = Playback(playing = false, durationMs = 220_000)) }
+        // (no lyrics: with a line over the block the shade reaches up behind it too, SheetLook.shadeAt)
+        app.lyrics = com.oneuibook.siren.next.lyrics.LyricsStore(File(app.cacheDir, "sl-lyrics").apply { deleteRecursively(); mkdirs() }, Executors.newSingleThreadExecutor(), { _, _ -> null })
         app.art.follow(app.store.value)
+        app.lyrics.follow(app.store.value)
         val until = System.currentTimeMillis() + 10_000
-        while (app.art.ready.value.isEmpty() && System.currentTimeMillis() < until) Thread.sleep(20)
+        while ((app.art.ready.value.isEmpty() || app.lyrics.lyrics.value.values.none { it == com.oneuibook.siren.next.lyrics.LyricsFor.None }) && System.currentTimeMillis() < until) Thread.sleep(20)
         app.art.ready.value.values.first().let { a -> app.store.update { it.copy(palette = a.palette) } }
         val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         lateinit var motion: PlayerMotion

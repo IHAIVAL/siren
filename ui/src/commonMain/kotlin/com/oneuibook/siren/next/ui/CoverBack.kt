@@ -31,6 +31,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -71,8 +73,8 @@ import kotlin.math.sign
  *    the width or faster than 800dp/s that way the song changes (the cover goes out in at most 200 ms and the incoming
  *    one holds the place until the new song's own is drawn, 3 s at most), else it springs back (420 ms). Toward no song
  *    it gives at most an eighth of the width (old rubber);
- *  - a long press lifts it a little (3.5 %) and turns it over to the album's songs ([AlbumBack]), 400 ms; a tap on the
- *    back's thumbnail or an empty part turns it back.
+ *  - a long press lifts it a little (3.5 %) and shrinks it into the small cover of the album's songs ([AlbumBack],
+ *    [CoverFlight]), 400 ms; a tap on that small cover or an empty part brings it back.
  */
 class CoverMoves(private val scope: CoroutineScope) {
     /** The cover's pull sideways (dp, + = right) and the song coming in (+1 the next, −1 the previous). */
@@ -91,7 +93,7 @@ class CoverMoves(private val scope: CoroutineScope) {
     private var job: Job? = null
     private var holdJob: Job? = null
 
-    /** 0 the cover, 1 the album side (the back shows from half way). */
+    /** 0 the cover, 1 the album side (FlipFrame says what a frame between them shows). */
     val flip = Animatable(0f)
     var flipTo by mutableStateOf(0f)
     /** The held cover's rise (0..1). */
@@ -196,8 +198,11 @@ class CoverMoves(private val scope: CoroutineScope) {
         pressJob?.cancel()
         pressJob = scope.launch { lift.animateTo(0f, tween(320)) }
         scope.launch {
-            // (3.7.2: from flat toward the album side, the slab is put just past flat and drawn once before the turn
-            // runs, so the turn's first frame does not jump by the time it took to build, FlipFrame.PREP)
+            val m = com.oneuibook.siren.next.ci.FrameStats.moveBegan(if (to > 0.5f) "cover turn" else "cover turn back")
+            com.oneuibook.siren.next.look.Moving.begin()
+            try {
+            // (3.7.2: toward the album side, the shrinking picture is put where the cover stands and drawn once before it
+            // moves, so its first frame does not jump by the time it took to build, FlipFrame.PREP)
             if (to > 0.5f && flip.value <= FlipFrame.FLAT) {
                 flip.snapTo(FlipFrame.PREP)
                 androidx.compose.runtime.withFrameNanos { }
@@ -205,6 +210,7 @@ class CoverMoves(private val scope: CoroutineScope) {
             }
             val ms = max(120L, (FLIP_MS * abs(to - flip.value)).roundToLong()).toInt()
             flip.animateTo(to, tween(ms, easing = SINE_80))
+            } finally { com.oneuibook.siren.next.look.Moving.end(); com.oneuibook.siren.next.ci.FrameStats.moveEnded(m) }
         }
     }
 
@@ -283,10 +289,14 @@ private fun localAlbum(app: SirenApp, t: Track): BackAlbum? {
 /**
  * The back of the cover (old AlbumBack): a header (thumbnail, album, artist, "year · type · genre", save and ⋯) over the
  * album's songs with the playing one marked; a tap on a song plays the album from it; a tap on the thumbnail or an
- * empty part turns the cover back. White on the dark, deeply blurred ground the player draws behind it.
+ * empty part brings the cover back. White on the dark, deeply blurred ground the player draws behind it.
+ *
+ * [thumb] is what stands in the small cover: the player's own picture that shrank into it ([LandedCover]), nothing while
+ * that is on its way; null (the player has no picture): the album's from the net. [onThumb]: where the small cover lies.
  */
 @Composable
-fun AlbumBack(app: SirenApp, track: Track?, top: Float, modifier: Modifier, back: () -> Unit, leave: () -> Unit) {
+fun AlbumBack(app: SirenApp, track: Track?, top: Float, thumb: (@Composable () -> Unit)?, onThumb: (LayoutCoordinates) -> Unit,
+              back: () -> Unit, leave: () -> Unit) {
     val ctx = LocalContext.current
     var album by remember(track?.id) { mutableStateOf<BackAlbum?>(null) }
     var failed by remember(track?.id) { mutableStateOf<Int?>(null) }
@@ -336,10 +346,13 @@ fun AlbumBack(app: SirenApp, track: Track?, top: Float, modifier: Modifier, back
         else { album = a.first; saved = a.second }
     }
     val menus = LocalMenus.current
-    Column(modifier.verticalScroll(rememberScrollState()).tap(back).padding(top = top.dp, bottom = 24.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).tap(back).padding(top = top.dp, bottom = 24.dp)) {
         val a = album
         Row(Modifier.fillMaxWidth().tap(back).padding(start = 24.dp, end = 14.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            com.oneuibook.siren.next.browse.Art(a?.image ?: track?.artUrl, Modifier.size(64.dp).ciMark("back_thumb").testTag(TAG_BACK_THUMB).tap(back), RoundedCornerShape(8.dp), px = 192)
+            Box(Modifier.size(Flight.THUMB.dp).onGloballyPositioned(onThumb).ciMark("back_thumb").testTag(TAG_BACK_THUMB).tap(back)) {
+                if (thumb != null) thumb()
+                else com.oneuibook.siren.next.browse.Art(a?.image ?: track?.artUrl, Modifier.fillMaxSize(), RoundedCornerShape(Flight.THUMB_RADIUS.dp), px = 192)
+            }
             Column(Modifier.weight(1f).padding(start = 14.dp, end = 6.dp)) {
                 // (b83 item 5, user 12-12 "앨범면에서 앨범이름을": the album's name opens its page, the artist's theirs; the
                 // thumbnail and the rest still turn the cover back)
@@ -349,7 +362,10 @@ fun AlbumBack(app: SirenApp, track: Track?, top: Float, modifier: Modifier, back
                     style = TextStyle(color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 BasicText(a?.artist ?: track?.artist.orEmpty(), Modifier.testTag(TAG_BACK_ARTIST).tap(toArtist ?: back),
                     style = TextStyle(color = Color(0xB3FFFFFF), fontSize = 15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (!a?.meta.isNullOrEmpty()) BasicText(a!!.meta, style = TextStyle(color = Color(0x99FFFFFF), fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // (its line kept while the album is asked for: coming in with it, it moved the small cover, the row's middle, under
+                // the picture on its way there)
+                val meta = if (a == null && failed == null && track?.id?.source != Source.LOCAL) " " else a?.meta
+                if (!meta.isNullOrEmpty()) BasicText(meta, style = TextStyle(color = Color(0x99FFFFFF), fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (a != null && a.local == null) {
                 // (saving is Spotify's: a YouTube Music album has no heart here)

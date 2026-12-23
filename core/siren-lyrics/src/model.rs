@@ -15,6 +15,49 @@ impl Word {
     }
 }
 
+/// What sounds behind a line (background vocals), sung along with it or after it.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct Backing {
+    pub start_ms: i64,
+    pub end_ms: i64,
+    /// Without the brackets it is written in.
+    pub text: String,
+    /// None when only the line is timed.
+    pub words: Vec<Word>,
+    pub trans: Option<String>,
+    pub pron: Option<String>,
+}
+
+impl Backing {
+    /// Two behind one line, in a row with a space between.
+    pub(crate) fn and(mut self, mut next: Backing) -> Backing {
+        // (the words of both, or of neither)
+        if self.words.is_empty() || next.words.is_empty() {
+            self.words.clear();
+        } else {
+            if let Some(w) = self.words.last_mut() {
+                w.text.push(' ');
+            }
+            self.words.append(&mut next.words);
+        }
+        let both = |a: Option<String>, b: Option<String>| match (a, b) {
+            (Some(a), Some(b)) => Some(format!("{a} {b}")),
+            (a, b) => a.or(b),
+        };
+        Backing {
+            start_ms: self.start_ms.min(next.start_ms),
+            end_ms: self.end_ms.max(next.end_ms),
+            text: format!("{} {}", self.text, next.text),
+            words: self.words,
+            trans: both(self.trans, next.trans),
+            pron: both(self.pron, next.pron),
+        }
+    }
+}
+
+/// [Line::voice] of a line the singers sing together.
+pub const TOGETHER: i32 = -1;
+
 /// One lyric line.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Line {
@@ -31,6 +74,9 @@ pub struct Line {
     pub explicit_end: bool,
     /// A note of the app's own over the lyrics ("다른 버전 가사 · 시간은 대략"): shown as a credit line.
     pub note: bool,
+    /// Who sings it: the song's singers numbered from 1 as the lyrics name them, [TOGETHER], or 0 when they do not say.
+    pub voice: i32,
+    pub backing: Option<Backing>,
 }
 
 impl Line {
@@ -44,6 +90,8 @@ impl Line {
             pron: None,
             explicit_end: end_ms > start_ms,
             note: false,
+            voice: 0,
+            backing: None,
         }
     }
 

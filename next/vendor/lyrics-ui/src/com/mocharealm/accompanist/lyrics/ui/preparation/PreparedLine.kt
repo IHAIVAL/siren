@@ -24,29 +24,6 @@ internal constructor(
     /** Unit correspondence between this geometry and [compact]. */
     internal val binding: LineVariantBinding? = null,
 ) {
-    internal var visibilityStart: Int = source.start
-        private set
-
-    internal var visibilityEnd: Int = source.end
-        private set
-
-    internal var revealFromBottom: Boolean = false
-        private set
-
     internal fun variant(alignedPhonetics: Boolean): PreparedLine =
         if (alignedPhonetics) this else compact ?: this
-
-    init {
-        for (child in before + after) {
-            child.visibilityStart = minOf(child.source.start, source.start)
-            child.visibilityEnd = maxOf(child.source.end, source.end)
-            child.revealFromBottom = child.source.start < source.start
-            // Variants share their source interval, so they share its visibility window too.
-            child.compact?.let { compactChild ->
-                compactChild.visibilityStart = child.visibilityStart
-                compactChild.visibilityEnd = child.visibilityEnd
-                compactChild.revealFromBottom = child.revealFromBottom
-            }
-        }
-    }
 }
