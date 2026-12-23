@@ -58,7 +58,7 @@ class PlateauRowsTest {
             assertEquals("the raised block from its face down", (raised.height - raised.face) * k, r.height, 0.01f)
             assertEquals("no lyric line over it: its face at the top", 0f, r.face, 0f)
             for (p in listOf(Part.TITLE, Part.ARTIST, Part.QUALITY_NAME, Part.PREV, Part.PLAY, Part.NEXT, Part.BAR)) assertEquals(p.name, 1f, r[p].alpha, 0f)
-            for (p in listOf(Part.DEVICE, Part.SHUFFLE, Part.REPEAT, Part.ELAPSED, Part.REMAIN, Part.LYRIC, Part.QUALITY)) assertEquals(p.name, 0f, r[p].alpha, 0f)
+            for (p in listOf(Part.DEVICE, Part.SHUFFLE, Part.REPEAT, Part.ELAPSED, Part.REMAIN, Part.QUALITY)) assertEquals(p.name, 0f, r[p].alpha, 0f)
             assertEquals("the quality on the artist's row", r[Part.ARTIST].box, r[Part.QUALITY_NAME].box)
             // (every part where the raised block has it, scaled from the face. 3.6.1: the phone's raised block holds ＋ and ⏯
             // alone, so across the row the small plateau keeps its own places, checked under this loop: ⏮ ⏯ ⏭ 44dp apart
@@ -112,7 +112,7 @@ class PlateauRowsTest {
                 for ((x, y) in listOf(want.l to got.l, want.t to got.t, want.r to got.r, want.b to got.b)) assertEquals("$p $want $got", x, y, 0.01f)
                 assertEquals("$p size", raised[p].sp, r[p].sp, 0.001f)
             }
-            for (p in listOf(Part.PREV, Part.NEXT, Part.SHUFFLE, Part.REPEAT, Part.DEVICE, Part.LYRIC, Part.ELAPSED, Part.REMAIN)) assertEquals("no $p", 0f, r[p].alpha, 0f)
+            for (p in listOf(Part.PREV, Part.NEXT, Part.SHUFFLE, Part.REPEAT, Part.DEVICE, Part.ELAPSED, Part.REMAIN)) assertEquals("no $p", 0f, r[p].alpha, 0f)
             val one = PlateauRows.of(w, 0f, f, compact = 1f)
             assertEquals("the title at the full card's size", PlateauRows.TITLE_SP * 34f, r[Part.TITLE].sp, 0.01f)
             assertTrue("smaller letters in more room: ${one[Part.TITLE]} → ${r[Part.TITLE]}",
@@ -233,7 +233,7 @@ class PlateauRowsTest {
         val top = PlateauRows.MINI_TOP
         // (b42, user "가사랑 플래토 너무 붙어있음. 가사 배경 삭제": the line, with no capsule of its own, ends 12dp over the
         // card's background, which starts at 53dp; 0.20.0 has its capsule end 3dp over it, at 50)
-        assertEquals(53f - PlateauRows.MINI_LINE_GAP, top + r[Part.LYRIC].box.b, 0.01f)
+        assertEquals(53f - PlateauRows.MINI_LINE_GAP, top + PlateauRows.MINI_LYRIC, 0.01f)
         assertEquals(12f, PlateauRows.MINI_LINE_GAP, 0f)
         assertEquals(82f, top + r[Part.PLAY].box.cy, 0.01f)
         // (b83 item 1, user 12-12 "시간 없애고": no times row; the bar's line 130dp down the block, 14 over its foot)
@@ -260,7 +260,7 @@ class PlateauRowsTest {
         assertEquals(48f * 1.15f * 68f * 0.62f / 88f, r[Part.PLAY].sp, 0.01f)
         assertEquals(36f * 1.15f * 68f * 0.62f / 88f, r[Part.PREV].sp, 0.01f)
         // (3.6.1: ＋ shown, ⏮ ⏭ hidden; were ⏮ ⏯ ⏭ shown and ＋ hidden)
-        for (p in listOf(Part.LYRIC, Part.TITLE, Part.ARTIST, Part.BAR, Part.QUALITY_NAME, Part.ACTIONS, Part.PLAY))
+        for (p in listOf(Part.TITLE, Part.ARTIST, Part.BAR, Part.QUALITY_NAME, Part.ACTIONS, Part.PLAY))
             assertEquals(p.name, 1f, r[p].alpha, 0f)
         for (p in listOf(Part.SHUFFLE, Part.REPEAT, Part.PREV, Part.NEXT, Part.DEVICE, Part.ELAPSED, Part.REMAIN, Part.QUALITY)) assertEquals(p.name, 0f, r[p].alpha, 0f)
         // (the quality on the artist's row, after the name: Plateau places it from the name's end; the full card has it on
@@ -269,8 +269,8 @@ class PlateauRowsTest {
         val full = PlateauRows.of(395f, 0f)
         assertEquals(1f, full[Part.QUALITY].alpha, 0f)
         assertEquals(0f, full[Part.QUALITY_NAME].alpha, 0f)
-        // top to bottom: lyric pill, title row with the small transport at its right, artist + quality, bar
-        assertTrue(r[Part.LYRIC].box.b <= r[Part.TITLE].box.t)
+        // top to bottom: lyric line, title row with the small transport at its right, artist + quality, bar
+        assertTrue(PlateauRows.MINI_LYRIC <= r[Part.TITLE].box.t)
         assertEquals(r[Part.TITLE].box.t, r[Part.PLAY].box.cy - (34f + 21f) / 2, 0.01f)
         assertTrue(r[Part.TITLE].box.r <= r[Part.PLAY].box.l)
         assertTrue(r[Part.ARTIST].box.b <= r[Part.BAR].box.cy)

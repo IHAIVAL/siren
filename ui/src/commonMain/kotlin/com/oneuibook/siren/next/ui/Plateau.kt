@@ -121,12 +121,6 @@ fun Plateau(
     form: PlateauRows.Form,
     output: OutputLabel,
     actions: PlateauActions,
-    /**
-     * The raised block's live lyric line, drawn into the given box (b42, user "가사랑 플래토 너무 붙어있음. 가사 배경 삭제" /
-     * "저건 acomp 아니더라": the lyrics library's own line as the preview over the plateau, no dark pill behind it; it was
-     * a plain text on a 38 % scrim 3dp over the card, old NowLine).
-     */
-    lyric: (@Composable (Modifier, Float) -> Unit)? = null,
     dark: Boolean = isSystemInDarkTheme(),
     formTo: PlateauRows.Form = form,
     formK: Float = 0f,
@@ -304,9 +298,6 @@ fun Plateau(
             artistItem.copy(box = LBox(artistItem.box.l, artistItem.box.t, artistItem.box.l + textW + 1f, artistItem.box.b))
         }
         Label(s.track?.artist.orEmpty(), artistShown, fg.copy(alpha = if (face) 0.7f else BareInk.ARTIST), shadow, mark = "artist", onTap = actions::artist)
-        rows[Part.LYRIC].let { li ->
-            if (lyric != null && li.alpha > 0.01f) lyric(Modifier.place(li.box).ciMark("lyric_pill").testTag(TAG_PILL).graphicsLayer { alpha = li.alpha }, li.sp)
-        }
         // (old FoldBar: its second line, the time too, at 70 %)
         val small = fg.copy(alpha = (if (face) 0.6f else BareInk.SMALL) + 0.1f * fk)
         // (old elapsed / remain: Ui.medium)
@@ -809,7 +800,6 @@ private class FaceShape(val top: Float, val r: Float) : androidx.compose.ui.grap
 
 internal const val TAG_VOLUME = "plateau_volume"
 internal const val TAG_FACE = "plateau_face"
-internal const val TAG_PILL = "lyric_pill"
 /** The output on the plateau (§1, the strip off), for the checks. */
 internal const val TAG_DEVICE = "plateau_device"
 /** Where the card's face starts under the plateau's top, dp (for the checks). */

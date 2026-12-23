@@ -52,7 +52,7 @@ class PlateauBareTest {
             playback = Playback(playing = false, positionMs = 61_000, durationMs = 214_000), output = OutputDevice.THIS_PHONE)
         val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         act.setContent {
-            Plateau(s, LBox(0f, 0f, w, PlateauRows.FULL_H), 0f, PlateauRows.Form(bare = bare), OutputLabel("Galaxy Buds3 Pro", Glyph.EARBUDS), actions, null, true)
+            Plateau(s, LBox(0f, 0f, w, PlateauRows.FULL_H), 0f, PlateauRows.Form(bare = bare), OutputLabel("Galaxy Buds3 Pro", Glyph.EARBUDS), actions, true)
         }
         Frames.run(30)
         val rt = root(act.window.decorView)!!

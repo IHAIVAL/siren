@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.lyrics.Line
 import com.oneuibook.siren.next.lyrics.Lyrics
 import com.oneuibook.siren.next.lyrics.LyricsTimeline
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -265,5 +266,35 @@ class LyricsShotTest {
         assertTrue("footer drawn", greenRows.isNotEmpty())
         val lastLit = (0 until b.height).last { y -> (0 until b.width).any { x -> val c = b.getPixel(x, y); (c shr 16 and 255) > 90 && (c shr 8 and 255) > 90 && (c and 255) > 90 } }
         assertTrue("footer under the last line ($lastLit, ${greenRows.first()})", greenRows.first() > lastLit)
+    }
+
+    /**
+     * (user 12-23 on the picture of the queue sheet, "이라믄 가사 작아질필요 없지 않나") The sheet up leaves the line and its
+     * translation as large as they are over the cover; a translation with no room goes, and only a line taller than the
+     * room by itself is drawn smaller, all of it.
+     */
+    @Test fun theSheetLeavesTheLineItsSize() {
+        Frames.fresh()
+        val lines = LyricsTimeline.shown(song, sing = false, preview = true)
+        // how tall the drawn line is, dp, in a box of 100dp with [room] dp over its foot
+        fun tall(name: String, room: Float?, up: Float = 1f): Float {
+            var top = Float.NaN
+            // (the line reaches further right than its translation: drawn, not only the translation, which is ready first)
+            val d = shot("rise_$name", 411, 160, drawn = { bright(it, it.width / 2, 0, it.width, it.height, min = 60) > 0 }) {
+                LyricsPreview(lines, { 13_000L }, Modifier.padding(top = 50.dp).size(360.dp, 100.dp), LyricsStyle.ofSp(24f), onTop = { top = it },
+                    rise = room?.let { LineRise(it) { up } })
+            }.second
+            return 100f - top / d
+        }
+        val rest = tall("rest", null)
+        assertTrue("a line on two rows with its translation: $rest", rest > 70f)
+        assertEquals("room for all", rest, tall("room", rest + 1f), 0.5f)
+        assertEquals("the sheet down", rest, tall("down", 20f, up = 0f), 0.5f)
+        val alone = tall("alone", rest - 4f)
+        assertTrue("without its translation: $alone of $rest", alone < rest - 12f && alone > rest - 40f)
+        assertEquals("the line itself the same size in less room", alone, tall("alone2", alone + 1f), 0.5f)
+        assertEquals("a line with no room: all of it, in the room", alone * 0.8f, tall("small", alone * 0.8f), 1f)
+        val half = tall("half", rest - 4f, up = 0.5f)
+        assertTrue("on its way: $half between $alone and $rest", half > alone + 2f && half < rest - 2f)
     }
 }

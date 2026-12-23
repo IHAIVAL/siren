@@ -5,7 +5,7 @@ package com.oneuibook.siren.next.layout
  * and the two progress values that change its form, so every frame of a movement has an answer and nothing jumps:
  *  - [compact] 0 → 1: full plateau → the lyrics page's compact plateau (no title; flat bar; quality left, output right;
  *    the five buttons), rows evenly spaced with the same room above and below (user 12-05);
- *  - [sheet] 0 → 1: → the block raised to the top while the queue / song info sheet is up (lyric pill; title with a
+ *  - [sheet] 0 → 1: → the block raised to the top while the queue / song info sheet is up (title with a
  *    small ⏮ ⏯ ⏭ beside it; bar; times), the old phone's block on the plateau's background (user 12-05).
  * An element a form does not show stays in a sensible place there with alpha 0, so it fades where it is.
  *
@@ -18,7 +18,7 @@ object PlateauRows {
      * forms fades one out and the other in where each stands (3.6.0, user 12-20 "올릴때 음질표시 좀 튀는거": one part
      * slid across the name and jumped after it in the last frame).
      */
-    enum class Part { TITLE, ARTIST, ACTIONS, BAR, ELAPSED, QUALITY, QUALITY_NAME, REMAIN, DEVICE, SHUFFLE, PREV, PLAY, NEXT, REPEAT, LYRIC, QUEUE,
+    enum class Part { TITLE, ARTIST, ACTIONS, BAR, ELAPSED, QUALITY, QUALITY_NAME, REMAIN, DEVICE, SHUFFLE, PREV, PLAY, NEXT, REPEAT, QUEUE,
         /** 3.6.4: the volume bar under the transport (the setting on, the full card only). */
         VOLUME }
 
@@ -93,11 +93,10 @@ object PlateauRows {
     const val ACTION_DP = 24f
     /** Shuffle / repeat when on: white and slightly larger (§3.1). */
     const val ON_SCALE = 1.12f
-    /** Text size over its row's height: title 22sp / 34dp, artist 16.5 / 26, the small labels 12.5 / 20, the lyric pill 15.3 / 37 (old 17sp line at 0.9). */
+    /** Text size over its row's height: title 22sp / 34dp, artist 16.5 / 26, the small labels 12.5 / 20. */
     const val TITLE_SP = 22f / 34f
     const val ARTIST_SP = 16.5f / 26f
     const val LABEL_SP = 12.5f / 20f
-    const val LYRIC_SP = 15.3f / 37f
 
     /**
      * The rows of a plateau [w] wide: the full card [form] (moving to [to] by [k] while the player expands from a split),
@@ -145,7 +144,6 @@ object PlateauRows {
         hidden(Part.NEXT, Box.square(playCx - 20f, cy - 20f, 40f))
         hidden(Part.SHUFFLE, Box.square(20f, h / 2 - 19f, 38f))
         hidden(Part.REPEAT, Box.square(playCx - 20f, cy - 20f, 40f))
-        hidden(Part.LYRIC, Box(PAD, -MINI_PILL_H, w - PAD, 0f))
         rows(h, 0f)
     }
 
@@ -371,7 +369,6 @@ object PlateauRows {
             put(Part.REPEAT, Box.square(w - 8f - sideB, ctrl - sideB / 2, sideB))
             // (3.6.4: the volume bar, its line VOL_AT under the transport's middle, the seek bar's ends)
             if (f.volume) volume(ctrl + Classic.bleedFoot(side) + VOL_IN, 16f)
-            hidden(Part.LYRIC, Box(PAD, -MINI_PILL_H, w - PAD, 0f))
             return@run rows(f.h, 1f)
         }
         if (k == Classic.Form.STAGE) {
@@ -398,7 +395,6 @@ object PlateauRows {
             put(Part.PLAY, Box.square(cx - playB / 2, ctrl - playB / 2, playB), sp = PLAY_WIDE_DP)
             put(Part.NEXT, Box.square(cx + step - prevB / 2, ctrl - prevB / 2, prevB))
             put(Part.REPEAT, Box.square(cx + 2 * step - sideB / 2, ctrl - sideB / 2, sideB))
-            hidden(Part.LYRIC, Box(PAD, -MINI_PILL_H, w - PAD, 0f))
             return@run rows(f.h, 1f)
         }
         val v4 = k == Classic.Form.V4
@@ -435,7 +431,6 @@ object PlateauRows {
         put(Part.REPEAT, Box.square(cx + 2 * step - sideB / 2, ctrl - sideB / 2, sideB))
         // (3.6.4: the volume bar under the transport, as wide as the seek bar; the card's old foot under the transport was 40 (v4) / 44)
         if (f.volume) volume(ctrl + (if (v4) 40f else 44f) + VOL_IN, ci)
-        hidden(Part.LYRIC, Box(PAD, -MINI_PILL_H, w - PAD, 0f))
         rows(f.h, 1f)
     }
 
@@ -456,7 +451,6 @@ object PlateauRows {
         Part.TITLE -> b.h * TITLE_SP
         Part.ARTIST -> b.h * ARTIST_SP
         Part.ELAPSED, Part.REMAIN, Part.QUALITY, Part.QUALITY_NAME, Part.DEVICE -> b.h * LABEL_SP
-        Part.LYRIC -> b.h * LYRIC_SP
         Part.PLAY -> PLAY_DP
         Part.PREV, Part.NEXT -> SKIP_DP
         Part.SHUFFLE, Part.REPEAT -> SIDE_DP
@@ -490,8 +484,8 @@ object PlateauRows {
 
     /**
      * The raised block (sheet up), as the old phone's (user 12-05 screenshot, "이거에 배경만 넣어"), now on the plateau's
-     * background: the live lyric line as a pill centred on top; title / artist at 0.8 of their size on the left of one
-     * row, a small ⏮ ⏯ ⏭ (0.62 of their size) at its right; the flat progress bar; the times under it with the quality
+     * background, the live lyric line standing over it (the preview itself, not a part of the plateau); title /
+     * artist at 0.8 of their size on the left of one row, a small ⏮ ⏯ ⏭ (0.62 of their size) at its right; the flat progress bar; the times under it with the quality
      * between them (user 12-05). Shuffle, repeat, ＋ ♡ ⋮ and the output fade where they go.
      */
     private fun mini(w: Float, f: Form): Rows = raised(w, f, faceTop = false, skips = false)
@@ -507,8 +501,6 @@ object PlateauRows {
         val up = if (faceTop) MINI_FACE else 0f
         val titleH = MINI_TITLE_H
         val tScale = MINI_TRANSPORT_SCALE
-        if (faceTop) hidden(Part.LYRIC, Box(PAD, -MINI_PILL_H, w - PAD, 0f))
-        else put(Part.LYRIC, Box(PAD, MINI_PILL_TOP, w - PAD, MINI_PILL_TOP + MINI_PILL_H))
         val row = MINI_ROW - up
         // (b83 item 1, user 12-12 "제목 텍스트 좀 키워주기" / "시간 없애고 음질은 아티스트 옆으로": the title at the full
         // card's 34dp row (was 0.8 of it), the artist's 21dp row under it, the two centred on the buttons' row; no times
@@ -580,14 +572,14 @@ object PlateauRows {
     const val SHEET_TOP = 156f
     /** The row's middle in the raised block (old cRowCy = top + 82). */
     const val MINI_ROW = 82f - MINI_TOP
-    const val MINI_PILL_H = 37f
     /**
      * The raised block's background starts 53dp under the status bar (old: 3dp under the lyric line's pill, which ended
      * 50dp down, cLineTop + 42); the line's own box ends [MINI_LINE_GAP] over it (b42, user "가사랑 플래토 너무 붙어있음").
      */
     const val MINI_FACE = 53f - MINI_TOP
     const val MINI_LINE_GAP = 12f
-    const val MINI_PILL_TOP = MINI_FACE - MINI_LINE_GAP - MINI_PILL_H
+    /** Where the lyric line's foot stands in the raised block: the line is the preview itself, come up with it (PlayerLayout.preview). */
+    const val MINI_LYRIC = MINI_FACE - MINI_LINE_GAP
     /** b83 item 1: the title at the full card's size in the raised block (was 0.8). */
     const val MINI_TITLE_SCALE = 1f
     const val MINI_TITLE_H = 34f
