@@ -36,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -1055,6 +1056,9 @@ fun PlayerScreen(
                                     k = { clipK * (videoAt?.on ?: 0f) * if (turning && flipFace != null) 1f - FlipFrame.leftK(FlipFrame.shrink(fk)) else 1f })
                             })) }
                     clipShow.face?.let { c -> if (!clipPending) Veil(c, { clipK }) }
+                    // (docs/VIDEO_PLAN.md 6: a video being watched keeps the screen on; paused, off, hidden or half under the queue's
+                    // sheet, the phone's own time counts again)
+                    if (clipShow.filmOn && clipK > 0.5f && lay.raise * motion.progress.sheet < 0.5f && playingNow) Box(Modifier.keepScreenOn())
                     BarShade()
                     // (b68 D1–D7: the leaving stage over the new one, swept away by the noise mask, or faded)
                     // (2.8.0 ArtChange: the other styles fade, push, grow, or wipe this same face with a gradient mask;

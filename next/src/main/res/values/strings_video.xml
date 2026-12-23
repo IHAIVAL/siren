@@ -10,5 +10,5 @@
     <string name="video_off">Off</string>
     <string name="video_wifi">Wi-Fi only</string>
     <string name="video_always">Always</string>
-    <string name="video_note">Songs that are videos show their picture in the cover\'s place with the Video button beside ⋮. Only the picture is fetched while it shows, and nothing is saved. On mobile data it is at most 480p, about 1 to 4 MB a minute. It is off while the phone is saving power.</string>
+    <string name="video_note">Songs that are videos show their picture in the cover\'s place with the Video button beside ⋮. Only the picture is fetched while it shows, and nothing is saved. The screen stays on while a video plays. On mobile data it is at most 480p, about 1 to 4 MB a minute. It is off while the phone is saving power.</string>
 </resources>

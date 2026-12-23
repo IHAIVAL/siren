@@ -152,6 +152,9 @@ abstract class CanvasEdgeVideo {
     /** The view a clip is drawn in; null: none stands on the stage. */
     protected fun view(): TextureView? = look(act.window.decorView) { it as? TextureView }
 
+    /** The window is told to keep the phone's screen on. */
+    protected fun awake(): Boolean = look(act.window.decorView) { v -> v.takeIf { it.keepScreenOn && it.isShown } } != null
+
     /** On a phone a drawn view gets its surface; here nobody gives it one. */
     private val given = java.util.WeakHashMap<TextureView, SurfaceTexture>()
     protected fun surface() {
@@ -270,14 +273,23 @@ class CanvasEdgeVideoCoverTest : CanvasEdgeVideo() {
         assertEquals(video.id, live[0].clip.id)
         wholeAt("its still", shot("cover"), pic)
         assertEquals("fetched as large as it stands", (pic.w * act.resources.displayMetrics.density).toInt().toFloat(), live[0].clip.boxW.toFloat(), 2f)
+        assertFalse("its still alone keeps nothing on", awake())
         live[0].first(); settle()
         assertEquals(1f, ClipTrace.shownK, 0.01f)
+        assertTrue("watched: the screen stays on", awake())
         assertTrue(said.isEmpty())
         // the song paused, and on
         app.store.update { it.copy(playback = it.playback.copy(playing = false)) }; settle()
         assertFalse(live.single().playing)
+        assertFalse("paused: the phone's own time", awake())
         app.store.update { it.copy(playback = it.playback.copy(playing = true)) }; settle()
         assertTrue(live.single().playing)
+        assertTrue("on again", awake())
+        // (the queue's sheet over half of it)
+        runBlocking { motion.sheet.snapTo(1f) }; settle()
+        assertFalse("not under the queue", awake())
+        runBlocking { motion.sheet.snapTo(0f) }; settle()
+        assertTrue("after it", awake())
         // the screen off, or another app in front: in that call, before anything is drawn
         screen.pause()
         screen.stop()
@@ -290,6 +302,7 @@ class CanvasEdgeVideoCoverTest : CanvasEdgeVideo() {
         // the lyrics page: the small cover alone, nothing fetched under it
         runBlocking { motion.lyrics.snapTo(1f) }; settle()
         assertTrue("not under the lyrics", live.isEmpty())
+        assertFalse("nor the screen kept on", awake())
         runBlocking { motion.lyrics.snapTo(0f) }; settle()
         assertEquals("again after them", 1, live.size)
         near("in its place", file()!!, pic)
@@ -322,11 +335,15 @@ class CanvasEdgeVideoCoverTest : CanvasEdgeVideo() {
         assertTrue("back into the cover: ${shut.last().h}", shut.last().h > lay(null).cover.h * 0.8f)
         settle()
         assertTrue("let go", live.isEmpty())
+        assertFalse("off: the phone's own time", awake())
         // closing the player: nothing goes on under the pages
         press(R.string.video_chip); settle()
         assertEquals(1, live.size)
+        live[0].first(); settle()
+        assertTrue(awake())
         runBlocking { motion.open.snapTo(0f) }; settle()
         assertTrue("not with the player shut", live.isEmpty())
+        assertFalse(awake())
         assertEquals("one at a time, always", films.size, films.count { it.released || !it.opened })
     }
 }
@@ -422,6 +439,7 @@ class CanvasEdgeVideoOverClipTest : CanvasEdgeVideo() {
     @Test fun theCanvasAndTheVideo() {
         boot(391f, 960f) { canvas() }
         clipThere()
+        assertFalse("a Canvas keeps nothing on", awake())
         assertEquals("the Canvas", 200f, red("clip").toFloat(), 6f)
         val foot = shot("clip").let { b -> b.getPixel(b.width / 2, b.height - 40) shr 16 and 255 }
         press(R.string.video_chip)

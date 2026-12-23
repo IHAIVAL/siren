@@ -10,5 +10,5 @@
     <string name="video_off">オフ</string>
     <string name="video_wifi">Wi-Fiのみ</string>
     <string name="video_always">常に</string>
-    <string name="video_note">動画の曲は、⋮の横の「動画」を押すとカバーの場所に映像が出ます。表示している間だけ映像を受信し、保存はしません。モバイルデータでは480pまでで、1分に約1〜4 MBです。省電力モードでは表示しません。</string>
+    <string name="video_note">動画の曲は、⋮の横の「動画」を押すとカバーの場所に映像が出ます。表示している間だけ映像を受信し、保存はしません。映像の再生中は画面が自動で消えません。モバイルデータでは480pまでで、1分に約1〜4 MBです。省電力モードでは表示しません。</string>
 </resources>

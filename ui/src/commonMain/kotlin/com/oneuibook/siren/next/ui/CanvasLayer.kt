@@ -132,6 +132,8 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
     val fresh = Animatable(1f)
     /** The clip whose place shows now: the playing one, else the held one. */
     val face: Clip? get() = clip ?: heldClip
+    /** A song's own video shows its own pictures, not the still it comes in with or left behind. */
+    val filmOn: Boolean get() = clip is VideoClip && held == null && k > 0.5f
     private var holdJob: Job? = null
     /** For the tests: how many song changes held the last picture. */
     var holds = 0
