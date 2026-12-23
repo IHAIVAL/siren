@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -385,7 +386,7 @@ fun SharedPicker(m: BrowseModel, pick: SharePick) {
         SharedPages.spotifyTargets(m.spotify.page("/me/playlists?limit=50"), m.profile.value?.id.orEmpty(), sync.linkedSpotifyIds())
     } else null
     var naming by remember { mutableStateOf(false) }
-    var name by remember { mutableStateOf("") }
+    val name = remember { TextFieldState() }
     fun into(id: String) { if (pls.addEntries(id, es) > 0) menu.say(R.string.upl_added) else menu.say(R.string.action_failed) }
     // (roadmap P2: a song liked in the app; whether its like has gone to Spotify yet, after the song's name)
     val likeLine = if (es.size != 1 || !pls.isLiked(es[0].trackId())) null else when (sync?.likeState(es[0].uri)) {
@@ -398,7 +399,7 @@ fun SharedPicker(m: BrowseModel, pick: SharePick) {
         onClose = { menu.sharing = null; menu.unlike = null }) { dismiss ->
         menu.unlike?.let { un -> SheetRow(stringResource(R.string.unlike), BIcon.HEART) { dismiss(); un() } }
         if (!naming) SheetRow("+ " + stringResource(R.string.upl_create), BIcon.PLUS) { naming = true }
-        else NameRow(name, { name = it }) { if (name.isNotBlank()) { dismiss(); pls.create(name.trim(), "")?.let { into(it.id) } } }
+        else NameRow(name) { if (name.text.isNotBlank()) { dismiss(); pls.create(name.text.trim().toString(), "")?.let { into(it.id) } } }
         apps.forEach { p -> SheetRow(p.name + "  (" + p.tracks.size + ")", BIcon.LIST, art = p.coverArt().ifEmpty { null }) { dismiss(); into(p.id) } }
         when (spotify) {
             null -> {}
