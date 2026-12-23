@@ -38,8 +38,6 @@ private class TimelineBoundary {
     val startingRows = mutableListOf<PreparedRow>()
     val endingRows = mutableListOf<PreparedRow>()
     val staticRows = mutableListOf<PreparedRow>()
-    val showingLines = mutableListOf<PreparedLine>()
-    val hidingLines = mutableListOf<PreparedLine>()
     val startingInterludes = mutableListOf<Int>()
     val endingInterludes = mutableListOf<Int>()
 }
@@ -51,12 +49,7 @@ internal class LyricsPlaybackTimeline(lyrics: SyncedLyrics, prepared: PreparedLy
     private val activeRows: List<List<PreparedRow>>
     private val endingRows: List<List<PreparedRow>>
     private val staticRows: List<List<PreparedRow>>
-    private val visibleLines: List<List<PreparedLine>>
-    private val hidingLines: List<List<PreparedLine>>
-    private val accompaniment =
-        prepared.allLines.filter { it.source is KaraokeLine.AccompanimentKaraokeLine }
     private val allRows = prepared.allLines.flatMap { it.rows }
-    private val showingLines: List<List<PreparedLine>>
     private var previousRows: List<PreparedRow> = emptyList()
     private val cursor: BoundaryCursor
     // (Siren, 2.0.1 b69 item 2 L1) the lines being sung between caption boundaries, for [LinePlaybackState.captionSung]
@@ -109,6 +102,8 @@ internal class LyricsPlaybackTimeline(lyrics: SyncedLyrics, prepared: PreparedLy
             if (ends[index] > starts[index]) {
                 at(starts[index]).startingLines.add(index)
                 at(ends[index]).endingLines.add(index)
+                // (Siren, duet: the line itself ends before its background vocals: the follow may move on, see [first])
+                if (lines[index].end < ends[index]) at(lines[index].end)
             }
             if (index > 0 && starts[index].toLong() - ends[index - 1] > 5000) {
                 at(ends[index - 1]).startingInterludes.add(index)
@@ -125,10 +120,6 @@ internal class LyricsPlaybackTimeline(lyrics: SyncedLyrics, prepared: PreparedLy
                 at(window.start).startingRows.add(row)
                 at(window.end).endingRows.add(row)
             }
-        }
-        for (line in accompaniment) {
-            at(line.visibilityStart).showingLines.add(line)
-            at(line.visibilityEnd).hidingLines.add(line)
         }
 
         // Resolve accompaniment anchors once; nested lines already extend their parent's interval.
@@ -166,14 +157,11 @@ internal class LyricsPlaybackTimeline(lyrics: SyncedLyrics, prepared: PreparedLy
             if (counts[index] > 0) focused.add(index) else focused.remove(index)
         }
         val rows = linkedSetOf<PreparedRow>()
-        val visible = linkedSetOf<PreparedLine>()
         val interludes = mutableSetOf<Int>()
         val focusIntervals = mutableListOf<FocusState>()
         val rowIntervals = mutableListOf<List<PreparedRow>>()
-        val visibleIntervals = mutableListOf<List<PreparedLine>>()
         var focusedIndices: List<Int> = emptyList()
         var rowSnapshot: List<PreparedRow> = emptyList()
-        var visibleSnapshot: List<PreparedLine> = emptyList()
         val orderedEvents = events.entries.sortedBy { it.key }
         for ((time, event) in orderedEvents) {
             for (index in event.endingLines) {
@@ -189,8 +177,11 @@ internal class LyricsPlaybackTimeline(lyrics: SyncedLyrics, prepared: PreparedLy
             while (next < future.size && starts[future[next]] <= time) next++
             interludes.removeAll(event.endingInterludes.toSet())
             interludes.addAll(event.startingInterludes)
+            // (Siren, duet: a line whose background vocals run on into the next line gives the follow to that line when
+            // it starts, and stays lit itself; as published the list stood on it until its last background vocal)
             val first =
-                focusedIndices.firstOrNull() ?: future.getOrNull(next) ?: lines.lastIndex.coerceAtLeast(0)
+                focusedIndices.firstOrNull { time >= lines[it].start && time < lines[it].end }
+                    ?: focusedIndices.firstOrNull() ?: future.getOrNull(next) ?: lines.lastIndex.coerceAtLeast(0)
             focusIntervals.add(
                 FocusState(
                     first,
@@ -205,21 +196,12 @@ internal class LyricsPlaybackTimeline(lyrics: SyncedLyrics, prepared: PreparedLy
                 rowSnapshot = rows.toList()
             }
             rowIntervals.add(rowSnapshot)
-            if (event.showingLines.isNotEmpty() || event.hidingLines.isNotEmpty()) {
-                visible.removeAll(event.hidingLines.toSet())
-                visible.addAll(event.showingLines)
-                visibleSnapshot = visible.toList()
-            }
-            visibleIntervals.add(visibleSnapshot)
         }
         boundaries = orderedEvents.map { it.key }.toIntArray()
         focusStates = focusIntervals
         activeRows = rowIntervals
-        visibleLines = visibleIntervals
         endingRows = orderedEvents.map { it.value.endingRows }
         staticRows = orderedEvents.map { it.value.staticRows }
-        hidingLines = orderedEvents.map { it.value.hidingLines }
-        showingLines = orderedEvents.map { it.value.showingLines }
         cursor = BoundaryCursor(boundaries)
         val sung = captionWindows(prepared.allLines)
         captionBoundaries = sung.first
@@ -238,8 +220,6 @@ internal class LyricsPlaybackTimeline(lyrics: SyncedLyrics, prepared: PreparedLy
                     state.row(row).time.intValue = staticTime(row, time)
                     state.row(row).isAnimating.value = false
                 }
-                for (line in accompaniment) state.line(line).visible.value = false
-                for (line in visibleLines[index]) state.line(line).visible.value = true
             } else {
                 for (boundary in previousIndex + 1..index) {
                     for (row in staticRows[boundary]) state.row(row).time.intValue = staticTime(row, time)
@@ -247,8 +227,6 @@ internal class LyricsPlaybackTimeline(lyrics: SyncedLyrics, prepared: PreparedLy
                         state.row(row).time.intValue = staticTime(row, time)
                         state.row(row).isAnimating.value = false
                     }
-                    for (line in hidingLines[boundary]) state.line(line).visible.value = false
-                    for (line in showingLines[boundary]) state.line(line).visible.value = true
                 }
             }
             previousRows = activeRows[index]

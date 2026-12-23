@@ -132,7 +132,7 @@ pub fn karaoke(v: &str) -> Option<Lyrics> {
 }
 
 /// One answer of LyricsPlus: `lyrics[]` of `{time, duration, text, syllabus[{time, duration, text, isBackground}]}` (ms).
-/// Syllables marked as background vocals are left out, as the TTML reader does.
+/// Syllables marked as background vocals are left out.
 pub fn lyrics_plus(body: &str) -> Option<Lyrics> {
     let o = json::object(body).ok()?;
     let mut lines = Vec::new();

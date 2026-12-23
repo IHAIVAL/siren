@@ -504,6 +504,9 @@ pub fn fill(mut r: Lyrics, romaji: Option<&Lyrics>) -> Lyrics {
         .map(|m| m.lines.iter().filter(|l| !is_blank(&l.text)).collect())
         .unwrap_or_default();
     for l in &mut r.lines {
+        if let Some(b) = l.backing.as_mut().filter(|b| b.pron.is_none() && has_kana(&b.text)) {
+            b.pron = kana_to_hangul(&b.text).filter(|p| *p != b.text);
+        }
         if l.pron.is_some() || !(has_kana(&l.text) || l.text.chars().any(is_han)) {
             continue;
         }

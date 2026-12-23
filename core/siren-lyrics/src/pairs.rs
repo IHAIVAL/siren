@@ -4,7 +4,7 @@ use crate::hangul::to_hiragana;
 use crate::model::{some, told};
 use crate::page::{PageLine, has_letters, ordered};
 use crate::song::{self, scripts};
-use crate::{Line, Lyrics, Word};
+use crate::{Backing, Line, Lyrics, Word};
 use siren_text::number::round;
 use siren_text::{find_units, has_hangul, is_letter_unit, is_space, take, trim, units};
 use std::collections::HashMap;
@@ -196,10 +196,15 @@ pub fn retime(r: &Lyrics, pairs: &[PageLine], want_ko: bool, keep: Keep) -> Laid
     let ko = |p: &PageLine| if want_ko { p.ko.clone() } else { None };
     let mut out = Vec::new();
     let mut dropped = Vec::new();
+    // who sings the synced line a page line starts in; one that was not found, the line before it
+    let mut voice = 0;
     for (q, p) in pairs.iter().enumerate() {
         if f.at[q].is_none() && !kept[q] {
             dropped.push(q);
             continue;
+        }
+        if let Some((at, _)) = f.at[q] {
+            voice = r.lines[f.line_of(at)].voice;
         }
         // a page line that is exactly one synced line keeps its word timing and end
         let same = f.at[q]
@@ -210,11 +215,14 @@ pub fn retime(r: &Lyrics, pairs: &[PageLine], want_ko: bool, keep: Keep) -> Laid
                 words: l.words.clone(),
                 trans: ko(p),
                 pron: p.pron.clone().or_else(|| l.pron.clone()),
+                voice,
+                backing: l.backing.clone(),
                 ..Line::new(l.start_ms, if l.explicit_end { l.end_ms } else { 0 }, p.orig.as_str())
             },
             None => Line {
                 trans: ko(p),
                 pron: p.pron.clone(),
+                voice,
                 ..Line::new(times[q], 0, p.orig.as_str())
             },
         });
@@ -432,6 +440,7 @@ pub fn overlay(r: &Lyrics, pairs: &[PageLine], want_ko: bool) -> Option<Lyrics> 
             && f.start[k1 + 1] - f.start[k0] <= MERGE_CHARS
             && (k0 + 1..=k1).all(|k| on[k].is_empty() && merged_into[k].is_none())
             && merged_into[k0].is_none()
+            && (k0..k1).all(|k| r.lines[k + 1].voice == r.lines[k].voice)
             && (k0..k1).all(|k| r.lines[k + 1].start_ms - end_of(&r.lines[k]) <= MERGE_GAP_MS);
         for k in k0 + 1..=k1 {
             if one {
@@ -533,6 +542,8 @@ fn joined(ls: &[Line]) -> Line {
         pron: all(|l| &l.pron),
         explicit_end: last.explicit_end,
         note: first.note,
+        voice: first.voice,
+        backing: ls.iter().filter_map(|l| l.backing.clone()).reduce(Backing::and),
     }
 }
 
