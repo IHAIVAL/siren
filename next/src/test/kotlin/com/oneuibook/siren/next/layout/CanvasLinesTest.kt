@@ -282,6 +282,8 @@ class CanvasLinesTest {
         for ((w, h) in listOf(360f to 640f, 360f to 780f, 384f to 832f, 411f to 891f, 412f to 915f)) for (face in listOf(true, false)) {
             val (l, p) = at(WindowSpec(w, h, Insets(top = 32f, bottom = 16f), density = 2.8f), face, 1080, 2340, 511, 512)
             assertTrue("$w × $h: ${p.pic.b} of ${l.plateau.t}", (p.pic.t == 0f || kotlin.math.abs(p.pic.t - w * 0.06f) < 16.01f) && p.pic.b >= l.plateau.t - l.content.t - 0.01f && p.pic.w == w)
+            // (the room over it is its own blur whole, no lit glow in it: topBlurK)
+            if (p.pic.t > 0f) assertTrue("$w × $h room ${p.pic.t} of ${p.top}", p.pic.t <= 0.75f * p.top)
             assertTrue("$w × $h cut ${side(p)}", side(p) in 0f..0.137f)
         }
         // (the 와이드 폴드 cover screen is no bar: the whole file as before)
