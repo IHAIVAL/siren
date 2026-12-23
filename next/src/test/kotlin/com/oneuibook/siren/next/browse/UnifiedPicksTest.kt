@@ -130,6 +130,20 @@ class UnifiedPicksTest {
         assertEquals(2, r.f.sent.size)
     }
 
+    /** 3.16.0, the CI: the row was read again (the phone's songs came in) before YouTube Music had answered, and asked twice. */
+    @Test fun aRowReadAgainBeforeTheAnswerIsThereAsksOnce() {
+        val r = rig("up_twice", spotify = false)
+        val fast = Ytm.http
+        Ytm.http = com.oneuibook.siren.next.spotify.Http { method, url, headers, body -> fast.request(method, url, headers, body).also { Thread.sleep(200) } }
+        val files: List<LocalSong> = r.m.local!!.songs
+        val got = java.util.Collections.synchronizedList(ArrayList<List<BrowseItem>>())
+        List(3) { kotlin.concurrent.thread { got += r.m.unifiedHome.picks.today(true, files, emptySet()) } }.forEach { it.join(20_000) }
+        assertEquals("each reader has the row", 3, got.size)
+        assertEquals("and the same", 1, got.toSet().size)
+        assertTrue("with YouTube Music's albums", got[0].any { UnifiedLibrary.sourceOf(it) == Source.YTM })
+        assertEquals("asked once", listOf("FEmusic_liked_albums"), r.asked.filter { it.isNotEmpty() })
+    }
+
     @Test fun artistsLikeTheUsersWhenYouTubeMusicPutsNoneForward() {
         val r = rig("up_artists", ytm = false)
         val p = r.m.unifiedHome.picks

@@ -14,6 +14,7 @@
 - `update-check`는 이제 3.15.0(`c8042d8a`)에서 업데이트함.
 - b191(`0613b471`)은 단위 테스트 2,214개 중 2개가 실패해 APK가 없음: `YtmSongMenuTest.aSongGoesIntoAPlaylistOfTheAccounts`, `TourTest.theMainOfUnifiedIsEverySource`(둘 다 `5476na`의 새 테스트). 테스트의 잘못: 앞 테스트의 화면이 기다리다 남긴 것 때문에 뒤 테스트의 화면이 첫 그림에서 바뀌지 않음. 그 상태를 일부러 만들면 바로 이 둘만 실패하고, 시작할 때 비우면(`Frames.fresh`) 통과. 검사하는 내용은 그대로.
 - **패널을 천천히 밀어 올리면 도로 내려가던 것**(12-24, `update-check` 영상에서 발견): 플래토를 화면 절반 넘게 천천히 밀어 올려도 곡 정보가 올라오다 내려감. 놓을 때 어디로 갈지를 손가락이 아니라 값에서 읽는데, 화면 한 장이 늦으면 마지막 움직임들과 손 떼기가 한꺼번에 와서 값이 아직 뒤에 있었음(전부터 있던 것이고, 3.14.0 메모에 제안으로 남아 있었음). 이제 손가락이 둔 자리로 정함(`PlayerMotion.at`): 패널, 플레이어 여닫기, 핸들, 재생 바 모두. 회귀 테스트 `MotionSpringTest.letGoWhileAFrameIsLateItGoesByWhereTheFingerHasIt`(고치기 전 코드로는 실패함).
+- b193(`f4dd0a93`)은 동작 테스트 1개가 실패해 APK가 없음: `UnifiedHomePageTest.theHomeHasTwelveRowsAndAsksSpotifySevenTimesAtMost`(b191에서도 같은 실패였는데 그때 못 봄). 테스트가 아니라 앱의 잘못: 통합 홈의 "오늘의 추천"이 YouTube Music의 답을 기다리는 동안 폰의 곡이 들어와 다시 읽히면 저장한 앨범을 두 번 요청함. 한 번에 하나씩만 읽게 함(`UnifiedPicks.daily`). 회귀 테스트 `UnifiedPicksTest.aRowReadAgainBeforeTheAnswerIsThereAsksOnce`(고치기 전에는 실패함).
 
 **해 보지 못한 것**: 진짜 계정(Spotify, YouTube Music), 실제 워치, 폴드·태블릿 실기기. 새 움직임은 아직 아무도 실기기에서 보지 않았음.
 

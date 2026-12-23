@@ -219,12 +219,18 @@ class UnifiedPicks(private val m: BrowseModel) {
     private fun daily(name: String, ask: Boolean, load: () -> List<YtmItem>): List<YtmItem> {
         if (!YtmAuth.signedIn) return emptyList()
         val key = dailyKey(name)
-        val was = YtmKeep.saved(key)
-        if (!ask || was != null && System.currentTimeMillis() - YtmKeep.at(key) < DAY_MS) return was?.shelves?.firstOrNull()?.items.orEmpty()
-        val got = runCatching(load).getOrNull() ?: return was?.shelves?.firstOrNull()?.items.orEmpty()
-        YtmKeep.put(key, YtmFeed(listOf(YtmShelf(name, got))))
-        return got
+        fun kept() = YtmKeep.saved(key)?.shelves?.firstOrNull()?.items
+        if (!ask) return kept().orEmpty()
+        // (one reader of each at a time: a row is read again while the first answer is still on its way, and must not ask twice)
+        return synchronized(asking.getOrPut(name) { Any() }) {
+            val was = kept()
+            if (was != null && System.currentTimeMillis() - YtmKeep.at(key) < DAY_MS) return@synchronized was
+            val got = runCatching(load).getOrNull() ?: return@synchronized was.orEmpty()
+            YtmKeep.put(key, YtmFeed(listOf(YtmShelf(name, got))))
+            got
+        }
     }
+    private val asking = java.util.concurrent.ConcurrentHashMap<String, Any>()
 
     // ---- 좋아할 만한 아티스트
 
