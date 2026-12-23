@@ -40,3 +40,5 @@ Changes made here (Siren, 12-06):
   - `LyricsRenderResources.kt`: the picture cache has a limit in bytes (`RasterCachePolicy.MAX_BYTES`, 24 MB), none in
     lines (was 24 lines / 16 MB); `close()` frees a scene's pictures as it goes (`RememberLyricsScene.kt`), and
     `LyricsHooks.letGo()` all that is not on screen. `LyricsHooks.heldBytes` counts them.
+- 3.15.0 (a frame record's switches, `look/Without`): `LyricsHooks.blurs`; false draws the lines without the sung words' glow
+  (`PreparedLineText.kt`) and lets captions come and go unblurred (`LyricsReveal.kt`). True, all is as before.

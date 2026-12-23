@@ -8,6 +8,7 @@ import android.os.SystemClock
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import com.mocharealm.accompanist.lyrics.ui.LyricsHooks
+import com.oneuibook.siren.next.look.Without
 import java.io.File
 
 /**
@@ -38,6 +39,18 @@ object LyricsProbe {
 
     /** Back to nothing switched off (as published). */
     fun reset() { if (now != LyricsHooks.PROBE_NONE || LyricsHooks.probe != LyricsHooks.PROBE_NONE) set(LyricsHooks.PROBE_NONE) }
+
+    // 3.15.0: the player's suspects (look/Without), next to the lyrics page's own.
+    /** Settings > Debug: the player goes on without [what], or with it again; the record names it from here on. Main thread. */
+    fun without(what: Without, out: Boolean) {
+        if (what.now == out) return
+        Without.set(what, out)
+        if (what == Without.WEB_PAGE) com.oneuibook.siren.next.spotify.SpotifyOpen.leaveOut(out)
+        FrameStats.probeChanged()
+    }
+
+    /** Everything back (the record is shared). */
+    fun withAll() { for (w in Without.entries) without(w, false) }
 
     // ---------------------------------------------------------------- automatic measurement (L4 b)
 

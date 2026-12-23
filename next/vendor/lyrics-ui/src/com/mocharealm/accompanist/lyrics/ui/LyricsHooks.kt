@@ -31,6 +31,12 @@ object LyricsHooks {
         get() = probeState.intValue
         set(v) { probeState.intValue = v }
 
+    /** (Siren 3.15.0) False: nothing of the lines is blurred (the sung words' glow, a caption coming and going), for a measurement. */
+    private val blurState = androidx.compose.runtime.mutableStateOf(true)
+    var blurs: Boolean
+        get() = blurState.value
+        set(v) { blurState.value = v }
+
     /**
      * (2.0.1 b69 item 2 L1/L4) Caption rows (translation or pronunciation) drawn since the app last read it: with the
      * clock read only for the sung line, a frame draws about as many as lines are sung. Main thread.

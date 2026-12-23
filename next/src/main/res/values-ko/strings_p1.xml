@@ -111,6 +111,11 @@
     <string name="render_sample">그리기 스레드 표본</string>
     <string name="render_sample_idle">누른 뒤 플레이어를 움직이면 %1$d초를 기록</string>
     <string name="render_sample_waiting">플레이어가 움직이기를 기다리는 중</string>
+    <string name="without_row">프레임 기록용: %1$s 끄기</string>
+    <string name="without_mirror">미러</string>
+    <string name="without_blur">블러</string>
+    <string name="without_lyric_blur">가사 블러</string>
+    <string name="without_page">숨은 Spotify 페이지</string>
     <string name="frame_report">프레임 기록</string>
     <string name="show_total">남은 시간 대신 곡 전체 길이 표시</string>
     <string name="shelf_titles_below">앨범아트 아래 제목</string>

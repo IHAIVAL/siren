@@ -111,6 +111,11 @@
     <string name="render_sample">描画スレッドのサンプル</string>
     <string name="render_sample_idle">タップしてプレーヤーを動かすと%1$d秒を記録</string>
     <string name="render_sample_waiting">プレーヤーが動くのを待っています</string>
+    <string name="without_row">フレーム記録用: %1$sをオフ</string>
+    <string name="without_mirror">ミラー</string>
+    <string name="without_blur">ぼかし</string>
+    <string name="without_lyric_blur">歌詞のぼかし</string>
+    <string name="without_page">隠れたSpotifyページ</string>
     <string name="frame_report">フレーム記録</string>
     <string name="show_total">残り時間の代わりに曲の長さを表示</string>
     <string name="shelf_titles_below">アートワークの下にタイトル</string>

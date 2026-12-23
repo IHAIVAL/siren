@@ -29,7 +29,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
-import dev.chrisbanes.haze.hazeSource
+import com.oneuibook.siren.next.look.glassSource
 import dev.chrisbanes.haze.rememberHazeState
 import java.io.File
 
@@ -93,7 +93,7 @@ fun BrowseHost(
             // the route is part of what is shown, so a leaving page stays itself)
             val key = Shown(m.tab, stack.size, stack.lastOrNull())
             val ease = CubicBezierEasing(0.2f, 0f, 0f, 1f)
-            AnimatedContent(key, Modifier.fillMaxSize().then(if (pick != null) Modifier.hazeSource(pickBack) else Modifier), transitionSpec = {
+            AnimatedContent(key, Modifier.fillMaxSize().then(if (pick != null) Modifier.glassSource(pickBack) else Modifier), transitionSpec = {
                 val forward = targetState.tab == initialState.tab && targetState.depth > initialState.depth
                 val back = targetState.tab == initialState.tab && targetState.depth < initialState.depth
                 when {

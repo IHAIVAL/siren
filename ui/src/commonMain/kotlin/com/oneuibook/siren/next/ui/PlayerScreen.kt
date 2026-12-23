@@ -61,7 +61,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.currentStateAsState
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.ci.ciMark
-import dev.chrisbanes.haze.hazeSource
+import com.oneuibook.siren.next.look.glassSource
 import com.oneuibook.siren.next.ci.Ci
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.art.ShownTrack
@@ -953,7 +953,7 @@ fun PlayerScreen(
             }
             // (one picture, on its way or landed: it is not made again as it lands)
             val flown = remember { androidx.compose.runtime.movableContentOf<@Composable () -> Unit> { it() } }
-            Box(Modifier.fillMaxSize().onGloballyPositioned { paneAt[0] = it }.hazeSource(stageBackdrop)) {
+            Box(Modifier.fillMaxSize().onGloballyPositioned { paneAt[0] = it }.glassSource(stageBackdrop)) {
                 // (b84 T1: while the cover's layer fades its poured cover is under it too, so the lyrics page's blur
                 // neither drops out at the movement's start nor jumps in at its end)
                 val pourUnder = lay.coverAlpha < 0.999f && lay.pour > 0.004f

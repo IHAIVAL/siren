@@ -362,7 +362,7 @@ private fun BandText(
             .height(with(density) { height.toDp() })
             .then(if (ownLayer) Modifier.graphicsLayer() else Modifier)
             .drawWithCache {
-                val glow = LyricsHooks.probe != LyricsHooks.PROBE_NO_GLOW
+                val glow = LyricsHooks.probe != LyricsHooks.PROBE_NO_GLOW && LyricsHooks.blurs
                 val alignedGlows =
                     alignedLayers?.takeIf { glow && showAligned && it.hasGlow }?.let {
                         traceLyrics("Lyrics.layerCache") { RowGlowLayers(this, it) }

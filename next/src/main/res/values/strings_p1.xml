@@ -111,6 +111,11 @@
     <string name="render_sample">RenderThread sample</string>
     <string name="render_sample_idle">Tap, then move the player: %1$d s are recorded</string>
     <string name="render_sample_waiting">Waiting for the player to move</string>
+    <string name="without_row">Frame record: %1$s off</string>
+    <string name="without_mirror">mirror</string>
+    <string name="without_blur">blur</string>
+    <string name="without_lyric_blur">lyrics blur</string>
+    <string name="without_page">hidden Spotify page</string>
     <string name="frame_report">Frame report</string>
     <string name="show_total">Show full length instead of time left</string>
     <string name="shelf_titles_below">Titles under the artwork</string>

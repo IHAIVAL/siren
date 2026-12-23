@@ -52,7 +52,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
+import com.oneuibook.siren.next.look.glassSource
 import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -160,7 +160,7 @@ fun PageFrame(
         // it as a layer of its own, outside what the cards blur, so the breath no longer blurs every card again a dozen
         // times a second. Was: the one breathing wash was the cards' source)
         val apart = cardBack != null && breath != null
-        Box(Modifier.matchParentSize().then(if (cardBack != null) Modifier.hazeSource(cardBack) else Modifier)
+        Box(Modifier.matchParentSize().then(if (cardBack != null) Modifier.glassSource(cardBack) else Modifier)
             .then(if (backdrop != null) Modifier.background(backdrop) else Modifier.background(look.bg))
             .albumWash(LocalWash.current, look.dark, if (apart) WashBreath.STILL_FN else breath, washWidth))
         if (apart) Box(Modifier.matchParentSize()

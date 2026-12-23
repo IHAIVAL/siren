@@ -101,8 +101,19 @@ object SpotifyOpen : WebCatalog {
     /** The web player's sign-in is asked for (browse/WebGate): switched on, a real app (not the emulator checks). */
     @JvmStatic fun required(): Boolean = enabled() && !off && appContext != null
 
+    /** 3.15.0: left out for a frame record (look/Without.WEB_PAGE, never kept): as with the setting off, and no page is up. */
+    @Volatile private var leftOut = false
+
+    /** Main thread. Back again, the page comes up as after coming on screen. */
+    fun leaveOut(out: Boolean) {
+        if (out == leftOut) return
+        leftOut = out
+        if (out) { settle(false); stop() } else if (onScreen) foreground(true)
+    }
+
     @JvmStatic fun enabled(): Boolean {
         val p = prefs ?: return false
+        if (leftOut) return false
         return p.getBoolean(PREF, true)
     }
 
@@ -230,7 +241,7 @@ object SpotifyOpen : WebCatalog {
         // (2.0.1 b69 P2: not while a song starts in the in-app player: tried again when it has played 5 s)
         val hold = com.oneuibook.siren.next.playback.HeavyPages.holdLeft()
         if (hold > 0) { MAIN.postDelayed({ warm() }, hold + 50); return }
-        MAIN.post { if (web == null) start() }
+        MAIN.post { if (web == null && !leftOut) start() }
     }
 
     /**
@@ -627,9 +638,9 @@ object SpotifyOpen : WebCatalog {
         if (web == null) com.oneuibook.siren.next.playback.HeavyPages.awaitOpen()
         val f = CompletableFuture<Boolean>()
         synchronized(readyWait) { readyWait.add(f) }
-        MAIN.post { if (web == null) start() else checkReady(0) }
+        MAIN.post { if (leftOut) settle(false) else if (web == null) start() else checkReady(0) }
         val ok = try { f.get(ms, TimeUnit.MILLISECONDS) } catch (e: Exception) { false }
-        if (!ok) failedUntil = System.currentTimeMillis() + 5 * 60_000L
+        if (!ok && !leftOut) failedUntil = System.currentTimeMillis() + 5 * 60_000L
         return ok
     }
 

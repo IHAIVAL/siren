@@ -283,8 +283,15 @@ object FrameStats {
         if (!enabled) return
         pageBase = name
         val p = com.mocharealm.accompanist.lyrics.ui.LyricsHooks.probe
-        pageNow = if (name == null || p == 0) name else "$name (${probeName(p)} off)"
+        pageNow = name?.let { without(if (p == 0) it else "$it (${probeName(p)} off)") }
     }
+
+    /** [name] as it is now, with what is left out for a measurement (look/Without): "lyrics open, without mirror". */
+    private fun without(name: String): String =
+        com.oneuibook.siren.next.look.Without.names().let { if (it.isEmpty()) name else "$name, without $it" }
+
+    /** "left out now: mirror, blur". */
+    @JvmStatic fun withoutLine(): String = "left out now: " + com.oneuibook.siren.next.look.Without.names().ifEmpty { "nothing" }
 
     /** The screen [page] named last, without the probe. */
     @Volatile private var pageBase: String? = null
@@ -414,8 +421,9 @@ object FrameStats {
     /** The player starts to move ("lyrics open"; never anything of the song or the user). For [moveEnded]; 0 when off. Main thread. */
     @JvmStatic fun moveBegan(name: String): Long {
         if (!enabled) return 0L
-        LyricsProbe.moved(name)
-        return began(name, System.nanoTime())
+        val said = without(name)
+        LyricsProbe.moved(said)
+        return began(said, System.nanoTime())
     }
 
     internal fun began(name: String, at: Long): Long {
@@ -440,10 +448,11 @@ object FrameStats {
         }
     }
 
-    /** A finger moves the player on ([name]: "player by finger"); it is over when its next step does not come. */
-    @JvmStatic fun moveTouched(name: String) {
+    /** A finger moves the player on ([what]: "player by finger"); it is over when its next step does not come. */
+    @JvmStatic fun moveTouched(what: String) {
         if (!enabled) return
         val now = System.nanoTime()
+        val name = without(what)
         synchronized(lock) {
             val m = moves.lastOrNull { it.name == name && now <= it.to }
             if (m != null) { m.to = now + FINGER_NS; counted(m); return }
@@ -548,7 +557,7 @@ object FrameStats {
             sb.append('\n')
         }
         val sec = sections.entries.filter { it.value[1] > 0 }.sortedByDescending { it.value[3] }.take(10)
-        sb.append(movesLine()).append(WebPages.line()).append('\n')
+        sb.append(movesLine()).append(withoutLine()).append('\n').append(WebPages.line()).append('\n')
         sb.append(pageLines())
         sb.append(lyricsLine()).append('\n').append(rasterLine()).append('\n')
         sb.append(LyricsProbe.line()).append('\n')
@@ -580,7 +589,7 @@ object FrameStats {
             .append(String.format(Locale.US, " (%.1f%%)", 100f * janky / frames)).append(" listenerDropped=").append(dropped)
             .append(" avgDeadline=").append(ms(deadlineSum / frames)).append("ms")
             .append(" pregenNow=").append(com.oneuibook.siren.next.pregen.Pregen.running).append(" jankyWhilePregen=").append(jankyPregen).append('\n')
-        sb.append(movesLine()).append(WebPages.line(reset)).append('\n')
+        sb.append(movesLine()).append(withoutLine()).append('\n').append(WebPages.line(reset)).append('\n')
         sb.append(pageLines())
         sb.append(rasterLine()).append('\n').append(lyricsLine(reset)).append('\n')
         sb.append(LyricsProbe.line()).append('\n')

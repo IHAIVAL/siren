@@ -308,8 +308,11 @@ fun LyricsPage(
 @Composable
 private fun Modifier.probeNote(): Modifier {
     val p = com.oneuibook.siren.next.ci.LyricsProbe.state.intValue
-    if (p == com.mocharealm.accompanist.lyrics.ui.LyricsHooks.PROBE_NONE) return this
-    val text = androidx.compose.ui.res.stringResource(com.oneuibook.siren.next.R.string.lyrics_probe_on, com.oneuibook.siren.next.settings.probeLabel(p))
+    // (3.15.0: and what a frame record is taken without, look/Without)
+    val out = com.oneuibook.siren.next.look.Without.entries.filter { it.now }.map { com.oneuibook.siren.next.settings.withoutLabel(it) }
+    if (p == com.mocharealm.accompanist.lyrics.ui.LyricsHooks.PROBE_NONE && out.isEmpty()) return this
+    val text = androidx.compose.ui.res.stringResource(com.oneuibook.siren.next.R.string.lyrics_probe_on,
+        ((if (p == com.mocharealm.accompanist.lyrics.ui.LyricsHooks.PROBE_NONE) emptyList() else listOf(com.oneuibook.siren.next.settings.probeLabel(p))) + out).joinToString(", "))
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Color.White.copy(alpha = 0.7f))
     return this.drawWithContent {
@@ -522,7 +525,7 @@ private fun Fitted(modifier: Modifier, fit: Boolean, shadow: Boolean = false, al
             p.placeWithLayer(-inset, c.maxHeight - p.height) {
                 scaleX = k; scaleY = k
                 // (the whole line's layer, overflow above the box included: the shadow never cuts the line, b65 G9)
-                if (shadow) renderEffect = previewShadow(density)
+                if (shadow) renderEffect = if (com.oneuibook.siren.next.look.Without.LYRIC_BLUR.now) null else previewShadow(density)
                 // (the slot's fade, on this layer: it holds the whole line, so fading it never cuts what is over the top)
                 this.alpha = alpha()
                 transformOrigin = TransformOrigin(if (p.width > 0) inset.toFloat() / p.width else 0f, 1f)

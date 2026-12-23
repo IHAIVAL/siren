@@ -373,6 +373,7 @@ class Stage(private val changed: () -> Unit) {
      * album background (user 12-03 20:31).
      */
     private fun mirrors(c: Canvas, cover: Bitmap, sheet: MirrorCanvas.Sheet) {
+        if (Without.MIRROR.now) return
         val ly = c.saveLayer(rect, null)
         val t0 = com.oneuibook.siren.next.ci.FrameStats.begin("stage.mirror")
         MirrorCanvas.draw(c, sheet, art, 1f)

@@ -28,6 +28,7 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.hazeBlur
+import dev.chrisbanes.haze.hazeSource
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -58,7 +59,7 @@ fun Modifier.glass(
     /** [tint] as given over the blur (a dark card over a light backdrop), not the theme's frost (old rawTint). */
     rawTint: Boolean = false,
 ): Modifier {
-    val blurred = back != null && (!moving || Glass.movingBlurOk)
+    val blurred = back != null && (!moving || Glass.movingBlurOk) && !Without.BLUR.now
     val a = rememberUpdatedState(alpha)
     val style = remember(blurDp) {
         HazeBlurStyle {
@@ -115,6 +116,10 @@ fun Modifier.frosted(
     back: HazeState?, shape: Shape, dark: Boolean,
     alpha: () -> Float = { 1f }, moving: Boolean = true, wash: List<Int>? = null, shadow: Float = 0.16f,
 ): Modifier = glass(back, shape, Glass.barTint(dark), dark, Glass.MIN_BLUR, alpha, moving, wash, shadow = shadow)
+
+/** What [glass] surfaces lie over: recorded into [back] as it is drawn. */
+@Composable
+fun Modifier.glassSource(back: HazeState): Modifier = if (Without.BLUR.now) this else hazeSource(back)
 
 private fun Outline.path(): Path = when (this) {
     is Outline.Generic -> path
