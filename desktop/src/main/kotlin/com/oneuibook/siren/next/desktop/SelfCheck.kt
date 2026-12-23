@@ -1,0 +1,201 @@
+package com.oneuibook.siren.next.desktop
+
+import androidx.compose.ui.awt.ComposeWindow
+import com.oneuibook.siren.next.SecureVault
+import com.oneuibook.siren.next.browse.Route
+import com.oneuibook.siren.next.browse.Tab
+import com.oneuibook.siren.next.core.ffi.SoundEngine
+import com.oneuibook.siren.next.core.ffi.SoundEvents
+import com.oneuibook.siren.next.core.ffi.SoundSource
+import com.oneuibook.siren.next.core.ffi.writeTestWav
+import com.oneuibook.siren.next.desktop.ffi.MediaButton
+import com.oneuibook.siren.next.spotify.UrlHttp
+import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.ytm.Ytm
+import com.oneuibook.siren.next.ytm.YtmBotGuard
+import com.oneuibook.siren.next.ytm.YtmCatalog
+import com.oneuibook.siren.next.ytm.YtmItx
+import com.oneuibook.siren.next.ytm.YtmStream
+import com.sun.jna.Memory
+import com.sun.jna.Pointer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.awt.Rectangle
+import java.awt.Robot
+import java.awt.event.InputEvent
+import java.awt.image.BufferedImage
+import java.io.File
+import javax.imageio.ImageIO
+import kotlin.math.abs
+import kotlin.system.exitProcess
+
+/**
+ * The app without anybody at the PC (CI's Windows machine, .github/workflows/pc-probe.yml): reads a folder of songs, plays
+ * one as far as the machine has an output, pulls the list of them as a finger would, goes back with the mouse's button, asks
+ * Spotify's player to connect with a token it must refuse, plays a song of YouTube Music's signed out, writes `report.txt` and pictures of the window into [out], and
+ * ends with 0 when everything that needs no speaker and no account worked.
+ */
+class SelfCheck(private val app: PcApp, private val out: File) {
+    private val wrong = ArrayList<String>()
+
+    suspend fun run(window: ComposeWindow): Unit = withContext(Dispatchers.IO) {
+        out.mkdirs()
+        val songs = File(out, "songs/Siren/시험").apply { mkdirs() }
+        val first = File(songs, "01 - 시험 소리.wav")
+        writeTestWav(first.path)
+        for (n in 2..SONGS) first.copyTo(File(songs, "%02d - 곡 %d.wav".format(n, n)), overwrite = true)
+        app.folders.useFolders(listOf(File(out, "songs").path))
+        waitFor(30) { app.folders.state.value.songs.size == SONGS && app.folders.scan.value.unread == null }
+        val list = app.folders.state.value.songs
+        val song = list.firstOrNull { it.title == "시험 소리" }
+        if (list.size != SONGS || song?.album != "시험" || song.trackNo != 1) wrong += "the folder was not read: ${list.size} songs"
+        onWindow { app.browse.pickSource(Source.LOCAL); app.browse.select(Tab.SONGS) }
+        hands(window)
+        if (song != null) {
+            onWindow { app.play.playLocal(listOf(song), 0) }
+            // (a CI machine may have no sound output; that is not the app's fault)
+            var at = 0L
+            waitFor(20) { at = onWindow { app.voices.positionMs() }; at > 500 || app.voices.silent }
+            if (!app.voices.silent && at <= 500) wrong += "the song stands still: ${app.said}"
+            waitFor(10) { app.store.value.fileQuality != null }
+            if (app.store.value.track?.title != song.title) wrong += "the player does not show the song"
+            if (app.store.value.fileQuality == null) wrong += "the song's quality was not read"
+            delay(1500)
+            picture(window, "player")
+            // (Windows shows the song, and its "next" button comes back to the app)
+            var seen = ""
+            waitFor(15) { seen = runCatching { app.keys.pressNext() }.getOrElse { "$it" }; song.artist in seen }
+            waitFor(5) { app.keys.last == MediaButton.NEXT }
+            if (song.artist !in seen || app.keys.last != MediaButton.NEXT) wrong += "Windows' media controls: $seen, ${app.keys.last}, ${app.keys.said}"
+        }
+        spotify()
+        youtube(window)
+        app.tryLabel()   // (there is no Spotify app here: only that Windows answers)
+        waitFor(20) { !app.label.isNullOrEmpty() }
+        if (app.label != "no Spotify window") wrong += "the look for Spotify's window: ${app.label}"
+        val net = runCatching { UrlHttp.request("GET", "https://api.spotify.com/v1/me", emptyMap(), null).code }
+        if (net.getOrNull() != 401) wrong += "no secure way to Spotify: $net"
+        File(out, "report.txt").writeText(app.report() + "\n\n" + (if (wrong.isEmpty()) "OK" else wrong.joinToString("\n") { "FAIL $it" }) + "\n")
+        app.close()
+        exitProcess(if (wrong.isEmpty()) 0 else 1)
+    }
+
+    /** What a finger and the mouse's side button do in the window. */
+    private suspend fun hands(window: ComposeWindow) {
+        onWindow { window.toFront() }
+        delay(2000)
+        val before = picture(window, "songs") ?: return
+        val at = window.contentPane.locationOnScreen
+        val (w, h) = window.contentPane.width to window.contentPane.height
+        val robot = Robot().apply { autoDelay = 15 }
+        robot.mouseMove(at.x + w / 4, at.y + h * 3 / 4)
+        robot.mousePress(InputEvent.BUTTON1_DOWN_MASK)
+        for (i in 1..20) robot.mouseMove(at.x + w / 4, at.y + h * 3 / 4 - h * i / 40)
+        robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK)
+        delay(1500)
+        val after = picture(window, "songs_pulled") ?: return
+        if (app.touch != "ok") wrong += "touch: ${app.touch}"
+        if (alike(before, after) > 0.9) wrong += "the list did not follow the finger"
+        onWindow { app.browse.open(Route.Settings("net")) }
+        delay(700)
+        picture(window, "settings")
+        robot.mousePress(InputEvent.getMaskForButton(4)); robot.mouseRelease(InputEvent.getMaskForButton(4))
+        delay(700)
+        if (app.browse.stack().isNotEmpty()) wrong += "the mouse's button did not go back"
+    }
+
+    private suspend fun spotify() {
+        val spotify = app.spotify
+        waitFor(100) { spotify.widevine != null || spotify.errors.isNotEmpty() }
+        if (!SecureVault.put(app.prefs, "refresh_token", "none") || SecureVault.get(app.prefs, "refresh_token") != "none") wrong += "Windows did not seal a secret"
+        SecureVault.put(app.prefs, "access_token", "x".repeat(40))
+        app.prefs.edit().putLong("expires_at", Long.MAX_VALUE).apply()
+        onWindow { spotify.connect() }
+        waitFor(30) { spotify.errors.any { "_error:" in it || it.startsWith("sdk:") } }
+        if (spotify.widevine != "yes") wrong += "no Widevine: ${spotify.widevine}"
+        if (spotify.errors.none { it.startsWith("authentication_error:") }) wrong += "Spotify's player did not get as far as the sign-in"
+        app.auth.logout()
+    }
+
+    /** YouTube Music as far as it goes without an account: its lists, a token of BotGuard's from the hidden page, and a song. */
+    private suspend fun youtube(window: ComposeWindow) {
+        val lines = ArrayList<String>()
+        val found = runCatching { Ytm.catalog.searchList("Rick Astley Never Gonna Give You Up", YtmCatalog.PARAMS_SONGS) }
+        lines += "search: ${found.map { it.size }}"
+        if (found.getOrNull().isNullOrEmpty()) wrong += "YouTube Music's search: ${found.exceptionOrNull()}"
+        val guard = YtmBotGuard(app)
+        // (the page binds its token to the name it is given: any will do to see that it makes one)
+        val token = guard.getPoToken(YtmStream.PROBE_VIDEOS[0], "siren-check", null)
+        lines += "token: minted ${guard.minted}, ${guard.lastError ?: "ok"}"
+        if (token == null) wrong += "no token of BotGuard's: ${guard.lastError}"
+        guard.close()
+        if (!YtmItx.warm()) wrong += "InnerTubeX was not made"
+        found.getOrNull()?.firstOrNull { it.playable }?.let { song ->
+            onWindow { app.browse.pickSource(Source.YTM); PcActions(app, {}, {}).playYtm(listOf(song), 0, null, null) }
+            app.forgetSaid()
+            var at = 0L
+            waitFor(40) { at = onWindow { app.voices.positionMs() }; app.store.value.track?.id?.source == Source.YTM && (at > 3000 || app.said != null) }
+            // (YouTube may refuse a machine of a computing centre, and there may be no output: told, not held against the app)
+            lines += "song: at $at ms, ${app.said ?: "nothing said"}, ${app.store.value.fileQuality}, then ${app.store.value.upNext.size} more"
+            delay(1500)
+            picture(window, "youtube")
+            onWindow { if (app.store.value.playback.playing) app.play.toggle() }
+            // Its bytes without an output: the start, and past the first minute, where a stream YouTube does not trust stops
+            for (at in listOf(0L, 90_000L)) lines += "samples from ${at / 1000} s: ${Bytes { YtmStream.open(song.id) }.use { samples(it, at) }}"
+        }
+        lines += YtmStream.starts.lines().takeLast(6)
+        File(out, "youtube.txt").writeText(lines.joinToString("\n") + "\n")
+    }
+
+    companion object {
+        private const val SONGS = 24
+
+        /** Ten seconds of [source] from [at] on through a core of its own that no output listens to: how much came and how loud. */
+        fun samples(source: SoundSource, at: Long, seconds: Int = 10): String {
+            val engine = SoundEngine(48000u)
+            val block = 4800
+            val memory = Memory(block * 8L)
+            var said: String? = null
+            val voice = engine.openSource(source, at.toULong(), object : SoundEvents {
+                override fun ready() {}
+                override fun ended() { said = "ended" }
+                override fun failed(why: String) { said = "failed: $why" }
+                override fun unsupported(why: String) { said = "not played: $why" }
+            })
+            try {
+                voice.play()
+                val began = System.nanoTime()
+                var rate = 48000; var first = -1L; var peak = 0f
+                while (said == null && System.nanoTime() - began < 30_000_000_000) {
+                    val f = engine.fill(Pointer.nativeValue(memory).toULong(), block.toUInt())
+                    rate = f.rate.toInt()
+                    for (i in 0 until f.frames.toInt() * 2) peak = maxOf(peak, abs(memory.getFloat(i * 4L)))
+                    engine.tend(engine.mixed())
+                    val came = voice.positionMs(engine.mixed()).toLong() - at
+                    if (came > 0 && first < 0) first = (System.nanoTime() - began) / 1_000_000
+                    if (came >= seconds * 1000) break
+                    Thread.sleep(5)
+                }
+                return "${voice.positionMs(engine.mixed()).toLong() - at} ms of ${voice.durationMs()}, $rate Hz, loudest ${"%.2f".format(peak)}, first after $first ms, ${said ?: "ok"}"
+            } finally { voice.release() }
+        }
+    }
+
+    private suspend fun <T> onWindow(f: () -> T): T = withContext(Dispatchers.Main) { f() }
+
+    private fun picture(window: ComposeWindow, name: String): BufferedImage? = runCatching {
+        Robot().createScreenCapture(Rectangle(window.contentPane.locationOnScreen, window.contentPane.size)).also { ImageIO.write(it, "png", File(out, "$name.png")) }
+    }.onFailure { File(out, "$name.txt").writeText("$it") }.getOrNull()
+
+    /** How much of the left half is the same in both, 0–1. */
+    private fun alike(a: BufferedImage, b: BufferedImage): Double {
+        var same = 0; var all = 0
+        for (y in 0 until minOf(a.height, b.height) step 3) for (x in 0 until minOf(a.width, b.width) / 2 step 3) { all++; if (a.getRGB(x, y) == b.getRGB(x, y)) same++ }
+        return if (all == 0) 1.0 else same.toDouble() / all
+    }
+
+    private suspend fun waitFor(seconds: Int, done: suspend () -> Boolean) {
+        repeat(seconds * 4) { if (done()) return; delay(250) }
+    }
+}

@@ -1,0 +1,133 @@
+//! Small things only Windows has: its folder window, and keeping a secret for this Windows user.
+
+use crate::DesktopError;
+
+/// Windows' own window for choosing a folder; None: the user closed it. Returns when that is done: not on the screen's
+/// thread.
+#[uniffi::export]
+pub fn pick_folder(title: String) -> Result<Option<String>, DesktopError> {
+    os::pick_folder(&title)
+}
+
+/// `secret` (a sign-in) so that only this Windows user on this PC can read it again (DPAPI): the PC's SecureVault.
+#[uniffi::export]
+pub fn seal(secret: Vec<u8>) -> Result<Vec<u8>, DesktopError> {
+    os::crypt(&secret, true)
+}
+
+/// What [`seal`] made, as it was. An error: another user's, another PC's, or broken.
+#[uniffi::export]
+pub fn unseal(sealed: Vec<u8>) -> Result<Vec<u8>, DesktopError> {
+    os::crypt(&sealed, false)
+}
+
+#[cfg(windows)]
+mod os {
+    use crate::DesktopError;
+    use windows::Win32::Foundation::{ERROR_CANCELLED, HLOCAL, LocalFree};
+    use windows::Win32::Security::Cryptography::{
+        CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN, CryptProtectData, CryptUnprotectData,
+    };
+    use windows::Win32::System::Com::{
+        CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize,
+    };
+    use windows::Win32::UI::Shell::{
+        FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog, SIGDN_FILESYSPATH,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+    use windows_core::{HRESULT, HSTRING, PCWSTR};
+
+    fn refused(e: windows_core::Error) -> DesktopError {
+        DesktopError::Refused { reason: e.to_string() }
+    }
+
+    pub fn pick_folder(title: &str) -> Result<Option<String>, DesktopError> {
+        let title = HSTRING::from(title);
+        // (such a window needs a thread that is COM's in its own way; the caller's may not be)
+        std::thread::spawn(move || {
+            // SAFETY: this thread is new, so nothing else set COM up on it, and all that COM hands out here is let go before
+            // CoUninitialize (`pick` returns text only).
+            unsafe {
+                CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()?;
+                let r = pick(&title);
+                CoUninitialize();
+                r
+            }
+        })
+        .join()
+        .unwrap_or_else(|_| Ok(None))
+        .map_err(refused)
+    }
+
+    /// SAFETY: on a thread COM is set up on.
+    unsafe fn pick(title: &HSTRING) -> windows_core::Result<Option<String>> {
+        // SAFETY: plain COM calls on objects that live through them; the name is COM's memory, read once and let go once.
+        unsafe {
+            let d: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
+            d.SetOptions(d.GetOptions()? | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM)?;
+            d.SetTitle(title)?;
+            match d.Show(Some(GetForegroundWindow())) {
+                Err(e) if e.code() == HRESULT::from_win32(ERROR_CANCELLED.0) => return Ok(None),
+                r => r?,
+            }
+            let name = d.GetResult()?.GetDisplayName(SIGDN_FILESYSPATH)?;
+            let path = name.to_string();
+            CoTaskMemFree(Some(name.0.cast()));
+            Ok(path.ok())
+        }
+    }
+
+    pub fn crypt(data: &[u8], seal: bool) -> Result<Vec<u8>, DesktopError> {
+        let input = CRYPT_INTEGER_BLOB {
+            cbData: data.len() as u32,
+            pbData: data.as_ptr().cast_mut(),
+        };
+        let mut out = CRYPT_INTEGER_BLOB::default();
+        let quiet = CRYPTPROTECT_UI_FORBIDDEN;
+        // SAFETY: `input` points at `data`, which outlives the call and is only read; `out` is Windows' own memory of the length
+        // it says, copied before it is let go, once.
+        unsafe {
+            if seal {
+                CryptProtectData(&input, PCWSTR::null(), None, None, None, quiet, &mut out)
+            } else {
+                CryptUnprotectData(&input, None, None, None, None, quiet, &mut out)
+            }
+            .map_err(refused)?;
+            let bytes = std::slice::from_raw_parts(out.pbData, out.cbData as usize).to_vec();
+            LocalFree(Some(HLOCAL(out.pbData.cast())));
+            Ok(bytes)
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::crypt;
+
+        #[test]
+        fn a_secret_comes_back_and_a_broken_one_does_not() {
+            let sealed = crypt(b"secret", true).expect("sealed");
+            assert!(!sealed.windows(6).any(|w| w == b"secret"));
+            assert_eq!(crypt(&sealed, false).expect("read"), b"secret");
+            assert!(crypt(&sealed[1..], false).is_err());
+        }
+    }
+}
+
+#[cfg(not(windows))]
+mod os {
+    use crate::DesktopError;
+
+    fn windows_only<T>() -> Result<T, DesktopError> {
+        Err(DesktopError::Missing {
+            reason: "Windows only".to_owned(),
+        })
+    }
+
+    pub fn pick_folder(_: &str) -> Result<Option<String>, DesktopError> {
+        windows_only()
+    }
+
+    pub fn crypt(_: &[u8], _: bool) -> Result<Vec<u8>, DesktopError> {
+        windows_only()
+    }
+}

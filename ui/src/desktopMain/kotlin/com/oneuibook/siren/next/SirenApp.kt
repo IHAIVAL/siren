@@ -28,7 +28,8 @@ abstract class SirenApp(home: File) : android.content.Context(home) {
     lateinit var play: com.oneuibook.siren.next.playback.PlayRouter
     /** Not set on the PC yet: music servers come with their stage. */
     lateinit var net: com.oneuibook.siren.next.net.NetMusic
-    val local = com.oneuibook.siren.next.local.LocalPlayback()
+    lateinit var local: com.oneuibook.siren.next.local.LocalPlayback
+    lateinit var auth: com.oneuibook.siren.next.spotify.SpotifyAuth
 
     /** An album page's moving cover and words are asked for (its uri, artist, name; whether the cover may move). */
     var followAlbumPage: (uri: String, artist: String, name: String, cover: Boolean) -> Unit = { _, _, _, _ -> }

@@ -2,6 +2,179 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## PC판 0.5.0: 휴대폰과 같은 재생 코어 (2026-12-23, 브랜치 `claude/project-thread-h2ucww`, 단계 RC4의 PC 쪽)
+
+10:30 KST 전달(d267f75). CI의 Windows에서 테스트 통과, Defender는 아무것도 찾지 않음. 첫 빌드(c1cd7ff)는 테스트 하나가 실패함: 끄자마자 다시 켜면 음악 폴더 설정이 비어 있음. 설정 파일은 이제 Windows가 붙잡고 있으면 다시 써 보고, 앱은 다 쓴 뒤에 닫힘. YouTube Music 곡은 이번에도 CI 컴퓨터에서 막혀 소리를 확인하지 못함.
+
+`yn0kpx`(RC4·RC5와 그 뒤)와 `bzbz45`(공용 화면)를 합치고, PC에만 있던 임시 플레이어(`PcPlay.kt`, `PcPlayer.kt`)를 지움. 새 라이브러리 없음.
+
+- 무엇을 재생하고 다음에 무엇이 오는지는 이제 휴대폰의 코드가 정함: `LocalPlayback`, `SpotifyPlayback`, `PlayRouter`, `MixedQueue`, `SameSong`, `LocalSound`, `ReplayGain`, `YtmStream`(코어의 스트림)을 `next/`에서 그대로 빌드함(`phoneParts`). `next/`와 `core/`는 바꾸지 않음.
+- PC가 대신 답하는 것은 셋뿐: 소리 하나하나(`PcVoice.kt`, 휴대폰의 `Voice`), Spotify 페이지(`SpotifyPc.kt`, 휴대폰의 `InAppDevice`), 앱에 묻는 것(`PcApp.host`).
+- 그래서 새로 되는 것: 끈 뒤 다시 켜면 큐가 그 자리에 멈춘 채 돌아옴, 크로스페이드, 갭리스, 일시정지 페이드, ReplayGain, "다음에 재생"과 큐 끝에 넣기(출처가 달라도), 큐에서 빼고 옮기기, 폴백 모드(Spotify에서 못 트는 곡을 YouTube Music으로), 다른 출처에서 재생, 재생 우선순위. 설정에 "재생" 쪽.
+- 다른 기기에서 나는 Spotify: 리모컨 표시와 기기 이름이 나오고, 기기 이름을 누르면 "이 PC"와 다른 Connect 기기 목록이 뜸. 다른 Siren의 등록된 이름은 휴대폰과 같이 재생 중일 때만 보임. 휴대폰의 Spotify가 재생 중이면 PC에서 고른 Spotify 곡은 그 휴대폰에서 나옴(휴대폰 규칙과 같음, 소리를 멋대로 옮기지 않음).
+- 휴대폰에서 "Siren PC"를 골라 재생을 시작하면 PC의 파일 음악이 자리를 비켜 줌.
+- 출력 장치가 없으면 곡을 넘기지 않고 그 자리에 멈춰서 알림. 열 수 없는 파일은 1분 동안 건너뜀.
+- 휴대폰의 규칙을 따라 달라진 것: 목록 없이 고른 YouTube Music 곡의 출처 종류가 큐가 아니라 없음(`ContextKind.NONE`, 이름은 그대로 "YouTube Music").
+- 찾은 것(고치지 않음, Rust 스레드에 알림): 목록이 다 끝난 뒤 ▶를 누르면 끝난 소리를 다시 시작하라고만 함. PC는 `PcVoice`가 처음으로 돌려서 됨. 휴대폰의 `SongVoice`에는 그것이 없음.
+- 테스트: 임시 플레이어의 테스트는 기대값을 두고 새 플레이어로 옮김(`PcPlayerTest`, `PcYtmTest`). 지운 것 하나, 플레이어의 스레드를 붙잡아 두고 단추를 보던 부분(그 스레드가 없어짐, 단추 확인은 남김). 바꾼 것: `SpotifyPc`가 하던 재생 명령의 테스트는 앱 전체로 같은 요청을 확인. 새로: 다음 실행의 큐, 앱 음량, 다른 기기 표시와 목록, 곡 바꾸는 페이드.
+- 아직 없는 것: YouTube Music 곡의 ♡와 ＋(통합 플레이리스트가 PC에 와야 함), 통합 모드, 음악 서버, 링크.
+
+[실기기] 사용자의 Windows PC에서:
+- [ ] 앱을 껐다 켜면 듣던 곡이 그 자리에 멈춰 있고, ▶로 이어짐
+- [ ] Spotify 곡이 재생·일시정지·이전·다음에서 끊김 없이 먹힘 (0.4.0과 같거나 나음)
+- [ ] 휴대폰에서 Spotify를 틀면 PC에 리모컨 표시와 휴대폰 이름이 보이고, "이 PC"를 고르면 소리가 옮겨 옴
+- [ ] 크로스페이드를 켜면 파일 음악 두 곡이 겹치며 넘어감
+
+## PC판 배치 3: 아래 재생 줄 + 오른쪽 가사 (2026-12-23, 브랜치 `claude/project-thread-1wjx22`, PC판 0.4.0에 들어감)
+
+`docs/RUST_PC_PLAN.md` §11 Q8의 마지막 배치. 위쪽 줄과 왼쪽 보관함은 배치 2와 같은 것을 그대로 씀. 첫 선택은 그대로 배치 2이고, 배치 2 뒤의 따로 된 커밋이라 배치 2까지만 전달할 수도 있음(`claude/project-thread-h2ucww`).
+
+- 재생 줄(`PcPlayRow.kt`): 하나뿐인 플래토를 한 줄로 놓은 모양(`Classic.Form.LINE`, `PlateauRows.line`). 작은 커버와 제목, ＋, ⋮ | 재생 단추와 재생바 | 음질, 가사, 이어서 재생, 출력, 음량. 단추는 모두 44dp 이상. 줄이 좁으면 음질, 음량 순서로 빠짐(음질은 창이 1280dp면 "PCM 16bit/44.1kHz"까지 들어감).
+- 오른쪽 칸(`PcSidePanel.kt`): 가사 | 이어서 재생 | 곡 정보를 위의 이름으로 옮겨 다님. 시안은 이 자리에 커버와 제목이 있었는데, 바로 아래 줄에 같은 것이 있어 이름으로 바꿈. 뒤로를 누르면 페이지보다 이 칸이 먼저 닫힘.
+- 커버를 누르면 줄에서 창 전체 플레이어로 커짐. 열려 있던 가사는 그대로 따라감. 뒤로를 누르면 줄로 돌아감.
+- 배치를 바꿔도 노래, 페이지, 열린 가사가 그대로임. 창 전체로 보던 플레이어도 그대로 남음. 창이 840dp보다 좁으면 배치 3도 휴대폰 화면.
+- 음량(`PcPlay.volume`): 기억하고, 파일 음악, YouTube Music, Spotify에 함께 적용. 배치 1·2에는 음량 막대가 없지만 같은 값으로 나옴.
+- `ui/`에서 고친 것: 플래토의 한 줄 모양, 플레이어가 페이지 옆에 서지 않는 창(`Layout.compute(alone)`, `PlayerScreen(row)`), 페이지 오른쪽을 물리는 `PageHead(end)`, 아래 탭 대신 창의 줄이 있는 `Pages(rowRoom)`. 기본값은 모두 지금 휴대폰의 모양.
+- 테스트: `LineRowTest`(824~1904dp에서 겹치거나 44dp보다 작은 단추가 없음), `PcShellTest`에 배치 3(재생, 칸 세 가지, 전체 화면, 음량, 배치 바꾸기, 다섯 창 크기, 라이트·다크).
+- 안 만든 것: 작은 창(460×96)의 재생 줄.
+
+[실기기] 사용자의 Windows PC에서:
+- [ ] 설정 > 테마와 색 > "창 배치"에서 셋째 그림을 고르면 노래가 끊기지 않고 아래 줄로 바뀜
+- [ ] 아래 줄의 단추와 재생바, 음량이 손가락으로 잘 눌리고 끌림
+- [ ] 음량이 파일 음악, YouTube Music, Spotify에 모두 먹고, 앱을 다시 켜도 그대로임
+- [ ] 가사를 열어도 홈과 보관함을 그대로 쓸 수 있음
+- [ ] 커버를 누르면 전체 화면이 부드럽게 커지고, 뒤로로 줄에 돌아옴
+
+## PC판 0.4.0: YouTube Music (2026-12-23, 브랜치 `claude/project-thread-h2ucww`, 단계 PC2)
+
+06:05 KST 전달(fae4798, 0.3.0의 것과 배치 2·3까지). CI의 Windows에서 검색과 봇 확인 토큰은 됐고 Defender는 아무것도 찾지 않음. 곡은 YouTube가 CI 컴퓨터에 로그인을 요구해서 받지 못함: 소리는 사용자의 PC에서 처음 확인.
+
+사용자 카드 04:31 KST "InnerTubeX와 Ktor 넣기". 새 라이브러리는 이 둘뿐이고 버전은 휴대폰과 같음(innertubex-desktop v0.7.0, Ktor 3.5.2). InnerTubeX가 GPL-3.0이라 PC 앱도 GPL-3.0 저작물.
+
+- 휴대폰의 코드를 그대로 빌드함(`phoneParts`): `YtmStream`, `YtmRange`, `YtmItx`, `YtmBotGuard`, `YtmRadio`, `YtmLyrics`. `next/`는 바꾸지 않음. 이것들이 쓰는 Android 이름(`WebView`, `MediaDataSource`, `Log`, `SuppressLint`)은 `ui/src/desktopMain`에 둠.
+- 규칙도 휴대폰과 같음: 재생만 하고 파일로 저장하지 않음(메모리만), DRM 형식은 건너뜀, 쿠키는 사용자 본인 것만이고 미디어 요청·로그·리포트에 넣지 않음, 프록시·VPN 없음.
+- 로그인: Google의 로그인 창(`web.rs`의 `google`)이 정해진 호스트만 열고, YouTube Music 쿠키는 `SecureVault`(Windows DPAPI)로 잠가 보관. 창은 InPrivate라 브라우저 쪽에는 남지 않음.
+- 봇 확인 토큰: 숨은 WebView2에 우리 페이지를 `https://www.youtube.com` 주소로 띄움(YouTube에서 받아 오는 것은 없음). 휴대폰의 `YtmBotGuard`가 그 안에서 돎.
+- 재생: 코어의 `openSource`로 512KB씩 읽음. 앨범·플레이리스트·라디오·"다음에 재생"·목록이 끝나면 이어서(∞). 스트림이 끊기면 그 자리에서 한 번 더 받아 보고, 안 되면 멈춰서 알림. 고른 출력으로 나감.
+- 화면: 홈·탐색·검색·보관함·계정 페이지와 왼쪽 보관함이 YouTube Music을 고르면 그 목록을 보임. 설정에 계정 줄.
+- Java의 https는 "Origin" 헤더를 조용히 버려서 켤 때 허용함(`sun.net.http.allowRestrictedHeaders`): YouTube Music의 로그인 요청에 필요함.
+- 아직 없는 것: YouTube Music 곡의 ♡(통합 플레이리스트가 온 뒤), Spotify를 대신하는 폴백 모드.
+- 반복·셔플 단추가 눌린 직후 잠깐 옛 모양으로 돌아가던 것을 고침(CI의 Windows 테스트가 찾음).
+- 테스트: `PcYtmTest`(새로), `PcPlayerTest`에 스트림 셋, `PcShellTest`에 YouTube Music 화면, `web.rs`의 호스트 규칙. CI의 `--check`는 로그인 없이 검색, 토큰 만들기, 한 곡 재생을 해 보고 `youtube.txt`에 적음.
+
+[실기기] 사용자의 Windows PC에서:
+- [ ] YouTube Music 로그인 창에서 로그인이 되고 창이 스스로 닫힘 (Google이 이 브라우저를 거절하지 않는지)
+- [ ] 보관함의 플레이리스트가 보이고, 곡이 Premium 음질(Opus 256kbps 안팎)로 나옴
+- [ ] 1분을 넘겨도 끊기지 않고, 목록이 끝나면 비슷한 곡이 이어짐
+
+## PC판 0.3.0 준비: 미디어 키와 출력 고르기 (2026-12-23, 브랜치 `claude/project-thread-h2ucww`)
+
+- 키보드의 미디어 키와 Windows의 재생 창(음량 옆, 잠금 화면)이 Siren의 곡을 보이고 조작함: 재생·일시정지, 이전·다음, 위치 옮기기, 커버(`desktop/native/src/controls.rs`, `MediaKeys.kt`). 계획의 souvlaki 대신 이미 쓰는 `windows` 크레이트의 기능만 더 켬(새 라이브러리 없음).
+- Spotify 페이지(WebView2)는 미디어 키를 받지 않게 함: 그러지 않으면 Windows에 재생 창이 둘 뜸.
+- CI의 확인: 다른 프로그램의 자리에서 Windows에 곡을 물어 제목과 가수가 맞는지, 거기서 누른 "다음"이 앱에 오는지.
+- 출력 고르기: 플레이어의 "이 PC"를 누르면 이 PC의 출력 목록이 뜨고, 내 음악 파일은 고른 곳에서 나옴(재생 중에도 이어짐, 다음 실행에도 기억). 고른 것이 없어지면 Windows 기본 출력으로. Spotify는 숨은 브라우저가 소리를 내서 언제나 Windows 기본 출력.
+- 모르는 것: 재생 창에 앱 이름이 "Siren"으로 나오는지. Java의 실행 파일로 켜서 다른 이름일 수 있음.
+
+[실기기]
+- [ ] 키보드나 이어폰의 재생·다음 단추가 폴더 곡과 Spotify 곡에서 먹힘
+- [ ] Windows 음량 창에 곡이 하나만 뜨고 커버가 맞음
+- [ ] "이 PC"에서 다른 출력을 고르면 파일 음악이 그쪽에서 이어짐
+
+## PC판 배치 2: 위쪽 줄 + 왼쪽 보관함 (2026-12-23, 브랜치 `claude/project-thread-1wjx22`, 아직 전달 안 함)
+
+`docs/RUST_PC_PLAN.md` §11 Q8의 고친 안. 다 만들었고 첫 선택(`pc_layout` 기본 2). PC 앱 스레드가 `claude/project-thread-h2ucww`에 합쳐 Windows에서 빌드하고 전달함.
+
+- 위쪽 줄(`PcPlaces.kt`): 뒤로·앞으로, 홈, 탐색, 검색 칸(Ctrl+K), 계정. 자리가 450dp보다 좁으면(가사를 열었을 때) 검색 칸은 돋보기만 남고, 찾는 동안에는 홈·탐색 자리까지 씀.
+- 왼쪽 보관함(`PcLibraryColumn.kt`): 페이지가 창 끝까지 깔리고 그 위에 유리로 놓여, 페이지 배경이 뒤로 이어짐. 종류 고르기, 좋아요 표시한 곡(곡 수는 전체 목록을 한 번 다 읽은 뒤에만. 처음 연결하면 1분쯤 뒤), 목록, ＋(파일 음악은 폴더 추가, Spotify는 새 플레이리스트), 커버만 남기기. 창이 1200dp보다 좁거나 페이지에 420dp가 안 남으면 스스로 접힘.
+- 앞으로(`PcTrail.kt`): 브라우저처럼 탭과 페이지를 함께 기억함. 휴대폰의 뒤로는 그대로.
+- 설정 > 테마와 색 > "창 배치": 작은 그림으로 고름(`PcLayoutTile.kt`). 창이 840dp보다 좁으면 두 배치 모두 휴대폰 화면.
+- 고른 종류의 색은 시안(옅은 색 위에 강조색 글)과 달리 강조색 바탕에 흰 글. 어두운 화면에서 글이 거의 안 보여서.
+- `ui/`에서 고친 것: `PageHead(start, startNow)`와 `Modifier.pageStart`(페이지 내용만 옆으로 물림), 계정 카드가 위쪽 줄 아래에서 열림, `BrowseModel.show()`(앞의 `forward()` 대신), `LikedSongs.whole`. 기본값은 모두 지금 휴대폰의 모양.
+- 테스트: `PcShellTest`에 배치 2(1280×720, 1440×900, 900×700, 700×720, 다크), 가짜 Spotify 계정으로 보관함·＋·가사 상태, `PcTrailTest` 새로 만듦. 진짜 Spotify 계정으로는 아직 못 봄.
+
+[실기기] 사용자의 Windows PC에서:
+- [ ] 처음 켜면 위쪽 줄과 왼쪽 보관함이 보이고, 내 Spotify 플레이리스트가 나옴
+- [ ] 보관함을 손가락으로 넘기고, ‹ 로 접었다 폄
+- [ ] ＋로 새 플레이리스트가 만들어지고 바로 열림
+- [ ] 뒤로·앞으로가 탭을 옮긴 뒤에도 맞음
+- [ ] 가사를 열면 검색 칸이 돋보기만 남고, 눌러서 찾을 수 있음
+- [ ] 설정의 "창 배치"를 바꿔도 노래가 끊기지 않음
+
+## PC판: Windows가 SirenPc.exe를 막은 일 (2026-12-23)
+
+사용자의 PC(Windows 11 Insider)에서 Defender가 0.1.1의 `SirenPc.exe`를 `Trojan:Win32/Ulthar.A!ml`로 막음.
+
+- 확인한 것: 받은 압축 파일은 CI가 만든 그대로이고, `SirenPc.exe`는 JDK의 jpackage가 넣는 실행 파일에 이름과 버전 정보만 바꾼 것(서명 없음). 0.1.0, 0.1.1, 0.2.0에서 같은 파일이고 우리 코드는 들어 있지 않음. "!ml"은 기계 학습의 추정이라는 뜻. "무손실 표시 읽기" 시험은 이 파일에 없어서 원인이 아님.
+- 바꾼 것: `SirenPc.exe`를 빼고, Eclipse 재단의 서명이 있는 Java 실행 파일(`javaw.exe`)로 켬. 켜는 파일은 `Siren.cmd`(`handOver` 작업). Java는 자기 파일을 PC의 코드 페이지로 찾아서, 그 언어에 없는 글자의 폴더에서는 켜지지 않음(CI의 영어 Windows에서 "새 폴더"로 확인, 짧은 이름으로도 안 됨). 한국어 Windows의 한글 폴더는 코드 페이지에 있는 글자라 될 것으로 보지만 아직 확인하지 못함.
+- CI(`desktop/scan.ps1`)가 전달할 폴더를 Defender로 검사하고(클라우드 연결, 기본과 높음 두 단계), 걸리면 빌드가 실패함. 다만 CI의 Defender는 막혔던 파일도 통과시켰으므로, 통과가 사용자 PC에서의 통과를 보장하지는 않음.
+- 제안만(사용자 결정 필요): Microsoft에 오진 신고, 코드 서명.
+
+## PC판 0.2.0: 휴대폰의 진짜 화면 (2026-12-23, 브랜치 `claude/project-thread-h2ucww`)
+
+임시 화면을 지우고 공유 `ui/`(브랜치 `claude/project-thread-bzbz45`의 `f1fd5b6`)의 화면을 그대로 씀. 배치 1(페이지 2/3, 플레이어 1/3). `next/`의 코드와 `core/`는 바꾸지 않음.
+
+- 가져온 방법: 두 브랜치를 합치면 Rust 브랜치와 3.10.0이 `next/`에서 부딪혀서, `ui/`, `next/vendor`, 새 글(`next/src/main/res`)만 그대로 가져옴. Rust 브랜치가 3.10.0을 받으면 제대로 합치고 `ui/`는 그쪽 것을 씀.
+- 되는 것: 홈·탐색·보관함·검색·앨범·아티스트 페이지, 미러와 플래토가 있는 플레이어, 큐, 가사, 곡 메뉴, 슬립 타이머, 셔플·반복, 음질 줄(파일은 코덱·비트·kHz·kbps), 테마와 색, 가사 설정. 파일 음악과 Spotify가 한 플레이어를 번갈아 씀(`PcPlay.kt`).
+- 창(`PcShell.kt`): 손가락으로 끌면 목록이 넘어감(`Touch.kt`, Compose 데스크톱은 터치를 마우스로 받음). 뒤로는 Esc, Alt+←, 마우스 옆 단추.
+- 0.1.x의 로그인과 폴더는 첫 실행 때 옮겨 옴(`takeOver`). 로그인은 `SecureVault`를 Windows DPAPI로 잠가 저장.
+- 아직 없는 것: YouTube Music, 음악 서버, 통합 플레이리스트, Canvas·움직이는 커버, 가사 직접 연결·편집·공유, "다른 버전 가사", 출력 고르기, 링크, 배치 2·3. 화면에서 누르면 "PC판에는 아직 없는 기능"이라고 말함.
+- `ui/`에서 고친 것 두 곳(ui 스레드에도 알림): 음악 서버가 없으면 서버 표시를 그리지 않음(`NetMark`), 앱이 자기 글로 휴대폰 글을 바꿀 수 있음(`strings.gradle.kts`).
+- `next/`에서 바로 빌드하는 작은 규칙 파일 6개(`phoneParts`): ContextQueue, SleepTimer, SongStages, TrackBpm, PlayReasons, Controls. `ui/`로 옮기면 지움.
+- 라이브러리: `ui/shared.gradle.kts`가 휴대폰 앱에 이미 있는 haze(와 haze-blur) 2.2.0, accompanist lyrics-core 0.5.1, gaze capsule 2.1.1-patch2를 PC 앱에도 넣음. 새로 고른 것은 없음(코루틴의 Swing 디스패처 대신 `WindowDispatcher.kt`).
+- 테스트: Kotlin 24개 통과. `PcShellTest`는 창 전체를 1280×720으로 그림(`desktop/build/outputs/pc-shell`). 임시 화면과 함께 지운 테스트 3개: 그림 호스트 검사(`Covers`), "목록이 한 줄씩 옴", "로그인이 잠겨 있음"(같은 내용은 `takeOver` 테스트로). 나머지는 새 구조에 맞춰 옮김.
+
+[실기기] 사용자의 Windows PC에서:
+- [ ] 0.1.x에서 고른 폴더와 Spotify 로그인이 그대로 있음
+- [ ] 손가락으로 목록이 넘어가고, 단추가 한 번에 눌림
+- [ ] 폴더 곡과 Spotify 곡이 나오고, 가사가 맞춰 넘어감
+- [ ] 화면이 끊기지 않음(플레이어 펼치기, 가사)
+
+## PC판 PC1: 첫 앱, 이른 빌드 (2026-12-23, 브랜치 `claude/project-thread-h2ucww`, RC3 `799cd59` 합침)
+
+사용자 00:51 KST 12-23 "PC 앱 빌드 속도 좀 붙이자". PC1 전체가 아니라, PC에서 실제로 음악을 틀 수 있는 가장 이른 빌드. `next/`와 `core/`는 바꾸지 않음. PC 앱 버전은 임시로 0.1.0(질문 7이 아직 열려 있음).
+
+- 되는 것: PC 음악 폴더(앨범·곡 목록, 앨범 그림, 끊김 없이 이어 틀기, 이전·다음·위치 옮기기), Spotify(로그인을 기억함, 플레이리스트, 좋아요 표시한 곡, 재생 조작), 창 크기·폴더·마지막 소스 기억, 한 번만 실행(다시 켜면 있던 창이 앞으로), Space와 Ctrl+←→.
+- 아직 없는 것: 휴대폰의 화면(미러, 플래토, 가사, 검색, 큐), YouTube Music, 네트워크 폴더, 링크, 배치 2·3. 화면은 임시이고 배치 1의 비율(페이지 2/3, 플레이어 1/3)만 따름. 진짜 화면은 다른 스레드의 공유 `ui/`(브랜치 `claude/project-thread-bzbz45`)가 오면 바꿔 끼움.
+- 조각:
+  - `desktop/native/folders`(`siren-folders`): 휴대폰의 `NetScanner`·`NetNames`·`NetSongs`·`NetIndex`를 옮긴 것. RC6에서 `core/`로 옮길 수 있음. 태그는 코어에 이미 있는 symphonia로 읽어서 계획의 lofty는 필요 없음. EUC-KR 태그는 고쳐 읽지만 Shift_JIS로 깨진 것은 못 고쳐 파일 이름을 씀. OneDrive의 온라인 전용 파일은 읽지 않음.
+  - 소리: 코어의 `SoundEngine`이 섞고 `SongOut.kt`가 cpal(WASAPI)로 보냄. 휴대폰의 `local/SongOut.kt`와 같은 규칙. `PcPlayer.kt`는 RC4가 큐 규칙을 코어로 옮길 때까지의 대역.
+  - Spotify: `SpotifyPc.kt`와 숨은 페이지. 접근 토큰은 페이지 안에만 있고, 다시 로그인하지 않기 위한 갱신 토큰만 Kotlin을 거쳐 Windows DPAPI로 잠가 저장(`PcVault`, 휴대폰의 `SecureVault` 역할). 페이지에 들어가는 값은 모두 형식을 검사하고, 그림은 `scdn.co`·`spotifycdn.com`의 https만 받음. 목록은 화면이 끝에 닿을 때 한 쪽(50개)씩만 부르고 스스로 다시 부르지 않음(429 대응).
+- 라이브러리: 새로 받는 것은 없음. `windows` 0.62.2(cpal·tao가 이미 쓰는 것)를 폴더 고르기와 DPAPI 때문에 직접 적음.
+- 테스트: Rust 42개(폴더 31, 앱 11), Kotlin 17개, 모두 통과. PC0의 `ProbeTest` 4개 중 코어 확인 1개는 그대로 두고, 나머지 3개는 지운 시험 화면의 것이라 같은 내용을 새 코드에 맞춰 `PcAppTest`로 옮김(Client ID 검사, 플레이어의 말, 결과 글에 곡 이름 없음).
+  만들다 찾은 것: 첫 곡이 48kHz로 출력을 열었다가 제 비율로 다시 열던 것을 처음부터 제 비율로 열게 고침.
+- 0.1.1: 설정에 "Spotify 앱의 무손실 표시 읽기" 시험(`desktop/native/src/label.rs`). Windows의 화면 읽기 기능(UI Automation)으로 화면에 보이는 글자에서 "Lossless/무손실/ロスレス"만 찾고, Spotify는 바꾸거나 누르지 않음. 결과에는 그 낱말과 창 안의 위치만 적음.
+  믿을 만하게 읽히지 않으면 PC3b의 글은 "Spotify 앱 설정에 따름" 그대로. 새 크레이트 없음(`windows`의 기능만 더 켬).
+- 글은 한국어뿐: 임시 화면이라서. 세 언어는 공유 화면과 같이 옴.
+
+[실기기] 사용자의 Windows PC에서:
+- [ ] 음악 폴더를 고르면 앨범이 나오고 곡이 끊김 없이 이어짐
+- [ ] Spotify 로그인이 앱을 껐다 켜도 남아 있음
+- [ ] 재생 중에 이어폰을 꽂거나 빼도 소리가 이어짐(계획이 PC1에서 재라고 한 것)
+- [ ] 창을 최소화해도 소리가 이어짐
+- [ ] (0.1.1) Spotify 앱에서 무손실 곡을 튼 채 설정의 "읽어 보기"를 눌렀을 때의 결과
+
+## PC판 PC0: 시험판 (2026-12-23, 브랜치 `claude/project-thread-h2ucww`, RC2 `3070b96` 위)
+
+계획 `docs/RUST_PC_PLAN.md`(브랜치 `claude/project-thread-4rkw81`)의 PC0. PC판이 아니라, 필요한 조각이 실제 Windows에서 되는지 보는 작은 창. `next/`와 `core/`는 바꾸지 않음.
+
+- 새 폴더 `desktop/`: 휴대폰 앱과 따로 도는 Gradle 빌드(Android SDK 없이 됨). `.\gradlew.bat -p desktop run`.
+  - ① 소리: 코어가 만든 시험 소리의 PCM(`WavFile.read`)을 cpal(WASAPI)이 받아 냄. 계획 §11 질문 6의 나눔 그대로. 출력 기기가 바뀌면 새로 열고 멈춘 자리에서 이어감.
+  - ② 창: Compose Multiplatform(Material 없음). 그리는 방식, 초당 프레임, 배율을 적음.
+  - ③ Spotify: 숨은 WebView2(wry·tao)에서 공식 Web Playback SDK. 휴대폰의 `SpotifyWebDevice` 페이지를 줄인 것. 이 결과가 질문 5를 정함.
+- 라이브러리(사용자 카드 12-23 00:12 KST "셋 다 넣기"): Compose Multiplatform 1.13.0, cpal 0.18.2, wry 0.58.2·tao 0.38.0(wry가 쓰는 webview2-com·windows-core 포함). 휴대폰 앱에는 들어가지 않음.
+- 보안(휴대폰 `WebPlaybackGuard`와 같은 규칙): 재생 페이지는 자기 주소 밖으로 못 나가고, 메시지마다 nonce, 권한 요청·새 창·내려받기 거절. 로그인 창은 https와 정한 호스트만 열고 닫으면 쿠키가 남지 않음.
+  토큰은 숨은 페이지 안에만 있고 Kotlin·파일·결과 글에 없음. Client ID도 저장하지 않음. 돌아오는 주소는 휴대폰과 같은 `sirenmusic://callback`이라 Spotify 개발자 페이지에서 바꿀 것이 없음.
+- 만들기와 확인: `.github/workflows/pc-probe.yml`(Windows 러너). 앱을 `--check`로 실제로 띄워 코어, 창, Widevine, SDK가 Spotify까지 가는지(틀린 토큰을 거절당하는지) 보고, zip과 결과를 `u1-shots`의 `pc/`에 올림.
+- 글은 한국어뿐(버리는 시험판이라 세 언어 규칙을 적용하지 않음). 서명이 없어 처음 실행할 때 Windows가 경고함.
+
+[실기기] 사용자의 Windows PC에서(사용자 결과 12-23 00:40 KST, ROG Ally, Windows 11 x64, 한 번):
+- [x] 창이 뜨고(Direct3D, 80fps, 배율 1.5) 시험 소리가 끊기지 않음(첫 소리 64ms, 끊김 0, 48kHz 스피커)
+- [x] 숨은 창에서 Spotify 곡이 나옴(Widevine yes, 누른 뒤 265ms, 클릭 없이). 창을 최소화해도 이어지는지는 따로 말하지 않았음
+- [x] 질문 4(Windows 10/11 x64)와 질문 5(공식 웹 플레이어)는 이 결과로 계획의 추천대로 감. Windows 10과 재생 중 출력 바꾸기는 아직 해 보지 않음
+
+Spotify 앱으로 무손실: 폰의 Siren이 PC의 Spotify 앱에서 곡을 틀어도 "무손실" 표시가 남음(사용자 12-23 00:49 KST "오 된다"). 그래서 PC판 출력 시트에 "Spotify 앱으로 재생"을 넣음:
+기본은 꺼짐, 재생은 PC의 Spotify 앱이 하고 Siren은 리모컨. Siren은 실제 음질을 읽을 수 없으므로 글은 "Spotify 앱 설정에 따름"까지만. PC1 뒤, 계획이 정하는 단계에서.
+
 ## Rust 코어 RC7: 한 줄로 합치기와 정리 (2026-12-23, 브랜치 `claude/project-thread-yn0kpx`)
 
 `next/VERSION`은 올리지 않음(3.12.0 그대로). 코어 0.5.0. 휴대폰 확인 전이라 끝난 것은 아님(확인할 것은 RC3·RC4·RC5·RC6·U4~U6 절에).
@@ -536,6 +709,10 @@ PC판은 이때 기기 곡을 멈추고 Spotify로 넘어감. 폰에도 같은 �
   PC 쪽에서 고친 둘(음악 서버가 없으면 서버 표시를 그리지 않음, 앱이 자기 문자열로 폰 문자열을 바꿀 수 있음)을 받음. 폰은 서버가 늘 있어 그대로. PC 테스트 전체와 폰의 관련 테스트(설정, 네트워크, 옮긴 파일의 것) 통과, 폰 전체는 다시 돌리지 않음.
   `lyrics/Loose.kt`는 옮기지 않고 남김: `LyricsLink`를 나눠야 하는데 Rust로 옮길 파일(RC5)이라 그때 함께.
 - PC 배치 2를 만들며 고친 공용 화면(`435e1e93`)도 받음: 화면 위에 둘 줄의 자리(`LocalPageHead`), 앞으로 가기, 보관함 목록을 화면 밖에서 읽기(`rememberListing`). 폰은 쓰지 않아 그대로이고, 폰의 화면·플레이어 단위 테스트와 화면별 테스트, 워치 컴파일, PC 테스트 전체 통과.
+- 이어서 PC 쪽의 넷도 받음(`861f5139`, `a4c11aa8`, `1468291e`, `2c182f6a`): 화면 왼쪽에 보관함을 둘 자리, 좋아요 전체를 읽었는지, 모든 탭을 오가는 앞으로 가기, PC의 `WebView`·`MediaDataSource`·`Log` 대역. 폰의 같은 테스트 묶음(385개, 33개)과 PC 테스트 전체 통과.
+- 배치 3과 PC 0.5.0까지 받아 이 브랜치가 `h2ucww` @ `430fac96`과 같아짐(Rust 코어 3.12.0 `7c6287a` 포함). 합친 코드에서 돌린 것(클라우드): 폰과 워치 빌드, 폰 단위 2,009개 통과, 화면 동작 77개 중 76개 통과. 그 뒤의 `c454754c`(PC 쪽만)까지 받아 PC 테스트 전체 통과.
+  떨어진 하나는 `SearchPeekPageTest.typingShowsTopResultsAfterAPauseAndEnterUsesTheSameAnswer`이고 이 변경 때문이 아님: 따로 돌리면 세 번 중 두 번 통과하고, PC의 `ui/` 변경이 없는 `7c6287a`에서도 일곱 번 중 한 번 똑같이 떨어짐. 그때 재 보니 "Vaundy"를 넣은 뒤 화면 한 번 도는 데 786 ms가 걸려(보통 30 ms) 입력을 멈춘 0.4초가 이미 지나 있었음. 테스트가 실제 시계로 기다리는 탓이라 테스트를 고칠 일이고, 고치지 않고 적어만 둠.
+  `yn0kpx`에는 PC의 `ui/` 변경(배치 2·3)이 아직 없음: 다음 폰 빌드 전에 이 브랜치를 합쳐야 함.
 - 눈에 띈 것(고치지 않음): `look/BackgroundTransition.kt`는 쓰는 곳이 없어 보임.
 
 ## 3.10.0 테스트 빌드: 합친 것 (2026-12-22, 브랜치 `claude/project-thread-4ap90z`)

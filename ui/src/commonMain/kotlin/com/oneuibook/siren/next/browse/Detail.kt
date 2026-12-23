@@ -306,7 +306,7 @@ internal fun CoverPageFrame(m: BrowseModel, title: String, cover: String?, paddi
         // (the width the page settles at: the songs' rows are laid out once for the end; the head goes from the one form
         // into the other with the split's move when the page is wide in the whole window and narrow beside the player,
         // b92 "앨범 펼쳐지는 애니메이션 고장났다", else it keeps the form of both ends, its cover's size from the end's width)
-        val fullW = maxWidth.value
+        val fullW = LocalPageHead.current.let { maxWidth - it.start - it.end }.value
         val settleW = artistPageW(fullW, move)
         val wide = settleW >= ARTIST_WIDE_MIN
         val wideFull = fullW >= ARTIST_WIDE_MIN

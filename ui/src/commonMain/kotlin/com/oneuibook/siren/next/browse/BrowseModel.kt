@@ -337,7 +337,6 @@ class BrowseModel(
         (r as? Route.Detail)?.item?.let(::knowYtm)
         (r as? Route.Artist)?.item?.let(::knowYtm)
         stacks.getValue(tab) += r
-        gone.getValue(tab).clear()
     }
     /** The page of [from], when it is the one on top, gives way to that of [to], the same on another source: Back goes where it came from. */
     fun swap(from: BrowseItem, to: BrowseItem) {
@@ -346,25 +345,22 @@ class BrowseModel(
         if (top?.uri != from.uri) return
         knowYtm(to)
         s[s.lastIndex] = if (to.isArtist) Route.Artist(to) else Route.Detail(to)
-        gone.getValue(tab).clear()
     }
-    /** The pages [back] left, the last one last: what the PC's "forward" opens again. */
-    private val gone = Tab.entries.associateWith { mutableStateListOf<Route>() }
-    val hasForward: Boolean get() = gone.getValue(tab).isNotEmpty()
-    fun forward(): Boolean {
-        val r = gone.getValue(tab).removeLastOrNull() ?: return false
-        stacks.getValue(tab) += r
-        return true
+    /** [t] with [pages] open on it, as they were (the PC's back and forward). */
+    fun show(t: Tab, pages: List<Route>) {
+        val s = stacks.getValue(t)
+        if (s.toList() != pages) { s.clear(); s += pages }
+        if (t != tab) select(t)
     }
     fun back(): Boolean {
         val s = stacks.getValue(tab)
         if (s.isEmpty()) return false
-        gone.getValue(tab) += s.removeAt(s.lastIndex)
+        s.removeAt(s.lastIndex)
         return true
     }
     /** A tab tapped again: back to its root page. */
     fun select(t: Tab) {
-        if (t == tab) { stacks.getValue(t).clear(); gone.getValue(t).clear(); return }
+        if (t == tab) { stacks.getValue(t).clear(); return }
         // (another tab while songs are picked: the pick ends, as leaving search does)
         if (t != Tab.SEARCH) songPick = null
         if (t == Tab.SEARCH) beforeSearch = tab

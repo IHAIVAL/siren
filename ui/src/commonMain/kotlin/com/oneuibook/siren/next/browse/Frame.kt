@@ -170,7 +170,7 @@ fun PageFrame(
         val headTop = (if (fullBleed) 0.dp else top + if (root) 14.dp else 64.dp) + (if (pin != null) pinTop else 0.dp)
         val headStart = if (pin != null) pinStart else 0.dp
         val room = remember(padding, headTop, headStart) { FootPadding(PaddingValues(top = headTop, start = headStart)) { padding.calculateBottomPadding() + 24.dp } }
-        LazyColumn(Modifier.fillMaxSize().then(if (pullConn != null) Modifier.nestedScroll(pullConn) else Modifier)
+        LazyColumn(Modifier.pageStart(head).fillMaxSize().then(if (pullConn != null) Modifier.nestedScroll(pullConn) else Modifier)
             .graphicsLayer { translationY = pull.shown.value * 0.65f }, state = state,
             contentPadding = room,
             cacheWindow = PAGE_CACHE) {
@@ -222,9 +222,9 @@ fun PageFrame(
                 .albumWash(LocalWash.current, look.dark, breath, washWidth))
         }
         // (over the bar's wash, which reaches a little past the bar's foot, and over the rows going under it)
-        if (pin != null && pinTop > 0.dp) Box(Modifier.padding(top = top + 64.dp).fillMaxWidth().height(pinTop).background(look.bg)) { pin() }
-        else if (pin != null && pinStart > 0.dp) Box(Modifier.padding(remember(padding, top) { FootPadding(PaddingValues(top = top + 64.dp)) { padding.calculateBottomPadding() } }).width(pinStart).fillMaxHeight()) { pin() }
-        Row(Modifier.fillMaxWidth().padding(top = top + 14.dp).height(46.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (pin != null && pinTop > 0.dp) Box(Modifier.pageStart(head).padding(top = top + 64.dp).fillMaxWidth().height(pinTop).background(look.bg)) { pin() }
+        else if (pin != null && pinStart > 0.dp) Box(Modifier.pageStart(head).padding(remember(padding, top) { FootPadding(PaddingValues(top = top + 64.dp)) { padding.calculateBottomPadding() } }).width(pinStart).fillMaxHeight()) { pin() }
+        Row(Modifier.pageStart(head).fillMaxWidth().padding(top = top + 14.dp).height(46.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) Box(Modifier.padding(start = 16.dp).size(44.dp).pressable(Press.ICON, onBack).semantics { contentDescription = "back" }
                 .then(if (roundBar) Modifier.background(roundTint(look), SquircleShape) else Modifier),
                 contentAlignment = Alignment.Center) { Icon(BIcon.BACK, look.text, Modifier.size(24.dp)) }
@@ -236,12 +236,27 @@ fun PageFrame(
                 translationX = move?.let { it.at(pageW / density, 0f, it.toW * density - pageW) } ?: 0f
             }.testTag(TAG_AVATAR).padding(end = 16.dp)) { avatar() }
         }
-        if (onRefresh != null) PullBadge(pull, top)
+        if (onRefresh != null) Box(Modifier.pageStart(head)) { PullBadge(pull, top) }
     }
 }
 
-/** What a window keeps over its pages (the PC's row with the places and the search field): its height, and whether the account button is still the page's. */
-class PageHead(val room: Dp = 0.dp, val avatar: Boolean = true)
+/**
+ * What a window keeps over its pages (the PC's row with the places and the search field, its library at the left): the row's
+ * height, whether the account button is still the page's, and the library's width, [start] where it comes to rest and
+ * [startNow] on its way there. A page's background goes on under both; what is on the page starts beside and below them.
+ */
+class PageHead(val room: Dp = 0.dp, val avatar: Boolean = true, val start: Dp = 0.dp, val end: Dp = 0.dp, val endNow: () -> Dp = { 0.dp }, val startNow: (() -> Dp)? = null)
+
+/** What is on a page, beside the window's library ([PageHead]); its way is read as it is laid out. */
+internal fun Modifier.pageStart(head: PageHead): Modifier {
+    val now = head.startNow ?: return this
+    return layout { m, c ->
+        val x = now().roundToPx().coerceIn(0, c.maxWidth)
+        val r = head.endNow().roundToPx().coerceIn(0, c.maxWidth - x)
+        val p = m.measure(c.copy(minWidth = (c.minWidth - x - r).coerceAtLeast(0), maxWidth = c.maxWidth - x - r))
+        layout(p.width + x + r, p.height) { p.place(x, 0) }
+    }
+}
 
 val LocalPageHead = staticCompositionLocalOf { PageHead() }
 

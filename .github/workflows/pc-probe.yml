@@ -1,0 +1,104 @@
+# The PC app (desktop/, docs/RUST_PC_PLAN.md from stage PC1 on), built and tried on Windows. The zip and what the app said of
+# the CI machine go onto branch u1-shots under pc/ (artifact downloads are blocked for the sessions).
+# Its own workflow: next.yml, the phone app's build, knows nothing of it. No release, no signing key.
+name: pc-probe
+on:
+  push:
+    branches: ['claude/project-thread-h2ucww']
+    paths: ['desktop/**', 'ui/**', '.github/workflows/pc-probe.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pc-probe-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/cache/restore@v4
+        id: cache
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.cargo/registry
+            core/target
+            desktop/native/target
+          key: pc-${{ hashFiles('desktop/build.gradle.kts', 'ui/shared.gradle.kts', 'desktop/native/Cargo.lock', 'core/Cargo.lock', 'core/rust-toolchain.toml') }}
+          restore-keys: pc-
+      - name: Rust checks
+        working-directory: desktop/native
+        run: cargo fmt --check && cargo clippy --locked --workspace --all-targets -- -D warnings && cargo test --locked --workspace
+      - name: Tests and the app
+        run: ./gradlew --no-daemon -p desktop test handOver
+      # (after a failed test too: the core alone takes ten minutes here)
+      - uses: actions/cache/save@v4
+        if: always() && steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.cargo/registry
+            core/target
+            desktop/native/target
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      # (a build Windows would refuse is not handed over; and the app is then tried with the antivirus fully on)
+      - name: Microsoft Defender
+        shell: pwsh
+        run: |
+          mkdir out -Force | Out-Null
+          & desktop/scan.ps1 -Path desktop/build/hand-over/Siren -Report out/defender.txt
+      # (from a folder with a Korean name and a space, by the file the user opens)
+      - name: Try it on this machine
+        shell: pwsh
+        run: |
+          $to = "$env:LOCALAPPDATA\New folder"; mkdir $to | Out-Null
+          Copy-Item -Recurse desktop/build/hand-over/Siren $to/Siren
+          Get-AuthenticodeSignature $to/Siren/runtime/bin/javaw.exe | Format-List Status, SignerCertificate
+          Start-Process -WorkingDirectory C:\ "$to\Siren\Siren.cmd" -ArgumentList '--check', "$PWD\out"
+          foreach ($i in 1..84) { Start-Sleep 5; if (!(Get-Process javaw -ErrorAction SilentlyContinue)) { break } }
+          if (!(Test-Path out/report.txt)) { Write-Host '::error::the app did not report'; exit 1 }
+      - name: What it said
+        run: |
+          cat out/report.txt | tee -a "$GITHUB_STEP_SUMMARY" || true
+          python - <<'PY'
+          import os
+          p = 'out/report.txt'
+          text = open(p, encoding='utf-8').read() if os.path.exists(p) else 'no report'
+          print('::notice::' + text.replace('%', '%25').replace('\r', '').replace('\n', '%0A').encode('ascii', 'replace').decode())
+          PY
+      - name: Zip and hand over
+        run: |
+          SHA=$(git rev-parse --short HEAD)
+          FILE="siren-pc-0.5.0-$SHA.zip"
+          (cd desktop/build/hand-over && 7z a -tzip -mx=9 "$RUNNER_TEMP/$FILE" Siren > /dev/null)
+          ls -l "$RUNNER_TEMP/$FILE"
+          git clone -q --depth=1 --filter=blob:none --no-checkout --branch u1-shots "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$RUNNER_TEMP/shots"
+          cd "$RUNNER_TEMP/shots"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git sparse-checkout set --no-cone /pc/none
+          for i in 1 2 3 4 5; do
+            git fetch -q --depth=1 --filter=blob:none origin u1-shots
+            git checkout -q -f -B u1-shots FETCH_HEAD
+            mkdir -p "pc/check-$SHA"
+            cp "$RUNNER_TEMP/$FILE" pc/
+            cp "$GITHUB_WORKSPACE"/out/* "pc/check-$SHA/" || true
+            git add -f --sparse pc
+            git commit -q -m "Siren PC for $SHA"
+            git push -q origin u1-shots && break
+            sleep $((i * 3))
+          done
+          echo "::notice::https://github.com/${{ github.repository }}/raw/u1-shots/pc/$FILE"
