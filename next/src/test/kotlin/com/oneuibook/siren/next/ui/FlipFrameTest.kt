@@ -84,4 +84,40 @@ class FlipFrameTest {
         assertTrue(ClipTrace.flipLine()!!, ClipTrace.flipLine()!!.contains("cover frames 1, one-frame jumps 1"))
         ClipTrace.clear()
     }
+
+    /** docs/COVER_TURN_PLAN.md 4-1: the prepared frames show no move, the whole way is 0..1 and never goes back. */
+    @Test fun shrinkStartsWhereThePictureStands() {
+        assertEquals(0f, FlipFrame.shrink(0f), 0f)
+        assertEquals(0f, FlipFrame.shrink(FlipFrame.PREP), 0f)
+        assertEquals(1f, FlipFrame.shrink(1f), 0f)
+        val f = frames().take(49).map { FlipFrame.shrink(it) }
+        for (i in 1 until f.size) assertTrue("frame $i", f[i] >= f[i - 1])
+        // (the ground is whole by 40 % of the way, the songs by half)
+        assertEquals(0f, FlipFrame.bedK(0f), 0f); assertEquals(1f, FlipFrame.bedK(0.4f), 1e-5f)
+        assertEquals(0f, FlipFrame.listK(0.05f), 1e-5f); assertEquals(1f, FlipFrame.listK(0.5f), 1e-5f)
+    }
+
+    /** The picture's cover place, by its scale and move, goes straight from the cover's box to the small cover's, whole or art alone. */
+    @Test fun theCoverLandsOnTheSmallCover() {
+        val pane = com.oneuibook.siren.next.layout.Box(0f, 0f, 391f, 960f)
+        val cover = com.oneuibook.siren.next.layout.Box.square(0f, 40f, 391f)
+        val thumb = com.oneuibook.siren.next.layout.Box.square(24f, 59f, 64f)
+        for (whole in listOf(true, false)) {
+            val f = Flight(whole, if (whole) pane else cover, cover, thumb, 4f)
+            assertEquals(if (whole) pane else cover, f.frame(0f))
+            for (m in listOf(0f, 0.2f, 0.5f, 0.9f, 1f)) {
+                val s = f.scale(m); val want = com.oneuibook.siren.next.layout.lerp(cover, thumb, m)
+                assertEquals(want.l, f.dx(m) + s * cover.l, 1e-2f); assertEquals(want.t, f.dy(m) + s * cover.t, 1e-2f)
+                assertEquals(want.r, f.dx(m) + s * cover.r, 1e-2f); assertEquals(want.b, f.dy(m) + s * cover.b, 1e-2f)
+                // (the frame inside the picture's own places comes out where it shows on the screen)
+                val i = f.frameInside(m); val at = f.frame(m)
+                assertEquals(at.l, f.dx(m) + s * i.l, 1e-2f); assertEquals(at.b, f.dy(m) + s * i.b, 1e-2f)
+            }
+            assertEquals(thumb, f.frame(1f))
+            assertEquals(Flight.THUMB_RADIUS, f.radius(1f), 1e-5f)
+            // (it starts as it stood: a pane's square corners, the cover's own round ones; no light on its edge at either end)
+            assertEquals(if (whole) 0f else 4f, f.radius(0f), 1e-5f)
+            assertEquals(0f, f.rim(0f), 0f); assertEquals(0f, f.rim(1f), 0f)
+        }
+    }
 }
