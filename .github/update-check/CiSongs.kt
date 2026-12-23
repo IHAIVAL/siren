@@ -9,7 +9,9 @@ import com.oneuibook.siren.next.core.CoreNet
 import com.oneuibook.siren.next.local.LocalLibrary
 import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.local.ofYtm
+import com.oneuibook.siren.next.playback.EventLogs
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
+import com.oneuibook.siren.next.spotify.InAppTrace
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
 import com.oneuibook.siren.next.ytm.Ytm
@@ -28,6 +30,7 @@ import kotlin.concurrent.thread
 object CiSongs {
     private const val TAG = "SirenCI"
     private var failed = 0
+    private var over = 0
     private fun say(s: String) = Log.i(TAG, "songs $s")
     private fun check(ok: Boolean, what: String) { if (!ok) failed++; say((if (ok) "PASS " else "FAIL ") + what) }
     private fun net(ok: Boolean, what: String) = say((if (ok) "PASS " else "NET ") + what)
@@ -39,6 +42,11 @@ object CiSongs {
     private fun ui(f: () -> Unit) {
         val c = CountDownLatch(1); Handler(Looper.getMainLooper()).post { runCatching(f).onFailure { check(false, "threw " + Log.getStackTraceString(it).replace('\n', '|')) }; c.countDown() }
         c.await(20, TimeUnit.SECONDS)
+    }
+
+    private fun trace(i: Int) {
+        for ((what, log) in listOf("state" to InAppTrace.states, "command" to InAppTrace.commands, "answer" to InAppTrace.answers, "connect" to EventLogs.connect, "keys" to EventLogs.mediaKeys))
+            log.lines().takeLast(12).forEach { say("INFO   over $i $what $it") }
     }
 
     fun start(app: SirenApp) {
@@ -124,6 +132,23 @@ object CiSongs {
         // Spotify: the made-up one (no account here)
         ui { app.spotify.playContext(CiSpotify.ALBUM_URI, CiSpotify.trackUri(0), CiSpotify.uris(), 0) }
         check(waitFor(40_000) { app.store.value.track?.id == TrackId("spotify:t1") && on() && pos() > 3_000 } >= 0, "made-up Spotify song: ${now()}")
+
+        // from Spotify straight to a song of this phone, over and over, in the three ways a person does it: it plays on
+        // (3.14.0's first check: once it stopped after 1.3 s)
+        for (i in 0 until 24) {
+            val way = listOf("paused first", "while it plays", "from a shared playlist")[i % 3]
+            ui { app.spotify.playContext(CiSpotify.ALBUM_URI, CiSpotify.trackUri(0), CiSpotify.uris(), 0) }
+            if (waitFor(20_000) { app.store.value.track?.id == TrackId("spotify:t1") && on() && pos() in 1_500..60_000 } < 0) { check(false, "over $i: Spotify does not start: ${now()}"); trace(i); continue }
+            if (i % 3 != 1) ui { app.play.toggle() }
+            if (i % 3 == 2) {
+                val pl = app.playlists.create("이어 $i", "")!!
+                app.playlists.addEntries(pl.id, listOf(UnifiedPlaylists.Entry.fromItem(LocalLibrary.item(files[0]))))
+                ui { app.mixed.play(app.playlists.get(pl.id)!!, 0, false) }
+            } else ui { app.play.playLocal(listOf(files[0]), 0, null, "lab") }
+            val ok = waitFor(12_000) { title() == files[0].title && on() && pos() > 5_000 } >= 0
+            if (ok) over++ else { check(false, "over $i, $way: ${now()}"); trace(i) }
+        }
+        say("INFO from Spotify to a song of this phone: $over of 24 play on")
 
         // a shared playlist of the sources: the next song of another source by itself
         val pl = app.playlists.create("섞인 목록", "")!!
