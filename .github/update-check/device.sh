@@ -59,12 +59,14 @@ adb shell svc power stayon true
 for f in /tmp/songs/*; do adb push "$f" /sdcard/Music/ > /dev/null; done
 # (just after the start Android's own list of songs is not up yet: asked again until it has them)
 listed() { adb shell content query --uri content://media/external/audio/media --projection title 2>/dev/null | grep -c 'title=Lab '; }
-for _ in $(seq 1 20); do
+for i in $(seq 1 40); do
   [ "$(listed)" -ge 3 ] && break
+  if [ $((i % 8)) = 0 ]; then adb shell content query --uri content://media/external/audio/media --projection title 2>&1 | tail -3; adb shell ls -l /sdcard/Music; fi
+  if [ $((i % 5)) = 0 ]; then for f in /tmp/songs/*; do adb push "$f" /sdcard/Music/ > /dev/null; done; timeout 60 adb shell content call --uri content://media --method scan_volume --arg external_primary > /dev/null 2>&1; fi
   for f in /tmp/songs/*; do adb shell content call --uri content://media --method scan_file --arg "/storage/emulated/0/Music/$(basename "$f")" > /dev/null 2>&1; done
   sleep 10
 done
-[ "$(listed)" -ge 3 ] || { echo "::error::Android does not list the songs"; exit 1; }
+SONGS=1; [ "$(listed)" -ge 3 ] || { SONGS=0; fail "Android does not list the songs (the emulator's fault): no song is played"; }
 
 if [ ! -f "$OLD" ]; then # (only the songs: .github/update-check/ONLY)
 adb install "$NEW" || { echo "::error::it does not install"; exit 1; }
@@ -100,7 +102,7 @@ note "INFO kept: $(grep -E "$THINGS" "$OUT/before.txt" | cut -c1-200 | tr '\n' '
 fi
 
 adb shell am start -W -n $PKG/com.oneuibook.siren.next.MainActivity > /dev/null; sleep 15
-[ $bad = 1 ] || ask songs songs 700 "$OUT/songs.txt"
+[ $SONGS = 0 ] || ask songs songs 700 "$OUT/songs.txt"
 adb exec-out screencap -p > "$OUT/songs.png"
 [ -f "$OUT/songs.txt" ] && cat "$OUT/songs.txt" >> "$OUT/result.txt"
 grep -qs "^done failed=0" "$OUT/songs.txt" || bad=1
