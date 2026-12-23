@@ -83,11 +83,15 @@ object HomeRows {
     const val HEARD_MAX = 45
 
     /** Spotify's "today's picks": saved albums and long-time favourites, a new handful each day. */
-    fun today(s: com.oneuibook.siren.next.spotify.SpotifyBrowse): List<BrowseItem> {
-        val pool = Items.distinctByName(Items.of(s.page("/me/albums?limit=50")) +
-            Items.albumsOf(s.page("/me/top/tracks?limit=50&time_range=long_term"), 50))
-        return pool.shuffled(java.util.Random(LocalDate.now().toEpochDay())).take(12)
-    }
+    fun today(s: com.oneuibook.siren.next.spotify.SpotifyBrowse): List<BrowseItem> =
+        todayPool { s.page(it) }.shuffled(java.util.Random(LocalDate.now().toEpochDay())).take(12)
+
+    /** What they are picked from. */
+    fun todayPool(page: (String) -> JSONArray): List<BrowseItem> = Items.distinctByName(Items.of(page("/me/albums?limit=50")) +
+        Items.albumsOf(page("/me/top/tracks?limit=50&time_range=long_term"), 50))
+
+    /** The lists that name the user's artists, and the key each one's items stand under. */
+    val MY_ARTISTS = listOf(TOP_ARTISTS to null, "/me/top/artists?limit=50&time_range=long_term" to null, "/me/top/artists?limit=50&time_range=short_term" to null, FOLLOWING to "artists")
 
     /** "New music for you": the latest releases of the artists listened to and followed. */
     fun newForYou(s: com.oneuibook.siren.next.spotify.SpotifyBrowse): List<BrowseItem> {
@@ -138,8 +142,7 @@ object HomeRows {
         // (API diet A7) a place's name and picture come from the lists already here (my playlists, my most played and
         // followed artists) before Spotify is asked; a playlist is asked at the address its page uses
         fun known(type: String, id: String): BrowseItem? {
-            val lists = if (type == "playlist") listOf(SpotifyBrowse.MY_PLAYLISTS to null)
-                else listOf(TOP_ARTISTS to null, "/me/top/artists?limit=50&time_range=long_term" to null, "/me/top/artists?limit=50&time_range=short_term" to null, FOLLOWING to "artists")
+            val lists = if (type == "playlist") listOf(SpotifyBrowse.MY_PLAYLISTS to null) else MY_ARTISTS
             for ((path, key) in lists) {
                 val a = runCatching { s.fromSaved { s.page(path, key) } }.getOrNull() ?: continue
                 for (i in 0 until a.length()) { val o = a.optJSONObject(i) ?: continue; if (o.optString("id") == id) return Items.item(o) }

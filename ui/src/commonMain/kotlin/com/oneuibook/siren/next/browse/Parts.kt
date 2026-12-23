@@ -344,7 +344,11 @@ internal fun rememberAnimationsOn(): Boolean {
 
 /** Cover with its title and second line on it over a dark fade (user 12-01 "앨범안에 글자넣어"); artists: [ArtistCard]. */
 @Composable
-fun CoverCard(it: BrowseItem?, sizeDp: Dp, onClick: (() -> Unit)?) {
+fun CoverCard(it: BrowseItem?, sizeDp: Dp, onClick: (() -> Unit)?) = CoverCard(it, sizeDp, null, onClick)
+
+/** [CoverCard] with [art] in place of its picture. */
+@Composable
+fun CoverCard(it: BrowseItem?, sizeDp: Dp, art: (@Composable () -> Unit)?, onClick: (() -> Unit)?) {
     val look = LocalLook.current
     if (it != null && it.isArtist) { ArtistCard(it, sizeDp, onClick); return }
     val shape = RoundedCornerShape(16.dp)
@@ -354,7 +358,7 @@ fun CoverCard(it: BrowseItem?, sizeDp: Dp, onClick: (() -> Unit)?) {
     val menu = LocalItemMenu.current
     val fold = LocalRailCard.current
     Box(Modifier.size(sizeDp).pressable(Press.BUTTON, onClick, onLong = if (it.isTrack && menu != null) ({ menu(it) }) else null).clipRailCard(fold, shape).semantics { contentDescription = it.title + if (it.subtitle.isEmpty()) "" else ", " + it.subtitle }) {
-        Art(it.image, Modifier.matchParentSize(), shape)
+        if (art != null) art() else Art(it.image, Modifier.matchParentSize(), shape)
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color(0x00000000), 0.333f to Color(0x00000000),
             0.667f to Color(0x59000000), 1f to Color(0xD9000000)), shape).border(0.7.dp, look.coverRim, shape))
         val pad = if (small) 8.dp else 11.dp

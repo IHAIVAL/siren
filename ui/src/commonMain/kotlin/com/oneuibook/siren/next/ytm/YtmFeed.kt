@@ -65,6 +65,8 @@ object YtmFeeds {
     const val MOODS = "FEmusic_moods_and_genres"
     const val CHARTS = "FEmusic_charts"
     const val NEW_RELEASES = "FEmusic_new_releases"
+    /** The charts' "country" for the whole world. */
+    const val WORLD = "ZZ"
 
     /** The charts' country: the phone's (the web app's own country menu; KR when the phone names none). */
     fun country(): String = java.util.Locale.getDefault().country.ifEmpty { "KR" }
@@ -77,6 +79,12 @@ object YtmFeeds {
 
     /** Explore: the moods & genres buttons (or home's mood chips), explore's shelves and the charts' shelves in this country. */
     fun explore(cat: YtmCatalog): YtmFeed = cat.feedExplore(country())
+
+    /** Explore's first page alone: new albums, popular songs, new music videos. */
+    fun fresh(cat: YtmCatalog): YtmFeed = cat.feedPage(EXPLORE, "", country())
+
+    /** The charts of [country] ([WORLD]: everywhere). */
+    fun charts(cat: YtmCatalog, country: String): YtmFeed = cat.feedPage(CHARTS, "", country)
 
     /** A mood, genre or chip's page, or a shelf's "more" page. */
     fun page(cat: YtmCatalog, link: YtmLink): YtmFeed = cat.feedPage(link.browseId, link.params, country())
@@ -99,6 +107,9 @@ object YtmKeep {
 
     fun saved(key: String): YtmFeed? = mem[key] ?: file(key)?.takeIf { it.isFile }
         ?.let { f -> runCatching { YtmFeedParse.saved(f.readText()) }.getOrNull() }?.also { mem[key] = it }
+
+    /** When it was kept last; 0: never. */
+    fun at(key: String): Long = file(key)?.lastModified() ?: 0L
 
     fun put(key: String, f: YtmFeed) {
         mem[key] = f

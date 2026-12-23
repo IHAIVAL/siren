@@ -22,6 +22,8 @@ class UnifiedHomeRig(name: String, ytm: Boolean = true, device: Boolean = true, 
     val m = BrowseModel(f.spotify, f.prefs, { spotify }, io)
     /** What YouTube Music was asked (browse ids). */
     val asked: MutableList<String> = java.util.Collections.synchronizedList(ArrayList())
+    /** Its home: the account's quick picks, mixes, albums, four lists of its editors (real ones of 12-23) and three artists. */
+    @Volatile var home = "feed_home_full.json"
 
     init {
         RecapStore.reset()
@@ -33,8 +35,10 @@ class UnifiedHomeRig(name: String, ytm: Boolean = true, device: Boolean = true, 
         Ytm.http = Http { _, _, _, body ->
             val id = JSONObject(body ?: "{}").optString("browseId")
             asked += id
-            if (id == "FEmusic_home" || id == "FEmusic_liked_playlists") HttpResponse(200, fixture("feed_home_signedin.json"))
-            else if (id == "FEmusic_explore") HttpResponse(200, fixture("feed_explore.json"))
+            if (id == "FEmusic_home") HttpResponse(200, fixture(home))
+            else if (id == "FEmusic_liked_playlists" || id == "FEmusic_liked_albums") HttpResponse(200, fixture("feed_home_signedin.json"))
+            else if (id == "FEmusic_explore") HttpResponse(200, fixture("feed_new.json"))
+            else if (id == "FEmusic_charts") HttpResponse(200, fixture("feed_charts.json"))
             else HttpResponse(404, """{"error":{"code":404}}""")
         }
         YtmAuth.init(f.ctx.getSharedPreferences("$name-ytm", Context.MODE_PRIVATE))

@@ -80,7 +80,7 @@ sealed interface Route {
     data class Listing(val title: String, val kind: String) : Route
     data class Settings(val page: String) : Route
     /** The recap; [local]: on its local side (the plays not from Spotify). */
-    data class Recap(val local: Boolean) : Route
+    data class Recap(val local: Boolean, val all: Boolean = false, val period: Int = 2) : Route
     /** An artist's releases in full, with the discography chip picked ([filter]). */
     data class Releases(val all: List<BrowseItem>, val filter: Int) : Route
     /** The shared playlists ([id] null), or one of them (old UnifiedPlaylistsPage / UnifiedPlaylistDetailPage). */
