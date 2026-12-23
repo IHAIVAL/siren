@@ -58,7 +58,7 @@
 
 ## PC판 통합 모드 (2026-12-23, 브랜치 `claude/project-thread-os092p`, `4ap90z` `32bfd014` 위)
 
-사용자 "ㄱㄱ"(12:33 KST, "PC에도 통합 모드(홈·보관함)를 넣을까요?"에 대한 답). 폰의 화면과 규칙을 그대로 씀(PC용 사본 없음). PC 버전 숫자와 `next/VERSION`은 올리지 않음(PC 빌드 스레드가 다음 빌드에서). 사용자 PC에서 보기 전이라 끝난 것은 아님.
+사용자 "ㄱㄱ"(12:33 KST, "PC에도 통합 모드(홈·보관함)를 넣을까요?"에 대한 답). 폰의 화면과 규칙을 그대로 씀(PC용 사본 없음). `next/VERSION`은 올리지 않음. PC판 0.6.0으로 15:12 KST 전달(`claude/project-thread-h2ucww`, e5b7c5a. Windows에서 전체 테스트 통과, Defender는 아무것도 찾지 않음, YouTube Music 곡은 이번에도 CI 컴퓨터에서 막힘). 사용자 PC에서 보기 전이라 끝난 것은 아님.
 
 - **들어간 것**: 계정 창의 토글이 통합 / 내 기기 음악 / Spotify / YouTube Music 네 칸. 통합 홈, 보관함, 좋아요, 플레이리스트, 앨범, 아티스트, 탐색, 앨범·아티스트 페이지의 소스 칩, 전체 검색. 창 배치 1·2·3 모두.
   왼쪽 보관함 칸(배치 2·3)도 통합일 때 모든 소스의 목록을 보이고, ＋가 공용 플레이리스트를 만듦. 설정 > 홈·탐색 화면은 폰의 것(`settings/HomeRows.kt`로 떼어 같이 씀).
@@ -70,6 +70,8 @@
 - **찾아 고친 것(폰에도 있음)**: 목록이 끝난 뒤 ▶를 누르면 재생 중으로 보이면서 소리가 안 나는 일이 가끔 남음. `28e35718`이 곡을 처음으로 보내지만, 디코더가 처음으로 돌아가기 전에 출력이 다음 소리를 달라고 하면 다 쓴 옛 조각을 보고 다시 "끝"으로 침.
   끝나는 순간에 앞으로 끌어도 같음. 이제 다른 자리로 보낸 곡의 옛 조각이 떨어진 것은 끝으로 치지 않음(`core/siren-audio` `mixer.rs`).
   테스트 `a_song_sent_back_at_its_end_sounds_also_when_the_output_is_quicker`(고치기 전 실패, 뒤 통과). PC 테스트 `a list plays to its end without a gap`이 이 때문에 실패했음.
+- **첫 Windows 빌드가 찾아 고친 것(폰에도 있음)**: Spotify를 처음 연결하면 좋아요가 한 페이지(50곡)뿐이어도 1분을 기다린 뒤에야 통합 좋아요에 들어옴. 이제 다음 페이지가 있을 때만 기다림(`LikedList`, 테스트 `aListOfOnePageIsThereAtOnceTheFirstTime`).
+- **PC만의 것**: Windows에서는 `File.renameTo`가 이미 있는 파일을 바꾸지 못함(Java 문서, Windows에서 재현해 보지는 않음). 커버 색, 아티스트 사진, 좋아요 목록을 두 번째부터 저장하지 못했을 것이라 `keep/SwapIn.kt`로 바꿈.
 - **아직 PC에 없는 것**: 음악 서버, 움직이는 커버와 Canvas, 영상 가사 읽기, Siren 링크.
 - 테스트(클라우드): Rust 전체, fmt·clippy 깨끗함. PC 앱 60개(소리 고침과 설정 화면을 넣은 뒤에는 `PcPlayerTest`와 `PcUnifiedTest`만 다시), PC와 같이 쓰는 화면 191개, 폰 단위와 화면 동작 묶음 전체. 새 실패 없음.
   처음에 실패했다가 따로 다시 돌려 통과한 것 둘: `SplitCornersShotTest.tabletSide`(전부터 가끔 실패), `PcScreensTest.homeBesideThePlayer`(창을 닫을 때 Compose 안에서 `LayoutNode … not found in RectList`. 다른 테스트와 같이 돌던 한 번뿐이고 따로 두 번 통과. 원인은 모름).
@@ -945,6 +947,9 @@ PC판은 이때 기기 곡을 멈추고 Spotify로 넘어감. 폰에도 넣음: 
 - 배치 3과 PC 0.5.0까지 받아 이 브랜치가 `h2ucww` @ `430fac96`과 같아짐(Rust 코어 3.12.0 `7c6287a` 포함). 합친 코드에서 돌린 것(클라우드): 폰과 워치 빌드, 폰 단위 2,009개 통과, 화면 동작 77개 중 76개 통과. 그 뒤의 `c454754c`(PC 쪽만)까지 받아 PC 테스트 전체 통과.
   떨어진 하나는 `SearchPeekPageTest.typingShowsTopResultsAfterAPauseAndEnterUsesTheSameAnswer`이고 이 변경 때문이 아님: 따로 돌리면 세 번 중 두 번 통과하고, PC의 `ui/` 변경이 없는 `7c6287a`에서도 일곱 번 중 한 번 똑같이 떨어짐. 그때 재 보니 "Vaundy"를 넣은 뒤 화면 한 번 도는 데 786 ms가 걸려(보통 30 ms) 입력을 멈춘 0.4초가 이미 지나 있었음. 테스트가 실제 시계로 기다리는 탓이라 테스트를 고칠 일이고, 고치지 않고 적어만 둠.
   `yn0kpx`에는 PC의 `ui/` 변경(배치 2·3)이 아직 없음: 다음 폰 빌드 전에 이 브랜치를 합쳐야 함.
+- PC 0.6.0까지 받아 이 브랜치가 `h2ucww` @ `c12caa16`과 같아짐(3.13.0 폰 빌드 `4ap90z` @ `32bfd014` 포함). 그 폰 빌드보다 폰에서 달라지는 동작은 `9a3eef64` 하나: Spotify를 처음 연결했을 때 좋아요가 한 쪽(50곡)을 넘지 않으면 1분을 기다리지 않고 바로 통합의 좋아요로 들어옴. 나머지(`SharedLikes`, `HomeRows`, 공용 플레이리스트 화면)는 자리만 옮긴 것.
+  돌린 것(클라우드): 폰 단위 테스트에서 둘러보기·플레이리스트·설정·Spotify·YouTube Music 묶음 691개 실패 0(건너뜀 6; `LikedListTest`, `BrowseDataTest` 포함), 통합·곡 고르기·커버 화면 동작 14개 통과, PC 테스트 전체 191개 실패 0. 폰 전체는 다시 돌리지 않음. 실기기는 보지 않음.
+  `PcScreensTest.homeBesideThePlayer`가 가끔 떨어지던 것을 고침(14번 중 3번, "LayoutNode … not found in RectList"): Compose가 자리 목록을 창의 스레드에서 스스로 정리하는데 테스트는 화면을 다른 스레드에서 그리고 닫고 있었음. 테스트도 창의 스레드에서 그리게 함(그 뒤 25번 모두 통과). PC 앱은 처음부터 그 스레드에서 그려서 해당 없음.
 - 눈에 띈 것(고치지 않음): `look/BackgroundTransition.kt`는 쓰는 곳이 없어 보임.
 
 ## 3.10.0 테스트 빌드: 합친 것 (2026-12-22, 브랜치 `claude/project-thread-4ap90z`)

@@ -50,6 +50,15 @@ class LikedListTest {
         assertEquals(listOf(LikedList.WEB_GAP_MS, LikedList.WEB_GAP_MS), slept)
     }
 
+    /** Just connected with a page of likes or less: there is no rest to wait a minute for (통합's likes came in that late). */
+    @Test fun aListOfOnePageIsThereAtOnceTheFirstTime() {
+        liked = (1..6).map { "s$it" }
+        val r = list(tmp()).read(restAfterMs = 60_000L)!!
+        assertTrue(r.whole)
+        assertEquals(liked, r.ids())
+        assertTrue(slept.isEmpty())
+    }
+
     @Test fun onlyTheDeveloperApiThenAPageEveryThirtySeconds() {
         webAnswers = emptySet()
         liked = (1..220).map { "s$it" }

@@ -125,7 +125,7 @@ class ArtistKeep(
 
     private fun write(f: File, o: JSONObject) = runCatching {
         f.parentFile?.mkdirs()
-        val t = File(f.path + ".tmp"); t.writeText(o.toString()); t.renameTo(f)
+        val t = File(f.path + ".tmp"); t.writeText(o.toString()); t.swapIn(f)
     }
 
     private fun saveMine() = write(mineFile(), JSONObject().put("order", JSONArray(order))
@@ -167,7 +167,7 @@ class ArtistKeep(
             if (b == null) continue
             val f = File(d, name)
             if (b.isEmpty()) { f.delete(); continue }
-            runCatching { d.mkdirs(); val t = File(d, "$name.tmp"); t.writeBytes(b); t.renameTo(f) }
+            runCatching { d.mkdirs(); val t = File(d, "$name.tmp"); t.writeBytes(b); t.swapIn(f) }
         }
         if (m) { mine[r.id] = r; trimMine(); saveMine() }
         else { seen.remove(r.id); seen[r.id] = r; trimSeen(); saveSeen() }
