@@ -94,7 +94,7 @@ jobs:
           ZIP: ${{ github.ref_name == 'claude/project-thread-h2ucww' }}
         run: |
           SHA=$(git rev-parse --short HEAD)
-          FILE="siren-pc-0.7.2-$SHA.zip"
+          FILE="siren-pc-0.8.0-$SHA.zip"
           if [ "$ZIP" = true ]; then
             (cd desktop/build/hand-over && 7z a -tzip -mx=9 -mfb=258 -mpass=15 "$RUNNER_TEMP/$FILE" Siren > /dev/null)
             ls -l "$RUNNER_TEMP/$FILE"
