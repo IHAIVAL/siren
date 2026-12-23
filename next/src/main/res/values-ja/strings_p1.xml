@@ -109,6 +109,8 @@
     <string name="lyrics_auto_running">歌詞画面 %1$d / %2$d秒</string>
     <string name="lyrics_auto_done">完了: フレームレポートを共有</string>
     <string name="render_sample">描画スレッドのサンプル</string>
+    <string name="render_sample_idle">タップしてプレーヤーを動かすと%1$d秒を記録</string>
+    <string name="render_sample_waiting">プレーヤーが動くのを待っています</string>
     <string name="frame_report">フレーム記録</string>
     <string name="show_total">残り時間の代わりに曲の長さを表示</string>
     <string name="shelf_titles_below">アートワークの下にタイトル</string>

@@ -50,13 +50,30 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     fun run(a: Animatable<Float, *>, to: Float, velocity: Float? = null) = scope.launch { go(a, to, velocity) }
 
     private suspend fun go(a: Animatable<Float, *>, to: Float, velocity: Float? = null) {
-        a.animateTo(to, springOf(a), initialVelocity = velocity ?: a.velocity)
+        // (the frame record keeps each kind of movement apart; one that is there already has no frames)
+        val m = if (a.value == to) 0L else com.oneuibook.siren.next.ci.FrameStats.moveBegan(nameOf(a, to > a.value))
+        try { a.animateTo(to, springOf(a), initialVelocity = velocity ?: a.velocity) } finally { com.oneuibook.siren.next.ci.FrameStats.moveEnded(m) }
+    }
+
+    /** The movement's name in the frame record; [up]: null under a finger. */
+    private fun nameOf(a: Animatable<Float, *>, up: Boolean?): String {
+        fun way(what: String, there: String, back: String) = if (up == null) "$what by finger" else "$what " + if (up) there else back
+        return when {
+            a === lyrics -> way("lyrics", "open", "close")
+            a === sheet -> way("panel", "up", "down")
+            a === expand -> way("whole window", "in", "out")
+            a === pane2 -> way("second pane", "in", "out")
+            else -> way("player", "open", "close")
+        }
     }
 
     private fun springOf(a: Animatable<Float, *>) = if (a === sheet || a === lyrics) PANEL_SPRING else PLAYER_SPRING
 
     /** A finger moved [a] by [delta] (progress units). */
-    fun drag(a: Animatable<Float, *>, delta: Float) = scope.launch { a.snapTo((a.value + delta).coerceIn(0f, 1f)) }
+    fun drag(a: Animatable<Float, *>, delta: Float): kotlinx.coroutines.Job {
+        com.oneuibook.siren.next.ci.FrameStats.moveTouched(nameOf(a, null))
+        return scope.launch { a.snapTo((a.value + delta).coerceIn(0f, 1f)) }
+    }
 
     /** The finger let go at [velocity] (progress units a second): to the end it was flung to, else the nearer one. */
     fun release(a: Animatable<Float, *>, velocity: Float): kotlinx.coroutines.Job {

@@ -237,8 +237,15 @@ private fun Main(m: BrowseModel) {
                 else -> stringResource(R.string.lyrics_auto_idle, total)
             }, { if (ms < 0) auto.autoStart(ctx) })
             val sample = auto.sampleState.value
-            GroupRow(stringResource(R.string.render_sample), BIcon.WAVE, sample, {
-                val z = auto.sampleZip(ctx) ?: return@GroupRow
+            // (3.15.0: a tap asks for one from the player's next movement on, and shares it once it is there)
+            GroupRow(stringResource(R.string.render_sample), BIcon.WAVE, when (sample) {
+                auto.NOT_TAKEN -> stringResource(R.string.render_sample_idle, (auto.SAMPLE_MS / 1000).toInt())
+                auto.WAITING -> stringResource(R.string.render_sample_waiting)
+                else -> sample
+            }, {
+                val z = if (auto.sampleShared) null else auto.sampleZip(ctx)
+                if (z == null) { auto.arm(ctx); return@GroupRow }
+                auto.sampleShared = true
                 val send = Intent(Intent.ACTION_SEND).setType("application/zip")
                     .putExtra(Intent.EXTRA_STREAM, com.oneuibook.siren.next.ShareProvider.uriFor(ctx, z.name))
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

@@ -389,6 +389,7 @@ object SpotifyOpen : WebCatalog {
     private fun send(call: (Int) -> String): Pair<Int, String>? {
         if (System.currentTimeMillis() < coolUntil) return null
         if (!slots.tryAcquire(20, TimeUnit.SECONDS)) return null
+        com.oneuibook.siren.next.ci.WebPages.began()
         try {
             val id = seq.incrementAndGet()
             val f = CompletableFuture<Pair<Int, String>>()
@@ -400,6 +401,7 @@ object SpotifyOpen : WebCatalog {
             }
             return try { f.get(20, TimeUnit.SECONDS) } catch (e: Exception) { null } finally { answers.remove(id) }
         } finally {
+            com.oneuibook.siren.next.ci.WebPages.done()
             slots.release()
         }
     }
@@ -411,7 +413,8 @@ object SpotifyOpen : WebCatalog {
     private fun learn(op: String, path: String): Boolean = synchronized(learnLock) {
         // (callers come with no hash for [op]: one there now was learned while this one waited its turn)
         if (hashes[op] != null) return true
-        val ok = learnNow(op, path)
+        com.oneuibook.siren.next.ci.WebPages.began()
+        val ok = try { learnNow(op, path) } finally { com.oneuibook.siren.next.ci.WebPages.done() }
         if (ok) learnFailed.remove(op) else learnFailed[op] = System.currentTimeMillis()
         ok
     }
@@ -630,6 +633,14 @@ object SpotifyOpen : WebCatalog {
         return ok
     }
 
+    /** The page is loading (or done with it), for the frame record. Main thread. */
+    private fun loading(on: Boolean) {
+        if (on == isLoading) return
+        isLoading = on
+        if (on) com.oneuibook.siren.next.ci.WebPages.began() else com.oneuibook.siren.next.ci.WebPages.done()
+    }
+    private var isLoading = false
+
     private fun settle(ok: Boolean) {
         val l = synchronized(readyWait) { ArrayList(readyWait).also { readyWait.clear() } }
         for (f in l) f.complete(ok)
@@ -645,6 +656,7 @@ object SpotifyOpen : WebCatalog {
         val w = try { WebView(c) } catch (e: Throwable) { broken = "webview"; settle(false); return }
         web = w
         com.oneuibook.siren.next.ci.WebPages.opened(com.oneuibook.siren.next.ci.WebPages.OPEN_SPOTIFY)
+        loading(true)
         ready = false
         nonce = newNonce()
         val s = w.settings
@@ -697,11 +709,12 @@ object SpotifyOpen : WebCatalog {
             if (v != null && v.contains("y")) {
                 ready = true
                 readyAt = System.currentTimeMillis()
+                loading(false)
                 settle(true)
                 learnAtStart(w)
                 return@evaluateJavascript
             }
-            if (n >= 60) { settle(false); return@evaluateJavascript }
+            if (n >= 60) { loading(false); settle(false); return@evaluateJavascript }
             // (its first queries may have gone out before the watch was in: a search page makes it ask again)
             if (n == 16) w.evaluateJavascript(go("/search"), null)
             MAIN.postDelayed({ checkReady(n + 1) }, 500)
@@ -784,6 +797,7 @@ object SpotifyOpen : WebCatalog {
         val w = web ?: return
         web = null
         com.oneuibook.siren.next.ci.WebPages.closed(com.oneuibook.siren.next.ci.WebPages.OPEN_SPOTIFY)
+        loading(false)
         ready = false
         nonce = newNonce()
         try { w.stopLoading(); w.removeJavascriptInterface("SirenOpen"); w.destroy() } catch (_: Exception) {}
