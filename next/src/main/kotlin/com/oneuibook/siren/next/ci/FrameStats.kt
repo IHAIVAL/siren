@@ -6,7 +6,6 @@ import android.app.Activity
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
-import android.os.SystemClock
 import android.os.Trace
 import android.view.FrameMetrics
 import android.view.Window
@@ -49,8 +48,11 @@ object FrameStats {
     private var msgHead = 0
     private const val LONG_MSG_NS = 8_000_000L
 
+    /** (not SystemClock: the player's motion tells the record its movements also where there is no Android, in the plain tests) */
+    private fun nowMs() = System.nanoTime() / 1_000_000L
+
     // ---- totals since the last report (guarded by lock) ----
-    private var since = SystemClock.elapsedRealtime()
+    private var since = nowMs()
     private var frames = 0
     private var janky = 0
     /** Janky frames while the liked songs were being made ahead (2.0.0 item 9, F6: told apart at once). */
@@ -341,7 +343,7 @@ object FrameStats {
         if (reset) {
             h.captionDraws = 0; h.captionClockReads = 0; h.rasterized.set(0); h.rasterBytes.set(0); h.evictedUnused.set(0)
             com.oneuibook.siren.next.look.Stage.pouredMade.set(0); com.oneuibook.siren.next.look.Stage.pouredHere.set(0)
-            rasterSince = SystemClock.elapsedRealtime()
+            rasterSince = nowMs()
             synchronized(lock) { seeks = 0; seekFrames = 0; seekLate = 0; seekOver50 = 0; seekWorst = 0L }
         }
         return s
@@ -353,13 +355,13 @@ object FrameStats {
      */
     @JvmStatic fun rasterLine(): String {
         val h = com.mocharealm.accompanist.lyrics.ui.LyricsHooks
-        val secs = ((SystemClock.elapsedRealtime() - rasterSince) / 1000.0).coerceAtLeast(1.0)
+        val secs = ((nowMs() - rasterSince) / 1000.0).coerceAtLeast(1.0)
         return String.format(Locale.US, "lyrics rasters: %.2f lines / s, evicted before drawn %d; poured backgrounds blurred %d, %d of them while drawing\n",
             h.rasterized.get() / secs, h.evictedUnused.get(), com.oneuibook.siren.next.look.Stage.pouredMade.get(), com.oneuibook.siren.next.look.Stage.pouredHere.get()) + seekLine()
     }
 
     // ---- (2.0.3 R4, user "가사 끌어내려서 타임스탬프 이동 직후 버벅임") the frames in the second after a lyrics seek ----
-    @Volatile private var rasterSince = SystemClock.elapsedRealtime()
+    @Volatile private var rasterSince = nowMs()
     /** System.nanoTime of the last seek from a lyric line (0: none yet). */
     @Volatile private var seekAt = 0L
     private var seeks = 0
@@ -549,7 +551,7 @@ object FrameStats {
     @JvmStatic fun summary(): String = synchronized(lock) {
         val sb = StringBuilder(shortLine()).append('\n')
         if (frames == 0) return sb.toString()
-        val secs = (SystemClock.elapsedRealtime() - since) / 1000
+        val secs = (nowMs() - since) / 1000
         sb.append("recorded over ").append(secs).append(" s, ").append(dropped).append(" not measured\n")
         if (janky > 0) {
             sb.append("slow frames, avg ms:")
@@ -582,7 +584,7 @@ object FrameStats {
     /** The text report; [reset] starts a new recording. */
     @JvmStatic fun report(reset: Boolean): String = synchronized(lock) {
         val sb = StringBuilder()
-        val secs = (SystemClock.elapsedRealtime() - since) / 1000
+        val secs = (nowMs() - since) / 1000
         sb.append("Siren Next frame report ").append(BuildConfig.VERSION_NAME).append(' ').append(android.os.Build.MODEL)
             .append(" refresh=").append(String.format(Locale.US, "%.0f", refreshHz)).append("Hz over ").append(secs).append("s\n")
         if (frames > 0) sb.append("frames=").append(frames).append(" janky=").append(janky)
@@ -620,7 +622,7 @@ object FrameStats {
         sb.append("worst frames:\n")
         for (w in worst) sb.append("  ").append(w.text).append('\n')
         if (reset) {
-            since = SystemClock.elapsedRealtime()
+            since = nowMs()
             frames = 0; janky = 0; jankyPregen = 0; dropped = 0; deadlineSum = 0
             hist.fill(0); fine.fill(0); phase.fill(0)
             sections.clear(); scenes.clear(); longMsgs.clear(); worst.clear(); pages.clear(); moveSums.clear(); moves.clear()
