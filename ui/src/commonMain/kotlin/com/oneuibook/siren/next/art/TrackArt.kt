@@ -192,6 +192,9 @@ class TrackArtStore(
 
     private fun wideOfLocal(url: String): Bitmap? = wideOf?.let { f -> runCatching { f(url) }.getOrNull() }?.takeIf { it.width > it.height }
 
+    /** The whole picture of a video [t]'s cover is the middle square of; null: its cover is no video's. The calling thread. */
+    fun wide(t: Track): Bitmap? = t.artUrl?.let { runCatching { pictureOf(it) }.getOrNull() }?.wide
+
     /** A cover as it was read; [wide]: the video's picture it is the middle square of (its 16:9 band), else null. */
     private class Picture(val cover: Bitmap, val wide: Bitmap?)
     private class Read(val art: Art, val wide: Bitmap?)

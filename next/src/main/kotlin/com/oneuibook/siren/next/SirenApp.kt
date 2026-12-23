@@ -88,6 +88,9 @@ class SirenApp : Application() {
     /** How the clips are played (tests: a player that needs no surface and a made-up frame). */
     var clips: com.oneuibook.siren.next.playback.ClipPlayers = com.oneuibook.siren.next.playback.MediaClips
         internal set
+    /** YouTube Music songs that are videos: their pictures in the player (docs/VIDEO_PLAN.md). */
+    lateinit var videos: com.oneuibook.siren.next.playback.SongVideos
+        internal set // tests put in one whose pictures are made up
     /**
      * "가사 여기서 시작" / "지금 시작" / Aa's ±0.25 s: how far each song's lyrics are moved (ms, later = positive), and
      * where another version's lyrics start (old lyr_off_ / lyr_borrow_, kept per song).
@@ -205,7 +208,7 @@ class SirenApp : Application() {
             as? com.oneuibook.siren.next.ytm.YtmFallback.Found.Song)?.item
 
     /** A short note on screen, from any thread. */
-    private fun say(text: String) { main.post { android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show() } }
+    internal fun say(text: String) { main.post { android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show() } }
 
     /** A play the user asked for that went nowhere says why on screen (b25 failed silently). */
     private fun sayProblem(p: SpotifyPlayback.Problem) {
@@ -498,6 +501,7 @@ class SirenApp : Application() {
             // (b97, user 12-12 "유튜브 뮤직모드에서 canvas 왜 안떠?": a YouTube Music song's Canvas is its Spotify twin's,
             // found by title, artist and length with Spotify's search (the web player's, as the hand-off's), never the dev API)
             spotifyOf = if (ci) null else { t -> sameSong.spotifyOf(t) })
+        videos = com.oneuibook.siren.next.ytm.YtmVideos.of(this, prefs)
         com.oneuibook.siren.next.browse.Images.local = { key, px -> com.oneuibook.siren.next.local.LocalArt.load(this, key, px) }
         routes = LocalRoutes(this)
         routes.localSong = { store.value.track?.id?.source?.phonePlayer == true }

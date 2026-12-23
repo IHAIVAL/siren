@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A song's own video in the player (docs/VIDEO_PLAN.md) -->
+<resources>
+    <string name="video_chip">Video</string>
+    <string name="video_big">Large</string>
+    <string name="video_metered">Videos show on Wi-Fi only. You can change this in Settings.</string>
+    <string name="video_saving">The phone is saving power, so no video.</string>
+    <string name="video_failed">The video could not be loaded. The song keeps playing.</string>
+    <string name="video_setting">YouTube videos</string>
+    <string name="video_off">Off</string>
+    <string name="video_wifi">Wi-Fi only</string>
+    <string name="video_always">Always</string>
+    <string name="video_note">Songs that are videos show their picture in the cover\'s place with the Video button beside ⋮. Only the picture is fetched while it shows, and nothing is saved. On mobile data it is at most 480p, about 1 to 4 MB a minute. It is off while the phone is saving power.</string>
+</resources>

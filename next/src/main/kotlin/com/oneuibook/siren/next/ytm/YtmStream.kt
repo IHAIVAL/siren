@@ -4,6 +4,7 @@ import android.media.MediaDataSource
 import com.oneuibook.siren.next.core.CoreNet
 import com.oneuibook.siren.next.core.ffi.SourceNet
 import com.oneuibook.siren.next.core.ffi.YtmBytes
+import com.oneuibook.siren.next.core.ffi.YtmFilm
 import com.oneuibook.siren.next.core.ffi.YtmHost
 import com.oneuibook.siren.next.core.ffi.YtmPremium
 import com.oneuibook.siren.next.core.ffi.YtmStopped
@@ -120,6 +121,9 @@ object YtmStream {
 
     /** [videoId]'s bytes for the player, its address asked for first; null when nobody gave one. Nothing is written to a file. */
     fun open(videoId: String): MediaDataSource? = core.bytes(videoId.wire())?.let { YtmSource(it) }
+
+    /** [videoId]'s picture beside its sound (docs/VIDEO_PLAN.md V1), read in memory only; nothing is asked for yet. */
+    fun film(videoId: String): YtmFilm = core.film(videoId.wire())
 
     /**
      * How long each song's address took, for the self test (2.8.5: where the time between a tap and the sound goes): the

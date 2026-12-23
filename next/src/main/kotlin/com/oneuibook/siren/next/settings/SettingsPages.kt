@@ -675,6 +675,7 @@ private fun PlayerLook(m: BrowseModel) {
 /** 3.7.0 S1: 커버와 영상: Spotify Canvas, Apple Music's moving covers, the clip's place and its ambient (were on 재생). */
 @Composable
 private fun CoverLook(m: BrowseModel) {
+    VideoGroup()
     CanvasGroup(m)
     CanvasAmbientGroup(m)
 }
@@ -894,6 +895,20 @@ private fun MyMotionGroup() {
         if (list.isNotEmpty()) { GroupSeparator(); GroupRow(stringResource(R.string.my_motion_settings_total), BIcon.STORAGE, sizeText(total)) }
     }
     Caption(stringResource(R.string.my_motion_settings_note))
+}
+
+/** YouTube songs that are videos (docs/VIDEO_PLAN.md 6): off / Wi-Fi only / always. */
+@Composable
+private fun VideoGroup() {
+    val videos = (LocalContext.current.applicationContext as? com.oneuibook.siren.next.SirenApp)?.videos ?: return
+    Group(stringResource(R.string.video_setting)) {
+        listOf(com.oneuibook.siren.next.playback.SongVideos.Mode.OFF to R.string.video_off, com.oneuibook.siren.next.playback.SongVideos.Mode.WIFI to R.string.video_wifi,
+            com.oneuibook.siren.next.playback.SongVideos.Mode.ALWAYS to R.string.video_always).forEachIndexed { i, (k, name) ->
+            if (i > 0) GroupSeparator()
+            Option(stringResource(name), videos.mode == k) { videos.choose(k) }
+        }
+    }
+    Caption(stringResource(R.string.video_note))
 }
 
 /** Spotify Canvas (docs/CANVAS_PLAN.md 6): off / Wi-Fi only / always, then the videos kept and their clearing. */

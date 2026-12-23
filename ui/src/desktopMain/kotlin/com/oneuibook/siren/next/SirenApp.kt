@@ -37,6 +37,8 @@ abstract class SirenApp(home: File) : android.content.Context(home) {
     /** An album page's moving cover and words are asked for (its uri, artist, name; whether the cover may move). */
     var followAlbumPage: (uri: String, artist: String, name: String, cover: Boolean) -> Unit = { _, _, _, _ -> }
     var clips: com.oneuibook.siren.next.playback.ClipPlayers = com.oneuibook.siren.next.playback.MediaClips
+    /** The songs' own videos: none on the PC yet. */
+    var videos: com.oneuibook.siren.next.playback.SongVideos = com.oneuibook.siren.next.playback.SongVideos.none()
     val lyricClock = com.oneuibook.siren.next.state.LyricClock()
 
     // (the sheets that stand open, as on the phone)

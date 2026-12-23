@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A song's own video in the player (docs/VIDEO_PLAN.md) -->
+<resources>
+    <string name="video_chip">動画</string>
+    <string name="video_big">大きく</string>
+    <string name="video_metered">動画はWi-Fiのときだけ表示します。設定で変更できます。</string>
+    <string name="video_saving">省電力モードでは動画を表示しません。</string>
+    <string name="video_failed">動画を読み込めませんでした。曲はそのまま再生されます。</string>
+    <string name="video_setting">YouTubeの動画</string>
+    <string name="video_off">オフ</string>
+    <string name="video_wifi">Wi-Fiのみ</string>
+    <string name="video_always">常に</string>
+    <string name="video_note">動画の曲は、⋮の横の「動画」を押すとカバーの場所に映像が出ます。表示している間だけ映像を受信し、保存はしません。モバイルデータでは480pまでで、1分に約1〜4 MBです。省電力モードでは表示しません。</string>
+</resources>
