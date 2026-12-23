@@ -175,17 +175,20 @@ object MirrorCanvas {
         return out
     }
 
-    private val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
-    private val m = Matrix()
+    /** What one [Stage] draws its sheet with: its own, stages being drawn on more than one thread. */
+    class Pen {
+        internal val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
+        internal val m = Matrix()
+    }
 
     /** Draws [sheet] so its cover cell lands on [cover] (px): the window a layout shows is whatever the canvas clips. */
-    fun draw(c: Canvas, sheet: Sheet, cover: RectF, alpha: Float) {
+    fun draw(c: Canvas, sheet: Sheet, cover: RectF, alpha: Float, pen: Pen) {
         if (alpha <= 0.004f || cover.width() < 1f) return
         val k = cover.width() / sheet.cell
         val ky = cover.height() / sheet.cell
-        m.setScale(k, ky)
-        m.postTranslate(cover.left - sheet.margin * k, cover.top - sheet.margin * ky)
-        paint.alpha = (255f * min(1f, alpha)).roundToInt()
-        c.drawBitmap(sheet.bitmap, m, paint)
+        pen.m.setScale(k, ky)
+        pen.m.postTranslate(cover.left - sheet.margin * k, cover.top - sheet.margin * ky)
+        pen.paint.alpha = (255f * min(1f, alpha)).roundToInt()
+        c.drawBitmap(sheet.bitmap, pen.m, pen.paint)
     }
 }
