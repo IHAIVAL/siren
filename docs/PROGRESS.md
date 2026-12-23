@@ -2,6 +2,36 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## PC: Spotify 무손실 재생, Soloist S1 (2026-12-24, 브랜치 `claude/project-thread-9ietl9`, PC 0.7.1 `8949f13c` 위)
+
+사용자 카드 "만들기 시작"(00:00 KST 12-24). 설계와 지시서는 `docs/SOLOIST_PLAN.md` §7.3(브랜치 `claude/project-thread-hjonvn` `33304f04`의 문서를 그대로 가져옴). `desktop/`과 `ui/`의 음질 규칙만 바꿨고 `core/`, `next/`의 코드와 `next/VERSION`, PC 버전은 그대로. 새 라이브러리 없음. **기본은 꺼짐.** 진짜 Soloist로는 아직 돌려 보지 못함(여기서는 문서대로 만든 가짜로 시험).
+
+- **쓰는 곳**: 설정 > 소리(새 화면) > "Spotify 무손실 재생". 스위치, 상태 한 줄, 지금 음질, 키 만들기, zip 고르기, 키 넣기, 다시 연결하기, 모두 지우기. S0의 확인 화면(설정 > 정보 > Soloist 확인)은 없앴고, 거기서 넣은 파일·키·연결은 폴더째 이어받음(`soloist-probe` → `soloist`).
+- **두 번째 기기**: Spotify에는 `Siren PC Hi-Fi`로 보임(웹 플레이어는 `Siren PC` 그대로). 폰과 같이 쓰는 재생 규칙은 `PcSpotifyDevice` 하나만 보고, 그 뒤에서 웹 플레이어(`SpotifyPc`)와 Soloist(`SpotifySoloist`) 가운데 하나가 재생함.
+  - 바뀌는 때는 아무것도 재생하지 않을 때와 곡을 새로 고를 때뿐. 쓰지 않는 웹 플레이어는 Spotify 기기 목록에서 빠짐.
+  - 준비가 20초 안에 안 되거나 꺼지면 2·10·30초 뒤에 세 번까지 다시 켬. 그동안과 그 뒤에는 웹 플레이어가 재생.
+  - 곡 도중에 꺼지면 첫 번째로 다시 켜질 때까지 기다렸다가 그 자리에서 이어 감. 그것도 안 되거나 그 사이 다른 곡을 고르면 웹 플레이어로.
+- **음질 줄**: Soloist가 재생하는 곡은 Soloist가 말한 값("FLAC 24bit/44.1kHz", "Vorbis 160kbps" 등)을 보이고, 아직 모르면 아무 숫자도 보이지 않음. 폰이 `Siren PC Hi-Fi`를 리모컨으로 볼 때도 모름으로 둠. 폰의 나머지 표시는 그대로(`PlayerStateTest`).
+- **무손실로 받는 길**을 화면에 적음: 휴대폰 Spotify 앱 → 기기 목록 → `Siren PC Hi-Fi` 옆 `>` → 오디오 품질 → 무손실, 다음 곡부터. 처음 값 "자동"은 무손실을 보내지 않음. 무손실이 아닌 곡이 오면 한 번 더 알림. 내려받을 파일 이름(`soloist_release_windows_x86_64.zip`)과 tar.gz는 다른 시스템용이라는 것도 적음.
+- **만료**: 파일은 90일. 14일 아래로 남으면 하루 한 번 앱 안에서 알림. 새 zip은 곡이 멈춘 뒤에 바꿔 넣음.
+- **페이드와 음량**: Windows의 프로그램별 음량(`desktop/native/src/soloist.rs`의 `ProgramVolume`). 재생 중에 새로 생긴 소리에는 Siren의 음량을 다시 줌. 사용자가 Windows 믹서에서 움직인 값은 Siren의 음량이 움직일 때까지 그대로 둠.
+- **지시서와 다른 것**
+  - 서명이 Spotify 것이 아닌 zip은 표시만 하지 않고 거부함.
+  - 스위치를 곡 도중에 끄면 잠깐 끊긴 뒤 웹 플레이어가 그 자리에서 이어 감.
+  - 이름이 같은 PC가 둘이면 마지막에 쓰던 기기 번호로 가름. 처음부터 둘이면 어느 쪽인지 몰라 "다른 계정" 안내가 나옴.
+- **지운 S0 테스트**(`SoloistCheckTest`, 기능이 없어짐): `only figures and format names are taken from its lines`, `the documented events`(→ `SoloistNowTest`), `every step, and nothing of the user's in the report`, `one that ends by itself leaves its code and the number of its lines, its words only on the screen`, `a program Windows will not start is told by its number`(→ `SoloistBlockedTest`), `whatever gets into the results, the report keeps to its words`, 그리고 `PcShellTest`의 `the Soloist check has its steps from top to bottom, and is not there until it is opened`(→ `SoloistPageTest`), Rust의 옛 페이드 테스트. zip·버전·오류 번호 테스트는 `SoloistRulesTest`에 그대로.
+- **확인한 것**: PC 테스트 129개가 모두 통과함(전체를 한 번에 돌린 것은 112개째에서 이 컨테이너의 메모리가 모자라 끊겼고, 남은 것은 나눠 돌림. 0.7.1의 마지막 고침 `8949f13c`와 합친 뒤 관련 60개를 다시 돌림). `ui` 테스트, 폰의 `PlayerStateTest`(새 테스트 `qualityOnThePcsSoloistIsNotGuessed` 포함), `desktop/native`의 clippy(리눅스와 Windows 타깃)와 테스트 17개도 통과. 돌리다가 찾아 고친 것: Soloist가 켜지는 순간에 앱을 닫으면 Soloist가 남을 수 있었음. **안 돌린 것**: 폰의 전체 테스트, Windows에서의 실행(PC 빌드의 CI가 함).
+[실기기: 로갈리, S1이 든 첫 PC 빌드]
+- [ ] 설정 > 소리 > Spotify 무손실 재생을 켜면 확인 때 넣은 파일·키·연결 그대로 "준비됐어요"가 됨
+- [ ] 곡이 나고 음질 줄이 "FLAC 24bit/44.1kHz"(확인 때 기기 이름이 `Soloist test`였으므로 휴대폰 Spotify 앱에서 `Siren PC Hi-Fi`의 음질을 다시 무손실로 골라야 할 수 있음)
+- [ ] 목록이 끝에서 멈추고, 통합 모드에서는 다음 소스의 곡으로 넘어감
+- [ ] 곡을 건너뛸 때와 멈출 때 소리가 매끈하게 줄고, 다시 틀면 원래 크기로 돌아옴
+- [ ] 멈춤, 이어 듣기, 막대로 자리 옮기기
+- [ ] PC를 재웠다 깨운 뒤에도 재생됨
+- [ ] 작업 관리자에서 `soloist.exe`를 끝내면 몇 초 뒤 이어지거나 웹 플레이어로 이어짐
+- [ ] 스위치를 끄면 웹 플레이어로 재생되고 음질 줄이 "AAC 256kbps"
+- [ ] 폰의 Siren 기기 목록에서 `Siren PC Hi-Fi`로 보내면 PC에서 남
+
 ## PC 0.7.1: YouTube Music 곡이 시작되지 않던 것 (2026-12-23~24, 브랜치 `claude/project-thread-h2ucww`)
 
 사용자가 PC 0.7.0을 써 보고 "유튜브 뮤직은 재생 시작 못함. 나머지는 됨"(23:29 KST 12-23). 상태 복사에는 `InnerTubeX: stopped (NoClassDefFoundError)`.
