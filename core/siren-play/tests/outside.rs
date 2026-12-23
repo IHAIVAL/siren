@@ -429,7 +429,15 @@ impl App {
     }
 
     fn tell(&self) {
-        let (s, id) = {
+        let s = self.word();
+        let (paused, at, id) = (s.paused, s.position_ms, s.track_id.clone());
+        self.spotify.page_state(s);
+        self.player
+            .run(move |b| b.shared_spotify_state(&id, paused, at, 200_000));
+    }
+
+    /// What the page says now.
+    fn word(&self) -> PageState {
             let w = self.rig.w();
             let id = w.web.song.clone();
             let track = Track {
@@ -444,7 +452,7 @@ impl App {
                 artist_id: String::new(),
                 app_liked: false,
             };
-            let s = PageState {
+            PageState {
                 paused: !w.web.playing,
                 position_ms: w.page_at(),
                 duration_ms: 200_000,
@@ -454,13 +462,7 @@ impl App {
                 shuffle: false,
                 repeat_mode: 0,
                 context_uri: "spotify:playlist:theirs".into(),
-            };
-            (s, id)
-        };
-        let (paused, at) = (s.paused, s.position_ms);
-        self.spotify.page_state(s);
-        self.player
-            .run(move |b| b.shared_spotify_state(&id, paused, at, 200_000));
+            }
     }
 
     /// Another device starts `id` here.
@@ -795,6 +797,52 @@ fn another_app_started_soon_after_is_not_played_over() {
     a.rig.w().after(200, Due::FocusLost);
     stall(&a, 4_500);
     silent(&a, "after a long halt");
+}
+
+/// The page says several times that the song plays before the app's pause reaches it. (Seen on a slow emulator, which came to
+/// all of them at once: Spotify took over with the song already paused, and nothing sounded.)
+#[test]
+fn what_the_page_said_before_the_pause_took_hold_is_no_start_from_outside() {
+    let late = || {
+        let a = App::new();
+        a.play_spotify("S");
+        a.pass(100);
+        a.play(file(7));
+        a.rig.w().due.retain(|d| !matches!(d.1, Due::Start(_)));
+        a.pass(4_000);
+        let mut w = a.rig.w();
+        (w.web.song, w.web.playing, w.web.from, w.web.since) = ("S".into(), true, 0, w.now);
+        drop(w);
+        a
+    };
+    let a = late();
+    let mut said = Vec::new();
+    for ms in [0, 540, 960] {
+        a.rig.w().now += ms;
+        said.push(a.word());
+    }
+    for s in said {
+        a.spotify.page_state(s);
+    }
+    a.pass(1_000);
+    a.only_phone("local:7");
+    a.pass(20_000);
+    a.only_phone("local:7");
+    // later one from outside is one
+    a.cast("X");
+    a.pass(1_500);
+    a.only_spotify("X");
+
+    // played on in spite of the pause, somebody wants it
+    let a = late();
+    for _ in 0..5 {
+        a.tell();
+        a.rig.w().web.playing = true;
+        a.rig.w().due.retain(|d| !matches!(d.1, Due::Tell));
+        a.pass(1_000);
+    }
+    a.pass(1_500);
+    a.only_spotify("S");
 }
 
 /// A pause of the user's own meanwhile stays.

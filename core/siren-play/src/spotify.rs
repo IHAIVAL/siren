@@ -452,6 +452,8 @@ struct Vars {
     yielded_at: i64,
     /// The in-app player has been still since, or was not playing: a song it plays now is a new one.
     stilled: bool,
+    /// When a late song of the app's own was paused again, until the in-app player says so.
+    hushed_at: i64,
     /// The app's own play it has not started yet: when it was asked, and the song and place it was on.
     owed: Option<(i64, String, i64)>,
     suspect: Option<Suspect>,
@@ -496,6 +498,7 @@ impl Vars {
         if s.paused {
             self.stilled = true;
             self.suspect = None;
+            self.hushed_at = NEVER;
             return Outside::Nothing;
         }
         let owed = self.owed.as_ref().is_some_and(|o| now - o.0 < OWN_START_MS);
@@ -503,7 +506,12 @@ impl Vars {
         if now - self.yielded_at < OWN_PAUSE_MS || owed || !self.stilled {
             // (paused once is enough: playing on after that, somebody wants it)
             self.stilled |= now - self.yielded_at >= OWN_PAUSE_MS;
+            self.hushed_at = now;
             return Outside::Ours;
+        }
+        // (said before that pause took hold)
+        if now - self.hushed_at < OWN_PAUSE_MS {
+            return Outside::Nothing;
         }
         let looks = match &mut self.suspect {
             Some(was) if was.song == s.track_id && s.position_ms > was.position_ms => return Outside::Came,
@@ -599,6 +607,7 @@ impl Spotify {
                 yielded: false,
                 yielded_at: NEVER,
                 stilled: true,
+                hushed_at: NEVER,
                 owed: None,
                 suspect: None,
                 quiet_until: NEVER,
@@ -1683,7 +1692,7 @@ impl Spotify {
             v.play_seq += 1;
             v.yielded_at = now;
             v.stilled = !here || v.last_page.as_ref().is_none_or(|l| l.paused);
-            v.suspect = None;
+            (v.suspect, v.hushed_at) = (None, NEVER);
         }
     }
 
