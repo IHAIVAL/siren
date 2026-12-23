@@ -91,6 +91,7 @@
     <string name="lyrics_info">Where the lyrics come from</string>
     <string name="lyrics_info_lyrics">Lyrics: %1$s</string>
     <string name="lyrics_info_trans">Translation: %1$s</string>
+    <string name="lyrics_info_pron_made">Pronunciation: lines without one are read by Google automatically (may be wrong)</string>
     <string name="lyrics_info_none">none</string>
     <string name="lyrics_info_copy">Copy these details</string>
     <string name="lyrics_info_pinned">Linked by you: %1$s</string>

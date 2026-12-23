@@ -540,6 +540,7 @@ fn joined(ls: &[Line]) -> Line {
         words,
         trans: all(|l| &l.trans),
         pron: all(|l| &l.pron),
+        pron_made: None, // (some of its lines may have none: it is made for the whole)
         explicit_end: last.explicit_end,
         note: first.note,
         voice: first.voice,

@@ -158,6 +158,16 @@ class VideoOcrTest {
         assertSplit(r)
     }
 
+    /** (12-23) A machine's reading ([Line.pronMade]) is none of a source's: a video's own row still goes on the line. */
+    @Test fun aMachinesPronunciationDoesNotKeepAVideosOut() {
+        val (r, starts) = sungLyrics()
+        r.lyrics = r.lyrics.copy(lines = r.lyrics.lines.map { it.copy(pronMade = "기계가 읽은 줄") })
+        val cues = sung.indices.map { i -> VideoOcr.Cue(starts[i] + 1200, starts[i] + 3500, sung[i].second + "\n" + sung[i].third) }
+        assertEquals(6, apply(r, cues))
+        assertSplit(r)
+        assertTrue("shown over the machine's", r.lyrics.pronMadeLines == 0 && r.lines.all { it.pronMade != null })
+    }
+
     @Test fun pronunciationUnderTheTranslationToo() {
         val (r, starts) = sungLyrics()
         val cues = sung.indices.map { i -> VideoOcr.Cue(starts[i] + 1200, starts[i] + 3500, sung[i].third + "\n" + sung[i].second) }

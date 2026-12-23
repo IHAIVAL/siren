@@ -1081,7 +1081,7 @@ object SelfTest {
                 val tr = r.lines.count { l -> !l.trans.isNullOrEmpty() }
                 val (sync, fill) = runCatching { app.lyricsLink.picked(now) }.getOrDefault(null to null)
                 sb.append("source: ").append(r.source).append(", ").append(r.lines.size).append(" lines, synced ").append(r.synced).append(", word timing ").append(r.wordSynced)
-                    .append(", translated lines ").append(tr).append(", pronunciation ").append(r.hasPron).append('\n')
+                    .append(", translated lines ").append(tr).append(", pronunciation ").append(r.hasPron).append(", of it by machine ").append(r.pronMadeLines).append(" lines\n")
                 sb.append("credit lines: ").append(r.lines.count { l -> l.credit }).append(", first sung line at ").append(r.firstStartMs).append(" ms, made for a ")
                     .append(r.srcDurationMs / 1000).append(" s recording (song ").append(now.durationMs / 1000).append(" s)\n")
                 sb.append("linked by hand: ").append(listOfNotNull(sync, fill).joinToString(" / ").ifEmpty { "no" })

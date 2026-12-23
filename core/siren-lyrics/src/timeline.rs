@@ -2,7 +2,7 @@
 //! over the plateau. Which line is sung at a time is looked up in that list by the screen, once a frame.
 
 use crate::credit::credit_in_korean;
-use crate::model::told;
+use crate::model::{sound, told};
 use crate::{Backing, Line, Lyrics, TOGETHER, Word};
 use regex::Regex;
 use siren_text::{DOT, END, find_units, is_blank, is_space, len, re, trim, units};
@@ -122,7 +122,10 @@ pub fn shown(l: &Lyrics, sing: bool, preview: bool, korean_credits: bool) -> Vec
             continue;
         }
         let right = !credit && right.next().unwrap_or(false) && !preview;
-        let (caption, pron_from) = caption(told(&line.trans), told(&line.pron).filter(|_| with_pron));
+        let (caption, pron_from) = caption(
+            told(&line.trans),
+            sound(&line.pron, &line.pron_made).filter(|_| with_pron),
+        );
         let text = trim(&line.text);
         let text = if korean_credits && *own_credit {
             credit_in_korean(text)
@@ -166,7 +169,10 @@ impl Backing {
         } else {
             (self.start_ms, self.end_ms.max(self.start_ms + 1))
         };
-        let (caption, pron_from) = caption(told(&self.trans), told(&self.pron).filter(|_| with_pron));
+        let (caption, pron_from) = caption(
+            told(&self.trans),
+            sound(&self.pron, &self.pron_made).filter(|_| with_pron),
+        );
         Behind {
             start_ms,
             end_ms,

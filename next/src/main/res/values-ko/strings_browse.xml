@@ -255,7 +255,7 @@
     <string name="recap_card_sub">자주 들은 곡, 아티스트, 누적 감상 기록 보기</string>
     <string name="set_lyrics">가사</string>
     <string name="lyrics_online">온라인 싱크 가사</string>
-    <string name="lyrics_note">켜면 가사를 찾기 위해 곡 제목·아티스트·앨범·길이가 선택한 온라인 가사 소스(LRCLIB 등)로 전송돼요.</string>
+    <string name="lyrics_note">켜면 가사를 찾기 위해 곡 제목·아티스트·앨범·길이가 선택한 온라인 가사 소스(LRCLIB 등)로 전송돼요. 발음이 없는 일본어 가사는 발음을 붙이려고 가사도 Google 번역으로 전송돼요.</string>
     <string name="lyrics_ko_trans">한국어 번역 자막 표시</string>
     <string name="lyrics_ko_trans_note">기계 번역 대신, 자막 소스에 한국어 번역 자막이 함께 포함된 경우에만 원문 아래에 작게 표시해요.</string>
     <string name="lyrics_lock_screen">잠금 화면에 가사 표시</string>

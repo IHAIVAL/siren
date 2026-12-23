@@ -26,6 +26,8 @@ pub struct Backing {
     pub words: Vec<Word>,
     pub trans: Option<String>,
     pub pron: Option<String>,
+    /// As [Line::pron_made].
+    pub pron_made: Option<String>,
 }
 
 impl Backing {
@@ -51,6 +53,7 @@ impl Backing {
             words: self.words,
             trans: both(self.trans, next.trans),
             pron: both(self.pron, next.pron),
+            pron_made: both(self.pron_made, next.pron_made),
         }
     }
 }
@@ -70,6 +73,9 @@ pub struct Line {
     pub trans: Option<String>,
     /// How it sounds in Hangul.
     pub pron: Option<String>,
+    /// The same from a machine, which guesses how the kanji are read ([crate::reading]): shown only where there is no
+    /// [Line::pron], and never taken for one.
+    pub pron_made: Option<String>,
     /// The end came with the lyrics (word timing, YRC, a blank marker), not estimated.
     pub explicit_end: bool,
     /// A note of the app's own over the lyrics ("다른 버전 가사 · 시간은 대략"): shown as a credit line.
@@ -88,6 +94,7 @@ impl Line {
             words: None,
             trans: None,
             pron: None,
+            pron_made: None,
             explicit_end: end_ms > start_ms,
             note: false,
             voice: 0,
@@ -152,6 +159,11 @@ impl Lyrics {
             .find(|l| l.start_ms >= 0 && !l.credit())
             .map_or(-1, |l| l.start_ms)
     }
+}
+
+/// The pronunciation shown: the lyrics' own, else the machine's.
+pub(crate) fn sound<'a>(pron: &'a Option<String>, made: &'a Option<String>) -> Option<&'a str> {
+    told(pron).or(told(made))
 }
 
 /// An optional text that is there and not blank.

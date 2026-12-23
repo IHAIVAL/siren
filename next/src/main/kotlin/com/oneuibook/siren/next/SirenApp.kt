@@ -681,7 +681,11 @@ class SirenApp : Application() {
                     w.title, w.artist, w.album, if (t.durationMs > 0) t.durationMs else w.durationMs, w.art ?: t.artUrl, albumId = w.albumId)
             } ?: t
         }
+        val madePron = com.oneuibook.siren.next.lyrics.MadePron(lyrics, Executors.newSingleThreadExecutor(), com.oneuibook.siren.next.lyrics.TransMemory::open) {
+            korean && !ci && android.os.Build.FINGERPRINT != "robolectric" && browse.lyrics.online()
+        }
         lyrics.onFound = { t, r ->
+            madePron.add(t, r)
             val lp = browse.lyrics
             if (!ci && r.synced && korean && lp.koTrans() && "youtube" in lp.asked(sync = false) && videoOcr.enabled(this)
                 && videoOcr.startsByItself(r, { videoOcr.reapplies(this, r, t.id.value) }, { pins.shown(t.id.value) != null })) videoOcr.request(this, t)

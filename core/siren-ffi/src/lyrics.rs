@@ -23,6 +23,7 @@ pub struct Backing {
     pub words: Vec<Word>,
     pub trans: Option<String>,
     pub pron: Option<String>,
+    pub pron_made: Option<String>,
 }
 
 #[uniffi::remote(Record)]
@@ -33,6 +34,7 @@ pub struct Line {
     pub words: Option<Vec<Word>>,
     pub trans: Option<String>,
     pub pron: Option<String>,
+    pub pron_made: Option<String>,
     pub explicit_end: bool,
     pub note: bool,
     pub voice: i32,
