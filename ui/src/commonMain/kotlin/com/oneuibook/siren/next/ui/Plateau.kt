@@ -5,11 +5,9 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.background
@@ -67,6 +65,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.ci.ciMark
 import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.layout.PlateauRows
@@ -868,7 +867,7 @@ private fun FitLabel(steps: List<String>, item: PlateauRows.Item, color: Color, 
     // (old audioBadge: a tap opens the sound popover from it, diff item 17)
     val mark = logo?.let { com.oneuibook.siren.next.browse.SourceMark.of(it) }
     Canvas(Modifier.place(item.box).ciMark("quality").menuAnchor("quality").graphicsLayer { alpha = item.alpha * (words?.seen ?: 1f); translationY = (words?.off ?: 0f) * density }
-        .clickable(remember { MutableInteractionSource() }, null, onClick = onClick)
+        .tap(onClick)
         .then(listOfNotNull(remote, logoName).joinToString(", ").let { n -> if (n.isNotEmpty()) Modifier.semantics { contentDescription = n } else Modifier })) {
         tick
         val k = item.scale
@@ -954,7 +953,7 @@ private fun OutputChip(o: OutputLabel, item: PlateauRows.Item, color: Color, sha
     val name = o.name.ifEmpty { stringResource(R.string.this_phone) }
     val b = item.box
     Box(Modifier.place(LBox(b.l, b.t - 10f, b.r, b.b + 10f)).ciMark("device").menuAnchor("device").testTag(TAG_DEVICE).graphicsLayer { alpha = item.alpha }
-        .clickable(remember { MutableInteractionSource() }, null, onClick = onClick)
+        .tap(onClick)
         .semantics { contentDescription = name }, contentAlignment = Alignment.CenterEnd) {
         val icon = OutputChipLook.iconOf(b.h).dp
         BasicText(name, Modifier.padding(end = icon + OutputChipLook.GAP.dp).scaled(item, TextAlign.End),
@@ -995,7 +994,7 @@ private fun Button(item: PlateauRows.Item, g: Glyph, color: Color, glyph: Float,
         Glyph.PLUS, Glyph.HEART -> Haptics.Kind.LIKE; else -> null }
     val view = androidx.compose.ui.platform.LocalView.current
     Box(Modifier.place(item.box).then(if (mark.isEmpty()) Modifier else Modifier.ciMark(mark).menuAnchor(mark)).graphicsLayer { alpha = item.alpha }
-        .clickable(remember { MutableInteractionSource() }, null, onClick = { haptic?.let { Haptics.play(view, it) }; onClick() })
+        .tap(Mark.PLAYER_ICON, desc) { haptic?.let { Haptics.play(view, it) }; onClick() }
         .semantics { contentDescription = desc }, contentAlignment = Alignment.Center) {
         if (under != null) Box(Modifier.fillMaxSize().background(under, androidx.compose.foundation.shape.CircleShape))
         // (the glyph at its own size, old IconView.sizeDp, not its box's share)

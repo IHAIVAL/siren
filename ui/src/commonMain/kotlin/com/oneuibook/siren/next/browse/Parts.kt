@@ -243,7 +243,8 @@ fun <T> Rail(items: List<T>, cardDp: Dp, gapDp: Int = 8, key: ((T) -> Any)? = nu
     val gap = (gapDp + 4).dp
     val endPad = max(4, PAGE_MARGIN - gapDp - 4).dp
     if (scaled && rememberAnimationsOn()) { FoldingRail(items, cardDp, gap, endPad, key, card); return }
-    LazyRow(
+    val state = rememberLazyListState()
+    LazyRow(Modifier.mouseRail(state), state,
         contentPadding = PaddingValues(start = PAGE_MARGIN.dp, end = endPad),
         horizontalArrangement = Arrangement.spacedBy(gap),
     ) {
@@ -283,6 +284,7 @@ private fun <T> FoldingRail(items: List<T>, cardDp: Dp, gap: Dp, endPad: Dp, key
             .semantics { horizontalScrollAxisRange = androidx.compose.ui.semantics.ScrollAxisRange({ scroll.floatValue }, { range.max }) }
             .clipToBounds()
             .overscroll(overscroll)
+            .mouseRail(scrollState)
             // (as horizontalScroll does left to right: a finger moving left scrolls on)
             .scrollable(scrollState, Orientation.Horizontal, overscrollEffect = overscroll, reverseDirection = true)
     ) { c ->
@@ -507,7 +509,7 @@ fun TrackRow(
         AheadMark(ahead, look.text2)
         NetMark(it.id)
         if (liked) Icon(BIcon.CHECK, look.accent, Modifier.size(24.dp).semantics { contentDescription = "liked" }, size = 16f)
-        if (more != null) Icon(BIcon.MORE, look.text2, Modifier.size(40.dp).pressable(Press.ICON, more), size = 18f)
+        if (more != null) Icon(BIcon.MORE, look.text2, Modifier.size(40.dp).pressable(Press.ICON, more, tip = stringResource(R.string.a11y_more)), size = 18f)
     }
 }
 
@@ -588,10 +590,11 @@ fun TrackColumns(items: List<BrowseItem>, liked: (BrowseItem) -> Boolean, play: 
             val first = state.layoutInfo.visibleItemsInfo.firstOrNull() ?: return@computedStateOf 0f
             first.index + (-first.offset).toFloat() / max(1, first.size)
         } }
+        val snap = rememberSnapFlingBehavior(state, SnapPosition.Start)
         Column {
             if (pages > 1) PageDots(pages, pos, look)
             LazyRow(state = state, contentPadding = PaddingValues(horizontal = PAGE_MARGIN.dp), horizontalArrangement = Arrangement.spacedBy(PAGE_MARGIN.dp),
-                flingBehavior = rememberSnapFlingBehavior(state, SnapPosition.Start), modifier = Modifier.testTag(TAG_TRACK_PAGES)) {
+                flingBehavior = snap, modifier = Modifier.testTag(TAG_TRACK_PAGES).mouseRail(state, snap)) {
                 itemsIndexed(sheets) { si, sheet ->
                     Row(Modifier.width(avail.dp), horizontalArrangement = Arrangement.spacedBy(gap.dp)) {
                         sheet.forEachIndexed { k, col ->

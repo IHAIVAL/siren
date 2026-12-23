@@ -252,7 +252,7 @@ object AlbumHead {
                 }
                 AheadMark(ahead, soft(look))
                 if (liked) Icon(BIcon.CHECK, look.accent, Modifier.size(24.dp), size = 16f)
-                if (more != null) Icon(BIcon.MORE_V, soft(look), Modifier.size(40.dp).pressable(Press.ICON, more), size = 18f)
+                if (more != null) Icon(BIcon.MORE_V, soft(look), Modifier.size(40.dp).pressable(Press.ICON, more, tip = stringResource(R.string.a11y_more)), size = 18f)
                 else Spacer(Modifier.width(14.dp))
             }
             Line(Modifier.padding(start = if (wide) 62.dp else 50.dp, end = if (wide) 28.dp else 16.dp))

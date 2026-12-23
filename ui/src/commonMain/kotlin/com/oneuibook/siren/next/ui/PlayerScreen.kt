@@ -60,6 +60,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.currentStateAsState
 import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.browse.DeskSide
+import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.ci.ciMark
 import com.oneuibook.siren.next.look.glassSource
 import com.oneuibook.siren.next.ci.Ci
@@ -1355,7 +1357,7 @@ fun PlayerScreen(
                             androidx.compose.foundation.text.BasicText(androidx.compose.ui.res.stringResource(R.string.lyrics_hook),
                                 Modifier.padding(top = 18.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
                                     .background(Color.White.copy(alpha = 0.14f)).testTag(TAG_LINK_LYRICS)
-                                    .tap { app.linking = t }.padding(horizontal = 18.dp, vertical = 10.dp),
+                                    .tap(Mark.PLAYER_PILL) { app.linking = t }.padding(horizontal = 18.dp, vertical = 10.dp),
                                 style = androidx.compose.ui.text.TextStyle(fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = Color.White))
                         }
                     }
@@ -1815,7 +1817,7 @@ internal fun Queue(
             val p = fromUri?.split(":")
             val type = p?.getOrNull(1)?.takeIf { p.size == 3 && (it == "playlist" || it == "album") }
             if (type != null) Row(
-                Modifier.background(Color(0x2EFFFFFF), RoundedCornerShape(50)).ciMark("queue_go").tap {
+                Modifier.background(Color(0x2EFFFFFF), RoundedCornerShape(50)).ciMark("queue_go").tap(Mark.PLAYER_PILL) {
                     leave()
                     // (b83 item 7: the playing song's album takes its cover along; the page drew the grey note until it had one)
                     val art = app.store.value.track?.takeIf { type == "album" && it.albumId == p[2] }?.artUrl
@@ -1832,6 +1834,7 @@ internal fun Queue(
             style = TextStyle(color = Color(0x99FFFFFF), fontSize = 14.sp))
         QueueRows(rows, s.track, remember(s) { QueueEdit(minOf(s.left, rows.size), app::queueRemove, app::queueMove) }, s.there, scroll, made) { app.playFromQueue(it) }
     }
+    DeskSide(scroll)
 }
 
 /** Old inBackZone: a swipe from this close to the window's left or right edge is the system's back. */
@@ -1843,7 +1846,7 @@ private const val AUTOPLAY = "autoplay"
 /** Old queue toggle: a 36dp capsule, white 16 % (on: white 90 % with dark ink), a 20dp glyph. */
 @Composable
 private fun Toggle(g: Glyph, on: Boolean, m: Modifier, onClick: () -> Unit) {
-    Box(m.height(36.dp).background(if (on) Color(0xE6FFFFFF) else Color(0x29FFFFFF), RoundedCornerShape(50)).tap(onClick),
+    Box(m.height(36.dp).background(if (on) Color(0xE6FFFFFF) else Color(0x29FFFFFF), RoundedCornerShape(50)).tap(Mark.PLAYER_PILL, onClick = onClick),
         contentAlignment = Alignment.Center) { GlyphIcon(g, if (on) Color(0xFF1C1C1E) else Color.White, Modifier.size(20.dp)) }
 }
 

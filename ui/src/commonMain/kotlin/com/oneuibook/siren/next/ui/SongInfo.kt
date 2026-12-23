@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.browse.BrowseItem
+import com.oneuibook.siren.next.browse.DeskSide
 import com.oneuibook.siren.next.browse.Items
 import com.oneuibook.siren.next.browse.RecapStore
 import com.oneuibook.siren.next.browse.Route
@@ -71,7 +72,8 @@ fun SongInfo(m: Modifier, app: SirenApp, track: Track?, leave: () -> Unit) {
         info = withContext(Dispatchers.IO) { runCatching { load(app, ctx, t) }.getOrNull() }
     }
     val i = info
-    Column(m.verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 16.dp)) {
+    val scroll = rememberScrollState()
+    Column(m.verticalScroll(scroll).padding(top = 4.dp, bottom = 16.dp)) {
         if (i == null || track == null) return@Column
         val nav = app.browse
         fun go(r: Route) { leave(); nav.open(r) }
@@ -184,6 +186,7 @@ fun SongInfo(m: Modifier, app: SirenApp, track: Track?, leave: () -> Unit) {
             Pill(stringResource(R.string.retry), false) { retry++ }
         }
     }
+    DeskSide(scroll, m)
 }
 
 private val DIM = Color(0xB3FFFFFF)

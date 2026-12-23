@@ -11,7 +11,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -29,7 +28,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -45,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,10 +65,13 @@ import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.spotify.ApiError
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
 import com.oneuibook.siren.next.ui.LocalMenus
+import com.oneuibook.siren.next.ui.MenuEntry
 import com.oneuibook.siren.next.ui.PlayerMotion
 import com.oneuibook.siren.next.ui.SirenField
 import com.oneuibook.siren.next.ui.fingerDrag
+import com.oneuibook.siren.next.ui.tap
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.util.concurrent.Executor
@@ -252,7 +254,7 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
 /** Songs for the shared-playlist picker, with the heading it shows (a song's name, or the album's). */
 data class SharePick(val songs: List<BrowseItem>, val subtitle: String, val art: String?)
 
-private class Entry(val title: String, val icon: BIcon, val run: () -> Unit)
+private fun Entry(title: String, icon: BIcon, run: () -> Unit) = MenuEntry(title, icon, run = run)
 
 /** The song menu and the playlist picker over the browse pages, and the notice line (old GlassMenu sheet look). */
 @Composable
@@ -269,7 +271,7 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions) {
         val addShared = stringResource(R.string.upl_add_track)
         val next = stringResource(R.string.play_next)
         // (UNIFIED_MODE_PLAN §4.3: on every source's songs)
-        fun MutableList<Entry>.addQueue() {
+        fun MutableList<MenuEntry>.addQueue() {
             add(Entry(next, BIcon.PLAYLIST_GO) { menu.enqueue(a, it, true) })
             add(Entry(queue, BIcon.LIST) { menu.enqueue(a, it, false) })
         }
@@ -342,10 +344,8 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions) {
         // (UNIFIED_MODE_PLAN §4.2: a song's row plays from its own source; from another only when asked here)
         val others = remember(it) { m.elsewhere?.sources(it).orEmpty() }
         val elsewhere = stringResource(R.string.play_elsewhere)
-        Sheet(key = it.uri, title = it.title, subtitle = it.subtitle, art = it.image, onClose = { menu.close() }) { dismiss ->
-            e.forEach { x -> SheetRow(x.title, x.icon) { dismiss(); x.run() } }
-            if (others.isNotEmpty()) SheetRow(elsewhere, BIcon.REPEAT) { dismiss(); menu.elsewhere = it }
-        }
+        MenuSheet(key = it.uri, title = it.title, subtitle = it.subtitle, art = it.image,
+            rows = if (others.isEmpty()) e else e + Entry(elsewhere, BIcon.REPEAT) { menu.elsewhere = it }) { menu.close() }
     }
     menu.elsewhere?.let { x -> m.elsewhere?.let { ElsewhereSheet(m, a, x, it) } }
     menu.picking?.let { song -> PlaylistPicker(m, song) }
@@ -430,6 +430,30 @@ internal object SheetPull {
 }
 
 /**
+ * A menu: the phone's [Sheet] with its [rows]; at a PC, in a window that is no phone's ([Desk.MENU_FROM]), the popover beside
+ * what was pressed ([MenuHost.pop]), without the heading, which is where the menu came from.
+ */
+@Composable
+internal fun MenuSheet(key: String, title: String, subtitle: String, art: String?, rows: List<MenuEntry>, onClose: () -> Unit) {
+    val menus = LocalMenus.current
+    if (menus == null || LocalDesk.current == null || (LocalWin.current?.w ?: 0f) < Desk.MENU_FROM) {
+        Sheet(key, title, subtitle, art, onClose) { dismiss -> rows.forEach { x -> SheetRow(x.title, x.icon ?: BIcon.NOTE) { dismiss(); x.run() } } }
+        return
+    }
+    val now by rememberUpdatedState(rows)
+    val closed by rememberUpdatedState(onClose)
+    LaunchedEffect(key) {
+        menus.point(rows)
+        val mine = menus.key
+        // (a row may come, or say something else, once it is known: the album's ♡)
+        val follows = launch { snapshotFlow { now }.collect { l -> if (menus.key == mine && l.map { it.title } != rows.map { it.title }) menus.update(l) } }
+        snapshotFlow { menus.key == mine && menus.shown != null && !menus.closing }.first { !it }
+        follows.cancel()
+        closed()
+    }
+}
+
+/**
  * A sheet from the bottom of the browse pane: scrim, rounded top, handle, the item's art / title / subtitle, a divider,
  * then the rows; dragging the header down, tapping the scrim or Back closes it (old GlassMenu.bottomSheet). It comes and goes
  * on the queue panel's spring, at the finger's speed where one lets it go, and a flick down closes it however short
@@ -470,7 +494,7 @@ internal fun Sheet(key: String, title: String, subtitle: String, art: String?, o
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val fade = (k.value - drag.value / maxOf(1f, h.toFloat())).coerceIn(0f, 1f)
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = fade }.background(Color.Black.copy(alpha = SCRIM))
-            .clickable(remember { MutableInteractionSource() }, null, onClick = dismiss))
+            .tap(Mark.NONE, onClick = dismiss))
         val shape = RoundedCornerShape(topStart = RADIUS_DP.dp, topEnd = RADIUS_DP.dp)
         Box(Modifier.align(Alignment.BottomCenter).widthIn(max = MAX_W_DP.dp).fillMaxWidth()
             .heightIn(max = maxHeight - TOP_GAP_DP.dp)

@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.ui.MenuEntry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -180,7 +181,7 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
                         // (old DetailPage menu's "공용 플레이리스트에 모두 추가", PORT_PLAN 3.2: the page's songs into a shared playlist)
                         if (bringable || (sharable && !DetailLoad.isShow(item))) {
                             Spacer(Modifier.width(4.dp))
-                            Icon(BIcon.MORE, look.text2, Modifier.size(48.dp).pressable(Press.ICON, { pageMenu = true }), size = 18f)
+                            Icon(BIcon.MORE, look.text2, Modifier.size(48.dp).pressable(Press.ICON, { pageMenu = true }, tip = stringResource(R.string.a11y_more)), size = 18f)
                         }
                     }
                 }
@@ -204,30 +205,30 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
         }
     }
     if (notesOpen && albumNotes != null) AlbumNotesView.Whole(m, item.uri, item.title, item.image, albumNotes) { notesOpen = false }
-    if (pageMenu) OverBars(m, "detail_menu") { Sheet(key = "detail_menu:" + item.uri, title = item.title, subtitle = item.subtitle, art = item.image, onClose = { pageMenu = false }) { dismiss ->
+    if (pageMenu) OverBars(m, "detail_menu") {
         val was = albumLiked
-        if (spotifyAlbum && was != null) SheetRow(stringResource(if (was) R.string.album_unlike else R.string.album_like), if (was) BIcon.HEART_FILL else BIcon.HEART) {
-            dismiss()
-            albumLiked = !was
-            likeScope.launch {
-                val ok = withContext(Dispatchers.IO) {
-                    runCatching { m.spotify.change(if (was) "DELETE" else "PUT", "/me/library?uris=" + com.oneuibook.siren.next.spotify.SpotifyBrowse.enc(item.uri)) }.isSuccess
+        MenuSheet(key = "detail_menu:" + item.uri, title = item.title, subtitle = item.subtitle, art = item.image, rows = buildList {
+            if (spotifyAlbum && was != null) add(MenuEntry(stringResource(if (was) R.string.album_unlike else R.string.album_like), if (was) BIcon.HEART_FILL else BIcon.HEART) {
+                albumLiked = !was
+                likeScope.launch {
+                    val ok = withContext(Dispatchers.IO) {
+                        runCatching { m.spotify.change(if (was) "DELETE" else "PUT", "/me/library?uris=" + com.oneuibook.siren.next.spotify.SpotifyBrowse.enc(item.uri)) }.isSuccess
+                    }
+                    if (!ok) { albumLiked = was; m.menu.say(R.string.action_failed) }
                 }
-                if (!ok) { albumLiked = was; m.menu.say(R.string.action_failed) }
-            }
-        }
-        if (sharable) SheetRow(stringResource(R.string.upl_add_all), BIcon.LIST) {
-            dismiss()
-            val album = DetailLoad.isAlbum(item)
-            // (an album's songs come without the album's picture and name)
-            val songs = tracks.filter { it.isTrack }.map { t ->
-                t.copy(image = t.image ?: item.image, albumName = t.albumName.ifEmpty { if (album) item.title else "" },
-                    albumUri = t.albumUri.ifEmpty { if (album) item.uri else "" })
-            }
-            m.menu.sharing = SharePick(songs, item.title, item.image)
-        }
-        if (bringable) SheetRow(stringResource(R.string.upl_bring), BIcon.UNIFIED) { dismiss(); m.bring(item) }
-    } }
+            })
+            if (sharable) add(MenuEntry(stringResource(R.string.upl_add_all), BIcon.LIST) {
+                val album = DetailLoad.isAlbum(item)
+                // (an album's songs come without the album's picture and name)
+                val songs = tracks.filter { it.isTrack }.map { t ->
+                    t.copy(image = t.image ?: item.image, albumName = t.albumName.ifEmpty { if (album) item.title else "" },
+                        albumUri = t.albumUri.ifEmpty { if (album) item.uri else "" })
+                }
+                m.menu.sharing = SharePick(songs, item.title, item.image)
+            })
+            if (bringable) add(MenuEntry(stringResource(R.string.upl_bring), BIcon.UNIFIED) { m.bring(item) })
+        }) { pageMenu = false }
+    }
 }
 
 /**

@@ -5,9 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -64,6 +62,7 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.art.CoverPalette
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.ui.tap
 import kotlin.math.roundToInt
 
 const val TAG_SCOPES = "search_scopes"
@@ -265,7 +264,7 @@ internal object SearchParts {
                 BasicText(t, Modifier.weight(1f).padding(start = 14.dp, top = 9.dp, bottom = 9.dp), style = TextStyle(fontSize = 16.sp, color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (forget != null) {
                     val say = stringResource(R.string.search_forget, t)
-                    Icon(BIcon.CLOSE, look.text3, Modifier.size(40.dp, 36.dp).pressable(Press.ICON, forget).semantics { contentDescription = say }, size = 13f)
+                    Icon(BIcon.CLOSE, look.text3, Modifier.size(40.dp, 36.dp).pressable(Press.ICON, forget, tip = say).semantics { contentDescription = say }, size = 13f)
                 }
             }
             RowSeparator(56.dp, 14.dp)
@@ -388,7 +387,7 @@ internal fun SourceMenu(s: SearchState, on: SearchScope) {
     val look = LocalLook.current
     var at by remember { mutableStateOf(Offset.Zero) }
     Box(Modifier.fillMaxSize().onGloballyPositioned { at = it.positionInWindow() }) {
-        if (s.choosing) Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null) { s.choosing = false })
+        if (s.choosing) Box(Modifier.fillMaxSize().tap(Mark.NONE) { s.choosing = false })
         val chip: Rect = s.chipAt
         val shape = RoundedCornerShape(22.dp)
         Column(Modifier.offset { IntOffset((chip.left - at.x).roundToInt(), (chip.bottom - at.y + 6.dp.toPx()).roundToInt()) }.testTag(TAG_SCOPE_MENU)

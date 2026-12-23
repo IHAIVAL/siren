@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,6 +38,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import com.oneuibook.siren.next.browse.DeskBar
+import com.oneuibook.siren.next.browse.LocalDesk
+import com.oneuibook.siren.next.browse.Mark
+import com.oneuibook.siren.next.browse.rightPress
 import com.oneuibook.siren.next.look.glass
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
@@ -95,7 +100,8 @@ class MenuEntry(
  */
 class MenuHost {
     sealed interface Shown
-    class Pop(val anchor: Rect, val heading: String?, val entries: List<MenuEntry>, val minWDp: Float = 0f) : Shown
+    /** [pointed]: [anchor] is a PC's pointer, which the card stands right of wherever there is room. */
+    class Pop(val anchor: Rect, val heading: String?, val entries: List<MenuEntry>, val minWDp: Float = 0f, val pointed: Boolean = false) : Shown
     class BottomSheet(val title: String, val subtitle: String, val art: String?, val entries: List<MenuEntry>) : Shown
 
     var shown by mutableStateOf<Shown?>(null)
@@ -127,6 +133,9 @@ class MenuHost {
         return if (p.isSpecified) Rect(p, p) else Rect.Zero
     }
 
+    /** A popover at the pointer: where the last press went down, whatever button is there (a PC's menus). */
+    internal fun point(entries: List<MenuEntry>) = show(Pop(if (lastDown.isSpecified) Rect(lastDown, lastDown) else Rect.Zero, null, entries, pointed = true))
+
     /** A popover from [anchor] (old GlassMenu.show / sheet: [heading] makes it the player's titled popover). */
     fun pop(entries: List<MenuEntry>, heading: String? = null, anchor: Rect = anchor(), minWDp: Float = 0f) = show(Pop(anchor, heading, entries, minWDp))
 
@@ -137,7 +146,7 @@ class MenuHost {
     fun update(entries: List<MenuEntry>) {
         val s = shown as? Pop ?: return
         if (closing) return
-        shown = Pop(s.anchor, s.heading, entries, s.minWDp)
+        shown = Pop(s.anchor, s.heading, entries, s.minWDp, s.pointed)
     }
 
     private fun show(s: Shown) {
@@ -251,7 +260,7 @@ private fun Popover(host: MenuHost, s: MenuHost.Pop, key: Int, dark: Boolean) {
             val d = awaitFirstDown(requireUnconsumed = false)
             if (!target.contains(d.position)) { d.consume(); host.dismiss() }
         }
-    })
+    }.rightPress { if (!target.contains(it)) host.dismiss() })
     Layout(content = {
         val shape = RoundedCornerShape(RADIUS_DP.dp)
         Box(Modifier.ciMark("menu").graphicsLayer {
@@ -270,6 +279,7 @@ private fun Popover(host: MenuHost, s: MenuHost.Pop, key: Int, dark: Boolean) {
             // card grows, so the blur knows where the card is over the app)
             if (glass != null) Box(Modifier.matchParentSize().offset { v.value; stay.value; androidx.compose.ui.unit.IntOffset.Zero }
                 .glass(glass.back, shape, popTint(dark), dark, blurDp = 6f, wash = glass.wash, shadow = 0.22f, rawTint = true))
+            val scroll = rememberScrollState()
             Column(Modifier.graphicsLayer {
                 val k = v.value.coerceIn(0f, 1f)
                 alpha = ((k - 0.15f) / 0.65f).coerceIn(0f, 1f)
@@ -279,12 +289,14 @@ private fun Popover(host: MenuHost, s: MenuHost.Pop, key: Int, dark: Boolean) {
                         BasicText(it, style = TextStyle(color = popText2(dark), fontSize = 13.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                val scroll = rememberScrollState()
                 Column((if (host.closing) Modifier.scrolledAsIs(scroll) else Modifier.verticalScroll(scroll)).padding(top = if (s.heading != null) 0.dp else 6.dp, bottom = 6.dp)) {
                     // (b52 QA: a step on one row (size −) changes what its pair (size +) says too: every row reads its title again)
                     var tick by remember(key) { mutableStateOf(0) }
                     s.entries.forEach { e -> PopRow(e, anyCheck, fg, tick, taps = !host.closing) { if (e.stays) { e.run(); tick++ } else { host.dismiss(); e.run() } } }
                 }
+            }
+            if (LocalDesk.current != null) Box(Modifier.matchParentSize().padding(top = if (s.heading != null) 36.dp else 14.dp, bottom = 14.dp), contentAlignment = Alignment.CenterEnd) {
+                DeskBar(scroll, Modifier.fillMaxHeight(), fg)
             }
         }
     }) { ms, c ->
@@ -311,7 +323,7 @@ private fun Popover(host: MenuHost, s: MenuHost.Pop, key: Int, dark: Boolean) {
         var top = if (openDown) aTop else aBottom - ch
         top = top.coerceIn(minY, max(minY, maxY - ch))
         val regionMid = W / 2f
-        var left = if (a.center.x > regionMid) a.right - cw else a.left
+        var left = if (if (s.pointed) a.left + cw > maxX else a.center.x > regionMid) a.right - cw else a.left
         if (titled && abs(a.center.x - W / 2f) < W / 6f) left = a.center.x - cw / 2f
         left = left.coerceIn(minX, max(minX, maxX - cw))
         val tr = Rect(left, top, left + cw, top + ch)
@@ -340,7 +352,7 @@ private fun Modifier.scrolledAsIs(scroll: ScrollState): Modifier = clipToBounds(
 @Composable
 private fun PopRow(e: MenuEntry, anyCheck: Boolean, fg: Color, tick: Int, taps: Boolean, onTap: () -> Unit) {
     val title = remember(e, tick) { if (tick == 0) e.title else e.retitle?.invoke() ?: e.title }
-    Row(Modifier.fillMaxWidth().height(46.dp).graphicsLayer { alpha = if (e.dim) 0.4f else 1f }.then(if (taps) Modifier.tap { onTap() } else Modifier)
+    Row(Modifier.fillMaxWidth().height(46.dp).graphicsLayer { alpha = if (e.dim) 0.4f else 1f }.then(if (taps) Modifier.tap(Mark.ROW) { onTap() } else Modifier)
         .padding(start = (if (anyCheck) 12 else 18).dp, end = 18.dp), verticalAlignment = Alignment.CenterVertically) {
         if (anyCheck) Box(Modifier.padding(end = 8.dp).size(22.dp), contentAlignment = Alignment.Center) {
             if (e.checked) GlyphIcon(Glyph.CHECK, ACCENT, Modifier.size(17.dp))
