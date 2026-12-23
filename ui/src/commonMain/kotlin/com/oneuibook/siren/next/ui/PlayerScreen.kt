@@ -237,8 +237,15 @@ fun PlayerScreen(
     SharePart()
     val settledShare = if (dragging || shareGlide.job?.isActive == true) shareTarget else share
     val paneTwo = if (kind == WindowKind.TABLET_SPLIT) SplitShare.paneTwoColumns(kind, (win.w - SplitShare.BAND) * settledShare) else null
-    val lay = Layout.compute(win, motion.progress, share, spot = row ?: Dock.spot(win, barFolded()), paneTwo = paneTwo, paneTwoK = twoK, stripShow = com.oneuibook.siren.next.settings.Looks.strip,
+    fun layoutAt(share: Float) = Layout.compute(win, motion.progress, share, spot = row ?: Dock.spot(win, barFolded()), paneTwo = paneTwo, paneTwoK = twoK, stripShow = com.oneuibook.siren.next.settings.Looks.strip,
                 face = com.oneuibook.siren.next.settings.Looks.plateauFace, volume = com.oneuibook.siren.next.settings.Looks.volumeBar, alone = alone)
+    val lay = layoutAt(share).let { l ->
+        // (user 12-23, recording "가사 복귀 야니메이션 어색", found on the tablet on its side, whose pane widens for the lyrics (b68
+        // item 27): the page as wide as it is once the share has glided, coming in with its column's edge. As wide as the
+        // column was on the way, its lines were laid out anew every frame and none showed until the pane stood)
+        if (settledShare == share || dragging || l.lyricsView != null || l.lyrics.h <= 1f || motion.progress.expand > 0f) l
+        else l.copy(lyricsView = LBox(l.lyrics.l, l.lyrics.t, l.lyrics.l + layoutAt(settledShare).lyrics.w, l.lyrics.b))
+    }
     // (자가 진단: the player as it is drawn now, read when a run asks)
     val layShown by androidx.compose.runtime.rememberUpdatedState(lay)
     val winShown by androidx.compose.runtime.rememberUpdatedState(win)
