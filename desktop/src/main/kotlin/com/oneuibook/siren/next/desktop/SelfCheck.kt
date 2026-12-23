@@ -55,9 +55,9 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         if (song != null) {
             onWindow { app.play.playLocal(listOf(song), 0) }
             // (a CI machine may have no sound output; that is not the app's fault)
-            waitFor(20) { app.files.positionMs() > 500 || app.files.now.error != null }
-            if (app.files.now.error !in setOf(null, PcPlayer.NO_OUTPUT)) wrong += "the song did not play"
-            if (app.files.now.error == null && app.files.positionMs() <= 500) wrong += "the song stands still"
+            var at = 0L
+            waitFor(20) { at = onWindow { app.voices.positionMs() }; at > 500 || app.voices.silent }
+            if (!app.voices.silent && at <= 500) wrong += "the song stands still: ${app.said}"
             waitFor(10) { app.store.value.fileQuality != null }
             if (app.store.value.track?.title != song.title) wrong += "the player does not show the song"
             if (app.store.value.fileQuality == null) wrong += "the song's quality was not read"
@@ -125,23 +125,24 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         lines += "search: ${found.map { it.size }}"
         if (found.getOrNull().isNullOrEmpty()) wrong += "YouTube Music's search: ${found.exceptionOrNull()}"
         val guard = YtmBotGuard(app)
-        val visitor = YtmStream.visitorData()
-        val token = visitor?.let { guard.getPoToken(YtmStream.PROBE_VIDEOS[0], it, null) }
-        lines += "token: visitor ${visitor != null}, minted ${guard.minted}, ${guard.lastError ?: "ok"}"
-        if (visitor != null && token == null) wrong += "no token of BotGuard's: ${guard.lastError}"
+        // (the page binds its token to the name it is given: any will do to see that it makes one)
+        val token = guard.getPoToken(YtmStream.PROBE_VIDEOS[0], "siren-check", null)
+        lines += "token: minted ${guard.minted}, ${guard.lastError ?: "ok"}"
+        if (token == null) wrong += "no token of BotGuard's: ${guard.lastError}"
         guard.close()
         if (!YtmItx.warm()) wrong += "InnerTubeX was not made"
         found.getOrNull()?.firstOrNull { it.playable }?.let { song ->
             onWindow { app.browse.pickSource(Source.YTM); PcActions(app, {}, {}).playYtm(listOf(song), 0, null, null) }
-            fun asked() = app.files.now.run { queue.getOrNull(index)?.ytm != null }
-            waitFor(40) { asked() && (app.files.positionMs() > 3000 || app.files.now.error != null) }
+            app.forgetSaid()
+            var at = 0L
+            waitFor(40) { at = onWindow { app.voices.positionMs() }; app.store.value.track?.id?.source == Source.YTM && (at > 3000 || app.said != null) }
             // (YouTube may refuse a machine of a computing centre, and there may be no output: told, not held against the app)
-            lines += "song: at ${app.files.positionMs()} ms, ${app.files.now.error ?: "no error"}, ${app.store.value.fileQuality}, then ${app.store.value.upNext.size} more"
+            lines += "song: at $at ms, ${app.said ?: "nothing said"}, ${app.store.value.fileQuality}, then ${app.store.value.upNext.size} more"
             delay(1500)
             picture(window, "youtube")
-            onWindow { if (app.files.now.playing) app.play.toggle() }
+            onWindow { if (app.store.value.playback.playing) app.play.toggle() }
             // Its bytes without an output: the start, and past the first minute, where a stream YouTube does not trust stops
-            for (at in listOf(0L, 90_000L)) lines += "samples from ${at / 1000} s: ${YtmBytes(song.id).use { samples(it, at) }}"
+            for (at in listOf(0L, 90_000L)) lines += "samples from ${at / 1000} s: ${Bytes { YtmStream.open(song.id) }.use { samples(it, at) }}"
         }
         lines += YtmStream.starts.lines().takeLast(6)
         File(out, "youtube.txt").writeText(lines.joinToString("\n") + "\n")
@@ -181,7 +182,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         }
     }
 
-    private suspend fun onWindow(f: () -> Unit) = withContext(Dispatchers.Main) { f() }
+    private suspend fun <T> onWindow(f: () -> T): T = withContext(Dispatchers.Main) { f() }
 
     private fun picture(window: ComposeWindow, name: String): BufferedImage? = runCatching {
         Robot().createScreenCapture(Rectangle(window.contentPane.locationOnScreen, window.contentPane.size)).also { ImageIO.write(it, "png", File(out, "$name.png")) }
@@ -194,7 +195,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         return if (all == 0) 1.0 else same.toDouble() / all
     }
 
-    private suspend fun waitFor(seconds: Int, done: () -> Boolean) {
+    private suspend fun waitFor(seconds: Int, done: suspend () -> Boolean) {
         repeat(seconds * 4) { if (done()) return; delay(250) }
     }
 }

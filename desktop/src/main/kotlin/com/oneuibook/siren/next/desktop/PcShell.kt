@@ -51,11 +51,20 @@ import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.look.GlassBack
 import com.oneuibook.siren.next.look.LocalGlassBack
 import com.oneuibook.siren.next.local.LocalSong
+import com.oneuibook.siren.next.state.Track
+import com.oneuibook.siren.next.local.LocalLibrary
 import com.oneuibook.siren.next.playback.SleepTimer
 import com.oneuibook.siren.next.state.Panel
 import com.oneuibook.siren.next.state.Quality
 import com.oneuibook.siren.next.state.RepeatMode
 import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry
+import com.oneuibook.siren.next.local.ofYtm
+import com.oneuibook.siren.next.spotify.Device
+import com.oneuibook.siren.next.spotify.DeviceNames
+import com.oneuibook.siren.next.state.PlayContext
+import com.oneuibook.siren.next.state.ContextKind
+import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.ui.Dock
 import com.oneuibook.siren.next.ui.Glyph
 import com.oneuibook.siren.next.ui.LocalMenus
@@ -121,6 +130,8 @@ fun PcShell(app: PcApp, screen: Pair<Float, Float>? = null, given: PlayerMotion?
         val on = t.copy(liked = if (spotify) t.id.local in liked else t.liked, appLiked = (if (spotify) t.id.local else t.id.value) in checks)
         if (on != t) app.store.update { if (it.track?.id == t.id) it.copy(track = it.track?.copy(liked = on.liked, appLiked = on.appLiked)) else it }
     }
+    // (what the account plays elsewhere is asked when the player comes up, as on the phone)
+    LaunchedEffect(app) { snapshotFlow { motion.open.targetValue > 0.5f }.collect { if (it && app.auth.loggedIn) app.connect.onPlayerShown() } }
     LaunchedEffect(s.palette) { m.coverAccent = s.palette.corners.firstOrNull() ?: 0 }
     // (their sheets have not come over yet)
     LaunchedEffect(app.linking, app.editing, app.sharing, app.lyricsInfo) {
@@ -219,10 +230,10 @@ private class PcPlateau(private val app: PcApp, private val motion: PlayerMotion
     override fun quality() = menus.sound()
     override fun queue() = motion.show(Panel.QUEUE)
     override fun lyrics() = motion.show(Panel.LYRICS)
-    override fun volume(): Float = app.player.volume
+    override fun volume(): Float = app.volume
     override fun setVolume(v: Float, done: Boolean) {
-        app.player.volume = v
-        if (done) app.prefs.edit().putFloat("pc_volume", app.player.volume).apply()
+        app.volume = v
+        if (done) app.prefs.edit().putFloat("pc_volume", app.volume).apply()
     }
 
     /** The artist's page; the player makes room for it. */
@@ -258,14 +269,39 @@ private class PcMenus(private val app: PcApp, private val host: MenuHost, privat
         val from = Quality.source(s)?.let { str(if (spotify) R.string.nav_source_spotify else if (it == Source.YTM) R.string.nav_source_ytm else R.string.nav_source_local) }
         val figures = Quality.of(s)?.steps()?.first()?.let { if (spotify) it + " · " + str(R.string.snd_song_web) else it }
         val song = listOfNotNull(from, figures).joinToString(" · ")
+        // (another device plays: what comes out of it is its own)
+        if (s.output.remote) {
+            host.pop(listOf(MenuEntry(if (from == null) str(R.string.snd_song_unknown) else str(R.string.snd_song_fmt, from), BIcon.WAVE),
+                MenuEntry(str(R.string.snd_switch_output), glyph = app.glyphOf(s.output.type)) { output() }), heading = str(R.string.quality_remote, s.output.name), anchor = host.anchor("quality"))
+            return
+        }
         host.pop(listOf(MenuEntry(if (song.isEmpty()) str(R.string.snd_song_unknown) else str(R.string.snd_song_fmt, song), BIcon.WAVE),
             MenuEntry(str(R.string.snd_output_fmt, app.out.device ?: str(R.string.pc_default_output)), glyph = Glyph.DEVICE_PC)),
             heading = str(R.string.pc_this), anchor = host.anchor("quality"))
     }
 
-    /** Where the user's own songs sound; Spotify's page always plays where Windows does. */
+    /**
+     * Where the sound goes: for a Spotify song this PC or another of the account's devices (which then plays it itself), for
+     * the user's own files and YouTube Music one of this PC's outputs. Spotify's player here always plays where Windows does.
+     */
     fun output() {
         val anchor = host.anchor("device")
+        val s = app.store.value
+        if (s.track?.id?.source == Source.SPOTIFY && app.auth.loggedIn) {
+            fun rows(all: List<Device>?, limited: Boolean): List<MenuEntry> {
+                val out = app.store.value.output
+                // (another Siren's own player is listed only while it is the one playing, as on the phone)
+                val others = all.orEmpty().filter { it.id != app.spotify.deviceId && (!DeviceNames.isRegistered(it.name) || out.remote && it.id == out.id) }
+                return listOf(MenuEntry(str(R.string.pc_this), glyph = Glyph.DEVICE_PC, checked = !out.remote, checkable = true) { if (app.store.value.output.remote) app.connect.takeHere() }) +
+                    others.map { d ->
+                        MenuEntry(d.name, glyph = app.glyphOf(d.type), checked = out.remote && d.id == out.id, checkable = true, dim = d.restricted) { app.connect.transfer(d) }
+                    } +
+                    (if (others.isEmpty()) listOf(MenuEntry(str(if (limited) R.string.output_limit else R.string.output_no_devices))) else emptyList()) +
+                    MenuEntry(str(R.string.open_spotify_app), BIcon.LINK) { ItemMenu.openInSpotify(app, "spotify:") }
+            }
+            app.connect.devices({ l -> app.main.post { host.pop(rows(l, false), anchor = anchor) } }, { e -> app.main.post { host.pop(rows(null, e.code == 429), anchor = anchor) } })
+            return
+        }
         app.io.execute {
             val places = soundPlaces()
             app.main.post {
@@ -284,6 +320,9 @@ private class PcMenus(private val app: PcApp, private val host: MenuHost, privat
         val on = t.id.local !in app.browse.liked.ids.value
         app.browse.liked.set(t.id.local, on) { ok -> if (!ok) app.say(str(R.string.action_failed)) }
     }
+
+    /** The phone's AppLike.entryOf. */
+    private fun entryOf(t: Track): Entry? = if (t.id.source == Source.LOCAL) app.library.byId()[t.id.value]?.let { Entry.fromItem(LocalLibrary.item(it)) } else Entry.fromTrack(t)
 
     /** ⋮: the song's actions as a sheet with the song on top. */
     fun more() {
@@ -308,7 +347,7 @@ private class PcMenus(private val app: PcApp, private val host: MenuHost, privat
         if (t.id.source == Source.YTM) {
             e += MenuEntry(str(R.string.radio_song), BIcon.INFINITY) {
                 leave()
-                app.player.playRadio(LocalSong.ofYtm(t.id.local, t.title, t.artist, t.album, t.durationMs, t.artUrl.orEmpty(), t.albumId, t.artistId), str(R.string.ytm_radio_name, t.title))
+                app.play.playYtmRadio(LocalSong.ofYtm(t.id.local, t.title, t.artist, t.album, t.durationMs, t.artUrl.orEmpty(), t.albumId, t.artistId), str(R.string.ytm_radio_name, t.title))
             }
             e += MenuEntry(str(R.string.ytm_dislike), BIcon.CLOSE) {
                 if (Ytm.catalog.signedIn) app.io.execute { runCatching { Ytm.catalog.dislike(t.id.local) } }
@@ -316,6 +355,10 @@ private class PcMenus(private val app: PcApp, private val host: MenuHost, privat
                 app.play.next()
             }
         }
+        entryOf(t)?.toItem()?.let { x ->
+            if (app.browse.elsewhere?.sources(x).orEmpty().isNotEmpty()) e += MenuEntry(str(R.string.play_elsewhere), BIcon.REPEAT) { menu.elsewhere = x }
+        }
+        if (app.play.standingIn) e += MenuEntry(str(R.string.not_this), BIcon.CLOSE) { menu.say(R.string.not_this_done); app.play.notThis() }
         e += MenuEntry(str(R.string.up_next), BIcon.LIST) { openQueue() }
         e += MenuEntry(str(R.string.my_motion), BIcon.ALBUM) { app.myMotionAsk = MyMotionAsk(t, t.artist, t.album, t.artUrl) }
         val left = app.sleep.status(app)
@@ -346,15 +389,19 @@ internal class PcActions(private val app: PcApp, private val sleep: () -> Unit, 
         val list = songs.filter { it.playable }
         if (list.isEmpty()) return
         val at = list.indexOfFirst { it.id == songs.getOrNull(index)?.id }.coerceAtLeast(0)
-        app.play.playLocal(list.map(app::ytmSong), at, placeUri, if (placeUri != null) placeTitle else "YouTube Music")
+        app.play.playLocal(list.map { LocalSong.ofYtm(it) }, at, placeUri, if (placeUri != null) placeTitle else "YouTube Music")
     }
-    override fun ytmNext(song: YtmItem): Boolean = app.player.playNext(app.ytmSong(song))
-    override fun ytmRadio(song: YtmItem, name: String) = app.player.playRadio(app.ytmSong(song), name)
+    override fun playSongs(songs: List<Entry>, index: Int, uri: String, title: String, shuffle: Boolean) =
+        app.play.mixed.play(songs, PlayContext(ContextKind.PLAYLIST, title, uri = uri), index, shuffle).let {}
+    override fun enqueue(e: Entry, next: Boolean) = app.play.enqueue(e, next)
+    override fun ytmRadio(song: YtmItem, name: String) = app.play.playYtmRadio(LocalSong.ofYtm(song), name)
     override fun signIn(source: Source) { if (source == Source.YTM) app.ytmSignIn() }
     override fun openPlayer() = open()
     override fun login() { if (!app.signIn()) app.browse.open(Route.Settings("guide")) }
     override fun checkUpdate() { app.say(app.getString(R.string.pc_update_note, VERSION)) }
-    override fun loggedOut() { app.spotify.signOut(); app.player.forgetSpotify() }
+    override fun loggedOut() { app.spotify.signOut()
+        app.store.update { if (it.track?.id?.source == Source.SPOTIFY) PlayerState() else it }
+    }
     override fun lyricsChanged(clearCache: Boolean) = app.lyrics.reset(app.store.value, clearCache)
 }
 

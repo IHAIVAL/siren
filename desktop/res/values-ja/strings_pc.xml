@@ -10,6 +10,7 @@
     <string name="pc_file_failed">このファイルを再生できませんでした。</string>
     <string name="pc_offline">Spotifyに接続できませんでした。インターネット接続を確認してください。</string>
     <string name="pc_spotify_failed">Spotifyがこの曲を再生できませんでした。</string>
+    <string name="pc_no_sound">Spotifyは曲を受け付けましたが、このPCのプレーヤーが再生を始めませんでした (%1$s)</string>
     <string name="pc_no_webview">WindowsのWebView2がないためSpotifyを使えません。</string>
     <string name="pc_sign_in_title">Spotifyログイン</string>
     <string name="pc_sign_in_failed">ログインできませんでした: %1$s</string>

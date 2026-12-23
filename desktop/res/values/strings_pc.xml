@@ -10,6 +10,7 @@
     <string name="pc_file_failed">This file could not be played.</string>
     <string name="pc_offline">Could not reach Spotify. Check the internet connection.</string>
     <string name="pc_spotify_failed">Spotify could not play this song.</string>
+    <string name="pc_no_sound">Spotify took the song but this PC\'s player didn\'t start (%1$s)</string>
     <string name="pc_no_webview">Windows\' WebView2 is missing, so Spotify can\'t be used.</string>
     <string name="pc_sign_in_title">Spotify sign-in</string>
     <string name="pc_sign_in_failed">Sign-in did not work: %1$s</string>

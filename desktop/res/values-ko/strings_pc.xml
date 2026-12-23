@@ -10,6 +10,7 @@
     <string name="pc_file_failed">이 파일을 틀지 못했어요.</string>
     <string name="pc_offline">Spotify에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.</string>
     <string name="pc_spotify_failed">Spotify가 이 곡을 틀지 못했어요.</string>
+    <string name="pc_no_sound">Spotify는 곡을 받았는데 이 PC 재생기가 시작하지 않았어요 (%1$s)</string>
     <string name="pc_no_webview">Windows의 WebView2가 없어 Spotify를 쓸 수 없어요.</string>
     <string name="pc_sign_in_title">Spotify 로그인</string>
     <string name="pc_sign_in_failed">로그인하지 못했어요: %1$s</string>

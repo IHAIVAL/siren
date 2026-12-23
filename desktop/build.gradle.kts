@@ -9,7 +9,7 @@ plugins {
 }
 
 // The PC app's own version (docs/RUST_PC_PLAN.md question 7 is open); the same as VERSION in Main.kt.
-version = "0.4.0"
+version = "0.5.0"
 
 // Compose without Material, as on the phone (CLAUDE.md)
 configurations.configureEach {
@@ -38,22 +38,23 @@ apply(from = "../ui/shared.gradle.kts")
 // (the PC's own texts beside them, res/values, values-ko and values-ja)
 tasks.named("pcStrings") { (property("res") as ConfigurableFileCollection).from(fileTree("res") { include("*/*.xml") }) }
 
-// Rules and small parts of the phone's that are not in ui/ yet and need nothing of a phone, built from where they are
+// The phone's players and what plays with them, built from where they are: what they ask of a phone is its own small interfaces
+// (Voice, Focus, InAppDevice), which this app answers for a PC
 val phoneParts = tasks.register<Sync>("phoneParts") {
     from("../next/src/main/kotlin") {
         val next = "com/oneuibook/siren/next"
-        include("$next/browse/ContextQueue.kt", "$next/playback/SleepTimer.kt", "$next/playback/SongStages.kt",
-            "$next/playback/TrackBpm.kt", "$next/spotify/PlayReasons.kt", "$next/settings/Controls.kt",
-            "$next/ytm/YtmStream.kt", "$next/ytm/YtmRange.kt", "$next/ytm/YtmItx.kt", "$next/ytm/YtmBotGuard.kt",
-            "$next/ytm/YtmRadio.kt", "$next/ytm/YtmLyrics.kt")
+        include("$next/local/LocalPlayback.kt", "$next/local/LocalSound.kt", "$next/local/ReplayGain.kt", "$next/local/YtmSongs.kt",
+            "$next/playback/PlayRouter.kt", "$next/playback/SameSong.kt", "$next/playlist/MixedQueue.kt",
+            "$next/spotify/SpotifyPlayback.kt", "$next/spotify/AppSession.kt", "$next/spotify/InAppTrace.kt", "$next/ci/WebPages.kt", "$next/settings/DragOrder.kt",
+            "$next/ytm/YtmStream.kt", "$next/ytm/YtmItx.kt", "$next/ytm/YtmBotGuard.kt")
     }
     into(layout.buildDirectory.dir("phone-parts"))
 }
 kotlin.sourceSets.main {
     kotlin.srcDir(phoneParts)
-    // (ui/'s own build has no sound of YouTube Music and says so in a file of this name; here is the phone's)
-    val silent = file("../ui/src/desktopMain/kotlin/com/oneuibook/siren/next/ytm/YtmStream.kt")
-    kotlin.exclude { it.file == silent }
+    // (ui/'s own build plays nothing and says so in files of these names; here are the phone's)
+    val silent = listOf("local/LocalPlayback.kt", "playback/PlayRouter.kt", "ytm/YtmStream.kt").map { file("../ui/src/desktopMain/kotlin/com/oneuibook/siren/next/$it") }
+    kotlin.exclude { it.file in silent }
 }
 
 // ---------------------------------------------------------------- the Rust side: ../core (as it is) and native/

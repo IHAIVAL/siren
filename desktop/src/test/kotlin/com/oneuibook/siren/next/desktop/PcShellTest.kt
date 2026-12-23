@@ -113,6 +113,8 @@ class PcShellTest {
                 "album":{"type":"album","id":"b$i","uri":"spotify:album:b$i","name":"$n","images":${pic("b$i")},"artists":[{"name":"$a"}]}}"""
         }
         mapOf("/me" to """{"id":"me","display_name":"맨하탄","product":"premium","images":${pic("me")}}""",
+            "/me/player/devices" to """{"devices":[{"id":"phone1","name":"거실 폰","type":"Smartphone","is_active":true,"is_restricted":false},{"id":"tv","name":"TV","type":"TV","is_active":false,"is_restricted":false},
+                {"id":"other","name":"Siren (Tab)","type":"Tablet","is_active":false,"is_restricted":false}]}""",
             "/me/playlists?limit=50" to """{"items":[${lists.joinToString()}],"next":null}""",
             "/me/player/recently-played?limit=50" to """{"items":[${tracks.joinToString { """{"track":$it}""" }}]}""",
             "/me/tracks?limit=50" to """{"items":[${tracks.joinToString { """{"track":$it}""" }}],"total":6}""",
@@ -165,7 +167,7 @@ class PcShellTest {
         assertTrue(app.browse.stack().isNotEmpty())
         EventQueue.invokeAndWait { BackStack.back() }
         assertTrue(app.browse.stack().isEmpty())
-        for (p in listOf("account", "guide", "appearance", "lyrics", "about")) {
+        for (p in listOf("account", "guide", "appearance", "playback", "lyrics", "about")) {
             EventQueue.invokeAndWait { app.browse.open(Route.Settings(p)) }
             assertTrue(p, colours(shot("settings_$p", 0.8f)) > 20)
             EventQueue.invokeAndWait { BackStack.back() }
@@ -348,9 +350,24 @@ class PcShellTest {
         // (how loud: tapped in the middle of its line, and kept)
         val v = rowPart(PlateauRows.Part.VOLUME)
         tap(v.first, v.second)
-        assertEquals(0.5f, app.player.volume, 0.02f)
-        assertEquals(app.player.volume, app.prefs.getFloat("pc_volume", 1f))
+        assertEquals(0.5f, app.volume, 0.02f)
+        assertEquals(app.volume, app.prefs.getFloat("pc_volume", 1f))
         shot("5_volume", 0.5f)
+    }
+
+    @Test fun `what another device plays is shown with its name, and the list of devices has this PC first`() {
+        signIn()
+        val item = org.json.JSONObject(answers.getValue("/me/top/tracks?limit=50&time_range=short_term")).getJSONArray("items").getJSONObject(1)
+        val player = org.json.JSONObject("""{"device":{"id":"phone1","name":"거실 폰","type":"Smartphone","is_active":true,"is_restricted":false,"volume_percent":50},
+            "is_playing":true,"progress_ms":61000,"currently_playing_type":"track","shuffle_state":false,"repeat_state":"off"}""").put("item", item)
+        for (layout in 1..3) {
+            EventQueue.invokeAndWait { app.layout.choose(layout); app.connect.applyApi(player, android.os.SystemClock.elapsedRealtime()) }
+            shot("7_remote_$layout", 2f)
+        }
+        assertEquals("거실 폰" to true, app.store.value.output.run { name to remote })
+        press(PlateauRows.Part.DEVICE)
+        shot("7_devices", 1f)
+        assertTrue("$asked", asked.any { it == "GET /me/player/devices" })
     }
 
     @Test fun `the song, the page and the open lyrics stay as the layout is chosen`() {

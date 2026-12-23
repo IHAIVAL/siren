@@ -104,7 +104,7 @@ internal fun LibraryColumn(app: PcApp, layout: PcLayout, width: Float, now: () -
             }
             if (open) Row(Modifier.padding(start = 10.dp, end = 6.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (k in kinds) Box(Modifier.height(44.dp).pressable(Press.ICON, { picked = k }), contentAlignment = Alignment.Center) {
-                    BasicText(stringResource(NavTabs.label(k, m.source)), Modifier.background(if (k == kind) look.accent else chosen(false), CircleShape).lit(CircleShape).padding(horizontal = 12.dp, vertical = 8.dp),
+                    BasicText(stringResource(NavTabs.label(k, m.mode)), Modifier.background(if (k == kind) look.accent else chosen(false), CircleShape).lit(CircleShape).padding(horizontal = 12.dp, vertical = 8.dp),
                         style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = if (k == kind) Color.White else look.text), maxLines = 1)
                 }
             }

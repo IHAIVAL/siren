@@ -2,6 +2,7 @@ package com.oneuibook.siren.next.desktop
 
 import android.widget.Toast
 import androidx.activity.compose.BackStack
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -23,11 +24,13 @@ import kotlinx.coroutines.delay
 import java.awt.Dimension
 import java.awt.EventQueue
 import java.awt.GraphicsEnvironment
+import java.awt.event.WindowAdapter
+import java.awt.event.WindowEvent
 import java.io.File
 import javax.imageio.ImageIO
 
 /** The PC app's own version (docs/RUST_PC_PLAN.md question 7 is open). */
-const val VERSION = "0.4.0"
+const val VERSION = "0.5.0"
 
 /** `--check <folder>`: what CI runs, see [SelfCheck]; otherwise the app. */
 fun main(args: Array<String>) {
@@ -90,6 +93,12 @@ fun main(args: Array<String>) {
                 }
             }
             if (check != null) LaunchedEffect(Unit) { SelfCheck(app, check).run(window) }
+            LaunchedEffect(state.isMinimized) { app.visible = !state.isMinimized }
+            DisposableEffect(Unit) {
+                val seen = object : WindowAdapter() { override fun windowGainedFocus(e: WindowEvent) = app.inFront() }
+                window.addWindowFocusListener(seen)
+                onDispose { window.removeWindowFocusListener(seen) }
+            }
             LaunchedEffect(Unit) { app.keys.start(window.windowHandle) }
             LaunchedEffect(Unit) { app.touch = Touch.on(window) { app.trail.forward() } }
             PcShell(app, screen = screen.width.toFloat() to screen.height.toFloat())

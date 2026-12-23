@@ -51,11 +51,19 @@ import com.oneuibook.siren.next.browse.PageFrame
 import com.oneuibook.siren.next.browse.Press
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.browse.Route
+import com.oneuibook.siren.next.browse.sourceName
 import com.oneuibook.siren.next.core.ffi.coreVersion
+import com.oneuibook.siren.next.local.LocalSound
+import com.oneuibook.siren.next.local.ReplayGain
+import com.oneuibook.siren.next.playback.PlayOrder
 import com.oneuibook.siren.next.settings.AppPrefs
+import com.oneuibook.siren.next.settings.DragOrder
+import com.oneuibook.siren.next.settings.OneUiSlider
 import com.oneuibook.siren.next.settings.OneUiSwitch
 import com.oneuibook.siren.next.spotify.SpotifyAuth
+import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ytm.YtmAuth
+import com.oneuibook.siren.next.ytm.YtmFallback
 import java.awt.Toolkit
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.StringSelection
@@ -69,6 +77,7 @@ fun PcSettingsPage(app: PcApp, page: String, padding: PaddingValues, root: Boole
         "account" -> R.string.set_spotify_account
         "guide" -> R.string.guide_title
         "ytm_account" -> R.string.set_ytm_account
+        "playback" -> R.string.set_playback
         "appearance" -> R.string.set_appearance
         "lyrics" -> R.string.set_lyrics
         "about" -> R.string.set_about
@@ -82,6 +91,7 @@ fun PcSettingsPage(app: PcApp, page: String, padding: PaddingValues, root: Boole
                     "account" -> Account(app)
                     "guide" -> Guide(app)
                     "ytm_account" -> YtmAccount(app)
+                    "playback" -> Playback(app)
                     "appearance" -> Appearance(app)
                     "lyrics" -> Lyrics(app)
                     "about" -> About(app)
@@ -112,6 +122,8 @@ private fun Main(app: PcApp) {
     }
     Group(null) {
         GroupRow(stringResource(R.string.set_appearance), BIcon.APPEARANCE, onClick = { go("appearance") })
+        GroupSeparator()
+        GroupRow(stringResource(R.string.set_playback), BIcon.PLAY, onClick = { go("playback") })
         GroupSeparator()
         GroupRow(stringResource(R.string.set_lyrics), BIcon.LYRICS, onClick = { go("lyrics") })
     }
@@ -285,6 +297,52 @@ private fun Field(value: String, onChange: (String) -> Unit, done: String, onDon
         BasicText(done, Modifier.padding(start = 8.dp).pressable(Press.BUTTON, onDone).padding(12.dp),
             style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = look.accent))
     }
+}
+
+// ---- how songs follow and sound
+
+/** The phone's rows for it (SettingsPages.Playback, ListeningSoundRows), heard at once. */
+@Composable
+private fun Playback(app: PcApp) {
+    val m = app.browse
+    fun changed() { app.local.soundChanged(); app.local.queueChanged() }
+    @Composable fun Switch(name: Int, icon: BIcon, key: String, default: Boolean, value: String? = null, then: () -> Unit = {}) {
+        var on by remember { mutableStateOf(m.prefs.getBoolean(key, default)) }
+        GroupRow(stringResource(name), icon, value) { OneUiSwitch(on) { on = it; m.prefs.edit().putBoolean(key, it).apply(); changed(); then() } }
+    }
+    Group(stringResource(R.string.play_order)) {
+        DragOrder(PlayOrder.of(m.prefs).map { it.prefix }, name = { stringResource(sourceName(Source.ofPrefix(it)!!)) }, moved = { l -> PlayOrder.set(m.prefs, l.mapNotNull(Source::ofPrefix)) })
+    }
+    Caption(stringResource(R.string.play_order_note))
+    Group(null) {
+        Switch(R.string.fallback_mode, BIcon.REPEAT, YtmFallback.PREF, true, stringResource(if (YtmAuth.signedIn) R.string.fallback_mode_note else R.string.fallback_needs_ytm))
+    }
+    Group(stringResource(R.string.grp_listening)) {
+        var seconds by remember { mutableIntStateOf(LocalSound.crossfadeMs(m.prefs) / 1000) }
+        GroupRow(stringResource(R.string.crossfade), BIcon.WAVE, if (seconds <= 0) stringResource(R.string.eq_state_off) else stringResource(R.string.crossfade_s, seconds))
+        OneUiSlider(seconds / LocalSound.XFADE_MAX_S.toFloat(), LocalSound.XFADE_MAX_S, Modifier.padding(horizontal = 4.dp)) { v ->
+            seconds = Math.round(v * LocalSound.XFADE_MAX_S)
+            m.prefs.edit().putInt(LocalSound.PREF_XFADE, seconds).apply()
+            changed()
+        }
+        GroupSeparator()
+        Switch(R.string.gapless, BIcon.INFINITY, LocalSound.PREF_GAPLESS, true)
+        GroupSeparator()
+        Switch(R.string.fade_pause, BIcon.PLAY, LocalSound.PREF_FADE_PAUSE, false)
+        GroupSeparator()
+        var even by remember { mutableStateOf(ReplayGain.on(m.prefs)) }
+        Switch(R.string.bpa_replaygain, BIcon.SLIDERS, ReplayGain.PREF, even) { even = ReplayGain.on(m.prefs) }
+        if (even) {
+            var mode by remember { mutableStateOf(ReplayGain.mode(m.prefs)) }
+            for ((k, name) in listOf(ReplayGain.MODE_TRACK to R.string.rg_mode_track, ReplayGain.MODE_ALBUM to R.string.rg_mode_album)) {
+                GroupSeparator()
+                GroupRow(stringResource(name), onClick = { mode = k; m.prefs.edit().putString(ReplayGain.PREF_MODE, k).apply(); changed() }) {
+                    if (mode == k) Icon(BIcon.CHECK, LocalLook.current.accent, Modifier.size(20.dp), size = 18f)
+                }
+            }
+        }
+    }
+    Caption(stringResource(R.string.crossfade_note))
 }
 
 // ---- how it looks, lyrics, this version

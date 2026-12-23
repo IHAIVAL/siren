@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.SystemClock
 import android.widget.Toast
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -22,15 +23,24 @@ import com.oneuibook.siren.next.art.TrackArtStore
 import com.oneuibook.siren.next.browse.BrowseModel
 import com.oneuibook.siren.next.browse.ContextQueue
 import com.oneuibook.siren.next.browse.Images
+import com.oneuibook.siren.next.browse.ItemMenu
 import com.oneuibook.siren.next.browse.Items
 import com.oneuibook.siren.next.browse.RecapStore
+import com.oneuibook.siren.next.browse.SearchMerge
 import com.oneuibook.siren.next.browse.YtmLibraryPages
 import com.oneuibook.siren.next.core.ffi.coreVersion
+import com.oneuibook.siren.next.core.ffi.sharedSavedPlaylist
+import com.oneuibook.siren.next.core.wire
 import com.oneuibook.siren.next.desktop.ffi.SpotifyLabel
 import com.oneuibook.siren.next.desktop.ffi.pickFolder
 import com.oneuibook.siren.next.desktop.ffi.songQuality
 import com.oneuibook.siren.next.desktop.ffi.spotifyLabel
+import com.oneuibook.siren.next.local.Focus
+import com.oneuibook.siren.next.local.LocalPlayback
 import com.oneuibook.siren.next.local.LocalSong
+import com.oneuibook.siren.next.local.LocalSound
+import com.oneuibook.siren.next.local.ReplayGain
+import com.oneuibook.siren.next.local.ofYtm
 import com.oneuibook.siren.next.lyrics.AppleTtml
 import com.oneuibook.siren.next.lyrics.Fill
 import com.oneuibook.siren.next.lyrics.IsrcFind
@@ -44,17 +54,25 @@ import com.oneuibook.siren.next.lyrics.LyricsTitle
 import com.oneuibook.siren.next.lyrics.LyricsTrail
 import com.oneuibook.siren.next.lyrics.Misses
 import com.oneuibook.siren.next.lyrics.SyncPick
+import com.oneuibook.siren.next.playback.PlayOrder
+import com.oneuibook.siren.next.playback.PlayRouter
+import com.oneuibook.siren.next.playback.SameSong
 import com.oneuibook.siren.next.playback.SleepTimer
 import com.oneuibook.siren.next.playback.SongStages
 import com.oneuibook.siren.next.playback.TrackBpm
+import com.oneuibook.siren.next.playlist.MixedQueue
+import com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry
 import com.oneuibook.siren.next.settings.CanvasLook
 import com.oneuibook.siren.next.settings.Looks
 import com.oneuibook.siren.next.spotify.ApiError
 import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.PlayReasons
+import com.oneuibook.siren.next.spotify.SdkState
 import com.oneuibook.siren.next.spotify.SpotifyApi
 import com.oneuibook.siren.next.spotify.SpotifyAuth
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
+import com.oneuibook.siren.next.spotify.SpotifyMapping
+import com.oneuibook.siren.next.spotify.SpotifyPlayback
 import com.oneuibook.siren.next.spotify.UpNext
 import com.oneuibook.siren.next.spotify.UrlHttp
 import com.oneuibook.siren.next.state.PlayerState
@@ -67,22 +85,25 @@ import com.oneuibook.siren.next.ui.Glyph
 import com.oneuibook.siren.next.ui.OutputLabel
 import com.oneuibook.siren.next.ytm.Ytm
 import com.oneuibook.siren.next.ytm.YtmAuth
-import com.oneuibook.siren.next.ytm.YtmItem
+import com.oneuibook.siren.next.ytm.YtmFallback
 import com.oneuibook.siren.next.ytm.YtmItx
-import com.oneuibook.siren.next.ytm.YtmLyrics
 import com.oneuibook.siren.next.ytm.YtmRadio
 import com.oneuibook.siren.next.ytm.YtmStream
+import com.oneuibook.siren.next.ytm.quality
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.io.File
+import java.io.RandomAccessFile
 import java.util.Base64
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import kotlin.concurrent.thread
@@ -90,6 +111,7 @@ import kotlin.concurrent.thread
 /**
  * Siren on the PC behind the shared screens: what the phone's SirenApp.onCreate makes, with this PC's own files, players
  * and folders. [dir]: where it keeps its data. Made on the window's thread, before the window. [http]: how Spotify is reached.
+ * What plays, and what comes next, is the phone's own too (LocalPlayback, SpotifyPlayback and PlayRouter over the core).
  * Not here yet: music servers, shared playlists, lyrics of a song's other versions, Canvas and Apple's moving covers.
  */
 class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir, "app")), AutoCloseable {
@@ -101,16 +123,27 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
     /** The output picked for the user's own songs ([SongOut.goTo]). */
     var place: String? = settings["output"]?.ifEmpty { null }
         private set
-    val files = PcPlayer(out, ::soundOf)
+    val voices = PcVoices(out)
     val folders: PcLibrary
-    val auth: SpotifyAuth
     val api: SpotifyApi
+    /** Spotify's player in this app, and what is made of it and of the account's other devices. */
     val spotify: SpotifyPc
+    val connect: SpotifyPlayback
     val ytm: PcYtm
     private val ytmRadio by lazy { YtmRadio(Ytm.catalog) }
-    val player: PcPlay
-    val sleep: SleepTimer
+    val sleep: SleepTimer get() = play.sleep
+    private val sameSong by lazy { SameSong(this, quiet = false) }
     val keys: MediaKeys
+    /** Files that did not open, and when: passed over for a while. */
+    private val broken = ConcurrentHashMap<String, Long>()
+    /** How loud the user has it, 0–1: Siren's own sound, not Windows'. */
+    var volume = prefs.getFloat("pc_volume", 1f).coerceIn(0f, 1f)
+        set(v) { field = v.coerceIn(0f, 1f); loud() }
+    /** The sleep timer's way out, for Spotify's page ([PlayRouter.Host.pageLevel]). */
+    private var fade = 1f
+    /** False while the window is minimized. */
+    @Volatile var visible = true
+    private var lookedAt = Long.MIN_VALUE / 2
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     init {
@@ -118,6 +151,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
         SecureVault.seal = Dpapi
         YtmAuth.init(prefs)
         YtmItx.init(this)
+        YtmFallback.onStopped = { say(getString(R.string.fallback_signed_out)) }
         takeOver(PcVault(File(dir, "vault")), settings, prefs)
         Looks.load(prefs)
         CanvasLook.load(prefs)
@@ -136,17 +170,18 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
         lyrics()
         spotify = SpotifyPc(io, account)
         ytm = PcYtm({ spotify.web }, spotify::note)
-        player = PcPlay(store, files, spotify, folders, io, ::qualityOf, ahead = { id, l -> upNext.fromPlayer(id, l) }, failed = ::failed,
-            radio = { seed, page -> (if (page != null) ytmRadio.more(page) else ytmRadio.start(seed.ytm!!)).let { p -> p.songs.map(::ytmSong) to p.continuation } },
-            autoplay = { prefs.getBoolean("autoplay", true) })
-        play = player
-        player.volume = prefs.getFloat("pc_volume", 1f)
+        connect = SpotifyPlayback(store, api, prefs, spotify, io = { io.execute(it) }, later = { ms, f -> main.postDelayed(f, ms) }, clock = SystemClock::elapsedRealtime)
+        spotify.listener = heard()
+        connect.onProblem = { p -> main.post { play.problem(p) } }
+        local = files()
+        play = PlayRouter(local, connect, host())
+        loud()
+        browse.links = sameSong.links
+        browse.elsewhere = sameSong
+        SearchMerge.first = { has -> PlayOrder.from(has, prefs, sameSong.usable()) }
+        YtmFallback.finder = ::lookForMark
         upNext()
-        sleep = SleepTimer(store, { play.toggle() }, player::level, main)
-        sleep.onHoldNext = { files.heldChanged() }
         keys = MediaKeys(this, scope, one("siren-keys").asCoroutineDispatcher())
-        files.held = { sleep.endOfSong }
-        files.stopped = { main.post { sleep.consumeEndOfSong() } }
         follow()
     }
 
@@ -158,7 +193,8 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
 
     fun start() {
         out.goTo(place)
-        folders.load()
+        // (its queue from last time, not playing; then the app's own that was over it)
+        folders.load { main.post { local.restore(); restoreMixed() } }
         thread(name = "siren-start", isDaemon = true) {
             spotify.start(File(dir, "web"))
             // (as the phone: what the first song would otherwise wait for, and the account's name when it is not known)
@@ -170,11 +206,6 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
     }
 
     // ---- YouTube Music
-
-    fun ytmSong(y: YtmItem): LocalSong {
-        YtmStream.noteType(y.id, y.videoType)
-        return LocalSong.ofYtm(y.id, y.title, y.artist, y.album, y.durationMs, y.thumb, y.albumId, y.artistId)
-    }
 
     /** Opens Google's sign-in for YouTube Music. */
     fun ytmSignIn() {
@@ -194,8 +225,160 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
 
     fun ytmSignOut() { YtmAuth.signOut(); YtmLibraryPages.forget() }
 
-    private fun soundOf(s: LocalSong): PcPlayer.Sound? =
-        s.ytm?.let { v -> YtmBytes(v).let { PcPlayer.Sound.Bytes(it, it::close) } } ?: folders.file(s.trackId.value)?.let { PcPlayer.Sound.Path(it.file) }
+    // ---- the user's files and YouTube Music's songs, in the phone's player
+
+    private fun files() = LocalPlayback(store, folders, prefs,
+        open = { t ->
+            t.ytm?.let { v -> voices.stream { YtmStream.open(v) } }
+                ?: folders.file(t.trackId.value)?.let { f -> voices.file(f.file) { broken[t.trackId.value] = SystemClock.elapsedRealtime() } }
+        },
+        // (Windows lets every app sound beside the others)
+        focus = object : Focus { override fun request() = true; override fun abandon() {} },
+        clock = SystemClock::elapsedRealtime,
+        quality = { t, done -> io.execute { val q = qualityOf(t); main.post { done(q) } } },
+        sound = LocalSound(prefs) { uri, done ->
+            // (a file of this PC's is a "net:" song, see PcLibrary)
+            folders.file("local:" + uri.replaceFirst(':', '.'))?.let { File(it.file) }
+                ?.let { f -> ReplayGain.loadNet(uri, f.length(), { from, len -> part(f, from, len) }, io, { main.post(it) }, done) }
+        },
+        later = { ms, f -> main.postDelayed(f, ms) }).also { l ->
+        l.playable = { t -> t.net == null || folders.file(t.trackId.value) != null && broken[t.trackId.value].let { it == null || SystemClock.elapsedRealtime() - it > BROKEN_MS } }
+        l.onFailed = { say(getString(if (store.value.track?.id?.source == Source.YTM) R.string.playback_failed else R.string.pc_file_failed)) }
+        l.onUnreachable = { say(getString(R.string.pc_file_failed)) }
+        l.onStreamHeld = { say(getString(R.string.stream_held)) }
+        l.radio = { seed, page, done ->
+            io.execute {
+                val r = runCatching { if (page != null) ytmRadio.more(page) else ytmRadio.start(seed.ytm!!) }.getOrNull()
+                val songs = r?.songs.orEmpty().map { LocalSong.ofYtm(it) }
+                main.post { done(songs, r?.continuation) }
+            }
+        }
+        l.onTakeOver = {
+            if (!connect.yielded) yieldedAt = SystemClock.elapsedRealtime()
+            connect.yieldToOther()
+        }
+        // (the song stands where it was and goes on from there when asked)
+        voices.onNoOutput = { l.pauseNow(); l.sync(); say(getString(R.string.pc_no_output)) }
+    }
+
+    private val markIo = one("siren-marks")
+    private val marks: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /** A list shows a song Spotify can't play: whether YouTube Music has it, one after the other, a few waiting at most (the phone's). */
+    private fun lookForMark(w: YtmFallback.Want) {
+        if (!YtmFallback.on(prefs) || marks.size >= 6 || !marks.add(w.uri)) return
+        markIo.execute { try { sameSong.onYtm(w) } catch (_: Exception) {} finally { marks.remove(w.uri) } }
+    }
+
+    private fun part(f: File, from: Long, len: Int): ByteArray? = runCatching {
+        RandomAccessFile(f, "r").use { r -> r.seek(from.coerceAtLeast(0)); ByteArray(minOf(len.toLong(), r.length() - r.filePointer).toInt()).also(r::readFully) }
+    }.getOrNull()
+
+    // (a file's samples are multiplied by it, and half as loud to the ear is about a quarter of them; Spotify's player has its own way)
+    private fun loud() {
+        voices.level = volume * volume
+        local.soundChanged()
+        spotify.setLevel(fade * volume)
+    }
+
+    /** The app's own queue as it was when the app last closed, back without playing (the phone's SirenApp.restoreMixed). */
+    private fun restoreMixed() {
+        val saved = prefs.getString(MixedQueue.PREF_SAVED, null) ?: return
+        if (store.value.playback.playing || play.mixed.isActive) return
+        // (one of a shared playlist's: those are not here yet)
+        if (sharedSavedPlaylist(saved.wire()) != null || !play.mixed.restore(saved, null)) prefs.edit().remove(MixedQueue.PREF_SAVED).apply()
+    }
+
+    // ---- what the players' rules ask of this app
+
+    private fun host() = object : PlayRouter.Host {
+        override fun io(job: () -> Unit) = this@PcApp.io.execute(job)
+        override fun main(job: () -> Unit) { this@PcApp.main.post(job) }
+        override fun say(res: Int, title: String?) = this@PcApp.say(if (title == null) getString(res) else getString(res, title)).let {}
+        override fun order() = PlayOrder.kept(prefs)
+        override fun fallbackOn() = YtmFallback.on(prefs)
+        override fun product() = browse.profile.value?.product
+        override fun looksAhead() = true
+        override fun lookUp(w: YtmFallback.Want) = sameSong.onYtm(w)
+        override fun prepare(videoId: String) { runCatching { YtmStream.resolve(videoId) } }
+        override fun place(uri: String): Pair<String, String?>? {
+            val p = uri.split(":")
+            return runCatching { Items.item(browse.spotify.get(if (p[1] == "playlist") "/playlists/${p[2]}" else "/albums/${p[2]}")) }.getOrNull()?.let { it.title to it.image }
+        }
+        override fun playedFrom(i: Int) = upNext.playedFrom(i)
+        override fun problem(p: SpotifyPlayback.Problem) = sayProblem(p)
+        override fun pageLevel(k: Float) { fade = k; spotify.setLevel(fade * volume) }
+        override fun libraryRead() = library.state.value.loaded
+        override fun file(e: Entry) = folders.song("local:" + e.id) ?: library.songs.firstOrNull { it.uri == e.uri }
+        override fun loggedIn() = auth.loggedIn
+        override fun findLocal(e: Entry) = sameSong.onPhone(e)
+        override fun findOnSpotify(e: Entry, done: (Entry?) -> Unit) = this@PcApp.io.execute { val found = sameSong.onSpotify(e); main { done(found) } }
+        override fun confirm(e: Entry, same: Entry, answer: (Boolean) -> Unit) = browse.menu.ask(ItemMenu.Ask(
+            title = getString(R.string.upl_ask_title), subtitle = getString(R.string.upl_ask_subtitle, same.title, same.artist), art = same.art.ifEmpty { e.art }.ifEmpty { null },
+            yes = getString(if (same.local) R.string.upl_ask_yes_local else R.string.upl_ask_yes_spotify), no = getString(R.string.upl_ask_no), answer = answer))
+    }
+
+    /** Spotify's player speaks (the phone's SpotifyWebDevice.listener). */
+    private fun heard() = object : SpotifyPc.Listener {
+        override fun onReady(deviceId: String) { spotify.setLevel(fade * volume); connect.onDeviceReady(deviceId) }
+        override fun onState(state: SdkState) {
+            if (connect.yielded && !state.paused && SystemClock.elapsedRealtime() - yieldedAt > YIELDED_MS) startedAway()
+            connect.onSdkState(state)
+            if (connect.inAppActive && !play.mixed.isActive) SpotifyMapping.trackOf(state)?.let { now -> upNext.fromPlayer(now.id, state.next.mapNotNull(SpotifyMapping::trackOf)) }
+            play.mixed.onSpotifyState(state.trackId, state.paused, state.positionMs, state.durationMs)
+        }
+        override fun onNoState() = connect.onSdkLost()
+        override fun onError(kind: String, message: String) {
+            if (PlayReasons.quietPlayerError(kind, connect.inAppActive) || kind == "playback_error" && connect.quietErrors()) return
+            when (PlayReasons.kind(0, "", message)) {
+                PlayReasons.Kind.REFUSED -> if (connect.retryRefusedSeek()) return
+                PlayReasons.Kind.LOST_LIST -> if (connect.relist()) return
+                else -> {}
+            }
+            // (an account that never signed in here has nothing to be told of its player)
+            if (!auth.loggedIn && kind != "sign-in") return
+            say(when (kind) {
+                "offline" -> getString(R.string.pc_offline)
+                "account_error" -> getString(R.string.why_premium)
+                "token", "authentication_error" -> getString(R.string.why_signed_out)
+                "sign-in" -> getString(R.string.pc_sign_in_host, message)
+                else -> playWhy(0, "", message) ?: getString(R.string.pc_spotify_failed)
+            })
+        }
+    }
+
+    /** When Spotify's player here last made room for the user's own songs. */
+    private var yieldedAt = 0L
+
+    /** Spotify began to play here while the user's own songs had the player: from the phone, on "Siren PC". They make room. */
+    private fun startedAway() {
+        play.mixed.clearActive()
+        local.stopForOther()
+        connect.takeHere(true)
+    }
+
+    // ---- the account's other devices
+
+    /** The window is in front of the user: what the account plays elsewhere is asked, now and then. */
+    fun inFront() {
+        val now = SystemClock.elapsedRealtime()
+        if (!auth.loggedIn || now - lookedAt < LOOK_AGAIN_MS) return
+        lookedAt = now
+        connect.onForeground()
+    }
+
+    private fun watch() {
+        scope.launch { store.state.collect { play.watch() } }
+        scope.launch { while (true) { delay(1000); play.watch() } }
+        // (the phone's MainActivity.poll)
+        scope.launch {
+            while (true) {
+                val ms = if (visible && auth.loggedIn) connect.pollMs() else 0
+                delay(if (ms > 0) ms else SpotifyPlayback.POLL_MAX_MS)
+                if (visible && auth.loggedIn && connect.pollMs() > 0) connect.refresh()
+            }
+        }
+    }
 
     private fun quiet(name: String) = { r: Runnable -> Thread(r, name).apply { isDaemon = true } }
     private fun one(name: String): ExecutorService = Executors.newSingleThreadExecutor(quiet(name))
@@ -234,9 +417,9 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
         val http = LyricsHttp.URL
         val ttmlMisses = Misses(File(cacheDir, "lyrics_ttml_miss.json"), AppleTtml.MISS_TTL_MS)
         val isrcFind = IsrcFind(http, File(filesDir, IsrcFind.FILE))
-        val pick = SyncPick.default(http, Executors.newFixedThreadPool(SyncPick.THREADS, quiet("siren-sync")), ::isrcOf, ttmlMisses, isrcFind,
-            ytmLyrics = { v -> YtmLyrics.read(Ytm.catalog, v) })
-        val fill = Fill.default(http, File(cacheDir, "lyrics_miss.json"))
+        val pick = SyncPick.default(http, ::isrcOf, ttmlMisses, isrcFind,
+            ytmLyrics = { v -> Ytm.catalog.lyrics(v) })
+        val fill = Fill.default(http, File(cacheDir, "lyrics_miss.json"), YtmStream::details)
         LyricsTitle.file = File(filesDir, LyricsTitle.FILE)
         lyrics = LyricsStore(File(cacheDir, "lyrics"), one("siren-lyrics"), { q, key ->
             val lp = browse.lyrics
@@ -252,6 +435,12 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
             isrcKnown = { k -> AppleTtml.ID !in browse.lyrics.asked(sync = true) || isrcOf(k) != null || !isrcFind.saved(k).isNullOrEmpty() },
             lateIsrc = { t -> AppleTtml.ID in browse.lyrics.asked(sync = true) &&
                 (isrcOf(t.id.value) != null || isrcFind.find(LyricsQuery(t.artist, t.title, t.album, t.durationMs, t.id.value)).isrc != null) })
+        // (a song playing in place of one of Spotify's has that one's lyrics)
+        lyrics.asks = { t ->
+            YtmFallback.listSong(t.id.value)?.let { w ->
+                Track(TrackId.of(Source.SPOTIFY, w.uri.removePrefix("spotify:track:")), w.title, w.artist, w.album, if (t.durationMs > 0) t.durationMs else w.durationMs, w.art ?: t.artUrl, albumId = w.albumId)
+            } ?: t
+        }
     }
 
     private fun upNext() {
@@ -275,6 +464,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
     }
 
     private fun follow() {
+        watch()
         val stages = SongStages(SystemClock::elapsedRealtime) { ms, f -> main.postDelayed(f, ms) }
         val tempo = TrackBpm(LyricsHttp.URL, io, File(cacheDir, TrackBpm.FILE), uriOf = { t -> folders.file(t.id.value)?.file },
             readHead = { f -> TrackBpm.head { File(f).inputStream() } }, isrcOf = { isrcOf("spotify:$it") })
@@ -294,7 +484,8 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
                 ahead(s)
                 myMotion.follow(s)
                 lyricOffsets.follow(listOfNotNull(t?.id) + s.upNext.take(1).map { it.id })
-                if (t?.id?.source == Source.SPOTIFY) upNext.follow(s)
+                play.follow()
+                if (!play.mixed.isActive && t?.id?.source == Source.SPOTIFY) upNext.follow(s)
                 RecapStore.onState(this@PcApp, t, s.playback.playing)
                 browse.scrobbler.onState(t, s.playback.playing)
                 browse.onState(s)
@@ -319,19 +510,23 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
 
     // ---- what the shared screens ask of it
 
-    @Composable override fun output() = OutputLabel(stringResource(R.string.pc_this), Glyph.DEVICE_PC)
-
-    override fun playFromQueue(i: Int) {
-        if (player.owner == PcPlay.Owner.FILES) { player.jump(i); return }
-        val s = store.value
-        val spot = s.upNext.filter { it.id.source == Source.SPOTIFY }
-        val t = s.upNext.getOrNull(i)?.takeIf { it.id.source == Source.SPOTIFY } ?: return
-        val uris = spot.map { "spotify:track:" + it.id.local }
-        val at = spot.indexOfFirst { it.id == t.id }.coerceAtLeast(0)
-        upNext.playedFrom(i)
-        val ctx = s.context.uri
-        if (ctx != null && (ctx.contains(":playlist:") || ctx.contains(":album:"))) play.playContext(ctx, uris[at], uris, at) else play.playUris(uris, at)
+    @Composable override fun output(): OutputLabel {
+        val s by store.state.collectAsState()
+        return if (s.output.remote) OutputLabel(s.output.name, glyphOf(s.output.type)) else OutputLabel(stringResource(R.string.pc_this), Glyph.DEVICE_PC)
     }
+
+    /** The picture for one of Spotify's kinds of device (the phone's Outputs.connectGlyph). */
+    fun glyphOf(type: String): Glyph = when (type.lowercase(Locale.ROOT)) {
+        "smartphone" -> Glyph.DEVICE_PHONE
+        "tablet" -> Glyph.DEVICE_TABLET
+        "computer" -> Glyph.DEVICE_PC
+        else -> Glyph.SPEAKER
+    }
+
+    override fun playFromQueue(i: Int) = play.playFromQueue(i)
+    override fun queueLeft(): Int = play.mixed.left
+    override fun queueRemove(i: Int, t: Track) = play.mixed.remove(i, t.id)
+    override fun queueMove(i: Int, t: Track, to: Int) = play.mixed.move(i, t.id, to)
 
     override fun toggleSing() {
         val l = (store.value.track?.let { lyrics.lyrics.value[it.id] } as? LyricsFor.Found)?.lyrics
@@ -340,14 +535,18 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
 
     override fun shared() { say(getString(R.string.copied)) }
 
-    fun say(text: String) = main.post { Toast.makeText(this, text, Toast.LENGTH_SHORT).show() }
+    /** What the user was told last (for [SelfCheck]). */
+    @Volatile var said: String? = null
+        private set
+    fun forgetSaid() { said = null }
+    fun say(text: String) = main.post { said = text; Toast.makeText(this, text, Toast.LENGTH_SHORT).show() }
 
     // ---- Spotify's account
 
     private val account: SpotifyPc.Backend get() = object : SpotifyPc.Backend {
         override val signedIn: Boolean get() = auth.loggedIn
         override fun token(): String = auth.token()
-        override fun call(method: String, path: String, json: String?): JSONObject = api.call(method, path, json)
+        override fun expire() = auth.expire()
         override fun refused() { main.post { auth.logout(); browse.refresh++ } }
         override fun returned(address: String) {
             runCatching { auth.handleRedirect(Uri.parse(address)) }.fold({
@@ -358,7 +557,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
                     spotify.connect()
                 }
             }) { e ->
-                spotify.signOut()
+                main.post { spotify.signOut() }
                 // (said no on Spotify's page: nothing to tell)
                 if ((e as? ApiError)?.reason != "login" || "denied" !in e.message.orEmpty()) say(getString(R.string.pc_sign_in_failed, (e as? ApiError)?.message ?: e.javaClass.simpleName))
             }
@@ -373,40 +572,30 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
         return true
     }
 
-    private fun failed(where: String, why: String) {
-        val text = when (where) {
-            "output" -> getString(R.string.pc_no_output)
-            "file" -> getString(R.string.pc_file_failed)
-            "stream" -> getString(R.string.playback_failed)
-            "held" -> getString(R.string.stream_held)
-            "offline" -> getString(R.string.pc_offline)
-            "account_error" -> getString(R.string.why_premium)
-            "token", "authentication_error" -> getString(R.string.why_signed_out)
-            "sign-in" -> getString(R.string.pc_sign_in_host, why)
-            "play" -> playFailed(why)
-            else -> getString(R.string.pc_spotify_failed)
-        }
-        // (an account that never signed in here has nothing to be told of its player)
-        if (auth.loggedIn || where in setOf("output", "file", "stream", "held", "sign-in")) say(text)
+    /** A play the user asked for went nowhere: why (the phone's SirenApp.sayProblem). */
+    private fun sayProblem(p: SpotifyPlayback.Problem) {
+        say(when (p.code) {
+            0 -> getString(R.string.play_failed_device)
+            SpotifyPlayback.NO_SOUND -> getString(R.string.pc_no_sound, p.detail.ifBlank { getString(R.string.play_no_sound_unknown) })
+            SpotifyPlayback.REMOTE_GONE -> getString(R.string.play_remote_gone, p.detail)
+            SpotifyPlayback.STARTING -> getString(R.string.play_starting)
+            SpotifyPlayback.TRANSFER_FAILED -> playWhy(-1, p.reason, p.message)?.let { getString(R.string.play_transfer_failed_why, p.detail, it) } ?: getString(R.string.play_transfer_failed, p.detail)
+            else -> playWhy(p.code, p.detail, p.message)?.let { getString(R.string.play_failed_why, it) }
+                ?: getString(R.string.play_failed_code, listOf(p.code.toString(), p.detail).filter { it.isNotBlank() }.joinToString(" "))
+        })
     }
 
-    /** [why]: what Spotify answered to a play, "<code> <reason>". */
-    private fun playFailed(why: String): String {
-        val code = why.substringBefore(' ').toIntOrNull() ?: 0
-        if (code == 0) return getString(R.string.pc_offline)
-        val reason = why.substringAfter(' ', "")
-        val known = when (PlayReasons.kind(code, reason, reason)) {
-            PlayReasons.Kind.NOT_CONTROLLABLE -> R.string.why_not_controllable
-            PlayReasons.Kind.PREMIUM -> R.string.why_premium
-            PlayReasons.Kind.RATE_LIMITED -> R.string.why_rate_limited
-            PlayReasons.Kind.NO_DEVICE -> R.string.why_no_device
-            PlayReasons.Kind.CANT_PLAY_THIS -> R.string.why_cant_play_this
-            PlayReasons.Kind.NO_MORE_SONGS -> R.string.why_no_more_songs
-            PlayReasons.Kind.SIGNED_OUT -> R.string.why_signed_out
-            else -> return getString(R.string.play_failed_code, "$code")
-        }
-        return getString(known)
-    }
+    /** Spotify's reason in words; null: not one Siren knows. */
+    private fun playWhy(code: Int, reason: String, message: String): String? = when (PlayReasons.kind(code, reason, message)) {
+        PlayReasons.Kind.NOT_CONTROLLABLE -> R.string.why_not_controllable
+        PlayReasons.Kind.PREMIUM -> R.string.why_premium
+        PlayReasons.Kind.RATE_LIMITED -> R.string.why_rate_limited
+        PlayReasons.Kind.NO_DEVICE -> R.string.why_no_device
+        PlayReasons.Kind.CANT_PLAY_THIS -> R.string.why_cant_play_this
+        PlayReasons.Kind.NO_MORE_SONGS -> R.string.why_no_more_songs
+        PlayReasons.Kind.SIGNED_OUT -> R.string.why_signed_out
+        else -> null
+    }?.let(::getString)
 
     // ---- the PC's own
 
@@ -436,7 +625,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
     /** For the user to send when something is wrong: no song, folder, account or token. */
     fun report(): String = listOf(
         "Siren PC $VERSION", Pc.system(), "core " + try { coreVersion() } catch (e: Throwable) { "$e" },
-        "sound: " + out.report(), "player: ${player.owner}, ${if (files.now.error == null) "ok" else "stopped by an error"}",
+        "sound: " + out.report(), "player: " + (if (local.owns) "own" else if (store.value.track == null) "nothing" else if (store.value.output.remote) "another device" else "spotify here") + (if (broken.isEmpty()) "" else ", ${broken.size} files not opened"),
         "folders: ${folders.scan.value.folders.size}, songs ${folders.state.value.songs.size}, unread ${folders.scan.value.unread ?: 0}",
         "spotify: ${spotify.step}, ${if (auth.loggedIn) "signed in" else "signed out"}, WebView2 ${spotify.engine}, Widevine ${spotify.widevine}",
         "youtube music: ${if (YtmAuth.signedIn) "signed in" else "signed out"}, " + songless("${YtmItx.lastLine ?: "no song asked"}, tokens ${YtmItx.guardLine()}" +
@@ -449,7 +638,9 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
         scope.cancel()
         keys.close()
         folders.close()
-        files.close()
+        if (local.owns) local.pauseNow()
+        local.saveState(true)
+        voices.close()
         spotify.close()
     }
 
@@ -460,6 +651,12 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
             else -> "${l.elements} elements, ${l.waitedMs} ms" + (if (l.minimized) ", minimized" else "") + ", found ${l.found.size}" +
                 l.found.take(8).joinToString("") { " [${it.word}${if (it.exact) "" else " in ${it.letters} letters"}, ${it.kind}, ${(it.across * 100).toInt()}:${(it.down * 100).toInt()}]" }
         }
+
+        /** How long a file that did not open is passed over. */
+        private const val BROKEN_MS = 60_000L
+        private const val LOOK_AGAIN_MS = 30_000L
+        /** What Spotify's page still says of its song after it made room. */
+        private const val YIELDED_MS = 3_000L
 
         val dataDir: File get() = File(System.getenv("LOCALAPPDATA") ?: System.getProperty("java.io.tmpdir"), "Siren")
     }

@@ -122,7 +122,7 @@ internal fun BoxScope.SidePanel(app: PcApp, motion: PlayerMotion, actions: Plate
                 when (p) {
                     Panel.LYRICS -> PanelLyrics(app, motion, leave)
                     Panel.INFO -> SongInfo(Modifier.fillMaxSize().padding(top = 4.dp), app, s.track) { motion.shutPanel(); leave() }
-                    Panel.QUEUE -> Queue(Modifier.fillMaxSize(), app, s.upNext, s.context.name.ifEmpty { s.track?.album.orEmpty() }, s.context.uri, s.shuffle, s.repeat, actions,
+                    Panel.QUEUE -> Queue(Modifier.fillMaxSize(), app, s, actions,
                         top = 6f, end = Layout.QUEUE_SIDE, toLyrics = null) { leave() }
                 }
             }

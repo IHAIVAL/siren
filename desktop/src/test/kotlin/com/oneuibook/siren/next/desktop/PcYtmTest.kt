@@ -1,17 +1,13 @@
 package com.oneuibook.siren.next.desktop
 
 import android.content.Context
-import android.content.FilePreferences
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import com.oneuibook.siren.next.core.ffi.writeTestWav
 import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.state.ContextKind
-import com.oneuibook.siren.next.state.PlayerStore
-import com.oneuibook.siren.next.state.Quality
 import com.oneuibook.siren.next.state.RepeatMode
-import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -20,46 +16,36 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.awt.EventQueue
 import java.util.concurrent.CopyOnWriteArrayList
 
 /** YouTube Music's songs in the PC's player, with nothing asked of YouTube, and the phone's hidden page on the PC. */
 class PcYtmTest {
     @get:Rule val tmp = TemporaryFolder()
-    private val store = PlayerStore()
     private val asked = CopyOnWriteArrayList<Pair<String?, String?>>()
-    private val failures = CopyOnWriteArrayList<String>()
     private var more: (String?) -> Pair<List<LocalSong>, String?>? = { null }
-    private var endless = true
-    private lateinit var player: PcPlayer
-    private lateinit var library: PcLibrary
-    private lateinit var play: PcPlay
+    private lateinit var p: Player
+    private val store get() = p.store
+    private val play get() = p.play
+    private lateinit var wav: ByteArray
 
     @Before fun open() {
         Libraries.find()
-        val wav = tmp.newFile("song.wav").also { writeTestWav(it.path) }.readBytes()
-        player = PcPlayer(SongOut { rate, ahead, _ -> FakeOutput("out", rate, ahead) }) { Stream(wav).let { s -> PcPlayer.Sound.Bytes(s, s::close) } }
-        library = PcLibrary(tmp.newFolder("music"), FilePreferences(null)) { "?" }
-        val nobody = object : SpotifyPc.Backend {
-            override val signedIn = false
-            override fun token() = ""
-            override fun call(method: String, path: String, json: String?) = JSONObject()
-            override fun refused() {}
-            override fun returned(address: String) {}
-        }
-        play = PcPlay(store, player, SpotifyPc({ it.run() }, nobody), library, { Thread(it).start() }, { Quality("Opus", 256, 0, 48f) }, { _, _ -> },
-            failed = { where, _ -> failures += where }, radio = { seed, page -> asked += seed.ytm to page; more(page) }, autoplay = { endless })
+        wav = tmp.newFile("song.wav").also { writeTestWav(it.path) }.readBytes()
+        p = Player(tmp.root) { seed, page -> asked += seed to page; more(page) }
     }
 
-    @After fun close() { player.close(); library.close() }
+    @After fun close() = p.close()
 
-    private fun song(n: Int) = LocalSong.ofYtm("video%06d".format(n), "Song $n", "Singer", "Album", 1000, "https://i.ytimg.com/$n", "MPREb_$n", "UC$n")
-    private fun onWindow(f: () -> Unit) = EventQueue.invokeAndWait(f)
+    /** The queue's ∞. */
+    private var endless = true
+        set(v) { field = v; p.prefs.edit().putBoolean("autoplay", v).apply() }
+
+    private fun song(n: Int) = LocalSong.ofYtm("video%06d".format(n), "Song $n", "Singer", "Album", 1000, "https://i.ytimg.com/$n", "MPREb_$n", "UC$n").also { p.streams.getOrPut(it.ytm!!) { Stream(wav) } }
     private fun waitFor(what: String, done: () -> Boolean) {
         repeat(1000) { if (done()) return; Thread.sleep(10) }
-        throw AssertionError("$what: ${store.value.track?.title}, then ${store.value.upNext.map { it.title }}, asked $asked")
+        throw AssertionError("$what: $p, asked $asked")
     }
-    private fun titles() = store.value.upNext.map { it.title }
+    private fun titles() = p.next()
 
     @Test fun `the report does not say which song`() {
         assertEquals("a song: none (UNAVAILABLE), a song, visitor id sent", songless("video lYBUbBu4W08: none (UNAVAILABLE), video a-b_cdEFGH1, visitor id sent"))
@@ -88,8 +74,9 @@ class PcYtmTest {
         onWindow { play.playLocal(listOf(song(1)), 0, null, "YouTube Music") }
         waitFor("the songs after it") { titles() == listOf("Song 5", "Song 6") }
         assertEquals(listOf<Pair<String?, String?>>("video000001" to null), asked.toList())
-        assertEquals(ContextKind.QUEUE, store.value.context.kind)
-        onWindow { play.jump(1) }
+        // (named by where it is from, as on the phone)
+        assertEquals(ContextKind.NONE to "YouTube Music", store.value.context.run { kind to name })
+        onWindow { play.playFromQueue(1) }
         waitFor("its next page") { store.value.track?.title == "Song 6" && titles() == listOf("Song 7") }
         assertEquals("video000006" to "next", asked.last())
         assertEquals(ContextKind.AUTOPLAY, store.value.context.kind)
@@ -101,7 +88,7 @@ class PcYtmTest {
         waitFor("the song") { store.value.playback.playing && store.value.fileQuality != null }
         endless = true
         onWindow { play.cycleRepeat() }
-        waitFor("repeat") { player.now.repeat == RepeatMode.ALL }
+        waitFor("repeat") { store.value.repeat == RepeatMode.ALL }
         onWindow { play.seek(100) }
         Thread.sleep(200)
         assertTrue(asked.isEmpty())
@@ -116,13 +103,13 @@ class PcYtmTest {
         onWindow { play.playLocal(listOf(song(1), song(2)), 0, "ytm:MPREb_x", "Album") }
         waitFor("the song") { store.value.playback.playing && titles() == listOf("Song 2") }
         more = { (10..12).map(::song) to null }
-        onWindow { play.playRadio(song(1), "Song 1 Radio") }
+        onWindow { play.playYtmRadio(song(1), "Song 1 Radio") }
         waitFor("the radio") { titles() == listOf("Song 10", "Song 11", "Song 12") }
         assertEquals("Song 1", store.value.track?.title)
         assertEquals("Song 1 Radio" to ContextKind.PLAYLIST, store.value.context.run { name to kind })
-        onWindow { assertTrue(play.playNext(song(3))) }
+        onWindow { assertTrue(p.local.playNext(song(3))) }
         waitFor("a song put next") { titles().first() == "Song 3" }
-        assertTrue(failures.isEmpty())
+        assertTrue(p.told.isEmpty())
     }
 
     @Test fun `the phone's hidden page speaks to its objects and to nothing else`() {

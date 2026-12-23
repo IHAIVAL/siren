@@ -49,8 +49,12 @@ class PcLibrary(private val dir: File, private val prefs: SharedPreferences, pri
 
     /** What is known already first, then what is new in the folders. */
     override fun load(done: (() -> Unit)?) {
-        scans.execute { if (!flow.value.loaded && music.songs(true, "").isNotEmpty()) show() }
-        reload(done)
+        scans.execute {
+            // ([done] as soon as the songs of last time are there; what changed in the folders since comes after)
+            val kept = !flow.value.loaded && music.songs(true, "").isNotEmpty()
+            if (kept) { show(); done?.invoke() }
+            reload(if (kept) null else done)
+        }
     }
 
     override fun reload(done: (() -> Unit)?) {

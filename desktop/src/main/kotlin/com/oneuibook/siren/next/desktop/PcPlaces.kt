@@ -111,7 +111,7 @@ internal fun PlacesRow(app: PcApp, layout: PcLayout, w: Float, back: HazeState, 
             RowButton(BIcon.BACK, "forward", false, enabled = app.trail.hasForward, flip = true, plain = true) { app.trail.forward() }
             Spacer(Modifier.width(4.dp))
             if (!slim || !searching) for (k in listOf(NavTabs.HOME, NavTabs.EXPLORE)) {
-                RowButton(NavTabs.icon(k, m.source), stringResource(NavTabs.label(k, m.source)), NavTabs.tabOf(k) == m.tab) { m.go(k) }
+                RowButton(NavTabs.icon(k, m.mode), stringResource(NavTabs.label(k, m.mode)), NavTabs.tabOf(k) == m.tab) { m.go(k) }
                 Spacer(Modifier.width(8.dp))
             }
             if (slim && !searching) {

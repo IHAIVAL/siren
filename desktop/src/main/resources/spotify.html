@@ -39,14 +39,21 @@
   window.sirenConnect = function () {
     load().then(function () {
       if (player) player.disconnect();
-      player = new Spotify.Player({ name: 'Siren PC', volume: 1.0, enableMediaSession: false,
+      vol = 1;
+      player = new Spotify.Player({ name: '__NAME__', volume: level(), enableMediaSession: false,
         getOAuthToken: function (cb) { wanting.push(cb); say('token'); } });
       player.addListener('ready', function (e) { say('ready', clean(e.device_id)); });
       player.addListener('not_ready', function () { say('not-ready'); });
       ['initialization_error', 'authentication_error', 'account_error', 'playback_error', 'autoplay_failed'].forEach(function (n) {
         player.addListener(n, function (e) { fail(n, (e && e.message) || ''); });
       });
-      player.addListener('player_state_changed', function (s) { tell('state', s); });
+      player.addListener('player_state_changed', function (s) {
+        if (!s) { say('gone'); return; }
+        // (it starts a song at its full level)
+        var id = s.track_window && s.track_window.current_track && s.track_window.current_track.uri;
+        if (id !== song0) { song0 = id; if (vol * mul < 0.999) apply(); }
+        tell(s);
+      });
       player.connect();
     }).catch(function (e) { fail('sdk', e); });
   };
@@ -58,25 +65,52 @@
       images: (a.images || []).map(function (i) { return { url: i.url, width: i.width || 0 }; }),
       artists: ((t && t.artists) || []).map(function (x) { return { name: x.name, uri: x.uri }; }) };
   }
-  function tell(kind, s) {
-    if (!s) { if (kind === 'state') say('gone'); return; }
+  function tell(s) {
     var w = s.track_window || {}, o = song(w.current_track);
     o.paused = !!s.paused; o.position = Math.round(s.position || 0); o.duration = Math.round(s.duration || o.duration);
     o.shuffle = !!s.shuffle; o.repeat_mode = s.repeat_mode || 0; o.context_uri = (s.context && s.context.uri) || '';
     o.next = (w.next_tracks || []).slice(0, 2).map(song);
-    say(kind, JSON.stringify(o));
+    say('state', JSON.stringify(o));
   }
 
+  // ---- its level: the fades', and over them the app's own (the PC's volume, the sleep timer)
+  var vol = 1, mul = 1, fadeId = 0, song0 = null;
+  function level() { return Math.max(0.0001, vol * mul); }
+  function apply() { if (player) { try { player.setVolume(level()); } catch (e) {} } }
+  window.sirenSetMul = function (m) { mul = m; apply(); };
+  window.sirenRestoreVol = function () { fadeId++; if (vol < 0.99) { vol = 1; apply(); } };
+  /** From where it is to [to]; 'pause' pauses at its end, 'out' is told as over ('cut': another took its place). */
+  window.sirenFade = function (to, ms, tag) {
+    if (!player) { say('faded', tag); return; }
+    var from = vol, t0 = performance.now(), id = ++fadeId;
+    (function step() {
+      if (id !== fadeId) { if (tag === 'out') say('faded', 'cut'); return; }
+      var k = Math.min(1, (performance.now() - t0) / ms), e = k * k * (3 - 2 * k);
+      vol = from + (to - from) * e;
+      apply();
+      if (k < 1) { setTimeout(step, 16); return; }
+      if (tag === 'pause') Promise.resolve(player && player.pause()).then(function () { if (id === fadeId) { vol = 1; apply(); } });
+      say('faded', tag);
+    })();
+  };
+  window.sirenSoft = function (wasPlaying, ms) {
+    if (!player) return;
+    if (wasPlaying) { window.sirenFade(0, ms, 'pause'); return; }
+    fadeId++; vol = 0; apply();
+    Promise.resolve(player.resume()).then(function () { window.sirenFade(1, ms, 'in'); });
+  };
+
   function command(f) { return function (x) { if (player) Promise.resolve(f(player, x)).catch(function (e) { fail('command', e); }); }; }
-  /** Before a song is asked for: the browser lets the page sound. */
+  /** Once for each player: the browser lets the page sound. */
   window.sirenWake = command(function (p) { return p.activateElement && p.activateElement(); });
-  window.sirenLevel = command(function (p, k) { return p.setVolume(k); });
+  /** Never one that toggles: the page may stand otherwise than the app believes. */
   window.sirenPause = command(function (p) { return p.pause(); });
   window.sirenResumePlay = command(function (p) { return p.resume(); });
   window.sirenNext = command(function (p) { return p.nextTrack(); });
   window.sirenPrevious = command(function (p) { return p.previousTrack(); });
   window.sirenSeek = command(function (p, ms) { return p.seek(ms); });
-  window.sirenAsk = function () { if (player) player.getCurrentState().then(function (s) { tell('position', s); }, function () {}); };
+  window.sirenAgain = command(function (p) { return p.connect(); });
+  window.sirenAsk = function () { if (player) player.getCurrentState().then(function (s) { if (s) tell(s); }, function () {}); };
   window.sirenSignOut = function () { wanting = []; if (player) { player.disconnect(); player = null; } };
 })();
 </script></head><body></body></html>
