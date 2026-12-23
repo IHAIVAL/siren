@@ -2,6 +2,28 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## 대기열 패널: 멈춤 없애기, 스프링, 아래 3분의 2를 덮는 모양 (2026-12-23, 브랜치 `claude/project-thread-9bfyea`, `fvl0i9` `1e900399` 위)
+
+`next/VERSION`은 올리지 않음(3.13.0 다음 빌드에 들어감). 계획과 잰 값: `docs/CIDER_MOTION_PLAN.md`(1~3단계의 결과는 8장).
+
+- 사용자 10:07 KST "지금 참고용으로 CIDER 다시 보는데 애니메이션 쫀쫀함이 너무 달라 너무", "아래쪽 확장메뉴 이정도만 되면 좋겠네", 10:53 카드 "Cider처럼, Siren 줄 그대로"(이전/다음 버튼 없음).
+- 올라오다 멈칫하던 것: 패널이 보이는 첫 프레임에 대기열 전체를 만들고 있었음. 이제 가만히 있을 때 첫 화면 분량을 미리 만들어 두고(`QueueAhead`), 나머지는 다 올라온 뒤에 만듦. 컴퓨터에서 잰 첫 프레임의 일 160 → 28 ms(35곡).
+- 손을 떼면 손가락 속도를 이어받는 스프링으로 가고, 탭하면 0에서 속도를 올림(`PlayerMotion.SHEET_SPRING`). 끝을 넘지 않음. 이 패널에만.
+- 패널은 칸 높이의 32 % 아래를 덮고(적어도 상태바 아래 156dp), 커버와 영상은 그 위에 그대로. 곡 정보 줄은 패널 바로 위, 뒤에 커버가 밝은 만큼만 그늘. 면은 커버 색에서 만든 불투명한 색(`SheetLook`).
+  한 열 플레이어 모두 한 코드(커버 화면, 폰, 와이드 폴드, 세로 스플릿), 곡 정보 패널도 같음. 두 칸 화면은 그대로.
+- 지운 것: 화면을 커버 색으로 덮던 `PlayerLayout.wash`와 `Stage.sheetWash`.
+- 기대값을 바꾼 테스트(사용자가 모양을 고름): `LayoutTest.sheetRaisesTheBlockToTheTop` → `theSheetCoversTheLowerTwoThirdsWithTheBlockOverIt`(156dp → 32 %, 폰 하나 → 한 열이 되는 모든 창). `TopLightShotTest`는 없어진 인자 하나만 뺌.
+  새 테스트: `QueueAheadTest`, `SheetSpringTest`, `SheetLookTest`.
+  `BehaviourTest`의 노드 찾기는 화면에 놓인 것만 봄(미리 만들어 둔 대기열은 만들어졌지만 놓이지 않았는데, 테스트가 읽는 날것의 트리에는 옛 자리로 남아 있어 제목을 거기서 찾았음).
+- 테스트(클라우드, 전체 한 번): 단위 2,021개 중 1개, 동작 77개 중 2개 실패, PC와 같이 쓰는 화면 185개 통과. 실패는 `SplitCornersShotTest.tabletSide`와 `AccountSwipeTest`(둘 다 전부터 가끔 실패, 따로 다시 돌려 통과. 뒤의 것은 `emraa5`에서 고침)와 `BehaviourTest`의 L6(위의 노드 찾기, 고친 뒤 다시 돌려 통과).
+
+[실기기]
+- [ ] 대기열 패널을 끌어 올리고 놓을 때, 눌러서 열 때 멈칫하지 않음(화면 녹화에서 같은 그림이 2프레임 넘게 이어지지 않음). 곡이 많은 대기열로, 플레이어를 연 직후에도
+- [ ] 빠르게 튕겨도 끝에서 튀지 않음
+- [ ] 패널 위로 커버나 Canvas가 그대로 보이고, 밝은 커버에서도 제목과 막대가 잘 읽힘
+- [ ] 폴드 울트라 커버와 세로 스플릿, 와이드 폴드 커버에서 같은 모양
+- [ ] 가사 화면에서 패널을 올렸다 내려도 겹치는 것이 없음
+
 ## Canvas: 바로 다음 선까지만, 짧은 화면은 가운데 맞춤 (2026-12-23, 브랜치 `claude/project-thread-fvl0i9`, `28e35718` 위)
 
 `next/VERSION`은 올리지 않음(3.13.0 다음 빌드에 들어감). 시안: `/mnt/project-files/canvas-divider/new-lines/`.
