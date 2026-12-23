@@ -15,6 +15,8 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.IOException
+import java.net.SocketTimeoutException
 
 /** A sign-in that YouTube stopped taking (the user's PC, 12-24: an empty home, no songs in a search, none that starts). */
 class PcYtmSessionTest {
@@ -42,6 +44,7 @@ class PcYtmSessionTest {
         (if (known) """{"musicCarouselShelfRenderer": {"title": "Quiet Song"}}, {"musicCarouselShelfRenderer": {}}""" else """{"musicTastebuilderShelfRenderer": {}}""") + "]}}}")
 
     @Before fun signIn() {
+        Libraries.find()
         was = SecureVault.seal
         SecureVault.seal = object : SecureVault.Seal { override fun seal(plain: String) = plain; override fun open(sealed: String) = sealed }
         YtmAuth.init(Context(tmp.root).getSharedPreferences("s", 0))
@@ -99,6 +102,21 @@ class PcYtmSessionTest {
         YtmAuth.signOut()
         session.sure { home() }
         assertEquals(2, sent.size)
+    }
+
+    @Test fun `a list whose connection broke is asked for once more, an edit or a silence is not`() {
+        fun tries(at: String, breaks: Int, how: () -> Exception): Pair<Int, Boolean> {
+            var n = 0
+            val s = PcYtmSession({ _, _, _, _ -> if (n++ < breaks) throw how() else answer(true) }, renew = { null }, over = {}, now = { ms })
+            val ok = runCatching { s.request("POST", YtmCatalog.API_BASE + at, emptyMap(), null) }.isSuccess
+            return n to ok
+        }
+        val broke = { IOException("peer closed connection") }
+        assertEquals(2 to true, tries("search?prettyPrint=false", 1, broke))
+        assertEquals(2 to false, tries("browse?prettyPrint=false", 5, broke))
+        assertEquals(1 to false, tries("browse/edit_playlist?prettyPrint=false", 1, broke))
+        assertEquals(1 to false, tries("like/like?prettyPrint=false", 1, broke))
+        assertEquals(1 to false, tries("browse?prettyPrint=false", 1) { SocketTimeoutException("timeout") })
     }
 
     @Test fun `only the catalogue is asked`() {

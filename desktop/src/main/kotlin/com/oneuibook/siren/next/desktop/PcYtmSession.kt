@@ -6,6 +6,8 @@ import com.oneuibook.siren.next.spotify.HttpResponse
 import com.oneuibook.siren.next.ytm.YtmAuth
 import com.oneuibook.siren.next.ytm.YtmCatalog
 import org.json.JSONObject
+import java.io.IOException
+import java.net.SocketTimeoutException
 
 /**
  * Whether YouTube still takes the account's sign-in. YouTube answers a cookie it no longer takes as it answers a stranger,
@@ -53,12 +55,16 @@ class PcYtmSession(
     }
 
     private fun send(what: String, cookie: String?, method: String, url: String, headers: Map<String, String>, body: String?): HttpResponse {
-        val began = now()
+        var began = now()
+        fun failed(e: Exception) = note("$what: no answer (${e.message ?: e.javaClass.simpleName}), ${now() - began} ms")
         val a = try {
             ask.request(method, url, headers, body)
         } catch (e: Exception) {
-            note("$what: no answer (${e.message ?: e.javaClass.simpleName}), ${now() - began} ms")
-            throw e
+            failed(e)
+            // (a connection that broke is not YouTube's word: what only reads is asked for once more. One that kept silent has had its time.)
+            if (e !is IOException || e is SocketTimeoutException || READS.none { url.startsWith(YtmCatalog.API_BASE + it) }) throw e
+            began = now()
+            try { ask.request(method, url, headers, body) } catch (again: Exception) { failed(again); throw again }
         }
         val known = known(a.body)
         if (cookie != null && known == true) { taken = cookie to now(); lost = null }
@@ -101,6 +107,8 @@ class PcYtmSession(
         private const val AGAIN_MS = 60_000L
         private const val SURE_MS = 5 * 60_000L
         private const val KEPT = 12
+        /** What changes nothing of the account's. */
+        private val READS = listOf("browse?", "search?", "next?", "music/get_queue?")
         private val LOGGED_IN = Regex("\"key\"\\s*:\\s*\"logged_in\"\\s*,\\s*\"value\"\\s*:\\s*\"([01])\"")
         /** The parts of a page and what stands in their place where there is nothing; not their contents. */
         private val SHELF = Regex("\"((?:music\\w*Shelf|grid|message|itemSection|continuationItem|chipCloud|musicQueue|activeAccountHeader|compactLink|multiPageMenu)Renderer)\"\\s*:")
