@@ -270,7 +270,8 @@ internal class SongInfoLoad(private val app: SirenApp, private val ctx: Context,
         val y = p.ytm
         val page = y?.artist?.let { d -> y.artists.firstOrNull()?.let { (name, id) -> YtmPages.artist(d, BrowseItem(Ytm.TYPE_ARTIST, id, "ytm:$id", name, artistName = name)) } }
         val from = p.device?.file?.composer.orEmpty().let { c -> if (c.isEmpty() || y?.credits.orEmpty().any { it.second.contains(c, ignoreCase = true) }) emptyList() else listOf(ctx.getString(R.string.np_credit_composer) to c) }
-        val credits = from + y?.credits.orEmpty()
+        // (the tag's composer and YouTube Music's, often one person written two ways: one line)
+        val credits = (from + y?.credits.orEmpty()).groupBy({ it.first }, { it.second }).map { (role, who) -> role to who.distinct().joinToString(", ") }
         val file = p.device?.let { fileLines(it) }.orEmpty()
         return SongCards(
             artist = who(p, page), featured = p.spot?.featured ?: if (this.from == Source.YTM) y?.artists.orEmpty().drop(1).map { (name, id) -> BrowseItem(Ytm.TYPE_ARTIST, id, "ytm:$id", name) } else emptyList(),
