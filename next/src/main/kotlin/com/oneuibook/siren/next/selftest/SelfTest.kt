@@ -399,7 +399,7 @@ object SelfTest {
     /** K4: at most this share of the lyrics page's frames late, in %. */
     private const val LYRICS_LATE_MAX = 5.0
 
-    private fun oneUi(): String? = try {
+    internal fun oneUi(): String? = try {
         val v = Build.VERSION::class.java.getField("SEM_PLATFORM_INT").getInt(null) - 90000
         if (v <= 0) null else (v / 10000).toString() + "." + (v % 10000) / 100
     } catch (e: Throwable) { null }
@@ -612,6 +612,9 @@ object SelfTest {
         sb.append("\nmedia keys and session (last 10): ").append(logs.mediaKeys.lines().ifEmpty { listOf("none") }.joinToString(" | "))
         sb.append("\noutput switching: ").append(app.routes.line())
         sb.append("\noutput picks (last 10): ").append(logs.output.lines().ifEmpty { listOf("none") }.joinToString(" | "))
+        // (docs/WIRED_LOSSLESS_PLAN.md W1: the lines of Settings > 소리 > 신호 경로 확인's copy button)
+        val probe = com.oneuibook.siren.next.output.SignalProbe(app)
+        onMain { probe.song() }?.let { song -> sb.append("\nsignal path:\n").append(com.oneuibook.siren.next.output.SignalPath.report(probe.read(song)).prependIndent("  ")) }
         it.done(if (s.track == null) "WARN" else "INFO", if (s.track == null) "nothing playing" else kind + ", up next " + s.upNext.size, sb.toString())
     }
 
