@@ -1,9 +1,12 @@
 //! The translation engines asked over the network, https only and no redirects:
 //!  • deepl / google / papago — the official APIs with the user's own key, sent only to that service, never in an address.
 //!  • gweb — Google's keyless web translation (translate.googleapis.com, the one the browser add-on uses; no key, no
-//!    token, unofficial, so it may stop answering). A song goes in a few batches, each line followed by a marker.
+//!    token, unofficial, so it may stop answering). A song goes in a few batches, each line followed by a marker. It also
+//!    writes how Japanese sounds in Latin letters ([sound]), which is asked without a translation.
 
 use super::{Translate, already_in, by_line, guess_lang};
+use crate::reading::UNREAD;
+use regex::Regex;
 use siren_net::{Http, Request};
 use siren_text::json::{self, Object, Value};
 use siren_text::{is_blank, len, re, take, trim, web};
@@ -209,13 +212,14 @@ const GWEB_BATCH: usize = 3500;
 const GWEB_PARALLEL: usize = 2;
 const GWEB_LIMIT: Duration = Duration::from_secs(12);
 
-/// The marker after line [i] of a batch: U+E000, the index in 4 digits, U+E001 (private use, left alone by the engine).
+/// The marker after line [i] of a batch: U+E000, the index in 4 digits, U+E001 (private use, left alone by the engine
+/// where it translates).
 fn marker(i: usize) -> String {
     format!("\u{E000}{i:04}\u{E001}")
 }
 
 /// A batch's text: every line followed by a newline, its marker and a newline (the last one too, so every line ends).
-fn marked(lines: &[String]) -> String {
+fn marked(lines: &[String], marker: fn(usize) -> String) -> String {
     let line = |(i, l): (usize, &String)| format!("{}\n{}\n", l.replace('\n', " "), marker(i));
     lines.iter().enumerate().map(line).collect()
 }
@@ -241,7 +245,12 @@ fn batches(lines: &[String]) -> Vec<&[String]> {
 /// The engine's answer (`root[0][i][0]` joined) split back into [count] lines on the markers (the closing one may come back
 /// as U+E000 too); None when it is not an answer or the line count differs (nothing is laid on wrong lines).
 fn split(body: &str, count: usize) -> Option<Vec<String>> {
-    static MARK: LazyLock<regex::Regex> = LazyLock::new(|| re("\\s*\u{E000}\\s*\\d{4}\\s*[\u{E000}\u{E001}]\\s*"));
+    static MARK: LazyLock<Regex> = LazyLock::new(|| re("\\s*\u{E000}\\s*\\d{4}\\s*[\u{E000}\u{E001}]\\s*"));
+    cut(&said(body, 0)?, &MARK, count)
+}
+
+/// The answer's text: the pieces (`root[0][i]`) joined, [at] its place in each (0 the translation, 3 the sound).
+fn said(body: &str, at: usize) -> Option<String> {
     let Ok(Value::Array(root)) = json::read(body) else {
         return None;
     };
@@ -250,12 +259,16 @@ fn split(body: &str, count: usize) -> Option<Vec<String>> {
     };
     let piece = |p: &Value| {
         p.items()
-            .first()
+            .get(at)
             .filter(|t| !matches!(t, Value::Null))
             .map(Value::as_text)
     };
-    let text: String = pieces.iter().filter_map(piece).collect();
-    let mut parts: Vec<String> = MARK.split(&text).map(|p| trim(p).to_string()).collect();
+    Some(pieces.iter().filter_map(piece).collect())
+}
+
+/// [text] cut at the markers [mark]; None when there are not [count] lines.
+fn cut(text: &str, mark: &Regex, count: usize) -> Option<Vec<String>> {
+    let mut parts: Vec<String> = mark.split(text).map(|p| trim(p).to_string()).collect();
     // (every line ends with a marker: what follows the last one is empty)
     if parts.last().is_some_and(|p| is_blank(p)) {
         parts.pop();
@@ -263,14 +276,32 @@ fn split(body: &str, count: usize) -> Option<Vec<String>> {
     (parts.len() == count).then_some(parts)
 }
 
-/// [texts] into [target]: lines already in it are not sent (None for them); the rest in batches, [GWEB_PARALLEL] at once,
-/// all within [GWEB_LIMIT]. A batch that failed leaves only its own lines out; None when nothing came back.
+/// [texts] into [target]: lines already in it are not sent (None for them); None when nothing came back.
 fn gweb(net: &Arc<dyn Http>, texts: &[String], target: &str) -> Option<Vec<Option<String>>> {
     let sent: Vec<usize> = (0..texts.len())
         .filter(|i| !is_blank(&texts[*i]) && !already_in(&texts[*i], target))
         .collect();
     let lines: Vec<String> = sent.iter().map(|i| texts[*i].clone()).collect();
-    let batches: Vec<Vec<String>> = batches(&lines).into_iter().map(<[String]>::to_vec).collect();
+    let target = target.to_string();
+    let call = move |net: &dyn Http, b: &[String]| {
+        let got = split(&gweb_call(net, &marked(b, marker), "auto", &target, "t")?, b.len())?;
+        Some(got.into_iter().map(Some).collect())
+    };
+    let got = in_batches(net, &lines, Arc::new(call));
+    let mut out = vec![None; texts.len()];
+    for (i, t) in sent.into_iter().zip(got) {
+        out[i] = t;
+    }
+    out.iter().any(Option::is_some).then_some(out)
+}
+
+/// What [call] says of a batch of lines, one entry per line.
+type Call = dyn Fn(&dyn Http, &[String]) -> Option<Vec<Option<String>>> + Send + Sync;
+
+/// [lines] in batches, [GWEB_PARALLEL] at once, all within [GWEB_LIMIT]. A batch that failed leaves only its own lines out
+/// (None, as an empty answer).
+fn in_batches(net: &Arc<dyn Http>, lines: &[String], call: Arc<Call>) -> Vec<Option<String>> {
+    let batches: Vec<Vec<String>> = batches(lines).into_iter().map(<[String]>::to_vec).collect();
     let starts: Vec<usize> = batches
         .iter()
         .scan(0, |at, b| Some(std::mem::replace(at, *at + b.len())))
@@ -279,40 +310,89 @@ fn gweb(net: &Arc<dyn Http>, texts: &[String], target: &str) -> Option<Vec<Optio
     let work = Arc::new((batches, AtomicUsize::new(0), AtomicBool::new(false)));
     let (tell, told) = mpsc::channel();
     for _ in 0..GWEB_PARALLEL.min(work.0.len()) {
-        let (net, work, tell, target) = (net.clone(), work.clone(), tell.clone(), target.to_string());
+        let (net, work, tell, call) = (net.clone(), work.clone(), tell.clone(), call.clone());
         thread::spawn(move || {
             let (batches, next, over) = &*work;
             while !over.load(Ordering::Relaxed)
                 && let k = next.fetch_add(1, Ordering::Relaxed)
                 && let Some(b) = batches.get(k)
             {
-                let got = gweb_call(&*net, &marked(b), &target).and_then(|a| split(&a, b.len()));
-                let _ = tell.send((k, got));
+                let _ = tell.send((k, call(&*net, b)));
             }
         });
     }
     drop(tell);
-    let mut out = vec![None; texts.len()];
-    let mut any = false;
+    let mut out = vec![None; lines.len()];
     // (over when every worker is done, or the time is)
     while let Ok((k, got)) = told.recv_timeout(until.saturating_duration_since(Instant::now())) {
         for (j, t) in got.into_iter().flatten().enumerate() {
-            out[sent[starts[k] + j]] = Some(t).filter(|t| !t.is_empty());
-            any = true;
+            out[starts[k] + j] = t.filter(|t| !t.is_empty());
         }
     }
     work.2.store(true, Ordering::Relaxed);
-    any.then_some(out)
+    out
 }
 
-/// One batch to the keyless engine: a form POST, no key, no cookie.
-fn gweb_call(net: &dyn Http, text: &str, target: &str) -> Option<String> {
+/// One batch to the keyless engine: a form POST, no key, no cookie. [want]: t the translation, rm how it sounds.
+fn gweb_call(net: &dyn Http, text: &str, from: &str, target: &str, want: &str) -> Option<String> {
     let form = format!(
-        "client=dict-chrome-ex&sl=auto&tl={}&dt=t&q={}",
+        "client=dict-chrome-ex&sl={from}&tl={}&dt={want}&q={}",
         web::encode(target),
         web::encode(text)
     );
     post(net, GWEB, FORM, form, &[], 5000, GWEB_LIMIT.as_millis() as u64)
+}
+
+/// The times a batch is asked how it sounds: once more without the lines that spoiled its answer, and once to spare.
+const SOUND_ROUNDS: usize = 3;
+
+/// How the Japanese [texts] sound, in Latin letters ("Yoru no sora ni"): one entry per text, [UNREAD] for one the engine
+/// has no reading of, None where no answer came.
+pub fn sound(net: &Arc<dyn Http>, texts: &[String]) -> Vec<Option<String>> {
+    in_batches(net, texts, Arc::new(sound_call))
+}
+
+/// The marker after line [i] where the sound is asked: there the private-use ones do not come back, and after these a line
+/// is read as the beginning of one.
+fn sound_marker(i: usize) -> String {
+    format!("[{i:04}];")
+}
+
+/// A kanji the engine does not know (囊) changes its answer to the whole batch: every word is read by itself, its first
+/// letter a capital, the spaces are in other places, and that kanji is in Chinese (náng). So the lines with one of those
+/// are [UNREAD], and the others are asked again without them.
+fn sound_call(net: &dyn Http, lines: &[String]) -> Option<Vec<Option<String>>> {
+    static MARK: LazyLock<Regex> = LazyLock::new(|| re(r"\s*\[\s*\d{4}\s*\]\s*;\s*"));
+    static BY_WORD: LazyLock<Regex> = LazyLock::new(|| re(r"\[\s+\d{4}"));
+    static CHINESE: LazyLock<Regex> = LazyLock::new(|| re(r"(?:^|\s)[a-z]*[\p{Ll}--a-z]"));
+    let mut out = vec![None; lines.len()];
+    let mut left: Vec<usize> = (0..lines.len()).collect();
+    for _ in 0..SOUND_ROUNDS {
+        let asked: Vec<String> = left.iter().map(|i| lines[*i].clone()).collect();
+        let body = gweb_call(net, &marked(&asked, sound_marker), "ja", "ko", "rm");
+        let Some(text) = body.and_then(|b| said(&b, 3)) else {
+            break;
+        };
+        let Some(got) = cut(&text, &MARK, left.len()) else {
+            break;
+        };
+        let by_word = BY_WORD.is_match(&text);
+        let unread = |t: &str| by_word && CHINESE.is_match(t);
+        let again = got.iter().any(|t| unread(t));
+        for (i, t) in std::mem::take(&mut left).into_iter().zip(got) {
+            if unread(&t) {
+                out[i] = Some(UNREAD.into());
+            } else if again {
+                left.push(i);
+            } else {
+                out[i] = Some(t);
+            }
+        }
+        if left.is_empty() {
+            break;
+        }
+    }
+    Some(out)
 }
 
 #[cfg(test)]
@@ -364,7 +444,7 @@ mod tests {
 
     #[test]
     fn every_line_ends_with_its_marker() {
-        let q = marked(&["一行目".into(), "二\n行目".into()]);
+        let q = marked(&["一行目".into(), "二\n行目".into()], marker);
         assert_eq!(q, "一行目\n\u{E000}0000\u{E001}\n二 行目\n\u{E000}0001\u{E001}\n");
     }
 
@@ -404,7 +484,7 @@ mod tests {
         let lines: Vec<String> = (0..10).map(|i| format!("{long}{i}")).collect();
         let b = batches(&lines);
         assert_eq!(b.concat(), lines);
-        assert!(b.iter().all(|b| len(&marked(b)) <= GWEB_BATCH || b.len() == 1));
+        assert!(b.iter().all(|b| len(&marked(b, marker)) <= GWEB_BATCH || b.len() == 1));
         assert!(b.len() > 1);
         let first = format!("{long}0");
         let texts: Vec<&str> = lines.iter().map(|l| &**l).collect();
@@ -417,6 +497,74 @@ mod tests {
         let (lost, came) = got.split_at(b[0].len());
         assert!(lost.iter().all(Option::is_none));
         assert!(came.iter().all(|t| t.as_deref() == Some("줄")));
+    }
+
+    /// The answer to how a text sounds: [[[null, null, null, sound]], …].
+    fn sounding(text: String) -> String {
+        let piece = Value::Array(vec![Value::Null, Value::Null, Value::Null, text.into()]);
+        Value::Array(vec![Value::Array(vec![piece]), Value::Null, "ja".into()]).written()
+    }
+
+    fn sounds(
+        texts: &[&str],
+        f: impl Fn(&str) -> Option<String> + Send + Sync + 'static,
+    ) -> (Vec<Option<String>>, Vec<String>) {
+        let fake = Arc::new(Fake(f, Mutex::default()));
+        let net: Arc<dyn Http> = fake.clone();
+        let texts: Vec<String> = texts.iter().map(|t| t.to_string()).collect();
+        let got = sound(&net, &texts);
+        let sent = fake.1.lock().unwrap().clone();
+        (got, sent)
+    }
+
+    #[test]
+    fn how_lines_sound_is_split_on_its_own_markers() {
+        let (got, sent) = sounds(&["夜の空", "君の声", "2024年"], |_| {
+            Some(sounding(
+                "Yoru no sora [0000]; kimi no koe [0001]; 2024-nen [0002];".into(),
+            ))
+        });
+        assert_eq!(sent, ["夜の空\n[0000];\n君の声\n[0001];\n2024年\n[0002];\n"]);
+        assert_eq!(
+            got.into_iter().flatten().collect::<Vec<_>>(),
+            ["Yoru no sora", "kimi no koe", "2024-nen"]
+        );
+    }
+
+    #[test]
+    fn a_kanji_it_does_not_know_costs_only_its_own_line() {
+        // (its real answers: one 囊 has every line read word by word)
+        let (got, sent) = sounds(&["嘘をついた", "囊を開けて", "一つの"], |q| {
+            Some(sounding(if q.contains('囊') {
+                "Uso O Tsui Ta [ 0000 ] ; náng O Ake Te [ 0001 ] ; Ichi Tsu no [ 0002 ] ;".into()
+            } else {
+                "uso o tsuita [0000]; hitotsu no [0001];".into()
+            }))
+        });
+        assert_eq!(sent.len(), 2);
+        let some = |t: &str| Some(t.to_string());
+        assert_eq!(got, [some("uso o tsuita"), some(UNREAD), some("hitotsu no")]);
+        // read word by word for a reason not to be seen: taken as it is
+        let (got, sent) = sounds(&["嘘をついた"], |_| {
+            Some(sounding("Uso O Tsui Ta [ 0000 ] ;".into()))
+        });
+        assert_eq!((got, sent.len()), (vec![some("Uso O Tsui Ta")], 1));
+    }
+
+    #[test]
+    fn no_answer_or_another_line_count_gives_no_sound() {
+        for a in [
+            None,
+            Some("<html>429</html>".to_string()),
+            Some("[]".into()),
+            Some("[[]]".into()),
+            Some(answer(["번역"])),
+            Some(sounding("yoru kimi [0001];".into())),
+        ] {
+            let (got, sent) = sounds(&["夜", "君"], move |_| a.clone());
+            assert_eq!((got, sent.len()), (vec![None, None], 1));
+        }
+        assert_eq!(sounds(&[], |_| panic!("asked")).0, []);
     }
 
     #[test]

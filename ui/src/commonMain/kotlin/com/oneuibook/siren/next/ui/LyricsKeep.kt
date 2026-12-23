@@ -3,6 +3,7 @@ package com.oneuibook.siren.next.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.mocharealm.accompanist.lyrics.core.model.SyncedLyrics
 import com.mocharealm.accompanist.lyrics.ui.LyricsHooks
@@ -54,6 +55,17 @@ internal class LyricsKeep {
 
     /** No lyrics to show. */
     fun drop() { kept = null; hidden = true }
+}
+
+/**
+ * [now], or the lines before them when they are drawn the same (lyrics that took a pronunciation with Sing off): what is
+ * made of them stays.
+ */
+@Composable
+internal fun stillSame(now: List<Shown>): List<Shown> {
+    val last = remember { arrayOf(now) }
+    if (last[0] != now) last[0] = now
+    return last[0]
 }
 
 /** What the lyrics hold, given back when the system asks for it (the phone's app tells it so). */

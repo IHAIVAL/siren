@@ -91,6 +91,7 @@
     <string name="lyrics_info">歌詞の出典</string>
     <string name="lyrics_info_lyrics">歌詞：%1$s</string>
     <string name="lyrics_info_trans">翻訳：%1$s</string>
+    <string name="lyrics_info_pron_made">発音: 元にない行はGoogleが自動で読んだものです（間違うことがあります）</string>
     <string name="lyrics_info_none">なし</string>
     <string name="lyrics_info_copy">この内容をコピー</string>
     <string name="lyrics_info_pinned">手動で設定: %1$s</string>

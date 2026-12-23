@@ -1252,9 +1252,9 @@ fun PlayerScreen(
             }
             @Composable fun LyricsPart() {
             if (words != null) {
-                val pre = remember(words) { LyricsTimeline.shown(words, sing = false, preview = true) }
+                val pre = stillSame(remember(words) { LyricsTimeline.shown(words, sing = false, preview = true) })
                 val korean = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "ko"
-                val page = remember(words, s.singOn, korean) { LyricsTimeline.shown(words, s.singOn, preview = false, koreanCredits = korean) }
+                val page = stillSame(remember(words, s.singOn, korean) { LyricsTimeline.shown(words, s.singOn, preview = false, koreanCredits = korean) })
                 // (old drawSourceLine / drawEndSource: "가사 X · 번역 Y" over the first line and under the last; a tap opens
                 // the source sheet. 0.0.9 feedback, "가사 맨위 맨 아래에 출처 표기 하는거 없음")
                 val ctxL = androidx.compose.ui.platform.LocalContext.current

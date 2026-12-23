@@ -42,6 +42,7 @@ impl Backing {
             .put("t", &*self.text)
             .put_some("tr", self.trans.as_deref())
             .put_some("pr", self.pron.as_deref())
+            .put_some("pm", self.pron_made.as_deref())
             .put_if(!self.words.is_empty(), "w", words_json(&self.words))
     }
 
@@ -53,6 +54,7 @@ impl Backing {
             words: words(o.array("w").unwrap_or_default())?,
             trans: some_text(o, "tr"),
             pron: some_text(o, "pr"),
+            pron_made: some_text(o, "pm"),
         })
     }
 }
@@ -67,6 +69,7 @@ impl Lyrics {
                 .put("x", l.explicit_end)
                 .put_some("tr", l.trans.as_deref())
                 .put_some("pr", l.pron.as_deref())
+                .put_some("pm", l.pron_made.as_deref())
                 .put_some("w", l.words.as_deref().map(words_json))
                 .put_if(l.voice != 0, "v", l.voice)
                 .put_some("b", l.backing.as_ref().map(Backing::json))
@@ -98,6 +101,7 @@ impl Lyrics {
                 words,
                 trans: some_text(x, "tr"),
                 pron: some_text(x, "pr"),
+                pron_made: some_text(x, "pm"),
                 explicit_end: x.get("x")?.as_bool()?,
                 note: false,
                 voice: x.int("v", 0),
@@ -371,6 +375,19 @@ mod tests {
         assert!(!f.exists() && d.path("in/b.json").exists());
         forget(&d.path("in"), true);
         assert!(!d.path("in/b.json").exists());
+    }
+
+    #[test]
+    fn a_machines_pronunciation_is_kept_apart() {
+        let mut l = lyrics("LRCLIB");
+        assert!(!l.json().written().contains("\"pm\""));
+        l.lines[0].pron_made = Some("기계".into());
+        l.lines[0].backing = Some(Backing {
+            pron: Some("사람".into()),
+            pron_made: Some("기계".into()),
+            ..Backing::default()
+        });
+        assert_eq!(Lyrics::from_json(&l.json()), Some(l));
     }
 
     #[test]

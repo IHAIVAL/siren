@@ -91,6 +91,7 @@
     <string name="lyrics_info">가사 출처</string>
     <string name="lyrics_info_lyrics">가사: %1$s</string>
     <string name="lyrics_info_trans">번역: %1$s</string>
+    <string name="lyrics_info_pron_made">발음: 출처에 없는 줄은 Google이 자동으로 읽었어요 (틀릴 수 있어요)</string>
     <string name="lyrics_info_none">없음</string>
     <string name="lyrics_info_copy">이 내용 복사</string>
     <string name="lyrics_info_pinned">직접 연결: %1$s</string>

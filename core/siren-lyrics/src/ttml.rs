@@ -507,6 +507,7 @@ impl File {
                 words: behind_words,
                 trans: behind_trans.filter(|t| has_hangul(t)),
                 pron: behind_romaji.and_then(|t| read_in_hangul(&behind, &t)),
+                pron_made: None,
                 text: behind,
             });
             let line = if start >= 0 {
