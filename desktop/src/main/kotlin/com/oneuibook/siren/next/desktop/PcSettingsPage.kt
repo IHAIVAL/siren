@@ -83,6 +83,7 @@ fun PcSettingsPage(app: PcApp, page: String, padding: PaddingValues, root: Boole
         "appearance" -> R.string.set_appearance
         "lyrics" -> R.string.set_lyrics
         "about" -> R.string.set_about
+        "soloist" -> R.string.sol_title
         else -> R.string.tab_settings
     })
     PageFrame(title, padding, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null) {
@@ -98,6 +99,7 @@ fun PcSettingsPage(app: PcApp, page: String, padding: PaddingValues, root: Boole
                     "appearance" -> Appearance(app)
                     "lyrics" -> Lyrics(app)
                     "about" -> About(app)
+                    "soloist" -> SoloistPage(app)
                     else -> Main(app)
                 }
                 Spacer(Modifier.height(24.dp))
@@ -240,7 +242,7 @@ private val CLIENT_ID = Regex("(?<![0-9A-Fa-f])[0-9A-Fa-f]{32}(?![0-9A-Fa-f])")
 /** A Client ID in what was copied (words or an address around it are fine), or null. */
 internal fun clientIdIn(text: String): String? = CLIENT_ID.find(text)?.value?.lowercase()
 
-private fun copy(text: String) = Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
+internal fun copy(text: String) = Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
 
 /** The phone's first setup (SetupGuidePage) without its web player's sign-in, which the PC does not use. */
 @Composable
@@ -413,4 +415,5 @@ private fun About(app: PcApp) {
         GroupRow(stringResource(R.string.pc_report), BIcon.LIST, onClick = { copy(app.report()); Toast.makeText(app, R.string.copied, Toast.LENGTH_SHORT).show() })
     }
     Caption(stringResource(R.string.pc_report_note))
+    Group(null) { GroupRow(stringResource(R.string.sol_title), BIcon.WAVE, stringResource(R.string.sol_row_note), { app.browse.open(Route.Settings("soloist")) }) }
 }

@@ -16,6 +16,7 @@ import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.awt.EventQueue
@@ -37,6 +38,21 @@ class PcShellTest : PcWindowRig() {
             assertTrue(p, colours(shot("settings_$p", 0.8f)) > 20)
             EventQueue.invokeAndWait { BackStack.back() }
         }
+    }
+
+    @Test fun `the Soloist check has its steps from top to bottom, and is not there until it is opened`() {
+        EventQueue.invokeAndWait { scene.close() }
+        scene = window(1280, 4600)
+        assertFalse(File(dir, "app/soloist-probe").exists())
+        EventQueue.invokeAndWait { app.browse.open(Route.Settings("soloist")) }
+        val before = shot("soloist", 0.8f)
+        EventQueue.invokeAndWait {
+            app.soloist.results = SoloistResults(windows = "Windows 11 (10.0.26340.1, amd64)", outRate = 48000, outChannels = 2, outSample = "f32", zipSha = "ab".repeat(32), exeSha = "cd".repeat(32), signature = 0, signer = "Spotify AB",
+                version = SoloistSaid(0, text = "soloist 2.1.0"), help = SoloistSaid(0, text = "Usage: soloist"), number = "2.1.0", built = "2026-12-01", daysLeft = 68, keyExit = 0, keyInFiles = false,
+                starts = listOf(SoloistStart(SoloistWay.NORMAL, lines = 40, portMs = 900, answeredMs = 1400, pairedMs = 21000)), firewall = SoloistAnswer.SHOWN, qualities = listOf(SoloistQuality(100, "lossless", 24)), playedMs = 30000,
+                web = SoloistWebApi(200, true, "speaker", true, 200, 1200, SoloistEnd.STOPPED), fadeWindows = SoloistFade(sounds = 1, answer = SoloistAnswer.SMOOTH), fadeSoloist = SoloistFade(from = 100, sent = 205, steps = 17))
+        }
+        assertTrue(colours(shot("soloist_done", 0.8f)) > colours(before) / 2)
     }
 
     @Test fun `a song of the user's plays beside the pages, with its cover and menus`() {
