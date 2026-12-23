@@ -32,6 +32,9 @@ import com.mocharealm.accompanist.lyrics.ui.preparation.LineVariantBinding
 import com.mocharealm.accompanist.lyrics.ui.preparation.PreparedLine
 import com.mocharealm.accompanist.lyrics.ui.preparation.PreparedRow
 
+/** (Siren, duet) How strong background vocals are beside their line. */
+const val BackingAlpha = 0.7f
+
 /** Everything a band needs that does not depend on which variant owns it. */
 private class BandRenderEnv(
     val playback: LyricsPlaybackState,
@@ -64,16 +67,8 @@ internal fun PreparedLineText(
         )
     }
     if (prepared.source is KaraokeLine.AccompanimentKaraokeLine) {
-        LyricsReveal(
-            visible = playback.line(prepared).visible.value,
-            animateInitial = true,
-            origin = TransformOrigin(
-                if (prepared.rightAligned) 1f else 0f,
-                if (prepared.revealFromBottom) 1f else 0f,
-            ),
-        ) {
-            content(modifier.graphicsLayer { alpha = 0.6f })
-        }
+        // (Siren, duet: always there, LyricsPlaybackState; at 0.6 as published it was hard to read before it is sung)
+        content(modifier.graphicsLayer { alpha = BackingAlpha })
     } else {
         content(modifier)
     }
@@ -142,7 +137,11 @@ private fun PreparedLineContent(
         modifier
             .fillMaxWidth()
             .padding(
-                vertical = verticalPadding,
+                top = verticalPadding,
+                // (Siren, duet: background vocals close their line, with no room of their own under them)
+                bottom = if (prepared.source is KaraokeLine.AccompanimentKaraokeLine) 0.dp else verticalPadding,
+            )
+            .padding(
                 horizontal =
                     if (prepared.source is KaraokeLine.AccompanimentKaraokeLine) 0.dp else 16.dp,
             ),

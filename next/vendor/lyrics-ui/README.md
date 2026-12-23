@@ -29,3 +29,11 @@ Changes made here (Siren, 12-06):
   returned null and the page drew nothing until the new geometry was ready, then its lines came back one a frame.
   `KaraokeLyricsView` passes `warmUp` (`warmShownLines`): the replacement's rasters for the lines it will show are made
   first, so the scenes change in one frame. Other lyrics (another song) start empty, as published.
+- 3.14.0 (user 12-23, "듀엣 좌우 가사와 배경 보컬"): background vocals (`AccompanimentKaraokeLine`) are always there under their
+  line, dim until they are sung, where they had opened with their line and closed after it and moved the lines under it
+  (`internal/playback/LyricsPlaybackState.kt`, `LyricsPlaybackTimeline.kt`, `preparation/PreparedLine.kt`). Those that begin
+  before their line are under it too, their caption is as much smaller as they are, a caption's row on the right ends at
+  its last letter (`internal/preparation/LyricsPreparation.kt`); 8dp between them and their line, none under them, at 0.7
+  (`BackingAlpha`; `internal/layout/LyricsItemHeight.kt`, `internal/rendering/PreparedLineText.kt`,
+  `composable/lyrics/KaraokeLyricsView.kt` for the list's height). The list goes to the next line when that starts, also
+  while the background vocals of the last one sound; these stay lit.

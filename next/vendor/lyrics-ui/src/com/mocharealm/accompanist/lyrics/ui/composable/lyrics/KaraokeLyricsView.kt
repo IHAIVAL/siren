@@ -211,7 +211,9 @@ fun KaraokeLyricsView(
                                         8f * density.density
                                     else 0f) +
                                     (line?.translation?.size?.height ?: 0) +
-                                    (line?.phonetic?.size?.height ?: 0))
+                                    (line?.phonetic?.size?.height ?: 0) +
+                                    // (Siren, duet: the background vocals are always there)
+                                    (line?.after?.sumOf { it.settledHeight(timeline.state, showTranslation, showPhonetic, density.density, nested = true).toDouble() } ?: 0.0).toFloat())
                                 .toInt(),
                     )
                 }

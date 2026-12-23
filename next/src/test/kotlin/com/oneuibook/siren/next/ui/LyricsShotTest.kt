@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.oneuibook.siren.next.lyrics.Backing
 import com.oneuibook.siren.next.lyrics.Line
 import com.oneuibook.siren.next.lyrics.Lyrics
 import com.oneuibook.siren.next.lyrics.LyricsTimeline
@@ -35,7 +36,8 @@ class LyricsShotTest {
     /** Where the synced page's letters start in a page 24dp in: the library's 16dp inside it. */
     private val SYNCED_START = 24f + 16f
 
-    @Before fun pace() = Frames.pace()
+    // (each test its own frames: after another one a page stayed empty)
+    @Before fun pace() { Frames.pace(); Frames.fresh() }
 
     private val song = Lyrics(listOf(
         Line(0, 0, "作词 : Someone"),
@@ -274,7 +276,6 @@ class LyricsShotTest {
      * room by itself is drawn smaller, all of it.
      */
     @Test fun theSheetLeavesTheLineItsSize() {
-        Frames.fresh()
         val lines = LyricsTimeline.shown(song, sing = false, preview = true)
         // how tall the drawn line is, dp, in a box of 100dp with [room] dp over its foot
         fun tall(name: String, room: Float?, up: Float = 1f): Float {
@@ -296,5 +297,62 @@ class LyricsShotTest {
         assertEquals("a line with no room: all of it, in the room", alone * 0.8f, tall("small", alone * 0.8f), 1f)
         val half = tall("half", rest - 4f, up = 0.5f)
         assertTrue("on its way: $half between $alone and $rest", half > alone + 2f && half < rest - 2f)
+    }
+
+    private val duet = Lyrics(listOf(
+        Line(1000, 4000, "Leave the light on", trans = "불을 켜 둬", voice = 1, backing = Backing(3000, 6000, "ooh the light", trans = "오 불빛")),
+        Line(5000, 7000, "I will be home", trans = "집에 갈게", voice = 2, backing = Backing(6500, 9000, "be home")),
+        Line(8000, 9500, "Two windows", voice = -1),
+        Line(18_000, 20_000, "One more mile", voice = 2),
+    ), synced = true)
+
+    private fun rightmost(b: Bitmap, y0: Int, y1: Int, min: Int): Int =
+        (b.width - 1 downTo 0).firstOrNull { x -> bright(b, x, y0, x + 1, y1, min) > 0 } ?: -1
+
+    /**
+     * (12-23, "듀엣 좌우 가사와 배경 보컬") The lyrics page of a duet: the other singer's line ends at the lines' right edge,
+     * its translation too, and the background vocals are under their line's translation, on its side and smaller. The next
+     * line goes to its place at its start, the last one's background vocals sounding on.
+     */
+    @Test fun aDuetsPage() {
+        val lines = LyricsTimeline.shown(duet, sing = false, preview = false)
+        fun page(at: Long) = shot("duet_page_$at", 411, 700) {
+            LyricsPage(lines, { at }, {}, Modifier.padding(horizontal = 24.dp).size(363.dp, 700.dp), anchor = 200.dp)
+        }
+        // the letters between two heights (dp): where they begin and end, and how tall all of them are
+        fun Pair<Bitmap, Float>.box(from: Int, to: Int): FloatArray {
+            val (b, d) = this
+            val y0 = (from * d).toInt(); val y1 = (to * d).toInt()
+            val rows = (y0 until y1).filter { bright(b, 0, it, b.width, it + 1, 80) > 0 }
+            assertTrue("letters between $from and $to dp", rows.isNotEmpty())
+            return floatArrayOf(leftmost(b, y0, y1, 80) / d, rightmost(b, y0, y1, 80) / d, (rows.last() - rows.first()) / d)
+        }
+        val left = SYNCED_START; val right = 411f - SYNCED_START
+        val first = page(3_600)
+        val line = first.box(196, 236); val behind = first.box(264, 290)
+        assertEquals("the first singer's line on the left", left, line[0], 3f)
+        assertEquals("what sounds behind it under its translation, on its side", left, behind[0], 3f)
+        assertTrue("and smaller: ${behind[2]} of ${line[2]}", behind[2] < line[2] * 0.85f)
+        val second = page(5_400)
+        val other = second.box(196, 236); val caption = second.box(236, 262)
+        assertEquals("the other singer's line at the right edge, in its place while the first one's background sounds", right, other[1], 3f)
+        assertTrue("and not from the left: ${other[0]}", other[0] > 120f)
+        assertEquals("its translation too", right, caption[1], 3f)
+        assertTrue(caption[0] > 200f)
+    }
+
+    /** (user 12-23 on the pictures of a duet, "미리보기에선 하지 말자 이거") The preview of a duet, point for point as one singer's. */
+    @Test fun aDuetsPreviewLooksAsOneSingers() {
+        val alone = duet.copy(lines = duet.lines.map { it.copy(voice = 0, backing = null) })
+        // (a line and its background; the other singer's; its background alone; a break)
+        for (at in listOf(3_600L, 5_400L, 7_600L, 14_000L)) {
+            val (a, b) = listOf(duet, alone).mapIndexed { i, l ->
+                val pre = LyricsTimeline.shown(l, sing = true, preview = true)
+                shot("duet_preview_${at}_$i", 411, 160, drawn = { at == 7_600L || bright(it, 0, 0, it.width, it.height, 120) > 0 }) {
+                    LyricsPreview(pre, { at }, Modifier.offset(24.dp, 20.dp).size(363.dp, 110.dp))
+                }.first
+            }
+            assertTrue("at $at", a.sameAs(b))
+        }
     }
 }
