@@ -402,18 +402,26 @@ internal fun rememberAnimationsOn(): Boolean {
     return remember(ctx) { Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f }
 }
 
+/** [CoverCard]'s corners. */
+internal val COVER_CARD_ROUND = 16.dp
+
 /** Cover with its title and second line on it over a dark fade (user 12-01 "앨범안에 글자넣어"); artists: [ArtistCard]. */
 @Composable
-fun CoverCard(it: BrowseItem?, sizeDp: Dp, onClick: (() -> Unit)?) {
+fun CoverCard(it: BrowseItem?, sizeDp: Dp, onClick: (() -> Unit)?) = CoverCard(it, sizeDp, null, onClick)
+
+/** [whole]: the tile this card is part of, with what stands on it (a source's mark); null: the card is a tile of its own. */
+@Composable
+internal fun CoverCard(it: BrowseItem?, sizeDp: Dp, whole: Tile?, onClick: (() -> Unit)?) {
     val look = LocalLook.current
     if (it != null && it.isArtist) { ArtistCard(it, sizeDp, onClick); return }
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(COVER_CARD_ROUND)
     if (it == null) { Box(Modifier.size(sizeDp).background(look.chip, shape)); return }
     val small = sizeDp < 130.dp
     val shadow = Shadow(Color(0x66000000), Offset(0f, 1.5f), 9f)
     val menu = LocalItemMenu.current
     val fold = LocalRailCard.current
-    Box(Modifier.size(sizeDp).pressable(Press.BUTTON, onClick, onLong = if (it.isTrack && menu != null) ({ menu(it) }) else null).clipRailCard(fold, shape).semantics { contentDescription = it.title + if (it.subtitle.isEmpty()) "" else ", " + it.subtitle }) {
+    val own = if (whole == null) rememberTile(it, COVER_CARD_ROUND) else null
+    Box(Modifier.size(sizeDp).pressable(Press.BUTTON, (whole ?: own).tap(onClick), onLong = if (it.isTrack && menu != null) ({ menu(it) }) else null).tile(own).clipRailCard(fold, shape).semantics { contentDescription = it.title + if (it.subtitle.isEmpty()) "" else ", " + it.subtitle }) {
         Art(it.image, Modifier.matchParentSize(), shape)
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color(0x00000000), 0.333f to Color(0x00000000),
             0.667f to Color(0x59000000), 1f to Color(0xD9000000)), shape).border(0.7.dp, look.coverRim, shape))
@@ -431,8 +439,9 @@ fun CoverCard(it: BrowseItem?, sizeDp: Dp, onClick: (() -> Unit)?) {
 @Composable
 fun ArtistCard(it: BrowseItem, sizeDp: Dp, onClick: (() -> Unit)?) {
     val look = LocalLook.current
-    Column(Modifier.width(sizeDp).pressable(Press.ROW, onClick)) {
-        Art(it.image, Modifier.size(sizeDp), CircleShape, glyph = BIcon.ARTIST)
+    val tile = rememberTile(it, 0.dp, circle = true)
+    Column(Modifier.width(sizeDp).pressable(Press.ROW, tile.tap(onClick))) {
+        Art(it.image, Modifier.size(sizeDp).tile(tile), CircleShape, glyph = BIcon.ARTIST)
         BasicText(it.title, Modifier.fillMaxWidth().padding(top = 8.dp), style = Type.cardTitle.copy(color = look.text, textAlign = TextAlign.Center),
             maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (it.subtitle.isNotEmpty()) BasicText(it.subtitle, Modifier.fillMaxWidth().padding(top = 2.dp),

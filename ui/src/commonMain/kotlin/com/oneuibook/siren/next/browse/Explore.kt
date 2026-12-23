@@ -191,9 +191,10 @@ internal fun SmallCard(it: BrowseItem?, size: Dp, liked: Boolean, onClick: (() -
     val look = LocalLook.current
     val circle = it?.isArtist == true
     val menu = LocalItemMenu.current
-    Column(Modifier.width(size).pressable(Press.BUTTON, onClick, onLong = if (it?.isTrack == true && menu != null) ({ menu(it) }) else null)) {
+    val tile = rememberTile(it, 10.dp, circle)
+    Column(Modifier.width(size).pressable(Press.BUTTON, tile.tap(onClick), onLong = if (it?.isTrack == true && menu != null) ({ menu(it) }) else null)) {
         if (it == null) androidx.compose.foundation.layout.Box(Modifier.size(size).background(look.chip, RoundedCornerShape(10.dp)))
-        else Art(it.image, Modifier.size(size), if (circle) CircleShape else RoundedCornerShape(10.dp), glyph = if (circle) BIcon.ARTIST else BIcon.NOTE)
+        else Art(it.image, Modifier.size(size).tile(tile), if (circle) CircleShape else RoundedCornerShape(10.dp), glyph = if (circle) BIcon.ARTIST else BIcon.NOTE)
         val align = if (circle) TextAlign.Center else TextAlign.Start
         Row(Modifier.fillMaxWidth().padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
             BasicText(it?.title ?: " ", Modifier.weight(1f), style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = look.text, textAlign = align),

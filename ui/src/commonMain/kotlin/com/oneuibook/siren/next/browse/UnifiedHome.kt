@@ -280,9 +280,11 @@ private fun Songs(m: BrowseModel, a: BrowseActions, rows: List<LibraryRow>, chec
 @Composable
 private fun MarkedCard(it: BrowseItem, size: Dp, onClick: () -> Unit) {
     val from = if (it.isArtist) null else UnifiedLibrary.markOf(it)
-    Box {
-        CoverCard(it, size, onClick)
-        if (from != null) Box(Modifier.size(size)) {
+    if (from == null) { CoverCard(it, size, onClick); return }
+    val tile = rememberTile(it, COVER_CARD_ROUND)
+    Box(Modifier.tile(tile)) {
+        CoverCard(it, size, tile, onClick)
+        Box(Modifier.size(size)) {
             Box(Modifier.align(Alignment.TopEnd).padding(7.dp).testTag(TAG_CARD_MARK)) { SourceMarks(listOf(from), 20.dp) }
         }
     }

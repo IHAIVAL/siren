@@ -490,14 +490,16 @@ fun PlayerScreen(
         // (old MainActivity.onBackPressed: a menu, then np.backStep (song info, queue, the turned cover, the second pane,
         // the lyrics), then the pages' own Back, then the player closes. The pages' handler is the later one, so it asks
         // here first: BrowseModel.backFirst)
+        // (alone, what is open in the player is open beside the pages too while it is shut)
+        val held = { (motion.open.targetValue > 0f || alone) && (motion.inner || moves.flipTo > 0f) }
         val inner = {
-            // (alone, what is open in the player is open beside the pages too while it is shut)
-            if ((motion.open.targetValue <= 0f && !alone) || !(motion.inner || moves.flipTo > 0f)) false
+            if (!held()) false
             else { if (motion.sheet.targetValue <= 0f && moves.flipTo > 0f) moves.toggleFlip() else motion.backStep(); true }
         }
         androidx.compose.runtime.DisposableEffect(motion, moves) {
             app.browse.backFirst = inner
-            onDispose { app.browse.backFirst = null }
+            app.browse.backHeld = held
+            onDispose { app.browse.backFirst = null; app.browse.backHeld = null }
         }
         BackHandler(enabled = (motion.open.targetValue > 0f || alone && motion.inner) && menus?.open != true) { if (!inner()) motion.back(splits) }
         val sNow by androidx.compose.runtime.rememberUpdatedState(s)
