@@ -155,7 +155,7 @@ internal fun PlayerPreview(modifier: Modifier = Modifier, focus: Boolean = false
                     Box(Modifier.fillMaxSize().hazeSource(back)) {
                         StageBack(art, dark = dark)
                         CoverStage(art, lay.cover.offset(-o.l, -o.t), if (o.t <= 0.5f) win.insets.top else 0f,
-                            phone = lay.sheetTravel > 1f, mirror = lay.mirror, wash = lay.wash, dark = dark, radius = lay.coverRadius)
+                            phone = lay.sheetTravel > 1f, mirror = lay.mirror, dark = dark, radius = lay.coverRadius)
                     }
                     val from = stringResource(R.string.strip_playing_from)
                     NowStrip(lay.strip.offset(-o.l, -o.t), lay.stripAlpha, lay.stripWide, 0f, art?.cover, from,

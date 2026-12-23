@@ -787,12 +787,12 @@ fun PlayerScreen(
             val landed = moves.landed(shownId)
             val sw = if (landed) 0f else moves.swipe.value
             val cv = lay.cover.offset(-o.l, -o.t)
-            // (the clip leaves where the cover changes or goes: the phone's lyrics page, the queue / info sheet, a turn, a
-            // song's slide; there the cover's own transition shows as it is, one implementation each, 4.1)
+            // (the clip leaves where the cover changes or goes: the phone's lyrics page, a turn, a song's slide; under the
+            // queue / info sheet it stays, docs/CIDER_MOTION_PLAN.md 4; there the cover's own transition shows as it is, one implementation each, 4.1)
             // (b65 G2: a turn and a held press take the clip away over the one switch time, never at once; on a pull it
             // slides with the stage as the cover does)
             val clipAway = if (flipFace != null) 0f else clipAwayK.value
-            val clipHide = (1f - lay.pour).coerceIn(0f, 1f) * (1f - lay.wash).coerceIn(0f, 1f) * FlipFrame.clipK(fk, flipFace != null, clipAway)
+            val clipHide = (1f - lay.pour).coerceIn(0f, 1f) * FlipFrame.clipK(fk, flipFace != null, clipAway)
             val clipK = if (clipShow.face == null || clipPending) 0f else clipShow.k * clipHide
             // (the cover gives way to the clip, or on a landing frame to the incoming still, b68 J2)
             val faceK = if (pendingStill != null) clipHide else clipK
@@ -804,6 +804,9 @@ fun PlayerScreen(
                     !FlipFrame.turning(fk) && moves.flipTo <= 0f, fk)
             }
             val paneBox = LBox(0f, 0f, o.w, o.h)
+            // (how far the phone's queue / info sheet is up; 0 where they open in a column. SheetLook: its shade stands in
+            // for the veils behind the block as it comes)
+            val sheetK = (motion.progress.sheet * lay.raise).coerceIn(0f, 1f)
             val stageBox = st ?: LBox(0f, 0f, o.w, o.h)
             // (b68 V1: the clip's own column, the stage without the cover's melt)
             val clipBox = lay.clipStage?.offset(-o.l, -o.t) ?: stageBox
@@ -845,7 +848,7 @@ fun PlayerScreen(
             val veilPlateau = lay.plateau.offset(-o.l, -o.t)
             val veiled = !com.oneuibook.siren.next.settings.Looks.plateauFace && com.oneuibook.siren.next.layout.CanvasFit.plateauIn(clipBox, veilPlateau) != null
             @Composable fun Veil(c: com.oneuibook.siren.next.art.Clip, k: () -> Float) {
-                if (veiled && !c.onCover) ClipVeil(clipBox, veilPlateau.t, placeClip(c).pic.b, k)
+                if (veiled && !c.onCover) ClipVeil(clipBox, veilPlateau.t, placeClip(c).pic.b, { k() * (1f - sheetK) })
             }
             // (3.8.4: a picture whose fade begins in the bar counts, CanvasFit.Placed.top: 25dp down under a 24dp bar)
             val clipUnderBar = clipFit != null && !onCover && clipK > 0.001f && clipFit.pic.t + lay.pane.t < maxOf(win.insets.top, clipFit.top)
@@ -866,7 +869,7 @@ fun PlayerScreen(
             val clipStill = clipOn?.let { f -> clipShow.still(f) ?: clipShow.held?.takeIf { clipShow.heldClip?.file == f.file } }
             val clipGlow = if (clipOn != null) clipShow.glow else null
             val scene = sceneArt?.let { a ->
-                TopLight.Scene(a, paneBox, cv, lay.sheetTravel > 1f, lay.mirror, themeDark, lay.pour, lay.pourAt.offset(-o.l, -o.t), lay.wash, lay.coverAlpha, st,
+                TopLight.Scene(a, paneBox, cv, lay.sheetTravel > 1f, lay.mirror, themeDark, lay.pour, lay.pourAt.offset(-o.l, -o.t), lay.coverAlpha, st,
                     clip = clipStill?.asAndroidBitmap(), clipFile = if (clipOn != null) clipFit?.file else null, clipPic = if (clipOn != null) clipFit?.pic else null,
                     glow = clipGlow?.let { g -> { c: android.graphics.Canvas, r: android.graphics.RectF -> paintGlow(c, g, r, 1f) } })
             }
@@ -874,14 +877,16 @@ fun PlayerScreen(
             // (beside the pages the icons are at the bar's right end; across the window at both)
             val barSpot = LBox(if (beside) o.w * 0.4f else 0f, 0f, o.w, win.insets.top.coerceAtLeast(8f))
             val moreSpot = LBox(moreL.cx - moreL.w * 0.2f, moreL.cy - moreL.h * 0.25f, moreL.cx + moreL.w * 0.2f, moreL.cy + moreL.h * 0.25f)
+            // (where the raised block will stand, for the shade behind it, SheetLook)
+            val blockSpot = if (lay.sheetTravel > 1f) LBox(0f, lay.mini.t - o.t, o.w, lay.mini.b - o.t) else null
             // (a clip whose still is not read: not known, the old rule)
             val blind = clipOn != null && clipStill == null
-            androidx.compose.runtime.LaunchedEffect(sceneArt, scene?.clip, clipGlow == null, scene?.places(), themeDark, beside, blind, topLight.tick) {
+            androidx.compose.runtime.LaunchedEffect(sceneArt, scene?.clip, clipGlow == null, scene?.places(), blockSpot, themeDark, beside, blind, topLight.tick) {
                 if (scene == null || blind) { topLight.clear(); return@LaunchedEffect }
                 // (a fade from song to song: with its middle; the same picture moving: once it stands)
                 if (!topLight.newPicture(scene)) repeat(TopLight.SETTLE_FRAMES) { androidx.compose.runtime.withFrameNanos { } }
                 else dissolve?.let { dv -> androidx.compose.runtime.snapshotFlow { dissolve !== dv || dv.k.value >= 0.5f }.first { it } }
-                topLight.look(scene, barSpot, moreSpot, d.density)
+                topLight.look(scene, barSpot, moreSpot, d.density, blockSpot)
             }
             val turned = fk >= 0.5f
             val barLight = if (turned) false else topLight.bar
@@ -939,7 +944,7 @@ fun PlayerScreen(
                 }) {
                     CrossArt(shown.art, ownArt, ownK) { a -> CoverStage(a, cv, if (o.t <= 0.5f) win.insets.top else 0f,
                         phone = lay.sheetTravel > 1f, mirror = lay.mirror * (1f - if (glowLive) faceK else 0f),
-                        pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash, dark = themeDark, radius = lay.coverRadius,
+                        pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), dark = themeDark, radius = lay.coverRadius,
                         coverK = (1f - faceK) * lay.thumbK) }
                     // (3.6.0 item 4: the landing frame's still stands as its clip will, StillFace)
                     if (pendingStill != null && shownClip != null)
@@ -1028,7 +1033,7 @@ fun PlayerScreen(
                                 Veil(oc, { 1f })
                             } else CoverStage(dv.leaving, cv, if (o.t <= 0.5f) win.insets.top else 0f,
                                 phone = lay.sheetTravel > 1f, mirror = lay.mirror,
-                                pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash, dark = themeDark, radius = lay.coverRadius, coverK = lay.thumbK)
+                                pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), dark = themeDark, radius = lay.coverRadius, coverK = lay.thumbK)
                         }
                     }
                 }
@@ -1064,7 +1069,7 @@ fun PlayerScreen(
                             Veil(fc, { 1f })
                         } else CoverStage(shown.art, cv, if (o.t <= 0.5f) win.insets.top else 0f,
                             phone = lay.sheetTravel > 1f, mirror = lay.mirror,
-                            pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash, dark = themeDark, radius = lay.coverRadius, coverK = lay.thumbK)
+                            pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), dark = themeDark, radius = lay.coverRadius, coverK = lay.thumbK)
                     }
                 }
             }
@@ -1270,10 +1275,20 @@ fun PlayerScreen(
                 }
             }
             val sheetOn = lay.queueAlpha > 0f
-            // the phone: the strip grown into the sheet, one dark surface from the strip's top down, the list under it;
+            // the phone: the strip grown into the sheet, one opaque surface from the strip's top down, the list under it;
             // two columns: the list in the right column, as the lyrics (old panelRect)
-            if (sheetOn && lay.wash > 0f) Box(Modifier.at(LBox(lay.content.l, lay.strip.t, lay.content.r, lay.content.b)).graphicsLayer { alpha = lay.wash.coerceIn(0f, 1f) }
-                .background(Color(SHEET_FACE), RoundedCornerShape(topStart = SHEET_R.dp, topEnd = SHEET_R.dp)))
+            // (SheetLook: a calm colour of the cover's, whole from the first part of the way; a shade of it behind the block)
+            if (sheetOn && sheetK > 0f) {
+                val blend = androidx.compose.animation.core.tween<Color>(ArtChange.blendMs(PAL_BLEND_MS), easing = PlayerMotion.EASE)
+                val faceTo = SheetLook.face(s.palette)
+                val sheetFace by androidx.compose.animation.animateColorAsState(Color(faceTo), blend, label = "sheetFace")
+                val shade by androidx.compose.animation.core.animateFloatAsState(SheetLook.shade(topLight.block, clipOn != null, faceTo),
+                    androidx.compose.animation.core.tween(ArtChange.blendMs(PAL_BLEND_MS), easing = PlayerMotion.EASE), label = "sheetShade")
+                val (from, whole, foot) = SheetLook.shadeAt(lay.strip.t, lay.content.t + win.insets.top)
+                SheetShade(Modifier.placeTop(LBox(lay.content.l, from, lay.content.r, foot).offset(-o.l, -o.t)).ciMark("sheet_shade"), sheetFace, (whole - from) / (foot - from), shade * sheetK)
+                Box(Modifier.at(LBox(lay.content.l, lay.strip.t, lay.content.r, lay.content.b)).ciMark("sheet_face").graphicsLayer { alpha = SheetLook.faceK(sheetK) }
+                    .background(sheetFace, RoundedCornerShape(topStart = SheetLook.R.dp, topEnd = SheetLook.R.dp)))
+            }
             if (sheetOn && motion.info) {
                 // (beside the cover the song info starts under ⋮, old infoPaneTop; the phone's sheet has it under its head)
                 val infoBox = if (lay.sheetTravel > 1f) lay.sheetPanel
@@ -1329,7 +1344,7 @@ fun PlayerScreen(
             val auto = s.context.kind == com.oneuibook.siren.next.state.ContextKind.AUTOPLAY
             val from = stringResource(if (auto) R.string.strip_next_autoplay else R.string.strip_playing_from)
             val outName = label.name.ifEmpty { stringResource(R.string.this_phone) }
-            NowStrip(lay.strip.offset(-o.l, -o.t), lay.stripAlpha, lay.stripWide, motion.progress.sheet * lay.raise, shown.art?.cover,
+            NowStrip(lay.strip.offset(-o.l, -o.t), lay.stripAlpha, lay.stripWide, sheetK, shown.art?.cover,
                 from,
                 if (auto) s.upNext.firstOrNull()?.let { "${it.title} · ${it.artist}" }.orEmpty() else s.context.name.ifEmpty { shownTrack?.album.orEmpty() },
                 label.copy(name = outName), dark, back = stageBackdrop, wash = if (com.oneuibook.siren.next.settings.Looks.plateauGlow) s.palette.glow.take(2) else null, count = s.context.count, onTap = { motion.toggleSheet() }, onOutput = actions::output, onPill = { if (swipeUp()) motion.sheetUpOrDown() else motion.toggleSheet() },
@@ -1349,7 +1364,7 @@ fun PlayerScreen(
             val shadeTo by androidx.compose.animation.core.animateFloatAsState(
                 if (com.oneuibook.siren.next.settings.Looks.plateauFace) 0f else BareShade.of(s.palette),
                 androidx.compose.animation.core.tween(ArtChange.blendMs(PAL_BLEND_MS), easing = PlayerMotion.EASE), label = "bareShade")
-            val shadeK = shadeTo * plA * (1f - lay.plateauFold.coerceIn(0f, 1f))
+            val shadeK = shadeTo * plA * (1f - lay.plateauFold.coerceIn(0f, 1f)) * (1f - sheetK)
             if (shadeK > 0.004f) {
                 val sb = BareShade.box(pl, o)
                 val sideL = sb.l > o.l + 0.5f; val sideR = sb.r < o.r - 0.5f
@@ -1366,7 +1381,7 @@ fun PlayerScreen(
                 }
             }
             if (plA > 0.004f) Box(Modifier.at(pl).graphicsLayer { alpha = plA }.then(if (controlsAway) Swallow else Modifier)) {
-            Plateau(s.copy(track = shownTrack), LBox(0f, 0f, pl.w, pl.h), motion.progress.sheet * lay.raise, lay.form, label, slideActions,
+            Plateau(s.copy(track = shownTrack), LBox(0f, 0f, pl.w, pl.h), sheetK, lay.form, label, slideActions,
                 // (0.0.7 feedback 4, "상단 가사 원문만 띄워서 크기 확보": the original line alone, larger by what the
                 // translation took)
                 pillLines?.let { pl0 -> { m, sp -> LyricsPreview(pl0, lpos, m, LyricsStyle(sp * RAISED_LINE_K, sp * 0.8f), fit = true, captions = false) } },
@@ -1629,9 +1644,6 @@ private fun IconChip(g: Glyph, mark: String = "", onClick: () -> Unit) {
     }
 }
 
-/** The old phone sheet's surface (the strip's dark face, grown) and its top corners. */
-private const val SHEET_FACE = 0x6B101014
-private const val SHEET_R = 24f
 
 /**
  * The queue under the strip, as the old queueList: "계속 재생" with where it plays from (24dp in), then the songs, each

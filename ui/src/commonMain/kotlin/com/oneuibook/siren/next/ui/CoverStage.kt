@@ -20,14 +20,13 @@ import com.oneuibook.siren.next.look.androidCanvas
  * The player's stage (look/Stage: album background, the track's mirror sheet, the cover) in the pane the
  * canvas fills, the cover at [cover] (dp, in the pane's coordinates). [statusInset] (dp): the status bar over the pane's
  * top. [phone]: a one-column player (old fullBleed). [mirror] fades the mirrors (the lyrics page keeps the cover alone).
- * [wash]: the queue / info sheet up on the phone, the stage washed with the blurred cover (old drawSheetWash).
  * [pour]: the phone's lyrics background, the cover page at [pourAt] blurred over the pane (old pourCover).
  */
 @Composable
 fun CoverStage(
     art: Art?, cover: Box, statusInset: Float, phone: Boolean,
     modifier: Modifier = Modifier.fillMaxSize(), coverOnly: Boolean = false, mirror: Float = 1f,
-    pour: Float = 0f, pourAt: Box? = null, wash: Float = 0f,
+    pour: Float = 0f, pourAt: Box? = null,
     /** The app's theme: the background is made for it (old fxState: Ui.dark). */
     dark: Boolean = true,
     /** The cover's corners, dp. */
@@ -51,7 +50,7 @@ fun CoverStage(
             if (coverOnly) { stage.drawCover(c, a.cover, box, 1f); return@drawIntoCanvas }
             pane.set(0f, 0f, size.width, size.height)
             val at = pourAt?.let { pourBox.set(it.l * d, it.t * d, it.r * d, it.b * d); pourBox }
-            stage.draw(c, a.cover, a.sheet, pane, box, d, statusInset * d, phone, mirrorK = mirror, pour = pour, pourAt = at, wash = wash, dark = dark, coverK = coverK)
+            stage.draw(c, a.cover, a.sheet, pane, box, d, statusInset * d, phone, mirrorK = mirror, pour = pour, pourAt = at, dark = dark, coverK = coverK)
         }
     }
 }
