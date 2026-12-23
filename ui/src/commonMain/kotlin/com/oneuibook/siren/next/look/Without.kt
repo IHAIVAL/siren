@@ -21,7 +21,9 @@ enum class Without(/** Its name in the frame record. */ val note: String) {
     /** The hidden Spotify page that answers for the catalog (never the player's page); the developer API answers meanwhile. */
     WEB_PAGE("hidden page"),
     /** Work that can wait standing back while something moves ([Moving]): it goes on through the movement as it did before. */
-    REST("work put off");
+    REST("work put off"),
+    /** The shut player drawn once as the music bar is touched ([com.oneuibook.siren.next.ui.PlayerMotion.drawAhead]). */
+    AHEAD("player drawn ahead");
 
     /** Left out now. */
     val now: Boolean get() = bits shr ordinal and 1 == 1

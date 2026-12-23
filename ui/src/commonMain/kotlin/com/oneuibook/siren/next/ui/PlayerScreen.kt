@@ -794,7 +794,10 @@ fun PlayerScreen(
         Ci.state = { "kind=${kind.name} open=${motion.open.value} expand=${motion.expand.value} lyrics=${motion.lyrics.value} sheet=${motion.sheet.value} info=${motion.info} pane2=${motion.second?.name ?: "-"} win=${win.w}x${win.h}dp density=${win.density} nav=${win.insets.bottom} gest=${win.insets.gesture} top=${win.insets.top}" }
         // (opening and closing: the pane is the part that shows, grown out of the music bar; its content is laid out
         // once, for the pane at rest, and only drawn smaller: nothing in it is measured again on the way, b32 item 2)
-        Box(Modifier.place(lay.pane).ciMark("pane").graphicsLayer { alpha = lay.paneAlpha }.let {
+        Box(Modifier.place(lay.pane).ciMark("pane").graphicsLayer {
+            // (3.15.0: shut, for the one frame of PlayerMotion.ahead in its place)
+            if (motion.ahead && motion.open.value <= 0f) { translationY = -(win.h + Layout.RISE_GAP).dp.toPx(); alpha = PlayerMotion.AHEAD_ALPHA } else alpha = lay.paneAlpha
+        }.let {
             if (maxOf(lay.paneR, lay.paneRL) > 0.5f) it.clip(RoundedCornerShape(lay.paneRL.dp, lay.paneR.dp, lay.paneR.dp, lay.paneRL.dp)) else it.clipToBounds()
         }.background(Color.Black)) {
           val o = lay.content

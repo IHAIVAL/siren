@@ -71,6 +71,26 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
         }
     }
 
+    /**
+     * The shut player is drawn where it will stand, all but unseen ([AHEAD_ALPHA]), for a frame (3.15.0, number 2 of the
+     * ideas of 12-23). Shut, it is laid out under the window's foot, where the GPU leaves it out, so its cover, its
+     * mirror and its letters went up to it in the first frame of the opening. The screen reads it as it draws.
+     */
+    var ahead by mutableStateOf(false)
+        private set
+    private var aheadJob: kotlinx.coroutines.Job? = null
+
+    /** A finger is down on the music bar: the player may open next ([ahead]). */
+    fun drawAhead() {
+        if (open.value > 0f || open.isRunning || aheadJob?.isActive == true || com.oneuibook.siren.next.look.Without.AHEAD.now) return
+        aheadJob = scope.launch {
+            val m = com.oneuibook.siren.next.ci.FrameStats.moveBegan("player drawn ahead")
+            ahead = true
+            // (the first is given as this frame, or the next, begins, the second as the one after it does: one is drawn)
+            try { repeat(2) { androidx.compose.runtime.withFrameNanos { } } } finally { ahead = false; com.oneuibook.siren.next.ci.FrameStats.moveEnded(m) }
+        }
+    }
+
     private fun springOf(a: Animatable<Float, *>) = if (a === sheet || a === lyrics) PANEL_SPRING else PLAYER_SPRING
 
     /** A finger moved [a] by [delta] (progress units). */
@@ -355,6 +375,8 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
         /** The lyrics page's controls leaving and coming back (plan §1: 300 ms out, 200 ms in). */
         const val CONTROLS_OUT_MS = 300
         const val CONTROLS_IN_MS = 200
+        /** What the player drawn ahead shows of itself ([ahead]): one step of 255, which is drawn and which no eye sees. */
+        const val AHEAD_ALPHA = 1f / 255f
     }
 }
 

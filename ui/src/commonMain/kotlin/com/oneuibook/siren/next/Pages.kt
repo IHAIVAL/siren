@@ -41,6 +41,8 @@ internal fun Pages(
     top: (@Composable BoxScope.(dev.chrisbanes.haze.HazeState) -> Unit)? = null,
     /** What the music's own row in [top] covers of the pages' foot, dp: there is no bottom bar then. */
     rowRoom: Float? = null,
+    /** A finger went down on the music bar. */
+    miniDown: () -> Unit = {},
     openPlayer: () -> Unit,
 ) {
     val m = app.browse
@@ -107,6 +109,6 @@ internal fun Pages(
         }
         top?.invoke(this, backdrop)
         if (bar) BottomBar(app, m, w, h, barFold, foot, tablet, openPlayer, Modifier.pageStart(head).offset { androidx.compose.ui.unit.IntOffset(0, -raise()) }, showMusic = music, windowW = win.w,
-            onOpenDrag = lift, onOpenRelease = letGo, backdrop = backdrop, miniCovered = barCovered)
+            onOpenDrag = lift, onOpenRelease = letGo, backdrop = backdrop, miniCovered = barCovered, onMiniDown = miniDown)
     }
 }
