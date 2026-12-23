@@ -118,7 +118,7 @@ internal fun BoxScope.SidePanel(app: PcApp, motion: PlayerMotion, actions: Plate
                     PanelTab(stringResource(R.string.lyrics_queue), last == Panel.QUEUE) { if (last != Panel.QUEUE) motion.show(Panel.QUEUE) }
                     PanelTab(stringResource(R.string.pc_song_info), last == Panel.INFO) { if (last != Panel.INFO) motion.show(Panel.INFO) }
                 }
-                Box(Modifier.size(44.dp).pressable(Press.ICON, { motion.shutPanel() }, "close"), contentAlignment = Alignment.Center) { Icon(BIcon.CLOSE, Color.White, Modifier.size(20.dp), size = 18f) }
+                Box(Modifier.size(44.dp).pressable(Press.ICON, { motion.shutPanel() }, stringResource(R.string.close)), contentAlignment = Alignment.Center) { Icon(BIcon.CLOSE, Color.White, Modifier.size(20.dp), size = 18f) }
             }
             Crossfade(last, Modifier.weight(1f).fillMaxWidth(), tween(200), label = "panel") { p ->
                 when (p) {
@@ -133,7 +133,7 @@ internal fun BoxScope.SidePanel(app: PcApp, motion: PlayerMotion, actions: Plate
 }
 
 @Composable
-private fun PanelTab(name: String, on: Boolean, onClick: () -> Unit) = Box(Modifier.height(44.dp).pressable(Press.ICON, onClick, name).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+private fun PanelTab(name: String, on: Boolean, onClick: () -> Unit) = Box(Modifier.height(44.dp).pressable(Press.ICON, onClick, name, tip = null).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
     BasicText(name, style = TextStyle(fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = Color.White.copy(alpha = if (on) 1f else 0.6f)), maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 

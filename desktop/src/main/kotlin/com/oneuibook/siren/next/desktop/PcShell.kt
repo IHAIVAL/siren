@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -21,8 +22,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.Pages
 import com.oneuibook.siren.next.R
@@ -30,8 +33,10 @@ import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.BrowseActions
 import com.oneuibook.siren.next.browse.BrowseItem
 import com.oneuibook.siren.next.browse.CoverEditor
+import com.oneuibook.siren.next.browse.Desk
 import com.oneuibook.siren.next.browse.ItemMenu
 import com.oneuibook.siren.next.browse.ItemSheets
+import com.oneuibook.siren.next.browse.LocalDesk
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.LocalPageHead
 import com.oneuibook.siren.next.browse.LocalPagesCovered
@@ -92,26 +97,32 @@ import java.util.Date
  * (null: the window's), which tell a tablet's shape from a phone's.
  */
 @Composable
-fun PcShell(app: PcApp, screen: Pair<Float, Float>? = null, given: PlayerMotion? = null) = CompositionLocalProvider(LocalContext provides app) {
+fun PcShell(app: PcApp, screen: Pair<Float, Float>? = null, given: PlayerMotion? = null, menus: MenuHost = remember { MenuHost() }) =
+    CompositionLocalProvider(LocalContext provides app, LocalDesk provides app.desk) { app.desk.Fields { Shell(app, screen, given, menus) } }
+
+@Composable
+private fun Shell(app: PcApp, screen: Pair<Float, Float>?, given: PlayerMotion?, menus: MenuHost) {
     val scope = rememberCoroutineScope()
     val motion = given ?: remember { PlayerMotion(scope) }
     val m = app.browse
     val density = LocalDensity.current.density
     val s by app.store.state.collectAsState()
     val liked by m.liked.ids.collectAsState()
-    val menus = remember { MenuHost() }
     menus.others = { app.coverEdit != null }
     // (first on the way back's list, so last asked: with nothing left to close, to where the user was before)
     BackHandler(app.trail.hasBack) { app.trail.back() }
     LaunchedEffect(app) { snapshotFlow { app.trail.place() }.collect { app.trail.seen() } }
     val split = remember { mutableStateOf(false) }
+    val wide = remember { mutableStateOf(false) }
+    /** Lyrics and queue open beside the pages while the player is down (layout 3). */
+    val panel = remember { mutableStateOf(false) }
     /** Out of the way of a page that opens. */
     val leave = {
         motion.run(motion.sheet, 0f)
         if (split.value) motion.run(motion.expand, 0f) else motion.run(motion.open, 0f)
         Unit
     }
-    val pm = remember { PcMenus(app, menus, openQueue = { motion.openQueue() }, leave = leave) }
+    val pm = remember { PcMenus(app, menus, { wide.value }, openQueue = { motion.openQueue() }, leave = leave) }
     val actions = remember { PcActions(app, { pm.sleepMenu() }) { motion.run(motion.open, 1f) } }
     val plateau = remember { PcPlateau(app, motion, pm, leave) }
 
@@ -119,6 +130,17 @@ fun PcShell(app: PcApp, screen: Pair<Float, Float>? = null, given: PlayerMotion?
     val accentKey by m.app.accentKey.collectAsState()
     val dark = m.app.dark(isSystemInDarkTheme()).also { theme.length }
     val look = Look(dark, m.app.accent(app, dark, accentKey, m.coverAccent))
+    SideEffect { app.painted = look }
+    val mode = LocalInputModeManager.current
+    SideEffect {
+        // (in a narrow window with the player down it comes up with them)
+        app.shortcuts.lyrics = {
+            if (!panel.value && motion.open.targetValue < 0.5f) { motion.run(motion.open, 1f); if (motion.lyrics.targetValue < 0.5f) motion.toggleLyrics() }
+            else motion.show(Panel.LYRICS)
+        }
+        app.shortcuts.over = { menus.open }
+        app.shortcuts.tabbing = { mode.inputMode == InputMode.Keyboard }
+    }
 
     // (the plateau's heart and ✓ follow the liked songs the pages know; the cover's colour is the "album" accent)
     val tid = s.track?.id
@@ -157,6 +179,8 @@ fun PcShell(app: PcApp, screen: Pair<Float, Float>? = null, given: PlayerMotion?
             }
             val splits = kind.split && !alone
             split.value = splits
+            panel.value = alone
+            wide.value = win.w >= Desk.MENU_FROM
             // (a wide window shows the player beside the pages once something plays)
             val hasTrack = s.track != null
             LaunchedEffect(splits, row, hasTrack) { if (splits && !row && hasTrack && motion.open.targetValue < 1f) motion.run(motion.open, 1f) }
@@ -208,6 +232,7 @@ fun PcShell(app: PcApp, screen: Pair<Float, Float>? = null, given: PlayerMotion?
                 app.myMotionAsk?.let { MyMotionSheet(app, it) }
                 app.coverEdit?.let { j -> CoverEditor(j) { if (app.coverEdit === j) app.coverEdit = null } }
                 MenuLayer(menus, dark)
+                app.desk.Tips()
             }
         }
     }
@@ -230,11 +255,8 @@ private class PcPlateau(private val app: PcApp, private val motion: PlayerMotion
     override fun quality() = menus.sound()
     override fun queue() = motion.show(Panel.QUEUE)
     override fun lyrics() = motion.show(Panel.LYRICS)
-    override fun volume(): Float = app.volume
-    override fun setVolume(v: Float, done: Boolean) {
-        app.volume = v
-        if (done) app.prefs.edit().putFloat("pc_volume", app.volume).apply()
-    }
+    override fun volume(): Float = app.level()
+    override fun setVolume(v: Float, done: Boolean) = app.setLevel(v, done)
 
     /** The artist's page; the player makes room for it. */
     override fun artist() {
@@ -259,7 +281,7 @@ private class PcPlateau(private val app: PcApp, private val motion: PlayerMotion
 }
 
 /** The player's menus (the phone's PlayerMenus), with what there is on a PC. */
-private class PcMenus(private val app: PcApp, private val host: MenuHost, private val openQueue: () -> Unit, private val leave: () -> Unit) {
+private class PcMenus(private val app: PcApp, private val host: MenuHost, private val wide: () -> Boolean, private val openQueue: () -> Unit, private val leave: () -> Unit) {
     private fun str(id: Int, vararg a: Any) = app.getString(id, *a)
 
     /** The quality line: where the song comes from and what it is, and where the sound goes. */
@@ -324,7 +346,7 @@ private class PcMenus(private val app: PcApp, private val host: MenuHost, privat
         menu.sharing = SharePick(listOf(e.toItem()), t.title, t.artUrl)
     }
 
-    /** ⋮: the song's actions as a sheet with the song on top. */
+    /** ⋮: the song's actions, out of the button; in a narrow window as a sheet with the song on top. */
     fun more() {
         val s = app.store.value
         val t = s.track ?: return
@@ -367,7 +389,8 @@ private class PcMenus(private val app: PcApp, private val host: MenuHost, privat
         }
         val left = app.sleep.status(app)
         e += MenuEntry(if (left == null) str(R.string.sleep_timer) else str(R.string.sleep_timer) + " · " + left, BIcon.CLOCK, checked = app.sleep.active()) { sleepMenu(host.anchor("more")) }
-        host.sheet(t.title, t.artist, t.artUrl, e)
+        // (a narrow window is a phone's)
+        if (wide()) host.pop(e, anchor = host.anchor("more")) else host.sheet(t.title, t.artist, t.artUrl, e)
     }
 
     fun sleepMenu(anchor: Rect = host.anchor()) {

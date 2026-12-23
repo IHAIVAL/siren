@@ -129,4 +129,8 @@
     <string name="sol_need_siren">Siren is not signed in to Spotify</string>
     <string name="sol_say_soon">The Soloist file expires in %1$d days. Get a new one: Settings &gt; Sound</string>
     <string name="sol_say_old">The Soloist file has expired. Get a new one: Settings &gt; Sound</string>
+    <string name="pc_forward">Forward</string>
+    <string name="pc_volume_now">Volume %1$d%%</string>
+    <string name="pc_mouse_finger">Drag lists with the mouse</string>
+    <string name="pc_mouse_finger_note">The mouse\'s left button drags a list along, as a finger does. The wheel, the right button and the scroll bar work either way.</string>
 </resources>

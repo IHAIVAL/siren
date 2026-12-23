@@ -32,7 +32,7 @@ internal fun LayoutTile(kind: Int, name: String, on: Boolean, onClick: () -> Uni
     val look = LocalLook.current
     val outer = RoundedCornerShape(18.dp)
     val inner = RoundedCornerShape(10.dp)
-    Column(Modifier.pressable(Press.BUTTON, onClick, name).lit(outer).then(if (on) Modifier.border(2.2.dp, look.accent, outer) else Modifier).padding(10.dp),
+    Column(Modifier.pressable(Press.BUTTON, onClick, name).then(if (on) Modifier.border(2.2.dp, look.accent, outer) else Modifier).padding(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Canvas(Modifier.size(TILE_W.dp, (TILE_W * WINDOW.height / WINDOW.width).dp).clip(inner).border(0.8.dp, look.text.copy(alpha = 0.14f), inner)) {
             window(kind, look.bg, look.text, look.accent)

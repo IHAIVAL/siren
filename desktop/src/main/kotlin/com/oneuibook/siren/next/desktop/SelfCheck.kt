@@ -30,6 +30,7 @@ import java.awt.Rectangle
 import java.awt.Robot
 import java.awt.Toolkit
 import java.awt.event.InputEvent
+import java.awt.event.KeyEvent
 import java.awt.event.WindowEvent
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
@@ -40,7 +41,7 @@ import kotlin.system.exitProcess
 
 /**
  * The app without anybody at the PC (CI's Windows machine, .github/workflows/pc-probe.yml): reads a folder of songs, plays
- * one as far as the machine has an output, pulls the list of them as a finger would, goes back with the mouse's button, goes
+ * one as far as the machine has an output, uses the mouse and keys on the list of them ([hands]), goes
  * into the tray and comes back, asks Spotify's player to connect with a token it must refuse, plays a song of YouTube Music's signed out, writes `report.txt` and pictures of the window into [out], and
  * ends with 0 when everything that needs no speaker and no account worked.
  */
@@ -96,22 +97,51 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         exitProcess(if (wrong.isEmpty()) 0 else 1)
     }
 
-    /** What a finger and the mouse's side button do in the window. */
+    /**
+     * The mouse, which leaves the list where it is and turns it with its wheel; the way a finger's drag goes (the machine has none,
+     * so its mouse is taken for one); the right button's menu, the whole screen and back, and the mouse's button back.
+     */
     private suspend fun hands(window: ComposeWindow) {
         onWindow { window.toFront() }
         delay(2000)
-        val before = picture(window, "songs") ?: return
         val at = window.contentPane.locationOnScreen
         val (w, h) = window.contentPane.width to window.contentPane.height
         val robot = Robot().apply { autoDelay = 15 }
-        robot.mouseMove(at.x + w / 4, at.y + h * 3 / 4)
-        robot.mousePress(InputEvent.BUTTON1_DOWN_MASK)
-        for (i in 1..20) robot.mouseMove(at.x + w / 4, at.y + h * 3 / 4 - h * i / 40)
-        robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK)
+        suspend fun seen(name: String): BufferedImage? { robot.mouseMove(at.x + w * 3 / 4, at.y + 3); delay(1500); return picture(window, name) }
+        fun pull() {
+            robot.mouseMove(at.x + w / 4, at.y + h * 3 / 4)
+            robot.mousePress(InputEvent.BUTTON1_DOWN_MASK)
+            for (i in 1..20) robot.mouseMove(at.x + w / 4, at.y + h * 3 / 4 - h * i / 40)
+            robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK)
+        }
+        val before = seen("songs") ?: return
+        if (!app.touch.startsWith("ok, ") || "every" in app.touch) wrong += "touch: ${app.touch}"
+        pull()
+        if (alike(before, seen("songs_mouse") ?: return) < 0.9) wrong += "the mouse dragged the list"
+        robot.mouseMove(at.x + w / 4, at.y + h / 2)
+        robot.mouseWheel(5)
+        val turned = seen("songs_wheel") ?: return
+        if (alike(before, turned) > 0.9) wrong += "the wheel did not move the list"
+        app.prefs.edit().putBoolean(Touch.AS_FINGER, true).apply()
+        pull()
+        app.prefs.edit().putBoolean(Touch.AS_FINGER, false).apply()
+        if (alike(turned, seen("songs_pulled") ?: return) > 0.9) wrong += "the list did not follow the finger"
+        val plain = seen("songs_again") ?: return
+        robot.mouseMove(at.x + w / 4, at.y + h / 2)
+        robot.mousePress(InputEvent.BUTTON3_DOWN_MASK); robot.mouseRelease(InputEvent.BUTTON3_DOWN_MASK)
+        if (alike(plain, seen("menu") ?: return) > 0.98) wrong += "the right button opened no menu"
+        fun key(k: Int) { robot.keyPress(k); robot.keyRelease(k) }
+        key(KeyEvent.VK_ESCAPE)
+        delay(700)
+        val was = window.bounds
+        key(KeyEvent.VK_F11)
         delay(1500)
-        val after = picture(window, "songs_pulled") ?: return
-        if (app.touch != "ok") wrong += "touch: ${app.touch}"
-        if (alike(before, after) > 0.9) wrong += "the list did not follow the finger"
+        val whole = window.graphicsConfiguration.bounds
+        if (window.contentPane.width != whole.width || window.contentPane.height != whole.height) wrong += "F11: ${window.contentPane.size} on $whole, ${app.frame}"
+        screen("full")
+        key(KeyEvent.VK_ESCAPE)
+        delay(1500)
+        if (window.bounds != was) wrong += "the window came back from F11 as ${window.bounds}, was $was"
         onWindow { app.browse.open(Route.Settings("net")) }
         delay(700)
         picture(window, "settings")

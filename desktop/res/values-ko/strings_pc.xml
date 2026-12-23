@@ -129,4 +129,8 @@
     <string name="sol_need_siren">Siren이 Spotify에 로그인돼 있지 않아요</string>
     <string name="sol_say_soon">Soloist 파일이 %1$d일 뒤에 만료돼요. 설정 &gt; 소리에서 새 파일로 바꿔 주세요</string>
     <string name="sol_say_old">Soloist 파일의 기간이 지났어요. 설정 &gt; 소리에서 새 파일로 바꿔 주세요</string>
+    <string name="pc_forward">앞으로</string>
+    <string name="pc_volume_now">음량 %1$d%%</string>
+    <string name="pc_mouse_finger">마우스로 끌어서 스크롤</string>
+    <string name="pc_mouse_finger_note">마우스 왼쪽 버튼으로 목록을 손가락처럼 끌어 움직여요. 휠, 오른쪽 클릭, 스크롤 막대는 어느 쪽이든 그대로예요.</string>
 </resources>

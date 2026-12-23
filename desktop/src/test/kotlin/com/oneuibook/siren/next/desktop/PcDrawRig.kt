@@ -20,6 +20,7 @@ import com.oneuibook.siren.next.lyrics.LyricsStore
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
+import com.oneuibook.siren.next.ui.MenuHost
 import com.oneuibook.siren.next.ui.PlayerMotion
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
@@ -52,7 +53,7 @@ abstract class PcDrawRig : PcWindowRig() {
             scene = ImageComposeScene((w * scale).toInt(), (h * scale).toInt(), Density(scale)) {
                 val scope = rememberCoroutineScope()
                 motion = remember { PlayerMotion(scope) }
-                if (content != null) content() else PcShell(app, screen = w.toFloat() to h.toFloat(), given = motion)
+                if (content != null) content() else PcShell(app, screen = w.toFloat() to h.toFloat(), given = motion, menus = remember { MenuHost().also { menus = it } })
             }
         }
     }
