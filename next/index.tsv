@@ -132,3 +132,4 @@
 180	3.12.0	8cb519a	2026-12-22T21:38:47Z	siren-3.12.0-b180-8cb519a.apk	3.12.0: tests: the shared copy's page gives its frames at a pace; docs: what is in 3.12.0
 182	3.13.0	6a30b8b	2026-12-23T01:50:08Z	siren-3.13.0-b182-6a30b8b.apk	3.13.0: the emulator check says why it stopped, and asks the core's network first
 183	3.13.0	605e080	2026-12-23T03:49:31Z	siren-3.13.0-b183-605e080.apk	3.13.0: the emulator check keeps the first lines of a crash
+184	3.14.0	58bf01b	2026-12-23T06:13:59Z	siren-3.14.0-b184-58bf01b.apk	3.14.0: the emulator check also films the player's movements
