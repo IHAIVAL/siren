@@ -1,6 +1,9 @@
 //! YouTube Music's catalogue (siren-sources, ytm). The account's headers are the app's: its cookie is in the phone's vault.
 
 use crate::net::{NetHeader, SourceNet};
+use siren_sources::ytm::about::{
+    self, Credit as YtmCredit, Facts as YtmFacts, Named as YtmNamed, Related as YtmRelated,
+};
 use siren_sources::ytm::catalog::{self, Account, Catalog, First};
 use siren_sources::ytm::feed::{self, Feed as YtmFeed, Feeds, Group as YtmGroup, Link as YtmLink, Shelf as YtmShelf};
 use siren_sources::ytm::library::{List as YtmList, Profile as YtmProfile, Read as YtmRead};
@@ -68,6 +71,43 @@ pub struct YtmDetail {
     pub more_songs: String,
     pub channel_id: String,
     pub subscribed: Option<bool>,
+    pub about: String,
+    pub subscribers: String,
+    pub listeners: String,
+    pub list_id: String,
+    pub saved: Option<bool>,
+    pub plays: Vec<String>,
+}
+
+#[uniffi::remote(Record)]
+pub struct YtmNamed {
+    pub name: String,
+    pub id: String,
+}
+
+#[uniffi::remote(Record)]
+pub struct YtmCredit {
+    pub role: String,
+    pub names: String,
+}
+
+#[uniffi::remote(Record)]
+pub struct YtmRelated {
+    pub songs: Vec<YtmItem>,
+    pub playlists: Vec<YtmItem>,
+    pub artists: Vec<YtmItem>,
+}
+
+/// All that is told of a song.
+#[uniffi::remote(Record)]
+pub struct YtmFacts {
+    pub song: Option<YtmItem>,
+    pub artists: Vec<YtmNamed>,
+    pub credits: Vec<YtmCredit>,
+    pub related: YtmRelated,
+    pub album: Option<YtmDetail>,
+    pub artist: Option<YtmDetail>,
+    pub whole: bool,
 }
 
 #[uniffi::remote(Record)]
@@ -317,6 +357,10 @@ impl YtmClient {
         self.0.lyrics(&video_id)
     }
 
+    pub fn facts(&self, video_id: String) -> Answered<YtmFacts> {
+        Ok(self.0.facts(&video_id)?)
+    }
+
     pub fn radio(&self, video_id: String, playlist_id: Option<String>) -> Answered<YtmUpNext> {
         Ok(self.0.radio(&video_id, playlist_id.as_deref())?)
     }
@@ -400,4 +444,15 @@ pub fn ytm_feed_written(feed: YtmFeed) -> String {
 #[uniffi::export]
 pub fn ytm_feed_saved(json: String) -> Option<YtmFeed> {
     feed::saved(&json)
+}
+
+/// A song's facts as they are kept for the next look, and ones kept (None: not JSON).
+#[uniffi::export]
+pub fn ytm_facts_written(facts: YtmFacts) -> String {
+    about::write(&facts)
+}
+
+#[uniffi::export]
+pub fn ytm_facts_saved(json: String) -> Option<YtmFacts> {
+    about::saved(&json)
 }

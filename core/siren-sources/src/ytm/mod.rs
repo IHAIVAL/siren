@@ -4,6 +4,7 @@
 //! or stop without notice. Search and browse, and for a signed-in account its library, likes and playlist edits. Never
 //! `player`: a song's stream is asked for elsewhere, by requests of its own.
 
+pub mod about;
 pub mod art;
 pub mod catalog;
 pub mod feed;
@@ -107,6 +108,17 @@ pub struct Detail {
     pub channel_id: String,
     /// Whether the signed-in account subscribes to it; None without a subscribe button.
     pub subscribed: Option<bool>,
+    /// What YouTube Music tells of the album or artist, with where it is from.
+    pub about: String,
+    /// An artist's subscribers and listeners of a month, in YouTube Music's words ("구독자 262만명").
+    pub subscribers: String,
+    pub listeners: String,
+    /// An album's songs as a playlist ("OLAK5uy_…"): what is liked to keep the album.
+    pub list_id: String,
+    /// Whether the signed-in account keeps the album; None on a page without that button.
+    pub saved: Option<bool>,
+    /// How often each of [tracks] was played, in YouTube Music's words; none when the page says it of no song.
+    pub plays: Vec<String>,
 }
 
 /// The eleven characters of a video's id.
