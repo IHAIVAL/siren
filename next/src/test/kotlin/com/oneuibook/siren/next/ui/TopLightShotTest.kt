@@ -188,7 +188,7 @@ class TopLightShotTest {
         fun b(l: Float, t: Float, r: Float, b: Float) = com.oneuibook.siren.next.layout.Box(l, t, r, b)
         val all = b(0f, 0f, 411f, 891f); val bar = b(0f, 0f, 411f, 24f)
         fun mean(clip: Bitmap?, at: com.oneuibook.siren.next.layout.Box) = TopLight().mean(
-            TopLight.Scene(art, all, b(0f, 60f, 411f, 471f), true, 1f, false, 0f, b(0f, 0f, 0f, 0f), 0f, 1f, null, clip = clip, clipFile = at, clipPic = at), bar, 2f)
+            TopLight.Scene(art, all, b(0f, 60f, 411f, 471f), true, 1f, false, 0f, b(0f, 0f, 0f, 0f), 1f, null, clip = clip, clipFile = at, clipPic = at), bar, 2f)
         assertTrue("the cover alone", !TopLight.isLight(mean(null, all)))
         assertTrue("the clip under the bar", TopLight.isLight(mean(white, all)))
         assertTrue("the clip below the bar", !TopLight.isLight(mean(white, b(0f, 100f, 411f, 891f))))

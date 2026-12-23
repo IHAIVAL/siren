@@ -2,6 +2,7 @@ package com.oneuibook.siren.next.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,14 +18,15 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 /**
- * The player's movements (§2.2): four progress values, each moved by a finger or run to an end, time-based, never past
- * its end (no "또잉"). The layout reads [progress] every frame; nothing else animates positions.
+ * The player's movements (§2.2): four progress values, each moved by a finger or run to an end, time-based (the sheet on a
+ * spring), never past its end (no "또잉"). The layout reads [progress] every frame; nothing else animates positions.
  */
 class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     val open = Animatable(if (open) 1f else 0f)
     val expand = Animatable(0f)
     val lyrics = Animatable(0f)
-    val sheet = Animatable(0f)
+    /** (held between its ends: a let-go faster than its spring needs stops there, never past, [SHEET_SPRING]) */
+    val sheet = Animatable(0f).apply { updateBounds(0f, 1f) }
 
     /** The tablet's second pane: out past the right edge → a third of the window (old pane2K). */
     val pane2 = Animatable(0f)
@@ -42,8 +44,15 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
         controls.animateTo(to, tween(maxOf(1, (ms * abs(to - controls.value)).toInt()), easing = EASE))
     }
 
-    /** Runs [a] to [to] at the motion's pace (a full run [FULL_MS], a shorter one in proportion). */
-    fun run(a: Animatable<Float, *>, to: Float) = scope.launch { a.animateTo(to, tween(Settle.durationMs(a.value, to), easing = EASE)) }
+    /**
+     * Runs [a] to [to] at the motion's pace (a full run [FULL_MS], a shorter one in proportion). The sheet instead goes on a
+     * spring ([SHEET_SPRING]) that takes the finger's speed on ([velocity], progress a second; none given: its own at the
+     * moment), so nothing changes pace as the finger lifts, and a tap starts it from rest.
+     */
+    fun run(a: Animatable<Float, *>, to: Float, velocity: Float? = null) = scope.launch {
+        if (a === sheet) sheet.animateTo(to, SHEET_SPRING, initialVelocity = velocity ?: sheet.velocity)
+        else a.animateTo(to, tween(Settle.durationMs(a.value, to), easing = EASE))
+    }
 
     /** A finger moved [a] by [delta] (progress units). */
     fun drag(a: Animatable<Float, *>, delta: Float) = scope.launch { a.snapTo((a.value + delta).coerceIn(0f, 1f)) }
@@ -53,7 +62,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
         val to = Settle.target(a.value, velocity)
         // (the song info or the queue pulled up by hand and let go on its way up is opened as a tap opens it)
         if (a === sheet && to >= 1f) grow(from = 0)
-        return run(a, to)
+        return run(a, to, velocity)
     }
 
     fun toggleLyrics() {
@@ -314,6 +323,12 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     companion object {
         /** One Ui-like ease: quick start, long soft end. */
         val EASE = CubicBezierEasing(0.22f, 0.25f, 0f, 1f)
+        /**
+         * The queue / info sheet's let-go and tap (docs/CIDER_MOTION_PLAN.md 2 and 6, user 12-23 "애니메이션 쫀쫀함이 너무
+         * 달라"): critically damped, no way past its end; as stiff as measured on the user's recording. It rests once it
+         * is within half a pixel of the end (0.0005 of about 500dp).
+         */
+        val SHEET_SPRING = spring(dampingRatio = 1f, stiffness = 750f, visibilityThreshold = 0.0005f)
         /** The second pane's way in or out (old PANE2_MS). */
         const val PANE2_MS = 420
         /** The lyrics page's controls leaving and coming back (plan §1: 300 ms out, 200 ms in). */

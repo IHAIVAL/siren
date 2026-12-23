@@ -432,7 +432,7 @@ internal class FieldFocus {
 }
 
 /** What the search field says it is for: where it looks. */
-private fun scopeLabel(s: SearchScope): Int = when (s) {
+internal fun scopeLabel(s: SearchScope): Int = when (s) {
     SearchScope.ALL -> R.string.search_in_all
     SearchScope.LOCAL -> R.string.search_in_local
     SearchScope.SPOTIFY -> R.string.search_in_spotify

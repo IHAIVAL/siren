@@ -61,12 +61,53 @@ import com.oneuibook.siren.next.browse.aheadAlpha
 import com.oneuibook.siren.next.browse.aheadOf
 import com.oneuibook.siren.next.browse.isAway
 import com.oneuibook.siren.next.ci.ciMark
+import com.oneuibook.siren.next.state.PlayContext
+import com.oneuibook.siren.next.state.RepeatMode
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.ytm.YtmFallback.Ahead
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+
+/** What 이어서 재생 shows: the [rows] after [track], where they are from, the capsules' state ([autoplay]: ∞); [left] rows are the app's own queue. */
+internal class QueueList(val track: Track?, val rows: List<Track>, val context: PlayContext, val shuffle: Boolean, val repeat: RepeatMode,
+                         val there: Boolean, val left: Int, val autoplay: Boolean)
+
+/**
+ * The queue's list made ahead of its sheet (docs/CIDER_MOTION_PLAN.md 6, stage 1): with the player open and nothing asked
+ * for, [REST_MS] after the queue last changed, a screen of rows is made [STEP] a frame. Shown, it is the queue as it is
+ * now at once, at least [SCREEN] rows of it, the rest coming in the same way once the sheet is up.
+ */
+internal class QueueAhead {
+    private var list by mutableStateOf<QueueList?>(null)
+    private var made by mutableIntStateOf(0)
+    /** The list's own place: shut, it goes back to the top. */
+    val scroll = ScrollState(0)
+
+    /** What to make now: the queue as it is while it is shown ([on]), else the one made ahead, if any. */
+    fun list(on: Boolean, now: QueueList): QueueList? = if (on) now else list
+    /** How many of its rows. */
+    fun rows(on: Boolean): Int = if (on) maxOf(made, SCREEN) else made
+
+    /** Runs for each queue, each opening and closing of it, and as the player comes to stand [open]; [wait] sleeps, ms; [up] returns once the sheet is. */
+    suspend fun make(now: QueueList, on: Boolean, open: Boolean, wait: suspend (Long) -> Unit, up: suspend () -> Unit) {
+        if (!on) {
+            scroll.scrollTo(0)
+            if (!open) { list = null; made = 0; return }
+            if (list !== now) { wait(REST_MS); made = 0; list = now }
+        } else { list = now; made = maxOf(made, SCREEN) }
+        val to = if (on) now.rows.size else minOf(now.rows.size, SCREEN)
+        if (on && made < to) up()
+        while (made < to) { withFrameNanos { }; made += STEP }
+    }
+
+    companion object {
+        const val REST_MS = 700L
+        const val SCREEN = 14
+        const val STEP = 2
+    }
+}
 
 /** What the user does to the app's own queue; the first [count] rows are its. */
 internal class QueueEdit(val count: Int, val remove: (Int, Track) -> Unit, val move: (Int, Track, Int) -> Unit)
@@ -99,10 +140,11 @@ private const val SWEEP = 0.4f
 /**
  * The songs of 이어서 재생 (old queueRow + tapToPlay): a tap plays from that song. In the app's own queue ([edit]) a row is
  * taken by its grip, or held anywhere, and put in another place, and swept to the left it goes out (UNIFIED_MODE_PLAN §4.3).
- * [there]: another device plays, which has Spotify's songs only: the others are faint, and passed over.
+ * [there]: another device plays, which has Spotify's songs only: the others are faint, and passed over. Only the first
+ * [made] rows are made ([QueueAhead]).
  */
 @Composable
-internal fun QueueRows(rows: List<Track>, now: Track?, edit: QueueEdit, there: Boolean, scroll: ScrollState, play: (Int) -> Unit) {
+internal fun QueueRows(rows: List<Track>, now: Track?, edit: QueueEdit, there: Boolean, scroll: ScrollState, made: Int = Int.MAX_VALUE, play: (Int) -> Unit) {
     val scope = rememberCoroutineScope()
     var turn by remember { mutableIntStateOf(0) }
     // (the rows are the queue's again: what was held belongs to the ones before)
@@ -128,7 +170,8 @@ internal fun QueueRows(rows: List<Track>, now: Track?, edit: QueueEdit, there: B
     }
 
     Column(Modifier.onGloballyPositioned { c: LayoutCoordinates -> place = c.positionInParent().y }) {
-        rows.forEachIndexed { i, t ->
+        for (i in 0 until minOf(made, rows.size)) {
+            val t = rows[i]
             val mine = i < edit.count
             val shift = remember(held) { Animatable(0f) }
             val to = held.shift(i)
