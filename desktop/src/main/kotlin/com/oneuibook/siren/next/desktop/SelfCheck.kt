@@ -114,9 +114,12 @@ class SelfCheck(private val app: PcApp, private val out: File) {
     /** The icon in the tray and the buttons over the taskbar, as far as they go without a hand; and the window into the tray and back. */
     private suspend fun taskbar(window: ComposeWindow, artist: String?) {
         val tray = app.tray
-        waitFor(40) { tray.said.startsWith("in the tray") && "buttons placed true" in tray.said }
+        // (how often Windows took the buttons; what it had against them would stand behind the number)
+        fun placed() = Regex("buttons placed (\\d+)$").find(tray.said)?.groupValues?.get(1)?.toInt() ?: 0
+        waitFor(40) { tray.said.startsWith("in the tray at") && placed() > 0 }
         File(out, "taskbar.txt").writeText("${tray.said}\n")
-        if (!tray.said.startsWith("in the tray at") || !tray.said.endsWith("buttons placed true")) wrong += "the taskbar: ${tray.said}"
+        if (!tray.said.startsWith("in the tray at") || placed() == 0) wrong += "the taskbar: ${tray.said}"
+        val before = placed()
         tray.pretend(TaskbarButton.NEXT)
         waitFor(5) { tray.last == TaskbarButton.NEXT }
         if (tray.last != TaskbarButton.NEXT) wrong += "the taskbar's button was not heard: ${tray.last}"
@@ -137,8 +140,8 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         File(out, "taskbar.txt").appendText("back: active ${window.isActive}, ${tray.said}\n")
         screen("back")
         // (its place in the taskbar is a new one, and so are the buttons)
-        waitFor(5) { "buttons placed true" in tray.said }
-        if ("buttons placed true" !in tray.said) wrong += "no buttons after coming back: ${tray.said}"
+        waitFor(5) { placed() > before }
+        if (placed() <= before) wrong += "no buttons after coming back: ${tray.said}"
         app.prefs.edit().remove(PcTray.KEEP).apply()
     }
 
