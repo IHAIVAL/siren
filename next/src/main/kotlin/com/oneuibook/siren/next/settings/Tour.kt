@@ -99,7 +99,7 @@ object Tour {
         Card(BIcon.SEARCH, R.string.tour_find_t, R.string.tour_find_b),
         Card(BIcon.DEVICE, R.string.tour_wide_t, R.string.tour_wide_b)) + PICKS +
         Card(BIcon.SETTINGS, R.string.tour_more_t, R.string.tour_more_b) +
-        // (user 12-23 17:00 KST "자가진단 안내도 함 넣어줘": what it is for, what goes out and that it does so by itself)
+        // (user 12-23 17:00 KST "자가진단 안내도 함 넣어줘": what it is for, what goes out, and that it does so on a tap)
         Card(BIcon.CHECK, R.string.tour_test_t, R.string.tour_test_b)
 
     /** The sign-in steps after the feature cards. */

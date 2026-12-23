@@ -94,7 +94,7 @@ internal fun SelfTestSettings(m: BrowseModel) {
     }
     if (relay) {
         Group(stringResource(R.string.selftest_github)) {
-            var auto by remember { mutableStateOf(m.prefs.getBoolean(SelfTest.PREF_AUTO, true)) }
+            var auto by remember { mutableStateOf(SelfTest.sendsByItself(m.prefs)) }
             Toggle(BIcon.CLOCK, stringResource(R.string.selftest_send_auto), auto) { auto = it; m.prefs.edit().putBoolean(SelfTest.PREF_AUTO, it).apply() }
         }
         Caption(stringResource(R.string.selftest_relay_note, SelfTest.REPO, SelfTest.BRANCH))

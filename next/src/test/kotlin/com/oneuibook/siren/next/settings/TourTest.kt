@@ -2,6 +2,7 @@ package com.oneuibook.siren.next.settings
 
 import com.oneuibook.siren.next.browse.Fixtures
 import com.oneuibook.siren.next.browse.Route
+import com.oneuibook.siren.next.selftest.SelfTest
 import com.oneuibook.siren.next.state.Source
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -40,12 +41,15 @@ class TourTest {
 
     /**
      * 3.15.0 (user 12-23 "자가진단 안내도 함 넣어줘"): the self test's card opens the self test, and says in every language that
-     * the result goes out by itself after a run (as SelfTest.PREF_AUTO starts), where to, and which switch stops it.
+     * the result goes out on a tap and where to; nothing goes by itself until the person turns that on (user's card 17:09 KST).
      */
-    @Test fun theSelfTestsCardOpensItAndSaysThatItSends() {
+    @Test fun theSelfTestsCardOpensItAndSaysWhenItSends() {
         val (card, _, open) = Tour.FULL.action!!
         assertEquals(com.oneuibook.siren.next.R.string.tour_test_t, Tour.CARDS[card].title)
-        val m = Fixtures("tour_test").model
+        val f = Fixtures("tour_test"); val m = f.model
+        assertFalse("a run sends nothing by itself", SelfTest.sendsByItself(f.prefs))
+        f.prefs.edit().putBoolean(SelfTest.PREF_AUTO, true).commit()
+        assertTrue("until it is turned on", SelfTest.sendsByItself(f.prefs))
         m.open(Route.Settings("tour"))
         open(m)
         assertEquals(listOf<Route>(Route.Settings("tour"), Route.Settings("selftest")), m.stack())
@@ -53,7 +57,7 @@ class TourTest {
         for (l in listOf("en", "ko", "ja")) {
             val c = app.createConfigurationContext(android.content.res.Configuration(app.resources.configuration).apply { setLocale(java.util.Locale.forLanguageTag(l)) })
             val body = c.getString(Tour.CARDS[card].body)
-            for (s in listOf(c.getString(com.oneuibook.siren.next.R.string.selftest_run), c.getString(com.oneuibook.siren.next.R.string.selftest_send_auto), "GitHub")) assertTrue("$l: $s", s in body)
+            for (s in listOf(c.getString(com.oneuibook.siren.next.R.string.selftest_run), c.getString(com.oneuibook.siren.next.R.string.selftest_send), "GitHub")) assertTrue("$l: $s", s in body)
         }
     }
 

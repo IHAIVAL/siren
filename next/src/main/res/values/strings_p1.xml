@@ -41,7 +41,7 @@
     <string name="tour_more_t">More to change</string>
     <string name="tour_more_b">• Your own photo or video as a cover: player ⋮ &gt; Edit cover\n• Moving covers and videos: Settings &gt; Covers and videos\n• The tabs and their order: Settings &gt; Bottom bar\n• The widget\'s colors and shape: Settings &gt; Home screen widget\nYou can see this again in Settings &gt; App tour.</string>
     <string name="tour_test_t">Self test</string>
-    <string name="tour_test_b">No sound, or the screen looks wrong? Go to Settings &gt; Self test and tap “Run every check”. Play a song first and it checks the player too.\n• Goes in: phone model, app version, errors, the current song, pictures of the app (your earphones\' name shows)\n• Left out: passwords, sign-in data, account names\nThe result goes to the developer by itself and is public on GitHub. If you don\'t want that, turn off “Send after each run” first.\nTo write to us instead, use Settings &gt; Send feedback.</string>
+    <string name="tour_test_b">No sound, or the screen looks wrong? Go to Settings &gt; Self test and tap “Run every check”. Play a song first and it checks the player too.\n• Goes in: phone model, app version, errors, the current song, pictures of the app (your earphones\' name shows)\n• Left out: passwords, sign-in data, account names\nAfterwards, tap “Send to the developer” to send the result. It is then public on GitHub. Nothing is sent until you tap.\nTo write to us instead, use Settings &gt; Send feedback.</string>
     <string name="tour_test_open">Open self test</string>
     <!-- the design cards (docs/START_DESIGN_PLAN.md), then the player preview's sample song -->
     <string name="pick_color_t">Pick your colors</string>
