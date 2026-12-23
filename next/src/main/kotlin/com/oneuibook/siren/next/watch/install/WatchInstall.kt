@@ -248,8 +248,8 @@ internal class WatchInstall(
             said.filterNotNull().first { it.build == app.build && it.at >= opened }
             slow.cancel()
         }
-        _stage.value = Stage.Installed
         last = "installed"
+        _stage.value = Stage.Installed
     }
 
     private fun fail(t: WatchTrouble) = when (t) {
@@ -265,8 +265,8 @@ internal class WatchInstall(
     }
 
     private fun fail(why: Why, word: String = "") {
-        _stage.value = Stage.Failed(why, word)
         last = "$why $word".trim()
+        _stage.value = Stage.Failed(why, word)
     }
 
     companion object {

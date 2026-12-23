@@ -235,6 +235,8 @@ impl<'a> Watch<'a> {
         let mut answer = Vec::new();
         let mut pieces = body.chunks(self.most);
         let mut sent = 0;
+        // (how far [told] knows; the watch says OKAY many times over)
+        let (mut known, mut all) = (0, body.is_empty());
         loop {
             // (between two pieces a short wait, after the last one the command's own time)
             let wait = if sent < body.len() { ANSWER * 2 } else { patience };
@@ -245,13 +247,15 @@ impl<'a> Watch<'a> {
             match m.what {
                 // (the command runs, or has the last piece: now the next)
                 OKAY => {
-                    if sent > 0 {
+                    if sent > known {
+                        known = sent;
                         self.step(Step::Sent(sent as u64))?;
                     }
                     if let Some(piece) = pieces.next() {
                         Message::new(WRTE, id, m.a, piece).write(&mut self.line).map_err(cut)?;
                         sent += piece.len();
-                    } else if !body.is_empty() {
+                    } else if !all {
+                        all = true;
                         self.step(Step::Installing)?;
                     }
                 }

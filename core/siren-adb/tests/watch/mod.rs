@@ -309,7 +309,10 @@ impl MadeUpWatch {
                 if self.way.cut_after.is_some_and(|n| apk.len() >= n) {
                     return Ok(());
                 }
-                say(b"OKAY", mine, theirs, b"").write(&mut line)?;
+                // (as a real watch's adbd: said again while the package manager is at the piece)
+                for _ in 0..3 {
+                    say(b"OKAY", mine, theirs, b"").write(&mut line)?;
+                }
             }
             let answer = self.run(&command, apk);
             if self.has.lock().unwrap().off && !self.way.stays_on {
