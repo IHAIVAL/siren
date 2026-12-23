@@ -18,6 +18,7 @@ pub struct Month {
     pub listened_ms: i64,
     pub last_played_at: i64,
     pub ym: String,
+    pub night: i32,
 }
 
 #[uniffi::remote(Record)]
@@ -31,6 +32,7 @@ pub struct Play {
     pub at: i64,
     pub ms: i64,
     pub ym: String,
+    pub night: bool,
 }
 
 #[uniffi::remote(Record)]
@@ -133,6 +135,22 @@ impl RecapFile {
 
     pub fn recent(&self, n: u32) -> Vec<Month> {
         hold(&self.0).recent(n as usize)
+    }
+
+    pub fn often(&self, months: Vec<String>, n: u32) -> Vec<Month> {
+        hold(&self.0).often(&months, n as usize)
+    }
+
+    pub fn missed(&self, before: i64, least: i32, n: u32) -> Vec<Month> {
+        hold(&self.0).missed(before, least, n as usize)
+    }
+
+    pub fn at_night(&self, n: u32) -> Vec<Month> {
+        hold(&self.0).at_night(n as usize)
+    }
+
+    pub fn by_artist(&self, artist: String, n: u32) -> Vec<Month> {
+        hold(&self.0).by_artist(&artist, n as usize)
     }
 
     pub fn import(&self, plays: Vec<Play>, now: i64) -> i32 {

@@ -35,6 +35,8 @@ pub struct Month {
     pub listened_ms: i64,
     pub last_played_at: i64,
     pub ym: String,
+    /// How many of the plays began at night ([Play::night]); 0 in the files of before.
+    pub night: i32,
 }
 
 /// One play: of a song in the app, or one of Spotify's own history ([ms]: how long it played).
@@ -49,6 +51,8 @@ pub struct Play {
     pub at: i64,
     pub ms: i64,
     pub ym: String,
+    /// It began late in the evening or at night, where it was played.
+    pub night: bool,
 }
 
 /// Totals, and the most played songs, artists and albums.
@@ -125,6 +129,7 @@ impl Month {
             .put("ms", self.listened_ms)
             .put("ts", self.last_played_at)
             .put("ym", &*self.ym)
+            .put_if(self.night > 0, "night", self.night)
             .into()
     }
 
@@ -154,6 +159,7 @@ impl Month {
             listened_ms: o.long("ms", 0),
             last_played_at: o.long("ts", 0),
             ym: o.text("ym"),
+            night: o.int("night", 0),
         }
     }
 }
@@ -211,6 +217,7 @@ impl Recap {
                 e.plays += 1;
                 e.listened_ms += ms;
                 e.last_played_at = p.at;
+                e.night += i32::from(p.night);
                 if e.art.is_empty() {
                     e.art = p.art;
                 }
@@ -227,6 +234,7 @@ impl Recap {
                 listened_ms: ms,
                 last_played_at: p.at,
                 ym: p.ym,
+                night: i32::from(p.night),
             }),
         }
         self.all = None;
@@ -259,10 +267,12 @@ impl Recap {
         for e in &self.imported {
             match places.get(&(&*e.id, &*e.ym)) {
                 Some(i) => {
+                    let night = e.night.max(out[*i].night);
                     if e.plays > out[*i].plays {
                         let art = std::mem::take(&mut out[*i].art);
                         out[*i] = Month { art, ..e.clone() };
                     }
+                    out[*i].night = night;
                 }
                 None => {
                     places.insert((&e.id, &e.ym), out.len());
@@ -369,6 +379,35 @@ impl Recap {
         l.into_iter().take(n).cloned().collect()
     }
 
+    // ---- what the app's own mixes are made of (docs/UNIFIED_GAPS_PLAN.md §3.2): songs of every source, by plays
+
+    /// The [n] songs played most in the months [months].
+    pub fn often(&mut self, months: &[String], n: usize) -> Vec<Month> {
+        songs(self.all().iter().filter(|e| months.contains(&e.ym)), n, |e| e.plays)
+    }
+
+    /// The [n] songs once played most, at least [least] times, and not since [before].
+    pub fn missed(&mut self, before: i64, least: i32, n: usize) -> Vec<Month> {
+        let mut l = songs(self.all().iter(), usize::MAX, |e| e.plays);
+        l.retain(|e| e.plays >= least && e.last_played_at < before);
+        l.truncate(n);
+        l
+    }
+
+    /// The [n] songs played most at night.
+    pub fn at_night(&mut self, n: usize) -> Vec<Month> {
+        songs(self.all().iter().filter(|e| e.night > 0), n, |e| e.night)
+    }
+
+    /// The [n] songs of [artist], alone or with others, played most.
+    pub fn by_artist(&mut self, artist: &str, n: usize) -> Vec<Month> {
+        if artist.is_empty() {
+            return Vec::new();
+        }
+        let by = |e: &&Month| e.artist == artist || e.artist.split(", ").any(|a| a == artist);
+        songs(self.all().iter().filter(by), n, |e| e.plays)
+    }
+
     /// Spotify's own history, in place of any brought in before (a newer export holds all of an older one). The plays
     /// counted.
     pub fn import(&mut self, plays: Vec<Play>, now: i64) -> i32 {
@@ -393,6 +432,7 @@ impl Recap {
                     e.plays += counted;
                     e.listened_ms += p.ms;
                     e.last_played_at = e.last_played_at.max(p.at);
+                    e.night += i32::from(p.night && counted > 0);
                     e.duration_ms = e.duration_ms.max(p.ms);
                     if e.album.is_empty() {
                         e.album = p.album;
@@ -415,6 +455,7 @@ impl Recap {
                         listened_ms: p.ms,
                         last_played_at: p.at,
                         ym: p.ym,
+                        night: i32::from(p.night && counted > 0),
                     });
                 }
             }
@@ -479,6 +520,28 @@ impl Tops {
         l.sort_by_key(|e| Reverse(e.plays));
         l
     }
+}
+
+/// The songs of [entries], each once with its months added up and the last time it was played, the first [n] by [rank].
+fn songs<'a>(entries: impl Iterator<Item = &'a Month>, n: usize, rank: impl Fn(&Month) -> i32) -> Vec<Month> {
+    let mut by_song = Tops::default();
+    for e in entries.filter(|e| e.plays > 0) {
+        match by_song.at(&e.id) {
+            Some(x) => {
+                x.plays += e.plays;
+                x.night += e.night;
+                x.last_played_at = x.last_played_at.max(e.last_played_at);
+                if x.art.is_empty() {
+                    x.art.clone_from(&e.art);
+                }
+            }
+            None => by_song.put(&e.id, e.clone()),
+        }
+    }
+    let mut l = by_song.list;
+    l.sort_by_key(|e| Reverse(rank(e)));
+    l.truncate(n);
+    l
 }
 
 /// [any_art]: a picture is taken from the first entry that has one, else from the first entry.
@@ -600,5 +663,44 @@ mod tests {
             .collect();
         r.record(play("local:new", 1_000_000, "2026-12"));
         assert_eq!((r.own.len(), &*r.own[0].id), (KEEP, "local:new"));
+    }
+
+    #[test]
+    fn the_apps_mixes_are_taken_from_every_sources_plays() {
+        let d = Scratch::new("recap-mixes");
+        let mut r = Recap::open(d.path(""), "2026-12");
+        let at = |id: &str, at: i64, ym: &str, artist: &str, night: bool| Play {
+            artist: artist.into(),
+            night,
+            ..play(id, at, ym)
+        };
+        for i in 0..5 {
+            r.record(at("local:old", i, "2026-05", "A", i < 2));
+        }
+        for i in 0..4 {
+            r.record(at("ytm:both", 10 + i, "2026-06", "B, A", false));
+        }
+        r.record(at("ytm:both", 100, "2026-12", "B, A", true));
+        r.record(at("spotify:new", 101, "2026-12", "B", false));
+        r.record(at("spotify:new", 102, "2026-12", "B", false));
+        let ids = |l: Vec<Month>| l.into_iter().map(|e| (e.id, e.plays)).collect::<Vec<_>>();
+        let is = |l: &[(&str, i32)]| l.iter().map(|(id, n)| ((*id).to_owned(), *n)).collect::<Vec<_>>();
+        let months = ["2026-11".to_owned(), "2026-12".to_owned()];
+        assert_eq!(ids(r.often(&months, 9)), is(&[("spotify:new", 2), ("ytm:both", 1)]));
+        assert_eq!(ids(r.missed(50, 5, 9)), is(&[("local:old", 5)]));
+        assert_eq!(ids(r.missed(50, 6, 9)), is(&[]));
+        assert_eq!(ids(r.by_artist("A", 9)), is(&[("local:old", 5), ("ytm:both", 5)]));
+        assert_eq!(ids(r.at_night(9)), is(&[("local:old", 5), ("ytm:both", 1)]));
+        // (read again from the file, and with Spotify's own history beside it)
+        let mut r = Recap::open(d.path(""), "2026-12");
+        assert_eq!(r.at_night(1)[0].night, 2);
+        let told = |n: i64, night: bool| Play {
+            night,
+            ..play("spotify:new", 200 + n, "2026-12")
+        };
+        r.import(vec![told(0, true), told(1, true), told(2, true), told(3, false)], 300);
+        let new = &r.at_night(1)[0];
+        assert_eq!((&*new.id, new.night, new.plays), ("spotify:new", 3, 4));
+        assert_eq!(Recap::open(d.path(""), "2026-12").at_night(1)[0].night, 3);
     }
 }
