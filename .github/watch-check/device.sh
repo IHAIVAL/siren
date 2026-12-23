@@ -49,6 +49,12 @@ app() { # <seconds> <what> <extras …>: sets SAID to the check's last line
 }
 there() { $W shell cmd package list packages --show-versioncode $PKG | tr -d '\r' | sed -n "s/^package:$PKG versionCode://p"; }
 
+up() { $1 wait-for-device; for _ in $(seq 1 80); do [ "$($1 shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; done; $1 root > /dev/null; sleep 3; $1 wait-for-device; }
+
+# An emulator lets everyone in; a real watch asks for a key it knows, and so does this one from here on.
+up "$W"; $W remount > /dev/null 2>&1; $W reboot; sleep 5; up "$W"; $W remount > /dev/null 2>&1
+$W shell 'for f in /system/build.prop /system_ext/etc/build.prop; do sed -i s/ro.adb.secure=0/ro.adb.secure=1/ $f; done'
+$W reboot; sleep 5; up "$W"
 for a in "$P" "$W"; do $a wait-for-device; $a root > /dev/null; sleep 3; $a wait-for-device; $a logcat -G 8M; $a shell svc power stayon true; $a shell settings put global hide_error_dialogs 1; done
 note "INFO watch: Android $($W shell getprop ro.build.version.release | tr -d '\r') (API $($W shell getprop ro.build.version.sdk | tr -d '\r')), $($W shell getprop ro.product.model | tr -d '\r'), watch $($W shell cmd package has-feature android.hardware.type.watch | tr -d '\r'), asks for the key $($W shell getprop ro.adb.secure | tr -d '\r')"
 $P install -r "$APK" | tail -1
@@ -72,15 +78,15 @@ note "== again, without digits"
 wireless "$W" 0; reach "$W"
 app 120 watch --es connect 41000
 has "Sent(quiet=false) leftOn=false knows=true" "$SAID" "the watch knows this phone"
-if [ "$($W shell getprop ro.adb.secure | tr -d '\r')" = 1 ]; then
-  note "== the watch forgot the phone"
-  $W shell service call adb 3 > /dev/null; sleep 2; wireless "$W" 0; reach "$W"
-  app 120 watch --es connect 41000
-  has "FORGOTTEN" "$SAID" "it asks for digits again"
-  wireless "$W" 1; reach "$W"
-  app 180 watch --es pair 37000 --es connect 41000 --es code $CODE
-  has "Sent(quiet=false) leftOn=false knows=true" "$SAID" "with new digits"
-fi
+note "== the watch forgot the phone"
+K=$($W shell cat /data/misc/adb/adb_temp_keys.xml | tr -c '[:print:]' '\n' | grep -o 'QAAA[A-Za-z0-9+/=]* Siren' | head -1)
+$W shell service call adb 7 s16 "$(echo "${K% *}" | base64 -d | md5sum | cut -c1-32 | tr a-f A-F | sed 's/../&:/g; s/:$//')" > /dev/null; sleep 3
+wireless "$W" 0; reach "$W"
+app 60 watch --es connect 41000
+has "FORGOTTEN" "$SAID" "it asks for digits again"
+wireless "$W" 1; reach "$W"
+app 120 watch --es pair 37000 --es connect 41000 --es code $CODE
+has "Sent(quiet=false) leftOn=false knows=true" "$SAID" "with new digits"
 note "== a Siren of another key"
 $W uninstall $PKG > /dev/null
 unzip -o -q "$APK" assets/watch/siren-watch.apk -d /tmp/x
