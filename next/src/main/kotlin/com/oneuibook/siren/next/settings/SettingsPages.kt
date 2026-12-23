@@ -89,7 +89,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
         "accounts" -> R.string.set_account; "account" -> R.string.set_spotify_account; "ytm_account" -> R.string.set_ytm_account; "general" -> R.string.set_general; "appearance" -> R.string.set_appearance
         "navbar" -> R.string.nav_bar; "content", "look_home" -> R.string.set_content; "playback" -> R.string.set_playback
         "look_player" -> R.string.set_player_screen; "look_cover" -> R.string.set_look_cover
-        "sound" -> R.string.sound_title; "sound_dsp" -> R.string.bpa_dsp_section
+        "sound" -> R.string.sound_title; "sound_dsp" -> R.string.bpa_dsp_section; "signal_path" -> R.string.sig_check
         "output_test" -> R.string.output_test; "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "news" -> R.string.news_title; "decor" -> R.string.tour_decor_title; "feedback" -> R.string.feedback_title; "pregen_gaps" -> R.string.pregen_gaps; "pregen_made" -> R.string.pregen_made; "art_change" -> R.string.art_change; "link" -> R.string.link_title; "widget" -> R.string.set_widget; "net" -> R.string.net_title; "search_speed" -> R.string.speed_title; else -> if (page.startsWith(EDIT)) R.string.net_edit_title else R.string.tab_settings
     })
     // (3.7.0 S4: 플레이어 화면's preview, held still over the list or at its left; none while the player itself is beside)
@@ -117,6 +117,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
                     "playback" -> Playback(m)
                     "sound" -> SoundSettings(m)
                     "sound_dsp" -> SoundDspSettings(m)
+                    "signal_path" -> SignalPathPage()
                     "storage" -> Storage(m, a)
                     "lyrics" -> LyricsSettings(m, a)
                     "scrobble" -> ScrobbleSettings(m)

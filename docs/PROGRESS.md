@@ -2,6 +2,30 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## 신호 경로 확인 화면과 유선 진단 (W1) (2026-12-23, 브랜치 `claude/project-thread-0y14jn`, `4ap90z` `3631110` 위)
+
+계획 `docs/WIRED_LOSSLESS_PLAN.md`(브랜치 `claude/project-thread-8iaxuq`)의 W1만. 사용자 15:24 KST "하이라이트 빼고 다 필요하긴 하네"(아이디어 7). `next/VERSION`은 올리지 않음(3.14.0 다음 빌드에 들어감). 재생, 음량, 출력은 그대로이고 새 라이브러리와 권한도 없음. Rust 코어도 그대로.
+
+- **설정 > 소리 > 신호 경로 확인**: 맨 위에 한마디(변환됨, Android까지 같은 속도, 손실 음원, 블루투스로 나감, Spotify 곡 …), 그 아래 원본 → Siren 처리 → 음량 → Android 출력 → 휴대폰 안쪽 → 출력 기기.
+  단계마다 확인함(초록), 바뀜(노랑), 앱이 볼 수 없음(회색). 화면이 켜져 있는 동안 1초마다 다시 읽음.
+- **유선 진단**: 꽂은 USB 기기마다 휴대폰이 내주는 비트 퍼펙트 출력, 속도를 고르는 출력, 44.1kHz를 그대로 열 수 있는지, 지금 곡의 형식, 기기가 받는 소리, Android 버전. "휴대폰이 내주는 것"과 "기기가 받는 것"은 다른 줄.
+  Android 13 이하, 3.5mm, 휴대폰이 답하지 않은 때는 "없음"과 다르게 말함.
+- **결과 복사**: 앱 버전, 휴대폰 모델, One UI와 Android 버전, 위의 값들을 영어 줄로. `44100 offered by the phone: yes/no`와 `BIT_PERFECT offered by the phone: yes/no`가 답. USB 기기의 제조사·제품 번호와 이름이 들어가고(권한 없이 읽히는 것만, 일련번호 없음), 곡 이름, 계정, 블루투스 기기 이름은 들어가지 않음. 자가 진단 리포트에도 같은 줄.
+- 읽은 것만 말함: Android 출력 속도는 Android의 믹서가 알려 준 값(`AudioTrack.getNativeOutputSampleRate`)이고 USB 쪽 실제 속도가 아님. 휴대폰 안쪽과 DAC가 실제로 도는 속도는 "앱이 볼 수 없음"이라고 적음. DAC의 최대 속도를 지금 속도로 보여 주지 않음(테스트로 지킴).
+- 시안과 다른 것: 유선 무손실과 비트 퍼펙트 배지·스위치는 W2, W3이라 없음. "실패"(빨강)도 아직 요청하는 것이 없어 없음. 변환은 노랑. 채널 수는 읽지 않아 안 보임. 이름은 모두 `strings_signal_path.xml` 세 파일에만 있어 바꾸기 쉬움.
+- 코드: `output/SignalPath.kt`(말을 정하는 규칙), `output/SignalProbe.kt`(휴대폰에 묻기만 함), `settings/SignalPathPage.kt`. `SongOut.rateNow`, `LocalVoice.sounds`는 읽기만 하는 함수.
+- 새 테스트: `SignalPathTest`, `SignalProbeTest`(출력을 고르는 함수를 부르지 않는지도 봄), `SignalPathPageTest`(그림은 `next/build/outputs/ui-screens/signal_*.png`). 지우거나 바꾼 테스트 없음.
+  테스트(클라우드): 새 테스트 32개 통과. 폰 단위 테스트 전체 2,062개(건너뜀 103) 실패 0. 화면 동작 묶음은 `ui` 29개 통과, `browse`·`settings`는 실패 없이 지난 뒤 멈춘 실행이라 결과 파일이 없음(다음 빌드의 CI가 전체를 다시 돌림).
+  전체를 돌린 뒤 문구와 진단 줄(제조사·제품 번호, 형식별 속도, 44.1kHz 규칙)을 보탰고, 그 부분은 새 테스트로만 다시 확인.
+
+[실기기: 5분, 로듐 DAC를 꽂고] 결과가 W2 이후를 할 수 있는지를 정함
+- [ ] 폴드 울트라: 기기 안의 FLAC 곡(44.1kHz)을 재생하고 로듐을 꽂은 채 설정 > 소리 > 신호 경로 확인을 열어 "유선 진단"의 큰 글씨를 봄. 결과 복사를 눌러 대화에 붙여 넣기
+- [ ] 갤럭시 탭 S10+: 같은 것
+- [ ] 와이드 폴드: 같은 것
+- [ ] 뽑으면 진단이 "연결된 유선 기기 없음"으로 바뀌고, 재생과 음량은 화면을 열기 전과 같음
+[실기기: PC, 실제 속도] 로듐에는 표시창이 없어 실제로 나가는 속도는 이것으로만 보임
+- [ ] 폴드 울트라를 무선 디버깅으로 연결하고(USB 자리는 DAC가 씀) 44.1kHz FLAC을 재생하는 동안, Dolby Atmos와 UHQ 업스케일러를 끄고 한 번, 켜고 한 번: `adb shell dumpsys media.audio_flinger`, `adb shell dumpsys media.audio_policy`, `adb shell "cat /proc/asound/card*/pcm*p/sub*/hw_params"`(마지막은 삼성이 막을 수 있음). 나온 글에 블루투스 기기 이름이 들어 있을 수 있음
+
 ## 꾹 눌러 앨범 면: 뒤집지 않고 작은 커버로 줄어듦 (2026-12-23, 브랜치 `claude/project-thread-doq62j`, `1e900399` 위)
 
 `next/VERSION`은 올리지 않음(3.13.0 다음 빌드에 들어감). 계획과 시안, 달라진 점: `docs/COVER_TURN_PLAN.md` 4절과 6절.

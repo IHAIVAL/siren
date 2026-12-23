@@ -157,6 +157,8 @@ class LocalVoice private constructor(
         fun playsTo(): android.media.AudioDeviceInfo? =
             synchronized(live) { live.toList() }.firstOrNull { it.playing }?.let { v -> runCatching { v.mp.routedDevice }.getOrNull() }
 
+        /** One of these players plays now (the signal path page). */
+        fun sounds(): Boolean = synchronized(live) { live.toList() }.any { it.playing }
 
         /** Opens [t]'s file; null when it cannot be opened (deleted, unreadable). */
         fun open(c: Context, t: LocalSong): LocalVoice? {
