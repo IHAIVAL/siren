@@ -1,7 +1,10 @@
 // Siren Next (docs/APP_REWRITE.md): the whole app rebuilt in Kotlin + Compose, beside the old app/ until the swap (N14).
 // Libraries: Kotlin standard library, Compose and other official AndroidX only (user 12-05); anything else needs approval.
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.security.MessageDigest
 import java.util.Properties
+import java.util.zip.ZipFile
 import org.gradle.process.ExecOperations
 
 plugins {
@@ -344,6 +347,58 @@ abstract class BuildCoreAndroid : CargoTask() {
     }
 }
 
+/**
+ * No method of our screens over [limit] in the APK as it ships, after R8 (3.15.0): Android never compiles a method of more than
+ * 10,000 code units, neither ahead of time nor while it runs, and logs that only from 16,383 on. PlayerScreen had grown to
+ * 24,210.
+ */
+abstract class CheckMethodSizes : DefaultTask() {
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.NONE) abstract val apk: DirectoryProperty
+    @get:Input abstract val limit: Property<Int>
+    /** Whose methods: the starts of their classes' names, and of those left out (run once, at start). */
+    @get:Input abstract val ours: ListProperty<String>
+    @get:Input abstract val leftOut: ListProperty<String>
+    @get:OutputFile abstract val report: RegularFileProperty
+
+    @TaskAction fun run() {
+        val all = apk.get().asFile.walk().filter { it.extension == "apk" }.flatMap { f ->
+            ZipFile(f).use { z -> z.entries().toList().filter { it.name.matches(Regex("classes\\d*\\.dex")) }.map { z.getInputStream(it).readBytes() } }
+        }.flatMap { sizes(it) }.filter { (name, _) -> ours.get().any { name.startsWith(it) } && leftOut.get().none { name.startsWith(it) } }.toList()
+        if (all.isEmpty()) throw GradleException("No method of ${ours.get()} in ${apk.get()}: the check reads nothing")
+        val top = all.sortedByDescending { it.second }.take(10).joinToString("\n") { (name, size) -> "$size $name" }
+        report.get().asFile.writeText(top + "\n")
+        if (all.any { it.second > limit.get() })
+            throw GradleException("A method over ${limit.get()} code units is never compiled on the phone: split it (as PlayerScreen's parts). The largest:\n$top")
+    }
+
+    /** Every method with code in a dex file, as class.method, and its size in code units (the format: source.android.com, Dalvik executable). */
+    private fun sizes(dex: ByteArray): List<Pair<String, Int>> {
+        val b = ByteBuffer.wrap(dex).order(ByteOrder.LITTLE_ENDIAN)
+        var at = 0
+        fun uleb(): Int { var r = 0; var s = 0; while (true) { val x = dex[at++].toInt(); r = r or (x and 127 shl s); if (x >= 0) return r; s += 7 } }
+        val strings = b.getInt(0x3c); val types = b.getInt(0x44); val methods = b.getInt(0x5c); val classes = b.getInt(0x64)
+        fun string(i: Int): String { at = b.getInt(strings + 4 * i); uleb(); val from = at; while (dex[at] != 0.toByte()) at++; return String(dex, from, at - from) }
+        val out = mutableListOf<Pair<String, Int>>()
+        for (c in 0 until b.getInt(0x60)) {
+            val data = b.getInt(classes + 32 * c + 24)
+            if (data == 0) continue
+            val name = string(b.getInt(types + 4 * b.getInt(classes + 32 * c))).removePrefix("L").removeSuffix(";").replace('/', '.')
+            at = data
+            val fields = uleb() + uleb(); val direct = uleb(); val virtual = uleb()
+            repeat(2 * fields) { uleb() }
+            for (kind in listOf(direct, virtual)) {
+                var method = 0
+                repeat(kind) {
+                    method += uleb(); uleb()
+                    val code = uleb()
+                    if (code != 0) { val back = at; out += "$name.${string(b.getInt(methods + 8 * method + 4))}" to b.getInt(code + 12); at = back }
+                }
+            }
+        }
+        return out
+    }
+}
+
 val core = rootProject.layout.projectDirectory.dir("core")
 val coreSources = fileTree(core) { exclude("target") }
 val cmakeVersion = "3.31.6"
@@ -392,6 +447,16 @@ androidComponents {
             cargoNdk.set(installCargoNdk.flatMap { it.root })
         }
         v.sources.jniLibs!!.addGeneratedSourceDirectory(libs, BuildCoreAndroid::out)
+        if (v.buildType != "debug") {
+            val sizes = tasks.register<CheckMethodSizes>("check${name}MethodSizes") {
+                apk.set(v.artifacts.get(com.android.build.api.artifact.SingleArtifact.APK))
+                limit.set(10_000)
+                ours.set(listOf("com.oneuibook.siren.next.", "com.mocharealm.accompanist."))
+                leftOut.set(listOf("com.oneuibook.siren.next.core.ffi."))
+                report.set(layout.buildDirectory.file("reports/method-sizes-${v.name}.txt"))
+            }
+            tasks.matching { it.name == "assemble$name" }.configureEach { dependsOn(sizes) }
+        }
     }
 }
 tasks.withType<Test>().configureEach {
