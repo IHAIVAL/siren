@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.settings
 
+import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -50,6 +52,7 @@ import com.oneuibook.siren.next.browse.BrowseActions
 import com.oneuibook.siren.next.browse.BrowseModel
 import com.oneuibook.siren.next.browse.SourceBadge
 import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.watch.install.WatchApk
 import com.oneuibook.siren.next.ytm.YtmAuth
 import com.oneuibook.siren.next.ytm.YtmFallback
 import com.oneuibook.siren.next.browse.Icon
@@ -75,8 +78,21 @@ object Tour {
     /** Tests start the app many times: the tour opens by itself only on a device, or when a test asks. */
     var autoInTests = false
 
-    /** One card: its icon, its words; [pick]: a design card instead, something to choose under a live picture ([DesignPick]). */
-    class Card(val icon: BIcon, val title: Int, val body: Int, val pick: DesignPick.Kind? = null)
+    /** Tests: the cards as in a build with the watch app inside (a debug build has none). */
+    var watchInTests = false
+
+    /**
+     * One card: its icon, its words; [pick]: a design card instead, something to choose under a live picture ([DesignPick]).
+     * [button]: what it opens. [watch]: it tells of the watch app, so it is there only where the APK has that inside
+     * (next/build.gradle.kts, "the watch app").
+     */
+    class Card(val icon: BIcon, val title: Int, val body: Int, val pick: DesignPick.Kind? = null, val button: Button? = null, val watch: Boolean = false)
+
+    /** A card's button: its label, and the settings page it opens. */
+    class Button(val label: Int, val page: String) {
+        fun open(m: BrowseModel) = m.open(Route.Settings(page))
+    }
+    internal val WATCH = Button(R.string.tour_watch_open, "watch")
 
     /**
      * The three design cards (docs/START_DESIGN_PLAN.md, user 12-23 03:03 KST "앱 시작할때 디자인 컨피규레이션 UI"): the
@@ -97,10 +113,11 @@ object Tour {
         Card(BIcon.PLAY, R.string.tour_player_t, R.string.tour_player_b),
         Card(BIcon.LYRICS, R.string.tour_lyrics_t, R.string.tour_lyrics_b),
         Card(BIcon.SEARCH, R.string.tour_find_t, R.string.tour_find_b),
-        Card(BIcon.DEVICE, R.string.tour_wide_t, R.string.tour_wide_b)) + PICKS +
+        Card(BIcon.DEVICE, R.string.tour_wide_t, R.string.tour_wide_b),
+        Card(BIcon.WATCH, R.string.tour_watch_t, R.string.tour_watch_b, button = WATCH, watch = true)) + PICKS +
         Card(BIcon.SETTINGS, R.string.tour_more_t, R.string.tour_more_b) +
         // (user 12-23 17:00 KST "자가진단 안내도 함 넣어줘": what it is for, what goes out, and that it does so on a tap)
-        Card(BIcon.CHECK, R.string.tour_test_t, R.string.tour_test_b)
+        Card(BIcon.CHECK, R.string.tour_test_t, R.string.tour_test_b, button = Button(R.string.tour_test_open, "selftest"))
 
     /** The sign-in steps after the feature cards. */
     enum class Step { MAIN, FALLBACK, YTM }
@@ -129,15 +146,18 @@ object Tour {
 
     /**
      * A set of cards in the tour's frame: [signIn] the whole tour (its sign-in steps after the cards, the guide at its end);
-     * else [done] when it closes. [action]: one card's button (its index, its label, what it opens).
+     * else [done] when it closes.
      */
     class Deck(val cards: List<Card>, val signIn: Boolean,
-               val done: (BrowseModel) -> Unit = {}, val action: Triple<Int, Int, (BrowseModel) -> Unit>? = null,
+               val done: (BrowseModel) -> Unit = {},
                /** The last card's button. */
-               val end: Int = R.string.tour_done)
+               val end: Int = R.string.tour_done) {
+        /** What this build shows of them. */
+        fun shown(c: Context): List<Card> = (watchInTests || WatchApk.inside(c)).let { w -> cards.filter { w || !it.watch } }
+    }
 
-    /** The whole tour; the self test's card has its button. */
-    val FULL = Deck(CARDS, signIn = true, action = Triple(CARDS.lastIndex, R.string.tour_test_open) { m -> m.open(Route.Settings("selftest")) })
+    /** The whole tour. */
+    val FULL = Deck(CARDS, signIn = true)
 
     /** The design cards alone, Route.Settings("decor"): from the 새 기능 page and from the top of Settings > 화면 꾸미기. */
     val DECOR = Deck(PICKS, signIn = false, end = R.string.cover_edit_done)
@@ -182,16 +202,16 @@ object News {
      * 6): only what is noticed in use, the rest is in docs/release-notes. The design cards stay first, they have the button.
      */
     val DECK = Tour.Deck(listOf(
-        Tour.Card(BIcon.APPEARANCE, R.string.news_design_t, R.string.news_design_b),
+        Tour.Card(BIcon.APPEARANCE, R.string.news_design_t, R.string.news_design_b, button = Tour.Button(R.string.news_decor, "decor")),
         Tour.Card(BIcon.UNIFIED, R.string.news_unified_t, R.string.news_unified_b),
         Tour.Card(BIcon.SEARCH, R.string.news_search_t, R.string.news_search_b),
         Tour.Card(BIcon.PLAY, R.string.news_player_t, R.string.news_player_b),
         // (made for 3.15.0, not in 3.14.0: if it misses the build, this line and news_duet_* go)
         Tour.Card(BIcon.LYRICS, R.string.news_duet_t, R.string.news_duet_b),
         Tour.Card(BIcon.DEVICE, R.string.news_remote_t, R.string.news_remote_b),
+        Tour.Card(BIcon.WATCH, R.string.news_watch_t, R.string.news_watch_b, button = Tour.WATCH, watch = true),
         Tour.Card(BIcon.STORAGE, R.string.news_server_t, R.string.news_server_b)),
-        signIn = false, done = { m -> markSeen(m.prefs) },
-        action = Triple(0, R.string.news_decor) { m -> m.open(Route.Settings("decor")) })
+        signIn = false, done = { m -> markSeen(m.prefs) })
 }
 
 @Composable
@@ -202,12 +222,14 @@ internal fun TourPage(m: BrowseModel, a: BrowseActions, deck: Tour.Deck = Tour.F
     var step by remember { mutableIntStateOf(from) }
     var main by remember { mutableStateOf(Accounts.main(m)) }
     LaunchedEffect(Unit) { from = 0; if (deck.signIn) Tour.markSeen(m.prefs) else deck.done(m) }
-    val cards = deck.cards.size
+    val ctx = LocalContext.current
+    val shown = remember(deck) { deck.shown(ctx) }
+    val cards = shown.size
     val after = if (deck.signIn) Tour.steps(main) else emptyList()
     val n = cards + after.size
     val last = step == n - 1
     val sign = if (step >= cards) after[step - cards] else null
-    val card = if (sign == null) deck.cards[step] else null
+    val card = if (sign == null) shown[step] else null
     // (a design card with a picture is wide on a wide page; beside the player itself the picture is not drawn, so it isn't)
     val pageW = LocalPageW.current.takeIf { it > 0f } ?: LocalConfiguration.current.screenWidthDp.toFloat()
     val picture = card?.pick?.picture == true && LocalPreviewHost.current?.beside != true
@@ -246,10 +268,10 @@ internal fun TourPage(m: BrowseModel, a: BrowseActions, deck: Tour.Deck = Tour.F
                 when (sign) {
                     null -> {
                         BasicText(stringResource(card!!.body), Modifier.fillMaxWidth().padding(top = 16.dp), style = bodyStyle)
-                        deck.action?.takeIf { it.first == step }?.let { (_, label, open) ->
-                            val text = stringResource(label)
+                        card.button?.let { b ->
+                            val text = stringResource(b.label)
                             Box(Modifier.padding(top = 16.dp).height(44.dp).background(look.accent.copy(alpha = if (look.dark) 0.18f else 0.10f), CircleShape)
-                                .pressable(Press.BUTTON, { from = step; open(m) }).semantics { contentDescription = text }.padding(horizontal = 22.dp),
+                                .pressable(Press.BUTTON, { from = step; b.open(m) }).semantics { contentDescription = text }.padding(horizontal = 22.dp),
                                 contentAlignment = Alignment.Center) {
                                 BasicText(text, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = look.accent))
                             }

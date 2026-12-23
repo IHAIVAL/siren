@@ -29,7 +29,8 @@ class TourTest {
     /** The three design cards after what the app does (3.15.0's guide), before the last two cards; the same three alone. */
     @Test fun theDesignCardsFollowWhatTheAppDoes() {
         val wide = Tour.CARDS.indexOfFirst { it.title == com.oneuibook.siren.next.R.string.tour_wide_t }
-        val picks = Tour.CARDS.subList(wide + 1, wide + 4)
+        assertEquals("the watch app beside the other devices", com.oneuibook.siren.next.R.string.tour_watch_t, Tour.CARDS[wide + 1].title)
+        val picks = Tour.CARDS.subList(wide + 2, wide + 5)
         assertEquals(DesignPick.Kind.entries.toList(), picks.map { it.pick })
         assertEquals("nothing else to choose", 3, Tour.CARDS.count { it.pick != null })
         assertEquals(listOf(com.oneuibook.siren.next.R.string.tour_more_t, com.oneuibook.siren.next.R.string.tour_test_t), Tour.CARDS.takeLast(2).map { it.title })
@@ -44,19 +45,18 @@ class TourTest {
      * the result goes out on a tap and where to; nothing goes by itself until the person turns that on (user's card 17:09 KST).
      */
     @Test fun theSelfTestsCardOpensItAndSaysWhenItSends() {
-        val (card, _, open) = Tour.FULL.action!!
-        assertEquals(com.oneuibook.siren.next.R.string.tour_test_t, Tour.CARDS[card].title)
+        val card = Tour.FULL.cards.single { it.title == com.oneuibook.siren.next.R.string.tour_test_t }
         val f = Fixtures("tour_test"); val m = f.model
         assertFalse("a run sends nothing by itself", SelfTest.sendsByItself(f.prefs))
         f.prefs.edit().putBoolean(SelfTest.PREF_AUTO, true).commit()
         assertTrue("until it is turned on", SelfTest.sendsByItself(f.prefs))
         m.open(Route.Settings("tour"))
-        open(m)
+        card.button!!.open(m)
         assertEquals(listOf<Route>(Route.Settings("tour"), Route.Settings("selftest")), m.stack())
         val app = org.robolectric.RuntimeEnvironment.getApplication()
         for (l in listOf("en", "ko", "ja")) {
             val c = app.createConfigurationContext(android.content.res.Configuration(app.resources.configuration).apply { setLocale(java.util.Locale.forLanguageTag(l)) })
-            val body = c.getString(Tour.CARDS[card].body)
+            val body = c.getString(card.body)
             for (s in listOf(c.getString(com.oneuibook.siren.next.R.string.selftest_run), c.getString(com.oneuibook.siren.next.R.string.selftest_send), "GitHub")) assertTrue("$l: $s", s in body)
         }
     }
@@ -90,14 +90,39 @@ class TourTest {
         // (the design cards' own first: the button below opens them)
         assertEquals(com.oneuibook.siren.next.R.string.news_design_t, News.DECK.cards.first().title)
         assertEquals("no card twice", News.DECK.cards.size, News.DECK.cards.map { it.title }.toSet().size)
-        val (card, _, open) = News.DECK.action!!
-        assertEquals("the first card's button", 0, card)
         val m = f.model
         m.open(Route.Settings("news"))
-        open(m)
+        News.DECK.cards.first().button!!.open(m)
         assertEquals(listOf<Route>(Route.Settings("news"), Route.Settings("decor")), m.stack())
         News.DECK.done(m)
         assertEquals(News.CURRENT, f.prefs.getString(News.PREF_SEEN, null))
+    }
+
+    /**
+     * 3.15.0: the watch app's cards are there only in a build that has the watch app inside (a debug build has none); they open
+     * Settings > 워치 and name its row as it is there.
+     */
+    @Test fun theWatchAppIsToldOfOnlyWhereItIsInside() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val title = mapOf(Tour.FULL to com.oneuibook.siren.next.R.string.tour_watch_t, News.DECK to com.oneuibook.siren.next.R.string.news_watch_t)
+        for ((deck, t) in title) {
+            assertFalse(deck.shown(app).any { it.watch || it.title == t })
+            assertEquals("nothing else goes", deck.cards.size - 1, deck.shown(app).size)
+        }
+        Tour.watchInTests = true
+        try {
+            for ((deck, t) in title) {
+                val card = deck.shown(app).single { it.watch }
+                assertEquals(t, card.title)
+                val m = Fixtures("tour_watch").model
+                card.button!!.open(m)
+                assertEquals(Route.Settings("watch"), m.stack().last())
+            }
+        } finally { Tour.watchInTests = false }
+        for (l in listOf("en", "ko", "ja")) {
+            val c = app.createConfigurationContext(android.content.res.Configuration(app.resources.configuration).apply { setLocale(java.util.Locale.forLanguageTag(l)) })
+            for (s in listOf(com.oneuibook.siren.next.R.string.watch_title, com.oneuibook.siren.next.R.string.watch_install)) assertTrue("$l: ${c.getString(s)}", c.getString(s) in c.getString(com.oneuibook.siren.next.R.string.tour_watch_b))
+        }
     }
 
     @Test fun aSidewaysSwipeTurnsThePage() {

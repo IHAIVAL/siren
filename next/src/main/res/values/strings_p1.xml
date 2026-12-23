@@ -38,6 +38,9 @@
     <string name="tour_find_b">“All” in Search looks through this device, Spotify and YouTube Music at once, wherever you are connected. The same song is shown as one line.\nMusic on a NAS or PC at home plays too. Add it in Settings &gt; Music servers, and it appears with your on-device music.</string>
     <string name="tour_wide_t">Wide screens and other devices</string>
     <string name="tour_wide_b">On foldables and tablets, the lyrics or the queue can stay open beside the player. Fold or unfold the screen and you carry on where you were.\nTap the device name next to the quality label to play on earphones, a speaker or another device. Your other devices with Siren are connected in Settings &gt; My Siren devices.</string>
+    <string name="tour_watch_t">Watch</string>
+    <string name="tour_watch_b">See the song and lyrics playing on your phone on a Galaxy Watch. From the watch you can play and pause, like, change the volume or the output device, and choose what to play. The sound comes from the phone\'s output, not from the watch.\nIt installs right from this phone, without a PC. In Settings &gt; Watch, tap “Install on the watch” and follow the steps. It takes about 3 minutes.\nYou need a Galaxy Watch4 or later, and Android 13 or later on the phone.</string>
+    <string name="tour_watch_open">Open Watch settings</string>
     <string name="tour_more_t">More to change</string>
     <string name="tour_more_b">• Your own photo or video as a cover: player ⋮ &gt; Edit cover\n• Moving covers and videos: Settings &gt; Covers and videos\n• The tabs and their order: Settings &gt; Bottom bar\n• The widget\'s colors and shape: Settings &gt; Home screen widget\nYou can see this again in Settings &gt; App tour.</string>
     <string name="tour_test_t">Self test</string>
@@ -69,11 +72,13 @@
     <string name="news_search_t">New search</string>
     <string name="news_search_b">Results come line by line while you type. Press search and the best match becomes a large card you can play from.\n“All” now looks through YouTube Music too. The buttons at the top narrow it down to one place or one kind.</string>
     <string name="news_player_t">Player</string>
-    <string name="news_player_b">• The cover and the current lyrics stay in view above the queue and the song info.\n• Press and hold the cover, and it shrinks to show the songs on the album.\n• Moving covers no longer end in the middle of the text.\n• On a tablet, two of lyrics, queue and song info can be open beside the player.</string>
+    <string name="news_player_b">• The cover and the current lyrics stay in view above the queue and the song info.\n• Press and hold the cover, and it shrinks to show the songs on the album.\n• Moving covers no longer end in the middle of the text.\n• On a tablet, two of lyrics, queue and song info can be open beside the player.\n• Refined motion for the menus, the play button and the song title.</string>
     <string name="news_duet_t">Duet lyrics</string>
     <string name="news_duet_b">When two people sing, their lines stand on the left and on the right. Backing vocals appear smaller, under the line.\nYou see this with the lyrics fully open, on songs whose lyrics carry this information.</string>
     <string name="news_remote_t">When another device plays</string>
     <string name="news_remote_b">When you control music playing on another device from this phone, a notification shows the song and its buttons. You can turn it off in Settings &gt; Playback &gt; While controlling another device.\nThe player shows the name of the device that plays and its sound quality.</string>
+    <string name="news_watch_t">Watch app</string>
+    <string name="news_watch_b">See the current song and lyrics on a Galaxy Watch, and control playback, likes, volume and the output device. You can also choose what to play from the watch.\nInstall it without a PC in Settings &gt; Watch. It takes about 3 minutes and works from the Galaxy Watch4 on. It is still being tested, so it may not install on every watch.</string>
     <string name="news_server_t">Music servers</string>
     <string name="news_server_b">“Network folders” is now “Music servers” and also takes WebDAV and FTP. Choose “Keep on this phone” in the menu of an album or playlist to hear it while the server is off. Lyrics files (.lrc) on the server are read too.\nAdd one in Settings &gt; Music servers. This is still being tested, so some servers may not connect.</string>
     <string name="tour_9_setup">For Spotify you make your own developer app once and connect it (about 5 minutes). The button below walks you through it.</string>

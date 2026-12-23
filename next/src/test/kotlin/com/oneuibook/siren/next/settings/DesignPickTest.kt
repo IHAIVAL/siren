@@ -154,7 +154,7 @@ class DesignPickTest {
         }
         settle()
         fun away() { page = "about"; settle(); page = "tour"; settle() }
-        repeat(Tour.CARDS.lastIndex) { turn(R.string.tour_next) }
+        repeat(Tour.FULL.shown(ctl.get()).lastIndex) { turn(R.string.tour_next) }
         assertTrue("${texts()}", s(R.string.tour_test_t) in texts())
         turn(R.string.tour_test_open)
         away()
