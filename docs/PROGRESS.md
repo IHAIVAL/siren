@@ -2,7 +2,7 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
-## 유튜브 영상을 플레이어에: V1 영상인 곡 (2026-12-23, 3.16.0용, 브랜치 `claude/project-thread-45tyvw`)
+## 유튜브 영상을 플레이어에: V1 영상인 곡 (2026-12-23, 3.16.0용, 브랜치 `claude/project-thread-45tyvw`, `4ap90z` `7dc666d7`(3.15.0) 위)
 
 `next/VERSION`은 올리지 않음, APK 없음. 계획 `docs/VIDEO_PLAN.md`의 V1. 동영상·뮤직비디오인 YouTube Music 곡만(일반 노래·Spotify·내 기기 곡은 V2·V3).
 
@@ -19,7 +19,9 @@
 - **짜는 중 고친 것**: 디코더가 노래보다 느리면 첫 장면에서 멈춰 있고 한 단계 낮추기도 몇 초 걸렸음. 늦은 장면 8장이 따라잡지 못하면 바로 "뒤처짐"으로 세고, 그때마다 한 장은 보여 줌(1.5초 안에 한 단계 낮춤).
   겹침: 창 전체에서 조작부가 사라질 때 가사 줄이 흐려지는 곡 제목 위를 지나감. 조작부가 거의 사라진 뒤 줄이 내려오고, 돌아올 때는 줄이 먼저 올라감(420 ms·320 ms).
 - **바꾼 곳**: 코어 `ytm/picture.rs`·`range.rs`·`stream.rs`·`ytm_play.rs`, `siren-net`. 화면 `layout/VideoPlace.kt`(새)·`PlayerLayout.kt`, `playback/SongVideos.kt`(새), `ui/VideoLook.kt`(새)·`VideoMirror.kt`(새)·`CanvasLayer.kt`·`PlayerScreen.kt`·`CoverStage.kt`·`Dissolve.kt`, `look/Stage.kt`. 폰 `ytm/PicturePace.kt`·`HardwarePictures.kt`·`YtmPlayer.kt`·`YtmVideos.kt`(모두 새), 설정, 자가 진단 "video picture: in the player"(크기·첫 장면까지 ms·보인 장면과 버린 장면 수, 주소·영상 ID 없음), `strings_video.xml` 세 언어. PC에는 버튼이 없음(`SongVideos.none()`).
-- **테스트**: 새로 `VideoPlaceTest` 9개, `PicturePaceTest` 14개, `SongVideosTest` 8개, `CanvasEdgeVideo*Test` 5개(진짜 플레이어에서 버튼을 눌러 봄: 커버 화면, 스플릿과 메인, 메인 가로, 폰 가로, Canvas와 바꾸기), 코어 `ytm_range`·`ytm_stream`에 추가. 지우거나 약하게 한 테스트 없음. 결과(2026-12-23, 클라우드): 단위 테스트 전체 2069개 실패 없음(건너뜀 103개), 화면 동작 테스트 56개 클래스 모두 통과(Gradle 대신 클래스마다 JVM 하나로 직접 돌림), 코어 `cargo test`·clippy·fmt 통과, PC 쪽 컴파일 통과. 이 실행 뒤에 바꾼 것(아래 "겹침")은 관련된 9개 클래스만 다시 돌려 통과.
+- **테스트**: 새로 `VideoPlaceTest` 9개, `PicturePaceTest` 14개, `SongVideosTest` 8개, `CanvasEdgeVideo*Test` 5개(진짜 플레이어에서 버튼을 눌러 봄: 커버 화면, 스플릿과 메인, 메인 가로, 폰 가로, Canvas와 바꾸기), 코어 `ytm_range`·`ytm_stream`에 추가. 지우거나 약하게 한 테스트 없음.
+- **3.15.0 코드 위로 옮김**(2026-12-23 저녁, `4ap90z` `7dc666d7` + `ef547g` `feae632`): 둘 다 고친 곳은 `Stage.kt`·`CoverStage.kt`·`PlayerMotion.kt`·`PlayerScreen.kt`이고 양쪽 것을 모두 남김(영상 그림의 가장자리와, 가사 배경을 미리 만드는 것). 영상까지 합치자 `PlayerScreen`이 JVM 메서드 하나의 한도(64 KB)를 넘어 컴파일되지 않았음. 그래서 화면 함수를 나눈 `ef547g`까지 같이 합치고 영상 크기 계산도 한 부분(`VideoPart`)으로 뺌. 배포용(R8) 빌드에서 8,905(한도 10,000, `checkFastMethodSizes`). 플레이어 화면에 무엇을 더 넣으면 다시 넘을 수 있음.
+  결과(클라우드): 폰 단위 테스트 2,151개 실패 없음(건너뜀 103개), 화면 동작 테스트 69개 클래스 모두 통과(Gradle 대신 클래스마다 JVM 하나로 직접 돌림), 코어 `cargo test`·clippy·fmt 통과, PC 쪽 컴파일 통과(PC 테스트는 돌리지 않음).
 - **여기서 볼 수 없는 것**: 진짜 화면 조각(`googlevideo.com` 막힘)과 폰의 디코더. 그래서 실제 영상이 나오는지, 입 모양이 맞는지, 둘레가 폰에 무거운지는 폰에서만 알 수 있음. 화면 그림(영상 대신 그린 장면): `/mnt/project-files/video-play/v1/`.
 - 제안만(하지 않음): 움직이는 Apple 커버가 다음 곡으로 스며 넘어갈 때 떠나는 쪽에 미러가 없는 것(전부터 그랬음).
 
@@ -34,7 +36,7 @@
 - [ ] 태블릿 세로·가로, 와이드 폴드
 - [ ] 둘레가 폰에 무거운지: 영상을 1분쯤 본 뒤 설정 > 디버그 > 프레임 기록(`video.mirror`), 자가 진단의 "video picture: in the player"
 
-## 유튜브 영상을 플레이어에: V0 폰 측정 (2026-12-23, 3.16.0용, 브랜치 `claude/project-thread-45tyvw`)
+## 유튜브 영상을 플레이어에: V0 폰 측정 (2026-12-23, 3.16.0용, 브랜치 `claude/project-thread-45tyvw`, `4ap90z` `7dc666d7`(3.15.0) 위)
 
 `next/VERSION`은 올리지 않음, APK 없음. `docs/VIDEO_PLAN.md`의 V0만 든 커밋 하나. 설정 > 정보의 자가 진단에 줄이 늘었음(보내는 것은 전처럼 누를 때만).
 
