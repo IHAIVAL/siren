@@ -90,6 +90,7 @@ object YtmAuth {
         if (was) prefs?.let { YtmFallback.signedOut(it) }
         // (the account's home and explore feeds kept for the next visit go with it)
         YtmKeep.clear()
+        YtmFactsKeep.app?.clear()
         onSignOut?.invoke()
     }
 

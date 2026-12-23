@@ -140,7 +140,7 @@ fun PcShell(app: PcApp, screen: Pair<Float, Float>? = null, given: PlayerMotion?
         app.say(app.getString(R.string.pc_not_yet))
     }
 
-    CompositionLocalProvider(LocalMenus provides menus, LocalLook provides look) {
+    CompositionLocalProvider(LocalMenus provides menus, LocalLook provides look, com.oneuibook.siren.next.browse.LocalBrowseActions provides actions) {
         BoxWithConstraints(Modifier.fillMaxSize().menuTouches(menus)) {
             val display = screen ?: (maxWidth.value to maxHeight.value)
             val win = WindowSpec(maxWidth.value, maxHeight.value, displayLong = maxOf(display.first, display.second, maxWidth.value),

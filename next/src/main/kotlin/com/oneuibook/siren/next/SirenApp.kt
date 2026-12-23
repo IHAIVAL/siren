@@ -362,6 +362,7 @@ class SirenApp : Application() {
         library = com.oneuibook.siren.next.local.PhoneLibrary(this, io, prefs, finder = Executors.newSingleThreadExecutor { r -> Thread(r, "local-find") })
         net = com.oneuibook.siren.next.net.NetMusic(this, prefs, library)
         library.onReload = { io.execute { net.publish() } }
+        library.netFile = { t -> t.net?.let { n -> com.oneuibook.siren.next.local.FileFacts(bytes = net.size(n), place = net.sources.get(n.substringBefore('.'))?.name.orEmpty(), added = t.added) } }
         com.oneuibook.siren.next.local.LocalArt.netMissing = { f -> net.makeArt(f) }
         val focus = com.oneuibook.siren.next.local.LocalFocus(this, { local.onFocusChange(it) }, { if (!ownSwitch()) local.onNoisy() })
         local = com.oneuibook.siren.next.local.LocalPlayback(store, library, prefs,

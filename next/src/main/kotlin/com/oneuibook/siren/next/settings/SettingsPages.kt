@@ -703,6 +703,10 @@ private fun PlayerLook(m: BrowseModel) {
     var panelExpand by remember { mutableStateOf(Looks.panelExpand) }
     Group(null) { Toggle(BIcon.SIDEBAR, stringResource(R.string.panel_expand), panelExpand) { panelExpand = it; Looks.set(m.prefs, Looks.PANEL_EXPAND, it) } }
     Caption(stringResource(R.string.panel_expand_note))
+    // (3.16.0, docs/UNIFIED_GAPS_PLAN.md 5.3: on, also for those who are not signed in there)
+    var infoYtm by remember { mutableStateOf(Looks.infoYtm) }
+    Group(null) { Toggle(BIcon.INFO, stringResource(R.string.info_ytm), infoYtm) { infoYtm = it; Looks.set(m.prefs, Looks.INFO_YTM, it) } }
+    Caption(stringResource(R.string.info_ytm_note))
 }
 
 /** 3.7.0 S1: 커버와 영상: Spotify Canvas, Apple Music's moving covers, the clip's place and its ambient (were on 재생). */

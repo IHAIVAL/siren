@@ -158,7 +158,8 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
         }
     }
 
-    androidx.compose.runtime.CompositionLocalProvider(LocalMenus provides menus, com.oneuibook.siren.next.browse.LocalLook provides look) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalMenus provides menus, com.oneuibook.siren.next.browse.LocalLook provides look,
+        com.oneuibook.siren.next.browse.LocalBrowseActions provides actions) {
     BoxWithConstraints(Modifier.fillMaxSize().menuTouches(menus)) {
         val bars = WindowInsets.systemBars
         val display = activity.windowManager.maximumWindowMetrics.bounds

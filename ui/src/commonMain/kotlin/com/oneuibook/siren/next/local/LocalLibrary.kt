@@ -12,6 +12,12 @@ import java.text.Collator
 import java.util.Locale
 import java.util.concurrent.Executor
 
+/** What a song's file says of it, for the song info; "" or 0: not known. [added]: s since 1970. */
+data class FileFacts(
+    val format: String = "", val kbps: Int = 0, val bytes: Long = 0, val place: String = "", val added: Long = 0,
+    val year: Int = 0, val genre: String = "", val composer: String = "",
+)
+
 /**
  * On-device music (old LocalMusic's library half) as the pages and the player see it: the songs, newest first, and the
  * rules that make albums, artists and lists of them. Where the songs come from is each app's own (the phone's
@@ -80,6 +86,9 @@ abstract class LocalLibrary(
     fun tracksFor(key: String): List<LocalSong> = songs.filter { it.albumKey == key || it.artistKey == key }
 
     fun byId(): Map<String, LocalSong> = songs.associateBy { it.trackId.value }
+
+    /** [song]'s file, asked for one song at a time (a worker thread); null when nothing is known of it. */
+    open fun fileOf(song: LocalSong): FileFacts? = null
 
     companion object {
         /** (base name, disc number) if the album name ends in a disc marker ("Best (Disc 2)", "Best - CD1", "앨범 디스크 2"), else null. */

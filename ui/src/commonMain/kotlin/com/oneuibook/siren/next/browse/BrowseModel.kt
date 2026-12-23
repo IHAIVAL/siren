@@ -66,6 +66,9 @@ interface BrowseActions {
     fun settingsRestored() {}
 }
 
+/** The pages' actions for what stands outside them (the player's song info); null where nothing can be played. */
+val LocalBrowseActions = androidx.compose.runtime.staticCompositionLocalOf<BrowseActions?> { null }
+
 /** The signed-in user's profile (avatar, name), per source. */
 data class Profile(val name: String, val image: String?, val product: String = "", val id: String = "")
 

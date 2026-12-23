@@ -39,6 +39,8 @@ object YtmPages {
         /** An artist's channel and whether the account subscribes to it (null: no subscribe button), 12-12 item 3. */
         val channelId: String = "",
         val subscribed: Boolean? = null,
+        /** An artist's subscribers and listeners of a month, in YouTube Music's words. */
+        val heard: String = "",
     )
 
     /** The pages read this run, newest last (a page opened again shows at once and is read again behind it). */
@@ -82,6 +84,7 @@ object YtmPages {
     fun subscribe(key: String, page: Page, on: Boolean, catalog: YtmCatalog = this.catalog()) {
         catalog.subscribe(page.channelId, on)
         synchronized(kept) { kept[key]?.let { kept[key] = it.copy(subscribed = on) } }
+        com.oneuibook.siren.next.ytm.YtmFactsKeep.app?.forget(page.channelId)
     }
 
     /** A playlist is browsed as "VL" + its id (cards give "VLPL…", songs' links "PL…" / "OLAK5uy_…"). */
@@ -107,7 +110,7 @@ object YtmPages {
                     albumUri = s.albumUri.ifEmpty { head.id }) else s
             }
         }
-        return Page(head, songs)
+        return Page(head, songs, about = d.about)
     }
 
     /**
@@ -130,7 +133,8 @@ object YtmPages {
             }
         }
         val songs = d.tracks.filter { it.playable }.map { song(it) }
-        return Page(head, songs, Items.newestFirst(releases), related, d.meta, d.moreSongs, d.channelId, d.subscribed)
+        return Page(head, songs, Items.newestFirst(releases), related, d.about.ifEmpty { d.meta }, d.moreSongs, d.channelId, d.subscribed,
+            listOf(d.subscribers, d.listeners).filter { it.isNotEmpty() }.joinToString(" · "))
     }
 
     /** An album card on an artist page as a release (its year, album or single). */
@@ -146,10 +150,12 @@ object YtmPages {
     fun song(t: YtmItem, n: Int = 0): BrowseItem =
         Ytm.item(t).copy(subtitle = t.artist.ifEmpty { t.subtitle }, trackNumber = n)
 
-    /** [Page.about] in the form the artist page's About card reads (its "biography", shown as text). */
-    fun aboutJson(text: String): JSONObject? = text.trim().takeIf { it.isNotEmpty() }?.let {
-        val html = it.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>")
-        JSONObject().put("biography", html)
+    /** [Page.about] and [Page.heard] in the form the artist page's About card reads (its "biography", shown as text). */
+    fun aboutJson(text: String, heard: String = ""): JSONObject? {
+        val t = text.trim()
+        if (t.isEmpty() && heard.isEmpty()) return null
+        val html = t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>")
+        return JSONObject().put("biography", html).put("heard", heard)
     }
 
     /** The page's address on YouTube Music (share), from a "ytm:" item; null for anything else. */

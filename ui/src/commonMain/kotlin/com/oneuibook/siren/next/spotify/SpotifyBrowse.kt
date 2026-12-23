@@ -143,6 +143,9 @@ class SpotifyBrowse(private val api: SpotifyApi, dir: File, private val now: () 
     /** The last answer kept for [path], however old (within [keepMs]); null if none. Never touches the network. */
     fun saved(path: String): JSONObject? = answer(path) { core.saved(path.wire(), it) }
 
+    /** Those of [paths] whose kept answer has [words] in it, as they are written there. Never touches the network. */
+    fun keepWords(paths: List<String>, words: String): List<String> = core.keepWords(paths.wire(), words.wire())
+
     /**
      * The last answer kept for [path] however it was dropped ([forget]), within [keepMs]: what [get] falls back on when
      * Spotify cannot answer (0.0.12 feedback B/D/D+, "좋아요·내 플레이리스트 빈 카드", "불러오지 못했어요").

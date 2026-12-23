@@ -40,7 +40,7 @@ internal fun sourceName(s: Source): Int = when (s) {
 }
 
 /** Plays the player's song [id], [it] as another source has it. */
-private fun BrowseActions.playFound(it: BrowseItem, id: String) = when (Source.ofPrefix(id.substringBefore(':'))) {
+internal fun BrowseActions.playFound(it: BrowseItem, id: String) = when (Source.ofPrefix(id.substringBefore(':'))) {
     Source.SPOTIFY -> playUris(listOf("spotify:track:" + id.substringAfter(':')), 0)
     Source.YTM -> playYtm(listOf(YtmItem(YtmKind.SONG, id.substringAfter(':'), it.title, artist = it.artistName.ifEmpty { it.subtitle }, album = it.albumName,
         thumb = it.image.orEmpty(), durationMs = it.durationMs)), 0)

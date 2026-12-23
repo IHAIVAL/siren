@@ -119,6 +119,7 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
     val ytmPage = if (ytm) rememberYtmPage(opened, attempt) else null
     val got = ytmPage?.map { it.songs } ?: rememberLoaded(m.spotify, opened.uri to attempt) { DetailLoad.tracks(m.spotify, opened) }
     val item = (ytmPage as? Loaded.Ok)?.value?.head ?: opened
+    val ytmAbout = (ytmPage as? Loaded.Ok)?.value?.about.orEmpty()
     val tracks = (got as? Loaded.Ok)?.value.orEmpty()
     if (tracks.isNotEmpty() && !ytm) LaunchedEffect(tracks) { m.liked.check(tracks.filter { it.isTrack }.map { it.id }) }
     fun play(i: Int, shuffle: Boolean = false) {
@@ -145,7 +146,9 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
     val myClip = remember(myChanges, item.uri, albumArtist) { if (isAlbum) app?.myMotion?.albumClip(albumArtist, item.title)?.takeIf { it.onCover } else null }
     val motionClip = myClip ?: motionPages?.get(com.oneuibook.siren.next.art.MotionStore.pageKey(item.uri))
     val notesPages = app?.let { a0 -> if (isAlbum) a0.notes.ready.collectAsState().value else null }
+    // (Apple Music's words of the album; a YouTube Music album without them has its own page's, UNIFIED_GAPS_PLAN 2.4)
     val albumNotes = notesPages?.get(com.oneuibook.siren.next.art.MotionStore.pageKey(item.uri))
+        ?: ytmAbout.takeIf { it.isNotEmpty() }?.let { t -> remember(t) { com.oneuibook.siren.next.art.AppleMotion.Notes("", t, "") } }
     var notesOpen by remember { mutableStateOf(false) }
     // (2.10.2, user 12-14 "플러스 눌렀을때 스포티에 좋아요 넣는건 어디가고": a Spotify album's ＋ likes it on Spotify too, as
     // the plateau's ＋ does for a song; null: not known yet)
