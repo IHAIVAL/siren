@@ -94,6 +94,8 @@ object LocalPages {
     @Composable
     fun Listing(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: PaddingValues, root: Boolean) {
         if (r.kind == SONGS) { LocalListPage(m, a, null, padding, root, r.title); return }
+        if (r.kind == LocalShelves.FOLDERS) { LocalShelves.Folders(m, a, r, padding); return }
+        if (LocalShelves.isOne(r.kind)) { LocalListPage(m, a, null, padding, root, r.title, r.kind); return }
         val lib = m.local ?: return
         val st by lib.state.collectAsState()
         LaunchedEffect(Unit) { if (!st.loaded) lib.load() }
@@ -287,7 +289,9 @@ object LocalPages {
  * and an artist have pages of their own ([LocalAlbumPage], [LocalArtistPage]).
  */
 @Composable
-fun LocalListPage(m: BrowseModel, a: BrowseActions, group: BrowseItem?, padding: PaddingValues, root: Boolean = false, title: String = group?.title.orEmpty()) {
+fun LocalListPage(m: BrowseModel, a: BrowseActions, group: BrowseItem?, padding: PaddingValues, root: Boolean = false, title: String = group?.title.orEmpty(),
+                  /** The songs of one genre or folder ([LocalShelves]) instead of every song. */
+                  shelf: String? = null) {
     if (group != null) { if (LocalLibrary.isAlbumKey(group.uri)) LocalAlbumPage(m, a, group, padding) else LocalArtistPage(m, a, group, padding); return }
     val lib = m.local ?: return
     val st by lib.state.collectAsState()
@@ -296,11 +300,15 @@ fun LocalListPage(m: BrowseModel, a: BrowseActions, group: BrowseItem?, padding:
     LaunchedEffect(Unit) { if (!st.loaded) lib.load(); net?.check() }
     val sort = rememberLocalSort(m, LIST_SORT)
     val show = LocalPages.showing(m)
-    val tracks = remember(st.songs, sort.value, show) { LocalLibrary.sorted(LocalLibrary.shown(st.songs, show), sort.value) }
+    val shelves = if (shelf == null) null else LocalShelves.remembered(lib)
+    val tracks = remember(st.songs, sort.value, show, shelves) {
+        LocalLibrary.sorted(LocalLibrary.shown(if (shelf == null) st.songs else LocalShelves.songs(st.songs, shelves.orEmpty(), shelf), show), sort.value)
+    }
     val items = remember(tracks) { tracks.map(LocalLibrary::item) }
-    val play = localPlay(a, tracks, null)
+    val play = localPlay(a, tracks, null, title.takeIf { shelf != null })
     PageFrame(title, padding, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null) {
         if (with(LocalPages) { blocked(m, st, a) }) return@PageFrame
+        if (shelf != null && shelves == null) { item(key = "wait") { Skeleton.TrackRows(DETAIL_STANDINS) }; return@PageFrame }
         with(LocalPages) { showChips(m, show) }
         item(key = "buttons") {
             Row(Modifier.fillMaxWidth().splitWidth(LocalSplitMove.current).testTag(LocalPages.TAG_LIST).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp)) {
@@ -329,14 +337,14 @@ internal fun rememberLocalSort(m: BrowseModel, of: LocalSort): MutableState<Stri
 
 /**
  * Plays [tracks] from one of them (null: from the first that can play, a server's songs may be away; to shuffle, one at
- * random first), as the list [group].
+ * random first), as the list [group], or as one of the name [title] alone.
  */
 @Composable
-internal fun localPlay(a: BrowseActions, tracks: List<LocalSong>, group: BrowseItem?): (Int?, Boolean) -> Unit {
+internal fun localPlay(a: BrowseActions, tracks: List<LocalSong>, group: BrowseItem?, title: String? = group?.title): (Int?, Boolean) -> Unit {
     val app = LocalContext.current.applicationContext as? com.oneuibook.siren.next.SirenApp
     return { i, shuffle ->
         val from = i ?: if (shuffle) (Math.random() * tracks.size).toInt() else app?.let { x -> tracks.indexOfFirst(x.local.playable) }?.coerceAtLeast(0) ?: 0
-        if (tracks.isNotEmpty()) a.playLocal(tracks.map { it.trackId.value }, from, group?.uri, group?.title, shuffle)
+        if (tracks.isNotEmpty()) a.playLocal(tracks.map { it.trackId.value }, from, group?.uri, title, shuffle)
     }
 }
 

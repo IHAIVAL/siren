@@ -44,7 +44,10 @@ class UnifiedHomePageTest {
     private var rig: UnifiedHomeRig? = null
     private var act: ComponentActivity? = null
     @Before fun pace() { Frames.fresh(); Frames.pace(); Images.fetch = Fixtures::fakeImage; Images.dir = null }
-    @After fun close() { act?.finish(); rig?.close(); RecapStore.now = System::currentTimeMillis }
+    @After fun close() { gone(); rig?.close(); RecapStore.now = System::currentTimeMillis }
+
+    /** The page let go: one only finished would ask again with the next test's rig. */
+    private fun gone() { act?.setContent {}; org.robolectric.shadows.ShadowLooper.idleMainLooper(); act?.finish() }
 
     private val played = ArrayList<String>()
     private val actions = object : BrowseActions {
@@ -70,7 +73,7 @@ class UnifiedHomePageTest {
         .minBy { all(it).size }.config[SemanticsActions.OnClick].action!!.invoke()
 
     private fun show(m: BrowseModel) {
-        act?.finish()
+        gone()
         act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         act!!.setContent { CompositionLocalProvider(LocalPageW provides 411f) { BrowseHost(m, actions, Modifier.fillMaxSize(), PaddingValues(bottom = 80.dp)) } }
         settle()
@@ -269,8 +272,11 @@ class UnifiedHomePageTest {
         val m = r.m
         m.select(Tab.EXPLORE)
         show(m)
+        until("every source's") { "1  분위기 및 상황" in texts() }
+        assertEquals(listOf("전체", "Spotify", "YouTube Music", "내 기기"), all(tagged(UnifiedExplore.TAG_SOURCES).single()).flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { t -> t.text } }.take(4))
+        tap("Spotify")
         until("Spotify's shelves") { "1  최근 들은 곡" in texts() }
-        assertEquals(listOf("Spotify", "YouTube Music", "내 기기"), all(tagged(UnifiedExplore.TAG_SOURCES).single()).flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { t -> t.text } }.take(3))
+        settle()
         assertTrue("새로 추천" in texts())
         shot("explore")
         val sent = r.f.sent.size
@@ -285,6 +291,48 @@ class UnifiedHomePageTest {
         assertEquals(Source.LOCAL, UnifiedExplore.source(m))
         show(m)
         until("the phone's again") { "踊り子" in texts() }
+    }
+
+    @Test fun exploresFirstChipHasEverySourceAndAsksSpotifyNothing() {
+        val r = UnifiedHomeRig("uhp_whole").also { rig = it }
+        val m = r.m
+        m.select(Tab.EXPLORE)
+        show(m)
+        val six = listOf("1  분위기 및 상황", "2  장르", "3  차트", "4  새로 나온 음악", "5  내 기기의 장르", "6  내 기기의 폴더")
+        until("its rows") { titles() == six }
+        for (t in listOf("집중", "운동", "K-Pop", "J-Pop\n2곡", "R&B\n1곡", "Vaundy")) assertTrue("$t in ${texts()}", t in texts())
+        assertTrue("nothing here to draw again", tagged(UnifiedExplore.TAG_AGAIN).isEmpty())
+        val asked = { r.asked.filter { it.isNotEmpty() }.sorted() }
+        assertEquals("the moods and the new music, once", listOf("FEmusic_explore", "FEmusic_moods_and_genres"), asked())
+        assertEquals("Spotify: ${r.f.sent}", 0, r.f.sent.size)
+        shot("explore_all")
+        show(m)
+        until("its rows again") { titles() == six }
+        settle()
+        assertEquals("reopened: nothing", 2, asked().size)
+        assertEquals(0, r.f.sent.size)
+        // a genre's songs, then a folder's
+        tap("J-Pop\n2곡")
+        until("the genre's songs") { "踊り子" in texts() && "Solo" in texts() }
+        assertFalse("not another genre's", "밤양갱" in texts())
+        m.back()
+        until("explore") { titles() == six }
+        tap("Vaundy")
+        until("the folder's song") { "踊り子" in texts() }
+        assertFalse("not another folder's", "Solo" in texts())
+        // a mood opens what YouTube Music has for it
+        m.back()
+        until("explore") { titles() == six }
+        tap("집중")
+        assertTrue((m.stack(Tab.EXPLORE).last() as Route.Listing).let { it.title == "집중" && it.kind.startsWith("ytmfeed:") })
+    }
+
+    @Test fun exploreWithoutYouTubeMusicsAnswerShowsTheRest() {
+        val r = UnifiedHomeRig("uhp_whole_off", ytm = false).also { rig = it }
+        com.oneuibook.siren.next.ytm.Ytm.http = com.oneuibook.siren.next.spotify.Http { _, _, _, _ -> com.oneuibook.siren.next.spotify.HttpResponse(503, "") }
+        r.m.select(Tab.EXPLORE)
+        show(r.m)
+        until("the rows that do not need it") { titles() == listOf("1  차트", "2  내 기기의 장르", "3  내 기기의 폴더") }
     }
 
     @Test fun eachSourcesOwnPagesAreAsTheyWere() {
@@ -324,10 +372,20 @@ class UnifiedHomePageTest {
         act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         act!!.setContent { CompositionLocalProvider(LocalPageW provides 347f) { BrowseHost(r.m, actions, Modifier.fillMaxSize(), PaddingValues(bottom = 80.dp)) } }
         settle()
+        until("the chips") { tagged(UnifiedExplore.TAG_SOURCES).size == 1 }
+        tap("Spotify")
         until("the button") { tagged(UnifiedExplore.TAG_AGAIN).size == 1 }
         assertFalse("no words on it", "새로 추천" in texts())
-        assertTrue("all three chips are inside", nodes().filter { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == "내 기기" } }.all { it.boundsInRoot.right < 347f - 46f })
+        // (clipped at the row's end: as wide as it is itself when all of it shows)
+        fun whole(chip: String) = nodes().filter { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == chip } }.all { it.boundsInRoot.width >= it.size.width - 1f && it.boundsInRoot.right < 347f }
+        assertTrue("the chips before the last are inside", whole("전체") && whole("Spotify") && whole("YouTube Music"))
+        assertTrue("and stop at the button", nodes().filter { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == "내 기기" } }.all { it.boundsInRoot.right < 347f - 46f })
         shot("half_explore")
+        tap("내 기기")
+        until("the phone's songs") { "踊り子" in texts() }
+        settle()
+        shot("half_explore_device")
+        assertTrue("the last one moves in when it is picked", whole("내 기기"))
         r.m.select(Tab.HOME)
         settle()
         shot("half")

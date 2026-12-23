@@ -9,6 +9,7 @@ import com.oneuibook.siren.next.desktop.ffi.MusicProgress
 import com.oneuibook.siren.next.desktop.ffi.MusicSong
 import com.oneuibook.siren.next.local.LocalLibrary
 import com.oneuibook.siren.next.local.LocalSong
+import com.oneuibook.siren.next.local.SongShelf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
@@ -46,6 +47,9 @@ class PcLibrary(private val dir: File, private val prefs: SharedPreferences, pri
     }
 
     override fun hasPermission(): Boolean = true
+
+    override fun readShelves(): Map<String, SongShelf> =
+        files.mapValues { (_, f) -> SongShelf(folder = File(f.file).parent.orEmpty().replace('\\', '/')) }
 
     /** What is known already first, then what is new in the folders. */
     override fun load(done: (() -> Unit)?) {

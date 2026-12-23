@@ -83,6 +83,9 @@ object YtmFeeds {
     /** Explore's first page alone: new albums, popular songs, new music videos. */
     fun fresh(cat: YtmCatalog): YtmFeed = cat.feedPage(EXPLORE, "", country())
 
+    /** The moods & genres buttons alone. */
+    fun moods(cat: YtmCatalog): YtmFeed = cat.feedPage(MOODS, "", country())
+
     /** The charts of [country] ([WORLD]: everywhere). */
     fun charts(cat: YtmCatalog, country: String): YtmFeed = cat.feedPage(CHARTS, "", country)
 

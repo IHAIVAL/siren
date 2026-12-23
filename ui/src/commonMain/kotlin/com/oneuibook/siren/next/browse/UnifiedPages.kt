@@ -205,6 +205,7 @@ fun UnifiedLibraryRoot(m: BrowseModel, a: BrowseActions, padding: PaddingValues)
         if (m.local != null) item(key = "device") {
             Group(stringResource(R.string.source_local)) {
                 GroupRow(stringResource(R.string.all_songs), BIcon.NOTE, onClick = { open(R.string.all_songs, LocalPages.SONGS) })
+                GroupRow(stringResource(R.string.lib_folders), BIcon.LIST, onClick = { open(R.string.lib_folders, LocalShelves.FOLDERS) })
                 if (com.oneuibook.siren.next.settings.netMusic() != null) GroupRow(stringResource(R.string.net_title), BIcon.STORAGE, onClick = { m.open(Route.Settings("net")) })
             }
         }

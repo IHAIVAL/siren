@@ -99,6 +99,7 @@ class UnifiedHome(private val m: BrowseModel) {
     internal val mixesKept = Kept<SirenMix>()
     internal val spotifyKept = Kept<SpotifyHome>()
     internal val newKept = Kept<BrowseItem>()
+    internal val exploreNewKept = Kept<BrowseItem>()
     internal val todayKept = Kept<BrowseItem>()
     internal val artistsKept = Kept<BrowseItem>()
     @Volatile private var ytmListsAt = 0L
@@ -238,7 +239,7 @@ fun UnifiedHomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
     // (read here and not in their rows: one with nothing in it takes no number)
     val mixes = if (UnifiedRow.MIXES in rows) rememberRow(m, home.mixesKept, who, listOf(m.refresh, files?.loaded, UnifiedPicks.day())) { picks.mixes(ctx) } else null
     val theirs = if (spotify && (UnifiedRow.MIXES in rows || UnifiedRow.LISTS in rows)) rememberSpotifyHome(m, who) else SpotifyHome.NONE
-    val explore = if (account != null && UnifiedRow.NEW_MUSIC in rows) YtmHome.rememberNewMusic(m.refresh) else null
+    val explore = if (account != null && UnifiedRow.NEW_MUSIC in rows) YtmHome.rememberNewMusic(m.refresh).feed else null
     val fresh = if (UnifiedRow.NEW_MUSIC in rows) rememberRow(m, home.newKept, who, listOf(m.refresh, explore)) { picks.newMusic(explore) } else null
     val likely = if (UnifiedRow.LIKELY in rows) rememberRow(m, home.artistsKept, who, listOf(m.refresh, put, feed == null)) { picks.artists(ctx, put, it && (account == null || feed != null)) } else null
     var mine by remember { mutableStateOf(false) }

@@ -18,6 +18,9 @@ data class FileFacts(
     val year: Int = 0, val genre: String = "", val composer: String = "",
 )
 
+/** What explore puts a song under: its genre and the folder its file is in ("Music/Vaundy"; a music server's name); "": not known. */
+data class SongShelf(val genre: String = "", val folder: String = "")
+
 /**
  * On-device music (old LocalMusic's library half) as the pages and the player see it: the songs, newest first, and the
  * rules that make albums, artists and lists of them. Where the songs come from is each app's own (the phone's
@@ -89,6 +92,17 @@ abstract class LocalLibrary(
 
     /** [song]'s file, asked for one song at a time (a worker thread); null when nothing is known of it. */
     open fun fileOf(song: LocalSong): FileFacts? = null
+
+    /** Every song's genre and folder by its track id, read in one go: [shelves] asks. */
+    protected open fun readShelves(): Map<String, SongShelf> = emptyMap()
+
+    @Volatile private var shelved: Pair<List<LocalSong>, Map<String, SongShelf>>? = null
+
+    /** The genres and folders of the songs as they are now, when they were read already. */
+    fun shelvesNow(): Map<String, SongShelf>? = shelved?.takeIf { it.first === songs }?.second
+
+    /** The genres and folders of the songs, read once until the songs change (a worker thread). */
+    fun shelves(): Map<String, SongShelf> = shelvesNow() ?: songs.let { l -> runCatching { readShelves() }.getOrDefault(emptyMap()).also { shelved = l to it } }
 
     companion object {
         /** (base name, disc number) if the album name ends in a disc marker ("Best (Disc 2)", "Best - CD1", "앨범 디스크 2"), else null. */

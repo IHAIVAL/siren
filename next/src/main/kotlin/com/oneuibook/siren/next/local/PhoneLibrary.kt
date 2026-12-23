@@ -30,6 +30,10 @@ class PhoneLibrary(
     private val fileRow: (Long) -> Cursor? = { id ->
         app.contentResolver.query(ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id), FILE, null, null, null)
     },
+    /** The songs' rows of [SHELF] (tests give their own). */
+    private val shelfRows: () -> Cursor? = {
+        app.contentResolver.query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, SHELF, MediaStore.Audio.Media.IS_MUSIC + "!=0", null, null)
+    },
 ) : LocalLibrary(runCatching { permitted() }.getOrDefault(false), finder) {
     private var loading = false
     private val afterLoad = ArrayList<() -> Unit>()
@@ -99,6 +103,15 @@ class PhoneLibrary(
         else if (song.ytm != null || !hasPermission()) null
         else fileRow(song.id)?.use { if (it.moveToFirst()) fileFacts(it) else null }
     }.getOrNull()
+
+    override fun readShelves(): Map<String, SongShelf> {
+        val out = HashMap<String, SongShelf>()
+        if (hasPermission()) shelfRows()?.use { c ->
+            while (c.moveToNext()) out["local:" + c.getLong(0)] = SongShelf(words(c, 1), words(c, 2).trimEnd('/'))
+        }
+        for (t in net) out[t.trackId.value] = SongShelf(folder = netFile?.invoke(t)?.place.orEmpty())
+        return out
+    }
 
     /** Held while the phone's and the servers' songs are put together. */
     private val mix = Any()
@@ -200,11 +213,13 @@ class PhoneLibrary(
             MediaStore.Audio.Media.DATE_ADDED, MediaStore.Audio.Media.YEAR, MediaStore.Audio.Media.GENRE, MediaStore.Audio.Media.COMPOSER,
         )
 
+        private val SHELF = arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.GENRE, MediaStore.Audio.Media.RELATIVE_PATH)
+
+        private fun words(cur: Cursor, i: Int) = cur.getString(i)?.trim().orEmpty().takeIf { it != "<unknown>" }.orEmpty()
+
         /** The row of [FILE] where [cur] stands. */
-        fun fileFacts(cur: Cursor): FileFacts {
-            fun words(i: Int) = cur.getString(i)?.trim().orEmpty().takeIf { it != "<unknown>" }.orEmpty()
-            return FileFacts(format(words(0)), cur.getInt(1) / 1000, cur.getLong(2), words(3).trimEnd('/'), cur.getLong(4), cur.getInt(5), words(6), words(7))
-        }
+        fun fileFacts(cur: Cursor): FileFacts = FileFacts(format(words(cur, 0)), cur.getInt(1) / 1000, cur.getLong(2), words(cur, 3).trimEnd('/'),
+            cur.getLong(4), cur.getInt(5), words(cur, 6), words(cur, 7))
 
         /** A file's kind by its type, as the quality line names them. */
         private fun format(mime: String): String = when (val m = mime.substringAfter('/').removePrefix("x-").lowercase(java.util.Locale.ROOT)) {

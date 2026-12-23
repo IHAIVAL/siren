@@ -136,14 +136,17 @@ class UnifiedHomeTest {
         assertFalse(m.seen().any { it.uri == "spotify:album:s1" })
     }
 
-    @Test fun exploreStartsAtTheFirstSourceOfThePlayOrderAndKeepsTheOnePicked() {
+    @Test fun exploreStartsAtEverySourceAndKeepsTheOnePicked() {
         val r = rig("uh_explore")
         assertEquals(listOf(Source.SPOTIFY, Source.YTM, Source.LOCAL), UnifiedExplore.sources(r.m))
-        assertEquals(Source.SPOTIFY, UnifiedExplore.source(r.m))
+        assertEquals("every source's", null, UnifiedExplore.source(r.m))
         UnifiedExplore.pick(r.m, Source.LOCAL)
         assertEquals(Source.LOCAL, UnifiedExplore.source(r.m))
         r.m.local = null
-        assertEquals("a picked source that is not there", Source.SPOTIFY, UnifiedExplore.source(r.m))
-        assertEquals("signed out of Spotify", Source.YTM, UnifiedExplore.source(rig("uh_explore2", spotify = false).m))
+        assertEquals("a picked source that is not there", null, UnifiedExplore.source(r.m))
+        UnifiedExplore.pick(r.m, Source.YTM)
+        assertEquals(Source.YTM, UnifiedExplore.source(r.m))
+        UnifiedExplore.pick(r.m, null)
+        assertEquals("back at every source's", null, UnifiedExplore.source(r.m))
     }
 }

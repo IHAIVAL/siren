@@ -22,4 +22,8 @@
     <string name="cover_reset">元のカバー</string>
     <string name="exp_fresh_tracks">おすすめのトラック</string>
     <string name="exp_discover_albums">好みのアルバム</string>
+    <!-- By genre and folder (docs/UNIFIED_GAPS_PLAN.md 3.3) -->
+    <string name="lib_folders">フォルダ</string>
+    <string name="exp_device_genres">デバイスのジャンル</string>
+    <string name="exp_device_folders">デバイスのフォルダ</string>
 </resources>

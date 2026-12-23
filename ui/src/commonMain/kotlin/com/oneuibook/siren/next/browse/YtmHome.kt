@@ -153,7 +153,11 @@ object YtmHome {
 
     /** Explore's first page for the unified home and explore: asked for every six hours, across starts of the app too. */
     @Composable
-    internal fun rememberNewMusic(again: Int): YtmFeed? = rememberFeed("new|${account()}", again, NEW_AGAIN_MS, kept = true) { YtmFeeds.fresh(catalog) }.feed
+    internal fun rememberNewMusic(again: Int): FeedState = rememberFeed("new|${account()}", again, NEW_AGAIN_MS, kept = true) { YtmFeeds.fresh(catalog) }
+
+    /** Every mood and genre for the unified explore: asked for once a day, as above. */
+    @Composable
+    internal fun rememberMoods(again: Int): FeedState = rememberFeed("moods|${account()}", again, MOODS_AGAIN_MS, kept = true) { YtmFeeds.moods(catalog) }
 
     internal fun askAgain() { asked.clear(); pulledAt = System.currentTimeMillis() }
 
@@ -182,10 +186,7 @@ object YtmHome {
                 item(key = "g$gi:$title") {
                     Column(Modifier.testTag(TAG_YTM_MOODS)) {
                         ExploreTitle(title.ifEmpty { ctx.getString(R.string.ytm_moods) }, num)
-                        Rail(links, size, ExploreRows.GAP_DP, key = { it.browseId + it.params }) { i, l ->
-                            val (c1, c2) = tileColors(l.color, i)
-                            GradientTile(l.title, c1, c2, size) { m.open(Route.Listing(l.title, kind(l))) }
-                        }
+                        MoodTiles(m, links, size)
                     }
                 }
             }
@@ -205,8 +206,15 @@ object YtmHome {
         }
     }
 
+    /** Moods or genres as tiles; a tap opens what YouTube Music has for one. */
+    @Composable
+    internal fun MoodTiles(m: BrowseModel, links: List<YtmLink>, size: Dp) = Rail(links, size, ExploreRows.GAP_DP, key = { it.browseId + it.params }) { i, l ->
+        val (c1, c2) = tileColors(l.color, i)
+        GradientTile(l.title, c1, c2, size) { m.open(Route.Listing(l.title, kind(l))) }
+    }
+
     /** A mood or genre tile's two colours: YouTube Music's stripe colour and a darker one, else the charts' tile colours. */
-    private fun tileColors(argb: Long, i: Int): Pair<Color, Color> {
+    internal fun tileColors(argb: Long, i: Int): Pair<Color, Color> {
         if (argb != 0L) {
             val c = Color((argb or 0xFF000000L).toInt())
             return c to Color(c.red * 0.45f, c.green * 0.45f, c.blue * 0.45f)
@@ -255,12 +263,15 @@ object YtmHome {
     private val asked = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private const val FEED_AGAIN_MS = 30L * 60_000
     private const val NEW_AGAIN_MS = 6L * 60 * 60_000
+    private const val MOODS_AGAIN_MS = 24L * 60 * 60_000
     private const val MORE_PAGES = 2
     /** The last pull to refresh: what was kept before it is asked for again. */
     @Volatile private var pulledAt = 0L
 
     /** A feed being read: [feed] what is shown (kept or fresh), [failed] nothing could be read. */
-    private class FeedState(val feed: YtmFeed?, val failed: Boolean)
+    internal class FeedState(val feed: YtmFeed?, val failed: Boolean) {
+        val loading: Boolean get() = feed == null && !failed
+    }
 
     /** [load] read off the main thread: what was kept first (memory at once, the disk a frame later), then fresh. */
     @Composable
