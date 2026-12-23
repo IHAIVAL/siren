@@ -46,4 +46,21 @@ class CoreTest {
             assertTrue("$e", e.reason.contains("AAudio"))
         } finally { f.delete() }
     }
+
+    /**
+     * 3.13.0: YouTube Music's first search ended the app. A thread of the core's asks Kotlin, Kotlin asks the core, and the core
+     * Kotlin again: the thread was let go of after the inner call, which Android does not allow. It is one Java thread now for as
+     * long as it lives.
+     */
+    @Test fun aThreadOfTheCoresStaysTheSameThreadWhileItLives() {
+        fun answer() = com.oneuibook.siren.next.spotify.HttpResponse(200, "{}")
+        val here = Thread.currentThread()
+        val seen = java.util.Collections.synchronizedList(ArrayList<Thread>())
+        fun note() { Thread.currentThread().let { t -> if (t !== here) seen.add(t) } }
+        val inner = com.oneuibook.siren.next.ytm.YtmCatalog({ _, _, _, _ -> note(); answer() })
+        val outer = com.oneuibook.siren.next.ytm.YtmCatalog({ _, _, _, _ -> note(); inner.searchVideos("x"); note(); answer() }, auth = { note(); null })
+        runCatching { outer.search("x") }
+        assertTrue("the core asked on a thread of its own: ${seen.size}", seen.size >= 4)
+        assertEquals("one Java thread", 1, java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Thread, Boolean>()).apply { addAll(seen) }.size)
+    }
 }
