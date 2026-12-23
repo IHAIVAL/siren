@@ -2,6 +2,21 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## PC판 0.6.1: Soloist 확인 페이지 (S0) (2026-12-23, 브랜치 `claude/project-thread-h2ucww`)
+
+사용자 카드 "로갈리 확인부터 시작"(15:37 KST). 계획은 `docs/SOLOIST_PLAN.md` §7.1(브랜치 `claude/project-thread-hjonvn`). S0만: 재생 경로, `core/`, `next/`, `ui/`는 그대로.
+
+- **자리**: 설정 > 정보 > "Soloist 확인"(`SoloistPage.kt`). 단계 진행은 `SoloistCheck.kt`, zip 검사·글 읽기·이벤트는 `SoloistRules.kt`, 보고서는 `SoloistReport.kt`, Windows 부분은 `native/src/soloist.rs`.
+- **Soloist 파일은 저장소, CI, zip 어디에도 없고 Siren이 받지도 않음.** 사용자가 Spotify 쪽에서 받은 zip을 고름. 확인 폴더는 `%LOCALAPPDATA%\Siren\soloist-probe`, "모두 지우기"가 통째로 지움.
+- **키**: 가린 칸 → `setup-api-key`의 표준 입력으로 한 번 → 지움. Siren은 저장하지 않음. 그 명령이 한 말은 화면에도 보이지 않음(줄 수만).
+- **보고서**: 결과 틀(`SoloistResults`)에 숫자, 예/아니요, 정해 둔 이름만 들어감. 키를 넣기 전의 `--version`·`--help`와 서명자만 글이고, 사용자 이름·주소·메일·링크를 가림. 테스트가 가짜 Soloist(`FakeSoloist.kt`, 문서대로 지어낸 것)에 키·계정·곡·포트·경로를 흘려 넣고 처음부터 끝까지 돌려 보고서에 없음을 봄.
+- Soloist는 Job Object로 묶어 Siren이 어떻게 끝나든 같이 끝남. 묶지 못하면 켜지 않음.
+- **지시서와 다르게 한 것**: ① 페이드를 Web API보다 앞에 둠(Web API 뒤에는 곡이 멈춰 다시 틀어야 함) ② `set_volume` 페이드는 100이 아니라 지금 음량에서 내렸다 그 음량으로 되돌림(줄여 듣던 사람에게 갑자기 커지지 않게) ③ zip의 "인터넷에서 받음" 표시를 푼 exe에도 붙임(탐색기가 푸는 것과 같게).
+- 새 라이브러리 없음. `windows` 크레이트의 기능 여섯과 실행 이미지의 `java.net.http` 모듈만 더함.
+
+[실기기: PC]
+- [ ] 로갈리에서 페이지를 위에서부터 끝까지, 보고서를 계획 스레드로
+
 ## PC판 통합 모드 (2026-12-23, 브랜치 `claude/project-thread-os092p`, `4ap90z` `32bfd014` 위)
 
 사용자 "ㄱㄱ"(12:33 KST, "PC에도 통합 모드(홈·보관함)를 넣을까요?"에 대한 답). 폰의 화면과 규칙을 그대로 씀(PC용 사본 없음). `next/VERSION`은 올리지 않음. PC판 0.6.0으로 15:12 KST 전달(`claude/project-thread-h2ucww`, e5b7c5a. Windows에서 전체 테스트 통과, Defender는 아무것도 찾지 않음, YouTube Music 곡은 이번에도 CI 컴퓨터에서 막힘). 사용자 PC에서 보기 전이라 끝난 것은 아님.
