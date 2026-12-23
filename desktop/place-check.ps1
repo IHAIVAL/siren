@@ -57,9 +57,20 @@ Running | Stop-Process -Force
 Start-Sleep 2; Remove-Item "$root\up"
 Start-Process "$In\Menu\Siren.lnk"
 Must "it starts from the Start menu" (Until 60 { Test-Path "$root\up" })
+# What Java itself says of its start ([log]): how many classes it took from the archive, what it says of that, and where the time went
+function Story($how, $log) {
+    $all = Get-Content $log
+    $loads = @($all | Where-Object { $_ -like "*source:*" })
+    $script:read = @($loads | Where-Object { $_ -like "*shared objects file*" }).Count
+    $story = @("$how`: $($loads.Count) classes, $script:read of them read ahead") + @($all | Where-Object { $_ -notlike "*source:*" -and $_ -notlike "*] ok" -and $_ -notlike "*checking shared*" } | Select-Object -First 60 | ForEach-Object { $_.Substring(0, [Math]::Min(400, $_.Length)) })
+    $steps = @($all | Select-String '^\[(\d+\.\d+)s\](.*)$' | ForEach-Object { [pscustomobject]@{ at = [double]$_.Matches[0].Groups[1].Value; what = $_.Matches[0].Groups[2].Value } })
+    $waits = for ($i = 1; $i -lt $steps.Count; $i++) { [pscustomobject]@{ took = $steps[$i].at - $steps[$i - 1].at; at = $steps[$i - 1].at; from = $steps[$i - 1].what; to = $steps[$i].what } }
+    $story += "the longest steps:"
+    $story += $waits | Sort-Object took -Descending | Select-Object -First 25 | Sort-Object at | ForEach-Object { "{0:n3} s +{1:n3}  {2} -> {3}" -f $_.at, $_.took, $_.from, $_.to }
+    $story + "" | Add-Content -Encoding utf8 "$Out\start.txt"
+}
 # How long until it shows itself, with the classes read ahead (app\siren.jsa) and as it would be without them
 $with = Get-Content "$root\current\app\siren.args"
-Must "the classes read ahead are used" ($with[0] -like "*SharedArchiveFile=*")
 $with | Select-Object -Skip 1 | Set-Content "$root\current\app\without.args"
 $ms = @{ siren = @(); without = @() }
 foreach ($i in 1..4) { foreach ($how in "without", "siren") {
@@ -71,8 +82,20 @@ foreach ($i in 1..4) { foreach ($how in "without", "siren") {
     # (the first of each reads its files into Windows' memory)
     if ($i -gt 1) { $ms[$how] += $t.ElapsedMilliseconds }
 } }
+foreach ($how in "without", "siren") {
+    Running | Stop-Process -Force
+    Start-Sleep 2; Remove-Item "$root\up"
+    Start-Process -WorkingDirectory "$root\current" "$root\current\runtime\bin\javaw.exe" -ArgumentList "-Xlog:class+load,class+path,cds*:file=start.log:uptime", "@app\$how.args", "--within", "`"$In`""
+    Until 60 { Test-Path "$root\up" } | Out-Null
+    Running | Stop-Process -Force
+    Start-Sleep 2; Story $how "$root\current\start.log"; Remove-Item "$root\current\start.log*"
+}
+Must "the classes read ahead are used: $script:read" ($with[0] -like "*SharedArchiveFile=*" -and $script:read -gt 3000)
 Say "      until its window has a picture: with the classes read ahead $($ms.siren -join ', ') ms, without $($ms.without -join ', ') ms"
 Remove-Item "$root\current\app\without.args"
+
+Start-Process "$In\Menu\Siren.lnk"
+Until 60 { Test-Path "$root\up" } | Out-Null
 
 Say "a newer one, while that one runs"
 Waiting "99.0.0"
