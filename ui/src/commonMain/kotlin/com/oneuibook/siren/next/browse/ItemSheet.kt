@@ -416,11 +416,22 @@ internal fun Sheet(key: String, title: String, subtitle: String, art: String?, o
     var closing by remember(key) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
-    LaunchedEffect(key) { k.animateTo(1f, tween(320, easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f))) }
+    // MOCK: the candidate comes and goes on the queue panel's spring (750, no bounce), takes the finger's speed when let
+    // go, and a quick flick down closes it however short
+    val mock = com.oneuibook.siren.next.ui.MotionMock.mode == 1
+    val sp = androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 750f, visibilityThreshold = 0.0005f)
+    val flung = remember(key) { floatArrayOf(0f) }
+    LaunchedEffect(key) {
+        if (mock) k.animateTo(1f, sp)
+        else k.animateTo(1f, tween(320, easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)))
+    }
     val dismiss: () -> Unit = {
         if (!closing) {
             closing = true
-            scope.launch { k.animateTo(0f, tween(220)); onClose() }
+            scope.launch {
+                if (mock) k.animateTo(0f, sp, initialVelocity = -flung[0] / maxOf(1f, h.toFloat())) else k.animateTo(0f, tween(220))
+                onClose()
+            }
         }
     }
     // (closed from outside: Back through the app's menu host)
@@ -447,7 +458,21 @@ internal fun Sheet(key: String, title: String, subtitle: String, art: String?, o
                     wash = glass.wash, shadow = 0.22f, rawTint = true))
           // (b56 QA: the keyboard covered the new playlist's name and Create; the sheet stands on the keyboard while it is up)
           Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))) {
-            Column(Modifier.fillMaxWidth().pointerInput(key) {
+            Column(Modifier.fillMaxWidth().pointerInput(key, mock) {
+                if (mock) {
+                    val track = androidx.compose.ui.input.pointer.util.VelocityTracker()
+                    var way = 0f
+                    detectVerticalDragGestures(onDragStart = { track.resetTracking(); way = 0f }, onDragEnd = {
+                        val v = track.calculateVelocity().y
+                        val far = drag.value > minOf(with(density) { 96.dp.toPx() }, h / 3f)
+                        if ((far && v > -with(density) { 300.dp.toPx() }) || v > with(density) { 800.dp.toPx() }) { flung[0] = maxOf(0f, v); dismiss() }
+                        else scope.launch { drag.updateBounds(lowerBound = 0f); drag.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 750f), initialVelocity = v) }
+                    }) { c, dy ->
+                        way += dy
+                        track.addPosition(c.uptimeMillis, androidx.compose.ui.geometry.Offset(0f, way))
+                        scope.launch { drag.snapTo(maxOf(0f, drag.value + dy)) }
+                    }
+                } else
                 detectVerticalDragGestures(onDragEnd = {
                     if (drag.value > minOf(with(density) { 96.dp.toPx() }, h / 3f)) dismiss() else scope.launch { drag.animateTo(0f, tween(220)) }
                 }) { _, dy -> scope.launch { drag.snapTo(maxOf(0f, drag.value + dy)) } }

@@ -134,7 +134,12 @@ class MenuHost {
         shown = Pop(s.anchor, s.heading, entries, s.minWDp)
     }
 
-    private fun show(s: Shown) { closing = false; shown = s; key = ++serial }
+    private fun show(s: Shown) {
+        // MOCK: the same button pressed again while its menu leaves: it comes back from where it is
+        val was = shown
+        if (MotionMock.mode == 1 && closing && was is Pop && s is Pop && was.anchor == s.anchor && was.heading == s.heading) { shown = s; closing = false; return }
+        closing = false; shown = s; key = ++serial
+    }
 
     /** Closes the shown menu (true), else another sheet (true), else nothing to close (false). */
     fun dismiss(): Boolean {
@@ -216,7 +221,20 @@ fun MenuLayer(host: MenuHost, dark: Boolean, modifier: Modifier = Modifier.fillM
 private fun Popover(host: MenuHost, s: MenuHost.Pop, key: Int, dark: Boolean) {
     val v = remember(key) { Animatable(0f) }
     val scope = rememberCoroutineScope()
+    // MOCK: the candidate grows from 0.97 in 250 ms and leaves 1 % smaller in 150 ms, from where it is
+    val mock = MotionMock.mode == 1
+    val msc = remember(key) { Animatable(0.97f) }
     LaunchedEffect(key, host.closing) {
+        if (mock) {
+            if (host.closing) {
+                launch { msc.animateTo(msc.value - 0.01f, androidx.compose.animation.core.tween(MotionMock.CLOSE_MS, easing = MotionMock.OUT)) }
+                v.animateTo(0f, androidx.compose.animation.core.tween(MotionMock.CLOSE_MS, easing = MotionMock.OUT)); host.gone(key)
+            } else {
+                launch { msc.animateTo(1f, androidx.compose.animation.core.tween(MotionMock.MS, easing = MotionMock.OUT)) }
+                v.animateTo(1f, androidx.compose.animation.core.tween(MotionMock.MS, easing = MotionMock.OUT))
+            }
+            return@LaunchedEffect
+        }
         if (host.closing) { v.animateTo(0f, spring(dampingRatio = 1f, stiffness = 900f)); host.gone(key) }
         else v.animateTo(1f, spring(dampingRatio = 1f, stiffness = 520f))
     }
@@ -229,7 +247,8 @@ private fun Popover(host: MenuHost, s: MenuHost.Pop, key: Int, dark: Boolean) {
     var down by remember(key) { mutableStateOf(true) }
     val glass = com.oneuibook.siren.next.look.LocalGlassBack.current
     // a tap outside the card closes it (and goes no further)
-    Box(Modifier.fillMaxSize().pointerInput(key) {
+    // MOCK: while the candidate leaves, touches outside it already go to what is under it
+    if (!(mock && host.closing)) Box(Modifier.fillMaxSize().pointerInput(key) {
         awaitEachGesture {
             val d = awaitFirstDown(requireUnconsumed = false)
             if (!target.contains(d.position)) { d.consume(); host.dismiss() }
@@ -239,23 +258,23 @@ private fun Popover(host: MenuHost, s: MenuHost.Pop, key: Int, dark: Boolean) {
         val shape = RoundedCornerShape(RADIUS_DP.dp)
         Box(Modifier.ciMark("menu").graphicsLayer {
             val k = v.value.coerceIn(0f, 1f)
-            val sc = 0.9f + 0.1f * k
+            val sc = if (mock) msc.value else 0.9f + 0.1f * k
             scaleX = sc; scaleY = sc
             val px = pivot(s, target, host)
             transformOrigin = TransformOrigin(
                 if (target.width > 0f) ((px - target.left) / target.width).coerceIn(0f, 1f) else 0f,
                 if (down) 0f else 1f)
-            alpha = if (host.closing) ((k - 0.1f) / 0.6f).coerceIn(0f, 1f) else (k * 1.4f).coerceIn(0f, 1f)
+            alpha = if (mock) k else if (host.closing) ((k - 0.1f) / 0.6f).coerceIn(0f, 1f) else (k * 1.4f).coerceIn(0f, 1f)
         }.then(if (glass == null) Modifier.shadow(14.dp, shape, ambientColor = Color.Black.copy(alpha = 0.22f), spotColor = Color.Black.copy(alpha = 0.22f))
                 .background(popTint(dark), shape)
             else Modifier).border(androidx.compose.ui.unit.Dp.Hairline, popStroke(dark), shape)) {
             // (old GlassMenu: the pop tint as given over the app blurred 6dp, the cover's wash. It is placed again as the
             // card grows, so the blur knows where the card is over the app)
-            if (glass != null) Box(Modifier.matchParentSize().offset { v.value; androidx.compose.ui.unit.IntOffset.Zero }
+            if (glass != null) Box(Modifier.matchParentSize().offset { v.value; msc.value; androidx.compose.ui.unit.IntOffset.Zero }
                 .glass(glass.back, shape, popTint(dark), dark, blurDp = 6f, wash = glass.wash, shadow = 0.22f, rawTint = true))
             Column(Modifier.graphicsLayer {
                 val k = v.value.coerceIn(0f, 1f)
-                alpha = if (host.closing) ((k - 0.4f) / 0.6f).coerceIn(0f, 1f) else ((k - 0.15f) / 0.65f).coerceIn(0f, 1f)
+                alpha = if (mock) 1f else if (host.closing) ((k - 0.4f) / 0.6f).coerceIn(0f, 1f) else ((k - 0.15f) / 0.65f).coerceIn(0f, 1f)
             }.padding(top = if (s.heading != null) 6.dp else 0.dp)) {
                 s.heading?.let {
                     Box(Modifier.fillMaxWidth().height(36.dp).padding(start = textStart.dp, end = 18.dp), contentAlignment = Alignment.CenterStart) {

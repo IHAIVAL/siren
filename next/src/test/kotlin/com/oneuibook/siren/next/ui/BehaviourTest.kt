@@ -103,8 +103,14 @@ abstract class BehaviourRig {
     protected val w get() = size.first
     protected val h get() = size.second
 
-    private val track = Track(TrackId("spotify:t1"), "Supernova Love", "IVE", "Album Supernova Love", 201_000,
+    // MOCK (small-motion film): the song, its cover and the looks can be another rig's
+    protected open val track = Track(TrackId("spotify:t1"), "Supernova Love", "IVE", "Album Supernova Love", 201_000,
         artUrl = "https://example.invalid/beh-cover.png")
+    protected open fun coverOf(url: String): ByteArray? = null
+    protected open val looksAsShipped = false
+    protected open fun imageOf(url: String): ByteArray = Fixtures.fakeImage(url)
+    protected open val firstOutput: OutputDevice get() = OutputDevice("tv", "Living room TV", OutputDevice.Kind.CONNECT)
+    protected open val firstUpNext: List<Track> get() = listOf(Track(TrackId("spotify:t2"), "밤양갱", "비비"))
     private val song = Lyrics(listOf(
         Line(0, 0, "作词 : Someone"),
         Line(8000, 11000, "夜に駆ける 君の声が", trans = "밤을 달리는 너의 목소리가"),
@@ -177,7 +183,7 @@ abstract class BehaviourRig {
         f = Fixtures("beh_$device", likedIo)
         f.library()
         f.ok("/me/player/devices", """{"devices":[{"id":"tv","name":"Living room TV","type":"TV","is_active":true}]}""")
-        Images.fetch = Fixtures::fakeImage
+        Images.fetch = { imageOf(it) }
         Images.dir = null
         app.browse = f.model
         // (the fixture model in place of the app's: the shared playlists and their sending as the app wires them, P3)
@@ -185,7 +191,7 @@ abstract class BehaviourRig {
         f.model.sync = app.sync
         val bytes = cover()
         val dir = File(app.cacheDir, "beh_$device").apply { deleteRecursively(); mkdirs() }
-        app.art = TrackArtStore(File(dir, "art").apply { mkdirs() }, Executors.newSingleThreadExecutor()) { bytes }
+        app.art = TrackArtStore(File(dir, "art").apply { mkdirs() }, Executors.newSingleThreadExecutor()) { coverOf(it) ?: bytes }
         // (lyrics linked by hand, M5: one provider that offers one candidate with its own lines)
         val pins = com.oneuibook.siren.next.lyrics.LyricsPins(File(dir, "pins"))
         app.lyrics = LyricsStore(File(dir, "lyrics").apply { mkdirs() }, Executors.newSingleThreadExecutor(), { _, _ -> song }, pinned = { pins.shown(it.value) })
@@ -212,18 +218,18 @@ abstract class BehaviourRig {
         app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         // (the 재생 중 strip shown on every window, as these checks were written for; its 자동 default hides it in a split
         // and on the 와이드 폴드 cover screen, which StripShowTest and PlateauBareTest check)
-        com.oneuibook.siren.next.settings.Looks.setStrip(app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE),
+        if (!looksAsShipped) com.oneuibook.siren.next.settings.Looks.setStrip(app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE),
             com.oneuibook.siren.next.layout.StripShow.ON)
         // (3.6.0 item 9: the face off and the rainbow on are the defaults now; these checks were written for the card's face
         // and the plain quality line, PlateauFaceOffTest checks the new defaults)
-        com.oneuibook.siren.next.settings.Looks.set(app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE),
+        if (!looksAsShipped) com.oneuibook.siren.next.settings.Looks.set(app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE),
             com.oneuibook.siren.next.settings.Looks.PLATEAU_FACE, true)
-        com.oneuibook.siren.next.settings.Looks.set(app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE),
+        if (!looksAsShipped) com.oneuibook.siren.next.settings.Looks.set(app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE),
             com.oneuibook.siren.next.settings.Looks.RAINBOW, false)
         app.store.update {
             it.copy(track = track, playback = Playback(playing = true, positionMs = 12_600, reportedAtMs = SystemClock.elapsedRealtime(), durationMs = 201_000),
-                upNext = listOf(Track(TrackId("spotify:t2"), "밤양갱", "비비")),
-                output = OutputDevice("tv", "Living room TV", OutputDevice.Kind.CONNECT))
+                upNext = firstUpNext,
+                output = firstOutput)
         }
         app.art.follow(app.store.value)
         app.lyrics.follow(app.store.value)

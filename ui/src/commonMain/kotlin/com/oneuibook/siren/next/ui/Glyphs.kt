@@ -63,6 +63,73 @@ internal object Glyphs {
         c.restore()
     }
 
+    /**
+     * MOCK: ⏯ between the triangle ([k] 0) and the two bars (1) as one shape: the outline goes from the triangle to the
+     * bars' box and is cut in two down its middle, the cut opening into the gap between the bars. Each half is its
+     * outline drawn in by the corner's radius and stroked round, so no corner jumps on the way (a short edge only rounds
+     * off); the corners on the cut are square while the halves touch, so the two make one clean outline.
+     */
+    fun playPause(c: Canvas, k: Float, cx: Float, cy: Float, size: Float, color: Int) {
+        c.save()
+        c.translate(cx - size / 2f, cy - size / 2f)
+        c.scale(size / 24f, size / 24f)
+        // (the halves overlap while they touch: drawn solid and laid over as one, so a see-through ink is not doubled)
+        val alpha = color ushr 24
+        if (alpha < 255) c.saveLayerAlpha(0f, 0f, 24f, 24f, alpha)
+        p.reset()
+        p.isAntiAlias = true
+        p.color = color or (0xFF shl 24)
+        p.strokeCap = Paint.Cap.ROUND
+        p.strokeJoin = Paint.Join.ROUND
+        p.pathEffect = null
+        fun mix(a: Float, b: Float) = a + (b - a) * k
+        val rho = mix(1.28f, 1.3f)
+        val lx = mix(6.5f, 5.6f); val ty = mix(3.8f, 4f); val by = mix(20.2f, 20f)
+        val rx = mix(20.4f, 18.4f); val rty = mix(12f, 4f); val rby = mix(12f, 20f)
+        val w = rx - lx
+        val tm = (rty - ty) / w; val bm = (rby - by) / w
+        val tl = kotlin.math.hypot(w, rty - ty); val bl = kotlin.math.hypot(w, rby - by)
+        fun top0(x: Float) = ty + tm * (x - lx)
+        fun bot0(x: Float) = by + bm * (x - lx)
+        // the top and bottom lines moved in by the radius
+        fun top(x: Float) = top0(x) + rho * tl / w
+        fun bot(x: Float) = bot0(x) - rho * bl / w
+        // the cut: the left half's right edge and the right half's left edge (they overlap a little while closed)
+        val a = mix(12.5f, 9.9f); val b = mix(11.5f, 14.1f)
+        val square = (1f - (b - a) / (2f * rho)).coerceIn(0f, 1f)
+        val t = path
+        t.reset()
+        fun piece(x0: Float, x1: Float) {
+            val l = x0 + rho
+            var r = x1 - rho
+            if (r <= l) return
+            t.moveTo(l, top(l))
+            if (top(r) >= bot(r)) {
+                // (the two lines meet before the right edge: one corner there, the triangle's tip)
+                r = if (kotlin.math.abs(tm - bm) < 1e-4f) r else lx + (by - ty - rho * (tl + bl) / w) / (tm - bm)
+                if (r > l) t.lineTo(r, top(r))
+            } else { t.lineTo(r, top(r)); t.lineTo(r, bot(r)) }
+            t.lineTo(l, bot(l))
+            t.close()
+        }
+        piece(lx, a)
+        piece(b, rx)
+        p.style = Paint.Style.FILL_AND_STROKE
+        p.strokeWidth = rho * 2f
+        c.drawPath(t, p)
+        if (square > 0f) {
+            t.reset()
+            val xs = a - rho * (1f - square)
+            t.moveTo(a - rho, top0(a - rho)); t.lineTo(xs, top0(xs)); t.lineTo(xs, bot0(xs)); t.lineTo(a - rho, bot0(a - rho)); t.close()
+            val xe = b + rho * (1f - square)
+            t.moveTo(xe, top0(xe)); t.lineTo(b + rho, top0(b + rho)); t.lineTo(b + rho, bot0(b + rho)); t.lineTo(xe, bot0(xe)); t.close()
+            p.style = Paint.Style.FILL
+            c.drawPath(t, p)
+        }
+        if (alpha < 255) c.restore()
+        c.restore()
+    }
+
     private fun stroke(w: Float) { p.style = Paint.Style.STROKE; p.strokeWidth = w; p.pathEffect = null }
     private fun fill() { p.style = Paint.Style.FILL; p.pathEffect = null }
 

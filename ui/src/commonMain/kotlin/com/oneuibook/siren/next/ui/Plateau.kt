@@ -150,9 +150,12 @@ fun Plateau(
     /** The one row's small cover, drawn into its place, and which of its panels is open. */
     cover: (@Composable (Modifier) -> Unit)? = null,
     panel: com.oneuibook.siren.next.state.Panel? = null,
+    /** MOCK: the song a slide is bringing in; the candidate's title turns to it as the slide starts. */
+    lead: com.oneuibook.siren.next.state.Track? = null,
     ground: @Composable () -> Unit = {},
 ) {
     if (box.w <= 1f || box.h <= 1f) return
+    val named = titleSwap((lead ?: s.track)?.title.orEmpty(), (lead ?: s.track)?.artist.orEmpty())
     // the light theme: the old ink colour for text and buttons, a light face (old Ui.INK, plateauSolid); folded to the
     // music bar on a phone on its side, white on its dark face in either theme (old FoldBar); no face: white
     val fk = fold.coerceIn(0f, 1f)
@@ -244,7 +247,7 @@ fun Plateau(
             if (deviceW <= 0f || !OutputChipLook.sameRow(a.box, deviceItem.box)) a
             else a.copy(box = LBox(a.box.l, a.box.t, maxOf(a.box.l + 1f, minOf(a.box.r, deviceItem.box.r - deviceW - OutputChipLook.ARTIST_GAP)), a.box.b))
         }
-        val artistText = s.track?.artist.orEmpty()
+        val artistText = named.artist
         val nameMeasurer = rememberTextMeasurer()
         val nameWhole = remember(artistText, artistItem.textSp) {
             if (artistText.isEmpty() || artistItem.sp <= 0f) null else nameMeasurer.measure(artistText, TextStyle(fontSize = artistItem.textSp.sp), maxLines = 1)
@@ -292,8 +295,8 @@ fun Plateau(
         // the faint inks raised (BareInk), the rainbow on its dark-ground basis)
         val darkGround = dark || bare
         val shadow = if (darkGround) Shadow(Color(0x66000000), blurRadius = 5f * density()) else Shadow.None
-        val titleText = s.track?.title.orEmpty()
-        Label(titleText, rows[Part.TITLE], fg, shadow, bold = true, mark = "title", flow = true)
+        val titleText = named.title
+        Label(titleText, named.on(rows[Part.TITLE]), fg, shadow, bold = true, mark = "title", flow = true)
         // (b83 item 1: the raised block has the quality on the artist's row, right after the name, dimmer; the name keeps
         // its room and the quality is shortened first, or left out when under QUALITY_MIN dp is left. 3.6.0: its own part,
         // QUALITY_NAME, that fades in there while the row's QUALITY fades out on its row: nothing crosses the name)
@@ -307,7 +310,7 @@ fun Plateau(
             val textW = if (nameLayout.hasVisualOverflow) most else minOf(most, nameLayout.size.width * artistItem.scale / densityNow)
             artistItem.copy(box = LBox(artistItem.box.l, artistItem.box.t, artistItem.box.l + textW + 1f, artistItem.box.b))
         }
-        Label(s.track?.artist.orEmpty(), artistShown, fg.copy(alpha = if (!bare) 0.7f else BareInk.ARTIST), shadow, mark = "artist", onTap = actions::artist)
+        Label(named.artist, named.on(artistShown), fg.copy(alpha = if (!bare) 0.7f else BareInk.ARTIST), shadow, mark = "artist", onTap = actions::artist)
         // (old FoldBar: its second line, the time too, at 70 %)
         val small = fg.copy(alpha = (if (!bare) 0.6f else BareInk.SMALL) + 0.1f * fk)
         // (old elapsed / remain: Ui.medium)
@@ -988,6 +991,57 @@ private fun Button(item: PlateauRows.Item, g: Glyph, color: Color, glyph: Float,
         .semantics { contentDescription = desc }, contentAlignment = Alignment.Center) {
         if (under != null) Box(Modifier.fillMaxSize().background(under, androidx.compose.foundation.shape.CircleShape))
         // (the glyph at its own size, old IconView.sizeDp, not its box's share)
-        GlyphIcon(g, color, Modifier.requiredSize((item.sp * glyph).dp))
+        if (MotionMock.mode == 1 && (g == Glyph.PLAY || g == Glyph.PAUSE)) PlayPauseIcon(g == Glyph.PAUSE, color, Modifier.requiredSize((item.sp * glyph).dp))
+        else GlyphIcon(g, color, Modifier.requiredSize((item.sp * glyph).dp))
     }
+}
+
+/** MOCK: ⏯ between its two faces over 250 ms; a tap on the way turns it round from where it is. */
+@Composable
+private fun PlayPauseIcon(pause: Boolean, color: Color, modifier: Modifier) {
+    val k = remember { androidx.compose.animation.core.Animatable(if (pause) 1f else 0f) }
+    LaunchedEffect(pause) {
+        // (the one shape turns at once, on the round's own curve; the two glyphs cross as the surveyed values say)
+        if (MotionMock.icon == 1) k.animateTo(if (pause) 1f else 0f, tween(MotionMock.MORPH_MS, easing = MotionMock.OUT))
+        else k.animateTo(if (pause) 1f else 0f, tween(MotionMock.ICON_MS, easing = MotionMock.IN_OUT))
+    }
+    Canvas(modifier) {
+        val z = minOf(size.width, size.height)
+        val v = k.value.coerceIn(0f, 1f)
+        if (MotionMock.icon == 1) {
+            if (v <= 0.001f) drawGlyph(Glyph.PLAY, size.width / 2, size.height / 2, z, color)
+            else if (v >= 0.999f) drawGlyph(Glyph.PAUSE, size.width / 2, size.height / 2, z, color)
+            else drawIntoCanvas { Glyphs.playPause(it.androidCanvas, v, size.width / 2, size.height / 2, z, color.toArgb()) }
+        }
+        else {
+            if (v < 0.999f) drawGlyph(Glyph.PLAY, size.width / 2, size.height / 2, z * (1f - 0.75f * v), color.copy(alpha = color.alpha * (1f - v)))
+            if (v > 0.001f) drawGlyph(Glyph.PAUSE, size.width / 2, size.height / 2, z * (0.25f + 0.75f * v), color.copy(alpha = color.alpha * v))
+        }
+    }
+}
+
+/** MOCK: the title and the artist's name as shown: the old ones go up 4dp and out in 120 ms, the new come from 4dp below in 180 ms. */
+private class Named(val title: String, val artist: String, val k: Float) {
+    fun on(item: PlateauRows.Item): PlateauRows.Item =
+        if (k == 0f) item else item.copy(alpha = item.alpha * (1f - kotlin.math.abs(k)), box = item.box.offset(0f, -MotionMock.TEXT_DP * k))
+}
+
+@Composable
+private fun titleSwap(title: String, artist: String): Named {
+    var shown by remember { mutableStateOf(title to artist) }
+    val k = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(title, artist) {
+        val to = title to artist
+        if (MotionMock.mode != 1 || shown.first.isEmpty()) { shown = to; k.snapTo(0f); return@LaunchedEffect }
+        if (shown != to) {
+            // (out the way it was already going, never back through its place)
+            val out = if (k.value < 0f) -1f else 1f
+            // (it leaves speeding up and the new one comes slowing down, so there is no empty moment between the two)
+            k.animateTo(out, tween((MotionMock.TEXT_OUT_MS * (1f - kotlin.math.abs(k.value))).toInt().coerceAtLeast(1), easing = MotionMock.IN))
+            shown = to
+            k.snapTo(-1f)
+        }
+        k.animateTo(0f, tween(MotionMock.TEXT_IN_MS, easing = MotionMock.OUT))
+    }
+    return if (MotionMock.mode != 1) Named(title, artist, 0f) else Named(shown.first, shown.second, k.value)
 }

@@ -101,7 +101,10 @@ class AccountSwipe(private val count: () -> Int, private val now: () -> Int, pri
     private var raw0 = 0f
     private var job: Job? = null
 
-    val at: Float get() = pos ?: to.toFloat()
+    val at: Float get() = pos ?: lead?.invoke() ?: to.toFloat()
+    /** MOCK: the toggle leads the pages while it glides or is dragged; a finger has the row. */
+    var lead by mutableStateOf<(() -> Float)?>(null)
+    val moving: Boolean get() = pos != null
     /** The place the row rests on or is going to. */
     val to: Int get() = goal ?: now()
 
@@ -280,7 +283,7 @@ fun AccountPopup(m: BrowseModel, a: BrowseActions) {
             }
             .background(pop, RoundedCornerShape(AccountSizes.POP_R_DP.dp)).border(1.dp, rim, RoundedCornerShape(AccountSizes.POP_R_DP.dp))
             .clickable(remember { MutableInteractionSource() }, null) {}) {
-            SourceToggle(m.modes, m.accountSwipe.to) { m.accountSwipe.drop(); m.pickMode(m.modes[it]) }
+            SourceToggle(m.modes, m.accountSwipe.to, m.accountSwipe) { m.accountSwipe.drop(); m.pickMode(m.modes[it]) }
             ProfileCard(m, a) { close(it) }
             Row(Modifier.padding(start = AccountSizes.PAD_DP.dp, end = AccountSizes.PAD_DP.dp, top = AccountSizes.GAP_DP.dp, bottom = AccountSizes.PAD_DP.dp),
                 horizontalArrangement = Arrangement.spacedBy(AccountSizes.GAP_DP.dp)) {
@@ -298,18 +301,78 @@ fun AccountPopup(m: BrowseModel, a: BrowseActions) {
  * as one, then each source) on one track, the chosen one filled with the accent and the fill gliding to the one tapped, each source's name under it.
  */
 @Composable
-fun SourceToggle(places: List<BrowseMode>, chosen: Int, pick: (Int) -> Unit) {
+fun SourceToggle(places: List<BrowseMode>, chosen: Int, swipe: AccountSwipe? = null, pick: (Int) -> Unit) {
     val sources = places.map { it.source }
     val look = LocalLook.current
     val at = remember { Animatable(chosen.toFloat()) }
-    LaunchedEffect(chosen) { at.animateTo(chosen.toFloat(), tween(280, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f))) }
+    // MOCK: the candidate's fill goes with the finger (on the card or on the toggle itself) and the card goes with the fill
+    val mock = com.oneuibook.siren.next.ui.MotionMock.mode == 1 && swipe != null
+    var held by remember { mutableStateOf(false) }
+    var dragPos by remember { mutableStateOf<Float?>(null) }
+    val scope = rememberCoroutineScope()
+    val chosenNow = androidx.compose.runtime.rememberUpdatedState(chosen)
+    val pickNow = androidx.compose.runtime.rememberUpdatedState(pick)
+    LaunchedEffect(chosen) {
+        if (!mock) at.animateTo(chosen.toFloat(), tween(280, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)))
+        else if (!held) {
+            // (a swipe of the card has the fill already: it only has to be there when the swipe lets go of it)
+            if (swipe!!.moving) at.snapTo(chosen.toFloat())
+            else try {
+                swipe.lead = { at.value }
+                at.animateTo(chosen.toFloat(), tween(com.oneuibook.siren.next.ui.MotionMock.MS, easing = com.oneuibook.siren.next.ui.MotionMock.OUT))
+            } finally { if (!held) swipe.lead = null }
+        }
+    }
+    val posNow = { if (mock && swipe!!.moving) swipe.at.coerceIn(0f, sources.size - 1f) else dragPos ?: at.value }
     val local = stringResource(R.string.source_local)
     val all = stringResource(R.string.nav_source_all)
     val ink = if (look.dark) Color.White else Color(0xFF0A0A0C)
     val grey = Color(0xFF8E8C94)
     val dens = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxWidth().height(AccountSizes.TOGGLE_H_DP.dp).semantics { contentDescription = names(sources[chosen], local, all) }
-        .pointerInput(places) {
+        .pointerInput(places, mock) {
+            if (mock) {
+                val sw = swipe!!
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    val w = size.width.toFloat()
+                    val pad = with(dens) { (26 + AccountSizes.BTN_DP / 2f).dp.toPx() }
+                    val step = (w - 2 * pad) / (sources.size - 1)
+                    val track = VelocityTracker()
+                    track.addPosition(down.uptimeMillis, down.position)
+                    var x0 = down.position.x
+                    var base = 0f
+                    var dragging = false
+                    var lifted: Float? = null
+                    while (true) {
+                        val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                        track.addPosition(c.uptimeMillis, c.position)
+                        if (c.changedToUpIgnoreConsumed()) { lifted = c.position.x; break }
+                        if (!dragging && abs(c.position.x - x0) > viewConfiguration.touchSlop) {
+                            // (the fill stops where it is, under the finger, and goes on from there)
+                            dragging = true; held = true; x0 = c.position.x; base = posNow()
+                            sw.drop(); dragPos = base; sw.lead = { dragPos ?: at.value }
+                        }
+                        if (dragging) { c.consume(); dragPos = (base + (c.position.x - x0) / step).coerceIn(0f, sources.size - 1f) }
+                    }
+                    if (!dragging) {
+                        val x = lifted ?: return@awaitEachGesture
+                        val i = sources.indices.minBy { abs(x - (pad + it * step)) }
+                        if (i != chosenNow.value) { sw.lead = { at.value }; pickNow.value(i) }
+                        return@awaitEachGesture
+                    }
+                    val p = dragPos ?: base
+                    // (a flick goes on to the next one its way, a slow drag to the nearest)
+                    val v = if (lifted != null) track.calculateVelocity().x / step else 0f
+                    val to = (if (abs(v) >= 1.5f) (if (v > 0f) kotlin.math.ceil(p) else kotlin.math.floor(p)).toInt() else p.roundToInt()).coerceIn(sources.indices)
+                    scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                        at.snapTo(p); dragPos = null; sw.lead = { at.value }
+                        if (to != chosenNow.value) pickNow.value(to)
+                        try { at.animateTo(to.toFloat(), tween(com.oneuibook.siren.next.ui.MotionMock.MS, easing = com.oneuibook.siren.next.ui.MotionMock.OUT)) }
+                        finally { held = false; sw.lead = null }
+                    }
+                }
+            } else
             detectTapGestureUp { x ->
                 val w = size.width.toFloat()
                 val pad = with(dens) { (26 + AccountSizes.BTN_DP / 2f).dp.toPx() }
@@ -328,10 +391,10 @@ fun SourceToggle(places: List<BrowseMode>, chosen: Int, pick: (Int) -> Unit) {
             val th = 13.dp.toPx()
             drawRoundRect(track, Offset(cx(0f).toPx(), cy.toPx() - th / 2), Size((cx(sources.size - 1f) - cx(0f)).toPx(), th), CornerRadius(th / 2))
             for (i in sources.indices) drawCircle(base, r.toPx(), Offset(cx(i.toFloat()).toPx(), cy.toPx()))
-            drawCircle(look.accent, r.toPx(), Offset(cx(at.value).toPx(), cy.toPx()))
+            drawCircle(look.accent, r.toPx(), Offset(cx(posNow()).toPx(), cy.toPx()))
         }
         sources.forEachIndexed { i, s ->
-            val on = (1f - abs(at.value - i)).coerceIn(0f, 1f)
+            val on = (1f - abs(posNow() - i)).coerceIn(0f, 1f)
             // (the three rings are finer than the sources' glyphs: a little larger)
             val g = if (s == null) 11.dp else 10.dp
             Icon(icon(s), lerp(grey, Color.White, on), Modifier.offset(cx(i.toFloat()) - g, cy - g).size(g * 2))

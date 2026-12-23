@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.ui
 
+import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import androidx.activity.compose.BackHandler
@@ -557,7 +558,7 @@ fun PlayerScreen(
             val dir = pressDir ?: if (shownId != null && shownId == seenBefore) -1 else 1
             val oldClip = clipShow.clip?.takeIf { clipShow.k > 0.5f }
             dissolve = if (go && run.style != ArtChange.Style.NONE)
-                Dissolve(prev.art, oldClip?.let { clipShow.snapshot() }, oldClip, kotlin.random.Random.nextFloat() * 97f, masked, run.style, dir, run.ms) else null
+                Dissolve(prev.art, oldClip?.let { clipShow.snapshot() }, oldClip, if (MotionMock.softMask) 31.7f else kotlin.random.Random.nextFloat() * 97f, masked, run.style, dir, run.ms) else null
             ArtChange.runningMs = dissolve?.ms ?: 0
             com.oneuibook.siren.next.ui.ClipTrace.path(shownId?.local, when {
                 slidIn -> "slide"
@@ -1044,7 +1045,21 @@ fun PlayerScreen(
                                     blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
                             }
                             val sh = dissolveShader
-                            if (dv.masked && sh != null && android.os.Build.VERSION.SDK_INT >= 33) {
+                            if (dv.masked && MotionMock.softMask) {
+                                // MOCK (filming only): a software canvas cannot draw the runtime shader, so the same mask
+                                // from the CPU's own sums (Dissolve.noise / even / alpha), made small and stretched
+                                val cw = coverPx.dp.toPx().coerceAtLeast(1f)
+                                val wc = size.width / cw * Dissolve.CELLS; val hc = size.height / cw * Dissolve.CELLS
+                                val q = dv.knots(wc, hc)
+                                val mw = 128; val mh = (mw * size.height / size.width).toInt().coerceAtLeast(1)
+                                val px = IntArray(mw * mh)
+                                val tt = Dissolve.curve(dv.k.value)
+                                for (j in 0 until mh) for (i in 0 until mw)
+                                    px[j * mw + i] = (Dissolve.alpha(Dissolve.even(Dissolve.noise((i + 0.5f) / mw * wc, (j + 0.5f) / mh * hc, dv.seed), q), tt) * 255f).toInt().coerceIn(0, 255) shl 24
+                                val bm = android.graphics.Bitmap.createBitmap(px, mw, mh, android.graphics.Bitmap.Config.ARGB_8888)
+                                drawImage(bm.asImageBitmap(), dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()),
+                                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn, filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium)
+                            } else if (dv.masked && sh != null && android.os.Build.VERSION.SDK_INT >= 33) {
                                 val cw = coverPx.dp.toPx().coerceAtLeast(1f)
                                 sh.setFloatUniform("size", cw, size.height)
                                 sh.setFloatUniform("th", Dissolve.threshold(Dissolve.curve(dv.k.value)))
@@ -1419,7 +1434,9 @@ fun PlayerScreen(
                 // under the cover is the lyrics' way back to the player)
                 onFoldTap = { if (motion.lyrics.targetValue > 0.5f) motion.toggleLyrics() }, face = com.oneuibook.siren.next.settings.Looks.plateauFace,
                 glow = com.oneuibook.siren.next.settings.Looks.plateauGlow,
-                accent = PlayerAccent.animated(app.browse.app, com.oneuibook.siren.next.settings.Looks.plateauFace, themeDark, s.palette.corners.firstOrNull() ?: 0)) {
+                accent = PlayerAccent.animated(app.browse.app, com.oneuibook.siren.next.settings.Looks.plateauFace, themeDark, s.palette.corners.firstOrNull() ?: 0),
+                // MOCK: a slide let go (or ⏭ ⏮ pressed): the song it brings in, until that song is the one shown
+                lead = if (MotionMock.mode == 1 && MotionMock.early == 1 && moves.holdFor != null && moves.holdFor == shownTrack?.id) moves.incoming else null) {
                 CrossArt(shown.art, ownArt, ownK) { a -> StageGround(a, LBox(o.l - pl.l, o.t - pl.t, o.r - pl.l, o.b - pl.t), lay.cover.offset(-pl.l, -pl.t),
                     phone = lay.sheetTravel > 1f, mirror = lay.mirror * (1f - cardK), dark = themeDark, pour = lay.pour, pourAt = lay.pourAt.offset(-pl.l, -pl.t)) }
                 // (a clip showing: the card's ground is its glow where the mirror was; the clip's foot behind the card
