@@ -988,6 +988,7 @@ private fun Button(item: PlateauRows.Item, g: Glyph, color: Color, glyph: Float,
         .semantics { contentDescription = desc }, contentAlignment = Alignment.Center) {
         if (under != null) Box(Modifier.fillMaxSize().background(under, androidx.compose.foundation.shape.CircleShape))
         // (the glyph at its own size, old IconView.sizeDp, not its box's share)
-        GlyphIcon(g, color, Modifier.requiredSize((item.sp * glyph).dp))
+        val icon = Modifier.requiredSize((item.sp * glyph).dp)
+        if (g == Glyph.PLAY || g == Glyph.PAUSE) PlayPauseIcon(g == Glyph.PAUSE, color, icon) else GlyphIcon(g, color, icon)
     }
 }
