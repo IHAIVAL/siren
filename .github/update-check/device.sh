@@ -30,6 +30,29 @@ ask() { # <step> <word that begins its lines> <seconds> <file>
   fi
   if grep -q "FATAL EXCEPTION" "$to"; then fail "$1: the app crashed: $(grep -A12 'FATAL EXCEPTION' "$to" | cut -c1-300 | tr '\n' '|')"; fi
 }
+# the core's first requests at once in a fresh process, <times> over: every one has to answer
+race() { # <times>
+  local n=0 to="$OUT/race.raw" pid
+  for i in $(seq 1 "$1"); do
+    adb shell am force-stop $PKG; adb logcat -c
+    adb shell am start -W -n $PKG/com.oneuibook.siren.next.MainActivity > /dev/null; sleep 3
+    pid=$(adb shell pidof $PKG | tr -d '\r')
+    adb shell am start -n $PKG/com.oneuibook.siren.next.MainActivity -a $PKG.CI --es do race > /dev/null
+    for _ in $(seq 1 45); do sleep 1; adb logcat -d -s SirenCI | grep -q "race done" && break; done
+    if adb logcat -d -s SirenCI | grep -q "race done"; then n=$((n + 1)); [ "$i" -le 3 ] && note "INFO $(adb logcat -d -s SirenCI | grep -o 'race done.*' | tr -d '\r')"; continue; fi
+    fail "race $i of $1: no answer; process $pid, now $(adb shell pidof $PKG | tr -d '\r')"
+    adb logcat -d -v time > "$to"
+    grep -E "( F/|DEBUG|RustPanic|Fatal signal|ANR in|has died|JNA|SirenCI)" "$to" | tail -70 | cut -c1-240 > "$OUT/race.why"
+    adb root > /dev/null; sleep 3; adb wait-for-device
+    adb shell "rm -f /data/anr/*; kill -3 $pid; sleep 4; cat /data/anr/* " | tr -d '\r' > "$OUT/race.java"
+    awk -v RS= '/PhoneTrust|CoreNet|race|core\.ffi|waiting to lock|siren/' ORS='\n\n' "$OUT/race.java" | grep -vE '^  \| (group|sysTid|state|stack)' | cut -c1-170 | head -230 >> "$OUT/race.why"
+    adb shell debuggerd -b "$pid" | tr -d '\r' > "$OUT/race.stacks"
+    awk -v RS= '/ytm-search|siren-net|"race/' ORS='\n\n' "$OUT/race.stacks" | cut -c1-170 | head -120 >> "$OUT/race.why"
+    split -l 45 "$OUT/race.why" "$OUT/rw."; for w in "$OUT"/rw.*; do echo "::warning::$(esc "$w")"; done
+    cat "$OUT/race.why"; break
+  done
+  note "INFO first requests at once: $n of $1 starts answered"
+}
 adb wait-for-device; adb logcat -G 16M
 adb shell settings put global hide_error_dialogs 1
 adb shell svc power stayon true
@@ -49,7 +72,7 @@ for p in POST_NOTIFICATIONS READ_MEDIA_AUDIO; do adb shell pm grant $PKG android
 # (with the user's things in it all the same: a paired link, likes on their way to Spotify, a server that is away)
 adb shell am start -W -n $PKG/com.oneuibook.siren.next.MainActivity > /dev/null; sleep 15
 ask keepseed keep 120 "$OUT/before.txt"
-sleep 3; adb shell am force-stop $PKG
+sleep 3; race 30; adb shell am force-stop $PKG
 else
 adb install "$OLD" || { echo "::error::the older build does not install"; exit 1; }
 for p in POST_NOTIFICATIONS READ_MEDIA_AUDIO; do adb shell pm grant $PKG android.permission.$p; done
@@ -77,10 +100,10 @@ note "INFO kept: $(grep -E "$THINGS" "$OUT/before.txt" | cut -c1-200 | tr '\n' '
 fi
 
 adb shell am start -W -n $PKG/com.oneuibook.siren.next.MainActivity > /dev/null; sleep 15
-ask songs songs 700 "$OUT/songs.txt"
+[ $bad = 1 ] || ask songs songs 700 "$OUT/songs.txt"
 adb exec-out screencap -p > "$OUT/songs.png"
-cat "$OUT/songs.txt" >> "$OUT/result.txt"
-grep -q "^done failed=0" "$OUT/songs.txt" || bad=1
+[ -f "$OUT/songs.txt" ] && cat "$OUT/songs.txt" >> "$OUT/result.txt"
+grep -qs "^done failed=0" "$OUT/songs.txt" || bad=1
 # (GitHub shows at most ten notes of a step: all the lines in a few)
 split -l 20 "$OUT/result.txt" "$OUT/part."
 for p in "$OUT"/part.??; do echo "::notice::$(esc "$p")"; done

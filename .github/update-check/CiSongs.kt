@@ -49,6 +49,24 @@ object CiSongs {
         }
     }
 
+    /**
+     * The core's very first requests, several at the same moment (a start of the app): `race done` when all have answered.
+     * The first check of 3.13.0 stood still for good at its first search, which asks two at once.
+     */
+    fun race() {
+        if (!Ci.on) return
+        thread(name = "race") {
+            val t = SystemClock.elapsedRealtime()
+            val said = java.util.concurrent.ConcurrentLinkedQueue<String>()
+            val all = (1..3).map { i -> thread(name = "race $i") {
+                val r = runCatching { if (i == 3) CoreNet.send("GET", "https://lrclib.net/api/search?q=yorushika").code.toString() else Ytm.catalog.search("Rick Astley $i").songs.size.toString() }
+                said += "$i:" + (r.getOrNull() ?: r.exceptionOrNull().toString())
+            } }
+            all.forEach { it.join() }
+            Log.i(TAG, "race done in ${SystemClock.elapsedRealtime() - t} ms $said")
+        }
+    }
+
     private fun run(app: SirenApp) {
         fun title() = app.store.value.track?.title
         fun on() = app.store.value.playback.playing
