@@ -283,7 +283,7 @@ class BrowseModel(
     val sources = listOf(Source.LOCAL, Source.SPOTIFY, Source.YTM)
 
     /** The account popup's places: every source as one, then [sources]. */
-    val modes = BrowseMode.entries.filter { it != BrowseMode.UNIFIED || SharedPages.HERE }
+    val modes = BrowseMode.entries.toList()
 
     /** The account picture's swipe between [modes]; kept here because the page it is on changes with the place. */
     val accountSwipe = AccountSwipe({ modes.size }, { modes.indexOf(mode) }) { pickMode(modes[it]) }

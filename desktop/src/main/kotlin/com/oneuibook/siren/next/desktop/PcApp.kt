@@ -60,7 +60,9 @@ import com.oneuibook.siren.next.playback.SameSong
 import com.oneuibook.siren.next.playback.SleepTimer
 import com.oneuibook.siren.next.playback.SongStages
 import com.oneuibook.siren.next.playback.TrackBpm
+import com.oneuibook.siren.next.playlist.AppLike
 import com.oneuibook.siren.next.playlist.MixedQueue
+import com.oneuibook.siren.next.playlist.SharedLikes
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry
 import com.oneuibook.siren.next.settings.CanvasLook
 import com.oneuibook.siren.next.settings.Looks
@@ -112,7 +114,7 @@ import kotlin.concurrent.thread
  * Siren on the PC behind the shared screens: what the phone's SirenApp.onCreate makes, with this PC's own files, players
  * and folders. [dir]: where it keeps its data. Made on the window's thread, before the window. [http]: how Spotify is reached.
  * What plays, and what comes next, is the phone's own too (LocalPlayback, SpotifyPlayback and PlayRouter over the core).
- * Not here yet: music servers, shared playlists, lyrics of a song's other versions, Canvas and Apple's moving covers.
+ * Not here yet: music servers, lyrics of a song's other versions, Canvas and Apple's moving covers.
  */
 class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir, "app")), AutoCloseable {
     val prefs: SharedPreferences = getSharedPreferences("siren", Context.MODE_PRIVATE)
@@ -125,6 +127,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
         private set
     val voices = PcVoices(out)
     val folders: PcLibrary
+    private val shared: SharedLikes
     val api: SpotifyApi
     /** Spotify's player in this app, and what is made of it and of the account's other devices. */
     val spotify: SpotifyPc
@@ -165,6 +168,10 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
         browse = BrowseModel(SpotifyBrowse(api, File(cacheDir, "browse")), prefs, { auth.loggedIn }, io, auth,
             likedFile = File(filesDir, "liked.json"), likedIo = one("siren-liked"))
         browse.local = folders
+        shared = SharedLikes(this, prefs, { api.browseWaitMs() }, spotify = { auth.loggedIn }, ytm = { YtmAuth.signedIn }, say = ::say)
+        playlists = shared.playlists
+        sync = shared.sync
+        ytmLikes = shared.ytmLikes
         // (no Spotify there yet: the user's own music is what there is to see)
         if (!auth.loggedIn && !prefs.contains("source")) browse.pickSource(Source.LOCAL)
         lyrics()
@@ -195,6 +202,8 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
         out.goTo(place)
         // (its queue from last time, not playing; then the app's own that was over it)
         folders.load { main.post { local.restore(); restoreMixed() } }
+        shared.start()
+        sync.onAppEvent()
         thread(name = "siren-start", isDaemon = true) {
             spotify.start(File(dir, "web"))
             // (as the phone: what the first song would otherwise wait for, and the account's name when it is not known)
@@ -215,7 +224,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
                 what == null -> {}
                 what.isNotEmpty() -> say(getString(R.string.pc_ytm_sign_in_failed, what))
                 else -> io.execute {
-                    main.post { browse.pickSource(Source.YTM); browse.refresh++ }
+                    main.post { if (!browse.unified) browse.pickSource(Source.YTM); browse.refresh++ }
                     runCatching { Ytm.library.account() }
                     runCatching { YtmStream.warm() }
                 }
@@ -253,10 +262,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
                 main.post { done(songs, r?.continuation) }
             }
         }
-        l.onTakeOver = {
-            if (!connect.yielded) yieldedAt = SystemClock.elapsedRealtime()
-            connect.yieldToOther()
-        }
+        l.onTakeOver = connect::yieldToOther
         // (the song stands where it was and goes on from there when asked)
         voices.onNoOutput = { l.pauseNow(); l.sync(); say(getString(R.string.pc_no_output)) }
     }
@@ -285,8 +291,9 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
     private fun restoreMixed() {
         val saved = prefs.getString(MixedQueue.PREF_SAVED, null) ?: return
         if (store.value.playback.playing || play.mixed.isActive) return
-        // (one of a shared playlist's: those are not here yet)
-        if (sharedSavedPlaylist(saved.wire()) != null || !play.mixed.restore(saved, null)) prefs.edit().remove(MixedQueue.PREF_SAVED).apply()
+        val of = sharedSavedPlaylist(saved.wire())
+        val pl = of?.let(playlists::get)
+        if (of != null && pl == null || !play.mixed.restore(saved, pl)) prefs.edit().remove(MixedQueue.PREF_SAVED).apply()
     }
 
     // ---- what the players' rules ask of this app
@@ -322,7 +329,6 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
     private fun heard() = object : SpotifyPc.Listener {
         override fun onReady(deviceId: String) { spotify.setLevel(fade * volume); connect.onDeviceReady(deviceId) }
         override fun onState(state: SdkState) {
-            if (connect.yielded && !state.paused && SystemClock.elapsedRealtime() - yieldedAt > YIELDED_MS) startedAway()
             connect.onSdkState(state)
             if (connect.inAppActive && !play.mixed.isActive) SpotifyMapping.trackOf(state)?.let { now -> upNext.fromPlayer(now.id, state.next.mapNotNull(SpotifyMapping::trackOf)) }
             play.mixed.onSpotifyState(state.trackId, state.paused, state.positionMs, state.durationMs)
@@ -347,24 +353,18 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
         }
     }
 
-    /** When Spotify's player here last made room for the user's own songs. */
-    private var yieldedAt = 0L
-
-    /** Spotify began to play here while the user's own songs had the player: from the phone, on "Siren PC". They make room. */
-    private fun startedAway() {
-        play.mixed.clearActive()
-        local.stopForOther()
-        connect.takeHere(true)
-    }
-
     // ---- the account's other devices
 
-    /** The window is in front of the user: what the account plays elsewhere is asked, now and then. */
+    /** The window is in front of the user: what the account plays elsewhere is asked, now and then, and what waited to be sent goes. */
     fun inFront() {
         val now = SystemClock.elapsedRealtime()
-        if (!auth.loggedIn || now - lookedAt < LOOK_AGAIN_MS) return
+        if (now - lookedAt < LOOK_AGAIN_MS) return
         lookedAt = now
-        connect.onForeground()
+        // (nothing here says that the network is back, as Android does)
+        shared.start()
+        shared.onNetworkBack()
+        sync.onAppEvent()
+        if (auth.loggedIn) connect.onForeground()
     }
 
     private fun watch() {
@@ -527,6 +527,8 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
     override fun queueLeft(): Int = play.mixed.left
     override fun queueRemove(i: Int, t: Track) = play.mixed.remove(i, t.id)
     override fun queueMove(i: Int, t: Track, to: Int) = play.mixed.move(i, t.id, to)
+    /** What plays, as a shared playlist's songs (the phone's). */
+    fun queueEntries(): List<Entry> = if (queueLeft() > 0) play.mixed.fullQueue() else store.value.let { listOfNotNull(it.track) + it.upNext }.mapNotNull { AppLike.entryOf(this, it) }
 
     override fun toggleSing() {
         val l = (store.value.track?.let { lyrics.lyrics.value[it.id] } as? LyricsFor.Found)?.lyrics
@@ -553,7 +555,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
                 main.post {
                     browse.refresh++
                     browse.loadProfile()
-                    browse.pickSource(Source.SPOTIFY)
+                    if (!browse.unified) browse.pickSource(Source.SPOTIFY)
                     spotify.connect()
                 }
             }) { e ->
@@ -657,8 +659,6 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
         /** How long a file that did not open is passed over. */
         private const val BROKEN_MS = 60_000L
         private const val LOOK_AGAIN_MS = 30_000L
-        /** What Spotify's page still says of its song after it made room. */
-        private const val YIELDED_MS = 3_000L
 
         val dataDir: File get() = File(System.getenv("LOCALAPPDATA") ?: System.getProperty("java.io.tmpdir"), "Siren")
     }

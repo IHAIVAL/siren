@@ -59,8 +59,6 @@ import com.oneuibook.siren.next.spotify.SpotifySync
  * one, and the picker that adds songs to one (the app's playlists, then my Spotify playlists through [SpotifySync]).
  */
 object SharedPages {
-    /** The app has the shared playlists here, and the unified mode with them ([BrowseModel.modes]). */
-    const val HERE = true
     const val TAG_LIST = "shared_list"
     const val TAG_DETAIL = "shared_detail"
     const val TAG_COVER_SONG = "shared_cover_song"
@@ -335,13 +333,13 @@ private fun SharedRow(it: BrowseItem, badge: Source, liked: Boolean, gone: Boole
 
 /** Name and description of a new shared playlist ([p] null) or of [p] (old createUnifiedPlaylistDialog / editUnifiedPlaylistDialog). */
 @Composable
-fun PlaylistForm(m: BrowseModel, p: UnifiedPlaylists.Playlist?, created: (UnifiedPlaylists.Playlist) -> Unit = {}, close: () -> Unit) {
+fun PlaylistForm(m: BrowseModel, p: UnifiedPlaylists.Playlist?, created: (UnifiedPlaylists.Playlist) -> Unit = {}, closing: Boolean = false, close: () -> Unit) {
     val pls = m.playlists ?: return
     val look = LocalLook.current
     var name by remember(p?.id) { mutableStateOf(p?.name.orEmpty()) }
     var desc by remember(p?.id) { mutableStateOf(p?.desc.orEmpty()) }
     Sheet(key = "upl_form:" + (p?.id ?: "new"), title = stringResource(if (p == null) R.string.upl_create else R.string.pl_edit), subtitle = "", art = null,
-        onClose = close) { dismiss ->
+        onClose = close, closeNow = closing) { dismiss ->
         @Composable fun field(v: String, hint: String, change: (String) -> Unit) {
             Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).background(look.chip, RoundedCornerShape(14.dp))
                 .padding(horizontal = 14.dp, vertical = 12.dp)) {
