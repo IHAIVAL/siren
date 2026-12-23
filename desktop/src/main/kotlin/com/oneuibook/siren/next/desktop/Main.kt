@@ -41,6 +41,7 @@ import java.io.File
 import java.time.Duration
 import java.time.Instant
 import javax.imageio.ImageIO
+import kotlin.system.exitProcess
 
 /** The PC app's own version (docs/RUST_PC_PLAN.md question 7 is open). */
 const val VERSION = "0.6.1"
@@ -51,6 +52,11 @@ const val VERSION = "0.6.1"
  * its own in that folder, for the check of those ways.
  */
 fun main(args: Array<String>) {
+    // (one that cannot start ends: without a window it would stay, keep the next one from opening, and be waited for by [placing])
+    try { siren(args) } catch (e: Throwable) { e.printStackTrace(); exitProcess(1) }
+}
+
+private fun siren(args: Array<String>) {
     Libraries.find()
     fun after(asked: String) = args.indexOf(asked).takeIf { it >= 0 }?.let { args.getOrElse(it + 1) { "." } }
     val check = after("--check")?.let(::File)
