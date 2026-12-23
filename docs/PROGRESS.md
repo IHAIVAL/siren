@@ -14,16 +14,22 @@
 - 사용자 09:51 "와이드는 9:16보다 긴건 다 짤리는데 어디부터 자르지?": 창보다 긴 영상은 Spotify 앱처럼 폭을 채우고 위아래를 똑같이 자름(`CanvasFit.tall`, `centresTall`; 폰과 커버 화면).
   와이드 폴드 커버(475 × 751dp): 9:16 5.5 %, 9:18 10.5 %, 9:19.5 13.5 %씩.
 - 사용자 09:57 "스플릿뷰를 왜 자꾸어려워하는지 모르겠네. 세로는 커버랑 같잖아?": 세로로 든 안쪽 화면의 스플릿 플레이어는 커버 화면과 같은 코드(`ClipPlace.Rest.asCover`), 따로 두던 배치는 지움.
-  폰 모양이 아닌 칸(가로로 든 안쪽 화면)만 전의 배치가 남아 있음(시안 뒤에 정함).
+- 사용자 10:54 카드 "똑같이 자르기"(시안 `/mnt/project-files/canvas-divider/inner-screens/`): 안쪽 화면도 긴 영상은 위아래를 똑같이 자름. 12-07의 "맨 위부터"를 대신함.
+  - 전체화면(`CanvasFit.centred`): 폭은 전처럼(3:4 이상). 폴드 울트라 9:16 아래 25 % → 위아래 12.5 %씩, 9:18 16.7 %, 9:19.5 19.3 %, 3:4 2.6 %, HERO 2.3 %씩.
+    와이드 폴드 세로는 양옆에 13dp만 남던 것을 채움(9:16 12.7 %씩). 태블릿 세로 전체화면도 같은 코드(9:16 5.1 %씩).
+  - 가로로 든 화면과 태블릿의 스플릿도 커버와 같은 코드(`Rest.split`), 스플릿만의 배치는 다 지움. 와이드 폴드 가로 9:16 아래 14.7 % → 위아래 7.4 %씩.
+  - 두 칸 전체화면(가로)은 전부터 가운데 맞춤이라 그대로. 직접 넣은 커버 사진도 그대로.
 - HERO가 내려가면서 어두운 장면에서 맨 위 띠가 살짝 밝아지던 것(영상 평균색이 15 % 섞임)을 `topBlurK`에서 막음.
-- 기대값을 바꾼 테스트(사용자가 규칙을 바꿈): `CanvasLinesTest`의 선 위치와 "가장 먼 선" → "바로 다음 선", HERO의 제목 위 선, `BehaviourTest` CV12(폰).
-  새 테스트: `everyLineIsHalfWayBetweenItsTwoElements`, `aClipTallerThanAShortScreenIsCutAlikeAtTopAndFoot`, `aSplitPaneHeldUprightIsTheCoverScreen`, `CanvasEdgeCoverTest`의 새 자리.
+- 기대값을 바꾼 테스트(사용자가 규칙을 바꿈): `CanvasLinesTest`의 선 위치와 "가장 먼 선" → "바로 다음 선", HERO의 제목 위 선, `ultraMainFullIsAtLeastThreeToFour`와 `aBandedPictureThatNearlyFillsTheWindowDoes`의 위아래 자리, `theSplitPaneZoomsABandedPictureToThePlateau`(커버의 규칙으로), `BehaviourTest` CV12(폰).
+  새 테스트: `everyLineIsHalfWayBetweenItsTwoElements`, `aClipTallerThanAShortScreenIsCutAlikeAtTopAndFoot`, `aSplitPaneIsTheCoverScreen`, `CanvasEdgeCoverTest`의 새 자리.
 - 알려 둘 것: 와이드 폴드 커버를 세로로 들면 HERO는 여전히 검은 띠째 나옴(전과 같음, 고치지 않음).
 
 [실기기]
 - [ ] 폴드 울트라 커버와 세로 스플릿: 9:16 영상이 아티스트와 진행 막대 사이에서 끝나고 양옆이 거의 안 잘림
 - [ ] 폴드 울트라 커버와 세로 스플릿: HERO가 가사와 제목 사이에서 끝남, 어두운 장면에서 맨 위가 밝지 않음
 - [ ] 와이드 폴드 커버(세로): 9:16보다 긴 영상이 위아래 똑같이 잘림
+- [ ] 폴드 울트라 안쪽 전체화면: 9:16 영상이 위아래 똑같이 잘림, 스플릿에서 전체로 넓힐 때 튀지 않음
+- [ ] 안쪽 화면을 가로로 든 스플릿: 긴 영상이 위아래 똑같이 잘림
 
 ## Rust 코어 RC7: 한 줄로 합치기와 정리 (2026-12-23, 브랜치 `claude/project-thread-yn0kpx`)
 

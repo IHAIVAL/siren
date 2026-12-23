@@ -155,8 +155,23 @@ class CanvasLinesTest {
         for (k in listOf(WindowKind.PHONE, WindowKind.SHORT_COVER, WindowKind.UPRIGHT_SINGLE, WindowKind.TABLET_SPLIT, WindowKind.WIDE_SIDE))
             assertTrue(k.name, !CanvasFit.plateFloor(k))
         val rest = ClipPlace.Rest(stage, plate, 1f, split = true)
-        assertEquals(before, ClipPlace.place(listOf(rest), 720, 1280, 0, 0, crops = true, plateWide = true))
-        assertEquals(now, ClipPlace.place(listOf(ClipPlace.Rest(stage, plate, 1f)), 720, 1280, 0, 0, crops = true, plateWide = true))
+        // (after 3.13.0: the split pane is the cover screen's player: the width filled, cut alike)
+        assertEquals(CanvasFit.tall(stage, 720, 1280), ClipPlace.place(listOf(rest), 720, 1280, 0, 0, crops = true, plateWide = true))
+        // (user's card 12-23 10:54 KST "똑같이 자르기", in place of 12-07's "맨 위부터": that width, its middle in the window's)
+        fun full(w: Int, h: Int) = ClipPlace.place(listOf(ClipPlace.Rest(stage, plate, 1f)), w, h, 0, 0, crops = true, plateWide = true)
+        for ((c, cut) in listOf((720 to 1280) to 0.125f, (1080 to 2160) to 0.167f, (1080 to 2340) to 0.193f, (720 to 960) to 0.026f)) {
+            val p = full(c.first, c.second)
+            assertEquals("its width as it was", if (c.second == 960) 690f else 654f, p.pic.w, 0.5f)
+            assertEquals("in the middle", stage.cx, p.pic.cx, 0.01f)
+            assertEquals("${c.first} × ${c.second} top", cut, -p.pic.t / p.pic.h, 0.001f)
+            assertEquals("${c.first} × ${c.second} foot", cut, (p.pic.b - stage.b) / p.pic.h, 0.001f)
+        }
+        // (the 와이드 폴드 main upright: 678 of its 704dp left strips 13dp wide; it fills it)
+        val up = restOf(WindowSpec(704f, 933f, Insets(top = 36f, bottom = 16f), density = 2.625f), com.oneuibook.siren.next.state.Progress(open = 1f, expand = 1f))
+        val wide = ClipPlace.place(listOf(up), 720, 1280, 0, 0, crops = true)
+        assertEquals(704f, wide.pic.w, 0.01f)
+        assertEquals(0.127f, -wide.pic.t / wide.pic.h, 0.001f)
+        assertEquals(0.127f, (wide.pic.b - 933f) / wide.pic.h, 0.001f)
     }
 
     /**
@@ -175,11 +190,12 @@ class CanvasLinesTest {
         }
         val (_, full) = at(1f, 0f, 1080, 2340, 511, 512)
         assertEquals("the window's width", 750f, full.pic.w, 0.01f)
-        assertEquals("from the top", 0f, full.pic.t, 0.01f)
         assertEquals("in its own shape", 750f * 1317f / 1080f, full.pic.h, 0.1f)
-        assertEquals("a twentieth of its foot off the screen", 0.047f, (full.pic.b - 872f) / full.pic.h, 0.002f)
+        // (after 3.13.0: a twentieth of it off the screen, half at the top and half at the foot; it was all at the foot)
+        assertEquals("the top", 0.0235f, -full.pic.t / full.pic.h, 0.001f)
+        assertEquals("the foot", 0.0235f, (full.pic.b - 872f) / full.pic.h, 0.001f)
         val s = 750f / 1080f
-        assertEquals("the top band outside", -511f * s, full.file.t, 0.01f)
+        assertEquals("the top band outside", full.pic.t - 511f * s, full.file.t, 0.01f)
         assertEquals("the foot's too", full.pic.b + 512f * s, full.file.b, 0.01f)
         // (the split pane: as wide as the pane at least, its foot on the plateau's top, 2.5.0)
         val (sl, split) = at(0f, 0f, 1080, 2340, 511, 512)
@@ -223,7 +239,7 @@ class CanvasLinesTest {
                 val lay = { q: com.oneuibook.siren.next.state.Progress -> Layout.compute(win, q, face = false) }
                 val kind = WindowKind.of(win); val rests = ClipPlace.restsOf(p, lay(p), kind.split, layout = lay); val r = rests.single()
                 val now = ClipPlace.place(rests, 1080, 2340, 511, 512, CanvasFit.cropsBands(kind), zoom = CanvasFit.splitZoom(kind), plateWide = CanvasFit.plateFloor(kind))
-                val before = CanvasFit.placed(r.col, 1080, 2340, 511, 512, true, r.plateau, 0f, if (r.split) CanvasFit.splitZoom(kind) else 0f, r.inColumn, plateWide = CanvasFit.plateFloor(kind) && !r.split)
+                val before = CanvasFit.placed(r.col, 1080, 2340, 511, 512, true, r.plateau, 0f, r.inColumn, plateWide = CanvasFit.plateFloor(kind) && !r.split)
                 // (3.9.1: the split pane's picture box ends at the pane's sides, its file past them as wide as it was)
                 assertTrue("$kind $ex: ${before.file.w} → ${now.file.w}", now.file.w >= before.file.w - 0.01f)
                 assertTrue("$kind $ex fills what it filled", now.pic.w >= minOf(before.pic.w, r.col.w) - 0.01f)
@@ -391,13 +407,15 @@ class CanvasLinesTest {
 
     /**
      * After 3.13.0 (user 12-23 09:57 KST "스플릿뷰를 왜 자꾸 어려워하는지 모르겠네. 세로는 커버랑 같잖아?"): the 폴드 울트라 split pane is
-     * a phone's player: every clip stands in it as on a cover screen of its size, taller than it or not, bands or not.
+     * a phone's player: every clip stands in it as on a cover screen of its size, taller than it or not, bands or not; by
+     * the card of 10:54 so it does with the inner screen on its side, and on a tablet.
      */
-    @Test fun aSplitPaneHeldUprightIsTheCoverScreen() {
-        val win = WindowSpec(750f, 872f, Insets(top = 36f, bottom = 16f), density = 2.475f); val kind = WindowKind.of(win)
-        for (lyrics in listOf(0f, 1f)) {
+    @Test fun aSplitPaneIsTheCoverScreen() {
+        for (win in listOf(WindowSpec(750f, 872f, Insets(top = 36f, bottom = 16f), density = 2.475f), WindowSpec(872f, 750f, Insets(top = 36f, bottom = 16f), density = 2.475f),
+            WindowSpec(933f, 704f, Insets(top = 36f, bottom = 16f), density = 2.625f), WindowSpec(1400f, 876f, Insets(top = 24f, bottom = 24f), density = 2f))) for (lyrics in listOf(0f, 1f)) {
             val r = restOf(win, com.oneuibook.siren.next.state.Progress(open = 1f, lyrics = lyrics))
-            assertTrue(r.asCover)
+            val kind = WindowKind.of(win)
+            assertTrue(r.split)
             val phone = ClipPlace.Rest(r.col, r.plateau, 1f, lines = r.lines, title = r.title)
             for ((w, h, t, b) in listOf(listOf(720, 1280, 0, 0), listOf(1080, 2160, 0, 0), listOf(1080, 2340, 0, 0), listOf(1080, 2700, 0, 0), listOf(720, 960, 0, 0),
                 listOf(720, 720, 0, 0), listOf(1080, 2340, 511, 512), listOf(1080, 1920, 420, 420), listOf(1080, 1920, 656, 656))) {
@@ -405,12 +423,15 @@ class CanvasLinesTest {
                     toTitle = CanvasFit.toTitleLine(kind), centreTall = CanvasFit.centresTall(kind))
                 val cover = ClipPlace.place(listOf(phone), w, h, t, b, CanvasFit.cropsBands(WindowKind.PHONE), 0f, CanvasFit.splitZoom(WindowKind.PHONE),
                     toTitle = CanvasFit.toTitleLine(WindowKind.PHONE), centreTall = CanvasFit.centresTall(WindowKind.PHONE))
-                assertEquals("$w × $h ($t) lyrics $lyrics", cover, pane)
+                assertEquals("$win: $w × $h ($t) lyrics $lyrics", cover, pane)
             }
         }
-        // (its full window is not one, nor the pane of an inner screen on its side)
-        assertTrue(!restOf(win, com.oneuibook.siren.next.state.Progress(open = 1f, expand = 1f)).asCover)
-        assertTrue(!restOf(WindowSpec(933f, 704f, Insets(top = 36f, bottom = 16f), density = 2.625f), com.oneuibook.siren.next.state.Progress(open = 1f)).asCover)
+        // (on its side a 9:16 clip lost 14.7 % of its foot; now 7.4 % at top and foot each)
+        val side = restOf(WindowSpec(933f, 704f, Insets(top = 36f, bottom = 16f), density = 2.625f), com.oneuibook.siren.next.state.Progress(open = 1f))
+        val p = ClipPlace.place(listOf(side), 720, 1280, 0, 0, crops = true)
+        assertEquals(side.col.w, p.pic.w, 0.01f)
+        assertEquals(0.074f, -p.pic.t / p.pic.h, 0.001f)
+        assertEquals(0.074f, (p.pic.b - side.col.b) / p.pic.h, 0.001f)
     }
 
     private fun restOf(win: WindowSpec, p: com.oneuibook.siren.next.state.Progress): ClipPlace.Rest {

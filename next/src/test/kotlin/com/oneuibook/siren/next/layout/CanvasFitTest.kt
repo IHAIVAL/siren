@@ -193,22 +193,27 @@ class CanvasFitTest {
 
     @Test fun theSplitPaneZoomsABandedPictureToThePlateau() {
         // (2.5.0 round item 1: a square picture in a 375dp split pane: grown until its foot meets the plateau, its sides
-        // cut by at most 12 % each; without the zoom, as wide as the pane)
+        // cut by at most 12 % each; without the zoom, as wide as the pane. After 3.13.0 the pane stands by the cover
+        // screen's rule, ClipPlace.toTitle: a square one may lose up to 21 % each to reach the line, a wider one 12 %)
         val stage = Box(0f, 0f, 375f, 800f)
         val low = Box(8f, 560f, 367f, 760f)
         val flat = CanvasFit.placed(stage, 720, 1280, 280, 280, crops = true, plateau = low)
         assertEquals(375f, flat.pic.w, 0.5f)
-        val far = CanvasFit.placed(stage, 720, 1280, 280, 280, crops = true, plateau = low, zoom = CanvasFit.SPLIT_ZOOM)
-        assertEquals("12 % a side at most", 375f / (1f - 2f * CanvasFit.SPLIT_ZOOM), far.pic.w, 0.5f)
-        assertEquals("centred", stage.cx, far.pic.cx, 0.5f)
+        fun pane(plate: Box, cut: Int) = ClipPlace.place(listOf(ClipPlace.Rest(stage, plate, 1f, split = true, lines = listOf(plate.t, plate.b))),
+            720, 1280, cut, cut, crops = true, zoom = CanvasFit.SPLIT_ZOOM)
+        val far = pane(low, 400)
+        assertEquals("12 % a side at most", 375f / (1f - 2f * CanvasFit.SPLIT_ZOOM), far.file.w, 0.5f)
+        assertEquals("centred", stage.cx, far.file.cx, 0.5f)
         assertTrue("foot above the plateau", far.pic.b <= low.t + 0.5f)
+        val square = pane(low, 280)
+        assertEquals("a square one reaches the line", low.t, square.pic.h, 0.5f)
+        assertTrue("21 % a side at most", (square.file.w - stage.w) / 2f / square.file.w <= CanvasFit.TITLE_CUT)
         val near = Box(8f, 420f, 367f, 620f)
-        val met = CanvasFit.placed(stage, 720, 1280, 280, 280, crops = true, plateau = near, zoom = CanvasFit.SPLIT_ZOOM)
-        assertEquals("grown until its foot meets the plateau", near.t, met.pic.b, 0.5f)
-        assertTrue("less than 12 % a side there", (met.pic.w - stage.w) / 2f / met.pic.w < CanvasFit.SPLIT_ZOOM)
+        val met = pane(near, 280)
+        assertEquals("grown until its foot meets the plateau, seen to end there", near.t, met.pic.b - met.foot / 2f, 0.5f)
+        assertTrue("less than 12 % a side there", (met.file.w - stage.w) / 2f / met.file.w < CanvasFit.SPLIT_ZOOM)
         // (a clip without bands, and the windows with no split pane: as they were)
-        assertEquals(CanvasFit.placed(stage, 720, 1280, 0, 0, crops = true, plateau = low),
-            CanvasFit.placed(stage, 720, 1280, 0, 0, crops = true, plateau = low, zoom = CanvasFit.SPLIT_ZOOM))
+        assertEquals(CanvasFit.toLines(stage, 720, 1280, listOf(low.t, low.b)), pane(low, 0))
         for (k in WindowKind.entries) assertEquals(k.name,
             if (k == WindowKind.FOLD_SPLIT || k == WindowKind.TABLET_SPLIT) CanvasFit.SPLIT_ZOOM else 0f, CanvasFit.splitZoom(k), 0f)
     }
