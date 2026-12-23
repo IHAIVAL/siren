@@ -56,7 +56,7 @@ Google Data Layer의 `MessageClient`(play-services-wearable 20.0.1, 사용자 �
 ## 5. 정식 배포 전에 정할 것
 
 - play-services-wearable은 소스가 공개되지 않은 라이브러리이고 Siren APK는 GPL-3.0입니다(InnerTubeX 때문). **배포 전에 다시 묻기로 함.** 폰 앱의 `SirenWatch.kt`와 의존성 한 줄을 빼면 폰 앱에서는 사라집니다.
-- 워치 APK를 어떻게 나눠 줄지(지금은 PC에서 adb로만 설치).
+- 워치 APK를 어떻게 나눠 줄지(지금은 PC에서 adb로만 설치). 계획: `docs/WATCH_INSTALL_PLAN.md`(폰이 워치의 무선 디버깅으로 설치, 6자리 코드. 사용자 답을 기다림).
 
 ## 6. 워치에 테스트 빌드 넣기
 
