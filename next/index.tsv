@@ -131,3 +131,4 @@
 179	3.11.0	ab58e02	2026-12-22T20:21:27Z	siren-3.11.0-b179-ab58e02.apk	3.11.0: docs: CI run 178, the rest of the tablet round goes in
 180	3.12.0	8cb519a	2026-12-22T21:38:47Z	siren-3.12.0-b180-8cb519a.apk	3.12.0: tests: the shared copy's page gives its frames at a pace; docs: what is in 3.12.0
 182	3.13.0	6a30b8b	2026-12-23T01:50:08Z	siren-3.13.0-b182-6a30b8b.apk	3.13.0: the emulator check says why it stopped, and asks the core's network first
+183	3.13.0	605e080	2026-12-23T03:49:31Z	siren-3.13.0-b183-605e080.apk	3.13.0: the emulator check keeps the first lines of a crash
