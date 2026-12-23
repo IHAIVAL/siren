@@ -133,3 +133,4 @@
 182	3.13.0	6a30b8b	2026-12-23T01:50:08Z	siren-3.13.0-b182-6a30b8b.apk	3.13.0: the emulator check says why it stopped, and asks the core's network first
 183	3.13.0	605e080	2026-12-23T03:49:31Z	siren-3.13.0-b183-605e080.apk	3.13.0: the emulator check keeps the first lines of a crash
 184	3.14.0	58bf01b	2026-12-23T06:13:59Z	siren-3.14.0-b184-58bf01b.apk	3.14.0: the emulator check also films the player's movements
+187	3.14.0	63179e8	2026-12-23T10:16:38Z	siren-3.14.0-b187-63179e8.apk	3.14.0: the emulator check makes Spotify's own sound late, and films the lyrics before the song info
