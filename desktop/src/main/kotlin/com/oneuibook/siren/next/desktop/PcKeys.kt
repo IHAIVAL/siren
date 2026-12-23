@@ -1,0 +1,97 @@
+package com.oneuibook.siren.next.desktop
+
+import androidx.activity.compose.BackStack
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.browse.Route
+import kotlin.math.roundToInt
+
+/**
+ * What the window's keys do (docs/PC_REBUILD_PLAN.md §3.2): Space, Ctrl+← →: the player; Ctrl+↑ ↓: louder, quieter;
+ * Ctrl+K, Ctrl+L, Ctrl+,: the search, the lyrics, the settings; F11: the whole screen; Esc, Alt+← →: back and forward.
+ * The keys a text is written with do nothing here while one is.
+ */
+class PcKeys(private val app: PcApp) {
+    /** Set by the window ([Main]): over the whole screen, and there and back again. */
+    var full: () -> Boolean = { false }
+    var fill: () -> Unit = {}
+    /** Set by [PcShell]: the lyrics are opened or shut. */
+    var lyrics: () -> Unit = {}
+    /** Set by [PcShell]: a menu or a sheet stands over everything, which Esc closes first. */
+    var over: () -> Boolean = { false }
+    /** Set by [PcShell]: the user goes from button to button with Tab. */
+    var tabbing: () -> Boolean = { false }
+
+    /** The key that is held down: Windows sends it again and again. */
+    private var held: Key? = null
+
+    /** Before anything in the window has them. True: it was one of these. */
+    fun first(e: KeyEvent): Boolean {
+        if (e.type == KeyEventType.KeyUp && held == e.key) held = null
+        // (a button that was clicked keeps the keyboard, and Space would press it again)
+        return e.key == Key.Spacebar && plain(e) && !e.isShiftPressed && !tabbing() && !app.desk.typing && down(e) { app.play.toggle() }
+    }
+
+    /** What nothing in the window took. */
+    fun rest(e: KeyEvent): Boolean {
+        val typing = app.desk.typing
+        val ctrl = e.isCtrlPressed && !e.isAltPressed && !e.isMetaPressed
+        val alt = e.isAltPressed && !e.isCtrlPressed && !e.isMetaPressed
+        return when {
+            plain(e) -> when (e.key) {
+                Key.Escape -> down(e) { if (full() && !over()) fill() else BackStack.back() }
+                Key.F11 -> down(e) { fill() }
+                Key.Spacebar -> !typing && down(e) { app.play.toggle() }
+                else -> false
+            }
+            alt -> when (e.key) {
+                Key.DirectionLeft -> down(e) { BackStack.back() }
+                Key.DirectionRight -> down(e) { app.trail.forward() }
+                else -> false
+            }
+            ctrl -> when (e.key) {
+                Key.K -> down(e) { app.layout.search(app.browse) }
+                Key.L -> down(e) { if (app.store.value.track != null) lyrics() }
+                Key.Comma -> down(e) { if (app.browse.stack().lastOrNull() !is Route.Settings) app.browse.open(Route.Settings("main")) }
+                Key.DirectionRight -> !typing && down(e) { app.play.next() }
+                Key.DirectionLeft -> !typing && down(e) { app.play.previous() }
+                Key.DirectionUp -> !typing && down(e, again = true) { louder(1) }
+                Key.DirectionDown -> !typing && down(e, again = true) { louder(-1) }
+                else -> false
+            }
+            else -> false
+        }
+    }
+
+    /** The window is left, and may not hear of the key's way up. */
+    fun left() { held = null }
+
+    private fun plain(e: KeyEvent) = !e.isCtrlPressed && !e.isAltPressed && !e.isMetaPressed
+
+    /** [f] as the key goes down; while it is held only with [again]. */
+    private fun down(e: KeyEvent, again: Boolean = false, f: () -> Unit): Boolean {
+        if (e.type != KeyEventType.KeyDown) return false
+        val repeats = held == e.key
+        held = e.key
+        if (again || !repeats) f()
+        return true
+    }
+
+    private fun louder(way: Int) {
+        val now = app.level()
+        if (now < 0f) return
+        val v = ((now * STEPS).roundToInt() + way).coerceIn(0, STEPS) / STEPS.toFloat()
+        app.setLevel(v, true)
+        app.say(app.getString(R.string.pc_volume_now, (v * 100).roundToInt()))
+    }
+
+    private companion object { const val STEPS = 20 }
+}

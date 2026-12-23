@@ -129,4 +129,8 @@
     <string name="sol_need_siren">Siren が Spotify にログインしていません</string>
     <string name="sol_say_soon">Soloist のファイルはあと %1$d 日で期限が切れます。設定 &gt; サウンドで新しいものにしてください</string>
     <string name="sol_say_old">Soloist のファイルの期限が切れました。設定 &gt; サウンドで新しいものにしてください</string>
+    <string name="pc_forward">進む</string>
+    <string name="pc_volume_now">音量 %1$d%%</string>
+    <string name="pc_mouse_finger">マウスでドラッグしてスクロール</string>
+    <string name="pc_mouse_finger_note">マウスの左ボタンで、指のようにリストをドラッグして動かします。ホイール、右クリック、スクロールバーはどちらでも使えます。</string>
 </resources>

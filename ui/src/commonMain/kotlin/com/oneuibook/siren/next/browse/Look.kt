@@ -95,12 +95,18 @@ object Press {
     const val ROW = 0.98f
     private val release = CubicBezierEasing(0.22f, 0.25f, 0f, 1f)
 
-    /** [onLong]: a long press (a song's menu on cards, old setOnLongClickListener → trackMenu). */
+    /**
+     * [onLong]: a long press (a song's menu on cards, old setOnLongClickListener → trackMenu); at a PC the mouse's right button
+     * too. [tip]: what a button without words says there while the mouse rests on it; [mark]: how it shows the mouse.
+     */
     @OptIn(ExperimentalFoundationApi::class)
-    fun Modifier.pressable(scale: Float, onClick: (() -> Unit)?, label: String? = null, onLong: (() -> Unit)? = null): Modifier = if (onClick == null) this else composed {
+    fun Modifier.pressable(scale: Float, onClick: (() -> Unit)?, label: String? = null, onLong: (() -> Unit)? = null, tip: String? = label.takeIf { scale == ICON },
+                           mark: Mark = Mark.of(scale)): Modifier = if (onClick == null) this else composed {
         val src = remember { MutableInteractionSource() }
         val down by src.collectIsPressedAsState()
         val s by animateFloatAsState(if (down) scale else 1f, if (down) tween(100) else tween(350, easing = release), label = "press")
-        graphicsLayer { scaleX = s; scaleY = s }.combinedClickable(src, indication = null, onClickLabel = label, onLongClick = onLong, onClick = onClick)
+        val desk = LocalDesk.current
+        graphicsLayer { scaleX = s; scaleY = s }.then(if (desk == null) Modifier else Modifier.mark(mark, tip, onLong))
+            .combinedClickable(src, indication = null, onClickLabel = label, onLongClick = onLong, onClick = onClick)
     }
 }

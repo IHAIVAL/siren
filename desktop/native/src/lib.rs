@@ -5,15 +5,18 @@
 mod controls;
 #[cfg(any(windows, test))]
 mod feed;
+mod fill;
 mod label;
 mod music;
 mod output;
 mod place;
+mod pointer;
 #[cfg(any(windows, test))]
 mod ring;
 mod shell;
 mod soloist;
 mod taskbar;
+mod titlebar;
 mod web;
 
 use std::fmt;

@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.ui
 
+import com.oneuibook.siren.next.browse.DeskSide
 import com.oneuibook.siren.next.layout.LyricsLook
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
@@ -282,7 +283,8 @@ fun LyricsPage(
     if (lines.none { !it.credit && it.startMs >= 0 }) {
         // (b68 item 15, user "가사 중침 조건: 싱크 없음": the library keeps LIB_INSET inside its view on either side for its
         // lines, header and footer; the plain list does the same, so its letters start where synced ones do)
-        Column(modifier.verticalScroll(rememberScrollState())
+        val scroll = rememberScrollState()
+        Column(modifier.verticalScroll(scroll)
             .padding(start = LyricsLook.LIB_INSET.dp, end = LyricsLook.LIB_INSET.dp, top = 8.dp, bottom = 48.dp)) {
             header?.let { Box(Modifier.padding(top = 14.dp)) { it() } }
             val back = backStyle(style)
@@ -300,6 +302,7 @@ fun LyricsPage(
             }
             footer?.let { Box(Modifier.padding(top = 14.dp)) { it() } }
         }
+        DeskSide(scroll, modifier)
         return
     }
     val lyrics = remember(lines) { LyricsAcc.convert(lines) }

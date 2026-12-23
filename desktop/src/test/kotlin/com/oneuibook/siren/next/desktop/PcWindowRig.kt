@@ -6,6 +6,12 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerButton
+import androidx.compose.ui.input.pointer.PointerButtons
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.Density
@@ -19,6 +25,7 @@ import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.HttpResponse
 import com.oneuibook.siren.next.spotify.SpotifyApi
 import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.ui.MenuHost
 import com.oneuibook.siren.next.ui.PlayerMotion
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.EncodedImageFormat
@@ -42,6 +49,7 @@ abstract class PcWindowRig {
     protected lateinit var app: PcApp
     protected lateinit var scene: ImageComposeScene
     protected lateinit var motion: PlayerMotion
+    protected lateinit var menus: MenuHost
     /** Where the app lies on the PC. */
     protected open val home: PcPlace by lazy { PcPlace.of(File(dir, "app")) }
     /** The user's Soloist, of which there is nothing yet. */
@@ -72,7 +80,7 @@ abstract class PcWindowRig {
     protected fun window(w: Int, h: Int) = ImageComposeScene(w, h, Density(1f)) {
         val scope = rememberCoroutineScope()
         motion = remember { PlayerMotion(scope) }
-        PcShell(app, given = motion)
+        PcShell(app, given = motion, menus = remember { MenuHost().also { menus = it } })
     }
 
     /** Signed in to a Spotify that answers from [answers]. */
@@ -145,9 +153,54 @@ abstract class PcWindowRig {
     }
 
     protected fun tap(x: Float, y: Float, type: PointerType = PointerType.Touch) = EventQueue.invokeAndWait {
-        scene.sendPointerEvent(PointerEventType.Press, Offset(x, y), type = type, timeMillis = clock / 1_000_000)
-        scene.sendPointerEvent(PointerEventType.Release, Offset(x, y), type = type, timeMillis = clock / 1_000_000 + 40)
+        // (as the window hands a press on, a finger's too: [Touch])
+        scene.sendPointerEvent(PointerEventType.Press, Offset(x, y), type = type, timeMillis = clock / 1_000_000, buttons = PointerButtons(isPrimaryPressed = true), button = PointerButton.Primary)
+        scene.sendPointerEvent(PointerEventType.Release, Offset(x, y), type = type, timeMillis = clock / 1_000_000 + 40, buttons = PointerButtons(), button = PointerButton.Primary)
     }
+
+    /** The mouse, as Windows' own: moved, with its buttons down or not, or its wheel turned by [wheel] notches. */
+    protected fun mouse(what: PointerEventType, x: Float, y: Float, left: Boolean = false, right: Boolean = false, wheel: Float = 0f) = EventQueue.invokeAndWait {
+        app.desk.mouse = true
+        val button = when { what != PointerEventType.Press && what != PointerEventType.Release -> null; right -> PointerButton.Secondary; else -> PointerButton.Primary }
+        scene.sendPointerEvent(what, Offset(x, y), scrollDelta = Offset(0f, wheel), type = PointerType.Mouse, timeMillis = clock / 1_000_000 + ++after,
+            buttons = PointerButtons(isPrimaryPressed = left && what != PointerEventType.Release, isSecondaryPressed = right && what != PointerEventType.Release), button = button)
+    }
+
+    protected fun click(x: Float, y: Float, right: Boolean = false) {
+        mouse(PointerEventType.Move, x, y)
+        mouse(PointerEventType.Press, x, y, left = !right, right = right)
+        mouse(PointerEventType.Release, x, y, left = !right, right = right)
+    }
+
+    /** Pressed at [x], [y0] and drawn to [x1], [y1], by a finger or by the mouse. */
+    protected fun draw(x: Float, y0: Float, y1: Float, finger: Boolean, x1: Float = x) {
+        val steps = 12
+        for (i in 0..steps) {
+            val at = Offset(x + (x1 - x) * i / steps, y0 + (y1 - y0) * i / steps)
+            val what = if (i == 0) PointerEventType.Press else PointerEventType.Move
+            if (!finger) mouse(what, at.x, at.y, left = true)
+            else EventQueue.invokeAndWait { app.desk.mouse = false; scene.sendPointerEvent(what, at, type = PointerType.Touch, timeMillis = clock / 1_000_000 + ++after) }
+            frame()
+        }
+        if (!finger) mouse(PointerEventType.Release, x1, y1, left = true)
+        else EventQueue.invokeAndWait { scene.sendPointerEvent(PointerEventType.Release, Offset(x1, y1), type = PointerType.Touch, timeMillis = clock / 1_000_000 + ++after) }
+    }
+
+    /** A key as the window has it ([Main]): the app's own first, what is in the window, the rest. */
+    protected fun key(k: Key, ctrl: Boolean = false, alt: Boolean = false, shift: Boolean = false, up: Boolean = true): Boolean {
+        var taken = false
+        EventQueue.invokeAndWait {
+            for (what in if (up) listOf(KeyEventType.KeyDown, KeyEventType.KeyUp) else listOf(KeyEventType.KeyDown)) {
+                val e = KeyEvent(k, what, isCtrlPressed = ctrl, isAltPressed = alt, isShiftPressed = shift)
+                val by = app.shortcuts.first(e) || scene.sendKeyEvent(e) || app.shortcuts.rest(e)
+                if (what == KeyEventType.KeyDown) taken = by
+            }
+        }
+        return taken
+    }
+
+    private var after = 0L
+    private fun frame() { EventQueue.invokeAndWait { clock += 16_000_000; scene.render(clock) } }
 
     protected fun rowPart(p: PlateauRows.Part, w: Float = 1280f, h: Float = 720f): Pair<Float, Float> {
         val b = PlayRow.box(w, h)

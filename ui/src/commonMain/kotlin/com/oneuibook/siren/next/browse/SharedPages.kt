@@ -52,6 +52,7 @@ import com.oneuibook.siren.next.playlist.CoverImage
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.spotify.SpotifySync
+import com.oneuibook.siren.next.ui.MenuEntry
 import com.oneuibook.siren.next.ui.SirenField
 
 /**
@@ -204,44 +205,45 @@ fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: Padd
             item(key = "count") { Caption(ctx.getString(R.string.n_tracks, p.tracks.size)) }
         }
     }
-    if (menuOpen) OverBars(m, "upl_menu:" + p.id) { Sheet(key = "upl_menu:" + p.id, title = p.name, subtitle = ctx.getString(R.string.n_tracks, p.tracks.size), art = p.coverArt().ifEmpty { null },
-        onClose = { menuOpen = false }) { dismiss ->
-        if (p.tracks.isNotEmpty()) {
-            SheetRow(stringResource(R.string.play), BIcon.PLAY_SMALL) { dismiss(); play(0) }
-            SheetRow(stringResource(R.string.shuffle), BIcon.SHUFFLE) { dismiss(); play((Math.random() * p.tracks.size).toInt(), true) }
-        }
-        SheetRow(stringResource(R.string.upl_pick_open), BIcon.PLUS) { dismiss(); m.pickSongsFor(p) }
-        // (its songs of the user's own music servers, to stay on the phone)
-        val net = com.oneuibook.siren.next.settings.netMusic()
-        val nets = p.tracks.filter { it.local && it.id.startsWith("net.") }.map { it.id.removePrefix("net.") }
-        if (net != null && nets.isNotEmpty()) {
-            val on = nets.all(net.keep::wanted)
-            SheetRow(stringResource(if (on) R.string.net_unkeep else R.string.net_keep), if (on) BIcon.CLOSE else BIcon.DOWNLOAD) {
-                dismiss(); net.keepSongs(nets, !on); m.menu.say(if (on) R.string.net_unkeep_said else R.string.net_keep_said)
+    if (menuOpen) OverBars(m, "upl_menu:" + p.id) {
+        MenuSheet(key = "upl_menu:" + p.id, title = p.name, subtitle = ctx.getString(R.string.n_tracks, p.tracks.size), art = p.coverArt().ifEmpty { null }, rows = buildList {
+            if (p.tracks.isNotEmpty()) {
+                add(MenuEntry(stringResource(R.string.play), BIcon.PLAY_SMALL) { play(0) })
+                add(MenuEntry(stringResource(R.string.shuffle), BIcon.SHUFFLE) { play((Math.random() * p.tracks.size).toInt(), true) })
             }
-        }
-        SheetRow(stringResource(R.string.pl_edit), BIcon.APPEARANCE) { dismiss(); editing = true }
-        SheetRow(stringResource(R.string.cover_set), BIcon.ALBUM) { dismiss(); covering = true }
-        SheetRow(stringResource(R.string.upl_delete), BIcon.CLOSE) { dismiss(); pls.delete(p.id); m.back() }
-    } }
+            add(MenuEntry(stringResource(R.string.upl_pick_open), BIcon.PLUS) { m.pickSongsFor(p) })
+            // (its songs of the user's own music servers, to stay on the phone)
+            val net = com.oneuibook.siren.next.settings.netMusic()
+            val nets = p.tracks.filter { it.local && it.id.startsWith("net.") }.map { it.id.removePrefix("net.") }
+            if (net != null && nets.isNotEmpty()) {
+                val on = nets.all(net.keep::wanted)
+                add(MenuEntry(stringResource(if (on) R.string.net_unkeep else R.string.net_keep), if (on) BIcon.CLOSE else BIcon.DOWNLOAD) {
+                    net.keepSongs(nets, !on); m.menu.say(if (on) R.string.net_unkeep_said else R.string.net_keep_said)
+                })
+            }
+            add(MenuEntry(stringResource(R.string.pl_edit), BIcon.APPEARANCE) { editing = true })
+            add(MenuEntry(stringResource(R.string.cover_set), BIcon.ALBUM) { covering = true })
+            add(MenuEntry(stringResource(R.string.upl_delete), BIcon.CLOSE) { pls.delete(p.id); m.back() })
+        }) { menuOpen = false }
+    }
     rowMenu?.let { i ->
         val e = p.tracks.getOrNull(i) ?: run { rowMenu = null; return@let }
-        OverBars(m, "upl_row") { Sheet(key = "upl_row:$i:" + e.uri, title = e.title, subtitle = e.artist, art = e.art.ifEmpty { null }, onClose = { rowMenu = null }) { dismiss ->
-            SheetRow(stringResource(R.string.play), BIcon.PLAY_SMALL) { dismiss(); play(i) }
-            if (i > 0) SheetRow(stringResource(R.string.pl_move_up), BIcon.CHEVRON_UP) { dismiss(); pls.moveTrack(p.id, i, i - 1) }
-            if (i < p.tracks.size - 1) SheetRow(stringResource(R.string.pl_move_down), BIcon.CHEVRON) { dismiss(); pls.moveTrack(p.id, i, i + 1) }
-            if (e.albumUri.isNotEmpty()) SheetRow(stringResource(R.string.go_album), BIcon.ALBUM) {
-                dismiss()
-                m.open(Route.Detail(if (e.local) BrowseItem(com.oneuibook.siren.next.local.LocalLibrary.TYPE_ALBUM, e.albumUri, e.albumUri, e.album)
-                    else BrowseItem("album", e.albumUri.substringAfterLast(':'), e.albumUri, e.album)))
-            }
-            if (e.artistUri.isNotEmpty()) SheetRow(stringResource(R.string.go_artist), BIcon.ARTIST) {
-                dismiss()
-                if (e.local) m.open(Route.Detail(BrowseItem(com.oneuibook.siren.next.local.LocalLibrary.TYPE_ARTIST, e.artistUri, e.artistUri, e.artist)))
-                else m.open(Route.Artist(BrowseItem("artist", e.artistUri.substringAfterLast(':'), e.artistUri, e.artist)))
-            }
-            SheetRow(stringResource(R.string.pl_remove_track), BIcon.CLOSE) { dismiss(); pls.removeTrack(p.id, i); m.menu.say(R.string.pl_removed) }
-        } }
+        OverBars(m, "upl_row") {
+            MenuSheet(key = "upl_row:$i:" + e.uri, title = e.title, subtitle = e.artist, art = e.art.ifEmpty { null }, rows = buildList {
+                add(MenuEntry(stringResource(R.string.play), BIcon.PLAY_SMALL) { play(i) })
+                if (i > 0) add(MenuEntry(stringResource(R.string.pl_move_up), BIcon.CHEVRON_UP) { pls.moveTrack(p.id, i, i - 1) })
+                if (i < p.tracks.size - 1) add(MenuEntry(stringResource(R.string.pl_move_down), BIcon.CHEVRON) { pls.moveTrack(p.id, i, i + 1) })
+                if (e.albumUri.isNotEmpty()) add(MenuEntry(stringResource(R.string.go_album), BIcon.ALBUM) {
+                    m.open(Route.Detail(if (e.local) BrowseItem(com.oneuibook.siren.next.local.LocalLibrary.TYPE_ALBUM, e.albumUri, e.albumUri, e.album)
+                        else BrowseItem("album", e.albumUri.substringAfterLast(':'), e.albumUri, e.album)))
+                })
+                if (e.artistUri.isNotEmpty()) add(MenuEntry(stringResource(R.string.go_artist), BIcon.ARTIST) {
+                    if (e.local) m.open(Route.Detail(BrowseItem(com.oneuibook.siren.next.local.LocalLibrary.TYPE_ARTIST, e.artistUri, e.artistUri, e.artist)))
+                    else m.open(Route.Artist(BrowseItem("artist", e.artistUri.substringAfterLast(':'), e.artistUri, e.artist)))
+                })
+                add(MenuEntry(stringResource(R.string.pl_remove_track), BIcon.CLOSE) { pls.removeTrack(p.id, i); m.menu.say(R.string.pl_removed) })
+            }) { rowMenu = null }
+        }
     }
     if (editing) OverBars(m, "upl_form:" + p.id) { PlaylistForm(m, p) { editing = false } }
     if (covering) OverBars(m, "upl_cover:" + p.id) {
@@ -328,7 +330,7 @@ private fun SharedRow(it: BrowseItem, badge: Source, liked: Boolean, gone: Boole
             .border(0.75.dp, col.copy(alpha = 0.36f), CircleShape), contentAlignment = Alignment.Center) {
             Icon(when (badge) { Source.LOCAL -> BIcon.NOTE; Source.YTM -> BIcon.PLAY_SMALL; else -> BIcon.SPOTIFY }, col, Modifier.size(15.dp), size = 12.5f)
         }
-        Icon(BIcon.MORE, look.text2, Modifier.size(40.dp).pressable(Press.ICON, onMore), size = 18f)
+        Icon(BIcon.MORE, look.text2, Modifier.size(40.dp).pressable(Press.ICON, onMore, tip = stringResource(R.string.a11y_more)), size = 18f)
     }
 }
 

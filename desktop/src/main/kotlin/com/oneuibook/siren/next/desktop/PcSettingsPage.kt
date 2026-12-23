@@ -143,6 +143,11 @@ private fun Main(app: PcApp) {
         GroupRow(stringResource(R.string.pc_close_to_tray), BIcon.DEVICE) { OneUiSwitch(keep) { keep = it; m.prefs.edit().putBoolean(PcTray.KEEP, it).apply() } }
     }
     Caption(stringResource(R.string.pc_close_to_tray_note))
+    Group(null) {
+        var drags by remember { mutableStateOf(m.prefs.getBoolean(Touch.AS_FINGER, false)) }
+        GroupRow(stringResource(R.string.pc_mouse_finger), BIcon.DEVICE) { OneUiSwitch(drags) { drags = it; m.prefs.edit().putBoolean(Touch.AS_FINGER, it).apply() } }
+    }
+    Caption(stringResource(R.string.pc_mouse_finger_note))
     val update by app.update.step.collectAsState()
     val newer = when (val u = update) { is PcUpdate.Step.Found -> u.release.version; is PcUpdate.Step.Ready -> u.version; else -> null }
     Group(null) { GroupRow(stringResource(R.string.set_about), BIcon.INFO, newer?.let { stringResource(R.string.upd_available, it) } ?: "Siren PC $VERSION", { go("about") }) }

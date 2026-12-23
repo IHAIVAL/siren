@@ -26,6 +26,7 @@ import com.oneuibook.siren.next.browse.Images
 import com.oneuibook.siren.next.browse.ItemMenu
 import com.oneuibook.siren.next.browse.Items
 import com.oneuibook.siren.next.browse.KeptPics
+import com.oneuibook.siren.next.browse.Look
 import com.oneuibook.siren.next.browse.RecapStore
 import com.oneuibook.siren.next.browse.SearchMerge
 import com.oneuibook.siren.next.browse.YtmLibraryPages
@@ -117,6 +118,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import kotlin.concurrent.thread
+import kotlin.math.roundToInt
 
 /**
  * Siren on the PC behind the shared screens: what the phone's SirenApp.onCreate makes, with this PC's own files, players
@@ -130,6 +132,10 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
     val settings = PcSettings(File(dir, "settings"))
     val layout = PcLayout(prefs)
     val trail by lazy { PcTrail(browse) }
+    val desk = PcDesk()
+    val shortcuts by lazy { PcKeys(this) }
+    /** What the window is painted with, for its title bar ([Main]); null: not known yet. */
+    var painted by mutableStateOf<Look?>(null)
     val out = SongOut()
     /** The output picked for the user's own songs ([SongOut.goTo]). */
     var place: String? = settings["output"]?.ifEmpty { null }
@@ -160,6 +166,17 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
     /** How loud the user has it, 0–1: Siren's own sound, not Windows'. */
     var volume = prefs.getFloat("pc_volume", 1f).coerceIn(0f, 1f)
         set(v) { field = v.coerceIn(0f, 1f); loud() }
+
+    /** How loud what plays now is, 0–1: Siren here, or the account's other device; under 0: that one takes no volume. */
+    fun level(): Float = if (store.value.output.remote) connect.remoteVolume.let { if (it < 0) -1f else it / 100f } else volume
+
+    /** Makes it [v] loud. [done]: let go of, and kept. */
+    fun setLevel(v: Float, done: Boolean) {
+        if (store.value.output.remote) { connect.setRemoteVolume((v * 100).roundToInt().coerceIn(0, 100), done); return }
+        volume = v
+        if (done) prefs.edit().putFloat("pc_volume", volume).apply()
+    }
+
     /** The sleep timer's way out, for Spotify's page ([PlayRouter.Host.pageLevel]). */
     private var fade = 1f
     /** From the program's start to the window's first picture, for the report; 0: not there yet. */
@@ -772,6 +789,9 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
     /** How the window takes a finger ([Touch]), for the report. */
     var touch = "not asked"
 
+    /** What Windows said to the colours of the window's title bar, and to F11, for the report. */
+    var frame = "not dressed"
+
     /** For the user to send when something is wrong: no song, folder, account or token. */
     fun report(): String = listOf(
         "Siren PC $VERSION", Pc.system(), "core " + try { coreVersion() } catch (e: Throwable) { "$e" },
@@ -784,7 +804,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
         *ytmSession.report().toTypedArray(), "youtube search: " + Ytm.catalog.lastSearch,
         "files: " + Pc.files() + missing.takeIf { it.isNotEmpty() }?.let { ", missing ${it.size}: " + it.take(5).joinToString() }.orEmpty(),
         "place: ${if (notPlaced != null) "fell back (${lostThere ?: "the new one did not open"}), " else ""}${if (home.installed) "installed" else if (home.here == null) "none" else "unpacked"}, there ${home.version()}, update ${update.step.value}",
-        "label: ${label ?: "not tried"}", "touch: $touch", "media keys: ${keys.said}", "taskbar: ${tray.said}",
+        "label: ${label ?: "not tried"}", "touch: $touch, title bar: $frame", "media keys: ${keys.said}", "taskbar: ${tray.said}",
         "errors: " + spotify.errors.takeLast(8).joinToString(" | ").ifEmpty { "none" },
     ).joinToString("\n")
 

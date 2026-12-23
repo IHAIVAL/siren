@@ -48,9 +48,11 @@ import com.oneuibook.siren.next.browse.Art
 import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.BrowseItem
 import com.oneuibook.siren.next.browse.BrowseModel
+import com.oneuibook.siren.next.browse.DeskBar
 import com.oneuibook.siren.next.browse.Icon
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.LocalPages
+import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.browse.NameRow
 import com.oneuibook.siren.next.browse.NavTabs
 import com.oneuibook.siren.next.browse.PlaylistForm
@@ -109,8 +111,8 @@ internal fun LibraryColumn(app: PcApp, layout: PcLayout, width: Float, now: () -
                 }
             }
             if (open) Row(Modifier.padding(start = 10.dp, end = 6.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (k in kinds) Box(Modifier.height(44.dp).pressable(Press.ICON, { picked = k }), contentAlignment = Alignment.Center) {
-                    BasicText(stringResource(NavTabs.label(k, m.mode)), Modifier.background(if (k == kind) look.accent else chosen(false), CircleShape).lit(CircleShape).padding(horizontal = 12.dp, vertical = 8.dp),
+                for (k in kinds) Box(Modifier.height(44.dp).pressable(Press.ICON, { picked = k }, mark = Mark.BUTTON), contentAlignment = Alignment.Center) {
+                    BasicText(stringResource(NavTabs.label(k, m.mode)), Modifier.background(if (k == kind) look.accent else chosen(false), CircleShape).padding(horizontal = 12.dp, vertical = 8.dp),
                         style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = if (k == kind) Color.White else look.text), maxLines = 1)
                 }
             }
@@ -203,7 +205,10 @@ private fun YtmRows(app: PcApp, kind: String, open: Boolean, state: LazyListStat
 }
 
 @Composable
-private fun Rows(state: LazyListState, content: LazyListScope.() -> Unit) = LazyColumn(Modifier.fillMaxSize(), state, content = content)
+private fun Rows(state: LazyListState, content: LazyListScope.() -> Unit) = Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
+    LazyColumn(Modifier.fillMaxSize(), state, content = content)
+    DeskBar(state, Modifier.fillMaxHeight().padding(bottom = 12.dp))
+}
 
 private fun LazyListScope.items(m: BrowseModel, l: List<BrowseItem>, kind: String, open: Boolean) = itemsIndexed(l, key = { i, it -> "$i:${it.uri}" }) { _, it ->
     ItemRow(it, kind, open) { m.openItem(it, null) }
@@ -230,7 +235,7 @@ private fun Again(retry: () -> Unit) =
 @Composable
 private fun LibraryRow(name: String, sub: String, open: Boolean, onClick: () -> Unit, marks: List<Source> = emptyList(), cover: @Composable () -> Unit) {
     val look = LocalLook.current
-    Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp).pressable(Press.ROW, onClick, name).lit(RoundedCornerShape(16.dp)).padding(horizontal = if (open) 8.dp else 0.dp), verticalAlignment = Alignment.CenterVertically,
+    Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp).pressable(Press.ROW, onClick, name).padding(horizontal = if (open) 8.dp else 0.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (open) Arrangement.Start else Arrangement.Center) {
         cover()
         if (open) Column(Modifier.padding(start = 10.dp).weight(1f)) {

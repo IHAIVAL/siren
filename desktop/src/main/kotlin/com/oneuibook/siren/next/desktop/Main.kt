@@ -1,7 +1,6 @@
 package com.oneuibook.siren.next.desktop
 
 import android.widget.Toast
-import androidx.activity.compose.BackStack
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -12,12 +11,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isAltPressed
-import androidx.compose.ui.input.key.isCtrlPressed
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.type
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
@@ -26,6 +21,8 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.desktop.ffi.dressTitleBar
+import com.oneuibook.siren.next.desktop.ffi.fillScreen
 import com.oneuibook.siren.next.desktop.ffi.nameProcess
 import com.oneuibook.siren.next.settings.PcSettings
 import com.oneuibook.siren.next.ui.PlayerMotion
@@ -35,6 +32,7 @@ import kotlinx.coroutines.withContext
 import java.awt.Dimension
 import java.awt.EventQueue
 import java.awt.GraphicsEnvironment
+import java.awt.Rectangle
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 import java.io.File
@@ -83,15 +81,25 @@ private fun siren(args: Array<String>) {
     val full = if (app.settings["window_full"] == "true") WindowPlacement.Maximized else WindowPlacement.Floating
     app.start()
     application {
-        val state = rememberWindowState(full, position = WindowPosition(Alignment.Center), size = size)
+        val was = remember { PcWindowPlace.again(app.settings.int("window_x"), app.settings.int("window_y"), size.width.value.toInt(), PcWindowPlace.screens()) }
+        val state = rememberWindowState(full, position = was?.let { WindowPosition(it.x.dp, it.y.dp) } ?: WindowPosition(Alignment.Center), size = size)
         // (false: it is in the tray, and plays on)
         var shown by remember { mutableStateOf(true) }
         var calls by remember { mutableIntStateOf(0) }
+        // (over the whole screen, F11: nothing of that is kept, but how the window was before)
+        var covers by remember { mutableStateOf(false) }
         fun remembered() {
+            if (covers) return
             app.settings["window_full"] = "${state.placement == WindowPlacement.Maximized}"
+            val at = state.position.takeIf { it.isSpecified }?.let { Rectangle(it.x.value.toInt(), it.y.value.toInt(), state.size.width.value.toInt(), state.size.height.value.toInt()) }
             if (state.placement == WindowPlacement.Floating) {
                 app.settings["window_w"] = "${state.size.width.value.toInt()}"
                 app.settings["window_h"] = "${state.size.height.value.toInt()}"
+                if (at != null) { app.settings["window_x"] = "${at.x}"; app.settings["window_y"] = "${at.y}" }
+            } else if (at != null) PcWindowPlace.screenOf(at, PcWindowPlace.screens())?.let { s ->
+                // (it fills the same screen again)
+                val p = PcWindowPlace.onScreen(app.settings.int("window_x"), app.settings.int("window_y"), app.settings.int("window_w") ?: size.width.value.toInt(), s)
+                app.settings["window_x"] = "${p.x}"; app.settings["window_y"] = "${p.y}"
             }
         }
         fun quit() { remembered(); app.close(); exitApplication() }
@@ -110,21 +118,9 @@ private fun siren(args: Array<String>) {
             visible = shown,
             title = "Siren",
             state = state,
-            onKeyEvent = { e ->
-                // (what a text field did not take)
-                val f = when {
-                    e.type != KeyEventType.KeyDown -> null
-                    e.key == Key.Escape || e.key == Key.DirectionLeft && e.isAltPressed -> ({ BackStack.back(); Unit })
-                    e.key == Key.DirectionRight && e.isAltPressed -> ({ app.trail.forward(); Unit })
-                    e.key == Key.K && e.isCtrlPressed -> ({ app.layout.search(app.browse) })
-                    e.key == Key.Spacebar -> app.play::toggle
-                    e.key == Key.DirectionRight && e.isCtrlPressed -> app.play::next
-                    e.key == Key.DirectionLeft && e.isCtrlPressed -> app.play::previous
-                    else -> null
-                }
-                f?.invoke()
-                f != null
-            },
+            onPreviewKeyEvent = app.shortcuts::first,
+            // (what a text field did not take)
+            onKeyEvent = app.shortcuts::rest,
         ) {
             remember {
                 window.minimumSize = Dimension(MIN_W, MIN_H)
@@ -149,13 +145,26 @@ private fun siren(args: Array<String>) {
             // (after its first frame: before that a window that was hidden cannot be brought to the front)
             LaunchedEffect(calls) { if (calls > 0) { window.toFront(); window.requestFocus() } }
             DisposableEffect(Unit) {
-                val seen = object : WindowAdapter() { override fun windowGainedFocus(e: WindowEvent) = app.inFront() }
+                val seen = object : WindowAdapter() {
+                    override fun windowGainedFocus(e: WindowEvent) = app.inFront()
+                    override fun windowLostFocus(e: WindowEvent) = app.shortcuts.left()
+                }
                 window.addWindowFocusListener(seen)
                 onDispose { window.removeWindowFocusListener(seen) }
             }
             LaunchedEffect(Unit) { app.keys.start(window.windowHandle) }
             LaunchedEffect(Unit) { app.tray.start(window.windowHandle, window.graphicsConfiguration.defaultTransform.scaleX) }
-            LaunchedEffect(Unit) { app.touch = Touch.on(window) { app.trail.forward() } }
+            LaunchedEffect(Unit) { app.touch = Touch.on(window, app.desk, { app.prefs.getBoolean(Touch.AS_FINGER, false) }) { app.trail.forward() } }
+            app.painted?.let { look ->
+                LaunchedEffect(look.dark) { app.frame = runCatching { dressTitleBar(window.windowHandle, look.dark, look.bg.rgb(), look.text.rgb()) }.fold({ "dressed" }, { it.message ?: "$it" }) }
+            }
+            remember {
+                app.shortcuts.full = { covers }
+                app.shortcuts.fill = {
+                    if (!covers) remembered()
+                    runCatching { fillScreen(window.windowHandle, !covers) }.onSuccess { covers = !covers }.onFailure { app.frame += ", F11: ${it.message}" }
+                }
+            }
             val scope = rememberCoroutineScope()
             val motion = remember { PlayerMotion(scope) }
             if (tour != null) LaunchedEffect(Unit) { Tour(app, motion, tour).run(window) }
@@ -163,6 +172,9 @@ private fun siren(args: Array<String>) {
         }
     }
 }
+
+/** 0xRRGGBB. */
+private fun Color.rgb(): UInt = (toArgb() and 0xFFFFFF).toUInt()
 
 private const val MIN_W = 420
 private const val MIN_H = 560

@@ -1,0 +1,143 @@
+package com.oneuibook.siren.next.desktop
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.ScrollbarStyle
+import androidx.compose.foundation.VerticalScrollbar
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.rememberScrollbarAdapter
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.v2.ScrollbarAdapter
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.onPointerEvent
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
+import androidx.compose.ui.layout.LayoutModifier
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.InterceptPlatformTextInput
+import androidx.compose.ui.platform.PlatformTextInputInterceptor
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.oneuibook.siren.next.browse.Desk
+import com.oneuibook.siren.next.browse.LocalLook
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+/** The window's mouse and keyboard, for the shared screens. */
+class PcDesk : Desk() {
+    /** How many text fields are being typed into: one, or none. */
+    private var fields = 0
+    val typing: Boolean get() = fields > 0
+
+    /** Around everything with a text field in it: knows when one is typed into. */
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Composable
+    fun Fields(content: @Composable () -> Unit) = InterceptPlatformTextInput(typed, content)
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    private val typed = PlatformTextInputInterceptor { request, next ->
+        fields++
+        try { next.startInputMethod(request) } finally { fields-- }
+    }
+
+    @Composable override fun Bar(list: LazyListState, modifier: Modifier, ink: Color) = Bar(rememberScrollbarAdapter(list), modifier, ink)
+    @Composable override fun Bar(page: ScrollState, modifier: Modifier, ink: Color) = Bar(rememberScrollbarAdapter(page), modifier, ink)
+
+    /** A thin bar, wider while the mouse is at it. (Compose draws none where everything fits.) */
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Composable
+    private fun Bar(of: ScrollbarAdapter, modifier: Modifier, ink: Color) {
+        val at = remember { MutableInteractionSource() }
+        val near by at.collectIsHoveredAsState()
+        val held by at.collectIsDraggedAsState()
+        val wide by animateDpAsState(if (near || held) 8.dp else 4.dp, tween(120), label = "bar")
+        val scope = rememberCoroutineScope()
+        Box(modifier.then(Unasked).width(14.dp).hoverable(at).testTag(TAG_BAR)
+            // (it lies over the list, which does not hear the wheel here)
+            .onPointerEvent(PointerEventType.Scroll) { e ->
+                val by = e.changes.first()
+                if (by.isConsumed || by.scrollDelta.y == 0f) return@onPointerEvent
+                by.consume()
+                scope.launch { of.scrollTo((of.scrollOffset + by.scrollDelta.y * WHEEL.dp.toPx()).coerceIn(0.0, (of.contentSize - of.viewportSize).coerceAtLeast(0.0))) }
+            }, contentAlignment = Alignment.CenterEnd) {
+            VerticalScrollbar(of, Modifier.fillMaxHeight().padding(end = 2.dp, top = 2.dp, bottom = 2.dp),
+                style = ScrollbarStyle(minimalHeight = 36.dp, thickness = wide, shape = RoundedCornerShape(4.dp), hoverDurationMillis = 120,
+                    unhoverColor = ink.copy(alpha = 0.28f), hoverColor = ink.copy(alpha = 0.5f)), interactionSource = at)
+        }
+    }
+
+    /** The words of the button the mouse rests on, under it (over it at the window's foot). */
+    @Composable
+    fun Tips() {
+        val now = tip
+        // (they fade out as they were)
+        var last by remember { mutableStateOf<Tip?>(null) }
+        if (now != null) last = now
+        val seen = remember { Animatable(0f) }
+        LaunchedEffect(now) { seen.animateTo(if (now != null) 1f else 0f, tween(if (now != null) 90 else 70)); if (now == null) last = null }
+        val t = last ?: return
+        val look = LocalLook.current
+        val shape = RoundedCornerShape(9.dp)
+        BasicText(t.text, Modifier.layout { m, c ->
+            val p = m.measure(c.copy(minWidth = 0, minHeight = 0))
+            val edge = 8.dp.roundToPx()
+            layout(c.maxWidth, c.maxHeight) {
+                val x = (t.at.center.x - p.width / 2f).roundToInt().coerceIn(edge, maxOf(edge, c.maxWidth - p.width - edge))
+                val under = t.at.bottom.roundToInt() + 6.dp.roundToPx()
+                p.place(x, if (under + p.height + edge <= c.maxHeight) under else t.at.top.roundToInt() - 6.dp.roundToPx() - p.height)
+            }
+        }.graphicsLayer { alpha = seen.value }.testTag(TAG_TIP).shadow(6.dp, shape).background(if (look.dark) Color(0xFF2C2C2E) else Color.White, shape)
+            .border(0.8.dp, look.cardRim, shape).padding(horizontal = 10.dp, vertical = 6.dp), style = TextStyle(fontSize = 12.sp, color = look.text), maxLines = 1)
+    }
+
+    /** A bar asks for no height of its own: what stands beside it (a menu) is asked how high it would be, and Compose's bar has no answer. */
+    private object Unasked : LayoutModifier {
+        override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
+            val p = measurable.measure(constraints)
+            return layout(p.width, p.height) { p.place(0, 0) }
+        }
+        override fun IntrinsicMeasureScope.minIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int) = 0
+        override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int) = 0
+        override fun IntrinsicMeasureScope.minIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int) = 0
+        override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int) = 0
+    }
+
+    companion object {
+        const val TAG_BAR = "desk_bar"
+        const val TAG_TIP = "desk_tip"
+        /** dp a notch of the wheel moves a list by its bar, about what it does over the list. */
+        private const val WHEEL = 60f
+    }
+}
