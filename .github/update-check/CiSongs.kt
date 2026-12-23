@@ -1,0 +1,114 @@
+package com.oneuibook.siren.next.ci
+
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
+import com.oneuibook.siren.next.SirenApp
+import com.oneuibook.siren.next.local.LocalLibrary
+import com.oneuibook.siren.next.local.LocalSong
+import com.oneuibook.siren.next.local.ofYtm
+import com.oneuibook.siren.next.playlist.UnifiedPlaylists
+import com.oneuibook.siren.next.state.Track
+import com.oneuibook.siren.next.state.TrackId
+import com.oneuibook.siren.next.ytm.Ytm
+import com.oneuibook.siren.next.ytm.YtmStream
+import com.oneuibook.siren.next.ytm.codec
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
+
+/**
+ * One song of each source in the shrunk APK on an emulator (.github/update-check): a file of this phone, a YouTube Music song
+ * past its first minute (signed out, from YouTube itself), the made-up Spotify of [CiSpotify], a shared playlist of all
+ * three, and the lyrics' and YouTube Music's searches over the core's own network. Lines: `songs PASS|FAIL|INFO …`.
+ * NET: what needs an outside service, which may turn a data centre away; said, never counted as the app's fault.
+ */
+object CiSongs {
+    private const val TAG = "SirenCI"
+    private var failed = 0
+    private fun say(s: String) = Log.i(TAG, "songs $s")
+    private fun check(ok: Boolean, what: String) { if (!ok) failed++; say((if (ok) "PASS " else "FAIL ") + what) }
+    private fun net(ok: Boolean, what: String) = say((if (ok) "PASS " else "NET ") + what)
+    private fun waitFor(ms: Long, f: () -> Boolean): Long {
+        val t = SystemClock.elapsedRealtime()
+        while (SystemClock.elapsedRealtime() - t < ms) { if (f()) return SystemClock.elapsedRealtime() - t; Thread.sleep(50) }
+        return -1
+    }
+    private fun ui(f: () -> Unit) {
+        val c = CountDownLatch(1); Handler(Looper.getMainLooper()).post { runCatching(f).onFailure { check(false, "threw " + Log.getStackTraceString(it).replace('\n', '|')) }; c.countDown() }
+        c.await(20, TimeUnit.SECONDS)
+    }
+
+    fun start(app: SirenApp) {
+        if (!Ci.on) return
+        thread(name = "songs") {
+            runCatching { run(app) }.onFailure { check(false, "stopped " + Log.getStackTraceString(it).replace('\n', '|')) }
+            say("done failed=$failed")
+        }
+    }
+
+    private fun run(app: SirenApp) {
+        fun title() = app.store.value.track?.title
+        fun on() = app.store.value.playback.playing
+        fun pos() = app.store.value.playback.positionAt(SystemClock.elapsedRealtime())
+        fun now() = "${title()} at ${pos()} ms, playing ${on()}"
+
+        app.library.load {}
+        check(waitFor(60_000) { app.library.songs.count { it.title.startsWith("Lab ") } >= 3 } >= 0, "phone library: ${app.library.songs.map { it.title }}")
+        val files = app.library.songs.filter { it.title.startsWith("Lab ") }.sortedBy { it.title }
+        // each file format, then the screen off while one plays on
+        for (f in files) {
+            ui { app.play.playLocal(listOf(f), 0, null, "lab") }
+            check(waitFor(20_000) { title() == f.title && on() && pos() > 3_000 } >= 0, "phone song ${f.title}: ${now()}")
+        }
+        ui { app.play.playLocal(files, 0, null, "lab") }
+        waitFor(20_000) { title() == files[0].title && on() && pos() > 1_000 }
+        ui { app.play.seek(files[0].durationMs - 8_000) }
+        check(waitFor(30_000) { title() == files[1].title && on() && pos() > 2_000 } >= 0, "goes on to the next song by itself: ${now()}")
+        say("SCREEN off")
+        Thread.sleep(75_000)
+        check(on() && pos() > 60_000 || title() != files[1].title && on(), "after 75 s with the screen off: ${now()}")
+        say("SCREEN on")
+        Thread.sleep(4_000)
+
+        // YouTube Music, signed out
+        val found = runCatching { Ytm.catalog.search("ヨルシカ だから僕は音楽を辞めた") }
+        net(found.getOrNull()?.songs?.isNotEmpty() == true, "YouTube Music search: ${found.getOrNull()?.songs?.size} songs, ${found.exceptionOrNull()}")
+        val y = found.getOrNull()?.songs?.firstOrNull()?.let { LocalSong.ofYtm(it) }
+            ?: LocalSong.ofYtm("dQw4w9WgXcQ", "Never Gonna Give You Up", "Rick Astley", "", 213_000, "", "", "")
+        val at = runCatching { YtmStream.resolve(y.ytm!!) }
+        net(at.getOrNull() != null, "YouTube Music audio of ${y.title}: ${at.getOrNull()?.codec}, ${at.exceptionOrNull()}")
+        if (at.getOrNull() != null) {
+            ui { app.play.playLocal(listOf(y), 0, null, "lab") }
+            net(waitFor(30_000) { title() == y.title && on() && pos() > 2_000 } >= 0, "YouTube Music song starts: ${now()}")
+            net(waitFor(100_000) { title() == y.title && pos() > 75_000 } >= 0 && on(), "YouTube Music song past a minute: ${now()}")
+        }
+
+        // Spotify: the made-up one (no account here)
+        ui { app.spotify.playContext(CiSpotify.ALBUM_URI, CiSpotify.trackUri(0), CiSpotify.uris(), 0) }
+        check(waitFor(40_000) { app.store.value.track?.id == TrackId("spotify:t1") && on() && pos() > 3_000 } >= 0, "made-up Spotify song: ${now()}")
+
+        // a shared playlist of the sources: the next song of another source by itself
+        val pl = app.playlists.create("섞인 목록", "")!!
+        val sp = app.store.value.track?.let { UnifiedPlaylists.Entry.fromTrack(it, CiSpotify.trackUri(0)) }
+        val rows = listOfNotNull(UnifiedPlaylists.Entry.fromItem(LocalLibrary.item(files[0])), sp, UnifiedPlaylists.Entry.fromItem(LocalLibrary.item(files[2])))
+        app.playlists.addEntries(pl.id, rows)
+        ui { app.play.toggle() }
+        ui { app.mixed.play(app.playlists.get(pl.id)!!, 0, false) }
+        check(waitFor(30_000) { title() == files[0].title && on() && pos() > 2_000 } >= 0, "mixed list, a phone song first: ${now()}")
+        ui { app.play.next() }
+        check(waitFor(30_000) { title() == sp?.title && on() && pos() > 2_000 } >= 0, "mixed list, then the Spotify one: ${now()}")
+        ui { app.play.next() }
+        check(waitFor(30_000) { title() == files[2].title && on() && pos() > 2_000 } >= 0, "mixed list, then the phone again: ${now()}")
+        ui { if (on()) app.play.toggle() }
+        app.playlists.delete(pl.id)
+
+        // lyrics, over the core's network and the phone's own certificate check
+        for ((artist, name, ms) in listOf(Triple("ヨルシカ", "だから僕は音楽を辞めた", 243_000L), Triple("Rick Astley", "Never Gonna Give You Up", 213_000L), Triple("아이유", "밤편지", 253_000L))) {
+            val t = Track(TrackId("spotify:ciSongsLyrics000000001"), name, artist, "", ms)
+            val l = runCatching { app.lyricsLink.search(t, "$artist $name") }
+            net(l.getOrNull()?.isNotEmpty() == true, "lyrics search $name: ${l.getOrNull()?.groupingBy { it.provider }?.eachCount()} ${l.exceptionOrNull()}")
+        }
+    }
+}
