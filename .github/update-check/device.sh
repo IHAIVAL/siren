@@ -42,7 +42,7 @@ race() { # <times>
     if adb logcat -d -s SirenCI | grep -q "race done"; then n=$((n + 1)); [ "$i" -le 3 ] && note "INFO $(adb logcat -d -s SirenCI | grep -o 'race done.*' | tr -d '\r')"; continue; fi
     fail "race $i of $1: no answer; process $pid, now $(adb shell pidof $PKG | tr -d '\r')"
     adb logcat -d -v time > "$to"
-    grep -E "( F/|DEBUG|RustPanic|Fatal signal|ANR in|has died|JNA|SirenCI)" "$to" | tail -70 | cut -c1-240 > "$OUT/race.why"
+    grep -E "( F/|DEBUG|RustPanic|Fatal signal|ANR in|has died|JNA|SirenCI)" "$to" | grep -A45 -m1 -E "Fatal signal|Abort message" | cut -c1-240 > "$OUT/race.why"
     adb root > /dev/null; sleep 3; adb wait-for-device
     adb shell "rm -f /data/anr/*; kill -3 $pid; sleep 4; cat /data/anr/* " | tr -d '\r' > "$OUT/race.java"
     awk -v RS= '/PhoneTrust|CoreNet|race|core\.ffi|waiting to lock|siren/' ORS='\n\n' "$OUT/race.java" | grep -vE '^  \| (group|sysTid|state|stack)' | cut -c1-170 | head -230 >> "$OUT/race.why"
