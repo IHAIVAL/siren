@@ -46,6 +46,9 @@ class SpotifyBrowse(private val api: SpotifyApi, dir: File, private val now: () 
         fun canonical(p: String): String = spotifyCanonical(p.wire())
 
         fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
+
+        /** The first page of [search]. */
+        fun searchPath(type: String, q: String): String = "/search?type=$type&limit=10&q=${enc(q)}"
     }
 
     /** How long Spotify still asks browsing to wait (ms). */
@@ -186,7 +189,7 @@ class SpotifyBrowse(private val api: SpotifyApi, dir: File, private val now: () 
 
     /** One search page (10, the most Spotify allows a development app since 2026); refresh [salt] walks the offsets. */
     fun search(type: String, q: String, salt: Int = 0): JSONArray {
-        val base = "/search?type=$type&limit=10&q=${enc(q)}"
+        val base = searchPath(type, q)
         val off = (salt % 3) * 10
         val a = runCatching { page(if (off == 0) base else "$base&offset=$off", type + "s") }.getOrDefault(JSONArray())
         return if (a.length() > 0 || off == 0) a else page(base, type + "s")

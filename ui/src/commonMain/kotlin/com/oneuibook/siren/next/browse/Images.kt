@@ -117,13 +117,9 @@ object Images {
     }
 }
 
-/**
- * A cover or photo filling [modifier]'s box, clipped to [shape]; until it comes (or without one) the placeholder tint
- * with the icon [glyph] in the middle (old Img.ArtView).
- */
+/** The picture at [url], null until it is there; asked for as long as it is composed. */
 @Composable
-fun Art(url: String?, modifier: Modifier, shape: Shape, px: Int = 320, glyph: BIcon? = BIcon.NOTE, rim: Boolean = false) {
-    val look = LocalLook.current
+internal fun rememberPicture(url: String?, px: Int): ImageBitmap? {
     val v = Images.version
     var img by remember(url, px, v) { mutableStateOf(url?.let { Images.cached(it, px) }) }
     if (url != null && img == null) DisposableEffect(url, px, v) {
@@ -131,11 +127,21 @@ fun Art(url: String?, modifier: Modifier, shape: Shape, px: Int = 320, glyph: BI
         val t = Images.load(url, px) { if (live) img = it }
         onDispose { live = false; if (t != null) Images.cancel(t) }
     }
+    return img
+}
+
+/**
+ * A cover or photo filling [modifier]'s box, clipped to [shape]; until it comes (or without one) the placeholder tint
+ * with the icon [glyph] in the middle (old Img.ArtView).
+ */
+@Composable
+fun Art(url: String?, modifier: Modifier, shape: Shape, px: Int = 320, glyph: BIcon? = BIcon.NOTE, rim: Boolean = false) {
+    val look = LocalLook.current
+    val img = rememberPicture(url, px)
     var m = modifier.clip(shape).background(look.placeholder)
     if (rim) m = m.border(0.7.dp, look.coverRim, shape)
     Box(m, contentAlignment = Alignment.Center) {
-        val i = img
-        if (i != null) Image(i, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+        if (img != null) Image(img, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
         else if (glyph != null) Icon(glyph, look.text3, Modifier.fillMaxSize(0.4f))
     }
 }

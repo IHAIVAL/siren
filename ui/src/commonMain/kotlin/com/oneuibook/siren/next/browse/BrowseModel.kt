@@ -125,6 +125,7 @@ class BrowseModel(
         io.execute { spotify.erase("/") }
         _profile.value = null
         liked.forget()
+        genreCovers.forget()
         likesIn?.let { io.execute { it.spotifyOut() } }
         a.loggedOut()
         refresh++
@@ -150,9 +151,19 @@ class BrowseModel(
     /** The unified home's rows (Settings > 홈·탐색 화면 while [unified]) and what it read last. */
     val unifiedHome by lazy { UnifiedHome(this) }
     val search = SearchState(prefs)
+    /** The covers of the search page's genre tiles. */
+    val genreCovers by lazy { GenreCovers(spotify, prefs) }
 
     /** Work a page starts that goes on when the page is left; on the main thread. */
     internal val ui = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main.immediate)
+
+    private var covers: kotlinx.coroutines.Job? = null
+
+    /** The app came on the screen or left it: the genre tiles' covers are seen to while it is there, not beside a search. */
+    fun onScreen(on: Boolean) {
+        covers?.cancel()
+        covers = if (on && loggedIn()) ui.launch(Dispatchers.IO) { genreCovers.fill { tab != Tab.SEARCH && loggedIn() } } else null
+    }
 
     /**
      * A tapped YouTube Music song whose address is being asked for ([YtmTaps]): the rows' playing mark and the music bar
