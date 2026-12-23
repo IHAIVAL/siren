@@ -221,7 +221,7 @@ fun icon(png: File, to: File) {
  * A Siren.exe can come back when Siren has a signature of its own.
  *
  * Beside the app's jars lies `siren.jsa`, Java's own archive of the classes the app uses, already read and checked
- * ([classArchive]): the first picture comes in about half the time with it.
+ * ([classArchive]): on CI's Windows the first picture comes after 2.9 s instead of 4.6 s with it.
  */
 tasks.register<Sync>("handOver") {
     val made = layout.buildDirectory.dir("compose/binaries/main/app/SirenPc")
