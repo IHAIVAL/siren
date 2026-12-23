@@ -16,13 +16,25 @@ import com.oneuibook.siren.next.lyrics.LyricsTimeline.Shown
  * Sing turned on or off), another window or letter size, or the system wanting memory. Hidden it is not placed (no
  * drawing, no touch, nothing read out), it is as it was when last shown whatever the player does meanwhile, and its
  * clock wakes only for the next line, so the lines round the sung one are ready when it is asked for.
+ *
+ * The first opening of a song finds one too (user 12-23, recording "가사 복귀 야니메이션 어색": the page came in empty for
+ * 0.15 s): the screen asks for it [ahead] once the player stands open and at rest with the song's lyrics, once for each
+ * [For]; what the system took back is not made again before it is opened.
  */
 internal class LyricsKeep {
     /** What the page is made with. */
     class Page(val lines: List<Shown>, val view: LBox, val anchor: Float, val style: LyricsStyle, val foot: Boolean,
                val header: (@Composable () -> Unit)?, val footer: (@Composable () -> Unit)?)
 
+    /** What a page made ahead is for: these lines at this size, this song, this window. */
+    data class For(val lines: List<Shown>, val style: LyricsStyle, val song: Any?, val window: Any?) {
+        // (the lines are the ones the page is made with, not some like them)
+        override fun equals(other: Any?) = other is For && other.lines === lines && other.style == style && other.song == song && other.window == window
+        override fun hashCode() = System.identityHashCode(lines) * 31 + (song?.hashCode() ?: 0)
+    }
+
     private var kept: Page? = null
+    private var madeAhead: For? = null
     private var song: Any? = null
     private var window: Any? = null
     private var asked = 0
@@ -34,22 +46,37 @@ internal class LyricsKeep {
 
     /**
      * The page to have now, [now] or the one kept, null for none. [wanted]: it is shown or on its way in, else hidden.
-     * [song] and [window] are compared only.
+     * [song] and [window] are compared only. [ahead]: none is kept and it may be made now, hidden.
      */
-    fun page(now: Page, wanted: Boolean, song: Any?, window: Any?): Page? {
+    fun page(now: Page, wanted: Boolean, song: Any?, window: Any?, ahead: Boolean = false): Page? {
         val k = kept
         if (k != null && hidden && (k.lines !== now.lines || k.style != now.style || this.window != window || asked != LyricsMemory.asked)) kept = null
         // (opening at another width: the lines are laid out anew anyway, so not from the old ones)
         if (k != null && hidden && wanted && kotlin.math.abs(k.view.w - now.view.w) > 0.5f) kept = null
         if (this.song != song) { kept = null; this.song = song }
         // (lyrics without times are a plain list: nothing to keep)
-        if (!wanted) { hidden = true; if (now.lines.none { !it.credit && it.startMs >= 0 }) kept = null; return kept }
-        if (kept == null) made++
+        val timed = now.lines.any { !it.credit && it.startMs >= 0 }
+        if (!wanted) {
+            hidden = true
+            if (!timed) kept = null
+            else if (kept == null && ahead) {
+                val f = For(now.lines, now.style, song, window)
+                if (madeAhead != f) { madeAhead = f; take(now, window) }
+            }
+            return kept
+        }
         hidden = false
+        // (opened itself, it is not made ahead after that either: the system took it back)
+        madeAhead = For(now.lines, now.style, song, window)
+        take(now, window)
+        return now
+    }
+
+    private fun take(now: Page, window: Any?) {
+        if (kept == null) made++
         this.window = window
         asked = LyricsMemory.asked
         kept = now
-        return now
     }
 
     /** No lyrics to show. */

@@ -1306,7 +1306,16 @@ fun PlayerScreen(
                 val away = motion.progress.open <= 0f
                 // (feedback 2: laid out in the steady view, the part shown clipped out of it)
                 val view = lay.lyricsView ?: lay.lyrics
-                lyricsKeep.page(LyricsKeep.Page(page, view, lay.lyricsAnchor, style, lay.lyricsFoot != null, header, footer), coming, s.track?.id, win)?.let { p ->
+                // (and before the first opening of a song: its page is made at a rest while the player stands open, or it came in
+                // empty, its lines one by one once they were laid out)
+                val readyFor = LyricsKeep.For(page, style, s.track?.id, win)
+                var ahead by remember { mutableStateOf<LyricsKeep.For?>(null) }
+                val standing = !shut && motion.open.targetValue > 0.5f
+                androidx.compose.runtime.LaunchedEffect(readyFor, standing) {
+                    if (standing) { com.oneuibook.siren.next.look.Moving.rest(); ahead = readyFor }
+                }
+                lyricsKeep.page(LyricsKeep.Page(page, view, lay.lyricsAnchor, style, lay.lyricsFoot != null, header, footer), coming, s.track?.id, win,
+                    ahead = room && standing && ahead == readyFor)?.let { p ->
                     val clip = lay.lyrics
                     val m = if (!seen) Modifier.requiredSize(p.view.w.dp, p.view.h.dp).placedWhen(false)
                         else Modifier.at(view).ciMark("lyrics").testTag(TAG_PAGE).placedWhen(true).graphicsLayer {

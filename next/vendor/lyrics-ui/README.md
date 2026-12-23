@@ -35,6 +35,8 @@ Changes made here (Siren, 12-06):
     once, no scroll, no springs, no follow (`LyricsLazyListState.standing`, `standAt`, `LyricsAutoScroll.kt`), and is
     measured by hand as the line changes, Compose not measuring what is not placed. A new list takes its first place the
     same way: as published it started at the first line and scrolled down to the sung one, making every line on the way.
+    3.15.1 (the page is made hidden, before its first opening): the first measuring by hand waits a frame, so that it does
+    not run while the composition the page comes with is still being put in place.
   - `LyricsLazyColumn.kt`, `LyricsScrollChainState.reach()`: while the springs move, as much is laid out beyond the view
     as they reach, where it was a whole view on either side: each line the song went on by had 17 more lines made.
   - `LyricsRenderResources.kt`: the picture cache has a limit in bytes (`RasterCachePolicy.MAX_BYTES`, 24 MB), none in
