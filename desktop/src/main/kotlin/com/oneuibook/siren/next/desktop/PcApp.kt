@@ -642,6 +642,8 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
         local.saveState(true)
         voices.close()
         spotify.close()
+        // (what was set last is on disk before this returns)
+        prefs.edit().commit()
     }
 
     companion object {
