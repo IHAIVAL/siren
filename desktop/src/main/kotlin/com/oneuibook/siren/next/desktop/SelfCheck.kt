@@ -117,15 +117,16 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         val before = seen("songs") ?: return
         if (!app.touch.startsWith("ok, ") || "every" in app.touch) wrong += "touch: ${app.touch}"
         pull()
-        if (alike(before, seen("songs_mouse") ?: return) < 0.9) wrong += "the mouse dragged the list"
+        // (nothing on the page moves by itself. A list turned by whole rows differs only in the songs' numbers)
+        if (alike(before, seen("songs_mouse") ?: return) < STILL) wrong += "the mouse dragged the list"
         robot.mouseMove(at.x + w / 4, at.y + h / 2)
         robot.mouseWheel(5)
         val turned = seen("songs_wheel") ?: return
-        if (alike(before, turned) > 0.9) wrong += "the wheel did not move the list"
+        if (alike(before, turned) > STILL) wrong += "the wheel did not move the list"
         app.prefs.edit().putBoolean(Touch.AS_FINGER, true).apply()
         pull()
         app.prefs.edit().putBoolean(Touch.AS_FINGER, false).apply()
-        if (alike(turned, seen("songs_pulled") ?: return) > 0.9) wrong += "the list did not follow the finger"
+        if (alike(turned, seen("songs_pulled") ?: return) > STILL) wrong += "the list did not follow the finger"
         val plain = seen("songs_again") ?: return
         robot.mouseMove(at.x + w / 4, at.y + h / 2)
         robot.mousePress(InputEvent.BUTTON3_DOWN_MASK); robot.mouseRelease(InputEvent.BUTTON3_DOWN_MASK)
@@ -286,6 +287,8 @@ class SelfCheck(private val app: PcApp, private val out: File) {
 
     companion object {
         private const val SONGS = 24
+        /** How much of two pictures of the same page is the same at least. */
+        private const val STILL = 0.995
 
         /** Ten seconds of [source] from [at] on through a core of its own that no output listens to: how much came and how loud. */
         fun samples(source: SoundSource, at: Long, seconds: Int = 10): String {
