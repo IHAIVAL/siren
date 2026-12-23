@@ -150,20 +150,29 @@ object CiSongs {
         }
         say("INFO from Spotify to a song of this phone, plays on: " + ways.indices.joinToString { "${ways[it]} ${fine[it]} of ${(0 until 20).count { i -> (if (i % 2 == 0) 0 else 1 + i / 2 % 3) == it }}" })
         app.playlists.delete(three.id)
-        // Spotify's late sound takes the audio focus from the song just started (made here by the page itself): it plays on
+        // A Spotify song asked for, a phone song right after it, and Spotify's sound only then (its page made slow here): it
+        // takes the audio focus, is paused again, and the phone's song plays on. (Without having been asked for, a start on
+        // Spotify is one from another device and takes over: the page's own resume() here does)
         var back = 0
         for (i in 0 until 10) {
+            val wait = 1_500 + i * 600
+            ui { CiSpotify.page("(function(){var f=window.ciWas||window.ciLoad;window.ciWas=f;window.ciLoad=function(o){o.play?setTimeout(function(){f(o)},$wait):f(o)}})()") }
             ui { app.spotify.playContext(CiSpotify.ALBUM_URI, CiSpotify.trackUri(0), CiSpotify.uris(), 0) }
-            waitFor(20_000) { app.store.value.track?.id == TrackId("spotify:t1") && on() && pos() in 1_500..60_000 }
+            Thread.sleep(700)
             ui { app.play.playLocal(listOf(files[0]), 0, null, "lab") }
             waitFor(9_000) { title() == files[0].title && on() && pos() > 300 }
-            Thread.sleep(i * 120L)
-            ui { CiSpotify.page("window.sirenPlayer && window.sirenPlayer.resume()") }
-            val fell = waitFor(3_000) { !on() }
-            if (waitFor(9_000) { title() == files[0].title && on() && pos() > 5_000 } >= 0) back++ else { check(false, "late $i: ${now()}"); trace(i) }
-            say("INFO late $i: silent after $fell ms, then ${now()}")
+            val fell = waitFor(wait + 1_500L) { !on() }
+            if (waitFor(12_000) { title() == files[0].title && on() && pos() > 5_000 } >= 0) back++ else { check(false, "late $i: ${now()}"); trace(i) }
+            say("INFO late $i, $wait ms: silent after $fell ms, then ${now()}")
+            ui { if (on()) app.play.toggle() }
         }
+        ui { CiSpotify.page("window.ciLoad=window.ciWas") }
         say("INFO a phone song that Spotify's late sound silenced plays on: $back of 10")
+        // started on Spotify from elsewhere (the page's own resume()): it takes over from the phone's song
+        ui { app.play.playLocal(listOf(files[0]), 0, null, "lab") }
+        waitFor(9_000) { title() == files[0].title && on() && pos() > 6_000 }
+        ui { CiSpotify.page("window.sirenPlayer && window.sirenPlayer.resume()") }
+        check(waitFor(20_000) { app.store.value.track?.id?.value?.startsWith("spotify:") == true && on() } >= 0, "Spotify started from elsewhere takes over: ${now()}")
         ui { app.spotify.playContext(CiSpotify.ALBUM_URI, CiSpotify.trackUri(0), CiSpotify.uris(), 0) }
         waitFor(20_000) { app.store.value.track?.id == TrackId("spotify:t1") && on() && pos() in 1_500..60_000 }
 
