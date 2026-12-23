@@ -87,6 +87,8 @@ data class PlayerLayout(
     val more: Box = Box(0f, 0f, 0f, 0f),
     val moreAlpha: Float = 0f,
     val preview: Box,
+    /** The room for the preview's line over its foot once it stands on the raised block, up to just under the status bar (dp). */
+    val previewRoom: Float = 0f,
     /** Where the lyrics' lines run (their text edges). */
     val lyrics: Box,
     val lyricsAlpha: Float,
@@ -261,6 +263,8 @@ object Layout {
     const val PREVIEW_MIN = 72f
     /** A phone on its side's lyric pill is left out in less room than this (old phoneSide's preview kept 24dp). */
     const val PILL_MIN = 24f
+    /** The preview's line on the raised block keeps this far under the status bar. */
+    const val LYRIC_TOP = 4f
     /** The right column's plateau and preview keep this from the column's edges (old LAND_COL_MARGIN_DP). */
     const val COL_MARGIN = 32f
     /** Side panels' and the split's right pane's inner margins (small, user 12-03). */
@@ -405,7 +409,7 @@ object Layout {
                 stripWide = lerp(a.stripWide, b.stripWide, e),
                 more = lerp(a.more, b.more, e),
                 moreAlpha = lerp(a.moreAlpha, b.moreAlpha, e),
-                preview = lerp(a.preview, b.preview, e), previewPill = if (e >= 0.5f) b.previewPill else a.previewPill,
+                preview = lerp(a.preview, b.preview, e), previewRoom = lerp(a.previewRoom, b.previewRoom, e), previewPill = if (e >= 0.5f) b.previewPill else a.previewPill,
                 lyrics = lerp(a.lyrics, b.lyrics, e),
                 lyricsAlpha = lerp(a.lyricsAlpha, b.lyricsAlpha, e),
                 lyricsFoot = if (a.lyricsFoot == null && b.lyricsFoot == null) null
@@ -652,12 +656,14 @@ object Layout {
         // unfolded screen 30 % of the window under the status bar)
         val anchorY = if (likeFull) win.insets.top + LyricsLook.BIG_ANCHOR * (win.h - win.insets.top - win.insets.bottom)
             else lyricsBox.t + (plateauLy.t - 8f - lyricsBox.t) * LyricsLook.ANCHOR
-        val preview = r.preview
         // the queue / info sheet over the lower two thirds, the strip at its head, the list under that; the player's block
         // stands right over the head, the cover or the clip above it (docs/CIDER_MOTION_PLAN.md 4; was: the block at the top)
         val s = p.sheet
         val head = maxOf(top + PlateauRows.SHEET_TOP, pane.t + PlateauRows.SHEET_SHARE * pane.h)
         val mini = Box(pane.l + FLOAT, head - FLOAT - m.mini, pane.r - FLOAT, head - FLOAT)
+        // (user 12-23 on the picture of the sheet, "이라믄 가사 작아질필요 없지 않나": the preview itself goes up with the block,
+        // as large as it is and as wide, its text on the title's edge; was: it faded, a small one-line copy in the block)
+        val raised = r.preview.offset(mini.l + PlateauRows.PAD - r.preview.l, mini.t + PlateauRows.MINI_LYRIC - r.preview.b)
         val stripUp = r.strip.offset(0f, head - r.strip.t)
         // (P5: the queue raised from the lyrics page rises from the lowered strip)
         val stripLy = r.strip.offset(0f, drop)
@@ -669,7 +675,7 @@ object Layout {
             kind = kind, pages = null, pane = pane, band = null, handle = null,
             cover = cover, sheet = sheetOf(cover),
             plateau = lerp(plateau, mini, s), plateauAlpha = 1f - hide, form = PlateauRows.Form.of(r),
-            preview = lerp(preview, preview.offset(0f, mini.b - preview.b), s),
+            preview = lerp(r.preview, raised, s), previewRoom = raised.b - top - LYRIC_TOP,
             lyrics = lyricsBox, lyricsAlpha = l, lyricsFoot = lyricsFoot,
             lyricsSp = if (likeFull) LyricsLook.bigSp(win.w / 2f - 16f) else LyricsLook.SP,
             lyricsAnchor = anchorY - lyricsBox.t, coverRadius = THUMB_R * l,
@@ -854,7 +860,7 @@ object Layout {
         // smaller, as the raised block's), left out under PILL_MIN (폴드 울트라's cover screen on its side has 31dp)
         // 2.10.3, user 12-14 "요건 글자 너무 작네ㅡ 이것도 조절기능?": the line has its own size now (Settings > 가사,
         // 26sp at first), so the box takes the whole room up to the status bar + 4dp, its line at its foot; it was one
-        // raised-block row tall, MINI_PILL_H, the line shrunk into it)
+        // raised-block row tall, 37dp, the line shrunk into it)
         val pillB = r.card.t - PlateauRows.MINI_LINE_GAP
         val pillT = top + 4f
         val restPreview = if (!side) r.preview

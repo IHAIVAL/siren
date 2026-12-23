@@ -134,7 +134,6 @@ fun PlayerScreen(
     // tall photo's narrow crop, every other window its main one, MyMotionStore.narrow)
     val narrowScreen = kind == WindowKind.PHONE || kind == WindowKind.PHONE_SIDE
     androidx.compose.runtime.SideEffect { app.myMotion.narrow = narrowScreen }
-    motion.lyricsMs = if (LyricsIn.wide(kind, motion.expand.targetValue > 0.5f)) LyricsIn.WIDE_MS else LyricsIn.MS
     // the tablet split's share the user dragged to, kept per window width (§3.5)
     val prefs = remember { app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE) }
     val shareKey = "split_share_${win.w.toInt()}"
@@ -419,7 +418,7 @@ fun PlayerScreen(
                     if (t === motion.open) {
                         // (old: let go past 16 % of the way, or flung down faster than 1400 px/s on a ~2.6 density screen)
                         val close = 1f - motion.open.value > CLOSE_SHARE || vPx > CLOSE_FLING_DP * density
-                        motion.run(motion.open, if (close) 0f else 1f)
+                        motion.run(motion.open, if (close) 0f else 1f, vPx / span * sign)
                     } else motion.release(t, vPx / span * sign)
                 },
             ) { ch, dy ->
@@ -884,7 +883,7 @@ fun PlayerScreen(
             val barSpot = LBox(if (beside) o.w * 0.4f else 0f, 0f, o.w, win.insets.top.coerceAtLeast(8f))
             val moreSpot = LBox(moreL.cx - moreL.w * 0.2f, moreL.cy - moreL.h * 0.25f, moreL.cx + moreL.w * 0.2f, moreL.cy + moreL.h * 0.25f)
             // (where the raised block will stand, for the shade behind it, SheetLook)
-            val blockSpot = if (lay.sheetTravel > 1f) LBox(0f, lay.mini.t - o.t, o.w, lay.mini.b - o.t) else null
+            val blockSpot = if (lay.sheetTravel > 1f) LBox(0f, minOf(lay.mini.t, maxOf(lay.mini.t + com.oneuibook.siren.next.layout.PlateauRows.MINI_LYRIC - lay.preview.h, lay.content.t + win.insets.top)) - o.t, o.w, lay.mini.b - o.t) else null
             // (a clip whose still is not read: not known, the old rule)
             val blind = clipOn != null && clipStill == null
             androidx.compose.runtime.LaunchedEffect(sceneArt, scene?.clip, clipGlow == null, scene?.places(), blockSpot, themeDark, beside, blind, topLight.tick) {
@@ -1163,6 +1162,24 @@ fun PlayerScreen(
             }
             // (2.10.3: the phone-on-its-side pill's own size, Settings > 가사 > 가로 화면 미리보기)
             val pillStyle = remember(version) { LyricsStyle.ofSp(app.browse.lyrics.sp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.SIDE_PREVIEW)) }
+            val sheetOn = lay.queueAlpha > 0f && !shut
+            var sheetFace: Color? = null
+            // (SheetLook: a shade of the sheet's colour behind the block, the lyric line that comes up with it over the shade)
+            if (sheetOn && sheetK > 0f) {
+                val blend = androidx.compose.animation.core.tween<Color>(ArtChange.blendMs(PAL_BLEND_MS), easing = PlayerMotion.EASE)
+                val faceTo = SheetLook.face(s.palette)
+                val face by androidx.compose.animation.animateColorAsState(Color(faceTo), blend, label = "sheetFace")
+                val shade by androidx.compose.animation.core.animateFloatAsState(SheetLook.shade(topLight.block, clipOn != null, faceTo),
+                    androidx.compose.animation.core.tween(ArtChange.blendMs(PAL_BLEND_MS), easing = PlayerMotion.EASE), label = "sheetShade")
+                // (behind the lyric line as it is drawn now, one row or four; a song without lyrics leaves the cover its light)
+                val drawn = previewTop.floatValue
+                val lyric by androidx.compose.animation.core.animateFloatAsState(
+                    if (words != null && !drawn.isNaN()) lay.preview.h - drawn / d.density else if (words != null || waiting == LyricsFor.Looking) previewStyle.lineSp * 1.3f else 0f,
+                    androidx.compose.animation.core.tween(SHADE_MS, easing = PlayerMotion.EASE), label = "sheetLyric")
+                val (from, whole, foot) = SheetLook.shadeAt(lay.strip.t, lay.content.t + win.insets.top, lyric)
+                SheetShade(Modifier.placeTop(LBox(lay.content.l, from, lay.content.r, foot).offset(-o.l, -o.t)).ciMark("sheet_shade"), face, (whole - from) / (foot - from), shade * sheetK)
+                sheetFace = face
+            }
             if (words != null) {
                 val pre = remember(words) { LyricsTimeline.shown(words, sing = false, preview = true) }
                 val korean = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "ko"
@@ -1179,16 +1196,20 @@ fun PlayerScreen(
                 val footer: (@Composable () -> Unit)? = source?.let { t -> { LyricsSourceLine(t, top = false, onTap = openSource) } }
                 // (old lyricsFade: the preview lifts and fades in the first third, the page comes in only once the cover
                 // has mostly gone, rising into its lines; nothing of one shows behind the other)
-                val out = LyricsIn.previewOut(maxOf(lay.lyricsAlpha, motion.progress.lyrics))
+                // (user 12-23 "이라믄 가사 작아질필요 없지 않나": the sheet takes it up over the player's block as it is,
+                // from the lyrics page it comes in with it; was: it faded, a smaller copy of the line in the block. On two
+                // columns it goes with the queue coming beside it)
+                val out = previewOut(lay, motion)
+                val rise = lay.raise.let { up -> remember(lay.previewRoom, up, motion) { LineRise(lay.previewRoom) { motion.progress.sheet * up } } }
                 if (lay.preview.h > 1f && out < 1f) {
                     val at = Modifier.at(lay.preview).ciMark("preview").testTag(TAG_PREVIEW).graphicsLayer {
-                        alpha = (1f - out) * (1f - motion.progress.sheet); translationY = -LyricsIn.PREVIEW_LIFT.dp.toPx() * out
+                        alpha = (1f - out) * previewBeside(lay, motion); translationY = -LyricsIn.PREVIEW_LIFT.dp.toPx() * out
                         // (b65 G9: the fade without a layer of its own, which cut the line that reaches above the box)
                         compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
                     }.tap { motion.toggleLyrics() }
                     // (b83 item 1: a phone on its side shows the raised block's one-line pill over the full card instead)
                     if (lay.previewPill) LyricPill(pre, lpos, at, pillStyle, androidx.compose.ui.res.stringResource(R.string.lyrics_pill_open))
-                    else LyricsPreview(pre, lpos, at, previewStyle, onTop = { previewTop.floatValue = it })
+                    else LyricsPreview(pre, lpos, at, previewStyle, onTop = { previewTop.floatValue = it }, rise = rise)
                 }
                 // (old setPanel(2) from the lyrics: the queue takes the lyrics' place, nothing of the lines under it; b30
                 // "가사창 계속 재생창 위 버튼 전부 겹쳐짐", diff item 24)
@@ -1229,11 +1250,11 @@ fun PlayerScreen(
                 // preview's place was empty, nothing to tap. While they are looked for it says so there, dim, and a tap
                 // opens the page; the page opens in every state, saying what there is: still looking (the lines come in
                 // as they are found), or none found, with the way to link lyrics yourself)
-                val out = LyricsIn.previewOut(maxOf(lay.lyricsAlpha, motion.progress.lyrics))
+                val out = previewOut(lay, motion)
                 if (waiting == LyricsFor.Looking && lay.preview.h > 1f && out < 1f)
                     LyricsWord(androidx.compose.ui.res.stringResource(R.string.lyrics_looking),
                         Modifier.at(lay.preview).ciMark("preview").testTag(TAG_PREVIEW).graphicsLayer {
-                            alpha = (1f - out) * (1f - motion.progress.sheet); translationY = -LyricsIn.PREVIEW_LIFT.dp.toPx() * out
+                            alpha = (1f - out) * previewBeside(lay, motion); translationY = -LyricsIn.PREVIEW_LIFT.dp.toPx() * out
                         }.tap { motion.toggleLyrics() }, if (lay.previewPill) pillStyle else previewStyle)
                 val inK = if (shut) 0f else LyricsIn.page(lay.lyricsAlpha) * (1f - motion.progress.sheet).coerceIn(0f, 1f)
                 if (inK > 0.004f && lay.lyrics.h > 1f) {
@@ -1273,18 +1294,10 @@ fun PlayerScreen(
                         heading = ctx.getString(R.string.set_lyrics), anchor = menus.anchor("chip_Aa"))
                 }
             }
-            val sheetOn = lay.queueAlpha > 0f && !shut
             // the phone: the strip grown into the sheet, one opaque surface from the strip's top down, the list under it;
             // two columns: the list in the right column, as the lyrics (old panelRect)
-            // (SheetLook: a calm colour of the cover's, whole from the first part of the way; a shade of it behind the block)
-            if (sheetOn && sheetK > 0f) {
-                val blend = androidx.compose.animation.core.tween<Color>(ArtChange.blendMs(PAL_BLEND_MS), easing = PlayerMotion.EASE)
-                val faceTo = SheetLook.face(s.palette)
-                val sheetFace by androidx.compose.animation.animateColorAsState(Color(faceTo), blend, label = "sheetFace")
-                val shade by androidx.compose.animation.core.animateFloatAsState(SheetLook.shade(topLight.block, clipOn != null, faceTo),
-                    androidx.compose.animation.core.tween(ArtChange.blendMs(PAL_BLEND_MS), easing = PlayerMotion.EASE), label = "sheetShade")
-                val (from, whole, foot) = SheetLook.shadeAt(lay.strip.t, lay.content.t + win.insets.top)
-                SheetShade(Modifier.placeTop(LBox(lay.content.l, from, lay.content.r, foot).offset(-o.l, -o.t)).ciMark("sheet_shade"), sheetFace, (whole - from) / (foot - from), shade * sheetK)
+            // (SheetLook: a calm colour of the cover's, whole from the first part of the way)
+            if (sheetFace != null) {
                 Box(Modifier.at(LBox(lay.content.l, lay.strip.t, lay.content.r, lay.content.b)).ciMark("sheet_face").graphicsLayer { alpha = SheetLook.faceK(sheetK) }
                     .background(sheetFace, RoundedCornerShape(topStart = SheetLook.R.dp, topEnd = SheetLook.R.dp)))
             }
@@ -1336,7 +1349,6 @@ fun PlayerScreen(
                 }
                 null -> {}
             }
-            val pillLines = remember(words) { words?.let { LyricsTimeline.shown(it, sing = false, preview = true) } }
             val dark = themeDark
             // the strip under the plateau (old actionPill / wideStrip): where it plays from, and the output
             val shownTrack = shown.track ?: s.track
@@ -1381,9 +1393,6 @@ fun PlayerScreen(
             }
             if (plA > 0.004f) Box(Modifier.at(pl).graphicsLayer { alpha = plA }.then(if (controlsAway) Swallow else Modifier)) {
             Plateau(s.copy(track = shownTrack), LBox(0f, 0f, pl.w, pl.h), sheetK, lay.form, label, slideActions,
-                // (0.0.7 feedback 4, "상단 가사 원문만 띄워서 크기 확보": the original line alone, larger by what the
-                // translation took)
-                pillLines?.let { pl0 -> { m, sp -> LyricsPreview(pl0, lpos, m, LyricsStyle(sp * RAISED_LINE_K, sp * 0.8f), fit = true, captions = false) } },
                 dark, lay.formTo, lay.formK, lay.plateauFold, compact = lay.plateauCompact, narrow = lay.plateauNarrow, foldWash = if (lay.plateauFold > 0f) foldWash else null,
                 // (0.0.7 feedback 16, "커버 가로에서 하단바 눌렀는데 가사 전체 종료가 아니라 탐색으로 가짐": the folded card
                 // under the cover is the lyrics' way back to the player)
@@ -1566,8 +1575,15 @@ private const val CHIP_H = Layout.CHIP_H
 private const val CHIP_R = CHIP_H * 0.32f
 
 internal const val START_NOW_MS = 4500L
-/** The raised block's line without its translation: this much larger than before (0.0.7 feedback 4; it took 15.3sp + a 12sp caption). */
-private const val RAISED_LINE_K = 1.35f
+/** The shade behind the raised lyric line follows its height from line to line over this. */
+private const val SHADE_MS = 300
+
+/** How far the lyrics page has taken the preview away; the sheet up brings it back, over the player's block. */
+private fun previewOut(lay: PlayerLayout, m: PlayerMotion): Float =
+    LyricsIn.previewOut(maxOf(lay.lyricsAlpha, m.progress.lyrics)) * (1f - (m.progress.sheet * lay.raise).coerceIn(0f, 1f))
+
+/** The preview's strength while the queue comes in beside it (two columns); under the phone's sheet it stays. */
+private fun previewBeside(lay: PlayerLayout, m: PlayerMotion): Float = (1f - m.progress.sheet * (1f - lay.raise)).coerceIn(0f, 1f)
 /** The album side's songs end this far over the preview's drawn line, fading out over the last [BACK_FADE] (b83 item 6). */
 private const val BACK_CLEAR = 8f
 private const val BACK_FADE = 24f

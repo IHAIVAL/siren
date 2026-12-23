@@ -277,7 +277,7 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
         // (old MainActivity.onMiniDragEnd: open on a flick up faster than 400dp/s, or past 35% when not flung down)
         val letGo = remember(span) { { vy: Float ->
             val k = motion.open.value
-            motion.run(motion.open, if (vy < -OPEN_FLING_DP || (vy <= OPEN_FLING_DP && k > 0.35f)) 1f else 0f); Unit
+            motion.run(motion.open, if (vy < -OPEN_FLING_DP || (vy <= OPEN_FLING_DP && k > 0.35f)) 1f else 0f, -vy / span); Unit
         } }
         // (the app under the menus is recorded: their glass blurs it, old GlassMenu over Glass.Backdrop. Ally QA 12-06: the
         // old sheets were frosted with the cover's colours in them, Next's plain white)

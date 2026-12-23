@@ -528,6 +528,11 @@ class LayoutTest {
             assertTrue("$tag the sheet's head a third down, 156dp under the status bar at least: ${o.strip.t} of ${o.pane}",
                 near(o.strip.t, maxOf(o.pane.t + 0.32f * o.pane.h, o.pane.t + win.insets.top + PlateauRows.SHEET_TOP)))
             assertTrue("$tag the sheet's travel is the strip's way up (old travel)", near(rest.sheetTravel, rest.strip.t - o.strip.t))
+            // (user 12-23 "이라믄 가사 작아질필요 없지 않나": the lyric line goes up with the block as it is, its foot 12dp over
+            // the title's background, its text on the title's edge, and is never sized by the block)
+            assertTrue("$tag the lyric line as large as over the cover: ${rest.preview} ${o.preview}", near(rest.preview.w, o.preview.w) && near(rest.preview.h, o.preview.h))
+            assertTrue("$tag the lyric line right over the block", near(o.preview.b, o.mini.t + PlateauRows.MINI_FACE - PlateauRows.MINI_LINE_GAP) && near(o.preview.l, o.mini.l + PlateauRows.PAD))
+            assertTrue("$tag its room ends under the status bar", near(o.preview.b - o.previewRoom, o.pane.t + win.insets.top + Layout.LYRIC_TOP))
             // the picture stays where it is
             if (lyrics == 0f) { assertEquals("$tag cover", rest.cover, o.cover); assertEquals("$tag mirror", rest.mirror, o.mirror, 0f) }
         }

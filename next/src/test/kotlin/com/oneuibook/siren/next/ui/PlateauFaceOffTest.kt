@@ -68,7 +68,7 @@ class PlateauFaceOffTest {
         act.setContent {
             Box(Modifier.fillMaxSize().background(Color(ground))) {
                 Plateau(st, LBox(8f, 8f, 8f + w, 8f + h), 0f, PlateauRows.Form(), OutputLabel("Galaxy Buds3 Pro", Glyph.EARBUDS), none,
-                    null, dark, face = face, accent = accent, glow = glow)
+                    dark, face = face, accent = accent, glow = glow)
                 NowStrip(LBox(8f, 8f + h + 12f, 8f + w, 8f + h + 12f + stripH), alpha = 1f, wide = 0f, sheet = 0f, art = null,
                     from = "Playing from", name = "Mix", output = OutputLabel("Buds", Glyph.EARBUDS), dark = dark, onTap = {}, onOutput = {},
                     face = face)

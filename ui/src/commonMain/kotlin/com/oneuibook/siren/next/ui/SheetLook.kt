@@ -29,11 +29,18 @@ internal object SheetLook {
     /** At least this over a clip, whose next picture may be a lighter one. */
     private const val SHADE_CLIP = 0.5f
     /**
-     * Whole from this far down the block, the foot of its first row (the lyric line, large and with its own shadow), coming
-     * in over [FADE] so no band shows on a light cover; it runs on [UNDER] beneath the sheet's round corners.
+     * The shade is whole [UP] of the way from the lyric line's foot to the foot of its first row ([ROW] tall; the line stands
+     * over the block as large as over the cover), at least [INTO] over its foot, and comes in over [FADE] at least, from
+     * [OVER] above the line. (Whole behind the first row too, a light cover looked cut off by a band.) It runs on [UNDER]
+     * beneath the sheet's round corners.
      */
-    private const val INTO = 33f
+    private const val INTO = 4f
+    private const val ROW = 34f
+    private const val UP = 0.75f
+    private const val OVER = 40f
     private const val FADE = 90f
+    /** Under a status bar close over it, it still comes in over this much. */
+    private const val FADE_MIN = 30f
     private const val UNDER = 40f
 
     /** The sheet's face, at [sheet] (0..1) of its way up. */
@@ -64,10 +71,15 @@ internal object SheetLook {
         return if (clip) maxOf(a, SHADE_CLIP) else a
     }
 
-    /** Where the shade lies over a sheet's head at [head] (dp): its start (never up in the status bar, [bar]), where it is whole, its foot. */
-    fun shadeAt(head: Float, bar: Float): Triple<Float, Float, Float> {
-        val whole = head - com.oneuibook.siren.next.layout.Layout.FLOAT - PlateauRows.MINI_H + INTO
-        return Triple(maxOf(whole - FADE, minOf(bar, whole - FADE / 3f)), whole, head + UNDER)
+    /**
+     * Where the shade lies over a sheet's head at [head] (dp), the lyric line over the block [lyric] tall (0: none): its
+     * start (never up in the status bar, [bar]), where it is whole, its foot.
+     */
+    fun shadeAt(head: Float, bar: Float, lyric: Float): Triple<Float, Float, Float> {
+        val foot = head - com.oneuibook.siren.next.layout.Layout.FLOAT - PlateauRows.MINI_H + PlateauRows.MINI_LYRIC
+        val whole = foot - maxOf(INTO, (lyric - ROW) * UP)
+        val from = minOf(whole - FADE, foot - lyric - OVER)
+        return Triple(maxOf(from, minOf(bar, whole - FADE_MIN)), whole, head + UNDER)
     }
 }
 
