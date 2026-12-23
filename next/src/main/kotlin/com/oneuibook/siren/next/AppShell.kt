@@ -287,7 +287,7 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
         // (old MainActivity.onMiniDragEnd: open on a flick up faster than 400dp/s, or pulled far enough when not flung down)
         val letGo = remember(spot, kind) { { vy: Float ->
             val span = com.oneuibook.siren.next.layout.Layout.openTravel(spot())
-            val far = motion.open.value * span > if (kind.split) OPEN_PAST_BESIDE * span else OPEN_PAST_DP
+            val far = motion.at(motion.open) * span > if (kind.split) OPEN_PAST_BESIDE * span else OPEN_PAST_DP
             motion.run(motion.open, if (vy < -OPEN_FLING_DP || (vy <= OPEN_FLING_DP && far)) 1f else 0f, -vy / span); Unit
         } }
         val barCovered = remember(spot, kind) { { motion.open.value >= com.oneuibook.siren.next.layout.Layout.opaqueAt(kind, spot()) } }

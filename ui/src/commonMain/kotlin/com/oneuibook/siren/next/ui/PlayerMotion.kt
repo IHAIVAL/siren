@@ -57,6 +57,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     fun run(a: Animatable<Float, *>, to: Float, velocity: Float? = null): kotlinx.coroutines.Job {
         // (the sheet let down from its second rest goes all the way at once)
         if (a === sheet && to <= 0f && tall.targetValue > 0f) scope.launch { go(tall, 0f) }
+        if (held === a) held = null
         return scope.launch { go(a, to, velocity) }
     }
 
@@ -105,21 +106,30 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
 
     private fun springOf(a: Animatable<Float, *>) = if (a === sheet || a === tall || a === lyrics) PANEL_SPRING else PLAYER_SPRING
 
+    // What a finger has hold of, and where the finger has it. The value itself follows a little later ([dragTo]'s launch):
+    // when a frame is late, the last moves and the lift come in together, and the value is still where it was before them
+    // (3.16.0's update check: the song info pulled two thirds of the way up fell back down).
+    private var held: Animatable<Float, *>? = null
+    private var heldAt = 0f
+
+    /** Where [a] is asked to be: where the finger has it, else its value. */
+    fun at(a: Animatable<Float, *>): Float = if (held === a) heldAt else a.value
+
     /** A finger moved [a] by [delta] (progress units). */
-    fun drag(a: Animatable<Float, *>, delta: Float): kotlinx.coroutines.Job = touched(a) { a.snapTo((a.value + delta).coerceIn(0f, 1f)) }
+    fun drag(a: Animatable<Float, *>, delta: Float): kotlinx.coroutines.Job = dragTo(a, at(a) + delta)
 
     /** A finger has [a] at [to]. */
-    fun dragTo(a: Animatable<Float, *>, to: Float): kotlinx.coroutines.Job = touched(a) { a.snapTo(to.coerceIn(0f, 1f)) }
-
-    private fun touched(a: Animatable<Float, *>, move: suspend () -> Unit): kotlinx.coroutines.Job {
+    fun dragTo(a: Animatable<Float, *>, to: Float): kotlinx.coroutines.Job {
+        val there = to.coerceIn(0f, 1f)
+        held = a; heldAt = there
         com.oneuibook.siren.next.ci.FrameStats.moveTouched(nameOf(a, null))
         com.oneuibook.siren.next.look.Moving.step()
-        return scope.launch { move() }
+        return scope.launch { a.snapTo(there) }
     }
 
     /** The finger let go at [velocity] (progress units a second): to the end it was flung to, else the nearer one. */
     fun release(a: Animatable<Float, *>, velocity: Float): kotlinx.coroutines.Job {
-        val to = Settle.target(a.value, velocity)
+        val to = Settle.target(at(a), velocity)
         // (the song info or the queue pulled up by hand and let go on its way up is opened as a tap opens it)
         if (a === sheet && to >= 1f) grow(from = 0)
         return run(a, to, velocity)

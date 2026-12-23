@@ -45,6 +45,44 @@ class MotionSpringTest {
         }
     }
 
+    /** A late frame: the last moves and the lift arrive together, before the first of them has reached the value. */
+    @Test fun letGoWhileAFrameIsLateItGoesByWhereTheFingerHasIt() {
+        val waiting = ArrayDeque<Runnable>()
+        val late = object : kotlinx.coroutines.CoroutineDispatcher() {
+            override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: Runnable) { waiting += block }
+        }
+        fun catchUp() { while (waiting.isNotEmpty()) waiting.removeFirst().run() }
+        val scope = CoroutineScope(late + clock + Job())
+        val m = PlayerMotion(scope)
+        fun rest() { catchUp(); frame(0); catchUp(); repeat(200) { frame(8); catchUp() } }
+        try {
+            for (a in listOf(m.open, m.expand, m.lyrics, m.sheet, m.pane2, m.tall)) {
+                // (slowly up two thirds of the way, the value a third of it behind)
+                repeat(6) { m.drag(a, 0.05f) }
+                catchUp()
+                assertEquals(0.3f, a.value, 1e-4f)
+                repeat(7) { m.drag(a, 0.05f) }
+                assertEquals("where the finger is", 0.65f, m.at(a), 1e-4f)
+                m.release(a, 0.5f)
+                rest()
+                assertEquals("up", 1f, a.value)
+                // (caught as it goes down again: no move is lost, and it is let go of in the upper half)
+                m.run(a, 0f)
+                catchUp(); frame(0); catchUp(); while (a.value > 0.4f) { frame(8); catchUp() }
+                val from = a.value
+                repeat(4) { m.drag(a, 0.1f) }
+                m.release(a, 0f)
+                assertTrue("from $from", from + 0.4f > 0.5f)
+                rest()
+                assertEquals("up again from $from", 1f, a.value)
+                m.run(a, 0f)
+                rest()
+                assertEquals("down", 0f, a.value)
+                assertEquals("nothing is held", 0f, m.at(a))
+            }
+        } finally { scope.cancel() }
+    }
+
     @Test fun itNeverPassesItsEndAndRestsExactlyThere() {
         for ((name, a) in all) for (from in listOf(0.05f, 0.3f, 0.6f, 0.95f)) for (v in listOf(-30f, -8f, -2f, 0f, 2f, 8f, 30f)) {
             motion.drag(a, from - a.value)

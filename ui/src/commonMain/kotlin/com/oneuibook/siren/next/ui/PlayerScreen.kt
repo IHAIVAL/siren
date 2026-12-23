@@ -448,7 +448,7 @@ fun PlayerScreen(
                     drag.resetTracking()
                     if (t === motion.open) {
                         // (old: let go past 16 % of the way, or flung down faster than 1400 px/s on a ~2.6 density screen)
-                        val close = 1f - motion.open.value > CLOSE_SHARE || vPx > CLOSE_FLING_DP * density
+                        val close = 1f - motion.at(motion.open) > CLOSE_SHARE || vPx > CLOSE_FLING_DP * density
                         motion.run(motion.open, if (close) 0f else 1f, vPx / span * sign)
                     } else motion.release(t, vPx / span * sign)
                 },
@@ -1995,7 +1995,7 @@ private fun Handle(m: Modifier, win: WindowSpec, motion: PlayerMotion, share: ()
                     drop()
                     val vx = v.calculateVelocity().x / density
                     // (BitChord study 12-12: a short haptic as the handle settles into the full window or back)
-                    if (motion.expand.value > 0f) { Haptics.play(view, Haptics.Kind.SNAP); motion.release(motion.expand, -vx / win.w) }
+                    if (motion.at(motion.expand) > 0f) { Haptics.play(view, Haptics.Kind.SNAP); motion.release(motion.expand, -vx / win.w) }
                     release(vx)
                     v.resetTracking()
                 },

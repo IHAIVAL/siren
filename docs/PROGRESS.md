@@ -13,6 +13,7 @@
 - **YouTube Music 홈의 문구**(12-24 PC에서 사용자가 빈 홈을 봄): 홈에 음악이 없을 때 채우는 것(새로 나온 음악, 차트, 다음 페이지)이 실패해도 "보여 줄 음악이 없어요"라고 했음. 이제 보여 줄 줄이 하나도 없고 그중 하나라도 오지 않았으면 "불러오지 못했어요"와 다시 시도. 전에 저장된 빈 홈이 있어도 같음. 하나라도 음악이 오면 그것을 보여 주고, 모두 왔는데 정말 없으면 전처럼 없다고 함. 코어 `ytm/feed.rs`의 `Feeds::home`과 `YtmHome.kt`. 테스트 `YtmFeedTest`, `UnifiedHomePageTest`에 하나씩. 홈이 왜 비었는지(PC가 로그아웃으로 보이는 까닭)는 여기서 다루지 않음.
 - `update-check`는 이제 3.15.0(`c8042d8a`)에서 업데이트함.
 - b191(`0613b471`)은 단위 테스트 2,214개 중 2개가 실패해 APK가 없음: `YtmSongMenuTest.aSongGoesIntoAPlaylistOfTheAccounts`, `TourTest.theMainOfUnifiedIsEverySource`(둘 다 `5476na`의 새 테스트). 테스트의 잘못: 앞 테스트의 화면이 기다리다 남긴 것 때문에 뒤 테스트의 화면이 첫 그림에서 바뀌지 않음. 그 상태를 일부러 만들면 바로 이 둘만 실패하고, 시작할 때 비우면(`Frames.fresh`) 통과. 검사하는 내용은 그대로.
+- **패널을 천천히 밀어 올리면 도로 내려가던 것**(12-24, `update-check` 영상에서 발견): 플래토를 화면 절반 넘게 천천히 밀어 올려도 곡 정보가 올라오다 내려감. 놓을 때 어디로 갈지를 손가락이 아니라 값에서 읽는데, 화면 한 장이 늦으면 마지막 움직임들과 손 떼기가 한꺼번에 와서 값이 아직 뒤에 있었음(전부터 있던 것이고, 3.14.0 메모에 제안으로 남아 있었음). 이제 손가락이 둔 자리로 정함(`PlayerMotion.at`): 패널, 플레이어 여닫기, 핸들, 재생 바 모두. 회귀 테스트 `MotionSpringTest.letGoWhileAFrameIsLateItGoesByWhereTheFingerHasIt`(고치기 전 코드로는 실패함).
 
 **해 보지 못한 것**: 진짜 계정(Spotify, YouTube Music), 실제 워치, 폴드·태블릿 실기기. 새 움직임은 아직 아무도 실기기에서 보지 않았음.
 
