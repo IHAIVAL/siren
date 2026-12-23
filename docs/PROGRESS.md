@@ -29,6 +29,13 @@ SMB(smbj), 로그인한 YouTube Music 재생(InnerTubeX), 영상 자막 읽기(O
 **테스트**(클라우드, 합친 코드): 단위 2,089개(나중에 들어온 YouTube Music 소리와 그 뒤 고친 것은 관련 묶음 457개를 다시), 화면 동작 77개, PC 공용 화면 182개, Rust 452개. 실패 0(건너뜀 103: NAS 서버·실제 서비스가 있어야 하는 것), fmt·clippy 깨끗함.
 화면 동작에서 처음에 실패한 둘은 테스트 장치의 문제라 장치를 고침: 검색 미리보기의 가짜 검색 제안(RC5), 대기열 줄 누르기(`BehaviourTest` Q1; 줄을 누르면 이제 링크를 거치는데 장치가 옛 플레이어를 쥔 링크를 그대로 두고 있었음). 기대값은 그대로.
 
+뒤에 고친 것(2026-12-23, PC판 스레드가 찾음): 반복 없이 목록이 끝난 뒤 ▶를 누르면 재생 중으로 보이면서 소리가 안 났음(RC3부터; 전의 `MediaPlayer`는 끝난 곡을 스스로 처음부터 틀었음).
+끝까지 들린 곡을 다시 틀면 처음부터 나오게 `siren-audio`의 `Voice::play`를 고침. 테스트 `a_song_that_ended_starts_again_from_its_first_frame`.
+- [ ] [실기기] 기기 곡 하나짜리 목록을 끝까지 듣고 ▶를 누르면 처음부터 소리가 남
+
+전부터 있던 것, 고치지 않고 적어 둠: 기기 곡이나 YouTube Music 곡이 나오는 동안 다른 기기에서 이 휴대폰을 골라 Spotify를 틀면, 앱이 웹 플레이어의 상태를 무시해 두 소리가 겹칠 수 있음(코드로만 봄, 3.8.3도 같음).
+PC판은 이때 기기 곡을 멈추고 Spotify로 넘어감. 폰에도 같은 규칙을 넣을지는 제안.
+
 제안만(하지 않음): `CLAUDE.md`에 단계마다 들어온 크레이트와 CMake를 적고, 지운 `net/FtpFs.kt`·`net/NetTls.kt`의 자리를 `core/siren-sources/src/folders`, `core/siren-net/src/server.rs`로 고치기.
 
 ## Rust 코어 RC5: 가사 찾기와 음악 소스 (2026-12-23, 브랜치 `claude/project-thread-7frekz`, RC3 `799cd59`와 3.10.0 위)
