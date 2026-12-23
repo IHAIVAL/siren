@@ -104,7 +104,7 @@ private fun siren(args: Array<String>) {
         }
         fun quit() { remembered(); app.close(); exitApplication() }
         // (out here: nothing inside a hidden window is asked again until it is back)
-        LaunchedEffect(state.isMinimized, shown) { app.visible = shown && !state.isMinimized }
+        LaunchedEffect(state.isMinimized, shown) { app.visible = shown && !state.isMinimized; app.browse.onScreen(app.visible) }
         LaunchedEffect(Unit) {
             app.tray.show = { shown = true; state.isMinimized = false; calls++ }
             app.tray.quit = ::quit

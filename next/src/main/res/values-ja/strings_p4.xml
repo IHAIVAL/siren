@@ -24,7 +24,19 @@
     <string name="lyrics_edit_check_plain">通常の歌詞 %1$d 行</string>
     <string name="lyrics_edit_check_trans">訳 %1$d 行</string>
     <string name="lyrics_share">歌詞を共有</string>
-    <string name="lyrics_share_pick">この行から共有</string>
+    <string name="share_next">次へ</string>
+    <string name="share_lines_count">%1$d行を選択</string>
+    <string name="share_lines_hint">行をタップして追加・解除</string>
+    <string name="share_lines_full">最大%1$d行まで入れられます</string>
+    <string name="share_pick">画像を選ぶ</string>
+    <string name="share_card">カード</string>
+    <string name="share_story">ストーリー</string>
+    <string name="share_trans">翻訳を入れる</string>
+    <string name="share_lines_again">行を選び直す</string>
+    <string name="share_link">リンクだけ送る</string>
+    <string name="share_look_cover">カバー画面</string>
+    <string name="share_look_page">歌詞画面</string>
+    <string name="share_look_glass">ガラスカード</string>
     <!-- the source line above the first lyric and under the last (old Lyrics.sourceLine) -->
     <string name="lyrics_top_lyrics">歌詞 %1$s</string>
     <string name="lyrics_top_trans">翻訳 %1$s</string>

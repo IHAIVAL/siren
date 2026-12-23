@@ -2,6 +2,7 @@ package com.oneuibook.siren.next.ytm
 
 import com.oneuibook.siren.next.core.wire
 import com.oneuibook.siren.next.core.ffi.YtmDetail as CoreDetail
+import com.oneuibook.siren.next.core.ffi.YtmFacts as CoreFacts
 import com.oneuibook.siren.next.core.ffi.YtmFeed as CoreFeed
 import com.oneuibook.siren.next.core.ffi.YtmGroup as CoreGroup
 import com.oneuibook.siren.next.core.ffi.YtmItem as CoreItem
@@ -24,7 +25,10 @@ internal fun List<CoreItem>.apps(): List<YtmItem> = map { it.app() }
 internal fun List<CoreItems>.shelves(): Map<String, List<YtmItem>> = associate { it.title to it.items.apps() }
 
 internal fun CoreSearch.app() = YtmSearch(top?.app(), songs.apps(), videos.apps(), artists.apps(), albums.apps(), playlists.apps())
-internal fun CoreDetail.app() = YtmDetail(browseId, kind.app(), title, subtitle, meta, image, artistId, tracks.apps(), shelves.shelves(), artist, moreSongs, channelId, subscribed)
+internal fun CoreDetail.app() = YtmDetail(browseId, kind.app(), title, subtitle, meta, image, artistId, tracks.apps(), shelves.shelves(), artist, moreSongs, channelId, subscribed,
+    about, subscribers, listeners, listId, saved, plays)
+internal fun CoreFacts.app() = YtmFacts(song?.app(), artists.map { it.name to it.id }, credits.map { it.role to it.names }, related.songs.apps(), related.playlists.apps(),
+    related.artists.apps(), album?.app(), artist?.app())
 internal fun CoreUpNext.app() = YtmRadio.Page(songs.apps(), continuation, playlistId)
 
 private fun YtmLink.wire() = CoreLink(title.wire(), browseId.wire(), params.wire(), color)

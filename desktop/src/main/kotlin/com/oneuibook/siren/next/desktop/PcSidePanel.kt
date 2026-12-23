@@ -67,6 +67,7 @@ import com.oneuibook.siren.next.ui.StageBack
 import com.oneuibook.siren.next.ui.WAIT_SP
 import com.oneuibook.siren.next.ui.aaEntries
 import com.oneuibook.siren.next.ui.startLyricsHere
+import com.oneuibook.siren.next.ui.stillSame
 import kotlin.math.abs
 
 /** What of the player is open beside the pages while it is shut (layout 3): the same lyrics, queue or song info it opens with; null: none. */
@@ -155,7 +156,7 @@ private fun PanelLyrics(app: PcApp, motion: PlayerMotion, leave: () -> Unit) = B
     val top = maxHeight.value
     if (words != null) {
         val korean = java.util.Locale.getDefault().language == "ko"
-        val lines = remember(words, s.singOn, korean) { LyricsTimeline.shown(words, s.singOn, preview = false, koreanCredits = korean) }
+        val lines = stillSame(remember(words, s.singOn, korean) { LyricsTimeline.shown(words, s.singOn, preview = false, koreanCredits = korean) })
         val source = remember(words) { LyricsInfo.sourceLine(words, { app.getString(R.string.lyrics_top_lyrics, it) }, { app.getString(R.string.lyrics_top_trans, it) }) }
         val line: ((Boolean) -> (@Composable () -> Unit)?) = { first -> source?.let { l -> { LyricsSourceLine(l, top = first) { app.lyricsInfo = t } } } }
         LyricsPage(lines, { app.lyricClock.at(s.playback, t?.id, android.os.SystemClock.elapsedRealtime()) - off }, { app.play.seek(it + off) },

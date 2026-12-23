@@ -434,6 +434,16 @@ impl Browse {
         Some(into_memory((at, json.into())))
     }
 
+    /// Whether what is kept for `path` has `words` in it as they are written: many long lists are gone through this way
+    /// without one of them being read.
+    pub fn keeps(&self, path: &str, words: &str) -> bool {
+        let own = canonical(path);
+        match self.in_memory(&own) {
+            Some(s) => s.said.json.contains(words),
+            None => fs::read_to_string(self.file(&own)).is_ok_and(|t| t.contains(words)),
+        }
+    }
+
     /// The last answer kept for `path` however it was dropped, within [`keep_ms`]: what is fallen back on when Spotify
     /// can't answer.
     pub fn last_kept(&self, path: &str) -> Option<Said> {

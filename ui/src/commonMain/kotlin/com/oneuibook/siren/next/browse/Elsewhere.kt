@@ -28,6 +28,8 @@ interface Elsewhere {
     fun find(it: BrowseItem, on: Source): String?
     /** A song of [on] is taken for [it] already. */
     fun isFound(it: BrowseItem, on: Source): Boolean
+    /** The player's id of [it] on [on] when it is taken for it already; nobody is asked. */
+    fun known(it: BrowseItem, on: Source): String? = if (isFound(it, on)) find(it, on) else null
     /** That song is not [it]: not taken for it again. */
     fun reject(it: BrowseItem, on: Source)
 }
@@ -40,7 +42,7 @@ internal fun sourceName(s: Source): Int = when (s) {
 }
 
 /** Plays the player's song [id], [it] as another source has it. */
-private fun BrowseActions.playFound(it: BrowseItem, id: String) = when (Source.ofPrefix(id.substringBefore(':'))) {
+internal fun BrowseActions.playFound(it: BrowseItem, id: String) = when (Source.ofPrefix(id.substringBefore(':'))) {
     Source.SPOTIFY -> playUris(listOf("spotify:track:" + id.substringAfter(':')), 0)
     Source.YTM -> playYtm(listOf(YtmItem(YtmKind.SONG, id.substringAfter(':'), it.title, artist = it.artistName.ifEmpty { it.subtitle }, album = it.albumName,
         thumb = it.image.orEmpty(), durationMs = it.durationMs)), 0)

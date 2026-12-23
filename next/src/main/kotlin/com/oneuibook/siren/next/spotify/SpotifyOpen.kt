@@ -791,6 +791,9 @@ object SpotifyOpen : WebCatalog {
         }
     }
 
+    /** For the self test: the names of the queries the page itself ran since the app started. */
+    @JvmStatic fun seenQueries(): String = hashes.keys.sorted().joinToString(", ")
+
     private fun restart() {
         val f = CompletableFuture<Boolean>()
         MAIN.post { stop(); f.complete(true) }

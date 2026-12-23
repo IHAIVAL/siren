@@ -26,6 +26,14 @@ class PhoneLibrary(
     },
     private val permitted: () -> Boolean = { app.checkSelfPermission(permission()) == PackageManager.PERMISSION_GRANTED },
     finder: Executor = io,
+    /** The row of one song's file, [FILE] (tests give their own). */
+    private val fileRow: (Long) -> Cursor? = { id ->
+        app.contentResolver.query(ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id), FILE, null, null, null)
+    },
+    /** The songs' rows of [SHELF] (tests give their own). */
+    private val shelfRows: () -> Cursor? = {
+        app.contentResolver.query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, SHELF, MediaStore.Audio.Media.IS_MUSIC + "!=0", null, null)
+    },
 ) : LocalLibrary(runCatching { permitted() }.getOrDefault(false), finder) {
     private var loading = false
     private val afterLoad = ArrayList<() -> Unit>()
@@ -86,6 +94,24 @@ class PhoneLibrary(
 
     /** Told when the library is read again ([reload]): the app makes the servers' songs again. */
     @Volatile var onReload: (() -> Unit)? = null
+
+    /** What is known of a music server's song ([LocalSong.net]) ([com.oneuibook.siren.next.net.NetMusic]; the app sets it). */
+    @Volatile var netFile: ((LocalSong) -> FileFacts?)? = null
+
+    override fun fileOf(song: LocalSong): FileFacts? = runCatching {
+        if (song.net != null) netFile?.invoke(song)
+        else if (song.ytm != null || !hasPermission()) null
+        else fileRow(song.id)?.use { if (it.moveToFirst()) fileFacts(it) else null }
+    }.getOrNull()
+
+    override fun readShelves(): Map<String, SongShelf> {
+        val out = HashMap<String, SongShelf>()
+        if (hasPermission()) shelfRows()?.use { c ->
+            while (c.moveToNext()) out["local:" + c.getLong(0)] = SongShelf(words(c, 1), words(c, 2).trimEnd('/'))
+        }
+        for (t in net) out[t.trackId.value] = SongShelf(folder = netFile?.invoke(t)?.place.orEmpty())
+        return out
+    }
 
     /** Held while the phone's and the servers' songs are put together. */
     private val mix = Any()
@@ -181,6 +207,27 @@ class PhoneLibrary(
             MediaStore.Audio.Media.ALBUM_ID, MediaStore.Audio.Media.DURATION, MediaStore.Audio.Media.DATE_ADDED, MediaStore.Audio.Media.TRACK,
             MediaStore.Audio.Media.ALBUM_ARTIST,
         )
+
+        private val FILE = arrayOf(
+            MediaStore.Audio.Media.MIME_TYPE, MediaStore.Audio.Media.BITRATE, MediaStore.Audio.Media.SIZE, MediaStore.Audio.Media.RELATIVE_PATH,
+            MediaStore.Audio.Media.DATE_ADDED, MediaStore.Audio.Media.YEAR, MediaStore.Audio.Media.GENRE, MediaStore.Audio.Media.COMPOSER,
+        )
+
+        private val SHELF = arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.GENRE, MediaStore.Audio.Media.RELATIVE_PATH)
+
+        private fun words(cur: Cursor, i: Int) = cur.getString(i)?.trim().orEmpty().takeIf { it != "<unknown>" }.orEmpty()
+
+        /** The row of [FILE] where [cur] stands. */
+        fun fileFacts(cur: Cursor): FileFacts = FileFacts(format(words(cur, 0)), cur.getInt(1) / 1000, cur.getLong(2), words(cur, 3).trimEnd('/'),
+            cur.getLong(4), cur.getInt(5), words(cur, 6), words(cur, 7))
+
+        /** A file's kind by its type, as the quality line names them. */
+        private fun format(mime: String): String = when (val m = mime.substringAfter('/').removePrefix("x-").lowercase(java.util.Locale.ROOT)) {
+            "mpeg", "mp3" -> "MP3"
+            "aac", "aac-adts", "mp4a-latm" -> "AAC"
+            "mp4", "m4a" -> "M4A"
+            else -> m.uppercase(java.util.Locale.ROOT)
+        }
 
         fun permission(): String = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
 

@@ -58,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.currentStateAsState
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.DeskSide
@@ -239,8 +240,15 @@ fun PlayerScreen(
     SharePart()
     val settledShare = if (dragging || shareGlide.job?.isActive == true) shareTarget else share
     val paneTwo = if (kind == WindowKind.TABLET_SPLIT) SplitShare.paneTwoColumns(kind, (win.w - SplitShare.BAND) * settledShare) else null
-    val lay = Layout.compute(win, motion.progress, share, spot = row ?: Dock.spot(win, barFolded()), paneTwo = paneTwo, paneTwoK = twoK, stripShow = com.oneuibook.siren.next.settings.Looks.strip,
+    fun layoutAt(share: Float) = Layout.compute(win, motion.progress, share, spot = row ?: Dock.spot(win, barFolded()), paneTwo = paneTwo, paneTwoK = twoK, stripShow = com.oneuibook.siren.next.settings.Looks.strip,
                 face = com.oneuibook.siren.next.settings.Looks.plateauFace, volume = com.oneuibook.siren.next.settings.Looks.volumeBar, alone = alone)
+    val lay = layoutAt(share).let { l ->
+        // (user 12-23, recording "가사 복귀 야니메이션 어색", found on the tablet on its side, whose pane widens for the lyrics (b68
+        // item 27): the page as wide as it is once the share has glided, coming in with its column's edge. As wide as the
+        // column was on the way, its lines were laid out anew every frame and none showed until the pane stood)
+        if (settledShare == share || dragging || l.lyricsView != null || l.lyrics.h <= 1f || motion.progress.expand > 0f) l
+        else l.copy(lyricsView = LBox(l.lyrics.l, l.lyrics.t, l.lyrics.l + layoutAt(settledShare).lyrics.w, l.lyrics.b))
+    }
     // (자가 진단: the player as it is drawn now, read when a run asks)
     val layShown by androidx.compose.runtime.rememberUpdatedState(lay)
     val winShown by androidx.compose.runtime.rememberUpdatedState(win)
@@ -375,6 +383,18 @@ fun PlayerScreen(
         val themeDark = com.oneuibook.siren.next.browse.LocalLook.current.dark
         val drag = remember { VelocityTracker() }
         val layNow by androidx.compose.runtime.rememberUpdatedState(lay)
+        // (docs/CIDER_MOTION_PLAN.md 8-4: the queue / info sheet's list hands its drag on to the sheet, and the sheet's second
+        // rest goes with the sheet: shut, or a pane beside the cover, it is forgotten)
+        val pull = remember(motion) { PanelPull(motion) }
+        androidx.compose.runtime.SideEffect {
+            pull.tallSpan = lay.tallTravel * d.density
+            pull.sheetSpan = if (lay.sheetTravel > 1f) lay.sheetTravel * d.density else 0f
+        }
+        androidx.compose.runtime.DisposableEffect(pull, kind) { onDispose { pull.settle() } }
+        androidx.compose.runtime.LaunchedEffect(motion) {
+            androidx.compose.runtime.snapshotFlow { (motion.sheet.value <= 0f && motion.sheet.targetValue <= 0f) || layNow.tallTravel <= 1f }
+                .collect { if (it && motion.tall.value > 0f) motion.tall.snapTo(0f) }
+        }
         // a vertical drag anywhere on the player, the plateau and the strip included (old NowPlaying.onInterceptTouchEvent:
         // the player sees every drag its buttons leave; b30, user "곡 정보 안나온다고" swiped up from the plateau): down
         // closes it, the split's pane too (old closeDragAllowed, b30 "축소 안되고"; not the full window of a split);
@@ -430,7 +450,7 @@ fun PlayerScreen(
                     drag.resetTracking()
                     if (t === motion.open) {
                         // (old: let go past 16 % of the way, or flung down faster than 1400 px/s on a ~2.6 density screen)
-                        val close = 1f - motion.open.value > CLOSE_SHARE || vPx > CLOSE_FLING_DP * density
+                        val close = 1f - motion.at(motion.open) > CLOSE_SHARE || vPx > CLOSE_FLING_DP * density
                         motion.run(motion.open, if (close) 0f else 1f, vPx / span * sign)
                     } else motion.release(t, vPx / span * sign)
                 },
@@ -443,7 +463,12 @@ fun PlayerScreen(
                     val p = motion.progress
                     val sheetSpan = layNow.sheetTravel.takeIf { it > 1f }?.let { it * density } ?: size.height.toFloat()
                     target = when {
+                        // (just at the touch slop: neither way yet)
+                        dy == 0f -> null
                         // (two columns: the queue beside the cover is no sheet to pull up further; a swipe up there is the song info's)
+                        // (8-4: up already, on to its second rest or back from it: one of the two ways a drag)
+                        p.sheet > 0f && layNow.tallTravel > 1f && (if (dy < 0) motion.sheet.targetValue >= 1f else motion.tall.targetValue > 0f) ->
+                            motion.tall.also { sign = -1f; span = layNow.tallTravel * density }
                         p.sheet > 0f && (swipeUp() || dy > 0) -> motion.sheet.also { sign = -1f; span = sheetSpan }
                         // (swiped up out of the plateau or the strip: the song info under it, old U1 4.6 / user 12-03 21:38)
                         // (b42: out of the strip, the queue)
@@ -474,14 +499,16 @@ fun PlayerScreen(
         // (old MainActivity.onBackPressed: a menu, then np.backStep (song info, queue, the turned cover, the second pane,
         // the lyrics), then the pages' own Back, then the player closes. The pages' handler is the later one, so it asks
         // here first: BrowseModel.backFirst)
+        // (alone, what is open in the player is open beside the pages too while it is shut)
+        val held = { (motion.open.targetValue > 0f || alone) && (motion.inner || moves.flipTo > 0f) }
         val inner = {
-            // (alone, what is open in the player is open beside the pages too while it is shut)
-            if ((motion.open.targetValue <= 0f && !alone) || !(motion.inner || moves.flipTo > 0f)) false
+            if (!held()) false
             else { if (motion.sheet.targetValue <= 0f && moves.flipTo > 0f) moves.toggleFlip() else motion.backStep(); true }
         }
         androidx.compose.runtime.DisposableEffect(motion, moves) {
             app.browse.backFirst = inner
-            onDispose { app.browse.backFirst = null }
+            app.browse.backHeld = held
+            onDispose { app.browse.backFirst = null; app.browse.backHeld = null }
         }
         BackHandler(enabled = (motion.open.targetValue > 0f || alone && motion.inner) && menus?.open != true) { if (!inner()) motion.back(splits) }
         val sNow by androidx.compose.runtime.rememberUpdatedState(s)
@@ -511,7 +538,7 @@ fun PlayerScreen(
         }
         val coverPicked by app.canvas.covers.collectAsState()
         val clipShow = rememberClipShow(app.clips)
-        // (b68 X1: the clip's picture taken at the long press, what shrinks into the album side; null: the cover does)
+        // (b68 X1: the clip's picture taken at the long press, what leaves for the album side; null: the cover does)
         var flipFace by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
         val life = androidx.lifecycle.compose.LocalLifecycleOwner.current
         val lifeState = life.lifecycle.currentStateAsState().value
@@ -650,14 +677,17 @@ fun PlayerScreen(
         // press counts (the cover rising), not on the turn's first frame; that frame took 30–50 ms the first time and the
         // turn, timed, jumped a quarter of the way. The picture that turns is still read at the long press itself)
         val bedStage = remember { com.oneuibook.siren.next.look.Stage { } }
+        // (the clip's picture has its own: both are drawn while one turns into the other, and each keeps one picture)
         val halves = remember { com.oneuibook.siren.next.look.Halves() }
+        val clipHalves = remember { com.oneuibook.siren.next.look.Halves() }
         // (the album side's small cover, in the player's dp: where the picture shrinks to)
         var thumbAt by remember { mutableStateOf<LBox?>(null) }
         val paneAt = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
         val pressing = moves.lift.targetValue > 0.5f && moves.flipTo <= 0f
         androidx.compose.runtime.LaunchedEffect(pressing) {
             if (!pressing) return@LaunchedEffect
-            stageArt(shown.art, ownArt, if (clipShow.face != null) clipShow.k else 0f)?.cover?.let { bedStage.warmBed(it); halves.warm(it, (Flight.THUMB * d.density).toInt()) }
+            stageArt(shown.art, ownArt, if (clipShow.face != null) clipShow.k else 0f)?.cover?.let { bedStage.warmBed(it) }
+            shown.art?.cover?.let { halves.warm(it, (Flight.THUMB * d.density).toInt()) }
             if (clipShow.clip != null && clipShow.k > 0.5f && !clipCovered) clipShow.snapshot()
         }
         // (b67, user "빼지 뭐": a tap on the clip does nothing; the small plateau of b65 G5 is gone. The cover and the clip
@@ -851,6 +881,12 @@ fun PlayerScreen(
             // (how far the phone's queue / info sheet is up; 0 where they open in a column. SheetLook: its shade stands in
             // for the veils behind the block as it comes)
             val sheetK = (motion.progress.sheet * lay.raise).coerceIn(0f, 1f)
+            // (8-4: at its second rest the sheet's face lies over the whole pane: nothing under it is drawn. On its way there
+            // it comes over the player's block, which stays, as in the user's recording of Cider: [overBlock])
+            val covered = lay.tallTravel > 1f && sheetK >= 1f && lay.headUp >= lay.tallTravel - 0.01f
+            val coveredNow by androidx.compose.runtime.rememberUpdatedState(covered)
+            val unlessCovered = remember { Modifier.drawWithContent { if (!coveredNow) drawContent() } }
+            val overBlock = Modifier.zIndex(if (lay.headUp > 0f) 1f else 0f)
             val stageBox = st ?: LBox(0f, 0f, o.w, o.h)
             // (b68 V1: the clip's own column, the stage without the cover's melt)
             val clipBox = lay.clipStage?.offset(-o.l, -o.t) ?: stageBox
@@ -880,7 +916,7 @@ fun PlayerScreen(
                     com.oneuibook.siren.next.layout.CanvasFit.splitZoom(kind), still = c.stillOnly, plateWide = com.oneuibook.siren.next.layout.CanvasFit.plateFloor(kind),
                     toTitle = com.oneuibook.siren.next.layout.CanvasFit.toTitleLine(kind),
                     fillColumn = com.oneuibook.siren.next.layout.CanvasFit.fillsColumn(kind),
-                    centreTall = com.oneuibook.siren.next.layout.CanvasFit.centresTall(kind))
+                    centreTall = com.oneuibook.siren.next.layout.CanvasFit.centresTall(kind)).raised(sheetK)
             // (2.0.1 b69 item 4, user "캔버스 켜지면 상단바 안보일때 있네": S1 the status bar's icons and ⋮ follow what is under
             // them: white over a shown clip and over the lyrics page; S2 a light veil at the top of a clip under the bar)
             val clipFit = clipShow.face?.let { placeClip(it) }
@@ -930,11 +966,15 @@ fun PlayerScreen(
                 // (a fade from song to song: with its middle; the same picture moving: once it stands)
                 if (!topLight.newPicture(scene)) repeat(TopLight.SETTLE_FRAMES) { androidx.compose.runtime.withFrameNanos { } }
                 else dissolve?.let { dv -> androidx.compose.runtime.snapshotFlow { dissolve !== dv || dv.k.value >= 0.5f }.first { it } }
-                topLight.look(scene, barSpot, moreSpot, d.density, blockSpot)
+                // (behind the block the picture is as it stands with the sheet up, so the shade is right from the start and stays)
+                topLight.look(scene, barSpot, moreSpot, d.density, blockSpot, scene.raised((lay.pourAt.t - o.t) * (1f - lay.pour) - lay.coverLift))
             }
             val turned = fk >= 0.5f
-            val barLight = if (turned) false else topLight.bar
-            val playerInk = StatusInk.playerSays(fullTop, clipUnderBar && clipK >= 0.5f, lay.lyricsAlpha >= 0.5f, barLight, beside, pagesLight = !themeDark)
+            // (the sheet's face behind the icons, SheetLook.face: always a dark one)
+            val faceAtBar = sheetK >= 1f && lay.strip.t - lay.faceOver < o.t + win.insets.top / 2f
+            val barLight = if (turned || faceAtBar) false else topLight.bar
+            val playerInk = StatusInk.playerSays(fullTop, clipUnderBar && clipK >= 0.5f, lay.lyricsAlpha >= 0.5f, barLight, beside, pagesLight = !themeDark,
+                gap = !kind.split && lay.pages != null && com.oneuibook.siren.next.UnderPlayer.blackAtBar(motion.open.value, win.h, win.insets.top))
             androidx.compose.runtime.SideEffect {
                 StatusInk.player = playerInk
                 veilPages = win.statusBar && StatusInk.veil(beside, playerInk, !themeDark)
@@ -968,14 +1008,20 @@ fun PlayerScreen(
                 if (face != null && fc != null) {
                     if (flipWhole) StageBack(sceneArt, dark = themeDark)
                     StillFace(clipShow, fc, face, placeClip(fc), paneBox, clipEdgeStage, { 1f }, glow = flipWhole,
-                        round = if (fc.onCover) 0f else -1f, live = true, halves = halves, shown = shownAs)
+                        round = if (fc.onCover) 0f else -1f, live = true, halves = clipHalves, shown = shownAs)
                     if (flipWhole) { Veil(fc, { 1f }); BarShade() }
+                    // (it lands as the album's own cover, user 12-23 20:48 KST "맨 위는 앨범을 보여줘야지": that fills the frame
+                    // as it goes, over the clip's whole picture, so nothing behind shows through and the two never lie side by side)
+                    val m = FlipFrame.shrink(fk)
+                    Box(Modifier.fillMaxSize().graphicsLayer { alpha = FlipFrame.coverK(m) }) {
+                        CoverStage(shown.art, flightNow().frameInside(m), 0f, phone = false, coverOnly = true, halves = halves, shown = shownAs)
+                    }
                 } else CoverStage(shown.art, cv, 0f, phone = false, coverOnly = true, halves = halves, shown = shownAs)
             }
             // (one picture, on its way or landed: it is not made again as it lands)
             val flown = remember { androidx.compose.runtime.movableContentOf<@Composable () -> Unit> { it() } }
             @Composable fun StagePart() {
-            Box(Modifier.fillMaxSize().onGloballyPositioned { paneAt[0] = it }.glassSource(stageBackdrop)) {
+            Box(Modifier.fillMaxSize().then(unlessCovered).onGloballyPositioned { paneAt[0] = it }.glassSource(stageBackdrop)) {
                 // (b84 T1: while the cover's layer fades its poured cover is under it too, so the lyrics page's blur
                 // neither drops out at the movement's start nor jumps in at its end)
                 val pourUnder = lay.coverAlpha < 0.999f && lay.pour > 0.004f
@@ -1025,7 +1071,7 @@ fun PlayerScreen(
                     CrossArt(shown.art, ownArt, ownK) { a -> CoverStage(a, cv, if (o.t <= 0.5f) win.insets.top else 0f,
                         phone = lay.sheetTravel > 1f, mirror = lay.mirror * (1f - if (glowLive) faceK else 0f),
                         pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), pourMoves = pourMoves, dark = themeDark, radius = lay.coverRadius,
-                        coverK = (1f - faceK) * lay.thumbK, left = if (turning && flying) FlipFrame.leftK(FlipFrame.shrink(fk)) else -1f) }
+                        coverK = (1f - faceK) * lay.thumbK, lift = lay.coverLift, left = if (turning && flying) FlipFrame.leftK(FlipFrame.shrink(fk)) else -1f) }
                     // (3.6.0 item 4: the landing frame's still stands as its clip will, StillFace)
                     if (pendingStill != null && shownClip != null)
                         StillFace(clipShow, shownClip, pendingStill, placeClip(shownClip), paneBox, clipEdgeStage, { clipHide },
@@ -1105,7 +1151,7 @@ fun PlayerScreen(
                                 Veil(oc, { 1f })
                             } else CoverStage(dv.leaving, cv, if (o.t <= 0.5f) win.insets.top else 0f,
                                 phone = lay.sheetTravel > 1f, mirror = lay.mirror,
-                                pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), pourMoves = pourMoves, dark = themeDark, radius = lay.coverRadius, coverK = lay.thumbK)
+                                pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), pourMoves = pourMoves, dark = themeDark, radius = lay.coverRadius, coverK = lay.thumbK, lift = lay.coverLift)
                         }
                     }
                 }
@@ -1146,7 +1192,7 @@ fun PlayerScreen(
                     }
                 }).graphicsLayer { translationX = dx.dp.toPx() }) {
                     if (inArt != null) CoverStage(inArt, cv, if (o.t <= 0.5f) win.insets.top else 0f, phone = lay.sheetTravel > 1f,
-                        mirror = lay.mirror * (1f - inK), dark = themeDark, coverK = 1f - inK)
+                        mirror = lay.mirror * (1f - inK), dark = themeDark, coverK = 1f - inK, lift = lay.coverLift)
                     // (b68 J5: a song not known at all comes in as the stage's own ground, the album's colours, not a flat
                     // grey square)
                     else StageBack(shown.art, dark = themeDark)
@@ -1211,6 +1257,8 @@ fun PlayerScreen(
             val offNow by androidx.compose.runtime.rememberUpdatedState(off)
             val lyricsPos = remember { { lposNow() } }
             val lyricsSeek = remember { { ms: Long -> app.play.seek(ms + offNow) } }
+            val shareNow by androidx.compose.runtime.rememberUpdatedState({ page: List<LyricsTimeline.Shown>, i: Int -> shareLine(app, s.track, words, page, i) })
+            val lyricsShare = remember { if (com.oneuibook.siren.next.browse.SHARE_PICTURES) { page: List<LyricsTimeline.Shown>, i: Int -> shareNow(page, i) } else null }
             val lyricsKeep = remember { LyricsKeep() }
             if (words == null) lyricsKeep.drop()
             val version by app.browse.lyrics.version.collectAsState()
@@ -1248,15 +1296,15 @@ fun PlayerScreen(
                 val lyric by androidx.compose.animation.core.animateFloatAsState(
                     if (words != null && !drawn.isNaN()) lay.preview.h - drawn / d.density else if (words != null || waiting == LyricsFor.Looking) previewStyle.lineSp * 1.3f else 0f,
                     androidx.compose.animation.core.tween(SHADE_MS, easing = PlayerMotion.EASE), label = "sheetLyric")
-                val (from, whole, foot) = SheetLook.shadeAt(lay.strip.t, lay.content.t + win.insets.top, lyric)
+                val (from, whole, foot) = SheetLook.shadeAt(lay.strip.t + lay.headUp * motion.progress.sheet, lay.content.t + win.insets.top, lyric)
                 SheetShade(Modifier.placeTop(LBox(lay.content.l, from, lay.content.r, foot).offset(-o.l, -o.t)).ciMark("sheet_shade"), face, (whole - from) / (foot - from), shade * sheetK)
                 sheetFace = face
             }
             @Composable fun LyricsPart() {
             if (words != null) {
-                val pre = remember(words) { LyricsTimeline.shown(words, sing = false, preview = true) }
+                val pre = stillSame(remember(words) { LyricsTimeline.shown(words, sing = false, preview = true) })
                 val korean = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "ko"
-                val page = remember(words, s.singOn, korean) { LyricsTimeline.shown(words, s.singOn, preview = false, koreanCredits = korean) }
+                val page = stillSame(remember(words, s.singOn, korean) { LyricsTimeline.shown(words, s.singOn, preview = false, koreanCredits = korean) })
                 // (old drawSourceLine / drawEndSource: "가사 X · 번역 Y" over the first line and under the last; a tap opens
                 // the source sheet. 0.0.9 feedback, "가사 맨위 맨 아래에 출처 표기 하는거 없음")
                 val ctxL = androidx.compose.ui.platform.LocalContext.current
@@ -1274,15 +1322,20 @@ fun PlayerScreen(
                 // columns it goes with the queue coming beside it)
                 val out = previewOut(lay, motion)
                 val rise = lay.raise.let { up -> remember(lay.previewRoom, up, motion) { LineRise(lay.previewRoom) { motion.progress.sheet * up } } }
-                if (lay.preview.h > 1f && out < 1f) {
-                    val at = Modifier.at(lay.preview).ciMark("preview").testTag(TAG_PREVIEW).graphicsLayer {
-                        alpha = (1f - out) * previewBeside(lay, motion); translationY = -LyricsIn.PREVIEW_LIFT.dp.toPx() * out
-                        // (b65 G9: the fade without a layer of its own, which cut the line that reaches above the box)
-                        compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
-                    }.tap { motion.toggleLyrics() }
+                // (user 12-23, recording "가사 복귀 야니메이션 어색": taken away under the open page and made again on the way
+                // back, the line came in only once its picture was made, whole and at once, the player long there. It stays,
+                // hidden as the page is, and fades in from its first frame)
+                if (lay.preview.h > 1f) {
+                    val gone = out >= 1f
+                    val at = if (gone) Modifier.requiredSize(lay.preview.w.dp, lay.preview.h.dp).placedWhen(false)
+                        else Modifier.at(lay.preview).ciMark("preview").testTag(TAG_PREVIEW).placedWhen(!covered).graphicsLayer {
+                            alpha = (1f - out) * previewBeside(lay, motion); translationY = -LyricsIn.PREVIEW_LIFT.dp.toPx() * out
+                            // (b65 G9: the fade without a layer of its own, which cut the line that reaches above the box)
+                            compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
+                        }.tap { motion.toggleLyrics() }
                     // (b83 item 1: a phone on its side shows the raised block's one-line pill over the full card instead)
-                    if (lay.previewPill) LyricPill(pre, lpos, at, pillStyle, androidx.compose.ui.res.stringResource(R.string.lyrics_pill_open))
-                    else LyricsPreview(pre, lpos, at, previewStyle, onTop = { previewTop.floatValue = it }, rise = rise)
+                    if (lay.previewPill) LyricPill(pre, lpos, at, pillStyle, androidx.compose.ui.res.stringResource(R.string.lyrics_pill_open), resting = gone)
+                    else LyricsPreview(pre, lpos, at, previewStyle, onTop = { previewTop.floatValue = it }, rise = rise, resting = gone)
                 }
                 // (old setPanel(2) from the lyrics: the queue takes the lyrics' place, nothing of the lines under it; b30
                 // "가사창 계속 재생창 위 버튼 전부 겹쳐짐", diff item 24)
@@ -1303,7 +1356,16 @@ fun PlayerScreen(
                 val away = motion.progress.open <= 0f
                 // (feedback 2: laid out in the steady view, the part shown clipped out of it)
                 val view = lay.lyricsView ?: lay.lyrics
-                lyricsKeep.page(LyricsKeep.Page(page, view, lay.lyricsAnchor, style, lay.lyricsFoot != null, header, footer), coming, s.track?.id, win)?.let { p ->
+                // (and before the first opening of a song: its page is made at a rest while the player stands open, or it came in
+                // empty, its lines one by one once they were laid out)
+                val readyFor = LyricsKeep.For(page, style, s.track?.id, win)
+                var ahead by remember { mutableStateOf<LyricsKeep.For?>(null) }
+                val standing = !shut && motion.open.targetValue > 0.5f
+                androidx.compose.runtime.LaunchedEffect(readyFor, standing) {
+                    if (standing) { com.oneuibook.siren.next.look.Moving.rest(); ahead = readyFor }
+                }
+                lyricsKeep.page(LyricsKeep.Page(page, view, lay.lyricsAnchor, style, lay.lyricsFoot != null, header, footer), coming, s.track?.id, win,
+                    ahead = room && standing && ahead == readyFor)?.let { p ->
                     val clip = lay.lyrics
                     val m = if (!seen) Modifier.requiredSize(p.view.w.dp, p.view.h.dp).placedWhen(false)
                         else Modifier.at(view).ciMark("lyrics").testTag(TAG_PAGE).placedWhen(true).graphicsLayer {
@@ -1319,7 +1381,9 @@ fun PlayerScreen(
                             LyricsPage(p.lines, lyricsPos, lyricsSeek, Modifier.fillMaxSize(), anchor = p.anchor.dp, style = p.style, header = p.header, footer = p.footer,
                                 // (plan C4: the lines down to the foot, fading out over the last 24dp, so nothing of them shows
                                 // through the floating plateau; b68 K3: inside the library's one layer, no second layer of ours)
-                                footEdge = if (p.foot) lyricsFootEdge else null, resting = !coming || away, unseen = !seen || away)
+                                footEdge = if (p.foot) lyricsFootEdge else null, resting = !coming || away,
+                                // (closing, it is put away once the player stands, not in the middle of the movement)
+                                unseen = !seen && !(coming && motion.lyrics.targetValue < 0.5f) || away, onShare = lyricsShare)
                         }
                     }
                 }
@@ -1330,7 +1394,7 @@ fun PlayerScreen(
                     val text = LBox(b.l + LyricsLook.BIG_PAD, lay.lyrics.t, b.r - LyricsLook.BIG_PAD, b.b)
                     val style2 = style
                     LyricsPage(page, lpos, { app.play.seek(it + off) }, Modifier.at(text).ciMark("pane2").testTag(TAG_PANE2).graphicsLayer { alpha = a2 },
-                        anchor = lay.lyricsAnchor.dp, style = style2, header = header, footer = footer)
+                        anchor = lay.lyricsAnchor.dp, style = style2, header = header, footer = footer, onShare = lyricsShare)
                 }
             } else if (waiting != null) {
                 // (b83 item 13, user 12-12 "가사 아직 로딩 안될땐 눌러도 가사창으로 이동이 안됨": with no lines yet the
@@ -1388,14 +1452,17 @@ fun PlayerScreen(
             // two columns: the list in the right column, as the lyrics (old panelRect)
             // (SheetLook: a calm colour of the cover's, whole from the first part of the way)
             if (sheetFace != null) {
-                Box(Modifier.at(LBox(lay.content.l, lay.strip.t, lay.content.r, lay.content.b)).ciMark("sheet_face").graphicsLayer { alpha = SheetLook.faceK(sheetK) }
-                    .background(sheetFace, RoundedCornerShape(topStart = SheetLook.R.dp, topEnd = SheetLook.R.dp)))
+                val r = (SheetLook.R * (1f - motion.progress.tall)).dp
+                Box(Modifier.at(LBox(lay.content.l, lay.strip.t - lay.faceOver, lay.content.r, lay.content.b)).then(overBlock).ciMark("sheet_face").graphicsLayer { alpha = SheetLook.faceK(sheetK) }
+                    .background(sheetFace, RoundedCornerShape(topStart = r, topEnd = r)))
             }
             if (sheetOn && motion.info) {
                 // (beside the cover the song info starts under ⋮, old infoPaneTop; the phone's sheet has it under its head)
-                val infoBox = if (lay.sheetTravel > 1f) lay.sheetPanel
+                val infoBox = if (lay.sheetTravel > 1f) lay.sheetList
                     else lay.sheetPanel.copy(t = Layout.infoTop(lay.content.t + win.insets.top, lay.sheetPanel, lay.more))
-                SongInfo(Modifier.at(infoBox).graphicsLayer { alpha = lay.queueAlpha.coerceIn(0f, 1f) }, app, shown.track ?: s.track) {
+                val infoScroll = rememberScrollState()
+                SongInfo(Modifier.at(infoBox).then(overBlock).graphicsLayer { alpha = lay.queueAlpha.coerceIn(0f, 1f) }.panelPull(pull), app, shown.track ?: s.track,
+                    infoScroll, panelFoot(motion, infoScroll) { layNow.listUnder * d.density }) {
                     // (old leaveForPage: the sheet down and the player out of the way of the page that opens)
                     motion.run(motion.sheet, 0f)
                     if (splits) motion.run(motion.expand, 0f) else motion.run(motion.open, 0f)
@@ -1407,10 +1474,11 @@ fun PlayerScreen(
             val queueOn = sheetOn && !motion.info
             val asSheet = lay.sheetTravel > 1f
             queueAhead.list(queueOn, queueNow)?.let { q ->
-                Box(Modifier.at(lay.sheetPanel).placedWhen(queueOn).graphicsLayer { alpha = lay.queueAlpha.coerceIn(0f, 1f) }) {
+                val under = { layNow.listUnder * d.density }
+                Box(Modifier.at(lay.sheetList).placedWhen(queueOn).then(overBlock).graphicsLayer { alpha = lay.queueAlpha.coerceIn(0f, 1f) }.panelPull(pull)) {
                     Queue(app, q, queueAhead.rows(queueOn), queueAhead.scroll, actions, top = if (asSheet) 4f else 0f,
                         end = if (asSheet) PANEL_SIDE else Layout.queueEnd(lay.sheetPanel, lay.more),
-                        toLyrics = if (asSheet) null else ({ motion.toggleLyrics() })) {
+                        toLyrics = if (asSheet) null else ({ motion.toggleLyrics() }), foot = panelFoot(motion, queueAhead.scroll, under), under = under) {
                         // (old leaveForPage, as the song info's)
                         motion.run(motion.sheet, 0f)
                         if (splits) motion.run(motion.expand, 0f) else motion.run(motion.open, 0f)
@@ -1452,7 +1520,7 @@ fun PlayerScreen(
                 from,
                 if (auto) s.upNext.firstOrNull()?.let { "${it.title} · ${it.artist}" }.orEmpty() else s.context.name.ifEmpty { shownTrack?.album.orEmpty() },
                 label.copy(name = outName), dark, back = stageBackdrop, wash = if (com.oneuibook.siren.next.settings.Looks.plateauGlow) s.palette.glow.take(2) else null, count = s.context.count, onTap = { motion.toggleSheet() }, onOutput = actions::output, onPill = { if (swipeUp()) motion.sheetUpOrDown() else motion.toggleSheet() },
-                content = lay.stripContent, face = com.oneuibook.siren.next.settings.Looks.plateauFace)
+                content = lay.stripContent, face = com.oneuibook.siren.next.settings.Looks.plateauFace, modifier = overBlock)
             // (old drawPlateauLyricsBg: the card's ground is the player's background and, on one column, the mirror, at the
             // card's place, never the cover: where the card reaches over the cover it does not show through)
             val pl = lay.plateau
@@ -1484,7 +1552,7 @@ fun PlayerScreen(
                     }
                 }
             }
-            if (plA > 0.004f) Box(Modifier.at(pl).graphicsLayer { alpha = plA }.then(if (controlsAway) Swallow else Modifier)) {
+            if (plA > 0.004f) Box(Modifier.at(pl).placedWhen(!covered).graphicsLayer { alpha = plA }.then(if (controlsAway) Swallow else Modifier)) {
             Plateau(s.copy(track = shownTrack), LBox(0f, 0f, pl.w, pl.h), sheetK, lay.form, label, slideActions,
                 dark, lay.formTo, lay.formK, lay.plateauFold, compact = lay.plateauCompact, narrow = lay.plateauNarrow, foldWash = if (lay.plateauFold > 0f) foldWash else null,
                 // (0.0.7 feedback 16, "커버 가로에서 하단바 눌렀는데 가사 전체 종료가 아니라 탐색으로 가짐": the folded card
@@ -1494,8 +1562,8 @@ fun PlayerScreen(
                 accent = PlayerAccent.animated(app.browse.app, com.oneuibook.siren.next.settings.Looks.plateauFace, themeDark, s.palette.corners.firstOrNull() ?: 0),
                 // (a slide under way, the song shown still the one it began on: the title goes with the cover)
                 lead = moves.incoming?.takeIf { moves.holdFor != null && moves.holdFor == shownTrack?.id }) {
-                CrossArt(shown.art, ownArt, ownK) { a -> StageGround(a, LBox(o.l - pl.l, o.t - pl.t, o.r - pl.l, o.b - pl.t), lay.cover.offset(-pl.l, -pl.t),
-                    phone = lay.sheetTravel > 1f, mirror = lay.mirror * (1f - cardK), dark = themeDark, pour = lay.pour, pourAt = lay.pourAt.offset(-pl.l, -pl.t), pourMoves = pourMoves) }
+                CrossArt(shown.art, ownArt, ownK) { a -> StageGround(a, LBox(o.l - pl.l, o.t - pl.t - lay.coverLift, o.r - pl.l, o.b - pl.t - lay.coverLift), lay.cover.offset(-pl.l, -pl.t),
+                    phone = lay.sheetTravel > 1f, mirror = lay.mirror * (1f - cardK), dark = themeDark, pour = lay.pour, pourAt = lay.pourAt.offset(-pl.l, -pl.t - lay.coverLift), pourMoves = pourMoves) }
                 // (a clip showing: the card's ground is its glow where the mirror was; the clip's foot behind the card
                 // does not show through, as the cover's does not, 4.1)
                 // (b68 N5: only as much as the card lies over the clip's column; a card in the other column, on two columns,
@@ -1696,6 +1764,13 @@ private fun leave(motion: PlayerMotion, splits: Boolean) {
     if (splits) motion.run(motion.expand, 0f) else motion.run(motion.open, 0f)
 }
 
+/** A long press on line [i] of the lyrics [page]: the lines for a picture to share are chosen, that one already. */
+private fun shareLine(app: SirenApp, t: com.oneuibook.siren.next.state.Track?, words: com.oneuibook.siren.next.lyrics.Lyrics?, page: List<LyricsTimeline.Shown>, i: Int) {
+    if (t == null || words == null) return
+    val at = com.oneuibook.siren.next.browse.ShareJob.rowOf(com.oneuibook.siren.next.browse.ShareJob.rows(words), page, i)
+    if (at >= 0) app.sharing = com.oneuibook.siren.next.browse.ShareJob.lyrics(t, words, at)
+}
+
 /**
  * Aa (old lyricsQuickMenu): the lyrics' size −/+ and the sync ±0.25 s (both stay open, their value in the title), the
  * Korean translation, "가사 여기서 시작" for synced lyrics, back to the guessed start once moved, and the lyrics settings.
@@ -1739,12 +1814,12 @@ internal fun aaEntries(c: android.content.Context, app: SirenApp, id: TrackId?, 
     }
     // (old lyricsQuickMenu's "가사 직접 연결": the song's lyrics picked by hand, b32 item 8)
     app.store.value.track?.takeIf { it.id == id }?.let { t ->
-        // (old F1: a card of a few lyric lines, from the line the user picks)
-        if (words != null && words.lines.any { !it.note && it.text.isNotBlank() })
+        // (old F1, docs/LYRICS_SHARE_PLAN.md: a picture of a few lyric lines; the one sung now chosen, on the lyrics' own clock)
+        val rows = words?.let { com.oneuibook.siren.next.browse.ShareJob.rows(it) }.orEmpty()
+        if (words != null && rows.isNotEmpty())
             e += MenuEntry(c.getString(R.string.lyrics_share), com.oneuibook.siren.next.browse.BIcon.LINK) {
-                // (old: the line sung now, synced lyrics only, on the lyrics' own clock)
-                val at = if (words.synced) words.lineAt(app.store.value.let { st -> app.lyricClock.at(st.playback, st.track?.id, android.os.SystemClock.elapsedRealtime()) } - app.lyricOffsets.shiftOf(id)) else 0
-                app.sharing = com.oneuibook.siren.next.browse.ShareLines(t, com.oneuibook.siren.next.lyrics.LyricsCard.texts(words), at)
+                val now = app.store.value.let { st -> app.lyricClock.at(st.playback, st.track?.id, android.os.SystemClock.elapsedRealtime()) } - app.lyricOffsets.shiftOf(id)
+                app.sharing = com.oneuibook.siren.next.browse.ShareJob.lyrics(t, words, com.oneuibook.siren.next.browse.ShareJob.sung(rows, now))
             }
         e += MenuEntry(c.getString(R.string.lyrics_hook), com.oneuibook.siren.next.browse.BIcon.LINK) { app.linking = t }
         // (old Prism 9.5 A1A6: write or edit this song's lyrics; saved lyrics win over every online source)
@@ -1781,18 +1856,19 @@ private fun IconChip(g: Glyph, mark: String = "", onClick: () -> Unit) {
 /**
  * The queue under the strip, as the old queueList: "계속 재생" with where it plays from (24dp in), then the songs, each
  * 44dp art (radius 7), title 15sp medium, artist 13sp at 60%, rows 14dp in and 16dp from the sheet's sides. The first
- * [made] rows are there ([QueueAhead]).
+ * [made] rows are there ([QueueAhead]). [foot], [under]: the room under the last row and how much of the list is under the
+ * window's foot on the phone's sheet, px ([PanelPull]).
  */
 @Composable
 internal fun Queue(
     app: SirenApp, s: QueueList, made: Int, scroll: androidx.compose.foundation.ScrollState, actions: PlateauActions, top: Float, end: Float,
-    toLyrics: (() -> Unit)?, leave: () -> Unit,
+    toLyrics: (() -> Unit)?, foot: () -> Int = { 0 }, under: () -> Float = { 0f }, leave: () -> Unit,
 ) {
     val rows = s.rows
     val from = s.context.name.ifEmpty { s.track?.album.orEmpty() }
     val fromUri = s.context.uri
     // (old placeQueue: 4dp over the list in the phone's sheet, none beside the cover)
-    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(top = top.dp, bottom = 16.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).footRoom(foot).padding(top = top.dp, bottom = 16.dp)) {
         // (old loadQueue: a row of wide capsules, shuffle, repeat and autoplay ∞, and beside the cover the way over to the
         // lyrics; diff item 30)
         // (b42, user "다음 재생도!": the queue stands as far from the sides as the plateau, as the song info's cards do:
@@ -1832,7 +1908,7 @@ internal fun Queue(
         }
         if (rows.isEmpty()) BasicText(stringResource(R.string.queue_empty), Modifier.padding(horizontal = (PANEL_SIDE + 14f).dp, vertical = 10.dp),
             style = TextStyle(color = Color(0x99FFFFFF), fontSize = 14.sp))
-        QueueRows(rows, s.track, remember(s) { QueueEdit(minOf(s.left, rows.size), app::queueRemove, app::queueMove) }, s.there, scroll, made) { app.playFromQueue(it) }
+        QueueRows(rows, s.track, remember(s) { QueueEdit(minOf(s.left, rows.size), app::queueRemove, app::queueMove) }, s.there, scroll, made, under) { app.playFromQueue(it) }
     }
     DeskSide(scroll)
 }
@@ -1922,7 +1998,7 @@ private fun Handle(m: Modifier, win: WindowSpec, motion: PlayerMotion, share: ()
                     drop()
                     val vx = v.calculateVelocity().x / density
                     // (BitChord study 12-12: a short haptic as the handle settles into the full window or back)
-                    if (motion.expand.value > 0f) { Haptics.play(view, Haptics.Kind.SNAP); motion.release(motion.expand, -vx / win.w) }
+                    if (motion.at(motion.expand) > 0f) { Haptics.play(view, Haptics.Kind.SNAP); motion.release(motion.expand, -vx / win.w) }
                     release(vx)
                     v.resetTracking()
                 },

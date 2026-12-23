@@ -77,7 +77,7 @@ class SirenApp : Application() {
         internal set // tests put in one that reads made-up files
     /**
      * b83 item 7: an album page's square moving cover asked for ([com.oneuibook.siren.next.art.MotionStore.followPage]):
-     * the album's uri ("spotify:album:…" / "apple:album:…"), its artist and its name; b83 item 8, its editor's notes
+     * the album's uri ("spotify:album:…" / "ytm:MPRE…" / a file's [com.oneuibook.siren.next.art.MotionStore.localAlbum] / "apple:album:…"), its artist and its name; b83 item 8, its editor's notes
      * too ([notes]). [cover] false: the page shows no cover (Apple's album list), its notes only.
      */
     var followAlbumPage: (uri: String, artist: String, name: String, cover: Boolean) -> Unit = { _, _, _, _ -> }
@@ -106,8 +106,8 @@ class SirenApp : Application() {
     var linking by androidx.compose.runtime.mutableStateOf<com.oneuibook.siren.next.state.Track?>(null)
     /** The song whose lyrics are being written or edited by hand ("가사 직접 입력·편집", old LyricsEdit). */
     var editing by androidx.compose.runtime.mutableStateOf<com.oneuibook.siren.next.state.Track?>(null)
-    /** The song whose "가사 공유" line list is up (old shareLyricsMenu). */
-    var sharing by androidx.compose.runtime.mutableStateOf<com.oneuibook.siren.next.browse.ShareLines?>(null)
+    /** What the share screen is up for: a song's lyrics ("가사 공유", a long press on a line), a song, an album or a playlist. */
+    var sharing by androidx.compose.runtime.mutableStateOf<com.oneuibook.siren.next.browse.ShareJob?>(null)
     /** 3.2.0 C3: the "내 움직이는 커버" sheet's song / album, or null. */
     var myMotionAsk by androidx.compose.runtime.mutableStateOf<com.oneuibook.siren.next.browse.MyMotionAsk?>(null)
     /** 3.3.0 E3: the cover edit screen, over everything (a photo of the user's cover, a shared playlist's cover). */
@@ -362,6 +362,7 @@ class SirenApp : Application() {
         library = com.oneuibook.siren.next.local.PhoneLibrary(this, io, prefs, finder = Executors.newSingleThreadExecutor { r -> Thread(r, "local-find") })
         net = com.oneuibook.siren.next.net.NetMusic(this, prefs, library)
         library.onReload = { io.execute { net.publish() } }
+        library.netFile = { t -> t.net?.let { n -> com.oneuibook.siren.next.local.FileFacts(bytes = net.size(n), place = net.sources.get(n.substringBefore('.'))?.name.orEmpty(), added = t.added) } }
         com.oneuibook.siren.next.local.LocalArt.netMissing = { f -> net.makeArt(f) }
         val focus = com.oneuibook.siren.next.local.LocalFocus(this, { local.onFocusChange(it) }, { if (!ownSwitch()) local.onNoisy() })
         local = com.oneuibook.siren.next.local.LocalPlayback(store, library, prefs,
@@ -610,7 +611,7 @@ class SirenApp : Application() {
                     if (appleId != null) com.oneuibook.siren.next.art.MotionStore.Look(appleId) else findAlbum(artist, name)
                 }
                 val key = com.oneuibook.siren.next.art.MotionStore.pageKey(uri)
-                if (appleId != null || uri.startsWith("spotify:album:")) { if (cover) motion.followPage(key, find); notes.follow(key, find) }
+                if (appleId != null || com.oneuibook.siren.next.art.MotionStore.byName(uri)) { if (cover) motion.followPage(key, find); notes.follow(key, find) }
             }
         }
         val ttmlMisses = com.oneuibook.siren.next.lyrics.Misses(java.io.File(cacheDir, "lyrics_ttml_miss.json"), com.oneuibook.siren.next.lyrics.AppleTtml.MISS_TTL_MS)
@@ -680,7 +681,11 @@ class SirenApp : Application() {
                     w.title, w.artist, w.album, if (t.durationMs > 0) t.durationMs else w.durationMs, w.art ?: t.artUrl, albumId = w.albumId)
             } ?: t
         }
+        val madePron = com.oneuibook.siren.next.lyrics.MadePron(lyrics, Executors.newSingleThreadExecutor(), com.oneuibook.siren.next.lyrics.TransMemory::open) {
+            korean && !ci && android.os.Build.FINGERPRINT != "robolectric" && browse.lyrics.online()
+        }
         lyrics.onFound = { t, r ->
+            madePron.add(t, r)
             val lp = browse.lyrics
             if (!ci && r.synced && korean && lp.koTrans() && "youtube" in lp.asked(sync = false) && videoOcr.enabled(this)
                 && videoOcr.startsByItself(r, { videoOcr.reapplies(this, r, t.id.value) }, { pins.shown(t.id.value) != null })) videoOcr.request(this, t)

@@ -22,6 +22,8 @@ class UnifiedHomeRig(name: String, ytm: Boolean = true, device: Boolean = true, 
     val m = BrowseModel(f.spotify, f.prefs, { spotify }, io)
     /** What YouTube Music was asked (browse ids). */
     val asked: MutableList<String> = java.util.Collections.synchronizedList(ArrayList())
+    /** Its home: the account's quick picks, mixes, albums, four lists of its editors (real ones of 12-23) and three artists. */
+    @Volatile var home = "feed_home_full.json"
 
     init {
         RecapStore.reset()
@@ -33,8 +35,11 @@ class UnifiedHomeRig(name: String, ytm: Boolean = true, device: Boolean = true, 
         Ytm.http = Http { _, _, _, body ->
             val id = JSONObject(body ?: "{}").optString("browseId")
             asked += id
-            if (id == "FEmusic_home" || id == "FEmusic_liked_playlists") HttpResponse(200, fixture("feed_home_signedin.json"))
-            else if (id == "FEmusic_explore") HttpResponse(200, fixture("feed_explore.json"))
+            if (id == "FEmusic_home") HttpResponse(200, fixture(home))
+            else if (id == "FEmusic_liked_playlists" || id == "FEmusic_liked_albums") HttpResponse(200, fixture("feed_home_signedin.json"))
+            else if (id == "FEmusic_explore") HttpResponse(200, fixture("feed_new.json"))
+            else if (id == "FEmusic_moods_and_genres") HttpResponse(200, fixture("feed_moods.json"))
+            else if (id == "FEmusic_charts") HttpResponse(200, fixture("feed_charts.json"))
             else HttpResponse(404, """{"error":{"code":404}}""")
         }
         YtmAuth.init(f.ctx.getSharedPreferences("$name-ytm", Context.MODE_PRIVATE))
@@ -46,7 +51,13 @@ class UnifiedHomeRig(name: String, ytm: Boolean = true, device: Boolean = true, 
                 addRow(arrayOf<Any?>(2L, "밤양갱", "비비", "밤양갱", 11L, 201_000L, 200L, 1, "비비"))
                 addRow(arrayOf<Any?>(3L, "Solo", "Other", "Aside", 12L, 90_000L, 400L, 1, "Other"))
             } }
-            m.local = PhoneLibrary(f.ctx, { it.run() }, f.prefs, rows = rows, permitted = { true })
+            // id, genre, folder
+            val shelves = { MatrixCursor(arrayOf("_id", "genre", "relative_path")).apply {
+                addRow(arrayOf<Any?>(1L, "J-Pop", "Music/Vaundy/"))
+                addRow(arrayOf<Any?>(2L, "R&B", "Music/"))
+                addRow(arrayOf<Any?>(3L, "J-POP", "Music/"))
+            } }
+            m.local = PhoneLibrary(f.ctx, { it.run() }, f.prefs, rows = rows, permitted = { true }, shelfRows = shelves)
         }
         m.playlists = UnifiedPlaylists(File(f.ctx.filesDir, "$name-upl").apply { deleteRecursively(); mkdirs() }, { "Liked" }).also { p ->
             for (n in listOf("드라이브 믹스", "Empty one")) p.create(n, "")

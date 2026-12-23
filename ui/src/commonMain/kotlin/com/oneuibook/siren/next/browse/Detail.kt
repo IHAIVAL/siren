@@ -120,6 +120,7 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
     val ytmPage = if (ytm) rememberYtmPage(opened, attempt) else null
     val got = ytmPage?.map { it.songs } ?: rememberLoaded(m.spotify, opened.uri to attempt) { DetailLoad.tracks(m.spotify, opened) }
     val item = (ytmPage as? Loaded.Ok)?.value?.head ?: opened
+    val ytmAbout = (ytmPage as? Loaded.Ok)?.value?.about.orEmpty()
     val tracks = (got as? Loaded.Ok)?.value.orEmpty()
     if (tracks.isNotEmpty() && !ytm) LaunchedEffect(tracks) { m.liked.check(tracks.filter { it.isTrack }.map { it.id }) }
     fun play(i: Int, shuffle: Boolean = false) {
@@ -146,7 +147,9 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
     val myClip = remember(myChanges, item.uri, albumArtist) { if (isAlbum) app?.myMotion?.albumClip(albumArtist, item.title)?.takeIf { it.onCover } else null }
     val motionClip = myClip ?: motionPages?.get(com.oneuibook.siren.next.art.MotionStore.pageKey(item.uri))
     val notesPages = app?.let { a0 -> if (isAlbum) a0.notes.ready.collectAsState().value else null }
+    // (Apple Music's words of the album; a YouTube Music album without them has its own page's, UNIFIED_GAPS_PLAN 2.4)
     val albumNotes = notesPages?.get(com.oneuibook.siren.next.art.MotionStore.pageKey(item.uri))
+        ?: ytmAbout.takeIf { it.isNotEmpty() }?.let { t -> remember(t) { com.oneuibook.siren.next.art.AppleMotion.Notes("", t, "") } }
     var notesOpen by remember { mutableStateOf(false) }
     // (2.10.2, user 12-14 "플러스 눌렀을때 스포티에 좋아요 넣는건 어디가고": a Spotify album's ＋ likes it on Spotify too, as
     // the plateau's ＋ does for a song; null: not known yet)
@@ -156,11 +159,11 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
     if (spotifyAlbum && pageMenu && albumLiked == null) LaunchedEffect(item.uri) {
         albumLiked = withContext(Dispatchers.IO) { runCatching { SavedLists.albumSaved(m.spotify, item.id) }.getOrDefault(false) }
     }
-    val sharable = m.playlists != null && tracks.any { it.isTrack }
+    val sharable = m.playlists != null && tracks.any { it.isTrack || ItemMenu.isYtmSong(it) }
     // (docs/UNIFIED_MODE_PLAN.md §4.4: a service's playlist copied into one of the app's own, whatever plays its songs)
     val bringable = m.playlists != null && !isAlbum && !DetailLoad.isShow(item) && tracks.any { com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromItem(it) != null }
     if (isAlbum) AlbumBody(m, a, item, padding, got, tracks, liked, albumArtist, motionClip, albumNotes, { notesOpen = true },
-        { i, sh -> play(i, sh) }, if (sharable || spotifyAlbum) ({ pageMenu = true }) else null, { attempt++ })
+        { i, sh -> play(i, sh) }, if (sharable || spotifyAlbum || ytm) ({ pageMenu = true }) else null, { attempt++ })
     else PageFrame(item.title, padding, onBack = { m.back() }) {
         item(key = "head") {
             BoxWithConstraints(Modifier.fillMaxWidth().splitWidth(LocalSplitMove.current)) {
@@ -217,10 +220,12 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
                     if (!ok) { albumLiked = was; m.menu.say(R.string.action_failed) }
                 }
             })
+            val page = (ytmPage as? Loaded.Ok)?.value
+            if (ytm && isAlbum && page != null) addAll(ytmAlbumRows(m, a, opened, page))
             if (sharable) add(MenuEntry(stringResource(R.string.upl_add_all), BIcon.LIST) {
                 val album = DetailLoad.isAlbum(item)
                 // (an album's songs come without the album's picture and name)
-                val songs = tracks.filter { it.isTrack }.map { t ->
+                val songs = tracks.filter { it.isTrack || ItemMenu.isYtmSong(it) }.map { t ->
                     t.copy(image = t.image ?: item.image, albumName = t.albumName.ifEmpty { if (album) item.title else "" },
                         albumUri = t.albumUri.ifEmpty { if (album) item.uri else "" })
                 }
@@ -229,6 +234,26 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
             if (bringable) add(MenuEntry(stringResource(R.string.upl_bring), BIcon.UNIFIED) { m.bring(item) })
         }) { pageMenu = false }
     }
+}
+
+/**
+ * What a YouTube Music album's ＋ and ⋮ hold besides the app's own playlists (UNIFIED_GAPS_PLAN 1, item 6): into the
+ * account's library or out of it, into what plays, and its page in YouTube Music's app.
+ */
+@Composable
+private fun ytmAlbumRows(m: BrowseModel, a: BrowseActions, item: BrowseItem, page: YtmPages.Page): List<MenuEntry> = buildList {
+    val ctx = LocalContext.current
+    val was = YtmPages.kept(item.uri)?.saved ?: page.saved
+    if (was != null && page.listId.isNotEmpty() && com.oneuibook.siren.next.ytm.Ytm.catalog.signedIn)
+        add(MenuEntry(stringResource(if (was) R.string.ytm_album_unsave else R.string.ytm_album_save), if (was) BIcon.HEART_FILL else BIcon.HEART) {
+            m.ui.launch {
+                val now = withContext(Dispatchers.IO) { runCatching { YtmPages.saveAlbum(item, page, !was) }.getOrNull() }
+                m.menu.say(if (now != !was) R.string.action_failed else if (now) R.string.ytm_album_saved else R.string.ytm_album_unsaved)
+            }
+        })
+    add(MenuEntry(stringResource(R.string.play_next), BIcon.PLAYLIST_GO) { m.menu.enqueueAll(a, page.songs, true) })
+    add(MenuEntry(stringResource(R.string.add_to_queue), BIcon.LIST) { m.menu.enqueueAll(a, page.songs, false) })
+    add(MenuEntry(stringResource(R.string.open_in_ytm), BIcon.LINK) { ItemMenu.openInYtm(ctx, item) })
 }
 
 /**
@@ -252,8 +277,9 @@ private fun AlbumBody(m: BrowseModel, a: BrowseActions, item: BrowseItem, paddin
     val menu = LocalItemMenu.current
     CoverPageFrame(m, item.title, cover, padding, {
         RoundBarButton(BIcon.LINK, ctx.getString(R.string.share)) { ItemMenu.share(ctx, item) }
-        // (the item menu is Spotify's: save, open in Spotify; a YouTube Music album has none of those)
+        // (the item menu is Spotify's: save, open in Spotify; a YouTube Music album has its own, the ＋'s)
         if (menu != null && !ytm) RoundBarButton(BIcon.MORE_V, "more") { menu(item) }
+        else if (ytm && onAdd != null) RoundBarButton(BIcon.MORE_V, "more") { onAdd() }
     }) { form ->
         item(key = "head") {
             Box(Modifier.fillMaxWidth().splitWidth(form.move)) {

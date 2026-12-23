@@ -38,6 +38,7 @@ fn backing(v: &Value) -> Backing {
         words: list(v, "words", word),
         trans: opt(v, "trans"),
         pron: opt(v, "pron"),
+        pron_made: None,
     }
 }
 
@@ -49,6 +50,7 @@ fn line(v: &Value) -> Line {
         words: v["words"].as_array().map(|w| w.iter().map(word).collect()),
         trans: opt(v, "trans"),
         pron: opt(v, "pron"),
+        pron_made: None,
         explicit_end: is(v, "explicitEnd"),
         note: is(v, "note"),
         voice: long(v, "voice") as i32,

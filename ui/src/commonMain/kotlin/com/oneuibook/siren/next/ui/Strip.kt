@@ -85,6 +85,7 @@ fun NowStrip(
      * off, the cover, texts, grabber and output icon stay over the mirror, white with the lyric preview's letter shadow.
      */
     face: Boolean = true,
+    modifier: Modifier = Modifier,
 ) {
     if (alpha <= 0.01f || box.w <= 1f || box.h <= 1f) return
     // (the sheet up: the strip is the dark sheet's head, white on it, its own face gone as the sheet's comes in)
@@ -94,7 +95,7 @@ fun NowStrip(
     val r = lerp(SHEET_R, squircleRadius(box.w, box.h), wide)
     val one = wide >= 0.5f
     Box(
-        Modifier.offset(box.l.dp, box.t.dp).requiredSize(box.w.dp, box.h.dp).ciMark("strip").graphicsLayer { this.alpha = alpha }
+        modifier.offset(box.l.dp, box.t.dp).requiredSize(box.w.dp, box.h.dp).ciMark("strip").graphicsLayer { this.alpha = alpha }
             .tap(Mark.NONE, onClick = onPill),
     ) {
         // (old GlassChip card / sheet: the plateau's dark glass, light frost in the light theme, over what is behind

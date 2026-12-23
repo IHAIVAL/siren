@@ -29,8 +29,11 @@ import kotlin.math.sign
  * the top of the full window and at the cover's right and foot on its side; the sheet has none and only moves.
  *
  * The background is made off the UI thread once per cover and size; [changed] runs (main thread) when it is ready.
+ *
+ * [still]: one picture for a worker thread that is drawn once and whole (the pictures to share, share/ShareCard): the
+ * background is made in the drawing itself, and nothing of it takes the place of what the player keeps.
  */
-class Stage(private val changed: () -> Unit) {
+class Stage(private val still: Boolean = false, private val changed: () -> Unit) {
     private val main = Handler(Looper.getMainLooper())
     private val bgFx = MusicBackgroundRenderer()
 
@@ -254,7 +257,7 @@ class Stage(private val changed: () -> Unit) {
         // plateau's own coordinates, so as the plateau moved (the lyrics page's controls dipping 12dp) both moved alike
         // and the same picture was blurred again on the main thread every frame, RenderThread sample 2.0.2)
         Poured.place(rect, pourArt, pouredAt)
-        var page = pouredPage?.takeIf { it.shows(src, pouredAt) } ?: Poured.find(src, pouredAt)
+        var page = pouredPage?.takeIf { it.shows(src, pouredAt) } ?: if (still) Poured.make(src, pouredAt, keep = false) else Poured.find(src, pouredAt)
         if (page == null) {
             if (pourMoves && pouredBetween(c, src, (k * POURED_A).coerceIn(0f, 1f))) return
             page = Poured.make(src, pouredAt)
@@ -297,6 +300,7 @@ class Stage(private val changed: () -> Unit) {
         if (w < 2 || h < 2) return m.fx
         val key = "${w}x$h${if (dark) "d" else "l"}"
         if (m.fx != null && m.fxKey == key) return m.fx
+        if (still) return MusicBackgroundEffect.build(null, cover, w, h, density, dark, keep = false).also { m.fx = it; m.fxKey = key }
         if (m.fxAsk == key) return m.fx
         m.fxAsk = key
         MusicBackgroundEffect.inline = inline
@@ -365,6 +369,7 @@ class Stage(private val changed: () -> Unit) {
     private val bandP = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
     private val bandM = Matrix()
     private val maskP = Paint().apply { blendMode = BlendMode.DST_IN }
+    private val sheetPen = MirrorCanvas.Pen()
 
     /**
      * The sheet laid so its cover cell is the cover, clipped to the pane (no sharp band at the edges any more: b30 "미러
@@ -376,7 +381,7 @@ class Stage(private val changed: () -> Unit) {
         if (Without.MIRROR.now) return
         val ly = c.saveLayer(rect, null)
         val t0 = com.oneuibook.siren.next.ci.FrameStats.begin("stage.mirror")
-        MirrorCanvas.draw(c, sheet, art, 1f)
+        MirrorCanvas.draw(c, sheet, art, 1f, sheetPen)
         com.oneuibook.siren.next.ci.FrameStats.end("stage.mirror", t0)
         val minGap = Mirror.SIDE_MIN_GAP_DP * density
         val gl = art.left - rect.left; val gr = rect.right - art.right

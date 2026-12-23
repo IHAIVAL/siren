@@ -32,21 +32,31 @@ class UnifiedHomeTest {
         context = PlayContext(if (uri == null) ContextKind.NONE else ContextKind.PLAYLIST, name, null, uri),
         playback = Playback(playing = true, positionMs = 0, reportedAtMs = at, durationMs = 201_000))
 
-    private val short = listOf(UnifiedRow.RECENT, UnifiedRow.HEARD, UnifiedRow.PLAYLISTS, UnifiedRow.QUICK, UnifiedRow.TODAY, UnifiedRow.ADDED)
+    private val twelve = listOf(UnifiedRow.RECENT, UnifiedRow.MIXES, UnifiedRow.MOODS, UnifiedRow.HEARD, UnifiedRow.QUICK, UnifiedRow.LISTS, UnifiedRow.PLAYLISTS,
+        UnifiedRow.NEW_MUSIC, UnifiedRow.TODAY, UnifiedRow.LIKELY, UnifiedRow.RANKINGS, UnifiedRow.ADDED)
 
-    @Test fun sixRowsAreOnAndTheOthersWaitInTheSettings() {
+    @Test fun twelveRowsAreOnAndTheOthersWaitInTheSettings() {
         val r = rig("uh_rows")
         val h = r.m.unifiedHome
-        assertEquals(short, h.rows { true })
-        assertEquals("a signed-out source's rows go", short - UnifiedRow.TODAY - UnifiedRow.QUICK, h.rows { it == Source.LOCAL })
+        assertEquals(twelve, h.rows { true })
+        assertEquals("a signed-out source's rows go", twelve - UnifiedRow.MOODS - UnifiedRow.QUICK, h.rows { it == Source.LOCAL })
         h.set(UnifiedRow.CHARTS, true)
         h.set(UnifiedRow.RECENT, false)
-        h.setOrder(listOf(UnifiedRow.CHARTS, UnifiedRow.TODAY))
-        assertEquals("the kept order first, the rows it doesn't name after it", listOf(UnifiedRow.CHARTS, UnifiedRow.TODAY, UnifiedRow.HEARD,
-            UnifiedRow.PLAYLISTS, UnifiedRow.QUICK, UnifiedRow.ADDED), h.rows { true })
+        h.setOrder(listOf(UnifiedRow.CHARTS) + (UnifiedRow.entries - UnifiedRow.CHARTS))
+        assertEquals("the kept order", listOf(UnifiedRow.CHARTS) + (twelve - UnifiedRow.RECENT), h.rows { true })
         assertTrue("Spotify's own home is as it was", HomePrefs.ROWS.all(r.m.homePrefs::on) && r.m.homePrefs.order() == HomePrefs.USER_ROWS)
         h.resetOrder()
         assertEquals(UnifiedRow.entries.toList(), h.order())
+    }
+
+    @Test fun aRowNewWithThisVersionComesWhereItBelongsInAnOrderKeptBefore() {
+        val r = rig("uh_order")
+        // (3.15.0's order, the quick picks moved to the top by the user)
+        r.m.prefs.edit().putString("uhome_order", "quick,recent,heard,playlists,today,added,new_for_you,liked,saved_albums,artists,artist_records,new_albums,charts,ytm_rest,device_albums").commit()
+        val shown = r.m.unifiedHome.rows { true }
+        assertEquals("each new one after the row it follows at first", listOf(UnifiedRow.QUICK, UnifiedRow.LISTS, UnifiedRow.RECENT, UnifiedRow.MIXES, UnifiedRow.MOODS, UnifiedRow.HEARD,
+            UnifiedRow.PLAYLISTS, UnifiedRow.NEW_MUSIC, UnifiedRow.TODAY, UnifiedRow.LIKELY, UnifiedRow.RANKINGS, UnifiedRow.ADDED), shown)
+        assertEquals("none is lost", UnifiedRow.entries.toSet(), r.m.unifiedHome.order().toSet())
     }
 
     @Test fun theSongsHeardAreEverySourcesAndTheSameOneIsOnce() {
@@ -126,14 +136,17 @@ class UnifiedHomeTest {
         assertFalse(m.seen().any { it.uri == "spotify:album:s1" })
     }
 
-    @Test fun exploreStartsAtTheFirstSourceOfThePlayOrderAndKeepsTheOnePicked() {
+    @Test fun exploreStartsAtEverySourceAndKeepsTheOnePicked() {
         val r = rig("uh_explore")
         assertEquals(listOf(Source.SPOTIFY, Source.YTM, Source.LOCAL), UnifiedExplore.sources(r.m))
-        assertEquals(Source.SPOTIFY, UnifiedExplore.source(r.m))
+        assertEquals("every source's", null, UnifiedExplore.source(r.m))
         UnifiedExplore.pick(r.m, Source.LOCAL)
         assertEquals(Source.LOCAL, UnifiedExplore.source(r.m))
         r.m.local = null
-        assertEquals("a picked source that is not there", Source.SPOTIFY, UnifiedExplore.source(r.m))
-        assertEquals("signed out of Spotify", Source.YTM, UnifiedExplore.source(rig("uh_explore2", spotify = false).m))
+        assertEquals("a picked source that is not there", null, UnifiedExplore.source(r.m))
+        UnifiedExplore.pick(r.m, Source.YTM)
+        assertEquals(Source.YTM, UnifiedExplore.source(r.m))
+        UnifiedExplore.pick(r.m, null)
+        assertEquals("back at every source's", null, UnifiedExplore.source(r.m))
     }
 }

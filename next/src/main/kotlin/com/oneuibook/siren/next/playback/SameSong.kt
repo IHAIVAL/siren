@@ -86,9 +86,10 @@ class SameSong(private val app: SirenApp, private val quiet: Boolean) : Elsewher
     /**
      * b97: a YouTube Music song's Spotify track id for its Canvas: the hand-off's searches ([YtmHandoff]) and its match
      * (title, artist, length; a name written otherwise when the lengths agree). "" none; null not asked (signed out, the
-     * search failed). Blocking.
+     * search failed). A file's only where it is known already (null: not yet); nothing is searched for one. Blocking.
      */
     fun spotifyOf(t: com.oneuibook.siren.next.state.Track): String? {
+        if (t.id.source == Source.LOCAL) return before(t.id.value, Source.SPOTIFY)?.substringAfter(':')
         if (!app.auth.loggedIn) return null
         val ym = com.oneuibook.siren.next.ytm.YtmMatch
         val w = com.oneuibook.siren.next.ytm.YtmMatch.Wanted(t.title, t.artist, t.durationMs, t.id.local)

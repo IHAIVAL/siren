@@ -486,9 +486,9 @@ internal object BareShade {
 const val PAL_BLEND_MS = ClipShow.SWITCH_MS
 /** The face glow's frame step: about 30 a second (frame report A). */
 private const val GLOW_FRAME_MS = 33L
-private const val RIM = 0x5CFFFFFF
+internal const val RIM = 0x5CFFFFFF
 /** The old info card's corner (GlassChip card: 22dp). */
-private const val PLATEAU_R = 22f
+internal const val PLATEAU_R = 22f
 private const val INK = 0xFF1C1C1E
 private const val GLOW_ALPHA = 0.8f
 private const val SOLID_TINT = 0.12f
@@ -512,7 +512,7 @@ private class GlowClock {
  * corner colours as soft lights drifting slowly (Samsung Music's player background), the whole [GLOW_ALPHA] opaque over
  * the mirror; no blur over the mirror.
  */
-private fun DrawScope.glowFace(corners: List<Color>, t: Double, dark: Boolean, lights: Boolean = true) {
+internal fun DrawScope.glowFace(corners: List<Color>, t: Double, dark: Boolean, lights: Boolean = true) {
     val mean = Color(corners.sumOf { it.red.toDouble() }.toFloat() / 4, corners.sumOf { it.green.toDouble() }.toFloat() / 4,
         corners.sumOf { it.blue.toDouble() }.toFloat() / 4)
     // (old drawPlateauLyricsBg: the face drawn whole in a layer that is GLOW_ALPHA opaque over the mirror)

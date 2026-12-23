@@ -3,6 +3,7 @@ package com.oneuibook.siren.next.ui
 import com.oneuibook.siren.next.browse.DeskSide
 import com.oneuibook.siren.next.layout.LyricsLook
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,6 +32,7 @@ import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -278,6 +280,8 @@ fun LyricsPage(
     resting: Boolean = false,
     /** Not seen yet: the lines stand at the sung one, moving with it at once. */
     unseen: Boolean = resting,
+    /** A long press on line n of these, a credit line but for (a picture of it to share, docs/LYRICS_SHARE_PLAN.md). */
+    onShare: ((List<Shown>, Int) -> Unit)? = null,
 ) {
     val (main, sub) = remember(style) { styles(style) }
     if (lines.none { !it.credit && it.startMs >= 0 }) {
@@ -290,9 +294,15 @@ fun LyricsPage(
             val back = backStyle(style)
             // (a duet's lines leave a fifth of the width free on the other side, as the library's do)
             val wide = if (lines.any { it.right } && lines.any { !it.right }) 0.8f else 1f
-            for (l in lines) {
+            val share by rememberUpdatedState(onShare)
+            val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+            for ((i, l) in lines.withIndex()) {
                 val side = if (l.right) TextAlign.Right else TextAlign.Unspecified
+                // (a line without a time has nothing to tap for: only the long press)
                 val at = Modifier.align(if (l.right) androidx.compose.ui.AbsoluteAlignment.Right else androidx.compose.ui.AbsoluteAlignment.Left).fillMaxWidth(wide)
+                    .then(if (onShare == null || l.credit) Modifier else Modifier.pointerInput(lines) {
+                        detectTapGestures(onLongPress = { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); share?.invoke(lines, i) })
+                    })
                 BasicText(l.text, at.padding(top = 14.dp), style = main.copy(color = Color.White.copy(alpha = if (l.credit) 0.45f else 1f), textAlign = side))
                 l.caption?.let { BasicText(it, at.padding(top = 3.dp), style = sub.copy(color = Color.White.copy(alpha = 0.9f), textAlign = side)) }
                 l.behind?.let { b ->
@@ -307,10 +317,12 @@ fun LyricsPage(
     }
     val lyrics = remember(lines) { LyricsAcc.convert(lines) }
     val seek by rememberUpdatedState(onSeek)
+    val share by rememberUpdatedState(onShare)
     val marks = remember(lyrics) { LyricsRest.marks(lyrics) }
     KaraokeLyricsView(
         rememberLyricsLazyListState(), lyrics, clock(position, marks.takeIf { resting }),
-        { line -> com.oneuibook.siren.next.ci.FrameStats.seeked(); seek(line.start.toLong()) }, {},
+        { line -> com.oneuibook.siren.next.ci.FrameStats.seeked(); seek(line.start.toLong()) },
+        { line -> val i = lyrics.lines.indexOfFirst { it === line }; if (i >= 0 && !lines[i].credit) share?.invoke(lines, i) },
         modifier = modifier.probeNote(),
         normalLineTextStyle = main,
         accompanimentLineTextStyle = remember(style) { backStyle(style) },
@@ -385,9 +397,12 @@ fun LyricsPreview(
     lines: List<Shown>, position: () -> Long, modifier: Modifier = Modifier, style: LyricsStyle = LyricsStyle.DEFAULT,
     fit: Boolean = false, captions: Boolean = true, onTop: ((Float) -> Unit)? = null,
     rise: LineRise? = null,
+    /** Kept ready under the open lyrics page, not shown: its clock only looks when the sung line changes. */
+    resting: Boolean = false,
 ) {
-    val now = clock(position)
     val lyrics = remember(lines) { LyricsAcc.convert(lines.map { it.copy(caption = null) }) }
+    val marks = remember(lyrics) { LyricsRest.marks(lyrics) }
+    val now = clock(position, marks.takeIf { resting })
     val slot by remember(lines) { computedStateOf { LyricsTimeline.slot(lines, now().toLong()) } }
     // (user 12-07 "그럼 가사 색변경 대신 그걸로": one look everywhere — white lines, drawn as they are (SrcOver), with a
     // strong soft shadow, over a light cover and over a Canvas clip alike. The dark-ink rule on light covers and the
@@ -438,13 +453,14 @@ fun LyricsPreview(
  * 보기") for lyrics without times.
  */
 @Composable
-fun LyricPill(lines: List<Shown>, position: () -> Long, modifier: Modifier, style: LyricsStyle, note: String) {
+fun LyricPill(lines: List<Shown>, position: () -> Long, modifier: Modifier, style: LyricsStyle, note: String, resting: Boolean = false) {
     val timed = remember(lines) { lines.any { !it.credit && it.startMs >= 0 } }
     if (!timed) { LyricsWord(note, modifier, style); return }
-    val now = clock(position)
+    val marks = remember(lines) { LyricsRest.marks(LyricsAcc.convert(lines)) }
+    val now = clock(position, marks.takeIf { resting })
     val quiet by remember(lines) { computedStateOf { LyricsTimeline.slot(lines, now().toLong()) == Slot.Quiet } }
     Box(modifier) {
-        LyricsPreview(lines, position, Modifier.fillMaxSize(), style, fit = true, captions = false)
+        LyricsPreview(lines, position, Modifier.fillMaxSize(), style, fit = true, captions = false, resting = resting)
         if (quiet) LyricsWord(PILL_NOTE, Modifier.fillMaxSize(), style)
     }
 }

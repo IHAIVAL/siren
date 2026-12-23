@@ -148,24 +148,22 @@ class CanvasStore(
      */
     fun said(key: String): Boolean? = record.said(key, clock())
 
-    /** b97: YouTube Music songs → their Spotify track id ("" none), found this run. */
+    /** b97: YouTube Music songs, and (3.16.0) files → their Spotify track id ("" none), found this run. */
     private val matched = java.util.concurrent.ConcurrentHashMap<TrackId, String>()
 
-    /** The Spotify track id whose Canvas [id] shows: a Spotify song's own, a YouTube Music song's match; null unknown. */
+    /** The Spotify track id whose Canvas [id] shows: a Spotify song's own, another's match; null unknown. */
     fun keyOf(id: TrackId): String? = when (id.source) {
         Source.SPOTIFY -> id.local.takeIf { ID.matches(it) }
-        Source.YTM -> matched[id]?.takeIf { it.isNotEmpty() }
-        else -> null
+        else -> matched[id]?.takeIf { it.isNotEmpty() }
     }
 
-    /** [said] for any song: a YouTube Music song with no Spotify match has none; one not matched yet is not known. */
+    /** [said] for any song: one with no Spotify match has none; one not matched yet is not known. */
     fun saidFor(id: TrackId): Boolean? = when (id.source) {
         Source.SPOTIFY -> said(id.local)
-        Source.YTM -> matched[id]?.let { k -> if (k.isEmpty()) false else said(k) }
-        else -> null
+        else -> matched[id]?.let { k -> if (k.isEmpty()) false else said(k) }
     }
 
-    private fun takes(t: Track) = (t.id.source == Source.SPOTIFY && ID.matches(t.id.local)) || (t.id.source == Source.YTM && spotifyOf != null)
+    private fun takes(t: Track) = (t.id.source == Source.SPOTIFY && ID.matches(t.id.local)) || (t.id.source != Source.SPOTIFY && spotifyOf != null)
 
     /** 2.5.2 M5: called after a round of asking, off the main thread (the moving covers follow what Canvas said). */
     @Volatile var onAsked: (() -> Unit)? = null
@@ -236,10 +234,11 @@ class CanvasStore(
     private fun take(t: Track) {
         val id = t.id
         val key = keyOf(id) ?: run {
-            // (b97: a YouTube Music song's Spotify match, asked once a run; a fault asked again after a while)
+            // (b97: a YouTube Music song's Spotify match, asked once a run; a fault, or a file whose match is not known
+            // yet, asked again after a while)
             val k = runCatching { spotifyOf?.invoke(t) }.getOrNull() ?: run { lastSkip = "no Spotify match asked"; retry(id); return }
             matched[id] = k.takeIf { ID.matches(it) }.orEmpty()
-            keyOf(id) ?: run { lastSkip = "no Spotify song for this YouTube Music song"; return }
+            keyOf(id) ?: run { lastSkip = "no Spotify song for this song"; return }
         }
         known(key)?.let { c -> if (c.file.parentFile == dir) c.file.setLastModified(clock()); publish(id, c); return }
         if (said(key) == false) return

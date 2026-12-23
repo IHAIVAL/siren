@@ -29,6 +29,9 @@ class YtmLibrary(private val catalog: YtmCatalog) {
     /** The account's name and picture (account menu), also kept in [YtmAuth]; null when it could not be read. */
     fun account(): YtmAuth.Account? = catalog.profile()?.also { YtmAuth.setProfile(it.name, it.photo) }
 
+    /** Keeps the album whose songs are the playlist [listId] ([YtmDetail.listId]) in the library, or ([on] false) lets it go. */
+    fun saveAlbum(listId: String, on: Boolean) = catalog.saveAlbum(listId, on)
+
     /** Adds [videoId] to the account's playlist [playlist] (a browse id or a plain id). */
     fun addToPlaylist(playlist: String, videoId: String) = catalog.addToPlaylist(playlist, videoId)
 

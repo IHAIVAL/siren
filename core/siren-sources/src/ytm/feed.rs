@@ -2,7 +2,7 @@
 //! recommended albums and playlists, its mood chips), the explore page (new releases, music videos, its buttons), the moods
 //! & genres buttons and the charts. Signed out the pages are YouTube Music's public ones; signed in they are the account's.
 
-use super::catalog::{Answer, Catalog, needs_account};
+use super::catalog::{Answer, Catalog, Error, needs_account};
 use super::parse::{self, at, find, text, text_at};
 use super::{Item, Kind, add_new};
 use siren_text::json::{self, Object, Value};
@@ -209,27 +209,51 @@ fn buttons(items: Option<&[Value]>) -> Vec<Link> {
 
 // ---- kept answers (a feed drawn at once on the next visit, then asked again)
 
+pub(super) fn list<T>(l: &[T], each: impl Fn(&T) -> Value) -> Value {
+    Value::Array(l.iter().map(each).collect())
+}
+
+/// The list [name] of [o], without what is not one of its kind.
+pub(super) fn listed<T>(o: &Value, name: &str, each: impl Fn(&Value) -> Option<T>) -> Vec<T> {
+    let l = o.array(name).unwrap_or_default();
+    l.iter().filter(|v| v.is_object()).filter_map(each).collect()
+}
+
+pub(super) fn item(i: &Item) -> Value {
+    Object::new()
+        .put("k", i.kind.name())
+        .put("id", &*i.id)
+        .put("t", &*i.title)
+        .put("s", &*i.subtitle)
+        .put("a", &*i.artist)
+        .put("al", &*i.album)
+        .put("ai", &*i.album_id)
+        .put("ar", &*i.artist_id)
+        .put("th", &*i.thumb)
+        .put("d", i.duration_ms)
+        .into()
+}
+
+pub(super) fn saved_item(o: &Value) -> Option<Item> {
+    Some(Item {
+        kind: Kind::named(&o.text("k"))?,
+        id: o.text("id"),
+        title: o.text("t"),
+        subtitle: o.text("s"),
+        artist: o.text("a"),
+        album: o.text("al"),
+        album_id: o.text("ai"),
+        artist_id: o.text("ar"),
+        thumb: o.text("th"),
+        duration_ms: o.long("d", 0),
+        video_type: String::new(),
+    })
+}
+
 pub fn write(f: &Feed) -> String {
-    fn list<T>(l: &[T], each: impl Fn(&T) -> Value) -> Value {
-        Value::Array(l.iter().map(each).collect())
-    }
     fn link(l: &Link) -> Value {
         let o = Object::new().put("t", &*l.title).put("b", &*l.browse_id);
         o.put("p", &*l.params).put("c", l.color).into()
-    }
-    fn item(i: &Item) -> Value {
-        Object::new()
-            .put("k", i.kind.name())
-            .put("id", &*i.id)
-            .put("t", &*i.title)
-            .put("s", &*i.subtitle)
-            .put("a", &*i.artist)
-            .put("al", &*i.album)
-            .put("ai", &*i.album_id)
-            .put("ar", &*i.artist_id)
-            .put("th", &*i.thumb)
-            .put("d", i.duration_ms)
-            .into()
     }
     let shelf = |s: &Shelf| {
         let o = Object::new().put("t", &*s.title).put("r", s.rows);
@@ -247,10 +271,6 @@ pub fn write(f: &Feed) -> String {
 
 /// What [`write`] wrote; None when it is not JSON.
 pub fn saved(s: &str) -> Option<Feed> {
-    fn list<T>(o: &Value, name: &str, each: impl Fn(&Value) -> Option<T>) -> Vec<T> {
-        let l = o.array(name).unwrap_or_default();
-        l.iter().filter(|v| v.is_object()).filter_map(each).collect()
-    }
     fn link(o: &Value) -> Link {
         Link {
             title: o.text("t"),
@@ -259,36 +279,21 @@ pub fn saved(s: &str) -> Option<Feed> {
             color: o.long("c", 0),
         }
     }
-    fn item(o: &Value) -> Option<Item> {
-        Some(Item {
-            kind: Kind::named(&o.text("k"))?,
-            id: o.text("id"),
-            title: o.text("t"),
-            subtitle: o.text("s"),
-            artist: o.text("a"),
-            album: o.text("al"),
-            album_id: o.text("ai"),
-            artist_id: o.text("ar"),
-            thumb: o.text("th"),
-            duration_ms: o.long("d", 0),
-            video_type: String::new(),
-        })
-    }
     let o = json::object(s).ok()?;
     Some(Feed {
-        shelves: list(&o, "shelves", |s| {
+        shelves: listed(&o, "shelves", |s| {
             Some(Shelf {
                 title: s.text("t"),
-                items: list(s, "i", item),
+                items: listed(s, "i", saved_item),
                 rows: s.bool("r", false),
                 more: s.child("m").map(link),
             })
         }),
-        chips: list(&o, "chips", |l| Some(link(l))),
-        groups: list(&o, "groups", |g| {
+        chips: listed(&o, "chips", |l| Some(link(l))),
+        groups: listed(&o, "groups", |g| {
             Some(Group {
                 title: g.text("t"),
-                links: list(g, "l", |l| Some(link(l))),
+                links: listed(g, "l", |l| Some(link(l))),
             })
         }),
         continuation: o.text("c"),
@@ -329,27 +334,34 @@ impl Feeds<'_> {
         Ok(read(&self.catalog.more("browse", token)?))
     }
 
-    /// [f] with its next page read too when it is short.
-    fn longer(&self, f: Feed) -> Feed {
+    /// [f] with its next page read too when it is short, and why that page did not come.
+    fn longer(&self, f: Feed) -> (Feed, Option<Error>) {
         if f.shelves.len() >= 4 || f.continuation.is_empty() {
-            return f;
+            return (f, None);
         }
         match self.more(&f.continuation) {
-            Ok(next) => f.plus(next),
-            Err(_) => f,
+            Ok(next) => (f.plus(next), None),
+            Err(e) => (f, Some(e)),
         }
     }
 
     /// Home's first page ([chip]: the params of one of its mood chips). A thin home (signed out, nothing heard yet: YouTube
     /// Music then offers podcasts and a "pick artists" card) gets the new releases' and the charts' shelves after its own,
-    /// so the page is music.
+    /// so the page is music. With no shelf at all while one of those did not come, home is not empty but failed (12-24).
     pub fn home(&self, chip: Option<&str>) -> Answer<Feed> {
-        let mut f = self.longer(self.browse(HOME, chip.unwrap_or_default())?);
+        let (mut f, mut failed) = self.longer(self.browse(HOME, chip.unwrap_or_default())?);
         if chip.is_none() && f.shelves.len() < THIN {
-            let fill = [NEW_RELEASES, CHARTS].map(|id| self.browse(id, ""));
-            fill.into_iter().flatten().for_each(|x| f.fill(x.shelves));
+            for id in [NEW_RELEASES, CHARTS] {
+                match self.browse(id, "") {
+                    Ok(x) => f.fill(x.shelves),
+                    Err(e) => failed = failed.or(Some(e)),
+                }
+            }
         }
-        Ok(f)
+        match failed {
+            Some(e) if f.shelves.is_empty() => Err(e),
+            _ => Ok(f),
+        }
     }
 
     /// Explore: the moods & genres buttons (their own page; when YouTube Music does not answer it, home's mood chips stand
@@ -371,6 +383,6 @@ impl Feeds<'_> {
 
     /// A mood, genre or chip's page, or a shelf's "more" page.
     pub fn page(&self, browse_id: &str, params: &str) -> Answer<Feed> {
-        Ok(self.longer(self.browse(browse_id, params)?))
+        Ok(self.longer(self.browse(browse_id, params)?).0)
     }
 }

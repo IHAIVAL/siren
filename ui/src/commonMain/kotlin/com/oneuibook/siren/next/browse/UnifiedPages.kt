@@ -106,6 +106,7 @@ object UnifiedPages {
     const val PLAYLISTS = KIND + "playlists"
     const val ALBUMS = KIND + "albums"
     const val ARTISTS = KIND + "artists"
+    const val RECENT = KIND + "recent"
     /** Where the merged likes play from, as the player keeps it. */
     const val SONGS_URI = "siren:songs"
     const val TAG_CHIPS = "unified_chips"
@@ -125,10 +126,10 @@ object UnifiedPages {
     }
 
     /** Plays the songs of [rows] from the [index]-th. */
-    internal fun play(a: BrowseActions, rows: List<LibraryRow>, index: Int, shuffle: Boolean, title: String) {
+    internal fun play(a: BrowseActions, rows: List<LibraryRow>, index: Int, shuffle: Boolean, title: String, uri: String = SONGS_URI) {
         val songs = rows.map { UnifiedPlaylists.Entry.fromItem(it.item) }
         if (songs.all { it == null }) return
-        a.playSongs(songs.filterNotNull(), songs.take(index).count { it != null }, SONGS_URI, title, shuffle)
+        a.playSongs(songs.filterNotNull(), songs.take(index).count { it != null }, uri, title, shuffle)
     }
 }
 
@@ -148,6 +149,19 @@ internal fun rememberLikes(m: BrowseModel, shown: Boolean = true): List<LibraryR
         if (m.loggedIn()) m.liked.check(emptyList())
     }
     return m.shown.likes
+}
+
+/** The songs played last ([UnifiedHome.recent]): as they were at once, then with what Spotify says. */
+@Composable
+private fun rememberRecentSongs(m: BrowseModel): List<LibraryRow>? {
+    val ctx = LocalContext.current
+    val home = m.unifiedHome
+    val profile by m.profile.collectAsState()
+    val files = m.local?.state?.collectAsState()?.value
+    LaunchedEffect(Unit) { if (files?.loaded == false) m.local?.load() }
+    val v = rememberRow(m, home.recentKept, "${m.loggedIn()}", listOf(m.refresh, m.heardAllVersion, files?.loaded, profile != null)) { home.recent(ctx, it) }
+    LaunchedEffect(v) { if (m.loggedIn()) m.liked.check(emptyList()) }
+    return v
 }
 
 /** The list of [kind], read and kept up to date for as long as it is on the screen. */
@@ -185,7 +199,14 @@ fun UnifiedLibraryRoot(m: BrowseModel, a: BrowseActions, padding: PaddingValues)
                 GroupRow(stringResource(R.string.lib_playlists), BIcon.QUEUE, onClick = { open(R.string.lib_playlists, UnifiedPages.PLAYLISTS) })
                 GroupRow(stringResource(R.string.lib_albums), BIcon.ALBUM, onClick = { open(R.string.lib_albums, UnifiedPages.ALBUMS) })
                 GroupRow(stringResource(R.string.lib_artists), BIcon.ARTIST, onClick = { open(R.string.lib_artists, UnifiedPages.ARTISTS) })
-                if (spotify) GroupRow(stringResource(R.string.lib_recent), BIcon.CLOCK, onClick = { open(R.string.lib_recent, "recent") })
+                GroupRow(stringResource(R.string.lib_recent), BIcon.CLOCK, onClick = { open(R.string.lib_recent, UnifiedPages.RECENT) })
+            }
+        }
+        if (m.local != null) item(key = "device") {
+            Group(stringResource(R.string.source_local)) {
+                GroupRow(stringResource(R.string.all_songs), BIcon.NOTE, onClick = { open(R.string.all_songs, LocalPages.SONGS) })
+                GroupRow(stringResource(R.string.lib_folders), BIcon.LIST, onClick = { open(R.string.lib_folders, LocalShelves.FOLDERS) })
+                if (com.oneuibook.siren.next.settings.netMusic() != null) GroupRow(stringResource(R.string.net_title), BIcon.STORAGE, onClick = { m.open(Route.Settings("net")) })
             }
         }
         if (spotify) item(key = "spotify") {
@@ -214,24 +235,27 @@ fun UnifiedListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, paddi
     var chip by rememberSaveable { mutableStateOf("") }
     val back = if (root) null else ({ m.back(); Unit })
     val avatar: (@Composable () -> Unit)? = if (root) ({ AccountButton(m) }) else null
-    if (r.kind == UnifiedPages.LIKED) {
-        val all = rememberLikes(m)
+    if (r.kind == UnifiedPages.LIKED || r.kind == UnifiedPages.RECENT) {
+        val recent = r.kind == UnifiedPages.RECENT
+        val all = if (recent) rememberRecentSongs(m) else rememberLikes(m)
+        val checks by m.checks.collectAsState()
+        val from = if (recent) UnifiedHome.HEARD_URI else UnifiedPages.SONGS_URI
         val rows = remember(all, chip) { all?.let { UnifiedPages.chosen(it, chip) } }
         PageFrame(r.title, padding, onBack = back, avatar = avatar) {
             chips(sourceChips(), chip) { chip = it }
             if (!rows.isNullOrEmpty()) item(key = "buttons") {
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp)) {
-                    PillButton(BIcon.PLAY_SMALL, stringResource(R.string.play), true, Modifier.weight(1f).height(48.dp)) { UnifiedPages.play(a, rows, 0, false, r.title) }
+                    PillButton(BIcon.PLAY_SMALL, stringResource(R.string.play), true, Modifier.weight(1f).height(48.dp)) { UnifiedPages.play(a, rows, 0, false, r.title, from) }
                     Spacer(Modifier.width(12.dp))
                     PillButton(BIcon.SHUFFLE, stringResource(R.string.shuffle), false, Modifier.weight(1f).height(48.dp)) {
-                        UnifiedPages.play(a, rows, (Math.random() * rows.size).toInt(), true, r.title)
+                        UnifiedPages.play(a, rows, (Math.random() * rows.size).toInt(), true, r.title, from)
                     }
                 }
             }
             if (rows == null) item { Skeleton.TrackRows(DETAIL_STANDINS) }
             else if (rows.isEmpty()) item { Caption(stringResource(R.string.empty)) }
             else itemsIndexed(rows, key = { i, it -> "$i:${it.item.uri}" }) { i, it ->
-                TrackRow(it.item, true, { UnifiedPages.play(a, rows, i, false, r.title) }, marks = it.sources)
+                TrackRow(it.item, !recent || UnifiedHome.checkOf(it.item) in checks, { UnifiedPages.play(a, rows, i, false, r.title, from) }, marks = it.sources)
             }
         }
         return

@@ -60,6 +60,9 @@ object ExploreRows {
     /** Cover size: four across a wide window between its margins, else [SHELF_DP]. */
     fun shelfDp(windowW: Float): Float = max(SHELF_DP.toFloat(), (windowW - PAGE_MARGIN * 2 - 3 * (GAP_DP + 4)) / 4f)
 
+    /** A genre's shelf: the records of the songs found. */
+    internal fun records(songs: JSONArray?): List<BrowseItem> = Items.albumsOf(songs, 10)
+
     fun specs(m: BrowseModel, ctx: android.content.Context): List<Shelf> {
         val s = m.spotify
         val recent = HomeRows.RECENT
@@ -106,7 +109,7 @@ object ExploreRows {
         val names = ctx.resources.getStringArray(R.array.genres)
         for (i in 1 until minOf(names.size, GENRE_QUERY.size)) {
             val q = GENRE_QUERY[i]
-            l += Shelf("e_g$i", names[i], false) { salt -> null to Items.albumsOf(s.search("track", q, salt), 10) }
+            l += Shelf("e_g$i", names[i], false) { salt -> null to records(s.search("track", q, salt)).also { m.genreCovers.learn(i, it) } }
         }
         for (era in ERAS) l += Shelf("e_era$era", ctx.getString(R.string.exp_era, era), true) { salt ->
             null to Items.tracksOf(s.search("track", "year:$era-${era + 9}", salt), 10)
@@ -191,9 +194,10 @@ internal fun SmallCard(it: BrowseItem?, size: Dp, liked: Boolean, onClick: (() -
     val look = LocalLook.current
     val circle = it?.isArtist == true
     val menu = LocalItemMenu.current
-    Column(Modifier.width(size).pressable(Press.BUTTON, onClick, onLong = if (it?.isTrack == true && menu != null) ({ menu(it) }) else null)) {
+    val tile = rememberTile(it, 10.dp, circle)
+    Column(Modifier.width(size).pressable(Press.BUTTON, tile.tap(onClick), onLong = if (it?.isTrack == true && menu != null) ({ menu(it) }) else null)) {
         if (it == null) androidx.compose.foundation.layout.Box(Modifier.size(size).background(look.chip, RoundedCornerShape(10.dp)))
-        else Art(it.image, Modifier.size(size), if (circle) CircleShape else RoundedCornerShape(10.dp), glyph = if (circle) BIcon.ARTIST else BIcon.NOTE)
+        else Art(it.image, Modifier.size(size).tile(tile), if (circle) CircleShape else RoundedCornerShape(10.dp), glyph = if (circle) BIcon.ARTIST else BIcon.NOTE)
         val align = if (circle) TextAlign.Center else TextAlign.Start
         Row(Modifier.fillMaxWidth().padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
             BasicText(it?.title ?: " ", Modifier.weight(1f), style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = look.text, textAlign = align),

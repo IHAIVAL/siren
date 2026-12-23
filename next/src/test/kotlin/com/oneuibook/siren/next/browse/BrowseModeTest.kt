@@ -61,4 +61,17 @@ class BrowseModeTest {
         m.search.pick(SearchScope.YTM)
         assertTrue(m.search.scope(m.mode) == SearchScope.YTM)
     }
+
+    /** 3.16.0 (UNIFIED_GAPS_PLAN 1, item 10): a place picked while the pages were one source's does not stay in 통합. */
+    @Test fun unifiedStartsItsSearchesEverywhere() {
+        val f = Fixtures("browse_mode_search_all")
+        val m = model(f)
+        m.search.pick(SearchScope.SPOTIFY)
+        m.pickMode(BrowseMode.UNIFIED)
+        assertEquals(SearchScope.ALL, m.search.scope(m.mode))
+        assertEquals("nor after a new start", SearchScope.ALL, model(f).let { it.search.scope(it.mode) })
+        m.search.pick(SearchScope.YTM)
+        m.pickMode(BrowseMode.UNIFIED)
+        assertEquals("one picked in 통합 stays there", SearchScope.YTM, m.search.scope(m.mode))
+    }
 }

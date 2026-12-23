@@ -30,6 +30,7 @@ import com.oneuibook.siren.next.browse.Look
 import com.oneuibook.siren.next.browse.RecapStore
 import com.oneuibook.siren.next.browse.SearchMerge
 import com.oneuibook.siren.next.browse.YtmLibraryPages
+import com.oneuibook.siren.next.core.ffi.TranslationFile
 import com.oneuibook.siren.next.core.ffi.coreVersion
 import com.oneuibook.siren.next.core.ffi.sharedSavedPlaylist
 import com.oneuibook.siren.next.core.wire
@@ -54,6 +55,7 @@ import com.oneuibook.siren.next.lyrics.LyricsStore
 import com.oneuibook.siren.next.lyrics.LyricsText
 import com.oneuibook.siren.next.lyrics.LyricsTitle
 import com.oneuibook.siren.next.lyrics.LyricsTrail
+import com.oneuibook.siren.next.lyrics.MadePron
 import com.oneuibook.siren.next.lyrics.Misses
 import com.oneuibook.siren.next.lyrics.SyncPick
 import com.oneuibook.siren.next.playback.PlayOrder
@@ -580,6 +582,10 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
             isrcKnown = { k -> AppleTtml.ID !in browse.lyrics.asked(sync = true) || isrcOf(k) != null || !isrcFind.saved(k).isNullOrEmpty() },
             lateIsrc = { t -> AppleTtml.ID in browse.lyrics.asked(sync = true) &&
                 (isrcOf(t.id.value) != null || isrcFind.find(LyricsQuery(t.artist, t.title, t.album, t.durationMs, t.id.value)).isrc != null) })
+        // (what comes of it is kept with each song's lyrics; its answers themselves only while the app runs)
+        val said = TranslationFile.open(null, SOUNDS_KEPT)
+        val madePron = MadePron(lyrics, one("siren-lyrics-sound"), { said }) { korean && browse.lyrics.online() }
+        lyrics.onFound = madePron::add
         // (a song playing in place of one of Spotify's has that one's lyrics)
         lyrics.asks = { t ->
             YtmFallback.listSong(t.id.value)?.let { w ->
@@ -840,6 +846,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
         /** How long a file that did not open is passed over. */
         private const val BROKEN_MS = 60_000L
         private const val LOOK_AGAIN_MS = 30_000L
+        private const val SOUNDS_KEPT = 2000u
 
         val dataDir: File get() = File(System.getenv("LOCALAPPDATA") ?: System.getProperty("java.io.tmpdir"), "Siren")
     }

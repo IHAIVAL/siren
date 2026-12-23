@@ -121,6 +121,23 @@ class YtmFeedTest {
         assertTrue(http.calls.none { it.headers.containsKey("Cookie") })
     }
 
+    /** 12-24, the PC: signed out by YouTube, home said it had no music, though what fills it had not come. */
+    @Test fun anEmptyHomeWhoseFillDidNotComeFailedAndIsNotEmpty() {
+        fun home(answers: Map<String, String>) = runCatching {
+            YtmFeeds.home(YtmCatalog(FakeHttp { c -> answers[c.body.optString("browseId")]?.let { HttpResponse(200, fixture(it)) } ?: HttpResponse(503, "") }, "ko", "KR"))
+        }
+        val empty = "feed_home_signedout.json"
+        assertTrue("neither came", home(mapOf(YtmFeeds.HOME to empty)).isFailure)
+        // one of them came with music: that is shown
+        val one = home(mapOf(YtmFeeds.HOME to empty, YtmFeeds.CHARTS to "feed_charts.json")).getOrThrow()
+        assertEquals(listOf("동영상 차트", "인기 아티스트"), one.shelves.map { it.title })
+        // all of them came and had none: YouTube Music really has nothing here
+        val none = home(mapOf(YtmFeeds.HOME to empty, YtmFeeds.CHARTS to empty, YtmFeeds.NEW_RELEASES to empty)).getOrThrow()
+        assertTrue(none.shelves.isEmpty())
+        // home's own shelves without the fill stay
+        assertTrue(home(mapOf(YtmFeeds.HOME to "feed_home_signedin.json")).getOrThrow().shelves.isNotEmpty())
+    }
+
     @Test fun aChipAsksHomeWithItsParamsAndIsNotFilled() {
         val http = FakeHttp { c -> if (c.body.optString("browseId") == YtmFeeds.HOME) HttpResponse(200, fixture("feed_home_signedin.json")) else notFound }
         val chip = YtmLink("운동", YtmFeeds.HOME, "P_WORKOUT")

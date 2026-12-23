@@ -533,8 +533,53 @@ class LayoutTest {
             assertTrue("$tag the lyric line as large as over the cover: ${rest.preview} ${o.preview}", near(rest.preview.w, o.preview.w) && near(rest.preview.h, o.preview.h))
             assertTrue("$tag the lyric line right over the block", near(o.preview.b, o.mini.t + PlateauRows.MINI_FACE - PlateauRows.MINI_LINE_GAP) && near(o.preview.l, o.mini.l + PlateauRows.PAD))
             assertTrue("$tag its room ends under the status bar", near(o.preview.b - o.previewRoom, o.pane.t + win.insets.top + Layout.LYRIC_TOP))
-            // the picture stays where it is
-            if (lyrics == 0f) { assertEquals("$tag cover", rest.cover, o.cover); assertEquals("$tag mirror", rest.mirror, o.mirror, 0f) }
+            // (user 12-23 20:47 KST "이거 올렸을때 미러도 같이 밀려서 앨범만 보여야지": the cover and its mirror go up as one piece,
+            // as large as they are, until the cover's own top is the pane's, in step with the sheet)
+            if (lyrics == 0f) for (k in listOf(0f, 0.1f, 0.5f, 0.9f, 1f)) {
+                val m = Layout.compute(win, Progress(open = 1f, expand = e, sheet = k))
+                assertTrue("$tag at $k the cover on its way to the pane's top: ${rest.cover} ${m.cover}", near(m.cover.t, rest.cover.t - k * (rest.cover.t - rest.pane.t)) && near(m.cover.l, rest.cover.l))
+                assertTrue("$tag at $k its size", near(m.cover.w, rest.cover.w) && near(m.cover.h, rest.cover.h))
+                assertTrue("$tag at $k its mirror with it", near(m.cover.t - m.sheet.t, rest.cover.t - rest.sheet.t) && near(m.coverLift, rest.cover.t - m.cover.t))
+                assertEquals("$tag mirror", rest.mirror, m.mirror, 0f)
+                if (k == 1f) assertTrue("$tag the cover reaches behind the sheet's corners: ${m.cover} ${m.strip}", near(m.cover.t, m.pane.t) && m.cover.b >= m.strip.t + 30f)
+            } else assertTrue("$tag the lyrics page's small cover stays", near(rest.cover.t, o.cover.t) && o.coverLift == 0f)
+        }
+        assertTrue("one-column sheets seen: $seen", seen >= 6)
+    }
+
+    /**
+     * docs/CIDER_MOTION_PLAN.md 8-4 (user 12-23 "이단 확장"): the sheet, up, goes on to just under the status bar, over the block
+     * and the cover, which stay where they are; its list has one size all the way and its face the whole pane at the end.
+     */
+    @Test fun theSheetGoesOnToUnderTheStatusBar() {
+        var seen = 0
+        for ((name, win) in devices) for (lyrics in listOf(0f, 1f)) for (e in listOf(0f, 1f)) {
+            fun at(tall: Float, sheet: Float = 1f) = Layout.compute(win, Progress(open = 1f, expand = e, lyrics = lyrics, sheet = sheet, tall = tall))
+            val o = at(0f)
+            val tag = "$name lyrics=$lyrics expand=$e"
+            if (o.sheetTravel <= 1f) {
+                val u = at(1f)
+                assertTrue("$tag two columns have no second rest", near(u.strip.t, o.strip.t) && near(u.sheetPanel.t, o.sheetPanel.t) && near(u.sheetPanel.b, o.sheetPanel.b) &&
+                    u.headUp == 0f && u.faceOver == 0f && u.tallTravel == 0f)
+                continue
+            }
+            seen++
+            assertTrue("$tag room for it", o.tallTravel > 100f && near(o.listUnder, o.tallTravel))
+            var y = o.strip.t
+            for (i in 0..20) {
+                val m = at(i / 20f)
+                assertTrue("$tag at $i the head", near(m.strip.t, o.strip.t - o.tallTravel * i / 20f) && m.strip.t <= y + 1e-3f)
+                y = m.strip.t
+                assertTrue("$tag at $i the list under the strip, to the pane's foot", near(m.sheetPanel.t, m.strip.b) && near(m.sheetPanel.b, m.pane.b))
+                assertTrue("$tag at $i the list one size: ${o.sheetList} ${m.sheetList}", near(m.sheetList.h, o.sheetList.h) && near(m.sheetList.t, m.strip.b))
+                assertEquals("$tag at $i the block and the cover stay", listOf(o.mini, o.plateau, o.preview, o.cover, o.sheet), listOf(m.mini, m.plateau, m.preview, m.cover, m.sheet))
+                assertEquals("$tag at $i", o.coverLift, m.coverLift, 0f)
+            }
+            val up = at(1f)
+            assertTrue("$tag under the status bar", near(up.strip.t, up.pane.t + win.insets.top + PlateauRows.SHEET_TALL_TOP))
+            assertTrue("$tag its face to the pane's top", near(up.strip.t - up.faceOver, up.pane.t) && o.faceOver == 0f)
+            assertEquals("$tag none of the list under the window", 0f, up.listUnder, 0.01f)
+            assertEquals("$tag shut, it is not there", at(0f, 0f).strip, at(1f, 0f).strip)
         }
         assertTrue("one-column sheets seen: $seen", seen >= 6)
     }

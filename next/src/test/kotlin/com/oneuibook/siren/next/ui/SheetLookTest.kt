@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
+import com.oneuibook.siren.next.layout.Box as LBox
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import com.oneuibook.siren.next.SirenApp
@@ -92,7 +93,21 @@ class SheetLookTest {
         }
     }
 
-    /** The clip stays where it rests while the sheet comes up over it. */
+    /**
+     * User 12-23 20:47 KST "앨범만 보여야지", for a clip: one that fills from the top is there already and stays; one that starts
+     * lower goes up with the sheet until its own top is the pane's, whole, its size kept.
+     */
+    @Test fun aClipsOwnTopComesToTheTop() {
+        val low = com.oneuibook.siren.next.layout.CanvasFit.Placed(LBox(0f, 60f, 391f, 451f), LBox(0f, 40f, 391f, 471f))
+        for (k in listOf(0f, 0.25f, 1f)) low.raised(k).let { r ->
+            assertEquals(60f * (1f - k), r.pic.t, 1e-3f); assertEquals(low.pic.h, r.pic.h, 1e-3f)
+            assertEquals("the file round it", low.pic.t - low.file.t, r.pic.t - r.file.t, 1e-3f)
+            assertEquals("its soft edges", listOf(low.soft, low.foot, low.top), listOf(r.soft, r.foot, r.top))
+        }
+        for (t in listOf(0f, -80f)) { val full = com.oneuibook.siren.next.layout.CanvasFit.Placed(LBox(0f, t, 391f, 600f), LBox(0f, t, 391f, 600f)); assertEquals(full, full.raised(1f)) }
+    }
+
+    /** The clip's resting place is worked out as if the sheet were down, however far it is up. */
     @Test fun aClipDoesNotMoveUnderTheSheet() {
         for (win in listOf(WindowSpec(391f, 960f, Insets(top = 30f, bottom = 16f)), WindowSpec(475f, 751f, Insets(top = 30f, bottom = 16f)), WindowSpec(750f, 872f, Insets(top = 30f, bottom = 16f)))) {
             fun rests(sheet: Float): List<ClipPlace.Rest> {
@@ -108,8 +123,8 @@ class SheetLookTest {
         }
     }
 
-    /** The real player over a white cover, at rest and with the sheet up. */
-    @Config(sdk = [35], qualifiers = "ko-w391dp-h960dp-mdpi") @Test fun theCoverStaysOverTheSheet() {
+    /** The real player over a white cover, at rest and with the sheet up (was: theCoverStaysOverTheSheet, the picture in its place). */
+    @Config(sdk = [35], qualifiers = "ko-w391dp-h960dp-mdpi") @Test fun theCoverAloneStandsOverTheSheet() {
         val app = (RuntimeEnvironment.getApplication() as SirenApp).also { it.noSession = true }
         val pic = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFFF4F0E8.toInt()) }
         val png = ByteArrayOutputStream().also { pic.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
@@ -143,8 +158,15 @@ class SheetLookTest {
         val up = shot()
         val lay = Layout.compute(win, Progress(open = 1f, sheet = 1f))
         fun near(a: Int, b: Int, by: Int = 4) = listOf(16, 8, 0).all { abs((a shr it and 255) - (b shr it and 255)) <= by }
-        // over the shade the cover is as it was
-        for (y in listOf(70, 85, 95)) for (x in listOf(40, 200, 300)) assertTrue("cover at $x,$y", near(rest.getPixel(x, y), up.getPixel(x, y)))
+        // over the shade the cover is as it was, gone up with its mirror: the cover itself from the window's top on, no mirror
+        // over it (user 12-23 20:47 KST "이거 올렸을때 미러도 같이 밀려서 앨범만 보여야지")
+        val by = lay.coverLift.toInt()
+        assertTrue("the mirror's band at rest: $by", by >= 40)
+        for (y in listOf(1, 10, 25, 35)) for (x in listOf(2, 40, 200, 300)) {
+            assertTrue("cover at $x,$y: %08x %08x".format(rest.getPixel(x, y + by + 1), up.getPixel(x, y)), near(rest.getPixel(x, y + by + 1), up.getPixel(x, y)))
+            assertTrue("the cover's own colour at $x,$y: %08x".format(up.getPixel(x, y)), near(up.getPixel(x, y), 0xFFF4F0E8.toInt()))
+        }
+        assertTrue("at rest the mirror was there", !near(rest.getPixel(40, 3), 0xFFF4F0E8.toInt()))
         // the sheet is its own colour, opaque, from its head to its foot
         val face = SheetLook.face(app.store.value.palette)
         for (y in listOf(lay.strip.t.toInt() + 30, 700, 955)) assertTrue("the face at $y: %08x, not %08x".format(up.getPixel(3, y), face), near(up.getPixel(3, y), face))

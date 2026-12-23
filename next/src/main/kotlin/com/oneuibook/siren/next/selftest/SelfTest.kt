@@ -915,6 +915,22 @@ object SelfTest {
         detail.append("queries: ").append(SpotifyOpen.knownQueries())
         app?.browse?.spotify?.let { s -> detail.append("\nempty web answers not used: ").append(s.webEmpty).append(s.lastWebEmpty?.let { " (last $it)" } ?: "") }
         lib.done(if (bad == 0) "PASS" else "FAIL", parts.joinToString(", "), detail.toString(), SystemClock.elapsedRealtime() - t0)
+        webHome()
+    }
+
+    /**
+     * UNIFIED_GAPS_PLAN §4: whether the web player's home gives the lists made for the user (never seen signed in before
+     * 3.16.0). Kinds and counts only: no list's name, and no song.
+     */
+    private fun webHome() {
+        val c = add("spotify", "web player home: lists made for me (signed in)")
+        SpotifyOpen.lastFailure = null
+        val t0 = SystemClock.elapsedRealtime()
+        val o = try { SpotifyOpen.get(com.oneuibook.siren.next.browse.SpotifyHome.PATH) } catch (e: Exception) { null }
+        fun n(name: String) = o?.optJSONObject(name)?.optJSONArray("items")?.length() ?: 0
+        val asked = "the page's own queries: " + SpotifyOpen.seenQueries()
+        if (o == null) c.done("FAIL", "no answer", SpotifyOpen.lastFailure + "\n" + asked, SystemClock.elapsedRealtime() - t0)
+        else c.done(if (n("made") > 0) "PASS" else "WARN", "made for me " + n("made") + ", put forward " + n("lists"), "sections: " + o.optString("shape") + "\n" + asked, SystemClock.elapsedRealtime() - t0)
     }
 
     // ------------------------------------------------------------------ lyrics
@@ -1065,7 +1081,7 @@ object SelfTest {
                 val tr = r.lines.count { l -> !l.trans.isNullOrEmpty() }
                 val (sync, fill) = runCatching { app.lyricsLink.picked(now) }.getOrDefault(null to null)
                 sb.append("source: ").append(r.source).append(", ").append(r.lines.size).append(" lines, synced ").append(r.synced).append(", word timing ").append(r.wordSynced)
-                    .append(", translated lines ").append(tr).append(", pronunciation ").append(r.hasPron).append('\n')
+                    .append(", translated lines ").append(tr).append(", pronunciation ").append(r.hasPron).append(", of it by machine ").append(r.pronMadeLines).append(" lines\n")
                 sb.append("credit lines: ").append(r.lines.count { l -> l.credit }).append(", first sung line at ").append(r.firstStartMs).append(" ms, made for a ")
                     .append(r.srcDurationMs / 1000).append(" s recording (song ").append(now.durationMs / 1000).append(" s)\n")
                 sb.append("linked by hand: ").append(listOfNotNull(sync, fill).joinToString(" / ").ifEmpty { "no" })

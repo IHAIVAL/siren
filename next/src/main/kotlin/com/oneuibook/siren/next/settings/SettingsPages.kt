@@ -157,8 +157,7 @@ private fun Main(m: BrowseModel) {
     fun go(p: String) = m.open(Route.Settings(p))
     // (2.8.0, user's pick C: one 계정 page with a card per service; the value is the main one)
     Group(null) {
-        val main = if (Accounts.main(m) == com.oneuibook.siren.next.state.Source.YTM) "YouTube Music" else "Spotify"
-        GroupRow(stringResource(R.string.set_account), BIcon.PROFILE, stringResource(R.string.acc_main_value, main), { go("accounts") })
+        GroupRow(stringResource(R.string.set_account), BIcon.PROFILE, stringResource(R.string.acc_main_value, Accounts.mainName(m)), { go("accounts") })
         // (3.11.0, user 12-23 "서버 설정은 계정이랑 동격으로 올려": the PC's and the NAS' music, was a row inside 일반)
         GroupRow(stringResource(R.string.net_title), BIcon.STORAGE, netValue(), { go("net") })
         // (Siren 링크: the user's other Sirens on the same Wi-Fi)
@@ -703,6 +702,10 @@ private fun PlayerLook(m: BrowseModel) {
     var panelExpand by remember { mutableStateOf(Looks.panelExpand) }
     Group(null) { Toggle(BIcon.SIDEBAR, stringResource(R.string.panel_expand), panelExpand) { panelExpand = it; Looks.set(m.prefs, Looks.PANEL_EXPAND, it) } }
     Caption(stringResource(R.string.panel_expand_note))
+    // (3.16.0, docs/UNIFIED_GAPS_PLAN.md 5.3: on, also for those who are not signed in there)
+    var infoYtm by remember { mutableStateOf(Looks.infoYtm) }
+    Group(null) { Toggle(BIcon.INFO, stringResource(R.string.info_ytm), infoYtm) { infoYtm = it; Looks.set(m.prefs, Looks.INFO_YTM, it) } }
+    Caption(stringResource(R.string.info_ytm_note))
 }
 
 /** 3.7.0 S1: 커버와 영상: Spotify Canvas, Apple Music's moving covers, the clip's place and its ambient (were on 재생). */

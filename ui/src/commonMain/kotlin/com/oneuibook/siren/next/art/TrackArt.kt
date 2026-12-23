@@ -206,21 +206,41 @@ class TrackArtStore(
     @Synchronized
     private fun publish(id: TrackId, art: Art) { memory.put(id, art); made.update { it + (id to art) } }
 
+    /**
+     * The art for one drawing (a picture to share): [t]'s as the player shows it, or that of the picture [url] (an album's,
+     * a playlist's). What is ready is taken, else it is read and made on the calling thread and not kept. Null: no picture.
+     */
+    fun once(t: Track?, url: String?): Art? {
+        t?.let { made.value[it.id] }?.takeIf { it.whole }?.let { return it }
+        val from = t?.let { urlOf(it) } ?: url ?: return null
+        val read = runCatching { first(from) }.getOrNull() ?: return null
+        if (read.art.whole) return read.art
+        val sheet = runCatching { sheetOf(read.art.cover, read.wide, com.oneuibook.siren.next.look.MirrorCanvas.CELL) }.getOrNull()
+        return Art(read.art.cover, read.art.palette, sheet)
+    }
+
     /** The cover and its colours, with the mirror sheet where the disk has it. */
     private fun first(url: String): Read? {
         val pic = pictureOf(url) ?: return null
         val palette = CoverPalette.pick(CoverPalette.corners(pic.cover))
+        // (a sheet kept from before the cover's edge line was taken off has it still: made again)
         val sheet = runCatching { loadSheet(url) }.getOrNull()
+            ?.takeUnless { pic.wide == null && EdgeLine.stale(it.bitmap, it.cell, it.margin, pic.cover, pic.lines) }
         return Read(Art(pic.cover, palette, sheet, whole = sheet != null), pic.wide.takeIf { sheet == null })
     }
 
-    private fun pictureOf(url: String): Picture? =
+    private fun pictureOf(url: String): Picture? = read(url)?.let { p ->
+        val lines = EdgeLine.sides(p.cover)
+        if (lines.isEmpty()) p else Picture(EdgeLine.without(p.cover), p.wide?.let(EdgeLine::without), lines)
+    }
+
+    private fun read(url: String): Picture? =
         if (com.oneuibook.siren.next.local.LocalArt.isLocal(url)) local?.invoke(url)?.let { Picture(it, wideOfLocal(url)) } else decode(url)
 
     private fun wideOfLocal(url: String): Bitmap? = wideOf?.let { f -> runCatching { f(url) }.getOrNull() }?.takeIf { it.width > it.height }
 
-    /** A cover as it was read; [wide]: the video's picture it is the middle square of (its 16:9 band), else null. */
-    private class Picture(val cover: Bitmap, val wide: Bitmap?)
+    /** A cover as it was read; [wide]: the video's picture it is the middle square of (its 16:9 band), else null; [lines]: the sides a line was taken off ([EdgeLine]). */
+    private class Picture(val cover: Bitmap, val wide: Bitmap?, val lines: List<EdgeLine.Side> = emptyList())
     private class Read(val art: Art, val wide: Bitmap?)
 
     /** For the tests: how many full sheets are waiting, and in what order. */
@@ -363,7 +383,7 @@ class TrackArtStore(
         val c = sheetFile(url)
         if (c.isFile && c.length() > 0L && runCatching { f.parentFile?.mkdirs(); c.copyTo(f, overwrite = true) }.isSuccess) return true
         if (!url.startsWith("https://")) return false
-        val pic = decode(url) ?: return false
+        val pic = pictureOf(url) ?: return false
         val sheet = runCatching { sheetOf(pic.cover, pic.wide, com.oneuibook.siren.next.look.MirrorCanvas.CELL) }.getOrNull() ?: return false
         return writeSheet(f, sheet)
     }

@@ -503,6 +503,11 @@ impl SpotifyPages {
         Some(answered(None, self.0.saved(&path)?, have))
     }
 
+    /// Those of `paths` whose kept answer has `words` in it. Nothing is sent.
+    pub fn keep_words(&self, paths: Vec<String>, words: String) -> Vec<String> {
+        paths.into_iter().filter(|p| self.0.keeps(p, &words)).collect()
+    }
+
     /// What only the web player has. `wait` false: a fresh kept one or none, nothing sent.
     pub fn web(&self, path: String, wait: bool, mode: BrowseMode, have: u64) -> Option<Answered> {
         Some(answered(None, self.0.web(&path, wait, mode)?, have))

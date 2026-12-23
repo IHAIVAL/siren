@@ -129,3 +129,35 @@ class RailGeometry(val count: Int, val full: Int, val gap: Int, val start: Int, 
         return out
     }
 }
+
+/**
+ * Where a rail of cards comes to rest (docs/CIDER_MOTION_PLAN.md 8-1, user 12-23 "가로 스크롤 시 자동 정지(역보정)", measured on
+ * the user's recording of Cider): a card's left edge on the page margin, or the rail's very end. A fling is aimed there
+ * from the start, a card short of where it would have run out ([approach]), and the last card's way is one spring
+ * ([STIFFNESS], critically damped): the rail never goes past its stop and back. Let go without a fling, it goes to the
+ * nearer stop. Pure, for the tests; scrolls in px, 0 with the first card on the margin.
+ */
+object RailSnap {
+    /** The last stretch's spring (measured 415 … 424 with damping 0.99; Compose's own snapping is 400). */
+    const val STIFFNESS = 400f
+    /** Let go slower than this (dp a second) it is no fling: the nearer stop (Compose's own bound). */
+    const val FLING_DP = 400f
+
+    /** How far a fling that would run [decay] px goes on freely before the spring takes it. */
+    fun approach(decay: Float, pitch: Int): Float = (abs(decay) - pitch).coerceAtLeast(0f) * kotlin.math.sign(decay)
+
+    /** The stop of a rail at [scroll] going at [velocity] px a second (over [fling]: the next one that way, else the nearer). */
+    fun target(scroll: Float, velocity: Float, pitch: Int, max: Float, fling: Float): Float {
+        if (pitch <= 0 || max <= 0f) return 0f
+        val at = scroll.coerceIn(0f, max)
+        // the stops on either side of it: the cards' and, past the last card that can stand on the margin, the end (one
+        // closer than half a pixel is where it stands)
+        val back = if (at >= max - 0.5f) max else minOf(kotlin.math.floor((at + 0.5f) / pitch) * pitch, max)
+        val on = minOf(kotlin.math.ceil((at - 0.5f) / pitch) * pitch, max)
+        return when {
+            velocity >= fling -> on
+            velocity <= -fling -> back
+            else -> if (on - at < at - back) on else back
+        }
+    }
+}

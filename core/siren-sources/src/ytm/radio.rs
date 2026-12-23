@@ -93,7 +93,7 @@ fn first_panel(res: &Value) -> Option<&Value> {
 }
 
 /// One row: a playable song, its artist and album from the byline's links, its length; None for anything else.
-fn item(r: &Value) -> Option<Item> {
+pub(super) fn item(r: &Value) -> Option<Item> {
     let id = r.text("videoId");
     let title = text(r.child("title"));
     // (unplayable rows are greyed out in the app's own queue)

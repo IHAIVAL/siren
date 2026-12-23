@@ -6,6 +6,7 @@ import com.oneuibook.siren.next.core.ffi.YtmClient
 import com.oneuibook.siren.next.core.ffi.YtmFailure
 import com.oneuibook.siren.next.core.ffi.YtmFirst
 import com.oneuibook.siren.next.core.ffi.YtmList
+import com.oneuibook.siren.next.core.ffi.ytmFactsWritten
 import com.oneuibook.siren.next.core.ffi.ytmNeedsAccount
 import com.oneuibook.siren.next.core.ffi.ytmReadContinuation
 import com.oneuibook.siren.next.core.ffi.ytmReadDetail
@@ -96,6 +97,32 @@ data class YtmDetail(
     val channelId: String = "",
     /** Whether the signed-in account subscribes to [channelId]; null when the page has no subscribe button. */
     val subscribed: Boolean? = null,
+    /** What YouTube Music tells of the album or artist, with where it is from (its last line). */
+    val about: String = "",
+    /** An artist's subscribers and listeners of a month, in YouTube Music's words. */
+    val subscribers: String = "",
+    val listeners: String = "",
+    /** An album's songs as a playlist: what is liked to keep the album ([YtmLibrary.saveAlbum]). */
+    val listId: String = "",
+    /** Whether the signed-in account keeps the album; null on a page without that button. */
+    val saved: Boolean? = null,
+    /** How often each of [tracks] was played, in YouTube Music's words; empty when the page doesn't say. */
+    val plays: List<String> = emptyList(),
+)
+
+/** What YouTube Music tells of a song: its own pages, its album's and its first artist's ([YtmCatalog.facts]). */
+data class YtmFacts(
+    val song: YtmItem? = null,
+    /** Its artists that have a page: name and channel. */
+    val artists: List<Pair<String, String>> = emptyList(),
+    /** What each did, and who, in YouTube Music's words and order. */
+    val credits: List<Pair<String, String>> = emptyList(),
+    /** Its "related" tab. */
+    val songs: List<YtmItem> = emptyList(),
+    val playlists: List<YtmItem> = emptyList(),
+    val alike: List<YtmItem> = emptyList(),
+    val album: YtmDetail? = null,
+    val artist: YtmDetail? = null,
 )
 
 /** A YouTube Music request that failed: [code] is the HTTP status, or -1 when there was no answer. */
@@ -203,6 +230,17 @@ class YtmCatalog(
         return asking { radio(videoId, playlistId?.wire()) }.app()
     }
 
+    /**
+     * What is told of the song [videoId]: its own answer and the pages it leads to, five requests at the most; [keep]
+     * gets it as it can be kept, when every page answered.
+     */
+    fun facts(videoId: String, keep: (String) -> Unit = {}): YtmFacts {
+        require(YtmStream.isVideoId(videoId)) { "not a video id" }
+        val f = asking { facts(videoId) }
+        if (f.whole) keep(ytmFactsWritten(f))
+        return f.app()
+    }
+
     fun moreRadio(continuation: String): YtmRadio.Page {
         require(continuation.isNotEmpty())
         return asking { moreRadio(continuation.wire()) }.app()
@@ -218,6 +256,7 @@ class YtmCatalog(
     internal fun playlist(browseId: String): YtmLibrary.Read = asking { playlist(browseId.wire()) }.let { YtmLibrary.Read(it.rows.apps(), it.whole) }
     internal fun profile(): YtmAuth.Account? = core.profile()?.let { YtmAuth.Account(it.name, it.photo) }
     internal fun addToPlaylist(playlist: String, videoId: String) = asking { addToPlaylist(playlist.wire(), videoId.wire()) }
+    internal fun saveAlbum(listId: String, on: Boolean) = asking { saveAlbum(listId.wire(), on) }
     internal fun createPlaylist(title: String, videoIds: List<String>): String = asking { createPlaylist(title.wire(), videoIds.wire()) }
 
     private fun <T> asking(what: YtmClient.() -> T): T = try {

@@ -40,7 +40,9 @@ do_ rects; S=$(at strip); if [ -n "$S" ]; then
 film queue-up tap $S; do_ rects; film queue-down keyevent 4
 fi
 do_ rects; cat "$OUT/last.txt"; L=$(at preview); if [ -n "$L" ]; then film lyrics-open tap $L; do_ rects; cat "$OUT/last.txt"; film lyrics-close keyevent 4; fi
-do_ rects; cat "$OUT/last.txt"; P=$(at plateau 0.5 0.25); [ -n "$P" ] || P="540 1650"; set -- $P; film info-up swipe $1 $2 $1 $(($2 - 1300)) 1500; do_ rects; cat "$OUT/last.txt"; film info-down keyevent 4
+# (from the song's start: no change of songs in the film; slowly, as the emulator's late pictures leave a quick swipe no way)
+do_ seed 8
+do_ rects; cat "$OUT/last.txt"; P=$(at plateau 0.5 0.25); [ -n "$P" ] || P="540 1650"; set -- $P; film info-up swipe $1 $2 $1 $(($2 - 1300)) 3000; do_ rects; cat "$OUT/last.txt"; film info-down keyevent 4
 adb shell settings put global animator_duration_scale 1; do_ close 3; do_ rects; cat "$OUT/last.txt"; still home
 D=$(at dock 0.87); film search-open tap $D; adb shell input text abcd; sleep 2; still search-typed
 adb shell input keyevent 111; sleep 1; do_ rects; X=$(at dock 0.94); film search-clear tap $X

@@ -1,7 +1,6 @@
 package com.oneuibook.siren.next.browse
 
 import android.content.Context
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
@@ -14,13 +13,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.local.LocalLibrary
 import com.oneuibook.siren.next.local.LocalSong
@@ -32,6 +27,7 @@ import com.oneuibook.siren.next.state.TrackId
 import com.oneuibook.siren.next.ytm.Ytm
 import com.oneuibook.siren.next.ytm.YtmAuth
 import com.oneuibook.siren.next.ytm.YtmFeed
+import com.oneuibook.siren.next.ytm.YtmShelf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -43,10 +39,16 @@ import org.json.JSONArray
  */
 enum class UnifiedRow(val title: Int, val icon: BIcon, val source: Source?, val on: Boolean) {
     RECENT(R.string.home_recent, BIcon.CLOCK, null, true),
+    MIXES(R.string.home_mixes, BIcon.INFINITY, null, true),
+    MOODS(R.string.home_moods, BIcon.EXPLORE, Source.YTM, true),
     HEARD(R.string.home_heard, BIcon.NOTE, null, true),
-    PLAYLISTS(R.string.lib_playlists, BIcon.LIST, null, true),
     QUICK(R.string.home_quick_picks, BIcon.WAVE, Source.YTM, true),
-    TODAY(R.string.home_today, BIcon.ALBUM, Source.SPOTIFY, true),
+    LISTS(R.string.home_lists, BIcon.LIST, null, true),
+    PLAYLISTS(R.string.lib_playlists, BIcon.LIST, null, true),
+    NEW_MUSIC(R.string.home_new_music, BIcon.ALBUM, null, true),
+    TODAY(R.string.home_today, BIcon.ALBUM, null, true),
+    LIKELY(R.string.home_likely, BIcon.ARTIST, null, true),
+    RANKINGS(R.string.home_rankings, BIcon.WAVE, null, true),
     ADDED(R.string.home_device_added, BIcon.ALBUM, Source.LOCAL, true),
     NEW_FOR_YOU(R.string.home_new_for_you, BIcon.ALBUM, Source.SPOTIFY, false),
     LIKED(R.string.lib_liked, BIcon.HEART, null, false),
@@ -70,10 +72,11 @@ class UnifiedHome(private val m: BrowseModel) {
     fun on(r: UnifiedRow): Boolean = m.prefs.getBoolean("uhome_${r.id}", r.on)
     fun set(r: UnifiedRow, on: Boolean) = m.prefs.edit().putBoolean("uhome_${r.id}", on).apply()
 
-    /** Every row, shown or not; one the kept order doesn't know (from a later version) comes last. */
+    /** Every row, shown or not; one the kept order doesn't know (from a later version) comes after the one it follows at first. */
     fun order(): List<UnifiedRow> {
-        val kept = m.prefs.getString(ORDER, null)?.split(',').orEmpty().mapNotNull { id -> UnifiedRow.entries.firstOrNull { it.id == id } }
-        return (kept + UnifiedRow.entries).distinct()
+        val l = m.prefs.getString(ORDER, null)?.split(',').orEmpty().mapNotNull { id -> UnifiedRow.entries.firstOrNull { it.id == id } }.distinct().toMutableList()
+        UnifiedRow.entries.forEachIndexed { i, r -> if (r !in l) l.add(if (i == 0) 0 else l.indexOf(UnifiedRow.entries[i - 1]) + 1, r) }
+        return l
     }
     fun setOrder(o: List<UnifiedRow>) = m.prefs.edit().putString(ORDER, o.joinToString(",") { it.id }).apply()
     fun resetOrder() = m.prefs.edit().remove(ORDER).apply()
@@ -90,7 +93,15 @@ class UnifiedHome(private val m: BrowseModel) {
     }
 
     internal val heardKept = Kept<LibraryRow>()
+    internal val recentKept = Kept<LibraryRow>()
     internal val playlistsKept = Kept<BrowseItem>()
+    internal val picks = UnifiedPicks(m)
+    internal val mixesKept = Kept<SirenMix>()
+    internal val spotifyKept = Kept<SpotifyHome>()
+    internal val newKept = Kept<BrowseItem>()
+    internal val exploreNewKept = Kept<BrowseItem>()
+    internal val todayKept = Kept<BrowseItem>()
+    internal val artistsKept = Kept<BrowseItem>()
     @Volatile private var ytmListsAt = 0L
     private val ytmLock = Any()
 
@@ -101,12 +112,6 @@ class UnifiedHome(private val m: BrowseModel) {
         m.pullRefresh()
     }
 
-    /** One of Spotify's lists; when it can't be asked, as it was kept. [ask] false: the caller reads only what is kept. */
-    private fun spotifyPage(path: String, ask: Boolean): JSONArray {
-        val got = runCatching { m.spotify.page(path) }
-        return (if (ask && got.isFailure) runCatching { m.spotify.fromSaved { m.spotify.page(path) } } else got).getOrDefault(JSONArray())
-    }
-
     /**
      * 최근·많이 들은 곡: the songs the app played, what Spotify says was played, then the year's most played and the last
      * ones of the app's own history, the same song of several sources once. Off the main thread.
@@ -115,28 +120,13 @@ class UnifiedHome(private val m: BrowseModel) {
         val spotify = m.loggedIn()
         val files = m.local?.songs.orEmpty().associateBy { it.trackId.value }
         val pool = LinkedHashMap<String, BrowseItem>()
-        fun put(l: List<BrowseItem>) = l.forEach { x ->
-            if (pool.size >= POOL) return@forEach
-            val it = when (UnifiedLibrary.sourceOf(x)) {
-                Source.LOCAL -> files[x.id]?.let(LocalLibrary::item)
-                Source.SPOTIFY -> x.takeIf { spotify }
-                Source.YTM -> x
-            } ?: return@forEach
-            pool.putIfAbsent(checkOf(it), it)
-        }
+        fun put(l: List<BrowseItem>) = l.forEach { x -> if (pool.size < POOL) here(x, files, spotify)?.let { pool.putIfAbsent(checkOf(it), it) } }
         put(m.heardByAppAll())
-        if (spotify) put(Items.tracksOf(spotifyPage(HomeRows.RECENT, ask), 50))
-        put(RecapStore.summary(ctx, RecapStore.Period.YEAR, localOnly = false, most = HomeRows.HEARD_MAX).topTracks.mapNotNull(::played))
-        put(RecapStore.recent(ctx, HomeRows.HEARD_MAX).mapNotNull(::played))
+        if (spotify) put(Items.tracksOf(spotifyPage(m, HomeRows.RECENT, ask), 50))
+        put(RecapStore.summary(ctx, RecapStore.Period.YEAR, localOnly = false, most = HomeRows.HEARD_MAX).topTracks.mapNotNull { played(it, files, spotify) })
+        put(RecapStore.recent(ctx, HomeRows.HEARD_MAX).mapNotNull { played(it, files, spotify) })
         return UnifiedLibrary.songs(pool.values.toList(), m.links, UnifiedLibrary.order(m))
             .filter { UnifiedPlaylists.Entry.fromItem(it.item) != null }.take(HomeRows.HEARD_MAX)
-    }
-
-    /** A song of the app's history; null for one brought in from Spotify's own history, which has no picture. */
-    private fun played(e: RecapStore.Entry): BrowseItem? {
-        val id = runCatching { TrackId(e.id) }.getOrNull() ?: return null
-        if (e.art.isEmpty() && id.source != Source.LOCAL) return null
-        return UnifiedPlaylists.Entry.fromTrack(Track(id, e.name, e.artist, e.album, e.durationMs, e.art.ifEmpty { null }), e.uri)?.toItem()
     }
 
     /**
@@ -144,7 +134,7 @@ class UnifiedHome(private val m: BrowseModel) {
      * Off the main thread.
      */
     internal fun playlists(sharedLine: String, ask: Boolean): List<BrowseItem> {
-        val spotify = if (m.loggedIn()) Items.of(spotifyPage(SpotifyBrowse.MY_PLAYLISTS, ask)) else emptyList()
+        val spotify = if (m.loggedIn()) Items.of(spotifyPage(m, SpotifyBrowse.MY_PLAYLISTS, ask)) else emptyList()
         return UnifiedLibrary.playlists(m.playlists?.list().orEmpty(), listOf(spotify, ytmPlaylists(ask))) { m.sync?.appPlaylistOf(it) }
             .map { if (it.shared != null) it.item.copy(subtitle = sharedLine) else it.item }
     }
@@ -165,21 +155,66 @@ class UnifiedHome(private val m: BrowseModel) {
         return UnifiedLibrary.songs(p.tracks.take(POOL).map { it.toItem() }, m.links, UnifiedLibrary.order(m)).take(LIKED_MAX)
     }
 
+    /**
+     * The library's 최근 재생: what the app played of every source, and what Spotify says was played on other devices, by when;
+     * the same song of several sources once. Off the main thread.
+     */
+    internal fun recent(ctx: Context, ask: Boolean): List<LibraryRow> {
+        val spotify = m.loggedIn()
+        val files = m.local?.songs.orEmpty().associateBy { it.trackId.value }
+        val at = RecapStore.recent(ctx, RECENT_MAX).mapNotNullTo(ArrayList()) { e -> played(e, files, spotify, pictured = false)?.let { e.lastPlayedAt to it } }
+        if (spotify) spotifyPage(m, HomeRows.RECENT, ask).let { l ->
+            for (i in 0 until l.length()) {
+                val o = l.optJSONObject(i) ?: continue
+                val t = runCatching { java.time.Instant.parse(o.optString("played_at")).toEpochMilli() }.getOrNull() ?: continue
+                o.optJSONObject("track")?.let(Items::item)?.let { at += t to it }
+            }
+        }
+        // (a song played many times, or that both tell of, where it was played last; with its picture, which the app's own note may lack)
+        val once = LinkedHashMap<String, BrowseItem>()
+        for ((_, it) in at.sortedByDescending { it.first }) once.merge(checkOf(it), it) { a, b -> if (a.image == null) b else a }
+        return UnifiedLibrary.songs(once.values.toList(), m.links, UnifiedLibrary.order(m))
+            .filter { UnifiedPlaylists.Entry.fromItem(it.item) != null }
+    }
+
     companion object {
         private const val ORDER = "uhome_order"
+        private const val RECENT_MAX = 200
         /** How many songs are put together for a row of songs. */
         private const val POOL = 90
         private const val LIKED_MAX = 30
         private const val YTM_AGAIN_MS = 30L * 60_000
         /** The place the row's songs play from. */
         const val HEARD_URI = "siren:heard"
+        /** How many of the phone's albums [UnifiedRow.ADDED] shows. */
+        internal const val ADDED_MAX = 20
+
+        /** One of Spotify's lists; when it can't be asked, as it was kept. [ask] false: the caller reads only what is kept. */
+        internal fun spotifyPage(m: BrowseModel, path: String, ask: Boolean): JSONArray {
+            val got = runCatching { m.spotify.page(path) }
+            return (if (ask && got.isFailure) runCatching { m.spotify.fromSaved { m.spotify.page(path) } } else got).getOrDefault(JSONArray())
+        }
+
+        /** [x] as it can be played now: a file by what the phone says of it; null when it is gone, or its service signed out. */
+        private fun here(x: BrowseItem, files: Map<String, LocalSong>, spotify: Boolean): BrowseItem? = when (UnifiedLibrary.sourceOf(x)) {
+            Source.LOCAL -> files[x.id]?.let(LocalLibrary::item)
+            Source.SPOTIFY -> x.takeIf { spotify }
+            Source.YTM -> x
+        }
+
+        /** A song of the app's history as it can be played now. One brought in with Spotify's own history has no picture: null when [pictured]. */
+        internal fun played(e: RecapStore.Entry, files: Map<String, LocalSong>, spotify: Boolean, pictured: Boolean = true): BrowseItem? {
+            val id = runCatching { TrackId(e.id) }.getOrNull() ?: return null
+            if (pictured && e.art.isEmpty() && id.source != Source.LOCAL) return null
+            return UnifiedPlaylists.Entry.fromTrack(Track(id, e.name, e.artist, e.album, e.durationMs, e.art.ifEmpty { null }), e.uri)?.toItem()?.let { here(it, files, spotify) }
+        }
 
         /** [it] as [BrowseModel.checks] has it. */
         fun checkOf(it: BrowseItem): String = if (UnifiedLibrary.sourceOf(it) == Source.YTM) "ytm:" + it.id else it.id
     }
 }
 
-/** 통합 모드's home: a short set of rows from every source ([UnifiedRow]), the others the user's to switch on. */
+/** 통합 모드's home: twelve rows by what they are for, from every source ([UnifiedRow]; user 12-23 "그림대로 열두 줄"), the others the user's to switch on. */
 @Composable
 fun UnifiedHomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
     val ctx = LocalContext.current
@@ -196,9 +231,19 @@ fun UnifiedHomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
     }
     val device = files?.songs?.isNotEmpty() == true
     val rows = home.rows { when (it) { Source.SPOTIFY -> spotify; Source.YTM -> account != null; Source.LOCAL -> device } }
-    val feed = if (rows.any { it == UnifiedRow.QUICK || it == UnifiedRow.YTM_REST }) YtmHome.rememberHomeFeed(m.refresh) else null
+    val feed = if (account != null && rows.any { it in FROM_FEED }) YtmHome.rememberHomeFeed(m.refresh) else null
+    val put = remember(feed) { FeedPicks.of(feed) }
     // (what the rows of several sources were read for)
     val who = "${if (spotify) profile?.id.orEmpty() else "-"}|${account?.name ?: "-"}"
+    val picks = home.picks
+    // (read here and not in their rows: one with nothing in it takes no number)
+    val mixes = if (UnifiedRow.MIXES in rows) rememberRow(m, home.mixesKept, who, listOf(m.refresh, files?.loaded, UnifiedPicks.day())) { picks.mixes(ctx) } else null
+    val theirs = if (spotify && (UnifiedRow.MIXES in rows || UnifiedRow.LISTS in rows)) rememberSpotifyHome(m, who) else SpotifyHome.NONE
+    val explore = if (account != null && UnifiedRow.NEW_MUSIC in rows) YtmHome.rememberNewMusic(m.refresh).feed else null
+    val fresh = if (UnifiedRow.NEW_MUSIC in rows) rememberRow(m, home.newKept, who, listOf(m.refresh, explore)) { picks.newMusic(explore) } else null
+    val likely = if (UnifiedRow.LIKELY in rows) rememberRow(m, home.artistsKept, who, listOf(m.refresh, put, feed == null)) { picks.artists(ctx, put, it && (account == null || feed != null)) } else null
+    var mine by remember { mutableStateOf(false) }
+    if (UnifiedRow.RANKINGS in rows) LaunchedEffect(m.refresh) { mine = withContext(Dispatchers.IO) { RecapStore.recent(ctx, 1).isNotEmpty() } }
     PageFrame(stringResource(R.string.tab_home), padding, avatar = { AccountButton(m) }, onRefresh = { home.askAgain(); if (device) m.local?.reload() },
         refreshBusy = m::refreshBusy, titleExtra = { HomeTitlePill(m) }) {
         if (!spotify && account == null && !device) {
@@ -218,12 +263,16 @@ fun UnifiedHomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
                     val version = m.playlists?.version?.collectAsState()?.value
                     val line = stringResource(R.string.nav_shared)
                     val got = rememberRow(m, home.playlistsKept, who, listOf(m.refresh, version)) { home.playlists(line, it) }
-                    if (got?.isEmpty() != true) Column {
-                        SectionTitle(stringResource(r.title), k)
-                        if (got == null) Rail(List(6) { it }, sq) { _, _ -> CoverCard(null, sq, null) }
-                        else Rail(got, sq, key = { it.uri }) { _, it -> MarkedCard(it, sq) { m.openItem(it, a) } }
-                    }
+                    MarkedRail(m, a, r.title, k, got, sq)
                 } }
+                UnifiedRow.MIXES -> if (mixes?.isEmpty() != true || put.mixes.isNotEmpty() || theirs.made.isNotEmpty()) {
+                    val k = ++n; item(key = r.id) { MixesRow(m, a, r.title, k, mixes, remember(put, theirs) { picks.mixesOf(put, theirs) }, sq) }
+                }
+                UnifiedRow.MOODS -> feed?.chips?.takeIf { it.isNotEmpty() }?.let { l -> val k = ++n; item(key = r.id) { MoodsRow(m, r.title, k, l) } }
+                UnifiedRow.LISTS -> picks.lists(put, theirs).takeIf { it.isNotEmpty() }?.let { l -> val k = ++n; item(key = r.id) { MarkedRail(m, a, r.title, k, l, sq) } }
+                UnifiedRow.NEW_MUSIC -> if (fresh?.isNotEmpty() == true) { val k = ++n; item(key = r.id) { MarkedRail(m, a, r.title, k, fresh, sq) } }
+                UnifiedRow.LIKELY -> if (likely?.isNotEmpty() == true) { val k = ++n; item(key = r.id) { MarkedRail(m, a, r.title, k, likely, sq) } }
+                UnifiedRow.RANKINGS -> { val k = ++n; item(key = r.id) { RankingsRow(m, r.title, k, mine, sq) } }
                 UnifiedRow.LIKED -> { val k = ++n; item(key = r.id) {
                     val version = m.playlists?.version?.collectAsState()?.value
                     var got by remember { mutableStateOf(emptyList<LibraryRow>()) }
@@ -231,11 +280,17 @@ fun UnifiedHomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
                     Songs(m, a, got, checks, k, r.title, UnifiedPages.SONGS_URI)
                 } }
                 UnifiedRow.QUICK -> { val k = ++n; feed?.quick()?.let { s -> item(key = r.id) { YtmHome.ShelfRow(m, a, s, k, sq, mark, checks) } } }
-                UnifiedRow.YTM_REST -> feed?.shelves.orEmpty().filter { it !== feed?.quick() }.forEachIndexed { i, s ->
+                UnifiedRow.YTM_REST -> feed?.rest(put, rows).orEmpty().forEachIndexed { i, s ->
                     val k = ++n
                     item(key = "${r.id}$i:${s.title}") { YtmHome.ShelfRow(m, a, s, k, sq, mark, checks) }
                 }
-                UnifiedRow.TODAY -> shelves(m, a, ctx, "today", sq, checks) { ++n }
+                UnifiedRow.TODAY -> { val k = ++n; item(key = r.id) {
+                    val songs = files?.songs.orEmpty()
+                    val got = rememberRow(m, home.todayKept, who, listOf(m.refresh, files?.loaded, UnifiedPicks.day())) {
+                        picks.today(it, songs, if (UnifiedRow.ADDED in rows) LocalPages.groups(songs, true).take(UnifiedHome.ADDED_MAX).mapTo(HashSet()) { x -> x.uri } else emptySet())
+                    }
+                    MarkedRail(m, a, r.title, k, got, sq)
+                } }
                 UnifiedRow.NEW_FOR_YOU -> shelves(m, a, ctx, "newforyou", sq, checks) { ++n }
                 UnifiedRow.SAVED_ALBUMS -> shelves(m, a, ctx, "savedalbums", sq, checks) { ++n }
                 UnifiedRow.ARTIST_RECORDS -> shelves(m, a, ctx, "artistrecords", sq, checks) { ++n }
@@ -249,8 +304,17 @@ fun UnifiedHomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
     }
 }
 
+/** The rows made of YouTube Music's home. */
+private val FROM_FEED = setOf(UnifiedRow.MIXES, UnifiedRow.MOODS, UnifiedRow.QUICK, UnifiedRow.LISTS, UnifiedRow.LIKELY, UnifiedRow.YTM_REST)
+
 /** YouTube Music's quick picks: its home's shelf of songs. */
 private fun YtmFeed.quick() = shelves.firstOrNull { it.rows && it.playable.isNotEmpty() }
+
+/** Its other shelves, without the cards that [rows] show already ([put]). */
+private fun YtmFeed.rest(put: FeedPicks, rows: List<UnifiedRow>): List<YtmShelf> {
+    val shown = listOf(UnifiedRow.MIXES to put.mixes, UnifiedRow.LISTS to put.lists, UnifiedRow.LIKELY to put.artists).filter { it.first in rows }.flatMapTo(HashSet()) { (_, l) -> l.map { it.id } }
+    return shelves.filter { it !== quick() }.map { s -> s.copy(items = s.items.filter { it.id !in shown }) }.filter { it.items.isNotEmpty() }
+}
 
 /** A row of Spotify's own home ([homeShelves]) with Spotify's mark. */
 private fun LazyListScope.shelves(m: BrowseModel, a: BrowseActions, ctx: Context, id: String, size: Dp, checks: Set<String>, number: () -> Int) {
@@ -276,20 +340,6 @@ private fun Songs(m: BrowseModel, a: BrowseActions, rows: List<LibraryRow>, chec
     }
 }
 
-/** A cover of a row of several sources: its source's mark at the top corner (an artist's round picture and the app's own have none). */
-@Composable
-private fun MarkedCard(it: BrowseItem, size: Dp, onClick: () -> Unit) {
-    val from = if (it.isArtist) null else UnifiedLibrary.markOf(it)
-    Box {
-        CoverCard(it, size, onClick)
-        if (from != null) Box(Modifier.size(size)) {
-            Box(Modifier.align(Alignment.TopEnd).padding(7.dp).testTag(TAG_CARD_MARK)) { SourceMarks(listOf(from), 20.dp) }
-        }
-    }
-}
-
-internal const val TAG_CARD_MARK = "card_mark"
-
 /** The phone's albums, the ones added last first or by name. */
 @Composable
 private fun Albums(m: BrowseModel, a: BrowseActions, songs: List<LocalSong>, byName: Boolean, number: Int, row: UnifiedRow, size: Dp) {
@@ -297,7 +347,7 @@ private fun Albums(m: BrowseModel, a: BrowseActions, songs: List<LocalSong>, byN
     LaunchedEffect(songs) {
         albums = withContext(Dispatchers.Default) {
             val all = LocalPages.groups(songs, true)
-            if (!byName) all.take(20) else {
+            if (!byName) all.take(UnifiedHome.ADDED_MAX) else {
                 val col = java.text.Collator.getInstance()
                 all.sortedWith { x, y -> col.compare(x.title, y.title) }.take(40)
             }
@@ -312,12 +362,24 @@ private fun Albums(m: BrowseModel, a: BrowseActions, songs: List<LocalSong>, byN
     }
 }
 
+/** What Spotify puts forward for the user, once it is there; nothing on the screen waits for it (its web player may only be starting). */
+@Composable
+private fun rememberSpotifyHome(m: BrowseModel, who: String): SpotifyHome {
+    val home = m.unifiedHome
+    var v by remember(who) { mutableStateOf(home.spotifyKept.of(who)?.firstOrNull()) }
+    LaunchedEffect(who, m.refresh) {
+        if (v == null) v = withContext(Dispatchers.IO) { home.picks.spotifyHome(false) }
+        v = withContext(Dispatchers.IO) { home.picks.spotifyHome(true) }.also { home.spotifyKept.put(who, listOf(it)) }
+    }
+    return v ?: SpotifyHome.NONE
+}
+
 /**
  * A row of several sources read off the main thread: as it was last ([kept]) at once, then what is on the phone, then
  * asked for ([load] true); while Spotify asks the app to wait, again when that ends. Null: not read yet.
  */
 @Composable
-private fun <T> rememberRow(m: BrowseModel, kept: UnifiedHome.Kept<T>, who: String, key: Any, load: (ask: Boolean) -> List<T>): List<T>? {
+internal fun <T> rememberRow(m: BrowseModel, kept: UnifiedHome.Kept<T>, who: String, key: Any, load: (ask: Boolean) -> List<T>): List<T>? {
     var v by remember(who) { mutableStateOf(kept.of(who)) }
     LaunchedEffect(who, key) {
         if (v == null) withContext(Dispatchers.IO) { runCatching { m.spotify.fromSaved { load(false) } }.getOrNull() }?.takeIf { it.isNotEmpty() }?.let { v = it }

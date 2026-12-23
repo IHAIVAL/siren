@@ -77,9 +77,13 @@ object MusicBackgroundEffect {
         }
     }
 
-    /** Makes the state now, on this thread (the worker; tests). */
+    /**
+     * Makes the state now, on this thread (the worker; tests). Not [keep]: for one drawing only (a [Stage] that is still);
+     * the twelve states kept stay the player's.
+     */
     @JvmStatic
-    fun build(trackId: String?, cover: Bitmap, w: Int, h: Int, density: Float, dark: Boolean): BackgroundState {
+    @JvmOverloads
+    fun build(trackId: String?, cover: Bitmap, w: Int, h: Int, density: Float, dark: Boolean, keep: Boolean = true): BackgroundState {
         val ww = w.coerceAtLeast(1)
         val hh = h.coerceAtLeast(1)
         val coverKey = BlurBitmapCache.contentKey(cover)
@@ -92,8 +96,7 @@ object MusicBackgroundEffect {
             .also { BlurBitmapCache.tints.put(key, it) }
         // (kept without the cover: the cache holds the small pictures only, the cover is the caller's)
         val s = BackgroundState("", null, blurred, colors, glow, tint, key)
-        BlurBitmapCache.states.put(key, s)
-        BlurBitmapCache.stateBuilds++
+        if (keep) { BlurBitmapCache.states.put(key, s); BlurBitmapCache.stateBuilds++ }
         return s.copy(trackId = trackId ?: "", artwork = cover)
     }
 
