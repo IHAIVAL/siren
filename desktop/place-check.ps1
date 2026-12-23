@@ -7,6 +7,8 @@ $ErrorActionPreference = "Stop"
 $root = "$In\Programs\Siren"; $line = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Siren (check)"
 $lines = [System.Collections.Generic.List[string]]::new(); $script:wrong = $false
 function Say($s) { $lines.Add("$s"); Write-Host $s }
+# (when a line of this file itself fails: what was said until then is kept)
+trap { Say "FAIL  this check stopped: $_"; $lines | Set-Content -Encoding utf8 "$Out\place.txt"; exit 1 }
 function Must($what, $ok) { if ($ok) { Say "ok    $what" } else { Say "FAIL  $what"; $script:wrong = $true } }
 function Until($seconds, [scriptblock]$is) { foreach ($i in 1..($seconds * 4)) { if (& $is) { return $true }; Start-Sleep -Milliseconds 250 }; return $false }
 function Running { @(Get-Process javaw -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$In\*" }) }
@@ -119,7 +121,8 @@ Must "without $($jar.Name) it takes no place: $(Version), $(Listed)" ($jar -and 
 Must "the one before runs" (Until 60 { (Running).Count -eq 1 })
 Start-Sleep 8; Picture "missing"
 Running | Stop-Process -Force; Start-Sleep 2
-if (Test-Path "$root\new") { Remove-Item -Recurse "$root\new" }
+# (Java's own files are read-only)
+if (Test-Path "$root\new") { Remove-Item -Recurse -Force "$root\new" }
 
 Say "one that cannot start"
 Waiting "99.1.0"
