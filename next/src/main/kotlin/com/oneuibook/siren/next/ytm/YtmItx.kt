@@ -119,10 +119,11 @@ object YtmItx {
         val signedIn = cookie != null
         val hints = ContentHints().withPremium(signedIn).withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true)
         val aside = if (YtmAuth.needsToken) excluded + WITHOUT_TOKEN else excluded
+        var asked = false
         val s = try {
             runBlocking {
                 withTimeoutOrNull(TIMEOUT_MS) {
-                    p.extractor.extract(videoId, hints, aside, if (signedIn) AudioQuality.HIGH else AudioQuality.AUTO, generateClientPlaybackNonce())
+                    p.extractor.extract(videoId, hints, aside, if (signedIn) AudioQuality.HIGH else AudioQuality.AUTO, generateClientPlaybackNonce()).also { asked = true }
                 }
             }
         } catch (e: StreamResolveException) {
@@ -132,7 +133,7 @@ object YtmItx {
             lastLine = "video $videoId: stopped (${e.javaClass.simpleName})"
             return null
         }
-        if (s == null) { lastLine = "video $videoId: none (timed out or every client refused)"; return null }
+        if (s == null) { lastLine = "video $videoId: none (${if (asked) "every client refused" else "no answer in ${TIMEOUT_MS / 1000} s"})" + if (signedIn) ", signed in" else ", signed out"; return null }
         val a = audioOf(s, signedIn, System.currentTimeMillis()) ?: run {
             lastLine = "video $videoId: ${s.profileId} gave a stream this player cannot read (HLS/SABR or another host)"
             return null
