@@ -2,7 +2,7 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
-## 작은 애니메이션 다섯 가지 (2026-12-23, 브랜치 `claude/project-thread-y9p5lr`, `4ap90z` `512a9632` 위)
+## 작은 애니메이션 다섯 가지 (2026-12-23, 브랜치 `claude/project-thread-y9p5lr`, `4ap90z` `512a9635` 위)
 
 `next/VERSION`은 올리지 않음(3.14.0 다음 빌드에 들어감). 값과 고르지 않은 것: `docs/SMALL_MOTION_PLAN.md`. 사용자 16:14 KST 카드 "추천대로 전부"(비교 영상 5개를 보고).
 
