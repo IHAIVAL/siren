@@ -150,9 +150,12 @@ fun Plateau(
     /** The one row's small cover, drawn into its place, and which of its panels is open. */
     cover: (@Composable (Modifier) -> Unit)? = null,
     panel: com.oneuibook.siren.next.state.Panel? = null,
+    /** The song a slide of the cover is bringing in: the title and the artist's name turn to it as the slide starts. */
+    lead: com.oneuibook.siren.next.state.Track? = null,
     ground: @Composable () -> Unit = {},
 ) {
     if (box.w <= 1f || box.h <= 1f) return
+    val words = songWords(lead ?: s.track)
     // the light theme: the old ink colour for text and buttons, a light face (old Ui.INK, plateauSolid); folded to the
     // music bar on a phone on its side, white on its dark face in either theme (old FoldBar); no face: white
     val fk = fold.coerceIn(0f, 1f)
@@ -244,7 +247,7 @@ fun Plateau(
             if (deviceW <= 0f || !OutputChipLook.sameRow(a.box, deviceItem.box)) a
             else a.copy(box = LBox(a.box.l, a.box.t, maxOf(a.box.l + 1f, minOf(a.box.r, deviceItem.box.r - deviceW - OutputChipLook.ARTIST_GAP)), a.box.b))
         }
-        val artistText = s.track?.artist.orEmpty()
+        val artistText = words.artist
         val nameMeasurer = rememberTextMeasurer()
         val nameWhole = remember(artistText, artistItem.textSp) {
             if (artistText.isEmpty() || artistItem.sp <= 0f) null else nameMeasurer.measure(artistText, TextStyle(fontSize = artistItem.textSp.sp), maxLines = 1)
@@ -292,8 +295,8 @@ fun Plateau(
         // the faint inks raised (BareInk), the rainbow on its dark-ground basis)
         val darkGround = dark || bare
         val shadow = if (darkGround) Shadow(Color(0x66000000), blurRadius = 5f * density()) else Shadow.None
-        val titleText = s.track?.title.orEmpty()
-        Label(titleText, rows[Part.TITLE], fg, shadow, bold = true, mark = "title", flow = true)
+        val titleText = words.title
+        Label(titleText, rows[Part.TITLE], fg, shadow, bold = true, mark = "title", flow = true, words = words)
         // (b83 item 1: the raised block has the quality on the artist's row, right after the name, dimmer; the name keeps
         // its room and the quality is shortened first, or left out when under QUALITY_MIN dp is left. 3.6.0: its own part,
         // QUALITY_NAME, that fades in there while the row's QUALITY fades out on its row: nothing crosses the name)
@@ -307,7 +310,7 @@ fun Plateau(
             val textW = if (nameLayout.hasVisualOverflow) most else minOf(most, nameLayout.size.width * artistItem.scale / densityNow)
             artistItem.copy(box = LBox(artistItem.box.l, artistItem.box.t, artistItem.box.l + textW + 1f, artistItem.box.b))
         }
-        Label(s.track?.artist.orEmpty(), artistShown, fg.copy(alpha = if (!bare) 0.7f else BareInk.ARTIST), shadow, mark = "artist", onTap = actions::artist)
+        Label(artistText, artistShown, fg.copy(alpha = if (!bare) 0.7f else BareInk.ARTIST), shadow, mark = "artist", onTap = actions::artist, words = words)
         // (old FoldBar: its second line, the time too, at 70 %)
         val small = fg.copy(alpha = (if (!bare) 0.6f else BareInk.SMALL) + 0.1f * fk)
         // (old elapsed / remain: Ui.medium)
@@ -704,12 +707,17 @@ private fun density(): Float = androidx.compose.ui.platform.LocalDensity.current
 private fun Label(text: String, item: PlateauRows.Item, color: Color, shadow: Shadow, bold: Boolean = false, align: TextAlign = TextAlign.Start, mark: String = "",
                   weight: FontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, onTap: (() -> Unit)? = null,
                   /** A line too long for its row flows ([TitleFlow]: the title); else it ends in "…". */
-                  flow: Boolean = false) {
+                  flow: Boolean = false,
+                  /** The song's own lines: they move with its change. */
+                  words: SongWords? = null) {
     if (item.alpha <= 0.01f || text.isEmpty()) return
     // (old Ui.text: no font padding, the line centred up and down in its row. Compose trims a set line height off a single
     // line and leaves it at the row's top, which sat the title 3dp and the times 1dp higher than the old player and the
     // times above the quality between them: the line is laid at its own height and centred. Ally QA 12-06)
-    val at = Modifier.place(item.box).then(if (mark.isEmpty()) Modifier else Modifier.ciMark(mark)).graphicsLayer { alpha = item.alpha }
+    val at = Modifier.place(item.box).then(if (mark.isEmpty()) Modifier else Modifier.ciMark(mark)).graphicsLayer {
+        alpha = item.alpha * (words?.seen ?: 1f)
+        translationY = (words?.off ?: 0f) * density
+    }
         .then(if (onTap != null && item.alpha > 0.5f) Modifier.tap(onTap) else Modifier)
         .wrapContentHeight(Alignment.CenterVertically, unbounded = true)
     val style = TextStyle(color = color, fontSize = item.textSp.sp, fontWeight = weight, shadow = shadow, textAlign = align)
