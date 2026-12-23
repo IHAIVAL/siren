@@ -1,3 +1,10 @@
+Accompanist Lyrics UI 2.0.0, the lyrics' lines and their motion, built from its source and changed for Siren
+https://github.com/6xingyv/accompanist-lyrics-ui, the changes: next/vendor/lyrics-ui/README.md in Siren's source
+
+Copyright 2026 Accompanist contributors, under the Apache License 2.0
+
+----------------------------------------------------------------------------------------------------
+
 QuickJS, inside quickjs-kt (libquickjs.so)
 
 Copyright (c) 2017-2024 Fabrice Bellard

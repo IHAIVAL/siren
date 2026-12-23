@@ -4,17 +4,18 @@ import groovy.xml.slurpersupport.GPathResult
 import java.util.zip.ZipInputStream
 
 /*
- * The licences an app of Siren carries, made into its build/licenses by the task `licenses`: Siren's own, the whole GPL-3.0, which the
- * app as it is handed out is under because InnerTubeX is, and NOTICES.txt: every library in it by name, version and licence, with the
+ * The licences an app of Siren carries, made into its build/licenses by the task `licenses`: Siren's own, the whole GPL-3.0, where the
+ * app as it is handed out is under it because InnerTubeX in it is, and NOTICES.txt: every library in it by name, version and licence, with the
  * notices its makers ask to be kept. The lists come from the build itself (each library's POM, `cargo metadata`), so a library added
  * later is in them by itself; one whose licence nobody states stops the build.
  *
  * Used by a build script that says before, for its own app:
  *   extra["licenses.app"]       = its name                     "Siren for Windows"
  *   extra["licenses.classpath"] = what it is run with          "runtimeClasspath", or "releaseRuntimeClasspath" for the phone
- *   extra["licenses.rust"]      = its Rust, folder to crate    mapOf("../core" to "siren-ffi")
+ *   extra["licenses.rust"]      = its Rust, folder to crate    mapOf("../core" to "siren-ffi"); emptyMap<String, String>() for the watch
  *   extra["licenses.target"]    = what that is built for       "x86_64-pc-windows-msvc", or "aarch64-linux-android"
- *   extra["licenses.inside"]    = a text written by hand about what no list tells (Skia inside Skiko, a Java brought along, ...)
+ *   extra["licenses.inside"]    = a text written by hand about what no list tells (Skia inside Skiko, source taken in and changed, ...);
+ *                                 not needed where there is no such thing (the watch)
  *   extra["licenses.beside"]    = whole texts to lie beside    not needed; for the phone listOf("../licenses/texts/onnxruntime-1.32.0.txt"),
  *                                 which is ThirdPartyNotices.txt of Microsoft's own onnxruntime package of the version the app uses
  *   apply(from = "../licenses/notices.gradle.kts")
@@ -24,7 +25,7 @@ val app = told("app") as String
 val classpath = told("classpath") as String
 @Suppress("UNCHECKED_CAST") val rust = told("rust") as Map<String, String>
 val target = told("target") as String
-val inside = file(told("inside") as String)
+val inside = if (extra.has("licenses.inside")) file(extra["licenses.inside"] as String) else null
 @Suppress("UNCHECKED_CAST") val beside = (if (extra.has("licenses.beside")) extra["licenses.beside"] as List<String> else emptyList()).map { file(it) }
 /** The folder this script lies in. */
 val here: File = file("../licenses")
@@ -103,7 +104,7 @@ val licenses = tasks.register("licenses") {
     val texts = here.resolve("texts")
     val own = file("../LICENSE")
     val to = layout.buildDirectory.dir("licenses")
-    inputs.files(configurations[classpath], here, inside, beside, own, rust.keys.map { "$it/Cargo.lock" })
+    inputs.files(configurations[classpath], here, listOfNotNull(inside), beside, own, rust.keys.map { "$it/Cargo.lock" })
     inputs.property("target", target)
     outputs.dir(to)
     doLast {
@@ -111,9 +112,10 @@ val licenses = tasks.register("licenses") {
         delete(out)
         out.mkdirs()
         own.copyTo(out.resolve("Siren-MIT.txt"))
-        for (n in listOf("GPL-3.0.txt", "Apache-2.0.txt", "MPL-2.0.txt")) texts.resolve(n).copyTo(out.resolve(n))
         for (f in beside) f.copyTo(out.resolve(f.name))
         val parts = (jars() + rust.flatMap { (folder, crate) -> crates(file(folder), crate) }).distinctBy { it.name to it.version }.sortedBy { it.name.lowercase() }
+        val gpl = parts.any { "innertubex" in it.name }
+        for (n in listOfNotNull("GPL-3.0.txt".takeIf { gpl }, "Apache-2.0.txt", "MPL-2.0.txt".takeIf { parts.any { p -> "MPL" in p.licence || "Mozilla" in p.licence } })) texts.resolve(n).copyTo(out.resolve(n))
         val notices = LinkedHashMap<String, Pair<String, MutableList<String>>>()
         for (p in parts) for (t in p.texts.filter(::own)) {
             val clean = t.replace("\r", "").lines().joinToString("\n") { it.trimEnd() }.trim()
@@ -121,14 +123,18 @@ val licenses = tasks.register("licenses") {
         }
         val line = "\n\n" + "-".repeat(100) + "\n\n"
         out.resolve("NOTICES.txt").writeText(buildString {
-            append("$app is free software. Its own source is under the MIT licence (Siren-MIT.txt); the app as it is handed out also\n")
-            append("holds InnerTubeX, which is under the GNU General Public License 3.0, so as a whole it is under that licence (GPL-3.0.txt)\n")
-            append("and comes WITHOUT ANY WARRANTY. Its whole source, with what builds it: https://github.com/IHAIVAL/siren\n\n")
-            append("Rust's standard library, inside Siren's own native libraries, is under the MIT licence or the Apache License 2.0,\n")
-            append("https://github.com/rust-lang/rust\n\n")
-            append("The libraries in it. The Apache License 2.0 and the Mozilla Public License 2.0 are beside this file; the source of each is at its address.\n\n")
+            if (gpl) {
+                append("$app is free software. Its own source is under the MIT licence (Siren-MIT.txt); the app as it is handed out also\n")
+                append("holds InnerTubeX, which is under the GNU General Public License 3.0, so as a whole it is under that licence (GPL-3.0.txt)\n")
+                append("and comes WITHOUT ANY WARRANTY. Its whole source, with what builds it: https://github.com/IHAIVAL/siren\n\n")
+            } else append("The source of $app is free software under the MIT licence (Siren-MIT.txt): https://github.com/IHAIVAL/siren\n\n")
+            if (rust.isNotEmpty()) {
+                append("Rust's standard library, inside Siren's own native libraries, is under the MIT licence or the Apache License 2.0,\n")
+                append("https://github.com/rust-lang/rust\n\n")
+            }
+            append("The libraries in it. The licences many of them share are beside this file in full; the source of each is at its address.\n\n")
             for (p in parts) append("${p.name} ${p.version}: ${p.licence}" + (if (p.home.isEmpty()) "" else ", ${p.home}") + "\n")
-            append(line).append("What comes with them or lies inside them:\n\n").append(inside.readText().trim())
+            if (inside != null) append(line).append("What comes with them or lies inside them:\n\n").append(inside.readText().trim())
             for ((t, of) in notices.values) append(line).append(of.joinToString(", ")).append("\n\n").append(t)
             append("\n")
         })
