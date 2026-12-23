@@ -35,6 +35,7 @@ adb shell settings put global hide_error_dialogs 1
 adb shell svc power stayon true
 for f in /tmp/songs/*; do adb push "$f" /sdcard/Music/ > /dev/null; done
 adb shell content call --uri content://media --method scan_volume --arg external_primary > /dev/null
+sleep 10; adb shell content query --uri content://media/external/audio/media --projection title | head
 
 if [ ! -f "$OLD" ]; then # (only the songs: .github/update-check/ONLY)
 adb install "$NEW" || { echo "::error::it does not install"; exit 1; }

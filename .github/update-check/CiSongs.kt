@@ -62,9 +62,17 @@ object CiSongs {
             net(a.isSuccess, "the core's network to ${u.substringAfter("//").substringBefore('/')}: ${a.getOrNull()?.code} ${a.exceptionOrNull()}")
         }
 
-        app.library.load {}
+        say("INFO searching YouTube Music, first of all")
+        val early = runCatching { Ytm.catalog.search("Rick Astley Never Gonna Give You Up") }
+        net(early.getOrNull()?.songs?.isNotEmpty() == true, "YouTube Music search at the start: ${early.getOrNull()?.songs?.size} songs, ${early.exceptionOrNull()}")
+
+        // (the app may have looked before Android had listed the files)
+        app.library.reload {}
+        Thread.sleep(5_000)
+        app.library.reload {}
         check(waitFor(60_000) { app.library.songs.count { it.title.startsWith("Lab ") } >= 3 } >= 0, "phone library: ${app.library.songs.map { it.title }}")
         val files = app.library.songs.filter { it.title.startsWith("Lab ") }.sortedBy { it.title }
+        if (files.size < 3) return
         // each file format, then the screen off while one plays on
         for (f in files) {
             ui { app.play.playLocal(listOf(f), 0, null, "lab") }
