@@ -92,10 +92,10 @@ Android의 기본 TLS(`SSLSocket`)는 (가)를 공개 API로 주지 않아서, K
 |---|---|
 | `core/siren-adb`(새 크레이트: rustls, ring, curve25519-dalek) | 페어링(2.2), 연결·설치(2.3), 정해진 명령 넷(5절). 막는 소켓(`std::net`)에 시간 제한. 웹 요청이 아니므로 `siren-net`을 거치지 않음(`siren-link`의 `net.rs`와 같은 처지) |
 | `core/siren-ffi` | `adb_pair(host, port, code, key)`, `adb_install(host, port, key, apk, package, …, progress)`와 Kotlin이 구현하는 `AdbKey`(인증서, 공개키 줄, 서명). 모든 OS에 있음 |
-| `next/…/watch/install/` | `WatchKey`(Keystore), `WatchFinder`(`NsdManager`, `link/Nearby.kt`와 같은 방식), `WatchApk`(들어 있는 APK와 검사), `WatchInstall`(순서와 상태) |
+| `next/src/watch/…/watch/install/` | `WatchKey`(Keystore), `WatchFinder`(`NsdManager`, `link/Nearby.kt`와 같은 방식), `WatchApk`(들어 있는 APK와 검사), `WatchInstall`(순서와 상태) |
 | `next/…/settings/` | 설정 > 워치 페이지와 설치 순서 화면. 6자리 칸은 내 Siren 기기의 것을 씀 |
 | `wear/` | WI1: `WatchAsk.OPEN`에 빌드 번호, 빌드 번호가 든 capability. WI2: 받은 APK를 스스로 설치 |
-| Gradle | `fast`·`release` 폰 APK의 assets에 같은 빌드의 워치 APK와 SHA-256(4.3) |
+| Gradle | `fast` 폰 APK(정식은 워치가 빠짐, `docs/WATCH_PLAN.md` 5절)의 assets에 같은 빌드의 워치 APK와 SHA-256(4.3) |
 
 - 코어 호출은 Kotlin 작업 스레드에서 막는 호출 하나로 하고, 서명 콜백은 그 스레드에서 돌아옵니다(코어가 만든 스레드에서 Kotlin을 다시 부르지 않음: `round-3130`의 JNA 규칙).
 - 백그라운드 작업은 없습니다. 설치 화면이 열려 있을 때만 찾고 연결하며, 화면을 떠나면 끊습니다(테스트 앱 휴면 규칙과 부딪히지 않음).
