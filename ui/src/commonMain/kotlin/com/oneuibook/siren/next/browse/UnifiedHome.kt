@@ -93,6 +93,7 @@ class UnifiedHome(private val m: BrowseModel) {
     }
 
     internal val heardKept = Kept<LibraryRow>()
+    internal val recentKept = Kept<LibraryRow>()
     internal val playlistsKept = Kept<BrowseItem>()
     internal val picks = UnifiedPicks(m)
     internal val mixesKept = Kept<SirenMix>()
@@ -153,8 +154,31 @@ class UnifiedHome(private val m: BrowseModel) {
         return UnifiedLibrary.songs(p.tracks.take(POOL).map { it.toItem() }, m.links, UnifiedLibrary.order(m)).take(LIKED_MAX)
     }
 
+    /**
+     * The library's 최근 재생: what the app played of every source, and what Spotify says was played on other devices, by when;
+     * the same song of several sources once. Off the main thread.
+     */
+    internal fun recent(ctx: Context, ask: Boolean): List<LibraryRow> {
+        val spotify = m.loggedIn()
+        val files = m.local?.songs.orEmpty().associateBy { it.trackId.value }
+        val at = RecapStore.recent(ctx, RECENT_MAX).mapNotNullTo(ArrayList()) { e -> played(e, files, spotify, pictured = false)?.let { e.lastPlayedAt to it } }
+        if (spotify) spotifyPage(m, HomeRows.RECENT, ask).let { l ->
+            for (i in 0 until l.length()) {
+                val o = l.optJSONObject(i) ?: continue
+                val t = runCatching { java.time.Instant.parse(o.optString("played_at")).toEpochMilli() }.getOrNull() ?: continue
+                o.optJSONObject("track")?.let(Items::item)?.let { at += t to it }
+            }
+        }
+        // (a song played many times, or that both tell of, where it was played last; with its picture, which the app's own note may lack)
+        val once = LinkedHashMap<String, BrowseItem>()
+        for ((_, it) in at.sortedByDescending { it.first }) once.merge(checkOf(it), it) { a, b -> if (a.image == null) b else a }
+        return UnifiedLibrary.songs(once.values.toList(), m.links, UnifiedLibrary.order(m))
+            .filter { UnifiedPlaylists.Entry.fromItem(it.item) != null }
+    }
+
     companion object {
         private const val ORDER = "uhome_order"
+        private const val RECENT_MAX = 200
         /** How many songs are put together for a row of songs. */
         private const val POOL = 90
         private const val LIKED_MAX = 30
@@ -354,7 +378,7 @@ private fun rememberSpotifyHome(m: BrowseModel, who: String): SpotifyHome {
  * asked for ([load] true); while Spotify asks the app to wait, again when that ends. Null: not read yet.
  */
 @Composable
-private fun <T> rememberRow(m: BrowseModel, kept: UnifiedHome.Kept<T>, who: String, key: Any, load: (ask: Boolean) -> List<T>): List<T>? {
+internal fun <T> rememberRow(m: BrowseModel, kept: UnifiedHome.Kept<T>, who: String, key: Any, load: (ask: Boolean) -> List<T>): List<T>? {
     var v by remember(who) { mutableStateOf(kept.of(who)) }
     LaunchedEffect(who, key) {
         if (v == null) withContext(Dispatchers.IO) { runCatching { m.spotify.fromSaved { load(false) } }.getOrNull() }?.takeIf { it.isNotEmpty() }?.let { v = it }
