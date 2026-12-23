@@ -29,7 +29,7 @@ function Picture($name) {
 # A newer version, fetched and unpacked (a whole folder at once, as PcPlace.unpack does it: a running Siren clears half ones away)
 function Waiting($version) {
     Copy-Item -Recurse $Siren "$In\coming"
-    Set-Content -NoNewline "$In\coming\app\version.txt" $version
+    [IO.File]::WriteAllText("$In\coming\app\version.txt", $version)
     Move-Item "$In\coming" "$root\new"
 }
 # [from]'s own Java takes its folder to the place, as a press in the settings starts it
@@ -38,7 +38,8 @@ function Place($from) {
     $p = Start-Process -PassThru -WorkingDirectory $from "$from\runtime\bin\javaw.exe" -ArgumentList "@app\siren.args", "--place", "0", "--within", "`"$In`""
     Start-Sleep 3; Picture "placing"
     if (!$p.WaitForExit(300000)) { Say "FAIL  the move did not end"; $script:wrong = $true }
-    Say ("      {0:n1} s" -f $t.Elapsed.TotalSeconds)
+    $script:took = $t.Elapsed.TotalSeconds
+    Say ("      {0:n1} s" -f $script:took)
 }
 
 mkdir -Force $In | Out-Null
@@ -56,6 +57,22 @@ Running | Stop-Process -Force
 Start-Sleep 2; Remove-Item "$root\up"
 Start-Process "$In\Menu\Siren.lnk"
 Must "it starts from the Start menu" (Until 60 { Test-Path "$root\up" })
+# How long until it shows itself, with the classes read ahead (app\siren.jsa) and as it would be without them
+$with = Get-Content "$root\current\app\siren.args"
+Must "the classes read ahead are used" ($with[0] -like "*SharedArchiveFile=*")
+$with | Select-Object -Skip 1 | Set-Content "$root\current\app\without.args"
+$ms = @{ siren = @(); without = @() }
+foreach ($i in 1..4) { foreach ($how in "without", "siren") {
+    Running | Stop-Process -Force
+    Start-Sleep 2; Remove-Item "$root\up"
+    $t = [Diagnostics.Stopwatch]::StartNew()
+    Start-Process -WorkingDirectory "$root\current" "$root\current\runtime\bin\javaw.exe" -ArgumentList "@app\$how.args", "--within", "`"$In`""
+    foreach ($n in 1..1200) { if (Test-Path "$root\up") { break }; Start-Sleep -Milliseconds 50 }
+    # (the first of each reads its files into Windows' memory)
+    if ($i -gt 1) { $ms[$how] += $t.ElapsedMilliseconds }
+} }
+Say "      until its window has a picture: with the classes read ahead $($ms.siren -join ', ') ms, without $($ms.without -join ', ') ms"
+Remove-Item "$root\current\app\without.args"
 
 Say "a newer one, while that one runs"
 Waiting "99.0.0"
@@ -71,6 +88,7 @@ Waiting "99.1.0"
 Get-ChildItem -Recurse "$root\new\app" -Filter siren_ffi.dll | Remove-Item
 Place "$root\new"
 Must "the one before is back: $(Version), $(Listed)" ((Version) -eq "99.0.0" -and (Listed) -eq "99.0.0")
+Must "without a long wait for a window that cannot come" ($script:took -lt 60)
 Must "and runs" (Until 60 { (Running).Count -eq 1 })
 Start-Sleep 8; Picture "fell_back"
 

@@ -2,6 +2,7 @@ package com.oneuibook.siren.next.desktop
 
 import androidx.compose.ui.awt.ComposeWindow
 import com.oneuibook.siren.next.SecureVault
+import com.oneuibook.siren.next.browse.Images
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.core.ffi.SoundEngine
@@ -23,12 +24,14 @@ import com.sun.jna.Pointer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import java.awt.Color
 import java.awt.Rectangle
 import java.awt.Robot
 import java.awt.Toolkit
 import java.awt.event.InputEvent
 import java.awt.event.WindowEvent
 import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
 import java.io.File
 import javax.imageio.ImageIO
 import kotlin.math.abs
@@ -150,7 +153,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         app.prefs.edit().remove(PcTray.KEEP).apply()
     }
 
-    /** What the app takes of the PC's memory while it is looked at and a while after it was minimized. */
+    /** What the app takes of the PC's memory while it is looked at, as many covers in it as it keeps, and a while after it was minimized. */
     private suspend fun minimized(window: ComposeWindow) {
         fun now(): String {
             val m = runCatching { memory() }.getOrElse { return "$it" }
@@ -158,11 +161,23 @@ class SelfCheck(private val app: PcApp, private val out: File) {
             fun mb(b: Long) = "${b / 1024 / 1024} MB"
             return "own ${mb(m.own.toLong())}, here ${mb(m.here.toLong())}, heap ${mb(r.totalMemory() - r.freeMemory())} of ${mb(r.totalMemory())}"
         }
-        val lines = arrayListOf("looked at: ${now()}")
+        val lines = arrayListOf("before: ${now()}")
+        // (made up: this machine's songs have none, and no account shows it any)
+        val covers = (1..30).map { "https://covers.invalid/$it.png" }
+        Images.fetch = { url ->
+            val b = BufferedImage(640, 640, BufferedImage.TYPE_INT_RGB).apply { createGraphics().run { color = Color(url.hashCode()); fillRect(80, 80, 480, 480); dispose() } }
+            ByteArrayOutputStream().also { ImageIO.write(b, "png", it) }.toByteArray()
+        }
+        onWindow { covers.forEach { Images.load(it, 640) {} } }
+        fun kept() = covers.count { Images.cached(it, 640) != null }
+        waitFor(20) { kept() > 25 }
+        Images.fetch = null
+        lines += "looked at, ${kept()} covers: ${now()}"
         onWindow { window.isMinimized = true }
         waitFor(5) { !app.visible }
         if (app.visible) wrong += "minimized, and the app did not hear of it"
-        for (s in listOf(2, 8, 10)) { delay(s * 1000L); lines += "minimized, $s s on: ${now()}" }
+        for (s in listOf(2, 8, 10)) { delay(s * 1000L); lines += "minimized, $s s on, ${kept()} covers: ${now()}" }
+        if (kept() > 0) wrong += "minimized, and ${kept()} covers stay"
         onWindow { window.isMinimized = false; window.toFront() }
         waitFor(5) { app.visible }
         delay(1500)
