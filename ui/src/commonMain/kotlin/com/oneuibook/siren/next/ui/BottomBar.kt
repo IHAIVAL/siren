@@ -121,6 +121,8 @@ fun BottomBar(
     backdrop: dev.chrisbanes.haze.HazeState? = null,
     /** The player has grown over the music bar: the bar is not drawn (it keeps its place; read as it is drawn). */
     miniCovered: () -> Boolean = { false },
+    /** A finger went down on the music bar, where it opens the player (not on ▶). */
+    onMiniDown: () -> Unit = {},
 ) {
     androidx.compose.runtime.SideEffect { com.oneuibook.siren.next.browse.Composed.bars++ }
     val s by app.store.state.collectAsState()
@@ -199,6 +201,8 @@ fun BottomBar(
     val downAt = remember { arrayOf(Offset.Zero) }
     val geoNow = rememberUpdatedState(g)
     val bandNow = rememberUpdatedState(band)
+    val showNow = rememberUpdatedState(miniShow)
+    val downNow = rememberUpdatedState(onMiniDown)
     val dragNow = rememberUpdatedState(onOpenDrag)
     val releaseNow = rememberUpdatedState(onOpenRelease)
     val view = androidx.compose.ui.platform.LocalView.current
@@ -236,7 +240,11 @@ fun BottomBar(
         // where the finger went down (the drag below learns of it only once it has moved past the touch slop, by which
         // time a quick flick up from the bar has left the bar's band)
         .pointerInput(Unit) {
-            awaitEachGesture { downAt[0] = awaitFirstDown(requireUnconsumed = false).position }
+            awaitEachGesture {
+                downAt[0] = awaitFirstDown(requireUnconsumed = false).position
+                val x = downAt[0].x / density; val y = downAt[0].y / density + bandNow.value
+                if (showNow.value > 0.5f && geoNow.value.mini?.let { x >= it.l && x < it.r - 14f - 40f && y in it.t..it.b } == true) downNow.value()
+            }
         }
         .pointerInput(Unit) {
             // (keyed on nothing: while the player rises the pages under it shrink and the bar's geometry changes; a new

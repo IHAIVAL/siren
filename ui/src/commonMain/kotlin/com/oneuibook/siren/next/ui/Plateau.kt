@@ -228,7 +228,7 @@ fun Plateau(
           }
         }
         // (§3: the rows over the mirror with the lyric preview's letter shadow, one effect on their layer)
-        Box(Modifier.fillMaxSize().then(if (!bare) Modifier else Modifier.graphicsLayer { renderEffect = previewShadow(density) })) {
+        Box(Modifier.fillMaxSize().then(if (!bare) Modifier else Modifier.graphicsLayer { renderEffect = if (com.oneuibook.siren.next.look.Without.BLUR.now) null else previewShadow(density) })) {
         val bar = rows[Part.BAR]
         // (§1, the strip off: the output at the artist's line's right end; the artist's name ends 8dp before it, "…")
         val deviceItem = rows[Part.DEVICE]

@@ -122,7 +122,7 @@ internal fun lyricsAutoScroll(
                         val clickTarget = state.requestedClickTarget
                         FollowTarget(
                             index =
-                                if (state.isManualScrolling) -1
+                                if (state.isManualScrolling || state.standing) -1
                                 else clickTarget.takeIf { it >= 0 } ?: target(),
                             end = if (clickTarget >= 0) clickTarget else focusEnd(),
                             seek = seekRevision,

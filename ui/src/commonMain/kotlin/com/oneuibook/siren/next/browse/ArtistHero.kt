@@ -379,7 +379,7 @@ private fun RoundHead(title: String, shown: ArtistLook.Shown?, thumb: android.gr
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + LocalPageHead.current.room
     val side = (pageW * ArtistLook.ROUND_PART).coerceIn(ArtistLook.ROUND_MIN, ArtistLook.ROUND_MAX)
     Box(Modifier.fillMaxWidth().clipToBounds()) {
-        if (thumb != null) Image(thumb.asImageBitmap(), null, Modifier.matchParentSize().blur(ArtistLook.BACKDROP_BLUR),
+        if (thumb != null) Image(thumb.asImageBitmap(), null, Modifier.matchParentSize().then(if (com.oneuibook.siren.next.look.Without.BLUR.now) Modifier else Modifier.blur(ArtistLook.BACKDROP_BLUR)),
             contentScale = ContentScale.Crop, alignment = Alignment.Center)
         Box(Modifier.matchParentSize().background(look.bg.copy(alpha = ArtistLook.BACKDROP_WASH)))
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to look.bg.copy(alpha = 0f), 0.65f to look.bg.copy(alpha = 0f), 1f to look.bg)))

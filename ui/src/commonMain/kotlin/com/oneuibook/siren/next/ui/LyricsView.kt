@@ -199,13 +199,22 @@ object LyricsAcc {
     }
 }
 
-/** The time as Compose state, set every frame: the library reads it through a snapshot flow (old 12-03 21:18, "추적가사 안되고"). */
+/**
+ * The time as Compose state, set every frame: the library reads it through a snapshot flow (old 12-03 21:18, "추적가사
+ * 안되고"). [marks]: the page is hidden, and only the moments its sung line changes matter ([LyricsRest]).
+ */
 @Composable
-private fun clock(position: () -> Long): () -> Int {
+private fun clock(position: () -> Long, marks: IntArray? = null): () -> Int {
     val pos by rememberUpdatedState(position)
     val now = remember { mutableIntStateOf(pos().toInt()) }
+    // (shown again: the song's time from the first frame on, not that of the clock's last look)
+    remember(marks == null) { if (marks == null) now.intValue = pos().toInt() }
     // (0.0.15 frame report A: paused, the clock rests, never asking for a frame each vsync for a time that stands still)
-    LaunchedEffect(Unit) {
+    LaunchedEffect(marks) {
+        while (marks != null) {
+            withFrameMillis { now.intValue = pos().toInt() }
+            kotlinx.coroutines.delay(LyricsRest.wait(marks, now.intValue))
+        }
         var still = 0
         while (true) {
             withFrameMillis { val p = pos().toInt(); if (p == now.intValue) still++ else { still = 0; now.intValue = p } }
@@ -240,6 +249,10 @@ fun LyricsPage(
      * [Layout.LYRICS_FOOT_FADE] above it inside the library's own layer (the page drew a second whole-view layer for it).
      */
     footEdge: (() -> Dp)? = null,
+    /** Not on its way in and not shown ([LyricsKeep]): its clock only looks when the sung line changes. */
+    resting: Boolean = false,
+    /** Not seen yet: the lines stand at the sung one, moving with it at once. */
+    unseen: Boolean = resting,
 ) {
     val (main, sub) = remember(style) { styles(style) }
     if (lines.none { !it.credit && it.startMs >= 0 }) {
@@ -258,8 +271,9 @@ fun LyricsPage(
     }
     val lyrics = remember(lines) { LyricsAcc.convert(lines) }
     val seek by rememberUpdatedState(onSeek)
+    val marks = remember(lyrics) { LyricsRest.marks(lyrics) }
     KaraokeLyricsView(
-        rememberLyricsLazyListState(), lyrics, clock(position),
+        rememberLyricsLazyListState(), lyrics, clock(position, marks.takeIf { resting }),
         { line -> com.oneuibook.siren.next.ci.FrameStats.seeked(); seek(line.start.toLong()) }, {},
         modifier = modifier.probeNote(),
         normalLineTextStyle = main,
@@ -283,6 +297,7 @@ fun LyricsPage(
         blendMode = if (footEdge != null) androidx.compose.ui.graphics.BlendMode.SrcOver else androidx.compose.ui.graphics.BlendMode.Plus,
         footEdge = footEdge,
         footFade = com.oneuibook.siren.next.layout.Layout.LYRICS_FOOT_FADE.dp,
+        standing = unseen,
     )
 }
 
@@ -293,8 +308,11 @@ fun LyricsPage(
 @Composable
 private fun Modifier.probeNote(): Modifier {
     val p = com.oneuibook.siren.next.ci.LyricsProbe.state.intValue
-    if (p == com.mocharealm.accompanist.lyrics.ui.LyricsHooks.PROBE_NONE) return this
-    val text = androidx.compose.ui.res.stringResource(com.oneuibook.siren.next.R.string.lyrics_probe_on, com.oneuibook.siren.next.settings.probeLabel(p))
+    // (3.15.0: and what a frame record is taken without, look/Without)
+    val out = com.oneuibook.siren.next.look.Without.entries.filter { it.now }.map { com.oneuibook.siren.next.settings.withoutLabel(it) }
+    if (p == com.mocharealm.accompanist.lyrics.ui.LyricsHooks.PROBE_NONE && out.isEmpty()) return this
+    val text = androidx.compose.ui.res.stringResource(com.oneuibook.siren.next.R.string.lyrics_probe_on,
+        ((if (p == com.mocharealm.accompanist.lyrics.ui.LyricsHooks.PROBE_NONE) emptyList() else listOf(com.oneuibook.siren.next.settings.probeLabel(p))) + out).joinToString(", "))
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Color.White.copy(alpha = 0.7f))
     return this.drawWithContent {
@@ -507,7 +525,7 @@ private fun Fitted(modifier: Modifier, fit: Boolean, shadow: Boolean = false, al
             p.placeWithLayer(-inset, c.maxHeight - p.height) {
                 scaleX = k; scaleY = k
                 // (the whole line's layer, overflow above the box included: the shadow never cuts the line, b65 G9)
-                if (shadow) renderEffect = previewShadow(density)
+                if (shadow) renderEffect = if (com.oneuibook.siren.next.look.Without.LYRIC_BLUR.now) null else previewShadow(density)
                 // (the slot's fade, on this layer: it holds the whole line, so fading it never cuts what is over the top)
                 this.alpha = alpha()
                 transformOrigin = TransformOrigin(if (p.width > 0) inset.toFloat() / p.width else 0f, 1f)

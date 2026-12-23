@@ -11,6 +11,7 @@ import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.constrainHeight
+import com.mocharealm.accompanist.lyrics.ui.LyricsHooks
 import kotlin.math.roundToInt
 
 /** Captions own their transition lifetime independently of playback follow requests. */
@@ -88,7 +89,8 @@ internal fun LyricsReveal(
                     scaleX = revealScale(value)
                     scaleY = scaleX
                     alpha = revealAlpha(value)
-                    renderEffect = if (value > 0f) blur[revealBlurIndex(value)] else null
+                    // (Siren 3.15.0: LyricsHooks.blurs, for a measurement)
+                    renderEffect = if (value > 0f && LyricsHooks.blurs) blur[revealBlurIndex(value)] else null
                 }
                 .drawWithContent { if (shouldDraw.value) drawContent() }
         ) {

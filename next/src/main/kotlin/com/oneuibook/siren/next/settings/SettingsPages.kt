@@ -216,9 +216,15 @@ private fun Main(m: BrowseModel) {
                 // (2.0.1 b69 item 8 T1: the measurement is over once its report is shared: the switch back to nothing)
                 com.oneuibook.siren.next.ci.LyricsProbe.autoStop()
                 com.oneuibook.siren.next.ci.LyricsProbe.reset()
+                com.oneuibook.siren.next.ci.LyricsProbe.withAll()
                 com.oneuibook.siren.next.ci.LyricsProbe.autoDone.value = false
                 runCatching { ctx.startActivity(Intent.createChooser(send, name)) }
             })
+            // (3.15.0, number 3 of the ideas of 12-23: one of the player's suspects off at a time; each movement's line in
+            // the record says without what it was made, so one record compares them. All back once it is shared)
+            com.oneuibook.siren.next.look.Without.entries.forEach { w ->
+                Toggle(BIcon.WAVE, stringResource(R.string.without_row, withoutLabel(w)), w.now) { com.oneuibook.siren.next.ci.LyricsProbe.without(w, it) }
+            }
             // (2.0.0 b68 item 13 K2: one suspect of the lyrics page's slow frames off at a time, for a measurement on the
             // device; its frames get their own line in the record, the self test and the report. 2.0.1 T1: held in
             // LyricsProbe, so the lyrics page shows it while it is on)
@@ -237,8 +243,15 @@ private fun Main(m: BrowseModel) {
                 else -> stringResource(R.string.lyrics_auto_idle, total)
             }, { if (ms < 0) auto.autoStart(ctx) })
             val sample = auto.sampleState.value
-            GroupRow(stringResource(R.string.render_sample), BIcon.WAVE, sample, {
-                val z = auto.sampleZip(ctx) ?: return@GroupRow
+            // (3.15.0: a tap asks for one from the player's next movement on, and shares it once it is there)
+            GroupRow(stringResource(R.string.render_sample), BIcon.WAVE, when (sample) {
+                auto.NOT_TAKEN -> stringResource(R.string.render_sample_idle, (auto.SAMPLE_MS / 1000).toInt())
+                auto.WAITING -> stringResource(R.string.render_sample_waiting)
+                else -> sample
+            }, {
+                val z = if (auto.sampleShared) null else auto.sampleZip(ctx)
+                if (z == null) { auto.arm(ctx); return@GroupRow }
+                auto.sampleShared = true
                 val send = Intent(Intent.ACTION_SEND).setType("application/zip")
                     .putExtra(Intent.EXTRA_STREAM, com.oneuibook.siren.next.ShareProvider.uriFor(ctx, z.name))
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -255,6 +268,17 @@ private fun Main(m: BrowseModel) {
     }
     if (BuildConfig.TEST_APP) Caption(stringResource(R.string.test_sleep_note))
 }
+
+/** (3.15.0) What a frame record can be taken without (look/Without), as Settings and the lyrics page name it. */
+@Composable
+internal fun withoutLabel(w: com.oneuibook.siren.next.look.Without): String = stringResource(when (w) {
+    com.oneuibook.siren.next.look.Without.MIRROR -> R.string.without_mirror
+    com.oneuibook.siren.next.look.Without.BLUR -> R.string.without_blur
+    com.oneuibook.siren.next.look.Without.LYRIC_BLUR -> R.string.without_lyric_blur
+    com.oneuibook.siren.next.look.Without.WEB_PAGE -> R.string.without_page
+    com.oneuibook.siren.next.look.Without.REST -> R.string.without_rest
+    com.oneuibook.siren.next.look.Without.AHEAD -> R.string.without_ahead
+})
 
 /** (b68 K2, 2.0.1 T1) What the lyrics measurement switch [p] turns off, as Settings and the lyrics page name it. */
 @Composable
