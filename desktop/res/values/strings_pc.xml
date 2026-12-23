@@ -51,6 +51,9 @@
     <string name="pc_update_broken">The download was cut off. Press to try again</string>
     <string name="pc_no_room">There is not enough free space on this PC.</string>
     <string name="pc_fell_back">The new version could not take over, so your previous one was opened again.</string>
+    <string name="pc_missing">One of Siren\'s files is missing: %1$s. Some things will not work. Unpack the zip again and install from there.</string>
+    <string name="pc_missing_more">%1$s and %2$d more of Siren\'s files are missing. Some things will not work. Unpack the zip again and install from there.</string>
+    <string name="pc_place_missing">Siren was not installed, because this file went missing on the way: %1$s. Check whether your antivirus took it.</string>
     <string name="pc_place">Install on this PC</string>
     <string name="pc_place_over">Replace the installed %1$s with %2$s</string>
     <string name="pc_place_note">Adds Siren to the Start menu and lets it update itself. After that you can delete the unzipped folder. Your sign-ins and settings stay as they are.</string>

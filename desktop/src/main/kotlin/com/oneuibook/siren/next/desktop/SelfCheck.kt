@@ -15,6 +15,7 @@ import com.oneuibook.siren.next.desktop.ffi.memory
 import com.oneuibook.siren.next.spotify.UrlHttp
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ytm.Ytm
+import com.oneuibook.siren.next.ytm.YtmAuth
 import com.oneuibook.siren.next.ytm.YtmBotGuard
 import com.oneuibook.siren.next.ytm.YtmCatalog
 import com.oneuibook.siren.next.ytm.YtmItx
@@ -220,6 +221,10 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         if (token == null) wrong += "no token of BotGuard's: ${guard.lastError}"
         guard.close()
         if (!YtmItx.warm()) wrong += "InnerTubeX was not made"
+        // (all of what it is made of, also what only an account's songs need: one that lacks a class says so nowhere else, 12-23)
+        Pc.unloadable(Regex("innertubex|quackjs|ktor|serialization")).let { if (it.isNotEmpty()) wrong += "${it.size} classes do not load: " + it.take(5).joinToString(" | ") }
+        Pc.files().let { if ("all there" !in it) wrong += "the app's files: $it" }
+        app.home.here?.let(PcPlace::missing)?.let { if (it.isNotEmpty()) wrong += "missing in its folder: $it" }
         found.getOrNull()?.firstOrNull { it.playable }?.let { song ->
             onWindow { app.browse.pickSource(Source.YTM); PcActions(app, {}, {}).playYtm(listOf(song), 0, null, null) }
             app.forgetSaid()
@@ -233,6 +238,12 @@ class SelfCheck(private val app: PcApp, private val out: File) {
             // Its bytes without an output: the start, and past the first minute, where a stream YouTube does not trust stops
             for (at in listOf(0L, 90_000L)) lines += "samples from ${at / 1000} s: ${Bytes { YtmStream.open(song.id) }.use { samples(it, at) }}"
         }
+        // The way of someone signed in, with an account that is none: YouTube refuses it, but the app has to get as far as that.
+        check(YtmAuth.save("SAPISID=siren/check; __Secure-3PAPISID=siren/check; SID=siren.check; LOGIN_INFO=siren"))
+        val asked = runCatching { YtmItx.resolve(YtmStream.PROBE_VIDEOS[0], emptySet(), null) }
+        lines += "as an account: ${asked.fold({ YtmItx.lastLine }, Pc::words)}"
+        if (asked.isFailure || "stopped" in YtmItx.lastLine.orEmpty()) wrong += "a song for an account: ${asked.exceptionOrNull()?.let(Pc::words) ?: YtmItx.lastLine}"
+        YtmAuth.signOut()
         lines += YtmStream.starts.lines().takeLast(6)
         File(out, "youtube.txt").writeText(lines.joinToString("\n") + "\n")
     }

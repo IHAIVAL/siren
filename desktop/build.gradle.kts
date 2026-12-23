@@ -15,7 +15,7 @@ plugins {
 }
 
 // The PC app's own version (docs/RUST_PC_PLAN.md question 7 is open); the same as VERSION in Main.kt.
-version = "0.7.0"
+version = "0.7.1"
 
 // Compose without Material, as on the phone (CLAUDE.md)
 configurations.configureEach {
@@ -30,7 +30,8 @@ dependencies {
     // YouTube Music, the phone's way and versions (../next/build.gradle.kts): user card 12-23 04:31 KST "InnerTubeX와 Ktor 넣기".
     // InnerTubeX is GPL-3.0, so the PC app that carries it is a GPL-3.0 work (as is QuackJS, which it brings).
     implementation("com.github.MetrolistGroup.innertubex:innertubex-desktop:v0.14.0")
-    implementation("io.ktor:ktor-client-android:3.6.2")
+    // (the phone's is ktor-client-android; which stands in for it here: src/main/kotlin/io/ktor/client/engine/android)
+    implementation("io.ktor:ktor-client-java:3.6.2")
     implementation("io.ktor:ktor-client-content-negotiation:3.6.2")
     implementation("io.ktor:ktor-serialization-kotlinx-json:3.6.2")
     testImplementation("junit:junit:4.13.2")
@@ -135,7 +136,7 @@ compose.desktop {
             vendor = "Siren"
             description = "Siren"
             appResourcesRootDir.set(layout.buildDirectory.dir("app-resources"))
-            // jdk.unsupported: JNA and Compose; java.net.http: the socket of the Soloist check
+            // jdk.unsupported: JNA and Compose; java.net.http: InnerTubeX's requests, the socket of the Soloist check
             modules("jdk.unsupported", "jdk.accessibility", "jdk.crypto.ec", "java.net.http")
         }
         // (R8's counterpart for desktops, ProGuard, would need rules for JNA; it is not that big)
@@ -244,5 +245,8 @@ tasks.register<Sync>("handOver") {
         if (windows) classArchive(to)
         // (Java finds its own files by the PC's code page: a folder whose name that page has no letters for cannot be started from, by its short name neither)
         to.resolve("Siren.cmd").writeText(listOf("@echo off", "cd /d \"%~dp0\"", "start \"\" \"runtime\\bin\\javaw.exe\" @app\\siren.args %*", "").joinToString("\r\n"))
+        // (last: what has to be there, and how large, for PcPlace.missing. The version is asked for by itself)
+        to.resolve("app/files.txt").writeText(to.walk().filter { it.isFile }.map { it.length() to it.relativeTo(to).invariantSeparatorsPath }
+            .filterNot { (_, name) -> name == "app/version.txt" || name == "app/files.txt" }.sortedBy { it.second }.joinToString("") { (bytes, name) -> "$bytes $name\n" })
     }
 }

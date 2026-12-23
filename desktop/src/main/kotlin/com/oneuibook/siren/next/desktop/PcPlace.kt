@@ -68,9 +68,11 @@ class PcPlace(val here: File?, val root: File, private val menu: PcMenu, private
 
     /** Puts the app that lies in [from] in place of [current], which waits as `old`. [from] stays as it is. [said]: how far, 0–1. */
     fun put(from: File, said: (Float) -> Unit = {}) {
-        if (!whole(from)) throw IOException("not a whole Siren: $from")
+        if (!whole(from)) throw Missing(missing(from))
         clear(part); clear(old)
         copy(from, part, said)
+        // (an antivirus may have taken one meanwhile)
+        if (!whole(part)) throw Missing(missing(part)).also { runCatching { clear(part) } }
         dated(part)
         val had = current.exists()
         if (had) move(current, old)
@@ -173,6 +175,9 @@ class PcPlace(val here: File?, val root: File, private val menu: PcMenu, private
         }
     }
 
+    /** A Siren that is not whole: [names] are not there. */
+    class Missing(val names: List<String>) : IOException("not a whole Siren: $names")
+
     companion object {
         /** What Windows puts Siren's windows, its entry in the Start menu and its music under. */
         const val ID = "io.github.ihaival.siren.pc"
@@ -189,7 +194,19 @@ class PcPlace(val here: File?, val root: File, private val menu: PcMenu, private
         /** [args] as one line, for who starts a program by one. */
         internal fun line(args: List<String>) = args.joinToString(" ") { if (it[0] in "-@") it else "\"$it\"" }
         fun java(app: File) = File(app, "runtime/bin/javaw.exe")
-        fun whole(app: File) = listOf("Siren.cmd", "app/siren.args", "app/version.txt").all { File(app, it).isFile } && java(app).isFile
+        fun whole(app: File) = missing(app).isEmpty()
+
+        /**
+         * What is not in [app] of all that was handed over, or is not as large as it was (`app/files.txt`, desktop/build.gradle.kts;
+         * a Siren older than 0.7.1 has no such list, and is looked at for what it cannot start without). Java itself says nothing of a
+         * jar that is missing: on the user's PC everything went but YouTube Music's songs (12-23).
+         */
+        fun missing(app: File): List<String> {
+            val list = runCatching { File(app, LIST).readLines() }.getOrDefault(emptyList()).mapNotNull { l -> l.substringBefore(' ').toLongOrNull()?.let { l.substringAfter(' ') to it } }
+            val asked = listOf("Siren.cmd", "app/siren.args", "app/version.txt", "runtime/bin/javaw.exe").filter { n -> list.none { it.first == n } }
+            return asked.filterNot { File(app, it).isFile } + list.filterNot { (name, bytes) -> File(app, name).run { isFile && length() == bytes } }.map { it.first }
+        }
+        private const val LIST = "app/files.txt"
         fun versionOf(app: File): String? = runCatching { File(app, "app/version.txt").readText().trim() }.getOrNull()?.ifEmpty { null }
 
         /**

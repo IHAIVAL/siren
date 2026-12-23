@@ -52,7 +52,7 @@ import kotlin.system.exitProcess
 
 /** The two small windows Siren has while it is not the player: moving to its place ([placing]) and going away ([leaving]). */
 
-/** What `--place` was asked by, and what the Siren it started is told when the old one had to come back. */
+/** What the Siren that comes back is told when a new one could not take its place; after it, the file that was missing if one was. */
 const val FELL_BACK = "--fell-back"
 /** How `--uninstall` ends when the user said yes: the folder is Uninstall.cmd's to take away. */
 const val GONE = 10
@@ -85,8 +85,9 @@ internal fun place(place: PcPlace, asked: ProcessHandle?, data: File, said: (Flo
     if (!OnlyOne.end(data, 20_000)) return false
     val from = place.here ?: return false
     /** The one the user pressed in, and that it did not work. */
-    fun before() = runCatching { place.start(if (from == place.fresh) place.current else from, FELL_BACK) }.isSuccess
-    try { place.put(from, said) } catch (_: Exception) { before(); return false }
+    fun before(vararg lost: String) = runCatching { place.start(if (from == place.fresh) place.current else from, FELL_BACK, *lost) }.isSuccess
+    try { place.put(from, said) } catch (e: PcPlace.Missing) { before(e.names.first()); return false }
+        catch (_: Exception) { before(); return false }
     place.notUp()
     val new = runCatching { place.start(place.current) }.getOrNull()
     if (new != null && place.waitUp(new.toHandle())) return true

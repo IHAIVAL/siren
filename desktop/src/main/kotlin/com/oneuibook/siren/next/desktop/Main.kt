@@ -44,7 +44,7 @@ import javax.imageio.ImageIO
 import kotlin.system.exitProcess
 
 /** The PC app's own version (docs/RUST_PC_PLAN.md question 7 is open). */
-const val VERSION = "0.7.0"
+const val VERSION = "0.7.1"
 
 /**
  * `--check <folder>`: what CI runs, see [SelfCheck]; `--tour <folder>`: what the build runs, see [Tour]; `--place <pid>` and
@@ -137,10 +137,14 @@ private fun siren(args: Array<String>) {
                 repeat(2) { withFrameNanos {} }
                 app.startMs = Duration.between(ProcessHandle.current().info().startInstant().orElse(Instant.now()), Instant.now()).toMillis()
                 home.isUp()
-                if (FELL_BACK in args) app.say(app.getString(R.string.pc_fell_back))
+                app.lookForMissing()
+                if (FELL_BACK in args && app.missing.isEmpty()) app.say(after(FELL_BACK)?.takeUnless { it.startsWith("-") || it == "." }?.let { app.getString(R.string.pc_place_missing, it.substringAfterLast('/')) }
+                    ?: app.getString(R.string.pc_fell_back))
                 // (once the start is over: what an update left behind goes, and a newer one is looked for)
                 delay(20_000)
                 withContext(Dispatchers.IO) { home.tidy() }
+                // (again: an antivirus takes its time)
+                app.lookForMissing()
                 while (true) { app.lookForUpdate(); delay(3_600_000) }
             }
             // (after its first frame: before that a window that was hidden cannot be brought to the front)

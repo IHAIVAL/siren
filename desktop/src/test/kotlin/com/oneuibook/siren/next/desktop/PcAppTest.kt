@@ -197,6 +197,21 @@ class PcAppTest {
         } finally { app.close() }
     }
 
+    private object Breaks { init { error("C:\\Users\\Secret") }; fun use() {} }
+
+    @Test fun `what could not be loaded is told by its name, and nothing else is`() {
+        assertEquals("NoClassDefFoundError: io/ktor/events/Events < ClassNotFoundException: io.ktor.events.Events",
+            Pc.words(NoClassDefFoundError("io/ktor/events/Events").apply { initCause(ClassNotFoundException("io.ktor.events.Events")) }))
+        runCatching { Breaks.use() }
+        val again = Pc.words(runCatching { Breaks.use() }.exceptionOrNull()!!)
+        assertTrue(again, again.startsWith("NoClassDefFoundError: Could not initialize class ${Breaks::class.java.name} < ExceptionInInitializerError: java.lang.IllegalStateException"))
+        assertFalse(again, "Secret" in again)
+        assertFalse("Secret" in Pc.words(java.io.FileNotFoundException("C:\\Users\\Secret\\x.jar")))
+        val there = File(dir, "a-1.jar").apply { writeText("x") }
+        assertEquals("1, all there", Pc.files(listOf(there)))
+        assertEquals("2, b-2.jar missing", Pc.files(listOf(there, File(dir, "Secret/b-2.jar"))))
+    }
+
     @Test fun `the look for Spotify's label tells where it is, and no other text`() {
         val at = LabelPlace("Lossless", false, 21u, 50020, 0.5f, 0.954f)
         assertEquals("1200 elements, 640 ms, found 1 [Lossless in 21 letters, 50020, 50:95]", PcApp.said(SpotifyLabel(true, false, 1200u, 640u, listOf(at))))

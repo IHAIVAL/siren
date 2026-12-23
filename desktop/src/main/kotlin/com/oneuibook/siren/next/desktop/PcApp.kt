@@ -233,7 +233,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
             spotify.start(File(dir, "web"))
             // (as the phone: what the first song would otherwise wait for, and the account's name when it is not known)
             if (YtmAuth.signedIn) {
-                runCatching { YtmStream.warm() }
+                wakeYtm()
                 if (YtmAuth.account.value?.name?.isEmpty() == true) runCatching { Ytm.library.account() }
             }
         }
@@ -246,7 +246,31 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
         update.look(quiet = true)
     }
 
+    // ---- its own files
+
+    /** Which of Siren's own files are not there ([PcPlace.missing]); empty: all are, or it runs from a build. */
+    var missing by mutableStateOf(emptyList<String>()); private set
+
+    /** Looks for them, and says once which one is missing: Siren opens without it, and something in it does not work. */
+    suspend fun lookForMissing() {
+        val lost = withContext(Dispatchers.IO) { home.here?.let(PcPlace::missing).orEmpty() }
+        if (lost.isNotEmpty() && lost != missing) say(missingLine(lost))
+        missing = lost
+    }
+
+    fun missingLine(lost: List<String>): String =
+        lost.first().substringAfterLast('/').let { if (lost.size == 1) getString(R.string.pc_missing, it) else getString(R.string.pc_missing_more, it, lost.size - 1) }
+
     // ---- YouTube Music
+
+    /** Why the part that asks for the account's songs did not get ready, the first time; null: it did, or was not needed yet. */
+    @Volatile private var ytmBroke: String? = null
+
+    /** What the first song would otherwise wait for. (InnerTubeX apart and first: [YtmStream.warm] keeps to itself what went wrong with it.) */
+    private fun wakeYtm() {
+        runCatching { YtmItx.warm() }.onFailure { e -> if (ytmBroke == null) ytmBroke = Pc.words(e) }
+        runCatching { YtmStream.warm() }
+    }
 
     /** Opens Google's sign-in for YouTube Music. */
     fun ytmSignIn() {
@@ -258,7 +282,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
                 else -> io.execute {
                     main.post { if (!browse.unified) browse.pickSource(Source.YTM); browse.refresh++ }
                     runCatching { Ytm.library.account() }
-                    runCatching { YtmStream.warm() }
+                    wakeYtm()
                 }
             }
         }
@@ -683,7 +707,8 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
         "start: $startMs ms", "folders: ${folders.scan.value.folders.size}, songs ${folders.state.value.songs.size}, unread ${folders.scan.value.unread ?: 0}",
         "spotify: ${spotify.step}, ${if (auth.loggedIn) "signed in" else "signed out"}, WebView2 ${spotify.engine}, Widevine ${spotify.widevine}",
         "youtube music: ${if (YtmAuth.signedIn) "signed in, " + YtmItx.accountLine() else "signed out"}, " + songless("${YtmItx.lastLine ?: "no song asked"}, tokens ${YtmItx.guardLine()}" +
-            listOfNotNull(YtmStream.lastMiss, YtmStream.lastBreak).joinToString("") { ", $it" }),
+            listOfNotNull(YtmStream.lastMiss, YtmStream.lastBreak).joinToString("") { ", $it" }) + (ytmBroke?.let { "\nyoutube music did not get ready: $it" } ?: ""),
+        "files: " + Pc.files() + missing.takeIf { it.isNotEmpty() }?.let { ", missing ${it.size}: " + it.take(5).joinToString() }.orEmpty(),
         "place: ${if (home.installed) "installed" else if (home.here == null) "none" else "unpacked"}, there ${home.version()}, update ${update.step.value}",
         "label: ${label ?: "not tried"}", "touch: $touch", "media keys: ${keys.said}", "taskbar: ${tray.said}",
         "errors: " + spotify.errors.takeLast(8).joinToString(" | ").ifEmpty { "none" },

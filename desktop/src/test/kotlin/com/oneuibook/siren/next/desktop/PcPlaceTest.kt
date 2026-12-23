@@ -127,8 +127,42 @@ class PcPlaceTest {
         val p = place(siren(File(root, "current"), "0.7.0"))
         val half = siren(p.fresh, "0.7.1").also { File(it, "runtime/bin/javaw.exe").delete() }
         assertNull(p.ready())
-        assertEquals(false to listOf("current 0.7.0 $FELL_BACK"), started(place(half)) { true })
+        assertEquals(false to listOf("current 0.7.0 $FELL_BACK runtime/bin/javaw.exe"), started(place(half)) { true })
         assertEquals("classes of 0.7.0", File(p.current, "app/app.jar").readText())
+    }
+
+    /** As the build writes it (desktop/build.gradle.kts, handOver). */
+    private fun listed(app: File) = app.also { a ->
+        val all = a.walk().filter { it.isFile }.map { it.length() to it.relativeTo(a).invariantSeparatorsPath }.filterNot { it.second == "app/version.txt" }.toList()
+        File(a, "app/files.txt").writeText(all.joinToString("") { (bytes, name) -> "$bytes $name\n" })
+    }
+
+    @Test fun `a Siren with a file missing takes no place, and says which one`() {
+        val p = place(siren(File(root, "current"), "0.7.0"))
+        val new = listed(siren(File(dir, "Siren 2"), "0.7.1"))
+        assertEquals(emptyList<String>(), PcPlace.missing(new))
+        val jar = File(new, "app/app.jar")
+        jar.writeText("half")
+        assertEquals("cut short", listOf("app/app.jar"), PcPlace.missing(new))
+        jar.delete()
+        assertEquals(false to listOf("Siren 2 0.7.1 $FELL_BACK app/app.jar"), started(place(new)) { true })
+        assertEquals("0.7.0", p.version())
+        assertEquals("classes of 0.7.0", File(p.current, "app/app.jar").readText())
+    }
+
+    @Test fun `one that loses a file on its way takes no place either`() {
+        val p = place(siren(File(root, "current"), "0.7.0"))
+        val new = listed(siren(File(dir, "Siren 2"), "0.7.1"))
+        try { p.put(new) { done -> if (done >= 1f) File(root, "part/app/app.jar").delete() }; fail("it took the place") }
+        catch (e: PcPlace.Missing) { assertEquals(listOf("app/app.jar"), e.names) }
+        assertEquals("0.7.0", p.version())
+        assertFalse(File(root, "part").exists())
+    }
+
+    @Test fun `the build writes the list the app reads`() {
+        val build = File("build.gradle.kts").readText()
+        assertTrue("app/files.txt" in build)
+        assertTrue("the list is made of all there is, after everything else", build.indexOf("files.txt") > maxOf(build.indexOf("resolve(\"Siren.cmd\")"), build.lastIndexOf("classArchive(to)")))
     }
 
     @Test fun `while a Siren runs, nothing is replaced and nothing goes`() {

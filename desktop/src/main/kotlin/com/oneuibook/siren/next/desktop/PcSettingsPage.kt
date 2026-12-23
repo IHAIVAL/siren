@@ -416,6 +416,7 @@ private fun Lyrics(app: PcApp) {
 
 @Composable
 private fun About(app: PcApp) {
+    app.missing.takeIf { it.isNotEmpty() }?.let { Caption(app.missingLine(it)) }
     Group(null) {
         GroupRow(stringResource(R.string.version), BIcon.INFO, "Siren PC $VERSION · core " + remember { runCatching { coreVersion() }.getOrDefault("?") })
         GroupSeparator()
@@ -470,6 +471,7 @@ private fun Home(app: PcApp) {
     Group(null) {
         GroupRow(stringResource(R.string.pc_place), BIcon.DEVICE, there?.let { stringResource(R.string.pc_place_over, it, VERSION) }, {
             if (!home.speakable()) app.say(app.getString(R.string.pc_place_name))
+            else if (app.missing.isNotEmpty()) app.say(app.missingLine(app.missing))
             else if (home.root.apply { mkdirs() }.usableSpace < 1_500_000_000) app.say(app.getString(R.string.pc_no_room))
             else if (runCatching { home.start(home.here, "--place", "${ProcessHandle.current().pid()}") }.isSuccess) app.tray.quit()
         })

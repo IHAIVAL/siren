@@ -109,9 +109,25 @@ Must "what was left behind goes" (Until 60 { !(Test-Path "$root\old") -and !(Tes
 & "$PSScriptRoot\scan.ps1" -Path $root -Report "$Out\defender_placed.txt"
 Must "Defender finds nothing in it" ($LASTEXITCODE -eq 0)
 
+# (as on the user's PC on 12-23: Siren opened without it, and only YouTube Music's songs did not play)
+Say "one with a file missing"
+Waiting "99.0.5"
+$jar = Get-ChildItem "$root\new\app" -Filter ktor-client-java*.jar | Select-Object -First 1
+$jar | Remove-Item
+Place "$root\new"
+Must "without $($jar.Name) it takes no place: $(Version), $(Listed)" ($jar -and (Version) -eq "99.0.0" -and (Listed) -eq "99.0.0")
+Must "the one before runs" (Until 60 { (Running).Count -eq 1 })
+Start-Sleep 8; Picture "missing"
+Running | Stop-Process -Force; Start-Sleep 2
+if (Test-Path "$root\new") { Remove-Item -Recurse "$root\new" }
+
 Say "one that cannot start"
 Waiting "99.1.0"
 Get-ChildItem -Recurse "$root\new\app" -Filter siren_ffi.dll | Remove-Item
+# (not on its list either: this one is to be tried, and to fail)
+$list = Get-Content "$root\new\app\files.txt"
+$list | Where-Object { $_ -notlike "*siren_ffi.dll" } | Set-Content "$root\new\app\files.txt"
+Must "the list of its files names the core's library" (($list -like "*siren_ffi.dll").Count -eq 1)
 Place "$root\new"
 Must "the one before is back: $(Version), $(Listed)" ((Version) -eq "99.0.0" -and (Listed) -eq "99.0.0")
 Must "without a long wait for a window that cannot come" ($script:took -lt 60)

@@ -51,6 +51,9 @@
     <string name="pc_update_broken">ダウンロードが途中で切れました。押すともう一度試します</string>
     <string name="pc_no_room">このPCの空き容量が足りません。</string>
     <string name="pc_fell_back">新しいバージョンに入れ替えられなかったため、前のバージョンを開きました。</string>
+    <string name="pc_missing">Sirenのファイルが1つ足りません: %1$s。一部の機能が動かないことがあります。zipをもう一度展開してインストールしてください。</string>
+    <string name="pc_missing_more">Sirenのファイルが足りません: %1$sほか%2$d件。一部の機能が動かないことがあります。zipをもう一度展開してインストールしてください。</string>
+    <string name="pc_place_missing">途中でファイルがなくなったため、インストールを中止しました: %1$s。ウイルス対策ソフトの保護の履歴を確認してください。</string>
     <string name="pc_place">このPCにインストール</string>
     <string name="pc_place_over">インストール済みの%1$sを%2$sに入れ替える</string>
     <string name="pc_place_note">スタートメニューにSirenが追加され、アプリから更新できるようになります。インストール後は展開したフォルダーを削除してもかまいません。ログインと設定はそのまま引き継がれます。</string>
