@@ -197,6 +197,18 @@ class PcAppTest {
         } finally { app.close() }
     }
 
+    @Test fun `a move to its place that did not happen stays told, with the file that was missing`() {
+        val app = app()
+        try {
+            assertNull(app.notPlaced)
+            app.fellBack("app/songs-1.2.jar")
+            assertTrue(app.notPlaced!!, "songs-1.2.jar" in app.notPlaced!!)
+            assertTrue(app.report(), "place: fell back (songs-1.2.jar)" in app.report())
+            app.fellBack(null)
+            assertTrue(app.report(), "place: fell back (the new one did not open)" in app.report())
+        } finally { app.close() }
+    }
+
     private object Breaks { init { error("C:\\Users\\Secret") }; fun use() {} }
 
     @Test fun `what could not be loaded is told by its name, and nothing else is`() {
