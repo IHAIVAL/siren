@@ -1142,7 +1142,8 @@ object SelfTest {
             when { !com.oneuibook.siren.next.ytm.YtmAuth.signedIn -> "WARN"; com.oneuibook.siren.next.ytm.YtmItx.lastLine?.contains("(signed in)") == true -> "PASS"; else -> "SKIP" },
             (if (com.oneuibook.siren.next.ytm.YtmAuth.signedIn) "signed in" else "signed out: 128 kbps only") + "; last: " +
                 (com.oneuibook.siren.next.ytm.YtmItx.lastLine ?: "no song asked yet"),
-            "PO tokens: " + com.oneuibook.siren.next.ytm.YtmItx.guardLine())
+            (if (com.oneuibook.siren.next.ytm.YtmAuth.signedIn) "songs: " + com.oneuibook.siren.next.ytm.YtmItx.accountLine() + "\n" else "") +
+                "PO tokens: " + com.oneuibook.siren.next.ytm.YtmItx.guardLine())
         // (b97 "1분 넘어가면 끊기는": the last stream that broke while playing, where and how; no address)
         val broke = com.oneuibook.siren.next.ytm.YtmStream.lastBreak
         add("youtube music", "last stream that broke while playing").done(if (broke == null) "PASS" else "WARN",

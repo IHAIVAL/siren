@@ -14,6 +14,7 @@ import com.metrolist.innertubex.extraction.InnerTubeExtractor
 import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.innertubex.extraction.YtConfigParserImpl
 import com.metrolist.innertubex.extraction.generateClientPlaybackNonce
+import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
 import com.metrolist.innertubex.models.YouTubeLocale
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.android.Android
@@ -51,6 +52,10 @@ object YtmItx {
 
     /** The PO-token page's state, for the self test. */
     fun guardLine(): String = parts?.guard?.let { g -> "minted ${g.minted}" + (g.lastError?.let { ", last error: $it" } ?: "") } ?: "not started"
+
+    /** How the signed-in account's songs are asked for, for the self test: it names no account. */
+    fun accountLine(): String =
+        if (YtmAuth.needsToken) "asked with a token (without one YouTube refused them past 1 MB: probably no Premium)" else "asked without a token, as Premium's are"
 
     private fun parts(): Parts? {
         parts?.let { return it }
@@ -101,6 +106,9 @@ object YtmItx {
     /**
      * [videoId]'s audio through InnerTubeX, signed in when the user is ([YtmAuth.playerCookie]); [excluded]: InnerTubeX
      * profiles refused for this song. Blocks (a worker thread); null when nothing playable came.
+     *
+     * Every account is asked for as a Premium one, whose songs need no PO token. One that was found to need it
+     * ([YtmAuth.needsToken]) has the profiles that go without one set aside, so InnerTubeX asks [YtmBotGuard] from the first.
      */
     fun resolve(videoId: String, excluded: Set<String>, visitor: String?): YtmAudio? {
         val p = parts() ?: return null
@@ -110,10 +118,11 @@ object YtmItx {
         p.inner.locale = YouTubeLocale(gl = "KR", hl = "ko")
         val signedIn = cookie != null
         val hints = ContentHints().withPremium(signedIn).withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true)
+        val aside = if (YtmAuth.needsToken) excluded + WITHOUT_TOKEN else excluded
         val s = try {
             runBlocking {
                 withTimeoutOrNull(TIMEOUT_MS) {
-                    p.extractor.extract(videoId, hints, excluded, if (signedIn) AudioQuality.HIGH else AudioQuality.AUTO, generateClientPlaybackNonce())
+                    p.extractor.extract(videoId, hints, aside, if (signedIn) AudioQuality.HIGH else AudioQuality.AUTO, generateClientPlaybackNonce())
                 }
             }
         } catch (e: StreamResolveException) {
@@ -130,6 +139,14 @@ object YtmItx {
         }
         lastLine = "video $videoId: " + a.describe()
         return a
+    }
+
+    /** Whether the account asked for [a] without the PO token that YouTube lets Premium alone go without. */
+    fun tokenless(a: YtmAudio): Boolean = a.client.endsWith(SIGNED_IN) && profileOf(a.client) in WITHOUT_TOKEN
+
+    /** InnerTubeX's profiles that ask so. */
+    internal val WITHOUT_TOKEN: Set<String> by lazy {
+        PlaybackClientCatalog.automaticManifests.filter { it.poTokens.gvs.premiumMayBypass }.mapTo(HashSet()) { it.id + "__nopo" }
     }
 
     /** Why InnerTubeX gave nothing, with what the last clients it asked came to ("WEB_REMIX__nopo playability:UNPLAYABLE"): words
@@ -149,12 +166,13 @@ object YtmItx {
         val ua = s.headers.entries.firstOrNull { it.key.equals("User-Agent", true) }?.value.orEmpty()
         val expires = s.expiresAt?.toEpochMilliseconds() ?: (now + 5 * 3_600_000L)
         return YtmAudio(s.videoId, s.audioUrl, s.itag, mime, ((s.bitrate ?: 0) + 500) / 1000, bytes, (s.sampleRate ?: 0) / 1000f,
-            0L, ITX_PREFIX + s.profileId + if (signedIn) " (signed in)" else "", ua, expires, now,
+            0L, ITX_PREFIX + s.profileId + if (signedIn) SIGNED_IN else "", ua, expires, now,
             headers = s.headers.filterKeys { k -> !k.equals("Cookie", true) && !k.equals("Authorization", true) && !k.equals("Range", true) })
     }
 
     /** The client label of an InnerTubeX answer starts with this; the rest up to " (" is its profile id. */
     const val ITX_PREFIX = "InnerTubeX "
+    private const val SIGNED_IN = " (signed in)"
 
     fun profileOf(client: String): String? = if (client.startsWith(ITX_PREFIX)) client.removePrefix(ITX_PREFIX).substringBefore(" (") else null
 

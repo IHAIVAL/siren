@@ -19,6 +19,7 @@ object YtmAuth {
     /** The account's name and picture, kept plain (not secret) so the account card shows them at once. */
     const val PREF_NAME = "ytm_account_name"
     const val PREF_PHOTO = "ytm_account_photo"
+    private const val PREF_NEEDS_TOKEN = "ytm_needs_token"
 
     data class Account(val name: String, val photo: String)
 
@@ -44,12 +45,26 @@ object YtmAuth {
      */
     fun playerCookie(): String? = cookie
 
+    /**
+     * This account's songs are asked for with a PO token from the first ([YtmItx]; 3.15.0, user 12-23 on an account without
+     * Premium): without one YouTube refused them. Kept until the account signs out or another one signs in.
+     */
+    val needsToken: Boolean get() = signedIn && prefs?.getBoolean(PREF_NEEDS_TOKEN, false) == true
+
+    fun noteNeedsToken(needs: Boolean) {
+        val p = prefs ?: return
+        if (!signedIn || needs == needsToken) return
+        if (needs) p.edit().putBoolean(PREF_NEEDS_TOKEN, true).apply() else p.edit().remove(PREF_NEEDS_TOKEN).apply()
+    }
+
     /** Keeps a signed-in cookie; false (nothing kept) when it has no SAPISID or the vault could not encrypt. */
     fun save(c: String): Boolean {
         val clean = c.trim()
         if (sapisid(clean) == null) return false
         val p = prefs ?: return false
         if (!SecureVault.put(p, KEY_COOKIE, clean)) return false
+        // (it may be another account's)
+        p.edit().remove(PREF_NEEDS_TOKEN).apply()
         cookie = clean
         _account.value = Account(p.getString(PREF_NAME, "") ?: "", p.getString(PREF_PHOTO, "") ?: "")
         // (the account's search has songs a signed-out one may not: 폴백 모드 looks again for what it did not find)
@@ -68,7 +83,7 @@ object YtmAuth {
 
     fun signOut() {
         val was = cookie != null
-        prefs?.let { SecureVault.remove(it, KEY_COOKIE); it.edit().remove(PREF_NAME).remove(PREF_PHOTO).apply() }
+        prefs?.let { SecureVault.remove(it, KEY_COOKIE); it.edit().remove(PREF_NAME).remove(PREF_PHOTO).remove(PREF_NEEDS_TOKEN).apply() }
         cookie = null
         _account.value = null
         // (폴백 모드 needs the account: it stops, and says so)

@@ -48,6 +48,11 @@ const LOGIN: &str = "LOGIN_REQUIRED";
 const PROBE_BYTES: i64 = 65_536;
 /// The client label of the app's signed-in player starts with this; the rest up to " (" is its profile.
 pub const ITX: &str = "InnerTubeX ";
+/// How such a label says the account asked, and how its profile ends when a token went with the ask.
+const SIGNED_IN: &str = " (signed in)";
+const WITH_TOKEN: &str = "__po";
+/// The formats YouTube Music gives Premium alone: AAC and Opus at about 256 kbps.
+const PREMIUM_ITAGS: [i32; 2] = [141, 774];
 
 /// One audio-only format of a video, as a player answer gave it.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -337,12 +342,18 @@ pub fn pick(player: &Value, video: &str, c: &Client, now: i64) -> Vec<Audio> {
 pub struct Premium {
     pub audio: Option<Audio>,
     pub line: Option<String>,
+    /// The account asked for it without the token that YouTube lets Premium alone go without.
+    pub tokenless: bool,
 }
 
 pub trait Host: Send + Sync {
     /// [video]'s audio by the app's player, less the profiles refused for it; [visitor]: the anonymous visitor id, for when
     /// nobody is signed in. None: it is not set up.
     fn premium(&self, video: &str, refused: &[String], visitor: Option<&str>) -> Option<Premium>;
+
+    /// Whether the signed-in account's songs have to be asked for with a token ([Streams::ask_premium]): the app keeps it
+    /// for the account, and asks so from the first.
+    fn needs_token(&self, needs: bool);
 
     /// How long a song's start took, for the self test. No address.
     fn started(&self, line: &str);
@@ -399,8 +410,20 @@ struct Asked {
     steps: Vec<String>,
 }
 
+/// Why an address is not played: its bytes past the first megabyte did not come.
+struct Denied {
+    why: String,
+    /// YouTube said HTTP 403, as it does to who has not proved itself.
+    forbidden: bool,
+}
+
 fn ms(since: Instant) -> u128 {
     since.elapsed().as_millis()
+}
+
+/// [client]'s profile when the signed-in account asked as it: "WEB_REMIX__po".
+fn account_profile(client: &str) -> Option<&str> {
+    client.strip_prefix(ITX)?.strip_suffix(SIGNED_IN)
 }
 
 impl Streams {
@@ -680,7 +703,7 @@ impl Streams {
             let mut a = answer.audio.swap_remove(same.unwrap_or(0));
             a.asked_at_ms = self.now();
             // (b97: the first megabyte only is no address to play: the next client)
-            if self.passes(&a, asked) {
+            if self.passes(&a, asked).is_ok() {
                 return Some(a);
             }
         }
@@ -692,7 +715,42 @@ impl Streams {
     /// The app's player first (InnerTubeX, signed in when the user is: user card 12-13 "InnerTubeX 라이브러리 추가"), its
     /// answer checked past the first megabyte like any other; then the signed-out clients. None when it is not set up, gave
     /// nothing, or not the format a playing song reads.
+    ///
+    /// 3.15.0 (user 12-23 "유튜브 뮤직이 아니라 영상만 받아오면 플미 아니어도 되지 않나", "그정돈 부계로 가능"): every signed-in account is
+    /// first taken for a Premium one, whose songs come without a token. Another's stop at the first megabyte with HTTP 403;
+    /// then the player is asked once more, less that profile, which makes it ask with a token from the page it already has.
+    /// When that came with what a free account hears, the app is told to ask so from the first ([Host::needs_token]). Premium's
+    /// own formats tell the opposite: the refusal was that song's, or the account has Premium now.
     fn ask_premium(&self, video: &str, itag: i32, visitor: Option<&str>, asked: &mut Asked) -> Option<Audio> {
+        let (first, tokenless) = self.player_answer(video, itag, visitor, false, asked)?;
+        let (a, again) = match self.passes(&first, asked) {
+            Ok(()) => (first, false),
+            Err(d) if d.forbidden && tokenless => {
+                let (a, _) = self.player_answer(video, itag, visitor, true, asked)?;
+                self.passes(&a, asked).ok()?;
+                (a, true)
+            }
+            Err(_) => return None,
+        };
+        if account_profile(&a.client).is_some_and(|p| p.ends_with(WITH_TOKEN)) {
+            let premium = PREMIUM_ITAGS.contains(&a.itag);
+            if again || premium {
+                self.host.needs_token(!premium);
+            }
+        }
+        Some(a)
+    }
+
+    /// What the app's player gives for [video], not checked yet, and whether a token could still help
+    /// ([Premium::tokenless]). [again]: asked a second time, for the self test.
+    fn player_answer(
+        &self,
+        video: &str,
+        itag: i32,
+        visitor: Option<&str>,
+        again: bool,
+        asked: &mut Asked,
+    ) -> Option<(Audio, bool)> {
         let refused: Vec<String> = hold(&self.refused)
             .keys()
             .filter(|(v, _)| v == video)
@@ -701,6 +759,8 @@ impl Streams {
         let t = Instant::now();
         let said = self.host.premium(video, &refused, visitor)?;
         let word = match (&said.audio, &said.line) {
+            // (which profile: with a token or, when none could be made, another one without)
+            (Some(a), _) if again => format!("answered ({})", account_profile(&a.client).unwrap_or(&a.client)),
             (Some(_), _) => "answered".into(),
             (None, None) => "nothing".into(),
             // ("video <id>: none (…)": which song is in the line already)
@@ -709,11 +769,16 @@ impl Streams {
                 format!("nothing ({})", take(why, 200))
             }
         };
-        asked.steps.push(format!("InnerTubeX {word} {} ms", ms(t)));
+        let who = if again {
+            "InnerTubeX again for a token"
+        } else {
+            "InnerTubeX"
+        };
+        asked.steps.push(format!("{who} {word} {} ms", ms(t)));
         let Some(mut a) = said.audio else {
             asked
                 .lines
-                .push(format!("InnerTubeX: {}", said.line.as_deref().unwrap_or("nothing")));
+                .push(format!("{who}: {}", said.line.as_deref().unwrap_or("nothing")));
             return None;
         };
         a.asked_at_ms = self.now();
@@ -725,7 +790,7 @@ impl Streams {
             asked.steps.push(format!("another format (itag {})", a.itag));
             return None;
         }
-        self.passes(&a, asked).then_some(a)
+        Some((a, said.tokenless))
     }
 
     /// [CLIENTS], those refused for some song lately asked last.
@@ -754,21 +819,22 @@ impl Streams {
     // ---- its first bytes
 
     /// Whether [a]'s bytes go on past the first megabyte; a client whose do not is passed over for the song.
-    fn passes(&self, a: &Audio, asked: &mut Asked) -> bool {
+    fn passes(&self, a: &Audio, asked: &mut Asked) -> Result<(), Denied> {
         let t = Instant::now();
         let checked = self.checked(a);
         let word = match &checked {
             Ok(true) => "came".into(),
             Ok(false) => "did not answer".into(),
-            Err(why) => format!("refused ({why}{})", for_kind(a)),
+            Err(d) => format!("refused ({}{})", d.why, for_kind(a)),
         };
         asked.steps.push(format!("range past 1 MB {word} {} ms", ms(t)));
-        let Err(why) = checked else { return true };
+        let Err(d) = checked else { return Ok(()) };
         self.refuse(&a.video_id, &a.client);
-        asked
-            .lines
-            .push(format!("{}: bytes past the first megabyte refused ({why})", a.client));
-        false
+        asked.lines.push(format!(
+            "{}: bytes past the first megabyte refused ({})",
+            a.client, d.why
+        ));
+        Err(d)
     }
 
     /// 2.8.5 (user 12-13 "유튜브 뮤직 관련 프로세스 반응속도만 좀 더 빨라졌으면", "걍 유튜브 뮤직 컨텐츠를 누르고 재생까지
@@ -777,7 +843,7 @@ impl Streams {
     /// range is fetched while the other is checked, and both are handed to the player with the address ([Streams::head]):
     /// the check costs the start nothing, and its range is not fetched a second time. False: the network failed, nothing
     /// learnt.
-    fn checked(&self, a: &Audio) -> Result<bool, String> {
+    fn checked(&self, a: &Audio) -> Result<bool, Denied> {
         let mut kept: Head = Vec::new();
         if let Some(run) = self.beside.as_ref().filter(|_| a.bytes > AUTH_BOUNDARY + CHUNK) {
             let first = Arc::new(Slot::default());
@@ -813,18 +879,18 @@ impl Streams {
     /// Whether [a]'s bytes past [AUTH_BOUNDARY] come: one range as large as a play fetches from there (from the start when
     /// the file is shorter), with where it begins. None: the network failed (nothing learnt, the address is tried). An
     /// error: why not ("HTTP 403 at 1024 KB").
-    fn reaches(&self, a: &Audio) -> Result<Option<(i64, Vec<u8>)>, String> {
+    fn reaches(&self, a: &Audio) -> Result<Option<(i64, Vec<u8>)>, Denied> {
         let (from, to) = past(a);
         let want = to - from + 1;
+        let denied = |why, forbidden| Err(Denied { why, forbidden });
         match fetch(&*self.net, a, from, to) {
             Ok(b) if b.len() as i64 == want => Ok(Some((from, b))),
-            Ok(b) => Err(format!(
-                "short range at {} KB ({} of {want} bytes)",
-                from / 1024,
-                b.len()
-            )),
-            Err(Fault::Short(why)) => Err(format!("range at {} KB {why}", from / 1024)),
-            Err(f) if f.is_refusal() => Err(format!("{f} at {} KB", from / 1024)),
+            Ok(b) => denied(
+                format!("short range at {} KB ({} of {want} bytes)", from / 1024, b.len()),
+                false,
+            ),
+            Err(Fault::Short(why)) => denied(format!("range at {} KB {why}", from / 1024), false),
+            Err(f) if f.is_refusal() => denied(format!("{f} at {} KB", from / 1024), f == Fault::Refused(403)),
             Err(_) => Ok(None),
         }
     }

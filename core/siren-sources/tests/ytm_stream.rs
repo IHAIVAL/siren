@@ -87,10 +87,13 @@ impl Call {
 type Play = Box<dyn Fn(&Call) -> (u16, String) + Send + Sync>;
 /// Which media fetches are refused: by the User-Agent and the first byte.
 type Refuse = Box<dyn Fn(&str, i64) -> Option<Fault> + Send + Sync>;
+/// The signed-in player: its audio, by the profiles refused for the song.
+type Player = Box<dyn Fn(&[String]) -> Option<Audio> + Send + Sync>;
 
 /// Player requests in [calls]; visitor id requests apart in [visits], answered with "VD1", "VD2", …; media fetches in
 /// [fetched] (User-Agent, from, to), the kind of internet address each was to go over in [over]; [premium]: what the app's
-/// signed-in player says (none: it is not set up).
+/// signed-in player says (none: it is not set up); [player]: what it gives, by the profiles refused; [tokens]: what the app
+/// was told of the account.
 struct Fake {
     play: Mutex<Play>,
     refuse: Mutex<Refuse>,
@@ -99,6 +102,9 @@ struct Fake {
     fetched: Mutex<Vec<(String, i64, i64)>>,
     over: Mutex<Vec<Option<Family>>>,
     premium: Mutex<Option<String>>,
+    player: Mutex<Option<Player>>,
+    asked: Mutex<Vec<Vec<String>>>,
+    tokens: Mutex<Vec<bool>>,
     started: Mutex<Vec<String>>,
     now: AtomicI64,
 }
@@ -152,12 +158,27 @@ impl Http for Shared {
 }
 
 impl Host for Shared {
-    fn premium(&self, _: &str, _: &[String], _: Option<&str>) -> Option<Premium> {
+    fn premium(&self, video: &str, refused: &[String], _: Option<&str>) -> Option<Premium> {
+        if let Some(player) = &*self.0.player.lock().unwrap() {
+            self.0.asked.lock().unwrap().push(refused.to_vec());
+            let audio = player(refused).map(|a| Audio {
+                video_id: video.into(),
+                ..a
+            });
+            let line = audio.is_none().then(|| format!("video {video}: none (timed out)"));
+            let tokenless = audio.as_ref().is_some_and(|a| a.client == by(NO_TOKEN, 0).client);
+            return Some(Premium { audio, line, tokenless });
+        }
         let line = self.0.premium.lock().unwrap().clone();
         line.map(|l| Premium {
             audio: None,
             line: Some(l),
+            tokenless: false,
         })
+    }
+
+    fn needs_token(&self, needs: bool) {
+        self.0.tokens.lock().unwrap().push(needs);
     }
 
     fn started(&self, line: &str) {
@@ -176,6 +197,9 @@ fn made(beside: bool, play: impl Fn(&Call) -> (u16, String) + Send + Sync + 'sta
         fetched: Mutex::default(),
         over: Mutex::default(),
         premium: Mutex::default(),
+        player: Mutex::default(),
+        asked: Mutex::default(),
+        tokens: Mutex::default(),
         started: Mutex::default(),
         now: AtomicI64::new(1_000_000),
     });
@@ -220,6 +244,16 @@ impl Fake {
 
     fn play(&self, f: impl Fn(&Call) -> (u16, String) + Send + Sync + 'static) {
         *self.play.lock().unwrap() = Box::new(f);
+    }
+
+    fn player(&self, f: impl Fn(&[String]) -> Option<Audio> + Send + Sync + 'static) {
+        *self.player.lock().unwrap() = Some(Box::new(f));
+    }
+
+    /// What the signed-in player was asked (the profiles refused), and what the app was told of the account, since last.
+    fn account(&self) -> (Vec<Vec<String>>, Vec<bool>) {
+        let asked = std::mem::take(&mut *self.asked.lock().unwrap());
+        (asked, std::mem::take(&mut *self.tokens.lock().unwrap()))
     }
 
     /// The last line on a song's start.
@@ -673,4 +707,127 @@ fn a_songs_steps_say_why_it_was_refused() {
     for line in f.started.lock().unwrap().iter() {
         assert!(!line.contains("googlevideo") && !line.contains("db8"), "{line}");
     }
+}
+
+const NO_TOKEN: &str = "WEB_REMIX__nopo";
+const TOKEN: &str = "WEB_REMIX__po";
+
+/// The signed-in player's audio by one of its profiles, which its User-Agent here is named after.
+fn by(profile: &str, itag: i32) -> Audio {
+    Audio {
+        url: format!("https://rr1---sn-test.googlevideo.com/videoplayback?id=x&itag={itag}&by={profile}"),
+        itag,
+        mime: r#"audio/webm; codecs="opus""#.into(),
+        kbps: if itag == 774 { 256 } else { 130 },
+        bytes: 3_449_447,
+        client: format!("InnerTubeX {profile} (signed in)"),
+        ua: profile.into(),
+        expires_at_ms: 1_000_000 + 21_540_000,
+        ..Audio::default()
+    }
+}
+
+/// As InnerTubeX does: a profile without a token first, unless it was refused.
+fn token_when_refused(refused: &[String], itag: i32) -> Option<Audio> {
+    let without = !refused.iter().any(|p| p == NO_TOKEN);
+    Some(by(if without { NO_TOKEN } else { TOKEN }, itag))
+}
+
+fn past_the_first_megabyte(profile: &'static str, fault: Fault) -> impl Fn(&str, i64) -> Option<Fault> + Send + Sync {
+    move |ua, from| (ua == profile && from >= AUTH_BOUNDARY).then(|| fault.clone())
+}
+
+/// 3.15.0 (user 12-23 on an account without Premium): its song without a token is refused past the first megabyte, so the
+/// player is asked once more, for one with a token, and the app is told what the account needs.
+#[test]
+fn a_song_refused_to_the_account_is_asked_for_once_more_with_a_token() {
+    let (f, s) = made(false, |_| ok(full()));
+    f.player(|refused| token_when_refused(refused, 251));
+    f.refuse(past_the_first_megabyte(NO_TOKEN, Fault::Refused(403)));
+    let a = s.resolve(VID, false, 0).unwrap();
+    assert_eq!((&*a.client, a.itag), ("InnerTubeX WEB_REMIX__po (signed in)", 251));
+    assert_eq!(f.account(), (vec![vec![], vec![NO_TOKEN.into()]], vec![true]));
+    assert!(f.calls().is_empty(), "no signed-out client was needed");
+    // (the self test tells the case, and not whose account it is)
+    let line = f.line();
+    for said in [
+        "from InnerTubeX WEB_REMIX__po (signed in) (itag 251)",
+        "InnerTubeX answered ",
+        "range past 1 MB refused (HTTP 403 at 1024 KB) ",
+        "InnerTubeX again for a token answered (WEB_REMIX__po) ",
+        "range past 1 MB came ",
+    ] {
+        assert!(line.contains(said), "{said}: {line}");
+    }
+    // (the app asks with a token from the first now: nothing is refused, and nothing asked twice)
+    f.player(|_| Some(by(TOKEN, 251)));
+    assert_eq!(s.resolve(OTHER, false, 0).unwrap().itag, 251);
+    assert_eq!(f.account(), (vec![vec![]], vec![]));
+}
+
+/// A Premium account: its songs come at the first ask, one ask each, and nothing is noted. One that was refused all the same
+/// is asked for with a token, and the account is still not taken for one that needs it; nor is one that has Premium by now.
+#[test]
+fn a_premium_account_is_asked_as_before() {
+    let (f, s) = made(false, |_| ok(full()));
+    f.player(|refused| token_when_refused(refused, 774));
+    assert_eq!(s.resolve(VID, false, 0).unwrap().client, by(NO_TOKEN, 774).client);
+    assert_eq!(f.account(), (vec![vec![]], vec![]));
+    assert_eq!(f.fetched().len(), 1);
+    f.refuse(past_the_first_megabyte(NO_TOKEN, Fault::Refused(403)));
+    assert_eq!(s.resolve(OTHER, false, 0).unwrap().client, by(TOKEN, 774).client);
+    assert_eq!(f.account(), (vec![vec![], vec![NO_TOKEN.into()]], vec![false]));
+    f.player(|_| Some(by(TOKEN, 774)));
+    s.resolve(THIRD, false, 0).unwrap();
+    assert_eq!(f.account(), (vec![vec![]], vec![false]));
+}
+
+/// Never a third time, and only for what a token can help: refused with one too, or no token to be had, the signed-out
+/// clients are asked as before; a range that came short or a network that failed asks nothing again.
+#[test]
+fn a_token_is_asked_for_once_and_only_after_a_refusal() {
+    let (f, s) = made(false, |_| ok(full()));
+    f.player(|refused| token_when_refused(refused, 251));
+    f.refuse(|ua, from| (ua.starts_with("WEB_") && from >= AUTH_BOUNDARY).then_some(Fault::Refused(403)));
+    assert_eq!(s.resolve(VID, false, 0).unwrap().client, CLIENTS[0].label());
+    let (asked, told) = f.account();
+    assert_eq!((asked.len(), told), (2, vec![]));
+    // (no token could be made: the player gives nothing, or another client without one)
+    f.player(|refused| refused.is_empty().then(|| by(NO_TOKEN, 251)));
+    assert_eq!(s.resolve(OTHER, false, 0).unwrap().client, CLIENTS[0].label());
+    assert_eq!(f.account().0.len(), 2);
+    let said = "InnerTubeX again for a token nothing (none (timed out)) ";
+    assert!(f.line().contains(said), "{}", f.line());
+    f.player(|refused| {
+        Some(by(
+            if refused.is_empty() {
+                NO_TOKEN
+            } else {
+                "WEB_CREATOR__nopo"
+            },
+            251,
+        ))
+    });
+    assert_eq!(s.resolve(THIRD, false, 0).unwrap().client, CLIENTS[0].label());
+    let (asked, told) = f.account();
+    assert_eq!((asked.len(), told), (2, vec![]));
+    // (gone, not forbidden: a token changes nothing)
+    let (f, s) = made(false, |_| ok(full()));
+    f.player(|refused| token_when_refused(refused, 251));
+    f.refuse(past_the_first_megabyte(NO_TOKEN, Fault::Refused(404)));
+    assert_eq!(s.resolve(VID, false, 0).unwrap().client, CLIENTS[0].label());
+    assert_eq!(f.account().0.len(), 1);
+    f.refuse(past_the_first_megabyte(NO_TOKEN, Fault::Network("network".into())));
+    assert_eq!(s.resolve(OTHER, false, 0).unwrap().client, by(NO_TOKEN, 251).client);
+    assert_eq!(f.account().0.len(), 1);
+    // (a client that takes no token, as a signed-out one)
+    f.refuse(past_the_first_megabyte(NO_TOKEN, Fault::Refused(403)));
+    f.player(|_| {
+        Some(Audio {
+            client: "InnerTubeX VISIONOS_0_1__nopo (signed in)".into(),
+            ..by(NO_TOKEN, 251)
+        })
+    });
+    assert_eq!(s.resolve(THIRD, false, 0).unwrap().client, CLIENTS[0].label());
+    assert_eq!(f.account().0.len(), 1);
 }
