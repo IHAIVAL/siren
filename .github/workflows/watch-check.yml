@@ -1,0 +1,85 @@
+# Siren's watch app sent from the phone app to a watch over Android's own wireless debugging, on two emulators
+# (.github/watch-check, docs/WATCH_INSTALL_PLAN.md 9). Started by a change of the check or of this file; nothing is published.
+name: watch-check
+on:
+  push:
+    paths: ['.github/watch-check/**', '.github/workflows/watch-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: watch-check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  device:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      WATCH_IMAGE: system-images;android-34;android-wear;x86_64
+      PHONE_IMAGE: system-images;android-35;google_apis;x86_64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-next-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-next-
+      # (the same code again, only the script changed: the build is kept)
+      - id: apk
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/phone.apk
+          key: watch-check-${{ hashFiles('next/**', 'ui/**', 'wear/**', 'core/**', '*.gradle.kts', '.github/watch-check/*.kt', '.github/watch-check/hooks.sh') }}
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" "ndk;28.2.13676358" "emulator" "$WATCH_IMAGE" "$PHONE_IMAGE" > /dev/null
+      - name: The app
+        if: steps.apk.outputs.cache-hit != 'true'
+        run: |
+          bash .github/watch-check/hooks.sh "$PWD"
+          chmod +x gradlew && ./gradlew --no-daemon :next:assembleFast -PsirenCiHooks=true -PsirenSmokeX86=true -PsirenVersionCode=190
+          cp next/build/outputs/apk/fast/next-fast.apk /tmp/phone.apk
+          ls -l /tmp/phone.apk wear/build/outputs/apk/fast/*.apk
+      - if: steps.apk.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: /tmp/phone.apk
+          key: ${{ steps.apk.outputs.cache-primary-key }}
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Both devices
+        timeout-minutes: 15
+        run: |
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          # (avdmanager would put them where the emulator does not look)
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL; df -h / | tail -1
+          echo no | avdmanager create avd -n phone -k "$PHONE_IMAGE" -d pixel_7 > /dev/null
+          echo no | avdmanager create avd -n watch -k "$WATCH_IMAGE" -d wearos_large_round > /dev/null
+          ls "$ANDROID_AVD_HOME"
+          start() { nohup emulator -avd "$1" -port "$2" -memory "$3" ${4:-} -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot > "/tmp/$1.log" 2>&1 & }
+          start phone 5554 3072; start watch 5556 2048 -writable-system
+          up() { [ "$(adb -s "emulator-$1" shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ]; }
+          for _ in $(seq 1 150); do up 5554 && up 5556 && break; [ "$(pgrep -c qemu-system)" -ge 2 ] || [ $SECONDS -lt 60 ] || break; sleep 4; done
+          adb devices; tail -n 15 /tmp/phone.log /tmp/watch.log
+          up 5554 && up 5556
+      - name: From the phone to the watch
+        timeout-minutes: 25
+        run: bash .github/watch-check/device.sh /tmp/phone.apk /tmp/out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: watch-check
+          path: |
+            /tmp/out
+            /tmp/phone.log
+            /tmp/watch.log
+          retention-days: 7

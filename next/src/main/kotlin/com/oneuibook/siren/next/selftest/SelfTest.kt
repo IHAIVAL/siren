@@ -164,6 +164,7 @@ object SelfTest {
         phase = "playback"; notifyUi()
         playback(app)
         link(app)
+        watch(app)
         musicServers(app)
         inAppPlayer(app)
         phase = "spotify"; notifyUi()
@@ -640,6 +641,19 @@ object SelfTest {
             !l.permitted() -> "local network permission not given"
             else -> "found " + peers.size + (if (l.remote.on) ", remote" else "")
         }, sb.toString())
+    }
+
+    /**
+     * The watch app inside this one, looked through as before an install, and how the last install from here went (docs/WATCH_INSTALL_PLAN.md).
+     * Never the key, digits, the watch's name or its address.
+     */
+    private fun watch(app: SirenApp) {
+        val it = add("playback", "Siren on the watch")
+        val (apk, wrong) = com.oneuibook.siren.next.watch.install.WatchApk.take(app)
+        val last = app.watchInstall.last
+        it.done(if (wrong != null && wrong != com.oneuibook.siren.next.watch.install.WatchApk.Wrong.NOT_INSIDE) "WARN" else "INFO",
+            if (apk != null) "inside: build " + apk.build + ", " + apk.bytes.size / 1024 + " KB" else "inside: " + wrong,
+            "a watch's Siren last said it is build: " + (com.oneuibook.siren.next.watch.SirenWatch.said.value?.build ?: "nothing yet") + "\nlast install from here: " + last.ifEmpty { "none in this run" })
     }
 
     /**

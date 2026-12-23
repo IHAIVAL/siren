@@ -1,5 +1,6 @@
 // Siren Next (docs/APP_REWRITE.md): the whole app rebuilt in Kotlin + Compose, beside the old app/ until the swap (N14).
 // Libraries: Kotlin standard library, Compose and other official AndroidX only (user 12-05); anything else needs approval.
+import java.security.MessageDigest
 import java.util.Properties
 import org.gradle.process.ExecOperations
 
@@ -191,9 +192,10 @@ dependencies {
 // browse/CoverEditorTest (3.4.0: in the full unit run its shape chip's tap never reached the editor; alone it passes).
 // So do browse/PageFootTest and ui/PageFootShellTest (the one page put at one place after another), and
 // browse/SearchFieldTest, ui/FieldShotTest and ui/SirenFieldTest (typed in letter by letter, the label on its way), and
-// browse/AccountSwipeTest (its slides are watched frame by frame), browse/UnifiedPagesTest, browse/UnifiedHomePageTest and browse/UnifiedPlacesTest.
+// browse/AccountSwipeTest (its slides are watched frame by frame), browse/UnifiedPagesTest, browse/UnifiedHomePageTest and browse/UnifiedPlacesTest,
+// and ui/WatchSettingsShotTest (its page follows an install step by step).
 tasks.withType<Test>().configureEach {
-    if (name == "testDebugUnitTest") filter { excludeTestsMatching("*.BehaviourTest"); excludeTestsMatching("*.LyricsShotTest"); excludeTestsMatching("*.CaptionClockTest"); excludeTestsMatching("*.ListingRetryTest"); excludeTestsMatching("*.ArtistPageTest"); excludeTestsMatching("*.ArtistPageWideTest"); excludeTestsMatching("*.SearchPageTest"); excludeTestsMatching("*.AlbumPageTest"); excludeTestsMatching("*.AlbumPageWideTest"); excludeTestsMatching("*.SharedCoverSheetTest"); excludeTestsMatching("*.SongPickPageTest"); excludeTestsMatching("*.SearchPeekPageTest"); excludeTestsMatching("*.RailWidthDragTest"); excludeTestsMatching("*.RailWidthLocalDragTest"); excludeTestsMatching("*.YtmSearchOrderTest"); excludeTestsMatching("*.SharedCopyPageTest"); excludeTestsMatching("*.ArtChangeDemoTest"); excludeTestsMatching("*.LinkSettingsPairTest"); excludeTestsMatching("*.RecentAllPageTest"); excludeTestsMatching("*.UnifiedHomePageTest"); excludeTestsMatching("*.WidgetSettingsPageTest"); excludeTestsMatching("*.CoverEditorTest"); excludeTestsMatching("*.SearchSpeedTest"); excludeTestsMatching("*.YtmTapTest"); excludeTestsMatching("*.SearchStillTest"); excludeTestsMatching("*.SearchFieldTest"); excludeTestsMatching("*.FieldShotTest"); excludeTestsMatching("*.SirenFieldTest"); excludeTestsMatching("*.SearchShotTest"); excludeTestsMatching("*.SearchFlowPageTest"); excludeTestsMatching("*.SearchAllPageTest"); excludeTestsMatching("*.PageFoot*Test"); excludeTestsMatching("*.CanvasEdge*Test"); excludeTestsMatching("*.FlipShrink*Test"); isFailOnNoMatchingTests = false; excludeTestsMatching("*.AccountSwipeTest"); excludeTestsMatching("*.UnifiedPagesTest"); excludeTestsMatching("*.UnifiedPlacesTest") }
+    if (name == "testDebugUnitTest") filter { excludeTestsMatching("*.BehaviourTest"); excludeTestsMatching("*.LyricsShotTest"); excludeTestsMatching("*.CaptionClockTest"); excludeTestsMatching("*.ListingRetryTest"); excludeTestsMatching("*.ArtistPageTest"); excludeTestsMatching("*.ArtistPageWideTest"); excludeTestsMatching("*.SearchPageTest"); excludeTestsMatching("*.AlbumPageTest"); excludeTestsMatching("*.AlbumPageWideTest"); excludeTestsMatching("*.SharedCoverSheetTest"); excludeTestsMatching("*.SongPickPageTest"); excludeTestsMatching("*.SearchPeekPageTest"); excludeTestsMatching("*.RailWidthDragTest"); excludeTestsMatching("*.RailWidthLocalDragTest"); excludeTestsMatching("*.YtmSearchOrderTest"); excludeTestsMatching("*.SharedCopyPageTest"); excludeTestsMatching("*.ArtChangeDemoTest"); excludeTestsMatching("*.LinkSettingsPairTest"); excludeTestsMatching("*.RecentAllPageTest"); excludeTestsMatching("*.UnifiedHomePageTest"); excludeTestsMatching("*.WidgetSettingsPageTest"); excludeTestsMatching("*.CoverEditorTest"); excludeTestsMatching("*.SearchSpeedTest"); excludeTestsMatching("*.YtmTapTest"); excludeTestsMatching("*.SearchStillTest"); excludeTestsMatching("*.SearchFieldTest"); excludeTestsMatching("*.FieldShotTest"); excludeTestsMatching("*.SirenFieldTest"); excludeTestsMatching("*.SearchShotTest"); excludeTestsMatching("*.SearchFlowPageTest"); excludeTestsMatching("*.SearchAllPageTest"); excludeTestsMatching("*.PageFoot*Test"); excludeTestsMatching("*.CanvasEdge*Test"); excludeTestsMatching("*.FlipShrink*Test"); isFailOnNoMatchingTests = false; excludeTestsMatching("*.AccountSwipeTest"); excludeTestsMatching("*.UnifiedPagesTest"); excludeTestsMatching("*.UnifiedPlacesTest"); excludeTestsMatching("*.WatchSettingsShotTest") }
 }
 // golden/ (golden/README.md) is read by golden/GoldenTest: a changed answer there runs the unit tests again.
 tasks.withType<Test>().configureEach {
@@ -209,7 +211,7 @@ afterEvaluate {
         group = "verification"
         testClassesDirs = files(provider { unit.get().testClassesDirs })
         classpath = files(provider { unit.get().classpath })
-        filter { includeTestsMatching("*.BehaviourTest"); includeTestsMatching("*.LyricsShotTest"); includeTestsMatching("*.CaptionClockTest"); includeTestsMatching("*.ListingRetryTest"); includeTestsMatching("*.ArtistPageTest"); includeTestsMatching("*.ArtistPageWideTest"); includeTestsMatching("*.SearchPageTest"); includeTestsMatching("*.AlbumPageTest"); includeTestsMatching("*.AlbumPageWideTest"); includeTestsMatching("*.SharedCoverSheetTest"); includeTestsMatching("*.SongPickPageTest"); includeTestsMatching("*.SearchPeekPageTest"); includeTestsMatching("*.RailWidthDragTest"); includeTestsMatching("*.RailWidthLocalDragTest"); includeTestsMatching("*.YtmSearchOrderTest"); includeTestsMatching("*.SharedCopyPageTest"); includeTestsMatching("*.ArtChangeDemoTest"); includeTestsMatching("*.LinkSettingsPairTest"); includeTestsMatching("*.RecentAllPageTest"); includeTestsMatching("*.UnifiedHomePageTest"); includeTestsMatching("*.WidgetSettingsPageTest"); includeTestsMatching("*.CoverEditorTest"); includeTestsMatching("*.SearchSpeedTest"); includeTestsMatching("*.YtmTapTest"); includeTestsMatching("*.SearchStillTest"); includeTestsMatching("*.SearchFieldTest"); includeTestsMatching("*.FieldShotTest"); includeTestsMatching("*.SirenFieldTest"); includeTestsMatching("*.SearchShotTest"); includeTestsMatching("*.SearchFlowPageTest"); includeTestsMatching("*.SearchAllPageTest"); includeTestsMatching("*.PageFoot*Test"); includeTestsMatching("*.CanvasEdge*Test"); includeTestsMatching("*.FlipShrink*Test"); includeTestsMatching("*.AccountSwipeTest"); includeTestsMatching("*.UnifiedPagesTest"); includeTestsMatching("*.UnifiedPlacesTest") }
+        filter { includeTestsMatching("*.BehaviourTest"); includeTestsMatching("*.LyricsShotTest"); includeTestsMatching("*.CaptionClockTest"); includeTestsMatching("*.ListingRetryTest"); includeTestsMatching("*.ArtistPageTest"); includeTestsMatching("*.ArtistPageWideTest"); includeTestsMatching("*.SearchPageTest"); includeTestsMatching("*.AlbumPageTest"); includeTestsMatching("*.AlbumPageWideTest"); includeTestsMatching("*.SharedCoverSheetTest"); includeTestsMatching("*.SongPickPageTest"); includeTestsMatching("*.SearchPeekPageTest"); includeTestsMatching("*.RailWidthDragTest"); includeTestsMatching("*.RailWidthLocalDragTest"); includeTestsMatching("*.YtmSearchOrderTest"); includeTestsMatching("*.SharedCopyPageTest"); includeTestsMatching("*.ArtChangeDemoTest"); includeTestsMatching("*.LinkSettingsPairTest"); includeTestsMatching("*.RecentAllPageTest"); includeTestsMatching("*.UnifiedHomePageTest"); includeTestsMatching("*.WidgetSettingsPageTest"); includeTestsMatching("*.CoverEditorTest"); includeTestsMatching("*.SearchSpeedTest"); includeTestsMatching("*.YtmTapTest"); includeTestsMatching("*.SearchStillTest"); includeTestsMatching("*.SearchFieldTest"); includeTestsMatching("*.FieldShotTest"); includeTestsMatching("*.SirenFieldTest"); includeTestsMatching("*.SearchShotTest"); includeTestsMatching("*.SearchFlowPageTest"); includeTestsMatching("*.SearchAllPageTest"); includeTestsMatching("*.PageFoot*Test"); includeTestsMatching("*.CanvasEdge*Test"); includeTestsMatching("*.FlipShrink*Test"); includeTestsMatching("*.AccountSwipeTest"); includeTestsMatching("*.UnifiedPagesTest"); includeTestsMatching("*.UnifiedPlacesTest"); includeTestsMatching("*.WatchSettingsShotTest") }
         setForkEvery(1)
         testLogging { events("failed") }
         mustRunAfter(unit)
@@ -418,5 +420,30 @@ androidComponents {
     onVariants { v ->
         val put = tasks.register<LicenseAssets>("put${v.name.replaceFirstChar { it.uppercase() }}Licenses") { texts.from(tasks.named("licenses")) }
         v.sources.assets!!.addGeneratedSourceDirectory(put, LicenseAssets::out)
+    }
+}
+
+// ---------------------------------------------------------------- the watch app (docs/WATCH_INSTALL_PLAN.md 4.3)
+// The builds people get carry the watch app of the same build (wear/: same package, key and versionCode), which Settings > 워치
+// puts on the watch; its SHA-256 beside it is looked at before it is sent. A debug build has none and says so.
+abstract class TakeWatchApp : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NONE) abstract val from: ConfigurableFileCollection
+    @get:OutputDirectory abstract val out: DirectoryProperty
+
+    @TaskAction fun run() {
+        val apk = from.asFileTree.files.single { it.extension == "apk" }.readBytes()
+        val dir = out.get().dir("watch").asFile
+        dir.deleteRecursively()
+        dir.mkdirs()
+        dir.resolve("siren-watch.apk").writeBytes(apk)
+        dir.resolve("siren-watch.apk.sha256").writeText(MessageDigest.getInstance("SHA-256").digest(apk).joinToString("") { "%02x".format(it) })
+    }
+}
+androidComponents {
+    for (type in listOf("fast", "release")) onVariants(selector().withBuildType(type)) { v ->
+        val watch = configurations.create("${v.name}WatchApp") { isCanBeConsumed = false }
+        dependencies.add(watch.name, dependencies.project(mapOf("path" to ":wear", "configuration" to "${v.name}WatchApk")))
+        val take = tasks.register<TakeWatchApp>("take${v.name.replaceFirstChar { it.uppercase() }}WatchApp") { from.from(watch) }
+        v.sources.assets!!.addGeneratedSourceDirectory(take, TakeWatchApp::out)
     }
 }

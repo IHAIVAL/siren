@@ -125,12 +125,13 @@ object Updater {
         val pm = c.packageManager
         val arch = pm.getPackageArchiveInfo(file.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES) ?: return false
         if (arch.packageName != c.packageName) return false
-        val mine = digests(pm.getPackageInfo(c.packageName, PackageManager.GET_SIGNING_CERTIFICATES))
-        val theirs = digests(arch)
+        val mine = signers(pm.getPackageInfo(c.packageName, PackageManager.GET_SIGNING_CERTIFICATES))
+        val theirs = signers(arch)
         mine.isNotEmpty() && theirs.any { it in mine }
     }.getOrDefault(false)
 
-    private fun digests(pi: PackageInfo?): Set<String> {
+    /** The SHA-256 of its signing certificates. */
+    internal fun signers(pi: PackageInfo?): Set<String> {
         val si = pi?.signingInfo ?: return emptySet()
         val sigs = (if (si.hasMultipleSigners()) si.apkContentsSigners else si.signingCertificateHistory) ?: return emptySet()
         val md = MessageDigest.getInstance("SHA-256")

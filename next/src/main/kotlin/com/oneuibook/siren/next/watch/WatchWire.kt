@@ -32,6 +32,8 @@ object WatchWire {
     const val PLAYING = "/siren/playing"
     /** The capability the phone app tells the watch it has (res/values/wear.xml). */
     const val CAPABILITY = "siren_phone"
+    /** The watch app's own, with its build after it (wear/src/main/res/values/wear.xml): seen by the phone also while it is closed. */
+    const val WATCH_BUILD = "siren_watch_b"
 
     /** How long the phone goes on telling a watch that says nothing more, and how often an open watch app asks again. */
     const val LEASE_MS = 5 * 60_000L
@@ -52,8 +54,10 @@ data class WatchAsk(
     val px: Int = 0,
     val have: String = "",
     val at: Long = 0,
+    /** [OPEN]: the watch app's build (versionCode); 0 from one of before 3.14.0. */
+    val build: Long = 0,
 ) {
-    fun bytes(): ByteArray = JSONObject().put("what", what).put("arg", arg).put("px", px).put("have", have).put("at", at).toString().toByteArray()
+    fun bytes(): ByteArray = JSONObject().put("what", what).put("arg", arg).put("px", px).put("have", have).put("at", at).put("build", build).toString().toByteArray()
 
     companion object {
         /** The watch app is on screen: the song now, then every change, for [WatchWire.LEASE_MS]. */
@@ -79,7 +83,7 @@ data class WatchAsk(
 
         fun of(b: ByteArray): WatchAsk? = json(b)?.let { o ->
             val what = o.optString("what").ifEmpty { return null }
-            WatchAsk(what, o.optLong("arg"), o.optInt("px"), o.optString("have"), o.optLong("at"))
+            WatchAsk(what, o.optLong("arg"), o.optInt("px"), o.optString("have"), o.optLong("at"), o.optLong("build"))
         }
     }
 }
