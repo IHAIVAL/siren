@@ -688,7 +688,14 @@ class LyricsLazyListState(
         ready = true
     }
 
+    /** (Siren 3.15.0) From the first visible item's top to the view's foot; 0: not measured yet. */
+    private var room = 0
+
+    /** (Siren 3.15.0) [index] is further down than the item that comes in next at the view's foot. */
+    internal fun beyond(index: Int): Boolean = room > 0 && index > heights.itemAt(position + room) + 1
+
     internal fun updateRange(top: Int, bottom: Int, viewport: Int) {
+        room = viewport - top
         val previousMaxPosition = maxPosition
         maxPosition =
             if (heights.size == 0) 0.0

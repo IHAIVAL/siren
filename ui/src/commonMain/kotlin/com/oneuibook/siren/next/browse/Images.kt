@@ -78,6 +78,8 @@ object Images {
         mem.get(k)?.let { done(it); return null }
         val t = Ticket(k, done)
         val work = Runnable {
+            // (3.15.0: not while the player comes over the pages, look/Moving)
+            com.oneuibook.siren.next.look.Moving.awaitCovered()
             val b = runCatching {
                 if (com.oneuibook.siren.next.local.LocalArt.isLocal(url)) local?.invoke(url, bucket(px))?.asImageBitmap()
                 else decode(bytes(url) ?: return@runCatching null, bucket(px))

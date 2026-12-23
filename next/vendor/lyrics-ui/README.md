@@ -42,3 +42,7 @@ Changes made here (Siren, 12-06):
     `LyricsHooks.letGo()` all that is not on screen. `LyricsHooks.heldBytes` counts them.
 - 3.15.0 (a frame record's switches, `look/Without`): `LyricsHooks.blurs`; false draws the lines without the sung words' glow
   (`PreparedLineText.kt`) and lets captions come and go unblurred (`LyricsReveal.kt`). True, all is as before.
+- 3.15.0 (work that can wait rests while the player moves, the app's `look/Moving`): `LyricsHooks.rest`, called before the
+  picture of a line further down than the next one below the view is made (`LyricsTexturePrefetch.kt`, with
+  `LyricsLazyListState.beyond`); the lines shown and the next one never wait, nor does any while a finger scrolls the
+  lyrics. Of the pages made, the nearest go up to the GPU first. Not set, nothing waits.

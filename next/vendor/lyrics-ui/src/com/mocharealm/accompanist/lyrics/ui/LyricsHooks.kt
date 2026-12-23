@@ -48,6 +48,9 @@ object LyricsHooks {
      */
     @JvmField var captionClockReads: Long = 0
 
+    /** (Siren 3.15.0) Waits until the app stands still for a while; asked before a line beyond the view's foot is made. Null: never waits. */
+    @JvmField @Volatile var rest: (suspend () -> Unit)? = null
+
     /** (2.0.1 b69 item 2 L4 (a)) Line bands with their own graphics layer on screen now. Main thread. */
     @JvmField var lineLayers: Int = 0
 

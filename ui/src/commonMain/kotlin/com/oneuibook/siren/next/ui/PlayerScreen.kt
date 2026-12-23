@@ -619,13 +619,15 @@ fun PlayerScreen(
         // songs whose art is ready and at both ends of the split's way; a movement finds it there, look/Poured)
         val looks = com.oneuibook.siren.next.settings.Looks
         androidx.compose.runtime.LaunchedEffect(ready, ownArt, win, settledShare, paneTwo, alone, looks.strip, looks.plateauFace, looks.volumeBar) {
+            val shownArt = shownId?.let { ready[it] }
             val covers = (listOfNotNull(ownArt) + ready.values).map { it.cover }
             for (e in if (splits) listOf(0f, 1f) else listOf(0f)) {
                 val at = Layout.compute(win, com.oneuibook.siren.next.state.Progress(open = 1f, expand = e, lyrics = 1f), settledShare, paneTwo = paneTwo,
                     stripShow = looks.strip, face = looks.plateauFace, volume = looks.volumeBar, alone = alone)
                 if (at.pour < 0.5f) continue
                 val p = at.content; val c = at.pourAt
-                for (a in covers) com.oneuibook.siren.next.look.Poured.ahead(a, android.graphics.RectF(p.l, p.t, p.r, p.b), android.graphics.RectF(c.l, c.t, c.r, c.b))
+                for (a in covers) com.oneuibook.siren.next.look.Poured.ahead(a, android.graphics.RectF(p.l, p.t, p.r, p.b), android.graphics.RectF(c.l, c.t, c.r, c.b),
+                    next = a !== ownArt?.cover && a !== shownArt?.cover)
             }
         }
         val pourMoves = motion.expand.value > 0f && motion.expand.value < 1f || share != settledShare || twoK != null

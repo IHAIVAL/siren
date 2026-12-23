@@ -116,6 +116,7 @@
     <string name="without_blur">blur</string>
     <string name="without_lyric_blur">lyrics blur</string>
     <string name="without_page">hidden Spotify page</string>
+    <string name="without_rest">putting work off while moving</string>
     <string name="frame_report">Frame report</string>
     <string name="show_total">Show full length instead of time left</string>
     <string name="shelf_titles_below">Titles under the artwork</string>

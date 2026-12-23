@@ -399,6 +399,9 @@ object SpotifyOpen : WebCatalog {
     /** Runs the page call [js] makes for an answer number, and waits for that answer (status, body). */
     private fun send(call: (Int) -> String): Pair<Int, String>? {
         if (System.currentTimeMillis() < coolUntil) return null
+        // (3.15.0, number 1 of the ideas: a question waits while the player is on its way, and is asked as it stands; at
+        // most a second. Only the app's own questions here: the page itself, and the one that plays, are left as they are)
+        com.oneuibook.siren.next.look.Moving.awaitStill()
         if (!slots.tryAcquire(20, TimeUnit.SECONDS)) return null
         com.oneuibook.siren.next.ci.WebPages.began()
         try {

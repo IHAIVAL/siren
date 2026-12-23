@@ -50,6 +50,7 @@ internal fun Pages(
     val fold = remember(collapses) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                com.oneuibook.siren.next.look.Moving.scroll()
                 if (collapses && available.y < -6f) folded = true
                 else if (available.y > 6f) folded = false
                 return Offset.Zero

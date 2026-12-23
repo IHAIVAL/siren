@@ -70,12 +70,16 @@ object Poured {
         a?.let { it to b }
     }
 
-    /** Has the page of [cover] at its place on a pane made on a thread of its own, unless it is there (any thread). */
-    fun ahead(cover: Bitmap, pane: RectF, at: RectF) {
+    /**
+     * Has the page of [cover] at its place on a pane made on a thread of its own, unless it is there (any thread). [next]:
+     * a song's that is not shown yet, which waits while anything moves ([Moving]).
+     */
+    fun ahead(cover: Bitmap, pane: RectF, at: RectF, next: Boolean = false) {
         if (pane.width() < 2f || pane.height() < 2f || at.width() < 2f) return
         val place = FloatArray(5).also { place(pane, at, it) }
         if (find(cover, place) != null) return
-        WORK.execute { try { if (find(cover, place) == null && !cover.isRecycled) make(cover, place) } catch (_: Throwable) {} }
+        fun work() = WORK.execute { try { if (find(cover, place) == null && !cover.isRecycled) make(cover, place) } catch (_: Throwable) {} }
+        if (next) Moving.atRest { work() } else work()
     }
 
     /**

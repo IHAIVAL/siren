@@ -19,7 +19,9 @@ enum class Without(/** Its name in the frame record. */ val note: String) {
     /** The lyrics' own: the sung words' glow, the captions' coming and going, the preview's shadow. */
     LYRIC_BLUR("lyric blur"),
     /** The hidden Spotify page that answers for the catalog (never the player's page); the developer API answers meanwhile. */
-    WEB_PAGE("hidden page");
+    WEB_PAGE("hidden page"),
+    /** Work that can wait standing back while something moves ([Moving]): it goes on through the movement as it did before. */
+    REST("work put off");
 
     /** Left out now. */
     val now: Boolean get() = bits shr ordinal and 1 == 1

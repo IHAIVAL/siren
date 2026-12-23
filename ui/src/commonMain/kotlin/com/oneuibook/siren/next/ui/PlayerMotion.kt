@@ -52,7 +52,11 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     private suspend fun go(a: Animatable<Float, *>, to: Float, velocity: Float? = null) {
         // (the frame record keeps each kind of movement apart; one that is there already has no frames)
         val m = if (a.value == to) 0L else com.oneuibook.siren.next.ci.FrameStats.moveBegan(nameOf(a, to > a.value))
-        try { a.animateTo(to, springOf(a), initialVelocity = velocity ?: a.velocity) } finally { com.oneuibook.siren.next.ci.FrameStats.moveEnded(m) }
+        // (and what can wait does, look/Moving; the player comes over the pages as it opens or takes the whole window)
+        val moves = a.value != to; val covers = moves && to > a.value && (a === open || a === expand)
+        if (moves) com.oneuibook.siren.next.look.Moving.begin(covers)
+        try { a.animateTo(to, springOf(a), initialVelocity = velocity ?: a.velocity) }
+        finally { if (moves) com.oneuibook.siren.next.look.Moving.end(covers); com.oneuibook.siren.next.ci.FrameStats.moveEnded(m) }
     }
 
     /** The movement's name in the frame record; [up]: null under a finger. */
@@ -72,6 +76,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     /** A finger moved [a] by [delta] (progress units). */
     fun drag(a: Animatable<Float, *>, delta: Float): kotlinx.coroutines.Job {
         com.oneuibook.siren.next.ci.FrameStats.moveTouched(nameOf(a, null))
+        com.oneuibook.siren.next.look.Moving.step()
         return scope.launch { a.snapTo((a.value + delta).coerceIn(0f, 1f)) }
     }
 

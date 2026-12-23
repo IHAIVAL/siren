@@ -42,7 +42,7 @@ class PlayerMovesTest : PlayerRig() {
                 com.oneuibook.siren.next.ci.LyricsProbe.without(w, false)
             }
             val r = FrameStats.report(true)
-            for (w in listOf("mirror", "blur", "lyric blur", "hidden page")) for (m in listOf("lyrics open", "lyrics close"))
+            for (w in com.oneuibook.siren.next.look.Without.entries.map { it.note }) for (m in listOf("lyrics open", "lyrics close"))
                 org.junit.Assert.assertTrue("$m, $w: $r", r.contains("  $m, without $w x1: "))
         } finally { com.oneuibook.siren.next.ci.LyricsProbe.withAll() }
     }

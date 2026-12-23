@@ -560,6 +560,7 @@ object FrameStats {
         }
         val sec = sections.entries.filter { it.value[1] > 0 }.sortedByDescending { it.value[3] }.take(10)
         sb.append(movesLine()).append(withoutLine()).append('\n').append(WebPages.line()).append('\n')
+            .append(com.oneuibook.siren.next.look.Moving.line()).append('\n')
         sb.append(pageLines())
         sb.append(lyricsLine()).append('\n').append(rasterLine()).append('\n')
         sb.append(LyricsProbe.line()).append('\n')
@@ -592,6 +593,7 @@ object FrameStats {
             .append(" avgDeadline=").append(ms(deadlineSum / frames)).append("ms")
             .append(" pregenNow=").append(com.oneuibook.siren.next.pregen.Pregen.running).append(" jankyWhilePregen=").append(jankyPregen).append('\n')
         sb.append(movesLine()).append(withoutLine()).append('\n').append(WebPages.line(reset)).append('\n')
+            .append(com.oneuibook.siren.next.look.Moving.line(reset)).append('\n')
         sb.append(pageLines())
         sb.append(rasterLine()).append('\n').append(lyricsLine(reset)).append('\n')
         sb.append(LyricsProbe.line()).append('\n')
