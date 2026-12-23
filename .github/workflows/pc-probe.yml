@@ -94,9 +94,9 @@ jobs:
           ZIP: ${{ github.ref_name != 'claude/project-thread-bxj3am' }}
         run: |
           SHA=$(git rev-parse --short HEAD)
-          FILE="siren-pc-0.7.1-$SHA.zip"
+          FILE="siren-pc-0.7.2-$SHA.zip"
           if [ "$ZIP" = true ]; then
-            (cd desktop/build/hand-over && 7z a -tzip -mx=9 "$RUNNER_TEMP/$FILE" Siren > /dev/null)
+            (cd desktop/build/hand-over && 7z a -tzip -mx=9 -mfb=258 -mpass=15 "$RUNNER_TEMP/$FILE" Siren > /dev/null)
             ls -l "$RUNNER_TEMP/$FILE"
           fi
           git clone -q --depth=1 --filter=blob:none --no-checkout --branch u1-shots "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$RUNNER_TEMP/shots"
