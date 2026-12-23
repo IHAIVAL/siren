@@ -87,17 +87,17 @@ object Tour {
         Card(BIcon.SIDEBAR, R.string.pick_bar_t, R.string.pick_bar_b, DesignPick.Kind.BAR))
 
     /**
-     * The feature cards (this device's music first), the design cards after 하단바. [PREF_SEEN] stays: those who saw the
-     * tour open the design cards from the 새 기능 page ([News]) or Settings > 화면 꾸미기.
+     * What the app does (this device's music first), then the design cards, then where the rest is. Written anew for 3.15.0
+     * (docs/START_DESIGN_PLAN.md 5; user 12-23 03:02 KST: for every official release). [PREF_SEEN] stays: those who saw the
+     * tour get the 새 기능 page ([News]).
      */
     val CARDS = listOf(
-        Card(BIcon.HOME, R.string.tour_1_t, R.string.tour_1_b),
-        Card(BIcon.PLAY, R.string.tour_2_t, R.string.tour_2_b),
-        Card(BIcon.LYRICS, R.string.tour_3_t, R.string.tour_3_b),
-        Card(BIcon.INFO, R.string.tour_4_t, R.string.tour_4_b),
-        Card(BIcon.SIDEBAR, R.string.tour_5_t, R.string.tour_5_b),
-        Card(BIcon.LIST, R.string.tour_6_t, R.string.tour_6_b)) + PICKS +
-        Card(BIcon.CHECK, R.string.tour_8_t, R.string.tour_8_b)
+        Card(BIcon.HOME, R.string.tour_welcome_t, R.string.tour_welcome_b),
+        Card(BIcon.PLAY, R.string.tour_player_t, R.string.tour_player_b),
+        Card(BIcon.LYRICS, R.string.tour_lyrics_t, R.string.tour_lyrics_b),
+        Card(BIcon.SEARCH, R.string.tour_find_t, R.string.tour_find_b),
+        Card(BIcon.DEVICE, R.string.tour_wide_t, R.string.tour_wide_b)) + PICKS +
+        Card(BIcon.CHECK, R.string.tour_more_t, R.string.tour_more_b)
 
     /** The sign-in steps after the feature cards. */
     enum class Step { MAIN, FALLBACK, YTM }
@@ -161,7 +161,7 @@ object News {
     fun key(version: String): String = version.split('.', '-').take(2).joinToString(".")
 
     /** The version whose news [DECK] tells, not the app's own (3.8.3): raised with new cards, so old ones don't open again. */
-    val CURRENT: String = key("3.7.0")
+    val CURRENT: String = key("3.15.0")
 
     /** "3.10" after "3.9"; nothing seen is before all. */
     private fun order(key: String?): Int = key?.split('.')?.map { it.toIntOrNull() ?: 0 }?.let { it[0] * 1000 + (it.getOrNull(1) ?: 0) } ?: -1
@@ -174,15 +174,19 @@ object News {
 
     fun markSeen(prefs: SharedPreferences, current: String = CURRENT) = prefs.edit().putString(PREF_SEEN, current).apply()
 
-    // (the design cards first, docs/START_DESIGN_PLAN.md 4; then 3.7's and 3.6's. [CURRENT] stays until the next official
-    // release writes its own cards, plan 6)
+    /**
+     * What came since 3.8.3, the official release before. Written anew for each one, never added to (docs/START_DESIGN_PLAN.md
+     * 6): only what is noticed in use, the rest is in docs/release-notes. The design cards stay first, they have the button.
+     */
     val DECK = Tour.Deck(listOf(
-        Tour.Card(BIcon.APPEARANCE, R.string.news_7_t, R.string.news_7_b),
-        Tour.Card(BIcon.SLIDERS, R.string.news_6_t, R.string.news_6_b),
-        Tour.Card(BIcon.ALBUM, R.string.news_1_t, R.string.news_1_b),
-        Tour.Card(BIcon.PLAY, R.string.news_2_t, R.string.news_2_b),
-        Tour.Card(BIcon.HOME, R.string.news_3_t, R.string.news_3_b),
-        Tour.Card(BIcon.LYRICS, R.string.news_4_t, R.string.news_4_b)),
+        Tour.Card(BIcon.APPEARANCE, R.string.news_design_t, R.string.news_design_b),
+        Tour.Card(BIcon.UNIFIED, R.string.news_unified_t, R.string.news_unified_b),
+        Tour.Card(BIcon.SEARCH, R.string.news_search_t, R.string.news_search_b),
+        Tour.Card(BIcon.PLAY, R.string.news_player_t, R.string.news_player_b),
+        // (made for 3.15.0, not in 3.14.0: if it misses the build, this line and news_duet_* go)
+        Tour.Card(BIcon.LYRICS, R.string.news_duet_t, R.string.news_duet_b),
+        Tour.Card(BIcon.DEVICE, R.string.news_remote_t, R.string.news_remote_b),
+        Tour.Card(BIcon.STORAGE, R.string.news_server_t, R.string.news_server_b)),
         signIn = false, done = { m -> markSeen(m.prefs) },
         action = Triple(0, R.string.news_decor) { m -> m.open(Route.Settings("decor")) })
 }

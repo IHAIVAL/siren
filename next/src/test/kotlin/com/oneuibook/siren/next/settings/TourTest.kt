@@ -25,13 +25,13 @@ class TourTest {
         assertEquals("no card twice", Tour.CARDS.size, Tour.CARDS.map { it.title }.toSet().size)
     }
 
-    /** The three design cards after 하단바 (they were the text cards 꾸미기 ①②③), before the last card; the same three alone. */
-    @Test fun theDesignCardsFollowTheBottomBar() {
-        val bar = Tour.CARDS.indexOfFirst { it.title == com.oneuibook.siren.next.R.string.tour_6_t }
-        val picks = Tour.CARDS.subList(bar + 1, bar + 4)
+    /** The three design cards after what the app does (3.15.0's guide), before the last card; the same three alone. */
+    @Test fun theDesignCardsFollowWhatTheAppDoes() {
+        val wide = Tour.CARDS.indexOfFirst { it.title == com.oneuibook.siren.next.R.string.tour_wide_t }
+        val picks = Tour.CARDS.subList(wide + 1, wide + 4)
         assertEquals(DesignPick.Kind.entries.toList(), picks.map { it.pick })
         assertEquals("nothing else to choose", 3, Tour.CARDS.count { it.pick != null })
-        assertEquals(com.oneuibook.siren.next.R.string.tour_8_t, Tour.CARDS.last().title)
+        assertEquals(com.oneuibook.siren.next.R.string.tour_more_t, Tour.CARDS.last().title)
         assertEquals(picks, Tour.DECOR.cards)
         assertEquals(Tour.CARDS, Tour.FULL.cards)
         assertFalse(Tour.DECOR.signIn)
@@ -56,17 +56,17 @@ class TourTest {
             News.markSeen(f.prefs, "3.6")
             assertFalse(News.shouldAutoShow(f.prefs, "3.6"))
             assertTrue("the next version's page", News.shouldAutoShow(f.prefs, "3.7"))
-            // (3.8.3: the cards are still 3.7's, whatever the app's version: who has seen them is not shown them again,
-            // nor is a test device that was marked with the app's own 3.8)
-            assertEquals("the cards' version", "3.7", News.CURRENT)
-            assertTrue("an update from 3.6", News.shouldAutoShow(f.prefs))
-            for (seen in listOf("3.7", "3.8")) { News.markSeen(f.prefs, seen); assertFalse("seen at $seen", News.shouldAutoShow(f.prefs)) }
+            // (the cards have a version of their own, not the app's: who has seen them is not shown them again by a
+            // build without new ones)
+            assertEquals("the cards' version", "3.15", News.CURRENT)
+            for (seen in listOf("3.6", "3.7", "3.8")) { News.markSeen(f.prefs, seen); assertTrue("seen at $seen", News.shouldAutoShow(f.prefs)) }
+            for (seen in listOf("3.15", "3.16")) { News.markSeen(f.prefs, seen); assertFalse("seen at $seen", News.shouldAutoShow(f.prefs)) }
             News.markSeen(f.prefs, "3.9")
             assertTrue("3.10 is after 3.9", News.shouldAutoShow(f.prefs, "3.10"))
         } finally { News.autoInTests = false }
-        // (the design cards' own first, then 3.7's settings groups and 3.6's four; it took 3.6's 꾸미기 card's place)
-        assertEquals(6, News.DECK.cards.size)
-        assertEquals(listOf(com.oneuibook.siren.next.R.string.news_7_t, com.oneuibook.siren.next.R.string.news_6_t), News.DECK.cards.take(2).map { it.title })
+        // (the design cards' own first: the button below opens them)
+        assertEquals(com.oneuibook.siren.next.R.string.news_design_t, News.DECK.cards.first().title)
+        assertEquals("no card twice", News.DECK.cards.size, News.DECK.cards.map { it.title }.toSet().size)
         val (card, _, open) = News.DECK.action!!
         assertEquals("the first card's button", 0, card)
         val m = f.model
