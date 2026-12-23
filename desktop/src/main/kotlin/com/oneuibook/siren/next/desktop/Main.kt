@@ -44,7 +44,7 @@ import javax.imageio.ImageIO
 import kotlin.system.exitProcess
 
 /** The PC app's own version (docs/RUST_PC_PLAN.md question 7 is open). */
-const val VERSION = "0.6.1"
+const val VERSION = "0.7.0"
 
 /**
  * `--check <folder>`: what CI runs, see [SelfCheck]; `--tour <folder>`: what the build runs, see [Tour]; `--place <pid>` and

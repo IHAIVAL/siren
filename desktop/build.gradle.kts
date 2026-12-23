@@ -15,7 +15,7 @@ plugins {
 }
 
 // The PC app's own version (docs/RUST_PC_PLAN.md question 7 is open); the same as VERSION in Main.kt.
-version = "0.6.1"
+version = "0.7.0"
 
 // Compose without Material, as on the phone (CLAUDE.md)
 configurations.configureEach {
