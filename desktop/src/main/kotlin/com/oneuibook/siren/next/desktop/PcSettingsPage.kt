@@ -83,6 +83,7 @@ fun PcSettingsPage(app: PcApp, page: String, padding: PaddingValues, root: Boole
         "appearance" -> R.string.set_appearance
         "lyrics" -> R.string.set_lyrics
         "about" -> R.string.set_about
+        "sound" -> R.string.sound_title
         "soloist" -> R.string.sol_title
         else -> R.string.tab_settings
     })
@@ -99,6 +100,7 @@ fun PcSettingsPage(app: PcApp, page: String, padding: PaddingValues, root: Boole
                     "appearance" -> Appearance(app)
                     "lyrics" -> Lyrics(app)
                     "about" -> About(app)
+                    "sound" -> Sound(app)
                     "soloist" -> SoloistPage(app)
                     else -> Main(app)
                 }
@@ -131,6 +133,8 @@ private fun Main(app: PcApp) {
         GroupRow(stringResource(R.string.set_content), BIcon.CONTENT, onClick = { go("look_home") })
         GroupSeparator()
         GroupRow(stringResource(R.string.set_playback), BIcon.PLAY, onClick = { go("playback") })
+        GroupSeparator()
+        GroupRow(stringResource(R.string.sound_title), BIcon.HEADPHONES, onClick = { go("sound") })
         GroupSeparator()
         GroupRow(stringResource(R.string.set_lyrics), BIcon.LYRICS, onClick = { go("lyrics") })
     }
@@ -184,12 +188,13 @@ private fun Folders(app: PcApp) {
 // ---- Spotify
 
 @Composable
-private fun state(app: PcApp): String = stringResource(when (app.spotify.step) {
+private fun state(app: PcApp): String = if (app.device.hifi) stringResource(if (app.soloist.step == SpotifySoloist.Step.READY) R.string.pc_spotify_state_ready else R.string.pc_spotify_state_connecting)
+else stringResource(when (app.spotify.step) {
     SpotifyPc.Step.NO_ENGINE -> R.string.pc_no_webview
     SpotifyPc.Step.STARTING, SpotifyPc.Step.CONNECTING -> R.string.pc_spotify_state_connecting
     SpotifyPc.Step.SIGNED_OUT -> if (app.auth.loggedIn) R.string.pc_spotify_state_connecting else R.string.pc_spotify_state_none
     SpotifyPc.Step.SIGNING_IN -> R.string.pc_spotify_state_signing
-    SpotifyPc.Step.READY -> R.string.pc_spotify_state_ready
+    SpotifyPc.Step.READY, SpotifyPc.Step.RESTING -> R.string.pc_spotify_state_ready
 })
 
 @Composable
@@ -359,6 +364,14 @@ private fun Playback(app: PcApp) {
     Caption(stringResource(R.string.crossfade_note))
 }
 
+/** What the sound itself comes from and goes through. */
+@Composable
+private fun Sound(app: PcApp) {
+    Group(null) {
+        GroupRow(stringResource(R.string.sol_title), BIcon.WAVE, if (app.soloist.on) "Soloist" else stringResource(R.string.eq_state_off), { app.browse.open(Route.Settings("soloist")) })
+    }
+}
+
 // ---- how it looks, lyrics, this version
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -423,7 +436,6 @@ private fun About(app: PcApp) {
         GroupRow(stringResource(R.string.pc_report), BIcon.LIST, onClick = { copy(app.report()); Toast.makeText(app, R.string.copied, Toast.LENGTH_SHORT).show() })
     }
     Caption(stringResource(R.string.pc_report_note))
-    Group(null) { GroupRow(stringResource(R.string.sol_title), BIcon.WAVE, stringResource(R.string.sol_row_note), { app.browse.open(Route.Settings("soloist")) }) }
     Group(stringResource(R.string.upd_group)) { Update(app) }
     if (app.home.installed) Caption(stringResource(R.string.pc_update_note))
     Home(app)

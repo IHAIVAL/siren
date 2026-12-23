@@ -44,6 +44,8 @@ abstract class PcWindowRig {
     protected lateinit var motion: PlayerMotion
     /** Where the app lies on the PC. */
     protected open val home: PcPlace by lazy { PcPlace.of(File(dir, "app")) }
+    /** The user's Soloist, of which there is nothing yet. */
+    protected val soloist by lazy { SoloistStage(File(dir, "app")) }
     private var clock = 0L
     /** The layout of a first start. */
     protected var first = 0
@@ -57,7 +59,7 @@ abstract class PcWindowRig {
             ImageIO.write(cover(i / 3f, 600), "png", File(f, "cover.png"))
         }
         EventQueue.invokeAndWait {
-            app = PcApp(File(dir, "app"), spotify, home)
+            app = PcApp(File(dir, "app"), spotify, home, soloist.files)
             PcSettings.page = { _, page, padding, root -> PcSettingsPage(app, page, padding, root) }
             app.browse.pickSource(Source.LOCAL)
             first = app.layout.kind

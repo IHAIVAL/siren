@@ -48,7 +48,7 @@ class SpotifyPc(private val io: Executor, private val backend: Backend,
         fun onError(kind: String, message: String) {}
     }
 
-    enum class Step { NO_ENGINE, STARTING, SIGNED_OUT, SIGNING_IN, CONNECTING, READY }
+    enum class Step { NO_ENGINE, STARTING, SIGNED_OUT, SIGNING_IN, CONNECTING, READY, RESTING }
 
     var step by mutableStateOf(Step.STARTING)
         private set
@@ -91,8 +91,24 @@ class SpotifyPc(private val io: Executor, private val backend: Backend,
         w.signIn(address, title)
     }
 
+    /** Another player of this PC's is in use ([rest]): this one is not on Spotify's list of devices. */
+    var resting = false
+        private set
+
+    fun rest() {
+        resting = true
+        if (step == Step.CONNECTING || step == Step.READY) step = Step.RESTING
+        if (web == null) return
+        skips.drop()
+        deviceId = null; tries = 0
+        run("window.sirenSignOut()")
+    }
+
     /** With the account that is signed in now: a new player, which Spotify gives a new id. */
     fun connect() {
+        resting = false
+        // (no page yet: its first word does it, see "drm"; no account: the sign-in does)
+        if (web == null || widevine == null || !backend.signedIn) return
         step = Step.CONNECTING
         failed = false
         lastError = null
@@ -115,7 +131,7 @@ class SpotifyPc(private val io: Executor, private val backend: Backend,
     override fun restart() { if (web != null) connect() }
 
     override fun togglePlay(wasPlaying: Boolean, fadeMs: Int) {
-        if (fadeMs > 0) fadeInPending = false
+        if (fadeMs > 0) skips.drop()
         run(if (fadeMs > 0) "window.sirenSoft($wasPlaying, $fadeMs)" else if (wasPlaying) "window.sirenPause()" else "window.sirenResumePlay()")
     }
 
@@ -126,42 +142,20 @@ class SpotifyPc(private val io: Executor, private val backend: Backend,
     override fun restoreVolume() = run("window.sirenRestoreVol()")
 
     override fun fade(to: Float, ms: Int, tag: String) {
-        if (tag == "end") fadeInPending = false
+        if (tag == "end") skips.drop()
         run("window.sirenFade(${to.coerceIn(0f, 1f)}, ${ms.coerceAtLeast(1)}, '${tag.filter { it in 'a'..'z' }}')")
     }
 
     /** The app's own level over the fades, 0–1. */
     fun setLevel(k: Float) = run("window.sirenSetMul(${k.coerceIn(0f, 1f)})")
 
-    private var fadeInPending = false
-    private var fadeSeq = 0
-    private var fadeFromId = ""
-    /** The skip that waits for the song playing to be quiet. */
-    private var pendingSend: (() -> Unit)? = null
+    private val skips = SkipFade(later) { to, ms, word -> run("window.sirenFade(${to.toInt()}, $ms, '$word')") }
 
-    /** Another song without a click (the phone's): out, [send], and in again once the new song runs, or after a while. */
     override fun switchTrack(playingHere: Boolean, currentId: String, send: () -> Unit) {
-        if (!ready || !playingHere) {
-            if (ready) restoreVolume()
-            fadeInPending = false
-            return send()
-        }
-        val seq = ++fadeSeq
-        fadeFromId = currentId
-        fadeInPending = true
-        pendingSend?.invoke()
-        pendingSend = send
-        run("window.sirenFade(0, $SWITCH_FADE_MS, 'out')")
-        later(SWITCH_WAIT_MS) { if (seq == fadeSeq) sendPending() }
-        later(SWITCH_WAIT_MS + 900) { if (seq == fadeSeq) fadeIn() }
-    }
-
-    private fun sendPending() { pendingSend.also { pendingSend = null }?.invoke() }
-
-    private fun fadeIn() {
-        if (!fadeInPending) return
-        fadeInPending = false
-        run("window.sirenFade(1, $SWITCH_FADE_IN_MS, 'in')")
+        if (ready && playingHere) return skips.skip(currentId, send)
+        if (ready) restoreVolume()
+        skips.drop()
+        send()
     }
 
     override fun close() {
@@ -191,9 +185,9 @@ class SpotifyPc(private val io: Executor, private val backend: Backend,
         when (m.first()) {
             "drm" -> {
                 widevine = at(1)
-                if (step == Step.STARTING) if (backend.signedIn) connect() else step = Step.SIGNED_OUT
+                if (step == Step.STARTING) if (!backend.signedIn) step = Step.SIGNED_OUT else if (resting) step = Step.RESTING else connect()
             }
-            "ready" -> if (isDevice(at(1))) {
+            "ready" -> if (isDevice(at(1)) && !resting) {
                 deviceId = at(1)
                 failed = false
                 tries = 0
@@ -203,26 +197,26 @@ class SpotifyPc(private val io: Executor, private val backend: Backend,
             }
             "not-ready" -> {
                 deviceId = null
+                if (resting) return
                 if (step == Step.READY) step = Step.CONNECTING
                 again(DROPPED_MS, DROPPED_TRIES) { if (deviceId == null) run("window.sirenAgain()") }
             }
             "gone" -> listener.onNoState()
             "state" -> {
                 val s = SdkState.parse(at(1)) ?: return
-                // (the new song runs, another one or the same from its top: the level comes back)
-                if (fadeInPending && !s.paused && (s.trackId != fadeFromId || s.positionMs < 2000)) later(40, ::fadeIn)
+                skips.runs(s)
                 listener.onState(s)
             }
-            "faded" -> if (at(1) == "out" || at(1) == "cut") sendPending()
+            "faded" -> if (at(1) == "out" || at(1) == "cut") skips.quiet()
             "error" -> errored(at(1), at(2))
         }
     }
 
     /** [f] in [ms] while there is a sign-in and it was not tried too often; false: no more. */
     private fun again(ms: Long, most: Int, f: () -> Unit): Boolean {
-        if (web == null || !backend.signedIn || tries >= most) return false
+        if (web == null || resting || !backend.signedIn || tries >= most) return false
         tries++
-        later(ms) { if (web != null && backend.signedIn) f() }
+        later(ms) { if (web != null && !resting && backend.signedIn) f() }
         return true
     }
 
@@ -275,10 +269,6 @@ class SpotifyPc(private val io: Executor, private val backend: Backend,
         const val NAME = "Siren PC"
         private val MAIN = Handler(Looper.getMainLooper())
         // ---- the phone's (SpotifyWebDevice)
-        private const val SWITCH_FADE_MS = 110
-        private const val SWITCH_FADE_IN_MS = 180
-        /** The longest a skip waits for the song playing to be quiet. */
-        private const val SWITCH_WAIT_MS = SWITCH_FADE_MS + 140L
         private const val DROPPED_MS = 3500L
         private const val DROPPED_TRIES = 3
         private const val REFUSED_MS = 2200L

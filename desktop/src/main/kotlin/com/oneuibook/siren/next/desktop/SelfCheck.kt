@@ -200,12 +200,14 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         app.auth.logout()
     }
 
-    /** What the check of Soloist needs of the finished app and of Windows (Soloist itself is never here): its socket, and who signed a file. */
+    /** What Soloist needs of the finished app and of Windows (Soloist itself is never here, and is off): its socket, who signed a file, a level in the mixer. */
     private fun soloist() {
-        runCatching { SoloistSocket.open(1) {} }.let { if (it.isFailure || it.getOrNull() != null) wrong += "the Soloist check's socket: $it" }
+        runCatching { SoloistSocket.open(1, {}) }.let { if (it.isFailure || it.getOrNull() != null) wrong += "the socket for Soloist: $it" }
         val java = File(System.getProperty("java.home"), "bin/javaw.exe")
         val sign = runCatching { SoloistWindows.Real.signature(java) }
         if (sign.getOrNull()?.let { it.code == 0u && "Eclipse" in it.signer.orEmpty() } != true) wrong += "who signed Java: $sign"
+        runCatching { SoloistWindows.Real.volume(listOf(ProcessHandle.current().pid())).use { it.watch(true); it.set(1f); it.watch(false) } }.onFailure { wrong += "the level in Windows' mixer: $it" }
+        if (app.soloist.step != SpotifySoloist.Step.OFF || app.device.hifi) wrong += "Soloist is not off: ${app.soloist.step}"
     }
 
     /** YouTube Music as far as it goes without an account: its lists, a token of BotGuard's from the hidden page, and a song. */

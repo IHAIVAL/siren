@@ -1,8 +1,10 @@
-//! For the check of Spotify's Soloist (docs/SOLOIST_PLAN.md stage S0): a program of the user's that never outlives Siren, who
-//! signed a file, one program's own volume in Windows' mixer, and the format of the output Windows plays to.
+//! For Spotify's Soloist, which plays Spotify for Siren as a program of its own (docs/SOLOIST_PLAN.md): it never outlives
+//! Siren, who signed it, and its own volume in Windows' mixer.
 
 use crate::DesktopError;
-use std::sync::Arc;
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 /// Holds a started program: Windows ends it, and what it started, when this goes, also when Siren is ended by force.
 #[derive(uniffi::Object)]
@@ -30,43 +32,109 @@ pub fn signature_of(path: String) -> Result<Signature, DesktopError> {
     os::signature_of(&path)
 }
 
-/// Takes the programs `pids` down to silence and back up, `times` times, `ms` each way, a step every `step_ms`, in
-/// Windows' own mixer (what the volume mixer shows): its sound is not touched otherwise. In the end each is as loud as
-/// before. How many sounds of theirs Windows knew; 0: nothing to turn. Returns when done.
+/// How often a program that plays is looked at for a sound it has begun since, and how old at most the list of its sounds
+/// is while its volume moves.
+const WATCH: Duration = Duration::from_millis(400);
+const FRESH: Duration = Duration::from_millis(100);
+
+/// A program's own volume in Windows' mixer (what the volume mixer shows); its sound is not touched otherwise. A thread of
+/// its own talks to Windows: no call here waits for it.
+#[derive(uniffi::Object)]
+pub struct ProgramVolume {
+    ask: Mutex<Sender<Ask>>,
+}
+
+enum Ask {
+    Level(f32),
+    Watch(bool),
+}
+
 #[uniffi::export]
-pub fn fade_programs(pids: Vec<u32>, times: u32, ms: u32, step_ms: u32) -> Result<u32, DesktopError> {
-    os::fade_programs(pids, times, ms, step_ms)
+impl ProgramVolume {
+    /// Of the programs `pids`, until this goes.
+    #[uniffi::constructor]
+    pub fn of(pids: Vec<u32>) -> Arc<Self> {
+        let (ask, asked) = channel();
+        std::thread::spawn(move || os::with_mixer(pids, |m| keep(&asked, m)));
+        Arc::new(Self { ask: Mutex::new(ask) })
+    }
+
+    /// From now on `level` (0 to 1), whatever it was; of several at once the last.
+    pub fn set(&self, level: f32) {
+        self.send(Ask::Level(level.clamp(0.0, 1.0)));
+    }
+
+    /// While the program plays: a sound it begins (a new song's, another output's) is as loud as the last `set` from its
+    /// start on. What the user moves in Windows' mixer meanwhile stays.
+    pub fn watch(&self, on: bool) {
+        self.send(Ask::Watch(on));
+    }
 }
 
-#[derive(Debug, PartialEq, uniffi::Record)]
-pub struct OutputFormat {
-    pub rate: u32,
-    pub channels: u32,
-    /// "f32", "i16"…
-    pub sample: String,
+impl ProgramVolume {
+    fn send(&self, a: Ask) {
+        // (nobody there: the thread could not talk to Windows, and there is nothing to turn)
+        let _ = self.ask.lock().unwrap_or_else(PoisonError::into_inner).send(a);
+    }
 }
 
-/// What Windows mixes to on the output it plays to now; None: there is no output.
-#[uniffi::export]
-pub fn output_format() -> Option<OutputFormat> {
-    os::output_format()
+/// The sounds of one program in Windows' mixer.
+trait Mixer {
+    type Sound;
+    /// All there are now, each with the name Windows has for it alone.
+    fn sounds(&mut self) -> Vec<(String, Self::Sound)>;
+    fn turn(sound: &Self::Sound, level: f32);
 }
 
-/// How loud at `step` of `steps` of a way down and up again, 1 to 0 to 1.
-#[cfg(any(windows, test))]
-fn level_at(step: u32, steps: u32) -> f32 {
-    let half = steps.max(1) as f32;
-    ((step as f32 - half) / half).abs().min(1.0)
+/// Does what is asked until nobody asks any more.
+fn keep<M: Mixer>(asked: &Receiver<Ask>, mut mixer: M) {
+    let mut sounds: Vec<(String, M::Sound)> = Vec::new();
+    let mut looked: Option<Instant> = None;
+    let (mut level, mut watch) = (1.0, false);
+    loop {
+        let first = if watch {
+            asked.recv_timeout(WATCH)
+        } else {
+            asked.recv().map_err(|_| RecvTimeoutError::Disconnected)
+        };
+        let mut moved = false;
+        match first {
+            Err(RecvTimeoutError::Disconnected) => return,
+            Err(RecvTimeoutError::Timeout) => {}
+            Ok(a) => {
+                for a in std::iter::once(a).chain(asked.try_iter()) {
+                    match a {
+                        Ask::Level(l) => (level, moved) = (l, true),
+                        Ask::Watch(on) => watch = on,
+                    }
+                }
+            }
+        }
+        let fresh = looked.is_some_and(|t| t.elapsed() < FRESH);
+        if !fresh {
+            let now = mixer.sounds();
+            for (_, s) in now
+                .iter()
+                .filter(|(n, _)| !moved && !sounds.iter().any(|(k, _)| k == n))
+            {
+                M::turn(s, level);
+            }
+            (sounds, looked) = (now, Some(Instant::now()));
+        }
+        if moved {
+            for (_, s) in &sounds {
+                M::turn(s, level);
+            }
+        }
+    }
 }
 
 #[cfg(windows)]
 mod os {
-    use super::{OutputFormat, Signature, level_at};
+    use super::{Mixer, Signature};
     use crate::DesktopError;
-    use cpal::traits::{DeviceTrait, HostTrait};
     use std::ffi::c_void;
     use std::mem::{size_of, zeroed};
-    use std::time::Duration;
     use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND};
     use windows::Win32::Media::Audio::{
         DEVICE_STATE_ACTIVE, IAudioSessionControl2, IAudioSessionManager2, IMMDeviceEnumerator, ISimpleAudioVolume,
@@ -79,7 +147,8 @@ mod os {
         WTHelperGetProvSignerFromChain, WTHelperProvDataFromStateData, WinVerifyTrust,
     };
     use windows::Win32::System::Com::{
-        CLSCTX_ALL, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize,
+        CLSCTX_ALL, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree,
+        CoUninitialize,
     };
     use windows::Win32::System::JobObjects::{
         AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
@@ -184,89 +253,77 @@ mod os {
         }
     }
 
-    pub fn fade_programs(pids: Vec<u32>, times: u32, ms: u32, step_ms: u32) -> Result<u32, DesktopError> {
-        // (COM set up on a thread of its own: the caller's may have it another way)
-        std::thread::spawn(move || {
-            // SAFETY: this thread is new, and all that COM hands out in `fade` is let go before CoUninitialize.
-            unsafe {
-                CoInitializeEx(None, COINIT_MULTITHREADED).ok()?;
-                let r = fade(&pids, times, ms, step_ms);
-                CoUninitialize();
-                r
-            }
-        })
-        .join()
-        .unwrap_or(Ok(0))
-        .map_err(refused)
+    /// The sounds of the programs `pids`, on every output there is.
+    pub struct Sounds {
+        all: IMMDeviceEnumerator,
+        pids: Vec<u32>,
     }
 
-    /// SAFETY: on a thread COM is set up on.
-    unsafe fn fade(pids: &[u32], times: u32, ms: u32, step_ms: u32) -> windows_core::Result<u32> {
-        // SAFETY: plain COM calls on objects that live through them.
-        unsafe {
-            let found = volumes(pids)?;
-            let before: Vec<f32> = found.iter().map(|v| v.GetMasterVolume().unwrap_or(1.0)).collect();
-            let set = |k: f32| {
-                for (v, b) in found.iter().zip(&before) {
-                    // (a sound that has just ended is no error of the others')
-                    let _ = v.SetMasterVolume(b * k, std::ptr::null());
-                }
-            };
-            if !found.is_empty() {
-                let steps = (ms / step_ms.max(1)).max(1);
-                for _ in 0..times {
-                    for i in 1..=steps * 2 {
-                        set(level_at(i, steps));
-                        std::thread::sleep(Duration::from_millis(u64::from(step_ms)));
-                    }
-                }
-                set(1.0);
-            }
-            Ok(found.len() as u32)
+    impl Mixer for Sounds {
+        type Sound = ISimpleAudioVolume;
+
+        fn sounds(&mut self) -> Vec<(String, ISimpleAudioVolume)> {
+            // SAFETY: made only by `with_mixer`, on the thread COM is set up on.
+            unsafe { self.found() }.unwrap_or_default()
+        }
+
+        fn turn(sound: &ISimpleAudioVolume, level: f32) {
+            // (a sound that has just ended is no error of the others')
+            // SAFETY: a plain call on an object that lives through it; no context is given.
+            let _ = unsafe { sound.SetMasterVolume(level, std::ptr::null()) };
         }
     }
 
-    /// The volume of every sound of `pids`, on every output there is.
-    /// SAFETY: on a thread COM is set up on.
-    unsafe fn volumes(pids: &[u32]) -> windows_core::Result<Vec<ISimpleAudioVolume>> {
-        let mut found = Vec::new();
-        // SAFETY: plain COM calls on objects that live through them.
-        unsafe {
-            let all: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_INPROC_SERVER)?;
-            let outputs = all.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE)?;
-            for i in 0..outputs.GetCount()? {
-                let Ok(of) = outputs.Item(i)?.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None) else {
-                    continue;
-                };
-                let sounds = of.GetSessionEnumerator()?;
-                for n in 0..sounds.GetCount()? {
-                    let Ok(sound) = sounds.GetSession(n).and_then(|s| s.cast::<IAudioSessionControl2>()) else {
+    impl Sounds {
+        /// SAFETY: on a thread COM is set up on.
+        unsafe fn found(&self) -> windows_core::Result<Vec<(String, ISimpleAudioVolume)>> {
+            let mut found = Vec::new();
+            // SAFETY: plain COM calls on objects that live through them; the name is freed once, here, after it was copied.
+            unsafe {
+                let outputs = self.all.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE)?;
+                for i in 0..outputs.GetCount()? {
+                    let of = outputs
+                        .Item(i)
+                        .and_then(|o| o.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None));
+                    let Ok(sounds) = of.and_then(|m| m.GetSessionEnumerator()) else {
                         continue;
                     };
-                    if sound.GetProcessId().is_ok_and(|p| pids.contains(&p)) {
-                        found.push(sound.cast()?);
+                    for n in 0..sounds.GetCount()? {
+                        let Ok(sound) = sounds.GetSession(n).and_then(|s| s.cast::<IAudioSessionControl2>()) else {
+                            continue;
+                        };
+                        if !sound.GetProcessId().is_ok_and(|p| self.pids.contains(&p)) {
+                            continue;
+                        }
+                        let (Ok(name), Ok(volume)) = (sound.GetSessionInstanceIdentifier(), sound.cast()) else {
+                            continue;
+                        };
+                        found.push((String::from_utf16_lossy(name.as_wide()), volume));
+                        CoTaskMemFree(Some(name.as_ptr().cast()));
                     }
                 }
             }
+            Ok(found)
         }
-        Ok(found)
     }
 
-    pub fn output_format() -> Option<OutputFormat> {
-        let mix = cpal::default_host()
-            .default_output_device()?
-            .default_output_config()
-            .ok()?;
-        Some(OutputFormat {
-            rate: mix.sample_rate(),
-            channels: u32::from(mix.channels()),
-            sample: mix.sample_format().to_string(),
-        })
+    /// Runs `job` with the sounds of `pids`, on this thread, which is `job`'s alone.
+    pub fn with_mixer(pids: Vec<u32>, job: impl FnOnce(Sounds)) {
+        // SAFETY: this thread is new, and all that COM hands out goes with `job` before CoUninitialize.
+        unsafe {
+            if CoInitializeEx(None, COINIT_MULTITHREADED).is_err() {
+                return;
+            }
+            if let Ok(all) = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_INPROC_SERVER) {
+                job(Sounds { all, pids });
+            }
+            CoUninitialize();
+        }
     }
 
     #[cfg(test)]
     mod tests {
-        use super::{Job, fade_programs, output_format, signature_of};
+        use super::{Job, Mixer, signature_of, with_mixer};
         use std::process::{Command, Stdio};
 
         #[test]
@@ -300,17 +357,15 @@ mod os {
 
         #[test]
         fn a_program_without_a_sound_has_nothing_to_turn() {
-            // (a machine without the sound service says no instead)
-            if output_format().is_some() {
-                assert_eq!(fade_programs(vec![std::process::id()], 1, 10, 5), Ok(0));
-            }
+            // (a machine without the sound service has no mixer at all)
+            with_mixer(vec![std::process::id()], |mut m| assert!(m.sounds().is_empty()));
         }
     }
 }
 
 #[cfg(not(windows))]
 mod os {
-    use super::{OutputFormat, Signature};
+    use super::{Mixer, Signature};
     use crate::DesktopError;
 
     fn windows_only<T>() -> Result<T, DesktopError> {
@@ -331,22 +386,97 @@ mod os {
         windows_only()
     }
 
-    pub fn fade_programs(_: Vec<u32>, _: u32, _: u32, _: u32) -> Result<u32, DesktopError> {
-        windows_only()
+    /// No program has a sound here.
+    pub struct Sounds;
+
+    impl Mixer for Sounds {
+        type Sound = ();
+
+        fn sounds(&mut self) -> Vec<(String, ())> {
+            Vec::new()
+        }
+
+        fn turn((): &(), _: f32) {}
     }
 
-    pub fn output_format() -> Option<OutputFormat> {
-        None
+    pub fn with_mixer(_: Vec<u32>, job: impl FnOnce(Sounds)) {
+        job(Sounds);
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::level_at;
+    use super::{Ask, Mixer, WATCH, keep};
+    use std::collections::BTreeMap;
+    use std::sync::mpsc::channel;
+    use std::sync::{Arc, Mutex};
+    use std::time::{Duration, Instant};
+
+    /// A mixer whose sounds the test begins and ends; each has its level.
+    #[derive(Clone, Default)]
+    struct Fake(Arc<Mutex<BTreeMap<String, Arc<Mutex<f32>>>>>);
+
+    impl Fake {
+        fn begin(&self, name: &str, level: f32) {
+            self.0.lock().unwrap().insert(name.into(), Arc::new(Mutex::new(level)));
+        }
+        fn level(&self, name: &str) -> f32 {
+            *self.0.lock().unwrap()[name].lock().unwrap()
+        }
+        fn wait(&self, name: &str, level: f32) {
+            let began = Instant::now();
+            while self.level(name) != level {
+                assert!(
+                    began.elapsed() < Duration::from_secs(10),
+                    "{name} at {}",
+                    self.level(name)
+                );
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        }
+    }
+
+    impl Mixer for Fake {
+        type Sound = Arc<Mutex<f32>>;
+        fn sounds(&mut self) -> Vec<(String, Self::Sound)> {
+            self.0
+                .lock()
+                .unwrap()
+                .iter()
+                .map(|(n, l)| (n.clone(), l.clone()))
+                .collect()
+        }
+        fn turn(sound: &Self::Sound, level: f32) {
+            *sound.lock().unwrap() = level;
+        }
+    }
 
     #[test]
-    fn a_fade_goes_down_to_nothing_and_back() {
-        let way: Vec<f32> = (1..=8).map(|i| level_at(i, 4)).collect();
-        assert_eq!(way, [0.75, 0.5, 0.25, 0.0, 0.25, 0.5, 0.75, 1.0]);
+    fn a_sound_begun_while_it_plays_is_as_loud_as_was_asked_and_the_users_own_stays() {
+        let mixer = Fake::default();
+        let (ask, asked) = channel();
+        let keeps = std::thread::spawn({
+            let mixer = mixer.clone();
+            move || keep(&asked, mixer)
+        });
+        mixer.begin("a", 1.0);
+        ask.send(Ask::Level(0.5)).unwrap();
+        mixer.wait("a", 0.5);
+        ask.send(Ask::Watch(true)).unwrap();
+        // (the next song's sound, as loud as Windows remembers it from a fade's end)
+        mixer.begin("b", 0.0);
+        mixer.wait("b", 0.5);
+        // (moved in Windows' mixer: not fought over)
+        *mixer.0.lock().unwrap()["a"].lock().unwrap() = 0.2;
+        std::thread::sleep(WATCH * 2);
+        assert_eq!((mixer.level("a"), mixer.level("b")), (0.2, 0.5));
+        // (until Siren's own level moves)
+        for l in [0.1, 0.4, 0.8] {
+            ask.send(Ask::Level(l)).unwrap();
+        }
+        mixer.wait("a", 0.8);
+        mixer.wait("b", 0.8);
+        drop(ask);
+        keeps.join().unwrap();
     }
 }
