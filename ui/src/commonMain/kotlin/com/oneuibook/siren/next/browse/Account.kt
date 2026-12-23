@@ -308,13 +308,16 @@ fun SourceToggle(places: List<BrowseMode>, chosen: Int, pick: (Int) -> Unit) {
     val ink = if (look.dark) Color.White else Color(0xFF0A0A0C)
     val grey = Color(0xFF8E8C94)
     val dens = LocalDensity.current
-    BoxWithConstraints(Modifier.fillMaxWidth().height(AccountSizes.TOGGLE_H_DP.dp).semantics { contentDescription = names(sources[chosen], local, all) }
+    // (the taps are read as long as the popup is up: against what is chosen now, not what was when it opened)
+    val chosenNow by androidx.compose.runtime.rememberUpdatedState(chosen)
+    val pickNow by androidx.compose.runtime.rememberUpdatedState(pick)
+    BoxWithConstraints(Modifier.fillMaxWidth().height(AccountSizes.TOGGLE_H_DP.dp).testTag(TAG_SOURCE_TOGGLE).semantics { contentDescription = names(sources[chosen], local, all) }
         .pointerInput(places) {
             detectTapGestureUp { x ->
                 val w = size.width.toFloat()
                 val pad = with(dens) { (26 + AccountSizes.BTN_DP / 2f).dp.toPx() }
                 val i = sources.indices.minBy { abs(x - (pad + it * (w - 2 * pad) / (sources.size - 1))) }
-                if (i != chosen) pick(i)
+                if (i != chosenNow) pickNow(i)
             }
         }) {
         val w = maxWidth
@@ -378,6 +381,7 @@ private fun ProfileCard(m: BrowseModel, a: BrowseActions, close: (() -> Unit) ->
 }
 
 internal const val TAG_ACCOUNT_CARD = "account_card"
+internal const val TAG_SOURCE_TOGGLE = "source_toggle"
 
 private fun signedIn(m: BrowseModel, s: Source) = (s == Source.SPOTIFY && m.loggedIn()) || (s == Source.YTM && com.oneuibook.siren.next.ytm.YtmAuth.account.value != null)
 
