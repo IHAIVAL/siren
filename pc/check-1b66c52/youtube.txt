@@ -1,0 +1,10 @@
+search: Success(20)
+token: minted 2, ok
+song: at 0 ms, Couldn't start playback, null, then 25 more
+samples from 0 s: 0 ms of 0, 48000 Hz, loudest 0.00, first after -1 ms, failed: no source
+samples from 90 s: 0 ms of 0, 48000 Hz, loudest 0.00, first after -1 ms, failed: no source
+-11s video lYBUbBu4W08: address none after 12083 ms [visitor id 49 ms, InnerTubeX nothing 11552 ms, ANDROID_VR 1.65.10 LOGIN_REQUIRED 261 ms, ANDROID_VR 1.43.32 LOGIN_REQUIRED 117 ms, IOS 20.10.4 LOGIN_REQUIRED 102 ms]
+-10s video raBobo3GZYA: address none after 12005 ms [visitor id 0 ms, InnerTubeX nothing 11468 ms, ANDROID_VR 1.65.10 LOGIN_REQUIRED 313 ms, ANDROID_VR 1.43.32 LOGIN_REQUIRED 100 ms, IOS 20.10.4 LOGIN_REQUIRED 123 ms]
+-8s video lYBUbBu4W08: address none after 2904 ms [visitor id 0 ms, InnerTubeX nothing 2399 ms, ANDROID_VR 1.65.10 LOGIN_REQUIRED 271 ms, ANDROID_VR 1.43.32 LOGIN_REQUIRED 110 ms, IOS 20.10.4 LOGIN_REQUIRED 122 ms]
+-3s video lYBUbBu4W08: address none after 3481 ms [visitor id 0 ms, InnerTubeX nothing 2961 ms, ANDROID_VR 1.65.10 LOGIN_REQUIRED 280 ms, ANDROID_VR 1.43.32 LOGIN_REQUIRED 113 ms, IOS 20.10.4 LOGIN_REQUIRED 125 ms]
+-0s video lYBUbBu4W08: address none after 2996 ms [visitor id 0 ms, InnerTubeX nothing 2452 ms, ANDROID_VR 1.65.10 LOGIN_REQUIRED 311 ms, ANDROID_VR 1.43.32 LOGIN_REQUIRED 115 ms, IOS 20.10.4 LOGIN_REQUIRED 116 ms]
