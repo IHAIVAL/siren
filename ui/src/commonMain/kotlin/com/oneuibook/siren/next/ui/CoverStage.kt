@@ -35,6 +35,8 @@ fun CoverStage(
     coverK: Float = 1f,
     /** ≥ 0: the cover is on its way to the album side, or there: only its blur in its place (look/Stage). */
     left: Float = -1f,
+    /** What stands in the cover's place where it is wider than the cover (a song's own video, whole; look/Stage). */
+    edges: Box? = null,
     /** With [coverOnly], a cover shown [shown] times this size is read from its halves (look/Halves). */
     halves: com.oneuibook.siren.next.look.Halves? = null, shown: () -> Float = { 1f },
 ) {
@@ -43,6 +45,7 @@ fun CoverStage(
     val pane = remember { RectF() }
     val box = remember { RectF() }
     val pourBox = remember { RectF() }
+    val edgeBox = remember { RectF() }
     Canvas(modifier) {
         tick
         val a = art ?: return@Canvas
@@ -54,7 +57,8 @@ fun CoverStage(
             if (coverOnly) { stage.drawCover(c, a.cover, box, 1f, halves, shown()); return@drawIntoCanvas }
             pane.set(0f, 0f, size.width, size.height)
             val at = pourAt?.let { pourBox.set(it.l * d, it.t * d, it.r * d, it.b * d); pourBox }
-            stage.draw(c, a.cover, a.sheet, pane, box, d, statusInset * d, phone, mirrorK = mirror, pour = pour, pourAt = at, dark = dark, coverK = coverK, left = left)
+            stage.draw(c, a.cover, a.sheet, pane, box, d, statusInset * d, phone, mirrorK = mirror, pour = pour, pourAt = at, dark = dark, coverK = coverK, left = left,
+                edges = edges?.let { edgeBox.set(it.l * d, it.t * d, it.r * d, it.b * d); edgeBox })
         }
     }
 }
@@ -77,13 +81,14 @@ fun FlipBed(art: Art?, modifier: Modifier = Modifier.fillMaxSize(),
  * as they lie at the card's place; [pane] and [cover] in dp from this canvas' corner.
  */
 @Composable
-fun StageGround(art: Art?, pane: Box, cover: Box, phone: Boolean, mirror: Float, dark: Boolean, pour: Float = 0f, pourAt: Box? = null,
+fun StageGround(art: Art?, pane: Box, cover: Box, phone: Boolean, mirror: Float, dark: Boolean, pour: Float = 0f, pourAt: Box? = null, edges: Box? = null,
                 modifier: Modifier = Modifier.fillMaxSize()) {
     var tick by remember { mutableIntStateOf(0) }
     val stage = remember { Stage { tick++ } }
     val paneR = remember { RectF() }
     val box = remember { RectF() }
     val pourBox = remember { RectF() }
+    val edgeBox = remember { RectF() }
     Canvas(modifier) {
         tick
         val a = art ?: return@Canvas
@@ -91,7 +96,8 @@ fun StageGround(art: Art?, pane: Box, cover: Box, phone: Boolean, mirror: Float,
         paneR.set(pane.l * d, pane.t * d, pane.r * d, pane.b * d)
         box.set(cover.l * d, cover.t * d, cover.r * d, cover.b * d)
         val at = pourAt?.let { pourBox.set(it.l * d, it.t * d, it.r * d, it.b * d); pourBox }
-        drawIntoCanvas { stage.drawGround(it.androidCanvas, a.cover, a.sheet, paneR, box, d, phone, mirror, dark, pour, at) }
+        drawIntoCanvas { stage.drawGround(it.androidCanvas, a.cover, a.sheet, paneR, box, d, phone, mirror, dark, pour, at,
+            edges?.let { e -> edgeBox.set(e.l * d, e.t * d, e.r * d, e.b * d); edgeBox }) }
     }
 }
 

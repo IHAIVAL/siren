@@ -53,6 +53,7 @@ class Stage(private val changed: () -> Unit) {
     // ---- inputs of one draw ----
     private val rect = RectF()
     private val art = RectF()
+    private val edges = RectF()
     private var density = 1f
     private var statusInset = 0f
     private var phone = false
@@ -66,7 +67,10 @@ class Stage(private val changed: () -> Unit) {
              /** The cover's own strength (a Canvas clip over it takes its place, docs/CANVAS_PLAN.md 4.1). */
              coverK: Float = 1f,
              /** ≥ 0: the cover has left its place for the album side, and how far that shows round it ([leftBehind]). */
-             left: Float = -1f) {
+             left: Float = -1f,
+             /** What stands in the cover's place, where it is wider than the cover (a song's own video, whole): the mirrors' melts begin at its edges. */
+             edges: RectF? = null) {
+        this.edges.set(edges ?: coverRect)
         val t0 = com.oneuibook.siren.next.ci.FrameStats.begin("stage")
         try { drawStage(c, cover, sheet, pane, coverRect, density, statusInset, phone, k, mirrorK, dark, pour, pourAt, coverK, left) }
         finally { com.oneuibook.siren.next.ci.FrameStats.end("stage", t0) }
@@ -144,8 +148,8 @@ class Stage(private val changed: () -> Unit) {
      * does not show through it. Ally QA 12-06: Next's card showed the cover's columns down its whole face.
      */
     fun drawGround(c: Canvas, cover: Bitmap, sheet: MirrorCanvas.Sheet?, pane: RectF, coverRect: RectF, density: Float, phone: Boolean,
-                   mirrorK: Float = 1f, dark: Boolean = true, pour: Float = 0f, pourAt: RectF? = null) {
-        rect.set(pane); art.set(coverRect)
+                   mirrorK: Float = 1f, dark: Boolean = true, pour: Float = 0f, pourAt: RectF? = null, edges: RectF? = null) {
+        rect.set(pane); art.set(coverRect); this.edges.set(edges ?: coverRect)
         this.pour = pour; pourArt.set(pourAt ?: coverRect)
         this.density = density; this.phone = phone
         val clip = c.save()
@@ -153,7 +157,7 @@ class Stage(private val changed: () -> Unit) {
         try {
             back(c, cover, 1f, dark)
             if (phone && sheet != null && mirrorK > 0.004f) {
-                c.clipOutRect(art)
+                c.clipOutRect(art); c.clipOutRect(this.edges)
                 if (mirrorK < 0.999f) { val fl = c.saveLayerAlpha(rect, (255f * mirrorK).roundToInt()); mirrors(c, cover, sheet); c.restoreToCount(fl) }
                 else mirrors(c, cover, sheet)
             }
@@ -176,17 +180,18 @@ class Stage(private val changed: () -> Unit) {
      * sheet has the cover in its middle, so a second one of it stood there; the stage's plain background there ended in
      * hard lines against the mirror. The mirror is sharp where it meets the cover, so as the cover leaves ([left] 0..1)
      * the blur also runs out over it, mirrored as it is and fading ([SPILL] of the cover's side): no line at the cover's foot.
+     * Where a video stood it is the whole picture's place ([edges]).
      */
     private fun leftBehind(c: Canvas, cover: Bitmap, left: Float) {
         if (cover.isRecycled) return
         if (left > 0.004f) {
-            val x = art.width() * SPILL; val y = art.height() * SPILL
-            spillAt.set(art.left - x, art.top - y, art.right + x, art.bottom + y)
+            val x = edges.width() * SPILL; val y = edges.height() * SPILL
+            spillAt.set(edges.left - x, edges.top - y, edges.right + x, edges.bottom + y)
             softPaint.alpha = (255f * left.coerceAtMost(1f)).roundToInt()
             c.drawBitmap(spill(cover), null, spillAt, softPaint)
         }
         softPaint.alpha = 255
-        c.drawBitmap(soft(cover), null, art, softPaint)
+        c.drawBitmap(soft(cover), null, edges, softPaint)
     }
 
     private var spillBmp: Bitmap? = null
@@ -363,9 +368,9 @@ class Stage(private val changed: () -> Unit) {
         MirrorCanvas.draw(c, sheet, art, 1f)
         com.oneuibook.siren.next.ci.FrameStats.end("stage.mirror", t0)
         val minGap = Mirror.SIDE_MIN_GAP_DP * density
-        val gl = art.left - rect.left; val gr = rect.right - art.right
-        if (gl >= minGap) sideMelt(c, rect.left, art.left)
-        if (gr >= minGap) sideMelt(c, rect.right, art.right)
+        val gl = edges.left - rect.left; val gr = rect.right - edges.right
+        if (gl >= minGap) sideMelt(c, rect.left, edges.left)
+        if (gr >= minGap) sideMelt(c, rect.right, edges.right)
         alongMelt(c, art.bottom, rect.bottom, if (phone) Mirror.MELT_PHONE else Mirror.MELT)
         alongMelt(c, art.top, rect.top, Mirror.MELT_TOP)
         c.restoreToCount(ly)
