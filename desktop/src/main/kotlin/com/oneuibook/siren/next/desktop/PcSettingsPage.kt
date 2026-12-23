@@ -132,6 +132,11 @@ private fun Main(app: PcApp) {
         GroupSeparator()
         GroupRow(stringResource(R.string.set_lyrics), BIcon.LYRICS, onClick = { go("lyrics") })
     }
+    Group(null) {
+        var keep by remember { mutableStateOf(m.prefs.getBoolean(PcTray.KEEP, false)) }
+        GroupRow(stringResource(R.string.pc_close_to_tray), BIcon.DEVICE) { OneUiSwitch(keep) { keep = it; m.prefs.edit().putBoolean(PcTray.KEEP, it).apply() } }
+    }
+    Caption(stringResource(R.string.pc_close_to_tray_note))
     Group(null) { GroupRow(stringResource(R.string.set_about), BIcon.INFO, "Siren PC $VERSION", { go("about") }) }
 }
 

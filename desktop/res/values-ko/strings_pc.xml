@@ -39,6 +39,10 @@
     <string name="pc_song_info">곡 정보</string>
     <string name="pc_library_narrow">커버만 보기</string>
     <string name="pc_library_widen">이름도 보기</string>
+    <string name="pc_tray_show">Siren 열기</string>
+    <string name="pc_tray_quit">끝내기</string>
+    <string name="pc_close_to_tray">닫으면 트레이로</string>
+    <string name="pc_close_to_tray_note">창을 닫아도 음악이 이어지고, 작업 표시줄 오른쪽 트레이의 Siren 아이콘을 누르면 다시 열려요. 완전히 끝내려면 아이콘을 길게 누르거나 오른쪽 클릭한 뒤 ‘끝내기’를 고르세요.</string>
     <!-- in place of the phone's -->
     <string name="local_empty">아직 곡이 없어요. 음악이 있는 폴더를 추가해 주세요.</string>
     <string name="net_add_folder">음악 폴더 추가</string>

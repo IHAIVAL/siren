@@ -137,6 +137,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
     val sleep: SleepTimer get() = play.sleep
     private val sameSong by lazy { SameSong(this, quiet = false) }
     val keys: MediaKeys
+    val tray: PcTray
     /** Files that did not open, and when: passed over for a while. */
     private val broken = ConcurrentHashMap<String, Long>()
     /** How loud the user has it, 0–1: Siren's own sound, not Windows'. */
@@ -144,7 +145,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
         set(v) { field = v.coerceIn(0f, 1f); loud() }
     /** The sleep timer's way out, for Spotify's page ([PlayRouter.Host.pageLevel]). */
     private var fade = 1f
-    /** False while the window is minimized. */
+    /** False while the window is minimized or in the tray. */
     @Volatile var visible = true
     private var lookedAt = Long.MIN_VALUE / 2
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -188,7 +189,9 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
         SearchMerge.first = { has -> PlayOrder.from(has, prefs, sameSong.usable()) }
         YtmFallback.finder = ::lookForMark
         upNext()
-        keys = MediaKeys(this, scope, one("siren-keys").asCoroutineDispatcher())
+        val windows = one("siren-keys").asCoroutineDispatcher()
+        keys = MediaKeys(this, scope, windows)
+        tray = PcTray(this, scope, windows)
         follow()
     }
 
@@ -632,13 +635,14 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
         "spotify: ${spotify.step}, ${if (auth.loggedIn) "signed in" else "signed out"}, WebView2 ${spotify.engine}, Widevine ${spotify.widevine}",
         "youtube music: ${if (YtmAuth.signedIn) "signed in" else "signed out"}, " + songless("${YtmItx.lastLine ?: "no song asked"}, tokens ${YtmItx.guardLine()}" +
             listOfNotNull(YtmStream.lastMiss, YtmStream.lastBreak).joinToString("") { ", $it" }),
-        "label: ${label ?: "not tried"}", "touch: $touch", "media keys: ${keys.said}",
+        "label: ${label ?: "not tried"}", "touch: $touch", "media keys: ${keys.said}", "taskbar: ${tray.said}",
         "errors: " + spotify.errors.takeLast(8).joinToString(" | ").ifEmpty { "none" },
     ).joinToString("\n")
 
     override fun close() {
         scope.cancel()
         keys.close()
+        tray.close()
         folders.close()
         if (local.owns) local.pauseNow()
         local.saveState(true)

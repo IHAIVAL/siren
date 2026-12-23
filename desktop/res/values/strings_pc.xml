@@ -39,6 +39,10 @@
     <string name="pc_song_info">Song info</string>
     <string name="pc_library_narrow">Covers only</string>
     <string name="pc_library_widen">Show names</string>
+    <string name="pc_tray_show">Open Siren</string>
+    <string name="pc_tray_quit">Quit</string>
+    <string name="pc_close_to_tray">Close to the tray</string>
+    <string name="pc_close_to_tray_note">The music goes on when the window is closed, and the icon in the tray, at the right of the taskbar, opens it again. To quit, press and hold the icon or right-click it, then choose “Quit”.</string>
     <!-- in place of the phone's -->
     <string name="local_empty">No songs here yet. Add the folder your music is in.</string>
     <string name="net_add_folder">Add a music folder</string>

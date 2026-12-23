@@ -11,6 +11,7 @@ mod output;
 #[cfg(any(windows, test))]
 mod ring;
 mod shell;
+mod taskbar;
 mod web;
 
 use std::fmt;

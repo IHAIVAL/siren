@@ -9,6 +9,7 @@ import com.oneuibook.siren.next.core.ffi.SoundEvents
 import com.oneuibook.siren.next.core.ffi.SoundSource
 import com.oneuibook.siren.next.core.ffi.writeTestWav
 import com.oneuibook.siren.next.desktop.ffi.MediaButton
+import com.oneuibook.siren.next.desktop.ffi.TaskbarButton
 import com.oneuibook.siren.next.spotify.UrlHttp
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ytm.Ytm
@@ -23,7 +24,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.awt.Rectangle
 import java.awt.Robot
+import java.awt.Toolkit
 import java.awt.event.InputEvent
+import java.awt.event.WindowEvent
 import java.awt.image.BufferedImage
 import java.io.File
 import javax.imageio.ImageIO
@@ -32,8 +35,8 @@ import kotlin.system.exitProcess
 
 /**
  * The app without anybody at the PC (CI's Windows machine, .github/workflows/pc-probe.yml): reads a folder of songs, plays
- * one as far as the machine has an output, pulls the list of them as a finger would, goes back with the mouse's button, asks
- * Spotify's player to connect with a token it must refuse, plays a song of YouTube Music's signed out, writes `report.txt` and pictures of the window into [out], and
+ * one as far as the machine has an output, pulls the list of them as a finger would, goes back with the mouse's button, goes
+ * into the tray and comes back, asks Spotify's player to connect with a token it must refuse, plays a song of YouTube Music's signed out, writes `report.txt` and pictures of the window into [out], and
  * ends with 0 when everything that needs no speaker and no account worked.
  */
 class SelfCheck(private val app: PcApp, private val out: File) {
@@ -69,6 +72,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
             waitFor(5) { app.keys.last == MediaButton.NEXT }
             if (song.artist !in seen || app.keys.last != MediaButton.NEXT) wrong += "Windows' media controls: $seen, ${app.keys.last}, ${app.keys.said}"
         }
+        taskbar(window, song?.artist)
         spotify()
         youtube(window)
         app.tryLabel()   // (there is no Spotify app here: only that Windows answers)
@@ -103,6 +107,37 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         robot.mousePress(InputEvent.getMaskForButton(4)); robot.mouseRelease(InputEvent.getMaskForButton(4))
         delay(700)
         if (app.browse.stack().isNotEmpty()) wrong += "the mouse's button did not go back"
+    }
+
+    /** The icon in the tray and the buttons over the taskbar, as far as they go without a hand; and the window into the tray and back. */
+    private suspend fun taskbar(window: ComposeWindow, artist: String?) {
+        val tray = app.tray
+        waitFor(40) { tray.said.startsWith("in the tray") && "buttons placed true" in tray.said }
+        File(out, "taskbar.txt").writeText("${tray.said}\n")
+        if (!tray.said.startsWith("in the tray at") || !tray.said.endsWith("buttons placed true")) wrong += "the taskbar: ${tray.said}"
+        tray.pretend(TaskbarButton.NEXT)
+        waitFor(5) { tray.last == TaskbarButton.NEXT }
+        if (tray.last != TaskbarButton.NEXT) wrong += "the taskbar's button was not heard: ${tray.last}"
+        screen("taskbar")
+        if (tray.keeps) wrong += "closing the window leaves Siren in the tray before anybody asked for it"
+        app.prefs.edit().putBoolean(PcTray.KEEP, true).apply()
+        if (!tray.keeps) { wrong += "no icon to come back by"; return }
+        onWindow { window.dispatchEvent(WindowEvent(window, WindowEvent.WINDOW_CLOSING)) }
+        waitFor(5) { !window.isVisible && !app.visible }
+        if (window.isVisible || app.visible) wrong += "the window did not go into the tray"
+        delay(1000)
+        // (gone from the screen, and still Windows' player)
+        if (artist != null) runCatching { app.keys.pressNext() }.getOrElse { "$it" }.let { if (artist !in it) wrong += "Windows' media controls without the window: $it" }
+        tray.pretend(TaskbarButton.SHOW)
+        waitFor(5) { window.isVisible && app.visible }
+        delay(1500)
+        if (!window.isVisible || !app.visible) wrong += "the window did not come back"
+        File(out, "taskbar.txt").appendText("back: active ${window.isActive}, ${tray.said}\n")
+        screen("back")
+        // (its place in the taskbar is a new one, and so are the buttons)
+        waitFor(5) { "buttons placed true" in tray.said }
+        if ("buttons placed true" !in tray.said) wrong += "no buttons after coming back: ${tray.said}"
+        app.prefs.edit().remove(PcTray.KEEP).apply()
     }
 
     private suspend fun spotify() {
@@ -187,6 +222,11 @@ class SelfCheck(private val app: PcApp, private val out: File) {
     private fun picture(window: ComposeWindow, name: String): BufferedImage? = runCatching {
         Robot().createScreenCapture(Rectangle(window.contentPane.locationOnScreen, window.contentPane.size)).also { ImageIO.write(it, "png", File(out, "$name.png")) }
     }.onFailure { File(out, "$name.txt").writeText("$it") }.getOrNull()
+
+    /** The whole screen, with the taskbar. */
+    private fun screen(name: String) {
+        runCatching { ImageIO.write(Robot().createScreenCapture(Rectangle(Toolkit.getDefaultToolkit().screenSize)), "png", File(out, "$name.png")) }
+    }
 
     /** How much of the left half is the same in both, 0–1. */
     private fun alike(a: BufferedImage, b: BufferedImage): Double {
