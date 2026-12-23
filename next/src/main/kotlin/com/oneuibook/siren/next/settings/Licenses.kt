@@ -35,9 +35,11 @@ object Licenses {
     const val SOURCE = "https://github.com/IHAIVAL/siren"
     /** A text's own page: this and its file's name. */
     const val PAGE = "license:"
+    /** The libraries of the watch app, there when that is inside this one. */
+    const val WATCH = "NOTICES-watch.txt"
 
     /** Siren's own first, then the list of what is in it, then the shared licences; a file not named here comes last. */
-    private val ORDER = listOf("Siren-MIT.txt", "NOTICES.txt", "GPL-3.0.txt", "Apache-2.0.txt", "MPL-2.0.txt")
+    private val ORDER = listOf("Siren-MIT.txt", "NOTICES.txt", WATCH, "GPL-3.0.txt", "Apache-2.0.txt", "MPL-2.0.txt")
 
     fun files(ctx: Context): List<String> =
         ctx.assets.list(DIR).orEmpty().sortedWith(compareBy({ ORDER.indexOf(it).let { i -> if (i < 0) ORDER.size else i } }, { it }))
@@ -45,6 +47,7 @@ object Licenses {
     fun title(ctx: Context, file: String): String = when (file) {
         "Siren-MIT.txt" -> "Siren"
         "NOTICES.txt" -> ctx.getString(R.string.licenses_list)
+        WATCH -> ctx.getString(R.string.licenses_watch)
         "GPL-3.0.txt" -> "GNU General Public License 3.0"
         "Apache-2.0.txt" -> "Apache License 2.0"
         "MPL-2.0.txt" -> "Mozilla Public License 2.0"
@@ -66,7 +69,7 @@ internal fun LicensesPage(m: BrowseModel) {
     Group(null) {
         for (f in files) GroupRow(Licenses.title(ctx, f), BIcon.LIST, when {
             f == "Siren-MIT.txt" -> stringResource(R.string.licenses_siren)
-            f == "NOTICES.txt" -> stringResource(R.string.licenses_list_note)
+            f == "NOTICES.txt" || f == Licenses.WATCH -> stringResource(R.string.licenses_list_note)
             f.startsWith("onnxruntime") -> stringResource(R.string.licenses_inside)
             else -> null
         }, { m.open(Route.Settings(Licenses.PAGE + f)) })

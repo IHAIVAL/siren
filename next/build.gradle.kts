@@ -409,11 +409,14 @@ apply(from = "../licenses/notices.gradle.kts")
 /** Puts the texts one folder down, where the page looks for them. */
 abstract class LicenseAssets : DefaultTask() {
     @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val texts: ConfigurableFileCollection
+    /** The watch app's texts, where it is inside: its own list, what it shares with the others is there already. */
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val watch: ConfigurableFileCollection
     @get:OutputDirectory abstract val out: DirectoryProperty
 
     @TaskAction fun run() {
         out.get().asFile.deleteRecursively()
         texts.asFileTree.forEach { it.copyTo(out.get().file("licenses/${it.name}").asFile) }
+        watch.asFileTree.filter { it.name == "NOTICES.txt" }.forEach { it.copyTo(out.get().file("licenses/NOTICES-watch.txt").asFile) }
     }
 }
 androidComponents {
@@ -426,6 +429,8 @@ androidComponents {
 // ---------------------------------------------------------------- the watch app (docs/WATCH_INSTALL_PLAN.md 4.3)
 // The builds people get carry the watch app of the same build (wear/: same package, key and versionCode), which Settings > 워치
 // puts on the watch; its SHA-256 beside it is looked at before it is sent. A debug build has none and says so.
+// ALL that tells of the watch app goes by whether it is inside: its card in the guide and in the news (settings/Tour.kt) and its
+// libraries among the licences. A build type taken out of the list below has none of it (in docs/release-notes it is marked 워치).
 abstract class TakeWatchApp : DefaultTask() {
     @get:InputFiles @get:PathSensitive(PathSensitivity.NONE) abstract val from: ConfigurableFileCollection
     @get:OutputDirectory abstract val out: DirectoryProperty
@@ -445,5 +450,8 @@ androidComponents {
         dependencies.add(watch.name, dependencies.project(mapOf("path" to ":wear", "configuration" to "${v.name}WatchApk")))
         val take = tasks.register<TakeWatchApp>("take${v.name.replaceFirstChar { it.uppercase() }}WatchApp") { from.from(watch) }
         v.sources.assets!!.addGeneratedSourceDirectory(take, TakeWatchApp::out)
+        val its = configurations.create("${v.name}WatchLicenses") { isCanBeConsumed = false }
+        dependencies.add(its.name, dependencies.project(mapOf("path" to ":wear", "configuration" to "licenseTexts")))
+        tasks.named<LicenseAssets>("put${v.name.replaceFirstChar { it.uppercase() }}Licenses") { this.watch.from(its) }
     }
 }

@@ -5,6 +5,7 @@
     <string name="licenses_note">Siren\'s own source code is under the MIT license. This app also contains InnerTubeX, a GPL-3.0 library, so the app as a whole is under GPL-3.0. It comes without any warranty, and anyone may get the source code, change it and share it.</string>
     <string name="licenses_siren">MIT, with the notice of Prism, where it began</string>
     <string name="licenses_list">Libraries in this app</string>
+    <string name="licenses_watch">Libraries in the watch app</string>
     <string name="licenses_list_note">Names, versions, licenses and copyright notices</string>
     <string name="licenses_inside">Notices of the libraries inside it</string>
     <string name="licenses_source">Source code</string>

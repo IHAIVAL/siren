@@ -133,6 +133,8 @@ val licenses = tasks.register("licenses") {
                 append("https://github.com/rust-lang/rust\n\n")
             }
             append("The libraries in it. The licences many of them share are beside this file in full; the source of each is at its address.\n\n")
+            if (parts.any { it.name.startsWith("com.google.android.gms:") })
+                append("The exception is Google's Play services libraries (com.google.android.gms): Google gives them out without their source.\n\n")
             for (p in parts) append("${p.name} ${p.version}: ${p.licence}" + (if (p.home.isEmpty()) "" else ", ${p.home}") + "\n")
             if (inside != null) append(line).append("What comes with them or lies inside them:\n\n").append(inside.readText().trim())
             for ((t, of) in notices.values) append(line).append(of.joinToString(", ")).append("\n\n").append(t)
