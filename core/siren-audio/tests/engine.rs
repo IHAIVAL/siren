@@ -169,6 +169,27 @@ fn a_song_comes_out_as_it_is_and_tells_its_end_once_it_was_heard() {
     assert_eq!(r.told.all(), ["a ready", "a ended"]);
 }
 
+/// The last song of a list is kept after its end, and ▶ then only starts it (as Android's MediaPlayer took it).
+#[test]
+fn a_song_that_ended_starts_again_from_its_first_frame() {
+    let mut r = Rig::new();
+    let a = r.open("a", Bytes(wav(RATE, 10_000, saw)), 0);
+    a.play();
+    r.run(10_500);
+    r.told.wait("a ended");
+    a.play();
+    assert_eq!((a.playing(r.heard()), a.position_ms(r.heard())), (true, 0));
+    r.settle();
+    r.run(5_000);
+    assert!((0..5_000).all(|i| r.out[10_500 + i] == [saw(i), -saw(i)]));
+    // paused and gone on in the middle it does not go back
+    a.pause();
+    a.play();
+    r.run(5_000);
+    assert!((0..10_000).all(|i| r.out[10_500 + i] == [saw(i), -saw(i)]));
+    assert_eq!(r.told.all(), ["a ready", "a ended", "a ended"]);
+}
+
 #[test]
 fn a_song_that_follows_starts_on_the_very_next_frame() {
     let mut r = Rig::new();

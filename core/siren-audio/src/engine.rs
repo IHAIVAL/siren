@@ -239,8 +239,12 @@ pub struct Voice {
 }
 
 impl Voice {
+    /// One whose end was heard begins again.
     pub fn play(&self) {
         let s = &self.song;
+        if s.end_told.load(Acquire) && hold(&s.order).broke.is_none() {
+            self.seek(0);
+        }
         // (with another song sounding, a crossfade: this one is made at the output's rate, whatever its own is)
         if let Some(rate) = s.rate_of_others()
             && s.rate.load(Acquire) != rate

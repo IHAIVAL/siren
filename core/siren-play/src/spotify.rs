@@ -5,6 +5,7 @@
 //!  - the in-app player takes a session only when there is none anywhere ([`Spotify::page_ready`]);
 //!  - `/me/player` is asked at most every 4 s, answers older than the last command are dropped, and right after ⏭/⏮ on
 //!    another device an answer still naming the song left is ignored for a moment;
+//!  - while another source plays, a song started here from another device takes the player over ([`Spotify::outside`]);
 //!  - the user's repeat is put back when Spotify drops it, at most twice a song.
 //!
 //! Its requests run on another thread than its buttons. What it knows ([`Vars`]) is locked only to look or to write,
@@ -60,6 +61,11 @@ const TICK_MS: i64 = 250;
 /// A pause of the in-app player this long after any command is nobody's here.
 const OWN_PAUSE_MS: i64 = 3_000;
 const HERE_NEXT_MS: i64 = 10_000;
+/// A play of the app's own not heard yet may still start this long after it was asked.
+const OWN_START_MS: i64 = 20_000;
+/// A song that seems to have been started here from another device is looked at again: it must move on.
+const OUTSIDE_LOOK_MS: i64 = 700;
+const OUTSIDE_LOOKS: i32 = 10;
 /// A refused seek this recent is sent again, this much later.
 const SEEK_RETRY_WINDOW_MS: i64 = 3_000;
 const SEEK_RETRY_MS: i64 = 1_000;
@@ -443,6 +449,12 @@ struct Vars {
     ticking: bool,
     /// Another source plays: Spotify's reports are left alone and nothing is asked of it until a play is asked for.
     yielded: bool,
+    yielded_at: i64,
+    /// The in-app player has been still since, or was not playing: a song it plays now is a new one.
+    stilled: bool,
+    /// The app's own play it has not started yet: when it was asked, and the song and place it was on.
+    owed: Option<(i64, String, i64)>,
+    suspect: Option<Suspect>,
     quiet_until: i64,
     last_logged: String,
     /// When the user last skipped or started a song.
@@ -461,6 +473,65 @@ struct Vars {
     last_recovery: &'static str,
 }
 
+/// A song the in-app player says it plays though another source does and nobody here asked for it.
+struct Suspect {
+    song: String,
+    position_ms: i64,
+    /// Looks left, and whether one is on its way.
+    looks: i32,
+    looking: bool,
+}
+
+/// What a state of the in-app player means while another source plays.
+enum Outside {
+    Nothing,
+    /// The app's own song, late: it is paused again.
+    Ours,
+    Look,
+    Came,
+}
+
+impl Vars {
+    fn outside(&mut self, s: &PageState, now: i64) -> Outside {
+        if s.paused {
+            self.stilled = true;
+            self.suspect = None;
+            return Outside::Nothing;
+        }
+        let owed = self.owed.as_ref().is_some_and(|o| now - o.0 < OWN_START_MS);
+        self.pay(s);
+        if now - self.yielded_at < OWN_PAUSE_MS || owed || !self.stilled {
+            // (paused once is enough: playing on after that, somebody wants it)
+            self.stilled |= now - self.yielded_at >= OWN_PAUSE_MS;
+            return Outside::Ours;
+        }
+        let looks = match &mut self.suspect {
+            Some(was) if was.song == s.track_id && s.position_ms > was.position_ms => return Outside::Came,
+            Some(was) if was.looking || was.looks == 0 => {
+                (was.song, was.position_ms) = (s.track_id.clone(), s.position_ms);
+                return Outside::Nothing;
+            }
+            was => was.as_ref().map_or(OUTSIDE_LOOKS, |w| w.looks) - 1,
+        };
+        self.suspect = Some(Suspect {
+            song: s.track_id.clone(),
+            position_ms: s.position_ms,
+            looks,
+            looking: true,
+        });
+        Outside::Look
+    }
+
+    /// The app's own play is heard once the in-app player is on another song than before, or further back in it.
+    fn pay(&mut self, s: &PageState) {
+        let heard = |o: &(i64, String, i64)| !s.paused && (o.1 != s.track_id || s.position_ms < o.2);
+        if self.owed.as_ref().is_some_and(heard) {
+            self.owed = None;
+        }
+    }
+}
+
+type Came = Arc<dyn Fn() + Send + Sync>;
 type Job = Box<dyn FnOnce(&Arc<Spotify>) + Send>;
 /// Told None when it played, else what went wrong.
 type Played = Box<dyn FnOnce(&Arc<Spotify>, Option<Problem>) + Send>;
@@ -485,6 +556,8 @@ pub struct Spotify {
     in_app_name: String,
     vars: Mutex<Vars>,
     jobs: Mutex<HashMap<u64, Job>>,
+    /// Told when a song is started here from another device while another source plays.
+    came: Mutex<Option<Came>>,
     last_token: AtomicU64,
 }
 
@@ -523,6 +596,10 @@ impl Spotify {
                 end_fade: None,
                 ticking: false,
                 yielded: false,
+                yielded_at: NEVER,
+                stilled: true,
+                owed: None,
+                suspect: None,
                 quiet_until: NEVER,
                 last_logged: String::new(),
                 last_user_skip: NEVER,
@@ -536,6 +613,7 @@ impl Spotify {
                 last_recovery: "-",
             }),
             jobs: Mutex::default(),
+            came: Mutex::default(),
             last_token: AtomicU64::new(0),
         })
     }
@@ -954,9 +1032,67 @@ impl Spotify {
 
     /// The page said no state at all: playback may be elsewhere now.
     pub fn page_lost(self: &Arc<Self>) {
-        if !self.yielded() && self.in_app_active() {
+        {
+            let mut v = self.vars();
+            if v.yielded {
+                (v.stilled, v.suspect) = (true, None);
+                return;
+            }
+        }
+        if self.in_app_active() {
             self.refresh(true);
         }
+    }
+
+    pub(crate) fn on_came(&self, came: impl Fn() + Send + Sync + 'static) {
+        *self.came.lock().unwrap_or_else(PoisonError::into_inner) = Some(Arc::new(came));
+    }
+
+    /// The in-app player said something while another source plays. Only its own word counts, never `/me/player`: Spotify
+    /// playing on another device stops nothing here. A song started on it from there takes the player over once it is seen
+    /// moving on; one of the app's own that starts late is paused.
+    fn outside(self: &Arc<Self>, s: &PageState, now: i64) {
+        let Some(came) = self.came.lock().unwrap_or_else(PoisonError::into_inner).clone() else {
+            return;
+        };
+        let what = self.vars().outside(s, now);
+        match what {
+            Outside::Nothing => {}
+            Outside::Ours => self.shell.page_toggle(true, 0),
+            Outside::Look => self.later(OUTSIDE_LOOK_MS, |p| {
+                let still = {
+                    let mut v = p.vars();
+                    let yielded = v.yielded;
+                    v.suspect.as_mut().filter(|_| yielded).map(|s| s.looking = false)
+                };
+                if still.is_some() {
+                    p.ask_state();
+                }
+            }),
+            Outside::Came => {
+                self.shell.log("started here from another device".into());
+                came();
+            }
+        }
+    }
+
+    /// The other source has let go: the player is the in-app player's, as it plays. False: it no longer does.
+    pub(crate) fn take_player(self: &Arc<Self>) -> bool {
+        let Some(mine) = self.shell.page().id else {
+            return false;
+        };
+        let (s, at) = {
+            let mut v = self.vars();
+            let Some(s) = v.last_page.clone().filter(|s| v.yielded && !s.paused) else {
+                return false;
+            };
+            v.yielded = false;
+            (v.suspect, v.prev_page, v.transfer_to) = (None, None, None);
+            (s, v.page_at)
+        };
+        self.merge_page(s, mine, at);
+        self.ensure_ticker();
+        true
     }
 
     /// A button sent to the in-app player must bring a state back.
@@ -994,8 +1130,11 @@ impl Spotify {
                 v.heard = (s.track_id.clone(), s.position_ms);
             }
             if v.yielded {
+                drop(v);
+                self.outside(&s, now);
                 return;
             }
+            v.pay(&s);
             if v.transfer_to.as_ref().is_some_and(|t| t.id == mine) {
                 v.transfer_to = None;
             }
@@ -1018,6 +1157,16 @@ impl Spotify {
         // else asks: a pause nobody here asked for asks where it went, after the page's own state is in)
         let unasked = s.paused && self.playing() && now - self.vars().last_command > OWN_PAUSE_MS;
         let paused = s.paused;
+        self.merge_page(s, mine, now);
+        if unasked {
+            self.refresh_soon();
+        }
+        if !paused {
+            self.ensure_ticker();
+        }
+    }
+
+    fn merge_page(self: &Arc<Self>, s: PageState, mine: String, at: i64) {
         self.merge(
             Heard {
                 track: s.track,
@@ -1033,14 +1182,8 @@ impl Spotify {
                 device: Some(self.me(mine)),
             },
             false,
-            now,
+            at,
         );
-        if unasked {
-            self.refresh_soon();
-        }
-        if !paused {
-            self.ensure_ticker();
-        }
     }
 
     /// The in-app player as a device.
@@ -1529,7 +1672,15 @@ impl Spotify {
                 self.command("PUT", "/me/player/pause".into(), None, false);
             }
         }
-        self.vars().yielded = true;
+        let (now, here) = (self.clock(), self.in_app_active());
+        let mut v = self.vars();
+        if !std::mem::replace(&mut v.yielded, true) {
+            // (a play not sent yet stays unsent)
+            v.play_seq += 1;
+            v.yielded_at = now;
+            v.stilled = !here || v.last_page.as_ref().is_none_or(|l| l.paused);
+            v.suspect = None;
+        }
     }
 
     /// The in-app player stops if it plays (another Siren has the song now); nothing is asked of Spotify, which would stop
@@ -1779,6 +1930,13 @@ impl Spotify {
             .store
             .with(|s| (s.playback.playing, s.track.as_ref().map(|t| local(&t.id).to_owned())));
         let was_here = self.in_app_active() && playing;
+        let asked = self.clock();
+        {
+            let mut v = self.vars();
+            let was = v.last_page.as_ref();
+            let was = was.map_or((String::new(), 0), |l| (l.track_id.clone(), l.position_ms));
+            v.owed = Some((asked, was.0, was.1));
+        }
         self.show(|s, now| {
             s.playback.playing = true;
             s.playback.sought(0, now);
