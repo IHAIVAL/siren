@@ -1,0 +1,26 @@
+Siren 0.6.0, from an unpacked folder
+      13.0 s
+ok    it lies at its place: 0.6.0
+ok    it has shown its window
+ok    it runs from there
+ok    the Start menu has it
+ok    and leads there: C:\Users\runneradmin\AppData\Local\Siren check\Programs\Siren\current\runtime\bin\javaw.exe -Xshare:auto @app\siren.args --within "C:\Users\runneradmin\AppData\Local\Siren check"
+ok    Windows' list of apps has it: 0.6.0
+ok    it starts from the Start menu
+a newer one, while that one runs
+      12.0 s
+FAIL  it took the place: 0.6.0, 0.6.0
+ok    one runs
+ok    what was left behind goes
+ok    Defender finds nothing in it
+one that cannot start
+      186.6 s
+FAIL  the one before is back: 0.6.0, 0.6.0
+ok    and runs
+away
+ok    it asks
+FAIL  nothing is gone before the answer
+ok    its folder is gone
+ok    so are the entry and the line
+ok    none runs
+ok    what Siren kept of the user's is still there
