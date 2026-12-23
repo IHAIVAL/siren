@@ -62,6 +62,8 @@ class SourceLists(private val m: BrowseModel, val kind: Kind) {
     /** Goes on with every list that came or went. */
     var version by mutableStateOf(0)
         private set
+    /** Counts up to have them asked again. */
+    var attempt by mutableStateOf(0)
     /** All of them together with the device's; null: nothing came yet. */
     var rows by mutableStateOf<List<LibraryRow>?>(null)
         private set
@@ -130,9 +132,9 @@ object UnifiedPages {
     }
 }
 
-/** The merged likes; the services are asked for likes given in their own apps while they are on the screen. */
+/** The merged likes; the services are asked for likes given in their own apps while they are on the screen ([shown]). */
 @Composable
-private fun rememberLikes(m: BrowseModel): List<LibraryRow>? {
+internal fun rememberLikes(m: BrowseModel, shown: Boolean = true): List<LibraryRow>? {
     val pls = m.playlists ?: return emptyList()
     val v by pls.version.collectAsState()
     val order = UnifiedLibrary.order(m)
@@ -141,11 +143,27 @@ private fun rememberLikes(m: BrowseModel): List<LibraryRow>? {
             pls.get(UnifiedPlaylists.LIKED_ID)?.let { UnifiedLibrary.songs(it, pls.together(it.id, m.links), order) }.orEmpty()
         }
     }
-    LaunchedEffect(m.refresh) {
+    if (shown) LaunchedEffect(m.refresh) {
         m.takeYtmLikes(shown = true)
         if (m.loggedIn()) m.liked.check(emptyList())
     }
     return m.shown.likes
+}
+
+/** The list of [kind], read and kept up to date for as long as it is on the screen. */
+@Composable
+internal fun rememberSourceLists(m: BrowseModel, kind: Kind): SourceLists {
+    val list = m.shown.list(kind)
+    val ytm by YtmAuth.account.collectAsState()
+    val shared = m.playlists?.version?.collectAsState()?.value
+    val songs = m.local?.state?.collectAsState()?.value
+    LaunchedEffect(list, ytm, list.attempt, m.refresh) { list.read() }
+    LaunchedEffect(list, list.version, shared.takeIf { kind == Kind.PLAYLISTS }, songs?.songs.takeIf { kind != Kind.PLAYLISTS }) { list.together() }
+    if (kind != Kind.PLAYLISTS) LaunchedEffect(Unit) { if (songs?.loaded == false) m.local?.load() }
+    // (Spotify asked to wait: asked again by itself once the wait is over, for as long as the page is open)
+    val waits = list.failed.values.firstOrNull { it.waiting }
+    LaunchedEffect(waits) { if (waits != null) { delay(maxOf(waits.waitMs, 5_000L) + 500); list.attempt++ } }
+    return list
 }
 
 /** The library's first page. */
@@ -196,7 +214,6 @@ fun UnifiedListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, paddi
     var chip by rememberSaveable { mutableStateOf("") }
     val back = if (root) null else ({ m.back(); Unit })
     val avatar: (@Composable () -> Unit)? = if (root) ({ AccountButton(m) }) else null
-    val ytm by YtmAuth.account.collectAsState()
     if (r.kind == UnifiedPages.LIKED) {
         val all = rememberLikes(m)
         val rows = remember(all, chip) { all?.let { UnifiedPages.chosen(it, chip) } }
@@ -220,16 +237,7 @@ fun UnifiedListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, paddi
         return
     }
     val kind = UnifiedPages.kindOf(r.kind)
-    val list = m.shown.list(kind)
-    val shared = m.playlists?.version?.collectAsState()?.value
-    val songs = m.local?.state?.collectAsState()?.value
-    var attempt by remember { mutableStateOf(0) }
-    LaunchedEffect(list, ytm, attempt, m.refresh) { list.read() }
-    LaunchedEffect(list, list.version, shared.takeIf { kind == Kind.PLAYLISTS }, songs?.songs.takeIf { kind != Kind.PLAYLISTS }) { list.together() }
-    if (kind != Kind.PLAYLISTS) LaunchedEffect(Unit) { if (songs?.loaded == false) m.local?.load() }
-    // (Spotify asked to wait: asked again by itself once the wait is over, for as long as the page is open)
-    val waits = list.failed.values.firstOrNull { it.waiting }
-    LaunchedEffect(waits) { if (waits != null) { delay(maxOf(waits.waitMs, 5_000L) + 500); attempt++ } }
+    val list = rememberSourceLists(m, kind)
     val rows = remember(list.rows, chip) { list.rows?.let { UnifiedPages.chosen(it, chip) } }
     val round = kind == Kind.ARTISTS
     PageFrame(r.title, padding, onBack = back, avatar = avatar) {
@@ -237,7 +245,7 @@ fun UnifiedListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, paddi
         if (rows != null) itemsIndexed(rows, key = { i, it -> "$i:${it.item.uri}" }) { _, it ->
             EntityRow(if (it.shared != null) sharedLine(m, it) else it.item, round, it.sources) { m.openItem(it.item, a) }
         }
-        for ((s, f) in list.failed) if (chip.isEmpty() || chip == s.prefix) item(key = "failed:" + s.prefix) { SourceFailed(s, f) { attempt++ } }
+        for ((s, f) in list.failed) if (chip.isEmpty() || chip == s.prefix) item(key = "failed:" + s.prefix) { SourceFailed(s, f) { list.attempt++ } }
         if (list.loading.any { chip.isEmpty() || chip == it.prefix }) { if (rows.isNullOrEmpty()) item { Skeleton.EntityRows(DETAIL_STANDINS, round) } }
         else if (rows != null && rows.isEmpty() && list.failed.isEmpty()) item { Caption(stringResource(R.string.empty)) }
     }
@@ -245,7 +253,7 @@ fun UnifiedListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, paddi
 
 /** A shared playlist's row says so in words, no service being its own: "공용 · Spotify 12 · YouTube Music 5". */
 @Composable
-private fun sharedLine(m: BrowseModel, it: LibraryRow): BrowseItem {
+internal fun sharedLine(m: BrowseModel, it: LibraryRow): BrowseItem {
     val counts = m.playlists?.get(it.shared)?.let { p -> UnifiedLibrary.counts(p, stringResource(R.string.source_local)) }
     return it.item.copy(subtitle = listOfNotNull(stringResource(R.string.nav_shared), counts).joinToString(" · "), count = -1)
 }
