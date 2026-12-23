@@ -38,9 +38,6 @@
     <string name="tour_find_b">검색의 \'전체\'는 내 기기, Spotify, YouTube Music 가운데 연결한 곳을 한 번에 찾아요. 같은 곡은 한 줄로 보여 줘요.\n집에 있는 NAS나 PC의 음악도 들을 수 있어요. 설정 &gt; 음악 서버에서 추가하면 내 기기 음악에 함께 나와요.</string>
     <string name="tour_wide_t">넓은 화면과 다른 기기</string>
     <string name="tour_wide_b">폴드와 태블릿에서는 플레이어 옆에 가사나 대기열을 나란히 열 수 있어요. 화면을 접거나 펴도 보던 곳에서 이어져요.\n음질 표시 옆의 기기 이름을 누르면 이어폰, 스피커, 다른 기기로 바꿔서 재생해요. Siren이 깔린 내 다른 기기는 설정 &gt; 내 Siren 기기에서 연결해요.</string>
-    <string name="tour_watch_t">워치</string>
-    <string name="tour_watch_b">휴대폰에서 재생 중인 곡과 가사를 갤럭시 워치에서 볼 수 있어요. 재생, 좋아요, 음량, 출력 기기를 워치에서 조작하고, 들을 곡도 골라요. 소리는 워치가 아니라 휴대폰에서 고른 기기로 나와요.\nPC 없이 이 휴대폰에서 바로 설치해요. 설정 &gt; 워치에서 \'워치에 설치\'를 누르고 나오는 순서대로 하면 돼요. 3분쯤 걸려요.\n갤럭시 워치4부터 되고, 휴대폰은 Android 13 이상이어야 해요.</string>
-    <string name="tour_watch_open">워치 설정 열기</string>
     <string name="tour_more_t">더 꾸미기</string>
     <string name="tour_more_b">• 내 사진이나 영상을 커버로: 플레이어 ⋮ &gt; 커버 편집\n• 움직이는 커버와 영상: 설정 &gt; 커버와 영상\n• 탭 종류와 순서: 설정 &gt; 하단바\n• 위젯 색과 모양: 설정 &gt; 홈 화면 위젯\n이 안내는 설정 &gt; 앱 둘러보기에서 다시 볼 수 있어요.</string>
     <string name="tour_test_t">자가 진단</string>
@@ -77,8 +74,6 @@
     <string name="news_duet_b">둘이 부르는 곡은 가사가 부르는 사람에 따라 왼쪽과 오른쪽으로 나뉘어요. 뒤에서 함께 부르는 부분은 그 아래에 작게 나와요.\n가사를 전체로 열었을 때, 가사에 그 정보가 있는 곡에서만 보여요.</string>
     <string name="news_remote_t">다른 기기에서 재생할 때</string>
     <string name="news_remote_b">다른 기기에서 재생 중인 음악을 이 휴대폰으로 조작하면 곡과 버튼이 있는 알림이 떠요. 설정 &gt; 재생 &gt; 다른 기기를 조작할 때에서 끌 수 있어요.\n플레이어에는 재생하는 기기의 이름과 그 기기의 음질이 나와요.</string>
-    <string name="news_watch_t">워치 앱</string>
-    <string name="news_watch_b">갤럭시 워치에서 지금 곡과 가사를 보고, 재생, 좋아요, 음량, 출력 기기를 조작해요. 들을 곡도 워치에서 고를 수 있어요.\n설정 &gt; 워치에서 PC 없이 바로 설치해요. 갤럭시 워치4부터 되고 3분쯤 걸려요. 아직 시험 중이라 설치되지 않는 워치가 있을 수 있어요.</string>
     <string name="news_server_t">음악 서버</string>
     <string name="news_server_b">\'네트워크 폴더\'가 \'음악 서버\'로 바뀌고 WebDAV와 FTP도 쓸 수 있어요. 앨범이나 플레이리스트 메뉴에서 \'기기에 저장\'을 누르면 서버가 꺼져 있어도 들을 수 있어요. 서버에 있는 가사 파일(.lrc)도 읽어요.\n설정 &gt; 음악 서버에서 추가해요. 아직 시험 중이라 연결되지 않는 서버가 있을 수 있어요.</string>
     <string name="tour_9_setup">Spotify는 처음 한 번 내 개발자 앱을 만들어 연결해야 해요(5분). 아래 버튼을 누르면 단계별로 안내해 드려요.</string>

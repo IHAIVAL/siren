@@ -16,6 +16,7 @@ import com.oneuibook.siren.next.core.ffi.WatchListener
 import com.oneuibook.siren.next.core.ffi.WatchPut
 import com.oneuibook.siren.next.core.ffi.WatchStep
 import com.oneuibook.siren.next.core.ffi.WatchTrouble
+import com.oneuibook.siren.next.watch.Watch
 import com.oneuibook.siren.next.watch.WatchSaid
 import com.oneuibook.siren.next.watch.WatchSeen
 import com.oneuibook.siren.next.watch.install.Place
@@ -85,7 +86,7 @@ class WatchSettingsShotTest : BehaviourRig() {
         app.store.update { it.copy(playback = it.playback.copy(playing = false)) }
         app.browse.app.setTheme(theme)
         val mine = com.oneuibook.siren.next.BuildConfig.VERSION_CODE.toLong()
-        app.watchInstall = WatchInstall(places, object : WatchAdb {
+        Watch.install = WatchInstall(places, object : WatchAdb {
             override fun pair(at: Place, code: String) = pairs()
             override fun put(at: Place, app: WatchApp, heard: WatchListener) = puts(heard)
         }, { true }, { WatchApk(ByteArray(100), "p", mine) to null }, { listOf(WatchSeen("Galaxy Watch7 (K3VT)", build)) }, said,

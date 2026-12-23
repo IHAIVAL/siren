@@ -91,7 +91,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
         "navbar" -> R.string.nav_bar; "content", "look_home" -> R.string.set_content; "playback" -> R.string.set_playback
         "look_player" -> R.string.set_player_screen; "look_cover" -> R.string.set_look_cover
         "sound" -> R.string.sound_title; "sound_dsp" -> R.string.bpa_dsp_section; "signal_path" -> R.string.sig_check
-        "output_test" -> R.string.output_test; "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "news" -> R.string.news_title; "decor" -> R.string.tour_decor_title; "feedback" -> R.string.feedback_title; "pregen_gaps" -> R.string.pregen_gaps; "pregen_made" -> R.string.pregen_made; "art_change" -> R.string.art_change; "link" -> R.string.link_title; "watch" -> R.string.watch_title; "widget" -> R.string.set_widget; "net" -> R.string.net_title; "search_speed" -> R.string.speed_title; "licenses" -> R.string.licenses; else -> if (page.startsWith(EDIT)) R.string.net_edit_title else R.string.tab_settings
+        "output_test" -> R.string.output_test; "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "news" -> R.string.news_title; "decor" -> R.string.tour_decor_title; "feedback" -> R.string.feedback_title; "pregen_gaps" -> R.string.pregen_gaps; "pregen_made" -> R.string.pregen_made; "art_change" -> R.string.art_change; "link" -> R.string.link_title; "watch" -> com.oneuibook.siren.next.watch.Watch.title ?: R.string.tab_settings; "widget" -> R.string.set_widget; "net" -> R.string.net_title; "search_speed" -> R.string.speed_title; "licenses" -> R.string.licenses; else -> if (page.startsWith(EDIT)) R.string.net_edit_title else R.string.tab_settings
     })
     // (3.7.0 S4: 플레이어 화면's preview, held still over the list or at its left; none while the player itself is beside)
     val preview = page == "look_player" && ctx.applicationContext is com.oneuibook.siren.next.SirenApp && LocalPreviewHost.current?.beside != true
@@ -138,7 +138,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
                     "pregen_made" -> PregenMadePage()
                     "art_change" -> ArtChangePage(m)
                     "link" -> LinkSettings()
-                    "watch" -> WatchSettings()
+                    "watch" -> com.oneuibook.siren.next.watch.Watch.Page()
                     "widget" -> WidgetSettings()
                     // (music servers: docs/NETWORK_SOURCES_PLAN.md 10)
                     "net" -> NetSettings(m)
@@ -165,7 +165,7 @@ private fun Main(m: BrowseModel) {
         val link = (LocalContext.current.applicationContext as com.oneuibook.siren.next.SirenApp).link
         GroupRow(stringResource(R.string.link_title), BIcon.DEVICE, linkValue(link), { go("link") })
         // (user 12-23 "하이라이트 빼고 다 필요하긴 하네": Siren put on the watch from the phone)
-        GroupRow(stringResource(R.string.watch_title), BIcon.WATCH, onClick = { go("watch") })
+        com.oneuibook.siren.next.watch.Watch.title?.let { GroupRow(stringResource(it), BIcon.WATCH, onClick = { go("watch") }) }
     }
     // (3.7.0 settings regroup S2, user's card 12-20 20:06 KST "첫 화면에 묶음으로": what the app looks like, how it plays and
     // sounds, the app itself; docs/SETTINGS_REGROUP_PLAN.md 3. Was one 애플리케이션 group)

@@ -100,7 +100,7 @@ abstract class PhoneSources : DefaultTask() {
     }
 }
 // (the phone app's code: next/ and the parts of ui/ it takes in, ui/README.md)
-val phone = listOf("next/src/main", "ui/src/commonMain", "ui/src/androidMain").map { rootProject.layout.projectDirectory.dir("$it/kotlin/com/oneuibook/siren/next") }
+val phone = listOf("next/src/main", "next/src/watch", "ui/src/commonMain", "ui/src/androidMain").map { rootProject.layout.projectDirectory.dir("$it/kotlin/com/oneuibook/siren/next") }
 androidComponents {
     onVariants(selector().withBuildType("release")) { it.applicationId.set("io.github.ihaival.siren") }
     onVariants { v ->

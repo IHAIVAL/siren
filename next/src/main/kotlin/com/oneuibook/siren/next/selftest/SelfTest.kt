@@ -646,17 +646,10 @@ object SelfTest {
         }, sb.toString())
     }
 
-    /**
-     * The watch app inside this one, looked through as before an install, and how the last install from here went (docs/WATCH_INSTALL_PLAN.md).
-     * Never the key, digits, the watch's name or its address.
-     */
+    /** The watch app and its last install ([com.oneuibook.siren.next.watch.Watch.report]); a build without the watch says nothing. */
     private fun watch(app: SirenApp) {
-        val it = add("playback", "Siren on the watch")
-        val (apk, wrong) = com.oneuibook.siren.next.watch.install.WatchApk.take(app)
-        val last = app.watchInstall.last
-        it.done(if (wrong != null && wrong != com.oneuibook.siren.next.watch.install.WatchApk.Wrong.NOT_INSIDE) "WARN" else "INFO",
-            if (apk != null) "inside: build " + apk.build + ", " + apk.bytes.size / 1024 + " KB" else "inside: " + wrong,
-            "a watch's Siren last said it is build: " + (com.oneuibook.siren.next.watch.SirenWatch.said.value?.build ?: "nothing yet") + "\nlast install from here: " + last.ifEmpty { "none in this run" })
+        val (fine, short, rest) = com.oneuibook.siren.next.watch.Watch.report(app) ?: return
+        add("playback", "Siren on the watch").done(if (fine) "INFO" else "WARN", short, rest)
     }
 
     /**
