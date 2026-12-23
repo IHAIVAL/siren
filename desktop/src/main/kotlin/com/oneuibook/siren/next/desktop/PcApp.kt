@@ -139,6 +139,11 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
     val spotify: SpotifyPc
     val connect: SpotifyPlayback
     val ytm: PcYtm
+    /** What every request to YouTube Music's lists goes through: is the account still taken there? */
+    val ytmSession = PcYtmSession(renew = { ytm.renewed() }, over = { main.post { ytmOver = true; say(getString(R.string.pc_ytm_over)) } })
+    /** YouTube no longer takes the sign-in to it: the user has to sign in again. */
+    var ytmOver by mutableStateOf(false)
+        private set
     private val ytmRadio by lazy { YtmRadio(Ytm.catalog) }
     val sleep: SleepTimer get() = play.sleep
     private val sameSong by lazy { SameSong(this, quiet = false) }
@@ -200,6 +205,8 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
         lyrics()
         spotify = SpotifyPc(io, account)
         ytm = PcYtm({ spotify.web }, spotify::note)
+        // (a test's own web stays)
+        if (Ytm.http === UrlHttp || Ytm.http is PcYtmSession) Ytm.http = ytmSession
         connect = SpotifyPlayback(store, api, prefs, spotify, io = { io.execute(it) }, later = { ms, f -> main.postDelayed(f, ms) }, clock = SystemClock::elapsedRealtime)
         spotify.listener = heard()
         connect.onProblem = { p -> main.post { play.problem(p) } }
@@ -231,10 +238,10 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
         sync.onAppEvent()
         thread(name = "siren-start", isDaemon = true) {
             spotify.start(File(dir, "web"))
-            // (as the phone: what the first song would otherwise wait for, and the account's name when it is not known)
+            // (as the phone: what the first song would otherwise wait for; and whether YouTube still knows the account, with its name)
             if (YtmAuth.signedIn) {
+                askYtmAccount()
                 wakeYtm()
-                if (YtmAuth.account.value?.name?.isEmpty() == true) runCatching { Ytm.library.account() }
             }
         }
     }
@@ -284,6 +291,9 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
         runCatching { YtmStream.warm() }
     }
 
+    /** Sees to it that YouTube takes the account before its songs are asked for ([PcYtmSession.sure]). A worker thread. */
+    private fun askYtmAccount() = ytmSession.sure { Ytm.library.account() }
+
     /** Opens Google's sign-in for YouTube Music. */
     fun ytmSignIn() {
         if (spotify.step == SpotifyPc.Step.NO_ENGINE) { say(getString(R.string.pc_no_webview)); return }
@@ -292,7 +302,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
                 what == null -> {}
                 what.isNotEmpty() -> say(getString(R.string.pc_ytm_sign_in_failed, what))
                 else -> io.execute {
-                    main.post { if (!browse.unified) browse.pickSource(Source.YTM); browse.refresh++ }
+                    main.post { ytmOver = false; if (!browse.unified) browse.pickSource(Source.YTM); browse.refresh++ }
                     runCatching { Ytm.library.account() }
                     wakeYtm()
                 }
@@ -300,13 +310,13 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
         }
     }
 
-    fun ytmSignOut() { YtmAuth.signOut(); YtmLibraryPages.forget() }
+    fun ytmSignOut() { YtmAuth.signOut(); ytm.forget(); ytmOver = false; YtmLibraryPages.forget() }
 
     // ---- the user's files and YouTube Music's songs, in the phone's player
 
     private fun files() = LocalPlayback(store, folders, prefs,
         open = { t ->
-            t.ytm?.let { v -> voices.stream { YtmStream.open(v) } }
+            t.ytm?.let { v -> voices.stream { if (!YtmStream.ready(v)) askYtmAccount(); YtmStream.open(v) } }
                 ?: folders.file(t.trackId.value)?.let { f -> voices.file(f.file) { broken[t.trackId.value] = SystemClock.elapsedRealtime() } }
         },
         // (Windows lets every app sound beside the others)
@@ -720,6 +730,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
         "spotify: ${spotify.step}, ${if (auth.loggedIn) "signed in" else "signed out"}, WebView2 ${spotify.engine}, Widevine ${spotify.widevine}",
         "youtube music: ${if (YtmAuth.signedIn) "signed in, " + YtmItx.accountLine() else "signed out"}, " + songless("${YtmItx.lastLine ?: "no song asked"}, tokens ${YtmItx.guardLine()}" +
             listOfNotNull(YtmStream.lastMiss, YtmStream.lastBreak).joinToString("") { ", $it" }) + (ytmBroke?.let { "\nyoutube music did not get ready: $it" } ?: ""),
+        *ytmSession.report().toTypedArray(), "youtube search: " + Ytm.catalog.lastSearch,
         "files: " + Pc.files() + missing.takeIf { it.isNotEmpty() }?.let { ", missing ${it.size}: " + it.take(5).joinToString() }.orEmpty(),
         "place: ${if (notPlaced != null) "fell back (${lostThere ?: "the new one did not open"}), " else ""}${if (home.installed) "installed" else if (home.here == null) "none" else "unpacked"}, there ${home.version()}, update ${update.step.value}",
         "label: ${label ?: "not tried"}", "touch: $touch", "media keys: ${keys.said}", "taskbar: ${tray.said}",

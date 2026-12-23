@@ -243,7 +243,11 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         val asked = runCatching { YtmItx.resolve(YtmStream.PROBE_VIDEOS[0], emptySet(), null) }
         lines += "as an account: ${asked.fold({ YtmItx.lastLine }, Pc::words)}"
         if (asked.isFailure || "stopped" in YtmItx.lastLine.orEmpty()) wrong += "a song for an account: ${asked.exceptionOrNull()?.let(Pc::words) ?: YtmItx.lastLine}"
-        YtmAuth.signOut()
+        // (and YouTube says that it does not know the account: Siren's own page there is looked at, finds nobody, and the user is told)
+        runCatching { Ytm.catalog.feedHome(null, "KR") }
+        lines += app.ytmSession.report()
+        if (!app.ytmSession.isOver) wrong += "a sign-in YouTube does not take went unseen: " + app.ytmSession.report().joinToString(" | ")
+        onWindow { app.ytmSignOut() }
         lines += YtmStream.starts.lines().takeLast(6)
         File(out, "youtube.txt").writeText(lines.joinToString("\n") + "\n")
     }

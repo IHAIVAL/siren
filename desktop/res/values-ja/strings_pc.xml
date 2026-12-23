@@ -72,6 +72,7 @@
     <string name="net_add_folder">音楽フォルダを追加</string>
     <string name="pc_ytm_sign_in_title">YouTube Musicログイン</string>
     <string name="pc_ytm_sign_in_failed">YouTube Musicにログインできませんでした: %1$s</string>
+    <string name="pc_ytm_over">YouTube Musicのログインが切れました。設定からもう一度ログインしてください。</string>
     <!-- the phone's text under the same name, said of a PC -->
     <string name="ytm_account_note">SirenはYouTubeのログインCookieだけを、このPCにWindowsアカウントで暗号化して保存します。曲はSiren自身のプレーヤーで再生されます。ログアウトしてもSpotifyのログインはそのままです。</string>
     <!-- the check of Soloist (docs/SOLOIST_PLAN.md S0) -->

@@ -234,6 +234,10 @@ private fun YtmAccount(app: PcApp) {
         if (signed != null) {
             GroupRow(signed.name.ifEmpty { null } ?: stringResource(R.string.connected), BIcon.PROFILE)
             GroupSeparator()
+            if (app.ytmOver) {
+                GroupRow(stringResource(R.string.ytm_signin), BIcon.LINK, stringResource(R.string.pc_ytm_over), { app.ytmSignIn() })
+                GroupSeparator()
+            }
             GroupRow(stringResource(R.string.logout), BIcon.LOGOUT, onClick = { app.ytmSignOut() })
         } else {
             GroupRow(stringResource(R.string.not_connected), BIcon.PROFILE)
