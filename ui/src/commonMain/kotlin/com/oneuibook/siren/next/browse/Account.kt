@@ -2,16 +2,14 @@ package com.oneuibook.siren.next.browse
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
-import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,12 +52,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
-import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -76,20 +69,25 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ui.CoverMoves
+import com.oneuibook.siren.next.ui.PlayerMotion
+import com.oneuibook.siren.next.ui.fingerDrag
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.sign
 
 /**
  * The account picture's swipe, one for the picture at a page's top right and the popup's card (user 12-23 "메뉴 안열어도
  * 계정 스와이프 되게", "옆에서 나타나지도 않고 박스 밖으로 사라짐"): [count] places stand side by side, [now] the chosen one, the
- * finger moves the row, and letting go brings the next one in or the same one back. [pick] is called once, when the row
- * has come to rest on another place: looking at the next account asks nothing. Kept by the model, because picking
- * replaces the page with the picture on it.
+ * finger moves the row, and letting go brings the next one in or the same one back. The popup's toggle moves the same row
+ * (user 12-23, docs/SMALL_MOTION_PLAN.md 1): its fill stands where the card does, on every frame. [pick] is called once,
+ * when the row has come to rest on another place: looking at the next account asks nothing, and a place only passed is
+ * never made. Kept by the model, because picking replaces the page with the picture on it.
  */
 @Stable
 class AccountSwipe(private val count: () -> Int, private val now: () -> Int, private val pick: (Int) -> Unit) {
@@ -119,7 +117,8 @@ class AccountSwipe(private val count: () -> Int, private val now: () -> Int, pri
     /** [by] in widths of the picture or card, rightwards positive. At most one place a swipe; past either end it gives a little. */
     internal fun drag(by: Float) {
         val base = goal ?: return
-        raw = (raw - by).coerceIn(-1f, 1f)
+        // (caught on a longer way of the toggle's, it goes on from there)
+        raw = (raw - by).coerceIn(minOf(-1f, raw0), maxOf(1f, raw0))
         pos = base + if (raw != 0f && base + sign(raw).toInt() !in 0 until count()) CoverMoves.rubber(raw, 1f) else raw
     }
 
@@ -131,22 +130,51 @@ class AccountSwipe(private val count: () -> Int, private val now: () -> Int, pri
         val flick = if (speed != null && abs(speed) >= FLICK_DP_S) -sign(speed).toInt() else 0
         val next = base + way
         val goes = speed != null && way != 0 && next in 0 until count() && (flick == way || (flick == 0 && abs(moved) >= step))
-        val end = if (goes) next else base
+        settle(scope, if (goes) next else base, SETTLE_MS, SETTLE)
+    }
+
+    /** The toggle's [end] was tapped: the row goes there from where it stands, on its way to another place or at rest. */
+    internal fun go(scope: CoroutineScope, end: Int) {
+        if (end == to) return
+        start()
+        settle(scope, end, GLIDE_MS, PlayerMotion.OUT)
+    }
+
+    /** A finger on the toggle has the fill ([start] before it): [by] in places, no further than the last one either way. */
+    internal fun slide(by: Float) {
+        val base = goal ?: return
+        raw += by
+        pos = (base + raw).coerceIn(0f, count() - 1f)
+    }
+
+    /** It let the fill go: to the nearest place, or after a flick ([speed], places a second) the next one its way; null: called off. */
+    internal fun land(scope: CoroutineScope, speed: Float?) {
+        val base = goal ?: return
+        val end = when {
+            speed == null -> base
+            abs(speed) < FLICK_PLACES_S -> at.roundToInt()
+            speed > 0f -> ceil(at).toInt()
+            else -> floor(at).toInt()
+        }
+        settle(scope, end, GLIDE_MS, PlayerMotion.OUT)
+    }
+
+    private fun settle(scope: CoroutineScope, end: Int, ms: Int, ease: Easing) {
         goal = end
         // (undispatched: a page or popup going away with the finger down still ends its swipe)
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             val me = coroutineContext[Job]
             job = me
             try {
-                animate(at, end.toFloat(), animationSpec = tween(SETTLE_MS, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f))) { v, _ -> if (job === me) pos = v }
+                animate(at, end.toFloat(), animationSpec = tween(ms, easing = ease)) { v, _ -> if (job === me) pos = v }
             } finally {
                 if (job === me) { if (now() == from && end != from) pick(end); drop() }
             }
         }
     }
 
-    /** Another way of picking took over (the toggle): the row is at rest on the chosen place again. */
-    fun drop() {
+    /** The row is at rest on the chosen place. */
+    private fun drop() {
         job?.also { job = null }?.cancel()
         pos = null
         goal = null
@@ -154,6 +182,11 @@ class AccountSwipe(private val count: () -> Int, private val now: () -> Int, pri
 
     companion object {
         const val SETTLE_MS = 200
+        private val SETTLE = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+        /** The toggle's own glide, tapped or let go: quick at first, no way past the end. */
+        const val GLIDE_MS = 250
+        /** Places a second. */
+        const val FLICK_PLACES_S = 1.5f
         const val FLICK_DP_S = 300f
         /** How far a slow swipe goes to count, or half the picture if that is less. */
         const val STEP_DP = 48f
@@ -164,30 +197,8 @@ class AccountSwipe(private val count: () -> Int, private val now: () -> Int, pri
 private fun Modifier.accountSwipe(s: AccountSwipe): Modifier = composed {
     val scope = rememberCoroutineScope()
     pointerInput(s) {
-        awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false)
-            var over = 0f
-            var upright = false
-            val first = awaitHorizontalTouchSlopOrCancellation(down.id) { c, o ->
-                val d = c.position - down.position
-                if (abs(d.y) > abs(d.x)) upright = true
-                if (!upright) { c.consume(); over = o }
-            } ?: return@awaitEachGesture
-            val w = maxOf(1f, size.width.toFloat())
-            val track = VelocityTracker()
-            track.addPosition(down.uptimeMillis, down.position)
-            track.addPosition(first.uptimeMillis, first.position)
-            var up = false
-            s.start()
-            try {
-                s.drag(over / w)
-                up = horizontalDrag(first.id) { track.addPosition(it.uptimeMillis, it.position); s.drag(it.positionChange().x / w); it.consume() }
-                // (moves without a distance are not told above: the lift says how long the finger had been resting)
-                if (up) currentEvent.changes.firstOrNull { it.changedToUpIgnoreConsumed() }?.let { track.addPosition(it.uptimeMillis, it.position) }
-            } finally {
-                s.release(scope, minOf(AccountSwipe.STEP_DP.dp.toPx() / w, 0.5f), if (up) track.calculateVelocity().x / density else null)
-            }
-        }
+        fingerDrag(Orientation.Horizontal, strict = true, grab = s::start, move = { s.drag(it / maxOf(1f, size.width.toFloat())) },
+            letGo = { v -> s.release(scope, minOf(AccountSwipe.STEP_DP.dp.toPx() / maxOf(1f, size.width.toFloat()), 0.5f), v?.let { it / density }) })
     }
 }
 
@@ -280,7 +291,7 @@ fun AccountPopup(m: BrowseModel, a: BrowseActions) {
             }
             .background(pop, RoundedCornerShape(AccountSizes.POP_R_DP.dp)).border(1.dp, rim, RoundedCornerShape(AccountSizes.POP_R_DP.dp))
             .clickable(remember { MutableInteractionSource() }, null) {}) {
-            SourceToggle(m.modes, m.accountSwipe.to) { m.accountSwipe.drop(); m.pickMode(m.modes[it]) }
+            SourceToggle(m.modes, m.accountSwipe)
             ProfileCard(m, a) { close(it) }
             Row(Modifier.padding(start = AccountSizes.PAD_DP.dp, end = AccountSizes.PAD_DP.dp, top = AccountSizes.GAP_DP.dp, bottom = AccountSizes.PAD_DP.dp),
                 horizontalArrangement = Arrangement.spacedBy(AccountSizes.GAP_DP.dp)) {
@@ -295,30 +306,25 @@ fun AccountPopup(m: BrowseModel, a: BrowseActions) {
 
 /**
  * The Buds noise-control style toggle (old SourceToggle; user 12-03 "조금 작아도 됨"): a round button per place (every source
- * as one, then each source) on one track, the chosen one filled with the accent and the fill gliding to the one tapped, each source's name under it.
+ * as one, then each source) on one track, the chosen one filled with the accent, each source's name under it. The fill
+ * stands where the row of cards does ([AccountSwipe]): a tap sends both to that place, a finger on the toggle or on the
+ * card takes both with it.
  */
 @Composable
-fun SourceToggle(places: List<BrowseMode>, chosen: Int, pick: (Int) -> Unit) {
+fun SourceToggle(places: List<BrowseMode>, s: AccountSwipe) {
     val sources = places.map { it.source }
     val look = LocalLook.current
-    val at = remember { Animatable(chosen.toFloat()) }
-    LaunchedEffect(chosen) { at.animateTo(chosen.toFloat(), tween(280, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f))) }
+    val scope = rememberCoroutineScope()
     val local = stringResource(R.string.source_local)
     val all = stringResource(R.string.nav_source_all)
     val ink = if (look.dark) Color.White else Color(0xFF0A0A0C)
     val grey = Color(0xFF8E8C94)
-    val dens = LocalDensity.current
-    // (the taps are read as long as the popup is up: against what is chosen now, not what was when it opened)
-    val chosenNow by androidx.compose.runtime.rememberUpdatedState(chosen)
-    val pickNow by androidx.compose.runtime.rememberUpdatedState(pick)
-    BoxWithConstraints(Modifier.fillMaxWidth().height(AccountSizes.TOGGLE_H_DP.dp).testTag(TAG_SOURCE_TOGGLE).semantics { contentDescription = names(sources[chosen], local, all) }
-        .pointerInput(places) {
-            detectTapGestureUp { x ->
-                val w = size.width.toFloat()
-                val pad = with(dens) { (26 + AccountSizes.BTN_DP / 2f).dp.toPx() }
-                val i = sources.indices.minBy { abs(x - (pad + it * (w - 2 * pad) / (sources.size - 1))) }
-                if (i != chosenNow) pickNow(i)
-            }
+    BoxWithConstraints(Modifier.fillMaxWidth().height(AccountSizes.TOGGLE_H_DP.dp).testTag(TAG_SOURCE_TOGGLE).semantics { contentDescription = names(sources[s.to], local, all) }
+        .pointerInput(s, sources.size) {
+            val pad = (26 + AccountSizes.BTN_DP / 2f).dp.toPx()
+            fun step() = maxOf(1f, (size.width - 2 * pad) / (sources.size - 1))
+            fingerDrag(Orientation.Horizontal, grab = s::start, move = { s.slide(it / step()) }, letGo = { v -> s.land(scope, v?.let { it / step() }) },
+                tap = { o -> s.go(scope, sources.indices.minBy { abs(o.x - (pad + it * step())) }) })
         }) {
         val w = maxWidth
         val pad = (26 + AccountSizes.BTN_DP / 2f).dp
@@ -327,28 +333,28 @@ fun SourceToggle(places: List<BrowseMode>, chosen: Int, pick: (Int) -> Unit) {
         val r = (AccountSizes.BTN_DP / 2f).dp
         val track = if (look.dark) Color(0x1FFFFFFF) else Color(0x14000000)
         val base = if (look.dark) Color(0xFF2C2C30) else Color(0xFFE9E7EB)
+        // (the card gives a little past either end; the fill stays on the track)
+        fun at() = s.at.coerceIn(0f, sources.size - 1f)
         Canvas(Modifier.fillMaxSize()) {
             val th = 13.dp.toPx()
             drawRoundRect(track, Offset(cx(0f).toPx(), cy.toPx() - th / 2), Size((cx(sources.size - 1f) - cx(0f)).toPx(), th), CornerRadius(th / 2))
             for (i in sources.indices) drawCircle(base, r.toPx(), Offset(cx(i.toFloat()).toPx(), cy.toPx()))
-            drawCircle(look.accent, r.toPx(), Offset(cx(at.value).toPx(), cy.toPx()))
+            drawCircle(look.accent, r.toPx(), Offset(cx(at()).toPx(), cy.toPx()))
         }
-        sources.forEachIndexed { i, s ->
-            val on = (1f - abs(at.value - i)).coerceIn(0f, 1f)
+        sources.forEachIndexed { i, src ->
+            val on = (1f - abs(at() - i)).coerceIn(0f, 1f)
             // (the three rings are finer than the sources' glyphs: a little larger)
-            val g = if (s == null) 11.dp else 10.dp
-            Icon(icon(s), lerp(grey, Color.White, on), Modifier.offset(cx(i.toFloat()) - g, cy - g).size(g * 2))
+            val g = if (src == null) 11.dp else 10.dp
+            Icon(icon(src), lerp(grey, Color.White, on), Modifier.offset(cx(i.toFloat()) - g, cy - g).size(g * 2))
             // (four sources since 12-05: a label gets the room between two buttons and wraps to two lines, "YouTube / Music")
             val room = (w - pad * 2) / (sources.size - 1) + 2.dp
             Box(Modifier.offset(cx(i.toFloat()) - room / 2, cy + r + 5.dp).width(room), contentAlignment = Alignment.TopCenter) {
-                BasicText(names(s, local, all), style = TextStyle(fontSize = 11.5.sp, lineHeight = 13.sp, fontWeight = FontWeight.Medium, color = lerp(ink, look.accent, on),
+                BasicText(names(src, local, all), style = TextStyle(fontSize = 11.5.sp, lineHeight = 13.sp, fontWeight = FontWeight.Medium, color = lerp(ink, look.accent, on),
                     textAlign = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }
 }
-
-private suspend fun PointerInputScope.detectTapGestureUp(onUp: (Float) -> Unit) = detectTapGestures(onTap = { onUp(it.x) })
 
 /** The chosen place's profile card; a left or right swipe brings the next place's in from the side, inside the card's box. */
 @Composable
