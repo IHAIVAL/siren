@@ -211,6 +211,9 @@ tasks.withType<Test>().configureEach {
 // So do ui/SmallMotion*Test (docs/SMALL_MOTION_PLAN.md: small movements watched frame by frame).
 val smallMotion = "*.SmallMotion*Test"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(smallMotion) } }
+// And the CiderMotion*Test (docs/CIDER_MOTION_PLAN.md 8), watched the same way.
+val ciderMotion = "*.CiderMotion*Test"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(ciderMotion) } }
 // golden/ (golden/README.md) is read by golden/GoldenTest: a changed answer there runs the unit tests again.
 tasks.withType<Test>().configureEach {
     if (name == "testDebugUnitTest") {
@@ -227,6 +230,7 @@ afterEvaluate {
         classpath = files(provider { unit.get().classpath })
         filter { includeTestsMatching("*.BehaviourTest"); includeTestsMatching("*.LyricsShotTest"); includeTestsMatching("*.LyricsKeep*Test"); includeTestsMatching("*.PouredAheadTest"); includeTestsMatching("*.PlayerMovesTest"); includeTestsMatching("*.PlayerAheadTest"); includeTestsMatching("*.CaptionClockTest"); includeTestsMatching("*.ListingRetryTest"); includeTestsMatching("*.ArtistPageTest"); includeTestsMatching("*.ArtistPageWideTest"); includeTestsMatching("*.SearchPageTest"); includeTestsMatching("*.AlbumPageTest"); includeTestsMatching("*.AlbumPageWideTest"); includeTestsMatching("*.SharedCoverSheetTest"); includeTestsMatching("*.SongPickPageTest"); includeTestsMatching("*.SearchPeekPageTest"); includeTestsMatching("*.RailWidthDragTest"); includeTestsMatching("*.RailWidthLocalDragTest"); includeTestsMatching("*.YtmSearchOrderTest"); includeTestsMatching("*.SharedCopyPageTest"); includeTestsMatching("*.ArtChangeDemoTest"); includeTestsMatching("*.LinkSettingsPairTest"); includeTestsMatching("*.RecentAllPageTest"); includeTestsMatching("*.UnifiedHomePageTest"); includeTestsMatching("*.WidgetSettingsPageTest"); includeTestsMatching("*.CoverEditorTest"); includeTestsMatching("*.SearchSpeedTest"); includeTestsMatching("*.YtmTapTest"); includeTestsMatching("*.SearchStillTest"); includeTestsMatching("*.SearchFieldTest"); includeTestsMatching("*.FieldShotTest"); includeTestsMatching("*.SirenFieldTest"); includeTestsMatching("*.SearchShotTest"); includeTestsMatching("*.SearchFlowPageTest"); includeTestsMatching("*.SearchAllPageTest"); includeTestsMatching("*.PageFoot*Test"); includeTestsMatching("*.CanvasEdge*Test"); includeTestsMatching("*.FlipShrink*Test"); includeTestsMatching("*.AccountSwipeTest"); includeTestsMatching("*.UnifiedPagesTest"); includeTestsMatching("*.UnifiedPlacesTest"); includeTestsMatching("*.WatchSettingsShotTest") }
         filter { includeTestsMatching(smallMotion) }
+        filter { includeTestsMatching(ciderMotion) }
         setForkEvery(1)
         testLogging { events("failed") }
         mustRunAfter(unit)

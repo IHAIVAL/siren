@@ -432,9 +432,10 @@ internal fun RecentTileGrid(tiles: List<BrowseItem>, /** Each with its source's 
     RecentTilesLayout(tiles.size, { i -> tiles[i].uri.ifEmpty { tiles[i].type + tiles[i].id } }) { i, h ->
         val t = tiles[i]
         val from = if (marks) UnifiedLibrary.markOf(t) else null
-        if (from == null) RecentTile(t, h, Modifier.testTag(TAG_RECENT)) { open(t) }
-        else Box {
-            RecentTile(t, h, Modifier.fillMaxWidth().testTag(TAG_RECENT)) { open(t) }
+        val tile = rememberTile(t, RECENT_ROUND)
+        if (from == null) RecentTile(t, h, Modifier.testTag(TAG_RECENT), tile, own = true) { open(t) }
+        else Box(Modifier.tile(tile)) {
+            RecentTile(t, h, Modifier.fillMaxWidth().testTag(TAG_RECENT), tile, own = false) { open(t) }
             SourceBadge(from, Modifier.padding(start = h - 17.dp, top = h - 17.dp).size(15.dp))
         }
     }
@@ -481,6 +482,7 @@ internal fun RecentTilesLayout(count: Int, key: (Int) -> Any, tile: @Composable 
 }
 
 internal const val TAG_RECENT = "recent_tile"
+private val RECENT_ROUND = 10.dp
 internal const val TAG_RECENT_ALL = "recent_all"
 /** Home's grid holds this many recent places; its page ([RecentAllPage]) up to [RECENT_ALL]. */
 internal const val RECENT_HOME = 8
@@ -543,9 +545,9 @@ object RecentTiles {
 }
 
 @Composable
-private fun RecentTile(it: BrowseItem, h: androidx.compose.ui.unit.Dp, modifier: Modifier, onClick: () -> Unit) {
+private fun RecentTile(it: BrowseItem, h: androidx.compose.ui.unit.Dp, modifier: Modifier, /** What its page grows out of; [own]: this alone, with nothing standing on it. */ tile: Tile?, own: Boolean, onClick: () -> Unit) {
     val look = LocalLook.current
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(RECENT_ROUND)
     // (2.5.1 A-2, design C: on home the tile is frosted glass; elsewhere as it was. 2.8.0, user 12-12 "최근 재생 너무 눈에 안띈다 /
     // 유리판은 좋은데 거기도 커버빛은 별로야": a lighter plate of its own, a neutral grey over the blur so the cover's colours
     // behind barely tint it, and a thin rim, so it stands off the home's cover-coloured wash)
@@ -553,7 +555,7 @@ private fun RecentTile(it: BrowseItem, h: androidx.compose.ui.unit.Dp, modifier:
     val face = if (back != null) Modifier.glass(back, shape, RecentTiles.plate(look.dark), look.dark, com.oneuibook.siren.next.look.Glass.MIN_BLUR,
         rawTint = true, shadow = 0f).border(0.7.dp, RecentTiles.rim(look.dark), shape)
     else Modifier.background(look.chip, shape)
-    Row(modifier.height(h).pressable(Press.BUTTON, onClick).then(face), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.height(h).pressable(Press.BUTTON, tile.tap(onClick)).tile(tile.takeIf { own }).then(face), verticalAlignment = Alignment.CenterVertically) {
         val glyph = when { it.type == "liked" -> BIcon.HEART; it.isArtist -> BIcon.ARTIST; else -> BIcon.NOTE }
         Box(Modifier.size(h).background(Color.Transparent, shape)) {
             Art(it.image, Modifier.size(h), if (it.isArtist) CircleShape else RoundedCornerShape(topStart = 10.dp, bottomStart = 10.dp), px = 160, glyph = glyph)

@@ -542,8 +542,9 @@ private fun Discography(m: BrowseModel, a: BrowseActions, all: List<BrowseItem>,
 @Composable
 fun ReleaseCard(it: BrowseItem, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
     val look = LocalLook.current
-    Column(Modifier.width(size).pressable(Press.ROW, onClick)) {
-        Art(it.image, Modifier.size(size), RoundedCornerShape(20.dp), rim = true)
+    val tile = rememberTile(it, 20.dp)
+    Column(Modifier.width(size).pressable(Press.ROW, tile.tap(onClick))) {
+        Art(it.image, Modifier.size(size).tile(tile), RoundedCornerShape(20.dp), rim = true)
         BasicText(it.title, Modifier.fillMaxWidth().padding(top = 8.dp), style = Type.cardTitle.copy(color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
         BasicText(it.releaseDate.take(4), Modifier.padding(top = 2.dp), style = Type.cardSub.copy(color = look.text2), maxLines = 1)
     }

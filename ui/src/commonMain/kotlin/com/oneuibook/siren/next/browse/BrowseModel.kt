@@ -194,6 +194,8 @@ class BrowseModel(
      * info / turned cover, before the pages'): the player sets it; true = it took the Back.
      */
     var backFirst: (() -> Boolean)? = null
+    /** Whether [backFirst] would take a Back now (asked while a finger is still swiping back). */
+    var backHeld: (() -> Boolean)? = null
 
     private val _profile = MutableStateFlow<Profile?>(null)
     val profile: StateFlow<Profile?> = _profile
@@ -351,14 +353,19 @@ class BrowseModel(
         (r as? Route.Detail)?.item?.let(::knowYtm)
         (r as? Route.Artist)?.item?.let(::knowYtm)
         stacks.getValue(tab) += r
+        grow.opened(tab, stacks.getValue(tab).size, r)
     }
+    /** The pages that come out of the tile that was tapped, and go back into it. */
+    internal val grow = TileGrow()
     /** The page of [from], when it is the one on top, gives way to that of [to], the same on another source: Back goes where it came from. */
     fun swap(from: BrowseItem, to: BrowseItem) {
         val s = stacks.getValue(tab)
         val top = when (val r = s.lastOrNull()) { is Route.Detail -> r.item; is Route.Artist -> r.item; else -> null }
         if (top?.uri != from.uri) return
         knowYtm(to)
+        val was = s.last()
         s[s.lastIndex] = if (to.isArtist) Route.Artist(to) else Route.Detail(to)
+        grow.swapped(tab, s.size, was, s.last())
     }
     /** [t] with [pages] open on it, as they were (the PC's back and forward). */
     fun show(t: Tab, pages: List<Route>) {

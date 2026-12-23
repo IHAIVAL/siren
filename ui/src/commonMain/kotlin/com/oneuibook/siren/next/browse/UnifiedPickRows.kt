@@ -49,9 +49,11 @@ internal fun MarkedRail(m: BrowseModel, a: BrowseActions, title: Int, number: In
 @Composable
 internal fun MarkedCard(it: BrowseItem, size: Dp, onClick: () -> Unit) {
     val from = if (it.isArtist) null else UnifiedLibrary.markOf(it)
-    Box {
-        CoverCard(it, size, onClick)
-        if (from != null) Box(Modifier.size(size)) {
+    if (from == null) { CoverCard(it, size, onClick); return }
+    val tile = rememberTile(it, COVER_CARD_ROUND)
+    Box(Modifier.tile(tile)) {
+        CoverCard(it, size, tile, null, onClick)
+        Box(Modifier.size(size)) {
             Box(Modifier.align(Alignment.TopEnd).padding(7.dp).testTag(TAG_CARD_MARK)) { SourceMarks(listOf(from), 20.dp) }
         }
     }
@@ -93,7 +95,7 @@ private fun MixCard(x: SirenMix, name: String, size: Dp, onClick: () -> Unit) {
         MixKind.MISSED -> stringResource(R.string.mix_missed_line)
         MixKind.NIGHT -> stringResource(R.string.mix_night_line)
     })
-    CoverCard(BrowseItem("mix", x.kind.id, x.uri, name, line), size, art = {
+    CoverCard(BrowseItem("mix", x.kind.id, x.uri, name, line), size, null, art = {
         val (top, foot) = when (x.kind) {
             MixKind.OFTEN -> Color(0xFF483496) to Color(0xFF181236)
             MixKind.ARTIST -> Color(0xFF60646C) to Color(0xFF1A1C22)

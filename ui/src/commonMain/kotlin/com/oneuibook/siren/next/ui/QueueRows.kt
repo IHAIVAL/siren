@@ -141,10 +141,10 @@ private const val SWEEP = 0.4f
  * The songs of 이어서 재생 (old queueRow + tapToPlay): a tap plays from that song. In the app's own queue ([edit]) a row is
  * taken by its grip, or held anywhere, and put in another place, and swept to the left it goes out (UNIFIED_MODE_PLAN §4.3).
  * [there]: another device plays, which has Spotify's songs only: the others are faint, and passed over. Only the first
- * [made] rows are made ([QueueAhead]).
+ * [made] rows are made ([QueueAhead]). [under]: how much of the list's foot is out of the window, px ([PanelPull]).
  */
 @Composable
-internal fun QueueRows(rows: List<Track>, now: Track?, edit: QueueEdit, there: Boolean, scroll: ScrollState, made: Int = Int.MAX_VALUE, play: (Int) -> Unit) {
+internal fun QueueRows(rows: List<Track>, now: Track?, edit: QueueEdit, there: Boolean, scroll: ScrollState, made: Int = Int.MAX_VALUE, under: () -> Float = { 0f }, play: (Int) -> Unit) {
     val scope = rememberCoroutineScope()
     var turn by remember { mutableIntStateOf(0) }
     // (the rows are the queue's again: what was held belongs to the ones before)
@@ -160,7 +160,7 @@ internal fun QueueRows(rows: List<Track>, now: Track?, edit: QueueEdit, there: B
     val edge by remember(held) {
         derivedStateOf {
             val y = place + held.top - scroll.value
-            if (!held.held || held.row <= 0f) 0 else if (y < held.row / 2f) -1 else if (y > scroll.viewportSize - held.row * 1.5f) 1 else 0
+            if (!held.held || held.row <= 0f) 0 else if (y < held.row / 2f) -1 else if (y > scroll.viewportSize - under() - held.row * 1.5f) 1 else 0
         }
     }
     if (edge != 0) LaunchedEffect(held, edge) {

@@ -387,7 +387,8 @@ private fun KeepChip(net: com.oneuibook.siren.next.net.NetMusic, nets: List<Stri
 @Composable
 fun PosterCard(it: BrowseItem, w: Dp, cover: Boolean, caption: String, onClick: () -> Unit) {
     val shape = RoundedCornerShape(24.dp)
-    Box(Modifier.size(w, w * (if (cover) 1.08f else 1.30f)).pressable(Press.BUTTON, onClick).semantics { contentDescription = it.title }) {
+    val tile = rememberTile(it, 24.dp)
+    Box(Modifier.size(w, w * (if (cover) 1.08f else 1.30f)).pressable(Press.BUTTON, tile.tap(onClick)).tile(tile).semantics { contentDescription = it.title }) {
         Art(it.bigImage ?: it.image, Modifier.matchParentSize(), shape, px = 640)
         // (the fade starts 38 % down: clear, 10 %, 44 %, 75 % black at 0, 36, 72 and 100 % of the rest)
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color(0x00000000), 0.38f to Color(0x00000000),
