@@ -14,7 +14,7 @@
 - **묻지 않고 정한 것**(바꾸기 쉬움): 줄 고르기는 전체 화면이고 미리보기는 마지막 단계에만. "번역 포함"은 휴대폰에서 버튼 바로 위. 마지막에 공유한 모양을 기억. 커버가 없으면 두 모양만. 그림과 함께 링크도 글로 보냄. 곡만 공유할 때 가사 화면 카드는 옆으로 긴 그림. 발음·백그라운드 보컬은 넣지 않음.
 - **지운 테스트**(지운 기능의 것): `LyricsEditTest.aCardTakesThePickedLineAndAFewAfterItBlankOnesSkipped`(이어지는 4줄 고르기), `SmallMotionSheetsTest`·`SmallMotionBackTest`의 "lyrics to share" 줄(아래 시트가 아니게 됨). `LyricsEditTest.theCardIsDrawnAndOnlyPlainNamesInItsFolderAreServed`는 `ShareCardTest`로 옮김.
 - **새 테스트**: `ShareCardTest`, `SharePlacesTest`, `ShareJobTest`, 앱 전체를 손가락으로 움직이는 `SmallMotionShareTest`(길게 누름, 탭과 스크롤은 그대로, 다섯 줄, 뒤로, 보낸 PNG가 보던 그림과 같음, 링크만 보내기).
-  전체 결과: 폰 단위 2,131개(건너뜀 103, 전과 같음)와 화면 동작 126개, 실패 0. PC 앱은 컴파일 확인.
+  전체 결과: 폰 단위 2,131개(건너뜀 103, 전과 같음)와 화면 동작 126개, 실패 0. PC 앱 62개, 실패 0.
 - 앱 화면으로 그린 그림: 프로젝트 폴더 `lyrics-share/app/`(가사 문장은 지어낸 것).
 
 [실기기]
