@@ -24,7 +24,19 @@
     <string name="lyrics_edit_check_plain">Plain lyrics · %1$d lines</string>
     <string name="lyrics_edit_check_trans">%1$d translated</string>
     <string name="lyrics_share">Share lyrics</string>
-    <string name="lyrics_share_pick">Share from this line</string>
+    <string name="share_next">Next</string>
+    <string name="share_lines_count">Lines chosen: %1$d</string>
+    <string name="share_lines_hint">Tap lines to add or remove them</string>
+    <string name="share_lines_full">Up to %1$d lines fit</string>
+    <string name="share_pick">Pick a picture</string>
+    <string name="share_card">Card</string>
+    <string name="share_story">Story</string>
+    <string name="share_trans">Translation</string>
+    <string name="share_lines_again">Change lines</string>
+    <string name="share_link">Send the link only</string>
+    <string name="share_look_cover">Cover</string>
+    <string name="share_look_page">Lyrics page</string>
+    <string name="share_look_glass">Glass card</string>
     <!-- the source line above the first lyric and under the last (old Lyrics.sourceLine) -->
     <string name="lyrics_top_lyrics">Lyrics %1$s</string>
     <string name="lyrics_top_trans">Translation %1$s</string>

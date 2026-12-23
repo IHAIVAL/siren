@@ -106,8 +106,8 @@ class SirenApp : Application() {
     var linking by androidx.compose.runtime.mutableStateOf<com.oneuibook.siren.next.state.Track?>(null)
     /** The song whose lyrics are being written or edited by hand ("가사 직접 입력·편집", old LyricsEdit). */
     var editing by androidx.compose.runtime.mutableStateOf<com.oneuibook.siren.next.state.Track?>(null)
-    /** The song whose "가사 공유" line list is up (old shareLyricsMenu). */
-    var sharing by androidx.compose.runtime.mutableStateOf<com.oneuibook.siren.next.browse.ShareLines?>(null)
+    /** What the share screen is up for: a song's lyrics ("가사 공유", a long press on a line), a song, an album or a playlist. */
+    var sharing by androidx.compose.runtime.mutableStateOf<com.oneuibook.siren.next.browse.ShareJob?>(null)
     /** 3.2.0 C3: the "내 움직이는 커버" sheet's song / album, or null. */
     var myMotionAsk by androidx.compose.runtime.mutableStateOf<com.oneuibook.siren.next.browse.MyMotionAsk?>(null)
     /** 3.3.0 E3: the cover edit screen, over everything (a photo of the user's cover, a shared playlist's cover). */

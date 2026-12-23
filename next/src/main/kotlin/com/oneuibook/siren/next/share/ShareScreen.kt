@@ -1,0 +1,374 @@
+package com.oneuibook.siren.next.share
+
+import android.graphics.Bitmap
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.SirenApp
+import com.oneuibook.siren.next.art.Art
+import com.oneuibook.siren.next.browse.BIcon
+import com.oneuibook.siren.next.browse.Chip
+import com.oneuibook.siren.next.browse.Icon
+import com.oneuibook.siren.next.browse.ItemMenu
+import com.oneuibook.siren.next.browse.LocalLook
+import com.oneuibook.siren.next.browse.PickBox
+import com.oneuibook.siren.next.browse.Press
+import com.oneuibook.siren.next.browse.Press.pressable
+import com.oneuibook.siren.next.browse.ShareJob
+import com.oneuibook.siren.next.browse.SquircleShape
+import com.oneuibook.siren.next.browse.Type
+import com.oneuibook.siren.next.ui.StatusInk
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+internal const val TAG_SHARE = "share_screen"
+internal const val TAG_SHARE_LINE = "share_line"
+internal const val TAG_SHARE_NEXT = "share_next"
+internal const val TAG_SHARE_SHOT = "share_shot"
+internal const val TAG_SHARE_GO = "share_go"
+internal const val TAG_SHARE_OTHER = "share_other"
+
+private val EASE = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+/** The list of lines and the buttons are no wider than this. */
+private const val LINES_W = 720
+private const val BUTTONS_W = 520
+/** From this wide the lines and the controls have room beside each other; under this tall (a phone on its side) they must. */
+private const val WIDE = 600
+private const val LOW = 480
+private const val PREF_LOOK = "share_look"
+
+/** What is chosen on the share screen, for as long as it is up. */
+@Stable
+internal class ShareChoice(val job: ShareJob, last: String?) {
+    /** The lines' step is over, or there is none. */
+    var picking by mutableStateOf(job.lines.isEmpty())
+    var lines by mutableStateOf(if (job.at in job.lines.indices) setOf(job.at) else emptySet())
+        private set
+    var trans by mutableStateOf(true)
+    var size by mutableStateOf(ShareCard.Size.CARD)
+    var look by mutableStateOf(ShareCard.Look.entries.firstOrNull { it.name == last } ?: ShareCard.Look.entries.first())
+
+    val full: Boolean get() = lines.size >= ShareJob.MOST
+    val hasTrans: Boolean get() = lines.any { job.lines[it].trans != null }
+
+    /** Line [i] tapped: on the picture, or off it again; one more than fits is left out. */
+    fun toggle(i: Int) { if (i in lines) lines -= i else if (!full) lines += i }
+
+    /** The picture's words: the chosen lines in the song's order. */
+    fun words() = ShareCard.Words(job.title, job.artist, lines.sorted().map { i -> job.lines[i].let { if (trans) it else it.copy(trans = null) } })
+}
+
+/**
+ * The share screen, over everything (docs/LYRICS_SHARE_PLAN.md). A song's lyrics: the lines are chosen, then the picture,
+ * from the three finished ones side by side (user 12-23 "셋 넣고 마지막에 이미지 선택기처럼"). A song, an album, a playlist (user
+ * 12-23 "곡 공유창도 비슷하게"): the pictures at once, and "링크만 보내기" sends the link as before.
+ */
+@Composable
+fun ShareScreen(app: SirenApp, job: ShareJob, onClose: () -> Unit) {
+    val look = LocalLook.current
+    val scope = rememberCoroutineScope()
+    val prefs = app.browse.prefs
+    val c = remember(job) { ShareChoice(job, prefs.getString(PREF_LOOK, null)) }
+    val k = remember(job) { Animatable(0f) }
+    var leaving by remember(job) { mutableStateOf(false) }
+    LaunchedEffect(job) { k.animateTo(1f, tween(350, easing = EASE)) }
+    val leave: () -> Unit = { if (!leaving) { leaving = true; scope.launch { k.animateTo(0f, tween(200)); onClose() } } }
+    val back: () -> Unit = { if (c.picking && job.lines.isNotEmpty()) c.picking = false else leave() }
+    BackHandler(onBack = back)
+    DisposableEffect(look.dark) { StatusInk.over = !look.dark; onDispose { StatusInk.over = null } }
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = k.value; translationY = (1f - k.value) * 40.dp.toPx() }
+        .background(look.bg).pointerInput(Unit) { detectTapGestures {} }.testTag(TAG_SHARE)) {
+        AnimatedContent(c.picking, Modifier.fillMaxSize(), transitionSpec = {
+            if (targetState) (slideInHorizontally(tween(350, easing = EASE)) { it / 4 } + fadeIn(tween(250))) togetherWith fadeOut(tween(200))
+            else fadeIn(tween(250)) togetherWith (slideOutHorizontally(tween(300, easing = EASE)) { it / 4 } + fadeOut(tween(200)))
+        }, label = "share") { picking ->
+            if (picking) Pictures(app, c, back, leave) else Lines(c, back) { c.picking = true }
+        }
+    }
+}
+
+/** The page's head: ✕ or back, the name, a line under it, and what stands at its right end. */
+@Composable
+private fun Head(icon: BIcon, back: () -> Unit, title: String, sub: String?, modifier: Modifier = Modifier, end: @Composable RowScope.() -> Unit = {}) {
+    val look = LocalLook.current
+    Row(modifier.fillMaxWidth().height(64.dp).padding(start = 12.dp, end = 20.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.size(44.dp).pressable(Press.ICON, back, stringResource(if (icon == BIcon.CLOSE) R.string.close else R.string.share_lines_again))
+            .background(look.chip, SquircleShape), contentAlignment = Alignment.Center) { Icon(icon, look.text, Modifier.size(22.dp), size = 16f) }
+        Column(Modifier.weight(1f).padding(start = 6.dp)) {
+            BasicText(title, style = Type.barTitle.copy(color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!sub.isNullOrEmpty()) BasicText(sub, Modifier.padding(top = 1.dp), style = Type.caption.copy(color = look.text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        end()
+    }
+}
+
+private fun names(job: ShareJob) = listOf(job.title, job.artist).filter { it.isNotBlank() }.joinToString(" · ")
+
+// ---- the lines ----
+
+/** The song's lines with a check box each, up to [ShareJob.MOST] of them, next to each other or not. */
+@Composable
+private fun Lines(c: ShareChoice, close: () -> Unit, next: () -> Unit) {
+    val look = LocalLook.current
+    val job = c.job
+    // (the line it was opened with in sight, two before it)
+    val list = rememberLazyListState((c.lines.minOrNull() ?: 0).minus(2).coerceAtLeast(0))
+    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.widthIn(max = LINES_W.dp).fillMaxSize()) {
+            Head(BIcon.CLOSE, close, stringResource(R.string.lyrics_share), names(job))
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, contentPadding = PaddingValues(top = 6.dp, bottom = 96.dp)) {
+                itemsIndexed(job.lines) { i, l ->
+                    val on = i in c.lines
+                    // (as many chosen as fit: the others can't be added, and go faint)
+                    val k = if (on) 1f else if (c.full) 0.4f else 0.75f
+                    Row(Modifier.fillMaxWidth().testTag("$TAG_SHARE_LINE:$i").pressable(Press.ROW, { c.toggle(i) }).semantics { selected = on }
+                        .padding(start = 14.dp, end = 20.dp, top = 9.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PickBox(on, false)
+                        Column(Modifier.weight(1f).padding(start = 6.dp).alpha(k)) {
+                            BasicText(l.text, style = TextStyle(fontSize = 17.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, color = look.text))
+                            l.trans?.let { BasicText(it, Modifier.padding(top = 2.dp), style = TextStyle(fontSize = 13.5.sp, color = look.text2)) }
+                        }
+                    }
+                }
+            }
+        }
+        val n = c.lines.size
+        Row(Modifier.align(Alignment.BottomCenter).widthIn(max = LINES_W.dp).fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 10.dp).height(64.dp)
+            .background(look.card, SquircleShape).border(0.8.dp, look.cardRim, SquircleShape).padding(start = 20.dp, end = 10.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                BasicText(stringResource(R.string.share_lines_count, n), style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = look.text), maxLines = 1)
+                BasicText(if (c.full) stringResource(R.string.share_lines_full, ShareJob.MOST) else stringResource(R.string.share_lines_hint), Modifier.padding(top = 2.dp),
+                    style = TextStyle(fontSize = 12.5.sp, color = look.text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Row(Modifier.testTag(TAG_SHARE_NEXT).height(42.dp).alpha(if (n == 0) 0.45f else 1f).pressable(Press.BUTTON, { if (c.lines.isNotEmpty()) next() })
+                .semantics { if (n == 0) disabled() }
+                .background(look.accent, SquircleShape).padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+                BasicText(stringResource(R.string.share_next), style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White))
+            }
+        }
+    }
+}
+
+// ---- the pictures ----
+
+/** The pictures laid out for [words] and [size], and those drawn already. */
+private class Shots(val words: ShareCard.Words, val size: ShareCard.Size, val plans: List<ShareCard.Plan>, val made: Map<ShareCard.Look, Bitmap>)
+
+/**
+ * The finished pictures of what is chosen, all three drawn on worker threads. Their empty places stand first; once there
+ * are pictures, those stay until all of the next ones are there and change places with them at once.
+ */
+@Composable
+private fun shots(app: SirenApp, c: ShareChoice): Shots? {
+    val job = c.job
+    val words = c.words()
+    val size = c.size
+    var now by remember(job) { mutableStateOf<Shots?>(null) }
+    val art = remember(job) { arrayOfNulls<Result<Art?>>(1) }
+    LaunchedEffect(words, size) {
+        fun plans(cover: Boolean) = ShareCard.looks(cover).map { ShareCard.plan(it, size, words) }
+        if (now == null) now = Shots(words, size, withContext(Dispatchers.Default) { plans(job.artUrl != null) }, emptyMap())
+        val a = art[0] ?: withContext(Dispatchers.IO) { runCatching { app.art.once(job.track, job.artUrl) } }.also { art[0] = it }
+        now = withContext(Dispatchers.Default) {
+            val plans = plans(a.getOrNull() != null)
+            val made = plans.map { p -> async { runCatching { ShareCard.draw(p, a.getOrNull()) }.getOrNull()?.let { p.look to it } } }.awaitAll()
+            Shots(words, size, plans, made.filterNotNull().toMap())
+        }
+    }
+    return now
+}
+
+/** The last step: the finished pictures, large, side by side; one tap picks one, the button shares it. */
+@Composable
+private fun Pictures(app: SirenApp, c: ShareChoice, back: () -> Unit, leave: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val job = c.job
+    val song = job.lines.isEmpty()
+    val s = shots(app, c)
+    val looks = s?.plans.orEmpty().map { it.look }
+    val chosen = c.look.takeIf { it in looks } ?: looks.firstOrNull()
+    // (what is shared is the picture shown: not while another one is being drawn in its place)
+    val ready = s?.takeIf { it.words == c.words() && it.size == c.size }?.made?.get(chosen)
+    var busy by remember { mutableStateOf(false) }
+    val fail = { app.browse.menu.say(R.string.action_failed) }
+    val go: () -> Unit = {
+        if (ready != null && !busy) {
+            busy = true
+            chosen?.let { app.browse.prefs.edit().putString(PREF_LOOK, it.name).apply() }
+            scope.launch {
+                val f = withContext(Dispatchers.IO) { ShareCard.write(ctx, ready, if (song) "song" else "lyrics") }
+                val title = ctx.getString(if (song) R.string.share else R.string.lyrics_share)
+                if (f == null || runCatching { ctx.startActivity(ShareCard.intent(ctx, f, job.link.ifEmpty { names(job) }, title)) }.isFailure) fail()
+                leave()
+            }
+        }
+    }
+    val other: () -> Unit = { if (song) { if (!ItemMenu.shareLink(ctx, job.link)) fail(); leave() } else back() }
+    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+        val low = maxHeight < LOW.dp
+        val head = @Composable { chips: @Composable RowScope.() -> Unit ->
+            Head(if (song) BIcon.CLOSE else BIcon.BACK, back, stringResource(R.string.share_pick), names(job), end = chips)
+        }
+        if (low) Row(Modifier.fillMaxSize()) {
+            Shelf(s, chosen, Modifier.weight(1f).fillMaxHeight().padding(vertical = 12.dp)) { c.look = it }
+            Column(Modifier.width(336.dp).fillMaxHeight()) {
+                head {}
+                Row(Modifier.padding(start = 20.dp, top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Trans(c); Sizes(c) }
+                Box(Modifier.weight(1f))
+                Buttons(song, ready != null, other, go)
+            }
+        } else Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            val wide = this@BoxWithConstraints.maxWidth >= WIDE.dp
+            head { if (wide) Trans(c); Sizes(c) }
+            Shelf(s, chosen, Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp)) { c.look = it }
+            if (!wide && c.hasTrans) Box(Modifier.padding(top = 10.dp)) { Trans(c) }
+            Buttons(song, ready != null, other, go)
+        }
+    }
+}
+
+@Composable
+private fun Sizes(c: ShareChoice) {
+    for (z in ShareCard.Size.entries) Chip(stringResource(if (z == ShareCard.Size.CARD) R.string.share_card else R.string.share_story), c.size == z) { c.size = z }
+}
+
+/** "번역 포함", where a chosen line has a translation. */
+@Composable
+private fun Trans(c: ShareChoice) {
+    if (c.hasTrans) Chip((if (c.trans) "✓ " else "") + stringResource(R.string.share_trans), c.trans) { c.trans = !c.trans }
+}
+
+/** The two wide buttons: the lines again or the link alone, and the picture. */
+@Composable
+private fun Buttons(song: Boolean, ready: Boolean, other: () -> Unit, go: () -> Unit) {
+    val look = LocalLook.current
+    @Composable fun RowScope.Wide(text: String, ground: Color, ink: Color, tag: String, on: Boolean, tap: () -> Unit) {
+        Box(Modifier.weight(1f).height(52.dp).testTag(tag).alpha(if (on) 1f else 0.45f).pressable(Press.BUTTON, tap)
+            .semantics { if (!on) disabled() }.background(ground, SquircleShape).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+            BasicText(text, style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+    Row(Modifier.widthIn(max = BUTTONS_W.dp).fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Wide(stringResource(if (song) R.string.share_link else R.string.share_lines_again), look.chip, look.text, TAG_SHARE_OTHER, true, other)
+        Wide(stringResource(R.string.share), look.accent, Color.White, TAG_SHARE_GO, ready, go)
+    }
+}
+
+/** The pictures side by side ([SharePlaces]), as large as the room shows all of them. */
+@Composable
+private fun Shelf(s: Shots?, chosen: ShareCard.Look?, modifier: Modifier, pick: (ShareCard.Look) -> Unit) {
+    val look = LocalLook.current
+    BoxWithConstraints(modifier) {
+        if (s == null) return@BoxWithConstraints
+        val laid = SharePlaces.of(maxWidth.value - 2 * SIDE, maxHeight.value - 2 * EDGE, s.plans.map { it.h / ShareCard.W.toFloat() })
+        Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            Box(Modifier.fillMaxWidth().height((laid.h + 2 * EDGE).dp.coerceAtLeast(this@BoxWithConstraints.maxHeight)))
+            for ((i, p) in s.plans.withIndex()) {
+                val b = laid.at[i]
+                val on = p.look == chosen
+                val name = stringResource(when (p.look) {
+                    ShareCard.Look.COVER -> R.string.share_look_cover
+                    ShareCard.Look.PAGE -> R.string.share_look_page
+                    ShareCard.Look.GLASS -> R.string.share_look_glass
+                })
+                Box(Modifier.offset((SIDE + b.l - RING).dp, (EDGE + b.t - RING).dp).size((b.w + 2 * RING).dp, (b.h + 2 * RING).dp)
+                    .testTag("$TAG_SHARE_SHOT:${p.look.name.lowercase()}").pressable(Press.ROW, { pick(p.look) }).semantics { contentDescription = name; selected = on }
+                    .then(if (on) Modifier.border(2.5.dp, look.accent, RoundedCornerShape((CORNER + RING).dp)) else Modifier).padding(RING.dp)) {
+                    val shape = RoundedCornerShape(CORNER.dp)
+                    val img = remember(s.made[p.look]) { s.made[p.look]?.asImageBitmap() }
+                    Box(Modifier.fillMaxSize().clip(shape).background(look.placeholder)) {
+                        if (img != null) Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.Medium)
+                    }
+                    Box(Modifier.fillMaxSize().border(0.8.dp, look.coverRim, shape))
+                }
+            }
+            // (on the ring's corner, off the picture's words)
+            laid.at.getOrNull(s.plans.indexOfFirst { it.look == chosen })?.let { b ->
+                Icon(BIcon.CHECK, Color.White, Modifier.offset((SIDE + b.r + OUT - CHECK).dp, (EDGE + b.b + OUT - CHECK).dp).size(CHECK.dp).background(look.accent, SquircleShape), size = 15f)
+            }
+        }
+    }
+}
+
+/** The pictures' distance from the shelf's sides and ends, their corners, the chosen one's ring round it, its check and how far that stands out (dp). */
+private const val SIDE = 20f
+private const val EDGE = 10f
+private const val CORNER = 16f
+private const val RING = 5f
+private const val CHECK = 26f
+private const val OUT = 10f
