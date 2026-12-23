@@ -71,6 +71,7 @@ class PcPlace(val here: File?, val root: File, private val menu: PcMenu, private
         if (!whole(from)) throw IOException("not a whole Siren: $from")
         clear(part); clear(old)
         copy(from, part, said)
+        dated(part)
         val had = current.exists()
         if (had) move(current, old)
         try { move(part, current) } catch (e: IOException) { if (had) move(old, current); throw e }
@@ -113,6 +114,8 @@ class PcPlace(val here: File?, val root: File, private val menu: PcMenu, private
 
     /** What earlier changes left. A version waiting in `new` stays while it is a newer one than this. */
     fun tidy() {
+        // (out of an unpacked zip: the next start is a fast one)
+        here?.let(::dated)
         if (!installed) return
         for (d in listOf(old, part)) runCatching { clear(d) }
         if (ready() == null) runCatching { clear(fresh) }
@@ -188,6 +191,15 @@ class PcPlace(val here: File?, val root: File, private val menu: PcMenu, private
         fun java(app: File) = File(app, "runtime/bin/javaw.exe")
         fun whole(app: File) = listOf("Siren.cmd", "app/siren.args", "app/version.txt").all { File(app, it).isFile } && java(app).isFile
         fun versionOf(app: File): String? = runCatching { File(app, "app/version.txt").readText().trim() }.getOrNull()?.ifEmpty { null }
+
+        /**
+         * The jars in [app] get the date they had when `siren.jsa` was made (desktop/build.gradle.kts, the same number there): with any
+         * other Java passes the archive over and reads every class anew, a second longer. Unpacking and copying give them others.
+         */
+        internal fun dated(app: File) {
+            File(app, "app").listFiles { f -> f.name.endsWith(".jar") }?.forEach { if (it.lastModified() != DATED) it.setLastModified(DATED) }
+        }
+        private const val DATED = 1_577_836_800_000 // 2020-01-01
 
         /** Takes [dir] away with all that is in it. (Windows holds files a moment longer than who had them: again, for a while.) */
         internal fun clear(dir: File, tries: Int = 40) {

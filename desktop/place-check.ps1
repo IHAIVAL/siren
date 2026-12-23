@@ -69,6 +69,8 @@ function Story($how, $log) {
     $story += $waits | Sort-Object took -Descending | Select-Object -First 25 | Sort-Object at | ForEach-Object { "{0:n3} s +{1:n3}  {2} -> {3}" -f $_.at, $_.took, $_.from, $_.to }
     $story + "" | Add-Content -Encoding utf8 "$Out\start.txt"
 }
+# (the user's clock, not the one the archive was made by: dates of files must not turn on it)
+$zone = tzutil /g; if ($env:CI) { tzutil /s "Korea Standard Time" }
 # How long until it shows itself, with the classes read ahead (app\siren.jsa) and as it would be without them
 $with = Get-Content "$root\current\app\siren.args"
 $with | Select-Object -Skip 1 | Set-Content "$root\current\app\without.args"
@@ -93,6 +95,7 @@ foreach ($how in "without", "siren") {
 Must "the classes read ahead are used: $script:read" ($with[0] -like "*SharedArchiveFile=*" -and $script:read -gt 3000)
 Say "      until its window has a picture: with the classes read ahead $($ms.siren -join ', ') ms, without $($ms.without -join ', ') ms"
 Remove-Item "$root\current\app\without.args"
+if ($env:CI) { tzutil /s $zone }
 
 Start-Process "$In\Menu\Siren.lnk"
 Until 60 { Test-Path "$root\up" } | Out-Null

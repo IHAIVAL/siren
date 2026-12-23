@@ -172,14 +172,15 @@ fun classArchive(to: File) {
     }
     java("-XX:DumpLoadedClassList=${classes.path}", "@app/siren.args", "--tour", tour.path)
     check(tour.resolve("done.txt").isFile) { "the app did not get through its tour" }
-    // (Java compares the jars' dates with the ones at the making, unless those were 0: the user's unzipped jars have others)
-    val jars = to.resolve("app").listFiles { f -> f.name.endsWith(".jar") }!!.associateWith { it.lastModified() }
-    jars.keys.forEach { check(it.setLastModified(0)) }
+    // (Java takes the archive only while the jars have the dates they had at its making: PcPlace.dated gives them this one again on the user's PC)
+    to.resolve("app").listFiles { f -> f.name.endsWith(".jar") }!!.forEach { check(it.setLastModified(1_577_836_800_000)) }
     val archive = to.resolve("app/siren.jsa")
     java("-Xshare:dump", "-XX:SharedClassListFile=${classes.path}", "-XX:SharedArchiveFile=app/siren.jsa", "@app/siren.args")
-    jars.forEach { (f, date) -> f.setLastModified(date) }
     check(archive.length() > 20_000_000) { "no class archive" }
-    to.resolve("app/siren.args").run { writeText("\"-XX:SharedArchiveFile=app/siren.jsa\"\n" + readText()) }
+    val args = to.resolve("app/siren.args").run { ("\"-XX:SharedArchiveFile=app/siren.jsa\"\n" + readText()).also { writeText(it) } }
+    // (an archive it does not take Java passes over without a word: asked with "on", it ends instead)
+    val asked = tour.resolve("asked.args").apply { writeText(args.substringBeforeLast('\n')) }
+    java("-Xshare:on", "@${asked.path}", "-version")
     logger.lifecycle("${tour.resolve("start.txt").readText()} without the archive; ${classes.readLines().size} classes, ${archive.length() / 1024 / 1024} MB")
 }
 

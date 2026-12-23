@@ -111,6 +111,18 @@ class PcPlaceTest {
         assertEquals(0, p.exitValue())
     }
 
+    @Test fun `the jars have the date the class archive knows them by, wherever Siren lies`() {
+        val zip = siren(File(dir, "Siren"), "0.7.0")
+        val made = Regex("setLastModified\\(([0-9_]+)\\)").find(File("build.gradle.kts").readText())!!.groupValues[1].replace("_", "").toLong()
+        fun date(app: File) = File(app, "app/app.jar").lastModified()
+        val p = place(zip)
+        p.put(zip)
+        assertEquals("at its place at once", made, date(p.current))
+        assertFalse("the unzipped one has its own", made == date(zip))
+        p.tidy()
+        assertEquals("until it was open once", made, date(zip))
+    }
+
     @Test fun `half a Siren takes no place`() {
         val p = place(siren(File(root, "current"), "0.7.0"))
         val half = siren(p.fresh, "0.7.1").also { File(it, "runtime/bin/javaw.exe").delete() }
