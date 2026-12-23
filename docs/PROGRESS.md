@@ -2,6 +2,31 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## 3.13.0 테스트 빌드: 합친 것 (2026-12-23, 브랜치 `claude/project-thread-4ap90z`)
+
+사용자용 테스트 빌드(폰 + 워치). main 병합·태그·릴리스 없음. CI 182(`6a30b8b`)는 아래 문제가 있어 전달하지 않음, CI 183이 전달본.
+
+- 바탕: `claude/project-thread-yn0kpx` `7c6287ab`(3.12.0 + RC5·RC6·RC7 + U6)와 그 뒤 `28e35718`(끝난 목록에서 ▶를 누르면 소리가 안 나던 것).
+- 사용자 09:24 KST "사이렌 테스트 아이콘 회색으로 만들자": 테스트 앱의 아이콘만 회색(폰·워치, `next/src/testapp`). 정식 아이콘은 그대로. `TestIconTest`.
+- **찾아 고친 것: YouTube Music을 처음 검색할 때 앱이 꺼짐.** 코어가 만든 스레드가 Kotlin을 부르고, 그 Kotlin이 다시 코어를, 코어가 또 Kotlin을 부르면(새 HTTPS 연결의 인증서 확인)
+  안쪽 부름이 끝날 때 JNA가 그 스레드를 자바에서 떼어 냄. 바깥 부름이 아직 도는 중이라 Android가 앱을 끝냄(PC의 자바는 "JNA: could not detach thread" 경고만).
+  - 고침: 코어가 만든 스레드는 한 번 Kotlin을 부르면 끝날 때까지 붙어 있음(`Native.detach(false)`). 바인딩 생성기(`core/siren-ffi/src/bin/uniffi-bindgen.rs`)가 모든 콜백 앞에 넣음. UniFFI가 만드는 코드의 모양이 바뀌면 빌드가 멈춤.
+  - 테스트 `CoreTest.aThreadOfTheCoresStaysTheSameThreadWhileItLives`(고치기 전 실패, 뒤 통과).
+  - 3.12.0까지는 겹쳐 부르는 곳이 없음(코드로 봄). PC판은 경고만 나지만 같은 고침을 받을 것.
+- 새 확인 장치 `.github/workflows/update-check.yml` + `.github/update-check/`: 진짜 릴리스 APK를 에뮬레이터에 깔고, 옛 빌드(`OLD`)에서 저장한 것이 업데이트 뒤에도 같은지, 곡이 나오는지, 앱을 새로 켜서 YouTube Music을 처음 검색하는 것을 30번 봄.
+  앱의 코드에는 아무것도 더하지 않음(확인용 파일은 CI에서만 끼워 넣음).
+
+에뮬레이터에서 본 것(3.12.0 → 3.13.0): 재생목록, 좋아요, 기기 연결, 연결한 가사, "가사 없음", 가사 시간 조절, 음악 서버와 비밀번호, Spotify 로그인, 보내기를 기다리던 것이 그대로. mp3·flac·m4a 재생, 다음 곡으로 넘어감, 화면 끄고 75초, 섞인 목록, 여러 곳에서 가사 찾기.
+**해 보지 못한 것**: YouTube Music 곡 재생(YouTube가 테스트 컴퓨터에는 소리 주소를 안 줌), 진짜 Spotify(계정 없음).
+
+- [ ] [실기기] 3.12.0 위에 깔아도 재생목록·좋아요·기기 연결이 그대로(다시 연결하지 않아도 됨)
+- [ ] [실기기] 화면 끄고도 이어서 재생
+- [ ] [실기기] 여러 소스가 섞인 대기열
+- [ ] [실기기] 가사가 전처럼 찾아짐
+- [ ] [실기기] YouTube Music 검색, 곡을 1분 넘게
+- [ ] [실기기] 통합 모드의 앨범·아티스트 페이지에서 소스 바꾸기
+- [ ] [실기기] 워치 앱과 연결
+
 ## Rust 코어 RC7: 한 줄로 합치기와 정리 (2026-12-23, 브랜치 `claude/project-thread-yn0kpx`)
 
 `next/VERSION`은 올리지 않음(3.12.0 그대로). 코어 0.5.0. 휴대폰 확인 전이라 끝난 것은 아님(확인할 것은 RC3·RC4·RC5·RC6·U4~U6 절에).
