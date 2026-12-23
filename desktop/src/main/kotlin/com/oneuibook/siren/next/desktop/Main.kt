@@ -93,7 +93,7 @@ fun main(args: Array<String>) {
                 }
             }
             if (check != null) LaunchedEffect(Unit) { SelfCheck(app, check).run(window) }
-            LaunchedEffect(state.isMinimized) { app.visible = !state.isMinimized }
+            LaunchedEffect(state.isMinimized) { app.visible = !state.isMinimized; app.browse.onScreen(app.visible) }
             DisposableEffect(Unit) {
                 val seen = object : WindowAdapter() { override fun windowGainedFocus(e: WindowEvent) = app.inFront() }
                 window.addWindowFocusListener(seen)
