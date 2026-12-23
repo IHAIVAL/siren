@@ -9,7 +9,9 @@ import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import com.oneuibook.siren.next.SirenApp
+import com.oneuibook.siren.next.art.AppleMotion
 import com.oneuibook.siren.next.art.CanvasStore
+import com.oneuibook.siren.next.art.MotionStore
 import com.oneuibook.siren.next.art.TrackArtStore
 import com.oneuibook.siren.next.browse.Images
 import com.oneuibook.siren.next.layout.Insets
@@ -48,13 +50,15 @@ import com.oneuibook.siren.next.layout.Box as LBox
  * docs/COVER_TURN_PLAN.md 4 (user card 12-23 11:24 KST "다: 작은 커버로 줄어듦"): a long press on the real player, by touch, filmed
  * frame by frame there and back. The picture shrinks into the album side's small cover: nothing jumps on its first and
  * last frames, it lands on that cover's box, the controls stand still under it, and with a still cover (user 10:28 KST
- * "앨범은 아트만 움직이지?") the square art goes alone, leaving neither a second picture nor a hole.
+ * "앨범은 아트만 움직이지?") the square art goes alone, leaving neither a second picture nor a hole. What lands is the album's
+ * own cover, a Canvas song's too (user 20:48 KST "맨 위는 앨범을 보여줘야지"): its clip turns into it on the way.
  *
  * One class a window (a JVM each, next/build.gradle.kts), as [CanvasEdge].
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-abstract class FlipShrink(private val clip: Boolean) {
+abstract class FlipShrink(private val clip: Boolean, /** The clip a moving cover in the cover's place, not a Canvas. */ private val moving: Boolean = false) {
+    private val canvas = clip && !moving
     private val track = Track(TrackId("spotify:shrink"), "Shrink", "Artist", "Album", 210_000, artUrl = "https://example.invalid/shrink.png")
 
     @Before fun pace() = Frames.pace()
@@ -93,10 +97,10 @@ abstract class FlipShrink(private val clip: Boolean) {
         val png = ByteArrayOutputStream().also { cover().compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
         Images.fetch = { png }
         val prefs = app.getSharedPreferences("siren", Context.MODE_PRIVATE)
-        Looks.setCanvas(prefs, if (clip) CanvasStore.Mode.ALWAYS else CanvasStore.Mode.OFF)
+        Looks.setCanvas(prefs, if (canvas) CanvasStore.Mode.ALWAYS else CanvasStore.Mode.OFF)
         Looks.set(prefs, Looks.PLATEAU_FACE, false)
         app.art = TrackArtStore(File(dir, "art").apply { mkdirs() }, Executors.newSingleThreadExecutor()) { png }
-        val pic = clipPicture()
+        val pic = clipPicture().let { if (moving) Bitmap.createBitmap(it, 0, 128, 360, 360) else it }
         app.clips = object : ClipPlayers {
             override val needsSurface = false
             // (its first frame never comes: the clip stands as its first picture)
@@ -110,20 +114,28 @@ abstract class FlipShrink(private val clip: Boolean) {
                 listOf(IntArray(w * h).also { Bitmap.createScaledBitmap(pic, w, h, true).getPixels(it, 0, w, 0, 0, w, h) })
         }
         app.canvas = CanvasStore(File(dir, "canvas").apply { mkdirs() }, { it.run() }, { CanvasStore.Answer("https://canvaz.scdn.co/x/v.mp4") },
-            { if (clip) CanvasStore.Mode.ALWAYS else CanvasStore.Mode.OFF }, { false },
+            { if (canvas) CanvasStore.Mode.ALWAYS else CanvasStore.Mode.OFF }, { false },
             fetch = { _, f, _ -> f.writeBytes(ByteArray(64)); CanvasStore.Fetched.OK },
             strip = { a, b -> a.copyTo(b, true); intArrayOf(pic.width, pic.height) },
             judge = { null },
             firstPicture = { _, out -> out.outputStream().use { pic.compress(Bitmap.CompressFormat.PNG, 100, it) } })
+        Looks.set(prefs, Looks.APPLE_MOTION, moving)
+        if (moving) app.motion = MotionStore(File(dir, "motion").apply { mkdirs() }, { it.run() },
+            albumOf = { MotionStore.Look("1649434996") }, squareOf = { MotionStore.Look("https://mvod.itunes.apple.com/a/P.m3u8") },
+            fileOf = { AppleMotion.OneFile("https://mvod.itunes.apple.com/a/c.mp4", pic.width, pic.height) to "" }, asking = { true },
+            fetch = { _, f, _ -> f.writeBytes(ByteArray(64)); CanvasStore.Fetched.OK },
+            strip = { a, b -> a.copyTo(b, true); intArrayOf(pic.width, pic.height) },
+            firstPicture = { _, out -> out.outputStream().use { pic.compress(Bitmap.CompressFormat.PNG, 100, it) } }, recordFile = File(dir, "motion/record.json"))
         val song = Lyrics(listOf(Line(0, 205_000, "A line that stays"), Line(205_000, 210_000, "…")), synced = true)
         app.lyrics = LyricsStore(File(dir, "lyrics").apply { mkdirs() }, Executors.newSingleThreadExecutor(), { _, _ -> song })
         app.store.update { it.copy(track = track, playback = Playback(playing = false, positionMs = 21_000, reportedAtMs = SystemClock.elapsedRealtime(), durationMs = 210_000)) }
         app.art.follow(app.store.value)
         app.lyrics.follow(app.store.value)
-        if (clip) app.canvas.follow(app.store.value)
+        if (canvas) app.canvas.follow(app.store.value)
+        if (moving) app.motion.follow(app.store.value)
         val until = System.currentTimeMillis() + 10_000
         while ((app.art.ready.value[track.id]?.whole != true || app.lyrics.lyrics.value[track.id] !is LyricsFor.Found ||
-                (clip && app.canvas.ready.value[track.id] == null)) && System.currentTimeMillis() < until) Thread.sleep(20)
+                (canvas && app.canvas.ready.value[track.id] == null) || (moving && app.motion.ready.value[track.id] == null)) && System.currentTimeMillis() < until) Thread.sleep(20)
         val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         val m = PlayerMotion(CoroutineScope(Dispatchers.Unconfined), open = false)
         act.setContent {
@@ -189,7 +201,7 @@ abstract class FlipShrink(private val clip: Boolean) {
         nothingJumps()
         landsOnTheSmallCover(at)
         controlsStandStill(m, at, cover, w, h)
-        if (!clip) theArtGoesAlone(at, cover)
+        if (clip) theClipTurnsIntoTheCover(at) else theArtGoesAlone(at, cover)
     }
 
     private fun apart(a: Bitmap, b: Bitmap, at: LBox): Float {
@@ -232,14 +244,15 @@ abstract class FlipShrink(private val clip: Boolean) {
         assertTrue("the player as it was: $rest", rest < 0.5f)
     }
 
-    /** At rest the small cover holds the picture itself: the cover's place on the player, that much smaller. */
+    /** At rest the small cover holds the album's own cover: as it stands on the player, or under a clip as it is, that much smaller. */
     private fun landsOnTheSmallCover(at: LBox) {
         val album = shots.last { it.fk >= 1f }
         val f = album.flight!!
         assertEquals(Flight.THUMB, thumb.w, 0.5f); assertEquals(Flight.THUMB, thumb.h, 0.5f)
         val end = f.frame(1f)
         for ((a, b) in listOf(end.l to f.thumb.l, end.t to f.thumb.t, end.r to f.thumb.r, end.b to f.thumb.b)) assertEquals(b, a, 0.01f)
-        val c = f.cover.offset(at.l, at.t)
+        val from = if (clip) cover() else shots[0].b
+        val c = if (clip) LBox(0f, 0f, from.width / d, from.height / d) else f.cover.offset(at.l, at.t)
         val px = (Flight.THUMB * d).toInt()
         val want = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
         // (every pixel of the player's own, a mean of those that fall on one of the small cover's)
@@ -247,19 +260,48 @@ abstract class FlipShrink(private val clip: Boolean) {
         for (y in 0 until px) for (x in 0 until px) {
             var r = 0; var g = 0; var bl = 0; var n = 0
             for (v in (c.t * d + y * sx).toInt() until (c.t * d + (y + 1) * sx).toInt()) for (u in (c.l * d + x * sx).toInt() until (c.l * d + (x + 1) * sx).toInt()) {
-                val q = shots[0].b.getPixel(u, v); r += q shr 16 and 255; g += q shr 8 and 255; bl += q and 255; n++
+                val q = from.getPixel(u, v); r += q shr 16 and 255; g += q shr 8 and 255; bl += q and 255; n++
             }
             want.setPixel(x, y, android.graphics.Color.rgb(r / n, g / n, bl / n))
         }
         val got = Bitmap.createBitmap(album.b, Math.round(thumb.l * d), Math.round(thumb.t * d), px, px)
         // (inside its round corners)
         val diff = apart(want, got, LBox(6f, 6f, 58f, 58f))
-        println("shrink ${javaClass.simpleName}: small cover against the player's own $diff, at $thumb")
-        assertTrue("the small cover is the picture that shrank: $diff", diff < 14f)
+        println("shrink ${javaClass.simpleName}: small cover against the album's own $diff, at $thumb")
+        assertTrue("the small cover is the album's own: $diff", diff < 14f)
         // (a corner is round: the ground shows there)
         val corner = album.b.getPixel(Math.round(thumb.l * d) + 1, Math.round(thumb.t * d) + 1)
         val beside = album.b.getPixel(Math.round(thumb.l * d) - 6, Math.round(thumb.t * d) - 6)
         assertTrue("round corners", abs((corner and 255) - (beside and 255)) < 14)
+    }
+
+    /**
+     * The frame on its way holds the clip's picture, then ever more of the album's cover, all over it: never less than the
+     * frame before (a blink), nor one beside the other; whole before it lands. The same back.
+     */
+    private fun theClipTurnsIntoTheCover(at: LBox) {
+        // (how little red there is in a stretch of the frame: the clip is brown to violet, the cover blue and green)
+        fun share(s: Shot, top: Float, foot: Float): Float {
+            val fr = s.flight!!.frame(FlipFrame.shrink(s.fk)).offset(at.l, at.t)
+            var red = 0L; var all = 0L
+            for (y in ((fr.t + fr.h * top) * d).toInt() until ((fr.t + fr.h * foot) * d).toInt()) for (x in ((fr.l + fr.w * 0.1f) * d).toInt() until ((fr.l + fr.w * 0.9f) * d).toInt()) {
+                val c = s.b.getPixel(x, y); red += c shr 16 and 255; all += (c shr 16 and 255) + (c shr 8 and 255) + (c and 255)
+            }
+            return 1f - red.toFloat() / all.coerceAtLeast(1)
+        }
+        val way = shots.indices.filter { FlipFrame.turning(shots[it].fk) }
+        val turn = way.first { shots[it].fk >= 1f }; val leave = way.last { shots[it].fk >= 1f }
+        val there = way.filter { it <= turn }; val back = way.filter { it >= leave }
+        val cover = share(shots[turn], 0.1f, 0.9f)
+        println("shrink ${javaClass.simpleName}: cover's share there " + there.joinToString(" ") { "%.2f:%.2f".format(FlipFrame.shrink(shots[it].fk), share(shots[it], 0.1f, 0.5f)) } +
+            " back " + back.joinToString(" ") { "%.2f:%.2f".format(FlipFrame.shrink(shots[it].fk), share(shots[it], 0.1f, 0.5f)) })
+        // (the player's own controls lie over the foot of a big frame: its upper half)
+        for ((a, b) in there.zipWithNext()) assertTrue("ever more of the cover at ${shots[b].fk}", share(shots[b], 0.1f, 0.5f) > share(shots[a], 0.1f, 0.5f) - 0.03f)
+        for ((a, b) in back.zipWithNext()) assertTrue("ever less of the cover at ${shots[b].fk}", share(shots[b], 0.1f, 0.5f) < share(shots[a], 0.1f, 0.5f) + 0.03f)
+        val late = way.filter { FlipFrame.shrink(shots[it].fk) in 0.82f..0.9999f }
+        assertTrue("it was looked at", late.size > 4)
+        for (i in late) for ((t, f) in listOf(0.05f to 0.3f, 0.7f to 0.95f))
+            assertEquals("the cover alone, all over the frame, at ${shots[i].fk}", cover, share(shots[i], t, f), 0.05f)
     }
 
     /** The lyric line, the title and the buttons (white) are on the same pixels in every frame. */
@@ -331,7 +373,7 @@ class FlipShrinkArtTest : FlipShrink(false) {
     @Config(sdk = [35], qualifiers = "ko-w391dp-h960dp-400dpi") @Test fun theArtShrinksIntoTheSmallCover() = film("cover_art", 391f, 960f, 2.5f)
 }
 
-/** The same screen, a Canvas song: the clip's whole picture. */
+/** The same screen, a Canvas song: the clip's whole picture, landing as the album's cover. */
 class FlipShrinkClipTest : FlipShrink(true) {
     @Config(sdk = [35], qualifiers = "ko-w391dp-h960dp-400dpi") @Test fun theClipShrinksIntoTheSmallCover() = film("cover_clip", 391f, 960f, 2.5f)
 }
@@ -343,4 +385,9 @@ class FlipShrinkSplitArtTest : FlipShrink(false) {
 
 class FlipShrinkSplitClipTest : FlipShrink(true) {
     @Config(sdk = [35], qualifiers = "ko-w750dp-h872dp-400dpi") @Test fun theClipShrinksInTheSplitPane() = film("split_clip", 750f, 872f, 2.5f)
+}
+
+/** The cover screen, an Apple moving cover in the cover's place: the square alone, landing as the album's cover too. */
+class FlipShrinkMovingTest : FlipShrink(true, moving = true) {
+    @Config(sdk = [35], qualifiers = "ko-w391dp-h960dp-400dpi") @Test fun theMovingCoverShrinksIntoTheSmallCover() = film("cover_moving", 391f, 960f, 2.5f)
 }

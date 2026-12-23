@@ -509,7 +509,7 @@ fun PlayerScreen(
         }
         val coverPicked by app.canvas.covers.collectAsState()
         val clipShow = rememberClipShow(app.clips)
-        // (b68 X1: the clip's picture taken at the long press, what shrinks into the album side; null: the cover does)
+        // (b68 X1: the clip's picture taken at the long press, what leaves for the album side; null: the cover does)
         var flipFace by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
         val life = androidx.lifecycle.compose.LocalLifecycleOwner.current
         val lifeState = life.lifecycle.currentStateAsState().value
@@ -648,14 +648,17 @@ fun PlayerScreen(
         // press counts (the cover rising), not on the turn's first frame; that frame took 30–50 ms the first time and the
         // turn, timed, jumped a quarter of the way. The picture that turns is still read at the long press itself)
         val bedStage = remember { com.oneuibook.siren.next.look.Stage { } }
+        // (the clip's picture has its own: both are drawn while one turns into the other, and each keeps one picture)
         val halves = remember { com.oneuibook.siren.next.look.Halves() }
+        val clipHalves = remember { com.oneuibook.siren.next.look.Halves() }
         // (the album side's small cover, in the player's dp: where the picture shrinks to)
         var thumbAt by remember { mutableStateOf<LBox?>(null) }
         val paneAt = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
         val pressing = moves.lift.targetValue > 0.5f && moves.flipTo <= 0f
         androidx.compose.runtime.LaunchedEffect(pressing) {
             if (!pressing) return@LaunchedEffect
-            stageArt(shown.art, ownArt, if (clipShow.face != null) clipShow.k else 0f)?.cover?.let { bedStage.warmBed(it); halves.warm(it, (Flight.THUMB * d.density).toInt()) }
+            stageArt(shown.art, ownArt, if (clipShow.face != null) clipShow.k else 0f)?.cover?.let { bedStage.warmBed(it) }
+            shown.art?.cover?.let { halves.warm(it, (Flight.THUMB * d.density).toInt()) }
             if (clipShow.clip != null && clipShow.k > 0.5f && !clipCovered) clipShow.snapshot()
         }
         // (b67, user "빼지 뭐": a tap on the clip does nothing; the small plateau of b65 G5 is gone. The cover and the clip
@@ -966,8 +969,14 @@ fun PlayerScreen(
                 if (face != null && fc != null) {
                     if (flipWhole) StageBack(sceneArt, dark = themeDark)
                     StillFace(clipShow, fc, face, placeClip(fc), paneBox, clipEdgeStage, { 1f }, glow = flipWhole,
-                        round = if (fc.onCover) 0f else -1f, live = true, halves = halves, shown = shownAs)
+                        round = if (fc.onCover) 0f else -1f, live = true, halves = clipHalves, shown = shownAs)
                     if (flipWhole) { Veil(fc, { 1f }); BarShade() }
+                    // (it lands as the album's own cover, user 12-23 20:48 KST "맨 위는 앨범을 보여줘야지": that fills the frame
+                    // as it goes, over the clip's whole picture, so nothing behind shows through and the two never lie side by side)
+                    val m = FlipFrame.shrink(fk)
+                    Box(Modifier.fillMaxSize().graphicsLayer { alpha = FlipFrame.coverK(m) }) {
+                        CoverStage(shown.art, flightNow().frameInside(m), 0f, phone = false, coverOnly = true, halves = halves, shown = shownAs)
+                    }
                 } else CoverStage(shown.art, cv, 0f, phone = false, coverOnly = true, halves = halves, shown = shownAs)
             }
             // (one picture, on its way or landed: it is not made again as it lands)
