@@ -41,6 +41,7 @@ import com.oneuibook.siren.next.browse.MyMotionAsk
 import com.oneuibook.siren.next.browse.MyMotionSheet
 import com.oneuibook.siren.next.browse.PageHead
 import com.oneuibook.siren.next.browse.Route
+import com.oneuibook.siren.next.browse.SharePick
 import com.oneuibook.siren.next.browse.SplitMove
 import com.oneuibook.siren.next.browse.Win
 import com.oneuibook.siren.next.browse.pageStart
@@ -52,12 +53,12 @@ import com.oneuibook.siren.next.look.GlassBack
 import com.oneuibook.siren.next.look.LocalGlassBack
 import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.state.Track
-import com.oneuibook.siren.next.local.LocalLibrary
 import com.oneuibook.siren.next.playback.SleepTimer
 import com.oneuibook.siren.next.state.Panel
 import com.oneuibook.siren.next.state.Quality
 import com.oneuibook.siren.next.state.RepeatMode
 import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.playlist.AppLike
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry
 import com.oneuibook.siren.next.local.ofYtm
 import com.oneuibook.siren.next.spotify.Device
@@ -99,8 +100,8 @@ fun PcShell(app: PcApp, screen: Pair<Float, Float>? = null, given: PlayerMotion?
     val s by app.store.state.collectAsState()
     val liked by m.liked.ids.collectAsState()
     val menus = remember { MenuHost() }
-    menus.others = { m.menu.item != null || m.menu.picking != null || m.menu.asking != null || m.menu.savingQueue != null || app.myMotionAsk != null }
-    menus.closeOthers = { m.menu.close(); m.menu.picking = null; m.menu.answer(false); m.menu.savingQueue = null; app.myMotionAsk = null }
+    menus.others = { m.menu.item != null || m.menu.picking != null || m.menu.sharing != null || m.menu.asking != null || m.menu.savingQueue != null || app.myMotionAsk != null || app.coverEdit != null }
+    menus.closeOthers = { m.menu.close(); m.menu.picking = null; m.menu.sharing = null; m.menu.unlike = null; m.menu.answer(false); m.menu.savingQueue = null; app.myMotionAsk = null; app.coverEdit?.cancel?.invoke(); app.coverEdit = null }
     // (first on the way back's list, so last asked: with nothing left to close, to where the user was before)
     BackHandler(app.trail.hasBack) { app.trail.back() }
     LaunchedEffect(app) { snapshotFlow { app.trail.place() }.collect { app.trail.seen() } }
@@ -313,16 +314,15 @@ private class PcMenus(private val app: PcApp, private val host: MenuHost, privat
         }
     }
 
-    /** ＋: the song is liked on Spotify, or not any more; a file has no list to go to yet. */
+    /** ＋: the song is liked at once, and the sheet of playlists it can go to comes up (the phone's). */
     fun plus() {
         val t = app.store.value.track ?: return
-        if (t.id.source != Source.SPOTIFY) { app.say(str(R.string.pc_not_yet)); return }
-        val on = t.id.local !in app.browse.liked.ids.value
-        app.browse.liked.set(t.id.local, on) { ok -> if (!ok) app.say(str(R.string.action_failed)) }
+        val e = AppLike.entryOf(app, t) ?: return
+        if (!t.appLiked) app.playlists.toggleLiked(e)
+        val menu = app.browse.menu
+        menu.unlike = { AppLike.unlike(app, t, e) }
+        menu.sharing = SharePick(listOf(e.toItem()), t.title, t.artUrl)
     }
-
-    /** The phone's AppLike.entryOf. */
-    private fun entryOf(t: Track): Entry? = if (t.id.source == Source.LOCAL) app.library.byId()[t.id.value]?.let { Entry.fromItem(LocalLibrary.item(it)) } else Entry.fromTrack(t)
 
     /** ⋮: the song's actions as a sheet with the song on top. */
     fun more() {
@@ -355,12 +355,16 @@ private class PcMenus(private val app: PcApp, private val host: MenuHost, privat
                 app.play.next()
             }
         }
-        entryOf(t)?.toItem()?.let { x ->
+        AppLike.entryOf(app, t)?.toItem()?.let { x ->
             if (app.browse.elsewhere?.sources(x).orEmpty().isNotEmpty()) e += MenuEntry(str(R.string.play_elsewhere), BIcon.REPEAT) { menu.elsewhere = x }
         }
         if (app.play.standingIn) e += MenuEntry(str(R.string.not_this), BIcon.CLOSE) { menu.say(R.string.not_this_done); app.play.notThis() }
         e += MenuEntry(str(R.string.up_next), BIcon.LIST) { openQueue() }
         e += MenuEntry(str(R.string.my_motion), BIcon.ALBUM) { app.myMotionAsk = MyMotionAsk(t, t.artist, t.album, t.artUrl) }
+        val whole = app.queueEntries()
+        if (whole.isNotEmpty()) e += MenuEntry(str(R.string.queue_save_shared), BIcon.QUEUE) {
+            menu.sharing = SharePick(whole.map { it.toItem() }, app.store.value.context.name, whole.first().art.ifEmpty { null })
+        }
         val left = app.sleep.status(app)
         e += MenuEntry(if (left == null) str(R.string.sleep_timer) else str(R.string.sleep_timer) + " · " + left, BIcon.CLOCK, checked = app.sleep.active()) { sleepMenu(host.anchor("more")) }
         host.sheet(t.title, t.artist, t.artUrl, e)
@@ -379,9 +383,16 @@ private class PcMenus(private val app: PcApp, private val host: MenuHost, privat
 internal class PcActions(private val app: PcApp, private val sleep: () -> Unit, private val open: () -> Unit) : BrowseActions {
     override fun sleepTimer() = sleep()
     override fun sleepStatus(): String? = app.sleep.status(app)
-    override fun playContext(contextUri: String, offsetUri: String?, fallbackUris: List<String>, fallbackIndex: Int) = app.play.playContext(contextUri, offsetUri, fallbackUris, fallbackIndex)
-    override fun playUris(uris: List<String>, index: Int) = app.play.playUris(uris, index)
+    /** Another song was picked: one still being opened no longer plays over it (YtmTaps). */
+    private fun picked() { app.browse.opening = null }
+    override fun playContext(contextUri: String, offsetUri: String?, fallbackUris: List<String>, fallbackIndex: Int) { picked(); app.play.playContext(contextUri, offsetUri, fallbackUris, fallbackIndex) }
+    override fun playUris(uris: List<String>, index: Int) { picked(); app.play.playUris(uris, index) }
+    override fun playShared(id: String, index: Int, shuffle: Boolean) {
+        picked()
+        app.playlists.get(id)?.let { app.play.mixed.play(it, index, shuffle) }
+    }
     override fun playLocal(ids: List<String>, index: Int, sourceKey: String?, sourceTitle: String?, shuffle: Boolean) {
+        picked()
         val list = ids.mapNotNull(app.folders::song)
         app.play.playLocal(list, list.indexOfFirst { it.trackId.value == ids.getOrNull(index) }.coerceAtLeast(0), sourceKey, sourceTitle, shuffle)
     }
@@ -391,8 +402,10 @@ internal class PcActions(private val app: PcApp, private val sleep: () -> Unit, 
         val at = list.indexOfFirst { it.id == songs.getOrNull(index)?.id }.coerceAtLeast(0)
         app.play.playLocal(list.map { LocalSong.ofYtm(it) }, at, placeUri, if (placeUri != null) placeTitle else "YouTube Music")
     }
-    override fun playSongs(songs: List<Entry>, index: Int, uri: String, title: String, shuffle: Boolean) =
-        app.play.mixed.play(songs, PlayContext(ContextKind.PLAYLIST, title, uri = uri), index, shuffle).let {}
+    override fun playSongs(songs: List<Entry>, index: Int, uri: String, title: String, shuffle: Boolean) {
+        picked()
+        app.play.mixed.play(songs, PlayContext(ContextKind.PLAYLIST, title, uri = uri), index, shuffle)
+    }
     override fun enqueue(e: Entry, next: Boolean) = app.play.enqueue(e, next)
     override fun ytmRadio(song: YtmItem, name: String) = app.play.playYtmRadio(LocalSong.ofYtm(song), name)
     override fun signIn(source: Source) { if (source == Source.YTM) app.ytmSignIn() }
