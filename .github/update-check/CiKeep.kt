@@ -79,9 +79,13 @@ object CiKeep {
     private fun read(app: SirenApp) {
         val pl = app.playlists
         // (the liked songs' list last changes its order with a like: the rows are said in their order)
+        // (Spotify's own liked songs come into the app's after them, as they should: since 3.15.0 a short list at once, not a
+        // minute later. The made-up Spotify's are told apart by their ids and said on a line of their own.)
         for (p in pl.list().sortedBy { it.id }) {
-            say("playlist ${p.id}=${p.name.replace(' ', '_')} songs=${p.tracks.size} cover=${sha(p.coverArt())} rows=" +
-                sha(p.tracks.joinToString("\n") { listOf(it.source, it.id, it.uri, it.title, it.artist, it.album, it.art, it.isrc, it.durationMs, it.rid, it.at, it.dev).joinToString("|") }))
+            val rows = p.tracks.filter { p.id != UnifiedPlaylists.LIKED_ID || it.source != UnifiedPlaylists.SRC_SPOTIFY || it.id.startsWith("ciKeep") }
+            if (rows.size < p.tracks.size) say("came in: ${p.tracks.size - rows.size} of Spotify's own likes, after the others: ${p.tracks.take(rows.size) == rows}")
+            say("playlist ${p.id}=${p.name.replace(' ', '_')} songs=${rows.size} cover=${sha(p.coverArt())} rows=" +
+                sha(rows.joinToString("\n") { listOf(it.source, it.id, it.uri, it.title, it.artist, it.album, it.art, it.isrc, it.durationMs, it.rid, it.at, it.dev).joinToString("|") }))
         }
         say("likes=" + songs().map { if (pl.isLiked(it.trackId())) '1' else '0' }.joinToString(""))
         val prefs = app.getSharedPreferences("siren", 0)

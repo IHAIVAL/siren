@@ -87,6 +87,8 @@ for t in 1 2; do
   adb shell am start -W -n $PKG/com.oneuibook.siren.next.MainActivity > /dev/null; sleep 15
   ask keepread keep 120 "$OUT/after$t.txt"
   adb exec-out screencap -p > "$OUT/after$t.png"
+  came=$(grep '^came in' "$OUT/after$t.txt"); [ -z "$came" ] || note "INFO start $t: $came"
+  case "$came" in *false) fail "start $t: Spotify's likes came in between the app's own" ;; esac
   THINGS='^(playlist|likes|link|spotify|offset|pin|none|server|sending)[ =]'
   if [ "$(grep -cE "$THINGS" "$OUT/before.txt")" -ge 10 ] && diff <(grep -E "$THINGS" "$OUT/before.txt") <(grep -E "$THINGS" "$OUT/after$t.txt") > "$OUT/things$t.diff"; then
     note "PASS start $t after the update: the same $(grep -cE "$THINGS" "$OUT/before.txt") things (playlists, likes, pairing, lyrics, server, sign-in)"
