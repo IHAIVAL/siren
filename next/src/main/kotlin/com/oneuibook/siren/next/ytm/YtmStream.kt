@@ -160,6 +160,12 @@ object YtmStream {
 
     /** Plan Y0, the device probe: what every client answers for [videoId] and whether its bytes come. Nothing is played or kept. */
     fun probe(videoId: String): Probe = core.probe(videoId.wire()).let { Probe(it.status, it.summary, it.detail) }
+
+    /** The same for the video's picture (docs/VIDEO_PLAN.md V0); its lines do not name the video. */
+    fun probePicture(videoId: String): Probe = core.probePicture(videoId.wire()).let { Probe(it.status, it.summary, it.detail) }
+
+    /** The song whose up-next the self test asks about when none of YouTube Music's plays: one that has an official video. */
+    const val PROBE_SONG = "m9SMT5ipbxk"
 }
 
 /** The core's stream of a song as the player's data source. */

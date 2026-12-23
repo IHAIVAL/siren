@@ -2,6 +2,8 @@
 //! app's YtmStreamTest had it).
 
 use siren_net::{Answer, Family, Http, NetError, Request};
+use siren_sources::ytm::picture::{Codec, Picture, pictures};
+use siren_sources::ytm::radio::{Pairs, pairs};
 use siren_sources::ytm::range::{Fault, Runner};
 use siren_sources::ytm::stream::{
     AUTH_BOUNDARY, Audio, CHUNK, CLIENTS, EXPIRY_MARGIN_MS, Host, Premium, Streams, VISITOR, VISITOR_MS, fetch,
@@ -830,4 +832,186 @@ fn a_token_is_asked_for_once_and_only_after_a_refusal() {
     });
     assert_eq!(s.resolve(THIRD, false, 0).unwrap().client, CLIENTS[0].label());
     assert_eq!(f.account().0.len(), 1);
+}
+
+// ---- a video's picture (docs/VIDEO_PLAN.md)
+
+/// What ANDROID_VR 1.65.10 answered for an official music video (12-23, signed out), its addresses replaced.
+const VIDEO: &str = include_str!("data/ytm-player-video.json");
+
+/// That answer's pictures, with [more] formats beside.
+fn video(more: Vec<Value>) -> Vec<Picture> {
+    let kept = json::object(VIDEO).unwrap();
+    let formats = kept.child("streamingData").unwrap().array("adaptiveFormats").unwrap();
+    let all = answer("OK", [formats, &more].concat());
+    pictures(&all.into(), VID, &CLIENTS[0], 1000)
+}
+
+fn picture(itag: i32, mime: &str, more: Object) -> Value {
+    let more = Value::from(more);
+    let size = [("width", 1920), ("height", 1080), ("fps", 24)];
+    let own = size.into_iter().filter(|(k, _)| !more.has(k));
+    let own = own.fold(Object::new(), |o, (k, v)| o.put(k, v));
+    let all = more.entries().iter().fold(own, |o, (k, v)| o.put(k, v.clone()));
+    format(itag, mime, 4000, all)
+}
+
+#[test]
+fn a_videos_pictures_are_read_from_the_songs_own_answer() {
+    let all = video(Vec::new());
+    assert_eq!(all.len(), 22, "every size of the three codecs, and no sound");
+    let p = all.iter().find(|p| p.at.itag == 136).unwrap();
+    assert_eq!(
+        p.describe(),
+        "720p H.264 1280x720 24fps, 747kbps, 20 MB, ANDROID_VR 1.65.10"
+    );
+    assert_eq!((p.at.bytes, p.at.duration_ms, p.rate()), (21_065_325, 225_749, 93_313));
+    assert_eq!(p.at.expires_at_ms, 1000 + 21_540_000);
+    assert!(all.iter().all(|p| p.at.ua == CLIENTS[0].ua));
+    // (854x480 and 426x240 are YouTube's 480p and 240p)
+    let steps: Vec<i32> = all
+        .iter()
+        .filter(|p| p.codec == Codec::H264)
+        .map(Picture::step)
+        .collect();
+    assert_eq!(steps, [1080, 720, 480, 360, 240, 144]);
+}
+
+#[test]
+fn a_wide_an_upright_and_an_old_video_have_the_step_youtube_names() {
+    let step = |w, h| {
+        let size = Object::new().put("width", w).put("height", h);
+        let f = picture(137, r#"video/mp4; codecs="avc1.640028""#, size);
+        let all = answer("OK", vec![f]);
+        pictures(&all.into(), VID, &CLIENTS[0], 0)[0].step()
+    };
+    assert_eq!(step(1920, 804), 1080);
+    assert_eq!(step(1080, 1920), 1080);
+    assert_eq!(step(1440, 1080), 1080);
+    assert_eq!(step(640, 272), 360);
+}
+
+#[test]
+fn a_picture_with_drm_without_an_address_or_in_hdr_is_passed_over() {
+    let avc = r#"video/mp4; codecs="avc1.640028""#;
+    let with = |k: &str, v: Value| Object::new().put(k, v);
+    let families = Value::Array(vec!["WIDEVINE".into()]);
+    let curve = Object::new().put("transferCharacteristics", "COLOR_TRANSFER_CHARACTERISTICS_SMPTEST2084");
+    let more = vec![
+        picture(900, avc, with("drmFamilies", families)),
+        picture(901, avc, with("url", "".into())),
+        picture(902, avc, with("url", "http://rr1---sn-test.googlevideo.com/x".into())),
+        picture(903, avc, with("url", "https://example.com/videoplayback".into())),
+        picture(904, r#"video/webm; codecs="vp09.02.51.10""#, Object::new()),
+        picture(905, r#"video/webm; codecs="vp9""#, with("colorInfo", curve.into())),
+        picture(906, avc, with("contentLength", "0".into())),
+        picture(907, r#"video/3gpp; codecs="mp4v.20.3""#, Object::new()),
+    ];
+    assert_eq!(video(more), video(Vec::new()));
+}
+
+/// V0: what the phone is asked to measure, and that the report names neither the video nor an address.
+#[test]
+fn the_picture_probe_says_how_fast_each_client_gives_the_picture_past_the_first_megabyte() {
+    let (f, s) = made(false, |_| (200, VIDEO.into()));
+    let p = s.probe_picture(VID);
+    assert_eq!(p.status, "PASS", "{}\n{}", p.summary, p.detail);
+    assert!(
+        p.summary
+            .starts_with("720p H.264 1280x720 24fps, 747kbps, 20 MB, ANDROID_VR 1.65.10; past 1 MB: 524288 bytes in ")
+    );
+    let lines: Vec<&str> = p.detail.lines().collect();
+    assert_eq!(
+        lines[0],
+        "ANDROID_VR 1.65.10: OK, H.264 144p-1080p, VP9 144p-2160p, AV1 144p-2160p"
+    );
+    let sizes: Vec<&str> = lines[3..].iter().map(|l| l.split(' ').next().unwrap()).collect();
+    assert_eq!(sizes, ["720p", "480p", "1080p", "720p", "720p"]);
+    assert!(
+        lines[3].contains("; first range: 65536 bytes in ")
+            && lines[3].contains("; three quarters in: 65536 bytes in ")
+    );
+    assert!(lines[5].starts_with("1080p VP9 1920x1080"), "{}", lines[5]);
+    let asked = f.fetched();
+    let ranges: Vec<(i64, i64)> = asked.iter().map(|(_, from, to)| (*from, *to)).collect();
+    let far = 21_065_325 / 4 * 3;
+    assert_eq!(ranges[..5], [(0, 65_535), PAST, (far, far + 65_535), PAST, PAST]);
+    assert_eq!(ranges.len(), 3 * 3 + 2, "the other sizes from the first client alone");
+    for said in [&p.summary, &p.detail] {
+        assert!(
+            !said.contains("googlevideo") && !said.contains("http") && !said.contains(VID),
+            "{said}"
+        );
+    }
+}
+
+#[test]
+fn the_picture_probe_tells_a_picture_that_stops_from_one_refused() {
+    let (f, s) = made(false, |_| (200, VIDEO.into()));
+    f.refuse(|_, from| (from >= AUTH_BOUNDARY).then_some(Fault::Refused(403)));
+    let p = s.probe_picture(VID);
+    assert_eq!(p.status, "WARN");
+    assert!(p.detail.contains("past 1 MB: HTTP 403 after "), "{}", p.detail);
+    f.refuse(|_, _| Some(Fault::Refused(403)));
+    assert_eq!(s.probe_picture(VID).status, "FAIL");
+    f.play(|_| says("LOGIN_REQUIRED"));
+    let p = s.probe_picture(VID);
+    assert_eq!(p.status, "FAIL");
+    assert!(
+        p.detail.contains("LOGIN_REQUIRED (Sign in), no picture formats"),
+        "{}",
+        p.detail
+    );
+}
+
+/// V0: whether an account's up-next pairs a song with its official video, and with which part of it: numbers only.
+#[test]
+fn an_up_next_answers_counterparts_are_counted() {
+    let song: Value = Object::new()
+        .put("playlistPanelVideoRenderer", Object::new().put("videoId", VID))
+        .into();
+    let part = |at: &str| {
+        Object::new()
+            .put("primaryVideoStartTimeMilliseconds", at)
+            .put("counterpartVideoStartTimeMilliseconds", at)
+            .put("durationMilliseconds", "1000")
+    };
+    let wrapped = |c: Object| {
+        let w = Object::new()
+            .put("primaryRenderer", song.clone())
+            .put("counterpart", Value::Array(vec![c.into()]));
+        Object::new().put("playlistPanelVideoWrapperRenderer", w)
+    };
+    let table = Object::new().put("segment", Value::Array(vec![part("0").into(), part("1000").into()]));
+    let rows = vec![
+        wrapped(Object::new().put("segmentMap", table)).into(),
+        song.clone(),
+        wrapped(Object::new()).into(),
+        Object::new().put("automixPreviewVideoRenderer", Object::new()).into(),
+    ];
+    let path = [
+        "contents",
+        "singleColumnMusicWatchNextResultsRenderer",
+        "tabbedRenderer",
+        "watchNextTabbedResultsRenderer",
+        "tabs",
+        "tabRenderer",
+        "content",
+        "musicQueueRenderer",
+        "content",
+        "playlistPanelRenderer",
+    ];
+    let panel = Value::from(Object::new().put("contents", Value::Array(rows)));
+    let next = path.iter().rev().fold(panel, |v, name| {
+        let v = if *name == "tabs" { Value::Array(vec![v]) } else { v };
+        Object::new().put(name, v).into()
+    });
+    let said = Pairs {
+        rows: 3,
+        counterparts: 2,
+        tables: 1,
+        parts: 2,
+    };
+    assert_eq!(pairs(&next), said);
+    assert_eq!(pairs(&Object::new().into()), Pairs::default());
 }

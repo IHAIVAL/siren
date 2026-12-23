@@ -9,6 +9,7 @@
 //! and its bytes are fetched as the others' are, without a cookie. Addresses are never logged or put in a report.
 
 use super::is_video_id;
+use super::picture::{Picture, pictures};
 use super::range::{Fault, Range, Runner, Slot};
 use siren_net::{Family, Http, NetError, Request};
 use siren_text::json::{self, Object, Value};
@@ -45,7 +46,7 @@ const DEMOTED_MS: i64 = 30 * 60_000;
 const HEADS: usize = 3;
 /// How YouTube says it wants a sign-in.
 const LOGIN: &str = "LOGIN_REQUIRED";
-const PROBE_BYTES: i64 = 65_536;
+pub(super) const PROBE_BYTES: i64 = 65_536;
 /// The client label of the app's signed-in player starts with this; the rest up to " (" is its profile.
 pub const ITX: &str = "InnerTubeX ";
 /// How such a label says the account asked, and how its profile ends when a token went with the ask.
@@ -214,13 +215,14 @@ pub fn fetch(net: &dyn Http, a: &Audio, from: i64, to: i64) -> Result<Vec<u8>, F
     }
 }
 
-/// One client's answer: its HTTP code, playability, and the audio it offers, best first.
+/// One client's answer: its HTTP code, playability, the audio it offers, best first, and the pictures.
 pub struct Answer {
-    client: String,
+    pub(super) client: String,
     http: u16,
     status: String,
     reason: String,
     pub audio: Vec<Audio>,
+    pub pictures: Vec<Picture>,
     error: Option<String>,
 }
 
@@ -253,7 +255,7 @@ impl Answer {
     }
 
     /// The same in a few words, for a song's steps: "OK", or why it gave nothing to play.
-    fn said(&self) -> String {
+    pub(super) fn said(&self) -> String {
         match (&*self.status, &self.error) {
             (_, Some(e)) => format!("no answer ({e})"),
             ("", None) => format!("HTTP {}", self.http),
@@ -274,6 +276,12 @@ fn status(player: &Value) -> String {
         .unwrap_or_default()
 }
 
+/// When the addresses of an answer's `streamingData` that came [now] end.
+pub(super) fn expires(data: &Value, now: i64) -> i64 {
+    let left = long(&data.text("expiresInSeconds")).unwrap_or(21_540);
+    now + left.wrapping_mul(1000)
+}
+
 /// The answer's audio-only formats that can be played as they are, best first: AAC-LC (every phone decodes it in hardware;
 /// the plan's "AAC 우선"), then Opus, then HE-AAC, each by bitrate. Passed over: a format without a plain address (a
 /// signature to decipher), with DRM, a dynamic-range-compressed copy, and a dubbed (non-default) track.
@@ -281,10 +289,7 @@ pub fn pick(player: &Value, video: &str, c: &Client, now: i64) -> Vec<Audio> {
     let Some(data) = player.child("streamingData") else {
         return Vec::new();
     };
-    let expires = now
-        + long(&data.text("expiresInSeconds"))
-            .unwrap_or(21_540)
-            .wrapping_mul(1000);
+    let expires = expires(data, now);
     let details = player.child("videoDetails");
     let length = details.and_then(|d| long(&d.text("lengthSeconds"))).unwrap_or(0);
     let one = |f: &Value| {
@@ -367,7 +372,7 @@ pub type Head = Vec<(i64, Arc<Slot>)>;
 
 /// The addresses of songs, asked for and remembered. Every call here may block: a worker thread's.
 pub struct Streams {
-    net: Arc<dyn Http>,
+    pub(super) net: Arc<dyn Http>,
     host: Arc<dyn Host>,
     now: Clock,
     /// Runs the first range's fetch beside the check ([Streams::checked]); None: it is not fetched ahead.
@@ -417,7 +422,7 @@ struct Denied {
     forbidden: bool,
 }
 
-fn ms(since: Instant) -> u128 {
+pub(super) fn ms(since: Instant) -> u128 {
     since.elapsed().as_millis()
 }
 
@@ -528,6 +533,7 @@ impl Streams {
             status: String::new(),
             reason: String::new(),
             audio: Vec::new(),
+            pictures: Vec::new(),
             error,
         };
         let a = match self.post(video, c, visitor) {
@@ -539,12 +545,16 @@ impl Streams {
             return answer(200, Some("not JSON".into()));
         };
         let status = status(&player);
+        let (audio, pictures) = match &*status {
+            "OK" => (
+                pick(&player, video, c, self.now()),
+                pictures(&player, video, c, self.now()),
+            ),
+            _ => Default::default(),
+        };
         Answer {
-            audio: if status == "OK" {
-                pick(&player, video, c, self.now())
-            } else {
-                Vec::new()
-            },
+            audio,
+            pictures,
             reason: player
                 .child("playabilityStatus")
                 .map(|p| p.text("reason"))
@@ -1026,7 +1036,7 @@ fn for_kind(a: &Audio) -> &'static str {
 }
 
 /// The range that tells whether an address goes on past the first megabyte: its first and last byte.
-fn past(a: &Audio) -> (i64, i64) {
+pub(super) fn past(a: &Audio) -> (i64, i64) {
     let from = if a.bytes > AUTH_BOUNDARY + CHUNK {
         AUTH_BOUNDARY
     } else {

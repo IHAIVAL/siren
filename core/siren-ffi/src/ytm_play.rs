@@ -6,7 +6,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use siren_sources::ytm::is_video_id;
 use siren_sources::ytm::range::{Fault, Range, Runner, threads};
-use siren_sources::ytm::stream::{self, Audio as YtmAudio, Host, Premium, Streams};
+use siren_sources::ytm::stream::{self, Audio as YtmAudio, Host, Premium, Probe, Streams};
 
 use crate::net::SourceNet;
 
@@ -122,6 +122,16 @@ pub struct YtmProbe {
     pub detail: String,
 }
 
+impl From<Probe> for YtmProbe {
+    fn from(p: Probe) -> YtmProbe {
+        YtmProbe {
+            status: p.status.into(),
+            summary: p.summary,
+            detail: p.detail,
+        }
+    }
+}
+
 #[derive(Debug, uniffi::Error)]
 pub enum YtmStopped {
     Failed { why: String },
@@ -202,12 +212,13 @@ impl YtmStreams {
 
     /// The device probe of the self test. Nothing is played or kept.
     pub fn probe(&self, video: String) -> YtmProbe {
-        let p = self.streams.probe(&video);
-        YtmProbe {
-            status: p.status.into(),
-            summary: p.summary,
-            detail: p.detail,
-        }
+        self.streams.probe(&video).into()
+    }
+
+    /// The self test's look at a video's picture (docs/VIDEO_PLAN.md V0): which sizes every client offers, and whether and
+    /// how fast the bytes come. Nothing is shown or kept.
+    pub fn probe_picture(&self, video: String) -> YtmProbe {
+        self.streams.probe_picture(&video).into()
     }
 
     pub fn last(&self) -> YtmLast {

@@ -2,6 +2,21 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## 유튜브 영상을 플레이어에: V0 폰 측정 (2026-12-23, 3.16.0용, 브랜치 `claude/project-thread-45tyvw`)
+
+`next/VERSION`은 올리지 않음, APK 없음. `docs/VIDEO_PLAN.md`의 V0만 든 커밋 하나. 설정 > 정보의 자가 진단에 줄이 늘었음(보내는 것은 전처럼 누를 때만).
+
+- **"video picture: the playing video"**(영상인 곡을 틀어 둔 채일 때)와 **"video picture: a known music video"**: 앱이 쓰는 세 클라이언트가 주는 화면 형식과 크기, 클라이언트마다 720p H.264의 첫 64 KB, 1 MB를 지난 512 KB, 3/4 지점 64 KB가 오는지와 속도(재생에 드는 양의 몇 배인지). 첫 1 MB 뒤가 온 클라이언트에서는 480p H.264와 1080p VP9도 한 조각씩.
+  PASS는 1 MB 뒤까지 옴, WARN은 첫 1 MB만 옴, FAIL은 화면 형식이 없거나 거절.
+- **"video picture: this phone's decoders"**: 폰의 H.264·VP9 하드웨어 디코더와 1080p60을 감당하는지.
+- **"up-next: songs with their videos"**(V2용): "다음 곡" 답에 노래·영상 짝과 시간표가 몇 개 오는지. 로그인한 폰에서만 올 수 있음.
+- 어느 줄에도 주소·계정·영상 ID가 없음. 받은 조각은 버리고 저장하지 않음. 검사 한 번에 받는 화면은 많아야 3 MB쯤.
+- 바꾼 곳: 코어 `ytm/picture.rs`(새), `ytm/stream.rs`, `ytm/radio.rs`(`pairs`), `ytm_play.rs`, `ytm.rs`, 앱 `ytm/PictureDecoders.kt`(새), `YtmStream.kt`, `YtmCatalog.kt`, `SelfTest.kt`.
+- 테스트: 코어 `ytm_stream.rs`에 6개(진짜 답에서 주소만 지어 넣은 `tests/data/ytm-player-video.json`), 앱 `YtmStreamTest`에 1개. 코어 전체와 `YtmStreamTest` 통과.
+
+[실기기]
+- [ ] 뮤직비디오 하나를 틀어 둔 채 설정 > 정보 > 자가 진단을 돌리고 "개발자에게 보내기"(폴드 울트라, 되면 와이드 폴드와 태블릿도)
+
 ## 유튜브 동영상 재생: 계획과 시안 (2026-12-23, 계획·시안만, 브랜치 `claude/project-thread-10ju78`, `4ap90z` `72bb753` 위)
 
 앱 코드 없음, `next/VERSION` 그대로. 계획: `docs/VIDEO_PLAN.md`. 시안: `/mnt/project-files/video-play/`(실제 `PlayerScreen` 렌더, 시안용 패치는 그 `src/`에만).
