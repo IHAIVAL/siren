@@ -316,8 +316,8 @@ fun PlayerScreen(
     androidx.compose.runtime.LaunchedEffect(motion, controlsTick) {
         if (!floatingNow) { if (motion.lyrics.value <= 0f) motion.runControls(1f); return@LaunchedEffect }
         while (true) {
-            if (!controlsClock.shown(clockNow())) { motion.runControls(0f); break }
-            motion.runControls(1f)
+            if (!controlsClock.shown(clockNow())) { motion.runControls(0f, videoOpenNow); break }
+            motion.runControls(1f, videoOpenNow)
             val at = controlsClock.hideAt(clockNow()) ?: break
             mainLater(maxOf(1L, at - clockNow()))
         }

@@ -139,6 +139,22 @@ class VideoPlaceTest {
         }
     }
 
+    /** The lyric line goes down through the title's place and back up: never the one over the other, and no jump on the way. */
+    @Test fun theLineAndTheControlsTakeTurns() {
+        for (w in wins.filter { it.win.landscape && it.expand == 1f }) {
+            val top = lay(w, VideoPlace.At(1f, 1f)); val low = lay(w, VideoPlace.At(1f, 1f), controls = 0f)
+            var last = low
+            for (i in 1..100) {
+                val now = lay(w, VideoPlace.At(1f, 1f), controls = i / 100f)
+                if (now.preview.b > now.plateau.t) assertTrue("${w.name} at $i: over the title at ${now.plateauAlpha}", now.plateauAlpha < 0.12f)
+                assertTrue("${w.name} at $i: one way", now.preview.b <= last.preview.b && now.plateauAlpha >= last.plateauAlpha && now.moreAlpha >= last.moreAlpha)
+                assertTrue("${w.name} at $i: no jump", last.preview.b - now.preview.b < (low.preview.b - top.preview.b) * 0.03f && now.plateauAlpha - last.plateauAlpha < 0.04f)
+                last = now
+            }
+            assertEquals("${w.name}: all there", top, last)
+        }
+    }
+
     @Test fun beingLargeRunsThrough() {
         for (w in wins.filter { it.win.landscape && it.expand == 1f }) for (c in listOf(0f, 1f)) {
             var last = lay(w, VideoPlace.At(1f, 0f), controls = c)
