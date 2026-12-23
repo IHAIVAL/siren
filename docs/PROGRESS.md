@@ -49,7 +49,7 @@
 
 ## PC판 0.6.1: Soloist 확인 페이지 (S0) (2026-12-23, 브랜치 `claude/project-thread-h2ucww`)
 
-사용자 카드 "로갈리 확인부터 시작"(15:37 KST). 계획은 `docs/SOLOIST_PLAN.md` §7.1(브랜치 `claude/project-thread-hjonvn`). S0만: 재생 경로, `core/`, `next/`, `ui/`는 그대로.
+사용자 카드 "로갈리 확인부터 시작"(15:37 KST). 계획은 `docs/SOLOIST_PLAN.md` §7.1(브랜치 `claude/project-thread-hjonvn`). S0만: 재생 경로, `core/`, `next/`, `ui/`는 그대로. 16:44 KST 전달(42b7987. Windows에서 전체 테스트 통과, Defender는 아무것도 찾지 않음). 진짜 Soloist로는 아직 돌려 보지 않음.
 
 - **자리**: 설정 > 정보 > "Soloist 확인"(`SoloistPage.kt`). 단계 진행은 `SoloistCheck.kt`, zip 검사·글 읽기·이벤트는 `SoloistRules.kt`, 보고서는 `SoloistReport.kt`, Windows 부분은 `native/src/soloist.rs`.
 - **Soloist 파일은 저장소, CI, zip 어디에도 없고 Siren이 받지도 않음.** 사용자가 Spotify 쪽에서 받은 zip을 고름. 확인 폴더는 `%LOCALAPPDATA%\Siren\soloist-probe`, "모두 지우기"가 통째로 지움.
