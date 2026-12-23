@@ -1,10 +1,11 @@
 # The PC app (desktop/, docs/RUST_PC_PLAN.md from stage PC1 on), built and tried on Windows. The zip and what the app said of
 # the CI machine go onto branch u1-shots under pc/ (artifact downloads are blocked for the sessions).
+# (h2ucww is where the builds the user gets are made. The other branch only tries its work here: no zip of it.)
 # Its own workflow: next.yml, the phone app's build, knows nothing of it. No release, no signing key.
 name: pc-probe
 on:
   push:
-    branches: ['claude/project-thread-h2ucww']
+    branches: ['claude/project-thread-h2ucww', 'claude/project-thread-bxj3am']
     paths: ['desktop/**', 'ui/**', '.github/workflows/pc-probe.yml']
   workflow_dispatch:
 permissions:
@@ -80,11 +81,15 @@ jobs:
           print('::notice::' + text.replace('%', '%25').replace('\r', '').replace('\n', '%0A').encode('ascii', 'replace').decode())
           PY
       - name: Zip and hand over
+        env:
+          ZIP: ${{ github.ref_name != 'claude/project-thread-bxj3am' }}
         run: |
           SHA=$(git rev-parse --short HEAD)
           FILE="siren-pc-0.6.0-$SHA.zip"
-          (cd desktop/build/hand-over && 7z a -tzip -mx=9 "$RUNNER_TEMP/$FILE" Siren > /dev/null)
-          ls -l "$RUNNER_TEMP/$FILE"
+          if [ "$ZIP" = true ]; then
+            (cd desktop/build/hand-over && 7z a -tzip -mx=9 "$RUNNER_TEMP/$FILE" Siren > /dev/null)
+            ls -l "$RUNNER_TEMP/$FILE"
+          fi
           git clone -q --depth=1 --filter=blob:none --no-checkout --branch u1-shots "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$RUNNER_TEMP/shots"
           cd "$RUNNER_TEMP/shots"
           git config user.name "github-actions[bot]"
@@ -94,11 +99,11 @@ jobs:
             git fetch -q --depth=1 --filter=blob:none origin u1-shots
             git checkout -q -f -B u1-shots FETCH_HEAD
             mkdir -p "pc/check-$SHA"
-            cp "$RUNNER_TEMP/$FILE" pc/
+            if [ "$ZIP" = true ]; then cp "$RUNNER_TEMP/$FILE" pc/; fi
             cp "$GITHUB_WORKSPACE"/out/* "pc/check-$SHA/" || true
             git add -f --sparse pc
             git commit -q -m "Siren PC for $SHA"
             git push -q origin u1-shots && break
             sleep $((i * 3))
           done
-          echo "::notice::https://github.com/${{ github.repository }}/raw/u1-shots/pc/$FILE"
+          if [ "$ZIP" = true ]; then echo "::notice::https://github.com/${{ github.repository }}/raw/u1-shots/pc/$FILE"; fi
