@@ -15,6 +15,8 @@ import java.util.zip.ZipInputStream
  *   extra["licenses.rust"]      = its Rust, folder to crate    mapOf("../core" to "siren-ffi")
  *   extra["licenses.target"]    = what that is built for       "x86_64-pc-windows-msvc", or "aarch64-linux-android"
  *   extra["licenses.inside"]    = a text written by hand about what no list tells (Skia inside Skiko, a Java brought along, ...)
+ *   extra["licenses.beside"]    = whole texts to lie beside    not needed; for the phone listOf("../licenses/texts/onnxruntime-1.32.0.txt"),
+ *                                 which is ThirdPartyNotices.txt of Microsoft's own onnxruntime package of the version the app uses
  *   apply(from = "../licenses/notices.gradle.kts")
  */
 fun told(name: String) = checkNotNull(extra["licenses.$name"]) { "say licenses.$name first" }
@@ -23,6 +25,7 @@ val classpath = told("classpath") as String
 @Suppress("UNCHECKED_CAST") val rust = told("rust") as Map<String, String>
 val target = told("target") as String
 val inside = file(told("inside") as String)
+@Suppress("UNCHECKED_CAST") val beside = (if (extra.has("licenses.beside")) extra["licenses.beside"] as List<String> else emptyList()).map { file(it) }
 /** The folder this script lies in. */
 val here: File = file("../licenses")
 
@@ -100,7 +103,7 @@ val licenses = tasks.register("licenses") {
     val texts = here.resolve("texts")
     val own = file("../LICENSE")
     val to = layout.buildDirectory.dir("licenses")
-    inputs.files(configurations[classpath], here, inside, own, rust.keys.map { "$it/Cargo.lock" })
+    inputs.files(configurations[classpath], here, inside, beside, own, rust.keys.map { "$it/Cargo.lock" })
     inputs.property("target", target)
     outputs.dir(to)
     doLast {
@@ -109,6 +112,7 @@ val licenses = tasks.register("licenses") {
         out.mkdirs()
         own.copyTo(out.resolve("Siren-MIT.txt"))
         for (n in listOf("GPL-3.0.txt", "Apache-2.0.txt", "MPL-2.0.txt")) texts.resolve(n).copyTo(out.resolve(n))
+        for (f in beside) f.copyTo(out.resolve(f.name))
         val parts = (jars() + rust.flatMap { (folder, crate) -> crates(file(folder), crate) }).distinctBy { it.name to it.version }.sortedBy { it.name.lowercase() }
         val notices = LinkedHashMap<String, Pair<String, MutableList<String>>>()
         for (p in parts) for (t in p.texts.filter(::own)) {
