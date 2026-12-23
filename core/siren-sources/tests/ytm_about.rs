@@ -181,3 +181,56 @@ fn a_songs_facts_are_five_requests_and_are_kept_whole() {
     assert_eq!(c.facts("no video").unwrap(), about::Facts::default());
     assert_eq!(net.asked.lock().unwrap().len(), asked);
 }
+
+/// Takes every request; [sent]: the address and the playlist named in it.
+#[derive(Default)]
+struct Taker(Mutex<Vec<(String, String)>>);
+
+struct SharedTaker(Arc<Taker>);
+
+impl Http for SharedTaker {
+    fn send(&self, r: &Request) -> Result<Answer, NetError> {
+        let body = json::object(std::str::from_utf8(r.body.as_ref().unwrap()).unwrap()).unwrap();
+        let of = body.get("target").map(|t| t.text("playlistId")).unwrap_or_default();
+        let path = r
+            .url
+            .split('?')
+            .next()
+            .unwrap()
+            .rsplit("/v1/")
+            .next()
+            .unwrap()
+            .to_string();
+        self.0.0.lock().unwrap().push((path, of));
+        Ok(Answer {
+            code: 200,
+            headers: Vec::new(),
+            body: b"{}".to_vec(),
+        })
+    }
+}
+
+struct SignedIn;
+
+impl Account for SignedIn {
+    fn headers(&self) -> Vec<(String, String)> {
+        vec![("Cookie".into(), "SID=x".into())]
+    }
+    fn searched(&self) {}
+}
+
+#[test]
+fn an_album_is_kept_by_its_own_list_and_nothing_else_is() {
+    let net = Arc::new(Taker::default());
+    let list = "OLAK5uy_k9PV-um_nEVOhSlzu0Zs4k5BsJn40wLGE";
+    let out = Catalog::new(Arc::new(SharedTaker(net.clone())), "ko", "KR", Arc::new(Nobody));
+    assert!(out.save_album(list, true).is_err(), "signed out there is no library");
+    let c = Catalog::new(Arc::new(SharedTaker(net.clone())), "ko", "KR", Arc::new(SignedIn));
+    c.save_album(list, true).unwrap();
+    c.save_album(list, false).unwrap();
+    for other in ["", "MPREb_J5zKmRO4m3x", "PLabcdefghijk", "LM"] {
+        assert!(c.save_album(other, true).is_err(), "{other}");
+    }
+    let want = [("like/like", list), ("like/removelike", list)].map(|(p, l)| (p.to_string(), l.to_string()));
+    assert_eq!(*net.0.lock().unwrap(), want);
+}

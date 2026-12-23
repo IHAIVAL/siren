@@ -443,8 +443,7 @@ impl Catalog {
     }
 
     pub fn like(&self, video_id: &str, on: bool) -> Answer<()> {
-        let endpoint = if on { "like/like" } else { "like/removelike" };
-        self.call(endpoint, target(video_id), "").map(drop)
+        self.call(like(on), target(video_id), "").map(drop)
     }
 
     /// An artist's public channel id by name, empty when none.
@@ -497,6 +496,11 @@ fn merged(all: Option<&Value>, songs: Option<&Value>) -> Search {
 fn page_query(token: &str) -> String {
     let token = web::encode(token);
     format!("&ctoken={token}&continuation={token}&type=next")
+}
+
+/// The request that gives a like, or takes it back.
+pub(super) fn like(on: bool) -> &'static str {
+    if on { "like/like" } else { "like/removelike" }
 }
 
 fn target(video_id: &str) -> Object {

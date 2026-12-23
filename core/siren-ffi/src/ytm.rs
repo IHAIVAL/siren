@@ -347,6 +347,10 @@ impl YtmClient {
         Ok(self.0.add_to_playlist(&playlist, &video_id)?)
     }
 
+    pub fn save_album(&self, list_id: String, on: bool) -> Answered<()> {
+        Ok(self.0.save_album(&list_id, on)?)
+    }
+
     pub fn create_playlist(&self, title: String, video_ids: Vec<String>) -> Answered<String> {
         Ok(self.0.create_playlist(&title, &video_ids)?)
     }
