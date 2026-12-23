@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The search field's label (where it looks) and the shared text field ([SirenField], docs/SEARCH_FIELD_PLAN.md) -->
+    <string name="search_in_all">すべてから検索</string>
+    <string name="search_in_local">このデバイスの音楽から検索</string>
+    <string name="search_in_spotify">Spotifyから検索</string>
+    <string name="search_in_ytm">YouTube Musicから検索</string>
+    <string name="field_show">表示</string>
+    <string name="field_hide">非表示</string>
+    <string name="link_code_digits">6桁の数字</string>
+    <string name="lyrics_edit_label">歌詞</string>
+    <string name="feedback_label">内容</string>
+</resources>

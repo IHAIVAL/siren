@@ -57,6 +57,15 @@ object Frames {
         }
     }
 
+    /**
+     * The window of [v] is the one in front, as on a phone: Robolectric does not tell the window's listeners, and without
+     * it a text field that has the focus starts no session with a keyboard (no input connection to type through).
+     */
+    fun front(v: android.view.View) {
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod<Any?>(v.viewTreeObserver, "dispatchOnWindowFocusChange",
+            org.robolectric.util.ReflectionHelpers.ClassParameter.from(Boolean::class.javaPrimitiveType, true))
+    }
+
     fun run(ms: Long = 400) {
         // state written outside a composition (a test's snapTo) reaches the recomposer only once applied
         androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
