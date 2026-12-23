@@ -13,6 +13,7 @@ import com.oneuibook.siren.next.core.ffi.writeTestWav
 import com.oneuibook.siren.next.desktop.ffi.LabelPlace
 import com.oneuibook.siren.next.desktop.ffi.SpotifyLabel
 import com.oneuibook.siren.next.spotify.ApiError
+import com.oneuibook.siren.next.keep.ColourKeep
 import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.HttpResponse
 import com.oneuibook.siren.next.spotify.SdkState
@@ -215,6 +216,15 @@ class PcAppTest {
         } finally { app.close() }
         val again = app()
         try { assertEquals(at, again.folders.scan.value.folders) } finally { again.close() }
+    }
+
+    /** (File.renameTo leaves the old file there on Windows: what came later was lost at the next start.) */
+    @Test fun `what is kept a second time takes the first one's place`() {
+        val f = File(dir, "keep/colours.json")
+        val k = ColourKeep(f)
+        k.put("a", intArrayOf(1)); k.flush()
+        k.put("b", intArrayOf(2)); k.flush()
+        assertEquals(2, ColourKeep(f).size())
     }
 
     @Test fun `a file and a Spotify song take turns in the one player`() {

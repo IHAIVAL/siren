@@ -16,6 +16,8 @@
 - **찾아 고친 것(폰에도 있음)**: 목록이 끝난 뒤 ▶를 누르면 재생 중으로 보이면서 소리가 안 나는 일이 가끔 남음. `28e35718`이 곡을 처음으로 보내지만, 디코더가 처음으로 돌아가기 전에 출력이 다음 소리를 달라고 하면 다 쓴 옛 조각을 보고 다시 "끝"으로 침.
   끝나는 순간에 앞으로 끌어도 같음. 이제 다른 자리로 보낸 곡의 옛 조각이 떨어진 것은 끝으로 치지 않음(`core/siren-audio` `mixer.rs`).
   테스트 `a_song_sent_back_at_its_end_sounds_also_when_the_output_is_quicker`(고치기 전 실패, 뒤 통과). PC 테스트 `a list plays to its end without a gap`이 이 때문에 실패했음.
+- **첫 Windows 빌드가 찾아 고친 것(폰에도 있음)**: Spotify를 처음 연결하면 좋아요가 한 페이지(50곡)뿐이어도 1분을 기다린 뒤에야 통합 좋아요에 들어옴. 이제 다음 페이지가 있을 때만 기다림(`LikedList`, 테스트 `aListOfOnePageIsThereAtOnceTheFirstTime`).
+- **PC만의 것**: Windows에서는 `File.renameTo`가 이미 있는 파일을 바꾸지 못함(Java 문서, Windows에서 재현해 보지는 않음). 커버 색, 아티스트 사진, 좋아요 목록을 두 번째부터 저장하지 못했을 것이라 `keep/SwapIn.kt`로 바꿈.
 - **아직 PC에 없는 것**: 음악 서버, 움직이는 커버와 Canvas, 영상 가사 읽기, Siren 링크.
 - 테스트(클라우드): Rust 전체, fmt·clippy 깨끗함. PC 앱 60개(소리 고침과 설정 화면을 넣은 뒤에는 `PcPlayerTest`와 `PcUnifiedTest`만 다시), PC와 같이 쓰는 화면 191개, 폰 단위와 화면 동작 묶음 전체. 새 실패 없음.
   처음에 실패했다가 따로 다시 돌려 통과한 것 둘: `SplitCornersShotTest.tabletSide`(전부터 가끔 실패), `PcScreensTest.homeBesideThePlayer`(창을 닫을 때 Compose 안에서 `LayoutNode … not found in RectList`. 다른 테스트와 같이 돌던 한 번뿐이고 따로 두 번 통과. 원인은 모름).
