@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.state
 
+import com.oneuibook.siren.next.spotify.DeviceNames
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -59,6 +60,22 @@ class PlayerStateTest {
         assertEquals(Quality.SPOTIFY_WEB, Quality.of(sib))
         assertEquals(null, Quality.of(sib.copy(output = OutputDevice("tv", "Living room TV", OutputDevice.Kind.CONNECT))))
         assertEquals(Quality.SPOTIFY_WEB, Quality.of(sib.copy(output = OutputDevice.THIS_PHONE)))
+    }
+
+    /** The PC's Soloist (docs/SOLOIST_PLAN.md §7.3) may bring lossless or not: the phone it plays for as a remote cannot know, its web player beside it is as before. */
+    @Test fun qualityOnThePcsSoloistIsNotGuessed() {
+        val pc = PlayerState(track = Track(TrackId("spotify:track:x"), "S", "A"), output = OutputDevice("p", "Siren PC", OutputDevice.Kind.CONNECT))
+        assertEquals(Quality.SPOTIFY_WEB, Quality.of(pc))
+        assertEquals(null, Quality.of(pc.copy(output = OutputDevice("h", DeviceNames.PC_HIFI, OutputDevice.Kind.CONNECT))))
+        // (where Soloist plays, what it gets counts, and nothing when it has not said; a song of another source is not its)
+        val here = pc.copy(output = OutputDevice.THIS_PHONE, fileQuality = Quality("PCM", 1411))
+        val was = Quality.ofSpotify
+        try {
+            for (q in listOf(Quality("FLAC", 0, 24, 44.1f), Quality("Vorbis", 160), null)) { Quality.ofSpotify = { q }; assertEquals(q, Quality.of(here)) }
+            assertEquals("PCM", Quality.of(here.copy(track = Track(TrackId("local:1"), "S", "A")))!!.codec)
+            assertEquals(Quality.SPOTIFY_WEB, Quality.of(pc))
+        } finally { Quality.ofSpotify = was }
+        assertEquals(Quality.SPOTIFY_WEB, Quality.of(here))
     }
 
     /** User 12-23 "사이렌 커넥트 네트워크로 보내주면 되잖아": as another Siren's remote, what that one says; nothing said, nothing shown. */

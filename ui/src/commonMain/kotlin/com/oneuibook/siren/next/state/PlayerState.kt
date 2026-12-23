@@ -1,5 +1,7 @@
 package com.oneuibook.siren.next.state
 
+import com.oneuibook.siren.next.spotify.DeviceNames
+
 /**
  * The player's whole state (docs/APP_REWRITE.md §2): one immutable value, source-independent. The UI draws from it and
  * changes it only through new values; animations change [Progress] only.
@@ -103,16 +105,19 @@ data class Quality(val codec: String, val kbps: Int = 0, val bits: Int = 0, val 
     companion object {
         val SPOTIFY_WEB = Quality("AAC", 256, 0, 44.1f)
 
+        /** What a Spotify song played by this very device comes in: the web player's, unless another player of Siren's plays it (Siren PC's Soloist says what it gets; null: not yet). */
+        var ofSpotify: () -> Quality? = { SPOTIFY_WEB }
+
         fun khzText(khz: Float): String = if (khz == kotlin.math.floor(khz)) "${khz.toInt()}kHz" else "${khz}kHz"
 
         /** The quality of what [s] plays, or null when it cannot be known. */
         fun of(s: PlayerState): Quality? {
             val t = s.track ?: return null
-            // (a remote device is unknown, b83 item 10: but another Siren plays through the same web player)
+            // (a remote device is unknown, b83 item 10: but another Siren plays through the same web player, all but the PC's Soloist)
             if (s.output.kind == OutputDevice.Kind.SIREN) return s.fileQuality
-            if (s.output.remote) return if (t.id.source == Source.SPOTIFY && com.oneuibook.siren.next.spotify.DeviceNames.isSirenName(s.output.name)) SPOTIFY_WEB else null
+            if (s.output.remote) return if (t.id.source == Source.SPOTIFY && DeviceNames.isSirenName(s.output.name) && s.output.name != DeviceNames.PC_HIFI) SPOTIFY_WEB else null
             return when (t.id.source) {
-                Source.SPOTIFY -> SPOTIFY_WEB
+                Source.SPOTIFY -> ofSpotify()
                 Source.LOCAL, Source.YTM -> s.fileQuality
                 else -> null   // (Apple Music comes with its source, N11)
             }
