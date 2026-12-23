@@ -52,7 +52,7 @@ import com.oneuibook.siren.next.browse.BrowseActions
 import com.oneuibook.siren.next.browse.BrowseModel
 import com.oneuibook.siren.next.browse.SourceBadge
 import com.oneuibook.siren.next.state.Source
-import com.oneuibook.siren.next.watch.install.WatchApk
+import com.oneuibook.siren.next.watch.Watch
 import com.oneuibook.siren.next.ytm.YtmAuth
 import com.oneuibook.siren.next.ytm.YtmFallback
 import com.oneuibook.siren.next.browse.Icon
@@ -83,8 +83,7 @@ object Tour {
 
     /**
      * One card: its icon, its words; [pick]: a design card instead, something to choose under a live picture ([DesignPick]).
-     * [button]: what it opens. [watch]: it tells of the watch app, so it is there only where the APK has that inside
-     * (next/build.gradle.kts, "the watch app").
+     * [button]: what it opens. [watch]: it tells of the watch app, so it is there only where the APK has that inside ([Watch]).
      */
     class Card(val icon: BIcon, val title: Int, val body: Int, val pick: DesignPick.Kind? = null, val button: Button? = null, val watch: Boolean = false)
 
@@ -92,7 +91,6 @@ object Tour {
     class Button(val label: Int, val page: String) {
         fun open(m: BrowseModel) = m.open(Route.Settings(page))
     }
-    internal val WATCH = Button(R.string.tour_watch_open, "watch")
 
     /**
      * The three design cards (docs/START_DESIGN_PLAN.md, user 12-23 03:03 KST "앱 시작할때 디자인 컨피규레이션 UI"): the
@@ -113,8 +111,7 @@ object Tour {
         Card(BIcon.PLAY, R.string.tour_player_t, R.string.tour_player_b),
         Card(BIcon.LYRICS, R.string.tour_lyrics_t, R.string.tour_lyrics_b),
         Card(BIcon.SEARCH, R.string.tour_find_t, R.string.tour_find_b),
-        Card(BIcon.DEVICE, R.string.tour_wide_t, R.string.tour_wide_b),
-        Card(BIcon.WATCH, R.string.tour_watch_t, R.string.tour_watch_b, button = WATCH, watch = true)) + PICKS +
+        Card(BIcon.DEVICE, R.string.tour_wide_t, R.string.tour_wide_b)) + listOfNotNull(Watch.guide) + PICKS +
         Card(BIcon.SETTINGS, R.string.tour_more_t, R.string.tour_more_b) +
         // (user 12-23 17:00 KST "자가진단 안내도 함 넣어줘": what it is for, what goes out, and that it does so on a tap)
         Card(BIcon.CHECK, R.string.tour_test_t, R.string.tour_test_b, button = Button(R.string.tour_test_open, "selftest"))
@@ -153,7 +150,7 @@ object Tour {
                /** The last card's button. */
                val end: Int = R.string.tour_done) {
         /** What this build shows of them. */
-        fun shown(c: Context): List<Card> = (watchInTests || WatchApk.inside(c)).let { w -> cards.filter { w || !it.watch } }
+        fun shown(c: Context): List<Card> = (watchInTests || Watch.inside(c)).let { w -> cards.filter { w || !it.watch } }
     }
 
     /** The whole tour. */
@@ -201,7 +198,7 @@ object News {
      * What came since 3.8.3, the official release before. Written anew for each one, never added to (docs/START_DESIGN_PLAN.md
      * 6): only what is noticed in use, the rest is in docs/release-notes. The design cards stay first, they have the button.
      */
-    val DECK = Tour.Deck(listOf(
+    val DECK = Tour.Deck(listOfNotNull(
         Tour.Card(BIcon.APPEARANCE, R.string.news_design_t, R.string.news_design_b, button = Tour.Button(R.string.news_decor, "decor")),
         Tour.Card(BIcon.UNIFIED, R.string.news_unified_t, R.string.news_unified_b),
         Tour.Card(BIcon.SEARCH, R.string.news_search_t, R.string.news_search_b),
@@ -209,7 +206,7 @@ object News {
         // (made for 3.15.0, not in 3.14.0: if it misses the build, this line and news_duet_* go)
         Tour.Card(BIcon.LYRICS, R.string.news_duet_t, R.string.news_duet_b),
         Tour.Card(BIcon.DEVICE, R.string.news_remote_t, R.string.news_remote_b),
-        Tour.Card(BIcon.WATCH, R.string.news_watch_t, R.string.news_watch_b, button = Tour.WATCH, watch = true),
+        Watch.news,
         Tour.Card(BIcon.STORAGE, R.string.news_server_t, R.string.news_server_b)),
         signIn = false, done = { m -> markSeen(m.prefs) })
 }

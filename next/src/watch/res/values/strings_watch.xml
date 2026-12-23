@@ -80,4 +80,11 @@
     <string name="watch_forget">Remove the install key</string>
     <string name="watch_forget_note">The next install asks for the 6 digits again.</string>
     <string name="watch_forget_help">The watch lists this phone as Siren under Wireless debugging &gt; Paired devices; it can be removed there too.</string>
+    <!-- its cards in the guide and in the news (settings/Tour.kt), and its libraries among the licences -->
+    <string name="tour_watch_t">Watch</string>
+    <string name="tour_watch_b">See the song and lyrics playing on your phone on a Galaxy Watch. From the watch you can play and pause, like, change the volume or the output device, and choose what to play. The sound comes from the phone\'s output, not from the watch.\nIt installs right from this phone, without a PC. In Settings &gt; Watch, tap “Install on the watch” and follow the steps. It takes about 3 minutes.\nYou need a Galaxy Watch4 or later, and Android 13 or later on the phone.</string>
+    <string name="tour_watch_open">Open Watch settings</string>
+    <string name="news_watch_t">Watch app</string>
+    <string name="news_watch_b">See the current song and lyrics on a Galaxy Watch, and control playback, likes, volume and the output device. You can also choose what to play from the watch.\nInstall it without a PC in Settings &gt; Watch. It takes about 3 minutes and works from the Galaxy Watch4 on. It is still being tested, so it may not install on every watch.</string>
+    <string name="licenses_watch">Libraries in the watch app</string>
 </resources>

@@ -5,7 +5,6 @@
     <string name="licenses_note">Sirenのソースコードは MIT ライセンスです。このアプリには GPL-3.0 のライブラリ InnerTubeX が入っているため、アプリ全体には GPL-3.0 が適用されます。保証はなく、誰でもソースコードを入手して変更し、配布できます。</string>
     <string name="licenses_siren">MIT、最初に取り入れた Prism の表示を含む</string>
     <string name="licenses_list">使われているライブラリ</string>
-    <string name="licenses_watch">ウォッチアプリで使われているライブラリ</string>
     <string name="licenses_list_note">名前、バージョン、ライセンス、著作権表示</string>
     <string name="licenses_inside">中に入っているほかのライブラリの表示</string>
     <string name="licenses_source">ソースコード</string>

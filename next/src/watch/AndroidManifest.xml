@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What only the builds with the watch in them have (next/build.gradle.kts, "the watch app"). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- the watch app (docs/WATCH_PLAN.md): Google Play services hands its presses over here, only from an app with this
+             package and signing key on a paired watch. Exported because Play services binds to it; it knows one path -->
+        <service
+            android:name="com.oneuibook.siren.next.watch.SirenWatch"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data android:scheme="wear" android:host="*" android:path="/siren/ask" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

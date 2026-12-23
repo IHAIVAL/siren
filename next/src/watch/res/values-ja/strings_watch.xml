@@ -80,4 +80,11 @@
     <string name="watch_forget">インストール用のキーを削除</string>
     <string name="watch_forget_note">次のインストールで、もう一度6桁の数字を聞きます。</string>
     <string name="watch_forget_help">ウォッチのワイヤレスデバッグ &gt; ペア設定済みのデバイスに、このスマートフォンがSirenという名前で残っています。そこからも削除できます。</string>
+    <!-- its cards in the guide and in the news (settings/Tour.kt), and its libraries among the licences -->
+    <string name="tour_watch_t">ウォッチ</string>
+    <string name="tour_watch_b">スマホで再生中の曲と歌詞を Galaxy Watch で見られます。再生、いいね、音量、出力先をウォッチで操作でき、聴く曲も選べます。音はウォッチではなく、スマホで選んだ機器から出ます。\nPC なしで、このスマホからそのまま入れられます。設定 &gt; ウォッチ で「ウォッチにインストール」をタップして、手順どおりに進めてください。3分ほどかかります。\nGalaxy Watch4 以降と、Android 13 以降のスマホが必要です。</string>
+    <string name="tour_watch_open">ウォッチの設定を開く</string>
+    <string name="news_watch_t">ウォッチアプリ</string>
+    <string name="news_watch_b">Galaxy Watch で今の曲と歌詞を見て、再生、いいね、音量、出力先を操作できます。聴く曲もウォッチで選べます。\n設定 &gt; ウォッチ から、PC なしで入れられます。Galaxy Watch4 以降に対応し、3分ほどかかります。まだ試験中のため、入れられないウォッチがあるかもしれません。</string>
+    <string name="licenses_watch">ウォッチアプリで使われているライブラリ</string>
 </resources>

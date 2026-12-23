@@ -18,6 +18,13 @@ val keystoreProps = Properties().apply {
     if (f.isFile) f.inputStream().use { load(it) }
 }
 
+/**
+ * The builds that have to do with the watch: Google's closed library that talks to it, all of src/watch, and (but a debug build) the
+ * watch app inside. The official build is not among them (user card 12-23 21:03 KST "정식 버전에서는 빼기"): it has src/nowatch,
+ * and nothing in it, its manifest, its pages or its licences tells of a watch. Put "release" in to have it there again.
+ */
+val withWatch = listOf("debug", "fast")
+
 android {
     namespace = "com.oneuibook.siren.next"
     // same SDKs as app/ (Compose BOM 2026.11.01 needs compileSdk 37.1)
@@ -180,8 +187,8 @@ dependencies {
     testImplementation("net.java.dev.jna:jna:5.19.1")
     // The watch app's messages (watch/, docs/WATCH_PLAN.md): Google's data layer, the only way a phone app and its watch app
     // talk over the watch's own Bluetooth link. User card 12-22 22:41 KST "Google 것 넣기". Closed source (Android SDK
-    // terms): to be looked at again before a release, the APK being a GPL-3.0 work
-    implementation("com.google.android.gms:play-services-wearable:20.0.1")
+    // terms), and the APK is a GPL-3.0 work: the official build does without it ([withWatch])
+    for (type in withWatch) add("${type}Implementation", "com.google.android.gms:play-services-wearable:20.0.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
 }
@@ -467,9 +474,11 @@ tasks.withType<Test>().configureEach {
 
 // ---------------------------------------------------------------- the licences (licenses/, Settings > 정보 > 오픈소스 라이선스)
 // The APK is a GPL-3.0 work because InnerTubeX is in it, and has to carry the licences and notices of what is in it: made from the
-// release's own list of libraries and the core's crates, the same texts for every variant, in the assets under licenses/.
+// release's own list of libraries and the core's crates, in the assets under licenses/. The builds with the watch have a list of their
+// own, with Google's library in it.
 extra["licenses.app"] = "Siren for Android"
 extra["licenses.classpath"] = "releaseRuntimeClasspath"
+extra["licenses.more"] = mapOf("licensesFast" to "fastRuntimeClasspath")
 extra["licenses.rust"] = mapOf("../core" to "siren-ffi")
 extra["licenses.target"] = "aarch64-linux-android"
 extra["licenses.inside"] = "../licenses/inside-phone.txt"
@@ -491,16 +500,24 @@ abstract class LicenseAssets : DefaultTask() {
 }
 androidComponents {
     onVariants { v ->
-        val put = tasks.register<LicenseAssets>("put${v.name.replaceFirstChar { it.uppercase() }}Licenses") { texts.from(tasks.named("licenses")) }
+        val put = tasks.register<LicenseAssets>("put${v.name.replaceFirstChar { it.uppercase() }}Licenses") { texts.from(tasks.named(if (v.buildType in withWatch) "licensesFast" else "licenses")) }
         v.sources.assets!!.addGeneratedSourceDirectory(put, LicenseAssets::out)
     }
 }
 
 // ---------------------------------------------------------------- the watch app (docs/WATCH_INSTALL_PLAN.md 4.3)
-// The builds people get carry the watch app of the same build (wear/: same package, key and versionCode), which Settings > 워치
-// puts on the watch; its SHA-256 beside it is looked at before it is sent. A debug build has none and says so.
-// ALL that tells of the watch app goes by whether it is inside: its card in the guide and in the news (settings/Tour.kt) and its
-// libraries among the licences. A build type taken out of the list below has none of it (in docs/release-notes it is marked 워치).
+// [withWatch], at the top, says which builds have to do with the watch: they get src/watch (its code, texts and service), the others
+// src/nowatch. The test build also carries the watch app of the same build (wear/: same package, key and versionCode), which
+// Settings > 워치 puts on the watch; its SHA-256 beside it is looked at before it is sent. A debug build has none and says so. Its cards
+// in the guide and in the news (settings/Tour.kt) and its libraries among the licences go by whether it is inside.
+for (type in android.buildTypes) android.sourceSets.getByName(type.name).run {
+    val at = if (type.name in withWatch) "src/watch" else "src/nowatch"
+    kotlin.srcDir("$at/kotlin")
+    if (type.name in withWatch) res.srcDir("$at/res")
+}
+androidComponents {
+    for (type in withWatch) onVariants(selector().withBuildType(type)) { it.sources.manifests.addStaticManifestFile("src/watch/AndroidManifest.xml") }
+}
 abstract class TakeWatchApp : DefaultTask() {
     @get:InputFiles @get:PathSensitive(PathSensitivity.NONE) abstract val from: ConfigurableFileCollection
     @get:OutputDirectory abstract val out: DirectoryProperty
@@ -515,7 +532,7 @@ abstract class TakeWatchApp : DefaultTask() {
     }
 }
 androidComponents {
-    for (type in listOf("fast", "release")) onVariants(selector().withBuildType(type)) { v ->
+    for (type in withWatch - "debug") onVariants(selector().withBuildType(type)) { v ->
         val watch = configurations.create("${v.name}WatchApp") { isCanBeConsumed = false }
         dependencies.add(watch.name, dependencies.project(mapOf("path" to ":wear", "configuration" to "${v.name}WatchApk")))
         val take = tasks.register<TakeWatchApp>("take${v.name.replaceFirstChar { it.uppercase() }}WatchApp") { from.from(watch) }

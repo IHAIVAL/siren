@@ -134,6 +134,13 @@ jobs:
           # manifest removes it (tools:node="remove") and the merged manifest must not have it back
           "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" > /tmp/manifest.txt
           grep -q "TelemetryInitializer" /tmp/manifest.txt && { echo "::error::ai.onnxruntime.TelemetryInitializer is in the manifest"; exit 1; }
+          # 3.15.0 (user card 12-23 "정식 버전에서는 빼기"): nothing of the watch in the release, above all not Google's closed library
+          # that talks to it (next/build.gradle.kts, withWatch). A release that has the watch again takes these lines out
+          W="$(unzip -p "$APK" 'classes*.dex' | grep -aoE 'Lcom/(google/android/gms|oneuibook/siren/next/(watch/(install/)?[A-Z]|settings/Watch))[A-Za-z/]*;' | grep -v '/next/watch/Watch;' | sort -u || true)
+          $(grep -iE 'gms|wearable|watch' /tmp/manifest.txt || true)
+          $(unzip -l "$APK" | grep -iE 'assets/(watch|licenses/.*watch)' || true)
+          $(unzip -p "$APK" 'assets/licenses/*' | grep -a 'com.google.android.gms' || true)"
+          [ -z "$(echo "$W" | tr -d ' \n')" ] || { echo "::error::the release has something of the watch in it"; echo "$W" | head -40; exit 1; }
           echo "native: $(unzip -l "$APK" | grep -o 'lib/[^/]*/' | sort -u | tr '\n' ' ')"
           # (a dry run uses the release secrets when they are set: this line tells whether they are in and right)
           if [ "$CERT" = "$RELEASE_CERT_SHA256" ]; then echo "::notice::release key: OK (secrets set and match)"; else echo "::warning::release key: NOT used"; fi

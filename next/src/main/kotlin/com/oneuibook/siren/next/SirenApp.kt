@@ -168,8 +168,6 @@ class SirenApp : Application() {
     /** Siren 링크: the user's other Sirens on the same Wi-Fi (hand over, remote). */
     lateinit var link: com.oneuibook.siren.next.link.Link
         internal set
-    /** Siren's watch app put on the watch from Settings > 워치 (docs/WATCH_INSTALL_PLAN.md). */
-    internal lateinit var watchInstall: com.oneuibook.siren.next.watch.install.WatchInstall
     /** Siren 링크 L3: shared playlists, the app's likes and lyric links kept the same on the user's paired Sirens. */
     val share = com.oneuibook.siren.next.link.LinkShare(this)
     /** Lyrics linked by hand (kept in files/). */
@@ -815,7 +813,7 @@ class SirenApp : Application() {
             { s, raw -> com.oneuibook.siren.next.lyrics.LyricsBorrow.forTrack(raw, s.track?.title, s.track?.durationMs ?: 0L,
                 lyricOffsets.startOf(s.track?.id), null, s.bpm ?: 0f) ?: raw }) { id -> lyricOffsets.shiftOf(id) }
         // the watch's Now Bar, on a phone whose watch has Siren (docs/WATCH_PLAN.md 8)
-        dormant.whenAwake { com.oneuibook.siren.next.watch.SirenWatch.follow(this) }
+        dormant.whenAwake { com.oneuibook.siren.next.watch.Watch.follow(this) }
         // the cover's colours become the player's once its art is made (the plateau glow follows, §3.1)
         scope.launch {
             // (user 12-12 "커버도 걍 평균값 벹어": while the song's Canvas plays, its averaged still's colours)
@@ -904,7 +902,7 @@ class SirenApp : Application() {
         // (Siren 링크: the user's other Sirens on the same Wi-Fi; off until Settings > 내 Siren 기기)
         link = com.oneuibook.siren.next.link.Link(this)
         link.install()
-        watchInstall = com.oneuibook.siren.next.watch.install.WatchInstall.of(this)
+        com.oneuibook.siren.next.watch.Watch.start(this)
         if (!ci) dormant.whenAwake { shared.start() }
         // back online (roadmap P2): what stopped for no network or a server error goes again now, not at the next start
         if (!ci) dormant.whenAwake { runCatching {

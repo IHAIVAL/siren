@@ -221,17 +221,6 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
-        <!-- the watch app (docs/WATCH_PLAN.md): Google Play services hands its presses over here, only from an app with this
-             package and signing key on a paired watch. Exported because Play services binds to it; it knows one path -->
-        <service
-            android:name=".watch.SirenWatch"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
-                <data android:scheme="wear" android:host="*" android:path="/siren/ask" />
-            </intent-filter>
-        </service>
-
         <!-- user 12-22: once a day, a notification when a newer release is out (Settings > 정보 > 업데이트) -->
         <service
             android:name=".settings.UpdateJob"

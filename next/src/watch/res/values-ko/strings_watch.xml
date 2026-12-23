@@ -80,4 +80,11 @@
     <string name="watch_forget">설치 키 지우기</string>
     <string name="watch_forget_note">다음 설치 때 6자리 숫자를 다시 물어요.</string>
     <string name="watch_forget_help">워치의 무선 디버깅 &gt; 페어링된 기기에 이 폰이 Siren으로 남아 있어요. 거기에서도 지울 수 있어요.</string>
+    <!-- its cards in the guide and in the news (settings/Tour.kt), and its libraries among the licences -->
+    <string name="tour_watch_t">워치</string>
+    <string name="tour_watch_b">휴대폰에서 재생 중인 곡과 가사를 갤럭시 워치에서 볼 수 있어요. 재생, 좋아요, 음량, 출력 기기를 워치에서 조작하고, 들을 곡도 골라요. 소리는 워치가 아니라 휴대폰에서 고른 기기로 나와요.\nPC 없이 이 휴대폰에서 바로 설치해요. 설정 &gt; 워치에서 \'워치에 설치\'를 누르고 나오는 순서대로 하면 돼요. 3분쯤 걸려요.\n갤럭시 워치4부터 되고, 휴대폰은 Android 13 이상이어야 해요.</string>
+    <string name="tour_watch_open">워치 설정 열기</string>
+    <string name="news_watch_t">워치 앱</string>
+    <string name="news_watch_b">갤럭시 워치에서 지금 곡과 가사를 보고, 재생, 좋아요, 음량, 출력 기기를 조작해요. 들을 곡도 워치에서 고를 수 있어요.\n설정 &gt; 워치에서 PC 없이 바로 설치해요. 갤럭시 워치4부터 되고 3분쯤 걸려요. 아직 시험 중이라 설치되지 않는 워치가 있을 수 있어요.</string>
+    <string name="licenses_watch">워치 앱에 쓰인 라이브러리</string>
 </resources>

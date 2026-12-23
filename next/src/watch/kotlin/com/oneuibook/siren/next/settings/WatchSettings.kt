@@ -34,6 +34,7 @@ import com.oneuibook.siren.next.browse.Group
 import com.oneuibook.siren.next.browse.GroupRow
 import com.oneuibook.siren.next.browse.GroupSeparator
 import com.oneuibook.siren.next.link.Link
+import com.oneuibook.siren.next.watch.Watch
 import com.oneuibook.siren.next.watch.WatchSeen
 import com.oneuibook.siren.next.watch.install.PhoneKey
 import com.oneuibook.siren.next.watch.install.WatchInstall
@@ -49,7 +50,7 @@ import kotlinx.coroutines.withContext
 internal fun WatchSettings() {
     val ctx = LocalContext.current
     val app = ctx.applicationContext as SirenApp
-    val install = app.watchInstall
+    val install = Watch.install
     val stage by install.stage.collectAsState()
     val leftOn by install.leftOn.collectAsState()
     val switchOff by install.switchOff.collectAsState()

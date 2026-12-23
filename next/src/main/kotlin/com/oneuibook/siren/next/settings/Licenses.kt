@@ -47,7 +47,7 @@ object Licenses {
     fun title(ctx: Context, file: String): String = when (file) {
         "Siren-MIT.txt" -> "Siren"
         "NOTICES.txt" -> ctx.getString(R.string.licenses_list)
-        WATCH -> ctx.getString(R.string.licenses_watch)
+        WATCH -> com.oneuibook.siren.next.watch.Watch.libraries?.let { ctx.getString(it) } ?: file
         "GPL-3.0.txt" -> "GNU General Public License 3.0"
         "Apache-2.0.txt" -> "Apache License 2.0"
         "MPL-2.0.txt" -> "Mozilla Public License 2.0"
