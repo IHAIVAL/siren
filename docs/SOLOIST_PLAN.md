@@ -4,6 +4,7 @@
 
 - 사용자 요청(12-23 15:21 KST): 코디네이터의 "Soloist는 PC 사이렌에 붙일 수 있는지 약관과 방법부터 따로 조사해 볼까요?"에 "ㄱㄱㄱㄱ".
 - **사용자 결정(12-23 15:37 KST, 카드)**: "로갈리 확인부터 시작". 다음은 S0(§7.1)를 코드 스레드가 만드는 것.
+- **S0 결과(12-23 23:39 KST, §7.2)**: 뜨고, 서명되고, 페어링되고, 페이드와 잠자기 뒤도 됨. **무손실만 안 옴**(High, Vorbis 160kbps). 기기의 음질을 Spotify 앱에서 무손실로 바꾼 뒤 다시 보기로 함. 그 결과가 올 때까지 S1은 시작하지 않음.
 - 12-23 15:40 KST쯤 사용자가 작업 환경 `siren`에 `developer.spotify.com`을 허용함. 그 뒤로 약관, 정책, Soloist 문서를 **원문으로 읽어** 이 문서를 고침(처음 판은 검색 발췌로 썼음).
 
 ## 1. 결론
@@ -141,7 +142,8 @@ V장의 열한째 항목은 "최종 사용자 약관에 고치기와 역공학 �
 - **페어링** [문서]: 브라우저나 비밀번호 없이 Connect로. 같은 네트워크의 Spotify 앱에서 기기 목록의 그 이름을 고르면 세션이 data 폴더에 저장되고, 그 뒤로는 스스로 로그인. 안 보이면 같은 네트워크인지, 공유기·VPN·방화벽이 기기 찾기를 막는지 봄.
 - **출력** [문서]: 시스템 기본 출력(WASAPI). 재생 중 기본 출력이 바뀌면 따라감(2.0.0, `--audio-device`를 주면 고정). 원본의 샘플레이트를 그대로 요청하고 **안에서 바꾸지 않음**. 32비트 부동소수점 PCM을 먼저 요청하고 안 되면 다른 형식. 공유 모드에서는 Windows 출력 설정이 48kHz면 Windows가 바꿈(추정, S0에서 봄). `--exclusive`면 기기에 직접.
 - **음량** [문서]: Soloist의 소프트웨어 음량 0~100(Spotify 앱의 음량 막대). 16단계로만 움직인다는 보고가 있음 [이슈 #50].
-- **음질 고르기**: Spotify 앱의 기기 메뉴에서 그 기기의 음질을 Lossless로(Spotify 도움말: Connect 기기는 기기마다 켬). Soloist 문서에는 고르는 방법이 없음. Spotifast는 data 폴더의 `prefs`에 값을 써 넣음 [S]: 문서에 없는 방법이라 쓰지 않음(§9).
+- **음질 고르기**: Soloist에는 음질을 정하는 인자도 소켓 명령도 없음(2.1.1.8의 `--help`로 확인). 12월 중순부터 기기의 음질은 Spotify 서버에 저장되고(다른 앱들이 "playback settings"라고 부름) Soloist는 data 폴더의 `prefs` 값을 무시함 [spotify/soloist #3, spotifast #1630]. 새 기기의 기본은 High(Vorbis 160kbps).
+  바꾸는 곳은 **Spotify 앱의 기기 메뉴**: 재생 중에 기기 아이콘 → 그 기기 → "Change quality settings" → Lossless [Spotify 도움말 "Lossless audio quality": "To play in lossless, you must use the Device settings while connected via Spotify Connect", 다른 회사 기기는 휴대폰 앱에서]. Windows의 Spotify 앱 기기 메뉴에서도 됐다는 보고가 12-23에 있음 [spotifast #1630]. 바꾼 뒤 **다음 곡부터** 적용됨. 이 메뉴가 안 보인다는 사람도 있음 [#3].
 - **실제로 온 음질** [문서, 2.1.0]: `playback_state.audio_quality` = `{ "tier": low|normal|high|very_high|lossless|unknown, "source_bit_depth": 16|24|null }`. 비트 수는 재생이 시작된 뒤에 올 수 있음. 처음 판이 쓰려던 `--verbose` 출력 읽기는 필요 없어짐.
 - **만료** [문서]: 빌드 날짜 + 90일. 시작할 때 남은 날을 적고, 지나면 코드 10. `--version`이 빌드 시각을 줌. 새 파일로 바꾸고 다시 시작.
 - **그 밖** [블로그]: Jam, 스마트 셔플, 자동 재생, 음량 평준화, 크로스페이드와 오토믹스(Premium)가 Soloist 안에 있음.
@@ -255,7 +257,7 @@ Spotify에 직접 접속하고(Siren의 호스트 허용 목록 밖), 크래시 
 1. Spotify 개발자 사이트의 Soloist 키 쪽(`developer.spotify.com/dashboard/soloist`)에서 키를 만들어 복사(Premium 계정, Spotify 약관 동의). Siren이 그 쪽을 열어 줌.
 2. 키를 붙여 넣음.
 3. Soloist 파일: 사용자가 내려받기 쪽에서 받은 zip을 고름(S0는 이 방식). Siren이 받게 할지는 §9.
-4. Spotify 앱에서 기기 목록의 `Siren PC`를 한 번 고르고, 그 기기의 음질을 Lossless로.
+4. Spotify 앱에서 기기 목록의 `Siren PC`를 한 번 고르고, 그 기기의 음질을 Lossless로(§3의 메뉴. Siren이 대신 바꿀 공식 방법은 없음). Siren은 `audio_quality`가 무손실이 아니면 설정 화면에 그 메뉴를 안내함.
 
 그 뒤로는 Siren을 켜면 같이 켜짐. 화면에는 상태, 버전, 남은 날, 끄기, 지우기(파일, 키, 세션).
 
@@ -321,6 +323,32 @@ S0가 통과하면 무손실의 길은 Soloist가 되고 PC3b는 만들지 않�
 
 **끝난 뒤**: 결과는 사용자가 붙여 준 보고서로 이 계획 스레드가 읽고, 통과하면 S1의 지시서를 씀. 실패한 항목이 ①③④면 Soloist는 접고 PC3b가 남음.
 
+### 7.2 S0 결과 (12-23 23:39 KST, 로갈리, Siren PC 0.7.0)
+
+확인 코드는 `claude/project-thread-h2ucww`의 `desktop/…/Soloist*.kt`와 `desktop/native/src/soloist.rs`(스레드 "Try the first PC test app"). 받은 Soloist는 **2.1.1.8, 12-23 빌드**(문서의 바뀐 내용은 2.1.0까지). Windows 11 10.0.26320(Insider), 기본 출력 48kHz 2채널 f32.
+
+| | 물음 | 결과 |
+|---|---|---|
+| ① | 이 Windows에서 뜨는가(#26) | **뜸.** `--version`, `--help` 종료 코드 0. 켠 뒤 0.2초에 포트, 0.4초에 응답 |
+| ② | 서명과 Defender | **Spotify AB 서명, 검증 통과**(0x00000000). 풀고 실행하는 데 막힘 없음 |
+| ③ | 페어링과 방화벽(#54) | **됨.** Spotify 앱에서 고르고 24초. 그 뒤 다시 켜면 0.5초에 스스로 로그인. 방화벽 창은 처음에 한 번 뜸 |
+| ④ | 무손실이 오는가(#3) | **안 옴.** `audio_quality`는 30초 내내 `high`, 출력 줄도 Vorbis 160kbps 44.1kHz. 소켓의 값과 출력 줄이 서로 맞음. 사용자의 화면(23:42)으로는 Windows의 Spotify 앱 설정 쪽을 봤고 기기 메뉴의 음질은 아직 안 바꾼 것으로 보임 |
+| ⑤ | Web API가 그 기기에 닿는가 | 기기 목록에 있음(종류 speaker, 음량 받음). **곡을 보내 끝에서 멈추는지는 안 해 봄** |
+| ⑥ | 페이드(#50) | **둘 다 매끈함.** Windows 프로그램별 음량: 소리 1개를 찾음. `set_volume`: 2씩 보낸 51가지 값이 모두 돌아옴(16단계 문제는 이 판에 없음) |
+| ⑦ | 출력 형식, 전용 출력 | Soloist는 44.1kHz 32비트 부동소수점으로 냄. Windows 출력이 48kHz라 공유 모드에서는 Windows가 바꿈. `--exclusive`로 켜지고 로그인도 됨. **소리가 나는지는 답이 없음** |
+| ⑧ | 키가 어떻게 놓이는가 | data 폴더의 파일에 **글자 그대로는 없음** |
+| ⑨ | 음량 넘겨받기 | 켜지기만 함. 안 해 봄 |
+| ⑩ | 잠자기, Wi-Fi 끊김 뒤 | **소켓과 로그인이 살아 있음.** 재생은 멈춘 상태(다시 `play`를 보내면 됨) |
+
+**판단**
+
+- 막힐까 걱정한 것 셋 가운데 둘(①, ③)은 이 PC에서 문제없음. 남은 것은 ④ 하나.
+- ④의 까닭(조사, §3 "음질 고르기"): 새 기기의 음질 기본값이 High이고, 12월 중순부터 그 값은 Spotify 서버에 있어 Spotify 앱의 기기 메뉴로만 바뀜. 같은 날(12-23) Windows에서 그 메뉴로 바꾸자 다음 곡부터 FLAC이 왔다는 보고가 있음.
+- **다음에 할 것(새 빌드 없이 2분)**: Soloist test로 곡을 트는 동안 Spotify 앱(휴대폰 먼저, 안 보이면 PC)의 기기 아이콘 → Soloist test → 음질 설정 → 무손실. **다른 곡으로 넘긴 뒤** 확인 화면의 "30초 동안 음질 보기"를 다시 누르고 보고서를 복사.
+- **무손실이 오면 S1로 감.** 사용자가 한 번 하는 일에 "기기 음질을 무손실로"가 들어가고, Siren은 실제 음질을 보여 주며 무손실이 아닐 때 그 메뉴를 안내함. ⑤의 남은 부분과 전용 출력의 소리는 S1의 첫 빌드에서 봄.
+- **그래도 안 오면 S1은 만들지 않음.** 160kbps Vorbis는 지금 쓰는 웹 플레이어(AAC 256)보다 낮고, 위치 이벤트나 Web API 절약만으로는 두 번째 엔진을 둘 값이 안 됨. 무손실의 길은 PC3b("Spotify 앱으로 재생")가 남고, Soloist는 Spotify가 #3에 답하거나 음질 인자를 내면 그때 2분 확인을 다시 함.
+- **쓰지 않는 방법**: spotatui(12-22)는 Spotify의 문서에 없는 내부 서비스에 기기 음질을 직접 써서 FLAC을 받음. 공식 Web API가 아니고 비공식 클라이언트의 세션 토큰으로 부르는 것이라 Siren의 규칙(문서에 있는 것만, 남의 토큰 금지) 밖. 사용자가 따로 정하지 않는 한 제안하지 않음.
+
 ## 8. 안드로이드와 워치
 
 - Spotify가 내놓는 것은 Linux(ARMv7, AArch64, x86_64, PipeWire나 PulseAudio), Apple Silicon Mac(macOS 13+), x86_64 Windows뿐 [문서]. Android, iOS, Wear OS는 없음. Android 빌드를 묻는 이슈(#20)에 Spotify의 답이 없음.
@@ -333,7 +361,7 @@ S0가 통과하면 무손실의 길은 Soloist가 되고 PC3b는 만들지 않�
 
 1. ~~로갈리 확인(S0)부터 시작할지~~ → **시작**(사용자 12-23 15:37 KST).
 2. S0 뒤: Soloist 파일을 Siren이 Spotify 서버에서 받게 할지(편함, 약관에 적힌 것 없음), 사용자가 직접 받을지(문서 그대로, 90일마다 손이 감).
-3. S0 뒤, 무손실이 안 올 때만: `prefs`를 써 넣는 방법(문서에 없음)을 쓸지. 추천은 쓰지 않음.
+3. ~~`prefs`를 써 넣는 방법을 쓸지~~ → 물을 것 없음. Soloist가 그 값을 더는 읽지 않음(§3).
 4. S0 뒤: PC3b를 접을지(§6.7).
 5. S1 전: `--integrator-name`으로 "Siren"이라는 이름을 Spotify에 알릴지(선택 사항. 기본은 알리지 않음).
 
@@ -345,5 +373,6 @@ S0가 통과하면 무손실의 길은 Soloist가 되고 PC3b는 만들지 않�
 - `https://developer.spotify.com/terms`, `https://developer.spotify.com/policy` (원문)
 - `https://developer.spotify.com/personal/documentation/soloist`와 그 아래 `concepts/{overview,authentication,audio-output}`, `tutorials/getting-started`, `howtos/basic-integration`, `features`, `reference/{command-line,websocket-api,soloist-ctl,downloads-and-updates,changelog}` (원문)
 - `https://developer.spotify.com/blog/2026-08-13-introducing-spotify-soloist`, `…/blog/2026-12-08-updates-to-spotify-for-developers`, `https://developer.spotify.com/personal` (원문)
+- 음질 저장 위치가 바뀐 것: `https://github.com/spotify/soloist/issues/3`(12-21까지의 글), `https://github.com/crmne/spotifast/issues/1630`, `https://github.com/LargeModGames/spotatui/pull/1349`(요약으로 읽음), Spotify 도움말 "Lossless audio quality"(검색 발췌)
 - `https://github.com/crmne/spotifast` (MIT): `docs/_reference/soloist.md`, `src/soloist/{mod,install,protocol,quality}.rs`. 방식만 참고, 코드는 가져오지 않음
 - `https://github.com/stiefenm/spoton` (MIT) README, `https://github.com/Parachord/parachord/issues/1765`, `https://pypi.org/project/spotify-soloist-client/`, Music Assistant의 PR(`music-assistant/server` #5810, `music-assistant.io` #1198)
