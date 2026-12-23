@@ -66,7 +66,7 @@ object YtmItx {
                 if (e.level != InnerTubeLogLevel.DEBUG) android.util.Log.i("SirenItx", e.tag + ": " + e.message)
             }
             val prefs = c.getSharedPreferences("siren_itx", Context.MODE_PRIVATE)
-            // (the cipher answers kept between runs: the open cipher table InnerTubeX's hosts read, as BitChord does)
+            // (the table of YouTube's players kept between runs)
             val repo = object : PlayerConfigRepository {
                 override val enabled = true
                 override val sourceUrl = PLAYER_CONFIG_URL
@@ -162,5 +162,11 @@ object YtmItx {
     fun profileOf(client: String): String? = if (client.startsWith(ITX_PREFIX)) client.removePrefix(ITX_PREFIX).substringBefore(" (") else null
 
     private const val TIMEOUT_MS = 30_000L
-    private const val PLAYER_CONFIG_URL = "https://raw.githubusercontent.com/ZemerTeam/zemer-cipher/master/library/src/main/assets/player_configs.json"
+    /**
+     * The open table of YouTube's players (how each one ciphers its addresses). InnerTubeX reads one only from Faraday, its
+     * own project's; the Zemer one named here until 3.14.0 it never asked for, so every new player was worked out by running
+     * its whole script (seconds), and a player that could not be was a song without the account's audio (found 12-23: YouTube's
+     * player of 12-22, e03ac44d).
+     */
+    internal const val PLAYER_CONFIG_URL = "https://raw.githubusercontent.com/MetrolistGroup/faraday/master/registry/player_configs.json"
 }
