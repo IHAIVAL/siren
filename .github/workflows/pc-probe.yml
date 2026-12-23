@@ -6,7 +6,7 @@ name: pc-probe
 on:
   push:
     branches: ['claude/project-thread-h2ucww', 'claude/project-thread-bxj3am']
-    paths: ['desktop/**', 'ui/**', '.github/workflows/pc-probe.yml']
+    paths: ['desktop/**', 'ui/**', 'licenses/**', '.github/workflows/pc-probe.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -71,6 +71,15 @@ jobs:
           Start-Process -WorkingDirectory C:\ "$to\Siren\Siren.cmd" -ArgumentList '--check', "$PWD\out"
           foreach ($i in 1..84) { Start-Sleep 5; if (!(Get-Process javaw -ErrorAction SilentlyContinue)) { break } }
           if (!(Test-Path out/report.txt)) { Write-Host '::error::the app did not report'; exit 1 }
+      # (onto this machine, a newer one over it, back from a broken one, and away)
+      - name: Install, update and uninstall
+        id: place
+        continue-on-error: true
+        shell: pwsh
+        timeout-minutes: 15
+        run: |
+          & desktop/place-check.ps1 -Siren "$env:LOCALAPPDATA\New folder\Siren" -In "$env:LOCALAPPDATA\Siren check" -Out "$PWD\out"
+          exit $LASTEXITCODE
       - name: What it said
         run: |
           cat out/report.txt | tee -a "$GITHUB_STEP_SUMMARY" || true
@@ -107,3 +116,7 @@ jobs:
             sleep $((i * 3))
           done
           if [ "$ZIP" = true ]; then echo "::notice::https://github.com/${{ github.repository }}/raw/u1-shots/pc/$FILE"; fi
+      # (only now, so that what it said is on u1-shots)
+      - name: Installing or updating went wrong
+        if: steps.place.outcome == 'failure'
+        run: exit 1
