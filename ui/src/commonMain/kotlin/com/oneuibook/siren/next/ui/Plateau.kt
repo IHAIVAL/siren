@@ -336,8 +336,9 @@ fun Plateau(
         // (the two never show at once: one is gone in the first 40 % of a movement, the other comes in the last 40 %)
         FitLabel(qualitySteps, qualityItem, qualityInk, shadow, center = 1f - compact, onClick = actions::quality,
             look = qualityLook, logo = Quality.source(s), logoName = qualityFrom, remote = qualityRemote)
+        // (it goes and comes with the name before it: its place is where that name ends)
         FitLabel(qualitySteps, qualityNameShown, fg.copy(alpha = 0.5f), shadow, center = 0f, onClick = actions::quality,
-            look = qualityLook, logo = Quality.source(s), logoName = qualityFrom, remote = qualityRemote)
+            look = qualityLook, logo = Quality.source(s), logoName = qualityFrom, remote = qualityRemote, words = words)
         val on = fg
         if (line) {
             fun ink(p: com.oneuibook.siren.next.state.Panel) = if (panel == p) Color.White else fg
@@ -851,7 +852,9 @@ internal fun playingFrom(s: com.oneuibook.siren.next.state.PlayerState): String?
 private fun FitLabel(steps: List<String>, item: PlateauRows.Item, color: Color, shadow: Shadow, center: Float, onClick: () -> Unit,
                      look: QualityLine = QualityLine(), logo: com.oneuibook.siren.next.state.Source? = null, logoName: String? = null,
                      /** Another device plays: what its mark at the line's head is called (TalkBack), else null. */
-                     remote: String? = null) {
+                     remote: String? = null,
+                     /** The song's own line it stands on: it moves with that line's change. */
+                     words: SongWords? = null) {
     if (item.alpha <= 0.01f || (steps.isEmpty() && logo == null && remote == null)) return
     val measurer = rememberTextMeasurer()
     // (between two forms the line is laid out at the nearer one's size and the drawing scaled: PlateauRows.Item.laid)
@@ -864,7 +867,7 @@ private fun FitLabel(steps: List<String>, item: PlateauRows.Item, color: Color, 
     }
     // (old audioBadge: a tap opens the sound popover from it, diff item 17)
     val mark = logo?.let { com.oneuibook.siren.next.browse.SourceMark.of(it) }
-    Canvas(Modifier.place(item.box).ciMark("quality").menuAnchor("quality").graphicsLayer { alpha = item.alpha }
+    Canvas(Modifier.place(item.box).ciMark("quality").menuAnchor("quality").graphicsLayer { alpha = item.alpha * (words?.seen ?: 1f); translationY = (words?.off ?: 0f) * density }
         .clickable(remember { MutableInteractionSource() }, null, onClick = onClick)
         .then(listOfNotNull(remote, logoName).joinToString(", ").let { n -> if (n.isNotEmpty()) Modifier.semantics { contentDescription = n } else Modifier })) {
         tick
