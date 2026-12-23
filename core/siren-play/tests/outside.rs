@@ -767,6 +767,47 @@ fn nor_does_one_whose_word_the_app_comes_to_late() {
     a.only_phone("local:7");
 }
 
+/// Paused by hand, then a shared playlist that begins with a song of the phone, while a play of Spotify is still on its way.
+/// (From a slow emulator's log, with its times: the page speaks twice, then the focus's word, and the app is late again.)
+#[test]
+fn nor_does_one_a_shared_playlist_begins_with() {
+    for late in [0, 500, 1_600, 3_000, 3_900] {
+        let a = App::new();
+        a.play_spotify("S");
+        a.pass(5_000);
+        a.play_spotify("S");
+        a.player.run(|b| b.toggle());
+        let list = Playlist {
+            id: "p".into(),
+            name: "Mix".into(),
+            tracks: vec![entry("ytm", "abcdefghijk"), entry("spotify", "S")],
+            ..Playlist::default()
+        };
+        a.player.run(move |b| b.shared_play(&list, 0, false, 0));
+        a.rig.w().due.retain(|d| !matches!(d.1, Due::Start(_)));
+        a.pass(780);
+        a.only_phone("ytm:abcdefghijk");
+        // the page starts over it, and says so at once and half a second later
+        {
+            let mut w = a.rig.w();
+            (w.web.song, w.web.playing, w.web.from, w.web.since) = ("S".into(), true, 0, w.now);
+        }
+        let first = a.word();
+        a.rig.w().now += 508;
+        let second = a.word();
+        a.spotify.page_state(first);
+        stall(&a, 1_325);
+        a.spotify.page_state(second);
+        a.player.run(|b| b.phone_focus(Focus::Loss));
+        assert!(!a.sounds().0, "paused by the focus");
+        stall(&a, 300 + late);
+        a.pass(1_000);
+        a.only_phone("ytm:abcdefghijk");
+        a.pass(20_000);
+        a.only_phone("ytm:abcdefghijk");
+    }
+}
+
 /// Another app the user starts soon after keeps the sound: the app was not late, or not by that much.
 #[test]
 fn another_app_started_soon_after_is_not_played_over() {
