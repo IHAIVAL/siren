@@ -77,7 +77,7 @@ class SirenApp : Application() {
         internal set // tests put in one that reads made-up files
     /**
      * b83 item 7: an album page's square moving cover asked for ([com.oneuibook.siren.next.art.MotionStore.followPage]):
-     * the album's uri ("spotify:album:…" / "apple:album:…"), its artist and its name; b83 item 8, its editor's notes
+     * the album's uri ("spotify:album:…" / "ytm:MPRE…" / a file's [com.oneuibook.siren.next.art.MotionStore.localAlbum] / "apple:album:…"), its artist and its name; b83 item 8, its editor's notes
      * too ([notes]). [cover] false: the page shows no cover (Apple's album list), its notes only.
      */
     var followAlbumPage: (uri: String, artist: String, name: String, cover: Boolean) -> Unit = { _, _, _, _ -> }
@@ -611,7 +611,7 @@ class SirenApp : Application() {
                     if (appleId != null) com.oneuibook.siren.next.art.MotionStore.Look(appleId) else findAlbum(artist, name)
                 }
                 val key = com.oneuibook.siren.next.art.MotionStore.pageKey(uri)
-                if (appleId != null || uri.startsWith("spotify:album:")) { if (cover) motion.followPage(key, find); notes.follow(key, find) }
+                if (appleId != null || com.oneuibook.siren.next.art.MotionStore.byName(uri)) { if (cover) motion.followPage(key, find); notes.follow(key, find) }
             }
         }
         val ttmlMisses = com.oneuibook.siren.next.lyrics.Misses(java.io.File(cacheDir, "lyrics_ttml_miss.json"), com.oneuibook.siren.next.lyrics.AppleTtml.MISS_TTL_MS)
