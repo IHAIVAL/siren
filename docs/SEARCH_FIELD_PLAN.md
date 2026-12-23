@@ -1,7 +1,7 @@
 # 검색창 새 모습 계획 (2026-12-23, 시안만)
 
 사용자가 Material의 새 입력창 문서(m3.material.io 텍스트 필드)를 보내고 "검색창 ㅇㅇ"이라고 해서, 그 느낌으로 Siren 검색창 시안을 먼저 그렸습니다.
-앱 코드는 바꾸지 않았습니다. 고른 뒤에 코딩합니다(바탕: `claude/project-thread-yn0kpx` `7c6287ab`).
+**코딩함**(2026-12-23, 브랜치 `claude/project-thread-emraa5`): 한 일과 계획과 달라진 곳은 `docs/PROGRESS.md`의 "검색창 새 모습과 새 방식 입력창". 아래는 코딩 전의 계획 그대로입니다. 시안 때는 앱 코드를 바꾸지 않았습니다(바탕: `claude/project-thread-yn0kpx` `7c6287ab`).
 
 ## 1. 새 Material 입력창이 실제로 바꾼 것
 
