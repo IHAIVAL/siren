@@ -28,9 +28,11 @@ android {
         targetSdk = 37
         versionCode = (findProperty("sirenVersionCode") as String?)?.toInt() ?: 1
         versionName = (findProperty("sirenVersionName") as String?) ?: rootProject.file("next/VERSION").readText().trim()
+        // (res/values/wear.xml: the phone sees which build is on the watch)
+        resValue("string", "wear_build", "siren_watch_b$versionCode")
     }
 
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; resValues = true }
 
     signingConfigs {
         if (keystoreProps.getProperty("storeFile") != null) {
