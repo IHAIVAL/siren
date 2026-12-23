@@ -80,6 +80,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         app.tryLabel()   // (there is no Spotify app here: only that Windows answers)
         waitFor(20) { !app.label.isNullOrEmpty() }
         if (app.label != "no Spotify window") wrong += "the look for Spotify's window: ${app.label}"
+        soloist()
         val net = runCatching { UrlHttp.request("GET", "https://api.spotify.com/v1/me", emptyMap(), null).code }
         if (net.getOrNull() != 401) wrong += "no secure way to Spotify: $net"
         // (GitHub may be tired of this machine's address: only that something was said)
@@ -181,6 +182,14 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         if (spotify.widevine != "yes") wrong += "no Widevine: ${spotify.widevine}"
         if (spotify.errors.none { it.startsWith("authentication_error:") }) wrong += "Spotify's player did not get as far as the sign-in"
         app.auth.logout()
+    }
+
+    /** What the check of Soloist needs of the finished app and of Windows (Soloist itself is never here): its socket, and who signed a file. */
+    private fun soloist() {
+        runCatching { SoloistSocket.open(1) {} }.let { if (it.isFailure || it.getOrNull() != null) wrong += "the Soloist check's socket: $it" }
+        val java = File(System.getProperty("java.home"), "bin/javaw.exe")
+        val sign = runCatching { SoloistWindows.Real.signature(java) }
+        if (sign.getOrNull()?.let { it.code == 0u && "Eclipse" in it.signer.orEmpty() } != true) wrong += "who signed Java: $sign"
     }
 
     /** YouTube Music as far as it goes without an account: its lists, a token of BotGuard's from the hidden page, and a song. */

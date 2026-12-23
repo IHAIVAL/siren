@@ -36,8 +36,10 @@ import com.oneuibook.siren.next.state.TrackId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import org.jetbrains.skiko.MainUIDispatcher
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.awt.EventQueue
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -91,7 +93,7 @@ class PcScreensTest {
         runBlocking { m.lyrics.snapTo(lyrics); m.expand.snapTo(expand) }
         val win = WindowSpec(w.toFloat(), h.toFloat(), displayLong = w.toFloat(), displayShort = h.toFloat(), statusBar = false)
         val d = 1f
-        val scene = ImageComposeScene((w * d).toInt(), (h * d).toInt(), Density(d)) {
+        val scene = onWindow { ImageComposeScene((w * d).toInt(), (h * d).toInt(), Density(d), coroutineContext = MainUIDispatcher) {
             CompositionLocalProvider(LocalContext provides app) {
                 val folded = remember { mutableStateOf(false) }
                 Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
@@ -100,15 +102,25 @@ class PcScreensTest {
                     }
                 }
             }
-        }
+        } }
         try {
             // (covers, lists and lyric lines are made on other threads and come in as they are ready)
             var ns = 0L
-            repeat(14) { scene.render(ns); ns += 100_000_000L; Thread.sleep(60) }
-            val img = scene.render(ns)
+            repeat(14) { onWindow { scene.render(ns) }; ns += 100_000_000L; Thread.sleep(60) }
+            val img = onWindow { scene.render(ns) }
             File("build/outputs/pc-screens").apply { mkdirs() }.resolve("$name.png").writeBytes(img.encodeToData()!!.bytes)
             return org.jetbrains.skia.Bitmap().apply { allocPixels(img.imageInfo); img.readPixels(this) }
-        } finally { scene.close() }
+        } finally { onWindow { scene.close() } }
+    }
+
+    /**
+     * On the window's thread, where the PC app's screens live: Compose puts its list of where things are in order there of
+     * its own accord, and a scene drawn or closed on another thread meanwhile missed one ("not found in RectList").
+     */
+    private fun <T> onWindow(f: () -> T): T {
+        var r: Result<T>? = null
+        EventQueue.invokeAndWait { r = runCatching(f) }
+        return r!!.getOrThrow()
     }
 
     /** Many different colours: a page and a cover, not an empty pane. */

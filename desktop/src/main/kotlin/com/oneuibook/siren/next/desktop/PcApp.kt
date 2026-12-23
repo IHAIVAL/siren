@@ -145,6 +145,9 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
     val keys: MediaKeys
     val tray: PcTray
     val update = PcUpdate(home, one("siren-update"))
+    private val soloistCheck = lazy { SoloistCheck(File(dir, "soloist-probe"), { auth.loggedIn }, { method, path, json -> api.call(method, path, json) }) }
+    /** 설정 > 정보 > Soloist 확인; nothing that plays knows of it. */
+    val soloist by soloistCheck
     /** Files that did not open, and when: passed over for a while. */
     private val broken = ConcurrentHashMap<String, Long>()
     /** How loud the user has it, 0–1: Siren's own sound, not Windows'. */
@@ -695,6 +698,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
         local.saveState(true)
         voices.close()
         spotify.close()
+        if (soloistCheck.isInitialized()) soloist.close()
         // (what was set last is on disk before this returns)
         prefs.edit().commit()
     }

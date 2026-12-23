@@ -2,6 +2,21 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## PC판 0.6.1: Soloist 확인 페이지 (S0) (2026-12-23, 브랜치 `claude/project-thread-h2ucww`)
+
+사용자 카드 "로갈리 확인부터 시작"(15:37 KST). 계획은 `docs/SOLOIST_PLAN.md` §7.1(브랜치 `claude/project-thread-hjonvn`). S0만: 재생 경로, `core/`, `next/`, `ui/`는 그대로.
+
+- **자리**: 설정 > 정보 > "Soloist 확인"(`SoloistPage.kt`). 단계 진행은 `SoloistCheck.kt`, zip 검사·글 읽기·이벤트는 `SoloistRules.kt`, 보고서는 `SoloistReport.kt`, Windows 부분은 `native/src/soloist.rs`.
+- **Soloist 파일은 저장소, CI, zip 어디에도 없고 Siren이 받지도 않음.** 사용자가 Spotify 쪽에서 받은 zip을 고름. 확인 폴더는 `%LOCALAPPDATA%\Siren\soloist-probe`, "모두 지우기"가 통째로 지움.
+- **키**: 가린 칸 → `setup-api-key`의 표준 입력으로 한 번 → 지움. Siren은 저장하지 않음. 그 명령이 한 말은 화면에도 보이지 않음(줄 수만).
+- **보고서**: 결과 틀(`SoloistResults`)에 숫자, 예/아니요, 정해 둔 이름만 들어감. 키를 넣기 전의 `--version`·`--help`와 서명자만 글이고, 사용자 이름·주소·메일·링크를 가림. 테스트가 가짜 Soloist(`FakeSoloist.kt`, 문서대로 지어낸 것)에 키·계정·곡·포트·경로를 흘려 넣고 처음부터 끝까지 돌려 보고서에 없음을 봄.
+- Soloist는 Job Object로 묶어 Siren이 어떻게 끝나든 같이 끝남. 묶지 못하면 켜지 않음.
+- **지시서와 다르게 한 것**: ① 페이드를 Web API보다 앞에 둠(Web API 뒤에는 곡이 멈춰 다시 틀어야 함) ② `set_volume` 페이드는 100이 아니라 지금 음량에서 내렸다 그 음량으로 되돌림(줄여 듣던 사람에게 갑자기 커지지 않게) ③ zip의 "인터넷에서 받음" 표시를 푼 exe에도 붙임(탐색기가 푸는 것과 같게).
+- 새 라이브러리 없음. `windows` 크레이트의 기능 여섯과 실행 이미지의 `java.net.http` 모듈만 더함.
+
+[실기기: PC]
+- [ ] 로갈리에서 페이지를 위에서부터 끝까지, 보고서를 계획 스레드로
+
 ## PC판 통합 모드 (2026-12-23, 브랜치 `claude/project-thread-os092p`, `4ap90z` `32bfd014` 위)
 
 사용자 "ㄱㄱ"(12:33 KST, "PC에도 통합 모드(홈·보관함)를 넣을까요?"에 대한 답). 폰의 화면과 규칙을 그대로 씀(PC용 사본 없음). `next/VERSION`은 올리지 않음. PC판 0.6.0으로 15:12 KST 전달(`claude/project-thread-h2ucww`, e5b7c5a. Windows에서 전체 테스트 통과, Defender는 아무것도 찾지 않음, YouTube Music 곡은 이번에도 CI 컴퓨터에서 막힘). 사용자 PC에서 보기 전이라 끝난 것은 아님.
@@ -883,6 +898,9 @@ PC판은 이때 기기 곡을 멈추고 Spotify로 넘어감. 폰에도 넣음: 
 - 배치 3과 PC 0.5.0까지 받아 이 브랜치가 `h2ucww` @ `430fac96`과 같아짐(Rust 코어 3.12.0 `7c6287a` 포함). 합친 코드에서 돌린 것(클라우드): 폰과 워치 빌드, 폰 단위 2,009개 통과, 화면 동작 77개 중 76개 통과. 그 뒤의 `c454754c`(PC 쪽만)까지 받아 PC 테스트 전체 통과.
   떨어진 하나는 `SearchPeekPageTest.typingShowsTopResultsAfterAPauseAndEnterUsesTheSameAnswer`이고 이 변경 때문이 아님: 따로 돌리면 세 번 중 두 번 통과하고, PC의 `ui/` 변경이 없는 `7c6287a`에서도 일곱 번 중 한 번 똑같이 떨어짐. 그때 재 보니 "Vaundy"를 넣은 뒤 화면 한 번 도는 데 786 ms가 걸려(보통 30 ms) 입력을 멈춘 0.4초가 이미 지나 있었음. 테스트가 실제 시계로 기다리는 탓이라 테스트를 고칠 일이고, 고치지 않고 적어만 둠.
   `yn0kpx`에는 PC의 `ui/` 변경(배치 2·3)이 아직 없음: 다음 폰 빌드 전에 이 브랜치를 합쳐야 함.
+- PC 0.6.0까지 받아 이 브랜치가 `h2ucww` @ `c12caa16`과 같아짐(3.13.0 폰 빌드 `4ap90z` @ `32bfd014` 포함). 그 폰 빌드보다 폰에서 달라지는 동작은 `9a3eef64` 하나: Spotify를 처음 연결했을 때 좋아요가 한 쪽(50곡)을 넘지 않으면 1분을 기다리지 않고 바로 통합의 좋아요로 들어옴. 나머지(`SharedLikes`, `HomeRows`, 공용 플레이리스트 화면)는 자리만 옮긴 것.
+  돌린 것(클라우드): 폰 단위 테스트에서 둘러보기·플레이리스트·설정·Spotify·YouTube Music 묶음 691개 실패 0(건너뜀 6; `LikedListTest`, `BrowseDataTest` 포함), 통합·곡 고르기·커버 화면 동작 14개 통과, PC 테스트 전체 191개 실패 0. 폰 전체는 다시 돌리지 않음. 실기기는 보지 않음.
+  `PcScreensTest.homeBesideThePlayer`가 가끔 떨어지던 것을 고침(14번 중 3번, "LayoutNode … not found in RectList"): Compose가 자리 목록을 창의 스레드에서 스스로 정리하는데 테스트는 화면을 다른 스레드에서 그리고 닫고 있었음. 테스트도 창의 스레드에서 그리게 함(그 뒤 25번 모두 통과). PC 앱은 처음부터 그 스레드에서 그려서 해당 없음.
 - 눈에 띈 것(고치지 않음): `look/BackgroundTransition.kt`는 쓰는 곳이 없어 보임.
 
 ## 3.10.0 테스트 빌드: 합친 것 (2026-12-22, 브랜치 `claude/project-thread-4ap90z`)

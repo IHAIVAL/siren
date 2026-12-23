@@ -15,7 +15,7 @@ plugins {
 }
 
 // The PC app's own version (docs/RUST_PC_PLAN.md question 7 is open); the same as VERSION in Main.kt.
-version = "0.6.0"
+version = "0.6.1"
 
 // Compose without Material, as on the phone (CLAUDE.md)
 configurations.configureEach {
@@ -135,8 +135,8 @@ compose.desktop {
             vendor = "Siren"
             description = "Siren"
             appResourcesRootDir.set(layout.buildDirectory.dir("app-resources"))
-            // java.net.http: none; jdk.unsupported: JNA and Compose
-            modules("jdk.unsupported", "jdk.accessibility", "jdk.crypto.ec")
+            // jdk.unsupported: JNA and Compose; java.net.http: the socket of the Soloist check
+            modules("jdk.unsupported", "jdk.accessibility", "jdk.crypto.ec", "java.net.http")
         }
         // (R8's counterpart for desktops, ProGuard, would need rules for JNA; it is not that big)
         buildTypes.release.proguard { isEnabled.set(false) }

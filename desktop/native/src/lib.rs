@@ -12,6 +12,7 @@ mod place;
 #[cfg(any(windows, test))]
 mod ring;
 mod shell;
+mod soloist;
 mod taskbar;
 mod web;
 
