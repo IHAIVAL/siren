@@ -4,7 +4,8 @@
 
 ## PC판 Windows 다듬기 (2026-12-23, 브랜치 `claude/project-thread-bxj3am`, PC 0.6.0 `c12caa16` 위, 0.6.1 `42b79873`까지 합침)
 
-사용자 "하이라이트 빼고 다 필요하긴 하네"(15:24 KST) 가운데 8번. PC 버전과 `next/VERSION`은 올리지 않음(빌드와 전달은 "Try the first PC test app" 스레드). 새 라이브러리 없음.
+사용자 "하이라이트 빼고 다 필요하긴 하네"(15:24 KST) 가운데 8번. PC 0.7.0으로 19:22 KST 전달(`claude/project-thread-h2ucww`, 8c96f7c. Windows에서 전체 테스트와 설치·교체·제거 확인 통과, Defender는 아무것도 찾지 않음). `next/VERSION`은 올리지 않음. 새 라이브러리 없음.
+zip이 97.5MiB로 GitHub가 저장소 파일 하나에 받는 한도(100MiB)에 가까움. 더 커지면 다른 데 올리거나 줄여야 함.
 
 - **작업 표시줄 미리보기의 이전 / 재생 / 다음 단추**: `desktop/native/src/taskbar.rs`(`ITaskbarList3`). 곡이 없으면 단추가 흐림. 탐색기가 다시 켜지면 다시 붙임.
 - **트레이 아이콘**: 누르면 창이 나오고, 오른쪽 단추(손가락은 길게 누르기)로 메뉴(재생, 이전, 다음, 열기, 끝내기). 아이콘에 올리면 곡 이름.
