@@ -382,9 +382,12 @@ fun LyricsPreview(
     lines: List<Shown>, position: () -> Long, modifier: Modifier = Modifier, style: LyricsStyle = LyricsStyle.DEFAULT,
     fit: Boolean = false, captions: Boolean = true, onTop: ((Float) -> Unit)? = null,
     rise: LineRise? = null,
+    /** Kept ready under the open lyrics page, not shown: its clock only looks when the sung line changes. */
+    resting: Boolean = false,
 ) {
-    val now = clock(position)
     val lyrics = remember(lines) { LyricsAcc.convert(lines.map { it.copy(caption = null) }) }
+    val marks = remember(lyrics) { LyricsRest.marks(lyrics) }
+    val now = clock(position, marks.takeIf { resting })
     val slot by remember(lines) { computedStateOf { LyricsTimeline.slot(lines, now().toLong()) } }
     // (user 12-07 "그럼 가사 색변경 대신 그걸로": one look everywhere — white lines, drawn as they are (SrcOver), with a
     // strong soft shadow, over a light cover and over a Canvas clip alike. The dark-ink rule on light covers and the
@@ -435,13 +438,14 @@ fun LyricsPreview(
  * 보기") for lyrics without times.
  */
 @Composable
-fun LyricPill(lines: List<Shown>, position: () -> Long, modifier: Modifier, style: LyricsStyle, note: String) {
+fun LyricPill(lines: List<Shown>, position: () -> Long, modifier: Modifier, style: LyricsStyle, note: String, resting: Boolean = false) {
     val timed = remember(lines) { lines.any { !it.credit && it.startMs >= 0 } }
     if (!timed) { LyricsWord(note, modifier, style); return }
-    val now = clock(position)
+    val marks = remember(lines) { LyricsRest.marks(LyricsAcc.convert(lines)) }
+    val now = clock(position, marks.takeIf { resting })
     val quiet by remember(lines) { computedStateOf { LyricsTimeline.slot(lines, now().toLong()) == Slot.Quiet } }
     Box(modifier) {
-        LyricsPreview(lines, position, Modifier.fillMaxSize(), style, fit = true, captions = false)
+        LyricsPreview(lines, position, Modifier.fillMaxSize(), style, fit = true, captions = false, resting = resting)
         if (quiet) LyricsWord(PILL_NOTE, Modifier.fillMaxSize(), style)
     }
 }

@@ -1272,15 +1272,20 @@ fun PlayerScreen(
                 // columns it goes with the queue coming beside it)
                 val out = previewOut(lay, motion)
                 val rise = lay.raise.let { up -> remember(lay.previewRoom, up, motion) { LineRise(lay.previewRoom) { motion.progress.sheet * up } } }
-                if (lay.preview.h > 1f && out < 1f) {
-                    val at = Modifier.at(lay.preview).ciMark("preview").testTag(TAG_PREVIEW).graphicsLayer {
-                        alpha = (1f - out) * previewBeside(lay, motion); translationY = -LyricsIn.PREVIEW_LIFT.dp.toPx() * out
-                        // (b65 G9: the fade without a layer of its own, which cut the line that reaches above the box)
-                        compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
-                    }.tap { motion.toggleLyrics() }
+                // (user 12-23, recording "가사 복귀 야니메이션 어색": taken away under the open page and made again on the way
+                // back, the line came in only once its picture was made, whole and at once, the player long there. It stays,
+                // hidden as the page is, and fades in from its first frame)
+                if (lay.preview.h > 1f) {
+                    val gone = out >= 1f
+                    val at = if (gone) Modifier.requiredSize(lay.preview.w.dp, lay.preview.h.dp).placedWhen(false)
+                        else Modifier.at(lay.preview).ciMark("preview").testTag(TAG_PREVIEW).placedWhen(true).graphicsLayer {
+                            alpha = (1f - out) * previewBeside(lay, motion); translationY = -LyricsIn.PREVIEW_LIFT.dp.toPx() * out
+                            // (b65 G9: the fade without a layer of its own, which cut the line that reaches above the box)
+                            compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
+                        }.tap { motion.toggleLyrics() }
                     // (b83 item 1: a phone on its side shows the raised block's one-line pill over the full card instead)
-                    if (lay.previewPill) LyricPill(pre, lpos, at, pillStyle, androidx.compose.ui.res.stringResource(R.string.lyrics_pill_open))
-                    else LyricsPreview(pre, lpos, at, previewStyle, onTop = { previewTop.floatValue = it }, rise = rise)
+                    if (lay.previewPill) LyricPill(pre, lpos, at, pillStyle, androidx.compose.ui.res.stringResource(R.string.lyrics_pill_open), resting = gone)
+                    else LyricsPreview(pre, lpos, at, previewStyle, onTop = { previewTop.floatValue = it }, rise = rise, resting = gone)
                 }
                 // (old setPanel(2) from the lyrics: the queue takes the lyrics' place, nothing of the lines under it; b30
                 // "가사창 계속 재생창 위 버튼 전부 겹쳐짐", diff item 24)
@@ -1317,7 +1322,9 @@ fun PlayerScreen(
                             LyricsPage(p.lines, lyricsPos, lyricsSeek, Modifier.fillMaxSize(), anchor = p.anchor.dp, style = p.style, header = p.header, footer = p.footer,
                                 // (plan C4: the lines down to the foot, fading out over the last 24dp, so nothing of them shows
                                 // through the floating plateau; b68 K3: inside the library's one layer, no second layer of ours)
-                                footEdge = if (p.foot) lyricsFootEdge else null, resting = !coming || away, unseen = !seen || away)
+                                footEdge = if (p.foot) lyricsFootEdge else null, resting = !coming || away,
+                                // (closing, it is put away once the player stands, not in the middle of the movement)
+                                unseen = !seen && !(coming && motion.lyrics.targetValue < 0.5f) || away)
                         }
                     }
                 }
