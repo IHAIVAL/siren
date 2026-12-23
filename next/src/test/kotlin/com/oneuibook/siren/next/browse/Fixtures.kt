@@ -27,7 +27,8 @@ class Fixtures(name: String = "browse_test", likedIo: java.util.concurrent.Execu
     val prefs = ctx.getSharedPreferences(name, Context.MODE_PRIVATE).also { it.edit().clear().commit() }
     var clock = 1_000_000_000L
     val answers = HashMap<String, () -> HttpResponse>()
-    val sent = ArrayList<String>()
+    /** (pages ask from several threads, and a test may look while they do) */
+    val sent: MutableList<String> = java.util.concurrent.CopyOnWriteArrayList()
     private val http = Http { method, url, _, _ ->
         if (url.startsWith("https://accounts.spotify.com/")) return@Http HttpResponse(200,
             """{"access_token":"AT","refresh_token":"RT","expires_in":3600,"scope":"streaming user-library-read"}""")
