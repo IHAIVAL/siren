@@ -1,0 +1,29 @@
+Siren 0.6.1, from an unpacked folder
+      11.0 s
+ok    it lies at its place: 0.6.1
+ok    it has shown its window
+ok    it runs from there
+ok    the Start menu has it
+ok    and leads there: C:\Users\runneradmin\AppData\Local\Siren check\Programs\Siren\current\runtime\bin\javaw.exe -Xshare:auto @app\siren.args --within "C:\Users\runneradmin\AppData\Local\Siren check"
+ok    Windows' list of apps has it: 0.6.1
+ok    it starts from the Start menu
+ok    the classes read ahead are used: 8616
+      until its window has a picture: with the classes read ahead 2851, 2921, 2845 ms, without 4648, 4625, 4631 ms
+a newer one, while that one runs
+      13.3 s
+ok    it took the place: 99.0.0, 99.0.0
+ok    one runs
+ok    what was left behind goes
+ok    Defender finds nothing in it
+one that cannot start
+      7.7 s
+ok    the one before is back: 99.0.0, 99.0.0
+ok    without a long wait for a window that cannot come
+ok    and runs
+away
+ok    it asks
+ok    nothing is gone before the answer
+ok    its folder is gone
+ok    so are the entry and the line
+ok    none runs
+ok    what Siren kept of the user's is still there
