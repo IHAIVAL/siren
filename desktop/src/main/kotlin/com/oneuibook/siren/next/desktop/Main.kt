@@ -8,7 +8,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -24,6 +26,7 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.oneuibook.siren.next.settings.PcSettings
+import com.oneuibook.siren.next.ui.PlayerMotion
 import kotlinx.coroutines.delay
 import java.awt.Dimension
 import java.awt.EventQueue
@@ -31,16 +34,20 @@ import java.awt.GraphicsEnvironment
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 import java.io.File
+import java.time.Duration
+import java.time.Instant
 import javax.imageio.ImageIO
 
 /** The PC app's own version (docs/RUST_PC_PLAN.md question 7 is open). */
 const val VERSION = "0.6.0"
 
-/** `--check <folder>`: what CI runs, see [SelfCheck]; otherwise the app. */
+/** `--check <folder>`: what CI runs, see [SelfCheck]; `--tour <folder>`: what the build runs, see [Tour]; otherwise the app. */
 fun main(args: Array<String>) {
     Libraries.find()
-    val check = args.indexOf("--check").takeIf { it >= 0 }?.let { File(args.getOrElse(it + 1) { "." }) }
-    val dir = check?.resolve("data") ?: PcApp.dataDir
+    fun folder(asked: String) = args.indexOf(asked).takeIf { it >= 0 }?.let { File(args.getOrElse(it + 1) { "." }) }
+    val check = folder("--check")
+    val tour = folder("--tour")
+    val dir = (check ?: tour)?.resolve("data") ?: PcApp.dataDir
     val one = OnlyOne.of(dir) ?: return
     var made: PcApp? = null
     EventQueue.invokeAndWait { made = PcApp(dir) }
@@ -105,6 +112,11 @@ fun main(args: Array<String>) {
                 window.iconImage = ImageIO.read(PcApp::class.java.getResource("/siren.png"))
             }
             if (check != null) LaunchedEffect(Unit) { SelfCheck(app, check).run(window) }
+            LaunchedEffect(Unit) {
+                // (the second is asked for when the first one has been drawn)
+                repeat(2) { withFrameNanos {} }
+                app.startMs = Duration.between(ProcessHandle.current().info().startInstant().orElse(Instant.now()), Instant.now()).toMillis()
+            }
             // (after its first frame: before that a window that was hidden cannot be brought to the front)
             LaunchedEffect(calls) { if (calls > 0) { window.toFront(); window.requestFocus() } }
             DisposableEffect(Unit) {
@@ -115,7 +127,10 @@ fun main(args: Array<String>) {
             LaunchedEffect(Unit) { app.keys.start(window.windowHandle) }
             LaunchedEffect(Unit) { app.tray.start(window.windowHandle, window.graphicsConfiguration.defaultTransform.scaleX) }
             LaunchedEffect(Unit) { app.touch = Touch.on(window) { app.trail.forward() } }
-            PcShell(app, screen = screen.width.toFloat() to screen.height.toFloat())
+            val scope = rememberCoroutineScope()
+            val motion = remember { PlayerMotion(scope) }
+            if (tour != null) LaunchedEffect(Unit) { Tour(app, motion, tour).run(window) }
+            PcShell(app, screen = screen.width.toFloat() to screen.height.toFloat(), given = motion)
         }
     }
 }

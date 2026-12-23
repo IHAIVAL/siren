@@ -139,11 +139,45 @@ compose.desktop {
 
 // ---------------------------------------------------------------- what is handed over
 
+val windows = System.getProperty("os.name").startsWith("Windows")
+interface Runs { @get:Inject val exec: ExecOperations }
+val runs = objects.newInstance<Runs>()
+
+/**
+ * Makes `app/siren.jsa` in the app's folder [to] with the Java that lies there: the app goes once through its pages (Tour.kt),
+ * Java writes down which classes it took, and puts those into the archive. An archive that does not fit what it finds later
+ * (another Java, a changed jar) is passed over by Java itself, and the app starts as it would without.
+ */
+fun classArchive(to: File) {
+    val tour = layout.buildDirectory.dir("tour").get().asFile
+    delete(tour)
+    tour.mkdirs()
+    val classes = tour.resolve("classes.lst")
+    fun java(vararg args: String) = runs.exec.exec {
+        workingDir = to
+        commandLine(listOf(to.resolve("runtime/bin/javaw.exe").path) + args)
+    }
+    java("-XX:DumpLoadedClassList=${classes.path}", "@app/siren.args", "--tour", tour.path)
+    check(tour.resolve("done.txt").isFile) { "the app did not get through its tour" }
+    // (Java compares the jars' dates with the ones at the making, unless those were 0: the user's unzipped jars have others)
+    val jars = to.resolve("app").listFiles { f -> f.name.endsWith(".jar") }!!.associateWith { it.lastModified() }
+    jars.keys.forEach { check(it.setLastModified(0)) }
+    val archive = to.resolve("app/siren.jsa")
+    java("-Xshare:dump", "-XX:SharedClassListFile=${classes.path}", "-XX:SharedArchiveFile=app/siren.jsa", "@app/siren.args")
+    jars.forEach { (f, date) -> f.setLastModified(date) }
+    check(archive.length() > 20_000_000) { "no class archive" }
+    to.resolve("app/siren.args").run { writeText("\"-XX:SharedArchiveFile=app/siren.jsa\"\n" + readText()) }
+    logger.lifecycle("${tour.resolve("start.txt").readText()} without the archive; ${classes.readLines().size} classes, ${archive.length() / 1024 / 1024} MB")
+}
+
 /**
  * The app's folder as it is given to the user. jpackage's SirenPc.exe is Java's launcher with our name written into it, signed by
  * no one, and Defender refused it on the user's PC (Trojan:Win32/Ulthar.A!ml, a guess by machine learning). So the app starts the
  * plain Java way instead: Siren.cmd opens javaw.exe, as the Eclipse Foundation made and signed it, with the list jpackage wrote.
  * A Siren.exe can come back when Siren has a signature of its own.
+ *
+ * Beside the app's jars lies `siren.jsa`, Java's own archive of the classes the app uses, already read and checked
+ * ([classArchive]): the first picture comes in about half the time with it.
  */
 tasks.register<Sync>("handOver") {
     val made = layout.buildDirectory.dir("compose/binaries/main/app/SirenPc")
@@ -159,6 +193,7 @@ tasks.register<Sync>("handOver") {
         val args = all("java-options").filterNot { it.startsWith("-Djpackage") } + listOf("-cp", all("app.classpath").joinToString(";")) + all("app.mainclass")
         val to = out.get().asFile
         to.resolve("app/siren.args").writeText(args.joinToString("\n") { "\"$it\"" })
+        if (windows) classArchive(to)
         // (Java finds its own files by the PC's code page: a folder whose name that page has no letters for cannot be started from, by its short name neither)
         to.resolve("Siren.cmd").writeText(listOf("@echo off", "cd /d \"%~dp0\"", "start \"\" \"runtime\\bin\\javaw.exe\" @app\\siren.args %*", "").joinToString("\r\n"))
     }

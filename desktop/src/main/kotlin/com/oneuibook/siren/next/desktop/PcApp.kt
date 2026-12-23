@@ -151,6 +151,8 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
         set(v) { field = v.coerceIn(0f, 1f); loud() }
     /** The sleep timer's way out, for Spotify's page ([PlayRouter.Host.pageLevel]). */
     private var fade = 1f
+    /** From the program's start to the window's first picture, for the report; 0: not there yet. */
+    @Volatile var startMs = 0L
     /** False while the window is minimized or in the tray. */
     @Volatile var visible = true
         set(v) {
@@ -667,7 +669,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
     fun report(): String = listOf(
         "Siren PC $VERSION", Pc.system(), "core " + try { coreVersion() } catch (e: Throwable) { "$e" },
         "sound: " + out.report(), "player: " + (if (local.owns) "own" else if (store.value.track == null) "nothing" else if (store.value.output.remote) "another device" else "spotify here") + (if (broken.isEmpty()) "" else ", ${broken.size} files not opened"),
-        "folders: ${folders.scan.value.folders.size}, songs ${folders.state.value.songs.size}, unread ${folders.scan.value.unread ?: 0}",
+        "start: $startMs ms", "folders: ${folders.scan.value.folders.size}, songs ${folders.state.value.songs.size}, unread ${folders.scan.value.unread ?: 0}",
         "spotify: ${spotify.step}, ${if (auth.loggedIn) "signed in" else "signed out"}, WebView2 ${spotify.engine}, Widevine ${spotify.widevine}",
         "youtube music: ${if (YtmAuth.signedIn) "signed in" else "signed out"}, " + songless("${YtmItx.lastLine ?: "no song asked"}, tokens ${YtmItx.guardLine()}" +
             listOfNotNull(YtmStream.lastMiss, YtmStream.lastBreak).joinToString("") { ", $it" }),
