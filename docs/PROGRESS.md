@@ -703,6 +703,9 @@ SMB(smbj), 로그인한 YouTube Music 재생(InnerTubeX), 영상 자막 읽기(O
   `lyrics/Loose.kt`는 옮기지 않고 남김: `LyricsLink`를 나눠야 하는데 Rust로 옮길 파일(RC5)이라 그때 함께.
 - PC 배치 2를 만들며 고친 공용 화면(`435e1e93`)도 받음: 화면 위에 둘 줄의 자리(`LocalPageHead`), 앞으로 가기, 보관함 목록을 화면 밖에서 읽기(`rememberListing`). 폰은 쓰지 않아 그대로이고, 폰의 화면·플레이어 단위 테스트와 화면별 테스트, 워치 컴파일, PC 테스트 전체 통과.
 - 이어서 PC 쪽의 넷도 받음(`861f5139`, `a4c11aa8`, `1468291e`, `2c182f6a`): 화면 왼쪽에 보관함을 둘 자리, 좋아요 전체를 읽었는지, 모든 탭을 오가는 앞으로 가기, PC의 `WebView`·`MediaDataSource`·`Log` 대역. 폰의 같은 테스트 묶음(385개, 33개)과 PC 테스트 전체 통과.
+- 배치 3과 PC 0.5.0까지 받아 이 브랜치가 `h2ucww` @ `430fac96`과 같아짐(Rust 코어 3.12.0 `7c6287a` 포함). 합친 코드에서 돌린 것(클라우드): 폰과 워치 빌드, 폰 단위 2,009개 통과, 화면 동작 77개 중 76개 통과. 그 뒤의 `c454754c`(PC 쪽만)까지 받아 PC 테스트 전체 통과.
+  떨어진 하나는 `SearchPeekPageTest.typingShowsTopResultsAfterAPauseAndEnterUsesTheSameAnswer`이고 이 변경 때문이 아님: 따로 돌리면 세 번 중 두 번 통과하고, PC의 `ui/` 변경이 없는 `7c6287a`에서도 일곱 번 중 한 번 똑같이 떨어짐. 그때 재 보니 "Vaundy"를 넣은 뒤 화면 한 번 도는 데 786 ms가 걸려(보통 30 ms) 입력을 멈춘 0.4초가 이미 지나 있었음. 테스트가 실제 시계로 기다리는 탓이라 테스트를 고칠 일이고, 고치지 않고 적어만 둠.
+  `yn0kpx`에는 PC의 `ui/` 변경(배치 2·3)이 아직 없음: 다음 폰 빌드 전에 이 브랜치를 합쳐야 함.
 - 눈에 띈 것(고치지 않음): `look/BackgroundTransition.kt`는 쓰는 곳이 없어 보임.
 
 ## 3.10.0 테스트 빌드: 합친 것 (2026-12-22, 브랜치 `claude/project-thread-4ap90z`)
