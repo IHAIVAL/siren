@@ -207,6 +207,15 @@ object CanvasFit {
     data class Placed(val pic: Box, val file: Box,
                       val soft: Float = SOFT * minOf(pic.w, pic.h), val foot: Float = SOFT * minOf(pic.w, pic.h),
                       val top: Float = soft) {
+        /**
+         * Under the phone's queue / info sheet, [k] up: the clip's picture goes up until its own top is the pane's, as the
+         * cover does (PlayerLayout.coverLift); one that starts at the top, or over it, stays.
+         */
+        fun raised(k: Float): Placed {
+            val up = -k * maxOf(0f, pic.t)
+            return if (up == 0f) this else copy(pic = pic.offset(0f, up), file = file.offset(0f, up))
+        }
+
         val cropped: Boolean get() = file.t < pic.t - 0.01f || file.b > pic.b + 0.01f || file.l < pic.l - 0.01f || file.r > pic.r + 0.01f
     }
 

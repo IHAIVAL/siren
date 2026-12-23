@@ -30,6 +30,13 @@ class TopLight {
         /** The clip over the cover: its still and where the file and the seen picture lie; null: none shows. */
         val clip: Bitmap? = null, val clipFile: Box? = null, val clipPic: Box? = null, val glow: ((Canvas, RectF) -> Unit)? = null,
     ) {
+        /** The same with the sheet all the way up: the cover [by] dp higher, the clip's picture with its top at the pane's. */
+        fun raised(by: Float): Scene {
+            val clipBy = maxOf(0f, clipPic?.t ?: 0f)
+            return if (by <= 0f && clipBy == 0f) this
+            else copy(cover = cover.offset(0f, -maxOf(0f, by)), clipFile = clipFile?.offset(0f, -clipBy), clipPic = clipPic?.offset(0f, -clipBy))
+        }
+
         /** The same places, to the nearest [STEP] dp: a movement's last crumbs are no new scene. */
         fun places(): List<Int> = listOfNotNull(content, cover, pourAt, stage, clipFile).flatMap { listOf(it.l, it.t, it.r, it.b) }.map { (it / STEP).roundToInt() } +
             listOf(mirror, pour, coverAlpha).map { (it * 10f).roundToInt() }
@@ -54,12 +61,12 @@ class TopLight {
     /** Whether [s] shows another picture than the last look, not the same one elsewhere. */
     fun newPicture(s: Scene): Boolean = seen !== s.art || seenClip !== s.clip
 
-    fun look(s: Scene, barAt: Box, moreAt: Box, density: Float, blockAt: Box? = null) {
+    fun look(s: Scene, barAt: Box, moreAt: Box, density: Float, blockAt: Box? = null, blockScene: Scene = s) {
         if (s.art.cover.isRecycled) return
         seen = s.art; seenClip = s.clip
         bar = isLight(mean(s, barAt, density))
         more = isLight(mean(s, moreAt, density))
-        block = blockAt?.let { lights(s, it, density).apply { sort() }.let { l -> l[(l.size * 9) / 10] }.toFloat() }
+        block = blockAt?.let { lights(blockScene, it, density).apply { sort() }.let { l -> l[(l.size * 9) / 10] }.toFloat() }
     }
 
     fun clear() { bar = null; more = null; block = null; seen = null; seenClip = null }

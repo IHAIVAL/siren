@@ -878,7 +878,7 @@ fun PlayerScreen(
                     com.oneuibook.siren.next.layout.CanvasFit.splitZoom(kind), still = c.stillOnly, plateWide = com.oneuibook.siren.next.layout.CanvasFit.plateFloor(kind),
                     toTitle = com.oneuibook.siren.next.layout.CanvasFit.toTitleLine(kind),
                     fillColumn = com.oneuibook.siren.next.layout.CanvasFit.fillsColumn(kind),
-                    centreTall = com.oneuibook.siren.next.layout.CanvasFit.centresTall(kind))
+                    centreTall = com.oneuibook.siren.next.layout.CanvasFit.centresTall(kind)).raised(sheetK)
             // (2.0.1 b69 item 4, user "캔버스 켜지면 상단바 안보일때 있네": S1 the status bar's icons and ⋮ follow what is under
             // them: white over a shown clip and over the lyrics page; S2 a light veil at the top of a clip under the bar)
             val clipFit = clipShow.face?.let { placeClip(it) }
@@ -928,7 +928,8 @@ fun PlayerScreen(
                 // (a fade from song to song: with its middle; the same picture moving: once it stands)
                 if (!topLight.newPicture(scene)) repeat(TopLight.SETTLE_FRAMES) { androidx.compose.runtime.withFrameNanos { } }
                 else dissolve?.let { dv -> androidx.compose.runtime.snapshotFlow { dissolve !== dv || dv.k.value >= 0.5f }.first { it } }
-                topLight.look(scene, barSpot, moreSpot, d.density, blockSpot)
+                // (behind the block the picture is as it stands with the sheet up, so the shade is right from the start and stays)
+                topLight.look(scene, barSpot, moreSpot, d.density, blockSpot, scene.raised((lay.pourAt.t - o.t) * (1f - lay.pour) - lay.coverLift))
             }
             val turned = fk >= 0.5f
             val barLight = if (turned) false else topLight.bar
@@ -1023,7 +1024,7 @@ fun PlayerScreen(
                     CrossArt(shown.art, ownArt, ownK) { a -> CoverStage(a, cv, if (o.t <= 0.5f) win.insets.top else 0f,
                         phone = lay.sheetTravel > 1f, mirror = lay.mirror * (1f - if (glowLive) faceK else 0f),
                         pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), pourMoves = pourMoves, dark = themeDark, radius = lay.coverRadius,
-                        coverK = (1f - faceK) * lay.thumbK, left = if (turning && flying) FlipFrame.leftK(FlipFrame.shrink(fk)) else -1f) }
+                        coverK = (1f - faceK) * lay.thumbK, lift = lay.coverLift, left = if (turning && flying) FlipFrame.leftK(FlipFrame.shrink(fk)) else -1f) }
                     // (3.6.0 item 4: the landing frame's still stands as its clip will, StillFace)
                     if (pendingStill != null && shownClip != null)
                         StillFace(clipShow, shownClip, pendingStill, placeClip(shownClip), paneBox, clipEdgeStage, { clipHide },
@@ -1103,7 +1104,7 @@ fun PlayerScreen(
                                 Veil(oc, { 1f })
                             } else CoverStage(dv.leaving, cv, if (o.t <= 0.5f) win.insets.top else 0f,
                                 phone = lay.sheetTravel > 1f, mirror = lay.mirror,
-                                pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), pourMoves = pourMoves, dark = themeDark, radius = lay.coverRadius, coverK = lay.thumbK)
+                                pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), pourMoves = pourMoves, dark = themeDark, radius = lay.coverRadius, coverK = lay.thumbK, lift = lay.coverLift)
                         }
                     }
                 }
@@ -1144,7 +1145,7 @@ fun PlayerScreen(
                     }
                 }).graphicsLayer { translationX = dx.dp.toPx() }) {
                     if (inArt != null) CoverStage(inArt, cv, if (o.t <= 0.5f) win.insets.top else 0f, phone = lay.sheetTravel > 1f,
-                        mirror = lay.mirror * (1f - inK), dark = themeDark, coverK = 1f - inK)
+                        mirror = lay.mirror * (1f - inK), dark = themeDark, coverK = 1f - inK, lift = lay.coverLift)
                     // (b68 J5: a song not known at all comes in as the stage's own ground, the album's colours, not a flat
                     // grey square)
                     else StageBack(shown.art, dark = themeDark)
@@ -1492,8 +1493,8 @@ fun PlayerScreen(
                 accent = PlayerAccent.animated(app.browse.app, com.oneuibook.siren.next.settings.Looks.plateauFace, themeDark, s.palette.corners.firstOrNull() ?: 0),
                 // (a slide under way, the song shown still the one it began on: the title goes with the cover)
                 lead = moves.incoming?.takeIf { moves.holdFor != null && moves.holdFor == shownTrack?.id }) {
-                CrossArt(shown.art, ownArt, ownK) { a -> StageGround(a, LBox(o.l - pl.l, o.t - pl.t, o.r - pl.l, o.b - pl.t), lay.cover.offset(-pl.l, -pl.t),
-                    phone = lay.sheetTravel > 1f, mirror = lay.mirror * (1f - cardK), dark = themeDark, pour = lay.pour, pourAt = lay.pourAt.offset(-pl.l, -pl.t), pourMoves = pourMoves) }
+                CrossArt(shown.art, ownArt, ownK) { a -> StageGround(a, LBox(o.l - pl.l, o.t - pl.t - lay.coverLift, o.r - pl.l, o.b - pl.t - lay.coverLift), lay.cover.offset(-pl.l, -pl.t),
+                    phone = lay.sheetTravel > 1f, mirror = lay.mirror * (1f - cardK), dark = themeDark, pour = lay.pour, pourAt = lay.pourAt.offset(-pl.l, -pl.t - lay.coverLift), pourMoves = pourMoves) }
                 // (a clip showing: the card's ground is its glow where the mirror was; the clip's foot behind the card
                 // does not show through, as the cover's does not, 4.1)
                 // (b68 N5: only as much as the card lies over the clip's column; a card in the other column, on two columns,

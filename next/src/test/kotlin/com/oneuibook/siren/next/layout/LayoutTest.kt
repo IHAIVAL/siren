@@ -533,8 +533,16 @@ class LayoutTest {
             assertTrue("$tag the lyric line as large as over the cover: ${rest.preview} ${o.preview}", near(rest.preview.w, o.preview.w) && near(rest.preview.h, o.preview.h))
             assertTrue("$tag the lyric line right over the block", near(o.preview.b, o.mini.t + PlateauRows.MINI_FACE - PlateauRows.MINI_LINE_GAP) && near(o.preview.l, o.mini.l + PlateauRows.PAD))
             assertTrue("$tag its room ends under the status bar", near(o.preview.b - o.previewRoom, o.pane.t + win.insets.top + Layout.LYRIC_TOP))
-            // the picture stays where it is
-            if (lyrics == 0f) { assertEquals("$tag cover", rest.cover, o.cover); assertEquals("$tag mirror", rest.mirror, o.mirror, 0f) }
+            // (user 12-23 20:47 KST "이거 올렸을때 미러도 같이 밀려서 앨범만 보여야지": the cover and its mirror go up as one piece,
+            // as large as they are, until the cover's own top is the pane's, in step with the sheet)
+            if (lyrics == 0f) for (k in listOf(0f, 0.1f, 0.5f, 0.9f, 1f)) {
+                val m = Layout.compute(win, Progress(open = 1f, expand = e, sheet = k))
+                assertTrue("$tag at $k the cover on its way to the pane's top: ${rest.cover} ${m.cover}", near(m.cover.t, rest.cover.t - k * (rest.cover.t - rest.pane.t)) && near(m.cover.l, rest.cover.l))
+                assertTrue("$tag at $k its size", near(m.cover.w, rest.cover.w) && near(m.cover.h, rest.cover.h))
+                assertTrue("$tag at $k its mirror with it", near(m.cover.t - m.sheet.t, rest.cover.t - rest.sheet.t) && near(m.coverLift, rest.cover.t - m.cover.t))
+                assertEquals("$tag mirror", rest.mirror, m.mirror, 0f)
+                if (k == 1f) assertTrue("$tag the cover reaches behind the sheet's corners: ${m.cover} ${m.strip}", near(m.cover.t, m.pane.t) && m.cover.b >= m.strip.t + 30f)
+            } else assertTrue("$tag the lyrics page's small cover stays", near(rest.cover.t, o.cover.t) && o.coverLift == 0f)
         }
         assertTrue("one-column sheets seen: $seen", seen >= 6)
     }
