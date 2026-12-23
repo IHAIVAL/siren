@@ -139,7 +139,12 @@ compose.desktop {
 
 // ---------------------------------------------------------------- what is handed over
 
-apply(from = "notices.gradle.kts")
+extra["licenses.app"] = "Siren for Windows"
+extra["licenses.classpath"] = "runtimeClasspath"
+extra["licenses.rust"] = mapOf("native" to "siren-desktop", "../core" to "siren-ffi")
+extra["licenses.target"] = "x86_64-pc-windows-msvc"
+extra["licenses.inside"] = "../licenses/inside-pc.txt"
+apply(from = "../licenses/notices.gradle.kts")
 
 val windows = System.getProperty("os.name").startsWith("Windows")
 interface Runs { @get:Inject val exec: ExecOperations }
