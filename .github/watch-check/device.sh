@@ -45,7 +45,7 @@ app() { # <seconds> <what> <extras …>: sets SAID to the check's last line
   for _ in $(seq 1 "$s"); do sleep 1; $P logcat -d -s SirenCI | grep -q "watch done" && break; done
   $P logcat -d -s SirenCI | grep -o "watch .*" | tr -d '\r' | sed 's/^/  /' | tee -a "$OUT/result.txt"
   SAID=$($P logcat -d -s SirenCI | grep -o "watch done .*" | tail -1 | tr -d '\r'); SAID=${SAID#watch done }
-  [ -n "$SAID" ] || { $P logcat -d | grep -E "FATAL|AndroidRuntime|RustPanic|ANR in" | head -20 | tee -a "$OUT/result.txt"; }
+  [ -n "$SAID" ] || { $P logcat -d | grep -A 8 -E "FATAL EXCEPTION|RustPanic|ANR in" | cut -c1-240 | head -40 | tee -a "$OUT/result.txt"; }
 }
 there() { $W shell cmd package list packages --show-versioncode $PKG | tr -d '\r' | sed -n "s/^package:$PKG versionCode://p"; }
 
