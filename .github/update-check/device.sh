@@ -106,6 +106,7 @@ adb shell am start -W -n $PKG/com.oneuibook.siren.next.MainActivity > /dev/null;
 adb exec-out screencap -p > "$OUT/songs.png"
 [ -f "$OUT/songs.txt" ] && cat "$OUT/songs.txt" >> "$OUT/result.txt"
 grep -qs "^done failed=0" "$OUT/songs.txt" || bad=1
+bash "$(dirname "$0")/looks.sh" "$OUT"
 # (GitHub shows at most ten notes of a step: all the lines in a few)
 split -l 20 "$OUT/result.txt" "$OUT/part."
 for p in "$OUT"/part.??; do echo "::notice::$(esc "$p")"; done
