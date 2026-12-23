@@ -28,9 +28,11 @@ android {
         targetSdk = 37
         versionCode = (findProperty("sirenVersionCode") as String?)?.toInt() ?: 1
         versionName = (findProperty("sirenVersionName") as String?) ?: rootProject.file("next/VERSION").readText().trim()
+        // (res/values/wear.xml: the phone sees which build is on the watch)
+        resValue("string", "wear_build", "siren_watch_b$versionCode")
     }
 
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; resValues = true }
 
     signingConfigs {
         if (keystoreProps.getProperty("storeFile") != null) {
@@ -106,5 +108,35 @@ androidComponents {
             from.from(listOf("watch/WatchWire.kt", "watch/WatchClock.kt", "watch/WatchLook.kt", "ui/Glyphs.kt", "look/AndroidCanvas.kt", "browse/Icons.kt").map { f -> phone.map { it.file(f).asFile }.first { it.isFile } })
         }
         v.sources.kotlin!!.addGeneratedSourceDirectory(t, PhoneSources::out)
+        // (the phone app of the same kind takes this APK inside: next/build.gradle.kts, "the watch app")
+        artifacts.add(configurations.create("${v.name}WatchApk") { isCanBeResolved = false }.name, v.artifacts.get(com.android.build.api.artifact.SingleArtifact.APK))
+    }
+}
+
+// ---------------------------------------------------------------- the licences (licenses/)
+// The libraries in this app with their notices, made from the release's own list: in this APK's assets under licenses/, and for the
+// phone app, which carries this one and shows them (next/build.gradle.kts, "the watch app").
+extra["licenses.app"] = "Siren for Wear OS"
+extra["licenses.classpath"] = "releaseRuntimeClasspath"
+extra["licenses.rust"] = emptyMap<String, String>()
+extra["licenses.target"] = ""
+apply(from = "../licenses/notices.gradle.kts")
+configurations.create("licenseTexts") { isCanBeResolved = false }
+artifacts.add("licenseTexts", layout.buildDirectory.dir("licenses")) { builtBy(tasks.named("licenses")) }
+
+/** Puts the texts one folder down in the assets. */
+abstract class LicenseAssets : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val texts: ConfigurableFileCollection
+    @get:OutputDirectory abstract val out: DirectoryProperty
+
+    @TaskAction fun run() {
+        out.get().asFile.deleteRecursively()
+        texts.asFileTree.forEach { it.copyTo(out.get().file("licenses/${it.name}").asFile) }
+    }
+}
+androidComponents {
+    onVariants { v ->
+        val put = tasks.register<LicenseAssets>("put${v.name.replaceFirstChar { it.uppercase() }}Licenses") { texts.from(tasks.named("licenses")) }
+        v.sources.assets!!.addGeneratedSourceDirectory(put, LicenseAssets::out)
     }
 }

@@ -2,6 +2,7 @@ package com.oneuibook.siren.next.ytm
 
 import android.content.Context
 import org.robolectric.RuntimeEnvironment
+import com.oneuibook.siren.next.settings.SettingsBackup
 import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.HttpResponse
 import org.json.JSONArray
@@ -59,6 +60,32 @@ class YtmAccountTest {
         assertFalse(YtmAuth.signedIn)
         assertNull(YtmAuth.headers())
         assertFalse(p.contains(YtmAuth.KEY_COOKIE))
+    }
+
+    /** 3.15.0: an account whose songs came only with a token is asked for so from the first, until it signs out. */
+    @Test fun whatTheAccountNeedsIsKeptForItAlone() {
+        val p = RuntimeEnvironment.getApplication().getSharedPreferences("ytmtoken", Context.MODE_PRIVATE)
+        YtmAuth.init(p)
+        YtmAuth.noteNeedsToken(true)
+        assertFalse("nobody signed in", YtmAuth.needsToken)
+        assertTrue(YtmAuth.save(cookie))
+        assertFalse("every account is first asked for as Premium", YtmAuth.needsToken)
+        assertEquals("asked without a token, as Premium's are", YtmItx.accountLine())
+        YtmAuth.noteNeedsToken(true)
+        YtmAuth.init(p)
+        assertTrue("kept across restarts", YtmAuth.needsToken)
+        assertTrue(YtmItx.accountLine().startsWith("asked with a token"))
+        assertTrue("not for another phone", p.all.keys.none { it.startsWith("ytm_needs") && SettingsBackup.allowed(it, true) })
+        assertTrue(YtmAuth.save(cookie.replace("sapi/XYZ", "sapi/other")))
+        assertFalse("another account signed in over it", YtmAuth.needsToken)
+        YtmAuth.noteNeedsToken(true)
+        YtmAuth.noteNeedsToken(false)
+        assertFalse("it has Premium now", YtmAuth.needsToken)
+        YtmAuth.noteNeedsToken(true)
+        YtmAuth.signOut()
+        assertFalse(YtmAuth.needsToken)
+        assertTrue(YtmAuth.save(cookie))
+        assertFalse("forgotten at sign-out", YtmAuth.needsToken)
     }
 
     @Test fun signedOutRequestsCarryNoAccountAndAccountCallsAreRefused() {

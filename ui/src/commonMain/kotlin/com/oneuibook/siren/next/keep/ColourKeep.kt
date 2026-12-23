@@ -69,7 +69,7 @@ class ColourKeep(private val file: File, private val max: Int = MAX) {
             for ((k, v) in map) { order.put(k); cols.put(k, JSONArray(v.toList())) }
             JSONObject().put("order", order).put("cols", cols).toString()
         }
-        runCatching { file.parentFile?.mkdirs(); val t = File(file.path + ".tmp"); t.writeText(text); t.renameTo(file) }
+        runCatching { file.parentFile?.mkdirs(); val t = File(file.path + ".tmp"); t.writeText(text); t.swapIn(file) }
     }
 
     @Synchronized fun size(): Int { load(); return map.size }

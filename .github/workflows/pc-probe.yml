@@ -82,7 +82,7 @@ jobs:
       - name: Zip and hand over
         run: |
           SHA=$(git rev-parse --short HEAD)
-          FILE="siren-pc-0.5.0-$SHA.zip"
+          FILE="siren-pc-0.6.0-$SHA.zip"
           (cd desktop/build/hand-over && 7z a -tzip -mx=9 "$RUNNER_TEMP/$FILE" Siren > /dev/null)
           ls -l "$RUNNER_TEMP/$FILE"
           git clone -q --depth=1 --filter=blob:none --no-checkout --branch u1-shots "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$RUNNER_TEMP/shots"

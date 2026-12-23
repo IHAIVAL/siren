@@ -14,8 +14,9 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
         // InnerTubeX, as in ../settings.gradle.kts
-        mavenLocal { content { includeGroup("com.github.MetrolistGroup.innertubex") } }
-        maven("https://jitpack.io") { content { includeGroup("com.github.MetrolistGroup.innertubex") } }
+        val metrolist = listOf("innertubex", "quackjs").map { "com.github.MetrolistGroup.$it" }
+        mavenLocal { content { metrolist.forEach(::includeGroup) } }
+        maven("https://jitpack.io") { content { metrolist.forEach(::includeGroup) } }
     }
 }
 

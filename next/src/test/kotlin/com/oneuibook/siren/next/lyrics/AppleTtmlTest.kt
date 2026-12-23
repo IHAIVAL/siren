@@ -68,13 +68,17 @@ class AppleTtmlTest {
         assertFalse("not asked for Korean: none", Ttml.parse(res("duet.ttml"), wantKorean = false)!!.lyrics.hasTrans)
     }
 
-    @Test fun backgroundVocalsLeftOutIndentationIsASpaceBetweenWords() {
+    @Test fun backgroundVocalsAreNotInTheLinesTextAndIndentationIsASpaceBetweenWords() {
         val p = Ttml.parse(res("duet.ttml"))!!
         val l = p.lyrics
         assertEquals(listOf("We sing together", "All night"), l.lines.map { it.text })
         assertEquals(listOf("We ", "sing ", "together"), l.lines[0].words!!.map { it.text })
         assertEquals(2, p.agents)
         assertEquals(200_500L, l.srcDurationMs)
+        // (12-23, "듀엣 좌우 가사와 배경 보컬") kept beside the line, without their brackets, and who sings which line
+        assertEquals(Backing(7_000, 8_000, "ooh ooh", listOf(Word(7_000, 500, "ooh "), Word(7_500, 500, "ooh"))), l.lines[0].backing)
+        assertNull(l.lines[1].backing)
+        assertEquals(listOf(1, 2), l.lines.map { it.voice })
     }
 
     @Test fun aTtmlWithoutHeadExtrasAndLineTimingReads() {

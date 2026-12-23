@@ -70,7 +70,8 @@ object CiKeep {
         app.lyricPins.write(PIN, LyricsPins.Entry("lrclib", "4242", "곡", "가수", 201_000,
             Lyrics(listOf(Line(1_000, text = "첫 줄"), Line(5_500, text = "다음 줄")), true, "LRCLIB")))
         app.lyricPins.writeNone(NONE)
-        ui { app.net.save(NetServer("0000beef", NetServer.DAV, "거실 NAS", "nas.invalid", 5006, "dav", listOf("음악"), "siren"), "비밀번호!") }
+        // (a shared folder: the one kind 3.8.3 knows, the official version people have)
+        ui { app.net.save(NetServer("0000beef", NetServer.SMB, "거실 NAS", "nas.invalid", 445, "music", listOf("음악"), "siren"), "비밀번호!") }
         app.getSharedPreferences("siren", 0).edit().putString("keep_text", "한글 \"값\"").putInt("keep_int", 7).commit()
         Thread.sleep(4_000)
     }

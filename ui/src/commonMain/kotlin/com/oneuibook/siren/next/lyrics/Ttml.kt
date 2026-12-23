@@ -23,8 +23,8 @@ import com.oneuibook.siren.next.core.ffi.Query as CoreQuery
  *
  * - Words are spaced only where the file puts a space between them (Japanese syllables run together). Whitespace with
  *   a line break in it is the file's own indentation: a space only between two non-CJK letters.
- * - Background vocals (`ttm:role="x-bg"`) are left out of the line's text for now; who sings (`ttm:agent`) is kept as a
- *   count only.
+ * - Background vocals (`ttm:role="x-bg"`) are kept beside the line's text ([Line.backing]), and who sings it (`ttm:agent`)
+ *   as a number ([Line.voice]).
  * - A translation becomes [Line.trans] only when it is Korean (`trans` holds Korean lines, [LyricsModel]); English and
  *   others are not shown (T8). A Japanese transliteration (`ja-Latn`) becomes [Line.pron] through
  *   [Romaji.romajiToHangul], attached by the line's key (T7).

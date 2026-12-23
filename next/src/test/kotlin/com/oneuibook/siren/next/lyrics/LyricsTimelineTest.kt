@@ -1,5 +1,7 @@
 package com.oneuibook.siren.next.lyrics
 
+import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeAlignment
+import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeLine
 import com.oneuibook.siren.next.lyrics.LyricsTimeline.Slot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -120,5 +122,46 @@ class LyricsTimelineTest {
         assertEquals(Slot.Quiet, LyricsTimeline.slot(s, 5000))
         assertFalse(s[0].credit)
         assertNull(s[0].caption)
+    }
+
+    private val duet = Lyrics(listOf(
+        Line(1000, 4000, "Leave the light on", trans = "불을 켜 둬", pron = "리브", voice = 1,
+            backing = Backing(3500, 5500, "light on", listOf(Word(3500, 500, "light "), Word(4000, 1500, "on")), trans = "켜 둬", pron = "라이트")),
+        Line(5000, 7000, "I will be home", trans = "집에 갈게", voice = 2, backing = Backing(6500, 7800, "be home")),
+        Line(8000, 9000, "Two windows", voice = -1),
+        Line(10_000, 11_000, "One more mile", voice = 2),
+    ), synced = true)
+
+    /** (12-23, "듀엣 좌우 가사와 배경 보컬") the page: the other singer's lines on the right, background vocals with their line. */
+    @Test
+    fun aDuetsPageHasTwoSidesAndBackgroundVocals() {
+        val page = LyricsTimeline.shown(duet, sing = true, preview = false)
+        assertEquals(listOf(false, true, false, true), page.map { it.right })
+        assertEquals(listOf("light on", "be home", null, null), page.map { it.behind?.text })
+        assertEquals("켜 둬\n라이트", page[0].behind!!.caption)
+        val lines = com.oneuibook.siren.next.ui.LyricsAcc.convert(page).lines.map { it as KaraokeLine.MainKaraokeLine }
+        // (a left line is given as every line was before there were duets)
+        assertEquals(listOf(KaraokeAlignment.Unspecified, KaraokeAlignment.End, KaraokeAlignment.Unspecified, KaraokeAlignment.End), lines.map { it.alignment })
+        val back = lines.map { it.accompanimentLines.orEmpty() }
+        assertEquals(listOf(1, 1, 0, 0), back.map { it.size })
+        assertEquals("on its line's side", listOf(KaraokeAlignment.Unspecified, KaraokeAlignment.End), back.take(2).map { it[0].alignment })
+        assertEquals(listOf("light" to 3500, " on" to 4000), back[0][0].syllables.map { it.content to it.start })
+        assertEquals("켜 둬\n\u200B라이트", back[0][0].phonetic)
+        assertEquals("the line ends when its own words do", 4000, lines[0].end)
+    }
+
+    /** (user 12-23 on the pictures of a duet, "미리보기에선 하지 말자 이거") the preview: as if one singer sang it alone. */
+    @Test
+    fun aDuetsPreviewIsAsOneSingers() {
+        val alone = duet.copy(lines = duet.lines.map { it.copy(voice = 0, backing = null) })
+        for (sing in listOf(false, true)) {
+            val pre = LyricsTimeline.shown(duet, sing, preview = true)
+            assertEquals(LyricsTimeline.shown(alone, sing, preview = true), pre)
+            assertTrue(pre.none { it.right || it.behind != null })
+            // (and each line for as long: the background vocals still sounding hold none of them)
+            assertEquals(Slot.Quiet, LyricsTimeline.slot(pre, 7500))
+        }
+        assertEquals("one singer's page", LyricsTimeline.shown(alone, true, preview = false),
+            LyricsTimeline.shown(duet.copy(lines = duet.lines.map { it.copy(voice = 1, backing = null) }), true, preview = false))
     }
 }

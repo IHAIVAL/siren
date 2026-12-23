@@ -10,12 +10,13 @@
 
 use super::is_video_id;
 use super::range::{Fault, Range, Runner, Slot};
-use siren_net::{Http, NetError, Request};
+use siren_net::{Family, Http, NetError, Request};
 use siren_text::json::{self, Object, Value};
 use siren_text::number::{double_text, long};
 use siren_text::take;
-use siren_text::web::Uri;
+use siren_text::web::{Uri, query};
 use std::collections::HashMap;
+use std::net::IpAddr;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
@@ -47,6 +48,11 @@ const LOGIN: &str = "LOGIN_REQUIRED";
 const PROBE_BYTES: i64 = 65_536;
 /// The client label of the app's signed-in player starts with this; the rest up to " (" is its profile.
 pub const ITX: &str = "InnerTubeX ";
+/// How such a label says the account asked, and how its profile ends when a token went with the ask.
+const SIGNED_IN: &str = " (signed in)";
+const WITH_TOKEN: &str = "__po";
+/// The formats YouTube Music gives Premium alone: AAC and Opus at about 256 kbps.
+const PREMIUM_ITAGS: [i32; 2] = [141, 774];
 
 /// One audio-only format of a video, as a player answer gave it.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -163,8 +169,21 @@ pub fn is_media_url(url: &str) -> bool {
         .is_some_and(|u| u.scheme == Some("https") && u.host_lowercase().is_some_and(|h| h.ends_with(MEDIA_HOSTS)))
 }
 
+/// The kind of internet address [url] was made for. YouTube writes the one that asked for it into it (`ip=`) and refuses
+/// the bytes to another. None: it names none.
+pub fn made_for(url: &str) -> Option<Family> {
+    let ip = query(url.split_once('?').map(|(_, q)| q), "ip")?;
+    match ip.parse::<IpAddr>().ok().filter(|ip| !ip.is_unspecified())? {
+        IpAddr::V4(_) => Some(Family::V4),
+        IpAddr::V6(_) => Some(Family::V6),
+    }
+}
+
 /// The bytes [from]..=[to] of [a], fetched as the client its address is for: from YouTube's media hosts only, no redirects,
-/// and never with a cookie or a sign-in.
+/// and never with a cookie or a sign-in. They are asked for over the kind of internet address that asked for the song
+/// ([made_for]): on a network with both, every new connection takes whichever answers first, and one over the other kind can
+/// be refused (HTTP 403), at the start or in the middle of a song. The idea (one kind for all of YouTube) is BitChord
+/// 1.11.1's; there it is a second try after a refusal, here nothing is asked twice.
 pub fn fetch(net: &dyn Http, a: &Audio, from: i64, to: i64) -> Result<Vec<u8>, Fault> {
     if !is_media_url(&a.url) {
         return Err(Fault::Network("not a YouTube media address".into()));
@@ -175,6 +194,7 @@ pub fn fetch(net: &dyn Http, a: &Audio, from: i64, to: i64) -> Result<Vec<u8>, F
         read_ms: 20_000,
         // (one too many tells a longer answer)
         most: (to - from + 2) as usize,
+        over: made_for(&a.url),
         ..Request::api("GET", &url).only(&[MEDIA_HOSTS])
     };
     for (k, v) in &a.headers {
@@ -214,17 +234,32 @@ impl Answer {
         if self.http != 200 {
             return format!("{client}: HTTP {}", self.http);
         }
-        let reason = match take(&self.reason, 80) {
-            "" => String::new(),
-            r => format!(" ({r})"),
-        };
         let best = self.audio.first().map(|a| format!(" (best {})", a.describe()));
         format!(
-            "{client}: HTTP 200 {}{reason}, {} audio formats{}",
+            "{client}: HTTP 200 {}{}, {} audio formats{}",
             or(&self.status, "?"),
+            self.why(),
             self.audio.len(),
             best.unwrap_or_default()
         )
+    }
+
+    /// YouTube's own words on why not.
+    fn why(&self) -> String {
+        match take(&self.reason, 80) {
+            "" => String::new(),
+            r => format!(" ({r})"),
+        }
+    }
+
+    /// The same in a few words, for a song's steps: "OK", or why it gave nothing to play.
+    fn said(&self) -> String {
+        match (&*self.status, &self.error) {
+            (_, Some(e)) => format!("no answer ({e})"),
+            ("", None) => format!("HTTP {}", self.http),
+            ("OK", None) if self.audio.is_empty() => "OK, nothing playable".into(),
+            (s, None) => format!("{s}{}", self.why()),
+        }
     }
 }
 
@@ -307,12 +342,18 @@ pub fn pick(player: &Value, video: &str, c: &Client, now: i64) -> Vec<Audio> {
 pub struct Premium {
     pub audio: Option<Audio>,
     pub line: Option<String>,
+    /// The account asked for it without the token that YouTube lets Premium alone go without.
+    pub tokenless: bool,
 }
 
 pub trait Host: Send + Sync {
     /// [video]'s audio by the app's player, less the profiles refused for it; [visitor]: the anonymous visitor id, for when
     /// nobody is signed in. None: it is not set up.
     fn premium(&self, video: &str, refused: &[String], visitor: Option<&str>) -> Option<Premium>;
+
+    /// Whether the signed-in account's songs have to be asked for with a token ([Streams::ask_premium]): the app keeps it
+    /// for the account, and asks so from the first.
+    fn needs_token(&self, needs: bool);
 
     /// How long a song's start took, for the self test. No address.
     fn started(&self, line: &str);
@@ -369,8 +410,20 @@ struct Asked {
     steps: Vec<String>,
 }
 
+/// Why an address is not played: its bytes past the first megabyte did not come.
+struct Denied {
+    why: String,
+    /// YouTube said HTTP 403, as it does to who has not proved itself.
+    forbidden: bool,
+}
+
 fn ms(since: Instant) -> u128 {
     since.elapsed().as_millis()
+}
+
+/// [client]'s profile when the signed-in account asked as it: "WEB_REMIX__po".
+fn account_profile(client: &str) -> Option<&str> {
+    client.strip_prefix(ITX)?.strip_suffix(SIGNED_IN)
 }
 
 impl Streams {
@@ -548,6 +601,11 @@ impl Streams {
     /// format. [itag]: the format a playing song already reads (a new address for the same bytes mid-song; 0: any), when
     /// offered.
     pub fn resolve(&self, video: &str, fresh: bool, itag: i32) -> Option<Audio> {
+        self.address(video, fresh, itag, None)
+    }
+
+    /// [why]: what the playing song's address was refused with, for the self test.
+    fn address(&self, video: &str, fresh: bool, itag: i32, why: Option<String>) -> Option<Audio> {
         if !is_video_id(video) {
             return None;
         }
@@ -573,7 +631,11 @@ impl Streams {
             "video {video}: address {from} after {} ms [{}]{}",
             ms(start),
             asked.steps.join(", "),
-            if itag != 0 { ", mid-song" } else { "" }
+            match (itag, why) {
+                (0, _) => String::new(),
+                (_, None) => ", mid-song".into(),
+                (_, Some(why)) => format!(", mid-song ({why})"),
+            }
         ));
         match &found {
             Some(a) => _ = hold(&self.cache).insert(video.into(), a.clone()),
@@ -619,6 +681,7 @@ impl Streams {
                 asked
                     .lines
                     .push(format!("{label}: passed over (its bytes were refused for this song)"));
+                asked.steps.push(format!("{label} passed over"));
                 continue;
             }
             let t = Instant::now();
@@ -632,12 +695,7 @@ impl Streams {
                 }
             }
             asked.lines.push(answer.line());
-            let said = match (&*answer.status, &answer.error) {
-                ("", Some(_)) => "no answer".into(),
-                ("", None) => format!("HTTP {}", answer.http),
-                (s, _) => s.to_string(),
-            };
-            asked.steps.push(format!("{label} {said} {} ms", ms(t)));
+            asked.steps.push(format!("{label} {} {} ms", answer.said(), ms(t)));
             let same = answer.audio.iter().position(|a| itag != 0 && a.itag == itag);
             if answer.audio.is_empty() {
                 continue;
@@ -645,7 +703,7 @@ impl Streams {
             let mut a = answer.audio.swap_remove(same.unwrap_or(0));
             a.asked_at_ms = self.now();
             // (b97: the first megabyte only is no address to play: the next client)
-            if self.passes(&a, asked) {
+            if self.passes(&a, asked).is_ok() {
                 return Some(a);
             }
         }
@@ -657,7 +715,42 @@ impl Streams {
     /// The app's player first (InnerTubeX, signed in when the user is: user card 12-13 "InnerTubeX 라이브러리 추가"), its
     /// answer checked past the first megabyte like any other; then the signed-out clients. None when it is not set up, gave
     /// nothing, or not the format a playing song reads.
+    ///
+    /// 3.15.0 (user 12-23 "유튜브 뮤직이 아니라 영상만 받아오면 플미 아니어도 되지 않나", "그정돈 부계로 가능"): every signed-in account is
+    /// first taken for a Premium one, whose songs come without a token. Another's stop at the first megabyte with HTTP 403;
+    /// then the player is asked once more, less that profile, which makes it ask with a token from the page it already has.
+    /// When that came with what a free account hears, the app is told to ask so from the first ([Host::needs_token]). Premium's
+    /// own formats tell the opposite: the refusal was that song's, or the account has Premium now.
     fn ask_premium(&self, video: &str, itag: i32, visitor: Option<&str>, asked: &mut Asked) -> Option<Audio> {
+        let (first, tokenless) = self.player_answer(video, itag, visitor, false, asked)?;
+        let (a, again) = match self.passes(&first, asked) {
+            Ok(()) => (first, false),
+            Err(d) if d.forbidden && tokenless => {
+                let (a, _) = self.player_answer(video, itag, visitor, true, asked)?;
+                self.passes(&a, asked).ok()?;
+                (a, true)
+            }
+            Err(_) => return None,
+        };
+        if account_profile(&a.client).is_some_and(|p| p.ends_with(WITH_TOKEN)) {
+            let premium = PREMIUM_ITAGS.contains(&a.itag);
+            if again || premium {
+                self.host.needs_token(!premium);
+            }
+        }
+        Some(a)
+    }
+
+    /// What the app's player gives for [video], not checked yet, and whether a token could still help
+    /// ([Premium::tokenless]). [again]: asked a second time, for the self test.
+    fn player_answer(
+        &self,
+        video: &str,
+        itag: i32,
+        visitor: Option<&str>,
+        again: bool,
+        asked: &mut Asked,
+    ) -> Option<(Audio, bool)> {
         let refused: Vec<String> = hold(&self.refused)
             .keys()
             .filter(|(v, _)| v == video)
@@ -665,12 +758,27 @@ impl Streams {
             .collect();
         let t = Instant::now();
         let said = self.host.premium(video, &refused, visitor)?;
-        let word = if said.audio.is_some() { "answered" } else { "nothing" };
-        asked.steps.push(format!("InnerTubeX {word} {} ms", ms(t)));
+        let word = match (&said.audio, &said.line) {
+            // (which profile: with a token or, when none could be made, another one without)
+            (Some(a), _) if again => format!("answered ({})", account_profile(&a.client).unwrap_or(&a.client)),
+            (Some(_), _) => "answered".into(),
+            (None, None) => "nothing".into(),
+            // ("video <id>: none (…)": which song is in the line already)
+            (None, Some(why)) => {
+                let why = why.strip_prefix(&format!("video {video}: ")).unwrap_or(why);
+                format!("nothing ({})", take(why, 200))
+            }
+        };
+        let who = if again {
+            "InnerTubeX again for a token"
+        } else {
+            "InnerTubeX"
+        };
+        asked.steps.push(format!("{who} {word} {} ms", ms(t)));
         let Some(mut a) = said.audio else {
             asked
                 .lines
-                .push(format!("InnerTubeX: {}", said.line.as_deref().unwrap_or("nothing")));
+                .push(format!("{who}: {}", said.line.as_deref().unwrap_or("nothing")));
             return None;
         };
         a.asked_at_ms = self.now();
@@ -679,9 +787,10 @@ impl Streams {
                 "{}: another format (itag {}) than the one playing ({itag})",
                 a.client, a.itag
             ));
+            asked.steps.push(format!("another format (itag {})", a.itag));
             return None;
         }
-        self.passes(&a, asked).then_some(a)
+        Some((a, said.tokenless))
     }
 
     /// [CLIENTS], those refused for some song lately asked last.
@@ -710,25 +819,31 @@ impl Streams {
     // ---- its first bytes
 
     /// Whether [a]'s bytes go on past the first megabyte; a client whose do not is passed over for the song.
-    fn passes(&self, a: &Audio, asked: &mut Asked) -> bool {
+    fn passes(&self, a: &Audio, asked: &mut Asked) -> Result<(), Denied> {
         let t = Instant::now();
-        let refused = self.checked(a).err();
-        let word = if refused.is_none() { "came" } else { "refused" };
+        let checked = self.checked(a);
+        let word = match &checked {
+            Ok(true) => "came".into(),
+            Ok(false) => "did not answer".into(),
+            Err(d) => format!("refused ({}{})", d.why, for_kind(a)),
+        };
         asked.steps.push(format!("range past 1 MB {word} {} ms", ms(t)));
-        let Some(why) = refused else { return true };
+        let Err(d) = checked else { return Ok(()) };
         self.refuse(&a.video_id, &a.client);
-        asked
-            .lines
-            .push(format!("{}: bytes past the first megabyte refused ({why})", a.client));
-        false
+        asked.lines.push(format!(
+            "{}: bytes past the first megabyte refused ({})",
+            a.client, d.why
+        ));
+        Err(d)
     }
 
     /// 2.8.5 (user 12-13 "유튜브 뮤직 관련 프로세스 반응속도만 좀 더 빨라졌으면", "걍 유튜브 뮤직 컨텐츠를 누르고 재생까지
     /// 오래걸림"). Before a song's first sound two ranges came one after the other: the one past the first megabyte
     /// ([Streams::reaches], thrown away once it had come), then the song's first one, asked by the player. Now the first
     /// range is fetched while the other is checked, and both are handed to the player with the address ([Streams::head]):
-    /// the check costs the start nothing, and its range is not fetched a second time.
-    fn checked(&self, a: &Audio) -> Result<(), String> {
+    /// the check costs the start nothing, and its range is not fetched a second time. False: the network failed, nothing
+    /// learnt.
+    fn checked(&self, a: &Audio) -> Result<bool, Denied> {
         let mut kept: Head = Vec::new();
         if let Some(run) = self.beside.as_ref().filter(|_| a.bytes > AUTH_BOUNDARY + CHUNK) {
             let first = Arc::new(Slot::default());
@@ -736,7 +851,9 @@ impl Streams {
             let (net, a) = (self.net.clone(), a.clone());
             run(Box::new(move || first.fill(fetch(&*net, &a, 0, CHUNK - 1))));
         }
-        if let Some((from, bytes)) = self.reaches(a)? {
+        let reached = self.reaches(a)?;
+        let came = reached.is_some();
+        if let Some((from, bytes)) = reached {
             let came = Slot::default();
             came.fill(Ok(bytes));
             kept.push((from, Arc::new(came)));
@@ -749,7 +866,7 @@ impl Streams {
                 heads.remove(0);
             }
         }
-        Ok(())
+        Ok(came)
     }
 
     /// The ranges of [url] that came, or are coming, with its address; taken once, by the player.
@@ -762,18 +879,18 @@ impl Streams {
     /// Whether [a]'s bytes past [AUTH_BOUNDARY] come: one range as large as a play fetches from there (from the start when
     /// the file is shorter), with where it begins. None: the network failed (nothing learnt, the address is tried). An
     /// error: why not ("HTTP 403 at 1024 KB").
-    fn reaches(&self, a: &Audio) -> Result<Option<(i64, Vec<u8>)>, String> {
+    fn reaches(&self, a: &Audio) -> Result<Option<(i64, Vec<u8>)>, Denied> {
         let (from, to) = past(a);
         let want = to - from + 1;
+        let denied = |why, forbidden| Err(Denied { why, forbidden });
         match fetch(&*self.net, a, from, to) {
             Ok(b) if b.len() as i64 == want => Ok(Some((from, b))),
-            Ok(b) => Err(format!(
-                "short range at {} KB ({} of {want} bytes)",
-                from / 1024,
-                b.len()
-            )),
-            Err(Fault::Short(why)) => Err(format!("range at {} KB {why}", from / 1024)),
-            Err(f) if f.is_refusal() => Err(format!("{f} at {} KB", from / 1024)),
+            Ok(b) => denied(
+                format!("short range at {} KB ({} of {want} bytes)", from / 1024, b.len()),
+                false,
+            ),
+            Err(Fault::Short(why)) => denied(format!("range at {} KB {why}", from / 1024), false),
+            Err(f) if f.is_refusal() => denied(format!("{f} at {} KB", from / 1024), f == Fault::Refused(403)),
             Err(_) => Ok(None),
         }
     }
@@ -784,11 +901,25 @@ impl Streams {
         let head = self.head(&a.url);
         let (net, again, told, video) = (self.net.clone(), self.clone(), self.clone(), video.to_string());
         let itag = a.itag;
+        let refused = Arc::new(Mutex::new(None));
+        let why = refused.clone();
         Some(
             Range::new(
                 a,
-                Box::new(move |a, from, to| fetch(&*net, a, from, to)),
-                Box::new(move || again.resolve(&video, true, itag)),
+                Box::new(move |a, from, to| {
+                    let got = fetch(&*net, a, from, to);
+                    if let Err(f) = &got
+                        && f.is_refusal()
+                    {
+                        *hold(&refused) = Some(format!("{f} at {} KB{}", from / 1024, for_kind(a)));
+                    }
+                    got
+                }),
+                // (none: it was about to expire)
+                Box::new(move || {
+                    let why = hold(&why).take().unwrap_or_else(|| "about to expire".into());
+                    again.address(&video, true, itag, Some(why))
+                }),
                 ahead,
                 self.now.clone(),
             )
@@ -808,12 +939,13 @@ impl Streams {
             t => format!("{}s after the address was asked", (self.now() - t) / 1000),
         };
         hold(&self.last).broke = Some(format!(
-            "video {}, {}, itag {}: {f} at {} KB of {} KB ({part}%), {age}, address asked again: {}",
+            "video {}, {}, itag {}: {f} at {} KB of {} KB ({part}%){}, {age}, address asked again: {}",
             a.video_id,
             a.client,
             a.itag,
             at / 1024,
             a.bytes / 1024,
+            for_kind(a),
             if refreshed { "yes" } else { "no" }
         ));
         if f.is_refusal() {
@@ -881,6 +1013,15 @@ impl Streams {
             ),
             None => probe("FAIL", "the bytes were refused", lines),
         }
+    }
+}
+
+/// ", address for IPv6": the kind [a]'s address was made for, not the address.
+fn for_kind(a: &Audio) -> &'static str {
+    match made_for(&a.url) {
+        Some(Family::V4) => ", address for IPv4",
+        Some(Family::V6) => ", address for IPv6",
+        None => "",
     }
 }
 

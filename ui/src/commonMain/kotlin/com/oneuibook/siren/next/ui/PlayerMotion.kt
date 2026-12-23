@@ -361,6 +361,9 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     companion object {
         /** One Ui-like ease: quick start, long soft end. */
         val EASE = CubicBezierEasing(0.22f, 0.25f, 0f, 1f)
+        /** The small movements of buttons, menus and names (docs/SMALL_MOTION_PLAN.md): one that arrives, one that leaves. */
+        val OUT = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+        val IN = CubicBezierEasing(0.4f, 0f, 1f, 1f)
         /** (held between its ends: a let-go faster than its spring needs stops there, never past) */
         private fun way(at: Float) = Animatable(at).apply { updateBounds(0f, 1f) }
 

@@ -452,6 +452,8 @@ struct Vars {
     yielded_at: i64,
     /// The in-app player has been still since, or was not playing: a song it plays now is a new one.
     stilled: bool,
+    /// When a late song of the app's own was paused again, until the in-app player says so.
+    hushed_at: i64,
     /// The app's own play it has not started yet: when it was asked, and the song and place it was on.
     owed: Option<(i64, String, i64)>,
     suspect: Option<Suspect>,
@@ -496,6 +498,7 @@ impl Vars {
         if s.paused {
             self.stilled = true;
             self.suspect = None;
+            self.hushed_at = NEVER;
             return Outside::Nothing;
         }
         let owed = self.owed.as_ref().is_some_and(|o| now - o.0 < OWN_START_MS);
@@ -503,7 +506,12 @@ impl Vars {
         if now - self.yielded_at < OWN_PAUSE_MS || owed || !self.stilled {
             // (paused once is enough: playing on after that, somebody wants it)
             self.stilled |= now - self.yielded_at >= OWN_PAUSE_MS;
+            self.hushed_at = now;
             return Outside::Ours;
+        }
+        // (said before that pause took hold)
+        if now - self.hushed_at < OWN_PAUSE_MS {
+            return Outside::Nothing;
         }
         let looks = match &mut self.suspect {
             Some(was) if was.song == s.track_id && s.position_ms > was.position_ms => return Outside::Came,
@@ -531,7 +539,7 @@ impl Vars {
     }
 }
 
-type Came = Arc<dyn Fn() + Send + Sync>;
+type OnOutside = Arc<dyn Fn(bool) + Send + Sync>;
 type Job = Box<dyn FnOnce(&Arc<Spotify>) + Send>;
 /// Told None when it played, else what went wrong.
 type Played = Box<dyn FnOnce(&Arc<Spotify>, Option<Problem>) + Send>;
@@ -556,8 +564,9 @@ pub struct Spotify {
     in_app_name: String,
     vars: Mutex<Vars>,
     jobs: Mutex<HashMap<u64, Job>>,
-    /// Told when a song is started here from another device while another source plays.
-    came: Mutex<Option<Came>>,
+    /// Told while another source plays: true, a song was started here from another device; false, one of the app's own
+    /// started late and is paused again.
+    on_outside: Mutex<Option<OnOutside>>,
     last_token: AtomicU64,
 }
 
@@ -598,6 +607,7 @@ impl Spotify {
                 yielded: false,
                 yielded_at: NEVER,
                 stilled: true,
+                hushed_at: NEVER,
                 owed: None,
                 suspect: None,
                 quiet_until: NEVER,
@@ -613,7 +623,7 @@ impl Spotify {
                 last_recovery: "-",
             }),
             jobs: Mutex::default(),
-            came: Mutex::default(),
+            on_outside: Mutex::default(),
             last_token: AtomicU64::new(0),
         })
     }
@@ -1044,21 +1054,24 @@ impl Spotify {
         }
     }
 
-    pub(crate) fn on_came(&self, came: impl Fn() + Send + Sync + 'static) {
-        *self.came.lock().unwrap_or_else(PoisonError::into_inner) = Some(Arc::new(came));
+    pub(crate) fn on_outside(&self, tell: impl Fn(bool) + Send + Sync + 'static) {
+        *self.on_outside.lock().unwrap_or_else(PoisonError::into_inner) = Some(Arc::new(tell));
     }
 
     /// The in-app player said something while another source plays. Only its own word counts, never `/me/player`: Spotify
     /// playing on another device stops nothing here. A song started on it from there takes the player over once it is seen
     /// moving on; one of the app's own that starts late is paused.
     fn outside(self: &Arc<Self>, s: &PageState, now: i64) {
-        let Some(came) = self.came.lock().unwrap_or_else(PoisonError::into_inner).clone() else {
+        let Some(tell) = self.on_outside.lock().unwrap_or_else(PoisonError::into_inner).clone() else {
             return;
         };
         let what = self.vars().outside(s, now);
         match what {
             Outside::Nothing => {}
-            Outside::Ours => self.shell.page_toggle(true, 0),
+            Outside::Ours => {
+                self.shell.page_toggle(true, 0);
+                tell(false);
+            }
             Outside::Look => self.later(OUTSIDE_LOOK_MS, |p| {
                 let still = {
                     let mut v = p.vars();
@@ -1071,7 +1084,7 @@ impl Spotify {
             }),
             Outside::Came => {
                 self.shell.log("started here from another device".into());
-                came();
+                tell(true);
             }
         }
     }
@@ -1679,7 +1692,7 @@ impl Spotify {
             v.play_seq += 1;
             v.yielded_at = now;
             v.stilled = !here || v.last_page.as_ref().is_none_or(|l| l.paused);
-            v.suspect = None;
+            (v.suspect, v.hushed_at) = (None, NEVER);
         }
     }
 

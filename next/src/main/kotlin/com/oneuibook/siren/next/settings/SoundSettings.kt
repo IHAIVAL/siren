@@ -73,7 +73,11 @@ fun SoundSettings(m: BrowseModel) {
     // (3.7.4: the output the sound really goes to, followed; it was guessed from what is connected)
     val now = app?.routes?.now?.collectAsState()?.value
     val spec = remember(tick, now) { AudioInfo.current(ctx, now?.current) }
-    Group(stringResource(R.string.bpa_signal_path)) { SignalPath(spec) }
+    Group(stringResource(R.string.bpa_signal_path)) {
+        SignalPath(spec)
+        GroupSeparator()
+        GroupRow(stringResource(R.string.sig_check), BIcon.CHECK, onClick = { m.open(Route.Settings("signal_path")) })
+    }
     // (the link's codec is read only with "Nearby devices"; asked here only, when the row is tapped)
     if (spec.isBt && !AudioInfo.btAllowed(ctx)) {
         Group(null) {
@@ -120,22 +124,27 @@ private fun SignalPath(spec: AudioInfo.OutputSpec) {
     }
 }
 
+/** One step: its dot, [tag] over [value]; [said] at the right of the tag in the dot's colour, [note] under the value. */
 @Composable
-private fun Step(icon: BIcon, color: Color, tag: String, value: String) {
+internal fun Step(icon: BIcon, color: Color, tag: String, value: String, said: String = "", note: String = "") {
     val look = LocalLook.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(30.dp).background(color.copy(alpha = 0.16f), CircleShape), contentAlignment = Alignment.Center) {
             Icon(icon, color, Modifier.size(17.dp), size = 15f)
         }
         Column(Modifier.padding(start = 11.dp).weight(1f)) {
-            BasicText(tag, style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = look.text2))
+            if (tag.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+                BasicText(tag, Modifier.weight(1f), style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = look.text2))
+                if (said.isNotEmpty()) BasicText(said, Modifier.padding(start = 8.dp), style = TextStyle(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = color))
+            }
             BasicText(value, style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = look.text))
+            if (note.isNotEmpty()) BasicText(note, Modifier.padding(top = 1.dp), style = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, color = look.text2))
         }
     }
 }
 
 @Composable
-private fun Connector() {
+internal fun Connector() {
     val look = LocalLook.current
     Box(Modifier.padding(start = 14.dp, top = 2.dp, bottom = 2.dp).width(2.dp).height(10.dp).background(look.separator))
 }

@@ -128,6 +128,9 @@ object SongOut {
     fun playsTo(): AudioDeviceInfo? =
         synchronized(lock) { track?.takeIf { running && quietFrom < 0 }?.let { runCatching { it.routedDevice }.getOrNull() } } ?: LocalVoice.playsTo()
 
+    /** The frames a second of the output while a song sounds through it; 0 when none does. Only read (the signal path page). */
+    fun rateNow(): Int = synchronized(lock) { track?.takeIf { running && quietFrom < 0 }?.let { t -> runCatching { t.sampleRate }.getOrNull() } ?: 0 }
+
     /** The formats the core did not read, for the self test: how many songs went to the phone's own player and why. */
     private val others = LinkedHashMap<String, Int>()
     internal fun wentToPhone(why: String) = synchronized(others) { others.merge(why, 1, Int::plus) }
