@@ -438,31 +438,31 @@ impl App {
 
     /// What the page says now.
     fn word(&self) -> PageState {
-            let w = self.rig.w();
-            let id = w.web.song.clone();
-            let track = Track {
-                id: format!("spotify:{id}"),
-                title: id.clone(),
-                artist: "A".into(),
-                album: String::new(),
-                duration_ms: 200_000,
-                art: None,
-                liked: false,
-                album_id: String::new(),
-                artist_id: String::new(),
-                app_liked: false,
-            };
-            PageState {
-                paused: !w.web.playing,
-                position_ms: w.page_at(),
-                duration_ms: 200_000,
-                track_id: id.clone(),
-                track_uri: format!("spotify:track:{id}"),
-                track: Some(track),
-                shuffle: false,
-                repeat_mode: 0,
-                context_uri: "spotify:playlist:theirs".into(),
-            }
+        let w = self.rig.w();
+        let id = w.web.song.clone();
+        let track = Track {
+            id: format!("spotify:{id}"),
+            title: id.clone(),
+            artist: "A".into(),
+            album: String::new(),
+            duration_ms: 200_000,
+            art: None,
+            liked: false,
+            album_id: String::new(),
+            artist_id: String::new(),
+            app_liked: false,
+        };
+        PageState {
+            paused: !w.web.playing,
+            position_ms: w.page_at(),
+            duration_ms: 200_000,
+            track_id: id.clone(),
+            track_uri: format!("spotify:track:{id}"),
+            track: Some(track),
+            shuffle: false,
+            repeat_mode: 0,
+            context_uri: "spotify:playlist:theirs".into(),
+        }
     }
 
     /// Another device starts `id` here.
