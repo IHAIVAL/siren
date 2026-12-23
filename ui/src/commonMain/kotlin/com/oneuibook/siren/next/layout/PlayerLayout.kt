@@ -660,7 +660,9 @@ object Layout {
         // (P5: the queue raised from the lyrics page rises from the lowered strip)
         val stripLy = r.strip.offset(0f, drop)
         val strip = lerp(stripLy, stripUp, s)
-        val sheetPanel = Box(pane.l, lerp(pane.b, stripUp.b, s), pane.r, pane.b)
+        // (docs/CIDER_MOTION_PLAN.md 6: one size all the way, hanging from the sheet's head, so the list is laid out once and only moved.
+        // Was: from the pane's foot up, growing, laid out again on every frame)
+        val sheetPanel = Box(pane.l, strip.b, pane.r, strip.b + pane.b - stripUp.b)
         return PlayerLayout(
             kind = kind, pages = null, pane = pane, band = null, handle = null,
             cover = cover, sheet = sheetOf(cover),
