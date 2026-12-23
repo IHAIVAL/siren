@@ -157,13 +157,14 @@ dependencies {
     // as 0.20.0; user 12-06 approved it for Next). Version as the old app's (1.32.0).
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
     // YouTube Music played from the signed-in account (Premium audio), as BitChord does: InnerTubeX's client catalogue,
-    // player cipher (QuickJS) and PO-token contracts. User card 12-13 02:12 KST "InnerTubeX 라이브러리 추가"; GPL-3.0
-    // (MetrolistGroup/innertubex, tag v0.7.0, JitPack): the APK that carries it is a GPL-3.0 work. Its HTTP client is
-    // Ktor's (the version it is built with, 3.5.2), on the platform's own connection (no OkHttp).
-    implementation("com.github.MetrolistGroup.innertubex:innertubex-android:v0.7.0")
-    implementation("io.ktor:ktor-client-android:3.5.2")
-    implementation("io.ktor:ktor-client-content-negotiation:3.5.2")
-    implementation("io.ktor:ktor-serialization-kotlinx-json:3.5.2")
+    // player cipher and PO-token contracts. User card 12-13 02:12 KST "InnerTubeX 라이브러리 추가"; GPL-3.0
+    // (MetrolistGroup/innertubex, tag v0.14.0, JitPack): the APK that carries it is a GPL-3.0 work. It brings QuackJS
+    // 0.1.4 (MetrolistGroup/quackjs, GPL-3.0, Kotlin only; user 12-23 15:38 KST) for the cipher, in place of quickjs-kt.
+    // Its HTTP client is Ktor's (the version it is built with, 3.6.2), on the platform's own connection (no OkHttp).
+    implementation("com.github.MetrolistGroup.innertubex:innertubex-android:v0.14.0")
+    implementation("io.ktor:ktor-client-android:3.6.2")
+    implementation("io.ktor:ktor-client-content-negotiation:3.6.2")
+    implementation("io.ktor:ktor-serialization-kotlinx-json:3.6.2")
     // Music servers' SMB shares (docs/NETWORK_SOURCES_PLAN.md 9; user card 2026-12-21 23:55 KST "smbj 추가 승인"):
     // smbj 0.15.0 (Apache-2.0; Maven Central, checked 2026-12-21) with what it brings: Bouncy Castle bcprov-jdk18on
     // 1.85.2 (MIT-style), mbassador 1.3.2 (MIT), asn-one 0.6.0 (Apache-2.0), slf4j-api 2.0.18 (MIT; no binding: its

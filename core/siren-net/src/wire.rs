@@ -2,28 +2,31 @@
 
 use std::collections::HashMap;
 use std::error::Error as _;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 use std::time::Duration;
 
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
-use reqwest::{Client, Method, Url, redirect};
+use reqwest::{Client, ClientBuilder, Method, Url, redirect};
 use rustls::ClientConfig;
 use rustls::crypto::{CryptoProvider, ring};
 use tokio::runtime::{Builder, Runtime};
 use tokio::time::timeout;
 
 use crate::trust::Asked;
-use crate::{Answer, NetError, Request, Trust};
+use crate::{Answer, Family, NetError, Request, Trust};
 
 /// As `HttpURLConnection`.
 const MOST_REDIRECTS: usize = 20;
+/// How long the one kind of address asked for ([`Request::over`]) is waited for before the other may be taken.
+const OVER_MS: u64 = 4000;
 
 #[derive(Default)]
 struct Shared {
     agent: String,
     trust: Option<Arc<dyn Trust>>,
-    /// One for each connect timeout, which is a client's and not a request's.
-    clients: HashMap<u64, Client>,
+    /// One for each connect timeout and kind of address, which are a client's and not a request's.
+    clients: HashMap<(u64, Option<Family>), Client>,
 }
 
 static SHARED: LazyLock<Mutex<Shared>> = LazyLock::new(Mutex::default);
@@ -63,24 +66,40 @@ pub(crate) fn provider() -> CryptoProvider {
     ring::default_provider()
 }
 
-fn client(connect_ms: u64) -> Result<Client, NetError> {
+fn client(connect_ms: u64, over: Option<Family>) -> Result<Client, NetError> {
+    let connect_ms = if over.is_some() {
+        connect_ms.min(OVER_MS)
+    } else {
+        connect_ms
+    };
     let mut s = SHARED.lock().unwrap_or_else(PoisonError::into_inner);
-    if let Some(c) = s.clients.get(&connect_ms) {
+    if let Some(c) = s.clients.get(&(connect_ms, over)) {
         return Ok(c.clone());
     }
+    let c = builder(&s, connect_ms, over)?.build().map_err(failed)?;
+    s.clients.insert((connect_ms, over), c.clone());
+    Ok(c)
+}
+
+fn builder(s: &Shared, connect_ms: u64, over: Option<Family>) -> Result<ClientBuilder, NetError> {
     let mut b = Client::builder()
         .https_only(true)
         .http1_only()
         .http1_title_case_headers()
         .redirect(redirect::Policy::none())
-        .connect_timeout(Duration::from_millis(connect_ms));
+        .connect_timeout(Duration::from_millis(connect_ms))
+        // (any address of that kind: only the server's addresses of the same kind are tried)
+        .local_address(over.map(|f| match f {
+            Family::V4 => IpAddr::V4(Ipv4Addr::UNSPECIFIED),
+            Family::V6 => IpAddr::V6(Ipv6Addr::UNSPECIFIED),
+        }));
     if let Ok(a) = HeaderValue::from_str(&s.agent)
         && !s.agent.is_empty()
     {
         b = b.user_agent(a);
     }
     let ring = Arc::new(provider());
-    b = match &s.trust {
+    Ok(match &s.trust {
         Some(trust) => {
             let algorithms = ring.signature_verification_algorithms;
             let mut config = ClientConfig::builder_with_provider(ring)
@@ -103,10 +122,7 @@ fn client(connect_ms: u64) -> Result<Client, NetError> {
             let _ = provider().install_default();
             b
         }
-    };
-    let c = b.build().map_err(failed)?;
-    s.clients.insert(connect_ms, c.clone());
-    Ok(c)
+    })
 }
 
 /// The deepest reason, without the address.
@@ -181,17 +197,26 @@ pub fn send(r: &Request<'_>) -> Result<Answer, NetError> {
         return refused("a method that is none");
     };
     let mut headers = headers(r)?;
-    let client = client(r.connect_ms)?;
+    let mut over = r.over;
+    let mut web = client(r.connect_ms, over)?;
     let runtime = RUNTIME.as_ref().map_err(|e| NetError::Failed(e.clone()))?;
     let read = Duration::from_millis(r.read_ms);
     runtime.block_on(async {
         for _ in 0..=MOST_REDIRECTS {
-            let mut q = client.request(method.clone(), url.clone()).headers(headers.clone());
+            let mut q = web.request(method.clone(), url.clone()).headers(headers.clone());
             if let Some(b) = &r.body {
                 q = q.body(b.clone());
             }
             let sent = timeout(Duration::from_millis(r.connect_ms) + read, q.send());
-            let mut a = sent.await.map_err(|_| NetError::Timeout)?.map_err(failed)?;
+            let mut a = match sent.await.map_err(|_| NetError::Timeout)? {
+                // (no connection, so nothing was sent: over the other kind of address then)
+                Err(e) if over.is_some() && e.is_connect() => {
+                    over = None;
+                    web = client(r.connect_ms, None)?;
+                    continue;
+                }
+                a => a.map_err(failed)?,
+            };
             if r.follow
                 && let Some(next) = moved(&url, &a)
             {
@@ -295,6 +320,45 @@ mod tests {
         assert!(ok("https://rr1---sn.googlevideo.com/videoplayback", google));
         assert!(!ok("https://notgooglevideo.com/", google));
         assert!(!ok("https://googlevideo.com.evil.example/", google));
+    }
+
+    /// A server of plain connections here, and how many came by now.
+    fn here() -> (u16, impl Fn() -> usize) {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        l.set_nonblocking(true).unwrap();
+        let port = l.local_addr().unwrap().port();
+        (port, move || std::iter::from_fn(|| l.accept().ok()).count())
+    }
+
+    #[test]
+    fn only_the_kind_of_address_asked_for() {
+        let (port, came) = here();
+        let both = [([0, 0, 0, 0, 0, 0, 0, 1], port).into(), ([127, 0, 0, 1], port).into()];
+        let ask = |over| {
+            let b = builder(&Shared::default(), 1000, over).unwrap();
+            let c = b.no_proxy().resolve_to_addrs("two.example", &both).build().unwrap();
+            let sent = c.get(format!("https://two.example:{port}/")).send();
+            // (nobody speaks TLS here: whether it connected is what counts)
+            let sent = async { timeout(Duration::from_millis(1500), sent).await };
+            let sent = RUNTIME.as_ref().unwrap().block_on(sent);
+            sent.map(|a| a.unwrap_err().is_connect())
+        };
+        assert_eq!(ask(Some(Family::V6)), Ok(true));
+        assert_eq!(came(), 0, "the server's other address is not tried");
+        _ = ask(Some(Family::V4));
+        assert_eq!(came(), 1);
+    }
+
+    #[test]
+    fn the_other_kind_when_the_one_asked_for_does_not_connect() {
+        let (port, came) = here();
+        let url = format!("https://127.0.0.1:{port}/");
+        let r = Request {
+            over: Some(Family::V6),
+            ..Request::get(&url, 500, 1)
+        };
+        assert!(send(&r).is_err());
+        assert_eq!(came(), 1);
     }
 
     #[test]

@@ -42,6 +42,10 @@ const LQ_YTM: &str = "lq_ytm";
 /// A song paused by another's sound this close to a late Spotify song was paused by that one; it plays on this much later.
 const SAME_SOUND_MS: i64 = 1_500;
 const BACK_MS: i64 = 300;
+/// The same where the app itself is late: only by as much as it is, and never more than this.
+const SAME_SOUND_MOST_MS: i64 = 4_000;
+/// How often it is looked at how late the app is, while the one waits for the other.
+const LATE_LOOK_MS: i64 = 250;
 
 /// A focus change, as Android tells it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -69,6 +73,20 @@ pub fn focus_action(change: Focus, playing: bool, paused_by_focus: bool, resume_
 }
 
 type Queue = Arc<Vec<Arc<PhoneSong>>>;
+
+/// When something was told: by the clock, and by the app's own time, which stands still while the app does.
+#[derive(Clone, Copy)]
+struct Moment {
+    clock: i64,
+    own: i64,
+}
+
+impl Moment {
+    /// Told of the same sound.
+    fn near(self, other: Self) -> bool {
+        (self.own - other.own).abs() < SAME_SOUND_MS && (self.clock - other.clock).abs() < SAME_SOUND_MOST_MS
+    }
+}
 
 /// What a voice was opened for, which says what its first word means.
 #[derive(Clone, Copy)]
@@ -101,8 +119,11 @@ pub(crate) struct Phone {
     pub(crate) resume_on_gain: bool,
     /// When another player's sound paused it for good, and when a Spotify song of the app's own that started late was
     /// paused: that sound was the late song's when the two are close.
-    lost_at: i64,
-    hushed_at: i64,
+    lost: Option<Moment>,
+    hushed: Option<Moment>,
+    /// How late the looks at it came, all together, and when the next is due.
+    late: i64,
+    late_look_at: Option<i64>,
     // ---- YouTube Music's up-next
     /// The songs that came by themselves after the list ran out (video ids): they play "next by itself".
     auto: std::collections::HashSet<String>,
@@ -156,8 +177,10 @@ impl Phone {
             last_save: i64::MIN / 2,
             active: false,
             resume_on_gain: false,
-            lost_at: i64::MIN / 2,
-            hushed_at: i64::MIN / 2,
+            lost: None,
+            hushed: None,
+            late: 0,
+            late_look_at: None,
             auto: Default::default(),
             radio_cont: None,
             list_gen: 0,
@@ -1437,7 +1460,7 @@ impl Brain {
                 self.phone_pause_now();
                 self.phone.resume_on_gain = change == Focus::LossTransient;
                 if change == Focus::Loss {
-                    self.phone.lost_at = self.shell.clock();
+                    self.phone.lost = Some(self.moment());
                     self.back_soon();
                 }
             }
@@ -1453,21 +1476,54 @@ impl Brain {
     /// A Spotify song of the app's own started late, over this player's, and was paused again. On Android its sound took
     /// the audio focus: this player's song, the last one asked for, plays on.
     pub(crate) fn phone_undisturbed(&mut self) {
-        self.phone.hushed_at = self.shell.clock();
+        self.phone.hushed = Some(self.moment());
         self.back_soon();
     }
 
     /// The two are told in either order.
     fn back_soon(&mut self) {
-        if (self.phone.lost_at - self.phone.hushed_at).abs() < SAME_SOUND_MS {
+        let both = self.phone.lost.zip(self.phone.hushed);
+        if both.is_some_and(|(lost, hushed)| lost.near(hushed)) {
             self.later(BACK_MS, Due::TakeBack);
+        } else if self.phone.late_look_at.is_none() {
+            self.look_late();
         }
     }
 
     pub(crate) fn take_back(&mut self) {
-        let lost = std::mem::replace(&mut self.phone.lost_at, i64::MIN / 2);
-        if self.shell.clock() - lost < SAME_SOUND_MS + BACK_MS && self.phone_owns() && !self.shown_playing() {
+        let Some(lost) = self.phone.lost.take() else { return };
+        // (longer than BACK_MS after it only where the app is late again)
+        let waited = self.shell.clock() - lost.clock;
+        if waited < SAME_SOUND_MOST_MS + BACK_MS && self.phone_owns() && !self.shown_playing() {
             self.phone_toggle();
+        }
+    }
+
+    fn moment(&self) -> Moment {
+        let clock = self.shell.clock();
+        // (a look that is due and has not come: the app is this late just now)
+        let now = self.phone.late_look_at.map_or(0, |at| (clock - at).max(0));
+        Moment {
+            clock,
+            own: clock - self.phone.late - now,
+        }
+    }
+
+    fn look_late(&mut self) {
+        self.phone.late_look_at = Some(self.shell.clock() + LATE_LOOK_MS);
+        self.later(LATE_LOOK_MS, Due::LateLook);
+    }
+
+    /// A timer comes on the thread the focus's word and the page's come on: as late as it is, so are they.
+    pub(crate) fn late_look(&mut self) {
+        let now = self.moment();
+        (self.phone.late, self.phone.late_look_at) = (now.clock - now.own, None);
+        if [self.phone.lost, self.phone.hushed]
+            .into_iter()
+            .flatten()
+            .any(|m| m.near(now))
+        {
+            self.look_late();
         }
     }
 
