@@ -4,6 +4,8 @@
 
 ## PC판 0.5.0: 휴대폰과 같은 재생 코어 (2026-12-23, 브랜치 `claude/project-thread-h2ucww`, 단계 RC4의 PC 쪽)
 
+10:30 KST 전달(d267f75). CI의 Windows에서 테스트 통과, Defender는 아무것도 찾지 않음. 첫 빌드(c1cd7ff)는 테스트 하나가 실패함: 끄자마자 다시 켜면 음악 폴더 설정이 비어 있음. 설정 파일은 이제 Windows가 붙잡고 있으면 다시 써 보고, 앱은 다 쓴 뒤에 닫힘. YouTube Music 곡은 이번에도 CI 컴퓨터에서 막혀 소리를 확인하지 못함.
+
 `yn0kpx`(RC4·RC5와 그 뒤)와 `bzbz45`(공용 화면)를 합치고, PC에만 있던 임시 플레이어(`PcPlay.kt`, `PcPlayer.kt`)를 지움. 새 라이브러리 없음.
 
 - 무엇을 재생하고 다음에 무엇이 오는지는 이제 휴대폰의 코드가 정함: `LocalPlayback`, `SpotifyPlayback`, `PlayRouter`, `MixedQueue`, `SameSong`, `LocalSound`, `ReplayGain`, `YtmStream`(코어의 스트림)을 `next/`에서 그대로 빌드함(`phoneParts`). `next/`와 `core/`는 바꾸지 않음.
