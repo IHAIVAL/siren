@@ -30,7 +30,6 @@ import kotlin.concurrent.thread
 object CiSongs {
     private const val TAG = "SirenCI"
     private var failed = 0
-    private var over = 0
     private fun say(s: String) = Log.i(TAG, "songs $s")
     private fun check(ok: Boolean, what: String) { if (!ok) failed++; say((if (ok) "PASS " else "FAIL ") + what) }
     private fun net(ok: Boolean, what: String) = say((if (ok) "PASS " else "NET ") + what)
@@ -133,22 +132,26 @@ object CiSongs {
         ui { app.spotify.playContext(CiSpotify.ALBUM_URI, CiSpotify.trackUri(0), CiSpotify.uris(), 0) }
         check(waitFor(40_000) { app.store.value.track?.id == TrackId("spotify:t1") && on() && pos() > 3_000 } >= 0, "made-up Spotify song: ${now()}")
 
-        // from Spotify straight to a song of this phone, over and over, in the three ways a person does it: it plays on
-        // (3.14.0's first check: once it stopped after 1.3 s)
-        for (i in 0 until 24) {
-            val way = listOf("paused first", "while it plays", "from a shared playlist")[i % 3]
+        // from Spotify straight to a song of this phone, over and over, in the ways a person does it: it plays on
+        // (3.14.0's first check: in the shared playlist of three it stopped after 1.3 s, once)
+        val ways = listOf("paused, then a shared playlist of three", "paused, then the song", "the song while Spotify plays", "the song while Spotify is still starting")
+        val fine = IntArray(ways.size)
+        val three = app.playlists.create("이어", "")!!
+        app.playlists.addEntries(three.id, listOfNotNull(UnifiedPlaylists.Entry.fromItem(LocalLibrary.item(files[0])),
+            app.store.value.track?.let { UnifiedPlaylists.Entry.fromTrack(it, CiSpotify.trackUri(0)) }, UnifiedPlaylists.Entry.fromItem(LocalLibrary.item(files[2]))))
+        for (i in 0 until 40) {
+            val way = if (i % 2 == 0) 0 else 1 + i / 2 % 3
             ui { app.spotify.playContext(CiSpotify.ALBUM_URI, CiSpotify.trackUri(0), CiSpotify.uris(), 0) }
-            if (waitFor(20_000) { app.store.value.track?.id == TrackId("spotify:t1") && on() && pos() in 1_500..60_000 } < 0) { check(false, "over $i: Spotify does not start: ${now()}"); trace(i); continue }
-            if (i % 3 != 1) ui { app.play.toggle() }
-            if (i % 3 == 2) {
-                val pl = app.playlists.create("이어 $i", "")!!
-                app.playlists.addEntries(pl.id, listOf(UnifiedPlaylists.Entry.fromItem(LocalLibrary.item(files[0]))))
-                ui { app.mixed.play(app.playlists.get(pl.id)!!, 0, false) }
-            } else ui { app.play.playLocal(listOf(files[0]), 0, null, "lab") }
-            val ok = waitFor(12_000) { title() == files[0].title && on() && pos() > 5_000 } >= 0
-            if (ok) over++ else { check(false, "over $i, $way: ${now()}"); trace(i) }
+            if (way == 3) Thread.sleep(listOf(30L, 120, 250, 400, 600)[i / 6 % 5])
+            else if (waitFor(20_000) { app.store.value.track?.id == TrackId("spotify:t1") && on() && pos() in 1_500..60_000 } < 0) { check(false, "over $i: Spotify does not start: ${now()}"); trace(i); continue }
+            if (way < 2) ui { app.play.toggle() }
+            ui { if (way == 0) app.mixed.play(app.playlists.get(three.id)!!, 0, false) else app.play.playLocal(listOf(files[0]), 0, null, "lab") }
+            if (waitFor(9_000) { title() == files[0].title && on() && pos() > 4_000 } >= 0) fine[way]++ else { check(false, "over $i, ${ways[way]}: ${now()}"); trace(i) }
         }
-        say("INFO from Spotify to a song of this phone: $over of 24 play on")
+        say("INFO from Spotify to a song of this phone, plays on: " + ways.indices.joinToString { "${ways[it]} ${fine[it]} of ${(0 until 40).count { i -> (if (i % 2 == 0) 0 else 1 + i / 2 % 3) == it }}" })
+        app.playlists.delete(three.id)
+        ui { app.spotify.playContext(CiSpotify.ALBUM_URI, CiSpotify.trackUri(0), CiSpotify.uris(), 0) }
+        waitFor(20_000) { app.store.value.track?.id == TrackId("spotify:t1") && on() && pos() in 1_500..60_000 }
 
         // a shared playlist of the sources: the next song of another source by itself
         val pl = app.playlists.create("섞인 목록", "")!!
