@@ -1,6 +1,11 @@
 package com.oneuibook.siren.next.ytm
 
+import com.metrolist.innertubex.cipher.PlayerConfigRepository
+import com.metrolist.innertubex.cipher.RemotePlayerConfigStore
 import com.metrolist.innertubex.extraction.ExtractedStream
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.android.Android
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -40,5 +45,24 @@ class YtmItxTest {
         assertNull("plain http", YtmItx.audioOf(stream(url = "http://rr2---sn-test.googlevideo.com/v?x"), true, 0))
         assertNull("no length: ranges cannot be planned", YtmItx.audioOf(stream(bytes = null), true, 0))
         assertNull(YtmItx.profileOf("ANDROID_VR 1.65.10"))
+    }
+
+    /** 12-23: the table named before was on a host path InnerTubeX refuses, so it was never read. A kept, fresh table from
+     *  the address the app names answers without a request; from a refused one it is not looked at. */
+    @Test fun theTableOfYouTubesPlayersIsOneTheLibraryReads() {
+        val table = """{"schemaVersion":1,"players":{"0a1b2c3d":{"sig":"Zk(1,1941,INPUT)","nClass":"ur","sts":20802}}}"""
+        fun kept(from: String) = object : PlayerConfigRepository {
+            override val enabled = true
+            override val sourceUrl = from
+            override val defaultSourceUrl = from
+            override var cachedJson = table
+            override var cachedAtMs = System.currentTimeMillis()
+            override var cachedSourceUrl = from
+            override var cachedEtag = ""
+        }
+        val player = "https://www.youtube.com/s/player/0a1b2c3d/player_ias.vflset/en_US/base.js"
+        HttpClient(Android).use { http ->
+            assertEquals(20802, runBlocking { RemotePlayerConfigStore(http, kept(YtmItx.PLAYER_CONFIG_URL)).getSignatureTimestamp(player) })
+        }
     }
 }
