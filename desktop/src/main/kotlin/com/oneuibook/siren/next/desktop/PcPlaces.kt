@@ -50,7 +50,10 @@ import com.oneuibook.siren.next.browse.Press
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.look.frosted
+import com.oneuibook.siren.next.ui.FieldFocus
 import com.oneuibook.siren.next.ui.SearchField
+import com.oneuibook.siren.next.ui.rememberFieldMotion
+import com.oneuibook.siren.next.ui.scopeLabel
 import dev.chrisbanes.haze.HazeState
 
 internal val SHAPE = RoundedCornerShape(26.dp)
@@ -99,6 +102,9 @@ internal fun PlacesRow(app: PcApp, layout: PcLayout, w: Float, back: HazeState, 
     val slim = w < PcLayout.FIELD_FROM
     val focus = remember { FocusRequester() }
     val focused = LocalFocusManager.current
+    val typing = remember { FieldFocus() }
+    val has by remember(m) { derivedStateOf { m.search.text.isNotEmpty() } }
+    val motion = rememberFieldMotion(m.search, { typing.on }, { has })
     // (asks from before the row was there are not its own)
     val before = remember { layout.searchAsked }
     LaunchedEffect(layout.searchAsked) { if (layout.searchAsked != before) runCatching { focus.requestFocus() } }
@@ -119,7 +125,7 @@ internal fun PlacesRow(app: PcApp, layout: PcLayout, w: Float, back: HazeState, 
                 Spacer(Modifier.weight(1f))
             } else Row(Modifier.weight(1f).height(44.dp).background(look.text.copy(alpha = 0.08f), CircleShape).padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(BIcon.SEARCH, look.text2, Modifier.size(20.dp))
-                SearchField(m.search, look.dark, look.accent, {}, Modifier.padding(start = 10.dp).weight(1f).height(44.dp).focusRequester(focus)
+                SearchField(m.search, scopeLabel(m.search.scope(m.mode)), motion, typing, look.dark, look.accent, {}, Modifier.padding(start = 10.dp).weight(1f).height(44.dp).focusRequester(focus)
                     .onFocusChanged { if (it.isFocused && m.tab != Tab.SEARCH) m.select(Tab.SEARCH) }.testTag(TAG_SEARCH))
                 if (searching) Box(Modifier.size(40.dp).pressable(Press.ICON, { m.closeSearch() }, "close"), contentAlignment = Alignment.Center) { Icon(BIcon.CLOSE, look.text2, Modifier.size(20.dp), size = 18f) }
                 else BasicText("Ctrl K", Modifier.padding(end = 10.dp), style = TextStyle(fontSize = 11.sp, color = look.text2))

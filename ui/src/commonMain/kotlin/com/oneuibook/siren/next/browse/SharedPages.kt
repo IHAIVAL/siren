@@ -21,9 +21,10 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,7 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -52,6 +52,7 @@ import com.oneuibook.siren.next.playlist.CoverImage
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.spotify.SpotifySync
+import com.oneuibook.siren.next.ui.SirenField
 
 /**
  * The shared playlists' pages (old Pages.UnifiedPlaylistsPage / UnifiedPlaylistDetailPage and MainActivity's dialogs,
@@ -336,30 +337,24 @@ private fun SharedRow(it: BrowseItem, badge: Source, liked: Boolean, gone: Boole
 fun PlaylistForm(m: BrowseModel, p: UnifiedPlaylists.Playlist?, created: (UnifiedPlaylists.Playlist) -> Unit = {}, closing: Boolean = false, close: () -> Unit) {
     val pls = m.playlists ?: return
     val look = LocalLook.current
-    var name by remember(p?.id) { mutableStateOf(p?.name.orEmpty()) }
-    var desc by remember(p?.id) { mutableStateOf(p?.desc.orEmpty()) }
+    val name = remember(p?.id) { TextFieldState(p?.name.orEmpty()) }
+    val desc = remember(p?.id) { TextFieldState(p?.desc.orEmpty()) }
+    val blank by remember(name) { computedStateOf { name.text.isBlank() } }
     Sheet(key = "upl_form:" + (p?.id ?: "new"), title = stringResource(if (p == null) R.string.upl_create else R.string.pl_edit), subtitle = "", art = null,
         onClose = close, closeNow = closing) { dismiss ->
-        @Composable fun field(v: String, hint: String, change: (String) -> Unit) {
-            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).background(look.chip, RoundedCornerShape(14.dp))
-                .padding(horizontal = 14.dp, vertical = 12.dp)) {
-                if (v.isEmpty()) BasicText(hint, style = TextStyle(fontSize = 16.sp, color = look.text3))
-                BasicTextField(v, change, Modifier.fillMaxWidth(), singleLine = true, textStyle = TextStyle(fontSize = 16.sp, color = look.text),
-                    cursorBrush = SolidColor(look.accent))
-            }
-        }
-        field(name, stringResource(R.string.pl_name_hint)) { name = it }
-        field(desc, stringResource(R.string.pl_desc_hint)) { desc = it }
+        SirenField(name, stringResource(R.string.pl_name_hint), Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+        SirenField(desc, stringResource(R.string.pl_desc_hint), Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
             BasicText(stringResource(R.string.cancel), Modifier.pressable(Press.BUTTON, { dismiss() }).padding(12.dp),
                 style = TextStyle(fontSize = 16.sp, color = look.text2))
             BasicText(stringResource(if (p == null) R.string.create else R.string.save), Modifier.pressable(Press.BUTTON, {
-                if (name.isNotBlank()) {
-                    if (p == null) pls.create(name, desc)?.let { m.menu.say(R.string.pl_created); created(it) }
-                    else if (pls.rename(p.id, name, desc)) m.menu.say(R.string.pl_updated)
+                if (!blank) {
+                    val (n, d) = name.text.toString() to desc.text.toString()
+                    if (p == null) pls.create(n, d)?.let { m.menu.say(R.string.pl_created); created(it) }
+                    else if (pls.rename(p.id, n, d)) m.menu.say(R.string.pl_updated)
                     dismiss()
                 }
-            }).padding(12.dp), style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = if (name.isBlank()) look.text3 else look.accent))
+            }).padding(12.dp), style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = if (blank) look.text3 else look.accent))
         }
     }
 }
@@ -383,7 +378,7 @@ fun SharedPicker(m: BrowseModel, pick: SharePick) {
         SharedPages.spotifyTargets(m.spotify.page("/me/playlists?limit=50"), m.profile.value?.id.orEmpty(), sync.linkedSpotifyIds())
     } else null
     var naming by remember { mutableStateOf(false) }
-    var name by remember { mutableStateOf("") }
+    val name = remember { TextFieldState() }
     fun into(id: String) { if (pls.addEntries(id, es) > 0) menu.say(R.string.upl_added) else menu.say(R.string.action_failed) }
     // (roadmap P2: a song liked in the app; whether its like has gone to Spotify yet, after the song's name)
     val likeLine = if (es.size != 1 || !pls.isLiked(es[0].trackId())) null else when (sync?.likeState(es[0].uri)) {
@@ -396,7 +391,7 @@ fun SharedPicker(m: BrowseModel, pick: SharePick) {
         onClose = { menu.sharing = null; menu.unlike = null }) { dismiss ->
         menu.unlike?.let { un -> SheetRow(stringResource(R.string.unlike), BIcon.HEART) { dismiss(); un() } }
         if (!naming) SheetRow("+ " + stringResource(R.string.upl_create), BIcon.PLUS) { naming = true }
-        else NameRow(name, { name = it }) { if (name.isNotBlank()) { dismiss(); pls.create(name.trim(), "")?.let { into(it.id) } } }
+        else NameRow(name) { if (name.text.isNotBlank()) { dismiss(); pls.create(name.text.trim().toString(), "")?.let { into(it.id) } } }
         apps.forEach { p -> SheetRow(p.name + "  (" + p.tracks.size + ")", BIcon.LIST, art = p.coverArt().ifEmpty { null }) { dismiss(); into(p.id) } }
         when (spotify) {
             null -> {}

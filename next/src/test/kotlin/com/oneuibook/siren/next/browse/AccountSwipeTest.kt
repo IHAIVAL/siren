@@ -99,7 +99,7 @@ class AccountSwipeTest {
     }
 
     @Test fun thePictureAndThePopupsCardSwipeBetweenTheAccounts() {
-        val f = Fixtures("account_swipe")
+        val f = Fixtures("account_swipe", java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "likes").apply { isDaemon = true } })
         Frames.pace()
         f.library()
         Images.fetch = Fixtures::fakeImage
@@ -115,6 +115,12 @@ class AccountSwipeTest {
             override fun login() {}
         }, Modifier.fillMaxSize(), PaddingValues(top = 32.dp, bottom = 80.dp)) }
         Frames.run(1000)
+        // (home's own first load goes on beside the frames, on real threads: its last question is the liked list's, for the
+        // ✓ of the songs heard lately. Unwaited for, it came with the first pull and looked like the pull's own)
+        var left = 200
+        while ("GET /me/tracks?limit=50" !in f.sent && left-- > 0) Frames.work(1)
+        assertTrue("home has loaded: ${f.sent}", "GET /me/tracks?limit=50" in f.sent)
+        Frames.work()
         val local = f.ctx.getString(R.string.source_local)
         val ytmIn = f.ctx.getString(R.string.ytm_signin)
         val me = m.profile.value!!.name

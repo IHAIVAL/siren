@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The search field's label (where it looks) and the shared text field ([SirenField], docs/SEARCH_FIELD_PLAN.md) -->
+    <string name="search_in_all">전체에서 검색</string>
+    <string name="search_in_local">내 기기 음악에서 검색</string>
+    <string name="search_in_spotify">Spotify에서 검색</string>
+    <string name="search_in_ytm">YouTube Music에서 검색</string>
+    <string name="field_show">보이기</string>
+    <string name="field_hide">가리기</string>
+    <string name="link_code_digits">숫자 6자리</string>
+    <string name="lyrics_edit_label">가사</string>
+    <string name="feedback_label">내용</string>
+</resources>

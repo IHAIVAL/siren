@@ -212,6 +212,12 @@ class NetSettingsPageTest {
     /** Android 17 keeps the home network behind a permission: asked for with the first check, and offered on the list while it is off. */
     @Config(sdk = [35])
     @Test fun android17sPermissionIsAskedForWithTheFirstCheck() {
+        // (only the number is Android 17's, the system under it is 15: the hidden field asks an Android 17 class whether typed
+        // letters show for a moment, and here gets Android 15's answer)
+        val hidden = Class.forName("androidx.compose.foundation.text.BasicSecureTextField_androidKt")
+        val asks = org.robolectric.util.ReflectionHelpers.getStaticField<(android.content.Context) -> Any>(hidden, "passwordVisibilitySettingFactory")
+        val setting = asks(app)
+        org.robolectric.util.ReflectionHelpers.setStaticField(hidden, "passwordVisibilitySettingFactory", { _: android.content.Context -> setting })
         org.robolectric.util.ReflectionHelpers.setStaticField(android.os.Build.VERSION::class.java, "SDK_INT", 37)
         try {
             assertTrue(!app.net.permitted())
@@ -228,6 +234,7 @@ class NetSettingsPageTest {
             assertTrue(l.texts().toString(), l.act.getString(R.string.link_permission) in l.texts())
         } finally {
             app.net.sources.remove("0a1b2c42")
+            org.robolectric.util.ReflectionHelpers.setStaticField(hidden, "passwordVisibilitySettingFactory", asks)
             org.robolectric.util.ReflectionHelpers.setStaticField(android.os.Build.VERSION::class.java, "SDK_INT", 35)
         }
     }

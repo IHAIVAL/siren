@@ -24,7 +24,7 @@ class TopLight {
     /** What the player shows behind its content, dp in the content's own box. */
     data class Scene(
         val art: Art, val content: Box, val cover: Box, val phone: Boolean, val mirror: Float, val dark: Boolean,
-        val pour: Float, val pourAt: Box, val wash: Float,
+        val pour: Float, val pourAt: Box,
         /** The cover's layer: its strength and its column (null: the whole content), and where it starts to melt out. */
         val coverAlpha: Float, val stage: Box?,
         /** The clip over the cover: its still and where the file and the seen picture lie; null: none shows. */
@@ -32,13 +32,16 @@ class TopLight {
     ) {
         /** The same places, to the nearest [STEP] dp: a movement's last crumbs are no new scene. */
         fun places(): List<Int> = listOfNotNull(content, cover, pourAt, stage, clipFile).flatMap { listOf(it.l, it.t, it.r, it.b) }.map { (it / STEP).roundToInt() } +
-            listOf(mirror, pour, wash, coverAlpha).map { (it * 10f).roundToInt() }
+            listOf(mirror, pour, coverAlpha).map { (it * 10f).roundToInt() }
     }
 
     /** The status bar's strip, and ⋮'s dots: light, or null while not known. */
     var bar by mutableStateOf<Boolean?>(null)
         private set
     var more by mutableStateOf<Boolean?>(null)
+        private set
+    /** How light the lightest tenth behind the raised block is (0..1, linear; the queue / info sheet up), or null while not known. */
+    var block by mutableStateOf<Float?>(null)
         private set
     /** Goes up when the stage's background is made, a moment after a new cover: look again. */
     var tick by mutableIntStateOf(0)
@@ -51,14 +54,15 @@ class TopLight {
     /** Whether [s] shows another picture than the last look, not the same one elsewhere. */
     fun newPicture(s: Scene): Boolean = seen !== s.art || seenClip !== s.clip
 
-    fun look(s: Scene, barAt: Box, moreAt: Box, density: Float) {
+    fun look(s: Scene, barAt: Box, moreAt: Box, density: Float, blockAt: Box? = null) {
         if (s.art.cover.isRecycled) return
         seen = s.art; seenClip = s.clip
         bar = isLight(mean(s, barAt, density))
         more = isLight(mean(s, moreAt, density))
+        block = blockAt?.let { lights(s, it, density).apply { sort() }.let { l -> l[(l.size * 9) / 10] }.toFloat() }
     }
 
-    fun clear() { bar = null; more = null; seen = null; seenClip = null }
+    fun clear() { bar = null; more = null; block = null; seen = null; seenClip = null }
 
     private val pane = RectF()
     private val at = RectF()
@@ -69,7 +73,10 @@ class TopLight {
     private fun RectF.dp(b: Box, d: Float) = apply { set(b.l * d, b.t * d, b.r * d, b.b * d) }
 
     /** The mean light (0..1, linear) of [spot] (dp in the content's box) as the player draws it. */
-    fun mean(s: Scene, spot: Box, density: Float): Float {
+    fun mean(s: Scene, spot: Box, density: Float): Float = lights(s, spot, density).average().toFloat()
+
+    /** The light of each dot of [spot], [ACROSS] of them a row. */
+    private fun lights(s: Scene, spot: Box, density: Float): DoubleArray {
         val d = density
         val k = ACROSS / (spot.w.coerceAtLeast(1f) * d)
         val h = (spot.h * d * k).roundToInt().coerceIn(2, ACROSS)
@@ -84,7 +91,7 @@ class TopLight {
         if (s.coverAlpha > 0.004f) {
             val layer = if (s.coverAlpha < 0.999f) c.saveLayerAlpha(pane, (255f * s.coverAlpha).roundToInt()) else c.save()
             s.stage?.let { c.clipRect(it.l * d, it.t * d, it.r * d, it.b * d) }
-            stage.draw(c, s.art.cover, s.art.sheet, pane, at.dp(s.cover, d), d, 0f, s.phone, mirrorK = s.mirror, dark = s.dark, pour = s.pour, pourAt = p, wash = s.wash)
+            stage.draw(c, s.art.cover, s.art.sheet, pane, at.dp(s.cover, d), d, 0f, s.phone, mirrorK = s.mirror, dark = s.dark, pour = s.pour, pourAt = p)
             if (s.clip != null && s.clipFile != null && s.clipPic != null && !s.clip.isRecycled) {
                 s.glow?.invoke(c, pane)
                 c.clipRect(clipR.dp(s.clipPic, d))
@@ -95,7 +102,7 @@ class TopLight {
         val px = IntArray(ACROSS * h)
         b.getPixels(px, 0, ACROSS, 0, 0, ACROSS, h)
         b.recycle()
-        return (px.sumOf { AlbumWash.lum(it) } / px.size).toFloat()
+        return DoubleArray(px.size) { AlbumWash.lum(px[it]) }
     }
 
     companion object {

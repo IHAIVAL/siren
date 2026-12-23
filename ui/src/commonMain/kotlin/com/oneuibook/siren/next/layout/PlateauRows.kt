@@ -633,8 +633,14 @@ object PlateauRows {
     const val QUALITY_REMOTE = 64f
     const val QUALITY_REMOTE_SHARE = 0.4f
 
-    /** The raised block starts this far under the status bar; the sheet's head (the strip) [SHEET_TOP] under it (old sheetTop). */
+    /** The raised block's own top line (old layoutMini's `top`), over its box by this much. */
     const val MINI_TOP = 4f
+    /**
+     * The sheet's head (the strip) stands this share of the pane down (docs/CIDER_MOTION_PLAN.md 4, user's card 12-23
+     * "Cider처럼, Siren 줄 그대로": the sheet covers the lower two thirds), and never less than [SHEET_TOP] under the status
+     * bar, so the block always has its room over it (old sheetTop, where it always was).
+     */
+    const val SHEET_SHARE = 0.32f
     const val SHEET_TOP = 156f
     /** The row's middle in the raised block (old cRowCy = top + 82). */
     const val MINI_ROW = 82f - MINI_TOP

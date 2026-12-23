@@ -2,20 +2,19 @@ package com.oneuibook.siren.next.browse
 
 import android.content.Context
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,7 +22,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -43,6 +41,8 @@ import com.oneuibook.siren.next.lyrics.LyricsLink
 import com.oneuibook.siren.next.lyrics.LyricsText
 import com.oneuibook.siren.next.lyrics.VideoOcr
 import com.oneuibook.siren.next.state.Track
+import com.oneuibook.siren.next.ui.SirenField
+import com.oneuibook.siren.next.ui.put
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -65,13 +65,13 @@ fun LyricsLinkSheet(app: SirenApp, t: Track) {
     val link = app.lyricsLink
     val all by app.lyrics.lyrics.collectAsState()
     val shown = (all[t.id] as? LyricsFor.Found)?.lyrics
-    var words by remember(t.id) { mutableStateOf(link.defaultQuery(t)) }
+    val words = remember(t.id) { TextFieldState(link.defaultQuery(t)) }
     var status by remember(t.id) { mutableStateOf<Int?>(null) }
     var results by remember(t.id) { mutableStateOf<List<LyricsCand>>(emptyList()) }
     var picked by remember(t.id) { mutableStateOf<Pair<String?, String?>>(null to null) }
     var pinned by remember(t.id) { mutableStateOf(false) }
     var ask by remember(t.id) { mutableStateOf<Ask?>(null) }
-    var typed by remember(t.id) { mutableStateOf("") }
+    val typed = remember(t.id) { TextFieldState() }
     val scope = rememberCoroutineScope()
     // (old "영상읽기 진도 정도는 알려줬으면": a lyric video being read for this song, its percentage while the sheet is open)
     var reading by remember(t.id) { mutableStateOf(false) }
@@ -106,7 +106,7 @@ fun LyricsLinkSheet(app: SirenApp, t: Track) {
         fun search() {
             results = emptyList()
             status = R.string.lyrics_hook_searching
-            val q = words
+            val q = words.text.toString()
             scope.launch {
                 val out = withContext(Dispatchers.IO) { runCatching { link.search(t, q) }.getOrDefault(emptyList()) }
                 results = out
@@ -115,7 +115,7 @@ fun LyricsLinkSheet(app: SirenApp, t: Track) {
         }
         val auto = stringResource(R.string.lyrics_pick_auto)
         Head(stringResource(R.string.lyrics_pick_sync_now, picked.first ?: auto))
-        Field(words, { words = it }, stringResource(R.string.lyrics_hook_hint), stringResource(R.string.lyrics_hook_search), false, Modifier.testTag(TAG_LINK_QUERY)) { search() }
+        Field(words, stringResource(R.string.lyrics_hook_hint), stringResource(R.string.lyrics_hook_search), Modifier.testTag(TAG_LINK_QUERY)) { search() }
         (if (reading && percent >= 0) stringResource(R.string.lyrics_video_progress, percent) else status?.let { stringResource(it) })?.let { BasicText(it, Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = TextStyle(fontSize = 14.sp, color = look.text2)) }
         val synced = stringResource(R.string.lyrics_hook_synced); val plain = stringResource(R.string.lyrics_hook_plain)
         results.forEach { c ->
@@ -129,15 +129,15 @@ fun LyricsLinkSheet(app: SirenApp, t: Track) {
         val accent = look.accent.toArgb()
         SheetRow(stringResource(R.string.lyrics_hook_browser), BIcon.GLOBE) {
             val a = LyricsBrowser.activity(ctx)
-            val ok = a != null && LyricsBrowser.open(a, words.trim().ifEmpty { link.defaultQuery(t) }, accent,
+            val ok = a != null && LyricsBrowser.open(a, words.text.trim().toString().ifEmpty { link.defaultQuery(t) }, accent,
                 link = { url, html -> link.linkUrl(t, url, shown, html) },
                 done = { app.browse.menu.say(R.string.lyrics_hook_done); app.linking = null },
                 reading = { app.browse.menu.say(R.string.lyrics_video_reading) })
             if (!ok) status = R.string.lyrics_hook_failed
         }
         // (user 12-02, "링크 붙여넣기를 넣어줘"): a link copied anywhere, filled in from the clipboard
-        if (ask == Ask.LINK) Field(typed, { typed = it }, "https://", stringResource(R.string.lyrics_hook_link), false) { val s = typed; run { link.linkAddress(t, s, shown) } }
-        else SheetRow(stringResource(R.string.lyrics_hook_link_paste), BIcon.LINK) { typed = clipLink(ctx).orEmpty(); ask = Ask.LINK }
+        if (ask == Ask.LINK) Field(typed, stringResource(R.string.lyrics_hook_link_paste), stringResource(R.string.lyrics_hook_link), hint = "https://") { val s = typed.text.toString(); run { link.linkAddress(t, s, shown) } }
+        else SheetRow(stringResource(R.string.lyrics_hook_link_paste), BIcon.LINK) { typed.put(clipLink(ctx).orEmpty()); ask = Ask.LINK }
         // (old, user 12-02 "유튜브 영상으로 된 가사들 직접 읽는 기능을 호출할 스위치"): a lyric video's burned-in Korean
         // lines read now, from a YouTube link on the clipboard or from the same search the background reading does
         // (0.0.15 OCR O1/O2: what the lines would go on is asked first, the synced lyrics picked by hand when there are,
@@ -166,10 +166,10 @@ fun LyricsLinkSheet(app: SirenApp, t: Track) {
             BasicText(stringResource(R.string.lyrics_video_last, com.oneuibook.siren.next.lyrics.VideoRecord.stamp(r.at), how, stringResource(VideoOcr.outcomeText(r.code))),
                 Modifier.padding(start = 20.dp, end = 20.dp, bottom = 6.dp), style = TextStyle(fontSize = 13.sp, color = look.text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (ask == Ask.ADDRESS) Field(typed, { typed = it }, stringResource(R.string.lyrics_hook_address), stringResource(R.string.lyrics_hook_link), false) { val s = typed; run { link.linkAddress(t, s, shown) } }
-        else SheetRow(stringResource(R.string.lyrics_hook_address), BIcon.INFO) { typed = guessDoc(t); ask = Ask.ADDRESS }
-        if (ask == Ask.PASTE) Field(typed, { typed = it }, stringResource(R.string.lyrics_hook_paste_hint), stringResource(R.string.lyrics_hook_link), true) { val s = typed; run { link.linkText(t, s, shown) } }
-        else SheetRow(stringResource(R.string.lyrics_hook_paste), BIcon.LYRICS) { typed = ""; ask = Ask.PASTE }
+        if (ask == Ask.ADDRESS) Field(typed, stringResource(R.string.lyrics_hook_address), stringResource(R.string.lyrics_hook_link)) { val s = typed.text.toString(); run { link.linkAddress(t, s, shown) } }
+        else SheetRow(stringResource(R.string.lyrics_hook_address), BIcon.INFO) { typed.put(guessDoc(t)); ask = Ask.ADDRESS }
+        if (ask == Ask.PASTE) Field(typed, stringResource(R.string.lyrics_hook_paste), stringResource(R.string.lyrics_hook_link), hint = stringResource(R.string.lyrics_hook_paste_hint), multi = true) { val s = typed.text.toString(); run { link.linkText(t, s, shown) } }
+        else SheetRow(stringResource(R.string.lyrics_hook_paste), BIcon.LYRICS) { typed.put(""); ask = Ask.PASTE }
         if (picked.second != null) SheetRow(stringResource(R.string.lyrics_pick_fill_auto), BIcon.CLOCK) { run { link.fillToAutomatic(t); LyricsLink.Outcome.OK } }
 
         Head(stringResource(R.string.lyrics_pick_both))
@@ -232,17 +232,13 @@ private fun Cand(title: String, sub: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Field(value: String, onChange: (String) -> Unit, hint: String, action: String, multi: Boolean, modifier: Modifier = Modifier, done: () -> Unit) {
+private fun Field(state: TextFieldState, label: String, action: String, modifier: Modifier = Modifier, hint: String = "", multi: Boolean = false, done: () -> Unit) {
     val look = LocalLook.current
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f).background(look.chip, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 10.dp)) {
-            if (value.isEmpty()) BasicText(hint, style = TextStyle(fontSize = 16.sp, color = look.text3), maxLines = if (multi) 3 else 1, overflow = TextOverflow.Ellipsis)
-            BasicTextField(value, onChange, modifier.fillMaxWidth().then(if (multi) Modifier.heightIn(min = 96.dp, max = 220.dp) else Modifier), singleLine = !multi,
-                textStyle = TextStyle(fontSize = 16.sp, color = look.text), cursorBrush = SolidColor(look.accent),
-                keyboardOptions = KeyboardOptions(imeAction = if (multi) ImeAction.Default else ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { done() }))
-        }
+    val blank by remember(state) { computedStateOf { state.text.isBlank() } }
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (multi) SirenField(state, label, modifier.weight(1f), hint, lines = TextFieldLineLimits.MultiLine(), least = 96.dp, most = 220.dp)
+        else SirenField(state, label, modifier.weight(1f), hint, keyboard = KeyboardOptions(imeAction = ImeAction.Search), onEnter = done)
         BasicText(action, Modifier.pressable(Press.BUTTON, done).padding(10.dp),
-            style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = if (value.isBlank()) look.text3 else look.accent))
+            style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = if (blank) look.text3 else look.accent))
     }
 }

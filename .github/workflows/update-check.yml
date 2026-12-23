@@ -1,0 +1,96 @@
+# The last test build updated to this one on an emulator (.github/update-check): what the user keeps is still there, and a
+# song of each source plays in the shrunk APK. Started by a change of the check or of this file; nothing is published.
+# .github/update-check/OLD names the commit people have now; a file ONLY there with `songs` leaves the update out.
+name: update-check
+on:
+  push:
+    paths: ['.github/update-check/**', '.github/workflows/update-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: update-check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  device:
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-next-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties') }}
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" "ndk;28.2.13676358" > /dev/null
+      # (the same code again, only the script changed: the builds are kept)
+      - id: apks
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            /tmp/old.apk
+            /tmp/new.apk
+          key: update-check-${{ hashFiles('next/**', 'ui/**', 'core/**', '*.gradle.kts', '.github/update-check/*.kt', '.github/update-check/hooks.sh', '.github/update-check/OLD', '.github/update-check/ONLY') }}
+      # (both with this machine's own debug key, so one installs over the other; x86_64 added for the emulator)
+      - name: Both builds
+        if: steps.apks.outputs.cache-hit != 'true'
+        run: |
+          chmod +x gradlew
+          build() { # <checkout> <version code> <apk>
+            (cd "$1" && chmod +x gradlew && ./gradlew --no-daemon :next:assembleFast -PsirenCiHooks=true -PsirenSmokeX86=true -PsirenVersionCode="$2")
+            cp "$1/next/build/outputs/apk/fast/next-fast.apk" "$3"
+          }
+          if [ "$(cat .github/update-check/ONLY 2>/dev/null)" != songs ]; then
+            git worktree add -q --detach /tmp/old "$(cat .github/update-check/OLD)"
+            bash .github/update-check/hooks.sh /tmp/old
+            build /tmp/old 1 /tmp/old.apk
+            rm -rf /tmp/old
+          fi
+          bash .github/update-check/hooks.sh "$PWD" songs
+          build "$PWD" 2 /tmp/new.apk
+          ls -l /tmp/*.apk
+      # (also when the check after it fails)
+      - if: steps.apks.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            /tmp/old.apk
+            /tmp/new.apk
+          key: ${{ steps.apks.outputs.cache-primary-key }}
+      - name: Songs
+        run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg > /dev/null; mkdir -p /tmp/songs
+          make() { ffmpeg -v error -y -f lavfi -i "sine=frequency=$2:duration=180:sample_rate=44100" -ac 2 -metadata title="$1" -metadata artist="Lab" -metadata album="Lab" "${@:4}" "$3"; }
+          make "Lab 1 mp3" 330 /tmp/songs/lab1.mp3 -c:a libmp3lame -b:a 192k
+          make "Lab 2 flac" 440 /tmp/songs/lab2.flac -c:a flac
+          make "Lab 3 m4a" 550 /tmp/songs/lab3.m4a -c:a aac -b:a 160k
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 45
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          ram-size: 4096M
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          disable-animations: false
+          script: bash .github/update-check/device.sh /tmp/old.apk /tmp/new.apk /tmp/out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: update-check
+          path: /tmp/out
+          retention-days: 7

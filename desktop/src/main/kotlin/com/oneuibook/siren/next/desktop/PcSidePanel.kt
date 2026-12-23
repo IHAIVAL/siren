@@ -2,6 +2,7 @@ package com.oneuibook.siren.next.desktop
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -59,6 +60,7 @@ import com.oneuibook.siren.next.ui.LyricsWord
 import com.oneuibook.siren.next.ui.PlateauActions
 import com.oneuibook.siren.next.ui.PlayerMotion
 import com.oneuibook.siren.next.ui.Queue
+import com.oneuibook.siren.next.ui.queueList
 import com.oneuibook.siren.next.ui.START_NOW_MS
 import com.oneuibook.siren.next.ui.SongInfo
 import com.oneuibook.siren.next.ui.StageBack
@@ -122,7 +124,7 @@ internal fun BoxScope.SidePanel(app: PcApp, motion: PlayerMotion, actions: Plate
                 when (p) {
                     Panel.LYRICS -> PanelLyrics(app, motion, leave)
                     Panel.INFO -> SongInfo(Modifier.fillMaxSize().padding(top = 4.dp), app, s.track) { motion.shutPanel(); leave() }
-                    Panel.QUEUE -> Queue(Modifier.fillMaxSize(), app, s, actions,
+                    Panel.QUEUE -> Queue(app, queueList(app, s), Int.MAX_VALUE, rememberScrollState(), actions,
                         top = 6f, end = Layout.QUEUE_SIDE, toLyrics = null) { leave() }
                 }
             }

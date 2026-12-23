@@ -31,10 +31,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,7 +46,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.oneuibook.siren.next.look.glass
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -61,6 +61,7 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.spotify.ApiError
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
+import com.oneuibook.siren.next.ui.SirenField
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -362,10 +363,10 @@ private fun PlaylistPicker(m: BrowseModel, song: BrowseItem) {
     val menu = m.menu
     val got = rememberLoaded(m.spotify, "pick" to song.uri) { menu.ownPlaylists() }
     var naming by remember { mutableStateOf(false) }
-    var name by remember { mutableStateOf("") }
+    val name = remember { TextFieldState() }
     Sheet(key = "pick:" + song.uri, title = stringResource(R.string.pl_add_track), subtitle = song.title, art = song.image, onClose = { menu.picking = null }) { dismiss ->
         if (!naming) SheetRow("+ " + stringResource(R.string.pl_create), BIcon.PLUS) { naming = true }
-        else NameRow(name, { name = it }) { if (name.isNotBlank()) { dismiss(); menu.create(name.trim(), song) } }
+        else NameRow(name) { if (name.text.isNotBlank()) { dismiss(); menu.create(name.text.trim().toString(), song) } }
         when (got) {
             is Loaded.Ok -> got.value.forEach { p -> SheetRow(p.title, BIcon.PLAYLIST_GO, art = p.image) { dismiss(); menu.addTo(p, song) } }
             is Loaded.Failed -> SheetRow(stringResource(R.string.load_failed), BIcon.INFO) {}
@@ -377,24 +378,21 @@ private fun PlaylistPicker(m: BrowseModel, song: BrowseItem) {
 /** "대기열을 재생목록으로 저장" (old saveQueueDialog): the name, offered as what plays (or "Queue <date>"), then save. */
 @Composable
 private fun QueueSaver(menu: ItemMenu, name0: String, uris: List<String>) {
-    var name by remember(name0) { mutableStateOf(name0) }
+    val name = remember(name0) { TextFieldState(name0) }
     Sheet(key = "queue:" + uris.hashCode(), title = stringResource(R.string.queue_save), subtitle = uris.size.toString(), art = null,
         onClose = { menu.savingQueue = null }) { dismiss ->
-        NameRow(name, { name = it }) { if (name.isNotBlank()) { dismiss(); menu.saveQueue(name.trim(), uris) } }
+        NameRow(name) { if (name.text.isNotBlank()) { dismiss(); menu.saveQueue(name.text.trim().toString(), uris) } }
     }
 }
 
 @Composable
-internal fun NameRow(value: String, onChange: (String) -> Unit, done: () -> Unit) {
+internal fun NameRow(name: TextFieldState, done: () -> Unit) {
     val look = LocalLook.current
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 16.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f).background(look.chip, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 10.dp)) {
-            if (value.isEmpty()) BasicText(stringResource(R.string.pl_name_hint), style = TextStyle(fontSize = 16.sp, color = look.text3))
-            BasicTextField(value, onChange, Modifier.fillMaxWidth(), singleLine = true, textStyle = TextStyle(fontSize = 16.sp, color = look.text),
-                cursorBrush = SolidColor(look.accent))
-        }
+    val blank by remember(name) { computedStateOf { name.text.isBlank() } }
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        SirenField(name, stringResource(R.string.pl_name_hint), Modifier.weight(1f))
         BasicText(stringResource(R.string.create), Modifier.padding(start = 8.dp).pressable(Press.BUTTON, done).padding(10.dp),
-            style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = if (value.isBlank()) look.text3 else look.accent))
+            style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = if (blank) look.text3 else look.accent))
     }
 }
 

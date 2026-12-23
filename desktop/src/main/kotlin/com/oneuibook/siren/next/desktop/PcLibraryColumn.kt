@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -256,12 +257,12 @@ private fun newShared(m: BrowseModel) {
 private fun newPlaylist(app: PcApp) {
     val m = app.browse
     m.menu.portal[NEW] = {
-        var name by remember { mutableStateOf("") }
+        val name = remember { TextFieldState() }
         var closing by remember { mutableStateOf(false) }
         BackHandler { closing = true }
         Sheet(NEW, stringResource(R.string.pl_create), "", null, { m.menu.portal.remove(NEW) }, closing) { dismiss ->
-            NameRow(name, { name = it }) {
-                val n = name.trim()
+            NameRow(name) {
+                val n = name.text.trim().toString()
                 if (n.isNotEmpty()) { dismiss(); app.io.execute { make(app, n) } }
             }
         }

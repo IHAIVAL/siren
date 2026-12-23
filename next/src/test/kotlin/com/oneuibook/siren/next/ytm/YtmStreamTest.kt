@@ -24,13 +24,14 @@ import java.io.IOException
  */
 @RunWith(RobolectricTestRunner::class)
 class YtmStreamTest {
-    private val asked = ArrayList<NetRequest>()
+    /** (a song's first range is asked for beside its address, on a thread of its own, while a test reads this) */
+    private val asked = java.util.concurrent.CopyOnWriteArrayList<NetRequest>()
     /** What the media host does with a range; null: it gives it. */
     private var refuse: (from: Long) -> Int? = { null }
 
     /** YouTube with one song of [BYTES] bytes, each byte telling its place. */
     private fun web(status: String = "OK") = CoreNet.madeUp { r ->
-        synchronized(asked) { asked.add(r) }
+        asked.add(r)
         fun json(o: JSONObject) = NetAnswer(200, emptyList(), o.toString().toByteArray())
         when {
             r.method == "GET" -> {
