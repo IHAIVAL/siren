@@ -37,33 +37,36 @@ class MovingTest {
         return { t.join(200); !t.isAlive }
     }
 
+    /** [there] comes true within two seconds (work put off is looked at on a thread of its own, now and then). */
+    private fun soon(there: () -> Boolean) { repeat(200) { if (there()) return; Thread.sleep(10) }; assertTrue(there()) }
+
     @Test fun workAheadGoesOnAfterARest() {
-        var done = 0
-        Moving.atRest { done++ }
-        assertEquals("nothing moves: at once", 1, done)
+        val put = java.util.concurrent.atomic.AtomicInteger()
+        Moving.atRest { put.incrementAndGet() }
+        assertEquals("nothing moves: at once", 1, put.get())
         Moving.begin()
-        Moving.atRest { done++ }
+        Moving.atRest { put.incrementAndGet() }
         val thread = off { Moving.awaitRest() }
         ms.addAndGet(400); assertFalse(thread())
         Moving.end()
         // (another movement before the rest is over: it waits on)
         ms.addAndGet(300); Moving.step(); ms.addAndGet(300)
-        assertFalse(thread()); assertEquals(1, done)
+        assertFalse(thread()); assertEquals(1, put.get())
         ms.addAndGet(400)
-        assertTrue(thread()); assertEquals(2, done)
+        assertTrue(thread()); soon { put.get() == 2 }
         assertTrue(Moving.line(), Moving.line().contains(": 2 times, 1400 ms at most"))
     }
 
     /** A list scrolled on and on, or a movement that never ends, holds nothing for ever. */
     @Test fun nothingWaitsForEver() {
         Moving.begin()
-        var done = false
-        Moving.atRest { done = true }
+        val put = java.util.concurrent.atomic.AtomicBoolean()
+        Moving.atRest { put.set(true) }
         val asked = off { Moving.awaitStill() }; val ahead = off { runBlocking { Moving.rest() } }
         ms.addAndGet(Moving.STILL_MOST_MS)
-        assertTrue(asked()); assertFalse(ahead()); assertFalse(done)
+        assertTrue(asked()); assertFalse(ahead()); assertFalse(put.get())
         ms.addAndGet(Moving.REST_MOST_MS - Moving.STILL_MOST_MS)
-        assertTrue(ahead()); Thread.sleep(100); assertTrue(done)
+        assertTrue(ahead()); soon { put.get() }
     }
 
     /** A frame record can be taken without it. */
