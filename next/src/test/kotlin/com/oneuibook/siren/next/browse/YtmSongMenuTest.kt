@@ -25,6 +25,7 @@ import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.HttpResponse
 import com.oneuibook.siren.next.spotify.UrlHttp
 import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.ui.Frames
 import com.oneuibook.siren.next.ytm.Ytm
 import com.oneuibook.siren.next.ytm.YtmAuth
 import com.oneuibook.siren.next.ytm.YtmKeep
@@ -34,12 +35,12 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import org.robolectric.shadows.ShadowLooper
 
 /**
  * b106, user 12-13 "유튭뮤 검색 결과에도 삼점메뉴 넣기" (a search's rows and a YouTube Music playlist's rows stood without
@@ -64,6 +65,11 @@ class YtmSongMenuTest {
     private val song = YtmItem(YtmKind.SONG, "menusong001", "怪獣の花唄", "노래 • Vaundy • strobo • 3:46", "Vaundy", album = "strobo",
         albumId = "MPREb_menu1", artistId = "UCmenu1", durationMs = 226_000, videoType = "MUSIC_VIDEO_TYPE_ATV")
 
+    /** What an earlier test's screen left waiting would keep every later change of a menu off the screen (CI run 191). */
+    @Before fun fresh() {
+        Frames.fresh(); Frames.pace()
+    }
+
     private fun root(v: View): RootForTest? {
         if (v is RootForTest) return v
         if (v is ViewGroup) for (i in 0 until v.childCount) root(v.getChildAt(i))?.let { return it }
@@ -77,7 +83,7 @@ class YtmSongMenuTest {
         val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         act.setContent { CompositionLocalProvider(LocalLook provides Look(dark = false)) { content() } }
         return {
-            ShadowLooper.idleMainLooper()
+            Frames.run(32)
             val r = root(act.window.decorView)!!
             r.measureAndLayoutForTest()
             all(r.semanticsOwner.unmergedRootSemanticsNode)
