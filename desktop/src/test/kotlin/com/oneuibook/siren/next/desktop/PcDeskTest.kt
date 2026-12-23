@@ -166,16 +166,22 @@ class PcDeskTest : PcWindowRig() {
         album()
         mouse(PointerEventType.Move, 206f, 38f)
         assertNull(app.desk.tip)
-        shot("desk_tip", 0.8f)
-        assertEquals("폴더 추가", app.desk.tip?.text)
+        assertEquals("폴더 추가", rested("desk_tip"))
         mouse(PointerEventType.Move, 249f, 38f)
         assertNull("the last button's words stay", app.desk.tip)
-        shot("desk_tip_next", 0.8f)
-        assertEquals("커버만 보기", app.desk.tip?.text)
+        assertEquals("커버만 보기", rested("desk_tip_next"))
         // (pressed, it has been understood)
         mouse(PointerEventType.Press, 249f, 38f, left = true)
-        shot("desk_tip_pressed", 0.8f)
         assertNull(app.desk.tip)
+        assertNull(rested("desk_tip_pressed", 1500))
+    }
+
+    /** What a button under the mouse says within [ms]. The mouse rests by the clock on the wall, not the pictures'. */
+    private fun rested(name: String, ms: Long = 10_000): String? {
+        val until = System.nanoTime() + ms * 1_000_000
+        while (app.desk.tip == null && System.nanoTime() < until) shot(name, 0.1f)
+        shot(name, 0.3f)
+        return app.desk.tip?.text
     }
 
     @Test fun `Tab goes from button to button, and Enter presses it`() {
