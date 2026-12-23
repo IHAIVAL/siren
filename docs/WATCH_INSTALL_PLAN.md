@@ -1,6 +1,6 @@
 # 폰에서 워치 앱 설치·업데이트 계획
 
-2026-12-23, 계획만(코드 없음). 사용자 15:24 KST "하이라이트 빼고 다 필요하긴 하네"의 6번. 브랜치 `claude/project-thread-baaibh`(`claude/project-thread-4ap90z` `f22c4be` 위).
+2026-12-23. 사용자 15:24 KST "하이라이트 빼고 다 필요하긴 하네"의 6번. 계획은 브랜치 `claude/project-thread-baaibh`, 첫 설치(WI1)는 `claude/project-thread-0pfr3d`에서 만듦(사용자 15:55 KST "ㅇㅇ": 크레이트, 예외, 만들기 셋 다). **계획과 달라진 곳은 12절.** 블루투스 업데이트(WI2)는 아직.
 `docs/WATCH_PLAN.md` 5절의 열린 항목 "워치 APK를 어떻게 나눠 줄지"의 답입니다.
 
 ## 0. 한눈에
@@ -243,3 +243,14 @@ Android의 기본 TLS(`SSLSocket`)는 (가)를 공개 API로 주지 않아서, K
 - 공식 문서: developer.android.com "Debug Wear OS over Wi-Fi", `PackageInstaller.SessionParams.setRequireUserAction`.
 - Exhale `94d250d`의 `WatchInstaller.kt`와 워치의 `SelfUpdate.kt`(GPL-3.0): 방법만 봄. 같은 생각(폰 APK 안에 워치 APK, DNS-SD로 찾기, `cmd package install -S`, 설치 뒤 한 번 열기, 블루투스로 업데이트), 다르게 하는 것(libadb-android·Conscrypt·bcpkix 없음, 키를 Keystore에, 명령을 상수로 고정, 보내기 전 검사, 무선 디버깅 끄기, 묻지 않는 업데이트를 위한 appops). 코드는 가져오지 않았습니다.
 - 라이브러리: MuntashirAkon/libadb-android `5c2acd4`, flyfishxu/Kadb `3d1c13e`, cocool97/adb_client `b7bd3a3`, crates.io의 curve25519-dalek 5.1.0.
+
+## 12. 만들면서 달라진 곳 (WI1, 2026-12-23)
+
+- **워치인지 먼저 묻습니다.** 같은 Wi-Fi에 무선 디버깅을 켠 다른 폰·태블릿이 있을 수 있어서, 연결하면 `exec:cmd package has-feature android.hardware.type.watch`부터 묻고 `true`가 아니면 아무것도 보내지 않습니다(5절 2번의 명령이 하나 늘어 다섯, "지우고 다시"의 `uninstall`까지 여섯). 이 폰이 스스로 알리는 것은 찾기에서 뺍니다.
+- 설치 명령은 `cmd package install -r -S <크기>`(인자 순서만 다름).
+- 워치 APK는 4.0 MB(계획의 2.4 MB는 토대 때 값). 폰 APK 안에서는 압축되어 1.7 MB를 차지합니다.
+- 주소 직접 입력은 두 곳: 페어링 화면의 주소(20초 못 찾으면), 페어링 뒤 연결 주소(15초 못 찾으면). 받는 주소는 계획의 사설 주소와 자기 자신(127.0.0.1, 테스트용).
+- 페어링 직후에는 워치가 새 키를 아직 읽지 못해 거절하는 틈이 있어, 8초 동안은 "잊음"으로 치지 않고 다시 연결합니다.
+- 페어링 때 받은 워치 이름은 앱의 설정(`watch` 저장소의 `adb_name`)에 둡니다. 키는 Keystore에만. "설치 키 지우기"가 둘을 같이 지웁니다.
+- "폰 앱이 업데이트된 뒤 처음 열었을 때 한 번 알리기"(4.4)는 WI2로 미룸: 지금은 업데이트도 무선 디버깅을 켜야 해서, 알림이 성가시기만 합니다. 설정 > 워치에는 "옛 버전"으로 보입니다.
+- WI0는 CI의 에뮬레이터 두 대로 만들었습니다(`.github/watch-check/`): 폰 에뮬레이터의 Siren이 워치 에뮬레이터의 진짜 무선 디버깅에 설치합니다. 에뮬레이터끼리는 서로의 이름을 듣지 못해 주소는 넣어 주고, 블루투스 답은 볼 수 없습니다.
