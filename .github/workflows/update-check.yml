@@ -30,8 +30,17 @@ jobs:
             ~/.gradle/wrapper
           key: gradle-next-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties') }}
       - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" "ndk;28.2.13676358" > /dev/null
+      # (the same code again, only the script changed: the builds are kept)
+      - id: apks
+        uses: actions/cache@v4
+        with:
+          path: |
+            /tmp/old.apk
+            /tmp/new.apk
+          key: update-check-${{ hashFiles('next/**', 'ui/**', 'core/**', '*.gradle.kts', '.github/update-check/*.kt', '.github/update-check/hooks.sh', '.github/update-check/OLD', '.github/update-check/ONLY') }}
       # (both with this machine's own debug key, so one installs over the other; x86_64 added for the emulator)
       - name: Both builds
+        if: steps.apks.outputs.cache-hit != 'true'
         run: |
           chmod +x gradlew
           build() { # <checkout> <version code> <apk>
