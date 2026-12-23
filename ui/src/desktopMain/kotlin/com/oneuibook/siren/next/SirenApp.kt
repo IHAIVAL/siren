@@ -30,6 +30,9 @@ abstract class SirenApp(home: File) : android.content.Context(home) {
     lateinit var net: com.oneuibook.siren.next.net.NetMusic
     lateinit var local: com.oneuibook.siren.next.local.LocalPlayback
     lateinit var auth: com.oneuibook.siren.next.spotify.SpotifyAuth
+    lateinit var playlists: com.oneuibook.siren.next.playlist.UnifiedPlaylists
+    lateinit var sync: com.oneuibook.siren.next.spotify.SpotifySync
+    lateinit var ytmLikes: com.oneuibook.siren.next.ytm.YtmLikes
 
     /** An album page's moving cover and words are asked for (its uri, artist, name; whether the cover may move). */
     var followAlbumPage: (uri: String, artist: String, name: String, cover: Boolean) -> Unit = { _, _, _, _ -> }

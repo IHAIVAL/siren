@@ -56,6 +56,8 @@ pub(crate) struct Told {
     pub playing: AtomicBool,
     /// The output's frame after its last one; [`NEVER`] before.
     pub ended: AtomicU64,
+    /// Counts what was asked for: a [`Stream`] of an earlier turn is on its way out, the asked one on its way here.
+    pub turn: AtomicU32,
 }
 
 pub(crate) const NEVER: u64 = u64::MAX;
@@ -67,6 +69,7 @@ impl Told {
             place: Default::default(),
             playing: AtomicBool::new(false),
             ended: AtomicU64::new(NEVER),
+            turn: AtomicU32::new(1),
         }
     }
 
@@ -595,6 +598,11 @@ impl Slot {
             return None;
         }
         if over && n == there {
+            if st.turn != self.told.turn.load(Acquire) {
+                // (sent elsewhere by then: not the song's end)
+                self.running = false;
+                return None;
+            }
             self.stop();
             self.told.ended.store(out + (from + n) as u64, Release);
             return Some(from + n);

@@ -878,64 +878,24 @@ class SirenApp : Application() {
     }
 
     /**
-     * Shared playlists, the app's likes, the batches to Spotify and the ♡'s wait (PORT_PLAN 3.1–3.3), wired once: the
-     * store and the ♡ queue start at once; what waited an hour goes now (old SpotifySync.onAppEvent at app start).
+     * Shared playlists and the app's likes ([com.oneuibook.siren.next.playlist.SharedLikes], as on the PC), and Siren 링크.
+     * What waited an hour goes now (old SpotifySync.onAppEvent at app start).
      */
     private fun wireShared(prefs: android.content.SharedPreferences, ci: Boolean) {
-        val pl = com.oneuibook.siren.next.playlist.UnifiedPlaylists(filesDir, { getString(R.string.local_liked) })
-        playlists = pl
-        sync = com.oneuibook.siren.next.spotify.SpotifySync(filesDir, prefs, pl, { m, p, b -> browse.spotify.change(m, p, b) },
-            canSend = { !ci && auth.loggedIn && api.browseWaitMs() <= 0 }, limited = { api.browseWaitMs() > 0 },
-            userId = { browse.profile.value?.id }, io = { io.execute(it) }, main = { main.post(it) })
-        ytmLikes = com.oneuibook.siren.next.ytm.YtmLikes({ com.oneuibook.siren.next.ytm.Ytm.catalog }, prefs, { io.execute(it) },
-            signedIn = { !ci && com.oneuibook.siren.next.ytm.YtmAuth.signedIn })
-        // (a YouTube Music song's like goes to YouTube Music when signed in; everything else to Spotify's batches as before)
-        pl.sync = object : com.oneuibook.siren.next.playlist.UnifiedPlaylists.Sync {
-            override fun liked(uri: String, on: Boolean) {
-                if (uri.startsWith(com.oneuibook.siren.next.playlist.UnifiedPlaylists.YTM_URI)) ytmLikes.liked(uri.removePrefix(com.oneuibook.siren.next.playlist.UnifiedPlaylists.YTM_URI), on)
-                else sync.liked(uri, on)
-            }
-            override fun added(playlistId: String, uris: List<String>) {
-                val yt = com.oneuibook.siren.next.playlist.UnifiedPlaylists.YTM_URI
-                if (playlistId == com.oneuibook.siren.next.playlist.UnifiedPlaylists.LIKED_ID) uris.filter { it.startsWith(yt) }.forEach { ytmLikes.liked(it.removePrefix(yt), true) }
-                sync.added(playlistId, uris)
-            }
-            override fun deleted(playlistId: String) = sync.deleted(playlistId)
-        }
-        dormant.whenAwake { ytmLikes.flush() }
-        browse.playlists = pl
-        browse.sync = sync
-        // the ♡'s likes kept while Spotify asks to wait (old Player.queueLike), sent once it lifts
-        val likes = com.oneuibook.siren.next.spotify.LikeQueue(prefs, { id, on -> browse.liked.send(id, on) }, { api.browseWaitMs() },
-            io = { io.execute(it) }, later = { ms, f -> main.postDelayed(f, ms) },
-            tell = { h -> say(if (h != null) getString(R.string.like_queued_hours, h.toInt()) else getString(R.string.like_queued)) })
-        browse.liked.waiting = likes
-        browse.liked.held = { id -> sync.pendingLike("spotify:track:$id") }
-        // (user 12-11 "♡ 좋아요, ＋ 플리 추가": the songs liked on Spotify become the app's likes, from the liked list the ✓
-        // reads anyway: no request of its own; since U4 those liked there later too, and YouTube Music's in the unified mode)
-        val likesIn = com.oneuibook.siren.next.playlist.LikesIn(filesDir, prefs, pl,
-            ytm = { com.oneuibook.siren.next.ytm.Ytm.library.takeIf { it.signedIn }?.liked() },
-            takenBack = {
-                val yt = com.oneuibook.siren.next.playlist.UnifiedPlaylists.YTM_URI
-                val toYtm = ytmLikes.pending()
-                val toSpotify = likes.all()
-                fun(uri: String): Boolean = if (uri.startsWith(yt)) toYtm[uri.removePrefix(yt)] == false
-                    else sync.pendingLike(uri) == false || toSpotify[uri.substringAfterLast(':')] == false
-            },
-            sends = sync::enabled)
-        browse.likesIn = likesIn
-        browse.liked.onWhole = { likesIn.spotify(it) }
-        com.oneuibook.siren.next.ytm.YtmAuth.onSignOut = { io.execute { likesIn.ytmOut() } }
-        if (!ci) dormant.whenAwake { browse.takeYtmLikes() }
+        val shared = com.oneuibook.siren.next.playlist.SharedLikes(this, prefs, { api.browseWaitMs() },
+            spotify = { !ci && auth.loggedIn }, ytm = { !ci && com.oneuibook.siren.next.ytm.YtmAuth.signedIn }, say = { say(it) })
+        playlists = shared.playlists
+        sync = shared.sync
+        ytmLikes = shared.ytmLikes
         // (Siren 링크: the user's other Sirens on the same Wi-Fi; off until Settings > 내 Siren 기기)
         link = com.oneuibook.siren.next.link.Link(this)
         link.install()
-        if (!ci) dormant.whenAwake { likes.schedule() }
+        if (!ci) dormant.whenAwake { shared.start() }
         // back online (roadmap P2): what stopped for no network or a server error goes again now, not at the next start
         if (!ci) dormant.whenAwake { runCatching {
             getSystemService(android.net.ConnectivityManager::class.java)?.registerDefaultNetworkCallback(
                 object : android.net.ConnectivityManager.NetworkCallback() {
-                    override fun onAvailable(network: android.net.Network) { main.post { if (dormant.awake) { likes.onNetworkBack(); sync.onNetworkBack() } } }
+                    override fun onAvailable(network: android.net.Network) { main.post { if (dormant.awake) shared.onNetworkBack() } }
                     // (the music servers are asked again; on mobile data alone, or on nothing, they are away at once)
                     override fun onCapabilitiesChanged(network: android.net.Network, c: android.net.NetworkCapabilities) {
                         if (dormant.awake) net.onNetwork(network,

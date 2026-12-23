@@ -166,7 +166,7 @@ class PcPlayerTest {
     private lateinit var p: Player
     private val outputs get() = p.outputs
 
-    @Before fun open() { p = Player(tmp.root) }
+    @Before fun open() { Libraries.find(); p = Player(tmp.root) }
     @After fun close() = p.close()
 
     /** A file of [ms] whose every sample is [level]. */

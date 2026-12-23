@@ -45,7 +45,7 @@ val phoneParts = tasks.register<Sync>("phoneParts") {
         val next = "com/oneuibook/siren/next"
         include("$next/local/LocalPlayback.kt", "$next/local/LocalSound.kt", "$next/local/ReplayGain.kt", "$next/local/YtmSongs.kt",
             "$next/playback/PlayRouter.kt", "$next/playback/SameSong.kt", "$next/playlist/MixedQueue.kt",
-            "$next/spotify/SpotifyPlayback.kt", "$next/spotify/AppSession.kt", "$next/spotify/InAppTrace.kt", "$next/ci/WebPages.kt", "$next/settings/DragOrder.kt",
+            "$next/spotify/SpotifyPlayback.kt", "$next/spotify/AppSession.kt", "$next/spotify/InAppTrace.kt", "$next/ci/WebPages.kt", "$next/settings/DragOrder.kt", "$next/settings/HomeRows.kt",
             "$next/ytm/YtmStream.kt", "$next/ytm/YtmItx.kt", "$next/ytm/YtmBotGuard.kt")
     }
     into(layout.buildDirectory.dir("phone-parts"))

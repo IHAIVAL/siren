@@ -54,13 +54,19 @@ import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.LocalPages
 import com.oneuibook.siren.next.browse.NameRow
 import com.oneuibook.siren.next.browse.NavTabs
+import com.oneuibook.siren.next.browse.PlaylistForm
 import com.oneuibook.siren.next.browse.Press
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.Sheet
+import com.oneuibook.siren.next.browse.SourceMarks
 import com.oneuibook.siren.next.browse.Tab
+import com.oneuibook.siren.next.browse.UnifiedPages
 import com.oneuibook.siren.next.browse.YtmLibraryPages
+import com.oneuibook.siren.next.browse.rememberLikes
 import com.oneuibook.siren.next.browse.rememberListing
+import com.oneuibook.siren.next.browse.rememberSourceLists
+import com.oneuibook.siren.next.browse.sharedLine
 import com.oneuibook.siren.next.look.frosted
 import com.oneuibook.siren.next.spotify.ApiError
 import com.oneuibook.siren.next.state.Source
@@ -81,8 +87,8 @@ internal fun LibraryColumn(app: PcApp, layout: PcLayout, width: Float, now: () -
     val look = LocalLook.current
     val glow = rememberGlow(app)
     val open = width >= 100f
-    val local = m.source == Source.LOCAL
-    val ytm = m.source == Source.YTM
+    val local = !m.unified && m.source == Source.LOCAL
+    val ytm = !m.unified && m.source == Source.YTM
     val kinds = if (local) listOf("albums", "artists") else listOf("playlists", "albums", "artists")
     var picked by remember { mutableStateOf("playlists") }
     val kind = picked.takeIf { it in kinds } ?: kinds.first()
@@ -97,8 +103,8 @@ internal fun LibraryColumn(app: PcApp, layout: PcLayout, width: Float, now: () -
                 RowButton(BIcon.LIBRARY, stringResource(R.string.tab_library), m.tab == Tab.LIBRARY, plain = true) { m.go(NavTabs.LIBRARY) }
                 if (open) {
                     BasicText(stringResource(R.string.tab_library), Modifier.padding(start = 4.dp).weight(1f), style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = look.text), maxLines = 1)
-                    if (local || !ytm && m.loggedIn()) RowButton(BIcon.PLUS, stringResource(if (local) R.string.pc_folder_add else R.string.pl_create), false, plain = true) {
-                        if (local) app.addFolder() else newPlaylist(app)
+                    if (m.unified || local || !ytm && m.loggedIn()) RowButton(BIcon.PLUS, stringResource(if (m.unified) R.string.upl_create else if (local) R.string.pc_folder_add else R.string.pl_create), false, plain = true) {
+                        if (m.unified) newShared(m) else if (local) app.addFolder() else newPlaylist(app)
                     }
                     RowButton(BIcon.CHEVRON, stringResource(R.string.pc_library_narrow), false, flip = true, plain = true) { layout.narrow(true) }
                 }
@@ -114,6 +120,7 @@ internal fun LibraryColumn(app: PcApp, layout: PcLayout, width: Float, now: () -
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val state = rememberLazyListState()
                 when {
+                    m.unified -> UnifiedRows(app, kind, open, state)
                     local -> LocalRows(app, kind, open, state)
                     ytm -> YtmRows(app, kind, open, state)
                     !m.loggedIn() -> if (open) BasicText(stringResource(R.string.lib_signin), Modifier.padding(18.dp), style = TextStyle(fontSize = 13.sp, color = look.text2))
@@ -122,6 +129,26 @@ internal fun LibraryColumn(app: PcApp, layout: PcLayout, width: Float, now: () -
             }
         }
         CloseAccount(m)
+    }
+}
+
+/** Every source's in one list, as the library's pages have them ([UnifiedPages]), each with the marks of those that have it. */
+@Composable
+private fun UnifiedRows(app: PcApp, kind: String, open: Boolean, state: LazyListState) {
+    val m = app.browse
+    val list = rememberSourceLists(m, UnifiedPages.kindOf(UnifiedPages.KIND + kind))
+    val likes = rememberLikes(m, shown = false)
+    // (how many: once Spotify's are all among them)
+    val whole by m.liked.whole.collectAsState()
+    Rows(state) {
+        if (kind == "playlists") item(key = "liked") {
+            Liked(if (likes == null || m.loggedIn() && !whole) "" else stringResource(R.string.pc_songs, likes.size), open) { m.open(Route.Listing(app.getString(R.string.lib_liked), UnifiedPages.LIKED)) }
+        }
+        itemsIndexed(list.rows.orEmpty(), key = { i, it -> "$i:${it.item.uri}" }) { _, it ->
+            val shown = if (it.shared != null) sharedLine(m, it) else it.item
+            ItemRow(shown, kind, open, it.sources) { m.openItem(it.item, null) }
+        }
+        if (list.failed.isNotEmpty()) item(key = "again") { Again { list.attempt++ } }
     }
 }
 
@@ -142,15 +169,10 @@ private fun SpotifyRows(app: PcApp, kind: String, open: Boolean, state: LazyList
     val whole by m.liked.whole.collectAsState()
     Rows(state) {
         if (kind == "playlists") item(key = "liked") {
-            val look = LocalLook.current
-            LibraryRow(stringResource(R.string.lib_liked), if (whole) stringResource(R.string.pc_songs, liked.size) else "", open, { m.open(Route.Listing(BrowseModel.LIKED_TITLE, "liked")) }) {
-                Box(Modifier.size(COVER.dp).background(look.accent, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) { Icon(BIcon.HEART_FILL, Color.White, Modifier.size(22.dp)) }
-            }
+            Liked(if (whole) stringResource(R.string.pc_songs, liked.size) else "", open) { m.open(Route.Listing(BrowseModel.LIKED_TITLE, "liked")) }
         }
         items(m, list.all, kind, open)
-        if (list.failed != null) item(key = "again") {
-            Box(Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) { RowButton(BIcon.REPEAT, stringResource(R.string.retry), false) { list.attempt++ } }
-        }
+        if (list.failed != null) item(key = "again") { Again { list.attempt++ } }
     }
 }
 
@@ -174,14 +196,10 @@ private fun YtmRows(app: PcApp, kind: String, open: Boolean, state: LazyListStat
     val l = remember(rows) { rows.orEmpty().map(Ytm::item) }
     Rows(state) {
         if (kind == "playlists") item(key = "liked") {
-            LibraryRow(stringResource(R.string.lib_liked), "", open, { m.open(Route.Listing(app.getString(R.string.lib_liked), YtmLibraryPages.LIKED)) }) {
-                Box(Modifier.size(COVER.dp).background(LocalLook.current.accent, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) { Icon(BIcon.HEART_FILL, Color.White, Modifier.size(22.dp)) }
-            }
+            Liked("", open) { m.open(Route.Listing(app.getString(R.string.lib_liked), YtmLibraryPages.LIKED)) }
         }
         items(m, l, kind, open)
-        if (failed) item(key = "again") {
-            Box(Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) { RowButton(BIcon.REPEAT, stringResource(R.string.retry), false) { attempt++ } }
-        }
+        if (failed) item(key = "again") { Again { attempt++ } }
     }
 }
 
@@ -189,22 +207,49 @@ private fun YtmRows(app: PcApp, kind: String, open: Boolean, state: LazyListStat
 private fun Rows(state: LazyListState, content: LazyListScope.() -> Unit) = LazyColumn(Modifier.fillMaxSize(), state, content = content)
 
 private fun LazyListScope.items(m: BrowseModel, l: List<BrowseItem>, kind: String, open: Boolean) = itemsIndexed(l, key = { i, it -> "$i:${it.uri}" }) { _, it ->
-    LibraryRow(it.title, if (kind == "artists") "" else it.subtitle, open, { m.openItem(it, null) }) {
-        val round = kind == "artists"
-        Art(it.image, Modifier.size(COVER.dp), if (round) CircleShape else RoundedCornerShape(10.dp), px = 160, glyph = if (round) BIcon.ARTIST else BIcon.NOTE)
-    }
+    ItemRow(it, kind, open) { m.openItem(it, null) }
 }
 
 @Composable
-private fun LibraryRow(name: String, sub: String, open: Boolean, onClick: () -> Unit, cover: @Composable () -> Unit) {
+private fun ItemRow(it: BrowseItem, kind: String, open: Boolean, marks: List<Source> = emptyList(), onClick: () -> Unit) =
+    LibraryRow(it.title, if (kind == "artists") "" else it.subtitle, open, onClick, marks) {
+        val round = kind == "artists"
+        Art(it.image, Modifier.size(COVER.dp), if (round) CircleShape else RoundedCornerShape(10.dp), px = 160, glyph = if (round) BIcon.ARTIST else BIcon.NOTE)
+    }
+
+@Composable
+private fun Liked(sub: String, open: Boolean, onClick: () -> Unit) = LibraryRow(stringResource(R.string.lib_liked), sub, open, onClick) {
+    Box(Modifier.size(COVER.dp).background(LocalLook.current.accent, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) { Icon(BIcon.HEART_FILL, Color.White, Modifier.size(22.dp)) }
+}
+
+/** A list did not come: the way to ask again. */
+@Composable
+private fun Again(retry: () -> Unit) =
+    Box(Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) { RowButton(BIcon.REPEAT, stringResource(R.string.retry), false, onClick = retry) }
+
+/** [marks]: the services that have it, in front of the second line. */
+@Composable
+private fun LibraryRow(name: String, sub: String, open: Boolean, onClick: () -> Unit, marks: List<Source> = emptyList(), cover: @Composable () -> Unit) {
     val look = LocalLook.current
     Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp).pressable(Press.ROW, onClick, name).lit(RoundedCornerShape(16.dp)).padding(horizontal = if (open) 8.dp else 0.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (open) Arrangement.Start else Arrangement.Center) {
         cover()
         if (open) Column(Modifier.padding(start = 10.dp).weight(1f)) {
             BasicText(name, style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (sub.isNotEmpty()) BasicText(sub, Modifier.padding(top = 2.dp), style = TextStyle(fontSize = 11.5.sp, color = look.text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (sub.isNotEmpty() || marks.isNotEmpty()) Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (marks.isNotEmpty()) SourceMarks(marks, 14.dp, Modifier.padding(end = 5.dp))
+                BasicText(sub, style = TextStyle(fontSize = 11.5.sp, color = look.text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
+    }
+}
+
+/** ＋ with every source as one: a shared playlist, which opens once it is there. */
+private fun newShared(m: BrowseModel) {
+    m.menu.portal[NEW] = {
+        var closing by remember { mutableStateOf(false) }
+        BackHandler { closing = true }
+        PlaylistForm(m, null, created = { m.open(Route.Shared(it.id)) }, closing = closing) { m.menu.portal.remove(NEW) }
     }
 }
 
