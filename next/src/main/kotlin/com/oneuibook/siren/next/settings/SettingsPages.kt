@@ -157,8 +157,7 @@ private fun Main(m: BrowseModel) {
     fun go(p: String) = m.open(Route.Settings(p))
     // (2.8.0, user's pick C: one 계정 page with a card per service; the value is the main one)
     Group(null) {
-        val main = if (Accounts.main(m) == com.oneuibook.siren.next.state.Source.YTM) "YouTube Music" else "Spotify"
-        GroupRow(stringResource(R.string.set_account), BIcon.PROFILE, stringResource(R.string.acc_main_value, main), { go("accounts") })
+        GroupRow(stringResource(R.string.set_account), BIcon.PROFILE, stringResource(R.string.acc_main_value, Accounts.mainName(m)), { go("accounts") })
         // (3.11.0, user 12-23 "서버 설정은 계정이랑 동격으로 올려": the PC's and the NAS' music, was a row inside 일반)
         GroupRow(stringResource(R.string.net_title), BIcon.STORAGE, netValue(), { go("net") })
         // (Siren 링크: the user's other Sirens on the same Wi-Fi)

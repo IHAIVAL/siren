@@ -109,6 +109,13 @@ class SearchState(private val prefs: SharedPreferences) {
         prefs.edit().putString(SearchScope.PREF, s.key).apply()
     }
 
+    /** 통합 was entered (3.16.0): searches start at every source, not at the one picked while the pages were one source's. */
+    fun startAll() {
+        if (picked == SearchScope.ALL) return
+        picked = null
+        prefs.edit().remove(SearchScope.PREF).apply()
+    }
+
     /** The kind picked among the chips; null: every kind, the top result first. Gone with the term. */
     var kind by mutableStateOf<SearchKind?>(null)
     /** The sources' menu is open; where its chip is in the window. */

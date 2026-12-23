@@ -214,6 +214,7 @@ class BrowseModel(
         val s = m.source
         if (s != null) { pickSource(s); return }
         if (source == Source.LOCAL) pickSource(nav.nextSource(Source.LOCAL))
+        if (!unified) search.startAll()
         unified = true
         prefs.edit().putBoolean(PREF_UNIFIED, true).putBoolean(NavTabs.PREF_LAST_UNIFIED, true).apply()
         takeYtmLikes()

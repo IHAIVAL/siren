@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.settings
 
+import androidx.activity.compose.setContent
 import com.oneuibook.siren.next.browse.Fixtures
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.selftest.SelfTest
@@ -163,6 +164,26 @@ class TourTest {
         Accounts.choose(m, Source.SPOTIFY)
         assertEquals(Source.SPOTIFY, m.source)
         assertEquals(Source.SPOTIFY, Accounts.main(m))
+    }
+
+    /** 3.16.0 (UNIFIED_GAPS_PLAN 1, item 9): in 통합 the page says so, and no one service is the main one. */
+    @Test fun theMainOfUnifiedIsEverySource() {
+        val f = Fixtures("acc_unified")
+        val m = f.model
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        var name = ""
+        val act = org.robolectric.Robolectric.buildActivity(androidx.activity.ComponentActivity::class.java).setup().get()
+        act.setContent { name = Accounts.mainName(m) }
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        assertEquals("Spotify", name)
+        m.pickMode(com.oneuibook.siren.next.browse.BrowseMode.UNIFIED)
+        act.setContent { name = Accounts.mainName(m) }
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        assertEquals(app.getString(com.oneuibook.siren.next.R.string.nav_source_all), name)
+        // (a service picked there leaves 통합 for it)
+        Accounts.choose(m, Source.YTM)
+        assertFalse(m.unified)
+        assertEquals(Source.YTM, Accounts.main(m))
     }
 
     /**
