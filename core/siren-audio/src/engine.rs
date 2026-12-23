@@ -48,8 +48,7 @@ struct Song {
     info: OnceLock<Info>,
     /// Its length (µs), 0 while not known.
     length_us: AtomicU64,
-    /// Seeks asked for so far, and where the last one goes.
-    turn: AtomicU32,
+    /// Where the last seek goes.
     target_us: AtomicU64,
     /// The rate its samples are made at.
     rate: AtomicU32,
@@ -116,7 +115,6 @@ impl Engine {
                 told: Arc::new(Told::new()),
                 info: OnceLock::new(),
                 length_us: AtomicU64::new(0),
-                turn: AtomicU32::new(1),
                 target_us: AtomicU64::new(start_ms * 1000),
                 rate: AtomicU32::new(0),
                 asked: AtomicU8::new(WAIT),
@@ -202,7 +200,7 @@ impl Song {
 
     fn ended(&self, heard: u64) -> bool {
         let at = self.told.ended.load(Acquire);
-        at != NEVER && heard >= at && self.told.read().turn == self.turn.load(Acquire)
+        at != NEVER && heard >= at && self.told.read().turn == self.told.turn.load(Acquire)
     }
 
     fn sounding(&self) -> bool {
@@ -251,7 +249,7 @@ impl Voice {
         {
             s.wake(|o| {
                 o.rate = rate;
-                s.turn.fetch_add(1, AcqRel);
+                s.told.turn.fetch_add(1, AcqRel);
             });
         }
         s.asked.store(PLAY, Release);
@@ -271,7 +269,7 @@ impl Voice {
         s.wake(|o| {
             // (alone again after a crossfade: at its own rate from here)
             o.rate = if rate == Some(o.rate) { o.rate } else { 0 };
-            s.turn.fetch_add(1, AcqRel);
+            s.told.turn.fetch_add(1, AcqRel);
             s.end_told.store(false, Release);
         });
     }
@@ -306,7 +304,7 @@ impl Voice {
     pub fn position_ms(&self, heard: u64) -> u64 {
         let s = &self.song;
         let p = s.told.read();
-        if p.turn != s.turn.load(Acquire) {
+        if p.turn != s.told.turn.load(Acquire) {
             return s.target_us.load(Acquire) / 1000;
         }
         if s.ended(heard) && hold(&s.order).broke.is_none() {
@@ -378,7 +376,7 @@ fn work(s: &Song, open: impl FnOnce() -> io::Result<Arc<dyn Source>>) {
     let mut told_ready = false;
     let mut at_end = false;
     while !gone() {
-        let asked = s.turn.load(Acquire);
+        let asked = s.told.turn.load(Acquire);
         if asked != turn {
             turn = asked;
             let rate = match hold(&s.order).rate {
@@ -453,7 +451,7 @@ fn work(s: &Song, open: impl FnOnce() -> io::Result<Arc<dyn Source>>) {
 /// is ahead, so that the phone can sleep in between).
 fn rest(s: &Song, turn: u32, out: &Stream) {
     let mut o = hold(&s.order);
-    while !o.woken && s.turn.load(Acquire) == turn && !s.gone.load(Acquire) {
+    while !o.woken && s.told.turn.load(Acquire) == turn && !s.gone.load(Acquire) {
         let more = !out.over.load(Acquire);
         if more && out.frames.space() > u64::from(out.rate) {
             return;

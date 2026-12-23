@@ -190,6 +190,33 @@ fn a_song_that_ended_starts_again_from_its_first_frame() {
     assert_eq!(r.told.all(), ["a ready", "a ended", "a ended"]);
 }
 
+/// The output asks for more before the thread that decodes has gone back to the start.
+#[test]
+fn a_song_sent_back_at_its_end_sounds_also_when_the_output_is_quicker() {
+    let mut r = Rig::new();
+    let a = r.open("a", Bytes(wav(RATE, 10_000, saw)), 0);
+    let again = |r: &mut Rig, what: &str| {
+        r.run(441);
+        r.settle();
+        let from = r.out.len() - 441;
+        r.run(5_000);
+        let starts = |i: usize| (0..4_000).all(|k| r.out[i + k] == [saw(k), -saw(k)]);
+        assert!((from..r.out.len() - 4_000).any(starts), "not heard after {what}");
+    };
+    a.play();
+    r.run(10_500);
+    r.told.wait("a ended");
+    a.play();
+    again(&mut r, "a play");
+    // (from within its last block)
+    a.seek(208);
+    r.settle();
+    r.run(1);
+    a.seek(0);
+    again(&mut r, "a seek");
+    assert!(a.playing(r.heard()));
+}
+
 #[test]
 fn a_song_that_follows_starts_on_the_very_next_frame() {
     let mut r = Rig::new();
