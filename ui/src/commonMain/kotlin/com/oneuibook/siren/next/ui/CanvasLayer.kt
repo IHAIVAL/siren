@@ -273,10 +273,12 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
         snapNow(shown, 0f)
     }
 
-    /** The clip's picture now (b68 X1: the face the long press turns over), or null. */
+    /** The clip's picture now (b68 X1: what the long press sends to the album side), or null. */
     fun snapshot(): androidx.compose.ui.graphics.ImageBitmap? {
         // (3.3.0 E4: a still-only clip's picture is the one shown)
         if (clip?.stillOnly == true) return held
+        // (a clip still standing as its first picture, its own frames not there yet: that picture; the view was read, empty)
+        held?.let { if (heldClip?.file == clip?.file && fresh.value < 0.5f) return it }
         return runCatching { sharp() ?: grab() }.getOrNull()?.asImageBitmap()
     }
 
@@ -575,7 +577,7 @@ object ClipTrace {
             (if (c.firstMs < 0) "-" else "${c.firstMs} ms at ${c.firstPos} ms")
     }
 
-    /** b68 X5: what the last long press turned over: the clip's picture, or the cover. */
+    /** b68 X5: what the last long press sent to the album side: the clip's picture, or the cover. */
     @Volatile var lastFlip: String? = null
         private set
 
@@ -912,7 +914,7 @@ internal const val EDGE_PAD = 1.5f
  * stands there: its glow over the stage [pane] under it, the picture at [pc] (its file round its picture, clipped to it),
  * its soft bands over its edges into that glow (CanvasAmbient + CanvasClip + CanvasEdges). One implementation for every
  * place a picture stands in for a clip: a song's still coming in on a slide, the still on the frame a song lands, the
- * leaving face of a cover change and the picture a long press turns over. They were the picture alone, clipped square
+ * leaving face of a cover change and the picture a long press sends to the album side. They were the picture alone, clipped square
  * over the album's flat ground, which the card used to hide.
  *  - [live]: the glow is the playing clip's ([ClipShow.glow], the picture a turn of it); else the one [pic] makes
  *    ([ClipShow.stillGlow]), the glow its clip comes in with.
@@ -922,7 +924,8 @@ internal const val EDGE_PAD = 1.5f
 @Composable
 fun StillFace(show: ClipShow, c: Clip, pic: androidx.compose.ui.graphics.ImageBitmap, pc: com.oneuibook.siren.next.layout.CanvasFit.Placed,
               pane: LBox, edgeStage: LBox, k: () -> Float, glow: Boolean, round: Float = -1f, live: Boolean = false,
-              filter: androidx.compose.ui.graphics.FilterQuality = androidx.compose.ui.graphics.FilterQuality.Low) {
+              /** The picture shown [shown] times this size is read from its halves (look/Halves). */
+              halves: com.oneuibook.siren.next.look.Halves? = null, shown: () -> Float = { 1f }) {
     val d = LocalDensity.current.density
     val fileH = pc.file.h
     val cutT = if (pc.cropped && fileH > 0f) (pc.pic.t - pc.file.t) / fileH else 0f
@@ -935,6 +938,7 @@ fun StillFace(show: ClipShow, c: Clip, pic: androidx.compose.ui.graphics.ImageBi
         if (live) drawAmbient(show, r, a) else if (own != null) drawIntoCanvas { paintGlow(it.androidCanvas, own, r, a) }
     }
     val stageR = remember { android.graphics.RectF() }
+    val halvesR = remember { android.graphics.RectF() }
     if (glow) Canvas(Modifier.place(pane).graphicsLayer { }) {
         stageR.set(0f, 0f, size.width, size.height)
         paint(stageR, k())
@@ -944,7 +948,10 @@ fun StillFace(show: ClipShow, c: Clip, pic: androidx.compose.ui.graphics.ImageBi
     Box(Modifier.placeTop(pc.pic).then(shape).then(if (!glow && round < 0f) Modifier.fadeEdges(pc.pic, edgeStage, pc.soft, pc.foot, pc.top) else Modifier)
         .graphicsLayer { alpha = k().coerceIn(0f, 1f) }) {
         Canvas(Modifier.placeTop(inner)) {
-            drawImage(pic, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()), filterQuality = filter)
+            if (halves != null) drawIntoCanvas {
+                halvesR.set(0f, 0f, size.width.toInt().toFloat(), size.height.toInt().toFloat())
+                halves.draw(it.androidCanvas, pic.asAndroidBitmap(), halvesR, shown())
+            } else drawImage(pic, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()))
         }
     }
     if (glow && round < 0f) {

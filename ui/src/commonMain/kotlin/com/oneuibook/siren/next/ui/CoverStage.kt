@@ -33,6 +33,10 @@ fun CoverStage(
     radius: Float = 0f,
     /** The cover's own strength: a Canvas clip over it takes its place (docs/CANVAS_PLAN.md 4.1); 1 without one. */
     coverK: Float = 1f,
+    /** ≥ 0: the cover is on its way to the album side, or there: only its blur in its place (look/Stage). */
+    left: Float = -1f,
+    /** With [coverOnly], a cover shown [shown] times this size is read from its halves (look/Halves). */
+    halves: com.oneuibook.siren.next.look.Halves? = null, shown: () -> Float = { 1f },
 ) {
     var tick by remember { mutableIntStateOf(0) }
     val stage = remember { Stage { tick++ } }
@@ -47,27 +51,24 @@ fun CoverStage(
         box.set(cover.l * d, cover.t * d, cover.r * d, cover.b * d)
         drawIntoCanvas { cv ->
             val c = cv.androidCanvas
-            if (coverOnly) { stage.drawCover(c, a.cover, box, 1f); return@drawIntoCanvas }
+            if (coverOnly) { stage.drawCover(c, a.cover, box, 1f, halves, shown()); return@drawIntoCanvas }
             pane.set(0f, 0f, size.width, size.height)
             val at = pourAt?.let { pourBox.set(it.l * d, it.t * d, it.r * d, it.b * d); pourBox }
-            stage.draw(c, a.cover, a.sheet, pane, box, d, statusInset * d, phone, mirrorK = mirror, pour = pour, pourAt = at, dark = dark, coverK = coverK)
+            stage.draw(c, a.cover, a.sheet, pane, box, d, statusInset * d, phone, mirrorK = mirror, pour = pour, pourAt = at, dark = dark, coverK = coverK, left = left)
         }
     }
 }
 
-/**
- * What the cover turns over on (look/Stage.drawBed, old drawFlipBed): the cover's deep blur, darkened, over [region]
- * (dp, in [modifier]'s box) and fading out under it as the turn [flip] comes in.
- */
+/** What the album side lies on (look/Stage.drawBed, old drawFlipBed): the cover's deep blur, darkened, over [modifier]'s box. */
 @Composable
-fun FlipBed(art: Art?, region: com.oneuibook.siren.next.layout.Box, flip: Float, modifier: Modifier = Modifier.fillMaxSize(),
-            /** 3.7.2: the player's own, made ready while the long press counts ([Stage.warmBed]), so the turn's first frame has it. */
+fun FlipBed(art: Art?, modifier: Modifier = Modifier.fillMaxSize(),
+            /** 3.7.2: the player's own, made ready while the long press counts ([Stage.warmBed]), so the first frame has it. */
             stage: Stage = remember { Stage { } }) {
     val r = remember { RectF() }
     Canvas(modifier) {
         val a = art ?: return@Canvas
-        r.set(region.l * density, region.t * density, region.r * density, region.b * density)
-        drawIntoCanvas { stage.drawBed(it.androidCanvas, a.cover, r, density, flip) }
+        r.set(0f, 0f, size.width, size.height)
+        drawIntoCanvas { stage.drawBed(it.androidCanvas, a.cover, r) }
     }
 }
 

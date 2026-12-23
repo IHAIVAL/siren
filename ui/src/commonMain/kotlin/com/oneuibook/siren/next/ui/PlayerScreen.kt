@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -498,7 +499,7 @@ fun PlayerScreen(
         }
         val coverPicked by app.canvas.covers.collectAsState()
         val clipShow = rememberClipShow(app.clips)
-        // (b68 X1: the clip's picture taken at the long press, the face that turns over; null: the cover turns)
+        // (b68 X1: the clip's picture taken at the long press, what shrinks into the album side; null: the cover does)
         var flipFace by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
         val life = androidx.lifecycle.compose.LocalLifecycleOwner.current
         val lifeState = life.lifecycle.currentStateAsState().value
@@ -595,7 +596,7 @@ fun PlayerScreen(
         if (clipPending) com.oneuibook.siren.next.ui.ClipTrace.drewOnChange(if (pendingStill != null) "still" else "cover")
         // (b65 G2: a turn of the cover takes the clip away, and back, over the clip's one switch time)
         // (b68 item 19, user "canvas 꾹 눌러서 앨범으로 전환될때 미러가 떴다 돌아가는거야": X2 the held press no longer takes
-        // it away, the clip rises with the cover; X1 the clip's picture at the long press is what turns over, and X3 the
+        // it away, the clip rises with the cover; X1 the clip's picture at the long press is what goes, and X3 the
         // clip is back the moment that picture has turned back in, paused there while the album side showed; X4 with no
         // picture, the old way: to the cover and its mirror, then the turn)
         // (2.0.1 b69 item 1 R1–R5: with the picture turning, nothing is taken away by an effect a frame late; the frame
@@ -614,14 +615,18 @@ fun PlayerScreen(
         // album's art everywhere else. The user's own square ones are the song's art already (TrackArtStore.artOf))
         val motionArts by app.motionArt.ready.collectAsState()
         val ownArt = shownId?.let { id -> motionArts[id]?.takeIf { shownClip != null && shownClip.onCover && shownClip.file == motionClips[id]?.file } }
-        // (3.7.2, docs/CANVAS_ROUND_PLAN.md 4: the bed the cover turns over and the clip's picture are made while the long
+        // (3.7.2, docs/CANVAS_ROUND_PLAN.md 4: the album side's ground and the clip's picture are made while the long
         // press counts (the cover rising), not on the turn's first frame; that frame took 30–50 ms the first time and the
         // turn, timed, jumped a quarter of the way. The picture that turns is still read at the long press itself)
         val bedStage = remember { com.oneuibook.siren.next.look.Stage { } }
+        val halves = remember { com.oneuibook.siren.next.look.Halves() }
+        // (the album side's small cover, in the player's dp: where the picture shrinks to)
+        var thumbAt by remember { mutableStateOf<LBox?>(null) }
+        val paneAt = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
         val pressing = moves.lift.targetValue > 0.5f && moves.flipTo <= 0f
         androidx.compose.runtime.LaunchedEffect(pressing) {
             if (!pressing) return@LaunchedEffect
-            stageArt(shown.art, ownArt, if (clipShow.face != null) clipShow.k else 0f)?.cover?.let { bedStage.warmBed(it) }
+            stageArt(shown.art, ownArt, if (clipShow.face != null) clipShow.k else 0f)?.cover?.let { bedStage.warmBed(it); halves.warm(it, (Flight.THUMB * d.density).toInt()) }
             if (clipShow.clip != null && clipShow.k > 0.5f && !clipCovered) clipShow.snapshot()
         }
         // (b67, user "빼지 뭐": a tap on the clip does nothing; the small plateau of b65 G5 is gone. The cover and the clip
@@ -679,9 +684,8 @@ fun PlayerScreen(
             }
         }
         // the cover's region: from the top down to the live lyric line (old pager / flipRect)
-        // (what turns over to the album: the whole top down to just above the live lyric line, and all of the cover; old
-        // flipRect = max(nowLineTapTop − 4dp, cover's foot), nowLineTapTop 48dp over the line's foot. Under it everything
-        // stays: the line itself and the mirror. Ally QA 12-06: Next turned the whole stage and hid the line)
+        // (where a press or a tap goes to the album side and back: the whole top down to just above the live lyric line, and
+        // all of the cover; old flipRect = max(nowLineTapTop − 4dp, cover's foot), nowLineTapTop 48dp over the line's foot)
         fun region(l: PlayerLayout) = maxOf(if (l.preview.h > 1f) l.preview.b - 52f else 0f, l.cover.b)
         // (b83 item 6: the album side's songs end BACK_CLEAR over the preview's drawn line: where it starts as it last
         // reported, else one line over the box's foot)
@@ -902,7 +906,40 @@ fun PlayerScreen(
             }
             androidx.compose.runtime.DisposableEffect(Unit) { onDispose { StatusInk.player = null } }
             // (the background, the cover and its mirror are recorded: the strip's glass blurs them, old bgNode)
-            Box(Modifier.fillMaxSize().hazeSource(stageBackdrop)) {
+            // (what a long press sends to the album side, laid out as it stands in the player: the clip's picture with its
+            // glow and veils (b68 X1, 2.0.1 R3/R4, StillFace), a moving cover's picture, or the cover)
+            val flipWhole = flipFace != null && clipShow.face?.onCover == false
+            val flying = flipFace != null && clipShow.face != null || shown.art != null
+            // (old setTopInset: 24dp under the status bar, 52 in the pane beside the pages. Ally QA 12-06: Next's back
+            // began 12dp higher, so the same tap fell on another row)
+            val backTop = (if (o.t <= 0.5f) win.insets.top else 0f) + if (splits && motion.expand.value < 0.5f) 52f else 24f
+            // (the small cover's place as laid out, its name on one line or two; before that is known nothing has moved yet)
+            fun flightNow() = Flight(flipWhole, if (flipWhole) stageBox else cv, cv, thumbAt ?: LBox.square(24f, backTop + 5f, Flight.THUMB), lay.coverRadius)
+            drive.flight = { moves.flip.value to flightNow() }
+            // (2.0.1 S2: the veil under the status bar, and under ⋮ where ⋮ is on the clip, as strong as the clip shows)
+            // (3.8.1: not over a clip light enough for dark icons)
+            @Composable fun BarShade() {
+                if (!clipUnderBar || topLight.bar == true) return
+                val veilB = maxOf(win.insets.top - lay.pane.t + StatusInk.VEIL_BELOW, if (moreOverClip) moreL.b else 0f)
+                Box(Modifier.placeTop(LBox(paneBox.l, 0f, paneBox.r, veilB)).drawBehind {
+                    drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(
+                        listOf(Color.Black.copy(alpha = StatusInk.VEIL * clipK.coerceIn(0f, 1f)), Color.Transparent)))
+                })
+            }
+            val shownAs = { flightNow().scale(FlipFrame.shrink(moves.flip.value)) }
+            val flownPicture: @Composable () -> Unit = {
+                val fc = clipShow.face
+                val face = flipFace
+                if (face != null && fc != null) {
+                    if (flipWhole) StageBack(sceneArt, dark = themeDark)
+                    StillFace(clipShow, fc, face, placeClip(fc), paneBox, clipEdgeStage, { 1f }, glow = flipWhole,
+                        round = if (fc.onCover) 0f else -1f, live = true, halves = halves, shown = shownAs)
+                    if (flipWhole) { Veil(fc, { 1f }); BarShade() }
+                } else CoverStage(shown.art, cv, 0f, phone = false, coverOnly = true, halves = halves, shown = shownAs)
+            }
+            // (one picture, on its way or landed: it is not made again as it lands)
+            val flown = remember { androidx.compose.runtime.movableContentOf<@Composable () -> Unit> { it() } }
+            Box(Modifier.fillMaxSize().onGloballyPositioned { paneAt[0] = it }.hazeSource(stageBackdrop)) {
                 // (b84 T1: while the cover's layer fades its poured cover is under it too, so the lyrics page's blur
                 // neither drops out at the movement's start nor jumps in at its end)
                 val pourUnder = lay.coverAlpha < 0.999f && lay.pour > 0.004f
@@ -916,10 +953,11 @@ fun PlayerScreen(
                 // (b68 N1, user "ㅇㅇ" to the lyrics pane on the cover's colours: the clip's glow stays in its own column, the
                 // stage below; the other column keeps the cover's background, whatever the clip shows. b65 G7's glow over the
                 // whole pane is gone)
-                // (old draw: under the region the front stays as it is; in it the front turns away over the bed for the
-                // first half of the turn, and the album side turns in for the second)
+                // (a long press: the picture shrinks into the album side's small cover over that side's ground, CoverFlight)
                 val turning = FlipFrame.turning(fk)
-                val regB = flipBox.b - o.t
+                // (the clip's picture goes whole, or the square art alone, its mirror staying; a moving cover in the cover's
+                // place is the art itself)
+                val whole = flipWhole
                 // (2.8.0 ArtChange: the new stage's own move while a change runs: push's way in, zoom's settling; as one
                 // layer with its mirror, its clip and the leaving face on it)
                 val change = dissolve
@@ -933,7 +971,8 @@ fun PlayerScreen(
                     scaleX = lk; scaleY = lk
                     transformOrigin = androidx.compose.ui.graphics.TransformOrigin((cv.cx / o.w).coerceIn(0f, 1f), (cv.cy / o.h).coerceIn(0f, 1f))
                 }.drawWithContent {
-                    val top = if (turning) regB.dp.toPx() else 0f
+                    // (the clip's whole picture on its way, or landed: it stands for all of this, over the album side's ground)
+                    val top = if (turning && whole) size.height else 0f
                     if (st == null) clipRect(top = top) { this@drawWithContent.drawContent() }
                     else {
                         // (the stage's edges stay where they are on the screen: the layer's move and the change's zoom
@@ -950,7 +989,7 @@ fun PlayerScreen(
                     CrossArt(shown.art, ownArt, ownK) { a -> CoverStage(a, cv, if (o.t <= 0.5f) win.insets.top else 0f,
                         phone = lay.sheetTravel > 1f, mirror = lay.mirror * (1f - if (glowLive) faceK else 0f),
                         pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), dark = themeDark, radius = lay.coverRadius,
-                        coverK = (1f - faceK) * lay.thumbK) }
+                        coverK = (1f - faceK) * lay.thumbK, left = if (turning && flying) FlipFrame.leftK(FlipFrame.shrink(fk)) else -1f) }
                     // (3.6.0 item 4: the landing frame's still stands as its clip will, StillFace)
                     if (pendingStill != null && shownClip != null)
                         StillFace(clipShow, shownClip, pendingStill, placeClip(shownClip), paneBox, clipEdgeStage, { clipHide },
@@ -959,18 +998,10 @@ fun PlayerScreen(
                     clipShow.face?.let { c -> val pc = placeClip(c); CanvasAmbient(clipShow, paneBox, pc.pic, { if (glowLive) clipK else 0f }, crop = pc) }
                     // (b68 B3: a picture's foot in the open, above the plateau, gets the wider soft band, CanvasFit.placed)
                     clipShow.face?.let { c -> val pc = placeClip(c)
-                        CanvasClip(clipShow, pc.pic, { clipK }, clipEdgeStage, paneBox, file = pc.file, soft = pc.soft, foot = pc.foot, top = pc.top, glow = glowLive,
+                        CanvasClip(clipShow, pc.pic, { if (turning && flipFace != null) 0f else clipK }, clipEdgeStage, paneBox, file = pc.file, soft = pc.soft, foot = pc.foot, top = pc.top, glow = glowLive,
                             round = if (c.onCover) lay.coverRadius else -1f) }
                     clipShow.face?.let { c -> if (!clipPending) Veil(c, { clipK }) }
-                    // (2.0.1 S2: the veil under the status bar, and under ⋮ where ⋮ is on the clip, as strong as the clip shows)
-                    // (3.8.1: not over a clip light enough for dark icons)
-                    if (clipUnderBar && barLight != true) {
-                        val veilB = maxOf(win.insets.top - lay.pane.t + StatusInk.VEIL_BELOW, if (moreOverClip) moreL.b else 0f)
-                        Box(Modifier.placeTop(LBox(paneBox.l, 0f, paneBox.r, veilB)).drawBehind {
-                            drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(
-                                listOf(Color.Black.copy(alpha = StatusInk.VEIL * clipK.coerceIn(0f, 1f)), Color.Transparent)))
-                        })
-                    }
+                    BarShade()
                     // (b68 D1–D7: the leaving stage over the new one, swept away by the noise mask, or faded)
                     // (2.8.0 ArtChange: the other styles fade, push, grow, or wipe this same face with a gradient mask;
                     // it stays one piece with its background and mirror, and keeps to its own stage's box)
@@ -1043,39 +1074,19 @@ fun PlayerScreen(
                     }
                 }
                 if (turning) {
-                    FlipBed(stageArt(shown.art, ownArt, ownK), LBox(0f, 0f, o.w, regB), fk, stage = bedStage)
-                    val face = flipFace
-                    // (2.0.1 R2: behind the slab the clip's glow crosses to the cover's bed with the turn, never in one frame)
-                    val bedFit = clipShow.face?.takeIf { face != null }?.let { placeClip(it) }
-                    if (bedFit != null && glowLive) Box(Modifier.fillMaxSize().drawWithContent { clipRect(bottom = regB.dp.toPx()) { this@drawWithContent.drawContent() } }) {
+                    val m = FlipFrame.shrink(fk)
+                    // (the ground of the whole album side: bared by the clip's picture as it leaves; over the mirror that stays it
+                    // comes in, with the art's own blur where it stood, so neither a hole nor a second picture shows there)
+                    FlipBed(sceneArt, Modifier.fillMaxSize().graphicsLayer { alpha = if (whole) 1f else FlipFrame.bedK(m) }, stage = bedStage)
+                    // (2.0.1 R2: the clip's glow crosses to the cover's bed on the way, never in one frame)
+                    val bedFit = clipShow.face?.takeIf { whole }?.let { placeClip(it) }
+                    if (bedFit != null) {
                         CanvasAmbient(clipShow, paneBox, bedFit.pic, { FlipFrame.bedGlow(fk, true) * clipShow.k }, owns = false)
+                        clipShow.face?.let { Veil(it, { 1f }) }
                     }
-                    if (fk < 0.5f) Box(Modifier.fillMaxSize().graphicsLayer {
-                        alpha = lay.coverAlpha
-                        rotationY = fk * 180f
-                        cameraDistance = 12f * size.width / (density * 160f)
-                        // (old flipMatrix: about the region's middle)
-                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, (regB / 2f / o.h).coerceIn(0f, 1f))
-                    }.drawWithContent {
-                        clipRect(st?.l?.dp?.toPx() ?: 0f, 0f, st?.r?.dp?.toPx() ?: size.width, regB.dp.toPx()) {
-                            // (2.0.1 W2: a turning clip picture melts where the clip did)
-                            meltRight(meltAt(if (flipFace != null && clipShow.face != null) 1f else 0f).dp.toPx(), lay.stageMelt.dp.toPx()) { this@drawWithContent.drawContent() }
-                        }
-                    }) {
-                        val fc = clipShow.face
-                        if (face != null && fc != null) {
-                            // (b68 X1: the clip's picture and its glow, as they stood, turning)
-                            val pc = placeClip(fc)
-                            StageBack(stageArt(shown.art, ownArt, ownK), dark = themeDark)
-                            // (2.0.1 R3/R4: the picture, read at the file's size and drawn with the medium filter, its glow and
-                            // soft edges turning with it as the clip has them standing; 3.6.0 item 4: one StillFace)
-                            StillFace(clipShow, fc, face, pc, paneBox, clipEdgeStage, { 1f }, glow = glowLive,
-                                round = if (fc.onCover) lay.coverRadius else -1f, live = true, filter = androidx.compose.ui.graphics.FilterQuality.Medium)
-                            Veil(fc, { 1f })
-                        } else CoverStage(shown.art, cv, if (o.t <= 0.5f) win.insets.top else 0f,
-                            phone = lay.sheetTravel > 1f, mirror = lay.mirror,
-                            pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), dark = themeDark, radius = lay.coverRadius, coverK = lay.thumbK)
-                    }
+                    if (flying && fk < 1f) CoverFlight(flightNow(), m, paneBox,
+                        // (a clip whose picture could not be read fades out under it: it comes in as that goes, not in one frame)
+                        alpha = lay.coverAlpha * (if (flipFace == null) 1f - clipK else 1f), lift = { moves.lift.value }) { flown(flownPicture) }
                 }
             }
             // the song coming in beside it (old incoming: its prebuilt cover and mirror, or a dim square)
@@ -1110,27 +1121,37 @@ fun PlayerScreen(
                     }
                 }
             }
-            // the album side (old AlbumBack), turning in from edge-on for the second half
-            // (old setTopInset: 24dp under the status bar, 52 in the pane beside the pages. Ally QA 12-06: Next's back
-            // began 12dp higher, so the same tap fell on another row)
-            val backTop = if (splits && motion.expand.value < 0.5f) 52f else 24f
-            if (fk >= 0.5f && !awayFromCover) AlbumBack(app, s.track, if (o.t <= 0.5f) win.insets.top + backTop else backTop,
-                Modifier.at(flipBox).graphicsLayer {
-                    rotationY = (fk - 1f) * 180f
-                    cameraDistance = 12f * size.width / (density * 160f)
-                    compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
-                }.drawWithContent {
-                    // (b83 item 6, user 12-12: the album's songs ran on under the preview's line, drawn over the 10th row.
-                    // They end BACK_CLEAR over where the line's drawing starts, the last BACK_FADE fading out)
-                    val end = (albumEnd(layNow) - flipBox.t).dp.toPx()
-                    if (end >= size.height) { drawContent(); return@drawWithContent }
-                    clipRect(0f, 0f, size.width, end) {
-                        this@drawWithContent.drawContent()
-                        drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent,
-                            startY = end - BACK_FADE.dp.toPx(), endY = end), size = androidx.compose.ui.geometry.Size(size.width, end),
-                            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+            // the album side (old AlbumBack), its songs coming in where the picture has left
+            if (FlipFrame.turning(fk) && !awayFromCover) Box(Modifier.at(flipBox).graphicsLayer {
+                alpha = FlipFrame.listK(FlipFrame.shrink(fk))
+                compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+            }.drawWithContent {
+                // (b83 item 6, user 12-12: the album's songs ran on under the preview's line, drawn over the 10th row.
+                // They end BACK_CLEAR over where the line's drawing starts, the last BACK_FADE fading out)
+                val end = (albumEnd(layNow) - flipBox.t).dp.toPx()
+                if (end >= size.height) drawContent()
+                else clipRect(0f, 0f, size.width, end) {
+                    this@drawWithContent.drawContent()
+                    drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent,
+                        startY = end - BACK_FADE.dp.toPx(), endY = end), size = androidx.compose.ui.geometry.Size(size.width, end),
+                        blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                }
+                if (flying && fk < 1f) cutFlight(flightNow(), FlipFrame.shrink(fk), moves.lift.value)
+            }.pointerInput(Unit) {
+                // (on its way back to the cover it takes no touch: a tap there sent it out again, or played a song)
+                awaitPointerEventScope {
+                    while (true) {
+                        val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                        if (moves.flipTo <= 0f) e.changes.forEach { it.consume() }
                     }
-                }, back = { moves.toggleFlip() }, leave = { moves.flipBackNow(); leave(motion, splits) })
+                }
+            }) {
+                AlbumBack(app, s.track, backTop,
+                    thumb = if (!flying) null else ({ if (fk >= 1f) LandedCover(cv, paneBox) { flown(flownPicture) } }),
+                    onThumb = { c -> paneAt[0]?.takeIf { it.isAttached }?.localBoundingBoxOf(c, clipBounds = false)?.let { b ->
+                        thumbAt = LBox(b.left / d.density, b.top / d.density, b.right / d.density, b.bottom / d.density) } },
+                    back = { if (moves.flipTo > 0f) moves.toggleFlip() }, leave = { moves.flipBackNow(); leave(motion, splits) })
+            }
             Box(Modifier.at(lay.cover).ciMark("cover"))
             for (g in lay.ghosts) when (g.part) {
                 Ghost.Part.COVER -> Box(Modifier.fillMaxSize().graphicsLayer { alpha = g.alpha }) {
