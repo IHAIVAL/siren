@@ -10,6 +10,7 @@ import com.oneuibook.siren.next.core.ffi.SoundSource
 import com.oneuibook.siren.next.core.ffi.writeTestWav
 import com.oneuibook.siren.next.desktop.ffi.MediaButton
 import com.oneuibook.siren.next.desktop.ffi.TaskbarButton
+import com.oneuibook.siren.next.desktop.ffi.memory
 import com.oneuibook.siren.next.spotify.UrlHttp
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ytm.Ytm
@@ -75,6 +76,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         taskbar(window, song?.artist)
         spotify()
         youtube(window)
+        minimized(window)
         app.tryLabel()   // (there is no Spotify app here: only that Windows answers)
         waitFor(20) { !app.label.isNullOrEmpty() }
         if (app.label != "no Spotify window") wrong += "the look for Spotify's window: ${app.label}"
@@ -138,6 +140,27 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         waitFor(5) { "buttons placed true" in tray.said }
         if ("buttons placed true" !in tray.said) wrong += "no buttons after coming back: ${tray.said}"
         app.prefs.edit().remove(PcTray.KEEP).apply()
+    }
+
+    /** What the app takes of the PC's memory while it is looked at and a while after it was minimized. */
+    private suspend fun minimized(window: ComposeWindow) {
+        fun now(): String {
+            val m = runCatching { memory() }.getOrElse { return "$it" }
+            val r = Runtime.getRuntime()
+            fun mb(b: Long) = "${b / 1024 / 1024} MB"
+            return "own ${mb(m.own.toLong())}, here ${mb(m.here.toLong())}, heap ${mb(r.totalMemory() - r.freeMemory())} of ${mb(r.totalMemory())}"
+        }
+        val lines = arrayListOf("looked at: ${now()}")
+        onWindow { window.isMinimized = true }
+        waitFor(5) { !app.visible }
+        if (app.visible) wrong += "minimized, and the app did not hear of it"
+        for (s in listOf(2, 8, 10)) { delay(s * 1000L); lines += "minimized, $s s on: ${now()}" }
+        onWindow { window.isMinimized = false; window.toFront() }
+        waitFor(5) { app.visible }
+        delay(1500)
+        lines += "back: ${now()}"
+        picture(window, "after_minimized")
+        File(out, "memory.txt").writeText(lines.joinToString("\n") + "\n")
     }
 
     private suspend fun spotify() {
