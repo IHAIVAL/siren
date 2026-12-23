@@ -2,6 +2,19 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## Spotify Soloist 조사와 계획 (2026-12-23, 계획만, 브랜치 `claude/project-thread-hjonvn`, `h2ucww` `c12caa1` 위)
+
+앱 코드는 바꾸지 않음. 문서: `docs/SOLOIST_PLAN.md`(사본 `/mnt/project-files/soloist/SOLOIST_PLAN.md`).
+
+- 사용자 "ㄱㄱㄱㄱ"(15:21 KST, "Soloist를 PC 사이렌에 붙일 수 있는지 약관과 방법부터 조사해 볼까요?"에 대한 답).
+- Soloist = Spotify 공식의 화면 없는 Connect 재생기(Windows x86_64 지원, Premium이면 FLAC 24비트/44.1kHz, 로컬 WebSocket으로 조종).
+- 약관: 사용자가 자기 키로 자기 PC에서 돌리고 Siren이 조종하는 것은 문서가 안내하는 쓰임. 실행 파일을 Siren에 넣어 배포하는 것, 키를 넣거나 나눠 쓰는 것, 고치거나 뜯어보는 것은 금지. Siren이 대신 내려받는 것은 적힌 것이 없음.
+  **`developer.spotify.com/terms`와 `/policy`의 원문은 클라우드에서 막혀 못 읽음**(검색 발췌와 다른 앱의 인용으로 판단).
+- 모양(제안): PC의 `InAppDevice` 자리에 두 번째 구현. 코어와 폰은 그대로. 기본 꺼짐, 안 되면 웹 플레이어로.
+- 먼저 볼 것: 무손실이 실제로 오는지(spotify/soloist #3), Windows Insider에서 뜨는지(#26), 페어링(#54). 그래서 첫 단계는 로갈리 확인(S0).
+- 폰·워치: Spotify가 Android용을 내놓지 않음. 넣지 않음.
+- 사용자 결정 대기: S0부터 시작할지.
+
 ## PC판 통합 모드 (2026-12-23, 브랜치 `claude/project-thread-os092p`, `4ap90z` `32bfd014` 위)
 
 사용자 "ㄱㄱ"(12:33 KST, "PC에도 통합 모드(홈·보관함)를 넣을까요?"에 대한 답). 폰의 화면과 규칙을 그대로 씀(PC용 사본 없음). `next/VERSION`은 올리지 않음. PC판 0.6.0으로 15:12 KST 전달(`claude/project-thread-h2ucww`, e5b7c5a. Windows에서 전체 테스트 통과, Defender는 아무것도 찾지 않음, YouTube Music 곡은 이번에도 CI 컴퓨터에서 막힘). 사용자 PC에서 보기 전이라 끝난 것은 아님.
