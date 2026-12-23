@@ -32,7 +32,7 @@ jobs:
       - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" "ndk;28.2.13676358" > /dev/null
       # (the same code again, only the script changed: the builds are kept)
       - id: apks
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: |
             /tmp/old.apk
@@ -56,6 +56,14 @@ jobs:
           bash .github/update-check/hooks.sh "$PWD" songs
           build "$PWD" 2 /tmp/new.apk
           ls -l /tmp/*.apk
+      # (also when the check after it fails)
+      - if: steps.apks.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            /tmp/old.apk
+            /tmp/new.apk
+          key: ${{ steps.apks.outputs.cache-primary-key }}
       - name: Songs
         run: |
           sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg > /dev/null; mkdir -p /tmp/songs
