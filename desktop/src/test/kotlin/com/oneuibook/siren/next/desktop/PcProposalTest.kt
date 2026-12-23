@@ -6,10 +6,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.BrowseItem
 import com.oneuibook.siren.next.browse.Look
@@ -17,13 +23,18 @@ import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.settings.PcSettings
 import com.oneuibook.siren.next.ui.MenuEntry
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 
 /**
  * The proposal of 12-24 ("PC판 제대로", docs/PC_REBUILD_PLAN.md) drawn with the app's own parts ([PcDrawRig]): what each screen
  * should become, beside what it is.
  */
+@OptIn(ExperimentalComposeUiApi::class)
 class PcProposalTest : PcDrawRig() {
+    /** Where the mouse's arrow is drawn (dp in the window under its title bar); null: nowhere. */
+    private var mouse by mutableStateOf<Offset?>(null)
+
     /** The app in its window, Windows' title bar over it: white as it is, or in the app's colour (W1). [over] is drawn on the app. */
     private fun framed(w: Int, h: Int, scale: Float, themed: Boolean, dark: Boolean = false, over: @Composable BoxScope.() -> Unit = {}) = win(w, h + TITLE_BAR, scale) {
         val look = Look(dark)
@@ -62,6 +73,12 @@ class PcProposalTest : PcDrawRig() {
         e.apply()
     }
 
+    /**
+     * The lyrics page's controls gone, as they are 3 s after the last touch while a song plays (PlayerScreen's ControlsClock).
+     * Set by hand: the cloud has no sound, so the rig's song never starts, and a song that stands keeps them.
+     */
+    private fun controlsGone() = ui { runBlocking { motion.controls.snapTo(0f) } }
+
     /** One window: the pages as they are and as the plan has them. */
     private fun pages(tag: String, w: Int, h: Int, scale: Float, dark: Boolean = false) {
         protoData()
@@ -81,7 +98,7 @@ class PcProposalTest : PcDrawRig() {
         // the plan's
         pane(w, h, true)
         val at = Offset(if (w > 1500) 520f else 470f, if (w > 1500) 412f else 332f)
-        framed(w, h, scale, themed = true, dark = dark) { if (Proto.hover >= 0) Pointer(at.x, at.y) }
+        framed(w, h, scale, themed = true, dark = dark) { if (Proto.hover >= 0) Pointer(at.x, at.y); mouse?.let { Pointer(it.x, it.y) } }
         ui { app.browse.select(Tab.HOME) }
         pic("${tag}_home_after", 3f)
         ui { app.browse.open(Route.Settings("proto_playlist")); Proto.playing = 3 }
@@ -94,8 +111,20 @@ class PcProposalTest : PcDrawRig() {
         pic("${tag}_x1", 0.8f)
         ui { app.browse.back(); app.browse.open(Route.Settings("proto_settings")) }
         pic("${tag}_settings_after", 2f)
+        // (the lyrics in the pane are the phone's lyrics page, PlayerLayout.oneColumn: while the song plays the plateau and
+        // the buttons' row leave 3 s after the last touch and the lines have the pane to its foot, the buttons staying there)
         ui { app.browse.back(); motion.toggleLyrics() }
-        pic("${tag}_lyrics_after", 3f)
+        pic("${tag}_x3", 1.5f)
+        controlsGone()
+        pic("${tag}_lyrics_after", 1.5f)
+        // (a touch brings them back, and a song that stands keeps them. R3: the mouse moving in the pane counts as a touch;
+        // today only a press does, so one is made on a line: with the controls gone it only brings them back)
+        val px = Offset((w - 150f) * scale, (h * 0.37f + TITLE_BAR) * scale)
+        ui { scene.sendPointerEvent(PointerEventType.Press, px, type = PointerType.Touch) }
+        pic("${tag}_x4", 0.6f)
+        ui { scene.sendPointerEvent(PointerEventType.Release, px, type = PointerType.Touch); mouse = Offset(w - 160f, h - 180f) }
+        pic("${tag}_lyrics_after_mouse", 1.5f)
+        ui { check(motion.controls.value == 1f) { "the lyrics page's controls stand at ${motion.controls.value}" }; mouse = null }
         ui { motion.toggleLyrics() }
         pic("${tag}_x2", 1.5f)
         ui { motion.openQueue() }
