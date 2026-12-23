@@ -99,7 +99,11 @@ class FilePreferences(private val file: File?) : SharedPreferences {
                 f.parentFile?.mkdirs()
                 val next = File(f.path + ".new")
                 next.writeText(text(synchronized(lock) { map }))
-                java.nio.file.Files.move(next.toPath(), f.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                // (Windows refuses while another program, such as a virus scanner, has the file open: that is over soon)
+                for (more in 20 downTo 0) try {
+                    java.nio.file.Files.move(next.toPath(), f.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                    break
+                } catch (e: java.io.IOException) { if (more == 0) throw e; Thread.sleep(50) }
             }
         }
     }
