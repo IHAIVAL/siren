@@ -58,6 +58,7 @@ import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.BrowseActions
 import com.oneuibook.siren.next.browse.BrowseItem
 import com.oneuibook.siren.next.browse.LocalBrowseActions
+import com.oneuibook.siren.next.browse.LocalPages
 import com.oneuibook.siren.next.browse.RecapStore
 import com.oneuibook.siren.next.browse.SourceMarks
 import com.oneuibook.siren.next.browse.UnifiedLibrary
@@ -66,6 +67,7 @@ import com.oneuibook.siren.next.browse.playFound
 import com.oneuibook.siren.next.browse.rememberFollow
 import com.oneuibook.siren.next.browse.rememberSubscribe
 import com.oneuibook.siren.next.browse.sourceName
+import com.oneuibook.siren.next.local.LocalLibrary
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
@@ -199,8 +201,10 @@ private fun AlbumCard(app: SirenApp, r: Record, artist: String, go: Go) = Card(s
     }
     // (the words the album's own page has: Apple Music's, else the ones that came with the song)
     val notes by app.notes.ready.collectAsState()
-    LaunchedEffect(r.item.uri) { app.followAlbumPage(r.item.uri, r.item.artistName.ifEmpty { artist }, r.item.title, false) }
-    Long(notes[MotionStore.pageKey(r.item.uri)]?.full?.ifEmpty { null } ?: r.about)
+    val by = r.item.artistName.ifEmpty { if (r.item.type == LocalLibrary.TYPE_ALBUM) r.item.subtitle else "" }.ifEmpty { artist }
+    val page = LocalPages.pageUri(r.item, by)
+    LaunchedEffect(page) { app.followAlbumPage(page, by, r.item.title, false) }
+    Long(notes[MotionStore.pageKey(page)]?.full?.ifEmpty { null } ?: r.about)
 }
 
 /** A text of any length: three lines of it, the rest for a tap. */

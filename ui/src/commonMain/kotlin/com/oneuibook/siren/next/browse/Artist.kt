@@ -472,7 +472,7 @@ internal const val TAG_ARTIST_TOP_PAGES = "artist_top_pages"
  * biography (Spotify's HTML as plain text, four lines until tapped) and up to five cities, on a card.
  */
 @Composable
-private fun ArtistAbout(about: JSONObject) {
+internal fun ArtistAbout(about: JSONObject) {
     val look = LocalLook.current
     val ctx = LocalContext.current
     val nf = remember { java.text.NumberFormat.getIntegerInstance() }
