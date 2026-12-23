@@ -1,5 +1,6 @@
 // Siren Next (docs/APP_REWRITE.md): the whole app rebuilt in Kotlin + Compose, beside the old app/ until the swap (N14).
 // Libraries: Kotlin standard library, Compose and other official AndroidX only (user 12-05); anything else needs approval.
+import java.security.MessageDigest
 import java.util.Properties
 import org.gradle.process.ExecOperations
 
@@ -391,4 +392,29 @@ tasks.withType<Test>().configureEach {
     val host = coreHost.flatMap { it.out }
     inputs.dir(host).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("coreHost")
     systemProperty("jna.library.path", host.get().asFile.path)
+}
+
+// ---------------------------------------------------------------- the watch app (docs/WATCH_INSTALL_PLAN.md 4.3)
+// The builds people get carry the watch app of the same build (wear/: same package, key and versionCode), which Settings > 워치
+// puts on the watch; its SHA-256 beside it is looked at before it is sent. A debug build has none and says so.
+abstract class TakeWatchApp : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NONE) abstract val from: ConfigurableFileCollection
+    @get:OutputDirectory abstract val out: DirectoryProperty
+
+    @TaskAction fun run() {
+        val apk = from.asFileTree.files.single { it.extension == "apk" }.readBytes()
+        val dir = out.get().dir("watch").asFile
+        dir.deleteRecursively()
+        dir.mkdirs()
+        dir.resolve("siren-watch.apk").writeBytes(apk)
+        dir.resolve("siren-watch.apk.sha256").writeText(MessageDigest.getInstance("SHA-256").digest(apk).joinToString("") { "%02x".format(it) })
+    }
+}
+androidComponents {
+    for (type in listOf("fast", "release")) onVariants(selector().withBuildType(type)) { v ->
+        val watch = configurations.create("${v.name}WatchApp") { isCanBeConsumed = false }
+        dependencies.add(watch.name, dependencies.project(mapOf("path" to ":wear", "configuration" to "${v.name}WatchApk")))
+        val take = tasks.register<TakeWatchApp>("take${v.name.replaceFirstChar { it.uppercase() }}WatchApp") { from.from(watch) }
+        v.sources.assets!!.addGeneratedSourceDirectory(take, TakeWatchApp::out)
+    }
 }

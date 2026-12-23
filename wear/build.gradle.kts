@@ -108,5 +108,7 @@ androidComponents {
             from.from(listOf("watch/WatchWire.kt", "watch/WatchClock.kt", "watch/WatchLook.kt", "ui/Glyphs.kt", "look/AndroidCanvas.kt", "browse/Icons.kt").map { f -> phone.map { it.file(f).asFile }.first { it.isFile } })
         }
         v.sources.kotlin!!.addGeneratedSourceDirectory(t, PhoneSources::out)
+        // (the phone app of the same kind takes this APK inside: next/build.gradle.kts, "the watch app")
+        artifacts.add(configurations.create("${v.name}WatchApk") { isCanBeResolved = false }.name, v.artifacts.get(com.android.build.api.artifact.SingleArtifact.APK))
     }
 }
