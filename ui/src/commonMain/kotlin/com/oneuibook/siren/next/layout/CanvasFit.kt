@@ -65,9 +65,9 @@ object CanvasFit {
     }
 
     /**
-     * 2.5.0 round item 1 (user 12-09 "커버 스플릿에서도 자르기보단, 좌우 조금 확대해주는게 낫지 않나"): on the split
-     * pane beside the pages a banded clip's picture grows past the pane's width until its foot meets the plateau's top,
-     * its sides cut by at most this share of its width each (whichever comes first).
+     * 2.5.0 round item 1 (user 12-09 "커버 스플릿에서도 자르기보단, 좌우 조금 확대해주는게 낫지 않나"): a banded clip's picture
+     * grows past its column's width until its foot meets the line above the title, its sides cut by at most this share of
+     * its width each (whichever comes first); one up to a square may lose more ([titleCut]).
      */
     const val SPLIT_ZOOM = 0.12f
 
@@ -109,7 +109,7 @@ object CanvasFit {
     fun titleCut(ar: Float): Float = if (ar <= 1.05f) TITLE_CUT else SPLIT_ZOOM
     const val TITLE_CUT = 0.21f
 
-    /** [SPLIT_ZOOM] on the windows with a split pane (its split end only, [ClipPlace.Rest.split]), else 0. */
+    /** [SPLIT_ZOOM] on the windows with a split pane, for their column beside the lyrics ([ClipPlace.Rest.inColumn]), else 0. */
     fun splitZoom(kind: WindowKind): Float =
         if (kind == WindowKind.FOLD_SPLIT || kind == WindowKind.TABLET_SPLIT) SPLIT_ZOOM else 0f
 
@@ -119,11 +119,52 @@ object CanvasFit {
      */
     const val LINE_CUT = 0.12f
 
+    /** After 3.13.0: a clip's foot past a divider line by at most this share of its height counts as on the line ([toLines]). */
+    const val LINE_SLACK = 0.02f
+
+    /**
+     * After 3.13.0 (user 12-23 09:51 KST "와이드는 9:16보다 긴건 다 짤리는데 어디부터 자르지?", answered as the Spotify app does it): the
+     * upright cover screens and phones (and every split pane, [ClipPlace.Rest.split]), where an ordinary clip taller than the
+     * window at the window's width fills that width and loses as much of its top as of its foot ([tall]): on the 와이드 폴드
+     * cover a 9:16 one 5.5 % each, 9:18 10.5 %, 9:19.5 13.5 %. (It stood at the top and lost all of it at the foot.) The full
+     * windows of an inner screen keep a width of their own and are cut alike too, [centred].
+     */
+    fun centresTall(kind: WindowKind): Boolean = kind == WindowKind.PHONE || kind == WindowKind.SHORT_COVER
+
+    /** A picture at least this share of its column's width fills it ([centred]): 678 of the 와이드 폴드 main's 704dp. */
+    const val THIN_SIDES = 0.95f
+
+    /**
+     * After 3.13.0 (user's card 12-23 10:54 KST "똑같이 자르기", in place of 12-07's "맨 위부터"): an ordinary clip placed as [p]
+     * and taller than its column [col] stands with its middle in the column's, its top and foot cut alike, its width as it
+     * was (폴드 울트라 main 654dp: a 9:16 one 12.5 % each, was 25 % of its foot), or the column's where only thin sides are
+     * left ([THIN_SIDES]). One that is not taller stays where it is.
+     */
+    fun centred(p: Placed, col: Box): Placed {
+        if (p.pic.h <= col.h + 0.5f) return p
+        val k = if (p.pic.w >= THIN_SIDES * col.w) maxOf(1f, col.w / p.pic.w) else 1f
+        val h = p.pic.h * k
+        val b = Box.ltwh(col.cx - p.pic.w * k / 2f, col.t - (h - col.h) / 2f, p.pic.w * k, h)
+        return Placed(b, b)
+    }
+
+    /** An ordinary clip [w] × [h] as wide as [col] and taller than it, its middle in the column's; null: not taller. */
+    fun tall(col: Box, w: Int, h: Int): Placed? {
+        if (w <= 0 || h <= 0 || col.w <= 0f) return null
+        val hh = col.w * h / w
+        if (hh <= col.h + 0.5f) return null
+        val b = Box.ltwh(col.l, col.t - (hh - col.h) / 2f, col.w, hh)
+        return Placed(b, b)
+    }
+
     /**
      * 3.7.2 (docs/CANVAS_ROUND_PLAN.md 1): an ordinary clip [w] × [h] in [col] grown from the column's top down to one of the
-     * plateau's divider [lines] (the content's y, any order): the furthest down that cuts at most [LINE_CUT] of its width on
-     * each side and lies at or below the clip's own foot at the column's width (it only grows, never shrinks). Its picture
-     * box is the column's width down to the line, its file wider, centred, the sides cut.
+     * plateau's divider [lines] (the content's y, any order). After 3.13.0 (user 12-23 09:28 KST "9:16 놨을때 넘으면 바로 다음 선까지
+     * 확장", in place of 3.7.2's "12% 안에서 가장 먼 선"): the first one at or below the clip's own foot at the column's width,
+     * never a further one, if that cuts at most [LINE_CUT] of its width on each side. It only grows, never shrinks. Its
+     * picture box is the column's width down to the line, its file wider, centred, the sides cut. A clip a hair longer than
+     * a line (by at most [LINE_SLACK] of its height) counts as on it: its width kept, that hair cut off its foot (9:16 on a
+     * 411 × 891 phone is 0.6dp past the line over the buttons; the next one down would cost it 5 % a side).
      *
      * 3.7.3 (docs/CANVAS_ROUND_PLAN.md 6-3, user 12-22 08:28 KST "스플릿뷰에서 잘리는데 이상하네"): a clip whose own foot is
      * past the last line but short of the column's foot (a 9:19.5 one in the 폴드 울트라 split pane: 808 of 872dp, half
@@ -139,15 +180,15 @@ object CanvasFit {
         val own = col.w / ar
         val y = lines.filter { y ->
             val hh = y - col.t
-            hh >= own - 0.5f && (1f - col.w / (hh * ar)) / 2f <= cap + 0.0005f
-        }.maxOrNull() ?: run {
+            hh >= own * (1f - LINE_SLACK) && (1f - col.w / (hh * ar)) / 2f <= cap + 0.0005f
+        }.minOrNull() ?: run {
             val last = lines.max()
             if (col.t + own <= last || col.t + own >= col.b - 0.5f) return null
             return Placed(Box(col.l, col.t, col.r, last), Box.ltwh(col.l, col.t, col.w, own), SOFT * col.w, OPEN_SOFT * col.w)
         }
         val hh = y - col.t
         val fw = maxOf(col.w, hh * ar)
-        val file = Box.ltwh(col.l + (col.w - fw) / 2f, col.t, fw, hh)
+        val file = Box.ltwh(col.l + (col.w - fw) / 2f, col.t, fw, fw / ar)
         return Placed(Box(col.l, col.t, col.r, y), file, SOFT * col.w, OPEN_SOFT * col.w)
     }
 
@@ -194,8 +235,6 @@ object CanvasFit {
     fun placed(stage: Box, w: Int, h: Int, cutTop: Int, cutBottom: Int, crops: Boolean, plateau: Box? = null,
                /** 2.5.0 V1: where the picture stands in the open space above the plateau, 0 = top … 1 = on the plateau ([shift]). */
                pos: Float = 0f,
-               /** 2.5.0 round item 1: the share of a banded picture's width it may lose each side to reach the plateau ([SPLIT_ZOOM]). */
-               zoom: Float = 0f,
                /** b84: [stage] is one column of two (the plateau may come into it with the lyrics). */
                inColumn: Boolean = false,
                /** 3.7.3: an ordinary clip's least width is [fullWidth] ([plateFloor]), not [sharpFloor]. */
@@ -225,8 +264,7 @@ object CanvasFit {
             val above = (plate.t - stage.t) * ar
             // (3.8.1, user 12-22 "이렇게 나옴" on HERO: held to the plateau's width with its foot behind it already, the
             // picture left 8dp strips at a split pane's sides; thin sides are filled, as F3 / C4)
-            val pw0 = minOf(stage.w, maxOf(above, plate.w)).let { if (it > above && it >= BANDED_FILL_AT * stage.w) stage.w else it }
-            val pw = if (zoom > 0f) maxOf(pw0, minOf(above, stage.w / (1f - 2f * zoom))) else pw0
+            val pw = minOf(stage.w, maxOf(above, plate.w)).let { if (it > above && it >= BANDED_FILL_AT * stage.w) stage.w else it }
             Box.ltwh(stage.l + (stage.w - pw) / 2f, stage.t, pw, pw / ar)
         }
         val pic = pic0.offset(0f, shift(stage, plate, pic0.t, pic0.h, pos))
@@ -301,7 +339,12 @@ object ClipPlace {
 
     /** One resting end: the clip's column and the plateau (the content's coordinates) and its weight. */
     class Rest(val col: Box, val plateau: Box, val weight: Float,
-               /** The split pane beside the pages (not the full window it expands to): [CanvasFit.splitZoom] applies. */
+               /**
+                * The split pane beside the pages (not the full window it expands to). After 3.13.0 (user 12-23 09:57 KST
+                * "스플릿뷰를 왜 자꾸 어려워하는지 모르겠네. 세로는 커버랑 같잖아?", and the inner screen on its side by the card of
+                * 10:54): the cover screen's player, so a clip stands by the cover screen's rules ([CanvasFit.toTitleLine],
+                * [CanvasFit.centresTall]), none of its own.
+                */
                val split: Boolean = false,
                /** One column of two ([CanvasFit.placed]'s inColumn). */
                val inColumn: Boolean = false,
@@ -309,10 +352,13 @@ object ClipPlace {
                val cover: Box? = null,
                /**
                 * 3.7.2 (docs/CANVAS_ROUND_PLAN.md 1): the plateau's divider lines there (the content's y, top first): above
-                * the lyrics' preview, the plateau's top, under the artist, under the quality row, under the buttons (half way
-                * to the 재생 중 strip, [underButtons]). Empty where the plateau is not in the clip's column.
+                * the lyrics' preview, and half way between the preview and the title, the artist and the bar, the quality row
+                * and the buttons, the buttons and the 재생 중 strip ([linesOf]). Empty where the plateau is not in the
+                * clip's column.
                 */
-               val lines: List<Float> = emptyList())
+               val lines: List<Float> = emptyList(),
+               /** The one of [lines] between the lyrics' preview and the title ([titleLine]); null: the plateau's top is the line. */
+               val title: Float? = null)
 
     /** The resting ends round [p]: [now] where it is at rest, else each laid out by [layout]. */
     fun restsOf(p: com.oneuibook.siren.next.state.Progress, now: PlayerLayout,
@@ -325,8 +371,9 @@ object ClipPlace {
         val o = r.content
         val col = (r.clipStage ?: r.stage)?.offset(-o.l, -o.t) ?: Box(0f, 0f, o.w, o.h)
         val pl = r.plateau.offset(-o.l, -o.t)
+        val here = CanvasFit.plateauIn(col, pl) != null
         Rest(col, pl, wt, split = splits && q.expand < 0.5f, inColumn = col.w < o.w - 1f, cover = r.cover.offset(-o.l, -o.t),
-            lines = if (CanvasFit.plateauIn(col, pl) == null) emptyList() else linesOf(r, pl, face, col.w))
+            lines = if (here) linesOf(r, pl, face, col.w) else emptyList(), title = if (here) titleLine(r, pl, face, col.w) else null)
     }
 
     /**
@@ -352,17 +399,46 @@ object ClipPlace {
     /** The volume bar's from its line down (its speakers, 18dp). */
     private const val VOLUME_HALF = 9f
 
-    /** 3.7.2: [Rest.lines] of the layout [r] whose plateau is [pl] (the content's coordinates). */
+    /**
+     * The letters' ink against their row's middle, shares of the text size, as the device draws them (폴드 울트라 cover,
+     * 12-23): the title's top 7.8dp over it at 24sp, the artist's foot (with a tail, "g") 9.5 under it at 16.5sp, the
+     * quality's mark 6.9 under it at 12sp.
+     */
+    private const val TITLE_INK = 7.8f / 24f
+    private const val ARTIST_INK = 9.5f / 16.5f
+    private const val QUALITY_INK = 6.9f / 12f
+    /** Half the bar's line. */
+    private const val BAR_INK = 2f
+    /** The most the lyrics' preview stands over the plateau (a further one is not the plateau's own: the lyrics are open). */
+    private const val PREVIEW_OVER = 12f
+
+    /**
+     * 3.7.2: [Rest.lines] of the layout [r] whose plateau is [pl] (the content's coordinates). After 3.13.0 (user 12-23 09:28 KST
+     * "모든 선을 그 요소간에 중간위치로 적용하고"): each is where a clip's foot stands so it is seen to end half way between the two
+     * things around the line, as 3.8.3 did for the last one ([underButtons]): half its fade under that middle. The one above
+     * the lyrics has nothing over it and stays: a clip there has faded out where their room begins.
+     */
     fun linesOf(r: PlayerLayout, pl: Box, face: Boolean = false, colW: Float = pl.w): List<Float> {
         val o = r.content
         val rows = PlateauRows.of(pl.w, 0f, r.form)
-        val b = underButtons(r, pl, rows, face, colW).coerceAtMost(o.h)
+        val artist = rows[PlateauRows.Part.ARTIST]
+        val quality = rows[PlateauRows.Part.QUALITY]
+        val play = rows[PlateauRows.Part.PLAY]
+        fun between(foot: Float, top: Float) = pl.t + (foot + top) / 2f + CanvasFit.OPEN_SOFT * colW / 2f
         return listOfNotNull(
             r.preview.takeIf { it.h > 1f }?.let { it.t - o.t },
-            pl.t,
-            pl.t + rows[PlateauRows.Part.ARTIST].box.b + 4f,
-            pl.t + (rows[PlateauRows.Part.QUALITY].box.b + rows[PlateauRows.Part.PLAY].box.t) / 2f,
-            b).sorted()
+            titleLine(r, pl, face, colW),
+            between(artist.box.cy + artist.sp * ARTIST_INK, rows[PlateauRows.Part.BAR].box.cy - BAR_INK),
+            between(quality.box.cy + quality.sp * QUALITY_INK, play.box.cy - play.sp * PLAY_INK_HALF),
+            underButtons(r, pl, rows, face, colW).coerceAtMost(o.h)).sorted()
+    }
+
+    /** The line between the lyrics' preview and the title; with the plateau's [face] on, its top edge comes first. */
+    private fun titleLine(r: PlayerLayout, pl: Box, face: Boolean, colW: Float): Float {
+        val title = PlateauRows.of(pl.w, 0f, r.form)[PlateauRows.Part.TITLE]
+        val words = maxOf(if (r.preview.h > 1f) r.preview.b - r.content.t else pl.t, pl.t - PREVIEW_OVER).coerceAtMost(pl.t)
+        val top = pl.t + if (face) 0f else title.box.cy - title.sp * TITLE_INK
+        return (words + top) / 2f + CanvasFit.OPEN_SOFT * colW / 2f
     }
 
     /**
@@ -376,7 +452,7 @@ object ClipPlace {
 
     /** A clip [w] × [h] (its band rows cut where the window [crops] them) placed at each rest and mixed. */
     fun place(rests: List<Rest>, w: Int, h: Int, cutTop: Int, cutBottom: Int, crops: Boolean, pos: Float = 0f,
-              /** [CanvasFit.splitZoom] of the window, used at its split ends. */
+              /** [CanvasFit.splitZoom] of the window, used in its column beside the lyrics. */
               zoom: Float = 0f,
               /** 3.6.1: a user's own tall cover photo, no clip: placed from the cover's top ([stillCol]). */
               still: Boolean = false,
@@ -385,39 +461,51 @@ object ClipPlace {
               /** 3.8.2: [CanvasFit.toTitleLine] of the window. */
               toTitle: Boolean = false,
               /** [CanvasFit.fillsColumn] of the window. */
-              fillColumn: Boolean = false): CanvasFit.Placed =
+              fillColumn: Boolean = false,
+              /** After 3.13.0: [CanvasFit.centresTall] of the window. */
+              centreTall: Boolean = false): CanvasFit.Placed =
         mix(rests.map { r ->
-            // (3.7.2: an ordinary clip's foot on a divider line where one fits; banded files and still photos as before)
-            if (!still && cutTop <= 0 && cutBottom <= 0) CanvasFit.toLines(r.col, w, h, r.lines)?.let { return@map it to r.weight }
+            if (!still && cutTop <= 0 && cutBottom <= 0) return@map clip(r, w, h, centreTall || r.split, plateWide, crops, pos) to r.weight
             if (!still && fillColumn) fillColumn(r, w, h, cutTop, cutBottom, pos)?.let { return@map it to r.weight }
-            if (!still && toTitle) toTitle(r, w, h, cutTop, cutBottom, pos, seen = true)?.let { return@map it to r.weight }
+            if (!still && (toTitle || r.split)) toTitle(r, w, h, cutTop, cutBottom, pos, seen = true)?.let { return@map it to r.weight }
             // (3.8.2: one column of two, HERO beside the lyrics on the 폴드 울트라 main, 457 → 575dp: down to the line above the
             // title too, as beside the pages by at most [zoom] a side; one that reaches it uncut stays as it was. 3.9.1, user
-            // 12-22 22:29 KST on HERO, 폴드 울트라 split view: "접었을땬 상단 블러 둘어가는데 스플릿에선 없네": the split pane too,
-            // the size it had, and both seen to end on the line under a blurred status bar as on the bar screens)
-            if (!still && crops && zoom > 0f && (r.split || r.inColumn) && r.col.w * (h - cutTop - cutBottom) / w < r.plateau.t - r.col.t)
+            // 12-22 22:29 KST on HERO, 폴드 울트라 split view: "접었을땬 상단 블러 둘어가는데 스플릿에선 없네": both seen to end on the
+            // line under a blurred status bar as on the bar screens. After 3.13.0 the split pane is one of those, above)
+            if (!still && crops && zoom > 0f && r.inColumn && r.col.w * (h - cutTop - cutBottom) / w < r.plateau.t - r.col.t)
                 toTitle(r, w, h, cutTop, cutBottom, pos, zoom, seen = true)?.let { return@map it to r.weight }
             if (!still && crops && !r.split) nearlyFull(r, w, h, cutTop, cutBottom, plateWide)?.let { return@map it to r.weight }
             // (on one column of two the cover stands in the column's middle, not under the status bar: the photo stands
             // with its middle on the cover's, inside the column; elsewhere from the cover's top)
             if (still && r.inColumn && r.cover != null) {
-                val p = CanvasFit.placed(r.col, w, h, cutTop, cutBottom, crops, r.plateau, pos, if (r.split) zoom else 0f, r.inColumn)
+                val p = CanvasFit.placed(r.col, w, h, cutTop, cutBottom, crops, r.plateau, pos, r.inColumn)
                 onCoverMiddle(p, r.col, r.cover) to r.weight
             } else CanvasFit.placed(if (still) stillCol(r.col, r.cover) else r.col, w, h, cutTop, cutBottom, crops, r.plateau, pos,
-                if (r.split) zoom else 0f, r.inColumn, plateWide = plateWide && !r.split) to r.weight })
+                r.inColumn, plateWide = plateWide && !r.split) to r.weight })
+
+    /**
+     * An ordinary clip [w] × [h] at the rest [r]. [asCover], a cover screen, a phone or a split pane: one taller than the
+     * column fills its width ([CanvasFit.tall]). Else its foot is on a divider line where one fits ([CanvasFit.toLines],
+     * 3.7.2), else it stands as wide as the window gives it, cut alike at top and foot where it is taller
+     * ([CanvasFit.centred]).
+     */
+    private fun clip(r: Rest, w: Int, h: Int, asCover: Boolean, plateWide: Boolean, crops: Boolean, pos: Float = 0f): CanvasFit.Placed =
+        (if (asCover) CanvasFit.tall(r.col, w, h) else null)
+            ?: CanvasFit.toLines(r.col, w, h, r.lines)
+            ?: CanvasFit.centred(CanvasFit.placed(r.col, w, h, 0, 0, crops, r.plateau, pos, r.inColumn, plateWide = plateWide && !r.split), r.col)
 
     /**
      * 3.8.1 (user 12-22 10:14 KST on Vaundy HERO, 폴드 울트라 main's full window: "hero는 자르고 나면 거의 풀스크린인데 이렇게
      * 나옴"): a banded clip whose picture alone, as wide as the window, reaches past the last divider line has no room above
      * the plateau to be shown whole in, so it is placed as an ordinary clip of its own shape: HERO's 1080 × 1317 fills the
-     * 750dp (4.7 % of its foot off the screen). It was held to the plateau's width, 544dp (2.0.3 C3's "플래토 위에 전부 보임"
-     * and its least width). A shorter picture (a square one) still stands whole above the plateau. Null: not such a clip.
+     * 750dp (4.7 % of its foot off the screen; after 3.13.0 2.3 % at top and foot each). It was held to the plateau's
+     * width, 544dp (2.0.3 C3's "플래토 위에 전부 보임" and its least width). A shorter picture (a square one) still stands whole above the plateau. Null: not such a clip.
      */
     fun nearlyFull(r: Rest, w: Int, h: Int, cutTop: Int, cutBottom: Int, plateWide: Boolean): CanvasFit.Placed? {
         val ph = h - cutTop - cutBottom
         if (cutTop <= 0 || cutBottom <= 0 || ph <= 0 || w <= 0 || r.lines.isEmpty()) return null
         if (r.col.t + r.col.w * ph / w <= r.lines.max()) return null
-        return ownShape(r, w, h, cutTop, cutBottom, plateWide)
+        return ownShape(r, w, h, cutTop, cutBottom, asCover = false, plateWide = plateWide)
     }
 
     /**
@@ -430,7 +518,8 @@ object ClipPlace {
      * [seen], the bar screens (3.9.1: and the split pane, and the column beside the lyrics): the same size, moved down by half its foot's fade, so what is seen to end (the fade's middle,
      * as [underButtons]) is on the line and the fade is out at the title; the room that opens at the top is the glow, and
      * the picture comes out of it over as wide a band as its foot's (폴드 울트라 cover: 23dp of glow, 47dp of fade, the status
-     * bar's 36 to 44dp behind them).
+     * bar's 36 to 44dp behind them). After 3.13.0 that line is [Rest.title], half way between the lyrics and the title (the
+     * cover screen: 8dp lower, the size as it was).
      */
     fun toTitle(r: Rest, w: Int, h: Int, cutTop: Int, cutBottom: Int, pos: Float,
                 cap: Float = CanvasFit.titleCut(w.toFloat() / maxOf(1, h - cutTop - cutBottom)), seen: Boolean = false): CanvasFit.Placed? {
@@ -438,14 +527,14 @@ object ClipPlace {
         if (cutTop <= 0 || cutBottom <= 0 || ph <= 0 || w <= 0 || r.lines.isEmpty() || r.col.w <= 0f) return null
         val open = r.plateau.t - r.col.t
         val ar = w.toFloat() / ph
-        if (r.col.w / ar > open + TITLE_SLACK) return ownShape(r, w, h, cutTop, cutBottom, plateWide = false)
+        if (r.col.w / ar > open + TITLE_SLACK) return ownShape(r, w, h, cutTop, cutBottom, asCover = !r.inColumn, plateWide = false)
         val fw = maxOf(r.col.w, minOf(open * ar, r.col.w / (1f - 2f * cap)))
         val hh = fw / ar
         val fade = CanvasFit.OPEN_SOFT * r.col.w
         val soft = CanvasFit.SOFT * r.col.w
         val free = open - hh
         val down = seen && free < 0.5f
-        val t = r.col.t + if (down) free + fade / 2f else if (free < 0.5f) 0f else pos.coerceIn(0f, 1f) * free
+        val t = r.col.t + if (down) free + (r.title ?: (r.plateau.t + fade / 2f)) - r.plateau.t else if (free < 0.5f) 0f else pos.coerceIn(0f, 1f) * free
         val l = r.col.l + (r.col.w - fw) / 2f
         val s = fw / w
         return CanvasFit.Placed(Box(r.col.l, t, r.col.r, t + hh), Box(l, t - cutTop * s, l + fw, t + hh + cutBottom * s),
@@ -478,10 +567,9 @@ object ClipPlace {
     private const val TITLE_SLACK = 8f
 
     /** A banded clip's picture placed as an ordinary clip of its own shape, the file laid round it. */
-    private fun ownShape(r: Rest, w: Int, h: Int, cutTop: Int, cutBottom: Int, plateWide: Boolean): CanvasFit.Placed {
+    private fun ownShape(r: Rest, w: Int, h: Int, cutTop: Int, cutBottom: Int, asCover: Boolean, plateWide: Boolean): CanvasFit.Placed {
         val ph = h - cutTop - cutBottom
-        val p = CanvasFit.toLines(r.col, w, ph, r.lines)
-            ?: CanvasFit.placed(r.col, w, ph, 0, 0, crops = true, plateau = r.plateau, inColumn = r.inColumn, plateWide = plateWide)
+        val p = clip(r, w, ph, asCover, plateWide, crops = true)
         // (the file round its picture, the bands outside the picture's box)
         val s = p.file.w / w
         return CanvasFit.Placed(p.pic, Box(p.file.l, p.file.t - cutTop * s, p.file.r, p.file.b + cutBottom * s), p.soft, p.foot, p.top)

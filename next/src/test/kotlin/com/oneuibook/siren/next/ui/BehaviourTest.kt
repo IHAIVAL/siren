@@ -2921,7 +2921,10 @@ abstract class BehaviourRig {
         val pBand = 22 * 1280 / 100
         val pS = (pPlat.t - pStage.t) / (1280 - 2 * pBand)
         val pLeft = pv?.let { v -> val xy = IntArray(2); v.getLocationInWindow(xy); xy[0] / d }
-        val pDown = 0.06f * pStage.w
+        // (after 3.13.0, user 12-23 09:28 KST "모든 선을 그 요소간에 중간위치로": the line is half way between the lyrics' preview and
+        // the title's card, 3.7dp over the card here, its glass on)
+        val pLine = (lay().preview.b.coerceIn(pPlat.t - 12f, pPlat.t) + pPlat.t) / 2f
+        val pDown = 0.06f * pStage.w + pLine - pPlat.t
         val pWant = LBox((pStage.l + pStage.r - 720 * pS) / 2f, pStage.t + pDown - pBand * pS, (pStage.l + pStage.r + 720 * pS) / 2f, pPlat.t + pDown + pBand * pS)
         check("CV12", "폰 / 커버 화면: 띠 사이의 그림이 상단바 블러 아래부터 제목 바로 위까지, 좌우만 잘림",
             pv != null && pTop != null && pLeft != null && kotlin.math.abs(pTop - pWant.t) < 1f && kotlin.math.abs(pLeft - pWant.l) < 1f &&

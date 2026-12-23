@@ -775,14 +775,15 @@ private fun DrawScope.pictureAt(pic: androidx.compose.ui.graphics.ImageBitmap, a
 
 /**
  * 3.9.1: how much of the room over a picture's top ([fit] in [stage]) is its own blur ([TopBlur]) and not the glow: all of it
- * where the room is no more than about half the picture's [top] fade (a picture moved down to meet the title,
- * [com.oneuibook.siren.next.layout.ClipPlace.toTitle]), none where it is as wide as the fade or wider (a wide picture in the
+ * where the room is no more than three quarters of the picture's [top] fade (a picture moved down to meet the title,
+ * [com.oneuibook.siren.next.layout.ClipPlace.toTitle]: half a fade, and up to 8dp since the line above the title is half way
+ * between the lyrics and the title), none where it is as wide as the fade or wider (a wide picture in the
  * middle of its space, a tall cover photo from the cover's top).
  */
 internal fun topBlurK(fit: LBox, stage: LBox, top: Float): Float {
     val room = fit.t - stage.t
     if (room <= 0.5f || top <= 0f) return 0f
-    return ((1f - room / top) / 0.4f).coerceIn(0f, 1f)
+    return ((1f - room / top) / 0.25f).coerceIn(0f, 1f)
 }
 
 /**
