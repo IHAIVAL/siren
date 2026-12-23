@@ -8,12 +8,15 @@
 
 - 사용자 "ㄱㄱㄱㄱ"(15:21 KST, "Soloist를 PC 사이렌에 붙일 수 있는지 약관과 방법부터 조사해 볼까요?"에 대한 답).
 - Soloist = Spotify 공식의 화면 없는 Connect 재생기(Windows x86_64 지원, Premium이면 FLAC 24비트/44.1kHz, 로컬 WebSocket으로 조종).
-- 약관: 사용자가 자기 키로 자기 PC에서 돌리고 Siren이 조종하는 것은 문서가 안내하는 쓰임. 실행 파일을 Siren에 넣어 배포하는 것, 키를 넣거나 나눠 쓰는 것, 고치거나 뜯어보는 것은 금지. Siren이 대신 내려받는 것은 적힌 것이 없음.
-  **`developer.spotify.com/terms`와 `/policy`의 원문은 클라우드에서 막혀 못 읽음**(검색 발췌와 다른 앱의 인용으로 판단).
+- 약관: 사용자가 자기 키로 자기 PC에서 돌리고 Siren이 조종하는 것은 문서가 적은 쓰임("Your app or script can control it through the optional WebSocket API or soloist ctl"). 실행 파일을 Siren에 넣어 배포하는 것, 키를 넣거나 나눠 쓰는 것, 고치거나 뜯어보는 것은 금지. Siren이 사용자의 PC에서 Spotify 서버의 파일을 받아 오는 것은 적힌 것이 없음.
+  처음에는 검색 발췌로 판단했고, 15:40 KST쯤 사용자가 작업 환경 `siren`에 `developer.spotify.com`을 허용해 **약관, 정책, Soloist 문서 12쪽을 원문으로 읽음. 결론은 같음.** 개발자 약관 본문은 Soloist를 이름으로 부르지 않음(일반 조항이 걸림). 못 읽은 것은 Spotify 일반 이용 약관(`www.spotify.com`)뿐.
+- 원문에서 새로 안 것: 2.1.0부터 실제 음질을 소켓이 줌(`audio_quality`), 전용 출력(`--exclusive`), 음량 넘겨받기(`--volume-passthrough`), 시작 음량 기본 40, 포트는 data 폴더의 `ws.port`, 소켓은 기기 id를 주지 않음.
 - 모양(제안): PC의 `InAppDevice` 자리에 두 번째 구현. 코어와 폰은 그대로. 기본 꺼짐, 안 되면 웹 플레이어로.
 - 먼저 볼 것: 무손실이 실제로 오는지(spotify/soloist #3), Windows Insider에서 뜨는지(#26), 페어링(#54). 그래서 첫 단계는 로갈리 확인(S0).
 - 폰·워치: Spotify가 Android용을 내놓지 않음. 넣지 않음.
-- 사용자 결정 대기: S0부터 시작할지.
+- **사용자 결정(15:37 KST, 카드): "로갈리 확인부터 시작".** S0의 지시서는 문서 §7.1(코드는 `desktop/`만, Soloist 파일과 키는 저장소·CI·보고서에 없음). 코드 스레드를 코디네이터에게 요청함.
+- 키: Siren은 보관하지 않고 `soloist setup-api-key`의 표준 입력으로 한 번 넘김(`SecureVault`에 넣을 것이 없음). S0가 data 폴더에 키가 글자 그대로 놓이는지 봄.
+- 남은 질문(S0 뒤, 하나씩): 파일을 Siren이 받게 할지, PC3b를 접을지, `--integrator-name`으로 이름을 알릴지.
 
 ## PC판 통합 모드 (2026-12-23, 브랜치 `claude/project-thread-os092p`, `4ap90z` `32bfd014` 위)
 
