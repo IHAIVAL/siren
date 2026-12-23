@@ -392,3 +392,31 @@ tasks.withType<Test>().configureEach {
     inputs.dir(host).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("coreHost")
     systemProperty("jna.library.path", host.get().asFile.path)
 }
+
+// ---------------------------------------------------------------- the licences (licenses/, Settings > 정보 > 오픈소스 라이선스)
+// The APK is a GPL-3.0 work because InnerTubeX is in it, and has to carry the licences and notices of what is in it: made from the
+// release's own list of libraries and the core's crates, the same texts for every variant, in the assets under licenses/.
+extra["licenses.app"] = "Siren for Android"
+extra["licenses.classpath"] = "releaseRuntimeClasspath"
+extra["licenses.rust"] = mapOf("../core" to "siren-ffi")
+extra["licenses.target"] = "aarch64-linux-android"
+extra["licenses.inside"] = "../licenses/inside-phone.txt"
+extra["licenses.beside"] = listOf("../licenses/texts/onnxruntime-1.32.0.txt")
+apply(from = "../licenses/notices.gradle.kts")
+
+/** Puts the texts one folder down, where the page looks for them. */
+abstract class LicenseAssets : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val texts: ConfigurableFileCollection
+    @get:OutputDirectory abstract val out: DirectoryProperty
+
+    @TaskAction fun run() {
+        out.get().asFile.deleteRecursively()
+        texts.asFileTree.forEach { it.copyTo(out.get().file("licenses/${it.name}").asFile) }
+    }
+}
+androidComponents {
+    onVariants { v ->
+        val put = tasks.register<LicenseAssets>("put${v.name.replaceFirstChar { it.uppercase() }}Licenses") { texts.from(tasks.named("licenses")) }
+        v.sources.assets!!.addGeneratedSourceDirectory(put, LicenseAssets::out)
+    }
+}
