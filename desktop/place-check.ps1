@@ -52,6 +52,10 @@ Must "the Start menu has it" (Test-Path "$In\Menu\Siren.lnk")
 $link = (New-Object -ComObject WScript.Shell).CreateShortcut("$In\Menu\Siren.lnk")
 Must "and leads there: $($link.TargetPath) $($link.Arguments)" ($link.TargetPath -eq "$root\current\runtime\bin\javaw.exe" -and $link.WorkingDirectory -eq "$root\current" -and (Test-Path ($link.IconLocation -replace ',0$')))
 Must "Windows' list of apps has it: $(Listed)" ((Listed) -eq $own)
+Running | Stop-Process -Force
+Start-Sleep 2; Remove-Item "$root\up"
+Start-Process "$In\Menu\Siren.lnk"
+Must "it starts from the Start menu" (Until 60 { Test-Path "$root\up" })
 
 Say "a newer one, while that one runs"
 Waiting "99.0.0"

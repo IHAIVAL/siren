@@ -206,7 +206,7 @@ mod os {
             let entry = Entry {
                 file: there(&file),
                 target: there(&std::env::current_exe().expect("this program")),
-                args: "@app\\siren.args".into(),
+                args: "-Xshare:auto @app\\siren.args".into(),
                 folder: there(&dir),
                 icon: there(&dir.join("siren.ico")),
                 id: "io.github.ihaival.siren.test".into(),
@@ -238,7 +238,7 @@ mod os {
             .join()
             .expect("read back");
             assert_eq!(folder, there(&dir));
-            assert_eq!(args, "@app\\siren.args");
+            assert_eq!(args, "-Xshare:auto @app\\siren.args");
             assert_eq!(id, "io.github.ihaival.siren.test");
             let _ = std::fs::remove_dir_all(dir);
         }
