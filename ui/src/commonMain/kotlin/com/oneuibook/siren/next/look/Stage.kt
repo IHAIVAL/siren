@@ -337,7 +337,11 @@ class Stage(private val changed: () -> Unit) {
         val sv = c.save()
         if (coverRadius > 0.5f) { coverClip.rewind(); coverClip.addRoundRect(r, coverRadius, coverRadius, android.graphics.Path.Direction.CW); c.clipPath(coverClip) }
         else c.clipRect(r)
-        if (halves != null) { coverAt.set(0f, 0f, cover.width.toFloat(), cover.height.toFloat()); coverM.mapRect(coverAt); halves.draw(c, cover, coverAt, shown) }
+        if (halves != null) {
+            val x = r.left + (r.width() - cover.width * s) / 2f; val y = r.top + (r.height() - cover.height * s) / 2f
+            coverAt.set(x, y, x + cover.width * s, y + cover.height * s)
+            halves.draw(c, cover, coverAt, shown)
+        }
         else c.drawBitmap(cover, coverM, coverP)
         c.restoreToCount(sv)
     }
