@@ -188,7 +188,6 @@ object PlateauRows {
         val ql = volume.l - 3f * t - LINE_QUALITY_GAP
         val quality = Box(maxOf(mr + LINE_GAP, ql - LINE_QUALITY_MAX), cy - 11f, ql, cy + 11f)
         put(Part.QUALITY, quality, if (quality.w >= LINE_QUALITY_MIN) 1f else 0f, sp = 11.5f)
-        hidden(Part.LYRIC, Box(PAD, -MINI_PILL_H, w - PAD, 0f))
         rows(h, 0f)
     }
 
