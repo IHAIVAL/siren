@@ -139,6 +139,8 @@ compose.desktop {
 
 // ---------------------------------------------------------------- what is handed over
 
+apply(from = "notices.gradle.kts")
+
 val windows = System.getProperty("os.name").startsWith("Windows")
 interface Runs { @get:Inject val exec: ExecOperations }
 val runs = objects.newInstance<Runs>()
@@ -186,6 +188,7 @@ tasks.register<Sync>("handOver") {
     dependsOn("createDistributable")
     from(made) { exclude("SirenPc.exe", "app/SirenPc.cfg", "app/.jpackage.xml") }
     from(java.map { it.file("bin/javaw.exe") }) { into("runtime/bin") }
+    from(tasks.named("licenses")) { into("licenses") }
     into(out)
     doLast {
         val cfg = made.get().file("app/SirenPc.cfg").asFile.readLines()
