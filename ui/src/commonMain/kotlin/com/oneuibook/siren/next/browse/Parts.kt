@@ -237,13 +237,26 @@ internal const val TAG_RETRY = "load_retry"
  * the user's Cider recording, [RailGeometry]): every card [cardDp] wide, except near the right edge, where a card is
  * laid out narrower the closer its left edge comes to it, at its full height (the cover cropped, not squeezed), and the
  * cards after it close up behind it with the same gap. See [FoldingRail].
+ * Let go, every rail comes to rest with a card on the page margin, or at its end ([RailSnap]).
  */
 @Composable
 fun <T> Rail(items: List<T>, cardDp: Dp, gapDp: Int = 8, key: ((T) -> Any)? = null, scaled: Boolean = false, card: @Composable (Int, T) -> Unit) {
     val gap = (gapDp + 4).dp
     val endPad = max(4, PAGE_MARGIN - gapDp - 4).dp
     if (scaled && rememberAnimationsOn()) { FoldingRail(items, cardDp, gap, endPad, key, card); return }
+    val state = rememberLazyListState()
+    val pitch = with(LocalDensity.current) { cardDp.roundToPx() + gap.roundToPx() }
+    val fling = rememberRailFling(remember(state, pitch) {
+        object : RailPlace {
+            override val pitch = pitch
+            override val scroll get() = (state.firstVisibleItemIndex * pitch + state.firstVisibleItemScrollOffset).toFloat()
+            override val max get() = state.layoutInfo.let { i ->
+                (i.beforeContentPadding + i.totalItemsCount * pitch - i.mainAxisItemSpacing + i.afterContentPadding - i.viewportSize.width).coerceAtLeast(0).toFloat()
+            }
+        }
+    })
     LazyRow(
+        state = state, flingBehavior = fling,
         contentPadding = PaddingValues(start = PAGE_MARGIN.dp, end = endPad),
         horizontalArrangement = Arrangement.spacedBy(gap),
     ) {
@@ -253,8 +266,53 @@ fun <T> Rail(items: List<T>, cardDp: Dp, gapDp: Int = 8, key: ((T) -> Any)? = nu
     }
 }
 
-/** A folding rail's scroll range, set as it is measured (its width is known only then), read as a drag or fling scrolls it. */
-private class RailRange { var max = 0f }
+/** Where a rail stands: its scroll (px, 0 with the first card on the page margin), how far it goes, and from card to card. */
+private interface RailPlace {
+    val scroll: Float
+    val max: Float
+    val pitch: Int
+}
+
+/**
+ * A rail's fling ([RailSnap]): the platform's own, aimed a card short of where it would run out, then a spring to the next
+ * stop. (Not the list's own snapping: at the rail's end that goes back to the nearest card, the last one cut off. What is
+ * left of the speed there goes on to the overscroll, as it did.)
+ */
+@Composable
+private fun rememberRailFling(place: RailPlace): androidx.compose.foundation.gestures.TargetedFlingBehavior {
+    val decay = androidx.compose.animation.rememberSplineBasedDecay<Float>()
+    val fling = with(LocalDensity.current) { RailSnap.FLING_DP.dp.toPx() }
+    return remember(place, decay, fling) {
+        var left = 0f
+        val stops = object : androidx.compose.foundation.gestures.snapping.SnapLayoutInfoProvider {
+            override fun calculateApproachOffset(velocity: Float, decayOffset: Float) = RailSnap.approach(decayOffset, place.pitch)
+            override fun calculateSnapOffset(velocity: Float): Float {
+                val at = place.scroll
+                left = if (velocity > 0f && at >= place.max || velocity < 0f && at <= 0f) velocity else 0f
+                return RailSnap.target(at, velocity, place.pitch, place.max, fling) - at
+            }
+        }
+        val snap = androidx.compose.foundation.gestures.snapping.snapFlingBehavior(stops, decay,
+            androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = RailSnap.STIFFNESS, visibilityThreshold = 0.5f))
+        object : androidx.compose.foundation.gestures.TargetedFlingBehavior {
+            override suspend fun androidx.compose.foundation.gestures.ScrollScope.performFling(initialVelocity: Float, onRemainingDistanceUpdated: (Float) -> Unit): Float {
+                left = 0f
+                val rest = with(snap) { performFling(initialVelocity, onRemainingDistanceUpdated) }
+                return if (left != 0f) left else rest
+            }
+        }
+    }
+}
+
+/**
+ * A folding rail's place. How far it goes and its pitch are set as it is measured (its width is known only then); its scroll
+ * is kept in cards ([at]), so a card on the margin stays there when the cards get another size (a fold, the split).
+ */
+private class RailRange(val at: androidx.compose.runtime.MutableFloatState) : RailPlace {
+    override var max = 0f
+    override var pitch = 1
+    override val scroll get() = (at.floatValue * pitch).coerceIn(0f, max)
+}
 
 /**
  * The folding rail: one layout that reads the scroll position once per frame and from it works out every card's left
@@ -262,36 +320,38 @@ private class RailRange { var max = 0f }
  * place always come from the same scroll value in the same pass, so no card can be measured for one frame and placed
  * for another (2.8.x's first try measured in the cards' own nodes from the list's state and let cards overlap by a
  * frame's scrolling in a fast fling on the device, user 12-13 recording). Only the cards on screen are composed. The
- * scrolling (drag, fling, overscroll) is the platform's: Modifier.scrollable with the default fling, as LazyRow's.
+ * scrolling (drag, overscroll) is the platform's: Modifier.scrollable, as LazyRow's; its fling is every rail's ([RailSnap]).
  */
 @Composable
 private fun <T> FoldingRail(items: List<T>, cardDp: Dp, gap: Dp, endPad: Dp, key: ((T) -> Any)?, card: @Composable (Int, T) -> Unit) {
-    val scroll = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    val range = remember { RailRange() }
+    val at = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val range = remember(at) { RailRange(at) }
     val scrollState = androidx.compose.foundation.gestures.rememberScrollableState { delta ->
-        val was = scroll.floatValue
+        val was = range.scroll
         val now = (was + delta).coerceIn(0f, range.max)
-        scroll.floatValue = now
+        at.floatValue = now / range.pitch
         now - was
     }
+    val fling = rememberRailFling(range)
     val overscroll = androidx.compose.foundation.rememberOverscrollEffect()
     val slots = remember { androidx.compose.ui.layout.SubcomposeLayoutState(androidx.compose.ui.layout.SubcomposeSlotReusePolicy(4)) }
     val latest = androidx.compose.runtime.rememberUpdatedState(items)
     val latestCard = androidx.compose.runtime.rememberUpdatedState(card)
     androidx.compose.ui.layout.SubcomposeLayout(slots,
         Modifier.fillMaxWidth()
-            .semantics { horizontalScrollAxisRange = androidx.compose.ui.semantics.ScrollAxisRange({ scroll.floatValue }, { range.max }) }
+            .semantics { horizontalScrollAxisRange = androidx.compose.ui.semantics.ScrollAxisRange({ range.scroll }, { range.max }) }
             .clipToBounds()
             .overscroll(overscroll)
             // (as horizontalScroll does left to right: a finger moving left scrolls on)
-            .scrollable(scrollState, Orientation.Horizontal, overscrollEffect = overscroll, reverseDirection = true)
+            .scrollable(scrollState, Orientation.Horizontal, overscrollEffect = overscroll, reverseDirection = true, flingBehavior = fling)
     ) { c ->
         val list = latest.value
         val full = cardDp.roundToPx()
         val g = RailGeometry(list.size, full, gap.roundToPx(), PAGE_MARGIN.dp.roundToPx(), endPad.roundToPx(),
             if (c.hasBoundedWidth) c.maxWidth else full)
         range.max = g.maxScroll.toFloat()
-        val s = scroll.floatValue.coerceIn(0f, range.max)
+        range.pitch = g.pitch
+        val s = range.scroll
         val cards = g.layout(s)
         val placed = ArrayList<Pair<Int, androidx.compose.ui.layout.Placeable>>(cards.size)
         var h = 0
