@@ -108,6 +108,8 @@ sourceSets.main { rust.forEach { kotlin.srcDir(it.flatMap(RustLibrary::bindings)
 tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(appLibraries) }
 // (Java's own https drops an "Origin" it is given, Android's sends it: YouTube Music's lists are asked with one)
 val SENDS_ORIGIN = "-Dsun.net.http.allowRestrictedHeaders=true"
+// (the clean-up the app asks for when its window goes out of sight, PcApp.rest: beside the music, which is only 120 ms ahead)
+val CLEANS_BESIDE = "-XX:+ExplicitGCInvokesConcurrent"
 
 tasks.test {
     jvmArgs(SENDS_ORIGIN)
@@ -119,7 +121,7 @@ tasks.test {
 compose.desktop {
     application {
         mainClass = "com.oneuibook.siren.next.desktop.MainKt"
-        jvmArgs += SENDS_ORIGIN
+        jvmArgs += listOf(SENDS_ORIGIN, CLEANS_BESIDE)
         nativeDistributions {
             targetFormats(TargetFormat.Msi)
             packageName = "SirenPc"

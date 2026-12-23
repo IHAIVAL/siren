@@ -25,6 +25,7 @@ import com.oneuibook.siren.next.browse.ContextQueue
 import com.oneuibook.siren.next.browse.Images
 import com.oneuibook.siren.next.browse.ItemMenu
 import com.oneuibook.siren.next.browse.Items
+import com.oneuibook.siren.next.browse.KeptPics
 import com.oneuibook.siren.next.browse.RecapStore
 import com.oneuibook.siren.next.browse.SearchMerge
 import com.oneuibook.siren.next.browse.YtmLibraryPages
@@ -94,12 +95,17 @@ import com.oneuibook.siren.next.ytm.YtmStream
 import com.oneuibook.siren.next.ytm.quality
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.io.RandomAccessFile
@@ -147,6 +153,16 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
     private var fade = 1f
     /** False while the window is minimized or in the tray. */
     @Volatile var visible = true
+        set(v) {
+            if (field == v) return
+            field = v
+            if (v) { resting?.cancel(); resting = null; ahead(store.value) } else rest()
+        }
+    private var resting: Job? = null
+    /** How long the window is out of sight, or a song plays there, before the pictures are let go: a glance away costs nothing. */
+    internal var restAfterMs = 5_000L
+    /** Has the covers, mirrors and lyrics made that a state needs; set by [follow]. */
+    private var ahead: (PlayerState) -> Unit = {}
     private var lookedAt = Long.MIN_VALUE / 2
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -466,14 +482,34 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
         browse.spotify.onQueueAdd = { main.post { upNext.changed() } }
     }
 
+    /**
+     * The window is out of sight: a moment later the pictures nobody sees are let go, but for the playing song's; and so
+     * again after each song that comes while it stays so.
+     */
+    private fun rest() {
+        resting?.cancel()
+        resting = scope.launch {
+            store.state.map { it.track?.id }.distinctUntilChanged().collectLatest { id ->
+                delay(restAfterMs)
+                art.keepOnly(id)
+                Images.clearMemory()
+                KeptPics.clearMemory()
+                // (their pixels are Skia's, not Java's: Java does not notice how much they are and would clean up much later)
+                withContext(Dispatchers.IO) { System.gc() }
+            }
+        }
+    }
+
     private fun follow() {
         watch()
         val stages = SongStages(SystemClock::elapsedRealtime) { ms, f -> main.postDelayed(f, ms) }
         val tempo = TrackBpm(LyricsHttp.URL, io, File(cacheDir, TrackBpm.FILE), uriOf = { t -> folders.file(t.id.value)?.file },
             readHead = { f -> TrackBpm.head { File(f).inputStream() } }, isrcOf = { isrcOf("spotify:$it") })
         var tempoFor: TrackId? = null
-        fun ahead(s: PlayerState) {
-            art.follow(if (stages.due(SongStages.ART_AHEAD_MS)) s else s.copy(upNext = s.upNext.take(SongStages.ART_AT_ONCE)))
+        ahead = { s ->
+            // (out of sight only the playing song's: Windows' media controls show it)
+            val near = if (!visible) 0 else if (stages.due(SongStages.ART_AHEAD_MS)) Int.MAX_VALUE else SongStages.ART_AT_ONCE
+            art.follow(s.copy(upNext = s.upNext.take(near)))
             lyrics.follow(s, ahead = stages.due(SongStages.LYRICS_AHEAD_MS))
         }
         scope.launch {

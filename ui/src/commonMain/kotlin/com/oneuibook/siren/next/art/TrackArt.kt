@@ -109,6 +109,17 @@ class TrackArtStore(
         request(t, urgent = true)
     }
 
+    /**
+     * Only [playing]'s art stays in memory (the PC's window is out of sight): the others are read from the disk again when
+     * [follow] next asks for them.
+     */
+    fun keepOnly(playing: TrackId?) {
+        synchronized(this) {
+            needed.retainAll { it == playing }
+            for (id in memory.snapshot().keys) if (id != playing) { memory.remove(id); made.update { it - id } }
+        }
+    }
+
     /** A song's picture changed (the user's own cover for an on-device album): it is made again from [t]'s address now. */
     fun remake(t: Track) {
         // (3.3.0: a read or a sheet of its old picture still under way is dropped, so it never lands over the new one)
