@@ -959,7 +959,8 @@ fun PlayerScreen(
             // (the sheet's face behind the icons, SheetLook.face: always a dark one)
             val faceAtBar = sheetK >= 1f && lay.strip.t - lay.faceOver < o.t + win.insets.top / 2f
             val barLight = if (turned || faceAtBar) false else topLight.bar
-            val playerInk = StatusInk.playerSays(fullTop, clipUnderBar && clipK >= 0.5f, lay.lyricsAlpha >= 0.5f, barLight, beside, pagesLight = !themeDark)
+            val playerInk = StatusInk.playerSays(fullTop, clipUnderBar && clipK >= 0.5f, lay.lyricsAlpha >= 0.5f, barLight, beside, pagesLight = !themeDark,
+                gap = !kind.split && lay.pages != null && com.oneuibook.siren.next.UnderPlayer.blackAtBar(motion.open.value, win.h, win.insets.top))
             androidx.compose.runtime.SideEffect {
                 StatusInk.player = playerInk
                 veilPages = win.statusBar && StatusInk.veil(beside, playerInk, !themeDark)

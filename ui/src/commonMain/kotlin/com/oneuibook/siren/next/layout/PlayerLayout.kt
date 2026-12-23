@@ -535,8 +535,17 @@ object Layout {
 
     /** Share of the opening by which the bar's text has faded out (old BAR_TEXT_GONE). */
     const val BAR_TEXT_GONE = 0.35f
-    /** Share of the opening by which the pane covers the music bar. */
+    /** Share of the opening by which the pane covers the music bar beside the pages, the most it is anywhere ([opaqueAt]). */
     const val GROW_OPAQUE = 0.1f
+    /** Over the pages the pane covers the bar once its top is this far up, dp: as far as the finger had to go for it when all of the way was 280dp. */
+    const val OPAQUE_DP = 28f
+
+    /** How far the pane's top goes from the bar at [spot] to the window's top, dp: the finger takes it along (docs/CIDER_MOTION_PLAN.md 8-3). */
+    fun openTravel(spot: BarSpot): Float = spot.bar.t.coerceAtLeast(120f)
+
+    /** Share of the opening by which the pane covers the music bar at [spot]. */
+    fun opaqueAt(kind: WindowKind, spot: BarSpot): Float =
+        if (kind.split) GROW_OPAQUE else minOf(GROW_OPAQUE, OPAQUE_DP / openTravel(spot))
 
     /**
      * The player [k] of the way open (old NowPlaying.dispatchDraw, value for value): its rect goes from the music bar to
@@ -561,7 +570,7 @@ object Layout {
         return l.copy(
             pane = pane, frame = rest, scale = sc, cover = cover, sheet = sheetOf(cover), paneR = if (k >= 0.999f) 0f else r,
             paneRL = if (k >= 0.999f) 0f else r,
-            paneAlpha = (k / GROW_OPAQUE).coerceIn(0f, 1f), barText = 1f - smooth((k / BAR_TEXT_GONE).coerceIn(0f, 1f)), bar = BarSpot(bar, art),
+            paneAlpha = (k / opaqueAt(WindowKind.of(win), from)).coerceIn(0f, 1f), barText = 1f - smooth((k / BAR_TEXT_GONE).coerceIn(0f, 1f)), bar = BarSpot(bar, art),
         )
     }
 

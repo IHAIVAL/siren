@@ -269,15 +269,21 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
             }
         }
         val host = remember { object : PlayerHost { override fun output() = pm.output() } }
-        // the music bar's drag up opens the player with the finger: beside the pages its top edge goes with the finger
-        // from the bar's place to the window's top; elsewhere it is open after 280dp (old MainActivity.OPEN_DRAG_DP)
-        val span = if (kind.split) com.oneuibook.siren.next.ui.Dock.spot(win).bar.t.coerceAtLeast(120f) else OPEN_DRAG_DP
-        val lift = remember(span) { { dy: Float -> motion.drag(motion.open, -dy / span); Unit } }
-        // (old MainActivity.onMiniDragEnd: open on a flick up faster than 400dp/s, or past 35% when not flung down)
-        val letGo = remember(span) { { vy: Float ->
-            val k = motion.open.value
-            motion.run(motion.open, if (vy < -OPEN_FLING_DP || (vy <= OPEN_FLING_DP && k > 0.35f)) 1f else 0f, -vy / span); Unit
+        // the music bar's drag up opens the player with the finger: its top edge goes with the finger from the bar's place
+        // to the window's top (docs/CIDER_MOTION_PLAN.md 8-3; over the whole window it was open after 280dp, old
+        // MainActivity.OPEN_DRAG_DP, and ran away from the finger)
+        val barFolded = remember { mutableStateOf(false) }
+        val spot = remember(win) { { com.oneuibook.siren.next.ui.Dock.spot(win, barFolded.value && app.browse.nav.collapses.value) } }
+        val lift = remember(spot) { { dy: Float -> motion.drag(motion.open, -dy / com.oneuibook.siren.next.layout.Layout.openTravel(spot())); Unit } }
+        // (old MainActivity.onMiniDragEnd: open on a flick up faster than 400dp/s, or pulled far enough when not flung down)
+        val letGo = remember(spot, kind) { { vy: Float ->
+            val span = com.oneuibook.siren.next.layout.Layout.openTravel(spot())
+            val far = motion.open.value * span > if (kind.split) OPEN_PAST_BESIDE * span else OPEN_PAST_DP
+            motion.run(motion.open, if (vy < -OPEN_FLING_DP || (vy <= OPEN_FLING_DP && far)) 1f else 0f, -vy / span); Unit
         } }
+        val barCovered = remember(spot, kind) { { motion.open.value >= com.oneuibook.siren.next.layout.Layout.opaqueAt(kind, spot()) } }
+        // (the pages shrink and the tabs go down under a player that comes over the whole window, not beside one)
+        val under = remember(kind, motion) { if (kind.split) ({ 0f }) else ({ motion.open.value }) }
         // (the app under the menus is recorded: their glass blurs it, old GlassMenu over Glass.Backdrop. Ally QA 12-06: the
         // old sheets were frosted with the cover's colours in them, Next's plain white)
         val appBack = rememberHazeState()
@@ -285,7 +291,6 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
             // (the pages make room for the player beside them once it is there, not on its way: b32 item 2; the music bar
             // is drawn until the player growing out of it covers it)
             val beside by remember(motion) { androidx.compose.runtime.computedStateOf { motion.open.value >= 1f } }
-            val barFolded = remember { mutableStateOf(false) }
             PlayerScreen(app, win, motion, host, plateau, barFolded = { barFolded.value && app.browse.nav.collapses.value }) { mod, besideW ->
                 val move = remember(besideW, motion) { if (besideW > 0f) com.oneuibook.siren.next.browse.SplitMove({ motion.open.value }, besideW) else null }
                 // (b83 item 7: an album page's moving cover stops under the player: a phone's player over the pages, the
@@ -294,7 +299,7 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
                     if (besideW > 0f) ({ motion.expand.value >= 1f }) else ({ motion.open.value >= com.oneuibook.siren.next.layout.Layout.GROW_OPAQUE })
                 }
                 androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.browse.LocalPagesCovered provides covered) {
-                    Pages(app, mod, win, kind, actions, beside, barFolded, { motion.open.value >= com.oneuibook.siren.next.layout.Layout.GROW_OPAQUE }, lift, letGo, move, miniDown = motion::drawAhead) { motion.run(motion.open, 1f) }
+                    Pages(app, mod, win, kind, actions, beside, barFolded, barCovered, lift, letGo, move, miniDown = motion::drawAhead, under = under) { motion.run(motion.open, 1f) }
                 }
             }
         }
@@ -412,8 +417,9 @@ private class ShellActions(app: SirenApp, private val activity: Activity, privat
 
 /** The music bar's drag up opens the player when let go faster than this (dp a second, old Ui.dpf(400)). */
 private const val OPEN_FLING_DP = 400f
-/** Old MainActivity.OPEN_DRAG_DP: the music bar dragged this far up has the player open. */
-private const val OPEN_DRAG_DP = 280f
+/** Or past this: dp of the finger's way where the player comes over the whole window, a share of all of it beside the pages (old: 35 %, of 280dp). */
+private const val OPEN_PAST_DP = 100f
+private const val OPEN_PAST_BESIDE = 0.35f
 
 /** Settings > 화면 > 펼쳤을 때 플레이어: how a player opened on the cover screen shows once the phone is unfolded. */
 const val UNFOLD_PLAYER = "unfold_player"

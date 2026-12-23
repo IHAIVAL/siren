@@ -33,9 +33,13 @@ object StatusInk {
      * clock. Android draws a window's whole status bar in one colour, so the pane under the more important end says it, and
      * dark icons are said only where the pages ([pagesLight]) are light too: light icons can be helped by a veil over the
      * light pane ([veil]), dark ones on a dark pane by nothing.
+     *
+     * 3.15.0: on its way up over the pages, whose tops have come down from under the bar ([gap], [com.oneuibook.siren.next.UnderPlayer]): the
+     * black behind them is there.
      */
-    fun playerSays(fullTop: Boolean, clipUnderBar: Boolean, lyrics: Boolean, light: Boolean? = null, beside: Boolean = false, pagesLight: Boolean = true): Boolean? {
-        if (!fullTop && !beside) return null
+    fun playerSays(fullTop: Boolean, clipUnderBar: Boolean, lyrics: Boolean, light: Boolean? = null, beside: Boolean = false, pagesLight: Boolean = true,
+                   gap: Boolean = false): Boolean? {
+        if (!fullTop && !beside) return if (gap) false else null
         val own = if (lyrics) false else light ?: if (clipUnderBar) false else null
         return if (own == true && beside && !pagesLight) false else own
     }
