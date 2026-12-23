@@ -29,7 +29,7 @@ import java.io.File
  * YouTube Music through InnerTubeX (user card 12-13 02:12 KST "InnerTubeX 라이브러리 추가"; user 12-13 "국내는 무료
  * 없다니까?", "bitchord 구현법을 참고해 걍 안되는건 전부"): the account the user signed in with ([YtmAuth], their own
  * cookie; nobody else's) asks for the song, as BitChord does, so a Premium account gets its own audio (Opus ~256 kbps,
- * itag 774) instead of the signed-out 128 kbps. InnerTubeX picks the client, solves the player's cipher (QuickJS) and asks
+ * itag 774) instead of the signed-out 128 kbps. InnerTubeX picks the client, solves the player's cipher (QuackJS) and asks
  * [YtmBotGuard] for PO tokens. Its answer becomes a [YtmAudio] played the same way (the core's ranges, memory only, nothing
  * saved). HLS and SABR answers are not taken (the platform player reads plain ranges). Null, or nothing set up: the
  * signed-out clients of [YtmStream] are asked as before. Addresses, cookies and tokens are never logged or reported.
@@ -87,27 +87,16 @@ object YtmItx {
             val inner = InnerTube(http, logger = log)
             val store = RemotePlayerConfigStore(http, repo, log)
             val cipher = YouTubeCipherService(http, store, log)
-            val dir = File(c.cacheDir, "itx_players").apply { mkdirs() }
-            runBlocking {
-                cipher.setPreprocessedPlayerCache(
-                    { key -> File(dir, safe(key)).takeIf { it.isFile }?.readText() },
-                    { key, v -> val f = File(dir, safe(key)); if (v == null) f.delete() else f.writeText(v); trim(dir) },
-                )
-            }
+            // (the players kept here for InnerTubeX 0.7.0; it reads none since 0.14.0)
+            File(c.cacheDir, "itx_players").deleteRecursively()
             val guard = YtmBotGuard(c)
-            val ex = InnerTubeExtractor(YtConfigParserImpl(http, inner, store, log), cipher, inner, tokenProvider = guard, logger = log)
+            val ex = InnerTubeExtractor(YtConfigParserImpl(http, inner, store, log, cipher), cipher, inner, tokenProvider = guard, logger = log)
             return Parts(inner, ex, guard, http).also { parts = it }
         }
     }
 
-    /** Builds the parts a first song would wait for (the client, the cipher's kept answers); true when built. No request about a song. */
+    /** Builds the parts a first song would wait for (the client, the kept table of players); true when built. No request about a song. */
     fun warm(): Boolean = parts() != null
-
-    private fun safe(key: String) = key.replace(Regex("[^A-Za-z0-9._-]"), "_").take(120)
-
-    private fun trim(dir: File) {
-        dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(3)?.forEach { it.delete() }
-    }
 
     /**
      * [videoId]'s audio through InnerTubeX, signed in when the user is ([YtmAuth.playerCookie]); [excluded]: InnerTubeX

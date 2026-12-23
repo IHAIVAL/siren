@@ -22,11 +22,11 @@ dependencies {
     // the bindings UniFFI writes call the libraries through JNA (the phone's version)
     implementation("net.java.dev.jna:jna:5.19.1")
     // YouTube Music, the phone's way and versions (../next/build.gradle.kts): user card 12-23 04:31 KST "InnerTubeX와 Ktor 넣기".
-    // InnerTubeX is GPL-3.0, so the PC app that carries it is a GPL-3.0 work.
-    implementation("com.github.MetrolistGroup.innertubex:innertubex-desktop:v0.7.0")
-    implementation("io.ktor:ktor-client-android:3.5.2")
-    implementation("io.ktor:ktor-client-content-negotiation:3.5.2")
-    implementation("io.ktor:ktor-serialization-kotlinx-json:3.5.2")
+    // InnerTubeX is GPL-3.0, so the PC app that carries it is a GPL-3.0 work (as is QuackJS, which it brings).
+    implementation("com.github.MetrolistGroup.innertubex:innertubex-desktop:v0.14.0")
+    implementation("io.ktor:ktor-client-android:3.6.2")
+    implementation("io.ktor:ktor-client-content-negotiation:3.6.2")
+    implementation("io.ktor:ktor-serialization-kotlinx-json:3.6.2")
     testImplementation("junit:junit:4.13.2")
 }
 
