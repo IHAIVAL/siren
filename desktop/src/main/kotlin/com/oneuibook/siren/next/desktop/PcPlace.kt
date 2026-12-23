@@ -8,6 +8,7 @@ import com.oneuibook.siren.next.desktop.ffi.putEntry
 import com.oneuibook.siren.next.desktop.ffi.putListed
 import java.io.File
 import java.io.IOException
+import java.lang.ProcessBuilder.Redirect.DISCARD
 import java.nio.charset.Charset
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
@@ -92,8 +93,8 @@ class PcPlace(val here: File?, val root: File, private val menu: PcMenu, private
 
     /** Starts the Siren in [app]. */
     fun start(app: File, vararg args: String): Process = run(app, listOf(java(app).path, "@app/siren.args") + args + more)
-    /** Tests start something else. */
-    internal var run: (File, List<String>) -> Process = { at, line -> ProcessBuilder(line).directory(at).start() }
+    /** Tests start something else. (What it says goes nowhere: nobody here reads it, and Windows would hold it up after 4 KB.) */
+    internal var run: (File, List<String>) -> Process = { at, line -> ProcessBuilder(line).directory(at).redirectOutput(DISCARD).redirectError(DISCARD).start() }
 
     /** [current] has shown its window: said by it, waited for by the one that put it there. */
     fun isUp() { if (installed) runCatching { up.writeText(VERSION) } }

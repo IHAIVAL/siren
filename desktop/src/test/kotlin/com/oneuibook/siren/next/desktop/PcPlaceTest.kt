@@ -22,6 +22,7 @@ import java.security.KeyPairGenerator
 import java.security.MessageDigest
 import java.security.Signature
 import java.util.Base64
+import java.util.concurrent.TimeUnit
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -101,6 +102,13 @@ class PcPlaceTest {
         assertEquals(listOf("current 0.7.0", "Siren 0.7.0 $FELL_BACK"), lines)
         assertFalse(File(root, "current").exists())
         assertNull(menu.at)
+    }
+
+    @Test fun `a Siren that says a lot while it starts, or while it fails to, is not held up`() {
+        // (Java's own list of settings: more than Windows and Linux keep of what nobody reads)
+        val p = place(null).run(root.also { it.mkdirs() }, listOf(File(System.getProperty("java.home"), "bin/java").path, "-XX:+PrintFlagsFinal", "-version"))
+        try { assertTrue(p.waitFor(30, TimeUnit.SECONDS)) } finally { p.destroyForcibly() }
+        assertEquals(0, p.exitValue())
     }
 
     @Test fun `half a Siren takes no place`() {
