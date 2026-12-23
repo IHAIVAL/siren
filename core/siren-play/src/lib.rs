@@ -233,7 +233,13 @@ impl Player {
     }
 
     /// The players and the app are there: Spotify's, what is known of its songs, and the app around them.
-    pub fn join(&self, spotify: Arc<Spotify>, known: Arc<Known>, host: Arc<dyn Host>) {
+    pub fn join(self: &Arc<Self>, spotify: Arc<Spotify>, known: Arc<Known>, host: Arc<dyn Host>) {
+        let me = Arc::downgrade(self);
+        spotify.on_came(move || {
+            if let Some(p) = me.upgrade() {
+                p.run(Brain::spotify_came);
+            }
+        });
         self.run(move |b| {
             b.book.spotify = Some(spotify);
             b.book.known = known;

@@ -170,6 +170,20 @@ impl Brain {
         }
     }
 
+    /// Spotify was started on this device from another one while this device's own player had the song: its song stops as it
+    /// does for a play asked here, and Spotify, which plays already, takes the player.
+    pub(crate) fn spotify_came(&mut self) {
+        let Some(s) = self.book.spotify.clone() else { return };
+        if self.book.host.remote() || !s.yielded() {
+            return;
+        }
+        self.shared_clear();
+        self.clear_stand_in();
+        self.phone_stop_for_other();
+        s.of_queue(false);
+        s.take_player();
+    }
+
     /// Songs of this device's own player from the `index`-th; `key`, `title`: the album or artist they are played from.
     pub fn play_phone(
         &mut self,
