@@ -707,6 +707,96 @@ fn a_late_start_that_takes_the_audio_focus_does_not_silence_the_phones_song() {
     }
 }
 
+/// The app's own late Spotify song, just paused again under the phone's, whose player has not heard of the audio focus yet.
+fn hushed() -> App {
+    let a = App::new();
+    a.play_spotify("S");
+    a.pass(100);
+    a.play(file(7));
+    a.pass(START_MS);
+    assert_eq!(a.sounds(), (true, false), "the page was paused again");
+    assert!(a.rig.w().due.iter().all(|d| !matches!(d.1, Due::FocusLost)));
+    a
+}
+
+/// The app's thread stands still: what is due meanwhile comes after, in its order.
+fn stall(a: &App, ms: i64) {
+    a.rig.w().now += ms;
+}
+
+/// (seen on a slow emulator: the focus's word was handled 1.6 s and more after the page was paused, and the song stayed paused)
+#[test]
+fn nor_does_one_whose_word_the_app_comes_to_late() {
+    // the word was there in time, the app was not
+    for still in [1_600, 2_100, 3_000, 3_700] {
+        let a = hushed();
+        a.rig.w().after(200, Due::FocusLost);
+        stall(&a, still);
+        a.pass(1);
+        assert_eq!(a.sounds(), (false, false), "handled only now");
+        a.pass(1_000);
+        a.only_phone("local:7");
+        assert!(a.rig.w().focus, "it has the audio focus back");
+        a.pass(20_000);
+        a.only_phone("local:7");
+    }
+    // the page's sound is on that thread too: it asked for the focus after the app stood still
+    let a = hushed();
+    a.pass(100);
+    stall(&a, 2_000);
+    a.rig.w().after(400, Due::FocusLost);
+    a.pass(3_000);
+    a.only_phone("local:7");
+    // slow all along, as the emulator was: it comes to a word up to a second late, again and again
+    let a = hushed();
+    a.rig.w().after(2_500, Due::FocusLost);
+    for _ in 0..4 {
+        a.pass(100);
+        stall(&a, 900);
+    }
+    a.pass(1_000);
+    a.only_phone("local:7");
+    // late once more just before the song plays on
+    let a = hushed();
+    a.rig.w().after(200, Due::FocusLost);
+    a.pass(250);
+    stall(&a, 2_500);
+    a.pass(1_000);
+    a.only_phone("local:7");
+}
+
+/// Another app the user starts soon after keeps the sound: the app was not late, or not by that much.
+#[test]
+fn another_app_started_soon_after_is_not_played_over() {
+    let silent = |a: &App, when: &str| {
+        a.pass(10_000);
+        assert_eq!(a.sounds(), (false, false), "{when}");
+        assert!(!a.shown().1);
+    };
+    for ms in [1_600, 2_000, 2_500, 3_000, 3_500, 4_000] {
+        let a = hushed();
+        a.rig.w().after(ms, Due::FocusLost);
+        silent(&a, &format!("{ms} ms after"));
+    }
+    // the app stood still for a second, and had time enough after that
+    let a = hushed();
+    a.pass(100);
+    stall(&a, 1_000);
+    a.rig.w().after(2_000, Due::FocusLost);
+    silent(&a, "after a short halt");
+    // it came to a word late that came late itself
+    let a = hushed();
+    a.rig.w().after(2_000, Due::FocusLost);
+    a.pass(1_900);
+    stall(&a, 1_500);
+    silent(&a, "a late word of another app");
+    // however late the app is, four seconds are the most
+    let a = hushed();
+    a.rig.w().after(200, Due::FocusLost);
+    stall(&a, 4_500);
+    silent(&a, "after a long halt");
+}
+
 /// A pause of the user's own meanwhile stays.
 #[test]
 fn a_song_paused_by_hand_is_not_started_by_it() {
