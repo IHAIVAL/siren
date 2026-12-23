@@ -3,6 +3,8 @@ package com.oneuibook.siren.next.watch
 import android.net.Uri
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import com.google.android.gms.tasks.Task
+import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.PutDataRequest
 import com.google.android.gms.wearable.Wearable
@@ -26,6 +28,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -47,7 +51,10 @@ class SirenWatch : WearableListenerService() {
         // (from now on this phone tells its watch what plays: [follow])
         val p = prefs(app)
         if (!p.getBoolean(KNOWN, false)) { p.edit().putBoolean(KNOWN, true).apply(); app.main.post { follow(app) } }
-        app.main.post { desk(app).ask(e.sourceNodeId, a) }
+        app.main.post {
+            if (a.what == WatchAsk.OPEN) heard(app, e.sourceNodeId, a.build)
+            desk(app).ask(e.sourceNodeId, a)
+        }
     }
 
     companion object {
@@ -74,6 +81,30 @@ class SirenWatch : WearableListenerService() {
             }, System::currentTimeMillis).also { news = it }
             CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch { app.store.state.collect { n.on(it, app.holdsSession(it)) } }
         }
+
+        /** The last a watch's Siren said of its build since the app's start (Settings > 워치 waits for it after an install). */
+        val said: StateFlow<WatchSaid?> get() = _said
+        private val _said = MutableStateFlow<WatchSaid?>(null)
+
+        private fun heard(app: SirenApp, node: String, build: Long) {
+            _said.value = WatchSaid(build, android.os.SystemClock.elapsedRealtime())
+            val p = prefs(app)
+            if (p.getLong("build_$node", -1) != build) p.edit().putLong("build_$node", build).putLong("build_at_$node", System.currentTimeMillis()).apply()
+        }
+
+        /** The watches connected now, and the Siren on each ([WatchBuilds]); null: Google Play services does not say. */
+        suspend fun watches(app: SirenApp): List<WatchSeen>? {
+            val nodes = Wearable.getNodeClient(app).connectedNodes.orNull() ?: return null
+            val all = Wearable.getCapabilityClient(app).getAllCapabilities(CapabilityClient.FILTER_ALL).orNull().orEmpty()
+            val p = prefs(app)
+            return nodes.map { n ->
+                WatchSeen(n.displayName, WatchBuilds.of(all.filterValues { c -> c.nodes.any { it.id == n.id } }.keys,
+                    p.getLong("build_${n.id}", -1).takeIf { it >= 0 }, System.currentTimeMillis() - p.getLong("build_at_${n.id}", 0)))
+            }
+        }
+
+        private suspend fun <T> Task<T>.orNull(): T? =
+            suspendCancellableCoroutine { c -> addOnCompleteListener { if (c.isActive) c.resume(if (it.isSuccessful) it.result else null) } }
 
         private fun port(app: SirenApp) = object : WatchDesk.Port {
             override fun send(node: String, path: String, bytes: ByteArray, lost: () -> Unit) {

@@ -1,0 +1,207 @@
+package com.oneuibook.siren.next.output
+
+import android.media.AudioFormat
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.output.SignalFacts.Offer
+import com.oneuibook.siren.next.output.SignalFacts.Out
+import com.oneuibook.siren.next.output.SignalFacts.Settings
+import com.oneuibook.siren.next.output.SignalFacts.Song
+import com.oneuibook.siren.next.output.SignalFacts.Volume
+import com.oneuibook.siren.next.output.SignalFacts.Wired
+import com.oneuibook.siren.next.output.SignalPath.Mark
+import com.oneuibook.siren.next.state.OutputDevice.Kind
+import com.oneuibook.siren.next.state.Quality
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+/** docs/WIRED_LOSSLESS_PLAN.md W1: the page says what was read of the sound's way out, and that the rest is not known. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "ko")
+class SignalPathTest {
+    private val c = RuntimeEnvironment.getApplication()
+    private fun s(res: Int, vararg a: Any) = c.getString(res, *a)
+    private fun path(f: SignalFacts) = SignalPath.of(f) { res, a -> c.getString(res, *a) }
+
+    private val cd = Quality("FLAC", 0, 16, 44.1f)
+    private val hiRes = Quality("FLAC", 0, 24, 96f)
+    private val dac = Wired(7, "Test DAC", usb = true, rates = listOf(44_100, 48_000, 96_000, 384_000),
+        encodings = listOf(AudioFormat.ENCODING_PCM_16BIT, AudioFormat.ENCODING_PCM_32BIT), channels = listOf(2), offers = emptyList())
+    /** A CD song through a USB DAC, nothing in the way. */
+    private val clean = SignalFacts(Song.FILE, quality = cd, engine = SignalFacts.Engine.CORE, trackHz = 44_100, volume = Volume(15, 15, 0f), mixerHz = 44_100,
+        out = Out(Kind.USB, "Test DAC", id = 7), wired = listOf(dac), sdk = 36, android = "16")
+
+    private fun SignalPath.step(tag: Int, vararg a: Any) = steps.single { it.tag == s(tag, *a) }
+
+    @Test fun theSameRateIsAsFarAsAnAppCanSee() {
+        val p = path(clean)
+        assertEquals(s(R.string.sig_same), p.head.value)
+        assertEquals("blue, not green: the phone's inside is not seen", Mark.PART, p.head.mark)
+        assertTrue(p.head.note, "44.1kHz" in p.head.note)
+        assertEquals("FLAC · 44.1kHz / 16bit", p.step(R.string.sig_source).value)
+        assertEquals(Mark.OK, p.step(R.string.sig_siren).mark)
+        assertEquals("100% (0.0dB)", p.step(R.string.sig_volume).value)
+        assertEquals("44.1kHz 그대로", p.step(R.string.sig_android).value)
+        assertEquals("the hop inside the phone is never said to be known", Mark.UNSEEN, p.step(R.string.sig_inside_usb, s(R.string.this_phone)).mark)
+        assertEquals("Test DAC · 최대 384kHz / 32bit", p.step(R.string.bpa_step_output).value)
+        assertEquals("nor the rate the DAC runs at", s(R.string.sig_device_usb_note), p.step(R.string.bpa_step_output).note)
+    }
+
+    @Test fun aSongAndroidConvertsIsSaidWithBothRates() {
+        val p = path(clean.copy(mixerHz = 48_000))
+        assertEquals(s(R.string.sig_converted), p.head.value)
+        assertEquals("곡은 44.1kHz인데 나가면서 48kHz로 바뀝니다.", p.head.note)
+        assertEquals(Mark.CHANGED, p.step(R.string.sig_android).mark)
+        assertEquals("44.1kHz에서 48kHz로", p.step(R.string.sig_android).value)
+    }
+
+    @Test fun aSongFittedToTheOneBeforeIsSirensOwnDoing() {
+        val p = path(clean.copy(quality = hiRes, trackHz = 44_100))
+        assertEquals("곡은 96kHz인데 나가면서 44.1kHz로 바뀝니다.", p.head.note)
+        assertEquals("44.1kHz에 맞춤", p.step(R.string.sig_siren).value)
+        assertEquals("Android passes on what it was given", Mark.OK, p.step(R.string.sig_android).mark)
+    }
+
+    @Test fun settingsThatChangeTheSoundAreNamed() {
+        val p = path(clean.copy(set = Settings(crossfadeS = 5, gain = 0.5f, balance = -10, pauseFade = true), volume = Volume(7, 15, -12.34f)))
+        assertEquals(s(R.string.sig_set), p.head.value)
+        val siren = p.step(R.string.sig_siren)
+        assertEquals("음량 평준화 -6.0dB · 밸런스 L 10% · 크로스페이드 5초 · 일시정지 페이드", siren.value)
+        assertEquals(s(R.string.sig_siren_on_note), siren.note)
+        assertEquals("47% (-12.3dB)", p.step(R.string.sig_volume).value)
+        assertEquals(Mark.CHANGED, p.step(R.string.sig_volume).mark)
+        assertEquals("only at the ends", s(R.string.sig_siren_ends_note), path(clean.copy(set = Settings(crossfadeS = 5))).step(R.string.sig_siren).note)
+    }
+
+    @Test fun lossyBluetoothSpotifyAwayAndNothing() {
+        val aac = path(clean.copy(song = Song.YTM, quality = Quality("AAC", 256, 0, 44.1f)))
+        assertEquals(s(R.string.sig_lossy), aac.head.value)
+        assertEquals("AAC · 256kbps · 44.1kHz", aac.step(R.string.sig_source).value)
+
+        val bt = path(clean.copy(out = Out(Kind.BLUETOOTH, "내 버즈", "SSC · 24bit / 48kHz"), wired = emptyList()))
+        assertEquals(s(R.string.sig_bt), bt.head.value)
+        assertEquals("내 버즈 · SSC · 24bit / 48kHz", bt.step(R.string.bpa_step_output).value)
+
+        val spotify = path(SignalFacts(Song.SPOTIFY, engine = SignalFacts.Engine.WEB, mixerHz = 48_000, set = Settings(crossfadeS = 5)))
+        assertEquals(Mark.UNSEEN, spotify.head.mark)
+        assertEquals(Mark.UNSEEN, spotify.step(R.string.sig_source).mark)
+        assertEquals("Siren's settings do not reach Spotify's player", s(R.string.sig_siren_past), spotify.step(R.string.sig_siren).value)
+        assertEquals("48kHz", spotify.step(R.string.sig_android).value)
+
+        val away = path(SignalFacts(Song.AWAY, away = "거실 TV"))
+        assertTrue(away.head.note, "거실 TV" in away.head.note)
+        assertTrue("nothing of this phone's is told for it", away.steps.isEmpty())
+        assertEquals(s(R.string.sig_none), path(SignalFacts()).head.value)
+        assertTrue(path(SignalFacts()).steps.isEmpty())
+    }
+
+    @Test fun whatWasNotReadIsNotGuessed() {
+        val p = path(clean.copy(quality = null, mixerHz = 0, volume = null, trackHz = 0))
+        assertEquals(s(R.string.sig_unknown), p.head.value)
+        for (tag in listOf(R.string.sig_source, R.string.sig_volume, R.string.sig_android)) assertEquals(s(tag), Mark.UNSEEN, p.step(tag).mark)
+        assertEquals("Android's own player: Siren does not see its samples", Mark.UNSEEN, path(clean.copy(engine = SignalFacts.Engine.PHONE, trackHz = 0)).step(R.string.sig_siren).mark)
+    }
+
+    private fun offers(vararg o: Offer) = path(clean.copy(wired = listOf(dac.copy(offers = o.toList())))).wired.single()
+    private fun SignalPath.Diagnosis.row(tag: Int) = rows.single { it.tag == s(tag) }
+
+    @Test fun aPhoneThatOffersBitPerfect() {
+        val d = offers(Offer(44_100, AudioFormat.ENCODING_PCM_16BIT, 2, true), Offer(96_000, AudioFormat.ENCODING_PCM_24BIT_PACKED, 2, true), Offer(48_000, AudioFormat.ENCODING_PCM_16BIT, 2, false))
+        assertEquals("Test DAC", d.name)
+        assertEquals(s(R.string.sig_wired_exact), d.head.value)
+        assertEquals(Mark.OK, d.head.mark)
+        assertEquals("44.1 · 96kHz / 16 · 24bit", d.row(R.string.sig_row_exact).value)
+        assertEquals("48kHz / 16bit", d.row(R.string.sig_row_own).value)
+        assertEquals(Mark.YES, d.row(R.string.sig_row_cd).mark)
+    }
+
+    @Test fun bitPerfectOnlyAtTheDacsTopRateIsNotForCdSongs() {
+        val d = offers(Offer(384_000, AudioFormat.ENCODING_PCM_32BIT, 2, true), Offer(44_100, AudioFormat.ENCODING_PCM_16BIT, 2, false))
+        assertEquals(Mark.PART, d.head.mark)
+        assertEquals(s(R.string.sig_wired_exact_no_cd_note, s(R.string.this_phone)), d.head.note)
+        assertEquals("384kHz / 32bit", d.row(R.string.sig_row_exact).value)
+    }
+
+    @Test fun aPhoneThatOffersOnlyMixedOutputs() {
+        val with = offers(Offer(44_100, AudioFormat.ENCODING_PCM_16BIT, 2, false), Offer(48_000, AudioFormat.ENCODING_PCM_16BIT, 2, false))
+        assertEquals(s(R.string.sig_wired_rates), with.head.value)
+        assertEquals(Mark.PART, with.head.mark)
+        assertEquals(Mark.NO, with.row(R.string.sig_row_exact).mark)
+        assertEquals(s(R.string.sig_no), with.row(R.string.sig_row_exact).value)
+
+        val without = offers(Offer(48_000, AudioFormat.ENCODING_PCM_16BIT, 2, false))
+        assertEquals(s(R.string.sig_wired_nothing), without.head.value)
+        assertEquals("no 44.1: a CD song is converted", s(R.string.sig_wired_no_cd_note, s(R.string.this_phone)), without.head.note)
+        assertEquals(Mark.NO, without.row(R.string.sig_row_cd).mark)
+    }
+
+    @Test fun aPhoneThatOffersNothing() {
+        val d = offers()
+        assertEquals(s(R.string.sig_wired_nothing), d.head.value)
+        assertEquals(listOf(Mark.NO, Mark.NO, Mark.OK, Mark.OK), d.rows.map { it.mark })
+        assertEquals("what the DAC takes is told all the same", "44.1 · 48 · 96 · 384kHz / 16 · 32bit", d.row(R.string.sig_row_takes).value)
+        assertEquals("Android 16", d.row(R.string.this_phone).value)
+        assertTrue("a tablet is called one", s(R.string.this_tablet) in path(clean.copy(tablet = true)).wired.single().head.note)
+    }
+
+    @Test fun whenItCouldNotBeAsked() {
+        fun head(w: Wired) = path(clean.copy(wired = listOf(w))).wired.single().head
+        assertEquals(s(R.string.sig_wired_old), head(dac.copy(offers = null)).value)
+        assertEquals("a refusal is not a no", Mark.UNSEEN, head(dac.copy(offers = null, trouble = "SecurityException")).mark)
+        assertEquals(s(R.string.sig_wired_analog), head(dac.copy(usb = false, offers = null)).value)
+        assertTrue("no wired gear, no diagnosis", path(clean.copy(wired = emptyList())).wired.isEmpty())
+    }
+
+    @Test fun theSongsOwnFormatIsLookedUpWithItsBits() {
+        fun song(q: Quality, vararg o: Offer) = path(clean.copy(quality = q, trackHz = 96_000, wired = listOf(dac.copy(offers = o.toList())))).wired.single().rows.firstOrNull { it.tag == s(R.string.sig_row_song) }
+        assertEquals("96kHz in 16 bits does not carry a 24-bit song", Mark.NO, song(hiRes, Offer(96_000, AudioFormat.ENCODING_PCM_16BIT, 2, true))!!.mark)
+        assertEquals("a float carries 24 bits whole", Mark.YES, song(hiRes, Offer(96_000, AudioFormat.ENCODING_PCM_FLOAT, 2, false))!!.mark)
+        assertEquals("a CD song has its own row already", null, song(cd, Offer(44_100, AudioFormat.ENCODING_PCM_16BIT, 2, true)))
+    }
+
+    @Test fun theLinesToSendHoldNothingPersonal() {
+        val r = SignalPath.report(clean.copy(out = Out(Kind.BLUETOOTH, "맨하탄의 버즈", "SSC · 24bit / 48kHz"),
+            wired = listOf(dac.copy(offers = listOf(Offer(44_100, AudioFormat.ENCODING_PCM_16BIT, 2, true), Offer(48_000, AudioFormat.ENCODING_PCM_16BIT, 2, true))))))
+        assertFalse(r, "맨하탄" in r)
+        assertTrue(r, "goes to: bluetooth, SSC · 24bit / 48kHz" in r)
+        assertTrue(r, "USB: Test DAC\n  takes: [44100, 48000, 96000, 384000], [16, 32], channels [2]\n  44100 offered by the phone: yes\n  BIT_PERFECT offered by the phone: yes\n" +
+            "  offered, bit-perfect: 16 2 ch [44100, 48000]\n  offered, own rate, mixed: none" in r)
+        assertFalse("nor where a song plays instead", "거실" in SignalPath.report(SignalFacts(Song.AWAY, away = "거실 TV")))
+        assertTrue("\"none\" and \"could not ask\" are told apart", SignalPath.report(clean.copy(wired = listOf(dac.copy(offers = null, trouble = "SecurityException")))).let { "BIT_PERFECT offered by the phone: not known" in it && "bit-perfect: asking failed, SecurityException" in it })
+        assertTrue("bit-perfect: not asked" in SignalPath.report(clean.copy(wired = listOf(dac.copy(offers = null)))))
+    }
+
+    /** Another app told a DAC's top rate as the rate now, and called it bit-perfect. */
+    @Test fun theDacsOwnRatesAreNeverTheRateNow() {
+        val p = path(clean.copy(wired = listOf(dac.copy(rates = listOf(384_000)))))
+        assertFalse("384" in p.head.note)
+        assertEquals("44.1kHz 그대로", p.step(R.string.sig_android).value)
+        val r = SignalPath.report(clean.copy(wired = listOf(dac.copy(rates = listOf(44_100, 384_000), offers = listOf(Offer(384_000, AudioFormat.ENCODING_PCM_32BIT, 2, false)),
+            profiles = listOf(SignalFacts.Profile(AudioFormat.ENCODING_PCM_32BIT, listOf(384_000, 44_100))))), usb = listOf("1234:abcd Maker, Test DAC")))
+        assertTrue("what the DAC takes and what the phone offers for it are told apart: $r", "takes: [44100, 384000]" in r && "44100 offered by the phone: no" in r && "BIT_PERFECT offered by the phone: no" in r)
+        assertTrue(r, "takes, by format: 32 [44100, 384000]" in r && "USB audio device: 1234:abcd Maker, Test DAC" in r)
+    }
+
+    /** Every name of the page in each language, filled in without an error, and none left in another one. */
+    @Test fun allThreeLanguagesHaveEveryName() {
+        val names = R.string::class.java.fields.filter { it.name.startsWith("sig_") }
+        assertTrue("${names.size}", names.size > 75)
+        fun of(lang: String) = c.createConfigurationContext(android.content.res.Configuration(c.resources.configuration).apply { setLocale(java.util.Locale.forLanguageTag(lang)) })
+        val (ko, en, ja) = listOf("ko", "en", "ja").map(::of)
+        val digits = Regex("""%\d\$[sd]""")
+        for (n in names) {
+            val id = n.getInt(null)
+            val (k, e, j) = listOf(ko, en, ja).map { it.resources.getText(id).toString() }
+            assertEquals(n.name + " takes the same values", digits.findAll(k).map { it.value }.toSet(), digits.findAll(e).map { it.value }.toSet())
+            assertEquals(n.name + " takes the same values", digits.findAll(k).map { it.value }.toSet(), digits.findAll(j).map { it.value }.toSet())
+            assertTrue(n.name + ": " + e, e.none { it in '가'..'힣' || it in 'ぁ'..'ヿ' })
+            assertTrue(n.name + ": " + j, j.none { it in '가'..'힣' })
+            if (k.any { it in '가'..'힣' }) { assertFalse(n.name, k == e); assertFalse(n.name, k == j) }
+        }
+    }
+}

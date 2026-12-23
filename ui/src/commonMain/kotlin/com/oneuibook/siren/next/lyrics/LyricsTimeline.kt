@@ -3,6 +3,7 @@ package com.oneuibook.siren.next.lyrics
 import com.oneuibook.siren.next.core.ffi.timelineIsTagLine
 import com.oneuibook.siren.next.core.ffi.timelineShown
 import com.oneuibook.siren.next.core.wire
+import com.oneuibook.siren.next.core.ffi.Span as CoreSpan
 
 /**
  * What the lyrics renderer draws (§3.3), worked out from the lyrics without drawing: one list for the page and for the
@@ -18,7 +19,8 @@ object LyricsTimeline {
      * A line as drawn. [caption]: the translation first, then the pronunciation with Sing on (never in the preview);
      * [credit]: a credit or leading tag line, dimmed and never the sung one (no time span). [spans]: where each timed
      * piece of [text] ends (character index) and when it is sung. [pronFrom]: where the pronunciation begins in [caption]
-     * (after the translation and its line break), or -1.
+     * (after the translation and its line break), or -1. [right]: on the right-hand side, the other singer's (a duet;
+     * core/siren-lyrics, timeline.rs, says which). [behind]: the background vocals under it.
      */
     data class Shown(
         val startMs: Long,
@@ -28,7 +30,12 @@ object LyricsTimeline {
         val credit: Boolean,
         val spans: List<Span>,
         val pronFrom: Int = -1,
+        val right: Boolean = false,
+        val behind: Behind? = null,
     )
+
+    /** A line's background vocals as drawn, their fields as [Shown]'s. */
+    data class Behind(val startMs: Long, val endMs: Long, val text: String, val caption: String?, val spans: List<Span>, val pronFrom: Int = -1)
 
     /** Characters up to [toChar] fill from [startMs] to [endMs]. */
     data class Span(val toChar: Int, val startMs: Long, val endMs: Long)
@@ -50,8 +57,11 @@ object LyricsTimeline {
      */
     fun shown(l: Lyrics, sing: Boolean, preview: Boolean, koreanCredits: Boolean = false): List<Shown> =
         timelineShown(l.wire(), sing, preview, koreanCredits).map { s ->
-            Shown(s.startMs, s.endMs, s.text, s.caption, s.credit, s.spans.map { Span(it.toChar, it.startMs, it.endMs) }, s.pronFrom)
+            Shown(s.startMs, s.endMs, s.text, s.caption, s.credit, s.spans.app(), s.pronFrom, s.right,
+                s.behind?.let { Behind(it.startMs, it.endMs, it.text, it.caption, it.spans.app(), it.pronFrom) })
         }
+
+    private fun List<CoreSpan>.app() = map { Span(it.toChar, it.startMs, it.endMs) }
 
     /** The slot at [posMs]: the sung line, the dots in a break over [BREAK_MS] (or before a late first line), or quiet. */
     fun slot(lines: List<Shown>, posMs: Long): Slot {

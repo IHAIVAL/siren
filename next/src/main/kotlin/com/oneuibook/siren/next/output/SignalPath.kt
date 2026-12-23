@@ -1,0 +1,294 @@
+package com.oneuibook.siren.next.output
+
+import android.media.AudioFormat
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.state.OutputDevice.Kind
+import com.oneuibook.siren.next.state.Quality
+import java.math.BigDecimal
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/**
+ * What was found of the sound on its way out of this phone (docs/WIRED_LOSSLESS_PLAN.md W1), read by [SignalProbe] and
+ * never set. 0, "" and null: not known.
+ */
+data class SignalFacts(
+    val song: Song = Song.NONE,
+    /** The device that plays instead of this phone ([Song.AWAY]). */
+    val away: String = "",
+    val quality: Quality? = null,
+    val engine: Engine = Engine.NONE,
+    /** Frames a second Siren hands to Android ([Engine.CORE]). */
+    val trackHz: Int = 0,
+    val set: Settings = Settings(),
+    val volume: Volume? = null,
+    /** Frames a second Android says it sends the phone's media sound out with. */
+    val mixerHz: Int = 0,
+    val out: Out = Out(),
+    val wired: List<Wired> = emptyList(),
+    /** The USB audio devices plugged in, by the ids and names they carry themselves (no serial number). */
+    val usb: List<String> = emptyList(),
+    /** What Android says apps may play without its mixer, on the output the sound goes to. Null: not asked. */
+    val direct: List<String>? = null,
+    val sdk: Int = 0,
+    /** Android's version as people know it ("16"). */
+    val android: String = "",
+    val tablet: Boolean = false,
+) {
+    enum class Song { NONE, FILE, YTM, SPOTIFY, AWAY }
+
+    /** Who plays it: the Rust core, Android's own player, Spotify's web player; [NONE]: nothing sounds now. */
+    enum class Engine { NONE, CORE, PHONE, WEB }
+
+    /** Siren's settings that change the sound. [gain]: ReplayGain's factor for this song, 1 for none. */
+    data class Settings(val crossfadeS: Int = 0, val gain: Float = 1f, val balance: Int = 0, val pauseFade: Boolean = false)
+
+    data class Volume(val index: Int, val max: Int, val db: Float? = null, val fixed: Boolean = false) {
+        val percent: Int get() = if (max <= 0) 0 else (index * 100f / max).roundToInt()
+        /** Nothing is taken off: Android's own figure where it gives one. */
+        val full: Boolean get() = fixed || if (db != null) abs(db) < 0.05f else index >= max
+    }
+
+    /** Where the sound goes. [format]: a Bluetooth link's codec. [id]: its [Wired]. */
+    data class Out(val kind: Kind = Kind.THIS_PHONE, val name: String = "", val format: String = "", val id: Int = 0)
+
+    /** A connected wired output. */
+    data class Wired(
+        val id: Int,
+        val name: String,
+        val usb: Boolean,
+        /** What it takes, as the phone read it from the device; empty: the phone does not say. */
+        val rates: List<Int> = emptyList(),
+        val encodings: List<Int> = emptyList(),
+        val channels: List<Int> = emptyList(),
+        /** The same by format, where the phone tells it so. */
+        val profiles: List<Profile> = emptyList(),
+        /** The outputs the phone lets an app choose for it; null: not asked (before Android 14, or not USB). */
+        val offers: List<Offer>? = null,
+        /** Asking failed. */
+        val trouble: String = "",
+        /** An output some app chose for it already. */
+        val chosen: Offer? = null,
+    )
+
+    data class Profile(val encoding: Int, val rates: List<Int>)
+
+    /** One output format. [exact]: Android's BIT_PERFECT, nothing mixed in and nothing changed. */
+    data class Offer(val hz: Int, val encoding: Int, val channels: Int, val exact: Boolean)
+}
+
+/** The page's words for [SignalFacts] (Settings > 소리 > 신호 경로 확인): only what was read is marked as seen. */
+class SignalPath private constructor(val head: Step, val steps: List<Step>, val wired: List<Diagnosis>) {
+    enum class Mark { OK, PART, CHANGED, UNSEEN, YES, NO }
+
+    data class Step(val mark: Mark, val tag: String, val value: String, val note: String)
+    class Diagnosis(val name: String, val head: Step, val rows: List<Step>)
+
+    companion object {
+        const val CD_HZ = 44_100
+        const val ANDROID_14 = 34
+
+        fun of(f: SignalFacts, text: (Int, Array<out Any>) -> String): SignalPath = Words(f, text).run { SignalPath(head(), steps(), f.wired.map(::diagnosis)) }
+
+        fun hz(v: Int): String = figure(v) + "kHz"
+        private fun figure(v: Int): String = BigDecimal(v).movePointLeft(3).stripTrailingZeros().toPlainString()
+        fun rates(all: Collection<Int>): String = all.distinct().sorted().joinToString(" · ", postfix = "kHz", transform = ::figure)
+
+        /** The bits of a sample a format carries whole (a 32-bit float: 24). */
+        fun bits(encoding: Int): Int = when (encoding) {
+            AudioFormat.ENCODING_PCM_16BIT -> 16
+            AudioFormat.ENCODING_PCM_24BIT_PACKED, AudioFormat.ENCODING_PCM_FLOAT -> 24
+            AudioFormat.ENCODING_PCM_32BIT -> 32
+            else -> 0
+        }
+
+        private fun formats(o: List<SignalFacts.Offer>): String = formats(o.map { it.hz }, o.map { it.encoding })
+        /** "44.1 · 48kHz / 16 · 24bit", with what of it is known. */
+        private fun formats(hz: List<Int>, encodings: List<Int>): String {
+            val bits = encodings.map(::bits).filter { it > 0 }.distinct().sorted()
+            return listOf(if (hz.isEmpty()) "" else rates(hz), if (bits.isEmpty()) "" else bits.joinToString(" · ", postfix = "bit")).filter { it.isNotEmpty() }.joinToString(" / ")
+        }
+
+        /**
+         * The same as plain lines for whoever reads what the user sends back (the copy button, the self test). No song,
+         * no account, no Bluetooth device's name: people name those after themselves.
+         */
+        fun report(f: SignalFacts): String = buildString {
+            append("song: ").append(f.song.name.lowercase(Locale.ROOT)).append(", ")
+                .append(f.quality?.let { "${it.codec} ${it.khz} kHz ${it.bits} bit ${it.kbps} kbps" } ?: "format not known").append('\n')
+            append("played by: ").append(f.engine.name.lowercase(Locale.ROOT)).append(if (f.trackHz > 0) ", handed over at ${f.trackHz} Hz" else "").append('\n')
+            append("settings: crossfade ${f.set.crossfadeS} s, ReplayGain x${f.set.gain}, balance ${f.set.balance}, pause fade ${f.set.pauseFade}\n")
+            append("volume: ").append(f.volume?.let { "${it.index} of ${it.max}, ${it.db?.let { d -> "$d dB" } ?: "dB not known"}${if (it.fixed) ", fixed" else ""}" } ?: "not known").append('\n')
+            append("Android's output: ").append(if (f.mixerHz > 0) "${f.mixerHz} Hz" else "not known").append('\n')
+            append("goes to: ").append(f.out.kind.name.lowercase(Locale.ROOT)).append(if (f.out.format.isEmpty()) "" else ", " + f.out.format).append('\n')
+            append("without the mixer: ").append(f.direct?.joinToString("; ")?.ifEmpty { "nothing" } ?: "not asked").append('\n')
+            if (f.wired.isEmpty()) append("wired: nothing connected\n")
+            f.usb.forEach { append("USB audio device: ").append(it).append('\n') }
+            for (w in f.wired) {
+                append(if (w.usb) "USB: " else "wired, not USB: ").append(w.name.ifEmpty { "no name" }).append(if (w.id == f.out.id) " (plays there)" else "").append('\n')
+                append("  takes: ").append(w.rates.ifEmpty { "rates not told" }).append(", ").append(w.encodings.map(::encoding).ifEmpty { "formats not told" })
+                    .append(", channels ").append(w.channels.ifEmpty { "not told" }).append('\n')
+                if (w.profiles.isNotEmpty()) append("  takes, by format: ").append(w.profiles.joinToString("; ") { encoding(it.encoding) + " " + it.rates.sorted() }).append('\n')
+                fun offered(what: (SignalFacts.Offer) -> Boolean) = if (w.offers == null) "not known" else if (w.offers.any(what)) "yes" else "no"
+                append("  44100 offered by the phone: ").append(offered { it.hz == CD_HZ }).append("\n  BIT_PERFECT offered by the phone: ").append(offered { it.exact }).append('\n')
+                for (exact in listOf(true, false)) {
+                    append(if (exact) "  offered, bit-perfect: " else "  offered, own rate, mixed: ")
+                    append(when {
+                        w.trouble.isNotEmpty() -> "asking failed, " + w.trouble
+                        w.offers == null -> "not asked"
+                        else -> w.offers.filter { it.exact == exact }.groupBy { it.encoding to it.channels }.entries
+                            .joinToString("; ") { (k, v) -> encoding(k.first) + " " + k.second + " ch " + v.map { it.hz }.distinct().sorted() }.ifEmpty { "none" }
+                    }).append('\n')
+                }
+                w.chosen?.let { append("  chosen now: ${it.hz} Hz ${encoding(it.encoding)}${if (it.exact) ", bit-perfect" else ""}\n") }
+            }
+        }.trimEnd()
+
+        private fun encoding(e: Int): String = when (e) {
+            AudioFormat.ENCODING_PCM_16BIT -> "16"
+            AudioFormat.ENCODING_PCM_24BIT_PACKED -> "24"
+            AudioFormat.ENCODING_PCM_32BIT -> "32"
+            AudioFormat.ENCODING_PCM_FLOAT -> "float"
+            else -> "encoding $e"
+        }
+    }
+
+    private class Words(val f: SignalFacts, val text: (Int, Array<out Any>) -> String) {
+        fun t(res: Int, vararg a: Any) = text(res, a)
+
+        /** "This phone" or "This tablet". */
+        val self = t(if (f.tablet) R.string.this_tablet else R.string.this_phone)
+        val q = f.quality
+        val songHz = q?.let { (it.khz * 1000).roundToInt() } ?: 0
+        val lossy = q != null && !q.lossless
+        /** What Siren hands on: what it opened, or would open for the song. */
+        val handedHz = if (f.trackHz > 0) f.trackHz else songHz
+
+        fun head(): Step {
+            fun h(mark: Mark, title: Int, note: String) = Step(mark, "", t(title), note)
+            return when {
+                f.song == SignalFacts.Song.NONE -> h(Mark.UNSEEN, R.string.sig_none, t(R.string.sig_none_note))
+                f.song == SignalFacts.Song.AWAY -> h(Mark.UNSEEN, R.string.sig_away, t(R.string.sig_away_note, f.away.ifEmpty { t(R.string.sig_away_other) }))
+                f.song == SignalFacts.Song.SPOTIFY -> h(Mark.UNSEEN, R.string.sig_spotify, t(R.string.sig_spotify_note))
+                lossy -> h(Mark.CHANGED, R.string.sig_lossy, t(R.string.sig_lossy_note, q!!.codec))
+                f.out.kind == Kind.BLUETOOTH -> h(Mark.CHANGED, R.string.sig_bt, t(R.string.sig_bt_note))
+                songHz <= 0 || f.mixerHz <= 0 -> h(Mark.UNSEEN, R.string.sig_unknown, t(R.string.sig_unknown_note))
+                handedHz != songHz || f.mixerHz != songHz ->
+                    h(Mark.CHANGED, R.string.sig_converted, t(R.string.sig_converted_note, hz(songHz), hz(if (f.mixerHz != songHz) f.mixerHz else handedHz)))
+                changes().isNotEmpty() -> h(Mark.CHANGED, R.string.sig_set, t(R.string.sig_set_note, hz(songHz)))
+                else -> h(Mark.PART, R.string.sig_same, t(R.string.sig_same_note, hz(songHz)))
+            }
+        }
+
+        fun steps(): List<Step> =
+            if (f.song == SignalFacts.Song.NONE || f.song == SignalFacts.Song.AWAY) emptyList() else listOf(source(), siren(), volume(), android(), inside(), device())
+
+        private fun source(): Step {
+            val tag = t(R.string.sig_source)
+            if (f.song == SignalFacts.Song.SPOTIFY) return Step(Mark.UNSEEN, tag, "Spotify", t(R.string.sig_source_spotify, Quality.SPOTIFY_WEB.run { "$codec ${kbps}kbps" }))
+            if (q == null) return Step(Mark.UNSEEN, tag, t(R.string.sig_source_unread), "")
+            val format = listOf(if (songHz > 0) hz(songHz) else "", if (q.bits > 0) "${q.bits}bit" else "").filter { it.isNotEmpty() }.joinToString(" / ")
+            val value = listOf(q.codec, if (lossy && q.kbps > 0) "${q.kbps}kbps" else "", format).filter { it.isNotEmpty() }.joinToString(" · ")
+            val read = t(if (f.song == SignalFacts.Song.YTM) R.string.sig_source_ytm else R.string.sig_source_file)
+            return Step(Mark.OK, tag, value, if (lossy) read + " · " + t(R.string.sig_lossy) else read)
+        }
+
+        /** What Siren does to this song all along. */
+        private fun always(): List<String> = listOfNotNull(
+            if (handedHz != songHz && songHz > 0) t(R.string.sig_siren_rate, hz(handedHz)) else null,
+            if (abs(f.set.gain - 1f) > 0.001f) t(R.string.sig_siren_gain, String.format(Locale.US, "%+.1f", 20 * kotlin.math.log10(f.set.gain.coerceAtLeast(0.0001f)))) else null,
+            if (f.set.balance != 0) t(R.string.sig_siren_balance, (if (f.set.balance < 0) "L " else "R ") + abs(f.set.balance)) else null)
+
+        /** And only where a song starts, stops or gives way to the next. */
+        private fun atEnds(): List<String> = listOfNotNull(
+            if (f.set.crossfadeS > 0) t(R.string.sig_siren_crossfade, f.set.crossfadeS) else null,
+            if (f.set.pauseFade) t(R.string.sig_siren_fade) else null)
+
+        private fun changes() = always() + atEnds()
+
+        private fun siren(): Step {
+            val tag = t(R.string.sig_siren)
+            return when {
+                f.song == SignalFacts.Song.SPOTIFY -> Step(Mark.UNSEEN, tag, t(R.string.sig_siren_past), t(R.string.sig_siren_past_note))
+                f.engine == SignalFacts.Engine.PHONE -> Step(Mark.UNSEEN, tag, t(R.string.sig_siren_phone), t(R.string.sig_siren_phone_note))
+                changes().isEmpty() -> Step(Mark.OK, tag, t(R.string.sig_siren_none), t(R.string.sig_siren_none_note))
+                else -> Step(Mark.CHANGED, tag, changes().joinToString(" · "), t(if (always().isEmpty()) R.string.sig_siren_ends_note else R.string.sig_siren_on_note))
+            }
+        }
+
+        private fun volume(): Step {
+            val tag = t(R.string.sig_volume)
+            val v = f.volume ?: return Step(Mark.UNSEEN, tag, t(R.string.sig_not_known), "")
+            val value = if (v.fixed) t(R.string.sig_volume_fixed) else "${v.percent}%" + (v.db?.takeIf { it > -200f }?.let { String.format(Locale.US, " (%.1fdB)", it + 0f) } ?: "")
+            return if (v.full) Step(Mark.OK, tag, value, t(R.string.sig_volume_full)) else Step(Mark.CHANGED, tag, value, t(R.string.sig_volume_less))
+        }
+
+        private fun android(): Step {
+            val tag = t(R.string.sig_android)
+            return when {
+                f.mixerHz <= 0 -> Step(Mark.UNSEEN, tag, t(R.string.sig_not_known), t(R.string.sig_android_unread))
+                f.song == SignalFacts.Song.SPOTIFY || handedHz <= 0 -> Step(Mark.OK, tag, hz(f.mixerHz), t(R.string.sig_android_told))
+                handedHz == f.mixerHz -> Step(Mark.OK, tag, t(R.string.sig_android_same, hz(f.mixerHz)), t(R.string.sig_android_same_note))
+                else -> Step(Mark.CHANGED, tag, t(R.string.sig_android_changed, hz(handedHz), hz(f.mixerHz)), t(R.string.sig_android_changed_note))
+            }
+        }
+
+        private fun inside(): Step =
+            Step(Mark.UNSEEN, t(if (f.out.kind == Kind.USB) R.string.sig_inside_usb else R.string.sig_inside, self), t(R.string.sig_inside_maker), t(R.string.sig_inside_note))
+
+        private fun device(): Step {
+            val tag = t(R.string.bpa_step_output)
+            return when (f.out.kind) {
+                Kind.USB -> {
+                    val takes = f.wired.firstOrNull { it.id == f.out.id }?.let(::takes).orEmpty()
+                    Step(Mark.OK, tag, listOf(f.out.name.ifEmpty { "USB" }, takes).filter { it.isNotEmpty() }.joinToString(" · "), t(R.string.sig_device_usb_note))
+                }
+                Kind.BLUETOOTH -> Step(Mark.CHANGED, tag, listOf(f.out.name.ifEmpty { "Bluetooth" }, f.out.format).filter { it.isNotEmpty() }.joinToString(" · "), t(R.string.sig_bt_note))
+                Kind.WIRED -> Step(Mark.OK, tag, f.out.name.ifEmpty { t(R.string.sig_device_wired) }, t(R.string.sig_device_wired_note))
+                else -> Step(Mark.OK, tag, t(R.string.sig_device_speaker, self), "")
+            }
+        }
+
+        /** "Up to 384kHz / 32bit"; "" when the phone does not say. */
+        private fun takes(w: SignalFacts.Wired): String {
+            val top = listOf(w.rates.maxOrNull()?.let(::hz).orEmpty(), w.encodings.maxOfOrNull { bits(it) }?.takeIf { it > 0 }?.let { "${it}bit" }.orEmpty())
+                .filter { it.isNotEmpty() }.joinToString(" / ")
+            return if (top.isEmpty()) "" else t(R.string.sig_up_to, top)
+        }
+
+        fun diagnosis(w: SignalFacts.Wired): Diagnosis {
+            fun only(mark: Mark, title: Int, note: String) = Diagnosis(w.name, Step(mark, "", t(title), note), emptyList())
+            if (!w.usb) return only(Mark.UNSEEN, R.string.sig_wired_analog, t(R.string.sig_wired_analog_note, self))
+            if (w.trouble.isNotEmpty()) return only(Mark.UNSEEN, R.string.sig_wired_trouble, t(R.string.sig_wired_trouble_note))
+            val offers = w.offers ?: return only(Mark.NO, R.string.sig_wired_old, t(R.string.sig_wired_old_note, self))
+            val exact = offers.filter { it.exact }
+            val own = offers.filter { !it.exact }
+            fun opens(hz: Int, bits: Int = 0) = offers.any { it.hz == hz && bits(it.encoding) >= bits }
+            val head = when {
+                offers.isEmpty() -> Step(Mark.NO, "", t(R.string.sig_wired_nothing), t(R.string.sig_wired_nothing_note, self))
+                exact.isNotEmpty() && exact.none { it.hz == CD_HZ } -> Step(Mark.PART, "", t(R.string.sig_wired_exact), t(R.string.sig_wired_exact_no_cd_note, self))
+                exact.isNotEmpty() -> Step(Mark.OK, "", t(R.string.sig_wired_exact), t(R.string.sig_wired_exact_note, self))
+                opens(CD_HZ) -> Step(Mark.PART, "", t(R.string.sig_wired_rates), t(R.string.sig_wired_rates_note, self))
+                // (often a single rate, the DAC's top one: nothing to choose)
+                else -> Step(Mark.CHANGED, "", t(R.string.sig_wired_nothing), t(R.string.sig_wired_no_cd_note, self))
+            }
+            fun row(tag: Int, there: Boolean, value: String, note: Int) = Step(if (there) Mark.YES else Mark.NO, t(tag), value, t(note))
+            val none = t(R.string.sig_no)
+            val rows = ArrayList<Step>()
+            rows += row(R.string.sig_row_exact, exact.isNotEmpty(), if (exact.isEmpty()) none else formats(exact), R.string.sig_row_exact_note)
+            rows += row(R.string.sig_row_own, own.isNotEmpty(), if (own.isEmpty()) none else formats(own), R.string.sig_row_own_note)
+            // (nothing to choose from: the phone may still send 44.1 out by itself, that is the Android step above)
+            if (offers.isNotEmpty()) rows += row(R.string.sig_row_cd, opens(CD_HZ), t(if (opens(CD_HZ)) R.string.sig_opens else R.string.sig_opens_not), R.string.sig_row_cd_note)
+            if (offers.isNotEmpty() && q != null && !lossy && songHz > 0 && (songHz != CD_HZ || q.bits > 16)) {
+                val bits = q.bits.coerceAtMost(32)
+                rows += Step(if (opens(songHz, bits)) Mark.YES else Mark.NO, t(R.string.sig_row_song), hz(songHz) + if (q.bits > 0) " / ${q.bits}bit" else "",
+                    t(if (opens(songHz, bits)) R.string.sig_opens else R.string.sig_opens_not))
+            }
+            // (what it takes and what the phone offers for it are two lists: a phone may know of 44.1 and still not offer it)
+            formats(w.rates, w.encodings).takeIf { it.isNotEmpty() }?.let { rows += Step(Mark.OK, t(R.string.sig_row_takes), it, t(R.string.sig_row_takes_note)) }
+            if (f.android.isNotEmpty()) rows += Step(Mark.OK, self, "Android " + f.android, "")
+            return Diagnosis(w.name, head, rows)
+        }
+    }
+}

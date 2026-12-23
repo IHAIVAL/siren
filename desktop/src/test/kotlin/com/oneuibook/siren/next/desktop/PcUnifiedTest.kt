@@ -106,7 +106,10 @@ class PcUnifiedTest : PcWindowRig() {
         val albums = app.browse.shown.list(UnifiedLibrary.Kind.ALBUMS).rows!!
         assertEquals(listOf(Source.SPOTIFY, Source.LOCAL), albums.single { it.item.title == "Harbour" }.sources)
         // (six songs liked on Spotify, one of them in the app too, a file and one of YouTube Music's)
+        ui { app.browse.open(Route.Listing("좋아요 표시한 곡", UnifiedPages.LIKED)) }
+        until("likes") { app.browse.shown.likes!!.size != 3 }
         assertEquals(8, app.browse.shown.likes!!.size)
+        ui { BackStack.back() }
         ui { app.browse.go(NavTabs.EXPLORE) }
         shot("8_explore", 3f)
         // (its page has a chip for each source that has it)

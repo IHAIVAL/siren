@@ -27,6 +27,8 @@ fun CoverStage(
     art: Art?, cover: Box, statusInset: Float, phone: Boolean,
     modifier: Modifier = Modifier.fillMaxSize(), coverOnly: Boolean = false, mirror: Float = 1f,
     pour: Float = 0f, pourAt: Box? = null,
+    /** [pourAt] is on its way from one place it rests in to another (look/Stage). */
+    pourMoves: Boolean = false,
     /** The app's theme: the background is made for it (old fxState: Ui.dark). */
     dark: Boolean = true,
     /** The cover's corners, dp. */
@@ -58,7 +60,7 @@ fun CoverStage(
             pane.set(0f, 0f, size.width, size.height)
             val at = pourAt?.let { pourBox.set(it.l * d, it.t * d, it.r * d, it.b * d); pourBox }
             stage.draw(c, a.cover, a.sheet, pane, box, d, statusInset * d, phone, mirrorK = mirror, pour = pour, pourAt = at, dark = dark, coverK = coverK, left = left,
-                edges = edges?.let { edgeBox.set(it.l * d, it.t * d, it.r * d, it.b * d); edgeBox })
+                edges = edges?.let { edgeBox.set(it.l * d, it.t * d, it.r * d, it.b * d); edgeBox }, pourMoves = pourMoves)
         }
     }
 }
@@ -81,7 +83,7 @@ fun FlipBed(art: Art?, modifier: Modifier = Modifier.fillMaxSize(),
  * as they lie at the card's place; [pane] and [cover] in dp from this canvas' corner.
  */
 @Composable
-fun StageGround(art: Art?, pane: Box, cover: Box, phone: Boolean, mirror: Float, dark: Boolean, pour: Float = 0f, pourAt: Box? = null, edges: Box? = null,
+fun StageGround(art: Art?, pane: Box, cover: Box, phone: Boolean, mirror: Float, dark: Boolean, pour: Float = 0f, pourAt: Box? = null, edges: Box? = null, pourMoves: Boolean = false,
                 modifier: Modifier = Modifier.fillMaxSize()) {
     var tick by remember { mutableIntStateOf(0) }
     val stage = remember { Stage { tick++ } }
@@ -97,7 +99,7 @@ fun StageGround(art: Art?, pane: Box, cover: Box, phone: Boolean, mirror: Float,
         box.set(cover.l * d, cover.t * d, cover.r * d, cover.b * d)
         val at = pourAt?.let { pourBox.set(it.l * d, it.t * d, it.r * d, it.b * d); pourBox }
         drawIntoCanvas { stage.drawGround(it.androidCanvas, a.cover, a.sheet, paneR, box, d, phone, mirror, dark, pour, at,
-            edges?.let { e -> edgeBox.set(e.l * d, e.t * d, e.r * d, e.b * d); edgeBox }) }
+            edges?.let { e -> edgeBox.set(e.l * d, e.t * d, e.r * d, e.b * d); edgeBox }, pourMoves) }
     }
 }
 
@@ -109,7 +111,7 @@ fun StageGround(art: Art?, pane: Box, cover: Box, phone: Boolean, mirror: Float,
 @Composable
 fun StageBack(art: Art?, modifier: Modifier = Modifier.fillMaxSize(), dark: Boolean = true,
               /** b84 T1: the poured cover, as the cover's layer over this has it, while that layer fades. */
-              pour: Float = 0f, pourAt: Box? = null) {
+              pour: Float = 0f, pourAt: Box? = null, pourMoves: Boolean = false) {
     var tick by remember { mutableIntStateOf(0) }
     val stage = remember { Stage { tick++ } }
     val pane = remember { RectF() }
@@ -120,7 +122,7 @@ fun StageBack(art: Art?, modifier: Modifier = Modifier.fillMaxSize(), dark: Bool
         val d = density
         pane.set(0f, 0f, size.width, size.height)
         val at = pourAt?.let { pourBox.set(it.l * d, it.t * d, it.r * d, it.b * d); pourBox }
-        drawIntoCanvas { stage.drawBack(it.androidCanvas, a.cover, pane, d, dark = dark, pour = if (at == null) 0f else pour, pourAt = at) }
+        drawIntoCanvas { stage.drawBack(it.androidCanvas, a.cover, pane, d, dark = dark, pour = if (at == null) 0f else pour, pourAt = at, pourMoves = pourMoves) }
     }
 }
 

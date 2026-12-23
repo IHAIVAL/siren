@@ -75,6 +75,7 @@ pub(crate) enum Due {
     FullLevel,
     QueueLook(u32),
     TakeBack,
+    LateLook,
 }
 
 pub struct Brain {
@@ -309,6 +310,7 @@ impl Player {
                 Some(Due::Tick) => b.tick(),
                 Some(Due::FadeOver(g)) => b.fade_over(g),
                 Some(Due::TakeBack) => b.take_back(),
+                Some(Due::LateLook) => b.late_look(),
                 Some(Due::FadedOut { v, generation }) => b.faded_out(v, generation),
                 Some(Due::SleepFade(set)) => b.sleep_fade(set),
                 Some(Due::SleepLook(set)) => b.sleep_look(set),

@@ -1,0 +1,43 @@
+package com.oneuibook.siren.next.look
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import com.mocharealm.accompanist.lyrics.ui.LyricsHooks
+
+/**
+ * 3.15.0 (user 12-23, number 3 of the ideas): what a frame record can be taken without, switched one at a time in
+ * Settings > Debug, so that one build on one phone tells which of them costs the missed frames. The record keeps the
+ * movements made without something apart from the others, by name (ci/FrameStats). Never kept: sharing the record or
+ * starting the app again brings everything back. Compose state: what is on screen follows a switch at once.
+ */
+enum class Without(/** Its name in the frame record. */ val note: String) {
+    /** The cover's mirror ([Stage]), with its layers and the melting of its edges. */
+    MIRROR("mirror"),
+    /** What is blurred as it is drawn: the frosted surfaces ([glass]) with the recording under them, and the pictures' blurs. */
+    BLUR("blur"),
+    /** The lyrics' own: the sung words' glow, the captions' coming and going, the preview's shadow. */
+    LYRIC_BLUR("lyric blur"),
+    /** The hidden Spotify page that answers for the catalog (never the player's page); the developer API answers meanwhile. */
+    WEB_PAGE("hidden page"),
+    /** Work that can wait standing back while something moves ([Moving]): it goes on through the movement as it did before. */
+    REST("work put off"),
+    /** The shut player drawn once as the music bar is touched ([com.oneuibook.siren.next.ui.PlayerMotion.drawAhead]). */
+    AHEAD("player drawn ahead");
+
+    /** Left out now. */
+    val now: Boolean get() = bits shr ordinal and 1 == 1
+
+    companion object {
+        private var bits by mutableIntStateOf(0)
+
+        /** The page's part is the app's to do ([WEB_PAGE]: spotify/SpotifyOpen). */
+        fun set(what: Without, out: Boolean) {
+            bits = if (out) bits or (1 shl what.ordinal) else bits and (1 shl what.ordinal).inv()
+            LyricsHooks.blurs = !LYRIC_BLUR.now
+        }
+
+        /** "mirror, blur"; empty with nothing left out. */
+        fun names(): String = if (bits == 0) "" else entries.filter { it.now }.joinToString(", ") { it.note }
+    }
+}

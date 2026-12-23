@@ -20,3 +20,5 @@ internal fun statusText(s: com.oneuibook.siren.next.net.NetMusic.Status?): Strin
 
 /** The name of a lyrics measurement switch: none is ever on. */
 internal fun probeLabel(p: Int): String = p.toString()
+
+internal fun withoutLabel(w: com.oneuibook.siren.next.look.Without): String = w.note

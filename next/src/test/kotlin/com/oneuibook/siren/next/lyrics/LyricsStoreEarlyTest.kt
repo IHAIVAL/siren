@@ -71,4 +71,40 @@ class LyricsStoreEarlyTest {
         assertEquals("what was found ahead stays", true, store.lyrics.value[next.id] is LyricsFor.Found)
         io.shutdown()
     }
+
+    /**
+     * (12-23, "듀엣 좌우 가사와 배경 보컬") Apple's lyrics kept before the app read who sings a line: shown as they are, looked
+     * up once more behind them, and the song's next start has the singers. Another source's answer never replaces them.
+     */
+    @Test
+    fun appleLyricsKeptBeforeTheSingersWereReadAreLookedUpOnce() {
+        val t = Track(TrackId.of(Source.SPOTIFY, "1"), "Song", "A", durationMs = 180_000)
+        val s = PlayerState().withTrack(t, PlayerState().palette, upNext = emptyList())
+        val old = Lyrics(listOf(Line(1000, 3000, "one"), Line(4000, 6000, "two")), true, "Apple Music (lrc.red)", 180_000)
+        val duet = old.copy(lines = listOf(old.lines[0].copy(voice = 1, backing = Backing(2500, 3500, "ooh")), old.lines[1].copy(voice = 2)))
+        val other = old.copy(source = "LRCLIB", lines = listOf(Line(1000, 3000, "another")))
+        val dir = Files.createTempDirectory("lyr_singers").toFile()
+        var asked = 0
+        // the song started in a new run of the app: what it shows, once every lookup has ended
+        fun start(answer: Lyrics): Lyrics {
+            val io = Executors.newSingleThreadExecutor()
+            val ahead = Executors.newSingleThreadExecutor()
+            val store = LyricsStore(dir, io, { _, _ -> asked++; answer }, aheadIo = ahead)
+            store.follow(s)
+            io.submit {}.get()
+            ahead.submit {}.get()
+            io.shutdown(); ahead.shutdown()
+            return (store.lyrics.value[t.id] as LyricsFor.Found).lyrics
+        }
+        assertEquals(old, start(old))
+        assertEquals(1, asked)
+        val file = dir.walk().single { it.isFile }
+        file.writeText(file.readText().also { assertEquals(true, "\"r\":4" in it) }.replace("\"r\":4", "\"r\":3"))
+        assertEquals("the kept ones show", old, start(other))
+        assertEquals(2, asked)
+        assertEquals("another source's do not replace them", old, start(duet))
+        assertEquals(3, asked)
+        assertEquals("the next start has the singers", duet, start(other))
+        assertEquals("and no lookup more", 3, asked)
+    }
 }

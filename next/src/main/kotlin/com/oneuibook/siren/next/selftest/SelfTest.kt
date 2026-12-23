@@ -2,6 +2,7 @@ package com.oneuibook.siren.next.selftest
 
 import android.app.Activity
 import android.content.Context
+import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -40,13 +41,16 @@ import java.util.concurrent.TimeUnit
  * 자가 진단 (old SelfTest.kt, for Next's own state; b42 feedback 16): one run checks what only the phone can show (the
  * device and window, the player's layout as it is drawn now with a picture of the window, the cover and mirror, what
  * plays and where, the Spotify sign-in and its answers, the playing song's lyrics and every lyric provider) and writes
- * report.md / report.json; the report goes to the developer through Siren's relay (relay/, the old three steps), by
- * itself after each run when the build has the relay. No token, password, cookie value, account name or output
+ * report.md / report.json; the report goes to the developer through Siren's relay (relay/, the old three steps) when the
+ * person taps "개발자에게 보내기" (user 12-23 17:09 KST "누를 때만 보내기": it is public and holds pictures of the app), or by itself
+ * after each run once they turn [PREF_AUTO] on. No token, password, cookie value, account name or output
  * device name goes in ([scrub]).
  */
 object SelfTest {
     const val PREF_AUTO = "selftest_auto_upload"
     private const val PREF_LAST = "selftest_last"
+    /** Whether a run sends its report by itself: only when the person has turned it on. */
+    fun sendsByItself(p: SharedPreferences): Boolean = p.getBoolean(PREF_AUTO, false)
     const val REPO = "IHAIVAL/siren"
     const val BRANCH = "selftest-reports"
     /** The name the relay files this app's reports under (the old app sends its bare version). */
@@ -139,7 +143,7 @@ object SelfTest {
             running = false
             phase = ""
             notifyUi()
-            if (hasRelay() && prefs(app).getBoolean(PREF_AUTO, true)) uploadNow(app)
+            if (hasRelay() && sendsByItself(prefs(app))) uploadNow(app)
         }, "siren-selftest").start()
     }
 
@@ -160,6 +164,7 @@ object SelfTest {
         phase = "playback"; notifyUi()
         playback(app)
         link(app)
+        watch(app)
         musicServers(app)
         inAppPlayer(app)
         phase = "spotify"; notifyUi()
@@ -399,7 +404,7 @@ object SelfTest {
     /** K4: at most this share of the lyrics page's frames late, in %. */
     private const val LYRICS_LATE_MAX = 5.0
 
-    private fun oneUi(): String? = try {
+    internal fun oneUi(): String? = try {
         val v = Build.VERSION::class.java.getField("SEM_PLATFORM_INT").getInt(null) - 90000
         if (v <= 0) null else (v / 10000).toString() + "." + (v % 10000) / 100
     } catch (e: Throwable) { null }
@@ -612,6 +617,9 @@ object SelfTest {
         sb.append("\nmedia keys and session (last 10): ").append(logs.mediaKeys.lines().ifEmpty { listOf("none") }.joinToString(" | "))
         sb.append("\noutput switching: ").append(app.routes.line())
         sb.append("\noutput picks (last 10): ").append(logs.output.lines().ifEmpty { listOf("none") }.joinToString(" | "))
+        // (docs/WIRED_LOSSLESS_PLAN.md W1: the lines of Settings > 소리 > 신호 경로 확인's copy button)
+        val probe = com.oneuibook.siren.next.output.SignalProbe(app)
+        onMain { probe.song() }?.let { song -> sb.append("\nsignal path:\n").append(com.oneuibook.siren.next.output.SignalPath.report(probe.read(song)).prependIndent("  ")) }
         it.done(if (s.track == null) "WARN" else "INFO", if (s.track == null) "nothing playing" else kind + ", up next " + s.upNext.size, sb.toString())
     }
 
@@ -636,6 +644,19 @@ object SelfTest {
             !l.permitted() -> "local network permission not given"
             else -> "found " + peers.size + (if (l.remote.on) ", remote" else "")
         }, sb.toString())
+    }
+
+    /**
+     * The watch app inside this one, looked through as before an install, and how the last install from here went (docs/WATCH_INSTALL_PLAN.md).
+     * Never the key, digits, the watch's name or its address.
+     */
+    private fun watch(app: SirenApp) {
+        val it = add("playback", "Siren on the watch")
+        val (apk, wrong) = com.oneuibook.siren.next.watch.install.WatchApk.take(app)
+        val last = app.watchInstall.last
+        it.done(if (wrong != null && wrong != com.oneuibook.siren.next.watch.install.WatchApk.Wrong.NOT_INSIDE) "WARN" else "INFO",
+            if (apk != null) "inside: build " + apk.build + ", " + apk.bytes.size / 1024 + " KB" else "inside: " + wrong,
+            "a watch's Siren last said it is build: " + (com.oneuibook.siren.next.watch.SirenWatch.said.value?.build ?: "nothing yet") + "\nlast install from here: " + last.ifEmpty { "none in this run" })
     }
 
     /**

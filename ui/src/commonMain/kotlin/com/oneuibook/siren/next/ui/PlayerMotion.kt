@@ -54,13 +54,55 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     fun run(a: Animatable<Float, *>, to: Float, velocity: Float? = null) = scope.launch { go(a, to, velocity) }
 
     private suspend fun go(a: Animatable<Float, *>, to: Float, velocity: Float? = null) {
-        a.animateTo(to, springOf(a), initialVelocity = velocity ?: a.velocity)
+        // (the frame record keeps each kind of movement apart; one that is there already has no frames)
+        val m = if (a.value == to) 0L else com.oneuibook.siren.next.ci.FrameStats.moveBegan(nameOf(a, to > a.value))
+        // (and what can wait does, look/Moving; the player comes over the pages as it opens or takes the whole window)
+        val moves = a.value != to; val covers = moves && to > a.value && (a === open || a === expand)
+        if (moves) com.oneuibook.siren.next.look.Moving.begin(covers)
+        try { a.animateTo(to, springOf(a), initialVelocity = velocity ?: a.velocity) }
+        finally { if (moves) com.oneuibook.siren.next.look.Moving.end(covers); com.oneuibook.siren.next.ci.FrameStats.moveEnded(m) }
+    }
+
+    /** The movement's name in the frame record; [up]: null under a finger. */
+    private fun nameOf(a: Animatable<Float, *>, up: Boolean?): String {
+        fun way(what: String, there: String, back: String) = if (up == null) "$what by finger" else "$what " + if (up) there else back
+        return when {
+            a === lyrics -> way("lyrics", "open", "close")
+            a === sheet -> way("panel", "up", "down")
+            a === expand -> way("whole window", "in", "out")
+            a === pane2 -> way("second pane", "in", "out")
+            else -> way("player", "open", "close")
+        }
+    }
+
+    /**
+     * The shut player is drawn where it will stand, all but unseen ([AHEAD_ALPHA]), for a frame (3.15.0, number 2 of the
+     * ideas of 12-23). Shut, it is laid out under the window's foot, where the GPU leaves it out, so its cover, its
+     * mirror and its letters went up to it in the first frame of the opening. The screen reads it as it draws.
+     */
+    var ahead by mutableStateOf(false)
+        private set
+    private var aheadJob: kotlinx.coroutines.Job? = null
+
+    /** A finger is down on the music bar: the player may open next ([ahead]). */
+    fun drawAhead() {
+        if (open.value > 0f || open.isRunning || aheadJob?.isActive == true || com.oneuibook.siren.next.look.Without.AHEAD.now) return
+        aheadJob = scope.launch {
+            val m = com.oneuibook.siren.next.ci.FrameStats.moveBegan("player drawn ahead")
+            ahead = true
+            // (the first is given as this frame, or the next, begins, the second as the one after it does: one is drawn)
+            try { repeat(2) { androidx.compose.runtime.withFrameNanos { } } } finally { ahead = false; com.oneuibook.siren.next.ci.FrameStats.moveEnded(m) }
+        }
     }
 
     private fun springOf(a: Animatable<Float, *>) = if (a === sheet || a === lyrics) PANEL_SPRING else PLAYER_SPRING
 
     /** A finger moved [a] by [delta] (progress units). */
-    fun drag(a: Animatable<Float, *>, delta: Float) = scope.launch { a.snapTo((a.value + delta).coerceIn(0f, 1f)) }
+    fun drag(a: Animatable<Float, *>, delta: Float): kotlinx.coroutines.Job {
+        com.oneuibook.siren.next.ci.FrameStats.moveTouched(nameOf(a, null))
+        com.oneuibook.siren.next.look.Moving.step()
+        return scope.launch { a.snapTo((a.value + delta).coerceIn(0f, 1f)) }
+    }
 
     /** The finger let go at [velocity] (progress units a second): to the end it was flung to, else the nearer one. */
     fun release(a: Animatable<Float, *>, velocity: Float): kotlinx.coroutines.Job {
@@ -323,6 +365,9 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     companion object {
         /** One Ui-like ease: quick start, long soft end. */
         val EASE = CubicBezierEasing(0.22f, 0.25f, 0f, 1f)
+        /** The small movements of buttons, menus and names (docs/SMALL_MOTION_PLAN.md): one that arrives, one that leaves. */
+        val OUT = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+        val IN = CubicBezierEasing(0.4f, 0f, 1f, 1f)
         /** (held between its ends: a let-go faster than its spring needs stops there, never past) */
         private fun way(at: Float) = Animatable(at).apply { updateBounds(0f, 1f) }
 
@@ -339,6 +384,8 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
         const val CONTROLS_IN_MS = 200
         private const val VIDEO_OUT_MS = 420
         private const val VIDEO_IN_MS = 320
+        /** What the player drawn ahead shows of itself ([ahead]): one step of 255, which is drawn and which no eye sees. */
+        const val AHEAD_ALPHA = 1f / 255f
     }
 }
 

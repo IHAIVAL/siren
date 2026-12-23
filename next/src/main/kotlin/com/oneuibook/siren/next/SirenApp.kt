@@ -171,6 +171,8 @@ class SirenApp : Application() {
     /** Siren 링크: the user's other Sirens on the same Wi-Fi (hand over, remote). */
     lateinit var link: com.oneuibook.siren.next.link.Link
         internal set
+    /** Siren's watch app put on the watch from Settings > 워치 (docs/WATCH_INSTALL_PLAN.md). */
+    internal lateinit var watchInstall: com.oneuibook.siren.next.watch.install.WatchInstall
     /** Siren 링크 L3: shared playlists, the app's likes and lyric links kept the same on the user's paired Sirens. */
     val share = com.oneuibook.siren.next.link.LinkShare(this)
     /** Lyrics linked by hand (kept in files/). */
@@ -270,6 +272,18 @@ class SirenApp : Application() {
         library.myCover = { k, songs -> myMotion.localCover(k, songs.map { it.artist to (it.albumGroup ?: it.album) }.distinct()) }
         library.remakeArt()
     }
+
+    /**
+     * The system wants memory: the lyrics' line pictures go but for those on screen ([com.oneuibook.siren.next.ui.LyricsMemory]).
+     * Android 14 and later says so only as the app leaves the screen and in the background; before, also while it runs short.
+     */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        @Suppress("DEPRECATION")
+        if (level >= TRIM_MEMORY_RUNNING_LOW) com.oneuibook.siren.next.ui.LyricsMemory.letGo()
+    }
+
+    override fun onLowMemory() { super.onLowMemory(); com.oneuibook.siren.next.ui.LyricsMemory.letGo() }
 
     override fun onCreate() {
         super.onCreate()
@@ -894,6 +908,7 @@ class SirenApp : Application() {
         // (Siren 링크: the user's other Sirens on the same Wi-Fi; off until Settings > 내 Siren 기기)
         link = com.oneuibook.siren.next.link.Link(this)
         link.install()
+        watchInstall = com.oneuibook.siren.next.watch.install.WatchInstall.of(this)
         if (!ci) dormant.whenAwake { shared.start() }
         // back online (roadmap P2): what stopped for no network or a server error goes again now, not at the next start
         if (!ci) dormant.whenAwake { runCatching {

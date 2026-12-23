@@ -559,6 +559,8 @@ object Layout {
         pane2 = pane2.offset(dx, dy), pane2Chips = pane2Chips.offset(dx, dy),
         header = header.offset(dx, dy), ghosts = ghosts.map { it.copy(box = it.box.offset(dx, dy)) },
         stage = stage?.offset(dx, dy),
+        // (3.15.0: with its pane; left behind it was another place of the cover's, blurred again as the player went and came)
+        pourAt = pourAt.offset(dx, dy),
     )
 
     /** The player's content in [pane] for the window's arrangement (split pane, full window): the old app's resting layout. */

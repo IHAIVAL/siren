@@ -866,7 +866,7 @@ private fun TopBlur(fit: LBox, stage: LBox, top: Float, k: () -> Float, picture:
         Canvas(Modifier.fillMaxSize().graphicsLayer {
             clip = true
             val r = TOP_BLUR * density
-            renderEffect = androidx.compose.ui.graphics.BlurEffect(r, r, androidx.compose.ui.graphics.TileMode.Clamp)
+            renderEffect = if (com.oneuibook.siren.next.look.Without.BLUR.now) null else androidx.compose.ui.graphics.BlurEffect(r, r, androidx.compose.ui.graphics.TileMode.Clamp)
         }) {
             val y = room * density
             // (turned up a little inside the picture: its first rows hold what is left of a black band's edge)
