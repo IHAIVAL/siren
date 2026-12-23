@@ -6,9 +6,10 @@ import android.content.Intent
 import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Box
@@ -40,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -50,7 +52,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -61,7 +63,9 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.spotify.ApiError
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
+import com.oneuibook.siren.next.ui.PlayerMotion
 import com.oneuibook.siren.next.ui.SirenField
+import com.oneuibook.siren.next.ui.fingerDrag
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -401,28 +405,55 @@ private const val ROW_DP = 56
 private const val RADIUS_DP = 28
 private const val MAX_W_DP = 640
 private const val TOP_GAP_DP = 72
+internal const val TAG_SHEET_HEAD = "sheet_head"
+
+/** What letting go of a sheet's head does (pure, tested): dp, dp a second, down positive. */
+internal object SheetPull {
+    /** So far down it closes, or a third of a small sheet; not when it is flicked back up. */
+    const val FAR = 96f
+    const val UP = 300f
+    /** A flick down: it closes however short the way was. */
+    const val FLICK = 800f
+    /**
+     * Where the spring that closes it is going, in heights: a little under the screen's edge, so that the sheet leaves it
+     * 213 ms on, as the old one did, and does not crawl over its last dps for as long again with touches held.
+     */
+    const val AWAY = -0.02f
+    /** Back to its place: the panel's spring, over half a pixel. */
+    val BACK = spring(dampingRatio = 1f, stiffness = PlayerMotion.PANEL_SPRING.stiffness, visibilityThreshold = 0.5f)
+
+    fun closes(pulled: Float, height: Float, speed: Float): Boolean =
+        speed >= FLICK || (pulled > minOf(FAR, height / 3f) && speed >= -UP)
+}
 
 /**
  * A sheet from the bottom of the browse pane: scrim, rounded top, handle, the item's art / title / subtitle, a divider,
- * then the rows; dragging the header down or tapping the scrim closes it (old GlassMenu.bottomSheet).
+ * then the rows; dragging the header down or tapping the scrim closes it (old GlassMenu.bottomSheet). It comes and goes
+ * on the queue panel's spring, at the finger's speed where one lets it go, and a flick down closes it however short
+ * (docs/SMALL_MOTION_PLAN.md 3, user 12-23 on the film).
  */
 @Composable
 internal fun Sheet(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit, closeNow: Boolean = false,
                    rows: @Composable ((dismiss: () -> Unit) -> Unit)) {
     val look = LocalLook.current
-    val k = remember(key) { Animatable(0f) }
-    val drag = remember(key) { Animatable(0f) }
+    val k = remember(key) { Animatable(0f).apply { updateBounds(0f, 1f) } }
+    val drag = remember(key) { Animatable(0f).apply { updateBounds(lowerBound = 0f) } }
     var h by remember { mutableStateOf(0) }
     var closing by remember(key) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val density = LocalDensity.current
-    LaunchedEffect(key) { k.animateTo(1f, tween(320, easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f))) }
-    val dismiss: () -> Unit = {
-        if (!closing) {
-            closing = true
-            scope.launch { k.animateTo(0f, tween(220)); onClose() }
+    val closed by rememberUpdatedState(onClose)
+    LaunchedEffect(key) { k.animateTo(1f, PlayerMotion.PANEL_SPRING) }
+    // ([speed]: the finger's as it let the sheet go, px a second down; none: it goes on from its own)
+    fun leave(speed: Float?) {
+        if (closing) return
+        closing = true
+        scope.launch {
+            // (it stops at 0, its lower bound, still moving)
+            k.animateTo(SheetPull.AWAY, PlayerMotion.PANEL_SPRING, initialVelocity = if (speed == null) k.velocity else -maxOf(0f, speed) / maxOf(1f, h.toFloat()))
+            closed()
         }
     }
+    val dismiss: () -> Unit = { leave(null) }
     // (closed from outside: Back through the app's menu host)
     LaunchedEffect(closeNow) { if (closeNow) dismiss() }
     // (old GlassMenu bottom sheet: the pop tint as given over the app blurred 6dp, the cover's wash, 17dp sampled around
@@ -447,10 +478,16 @@ internal fun Sheet(key: String, title: String, subtitle: String, art: String?, o
                     wash = glass.wash, shadow = 0.22f, rawTint = true))
           // (b56 QA: the keyboard covered the new playlist's name and Create; the sheet stands on the keyboard while it is up)
           Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))) {
-            Column(Modifier.fillMaxWidth().pointerInput(key) {
-                detectVerticalDragGestures(onDragEnd = {
-                    if (drag.value > minOf(with(density) { 96.dp.toPx() }, h / 3f)) dismiss() else scope.launch { drag.animateTo(0f, tween(220)) }
-                }) { _, dy -> scope.launch { drag.snapTo(maxOf(0f, drag.value + dy)) } }
+            Column(Modifier.fillMaxWidth().testTag(TAG_SHEET_HEAD).pointerInput(key) {
+                var pulled = 0f
+                fingerDrag(Orientation.Vertical, grab = { pulled = drag.value }, move = { dy ->
+                    pulled = maxOf(0f, pulled + dy)
+                    val to = pulled
+                    scope.launch { drag.snapTo(to) }
+                }, letGo = { v ->
+                    if (v != null && SheetPull.closes(pulled / density, h / density, v / density)) leave(v)
+                    else scope.launch { drag.animateTo(0f, SheetPull.BACK, initialVelocity = v ?: 0f) }
+                })
             }) {
                 Box(Modifier.padding(top = 16.dp, bottom = 12.dp).size(32.dp, 4.dp).align(Alignment.CenterHorizontally).background(text2, RoundedCornerShape(2.dp)))
                 Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
