@@ -114,8 +114,11 @@
 
 - CLAUDE.md "하지 않는 것"에 "Cider APK 디컴파일 참고"가 있습니다. 사용자가 직접 요청했으므로 예외로 다루되, 범위는 모션 값(스프링 강성·감쇠, 곡선, 시간)과 쓰는 UI 도구 확인뿐입니다. 코드·아이콘·이미지·오디오 프리셋은 가져오지 않습니다.
 - 제안하는 CLAUDE.md 문구(사용자 확인 뒤에 넣음): "예외(사용자 2026-12-23 10:08 KST '이거 앱 뜯어서 참고좀 해보면 안됨?'): 사용자가 자기 폰에서 꺼낸 Cider APK에서 애니메이션 수치(스프링·곡선·시간)만 읽습니다. 코드와 자원은 복사하지 않고, APK와 푼 파일은 저장소·공유 폴더에 두지 않습니다."
-- 상태: APK(53MB)가 Drive에 있으나 Drive 연결은 10MB를 넘는 파일을 내려 주지 않습니다. 사용자 PC의 `C:\claude`에 두면 읽을 수 있습니다. 아직 읽지 못했습니다.
-- APK에서 확인할 것: Jetpack Compose인지, 패널·플레이어 전환의 스프링 값, 넘침이 의도된 값인지.
+- 상태: 이 스레드는 APK를 읽지 않았습니다(Drive 연결은 10MB를 넘는 파일을 내려 주지 않음). 대신 사용자가 다른 도구로 APK를 조사한 보고서를 보냈습니다(12-23 12:29 KST, `cider_animation_analysis.md`). **다른 도구의 보고이고 이 스레드가 확인한 것이 아닙니다.**
+  - 보고 내용: 이름과 문자열만 읽은 1차 조사. Jetpack Compose 사용(`androidx.compose`, Shared Transition, AnimatedVisibility), 일부 Android View도 있음. 대기열 패널은 앵커 드래그(`AnchoredDraggableState`, "Anchored drag finished")와 초기 속도(`FlingInfo(initialVelocity=`) 흔적, 플레이어 열기는 Shared Transition(`OpenPlayer`, `MiniDockGeometry`), 하단 메뉴는 `collapseAfterPx`·`expandAfterPx`라는 이름. 감쇠비, 강성, 시간, 곡선, 임계값 등 **숫자는 전부 "미확인"**.
+  - 이 문서의 측정과 어긋나는 것은 없습니다(Compose라는 추정, 손가락 속도를 다루는 경로와 맞음). 숫자가 없으므로 2단계의 값은 녹화에서 잰 것을 그대로 씁니다.
+  - APK를 PC에 둘 필요는 이제 없습니다.
+- 남은 미확인(필요해지면): 패널·플레이어 전환의 실제 스프링 값, 플레이어 열기의 넘침이 의도된 값인지. 바이트코드까지 읽어야 나오는 것이라 지금은 하지 않습니다.
 
 ## 6. 계획
 
