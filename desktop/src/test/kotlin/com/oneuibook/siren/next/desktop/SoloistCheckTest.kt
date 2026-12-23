@@ -25,6 +25,7 @@ import java.io.IOException
 import java.io.RandomAccessFile
 import java.nio.file.Files
 import java.time.LocalDate
+import java.util.zip.GZIPOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -60,6 +61,7 @@ class SoloistCheckTest {
         assertEquals(SoloistZip.Why.TOO_BIG, why(zip(exe, "big" to ByteArray(5000)), max = 4000))
         assertEquals(SoloistZip.Why.NO_EXE, why(zip("readme" to ByteArray(1))))
         assertEquals(SoloistZip.Why.NOT_A_ZIP, why(File(dir, "x.zip").apply { writeText("<html>not found</html>") }))
+        assertEquals(SoloistZip.Why.NOT_FOR_WINDOWS, why(File(dir, "x.tar.gz").apply { GZIPOutputStream(outputStream()).use { it.write(ByteArray(512)) } }))
         assertEquals(SoloistZip.Why.NOT_A_ZIP, why(File(dir, "empty.zip").apply { writeText("") }))
         assertNull(why(zip(exe)))
     }

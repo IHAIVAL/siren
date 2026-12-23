@@ -81,8 +81,9 @@
     <string name="sol_2">2. Get Soloist</string>
     <string name="sol_file_page">Open the download page</string>
     <string name="sol_file_pick">Pick the zip you got</string>
-    <string name="sol_file_note">Get the x86_64 zip for Windows and pick it as it is, without unpacking it. If Windows blocks the file, leave its protection on: that is a result too.</string>
+    <string name="sol_file_note">Get \"x86_64 Windows\" (soloist_release_windows_x86_64.zip) and pick it as it is, without unpacking it. A .tar.gz is for Linux or the Mac. If Windows blocks the file, leave its protection on: that is a result too.</string>
     <string name="sol_file_ok">Soloist %1$s · %2$s days left</string>
+    <string name="sol_file_other">That is the one for Linux or the Mac. Get soloist_release_windows_x86_64.zip</string>
     <string name="sol_file_bad">Not unpacked: not Soloist\'s zip, or not a safe one</string>
     <string name="sol_file_gone">The unpacked file is gone; the antivirus may have taken it</string>
     <string name="sol_blocked">Windows would not run it (error %1$s)</string>

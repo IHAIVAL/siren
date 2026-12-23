@@ -81,8 +81,9 @@
     <string name="sol_2">2. Soloist 받기</string>
     <string name="sol_file_page">내려받기 페이지 열기</string>
     <string name="sol_file_pick">받은 zip 고르기</string>
-    <string name="sol_file_note">Windows의 x86_64 zip을 받아서 풀지 말고 그대로 골라 주세요. Windows가 파일을 막으면 보안 기능은 끄지 말고 그대로 두세요. 막혔다는 것도 결과예요.</string>
+    <string name="sol_file_note">\"x86_64 Windows\"(soloist_release_windows_x86_64.zip)를 받아서 풀지 말고 그대로 골라 주세요. tar.gz는 리눅스나 맥용이에요. Windows가 파일을 막으면 보안 기능은 끄지 말고 그대로 두세요. 막혔다는 것도 결과예요.</string>
     <string name="sol_file_ok">Soloist %1$s · %2$s일 남음</string>
+    <string name="sol_file_other">리눅스나 맥용 파일이에요. soloist_release_windows_x86_64.zip을 받아 주세요</string>
     <string name="sol_file_bad">Soloist zip이 아니거나 안전하지 않아 풀지 않았어요</string>
     <string name="sol_file_gone">푼 파일이 사라졌어요. 백신이 막았을 수 있어요</string>
     <string name="sol_blocked">Windows가 실행을 막았어요 (오류 %1$s)</string>

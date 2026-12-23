@@ -81,8 +81,9 @@
     <string name="sol_2">2. Soloist を入手</string>
     <string name="sol_file_page">ダウンロードのページを開く</string>
     <string name="sol_file_pick">受け取った zip を選ぶ</string>
-    <string name="sol_file_note">Windows 用の x86_64 zip を受け取り、展開せずそのまま選んでください。Windows がファイルを止めたら、保護機能は切らずそのままにしてください。それも結果です。</string>
+    <string name="sol_file_note">\"x86_64 Windows\"（soloist_release_windows_x86_64.zip）を受け取り、展開せずそのまま選んでください。tar.gz は Linux か Mac 用です。Windows がファイルを止めたら、保護機能は切らずそのままにしてください。それも結果です。</string>
     <string name="sol_file_ok">Soloist %1$s · 残り %2$s 日</string>
+    <string name="sol_file_other">Linux か Mac 用のファイルです。soloist_release_windows_x86_64.zip を受け取ってください</string>
     <string name="sol_file_bad">Soloist の zip ではないか安全でないため、展開しませんでした</string>
     <string name="sol_file_gone">展開したファイルが消えました。ウイルス対策が止めた可能性があります</string>
     <string name="sol_blocked">Windows が実行を止めました（エラー %1$s）</string>

@@ -24,7 +24,7 @@ object SoloistZip {
     /** Unpacked, all together. */
     const val MAX_BYTES = 300L shl 20
 
-    enum class Why { NOT_A_ZIP, BAD_NAME, LINK, TOO_BIG, NO_EXE }
+    enum class Why { NOT_A_ZIP, NOT_FOR_WINDOWS, BAD_NAME, LINK, TOO_BIG, NO_EXE }
     class Refused(val why: Why) : Exception(why.name)
 
     /** Unpacks [zip] into [into], which is emptied first, and gives the program in it. [Refused]: nothing of it is left there. */
@@ -32,6 +32,8 @@ object SoloistZip {
         into.deleteRecursively()
         try {
             if (zip.length() > max) throw Refused(Why.TOO_BIG)
+            // (Spotify gives a .tar.gz for Linux and the Mac only)
+            if (zip.inputStream().use { it.read() == 0x1f && it.read() == 0x8b }) throw Refused(Why.NOT_FOR_WINDOWS)
             if (!onlyFiles(zip)) throw Refused(Why.LINK)
             into.mkdirs()
             val root = into.canonicalFile.toPath()

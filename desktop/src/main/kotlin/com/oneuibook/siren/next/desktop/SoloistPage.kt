@@ -212,6 +212,7 @@ private fun code(n: Int) = if (n in 0..255) "$n" else "0x%08X".format(Locale.ROO
 
 @Composable
 private fun file(r: SoloistResults): String? = when {
+    r.zipRefused == SoloistZip.Why.NOT_FOR_WINDOWS -> stringResource(R.string.sol_file_other)
     r.zipRefused != null -> stringResource(R.string.sol_file_bad)
     r.exeSha == null -> null
     r.version?.refused != null -> stringResource(R.string.sol_blocked, "${r.version.refused}")
@@ -247,7 +248,8 @@ private fun wipe(key: TextFieldState) { key.clearText(); key.undoState.clearHist
 /** Windows' own window for picking the zip; null: closed. */
 private fun pickZip(title: String): File? {
     val d = FileDialog(null as Frame?, title, FileDialog.LOAD)
-    d.file = "*.zip"
+    // (the one for Linux or the Mac too: seen and picked, it is told what it is, not looked for in an empty window)
+    d.file = "*.zip;*.tar.gz;*.tgz"
     d.isVisible = true
     return d.files.firstOrNull()
 }
