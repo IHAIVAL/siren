@@ -218,6 +218,11 @@ class PcAppTest {
         try { assertEquals(at, again.folders.scan.value.folders) } finally { again.close() }
     }
 
+    @Test fun `the version the app says is the one it is built as`() {
+        assertTrue(File("build.gradle.kts").readLines().contains("version = \"$VERSION\""))
+        assertTrue("siren-pc-$VERSION-" in File("../.github/workflows/pc-probe.yml").readText())
+    }
+
     /** (File.renameTo leaves the old file there on Windows: what came later was lost at the next start.) */
     @Test fun `what is kept a second time takes the first one's place`() {
         val f = File(dir, "keep/colours.json")
