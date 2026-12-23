@@ -135,6 +135,19 @@ class PcPlaceTest {
         assertTrue(music.exists())
     }
 
+    @Test fun `of a link to another folder only the link goes`() {
+        val songs = File(dir, "songs").apply { mkdirs() }
+        File(songs, "one.flac").writeText("music")
+        val link = File(data, "songs")
+        if (System.getProperty("os.name").startsWith("Windows")) assertEquals(0, ProcessBuilder("cmd", "/c", "mklink", "/J", link.path, songs.path).redirectErrorStream(true).start()
+            .also { it.inputStream.readAllBytes() }.waitFor())
+        else Files.createSymbolicLink(link.toPath(), songs.toPath())
+        assertTrue(File(link, "one.flac").isFile)
+        PcPlace.clear(data)
+        assertFalse(data.exists())
+        assertEquals("music", File(songs, "one.flac").readText())
+    }
+
     @Test fun `a user's name this PC's Java cannot read is said before anything is copied`() {
         assertTrue(PcPlace(null, File(dir, "사용자/Siren"), menu).speakable("x-windows-949"))
         assertFalse(PcPlace(null, File("/Users/사용자/Siren"), menu).speakable("windows-1252"))

@@ -10,7 +10,10 @@ import java.io.File
 import java.io.IOException
 import java.nio.charset.Charset
 import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
+import java.nio.file.NoSuchFileException
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.attribute.BasicFileAttributes
 import java.util.zip.ZipFile
 
 /** What Windows is told about where Siren lies; the check has one of its own that touches nothing of the user's. */
@@ -185,10 +188,18 @@ class PcPlace(val here: File?, val root: File, private val menu: PcMenu, private
         /** Takes [dir] away with all that is in it. (Windows holds files a moment longer than who had them: again, for a while.) */
         internal fun clear(dir: File, tries: Int = 40) {
             for (n in 1..tries) {
-                if (!dir.exists() || dir.deleteRecursively()) return
+                if (gone(dir)) return
                 Thread.sleep(250)
             }
             throw IOException("not to be taken away: $dir")
+        }
+
+        /** Of a link to another folder (Windows' junctions too) only the link goes: what lies there is not Siren's. */
+        private fun gone(f: File): Boolean {
+            val a = try { Files.readAttributes(f.toPath(), BasicFileAttributes::class.java, NOFOLLOW_LINKS) }
+                catch (_: NoSuchFileException) { return true } catch (_: IOException) { return false }
+            if (a.isDirectory && !a.isOther) f.listFiles()?.forEach(::gone)
+            return f.delete()
         }
 
         private fun move(from: File, to: File) {
