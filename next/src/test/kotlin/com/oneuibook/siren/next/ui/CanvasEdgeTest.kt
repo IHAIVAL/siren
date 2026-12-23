@@ -155,6 +155,9 @@ class CanvasEdgeCoverTest : CanvasEdge() {
         evenAcrossRow("cover foot", b, 2.5f, 853f, 20f, 120f)
         // (3.8.3: the clip's foot is here now, over the strip's cover)
         evenAcrossRow("cover foot, 3.8.3", b, 2.5f, 872f, 20f, 120f)
+        // (after 3.13.0: here, between the artist and the bar; beside the card)
+        evenAcrossRow("cover foot, the next line", b, 2.5f, 730.7f, 1f, 7f)
+        evenAcrossRow("its fade's middle", b, 2.5f, 707f, 1f, 7f)
     }
 }
 
@@ -239,6 +242,8 @@ class CanvasEdgeBandedCoverTest : CanvasEdge() {
         // (its foot half a fade under the line above the title, 641: soft, no black under it)
         evenAcrossRow("the foot", b, 2.5f, 641f, 200f, 300f)
         evenAcrossRow("the line above the title", b, 2.5f, 618f, 200f, 300f)
+        // (after 3.13.0: half way to the title)
+        evenAcrossRow("the foot, half way to the title", b, 2.5f, 649f, 1f, 7f)
         // (its top out of the glow, at 23dp, and where the fade ends: no line)
         evenAcrossRow("the top", b, 2.5f, 23f, 40f, 340f)
         evenAcrossRow("the top's fade", b, 2.5f, 70f, 40f, 300f)

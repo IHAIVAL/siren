@@ -119,11 +119,17 @@ object CanvasFit {
      */
     const val LINE_CUT = 0.12f
 
+    /** After 3.13.0: a clip's foot past a divider line by at most this share of its height counts as on the line ([toLines]). */
+    const val LINE_SLACK = 0.02f
+
     /**
      * 3.7.2 (docs/CANVAS_ROUND_PLAN.md 1): an ordinary clip [w] × [h] in [col] grown from the column's top down to one of the
-     * plateau's divider [lines] (the content's y, any order): the furthest down that cuts at most [LINE_CUT] of its width on
-     * each side and lies at or below the clip's own foot at the column's width (it only grows, never shrinks). Its picture
-     * box is the column's width down to the line, its file wider, centred, the sides cut.
+     * plateau's divider [lines] (the content's y, any order). After 3.13.0 (user 12-23 09:28 KST "9:16 놨을때 넘으면 바로 다음 선까지
+     * 확장", in place of 3.7.2's "12% 안에서 가장 먼 선"): the first one at or below the clip's own foot at the column's width,
+     * never a further one, if that cuts at most [LINE_CUT] of its width on each side. It only grows, never shrinks. Its
+     * picture box is the column's width down to the line, its file wider, centred, the sides cut. A clip a hair longer than
+     * a line (by at most [LINE_SLACK] of its height) counts as on it: its width kept, that hair cut off its foot (9:16 on a
+     * 411 × 891 phone is 0.6dp past the line over the buttons; the next one down would cost it 5 % a side).
      *
      * 3.7.3 (docs/CANVAS_ROUND_PLAN.md 6-3, user 12-22 08:28 KST "스플릿뷰에서 잘리는데 이상하네"): a clip whose own foot is
      * past the last line but short of the column's foot (a 9:19.5 one in the 폴드 울트라 split pane: 808 of 872dp, half
@@ -139,15 +145,15 @@ object CanvasFit {
         val own = col.w / ar
         val y = lines.filter { y ->
             val hh = y - col.t
-            hh >= own - 0.5f && (1f - col.w / (hh * ar)) / 2f <= cap + 0.0005f
-        }.maxOrNull() ?: run {
+            hh >= own * (1f - LINE_SLACK) && (1f - col.w / (hh * ar)) / 2f <= cap + 0.0005f
+        }.minOrNull() ?: run {
             val last = lines.max()
             if (col.t + own <= last || col.t + own >= col.b - 0.5f) return null
             return Placed(Box(col.l, col.t, col.r, last), Box.ltwh(col.l, col.t, col.w, own), SOFT * col.w, OPEN_SOFT * col.w)
         }
         val hh = y - col.t
         val fw = maxOf(col.w, hh * ar)
-        val file = Box.ltwh(col.l + (col.w - fw) / 2f, col.t, fw, hh)
+        val file = Box.ltwh(col.l + (col.w - fw) / 2f, col.t, fw, fw / ar)
         return Placed(Box(col.l, col.t, col.r, y), file, SOFT * col.w, OPEN_SOFT * col.w)
     }
 
@@ -309,10 +315,13 @@ object ClipPlace {
                val cover: Box? = null,
                /**
                 * 3.7.2 (docs/CANVAS_ROUND_PLAN.md 1): the plateau's divider lines there (the content's y, top first): above
-                * the lyrics' preview, the plateau's top, under the artist, under the quality row, under the buttons (half way
-                * to the 재생 중 strip, [underButtons]). Empty where the plateau is not in the clip's column.
+                * the lyrics' preview, and half way between the preview and the title, the artist and the bar, the quality row
+                * and the buttons, the buttons and the 재생 중 strip ([linesOf]). Empty where the plateau is not in the
+                * clip's column.
                 */
-               val lines: List<Float> = emptyList())
+               val lines: List<Float> = emptyList(),
+               /** The one of [lines] between the lyrics' preview and the title ([titleLine]); null: the plateau's top is the line. */
+               val title: Float? = null)
 
     /** The resting ends round [p]: [now] where it is at rest, else each laid out by [layout]. */
     fun restsOf(p: com.oneuibook.siren.next.state.Progress, now: PlayerLayout,
@@ -325,8 +334,9 @@ object ClipPlace {
         val o = r.content
         val col = (r.clipStage ?: r.stage)?.offset(-o.l, -o.t) ?: Box(0f, 0f, o.w, o.h)
         val pl = r.plateau.offset(-o.l, -o.t)
+        val here = CanvasFit.plateauIn(col, pl) != null
         Rest(col, pl, wt, split = splits && q.expand < 0.5f, inColumn = col.w < o.w - 1f, cover = r.cover.offset(-o.l, -o.t),
-            lines = if (CanvasFit.plateauIn(col, pl) == null) emptyList() else linesOf(r, pl, face, col.w))
+            lines = if (here) linesOf(r, pl, face, col.w) else emptyList(), title = if (here) titleLine(r, pl, face, col.w) else null)
     }
 
     /**
@@ -352,17 +362,46 @@ object ClipPlace {
     /** The volume bar's from its line down (its speakers, 18dp). */
     private const val VOLUME_HALF = 9f
 
-    /** 3.7.2: [Rest.lines] of the layout [r] whose plateau is [pl] (the content's coordinates). */
+    /**
+     * The letters' ink against their row's middle, shares of the text size, as the device draws them (폴드 울트라 cover,
+     * 12-23): the title's top 7.8dp over it at 24sp, the artist's foot (with a tail, "g") 9.5 under it at 16.5sp, the
+     * quality's mark 6.9 under it at 12sp.
+     */
+    private const val TITLE_INK = 7.8f / 24f
+    private const val ARTIST_INK = 9.5f / 16.5f
+    private const val QUALITY_INK = 6.9f / 12f
+    /** Half the bar's line. */
+    private const val BAR_INK = 2f
+    /** The most the lyrics' preview stands over the plateau (a further one is not the plateau's own: the lyrics are open). */
+    private const val PREVIEW_OVER = 12f
+
+    /**
+     * 3.7.2: [Rest.lines] of the layout [r] whose plateau is [pl] (the content's coordinates). After 3.13.0 (user 12-23 09:28 KST
+     * "모든 선을 그 요소간에 중간위치로 적용하고"): each is where a clip's foot stands so it is seen to end half way between the two
+     * things around the line, as 3.8.3 did for the last one ([underButtons]): half its fade under that middle. The one above
+     * the lyrics has nothing over it and stays: a clip there has faded out where their room begins.
+     */
     fun linesOf(r: PlayerLayout, pl: Box, face: Boolean = false, colW: Float = pl.w): List<Float> {
         val o = r.content
         val rows = PlateauRows.of(pl.w, 0f, r.form)
-        val b = underButtons(r, pl, rows, face, colW).coerceAtMost(o.h)
+        val artist = rows[PlateauRows.Part.ARTIST]
+        val quality = rows[PlateauRows.Part.QUALITY]
+        val play = rows[PlateauRows.Part.PLAY]
+        fun between(foot: Float, top: Float) = pl.t + (foot + top) / 2f + CanvasFit.OPEN_SOFT * colW / 2f
         return listOfNotNull(
             r.preview.takeIf { it.h > 1f }?.let { it.t - o.t },
-            pl.t,
-            pl.t + rows[PlateauRows.Part.ARTIST].box.b + 4f,
-            pl.t + (rows[PlateauRows.Part.QUALITY].box.b + rows[PlateauRows.Part.PLAY].box.t) / 2f,
-            b).sorted()
+            titleLine(r, pl, face, colW),
+            between(artist.box.cy + artist.sp * ARTIST_INK, rows[PlateauRows.Part.BAR].box.cy - BAR_INK),
+            between(quality.box.cy + quality.sp * QUALITY_INK, play.box.cy - play.sp * PLAY_INK_HALF),
+            underButtons(r, pl, rows, face, colW).coerceAtMost(o.h)).sorted()
+    }
+
+    /** The line between the lyrics' preview and the title; with the plateau's [face] on, its top edge comes first. */
+    private fun titleLine(r: PlayerLayout, pl: Box, face: Boolean, colW: Float): Float {
+        val title = PlateauRows.of(pl.w, 0f, r.form)[PlateauRows.Part.TITLE]
+        val words = maxOf(if (r.preview.h > 1f) r.preview.b - r.content.t else pl.t, pl.t - PREVIEW_OVER).coerceAtMost(pl.t)
+        val top = pl.t + if (face) 0f else title.box.cy - title.sp * TITLE_INK
+        return (words + top) / 2f + CanvasFit.OPEN_SOFT * colW / 2f
     }
 
     /**
@@ -430,7 +469,8 @@ object ClipPlace {
      * [seen], the bar screens (3.9.1: and the split pane, and the column beside the lyrics): the same size, moved down by half its foot's fade, so what is seen to end (the fade's middle,
      * as [underButtons]) is on the line and the fade is out at the title; the room that opens at the top is the glow, and
      * the picture comes out of it over as wide a band as its foot's (폴드 울트라 cover: 23dp of glow, 47dp of fade, the status
-     * bar's 36 to 44dp behind them).
+     * bar's 36 to 44dp behind them). After 3.13.0 that line is [Rest.title], half way between the lyrics and the title (the
+     * cover screen: 8dp lower, the size as it was).
      */
     fun toTitle(r: Rest, w: Int, h: Int, cutTop: Int, cutBottom: Int, pos: Float,
                 cap: Float = CanvasFit.titleCut(w.toFloat() / maxOf(1, h - cutTop - cutBottom)), seen: Boolean = false): CanvasFit.Placed? {
@@ -445,7 +485,7 @@ object ClipPlace {
         val soft = CanvasFit.SOFT * r.col.w
         val free = open - hh
         val down = seen && free < 0.5f
-        val t = r.col.t + if (down) free + fade / 2f else if (free < 0.5f) 0f else pos.coerceIn(0f, 1f) * free
+        val t = r.col.t + if (down) free + (r.title ?: (r.plateau.t + fade / 2f)) - r.plateau.t else if (free < 0.5f) 0f else pos.coerceIn(0f, 1f) * free
         val l = r.col.l + (r.col.w - fw) / 2f
         val s = fw / w
         return CanvasFit.Placed(Box(r.col.l, t, r.col.r, t + hh), Box(l, t - cutTop * s, l + fw, t + hh + cutBottom * s),
