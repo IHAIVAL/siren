@@ -1,6 +1,5 @@
 package com.oneuibook.siren.next.desktop
 
-import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
@@ -8,7 +7,6 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.file.Files
 import java.nio.file.StandardOpenOption
-import java.security.MessageDigest
 import java.time.DateTimeException
 import java.time.Instant
 import java.time.LocalDate
@@ -18,7 +16,7 @@ import java.util.Locale
 import java.util.zip.ZipException
 import java.util.zip.ZipFile
 
-/** The zip the user got from Spotify's page, for the check of Soloist ([SoloistCheck]). */
+/** The zip of Soloist the user got from Spotify's page ([SoloistFiles]). */
 object SoloistZip {
     const val EXE = "soloist.exe"
     /** Unpacked, all together. */
@@ -96,12 +94,6 @@ object SoloistZip {
         }
         true
     }
-
-    fun sha256(f: File): String {
-        val d = MessageDigest.getInstance("SHA-256")
-        f.inputStream().use { s -> val part = ByteArray(1 shl 16); while (true) { val n = s.read(part); if (n < 0) break; d.update(part, 0, n) } }
-        return d.digest().joinToString("") { "%02x".format(it) }
-    }
 }
 
 /** What Soloist writes, read. */
@@ -130,77 +122,8 @@ object SoloistText {
         return Version(NUMBER.find(text)?.value, built)
     }
 
-    private val CODECS = Regex("""\b(flac|vorbis|aac|opus|mp3|lossless)\b""", RegexOption.IGNORE_CASE)
-    private val SAMPLES = Regex("""\b(f32|s16|s24|s32|i16|i24|i32|float32|float|pcm)(?:le)?\b""", RegexOption.IGNORE_CASE)
-    private val WHERE = Regex("""\b(output|decoder|source|wasapi|exclusive|shared|resampling|resampler)\b""", RegexOption.IGNORE_CASE)
-    private val HZ = listOf(Regex("""(?<![\d.])(\d{4,6})\s*hz\b""", RegexOption.IGNORE_CASE), Regex("""rate\W{1,4}(\d{4,6})(?!\d)""", RegexOption.IGNORE_CASE))
-    private val KHZ = Regex("""(?<![\d.])(\d{2,3}(?:\.\d{1,3})?)\s*khz\b""", RegexOption.IGNORE_CASE)
-    private val RATES = setOf(22050, 32000, 44100, 48000, 88200, 96000, 176400, 192000)
-    private val BITS = listOf(Regex("""(?<![\d.])(8|16|24|32)[\s-]*bits?\b""", RegexOption.IGNORE_CASE), Regex("""(?:depth|bits(?:_per_sample)?)\W{1,4}(8|16|24|32)(?!\d)""", RegexOption.IGNORE_CASE))
-    private val KBPS = Regex("""(?<![\d.])(\d{2,4})\s*(?:kbps|kbit/s|kb/s)""", RegexOption.IGNORE_CASE)
-    private val BITRATE = Regex("""bit_?\s?rate\W{1,4}(\d{2,7})(?!\d)""", RegexOption.IGNORE_CASE)
-    private val CHANNELS = Regex("""(?<![\d.])([1-8])\s*(?:ch|channels?)\b|channels?\W{1,4}([1-8])(?!\d)""", RegexOption.IGNORE_CASE)
-
-    /**
-     * The sound's figures and format names in a line of `--verbose`, as "flac 44100 Hz 24 bit": only words and figures this
-     * knows, whatever else the line says. Null: there are none.
-     */
-    fun format(line: String): String? {
-        val codec = CODECS.find(line)?.value?.lowercase(Locale.ROOT)
-        val sample = SAMPLES.find(line)?.groupValues?.get(1)?.lowercase(Locale.ROOT)
-        val hz = HZ.firstNotNullOfOrNull { r -> r.find(line)?.groupValues?.get(1)?.toInt()?.takeIf { it in RATES } }
-            ?: KHZ.find(line)?.groupValues?.get(1)?.toDouble()?.let { Math.round(it * 1000).toInt() }?.takeIf { it in RATES }
-        val bits = BITS.firstNotNullOfOrNull { it.find(line)?.groupValues?.get(1) }
-        val kbps = KBPS.find(line)?.groupValues?.get(1)?.toInt()
-            ?: BITRATE.find(line)?.groupValues?.get(1)?.toInt()?.let { if (it >= 8000) it / 1000 else it }
-        val channels = CHANNELS.find(line)?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() }
-        if (hz == null && bits == null && kbps == null && codec == null) return null
-        // (a song may be called Opus)
-        if (codec != null && hz == null && bits == null && kbps == null && !Regex("codec|format|encod|decod|quality", RegexOption.IGNORE_CASE).containsMatchIn(line)) return null
-        val where = WHERE.findAll(line).map { it.value.lowercase(Locale.ROOT) }.distinct().toList()
-        return (where + listOfNotNull(codec, sample, hz?.let { "$it Hz" }, bits?.let { "$it bit" }, kbps?.let { "$it kbps" }, channels?.let { "$it ch" })).joinToString(" ")
-    }
-
     private val ERROR = Regex("""\berror[=:] ?(\d{1,6})\b""")
 
     /** Windows' number for a program it would not start (225: Defender), 0 when it gave none. */
     fun refused(e: IOException): Int = generateSequence<Throwable>(e) { it.cause }.firstNotNullOfOrNull { t -> t.message?.let { ERROR.find(it) }?.groupValues?.get(1)?.toInt() } ?: 0
-}
-
-/** An event of Soloist's WebSocket API (developer.spotify.com, "WebSocket API"), as far as the check asks. */
-sealed interface SoloistSays {
-    data class Auth(val loggedIn: Boolean, val active: Boolean) : SoloistSays
-    /** [uri], [durationMs]: only for asking Spotify to play the same song, never told. */
-    data class Playback(val status: String, val tier: String?, val bits: Int?, val uri: String?, val durationMs: Long, val volume: Int?) : SoloistSays
-    data class Status(val status: String) : SoloistSays
-    data class Volume(val volume: Int) : SoloistSays
-    data class Song(val uri: String?, val durationMs: Long) : SoloistSays
-    data object Refused : SoloistSays
-    data object Other : SoloistSays
-
-    companion object {
-        private val STATUS = setOf("idle", "playing", "paused", "buffering")
-        private val TIERS = setOf("low", "normal", "high", "very_high", "lossless", "unknown")
-        private fun known(s: String, of: Set<String>) = if (s in of) s else "other"
-        private fun duration(item: JSONObject?) = item?.optJSONObject("decorations")?.optJSONObject("playback")?.optLong("duration_ms") ?: 0
-
-        /** null: no JSON object. */
-        fun read(text: String): SoloistSays? {
-            val o = runCatching { JSONObject(text) }.getOrNull() ?: return null
-            return when (o.optString("type")) {
-                "auth_state" -> Auth(o.optBoolean("logged_in"), o.optBoolean("is_active"))
-                "playback_state" -> {
-                    val q = o.optJSONObject("audio_quality")
-                    val item = o.optJSONObject("item")
-                    Playback(known(o.optString("status"), STATUS), q?.optString("tier")?.ifEmpty { null }?.let { known(it, TIERS) }, q?.optInt("source_bit_depth")?.takeIf { it in 1..64 },
-                        item?.optString("uri")?.ifEmpty { null }, duration(item), if (o.has("volume")) o.optInt("volume").coerceIn(0, 100) else null)
-                }
-                "playback_changed" -> Status(known(o.optString("status"), STATUS))
-                "volume_changed" -> Volume(o.optInt("volume").coerceIn(0, 100))
-                "track_changed" -> o.optJSONObject("item").let { Song(it?.optString("uri")?.ifEmpty { null }, duration(it)) }
-                "error" -> Refused
-                else -> Other
-            }
-        }
-    }
 }

@@ -267,7 +267,8 @@ private class PcMenus(private val app: PcApp, private val host: MenuHost, privat
         val s = app.store.value
         val spotify = Quality.source(s) == Source.SPOTIFY
         val from = Quality.source(s)?.let { str(if (spotify) R.string.nav_source_spotify else if (it == Source.YTM) R.string.nav_source_ytm else R.string.nav_source_local) }
-        val figures = Quality.of(s)?.steps()?.first()?.let { if (spotify) it + " · " + str(R.string.snd_song_web) else it }
+        val quality = Quality.of(s)
+        val figures = quality?.steps()?.first()?.let { if (spotify && quality == Quality.SPOTIFY_WEB) it + " · " + str(R.string.snd_song_web) else it }
         val song = listOfNotNull(from, figures).joinToString(" · ")
         // (another device plays: what comes out of it is its own)
         if (s.output.remote) {
@@ -291,7 +292,7 @@ private class PcMenus(private val app: PcApp, private val host: MenuHost, privat
             fun rows(all: List<Device>?, limited: Boolean): List<MenuEntry> {
                 val out = app.store.value.output
                 // (another Siren's own player is listed only while it is the one playing, as on the phone)
-                val others = all.orEmpty().filter { it.id != app.spotify.deviceId && (!DeviceNames.isRegistered(it.name) || out.remote && it.id == out.id) }
+                val others = all.orEmpty().filter { !app.device.owns(it.id) && (!DeviceNames.isRegistered(it.name) || out.remote && it.id == out.id) }
                 return listOf(MenuEntry(str(R.string.pc_this), glyph = Glyph.DEVICE_PC, checked = !out.remote, checkable = true) { if (app.store.value.output.remote) app.connect.takeHere() }) +
                     others.map { d ->
                         MenuEntry(d.name, glyph = app.glyphOf(d.type), checked = out.remote && d.id == out.id, checkable = true, dim = d.restricted) { app.connect.transfer(d) }
@@ -412,7 +413,7 @@ internal class PcActions(private val app: PcApp, private val sleep: () -> Unit, 
     override fun login() { if (!app.signIn()) app.browse.open(Route.Settings("guide")) }
     override fun updateKnown() = app.update.known
     override fun checkUpdate() { app.browse.open(Route.Settings("about")); app.update.look() }
-    override fun loggedOut() { app.spotify.signOut()
+    override fun loggedOut() { app.device.signOut()
         app.store.update { if (it.track?.id?.source == Source.SPOTIFY) PlayerState() else it }
     }
     override fun lyricsChanged(clearCache: Boolean) = app.lyrics.reset(app.store.value, clearCache)

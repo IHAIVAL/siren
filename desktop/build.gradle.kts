@@ -136,7 +136,7 @@ compose.desktop {
             vendor = "Siren"
             description = "Siren"
             appResourcesRootDir.set(layout.buildDirectory.dir("app-resources"))
-            // jdk.unsupported: JNA and Compose; java.net.http: InnerTubeX's requests, the socket of the Soloist check
+            // jdk.unsupported: JNA and Compose; java.net.http: InnerTubeX's requests, Soloist's socket
             modules("jdk.unsupported", "jdk.accessibility", "jdk.crypto.ec", "java.net.http")
         }
         // (R8's counterpart for desktops, ProGuard, would need rules for JNA; it is not that big)

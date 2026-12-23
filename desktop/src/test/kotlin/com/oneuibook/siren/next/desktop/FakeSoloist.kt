@@ -12,69 +12,62 @@ import kotlin.concurrent.thread
 import kotlin.system.exitProcess
 
 /**
- * Stands in for Soloist where there is none: the documented arguments, key store, runtime files and WebSocket messages, made
- * up from Spotify's documentation. It tells as much as it can of what must not get into the report. A program of its own
- * (Java's own library and Kotlin's only).
+ * Stands in for Soloist where there is none: the documented arguments, key store, runtime files, exit codes and WebSocket
+ * messages, made up from Spotify's documentation. A program of its own (Java's own library and Kotlin's only). What it was
+ * started with and told is in "told" beside its data folder; what the test writes to "say" there it says to all, and "exit N"
+ * ends it.
  */
 object FakeSoloist {
     const val KEY = "SIRENTEST-notAKey_7f3kQ9"
     const val ACCOUNT = "vic.kim.fan"
-    const val MAIL = "vic.kim.fan@example.com"
-    const val SONG = "spotify:track:2JRo0gjbX4GrCqBYdRohoo"
-    const val NAME = "My Very Own Song"
-    const val HOME = "C:\\Users\\vickim\\AppData"
 
     @JvmStatic fun main(args: Array<String>) {
         val mode = System.getProperty("mode").orEmpty()
         fun arg(name: String) = args.toList().zipWithNext().firstOrNull { it.first == name }?.second
+        if ("--version" in args) return println("soloist ${if (mode == "newer") "2.2.0.1 (build 2026-12-20" else "2.1.0.17 (build 2026-12-01"}T10:20:30Z, 1a2b3c4d)\nplatform windows, architecture x86_64")
+        val data = File(arg("--data-dir")!!)
+        val told = File(data.parentFile, "told")
+        synchronized(this) { told.appendText(args.joinToString(" ").replace(data.parent, "ROOT").replace('\\', '/') + "\n") }
         when {
-            "--version" in args -> println("soloist 2.1.0.17 (build 2026-12-01T10:20:30Z, 1a2b3c4d)\nplatform windows, architecture x86_64\nfrom $HOME\\Local")
-            "--help" in args -> println("Usage: soloist -n <NAME> [OPTIONS]\n  -D, --data-dir  [default: $HOME\\Local\\soloist\\data]\n  -w, --ws ADDR:PORT  such as 127.0.0.1:9090")
-            args.firstOrNull() == "setup-api-key" -> {
+            args.first() == "setup-api-key" -> {
                 val key = readln()
-                File(arg("--data-dir")!!, "store").writeText("\u0000\u0001api=$key\u0000")
-                println("saved $key")
+                println("got $key")
+                if (mode == "bad key") exitProcess(1)
+                File(data, "store").writeText("\u0000\u0001api=$key\u0000")
             }
-            mode == "old" -> { println("the key $KEY of $MAIL is fine, the build is not"); exitProcess(10) }
-            else -> Daemon(File(arg("--data-dir")!!), arg("-n")!!, "--verbose" in args, "--exclusive" in args, "--volume-passthrough" in args).run(arg("--ws")!!)
+            "--pair" in args -> {
+                while (!File(data.parentFile, "picked").delete()) Thread.sleep(20)
+                File(data, "session").writeText(ACCOUNT)
+            }
+            mode == "old" -> { println("the key $KEY is fine, the build is not"); exitProcess(10) }
+            mode == "ends" -> exitProcess(1)
+            mode == "silent" -> Thread.sleep(60_000)
+            else -> Daemon(data, told, arg("-n")!!).run()
         }
     }
 
-    private class Daemon(val data: File, val name: String, val verbose: Boolean, val exclusive: Boolean, val pass: Boolean) {
+    private class Daemon(val data: File, val told: File, val name: String) {
         private val outs = ArrayList<OutputStream>()
-        private var volume = 100
         private var signedIn = File(data, "session").exists()
-        private var status = "playing"
 
-        fun run(ws: String) {
-            check(ws == "127.0.0.1:0" && !File(data, "store").readText().contains("--"))
+        fun run() {
             val server = ServerSocket(0, 4, InetAddress.getByName("127.0.0.1"))
             File(data, "ws.port").writeText("${server.localPort}\n")
-            say("starting $name with key $KEY on 127.0.0.1:${server.localPort} from $HOME")
-            thread(isDaemon = true) {
-                Thread.sleep(700)
-                signedIn = true
-                File(data, "session").writeText(ACCOUNT)
-                say("logged in as $ACCOUNT <$MAIL>")
-                say("decoder: codec=FLAC sample_rate=44100 bits=24 bitrate=1411000 for $SONG '$NAME'")
-                say("output ${if (exclusive) "exclusive " else ""}f32 ${if (exclusive) 44100 else 48000} Hz 2 channels")
-                all(auth())
-                all(state())
-                if (pass) for (v in listOf(90, 70, 70, 50)) { Thread.sleep(150); volume = v; all("""{"type":"volume_changed","volume":$v}""") }
+            println("starting with key $KEY as $ACCOUNT")
+            thread(isDaemon = true) { while (true) { val s = server.accept(); thread(isDaemon = true) { runCatching { serve(s) } } } }
+            val say = File(data.parentFile, "say")
+            val picked = File(data.parentFile, "picked")
+            while (true) {
+                Thread.sleep(10)
+                if (picked.delete()) { signedIn = true; File(data, "session").writeText(ACCOUNT); all(auth()) }
+                if (!say.exists()) continue
+                val lines = say.readLines()
+                say.delete()
+                for (l in lines) if (l.startsWith("exit ")) exitProcess(l.substringAfter(' ').toInt()) else all(l)
             }
-            // (Siren had the song played through Spotify's Web API: it plays to its end and stops)
-            thread(isDaemon = true) {
-                val asked = File(data, "asked")
-                while (true) { Thread.sleep(50); if (asked.delete()) { status = "playing"; all(state()); Thread.sleep(1200); status = "idle"; all(state()) } }
-            }
-            while (true) { val s = server.accept(); thread(isDaemon = true) { runCatching { serve(s) } } }
         }
 
-        private fun say(line: String) { if (verbose) println(line) }
-        private fun auth() = """{"type":"auth_state","logged_in":$signedIn,"is_active":true,"device_name":"$name"}"""
-        private fun state() = """{"type":"playback_state","status":"$status","audio_quality":{"tier":"lossless","source_bit_depth":24},"item":{"uri":"$SONG","entity_type":"track",
-            "decorations":{"identity":{"name":"$NAME"},"playback":{"duration_ms":210000,"content_ratings":[]}}},"context":{"uri":"spotify:playlist:37i9dQZF1DXcBWIGoYBM5M"},
-            "position":{"position_ms":45000,"timestamp_ms":1747654321000,"speed":1.0},"volume":$volume,"is_active":true}"""
+        private fun auth() = """{"type":"auth_state","logged_in":$signedIn,"is_active":false,"device_name":"$name"}"""
         private fun all(text: String) = synchronized(outs) { outs.forEach { runCatching { frame(it, text) } } }
 
         private fun serve(s: Socket) {
@@ -89,21 +82,14 @@ object FakeSoloist {
             }
             val accept = Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-1").digest((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").toByteArray()))
             to.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: $accept\r\n\r\n".toByteArray())
-            synchronized(outs) { frame(to, auth()); if (signedIn) frame(to, state()); outs += to }
+            synchronized(outs) { frame(to, auth()); outs += to }
             while (true) {
                 val head = from.read(); val second = from.read()
                 if (head < 0 || second < 0 || head and 15 == 8) return
                 val len = (second and 127).let { if (it == 126) from.readUnsignedShort() else it }
                 val mask = ByteArray(4).also(from::readFully)
                 val text = ByteArray(len).also(from::readFully).also { b -> for (i in b.indices) b[i] = (b[i].toInt() xor mask[i % 4].toInt()).toByte() }.toString(Charsets.UTF_8)
-                when {
-                    "\"get_state\"" in text -> synchronized(outs) { frame(to, state()) }
-                    "\"set_volume\"" in text -> {
-                        // (sixteen steps, as its users say)
-                        val v = Regex("\"volume\":(\\d+)").find(text)!!.groupValues[1].toInt().let { Math.round(it / 100f * 16) * 100 / 16 }
-                        if (v != volume) { volume = v; all("""{"type":"volume_changed","volume":$v}""") }
-                    }
-                }
+                synchronized(FakeSoloist) { told.appendText(text + "\n") }
             }
         }
 

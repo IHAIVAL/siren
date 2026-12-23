@@ -68,6 +68,7 @@ import com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry
 import com.oneuibook.siren.next.settings.CanvasLook
 import com.oneuibook.siren.next.settings.Looks
 import com.oneuibook.siren.next.spotify.ApiError
+import com.oneuibook.siren.next.spotify.Device
 import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.PlayReasons
 import com.oneuibook.siren.next.spotify.SdkState
@@ -109,6 +110,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.io.RandomAccessFile
+import java.time.LocalDate
 import java.util.Base64
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
@@ -122,7 +124,8 @@ import kotlin.concurrent.thread
  * What plays, and what comes next, is the phone's own too (LocalPlayback, SpotifyPlayback and PlayRouter over the core).
  * Not here yet: music servers, lyrics of a song's other versions, Canvas and Apple's moving covers.
  */
-class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace = PcPlace.of(dir)) : SirenApp(File(dir, "app")), AutoCloseable {
+class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace = PcPlace.of(dir),
+            soloistFiles: SoloistFiles = SoloistFiles(File(dir, "soloist"))) : SirenApp(File(dir, "app")), AutoCloseable {
     val prefs: SharedPreferences = getSharedPreferences("siren", Context.MODE_PRIVATE)
     val settings = PcSettings(File(dir, "settings"))
     val layout = PcLayout(prefs)
@@ -135,8 +138,10 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
     val folders: PcLibrary
     private val shared: SharedLikes
     val api: SpotifyApi
-    /** Spotify's player in this app, and what is made of it and of the account's other devices. */
+    /** Spotify's players in this app (its web player, and Soloist when the user has it: 설정 > 소리), the one device they are together, and what is made of it and of the account's other devices. */
     val spotify: SpotifyPc
+    val soloist: SpotifySoloist
+    val device: PcSpotifyDevice
     val connect: SpotifyPlayback
     val ytm: PcYtm
     /** What every request to YouTube Music's lists goes through: is the account still taken there? */
@@ -150,9 +155,6 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
     val keys: MediaKeys
     val tray: PcTray
     val update = PcUpdate(home, one("siren-update"))
-    private val soloistCheck = lazy { SoloistCheck(File(dir, "soloist-probe"), { auth.loggedIn }, { method, path, json -> api.call(method, path, json) }) }
-    /** 설정 > 정보 > Soloist 확인; nothing that plays knows of it. */
-    val soloist by soloistCheck
     /** Files that did not open, and when: passed over for a while. */
     private val broken = ConcurrentHashMap<String, Long>()
     /** How loud the user has it, 0–1: Siren's own sound, not Windows'. */
@@ -207,8 +209,15 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
         ytm = PcYtm({ spotify.web }, spotify::note)
         // (a test's own web stays)
         if (Ytm.http === UrlHttp || Ytm.http is PcYtmSession) Ytm.http = ytmSession
-        connect = SpotifyPlayback(store, api, prefs, spotify, io = { io.execute(it) }, later = { ms, f -> main.postDelayed(f, ms) }, clock = SystemClock::elapsedRealtime)
-        spotify.listener = heard()
+        val later = { ms: Long, f: () -> Unit -> main.postDelayed(f, ms); Unit }
+        soloist = SpotifySoloist(soloistFiles, { SpotifyMapping.devices(api.call("GET", "/me/player/devices")) }, { auth.loggedIn }, later = later,
+            lastId = object : SpotifySoloist.Kept {
+                override var id: String get() = prefs.getString("pc_soloist_id", "")!!; set(v) { prefs.edit().putString("pc_soloist_id", v).apply() }
+            }, old = File(dir, "soloist-probe"))
+        device = PcSpotifyDevice(spotify, soloist, later)
+        Quality.ofSpotify = { device.quality }
+        connect = SpotifyPlayback(store, api, prefs, device, io = { io.execute(it) }, later = { ms, f -> main.postDelayed(f, ms) }, clock = SystemClock::elapsedRealtime)
+        device.listener = heard()
         connect.onProblem = { p -> main.post { play.problem(p) } }
         local = files()
         play = PlayRouter(local, connect, host())
@@ -236,6 +245,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
         folders.load { main.post { local.restore(); restoreMixed() } }
         shared.start()
         sync.onAppEvent()
+        device.begin(prefs.getBoolean(SOLOIST, false))
         thread(name = "siren-start", isDaemon = true) {
             spotify.start(File(dir, "web"))
             // (as the phone: what the first song would otherwise wait for; and whether YouTube still knows the account, with its name)
@@ -362,7 +372,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
     private fun loud() {
         voices.level = volume * volume
         local.soundChanged()
-        spotify.setLevel(fade * volume)
+        device.setLevel(fade * volume)
     }
 
     /** The app's own queue as it was when the app last closed, back without playing (the phone's SirenApp.restoreMixed). */
@@ -392,7 +402,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
         }
         override fun playedFrom(i: Int) = upNext.playedFrom(i)
         override fun problem(p: SpotifyPlayback.Problem) = sayProblem(p)
-        override fun pageLevel(k: Float) { fade = k; spotify.setLevel(fade * volume) }
+        override fun pageLevel(k: Float) { fade = k; device.setLevel(fade * volume) }
         override fun libraryRead() = library.state.value.loaded
         override fun file(e: Entry) = folders.song("local:" + e.id) ?: library.songs.firstOrNull { it.uri == e.uri }
         override fun loggedIn() = auth.loggedIn
@@ -404,8 +414,20 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
     }
 
     /** Spotify's player speaks (the phone's SpotifyWebDevice.listener). */
-    private fun heard() = object : SpotifyPc.Listener {
-        override fun onReady(deviceId: String) { spotify.setLevel(fade * volume); connect.onDeviceReady(deviceId) }
+    private fun heard() = object : PcSpotifyDevice.Listener {
+        override fun onReady(deviceId: String) { device.setLevel(fade * volume); connect.onDeviceReady(deviceId); tellAge() }
+        override fun onMoved(from: String, id: String, going: Boolean) {
+            device.setLevel(fade * volume)
+            val at = connect.reportedDevice?.id
+            when {
+                // (what plays is another source's, or another device's of the account)
+                connect.yielded || at != null && at != from && at != id -> {}
+                going -> goOn()
+                at == null -> connect.onDeviceReady(id)
+                !store.value.playback.playing -> connect.transfer(Device(id, device.connectName, "Computer"), play = false) {}
+            }
+        }
+        override fun onNothingLoaded() = goOn()
         override fun onState(state: SdkState) {
             connect.onSdkState(state)
             if (connect.inAppActive && !play.mixed.isActive) SpotifyMapping.trackOf(state)?.let { now -> upNext.fromPlayer(now.id, state.next.mapNotNull(SpotifyMapping::trackOf)) }
@@ -431,6 +453,33 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
         }
     }
 
+    /** The song Spotify's player here showed last, from where the bar stands: its player went away with it (the core's relist, for one that does not play). */
+    private fun goOn() {
+        val s = store.value
+        val id = s.track?.id?.takeIf { it.source == Source.SPOTIFY }?.local ?: return
+        val uri = "spotify:track:$id"
+        val at = s.playback.positionAt(SystemClock.elapsedRealtime())
+        val place = s.context.uri?.takeIf { it.startsWith("spotify:playlist:") || it.startsWith("spotify:album:") }
+        if (place != null) connect.playContext(place, uri, listOf(uri), 0, at, here = true) else connect.playUris(listOf(uri), 0, at, here = true)
+    }
+
+    // ---- Soloist (설정 > 소리)
+
+    fun useSoloist(on: Boolean) { prefs.edit().putBoolean(SOLOIST, on).apply(); device.turn(on) }
+
+    fun eraseSoloist() { prefs.edit().putBoolean(SOLOIST, false).apply(); soloist.erase() }
+
+    /** Its file works 90 days: said once a day while few of them are left. */
+    private fun tellAge(today: LocalDate = LocalDate.now()) {
+        if (!soloist.on) return
+        val old = soloist.trouble?.kind == SoloistTrouble.Kind.OLD
+        val left = soloist.daysLeft?.coerceAtLeast(0) ?: 0
+        if (!old && (soloist.daysLeft == null || left >= SOLOIST_SOON_DAYS)) return
+        if (prefs.getString("pc_soloist_told", "") == "$today") return
+        prefs.edit().putString("pc_soloist_told", "$today").apply()
+        say(if (old) getString(R.string.sol_say_old) else getString(R.string.sol_say_soon, left.toInt()))
+    }
+
     // ---- the account's other devices
 
     /** The window is in front of the user: what the account plays elsewhere is asked, now and then, and what waited to be sent goes. */
@@ -438,6 +487,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
         val now = SystemClock.elapsedRealtime()
         if (now - lookedAt < LOOK_AGAIN_MS) return
         lookedAt = now
+        tellAge()
         // (nothing here says that the network is back, as Android does)
         shared.start()
         shared.onNetworkBack()
@@ -647,14 +697,14 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
         override val signedIn: Boolean get() = auth.loggedIn
         override fun token(): String = auth.token()
         override fun expire() = auth.expire()
-        override fun refused() { main.post { auth.logout(); browse.refresh++ } }
+        override fun refused() { main.post { auth.logout(); browse.refresh++; device.signOut() } }
         override fun returned(address: String) {
             runCatching { auth.handleRedirect(Uri.parse(address)) }.fold({
                 main.post {
                     browse.refresh++
                     browse.loadProfile()
                     if (!browse.unified) browse.pickSource(Source.SPOTIFY)
-                    spotify.connect()
+                    device.signedIn()
                 }
             }) { e ->
                 main.post { spotify.signOut() }
@@ -728,6 +778,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
         "sound: " + out.report(), "player: " + (if (local.owns) "own" else if (store.value.track == null) "nothing" else if (store.value.output.remote) "another device" else "spotify here") + (if (broken.isEmpty()) "" else ", ${broken.size} files not opened"),
         "start: $startMs ms", "folders: ${folders.scan.value.folders.size}, songs ${folders.state.value.songs.size}, unread ${folders.scan.value.unread ?: 0}",
         "spotify: ${spotify.step}, ${if (auth.loggedIn) "signed in" else "signed out"}, WebView2 ${spotify.engine}, Widevine ${spotify.widevine}",
+        "soloist: ${soloistLine()}",
         "youtube music: ${if (YtmAuth.signedIn) "signed in, " + YtmItx.accountLine() else "signed out"}, " + songless("${YtmItx.lastLine ?: "no song asked"}, tokens ${YtmItx.guardLine()}" +
             listOfNotNull(YtmStream.lastMiss, YtmStream.lastBreak).joinToString("") { ", $it" }) + (ytmBroke?.let { "\nyoutube music did not get ready: $it" } ?: ""),
         *ytmSession.report().toTypedArray(), "youtube search: " + Ytm.catalog.lastSearch,
@@ -737,6 +788,10 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
         "errors: " + spotify.errors.takeLast(8).joinToString(" | ").ifEmpty { "none" },
     ).joinToString("\n")
 
+    /** Not what it plays, nor anything of the account. */
+    private fun soloistLine(): String = listOfNotNull(soloist.step.name.lowercase(), soloist.trouble?.let { "${it.kind.name.lowercase()} ${it.number}" }, if (device.hifi) "in use" else null,
+        soloist.version?.number, soloist.daysLeft?.let { "$it days left" }, soloist.lastTier).joinToString()
+
     override fun close() {
         scope.cancel()
         keys.close()
@@ -745,8 +800,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
         if (local.owns) local.pauseNow()
         local.saveState(true)
         voices.close()
-        spotify.close()
-        if (soloistCheck.isInitialized()) soloist.close()
+        device.close()
         // (what was set last is on disk before this returns)
         prefs.edit().commit()
     }
@@ -758,6 +812,10 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
             else -> "${l.elements} elements, ${l.waitedMs} ms" + (if (l.minimized) ", minimized" else "") + ", found ${l.found.size}" +
                 l.found.take(8).joinToString("") { " [${it.word}${if (it.exact) "" else " in ${it.letters} letters"}, ${it.kind}, ${(it.across * 100).toInt()}:${(it.down * 100).toInt()}]" }
         }
+
+        /** The switch of Spotify's Soloist, off until the user sets it. */
+        const val SOLOIST = "pc_soloist"
+        private const val SOLOIST_SOON_DAYS = 14
 
         /** How long a file that did not open is passed over. */
         private const val BROKEN_MS = 60_000L

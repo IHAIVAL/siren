@@ -24,6 +24,12 @@
     웹 플레이어(music.apple.com) 스크립트에 들어 있는 익명 토큰(발급자 AMPWebPlay)으로 Apple 카탈로그(`amp-api.music.apple.com`)에서
     움직이는 커버·앨범 설명·아티스트 영상만 읽습니다(`core/siren-sources/src/apple/catalog.rs`, 창구는 `ui/…/art/AppleWeb.kt`). 토큰은 메모리에만 두고(파일·로그·자가진단에 없음)
     카탈로그 호스트에만 보내며, 로그인·사용자 토큰·재생에는 쓰지 않습니다. BitChord 코드는 복사하지 않습니다(방식만 참고).
+- Spotify의 Soloist(PC판에서만, 사용자 카드 2026-12-24 00:00 KST "만들기 시작", 설계 `docs/SOLOIST_PLAN.md`)를 아래 밖으로 쓰는 것. 코드는 `desktop/…/SpotifySoloist.kt`, `SoloistFiles.kt`.
+  - 프로그램 파일을 저장소·CI·PC zip에 넣지 않고 Siren이 내려받지도 않습니다. 사용자가 Spotify에서 받아 고른 zip만 풀고, Spotify의 서명이 없으면 쓰지 않습니다. 파일을 고치거나 뜯어보지 않습니다.
+  - 문서에 있는 명령줄과 WebSocket 명령만 쓰고, 소켓은 `127.0.0.1:0`에만 엽니다. 문서에 없는 `prefs`나 Spotify 내부 서비스에는 쓰지 않습니다.
+  - 사용자의 키는 `setup-api-key`의 표준 입력으로 한 번 넘기고 지웁니다. 저장·로그·리포트에 남기지 않고 `--api-key`는 쓰지 않습니다.
+  - Soloist의 소리를 받거나 분석하거나 저장하지 않고(Windows의 프로그램별 음량만 움직임), Soloist가 쓰는 글은 읽고 버립니다. 로그인·Premium 확인·90일 만료를 우회하지 않습니다.
+  - 기본은 꺼짐이고, Defender를 끄라고 안내하지 않습니다.
 - 원본 저장소 `Bundelldebug/prism-music-android`에 push 또는 PR.
 
 ## 비밀값
