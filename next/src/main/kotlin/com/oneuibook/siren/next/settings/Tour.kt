@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.collectAsState
@@ -87,7 +88,7 @@ object Tour {
         Card(BIcon.SIDEBAR, R.string.pick_bar_t, R.string.pick_bar_b, DesignPick.Kind.BAR))
 
     /**
-     * What the app does (this device's music first), then the design cards, then where the rest is. Written anew for 3.15.0
+     * What the app does (this device's music first), then the design cards, where the rest is, and the self test. Written anew for 3.15.0
      * (docs/START_DESIGN_PLAN.md 5; user 12-23 03:02 KST: for every official release). [PREF_SEEN] stays: those who saw the
      * tour get the 새 기능 page ([News]).
      */
@@ -97,7 +98,9 @@ object Tour {
         Card(BIcon.LYRICS, R.string.tour_lyrics_t, R.string.tour_lyrics_b),
         Card(BIcon.SEARCH, R.string.tour_find_t, R.string.tour_find_b),
         Card(BIcon.DEVICE, R.string.tour_wide_t, R.string.tour_wide_b)) + PICKS +
-        Card(BIcon.CHECK, R.string.tour_more_t, R.string.tour_more_b)
+        Card(BIcon.SETTINGS, R.string.tour_more_t, R.string.tour_more_b) +
+        // (user 12-23 17:00 KST "자가진단 안내도 함 넣어줘": what it is for, what goes out and that it does so by itself)
+        Card(BIcon.CHECK, R.string.tour_test_t, R.string.tour_test_b)
 
     /** The sign-in steps after the feature cards. */
     enum class Step { MAIN, FALLBACK, YTM }
@@ -133,8 +136,8 @@ object Tour {
                /** The last card's button. */
                val end: Int = R.string.tour_done)
 
-    /** The whole tour. */
-    val FULL = Deck(CARDS, signIn = true)
+    /** The whole tour; the self test's card has its button. */
+    val FULL = Deck(CARDS, signIn = true, action = Triple(CARDS.lastIndex, R.string.tour_test_open) { m -> m.open(Route.Settings("selftest")) })
 
     /** The design cards alone, Route.Settings("decor"): from the 새 기능 page and from the top of Settings > 화면 꾸미기. */
     val DECOR = Deck(PICKS, signIn = false, end = R.string.cover_edit_done)
@@ -194,9 +197,11 @@ object News {
 @Composable
 internal fun TourPage(m: BrowseModel, a: BrowseActions, deck: Tour.Deck = Tour.FULL) {
     val look = LocalLook.current
-    var step by remember { mutableIntStateOf(0) }
+    // (the card a page was opened from by its button: back from there it is that card again; closed, it starts at the first)
+    var from by rememberSaveable { mutableIntStateOf(0) }
+    var step by remember { mutableIntStateOf(from) }
     var main by remember { mutableStateOf(Accounts.main(m)) }
-    LaunchedEffect(Unit) { if (deck.signIn) Tour.markSeen(m.prefs) else deck.done(m) }
+    LaunchedEffect(Unit) { from = 0; if (deck.signIn) Tour.markSeen(m.prefs) else deck.done(m) }
     val cards = deck.cards.size
     val after = if (deck.signIn) Tour.steps(main) else emptyList()
     val n = cards + after.size
@@ -244,7 +249,7 @@ internal fun TourPage(m: BrowseModel, a: BrowseActions, deck: Tour.Deck = Tour.F
                         deck.action?.takeIf { it.first == step }?.let { (_, label, open) ->
                             val text = stringResource(label)
                             Box(Modifier.padding(top = 16.dp).height(44.dp).background(look.accent.copy(alpha = if (look.dark) 0.18f else 0.10f), CircleShape)
-                                .pressable(Press.BUTTON, { open(m) }).semantics { contentDescription = text }.padding(horizontal = 22.dp),
+                                .pressable(Press.BUTTON, { from = step; open(m) }).semantics { contentDescription = text }.padding(horizontal = 22.dp),
                                 contentAlignment = Alignment.Center) {
                                 BasicText(text, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = look.accent))
                             }

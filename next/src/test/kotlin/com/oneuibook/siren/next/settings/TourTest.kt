@@ -25,17 +25,36 @@ class TourTest {
         assertEquals("no card twice", Tour.CARDS.size, Tour.CARDS.map { it.title }.toSet().size)
     }
 
-    /** The three design cards after what the app does (3.15.0's guide), before the last card; the same three alone. */
+    /** The three design cards after what the app does (3.15.0's guide), before the last two cards; the same three alone. */
     @Test fun theDesignCardsFollowWhatTheAppDoes() {
         val wide = Tour.CARDS.indexOfFirst { it.title == com.oneuibook.siren.next.R.string.tour_wide_t }
         val picks = Tour.CARDS.subList(wide + 1, wide + 4)
         assertEquals(DesignPick.Kind.entries.toList(), picks.map { it.pick })
         assertEquals("nothing else to choose", 3, Tour.CARDS.count { it.pick != null })
-        assertEquals(com.oneuibook.siren.next.R.string.tour_more_t, Tour.CARDS.last().title)
+        assertEquals(listOf(com.oneuibook.siren.next.R.string.tour_more_t, com.oneuibook.siren.next.R.string.tour_test_t), Tour.CARDS.takeLast(2).map { it.title })
         assertEquals(picks, Tour.DECOR.cards)
         assertEquals(Tour.CARDS, Tour.FULL.cards)
         assertFalse(Tour.DECOR.signIn)
         assertEquals("not bumped: those who saw it get the 새 기능 page", "tour_seen_v2", Tour.PREF_SEEN)
+    }
+
+    /**
+     * 3.15.0 (user 12-23 "자가진단 안내도 함 넣어줘"): the self test's card opens the self test, and says in every language that
+     * the result goes out by itself after a run (as SelfTest.PREF_AUTO starts), where to, and which switch stops it.
+     */
+    @Test fun theSelfTestsCardOpensItAndSaysThatItSends() {
+        val (card, _, open) = Tour.FULL.action!!
+        assertEquals(com.oneuibook.siren.next.R.string.tour_test_t, Tour.CARDS[card].title)
+        val m = Fixtures("tour_test").model
+        m.open(Route.Settings("tour"))
+        open(m)
+        assertEquals(listOf<Route>(Route.Settings("tour"), Route.Settings("selftest")), m.stack())
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        for (l in listOf("en", "ko", "ja")) {
+            val c = app.createConfigurationContext(android.content.res.Configuration(app.resources.configuration).apply { setLocale(java.util.Locale.forLanguageTag(l)) })
+            val body = c.getString(Tour.CARDS[card].body)
+            for (s in listOf(c.getString(com.oneuibook.siren.next.R.string.selftest_run), c.getString(com.oneuibook.siren.next.R.string.selftest_send_auto), "GitHub")) assertTrue("$l: $s", s in body)
+        }
     }
 
     /**

@@ -38,8 +38,11 @@
     <string name="tour_find_b">검색의 \'전체\'는 내 기기, Spotify, YouTube Music 가운데 연결한 곳을 한 번에 찾아요. 같은 곡은 한 줄로 보여 줘요.\n집에 있는 NAS나 PC의 음악도 들을 수 있어요. 설정 &gt; 음악 서버에서 추가하면 내 기기 음악에 함께 나와요.</string>
     <string name="tour_wide_t">넓은 화면과 다른 기기</string>
     <string name="tour_wide_b">폴드와 태블릿에서는 플레이어 옆에 가사나 대기열을 나란히 열 수 있어요. 화면을 접거나 펴도 보던 곳에서 이어져요.\n음질 표시 옆의 기기 이름을 누르면 이어폰, 스피커, 다른 기기로 바꿔서 재생해요. Siren이 깔린 내 다른 기기는 설정 &gt; 내 Siren 기기에서 연결해요.</string>
-    <string name="tour_more_t">더 꾸미기와 문제 알리기</string>
-    <string name="tour_more_b">• 내 사진이나 영상을 커버로: 플레이어 ⋮ &gt; 커버 편집\n• 움직이는 커버와 영상: 설정 &gt; 커버와 영상\n• 탭 종류와 순서: 설정 &gt; 하단바\n• 위젯 색과 모양: 설정 &gt; 홈 화면 위젯\n아직 만들어 가는 앱이라 버그가 있을 수 있어요. 이상한 점은 설정 &gt; 의견·문제 보내기에 적어 주세요. 설정 &gt; 자가 진단은 이 기기를 점검하고 결과를 개발자에게 보내요.\n이 안내는 설정 &gt; 앱 둘러보기에서 다시 볼 수 있어요.</string>
+    <string name="tour_more_t">더 꾸미기</string>
+    <string name="tour_more_b">• 내 사진이나 영상을 커버로: 플레이어 ⋮ &gt; 커버 편집\n• 움직이는 커버와 영상: 설정 &gt; 커버와 영상\n• 탭 종류와 순서: 설정 &gt; 하단바\n• 위젯 색과 모양: 설정 &gt; 홈 화면 위젯\n이 안내는 설정 &gt; 앱 둘러보기에서 다시 볼 수 있어요.</string>
+    <string name="tour_test_t">자가 진단</string>
+    <string name="tour_test_b">소리가 안 나거나 화면이 이상하면 설정 &gt; 자가 진단에서 \'전체 점검 실행\'을 눌러 주세요. 곡을 틀어 두면 플레이어까지 점검해요.\n• 들어가는 것: 휴대폰 모델, 앱 버전, 오류, 지금 곡, 앱 화면 사진(이어폰 이름도 보여요)\n• 빼는 것: 비밀번호, 로그인 정보, 계정 이름\n점검이 끝나면 결과가 저절로 개발자에게 가고, 누구나 볼 수 있는 GitHub에 올라가요. 싫으면 먼저 \'검사 후 자동으로 보내기\'를 꺼 주세요.\n글로 알리려면 설정 &gt; 의견·문제 보내기를 써 주세요.</string>
+    <string name="tour_test_open">자가 진단 열기</string>
     <!-- the design cards (docs/START_DESIGN_PLAN.md), then the player preview's sample song -->
     <string name="pick_color_t">색 고르기</string>
     <string name="pick_color_b">앱의 밝기와 강조 색이에요. 누르면 바로 바뀌어요.</string>

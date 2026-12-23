@@ -38,8 +38,11 @@
     <string name="tour_find_b">“All” in Search looks through this device, Spotify and YouTube Music at once, wherever you are connected. The same song is shown as one line.\nMusic on a NAS or PC at home plays too. Add it in Settings &gt; Music servers, and it appears with your on-device music.</string>
     <string name="tour_wide_t">Wide screens and other devices</string>
     <string name="tour_wide_b">On foldables and tablets, the lyrics or the queue can stay open beside the player. Fold or unfold the screen and you carry on where you were.\nTap the device name next to the quality label to play on earphones, a speaker or another device. Your other devices with Siren are connected in Settings &gt; My Siren devices.</string>
-    <string name="tour_more_t">More to change, and how to report a problem</string>
-    <string name="tour_more_b">• Your own photo or video as a cover: player ⋮ &gt; Edit cover\n• Moving covers and videos: Settings &gt; Covers and videos\n• The tabs and their order: Settings &gt; Bottom bar\n• The widget\'s colors and shape: Settings &gt; Home screen widget\nThe app is still being made, so expect some bugs. Write what goes wrong in Settings &gt; Send feedback. Settings &gt; Self test checks this device and sends the result to the developer.\nYou can see this again in Settings &gt; App tour.</string>
+    <string name="tour_more_t">More to change</string>
+    <string name="tour_more_b">• Your own photo or video as a cover: player ⋮ &gt; Edit cover\n• Moving covers and videos: Settings &gt; Covers and videos\n• The tabs and their order: Settings &gt; Bottom bar\n• The widget\'s colors and shape: Settings &gt; Home screen widget\nYou can see this again in Settings &gt; App tour.</string>
+    <string name="tour_test_t">Self test</string>
+    <string name="tour_test_b">No sound, or the screen looks wrong? Go to Settings &gt; Self test and tap “Run every check”. Play a song first and it checks the player too.\n• Goes in: phone model, app version, errors, the current song, pictures of the app (your earphones\' name shows)\n• Left out: passwords, sign-in data, account names\nThe result goes to the developer by itself and is public on GitHub. If you don\'t want that, turn off “Send after each run” first.\nTo write to us instead, use Settings &gt; Send feedback.</string>
+    <string name="tour_test_open">Open self test</string>
     <!-- the design cards (docs/START_DESIGN_PLAN.md), then the player preview's sample song -->
     <string name="pick_color_t">Pick your colors</string>
     <string name="pick_color_b">The app\'s brightness and accent color. A tap changes them right away.</string>

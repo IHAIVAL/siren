@@ -38,8 +38,11 @@
     <string name="tour_find_b">検索の「すべて」は、端末、Spotify、YouTube Music のうち接続した場所をまとめて探します。同じ曲は1行で表示します。\n家の NAS や PC にある音楽も聴けます。設定 &gt; ミュージックサーバー で追加すると、端末の音楽と一緒に出ます。</string>
     <string name="tour_wide_t">広い画面とほかの機器</string>
     <string name="tour_wide_b">フォルダブルとタブレットでは、プレーヤーの横に歌詞やキューを並べて開けます。画面を折りたたんでも開いても、見ていたところから続きます。\n音質の表示の横にある機器の名前をタップすると、イヤホン、スピーカー、ほかの機器に切り替えて再生します。Siren を入れた自分のほかの端末は、設定 &gt; マイSirenデバイス で接続します。</string>
-    <string name="tour_more_t">もっと変える、問題を知らせる</string>
-    <string name="tour_more_b">• 自分の写真や動画をカバーに: プレーヤーの ⋮ &gt; カバー編集\n• 動くカバーと動画: 設定 &gt; カバーと動画\n• タブの種類と順番: 設定 &gt; 下部バー\n• ウィジェットの色と形: 設定 &gt; ホーム画面ウィジェット\nまだ作っている途中のアプリなので、バグがあるかもしれません。おかしい点は 設定 &gt; 意見・問題を送る に書いてください。設定 &gt; 自己診断 はこの端末を点検し、結果を開発者に送ります。\nこの案内は 設定 &gt; アプリのツアー でもう一度見られます。</string>
+    <string name="tour_more_t">もっと変える</string>
+    <string name="tour_more_b">• 自分の写真や動画をカバーに: プレーヤーの ⋮ &gt; カバー編集\n• 動くカバーと動画: 設定 &gt; カバーと動画\n• タブの種類と順番: 設定 &gt; 下部バー\n• ウィジェットの色と形: 設定 &gt; ホーム画面ウィジェット\nこの案内は 設定 &gt; アプリのツアー でもう一度見られます。</string>
+    <string name="tour_test_t">自己診断</string>
+    <string name="tour_test_b">音が出ない、画面がおかしいときは、設定 &gt; 自己診断 で「すべて点検」をタップしてください。曲を再生しておくと、プレーヤーも点検します。\n• 入るもの: 機種、アプリのバージョン、エラー、今の曲、アプリの画面写真（イヤホンの名前も写ります）\n• 入らないもの: パスワード、ログイン情報、アカウント名\n結果は自動で開発者に届き、誰でも見られる GitHub に載ります。いやなときは、先に「検査のたびに自動で送る」をオフにしてください。\n言葉で伝えるなら 設定 &gt; 意見・問題を送る へ。</string>
+    <string name="tour_test_open">自己診断を開く</string>
     <!-- the design cards (docs/START_DESIGN_PLAN.md), then the player preview's sample song -->
     <string name="pick_color_t">色を選ぶ</string>
     <string name="pick_color_b">明るさとアクセントカラーです。すぐに変わります。</string>
