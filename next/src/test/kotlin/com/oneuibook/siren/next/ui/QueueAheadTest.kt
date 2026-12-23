@@ -155,6 +155,12 @@ class QueueAheadTest {
         touch(android.view.MotionEvent.ACTION_UP, y - 300f, 200)
         Frames.run(1200)
         assertTrue("scrolled: ${topOf("새 0")} from $top", topOf("새 0") < top - 100f)
+        // (user 12-23 "이단 확장": the swipe took the sheet on to its second rest and what was left of it scrolled the list, whose
+        // first row is out of the window; the sheet goes down in two steps)
+        assertEquals("the sheet at its second rest", 1f, motion.tall.value, 0f)
+        assertTrue("its first row scrolled away: ${topOf("새 0")}", topOf("새 0") < 0f)
+        motion.toggleSheet(); Frames.run(1500)
+        assertEquals("one step down", 0f, motion.tall.value, 0f)
         motion.toggleSheet(); Frames.run(1500)
         assertTrue("gone", texts().none { it.startsWith("새 ") })
         motion.toggleSheet(); Frames.run(1500)

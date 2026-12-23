@@ -23,7 +23,7 @@ class PlayerDrive(private val motion: PlayerMotion) : Drive {
 
     override fun state(): DriveState {
         val m = motion
-        val moving = m.open.isRunning || m.expand.isRunning || m.lyrics.isRunning || m.sheet.isRunning || m.pane2.isRunning
+        val moving = m.open.isRunning || m.expand.isRunning || m.lyrics.isRunning || m.sheet.isRunning || m.tall.isRunning || m.pane2.isRunning
         return DriveState(m.open.value, m.expand.value, m.lyrics.value, m.sheet.value, m.info, split, !moving, m.controls.value, pane())
     }
 

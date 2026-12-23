@@ -62,7 +62,9 @@ import java.util.Locale
  * ([leave]). The look is the queue sheet's: white on the sheet's glass, in soft cards.
  */
 @Composable
-fun SongInfo(m: Modifier, app: SirenApp, track: Track?, leave: () -> Unit) {
+fun SongInfo(m: Modifier, app: SirenApp, track: Track?, scroll: androidx.compose.foundation.ScrollState = rememberScrollState(),
+             /** On the phone's sheet: the room under the last card ([PanelPull.foot]), px. */
+             foot: () -> Int = { 0 }, leave: () -> Unit) {
     val ctx = LocalContext.current
     var retry by remember { mutableIntStateOf(0) }
     var info by remember(track?.id, retry) { mutableStateOf<Info?>(null) }
@@ -71,7 +73,7 @@ fun SongInfo(m: Modifier, app: SirenApp, track: Track?, leave: () -> Unit) {
         info = withContext(Dispatchers.IO) { runCatching { load(app, ctx, t) }.getOrNull() }
     }
     val i = info
-    Column(m.verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 16.dp)) {
+    Column(m.verticalScroll(scroll).footRoom(foot).padding(top = 4.dp, bottom = 16.dp)) {
         if (i == null || track == null) return@Column
         val nav = app.browse
         fun go(r: Route) { leave(); nav.open(r) }
