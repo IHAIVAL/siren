@@ -46,6 +46,10 @@ done
 if [ ! -f "$OLD" ]; then # (only the songs: .github/update-check/ONLY)
 adb install "$NEW" || { echo "::error::it does not install"; exit 1; }
 for p in POST_NOTIFICATIONS READ_MEDIA_AUDIO; do adb shell pm grant $PKG android.permission.$p; done
+# (with the user's things in it all the same: a paired link, likes on their way to Spotify, a server that is away)
+adb shell am start -W -n $PKG/com.oneuibook.siren.next.MainActivity > /dev/null; sleep 15
+ask keepseed keep 120 "$OUT/before.txt"
+sleep 3; adb shell am force-stop $PKG
 else
 adb install "$OLD" || { echo "::error::the older build does not install"; exit 1; }
 for p in POST_NOTIFICATIONS READ_MEDIA_AUDIO; do adb shell pm grant $PKG android.permission.$p; done
