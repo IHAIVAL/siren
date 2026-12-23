@@ -96,6 +96,7 @@ class UnifiedHome(private val m: BrowseModel) {
     internal val playlistsKept = Kept<BrowseItem>()
     internal val picks = UnifiedPicks(m)
     internal val mixesKept = Kept<SirenMix>()
+    internal val spotifyKept = Kept<SpotifyHome>()
     internal val newKept = Kept<BrowseItem>()
     internal val todayKept = Kept<BrowseItem>()
     internal val artistsKept = Kept<BrowseItem>()
@@ -212,6 +213,7 @@ fun UnifiedHomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
     val picks = home.picks
     // (read here and not in their rows: one with nothing in it takes no number)
     val mixes = if (UnifiedRow.MIXES in rows) rememberRow(m, home.mixesKept, who, listOf(m.refresh, files?.loaded, UnifiedPicks.day())) { picks.mixes(ctx) } else null
+    val theirs = if (spotify && (UnifiedRow.MIXES in rows || UnifiedRow.LISTS in rows)) rememberSpotifyHome(m, who) else SpotifyHome.NONE
     val explore = if (account != null && UnifiedRow.NEW_MUSIC in rows) YtmHome.rememberNewMusic(m.refresh) else null
     val fresh = if (UnifiedRow.NEW_MUSIC in rows) rememberRow(m, home.newKept, who, listOf(m.refresh, explore)) { picks.newMusic(explore) } else null
     val likely = if (UnifiedRow.LIKELY in rows) rememberRow(m, home.artistsKept, who, listOf(m.refresh, put, feed == null)) { picks.artists(ctx, put, it && (account == null || feed != null)) } else null
@@ -238,11 +240,11 @@ fun UnifiedHomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
                     val got = rememberRow(m, home.playlistsKept, who, listOf(m.refresh, version)) { home.playlists(line, it) }
                     MarkedRail(m, a, r.title, k, got, sq)
                 } }
-                UnifiedRow.MIXES -> if (mixes?.isEmpty() != true || put.mixes.isNotEmpty()) {
-                    val k = ++n; item(key = r.id) { MixesRow(m, a, r.title, k, mixes, listOf(put.mixes.map(Ytm::item)), sq) }
+                UnifiedRow.MIXES -> if (mixes?.isEmpty() != true || put.mixes.isNotEmpty() || theirs.made.isNotEmpty()) {
+                    val k = ++n; item(key = r.id) { MixesRow(m, a, r.title, k, mixes, remember(put, theirs) { picks.mixesOf(put, theirs) }, sq) }
                 }
                 UnifiedRow.MOODS -> feed?.chips?.takeIf { it.isNotEmpty() }?.let { l -> val k = ++n; item(key = r.id) { MoodsRow(m, r.title, k, l) } }
-                UnifiedRow.LISTS -> picks.lists(put).takeIf { it.isNotEmpty() }?.let { l -> val k = ++n; item(key = r.id) { MarkedRail(m, a, r.title, k, l, sq) } }
+                UnifiedRow.LISTS -> picks.lists(put, theirs).takeIf { it.isNotEmpty() }?.let { l -> val k = ++n; item(key = r.id) { MarkedRail(m, a, r.title, k, l, sq) } }
                 UnifiedRow.NEW_MUSIC -> if (fresh?.isNotEmpty() == true) { val k = ++n; item(key = r.id) { MarkedRail(m, a, r.title, k, fresh, sq) } }
                 UnifiedRow.LIKELY -> if (likely?.isNotEmpty() == true) { val k = ++n; item(key = r.id) { MarkedRail(m, a, r.title, k, likely, sq) } }
                 UnifiedRow.RANKINGS -> { val k = ++n; item(key = r.id) { RankingsRow(m, r.title, k, mine, sq) } }
@@ -333,6 +335,18 @@ private fun Albums(m: BrowseModel, a: BrowseActions, songs: List<LocalSong>, byN
         if (l == null) Rail(List(6) { it }, size) { _, _ -> CoverCard(null, size, null) }
         else Rail(l, size, key = { it.uri }) { _, it -> CoverCard(it, size) { m.openItem(it, a) } }
     }
+}
+
+/** What Spotify puts forward for the user, once it is there; nothing on the screen waits for it (its web player may only be starting). */
+@Composable
+private fun rememberSpotifyHome(m: BrowseModel, who: String): SpotifyHome {
+    val home = m.unifiedHome
+    var v by remember(who) { mutableStateOf(home.spotifyKept.of(who)?.firstOrNull()) }
+    LaunchedEffect(who, m.refresh) {
+        if (v == null) v = withContext(Dispatchers.IO) { home.picks.spotifyHome(false) }
+        v = withContext(Dispatchers.IO) { home.picks.spotifyHome(true) }.also { home.spotifyKept.put(who, listOf(it)) }
+    }
+    return v ?: SpotifyHome.NONE
 }
 
 /**

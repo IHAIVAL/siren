@@ -16,6 +16,7 @@ import com.oneuibook.siren.next.ytm.YtmShelf
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.random.Random
+import org.json.JSONObject
 
 /** The app's own mixes, made of its play history; [id] is where one plays from ("siren:mix:often"). */
 enum class MixKind(val id: String) { OFTEN("often"), ARTIST("artist"), MISSED("missed"), NIGHT("night") }
@@ -48,6 +49,20 @@ class FeedPicks private constructor(val mixes: List<YtmItem>, val lists: List<Yt
 
         /** A list made for the account ("나의 슈퍼믹스", "나의 믹스 1"): YouTube Music's radios but its editors' lists (RDCLAK). */
         fun isMix(it: YtmItem): Boolean = it.kind == YtmKind.PLAYLIST && it.id.removePrefix("VL").let { id -> id.startsWith("RD") && !id.startsWith("RDCLAK") }
+    }
+}
+
+/**
+ * What Spotify's own home puts forward: the lists it made for the user (Daily Mix, Discover Weekly …) and its editors'. Only
+ * the web player has them, signed in with the user's own account; without it, or when it answers otherwise, there is none.
+ */
+class SpotifyHome(val made: List<BrowseItem>, val lists: List<BrowseItem>) {
+    companion object {
+        /** Siren's own path for it: never one of the developer API's. */
+        const val PATH = "/me/home"
+        val NONE = SpotifyHome(emptyList(), emptyList())
+        fun of(o: JSONObject?): SpotifyHome = if (o == null) NONE else SpotifyHome(list(o, "made"), list(o, "lists"))
+        private fun list(o: JSONObject, name: String) = Items.of(o.optJSONObject(name)?.optJSONArray("items"))
     }
 }
 
@@ -130,12 +145,23 @@ class UnifiedPicks(private val m: BrowseModel) {
         return if (with.size >= MIX_SONGS) with else with + without.take(MIX_SONGS - with.size)
     }
 
+    /** The services' mixes for that row, each service's apart, in the user's order of the sources. */
+    fun mixesOf(p: FeedPicks, s: SpotifyHome): List<List<BrowseItem>> = inOrder(mapOf(Source.SPOTIFY to s.made, Source.YTM to p.mixes.map(Ytm::item)))
+
+    private fun inOrder(l: Map<Source, List<BrowseItem>>): List<List<BrowseItem>> = UnifiedLibrary.order(m).mapNotNull { l[it] }
+
+    /** Spotify's home as its web player tells it (6 h); [ask] false: as it was kept. It may take as long as that page takes to start. */
+    fun spotifyHome(ask: Boolean): SpotifyHome = SpotifyHome.of(runCatching {
+        if (ask) m.spotify.web(SpotifyHome.PATH, true) else m.spotify.fromSaved { m.spotify.web(SpotifyHome.PATH, false) }
+    }.getOrNull())
+
     // ---- 추천 플레이리스트
 
-    /** The lists YouTube Music puts forward but for the account's own, which have a row. */
-    fun lists(p: FeedPicks): List<BrowseItem> {
+    /** The lists the services put forward, in turn, but for the user's own, which have a row. */
+    fun lists(p: FeedPicks, s: SpotifyHome): List<BrowseItem> {
         val own = YtmLibraryPages.kept(YtmLibraryPages.PLAYLISTS).orEmpty().mapTo(HashSet()) { it.id }
-        return p.lists.filter { it.id !in own }.take(ROW).map(Ytm::item)
+        val ytm = p.lists.filter { it.id !in own }.map(Ytm::item)
+        return inTurn(inOrder(mapOf(Source.SPOTIFY to s.lists, Source.YTM to ytm))) { it.uri }.take(ROW)
     }
 
     // ---- 새로 나온 음악

@@ -176,6 +176,48 @@ class UnifiedHomePageTest {
         }
     }
 
+    /** The web player's home, as the core reads it out: two lists made for the user, one of Spotify's editors'. */
+    private class WebHome : com.oneuibook.siren.next.spotify.WebCatalog {
+        val asked = java.util.Collections.synchronizedList(ArrayList<String>())
+        private fun list(id: String, name: String, line: String) = """{"type":"playlist","id":"$id","uri":"spotify:playlist:$id","name":"$name","description":"$line","images":[{"url":"https://i.scdn.co/image/$id","width":300,"height":300}],"owner":{"id":"spotify","display_name":"Spotify"}}"""
+        override fun handles(path: String) = path == SpotifyHome.PATH
+        override fun usable() = true
+        override fun ask(path: String, quick: Boolean): org.json.JSONObject? {
+            asked += path
+            return if (path != SpotifyHome.PATH) null else org.json.JSONObject("""{"made":{"items":[${list("37i9dQZF1E35a", "Daily Mix 1", "Vaundy, yama")},${list("37i9dQZEVXcb", "Discover Weekly", "New")}]},"lists":{"items":[${list("37i9dQZF1DXc", "J-Pop Now", "The editors")}]}}""")
+        }
+        override fun radio(seedUri: String): String? = null
+    }
+
+    /** UNIFIED_GAPS_PLAN UG3: in the rows there are already, after the app's own, and gone with the answer. */
+    @Test fun whatSpotifyMadeForTheUserStandsInTheRowsOnlyWhenItAnswers() {
+        val r = UnifiedHomeRig("uhp_web").also { rig = it }
+        listened(r)
+        for (row in UnifiedRow.entries) r.m.unifiedHome.set(row, row == UnifiedRow.MIXES || row == UnifiedRow.LISTS)
+        show(r.m)
+        until("the rows without it") { titles() == listOf("1  나를 위한 믹스", "2  추천 플레이리스트") && "믹스 1" in texts() }
+        assertFalse(texts().any { "Daily Mix" in it || "J-Pop Now" in it })
+        rig?.close()
+
+        val r2 = UnifiedHomeRig("uhp_web2").also { rig = it }
+        listened(r2)
+        for (row in UnifiedRow.entries) r2.m.unifiedHome.set(row, row == UnifiedRow.MIXES || row == UnifiedRow.LISTS)
+        val web = WebHome()
+        r2.f.spotify.web = web
+        show(r2.m)
+        until("Spotify's too") { "Daily Mix 1" in texts() && "J-Pop Now" in texts() }
+        val t = texts()
+        assertTrue("the app's, Spotify's, YouTube Music's: $t", t.indexOf("많이 들은 곡 믹스") < t.indexOf("Daily Mix 1") && t.indexOf("Daily Mix 1") < t.indexOf("믹스 1"))
+        assertTrue(tagged(TAG_CARD_MARK).map { said(it).single() }.containsAll(listOf("Spotify", "YouTube Music")))
+        show(r2.m)
+        until("again") { "Daily Mix 1" in texts() }
+        settle()
+        assertEquals("asked of the web player once", 1, web.asked.count { it == SpotifyHome.PATH })
+        assertEquals("nothing of the developer API", emptyList<String>(), r2.f.sent.filter { it != "GET /me" })
+        tap("Daily Mix 1")
+        assertEquals("spotify:playlist:37i9dQZF1E35a", (r2.m.stack().last() as Route.Detail).item.uri)
+    }
+
     @Test fun aMixOfTheAppsPlaysAndAMoodAndAChartOpen() {
         val r = UnifiedHomeRig("uhp_open").also { rig = it }
         listened(r)

@@ -22,6 +22,7 @@ object WebAnswers {
     fun search(o: JSONObject, types: Set<String>, limit: Int, offset: Int) = read("/search?type=${types.joinToString(",")}&${at(limit, offset)}&q=x", o)
     fun playlist(o: JSONObject, id: String, limit: Int, offset: Int) = read("/playlists/$id?${at(limit, offset)}", o)
     fun playlistItems(o: JSONObject, limit: Int, offset: Int, base: String) = read("$base?${at(limit, offset)}", o)
+    fun home(o: JSONObject) = read("/me/home", o)
     fun libraryTracks(o: JSONObject, limit: Int, offset: Int) = read("/me/tracks?${at(limit, offset)}", o)
     fun libraryPage(o: JSONObject, limit: Int, offset: Int, base: String) =
         read(base + (if ('?' in base) "&" else "?") + at(limit, offset), o).let { it.optJSONObject("artists") ?: it }
