@@ -5,9 +5,11 @@ import com.oneuibook.siren.next.browse.BrowseMode
 import com.oneuibook.siren.next.browse.NavTabs
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.Tab
+import com.oneuibook.siren.next.browse.UnifiedLibrary
 import com.oneuibook.siren.next.browse.UnifiedPages
 import com.oneuibook.siren.next.browse.YtmHome
 import com.oneuibook.siren.next.browse.YtmLibraryPages
+import com.oneuibook.siren.next.layout.PlateauRows
 import com.oneuibook.siren.next.local.LocalLibrary
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry
@@ -101,18 +103,23 @@ class PcUnifiedTest : PcWindowRig() {
             }
         }
         // (the album both the folder and Spotify have is one row)
-        val albums = app.browse.shown.list(com.oneuibook.siren.next.browse.UnifiedLibrary.Kind.ALBUMS).rows!!
+        val albums = app.browse.shown.list(UnifiedLibrary.Kind.ALBUMS).rows!!
         assertEquals(listOf(Source.SPOTIFY, Source.LOCAL), albums.single { it.item.title == "Harbour" }.sources)
         // (six songs liked on Spotify, one of them in the app too, a file and one of YouTube Music's)
         assertEquals(8, app.browse.shown.likes!!.size)
         ui { app.browse.go(NavTabs.EXPLORE) }
         shot("8_explore", 3f)
+        // (its page has a chip for each source that has it)
+        ui { app.browse.openItem(albums.single { it.item.title == "Harbour" }.from(Source.LOCAL).item, null) }
+        shot("8_album", 2f)
+        ui { app.browse.back(); app.browse.open(Route.Settings("look_home")) }
+        shot("8_settings_home", 1f)
     }
 
     @Test fun `the library's column has every source's lists, and its plus makes a shared playlist`() {
         all()
         ui { app.layout.choose(2) }
-        until("playlists") { app.browse.shown.list(com.oneuibook.siren.next.browse.UnifiedLibrary.Kind.PLAYLISTS).rows.orEmpty().size > 3 }
+        until("playlists") { app.browse.shown.list(UnifiedLibrary.Kind.PLAYLISTS).rows.orEmpty().size > 3 }
         shot("8_column", 1f)
         // (the app's own first, under the liked songs)
         tap(140f, 206f)
@@ -138,7 +145,7 @@ class PcUnifiedTest : PcWindowRig() {
         shot("8_plus_before", 2f)
         val id = l[0].trackId
         assertFalse(app.playlists.isLiked(id))
-        press(com.oneuibook.siren.next.layout.PlateauRows.Part.ACTIONS)
+        press(PlateauRows.Part.ACTIONS)
         shot("8_plus", 1.5f)
         assertTrue(app.playlists.isLiked(id))
         assertTrue(app.store.value.track!!.appLiked)

@@ -58,6 +58,7 @@ import com.oneuibook.siren.next.local.ReplayGain
 import com.oneuibook.siren.next.playback.PlayOrder
 import com.oneuibook.siren.next.settings.AppPrefs
 import com.oneuibook.siren.next.settings.DragOrder
+import com.oneuibook.siren.next.settings.HomeRowsSetting
 import com.oneuibook.siren.next.settings.OneUiSlider
 import com.oneuibook.siren.next.settings.OneUiSwitch
 import com.oneuibook.siren.next.spotify.SpotifyAuth
@@ -77,6 +78,7 @@ fun PcSettingsPage(app: PcApp, page: String, padding: PaddingValues, root: Boole
         "account" -> R.string.set_spotify_account
         "guide" -> R.string.guide_title
         "ytm_account" -> R.string.set_ytm_account
+        "look_home" -> R.string.set_content
         "playback" -> R.string.set_playback
         "appearance" -> R.string.set_appearance
         "lyrics" -> R.string.set_lyrics
@@ -91,6 +93,7 @@ fun PcSettingsPage(app: PcApp, page: String, padding: PaddingValues, root: Boole
                     "account" -> Account(app)
                     "guide" -> Guide(app)
                     "ytm_account" -> YtmAccount(app)
+                    "look_home" -> HomeRowsSetting(m)
                     "playback" -> Playback(app)
                     "appearance" -> Appearance(app)
                     "lyrics" -> Lyrics(app)
@@ -122,6 +125,8 @@ private fun Main(app: PcApp) {
     }
     Group(null) {
         GroupRow(stringResource(R.string.set_appearance), BIcon.APPEARANCE, onClick = { go("appearance") })
+        GroupSeparator()
+        GroupRow(stringResource(R.string.set_content), BIcon.CONTENT, onClick = { go("look_home") })
         GroupSeparator()
         GroupRow(stringResource(R.string.set_playback), BIcon.PLAY, onClick = { go("playback") })
         GroupSeparator()
