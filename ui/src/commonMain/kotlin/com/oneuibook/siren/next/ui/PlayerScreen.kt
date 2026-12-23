@@ -1209,6 +1209,8 @@ fun PlayerScreen(
             val offNow by androidx.compose.runtime.rememberUpdatedState(off)
             val lyricsPos = remember { { lposNow() } }
             val lyricsSeek = remember { { ms: Long -> app.play.seek(ms + offNow) } }
+            val shareNow by androidx.compose.runtime.rememberUpdatedState({ page: List<LyricsTimeline.Shown>, i: Int -> shareLine(app, s.track, words, page, i) })
+            val lyricsShare = remember { if (com.oneuibook.siren.next.browse.SHARE_PICTURES) { page: List<LyricsTimeline.Shown>, i: Int -> shareNow(page, i) } else null }
             val lyricsKeep = remember { LyricsKeep() }
             if (words == null) lyricsKeep.drop()
             val version by app.browse.lyrics.version.collectAsState()
@@ -1317,7 +1319,7 @@ fun PlayerScreen(
                             LyricsPage(p.lines, lyricsPos, lyricsSeek, Modifier.fillMaxSize(), anchor = p.anchor.dp, style = p.style, header = p.header, footer = p.footer,
                                 // (plan C4: the lines down to the foot, fading out over the last 24dp, so nothing of them shows
                                 // through the floating plateau; b68 K3: inside the library's one layer, no second layer of ours)
-                                footEdge = if (p.foot) lyricsFootEdge else null, resting = !coming || away, unseen = !seen || away)
+                                footEdge = if (p.foot) lyricsFootEdge else null, resting = !coming || away, unseen = !seen || away, onShare = lyricsShare)
                         }
                     }
                 }
@@ -1328,7 +1330,7 @@ fun PlayerScreen(
                     val text = LBox(b.l + LyricsLook.BIG_PAD, lay.lyrics.t, b.r - LyricsLook.BIG_PAD, b.b)
                     val style2 = style
                     LyricsPage(page, lpos, { app.play.seek(it + off) }, Modifier.at(text).ciMark("pane2").testTag(TAG_PANE2).graphicsLayer { alpha = a2 },
-                        anchor = lay.lyricsAnchor.dp, style = style2, header = header, footer = footer)
+                        anchor = lay.lyricsAnchor.dp, style = style2, header = header, footer = footer, onShare = lyricsShare)
                 }
             } else if (waiting != null) {
                 // (b83 item 13, user 12-12 "가사 아직 로딩 안될땐 눌러도 가사창으로 이동이 안됨": with no lines yet the
@@ -1694,6 +1696,13 @@ private fun leave(motion: PlayerMotion, splits: Boolean) {
     if (splits) motion.run(motion.expand, 0f) else motion.run(motion.open, 0f)
 }
 
+/** A long press on line [i] of the lyrics [page]: the lines for a picture to share are chosen, that one already. */
+private fun shareLine(app: SirenApp, t: com.oneuibook.siren.next.state.Track?, words: com.oneuibook.siren.next.lyrics.Lyrics?, page: List<LyricsTimeline.Shown>, i: Int) {
+    if (t == null || words == null) return
+    val at = com.oneuibook.siren.next.browse.ShareJob.rowOf(com.oneuibook.siren.next.browse.ShareJob.rows(words), page, i)
+    if (at >= 0) app.sharing = com.oneuibook.siren.next.browse.ShareJob.lyrics(t, words, at)
+}
+
 /**
  * Aa (old lyricsQuickMenu): the lyrics' size −/+ and the sync ±0.25 s (both stay open, their value in the title), the
  * Korean translation, "가사 여기서 시작" for synced lyrics, back to the guessed start once moved, and the lyrics settings.
@@ -1737,12 +1746,12 @@ internal fun aaEntries(c: android.content.Context, app: SirenApp, id: TrackId?, 
     }
     // (old lyricsQuickMenu's "가사 직접 연결": the song's lyrics picked by hand, b32 item 8)
     app.store.value.track?.takeIf { it.id == id }?.let { t ->
-        // (old F1: a card of a few lyric lines, from the line the user picks)
-        if (words != null && words.lines.any { !it.note && it.text.isNotBlank() })
+        // (old F1, docs/LYRICS_SHARE_PLAN.md: a picture of a few lyric lines; the one sung now chosen, on the lyrics' own clock)
+        val rows = words?.let { com.oneuibook.siren.next.browse.ShareJob.rows(it) }.orEmpty()
+        if (words != null && rows.isNotEmpty())
             e += MenuEntry(c.getString(R.string.lyrics_share), com.oneuibook.siren.next.browse.BIcon.LINK) {
-                // (old: the line sung now, synced lyrics only, on the lyrics' own clock)
-                val at = if (words.synced) words.lineAt(app.store.value.let { st -> app.lyricClock.at(st.playback, st.track?.id, android.os.SystemClock.elapsedRealtime()) } - app.lyricOffsets.shiftOf(id)) else 0
-                app.sharing = com.oneuibook.siren.next.browse.ShareLines(t, com.oneuibook.siren.next.lyrics.LyricsCard.texts(words), at)
+                val now = app.store.value.let { st -> app.lyricClock.at(st.playback, st.track?.id, android.os.SystemClock.elapsedRealtime()) } - app.lyricOffsets.shiftOf(id)
+                app.sharing = com.oneuibook.siren.next.browse.ShareJob.lyrics(t, words, com.oneuibook.siren.next.browse.ShareJob.sung(rows, now))
             }
         e += MenuEntry(c.getString(R.string.lyrics_hook), com.oneuibook.siren.next.browse.BIcon.LINK) { app.linking = t }
         // (old Prism 9.5 A1A6: write or edit this song's lyrics; saved lyrics win over every online source)

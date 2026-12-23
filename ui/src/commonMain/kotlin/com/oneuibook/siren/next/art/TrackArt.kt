@@ -195,6 +195,19 @@ class TrackArtStore(
     @Synchronized
     private fun publish(id: TrackId, art: Art) { memory.put(id, art); made.update { it + (id to art) } }
 
+    /**
+     * The art for one drawing (a picture to share): [t]'s as the player shows it, or that of the picture [url] (an album's,
+     * a playlist's). What is ready is taken, else it is read and made on the calling thread and not kept. Null: no picture.
+     */
+    fun once(t: Track?, url: String?): Art? {
+        t?.let { made.value[it.id] }?.takeIf { it.whole }?.let { return it }
+        val from = t?.let { urlOf(it) } ?: url ?: return null
+        val read = runCatching { first(from) }.getOrNull() ?: return null
+        if (read.art.whole) return read.art
+        val sheet = runCatching { sheetOf(read.art.cover, read.wide, com.oneuibook.siren.next.look.MirrorCanvas.CELL) }.getOrNull()
+        return Art(read.art.cover, read.art.palette, sheet)
+    }
+
     /** The cover and its colours, with the mirror sheet where the disk has it. */
     private fun first(url: String): Read? {
         val pic = pictureOf(url) ?: return null

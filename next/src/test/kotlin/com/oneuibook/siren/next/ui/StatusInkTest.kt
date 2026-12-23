@@ -29,6 +29,16 @@ class StatusInkTest {
         assertEquals("and to the theme's", true, StatusInk.darkIcons())
     }
 
+    /** The screen to share with is over the player and the pages: the bar's icons are its own while it is up. */
+    @Test fun aScreenOverEverythingWins() {
+        StatusInk.player = false; StatusInk.page = false; StatusInk.theme = false
+        StatusInk.over = true
+        assertEquals(true, StatusInk.darkIcons())
+        StatusInk.over = null
+        assertEquals(false, StatusInk.darkIcons())
+        StatusInk.player = null; StatusInk.page = null; StatusInk.theme = null
+    }
+
     @Test fun moreIsWhiteOverAClip() {
         assertEquals(1f, StatusInk.moreInk(dark = false, lyrics = false, overClip = false), 0f)
         assertEquals(0f, StatusInk.moreInk(dark = false, lyrics = false, overClip = true), 0f)

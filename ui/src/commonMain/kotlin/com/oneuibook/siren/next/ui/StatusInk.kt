@@ -7,7 +7,7 @@ import androidx.compose.runtime.setValue
 /**
  * 2.0.1 b69 item 4 (user "캔버스 켜지면 상단바 안보일때 있네"): who says how the status bar's icons are drawn, one place.
  * Each says "dark icons" (true), "light icons" (false) or nothing (null); the player over the bar wins over a page, a page
- * over the app's theme.
+ * over the app's theme. A screen over them all ([over], the one to share with) is of the theme and wins over everything.
  *
  *  - S1 the player, while it has the whole top or stands beside the pages at the right (3.8.1): by what lies under the bar;
  *  - S3 the app's own theme (Settings > Theme), not the system's: dark icons in the light theme;
@@ -21,8 +21,11 @@ object StatusInk {
     /** The player over the bar (S1). */
     var player by mutableStateOf<Boolean?>(null)
 
+    /** A screen over everything, the player included. */
+    var over by mutableStateOf<Boolean?>(null)
+
     /** Whether the icons are dark now, or null: as the window has them. */
-    fun darkIcons(): Boolean? = player ?: page ?: theme
+    fun darkIcons(): Boolean? = over ?: player ?: page ?: theme
 
     /**
      * The player's say (S1): only while its pane has the window's whole top ([fullTop]); light icons on the lyrics page

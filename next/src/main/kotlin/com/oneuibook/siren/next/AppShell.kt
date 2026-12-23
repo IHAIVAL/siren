@@ -71,7 +71,7 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
     val liked by m.liked.ids.collectAsState()
     // the one menu host (old GlassMenu): popovers and sheets over everything, closed first by Back
     val menus = remember { MenuHost() }
-    menus.others = { app.coverEdit != null }
+    menus.others = { app.coverEdit != null || app.sharing != null }
     // the app tour on the first launch, once (old MainActivity: TourPage.shouldAutoShow)
     // (3.6.0 item 7: after an update, the 새 기능 page once; a first install has the tour, and that version's page as seen)
     LaunchedEffect(Unit) {
@@ -307,11 +307,12 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
             app.linking?.let { com.oneuibook.siren.next.browse.LyricsLinkSheet(app, it) }
             app.lyricsInfo?.let { com.oneuibook.siren.next.browse.LyricsInfoSheet(app, it) }
             app.editing?.let { com.oneuibook.siren.next.browse.LyricsEditSheet(app, it) }
-            app.sharing?.let { com.oneuibook.siren.next.browse.LyricsShareSheet(app, it) }
             // (3.2.0 C3: "내 움직이는 커버" from the player's ⋮ or an album page's menu)
             app.myMotionAsk?.let { com.oneuibook.siren.next.browse.MyMotionSheet(app, it) }
             // (3.3.0 E3: the edit screen over the sheet it came from)
             app.coverEdit?.let { j -> com.oneuibook.siren.next.browse.CoverEditor(j) { if (app.coverEdit === j) app.coverEdit = null } }
+            // (the pictures to share: of the lyrics, a song, an album or a playlist)
+            app.sharing?.let { j -> com.oneuibook.siren.next.share.ShareScreen(app, j) { if (app.sharing === j) app.sharing = null } }
             MenuLayer(menus, dark)
             // (user 12-07: the web player's sign-in is required; over everything until it is there)
             com.oneuibook.siren.next.browse.WebSignInGate(m)

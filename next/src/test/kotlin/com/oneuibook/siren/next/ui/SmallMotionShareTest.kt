@@ -1,0 +1,230 @@
+package com.oneuibook.siren.next.ui
+
+import android.content.Intent
+import android.graphics.BitmapFactory
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.ShareProvider
+import com.oneuibook.siren.next.browse.BrowseItem
+import com.oneuibook.siren.next.browse.ItemMenu
+import com.oneuibook.siren.next.browse.Route
+import com.oneuibook.siren.next.browse.ShareJob
+import com.oneuibook.siren.next.browse.ShareLine
+import com.oneuibook.siren.next.browse.Tab
+import com.oneuibook.siren.next.lyrics.Line
+import com.oneuibook.siren.next.lyrics.Lyrics
+import com.oneuibook.siren.next.lyrics.LyricsFor
+import com.oneuibook.siren.next.lyrics.LyricsStore
+import com.oneuibook.siren.next.share.ShareCard
+import com.oneuibook.siren.next.share.TAG_SHARE
+import com.oneuibook.siren.next.share.TAG_SHARE_GO
+import com.oneuibook.siren.next.share.TAG_SHARE_LINE
+import com.oneuibook.siren.next.share.TAG_SHARE_NEXT
+import com.oneuibook.siren.next.share.TAG_SHARE_OTHER
+import com.oneuibook.siren.next.share.TAG_SHARE_SHOT
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.util.concurrent.Executors
+
+/**
+ * Sharing pictures in the whole app (docs/LYRICS_SHARE_PLAN.md): a lyric line held opens the lines to choose from with that
+ * one chosen, the last step has the finished pictures side by side, and a song's 공유 goes to the same step with its link
+ * one tap away.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "ko-w391dp-h960dp-night-400dpi")
+class SmallMotionShareTest : SmallMotionRig() {
+    /** Each test by itself: the screens and frames an earlier one left are gone. */
+    @Before fun alone() { Frames.fresh(); Frames.alone() }
+
+    private fun tagged(p: String) = nodes().mapNotNull { n -> n.config.getOrNull(SemanticsProperties.TestTag)?.takeIf { it.startsWith("$p:") }?.let { it.substringAfter(':') to n } }
+    private fun on(p: String) = tagged(p).filter { (_, n) -> n.config.getOrNull(SemanticsProperties.Selected) == true }.map { it.first }
+    private fun off(tag: String) = nodes().last { it.config.getOrNull(SemanticsProperties.TestTag) == tag }.config.getOrNull(SemanticsProperties.Disabled) != null
+    private fun hit(tag: String, ms: Long = 700) { press(placeOf(tag)!!.let { it.cx to it.cy }); settle(ms) }
+    private fun say(id: Int) { press(textAt(str(id))!!); settle(700) }
+    private val up get() = placeOf(TAG_SHARE) != null
+
+    /** The pictures are there to be shared. */
+    private fun drawn() {
+        var n = 0
+        while (placeOf(TAG_SHARE_GO) == null || off(TAG_SHARE_GO)) { assertTrue("no pictures", n++ < 200); Thread.sleep(30); settle(100) }
+    }
+
+    /** What was handed to the phone's share sheet. */
+    private fun sent(): Intent? {
+        var i: Intent? = null
+        for (n in 0 until 60) { i = shadowOf(app).nextStartedActivity; if (i != null) break; Thread.sleep(30); settle(100) }
+        assertEquals(Intent.ACTION_CHOOSER, i?.action)
+        return i!!.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+    }
+
+    /** Down the lines until one answers the finger: how far down it is. */
+    private fun first(what: (Float, Float) -> Boolean): Float {
+        val b = lay().lyrics
+        var y = b.t + 16f
+        while (y < b.b - 16f) { if (what(b.l + 60f, y)) return y; y += 22f }
+        throw AssertionError("no line answers")
+    }
+
+    private fun lyricsUp() {
+        app.store.update { it.copy(playback = it.playback.copy(playing = false, positionMs = 12_600)) }
+        at(1f, 0f, 1f)
+        repeat(20) { Thread.sleep(40); settle(200) }
+        f.sent.clear()
+    }
+
+    @Test fun aLineHeldOpensWithThatLineAndTheRestOfThePageIsAsItWas() {
+        start(); lyricsUp()
+        val y = first { x, y -> hold(x, y); app.sharing != null }
+        val job = app.sharing!!
+        assertTrue(up)
+        assertEquals(listOf("夜に駆ける 君の声が", "Second line of the song", "Third line"), job.lines.map { it.text })
+        assertEquals(listOf("${job.at}"), on(TAG_SHARE_LINE))
+        assertEquals("the finger's lift is no tap on the line", emptyList<String>(), f.sent.filter { "/seek" in it })
+        back()
+        assertFalse(up); assertNull(app.sharing)
+        assertEquals("the lyrics are still up", 1f to 1f, motion.open.value to motion.lyrics.value)
+        // a tap where it was held still goes to that line
+        settle(900)
+        tap(lay().lyrics.l + 60f, y)
+        assertEquals(listOf(8_000, 12_000, 16_000)[job.at].let { "position_ms=$it" }, f.sent.firstOrNull { "/seek" in it }?.substringAfter('?')?.substringBefore('&'))
+        assertNull(app.sharing)
+        // a finger that moves on scrolls, held or not
+        drag(lay().lyrics.l + 60f, y + 60f, lay().lyrics.l + 60f, y - 60f, steps = 60)
+        assertNull(app.sharing)
+        // with the controls gone a line is held as well
+        motion.run(motion.controls, 0f); settle(900)
+        first { x, yy -> hold(x, yy); app.sharing != null }
+        back(); assertNull(app.sharing)
+    }
+
+    /** Lyrics without times: nothing to go to, but a line to hold. */
+    @Test fun aLineWithoutATimeIsHeldToo() {
+        start()
+        val t = app.store.value.track!!
+        val plain = Lyrics(listOf(Line(-1, 0, "作词 : Someone"), Line(-1, 0, "one plain line"), Line(-1, 0, "another plain line", trans = "다른 줄")), synced = false)
+        app.lyrics = LyricsStore(java.io.File(app.cacheDir, "share_plain").apply { deleteRecursively(); mkdirs() }, Executors.newSingleThreadExecutor(), { _, _ -> plain })
+        app.lyrics.follow(app.store.value)
+        val until = System.currentTimeMillis() + 10_000
+        while (app.lyrics.lyrics.value[t.id] !is LyricsFor.Found && System.currentTimeMillis() < until) Thread.sleep(20)
+        lyricsUp()
+        val at = textAt("another plain line"); assertNotNull(at)
+        tap(at!!.first, at.second)
+        assertNull(app.sharing)
+        hold(at.first, at.second)
+        assertEquals(listOf("one plain line", "another plain line") to 1, app.sharing?.let { j -> j.lines.map { it.text } to j.at })
+        assertEquals(listOf("1"), on(TAG_SHARE_LINE))
+        back()
+        textAt("作词 : Someone")?.let { hold(it.first, it.second) }
+        assertNull("a credit is no lyric", app.sharing)
+    }
+
+    @Test fun linesThenAPictureThenOut() {
+        start()
+        at(0f); app.browse.select(Tab.HOME); settle(900)
+        val t = app.store.value.track!!
+        val lines = List(9) { i -> ShareLine("line $i of the song", if (i % 2 == 0) "그 $i 번째 줄" else null) }
+        app.sharing = ShareJob(t.title, t.artist, t.artUrl, t, lines, 3); settle(900)
+        assertEquals(listOf("3"), on(TAG_SHARE_LINE))
+        // lines apart from each other, at most five; one more is not taken, one off and there is room again
+        for (i in listOf(0, 1, 5, 7)) hit("$TAG_SHARE_LINE:$i", 200)
+        assertEquals(listOf("0", "1", "3", "5", "7"), on(TAG_SHARE_LINE))
+        hit("$TAG_SHARE_LINE:6", 200)
+        assertEquals(listOf("0", "1", "3", "5", "7"), on(TAG_SHARE_LINE))
+        for (i in listOf(0, 1, 3)) hit("$TAG_SHARE_LINE:$i", 200)
+        hit("$TAG_SHARE_LINE:2", 200)
+        assertEquals(listOf("2", "5", "7"), on(TAG_SHARE_LINE))
+        hit(TAG_SHARE_NEXT); drawn()
+        // the three of them, one chosen; a tap chooses another
+        assertEquals(listOf("cover", "page", "glass"), tagged(TAG_SHARE_SHOT).map { it.first })
+        assertEquals(listOf("cover"), on(TAG_SHARE_SHOT))
+        hit("$TAG_SHARE_SHOT:glass")
+        assertEquals(listOf("glass"), on(TAG_SHARE_SHOT))
+        // back to the lines as they were chosen, and on again
+        back(); assertEquals(listOf("2", "5", "7"), on(TAG_SHARE_LINE))
+        hit(TAG_SHARE_NEXT); drawn()
+        hit(TAG_SHARE_OTHER); assertEquals(listOf("2", "5", "7"), on(TAG_SHARE_LINE))
+        hit(TAG_SHARE_NEXT); drawn()
+        assertEquals(listOf("glass"), on(TAG_SHARE_SHOT))
+        // a story without the translation: what is sent is the picture that was shown
+        say(R.string.share_story); press(textAt("✓ " + str(R.string.share_trans))!!); settle(300); drawn()
+        shadowOf(app).clearNextStartedActivities()
+        hit(TAG_SHARE_GO)
+        val i = sent()!!
+        assertEquals(Intent.ACTION_SEND to "image/png", i.action to i.type)
+        assertEquals("${t.title} · ${t.artist}", i.getStringExtra(Intent.EXTRA_TEXT))
+        assertTrue(i.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+        val file = ShareProvider.fileFor(app, i.getParcelableExtra(Intent.EXTRA_STREAM, android.net.Uri::class.java)!!)!!
+        val want = ShareCard.draw(ShareCard.plan(ShareCard.Look.GLASS, ShareCard.Size.STORY,
+            ShareCard.Words(t.title, t.artist, listOf(2, 5, 7).map { ShareLine("line $it of the song") })), app.art.once(t, t.artUrl))
+        val got = BitmapFactory.decodeFile(file.path)
+        assertEquals(want.width to want.height, got.width to got.height)
+        fun px(b: android.graphics.Bitmap) = IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
+        assertTrue("the same picture", px(want).contentEquals(px(got)))
+        settle(600)
+        assertFalse("shared, it is gone", up)
+        // the look shared last is the one chosen next time
+        app.sharing = ShareJob(t.title, t.artist, t.artUrl, t, lines, 0); settle(900)
+        hit(TAG_SHARE_NEXT); drawn()
+        assertEquals(listOf("glass"), on(TAG_SHARE_SHOT))
+        back(); back(); assertFalse(up)
+    }
+
+    @Test fun aSongsPicturesAndItsLinkInOneTap() {
+        start()
+        at(0f); app.browse.select(Tab.HOME); settle(900)
+        val m = app.browse
+        m.open(Route.Shared(null)); settle(900)
+        val depth = m.stack().size
+        val song = BrowseItem("track", "s1", "spotify:track:$ID", "Paper Moon", subtitle = "Made Up Band", image = "https://i.scdn.co/image/s1", albumUri = "spotify:album:a1", artistUri = "spotify:artist:r1")
+        val link = "Paper Moon · Made Up Band\nhttps://open.spotify.com/track/$ID"
+        m.menu.open(song); settle(900)
+        shadowOf(app).clearNextStartedActivities()
+        say(R.string.share)
+        assertTrue(up); assertNull("nothing is sent before a tap", shadowOf(app).nextStartedActivity)
+        assertNull("no lines to choose", placeOf(TAG_SHARE_NEXT))
+        // the link does not wait for the pictures
+        hit(TAG_SHARE_OTHER)
+        sent()!!.let { i -> assertEquals(Triple(Intent.ACTION_SEND, "text/plain", link), Triple(i.action, i.type, i.getStringExtra(Intent.EXTRA_TEXT))); assertNull(i.getParcelableExtra(Intent.EXTRA_STREAM, android.net.Uri::class.java)) }
+        settle(600); assertFalse(up)
+        // one of the pictures, with the link beside it
+        assertTrue(ItemMenu.share(act, song)); settle(900); drawn()
+        assertEquals(listOf("cover", "page", "glass"), tagged(TAG_SHARE_SHOT).map { it.first })
+        hit("$TAG_SHARE_SHOT:page"); hit(TAG_SHARE_GO)
+        sent()!!.let { i ->
+            assertEquals(Triple(Intent.ACTION_SEND, "image/png", link), Triple(i.action, i.type, i.getStringExtra(Intent.EXTRA_TEXT)))
+            assertTrue(ShareProvider.fileFor(app, i.getParcelableExtra(Intent.EXTRA_STREAM, android.net.Uri::class.java)!!)!!.length() > 0)
+        }
+        settle(600); assertFalse(up)
+        // Back takes the pictures away and nothing under them
+        assertTrue(ItemMenu.share(act, song)); settle(900); assertTrue(up)
+        back(); assertFalse(up); assertEquals(depth, m.stack().size)
+        // an album and a playlist go the same way; without a cover there is no look made of one; an artist is a link as before
+        for (it in listOf(BrowseItem("album", "a1", "spotify:album:$ID", "Garage Tapes", subtitle = "Made Up Band"), BrowseItem("playlist", "p1", "spotify:playlist:$ID", "Road"))) {
+            assertTrue(ItemMenu.share(act, it)); settle(900); drawn()
+            assertEquals(listOf("page", "glass"), tagged(TAG_SHARE_SHOT).map { s -> s.first })
+            back(); assertFalse(up)
+        }
+        shadowOf(app).clearNextStartedActivities()
+        assertTrue(ItemMenu.share(act, BrowseItem("artist", "r1", "spotify:artist:$ID", "Made Up Band"))); settle(600)
+        assertNull(app.sharing); assertFalse(up)
+        assertEquals("Made Up Band\nhttps://open.spotify.com/artist/$ID", sent()!!.getStringExtra(Intent.EXTRA_TEXT))
+    }
+
+    companion object {
+        /** A Spotify id as they are: without one there is no link. */
+        const val ID = "4iV5W9uYEdYUVa79Axb7Rh"
+    }
+}

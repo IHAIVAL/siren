@@ -240,10 +240,29 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
             }
         }
 
+        /**
+         * "공유" on [it]: a song's, an album's or a playlist's pictures to pick from, its link in one tap beside them (user
+         * 12-23 "곡 공유창도 비슷하게"; docs/LYRICS_SHARE_PLAN.md); where there are none (the PC, an artist), the link at once.
+         * False: nothing to share it by.
+         */
         fun share(c: Context, it: BrowseItem): Boolean {
             val url = webUrl(it.uri) ?: YtmPages.webUrl(it) ?: return false
             val text = listOf(it.title, it.subtitle).filter { s -> s.isNotBlank() }.joinToString(" · ")
-            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, if (text.isEmpty()) url else "$text\n$url")
+            val link = if (text.isEmpty()) url else "$text\n$url"
+            val app = c.applicationContext as? com.oneuibook.siren.next.SirenApp
+            if (!SHARE_PICTURES || app == null || !pictured(it)) return shareLink(c, link)
+            val now = app.store.value.track?.takeIf { t -> t.id.local == it.id }
+            // (a YouTube Music row's line says more than who sings it)
+            val by = if (com.oneuibook.siren.next.ytm.Ytm.isYtm(it)) it.artistName.ifEmpty { it.subtitle } else it.subtitle
+            app.sharing = ShareJob(it.title, by, it.bigImage ?: it.image, now, link = link)
+            return true
+        }
+
+        private fun pictured(it: BrowseItem) = it.isTrack || isYtmSong(it) || it.type in setOf("album", "playlist", com.oneuibook.siren.next.ytm.Ytm.TYPE_ALBUM, com.oneuibook.siren.next.ytm.Ytm.TYPE_PLAYLIST)
+
+        /** Sends [text], a link and what it is of, as it is. */
+        fun shareLink(c: Context, text: String): Boolean {
+            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
             return runCatching { c.startActivity(Intent.createChooser(send, c.getString(R.string.share)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
         }
     }

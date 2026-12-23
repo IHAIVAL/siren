@@ -42,7 +42,7 @@ abstract class SirenApp(home: File) : android.content.Context(home) {
     // (the sheets that stand open, as on the phone)
     var linking by mutableStateOf<Track?>(null)
     var editing by mutableStateOf<Track?>(null)
-    var sharing by mutableStateOf<com.oneuibook.siren.next.browse.ShareLines?>(null)
+    var sharing by mutableStateOf<com.oneuibook.siren.next.browse.ShareJob?>(null)
     var myMotionAsk by mutableStateOf<com.oneuibook.siren.next.browse.MyMotionAsk?>(null)
     var coverEdit by mutableStateOf<com.oneuibook.siren.next.browse.CoverEditJob?>(null)
     var lyricsInfo by mutableStateOf<Track?>(null)
