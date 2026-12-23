@@ -97,7 +97,7 @@ object YtmHome {
                     items(chips, key = { it.params }) { c -> Chip(c.title, c.params == chip) { chip = if (c.params == chip) null else c.params } }
                 }
             }
-            if (shown == null) {
+            if (shown == null || shown.shelves.isEmpty() && st.failed) {
                 item(key = "state") { if (st.failed) LoadFailed(Loaded.Failed(0, "")) { again++ } else Spinner(160) }
                 return@PageFrame
             }
@@ -268,7 +268,7 @@ object YtmHome {
     /** The last pull to refresh: what was kept before it is asked for again. */
     @Volatile private var pulledAt = 0L
 
-    /** A feed being read: [feed] what is shown (kept or fresh), [failed] nothing could be read. */
+    /** A feed being read: [feed] what is shown (kept or fresh), [failed] the last reading of it did not come (what was kept may still be shown). */
     internal class FeedState(val feed: YtmFeed?, val failed: Boolean) {
         val loading: Boolean get() = feed == null && !failed
     }
@@ -294,7 +294,7 @@ object YtmHome {
                 withContext(Dispatchers.IO) { YtmKeep.put(key, f) }
             }
             if (got.isFailure && got.exceptionOrNull() is kotlinx.coroutines.CancellationException) throw got.exceptionOrNull()!!
-            if (got.isFailure && feed == null) failed = true
+            if (got.isFailure) failed = true
         }
         return FeedState(feed, failed)
     }

@@ -335,6 +335,27 @@ class UnifiedHomePageTest {
         until("the rows that do not need it") { titles() == listOf("1  차트", "2  내 기기의 장르", "3  내 기기의 폴더") }
     }
 
+    /** 12-24: YouTube Music's home came without music and what fills it not at all: "could not load, try again", also over an empty page kept before. */
+    @Test fun youTubeMusicsHomeThatCouldNotBeFilledOffersToTryAgain() {
+        val r = UnifiedHomeRig("uhp_ytm_thin").also { rig = it }
+        var up = false
+        com.oneuibook.siren.next.ytm.Ytm.http = com.oneuibook.siren.next.spotify.Http { _, _, _, body ->
+            val home = org.json.JSONObject(body ?: "{}").optString("browseId") == "FEmusic_home"
+            val file = if (up) "feed_home_full.json" else "feed_home_signedout.json"
+            if (home) com.oneuibook.siren.next.spotify.HttpResponse(200, javaClass.classLoader!!.getResourceAsStream("ytm/$file")!!.use { it.readBytes().toString(Charsets.UTF_8) })
+            else com.oneuibook.siren.next.spotify.HttpResponse(503, "")
+        }
+        com.oneuibook.siren.next.ytm.YtmKeep.put("home||" + YtmHome.account(), com.oneuibook.siren.next.ytm.YtmFeed())
+        r.m.pickSource(Source.YTM)
+        show(r.m)
+        until("it says that it could not load") { texts().any { it.startsWith("불러오지 못했어요") } }
+        assertFalse(texts().any { it.contains("보여 줄 음악이 없어요") })
+        up = true
+        tap("다시 시도")
+        until("its rows") { titles().size >= 3 }
+        assertFalse(texts().any { it.startsWith("불러오지 못했어요") })
+    }
+
     @Test fun eachSourcesOwnPagesAreAsTheyWere() {
         val r = UnifiedHomeRig("uhp_own").also { rig = it }
         val m = r.m

@@ -2,7 +2,7 @@
 //! recommended albums and playlists, its mood chips), the explore page (new releases, music videos, its buttons), the moods
 //! & genres buttons and the charts. Signed out the pages are YouTube Music's public ones; signed in they are the account's.
 
-use super::catalog::{Answer, Catalog, needs_account};
+use super::catalog::{Answer, Catalog, Error, needs_account};
 use super::parse::{self, at, find, text, text_at};
 use super::{Item, Kind, add_new};
 use siren_text::json::{self, Object, Value};
@@ -334,27 +334,34 @@ impl Feeds<'_> {
         Ok(read(&self.catalog.more("browse", token)?))
     }
 
-    /// [f] with its next page read too when it is short.
-    fn longer(&self, f: Feed) -> Feed {
+    /// [f] with its next page read too when it is short, and why that page did not come.
+    fn longer(&self, f: Feed) -> (Feed, Option<Error>) {
         if f.shelves.len() >= 4 || f.continuation.is_empty() {
-            return f;
+            return (f, None);
         }
         match self.more(&f.continuation) {
-            Ok(next) => f.plus(next),
-            Err(_) => f,
+            Ok(next) => (f.plus(next), None),
+            Err(e) => (f, Some(e)),
         }
     }
 
     /// Home's first page ([chip]: the params of one of its mood chips). A thin home (signed out, nothing heard yet: YouTube
     /// Music then offers podcasts and a "pick artists" card) gets the new releases' and the charts' shelves after its own,
-    /// so the page is music.
+    /// so the page is music. With no shelf at all while one of those did not come, home is not empty but failed (12-24).
     pub fn home(&self, chip: Option<&str>) -> Answer<Feed> {
-        let mut f = self.longer(self.browse(HOME, chip.unwrap_or_default())?);
+        let (mut f, mut failed) = self.longer(self.browse(HOME, chip.unwrap_or_default())?);
         if chip.is_none() && f.shelves.len() < THIN {
-            let fill = [NEW_RELEASES, CHARTS].map(|id| self.browse(id, ""));
-            fill.into_iter().flatten().for_each(|x| f.fill(x.shelves));
+            for id in [NEW_RELEASES, CHARTS] {
+                match self.browse(id, "") {
+                    Ok(x) => f.fill(x.shelves),
+                    Err(e) => failed = failed.or(Some(e)),
+                }
+            }
         }
-        Ok(f)
+        match failed {
+            Some(e) if f.shelves.is_empty() => Err(e),
+            _ => Ok(f),
+        }
     }
 
     /// Explore: the moods & genres buttons (their own page; when YouTube Music does not answer it, home's mood chips stand
@@ -376,6 +383,6 @@ impl Feeds<'_> {
 
     /// A mood, genre or chip's page, or a shelf's "more" page.
     pub fn page(&self, browse_id: &str, params: &str) -> Answer<Feed> {
-        Ok(self.longer(self.browse(browse_id, params)?))
+        Ok(self.longer(self.browse(browse_id, params)?).0)
     }
 }
