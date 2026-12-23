@@ -2,6 +2,22 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## PC 0.7.1: YouTube Music 곡이 시작되지 않던 것 (2026-12-23~24, 브랜치 `claude/project-thread-h2ucww`)
+
+사용자가 PC 0.7.0을 써 보고 "유튜브 뮤직은 재생 시작 못함. 나머지는 됨"(23:29 KST 12-23). 상태 복사에는 `InnerTubeX: stopped (NoClassDefFoundError)`.
+
+- **원인**: 사용자 PC의 `app` 폴더에 `ktor-client-android-jvm-….jar`(52KB) 하나가 없었음(jar 78개 중 77개). 전달한 zip에는 들어 있고 온전함. 자바는 빠진 jar를 말없이 지나치므로, 그 클래스를 쓰는 로그인한 곡 요청만 실패함. 로그아웃 상태의 요청은 YouTube가 거절해서 재생할 길이 남지 않았음. 어디서 없어졌는지(압축 풀기, 설치, 백신)는 아직 모름.
+- **그 파일 없이 돌아감**: PC에서는 Ktor의 Android 엔진 대신 Java 엔진(`ktor-client-java`, 같은 Ktor 3.6.2의 모듈이고 `java.net.http`를 씀)을 씀. 폰과 같이 쓰는 `YtmItx.kt`는 그대로 두고 `desktop/src/main/kotlin/io/ktor/client/engine/android/Android.kt`가 이름을 대신함.
+- **빠진 파일을 알아챔**: 빌드가 맨 끝에 `app/files.txt`(파일마다 크기와 이름)를 씀. 설치·교체는 넣기 전과 복사한 뒤에 모두 있는지 보고, 하나라도 없으면 바꾸지 않고 이름을 말함(`PcPlace.missing`). 앱도 켤 때와 20초 뒤에 보고, 빠졌으면 이름을 알리고 설정 > 정보와 상태 복사에 남김.
+- **상태 복사**: 준비하지 못한 까닭을 클래스 이름까지 적음(`youtube music did not get ready: …`). 경로나 다른 글은 넣지 않음(`Pc.words`).
+- **CI**: InnerTubeX, Ktor, QuackJS의 모든 클래스가 읽히는지, 계정이 있을 때의 길로도 곡을 물을 수 있는지(가짜 쿠키라 YouTube는 거절함) 보고, 아니면 실패. 설치 확인에는 "파일 하나가 빠진 새 버전"이 늘었음.
+- **폰 3.15.0에서 같이 온 것**(4ap90z `29e39929`를 합침): InnerTubeX 0.14.0, YouTube 플레이어 표의 바른 주소, Premium이 없는 계정은 토큰을 붙여 다시 묻기.
+- **Soloist 화면**: 받을 파일의 이름(`soloist_release_windows_x86_64.zip`)을 적고, 고르는 창에 tar.gz도 보여서 고르면 리눅스·맥용이라고 말함.
+[실기기: PC]
+- [ ] YouTube Music 로그인한 채로 곡이 시작되고 1분을 넘겨 이어짐
+- [ ] 설치한 뒤 "파일이 빠졌다"는 알림이 뜨지 않음(뜨면 그 이름)
+- [ ] Soloist 화면에서 받은 파일을 고를 수 있음
+
 ## PC판 Windows 다듬기 (2026-12-23, 브랜치 `claude/project-thread-bxj3am`, PC 0.6.0 `c12caa16` 위, 0.6.1 `42b79873`까지 합침)
 
 사용자 "하이라이트 빼고 다 필요하긴 하네"(15:24 KST) 가운데 8번. PC 0.7.0으로 19:22 KST 전달(`claude/project-thread-h2ucww`, 8c96f7c. Windows에서 전체 테스트와 설치·교체·제거 확인 통과, Defender는 아무것도 찾지 않음). `next/VERSION`은 올리지 않음. 새 라이브러리 없음.
