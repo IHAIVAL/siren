@@ -22,8 +22,16 @@ object PlateauRows {
         /** 3.6.4: the volume bar under the transport (the setting on, the full card only). */
         VOLUME }
 
-    /** [sp]: the text size of a text part (0: none). */
-    data class Item(val box: Box, val alpha: Float, val sp: Float = 0f)
+    /**
+     * [sp]: the text size of a text part (0: none). [laid]: between two forms, the size at the nearer one: the text is
+     * laid out at it and only drawn at [sp], or every frame of a movement would lay every line anew
+     * (docs/CIDER_MOTION_PLAN.md 6, stage 1); 0: at rest, its own.
+     */
+    data class Item(val box: Box, val alpha: Float, val sp: Float = 0f, val laid: Float = 0f) {
+        /** The size its text is laid out at, and how much larger than that it is drawn. */
+        val textSp: Float get() = if (laid > 0f) laid else sp
+        val scale: Float get() = if (laid > 0f) sp / laid else 1f
+    }
 
     /**
      * Which old card the full plateau is ([Classic.Rest]): its layout, its height, the rows cut on a short window on its
@@ -219,7 +227,7 @@ object PlateauRows {
     const val FADE = 0.4f
 
     private fun mix(a: Rows, b: Rows, k: Float): Rows = if (k <= 0f) a else if (k >= 1f) b else Rows(
-        a.items.mapValues { (p, x) -> val y = b[p]; Item(lerp(x.box, y.box, k), fade(x.alpha, y.alpha, k), lerp(x.sp, y.sp, k)) },
+        a.items.mapValues { (p, x) -> val y = b[p]; Item(lerp(x.box, y.box, k), fade(x.alpha, y.alpha, k), lerp(x.sp, y.sp, k), if (k < 0.5f) x.textSp else y.textSp) },
         lerp(a.height, b.height, k), lerp(a.wave, b.wave, k), lerp(a.face, b.face, k),
     )
 

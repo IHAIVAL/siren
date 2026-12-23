@@ -51,6 +51,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.layout
@@ -229,11 +230,11 @@ fun Plateau(
         val deviceItem = rows[Part.DEVICE]
         val deviceName = output.name.ifEmpty { stringResource(R.string.this_phone) }
         val deviceMeasurer = rememberTextMeasurer()
-        val deviceLayout = remember(deviceName, deviceItem.sp) {
-            if (deviceItem.sp <= 0f) null else deviceMeasurer.measure(deviceName, TextStyle(fontSize = deviceItem.sp.sp), maxLines = 1)
+        val deviceLayout = remember(deviceName, deviceItem.textSp) {
+            if (deviceItem.sp <= 0f) null else deviceMeasurer.measure(deviceName, TextStyle(fontSize = deviceItem.textSp.sp), maxLines = 1)
         }
         val deviceW = if (deviceItem.alpha > 0.01f && deviceLayout != null)
-            minOf(deviceItem.box.w, deviceLayout.size.width / densityNow + OutputChipLook.iconOf(deviceItem.box.h) + OutputChipLook.GAP) else 0f
+            minOf(deviceItem.box.w, deviceLayout.size.width * deviceItem.scale / densityNow + OutputChipLook.iconOf(deviceItem.box.h) + OutputChipLook.GAP) else 0f
         // (b68 item 4, user "그걸로 하고": the wave kept low under the artist's name only, WaveLift)
         val artistItem = rows[Part.ARTIST].let { a ->
             if (deviceW <= 0f || !OutputChipLook.sameRow(a.box, deviceItem.box)) a
@@ -241,24 +242,29 @@ fun Plateau(
         }
         val artistText = s.track?.artist.orEmpty()
         val nameMeasurer = rememberTextMeasurer()
-        val nameLayout = remember(artistText, artistItem.sp, artistItem.box.w) {
-            if (artistText.isEmpty() || artistItem.sp <= 0f) null
-            else nameMeasurer.measure(artistText, TextStyle(fontSize = artistItem.sp.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                constraints = androidx.compose.ui.unit.Constraints(maxWidth = maxOf(1, (artistItem.box.w * densityNow).toInt())))
+        val nameWhole = remember(artistText, artistItem.textSp) {
+            if (artistText.isEmpty() || artistItem.sp <= 0f) null else nameMeasurer.measure(artistText, TextStyle(fontSize = artistItem.textSp.sp), maxLines = 1)
+        }
+        // (cut in its room only where it does not fit it: the room changes every frame of a movement)
+        val nameRoom = maxOf(1, (artistItem.box.w * densityNow / artistItem.scale).toInt())
+        val nameLayout = if (nameWhole == null || nameWhole.size.width <= nameRoom) nameWhole else remember(artistText, artistItem.textSp, nameRoom) {
+            nameMeasurer.measure(artistText, TextStyle(fontSize = artistItem.textSp.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                constraints = androidx.compose.ui.unit.Constraints(maxWidth = nameRoom))
         }
         // (now-playing bar §2: with the wave off there is nothing to keep low under the name)
         val waveOn = com.oneuibook.siren.next.settings.Looks.wave
         val nameLift = nameLayout?.takeIf { waveOn && artistItem.alpha > 0.01f }?.let { tl ->
-            val d = densityNow
+            val d = densityNow / artistItem.scale
             val textW = if (tl.hasVisualOverflow) artistItem.box.w else minOf(artistItem.box.w, tl.size.width / d)
             val h = tl.size.height / d
             val base = tl.firstBaseline / d
-            WaveLift.of(artistItem.box, textW, h, base, bar.box, d)
+            WaveLift.of(artistItem.box, textW, h, base, bar.box, densityNow)
         }.let { lift ->
             // (§1: the wave kept low under the output's name on that line too)
             val dl = deviceLayout?.takeIf { waveOn && deviceW > 0f }?.let { tl ->
                 val db = deviceItem.box
-                WaveLift.of(LBox(db.r - deviceW, db.t, db.r, db.b), deviceW, tl.size.height / densityNow, tl.firstBaseline / densityNow, bar.box, densityNow)
+                val d = densityNow / deviceItem.scale
+                WaveLift.of(LBox(db.r - deviceW, db.t, db.r, db.b), deviceW, tl.size.height / d, tl.firstBaseline / d, bar.box, densityNow)
             }
             lift?.and(dl) ?: dl
         }
@@ -294,7 +300,7 @@ fun Plateau(
             // (on a remote the name leaves the quality's mark its room)
             val most = if (!s.output.remote) artistItem.box.w
                 else artistItem.box.w - PlateauRows.QUALITY_GAP - minOf(PlateauRows.QUALITY_REMOTE, artistItem.box.w * PlateauRows.QUALITY_REMOTE_SHARE)
-            val textW = if (nameLayout.hasVisualOverflow) most else minOf(most, nameLayout.size.width / densityNow)
+            val textW = if (nameLayout.hasVisualOverflow) most else minOf(most, nameLayout.size.width * artistItem.scale / densityNow)
             artistItem.copy(box = LBox(artistItem.box.l, artistItem.box.t, artistItem.box.l + textW + 1f, artistItem.box.b))
         }
         Label(s.track?.artist.orEmpty(), artistShown, fg.copy(alpha = if (face) 0.7f else BareInk.ARTIST), shadow, mark = "artist", onTap = actions::artist)
@@ -336,7 +342,7 @@ fun Plateau(
         val titleItem = rows[Part.TITLE]
         val titleMeasurer = rememberTextMeasurer()
         val dens = LocalDensity.current
-        val inkDrop = remember(titleText, titleItem.sp, dens) { TitleInk.drop(titleMeasurer, titleText, titleItem.sp, dens) }
+        val inkDrop = remember(titleText, titleItem.textSp, dens) { TitleInk.drop(titleMeasurer, titleText, titleItem.textSp, dens) } * titleItem.scale
         fun onTitle(it: PlateauRows.Item): PlateauRows.Item {
             val b = it.box
             val t = titleItem.box
@@ -696,14 +702,14 @@ private fun Label(text: String, item: PlateauRows.Item, color: Color, shadow: Sh
     val at = Modifier.place(item.box).then(if (mark.isEmpty()) Modifier else Modifier.ciMark(mark)).graphicsLayer { alpha = item.alpha }
         .then(if (onTap != null && item.alpha > 0.5f) Modifier.tap(onTap) else Modifier)
         .wrapContentHeight(Alignment.CenterVertically, unbounded = true)
-    val style = TextStyle(color = color, fontSize = item.sp.sp, fontWeight = weight, shadow = shadow, textAlign = align)
+    val style = TextStyle(color = color, fontSize = item.textSp.sp, fontWeight = weight, shadow = shadow, textAlign = align)
     if (flow) {
         // (user 12-13 "제목 길때 스크롤이 없네": the line's whole width against its row's; one that fits is drawn as before)
         val d = density()
         val measurer = rememberTextMeasurer()
-        val textW = remember(text, item.sp, weight) {
-            measurer.measure(text, TextStyle(fontSize = item.sp.sp, fontWeight = weight), maxLines = 1, softWrap = false).size.width / d
-        }
+        val textW = remember(text, item.textSp, weight) {
+            measurer.measure(text, TextStyle(fontSize = item.textSp.sp, fontWeight = weight), maxLines = 1, softWrap = false).size.width / d
+        } * item.scale
         if (TitleFlow.flows(textW, item.box.w)) {
             // (frames are asked only while the title moves; its rest is one timer on the main looper)
             var since by remember(text) { mutableLongStateOf(0L) }
@@ -716,12 +722,29 @@ private fun Label(text: String, item: PlateauRows.Item, color: Color, shadow: Sh
                     while (true) { val t = withFrameMillis { it } - t0; if (t >= pass) break; since = t }
                 }
             }
-            BasicText(text, at.flowing(textW, item.box.w) { if (TitleFlow.testMs >= 0L) TitleFlow.testMs else since },
+            BasicText(text, at.flowing(textW, item.box.w) { if (TitleFlow.testMs >= 0L) TitleFlow.testMs else since }.scaled(item, align),
                 style = style.copy(textAlign = TextAlign.Start), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
             return
         }
     }
-    BasicText(text, at, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    BasicText(text, at.scaled(item, align), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+/**
+ * A line between two forms ([PlateauRows.Item.laid]): laid out at the nearer one's size, as wide as its letters while they
+ * fit (the same every frame; else cut in the room there is), and drawn at the size it has now. At rest it is not touched.
+ */
+private fun Modifier.scaled(item: PlateauRows.Item, align: TextAlign): Modifier = layout { m, c ->
+    if (item.laid <= 0f) { val p = m.measure(c); return@layout layout(p.width, p.height) { p.place(0, 0) } }
+    val k = item.scale
+    val room = if (c.hasBoundedWidth) (c.maxWidth / k).toInt() else androidx.compose.ui.unit.Constraints.Infinity
+    val p = m.measure(androidx.compose.ui.unit.Constraints(maxWidth = minOf(room, m.maxIntrinsicWidth(androidx.compose.ui.unit.Constraints.Infinity))))
+    val w = c.constrainWidth(kotlin.math.ceil(p.width * k).toInt())
+    layout(w, kotlin.math.round(p.height * k).toInt()) {
+        p.placeWithLayer(if (align == TextAlign.End) (w - p.width * k).toInt() else 0, 0) {
+            scaleX = k; scaleY = k; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
+        }
+    }
 }
 
 /** 3.6.0: where a title's letters stand in its line, for the buttons on its row. */
@@ -814,7 +837,8 @@ private fun FitLabel(steps: List<String>, item: PlateauRows.Item, color: Color, 
                      remote: String? = null) {
     if (item.alpha <= 0.01f || (steps.isEmpty() && logo == null && remote == null)) return
     val measurer = rememberTextMeasurer()
-    val style = TextStyle(color = color, fontSize = item.sp.sp, shadow = shadow)
+    // (between two forms the line is laid out at the nearer one's size and the drawing scaled: PlateauRows.Item.laid)
+    val style = TextStyle(color = color, fontSize = item.textSp.sp, shadow = shadow)
     // (old PlayerBadge: the rainbow and the shine move 20 frames a second while the line is drawn)
     val moving = look.rainbow || look.hiRes
     var tick by remember { mutableLongStateOf(0L) }
@@ -827,9 +851,12 @@ private fun FitLabel(steps: List<String>, item: PlateauRows.Item, color: Color, 
         .clickable(remember { MutableInteractionSource() }, null, onClick = onClick)
         .then(listOfNotNull(remote, logoName).joinToString(", ").let { n -> if (n.isNotEmpty()) Modifier.semantics { contentDescription = n } else Modifier })) {
         tick
+        val k = item.scale
+        val size = Size(this.size.width / k, this.size.height / k)
+        scale(k, Offset.Zero) {
         // (the mark as tall as the letters' line, a small gap, then the longest text that fits beside it; the two centred
         // together. 2.8.0 had the source's name as the line's first words)
-        val size1 = QualityLogo.size(item.sp) * density
+        val size1 = QualityLogo.size(item.textSp) * density
         val space = QualityLogo.GAP * density
         // (the remote mark is before all and always there: where no words fit beside both marks the service's goes, then
         // the words)
@@ -852,7 +879,7 @@ private fun FitLabel(steps: List<String>, item: PlateauRows.Item, color: Color, 
             drawIntoCanvas { com.oneuibook.siren.next.browse.BIcons.draw(it.androidCanvas, mark.icon, x0 + d / 2, cy,
                 d * com.oneuibook.siren.next.browse.SourceMark.GLYPH, mark.ink.toArgb()) }
         }
-        if (fit.isEmpty()) return@Canvas
+        if (fit.isEmpty()) return@scale
         val x = x0 + d + gap
         val at = Offset(x, (size.height - m.size.height) / 2)
         val w = size.width
@@ -874,6 +901,7 @@ private fun FitLabel(steps: List<String>, item: PlateauRows.Item, color: Color, 
                     shadow = if (lightInk) Shadow.None else Shadow(Color(QualityLook.GLOW), blurRadius = 5.dp.toPx()))
             }
             else -> drawText(m, topLeft = at)
+        }
         }
     }
 }
@@ -909,8 +937,8 @@ private fun OutputChip(o: OutputLabel, item: PlateauRows.Item, color: Color, sha
         .clickable(remember { MutableInteractionSource() }, null, onClick = onClick)
         .semantics { contentDescription = name }, contentAlignment = Alignment.CenterEnd) {
         val icon = OutputChipLook.iconOf(b.h).dp
-        BasicText(name, Modifier.padding(end = icon + OutputChipLook.GAP.dp),
-            style = TextStyle(color = color, fontSize = item.sp.sp, shadow = shadow, textAlign = TextAlign.End),
+        BasicText(name, Modifier.padding(end = icon + OutputChipLook.GAP.dp).scaled(item, TextAlign.End),
+            style = TextStyle(color = color, fontSize = item.textSp.sp, shadow = shadow, textAlign = TextAlign.End),
             maxLines = 1, overflow = TextOverflow.Ellipsis)
         GlyphIcon(o.glyph, color, Modifier.requiredSize(icon))
     }

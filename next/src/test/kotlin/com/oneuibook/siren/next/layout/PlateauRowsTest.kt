@@ -388,4 +388,30 @@ class PlateauRowsTest {
         assertEquals(21.5f * 1.15f, r[Part.PLAY].sp, 0.01f)
         assertEquals("no bar's line", 0f, r[Part.BAR].alpha, 0f)
     }
+
+    /** docs/CIDER_MOTION_PLAN.md 6, stage 1: a movement lays its texts at the two ends' sizes only, whatever size it draws. */
+    @Test fun aMovementLaysItsTextsAtItsEndsSizesOnly() {
+        val texts = listOf(Part.TITLE, Part.ARTIST, Part.ELAPSED, Part.REMAIN, Part.QUALITY, Part.QUALITY_NAME, Part.DEVICE)
+        fun ends(at: (Float) -> PlateauRows.Rows) {
+            val a = at(0f)
+            val b = at(1f)
+            for (p in texts) {
+                for ((r, name) in listOf(a to "start", b to "end")) {
+                    assertEquals("$p at rest at the $name: its own size", 0f, r[p].laid, 0f)
+                    assertEquals(1f, r[p].scale, 0f)
+                }
+                for (i in 1..99) {
+                    val x = at(i / 100f)[p]
+                    assertEquals("$p at $i %", if (i < 50) a[p].sp else b[p].sp, x.textSp, 0f)
+                    assertEquals("$p at $i %: drawn at its size", x.sp, x.textSp * x.scale, 0.001f)
+                }
+            }
+        }
+        for (f in listOf(PlateauRows.Form(), PlateauRows.Form(cover = true), PlateauRows.Form(bare = true))) {
+            ends { PlateauRows.of(395f, it, f) }
+            ends { PlateauRows.of(395f, 0f, f, compact = it) }
+            ends { PlateauRows.of(395f, 0f, f, PlateauRows.Form(Classic.Form.TWO_COL, bare = f.bare), k = it) }
+        }
+        ends { PlateauRows.of(395f, 0f, PlateauRows.Form(Classic.Form.PHONE_SIDE, 200f), fold = it) }
+    }
 }
