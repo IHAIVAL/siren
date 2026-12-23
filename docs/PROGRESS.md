@@ -2,6 +2,20 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## Android Auto 계획 (2026-12-23, 브랜치 `claude/project-thread-wpr3i3`, `4ap90z` `63179e8` 위)
+
+사용자 "아 맞다 안드로이드 오토". 계획과 그림만 만듦. **앱 코드는 바꾸지 않음**, `next/VERSION`도 그대로. 코드는 정식 3.15.0 뒤에 시작하고 3.15.0에는 넣지 않음.
+계획: `docs/ANDROID_AUTO_PLAN.md`. 그림 다섯 장(실제 화면이 아니라 Google 문서의 배치를 따라 그린 것, 그림마다 적혀 있음): `/mnt/project-files/android-auto/`.
+
+- 지금 Siren은 Android Auto 목록에 없음(매니페스트에 차용 표시 없음, `PlaybackService`는 빈 목록으로 답함).
+- 미디어 브라우저 서비스 방식만 Play 밖 앱에 열려 있음(폰마다 Android Auto 개발자 설정의 "알 수 없는 소스"). 화면은 Android Auto가 그림. 새 라이브러리 없음(Media3 1.11.1).
+- 가장 큰 위험: Spotify 페이지는 지금 화면(Activity)이 떠 있을 때만 만들어져서, Siren을 열지 않은 채 차에서 Spotify 곡을 시작할 수 없음(`SpotifyWebDevice.starter`). 위젯 ▶와 워치 목록도 같은 벽. 창 없이 만드는 시험을 AA1 맨 앞에 둠.
+- 음성은 문서상 됨(앱 이름을 말하는 경우는 확인 못 함). 가사 화면은 안 되고 가수 자리의 한 줄만.
+- 사용자가 실제 차에서 확인할 수 있다고 함("ㅇㅇ"). PC 대용은 ROG Ally의 Desktop Head Unit.
+- 계획이 정하고 알린 것(바꾸기 쉬움): 폰이 리모컨인 동안 차에서 고른 곡은 이 폰에서 재생, 곡 목록은 앞의 100줄과 "셔플 재생" 줄, 테스트 앱은 운전 전에 한 번 엶.
+- 열린 질문: Q1 탭 구성(가안 종류별 추천 / 나안 소스별), Q2 차에서 가사 한 줄. 답은 이 항목 아래에 적음.
+- 문서와 다른 코드: 없음. 빌드와 테스트는 돌리지 않음(문서만 바뀜).
+
 ## 꾹 눌러 앨범 면: 뒤집지 않고 작은 커버로 줄어듦 (2026-12-23, 브랜치 `claude/project-thread-doq62j`, `1e900399` 위)
 
 `next/VERSION`은 올리지 않음(3.13.0 다음 빌드에 들어감). 계획과 시안, 달라진 점: `docs/COVER_TURN_PLAN.md` 4절과 6절.
