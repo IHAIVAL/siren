@@ -7,17 +7,27 @@ fail() { bad=1; note "FAIL $1"; }
 esc() { sed 's/%/%25/g' "$1" | python3 -c 'import sys; print(sys.stdin.read().replace("\n", "%0A"))'; }
 ask() { # <step> <word that begins its lines> <seconds> <file>
   local to="$OUT/$1.raw"
-  adb logcat -c; adb logcat -v time -s SirenCI:V AndroidRuntime:E > "$to" & local p=$!
+  adb logcat -c; adb logcat -v time > "$to" & local p=$!
   adb shell am start -n $PKG/com.oneuibook.siren.next.MainActivity -a $PKG.CI --es do "$1" > /dev/null
   local off=0 on=0
   for _ in $(seq 1 "$3"); do
-    sleep 1; grep -q "$2 done" "$to" && break
+    sleep 1; grep -q "SirenCI.* $2 done" "$to" && break
     if [ $off = 0 ] && grep -q "$2 SCREEN off" "$to"; then off=1; adb shell input keyevent 223; fi
     if [ $on = 0 ] && grep -q "$2 SCREEN on" "$to"; then on=1; adb shell input keyevent 224; adb shell wm dismiss-keyguard; fi
   done
   kill $p; wait $p 2>/dev/null
-  grep -o " $2 .*" "$to" | sed "s/^ $2 //" | tr -d '\r' > "$4"
-  grep -q "^done" "$4" || fail "$1 never ended"
+  grep "SirenCI" "$to" | grep -o " $2 .*" | sed "s/^ $2 //" | tr -d '\r' > "$4"
+  if ! grep -q "^done" "$4"; then
+    fail "$1 never ended"
+    # what the app is doing, or how it went away
+    grep -E "( F/|DEBUG|RustPanic|Fatal signal|ANR in|has died|Process $PKG|JNA|SirenCI)" "$to" | tail -60 | cut -c1-260 > "$OUT/$1.why"
+    adb root > /dev/null; sleep 3; local pid; pid=$(adb shell pidof $PKG | tr -d '\r')
+    echo "pid now: ${pid:-none}" >> "$OUT/$1.why"
+    [ -n "$pid" ] && adb shell debuggerd -b "$pid" | tr -d '\r' > "$OUT/$1.stacks"
+    [ -n "$pid" ] && awk -v RS= '/siren-net|siren_ffi|"songs"|"keep"|"main"/' ORS='\n\n' "$OUT/$1.stacks" | cut -c1-200 | head -150 >> "$OUT/$1.why"
+    split -l 40 "$OUT/$1.why" "$OUT/why."; for w in "$OUT"/why.*; do echo "::warning::$(esc "$w")"; done
+    cat "$OUT/$1.why"
+  fi
   if grep -q "FATAL EXCEPTION" "$to"; then fail "$1: the app crashed: $(grep -A12 'FATAL EXCEPTION' "$to" | cut -c1-300 | tr '\n' '|')"; fi
 }
 adb wait-for-device; adb logcat -G 16M
@@ -26,6 +36,10 @@ adb shell svc power stayon true
 for f in /tmp/songs/*; do adb push "$f" /sdcard/Music/ > /dev/null; done
 adb shell content call --uri content://media --method scan_volume --arg external_primary > /dev/null
 
+if [ ! -f "$OLD" ]; then # (only the songs: .github/update-check/ONLY)
+adb install "$NEW" || { echo "::error::it does not install"; exit 1; }
+for p in POST_NOTIFICATIONS READ_MEDIA_AUDIO; do adb shell pm grant $PKG android.permission.$p; done
+else
 adb install "$OLD" || { echo "::error::the older build does not install"; exit 1; }
 for p in POST_NOTIFICATIONS READ_MEDIA_AUDIO; do adb shell pm grant $PKG android.permission.$p; done
 adb shell am start -W -n $PKG/com.oneuibook.siren.next.MainActivity > /dev/null; sleep 15
@@ -49,9 +63,10 @@ for t in 1 2; do
   adb shell am force-stop $PKG
 done
 note "INFO kept: $(grep -E "$THINGS" "$OUT/before.txt" | cut -c1-200 | tr '\n' ';')"
+fi
 
 adb shell am start -W -n $PKG/com.oneuibook.siren.next.MainActivity > /dev/null; sleep 15
-ask songs songs 900 "$OUT/songs.txt"
+ask songs songs 700 "$OUT/songs.txt"
 adb exec-out screencap -p > "$OUT/songs.png"
 cat "$OUT/songs.txt" >> "$OUT/result.txt"
 grep -q "^done failed=0" "$OUT/songs.txt" || bad=1

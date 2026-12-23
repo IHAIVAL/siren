@@ -5,6 +5,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import com.oneuibook.siren.next.SirenApp
+import com.oneuibook.siren.next.core.CoreNet
 import com.oneuibook.siren.next.local.LocalLibrary
 import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.local.ofYtm
@@ -54,6 +55,13 @@ object CiSongs {
         fun pos() = app.store.value.playback.positionAt(SystemClock.elapsedRealtime())
         fun now() = "${title()} at ${pos()} ms, playing ${on()}"
 
+        // the core's own network by itself first: the certificates are judged by the phone
+        for (u in listOf("https://music.youtube.com/generate_204", "https://lrclib.net/api/search?q=yorushika", "https://api.spotify.com/v1/me")) {
+            say("INFO asking " + u.substringAfter("//").substringBefore('/'))
+            val a = runCatching { CoreNet.send("GET", u) }
+            net(a.isSuccess, "the core's network to ${u.substringAfter("//").substringBefore('/')}: ${a.getOrNull()?.code} ${a.exceptionOrNull()}")
+        }
+
         app.library.load {}
         check(waitFor(60_000) { app.library.songs.count { it.title.startsWith("Lab ") } >= 3 } >= 0, "phone library: ${app.library.songs.map { it.title }}")
         val files = app.library.songs.filter { it.title.startsWith("Lab ") }.sortedBy { it.title }
@@ -73,10 +81,12 @@ object CiSongs {
         Thread.sleep(4_000)
 
         // YouTube Music, signed out
+        say("INFO searching YouTube Music")
         val found = runCatching { Ytm.catalog.search("ヨルシカ だから僕は音楽を辞めた") }
         net(found.getOrNull()?.songs?.isNotEmpty() == true, "YouTube Music search: ${found.getOrNull()?.songs?.size} songs, ${found.exceptionOrNull()}")
         val y = found.getOrNull()?.songs?.firstOrNull()?.let { LocalSong.ofYtm(it) }
             ?: LocalSong.ofYtm("dQw4w9WgXcQ", "Never Gonna Give You Up", "Rick Astley", "", 213_000, "", "", "")
+        say("INFO asking for the audio of ${y.title}")
         val at = runCatching { YtmStream.resolve(y.ytm!!) }
         net(at.getOrNull() != null, "YouTube Music audio of ${y.title}: ${at.getOrNull()?.codec}, ${at.exceptionOrNull()}")
         if (at.getOrNull() != null) {

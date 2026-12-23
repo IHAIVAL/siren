@@ -1,6 +1,6 @@
 # The last test build updated to this one on an emulator (.github/update-check): what the user keeps is still there, and a
 # song of each source plays in the shrunk APK. Started by a change of the check or of this file; nothing is published.
-# .github/update-check/OLD names the commit people have now.
+# .github/update-check/OLD names the commit people have now; a file ONLY there with `songs` leaves the update out.
 name: update-check
 on:
   push:
@@ -38,10 +38,12 @@ jobs:
             (cd "$1" && chmod +x gradlew && ./gradlew --no-daemon :next:assembleFast -PsirenCiHooks=true -PsirenSmokeX86=true -PsirenVersionCode="$2")
             cp "$1/next/build/outputs/apk/fast/next-fast.apk" "$3"
           }
-          git worktree add -q --detach /tmp/old "$(cat .github/update-check/OLD)"
-          bash .github/update-check/hooks.sh /tmp/old
-          build /tmp/old 1 /tmp/old.apk
-          rm -rf /tmp/old
+          if [ "$(cat .github/update-check/ONLY 2>/dev/null)" != songs ]; then
+            git worktree add -q --detach /tmp/old "$(cat .github/update-check/OLD)"
+            bash .github/update-check/hooks.sh /tmp/old
+            build /tmp/old 1 /tmp/old.apk
+            rm -rf /tmp/old
+          fi
           bash .github/update-check/hooks.sh "$PWD" songs
           build "$PWD" 2 /tmp/new.apk
           ls -l /tmp/*.apk
