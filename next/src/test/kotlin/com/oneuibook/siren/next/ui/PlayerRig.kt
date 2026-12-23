@@ -120,6 +120,9 @@ abstract class PlayerRig {
     /** [frames] frames, the workers given time to finish what they make. */
     protected fun settle(frames: Int = 200) = repeat(frames) { step(); Thread.sleep(2); if (drawn && it % 25 == 0) draw() }
 
+    /** 1.4 s of the song as of the wall's clock: a rest long enough for what is made ahead (look/Moving) and for a hidden page to look again. */
+    protected fun rest() = repeat(175) { step(); Thread.sleep(9) }
+
     protected fun root(v: View): RootForTest? = if (v is RootForTest) v else (v as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { root(g.getChildAt(it)) } }
     protected fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
     protected fun page() = all(root(act.window.decorView)!!.semanticsOwner.rootSemanticsNode).firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_PAGE }

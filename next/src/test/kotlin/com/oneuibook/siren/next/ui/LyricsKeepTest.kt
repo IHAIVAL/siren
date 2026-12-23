@@ -6,6 +6,7 @@ import com.mocharealm.accompanist.lyrics.ui.LyricsHooks
 import com.oneuibook.siren.next.layout.Insets
 import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.lyrics.Line
+import com.oneuibook.siren.next.look.Moving
 import com.oneuibook.siren.next.lyrics.Lyrics
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -31,7 +32,8 @@ class LyricsKeepTest : PlayerRig() {
 
     @After fun unwatch() = watch(false)
 
-    private fun atRest(n: Int, at: Long = 99_000, ms: Long = 220_000) { open(n, 391f, 960f, 2.5f, at, ms); made("at rest") }
+    /** The song at rest, its page made ahead of the first opening (user 12-23, "가사 복귀 야니메이션 어색"). How many pictures. */
+    private fun atRest(n: Int, at: Long = 99_000, ms: Long = 220_000): Long { open(n, 391f, 960f, 2.5f, at, ms); rest(); return made("at rest") }
 
     /** Line pictures made since last asked. */
     private fun made(what: String): Long {
@@ -61,13 +63,13 @@ class LyricsKeepTest : PlayerRig() {
     /** 폴드 울트라's cover screen, a song of 44 lines (5 s each): opened, shut, and the queue up and down over them. */
     @Config(sdk = [35], qualifiers = "ko-w391dp-h960dp-400dpi")
     @Test fun theLinesAreNotMadeAgain() {
-        atRest(44)
+        val ahead = atRest(44)
         val first = toggleLyrics("first open")
         val shut = toggleLyrics("close")
         val again = listOf(toggleLyrics("open 2"), toggleLyrics("close 2"), toggleLyrics("open 3"))
         val over = listOf(toggleSheet("queue up over the lyrics"), toggleSheet("queue down"), toggleSheet("queue up 2"), toggleSheet("queue down 2"))
-        assertTrue("the first open makes about a screen of lines\n$said", first in 1..FIRST)
-        assertTrue("nor any on the way\n$said", (again + over + shut).all { it <= AGAIN })
+        assertTrue("the first open and what is made ahead of it are about a screen of lines\n$said", ahead + first in 1..FIRST)
+        assertTrue("nor any on the way\n$said", (again + over + shut + first).all { it <= AGAIN })
         // (the song goes on: a line sung is one new line ahead. As published a whole view of lines either side was made
         // each time the lines moved up, 17 here)
         val on = (1..4).map { settle(625); made("a line on") }
@@ -79,8 +81,9 @@ class LyricsKeepTest : PlayerRig() {
     @Test fun hiddenItTakesNoPart() {
         atRest(44)
         toggleLyrics("open"); toggleLyrics("close")
+        // (the song goes back to the line before and stops there: the hidden page looks once a second, and goes back too)
         position(101_000, playing = false)
-        settle(60)
+        settle(150)
         watch(true)
         toggleSheet("queue up"); toggleSheet("queue down")
         motion.run(motion.open, 0f); settle(); motion.run(motion.open, 1f); settle()
@@ -123,10 +126,21 @@ class LyricsKeepTest : PlayerRig() {
     @Test fun itLetsGo() {
         drawn = false
         atRest(44)
+        // (what was made ahead goes when the system asks, and is not made again before the lyrics are opened)
+        val ahead = held()
+        LyricsMemory.letGo()
+        settle(60)
         // (what the preview over the plateau holds: the sung line)
-        val rest = held()
-        fun opened(what: String) { toggleLyrics("open, $what"); assertTrue("$what: ${held()}\n$said", held() > rest + 5_000_000); toggleLyrics("close") }
-        fun gone(what: String) { settle(60); assertTrue("$what: ${held()} of $rest\n$said", held() < rest + 2_500_000) }
+        val alone = held()
+        assertTrue("made ahead: $ahead, then $alone", ahead > alone + 5_000_000)
+        rest()
+        assertTrue("left alone after that: ${held()} of $alone", held() < alone + 2_500_000)
+        fun opened(what: String) { toggleLyrics("open, $what"); assertTrue("$what: ${held()}\n$said", held() > alone + 5_000_000); toggleLyrics("close") }
+        // (looked at while something still moves, so that the page of what is new now is not made ahead yet)
+        fun gone(what: String) {
+            Moving.begin()
+            try { settle(60); assertTrue("$what: ${held()} of $alone\n$said", held() < alone + 2_500_000) } finally { Moving.end() }
+        }
         opened("song")
         play(43, 99_000, 220_000)
         gone("another song")

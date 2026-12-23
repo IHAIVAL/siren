@@ -196,6 +196,9 @@ fun KaraokeLyricsView(
             if (standing) {
                 // (a drag or a follow under way ends; what is not placed is not measured by itself as its state changes)
                 listState.isManualScrolling = false
+                // (made hidden: not while the composition it comes with is still being put in place, which measuring now
+                // would run into; where effects start at once that ended the whole screen's composition)
+                withFrameNanos { }
                 snapshotFlow { listState.sungItem() to listState.isScrollInProgress }.collect { listState.remeasurement?.forceRemeasure() }
             } else if (listState.standing) {
                 // (on screen: the time has reached the lines, and the sung one its place, before they follow again)
