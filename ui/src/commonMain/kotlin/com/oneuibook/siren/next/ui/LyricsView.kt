@@ -575,8 +575,10 @@ private fun SlotFade(key: Int, modifier: Modifier, content: @Composable (Int, ()
         // each slot keyed by its own index: the leaving line keeps its composition, and with it the lyrics library's
         // finished layout (laid out off the main thread), so it does not go blank for the frames a new one would take
         for (s in if (leaving != null) listOf(leaving, cur) else listOf(cur)) key(s) {
+            // (which way a slot goes is what this composition drew, not [prev] read while drawing: that changes a frame
+            // before the slots do, and the line blinked out as the fade began and the last one flashed back at its end)
             val out = s == leaving
-            content(s) { if (prev == null) 1f else if (out) 1f - k.value else k.value }
+            content(s, if (leaving == null) { { 1f } } else if (out) { { 1f - k.value } } else { { k.value } })
         }
     }
 }

@@ -355,4 +355,33 @@ class LyricsShotTest {
             assertTrue("at $at", a.sameAs(b))
         }
     }
+
+    /**
+     * One line of the preview fades into the next: never less light than the fainter of the two gives, never more than the
+     * brighter one. (The line went out for the frame the fade began in, and flashed back in the one after it.)
+     */
+    @Test fun theLineChangeDoesNotFlash() {
+        val pre = LyricsTimeline.shown(duet.copy(lines = listOf(Line(1000, 4000, "Leave the light on"), Line(4000, 7000, "I will be home then"))), sing = false, preview = true)
+        val clock = androidx.compose.runtime.mutableLongStateOf(3_990L)
+        val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        act.setContent { Box(Modifier.fillMaxSize().background(Color.Black)) {
+            LyricsPreview(pre, { clock.longValue }, Modifier.offset(24.dp, 20.dp).size(363.dp, 110.dp))
+        } }
+        val d = act.resources.displayMetrics.density
+        val bmp = Bitmap.createBitmap((411 * d).toInt(), (160 * d).toInt(), Bitmap.Config.ARGB_8888)
+        val px = IntArray(bmp.width * bmp.height)
+        fun light(): Long {
+            bmp.eraseColor(0); act.window.decorView.draw(Canvas(bmp))
+            bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+            return px.sumOf { (it and 255).toLong() }
+        }
+        fun rest(): Long { repeat(12) { Frames.work(); root(act.window.decorView)?.measureAndLayoutForTest(); Frames.run(64) }; return light() }
+        val before = rest()
+        assertTrue("the first line drawn", before > 0)
+        clock.longValue = 4_010L
+        val frames = (1..30).map { Frames.run(16); if (it % 4 == 0) Frames.work(2); light() }
+        val after = rest()
+        val low = minOf(before, after) * 0.8; val high = maxOf(before, after) * 1.2
+        assertTrue("$before → $after: $frames", frames.all { it > low && it < high })
+    }
 }
