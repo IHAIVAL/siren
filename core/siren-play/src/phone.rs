@@ -39,6 +39,10 @@ const LQ_SRC_TITLE: &str = "lq_src_title";
 const LQ_SHUFFLE: &str = "lq_shuffle";
 const LQ_YTM: &str = "lq_ytm";
 
+/// A song paused by another's sound this close to a late Spotify song was paused by that one; it plays on this much later.
+const SAME_SOUND_MS: i64 = 1_500;
+const BACK_MS: i64 = 300;
+
 /// A focus change, as Android tells it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Focus {
@@ -95,6 +99,10 @@ pub(crate) struct Phone {
     pub(crate) active: bool,
     /// Paused by a short focus loss: it plays again when the focus comes back.
     pub(crate) resume_on_gain: bool,
+    /// When another player's sound paused it for good, and when a Spotify song of the app's own that started late was
+    /// paused: that sound was the late song's when the two are close.
+    lost_at: i64,
+    hushed_at: i64,
     // ---- YouTube Music's up-next
     /// The songs that came by themselves after the list ran out (video ids): they play "next by itself".
     auto: std::collections::HashSet<String>,
@@ -148,6 +156,8 @@ impl Phone {
             last_save: i64::MIN / 2,
             active: false,
             resume_on_gain: false,
+            lost_at: i64::MIN / 2,
+            hushed_at: i64::MIN / 2,
             auto: Default::default(),
             radio_cont: None,
             list_gen: 0,
@@ -1426,6 +1436,10 @@ impl Brain {
             Some(FocusAction::Pause) => {
                 self.phone_pause_now();
                 self.phone.resume_on_gain = change == Focus::LossTransient;
+                if change == Focus::Loss {
+                    self.phone.lost_at = self.shell.clock();
+                    self.back_soon();
+                }
             }
             Some(FocusAction::Resume) => {
                 self.phone.resume_on_gain = false;
@@ -1433,6 +1447,27 @@ impl Brain {
             }
             None if change == Focus::Loss => self.phone.resume_on_gain = false,
             None => {}
+        }
+    }
+
+    /// A Spotify song of the app's own started late, over this player's, and was paused again. On Android its sound took
+    /// the audio focus: this player's song, the last one asked for, plays on.
+    pub(crate) fn phone_undisturbed(&mut self) {
+        self.phone.hushed_at = self.shell.clock();
+        self.back_soon();
+    }
+
+    /// The two are told in either order.
+    fn back_soon(&mut self) {
+        if (self.phone.lost_at - self.phone.hushed_at).abs() < SAME_SOUND_MS {
+            self.later(BACK_MS, Due::TakeBack);
+        }
+    }
+
+    pub(crate) fn take_back(&mut self) {
+        let lost = std::mem::replace(&mut self.phone.lost_at, i64::MIN / 2);
+        if self.shell.clock() - lost < SAME_SOUND_MS + BACK_MS && self.phone_owns() && !self.shown_playing() {
+            self.phone_toggle();
         }
     }
 

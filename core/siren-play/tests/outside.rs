@@ -23,6 +23,8 @@ enum Due {
     Tell,
     /// A song starts on the page.
     Start(String),
+    /// Another player has the audio focus.
+    FocusLost,
 }
 
 /// Spotify's page: it says something when that changes, not while a song plays on.
@@ -52,6 +54,8 @@ struct World {
     /// Searches of YouTube Music not answered yet.
     searches: Vec<u64>,
     focus: bool,
+    /// As on Android: Spotify's sound takes the audio focus from the phone's player, which is told this much later.
+    takes_focus: Option<i64>,
     /// What `/me/player` says.
     answer: Option<Heard>,
 }
@@ -413,7 +417,12 @@ impl App {
                     let mut w = self.rig.w();
                     w.web.song = id;
                     w.page_goes(true, 0);
+                    if let Some(ms) = w.takes_focus.filter(|_| w.focus) {
+                        w.focus = false;
+                        w.after(ms, Due::FocusLost);
+                    }
                 }
+                Due::FocusLost => self.player.run(|b| b.phone_focus(Focus::Loss)),
             }
             self.player.run(|b| b.watch_spotify());
         }
@@ -672,6 +681,44 @@ fn the_apps_own_late_start_is_no_start_from_outside() {
         a.pass(1_500);
         a.only_spotify("X");
     }
+}
+
+/// On Android Spotify's late sound also takes the audio focus: the phone's song must not stay paused by it.
+#[test]
+fn a_late_start_that_takes_the_audio_focus_does_not_silence_the_phones_song() {
+    // (the focus's word may come before the page's own, or after it)
+    for told in [0, 40, 100, 600] {
+        for wait in [0, 100, 300, 390] {
+            let a = App::new();
+            a.rig.w().takes_focus = Some(told);
+            a.play_spotify("S");
+            a.pass(wait);
+            a.play(file(7));
+            a.pass(3_000);
+            a.only_phone("local:7");
+            assert!(a.rig.w().focus, "it has the audio focus back");
+            a.pass(20_000);
+            a.only_phone("local:7");
+            // another app's sound pauses it as ever
+            a.player.run(|b| b.phone_focus(Focus::Loss));
+            a.pass(5_000);
+            assert_eq!(a.sounds(), (false, false));
+        }
+    }
+}
+
+/// A pause of the user's own meanwhile stays.
+#[test]
+fn a_song_paused_by_hand_is_not_started_by_it() {
+    let a = App::new();
+    a.rig.w().takes_focus = Some(40);
+    a.play_spotify("S");
+    a.pass(100);
+    a.play(file(7));
+    a.pass(100);
+    a.player.run(|b| b.toggle());
+    a.pass(10_000);
+    assert_eq!(a.sounds(), (false, false));
 }
 
 /// The same while another Spotify song still plays here.

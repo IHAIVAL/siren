@@ -74,6 +74,7 @@ pub(crate) enum Due {
     SleepLook(u32),
     FullLevel,
     QueueLook(u32),
+    TakeBack,
 }
 
 pub struct Brain {
@@ -235,9 +236,13 @@ impl Player {
     /// The players and the app are there: Spotify's, what is known of its songs, and the app around them.
     pub fn join(self: &Arc<Self>, spotify: Arc<Spotify>, known: Arc<Known>, host: Arc<dyn Host>) {
         let me = Arc::downgrade(self);
-        spotify.on_came(move || {
+        spotify.on_outside(move |came| {
             if let Some(p) = me.upgrade() {
-                p.run(Brain::spotify_came);
+                p.run(if came {
+                    Brain::spotify_came
+                } else {
+                    Brain::phone_undisturbed
+                });
             }
         });
         self.run(move |b| {
@@ -303,6 +308,7 @@ impl Player {
                 }) => return b.watch_due(generation, v, last, still),
                 Some(Due::Tick) => b.tick(),
                 Some(Due::FadeOver(g)) => b.fade_over(g),
+                Some(Due::TakeBack) => b.take_back(),
                 Some(Due::FadedOut { v, generation }) => b.faded_out(v, generation),
                 Some(Due::SleepFade(set)) => b.sleep_fade(set),
                 Some(Due::SleepLook(set)) => b.sleep_look(set),

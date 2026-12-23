@@ -531,7 +531,7 @@ impl Vars {
     }
 }
 
-type Came = Arc<dyn Fn() + Send + Sync>;
+type OnOutside = Arc<dyn Fn(bool) + Send + Sync>;
 type Job = Box<dyn FnOnce(&Arc<Spotify>) + Send>;
 /// Told None when it played, else what went wrong.
 type Played = Box<dyn FnOnce(&Arc<Spotify>, Option<Problem>) + Send>;
@@ -556,8 +556,9 @@ pub struct Spotify {
     in_app_name: String,
     vars: Mutex<Vars>,
     jobs: Mutex<HashMap<u64, Job>>,
-    /// Told when a song is started here from another device while another source plays.
-    came: Mutex<Option<Came>>,
+    /// Told while another source plays: true, a song was started here from another device; false, one of the app's own
+    /// started late and is paused again.
+    on_outside: Mutex<Option<OnOutside>>,
     last_token: AtomicU64,
 }
 
@@ -613,7 +614,7 @@ impl Spotify {
                 last_recovery: "-",
             }),
             jobs: Mutex::default(),
-            came: Mutex::default(),
+            on_outside: Mutex::default(),
             last_token: AtomicU64::new(0),
         })
     }
@@ -1044,21 +1045,24 @@ impl Spotify {
         }
     }
 
-    pub(crate) fn on_came(&self, came: impl Fn() + Send + Sync + 'static) {
-        *self.came.lock().unwrap_or_else(PoisonError::into_inner) = Some(Arc::new(came));
+    pub(crate) fn on_outside(&self, tell: impl Fn(bool) + Send + Sync + 'static) {
+        *self.on_outside.lock().unwrap_or_else(PoisonError::into_inner) = Some(Arc::new(tell));
     }
 
     /// The in-app player said something while another source plays. Only its own word counts, never `/me/player`: Spotify
     /// playing on another device stops nothing here. A song started on it from there takes the player over once it is seen
     /// moving on; one of the app's own that starts late is paused.
     fn outside(self: &Arc<Self>, s: &PageState, now: i64) {
-        let Some(came) = self.came.lock().unwrap_or_else(PoisonError::into_inner).clone() else {
+        let Some(tell) = self.on_outside.lock().unwrap_or_else(PoisonError::into_inner).clone() else {
             return;
         };
         let what = self.vars().outside(s, now);
         match what {
             Outside::Nothing => {}
-            Outside::Ours => self.shell.page_toggle(true, 0),
+            Outside::Ours => {
+                self.shell.page_toggle(true, 0);
+                tell(false);
+            }
             Outside::Look => self.later(OUTSIDE_LOOK_MS, |p| {
                 let still = {
                     let mut v = p.vars();
@@ -1071,7 +1075,7 @@ impl Spotify {
             }),
             Outside::Came => {
                 self.shell.log("started here from another device".into());
-                came();
+                tell(true);
             }
         }
     }
