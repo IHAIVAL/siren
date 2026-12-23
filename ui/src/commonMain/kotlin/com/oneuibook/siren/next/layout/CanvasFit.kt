@@ -123,6 +123,23 @@ object CanvasFit {
     const val LINE_SLACK = 0.02f
 
     /**
+     * After 3.13.0 (user 12-23 09:51 KST "와이드는 9:16보다 긴건 다 짤리는데 어디부터 자르지?", answered as the Spotify app does it): the
+     * upright cover screens and phones (and a split pane like them, [ClipPlace.Rest.asCover]), where an ordinary clip taller than the window at the window's width loses as much of
+     * its top as of its foot ([tall]): on the 와이드 폴드 cover a 9:16 one 5.5 % each, 9:18 10.5 %, 9:19.5 13.5 %. (It stood
+     * at the top and lost all of it at the foot.)
+     */
+    fun centresTall(kind: WindowKind): Boolean = kind == WindowKind.PHONE || kind == WindowKind.SHORT_COVER
+
+    /** An ordinary clip [w] × [h] as wide as [col] and taller than it, its middle in the column's; null: not taller. */
+    fun tall(col: Box, w: Int, h: Int): Placed? {
+        if (w <= 0 || h <= 0 || col.w <= 0f) return null
+        val hh = col.w * h / w
+        if (hh <= col.h + 0.5f) return null
+        val b = Box.ltwh(col.l, col.t - (hh - col.h) / 2f, col.w, hh)
+        return Placed(b, b)
+    }
+
+    /**
      * 3.7.2 (docs/CANVAS_ROUND_PLAN.md 1): an ordinary clip [w] × [h] in [col] grown from the column's top down to one of the
      * plateau's divider [lines] (the content's y, any order). After 3.13.0 (user 12-23 09:28 KST "9:16 놨을때 넘으면 바로 다음 선까지
      * 확장", in place of 3.7.2's "12% 안에서 가장 먼 선"): the first one at or below the clip's own foot at the column's width,
@@ -311,6 +328,12 @@ object ClipPlace {
                val split: Boolean = false,
                /** One column of two ([CanvasFit.placed]'s inColumn). */
                val inColumn: Boolean = false,
+               /**
+                * After 3.13.0 (user 12-23 09:57 KST "스플릿뷰를 왜 자꾸 어려워하는지 모르겠네. 세로는 커버랑 같잖아?"): a split pane as tall
+                * as a phone (the inner screen held upright): the cover screen's player, so a clip stands by the cover
+                * screen's rules ([CanvasFit.toTitleLine], [CanvasFit.centresTall]), none of its own.
+                */
+               val asCover: Boolean = false,
                /** The cover's box there (the content's coordinates): a still photo's top ([stillCol]). */
                val cover: Box? = null,
                /**
@@ -335,7 +358,9 @@ object ClipPlace {
         val col = (r.clipStage ?: r.stage)?.offset(-o.l, -o.t) ?: Box(0f, 0f, o.w, o.h)
         val pl = r.plateau.offset(-o.l, -o.t)
         val here = CanvasFit.plateauIn(col, pl) != null
-        Rest(col, pl, wt, split = splits && q.expand < 0.5f, inColumn = col.w < o.w - 1f, cover = r.cover.offset(-o.l, -o.t),
+        val split = splits && q.expand < 0.5f
+        Rest(col, pl, wt, split = split, inColumn = col.w < o.w - 1f,
+            asCover = split && col.h >= col.w * WindowKind.SHORT_COVER_MAX_RATIO, cover = r.cover.offset(-o.l, -o.t),
             lines = if (here) linesOf(r, pl, face, col.w) else emptyList(), title = if (here) titleLine(r, pl, face, col.w) else null)
     }
 
@@ -424,16 +449,20 @@ object ClipPlace {
               /** 3.8.2: [CanvasFit.toTitleLine] of the window. */
               toTitle: Boolean = false,
               /** [CanvasFit.fillsColumn] of the window. */
-              fillColumn: Boolean = false): CanvasFit.Placed =
+              fillColumn: Boolean = false,
+              /** After 3.13.0: [CanvasFit.centresTall] of the window. */
+              centreTall: Boolean = false): CanvasFit.Placed =
         mix(rests.map { r ->
+            if (!still && (centreTall || r.asCover) && cutTop <= 0 && cutBottom <= 0) CanvasFit.tall(r.col, w, h)?.let { return@map it to r.weight }
             // (3.7.2: an ordinary clip's foot on a divider line where one fits; banded files and still photos as before)
             if (!still && cutTop <= 0 && cutBottom <= 0) CanvasFit.toLines(r.col, w, h, r.lines)?.let { return@map it to r.weight }
             if (!still && fillColumn) fillColumn(r, w, h, cutTop, cutBottom, pos)?.let { return@map it to r.weight }
-            if (!still && toTitle) toTitle(r, w, h, cutTop, cutBottom, pos, seen = true)?.let { return@map it to r.weight }
+            if (!still && (toTitle || r.asCover)) toTitle(r, w, h, cutTop, cutBottom, pos, seen = true)?.let { return@map it to r.weight }
             // (3.8.2: one column of two, HERO beside the lyrics on the 폴드 울트라 main, 457 → 575dp: down to the line above the
             // title too, as beside the pages by at most [zoom] a side; one that reaches it uncut stays as it was. 3.9.1, user
-            // 12-22 22:29 KST on HERO, 폴드 울트라 split view: "접었을땬 상단 블러 둘어가는데 스플릿에선 없네": the split pane too,
-            // the size it had, and both seen to end on the line under a blurred status bar as on the bar screens)
+            // 12-22 22:29 KST on HERO, 폴드 울트라 split view: "접었을땬 상단 블러 둘어가는데 스플릿에선 없네": both seen to end on the
+            // line under a blurred status bar as on the bar screens. After 3.13.0: a pane held upright is one of those, [Rest.asCover];
+            // this is the shorter pane of an inner screen on its side)
             if (!still && crops && zoom > 0f && (r.split || r.inColumn) && r.col.w * (h - cutTop - cutBottom) / w < r.plateau.t - r.col.t)
                 toTitle(r, w, h, cutTop, cutBottom, pos, zoom, seen = true)?.let { return@map it to r.weight }
             if (!still && crops && !r.split) nearlyFull(r, w, h, cutTop, cutBottom, plateWide)?.let { return@map it to r.weight }

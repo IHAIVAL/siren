@@ -817,7 +817,8 @@ fun PlayerScreen(
                 else com.oneuibook.siren.next.layout.ClipPlace.place(clipRests, c.w, c.h, c.cut?.top ?: 0, c.cut?.bottom ?: 0, cropBands, clipPos,
                     com.oneuibook.siren.next.layout.CanvasFit.splitZoom(kind), still = c.stillOnly, plateWide = com.oneuibook.siren.next.layout.CanvasFit.plateFloor(kind),
                     toTitle = com.oneuibook.siren.next.layout.CanvasFit.toTitleLine(kind),
-                    fillColumn = com.oneuibook.siren.next.layout.CanvasFit.fillsColumn(kind))
+                    fillColumn = com.oneuibook.siren.next.layout.CanvasFit.fillsColumn(kind),
+                    centreTall = com.oneuibook.siren.next.layout.CanvasFit.centresTall(kind))
             // (2.0.1 b69 item 4, user "캔버스 켜지면 상단바 안보일때 있네": S1 the status bar's icons and ⋮ follow what is under
             // them: white over a shown clip and over the lyrics page; S2 a light veil at the top of a clip under the bar)
             val clipFit = clipShow.face?.let { placeClip(it) }
