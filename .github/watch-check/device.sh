@@ -71,7 +71,8 @@ note "== the first install"
 app 180 watch --es pair 37000 --es connect 41000 --es code $CODE
 has "Sent(quiet=false) leftOn=false knows=true" "$SAID" "paired, sent, switched off"
 check "$MINE" "$(there)" "the build on the watch"
-has "WatchActivity" "$($W shell dumpsys activity activities | grep -m1 -iE 'ResumedActivity' | tr -d '\r')" "Siren is open on the watch"
+# (the first time its question about notifications may stand over it)
+has "WatchActivity" "$($W shell dumpsys activity activities | grep -m1 -oE 'ActivityRecord.*/com.oneuibook.siren.next.wear.WatchActivity[^}]*' | tr -d '\r')" "Siren is open on the watch"
 sleep 3; check 0 "$($W shell settings get global adb_wifi_enabled | tr -d '\r')" "wireless debugging on the watch"
 note "INFO keys the watch keeps: $($W shell cat /data/misc/adb/adb_temp_keys.xml 2> /dev/null | tr -cd '[:print:]' | grep -o 'Siren' | sort | uniq -c | tr -s ' \n' ' ')"
 note "== again, without digits"
