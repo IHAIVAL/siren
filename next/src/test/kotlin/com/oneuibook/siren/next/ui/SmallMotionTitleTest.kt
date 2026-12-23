@@ -139,5 +139,16 @@ class SmallMotionTitleTest : SmallMotionRig() {
         change(3)
         val long = ArrayList<Seen>(); repeat(60) { frame(); long += seen() }
         right("a long one", long, songs[2], songs[3], full)
+        settle(2500)
+
+        // the cover swiped away by a finger: the name stands until it is let go, then goes with the slide
+        app.store.update { it.copy(upNext = songs.take(3)) }
+        down(face.r - 40f to (face.t + face.b) / 2f)
+        move(-180f, 0f, 14) { val s = seen(); assertTrue("under the finger: ${s.title} ${s.off}", s.title == songs[3].title && s.off == 0f) }
+        up()
+        val swiped = ArrayList<Seen>(); repeat(45) { frame(); swiped += seen() }
+        assertEquals("the song has not answered", songs[3].id, app.store.value.track?.id)
+        right("a swipe", swiped, songs[3], songs[0], full)
+        assertTrue("it starts as it is let go: ${swiped.map { it.off }}", swiped.indexOfFirst { it.off != 0f } in 0..2)
     }
 }
