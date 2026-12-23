@@ -8,6 +8,7 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -99,10 +100,10 @@ internal fun SetupGuidePage(m: BrowseModel, a: BrowseActions) {
             // (old clientIdDialog: typed in; the account page's field, checked the same way)
             if (!typing) GroupRow(stringResource(R.string.guide_type), BIcon.KEY, onClick = { typing = true })
             else {
-                var text by remember { mutableStateOf(auth?.clientId.orEmpty()) }
-                Field(text, { text = it }, stringResource(R.string.save)) {
+                val text = remember { TextFieldState(auth?.clientId.orEmpty()) }
+                Field(text, "Client ID", stringResource(R.string.save)) {
                     if (auth == null) return@Field
-                    val v = text.trim()
+                    val v = text.text.trim().toString()
                     if (v.isEmpty()) { if (auth.switchClient("")) m.logout(a); typing = false; tick++; return@Field }
                     val id = SetupGuide.findClientId(v)
                     if (id == null) { Toast.makeText(ctx, R.string.guide_id_invalid, Toast.LENGTH_LONG).show(); return@Field }

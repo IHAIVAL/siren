@@ -18,7 +18,7 @@ import kotlin.math.PI
  * The browse pages' icons: Siren's own hand-drawn 24x24 icons (old Icons.java, no third-party assets), drawn the same way.
  * The player's glyphs stay in ui/Glyphs.kt.
  */
-enum class BIcon { HOME, EXPLORE, LIBRARY, SETTINGS, SEARCH, QUEUE, PROFILE, PLAY, PLAY_SMALL, PAUSE, MORE, MORE_V, LYRICS, SHUFFLE, LIST, CHEVRON, BACK, CHECK, REPEAT, REPEAT_ONE, DEVICE, NOTE, CLOCK, HEART, HEART_FILL, GLOBE, APPEARANCE, CONTENT, WAVE, DOWNLOAD, STORAGE, INFO, LOGOUT, ALBUM, ARTIST, CLOSE, PLUS, HEADPHONES, KEY, LINK, EXPAND, COLLAPSE, CHEVRON_UP, INFINITY, DRAG, VIDEO, RECAP, SLIDERS, PLAYLIST_GO, SPOTIFY, PRISM, SIDEBAR, UNIFIED }
+enum class BIcon { HOME, EXPLORE, LIBRARY, SETTINGS, SEARCH, QUEUE, PROFILE, PLAY, PLAY_SMALL, PAUSE, MORE, MORE_V, LYRICS, SHUFFLE, LIST, CHEVRON, BACK, CHECK, REPEAT, REPEAT_ONE, DEVICE, NOTE, CLOCK, HEART, HEART_FILL, GLOBE, APPEARANCE, CONTENT, WAVE, DOWNLOAD, STORAGE, INFO, LOGOUT, ALBUM, ARTIST, CLOSE, PLUS, HEADPHONES, KEY, LINK, EXPAND, COLLAPSE, CHEVRON_UP, INFINITY, DRAG, VIDEO, RECAP, SLIDERS, PLAYLIST_GO, SPOTIFY, PRISM, SIDEBAR, UNIFIED, EYE, EYE_OFF }
 
 /** [icon] drawn [size] wide in the middle of [modifier]'s box (size 0: the box's short side). */
 @Composable
@@ -381,6 +381,14 @@ internal object BIcons {
                 p.moveTo(16.8f, 7f); p.lineTo(19.4f, 9.6f);
                 p.moveTo(14.6f, 9.2f); p.lineTo(16.6f, 11.2f);
                 c.drawPath(p, P);
+            }
+            BIcon.EYE, BIcon.EYE_OFF -> {
+                stroke(1.8f);
+                p.moveTo(2.6f, 12f); p.cubicTo(6.4f, 4.8f, 17.6f, 4.8f, 21.4f, 12f);
+                p.cubicTo(17.6f, 19.2f, 6.4f, 19.2f, 2.6f, 12f); p.close();
+                c.drawPath(p, P);
+                c.drawCircle(12f, 12f, 3f, P);
+                if (id == BIcon.EYE_OFF) c.drawLine(4.4f, 20f, 19.6f, 4f, P);
             }
             BIcon.LINK -> {
                 stroke(1.9f);

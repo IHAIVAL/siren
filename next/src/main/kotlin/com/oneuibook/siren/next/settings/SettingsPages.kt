@@ -24,9 +24,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -75,6 +75,7 @@ import com.oneuibook.siren.next.browse.UnifiedRow
 import com.oneuibook.siren.next.spotify.SpotifyAuth
 import com.oneuibook.siren.next.spotify.SpotifyOpen
 import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.ui.SirenField
 import java.io.File
 
 /**
@@ -295,11 +296,11 @@ private fun Account(m: BrowseModel, a: BrowseActions) {
     SpotifyStatsGroup(m)
     if (auth != null) {
         var editing by remember { mutableStateOf(false) }
-        var id by remember { mutableStateOf(auth.clientId) }
+        val id = remember { TextFieldState(auth.clientId) }
         Group(stringResource(R.string.set_developer)) {
             if (!editing) GroupRow("Client ID", BIcon.KEY, if (auth.clientId.isEmpty()) stringResource(R.string.not_set) else mask(auth.clientId), { editing = true })
-            else Field(id, { id = it }, stringResource(R.string.save)) {
-                if (auth.switchClient(id)) m.logout(a)
+            else Field(id, "Client ID", stringResource(R.string.save)) {
+                if (auth.switchClient(id.text.toString())) m.logout(a)
                 editing = false; tick++
             }
             val copied = stringResource(R.string.copied)
@@ -371,13 +372,10 @@ internal fun WebSignInRow(ctx: android.content.Context, tick: Int, changed: () -
 private fun mask(id: String) = if (id.length <= 8) id else id.take(4) + "…" + id.takeLast(4)
 
 @Composable
-internal fun Field(value: String, onChange: (String) -> Unit, done: String, onDone: () -> Unit) {
+internal fun Field(state: TextFieldState, label: String, done: String, input: InputTransformation? = null, onDone: () -> Unit) {
     val look = LocalLook.current
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f).background(look.chip, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 10.dp)) {
-            BasicTextField(value, onChange, Modifier.fillMaxWidth(), singleLine = true, textStyle = TextStyle(fontSize = 15.sp, color = look.text),
-                cursorBrush = SolidColor(look.accent))
-        }
+        SirenField(state, label, Modifier.weight(1f), input = input)
         BasicText(done, Modifier.padding(start = 8.dp).pressable(Press.BUTTON, onDone).padding(10.dp),
             style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = look.accent))
     }

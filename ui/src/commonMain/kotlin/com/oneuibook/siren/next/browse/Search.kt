@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.browse
 
+import androidx.compose.foundation.text.input.TextFieldState
 import com.oneuibook.siren.next.core.CoreNet
 import com.oneuibook.siren.next.core.wire
 import android.content.SharedPreferences
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import com.oneuibook.siren.next.ui.put
 import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
@@ -54,15 +56,23 @@ import com.oneuibook.siren.next.state.Source
 import java.util.Locale
 
 /**
- * What the search field holds (the field itself is in the bottom bar, the shell's): [text] as typed, [committed] once
+ * What the search field holds (the field itself is in the bottom bar, the shell's): [field] with the letters, the caret
+ * and what the keyboard is still putting together; [text] its letters, [committed] once
  * Enter or a pick sent it. Typing shows suggestions after 120ms and a light preview of the top results ([SearchPeek],
  * b83 round item 2: one search per source after a 400 ms pause, whose answer the search sent with Enter uses again);
  * the full results only for Enter or a picked suggestion (API_MIN_PLAN C6: 0.20.0 searched in full at every 420 ms
  * pause, 2–4 Spotify searches per search typed).
  */
 class SearchState(private val prefs: SharedPreferences) {
-    var text by mutableStateOf("")
-        private set
+    /**
+     * The field's own state. The app reads it, and writes into it only a text that differs ([put]): a write while the
+     * keyboard puts a 한글 or かな letter together would break the letter off or put it in twice.
+     */
+    val field = TextFieldState()
+    /** (told apart from [field]'s caret, which moves without a letter changing) */
+    val text: String by computedStateOf { field.text.toString() }
+    /** The last [text] that was taken in ([typed]). */
+    private var taken = ""
     var committed by mutableStateOf<String?>(null)
         private set
     /** Bumped for each search to run (typing pause or Enter). */
@@ -107,17 +117,27 @@ class SearchState(private val prefs: SharedPreferences) {
     /** A term is in the field that was not sent. */
     val typing: Boolean get() = text.trim().let { it.isNotEmpty() && it != committed }
 
-    fun type(q: String) {
-        text = q; committed = null; choosing = false
+    /** [q] put into the field from outside it, as if typed. */
+    fun type(q: String) { field.put(q); take(q) }
+
+    /** The person changed the field's letters. */
+    internal fun typed() { if (text != taken) take(text) }
+
+    private fun take(q: String) {
+        taken = q; committed = null; choosing = false
         if (q.isBlank()) { kind = null; answers.forget() }
         SearchTrace.typed(q.trim().length)
     }
+
     fun submit(q: String = text) {
-        text = q.trim(); choosing = false
-        if (text.isEmpty()) { committed = null; return }
-        committed = text
-        SearchTrace.entered(text.length)
-        pushHistory(text)
+        val t = q.trim()
+        // (Enter on the field's own letters: a space at an end of them stays, nothing is written)
+        if (t != text.trim()) field.put(t)
+        taken = text; choosing = false
+        if (t.isEmpty()) { committed = null; return }
+        committed = t
+        SearchTrace.entered(t.length)
+        pushHistory(t)
         run++
     }
 
