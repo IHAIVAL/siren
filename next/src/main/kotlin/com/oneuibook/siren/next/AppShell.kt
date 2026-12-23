@@ -254,6 +254,14 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
                         m.openYtm(com.oneuibook.siren.next.ytm.YtmItem(com.oneuibook.siren.next.ytm.YtmKind.ARTIST, y.artistId, y.artist.substringBefore(", ")))
                         return
                     }
+                    // (3.16.0: a file's artist is the phone's page of them)
+                    val file = app.store.value.track?.takeIf { it.id.source == Source.LOCAL }?.let { app.library.byId()[it.id.value] }
+                    if (file != null) {
+                        motion.run(motion.sheet, 0f)
+                        if (kindNow.value.split) motion.run(motion.expand, 0f) else motion.run(motion.open, 0f)
+                        m.open(com.oneuibook.siren.next.browse.Route.Detail(com.oneuibook.siren.next.local.LocalLibrary.groupItem(file.artistKey, listOf(file), false)))
+                        return
+                    }
                     val t = app.store.value.track?.takeIf { it.id.source == Source.SPOTIFY } ?: return
                     app.io.execute {
                         // (API diet A8: the player already knows the artist; asked only when it doesn't)
