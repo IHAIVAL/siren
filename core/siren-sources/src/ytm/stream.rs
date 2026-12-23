@@ -10,12 +10,13 @@
 
 use super::is_video_id;
 use super::range::{Fault, Range, Runner, Slot};
-use siren_net::{Http, NetError, Request};
+use siren_net::{Family, Http, NetError, Request};
 use siren_text::json::{self, Object, Value};
 use siren_text::number::{double_text, long};
 use siren_text::take;
-use siren_text::web::Uri;
+use siren_text::web::{Uri, query};
 use std::collections::HashMap;
+use std::net::IpAddr;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
@@ -163,8 +164,21 @@ pub fn is_media_url(url: &str) -> bool {
         .is_some_and(|u| u.scheme == Some("https") && u.host_lowercase().is_some_and(|h| h.ends_with(MEDIA_HOSTS)))
 }
 
+/// The kind of internet address [url] was made for. YouTube writes the one that asked for it into it (`ip=`) and refuses
+/// the bytes to another. None: it names none.
+pub fn made_for(url: &str) -> Option<Family> {
+    let ip = query(url.split_once('?').map(|(_, q)| q), "ip")?;
+    match ip.parse::<IpAddr>().ok().filter(|ip| !ip.is_unspecified())? {
+        IpAddr::V4(_) => Some(Family::V4),
+        IpAddr::V6(_) => Some(Family::V6),
+    }
+}
+
 /// The bytes [from]..=[to] of [a], fetched as the client its address is for: from YouTube's media hosts only, no redirects,
-/// and never with a cookie or a sign-in.
+/// and never with a cookie or a sign-in. They are asked for over the kind of internet address that asked for the song
+/// ([made_for]): on a network with both, every new connection takes whichever answers first, and one over the other kind can
+/// be refused (HTTP 403), at the start or in the middle of a song. The idea (one kind for all of YouTube) is BitChord
+/// 1.11.1's; there it is a second try after a refusal, here nothing is asked twice.
 pub fn fetch(net: &dyn Http, a: &Audio, from: i64, to: i64) -> Result<Vec<u8>, Fault> {
     if !is_media_url(&a.url) {
         return Err(Fault::Network("not a YouTube media address".into()));
@@ -175,6 +189,7 @@ pub fn fetch(net: &dyn Http, a: &Audio, from: i64, to: i64) -> Result<Vec<u8>, F
         read_ms: 20_000,
         // (one too many tells a longer answer)
         most: (to - from + 2) as usize,
+        over: made_for(&a.url),
         ..Request::api("GET", &url).only(&[MEDIA_HOSTS])
     };
     for (k, v) in &a.headers {
@@ -214,17 +229,32 @@ impl Answer {
         if self.http != 200 {
             return format!("{client}: HTTP {}", self.http);
         }
-        let reason = match take(&self.reason, 80) {
-            "" => String::new(),
-            r => format!(" ({r})"),
-        };
         let best = self.audio.first().map(|a| format!(" (best {})", a.describe()));
         format!(
-            "{client}: HTTP 200 {}{reason}, {} audio formats{}",
+            "{client}: HTTP 200 {}{}, {} audio formats{}",
             or(&self.status, "?"),
+            self.why(),
             self.audio.len(),
             best.unwrap_or_default()
         )
+    }
+
+    /// YouTube's own words on why not.
+    fn why(&self) -> String {
+        match take(&self.reason, 80) {
+            "" => String::new(),
+            r => format!(" ({r})"),
+        }
+    }
+
+    /// The same in a few words, for a song's steps: "OK", or why it gave nothing to play.
+    fn said(&self) -> String {
+        match (&*self.status, &self.error) {
+            (_, Some(e)) => format!("no answer ({e})"),
+            ("", None) => format!("HTTP {}", self.http),
+            ("OK", None) if self.audio.is_empty() => "OK, nothing playable".into(),
+            (s, None) => format!("{s}{}", self.why()),
+        }
     }
 }
 
@@ -548,6 +578,11 @@ impl Streams {
     /// format. [itag]: the format a playing song already reads (a new address for the same bytes mid-song; 0: any), when
     /// offered.
     pub fn resolve(&self, video: &str, fresh: bool, itag: i32) -> Option<Audio> {
+        self.address(video, fresh, itag, None)
+    }
+
+    /// [why]: what the playing song's address was refused with, for the self test.
+    fn address(&self, video: &str, fresh: bool, itag: i32, why: Option<String>) -> Option<Audio> {
         if !is_video_id(video) {
             return None;
         }
@@ -573,7 +608,11 @@ impl Streams {
             "video {video}: address {from} after {} ms [{}]{}",
             ms(start),
             asked.steps.join(", "),
-            if itag != 0 { ", mid-song" } else { "" }
+            match (itag, why) {
+                (0, _) => String::new(),
+                (_, None) => ", mid-song".into(),
+                (_, Some(why)) => format!(", mid-song ({why})"),
+            }
         ));
         match &found {
             Some(a) => _ = hold(&self.cache).insert(video.into(), a.clone()),
@@ -619,6 +658,7 @@ impl Streams {
                 asked
                     .lines
                     .push(format!("{label}: passed over (its bytes were refused for this song)"));
+                asked.steps.push(format!("{label} passed over"));
                 continue;
             }
             let t = Instant::now();
@@ -632,12 +672,7 @@ impl Streams {
                 }
             }
             asked.lines.push(answer.line());
-            let said = match (&*answer.status, &answer.error) {
-                ("", Some(_)) => "no answer".into(),
-                ("", None) => format!("HTTP {}", answer.http),
-                (s, _) => s.to_string(),
-            };
-            asked.steps.push(format!("{label} {said} {} ms", ms(t)));
+            asked.steps.push(format!("{label} {} {} ms", answer.said(), ms(t)));
             let same = answer.audio.iter().position(|a| itag != 0 && a.itag == itag);
             if answer.audio.is_empty() {
                 continue;
@@ -665,7 +700,15 @@ impl Streams {
             .collect();
         let t = Instant::now();
         let said = self.host.premium(video, &refused, visitor)?;
-        let word = if said.audio.is_some() { "answered" } else { "nothing" };
+        let word = match (&said.audio, &said.line) {
+            (Some(_), _) => "answered".into(),
+            (None, None) => "nothing".into(),
+            // ("video <id>: none (…)": which song is in the line already)
+            (None, Some(why)) => {
+                let why = why.strip_prefix(&format!("video {video}: ")).unwrap_or(why);
+                format!("nothing ({})", take(why, 120))
+            }
+        };
         asked.steps.push(format!("InnerTubeX {word} {} ms", ms(t)));
         let Some(mut a) = said.audio else {
             asked
@@ -679,6 +722,7 @@ impl Streams {
                 "{}: another format (itag {}) than the one playing ({itag})",
                 a.client, a.itag
             ));
+            asked.steps.push(format!("another format (itag {})", a.itag));
             return None;
         }
         self.passes(&a, asked).then_some(a)
@@ -712,10 +756,14 @@ impl Streams {
     /// Whether [a]'s bytes go on past the first megabyte; a client whose do not is passed over for the song.
     fn passes(&self, a: &Audio, asked: &mut Asked) -> bool {
         let t = Instant::now();
-        let refused = self.checked(a).err();
-        let word = if refused.is_none() { "came" } else { "refused" };
+        let checked = self.checked(a);
+        let word = match &checked {
+            Ok(true) => "came".into(),
+            Ok(false) => "did not answer".into(),
+            Err(why) => format!("refused ({why}{})", for_kind(a)),
+        };
         asked.steps.push(format!("range past 1 MB {word} {} ms", ms(t)));
-        let Some(why) = refused else { return true };
+        let Err(why) = checked else { return true };
         self.refuse(&a.video_id, &a.client);
         asked
             .lines
@@ -727,8 +775,9 @@ impl Streams {
     /// 오래걸림"). Before a song's first sound two ranges came one after the other: the one past the first megabyte
     /// ([Streams::reaches], thrown away once it had come), then the song's first one, asked by the player. Now the first
     /// range is fetched while the other is checked, and both are handed to the player with the address ([Streams::head]):
-    /// the check costs the start nothing, and its range is not fetched a second time.
-    fn checked(&self, a: &Audio) -> Result<(), String> {
+    /// the check costs the start nothing, and its range is not fetched a second time. False: the network failed, nothing
+    /// learnt.
+    fn checked(&self, a: &Audio) -> Result<bool, String> {
         let mut kept: Head = Vec::new();
         if let Some(run) = self.beside.as_ref().filter(|_| a.bytes > AUTH_BOUNDARY + CHUNK) {
             let first = Arc::new(Slot::default());
@@ -736,7 +785,9 @@ impl Streams {
             let (net, a) = (self.net.clone(), a.clone());
             run(Box::new(move || first.fill(fetch(&*net, &a, 0, CHUNK - 1))));
         }
-        if let Some((from, bytes)) = self.reaches(a)? {
+        let reached = self.reaches(a)?;
+        let came = reached.is_some();
+        if let Some((from, bytes)) = reached {
             let came = Slot::default();
             came.fill(Ok(bytes));
             kept.push((from, Arc::new(came)));
@@ -749,7 +800,7 @@ impl Streams {
                 heads.remove(0);
             }
         }
-        Ok(())
+        Ok(came)
     }
 
     /// The ranges of [url] that came, or are coming, with its address; taken once, by the player.
@@ -784,11 +835,25 @@ impl Streams {
         let head = self.head(&a.url);
         let (net, again, told, video) = (self.net.clone(), self.clone(), self.clone(), video.to_string());
         let itag = a.itag;
+        let refused = Arc::new(Mutex::new(None));
+        let why = refused.clone();
         Some(
             Range::new(
                 a,
-                Box::new(move |a, from, to| fetch(&*net, a, from, to)),
-                Box::new(move || again.resolve(&video, true, itag)),
+                Box::new(move |a, from, to| {
+                    let got = fetch(&*net, a, from, to);
+                    if let Err(f) = &got
+                        && f.is_refusal()
+                    {
+                        *hold(&refused) = Some(format!("{f} at {} KB{}", from / 1024, for_kind(a)));
+                    }
+                    got
+                }),
+                // (none: it was about to expire)
+                Box::new(move || {
+                    let why = hold(&why).take().unwrap_or_else(|| "about to expire".into());
+                    again.address(&video, true, itag, Some(why))
+                }),
                 ahead,
                 self.now.clone(),
             )
@@ -808,12 +873,13 @@ impl Streams {
             t => format!("{}s after the address was asked", (self.now() - t) / 1000),
         };
         hold(&self.last).broke = Some(format!(
-            "video {}, {}, itag {}: {f} at {} KB of {} KB ({part}%), {age}, address asked again: {}",
+            "video {}, {}, itag {}: {f} at {} KB of {} KB ({part}%){}, {age}, address asked again: {}",
             a.video_id,
             a.client,
             a.itag,
             at / 1024,
             a.bytes / 1024,
+            for_kind(a),
             if refreshed { "yes" } else { "no" }
         ));
         if f.is_refusal() {
@@ -881,6 +947,15 @@ impl Streams {
             ),
             None => probe("FAIL", "the bytes were refused", lines),
         }
+    }
+}
+
+/// ", address for IPv6": the kind [a]'s address was made for, not the address.
+fn for_kind(a: &Audio) -> &'static str {
+    match made_for(&a.url) {
+        Some(Family::V4) => ", address for IPv4",
+        Some(Family::V6) => ", address for IPv6",
+        None => "",
     }
 }
 
