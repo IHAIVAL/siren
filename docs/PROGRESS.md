@@ -16,6 +16,8 @@
 - **알고 받아들인 것**: 원래 곡을 튼 지 3초 안에 다른 기기에서 틀면 한 번 멈춤(다시 누르면 됨).
 - **테스트**: `core/siren-play/tests/outside.rs` 12개(먼저 쓴 10개 가운데 넘겨주기와 늦은 시작을 보는 7개가 고치기 전 코드에서 실패), 앱을 통째로 쓰는 `StartedHereTest` 2개.
   `golden/play/router.json`의 두 단계를 다시 적음: "a run of anything, 31"은 바로 이 겹침이 적혀 있던 것(이제 Spotify를 멈춤), "37"은 대신 트는 곡이 나온 뒤에 뜨던 "소리가 안 남"(이제 안 뜸).
+  결과(클라우드): Rust 전체 통과, fmt·clippy 깨끗함. 단위 2,011개 중 건너뜀 103, 실패 1(`SplitCornersShotTest.tabletSide`, 3.12.0에서도 한 번 있던 간헐 실패. 따로 돌리면 통과).
+  화면 동작 묶음은 전체를 끝까지 돌리지 않음. 도중에 `AccountSwipeTest`가 한 번 실패했으나 따로 돌리면 통과(이 변경은 화면 파일을 건드리지 않음).
 - PC판이 이 코어를 합치면 `PcApp.kt`의 `startedAway`는 지우고 이 길을 쓰면 됨.
 
 [실기기] 확인할 것
