@@ -1,11 +1,11 @@
 # The PC app (desktop/, docs/RUST_PC_PLAN.md from stage PC1 on), built and tried on Windows. The zip and what the app said of
 # the CI machine go onto branch u1-shots under pc/ (artifact downloads are blocked for the sessions).
-# (h2ucww is where the builds the user gets are made. The other branch only tries its work here: no zip of it.)
+# (h2ucww is where the builds the user gets are made. The other branches only try their work here: no zip of it.)
 # Its own workflow: next.yml, the phone app's build, knows nothing of it. No release, no signing key.
 name: pc-probe
 on:
   push:
-    branches: ['claude/project-thread-h2ucww', 'claude/project-thread-bxj3am']
+    branches: ['claude/project-thread-h2ucww', 'claude/project-thread-bxj3am', 'claude/project-thread-7bgxui']
     paths: ['desktop/**', 'ui/**', 'licenses/**', '.github/workflows/pc-probe.yml']
   workflow_dispatch:
 permissions:
@@ -91,7 +91,7 @@ jobs:
           PY
       - name: Zip and hand over
         env:
-          ZIP: ${{ github.ref_name != 'claude/project-thread-bxj3am' }}
+          ZIP: ${{ github.ref_name == 'claude/project-thread-h2ucww' }}
         run: |
           SHA=$(git rev-parse --short HEAD)
           FILE="siren-pc-0.7.2-$SHA.zip"
