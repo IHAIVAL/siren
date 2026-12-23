@@ -40,7 +40,7 @@ class LicensesTest {
         assertTrue("END OF TERMS AND CONDITIONS" in whole("GPL-3.0.txt"))
         val list = whole("NOTICES.txt")
         // (libraries from Gradle, crates from the core, source taken in by hand)
-        for (s in listOf("innertubex", "androidx.compose.ui", "com.hierynomus:smbj", "net.java.dev.jna", "play-services-wearable", "symphonia", "rustls", "Accompanist Lyrics UI", "QuickJS"))
+        for (s in listOf("innertubex", "androidx.compose.ui", "com.hierynomus:smbj", "net.java.dev.jna", "symphonia", "rustls", "Accompanist Lyrics UI", "libffi"))
             assertTrue(s, s in list)
     }
 
