@@ -4,14 +4,16 @@
 //!
 //! - Words are spaced only where the file puts a space between them (Japanese syllables run together). Whitespace with a
 //!   line break in it is the file's own indentation: a space only between two non-CJK letters.
-//! - Background vocals (`ttm:role="x-bg"`) are left out of the line's text for now; who sings (`ttm:agent`) is kept as a
-//!   count only.
+//! - Background vocals (`ttm:role="x-bg"`) are the line's [Backing], without the brackets around them; a `<p>` of nothing
+//!   else is left out.
+//! - Who sings a line (`ttm:agent`, on the `<p>` or the `<div>` around it) becomes [Line::voice]: the agents of the head
+//!   numbered in its order, those of the type "group" [TOGETHER]. A line that names none is the first one's.
 //! - A translation becomes [Line::trans] only when it is Korean; English and others are not shown. A Japanese
 //!   transliteration (`ja-Latn`) becomes [Line::pron] through [romaji_to_hangul], attached by the line's key.
 //! - At most [MAX_CHARS]; a file with a DOCTYPE or ENTITY is refused (no entities are read).
 
 use crate::hangul::{fill, has_kana, romaji_to_hangul};
-use crate::{Line, Lyrics, Word};
+use crate::{Backing, Line, Lyrics, TOGETHER, Word};
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::name::ResolveResult;
 use quick_xml::{NsReader, XmlVersion};
@@ -63,11 +65,27 @@ struct Seg {
 /// A line's pieces, by their places among all of them.
 type Segs = Vec<usize>;
 
+/// A line's own pieces, and those of the background vocals.
+#[derive(Default)]
+struct Pieces {
+    line: Segs,
+    backing: Segs,
+}
+
 struct Paragraph {
     begin: i64,
     end: i64,
     key: String,
-    segs: Segs,
+    agent: Option<String>,
+    pieces: Pieces,
+}
+
+/// The background vocals' span open now.
+struct Behind {
+    begin: i64,
+    end: i64,
+    /// How many spans are open around it.
+    outside: usize,
 }
 
 fn is_cjk(c: char) -> bool {
@@ -121,6 +139,19 @@ fn join(segs: &[&Seg], timed: bool) -> (String, Vec<Word>) {
     }
     words.retain(|w| !is_blank(&w.text));
     (trim(&text).into(), words)
+}
+
+/// [text] without the brackets it is written in, if it is all in brackets: "(ooh) (ah)" → "ooh ah".
+fn without_brackets(text: String, mut words: Vec<Word>) -> (String, Vec<Word>) {
+    if !(text.starts_with(['(', '（']) && text.ends_with([')', '）'])) {
+        return (text, words);
+    }
+    let bare = |s: &str| s.replace(['(', ')', '（', '）'], "");
+    for w in &mut words {
+        w.text = bare(&w.text);
+    }
+    words.retain(|w| !is_blank(&w.text));
+    (trim(&bare(&text)).into(), words)
 }
 
 /// [xml] read as lyrics, or None (not TTML, too large, no lines).
@@ -188,8 +219,8 @@ impl Attrs {
     }
 }
 
-/// The head's lines in one language: language → (line key → its segments).
-type ByLang = Vec<(String, HashMap<String, Segs>)>;
+/// The head's lines in one language: language → (line key → its pieces).
+type ByLang = Vec<(String, HashMap<String, Pieces>)>;
 
 /// The file as it is read, tag by tag.
 #[derive(Default)]
@@ -198,7 +229,10 @@ struct File {
     is_tt: bool,
     timing: String,
     dur_ms: i64,
-    agents: i32,
+    /// The head's singers: their ids, and whether it is all of them together.
+    agents: Vec<(String, bool)>,
+    /// Who sings the `<div>`s open now, the innermost last.
+    parts: Vec<Option<String>>,
     in_body: bool,
     done: Vec<Paragraph>,
     now: Option<Paragraph>,
@@ -206,12 +240,11 @@ struct File {
     translit: ByLang,
     /// The head's translation (true) or transliteration being read, and its language.
     head: Option<(bool, String)>,
-    /// The head's line being read: its key and segments.
-    text: Option<(Option<String>, Segs)>,
-    /// The spans open, the innermost last.
+    /// The head's line being read: its key and pieces.
+    text: Option<(Option<String>, Pieces)>,
+    /// The spans open, the innermost last (without the background vocals' own).
     spans: Segs,
-    /// How deep inside background vocals.
-    skip: usize,
+    behind: Option<Behind>,
 }
 
 impl File {
@@ -252,10 +285,21 @@ impl File {
 
     /// Where a line's pieces go now, if anywhere.
     fn target(&mut self) -> Option<&mut Segs> {
-        self.now
-            .as_mut()
-            .map(|p| &mut p.segs)
-            .or(self.text.as_mut().map(|(_, s)| s))
+        let pieces = match &mut self.now {
+            Some(p) => &mut p.pieces,
+            None => &mut self.text.as_mut()?.1,
+        };
+        Some(if self.behind.is_some() {
+            &mut pieces.backing
+        } else {
+            &mut pieces.line
+        })
+    }
+
+    /// The innermost span open that the next text belongs to.
+    fn span(&self) -> Option<usize> {
+        let outside = self.behind.as_ref().map_or(0, |b| b.outside);
+        self.spans.get(outside..)?.last().copied()
     }
 
     fn add(&mut self, begin: i64, end: i64, text: &str) {
@@ -272,41 +316,54 @@ impl File {
     }
 
     fn start(&mut self, name: &str, a: &Attrs) {
-        if self.skip > 0 {
-            self.skip += 1;
-            return;
-        }
         match name {
             "tt" => {
                 self.is_tt = true;
                 self.timing = a.text("timing");
             }
-            "agent" if !self.in_body => self.agents += 1,
+            "agent" if !self.in_body => self.agents.push((a.text("id"), a.get("type") == Some("group"))),
             "body" => {
                 self.in_body = true;
                 self.dur_ms = a.time("dur").max(0);
+            }
+            "div" if self.in_body => {
+                let around = self.parts.last().cloned().flatten();
+                self.parts.push(a.get("agent").map(String::from).or(around));
             }
             "p" if self.in_body => {
                 self.now = Some(Paragraph {
                     begin: a.time("begin"),
                     end: a.time("end"),
                     key: a.text("key"),
-                    segs: Vec::new(),
+                    agent: a
+                        .get("agent")
+                        .map(String::from)
+                        .or(self.parts.last().cloned().flatten()),
+                    pieces: Pieces::default(),
                 })
             }
             "translation" | "transliteration" => self.head = Some((name == "translation", a.text("lang"))),
             "text" if self.head.is_some() && !self.in_body => {
-                self.text = Some((a.get("for").map(String::from), Vec::new()))
+                self.text = Some((a.get("for").map(String::from), Pieces::default()))
             }
             "span" if self.target().is_some() => {
-                if a.get("role") == Some("x-bg") {
-                    self.skip = 1;
+                if a.get("role") == Some("x-bg") && self.behind.is_none() {
+                    self.behind = Some(Behind {
+                        begin: a.time("begin"),
+                        end: a.time("end"),
+                        outside: self.spans.len(),
+                    });
+                    // (a second one behind the same line goes after the first)
+                    if self.target().is_some_and(|t| !t.is_empty()) {
+                        self.add(-1, -1, " ");
+                    }
                     return;
                 }
-                let (begin, end) = self
-                    .spans
-                    .last()
-                    .map_or((-1, -1), |s| (self.segs[*s].begin, self.segs[*s].end));
+                let (begin, end) = match (self.span(), &self.behind) {
+                    (Some(s), _) => (self.segs[s].begin, self.segs[s].end),
+                    (None, Some(b)) => (b.begin, b.end),
+                    (None, None) => (-1, -1),
+                };
                 let or = |t: i64, outer: i64| if t >= 0 { t } else { outer };
                 self.add(or(a.time("begin"), begin), or(a.time("end"), end), "");
                 self.spans.push(self.segs.len() - 1);
@@ -320,39 +377,45 @@ impl File {
         if depth == 0 {
             return t.chars().all(|c| c <= ' ').then_some(());
         }
-        if t.is_empty() || self.skip > 0 || self.target().is_none() {
+        if t.is_empty() || self.target().is_none() {
             return Some(());
         }
-        match self.spans.last() {
-            Some(s) => self.segs[*s].text.push_str(t),
-            None => self.add(-1, -1, t),
+        match (self.span(), &self.behind) {
+            (Some(s), _) => self.segs[s].text.push_str(t),
+            (None, Some(b)) if !is_blank(t) => self.add(b.begin, b.end, t),
+            _ => self.add(-1, -1, t),
         }
         Some(())
     }
 
     fn end(&mut self, name: &str) {
-        if self.skip > 0 {
-            self.skip -= 1;
-            return;
-        }
         match name {
             "span" => {
-                self.spans.pop();
+                if self.behind.as_ref().is_some_and(|b| b.outside == self.spans.len()) {
+                    self.behind = None;
+                } else {
+                    self.spans.pop();
+                }
+            }
+            "div" if self.in_body => {
+                self.parts.pop();
             }
             "p" => {
                 self.done.extend(self.now.take());
                 self.spans.clear();
+                self.behind = None;
             }
             "text" => {
-                if let (Some((Some(key), segs)), Some((is_trans, lang))) = (self.text.take(), &self.head) {
+                if let (Some((Some(key), pieces)), Some((is_trans, lang))) = (self.text.take(), &self.head) {
                     let all = if *is_trans { &mut self.trans } else { &mut self.translit };
                     let i = all.iter().position(|(l, _)| l == lang).unwrap_or_else(|| {
                         all.push((lang.clone(), HashMap::new()));
                         all.len() - 1
                     });
-                    all[i].1.insert(key, segs);
+                    all[i].1.insert(key, pieces);
                 }
                 self.spans.clear();
+                self.behind = None;
             }
             "translation" | "transliteration" => self.head = None,
             "body" => self.in_body = false,
@@ -364,10 +427,47 @@ impl File {
         join(&segs.iter().map(|i| &self.segs[*i]).collect::<Vec<_>>(), timed)
     }
 
-    /// A line of the head in the first language that begins so, by the line's key.
-    fn of_head(&self, all: &ByLang, lang: &str, key: &str) -> Option<String> {
-        let (_, lines) = all.iter().find(|(l, _)| l.to_lowercase().starts_with(lang))?;
-        lines.get(key).map(|s| self.join(s, false).0)
+    /// A line of the head in the first language that begins so, by the line's key: its text, and the background vocals'.
+    fn of_head(&self, all: &ByLang, lang: &str, key: &str) -> (Option<String>, Option<String>) {
+        let line = |segs: &Segs| self.join(segs, false).0;
+        let all = all.iter().find(|(l, _)| l.to_lowercase().starts_with(lang));
+        match all.and_then(|(_, lines)| lines.get(key)) {
+            None => (None, None),
+            Some(p) => {
+                let (behind, _) = without_brackets(line(&p.backing), Vec::new());
+                (Some(line(&p.line)), Some(behind).filter(|t| !t.is_empty()))
+            }
+        }
+    }
+
+    /// Who sings each line ([Line::voice]). An agent the head does not name is another singer.
+    fn voices(&self) -> Vec<i32> {
+        if self.done.iter().all(|p| p.agent.is_none()) {
+            return vec![0; self.done.len()];
+        }
+        let mut singers: Vec<&str> = self
+            .agents
+            .iter()
+            .filter(|(_, all)| !all)
+            .map(|(id, _)| &**id)
+            .collect();
+        let mut out = Vec::with_capacity(self.done.len());
+        for p in &self.done {
+            let Some(id) = p.agent.as_deref() else {
+                out.push(1);
+                continue;
+            };
+            if self.agents.iter().any(|(x, all)| *all && x == id) {
+                out.push(TOGETHER);
+                continue;
+            }
+            let at = singers.iter().position(|x| *x == id).unwrap_or(singers.len());
+            if at == singers.len() {
+                singers.push(id);
+            }
+            out.push(at as i32 + 1);
+        }
+        out
     }
 
     fn lyrics(self, want_korean: bool) -> Option<Parsed> {
@@ -376,8 +476,8 @@ impl File {
         }
         let word_timing = !["line", "none"].iter().any(|t| self.timing.eq_ignore_ascii_case(t));
         let mut lines = Vec::new();
-        for p in &self.done {
-            let (text, words) = self.join(&p.segs, word_timing);
+        for (p, voice) in self.done.iter().zip(self.voices()) {
+            let (text, words) = self.join(&p.pieces.line, word_timing);
             if text.is_empty() {
                 continue;
             }
@@ -391,26 +491,36 @@ impl File {
             } else {
                 words.last().map_or(0, Word::end_ms)
             };
-            let trans = if want_korean {
-                self.of_head(&self.trans, "ko", &p.key).filter(|t| has_hangul(t))
+            let (trans, behind_trans) = if want_korean {
+                self.of_head(&self.trans, "ko", &p.key)
             } else {
-                None
+                (None, None)
             };
-            // (only a Japanese transliteration reads as Hangul: romaji is Hepburn → kana → Hangul)
-            let japanese = has_kana(&text) || text.chars().any(|c| matches!(c, '一'..='鿿' | '々'));
-            let pron = if japanese {
-                self.of_head(&self.translit, "ja", &p.key)
-                    .and_then(|t| romaji_to_hangul(&t))
-                    .filter(|t| *t != text)
-            } else {
-                None
-            };
+            let (romaji, behind_romaji) = self.of_head(&self.translit, "ja", &p.key);
+            let (behind, behind_words) = self.join(&p.pieces.backing, word_timing);
+            let (behind, behind_words) = without_brackets(behind, behind_words);
+            // (their own time, also in a file whose lines are timed as a whole)
+            let own = || p.pieces.backing.iter().map(|i| &self.segs[*i]).filter(|s| s.begin >= 0);
+            let backing = (!behind.is_empty()).then(|| Backing {
+                start_ms: own().map(|s| s.begin).min().unwrap_or(start),
+                end_ms: own().map(|s| s.end.max(s.begin + 1)).max().unwrap_or(end),
+                words: behind_words,
+                trans: behind_trans.filter(|t| has_hangul(t)),
+                pron: behind_romaji.and_then(|t| read_in_hangul(&behind, &t)),
+                text: behind,
+            });
             let line = if start >= 0 {
                 Line::new(start, end, text).with(words)
             } else {
                 Line::new(start, 0, text)
             };
-            lines.push(Line { trans, pron, ..line });
+            lines.push(Line {
+                trans: trans.filter(|t| has_hangul(t)),
+                pron: romaji.and_then(|t| read_in_hangul(&line.text, &t)),
+                voice,
+                backing,
+                ..line
+            });
         }
         let synced = lines.iter().any(|l| l.start_ms >= 0);
         if synced {
@@ -426,7 +536,13 @@ impl File {
             lyrics: fill(lyrics, None),
             trans_langs: langs(self.trans),
             translit_langs: langs(self.translit),
-            agents: self.agents,
+            agents: self.agents.len() as i32,
         })
     }
+}
+
+/// [text] in Hangul by its [romaji]; only a Japanese one reads so (Hepburn → kana → Hangul).
+fn read_in_hangul(text: &str, romaji: &str) -> Option<String> {
+    let japanese = has_kana(text) || text.chars().any(|c| matches!(c, '一'..='鿿' | '々'));
+    romaji_to_hangul(romaji).filter(|t| japanese && t != text)
 }

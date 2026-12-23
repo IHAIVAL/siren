@@ -1,7 +1,8 @@
 //! Lyrics on the disk: their JSON, the cache's file of one song ([read], [write]), and the ones linked to a song by hand
 //! ([Pin]).
 
-use crate::{Line, Lyrics, Word};
+use crate::find::apple;
+use crate::{Backing, Line, Lyrics, Word};
 use siren_store::swap_in;
 use siren_text::json::{self, Object, Value};
 use std::fs;
@@ -10,20 +11,55 @@ use std::path::Path;
 /// The rule a page's lines were laid on synced lyrics with; kept lyrics from a page under an older one are looked up again.
 /// 1: the lines a page has between found ones are kept. 2: word-synced lyrics keep their lines, page lines timed inside
 /// their line's span. 3: a page line over several synced lines, and the page's two Korean lines the right way round.
-pub const RULES: i32 = 3;
+const LAID: i32 = 3;
+/// What is kept now: 4: [LAID] 3, and who sings a line and what sounds behind it ([Kept::no_singers]).
+pub const RULES: i32 = 4;
 pub const FOUND_KEEP_MS: i64 = 30 * 24 * 3600 * 1000;
 pub const NONE_KEEP_MS: i64 = 24 * 3600 * 1000;
+
+fn words_json(w: &[Word]) -> Value {
+    Value::Array(
+        w.iter()
+            .map(|w| Value::Array(vec![w.start_ms.into(), w.dur_ms.into(), (*w.text).into()]))
+            .collect(),
+    )
+}
+
+/// None when one of them is none.
+fn words(w: &[Value]) -> Option<Vec<Word>> {
+    w.iter().map(word).collect()
+}
+
+fn some_text(o: &Value, name: &str) -> Option<String> {
+    Some(o.text(name)).filter(|t| !t.is_empty())
+}
+
+impl Backing {
+    fn json(&self) -> Object {
+        Object::new()
+            .put("s", self.start_ms)
+            .put("e", self.end_ms)
+            .put("t", &*self.text)
+            .put_some("tr", self.trans.as_deref())
+            .put_some("pr", self.pron.as_deref())
+            .put_if(!self.words.is_empty(), "w", words_json(&self.words))
+    }
+
+    fn from_json(o: &Value) -> Option<Backing> {
+        Some(Backing {
+            start_ms: o.get("s")?.as_long()?,
+            end_ms: o.get("e")?.as_long()?,
+            text: o.get("t")?.as_text(),
+            words: words(o.array("w").unwrap_or_default())?,
+            trans: some_text(o, "tr"),
+            pron: some_text(o, "pr"),
+        })
+    }
+}
 
 impl Lyrics {
     pub fn json(&self) -> Value {
         let lines = self.lines.iter().map(|l| {
-            let words = l.words.as_ref().map(|w| {
-                Value::Array(
-                    w.iter()
-                        .map(|w| Value::Array(vec![w.start_ms.into(), w.dur_ms.into(), (*w.text).into()]))
-                        .collect(),
-                )
-            });
             Object::new()
                 .put("s", l.start_ms)
                 .put("e", l.end_ms)
@@ -31,7 +67,9 @@ impl Lyrics {
                 .put("x", l.explicit_end)
                 .put_some("tr", l.trans.as_deref())
                 .put_some("pr", l.pron.as_deref())
-                .put_some("w", words)
+                .put_some("w", l.words.as_deref().map(words_json))
+                .put_if(l.voice != 0, "v", l.voice)
+                .put_some("b", l.backing.as_ref().map(Backing::json))
                 .into()
         });
         Object::new()
@@ -48,21 +86,22 @@ impl Lyrics {
 
     /// None when a line lacks its times or its text, or there is no list of lines.
     pub fn from_json(o: &Value) -> Option<Lyrics> {
-        let some = |o: &Value, name| Some(o.text(name)).filter(|t| !t.is_empty());
         let line = |x: &Value| {
             let words = match x.array("w") {
                 None => None,
-                Some(w) => Some(w.iter().map(word).collect::<Option<Vec<_>>>()?),
+                Some(w) => Some(words(w)?),
             };
             Some(Line {
                 start_ms: x.get("s")?.as_long()?,
                 end_ms: x.get("e")?.as_long()?,
                 text: x.get("t")?.as_text(),
                 words,
-                trans: some(x, "tr"),
-                pron: some(x, "pr"),
+                trans: some_text(x, "tr"),
+                pron: some_text(x, "pr"),
                 explicit_end: x.get("x")?.as_bool()?,
                 note: false,
+                voice: x.int("v", 0),
+                backing: x.child("b").and_then(Backing::from_json),
             })
         };
         Some(Lyrics {
@@ -70,10 +109,10 @@ impl Lyrics {
             synced: o.get("synced")?.as_bool()?,
             source: o.text("source"),
             src_duration_ms: o.long("dur", 0),
-            page: some(o, "page"),
+            page: some_text(o, "page"),
             loose: o.bool("lz", false),
             src_bpm: o.double("sb", 0.0) as f32,
-            trans_by: some(o, "tb"),
+            trans_by: some_text(o, "tb"),
         })
     }
 }
@@ -100,6 +139,8 @@ pub struct Kept {
     pub no_isrc: bool,
     /// What a lookup cut short had found: shown, and the song looked up again.
     pub partial: bool,
+    /// Apple's lines kept under a rule before 4: nothing of who sings them and what sounds behind them.
+    pub no_singers: bool,
 }
 
 /// The song's file in the cache; None: nothing, or nothing that still holds at [now].
@@ -111,18 +152,20 @@ pub fn read(file: &Path, now: i64) -> Option<Kept> {
             lyrics: None,
             no_isrc: false,
             partial: false,
+            no_singers: false,
         });
     };
     let source = l.text("source");
     // (lyrics laid on a page's lines under an older rule are laid again once: every filled one, whose source names two)
     let laid = l.has("page") || source.contains(" · ");
-    if age > FOUND_KEEP_MS || laid && o.int("r", 0) < RULES || from_bugs(&source) {
+    if age > FOUND_KEEP_MS || laid && o.int("r", 0) < LAID || from_bugs(&source) {
         return None;
     }
     Some(Kept {
         lyrics: Some(Lyrics::from_json(l)?),
         no_isrc: o.bool("ni", false),
         partial: o.bool("part", false),
+        no_singers: o.int("r", 0) < RULES && source.contains(apple::NAME),
     })
 }
 
@@ -299,6 +342,7 @@ mod tests {
             lyrics: Some(lyrics(source)),
             no_isrc: true,
             partial: false,
+            no_singers: false,
         }
     }
 
@@ -314,6 +358,7 @@ mod tests {
             lyrics: None,
             no_isrc: false,
             partial: false,
+            no_singers: false,
         };
         write(&f, &none, 5);
         assert_eq!(
@@ -336,7 +381,7 @@ mod tests {
             write(&f, &found(source), 1);
             assert_eq!(read(&f, 1).is_some(), taken, "{source}");
         }
-        let old = fs::read_to_string(&f).unwrap().replace("\"r\":3", "\"r\":2");
+        let old = fs::read_to_string(&f).unwrap().replace("\"r\":4", "\"r\":2");
         fs::write(&f, old).unwrap();
         assert_eq!(read(&f, 1), None);
     }

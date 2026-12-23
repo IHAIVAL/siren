@@ -124,6 +124,14 @@ fn retime(mut r: Lyrics, start_ms: i64, rate: f64) -> Lyrics {
             0
         };
         l.start_ms = at(l.start_ms);
+        if let Some(b) = &mut l.backing {
+            for w in &mut b.words {
+                w.start_ms = at(w.start_ms);
+                w.dur_ms = round(w.dur_ms as f64 / k).max(1);
+            }
+            b.start_ms = at(b.start_ms);
+            b.end_ms = at(b.end_ms).max(b.start_ms + 1);
+        }
     }
     r
 }

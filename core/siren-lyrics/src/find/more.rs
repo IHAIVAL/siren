@@ -96,7 +96,7 @@ pub fn mirrors() -> Vec<&'static str> {
 }
 
 /// LyricsPlus, the YouLy+ backend on volunteer mirrors: every mirror asked at once, the first good answer wins and its
-/// mirror is asked first next time. Syllables marked as background vocals are left out, as the TTML reader does.
+/// mirror is asked first next time. Syllables marked as background vocals are left out.
 pub struct LyricsPlus {
     pub http: Arc<dyn Http>,
     pub isrc_of: Option<Ask>,

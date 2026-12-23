@@ -28,4 +28,4 @@ pub mod ttml;
 pub mod web;
 pub mod youtube;
 
-pub use model::{Line, Lyrics, Word};
+pub use model::{Backing, Line, Lyrics, TOGETHER, Word};
