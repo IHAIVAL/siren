@@ -1,0 +1,5 @@
+looked at: own 691 MB, here 856 MB, heap 203 MB of 228 MB
+minimized, 2 s on: own 676 MB, here 835 MB, heap 205 MB of 228 MB
+minimized, 8 s on: own 669 MB, here 833 MB, heap 206 MB of 228 MB
+minimized, 10 s on: own 528 MB, here 693 MB, heap 27 MB of 88 MB
+back: own 528 MB, here 694 MB, heap 27 MB of 88 MB

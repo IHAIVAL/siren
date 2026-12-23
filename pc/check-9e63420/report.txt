@@ -1,0 +1,20 @@
+Siren PC 0.6.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.5.0
+sound: nothing open, opened again 0; 
+player: own
+folders: 1, songs 24, unread 0
+spotify: CONNECTING, signed out, WebView2 158.0.4370.61, Widevine yes
+youtube music: signed out, a song: none (UNAVAILABLE), signed out, tokens minted 12, a song, visitor id sent
+InnerTubeX: a song: none (UNAVAILABLE), signed out
+ANDROID_VR 1.65.10: HTTP 200 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.), 0 audio formats
+ANDROID_VR 1.43.32: HTTP 200 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.), 0 audio formats
+IOS 20.10.4: HTTP 200 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.), 0 audio formats
+label: no Spotify window
+touch: ok
+media keys: ok
+taskbar: in the tray at 790,720 32x48, buttons placed 3
+errors: authentication_error: Authentication failed
+
+FAIL the taskbar: in the tray at 790,720 32x48, buttons placed 2
+FAIL no buttons after coming back: in the tray at 790,720 32x48, buttons placed 3
