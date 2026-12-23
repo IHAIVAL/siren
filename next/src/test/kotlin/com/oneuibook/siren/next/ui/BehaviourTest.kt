@@ -363,7 +363,9 @@ abstract class BehaviourRig {
 
     protected fun nodes(): List<SemanticsNode> {
         val out = ArrayList<SemanticsNode>()
-        fun walk(n: SemanticsNode) { out += n; n.children.forEach(::walk) }
+        // (only what is placed, as TalkBack reads it: the queue made ahead is composed but not on the screen, and this raw
+        // tree still lists its rows where they last stood)
+        fun walk(n: SemanticsNode) { if (!n.layoutInfo.isPlaced) return; out += n; n.children.forEach(::walk) }
         root(act.window.decorView)?.let { it.measureAndLayoutForTest(); it.updateSemanticsForTest(); walk(it.semanticsOwner.unmergedRootSemanticsNode) }
         return out
     }
