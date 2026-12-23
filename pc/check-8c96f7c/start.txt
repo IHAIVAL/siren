@@ -1,0 +1,81 @@
+without: 9273 classes, 0 of them read ahead
+[0.006s] bootstrap loader class path=C:\Users\runneradmin\AppData\Local\Siren check\Programs\Siren\current\runtime\lib\modules
+[0.009s] trying to map C:\Users\runneradmin\AppData\Local\Siren check\Programs\Siren\current\runtime\bin\server\classes.jsa
+[0.009s] Specified shared archive not found (C:\Users\runneradmin\AppData\Local\Siren check\Programs\Siren\current\runtime\bin\server\classes.jsa)
+[0.009s] Initialize static archive failed.
+[0.009s] Unable to map shared spaces
+the longest steps:
+0.044 s +0.018   sun.net.util.IPAddressUtil$MASKS source: jrt:/java.base ->  java.util.Queue source: jrt:/java.base
+0.094 s +0.024   java.util.TreeMap$KeyIterator source: jrt:/java.base ->  androidx.compose.ui.window.ApplicationScope source: file:/C:/Users/runneradmin/AppData/Local/Siren%20check/Programs/Siren/current/app/ui-desktop-1.13.0-9b9f1ffe50c4fee01531acdb1e8aad7c.jar
+0.233 s +0.053   java.io.FileOutputStream$1 source: jrt:/java.base ->  java.nio.ShortBuffer source: jrt:/java.base
+0.496 s +0.021   com.oneuibook.siren.next.core.ffi.UniffiVTableCallbackInterfaceServerFolder source: file:/C:/Users/runneradmin/AppData/Local/Siren%20check/Programs/Siren/current/app/siren-desktop-0.7.0-8d22fc1e942f8d71dbc9c49a78a07.jar ->  com.oneuibook.siren.next.core.ffi.IntegrityCheckingUniffiLib source: file:/C:/Users/runneradmin/AppData/Local/Siren%20check/Programs/Siren/current/app/siren-desktop-0.7.0-8d22fc1e942f8d71dbc9c49a78a07.jar
+1.271 s +0.078   java.lang.invoke.DirectMethodHandle$StaticAccessor source: jrt:/java.base ->  java.lang.invoke.LambdaForm$MH/0x0000000800341c00 source: __JVM_LookupDefineClass__
+1.383 s +0.024   androidx.compose.ui.LayerType$Companion source: file:/C:/Users/runneradmin/AppData/Local/Siren%20check/Programs/Siren/current/app/ui-desktop-1.13.0-9b9f1ffe50c4fee01531acdb1e8aad7c.jar ->  androidx.compose.ui.awt.RenderSettings source: file:/C:/Users/runneradmin/AppData/Local/Siren%20check/Programs/Siren/current/app/ui-desktop-1.13.0-9b9f1ffe50c4fee01531acdb1e8aad7c.jar
+1.424 s +0.030   androidx.collection.OrderedScatterSetKt source: file:/C:/Users/runneradmin/AppData/Local/Siren%20check/Programs/Siren/current/app/collection-jvm-1.7.0-f07b9af9f4334a7f3bcacd833c6c46b0.jar ->  androidx.collection.OrderedScatterSet source: file:/C:/Users/runneradmin/AppData/Local/Siren%20check/Programs/Siren/current/app/collection-jvm-1.7.0-f07b9af9f4334a7f3bcacd833c6c46b0.jar
+1.675 s +0.010   androidx.compose.ui.semantics.SemanticsConfiguration source: file:/C:/Users/runneradmin/AppData/Local/Siren%20check/Programs/Siren/current/app/ui-desktop-1.13.0-9b9f1ffe50c4fee01531acdb1e8aad7c.jar ->  androidx.compose.ui.node.LayoutNode$$Lambda/0x00000008003aa548 source: androidx.compose.ui.node.LayoutNode
+1.721 s +0.015   sun.java2d.loops.TransformHelper source: jrt:/java.desktop ->  java.awt.Stroke source: jrt:/java.desktop
+1.784 s +0.011   org.jetbrains.skiko.SkiaLayerAnalytics$RendererAnalytics$Companion$Empty$1 source: file:/C:/Users/runneradmin/AppData/Local/Siren%20check/Programs/Siren/current/app/skiko-awt-0.156.1-dbc8476d3c666d598af3cff3fadf6d.jar ->  org.jetbrains.skiko.GraphicsApi_jvmKt source: file:/C:/Users/runneradmin/AppData/Local/Siren%20check/Programs/Siren/current/app/skiko-awt-0.156.1-dbc8476d3c666d598af3cff3fadf6d.jar
+1.797 s +0.019   org.jetbrains.skiko.HardwareLayer$contentHandle$1 source: file:/C:/Users/runneradmin/AppData/Local/Siren%20check/Programs/Siren/current/app/skiko-awt-0.156.1-dbc8476d3c666d598af3cff3fadf6d.jar ->  org.jetbrains.skia.BackendRenderTarget source: file:/C:/Users/runneradmin/AppData/Local/Siren%20check/Programs/Siren/current/app/skiko-awt-0.156.1-dbc8476d3c666d598af3cff3fadf6d.jar
+1.872 s +0.031   sun.awt.image.ShortComponentRaster source: jrt:/java.desktop ->  java.io.RandomAccessFile$1 source: jrt:/java.base
+1.906 s +0.011   sun.awt.image.BufferedImageDevice source: jrt:/java.desktop ->  com.oneuibook.siren.next.desktop.MainKt$siren$5$5$3$1 source: file:/C:/Users/runneradmin/AppData/Local/Siren%20check/Programs/Siren/current/app/siren-desktop-0.7.0-8d22fc1e942f8d71dbc9c49a78a07.jar
+1.970 s +0.012   com.oneuibook.siren.next.desktop.ffi.MediaListenerImpl source: file:/C:/Users/runneradmin/AppData/Local/Siren%20check/Programs/Siren/current/app/siren-desktop-0.7.0-8d22fc1e942f8d71dbc9c49a78a07.jar ->  com.oneuibook.siren.next.desktop.ffi.MediaControls$UniffiCleanAction source: file:/C:/Users/runneradmin/AppData/Local/Siren%20check/Programs/Siren/current/app/siren-desktop-0.7.0-8d22fc1e942f8d71dbc9c49a78a07.jar
+1.995 s +0.027   com.oneuibook.siren.next.desktop.ffi.TaskbarPictures$Companion source: file:/C:/Users/runneradmin/AppData/Local/Siren%20check/Programs/Siren/current/app/siren-desktop-0.7.0-8d22fc1e942f8d71dbc9c49a78a07.jar ->  java.nio.ByteBufferAsIntBufferL source: jrt:/java.base
+2.081 s +0.015   kotlin.collections.builders.ListBuilder$Companion source: file:/C:/Users/runneradmin/AppData/Local/Siren%20check/Programs/Siren/current/app/kotlin-stdlib-2.5.0-c3414b7f2546de8c914623c555c847.jar ->  kotlin.collections.builders.ListBuilderKt source: file:/C:/Users/runneradmin/AppData/Local/Siren%20check/Programs/Siren/current/app/kotlin-stdlib-2.5.0-c3414b7f2546de8c914623c555c847.jar
+2.099 s +0.009   androidx.compose.ui.platform.Subcomposition_skikoKt source: file:/C:/Users/runneradmin/AppData/Local/Siren%20check/Programs/Siren/current/app/ui-desktop-1.13.0-9b9f1ffe50c4fee01531acdb1e8aad7c.jar ->  com.oneuibook.siren.next.layout.WindowSpec source: file:/C:/Users/runneradmin/AppData/Local/Siren%20check/Programs/Siren/current/app/siren-desktop-0.7.0-8d22fc1e942f8d71dbc9c49a78a07.jar
+2.130 s +0.010   com.oneuibook.siren.next.desktop.PcShellKt$$Lambda/0x000000080045b650 source: com.oneuibook.siren.next.desktop.PcShellKt ->  java.lang.invoke.LambdaForm$DMH/0x0000000800458c00 source: __JVM_LookupDefineClass__
+2.140 s +0.013   java.lang.invoke.LambdaForm$MH/0x0000000800459800 source: __JVM_LookupDefineClass__ ->  com.oneuibook.siren.next.ui.PlayerScreenKt source: file:/C:/Users/runneradmin/AppData/Local/Siren%20check/Programs/Siren/current/app/siren-desktop-0.7.0-8d22fc1e942f8d71dbc9c49a78a07.jar
+2.188 s +0.021   androidx.compose.foundation.BackgroundElement source: file:/C:/Users/runneradmin/AppData/Local/Siren%20check/Programs/Siren/current/app/foundation-desktop-1.13.0-11f837e4da643f1e475c3a887da4ad3.jar ->  androidx.compose.foundation.layout.OffsetKt source: file:/C:/Users/runneradmin/AppData/Local/Siren%20check/Programs/Siren/current/app/foundation-layout-desktop-1.13.0-2bb0e65625bf124532e71aed535fe6a.jar
+2.233 s +0.011   androidx.compose.ui.input.pointer.util.VelocityTracker1D$WhenMappings source: file:/C:/Users/runneradmin/AppData/Local/Siren%20check/Programs/Siren/current/app/ui-desktop-1.13.0-9b9f1ffe50c4fee01531acdb1e8aad7c.jar ->  androidx.compose.ui.input.pointer.util.DataPointAtTime source: file:/C:/Users/runneradmin/AppData/Local/Siren%20check/Programs/Siren/current/app/ui-desktop-1.13.0-9b9f1ffe50c4fee01531acdb1e8aad7c.jar
+2.247 s +0.012   com.oneuibook.siren.next.art.ClipOrder source: file:/C:/Users/runneradmin/AppData/Local/Siren%20check/Programs/Siren/current/app/siren-desktop-0.7.0-8d22fc1e942f8d71dbc9c49a78a07.jar ->  com.oneuibook.siren.next.ui.CanvasLayerKt source: file:/C:/Users/runneradmin/AppData/Local/Siren%20check/Programs/Siren/current/app/siren-desktop-0.7.0-8d22fc1e942f8d71dbc9c49a78a07.jar
+2.899 s +0.199   org.jetbrains.skiko.SkiaLayer$$Lambda/0x00000008005d3700 source: org.jetbrains.skiko.SkiaLayer ->  androidx.compose.ui.awt.SwingWindow_desktopKt$$Lambda/0x00000008005d3928 source: androidx.compose.ui.awt.SwingWindow_desktopKt
+3.139 s +0.034   kotlinx.coroutines.CancelledContinuation source: file:/C:/Users/runneradmin/AppData/Local/Siren%20check/Programs/Siren/current/app/kotlinx-coroutines-core-jvm-1.11.0-41a5e9a2f2c9affb9d9ab254be5a984f.jar ->  java.lang.ProcessHandle source: jrt:/java.base
+3.182 s +0.066   com.oneuibook.siren.next.browse.AlbumWashKt$rememberWashBreath$1$1$2$$Lambda/0x00000008005e9218 source: com.oneuibook.siren.next.browse.AlbumWashKt$rememberWashBreath$1$1$2 ->  java.awt.SplashScreen source: jrt:/java.desktop
+
+siren: 8683 classes, 8517 of them read ahead
+[0.006s] bootstrap loader class path=C:\Users\runneradmin\AppData\Local\Siren check\Programs\Siren\current\runtime\lib\modules
+[0.010s] trying to map app/siren.jsa
+[0.010s] Opened archive app/siren.jsa.
+[0.010s] Archive was created with UseCompressedOops = 1, UseCompressedClassPointers = 1
+[0.010s] full module graph: disabled because archive was created without full module graph
+[0.010s] Core region alignment: 65536
+[0.010s] ArchiveRelocationMode == 1: always map archive(s) at an alternative address
+[0.010s] Try to map archive(s) at an alternative address
+[0.010s] Reserved archive_space_rs [0x0000020d80000000 - 0x0000020d85000000] (83886080) bytes
+[0.010s] Reserved class_space_rs   [0x0000020d85000000 - 0x0000020dc5000000] (1073741824) bytes
+[0.013s] Commit static  region #0 at base 0x0000020d80000000 top 0x0000020d81a20000 (ReadWrite)
+[0.020s] Mapped static  region #0 at base 0x0000020d80000000 top 0x0000020d81a20000 (ReadWrite)
+[0.020s] Commit static  region #1 at base 0x0000020d81a20000 top 0x0000020d84e00000 (ReadOnly)
+[0.035s] Mapped static  region #1 at base 0x0000020d81a20000 top 0x0000020d84e00000 (ReadOnly)
+[0.035s] Mapped static  region #2 at base 0x0000020dec910000 top 0x0000020deca50000 (Bitmap)
+[0.044s] Expecting BOOT path=C:\Users\runneradmin\AppData\Local\Siren check\Programs\Siren\current\runtime\lib\modules
+[0.044s] Expecting -Djava.class.path=app/siren-desktop-0.7.0-8d22fc1e942f8d71dbc9c49a78a07.jar;app/animation-core-desktop-1.13.0-0a562d8bd4544bef25b5f99d02b6f39.jar;app/animation-desktop-1.13.0-c6adfebe99a87f814b26942bd6a9c03e.jar;app/annotation-jvm-1.9.1-1d6a04b3b9847638d0529df8ef76a.jar;app/annotations-23.0.0-8484cd17d040d837983323f760b2c660.jar;app/atomicfu-jvm-0.28.0-70921245a0aed3c3e3d17c34ca
+[0.047s] optimized module handling: enabled
+[0.047s] full module graph: disabled
+[0.047s] Unmapping region #2 at base 0x0000020dec910000 (Bitmap)
+the longest steps:
+0.020 s +0.015   Commit static  region #1 at base 0x0000020d81a20000 top 0x0000020d84e00000 (ReadOnly) ->  Mapped static  region #1 at base 0x0000020d81a20000 top 0x0000020d84e00000 (ReadOnly)
+0.066 s +0.018   sun.net.util.IPAddressUtil$MASKS source: shared objects file ->  java.util.Queue source: shared objects file
+0.126 s +0.023   java.util.TreeMap$KeyIterator source: shared objects file ->  java.util.concurrent.CopyOnWriteArrayList$COWIterator source: shared objects file
+0.184 s +0.051   java.io.FileOutputStream$1 source: shared objects file ->  java.nio.ShortBuffer source: shared objects file
+0.340 s +0.022   com.oneuibook.siren.next.core.ffi.UniffiRustFutureContinuationCallback source: shared objects file ->  com.oneuibook.siren.next.core.ffi.IntegrityCheckingUniffiLib source: shared objects file
+0.426 s +0.009   com.oneuibook.siren.next.core.ffi.uniffiCallbackInterfaceSoundEvents$unsupported source: shared objects file ->  com.oneuibook.siren.next.core.ffi.uniffiCallbackInterfaceSoundSource source: shared objects file
+0.625 s +0.010   java.util.IdentityHashMap$ValueIterator source: shared objects file ->  sun.swing.SwingUtilities2 source: shared objects file
+0.680 s +0.012   androidx.savedstate.internal.SavedStateRegistryImpl source: shared objects file ->  androidx.savedstate.internal.SavedStateRegistryImpl$Companion source: shared objects file
+0.822 s +0.009   org.jetbrains.skiko.DefaultConsoleLogger$Companion source: shared objects file ->  org.jetbrains.skiko.HardwareLayer$init$1 source: shared objects file
+0.832 s +0.011   org.jetbrains.skiko.SkiaLayerAnalytics$RendererAnalytics$Companion$Empty$1 source: shared objects file ->  org.jetbrains.skiko.GraphicsApi_jvmKt source: shared objects file
+0.844 s +0.104   org.jetbrains.skiko.HardwareLayer$contentHandle$1 source: shared objects file ->  org.jetbrains.skia.BackendRenderTarget source: shared objects file
+0.951 s +0.044   androidx.compose.ui.platform.FlushCoroutineDispatcher$$Lambda/0x8000002fb source: shared objects file ->  androidx.compose.ui.node.RootNodeOwner$1$$Lambda/0x8000002fc source: shared objects file
+1.044 s +0.027   sun.awt.image.ShortComponentRaster source: shared objects file ->  java.io.RandomAccessFile$1 source: shared objects file
+1.112 s +0.032   androidx.compose.ui.ProvideSystemTheme_desktopKt$pollCurrentSystemTheme$1 source: shared objects file ->  java.nio.ByteBufferAsIntBufferL source: shared objects file
+1.319 s +0.012   androidx.compose.animation.SharedMutableTransformState$$Lambda/0x80000063a source: shared objects file ->  androidx.compose.animation.SharedMutableTransformState$$Lambda/0x80000063b source: shared objects file
+1.382 s +0.018   com.oneuibook.siren.next.browse.Type source: shared objects file ->  com.oneuibook.siren.next.browse.FrameKt$$Lambda/0x800000699 source: shared objects file
+1.419 s +0.011   com.oneuibook.siren.next.browse.IconsKt$$Lambda/0x8000006e6 source: shared objects file ->  com.oneuibook.siren.next.desktop.PcPlacesKt$$Lambda/0x8000006ea source: shared objects file
+1.457 s +0.013   androidx.compose.foundation.text.ContextMenu_desktopKt source: shared objects file ->  androidx.compose.foundation.text.TextContextMenu source: shared objects file
+1.529 s +0.009   dev.chrisbanes.haze.HazeFeatureFlags source: shared objects file ->  dev.chrisbanes.haze.HazeEffectNode$$Lambda/0x800000783 source: shared objects file
+1.563 s +0.015   androidx.compose.runtime.saveable.SaveableStateHolderImpl$SaveableStateProvider$lambda$0$1$0$$inlined$onDispose$1 source: shared objects file ->  androidx.compose.foundation.text.BasicTextFieldKt$BasicTextField$lambda$9$0$$inlined$onDispose$1 source: shared objects file
+1.675 s +0.010   androidx.compose.ui.graphics.SkiaBackedPath_skikoKt source: shared objects file ->  androidx.compose.ui.node.OnPositionedDispatcher$Companion$DepthComparator source: shared objects file
+1.710 s +0.019   org.jetbrains.skia.DirectContextKt source: shared objects file ->  org.jetbrains.skia.BackendRenderTarget$Companion source: shared objects file
+1.731 s +0.244   org.jetbrains.skiko.SkiaLayer$$Lambda/0x800000846 source: shared objects file ->  androidx.compose.ui.awt.SwingWindow_desktopKt$$Lambda/0x800000847 source: shared objects file
+2.002 s +0.084   kotlinx.coroutines.CancelledContinuation source: shared objects file ->  java.lang.ProcessHandle source: shared objects file
+2.090 s +0.068   com.oneuibook.siren.next.browse.AlbumWashKt$rememberWashBreath$1$1$2$$Lambda/0x800000870 source: shared objects file ->  java.awt.SplashScreen source: shared objects file
+
