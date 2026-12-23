@@ -1,10 +1,12 @@
 //! A YouTube Music song's sound (siren-sources, ytm::stream and ytm::range): the address found, the bytes read.
 
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use siren_sources::ytm::is_video_id;
+use siren_sources::ytm::picture::FilmWant;
 use siren_sources::ytm::range::{Fault, Range, Runner, threads};
 use siren_sources::ytm::stream::{self, Audio as YtmAudio, Host, Premium, Probe, Streams};
 
@@ -13,6 +15,8 @@ use crate::net::SourceNet;
 /// The first ranges fetched at once beside their checks, and the ranges of the songs playing.
 const BESIDE: usize = 2;
 const AHEAD: usize = 3;
+/// The ranges of the picture beside a song.
+const FILM: usize = 2;
 
 /// One audio-only format of a video. `url` is never written to a log or a report.
 #[uniffi::remote(Record)]
@@ -155,6 +159,7 @@ impl From<Fault> for YtmStopped {
 pub struct YtmStreams {
     streams: Arc<Streams>,
     ahead: Runner,
+    film: OnceLock<Runner>,
 }
 
 #[uniffi::export]
@@ -170,6 +175,7 @@ impl YtmStreams {
         Arc::new(YtmStreams {
             streams: Arc::new(Streams::new(net.0.clone(), Arc::new(App(host)), Arc::new(now), beside)),
             ahead: threads(AHEAD),
+            film: OnceLock::new(),
         })
     }
 
@@ -208,6 +214,17 @@ impl YtmStreams {
     pub fn bytes(&self, video: String) -> Option<Arc<YtmBytes>> {
         let range = self.streams.open(&video, self.ahead.clone())?;
         Some(Arc::new(YtmBytes(range)))
+    }
+
+    /// The video's picture, to be opened and read beside its song. Nothing is asked for yet.
+    pub fn film(&self, video: String) -> Arc<YtmFilm> {
+        Arc::new(YtmFilm {
+            streams: self.streams.clone(),
+            ahead: self.film.get_or_init(|| threads(FILM)).clone(),
+            video,
+            stop: Arc::default(),
+            range: OnceLock::new(),
+        })
     }
 
     /// The device probe of the self test. Nothing is played or kept.
@@ -249,5 +266,76 @@ impl YtmBytes {
     /// What waits for bytes gets none any more.
     pub fn stop(&self) {
         self.0.close();
+    }
+}
+
+/// What a video's picture is shown in.
+#[uniffi::remote(Record)]
+pub struct FilmWant {
+    /// The box it is drawn in (px).
+    pub width: i32,
+    pub height: i32,
+    /// No step (720 for "720p") above this.
+    pub most: i32,
+    /// The phone decodes VP9 in hardware.
+    pub vp9: bool,
+    /// Where the song is.
+    pub at_ms: i64,
+}
+
+/// The picture that was chosen.
+#[derive(uniffi::Record)]
+pub struct YtmPicture {
+    pub step: i32,
+    pub width: i32,
+    pub height: i32,
+    /// "720p H.264 1280x720 24fps, 746kbps, 20 MB, ANDROID_VR 1.65.10": no address.
+    pub line: String,
+}
+
+/// A video's picture (docs/VIDEO_PLAN.md V1), read as [YtmBytes] are: in memory only, and always behind the songs' sound.
+#[derive(uniffi::Object)]
+pub struct YtmFilm {
+    streams: Arc<Streams>,
+    ahead: Runner,
+    video: String,
+    stop: Arc<AtomicBool>,
+    range: OnceLock<Range>,
+}
+
+#[uniffi::export]
+impl YtmFilm {
+    /// Chooses the picture and gets its address and first bytes; once. Waits for the network.
+    pub fn open(&self, want: FilmWant) -> Result<YtmPicture, YtmStopped> {
+        let failed = |why| YtmStopped::Failed { why };
+        let (p, range) = self
+            .streams
+            .film(&self.video, &want, &self.ahead, &self.stop)
+            .map_err(failed)?;
+        self.range.set(range).map_err(|_| failed("open already".into()))?;
+        Ok(YtmPicture {
+            step: p.step(),
+            width: p.width,
+            height: p.height,
+            line: p.describe(),
+        })
+    }
+
+    pub fn size(&self) -> i64 {
+        self.range.get().map_or(0, Range::size)
+    }
+
+    /// At most `most` bytes from `at` on; none past the end. Waits for them.
+    pub fn read(&self, at: i64, most: u32) -> Result<Vec<u8>, YtmStopped> {
+        let range = self.range.get().ok_or(Fault::Closed)?;
+        Ok(range.read(at, most as usize)?)
+    }
+
+    /// Ends whatever waits or is on its way, from any thread; nothing more is fetched.
+    pub fn stop(&self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(range) = self.range.get() {
+            range.close();
+        }
     }
 }

@@ -2,15 +2,15 @@
 //! app's YtmStreamTest had it).
 
 use siren_net::{Answer, Family, Http, NetError, Request};
-use siren_sources::ytm::picture::{Codec, Picture, pictures};
+use siren_sources::ytm::picture::{Codec, FilmWant, Picture, choose, pictures};
 use siren_sources::ytm::radio::{Pairs, pairs};
-use siren_sources::ytm::range::{Fault, Runner};
+use siren_sources::ytm::range::{Fault, Range, Runner};
 use siren_sources::ytm::stream::{
     AUTH_BOUNDARY, Audio, CHUNK, CLIENTS, EXPIRY_MARGIN_MS, Host, Premium, Streams, VISITOR, VISITOR_MS, fetch,
     is_media_url, made_for, pick,
 };
 use siren_text::json::{self, Object, Value};
-use std::sync::atomic::{AtomicI64, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -1014,4 +1014,146 @@ fn an_up_next_answers_counterparts_are_counted() {
     };
     assert_eq!(pairs(&next), said);
     assert_eq!(pairs(&Object::new().into()), Pairs::default());
+}
+
+fn want(width: i32, height: i32) -> FilmWant {
+    FilmWant {
+        width,
+        height,
+        most: 1080,
+        vp9: true,
+        at_ms: 0,
+    }
+}
+
+/// docs/VIDEO_PLAN.md 5: the smallest picture that is not drawn larger than it is.
+#[test]
+fn the_picture_chosen_is_the_smallest_that_fills_its_place() {
+    let all = video(Vec::new());
+    let said = |w: FilmWant| choose(&all, &w).map(|p| (p.codec, p.step()));
+    // (폴드 울트라: the cover screen's column, the split pane, the inner screen's whole width; a small box)
+    assert_eq!(said(want(1080, 607)), Some((Codec::H264, 720)));
+    assert_eq!(said(want(980, 551)), Some((Codec::H264, 720)));
+    assert_eq!(said(want(1968, 1107)), Some((Codec::Vp9, 1080)));
+    assert_eq!(said(want(640, 360)), Some((Codec::H264, 360)));
+    // (no VP9 decoder; mobile data; one step lower after falling behind)
+    let plain = FilmWant {
+        vp9: false,
+        ..want(1968, 1107)
+    };
+    assert_eq!(said(plain), Some((Codec::H264, 720)));
+    let mobile = FilmWant {
+        most: 480,
+        ..want(1968, 1107)
+    };
+    assert_eq!(said(mobile), Some((Codec::H264, 480)));
+    assert_eq!(
+        said(FilmWant {
+            most: 479,
+            ..want(1080, 607)
+        }),
+        Some((Codec::H264, 360))
+    );
+    assert_eq!(said(FilmWant { most: 0, ..mobile }), None);
+}
+
+#[test]
+fn av1_is_never_chosen_and_vp9_only_where_there_is_no_h264() {
+    let small = |itag, mime: &str| picture(itag, mime, Object::new().put("width", 640).put("height", 360));
+    let av1 = small(396, r#"video/mp4; codecs="av01.0.01M.08""#);
+    let vp9 = small(243, r#"video/webm; codecs="vp9""#);
+    let pick = |formats, w| {
+        let all = pictures(&answer("OK", formats).into(), VID, &CLIENTS[0], 0);
+        choose(&all, &w).map(|p| p.at.itag)
+    };
+    assert_eq!(pick(vec![av1.clone(), vp9.clone()], want(600, 338)), Some(243));
+    let plain = FilmWant {
+        vp9: false,
+        ..want(600, 338)
+    };
+    assert_eq!(pick(vec![av1, vp9], plain), None);
+}
+
+/// [VIDEO]'s formats, as an answer.
+fn film_answer() -> (u16, String) {
+    let kept = json::object(VIDEO).unwrap();
+    ok(kept
+        .child("streamingData")
+        .unwrap()
+        .array("adaptiveFormats")
+        .unwrap()
+        .to_vec())
+}
+
+fn film(s: &Arc<Streams>, w: FilmWant) -> Result<(Picture, Range), String> {
+    s.film(VID, &w, &at_once(), &Arc::default())
+}
+
+/// 720p of [VIDEO] at 60 s: its bytes before the range the song is at.
+const AT_MINUTE: i64 = 21_065_325 * 60_000 / 225_749 / CHUNK * CHUNK;
+
+/// The first range and the one the song is at come with the address, and reading them fetches neither again.
+#[test]
+fn a_picture_opens_where_the_song_is() {
+    let (f, s) = made(false, |_| film_answer());
+    let w = FilmWant {
+        at_ms: 60_000,
+        ..want(1080, 607)
+    };
+    let (p, range) = film(&s, w).unwrap();
+    assert_eq!((p.step(), p.at.itag, range.size()), (720, 136, 21_065_325));
+    let asked: Vec<i64> = f.fetched().iter().map(|a| a.1).collect();
+    assert_eq!(asked, [0, AT_MINUTE]);
+    range.read(0, 100).unwrap();
+    assert_eq!(f.fetched(), []);
+    range.read(AT_MINUTE + 10, 100).unwrap();
+    let ahead: Vec<i64> = f.fetched().iter().map(|a| (a.1 - AT_MINUTE) / CHUNK).collect();
+    assert_eq!(ahead, [1, 2], "ten seconds, and no fewer than two ranges");
+    assert_eq!(f.calls().len(), 1);
+}
+
+/// The sound's own signed-out answer brought the picture: YouTube is not asked again.
+#[test]
+fn a_picture_of_the_sounds_own_answer_is_not_asked_for() {
+    let (f, s) = made(false, |_| film_answer());
+    s.resolve(VID, false, 0).unwrap();
+    assert_eq!(f.calls().len(), 1);
+    film(&s, want(1080, 607)).unwrap();
+    assert_eq!(f.calls().len(), 1);
+    // (its address about to end: asked again)
+    f.later(6 * 3_600_000);
+    film(&s, want(1080, 607)).unwrap();
+    assert_eq!(f.calls().len(), 2);
+}
+
+/// A picture refused past the first megabyte: the next client's; and the song's sound is asked for as if nothing was.
+#[test]
+fn a_picture_refused_leaves_the_sound_alone() {
+    let (f, s) = made(false, |_| film_answer());
+    f.refuse(|agent, from| (agent.contains("1.65.10") && from >= AUTH_BOUNDARY).then_some(Fault::Refused(403)));
+    let (p, _) = film(&s, want(1080, 607)).unwrap();
+    assert_eq!(p.at.client, "ANDROID_VR 1.43.32");
+    f.refuse(|_, _| None);
+    assert_eq!(s.resolve(VID, false, 0).unwrap().client, "ANDROID_VR 1.65.10");
+    // (and the client refused is not asked for this picture again)
+    f.fetched();
+    let (p, _) = film(&s, want(1080, 607)).unwrap();
+    assert_eq!(p.at.client, "ANDROID_VR 1.43.32");
+}
+
+#[test]
+fn why_no_picture_came_names_no_address() {
+    let (_, s) = made(false, |c| match &*c.client().text("clientName") {
+        "ANDROID_VR" => says("UNPLAYABLE"),
+        _ => ok(vec![aac(140, 130, Object::new())]),
+    });
+    let Err(why) = film(&s, want(1080, 607)) else { panic!() };
+    assert_eq!(
+        why,
+        "ANDROID_VR 1.65.10: UNPLAYABLE (Sign in), no picture to show; ANDROID_VR 1.43.32: UNPLAYABLE (Sign in), no picture to show; \
+         IOS 20.10.4: OK, no picture to show"
+    );
+    let stop = Arc::new(AtomicBool::new(true));
+    let stopped = s.film(VID, &want(1080, 607), &at_once(), &stop);
+    assert_eq!(stopped.err().as_deref(), Some("stopped"));
 }

@@ -9,8 +9,8 @@
 //! and its bytes are fetched as the others' are, without a cookie. Addresses are never logged or put in a report.
 
 use super::is_video_id;
-use super::picture::{Picture, pictures};
-use super::range::{Fault, Range, Runner, Slot};
+use super::picture::{Picture, Shown, pictures};
+use super::range::{Fault, Range, Runner, Slot, SoundFirst};
 use siren_net::{Family, Http, NetError, Request};
 use siren_text::json::{self, Object, Value};
 use siren_text::number::{double_text, long};
@@ -18,6 +18,7 @@ use siren_text::take;
 use siren_text::web::{Uri, query};
 use std::collections::HashMap;
 use std::net::IpAddr;
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
@@ -39,13 +40,13 @@ pub const AUTH_BOUNDARY: i64 = 1024 * 1024;
 /// 512 KB a range: what googlevideo serves the VR client reliably (BitChord's measured figure).
 pub const CHUNK: i64 = 512 * 1024;
 /// A client refused for a song is passed over for it this long.
-const REFUSED_MS: i64 = 20 * 60_000;
+pub(super) const REFUSED_MS: i64 = 20 * 60_000;
 /// A client refused for any song is asked after the others this long.
 const DEMOTED_MS: i64 = 30 * 60_000;
 /// The songs whose first ranges are held at once (a megabyte each).
 const HEADS: usize = 3;
 /// How YouTube says it wants a sign-in.
-const LOGIN: &str = "LOGIN_REQUIRED";
+pub(super) const LOGIN: &str = "LOGIN_REQUIRED";
 pub(super) const PROBE_BYTES: i64 = 65_536;
 /// The client label of the app's signed-in player starts with this; the rest up to " (" is its profile.
 pub const ITX: &str = "InnerTubeX ";
@@ -186,6 +187,17 @@ pub fn made_for(url: &str) -> Option<Family> {
 /// be refused (HTTP 403), at the start or in the middle of a song. The idea (one kind for all of YouTube) is BitChord
 /// 1.11.1's; there it is a second try after a refusal, here nothing is asked twice.
 pub fn fetch(net: &dyn Http, a: &Audio, from: i64, to: i64) -> Result<Vec<u8>, Fault> {
+    fetch_until(net, a, from, to, None)
+}
+
+/// The same, given up when [stop] is raised.
+pub(super) fn fetch_until(
+    net: &dyn Http,
+    a: &Audio,
+    from: i64,
+    to: i64,
+    stop: Option<&AtomicBool>,
+) -> Result<Vec<u8>, Fault> {
     if !is_media_url(&a.url) {
         return Err(Fault::Network("not a YouTube media address".into()));
     }
@@ -196,6 +208,7 @@ pub fn fetch(net: &dyn Http, a: &Audio, from: i64, to: i64) -> Result<Vec<u8>, F
         // (one too many tells a longer answer)
         most: (to - from + 2) as usize,
         over: made_for(&a.url),
+        stop,
         ..Request::api("GET", &url).only(&[MEDIA_HOSTS])
     };
     for (k, v) in &a.headers {
@@ -219,7 +232,7 @@ pub fn fetch(net: &dyn Http, a: &Audio, from: i64, to: i64) -> Result<Vec<u8>, F
 pub struct Answer {
     pub(super) client: String,
     http: u16,
-    status: String,
+    pub(super) status: String,
     reason: String,
     pub audio: Vec<Audio>,
     pub pictures: Vec<Picture>,
@@ -385,6 +398,9 @@ pub struct Streams {
     demoted: Mutex<HashMap<String, i64>>,
     heads: Mutex<Vec<(String, Head)>>,
     last: Mutex<Last>,
+    /// What the songs' sound has on its way: their pictures wait for it.
+    pub(super) sound: Arc<SoundFirst>,
+    pub(super) shown: Mutex<Shown>,
 }
 
 /// What went wrong last, for the self test. No address in any of them.
@@ -405,7 +421,7 @@ pub struct Probe {
     pub detail: String,
 }
 
-fn hold<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(super) fn hold<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -445,11 +461,17 @@ impl Streams {
             demoted: Mutex::default(),
             heads: Mutex::default(),
             last: Mutex::default(),
+            sound: Arc::default(),
+            shown: Mutex::default(),
         }
     }
 
-    fn now(&self) -> i64 {
+    pub(super) fn now(&self) -> i64 {
         (self.now)()
+    }
+
+    pub(super) fn clock(&self) -> Clock {
+        self.now.clone()
     }
 
     pub fn last(&self) -> Last {
@@ -627,6 +649,7 @@ impl Streams {
         if let Some(a) = self.known(video).filter(good) {
             return Some(a);
         }
+        let _first = self.sound.coming();
         let start = Instant::now();
         let mut asked = Asked {
             lines: Vec::new(),
@@ -657,7 +680,7 @@ impl Streams {
         found
     }
 
-    fn is_good(&self, a: &Audio) -> bool {
+    pub(super) fn is_good(&self, a: &Audio) -> bool {
         a.expires_at_ms - EXPIRY_MARGIN_MS > self.now()
     }
 
@@ -712,6 +735,8 @@ impl Streams {
             }
             let mut a = answer.audio.swap_remove(same.unwrap_or(0));
             a.asked_at_ms = self.now();
+            // (a video's picture came with the same answer: it is not asked for a second time)
+            self.note_pictures(video, answer.pictures);
             // (b97: the first megabyte only is no address to play: the next client)
             if self.passes(&a, asked).is_ok() {
                 return Some(a);
@@ -804,7 +829,7 @@ impl Streams {
     }
 
     /// [CLIENTS], those refused for some song lately asked last.
-    fn order(&self) -> Vec<&'static Client> {
+    pub(super) fn order(&self) -> Vec<&'static Client> {
         let now = self.now();
         let mut demoted = hold(&self.demoted);
         demoted.retain(|_, until| *until > now);
@@ -936,6 +961,7 @@ impl Streams {
             .telling(Box::new(move |a, at, f, refreshed| {
                 told.note_break(a, at, f, refreshed)
             }))
+            .first(self.sound.clone())
             .with_head(head),
         )
     }
