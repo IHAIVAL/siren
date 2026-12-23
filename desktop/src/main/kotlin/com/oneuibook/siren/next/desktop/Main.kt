@@ -25,9 +25,13 @@ import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.desktop.ffi.nameProcess
 import com.oneuibook.siren.next.settings.PcSettings
 import com.oneuibook.siren.next.ui.PlayerMotion
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.awt.Dimension
 import java.awt.EventQueue
 import java.awt.GraphicsEnvironment
@@ -41,16 +45,26 @@ import javax.imageio.ImageIO
 /** The PC app's own version (docs/RUST_PC_PLAN.md question 7 is open). */
 const val VERSION = "0.6.0"
 
-/** `--check <folder>`: what CI runs, see [SelfCheck]; `--tour <folder>`: what the build runs, see [Tour]; otherwise the app. */
+/**
+ * `--check <folder>`: what CI runs, see [SelfCheck]; `--tour <folder>`: what the build runs, see [Tour]; `--place <pid>` and
+ * `--uninstall`: Siren's way onto this PC and away from it, see [PcPlace]; otherwise the app. `--within <folder>`: with all that is
+ * its own in that folder, for the check of those ways.
+ */
 fun main(args: Array<String>) {
     Libraries.find()
-    fun folder(asked: String) = args.indexOf(asked).takeIf { it >= 0 }?.let { File(args.getOrElse(it + 1) { "." }) }
-    val check = folder("--check")
-    val tour = folder("--tour")
-    val dir = (check ?: tour)?.resolve("data") ?: PcApp.dataDir
+    fun after(asked: String) = args.indexOf(asked).takeIf { it >= 0 }?.let { args.getOrElse(it + 1) { "." } }
+    val check = after("--check")?.let(::File)
+    val tour = after("--tour")?.let(::File)
+    val within = after("--within")?.let(::File)
+    val dir = (check ?: tour ?: within)?.resolve("data") ?: PcApp.dataDir
+    val home = PcPlace.of(within ?: check ?: tour)
+    // (Windows then knows the window, its place in the taskbar and the music by the entry in the Start menu)
+    if (home.installed) runCatching { nameProcess(PcPlace.ID) }
+    if ("--place" in args) return placing(home, asked(after("--place")), dir)
+    if ("--uninstall" in args) return leaving(home, dir)
     val one = OnlyOne.of(dir) ?: return
     var made: PcApp? = null
-    EventQueue.invokeAndWait { made = PcApp(dir) }
+    EventQueue.invokeAndWait { made = PcApp(dir, home = home) }
     val app = made!!
     PcSettings.page = { _, page, padding, root -> PcSettingsPage(app, page, padding, root) }
     Toast.shown = { app.browse.menu.say(it) }
@@ -82,7 +96,7 @@ fun main(args: Array<String>) {
             app.tray.quit = ::quit
             while (true) {
                 delay(500)
-                if (one.called()) app.tray.show()
+                when (one.called()) { OnlyOne.Call.SHOW -> app.tray.show(); OnlyOne.Call.QUIT -> quit(); null -> {} }
             }
         }
         Window(
@@ -116,6 +130,12 @@ fun main(args: Array<String>) {
                 // (the second is asked for when the first one has been drawn)
                 repeat(2) { withFrameNanos {} }
                 app.startMs = Duration.between(ProcessHandle.current().info().startInstant().orElse(Instant.now()), Instant.now()).toMillis()
+                home.isUp()
+                if (FELL_BACK in args) app.say(app.getString(R.string.pc_fell_back))
+                // (once the start is over: what an update left behind goes, and a newer one is looked for)
+                delay(20_000)
+                withContext(Dispatchers.IO) { home.tidy() }
+                while (true) { app.lookForUpdate(); delay(3_600_000) }
             }
             // (after its first frame: before that a window that was hidden cannot be brought to the front)
             LaunchedEffect(calls) { if (calls > 0) { window.toFront(); window.requestFocus() } }

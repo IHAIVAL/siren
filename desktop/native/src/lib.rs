@@ -8,6 +8,7 @@ mod feed;
 mod label;
 mod music;
 mod output;
+mod place;
 #[cfg(any(windows, test))]
 mod ring;
 mod shell;

@@ -5,7 +5,6 @@
     <string name="pc_default_output">Windowsの既定の出力</string>
     <string name="pc_output_note">自分の音楽ファイルとYouTube Musicだけが選んだ出力で鳴ります。SpotifyはWindowsの既定の出力で鳴ります。</string>
     <string name="pc_not_yet">PC版にはまだない機能です</string>
-    <string name="pc_update_note">PCテスト版 %1$sです。新しい版は今のところ手動で受け取ります。</string>
     <string name="pc_no_output">音を出す装置がありません。</string>
     <string name="pc_file_failed">このファイルを再生できませんでした。</string>
     <string name="pc_offline">Spotifyに接続できませんでした。インターネット接続を確認してください。</string>
@@ -43,6 +42,28 @@
     <string name="pc_tray_quit">終了</string>
     <string name="pc_close_to_tray">閉じたらトレイへ</string>
     <string name="pc_close_to_tray_note">ウィンドウを閉じても音楽は続き、タスクバー右側のトレイにあるSirenのアイコンを押すとまた開きます。完全に終了するには、アイコンを長押しするか右クリックして「終了」を選んでください。</string>
+    <string name="pc_update_note">新しいバージョンはSirenのGitHubリリースからのみ入手します。押すまでダウンロードも入れ替えもしません。</string>
+    <string name="pc_update_fetch">ダウンロード（%1$dMB）</string>
+    <string name="pc_update_page">ダウンロードページを開く</string>
+    <string name="pc_update_ready">バージョン%1$sの準備ができました</string>
+    <string name="pc_update_restart">再起動して更新</string>
+    <string name="pc_update_wrong">受け取ったファイルが元のものと違うため削除しました。押すともう一度ダウンロードします</string>
+    <string name="pc_update_broken">ダウンロードが途中で切れました。押すともう一度試します</string>
+    <string name="pc_no_room">このPCの空き容量が足りません。</string>
+    <string name="pc_fell_back">新しいバージョンに入れ替えられなかったため、前のバージョンを開きました。</string>
+    <string name="pc_place">このPCにインストール</string>
+    <string name="pc_place_over">インストール済みの%1$sを%2$sに入れ替える</string>
+    <string name="pc_place_note">スタートメニューにSirenが追加され、アプリから更新できるようになります。インストール後は展開したフォルダーを削除してもかまいません。ログインと設定はそのまま引き継がれます。</string>
+    <string name="pc_place_name">Windowsのユーザー名に、このPCの言語で表せない文字があるためインストールできません。今のフォルダーからはそのまま使えます。</string>
+    <string name="pc_placing">Sirenを移動しています…</string>
+    <string name="pc_leave_row">Sirenをアンインストール</string>
+    <string name="pc_leave_row_note">何を削除するか先に確認します。</string>
+    <string name="pc_leave">アンインストール</string>
+    <string name="pc_leave_ask">このPCからSirenをアンインストールしますか？</string>
+    <string name="pc_leaving">アンインストールしています…</string>
+    <string name="pc_leave_all">自分のデータも削除</string>
+    <string name="pc_leave_note">ログイン、設定、プレイリストはこのPCに残り、もう一度インストールすると続きから使えます。音楽ファイルには触れません。</string>
+    <string name="pc_leave_all_note">ログイン、設定、このPCだけにあるプレイリストとお気に入りも削除します。元に戻せません。音楽ファイルには触れません。</string>
     <!-- in place of the phone's -->
     <string name="local_empty">まだ曲がありません。音楽のあるフォルダを追加してください。</string>
     <string name="net_add_folder">音楽フォルダを追加</string>

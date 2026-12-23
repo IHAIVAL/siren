@@ -1,0 +1,226 @@
+package com.oneuibook.siren.next.desktop
+
+import com.oneuibook.siren.next.desktop.ffi.Entry
+import com.oneuibook.siren.next.desktop.ffi.Listed
+import com.oneuibook.siren.next.desktop.ffi.dropListed
+import com.oneuibook.siren.next.desktop.ffi.entriesFolder
+import com.oneuibook.siren.next.desktop.ffi.putEntry
+import com.oneuibook.siren.next.desktop.ffi.putListed
+import java.io.File
+import java.io.IOException
+import java.nio.charset.Charset
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.util.zip.ZipFile
+
+/** What Windows is told about where Siren lies; the check has one of its own that touches nothing of the user's. */
+interface PcMenu {
+    /** [app]: the folder with `Siren.cmd`; [uninstall]: what Windows starts to take Siren away; [bytes]: how much it takes. */
+    fun put(app: File, version: String, uninstall: File, bytes: Long)
+    fun drop()
+}
+
+/** The Start menu ([folder], a Siren.lnk in it) and Windows' list of apps (the line [line]). */
+class WindowsMenu(private val folder: File, private val line: String) : PcMenu {
+    private val entry = File(folder, "Siren.lnk")
+
+    override fun put(app: File, version: String, uninstall: File, bytes: Long) {
+        folder.mkdirs()
+        val icon = File(app, "app/siren.ico").path
+        putEntry(Entry(entry.path, PcPlace.java(app).path, "@app\\siren.args", app.path, icon, PcPlace.ID))
+        putListed(line, Listed("Siren", version, "Siren", icon, app.path, "\"${uninstall.path}\"", (bytes / 1024).toUInt()))
+    }
+
+    override fun drop() { entry.delete(); dropListed(line) }
+}
+
+/**
+ * Where Siren lies on this PC, and how it gets there, is replaced and goes. No installer and no program of our own: the app copies
+ * the folder it came in ([here]) to `[root]/current`, for this Windows user only, and Java, signed by the Eclipse Foundation, stays
+ * the one program that runs. A running app cannot replace its own files, so a second Siren does it, started from the folder the new
+ * files lie in (`--place`, see [placing]), while the first one ends.
+ *
+ * In [root]: `current`, the app; `new`, a version fetched and looked at, waiting for the user's word ([PcUpdate]); `old`, the one
+ * before, until the new one has shown its window; `part`, half a copy.
+ * [more]: said to every Siren started from here (the check's own places).
+ */
+class PcPlace(val here: File?, val root: File, private val menu: PcMenu, private val more: List<String> = emptyList()) {
+    val current = File(root, "current")
+    val fresh = File(root, "new")
+    private val old = File(root, "old")
+    private val part = File(root, "part")
+    private val up = File(root, "up")
+    private val leave = File(root, "Uninstall.cmd")
+
+    /** This is the Siren that lies at its place, not one started out of an unpacked zip. */
+    val installed: Boolean get() = here != null && here.canonicalFile == current.canonicalFile
+    /** The version at its place; null: none is there. */
+    fun version(): String? = versionOf(current)
+
+    /** Java finds its own files by the letters of this PC's code page: from a folder with others in its name nothing starts. */
+    fun speakable(letters: String = System.getProperty("sun.jnu.encoding")): Boolean =
+        runCatching { Charset.forName(letters).newEncoder().canEncode(root.path) }.getOrDefault(true)
+
+    /** Puts the app that lies in [from] in place of [current], which waits as `old`. [from] stays as it is. [said]: how far, 0–1. */
+    fun put(from: File, said: (Float) -> Unit = {}) {
+        if (!whole(from)) throw IOException("not a whole Siren: $from")
+        clear(part); clear(old)
+        copy(from, part, said)
+        val had = current.exists()
+        if (had) move(current, old)
+        try { move(part, current) } catch (e: IOException) { if (had) move(old, current); throw e }
+        tell()
+    }
+
+    /** The one before is back; false: there was none, and nothing is there now. */
+    fun back(): Boolean {
+        clear(current)
+        if (!whole(old)) { menu.drop(); return false }
+        move(old, current)
+        tell()
+        return true
+    }
+
+    private fun tell() {
+        leave.writeText(UNINSTALL.replace("--uninstall", (listOf("--uninstall") + more.map { if (it.startsWith("--")) it else "\"$it\"" }).joinToString(" ")))
+        menu.put(current, versionOf(current)!!, leave, current.walk().filter { it.isFile }.sumOf { it.length() })
+    }
+
+    /** Starts the Siren in [app]. */
+    fun start(app: File, vararg args: String): Process = run(app, listOf(java(app).path, "@app/siren.args") + args + more)
+    /** Tests start something else. */
+    internal var run: (File, List<String>) -> Process = { at, line -> ProcessBuilder(line).directory(at).start() }
+
+    /** [current] has shown its window: said by it, waited for by the one that put it there. */
+    fun isUp() { if (installed) runCatching { up.writeText(VERSION) } }
+    fun notUp() { up.delete() }
+    /** False: [p] ended before it showed a window, or has none after [ms] and was ended here. (Its first start reads every file anew, under the antivirus' eyes.) */
+    fun waitUp(p: ProcessHandle, ms: Long = 180_000): Boolean {
+        val until = System.currentTimeMillis() + ms
+        while (System.currentTimeMillis() < until) {
+            if (up.isFile) return true
+            if (!p.isAlive) return up.isFile
+            Thread.sleep(200)
+        }
+        p.destroyForcibly()
+        return false
+    }
+
+    /** What earlier changes left. A version waiting in `new` stays while it is a newer one than this. */
+    fun tidy() {
+        if (!installed) return
+        for (d in listOf(old, part)) runCatching { clear(d) }
+        if (ready() == null) runCatching { clear(fresh) }
+    }
+
+    /** The newer version that lies in `new`, whole; null: none. */
+    fun ready(): String? = versionOf(fresh)?.takeIf { whole(fresh) && PcUpdate.newer(it, version() ?: VERSION) }
+
+    /** Unpacks [zip], a Siren of [version], into `new`. Nothing outside of it is written, whatever the zip says. */
+    fun unpack(zip: File, version: String, most: Long = MOST) {
+        clear(part); clear(fresh)
+        val at = part.toPath().toAbsolutePath().normalize()
+        var left = most
+        ZipFile(zip).use { z ->
+            for (e in z.entries()) {
+                val name = e.name.replace('\\', '/')
+                if (!name.startsWith("Siren/")) throw IOException("not Siren's: $name")
+                val to = at.resolve(name.removePrefix("Siren/")).normalize()
+                if (!to.startsWith(at)) throw IOException("out of the folder: $name")
+                if (e.isDirectory) { Files.createDirectories(to); continue }
+                Files.createDirectories(to.parent)
+                z.getInputStream(e).use { i -> Files.newOutputStream(to).use { o ->
+                    val b = ByteArray(1 shl 16)
+                    while (true) { val n = i.read(b); if (n < 0) break; left -= n; if (left < 0) throw IOException("too large"); o.write(b, 0, n) }
+                } }
+            }
+        }
+        if (!whole(part) || versionOf(part) != version) throw IOException("not Siren $version")
+        move(part, fresh)
+    }
+
+    /**
+     * Siren goes from this PC: from the Start menu and Windows' list, and with [data] all it had kept there too. Its folder cannot go
+     * while Java runs out of it: Uninstall.cmd, which asked for this, takes it away after.
+     */
+    fun leave(data: File?) {
+        menu.drop()
+        if (data != null) clear(data)
+    }
+
+    /** What the user presses in Siren's settings, the same that Windows starts. */
+    fun askToLeave() { ProcessBuilder(leave.path).directory(root).start() }
+
+    private fun copy(from: File, to: File, said: (Float) -> Unit) {
+        val files = from.walk().filter { it.isFile }.toList()
+        val all = files.sumOf { it.length() }.coerceAtLeast(1)
+        var done = 0L
+        for (f in files) {
+            val t = File(to, f.relativeTo(from).path)
+            t.parentFile.mkdirs()
+            // (what is in it only, as an unpacking would)
+            f.inputStream().use { i -> t.outputStream().use { i.copyTo(it, 1 shl 16) } }
+            done += f.length()
+            said(done.toFloat() / all)
+        }
+    }
+
+    companion object {
+        /** What Windows puts Siren's windows, its entry in the Start menu and its music under. */
+        const val ID = "io.github.ihaival.siren.pc"
+        private const val MOST = 1L shl 31
+
+        /** The folder this Siren was started from, by its Java; null: from a build's classes. */
+        fun here(): File? = File(System.getProperty("java.home")).absoluteFile.parentFile?.takeIf { File(it, "app/siren.args").isFile }
+
+        /** This Windows user's; [within]: the check's, all of it in one folder. */
+        fun of(within: File? = null): PcPlace = if (within != null) PcPlace(here(), File(within, "Programs/Siren"), WindowsMenu(File(within, "Menu"), "Siren (check)"), listOf("--within", within.path))
+            else PcPlace(here(), File(System.getenv("LOCALAPPDATA") ?: System.getProperty("java.io.tmpdir"), "Programs/Siren"),
+                WindowsMenu(File(runCatching { entriesFolder() }.getOrElse { System.getProperty("java.io.tmpdir") }), "Siren"))
+
+        fun java(app: File) = File(app, "runtime/bin/javaw.exe")
+        fun whole(app: File) = listOf("Siren.cmd", "app/siren.args", "app/version.txt").all { File(app, it).isFile } && java(app).isFile
+        fun versionOf(app: File): String? = runCatching { File(app, "app/version.txt").readText().trim() }.getOrNull()?.ifEmpty { null }
+
+        /** Takes [dir] away with all that is in it. (Windows holds files a moment longer than who had them: again, for a while.) */
+        internal fun clear(dir: File, tries: Int = 40) {
+            for (n in 1..tries) {
+                if (!dir.exists() || dir.deleteRecursively()) return
+                Thread.sleep(250)
+            }
+            throw IOException("not to be taken away: $dir")
+        }
+
+        private fun move(from: File, to: File) {
+            for (n in 1..40) {
+                try { Files.move(from.toPath(), to.toPath(), ATOMIC_MOVE); return }
+                catch (e: IOException) { if (n == 40) throw e; Thread.sleep(250) }
+            }
+        }
+
+        /**
+         * Asks in Siren's own window (`--uninstall`, [leaving]), which ends with 10 for a yes, and then takes the app's folders away and
+         * itself. Only those by name: a file somebody else put beside them stays, and the folder with it.
+         * (The first lines: a small window of its own in the taskbar, not one over the question. The last line is read whole before it runs.)
+         */
+        private val UNINSTALL = listOf(
+            "@echo off",
+            "if not \"%~1\"==\"go\" (",
+            "  start \"Siren\" /min \"%~f0\" go",
+            "  exit /b",
+            ")",
+            "cd /d \"%~dp0current\" || exit",
+            "start \"\" /wait \"runtime\\bin\\javaw.exe\" @app\\siren.args --uninstall",
+            "if not errorlevel 10 exit",
+            "cd /d \"%SystemRoot%\"",
+            "for /l %%i in (1,1,30) do if exist \"%~dp0current\" (",
+            "  rd /s /q \"%~dp0current\"",
+            "  if exist \"%~dp0current\" timeout /t 1 /nobreak",
+            ")",
+            "for %%d in (new old part) do if exist \"%~dp0%%d\" rd /s /q \"%~dp0%%d\"",
+            "del \"%~dp0up\" \"%~dp0fetched.zip\"",
+            "(del \"%~f0\" & rd \"%~dp0.\") & exit",
+            "",
+        ).joinToString("\r\n")
+    }
+}

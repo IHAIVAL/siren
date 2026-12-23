@@ -122,7 +122,7 @@ import kotlin.concurrent.thread
  * What plays, and what comes next, is the phone's own too (LocalPlayback, SpotifyPlayback and PlayRouter over the core).
  * Not here yet: music servers, lyrics of a song's other versions, Canvas and Apple's moving covers.
  */
-class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir, "app")), AutoCloseable {
+class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace = PcPlace.of(dir)) : SirenApp(File(dir, "app")), AutoCloseable {
     val prefs: SharedPreferences = getSharedPreferences("siren", Context.MODE_PRIVATE)
     val settings = PcSettings(File(dir, "settings"))
     val layout = PcLayout(prefs)
@@ -144,6 +144,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
     private val sameSong by lazy { SameSong(this, quiet = false) }
     val keys: MediaKeys
     val tray: PcTray
+    val update = PcUpdate(home, one("siren-update"))
     /** Files that did not open, and when: passed over for a while. */
     private val broken = ConcurrentHashMap<String, Long>()
     /** How loud the user has it, 0–1: Siren's own sound, not Windows'. */
@@ -233,6 +234,13 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
                 if (YtmAuth.account.value?.name?.isEmpty() == true) runCatching { Ytm.library.account() }
             }
         }
+    }
+
+    /** Whether something newer is out, once a day and without a word when that cannot be told; only for the Siren that lies at its place. */
+    fun lookForUpdate(now: Long = System.currentTimeMillis()) {
+        if (!home.installed || !prefs.getBoolean(PcUpdate.AUTO, true) || now - prefs.getLong("pc_update_last", 0) in 0 until 24 * 3_600_000L) return
+        prefs.edit().putLong("pc_update_last", now).apply()
+        update.look(quiet = true)
     }
 
     // ---- YouTube Music
@@ -673,6 +681,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
         "spotify: ${spotify.step}, ${if (auth.loggedIn) "signed in" else "signed out"}, WebView2 ${spotify.engine}, Widevine ${spotify.widevine}",
         "youtube music: ${if (YtmAuth.signedIn) "signed in" else "signed out"}, " + songless("${YtmItx.lastLine ?: "no song asked"}, tokens ${YtmItx.guardLine()}" +
             listOfNotNull(YtmStream.lastMiss, YtmStream.lastBreak).joinToString("") { ", $it" }),
+        "place: ${if (home.installed) "installed" else if (home.here == null) "none" else "unpacked"}, there ${home.version()}, update ${update.step.value}",
         "label: ${label ?: "not tried"}", "touch: $touch", "media keys: ${keys.said}", "taskbar: ${tray.said}",
         "errors: " + spotify.errors.takeLast(8).joinToString(" | ").ifEmpty { "none" },
     ).joinToString("\n")

@@ -137,7 +137,9 @@ private fun Main(app: PcApp) {
         GroupRow(stringResource(R.string.pc_close_to_tray), BIcon.DEVICE) { OneUiSwitch(keep) { keep = it; m.prefs.edit().putBoolean(PcTray.KEEP, it).apply() } }
     }
     Caption(stringResource(R.string.pc_close_to_tray_note))
-    Group(null) { GroupRow(stringResource(R.string.set_about), BIcon.INFO, "Siren PC $VERSION", { go("about") }) }
+    val update by app.update.step.collectAsState()
+    val newer = when (val u = update) { is PcUpdate.Step.Found -> u.release.version; is PcUpdate.Step.Ready -> u.version; else -> null }
+    Group(null) { GroupRow(stringResource(R.string.set_about), BIcon.INFO, newer?.let { stringResource(R.string.upd_available, it) } ?: "Siren PC $VERSION", { go("about") }) }
 }
 
 // ---- the user's folders
@@ -418,4 +420,56 @@ private fun About(app: PcApp) {
         GroupRow(stringResource(R.string.pc_report), BIcon.LIST, onClick = { copy(app.report()); Toast.makeText(app, R.string.copied, Toast.LENGTH_SHORT).show() })
     }
     Caption(stringResource(R.string.pc_report_note))
+    Group(stringResource(R.string.upd_group)) { Update(app) }
+    if (app.home.installed) Caption(stringResource(R.string.pc_update_note))
+    Home(app)
+}
+
+/** What is known of newer versions, and what a press does about it. Nothing is fetched or replaced without one. */
+@Composable
+private fun Update(app: PcApp) {
+    val step by app.update.step.collectAsState()
+    val installed = app.home.installed
+    fun page(r: PcUpdate.Release) { runCatching { app.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(r.page))) } }
+    when (val s = step) {
+        PcUpdate.Step.Idle -> GroupRow(stringResource(R.string.upd_check), BIcon.DOWNLOAD, onClick = { app.update.look() })
+        PcUpdate.Step.Asking -> GroupRow(stringResource(R.string.upd_check), BIcon.DOWNLOAD, "…")
+        PcUpdate.Step.Latest -> GroupRow(stringResource(R.string.upd_check), BIcon.CHECK, stringResource(R.string.upd_latest), { app.update.look() })
+        is PcUpdate.Step.Found -> GroupRow(stringResource(R.string.upd_available, s.release.version), BIcon.DOWNLOAD,
+            if (installed) stringResource(R.string.pc_update_fetch, (s.release.bytes / 1_000_000).toInt()) else stringResource(R.string.pc_update_page),
+            { if (installed) app.update.fetch(s.release) else page(s.release) })
+        is PcUpdate.Step.Fetching -> GroupRow(stringResource(R.string.upd_downloading), BIcon.DOWNLOAD, "${(s.done * 100).toInt()}%")
+        is PcUpdate.Step.Ready -> GroupRow(stringResource(R.string.pc_update_ready, s.version), BIcon.CHECK, stringResource(R.string.pc_update_restart),
+            { if (!app.update.replace(app.tray.quit)) app.say(app.getString(R.string.pc_fell_back)) })
+        is PcUpdate.Step.Failed -> GroupRow(s.release?.let { stringResource(R.string.upd_available, it.version) } ?: stringResource(R.string.upd_check), BIcon.DOWNLOAD, stringResource(when (s.why) {
+            PcUpdate.Why.REACH -> if (s.release == null) R.string.upd_failed else R.string.pc_update_broken
+            PcUpdate.Why.WRONG -> R.string.pc_update_wrong
+            PcUpdate.Why.ROOM -> R.string.pc_no_room
+        }), { s.release?.let { app.update.fetch(it) } ?: app.update.look() })
+    }
+    if (!installed) return
+    var auto by remember { mutableStateOf(app.prefs.getBoolean(PcUpdate.AUTO, true)) }
+    GroupSeparator()
+    GroupRow(stringResource(R.string.upd_auto), BIcon.INFO) { OneUiSwitch(auto) { auto = it; app.prefs.edit().putBoolean(PcUpdate.AUTO, it).apply() } }
+}
+
+/** Onto this PC, or away from it. */
+@Composable
+private fun Home(app: PcApp) {
+    val home = app.home
+    if (home.here == null) return
+    if (home.installed) {
+        Group(null) { GroupRow(stringResource(R.string.pc_leave_row), BIcon.CLOSE, onClick = { runCatching { home.askToLeave() } }) }
+        Caption(stringResource(R.string.pc_leave_row_note))
+        return
+    }
+    val there = remember { home.version() }
+    Group(null) {
+        GroupRow(stringResource(R.string.pc_place), BIcon.DEVICE, there?.let { stringResource(R.string.pc_place_over, it, VERSION) }, {
+            if (!home.speakable()) app.say(app.getString(R.string.pc_place_name))
+            else if (home.root.apply { mkdirs() }.usableSpace < 1_500_000_000) app.say(app.getString(R.string.pc_no_room))
+            else if (runCatching { home.start(home.here, "--place", "${ProcessHandle.current().pid()}") }.isSuccess) app.tray.quit()
+        })
+    }
+    Caption(stringResource(R.string.pc_place_note))
 }

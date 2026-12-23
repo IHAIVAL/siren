@@ -82,6 +82,10 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         if (app.label != "no Spotify window") wrong += "the look for Spotify's window: ${app.label}"
         val net = runCatching { UrlHttp.request("GET", "https://api.spotify.com/v1/me", emptyMap(), null).code }
         if (net.getOrNull() != 401) wrong += "no secure way to Spotify: $net"
+        // (GitHub may be tired of this machine's address: only that something was said)
+        app.update.look()
+        waitFor(30) { app.update.step.value.let { it != PcUpdate.Step.Idle && it != PcUpdate.Step.Asking } }
+        if (app.update.step.value == PcUpdate.Step.Asking) wrong += "the look for a newer version did not end"
         File(out, "report.txt").writeText(app.report() + "\n\n" + (if (wrong.isEmpty()) "OK" else wrong.joinToString("\n") { "FAIL $it" }) + "\n")
         app.close()
         exitProcess(if (wrong.isEmpty()) 0 else 1)

@@ -1,3 +1,9 @@
+import java.awt.RenderingHints
+import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import javax.imageio.ImageIO
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
 plugins {
@@ -177,6 +183,36 @@ fun classArchive(to: File) {
     logger.lifecycle("${tour.resolve("start.txt").readText()} without the archive; ${classes.readLines().size} classes, ${archive.length() / 1024 / 1024} MB")
 }
 
+/** The app's picture as Windows wants it for the Start menu and its list of apps: one file with a PNG for each size. */
+fun icon(png: File, to: File) {
+    val whole = ImageIO.read(png)
+    val sizes = listOf(16, 20, 24, 32, 40, 48, 64, 256)
+    val pictures = sizes.map { px ->
+        var b = whole
+        // (halved step by step: in one step most of its pixels would not be looked at)
+        while (b.width > px) {
+            val half = maxOf(px, b.width / 2)
+            b = BufferedImage(half, half, BufferedImage.TYPE_INT_ARGB).also {
+                val g = it.createGraphics()
+                g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
+                g.drawImage(b, 0, 0, half, half, null)
+                g.dispose()
+            }
+        }
+        ByteArrayOutputStream().also { check(ImageIO.write(b, "png", it)) }.toByteArray()
+    }
+    val out = ByteBuffer.allocate(6 + 16 * sizes.size + pictures.sumOf { it.size }).order(ByteOrder.LITTLE_ENDIAN)
+    out.putShort(0).putShort(1).putShort(sizes.size.toShort())
+    var at = 6 + 16 * sizes.size
+    for ((px, p) in sizes.zip(pictures)) {
+        // (0: 256 pixels)
+        out.put(px.toByte()).put(px.toByte()).put(0).put(0).putShort(1).putShort(32).putInt(p.size).putInt(at)
+        at += p.size
+    }
+    pictures.forEach { out.put(it) }
+    to.writeBytes(out.array())
+}
+
 /**
  * The app's folder as it is given to the user. jpackage's SirenPc.exe is Java's launcher with our name written into it, signed by
  * no one, and Defender refused it on the user's PC (Trojan:Win32/Ulthar.A!ml, a guess by machine learning). So the app starts the
@@ -201,6 +237,9 @@ tasks.register<Sync>("handOver") {
         val args = all("java-options").filterNot { it.startsWith("-Djpackage") } + listOf("-cp", all("app.classpath").joinToString(";")) + all("app.mainclass")
         val to = out.get().asFile
         to.resolve("app/siren.args").writeText(args.joinToString("\n") { "\"$it\"" })
+        // (what PcPlace.kt and PcUpdate.kt know a Siren's folder and its version by)
+        to.resolve("app/version.txt").writeText("$version")
+        icon(file("src/main/resources/siren.png"), to.resolve("app/siren.ico"))
         if (windows) classArchive(to)
         // (Java finds its own files by the PC's code page: a folder whose name that page has no letters for cannot be started from, by its short name neither)
         to.resolve("Siren.cmd").writeText(listOf("@echo off", "cd /d \"%~dp0\"", "start \"\" \"runtime\\bin\\javaw.exe\" @app\\siren.args %*", "").joinToString("\r\n"))

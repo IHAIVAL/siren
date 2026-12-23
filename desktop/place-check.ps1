@@ -1,0 +1,93 @@
+# Siren's way onto a PC and away again, on a real Windows, with the folder that is handed over (PcPlace.kt): from an unpacked zip to
+# its place, a newer one over it while it runs, one that cannot start (the one before must come back), and away through the same
+# Uninstall.cmd that Windows starts. All of it in a folder, an entry and a line of its own ("Siren (check)").
+#   pwsh desktop/place-check.ps1 -Siren <folder> -In <folder to do it in> -Out <folder for what it says>       ends with 1 when something is wrong
+param([Parameter(Mandatory)][string]$Siren, [Parameter(Mandatory)][string]$In, [Parameter(Mandatory)][string]$Out)
+$ErrorActionPreference = "Stop"
+$root = "$In\Programs\Siren"; $line = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Siren (check)"
+$lines = [System.Collections.Generic.List[string]]::new(); $script:wrong = $false
+function Say($s) { $lines.Add("$s"); Write-Host $s }
+function Must($what, $ok) { if ($ok) { Say "ok    $what" } else { Say "FAIL  $what"; $script:wrong = $true } }
+function Until($seconds, [scriptblock]$is) { foreach ($i in 1..($seconds * 4)) { if (& $is) { return $true }; Start-Sleep -Milliseconds 250 }; return $false }
+function Running { @(Get-Process javaw -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$In\*" }) }
+function Version { if (Test-Path "$root\current\app\version.txt") { (Get-Content "$root\current\app\version.txt" -Raw).Trim() } else { "none" } }
+function Listed { (Get-ItemProperty $line -ErrorAction SilentlyContinue).DisplayVersion }
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type -Namespace W -Name U -MemberDefinition @'
+[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool GetWindowRect(System.IntPtr w, int[] r);
+[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, System.UIntPtr e);
+'@
+[W.U]::SetProcessDPIAware() | Out-Null
+function Picture($name) {
+    $s = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $b = [System.Drawing.Bitmap]::new($s.Width, $s.Height)
+    [System.Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size)
+    $b.Save("$Out\$name.png")
+}
+# A newer version, fetched and unpacked (a whole folder at once, as PcPlace.unpack does it: a running Siren clears half ones away)
+function Waiting($version) {
+    Copy-Item -Recurse $Siren "$In\coming"
+    Set-Content -NoNewline "$In\coming\app\version.txt" $version
+    Move-Item "$In\coming" "$root\new"
+}
+# [from]'s own Java takes its folder to the place, as a press in the settings starts it
+function Place($from) {
+    $t = [Diagnostics.Stopwatch]::StartNew()
+    $p = Start-Process -PassThru -WorkingDirectory $from "$from\runtime\bin\javaw.exe" -ArgumentList "@app\siren.args", "--place", "0", "--within", "`"$In`""
+    Start-Sleep 3; Picture "placing"
+    if (!$p.WaitForExit(300000)) { Say "FAIL  the move did not end"; $script:wrong = $true }
+    Say ("      {0:n1} s" -f $t.Elapsed.TotalSeconds)
+}
+
+mkdir -Force $In | Out-Null
+$own = (Get-Content "$Siren\app\version.txt" -Raw).Trim()
+Say "Siren $own, from an unpacked folder"
+Place $Siren
+Must "it lies at its place: $(Version)" ((Version) -eq $own)
+Must "it has shown its window" (Test-Path "$root\up")
+Must "it runs from there" ((Running).Count -eq 1)
+Must "the Start menu has it" (Test-Path "$In\Menu\Siren.lnk")
+$link = (New-Object -ComObject WScript.Shell).CreateShortcut("$In\Menu\Siren.lnk")
+Must "and leads there: $($link.TargetPath) $($link.Arguments)" ($link.TargetPath -eq "$root\current\runtime\bin\javaw.exe" -and $link.WorkingDirectory -eq "$root\current" -and (Test-Path ($link.IconLocation -replace ',0$')))
+Must "Windows' list of apps has it: $(Listed)" ((Listed) -eq $own)
+
+Say "a newer one, while that one runs"
+Waiting "99.0.0"
+Place "$root\new"
+Must "it took the place: $(Version), $(Listed)" ((Version) -eq "99.0.0" -and (Listed) -eq "99.0.0")
+Must "one runs" ((Running).Count -eq 1)
+Must "what was left behind goes" (Until 60 { !(Test-Path "$root\old") -and !(Test-Path "$root\new") })
+& "$PSScriptRoot\scan.ps1" -Path $root -Report "$Out\defender_placed.txt"
+Must "Defender finds nothing in it" ($LASTEXITCODE -eq 0)
+
+Say "one that cannot start"
+Waiting "99.1.0"
+Get-ChildItem -Recurse "$root\new\app" -Filter siren_ffi.dll | Remove-Item
+Place "$root\new"
+Must "the one before is back: $(Version), $(Listed)" ((Version) -eq "99.0.0" -and (Listed) -eq "99.0.0")
+Must "and runs" (Until 60 { (Running).Count -eq 1 })
+Start-Sleep 8; Picture "fell_back"
+
+Say "away"
+$said = (Get-ItemProperty $line).UninstallString
+cmd /c $said
+$asks = $null
+Must "it asks" (Until 60 { $script:asks = Get-Process javaw -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -like "Siren ?*" | Select-Object -First 1; $script:asks })
+Start-Sleep 3; Picture "leave"
+Must "nothing is gone before the answer" ((Version) -eq "99.0.0")
+if ($script:asks) {
+    $r = [int[]]::new(4); [W.U]::GetWindowRect($script:asks.MainWindowHandle, $r) | Out-Null
+    [W.U]::SetCursorPos($r[2] - 118, $r[3] - 52) | Out-Null
+    Start-Sleep -Milliseconds 300
+    [W.U]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80; [W.U]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+}
+Must "its folder is gone" (Until 90 { !(Test-Path $root) })
+if (Test-Path $root) { Get-ChildItem -Recurse $root | Select-Object -First 20 | ForEach-Object { Say "      left: $($_.FullName)" } }
+Must "so are the entry and the line" (!(Test-Path "$In\Menu\Siren.lnk") -and !(Test-Path $line))
+Must "none runs" ((Running).Count -eq 0)
+Must "what Siren kept of the user's is still there" ((Get-ChildItem "$In\data" -Recurse -File).Count -gt 0)
+Picture "gone"
+$lines | Set-Content -Encoding utf8 "$Out\place.txt"
+exit $(if ($script:wrong) { 1 } else { 0 })
