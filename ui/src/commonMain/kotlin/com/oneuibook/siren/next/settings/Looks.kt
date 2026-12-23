@@ -23,6 +23,8 @@ object Looks {
     const val MOTION_FIRST = "motion_over_canvas"
     /** User 12-13 "폴드에서도 가사, 곡정보, 다음재생 누를때 자동확장 이거 옵션으로": the split player takes the whole window when one of them is opened. */
     const val PANEL_EXPAND = "panel_expand"
+    /** The song info of a Spotify song or a file on the device is filled from the same song on YouTube Music too (3.16.0). */
+    const val INFO_YTM = "info_ytm"
 
     var showTotal by mutableStateOf(false)
         private set
@@ -38,6 +40,8 @@ object Looks {
     var motionFirst by mutableStateOf(false)
         private set
     var panelExpand by mutableStateOf(false)
+        private set
+    var infoYtm by mutableStateOf(true)
         private set
     /** Now-playing bar §2 (user 12-20 "재생바 물결효과도 끌수 있게"): the seek bar's wave while a song plays; off, the bar is flat. */
     const val WAVE = "seek_wave"
@@ -151,6 +155,7 @@ object Looks {
         appleMotion = p.getBoolean(APPLE_MOTION, true)
         motionFirst = p.getBoolean(MOTION_FIRST, false)
         panelExpand = p.getBoolean(PANEL_EXPAND, false)
+        infoYtm = p.getBoolean(INFO_YTM, true)
         wave = p.getBoolean(WAVE, true)
         plateauFace = p.getBoolean(PLATEAU_FACE, PLATEAU_FACE_DEFAULT)
         plateauGlow = p.getBoolean(PLATEAU_GLOW, true)
@@ -160,6 +165,6 @@ object Looks {
 
     fun set(p: SharedPreferences, key: String, on: Boolean) {
         p.edit().putBoolean(key, on).apply()
-        when (key) { SHOW_TOTAL -> showTotal = on; RAINBOW -> rainbow = on; TITLES_BELOW -> titlesBelow = on; APPLE_ARTIST -> appleArtist = on; APPLE_MOTION -> appleMotion = on; MOTION_FIRST -> motionFirst = on; PANEL_EXPAND -> panelExpand = on; WAVE -> wave = on; PLATEAU_FACE -> plateauFace = on; PLATEAU_GLOW -> plateauGlow = on; VOLUME_BAR -> volumeBar = on }
+        when (key) { SHOW_TOTAL -> showTotal = on; RAINBOW -> rainbow = on; TITLES_BELOW -> titlesBelow = on; APPLE_ARTIST -> appleArtist = on; APPLE_MOTION -> appleMotion = on; MOTION_FIRST -> motionFirst = on; PANEL_EXPAND -> panelExpand = on; INFO_YTM -> infoYtm = on; WAVE -> wave = on; PLATEAU_FACE -> plateauFace = on; PLATEAU_GLOW -> plateauGlow = on; VOLUME_BAR -> volumeBar = on }
     }
 }

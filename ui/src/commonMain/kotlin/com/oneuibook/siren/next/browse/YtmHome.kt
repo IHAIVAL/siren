@@ -63,7 +63,7 @@ object YtmHome {
     /** The app's one catalogue (signed in when the YouTube Music mode has an account, docs/YTM_MODE.md). */
     private val catalog get() = Ytm.catalog
     /** Whose feeds are kept: "" signed out, else the account's name (kept feeds never cross accounts). */
-    private fun account(): String = if (YtmAuth.signedIn) "in:" + YtmAuth.account.value?.name.orEmpty() else ""
+    internal fun account(): String = if (YtmAuth.signedIn) "in:" + YtmAuth.account.value?.name.orEmpty() else ""
 
     @Composable
     fun Root(m: BrowseModel, a: BrowseActions, tab: Tab, padding: PaddingValues) {
@@ -139,9 +139,27 @@ object YtmHome {
      * [FEED_AGAIN_MS] after the last time unless [askAgain] was called.
      */
     @Composable
-    internal fun rememberHomeFeed(again: Int): YtmFeed? = rememberFeed("home||${account()}", again, FEED_AGAIN_MS) { YtmFeeds.home(catalog, null) }.feed
+    internal fun rememberHomeFeed(again: Int): YtmFeed? = rememberFeed("home||${account()}", again, FEED_AGAIN_MS) { fuller(YtmFeeds.home(catalog, null)) }.feed
 
-    internal fun askAgain() = asked.clear()
+    /** [f] with the pages after it, [MORE_PAGES] at most, until it has something for each of the unified home's rows. */
+    private fun fuller(f: YtmFeed): YtmFeed {
+        var all = f
+        repeat(MORE_PAGES) {
+            if (all.continuation.isEmpty() || FeedPicks.of(all).full) return all
+            all = all.plus(runCatching { YtmFeeds.more(catalog, all.continuation) }.getOrNull() ?: return all)
+        }
+        return all
+    }
+
+    /** Explore's first page for the unified home and explore: asked for every six hours, across starts of the app too. */
+    @Composable
+    internal fun rememberNewMusic(again: Int): FeedState = rememberFeed("new|${account()}", again, NEW_AGAIN_MS, kept = true) { YtmFeeds.fresh(catalog) }
+
+    /** Every mood and genre for the unified explore: asked for once a day, as above. */
+    @Composable
+    internal fun rememberMoods(again: Int): FeedState = rememberFeed("moods|${account()}", again, MOODS_AGAIN_MS, kept = true) { YtmFeeds.moods(catalog) }
+
+    internal fun askAgain() { asked.clear(); pulledAt = System.currentTimeMillis() }
 
     // ---- explore
 
@@ -168,10 +186,7 @@ object YtmHome {
                 item(key = "g$gi:$title") {
                     Column(Modifier.testTag(TAG_YTM_MOODS)) {
                         ExploreTitle(title.ifEmpty { ctx.getString(R.string.ytm_moods) }, num)
-                        Rail(links, size, ExploreRows.GAP_DP, key = { it.browseId + it.params }) { i, l ->
-                            val (c1, c2) = tileColors(l.color, i)
-                            GradientTile(l.title, c1, c2, size) { m.open(Route.Listing(l.title, kind(l))) }
-                        }
+                        MoodTiles(m, links, size)
                     }
                 }
             }
@@ -191,8 +206,15 @@ object YtmHome {
         }
     }
 
+    /** Moods or genres as tiles; a tap opens what YouTube Music has for one. */
+    @Composable
+    internal fun MoodTiles(m: BrowseModel, links: List<YtmLink>, size: Dp) = Rail(links, size, ExploreRows.GAP_DP, key = { it.browseId + it.params }) { i, l ->
+        val (c1, c2) = tileColors(l.color, i)
+        GradientTile(l.title, c1, c2, size) { m.open(Route.Listing(l.title, kind(l))) }
+    }
+
     /** A mood or genre tile's two colours: YouTube Music's stripe colour and a darker one, else the charts' tile colours. */
-    private fun tileColors(argb: Long, i: Int): Pair<Color, Color> {
+    internal fun tileColors(argb: Long, i: Int): Pair<Color, Color> {
         if (argb != 0L) {
             val c = Color((argb or 0xFF000000L).toInt())
             return c to Color(c.red * 0.45f, c.green * 0.45f, c.blue * 0.45f)
@@ -210,7 +232,9 @@ object YtmHome {
         val railSq = rememberRailDp()
         val link = remember(r) { linkOf(r.kind, r.title) }
         var again by remember { mutableIntStateOf(0) }
-        val st = rememberFeed("page|${r.kind}|${account()}", again) { YtmFeeds.page(catalog, link) }
+        val st = rememberFeed("page|${r.kind}|${account()}", again) {
+            if (link.browseId == YtmFeeds.CHARTS) YtmFeeds.charts(catalog, link.params.ifEmpty { YtmFeeds.country() }) else YtmFeeds.page(catalog, link)
+        }
         PageFrame(r.title, padding, onBack = { m.back() }) {
             val f = st.feed
             if (f == null) {
@@ -238,13 +262,20 @@ object YtmHome {
     /** When each feed was last asked for in this run. */
     private val asked = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private const val FEED_AGAIN_MS = 30L * 60_000
+    private const val NEW_AGAIN_MS = 6L * 60 * 60_000
+    private const val MOODS_AGAIN_MS = 24L * 60 * 60_000
+    private const val MORE_PAGES = 2
+    /** The last pull to refresh: what was kept before it is asked for again. */
+    @Volatile private var pulledAt = 0L
 
     /** A feed being read: [feed] what is shown (kept or fresh), [failed] nothing could be read. */
-    private class FeedState(val feed: YtmFeed?, val failed: Boolean)
+    internal class FeedState(val feed: YtmFeed?, val failed: Boolean) {
+        val loading: Boolean get() = feed == null && !failed
+    }
 
     /** [load] read off the main thread: what was kept first (memory at once, the disk a frame later), then fresh. */
     @Composable
-    private fun rememberFeed(key: String, again: Int, freshMs: Long = 0, load: () -> YtmFeed): FeedState {
+    private fun rememberFeed(key: String, again: Int, freshMs: Long = 0, /** [freshMs] counts from when it was kept, not only within this run. */ kept: Boolean = false, load: () -> YtmFeed): FeedState {
         YtmKeep.use(LocalContext.current.cacheDir)
         var feed by remember(key) { mutableStateOf(YtmKeep.memory(key)) }
         var failed by remember(key) { mutableStateOf(false) }
@@ -254,6 +285,7 @@ object YtmHome {
         LaunchedEffect(key, again) {
             val at = android.os.SystemClock.elapsedRealtime()
             if (feed != null && asked[key]?.let { at - it < freshMs } == true) return@LaunchedEffect
+            if (kept && withContext(Dispatchers.IO) { YtmKeep.at(key).let { it > maxOf(pulledAt, System.currentTimeMillis() - freshMs) && YtmKeep.saved(key)?.also { f -> feed = f } != null } }) return@LaunchedEffect
             failed = false
             val got = withContext(Dispatchers.IO) { runCatching { load() } }
             got.getOrNull()?.let { f ->

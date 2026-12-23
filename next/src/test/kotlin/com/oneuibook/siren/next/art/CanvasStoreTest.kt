@@ -83,6 +83,21 @@ class CanvasStoreTest {
         assertEquals(2, f.matches.size)
     }
 
+    /** 3.16.0 (UNIFIED_GAPS_PLAN 1, item 7): a file shows its Spotify twin's Canvas once that twin is known; it is not looked for. */
+    @Test fun aFileGetsItsKnownSpotifyTwinsClip() {
+        val r = Rig()
+        r.answers = { CanvasStore.Answer(clipUrl) }
+        val file = Track(TrackId.of(com.oneuibook.siren.next.state.Source.LOCAL, "7"), "t", "a", "b", 200_000)
+        r.store.follow(PlayerState(track = file))
+        assertTrue("no twin known yet", r.asked.isEmpty())
+        assertNull("which is not 'none'", r.store.saidFor(file.id))
+        r.ytm = { a }
+        r.now += CanvasStore.RETRY_MS + 1
+        r.store.follow(PlayerState(track = file))
+        assertEquals(listOf("spotify:track:$a"), r.asked)
+        assertEquals("$a.mp4", r.store.ready.value[file.id]!!.file.name)
+    }
+
     @Test fun clipIsKeptWithItsSizeAndNeverFetchedAgain() {
         val r = Rig()
         r.answers = { CanvasStore.Answer(clipUrl) }

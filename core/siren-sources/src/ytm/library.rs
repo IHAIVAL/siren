@@ -1,7 +1,7 @@
 //! The signed-in account's library on YouTube Music: liked songs, saved playlists, albums and artists, the account's name
 //! and picture, and the playlist edits behind ＋. Signed out the lists are empty and the edits fail with 401.
 
-use super::catalog::{Answer, Catalog};
+use super::catalog::{Answer, Catalog, Error, like};
 use super::parse::{self, find, text};
 use super::{Item, Kind, add_new};
 use siren_text::json::{Object, Value};
@@ -134,6 +134,16 @@ impl Catalog {
             .put("playlistId", playlist_id(playlist))
             .put("actions", Value::Array(vec![add.into()]));
         self.call("browse/edit_playlist", body, "").map(drop)
+    }
+
+    /// Keeps the album whose songs are the playlist [list_id] ([`super::Detail::list_id`]) in the account's library, or lets
+    /// it go: for YouTube Music that is the like of that playlist.
+    pub fn save_album(&self, list_id: &str, on: bool) -> Answer<()> {
+        if !list_id.starts_with("OLAK") {
+            return Err(Error::NotAllowed("not an album".into()));
+        }
+        let target = Object::new().put("target", Object::new().put("playlistId", list_id));
+        self.call(like(on), target, "").map(drop)
     }
 
     /// A new private playlist; its id ("PL…"), empty when YouTube did not say.

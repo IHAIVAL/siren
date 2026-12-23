@@ -154,10 +154,33 @@ class MotionStoreTest {
         assertFalse(r.store.ready.value.containsKey(nc("1").id))
     }
 
-    @Test fun otherSourcesAreLeftOut() {
+    // (3.16.0: a file is looked for as well, see below; this said never)
+    @Test fun songsWithoutAnAlbumsNameAreLeftOut() {
         val r = Rig()
-        r.store.follow(state(Track(TrackId.of(Source.LOCAL, "5"), "t", "a", "b")))
+        r.store.follow(state(Track(TrackId.of(Source.LOCAL, "5"), "t", "a", "")))
+        r.store.follow(state(Track(TrackId.of(Source.LOCAL, "6"), "t", "", "b")))
+        r.store.follow(state(Track(TrackId.of(Source.YTM, "dQw4w9WgXcQ"), "t", "a", "")))
         assertTrue(r.albumsAsked.isEmpty())
+    }
+
+    /** 3.16.0 (UNIFIED_GAPS_PLAN 1, item 7): a file's moving cover is its album's, whatever number the phone gives the file. */
+    @Test fun aFileGetsItsAlbumsClipByTheAlbumsNames() {
+        val r = Rig()
+        fun file(n: String) = Track(TrackId.of(Source.LOCAL, n), "t$n", "Vaundy", "strobo")
+        r.store.follow(state(file("5")))
+        assertEquals("looked for like any song: ${r.albumsAsked}", 1, r.albumsAsked.size)
+        val clip = r.store.ready.value[file("5").id]!!
+        r.store.follow(state(file("6")))
+        assertEquals("another song of it, or the same file numbered anew: not looked for again", 1, r.albumsAsked.size)
+        assertEquals(clip.file, r.store.ready.value[file("6").id]!!.file)
+        // (the album's page is the same record)
+        var found = 0
+        val page = MotionStore.pageKey(MotionStore.localAlbum("Vaundy", "strobo"))
+        r.store.followPage(page) { found++; MotionStore.Look("") }
+        assertEquals(0, found)
+        assertEquals(clip.file, r.store.pages.value[page]!!.file)
+        assertTrue(listOf("spotify:album:5", "ytm:MPREb_x", MotionStore.localAlbum("a", "b")).all(MotionStore::byName))
+        assertFalse("a playlist has no album's names", listOf("spotify:playlist:5", "ytm:VLPLx", "lalbum").any(MotionStore::byName))
     }
 
     /** b83 item 7: an album page gets the same kept file as its songs, looked up once, under the same settings. */

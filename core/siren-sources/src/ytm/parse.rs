@@ -668,6 +668,12 @@ pub fn detail(res: &Value, browse_id: &str, kind: Kind, fallback_title: &str) ->
         more_songs: String::new(),
         channel_id: String::new(),
         subscribed: None,
+        about: String::new(),
+        subscribers: String::new(),
+        listeners: String::new(),
+        list_id: String::new(),
+        saved: None,
+        plays: Vec::new(),
     };
     let headers = [
         "musicResponsiveHeaderRenderer",
@@ -736,8 +742,27 @@ pub fn detail(res: &Value, browse_id: &str, kind: Kind, fallback_title: &str) ->
             id
         };
         d.subscribed = (!d.channel_id.is_empty()).then(|| b.bool("subscribed", false));
+        d.subscribers = text(b.child("longSubscriberCountText"));
+    }
+    if kind == Kind::Album {
+        d.plays = plays(res, &d.tracks);
     }
     d
+}
+
+/// How often each of [tracks] was played: the text of its row after the title and the artist.
+fn plays(res: &Value, tracks: &[Item]) -> Vec<String> {
+    let rows = rows_of(res);
+    let of = |t: &Item| {
+        let row = rows.iter().find(|r| video_id_in(r) == t.id)?;
+        row.array("flexColumns")?.get(2).map(|c| text(Some(c)))
+    };
+    let all: Vec<String> = tracks.iter().map(|t| of(t).unwrap_or_default()).collect();
+    if all.iter().all(String::is_empty) {
+        Vec::new()
+    } else {
+        all
+    }
 }
 
 fn read_header(d: &mut Detail, h: &Value) {
@@ -771,6 +796,23 @@ fn read_header(d: &mut Detail, h: &Value) {
     }
     if !image.ends_with("/hqdefault.jpg") {
         d.image = image;
+    }
+    if d.kind != Kind::Playlist {
+        // (an album's is a shelf of its own inside the header)
+        let about = h.child("description");
+        let shelf = about.and_then(|a| a.child("musicDescriptionShelfRenderer"));
+        d.about = text(shelf.and_then(|s| s.child("description")).or(about));
+        d.listeners = text(h.child("monthlyListenerCount"));
+    }
+    if d.kind == Kind::Album {
+        let lists = collect(h, "watchPlaylistEndpoint");
+        let lists = lists.iter().map(|w| w.text("playlistId"));
+        d.list_id = lists.into_iter().find(|id| id.starts_with("OLAK")).unwrap_or_default();
+        let kept = collect(h, "toggleButtonRenderer");
+        let kept = kept
+            .iter()
+            .find(|b| text_at(b, &["defaultIcon"], "iconType") == "BOOKMARK_BORDER");
+        d.saved = kept.map(|b| b.bool("isToggled", false));
     }
 }
 

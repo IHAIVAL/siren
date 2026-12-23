@@ -84,8 +84,9 @@ object Poured {
 
     /**
      * Old drawPouredCover: the cover at its resting place and its mirror under it, fading over the cover's height, blurred.
+     * Not [keep]: for one drawing only (a [Stage] that is still), neither kept nor counted.
      */
-    internal fun make(src: Bitmap, place: FloatArray): Page {
+    internal fun make(src: Bitmap, place: FloatArray, keep: Boolean = true): Page {
         val ph = max(2, place[4].roundToInt())
         val b = Bitmap.createBitmap(W, ph, Bitmap.Config.ARGB_8888)
         val bc = Canvas(b)
@@ -102,6 +103,7 @@ object Poured {
         Blur.box3(px, W, ph, max(1, (W / BLUR_DIV).roundToInt()))
         Blur.dither(px, W)
         b.setPixels(px, 0, W, 0, 0, W, ph)
+        if (!keep) return Page(src, place.copyOf(), b)
         Stage.pouredMade.incrementAndGet()
         return Page(src, place.copyOf(), b).also { page ->
             synchronized(pages) {

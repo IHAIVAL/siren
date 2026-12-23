@@ -22,4 +22,8 @@
     <string name="cover_reset">Original cover</string>
     <string name="exp_fresh_tracks">Recommended tracks</string>
     <string name="exp_discover_albums">Albums for your taste</string>
+    <!-- By genre and folder (docs/UNIFIED_GAPS_PLAN.md 3.3) -->
+    <string name="lib_folders">Folders</string>
+    <string name="exp_device_genres">Genres on this device</string>
+    <string name="exp_device_folders">Folders on this device</string>
 </resources>

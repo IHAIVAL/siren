@@ -65,12 +65,15 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.spotify.ApiError
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
+import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ui.LocalMenus
 import com.oneuibook.siren.next.ui.PlayerMotion
 import com.oneuibook.siren.next.ui.SirenField
 import com.oneuibook.siren.next.ui.fingerDrag
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.util.concurrent.Executor
 
@@ -147,6 +150,19 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
         }
     }
 
+    /** A YouTube Music list's [songs] put into what plays as [enqueue] puts one, in their order; said once. */
+    fun enqueueAll(a: BrowseActions, songs: List<BrowseItem>, next: Boolean) {
+        val e = songs.mapNotNull { com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromItem(it) }
+        val taken = e.takeWhile { a.enqueue(it, next) == com.oneuibook.siren.next.core.ffi.Added.YES }
+        say(if (taken.isEmpty()) R.string.queue_cant else if (next) R.string.play_next_added else R.string.added_to_queue)
+    }
+
+    /**
+     * The signed-in YouTube Music account's playlists: its own, and those of others it keeps, which YouTube Music does not
+     * tell apart (it refuses a song for one of those). Its own lists of liked songs and episodes are none.
+     */
+    fun ytmPlaylists(): List<BrowseItem> = YtmLibraryPages.load(YtmLibraryPages.PLAYLISTS).filter(::takesSongs).map(com.oneuibook.siren.next.ytm.Ytm::item)
+
     /** The playlists a song can go in: the user's own and the collaborative ones (old addToPlaylistDialog). */
     fun ownPlaylists(): List<BrowseItem> {
         val all = Items.of(spotify.page("/me/playlists?limit=50"))
@@ -159,7 +175,10 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
     }
 
     fun addTo(playlist: BrowseItem, song: BrowseItem) = io.execute {
-        runCatching { spotify.change("POST", "/playlists/${playlist.id}/items", JSONObject().put("uris", org.json.JSONArray().put(song.uri)).toString()) }
+        runCatching {
+            if (isYtmSong(song)) com.oneuibook.siren.next.ytm.Ytm.library.addToPlaylist(playlist.id, song.id)
+            else spotify.change("POST", "/playlists/${playlist.id}/items", JSONObject().put("uris", org.json.JSONArray().put(song.uri)).toString())
+        }
             .fold({ say(R.string.pl_added) }, { e -> say(if ((e as? ApiError)?.code in setOf(401, 403)) R.string.pl_relogin_scope else R.string.action_failed) })
     }
 
@@ -175,6 +194,14 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
     }
 
     fun create(name: String, song: BrowseItem) = io.execute {
+        if (isYtmSong(song)) {
+            runCatching { com.oneuibook.siren.next.ytm.Ytm.library.createPlaylist(name, listOf(song.id)) }.fold({
+                say(R.string.pl_created)
+                // (the library and home show it)
+                runCatching { YtmLibraryPages.load(YtmLibraryPages.PLAYLISTS) }
+            }, { say(R.string.action_failed) })
+            return@execute
+        }
         val id = me()
         if (id.isNullOrEmpty()) { say(R.string.action_failed); return@execute }
         runCatching {
@@ -202,6 +229,9 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
 
         /** A YouTube Music song or video row (a search's, a page's): its menu is its own. */
         fun isYtmSong(it: BrowseItem): Boolean = it.type == YTM_ROW || com.oneuibook.siren.next.ytm.Ytm.isYtmSong(it)
+
+        /** A playlist of YouTube Music's that is somebody's own making, not one of its automatic ones. */
+        internal fun takesSongs(p: com.oneuibook.siren.next.ytm.YtmItem): Boolean = p.id.removePrefix("VL").startsWith("PL")
 
         /** Spotify's own "<artist> Radio" playlist among search results (exact name first, then a loose one). */
         fun pickArtistRadio(search: JSONObject?, artist: String): String? {
@@ -231,6 +261,17 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
             return "https://open.spotify.com/$type/$id"
         }
 
+        /** [it]'s page in the YouTube Music app, else in the browser. */
+        fun openInYtm(c: Context, it: BrowseItem) {
+            val page = Uri.parse(YtmPages.webUrl(it) ?: return)
+            fun view() = Intent(Intent.ACTION_VIEW, page).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            try {
+                c.startActivity(view().setPackage("com.google.android.apps.youtube.music"))
+            } catch (_: ActivityNotFoundException) {
+                runCatching { c.startActivity(view()) }
+            }
+        }
+
         fun openInSpotify(c: Context, uri: String) {
             try {
                 c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage("com.spotify.music")
@@ -240,10 +281,42 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
             }
         }
 
+        /**
+         * What "공유" on [it] sends: [it] itself where it has a page on the web; for a file, the same song on Spotify or
+         * YouTube Music when [there] knows it already (nobody is asked); null: there is nothing to share it by.
+         */
+        fun shareable(there: Elsewhere?, it: BrowseItem): BrowseItem? {
+            if (it.type == YTM_ROW) return it.copy(type = com.oneuibook.siren.next.ytm.Ytm.TYPE_SONG)
+            if (it.type != com.oneuibook.siren.next.local.LocalLibrary.TYPE_TRACK) return it.takeIf { webUrl(it.uri) != null || YtmPages.webUrl(it) != null }
+            there?.known(it, Source.SPOTIFY)?.substringAfter(':')?.let { id -> return it.copy(type = "track", id = id, uri = "spotify:track:$id") }
+            return there?.known(it, Source.YTM)?.substringAfter(':')?.let { id ->
+                it.copy(type = com.oneuibook.siren.next.ytm.Ytm.TYPE_SONG, id = id, uri = "ytm:$id")
+            }
+        }
+
+        /**
+         * "공유" on [it]: a song's, an album's or a playlist's pictures to pick from, its link in one tap beside them (user
+         * 12-23 "곡 공유창도 비슷하게"; docs/LYRICS_SHARE_PLAN.md); where there are none (the PC, an artist), the link at once.
+         * False: nothing to share it by.
+         */
         fun share(c: Context, it: BrowseItem): Boolean {
             val url = webUrl(it.uri) ?: YtmPages.webUrl(it) ?: return false
             val text = listOf(it.title, it.subtitle).filter { s -> s.isNotBlank() }.joinToString(" · ")
-            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, if (text.isEmpty()) url else "$text\n$url")
+            val link = if (text.isEmpty()) url else "$text\n$url"
+            val app = c.applicationContext as? com.oneuibook.siren.next.SirenApp
+            if (!SHARE_PICTURES || app == null || !pictured(it)) return shareLink(c, link)
+            val now = app.store.value.track?.takeIf { t -> t.id.local == it.id }
+            // (a YouTube Music row's line says more than who sings it)
+            val by = if (com.oneuibook.siren.next.ytm.Ytm.isYtm(it)) it.artistName.ifEmpty { it.subtitle } else it.subtitle
+            app.sharing = ShareJob(it.title, by, it.bigImage ?: it.image, now, link = link)
+            return true
+        }
+
+        private fun pictured(it: BrowseItem) = it.isTrack || isYtmSong(it) || it.type in setOf("album", "playlist", com.oneuibook.siren.next.ytm.Ytm.TYPE_ALBUM, com.oneuibook.siren.next.ytm.Ytm.TYPE_PLAYLIST)
+
+        /** Sends [text], a link and what it is of, as it is. */
+        fun shareLink(c: Context, text: String): Boolean {
+            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
             return runCatching { c.startActivity(Intent.createChooser(send, c.getString(R.string.share)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
         }
     }
@@ -253,6 +326,27 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
 data class SharePick(val songs: List<BrowseItem>, val subtitle: String, val art: String?)
 
 private class Entry(val title: String, val icon: BIcon, val run: () -> Unit)
+
+/**
+ * What a file can do by the same song elsewhere: its radio, from the song on YouTube Music (looked for when it is tapped),
+ * and "공유" when its page is known already.
+ */
+private fun MutableList<Entry>.addByPair(m: BrowseModel, a: BrowseActions, ctx: Context, it: BrowseItem) {
+    val there = m.elsewhere ?: return
+    if (Source.YTM in there.sources(it)) add(Entry(ctx.getString(R.string.radio_song), BIcon.INFINITY) {
+        val name = ctx.getString(sourceName(Source.YTM))
+        m.ui.launch {
+            if (!there.isFound(it, Source.YTM)) m.menu.say(ctx.getString(R.string.elsewhere_looking, name))
+            val id = withContext(Dispatchers.IO) { runCatching { there.find(it, Source.YTM) }.getOrNull() }?.substringAfter(':')
+            if (id == null) m.menu.say(ctx.getString(R.string.elsewhere_none, name)) else a.ytmRadio(com.oneuibook.siren.next.ytm.YtmItem(
+                com.oneuibook.siren.next.ytm.YtmKind.SONG, id, it.title, artist = it.artistName.ifEmpty { it.subtitle }, album = it.albumName,
+                durationMs = it.durationMs), ctx.getString(R.string.ytm_radio_name, it.title))
+        }
+    })
+    ItemMenu.shareable(there, it)?.let { s ->
+        add(Entry(ctx.getString(R.string.share), BIcon.LINK) { if (!ItemMenu.share(ctx, s)) m.menu.say(R.string.action_failed) })
+    }
+}
 
 /** The song menu and the playlist picker over the browse pages, and the notice line (old GlassMenu sheet look). */
 @Composable
@@ -295,13 +389,15 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions) {
             if (it.artistUri.isNotEmpty()) add(Entry(goAr, BIcon.ARTIST) {
                 m.open(Route.Detail(BrowseItem(com.oneuibook.siren.next.local.LocalLibrary.TYPE_ARTIST, it.artistUri, it.artistUri, it.artistName)))
             })
+            addByPair(m, a, ctx, it)
         } else if (ItemMenu.isYtmSong(it)) buildList {
             // (b106, user 12-13 "유튭뮤 검색 결과에도 삼점메뉴 넣기": a YouTube Music song's own menu. Not in it: Spotify's
-            // playlists, which take Spotify's songs only)
+            // playlists, which take Spotify's songs only; the account's own on YouTube Music are, 3.16.0)
             val y = com.oneuibook.siren.next.ytm.Ytm.ytmItem(it)
             add(Entry(play, BIcon.PLAY_SMALL) { a.playYtm(listOf(y), 0) })
             addQueue()
-            if (m.playlists != null) add(Entry(addShared, BIcon.QUEUE) { share1() })
+            if (com.oneuibook.siren.next.ytm.Ytm.library.signedIn) add(Entry(ctx.getString(R.string.ytm_pl_add), BIcon.QUEUE) { menu.picking = it })
+            if (m.playlists != null) add(Entry(addShared, BIcon.LIST) { share1() })
             if (it.albumUri.isNotEmpty()) add(Entry(goAl, BIcon.ALBUM) {
                 m.openYtm(com.oneuibook.siren.next.ytm.YtmItem(com.oneuibook.siren.next.ytm.YtmKind.ALBUM, it.albumUri, it.albumName))
             })
@@ -309,7 +405,9 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions) {
                 m.openYtm(com.oneuibook.siren.next.ytm.YtmItem(com.oneuibook.siren.next.ytm.YtmKind.ARTIST, it.artistUri, it.artistName))
             })
             add(Entry(radio, BIcon.INFINITY) { a.ytmRadio(y, ytmRadio) })
-            add(Entry(share, BIcon.LINK) { if (!ItemMenu.share(ctx, it.copy(type = com.oneuibook.siren.next.ytm.Ytm.TYPE_SONG))) menu.say(R.string.action_failed) })
+            val page = it.copy(type = com.oneuibook.siren.next.ytm.Ytm.TYPE_SONG)
+            add(Entry(ctx.getString(R.string.open_in_ytm), BIcon.LINK) { ItemMenu.openInYtm(ctx, page) })
+            add(Entry(share, BIcon.LINK) { if (!ItemMenu.share(ctx, page)) menu.say(R.string.action_failed) })
         } else buildList {
             add(Entry(play, BIcon.PLAY_SMALL) { a.playUris(listOf(it.uri), 0) })
             if (it.isTrack) addQueue() else add(Entry(queue, BIcon.LIST) { menu.addToQueue(it) })
@@ -365,13 +463,29 @@ private fun StandInAsk(menu: ItemMenu, a: ItemMenu.Ask) {
     }
 }
 
+/** The YouTube Music account's playlists: as they were read last at once, then read again. */
+@Composable
+private fun rememberYtmPlaylists(menu: ItemMenu): Loaded<List<BrowseItem>> {
+    var v by remember {
+        mutableStateOf(YtmLibraryPages.kept(YtmLibraryPages.PLAYLISTS)?.filter(ItemMenu::takesSongs)?.map(com.oneuibook.siren.next.ytm.Ytm::item)
+            ?.let { Loaded.Ok(it, false) } ?: Loaded.Loading)
+    }
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) { runCatching { menu.ytmPlaylists() } }
+            .onSuccess { v = Loaded.Ok(it, true) }.onFailure { e -> if (v !is Loaded.Ok) v = Loaded.Failed(0, e.message.orEmpty()) }
+    }
+    return v
+}
+
+/** Where a song goes: the user's playlists on Spotify, a YouTube Music song's on YouTube Music. */
 @Composable
 private fun PlaylistPicker(m: BrowseModel, song: BrowseItem) {
     val menu = m.menu
-    val got = rememberLoaded(m.spotify, "pick" to song.uri) { menu.ownPlaylists() }
+    val ytm = ItemMenu.isYtmSong(song)
+    val got = if (ytm) rememberYtmPlaylists(menu) else rememberLoaded(m.spotify, "pick" to song.uri) { menu.ownPlaylists() }
     var naming by remember { mutableStateOf(false) }
     val name = remember { TextFieldState() }
-    Sheet(key = "pick:" + song.uri, title = stringResource(R.string.pl_add_track), subtitle = song.title, art = song.image, onClose = { menu.picking = null }) { dismiss ->
+    Sheet(key = "pick:" + song.uri, title = stringResource(if (ytm) R.string.ytm_pl_add else R.string.pl_add_track), subtitle = song.title, art = song.image, onClose = { menu.picking = null }) { dismiss ->
         if (!naming) SheetRow("+ " + stringResource(R.string.pl_create), BIcon.PLUS) { naming = true }
         else NameRow(name) { if (name.text.isNotBlank()) { dismiss(); menu.create(name.text.trim().toString(), song) } }
         when (got) {

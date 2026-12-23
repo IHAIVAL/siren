@@ -5,7 +5,6 @@ import androidx.compose.ui.semantics.getOrNull
 import com.oneuibook.siren.next.browse.BrowseItem
 import com.oneuibook.siren.next.browse.ItemMenu
 import com.oneuibook.siren.next.browse.MyMotionAsk
-import com.oneuibook.siren.next.browse.ShareLines
 import com.oneuibook.siren.next.browse.SharePick
 import com.oneuibook.siren.next.browse.TAG_SHEET_HEAD
 import com.oneuibook.siren.next.browse.Tab
@@ -52,7 +51,6 @@ class SmallMotionSheetsTest : SmallMotionRig() {
             "lyrics link" to { app.linking = t },
             "lyrics info" to { app.lyricsInfo = t },
             "lyrics edit" to { app.editing = t },
-            "lyrics to share" to { app.sharing = ShareLines(t, List(12) { i -> "Line $i of the song" }, 3) },
             "my moving cover" to { app.myMotionAsk = MyMotionAsk(t, t.artist, t.album, t.artUrl) },
         )
         for ((name, open) in sheets) {

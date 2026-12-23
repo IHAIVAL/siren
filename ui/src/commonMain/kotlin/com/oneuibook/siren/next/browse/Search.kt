@@ -4,6 +4,9 @@ import androidx.compose.foundation.text.input.TextFieldState
 import com.oneuibook.siren.next.core.CoreNet
 import com.oneuibook.siren.next.core.wire
 import android.content.SharedPreferences
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,6 +51,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
@@ -94,6 +107,13 @@ class SearchState(private val prefs: SharedPreferences) {
     fun pick(s: SearchScope) {
         picked = s
         prefs.edit().putString(SearchScope.PREF, s.key).apply()
+    }
+
+    /** 통합 was entered (3.16.0): searches start at every source, not at the one picked while the pages were one source's. */
+    fun startAll() {
+        if (picked == SearchScope.ALL) return
+        picked = null
+        prefs.edit().remove(SearchScope.PREF).apply()
     }
 
     /** The kind picked among the chips; null: every kind, the top result first. Gone with the term. */
@@ -214,7 +234,7 @@ fun SearchPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
             item(key = "filters") { SearchParts.Filters(s, u) }
             when (u.view) {
                 // (no genres where Spotify isn't searched: its tiles are Spotify searches)
-                SearchUi.View.EMPTY -> browse(s, genres = SearchPlan.genres(scope), cols, pageW)
+                SearchUi.View.EMPTY -> browse(s, m.genreCovers.takeIf { SearchPlan.genres(scope) }, cols, pageW)
                 SearchUi.View.NO_SOURCE -> item(key = "none") { Caption(stringResource(R.string.search_no_source)) }
                 SearchUi.View.LIST -> with(SearchParts) { list(u, s, t, liked) }
                 SearchUi.View.RESULTS -> with(SearchParts) { results(u, s, t, m, a, liked) }
@@ -239,8 +259,9 @@ fun SquareCard(it: BrowseItem, size: androidx.compose.ui.unit.Dp, onClick: () ->
     val ctx = LocalContext.current
     // (b105 item 6: in a folding rail the words keep the full card's layout and are cut at its edge)
     val fold = LocalRailCard.current
-    Column(Modifier.width(size).pressable(Press.ROW, onClick).then(if (fold != null) Modifier.clipToBounds() else Modifier)) {
-        Art(it.image, Modifier.size(size), RoundedCornerShape(20.dp), rim = true)
+    val tile = rememberTile(it, 20.dp)
+    Column(Modifier.width(size).pressable(Press.ROW, tile.tap(onClick)).then(if (fold != null) Modifier.clipToBounds() else Modifier)) {
+        Art(it.image, Modifier.size(size).tile(tile), RoundedCornerShape(20.dp), rim = true)
         BasicText(it.title, Modifier.keepRailText(fold).fillMaxWidth().padding(top = 8.dp), style = Type.cardTitle.copy(color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (it.subtitle.isNotEmpty()) BasicText(it.subtitle, Modifier.keepRailText(fold).padding(top = 2.dp), style = Type.cardSub.copy(color = look.text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (it.count >= 0) Row(Modifier.keepRailText(fold).padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -251,7 +272,7 @@ fun SquareCard(it: BrowseItem, size: androidx.compose.ui.unit.Dp, onClick: () ->
 }
 
 /** Nothing typed: the recent terms as rows, each with its own ✕, then the genres. */
-private fun androidx.compose.foundation.lazy.LazyListScope.browse(s: SearchState, genres: Boolean, cols: Int, pageW: Float) {
+private fun androidx.compose.foundation.lazy.LazyListScope.browse(s: SearchState, genres: GenreCovers?, cols: Int, pageW: Float) {
     s.run // (the list is cleared, or one is taken off it: read again)
     // (a phone: the newest few, so the genres are on the first screen too; the older ones come up as those go)
     val hist = s.history().take(if (cols > 1) 10 else RECENTS)
@@ -271,15 +292,15 @@ private fun androidx.compose.foundation.lazy.LazyListScope.browse(s: SearchState
             for (j in listOf(i, i + rows)) Box(Modifier.weight(1f)) { hist.getOrNull(j)?.let { t -> SearchParts.Term(t, BIcon.CLOCK, { s.forget(t) }) { s.submit(t) } } }
         }
     }
-    if (!genres) return
+    if (genres == null) return
     item(key = "genresHead") { SectionTitle(stringResource(R.string.browse_genres)) }
-    // (search speed plan R7: colours only, the covers were a Spotify search each, 11 on an empty page. User 12-22 "여기 왜
-    // 한줄이지": rows that fill the page, not the one sideways row they were in 3.8.1)
+    // (user 12-22 "여기 왜 한줄이지": rows that fill the page, not the one sideways row they were in 3.8.1)
     val tiles = Genres.cols(pageW)
     items((1 until SearchState.QUERIES.size).chunked(tiles), key = { "genres:" + it[0] }) { row ->
         val names = LocalContext.current.resources.getStringArray(R.array.genres)
+        val covers by genres.shown.collectAsState()
         Row(Modifier.testTag(TAG_GENRES).padding(start = PAGE_MARGIN.dp, end = PAGE_MARGIN.dp, bottom = Genres.GAP.dp), horizontalArrangement = Arrangement.spacedBy(Genres.GAP.dp)) {
-            for (i in row) GenreTile(names[i], i, Modifier.weight(1f)) { s.submit(SearchState.QUERIES[i]) }
+            for (i in row) GenreTile(names[i], i, covers[i], Modifier.weight(1f)) { s.submit(SearchState.QUERIES[i]) }
             repeat(tiles - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
@@ -300,14 +321,40 @@ private const val TITLE_START = 20.7f
 const val TAG_GENRES = "search_genres"
 private const val RECENTS = 6
 
-/** A genre's colours and its name at the bottom left. */
+/** A genre's colours, its name at the bottom left and, tilted into the corner beside it, a cover from that genre (user 12-02). */
 @Composable
-private fun GenreTile(label: String, i: Int, modifier: Modifier, onClick: () -> Unit) {
+private fun GenreTile(label: String, i: Int, cover: String?, modifier: Modifier, onClick: () -> Unit) {
     val (c1, c2) = SearchState.GENRE_COLORS[i % SearchState.GENRE_COLORS.size]
     val shape = RoundedCornerShape(12.dp)
+    // (where the name ends, from the tile's left)
+    var nameEnd by remember { mutableFloatStateOf(0f) }
     Box(modifier.height(84.dp).pressable(Press.BUTTON, onClick).background(Brush.linearGradient(listOf(Color(c1), Color(c2))), shape).clip(shape)) {
-        BasicText(label, Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = 10.dp, bottom = 12.dp),
+        GenreCover(cover, Modifier.matchParentSize()) { nameEnd }
+        BasicText(label, Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = 10.dp, bottom = 12.dp).onPlaced { nameEnd = it.boundsInParent().right },
             style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White, shadow = Shadow(Color(0x40000000), Offset(0f, 3f), 12f)),
             maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** The cover in its tile: nothing until its picture is there, then faded in; clear of the name, which ends at [nameEnd]. */
+@Composable
+private fun GenreCover(url: String?, modifier: Modifier, nameEnd: () -> Float) {
+    val img = rememberPicture(url, 320)
+    val seen = remember { Animatable(if (img != null) 1f else 0f) }
+    LaunchedEffect(img != null) { if (img != null) seen.animateTo(1f, tween(250)) }
+    if (img == null) return
+    Box(modifier.graphicsLayer { alpha = seen.value }.drawWithContent {
+        // (a long name reaches the cover's lowest corner, 74dp from the tile's right: the cover gives way to the tile's colour there)
+        val from = nameEnd()
+        if (from <= size.width - 74.dp.toPx()) { drawContent(); return@drawWithContent }
+        val canvas = drawContext.canvas
+        canvas.saveLayer(Rect(Offset.Zero, size), Paint())
+        drawContent()
+        drawRect(Brush.horizontalGradient(listOf(Color(0x26000000), Color.Black), startX = from + 2.dp.toPx(), endX = from + 22.dp.toPx()), blendMode = BlendMode.DstIn)
+        canvas.restore()
+    }) {
+        val shape = RoundedCornerShape(6.dp)
+        Image(img, null, Modifier.align(Alignment.BottomEnd).offset(x = 10.dp, y = 8.dp).size(72.dp)
+            .graphicsLayer { rotationZ = 25f; shadowElevation = 4.dp.toPx(); this.shape = shape; clip = true }, contentScale = ContentScale.Crop)
     }
 }

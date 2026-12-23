@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.BIcon
+import com.oneuibook.siren.next.browse.BrowseMode
 import com.oneuibook.siren.next.browse.BrowseModel
 import com.oneuibook.siren.next.browse.Caption
 import com.oneuibook.siren.next.browse.Icon
@@ -60,6 +61,11 @@ object Accounts {
 
     /** Makes [s] the main service: the browse source becomes it (and is kept as the last streaming one). */
     fun choose(m: BrowseModel, s: Source) = m.pickSource(s)
+
+    /** What the pages follow, by its name: [main], or every source as one (3.16.0; that has no one service as its main). */
+    @Composable
+    fun mainName(m: BrowseModel): String =
+        if (m.unified) stringResource(R.string.nav_source_all) else if (main(m) == Source.YTM) "YouTube Music" else "Spotify"
 }
 
 @Composable
@@ -74,10 +80,11 @@ internal fun AccountsPage(m: BrowseModel, a: com.oneuibook.siren.next.browse.Bro
     val ytmSub = ytm?.let { listOfNotNull(it.name.ifEmpty { null }, connected).joinToString(" · ") } ?: notConnected
     BasicText(stringResource(R.string.acc_main), Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, top = 26.dp, bottom = 10.dp),
         style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = LocalLook.current.text2))
-    ServiceCard(m, Source.SPOTIFY, main == Source.SPOTIFY, if (m.loggedIn()) profile else null, spotifySub, "account") {
+    UnifiedCard(m)
+    ServiceCard(m, Source.SPOTIFY, main == Source.SPOTIFY && !m.unified, if (m.loggedIn()) profile else null, spotifySub, "account") {
         if (main == Source.SPOTIFY) FallbackRow(m, a, ytm != null)
     }
-    ServiceCard(m, Source.YTM, main == Source.YTM, ytm?.let { Profile(it.name, it.photo.ifEmpty { null }) }, ytmSub, "ytm_account") {}
+    ServiceCard(m, Source.YTM, main == Source.YTM && !m.unified, ytm?.let { Profile(it.name, it.photo.ifEmpty { null }) }, ytmSub, "ytm_account") {}
     Caption(stringResource(R.string.acc_note))
 }
 
@@ -114,26 +121,50 @@ private fun CardLine() {
     Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(0.6.dp).background(if (look.dark) Color(0x1FFFFFFF) else Color(0x14000000)))
 }
 
+/** Every source as one, the account popup's 통합: no service is the main one then. */
+@Composable
+private fun UnifiedCard(m: BrowseModel) = MainCard(m.unified, stringResource(R.string.nav_source_all), stringResource(R.string.acc_unified), { m.pickMode(BrowseMode.UNIFIED) }, {
+    Box(Modifier.size(FACE).background(LocalLook.current.chip, CircleShape), contentAlignment = Alignment.Center) {
+        Icon(BIcon.UNIFIED, LocalLook.current.text, Modifier.size(FACE * 0.56f))
+    }
+}) {}
+
 /** One service: picture with its badge, name (+ "메인"), who is signed in, the check; [extra] rows; "계정 관리". */
 @Composable
-private fun ServiceCard(m: BrowseModel, s: Source, main: Boolean, profile: Profile?, sub: String, page: String, extra: @Composable () -> Unit) {
+private fun ServiceCard(m: BrowseModel, s: Source, main: Boolean, profile: Profile?, sub: String, page: String, extra: @Composable () -> Unit) =
+    MainCard(main, if (s == Source.SPOTIFY) "Spotify" else "YouTube Music", sub, { Accounts.choose(m, s) }, {
+        Box(Modifier.size(FACE)) {
+            if (profile?.image != null) Art(profile.image, Modifier.size(FACE), CircleShape, px = 160, glyph = BIcon.PROFILE)
+            else Box(Modifier.size(FACE).background(LocalLook.current.chip, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(BIcon.PROFILE, LocalLook.current.text, Modifier.size(FACE * 0.56f))
+            }
+            SourceBadge(s, Modifier.align(Alignment.BottomEnd).size(FACE * 0.38f))
+        }
+    }) {
+        val look = LocalLook.current
+        extra()
+        CardLine()
+        Row(Modifier.fillMaxWidth().pressable(Press.ROW, { m.open(Route.Settings(page)) }).padding(start = 18.dp, end = 16.dp, top = 14.dp, bottom = 14.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            BasicText(stringResource(R.string.acc_manage), Modifier.weight(1f), style = TextStyle(fontSize = 16.sp, color = look.text2))
+            Icon(BIcon.CHEVRON, look.text2, Modifier.size(16.dp), size = 15f)
+        }
+    }
+
+private val FACE = 46.dp
+
+/** A card of "메인 재생": [face], [name] with the tag of the [main] one, [sub], the check; a tap picks it; [below] its own rows. */
+@Composable
+private fun MainCard(main: Boolean, name: String, sub: String, pick: () -> Unit, face: @Composable () -> Unit, below: @Composable () -> Unit) {
     val look = LocalLook.current
     val shape = RoundedCornerShape(26.dp)
-    val name = if (s == Source.SPOTIFY) "Spotify" else "YouTube Music"
     val edge = if (main) look.accent else if (look.dark) Color(0x18FFFFFF) else Color(0x0E000000)
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 12.dp).background(look.card, shape)
         .border(if (main) 1.6.dp else 0.6.dp, edge, shape)) {
-        Row(Modifier.fillMaxWidth().pressable(Press.ROW, { Accounts.choose(m, s) })
+        Row(Modifier.fillMaxWidth().pressable(Press.ROW, pick)
             .semantics { role = Role.RadioButton; selected = main; contentDescription = name }
             .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            val av = 46.dp
-            Box(Modifier.size(av)) {
-                if (profile?.image != null) Art(profile.image, Modifier.size(av), CircleShape, px = 160, glyph = BIcon.PROFILE)
-                else Box(Modifier.size(av).background(look.chip, CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(BIcon.PROFILE, look.text, Modifier.size(av * 0.56f))
-                }
-                SourceBadge(s, Modifier.align(Alignment.BottomEnd).size(av * 0.38f))
-            }
+            face()
             Column(Modifier.weight(1f).padding(start = 14.dp, end = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     BasicText(name, style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = look.text), maxLines = 1)
@@ -147,12 +178,6 @@ private fun ServiceCard(m: BrowseModel, s: Source, main: Boolean, profile: Profi
                 Icon(BIcon.CHECK, Color.White, Modifier.size(16.dp), size = 15f)
             } else Box(Modifier.size(26.dp).border(1.6.dp, look.text2.copy(alpha = 0.7f), CircleShape))
         }
-        extra()
-        CardLine()
-        Row(Modifier.fillMaxWidth().pressable(Press.ROW, { m.open(Route.Settings(page)) }).padding(start = 18.dp, end = 16.dp, top = 14.dp, bottom = 14.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            BasicText(stringResource(R.string.acc_manage), Modifier.weight(1f), style = TextStyle(fontSize = 16.sp, color = look.text2))
-            Icon(BIcon.CHEVRON, look.text2, Modifier.size(16.dp), size = 15f)
-        }
+        below()
     }
 }

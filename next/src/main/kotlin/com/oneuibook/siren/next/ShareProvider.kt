@@ -12,7 +12,7 @@ import java.io.File
 import java.io.FileNotFoundException
 
 /**
- * Hands one picture Siren made (the lyrics card) to the app the user shares it with (old ShareProvider, as it was). Not
+ * Hands one picture Siren made (of lyrics or of a song) to the app the user shares it with (old ShareProvider, as it was). Not
  * exported: the other app reads it only through the one-time read grant on the share intent. Read-only, only plain file
  * names inside cache/share, nothing else of the app's files.
  */

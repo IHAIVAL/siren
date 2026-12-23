@@ -90,7 +90,7 @@ object RecapStore {
 
     /** Counts one play of [t] (on the calling thread). */
     fun record(c: Context, t: Track, at: Long = now()) = file(c).record(Play(t.id.value.wire(), uriOf(t).wire(), t.title.wire(), t.artist.wire(),
-        t.album.wire(), t.artUrl.wire(), at, t.durationMs, ym(at)))
+        t.album.wire(), t.artUrl.wire(), at, t.durationMs, ym(at), atNight(at)))
 
     private fun of(s: CoreSummary) = Summary(s.plays, s.ms, s.tracks.map { Entry(it) }, s.artists.map { Entry(it) }, s.albums.map { Entry(it) })
 
@@ -113,6 +113,28 @@ object RecapStore {
     /** The [n] songs played last, newest first (the feedback page's "last plays", old PlayWatch.recent). */
     fun recent(c: Context, n: Int): List<Entry> = file(c).recent(n.toUInt()).map { Entry(it) }
 
+    // ---- what the app's own mixes are made of (docs/UNIFIED_GAPS_PLAN.md §3.2), most played first; off the main thread
+
+    /** The songs played most in the months [months] ([months]). */
+    fun often(c: Context, months: List<String>, n: Int): List<Entry> = file(c).often(months, n.toUInt()).map { Entry(it) }
+
+    /** The songs once played [least] times or more, and not since [before]. */
+    fun missed(c: Context, before: Long, least: Int, n: Int): List<Entry> = file(c).missed(before, least, n.toUInt()).map { Entry(it) }
+
+    /** The songs played most between ten in the evening and five in the morning. */
+    fun atNight(c: Context, n: Int): List<Entry> = file(c).atNight(n.toUInt()).map { Entry(it) }
+
+    /** The songs of [artist], alone or with others. */
+    fun byArtist(c: Context, artist: String, n: Int): List<Entry> = file(c).byArtist(artist.wire(), n.toUInt()).map { Entry(it) }
+
+    /** This month and the [n] - 1 before it. */
+    fun months(n: Int): List<String> {
+        val cal = Calendar.getInstance().apply { timeInMillis = now(); set(Calendar.DAY_OF_MONTH, 1) }
+        return List(n) { ym(cal.timeInMillis).also { cal.add(Calendar.MONTH, -1) } }
+    }
+
+    private fun atNight(at: Long): Boolean = Calendar.getInstance().apply { timeInMillis = at }.get(Calendar.HOUR_OF_DAY).let { it >= 22 || it < 5 }
+
     /** Forgets what was read (tests, and a restore of the settings backup). */
     fun reset() = synchronized(lock) { kept = null; lastCounted = null }
 
@@ -128,7 +150,7 @@ object RecapStore {
      */
     fun importHistory(c: Context, plays: List<SpotifyHistory.Play>): Int {
         val month = SimpleDateFormat("yyyy-MM", Locale.US)
-        return file(c).import(plays.map { Play(it.id.wire(), it.uri.wire(), it.name.wire(), it.artist.wire(), it.album.wire(), "", it.at, it.ms, month.format(Date(it.at))) }, now())
+        return file(c).import(plays.map { Play(it.id.wire(), it.uri.wire(), it.name.wire(), it.artist.wire(), it.album.wire(), "", it.at, it.ms, month.format(Date(it.at)), atNight(it.at)) }, now())
     }
 
     /** The imported history goes. */

@@ -92,6 +92,17 @@ class UnifiedPagesTest {
         assertEquals(drive.id, sync.appPlaylistOf("COPY"))
         m.playlists = pls
         m.sync = sync
+        val files = { android.database.MatrixCursor(com.oneuibook.siren.next.local.PhoneLibrary.COLUMNS).apply { addRow(arrayOf<Any?>(1L, "Phone Song", "IVE", "IVE EP", 10L, 200_000L, 300L, 1, "IVE")) } }
+        m.local = com.oneuibook.siren.next.local.PhoneLibrary(f.ctx, { it.run() }, f.prefs, rows = files, permitted = { true })
+        // (played by the app: the file last, a YouTube Music song before it, and one of Spotify's Spotify tells of as well)
+        RecapStore.reset()
+        File(f.ctx.filesDir, RecapStore.FILE).delete()
+        fun heard(id: String, title: String, artist: String, minutesAgo: Int) = RecapStore.record(f.ctx,
+            com.oneuibook.siren.next.state.Track(com.oneuibook.siren.next.state.TrackId(id), title, artist, "", 200_000), System.currentTimeMillis() - minutesAgo * 60_000L)
+        heard("spotify:t1", "Supernova Love", "IVE", 30); heard("ytm:bbbbbbbbbbb", "きゅうくらりん", "いよわ", 20); heard("local:1", "Phone Song", "IVE", 10)
+        fun there(id: String, title: String, artist: String, minutesAgo: Int) = JSONObject().put("track", Fixtures.track(id, title, artist))
+            .put("played_at", java.time.Instant.ofEpochMilli(System.currentTimeMillis() - minutesAgo * 60_000L).toString())
+        f.ok("/me/player/recently-played?limit=50", JSONObject().put("items", JSONArray(listOf(there("t3", "アイドル", "YOASOBI", 15), there("t1", "Supernova Love", "IVE", 30)))).toString())
         f.ok("/me/playlists?limit=50", Fixtures.page(Fixtures.playlist("p2", "Workout"), Fixtures.playlist("COPY", "드라이브 공용"), Fixtures.playlist("p1", "Chill")))
         f.answers["/me/albums?limit=50"] = { HttpResponse(500, "{}") }
         m.pickMode(BrowseMode.UNIFIED)
@@ -112,7 +123,29 @@ class UnifiedPagesTest {
         shot("1_library")
         val liked = f.ctx.getString(R.string.lib_liked)
         assertTrue("Spotify's own kinds stand apart: ${texts()}", texts().containsAll(listOf(liked, "Spotify", f.ctx.getString(R.string.lib_shows))))
+        fun scroll(dp: Int) {
+            nodes().last { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null && it.config.getOrNull(SemanticsActions.ScrollBy) != null }
+                .config[SemanticsActions.ScrollBy].action!!.invoke(0f, dp * act.resources.displayMetrics.density)
+            settle()
+        }
+        // (the songs added last are under the groups)
+        scroll(600)
         assertEquals("the song two sources have is there once", 1, texts().count { it == "Supernova Love" })
+        scroll(-2000)
+
+        // ---- the phone's own songs, and what was played last of every source (3.16.0, UNIFIED_GAPS_PLAN 1 items 1 and 2)
+        assertTrue("the phone's songs stand apart: ${texts()}", f.ctx.getString(R.string.source_local) in texts())
+        tap(f.ctx.getString(R.string.all_songs))
+        assertTrue("${texts()}", "Phone Song" in texts())
+        m.back(); settle()
+        val recent = f.ctx.getString(R.string.lib_recent)
+        tap(recent)
+        shot("1b_recent")
+        val order = listOf("Phone Song", "アイドル", "きゅうくらりん", "Supernova Love")
+        assertEquals("the last one first, whatever its source, what Spotify says was played elsewhere among them; one told of twice once", order, texts().filter { it in order })
+        tap("きゅうくらりん")
+        assertEquals("${UnifiedHome.HEARD_URI} '$recent' [1, t3, bbbbbbbbbbb, t1] from 2", played.last())
+        m.back(); settle()
 
         // ---- the likes
         tap(liked)

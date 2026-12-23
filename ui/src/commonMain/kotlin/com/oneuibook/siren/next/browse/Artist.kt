@@ -194,7 +194,7 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
     val top = yp?.map { it.songs } ?: rememberLoaded(m.spotify, "top:" + item.id) { ArtistLoad.top(m.spotify, item) }
     val rel = yp?.map { it.releases } ?: rememberLoaded(m.spotify, "rel:" + item.id) { ArtistLoad.releases(m.spotify, item) }
     // (old: the search's songs show first, the web player's real ones replace them with "Fans also like" and "About")
-    val ov = yp?.map { p -> JSONObject().also { o -> YtmPages.aboutJson(p.about)?.let { o.put("about", it) } } }
+    val ov = yp?.map { p -> JSONObject().also { o -> YtmPages.aboutJson(p.about, p.heard)?.let { o.put("about", it) } } }
         ?: rememberLoaded(m.spotify, "ov:" + item.id) { ArtistLoad.overview(m.spotify, item) }
     val ovJ = (ov as? Loaded.Ok)?.value
     val topL = (if (ytm) ytmMore else Items.tracksOf(ovJ?.optJSONArray("tracks"), 10)).ifEmpty { (top as? Loaded.Ok)?.value.orEmpty() }
@@ -472,7 +472,7 @@ internal const val TAG_ARTIST_TOP_PAGES = "artist_top_pages"
  * biography (Spotify's HTML as plain text, four lines until tapped) and up to five cities, on a card.
  */
 @Composable
-private fun ArtistAbout(about: JSONObject) {
+internal fun ArtistAbout(about: JSONObject) {
     val look = LocalLook.current
     val ctx = LocalContext.current
     val nf = remember { java.text.NumberFormat.getIntegerInstance() }
@@ -485,13 +485,14 @@ private fun ArtistAbout(about: JSONObject) {
         about.optString("biography", "").takeIf { it.isNotEmpty() }?.let { android.text.Html.fromHtml(it, 0).toString().trim() }.orEmpty()
     }
     val cities = about.optJSONArray("top_cities")
-    if (monthly <= 0 && line.isEmpty() && bio.isEmpty() && (cities == null || cities.length() == 0)) return
+    val heard = if (monthly > 0) ctx.getString(R.string.artist_monthly, nf.format(monthly)) else about.optString("heard")
+    if (heard.isEmpty() && line.isEmpty() && bio.isEmpty() && (cities == null || cities.length() == 0)) return
     var open by remember(about) { mutableStateOf(false) }
     Column {
         SectionTitle(ctx.getString(R.string.artist_about))
         Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().background(look.card, RoundedCornerShape(26.dp))
             .padding(horizontal = 18.dp, vertical = 16.dp)) {
-            if (monthly > 0) BasicText(ctx.getString(R.string.artist_monthly, nf.format(monthly)),
+            if (heard.isNotEmpty()) BasicText(heard,
                 style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Bold, color = look.text))
             if (line.isNotEmpty()) BasicText(line, Modifier.padding(top = 2.dp), style = TextStyle(fontSize = 13.sp, color = look.text2))
             if (bio.isNotEmpty()) BasicText(bio, Modifier.padding(top = 12.dp).pressable(Press.ROW, { open = !open }),
@@ -541,8 +542,9 @@ private fun Discography(m: BrowseModel, a: BrowseActions, all: List<BrowseItem>,
 @Composable
 fun ReleaseCard(it: BrowseItem, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
     val look = LocalLook.current
-    Column(Modifier.width(size).pressable(Press.ROW, onClick)) {
-        Art(it.image, Modifier.size(size), RoundedCornerShape(20.dp), rim = true)
+    val tile = rememberTile(it, 20.dp)
+    Column(Modifier.width(size).pressable(Press.ROW, tile.tap(onClick))) {
+        Art(it.image, Modifier.size(size).tile(tile), RoundedCornerShape(20.dp), rim = true)
         BasicText(it.title, Modifier.fillMaxWidth().padding(top = 8.dp), style = Type.cardTitle.copy(color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
         BasicText(it.releaseDate.take(4), Modifier.padding(top = 2.dp), style = Type.cardSub.copy(color = look.text2), maxLines = 1)
     }

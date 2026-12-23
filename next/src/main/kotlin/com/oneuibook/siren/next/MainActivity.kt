@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
         com.oneuibook.siren.next.lyrics.GoogleSearch.host(this)
         if (loggedIn) started()
         // (old onResume / onPause: likes and playlist songs that waited an hour go to Spotify; once, the old ones)
-        if (!com.oneuibook.siren.next.ci.Ci.on) app.sync.onAppEvent()
+        if (!com.oneuibook.siren.next.ci.Ci.on) { app.sync.onAppEvent(); app.browse.onScreen(true) }
     }
 
     /** b83 item 12: back from the system's output switcher (or any window over the app): the output is read again. */
@@ -96,6 +96,7 @@ class MainActivity : ComponentActivity() {
         SpotifyWebDevice.onScreenOff(getSystemService(android.os.PowerManager::class.java)?.isInteractive == false)
         app.main.removeCallbacks(poll)
         app.browse.spotify.web?.foreground(false)
+        app.browse.onScreen(false)
         if (!com.oneuibook.siren.next.ci.Ci.on) app.sync.onAppEvent()
         super.onStop()
     }

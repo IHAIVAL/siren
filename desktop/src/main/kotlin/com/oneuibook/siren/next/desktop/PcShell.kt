@@ -51,6 +51,7 @@ import com.oneuibook.siren.next.layout.WindowKind
 import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.look.GlassBack
 import com.oneuibook.siren.next.look.LocalGlassBack
+import com.oneuibook.siren.next.local.LocalLibrary
 import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.playback.SleepTimer
@@ -76,6 +77,7 @@ import com.oneuibook.siren.next.ui.PlateauActions
 import com.oneuibook.siren.next.ui.PlayerHost
 import com.oneuibook.siren.next.ui.PlayerMotion
 import com.oneuibook.siren.next.ui.PlayerScreen
+import com.oneuibook.siren.next.ui.SongInfoLoad
 import com.oneuibook.siren.next.ui.menuTouches
 import com.oneuibook.siren.next.ytm.Ytm
 import com.oneuibook.siren.next.ytm.YtmItem
@@ -140,7 +142,7 @@ fun PcShell(app: PcApp, screen: Pair<Float, Float>? = null, given: PlayerMotion?
         app.say(app.getString(R.string.pc_not_yet))
     }
 
-    CompositionLocalProvider(LocalMenus provides menus, LocalLook provides look) {
+    CompositionLocalProvider(LocalMenus provides menus, LocalLook provides look, com.oneuibook.siren.next.browse.LocalBrowseActions provides actions) {
         BoxWithConstraints(Modifier.fillMaxSize().menuTouches(menus)) {
             val display = screen ?: (maxWidth.value to maxHeight.value)
             val win = WindowSpec(maxWidth.value, maxHeight.value, displayLong = maxOf(display.first, display.second, maxWidth.value),
@@ -244,6 +246,12 @@ private class PcPlateau(private val app: PcApp, private val motion: PlayerMotion
             app.browse.openYtm(YtmItem(YtmKind.ARTIST, now.artistId, now.artist.substringBefore(", ")))
             return
         }
+        val file = now?.takeIf { it.id.source == Source.LOCAL }?.let { app.library.byId()[it.id.value] }
+        if (file != null) {
+            leave()
+            app.browse.open(Route.Detail(LocalLibrary.groupItem(file.artistKey, listOf(file), false)))
+            return
+        }
         val t = now?.takeIf { it.id.source == Source.SPOTIFY } ?: return
         app.io.execute {
             // (asked only when the player does not know the artist)
@@ -336,8 +344,8 @@ private class PcMenus(private val app: PcApp, private val host: MenuHost, privat
                 leave()
                 menu.radio(item) { p -> if (p != null) app.main.post { app.play.playContext(p.uri, null, emptyList(), 0) } }
             }
-            e += MenuEntry(str(R.string.share), BIcon.LINK) { if (!ItemMenu.share(app, item)) menu.say(R.string.action_failed) }
-            e += MenuEntry(str(R.string.queue_save), BIcon.PLAYLIST_GO) {
+            // (a Spotify playlist takes Spotify's songs only: a queue with others in it goes whole into a shared one, below)
+            if (s.upNext.all { it.id.source == Source.SPOTIFY }) e += MenuEntry(str(R.string.queue_save), BIcon.PLAYLIST_GO) {
                 val now = app.store.value
                 val uris = (listOfNotNull(now.track) + now.upNext).filter { it.id.source == Source.SPOTIFY }.map { "spotify:track:" + it.id.local }.distinct()
                 menu.savingQueue = now.context.name.ifEmpty { str(R.string.queue_save_name, DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date())) } to uris
@@ -353,6 +361,10 @@ private class PcMenus(private val app: PcApp, private val host: MenuHost, privat
                 menu.say(R.string.ytm_disliked_skip)
                 app.play.next()
             }
+        }
+        // (a YouTube Music song by its own page, a file by the same song's where that is known)
+        SongInfoLoad.itemOf(app, t)?.let { ItemMenu.shareable(app.browse.elsewhere, it) }?.let { shared ->
+            e += MenuEntry(str(R.string.share), BIcon.LINK) { if (!ItemMenu.share(app, shared)) menu.say(R.string.action_failed) }
         }
         AppLike.entryOf(app, t)?.toItem()?.let { x ->
             if (app.browse.elsewhere?.sources(x).orEmpty().isNotEmpty()) e += MenuEntry(str(R.string.play_elsewhere), BIcon.REPEAT) { menu.elsewhere = x }
