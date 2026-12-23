@@ -88,8 +88,8 @@ fun NowStrip(
     face: Boolean = true,
 ) {
     if (alpha <= 0.01f || box.w <= 1f || box.h <= 1f) return
-    // (the sheet up: the strip is the dark sheet's head, white on it, its own face gone into the sheet's)
-    val sk = sheet.coerceIn(0f, 1f)
+    // (the sheet up: the strip is the dark sheet's head, white on it, its own face gone as the sheet's comes in)
+    val sk = SheetLook.faceK(sheet)
     val ink = if (dark || !face || sk >= 0.5f) Color.White else Color(INK)
     val faceTint = if (dark) Color(0x6B101014) else Color(LIGHT_FACE)
     val r = lerp(SHEET_R, squircleRadius(box.w, box.h), wide)

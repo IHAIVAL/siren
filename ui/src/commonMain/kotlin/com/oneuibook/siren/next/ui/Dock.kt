@@ -40,6 +40,8 @@ object Dock {
     const val SEARCH_MS = 280
     const val SEARCH_FIELD_IN = 46f
     const val SEARCH_CLOSE_W = 44f
+    /** The ✕'s middle from the pill's right end. */
+    const val SEARCH_CLOSE_IN = 26f
     const val TAG_SEARCH_FIELD = "search_field"
 
     data class Geo(val pill: LBox, val foldTab: LBox?, val mini: LBox?, val tablet: Boolean)

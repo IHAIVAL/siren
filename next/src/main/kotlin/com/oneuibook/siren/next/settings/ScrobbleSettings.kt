@@ -3,16 +3,13 @@ package com.oneuibook.siren.next.settings
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -20,14 +17,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
@@ -39,6 +32,7 @@ import com.oneuibook.siren.next.browse.GroupRow
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Press
 import com.oneuibook.siren.next.browse.Press.pressable
+import com.oneuibook.siren.next.ui.SirenField
 
 /**
  * Settings > Playback > Scrobble (old ScrobblePage): Last.fm and ListenBrainz, each connected (who, disconnect) or with
@@ -64,17 +58,19 @@ internal fun ScrobbleSettings(m: BrowseModel) {
                 GroupRow(stringResource(R.string.scrobble_disconnect), BIcon.LOGOUT, onClick = { s.disconnectLastfm(); tick++ })
             } else if (form != "lf") GroupRow(stringResource(R.string.lastfm_connect), BIcon.LINK, onClick = { form = "lf" })
             else {
-                var key by remember { mutableStateOf("") }; var secret by remember { mutableStateOf("") }
-                var user by remember { mutableStateOf("") }; var pass by remember { mutableStateOf("") }
+                val key = remember { TextFieldState() }; val secret = remember { TextFieldState() }
+                val user = remember { TextFieldState() }; val pass = remember { TextFieldState() }
                 Help(stringResource(R.string.lastfm_help))
-                Input(key, { key = it }, stringResource(R.string.api_key), secret = true)
-                Input(secret, { secret = it }, stringResource(R.string.api_secret), secret = true)
-                Input(user, { user = it }, stringResource(R.string.username))
-                Input(pass, { pass = it }, stringResource(R.string.password), secret = true)
+                Input(key, stringResource(R.string.api_key), secret = true)
+                Input(secret, stringResource(R.string.api_secret), secret = true)
+                Input(user, stringResource(R.string.username))
+                Input(pass, stringResource(R.string.password), secret = true)
                 Buttons(busy, { form = null }) {
-                    if (key.isNotBlank() && secret.isNotBlank() && user.isNotBlank() && pass.isNotEmpty()) {
+                    val (k, sec, u) = listOf(key, secret, user).map { it.text.trim().toString() }
+                    val p = pass.text.toString()
+                    if (k.isNotEmpty() && sec.isNotEmpty() && u.isNotEmpty() && p.isNotEmpty()) {
                         busy = true
-                        s.connectLastfm(key.trim(), secret.trim(), user.trim(), pass, ::finished)
+                        s.connectLastfm(k, sec, u, p, ::finished)
                     }
                 }
             }
@@ -85,11 +81,12 @@ internal fun ScrobbleSettings(m: BrowseModel) {
                 GroupRow(stringResource(R.string.scrobble_disconnect), BIcon.LOGOUT, onClick = { s.disconnectListenBrainz(); tick++ })
             } else if (form != "lb") GroupRow(stringResource(R.string.lb_connect), BIcon.LINK, onClick = { form = "lb" })
             else {
-                var token by remember { mutableStateOf("") }
+                val token = remember { TextFieldState() }
                 Help(stringResource(R.string.lb_help))
-                Input(token, { token = it }, stringResource(R.string.lb_token), secret = true)
+                Input(token, stringResource(R.string.lb_token), secret = true)
                 Buttons(busy, { form = null }) {
-                    if (token.isNotBlank()) { busy = true; s.connectListenBrainz(token.trim(), ::finished) }
+                    val t = token.text.trim().toString()
+                    if (t.isNotEmpty()) { busy = true; s.connectListenBrainz(t, ::finished) }
                 }
             }
         }
@@ -109,18 +106,9 @@ private fun Help(text: String) {
         style = TextStyle(fontSize = 13.5.sp, color = LocalLook.current.text2))
 }
 
-/** A field in the card (the Client ID field's look); [secret]: dots, no suggestions. */
 @Composable
-private fun Input(value: String, onChange: (String) -> Unit, hint: String, secret: Boolean = false) {
-    val look = LocalLook.current
-    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp).background(look.chip, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 11.dp)) {
-        if (value.isEmpty()) BasicText(hint, style = TextStyle(fontSize = 15.sp, color = look.text3))
-        BasicTextField(value, onChange, Modifier.fillMaxWidth(), singleLine = true, textStyle = TextStyle(fontSize = 15.sp, color = look.text),
-            cursorBrush = SolidColor(look.accent),
-            visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
-            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = if (secret) KeyboardType.Password else KeyboardType.Text))
-    }
-}
+private fun Input(state: TextFieldState, label: String, secret: Boolean = false) =
+    SirenField(state, label, Modifier.padding(horizontal = 16.dp, vertical = 5.dp), secret = secret, keyboard = KeyboardOptions(autoCorrectEnabled = false))
 
 @Composable
 private fun Buttons(busy: Boolean, cancel: () -> Unit, connect: () -> Unit) {

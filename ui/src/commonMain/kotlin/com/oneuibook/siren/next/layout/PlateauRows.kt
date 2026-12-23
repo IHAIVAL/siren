@@ -20,7 +20,9 @@ object PlateauRows {
      */
     enum class Part { TITLE, ARTIST, ACTIONS, BAR, ELAPSED, QUALITY, QUALITY_NAME, REMAIN, DEVICE, SHUFFLE, PREV, PLAY, NEXT, REPEAT, LYRIC, QUEUE,
         /** 3.6.4: the volume bar under the transport (the setting on, the full card only). */
-        VOLUME }
+        VOLUME,
+        /** The one row's own ([Classic.Form.LINE]): the small cover, ⋮ and the lyrics' button; every other form has them elsewhere. */
+        COVER, MORE, WORDS }
 
     /** [sp]: the text size of a text part (0: none). */
     data class Item(val box: Box, val alpha: Float, val sp: Float = 0f)
@@ -140,6 +142,72 @@ object PlateauRows {
         hidden(Part.LYRIC, Box(PAD, -MINI_PILL_H, w - PAD, 0f))
         rows(h, 0f)
     }
+
+    /**
+     * One row [w] wide (the PC's layout 3), every button's box [LINE_TOUCH] for a finger: the cover, the names with ＋ and ⋮
+     * at the left; the five buttons over the bar with its times in the middle of the window, pushed right where the names
+     * would have less than [LINE_NAMES]; the lyrics, the queue and the output at the right, the volume after them and the
+     * quality before them as far as there is room.
+     */
+    private fun line(w: Float): Rows = Builder(w).run {
+        val h = LINE_H
+        val cy = h / 2f
+        val t = LINE_TOUCH
+        val cover = Box.square(LINE_SIDE, cy - LINE_COVER / 2f, LINE_COVER)
+        put(Part.COVER, cover)
+        val l = cover.r + LINE_COVER_GAP
+        val end = w - LINE_SIDE
+        val mid = (w * 0.34f).coerceIn(5f * t + 40f, LINE_MID_MAX)
+        val ml = maxOf((w - mid) / 2f, l + LINE_NAMES + 2f * t + LINE_GAP)
+        val mr = ml + mid
+        // (the names where the music bar has them, so they stay where they are as the player grows out of the row)
+        fun row(baseline: Float, sp: Float): Float = cy + baseline - 0.928f * sp + 1.172f * sp / 2f
+        val names = ml - LINE_GAP - 2f * t
+        put(Part.TITLE, Box(l, row(-3f, 14.5f) - 10f, names, row(-3f, 14.5f) + 10f), sp = 14.5f)
+        put(Part.ARTIST, Box(l, row(13.5f, 12.5f) - 10f, names, row(13.5f, 12.5f) + 10f), sp = 12.5f)
+        put(Part.ACTIONS, Box.square(names, cy - t / 2f, t), sp = LINE_GLYPH)
+        put(Part.MORE, Box.square(names + t, cy - t / 2f, t), sp = LINE_GLYPH)
+        val step = minOf(LINE_STEP, mid / 5f)
+        for ((i, p) in listOf(Part.SHUFFLE, Part.PREV, Part.PLAY, Part.NEXT, Part.REPEAT).withIndex())
+            put(p, Box.square((ml + mr) / 2f + (i - 2) * step - t / 2f, LINE_KEYS - t / 2f, t), sp = when (i) { 2 -> 36f; 1, 3 -> 28f; else -> 21f })
+        put(Part.BAR, Box(ml + LINE_TIME, LINE_BAR - BAR_TOUCH, mr - LINE_TIME, LINE_BAR + BAR_TOUCH))
+        put(Part.ELAPSED, Box(ml, LINE_BAR - 8f, ml + LINE_TIME - 8f, LINE_BAR + 8f), sp = 11.5f)
+        put(Part.REMAIN, Box(mr - LINE_TIME + 8f, LINE_BAR - 8f, mr, LINE_BAR + 8f), sp = 11.5f)
+        val room = end - mr - LINE_GAP - 3f * t - LINE_QUALITY_GAP
+        // (the volume is short before the quality's words are)
+        val vol = if (room >= LINE_VOLUME_MIN) (room - LINE_QUALITY).coerceIn(LINE_VOLUME_MIN, LINE_VOLUME) else 0f
+        val volume = Box(end - vol, cy - BAR_TOUCH, end, cy + BAR_TOUCH)
+        if (vol > 0f) put(Part.VOLUME, volume) else hidden(Part.VOLUME, volume)
+        for ((i, p) in listOf(Part.DEVICE, Part.QUEUE, Part.WORDS).withIndex()) put(p, Box.square(volume.l - (i + 1) * t, cy - t / 2f, t), sp = LINE_GLYPH)
+        val ql = volume.l - 3f * t - LINE_QUALITY_GAP
+        val quality = Box(maxOf(mr + LINE_GAP, ql - LINE_QUALITY_MAX), cy - 11f, ql, cy + 11f)
+        put(Part.QUALITY, quality, if (quality.w >= LINE_QUALITY_MIN) 1f else 0f, sp = 11.5f)
+        hidden(Part.LYRIC, Box(PAD, -MINI_PILL_H, w - PAD, 0f))
+        rows(h, 0f)
+    }
+
+    /** The one row's height, its buttons' and its bar's lines from its top, and its cover (where the player grows out of). */
+    const val LINE_H = 80f
+    const val LINE_KEYS = 26f
+    const val LINE_BAR = 61f
+    const val LINE_SIDE = 12f
+    const val LINE_COVER = 56f
+    const val LINE_COVER_GAP = 10f
+    const val LINE_TOUCH = 44f
+    const val LINE_GLYPH = 22f
+    const val LINE_GAP = 12f
+    /** The names' least room, dp. */
+    const val LINE_NAMES = 120f
+    const val LINE_MID_MAX = 560f
+    const val LINE_STEP = 60f
+    const val LINE_TIME = 48f
+    const val LINE_VOLUME = 150f
+    const val LINE_VOLUME_MIN = 116f
+    /** The quality's room before the volume gets longer (its mark and "FLAC 24bit/192kHz"), its most and its least. */
+    const val LINE_QUALITY = 130f
+    const val LINE_QUALITY_MAX = 200f
+    const val LINE_QUALITY_MIN = 60f
+    const val LINE_QUALITY_GAP = 8f
 
     const val FOLD_H = 53.7f
     /** Old FoldBar: the remaining time's room on the artist's line, and ⏯'s glyph (21dp paused, 22 playing). */
@@ -277,6 +345,10 @@ object PlateauRows {
             if (Part.QUALITY_NAME !in m) m[Part.ARTIST]?.let { a -> put(Part.QUALITY_NAME, a.box, 0f, sp = a.box.h * LABEL_SP) }
             // (3.6.4: a form without the volume bar has it hidden at its foot, the bar's width)
             if (Part.VOLUME !in m) m[Part.BAR]?.let { b -> hidden(Part.VOLUME, Box(b.box.l, h - 2f * BAR_TOUCH, b.box.r, h)) }
+            // (the one row's own parts, hidden where they would come from)
+            if (Part.COVER !in m) hidden(Part.COVER, Box.square(PAD, h / 2 - 22f, 44f))
+            if (Part.MORE !in m) m[Part.ACTIONS]?.let { a -> hidden(Part.MORE, a.box) }
+            if (Part.WORDS !in m) m[Part.QUEUE]?.let { q -> hidden(Part.WORDS, q.box) }
             return Rows(m, h, wave, face)
         }
 
@@ -326,7 +398,7 @@ object PlateauRows {
     /** The times' middle under the bar's top there (16dp high). */
     private const val BLEED_TIMES = 35f
 
-    private fun classic(w: Float, f: Form): Rows = Builder(w).run {
+    private fun classic(w: Float, f: Form): Rows = if (f.kind == Classic.Form.LINE) line(w) else Builder(w).run {
         val k = f.kind
         if (k == Classic.Form.BLEED || k == Classic.Form.BLEED_SIDE) {
             val side = k == Classic.Form.BLEED_SIDE
@@ -561,8 +633,14 @@ object PlateauRows {
     const val QUALITY_REMOTE = 64f
     const val QUALITY_REMOTE_SHARE = 0.4f
 
-    /** The raised block starts this far under the status bar; the sheet's head (the strip) [SHEET_TOP] under it (old sheetTop). */
+    /** The raised block's own top line (old layoutMini's `top`), over its box by this much. */
     const val MINI_TOP = 4f
+    /**
+     * The sheet's head (the strip) stands this share of the pane down (docs/CIDER_MOTION_PLAN.md 4, user's card 12-23
+     * "Cider처럼, Siren 줄 그대로": the sheet covers the lower two thirds), and never less than [SHEET_TOP] under the status
+     * bar, so the block always has its room over it (old sheetTop, where it always was).
+     */
+    const val SHEET_SHARE = 0.32f
     const val SHEET_TOP = 156f
     /** The row's middle in the raised block (old cRowCy = top + 82). */
     const val MINI_ROW = 82f - MINI_TOP

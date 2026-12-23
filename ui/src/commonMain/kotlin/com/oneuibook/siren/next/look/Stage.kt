@@ -62,18 +62,18 @@ class Stage(private val changed: () -> Unit) {
      * one-column player, old fullBleed (the mirror under the cover melts over its whole length, [alongMelt]). [k]: the whole stage's strength; [mirrorK]: the mirrors'.
      */
     fun draw(c: Canvas, cover: Bitmap, sheet: MirrorCanvas.Sheet?, pane: RectF, coverRect: RectF, density: Float, statusInset: Float, phone: Boolean,
-             k: Float = 1f, mirrorK: Float = 1f, dark: Boolean = true, pour: Float = 0f, pourAt: RectF? = null, wash: Float = 0f,
+             k: Float = 1f, mirrorK: Float = 1f, dark: Boolean = true, pour: Float = 0f, pourAt: RectF? = null,
              /** The cover's own strength (a Canvas clip over it takes its place, docs/CANVAS_PLAN.md 4.1). */
              coverK: Float = 1f,
              /** ≥ 0: the cover has left its place for the album side, and how far that shows round it ([leftBehind]). */
              left: Float = -1f) {
         val t0 = com.oneuibook.siren.next.ci.FrameStats.begin("stage")
-        try { drawStage(c, cover, sheet, pane, coverRect, density, statusInset, phone, k, mirrorK, dark, pour, pourAt, wash, coverK, left) }
+        try { drawStage(c, cover, sheet, pane, coverRect, density, statusInset, phone, k, mirrorK, dark, pour, pourAt, coverK, left) }
         finally { com.oneuibook.siren.next.ci.FrameStats.end("stage", t0) }
     }
 
     private fun drawStage(c: Canvas, cover: Bitmap, sheet: MirrorCanvas.Sheet?, pane: RectF, coverRect: RectF, density: Float, statusInset: Float, phone: Boolean,
-             k: Float, mirrorK: Float, dark: Boolean, pour: Float, pourAt: RectF?, wash: Float, coverK: Float, left: Float) {
+             k: Float, mirrorK: Float, dark: Boolean, pour: Float, pourAt: RectF?, coverK: Float, left: Float) {
         rect.set(pane); art.set(coverRect)
         this.pour = pour; pourArt.set(pourAt ?: coverRect)
         this.density = density; this.statusInset = statusInset; this.phone = phone
@@ -87,16 +87,12 @@ class Stage(private val changed: () -> Unit) {
                 else mirrors(c, cover, sheet)
             }
             if (left >= 0f) leftBehind(c, cover, left) else if (coverK > 0.004f) drawCover(c, cover, art, coverK)
-            sheetWash(c, cover, k * wash)
         } finally { c.restoreToCount(clip) }
     }
 
-    // ---- the phone's queue / info sheet up: the stage washed over (old drawSheetWash) ----
+    // ---- the cover's deep blur ----
     private var softBmp: Bitmap? = null
     private var softFor: Bitmap? = null
-    private val washPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
-    private val washM = Matrix()
-    private val veil = Paint()
 
     /** Old soft(): the cover 96px wide, box-blurred (radius 8). */
     private fun soft(src: Bitmap): Bitmap {
@@ -139,22 +135,6 @@ class Stage(private val changed: () -> Unit) {
         c.drawBitmap(b, bedM, bedPaint)
         c.drawColor(BED_DARK)
         c.restoreToCount(sc)
-    }
-
-    /** The cover 96px wide, box-blurred (radius 8), over the whole pane at 0.85 × [k], then black at 0.28 × [k]. */
-    private fun sheetWash(c: Canvas, src: Bitmap, k: Float) {
-        if (k <= 0.001f || src.isRecycled) return
-        val b = soft(src)
-        val w = rect.width(); val h = rect.height()
-        if (w > 0f && h > 0f) {
-            val sc = max(w / b.width, h / b.height)
-            washM.setScale(sc, sc)
-            washM.postTranslate(rect.centerX() - b.width * sc / 2f, rect.centerY() - b.height * sc / 2f)
-            washPaint.alpha = (255f * 0.85f * k).roundToInt().coerceIn(0, 255)
-            c.drawBitmap(b, washM, washPaint)
-        }
-        veil.color = ((0.28f * k * 255f).roundToInt().coerceIn(0, 255) shl 24)
-        c.drawRect(rect, veil)
     }
 
     /**
@@ -437,7 +417,7 @@ class Stage(private val changed: () -> Unit) {
         private const val POURED_W = 96
         private const val POURED_BLUR_DIV = 22f
         private const val POURED_A = 0.9f
-        /** Old soft(): the sheet's wash is the cover this wide, blurred by this radius. */
+        /** Old soft(): the album side's bed is the cover this wide, blurred by this radius. */
         private const val SOFT_W = 96
         private const val SOFT_R = 8
         private const val SPILL = 0.3f

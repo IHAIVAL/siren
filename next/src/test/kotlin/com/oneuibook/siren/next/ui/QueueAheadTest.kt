@@ -1,0 +1,163 @@
+@file:OptIn(androidx.compose.runtime.InternalComposeTracingApi::class)
+
+package com.oneuibook.siren.next.ui
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.os.Looper
+import android.view.View
+import android.view.ViewGroup
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composer
+import androidx.compose.runtime.CompositionTracer
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import com.oneuibook.siren.next.SirenApp
+import com.oneuibook.siren.next.art.CanvasStore
+import com.oneuibook.siren.next.art.TrackArtStore
+import com.oneuibook.siren.next.browse.Images
+import com.oneuibook.siren.next.layout.Insets
+import com.oneuibook.siren.next.layout.WindowSpec
+import com.oneuibook.siren.next.settings.Looks
+import com.oneuibook.siren.next.state.ContextKind
+import com.oneuibook.siren.next.state.PlayContext
+import com.oneuibook.siren.next.state.Playback
+import com.oneuibook.siren.next.state.Track
+import com.oneuibook.siren.next.state.TrackId
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowChoreographer
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.time.Duration
+import java.util.concurrent.Executors
+
+/**
+ * docs/CIDER_MOTION_PLAN.md stage 1 (user 12-23 "애니메이션 쫀쫀함이 너무 달라"): the queue's sheet stood still twice on its
+ * way up on the user's recording. Its whole list was made on the first frame of the way (1,372 composables against 733 a
+ * frame after, about seven times the work, and four times on the second frame). It is made ahead now: the first frame of
+ * the way makes no text and no picture, whatever the queue holds; and what is made ahead is not there for anyone until
+ * it shows.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "ko-w391dp-h960dp-mdpi")
+class QueueAheadTest {
+    private val made = HashMap<String, Int>()
+    private lateinit var app: SirenApp
+    private lateinit var act: ComponentActivity
+    private lateinit var motion: PlayerMotion
+    private val track = Track(TrackId("spotify:qa"), "지금 곡", "가수", "앨범", 220_000, artUrl = "https://example.invalid/qa.png")
+    private fun queue(n: Int, name: String = "다음") = (0 until n).map { Track(TrackId("spotify:$name$it"), "$name $it", "가수 $it", durationMs = 180_000L, artUrl = "https://example.invalid/$it.png") }
+
+    @Before fun pace() { Frames.pace(); Frames.fresh() }
+    @After fun quiet() = trace(false)
+
+    private fun trace(on: Boolean) = Composer.setTracer(object : CompositionTracer {
+        override fun isTraceInProgress() = on
+        override fun traceEventStart(key: Int, dirty1: Int, dirty2: Int, info: String) { info.substringBefore(" (").substringAfterLast('.').let { made[it] = (made[it] ?: 0) + 1 } }
+        override fun traceEventEnd() {}
+    })
+
+    private fun open(rows: List<Track>) {
+        app = (RuntimeEnvironment.getApplication() as SirenApp).also { it.noSession = true }
+        val pic = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF406080.toInt()) }
+        val png = ByteArrayOutputStream().also { pic.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        Images.fetch = { png }
+        Looks.setCanvas(app.getSharedPreferences("siren", Context.MODE_PRIVATE), CanvasStore.Mode.OFF)
+        app.art = TrackArtStore(File(app.cacheDir, "qa").apply { deleteRecursively(); mkdirs() }, Executors.newSingleThreadExecutor()) { png }
+        app.store.update { it.copy(track = track, playback = Playback(playing = false, durationMs = 220_000), upNext = rows, context = PlayContext(ContextKind.ALBUM, "앨범", count = 11)) }
+        app.art.follow(app.store.value)
+        act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        act.setContent {
+            val scope = rememberCoroutineScope()
+            motion = remember { PlayerMotion(scope, open = true) }
+            PlayerScreen(app, WindowSpec(391f, 960f, Insets(top = 30f, bottom = 16f), density = 1f), motion, object : PlayerHost { override fun output() {} }, NoActions) { m, _ ->
+                Box(m.background(Color(0xFF101012)))
+            }
+        }
+        Frames.run(600); Frames.work(6)
+        // (the app's own start empties the queue once)
+        app.store.update { it.copy(upNext = rows) }
+    }
+
+    private fun frame(): Map<String, Int> {
+        made.clear()
+        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(8))
+        return HashMap(made)
+    }
+
+    private fun root(v: View): RootForTest? = if (v is RootForTest) v else (v as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { root(g.getChildAt(it)) } }
+    private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
+    // (the merged tree, as TalkBack reads it: the other one also holds what was cleared)
+    private fun nodes() = all(root(act.window.decorView)!!.also { it.measureAndLayoutForTest() }.semanticsOwner.rootSemanticsNode)
+    private fun texts() = nodes()
+        .flatMap { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } }
+    private fun topOf(t: String) = nodes()
+        .first { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == t } }.positionInRoot.y
+
+    /** The finger's first frames on the way up: none makes more texts or pictures than one in the middle of the way. */
+    @Test fun theFirstFrameOfTheWayUpMakesNoRows() {
+        open(queue(35))
+        Frames.run(1500)
+        assertTrue("made ahead, but there for no one: ${texts()}", texts().none { it.startsWith("다음 ") })
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(8))
+        trace(true)
+        motion.info = false
+        val way = (1..14).map { motion.drag(motion.sheet, 0.03f); frame() }
+        val end = way.last()
+        assertTrue("the way is composed at all: $end", (end["PlayerScreen"] ?: 0) > 0)
+        for ((i, f) in way.withIndex()) for (what in listOf("BasicText", "Image", "Art"))
+            assertTrue("frame $i makes ${f[what]} $what, the last ${end[what]}", (f[what] ?: 0) <= (end[what] ?: 0) + 2)
+        assertTrue("a screen of rows on the way", "다음 0" in texts() && "다음 ${QueueAhead.SCREEN - 1}" in texts())
+        motion.release(motion.sheet, 3f)
+        trace(false)
+        Frames.run(1500)
+        assertEquals(1f, motion.sheet.value)
+        assertTrue("all of them once it is up", (0 until 35).all { "다음 $it" in texts() })
+    }
+
+    /** The queue as it is when it opens, not as it was when it was made ahead; shut and opened again it is at its top. */
+    @Test fun itOpensOnTheQueueOfThatMomentAndAtItsTop() {
+        open(queue(20))
+        Frames.run(1500)
+        app.store.update { it.copy(upNext = queue(20, "새")) }
+        Frames.run(32)
+        motion.toggleSheet()
+        Frames.run(64)
+        assertTrue("the new queue at once: ${texts()}", "새 0" in texts() && texts().none { it.startsWith("다음 ") })
+        Frames.run(1500)
+        val top = topOf("새 0")
+        val y = 700f
+        val t0 = android.os.SystemClock.uptimeMillis()
+        fun touch(a: Int, at: Float, dt: Long) = act.window.decorView.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0 + dt, a, 200f, at, 0))
+        touch(android.view.MotionEvent.ACTION_DOWN, y, 0)
+        for (i in 1..10) { touch(android.view.MotionEvent.ACTION_MOVE, y - 30f * i, 16L * i); Frames.run(16) }
+        touch(android.view.MotionEvent.ACTION_UP, y - 300f, 200)
+        Frames.run(1200)
+        assertTrue("scrolled: ${topOf("새 0")} from $top", topOf("새 0") < top - 100f)
+        motion.toggleSheet(); Frames.run(1500)
+        assertTrue("gone", texts().none { it.startsWith("새 ") })
+        motion.toggleSheet(); Frames.run(1500)
+        assertEquals("at its top again", top, topOf("새 0"), 1f)
+    }
+}

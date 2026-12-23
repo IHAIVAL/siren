@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The search field's label (where it looks) and the shared text field ([SirenField], docs/SEARCH_FIELD_PLAN.md) -->
+    <string name="search_in_all">Search everywhere</string>
+    <string name="search_in_local">Search on this device</string>
+    <string name="search_in_spotify">Search Spotify</string>
+    <string name="search_in_ytm">Search YouTube Music</string>
+    <string name="field_show">Show</string>
+    <string name="field_hide">Hide</string>
+    <string name="link_code_digits">6-digit code</string>
+    <string name="lyrics_edit_label">Lyrics</string>
+    <string name="feedback_label">Your words</string>
+</resources>

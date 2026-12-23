@@ -57,6 +57,7 @@ class PcScreensTest {
     }.also { a ->
         val prefs = fx.prefs
         a.store = PlayerStore()
+        a.local = com.oneuibook.siren.next.local.LocalPlayback()
         val art = { name: String -> TrackArtStore(File(a.cacheDir, name), io, fetch = { Fixtures.fakeImage(it) }) }
         a.art = art("art"); a.motionArt = art("motion-art")
         a.canvas = CanvasStore(File(a.cacheDir, "canvas"), io, { null }, { CanvasStore.Mode.OFF }, { false })

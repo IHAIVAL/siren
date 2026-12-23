@@ -15,7 +15,7 @@ import com.oneuibook.siren.next.state.Progress
  *    [plateauAlpha] (the one-column lyrics page's controls float over the lines and leave: Progress.controls).
  *  - [preview]: the lyrics preview over the plateau (zero height: no room); [lyrics]: the lyrics page, shown by
  *    [lyricsAlpha]; [chips]: queue · Aa · Sing row, shown with the lyrics.
- *  - [mini]: the block raised to the top while the queue / info [sheetPanel] is up (with the plateau background, user
+ *  - [mini]: the block raised over the sheet's head while the queue / info [sheetPanel] is up (with the plateau background, user
  *    12-05), shown by Progress.sheet.
  *  Every element always has a box, so moving between any two states never jumps.
  *  - [pane2]: the tablet's full window on its side: the second pane beside the first (lyrics, queue, song info).
@@ -73,8 +73,6 @@ data class PlayerLayout(
     val raise: Float = 1f,
     /** The queue / info list's opacity in [sheetPanel] (the right column on two columns). */
     val queueAlpha: Float = 0f,
-    /** The phone's queue / info sheet up: the stage washed with the blurred cover (old drawSheetWash), by this much. */
-    val wash: Float = 0f,
     /** The old card the full plateau is ([PlateauRows.Form]), moving to [formTo] by [formK] while a split expands. */
     val form: PlateauRows.Form = PlateauRows.Form(),
     val formTo: PlateauRows.Form = form,
@@ -182,7 +180,7 @@ data class PlayerLayout(
 }
 
 /** Where the player grows out of: the music bar and the cover's picture on it (dp, the window's). */
-data class BarSpot(val bar: Box, val art: Box)
+data class BarSpot(val bar: Box, val art: Box, /** Where the bar's names end; null: 96dp before its right end, as the music bar's do. */ val names: Float? = null)
 
 /**
  * The old lyrics view's two looks and its text insets (LyricsView pad / setBig / syncLyricsPlace): the phone's 26sp
@@ -357,6 +355,8 @@ object Layout {
         face: Boolean = true,
         /** 3.6.4: the volume bar under the buttons (Looks.volumeBar), [Classic.Rest.volume]. */
         volume: Boolean = false,
+        /** The player is never beside the pages: shut, or the whole window over them (the PC's layout 3). */
+        alone: Boolean = false,
     ): PlayerLayout {
         val from = spot ?: com.oneuibook.siren.next.ui.Dock.spot(win)
         val kind = WindowKind.of(win)
@@ -365,6 +365,8 @@ object Layout {
             val content = content(kind, full, win, p, m, inSplit = false, strip = stripShow, face = face, volume = volume)
             return grow(content, win, p.open, from).copy(pages = if (p.open < 1f) full else null)
         }
+        // (the pages stay as they are under it, as beside it)
+        if (alone) return grow(content(kind, full, win, p, m, inSplit = false, strip = stripShow, face = face, volume = volume), win, p.open, from).copy(pages = full)
         val span = win.w - SplitShare.BAND
         val paneW = span * share
         val split = Box(win.w - paneW, 0f, win.w, win.h)
@@ -394,7 +396,7 @@ object Layout {
                 plateauFold = lerp(a.plateauFold, b.plateauFold, e),
                 plateauCompact = lerp(a.plateauCompact, b.plateauCompact, e), plateauNarrow = lerp(a.plateauNarrow, b.plateauNarrow, e),
                 mirror = lerp(a.mirror, b.mirror, mk),
-                pour = lerp(a.pour, b.pour, mk), pourAt = lerp(a.pourAt, b.pourAt, e), wash = lerp(a.wash, b.wash, e),
+                pour = lerp(a.pour, b.pour, mk), pourAt = lerp(a.pourAt, b.pourAt, e),
                 raise = lerp(a.raise, b.raise, e), queueAlpha = lerp(a.queueAlpha, b.queueAlpha, e),
                 form = if (e >= 1f) b.form else a.form, formTo = b.form, formK = if (e >= 1f) 0f else e,
                 strip = lerp(a.strip, b.strip, e),
@@ -651,16 +653,18 @@ object Layout {
         val anchorY = if (likeFull) win.insets.top + LyricsLook.BIG_ANCHOR * (win.h - win.insets.top - win.insets.bottom)
             else lyricsBox.t + (plateauLy.t - 8f - lyricsBox.t) * LyricsLook.ANCHOR
         val preview = r.preview
-        // the queue / info sheet: the player's block goes up to the top on the plateau's background, the strip at the
-        // sheet's head under it (old phone sheet), the list under that
+        // the queue / info sheet over the lower two thirds, the strip at its head, the list under that; the player's block
+        // stands right over the head, the cover or the clip above it (docs/CIDER_MOTION_PLAN.md 4; was: the block at the top)
         val s = p.sheet
-        // (old cLineTop.. / sheetTop: the sheet's head 156dp under the status bar, the block over it)
-        val mini = Box(pane.l + FLOAT, top + PlateauRows.MINI_TOP, pane.r - FLOAT, top + PlateauRows.MINI_TOP + m.mini)
-        val stripUp = r.strip.offset(0f, top + PlateauRows.SHEET_TOP - r.strip.t)
+        val head = maxOf(top + PlateauRows.SHEET_TOP, pane.t + PlateauRows.SHEET_SHARE * pane.h)
+        val mini = Box(pane.l + FLOAT, head - FLOAT - m.mini, pane.r - FLOAT, head - FLOAT)
+        val stripUp = r.strip.offset(0f, head - r.strip.t)
         // (P5: the queue raised from the lyrics page rises from the lowered strip)
         val stripLy = r.strip.offset(0f, drop)
         val strip = lerp(stripLy, stripUp, s)
-        val sheetPanel = Box(pane.l, lerp(pane.b, stripUp.b, s), pane.r, pane.b)
+        // (docs/CIDER_MOTION_PLAN.md 6: one size all the way, hanging from the sheet's head, so the list is laid out once and only moved.
+        // Was: from the pane's foot up, growing, laid out again on every frame)
+        val sheetPanel = Box(pane.l, strip.b, pane.r, strip.b + pane.b - stripUp.b)
         return PlayerLayout(
             kind = kind, pages = null, pane = pane, band = null, handle = null,
             cover = cover, sheet = sheetOf(cover),
@@ -678,7 +682,7 @@ object Layout {
             // when the controls hide; the queue's head shows them again)
             // (§1: with the strip off it shows only as the queue sheet's head, coming up from under the plateau with it)
             strip = strip, stripAlpha = if (r.stripOn) 1f - hide else s, stripContent = 1f - l * (1f - s), stripWide = if (r.form == Classic.Form.V4) 1f else 0f, mirror = 1f - l,
-            pour = l, pourAt = coverBig, wash = s, queueAlpha = s,
+            pour = l, pourAt = coverBig, queueAlpha = s,
             more = more, moreAlpha = 1f - s,
         )
     }

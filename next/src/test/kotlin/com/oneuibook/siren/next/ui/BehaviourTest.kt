@@ -87,6 +87,9 @@ abstract class BehaviourRig {
     private val allFailed = ArrayList<String>()
     @Before fun pace() = Frames.pace()
 
+    /** Where the liked list is read ([Fixtures]): a check that needs no likes gives one that reads none, and starts a minute sooner. */
+    protected open val likedIo: java.util.concurrent.Executor? = null
+
     protected lateinit var app: SirenApp
     protected lateinit var act: ComponentActivity
     protected lateinit var motion: PlayerMotion
@@ -171,7 +174,7 @@ abstract class BehaviourRig {
     protected fun boot(w0: Float, h0: Float) {
         device = "all"
         app = RuntimeEnvironment.getApplication() as SirenApp
-        f = Fixtures("beh_$device")
+        f = Fixtures("beh_$device", likedIo)
         f.library()
         f.ok("/me/player/devices", """{"devices":[{"id":"tv","name":"Living room TV","type":"TV","is_active":true}]}""")
         Images.fetch = Fixtures::fakeImage
@@ -363,7 +366,9 @@ abstract class BehaviourRig {
 
     protected fun nodes(): List<SemanticsNode> {
         val out = ArrayList<SemanticsNode>()
-        fun walk(n: SemanticsNode) { out += n; n.children.forEach(::walk) }
+        // (only what is placed, as TalkBack reads it: the queue made ahead is composed but not on the screen, and this raw
+        // tree still lists its rows where they last stood)
+        fun walk(n: SemanticsNode) { if (!n.layoutInfo.isPlaced) return; out += n; n.children.forEach(::walk) }
         root(act.window.decorView)?.let { it.measureAndLayoutForTest(); it.updateSemanticsForTest(); walk(it.semanticsOwner.unmergedRootSemanticsNode) }
         return out
     }
@@ -540,10 +545,13 @@ abstract class BehaviourRig {
             settle(300)
             val typed = m.search.text
             val p = bar().pill
+            // (search field plan, 12-23: ✕ takes only the letters away; on the empty field it goes back)
             tap(p.r - 20f, p.cy); settle(600)
-            check("B8", "검색 탭: 하단바가 검색창으로 바뀌고 입력이 검색어가 됨, ✕로 비우고 원래 탭으로",
-                f0 != null && focused && inPill && typed == "blue" && m.tab == Tab.HOME && m.search.text.isEmpty() && field() == null,
-                "field=${f0?.boundsInRoot} focused=$focused inPill=$inPill typed=$typed tab=${m.tab} after=${m.search.text}")
+            val cleared = m.search.text.isEmpty() && m.tab == Tab.SEARCH && field()?.config?.getOrNull(SemanticsProperties.Focused) == true
+            tap(p.r - 20f, p.cy); settle(600)
+            check("B8", "검색 탭: 하단바가 검색창으로 바뀌고 입력이 검색어가 됨, ✕로 비우고 한 번 더 ✕로 원래 탭으로",
+                f0 != null && focused && inPill && typed == "blue" && cleared && m.tab == Tab.HOME && field() == null,
+                "field=${f0?.boundsInRoot} focused=$focused inPill=$inPill typed=$typed cleared=$cleared tab=${m.tab} after=${m.search.text}")
         }
         m.go("home"); settle(1500)
         val av = textAt("account")

@@ -1,0 +1,15 @@
+# Music in folders: what a scan finds, the tags in the files, and the songs that makes. The rules are the phone's for its
+# music servers (next/…/net/NetScanner, NetNames, NetSongs, NetIndex), ported as they are so that stage RC6 can take this
+# crate into core/ and have both use it; until then only the PC does.
+[package]
+name = "siren-folders"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+siren-store = { path = "../../../core/siren-store" }
+siren-text = { path = "../../../core/siren-text" }
+# (the core's own reader of song files, the same version and formats: core/Cargo.toml)
+symphonia = { version = "0.6.1", default-features = false, features = ["opt-simd", "all-meta", "aac", "alac", "flac", "mp3", "pcm", "vorbis", "aiff", "caf", "isomp4", "mkv", "ogg", "wav"] }

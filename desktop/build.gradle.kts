@@ -1,0 +1,163 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+
+plugins {
+    // the same Kotlin as the phone app (../build.gradle.kts)
+    id("org.jetbrains.kotlin.jvm") version "2.5.0"
+    id("org.jetbrains.kotlin.plugin.compose") version "2.5.0"
+    // (user card 12-23 00:12 KST, with cpal, wry and tao in native/)
+    id("org.jetbrains.compose") version "1.13.0"
+}
+
+// The PC app's own version (docs/RUST_PC_PLAN.md question 7 is open); the same as VERSION in Main.kt.
+version = "0.5.0"
+
+// Compose without Material, as on the phone (CLAUDE.md)
+configurations.configureEach {
+    exclude(group = "org.jetbrains.compose.material")
+    exclude(group = "org.jetbrains.compose.material3")
+}
+
+dependencies {
+    implementation(compose.desktop.currentOs)
+    // the bindings UniFFI writes call the libraries through JNA (the phone's version)
+    implementation("net.java.dev.jna:jna:5.19.1")
+    // YouTube Music, the phone's way and versions (../next/build.gradle.kts): user card 12-23 04:31 KST "InnerTubeX와 Ktor 넣기".
+    // InnerTubeX is GPL-3.0, so the PC app that carries it is a GPL-3.0 work.
+    implementation("com.github.MetrolistGroup.innertubex:innertubex-desktop:v0.7.0")
+    implementation("io.ktor:ktor-client-android:3.5.2")
+    implementation("io.ktor:ktor-client-content-negotiation:3.5.2")
+    implementation("io.ktor:ktor-serialization-kotlinx-json:3.5.2")
+    testImplementation("junit:junit:4.13.2")
+}
+
+kotlin { jvmToolchain(21) }
+
+// The phone's own screens (ui/), with the libraries they bring (ui/README.md)
+apply(from = "../ui/shared.gradle.kts")
+
+// (the PC's own texts beside them, res/values, values-ko and values-ja)
+tasks.named("pcStrings") { (property("res") as ConfigurableFileCollection).from(fileTree("res") { include("*/*.xml") }) }
+
+// The phone's players and what plays with them, built from where they are: what they ask of a phone is its own small interfaces
+// (Voice, Focus, InAppDevice), which this app answers for a PC
+val phoneParts = tasks.register<Sync>("phoneParts") {
+    from("../next/src/main/kotlin") {
+        val next = "com/oneuibook/siren/next"
+        include("$next/local/LocalPlayback.kt", "$next/local/LocalSound.kt", "$next/local/ReplayGain.kt", "$next/local/YtmSongs.kt",
+            "$next/playback/PlayRouter.kt", "$next/playback/SameSong.kt", "$next/playlist/MixedQueue.kt",
+            "$next/spotify/SpotifyPlayback.kt", "$next/spotify/AppSession.kt", "$next/spotify/InAppTrace.kt", "$next/ci/WebPages.kt", "$next/settings/DragOrder.kt",
+            "$next/ytm/YtmStream.kt", "$next/ytm/YtmItx.kt", "$next/ytm/YtmBotGuard.kt")
+    }
+    into(layout.buildDirectory.dir("phone-parts"))
+}
+kotlin.sourceSets.main {
+    kotlin.srcDir(phoneParts)
+    // (ui/'s own build plays nothing and says so in files of these names; here are the phone's)
+    val silent = listOf("local/LocalPlayback.kt", "playback/PlayRouter.kt", "ytm/YtmStream.kt").map { file("../ui/src/desktopMain/kotlin/com/oneuibook/siren/next/$it") }
+    kotlin.exclude { it.file in silent }
+}
+
+// ---------------------------------------------------------------- the Rust side: ../core (as it is) and native/
+
+/** Builds one Rust library for this computer, and the Kotlin that calls it. */
+abstract class RustLibrary : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val sources: ConfigurableFileCollection
+    @get:Internal abstract val workspace: DirectoryProperty
+    @get:Input abstract val crate: Property<String>
+    @get:OutputDirectory abstract val library: DirectoryProperty
+    @get:OutputDirectory abstract val bindings: DirectoryProperty
+    @get:Inject abstract val exec: ExecOperations
+
+    private fun cargo(vararg args: String) {
+        exec.exec {
+            workingDir = workspace.get().asFile
+            commandLine(listOf("cargo") + args)
+        }
+    }
+
+    @TaskAction fun run() {
+        library.get().asFile.deleteRecursively()
+        bindings.get().asFile.deleteRecursively()
+        cargo("build", "--release", "--locked", "-p", crate.get())
+        val name = System.mapLibraryName(crate.get().replace('-', '_'))
+        val built = workspace.get().file("target/release/$name").asFile
+        built.copyTo(library.get().file(name).asFile)
+        cargo("run", "--locked", "-p", crate.get(), "--features", "bindgen", "--bin", "uniffi-bindgen", "--", "generate",
+            built.path, "--language", "kotlin", "--no-format", "--out-dir", bindings.get().asFile.path)
+    }
+}
+
+val rust = listOf("siren-ffi" to file("../core"), "siren-desktop" to file("native")).map { (name, dir) ->
+    tasks.register<RustLibrary>("build" + name.split('-').joinToString("") { it.replaceFirstChar(Char::uppercase) }) {
+        crate.set(name)
+        workspace.set(dir)
+        sources.from(fileTree(dir) { exclude("target") })
+        library.set(layout.buildDirectory.dir("rust/$name/library"))
+        bindings.set(layout.buildDirectory.dir("rust/$name/kotlin"))
+    }
+}
+
+// (Compose puts what is in <root>/common beside the app and says where, see Libraries.kt)
+val appLibraries = tasks.register<Sync>("appLibraries") {
+    rust.forEach { from(it.flatMap(RustLibrary::library)) }
+    into(layout.buildDirectory.dir("app-resources/common"))
+}
+
+sourceSets.main { rust.forEach { kotlin.srcDir(it.flatMap(RustLibrary::bindings)) } }
+
+tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(appLibraries) }
+// (Java's own https drops an "Origin" it is given, Android's sends it: YouTube Music's lists are asked with one)
+val SENDS_ORIGIN = "-Dsun.net.http.allowRestrictedHeaders=true"
+
+tasks.test {
+    jvmArgs(SENDS_ORIGIN)
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+    dependsOn(appLibraries)
+    systemProperty("compose.application.resources.dir", layout.buildDirectory.dir("app-resources/common").get().asFile.path)
+}
+
+compose.desktop {
+    application {
+        mainClass = "com.oneuibook.siren.next.desktop.MainKt"
+        jvmArgs += SENDS_ORIGIN
+        nativeDistributions {
+            targetFormats(TargetFormat.Msi)
+            packageName = "SirenPc"
+            packageVersion = "1.0.0"
+            vendor = "Siren"
+            description = "Siren"
+            appResourcesRootDir.set(layout.buildDirectory.dir("app-resources"))
+            // java.net.http: none; jdk.unsupported: JNA and Compose
+            modules("jdk.unsupported", "jdk.accessibility", "jdk.crypto.ec")
+        }
+        // (R8's counterpart for desktops, ProGuard, would need rules for JNA; it is not that big)
+        buildTypes.release.proguard { isEnabled.set(false) }
+    }
+}
+
+// ---------------------------------------------------------------- what is handed over
+
+/**
+ * The app's folder as it is given to the user. jpackage's SirenPc.exe is Java's launcher with our name written into it, signed by
+ * no one, and Defender refused it on the user's PC (Trojan:Win32/Ulthar.A!ml, a guess by machine learning). So the app starts the
+ * plain Java way instead: Siren.cmd opens javaw.exe, as the Eclipse Foundation made and signed it, with the list jpackage wrote.
+ * A Siren.exe can come back when Siren has a signature of its own.
+ */
+tasks.register<Sync>("handOver") {
+    val made = layout.buildDirectory.dir("compose/binaries/main/app/SirenPc")
+    val java = javaToolchains.launcherFor(project.java.toolchain).map { it.metadata.installationPath }
+    val out = layout.buildDirectory.dir("hand-over/Siren")
+    dependsOn("createDistributable")
+    from(made) { exclude("SirenPc.exe", "app/SirenPc.cfg", "app/.jpackage.xml") }
+    from(java.map { it.file("bin/javaw.exe") }) { into("runtime/bin") }
+    into(out)
+    doLast {
+        val cfg = made.get().file("app/SirenPc.cfg").asFile.readLines()
+        fun all(name: String) = cfg.filter { it.startsWith("$name=") }.map { it.substringAfter('=').replace("\$APPDIR", "app").replace('\\', '/') }
+        val args = all("java-options").filterNot { it.startsWith("-Djpackage") } + listOf("-cp", all("app.classpath").joinToString(";")) + all("app.mainclass")
+        val to = out.get().asFile
+        to.resolve("app/siren.args").writeText(args.joinToString("\n") { "\"$it\"" })
+        // (Java finds its own files by the PC's code page: a folder whose name that page has no letters for cannot be started from, by its short name neither)
+        to.resolve("Siren.cmd").writeText(listOf("@echo off", "cd /d \"%~dp0\"", "start \"\" \"runtime\\bin\\javaw.exe\" @app\\siren.args %*", "").joinToString("\r\n"))
+    }
+}

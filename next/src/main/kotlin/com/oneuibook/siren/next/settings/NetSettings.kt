@@ -3,15 +3,15 @@ package com.oneuibook.siren.next.settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -20,14 +20,11 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
@@ -44,6 +41,8 @@ import com.oneuibook.siren.next.net.NetError
 import com.oneuibook.siren.next.net.NetMusic
 import com.oneuibook.siren.next.net.NetServer
 import com.oneuibook.siren.next.net.netCleanPath
+import com.oneuibook.siren.next.ui.SirenField
+import com.oneuibook.siren.next.ui.onTyped
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
@@ -155,10 +154,10 @@ internal fun NetServerPage(m: BrowseModel, id: String) {
     val old = remember(id) { net.sources.get(id) }
     val hasPw = remember(id) { old != null && net.sources.password(id) != null }
     var kind by remember { mutableStateOf(old?.kind ?: NetServer.SMB) }
-    var address by remember { mutableStateOf(old?.address() ?: "") }
-    var name by remember { mutableStateOf(old?.name ?: "") }
-    var user by remember { mutableStateOf(old?.let { if (it.domain.isNotEmpty()) it.domain + "\\" + it.user else it.user } ?: "") }
-    var pw by remember { mutableStateOf("") }
+    val address = remember { TextFieldState(old?.address() ?: "") }
+    val name = remember { TextFieldState(old?.name ?: "") }
+    val user = remember { TextFieldState(old?.let { if (it.domain.isNotEmpty()) it.domain + "\\" + it.user else it.user } ?: "") }
+    val pw = remember { TextFieldState() }
     var plain by remember { mutableStateOf(old?.plain ?: false) }
     // (the certificate the user trusted, and the place it is of; the one the last check was refused for)
     var pin by remember { mutableStateOf(old?.pin ?: "") }
@@ -177,18 +176,22 @@ internal fun NetServerPage(m: BrowseModel, id: String) {
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { then() }
     fun allowed(f: () -> Unit) { if (net.permitted()) f() else { then = f; ask.launch(NetMusic.PERMISSION) } }
 
-    fun parsed() = NetServer.parse(kind, address)
+    val typedAt by remember { computedStateOf { address.text.toString() } }
+    fun parsed() = NetServer.parse(kind, typedAt)
+    // (the place the certificate [pin] was trusted at)
+    fun place() = parsed()?.let { it.host to it.port }
+    val placed = remember { arrayOf(place()) }
     fun draft(): NetServer? {
         val p = parsed() ?: return null
-        val u = user.trim()
+        val u = user.text.trim().toString()
         // (a Windows account of a domain: "DOMAIN\\name")
         val (dom, usr) = if (kind == NetServer.SMB && u.contains('\\')) u.substringBefore('\\') to u.substringAfter('\\') else "" to u
-        return NetServer(old?.id ?: NetServer.newId(), kind, name.trim(), p.host, p.port, p.share,
+        return NetServer(old?.id ?: NetServer.newId(), kind, name.text.trim().toString(), p.host, p.port, p.share,
             chosen.toList().ifEmpty { listOf(p.folder) }, usr, dom, plain = kind == NetServer.FTP && plain,
-            pin = if (kind == NetServer.SMB || kind == NetServer.FTP && plain) "" else pin)
+            pin = if (kind == NetServer.SMB || kind == NetServer.FTP && plain || (p.host to p.port) != placed[0]) "" else pin)
     }
     // (typed: the new one; empty on a server that has one: the kept one; a new server without one: a guest)
-    fun password(): String? = pw.ifEmpty { if (old != null && hasPw) net.sources.password(old.id) else "" }
+    fun password(): String? = pw.text.toString().ifEmpty { if (old != null && hasPw) net.sources.password(old.id) else "" }
 
     fun list(s: NetServer, dir: String) {
         io.execute {
@@ -211,7 +214,11 @@ internal fun NetServerPage(m: BrowseModel, id: String) {
         }
     }
     /** Another place, or another way there: what was found out does not hold for it. */
-    fun other() { checked = null; at = null; shownCert = null }
+    fun other() { checked = null; at = null; shownCert = null; placed[0] = place() }
+    // (the trusted certificate is that of the place typed before: another host or port, and it is asked for again)
+    address.onTyped { if (place() != placed[0]) pin = ""; other() }
+    user.onTyped { checked = null }
+    pw.onTyped { checked = null }
 
     if (old == null) Group(stringResource(R.string.net_kind)) {
         for ((i, k) in NetServer.KINDS.withIndex()) {
@@ -220,18 +227,18 @@ internal fun NetServerPage(m: BrowseModel, id: String) {
         }
     }
     Group(if (old == null) null else stringResource(kindName(kind))) {
-        Input(address, { a -> val was = parsed(); address = a; if (parsed()?.let { it.host to it.port } != was?.let { it.host to it.port }) pin = ""; other() }, stringResource(when (kind) {
+        Input(address, stringResource(when (kind) {
             NetServer.DAV -> R.string.net_address_hint_dav; NetServer.FTP -> R.string.net_address_hint_ftp; else -> R.string.net_address_hint
         }))
-        Input(name, { name = it }, stringResource(R.string.net_name_hint))
-        Input(user, { user = it; checked = null }, stringResource(R.string.net_user_hint))
-        Input(pw, { pw = it; checked = null }, stringResource(if (hasPw) R.string.net_password_kept else R.string.net_password_hint), secret = true)
+        Input(name, stringResource(R.string.net_name_hint))
+        Input(user, stringResource(R.string.net_user_hint))
+        Input(pw, stringResource(if (hasPw) R.string.net_password_kept else R.string.net_password_hint), secret = true)
         if (kind == NetServer.FTP) Toggle(BIcon.KEY, stringResource(R.string.net_plain), plain) { plain = it; pin = ""; other() }
-        val bad = address.isNotBlank() && parsed() == null
+        val bad = typedAt.isNotBlank() && parsed() == null
         GroupRow(stringResource(if (checking) R.string.net_checking else R.string.net_check), BIcon.LINK,
             when {
                 bad -> stringResource(when {
-                    kind == NetServer.DAV && address.trim().startsWith("http://", true) -> R.string.net_bad_address_http
+                    kind == NetServer.DAV && typedAt.trim().startsWith("http://", true) -> R.string.net_bad_address_http
                     kind == NetServer.DAV -> R.string.net_bad_address_dav
                     kind == NetServer.FTP -> R.string.net_bad_address_ftp
                     else -> R.string.net_bad_address
@@ -289,7 +296,7 @@ internal fun NetServerPage(m: BrowseModel, id: String) {
     Group(null) {
         GroupRow(stringResource(R.string.save), BIcon.DOWNLOAD, onClick = onClick@{
             val s = draft() ?: run { checked = NetError.OTHER; return@onClick }
-            val p = if (pw.isNotEmpty()) pw else if (old == null) "" else null
+            val p = if (pw.text.isNotEmpty()) pw.text.toString() else if (old == null) "" else null
             allowed {
                 if (!net.save(s, p)) android.widget.Toast.makeText(ctx, R.string.action_failed, android.widget.Toast.LENGTH_SHORT).show()
                 else m.back()
@@ -345,17 +352,9 @@ private fun errorText(kind: String?): String = stringResource(when (kind) {
 internal fun netMusic(): NetMusic? = (LocalContext.current.applicationContext as? com.oneuibook.siren.next.SirenApp)
     ?.takeIf { runCatching { it.net }.isSuccess }?.net
 
-/** A field of the server's page (the key fields' look): [hint] while empty; [secret]: dots, no suggestions. */
 @Composable
-private fun Input(value: String, onChange: (String) -> Unit, hint: String, secret: Boolean = false) {
-    val look = LocalLook.current
-    Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp).background(look.chip, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 11.dp)) {
-        if (value.isEmpty()) BasicText(hint, style = TextStyle(fontSize = 15.sp, color = look.text3))
-        BasicTextField(value, onChange, Modifier.fillMaxWidth(), singleLine = true, textStyle = TextStyle(fontSize = 15.sp, color = look.text),
-            cursorBrush = SolidColor(look.accent), visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
-            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = if (secret) KeyboardType.Password else KeyboardType.Uri))
-    }
-}
+private fun Input(state: TextFieldState, label: String, secret: Boolean = false) =
+    SirenField(state, label, Modifier.padding(horizontal = 14.dp, vertical = 5.dp), secret = secret, keyboard = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri))
 
 /** The server page's route: this and the server's id, or [NEW]. */
 internal const val EDIT = "net_edit:"

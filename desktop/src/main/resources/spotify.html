@@ -1,0 +1,116 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Siren</title>
+<script>try{Object.defineProperty(navigator,'mediaSession',{configurable:true,get:function(){return {metadata:null,playbackState:'none',setActionHandler:function(){},setPositionState:function(){}};}});}catch(e){}</script>
+<script>
+// Siren PC's hidden Spotify page: the phone's page (SpotifyWebDevice.PAGE) in WebView2. The official player alone:
+// the sign-in is Kotlin's (SpotifyAuth), which hands this page an access token each time the player asks for one.
+(function () {
+  'use strict';
+  var NONCE = '__NONCE__';
+  var player = null, sdk = null, wanting = [];
+
+  function clean(s) { return String(s === undefined || s === null ? '' : s).replace(/[\t\r\n]+/g, ' '); }
+  function say() { window.ipc.postMessage(NONCE + '\t' + Array.prototype.slice.call(arguments).join('\t')); }
+  function fail(where, e) { say('error', where, clean((e && e.message) || e).slice(0, 200)); }
+
+  // ---- copy protection: Windows may fetch Widevine only at the first use, so ask for a while.
+  var drmFrom = performance.now();
+  (function check() {
+    navigator.requestMediaKeySystemAccess('com.widevine.alpha', [{ initDataTypes: ['cenc'], audioCapabilities: [{ contentType: 'audio/mp4; codecs="mp4a.40.2"' }] }])
+      .then(function (a) { return a.createMediaKeys(); }).then(function () { return 'yes'; }, function (e) { return 'no (' + (e.name || e) + ')'; })
+      .then(function (r) {
+        var s = Math.round((performance.now() - drmFrom) / 1000);
+        say('drm', r, s);
+        if (r !== 'yes' && s < 90) setTimeout(check, 3000);
+      });
+  })();
+
+  // ---- the player's ask for a token goes to Kotlin and the answer comes back here
+  window.sirenToken = function (t) { wanting.splice(0).forEach(function (cb) { cb(t); }); };
+
+  // ---- the player
+  function load() {
+    return sdk = sdk || new Promise(function (done, no) {
+      window.onSpotifyWebPlaybackSDKReady = done;
+      var s = document.createElement('script'); s.src = 'https://sdk.scdn.co/spotify-player.js';
+      s.onerror = function () { sdk = null; no(new Error('spotify-player.js did not load')); };
+      document.head.appendChild(s);
+    });
+  }
+  window.sirenConnect = function () {
+    load().then(function () {
+      if (player) player.disconnect();
+      vol = 1;
+      player = new Spotify.Player({ name: '__NAME__', volume: level(), enableMediaSession: false,
+        getOAuthToken: function (cb) { wanting.push(cb); say('token'); } });
+      player.addListener('ready', function (e) { say('ready', clean(e.device_id)); });
+      player.addListener('not_ready', function () { say('not-ready'); });
+      ['initialization_error', 'authentication_error', 'account_error', 'playback_error', 'autoplay_failed'].forEach(function (n) {
+        player.addListener(n, function (e) { fail(n, (e && e.message) || ''); });
+      });
+      player.addListener('player_state_changed', function (s) {
+        if (!s) { say('gone'); return; }
+        // (it starts a song at its full level)
+        var id = s.track_window && s.track_window.current_track && s.track_window.current_track.uri;
+        if (id !== song0) { song0 = id; if (vol * mul < 0.999) apply(); }
+        tell(s);
+      });
+      player.connect();
+    }).catch(function (e) { fail('sdk', e); });
+  };
+  // (as the phone's page says it, for SdkState.kt; JSON has no tab or line end of its own)
+  function song(t) {
+    var a = (t && t.album) || {};
+    return { id: (t && t.id) || '', uri: (t && t.uri) || '', name: (t && t.name) || '', duration: Math.round((t && t.duration_ms) || 0),
+      album_name: a.name || '', album_uri: a.uri || '',
+      images: (a.images || []).map(function (i) { return { url: i.url, width: i.width || 0 }; }),
+      artists: ((t && t.artists) || []).map(function (x) { return { name: x.name, uri: x.uri }; }) };
+  }
+  function tell(s) {
+    var w = s.track_window || {}, o = song(w.current_track);
+    o.paused = !!s.paused; o.position = Math.round(s.position || 0); o.duration = Math.round(s.duration || o.duration);
+    o.shuffle = !!s.shuffle; o.repeat_mode = s.repeat_mode || 0; o.context_uri = (s.context && s.context.uri) || '';
+    o.next = (w.next_tracks || []).slice(0, 2).map(song);
+    say('state', JSON.stringify(o));
+  }
+
+  // ---- its level: the fades', and over them the app's own (the PC's volume, the sleep timer)
+  var vol = 1, mul = 1, fadeId = 0, song0 = null;
+  function level() { return Math.max(0.0001, vol * mul); }
+  function apply() { if (player) { try { player.setVolume(level()); } catch (e) {} } }
+  window.sirenSetMul = function (m) { mul = m; apply(); };
+  window.sirenRestoreVol = function () { fadeId++; if (vol < 0.99) { vol = 1; apply(); } };
+  /** From where it is to [to]; 'pause' pauses at its end, 'out' is told as over ('cut': another took its place). */
+  window.sirenFade = function (to, ms, tag) {
+    if (!player) { say('faded', tag); return; }
+    var from = vol, t0 = performance.now(), id = ++fadeId;
+    (function step() {
+      if (id !== fadeId) { if (tag === 'out') say('faded', 'cut'); return; }
+      var k = Math.min(1, (performance.now() - t0) / ms), e = k * k * (3 - 2 * k);
+      vol = from + (to - from) * e;
+      apply();
+      if (k < 1) { setTimeout(step, 16); return; }
+      if (tag === 'pause') Promise.resolve(player && player.pause()).then(function () { if (id === fadeId) { vol = 1; apply(); } });
+      say('faded', tag);
+    })();
+  };
+  window.sirenSoft = function (wasPlaying, ms) {
+    if (!player) return;
+    if (wasPlaying) { window.sirenFade(0, ms, 'pause'); return; }
+    fadeId++; vol = 0; apply();
+    Promise.resolve(player.resume()).then(function () { window.sirenFade(1, ms, 'in'); });
+  };
+
+  function command(f) { return function (x) { if (player) Promise.resolve(f(player, x)).catch(function (e) { fail('command', e); }); }; }
+  /** Once for each player: the browser lets the page sound. */
+  window.sirenWake = command(function (p) { return p.activateElement && p.activateElement(); });
+  /** Never one that toggles: the page may stand otherwise than the app believes. */
+  window.sirenPause = command(function (p) { return p.pause(); });
+  window.sirenResumePlay = command(function (p) { return p.resume(); });
+  window.sirenNext = command(function (p) { return p.nextTrack(); });
+  window.sirenPrevious = command(function (p) { return p.previousTrack(); });
+  window.sirenSeek = command(function (p, ms) { return p.seek(ms); });
+  window.sirenAgain = command(function (p) { return p.connect(); });
+  window.sirenAsk = function () { if (player) player.getCurrentState().then(function (s) { if (s) tell(s); }, function () {}); };
+  window.sirenSignOut = function () { wanting = []; if (player) { player.disconnect(); player = null; } };
+})();
+</script></head><body></body></html>

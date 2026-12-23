@@ -1,0 +1,47 @@
+# What the PC version needs from Windows itself (docs/RUST_PC_PLAN.md stage PC1): the sound output, the browser engine
+# Spotify plays in, the music folders. A workspace of its own, so core/ stays as it is: core/ makes the sound, this hands it to Windows.
+[workspace]
+members = ["folders"]
+resolver = "3"
+
+[package]
+name = "siren-desktop"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[features]
+# the Kotlin generator (src/bin/uniffi-bindgen.rs): build machine only
+bindgen = ["uniffi/cli", "uniffi/cargo-metadata"]
+
+[[bin]]
+name = "uniffi-bindgen"
+required-features = ["bindgen"]
+
+[dependencies]
+siren-folders = { path = "folders" }
+# (how the app keeps its files, the core's)
+siren-store = { path = "../../core/siren-store" }
+# the same version as core/Cargo.toml: generator and library must match
+uniffi = { version = "=0.33.0", default-features = false, features = ["macro-scaffolding"] }
+
+# (user card 12-23 00:12 KST: cpal, wry and tao for the PC version)
+[target.'cfg(windows)'.dependencies]
+cpal = "0.18.2"
+tao = { version = "0.38.0", default-features = false, features = ["rwh_06"] }
+wry = { version = "0.58.2", default-features = false, features = ["os-webview"] }
+# what wry itself uses, named here to ask the page's engine whether it is playing sound
+webview2-com = "0.39.1"
+windows-core = "0.62"
+# (the crate cpal and tao call Windows with; named for the folder window, DPAPI, UI Automation and the media controls)
+windows = { version = "0.62.2", features = ["Media", "Media_Control", "Storage_Streams", "Win32_Foundation", "Win32_Security_Cryptography", "Win32_System_Com", "Win32_System_Ole", "Win32_System_Threading", "Win32_System_Variant", "Win32_System_WinRT", "Win32_UI_Accessibility", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+# (panics must unwind: UniFFI turns them into Kotlin exceptions)
+panic = "unwind"

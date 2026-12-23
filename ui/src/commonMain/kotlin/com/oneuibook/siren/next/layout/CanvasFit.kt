@@ -367,7 +367,9 @@ object ClipPlace {
                 /** 3.8.3: the plateau's face is on ([underButtons]). */
                 face: Boolean = false,
                 layout: (com.oneuibook.siren.next.state.Progress) -> PlayerLayout): List<Rest> = rests(p).map { (q, wt) ->
-        val r = if (q == p) now else layout(q)
+        val r0 = if (q == p) now else layout(q)
+        // (docs/CIDER_MOTION_PLAN.md 4: the phone's queue / info sheet comes up over the clip, which stays where it is)
+        val r = if (r0.sheetTravel > 1f && q.sheet > 0f) layout(q.copy(sheet = 0f)) else r0
         val o = r.content
         val col = (r.clipStage ?: r.stage)?.offset(-o.l, -o.t) ?: Box(0f, 0f, o.w, o.h)
         val pl = r.plateau.offset(-o.l, -o.t)

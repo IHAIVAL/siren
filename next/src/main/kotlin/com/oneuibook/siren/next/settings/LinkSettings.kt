@@ -3,6 +3,9 @@ package com.oneuibook.siren.next.settings
 import android.app.Activity
 import android.os.SystemClock
 import android.widget.Toast
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldBuffer
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -28,6 +31,7 @@ import com.oneuibook.siren.next.browse.GroupSeparator
 import com.oneuibook.siren.next.link.Link
 import com.oneuibook.siren.next.core.ffi.Pairing
 import com.oneuibook.siren.next.core.ffi.pairCodeShown
+import com.oneuibook.siren.next.ui.put
 import kotlinx.coroutines.delay
 
 /**
@@ -75,7 +79,7 @@ private fun LinkOn(link: Link, peers: List<com.oneuibook.siren.next.core.ffi.Pee
     val paired = link.paired()
     val pairing by link.pairing.collectAsState()
     var entering by remember { mutableStateOf(false) }
-    var typed by remember { mutableStateOf("") }
+    val typed = remember { TextFieldState() }
     val bad = stringResource(R.string.link_code_bad)
     Group(stringResource(R.string.link_code_group)) {
         when (val p = pairing) {
@@ -92,9 +96,9 @@ private fun LinkOn(link: Link, peers: List<com.oneuibook.siren.next.core.ffi.Pee
             })
         }
         GroupSeparator()
-        if (!entering) GroupRow(stringResource(R.string.link_enter_code), BIcon.LINK, onClick = { entering = true; typed = "" })
-        else Field(typed, { typed = it.filter { c -> c.isDigit() || c == ' ' }.take(7) }, stringResource(R.string.link_connect)) {
-            if (link.join(typed)) entering = false
+        if (!entering) GroupRow(stringResource(R.string.link_enter_code), BIcon.LINK, onClick = { entering = true; typed.put("") })
+        else Field(typed, stringResource(R.string.link_code_digits), stringResource(R.string.link_connect), CodeDigits) {
+            if (link.join(typed.text.toString())) entering = false
             else Toast.makeText(ctx, bad, Toast.LENGTH_SHORT).show()
         }
         if (paired) {
@@ -109,10 +113,10 @@ private fun LinkOn(link: Link, peers: List<com.oneuibook.siren.next.core.ffi.Pee
         else -> Caption(stringResource(R.string.link_code_note))
     }
     var naming by remember { mutableStateOf(false) }
-    var name by remember { mutableStateOf(link.name()) }
+    val name = remember { TextFieldState(link.name()) }
     Group(stringResource(R.string.link_this_device)) {
-        if (!naming) GroupRow(stringResource(R.string.link_name), BIcon.PROFILE, link.name(), { name = link.name(); naming = true })
-        else Field(name, { name = it }, stringResource(R.string.save)) { link.setName(name); naming = false; changed() }
+        if (!naming) GroupRow(stringResource(R.string.link_name), BIcon.PROFILE, link.name(), { name.put(link.name()); naming = true })
+        else Field(name, stringResource(R.string.link_name), stringResource(R.string.save)) { link.setName(name.text.toString()); naming = false; changed() }
     }
     if (paired) Group(stringResource(R.string.link_found)) {
         if (peers.isEmpty()) GroupRow(stringResource(if (running) R.string.link_searching else R.string.link_none_found), BIcon.CLOCK)
@@ -148,4 +152,12 @@ private fun LinkShareNote() {
     Caption(stringResource(R.string.link_sync_note))
     if (st.lastAt > 0L) Caption(stringResource(R.string.link_sync_last, st.from,
         android.text.format.DateFormat.getTimeFormat(LocalContext.current).format(java.util.Date(st.lastAt))))
+}
+
+/** A pairing code as it is typed: digits and the space between their halves. */
+private object CodeDigits : InputTransformation {
+    override fun TextFieldBuffer.transformInput() {
+        val s = asCharSequence().filter { it.isDigit() || it == ' ' }.take(7)
+        if (s.length != length) replace(0, length, s)
+    }
 }

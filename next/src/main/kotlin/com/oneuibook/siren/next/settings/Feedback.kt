@@ -20,33 +20,32 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.browse.BIcon
@@ -59,6 +58,8 @@ import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.browse.RecapStore
 import com.oneuibook.siren.next.selftest.SelfTest
 import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.ui.CutAt
+import com.oneuibook.siren.next.ui.SirenField
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -82,7 +83,7 @@ object Feedback {
 
     /** The pictures picked so far (JPEGs in the app's files), the text being written (kept while away), the last send. */
     val photos = mutableStateListOf<File>()
-    var draft by mutableStateOf("")
+    val draft = TextFieldState()
     /** null (not sent), "sending", "preparing", "ok" or what went wrong. */
     var state by mutableStateOf<String?>(null)
         private set
@@ -180,7 +181,7 @@ object Feedback {
             }
             main.post {
                 out.onSuccess { u ->
-                    url = u; state = "ok"; draft = ""
+                    url = u; state = "ok"; draft.clearText()
                     for (f in photos) f.delete()
                     photos.clear()
                 }.onFailure { e -> state = e.message ?: e.javaClass.simpleName }
@@ -229,13 +230,8 @@ internal fun FeedbackPage() {
     }
     Column(Modifier.fillMaxWidth()) {
         Group(stringResource(R.string.feedback_what)) {
-            Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp)) {
-                val style = TextStyle(fontSize = 16.sp, color = look.text)
-                if (Feedback.draft.isEmpty()) BasicText(stringResource(R.string.feedback_hint), style = style.copy(color = look.text2))
-                BasicTextField(Feedback.draft, { Feedback.draft = it.take(Feedback.MAX_TEXT) },
-                    Modifier.fillMaxWidth().heightIn(min = 140.dp).semantics { contentDescription = "feedback_box" },
-                    textStyle = style, cursorBrush = SolidColor(look.accent), minLines = 6, maxLines = 14)
-            }
+            SirenField(Feedback.draft, stringResource(R.string.feedback_label), Modifier.padding(horizontal = 14.dp, vertical = 10.dp).semantics { contentDescription = "feedback_box" },
+                hint = stringResource(R.string.feedback_hint), lines = TextFieldLineLimits.MultiLine(6, 14), least = 140.dp, input = remember { CutAt(Feedback.MAX_TEXT) })
         }
         Group(stringResource(R.string.feedback_photos)) {
             GroupRow(stringResource(R.string.feedback_add_photos), BIcon.PLUS, "${Feedback.photos.size} / ${Feedback.MAX_PHOTOS}", {
@@ -249,21 +245,22 @@ internal fun FeedbackPage() {
             }
         }
         val empty = stringResource(R.string.feedback_empty)
+        val blank by remember { computedStateOf { Feedback.draft.text.isBlank() } }
         var note by androidx.compose.runtime.remember { mutableStateOf<String?>(null) }
         val value = note ?: when (val s = Feedback.state) {
             "sending" -> stringResource(R.string.feedback_sending)
             "preparing" -> stringResource(R.string.feedback_preparing)
-            "ok" -> stringResource(if (Feedback.draft.isBlank()) R.string.feedback_sent else R.string.feedback_ready)
-            null -> if (Feedback.draft.isBlank()) "" else stringResource(R.string.feedback_ready)
+            "ok" -> stringResource(if (blank) R.string.feedback_sent else R.string.feedback_ready)
+            null -> if (blank) "" else stringResource(R.string.feedback_ready)
             else -> s
         }
         Group(null) {
             GroupRow(stringResource(R.string.feedback_send), BIcon.LINK, value.ifEmpty { null }, {
                 val u = Feedback.url
-                if (Feedback.state == "ok" && u != null && Feedback.draft.isBlank()) {
+                if (Feedback.state == "ok" && u != null && blank) {
                     runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))) }
-                } else if (Feedback.draft.isBlank()) note = empty
-                else if (act != null) { note = null; Feedback.send(act, Feedback.draft) }
+                } else if (blank) note = empty
+                else if (act != null) { note = null; Feedback.send(act, Feedback.draft.text.toString()) }
             })
         }
         Caption(stringResource(R.string.feedback_note, SelfTest.REPO))

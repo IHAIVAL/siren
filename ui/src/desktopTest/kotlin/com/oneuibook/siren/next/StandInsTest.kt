@@ -37,6 +37,18 @@ class StandInsTest {
         assertTrue(FilePreferences(f).all.isEmpty())
     }
 
+    @Test fun aSettingWaitsForAFileThatIsInUse() {
+        // (a folder with something in it can not be replaced, as a file that is open can not on Windows)
+        val f = File(dir, "d.json")
+        val inUse = File(f, "x").apply { mkdirs() }
+        val p = FilePreferences(f)
+        p.edit().putString("s", "kept").apply()
+        Thread.sleep(150)
+        inUse.delete(); f.delete()
+        assertTrue(p.edit().commit())
+        assertEquals("kept", FilePreferences(f).getString("s", null))
+    }
+
     @Test fun aSecretIsNeverWrittenWithoutASeal() {
         val was = SecureVault.seal
         try {

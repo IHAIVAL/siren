@@ -508,15 +508,30 @@ class LayoutTest {
         assertTrue("one-column sheets seen: $seen", seen >= 2)
     }
 
-    @Test fun sheetRaisesTheBlockToTheTop() {
-        val win = devices.getValue("phone")
-        val o = Layout.compute(win, Progress(open = 1f, sheet = 1f))
-        assertEquals("plateau background on the raised block (user 12-05)", o.mini, o.plateau)
-        assertTrue("the strip heads the sheet, under the block (old phone sheet)", near(o.strip.t, o.mini.b + Layout.FLOAT))
-        assertTrue("the list under the strip", near(o.sheetPanel.t, o.strip.b))
-        assertTrue("the sheet's head 156dp under the status bar (old sheetTop)", near(o.strip.t, win.insets.top + PlateauRows.SHEET_TOP))
-        val rest = Layout.compute(win, Progress(open = 1f))
-        assertTrue("the sheet's travel is the strip's way up (old travel)", near(rest.sheetTravel, rest.strip.t - o.strip.t))
+    /**
+     * docs/CIDER_MOTION_PLAN.md 4 (user's card 12-23 "Cider처럼, Siren 줄 그대로"): the sheet covers the lower two thirds of
+     * every one-column player, the split pane as the cover screen, and the player's block stands right over its head. (Was,
+     * old sheetTop: the block at the top, the head 156dp under the status bar; now the least it may be.)
+     */
+    @Test fun theSheetCoversTheLowerTwoThirdsWithTheBlockOverIt() {
+        var seen = 0
+        for ((name, win) in devices) for (lyrics in listOf(0f, 1f)) for (e in listOf(0f, 1f)) {
+            val rest = Layout.compute(win, Progress(open = 1f, expand = e, lyrics = lyrics))
+            if (rest.sheetTravel <= 1f) continue
+            seen++
+            val o = Layout.compute(win, Progress(open = 1f, expand = e, lyrics = lyrics, sheet = 1f))
+            val tag = "$name lyrics=$lyrics expand=$e"
+            assertTrue("$tag plateau background on the raised block (user 12-05)", near(o.mini.l, o.plateau.l) && near(o.mini.t, o.plateau.t) && near(o.mini.r, o.plateau.r) && near(o.mini.b, o.plateau.b))
+            assertTrue("$tag the strip heads the sheet, under the block (old phone sheet)", near(o.strip.t, o.mini.b + Layout.FLOAT))
+            assertTrue("$tag the list under the strip", near(o.sheetPanel.t, o.strip.b))
+            assertTrue("$tag the list to the pane's foot", near(o.sheetPanel.b, o.pane.b))
+            assertTrue("$tag the sheet's head a third down, 156dp under the status bar at least: ${o.strip.t} of ${o.pane}",
+                near(o.strip.t, maxOf(o.pane.t + 0.32f * o.pane.h, o.pane.t + win.insets.top + PlateauRows.SHEET_TOP)))
+            assertTrue("$tag the sheet's travel is the strip's way up (old travel)", near(rest.sheetTravel, rest.strip.t - o.strip.t))
+            // the picture stays where it is
+            if (lyrics == 0f) { assertEquals("$tag cover", rest.cover, o.cover); assertEquals("$tag mirror", rest.mirror, o.mirror, 0f) }
+        }
+        assertTrue("one-column sheets seen: $seen", seen >= 6)
     }
 
     /**
