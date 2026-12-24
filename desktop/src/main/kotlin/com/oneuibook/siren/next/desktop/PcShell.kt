@@ -218,7 +218,7 @@ private fun Shell(app: PcApp, screen: Pair<Float, Float>?, given: PlayerMotion?,
                         val move = remember(besideW, motion, places) { if (besideW > 0f && !places) SplitMove({ motion.open.value }, besideW) else null }
                         // (the pages lie under the library and the row, whose glass shows their background)
                         CompositionLocalProvider(LocalPagesCovered provides covered, LocalPageHead provides head) {
-                            Pages(app, Modifier.fillMaxSize(), win, kind, actions, beside, barFolded, over, lift, letGo, move, rowRoom = foot.takeIf { alone }, top = if (!places) null else ({ pages ->
+                            Pages(app, Modifier.fillMaxSize(), win, kind, actions, beside, barFolded, over, lift, letGo, move, rowRoom = foot.takeIf { alone }, still = true, top = if (!places) null else ({ pages ->
                                 LibraryColumn(app, app.layout, library, { column.value }, pages) { rowNow.value * (PlayRow.ROOM - PcLayout.GAP) }
                                 PlacesRow(app, app.layout, pane - library - panel, pages, Modifier.align(Alignment.TopCenter).pageStart(head))
                                 if (alone) {

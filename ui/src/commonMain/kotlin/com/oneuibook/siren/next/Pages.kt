@@ -67,6 +67,8 @@ internal fun Pages(
     miniDown: () -> Unit = {},
     /** How far the player that comes over the pages is open ([UnderPlayer]; read as they are drawn); 0 where it stands beside them. */
     under: () -> Float = { 0f },
+    /** Nothing behind the pages moves by itself (the glow of home's ground does not breathe). */
+    still: Boolean = false,
     openPlayer: () -> Unit,
 ) {
     val m = app.browse
@@ -131,7 +133,7 @@ internal fun Pages(
             BrowseHost(m, actions, Modifier.fillMaxSize().glassSource(backdrop).underPlayer(under).nestedScroll(fold),
                 padding = pagePad, cover = cover, sheets = false,
                 // (2.5.1 A-1: home's glow rests while the full player covers the pages; beside them, in the split, it goes on)
-                paused = { (!kind.split || rowRoom != null) && barCovered() })
+                paused = { still || (!kind.split || rowRoom != null) && barCovered() })
         }
         top?.invoke(this, backdrop)
         if (bar) BottomBar(app, m, w, h, barFold, foot, tablet, openPlayer, Modifier.pageStart(head).offset { androidx.compose.ui.unit.IntOffset(0, -raise()) }, showMusic = music, windowW = room,
