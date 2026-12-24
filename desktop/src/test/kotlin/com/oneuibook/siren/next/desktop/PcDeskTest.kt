@@ -94,11 +94,14 @@ class PcDeskTest : PcWindowRig() {
         val cards = findAll(TAG_CARD).groupBy { it.top }.values.first { it.size > 3 }.sortedBy { it.left }
         val y = cards[0].top + 40f
         val rail = cards[0].top.toInt() + 4..(cards[0].top + 120f).toInt()
+        fun tops() = findAll(TAG_CARD).map { it.top }.toSortedSet()
+        val stood = tops()
         draw(1000f, y, y, finger = false, x1 = 700f)
         mouse(PointerEventType.Exit, 700f, y)
         val drawn = shot("desk_rail_drawn")
         assertTrue("the rail stood", alike(at, drawn, 300..1240, rail) < 0.9)
-        assertTrue("the page went", alike(at, drawn, 300..1240, 60..cards[0].top.toInt() - 50) > 0.98)
+        // (where the cards stand and not how alike the pictures are: the shelf's ‹ and › change as it goes)
+        assertEquals("the page went", stood, tops())
         assertTrue("${app.browse.stack().toList()}", app.browse.stack().isEmpty())
         draw(700f, y, y, finger = false, x1 = 1000f)
         mouse(PointerEventType.Exit, 1000f, y)

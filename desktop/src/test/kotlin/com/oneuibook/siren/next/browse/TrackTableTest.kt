@@ -42,7 +42,8 @@ class TrackTableTest {
         assertEquals(listOf(false, true, false, false), at(600f, l, "Sou"))
         assertEquals(listOf(false, false, false, false), at(599f, l, "Sou"))
         assertEquals(listOf(false, false, false, false), at(1600f, TableSong.of(five.filter { it.subtitle == "Sou" }), "sou"))
-        assertEquals(TableCols.side(899f).value to TableCols.side(900f).value, 20f to 32f)
+        // (the rows' ends stand out from the page's 28 by what lies around a name: docs/PC_FOUNDATION_PLAN.md 4.5)
+        assertEquals(8f to 16f, TableCols.side(599f).value to TableCols.side(600f).value)
     }
 
     @Test fun `a column's name goes through its orders and back to the list's own`() {
