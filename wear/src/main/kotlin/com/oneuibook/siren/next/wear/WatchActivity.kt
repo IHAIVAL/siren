@@ -24,9 +24,9 @@ class WatchActivity : ComponentActivity() {
         if (!NowBar.allowed(this) && !p.getBoolean(ASKED, false)) { p.edit().putBoolean(ASKED, true).apply(); requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1) }
     }
 
-    override fun onStart() { super.onStart(); onScreen = true; model.show(resources.displayMetrics.widthPixels) }
+    override fun onStart() { super.onStart(); onScreen = true; model.show(resources.displayMetrics.widthPixels); SelfUpdate.shown(applicationContext) }
 
-    override fun onStop() { onScreen = false; model.hide(); super.onStop() }
+    override fun onStop() { onScreen = false; model.hide(); super.onStop(); SelfUpdate.left(applicationContext) }
 
     override fun onDestroy() { super.onDestroy(); scope.cancel() }
 

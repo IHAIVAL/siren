@@ -141,6 +141,12 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
             else android.widget.Toast.makeText(activity, if (err != null) com.oneuibook.siren.next.R.string.upd_failed else com.oneuibook.siren.next.R.string.upd_latest, android.widget.Toast.LENGTH_SHORT).show()
         }
     }
+    // (user 12-25: the watch's Siren goes along with this one; where it could not, that is said)
+    com.oneuibook.siren.next.watch.Watch.Notice(activity) {
+        motion.run(motion.sheet, 0f)
+        if (split) motion.run(motion.expand, 0f) else motion.run(motion.open, 0f)
+        com.oneuibook.siren.next.browse.Route.Settings("watch").let { if (m.stack().lastOrNull() != it) m.open(it) }
+    }
     // (12-12 item 4: a file opened from another app plays, and the player opens for it)
     val fileOpened by DefaultApp.openPlayer.collectAsState()
     LaunchedEffect(fileOpened) { if (fileOpened) { DefaultApp.opened(); motion.run(motion.open, 1f) } }

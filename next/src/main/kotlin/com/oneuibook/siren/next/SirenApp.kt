@@ -900,7 +900,7 @@ class SirenApp : Application() {
          */
         override fun held() = (store.value.playback.playing && elsewhere() && (spotify.sentAway || link.remote.on || remoteCard.live) && SystemClock.elapsedRealtime() - leftAt < FOLLOW_MS) ||
             // (a car connected: the drive is a use of the app, playing or not)
-            car.on || link.busy || com.oneuibook.siren.next.selftest.SelfTest.running || com.oneuibook.siren.next.pregen.Pregen.running ||
+            car.on || link.busy || com.oneuibook.siren.next.watch.Watch.busy || com.oneuibook.siren.next.selftest.SelfTest.running || com.oneuibook.siren.next.pregen.Pregen.running ||
             // (a music server just added or scanned again by hand: read to its end)
             net.scanningForUser || net.keep.busy ||
             // (paused by a call: the song goes on after it)

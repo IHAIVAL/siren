@@ -27,4 +27,7 @@
     <string name="preview_artist">Siren</string>
     <string name="shuffle">シャッフル</string>
     <string name="play_failed">再生できませんでした。スマートフォンを確認してください</string>
+    <!-- the notification of an update the watch asks about -->
+    <string name="update_title">Sirenのアップデート</string>
+    <string name="update_tap">タップしてインストール</string>
 </resources>

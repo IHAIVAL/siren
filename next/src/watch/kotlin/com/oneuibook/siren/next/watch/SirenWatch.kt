@@ -5,10 +5,12 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import com.google.android.gms.tasks.Task
 import com.google.android.gms.wearable.CapabilityClient
+import com.google.android.gms.wearable.ChannelClient
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.PutDataRequest
 import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
+import com.oneuibook.siren.next.BuildConfig
 import com.oneuibook.siren.next.PlayActions
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SirenApp
@@ -24,6 +26,8 @@ import com.oneuibook.siren.next.playlist.AppLike
 import com.oneuibook.siren.next.spotify.Device
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.ui.Glyph
+import com.oneuibook.siren.next.watch.install.WatchApk
+import com.oneuibook.siren.next.watch.install.WatchUpdate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -34,6 +38,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import java.io.File
 import kotlin.coroutines.resume
 import kotlin.math.roundToInt
 
@@ -52,7 +57,10 @@ class SirenWatch : WearableListenerService() {
         val p = prefs(app)
         if (!p.getBoolean(KNOWN, false)) { p.edit().putBoolean(KNOWN, true).apply(); app.main.post { follow(app) } }
         app.main.post {
-            if (a.what == WatchAsk.OPEN) heard(app, e.sourceNodeId, a.build)
+            if (a.what == WatchAsk.OPEN || a.what == WatchAsk.UPDATE) heard(app, e.sourceNodeId, a.build)
+            if (a.what == WatchAsk.UPDATE) { WatchTold.of(a.have)?.let { Watch.update.told(e.sourceNodeId, it, a.build) }; return@post }
+            // (a watch that was not there when this app was opened)
+            if (a.what == WatchAsk.OPEN && a.build < BuildConfig.VERSION_CODE) Watch.update.follow()
             desk(app).ask(e.sourceNodeId, a)
         }
     }
@@ -68,9 +76,10 @@ class SirenWatch : WearableListenerService() {
         private fun prefs(app: SirenApp) = app.getSharedPreferences("watch", android.content.Context.MODE_PRIVATE)
         private var news: WatchNews? = null
 
-        /** The watch's Now Bar follows the player ([WatchNews]). */
+        /** The watch's Now Bar follows the player ([WatchNews]), and its Siren this app's build ([WatchUpdate]). */
         fun follow(app: SirenApp) {
             if (news != null || !prefs(app).getBoolean(KNOWN, false)) return
+            Watch.update.follow()
             val n = WatchNews(object : WatchNews.Port {
                 override fun put(p: WatchPlaying) {
                     Wearable.getDataClient(app).putDataItem(PutDataRequest.create(WatchWire.PLAYING).setData(p.bytes()).setUrgent())
@@ -98,8 +107,39 @@ class SirenWatch : WearableListenerService() {
             val all = Wearable.getCapabilityClient(app).getAllCapabilities(CapabilityClient.FILTER_ALL).orNull().orEmpty()
             val p = prefs(app)
             return nodes.map { n ->
-                WatchSeen(n.displayName, WatchBuilds.of(all.filterValues { c -> c.nodes.any { it.id == n.id } }.keys,
-                    p.getLong("build_${n.id}", -1).takeIf { it >= 0 }, System.currentTimeMillis() - p.getLong("build_at_${n.id}", 0)))
+                val can = all.filterValues { c -> c.nodes.any { it.id == n.id } }.keys
+                WatchSeen(n.displayName, WatchBuilds.of(can, p.getLong("build_${n.id}", -1).takeIf { it >= 0 }, System.currentTimeMillis() - p.getLong("build_at_${n.id}", 0)),
+                    WatchWire.WATCH_UPDATES in can, n.id)
+            }
+        }
+
+        /** The watch app of this build brought to the watch over its own link. */
+        internal fun update(app: SirenApp) = WatchUpdate(way(app), { WatchApk.inside(app) }, { WatchApk.take(app) }, { watches(app) }, { Watch.install.stage.value.busy }, BuildConfig.VERSION_CODE.toLong(), prefs(app),
+            CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), Dispatchers.IO.limitedParallelism(1))
+
+        /** A channel to the watch. Google Play services itself reads the file and sends it. */
+        private fun way(app: SirenApp) = object : WatchUpdate.Way {
+            override suspend fun send(node: String, path: String, apk: ByteArray): Boolean {
+                val f = File(app.cacheDir, "siren-watch.apk")
+                val channels = Wearable.getChannelClient(app)
+                var ear: ChannelClient.ChannelCallback? = null
+                try {
+                    withContext(Dispatchers.IO) { f.writeBytes(apk) }
+                    val ch = channels.openChannel(node, path).orNull() ?: return false
+                    return suspendCancellableCoroutine { c ->
+                        fun done(all: Boolean) { if (c.isActive) c.resume(all) }
+                        val e = object : ChannelClient.ChannelCallback() {
+                            override fun onOutputClosed(ch: ChannelClient.Channel, reason: Int, code: Int) = done(reason == CLOSE_REASON_NORMAL)
+                            override fun onChannelClosed(ch: ChannelClient.Channel, reason: Int, code: Int) = done(false)
+                        }.also { ear = it }
+                        c.invokeOnCancellation { channels.close(ch) }
+                        // (the watch closes it when it has read all)
+                        channels.registerChannelCallback(ch, e).continueWithTask { channels.sendFile(ch, Uri.fromFile(f)) }.addOnFailureListener { channels.close(ch); done(false) }
+                    }
+                } finally {
+                    ear?.let(channels::unregisterChannelCallback)
+                    f.delete()
+                }
             }
         }
 
