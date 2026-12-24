@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -80,6 +81,7 @@ fun LyricsLinkSheet(app: SirenApp, t: Track) {
     var ask by remember(t.id) { mutableStateOf<Ask?>(null) }
     val typed = remember(t.id) { TextFieldState() }
     val scope = rememberCoroutineScope()
+    val keys = LocalSoftwareKeyboardController.current
     // (old "영상읽기 진도 정도는 알려줬으면": a lyric video being read for this song, its percentage while the sheet is open)
     var reading by remember(t.id) { mutableStateOf(false) }
     var percent by remember(t.id) { mutableStateOf(-1) }
@@ -111,6 +113,8 @@ fun LyricsLinkSheet(app: SirenApp, t: Track) {
             }
         }
         fun search() {
+            // (what is found comes under the field, where the keyboard stands; as the pages' own search does)
+            keys?.hide()
             results = emptyList()
             status = R.string.lyrics_hook_searching
             val q = words.text.toString()

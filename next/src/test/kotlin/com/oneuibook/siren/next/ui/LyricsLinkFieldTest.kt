@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.semantics.SemanticsActions
@@ -25,12 +26,14 @@ import com.oneuibook.siren.next.lyrics.SyncProvider
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
@@ -140,6 +143,30 @@ class LyricsLinkFieldTest : BehaviourRig() {
         keys.performEditorAction(EditorInfo.IME_ACTION_SEARCH)
         until { asked.size > 1 }
         assertEquals("the key asks for the same", listOf(words, words), asked.toList())
+    }
+
+    /** The keyboard would stand over what is found: it goes down as a search starts. */
+    @Config(sdk = [35], qualifiers = "ko-w391dp-h960dp-notnight-400dpi")
+    @Test fun aSearchPutsTheKeyboardAway() {
+        sheet()
+        Frames.front(act.window.decorView); settle(200)
+        val board = act.getSystemService(InputMethodManager::class.java)
+        val imm = shadowOf(board)
+        val ways = listOf<Pair<String, () -> Unit>>(
+            "the button" to { tapOn(button(act.getString(R.string.lyrics_hook_search))) },
+            "the keyboard's key" to { root(act.window.decorView)!!.onCreateInputConnection(EditorInfo())!!.performEditorAction(EditorInfo.IME_ACTION_SEARCH); settle(400) },
+        )
+        for ((i, way) in ways.withIndex()) {
+            tap(box(query()).left + 60f, box(query()).center.y)
+            assertEquals("${way.first}: typed in", true, query().config.getOrNull(SemanticsProperties.Focused))
+            // (Robolectric's window never has the focus of its own that the field waits for to raise the keyboard)
+            board.showSoftInput(act.window.decorView.findFocus(), 0); settle(200)
+            assertTrue("${way.first}: up while it is typed in", imm.isSoftInputVisible)
+            way.second()
+            until { asked.size > i }
+            assertEquals(way.first, i + 1, asked.size)
+            assertFalse("${way.first}: down as it searches", imm.isSoftInputVisible)
+        }
     }
 
     /** The other fields of the sheet have the same button, with their one short word on it. */
