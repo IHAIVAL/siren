@@ -13,8 +13,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -25,6 +27,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -41,11 +46,40 @@ import com.oneuibook.siren.next.ui.GlyphIcon
 
 /**
  * Something to press: lit under the mouse, ringed at the keyboard, [tip] once the mouse rests on it. [menu]: at the mouse's right
- * button and under a finger that stays. It does not give way under the press, as the phone's does.
+ * button and under a finger that stays. It does not give way under the press, as the phone's does. [twice]: at a double click's second
+ * press. The first does what it does at once: waiting whether another comes would hold every single press up.
  */
-@OptIn(ExperimentalFoundationApi::class)
 internal fun Modifier.hit(onClick: () -> Unit, tip: String? = null, mark: Mark = Mark.ICON, menu: (() -> Unit)? = null, twice: (() -> Unit)? = null, on: Boolean = true): Modifier =
-    if (!on) this else mark(mark, tip, menu).combinedClickable(interactionSource = null, indication = null, role = Role.Button, onLongClick = menu, onDoubleClick = twice, onClick = onClick)
+    if (!on) this else mark(mark, tip, menu).then(if (twice == null) Modifier.press(menu, onClick) else Modifier.composed {
+        val t = remember { Twice() }
+        Modifier.pointerInput(t) { awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).let { if (it.type == PointerEventType.Press) t.down = it.changes.first().uptimeMillis } } }
+            .press(menu) { if (t.second()) twice() else onClick() }
+    })
+
+@OptIn(ExperimentalFoundationApi::class)
+private fun Modifier.press(menu: (() -> Unit)?, onClick: () -> Unit): Modifier =
+    combinedClickable(interactionSource = null, indication = null, role = Role.Button, onLongClick = menu, onClick = onClick)
+
+/** Whether a press is the second of a double click. */
+internal class Twice {
+    /** When the pointer went down last, ms; the keyboard's presses have none. */
+    var down = NONE
+    private var before = NONE
+
+    fun second(): Boolean {
+        val t = down
+        down = NONE
+        val yes = t != NONE && before != NONE && t - before <= WITHIN_MS
+        before = if (yes) NONE else t
+        return yes
+    }
+
+    private companion object {
+        const val NONE = Long.MIN_VALUE
+        /** Windows' own, unless the user changed it. */
+        const val WITHIN_MS = 500L
+    }
+}
 
 /** The name of a button that has none written on it. */
 internal fun Modifier.named(name: String): Modifier = semantics { contentDescription = name }

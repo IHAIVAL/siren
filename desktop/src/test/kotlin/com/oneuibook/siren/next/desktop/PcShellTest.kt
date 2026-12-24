@@ -310,6 +310,27 @@ class PcShellTest : PcWindowRig() {
         assertFalse(app.shell.whole || there(TAG_WHOLE))
     }
 
+    @Test fun `one press on the bar's cover opens the panel at once, a double click the whole window`() {
+        songs(); play()
+        shot("cover_before", 1f)
+        val cover = find(TAG_BAR).let { it.left + 38f to it.center.y }
+        // (however quick the hand: the check of the app on Windows presses twice within 40 ms)
+        twice(cover.first, cover.second)
+        shot("cover_twice", 1f)
+        assertTrue(app.shell.whole)
+        key(Key.Escape)
+        shot("cover_left", 1f)
+        assertFalse("the panel that was shut stays shut", app.shell.whole || there(TAG_PANEL))
+        click(cover.first, cover.second)
+        // (asked before any time has gone by)
+        assertEquals(PanelTab.NOW, app.shell.panel)
+        // (one more a while later is another press)
+        shot("cover_once", 1f)
+        click(cover.first, cover.second)
+        shot("cover_again", 1f)
+        assertFalse(app.shell.whole)
+    }
+
     @Test fun `what another device plays is shown with its name, and the list of devices has this PC first`() {
         signIn()
         val item = org.json.JSONObject(answers.getValue("/me/top/tracks?limit=50&time_range=short_term")).getJSONArray("items").getJSONObject(1)

@@ -47,13 +47,13 @@ import com.oneuibook.siren.next.browse.aheadOf
 import com.oneuibook.siren.next.browse.isAway
 import com.oneuibook.siren.next.desktop.design.GlyphButton
 import com.oneuibook.siren.next.desktop.design.IconButton
+import com.oneuibook.siren.next.desktop.design.Length
 import com.oneuibook.siren.next.desktop.design.Note
 import com.oneuibook.siren.next.desktop.design.PageBar
 import com.oneuibook.siren.next.desktop.design.STRONG
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.SmallRow
 import com.oneuibook.siren.next.desktop.design.Words
-import com.oneuibook.siren.next.desktop.design.clock
 import com.oneuibook.siren.next.desktop.design.ink
 import com.oneuibook.siren.next.desktop.design.wheel
 import com.oneuibook.siren.next.state.PlayerState
@@ -136,7 +136,7 @@ internal fun QueueView(p: Player, s: PlayerState, modifier: Modifier = Modifier,
                 Column {
                     if (now) {
                         Words(stringResource(R.string.pc_now), ink(Sizes.SMALL, look.text2, STRONG), Modifier.padding(start = 4.dp, top = 14.dp, bottom = 2.dp))
-                        s.track?.let { t -> SmallRow(t.title, t.artist, t.artUrl, now = true) { Words(clock(t.durationMs), ink(Sizes.SMALL, look.text2), Modifier.padding(end = 4.dp)) } }
+                        s.track?.let { t -> SmallRow(t.title, t.artist, t.artUrl, now = true) { Length(t.durationMs) } }
                     }
                     Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = if (now) 8.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
                         val from = q.context.name.ifEmpty { s.track?.album.orEmpty() }
@@ -166,7 +166,7 @@ private fun Next(p: Player, t: Track, i: Int, own: Boolean, there: Boolean, carr
     val faint = aheadAlpha(if (isAway(t.id.value) || there && own && t.id.source != Source.SPOTIFY) Ahead.CANT else ahead)
     SmallRow(t.title, t.artist, t.artUrl, Modifier.alpha(if (carry.from == i) 0.4f else 1f).testTag("queue_$i"), faint = faint, play = { p.app.playFromQueue(i) }) { over ->
         if (over && own) IconButton(BIcon.CLOSE, stringResource(R.string.pc_queue_out), ink = look.text2, size = 9, box = 28) { p.app.queueRemove(i, t) }
-        if (own) GlyphIcon(Glyph.DRAG, look.text3, Modifier.padding(horizontal = 4.dp).size(16.dp)) else Words(clock(t.durationMs), ink(Sizes.SMALL, look.text2), Modifier.padding(end = 4.dp))
+        if (own) GlyphIcon(Glyph.DRAG, look.text3, Modifier.padding(horizontal = 4.dp).size(16.dp)) else Length(t.durationMs)
     }
 }
 

@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -68,9 +71,11 @@ internal fun PlayBar(p: Player, s: PlayerState, time: PlayTime, w: Float) {
     val edge = if (quality) (if (short) 436f else 464f) else if (!short) 344f else if (tabs) 320f else 256f
     val mid = (w - edge * 2f).coerceIn(220f, 520f)
     val soft = look.text2
+    // (what a double click's first press shut or opened is as it was, under the whole window)
+    var was by remember { mutableStateOf<PanelTab?>(null) }
     Box(Modifier.fillMaxWidth().height(Sizes.BAR.dp).testTag(TAG_BAR)) {
         Row(Modifier.align(Alignment.CenterStart).padding(start = 12.dp).width(((w - mid) / 2f - 28f).dp), verticalAlignment = Alignment.CenterVertically) {
-            Art(t?.artUrl, Modifier.size(52.dp).then(if (t == null) Modifier else Modifier.hit({ p.shell.open(PanelTab.NOW) }, mark = Mark.BUTTON, twice = { p.shell.whole(true) }).named(stringResource(R.string.pc_now))),
+            Art(t?.artUrl, Modifier.size(52.dp).then(if (t == null) Modifier else Modifier.hit({ was = p.shell.panel; p.shell.open(PanelTab.NOW) }, mark = Mark.BUTTON, twice = { p.shell.open(was); p.shell.whole(true) }).named(stringResource(R.string.pc_now))),
                 RoundedCornerShape(8.dp), px = 320, rim = true)
             if (t == null) Words(stringResource(R.string.pc_nothing), ink(13f, soft), Modifier.padding(start = 12.dp))
             else {

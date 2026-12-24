@@ -101,7 +101,7 @@ internal fun ThisPcScreen(app: PcApp, a: BrowseActions, w: Float) {
 
     val head: LazyListScope.() -> Unit = {
         item(key = "title") {
-            val facts = listOfNotNull(stringResource(R.string.pc_n_folders, scan.folders.size).takeIf { scan.folders.isNotEmpty() }, stringResource(R.string.pc_n_albums, albums.size).takeIf { albums.isNotEmpty() },
+            val facts = listOfNotNull(stringResource(R.string.pc_n_folders, scan.folders.size).takeIf { scan.folders.size > 1 }, stringResource(R.string.pc_n_albums, albums.size).takeIf { albums.isNotEmpty() },
                 stringResource(R.string.n_tracks, songs.size).takeIf { songs.isNotEmpty() })
             PageTitle(stringResource(R.string.pc_music), facts.joinToString(" · ")) {
                 WordButton(stringResource(R.string.pc_folder_add), icon = BIcon.PLUS, main = true) { app.addFolder() }

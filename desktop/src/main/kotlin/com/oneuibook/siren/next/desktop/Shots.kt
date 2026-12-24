@@ -57,6 +57,11 @@ class Shots(private val app: PcApp, private val out: File, private val size: Str
         }
         step(1500) { app.play.playLocal(songs, 0) }
         step(2000) { app.browse.select(Tab.HOME) }; picture("home")
+        // (nobody does anything and nothing moves: nothing is to be drawn either)
+        delay(1500)
+        val before = Meter.frames.idle
+        delay(STILL_MS)
+        val idle = "home stood still for ${STILL_MS / 1000} s: ${Meter.frames.idle - before} frames"
         step(1500) { app.browse.show(Tab.LIBRARY, listOf(ThisPc.route(app))) }; picture("this_pc")
         step(1500) { Keeps.open(app, Keeps.PLAYLISTS) }; picture("library")
         step(1500) { app.shell.search(); app.browse.search.type("Song") }; picture("search")
@@ -81,12 +86,15 @@ class Shots(private val app: PcApp, private val out: File, private val size: Str
         step(900) { app.shell.setup = true }; picture("dialog")
         step(600) { app.shell.setup = false }
         step(6000) { if (app.store.value.playback.playing) app.play.toggle() }
-        File(out, "shot_$name.txt").writeText(app.report() + "\n")
+        File(out, "shot_$name.txt").writeText("$idle\n${app.report()}\n")
         onWindow { app.close() }
     }
 
     private suspend fun step(ms: Long, f: () -> Unit) { onWindow(f); delay(ms) }
     private suspend fun onWindow(f: () -> Unit) = withContext(Dispatchers.Main) { f() }
 
-    private companion object { const val SONGS = 500 }
+    private companion object {
+        const val SONGS = 500
+        const val STILL_MS = 8000L
+    }
 }

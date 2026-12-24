@@ -39,14 +39,11 @@ import com.oneuibook.siren.next.browse.Art
 import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.BrowseActions
 import com.oneuibook.siren.next.browse.BrowseItem
-import com.oneuibook.siren.next.desktop.design.Chip
 import com.oneuibook.siren.next.browse.Icon
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.browse.MixArt
-import com.oneuibook.siren.next.desktop.design.Shelf
 import com.oneuibook.siren.next.browse.SirenMix
-import com.oneuibook.siren.next.desktop.design.Tile
 import com.oneuibook.siren.next.browse.UnifiedLibrary
 import com.oneuibook.siren.next.browse.UnifiedPicks
 import com.oneuibook.siren.next.browse.mixLine
@@ -54,14 +51,17 @@ import com.oneuibook.siren.next.browse.mixName
 import com.oneuibook.siren.next.browse.songs
 import com.oneuibook.siren.next.desktop.PcApp
 import com.oneuibook.siren.next.desktop.design.CardBones
+import com.oneuibook.siren.next.desktop.design.Chip
 import com.oneuibook.siren.next.desktop.design.CoverCard
 import com.oneuibook.siren.next.desktop.design.IconButton
+import com.oneuibook.siren.next.desktop.design.Length
 import com.oneuibook.siren.next.desktop.design.STRONG
+import com.oneuibook.siren.next.desktop.design.Shelf
 import com.oneuibook.siren.next.desktop.design.ShelfHead
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.SmallRow
+import com.oneuibook.siren.next.desktop.design.Tile
 import com.oneuibook.siren.next.desktop.design.Words
-import com.oneuibook.siren.next.desktop.design.clock
 import com.oneuibook.siren.next.desktop.design.hit
 import com.oneuibook.siren.next.desktop.design.ink
 import com.oneuibook.siren.next.desktop.design.under
@@ -139,7 +139,7 @@ internal fun HomeUse.Songs(title: String, l: List<BrowseItem>?, all: (() -> Unit
                             val x = l[i]
                             SmallRow(x.title, x.subtitle, x.image, Modifier.testTag(TAG_HOME_SONG), now = at != null && isNow(x, at), menu = { m.menu.open(x) }, play = { play(i) }) { over ->
                                 if (over) IconButton(BIcon.MORE, stringResource(R.string.pc_more), ink = LocalLook.current.text, size = 15, box = 28) { m.menu.open(x) }
-                                else if (x.durationMs > 0) Words(clock(x.durationMs), ink(Sizes.SMALL, LocalLook.current.text2), Modifier.padding(end = 4.dp))
+                                else Length(x.durationMs)
                             }
                         }
                     }

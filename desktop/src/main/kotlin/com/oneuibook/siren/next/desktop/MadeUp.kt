@@ -32,7 +32,7 @@ internal object MadeUp {
             Lyrics(List(40) { i -> Line(i * 1500L, i * 1500L + 1400, "Line $i of the song", trans = "노래의 $i 번째 줄") }, true, "tour")
         }) }
         app.folders.useFolders(listOf(File(out, "songs").path))
-        for (i in 1..600) { if (app.folders.state.value.songs.size >= songs) break; delay(100) }
+        for (i in 1..600) { if (app.folders.state.value.songs.size >= songs && app.folders.scan.value.unread == null) break; delay(100) }
     }
 
     private fun cover(hue: Float) = BufferedImage(600, 600, BufferedImage.TYPE_INT_RGB).also { b ->

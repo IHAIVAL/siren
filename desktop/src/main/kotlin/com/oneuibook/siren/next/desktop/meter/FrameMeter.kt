@@ -116,6 +116,9 @@ class FrameMeter(private val now: () -> Long = System::nanoTime) : FrameStats.Ke
         return out
     }
 
+    /** Frames drawn while nobody did anything and no song played. */
+    val idle: Int @Synchronized get() = stillFrames[0]
+
     /** How many frames of [name] there were, how many of them late; for the app's check of itself. */
     @Synchronized fun of(name: String): Pair<Int, Int>? = tallies[name]?.let { it.frames to it.late }
 

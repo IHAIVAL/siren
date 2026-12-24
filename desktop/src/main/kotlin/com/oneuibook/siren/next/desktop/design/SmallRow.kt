@@ -39,7 +39,7 @@ internal fun SmallRow(title: String, line: String, image: String?, modifier: Mod
     val desk = LocalDesk.current
     val src = remember { MutableInteractionSource() }
     val over by src.collectIsHoveredAsState()
-    Row(modifier.fillMaxWidth().height(Sizes.ROW.dp).then(if (play == null) Modifier else Modifier.hoverable(src).hit({ if (desk?.mouse != true) play() }, mark = Mark.TABLE, menu = menu, twice = play))
+    Row(modifier.fillMaxWidth().height(Sizes.ROW.dp).then(if (play == null) Modifier else Modifier.hoverable(src).hit({ if (desk?.mouse != true) play() }, mark = Mark.TABLE, menu = menu, twice = { if (desk?.mouse == true) play() }))
         .padding(horizontal = 4.dp).alpha(faint), verticalAlignment = Alignment.CenterVertically) {
         val shape = RoundedCornerShape(5.dp)
         Box(Modifier.size(Sizes.ROW_COVER.dp), contentAlignment = Alignment.Center) {
@@ -53,3 +53,7 @@ internal fun SmallRow(title: String, line: String, image: String?, modifier: Mod
         end(over)
     }
 }
+
+/** A song's length at the end of its row; nothing while it is not known. */
+@Composable
+internal fun Length(ms: Long) { if (ms > 0) Words(clock(ms), ink(Sizes.SMALL, LocalLook.current.text2), Modifier.padding(end = 4.dp)) }

@@ -23,6 +23,7 @@ import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.desktop.design.IconButton
+import com.oneuibook.siren.next.desktop.design.Length
 import com.oneuibook.siren.next.desktop.design.Note
 import com.oneuibook.siren.next.desktop.design.PlainSheet
 import com.oneuibook.siren.next.desktop.design.STRONG
@@ -31,7 +32,6 @@ import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.SmallRow
 import com.oneuibook.siren.next.desktop.design.WordLink
 import com.oneuibook.siren.next.desktop.design.Words
-import com.oneuibook.siren.next.desktop.design.clock
 import com.oneuibook.siren.next.desktop.design.hit
 import com.oneuibook.siren.next.desktop.design.ink
 import com.oneuibook.siren.next.desktop.design.named
@@ -68,7 +68,7 @@ internal fun RightPanel(p: Player, s: PlayerState, tab: PanelTab, art: com.oneui
         when (tab) {
             PanelTab.NOW -> NowSide(p, s)
             PanelTab.LYRICS -> {
-                s.track?.let { t -> SmallRow(t.title, t.artist, t.artUrl, Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp), now = true) { Words(clock(t.durationMs), ink(Sizes.SMALL, look.text2), Modifier.padding(end = 4.dp)) } }
+                s.track?.let { t -> SmallRow(t.title, t.artist, t.artUrl, Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp), now = true) { Length(t.durationMs) } }
                 LyricsSide(p, s)
             }
             else -> QueueView(p, s)
@@ -114,7 +114,7 @@ private fun NowSide(p: Player, s: PlayerState) = BoxWithConstraints(Modifier.fil
         }
         if (s.upNext.isEmpty()) Note(stringResource(R.string.queue_empty), Modifier.padding(start = 4.dp, bottom = 8.dp))
         s.upNext.take(3).forEachIndexed { i, n ->
-            SmallRow(n.title, n.artist, n.artUrl, play = { p.app.playFromQueue(i) }) { Words(clock(n.durationMs), ink(Sizes.SMALL, look.text2), Modifier.padding(end = 4.dp)) }
+            SmallRow(n.title, n.artist, n.artUrl, play = { p.app.playFromQueue(i) }) { Length(n.durationMs) }
         }
     }
 }
