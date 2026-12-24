@@ -131,9 +131,9 @@ internal fun YtmAccount(app: PcApp) {
     val account by YtmAuth.account.collectAsState()
     val signed = account
     val name = if (signed != null) signed.name.ifEmpty { null } ?: stringResource(R.string.connected) else stringResource(R.string.not_connected)
-    val over = signed != null && app.ytmOver
+    val over = signed != null && app.google.over
     SettingRow(name, if (over) stringResource(R.string.pc_ytm_over) else stringResource(R.string.ytm_account_note), icon = BIcon.NOTE, line = false) {
-        if (signed == null || over) WordButton(stringResource(R.string.ytm_signin), main = true) { app.ytmSignIn() }
-        if (signed != null) WordButton(stringResource(R.string.logout), Modifier.padding(start = 8.dp)) { app.ytmSignOut() }
+        if (signed == null || over) WordButton(stringResource(R.string.ytm_signin), main = true) { app.google.signIn() }
+        if (signed != null) WordButton(stringResource(R.string.logout), Modifier.padding(start = 8.dp)) { app.google.signOut() }
     }
 }

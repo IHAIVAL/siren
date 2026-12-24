@@ -152,8 +152,8 @@ internal fun RowScope.Tail(p: Player, s: PlayerState, ink: Color, soft: Color, o
         Chevron(if (away) on else soft, up = true)
     }
     val app = p.app
-    val level = app.loudness
+    val level = app.loud.shown
     GlyphButton(if (level in 0f..0.001f) Glyph.VOLUME_LOW else Glyph.VOLUME, stringResource(R.string.pc_mute), ink = if (level < 0f) soft else ink, onClick = p::mute)
-    Slider({ app.loudness.coerceAtLeast(0f) }, stringResource(R.string.pc_volume), Modifier.width(volume.dp), ink, rail, enabled = level >= 0f, turn = 0.05f, moves = { app.setLevel(it, false) }) { app.setLevel(it, true) }
+    Slider({ app.loud.shown.coerceAtLeast(0f) }, stringResource(R.string.pc_volume), Modifier.width(volume.dp), ink, rail, enabled = level >= 0f, turn = 0.05f, moves = { app.loud.set(it, false) }) { app.loud.set(it, true) }
 }
 

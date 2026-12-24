@@ -298,7 +298,7 @@ class PcDeskTest : PcWindowRig() {
         assertNotEquals(song?.id, next?.id)
         // (the row that was clicked has the keyboard, and would play its song again: Space is the player's all the same.
         // There is no sound here, which the player says each time it is to play)
-        app.volume = 0.5f
+        app.loud.own = 0.5f
         key(Key.DirectionUp, ctrl = true)
         shot("desk_louder", 0.2f)
         assertEquals("음량 55%", app.said)
@@ -307,12 +307,12 @@ class PcDeskTest : PcWindowRig() {
         assertEquals(next?.id, app.store.value.track?.id)
         assertNotEquals("음량 55%", app.said)
 
-        app.volume = 0.5f
+        app.loud.own = 0.5f
         key(Key.DirectionUp, ctrl = true)
-        assertEquals(0.55f, app.volume, 0.001f)
+        assertEquals(0.55f, app.loud.own, 0.001f)
         // (held down it goes on)
         repeat(3) { key(Key.DirectionDown, ctrl = true, up = false) }
-        assertEquals(0.40f, app.volume, 0.001f)
+        assertEquals(0.40f, app.loud.own, 0.001f)
         assertEquals(0.40f, app.prefs.getFloat("pc_volume", 1f), 0.001f)
         key(Key.DirectionDown, ctrl = true)
 
@@ -345,7 +345,7 @@ class PcDeskTest : PcWindowRig() {
         key(Key.Spacebar); key(Key.DirectionRight, ctrl = true); key(Key.DirectionUp, ctrl = true)
         shot("desk_search_space", 0.3f)
         assertEquals(now, app.store.value.playback.playing to app.store.value.track?.id)
-        assertEquals(0.35f, app.volume, 0.001f)
+        assertEquals(0.35f, app.loud.own, 0.001f)
         key(Key.Escape)
         shot("desk_search_left", 0.5f)
         assertNotEquals(Tab.SEARCH, app.browse.tab)

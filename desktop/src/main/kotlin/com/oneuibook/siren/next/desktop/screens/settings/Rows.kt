@@ -4,14 +4,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -39,6 +37,7 @@ import com.oneuibook.siren.next.core.ffi.coreVersion
 import com.oneuibook.siren.next.desktop.PcApp
 import com.oneuibook.siren.next.desktop.PcUpdate
 import com.oneuibook.siren.next.desktop.VERSION
+import com.oneuibook.siren.next.desktop.app.report
 import com.oneuibook.siren.next.desktop.design.IconButton
 import com.oneuibook.siren.next.desktop.design.Note
 import com.oneuibook.siren.next.desktop.design.Ordered
@@ -46,8 +45,6 @@ import com.oneuibook.siren.next.desktop.design.SettingHead
 import com.oneuibook.siren.next.desktop.design.SettingRow
 import com.oneuibook.siren.next.desktop.design.Toggle
 import com.oneuibook.siren.next.desktop.design.WordButton
-import com.oneuibook.siren.next.desktop.design.WordLink
-import com.oneuibook.siren.next.desktop.design.Words
 import com.oneuibook.siren.next.desktop.design.hit
 import com.oneuibook.siren.next.desktop.design.ink
 import com.oneuibook.siren.next.desktop.design.named
@@ -141,8 +138,8 @@ internal fun HomeRows(app: PcApp) {
 
 @Composable
 internal fun ThisSiren(app: PcApp) {
-    app.missing.takeIf { it.isNotEmpty() }?.let { Note(app.missingLine(it), Modifier.padding(bottom = 6.dp)) }
-    app.notPlaced?.let { Note(it, Modifier.padding(bottom = 6.dp)) }
+    app.own.missing.takeIf { it.isNotEmpty() }?.let { Note(app.own.missingLine(it), Modifier.padding(bottom = 6.dp)) }
+    app.own.notPlaced?.let { Note(it, Modifier.padding(bottom = 6.dp)) }
     SettingRow("Siren PC $VERSION", "core " + remember { runCatching { coreVersion() }.getOrDefault("?") } + "\n" + stringResource(R.string.pc_report_note)) {
         WordButton(stringResource(R.string.pc_report)) { copy(app.report()); app.say(app.getString(R.string.copied)) }
     }
@@ -191,7 +188,7 @@ internal fun Place(app: PcApp) {
     SettingRow(stringResource(R.string.pc_place), listOfNotNull(there?.let { stringResource(R.string.pc_place_over, it, VERSION) }, stringResource(R.string.pc_place_note)).joinToString("\n")) {
         WordButton(stringResource(R.string.pc_set_install), main = true) {
             if (!home.speakable()) app.say(app.getString(R.string.pc_place_name))
-            else if (app.missing.isNotEmpty()) app.say(app.missingLine(app.missing))
+            else if (app.own.missing.isNotEmpty()) app.say(app.own.missingLine(app.own.missing))
             else if (home.root.apply { mkdirs() }.usableSpace < 1_500_000_000) app.say(app.getString(R.string.pc_no_room))
             else if (runCatching { home.start(home.here, "--place", "${ProcessHandle.current().pid()}") }.isSuccess) app.tray.quit()
         }
@@ -200,8 +197,8 @@ internal fun Place(app: PcApp) {
 
 @Composable
 internal fun LabelTest(app: PcApp) {
-    val said = app.label
+    val said = app.label.said
     SettingRow(stringResource(R.string.pc_label), stringResource(R.string.pc_label_note) + if (said.isNullOrEmpty()) "" else "\n$said") {
-        WordButton(stringResource(if (said == "") R.string.pc_label_reading else R.string.pc_set_try), enabled = said != "") { app.tryLabel() }
+        WordButton(stringResource(if (said == "") R.string.pc_label_reading else R.string.pc_set_try), enabled = said != "") { app.label.go() }
     }
 }

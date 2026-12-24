@@ -42,7 +42,6 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Press
 import com.oneuibook.siren.next.browse.Press.pressable
-import com.oneuibook.siren.next.ytm.YtmAuth
 import com.oneuibook.siren.next.ytm.YtmStream
 import kotlinx.coroutines.delay
 
@@ -117,7 +116,7 @@ class SongComing(private val now: () -> Long, private val why: (video: String) -
 fun SongNote(app: PcApp) {
     val s by app.store.state.collectAsState()
     val video = s.track?.id?.value?.takeIf { it.startsWith("ytm:") }?.removePrefix("ytm:")?.takeIf { !s.output.remote } ?: return
-    val at = app.coming.of(video) ?: return
+    val at = app.google.coming.of(video) ?: return
     val since = (at as? SongComing.At.Fetched)?.since
     var gone by remember(video, since) { mutableLongStateOf(0L) }
     if (since != null) LaunchedEffect(video, since) { while (true) { gone = android.os.SystemClock.elapsedRealtime() - since; delay(250) } }
@@ -133,7 +132,7 @@ fun SongNote(app: PcApp) {
                     Words(stringResource(at.why.text), look.text.copy(alpha = 0.72f))
                 }
                 Tap(stringResource(R.string.retry), look.accent) { if (!app.store.value.playback.playing) app.play.toggle() }
-                Tap(stringResource(R.string.close), look.text.copy(alpha = 0.72f)) { app.coming.close(video) }
+                Tap(stringResource(R.string.close), look.text.copy(alpha = 0.72f)) { app.google.coming.close(video) }
             } else {
                 Turning(look.accent)
                 Words(if (gone < SongComing.SLOW_MS) stringResource(R.string.pc_song_coming) else stringResource(R.string.pc_song_slow, (gone / 1000).toInt()), look.text)

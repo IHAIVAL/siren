@@ -88,21 +88,21 @@ class SongNoteTest : PcWindowRig() {
         val song = BrowseItem(type = Ytm.TYPE_SONG, id = "abcdefghijk", uri = "ytm:abcdefghijk", title = "느린 노래", subtitle = "가수")
         EventQueue.invokeAndWait { PcActions(app, {}, {}).playYtm(listOf(Ytm.ytmItem(song)), 0, null, null) }
         val before = shot("song-coming-0", 0.3f)
-        assertTrue(app.coming.of("abcdefghijk") is SongComing.At.Fetched)
+        assertTrue(app.google.coming.of("abcdefghijk") is SongComing.At.Fetched)
         Thread.sleep(SongComing.QUIET_MS)
         val slow = shot("song-coming", 0.8f)
         assertTrue(changed(before, slow))
         gate.countDown()
         val until = System.nanoTime() + 15_000_000_000
-        while (app.coming.of("abcdefghijk") !is SongComing.At.Lost) { check(System.nanoTime() < until) { "not lost" }; shot("song-lost", 0.1f) }
-        assertEquals(SongComing.At.Lost(SongWhy.UNPLAYABLE), app.coming.of("abcdefghijk"))
+        while (app.google.coming.of("abcdefghijk") !is SongComing.At.Lost) { check(System.nanoTime() < until) { "not lost" }; shot("song-lost", 0.1f) }
+        assertEquals(SongComing.At.Lost(SongWhy.UNPLAYABLE), app.google.coming.of("abcdefghijk"))
         val lost = shot("song-lost")
         assertFalse(app.store.value.playback.playing)
         assertTrue(changed(slow, lost))
         // (it stays: it is no passing note)
         Thread.sleep(3500)
         shot("song-lost-later", 0.3f)
-        EventQueue.invokeAndWait { app.coming.close("abcdefghijk") }
+        EventQueue.invokeAndWait { app.google.coming.close("abcdefghijk") }
         assertTrue(changed(lost, shot("song-note-closed", 0.5f)))
     }
 

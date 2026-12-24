@@ -349,16 +349,16 @@ class PcShellTest : PcWindowRig() {
         shot("loud_before", 1f)
         val line = find(words = "음량")
         click(line.center.x, line.center.y)
-        assertEquals(0.5f, app.volume, 0.06f)
-        assertEquals(app.volume, app.prefs.getFloat("pc_volume", 1f))
-        val before = app.volume
+        assertEquals(0.5f, app.loud.own, 0.06f)
+        assertEquals(app.loud.own, app.prefs.getFloat("pc_volume", 1f))
+        val before = app.loud.own
         mouse(androidx.compose.ui.input.pointer.PointerEventType.Scroll, line.center.x, line.center.y, wheel = -1f)
-        assertEquals(before + 0.05f, app.volume, 0.02f)
+        assertEquals(before + 0.05f, app.loud.own, 0.02f)
         // (pressed on its picture: silent, and back)
         press(words = "음소거")
-        assertEquals(0f, app.volume, 0f)
+        assertEquals(0f, app.loud.own, 0f)
         press(words = "음소거")
-        assertEquals(before + 0.05f, app.volume, 0.02f)
+        assertEquals(before + 0.05f, app.loud.own, 0.02f)
         shot("loud", 0.5f)
     }
 

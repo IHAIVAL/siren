@@ -88,10 +88,10 @@ class PcKeys(private val app: PcApp) {
     }
 
     private fun louder(way: Int) {
-        val now = app.level()
+        val now = app.loud.level()
         if (now < 0f) return
         val v = ((now * STEPS).roundToInt() + way).coerceIn(0, STEPS) / STEPS.toFloat()
-        app.setLevel(v, true)
+        app.loud.set(v, true)
         app.say(app.getString(R.string.pc_volume_now, (v * 100).roundToInt()))
     }
 

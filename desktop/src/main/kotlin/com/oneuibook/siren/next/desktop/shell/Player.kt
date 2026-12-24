@@ -28,9 +28,9 @@ internal class Player(val app: PcApp, val shell: ShellState, val menus: PlayerMe
 
     /** Silent, and back to how loud it was. */
     fun mute() {
-        val now = app.level()
+        val now = app.loud.level()
         if (now < 0f) return
-        if (now > 0f) { before = now; app.setLevel(0f, true) } else app.setLevel(before, true)
+        if (now > 0f) { before = now; app.loud.set(0f, true) } else app.loud.set(before, true)
     }
     private var before = 0.5f
 

@@ -9,6 +9,7 @@ import com.oneuibook.siren.next.core.ffi.SoundEngine
 import com.oneuibook.siren.next.core.ffi.SoundEvents
 import com.oneuibook.siren.next.core.ffi.SoundSource
 import com.oneuibook.siren.next.core.ffi.writeTestWav
+import com.oneuibook.siren.next.desktop.app.report
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.ffi.FrameSpot
 import com.oneuibook.siren.next.desktop.ffi.MediaButton
@@ -22,7 +23,6 @@ import com.oneuibook.siren.next.desktop.meter.StartTimes
 import com.oneuibook.siren.next.desktop.shell.PcActions
 import com.oneuibook.siren.next.spotify.UrlHttp
 import com.oneuibook.siren.next.state.Source
-import com.oneuibook.siren.next.ui.Dock
 import com.oneuibook.siren.next.ytm.Ytm
 import com.oneuibook.siren.next.ytm.YtmAuth
 import com.oneuibook.siren.next.ytm.YtmBotGuard
@@ -95,9 +95,9 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         spotify()
         youtube(window)
         minimized(window)
-        app.tryLabel()   // (there is no Spotify app here: only that Windows answers)
-        waitFor(20) { !app.label.isNullOrEmpty() }
-        if (app.label != "no Spotify window") wrong += "the look for Spotify's window: ${app.label}"
+        app.label.go()   // (there is no Spotify app here: only that Windows answers)
+        waitFor(20) { !app.label.said.isNullOrEmpty() }
+        if (app.label.said != "no Spotify window") wrong += "the look for Spotify's window: ${app.label.said}"
         soloist()
         val net = runCatching { UrlHttp.request("GET", "https://api.spotify.com/v1/me", emptyMap(), null).code }
         if (net.getOrNull() != 401) wrong += "no secure way to Spotify: $net"
@@ -425,9 +425,9 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         }
         // (and YouTube says that it does not know the account: Siren's own page there is looked at, finds nobody, and the user is told)
         runCatching { Ytm.catalog.feedHome(null, "KR") }
-        lines += app.ytmSession.report()
-        if (!app.ytmSession.isOver) wrong += "a sign-in YouTube does not take went unseen: " + app.ytmSession.report().joinToString(" | ")
-        onWindow { app.ytmSignOut() }
+        lines += app.google.session.report()
+        if (!app.google.session.isOver) wrong += "a sign-in YouTube does not take went unseen: " + app.google.session.report().joinToString(" | ")
+        onWindow { app.google.signOut() }
         lines += YtmStream.starts.lines().takeLast(6)
         File(out, "youtube.txt").writeText(lines.joinToString("\n") + "\n")
     }

@@ -41,9 +41,9 @@ internal class PcActions(private val app: PcApp, private val sleep: () -> Unit, 
     }
     override fun enqueue(e: Entry, next: Boolean) = app.play.enqueue(e, next)
     override fun ytmRadio(song: YtmItem, name: String) = app.play.playYtmRadio(LocalSong.ofYtm(song), name)
-    override fun signIn(source: Source) { if (source == Source.YTM) app.ytmSignIn() }
+    override fun signIn(source: Source) { if (source == Source.YTM) app.google.signIn() }
     override fun openPlayer() = open()
-    override fun login() { if (!app.signIn()) app.browse.open(Route.Settings("guide")) }
+    override fun login() { if (!app.account.signIn()) app.browse.open(Route.Settings("guide")) }
     override fun updateKnown() = app.update.known
     override fun checkUpdate() { app.browse.open(Route.Settings("about")); app.update.look() }
     override fun loggedOut() { app.device.signOut()

@@ -122,7 +122,7 @@ internal fun SideMenu(app: PcApp, names: Boolean, modifier: Modifier = Modifier,
                 if (names && (kept.failed != null || kept.lost)) item(key = "again") { WordLink(stringResource(R.string.retry), Modifier.padding(top = 4.dp)) { kept.again() } }
                 if (names && kept.signIn != null) item(key = "signin") {
                     WordLink(stringResource(if (kept.signIn == com.oneuibook.siren.next.state.Source.YTM) R.string.ytm_signin else R.string.connect_spotify), Modifier.padding(top = 4.dp)) {
-                        if (kept.signIn == com.oneuibook.siren.next.state.Source.YTM) app.ytmSignIn() else app.signIn()
+                        if (kept.signIn == com.oneuibook.siren.next.state.Source.YTM) app.google.signIn() else app.account.signIn()
                     }
                 }
             }

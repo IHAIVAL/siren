@@ -174,7 +174,7 @@ private fun ConnectStep(app: PcApp, v: SoloistView) {
         Told(stuck, true)
         Buttons {
             when (s.step) {
-                Step.SIGNED_OUT -> WordButton(stringResource(R.string.connect_spotify), main = true) { if (!app.signIn()) { app.shell.setup = false; app.browse.open(Route.Settings("guide")) } }
+                Step.SIGNED_OUT -> WordButton(stringResource(R.string.connect_spotify), main = true) { if (!app.account.signIn()) { app.shell.setup = false; app.browse.open(Route.Settings("guide")) } }
                 Step.NOT_LISTED -> WordButton(stringResource(R.string.sol_pair_again), main = true, enabled = s.job == null) { s.pair() }
                 else -> WordButton(stringResource(R.string.retry), main = true, enabled = s.job == null) { s.tryAgain() }
             }

@@ -7,7 +7,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -18,7 +17,6 @@ import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
-import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.desktop.ffi.FrameButton
 import com.oneuibook.siren.next.desktop.ffi.fillScreen
 import com.oneuibook.siren.next.desktop.ffi.nameProcess
@@ -29,7 +27,6 @@ import com.oneuibook.siren.next.desktop.frame.WindowTop
 import com.oneuibook.siren.next.desktop.shell.PcShell
 import com.oneuibook.siren.next.desktop.meter.Meter
 import com.oneuibook.siren.next.desktop.meter.StartTimes
-import com.oneuibook.siren.next.ui.PlayerMotion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -156,15 +153,15 @@ private fun siren(args: Array<String>) {
                 app.tray.start(window.windowHandle, window.graphicsConfiguration.defaultTransform.scaleX)
                 app.started(Meter.start[StartTimes.SCREEN]!!)
                 app.sayIfSoftware(Meter.drawing.software)
-                app.lookForMissing()
+                app.own.lookForMissing()
                 withContext(Dispatchers.IO) { home.dateJars() }
-                if (FELL_BACK in args) app.fellBack(after(FELL_BACK)?.takeUnless { it.startsWith("-") || it == "." })
+                if (FELL_BACK in args) app.own.fellBack(after(FELL_BACK)?.takeUnless { it.startsWith("-") || it == "." })
                 // (once the start is over: what an update left behind goes, and a newer one is looked for)
                 delay(20_000)
                 withContext(Dispatchers.IO) { home.tidy() }
                 // (again: an antivirus takes its time)
-                app.lookForMissing()
-                while (true) { app.lookForUpdate(); delay(3_600_000) }
+                app.own.lookForMissing()
+                while (true) { app.own.lookForUpdate(); delay(3_600_000) }
             }
             // (after its first frame: before that a window that was hidden cannot be brought to the front)
             LaunchedEffect(calls) { if (calls > 0) { window.toFront(); window.requestFocus() } }

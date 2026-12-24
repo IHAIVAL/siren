@@ -87,7 +87,7 @@ class PcTrayTest {
         lateinit var app: PcApp
         fun ui(f: () -> Unit) = EventQueue.invokeAndWait(f)
         fun ready() = app.art.ready.value.keys
-        ui { app = PcApp(File(dir, "app")); app.restAfterMs = 300 }
+        ui { app = PcApp(File(dir, "app")); app.following.restAfterMs = 300 }
         try {
             app.folders.useFolders(listOf(music.path))
             waitFor("songs") { app.library.songs.size == 5 && app.folders.scan.value.unread == null }
