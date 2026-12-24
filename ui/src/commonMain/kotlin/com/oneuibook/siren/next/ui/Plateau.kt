@@ -154,6 +154,8 @@ fun Plateau(
     lead: com.oneuibook.siren.next.state.Track? = null,
     /** The player it is in is on its way out of the music bar, or back ([pictureWhile]). */
     moves: () -> Boolean = { false },
+    /** How much of the output's name is read beside the card, on the 재생 중 strip, 0 to 1 ([stripNamed]). */
+    named: Float = 0f,
     ground: @Composable () -> Unit = {},
 ) {
     if (box.w <= 1f || box.h <= 1f) return
@@ -335,14 +337,19 @@ fun Plateau(
         // service's round mark at the line's head, its name only for TalkBack)
         val qualityLook = QualityLine(com.oneuibook.siren.next.settings.Looks.rainbow, QualityLook.hiRes(Quality.of(s)), fg.copy(alpha = 0.85f), if (darkGround) 0f else 1f - fk)
         val qualityFrom = playingFrom(s)
-        // (another device plays and this one is its remote: its mark and the device's name at the line's head)
+        // (another device plays and this one is its remote: its mark at the line's head, and the device's name where nothing
+        // else on the player says it, user 12-25 "출력 디바이스 음질줄에 왜 또나오는거더라": the strip, or with the strip off
+        // the artist's line, whose right end it is on the full card; one row has the output's icon alone)
         val qualityRemote = if (s.output.remote) stringResource(R.string.quality_remote, s.output.name) else null
-        val qualitySteps = if (s.output.remote) Quality.remoteLine(s, stringResource(R.string.quality_by_app)) else Quality.line(s)
+        val byApp = stringResource(R.string.quality_by_app)
+        val onCard = if (form.bare && !line) 1f else named
+        fun qualitySteps(elsewhere: Float) = if (s.output.remote) Quality.remoteLine(s, byApp, NameOnce.here(elsewhere)) else Quality.line(s)
+        fun PlateauRows.Item.turned(elsewhere: Float) = if (s.output.remote) copy(alpha = alpha * NameOnce.alpha(elsewhere)) else this
         // (the two never show at once: one is gone in the first 40 % of a movement, the other comes in the last 40 %)
-        FitLabel(qualitySteps, qualityItem, qualityInk, shadow, center = 1f - compact, onClick = actions::quality,
+        FitLabel(qualitySteps(onCard), qualityItem.turned(onCard), qualityInk, shadow, center = 1f - compact, onClick = actions::quality,
             look = qualityLook, logo = Quality.source(s), logoName = qualityFrom, remote = qualityRemote)
         // (it goes and comes with the name before it: its place is where that name ends)
-        FitLabel(qualitySteps, qualityNameShown, fg.copy(alpha = 0.5f), shadow, center = 0f, onClick = actions::quality,
+        FitLabel(qualitySteps(named), qualityNameShown.turned(named), fg.copy(alpha = 0.5f), shadow, center = 0f, onClick = actions::quality,
             look = qualityLook, logo = Quality.source(s), logoName = qualityFrom, remote = qualityRemote, words = words)
         val on = fg
         if (line) {
@@ -853,6 +860,18 @@ internal fun playingFrom(s: com.oneuibook.siren.next.state.PlayerState): String?
     null -> null
 }
 
+/**
+ * The playing device's name on a remote's quality line ([Quality.remoteLine]) by how much of it is read elsewhere on the
+ * player, 0 to 1: there or not, the line's words change while the line is not seen.
+ */
+internal object NameOnce {
+    fun here(elsewhere: Float): Boolean = elsewhere < 0.5f
+    fun alpha(elsewhere: Float): Float = kotlin.math.abs(2f * elsewhere - 1f).coerceIn(0f, 1f)
+}
+
+/** What the quality line can say, the longest first, for the checks (it is drawn, not a text of its own). */
+internal val QualitySteps = androidx.compose.ui.semantics.SemanticsPropertyKey<List<String>>("QualitySteps")
+
 @Composable
 private fun FitLabel(steps: List<String>, item: PlateauRows.Item, color: Color, shadow: Shadow, center: Float, onClick: () -> Unit,
                      look: QualityLine = QualityLine(), logo: com.oneuibook.siren.next.state.Source? = null, logoName: String? = null,
@@ -874,7 +893,7 @@ private fun FitLabel(steps: List<String>, item: PlateauRows.Item, color: Color, 
     val mark = logo?.let { com.oneuibook.siren.next.browse.SourceMark.of(it) }
     Canvas(Modifier.place(item.box).ciMark("quality").menuAnchor("quality").graphicsLayer { alpha = item.alpha * (words?.seen ?: 1f); translationY = (words?.off ?: 0f) * density }
         .clickable(remember { MutableInteractionSource() }, null, onClick = onClick)
-        .then(listOfNotNull(remote, logoName).joinToString(", ").let { n -> if (n.isNotEmpty()) Modifier.semantics { contentDescription = n } else Modifier })) {
+        .then(listOfNotNull(remote, logoName).joinToString(", ").let { n -> Modifier.semantics { set(QualitySteps, steps); if (n.isNotEmpty()) contentDescription = n } })) {
         tick
         val k = item.scale
         val size = Size(this.size.width / k, this.size.height / k)

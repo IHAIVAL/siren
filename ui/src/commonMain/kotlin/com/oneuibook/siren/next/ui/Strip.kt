@@ -120,14 +120,14 @@ fun NowStrip(
         // the cover, 12dp in, centred on the strip
         if (art != null) Image(art.asImageBitmap(), null, Modifier.offset(12.dp, ((box.h - 40f) / 2f).dp).size(40.dp).clip(RoundedCornerShape(6.dp)),
             contentScale = ContentScale.Crop)
-        val textL = 12f + 40f + 12f
-        val iconR = if (one) 2f else 8f
-        val iconL = box.w - iconR - 44f
+        val textL = TEXT_L
+        val iconR = if (one) StripWide.ICON_R else 8f
+        val iconL = box.w - iconR - StripOut.TOUCH
         // (phone: the playlist and the output's name on one line where both fit, old stripOneLine)
         val measure = androidx.compose.ui.text.rememberTextMeasurer()
-        val nameStyle = TextStyle(color = ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        val nameStyle = NAME_STYLE.copy(color = ink)
         val labelStyle = TextStyle(color = ink.copy(alpha = 0.6f), fontSize = 12.sp)
-        val outStyle = TextStyle(color = ink.copy(alpha = 0.9f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        val outStyle = OUT_STYLE.copy(color = ink.copy(alpha = 0.9f))
         val dpx = androidx.compose.ui.platform.LocalDensity.current.density
         val nameM = remember(name, dpx) { measure.measure(name, nameStyle, maxLines = 1) }
         val outW = remember(output.name, dpx) { measure.measure(output.name, outStyle, maxLines = 1).size.width / dpx }
@@ -170,7 +170,7 @@ fun NowStrip(
             // one row: the playlist at the left, the output's name at the right end by its icon; the playlist first, the
             // name takes what is left or folds away (old measureWide; b106 "재생기기가 왼쪽으로 붙는것, 폰트 바뀌는것": the
             // name was laid right after a short playlist, and in a lighter weight than the phone strip's)
-            val room = iconL - textL + WIDE_INTO_ICON
+            val room = StripWide.room(box.w)
             // (the same two styles as the phone strip's playlist and output, so the text does not change as the strip widens)
             val fit = StripWide.fit(nameM.size.width / dpx, if (output.name.isEmpty()) 0f else outW, room)
             Box(Modifier.offset(textL.dp, 0.dp).requiredSize(fit.name.dp, box.h.dp).clickable(remember { MutableInteractionSource() }, null, onClick = onTap),
@@ -189,6 +189,23 @@ fun NowStrip(
 }
 
 /**
+ * How much of the output's name is read on [lay]'s strip, 0 to 1 ([Plateau]'s `named`): as much as the strip and its
+ * content are there. The phone's strip always has it (on the playlist's line or after "재생 중"), the wide one while there is
+ * room for it beside [name] ([StripWide]).
+ */
+@Composable
+internal fun stripNamed(lay: com.oneuibook.siren.next.layout.PlayerLayout, name: String, output: String): Float {
+    if (output.isEmpty()) return 0f
+    val measure = androidx.compose.ui.text.rememberTextMeasurer()
+    val dpx = androidx.compose.ui.platform.LocalDensity.current.density
+    val there = lay.stripWide < 0.5f || remember(measure, name, output, lay.strip.w) {
+        fun w(text: String, style: TextStyle) = measure.measure(text, style, maxLines = 1).size.width / dpx
+        StripWide.fit(w(name, NAME_STYLE), w(output, OUT_STYLE), StripWide.room(lay.strip.w)).out > 0f
+    }
+    return if (there) (lay.stripAlpha * lay.stripContent).coerceIn(0f, 1f) else 0f
+}
+
+/**
  * The wide strip's one row (old measureWide): the playlist's name at the left, never cut for the output's name; the output's
  * name, right-aligned at the row's end by its icon, takes what is left after a [GAP] (all of it when both fit), or folds away
  * when that is under [MIN_OUT] (user 12-01 "모자라면 뭐 하나 접는 식으로", 12-02 "무조건 플리 우선이야").
@@ -197,6 +214,11 @@ internal object StripWide {
     const val GAP = 12f
     const val MIN_OUT = 72f
     const val MIN_NAME = 30f
+    /** The output icon's box from the strip's right end. */
+    const val ICON_R = 2f
+
+    /** The row's width in a strip [w] wide: from its cover to into the output icon's box. */
+    fun room(w: Float): Float = w - ICON_R - StripOut.TOUCH - TEXT_L + WIDE_INTO_ICON
 
     /** Widths shown for the playlist's [name] and the output's [out] name, measured [nameW] and [outW], in a row [room] wide. */
     data class Fit(val name: Float, val out: Float)
@@ -225,6 +247,11 @@ internal object StripOut {
 }
 
 private const val SHEET_R = 24f
+/** The texts begin after the cover: 12 + 40 + 12. */
+private const val TEXT_L = 64f
+/** The playlist's name and the output's, the same on both strips. */
+private val NAME_STYLE = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+private val OUT_STYLE = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
 private const val WIDE_INTO_ICON = 8f
 /** The phone strip's output name sits this far into the output icon's own box (old STRIP_OUT_INTO_ICON_DP). */
 private const val STRIP_OUT_INTO_ICON = 6f
