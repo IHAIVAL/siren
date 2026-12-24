@@ -23,7 +23,9 @@ enum class Without(/** Its name in the frame record. */ val note: String) {
     /** Work that can wait standing back while something moves ([Moving]): it goes on through the movement as it did before. */
     REST("work put off"),
     /** The shut player drawn once as the music bar is touched ([com.oneuibook.siren.next.ui.PlayerMotion.drawAhead]). */
-    AHEAD("player drawn ahead");
+    AHEAD("player drawn ahead"),
+    /** The browse pages as pictures of their own while they are on their way or the player comes over them ([com.oneuibook.siren.next.browse.PageFlow.picture]): they are drawn again at each step, as before. */
+    PAGE_PICTURE("page picture");
 
     /** Left out now. */
     val now: Boolean get() = bits shr ordinal and 1 == 1

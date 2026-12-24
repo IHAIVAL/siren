@@ -2,11 +2,6 @@ package com.oneuibook.siren.next.browse
 
 import android.provider.Settings
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -761,11 +756,11 @@ fun MessageCard(icon: BIcon, message: String, button: String? = null, onClick: (
 @Composable
 fun Spinner(heightDp: Int = 120) {
     val look = LocalLook.current
-    val t = rememberInfiniteTransition(label = "spin")
-    val a by t.animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Restart), label = "spin")
+    val clock = rememberPageClock()
+    val turn = remember { Turn(clock, 900) }
     Box(Modifier.fillMaxWidth().height(heightDp.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(26.dp)) {
-            drawArc(look.text3, a, 270f, false, style = Stroke(2.6.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+            drawArc(look.text3, turn.value * 360f, 270f, false, style = Stroke(2.6.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
         }
     }
 }

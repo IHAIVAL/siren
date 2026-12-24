@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.graphics.CompositingStrategy
+import com.oneuibook.siren.next.look.Without
 
 /**
  * Which page the pages' pane shows, and when the way to another one starts (docs/ALBUM_STUTTER_PLAN.md S1, user 12-24:
@@ -24,6 +26,8 @@ internal class PageFlow(first: Shown, private val grow: TileGrow) {
     /** The page under the one a finger is swiping away ([BackPeek]). */
     var peeked by mutableStateOf<Shown?>(null)
         private set
+    /** The player comes over the pages, or is there. */
+    var paused: () -> Boolean = { false }
     /** Refreshes a second of the display. */
     var hz = 60f
     /** Goes up on each frame of the wait: the page made ready is drawn on every one, so that a late one shows. */
@@ -89,6 +93,17 @@ internal class PageFlow(first: Shown, private val grow: TileGrow) {
 
     /** Whether nothing is on its way and no finger holds a page. */
     val still get() = state.currentState == state.targetState && peeked == null
+
+    /** Whether [s] is the page shown while nothing is on its way, nor about to be. */
+    fun stands(s: Shown) = still && making == null && s == state.targetState
+
+    /**
+     * How the page [s] is drawn (docs/ALBUM_STUTTER_PLAN.md S2): standing, as it is; on its way, under one, or made ready
+     * for one, as one picture of its own size, which is then moved, grown and faded without its letters, covers and glass
+     * being drawn again. The picture is made in the wait, before the way starts.
+     */
+    fun picture(s: Shown): CompositingStrategy =
+        if (!PAGES_AS_PICTURES || Without.PAGE_PICTURE.now || stands(s)) CompositingStrategy.Auto else CompositingStrategy.Offscreen
 
     /** The pages have come to rest. */
     fun rest() {

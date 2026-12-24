@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -25,6 +26,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
@@ -354,7 +356,10 @@ internal fun GrownPage(grow: TileGrow, flow: PageFlow, me: Shown, pages: Transit
     fun q(s: Spot) = way.value * (1f - s.peek)
     val seen = me in flow.seen
     DisposableEffect(me) { onDispose { grow.gone(me) } }
-    Box(Modifier.fillMaxSize().graphicsLayer { if (me !in flow.seen) alpha = flow.faint() else if (spot != null) with(grow) { lay(spot, q(spot)) } }
+    Box(Modifier.fillMaxSize().graphicsLayer {
+            compositingStrategy = flow.picture(me)
+            if (me !in flow.seen) alpha = flow.faint() else if (spot != null) with(grow) { lay(spot, q(spot)) }
+        }
         .then(if (seen) Modifier else Modifier.clearAndSetSemantics { })
         .onPlaced { grow.placed(me) }
         .pointerInput(me) {
@@ -364,12 +369,13 @@ internal fun GrownPage(grow: TileGrow, flow: PageFlow, me: Shown, pages: Transit
                     if (flow.making != null && flow.peeked == null || grow.move != null && pages.targetState != me) e.changes.forEach { it.consume() }
                 }
             }
-        }, propagateMinConstraints = true) { content() }
+        }, propagateMinConstraints = true) { CompositionLocalProvider(LocalPageLife provides remember(flow, me) { PageLife(flow, me) }) { content() } }
     if (spot != null) Spacer(Modifier.fillMaxSize().graphicsLayer {
         val q = q(spot)
         val a = if (spot.lost || me !in flow.seen) 0f else Grow.tile(q)
         if (a > 0f) with(grow) { lay(spot, q) }
         alpha = a
+        compositingStrategy = CompositingStrategy.ModulateAlpha
     }.drawBehind {
         val q = q(spot)
         if (spot.lost || me !in flow.seen || Grow.tile(q) <= 0f) return@drawBehind

@@ -57,7 +57,7 @@ fun BrowseHost(
     cover: List<Int> = emptyList(),
     /** false: the shell draws [ItemSheets] itself, over the player too (the plateau's ＋ and ⋮). */
     sheets: Boolean = true,
-    /** true while the pages are out of sight under something opaque (the full player): home's glow stops breathing. */
+    /** true while the pages are under the player, or it is on its way over them: what moves on them by itself (home's glow, the playing song's bars) holds. */
     paused: () -> Boolean = { false },
 ) {
     val ctx = LocalContext.current
@@ -81,6 +81,7 @@ fun BrowseHost(
         // ready before its way starts, [PageFlow])
         val flow = remember(m) { PageFlow(key, m.grow) }
         flow.hz = LocalView.current.display?.refreshRate?.takeIf { it >= 30f } ?: 60f
+        flow.paused = paused
         flow.want(key)
         LaunchedEffect(flow.making) { flow.made() }
         LaunchedEffect(m.grow.ways) { m.grow.look() }
@@ -89,7 +90,8 @@ fun BrowseHost(
         // (2.5.1 A-1: home's glow brightens and dims slowly while home's own page is showing and the wash is on)
         val homeShown = m.tab == Tab.HOME && stack.isEmpty() && wash.any { it.alpha > 0f }
         val shown by rememberUpdatedState(homeShown)
-        val breath = rememberWashBreath { shown && !paused() }
+        val home = remember { Shown(Tab.HOME, 0, null) }
+        val breath = rememberWashBreath { shown && !paused() && flow.stands(home) }
         // (a menu or a sheet over the pages takes Back itself, whichever of them was put on the screen last)
         PeekingBackHandler(peek, enabled = LocalMenus.current?.open != true && (stack.isNotEmpty() || m.accountOpen || m.tab == Tab.SEARCH)) {
             m.grow.asks()

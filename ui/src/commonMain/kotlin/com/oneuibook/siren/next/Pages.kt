@@ -128,8 +128,9 @@ internal fun Pages(
             val pagePad = remember(barH, raise, dens) { com.oneuibook.siren.next.browse.FootPadding { barH.dp + with(dens) { raise().toDp() } } }
             BrowseHost(m, actions, Modifier.fillMaxSize().glassSource(backdrop).underPlayer(under).nestedScroll(fold),
                 padding = pagePad, cover = cover, sheets = false,
-                // (2.5.1 A-1: home's glow rests while the full player covers the pages; beside them, in the split, it goes on)
-                paused = { (!kind.split || rowRoom != null) && barCovered() })
+                // (2.5.1 A-1: home's glow rests while the full player covers the pages; beside them, in the split, it goes on.
+                // ALBUM_STUTTER_PLAN S2: from the first step of the player's way on)
+                paused = { under() > 0f || (!kind.split || rowRoom != null) && barCovered() })
         }
         top?.invoke(this, backdrop)
         if (bar) BottomBar(app, m, w, h, barFold, foot, tablet, openPlayer, Modifier.pageStart(head).offset { androidx.compose.ui.unit.IntOffset(0, -raise()) }, showMusic = music, windowW = win.w,
@@ -142,6 +143,9 @@ private fun Modifier.underPlayer(open: () -> Float): Modifier = graphicsLayer {
     val k = open()
     if (k <= 0f) return@graphicsLayer
     scaleX = UnderPlayer.scale(k); scaleY = scaleX
+    // (docs/ALBUM_STUTTER_PLAN.md S2: on the way they are one picture that is made smaller, not drawn again at each size)
+    if (k < 1f && com.oneuibook.siren.next.browse.PAGES_AS_PICTURES && !com.oneuibook.siren.next.look.Without.PAGE_PICTURE.now)
+        compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
     shape = RoundedCornerShape(UnderPlayer.corner(k).dp)
     clip = true
 }

@@ -89,6 +89,8 @@ internal val LocalPillPlace = staticCompositionLocalOf<PillPlace?> { null }
 internal object Composed {
     @Volatile var pages = 0
     @Volatile var bars = 0
+    /** Steps of home's glow drawn. */
+    @Volatile var breaths = 0
 }
 
 /**

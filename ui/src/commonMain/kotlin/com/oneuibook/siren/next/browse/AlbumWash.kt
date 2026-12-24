@@ -109,7 +109,7 @@ fun rememberWashBreath(active: () -> Boolean): () -> Float {
                 played += (t - last).coerceIn(0L, WashBreath.MAX_GAP_MS)
                 last = t
                 val next = WashBreath.at(played)
-                if (WashBreath.worthDrawing(level.floatValue, next)) level.floatValue = next
+                if (WashBreath.worthDrawing(level.floatValue, next)) { level.floatValue = next; Composed.breaths++ }
                 kotlinx.coroutines.delay(WashBreath.TICK_MS)
             }
         }
