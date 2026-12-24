@@ -635,3 +635,15 @@ Daemon will be stopped at the end of the build
 > Task :test
 
 PcUnifiedTest > plus likes the song in the app and offers the playlists, and takes the like back STARTED
+
+PcUnifiedTest > home, the library and explore hold every source's in the three layouts STARTED
+
+PcUnifiedTest > the library's column has every source's lists, and its plus makes a shared playlist STARTED
+
+PcUnifiedTest > a shared playlist plays from the song tapped and is there again after a restart STARTED
+
+PcUnifiedTest > a new install starts as it did, and the account card has the four places STARTED
+
+BUILD SUCCESSFUL in 1m 34s
+13 actionable tasks: 1 executed, 12 up-to-date
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.3/userguide/configuration_cache_enabling.html
