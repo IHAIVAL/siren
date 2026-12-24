@@ -35,6 +35,8 @@ import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.settings.Updater
 import com.oneuibook.siren.next.state.Panel
 import com.oneuibook.siren.next.state.PlayerState
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ui.Dock
@@ -147,17 +149,19 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
     LaunchedEffect(remoteLeft) { if (remoteLeft) { app.link.remote.leftSeen(); motion.shut() } }
     // (the card widget, user 12-13: a tap on its cover opens the player, its lyrics button the lyrics page, its 이어서 재생
     // button the queue; a tap that started the app waits a moment for the last queue to come back)
-    val widgetAsk by com.oneuibook.siren.next.widget.WidgetOpen.asked.collectAsState()
-    LaunchedEffect(widgetAsk) {
-        val ask = widgetAsk ?: return@LaunchedEffect
-        com.oneuibook.siren.next.widget.WidgetOpen.taken()
-        if (app.store.value.track == null) kotlinx.coroutines.withTimeoutOrNull(com.oneuibook.siren.next.widget.WidgetOpen.WAIT_MS) { app.store.state.first { it.track != null } }
-        if (app.store.value.track == null) return@LaunchedEffect
-        motion.run(motion.open, 1f).join()
-        when (ask) {
-            com.oneuibook.siren.next.widget.WidgetOpen.Target.PLAYER -> {}
-            com.oneuibook.siren.next.widget.WidgetOpen.Target.LYRICS -> if (motion.second != Panel.LYRICS && !(motion.lyrics.targetValue > 0.5f && motion.sheet.targetValue < 0.5f)) motion.toggleLyrics()
-            com.oneuibook.siren.next.widget.WidgetOpen.Target.QUEUE -> motion.openQueue()
+    // (12-25: each request is worked through to its end, and only a newer one takes its place. It was this effect's key: taken,
+    // it stopped the effect a frame later, and so the wait for the song and what comes after the player's opening)
+    LaunchedEffect(Unit) {
+        com.oneuibook.siren.next.widget.WidgetOpen.asked.filterNotNull().collectLatest { ask ->
+            com.oneuibook.siren.next.widget.WidgetOpen.taken()
+            if (app.store.value.track == null) kotlinx.coroutines.withTimeoutOrNull(com.oneuibook.siren.next.widget.WidgetOpen.WAIT_MS) { app.store.state.first { it.track != null } }
+            if (app.store.value.track == null) return@collectLatest
+            motion.run(motion.open, 1f).join()
+            when (ask) {
+                com.oneuibook.siren.next.widget.WidgetOpen.Target.PLAYER -> {}
+                com.oneuibook.siren.next.widget.WidgetOpen.Target.LYRICS -> if (motion.second != Panel.LYRICS && !(motion.lyrics.targetValue > 0.5f && motion.sheet.targetValue < 0.5f)) motion.toggleLyrics()
+                com.oneuibook.siren.next.widget.WidgetOpen.Target.QUEUE -> motion.openQueue()
+            }
         }
     }
 
