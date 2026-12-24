@@ -1,6 +1,7 @@
 package com.oneuibook.siren.next.browse
 
 import com.oneuibook.siren.next.desktop.Libraries
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -11,7 +12,11 @@ import java.util.Locale
 
 /** The song table without its drawing: its columns, orders, finding and picking (docs/PC_REBUILD_PLAN.md §3.4). */
 class TrackTableTest {
+    /** The machine's own, which the other tests of this process read their texts in. */
+    private val language = Locale.getDefault()
+
     @Before fun start() { Libraries.find(); Locale.setDefault(Locale.KOREA) }
+    @After fun end() = Locale.setDefault(language)
 
     private fun song(title: String, artist: String, album: String = "", ms: Long = 1000, added: Long = 0) =
         BrowseItem("track", title, "spotify:track:$title", title, artist, albumName = album, durationMs = ms, added = added)
