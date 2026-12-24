@@ -98,6 +98,8 @@ internal fun Pages(
         // (beside the window's library, where it has one)
         val head = LocalPageHead.current
         val w = (maxWidth - head.start - head.end).value
+        // (the bar has the window without that: narrower pages than this mean the player beside them)
+        val room = win.w - (head.start + head.end).value
         @Suppress("NAME_SHADOWING") val folded = folded && !searching
         val h = maxHeight.value
         // on a split the player is beside the pages: no music bar there
@@ -107,10 +109,10 @@ internal fun Pages(
         val places by m.nav.places.collectAsState()
         val folds = folded && collapses && music && Dock.folds(win.w, win.h)
         val bar = top == null || music
-        val barH = if (!bar) rowRoom ?: 0f else Dock.chrome(Dock.geometry(w, h, foot, tablet, places.size + 1, if (music) 1f else 0f, if (folds) 1f else 0f, win.w), h)
+        val barH = if (!bar) rowRoom ?: 0f else Dock.chrome(Dock.geometry(w, h, foot, tablet, places.size + 1, if (music) 1f else 0f, if (folds) 1f else 0f, room), h)
         // (the bar and the pages' foot under it go by the one fold)
         val barFold = rememberBarFold(folds)
-        val pillPlace = remember(h, foot, tablet, win.w, raise, dens) { Dock.pillPlace(h, foot, tablet, win.w, { barFold.value }) { raise() / dens.density } }
+        val pillPlace = remember(h, foot, tablet, room, raise, dens) { Dock.pillPlace(h, foot, tablet, room, { barFold.value }) { raise() / dens.density } }
         val cover = s.palette.corners.take(3)
         // (the pages are what the bars' frost blurs, old Glass.Backdrop)
         val backdrop = rememberHazeState()
@@ -132,7 +134,7 @@ internal fun Pages(
                 paused = { (!kind.split || rowRoom != null) && barCovered() })
         }
         top?.invoke(this, backdrop)
-        if (bar) BottomBar(app, m, w, h, barFold, foot, tablet, openPlayer, Modifier.pageStart(head).offset { androidx.compose.ui.unit.IntOffset(0, -raise()) }, showMusic = music, windowW = win.w,
+        if (bar) BottomBar(app, m, w, h, barFold, foot, tablet, openPlayer, Modifier.pageStart(head).offset { androidx.compose.ui.unit.IntOffset(0, -raise()) }, showMusic = music, windowW = room,
             onOpenDrag = lift, onOpenRelease = letGo, backdrop = backdrop, miniCovered = barCovered, onMiniDown = miniDown, sink = { UnderPlayer.sink(under()) })
     }
 }

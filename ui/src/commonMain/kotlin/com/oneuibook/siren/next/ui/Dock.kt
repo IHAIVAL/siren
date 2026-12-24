@@ -124,12 +124,13 @@ object Dock {
 
     /**
      * Where the player grows out of in the window [win] (old NowPlaying miniR / miniArt): the music bar over the pages'
-     * whole width, [folded] between the two buttons.
+     * whole width, [folded] between the two buttons; [start] dp of the window at its left are not the pages' (the PC's library).
      */
-    fun spot(win: com.oneuibook.siren.next.layout.WindowSpec, folded: Boolean = false): com.oneuibook.siren.next.layout.BarSpot {
+    fun spot(win: com.oneuibook.siren.next.layout.WindowSpec, folded: Boolean = false, start: Float = 0f): com.oneuibook.siren.next.layout.BarSpot {
         val tablet = com.oneuibook.siren.next.layout.Classic.tabletDock(win.w, win.h)
-        val g = geometry(win.w, win.h, win.insets.bottom, tablet, 4, 1f, if (folded && !tablet && win.w < ROW_MIN_W) 1f else 0f, win.w)
-        val mini = g.mini ?: LBox(SIDE, g.pill.t - GAP - MINI_H, win.w - SIDE, g.pill.t - GAP)
+        val w = win.w - start
+        val g = geometry(w, win.h, win.insets.bottom, tablet, 4, 1f, if (folded && !tablet && win.w < ROW_MIN_W) 1f else 0f, w)
+        val mini = (g.mini ?: LBox(SIDE, g.pill.t - GAP - MINI_H, w - SIDE, g.pill.t - GAP)).let { if (start == 0f) it else LBox(it.l + start, it.t, it.r + start, it.b) }
         return com.oneuibook.siren.next.layout.BarSpot(mini, art(mini, tablet))
     }
 
