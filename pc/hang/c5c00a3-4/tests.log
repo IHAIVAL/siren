@@ -325,3 +325,117 @@ PcDeskTest > the player's buttons are lit, its menu comes out of its button, and
 PcDeskTest > the bar beside a list is the mouse's, and moves it STARTED
 
 PcDeskTest > the window's keys STARTED
+
+PcDeskTest > a row is lit under the mouse and not when it has gone STARTED
+
+PcDeskTest > a finger drags a list, the mouse does not but its wheel moves it STARTED
+
+PcDeskTest > the title bar has the pages' ground in either theme STARTED
+
+PcDeskTest > the right button opens a song's menu beside the mouse STARTED
+
+PcDeskTest > a narrow window has the phone's sheet STARTED
+
+PcDeskTest > a button says what it is once the mouse has rested on it STARTED
+
+PcDeskTest > F11 fills the screen, and Esc leaves it once nothing else is open STARTED
+
+PcDeskTest > Tab goes from button to button, and Enter presses it STARTED
+
+PcHomeTest > the question before it goes keeps the user's own unless told STARTED
+
+PcHomeTest > the page about Siren has the update that waits and the way out STARTED
+
+PcPlaceTest > a user's name this PC's Java cannot read is said before anything is copied STARTED
+
+PcPlaceTest > the newest release for the PC, and only a whole one STARTED
+
+PcPlaceTest > from an unpacked zip onto the PC, and a newer one over it STARTED
+
+PcPlaceTest > half a Siren takes no place STARTED
+
+PcPlaceTest > a new version that does not show itself goes, and the one before comes back STARTED
+
+PcPlaceTest > a Siren that says a lot while it starts, or while it fails to, is not held up STARTED
+
+PcPlaceTest > the build writes the list the app reads STARTED
+
+PcPlaceTest > a first one that does not show itself leaves nothing, and the unpacked one opens again STARTED
+
+PcPlaceTest > no release says simply that this is the latest STARTED
+
+PcPlaceTest > one that loses a file on its way takes no place either STARTED
+
+PcPlaceTest > fetched after a press, waits for the next one, and is there after a restart too STARTED
+
+PcPlaceTest > a file that is not the one the release names is thrown away STARTED
+
+PcPlaceTest > of a link to another folder only the link goes STARTED
+
+PcPlaceTest > a Siren with a file missing takes no place, and says which one STARTED
+
+PcPlaceTest > the jars have the date the class archive knows them by, wherever Siren lies STARTED
+
+PcPlaceTest > only GitHub, only this project, only https STARTED
+
+PcPlaceTest > while a Siren runs, nothing is replaced and nothing goes STARTED
+
+PcPlaceTest > going leaves what is the user's unless it is asked for STARTED
+
+PcPlaceTest > too much in a zip is not unpacked STARTED
+
+PcPlayerTest > a stream that breaks is asked for again where it was, then held there STARTED
+
+PcPlayerTest > repeat brings the list round, and one song again STARTED
+
+PcPlayerTest > the queue is there again at the next start, not playing STARTED
+
+PcPlayerTest > the self check hears a stream without an output STARTED
+
+PcPlayerTest > the app's volume is over the song's own, at once STARTED
+
+PcPlayerTest > shuffle keeps the song playing, and its end is the list's STARTED
+
+PcPlayerTest > a list plays to its end without a gap STARTED
+
+PcPlayerTest > settings and secrets stay STARTED
+
+PcPlayerTest > a pause holds the place and a seek moves it STARTED
+
+PcPlayerTest > songs join the queue at its end and right after the one playing STARTED
+
+PcPlayerTest > Siren runs once and is called by the second start STARTED
+
+PcPlayerTest > the song goes on at the output the user picks, also one picked while it stands still STARTED
+
+PcPlayerTest > without an output the song waits and says so STARTED
+
+PcPlayerTest > the first file tapped on may be none, and the next one plays STARTED
+
+PcPlayerTest > the sleep timer lets the song end and nothing follow STARTED
+
+PcPlayerTest > a song of another rate opens the output again STARTED
+
+PcPlayerTest > the song goes on when Windows plays elsewhere STARTED
+
+PcPlayerTest > a file that is no song is passed over STARTED
+
+PcPlayerTest > streams and files play on from one to the other STARTED
+
+PcPlayerTest > next and previous STARTED
+
+PcProposalTest > pagesAllyDark STARTED
+
+PcProposalTest > pagesAllyDark SKIPPED
+
+PcProposalTest > pagesMid STARTED
+
+PcProposalTest > pagesMid SKIPPED
+
+PcProposalTest > pagesAlly STARTED
+
+PcProposalTest > pagesAlly SKIPPED
+
+PcShellTest > layout 2 in other windows and in the dark STARTED
+
+PcShellTest > the first start leads to the user's own folders STARTED

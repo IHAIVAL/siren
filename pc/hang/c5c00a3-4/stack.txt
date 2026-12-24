@@ -1,9 +1,9 @@
-2026-12-24 02:40:45
+2026-12-24 02:42:25
 Full thread dump OpenJDK 64-Bit Server VM (21.0.13.1+2-LTS mixed mode, sharing)
                  JDK version: OpenJDK Runtime Environment Temurin-21.0.13.1+2 (21.0.13.1+2) (build 21.0.13.1+2-LTS)
 
 Threads class SMR info:
-_java_thread_list=0x0000019b61d28c70, length=133, elements={
+_java_thread_list=0x0000019b767d4590, length=151, elements={
 0x0000019b76774320, 0x0000019b7fdeeb30, 0x0000019b7fdf14c0, 0x0000019b7fdf9f40,
 0x0000019b7fdfa9a0, 0x0000019b7fdfcb20, 0x0000019b7fdfdf80, 0x0000019b56002230,
 0x0000019b56019900, 0x0000019b56147a00, 0x0000019b5615fe30, 0x0000019b56a92bc0,
@@ -33,24 +33,23 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
 0x0000019b61d19040, 0x0000019b66605ee0, 0x0000019b66604b30, 0x0000019b69d151f0,
 0x0000019b69d165a0, 0x0000019b69d15880, 0x0000019b69d144d0, 0x0000019b69d16c30,
 0x0000019b69d13e40, 0x0000019b66606570, 0x0000019b666116a0, 0x0000019b684ed3c0,
-0x0000019b684f2fa0, 0x0000019b66607fb0, 0x0000019b66db8f20, 0x0000019b66dc81f0,
-0x0000019b5afa6650, 0x0000019b5afa8720, 0x0000019b5afa8db0, 0x0000019b5afa5930,
-0x0000019b5afa9440, 0x0000019b5afa5fc0, 0x0000019b5af96cf0, 0x0000019b6a313140,
-0x0000019b6a322410, 0x0000019b6a321d80, 0x0000019b6a325f20, 0x0000019b6a32a0c0,
-0x0000019b65825100
+0x0000019b684f2fa0, 0x0000019b66607fb0, 0x0000019b66db8f20, 0x0000019b5afa6650,
+0x0000019b5afa8720, 0x0000019b5afa8db0, 0x0000019b5afa5930, 0x0000019b5afa9440,
+0x0000019b5afa5fc0, 0x0000019b6a313140, 0x0000019b6a322410, 0x0000019b6a321d80,
+0x0000019b5af96cf0, 0x0000019b6d9b2aa0, 0x0000019b695c8ac0, 0x0000019b695c69f0,
+0x0000019b671314f0, 0x0000019b67134970, 0x0000019b67147750, 0x0000019b67156390,
+0x0000019b6e2bb110, 0x0000019b6e2bbe30, 0x0000019b6e2a9d70, 0x0000019b6e2af950,
+0x0000019b6e2adf10, 0x0000019b6e2b3af0, 0x0000019b6e2bb7a0, 0x0000019b6e2bcb50,
+0x0000019b6e2b96d0, 0x0000019b6e2bd1e0, 0x0000019b6e2baa80, 0x0000019b6e2bf2b0,
+0x0000019b6e2df920, 0x0000019b5af8f040, 0x0000019b5af8c250
 }
 
-"Test worker" #1 [3860] prio=5 os_prio=0 cpu=15421.88ms elapsed=85.76s tid=0x0000019b76774320 nid=3860 in Object.wait()  [0x0000004231efd000]
-   java.lang.Thread.State: WAITING (on object monitor)
-	at java.lang.Object.wait0(java.base@21.0.13.1/Native Method)
-	- waiting on <no object reference available>
-	at java.lang.Object.wait(java.base@21.0.13.1/Object.java:366)
-	at java.lang.Object.wait(java.base@21.0.13.1/Object.java:339)
-	at java.awt.EventQueue.invokeAndWait(java.desktop@21.0.13.1/EventQueue.java:1365)
-	- locked <0x00000000ec100828> (a java.awt.EventQueue$1AWTInvocationLock)
-	at java.awt.EventQueue.invokeAndWait(java.desktop@21.0.13.1/EventQueue.java:1346)
-	at com.oneuibook.siren.next.desktop.PcWindowRig.shot(PcWindowRig.kt:138)
-	at com.oneuibook.siren.next.desktop.PcDeskTest.the window's keys(PcDeskTest.kt:207)
+"Test worker" #1 [3860] prio=5 os_prio=0 cpu=31687.50ms elapsed=185.31s tid=0x0000019b76774320 nid=3860 sleeping [0x0000004231efd000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.oneuibook.siren.next.desktop.PcWindowRig.shot(PcWindowRig.kt:139)
+	at com.oneuibook.siren.next.desktop.PcShellTest.the first start leads to the user's own folders(PcShellTest.kt:38)
 	at java.lang.invoke.DirectMethodHandle$Holder.invokeSpecial(java.base@21.0.13.1/DirectMethodHandle$Holder)
 	at java.lang.invoke.LambdaForm$MH/0x0000019b120ac800.invoke(java.base@21.0.13.1/LambdaForm$MH)
 	at java.lang.invoke.Invokers$Holder.invokeExact_MT(java.base@21.0.13.1/Invokers$Holder)
@@ -107,7 +106,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"Reference Handler" #9 [10136] daemon prio=10 os_prio=2 cpu=0.00ms elapsed=85.73s tid=0x0000019b7fdeeb30 nid=10136 waiting on condition  [0x00000042326ff000]
+"Reference Handler" #9 [10136] daemon prio=10 os_prio=2 cpu=15.62ms elapsed=185.28s tid=0x0000019b7fdeeb30 nid=10136 waiting on condition  [0x00000042326ff000]
    java.lang.Thread.State: RUNNABLE
 	at java.lang.ref.Reference.waitForReferencePendingList(java.base@21.0.13.1/Native Method)
 	at java.lang.ref.Reference.processPendingReferences(java.base@21.0.13.1/Reference.java:246)
@@ -116,7 +115,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"Finalizer" #10 [5328] daemon prio=8 os_prio=1 cpu=0.00ms elapsed=85.73s tid=0x0000019b7fdf14c0 nid=5328 in Object.wait()  [0x00000042327ff000]
+"Finalizer" #10 [5328] daemon prio=8 os_prio=1 cpu=0.00ms elapsed=185.28s tid=0x0000019b7fdf14c0 nid=5328 in Object.wait()  [0x00000042327ff000]
    java.lang.Thread.State: WAITING (on object monitor)
 	at java.lang.Object.wait0(java.base@21.0.13.1/Native Method)
 	- waiting on <no object reference available>
@@ -131,51 +130,51 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"Signal Dispatcher" #11 [952] daemon prio=9 os_prio=2 cpu=0.00ms elapsed=85.73s tid=0x0000019b7fdf9f40 nid=952 waiting on condition  [0x0000000000000000]
+"Signal Dispatcher" #11 [952] daemon prio=9 os_prio=2 cpu=0.00ms elapsed=185.28s tid=0x0000019b7fdf9f40 nid=952 waiting on condition  [0x0000000000000000]
    java.lang.Thread.State: RUNNABLE
 
    Locked ownable synchronizers:
 	- None
 
-"Attach Listener" #12 [1704] daemon prio=5 os_prio=2 cpu=0.00ms elapsed=85.73s tid=0x0000019b7fdfa9a0 nid=1704 waiting on condition  [0x0000000000000000]
+"Attach Listener" #12 [1704] daemon prio=5 os_prio=2 cpu=0.00ms elapsed=185.28s tid=0x0000019b7fdfa9a0 nid=1704 waiting on condition  [0x0000000000000000]
    java.lang.Thread.State: RUNNABLE
 
    Locked ownable synchronizers:
 	- None
 
-"Service Thread" #13 [9700] daemon prio=9 os_prio=0 cpu=0.00ms elapsed=85.73s tid=0x0000019b7fdfcb20 nid=9700 runnable  [0x0000000000000000]
+"Service Thread" #13 [9700] daemon prio=9 os_prio=0 cpu=0.00ms elapsed=185.28s tid=0x0000019b7fdfcb20 nid=9700 runnable  [0x0000000000000000]
    java.lang.Thread.State: RUNNABLE
 
    Locked ownable synchronizers:
 	- None
 
-"Monitor Deflation Thread" #14 [6788] daemon prio=9 os_prio=0 cpu=15.62ms elapsed=85.73s tid=0x0000019b7fdfdf80 nid=6788 runnable  [0x0000000000000000]
+"Monitor Deflation Thread" #14 [6788] daemon prio=9 os_prio=0 cpu=46.88ms elapsed=185.28s tid=0x0000019b7fdfdf80 nid=6788 runnable  [0x0000000000000000]
    java.lang.Thread.State: RUNNABLE
 
    Locked ownable synchronizers:
 	- None
 
-"C2 CompilerThread0" #15 [2252] daemon prio=9 os_prio=2 cpu=8828.12ms elapsed=85.73s tid=0x0000019b56002230 nid=2252 waiting on condition  [0x0000000000000000]
-   java.lang.Thread.State: RUNNABLE
-   No compile task
-
-   Locked ownable synchronizers:
-	- None
-
-"C1 CompilerThread0" #17 [1864] daemon prio=9 os_prio=2 cpu=3515.62ms elapsed=85.73s tid=0x0000019b56019900 nid=1864 waiting on condition  [0x0000000000000000]
+"C2 CompilerThread0" #15 [2252] daemon prio=9 os_prio=2 cpu=17015.62ms elapsed=185.28s tid=0x0000019b56002230 nid=2252 waiting on condition  [0x0000000000000000]
    java.lang.Thread.State: RUNNABLE
    No compile task
 
    Locked ownable synchronizers:
 	- None
 
-"Notification Thread" #18 [3980] daemon prio=9 os_prio=0 cpu=0.00ms elapsed=85.61s tid=0x0000019b56147a00 nid=3980 runnable  [0x0000000000000000]
+"C1 CompilerThread0" #17 [1864] daemon prio=9 os_prio=2 cpu=4890.62ms elapsed=185.28s tid=0x0000019b56019900 nid=1864 waiting on condition  [0x0000000000000000]
+   java.lang.Thread.State: RUNNABLE
+   No compile task
+
+   Locked ownable synchronizers:
+	- None
+
+"Notification Thread" #18 [3980] daemon prio=9 os_prio=0 cpu=0.00ms elapsed=185.16s tid=0x0000019b56147a00 nid=3980 runnable  [0x0000000000000000]
    java.lang.Thread.State: RUNNABLE
 
    Locked ownable synchronizers:
 	- None
 
-"Common-Cleaner" #19 [3588] daemon prio=8 os_prio=1 cpu=0.00ms elapsed=85.61s tid=0x0000019b5615fe30 nid=3588 waiting on condition  [0x0000004232fff000]
+"Common-Cleaner" #19 [3588] daemon prio=8 os_prio=1 cpu=0.00ms elapsed=185.16s tid=0x0000019b5615fe30 nid=3588 waiting on condition  [0x0000004232fff000]
    java.lang.Thread.State: TIMED_WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e035dba0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -192,7 +191,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"/127.0.0.1:56995 to /127.0.0.1:56994 workers" #24 [3216] prio=5 os_prio=0 cpu=0.00ms elapsed=84.72s tid=0x0000019b56a92bc0 nid=3216 waiting on condition  [0x00000042335fe000]
+"/127.0.0.1:56995 to /127.0.0.1:56994 workers" #24 [3216] prio=5 os_prio=0 cpu=0.00ms elapsed=184.28s tid=0x0000019b56a92bc0 nid=3216 waiting on condition  [0x00000042335fe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e0206160> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -227,7 +226,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- <0x00000000e0400610> (a java.util.concurrent.ThreadPoolExecutor$Worker)
 
-"/127.0.0.1:56995 to /127.0.0.1:56994 workers Thread 2" #25 [8448] prio=5 os_prio=0 cpu=46.88ms elapsed=84.71s tid=0x0000019b56bd1690 nid=8448 waiting on condition  [0x00000042336ff000]
+"/127.0.0.1:56995 to /127.0.0.1:56994 workers Thread 2" #25 [8448] prio=5 os_prio=0 cpu=78.12ms elapsed=184.26s tid=0x0000019b56bd1690 nid=8448 waiting on condition  [0x00000042336ff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e04016b8> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -248,7 +247,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- <0x00000000e04019f8> (a java.util.concurrent.ThreadPoolExecutor$Worker)
 
-"/127.0.0.1:56995 to /127.0.0.1:56994 workers Thread 3" #26 [2284] prio=5 os_prio=0 cpu=15.62ms elapsed=84.71s tid=0x0000019b56be4fa0 nid=2284 runnable  [0x00000042337fe000]
+"/127.0.0.1:56995 to /127.0.0.1:56994 workers Thread 3" #26 [2284] prio=5 os_prio=0 cpu=15.62ms elapsed=184.26s tid=0x0000019b56be4fa0 nid=2284 runnable  [0x00000042337fe000]
    java.lang.Thread.State: RUNNABLE
 	at sun.nio.ch.WEPoll.wait(java.base@21.0.13.1/Native Method)
 	at sun.nio.ch.WEPollSelectorImpl.doSelect(java.base@21.0.13.1/WEPollSelectorImpl.java:114)
@@ -275,7 +274,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- <0x00000000e04020c0> (a java.util.concurrent.ThreadPoolExecutor$Worker)
 
-"Java2D Disposer" #28 [7060] daemon prio=10 os_prio=2 cpu=0.00ms elapsed=83.91s tid=0x0000019b5737dcb0 nid=7060 waiting on condition  [0x00000042330ff000]
+"Java2D Disposer" #28 [7060] daemon prio=10 os_prio=2 cpu=0.00ms elapsed=183.46s tid=0x0000019b5737dcb0 nid=7060 waiting on condition  [0x00000042330ff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e04006d8> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -294,13 +293,12 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"AWT-Shutdown" #29 [4980] prio=5 os_prio=0 cpu=15.62ms elapsed=83.91s tid=0x0000019b5737e320 nid=4980 in Object.wait()  [0x00000042338ff000]
-   java.lang.Thread.State: WAITING (on object monitor)
+"AWT-Shutdown" #29 [4980] prio=5 os_prio=0 cpu=78.12ms elapsed=183.46s tid=0x0000019b5737e320 nid=4980 in Object.wait()  [0x00000042338ff000]
+   java.lang.Thread.State: TIMED_WAITING (on object monitor)
 	at java.lang.Object.wait0(java.base@21.0.13.1/Native Method)
 	- waiting on <no object reference available>
 	at java.lang.Object.wait(java.base@21.0.13.1/Object.java:366)
-	at java.lang.Object.wait(java.base@21.0.13.1/Object.java:339)
-	at sun.awt.AWTAutoShutdown.run(java.desktop@21.0.13.1/AWTAutoShutdown.java:291)
+	at sun.awt.AWTAutoShutdown.run(java.desktop@21.0.13.1/AWTAutoShutdown.java:310)
 	- locked <0x00000000e0400828> (a java.lang.Object)
 	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
 	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
@@ -308,7 +306,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"AWT-Windows" #30 [3996] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=83.91s tid=0x0000019b573f4f50 nid=3996 runnable  [0x00000042339fe000]
+"AWT-Windows" #30 [3996] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=183.46s tid=0x0000019b573f4f50 nid=3996 runnable  [0x00000042339fe000]
    java.lang.Thread.State: RUNNABLE
 	at sun.awt.windows.WToolkit.eventLoop(java.desktop@21.0.13.1/Native Method)
 	at sun.awt.windows.WToolkit.run(java.desktop@21.0.13.1/WToolkit.java:360)
@@ -318,40 +316,17 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"AWT-EventQueue-0" #32 [9524] prio=6 os_prio=0 cpu=36171.88ms elapsed=83.89s tid=0x0000019b576a2470 nid=9524 runnable  [0x0000004233afe000]
-   java.lang.Thread.State: RUNNABLE
-	at org.jetbrains.skiko.node.RenderNodeKt.RenderNode_nDrawInto(Native Method)
-	at org.jetbrains.skiko.node.RenderNodeKt.access$RenderNode_nDrawInto(RenderNode.kt:1)
-	at org.jetbrains.skiko.node.RenderNode.drawInto(RenderNode.kt:370)
-	at androidx.compose.ui.graphics.layer.SkikoGraphicsLayer.draw(SkikoGraphicsLayer.nonAndroid.kt:280)
-	at androidx.compose.ui.graphics.layer.GraphicsLayer.draw$org_jetbrains_compose_ui_ui_graphics(GraphicsLayer.nonAndroid.kt:307)
-	at androidx.compose.ui.graphics.layer.GraphicsLayerKt.drawLayer(GraphicsLayer.kt:52)
-	at androidx.compose.ui.node.GraphicsLayerOwnerLayer.drawLayer(GraphicsLayerOwnerLayer.skiko.kt:251)
-	at androidx.compose.ui.node.NodeCoordinator.draw(NodeCoordinator.kt:507)
-	at androidx.compose.ui.node.LayoutNode.draw$org_jetbrains_compose_ui_ui(LayoutNode.kt:1040)
-	at androidx.compose.ui.node.InnerNodeCoordinator.performDraw(InnerNodeCoordinator.kt:179)
-	at androidx.compose.ui.node.NodeCoordinator.drawContainedDrawModifiers(NodeCoordinator.kt:520)
-	at androidx.compose.ui.node.NodeCoordinator.draw(NodeCoordinator.kt:512)
-	at androidx.compose.ui.node.LayoutModifierNodeCoordinator.performDraw(LayoutModifierNodeCoordinator.kt:275)
-	at androidx.compose.ui.node.NodeCoordinator.drawContainedDrawModifiers(NodeCoordinator.kt:520)
-	at androidx.compose.ui.node.NodeCoordinator.draw(NodeCoordinator.kt:512)
-	at androidx.compose.ui.node.LayoutNode.draw$org_jetbrains_compose_ui_ui(LayoutNode.kt:1040)
-	at androidx.compose.ui.node.RootNodeOwner$OwnedLayerManagerImpl.draw(RootNodeOwner.skiko.kt:977)
-	at androidx.compose.ui.node.RootNodeOwner.draw(RootNodeOwner.skiko.kt:316)
-	at androidx.compose.ui.scene.CanvasLayersComposeSceneImpl.doDraw(CanvasLayersComposeScene.skiko.kt:309)
-	at androidx.compose.ui.scene.BaseComposeScene.draw(BaseComposeScene.skiko.kt:187)
-	at androidx.compose.ui.ImageComposeScene.render(ImageComposeScene.skiko.kt:299)
-	at com.oneuibook.siren.next.desktop.PcWindowRig.shot$lambda$0$0(PcWindowRig.kt:138)
-	at com.oneuibook.siren.next.desktop.PcWindowRig$$Lambda/0x0000019b124a0678.run(Unknown Source)
-	at java.awt.event.InvocationEvent.dispatch(java.desktop@21.0.13.1/InvocationEvent.java:308)
-	at java.awt.EventQueue.dispatchEventImpl(java.desktop@21.0.13.1/EventQueue.java:773)
-	at java.awt.EventQueue$4.run(java.desktop@21.0.13.1/EventQueue.java:720)
-	at java.awt.EventQueue$4.run(java.desktop@21.0.13.1/EventQueue.java:714)
-	at java.security.AccessController.executePrivileged(java.base@21.0.13.1/AccessController.java:778)
-	at java.security.AccessController.doPrivileged(java.base@21.0.13.1/AccessController.java:400)
-	at java.security.ProtectionDomain$JavaSecurityAccessImpl.doIntersectionPrivilege(java.base@21.0.13.1/ProtectionDomain.java:87)
-	at java.awt.EventQueue.dispatchEvent(java.desktop@21.0.13.1/EventQueue.java:742)
-	at java.awt.EventDispatchThread.pumpOneEventForFilters(java.desktop@21.0.13.1/EventDispatchThread.java:203)
+"AWT-EventQueue-0" #32 [9524] prio=6 os_prio=0 cpu=87812.50ms elapsed=183.44s tid=0x0000019b576a2470 nid=9524 waiting on condition  [0x0000004233aff000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000e082a5e8> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.awt.EventQueue.getNextEvent(java.desktop@21.0.13.1/EventQueue.java:565)
+	at java.awt.EventDispatchThread.pumpOneEventForFilters(java.desktop@21.0.13.1/EventDispatchThread.java:190)
 	at java.awt.EventDispatchThread.pumpEventsForFilter(java.desktop@21.0.13.1/EventDispatchThread.java:124)
 	at java.awt.EventDispatchThread.pumpEventsForHierarchy(java.desktop@21.0.13.1/EventDispatchThread.java:113)
 	at java.awt.EventDispatchThread.pumpEvents(java.desktop@21.0.13.1/EventDispatchThread.java:109)
@@ -361,7 +336,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"JNA Cleaner" #33 [4820] daemon prio=6 os_prio=0 cpu=15.62ms elapsed=83.75s tid=0x0000019b5769eff0 nid=4820 waiting on condition  [0x0000004233bff000]
+"JNA Cleaner" #33 [4820] daemon prio=6 os_prio=0 cpu=62.50ms elapsed=183.31s tid=0x0000019b5769eff0 nid=4820 runnable  [0x0000004233bff000]
    java.lang.Thread.State: TIMED_WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e0402410> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -375,7 +350,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"Cleaner-0" #34 [4936] daemon prio=8 os_prio=1 cpu=0.00ms elapsed=82.78s tid=0x0000019b5769fd10 nid=4936 waiting on condition  [0x0000004233cfe000]
+"Cleaner-0" #34 [4936] daemon prio=8 os_prio=1 cpu=0.00ms elapsed=182.33s tid=0x0000019b5769fd10 nid=4936 waiting on condition  [0x0000004233cfe000]
    java.lang.Thread.State: TIMED_WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e04009e0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -392,7 +367,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"Cleaner-1" #35 [392] daemon prio=8 os_prio=1 cpu=0.00ms elapsed=82.45s tid=0x0000019b576a1de0 nid=392 waiting on condition  [0x0000004233eff000]
+"Cleaner-1" #35 [392] daemon prio=8 os_prio=1 cpu=0.00ms elapsed=182.00s tid=0x0000019b576a1de0 nid=392 waiting on condition  [0x0000004233eff000]
    java.lang.Thread.State: TIMED_WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e0ac8478> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -409,7 +384,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-my-covers" #36 [400] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=82.39s tid=0x0000019b576a03a0 nid=400 waiting on condition  [0x0000004233ffe000]
+"siren-my-covers" #36 [400] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=181.94s tid=0x0000019b576a03a0 nid=400 waiting on condition  [0x0000004233ffe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e0af43d0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -428,7 +403,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-prefs" #37 [4020] daemon prio=6 os_prio=0 cpu=203.12ms elapsed=82.26s tid=0x0000019b576a0a30 nid=4020 waiting on condition  [0x00000042340fe000]
+"siren-prefs" #37 [4020] daemon prio=6 os_prio=0 cpu=328.12ms elapsed=181.81s tid=0x0000019b576a0a30 nid=4020 waiting on condition  [0x00000042340fe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e0401248> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -447,7 +422,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-io" #40 [10204] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=81.89s tid=0x0000019b57910610 nid=10204 waiting on condition  [0x0000004234fff000]
+"siren-io" #40 [10204] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=181.44s tid=0x0000019b57910610 nid=10204 waiting on condition  [0x0000004234fff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e0439ba0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -466,7 +441,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-io" #41 [7644] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=81.82s tid=0x0000019b57912050 nid=7644 waiting on condition  [0x00000042350fe000]
+"siren-io" #41 [7644] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=181.37s tid=0x0000019b57912050 nid=7644 waiting on condition  [0x00000042350fe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e0439ba0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -485,7 +460,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-lyrics" #42 [7236] daemon prio=6 os_prio=0 cpu=15.62ms elapsed=81.81s tid=0x0000019b579126e0 nid=7236 waiting on condition  [0x00000042351ff000]
+"siren-lyrics" #42 [7236] daemon prio=6 os_prio=0 cpu=15.62ms elapsed=181.37s tid=0x0000019b579126e0 nid=7236 waiting on condition  [0x00000042351ff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e0af4918> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -504,7 +479,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-later" #45 [1620] daemon prio=6 os_prio=0 cpu=46.88ms elapsed=81.76s tid=0x0000019b5826c6c0 nid=1620 waiting on condition  [0x00000042392ff000]
+"siren-later" #45 [1620] daemon prio=6 os_prio=0 cpu=109.38ms elapsed=181.31s tid=0x0000019b5826c6c0 nid=1620 waiting on condition  [0x00000042392ff000]
    java.lang.Thread.State: TIMED_WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e04713e0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -521,7 +496,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"recap" #46 [2528] daemon prio=6 os_prio=0 cpu=15.62ms elapsed=81.76s tid=0x0000019b5826a5f0 nid=2528 waiting on condition  [0x00000042393fe000]
+"recap" #46 [2528] daemon prio=6 os_prio=0 cpu=15.62ms elapsed=181.31s tid=0x0000019b5826a5f0 nid=2528 waiting on condition  [0x00000042393fe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fff83fa8> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -540,7 +515,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-io" #47 [5012] daemon prio=5 os_prio=0 cpu=31.25ms elapsed=81.73s tid=0x0000019b5826ac80 nid=5012 waiting on condition  [0x00000042394fe000]
+"siren-io" #47 [5012] daemon prio=5 os_prio=0 cpu=31.25ms elapsed=181.28s tid=0x0000019b5826ac80 nid=5012 waiting on condition  [0x00000042394fe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e0439ba0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -559,7 +534,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-my-covers" #48 [1880] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=81.35s tid=0x0000019b5826fb40 nid=1880 waiting on condition  [0x0000004235eff000]
+"siren-my-covers" #48 [1880] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=180.90s tid=0x0000019b5826fb40 nid=1880 waiting on condition  [0x0000004235eff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fff84128> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -578,7 +553,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-io" #49 [5796] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=81.33s tid=0x0000019b5826e790 nid=5796 waiting on condition  [0x0000004235cff000]
+"siren-io" #49 [5796] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=180.88s tid=0x0000019b5826e790 nid=5796 waiting on condition  [0x0000004235cff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fff9b7c0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -597,7 +572,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-io" #50 [1212] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=81.27s tid=0x0000019b5826e100 nid=1212 waiting on condition  [0x0000004235dff000]
+"siren-io" #50 [1212] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=180.82s tid=0x0000019b5826e100 nid=1212 waiting on condition  [0x0000004235dff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fff9b7c0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -616,7 +591,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-io" #51 [5972] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=81.22s tid=0x0000019b5826da70 nid=5972 waiting on condition  [0x0000004235aff000]
+"siren-io" #51 [5972] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=180.77s tid=0x0000019b5826da70 nid=5972 waiting on condition  [0x0000004235aff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fff9b7c0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -635,7 +610,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-io" #52 [8372] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=81.06s tid=0x0000019b58270860 nid=8372 waiting on condition  [0x0000004234eff000]
+"siren-io" #52 [8372] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=180.61s tid=0x0000019b58270860 nid=8372 waiting on condition  [0x0000004234eff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e0439ba0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -654,7 +629,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-io" #53 [8424] daemon prio=6 os_prio=0 cpu=15.62ms elapsed=80.94s tid=0x0000019b5826f4b0 nid=8424 waiting on condition  [0x0000004233dfe000]
+"siren-io" #53 [8424] daemon prio=6 os_prio=0 cpu=15.62ms elapsed=180.49s tid=0x0000019b5826f4b0 nid=8424 waiting on condition  [0x0000004233dfe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fff9b7c0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -673,7 +648,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-my-covers" #54 [9676] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=80.76s tid=0x0000019b5790f8f0 nid=9676 waiting on condition  [0x0000004235bff000]
+"siren-my-covers" #54 [9676] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=180.31s tid=0x0000019b5790f8f0 nid=9676 waiting on condition  [0x0000004235bff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fff9ba08> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -692,7 +667,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-io" #56 [1868] daemon prio=6 os_prio=0 cpu=15.62ms elapsed=80.71s tid=0x0000019b58d8f790 nid=1868 waiting on condition  [0x00000042358ff000]
+"siren-io" #56 [1868] daemon prio=6 os_prio=0 cpu=15.62ms elapsed=180.26s tid=0x0000019b58d8f790 nid=1868 waiting on condition  [0x00000042358ff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fff84438> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -711,7 +686,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-cover" #57 [1580] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=80.70s tid=0x0000019b58d8fe20 nid=1580 waiting on condition  [0x00000042359fe000]
+"siren-cover" #57 [1580] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=180.25s tid=0x0000019b58d8fe20 nid=1580 waiting on condition  [0x00000042359fe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fff9bb88> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -730,7 +705,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-cover" #58 [1356] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=80.70s tid=0x0000019b58d904b0 nid=1356 waiting on condition  [0x00000042367ff000]
+"siren-cover" #58 [1356] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=180.25s tid=0x0000019b58d904b0 nid=1356 waiting on condition  [0x00000042367ff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fff9bb88> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -749,7 +724,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-lyrics" #59 [4492] daemon prio=6 os_prio=0 cpu=15.62ms elapsed=80.70s tid=0x0000019b58d90b40 nid=4492 waiting on condition  [0x0000004236afe000]
+"siren-lyrics" #59 [4492] daemon prio=6 os_prio=0 cpu=15.62ms elapsed=180.25s tid=0x0000019b58d90b40 nid=4492 waiting on condition  [0x0000004236afe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fff9bd08> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -768,7 +743,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-lyrics-ahead" #60 [7380] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=80.70s tid=0x0000019b58d91860 nid=7380 waiting on condition  [0x0000004236bfe000]
+"siren-lyrics-ahead" #60 [7380] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=180.25s tid=0x0000019b58d91860 nid=7380 waiting on condition  [0x0000004236bfe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fff84660> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -787,7 +762,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-io" #61 [808] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=80.70s tid=0x0000019b58d91ef0 nid=808 waiting on condition  [0x00000042378fe000]
+"siren-io" #61 [808] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=180.25s tid=0x0000019b58d91ef0 nid=808 waiting on condition  [0x00000042378fe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fff84438> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -806,7 +781,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-my-covers" #69 [8356] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=80.52s tid=0x0000019b59cab030 nid=8356 waiting on condition  [0x00000042366ff000]
+"siren-my-covers" #69 [8356] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=180.07s tid=0x0000019b59cab030 nid=8356 waiting on condition  [0x00000042366ff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fffb2e60> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -825,7 +800,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-cover" #71 [9232] daemon prio=6 os_prio=0 cpu=15.62ms elapsed=80.50s tid=0x0000019b59caa9a0 nid=9232 waiting on condition  [0x0000004237bff000]
+"siren-cover" #71 [9232] daemon prio=6 os_prio=0 cpu=15.62ms elapsed=180.05s tid=0x0000019b59caa9a0 nid=9232 waiting on condition  [0x0000004237bff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fffb2fe0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -844,7 +819,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-cover" #72 [2360] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=80.50s tid=0x0000019b59cac3e0 nid=2360 waiting on condition  [0x0000004237cfe000]
+"siren-cover" #72 [2360] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=180.05s tid=0x0000019b59cac3e0 nid=2360 waiting on condition  [0x0000004237cfe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fffb2fe0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -863,7 +838,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-lyrics" #73 [2024] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=80.50s tid=0x0000019b59cab6c0 nid=2024 waiting on condition  [0x0000004237dfe000]
+"siren-lyrics" #73 [2024] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=180.05s tid=0x0000019b59cab6c0 nid=2024 waiting on condition  [0x0000004237dfe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fffb3228> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -882,7 +857,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-lyrics-ahead" #74 [4388] daemon prio=6 os_prio=0 cpu=187.50ms elapsed=80.50s tid=0x0000019b59caa310 nid=4388 waiting on condition  [0x00000042385fe000]
+"siren-lyrics-ahead" #74 [4388] daemon prio=6 os_prio=0 cpu=187.50ms elapsed=180.05s tid=0x0000019b59caa310 nid=4388 waiting on condition  [0x00000042385fe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fffb3530> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -901,7 +876,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-io" #75 [5868] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=80.49s tid=0x0000019b59caf1d0 nid=5868 waiting on condition  [0x00000042383ff000]
+"siren-io" #75 [5868] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=180.04s tid=0x0000019b59caf1d0 nid=5868 waiting on condition  [0x00000042383ff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fffca418> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -920,7 +895,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-my-covers" #80 [4324] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=80.37s tid=0x0000019b59cad790 nid=4324 waiting on condition  [0x00000042379fe000]
+"siren-my-covers" #80 [4324] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=179.92s tid=0x0000019b59cad790 nid=4324 waiting on condition  [0x00000042379fe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fffca598> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -939,7 +914,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-my-covers" #81 [10016] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=80.25s tid=0x0000019b59cad100 nid=10016 waiting on condition  [0x00000042384ff000]
+"siren-my-covers" #81 [10016] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=179.80s tid=0x0000019b59cad100 nid=10016 waiting on condition  [0x00000042384ff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fffcc930> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -958,7 +933,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-io" #83 [1680] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=80.08s tid=0x0000019b59cae4b0 nid=1680 waiting on condition  [0x0000004237aff000]
+"siren-io" #83 [1680] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=179.63s tid=0x0000019b59cae4b0 nid=1680 waiting on condition  [0x0000004237aff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fffccab0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -977,7 +952,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-cover" #84 [6872] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=80.08s tid=0x0000019b59cabd50 nid=6872 waiting on condition  [0x00000042399ff000]
+"siren-cover" #84 [6872] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=179.63s tid=0x0000019b59cabd50 nid=6872 waiting on condition  [0x00000042399ff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fffccc30> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -996,7 +971,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-cover" #85 [4464] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=80.08s tid=0x0000019b59cb1930 nid=4464 waiting on condition  [0x0000004239afe000]
+"siren-cover" #85 [4464] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=179.63s tid=0x0000019b59cb1930 nid=4464 waiting on condition  [0x0000004239afe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fffccc30> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1015,7 +990,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-lyrics" #86 [9672] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=80.08s tid=0x0000019b59cb0580 nid=9672 waiting on condition  [0x0000004239bff000]
+"siren-lyrics" #86 [9672] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=179.63s tid=0x0000019b59cb0580 nid=9672 waiting on condition  [0x0000004239bff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fffcdd90> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1034,7 +1009,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-lyrics-ahead" #87 [8296] daemon prio=6 os_prio=0 cpu=156.25ms elapsed=80.08s tid=0x0000019b59cafef0 nid=8296 waiting on condition  [0x0000004239cfe000]
+"siren-lyrics-ahead" #87 [8296] daemon prio=6 os_prio=0 cpu=156.25ms elapsed=179.63s tid=0x0000019b59cafef0 nid=8296 waiting on condition  [0x0000004239cfe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fffd3588> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1053,7 +1028,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-io" #88 [6704] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=80.08s tid=0x0000019b59cb0c10 nid=6704 waiting on condition  [0x000000423c3fe000]
+"siren-io" #88 [6704] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=179.63s tid=0x0000019b59cb0c10 nid=6704 waiting on condition  [0x000000423c3fe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fffccab0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1072,7 +1047,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-my-covers" #98 [3704] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=79.43s tid=0x0000019b59a59780 nid=3704 waiting on condition  [0x00000042364fe000]
+"siren-my-covers" #98 [3704] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=178.98s tid=0x0000019b59a59780 nid=3704 waiting on condition  [0x00000042364fe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fff854c0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1091,7 +1066,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-my-covers" #100 [6944] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=78.61s tid=0x0000019b59a59e10 nid=6944 waiting on condition  [0x00000042365ff000]
+"siren-my-covers" #100 [6944] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=178.16s tid=0x0000019b59a59e10 nid=6944 waiting on condition  [0x00000042365ff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fff85640> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1110,7 +1085,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-colour-keep" #101 [8180] daemon prio=5 os_prio=0 cpu=15.62ms elapsed=78.58s tid=0x0000019b59a5b850 nid=8180 waiting on condition  [0x00000042381ff000]
+"siren-colour-keep" #101 [8180] daemon prio=5 os_prio=0 cpu=15.62ms elapsed=178.13s tid=0x0000019b59a5b850 nid=8180 waiting on condition  [0x00000042381ff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fff9cd78> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1129,7 +1104,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-my-covers" #102 [4588] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=78.57s tid=0x0000019b59a5d290 nid=4588 waiting on condition  [0x00000042382fe000]
+"siren-my-covers" #102 [4588] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=178.12s tid=0x0000019b59a5d290 nid=4588 waiting on condition  [0x00000042382fe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fff857c0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1148,7 +1123,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-io" #104 [3208] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=78.43s tid=0x0000019b59a5a4a0 nid=3208 waiting on condition  [0x0000004239efe000]
+"siren-io" #104 [3208] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=177.98s tid=0x0000019b59a5a4a0 nid=3208 waiting on condition  [0x0000004239efe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fff9ced8> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1167,7 +1142,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-cover" #105 [592] daemon prio=6 os_prio=0 cpu=31.25ms elapsed=78.43s tid=0x0000019b59a5b1c0 nid=592 waiting on condition  [0x000000423a1ff000]
+"siren-cover" #105 [592] daemon prio=6 os_prio=0 cpu=31.25ms elapsed=177.98s tid=0x0000019b59a5b1c0 nid=592 waiting on condition  [0x000000423a1ff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fff9d038> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1186,7 +1161,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-cover" #106 [2452] daemon prio=6 os_prio=0 cpu=15.62ms elapsed=78.43s tid=0x0000019b59a5bee0 nid=2452 waiting on condition  [0x000000423a2fe000]
+"siren-cover" #106 [2452] daemon prio=6 os_prio=0 cpu=15.62ms elapsed=177.98s tid=0x0000019b59a5bee0 nid=2452 waiting on condition  [0x000000423a2fe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fff9d038> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1205,7 +1180,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-lyrics" #107 [7260] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=78.43s tid=0x0000019b59a5c570 nid=7260 waiting on condition  [0x000000423a3ff000]
+"siren-lyrics" #107 [7260] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=177.98s tid=0x0000019b59a5c570 nid=7260 waiting on condition  [0x000000423a3ff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fff86408> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1224,7 +1199,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-lyrics-ahead" #108 [1548] daemon prio=6 os_prio=0 cpu=15.62ms elapsed=78.43s tid=0x0000019b59a5dfb0 nid=1548 waiting on condition  [0x000000423a4fe000]
+"siren-lyrics-ahead" #108 [1548] daemon prio=6 os_prio=0 cpu=15.62ms elapsed=177.98s tid=0x0000019b59a5dfb0 nid=1548 waiting on condition  [0x000000423a4fe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fff86568> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1243,7 +1218,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-io" #109 [6260] daemon prio=6 os_prio=0 cpu=15.62ms elapsed=78.42s tid=0x0000019b59a5e640 nid=6260 waiting on condition  [0x000000423a5fe000]
+"siren-io" #109 [6260] daemon prio=6 os_prio=0 cpu=15.62ms elapsed=177.97s tid=0x0000019b59a5e640 nid=6260 waiting on condition  [0x000000423a5fe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fff9ced8> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1262,7 +1237,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-io" #118 [8644] daemon prio=6 os_prio=0 cpu=15.62ms elapsed=75.21s tid=0x0000019b59caeb40 nid=8644 waiting on condition  [0x00000042368fe000]
+"siren-io" #118 [8644] daemon prio=6 os_prio=0 cpu=15.62ms elapsed=174.76s tid=0x0000019b59caeb40 nid=8644 waiting on condition  [0x00000042368fe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fff9ced8> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1281,7 +1256,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-io" #119 [3236] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=75.20s tid=0x0000019b59caca70 nid=3236 waiting on condition  [0x00000042369fe000]
+"siren-io" #119 [3236] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=174.75s tid=0x0000019b59caca70 nid=3236 waiting on condition  [0x00000042369fe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fff9ced8> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1300,7 +1275,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-liked" #122 [6664] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=75.19s tid=0x0000019b59caf860 nid=6664 waiting on condition  [0x00000042398fe000]
+"siren-liked" #122 [6664] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=174.74s tid=0x0000019b59caf860 nid=6664 waiting on condition  [0x00000042398fe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000fff86f60> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1319,7 +1294,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-my-covers" #123 [9264] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=75.15s tid=0x0000019b59cade20 nid=9264 waiting on condition  [0x0000004239dfe000]
+"siren-my-covers" #123 [9264] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=174.70s tid=0x0000019b59cade20 nid=9264 waiting on condition  [0x0000004239dfe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e11ac5a0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1338,7 +1313,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-io" #125 [8328] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=75.03s tid=0x0000019b59a5f360 nid=8328 waiting on condition  [0x000000423a7fe000]
+"siren-io" #125 [8328] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=174.58s tid=0x0000019b59a5f360 nid=8328 waiting on condition  [0x000000423a7fe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e11ade40> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1357,7 +1332,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-lyrics" #126 [2052] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=75.03s tid=0x0000019b59a5ecd0 nid=2052 waiting on condition  [0x000000423a8fe000]
+"siren-lyrics" #126 [2052] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=174.58s tid=0x0000019b59a5ecd0 nid=2052 waiting on condition  [0x000000423a8fe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e11ac720> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1376,7 +1351,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-io" #127 [6500] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=75.02s tid=0x0000019b59a5d920 nid=6500 waiting on condition  [0x000000423abfe000]
+"siren-io" #127 [6500] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=174.57s tid=0x0000019b59a5d920 nid=6500 waiting on condition  [0x000000423abfe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e11ade40> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1395,7 +1370,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-io" #128 [7052] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=75.02s tid=0x0000019b59a5f9f0 nid=7052 waiting on condition  [0x000000423acff000]
+"siren-io" #128 [7052] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=174.57s tid=0x0000019b59a5f9f0 nid=7052 waiting on condition  [0x000000423acff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e11ade40> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1414,7 +1389,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-cover" #129 [7092] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=75.02s tid=0x0000019b59a60710 nid=7092 waiting on condition  [0x000000423adfe000]
+"siren-cover" #129 [7092] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=174.57s tid=0x0000019b59a60710 nid=7092 waiting on condition  [0x000000423adfe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e11ae088> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1433,7 +1408,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-cover" #130 [6932] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=75.02s tid=0x0000019b59a60da0 nid=6932 waiting on condition  [0x000000423b3ff000]
+"siren-cover" #130 [6932] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=174.57s tid=0x0000019b59a60da0 nid=6932 waiting on condition  [0x000000423b3ff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e11ae088> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1452,7 +1427,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-io" #131 [8740] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=75.02s tid=0x0000019b579119c0 nid=8740 waiting on condition  [0x000000423b4fe000]
+"siren-io" #131 [8740] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=174.57s tid=0x0000019b579119c0 nid=8740 waiting on condition  [0x000000423b4fe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e11ade40> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1471,7 +1446,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-my-covers" #141 [4188] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=70.81s tid=0x0000019b58776d80 nid=4188 waiting on condition  [0x0000004234dff000]
+"siren-my-covers" #141 [4188] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=170.36s tid=0x0000019b58776d80 nid=4188 waiting on condition  [0x0000004234dff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e11aca30> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1490,7 +1465,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"kotlinx.coroutines.DefaultExecutor" #142 [4920] daemon prio=6 os_prio=0 cpu=109.38ms elapsed=70.80s tid=0x0000019b58776060 nid=4920 waiting on condition  [0x000000423a6ff000]
+"kotlinx.coroutines.DefaultExecutor" #142 [4920] daemon prio=6 os_prio=0 cpu=156.25ms elapsed=170.35s tid=0x0000019b58776060 nid=4920 waiting on condition  [0x000000423a6ff000]
    java.lang.Thread.State: TIMED_WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e1156ec8> (a kotlinx.coroutines.DefaultExecutor)
@@ -1502,7 +1477,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"Reference Cleaner" #144 [6484] daemon prio=5 os_prio=0 cpu=93.75ms elapsed=70.72s tid=0x0000019b58775340 nid=6484 waiting on condition  [0x000000423aeff000]
+"Reference Cleaner" #144 [6484] daemon prio=5 os_prio=0 cpu=234.38ms elapsed=170.27s tid=0x0000019b58775340 nid=6484 waiting on condition  [0x000000423aeff000]
    java.lang.Thread.State: TIMED_WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e11ae3f0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1518,7 +1493,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"DefaultDispatcher-worker-1" #146 [8292] daemon prio=5 os_prio=0 cpu=15.62ms elapsed=65.53s tid=0x0000019b58778130 nid=8292 waiting on condition  [0x000000423aafe000]
+"DefaultDispatcher-worker-1" #146 [8292] daemon prio=5 os_prio=0 cpu=15.62ms elapsed=165.08s tid=0x0000019b58778130 nid=8292 waiting on condition  [0x000000423aafe000]
    java.lang.Thread.State: TIMED_WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	at java.util.concurrent.locks.LockSupport.parkNanos(java.base@21.0.13.1/LockSupport.java:410)
@@ -1530,7 +1505,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"DefaultDispatcher-worker-2" #147 [9780] daemon prio=5 os_prio=0 cpu=0.00ms elapsed=65.53s tid=0x0000019b587787c0 nid=9780 waiting on condition  [0x000000423afff000]
+"DefaultDispatcher-worker-2" #147 [9780] daemon prio=5 os_prio=0 cpu=0.00ms elapsed=165.08s tid=0x0000019b587787c0 nid=9780 waiting on condition  [0x000000423afff000]
    java.lang.Thread.State: TIMED_WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	at java.util.concurrent.locks.LockSupport.parkNanos(java.base@21.0.13.1/LockSupport.java:410)
@@ -1542,7 +1517,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"DefaultDispatcher-worker-3" #148 [6292] daemon prio=5 os_prio=0 cpu=0.00ms elapsed=65.53s tid=0x0000019b587759d0 nid=6292 waiting on condition  [0x000000423b0ff000]
+"DefaultDispatcher-worker-3" #148 [6292] daemon prio=5 os_prio=0 cpu=0.00ms elapsed=165.08s tid=0x0000019b587759d0 nid=6292 waiting on condition  [0x000000423b0ff000]
    java.lang.Thread.State: TIMED_WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	at java.util.concurrent.locks.LockSupport.parkNanos(java.base@21.0.13.1/LockSupport.java:410)
@@ -1554,7 +1529,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"TimerQueue" #149 [3872] daemon prio=5 os_prio=0 cpu=0.00ms elapsed=64.66s tid=0x0000019b57e17970 nid=3872 waiting on condition  [0x000000423b1fe000]
+"TimerQueue" #149 [3872] daemon prio=5 os_prio=0 cpu=0.00ms elapsed=164.21s tid=0x0000019b57e17970 nid=3872 waiting on condition  [0x000000423b1fe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e11aee40> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1571,7 +1546,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- <0x00000000e11af058> (a java.util.concurrent.locks.ReentrantLock$NonfairSync)
 
-"siren-my-covers" #150 [3088] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=62.81s tid=0x0000019b57e19a40 nid=3088 waiting on condition  [0x00000042352fe000]
+"siren-my-covers" #150 [3088] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=162.36s tid=0x0000019b57e19a40 nid=3088 waiting on condition  [0x00000042352fe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e11b4640> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1590,7 +1565,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-my-covers" #152 [9196] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=61.81s tid=0x0000019b57e18000 nid=9196 waiting on condition  [0x00000042353fe000]
+"siren-my-covers" #152 [9196] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=161.36s tid=0x0000019b57e18000 nid=9196 waiting on condition  [0x00000042353fe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e11b47c0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1609,7 +1584,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-my-covers" #154 [7024] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=60.88s tid=0x0000019b57e172e0 nid=7024 waiting on condition  [0x00000042362fe000]
+"siren-my-covers" #154 [7024] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=160.43s tid=0x0000019b57e172e0 nid=7024 waiting on condition  [0x00000042362fe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e11acbd0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1628,7 +1603,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-my-covers" #156 [5624] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=60.14s tid=0x0000019b57e1b480 nid=5624 waiting on condition  [0x00000042363fe000]
+"siren-my-covers" #156 [5624] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=159.69s tid=0x0000019b57e1b480 nid=5624 waiting on condition  [0x00000042363fe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e11b5970> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1647,7 +1622,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-my-covers" #158 [5636] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=59.32s tid=0x0000019b57e1bb10 nid=5636 waiting on condition  [0x0000004236cfe000]
+"siren-my-covers" #158 [5636] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=158.87s tid=0x0000019b57e1bb10 nid=5636 waiting on condition  [0x0000004236cfe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000ffcb17e8> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1666,7 +1641,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-my-covers" #160 [7608] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=58.41s tid=0x0000019b57e1c1a0 nid=7608 waiting on condition  [0x0000004236dfe000]
+"siren-my-covers" #160 [7608] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=157.96s tid=0x0000019b57e1c1a0 nid=7608 waiting on condition  [0x0000004236dfe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000ffcb2e70> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1685,7 +1660,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-my-covers" #162 [10144] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=57.36s tid=0x0000019b5825e6a0 nid=10144 waiting on condition  [0x0000004236eff000]
+"siren-my-covers" #162 [10144] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=156.91s tid=0x0000019b5825e6a0 nid=10144 waiting on condition  [0x0000004236eff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000ffcb44f8> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1704,7 +1679,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-my-covers" #164 [5728] daemon prio=6 os_prio=0 cpu=15.62ms elapsed=56.41s tid=0x0000019b58260e00 nid=5728 waiting on condition  [0x0000004236ffe000]
+"siren-my-covers" #164 [5728] daemon prio=6 os_prio=0 cpu=15.62ms elapsed=155.96s tid=0x0000019b58260e00 nid=5728 waiting on condition  [0x0000004236ffe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000ffcb1968> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1723,7 +1698,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-my-covers" #166 [7264] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=55.46s tid=0x0000019b582600e0 nid=7264 waiting on condition  [0x00000042370ff000]
+"siren-my-covers" #166 [7264] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=155.01s tid=0x0000019b582600e0 nid=7264 waiting on condition  [0x00000042370ff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000ffcb1ae8> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1742,7 +1717,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-my-covers" #168 [8852] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=54.43s tid=0x0000019b58261490 nid=8852 waiting on condition  [0x00000042371ff000]
+"siren-my-covers" #168 [8852] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=153.98s tid=0x0000019b58261490 nid=8852 waiting on condition  [0x00000042371ff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000ffcb2ff0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1761,7 +1736,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-my-covers" #170 [620] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=53.59s tid=0x0000019b5825e010 nid=620 waiting on condition  [0x00000042372ff000]
+"siren-my-covers" #170 [620] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=153.13s tid=0x0000019b5825e010 nid=620 waiting on condition  [0x00000042372ff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000ffcb4678> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1780,7 +1755,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-my-covers" #172 [5128] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=52.39s tid=0x0000019b58262840 nid=5128 waiting on condition  [0x00000042373ff000]
+"siren-my-covers" #172 [5128] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=151.94s tid=0x0000019b58262840 nid=5128 waiting on condition  [0x00000042373ff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e0000170> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1799,7 +1774,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-io" #174 [6992] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=52.36s tid=0x0000019b58264280 nid=6992 waiting on condition  [0x00000042375fe000]
+"siren-io" #174 [6992] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=151.91s tid=0x0000019b58264280 nid=6992 waiting on condition  [0x00000042375fe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000ff023f90> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1818,7 +1793,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-io" #175 [3640] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=44.77s tid=0x0000019b572c20c0 nid=3640 waiting on condition  [0x00000042376ff000]
+"siren-io" #175 [3640] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=144.32s tid=0x0000019b572c20c0 nid=3640 waiting on condition  [0x00000042376ff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000ff023f90> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1837,7 +1812,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"pool-1-thread-1" #176 [6620] prio=5 os_prio=0 cpu=46.88ms elapsed=44.75s tid=0x0000019b572c2750 nid=6620 waiting on condition  [0x00000042377fe000]
+"pool-1-thread-1" #176 [6620] prio=5 os_prio=0 cpu=93.75ms elapsed=144.30s tid=0x0000019b572c2750 nid=6620 waiting on condition  [0x00000042377fe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e1294548> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1856,7 +1831,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"DefaultDispatcher-worker-4" #178 [4364] daemon prio=5 os_prio=0 cpu=0.00ms elapsed=43.97s tid=0x0000019b61f39a00 nid=4364 waiting on condition  [0x0000004237eff000]
+"DefaultDispatcher-worker-4" #178 [4364] daemon prio=5 os_prio=0 cpu=0.00ms elapsed=143.52s tid=0x0000019b61f39a00 nid=4364 waiting on condition  [0x0000004237eff000]
    java.lang.Thread.State: TIMED_WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	at java.util.concurrent.locks.LockSupport.parkNanos(java.base@21.0.13.1/LockSupport.java:410)
@@ -1868,7 +1843,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"pool-1-thread-2" #179 [6348] prio=5 os_prio=0 cpu=15.62ms elapsed=43.63s tid=0x0000019b61f3c160 nid=6348 waiting on condition  [0x0000004237fff000]
+"pool-1-thread-2" #179 [6348] prio=5 os_prio=0 cpu=62.50ms elapsed=143.18s tid=0x0000019b61f3c160 nid=6348 waiting on condition  [0x0000004237fff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e1294548> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1887,7 +1862,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"pool-1-thread-3" #180 [2536] prio=5 os_prio=0 cpu=46.88ms elapsed=43.62s tid=0x0000019b61f3bad0 nid=2536 waiting on condition  [0x00000042380fe000]
+"pool-1-thread-3" #180 [2536] prio=5 os_prio=0 cpu=62.50ms elapsed=143.17s tid=0x0000019b61f3bad0 nid=2536 waiting on condition  [0x00000042380fe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e1294548> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1906,7 +1881,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"pool-1-thread-4" #181 [9920] prio=5 os_prio=0 cpu=46.88ms elapsed=43.61s tid=0x0000019b61f3a720 nid=9920 waiting on condition  [0x00000042386fe000]
+"pool-1-thread-4" #181 [9920] prio=5 os_prio=0 cpu=78.12ms elapsed=143.16s tid=0x0000019b61f3a720 nid=9920 waiting on condition  [0x00000042386fe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e1294548> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1925,7 +1900,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-liked" #182 [2544] daemon prio=6 os_prio=0 cpu=46.88ms elapsed=42.97s tid=0x0000019b61d17c90 nid=2544 waiting on condition  [0x00000042387fe000]
+"siren-liked" #182 [2544] daemon prio=6 os_prio=0 cpu=46.88ms elapsed=142.52s tid=0x0000019b61d17c90 nid=2544 waiting on condition  [0x00000042387fe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000ff024878> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1944,7 +1919,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-io" #183 [7900] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=42.44s tid=0x0000019b61d19040 nid=7900 waiting on condition  [0x00000042388ff000]
+"siren-io" #183 [7900] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=141.99s tid=0x0000019b61d19040 nid=7900 waiting on condition  [0x00000042388ff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000ff023f90> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1963,7 +1938,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-io" #184 [8808] daemon prio=6 os_prio=0 cpu=15.62ms elapsed=24.55s tid=0x0000019b66605ee0 nid=8808 waiting on condition  [0x0000004231bff000]
+"siren-io" #184 [8808] daemon prio=6 os_prio=0 cpu=15.62ms elapsed=124.10s tid=0x0000019b66605ee0 nid=8808 waiting on condition  [0x0000004231bff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000ff023f90> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -1982,7 +1957,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-my-covers" #185 [1036] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=22.21s tid=0x0000019b66604b30 nid=1036 waiting on condition  [0x0000004231cfe000]
+"siren-my-covers" #185 [1036] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=121.76s tid=0x0000019b66604b30 nid=1036 waiting on condition  [0x0000004231cfe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e0000698> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -2001,7 +1976,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-io" #187 [5756] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=20.89s tid=0x0000019b69d151f0 nid=5756 waiting on condition  [0x00000042374fe000]
+"siren-io" #187 [5756] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=120.44s tid=0x0000019b69d151f0 nid=5756 waiting on condition  [0x00000042374fe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e0000818> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -2020,7 +1995,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-cover" #188 [7864] daemon prio=6 os_prio=0 cpu=312.50ms elapsed=20.89s tid=0x0000019b69d165a0 nid=7864 waiting on condition  [0x00000042389fe000]
+"siren-cover" #188 [7864] daemon prio=6 os_prio=0 cpu=312.50ms elapsed=120.44s tid=0x0000019b69d165a0 nid=7864 waiting on condition  [0x00000042389fe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e0011d50> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -2039,7 +2014,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-cover" #189 [1532] daemon prio=6 os_prio=0 cpu=281.25ms elapsed=20.89s tid=0x0000019b69d15880 nid=1532 waiting on condition  [0x0000004238afe000]
+"siren-cover" #189 [1532] daemon prio=6 os_prio=0 cpu=281.25ms elapsed=120.44s tid=0x0000019b69d15880 nid=1532 waiting on condition  [0x0000004238afe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e0011d50> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -2058,7 +2033,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-lyrics" #190 [10228] daemon prio=6 os_prio=0 cpu=187.50ms elapsed=20.89s tid=0x0000019b69d144d0 nid=10228 waiting on condition  [0x0000004238bfe000]
+"siren-lyrics" #190 [10228] daemon prio=6 os_prio=0 cpu=187.50ms elapsed=120.44s tid=0x0000019b69d144d0 nid=10228 waiting on condition  [0x0000004238bfe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e0001190> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -2077,7 +2052,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-lyrics-ahead" #191 [6064] daemon prio=6 os_prio=0 cpu=343.75ms elapsed=20.89s tid=0x0000019b69d16c30 nid=6064 waiting on condition  [0x0000004238cfe000]
+"siren-lyrics-ahead" #191 [6064] daemon prio=6 os_prio=0 cpu=343.75ms elapsed=120.44s tid=0x0000019b69d16c30 nid=6064 waiting on condition  [0x0000004238cfe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e0f39f28> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -2096,7 +2071,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-io" #192 [1904] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=20.89s tid=0x0000019b69d13e40 nid=1904 waiting on condition  [0x0000004238dff000]
+"siren-io" #192 [1904] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=120.44s tid=0x0000019b69d13e40 nid=1904 waiting on condition  [0x0000004238dff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e0000818> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -2115,10 +2090,10 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-rest" #198 [5108] daemon prio=4 os_prio=-1 cpu=15.62ms elapsed=20.59s tid=0x0000019b66606570 nid=5108 waiting on condition  [0x000000423b7ff000]
+"siren-rest" #198 [5108] daemon prio=4 os_prio=-1 cpu=46.88ms elapsed=120.14s tid=0x0000019b66606570 nid=5108 waiting on condition  [0x000000423b7ff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
-	- parking to wait for  <0x00000000e0c36a40> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	- parking to wait for  <0x00000000fea00078> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
 	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
 	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
 	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
@@ -2135,7 +2110,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-art" #200 [9764] daemon prio=6 os_prio=0 cpu=3890.62ms elapsed=20.57s tid=0x0000019b666116a0 nid=9764 waiting on condition  [0x000000423b8fe000]
+"siren-art" #200 [9764] daemon prio=6 os_prio=0 cpu=3890.62ms elapsed=120.12s tid=0x0000019b666116a0 nid=9764 waiting on condition  [0x000000423b8fe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000e0000d60> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -2154,7 +2129,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-poured" #202 [5736] daemon prio=4 os_prio=-1 cpu=0.00ms elapsed=20.43s tid=0x0000019b684ed3c0 nid=5736 waiting on condition  [0x000000423bdfe000]
+"siren-poured" #202 [5736] daemon prio=4 os_prio=-1 cpu=31.25ms elapsed=119.98s tid=0x0000019b684ed3c0 nid=5736 waiting on condition  [0x000000423bdfe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000ff024100> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -2173,7 +2148,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-bg-effect" #203 [9448] daemon prio=4 os_prio=-1 cpu=46.88ms elapsed=20.40s tid=0x0000019b684f2fa0 nid=9448 waiting on condition  [0x000000423befe000]
+"siren-bg-effect" #203 [9448] daemon prio=4 os_prio=-1 cpu=203.12ms elapsed=119.95s tid=0x0000019b684f2fa0 nid=9448 waiting on condition  [0x000000423befe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000ff024a58> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -2192,7 +2167,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-my-covers" #210 [7544] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=9.27s tid=0x0000019b66607fb0 nid=7544 waiting on condition  [0x0000004231dfe000]
+"siren-my-covers" #210 [7544] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=108.82s tid=0x0000019b66607fb0 nid=7544 waiting on condition  [0x0000004231dfe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000ff024f10> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -2211,7 +2186,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-my-covers" #214 [5216] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=6.38s tid=0x0000019b66db8f20 nid=5216 waiting on condition  [0x0000004238eff000]
+"siren-my-covers" #214 [5216] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=105.93s tid=0x0000019b66db8f20 nid=5216 waiting on condition  [0x0000004238eff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000ff024280> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -2230,26 +2205,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-scan" #215 [8640] daemon prio=1 os_prio=-2 cpu=15.62ms elapsed=6.38s tid=0x0000019b66dc81f0 nid=8640 waiting on condition  [0x0000004238ffe000]
-   java.lang.Thread.State: WAITING (parking)
-	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
-	- parking to wait for  <0x00000000ff024bd8> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
-	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
-	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
-	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
-	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
-	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
-	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
-	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
-	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
-	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
-	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
-	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
-
-   Locked ownable synchronizers:
-	- None
-
-"siren-io" #216 [7124] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=5.29s tid=0x0000019b5afa6650 nid=7124 waiting on condition  [0x00000042390fe000]
+"siren-io" #216 [7124] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=104.83s tid=0x0000019b5afa6650 nid=7124 waiting on condition  [0x00000042390fe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000ff024d58> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -2268,7 +2224,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-cover" #217 [5024] daemon prio=6 os_prio=0 cpu=140.62ms elapsed=5.28s tid=0x0000019b5afa8720 nid=5024 waiting on condition  [0x00000042391ff000]
+"siren-cover" #217 [5024] daemon prio=6 os_prio=0 cpu=140.62ms elapsed=104.83s tid=0x0000019b5afa8720 nid=5024 waiting on condition  [0x00000042391ff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000ff024400> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -2287,7 +2243,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-cover" #218 [7228] daemon prio=6 os_prio=0 cpu=203.12ms elapsed=5.28s tid=0x0000019b5afa8db0 nid=7228 waiting on condition  [0x000000423a9fe000]
+"siren-cover" #218 [7228] daemon prio=6 os_prio=0 cpu=203.12ms elapsed=104.83s tid=0x0000019b5afa8db0 nid=7228 waiting on condition  [0x000000423a9fe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000ff024400> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -2306,7 +2262,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-lyrics" #219 [7076] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=5.28s tid=0x0000019b5afa5930 nid=7076 waiting on condition  [0x000000423b5fe000]
+"siren-lyrics" #219 [7076] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=104.83s tid=0x0000019b5afa5930 nid=7076 waiting on condition  [0x000000423b5fe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000ff038450> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -2325,26 +2281,26 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-lyrics-ahead" #220 [3776] daemon prio=6 os_prio=0 cpu=15.62ms elapsed=5.28s tid=0x0000019b5afa9440 nid=3776 runnable  [0x000000423b6fe000]
-   java.lang.Thread.State: RUNNABLE
-	at com.oneuibook.siren.next.core.ffi.UniffiLib.uniffi_siren_ffi_fn_method_fillorder_run(Native Method)
-	at com.oneuibook.siren.next.core.ffi.FillOrder.run(siren_ffi.kt:13011)
-	at com.oneuibook.siren.next.lyrics.Fill.run(Fill.kt:51)
-	at com.oneuibook.siren.next.lyrics.Fill.run$default(Fill.kt:50)
-	at com.oneuibook.siren.next.desktop.PcApp.lyrics$lambda$1(PcApp.kt:579)
-	at com.oneuibook.siren.next.desktop.PcApp$$Lambda/0x0000019b12273ca8.invoke(Unknown Source)
-	at com.oneuibook.siren.next.lyrics.LyricsStore.look(LyricsStore.kt:223)
-	at com.oneuibook.siren.next.lyrics.LyricsStore.ask$lambda$2(LyricsStore.kt:206)
-	at com.oneuibook.siren.next.lyrics.LyricsStore$$Lambda/0x0000019b122cc840.run(Unknown Source)
-	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1144)
+"siren-lyrics-ahead" #220 [3776] daemon prio=6 os_prio=0 cpu=593.75ms elapsed=104.83s tid=0x0000019b5afa9440 nid=3776 waiting on condition  [0x000000423b6fe000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000ff051788> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
 	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
 	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
 
    Locked ownable synchronizers:
-	- <0x00000000ff038110> (a java.util.concurrent.ThreadPoolExecutor$Worker)
+	- None
 
-"siren-io" #221 [9112] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=5.28s tid=0x0000019b5afa5fc0 nid=9112 waiting on condition  [0x000000423bafe000]
+"siren-io" #221 [9112] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=104.83s tid=0x0000019b5afa5fc0 nid=9112 waiting on condition  [0x000000423bafe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000ff024d58> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -2363,44 +2319,26 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-output" #227 [6856] daemon prio=10 os_prio=2 cpu=0.00ms elapsed=5.20s tid=0x0000019b5af96cf0 nid=6856 in Object.wait()  [0x000000423ccff000]
-   java.lang.Thread.State: WAITING (on object monitor)
-	at java.lang.Object.wait0(java.base@21.0.13.1/Native Method)
-	- waiting on <no object reference available>
-	at java.lang.Object.wait(java.base@21.0.13.1/Object.java:366)
-	at java.lang.Object.wait(java.base@21.0.13.1/Object.java:339)
-	at com.oneuibook.siren.next.desktop.SongOut.feed(SongOut.kt:132)
-	- locked <0x00000000ff0233e8> (a java.lang.Object)
-	at com.oneuibook.siren.next.desktop.SongOut.access$feed(SongOut.kt:36)
-	at com.oneuibook.siren.next.desktop.SongOut$play$1$1.invoke(SongOut.kt:83)
-	at com.oneuibook.siren.next.desktop.SongOut$play$1$1.invoke(SongOut.kt:83)
-	at kotlin.concurrent.ThreadsKt$thread$thread$1.run(Thread.kt:32)
-
-   Locked ownable synchronizers:
-	- None
-
-"siren-art" #229 [10176] daemon prio=6 os_prio=0 cpu=3953.12ms elapsed=5.13s tid=0x0000019b6a313140 nid=10176 runnable  [0x000000423c4fe000]
-   java.lang.Thread.State: RUNNABLE
-	at com.oneuibook.siren.next.look.Blur.boxH(Blur.kt:56)
-	at com.oneuibook.siren.next.look.Blur.box3(Blur.kt:38)
-	at com.oneuibook.siren.next.look.MirrorCanvas.blurredCopy(MirrorCanvas.kt:168)
-	at com.oneuibook.siren.next.look.MirrorCanvas.sheet(MirrorCanvas.kt:133)
-	at com.oneuibook.siren.next.look.MirrorCanvas.build(MirrorCanvas.kt:92)
-	at com.oneuibook.siren.next.art.TrackArtStore$1.invoke(TrackArt.kt:53)
-	at com.oneuibook.siren.next.art.TrackArtStore$1.invoke(TrackArt.kt:53)
-	at com.oneuibook.siren.next.art.TrackArtStore.sheetOf(TrackArt.kt:174)
-	at com.oneuibook.siren.next.art.TrackArtStore.makeSheet(TrackArt.kt:197)
-	at com.oneuibook.siren.next.art.TrackArtStore.queueSheet$lambda$1$0(TrackArt.kt:183)
-	at com.oneuibook.siren.next.art.TrackArtStore$$Lambda/0x0000019b126db380.run(Unknown Source)
-	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1144)
+"siren-art" #229 [10176] daemon prio=6 os_prio=0 cpu=4781.25ms elapsed=104.68s tid=0x0000019b6a313140 nid=10176 waiting on condition  [0x000000423c4ff000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000ff09a750> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
 	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
 	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
 
    Locked ownable synchronizers:
-	- <0x00000000ff02d998> (a java.util.concurrent.ThreadPoolExecutor$Worker)
+	- None
 
-"siren-io" #230 [3536] daemon prio=6 os_prio=0 cpu=15.62ms elapsed=1.77s tid=0x0000019b6a322410 nid=3536 waiting on condition  [0x000000423bbfe000]
+"siren-io" #230 [3536] daemon prio=6 os_prio=0 cpu=15.62ms elapsed=101.32s tid=0x0000019b6a322410 nid=3536 waiting on condition  [0x000000423bbfe000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000ff024d58> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -2419,7 +2357,7 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"siren-io" #231 [9600] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=1.77s tid=0x0000019b6a321d80 nid=9600 waiting on condition  [0x000000423bcff000]
+"siren-io" #231 [9600] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=101.32s tid=0x0000019b6a321d80 nid=9600 waiting on condition  [0x000000423bcff000]
    java.lang.Thread.State: WAITING (parking)
 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
 	- parking to wait for  <0x00000000ff024d58> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
@@ -2438,43 +2376,462 @@ _java_thread_list=0x0000019b61d28c70, length=133, elements={
    Locked ownable synchronizers:
 	- None
 
-"Thread-73" #232 [3520] prio=5 os_prio=0 cpu=0.00ms elapsed=1.76s tid=0x0000019b6a325f20 nid=3520 runnable  [0x0000000000000000]
-   java.lang.Thread.State: RUNNABLE
+"siren-my-covers" #242 [7252] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=85.58s tid=0x0000019b5af96cf0 nid=7252 waiting on condition  [0x0000004238fff000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000ff600928> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
 
    Locked ownable synchronizers:
 	- None
 
-"Thread-74" #233 [7084] prio=5 os_prio=0 cpu=0.00ms elapsed=1.56s tid=0x0000019b6a32a0c0 nid=7084 runnable  [0x0000000000000000]
-   java.lang.Thread.State: RUNNABLE
+"siren-my-covers" #246 [1360] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=82.61s tid=0x0000019b6d9b2aa0 nid=1360 waiting on condition  [0x000000423c1ff000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000ff6000b8> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
 
    Locked ownable synchronizers:
 	- None
 
-"Thread-75" #234 [8936] prio=5 os_prio=0 cpu=0.00ms elapsed=0.03s tid=0x0000019b65825100 nid=8936 runnable  [0x0000000000000000]
-   java.lang.Thread.State: RUNNABLE
+"siren-my-covers" #248 [8156] daemon prio=6 os_prio=0 cpu=15.62ms elapsed=77.10s tid=0x0000019b695c8ac0 nid=8156 waiting on condition  [0x000000423c2fe000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000ff600aa8> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
 
    Locked ownable synchronizers:
 	- None
 
-"GC Thread#1" os_prio=2 cpu=140.62ms elapsed=85.02s tid=0x0000019b7fdd42a0 nid=5512 runnable  
+"siren-my-covers" #250 [3156] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=74.79s tid=0x0000019b695c69f0 nid=3156 waiting on condition  [0x000000423bfff000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000ff600238> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
 
-"GC Thread#3" os_prio=2 cpu=156.25ms elapsed=85.02s tid=0x0000019b7fdd4db0 nid=4336 runnable  
+   Locked ownable synchronizers:
+	- None
 
-"GC Thread#2" os_prio=2 cpu=156.25ms elapsed=85.02s tid=0x0000019b7fdd4a00 nid=1412 runnable  
+"siren-my-covers" #252 [10132] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=68.92s tid=0x0000019b671314f0 nid=10132 waiting on condition  [0x000000423c0fe000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000feb815f0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
 
-"VM Thread" os_prio=2 cpu=31.25ms elapsed=85.75s tid=0x0000019b7fdd4650 nid=8416 runnable  
+   Locked ownable synchronizers:
+	- None
 
-"VM Periodic Task Thread" os_prio=2 cpu=15.62ms elapsed=85.75s tid=0x0000019b7fdc6af0 nid=7984 waiting on condition  
+"siren-my-covers" #254 [10032] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=66.36s tid=0x0000019b67134970 nid=10032 waiting on condition  [0x000000423c5ff000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000febf3ad8> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
 
-"G1 Service" os_prio=2 cpu=62.50ms elapsed=85.76s tid=0x0000019b7fc97b90 nid=2620 runnable  
+   Locked ownable synchronizers:
+	- None
 
-"G1 Refine#0" os_prio=2 cpu=187.50ms elapsed=85.76s tid=0x0000019b7fc97200 nid=9308 runnable  
+"siren-my-covers" #256 [9980] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=61.17s tid=0x0000019b67147750 nid=9980 waiting on condition  [0x000000423b2fe000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000febba5f0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
 
-"G1 Conc#0" os_prio=2 cpu=484.38ms elapsed=85.76s tid=0x0000019b767a6570 nid=7820 runnable  
+   Locked ownable synchronizers:
+	- None
 
-"G1 Main Marker" os_prio=2 cpu=0.00ms elapsed=85.76s tid=0x0000019b767a35c0 nid=2308 runnable  
+"siren-my-covers" #258 [6016] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=58.55s tid=0x0000019b67156390 nid=6016 waiting on condition  [0x000000423b9fe000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000e3500118> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
 
-"GC Thread#0" os_prio=2 cpu=125.00ms elapsed=85.76s tid=0x0000019b7679e5d0 nid=4120 runnable  
+   Locked ownable synchronizers:
+	- None
 
-JNI global refs: 2582, weak refs: 376
+"siren-my-covers" #260 [584] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=55.84s tid=0x0000019b6e2bb110 nid=584 waiting on condition  [0x000000423c6fe000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000feb81770> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"siren-my-covers" #262 [5544] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=54.81s tid=0x0000019b6e2bbe30 nid=5544 waiting on condition  [0x000000423c7fe000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000febba770> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"siren-my-covers" #334 [884] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=36.42s tid=0x0000019b6e2a9d70 nid=884 waiting on condition  [0x00000042397fe000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000e448fb40> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"siren-my-covers" #336 [3908] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=35.72s tid=0x0000019b6e2af950 nid=3908 waiting on condition  [0x000000423c8fe000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000e44c5e68> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"siren-my-covers" #338 [3820] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=35.05s tid=0x0000019b6e2adf10 nid=3820 waiting on condition  [0x000000423c9fe000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000e44aaeb8> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"siren-my-covers" #340 [4360] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=34.37s tid=0x0000019b6e2b3af0 nid=4360 waiting on condition  [0x000000423cafe000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000e44e09c0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"siren-io" #342 [5864] daemon prio=6 os_prio=0 cpu=15.62ms elapsed=34.32s tid=0x0000019b6e2bb7a0 nid=5864 waiting on condition  [0x000000423ccfe000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000e448fcc0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"siren-cover" #343 [7112] daemon prio=6 os_prio=0 cpu=109.38ms elapsed=34.32s tid=0x0000019b6e2bcb50 nid=7112 waiting on condition  [0x000000423cdff000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000e44e0b20> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"siren-cover" #344 [7116] daemon prio=6 os_prio=0 cpu=140.62ms elapsed=34.32s tid=0x0000019b6e2b96d0 nid=7116 waiting on condition  [0x000000423ceff000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000e44e0b20> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"siren-lyrics" #345 [10232] daemon prio=6 os_prio=0 cpu=93.75ms elapsed=34.32s tid=0x0000019b6e2bd1e0 nid=10232 waiting on condition  [0x000000423cffe000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000e4490420> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"siren-lyrics-ahead" #346 [6808] daemon prio=6 os_prio=0 cpu=265.62ms elapsed=34.32s tid=0x0000019b6e2baa80 nid=6808 waiting on condition  [0x000000423d0ff000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000e4490930> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"siren-io" #347 [9904] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=34.31s tid=0x0000019b6e2bf2b0 nid=9904 waiting on condition  [0x000000423d1fe000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000e448fcc0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"siren-art" #353 [8992] daemon prio=6 os_prio=0 cpu=3546.88ms elapsed=34.24s tid=0x0000019b6e2df920 nid=8992 waiting on condition  [0x000000423fcfe000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000e44a6238> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"siren-my-covers" #364 [3836] daemon prio=6 os_prio=0 cpu=0.00ms elapsed=5.80s tid=0x0000019b5af8f040 nid=3836 waiting on condition  [0x000000423cbfe000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000f9874820> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"siren-scan" #365 [8672] daemon prio=1 os_prio=-2 cpu=0.00ms elapsed=5.80s tid=0x0000019b5af8c250 nid=8672 waiting on condition  [0x000000423d2ff000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000f9871050> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"GC Thread#1" os_prio=2 cpu=328.12ms elapsed=184.57s tid=0x0000019b7fdd42a0 nid=5512 runnable  
+
+"GC Thread#3" os_prio=2 cpu=343.75ms elapsed=184.57s tid=0x0000019b7fdd4db0 nid=4336 runnable  
+
+"GC Thread#2" os_prio=2 cpu=343.75ms elapsed=184.57s tid=0x0000019b7fdd4a00 nid=1412 runnable  
+
+"VM Thread" os_prio=2 cpu=109.38ms elapsed=185.30s tid=0x0000019b7fdd4650 nid=8416 runnable  
+
+"VM Periodic Task Thread" os_prio=2 cpu=125.00ms elapsed=185.30s tid=0x0000019b7fdc6af0 nid=7984 waiting on condition  
+
+"G1 Service" os_prio=2 cpu=109.38ms elapsed=185.31s tid=0x0000019b7fc97b90 nid=2620 runnable  
+
+"G1 Refine#0" os_prio=2 cpu=265.62ms elapsed=185.31s tid=0x0000019b7fc97200 nid=9308 runnable  
+
+"G1 Conc#0" os_prio=2 cpu=1187.50ms elapsed=185.31s tid=0x0000019b767a6570 nid=7820 runnable  
+
+"G1 Main Marker" os_prio=2 cpu=0.00ms elapsed=185.31s tid=0x0000019b767a35c0 nid=2308 runnable  
+
+"GC Thread#0" os_prio=2 cpu=312.50ms elapsed=185.31s tid=0x0000019b7679e5d0 nid=4120 runnable  
+
+JNI global refs: 2582, weak refs: 384
 
