@@ -110,6 +110,49 @@ class PcAuditTest : PcDrawRig() {
         pic(p + "11_tab", 1f)
     }
 
+    /** The song tables and their heads (R2), light or dark. */
+    private fun tables(tag: String, dark: Boolean = false, layout: Int = 2) {
+        ui { app.layout.choose(layout); app.browse.app.setTheme(if (dark) "dark" else "light") }
+        val p = "${tag}_r2_"
+        fun wheel(notches: Int) = repeat(notches) { mouse(PointerEventType.Scroll, 500f * dp, 500f * dp, wheel = 1f); pic(p + "_", 0.1f) }
+        play()
+        ui { app.browse.select(Tab.HOME); app.browse.open(Route.Detail(BrowseItem("playlist", "p1", "spotify:playlist:p1", "드라이브할 때", "맨하탄", "https://i.scdn.co/image/c0", "https://i.scdn.co/image/c0"))) }
+        pic(p + "1_playlist", 3f)
+        click(500f * dp, 350f * dp)
+        click(500f * dp, 442f * dp, shift = true)
+        mouse(PointerEventType.Move, 500f * dp, 535f * dp)
+        pic(p + "2_picked", 0.6f)
+        wheel(1)
+        pic(p + "3_folding", 0.6f)
+        wheel(6)
+        pic(p + "4_scrolled", 0.8f)
+        key(Key.F, ctrl = true)
+        pic(p + "5_find", 0.6f)
+        ui { app.browse.back(); app.browse.open(Route.Detail(BrowseItem("album", "b3", "spotify:album:b3", "replica", "Vaundy", "https://i.scdn.co/image/c3", "https://i.scdn.co/image/c3", artistName = "Vaundy"))) }
+        pic(p + "6_album", 3f)
+        wheel(7)
+        pic(p + "7_album_scrolled", 0.8f)
+        ui { app.browse.back(); app.browse.open(Route.Listing("좋아요 표시한 곡", "liked")) }
+        pic(p + "8_liked", 2.5f)
+        val shared = app.playlists.create("같이 듣는 목록", "")!!
+        ui { app.playlists.addEntries(shared.id, app.library.songs.take(14).map { com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromItem(com.oneuibook.siren.next.local.LocalLibrary.item(it))!! })
+            app.browse.back(); app.browse.open(Route.Shared(shared.id)) }
+        pic(p + "9_shared", 2.5f)
+        ui { app.browse.back(); app.browse.pickSource(com.oneuibook.siren.next.state.Source.LOCAL); app.browse.select(Tab.SONGS) }
+        pic(p + "10_local", 2.5f)
+        ui { app.browse.open(Route.Detail(com.oneuibook.siren.next.local.LocalLibrary.groupItem(app.library.songs.first { it.album == "strobo" }.albumKey, app.library.songs.filter { it.album == "strobo" }, true))) }
+        pic(p + "11_local_album", 2.5f)
+        ui { app.browse.back(); app.browse.open(Route.Detail(com.oneuibook.siren.next.local.LocalLibrary.groupItem(app.library.songs.first { it.artist == "Vaundy" }.artistKey, app.library.songs.filter { it.artist == "Vaundy" }, false))) }
+        pic(p + "12_local_artist", 2.5f)
+    }
+
+    @Test fun tables() { only("tables"); ready(); win(1280, 640, 1.5f); tables("ally") }
+    @Test fun tablesDark() { only("tablesdark"); ready(); win(1280, 640, 1.5f); tables("allydark", dark = true) }
+    @Test fun tablesRow() { only("tables3"); ready(); win(1280, 640, 1.5f); tables("ally3", layout = 3) }
+    @Test fun tablesTablet() { only("tables1"); ready(); win(1280, 640, 1.5f); tables("ally1", layout = 1) }
+    @Test fun tablesMid() { only("tablesmid"); ready(); win(1707, 880, 1.5f); tables("mid") }
+    @Test fun tablesBig() { only("tablesbig"); ready(); win(2560, 1360, 1f); tables("big") }
+
     @Test fun hands() { only("hands"); ready(); win(1280, 640, 1.5f); hands("ally", dark = false) }
     @Test fun handsDark() { only("handsdark"); ready(); win(1280, 640, 1.5f); hands("allydark", dark = true) }
 

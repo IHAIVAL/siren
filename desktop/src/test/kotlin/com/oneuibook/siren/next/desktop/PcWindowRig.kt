@@ -13,6 +13,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerButtons
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerKeyboardModifiers
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.Density
 import com.oneuibook.siren.next.SecureVault
@@ -160,17 +161,28 @@ abstract class PcWindowRig {
     }
 
     /** The mouse, as Windows' own: moved, with its buttons down or not, or its wheel turned by [wheel] notches. */
-    protected fun mouse(what: PointerEventType, x: Float, y: Float, left: Boolean = false, right: Boolean = false, wheel: Float = 0f) = EventQueue.invokeAndWait {
+    protected fun mouse(what: PointerEventType, x: Float, y: Float, left: Boolean = false, right: Boolean = false, wheel: Float = 0f, ctrl: Boolean = false, shift: Boolean = false) = EventQueue.invokeAndWait {
         app.desk.mouse = true
         val button = when { what != PointerEventType.Press && what != PointerEventType.Release -> null; right -> PointerButton.Secondary; else -> PointerButton.Primary }
         scene.sendPointerEvent(what, Offset(x, y), scrollDelta = Offset(0f, wheel), type = PointerType.Mouse, timeMillis = clock / 1_000_000 + ++after,
-            buttons = PointerButtons(isPrimaryPressed = left && what != PointerEventType.Release, isSecondaryPressed = right && what != PointerEventType.Release), button = button)
+            buttons = PointerButtons(isPrimaryPressed = left && what != PointerEventType.Release, isSecondaryPressed = right && what != PointerEventType.Release), button = button,
+            keyboardModifiers = PointerKeyboardModifiers(isCtrlPressed = ctrl, isShiftPressed = shift))
     }
 
-    protected fun click(x: Float, y: Float, right: Boolean = false) {
-        mouse(PointerEventType.Move, x, y)
-        mouse(PointerEventType.Press, x, y, left = !right, right = right)
-        mouse(PointerEventType.Release, x, y, left = !right, right = right)
+    protected fun click(x: Float, y: Float, right: Boolean = false, ctrl: Boolean = false, shift: Boolean = false) {
+        mouse(PointerEventType.Move, x, y, ctrl = ctrl, shift = shift)
+        mouse(PointerEventType.Press, x, y, left = !right, right = right, ctrl = ctrl, shift = shift)
+        mouse(PointerEventType.Release, x, y, left = !right, right = right, ctrl = ctrl, shift = shift)
+    }
+
+    protected fun twice(x: Float, y: Float) { click(x, y); click(x, y) }
+
+    /** [text] written into the field that has the keyboard, letter by letter as Windows sends them. */
+    protected fun write(text: String) = EventQueue.invokeAndWait {
+        for (c in text) {
+            val typed = java.awt.event.KeyEvent(javax.swing.JPanel(), java.awt.event.KeyEvent.KEY_TYPED, clock / 1_000_000, 0, java.awt.event.KeyEvent.VK_UNDEFINED, c)
+            scene.sendKeyEvent(KeyEvent(Key.Unknown, KeyEventType.Unknown, codePoint = c.code, nativeEvent = typed))
+        }
     }
 
     /** Pressed at [x], [y0] and drawn to [x1], [y1], by a finger or by the mouse. */

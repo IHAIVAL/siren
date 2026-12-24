@@ -33,7 +33,7 @@ import java.util.concurrent.Executors
 /**
  * What the pictures of the review of 12-24 ("PC판 제대로") are drawn with: the real app in a window of the user's size, with
  * real covers and a made-up Spotify account. Only runs when asked: PC_AUDIT=<folder of covers> (png), PC_AUDIT_OUT=<folder>,
- * PC_AUDIT_WIN=<name>.
+ * PC_AUDIT_WIN=<name>, or several with commas.
  */
 @OptIn(InternalComposeUiApi::class, ExperimentalComposeUiApi::class)
 abstract class PcDrawRig : PcWindowRig() {
@@ -112,10 +112,14 @@ abstract class PcDrawRig : PcWindowRig() {
             "/me/player/devices" to """{"devices":[{"id":"phone1","name":"폴드 울트라","type":"Smartphone","is_active":false,"is_restricted":false},{"id":"tv","name":"거실 TV","type":"TV","is_active":false,"is_restricted":false}]}""",
             "/me/playlists?limit=50" to """{"items":[${lists.joinToString()}],"next":null}""",
             "/me/player/recently-played?limit=50" to """{"items":[${some.joinToString { """{"track":$it}""" }}]}""",
-            "/me/tracks?limit=50" to """{"items":[${tracks.joinToString { """{"track":$it}""" }}],"total":${tracks.size}}""",
+            "/me/tracks?limit=50" to """{"items":[${tracks.joinToString { """{"added_at":"2026-12-01T10:00:00Z","track":$it}""" }}],"total":${tracks.size}}""",
             "/me/top/tracks?limit=50&time_range=short_term" to """{"items":[${some.shuffled(java.util.Random(3)).joinToString()}]}""",
             "/me/top/tracks?limit=50&time_range=medium_term" to """{"items":[${some.shuffled(java.util.Random(5)).joinToString()}]}""",
-            "/playlists/p1" to lists[0].replace(Regex("\"items\":\\{\"total\":\\d+}"), "\"items\":{\"total\":${tracks.size},\"items\":[${tracks.joinToString { """{"item":$it,"track":$it}""" }}]}"))
+            "/playlists/p1" to lists[0].replace(Regex("\"items\":\\{\"total\":\\d+}"), "\"items\":{\"total\":${tracks.size},\"items\":[${tracks.mapIndexed { i, it -> """{"added_at":"${java.time.Instant.now().minusSeconds(86400L * i * i / 2)}","item":$it,"track":$it}""" }.joinToString()}]}")) + albums.flatMapIndexed { i, a ->
+            // (an album's songs come without its picture)
+            val songs = a.third.mapIndexed { n, t -> """{"type":"track","id":"b${i}s$n","uri":"spotify:track:b${i}s$n","name":"$t","track_number":${n + 1},"duration_ms":${181000 + n * 9700},"artists":[{"name":"${a.first}${if (n % 4 == 2) ", 幾田りら" else ""}","id":"a$i","uri":"spotify:artist:a$i"}]}""" }
+            listOf("/albums/b$i" to """{"type":"album","id":"b$i","uri":"spotify:album:b$i","name":"${a.second}","release_date":"2023-11-15","genres":["J-Pop"],"images":${pic("c$i")},"artists":[{"name":"${a.first}","id":"a$i"}],"tracks":{"items":[${songs.joinToString()}],"next":null}}""")
+        }
     }
 
     protected fun spotify() = ui {
@@ -148,5 +152,5 @@ abstract class PcDrawRig : PcWindowRig() {
         spotify()
     }
 
-    protected fun only(name: String) = assumeTrue(System.getenv("PC_AUDIT_WIN").let { it == null || it == name })
+    protected fun only(name: String) = assumeTrue(System.getenv("PC_AUDIT_WIN").let { it == null || name in it.split(',') })
 }
