@@ -3,6 +3,7 @@
 폴드·태블릿용 음악 앱 Siren입니다. 앱 모듈은 `next/`(Kotlin + Compose), 워치 앱은 `wear/`(폰 앱의 동반 앱, `docs/WATCH_PLAN.md`)이고, 화면이 아닌 부분은 단계마다 `core/`(Rust)로 옮기는 중입니다(`docs/RUST_PC_PLAN.md`).
 처음에는 Prism(MIT, `Bundelldebug/prism-music-android` 커밋 `2cde1c7`, 태그 `fork-base`)을 포크해 시작했고, 그 옛 앱(`app/`)은 2.8.7 뒤에 지웠습니다. 2026-12-21 포크 네트워크에서 분리해 지금은 독립 저장소입니다(Prism MIT 고지는 `LICENSE`·README에 유지).
 설계는 `docs/APP_REWRITE.md`, 버전은 `docs/VERSIONING.md`, 진행 상황과 결정은 `docs/PROGRESS.md`에 있습니다. 작업 전에 읽습니다.
+화면 규칙은 `docs/DESIGN.md`(지금 맞는 것만 모음), 빌드마다 확인할 것은 `.claude/skills/verify/SKILL.md`에 있습니다. 화면을 고치기 전과 빌드를 넘기기 전에 각각 봅니다.
 
 ## 진행
 
