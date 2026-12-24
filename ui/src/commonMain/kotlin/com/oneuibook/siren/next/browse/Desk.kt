@@ -189,6 +189,10 @@ private data class MarkElement(val mark: Mark?, val tip: String?, val menu: (() 
 private class MarkNode(var mark: Mark?, var tip: String?, var menu: (() -> Unit)?) : DelegatingNode(), CompositionLocalConsumerModifierNode {
     private var live: LiveMark? = null
 
+    // (with a new [menu] or [tip] nothing is drawn or focused anew. And Compose, asked to look at the focus again, passes over
+    // a node that is another's delegate: the ring of a row that is drawn anew as the keyboard gets there would go at once)
+    override val shouldAutoInvalidate get() = false
+
     fun take(mark: Mark?, tip: String?, menu: (() -> Unit)?) {
         val new = mark !== this.mark
         this.mark = mark; this.tip = tip; this.menu = menu
@@ -207,6 +211,8 @@ private class LiveMark(private val desk: Desk, private val of: MarkNode) : Modif
     private var focused = false
     private var waits: Job? = null
     private var shown: Desk.Tip? = null
+
+    override val shouldAutoInvalidate get() = false
 
     override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) {
         if (pass != PointerEventPass.Main) return
