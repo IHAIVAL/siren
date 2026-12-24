@@ -152,6 +152,7 @@ object Classic {
         val isWide = !side && splitPlayerWindow(w, h) && !uprightSingle(w, h)
         // (old Ui.cover(): the short cover screen is a property of the whole screen, not of the pane)
         if (!isWide) return bleed(w, h, top, nav, gesture, side, density, fontScale, shortCover(screenW, screenH), !face, volume).stripOff(strip)
+        if (SplitMock.v4Now) return v4(w, h, top, nav, fontScale, translation, volume).stripOff(strip)   // MOCK
         return if (twoColumnPlayer(w, h) && w > h) twoCol(w, h, top, nav, fontScale, coverShare, strip, volume)
             else v4(w, h, top, nav, fontScale, translation, volume).stripOff(strip)
     }

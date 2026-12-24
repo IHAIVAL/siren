@@ -452,10 +452,27 @@ object Layout {
                 thumbK = lerp(a.thumbK, b.thumbK, e),
             )
         }
-        val a = if (paneTwoK != null) between(beside(false), beside(true), paneTwoK) else beside(paneTwo ?: SplitShare.paneTwoColumns(kind, paneW))
+        // MOCK (tablet split film): between the two third lines the pane's form follows the handle, each end laid out at its own line
+        val lines = SplitShare.snaps(kind, win.w)
+        val mock = SplitMock.mode != 0 && lines.size == 2
+        var mockWay = false
+        val a = if (mock) {
+            val w1 = span * lines[0]; val w2 = span * lines[1]
+            fun paneOf(pw: Float) = Box(win.w - pw, 0f, win.w, win.h)
+            fun one(pw: Float) = content(kind, paneOf(pw), win, p, m, inSplit = true, paneTwo = false, strip = stripShow, face = face, volume = volume)
+            fun two(pw: Float) = if (SplitMock.mode == 2) {
+                SplitMock.v4Now = true
+                try { content(kind, paneOf(pw), win, p, m, inSplit = false, strip = stripShow, face = face, volume = volume) } finally { SplitMock.v4Now = false }
+            } else content(kind, paneOf(pw), win, p, m, inSplit = true, paneTwo = true, strip = stripShow, face = face, volume = volume)
+            when {
+                paneW <= w1 + 0.01f -> one(paneW)
+                paneW >= w2 - 0.01f -> two(paneW)
+                else -> { mockWay = true; between(one(w1), two(w2), (paneW - w1) / (w2 - w1)) }
+            }
+        } else if (paneTwoK != null) between(beside(false), beside(true), paneTwoK) else beside(paneTwo ?: SplitShare.paneTwoColumns(kind, paneW))
         var out = between(a, b, e)
         // (between its columns the pane's plateau is on its own way from one form to the other)
-        if (paneTwoK != null && e <= 0f) out = out.copy(form = a.form, formTo = a.formTo, formK = a.formK)
+        if ((paneTwoK != null || mockWay) && e <= 0f) out = out.copy(form = a.form, formTo = a.formTo, formK = a.formK)
         // (0.0.8 b49 feedback 2: the lyrics stay put. Split and full window put the lines in the same column (5:5: the
         // window's right half, the same insets) under the same sung line; the page is laid out once in the box covering
         // both ends and only its clip moves, so the library never lays the lines out again on the way. Before, the box
