@@ -215,6 +215,16 @@ private fun Main(m: BrowseModel) {
                 com.oneuibook.siren.next.pregen.Pregen.schedule(ctx)
             }
         }
+        // (12-25, battery: the hidden Spotify player rests while nothing plays on it; to be tried on the phone first)
+        if (BuildConfig.TEST_APP) {
+            val prefs = m.prefs
+            var rest by remember { mutableStateOf(prefs.getBoolean(com.oneuibook.siren.next.spotify.SpotifyWebDevice.PREF_REST, false)) }
+            Toggle(BIcon.CLOCK, stringResource(R.string.web_player_rests), rest) {
+                rest = it
+                prefs.edit().putBoolean(com.oneuibook.siren.next.spotify.SpotifyWebDevice.PREF_REST, it).apply()
+                com.oneuibook.siren.next.spotify.SpotifyWebDevice.setRest(it)
+            }
+        }
         // (3.7.4: whether this phone lets Siren switch its output, for a screenshot; a tap asks for the permission)
         (ctx.applicationContext as? com.oneuibook.siren.next.SirenApp)?.let { OutputProbeRow(it.routes) }
         if (com.oneuibook.siren.next.ci.FrameStats.enabled) {
@@ -274,7 +284,10 @@ private fun Main(m: BrowseModel) {
             GroupRow(stringResource(R.string.output_test), BIcon.HEADPHONES, onClick = { go("output_test") })
         }
     }
-    if (BuildConfig.TEST_APP) Caption(stringResource(R.string.test_sleep_note))
+    if (BuildConfig.TEST_APP) {
+        Caption(stringResource(R.string.test_sleep_note))
+        Caption(stringResource(R.string.web_player_rests_note))
+    }
 }
 
 /** (3.15.0) What a frame record can be taken without (look/Without), as Settings and the lyrics page name it. */

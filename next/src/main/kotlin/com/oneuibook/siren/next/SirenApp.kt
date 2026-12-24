@@ -331,6 +331,7 @@ class SirenApp : Application() {
         SpotifyWebDevice.signedIn = { auth.loggedIn }
         SpotifyWebDevice.playingHere = { spotify.inAppActive && store.value.playback.playing }
         SpotifyWebDevice.expireToken = { auth.expire() }
+        if (BuildConfig.TEST_APP) SpotifyWebDevice.setRest(prefs.getBoolean(SpotifyWebDevice.PREF_REST, false))
         SpotifyWebDevice.listener = object : SpotifyWebDevice.Listener {
             override fun onReady(deviceId: String) = spotify.onDeviceReady(deviceId)
             override fun onState(state: SdkState) {

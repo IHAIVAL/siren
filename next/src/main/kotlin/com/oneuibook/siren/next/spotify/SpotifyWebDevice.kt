@@ -57,6 +57,10 @@ object SpotifyWebDevice : InAppDevice {
     private const val SWITCH_FADE_IN_MS = 180
     /** The longest a skip waits for the fade-out (the fade's own time and a little more). */
     internal const val SWITCH_WAIT_MS = SWITCH_FADE_MS + 140L
+    /** The Debug switch for [setRest] (the test app's own settings, off as it comes). */
+    const val PREF_REST = "web_player_rests"
+    /** How long nothing plays on the page before it rests. */
+    internal const val REST_AFTER_MS = 30_000L
 
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
@@ -104,10 +108,85 @@ object SpotifyWebDevice : InAppDevice {
      */
     @Volatile private var screenOffOnTop = false
 
+    // ---- the page rests while nothing plays on it (12-25, battery; user "ㅇㅇ" to "일시정지 30초 뒤에는 뒤에서 도는 스포티파이 웹
+    // 플레이어를 쉬게", to be measured before it goes in: Settings > Debug of the test app, off as it comes)
+
+    /** Whether it may rest ([PREF_REST]). */
+    @Volatile private var restOn = false
+    /** The page's last word: a song plays on it. */
+    private var pagePlays = false
+    /** Since when nothing has played on it (elapsedRealtime). */
+    private var idleSince = 0L
+    /** Since when it rests; 0: awake. */
+    private var restsSince = 0L
+    internal val rests: Boolean get() = restsSince > 0L
+
+    /** The switch, as it is kept or as the user has set it. Main thread. */
+    fun setRest(on: Boolean) {
+        restOn = on
+        if (on) restLater() else { main.removeCallbacks(goToRest); stir() }
+    }
+
+    /**
+     * This page's own WebView.onPause, nothing else: the page is told that it is hidden, as it is when Siren is behind another
+     * app with nothing playing. Its script, its connection and its place in the song stay; never pauseTimers() or the
+     * renderer's priority, which are the whole process's and stop the other pages with it.
+     */
+    private val goToRest = Runnable {
+        val w = web ?: return@Runnable
+        // (screen off with Siren on top: another device may want to play here, [screenOffOnTop]; looked at again on the way back)
+        if (!restOn || rests || pagePlays || screenOffOnTop) return@Runnable
+        if (holds()) { restLater(); return@Runnable }
+        w.onPause()
+        restsSince = android.os.SystemClock.elapsedRealtime()
+        InAppTrace.rests.add("rests")
+    }
+
+    /** Something was asked of the page, or it is done with it: [REST_AFTER_MS] from now it rests, if nothing plays on it then. */
+    private fun restLater() {
+        main.removeCallbacks(goToRest)
+        if (restOn && web != null && !rests && !pagePlays) main.postDelayed(goToRest, REST_AFTER_MS)
+    }
+
+    /** Awake again, before anything is asked of it. */
+    private fun stir() {
+        if (!rests) return
+        restsSince = 0L
+        InAppTrace.rests.add("awake")
+        web?.let { runCatching { it.onResume() } }
+    }
+
+    /** The page says whether a song plays on it (null: it has none, playback left it). Main thread. */
+    internal fun heard(plays: Boolean?) {
+        val on = plays == true
+        if (on) {
+            main.removeCallbacks(goToRest)
+            InAppTrace.sounds()
+            // (another device started it here while it rested)
+            stir()
+        } else if (pagePlays) idleSince = android.os.SystemClock.elapsedRealtime()
+        val ended = pagePlays && !on
+        pagePlays = on
+        if (ended) restLater()
+    }
+
+    /** ▶ was pressed with nothing playing on the page: from here to its first sound is measured ([InAppTrace.starts]). */
+    private fun asked() {
+        if (pagePlays) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        InAppTrace.asked(when {
+            web == null -> "no page yet"
+            rests -> "rested ${(now - restsSince) / 1000} s"
+            idleSince == 0L -> "awake, nothing played on it yet"
+            else -> "awake, paused ${(now - idleSince) / 1000} s"
+        })
+    }
+
     /** The activity stopped ([screenOff]: because the screen went off) or started again (false). Main thread. */
     fun onScreenOff(screenOff: Boolean) {
         screenOffOnTop = screenOff
-        if (!screenOff) return
+        if (!screenOff) { restLater(); return }
+        stir()
         (web as? KeepAliveWebView)?.keepVisible()
         web?.let { runCatching { it.onResume(); it.resumeTimers() } }
     }
@@ -118,7 +197,9 @@ object SpotifyWebDevice : InAppDevice {
      */
     fun wakeForBackground() {
         preserveUntil = android.os.SystemClock.elapsedRealtime() + 15_000L
+        stir()
         web?.let { runCatching { it.onResume(); it.resumeTimers() } }
+        restLater()
     }
 
     /**
@@ -137,7 +218,7 @@ object SpotifyWebDevice : InAppDevice {
 
     override fun wake() {
         // at once on the main thread, so the play that follows knows whether a page is coming (old Player.play)
-        val r = Runnable { if (web == null || failed) starter?.invoke(); wakeForBackground() }
+        val r = Runnable { asked(); if (web == null || failed) starter?.invoke(); wakeForBackground() }
         if (Looper.myLooper() == Looper.getMainLooper()) r.run() else main.post(r)
     }
 
@@ -280,6 +361,7 @@ object SpotifyWebDevice : InAppDevice {
     /** C2: Spotify dropped the device (`not_ready`): connect again 3.5 s later, at most 3 times in 30 s. */
     internal fun notReady(id: String) {
         if (id == deviceId) deviceId = null
+        if (rests) InAppTrace.rests.add("Spotify dropped the device while it rested")
         val wait = reconnect.notReady(web != null && !failed && signedIn())
         if (wait >= 0) main.postDelayed({ if (web != null && deviceId == null && signedIn()) connect() }, wait)
         listener?.onNotReady(id)
@@ -321,20 +403,27 @@ object SpotifyWebDevice : InAppDevice {
         ctx = null
         deviceId = null
         activated = false
+        main.removeCallbacks(goToRest)
+        restsSince = 0L; pagePlays = false; idleSince = 0L
     }
 
     private fun attach(activity: Activity, w: WebView) {
+        // (Siren comes on the screen: ▶ may be pressed next)
+        stir()
         ctx?.baseContext = activity
         (w.parent as? ViewGroup)?.removeView(w)
         // 1 px and invisible, but in a window so the page keeps running
         activity.findViewById<ViewGroup>(android.R.id.content).addView(w, 0, FrameLayout.LayoutParams(1, 1))
+        restLater()
     }
 
     private fun js(s: String) {
         val w = web ?: return
         // (2.0.1 b69 P1: every command the page is sent, and by whom, for the self test)
         InAppTrace.command(s)
+        stir()
         w.evaluateJavascript(s, null)
+        restLater()
     }
 
     /**
@@ -344,6 +433,7 @@ object SpotifyWebDevice : InAppDevice {
      */
     override fun togglePlay(wasPlaying: Boolean, fadeMs: Int) {
         if (fadeMs > 0) fadeInPending = false
+        if (!wasPlaying) asked()
         js(playScript(wasPlaying, fadeMs))
     }
 
@@ -465,6 +555,7 @@ object SpotifyWebDevice : InAppDevice {
                 com.oneuibook.siren.next.ci.Ci.note("sdk paused=${s.paused} pos=${s.positionMs}")
             }
             main.post {
+                heard(!s.paused)
                 // the new song runs (another id, or the same one from the top): the level back up
                 if (fadeInPending && !s.paused && (s.trackId != fadeFromId || s.positionMs < 2000)) main.postDelayed({ fadeIn() }, 40)
                 listener?.onState(s)
@@ -474,7 +565,7 @@ object SpotifyWebDevice : InAppDevice {
         @JavascriptInterface fun onNoState(n: String?) {
             if (!ok(n)) return
             com.oneuibook.siren.next.playback.HeavyPages.onInAppGone()
-            main.post { listener?.onNoState() }
+            main.post { heard(null); listener?.onNoState() }
         }
 
         /** (2.0.1 b69 P1) The page's heartbeat: its longest stand-still in the last 10 s. */
