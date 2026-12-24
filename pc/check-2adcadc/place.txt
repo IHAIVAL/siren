@@ -1,0 +1,54 @@
+Siren 0.8.1, from an unpacked folder
+      8.7 s
+ok    it lies at its place: 0.8.1
+ok    it has shown its window
+ok    it runs from there
+ok    the Start menu has it
+ok    and leads there: C:\Users\runneradmin\AppData\Local\Siren check\Programs\Siren\current\runtime\bin\javaw.exe -Xshare:auto @app\siren.args --within "C:\Users\runneradmin\AppData\Local\Siren check"
+ok    Windows' list of apps has it: 0.8.1
+ok    it starts from the Start menu
+ok    the classes read ahead are used: 8771
+      until its window has a picture: with the classes read ahead 1963, 2106, 1984 ms, without 3268, 3119, 2973 ms
+a newer one, while that one runs
+      10.2 s
+ok    it took the place: 99.0.0, 99.0.0
+ok    one runs
+ok    what was left behind goes
+ok    Defender finds nothing in it
+one with a file missing
+      3.9 s
+ok    without ktor-client-java-jvm-3.6.2-a0c7c768aeee8dbf67cf3a55394587.jar it takes no place: 99.0.0, 99.0.0
+ok    the one before runs
+one that cannot start
+ok    the list of its files names the core's library
+      5.7 s
+ok    the one before is back: 99.0.0, 99.0.0
+ok    without a long wait for a window that cannot come
+ok    and runs
+away
+ok    it asks
+ok    nothing is gone before the answer
+FAIL  its folder is gone
+      left: C:\Users\runneradmin\AppData\Local\Siren check\Programs\Siren\current
+      left: C:\Users\runneradmin\AppData\Local\Siren check\Programs\Siren\new
+      left: C:\Users\runneradmin\AppData\Local\Siren check\Programs\Siren\Uninstall.cmd
+      left: C:\Users\runneradmin\AppData\Local\Siren check\Programs\Siren\up
+      left: C:\Users\runneradmin\AppData\Local\Siren check\Programs\Siren\current\app
+      left: C:\Users\runneradmin\AppData\Local\Siren check\Programs\Siren\current\licenses
+      left: C:\Users\runneradmin\AppData\Local\Siren check\Programs\Siren\current\runtime
+      left: C:\Users\runneradmin\AppData\Local\Siren check\Programs\Siren\current\Siren.cmd
+      left: C:\Users\runneradmin\AppData\Local\Siren check\Programs\Siren\current\app\resources
+      left: C:\Users\runneradmin\AppData\Local\Siren check\Programs\Siren\current\app\animation-core-desktop-1.13.0-0a562d8bd4544bef25b5f99d02b6f39.jar
+      left: C:\Users\runneradmin\AppData\Local\Siren check\Programs\Siren\current\app\animation-desktop-1.13.0-c6adfebe99a87f814b26942bd6a9c03e.jar
+      left: C:\Users\runneradmin\AppData\Local\Siren check\Programs\Siren\current\app\annotation-jvm-1.9.1-1d6a04b3b9847638d0529df8ef76a.jar
+      left: C:\Users\runneradmin\AppData\Local\Siren check\Programs\Siren\current\app\annotations-23.0.0-8484cd17d040d837983323f760b2c660.jar
+      left: C:\Users\runneradmin\AppData\Local\Siren check\Programs\Siren\current\app\atomicfu-jvm-0.28.0-70921245a0aed3c3e3d17c34ca3dbd87.jar
+      left: C:\Users\runneradmin\AppData\Local\Siren check\Programs\Siren\current\app\collection-jvm-1.7.0-f07b9af9f4334a7f3bcacd833c6c46b0.jar
+      left: C:\Users\runneradmin\AppData\Local\Siren check\Programs\Siren\current\app\core-common-2.2.0-2212d240dfe1e8a7598ee117ccc316d.jar
+      left: C:\Users\runneradmin\AppData\Local\Siren check\Programs\Siren\current\app\desktop-jvm-1.13.0-8153889dd83f84fd58d462b4352c04c.jar
+      left: C:\Users\runneradmin\AppData\Local\Siren check\Programs\Siren\current\app\files.txt
+      left: C:\Users\runneradmin\AppData\Local\Siren check\Programs\Siren\current\app\foundation-desktop-1.13.0-11f837e4da643f1e475c3a887da4ad3.jar
+      left: C:\Users\runneradmin\AppData\Local\Siren check\Programs\Siren\current\app\foundation-layout-desktop-1.13.0-2bb0e65625bf124532e71aed535fe6a.jar
+FAIL  so are the entry and the line
+FAIL  none runs
+ok    what Siren kept of the user's is still there
