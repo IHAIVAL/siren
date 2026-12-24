@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -100,7 +101,9 @@ internal class HeadParts(
  * whatever its half has room for ([to]). One for the page and its window; what goes with the player's way ([move]) is read
  * as things are laid out and drawn, so that nothing is composed for it but what each end alone has ([stage]).
  */
-internal class SideForm(val w: Float, val h: Float, val top: Float, val bar: Float, val win: Win, val move: SplitMove?, val pad: Float, val album: Boolean) {
+internal class SideForm(val w: Float, val h: Float, val top: Float, val bar: Float, val win: Win, val move: SplitMove?, val pad: Float, val album: Boolean,
+                        /** Both ends are beside the player, its handle on the one third line and on the other ([rememberSideForm]). */
+                        beside: Boolean = false) {
     enum class Stage { REST, WAY, BESIDE }
 
     val from = PageForm.of(w, h, win.w, win.h, true)
@@ -112,7 +115,7 @@ internal class SideForm(val w: Float, val h: Float, val top: Float, val bar: Flo
     val overThere get() = to == PageForm.NARROW
 
     /** The songs' column is wide enough for an album's rows with the artists in a column of their own. */
-    val wideRows = album && from == PageForm.TALL && w - SidePage.column(w) - SidePage.LIST_GAP >= ARTIST_WIDE_MIN
+    val wideRows = album && !beside && from == PageForm.TALL && w - SidePage.column(w) - SidePage.LIST_GAP >= ARTIST_WIDE_MIN
 
     /** 0 the whole window's page … 1 beside the player. */
     fun k(): Float = if (to == null) 0f else move!!.k().coerceIn(0f, 1f)
@@ -177,6 +180,9 @@ internal class RowWay(private val f: SideForm) {
     }
 }
 
+/** The handle is off a third line from this on, dp. */
+private const val LINE_OFF = 0.5f
+
 internal val LocalRowWay = staticCompositionLocalOf<RowWay?> { null }
 
 /** The end of a song's row ([RowWay.tail]). */
@@ -186,7 +192,11 @@ internal fun RowTail(content: @Composable () -> Unit) {
     if (way == null) content() else Row(way.tail, verticalAlignment = Alignment.CenterVertically) { content() }
 }
 
-/** The page's form in a window on its side, or null: it is laid out as it always was. */
+/**
+ * The page's form in a window on its side, or null: it is laid out as it always was. While the player's handle is between
+ * two third lines where the page has two forms, it is on the way from the one line's into the other's, as far as the
+ * handle is: at 600dp it would turn into the other in the middle of the drag, in one frame.
+ */
 @Composable
 internal fun rememberSideForm(pad: Float, album: Boolean): SideForm? {
     val win = LocalWin.current?.takeIf { it.sides } ?: return null
@@ -196,7 +206,14 @@ internal fun rememberSideForm(pad: Float, album: Boolean): SideForm? {
     val top = (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + head.room).value
     val bar = LocalBarRoom.current
     val move = LocalSplitMove.current
-    return remember(win, w, top, bar, move, pad, album) { SideForm(w, win.h, top, bar, win, move, pad, album) }
+    val form = remember(win, w, top, bar, move, pad, album) { SideForm(w, win.h, top, bar, win, move, pad, album) }
+    val lines = move?.lines?.takeIf { it.size == 2 && PageForm.of(it[0], win.h, win.w, win.h, true) != PageForm.of(it[1], win.h, win.w, win.h, true) }
+    val now = rememberUpdatedState(move?.toW ?: 0f)
+    if (lines == null || now.value > lines[0] - LINE_OFF || now.value < lines[1] + LINE_OFF || form.stage != SideForm.Stage.BESIDE) return form
+    return remember(win, lines, top, bar, pad, album) {
+        val (wide, narrow) = lines
+        SideForm(wide, win.h, top, bar, win, SplitMove({ (wide - now.value) / (wide - narrow) }, narrow), pad, album, beside = true)
+    }
 }
 
 /**

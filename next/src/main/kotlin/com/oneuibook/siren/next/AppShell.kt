@@ -309,7 +309,8 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
             // is drawn until the player growing out of it covers it)
             val beside by remember(motion) { androidx.compose.runtime.computedStateOf { motion.open.value >= 1f } }
             PlayerScreen(app, win, motion, host, plateau, barFolded = { barFolded.value && app.browse.nav.collapses.value }, keepPages = true) { mod, besideW ->
-                val move = remember(besideW, motion) { if (besideW > 0f) com.oneuibook.siren.next.browse.SplitMove({ motion.open.value }, besideW) else null }
+                val lines = remember(win) { com.oneuibook.siren.next.layout.SplitShare.pageWidths(kind, win.w) }
+                val move = remember(besideW, motion, lines) { if (besideW > 0f) com.oneuibook.siren.next.browse.SplitMove({ motion.open.value }, besideW, lines) else null }
                 // (b83 item 7: an album page's moving cover stops under the player: a phone's player over the pages, the
                 // split's player at full screen)
                 val covered = remember(besideW, motion) {

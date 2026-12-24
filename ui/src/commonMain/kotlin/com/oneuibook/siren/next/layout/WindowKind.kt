@@ -105,6 +105,9 @@ object SplitShare {
     fun snaps(kind: WindowKind, w: Float): List<Float> =
         if (kind == WindowKind.TABLET_SPLIT && w >= THIRDS_MIN_W) listOf(clamp(1f / 3f, w), clamp(2f / 3f, w)) else emptyList()
 
+    /** The pages' widths beside the player on each of the [snaps] in a window [w] wide, dp. */
+    fun pageWidths(kind: WindowKind, w: Float): List<Float> = snaps(kind, w).map { (w - BAND) * (1f - it) }
+
     /** A flick faster than this (dp/s) picks the third line it goes towards, else the nearer one. */
     const val SNAP_FLING = 600f
 

@@ -123,7 +123,9 @@ val LocalWin = androidx.compose.runtime.staticCompositionLocalOf<Win?> { null }
  * finger's own way when the bar is pulled up), toward the page [toW] dp wide (b42, user "최근재생이 움직이는 애니메이션이
  * 하단바 올라오고 나서 움직이는데 하단바 움직임에 맞춰서" / "계정 프로필 순간이동" / "배경색도 자연스러운 이동").
  */
-class SplitMove(val k: () -> Float, val toW: Float) {
+class SplitMove(val k: () -> Float, val toW: Float,
+                /** The page's widths with the handle between it and the player on a third line, the widest first ([SplitShare.pageWidths]); empty: there are no lines. */
+                val lines: List<Float> = emptyList()) {
     /** A length that is [full] in a page [pageW] wide and [to] beside the player, now. Nothing moves in a page already that narrow. */
     fun at(pageW: Float, full: Float, to: Float): Float = if (pageW <= toW + 1f) full else full + (to - full) * k().coerceIn(0f, 1f)
 }
