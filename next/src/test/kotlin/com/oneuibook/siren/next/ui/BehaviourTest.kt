@@ -251,7 +251,7 @@ abstract class BehaviourRig {
     /** The window becomes [w1] × [h1] (a fold, unfold or rotation). */
     protected fun resize(w1: Float, h1: Float) { size = w1 to h1; settle(1200) }
 
-    protected fun spec(): WindowSpec = WindowSpec(w, h, Insets(insetTop, insetBottom), display.first, display.second, d)
+    protected fun spec(): WindowSpec = WindowSpec(w, h, Insets(insetTop, insetBottom), display.first, display.second, d, sideForms = true)
 
     /** The checks that follow are on [name], whose display is [long] × [short] dp. */
     protected fun device(name: String, long: Float, short: Float) {
@@ -273,13 +273,21 @@ abstract class BehaviourRig {
     /** The bottom bar over the pages ([pagesW] wide). */
     protected fun bar(pagesW: Float = lay().pages?.w ?: w, music: Boolean = true): Dock.Geo {
         val places = app.browse.nav.places.value.size + 1
-        return Dock.geometry(pagesW, h, insetBottom, Classic.tabletDock(w, h), places, if (music) 1f else 0f, 0f, w)
+        // (landscape spec 12-24: on a low window on its side it stands at the window's left)
+        return Dock.geometry(pagesW, h, insetBottom, Classic.tabletDock(w, h), places, if (music) 1f else 0f, 0f, w, stand = spec().let { s -> s.insets.takeIf { Dock.stands(s) } })
     }
 
     protected fun tabAt(g: Dock.Geo, i: Int, slots: Int): Pair<Float, Float> {
         val p = g.pill
+        if (g.stand != null) return p.cx to g.cellY(i.toFloat())
         return (p.l + 5f + (i + 0.5f) * (p.w - 10f) / slots) to p.cy
     }
+
+    /** The search field's place: the tabs' pill turned into it, or its own beside the standing bar. */
+    protected fun searchAt(g: Dock.Geo): LBox = g.stand?.field ?: g.pill
+
+    /** On the music bar, clear of its ⏯: the standing bar's is the cover. */
+    protected fun onMusic(g: Dock.Geo): Pair<Float, Float>? = g.mini?.let { m -> if (g.stand != null) Dock.standArt(m).let { it.cx to it.cy } else (m.l + 60f) to m.cy }
 
     // ---- touches (dp, the window's coordinates) ----
 
@@ -539,8 +547,8 @@ abstract class BehaviourRig {
             settle(600); shot().recycle()
             val to = Dock.drawnLens
             val between = seen.count { !it.isNaN() && kotlin.math.abs(it - from) > 2f && kotlin.math.abs(it - to) > 2f }
-            check("B7", "탭을 누르면 강조 캡슐이 새 탭으로 미끄러져 감", m.tab == second && kotlin.math.abs(to - ex) <= 2f && between >= 3,
-                "from=$from to=$to tab x=$ex between=$between tab=${m.tab} seen=${seen.take(8).map { it.toInt() }}")
+            check("B7", "탭을 누르면 강조 캡슐이 새 탭으로 미끄러져 감", m.tab == second && kotlin.math.abs(to - (if (g.stand != null) ey else ex)) <= 2f && between >= 3,
+                "from=$from to=$to tab x=$ex y=$ey between=$between tab=${m.tab} seen=${seen.take(8).map { it.toInt() }}")
             tap(hx, hy)
         }
         // B8 (0.0.7 feedback 11, "검색탭에 검색창이 없음"): the search tab turns the tab pill into the search field (old
@@ -551,11 +559,11 @@ abstract class BehaviourRig {
             fun field() = nodes().lastOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == Dock.TAG_SEARCH_FIELD }
             val f0 = field()
             val focused = f0?.config?.getOrNull(SemanticsProperties.Focused) == true
-            val inPill = f0 != null && bar().pill.let { p -> f0.boundsInRoot.center.y / d in p.t..p.b && f0.boundsInRoot.left / d >= p.l }
+            val inPill = f0 != null && searchAt(bar()).let { p -> f0.boundsInRoot.center.y / d in p.t..p.b && f0.boundsInRoot.left / d >= p.l }
             f0?.config?.getOrNull(androidx.compose.ui.semantics.SemanticsActions.SetText)?.action?.invoke(androidx.compose.ui.text.AnnotatedString("blue"))
             settle(300)
             val typed = m.search.text
-            val p = bar().pill
+            val p = searchAt(bar())
             // (search field plan, 12-23: ✕ takes only the letters away; on the empty field it goes back)
             tap(p.r - 20f, p.cy); settle(600)
             val cleared = m.search.text.isEmpty() && m.tab == Tab.SEARCH && field()?.config?.getOrNull(SemanticsProperties.Focused) == true
@@ -629,7 +637,8 @@ abstract class BehaviourRig {
         val px = (lay().pages?.w ?: w) / 2f
         // (the list is moved once first, which also folds the bottom bar away: on a tall narrow screen the row sits
         // under the open bar before it)
-        val clear = h - 120f
+        // (the bar standing at the left covers none of the page's foot: only the navigation inset is kept clear of)
+        val clear = if (bar().stand != null) h - insetBottom - 10f else h - 120f
         drag(px, h * 0.7f, px, h * 0.3f); settle(600)
         var at = textAt("Shooting Star")?.takeIf { it.second < clear }
         var tries = 0
@@ -656,15 +665,22 @@ abstract class BehaviourRig {
         val g = bar(w)
         val mini = g.mini
         if (mini == null) { check("P1", "하단 음악 바 보임", false, "no music bar"); return }
-        tap(mini.l + 60f, mini.cy)
+        val (mx, my) = onMusic(g)!!
+        tap(mx, my)
         check("P1", "음악 바 누르면 플레이어 열림", motion.open.value >= 0.99f, "open=${motion.open.value}")
         val c = lay().cover
         drag(c.cx, c.t + 40f, c.cx, c.t + 40f + h * 0.45f)
         check("P2", "플레이어 아래로 끌면 닫힘", motion.open.value <= 0.01f, "open=${motion.open.value}")
         f.sent.clear()
-        drag(mini.cx + 80f, mini.cy, mini.cx - 80f, mini.cy, steps = 8)
-        check("P3", "음악 바 왼쪽으로 밀면 다음 곡", f.sent.any { it.startsWith("POST /me/player/next") }, f.sent.joinToString().take(120))
-        drag(mini.cx, mini.cy, mini.cx, mini.cy - 120f, steps = 8)
+        if (g.stand != null) {
+            // (the standing bar is at the edge the system's Back swipe starts from: a swipe along it does nothing)
+            drag(mx, my, mx + 160f, my, steps = 8)
+            check("P3", "세운 바는 옆으로 밀어도 곡이 안 넘어가고 플레이어도 안 열림", f.sent.none { "/me/player/" in it } && motion.open.value <= 0.01f, f.sent.joinToString().take(120))
+        } else {
+            drag(mini.cx + 80f, mini.cy, mini.cx - 80f, mini.cy, steps = 8)
+            check("P3", "음악 바 왼쪽으로 밀면 다음 곡", f.sent.any { it.startsWith("POST /me/player/next") }, f.sent.joinToString().take(120))
+        }
+        drag(if (g.stand != null) mx else mini.cx, if (g.stand != null) my else mini.cy, if (g.stand != null) mx else mini.cx, (if (g.stand != null) my else mini.cy) - 120f, steps = 8)
         check("P4", "음악 바 위로 밀면 플레이어 열림", motion.open.value >= 0.99f, "open=${motion.open.value}")
         commonPlayerChecks()
         // P11 (0.0.7 feedback 16, "커버 가로에서 하단바 눌렀는데 가사 전체 종료가 아니라 탐색으로 가짐"): a phone-sized

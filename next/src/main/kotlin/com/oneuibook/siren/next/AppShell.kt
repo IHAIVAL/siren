@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBars
 import com.oneuibook.siren.next.local.ofYtm
@@ -24,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.browse.BrowseActions
 import com.oneuibook.siren.next.browse.BrowseHost
@@ -171,13 +173,16 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
             maxWidth.value, maxHeight.value,
             // (old MainActivity: the status bar's top, the navigation bar's bottom and, apart, the gesture area's bottom)
             Insets(bars.getTop(d) / d.density, WindowInsets.navigationBars.getBottom(d) / d.density,
-                WindowInsets.mandatorySystemGestures.getBottom(d) / d.density),
+                WindowInsets.mandatorySystemGestures.getBottom(d) / d.density,
+                // (the camera's hole or the three buttons at the left of a phone on its side: the bar stands beside them)
+                maxOf(WindowInsets.displayCutout.getLeft(d, LayoutDirection.Ltr), WindowInsets.navigationBars.getLeft(d, LayoutDirection.Ltr)) / d.density),
             given?.first ?: (maxOf(display.width(), display.height()) / d.density),
             given?.second ?: (minOf(display.width(), display.height()) / d.density),
             d.density,
             // (now-playing bar §1: the strip's auto setting has none in a window shared with another app)
             multiWindow = activity.isInMultiWindowMode,
             corner = screenCorner(androidx.compose.ui.platform.LocalView.current.display) / d.density,
+            sideForms = true,
         )
         val kind = WindowKind.of(win)
         split = kind.split

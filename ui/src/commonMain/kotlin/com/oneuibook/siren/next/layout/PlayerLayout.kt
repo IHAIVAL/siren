@@ -204,7 +204,8 @@ data class PlayerLayout(
 }
 
 /** Where the player grows out of: the music bar and the cover's picture on it (dp, the window's). */
-data class BarSpot(val bar: Box, val art: Box, /** Where the bar's names end; null: 96dp before its right end, as the music bar's do. */ val names: Float? = null)
+data class BarSpot(val bar: Box, val art: Box, /** Where the bar's names end; null: 96dp before its right end, as the music bar's do. */ val names: Float? = null,
+                   /** The song is named there. */ val words: Boolean = true, /** The corners of the player there; null: half the bar's height. */ val round: Float? = null)
 
 /**
  * The old lyrics view's two looks and its text insets (LyricsView pad / setBig / syncLyricsPlace): the phone's 26sp
@@ -562,7 +563,7 @@ object Layout {
     /**
      * The player [k] of the way open (old NowPlaying.dispatchDraw, value for value): its rect goes from the music bar to
      * its place, the corners from the bar's capsule through 38dp × 1.4 × (1 − k) to square, the content is the resting
-     * layout scaled by the rect's width, and the cover flies from the bar's picture to its place a little ahead
+     * layout scaled to cover the rect, and the cover flies from the bar's picture to its place a little ahead
      * (k × 1.08). Shut, it is out of the window, under its foot.
      */
     private fun grow(l: PlayerLayout, win: WindowSpec, k: Float, from: BarSpot): PlayerLayout {
@@ -574,15 +575,16 @@ object Layout {
         val bar = Box(maxOf(from.bar.l, minOf(rest.l, from.bar.r - 1f)), from.bar.t, minOf(from.bar.r, rest.r), from.bar.b)
         val art = from.art.offset(bar.l - from.bar.l, 0f)
         val pane = lerp(bar, rest, k)
-        val sc = if (rest.w > 0f) pane.w / rest.w else 1f
+        // (as tall as the rect where that is more: the standing bar's foot is no wider than tall, and the player would end over it)
+        val sc = if (rest.w > 0f && rest.h > 0f) maxOf(pane.w / rest.w, pane.h / rest.h) else 1f
         fun shown(b: Box) = Box(pane.l + (b.l - rest.l) * sc, pane.t + (b.t - rest.t) * sc, pane.l + (b.r - rest.l) * sc, pane.t + (b.b - rest.t) * sc)
         fun laid(b: Box) = Box(rest.l + (b.l - pane.l) / sc, rest.t + (b.t - pane.t) / sc, rest.l + (b.r - pane.l) / sc, rest.t + (b.b - pane.t) / sc)
         val cover = laid(lerp(art, shown(l.cover), (k * 1.08f).coerceIn(0f, 1f)))
-        val r = lerp(bar.h / 2f, 38f * (1f - k) * 1.4f, (k * 1.2f).coerceIn(0f, 1f))
+        val r = lerp(from.round ?: (bar.h / 2f), 38f * (1f - k) * 1.4f, (k * 1.2f).coerceIn(0f, 1f))
         return l.copy(
             pane = pane, frame = rest, scale = sc, cover = cover, sheet = sheetOf(cover), paneR = if (k >= 0.999f) 0f else r,
             paneRL = if (k >= 0.999f) 0f else r,
-            paneAlpha = (k / opaqueAt(WindowKind.of(win), from)).coerceIn(0f, 1f), barText = 1f - smooth((k / BAR_TEXT_GONE).coerceIn(0f, 1f)), bar = BarSpot(bar, art),
+            paneAlpha = (k / opaqueAt(WindowKind.of(win), from)).coerceIn(0f, 1f), barText = if (from.words) 1f - smooth((k / BAR_TEXT_GONE).coerceIn(0f, 1f)) else 0f, bar = BarSpot(bar, art),
         )
     }
 

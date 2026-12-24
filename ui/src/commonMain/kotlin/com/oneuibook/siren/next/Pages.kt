@@ -100,7 +100,10 @@ internal fun Pages(
     val searching = m.tab == com.oneuibook.siren.next.browse.Tab.SEARCH
     BoxWithConstraints(mod) {
         // (beside the window's library, where it has one)
-        val head = LocalPageHead.current
+        // (or beside the bar standing at the left: the pages' backgrounds go on under it, what is on them starts at its side)
+        val stand = win.insets.takeIf { top == null && Dock.stands(win) }
+        val beside = LocalPageHead.current
+        val head = if (stand == null) beside else remember(stand.left) { (stand.left + Dock.STAND_ROOM).dp.let { x -> com.oneuibook.siren.next.browse.PageHead(start = x) { x } } }
         val w = (maxWidth - head.start - head.end).value
         @Suppress("NAME_SHADOWING") val folded = folded && !searching
         val h = maxHeight.value
@@ -111,17 +114,21 @@ internal fun Pages(
         val places by m.nav.places.collectAsState()
         val folds = folded && collapses && music && Dock.folds(win.w, win.h)
         val bar = top == null || music
-        val barH = if (!bar) rowRoom ?: 0f else Dock.chrome(Dock.geometry(w, h, foot, tablet, places.size + 1, if (music) 1f else 0f, if (folds) 1f else 0f, win.w), h)
+        val barGeo = Dock.geometry(if (stand != null) win.w else w, h, foot, tablet, places.size + 1, if (music) 1f else 0f, if (folds) 1f else 0f, win.w, stand = stand)
+        // (beside the standing bar only the navigation inset is left to keep clear of at the foot)
+        val barH = if (!bar) rowRoom ?: 0f else if (stand != null) foot else Dock.chrome(barGeo, h)
         // (the bar and the pages' foot under it go by the one fold)
         val barFold = rememberBarFold(folds)
         val pillPlace = remember(h, foot, tablet, win.w, raise, dens) { Dock.pillPlace(h, foot, tablet, win.w, { barFold.value }) { raise() / dens.density } }
+        val fieldPlace = remember(barGeo.stand, h, raise, dens) { barGeo.stand?.let { Dock.fieldPlace(it, h) { raise() / dens.density } } }
         val cover = s.palette.corners.take(3)
         // (the pages are what the bars' frost blurs, old Glass.Backdrop)
         val backdrop = rememberHazeState()
         // (the pages size their cards for the app's window, as the shell measured it)
         androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.browse.LocalWin provides com.oneuibook.siren.next.browse.Win(win.w, win.h),
             com.oneuibook.siren.next.browse.LocalSplitMove provides move,
-            com.oneuibook.siren.next.browse.LocalPillPlace provides pillPlace.takeIf { bar },
+            LocalPageHead provides head,
+            com.oneuibook.siren.next.browse.LocalPillPlace provides pillPlace.takeIf { bar && stand == null },
             // (3.7.0 S4: Settings > 플레이어 화면's preview: this window, and whether the player is beside the pages now)
             com.oneuibook.siren.next.settings.LocalPreviewHost provides com.oneuibook.siren.next.settings.PreviewHost(win, kind.split && playerOpen),
             // (b105 item 7: the rails size their cards for the pages' own width)
@@ -131,15 +138,17 @@ internal fun Pages(
                 s.track?.let { com.oneuibook.siren.next.ytm.YtmFallback.standsFor(it.id.value) })) {
             val pagePad = remember(barH, raise, dens) { com.oneuibook.siren.next.browse.FootPadding { barH.dp + with(dens) { raise().toDp() } } }
             BrowseHost(m, actions, Modifier.fillMaxSize().glassSource(backdrop).underPlayer(under).nestedScroll(fold),
-                padding = pagePad, cover = cover, sheets = false,
+                padding = pagePad, field = fieldPlace, cover = cover, sheets = false,
                 // (2.5.1 A-1: home's glow rests while the full player covers the pages; beside them, in the split, it goes on.
                 // ALBUM_STUTTER_PLAN S2: from the first step of the player's way on)
                 paused = { under() > 0f || (!kind.split || rowRoom != null) && barCovered() },
                 beneath = remember(under) { { under().let { if (it >= 1f) true else if (it <= 0f) false else null } } })
         }
         top?.invoke(this, backdrop)
-        if (bar) BottomBar(app, m, w, h, barFold, foot, tablet, openPlayer, Modifier.pageStart(head).offset { androidx.compose.ui.unit.IntOffset(0, -raise()) }, showMusic = music, windowW = win.w,
-            onOpenDrag = lift, onOpenRelease = letGo, backdrop = backdrop, miniCovered = barCovered, onMiniDown = miniDown, sink = { UnderPlayer.sink(under()) }, seen = seen)
+        if (bar) BottomBar(app, m, if (stand != null) win.w else w, h, barFold, foot, tablet, openPlayer,
+            if (stand != null) Modifier else Modifier.pageStart(head).offset { androidx.compose.ui.unit.IntOffset(0, -raise()) }, showMusic = music, windowW = win.w,
+            onOpenDrag = lift, onOpenRelease = letGo, backdrop = backdrop, miniCovered = barCovered, onMiniDown = miniDown, sink = { UnderPlayer.sink(under()) }, seen = seen,
+            stand = stand, raise = raise)
     }
 }
 
