@@ -6,6 +6,8 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.pointer.PointerEventType
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.Tab
+import com.oneuibook.siren.next.core.CoreNet
+import com.oneuibook.siren.next.core.ffi.NetAnswer
 import com.oneuibook.siren.next.core.ffi.writeTestWav
 import com.oneuibook.siren.next.local.LocalLibrary
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry
@@ -16,6 +18,7 @@ import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ui.MenuHost
 import com.oneuibook.siren.next.ytm.Ytm
 import com.oneuibook.siren.next.ytm.YtmAuth
+import com.oneuibook.siren.next.ytm.YtmStream
 import org.jetbrains.skia.Bitmap
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -265,6 +268,8 @@ class PcTableTest : PcWindowRig() {
             val ask = JSONObject(body ?: "{}")
             if (!ask.has("query")) HttpResponse(404, """{"error":{"code":404}}""") else HttpResponse(200, feed(if (ask.has("params")) "search_songs.json" else "search_all.json"))
         }
+        // (a song's address is asked for past [Ytm.http]: refused here too, or the test would wait for the real YouTube)
+        YtmStream.startOver(CoreNet.madeUp { NetAnswer(200, emptyList(), """{"playabilityStatus":{"status":"UNPLAYABLE","reason":""}}""".toByteArray()) }, beside = false, premium = false)
         signIn()
         try {
             ui { check(YtmAuth.save("SAPISID=test/ONLY; HSID=x")); app.browse.pickSource(Source.YTM); app.layout.choose(2) }
@@ -289,7 +294,7 @@ class PcTableTest : PcWindowRig() {
             var now = shot("t_search_plays", 0.2f)
             while (!moved(now) && System.nanoTime() < end) now = shot("t_search_plays", 0.2f)
             assertTrue(moved(now))
-        } finally { YtmAuth.signOut(); Ytm.http = UrlHttp }
+        } finally { YtmAuth.signOut(); Ytm.http = UrlHttp; YtmStream.startOver() }
     }
 
     @Test fun `long titles end before the next column, in any script`() {

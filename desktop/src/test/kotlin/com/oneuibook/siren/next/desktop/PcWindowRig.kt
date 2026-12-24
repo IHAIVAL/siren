@@ -56,6 +56,8 @@ abstract class PcWindowRig {
     /** The user's Soloist, of which there is nothing yet. */
     protected val soloist by lazy { SoloistStage(File(dir, "app")) }
     private var clock = 0L
+    /** The machine's own, which the other tests of this process read their texts in. */
+    private val language = Locale.getDefault()
     /** The layout of a first start. */
     protected var first = 0
 
@@ -130,7 +132,7 @@ abstract class PcWindowRig {
         }
     }
 
-    @After fun close() { EventQueue.invokeAndWait { scene.close() }; app.close(); dir.deleteRecursively() }
+    @After fun close() { EventQueue.invokeAndWait { scene.close() }; app.close(); dir.deleteRecursively(); Locale.setDefault(language) }
 
     /** [seconds] of the window go by; what it shows then, also as a file by [name]. (Each picture is closed: they are megabytes the collector does not see.) */
     protected fun shot(name: String, seconds: Float = 1.5f): Bitmap {
