@@ -282,7 +282,7 @@ fun UnifiedHomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
                 UnifiedRow.QUICK -> { val k = ++n; feed?.quick()?.let { s -> item(key = r.id) { YtmHome.ShelfRow(m, a, s, k, sq, mark, checks) } } }
                 UnifiedRow.YTM_REST -> feed?.rest(put, rows).orEmpty().forEachIndexed { i, s ->
                     val k = ++n
-                    item(key = "${r.id}$i:${s.title}") { YtmHome.ShelfRow(m, a, s, k, sq, mark, checks) }
+                    item(key = "${r.id}$i:${s.title}") { YtmHome.ShelfRow(m, a, s, k, sq, mark, checks, fold = true) }
                 }
                 UnifiedRow.TODAY -> { val k = ++n; item(key = r.id) {
                     val songs = files?.songs.orEmpty()
@@ -357,8 +357,8 @@ private fun Albums(m: BrowseModel, a: BrowseActions, songs: List<LocalSong>, byN
     if (l?.isEmpty() == true) return
     Column {
         SectionTitle(stringResource(row.title), number, mark = row.source)
-        if (l == null) Rail(List(6) { it }, size) { _, _ -> CoverCard(null, size, null) }
-        else Rail(l, size, key = { it.uri }) { _, it -> CoverCard(it, size) { m.openItem(it, a) } }
+        if (l == null) Rail(List(6) { it }, size, scaled = true) { _, _ -> CoverCard(null, size, null) }
+        else Rail(l, size, key = { it.uri }, scaled = true) { _, it -> CoverCard(it, size) { m.openItem(it, a) } }
     }
 }
 

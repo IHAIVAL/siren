@@ -40,7 +40,7 @@ import kotlin.math.abs
  * the device's albums' [SquareCard]. With the system's animations off the row stays flat.
  */
 /** The moving rail on a real Compose screen and the checks every frame of it must pass (used by the tests below). */
-internal class RailRig {
+internal class RailRig(/** The unified home's cards: of all three sources, each with its source's mark ([MarkedCard]). */ private val marked: Boolean = false) {
 
     val cardDp = 150f
     val d = 2f // xhdpi
@@ -62,7 +62,8 @@ internal class RailRig {
 
     private fun show(local: Boolean): Screen {
         val items = (1..30).map { i ->
-            if (local) BrowseItem(LocalLibrary.TYPE_ALBUM, "a$i", "local:album:a$i", "Album $i", "Artist $i")
+            if (local || marked && i % 3 == 0) BrowseItem(LocalLibrary.TYPE_ALBUM, "a$i", "local:album:a$i", "Album $i", "Artist $i")
+            else if (marked && i % 3 == 1) BrowseItem(com.oneuibook.siren.next.ytm.Ytm.TYPE_ALBUM, "a$i", "ytm:a$i", "Album $i", "Artist $i")
             else BrowseItem("album", "a$i", "spotify:album:a$i", "Album $i", "Artist $i")
         }
         assertTrue(RailWidth.holdsCovers(items))
@@ -72,7 +73,7 @@ internal class RailRig {
             Column(Modifier.fillMaxWidth()) {
                 Box(Modifier.fillMaxWidth().testTag("rail")) {
                     Rail(items, cardDp.dp, key = { it.uri }, scaled = true) { _, it ->
-                        if (local) SquareCard(it, cardDp.dp) { opened += it.uri } else CoverCard(it, cardDp.dp) { opened += it.uri }
+                        if (marked) MarkedCard(it, cardDp.dp) { opened += it.uri } else if (local) SquareCard(it, cardDp.dp) { opened += it.uri } else CoverCard(it, cardDp.dp) { opened += it.uri }
                     }
                 }
             }
@@ -101,7 +102,23 @@ internal class RailRig {
             val cd = n.config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull() ?: continue
             if (cd.startsWith("Album ")) m[cd.substringBefore(',')] = n.box()
         }
+        if (marked) checkMarks(m.filterValues { it.right > rail.left && it.left < rail.right }, nodes.filter { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_CARD_MARK }.map { it.box() })
         return m.filterValues { it.right > rail.left && it.left < rail.right } to rail
+    }
+
+    /**
+     * Every card wears its mark, round as ever, at its own right corner however narrow it is now; on one too narrow for
+     * that the mark stays by the left edge and is cut where the card ends.
+     */
+    private fun checkMarks(cards: Map<String, Rect>, marks: List<Rect>) {
+        val side = 20f * d; val inset = 7f * d
+        for ((k, c) in cards) {
+            val its = marks.minByOrNull { abs(it.left - maxOf(c.right - inset - side, c.left + inset)) } ?: throw AssertionError("no marks")
+            assertEquals("$k ($c): its mark's left edge", maxOf(c.right - inset - side, c.left + inset), its.left, 1.5f)
+            assertEquals("$k: its mark's top", c.top + inset, its.top, 1.5f)
+            assertEquals("$k: as wide as ever", side, its.width, 0.5f)
+            assertEquals("$k: as tall as ever", side, its.height, 0.5f)
+        }
     }
 
     /**

@@ -31,6 +31,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import kotlin.math.roundToInt
 
 /**
  * The unified home and explore as pages (UNIFIED_MODE_PLAN U5): the rows in order with their marks, what Spotify is asked
@@ -279,6 +280,100 @@ class UnifiedHomePageTest {
         assertEquals("the quick picks stay one row", 1, names.count { it == "빠른 선곡" })
         assertEquals("numbered without a gap in what is asked for", names.size, names.distinct().size)
         shot("all")
+    }
+
+    /** A row that goes sideways: how far (px), and its cards on the screen as they stand (left edge, width); songs and words are none. */
+    private class Sideways(val goes: Float, val cards: List<Pair<Float, Float>>)
+    private fun sideways(): Map<String, Sideways> {
+        val all = nodes().filter { it.layoutInfo.isPlaced }
+        val heads = all.mapNotNull { n -> n.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text?.takeIf { Regex("\\d+  .+").matches(it) }?.let { it.substringAfter("  ") to n.positionInRoot.y } }
+        val rails = all.filter { it.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null }
+        return heads.mapIndexedNotNull { i, (title, y) ->
+            val rail = rails.firstOrNull { it.positionInRoot.y > y && it.positionInRoot.y < (heads.getOrNull(i + 1)?.second ?: Float.MAX_VALUE) } ?: return@mapIndexedNotNull null
+            title to Sideways(rail.config[SemanticsProperties.HorizontalScrollAxisRange].maxValue(), all(rail).filter { it.layoutInfo.isPlaced && it.config.getOrNull(SemanticsActions.OnClick) != null && it.size.height >= 100 }
+                .map { it.positionInRoot.x to it.size.width.toFloat() }.filter { it.first < 411f }.sortedBy { it.first })
+        }.toMap()
+    }
+    /** Whether the row's cards stand as a folding rail's do ([RailGeometry]); false: every one is as wide as the first. */
+    private fun folds(title: String, r: Sideways): Boolean {
+        val full = r.cards.first().second
+        if (r.cards.all { it.second == full }) return false
+        val end = maxOf(4, PAGE_MARGIN - 12)
+        val g = RailGeometry(((r.goes + 411 - PAGE_MARGIN - end + 12) / (full + 12)).roundToInt(), full.toInt(), 12, PAGE_MARGIN, end, 411)
+        assertEquals("$title: as Cider's", g.layout(0f).map { it.left.toFloat() to it.width.toFloat() }, r.cards)
+        return true
+    }
+
+    /** User 12-24 "앨범 스크롤할때 늘어나는 그게 없음": the unified home's rows of covers, of any source, fold at the right edge as Spotify's home's do. */
+    @Config(sdk = [35], qualifiers = "ko-w411dp-h9000dp-night-mdpi")
+    @Test fun everyRowOfCoversFoldsAtItsRightEdge() {
+        val r = UnifiedHomeRig("uhp_folds").also { rig = it }
+        listened(r)
+        UnifiedRow.entries.forEach { r.m.unifiedHome.set(it, true) }
+        show(r.m)
+        until("the last rows") { titles().any { it.endsWith("내 기기 앨범") } && titles().any { it.endsWith("추천 앨범") } }
+        settle()
+        val rows = sideways().filterValues { it.goes > 0f && it.cards.isNotEmpty() }
+        val (fold, flat) = rows.entries.partition { folds(it.key, it.value) }.let { (a, b) -> a.map { it.key } to b.map { it.key } }
+        println("fold: $fold\nflat: $flat")
+        // (round pictures, songs, words and the charts' tiles stay as they are)
+        val still = listOf("기분에 맞춰", "최근·많이 들은 곡", "빠른 선곡", "좋아할 만한 아티스트", "차트", "좋아요 표시한 곡", "자주 듣는 아티스트", "나의 차트")
+        assertEquals("rows of covers that do not fold", emptyList<String>(), flat - still.toSet())
+        assertEquals("rows that should not", emptyList<String>(), fold.filter { it in still })
+        for (n in listOf("나를 위한 믹스", "추천 플레이리스트", "플레이리스트", "새로 나온 음악", "오늘의 추천", "최근 추가한 음악", "내 기기 앨범")) assertTrue("$n in $fold", n in fold)
+        // (without the row its lists are in, YouTube Music's own shelf of them shows)
+        r.m.unifiedHome.set(UnifiedRow.LISTS, false)
+        show(r.m)
+        until("its shelf") { sideways()["연말연시"]?.cards?.isNotEmpty() == true }
+        assertTrue(folds("연말연시", sideways().getValue("연말연시")))
+        // YouTube Music's own home shows the same shelf: as it was
+        r.m.pickSource(Source.YTM)
+        show(r.m)
+        until("YouTube Music's own") { sideways()["연말연시"]?.cards?.isNotEmpty() == true }
+        settle()
+        assertEquals("its own home", emptyList<String>(), sideways().filterValues { it.goes > 0f && it.cards.isNotEmpty() }.filter { folds(it.key, it.value) }.keys.toList())
+    }
+
+    /** One of the app's own mixes narrowed at the edge shows the middle of its picture, as a cover does: its three covers as large and as they lay. */
+    @Test fun aMixNarrowedAtTheEdgeIsCutNotSqueezed() {
+        val r = UnifiedHomeRig("uhp_mix_cut").also { rig = it }
+        fun mix(k: MixKind) = SirenMix(k, "", (1..3).map { LibraryRow(listOf(BrowseItem("track", "${k.id}$it", "spotify:track:${k.id}$it", "Song $it", image = "https://i.scdn.co/image/${k.id}$it"))) })
+        val (a, b, c, d) = MixKind.entries.map(::mix)
+        act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        act!!.setContent { androidx.compose.foundation.layout.Column {
+            // (the same mix third, at the edge, and first)
+            for (own in listOf(listOf(a, b, c, d), listOf(c, a, b, d))) MixesRow(r.m, actions, com.oneuibook.siren.next.R.string.home_mixes, 1, own, emptyList(), 150.dp)
+        } }
+        val name = act!!.getString(com.oneuibook.siren.next.R.string.mix_missed)
+        val v = act!!.window.decorView
+        fun picture() = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888).also { v.draw(Canvas(it)) }
+        repeat(3) { settle(); picture() }
+        val (cut, whole) = nodes().filter { n -> n.layoutInfo.isPlaced && n.config.getOrNull(SemanticsActions.OnClick) != null && said(n).any { it.startsWith(name) } }.sortedBy { it.positionInRoot.y }
+        assertEquals(150, whole.size.width)
+        assertTrue("narrowed: ${cut.size}", cut.size.width in 40..90 && cut.size.height == 150)
+        val p = picture()
+        var off = 0; var n = 0; val seen = HashSet<Int>()
+        // (above the words; the edges have their own rim and corners)
+        for (y in 6 until 80) for (dx in -(cut.size.width / 2 - 4)..(cut.size.width / 2 - 4)) {
+            fun at(x: androidx.compose.ui.semantics.SemanticsNode) = p.getPixel((x.positionInWindow.x + x.size.width / 2f + dx).toInt(), (x.positionInWindow.y + y).toInt())
+            val i = at(cut); val j = at(whole)
+            seen += j; n++
+            if ((0..2).any { k -> kotlin.math.abs((i shr 8 * k and 255) - (j shr 8 * k and 255)) > 24 }) off++
+        }
+        assertTrue("there is a picture (${seen.size} colours)", seen.size > 20)
+        assertTrue("$off of $n px are not the whole one's middle", off < n / 20)
+    }
+
+    /** Explore's new music is the same row as home's. */
+    @Test fun exploresNewMusicFoldsAsHomesDoes() {
+        val r = UnifiedHomeRig("uhp_explore_folds").also { rig = it }
+        r.m.select(Tab.EXPLORE)
+        show(r.m)
+        until("its rows") { "4  새로 나온 음악" in titles() }
+        settle()
+        val rows = sideways()
+        assertTrue("new music", folds("새로 나온 음악", rows.getValue("새로 나온 음악")))
+        assertFalse("the charts' tiles", folds("차트", rows.getValue("차트")))
     }
 
     @Test fun exploreShowsOneSourceAtATimeAndKeepsTheLastOne() {
