@@ -223,6 +223,9 @@ tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter {
 // And ui/WidgetTapShellTest (what a widget's tap opens in the whole app, waited for over several seconds of frames).
 val widgetTap = "*.WidgetTapShellTest"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(widgetTap) } }
+// And ui/Unseen*Test (the frames the real player asks for are counted).
+val unseenRest = "*.Unseen*Test"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(unseenRest) } }
 // golden/ (golden/README.md) is read by golden/GoldenTest: a changed answer there runs the unit tests again.
 tasks.withType<Test>().configureEach {
     if (name == "testDebugUnitTest") {
@@ -243,6 +246,7 @@ afterEvaluate {
         filter { includeTestsMatching(localGroups) }
         filter { includeTestsMatching(linkField) }
         filter { includeTestsMatching(widgetTap) }
+        filter { includeTestsMatching(unseenRest) }
         setForkEvery(1)
         testLogging { events("failed") }
         mustRunAfter(unit)

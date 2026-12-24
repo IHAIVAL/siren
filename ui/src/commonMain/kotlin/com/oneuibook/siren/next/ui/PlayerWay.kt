@@ -16,6 +16,7 @@ import com.oneuibook.siren.next.layout.PlayerLayout
 import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.look.Without
+import kotlinx.coroutines.flow.first
 
 /**
  * docs/CIDER_MOTION_PLAN.md 6, stage 1, 3 (docs/ALBUM_STUTTER_PLAN.md S6): a movement of the player is read where a thing is
@@ -51,6 +52,16 @@ internal class OpenSteps(way: State<PlayerLayout>, open: () -> Float, win: Windo
         fun standsBeside(l: PlayerLayout) = l.pages != null && l.pane.l > 0.5f
     }
 }
+
+/**
+ * Whether nobody can see what is composed here: the shut player, which stays made under the window's foot, or its block under
+ * the sheet at its second rest. What moves by itself there rests then (12-25, battery: a song playing on asked for a frame at
+ * every refresh of the screen for the shut player's bar, wave and lyric line).
+ */
+internal val LocalUnseen = androidx.compose.runtime.staticCompositionLocalOf<() -> Boolean> { { false } }
+
+/** Comes back once it is seen ([LocalUnseen]). */
+internal suspend fun untilSeen(unseen: () -> Boolean) { if (unseen()) androidx.compose.runtime.snapshotFlow(unseen).first { !it } }
 
 /** A scope of its own: what [content] reads composes it again, and nothing round it. */
 @Composable

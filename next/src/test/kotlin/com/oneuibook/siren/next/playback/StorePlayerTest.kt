@@ -139,6 +139,71 @@ class StorePlayerTest {
         assertEquals(localArt, p.mediaMetadata.artworkUri)
     }
 
+    /** 12-25 (battery): the place is told when it is another than everyone's own clock has it, and not otherwise. */
+    @Test fun thePlaceIsToldOnlyWhenItIsNotWhereItWouldBe() {
+        val clock = { android.os.SystemClock.elapsedRealtime() }
+        fun report(at: Long, playing: Boolean = true) { state = state.copy(playback = Playback(playing, at, clock(), durationMs = 200_000)) }
+        report(1000)
+        val t0 = clock() - 1000
+        val p = StorePlayer({ state }, controls)
+        val told = mutableListOf<Long>()
+        val all = mutableListOf<Int>()
+        p.addListener(object : Player.Listener {
+            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) { told += newPosition.positionMs }
+            override fun onEvents(player: Player, events: Player.Events) { all += events.size() }
+        })
+        fun pass(ms: Long) = ShadowLooper.idleMainLooper(ms, java.util.concurrent.TimeUnit.MILLISECONDS)
+        fun step(offBy: Long) { pass(4000); report(clock() - t0 + offBy); p.changed(); pass(0) }
+        // reports close to the clock, to both sides: nothing at all goes out
+        for (d in listOf(0L, 120L, -200L, 300L, -90L)) step(d)
+        assertEquals("nothing is sent while the song plays on", emptyList<Int>(), all)
+        // many small steps to one side: told once they add up to half a second, and again from there
+        for (d in listOf(150L, 300L, 450L)) step(d)
+        assertEquals(0, told.size)
+        step(600)
+        assertEquals(1, told.size)
+        assertEquals(clock() - t0 + 600, told[0])
+        for (d in listOf(700L, 900L, 1050L)) step(d)
+        assertEquals("from the place told last", 1, told.size)
+        step(1150)
+        assertEquals(2, told.size)
+        // a real jump is told at once, once
+        step(31_150)
+        assertEquals(3, told.size)
+        step(31_200)
+        assertEquals(3, told.size)
+        // ⏸: told with the pause, at its place
+        report(clock() - t0 + 31_200, playing = false)
+        val sent = all.size
+        p.changed(); pass(0)
+        assertEquals(sent + 1, all.size)
+        assertEquals(3, told.size)
+    }
+
+    @Test fun anotherSongStartsItsPlaceAnew() {
+        val a = SessionPlace()
+        fun at(ms: Long, now: Long, playing: Boolean = true) = Playback(playing, ms, now, durationMs = 200_000)
+        assertEquals(false, a.off("one", at(0, 0), 0))
+        assertEquals(true, a.off("one", at(4700, 4000), 4000))
+        // (another song, nothing, ▶ again: these tell the place themselves)
+        assertEquals(false, a.off("two", at(700, 5000), 5000))
+        assertEquals(false, a.off("two", at(1700, 6000), 6000))
+        assertEquals(false, a.off(null, Playback(), 7000))
+        assertEquals(false, a.off("two", at(5000, 8000), 8000))
+        assertEquals(false, a.off("two", at(5700, 8000, playing = false), 8000))
+        assertEquals(false, a.off("two", at(6100, 8000), 9000))
+    }
+
+    /** Media3's own word every 3 seconds is off ([SessionPlace]). */
+    @Test fun theSessionSendsNothingOnAClock() {
+        val c = org.robolectric.Robolectric.buildService(PlaybackService::class.java).create()
+        fun Any.field(name: String): Any = generateSequence<Class<*>>(javaClass) { it.superclass }.flatMap { it.declaredFields.toList() }
+            .first { it.name == name }.apply { isAccessible = true }.get(this)!!
+        val session = c.get().field("session")
+        assertEquals(false, session.field("impl").field("isPeriodicPositionUpdateEnabled"))
+        c.destroy()
+    }
+
     @Test fun nothingPlayingIsIdle() {
         state = PlayerState(output = OutputDevice.THIS_PHONE)
         assertTrue(StorePlayer({ state }, controls).playbackState == Player.STATE_IDLE)

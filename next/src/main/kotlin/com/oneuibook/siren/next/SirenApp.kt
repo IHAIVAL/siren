@@ -336,6 +336,7 @@ class SirenApp : Application() {
         SpotifyWebDevice.signedIn = { auth.loggedIn }
         SpotifyWebDevice.playingHere = { spotify.inAppActive && store.value.playback.playing }
         SpotifyWebDevice.expireToken = { auth.expire() }
+        if (BuildConfig.TEST_APP) SpotifyWebDevice.setRest(prefs.getBoolean(SpotifyWebDevice.PREF_REST, false))
         SpotifyWebDevice.listener = object : SpotifyWebDevice.Listener {
             override fun onReady(deviceId: String) = spotify.onDeviceReady(deviceId)
             override fun onState(state: SdkState) {
@@ -385,6 +386,7 @@ class SirenApp : Application() {
                     ?: com.oneuibook.siren.next.local.SongVoice.open(this, t)
             },
             focus = focus, clock = SystemClock::elapsedRealtime,
+            place = getSharedPreferences(com.oneuibook.siren.next.local.PlaceKept.FILE, Context.MODE_PRIVATE),
             quality = { t, done ->
                 io.execute {
                     // (a YouTube Music song: the format its stream plays, the address asked once for both)
@@ -839,8 +841,9 @@ class SirenApp : Application() {
         // (the card's lyrics: the lines timed as the lyrics page times them, another version's moved to this recording;
         // user 12-13 "위젯 가사 싱크 이상해")
         com.oneuibook.siren.next.widget.NowPlayingWidget.follow(this, scope, store.state, art.ready, lyrics.lyrics,
-            { s, raw -> com.oneuibook.siren.next.lyrics.LyricsBorrow.forTrack(raw, s.track?.title, s.track?.durationMs ?: 0L,
-                lyricOffsets.startOf(s.track?.id), null, s.bpm ?: 0f) ?: raw }) { id -> lyricOffsets.shiftOf(id) }
+            com.oneuibook.siren.next.widget.TimedLyrics({ id -> lyricOffsets.startOf(id) }) { s, raw, start ->
+                com.oneuibook.siren.next.lyrics.LyricsBorrow.forTrack(raw, s.track?.title, s.track?.durationMs ?: 0L, start, null, s.bpm ?: 0f) ?: raw
+            }) { id -> lyricOffsets.shiftOf(id) }
         // the car: the song last played here, and its lists as the phone's pages change
         scope.launch { store.state.collect { car.follow() } }
         scope.launch { androidx.compose.runtime.snapshotFlow { browse.mode }.collect { car.follow() } }

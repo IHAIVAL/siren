@@ -93,6 +93,8 @@ class StorePlayer(private val state: () -> PlayerState, private val controls: Pl
 
     fun changed() = invalidateState()
 
+    private val place = SessionPlace()
+
     override fun getState(): State {
         val s = shown()
         val t = s.track
@@ -113,6 +115,8 @@ class StorePlayer(private val state: () -> PlayerState, private val controls: Pl
                 .setMediaItem(MediaItem.Builder().setMediaId(coming.id).setMediaMetadata(MediaMetadata.Builder().setTitle(coming.title).setArtist(coming.artist)
                     .apply { coming.image?.let { setArtworkUri(Uri.parse(it.substringBefore("#song="))) } }.build()).build()).build()))
             .setCurrentMediaItemIndex(0).build()
+        val now = SystemClock.elapsedRealtime()
+        val off = place.off(t?.id?.value, s.playback, now)
         if (t == null) return b.setPlaybackState(Player.STATE_IDLE).build()
         val line = lyricLine()
         val meta = MediaMetadata.Builder().setTitle(t.title).setArtist(if (line != null) LockLyrics.MARK + line else t.artist).setAlbumTitle(t.album)
@@ -134,6 +138,7 @@ class StorePlayer(private val state: () -> PlayerState, private val controls: Pl
             .setCurrentMediaItemIndex(0)
             .setPlaybackState(Player.STATE_READY)
             .setContentPositionMs { s.playback.positionAt(SystemClock.elapsedRealtime()) }
+            .apply { if (off) setPositionDiscontinuity(Player.DISCONTINUITY_REASON_INTERNAL, s.playback.positionAt(now)) }
             .build()
     }
 

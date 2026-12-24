@@ -183,6 +183,8 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
     private var surface: Surface? = null
     private var texture: SurfaceTexture? = null
     private var playing = false
+    /** Nothing of the clip can be seen ([hide]). */
+    private var hidden = false
     private var lastCover = false
     private var away: Job? = null
     private var reader: Job? = null
@@ -256,11 +258,29 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
             openIfReady()
         } else if (cover != lastCover) {
             lastCover = cover
-            scope.launch { want.animateTo(if (cover) 0f else 1f, tween(SWITCH_MS, easing = PlayerMotion.EASE)) }
+            scope.launch {
+                want.animateTo(if (cover) 0f else 1f, tween(SWITCH_MS, easing = PlayerMotion.EASE))
+                playNow()
+            }
         }
         this.playing = playing && !keep
-        player?.play(this.playing)
+        playNow()
     }
+
+    /**
+     * 12-25 (battery): [on]: what is over the clip hides all of it (the lyrics page, the whole sheet). It waits there on its
+     * picture, as it does under the cover picked for its song, and goes on from it as soon as something of it shows: until
+     * then a video was played that nobody saw.
+     */
+    fun hide(on: Boolean) {
+        if (on == hidden) return
+        hidden = on
+        playNow()
+    }
+
+    /** Plays with the song, while something of the clip can be seen. (Its first picture comes also when paused, [ClipPlayer].) */
+    private fun playNow() { player?.play(plays()) }
+    private fun plays() = playing && !hidden && !(lastCover && want.value <= 0f)
 
     /**
      * Lets the clip go: its player, its view's surface, its frames and its glow. [keepLook]: its look stays, how strongly
@@ -341,7 +361,7 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
         val seed = stills[c.file]?.let { frameOf(c, it) }
         if (seed != null) { frames = listOf(seed); frameH = fh; frameAt = -1 }
         reader = scope.launch {
-            val seeding = if (seed != null) launch { while (true) { tick(); delay(GLOW_STEP_MS) } } else null
+            val seeding = if (seed != null) launch { glowOn() } else null
             val got = withContext(Dispatchers.IO) { if (c.stillOnly) stillFrames(c.file, FRAME_W, fh) else players.frames(c.file, FRAME_EVERY_MS, FRAME_W, fh) }
             seeding?.cancel()
             if (clip?.file != c.file) return@launch
@@ -358,23 +378,38 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
             }
             // (the glow follows the clip's own place in its loop, and the clip's place on the stage as it moves, 0.0.16
             // C2: never a glow made for where the clip was, stretched over where it is)
-            while (true) {
-                tick()
-                delay(GLOW_STEP_MS)
-            }
+            glowOn()
+        }
+    }
+
+    /** Something the glow is made from has changed ([place]). */
+    private val changed = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+
+    /**
+     * Makes the glow, and again whenever something it is made from changes, at most every [GLOW_STEP_MS]. (12-25, battery: it
+     * was looked at 30 times a second as long as there was a clip, also paused; since b84 the clip's own time changes nothing.)
+     */
+    private suspend fun glowOn() {
+        while (true) {
+            val up = tick()
+            delay(GLOW_STEP_MS)
+            if (up) changed.receive()
         }
     }
 
     /**
      * The stage is [w] × [h] px with the clip's picture at [l],[t],[r],[b] in it; [cutT] / [cutB]: the share of the file's
      * height above and under that picture, cut away (b68 B2': a banded clip on a main screen; its glow is read from its
-     * picture alone, not from the black bands).
+     * picture alone, not from the black bands). [strength]: the glow's (12-08 앰비언트 강도: a new one is drawn at once, as a move is).
      */
-    fun place(w: Float, h: Float, l: Float, t: Float, r: Float, b: Float, cutT: Float = 0f, cutB: Float = 0f) {
-        if (w == stageW && h == stageH && fit.left == l && fit.top == t && fit.right == r && fit.bottom == b && cutT == this.cutT && cutB == this.cutB) return
+    fun place(w: Float, h: Float, l: Float, t: Float, r: Float, b: Float, cutT: Float = 0f, cutB: Float = 0f,
+              strength: Float = com.oneuibook.siren.next.settings.CanvasLook.strength) {
+        if (w == stageW && h == stageH && fit.left == l && fit.top == t && fit.right == r && fit.bottom == b && cutT == this.cutT && cutB == this.cutB &&
+            strength == this.strength) return
         stageW = w; stageH = h; fit.set(l, t, r, b)
-        this.cutT = cutT; this.cutB = cutB
+        this.cutT = cutT; this.cutB = cutB; this.strength = strength
         moved = true
+        changed.trySend(Unit)
     }
 
     private var cutT = 0f
@@ -384,22 +419,21 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
     /** The glow's strength the last glow was made with (settings, [com.oneuibook.siren.next.settings.CanvasLook]). */
     private var strength = com.oneuibook.siren.next.settings.CanvasLook.strength
 
-    private suspend fun tick() {
-        val fs = frames ?: return
-        if (stageW <= 0f || stageH <= 0f || fit.width() <= 0f || shown.targetValue <= 0f) return
+    /** The glow as it should be now; false: not to be made yet (the clip has not shown, or its place is not known). */
+    private suspend fun tick(): Boolean {
+        val fs = frames ?: return true
+        if (stageW <= 0f || stageH <= 0f || fit.width() <= 0f || shown.targetValue <= 0f) return false
         val at = (((player?.positionMs ?: 0L) / FRAME_EVERY_MS) % fs.size).toInt()
         val newFrame = at != frameAt
-        // (12-08 앰비언트 강도: a new strength is drawn at once, as a move is)
-        val st = com.oneuibook.siren.next.settings.CanvasLook.strength
-        if (st != strength) { strength = st; moved = true }
-        if (!newFrame && !moved) return
+        val st = strength
+        if (!newFrame && !moved) return true
         frameAt = at
         moved = false
         val sw = stageW; val sh = stageH; val l = fit.left; val t = fit.top; val r = fit.right; val b = fit.bottom
         val (px, fh) = picRows(fs[at], frameH, cutT, cutB)
         val g = withContext(Dispatchers.Default) { Ambient.make(px, FRAME_W, fh, sw, sh, l, t, r, b, st) }
         // (moved only: the same frame where the clip is now, at once, no fade)
-        if (!newFrame) { if (glowIn >= 1f) { glowWas = g; glow = g }; follow(g, now = true); return }
+        if (!newFrame) { if (glowIn >= 1f) { glowWas = g; glow = g }; follow(g, now = true); return true }
         glowWas = glow ?: g
         glow = g
         follow(g)
@@ -412,6 +446,7 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
             delay(GLOW_STEP_MS)
             glowIn = ((android.os.SystemClock.uptimeMillis() - t0) / fade.toFloat()).coerceIn(0f, 1f)
         }
+        return true
     }
 
     fun surfaceReady(st: SurfaceTexture) {
@@ -458,7 +493,7 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
                 if (clip?.file == c.file) { held = null; heldClip = null }
             }
         }
-        p.play(playing)
+        p.play(plays())
     }
 
     /**
@@ -712,7 +747,8 @@ fun CanvasAmbient(show: ClipShow, stage: LBox, fit: LBox, k: () -> Float, owns: 
     val cutT = if (crop != null && crop.cropped && fileH > 0f) (crop.pic.t - crop.file.t) / fileH else 0f
     val cutB = if (crop != null && crop.cropped && fileH > 0f) (crop.file.b - crop.pic.b) / fileH else 0f
     // (one place sets the glow's geometry; another draw of the same glow only draws it)
-    if (owns) SideEffect { show.place(stage.w * d, stage.h * d, (fit.l - stage.l) * d, (fit.t - stage.t) * d, (fit.r - stage.l) * d, (fit.b - stage.t) * d, cutT, cutB) }
+    val strength = com.oneuibook.siren.next.settings.CanvasLook.strength
+    if (owns) SideEffect { show.place(stage.w * d, stage.h * d, (fit.l - stage.l) * d, (fit.t - stage.t) * d, (fit.r - stage.l) * d, (fit.b - stage.t) * d, cutT, cutB, strength) }
     val stageR = remember { android.graphics.RectF() }
     Canvas(Modifier.place(stage).graphicsLayer { }) {
         stageR.set(0f, 0f, size.width, size.height)

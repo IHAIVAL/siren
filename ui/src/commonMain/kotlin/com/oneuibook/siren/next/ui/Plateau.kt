@@ -80,6 +80,7 @@ import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import kotlinx.coroutines.flow.collectLatest
 
 /** What the plateau's buttons do. */
 interface PlateauActions {
@@ -172,11 +173,17 @@ fun Plateau(
     // own layer; the composition reads the whole seconds alone)
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     var glowNow by remember { mutableLongStateOf(now) }
+    val unseen by androidx.compose.runtime.rememberUpdatedState(LocalUnseen.current)
     LaunchedEffect(playing) {
         now = SystemClock.elapsedRealtime(); glowNow = now
-        while (playing) withFrameMillis {
+        fun tick() {
             now = SystemClock.elapsedRealtime()
             if (now - glowNow >= GLOW_FRAME_MS) glowNow = now
+        }
+        if (playing) androidx.compose.runtime.snapshotFlow { unseen() }.collectLatest { off ->
+            // (nobody sees it: a look a second, so it is all but right already in the first frame that is seen again)
+            while (off) { withFrameMillis { tick() }; kotlinx.coroutines.delay(UNSEEN_LOOK_MS) }
+            while (true) withFrameMillis { tick() }
         }
     }
     val waveK by animateFloatAsState(if (playing) 1f else 0f, tween(260), label = "wave")
@@ -405,8 +412,12 @@ fun Plateau(
 private fun VolumeBar(item: PlateauRows.Item, actions: PlateauActions, icon: Color, accent: Color, track: Color, thumb: Color) {
     var level by remember { mutableFloatStateOf(actions.volume()) }
     var drag by remember { mutableStateOf<Float?>(null) }
+    val unseen by androidx.compose.runtime.rememberUpdatedState(LocalUnseen.current)
     LaunchedEffect(actions) {
         while (true) {
+            // (nobody sees it, or the app is off the screen, where no frame comes: nothing is asked)
+            untilSeen { unseen() }
+            withFrameMillis { }
             if (drag == null) level = actions.volume()
             kotlinx.coroutines.delay(VOLUME_POLL_MS)
         }
@@ -498,6 +509,8 @@ internal object BareShade {
 const val PAL_BLEND_MS = ClipShow.SWITCH_MS
 /** The face glow's frame step: about 30 a second (frame report A). */
 private const val GLOW_FRAME_MS = 33L
+/** How often the clock of a player nobody sees is looked at. */
+private const val UNSEEN_LOOK_MS = 1000L
 internal const val RIM = 0x5CFFFFFF
 /** The old info card's corner (GlassChip card: 22dp). */
 internal const val PLATEAU_R = 22f
@@ -743,13 +756,16 @@ private fun Label(text: String, item: PlateauRows.Item, color: Color, shadow: Sh
         if (TitleFlow.flows(textW, item.box.w)) {
             // (frames are asked only while the title moves; its rest is one timer on the main looper)
             var since by remember(text) { mutableLongStateOf(0L) }
+            val unseen by androidx.compose.runtime.rememberUpdatedState(LocalUnseen.current)
             LaunchedEffect(text, textW, item.box.w) {
                 val pass = TitleFlow.passMs(textW)
                 while (TitleFlow.testMs < 0L) {
                     since = 0L
+                    untilSeen { unseen() }
                     rest(TitleFlow.HOLD_MS)
                     val t0 = withFrameMillis { it } - TitleFlow.HOLD_MS
-                    while (true) { val t = withFrameMillis { it } - t0; if (t >= pass) break; since = t }
+                    // (out of sight it stops where it is, and starts anew from its first letter once it is seen)
+                    while (!unseen()) { val t = withFrameMillis { it } - t0; if (t >= pass) break; since = t }
                 }
             }
             BasicText(text, at.flowing(textW, item.box.w) { if (TitleFlow.testMs >= 0L) TitleFlow.testMs else since }.scaled(item, align),
@@ -885,8 +901,9 @@ private fun FitLabel(steps: List<String>, item: PlateauRows.Item, color: Color, 
     // (old PlayerBadge: the rainbow and the shine move 20 frames a second while the line is drawn)
     val moving = look.rainbow || look.hiRes
     var tick by remember { mutableLongStateOf(0L) }
+    val unseen by androidx.compose.runtime.rememberUpdatedState(LocalUnseen.current)
     LaunchedEffect(moving) {
-        while (moving) { withFrameMillis { tick = it }; kotlinx.coroutines.delay(QualityLook.FRAME_MS) }
+        while (moving) { untilSeen { unseen() }; withFrameMillis { tick = it }; kotlinx.coroutines.delay(QualityLook.FRAME_MS) }
     }
     // (old audioBadge: a tap opens the sound popover from it, diff item 17)
     val mark = logo?.let { com.oneuibook.siren.next.browse.SourceMark.of(it) }
