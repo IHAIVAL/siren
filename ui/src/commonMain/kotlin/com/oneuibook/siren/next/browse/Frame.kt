@@ -91,6 +91,8 @@ internal object Composed {
     /** Of [pages], those of a page that was not there before: the others are composed again. */
     @Volatile var made = 0
     @Volatile var bars = 0
+    /** Pictures of the bottom bar drawn: the music bar's and the tabs'. */
+    @Volatile var barsDrawn = 0
     /** Steps of home's glow drawn. */
     @Volatile var breaths = 0
 }
