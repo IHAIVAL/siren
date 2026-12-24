@@ -326,12 +326,14 @@ class UnifiedHomePageTest {
         show(r.m)
         until("its shelf") { sideways()["연말연시"]?.cards?.isNotEmpty() == true }
         assertTrue(folds("연말연시", sideways().getValue("연말연시")))
-        // YouTube Music's own home shows the same shelf: as it was
+        // YouTube Music's own home shows the same shelf, folding too (user 12-25 02:45 KST "ㅇㅇ", asked about that home and the artist page)
         r.m.pickSource(Source.YTM)
         show(r.m)
         until("YouTube Music's own") { sideways()["연말연시"]?.cards?.isNotEmpty() == true }
         settle()
-        assertEquals("its own home", emptyList<String>(), sideways().filterValues { it.goes > 0f && it.cards.isNotEmpty() }.filter { folds(it.key, it.value) }.keys.toList())
+        val (own, ownFlat) = sideways().filterValues { it.goes > 0f && it.cards.isNotEmpty() }.entries.partition { folds(it.key, it.value) }.let { (a, b) -> a.map { it.key } to b.map { it.key } }
+        assertEquals(listOf("연말연시"), own)
+        assertEquals("round pictures stay as they are", listOf("비슷한 아티스트"), ownFlat)
     }
 
     /** One of the app's own mixes narrowed at the edge shows the middle of its picture, as a cover does: its three covers as large and as they lay. */

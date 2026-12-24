@@ -80,8 +80,9 @@ class HomeMotionTest {
 
     /**
      * The rails that scale are the ones asked for and no others: Spotify home's album and playlist rows, local albums (user
-     * 12-13), and the unified home's rows of covers (user 12-24 "앨범 스크롤할때 늘어나는 그게 없음"; as laid out:
-     * UnifiedHomePageTest.everyRowOfCoversFoldsAtItsRightEdge).
+     * 12-13), the unified home's rows of covers (user 12-24 "앨범 스크롤할때 늘어나는 그게 없음"; as laid out:
+     * UnifiedHomePageTest.everyRowOfCoversFoldsAtItsRightEdge), and YouTube Music's own shelves and an artist's releases
+     * (user 12-25 "ㅇㅇ" to those two; [CiderMotionReleasesTest]).
      */
     @Test fun scaledRailsAreOnlyTheOnesAskedFor() {
         val uses = com.oneuibook.siren.next.Sources.all().flatMap { f ->
@@ -89,10 +90,8 @@ class HomeMotionTest {
         }.map { it.substringBefore(':') }.toList()
         // (of the unified home: a row and its stand-ins each, for its albums on the phone, its rows of several sources and its mixes)
         val unified = List(2) { "UnifiedHome.kt" } + List(4) { "UnifiedPickRows.kt" }
-        assertEquals(listOf("Home.kt", "Home.kt", "LocalPages.kt") + unified + "YtmHome.kt", uses.sorted())
-        // (YouTube Music's shelves only where the unified home shows them)
-        val folding = com.oneuibook.siren.next.Sources.all().flatMap { f -> f.readLines().filter { Regex("""\bfold\s*=\s*true""").containsMatchIn(it) }.map { f.name } }.toList()
-        assertEquals(listOf("UnifiedHome.kt"), folding)
+        // (an artist's releases: a phone's one row, and a wide page's for each kind)
+        assertEquals(listOf("Artist.kt", "Artist.kt", "Home.kt", "Home.kt", "LocalPages.kt") + unified + "YtmHome.kt", uses.sorted())
         val home = com.oneuibook.siren.next.Sources.file("browse/Home.kt").readText()
         assertTrue(home.contains("\"/me/top/artists?limit=15&time_range=medium_term\", sq, refresh, scale = false)"))
         assertTrue(home.contains("\"/me/playlists?limit=50\", sq, refresh, scale = true)"))
