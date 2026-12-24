@@ -208,7 +208,7 @@ class SpotifySoloistTest : SoloistRig() {
     override val fetch = SoloistFetch(server.at("/soloist.zip"))
     @After fun hangUp() = server.close()
     private fun serves(z: File) { val b = z.readBytes(); server.answer = { _, o -> o.file(b) } }
-    private fun view() = SoloistView(soloist, false).let { v -> v.fetch.id to v.file?.id }
+    private fun view() = SoloistView(soloist).let { v -> v.fetch.id to v.file?.id }
 
     @Test fun `the button brings the file, looked at as one of the user's, and nothing else asks for it`() {
         serves(zip())
@@ -302,7 +302,7 @@ class SpotifySoloistTest : SoloistRig() {
         onWindow { soloist.fetch() }
         wait("half of it") { soloist.fetched > 0.4f }
         assertEquals(Job.FETCH, soloist.job); assertEquals(Step.READY, soloist.step)
-        assertEquals(SoloistView.Line(R.string.sol_fetching, listOf("${(z.size / 2 * 100f / z.size).toInt()}%")), SoloistView(soloist, true).file)
+        assertEquals(SoloistView.Line(R.string.sol_fetching, listOf("${(z.size / 2 * 100f / z.size).toInt()}%")), SoloistView(soloist).file)
         assertEquals(R.string.sol_fetch_stop to R.string.sol_fetching, view())
         onWindow { soloist.stopFetching() }
         assertNull(soloist.job); assertNull(soloist.refused)

@@ -1,5 +1,11 @@
 package com.oneuibook.siren.next.desktop
 
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import com.oneuibook.siren.next.desktop.design.TAG_DIALOG
+import com.oneuibook.siren.next.desktop.design.TAG_SWITCH
+import com.oneuibook.siren.next.desktop.screens.settings.TAG_SETUP_STEP
 import androidx.activity.compose.BackStack
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.InternalComposeUiApi
@@ -235,7 +241,7 @@ class OnePcTest : PcWindowRig() {
     }
 }
 
-/** 설정 > 소리 > Spotify 무손실 재생, at both ends of its way. */
+/** Spotify's lossless in the settings and its first setup, at both ends of its way. */
 @OptIn(InternalComposeUiApi::class, ExperimentalComposeUiApi::class)
 class SoloistPageTest : PcWindowRig() {
     override val answers = mapOf("/me/player/devices" to """{"devices":[{"id":"hifi","name":"${Pc.connectName}","type":"Speaker","is_active":false,"is_restricted":false}]}""")
@@ -258,11 +264,18 @@ class SoloistPageTest : PcWindowRig() {
         EventQueue.invokeAndWait { app.inFront() }
         page("soloist_old")
         waitFor { "새로 받기" in app.said.orEmpty() }
+        // (the first setup, opened and shut, asks for nothing either)
+        EventQueue.invokeAndWait { app.shell.setup = true }
+        shot("soloist_old_setup", 0.8f)
+        assertTrue(findAll(TAG_DIALOG).isNotEmpty())
+        key(Key.Escape)
+        shot("soloist_old_setup_shut", 0.8f)
+        assertFalse(app.shell.setup)
         assertEquals(0, server.asked.size)
         val zip = soloist.zip().readBytes()
         val seen = CountDownLatch(1)
         server.answer = { _, o -> o.head(200, "Content-Length: ${zip.size}"); o.write(zip, 0, zip.size / 2); o.flush(); seen.await() }
-        EventQueue.invokeAndWait { app.soloist.fetch() }
+        press(words = "새로 받기")
         waitFor { app.soloist.fetched > 0.4f }
         page("soloist_fetching")
         assertEquals(SpotifySoloist.Job.FETCH, app.soloist.job)
@@ -285,11 +298,68 @@ class SoloistPageTest : PcWindowRig() {
         soloist.say(soloist.playing(tier = "high", bits = "null"))
         waitFor { app.soloist.quality != null }
         page("soloist_lossy")
-        val v = SoloistView(app.soloist, app.device.hifi)
+        val v = SoloistView(app.soloist)
         assertEquals("Vorbis 160kbps" to true, v.arrives to v.lossy)
         soloist.say(soloist.playing())
         waitFor { app.soloist.quality?.lossless == true }
         assertFalse(v.lossy)
         page("soloist_lossless")
+    }
+
+    @Test fun `the switch opens the first setup, which goes one step at a time and by itself`() {
+        fun steps() = findAll(TAG_SETUP_STEP) { true }.size to findAll(TAG_SETUP_STEP) { it.config.getOrNull(SemanticsProperties.Selected) == true }.size
+        val zip = soloist.zip().readBytes()
+        server.answer = { _, o -> o.head(200, "Content-Length: ${zip.size}"); o.write(zip) }
+        signIn()
+        page("setup_off")
+        press(TAG_SWITCH)
+        shot("setup_1", 0.8f)
+        assertTrue(app.soloist.on)
+        assertEquals(4 to 1, steps())
+        assertEquals("opening it asked for the file", 0, server.asked.size)
+        press(words = "Soloist 받기")
+        waitFor { app.soloist.hasFile }
+        assertEquals(1, server.asked.size)
+        shot("setup_2", 0.8f)
+        // (nothing copied: said, and nothing handed over)
+        press(words = "복사한 키 붙여넣기")
+        shot("setup_2_bad", 0.6f)
+        assertTrue(findAll(words = "키가 아니에요. 다시 복사해 주세요").isNotEmpty())
+        press(words = "직접 입력")
+        shot("setup_2_typed", 0.6f)
+        press(words = "Soloist 키")
+        write(FakeSoloist.KEY)
+        press(words = "넣기")
+        waitFor { app.soloist.hasKey }
+        assertFalse(findAll(words = "Soloist 키").isNotEmpty() && FakeSoloist.KEY in app.report())
+        shot("setup_3", 0.8f)
+        // (a step that is done opens again, and the one that waits comes back)
+        press(words = "프로그램 받기")
+        shot("setup_3_back", 0.6f)
+        assertTrue(findAll(words = "새로 받기").isNotEmpty())
+        press(words = "연결하기")
+        shot("setup_3_again", 0.6f)
+        assertTrue(findAll(words = "새로 받기").isEmpty())
+        key(Key.Escape)
+        shot("setup_shut", 0.8f)
+        assertFalse(app.shell.setup)
+        waitFor { app.soloist.step == SpotifySoloist.Step.PAIRING }
+        shot("setup_left", 0.5f)
+        press(words = "이어서 설정")
+        shot("setup_open", 0.8f)
+        assertTrue(app.shell.setup)
+    }
+
+    @Test fun `the last step waits for a lossless song, and the hint shows it again`() {
+        signIn()
+        soloist.given()
+        EventQueue.invokeAndWait { app.device.begin(true) }
+        waitFor { app.soloist.ready }
+        EventQueue.invokeAndWait { app.shell.setup = true }
+        shot("setup_4", 0.8f)
+        soloist.say(soloist.playing())
+        waitFor { app.soloist.quality?.lossless == true }
+        shot("setup_4_done", 0.8f)
+        assertTrue(findAll { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { "무손실로 오고 있어요" in it.text } }.isNotEmpty())
     }
 }

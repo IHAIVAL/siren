@@ -23,7 +23,6 @@ import com.oneuibook.siren.next.SecureVault
 import com.oneuibook.siren.next.browse.Images
 import com.oneuibook.siren.next.core.ffi.writeTestWav
 import com.oneuibook.siren.next.desktop.shell.PcShell
-import com.oneuibook.siren.next.settings.PcSettings
 import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.HttpResponse
 import com.oneuibook.siren.next.spotify.SpotifyApi
@@ -71,7 +70,6 @@ abstract class PcWindowRig {
         }
         EventQueue.invokeAndWait {
             app = PcApp(File(dir, "app"), spotify, home, soloist.files)
-            PcSettings.page = { _, page, padding, root -> PcSettingsPage(app, page, padding, root) }
             app.browse.pickSource(Source.LOCAL)
         }
         app.folders.load()

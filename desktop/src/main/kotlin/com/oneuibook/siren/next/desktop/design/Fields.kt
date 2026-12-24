@@ -14,11 +14,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +37,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.Icon
@@ -42,25 +45,28 @@ import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.browse.SquircleShape
 
-/** One line to type in, 32 high: [icon] and [hint] in it, [end] at its right. [enter]: the key of that name. */
+/** One line to type in, 32 high: [icon] and [hint] in it, [end] at its right. [enter]: the key of that name. [secret]: dots in place of what is typed. */
 @Composable
 internal fun Field(state: TextFieldState, hint: String, modifier: Modifier = Modifier, icon: BIcon? = null, focus: FocusRequester = remember { FocusRequester() }, action: ImeAction = ImeAction.Default,
-                   focused: (Boolean) -> Unit = {}, enter: () -> Unit = {}, end: @Composable RowScope.() -> Unit = {}) {
+                   focused: (Boolean) -> Unit = {}, enter: () -> Unit = {}, secret: Boolean = false, end: @Composable RowScope.() -> Unit = {}) {
     val look = LocalLook.current
     var on by remember { mutableStateOf(false) }
     val style = ink(13.5f, look.text)
-    BasicTextField(state, modifier.height(Sizes.CONTROL.dp).focusRequester(focus).onFocusChanged { if (it.isFocused != on) { on = it.isFocused; focused(on) } }.named(hint),
-        textStyle = style, lineLimits = TextFieldLineLimits.SingleLine, cursorBrush = SolidColor(look.accent), keyboardOptions = KeyboardOptions(imeAction = action), onKeyboardAction = { enter() },
-        decorator = TextFieldDecorator { line ->
-            Row(Modifier.fillMaxSize().background(look.field, SquircleShape).border(if (on) 1.5.dp else 1.dp, if (on) look.accent else look.cardRim, SquircleShape).padding(start = 11.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (icon != null) Icon(icon, look.text2, Modifier.padding(end = 8.dp).size(16.dp))
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (state.text.isEmpty()) Words(hint, style.copy(color = look.text2))
-                    line()
-                }
-                end()
+    val field = modifier.height(Sizes.CONTROL.dp).focusRequester(focus).onFocusChanged { if (it.isFocused != on) { on = it.isFocused; focused(on) } }.named(hint)
+    val decorator = TextFieldDecorator { line ->
+        Row(Modifier.fillMaxSize().background(look.field, SquircleShape).border(if (on) 1.5.dp else 1.dp, if (on) look.accent else look.cardRim, SquircleShape).padding(start = 11.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) Icon(icon, look.text2, Modifier.padding(end = 8.dp).size(16.dp))
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                if (state.text.isEmpty()) Words(hint, style.copy(color = look.text2))
+                line()
             }
-        })
+            end()
+        }
+    }
+    val keys = KeyboardOptions(imeAction = action)
+    if (secret) BasicSecureTextField(state, field, textStyle = style, cursorBrush = SolidColor(look.accent), keyboardOptions = keys.copy(autoCorrectEnabled = false, keyboardType = KeyboardType.Password), onKeyboardAction = { enter() },
+        textObfuscationMode = TextObfuscationMode.Hidden, decorator = decorator)
+    else BasicTextField(state, field, textStyle = style, lineLimits = TextFieldLineLimits.SingleLine, cursorBrush = SolidColor(look.accent), keyboardOptions = keys, onKeyboardAction = { enter() }, decorator = decorator)
 }
 
 /** A key's name in a small frame: "Ctrl K". */

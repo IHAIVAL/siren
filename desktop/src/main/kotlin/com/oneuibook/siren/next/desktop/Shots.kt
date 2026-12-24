@@ -78,6 +78,9 @@ class Shots(private val app: PcApp, private val out: File, private val size: Str
         for (n in 1..3) { step(900) { app.shell.whole(false) }; step(900) { app.shell.whole(true) } }
         step(900) { app.shell.whole(false); app.shell.open(PanelTab.NOW) }
         step(1500) { app.browse.open(Route.Settings("playback")) }; picture("settings")
+        // (a question in the middle of the window; opened, it asks nobody for anything)
+        step(900) { app.shell.setup = true }; picture("dialog")
+        step(600) { app.shell.setup = false }
         step(6000) { if (app.store.value.playback.playing) app.play.toggle() }
         File(out, "shot_$name.txt").writeText(app.report() + "\n")
         onWindow { app.close() }

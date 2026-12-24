@@ -30,6 +30,8 @@ internal class ShellState(private val prefs: SharedPreferences) {
         private set
     var wholeTab by mutableStateOf<PanelTab?>(PanelTab.LYRICS)
         private set
+    /** The first setup of Spotify's lossless is open. */
+    var setup by mutableStateOf(false)
     /** Counts the asks for the search field (Ctrl+K). */
     var searchAsked by mutableIntStateOf(0)
         private set

@@ -39,9 +39,10 @@ import com.oneuibook.siren.next.desktop.ffi.SpotifyLabel
 import com.oneuibook.siren.next.desktop.ffi.pickFolder
 import com.oneuibook.siren.next.desktop.ffi.songQuality
 import com.oneuibook.siren.next.desktop.ffi.spotifyLabel
-import com.oneuibook.siren.next.desktop.shell.ShellState
 import com.oneuibook.siren.next.desktop.meter.Meter
 import com.oneuibook.siren.next.desktop.meter.StartTimes
+import com.oneuibook.siren.next.desktop.screens.settings.LosslessHint
+import com.oneuibook.siren.next.desktop.shell.ShellState
 import com.oneuibook.siren.next.local.Focus
 import com.oneuibook.siren.next.local.LocalPlayback
 import com.oneuibook.siren.next.local.LocalSong
@@ -102,6 +103,16 @@ import com.oneuibook.siren.next.ytm.YtmItx
 import com.oneuibook.siren.next.ytm.YtmRadio
 import com.oneuibook.siren.next.ytm.YtmStream
 import com.oneuibook.siren.next.ytm.quality
+import java.io.File
+import java.io.RandomAccessFile
+import java.time.LocalDate
+import java.util.Base64
+import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import kotlin.concurrent.thread
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -116,16 +127,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.io.File
-import java.io.RandomAccessFile
-import java.time.LocalDate
-import java.util.Base64
-import java.util.Locale
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
-import kotlin.concurrent.thread
-import kotlin.math.roundToInt
 
 /**
  * Siren on the PC behind the shared screens: what the phone's SirenApp.onCreate makes, with this PC's own files, players
@@ -138,6 +139,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     private val http = Http { method, url, headers, body -> http.request(method, url, headers, body).also { Meter.start.mark("Spotify answered") } }
     val prefs: SharedPreferences = getSharedPreferences("siren", Context.MODE_PRIVATE)
     internal val shell = ShellState(prefs)
+    internal val hint = LosslessHint(prefs)
     val trail by lazy { PcTrail(browse) }
     val desk = PcDesk()
     val shortcuts by lazy { PcKeys(this) }
@@ -272,7 +274,6 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
 
     /** Fills the first page: what this PC has of the user's, and what is kept of the accounts. The players come after it ([startPlayers]). */
     fun begin() {
-        com.oneuibook.siren.next.settings.PcSettings.page = { _, page, padding, root -> PcSettingsPage(this, page, padding, root) }
         Toast.shown = { browse.menu.say(it) }
         // (its queue from last time, not playing; then the app's own that was over it)
         folders.load { main.post { Meter.start.mark("own songs"); local.restore(); restoreMixed() } }
@@ -536,7 +537,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         if (!soloist.on) return
         val old = soloist.trouble?.kind == SoloistTrouble.Kind.OLD
         val left = soloist.daysLeft?.coerceAtLeast(0) ?: 0
-        if (!old && (soloist.daysLeft == null || left >= SOLOIST_SOON_DAYS)) return
+        if (!old && (soloist.daysLeft == null || left >= SoloistView.SOON_DAYS)) return
         if (prefs.getString("pc_soloist_told", "") == "$today") return
         prefs.edit().putString("pc_soloist_told", "$today").apply()
         say(if (old) getString(R.string.sol_say_old) else getString(R.string.sol_say_soon, left.toInt()))
@@ -896,7 +897,6 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
 
         /** The switch of Spotify's Soloist, off until the user sets it. */
         const val SOLOIST = "pc_soloist"
-        private const val SOLOIST_SOON_DAYS = 14
 
         /** How often Siren was opened on this PC, and how long the last times took to the first page. */
         private const val STARTS = "starts"

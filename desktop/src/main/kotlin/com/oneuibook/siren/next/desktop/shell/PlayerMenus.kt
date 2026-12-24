@@ -43,7 +43,7 @@ internal class PlayerMenus(private val app: PcApp, private val host: MenuHost, p
         val spotify = Quality.source(s) == Source.SPOTIFY
         val from = Quality.source(s)?.let { str(if (spotify) R.string.nav_source_spotify else if (it == Source.YTM) R.string.nav_source_ytm else R.string.nav_source_local) }
         val quality = Quality.of(s)
-        val figures = quality?.steps()?.first()?.let { if (spotify && quality == Quality.SPOTIFY_WEB) it + " · " + str(R.string.snd_song_web) else it }
+        val figures = quality?.steps()?.first()
             ?: if (Quality.spotifyApp(s)) str(R.string.quality_by_app) else null
         val song = listOfNotNull(from, figures).joinToString(" · ")
         // (another device plays: what comes out of it is its own)
@@ -52,8 +52,10 @@ internal class PlayerMenus(private val app: PcApp, private val host: MenuHost, p
                 MenuEntry(str(R.string.snd_switch_output), glyph = app.glyphOf(s.output.type)) { output() }), heading = str(R.string.quality_remote, s.output.name), anchor = host.anchor("quality"))
             return
         }
-        host.pop(listOf(MenuEntry(if (song.isEmpty()) str(R.string.snd_song_unknown) else str(R.string.snd_song_fmt, song), BIcon.WAVE),
-            MenuEntry(str(R.string.snd_output_fmt, app.out.device ?: str(R.string.pc_default_output)), glyph = Glyph.DEVICE_PC)),
+        // (the way to lossless, where songs come in less though it is on)
+        val how = if (spotify && app.hint.due) MenuEntry(str(R.string.sol_how_open), BIcon.INFO) { leave(); shell.setup = true } else null
+        host.pop(listOfNotNull(MenuEntry(if (song.isEmpty()) str(R.string.snd_song_unknown) else str(R.string.snd_song_fmt, song), BIcon.WAVE),
+            MenuEntry(str(R.string.snd_output_fmt, app.out.device ?: str(R.string.pc_default_output)), glyph = Glyph.DEVICE_PC), how),
             heading = str(R.string.pc_this), anchor = host.anchor("quality"))
     }
 

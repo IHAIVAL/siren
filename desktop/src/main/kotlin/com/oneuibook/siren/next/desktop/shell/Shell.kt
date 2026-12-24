@@ -39,8 +39,8 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
@@ -58,7 +58,6 @@ import com.oneuibook.siren.next.browse.Look
 import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.browse.MyMotionSheet
 import com.oneuibook.siren.next.browse.Win
-import com.oneuibook.siren.next.ui.tap
 import com.oneuibook.siren.next.ci.FrameStats
 import com.oneuibook.siren.next.desktop.PcApp
 import com.oneuibook.siren.next.desktop.SongNote
@@ -68,6 +67,7 @@ import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.Times
 import com.oneuibook.siren.next.desktop.frame.LocalWindowFrame
 import com.oneuibook.siren.next.desktop.screens.pc.dropped
+import com.oneuibook.siren.next.desktop.screens.settings.LosslessSetup
 import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.settings.LocalPreviewHost
 import com.oneuibook.siren.next.settings.PreviewHost
@@ -75,6 +75,7 @@ import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ui.LocalMenus
 import com.oneuibook.siren.next.ui.MenuHost
 import com.oneuibook.siren.next.ui.menuTouches
+import com.oneuibook.siren.next.ui.tap
 import java.awt.Cursor
 
 internal const val TAG_PAGE = "pc_page"
@@ -158,6 +159,7 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
                 AnimatedVisibility(whole, enter = fadeIn(tween(Times.PANEL)), exit = fadeOut(tween(Times.PAGE))) { WholePlayer(p, s, time, art) }
                 SongNote(app)
                 ItemSheets(m, actions)
+                if (shell.setup) LosslessSetup(app)
                 app.myMotionAsk?.let { MyMotionSheet(app, it) }
                 app.coverEdit?.let { j -> CoverEditor(j) { if (app.coverEdit === j) app.coverEdit = null } }
                 Menus(menus)
@@ -216,6 +218,8 @@ private fun Follow(app: PcApp, shell: ShellState) {
         val on = t.copy(liked = if (spotify) t.id.local in liked else t.liked, appLiked = (if (spotify) t.id.local else t.id.value) in checks)
         if (on != t) app.store.update { if (it.track?.id == t.id) it.copy(track = it.track?.copy(liked = on.liked, appLiked = on.appLiked)) else it }
     }
+    // (what a song from Spotify came in, for the way to lossless to be shown again)
+    LaunchedEffect(id, app.soloist.quality) { if (id?.source == Source.SPOTIFY) app.hint.heard(id.value, app.soloist.quality?.lossless) }
     LaunchedEffect(s.palette) { m.coverAccent = s.palette.corners.firstOrNull() ?: 0 }
     // (a tapped YouTube Music song's mark until the player has it)
     LaunchedEffect(id, m.opening) { m.opened(id?.value) }

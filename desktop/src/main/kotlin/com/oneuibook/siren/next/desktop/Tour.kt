@@ -42,10 +42,12 @@ class Tour(private val app: PcApp, private val out: File) {
         step { app.shell.lyrics() }
         step { app.shell.whole(false); app.shell.open(null) }
         step { app.play.next() }
-        for (p in listOf("main", "account", "ytm_account", "guide", "appearance", "look_home", "playback", "lyrics", "about")) {
+        for (p in listOf("guide", "net", "playback", "sound", "lyrics", "appearance", "look_home", "window", "about")) {
             step { app.browse.open(Route.Settings(p)) }
             step(100) { app.browse.back() }
         }
+        step { app.shell.setup = true }
+        step { app.shell.setup = false }
         step { app.shell.fold(true) }
         step { app.shell.fold(false); app.shell.open(PanelTab.NOW) }
         step { app.visible = false }

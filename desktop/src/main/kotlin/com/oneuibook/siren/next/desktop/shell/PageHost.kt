@@ -55,13 +55,14 @@ import com.oneuibook.siren.next.desktop.screens.library.LibraryScreen
 import com.oneuibook.siren.next.desktop.screens.pc.ThisPc
 import com.oneuibook.siren.next.desktop.screens.pc.ThisPcScreen
 import com.oneuibook.siren.next.desktop.screens.search.SearchScreen
+import com.oneuibook.siren.next.desktop.screens.settings.SettingsScreen
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.ytm.YtmFallback
 import java.io.File
 
 /**
  * What the page's sheet shows, [w] dp wide: the PC's own screens, and inside the same sheet the shared pages that have none yet
- * (explore, artists, the unified pages, settings). One gives way to another in a tenth of a second; each keeps where it was scrolled to.
+ * (explore, artists, the unified pages). One gives way to another in a tenth of a second; each keeps where it was scrolled to.
  */
 @Composable
 internal fun PageHost(app: PcApp, s: PlayerState, w: Float, h: Float, modifier: Modifier = Modifier) {
@@ -85,7 +86,7 @@ internal fun PageHost(app: PcApp, s: PlayerState, w: Float, h: Float, modifier: 
             AnimatedContent(key, Modifier.fillMaxSize(), transitionSpec = { fadeIn(tween(Times.PAGE)) togetherWith fadeOut(tween(Times.PAGE / 2)) }, contentAlignment = Alignment.TopStart, label = "page") { me ->
                 val (tab, depth, route) = me
                 holder.SaveableStateProvider("$tab/$depth/${route?.hashCode() ?: 0}") {
-                    val old = if (route is Route.Settings || tab == Tab.SETTINGS || tab == Tab.RECAP || route is Route.Recap) look else look.copy(page = look.card)
+                    val old = if (tab == Tab.RECAP || route is Route.Recap) look else look.copy(page = look.card)
                     val foot = if (pick != null) (SongPick.ROOM_DP + 10).dp else 0.dp
                     CompositionLocalProvider(LocalWash provides wash.takeIf { tab == Tab.HOME && route == null }, LocalSongPick provides pick) {
                         if (route == null) Root(app, a, tab, w, h, foot.value) { CompositionLocalProvider(LocalLook provides old) { it(PaddingValues(bottom = foot)) } }
@@ -93,6 +94,7 @@ internal fun PageHost(app: PcApp, s: PlayerState, w: Float, h: Float, modifier: 
                             val kept = (route as? Route.Listing)?.let { Keeps.parse(it.kind) }
                             when {
                                 route is Route.Listing && route.kind == ThisPc.KIND -> ThisPcScreen(app, a, w)
+                                route is Route.Settings -> SettingsScreen(app, route.page, w)
                                 kept != null -> LibraryScreen(app, a, kept.first, kept.second, w)
                                 else -> CompositionLocalProvider(LocalLook provides old) { Page(m, a, route, PaddingValues(bottom = foot)) }
                             }
@@ -127,7 +129,7 @@ private fun Root(app: PcApp, a: com.oneuibook.siren.next.browse.BrowseActions, t
         Tab.SONGS -> page(if (m.mode == BrowseMode.LOCAL) Route.Listing(app.getString(R.string.all_songs), LocalPages.SONGS) else Keeps.route(app, Keeps.LIKED))
         Tab.SHARED -> page(Route.Shared(null))
         Tab.RECAP -> page(Route.Recap(m.source != com.oneuibook.siren.next.state.Source.SPOTIFY))
-        Tab.SETTINGS -> page(Route.Settings("main"))
+        Tab.SETTINGS -> SettingsScreen(app, "main", w)
     }
 }
 

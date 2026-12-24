@@ -78,6 +78,9 @@ internal fun foldersOf(files: List<File>): List<String> =
     files.mapNotNull { f -> if (f.isDirectory) f else f.parentFile?.takeIf { f.extension.lowercase(Locale.ROOT) in MUSIC } }.map { it.path }.distinct()
 
 private fun take(app: PcApp, files: List<File>) {
+    // (the first setup of lossless is open: the program the user got on their own)
+    val zip = files.singleOrNull()?.takeIf { app.shell.setup && it.isFile }
+    if (zip != null) { app.main.post { app.soloist.take(zip) }; return }
     val found = foldersOf(files)
     if (found.isEmpty()) { app.say(app.getString(R.string.pc_drop_none)); return }
     val had = app.folders.scan.value.folders
