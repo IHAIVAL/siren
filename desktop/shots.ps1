@@ -1,6 +1,6 @@
 # What the app looks like and how it moves at each scale a PC may have (Shots.kt), on this machine's real screen: pictures and
 # the app's own record of its frames, start and drawing go into $Out. Run by .github/workflows/pc-probe.yml.
-param([string]$Siren, [string]$Out, [int]$Starts = 6)
+param([string]$Siren, [string]$Out, [int]$Starts = 20)
 # (CI's screen has 1024x768 px: too small for the windows people have)
 Add-Type @'
 using System;
@@ -24,20 +24,22 @@ public static class Screen {
     }
 }
 '@
-$lines = @("screen to 1920x1080: $([Screen]::To(1920, 1080))")
+# (written as it goes: a step that is stopped halfway still leaves what it had)
+function Say([string]$line) { Write-Host $line; Add-Content "$Out\shots.txt" $line }
+function Run([string]$name, [string]$scale, [string]$to, [int]$wait, [string[]]$with) {
+    $since = Get-Date
+    $app = Start-Process -PassThru -WorkingDirectory $Siren "$Siren\runtime\bin\javaw.exe" -ArgumentList (@("-Dsun.java2d.uiScale=$scale", "@app\siren.args", "--shots", "`"$to`"") + $with)
+    $null = $app.Handle # (without it the exit code is not kept)
+    $how = if ($app.WaitForExit($wait)) { "ended with $($app.ExitCode)" } else { $app.Kill(); "did not end" }
+    Copy-Item "$to\shot_*", "$to\start_*" $Out -ErrorAction SilentlyContinue
+    Say "${name}: $how after $([int]((Get-Date) - $since).TotalSeconds) s"
+}
+Say "screen to 1920x1080: $([Screen]::To(1920, 1080))"
 foreach ($size in "1500x950", "1920x1080") { foreach ($scale in "1.0", "1.25", "1.5") {
     $here = "$env:TEMP\shots"; Remove-Item -Recurse -Force $here -ErrorAction SilentlyContinue
-    $app = Start-Process -PassThru -WorkingDirectory $Siren "$Siren\runtime\bin\javaw.exe" -ArgumentList "-Dsun.java2d.uiScale=$scale", "@app\siren.args", "--shots", "`"$here`"", $size
-    if (!$app.WaitForExit(170000)) { $lines += "$size at ${scale}: did not end"; $app.Kill() } else { $lines += "$size at ${scale}: ended with $($app.ExitCode)" }
-    Copy-Item "$here\shot_*" $Out
+    Run "$size at $scale" $scale $here 170000 @($size)
 } }
 # (12-24: one start of six stood still at a half-painted first page. What comes and goes is looked for by starting many times)
 $here = "$env:TEMP\starts"; Remove-Item -Recurse -Force $here -ErrorAction SilentlyContinue
-foreach ($n in 1..$Starts) {
-    $app = Start-Process -PassThru -WorkingDirectory $Siren "$Siren\runtime\bin\javaw.exe" -ArgumentList "-Dsun.java2d.uiScale=1.25", "@app\siren.args", "--shots", "`"$here`"", "1920x1080", "short"
-    if (!$app.WaitForExit(60000)) { $lines += "start ${n}: did not end"; $app.Kill() } elseif ($app.ExitCode) { $lines += "start ${n}: ended with $($app.ExitCode)" }
-}
-Copy-Item "$here\start_*", "$here\shot_*" $Out
-$lines += "started $Starts times"
-$lines | Tee-Object "$Out\shots.txt"
-if ($lines -match "did not end|ended with [1-9]") { exit 1 }
+foreach ($n in 1..$Starts) { Run "start $n of $Starts" "1.25" $here 60000 @("1920x1080", "short") }
+if ((Get-Content "$Out\shots.txt") -match "did not end|ended with (?!0 )") { exit 1 }

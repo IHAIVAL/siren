@@ -67,11 +67,7 @@ class Shots(private val app: PcApp, private val out: File, private val size: Str
         }
         step(1500) { app.play.playLocal(songs, 0) }
         step(2000) { app.browse.select(Tab.HOME) }; picture("home")
-        // (nobody does anything and nothing moves: nothing is to be drawn either)
-        delay(1500)
-        val before = Meter.frames.idle
-        delay(STILL_MS)
-        val idle = "home stood still for ${STILL_MS / 1000} s: ${Meter.frames.idle - before} frames"
+        val idle = if (short) "" else still()
         step(1500) { app.browse.show(Tab.LIBRARY, listOf(ThisPc.route(app))) }; picture("this_pc")
         if (short) {
             step(1500) { app.browse.select(Tab.SONGS) }; picture("songs")
@@ -117,6 +113,14 @@ class Shots(private val app: PcApp, private val out: File, private val size: Str
         step(6000) { if (app.store.value.playback.playing) app.play.toggle() }
         File(out, "shot_$name.txt").writeText("$idle\n${app.report()}\n")
         onWindow { app.close() }
+    }
+
+    /** Nobody does anything and nothing moves: nothing is to be drawn either. */
+    private suspend fun still(): String {
+        delay(1500)
+        val before = Meter.frames.idle
+        delay(STILL_MS)
+        return "home stood still for ${STILL_MS / 1000} s: ${Meter.frames.idle - before} frames"
     }
 
     private suspend fun step(ms: Long, f: () -> Unit) { onWindow(f); delay(ms) }
