@@ -1,6 +1,7 @@
 package com.oneuibook.siren.next.lyrics
 
 import com.oneuibook.siren.next.core.ffi.lyricsRules
+import com.oneuibook.siren.next.settings.LyricsPrefs
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
@@ -205,6 +206,75 @@ class LyricsLookupTest {
         val t0 = System.currentTimeMillis()
         assertEquals(null, pick.find(LyricsQuery("A", "B", "", 207_000), false))
         assertTrue(System.currentTimeMillis() - t0 < 1500)
+    }
+
+    // ---------------------------------------------------------------- 12-24 "싱크가사 최우선이 애플이어야 하는데 자꾸 리릭플러스부터 잡냐"
+
+    /** Apple as the picker knows it (its id), answering after [ms]; [sure]: its answer is this very recording's; [silent]: its server did not answer. */
+    private inner class Apple(val ms: Long, val r: Lyrics?, val sure: Boolean = r != null, val silent: Boolean = false) : SyncProvider {
+        @Volatile var asked = 0
+        override val id = AppleTtml.ID
+        override val name = AppleTtml.NAME
+        override fun lookup(q: LyricsQuery, wantKorean: Boolean): Lyrics? { asked++; Thread.sleep(ms); return r }
+        override fun sure(q: LyricsQuery, l: Lyrics) = sure
+        override fun noAnswer(q: LyricsQuery) = silent
+    }
+    private fun apple(word: Boolean = false) = synced(AppleTtml.NAME, word)
+    private val lp = LyricsPrefs.SYNC[1]
+    private fun q(key: String) = LyricsQuery("Vaundy", "花占い", "", 207_000, key = key)
+
+    /** What [SyncPick.find] gives with [ids] in their order, and how long it took. */
+    private fun picked(key: String, ids: List<String>?, vararg p: SyncProvider): Triple<Lyrics?, Long, SyncPick> {
+        val pick = SyncPick(p.toList(), waitMs = 3000, graceMs = 200, topMs = 1000)
+        val t0 = System.currentTimeMillis()
+        return Triple(pick.find(q(key), false, ids, key), System.currentTimeMillis() - t0, pick)
+    }
+
+    @Test fun af1AppleFirstWinsWithLineSyncOverAnothersWordSync() {
+        val (r, _, pick) = picked("spotify:af1", null, Apple(100, apple()), Slow(lp, 0, synced("LyricsPlus", word = true)))
+        assertEquals(AppleTtml.NAME, r!!.source)
+        assertEquals(LyricsTrail.What.USED, LyricsTrail.of("spotify:af1")!!.first { it.source == AppleTtml.ID }.what)
+        assertEquals(false, pick.topMissed("spotify:af1"))
+    }
+
+    @Test fun af1ACoverFoundBySearchDoesNotWinOutright() {
+        val (r, _, pick) = picked("spotify:af1b", null, Apple(0, apple(), sure = false), Slow(lp, 50, synced("LyricsPlus", word = true)))
+        assertEquals("by the order of 12-05: word sync first", "LyricsPlus", r!!.source)
+        assertEquals("it answered", false, pick.topMissed("spotify:af1b"))
+    }
+
+    @Test fun af1AppleMovedDownHasNoPrivilege() {
+        val apple = Apple(600, apple())
+        val (r, took, pick) = picked("spotify:af1c", listOf(lp, AppleTtml.ID), apple, Slow(lp, 0, synced("LyricsPlus")))
+        assertEquals("LyricsPlus", r!!.source)
+        assertTrue("not waited for past the grace: $took ms", took < 550)
+        assertEquals(false, pick.topMissed("spotify:af1c"))
+        assertEquals(null, pick.firstAlone(q("spotify:af1c"), false, listOf(lp, AppleTtml.ID), "spotify:af1c"))
+    }
+
+    @Test fun af2AppleIsWaitedForPastTheGrace() {
+        val (r, took, _) = picked("spotify:af2", null, Apple(600, apple()), Slow(lp, 50, synced("LyricsPlus", word = true)), Slow("lrclib", 2500, synced("LRCLIB")))
+        assertEquals(AppleTtml.NAME, r!!.source)
+        assertTrue("its answer ends the wait: $took ms", took in 590..1500)
+    }
+
+    @Test fun af2AppleSayingNothingEndsTheWaitAsBefore() {
+        val (r, took, pick) = picked("spotify:af2b", null, Apple(100, null), Slow(lp, 0, synced("LyricsPlus")), Slow("lrclib", 2500, synced("LRCLIB")))
+        assertEquals("LyricsPlus", r!!.source)
+        assertTrue("the others' grace only: $took ms", took < 900)
+        assertEquals("nothing there is an answer", false, pick.topMissed("spotify:af2b"))
+    }
+
+    @Test fun af2NeverLongerThanTheFirstSourcesLimit() {
+        val (r, took, pick) = picked("spotify:af2c", null, Apple(2800, apple()), Slow(lp, 50, synced("LyricsPlus")))
+        assertEquals("LyricsPlus", r!!.source)
+        assertTrue("$took ms", took in 990..2000)
+        assertEquals(true, pick.topMissed("spotify:af2c"))
+        assertEquals("the sheet says it did not answer", LyricsTrail.What.TIMEOUT, LyricsTrail.of("spotify:af2c")!!.first { it.source == AppleTtml.ID }.what)
+        // its server down, said at once: the same
+        val (_, soon, down) = picked("spotify:af2d", null, Apple(0, null, silent = true), Slow(lp, 0, synced("LyricsPlus")))
+        assertEquals(true, down.topMissed("spotify:af2d"))
+        assertTrue("$soon ms", soon < 900)
     }
 
     private val n1 = Track(TrackId.of(Source.SPOTIFY, "next1"), "Next", "Vaundy", durationMs = 200_000)

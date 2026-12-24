@@ -21,6 +21,9 @@ const TIMEOUT_MS: u32 = 4000;
 const LENGTH_MS: i64 = 2000;
 const LIMIT: u32 = 15;
 
+/// [Got::why] when Deezer did not answer.
+pub const NO_ANSWER: &str = "deezer: no answer";
+
 /// Where an ISRC came from, for the self-test line (L6).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum From {
@@ -115,7 +118,7 @@ impl IsrcFind {
             return Got::none("no title or artist");
         }
         let Some(o) = self.search(&format!("{artist} {title}")) else {
-            return Got::none("deezer: no answer");
+            return Got::none(NO_ANSWER);
         };
         // (b84, user 12-12 "곡코드로 찾는다메", 세계의 비밀 / 융해싱크 / 주름맞추기: Spotify gives some Japanese songs Korean or
         // romanized titles, so the search by title finds nothing; then the artist's recordings of this length, whatever
