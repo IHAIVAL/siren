@@ -159,6 +159,7 @@ object SelfTest {
         player(a, app)
         art(app, now)
         myMotion(app, now)
+        shareFilm(app, now)
         phase = "round"; notifyUi()
         Round(RunEnv(a)).full(app.store.value.track != null)
         phase = "playback"; notifyUi()
@@ -1044,6 +1045,28 @@ object SelfTest {
         val line = "$clips videos (${"%.1f".format(bytes / (1024.0 * 1024.0))} MB), $photos photo crops of $kept photos (${"%.1f".format(photoBytes / (1024.0 * 1024.0))} MB), " +
             "$songs songs, $albums albums; song playing: $playing; last refused: ${store.lastRefusal ?: "-"}"
         it.done("INFO", line, null, SystemClock.elapsedRealtime() - t0)
+    }
+
+    /** 움직이는 공유 그림 (docs/SHARE_MOTION_PLAN.md §4.4): the phone's encoder makes a film of three made-up lines; which one, how long it takes, how large it is. */
+    private fun shareFilm(app: SirenApp, now: Track?) {
+        val it = add("player", "moving share picture: a film of three lyric lines")
+        val t0 = SystemClock.elapsedRealtime()
+        val f = File(com.oneuibook.siren.next.ShareProvider.dir(app), "selftest.part")
+        try {
+            val art = runCatching { app.art.once(now, now?.artUrl) }.getOrNull()
+            val words = com.oneuibook.siren.next.share.ShareCard.Words("Siren", "Siren", List(3) { n -> com.oneuibook.siren.next.browse.ShareLine("self test line ${n + 1}", "자가 진단 ${n + 1}") })
+            val out = com.oneuibook.siren.next.share.ShareCard.Look.entries.filter { art != null || it != com.oneuibook.siren.next.share.ShareCard.Look.COVER }.map { look ->
+                val a = SystemClock.elapsedRealtime()
+                val plan = com.oneuibook.siren.next.share.ShareCard.plan(look, com.oneuibook.siren.next.share.ShareCard.Size.CARD, words)
+                val m = com.oneuibook.siren.next.share.ShareMotion(plan, art, com.oneuibook.siren.next.share.ShareCard.draw(plan, art), words)
+                val b = SystemClock.elapsedRealtime()
+                val made = com.oneuibook.siren.next.share.ShareVideo.write(f, m) { }
+                "${look.name.lowercase()}: ${m.frames} frames, parts ${b - a} ms, film ${SystemClock.elapsedRealtime() - b} ms, ${f.length() / 1024} KB, ${made.w}x${made.h}, ${made.codec}"
+            }
+            it.done("PASS", out.last(), out.joinToString("\n"), SystemClock.elapsedRealtime() - t0)
+        } catch (e: Exception) {
+            it.done("WARN", "no film: " + e.javaClass.simpleName + ": " + e.message, android.util.Log.getStackTraceString(e), SystemClock.elapsedRealtime() - t0)
+        } finally { f.delete() }
     }
 
     /**

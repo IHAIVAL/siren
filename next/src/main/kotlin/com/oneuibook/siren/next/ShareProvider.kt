@@ -12,13 +12,13 @@ import java.io.File
 import java.io.FileNotFoundException
 
 /**
- * Hands one picture Siren made (of lyrics or of a song) to the app the user shares it with (old ShareProvider, as it was). Not
+ * Hands one picture or silent film Siren made (of lyrics or of a song) to the app the user shares it with (old ShareProvider, as it was). Not
  * exported: the other app reads it only through the one-time read grant on the share intent. Read-only, only plain file
  * names inside cache/share, nothing else of the app's files.
  */
 class ShareProvider : ContentProvider() {
     companion object {
-        private val NAME = Regex("^[A-Za-z0-9_-]{1,64}\\.(png|zip)$")
+        private val NAME = Regex("^[A-Za-z0-9_-]{1,64}\\.(png|mp4|zip)$")
 
         @JvmStatic fun authority(c: Context): String = c.packageName + ".share"
 
@@ -26,6 +26,9 @@ class ShareProvider : ContentProvider() {
 
         @JvmStatic fun uriFor(c: Context, name: String): Uri =
             Uri.Builder().scheme("content").authority(authority(c)).appendPath(name).build()
+
+        /** What a file of this [name] is. */
+        fun typeOf(name: String): String = when (name.substringAfterLast('.')) { "zip" -> "application/zip"; "mp4" -> "video/mp4"; else -> "image/png" }
 
         /** The file for [uri], or null when it isn't one this provider serves (a plain name of a file in [dir]). */
         @JvmStatic
@@ -42,7 +45,7 @@ class ShareProvider : ContentProvider() {
 
     override fun onCreate(): Boolean = true
 
-    override fun getType(uri: Uri): String = if (uri.lastPathSegment?.endsWith(".zip") == true) "application/zip" else "image/png"
+    override fun getType(uri: Uri): String = typeOf(uri.lastPathSegment.orEmpty())
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         if (mode != "r") throw SecurityException("read-only")

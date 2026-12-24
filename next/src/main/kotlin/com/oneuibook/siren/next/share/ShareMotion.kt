@@ -1,0 +1,254 @@
+package com.oneuibook.siren.next.share
+
+import android.graphics.Bitmap
+import android.graphics.BlendMode
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.Shader
+import android.text.Layout
+import android.text.StaticLayout
+import com.oneuibook.siren.next.art.Art
+import com.oneuibook.siren.next.browse.ShareLine
+import kotlin.math.PI
+import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/**
+ * When what happens on a moving picture (docs/SHARE_MOTION_PLAN.md §2), s: the still picture, its lines going dim, each
+ * line sung in turn, all of them whole again, the still picture. A line takes its own time in the song, its letters filled
+ * as they are sung there, but no less than [SHORT] and no more than [LONG], and all of them together [ALL] at most; without
+ * times its letters fill evenly. Pure.
+ */
+class ShareTimes(lines: List<ShareLine>) {
+    private class Fill(val at: FloatArray, val share: FloatArray)
+
+    /** How long each line is sung, and from when. */
+    val secs: FloatArray
+    val from: FloatArray
+    private val fills = lines.map { fill(it) }
+    /** The last line is whole. */
+    val sungEnd: Float
+    val length: Float
+
+    init {
+        val own = lines.map { l ->
+            l.sung?.takeIf { s -> s.spans.last().endMs > s.startMs }?.let { s -> ((s.spans.last().endMs - s.startMs) / 1000f).coerceIn(SHORT, LONG) }
+                ?: (letters(l.text, l.text.length) * LETTER).coerceIn(PLAIN_SHORT, PLAIN_LONG)
+        }
+        val k = min(1f, ALL / own.sum().coerceAtLeast(0.001f))
+        secs = FloatArray(own.size) { own[it] * k }
+        from = FloatArray(own.size)
+        var t = HEAD + DOWN
+        for (i in own.indices) { from[i] = t; t += secs[i] + GAP }
+        sungEnd = t - GAP
+        length = sungEnd + STAY + UP + TAIL
+    }
+
+    /** A line's letters sung (a share of them) over its time (a share of it). */
+    private fun fill(l: ShareLine): Fill {
+        val s = l.sung
+        val all = letters(l.text, l.text.length).toFloat()
+        val long = s?.let { (it.spans.last().endMs - it.startMs).toFloat() } ?: 0f
+        if (s == null || long <= 0f || all <= 0f) return Fill(floatArrayOf(0f, 1f), floatArrayOf(0f, 1f))
+        val at = arrayListOf(0f)
+        val share = arrayListOf(0f)
+        for (p in s.spans) {
+            // (never back, whatever the lyrics' times say)
+            at += ((p.startMs - s.startMs) / long).coerceIn(at.last(), 1f); share += share.last()
+            at += ((p.endMs - s.startMs) / long).coerceIn(at.last(), 1f); share += (letters(l.text, p.toChar) / all).coerceIn(share.last(), 1f)
+        }
+        at += 1f; share += 1f
+        return Fill(at.toFloatArray(), share.toFloatArray())
+    }
+
+    /** The strength of a letter not being sung at [t]: whole at both ends, [DIM] between. */
+    fun low(t: Float): Float = when {
+        t < HEAD -> 1f
+        t < sungEnd + STAY -> 1f + (DIM - 1f) * ease((t - HEAD) / DOWN)
+        else -> DIM + (1f - DIM) * ease((t - sungEnd - STAY) / UP)
+    }
+
+    /** How much line [i] is the one sung at [t]: up as it starts, down once the next one has. */
+    fun on(i: Int, t: Float): Float {
+        val up = ease((t - from[i] + IN) / IN)
+        return if (i == from.size - 1) up else up * (1f - ease((t - from[i + 1]) / OUT))
+    }
+
+    /** The share of line [i]'s letters sung at [t]. */
+    fun sung(i: Int, t: Float): Float {
+        val u = ((t - from[i]) / secs[i]).coerceIn(0f, 1f)
+        val f = fills[i]
+        val b = f.at.indexOfFirst { it > u }
+        if (b < 0) return 1f
+        if (b == 0) return 0f
+        return f.share[b - 1] + (f.share[b] - f.share[b - 1]) * (u - f.at[b - 1]) / (f.at[b] - f.at[b - 1])
+    }
+
+    companion object {
+        /** The still picture at the start and at the end. */
+        const val HEAD = 0.7f
+        const val TAIL = 1.3f
+        /** All lines going dim; a line coming on, and going off once the next has started; between two lines. */
+        const val DOWN = 0.45f
+        const val IN = 0.25f
+        const val OUT = 0.4f
+        const val GAP = 0.2f
+        /** The last line whole by itself, then all of them coming back. */
+        const val STAY = 0.35f
+        const val UP = 0.6f
+        const val SHORT = 1.2f
+        const val LONG = 4.5f
+        const val ALL = 12f
+        /** Lyrics without times: a letter's, and a line's at least and at most. */
+        const val LETTER = 0.14f
+        const val PLAIN_SHORT = 1.6f
+        const val PLAIN_LONG = 3.6f
+        /** A letter not sung (the lyrics page's: 0.4). */
+        const val DIM = 0.4f
+
+        /** The letters of [t] before [to], without the spaces (a picture's rows are broken at them). */
+        internal fun letters(t: String, to: Int): Int = (0 until min(to, t.length)).count { !t[it].isWhitespace() }
+        private fun ease(x: Float): Float { val u = x.coerceIn(0f, 1f); return u * u * (3f - 2f * u) }
+    }
+}
+
+/**
+ * A picture that moves (docs/SHARE_MOTION_PLAN.md; user 12-25; as a silent MP4, [ShareVideo]): [plan]'s lines sung one after another as on
+ * the lyrics page. Its parts are drawn once ([ShareCard.parts]); a frame is put together from them by a [Brush], the same
+ * way for the picker and for the film. The first frame and the last are [still], the picture as it is shared standing still.
+ * The glass card's lights drift as the player's do, out and back. Made on a worker thread.
+ */
+internal class ShareMotion(val plan: ShareCard.Plan, private val art: Art?, val still: Bitmap, words: ShareCard.Words) {
+    private val times = ShareTimes(words.lines)
+    private val parts = ShareCard.parts(plan, art)
+    private val lines = parts.spots.mapIndexed { i, s -> Line(s, ShareTimes.letters(words.lines[i].text, words.lines[i].text.length)) }
+    val frames = (times.length * FPS).roundToInt()
+
+    /** One of a line's two texts on a picture of its own at [x], [y], with room round it for its shadow. */
+    private class Text(l: StaticLayout, atX: Float, atY: Float) {
+        /** The room (a shadow is a blur of about 0.58 of its radius, gone after three of those). */
+        val m = if (l.paint.shadowLayerRadius > 0f) ceil(l.paint.shadowLayerRadius * 1.8f + 2f).toInt() else 12
+        val x = floor(atX).toInt() - m
+        val y = floor(atY).toInt() - m
+        /** Whole pixels away from the picture: its letters are as sharp as drawn in place. */
+        val inX = atX - x
+        val inY = atY - y
+        val b: Bitmap = Bitmap.createBitmap(l.width + 2 * m + 1, l.height + 2 * m + 1, Bitmap.Config.ARGB_8888).also { b ->
+            Canvas(b).apply { translate(inX, inY); l.draw(this) }
+            b.setHasMipMap(true)
+        }
+    }
+
+    private class Line(s: ShareCard.Spot, private val all: Int) {
+        private val l = s.main
+        val main = Text(l, s.x, s.y)
+        val sub = s.sub?.let { Text(it, s.x, s.subY) }
+        val rows = l.lineCount
+        /** The letters there are to fill: none of those cut off a line with too many rows. */
+        private val letters: List<Int> = run {
+            val last = rows - 1
+            val end = if (l.getEllipsisCount(last) > 0) l.getLineStart(last) + l.getEllipsisStart(last) + 1 else l.getLineVisibleEnd(last)
+            (0 until end).filter { !l.text[it].isWhitespace() }
+        }
+
+        /** Row [r] of its letters on [main]'s picture. */
+        fun row(r: Int) = Rect(0, if (r == 0) 0 else (main.inY + l.getLineTop(r)).roundToInt(), main.b.width, if (r == rows - 1) main.b.height else (main.inY + l.getLineBottom(r)).roundToInt())
+        fun rightToLeft(r: Int) = l.getParagraphDirection(r) == Layout.DIR_RIGHT_TO_LEFT
+
+        /** The row being filled with [share] of the letters sung, and the middle of the fill's edge there, px on [main]'s picture. The edge is wholly before a row as it starts on it and wholly past it at its end. */
+        fun edge(share: Float): Pair<Int, Int> {
+            val at = share * all
+            val i = min(at.toInt(), letters.size - 1)
+            if (i < 0) return 0 to 0
+            val ch = letters[i]
+            val r = l.getLineForOffset(ch)
+            val back = rightToLeft(r)
+            val left = l.getLineLeft(r)
+            val right = l.getLineRight(r)
+            val a = l.getPrimaryHorizontal(ch)
+            val b = if (ch + 1 < l.getLineVisibleEnd(r)) l.getPrimaryHorizontal(ch + 1) else if (back) left else right
+            val x = a + (b - a) * (at - i).coerceIn(0f, 1f)
+            val k = if (right > left) ((x - left) / (right - left)).coerceIn(0f, 1f) else 1f
+            return r to (main.inX + x + EDGE * (k - 0.5f)).roundToInt()
+        }
+    }
+
+    /** What a frame is made of, in whole steps: two of them the [same] look the same. [strong]: a line's sung letters and its translation; [low]: the rest. */
+    class Frame(val low: Int, val strong: IntArray, val row: IntArray, val x: IntArray, val glow: Float) {
+        val still get() = low == 255 && glow == 0f
+        fun same(o: Frame) = low == o.low && glow == o.glow && (still || strong.contentEquals(o.strong) && row.contentEquals(o.row) && x.contentEquals(o.x))
+    }
+
+    /** Frame [i] of [frames]. */
+    fun frame(i: Int): Frame {
+        val t = if (i >= frames - 1) times.length else i / FPS
+        val low = times.low(t)
+        val n = lines.size
+        val edges = List(n) { lines[it].edge(times.sung(it, t)) }
+        return Frame((low * 255).roundToInt(), IntArray(n) { ((low + (1f - low) * times.on(it, t)) * 255).roundToInt() },
+            IntArray(n) { edges[it].first }, IntArray(n) { edges[it].second }, if (parts.at != null) glow(t) else 0f)
+    }
+
+    /** The time of the glass card's lights: they go out and come back, so that the last frame meets the first. */
+    private fun glow(t: Float): Float {
+        val span = times.length - ShareTimes.TAIL - ShareTimes.HEAD
+        val u = (t - ShareTimes.HEAD) / span
+        return if (u <= 0f || u >= 1f) 0f else LIGHTS * span / (2f * PI.toFloat()) * (1f - cos(2f * PI.toFloat() * u))
+    }
+
+    /** Draws frames, one after another; one of these for each thread that does. */
+    inner class Brush {
+        private val p = Paint(Paint.FILTER_BITMAP_FLAG)
+        private val cut = Paint().apply { blendMode = BlendMode.DST_IN }
+        private var small: Bitmap? = null
+        private val src = Rect()
+        private val dst = Rect()
+
+        fun draw(c: Canvas, f: Frame) {
+            p.alpha = 255
+            if (f.still) { c.drawBitmap(still, 0f, 0f, p); return }
+            c.drawBitmap(parts.under, 0f, 0f, p)
+            // (the phone's screen draws the lights at their full size by itself)
+            parts.at?.let { at -> ShareCard.face(c, at, art, f.glow.toDouble(), if (c.isHardwareAccelerated) null else small ?: ShareCard.small(at).also { small = it }) }
+            parts.over?.let { c.drawBitmap(it, 0f, 0f, p) }
+            for ((i, l) in lines.withIndex()) {
+                val strong = f.strong[i]
+                l.sub?.let { p.alpha = strong; c.drawBitmap(it.b, it.x.toFloat(), it.y.toFloat(), p) }
+                if (strong == f.low) { p.alpha = strong; c.drawBitmap(l.main.b, l.main.x.toFloat(), l.main.y.toFloat(), p); continue }
+                val n = f.row[i]
+                band(c, l, 0, l.row(n).top, strong)
+                band(c, l, l.row(n).bottom, l.main.b.height, f.low)
+                val at = l.row(n).apply { offset(l.main.x, l.main.y) }
+                val layer = c.saveLayer(at.left.toFloat(), at.top.toFloat(), at.right.toFloat(), at.bottom.toFloat(), null)
+                band(c, l, l.row(n).top, l.row(n).bottom, 255)
+                val x = l.main.x + f.x[i].toFloat()
+                val back = l.rightToLeft(n)
+                cut.shader = LinearGradient(x - EDGE / 2f, 0f, x + EDGE / 2f, 0f, (if (back) f.low else strong) shl 24, (if (back) strong else f.low) shl 24, Shader.TileMode.CLAMP)
+                c.drawRect(at, cut)
+                c.restoreToCount(layer)
+            }
+        }
+
+        /** [l]'s letters between [top] and [bottom] of their picture. */
+        private fun band(c: Canvas, l: Line, top: Int, bottom: Int, alpha: Int) {
+            if (bottom <= top) return
+            src.set(0, top, l.main.b.width, bottom)
+            dst.set(src); dst.offset(l.main.x, l.main.y)
+            p.alpha = alpha
+            c.drawBitmap(l.main.b, src, dst, p)
+        }
+    }
+
+    companion object {
+        const val FPS = 30f
+        /** The fill's soft edge, px (the lyrics page's caption: 14dp). */
+        private const val EDGE = 37
+        /** The lights at their fastest, against the player's. */
+        private const val LIGHTS = 1.6f
+    }
+}

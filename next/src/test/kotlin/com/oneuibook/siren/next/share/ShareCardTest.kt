@@ -144,5 +144,11 @@ class ShareCardTest {
         assertNull(sp.fileFor(ctx, Uri.parse("content://" + sp.authority(ctx) + "/..%2Fprefs.xml")))
         assertNull(sp.fileFor(ctx, Uri.parse("content://" + sp.authority(ctx) + "/a/lyrics.png")))
         assertNull(sp.fileFor(ctx, sp.uriFor(ctx, "nothing.png")))
+        // a film goes the same way; one not whole yet, or anything else in the folder, is not served
+        for (n in listOf("lyrics.mp4", "lyrics.part", "lyrics.txt")) java.io.File(sp.dir(ctx), n).writeText("x")
+        assertNotNull(sp.fileFor(ctx, sp.uriFor(ctx, "lyrics.mp4")))
+        for (n in listOf("lyrics.part", "lyrics.txt")) assertNull(n, sp.fileFor(ctx, sp.uriFor(ctx, n)))
+        assertEquals(listOf("image/png", "video/mp4", "application/zip"), listOf("lyrics.png", "lyrics.mp4", "a.zip").map { n -> ShareProvider().getType(sp.uriFor(ctx, n)) })
+        assertEquals("video/mp4", ShareCard.intent(ctx, java.io.File(sp.dir(ctx), "lyrics.mp4"), "", "").getParcelableExtra(android.content.Intent.EXTRA_INTENT, android.content.Intent::class.java)!!.type)
     }
 }

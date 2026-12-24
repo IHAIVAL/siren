@@ -19,6 +19,7 @@ import com.oneuibook.siren.next.lyrics.LyricsStore
 import com.oneuibook.siren.next.share.ShareCard
 import com.oneuibook.siren.next.share.TAG_SHARE
 import com.oneuibook.siren.next.share.TAG_SHARE_GO
+import com.oneuibook.siren.next.share.TAG_SHARE_KIND
 import com.oneuibook.siren.next.share.TAG_SHARE_LINE
 import com.oneuibook.siren.next.share.TAG_SHARE_NEXT
 import com.oneuibook.siren.next.share.TAG_SHARE_OTHER
@@ -180,6 +181,53 @@ class SmallMotionShareTest : SmallMotionRig() {
         hit(TAG_SHARE_NEXT); drawn()
         assertEquals(listOf("glass"), on(TAG_SHARE_SHOT))
         back(); back(); assertFalse(up)
+    }
+
+    /** User 12-25: the lines as a silent film beside the still picture; the pictures play it in their places. */
+    @Test fun lyricsAsAFilm() {
+        start()
+        at(0f); app.browse.select(Tab.HOME); settle(900)
+        val t = app.store.value.track!!
+        val lines = List(3) { i -> ShareLine("line $i of the song") }
+        app.sharing = ShareJob(t.title, t.artist, t.artUrl, t, lines, 1); settle(900)
+        hit(TAG_SHARE_NEXT); drawn()
+        assertEquals(listOf("picture", "video"), tagged(TAG_SHARE_KIND).map { it.first })
+        assertEquals("a still picture unless another was chosen", listOf("picture"), on(TAG_SHARE_KIND))
+        hit("$TAG_SHARE_KIND:video"); drawn()
+        assertEquals(listOf("video"), on(TAG_SHARE_KIND))
+        assertEquals(listOf("cover", "page", "glass"), tagged(TAG_SHARE_SHOT).map { it.first })
+        // (the choice is above the buttons, in the screen)
+        val pill = tagged(TAG_SHARE_KIND).map { it.second.boundsInRoot }
+        val go = nodes().last { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_SHARE_GO }.boundsInRoot
+        assertTrue("$pill $go", pill.all { it.left >= 0f && it.right <= act.window.decorView.width && it.bottom <= go.top })
+        // all three move (they rest for two seconds between two rounds)
+        for (l in listOf("cover", "page", "glass")) {
+            val box = placeOf("$TAG_SHARE_SHOT:$l")!!
+            val seen = List(4) { settle(900); look(box) }
+            assertTrue(l, seen.drop(1).any { it.off(seen[0]) > 0f })
+        }
+        shadowOf(app).clearNextStartedActivities()
+        // (there is no encoder here: the person is told, and the pictures are still there to be sent)
+        hit(TAG_SHARE_GO)
+        var n = 0
+        while (textAt(str(R.string.share)) == null) { assertTrue("still making", n++ < 200); Thread.sleep(30); settle(100) }
+        assertNull(shadowOf(app).nextStartedActivity)
+        assertTrue(up)
+        assertFalse(java.io.File(ShareProvider.dir(app), "lyrics.part").exists())
+        // chosen last, chosen next time; Back goes on as before
+        back(); back(); assertFalse(up)
+        app.sharing = ShareJob(t.title, t.artist, t.artUrl, t, lines, 1); settle(900)
+        hit(TAG_SHARE_NEXT); drawn()
+        assertEquals(listOf("video"), on(TAG_SHARE_KIND))
+        hit("$TAG_SHARE_KIND:picture"); drawn()
+        placeOf("$TAG_SHARE_SHOT:page")!!.let { b -> val a = look(b); settle(1_500); assertEquals("a picture stands still", 0f, a.off(look(b)), 0f) }
+        hit(TAG_SHARE_GO)
+        assertEquals("image/png", sent()!!.type)
+        settle(600); assertFalse(up)
+        // a song is a picture
+        app.sharing = ShareJob(t.title, t.artist, t.artUrl, t, link = "x"); settle(900); drawn()
+        assertEquals(emptyList<String>(), tagged(TAG_SHARE_KIND).map { it.first })
+        back(); assertFalse(up)
     }
 
     @Test fun aSongsPicturesAndItsLinkInOneTap() {

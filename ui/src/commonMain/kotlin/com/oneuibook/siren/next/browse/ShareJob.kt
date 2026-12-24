@@ -5,8 +5,11 @@ import com.oneuibook.siren.next.lyrics.LyricsTimeline
 import com.oneuibook.siren.next.lyrics.LyricsTimeline.Shown
 import com.oneuibook.siren.next.state.Track
 
-/** A lyric line as a picture to share has it: what is sung, and its translation. */
-data class ShareLine(val text: String, val trans: String? = null)
+/** A lyric line as a picture to share has it: what is sung, its translation, and when it is sung (null: lyrics without times). */
+data class ShareLine(val text: String, val trans: String? = null, val sung: ShareSung? = null)
+
+/** A line's own time in the song: its letters are sung from [startMs] on, piece by piece ([LyricsTimeline.Shown.spans]). */
+data class ShareSung(val startMs: Long, val spans: List<LyricsTimeline.Span>)
 
 /**
  * What the share screen is up for (docs/LYRICS_SHARE_PLAN.md; the phone's share/ShareScreen, the PC draws no pictures).
@@ -26,7 +29,9 @@ class ShareJob(
 
         /** [t]'s lyrics [words], the line [at] of their [rows] chosen. */
         fun lyrics(t: Track, words: Lyrics, at: Int) =
-            ShareJob(t.title, t.artist, t.artUrl, t, rows(words).map { ShareLine(it.text, it.caption) }, at)
+            ShareJob(t.title, t.artist, t.artUrl, t, rows(words).map { ShareLine(it.text, it.caption, sung(it)) }, at)
+
+        private fun sung(l: Shown): ShareSung? = if (l.startMs < 0 || l.spans.isEmpty()) null else ShareSung(l.startMs, l.spans)
 
         /** The row sung at [posMs] (as [Lyrics.lineAt]); -1 before the first and for lyrics without times. */
         fun sung(rows: List<Shown>, posMs: Long): Int = rows.indexOfLast { it.startMs in 0..posMs + 80 }
