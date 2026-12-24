@@ -99,7 +99,8 @@ class SelfCheck(private val app: PcApp, private val out: File) {
 
     /**
      * The mouse, which leaves the list where it is and turns it with its wheel; the way a finger's drag goes (the machine has none,
-     * so its mouse is taken for one); the right button's menu, the whole screen and back, and the mouse's button back.
+     * so its mouse is taken for one); the right button's menu; a song found by what is typed, and two presses that play one;
+     * the whole screen and back, and the mouse's button back.
      */
     private suspend fun hands(window: ComposeWindow) {
         onWindow { window.toFront() }
@@ -114,7 +115,11 @@ class SelfCheck(private val app: PcApp, private val out: File) {
             for (i in 1..20) robot.mouseMove(at.x + w / 4, at.y + h * 3 / 4 - h * i / 40)
             robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK)
         }
+        fun press(y: Int) { robot.mouseMove(at.x + w / 4, y); robot.mousePress(InputEvent.BUTTON1_DOWN_MASK); robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK) }
+        // (the song that is pulled at later is picked already: it looks the same afterwards)
+        press(at.y + h * 3 / 4)
         val before = seen("songs") ?: return
+        if (app.store.value.track != null) wrong += "one press played a song"
         if (!app.touch.startsWith("ok, ") || "every" in app.touch) wrong += "touch: ${app.touch}"
         pull()
         // (nothing on the page moves by itself. A list turned by whole rows differs only in the songs' numbers)
@@ -134,6 +139,20 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         fun key(k: Int) { robot.keyPress(k); robot.keyRelease(k) }
         key(KeyEvent.VK_ESCAPE)
         delay(700)
+        fun find() { robot.keyPress(KeyEvent.VK_CONTROL); key(KeyEvent.VK_F); robot.keyRelease(KeyEvent.VK_CONTROL) }
+        find(); delay(500)
+        key(KeyEvent.VK_1); key(KeyEvent.VK_2); delay(500)
+        seen("find")
+        key(KeyEvent.VK_DOWN); key(KeyEvent.VK_ENTER)
+        waitFor(5) { app.store.value.track != null }
+        if (app.store.value.track?.title != "곡 12") wrong += "Ctrl+F, 12, down, Enter played ${app.store.value.track?.title}"
+        find(); delay(500)
+        key(KeyEvent.VK_ESCAPE); key(KeyEvent.VK_ESCAPE); delay(700)
+        press(at.y + h / 2); press(at.y + h / 2)
+        // (that one was found alone; now the others are there to go on with)
+        waitFor(5) { app.queueEntries().size > 1 }
+        if (app.queueEntries().size <= 1) wrong += "two presses played nothing"
+        seen("played")
         val was = window.bounds
         key(KeyEvent.VK_F11)
         delay(1500)
