@@ -94,6 +94,19 @@ mod rules {
         }
     }
 
+    /// One of the mouse's buttons on the side, pressed over the title bar, as Windows says the same of the page: which one it is
+    /// stays in the upper half, below it the title bar's place gives way to the button that is held.
+    pub fn side_button(hit: usize) -> usize {
+        let which = hit >> 16 & 0xffff;
+        // (MK_XBUTTON1 and MK_XBUTTON2)
+        let held = match which {
+            1 => 0x20,
+            2 => 0x40,
+            _ => 0,
+        };
+        which << 16 | held
+    }
+
     impl FramePlaces {
         pub fn button(&self, x: i32, y: i32) -> Option<FrameButton> {
             let at = |p: &Option<FramePlace>| p.is_some_and(|p| p.has(x, y));
@@ -170,6 +183,13 @@ mod rules {
         }
 
         #[test]
+        fn a_side_button_over_the_row_is_the_same_button_over_the_page() {
+            // (2: the title bar, 12: the upper edge)
+            assert_eq!(side_button(1 << 16 | 2), 1 << 16 | 0x20);
+            assert_eq!(side_button(2 << 16 | 12), 2 << 16 | 0x40);
+        }
+
+        #[test]
         fn the_buttons_reach_the_edge_and_the_corner() {
             let p = places();
             assert_eq!(p.spot(870, 0, 1000, 8), FrameSpot::Minimize);
@@ -222,7 +242,8 @@ mod os {
         SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SendMessageW, SetWindowLongPtrW,
         SetWindowPos, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, WM_CAPTURECHANGED, WM_NCCALCSIZE, WM_NCDESTROY,
         WM_NCHITTEST, WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCMOUSEMOVE, WM_NCRBUTTONUP,
-        WM_SYSCOMMAND, WNDPROC, WS_THICKFRAME,
+        WM_NCXBUTTONDBLCLK, WM_NCXBUTTONDOWN, WM_NCXBUTTONUP, WM_SYSCOMMAND, WM_XBUTTONDOWN, WM_XBUTTONUP, WNDPROC,
+        WS_THICKFRAME,
     };
 
     /// (Windows' controls name it, which nothing else here needs)
@@ -542,6 +563,22 @@ mod os {
             WM_NCRBUTTONUP if hit.0 as u32 == HTCAPTION => {
                 menu(w, point(l));
                 Some(LRESULT(0))
+            }
+            // (the mouse's buttons on the side go back and forward wherever the pointer is; Java hears only of those over the page)
+            WM_NCXBUTTONDOWN | WM_NCXBUTTONDBLCLK | WM_NCXBUTTONUP if under(w, l).is_some() => {
+                let mut p = point(l);
+                let what = if message == WM_NCXBUTTONUP {
+                    WM_XBUTTONUP
+                } else {
+                    WM_XBUTTONDOWN
+                };
+                // SAFETY: the point is written during the call; numbers alone go to this process's own window.
+                unsafe {
+                    let _ = ScreenToClient(w, &mut p);
+                    let to = LPARAM((p.y as isize & 0xffff) << 16 | (p.x as isize & 0xffff));
+                    let _ = PostMessageW(Some(w), what, WPARAM(super::rules::side_button(hit.0)), to);
+                }
+                Some(LRESULT(1))
             }
             WM_CAPTURECHANGED => {
                 tell(None, false);

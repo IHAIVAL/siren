@@ -277,12 +277,16 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         key(KeyEvent.VK_ESCAPE)
         delay(1500)
         if (window.bounds != was) wrong += "the window came back from F11 as ${window.bounds}, was $was"
-        onWindow { app.browse.open(Route.Settings("net")) }
-        delay(700)
-        picture(window, "settings")
-        robot.mousePress(InputEvent.getMaskForButton(4)); robot.mouseRelease(InputEvent.getMaskForButton(4))
-        delay(700)
-        if (app.browse.stack().isNotEmpty()) wrong += "the mouse's button did not go back"
+        // (over the page, and over the window's upper row, which is Windows' own place)
+        for ((where, y) in listOf("the page" to at.y + h / 2, "the upper row" to at.y + 3)) {
+            onWindow { app.browse.open(Route.Settings("net")) }
+            robot.mouseMove(at.x + w * 3 / 4, y)
+            delay(700)
+            picture(window, "settings")
+            robot.mousePress(InputEvent.getMaskForButton(4)); robot.mouseRelease(InputEvent.getMaskForButton(4))
+            delay(700)
+            if (app.browse.stack().isNotEmpty()) { wrong += "the mouse's button did not go back over $where"; onWindow { app.browse.back() } }
+        }
     }
 
     /** The icon in the tray and the buttons over the taskbar, as far as they go without a hand; and the window into the tray and back. */
