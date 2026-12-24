@@ -39,12 +39,11 @@ jobs:
           A=$(dirname "$(find z -name siren.args)")
           mkdir j c && cp "$A"/*.jar j/ && rm -f j/skiko*
           cat "$A/siren.args" | head -40
-          javac -nowarn -cp 'j/*' -d c .github/pc-song/P.java 2>&1 | grep -A3 error || true
+          javac -nowarn -cp 'j/*' -d c .github/pc-song/*.java 2>&1 | grep -A3 error || true
       - name: Songs
         run: |
           S=':'; [ "$RUNNER_OS" = Windows ] && S=';'
           IN='-Dcookie=SAPISID=siren/check;__Secure-3PAPISID=siren/check;SID=siren.check;LOGIN_INFO=siren'
           go() { echo "=== $*"; timeout 150 java -Djdk.httpclient.HttpClient.log=requests,errors "$@" 2>&1 | cut -c1-260 | grep -v SLF4J || true; }
-          go "$IN" -cp "c${S}j/*" P dQw4w9WgXcQ lYBUbBu4W08 i_Q88T1HI_w
-          go "$IN" -Dh1=1 -cp "c${S}j/*" P dQw4w9WgXcQ lYBUbBu4W08
+          for i in 1 2 3; do go -cp "c${S}j/*" Q dQw4w9WgXcQ lYBUbBu4W08 i_Q88T1HI_w; done
           go -cp "c${S}j/*" P dQw4w9WgXcQ lYBUbBu4W08
