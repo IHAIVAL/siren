@@ -222,4 +222,26 @@
     <string name="pc_set_level_by">音量をそろえる基準</string>
     <string name="pc_set_install">インストール</string>
     <string name="pc_set_try">試す</string>
+    <!-- The phone's texts that speak of a phone, said for a PC: these take their place (ui/strings.gradle.kts) -->
+    <string name="source_local">このPCの音楽</string>
+    <string name="nav_source_local">このPC</string>
+    <string name="this_phone">このPC</string>
+    <string name="queue_only_spotify">このPCではSpotifyの曲だけを再生できます</string>
+    <string name="search_in_local">このPCの音楽から検索</string>
+    <string name="exp_device_genres">このPCのジャンル</string>
+    <string name="exp_device_folders">このPCのフォルダー</string>
+    <string name="home_device_albums">このPCのアルバム</string>
+    <string name="crossfade_note">クロスフェード: このPCの音楽は曲が変わるときに2曲が重なります。Siren内のSpotifyは一度に1曲しか再生できないため、曲の終わりが小さくなり次の曲が大きくなります。</string>
+    <string name="ytm_search_note">YouTube Music から再生します。YouTube で再生できないときは、このPCか Spotify の同じ曲を再生します。</string>
+    <string name="ytm_finding">このPCと Spotify で探しています…</string>
+    <string name="ytm_miss_not_found">このPCにも Spotify にも同じ曲が見つかりませんでした。</string>
+    <string name="ytm_miss_signed_out">このPCにはありません。Spotify にログインすると、そちらも探します。</string>
+    <string name="ytm_miss_failed">このPCにはなく、Spotify の検索に失敗しました。もう一度クリックしてください。</string>
+    <string name="upl_subtitle">SpotifyとこのPCの曲をひとつに</string>
+    <string name="upl_fallback_local">このPCにある同じ曲を再生します</string>
+    <string name="upl_fallback_local_name">このPCにある同じ名前の曲を再生します。別バージョンの可能性があります</string>
+    <string name="upl_ask_yes_local">このPCの曲で再生</string>
+    <string name="upl_empty">SpotifyとこのPCの曲をまとめる共有プレイリストを作成しましょう。</string>
+    <string name="sync_skipped_files">このPCの音楽ファイル%1$d曲はアプリにだけ残ります。</string>
+    <string name="sync_local_only">このPCの音楽ファイルはSpotifyにアップロードできません。</string>
 </resources>

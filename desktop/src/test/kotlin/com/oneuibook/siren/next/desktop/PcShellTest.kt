@@ -6,6 +6,7 @@ import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
 import com.oneuibook.siren.next.browse.Route
+import com.oneuibook.siren.next.browse.TABLE_FROM
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.TAG_CARD
@@ -402,7 +403,11 @@ class PcShellTest : PcWindowRig() {
     @Test fun `the left menu and the panel give way to the page`() {
         assertEquals(Sizes.SIDE, ShellState.side(1280f, false))
         assertEquals(Sizes.SIDE_FOLDED, ShellState.side(1280f, true))
-        assertEquals(Sizes.SIDE_FOLDED, ShellState.side(1100f, false))
+        // (the window as it opens first is 1186 dp inside at 125 %)
+        assertEquals(Sizes.SIDE, ShellState.side(1100f, false))
+        assertEquals(Sizes.SIDE_FOLDED, ShellState.side(1099f, false))
+        // (however wide the panel was drawn, the page's songs stand in their table)
+        for (w in listOf(1100f, ShellState.BESIDE)) assertTrue("$w", ShellState.page(w, false, Sizes.PANEL_MAX.toFloat()) >= TABLE_FROM)
         // (under it the panel lies over the page, which keeps its width)
         assertEquals(ShellState.page(860f, false, null), ShellState.page(860f, false, 320f), 0f)
         assertEquals(320f + Sizes.GAP, ShellState.page(1280f, false, null) - ShellState.page(1280f, false, 320f), 0f)

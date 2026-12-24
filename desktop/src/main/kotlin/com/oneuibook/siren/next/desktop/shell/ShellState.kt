@@ -75,7 +75,7 @@ internal class ShellState(private val prefs: SharedPreferences) {
         private const val FOLDED = "pc_menu_folded"
 
         /** dp of the window from where on the left menu has its names, and from where on the panel stands beside the page. */
-        const val ALL_THREE = 1180f
+        const val ALL_THREE = 1100f
         const val BESIDE = 900f
 
         fun side(window: Float, folded: Boolean): Int = if (window < ALL_THREE || folded) Sizes.SIDE_FOLDED else Sizes.SIDE

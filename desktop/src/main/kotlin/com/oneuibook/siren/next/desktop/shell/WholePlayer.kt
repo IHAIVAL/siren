@@ -107,7 +107,7 @@ internal fun WholePlayer(p: Player, s: PlayerState, time: PlayTime, art: Art?) {
                 if (side == PanelTab.QUEUE) QueueView(p, s, Modifier.padding(bottom = 12.dp), now = false)
                 else LyricsSide(p, s, whole = true)
             }
-            Row(Modifier.padding(start = 12.dp, top = 6.dp).kept().height(Sizes.CONTROL.dp).testTag(TAG_WHOLE_CLOSE).hit({ p.shell.whole(false) }, mark = Mark.BUTTON).background(Color.White.copy(alpha = 0.16f), SquircleShape)
+            Row(Modifier.padding(start = 12.dp, top = 6.dp).kept().height(Sizes.CONTROL.dp).testTag(TAG_WHOLE_CLOSE).hit({ p.shell.whole(false) }, mark = Mark.BUTTON).background(PLATE, SquircleShape).border(1.dp, Color.White.copy(alpha = 0.12f), SquircleShape)
                 .padding(start = 8.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Chevron(Color.White, box = 14)
                 Words(stringResource(R.string.close), ink(13.5f, Color.White, STRONG), Modifier.padding(start = 6.dp))
@@ -145,7 +145,7 @@ private fun PlayCard(p: Player, s: PlayerState, time: PlayTime, w: Float, modifi
     val soft = white.copy(alpha = 0.68f)
     val card = RoundedCornerShape(20.dp)
     val rail = white.copy(alpha = 0.24f)
-    Column(modifier.width(w.dp).height(WholeSpot.CARD.dp).testTag(TAG_CARD_PLAYER).background(Color(0xFF0C0C10).copy(alpha = 0.46f), card).border(1.dp, white.copy(alpha = 0.12f), card)
+    Column(modifier.width(w.dp).height(WholeSpot.CARD.dp).testTag(TAG_CARD_PLAYER).background(PLATE, card).border(1.dp, white.copy(alpha = 0.12f), card)
         .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -168,3 +168,5 @@ private fun PlayCard(p: Player, s: PlayerState, time: PlayTime, w: Float, modifi
 }
 
 private val GROUND = Color(0xFF0B0B0D)
+/** What lies under white words over the cover: they are to be read over a white cover too. */
+private val PLATE = Color(0xFF0C0C10).copy(alpha = 0.46f)

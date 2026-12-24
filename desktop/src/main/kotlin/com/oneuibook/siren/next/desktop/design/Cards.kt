@@ -48,6 +48,7 @@ import com.oneuibook.siren.next.browse.SourceMarks
 import com.oneuibook.siren.next.browse.mouseRail
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ui.Glyph
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 internal const val TAG_CARD = "pc_card"
@@ -99,25 +100,40 @@ internal fun ShelfHead(title: String, modifier: Modifier = Modifier, rail: LazyL
         if (all != null) WordLink(stringResource(R.string.show_all), onClick = all)
         if (rail != null && (rail.canScrollBackward || rail.canScrollForward)) {
             val scope = rememberCoroutineScope()
-            fun turn(way: Int) = scope.launch { rail.animateScrollBy(way * (rail.layoutInfo.viewportSize.width * 0.9f), tween(260)) }
+            fun turn(way: Int) = scope.launch { rail.animateScrollBy(rail.turn(way), tween(260)) }
             IconButton(BIcon.BACK, stringResource(R.string.a11y_back), Modifier.padding(start = 6.dp), size = 13, box = 28, ground = look.under, enabled = rail.canScrollBackward) { turn(-1) }
             IconButton(BIcon.CHEVRON, stringResource(R.string.pc_forward), Modifier.padding(start = 6.dp), size = 13, box = 28, ground = look.under, enabled = rail.canScrollForward) { turn(1) }
         }
     }
 }
 
-/** A shelf: its head and its cards in one row, as wide as fill the page ([room] dp of it). [edge]: the page's sides, over which the row runs. */
+/** How far ‹ › goes: as many whole cards as stand there, to where one begins; where they are of many widths, most of what is seen. */
+private fun LazyListState.turn(way: Int): Float {
+    val at = layoutInfo
+    val room = at.viewportSize.width - at.beforeContentPadding - at.afterContentPadding
+    val first = at.visibleItemsInfo.firstOrNull() ?: return 0f
+    if (at.visibleItemsInfo.any { it.size != first.size }) return way * room * 0.9f
+    val step = first.size + at.mainAxisItemSpacing
+    val here = firstVisibleItemIndex + firstVisibleItemScrollOffset / step.toFloat()
+    val to = here.roundToInt() + way * ((room + at.mainAxisItemSpacing) / step).coerceAtLeast(1)
+    return (to - here) * step
+}
+
+/** A shelf: its head and its cards in one row, as wide as fill the page ([room] dp of it). [edge]: the page's sides, where the row ends too: no part of a card looks in there. */
 @Composable
 internal fun <T> Shelf(title: String, l: List<T>, room: Float, edge: Int = Sizes.EDGE, all: (() -> Unit)? = null, card: @Composable (T, Float) -> Unit) {
     val rail = rememberLazyListState()
     val size = Sizes.card(room)
     Column {
         ShelfHead(title, Modifier.padding(horizontal = edge.dp), rail, all)
-        LazyRow(Modifier.fillMaxWidth().mouseRail(rail), rail, PaddingValues(horizontal = edge.dp), horizontalArrangement = Arrangement.spacedBy(Sizes.CARD_GAP.dp)) {
+        // (a little over them, for the ring at the keyboard)
+        LazyRow(Modifier.padding(horizontal = (edge - RING).dp).fillMaxWidth().mouseRail(rail), rail, PaddingValues(horizontal = RING.dp), horizontalArrangement = Arrangement.spacedBy(Sizes.CARD_GAP.dp)) {
             itemsIndexed(l) { _, x -> card(x, size) }
         }
     }
 }
+
+private const val RING = 6
 
 /** Cards in rows down a page; within its list. */
 internal fun <T> LazyListScope.grid(name: String, l: List<T>, room: Float, edge: Int = Sizes.EDGE, key: (T) -> Any, card: @Composable (T, Float) -> Unit) {

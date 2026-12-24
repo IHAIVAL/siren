@@ -222,4 +222,26 @@
     <string name="pc_set_level_by">Level by</string>
     <string name="pc_set_install">Install</string>
     <string name="pc_set_try">Try</string>
+    <!-- The phone's texts that speak of a phone, said for a PC: these take their place (ui/strings.gradle.kts) -->
+    <string name="source_local">On this PC</string>
+    <string name="nav_source_local">This PC</string>
+    <string name="this_phone">This PC</string>
+    <string name="queue_only_spotify">Only Spotify songs play on this PC</string>
+    <string name="search_in_local">Search on this PC</string>
+    <string name="exp_device_genres">Genres on this PC</string>
+    <string name="exp_device_folders">Folders on this PC</string>
+    <string name="home_device_albums">Albums on this PC</string>
+    <string name="crossfade_note">Crossfade: songs on this PC overlap as they change. Spotify in Siren plays one song at a time, so the end fades out and the next song fades in.</string>
+    <string name="ytm_search_note">Songs play from YouTube Music. When YouTube won\'t play one, the same song from this PC or Spotify plays.</string>
+    <string name="ytm_finding">Looking for it on this PC and Spotify…</string>
+    <string name="ytm_miss_not_found">The same song isn\'t on this PC or Spotify.</string>
+    <string name="ytm_miss_signed_out">It isn\'t on this PC. Sign in to Spotify to look there too.</string>
+    <string name="ytm_miss_failed">It isn\'t on this PC, and the Spotify search failed. Click to try again.</string>
+    <string name="upl_subtitle">Mix Spotify and this PC\'s music</string>
+    <string name="upl_fallback_local">Playing the same song from this PC\'s music</string>
+    <string name="upl_fallback_local_name">Playing a song with the same name from this PC\'s music. It may be another version</string>
+    <string name="upl_ask_yes_local">Play this PC\'s song</string>
+    <string name="upl_empty">Create a shared playlist to mix Spotify and this PC\'s songs together.</string>
+    <string name="sync_skipped_files">%1$d music files on this PC stay in the app.</string>
+    <string name="sync_local_only">Music files on this PC cannot go to Spotify.</string>
 </resources>

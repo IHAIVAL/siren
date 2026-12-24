@@ -222,4 +222,26 @@
     <string name="pc_set_level_by">평준화 기준</string>
     <string name="pc_set_install">설치</string>
     <string name="pc_set_try">해 보기</string>
+    <!-- The phone's texts that speak of a phone, said for a PC: these take their place (ui/strings.gradle.kts) -->
+    <string name="source_local">이 PC의 음악</string>
+    <string name="nav_source_local">이 PC</string>
+    <string name="this_phone">이 PC</string>
+    <string name="queue_only_spotify">이 PC에서는 Spotify 곡만 재생할 수 있어요</string>
+    <string name="search_in_local">이 PC의 음악에서 검색</string>
+    <string name="exp_device_genres">이 PC의 장르</string>
+    <string name="exp_device_folders">이 PC의 폴더</string>
+    <string name="home_device_albums">이 PC의 앨범</string>
+    <string name="crossfade_note">크로스페이드: 이 PC의 음악은 곡이 바뀔 때 두 곡이 겹칩니다. Siren 안의 Spotify는 한 번에 한 곡만 재생할 수 있어서 곡 끝이 줄어들고 다음 곡이 커집니다.</string>
+    <string name="ytm_search_note">YouTube Music에서 바로 재생해요. YouTube가 재생을 막으면 이 PC나 Spotify의 같은 곡을 재생해요.</string>
+    <string name="ytm_finding">이 PC와 Spotify에서 찾는 중…</string>
+    <string name="ytm_miss_not_found">이 PC와 Spotify에서 같은 곡을 찾지 못했어요.</string>
+    <string name="ytm_miss_signed_out">이 PC에 없어요. Spotify에 로그인하면 거기서도 찾아요.</string>
+    <string name="ytm_miss_failed">이 PC에 없고 Spotify 검색이 실패했어요. 다시 눌러 보세요.</string>
+    <string name="upl_subtitle">Spotify와 이 PC의 음악을 하나로 묶기</string>
+    <string name="upl_fallback_local">이 PC에 있는 같은 곡으로 재생해요</string>
+    <string name="upl_fallback_local_name">이 PC에 있는 이름이 같은 곡으로 재생해요. 다른 버전일 수 있어요</string>
+    <string name="upl_ask_yes_local">이 PC의 음악으로 재생</string>
+    <string name="upl_empty">Spotify 곡과 이 PC의 음악을 함께 묶는 공용 플레이리스트를 만들어 보세요.</string>
+    <string name="sync_skipped_files">이 PC의 음악 파일 %1$d곡은 앱에만 남아요.</string>
+    <string name="sync_local_only">이 PC의 음악 파일은 Spotify에 올릴 수 없어요.</string>
 </resources>
