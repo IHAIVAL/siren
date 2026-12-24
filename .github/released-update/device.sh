@@ -28,6 +28,13 @@ start() { adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 > /dev/
 version() { adb shell dumpsys package $PKG | grep -m1 versionName | tr -d ' \r' | cut -d= -f2; }
 keep() { rm -rf "$OUT/$1"; mkdir -p "$OUT/$1"; adb shell "cd /data/data/$PKG && tar cf /sdcard/keep.tar shared_prefs files 2> /dev/null"; adb pull /sdcard/keep.tar "$OUT/$1/keep.tar" > /dev/null; tar xf "$OUT/$1/keep.tar" -C "$OUT/$1"; }
 
+why() { # what became of the download, the app's check and Android's installer
+  adb logcat -d > "$OUT/logcat.txt"
+  echo "--- the file"; adb shell "ls -l /sdcard/Android/data/$PKG/files/Download"; adb shell "sha256sum /sdcard/Android/data/$PKG/files/Download/*"; sha256sum "$DIST/siren-$NEW.apk"
+  echo "--- the download"; adb shell content query --uri content://downloads/all_downloads --projection _id:status:current_bytes:total_bytes:mediaprovider_uri
+  echo "--- the log"; grep -iE "DownloadManager|DownloadProvider|DownloadThread|PackageInstaller|InstallStart|InstallStaging|package-archive|parse package|ApkSign|Toast|Background activity|$PKG" "$OUT/logcat.txt" | grep -vE "chatty|gralloc|OpenGL" | cut -c1-260 | tail -120
+  echo "--- the installer, opened by hand"; adb shell "id=\$(content query --uri content://downloads/all_downloads --projection _id | tail -1 | sed 's/.*_id=//'); am start -a android.intent.action.VIEW -t application/vnd.android.package-archive -d content://downloads/all_downloads/\$id --grant-read-uri-permission"; sleep 8; texts; shot by_hand; }
+
 adb wait-for-device; adb root > /dev/null; sleep 3; adb wait-for-device
 echo "abis: $(adb shell getprop ro.product.cpu.abilist)"
 adb shell settings put global hide_error_dialogs 1; adb shell svc power stayon true
@@ -51,8 +58,10 @@ for i in 1 2 3; do
   texts; adb shell am force-stop $PKG; sleep 30
   adb shell "cd /data/data/$PKG/shared_prefs && for f in *.xml; do if grep -q update_last \$f; then grep -v update_last \$f > /data/local/tmp/p.xml; cat /data/local/tmp/p.xml > \$f; fi; done"
 done
+adb logcat -G 16M; adb logcat -c; shot offer_again
 tap Update || { fail "no Update button"; exit 1; }
-if wait_for 120 "Do you want to update[^\"]*"; then shot installer; tap Update; else texts; fail "Android's installer never opened (download or signature)"; exit 1; fi
+for _ in 1 2 3 4 5 6; do shot after_update; sleep 2; done
+if wait_for 120 "Do you want to update[^\"]*"; then shot installer; tap Update; else texts; why; fail "Android's installer never opened (download or signature)"; exit 1; fi
 for _ in $(seq 1 30); do [ "$(version)" = "$NEW" ] && break; sleep 3; done
 shot installed
 if [ "$(version)" = "$NEW" ]; then note "updated to $(version) ($(adb shell dumpsys package $PKG | grep -m1 -o 'versionCode=[0-9]*'))"; else fail "still $(version)"; exit 1; fi
