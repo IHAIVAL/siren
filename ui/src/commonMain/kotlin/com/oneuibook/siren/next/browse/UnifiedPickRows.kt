@@ -7,20 +7,22 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.R
@@ -31,7 +33,8 @@ import com.oneuibook.siren.next.ytm.YtmLink
 
 /*
  * The unified home's rows of recommendations, drawn (docs/UNIFIED_GAPS_PLAN.md §3.2; what they hold: [UnifiedPicks]).
- * None of them scales at the edge: only the three rows the user picked do (HomeMotionTest).
+ * Rows of covers fold at the right edge as Spotify home's do ([RailWidth]; user 12-24 "앨범 스크롤할때 늘어나는 그게 없음"); a row
+ * with artists or songs in it, and the charts' tiles, stay as they are.
  */
 
 /** A row of covers of several sources, each with its source's mark; null: being read. Empty, there is no row. */
@@ -40,8 +43,8 @@ internal fun MarkedRail(m: BrowseModel, a: BrowseActions, title: Int, number: In
     if (items?.isEmpty() == true) return
     Column {
         SectionTitle(stringResource(title), number)
-        if (items == null) Rail(List(6) { it }, size) { _, _ -> CoverCard(null, size, null) }
-        else Rail(items, size, key = { it.uri }) { _, it -> MarkedCard(it, size) { m.openItem(it, a) } }
+        if (items == null) Rail(List(6) { it }, size, scaled = true) { _, _ -> CoverCard(null, size, null) }
+        else Rail(items, size, key = { it.uri }, scaled = RailWidth.holdsCovers(items)) { _, it -> MarkedCard(it, size) { m.openItem(it, a) } }
     }
 }
 
@@ -53,10 +56,20 @@ internal fun MarkedCard(it: BrowseItem, size: Dp, onClick: () -> Unit) {
     val tile = rememberTile(it, COVER_CARD_ROUND)
     Box(Modifier.tile(tile)) {
         CoverCard(it, size, tile, null, onClick)
-        Box(Modifier.size(size)) {
-            Box(Modifier.align(Alignment.TopEnd).padding(7.dp).testTag(TAG_CARD_MARK)) { SourceMarks(listOf(from), 20.dp) }
+        Box(Modifier.size(size).clipRailCard(LocalRailCard.current, RoundedCornerShape(COVER_CARD_ROUND))) {
+            Box(Modifier.atCorner(7.dp).testTag(TAG_CARD_MARK)) { SourceMarks(listOf(from), 20.dp) }
         }
     }
+}
+
+/**
+ * At the card's top right corner, [gap] from its edges, and in with it as a folding rail narrows the card; on one too narrow
+ * for that [gap] from its left edge, cut where the card ends as its words are ([keepRailText]). As large as ever.
+ */
+private fun Modifier.atCorner(gap: Dp): Modifier = layout { mm, c ->
+    val g = gap.roundToPx()
+    val p = mm.measure(Constraints())
+    layout(c.maxWidth, p.height + g) { p.placeRelative(maxOf(g, c.maxWidth - g - p.width), g) }
 }
 
 internal const val TAG_CARD_MARK = "card_mark"
@@ -68,8 +81,8 @@ internal fun MixesRow(m: BrowseModel, a: BrowseActions, title: Int, number: Int,
     if (cards.isEmpty() && own != null) return
     Column {
         SectionTitle(stringResource(title), number)
-        if (own == null) Rail(List(6) { it }, size) { _, _ -> CoverCard(null, size, null) }
-        else Rail(cards, size, key = { if (it is SirenMix) it.uri else (it as BrowseItem).uri }) { _, it ->
+        if (own == null) Rail(List(6) { it }, size, scaled = true) { _, _ -> CoverCard(null, size, null) }
+        else Rail(cards, size, key = { if (it is SirenMix) it.uri else (it as BrowseItem).uri }, scaled = cards.all { it is SirenMix || RailWidth.isCover(it as BrowseItem) }) { _, it ->
             if (it is SirenMix) {
                 val name = mixName(it)
                 MixCard(it, name, size) { a.playSongs(it.songs.mapNotNull { s -> UnifiedPlaylists.Entry.fromItem(s.item) }, 0, it.uri, name, false) }
@@ -102,12 +115,14 @@ private fun MixCard(x: SirenMix, name: String, size: Dp, onClick: () -> Unit) {
             MixKind.MISSED -> Color(0xFF966034) to Color(0xFF341A16)
             MixKind.NIGHT -> Color(0xFF1E3C82) to Color(0xFF080C28)
         }
-        Box(Modifier.size(size).background(Brush.verticalGradient(listOf(top, foot)), RoundedCornerShape(16.dp)))
-        // (the front one last; turned about their middles, as they lie in the drawing the user picked)
-        for ((i, p) in STACK.withIndex().reversed()) {
-            val cover = x.covers.getOrNull(i) ?: continue
-            val side = size * p.side
-            Art(cover, Modifier.absoluteOffset(size * p.x, size * p.y).size(side).graphicsLayer { rotationZ = p.turn }.shadow(5.dp, RoundedCornerShape(size * 0.05f)), RoundedCornerShape(size * 0.05f), px = 240)
+        // (whole on a card a folding rail narrows too, which shows the middle of it, as of a cover)
+        Box(Modifier.requiredSize(size).background(Brush.verticalGradient(listOf(top, foot)), RoundedCornerShape(16.dp))) {
+            // (the front one last; turned about their middles, as they lie in the drawing the user picked)
+            for ((i, p) in STACK.withIndex().reversed()) {
+                val cover = x.covers.getOrNull(i) ?: continue
+                val side = size * p.side
+                Art(cover, Modifier.absoluteOffset(size * p.x, size * p.y).size(side).graphicsLayer { rotationZ = p.turn }.shadow(5.dp, RoundedCornerShape(size * 0.05f)), RoundedCornerShape(size * 0.05f), px = 240)
+            }
         }
     }, onClick)
 }

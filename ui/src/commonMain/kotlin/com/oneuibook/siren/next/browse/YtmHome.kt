@@ -116,7 +116,7 @@ object YtmHome {
         }
     }
 
-    /** A home shelf: songs in card columns (quick picks), anything else as a row of covers (artists round). */
+    /** A home shelf: songs in card columns (quick picks), anything else as a row of covers (artists round); all albums and playlists: it folds at the edge ([RailWidth]). */
     @Composable
     internal fun ShelfRow(m: BrowseModel, a: BrowseActions, s: YtmShelf, number: Int, size: Dp, mark: Source? = null, liked: Set<String> = emptySet()) {
         Column {
@@ -126,8 +126,7 @@ object YtmHome {
                 TrackColumns(songs.map(Ytm::item), { "ytm:" + it.id in liked }) { i -> a.playYtm(songs, i) }
             } else {
                 val cards = s.items.map(Ytm::item)
-                // (flat: the rails that scale are only the three the user asked for, HomeMotionTest)
-                Rail(cards, size, key = { it.uri }) { i, it ->
+                Rail(cards, size, key = { it.uri }, scaled = RailWidth.holdsCovers(cards)) { i, it ->
                     CoverCard(it, size) { tap(m, a, s, s.items[i]) }
                 }
             }

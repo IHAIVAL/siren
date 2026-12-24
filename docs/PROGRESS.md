@@ -2,6 +2,36 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## YouTube Music 홈과 아티스트 페이지의 앨범 줄도 접힘 (2026-12-25, 브랜치 `claude/project-thread-naobj8`, 아래 절 `d37f0a3b` 위)
+
+"늘어나는 커버를 YouTube Music 홈과 아티스트 페이지의 앨범 줄에도 넣을까요?"에 사용자 02:45 KST "ㅇㅇ". 3.17.1 다음 테스트 빌드용이고 `next/VERSION`은 올리지 않음, APK 없음. 새 라이브러리 없음. **실제 폰에서 본 적 없음.**
+
+- 같은 `Rail(scaled)` 하나를 씀. 새 방식 없음.
+- YouTube Music 홈: 앨범·플레이리스트만 있는 선반이 접힘. 아티스트와 곡·영상이 섞인 선반은 그대로. 선반 부품(`YtmHome.ShelfRow`)이 하나라 홈 위의 칩과 분위기·장르를 눌러 여는 페이지의 선반도 같이 접힘. 앞 절에서 통합 홈에만 켜던 `fold` 인자는 지움.
+- 아티스트 페이지(Spotify, YouTube Music): 폰의 앨범 줄 하나와 넓은 화면의 종류별 줄. 칩으로 종류를 골라도 접힘. 관련 아티스트는 그대로.
+- 여기 카드(`ReleaseCard`)는 제목과 연도가 커버 아래에 있음. 좁아질 때 글자를 다시 줄이지 않고 끝에서 자름(`SquareCard`와 같게). 페이지는 좁아진 커버에서 나옴.
+- 그대로인 줄: YouTube Music 탐색, 내 기기 탐색의 앨범 줄, 리캡.
+
+테스트(고치기 전에 실패하는 것을 먼저 봄): `CiderMotionReleasesTest`(두 소스의 아티스트, 넓은 화면, 좁은 커버에서 열기), `RailTextTest.anArtistsReleasesKeepTheirWords`, `UnifiedHomePageTest.everyRowOfCoversFoldsAtItsRightEdge`의 YouTube Music 홈 부분(전에는 접히지 않는다고 고정돼 있던 것을 사용자 말로 바꿈). 매 프레임 겹침 확인은 `CiderMotionReleaseRailTest`(배치만 보므로 고치기 전에도 통과). `ArtistPageWideTest`는 줄 끝까지 미는 방법만 바꿈(접히는 줄에는 번호로 가는 길이 없음).
+
+[실기기] ① YouTube Music 홈에서 앨범·플레이리스트 줄을 옆으로 밀기 ② 아티스트 페이지(폰, 펼친 화면)의 앨범 줄 ③ 거기서 오른쪽 끝의 좁은 앨범을 눌러 열고 뒤로 가기
+
+## 통합 홈의 커버 줄도 오른쪽 끝에서 좁아졌다 펴짐 (2026-12-24, 브랜치 `claude/project-thread-naobj8`, `4ap90z` `d313fee` 위)
+
+사용자 23:56 KST "앨범 스크롤할때 늘어나는 그게 없음"(3.17.0 b196의 통합 홈). 12-13에 Cider를 재서 만든 접히는 줄(`FoldingRail`)을 말한 것으로 읽음. 3.17.1 다음 테스트 빌드용이고 `next/VERSION`은 올리지 않음, APK 없음. 새 라이브러리 없음. **실제 폰에서 본 적 없음.**
+
+원인: 통합 홈의 줄은 `Rail`에 `scaled`를 넘기지 않았음. 그때는 "사용자가 고른 세 줄(Spotify 홈 둘, 내 기기 앨범)만"이 규칙이라 일부러 그랬고 테스트도 그렇게 고정돼 있었음. 이번 말로 바뀜.
+
+- 접히는 줄: 나를 위한 믹스, 추천 플레이리스트, 플레이리스트, 새로 나온 음악, 오늘의 추천, 최근 추가한 음악, 내 기기 앨범, YouTube Music의 나머지 선반. Spotify에서 온 줄은 원래 접히고 있었음. 불러오는 동안의 빈 카드도 같은 모양.
+- 통합 탐색 "전체"의 새로 나온 음악도 같은 부품(`MarkedRail`)이라 같이 접힘.
+- 그대로인 줄: 아티스트(둥근 그림), 곡, 기분 칩, 차트 타일. 섞인 줄도 전처럼 그대로(`RailWidth.holdsCovers`, 이제 YouTube Music의 앨범·플레이리스트도 커버로 앎). YouTube Music 홈과 아티스트 페이지는 이때 바꾸지 않았고 다음 날 바꿈(위 절).
+- 좁아진 카드에서: 소스 표시는 오른쪽 위 모서리를 따라 들어오고 크기는 그대로, 아주 좁아지면 왼쪽에 머물며 제목처럼 끝에서 잘림(`atCorner`). 앱이 만든 믹스 카드는 커버 세 장이 찌그러지지 않고 가운데가 보임.
+- 겹침 걱정(12-13)은 같은 `FoldingRail` 하나를 그대로 쓰므로 새로 생기지 않음. 그래도 표시가 붙은 카드로 매 프레임을 다시 확인함.
+
+테스트(고치기 전에 실패하는 것을 먼저 봄): `UnifiedHomePageTest.everyRowOfCoversFoldsAtItsRightEdge`(고치기 전 일곱 줄이 안 접힘)·`exploresNewMusicFoldsAsHomesDoes`·`aMixNarrowedAtTheEdgeIsCutNotSqueezed`, `CiderMotionMarkedRailTest`(천천히, 빠르게, 튕긴 뒤 매 프레임), `CiderMotionFoldedTileTest`(좁아진 카드에서 페이지가 나오고 그 카드로 돌아감). `HomeMotionTest.scaledRailsAreOnlyTheThreeAskedFor`는 `…OnlyTheOnesAskedFor`로 바꿔 새 목록을 고정.
+
+[실기기] ① 통합 홈에서 추천 플레이리스트·새로 나온 음악·오늘의 추천을 옆으로 밀 때 오른쪽 끝 카드가 좁았다가 펴지는지 ② 세게 튕겨도 카드가 겹치지 않는지 ③ 오른쪽 끝의 좁은 카드를 눌러 열고 뒤로 가기
+
 ## 3.17.1 테스트 빌드: 한 곡 반복 (2026-12-24, 브랜치 `claude/project-thread-4ap90z`)
 
 사용자용 테스트 빌드(폰 + 워치). main 병합·태그·릴리스 없음. 앱에서 바뀐 것은 3.17.0(`7364f071`) 위에 한 곡 반복 수정 `cwpv9p` `773086cb` 하나(아래 절). 합친 `a5f74f38`은 코어 546개, 동작 테스트 172개, PC 62개, 실패 0. `update-check`는 3.17.0(`7364f071`)에서 업데이트하는 것으로 봄.

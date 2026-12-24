@@ -357,8 +357,8 @@ private fun Albums(m: BrowseModel, a: BrowseActions, songs: List<LocalSong>, byN
     if (l?.isEmpty() == true) return
     Column {
         SectionTitle(stringResource(row.title), number, mark = row.source)
-        if (l == null) Rail(List(6) { it }, size) { _, _ -> CoverCard(null, size, null) }
-        else Rail(l, size, key = { it.uri }) { _, it -> CoverCard(it, size) { m.openItem(it, a) } }
+        if (l == null) Rail(List(6) { it }, size, scaled = true) { _, _ -> CoverCard(null, size, null) }
+        else Rail(l, size, key = { it.uri }, scaled = true) { _, it -> CoverCard(it, size) { m.openItem(it, a) } }
     }
 }
 

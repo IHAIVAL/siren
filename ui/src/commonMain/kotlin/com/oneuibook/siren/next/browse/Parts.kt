@@ -227,11 +227,12 @@ internal const val TAG_RETRY = "load_retry"
 
 /**
  * A horizontal row of cards: page margin 20dp at the start, the gap after each card (old Widgets.rail, gap = spacing + 4).
- * [scaled] (only the rails that ask for it: Spotify home's album and playlist rows, the device's albums), with the
- * system's animations on: the cards fold in at the rail's right edge as Cider's shelves do (user 12-13, measured from
- * the user's Cider recording, [RailGeometry]): every card [cardDp] wide, except near the right edge, where a card is
- * laid out narrower the closer its left edge comes to it, at its full height (the cover cropped, not squeezed), and the
- * cards after it close up behind it with the same gap. See [FoldingRail].
+ * [scaled] (only the rails that ask for it: Spotify home's album and playlist rows, the device's albums and, user 12-24
+ * "앨범 스크롤할때 늘어나는 그게 없음", the unified home's rows of covers; since 12-25 those of YouTube Music's home and an
+ * artist's releases too), with the system's animations on: the cards fold in at the rail's right edge as Cider's
+ * shelves do (user 12-13, measured from the user's Cider recording, [RailGeometry]): every card [cardDp] wide, except
+ * near the right edge, where a card is laid out narrower the closer its left edge comes to it, at its full height (the
+ * cover cropped, not squeezed), and the cards after it close up behind it with the same gap. See [FoldingRail].
  * Let go, every rail comes to rest with a card on the page margin, or at its end ([RailSnap]).
  */
 @Composable
