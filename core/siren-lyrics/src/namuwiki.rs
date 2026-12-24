@@ -5,7 +5,8 @@ use crate::hangul::romaji_to_hangul;
 use crate::html::{Elements, decode, no_tags};
 use crate::lrc::group;
 use crate::page::{
-    PageLine, from_sequential, has_cjk, has_letters, is_junk_line, is_meta_line, is_romaji_line, is_romaji_word,
+    PageLine, from_sequential, has_cjk, has_letters, is_junk_line, is_korean_row, is_meta_line, is_romaji_line,
+    is_romaji_word,
 };
 use crate::song::{clean_title, is_latin_only, norm, scripts};
 use regex::Regex;
@@ -523,11 +524,11 @@ fn row_pairs(block: &str) -> Vec<PageLine> {
             })
             .collect();
         i += after.len();
-        let fits = |l: &str| len(l) <= 180 && !is_meta_line(l) && !is_junk_line(l);
-        if len(&orig) < 2 || !fits(&orig) || has_hangul(&orig) || !has_letters(&orig) {
+        let is_line = (2..=180).contains(&len(&orig)) && !is_meta_line(&orig) && !is_junk_line(&orig);
+        if !is_line || has_hangul(&orig) || !has_letters(&orig) {
             continue;
         }
-        let mut ko = after.into_iter().filter(|l| has_hangul(l) && fits(l)).rev();
+        let mut ko = after.into_iter().filter(|l| len(l) <= 180 && is_korean_row(l)).rev();
         if let Some(last) = ko.next() {
             out.push(PageLine {
                 orig,
@@ -612,9 +613,7 @@ fn region_pairs(r: &Region) -> Vec<PageLine> {
         out.extend(
             o.iter()
                 .zip(k)
-                .filter(|(o, k)| {
-                    !has_hangul(o) && has_hangul(k) && !is_meta_line(k) && !is_junk_line(o) && !is_junk_line(k)
-                })
+                .filter(|(o, k)| !has_hangul(o) && !is_junk_line(o) && is_korean_row(k))
                 .map(|(o, k)| PageLine {
                     orig: o.clone(),
                     ko: Some(k.clone()),
