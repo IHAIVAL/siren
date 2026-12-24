@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.update
 import java.io.File
 import java.net.URL
 import java.util.concurrent.Executor
+import java.util.concurrent.FutureTask
 
 /**
  * A song's Canvas clip on disk, its sound track taken off, [w] × [h] its picture's size (S7). (Its preview luminance,
@@ -231,21 +232,35 @@ class CanvasStore(
         likedDir?.let { File(it, "$key.mp4") }?.takeIf { it.isFile && it.length() > 0L }
             ?: File(dir, "$key.mp4").takeIf { it.isFile && it.length() > 0L }
 
-    private fun take(t: Track) {
+    /**
+     * [t]'s clip for a song that is not followed (docs/SHARE_CLIP_PLAN.md 2, sharing it), by the same rules: from its file, else
+     * asked for once; null: none, or not now. What the player shows and when it asks again stay as they are. Blocking.
+     */
+    fun once(t: Track): Clip? {
+        if (mode() == Mode.OFF || !takes(t)) return null
+        (made.value[t.id] ?: keyOf(t.id)?.let(::known))?.let { return it }
+        // (on the thread the player's are fetched on: one clip is never fetched twice at a time)
+        val job = FutureTask<Clip?> { var c: Clip? = null; take(t, {}) { c = it }; c }
+        io.execute(job)
+        return runCatching { job.get() }.getOrNull()
+    }
+
+    /** Looks for [t]'s clip: [out] gets it; [again]: it could not be asked now. */
+    private fun take(t: Track, again: () -> Unit = { retry(t.id) }, out: (Clip) -> Unit = { publish(t.id, it) }) {
         val id = t.id
         val key = keyOf(id) ?: run {
             // (b97: a YouTube Music song's Spotify match, asked once a run; a fault, or a file whose match is not known
             // yet, asked again after a while)
-            val k = runCatching { spotifyOf?.invoke(t) }.getOrNull() ?: run { lastSkip = "no Spotify match asked"; retry(id); return }
+            val k = runCatching { spotifyOf?.invoke(t) }.getOrNull() ?: run { lastSkip = "no Spotify match asked"; again(); return }
             matched[id] = k.takeIf { ID.matches(it) }.orEmpty()
             keyOf(id) ?: run { lastSkip = "no Spotify song for this song"; return }
         }
-        known(key)?.let { c -> if (c.file.parentFile == dir) c.file.setLastModified(clock()); publish(id, c); return }
+        known(key)?.let { c -> if (c.file.parentFile == dir) c.file.setLastModified(clock()); out(c); return }
         if (said(key) == false) return
-        if (mode() == Mode.OFF || (mode() == Mode.WIFI && metered())) { retry(id); return }
-        val c = fetchInto(key, dir) ?: run { retry(id); return }
+        if (mode() == Mode.OFF || (mode() == Mode.WIFI && metered())) { again(); return }
+        val c = fetchInto(key, dir) ?: run { again(); return }
         trimDisk()
-        publish(id, c)
+        out(c)
     }
 
     /**

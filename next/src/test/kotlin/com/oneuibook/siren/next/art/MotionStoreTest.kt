@@ -70,6 +70,27 @@ class MotionStoreTest {
         assertTrue(r.store.ready.value[s.id]!!.onCover)
     }
 
+    /** docs/SHARE_CLIP_PLAN.md 2: one song's moving cover for sharing it, by the player's rules and without a trace in what the player shows. */
+    @Test fun oneSongsCoverAlone() {
+        val r = Rig()
+        r.asking = false
+        assertNull(r.store.once(nc("1"))); assertTrue(r.albumsAsked.isEmpty())
+        r.asking = true
+        r.album = { MotionStore.Look(null, "a fault", retry = true) }
+        assertNull(r.store.once(nc("1")))
+        r.album = { MotionStore.Look("1649434996") }
+        assertTrue(r.store.once(nc("1"))!!.onCover)
+        assertTrue(r.store.ready.value.isEmpty())
+        assertEquals("1649434996.mp4", r.store.once(nc("1"))!!.file.name)
+        assertEquals("from its file the second time", 1, r.fetched.size)
+        // a fault here does not keep the player from asking when the song comes
+        r.album = { MotionStore.Look(null, "a fault", retry = true) }
+        assertNull(r.store.once(nc("2")))
+        r.album = { MotionStore.Look("1649434996") }
+        r.store.follow(state(nc("2")))
+        assertEquals(setOf(nc("2").id), r.store.ready.value.keys)
+    }
+
     @Test fun oneAlbumOneFile() {
         val r = Rig()
         r.store.follow(state(nc("1"), nc("2"), nc("3")))

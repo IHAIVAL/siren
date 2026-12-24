@@ -15,10 +15,11 @@ data class ShareSung(val startMs: Long, val spans: List<LyricsTimeline.Span>)
  * What the share screen is up for (docs/LYRICS_SHARE_PLAN.md; the phone's share/ShareScreen, the PC draws no pictures).
  * A song's lyrics: [lines] to choose from, [at] the one chosen as it opens (-1: none). A song, album or playlist: no
  * lines, [link] what is sent without a picture, and with one. [track]: the song, for the cover the player shows it with.
+ * [song]: the song shared, playing or not, for the clip the player shows with it (docs/SHARE_CLIP_PLAN.md); null: not a song.
  */
 class ShareJob(
     val title: String, val artist: String, val artUrl: String?, val track: Track? = null,
-    val lines: List<ShareLine> = emptyList(), val at: Int = -1, val link: String = "",
+    val lines: List<ShareLine> = emptyList(), val at: Int = -1, val link: String = "", val song: Track? = null,
 ) {
     companion object {
         /** The most lines on a picture. */
