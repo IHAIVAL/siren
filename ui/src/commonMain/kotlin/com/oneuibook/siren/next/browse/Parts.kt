@@ -83,7 +83,9 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** The window's size in dp (cards are sized for the window, not the page, so the split never resizes them: old 12-02). */
-data class Win(val w: Float, val h: Float) {
+data class Win(val w: Float, val h: Float,
+               /** An album's page stands in two columns in a window on its side ([com.oneuibook.siren.next.layout.WindowSpec.sideForms]). */
+               val sides: Boolean = false) {
     /** A Fold's short cover screen (old ScreenClass.shortCover). */
     val cover get() = w < 600f && h / max(1f, w) in 1f..1.75f
     val desktop get() = w >= 840f
@@ -544,7 +546,8 @@ fun TrackRow(
     val ahead = if (plays.isTrack) aheadOf(plays.uri) else YtmFallback.Ahead.PLAYS
     // (plan 4: a server's song dims while its server isn't there)
     val faint = if (isAway(plays.id)) aheadAlpha(YtmFallback.Ahead.CANT) else aheadAlpha(ahead)
-    Row(Modifier.fillMaxWidth().pressable(Press.ROW, onClick, onLong = more).padding(start = if (lead != null) 8.dp else 20.dp, end = if (more != null) 10.dp else 20.dp, top = 10.dp, bottom = 10.dp),
+    val way = LocalRowWay.current
+    Row(Modifier.fillMaxWidth().then(way?.width ?: Modifier).pressable(Press.ROW, onClick, onLong = more).padding(start = if (lead != null) 8.dp else 20.dp, end = if (more != null) 10.dp else 20.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (lead != null) Box(Modifier.size(26.dp, 44.dp), contentAlignment = Alignment.Center) {
             if (active) PlayingBars(now!!.playing, look.accent, Modifier.size(26.dp, 44.dp))
@@ -568,10 +571,12 @@ fun TrackRow(
             RowLine(line, marks)
         }
         // (user 12-03 "좋아요 한 노래는 탐색창에서도 보이게": the plateau's ✓ in every song list)
-        AheadMark(ahead, look.text2)
-        NetMark(it.id)
-        if (liked) Icon(BIcon.CHECK, look.accent, Modifier.size(24.dp).semantics { contentDescription = "liked" }, size = 16f)
-        if (more != null) Icon(BIcon.MORE, look.text2, Modifier.size(40.dp).pressable(Press.ICON, more), size = 18f)
+        RowTail {
+            AheadMark(ahead, look.text2)
+            NetMark(it.id)
+            if (liked) Icon(BIcon.CHECK, look.accent, Modifier.size(24.dp).semantics { contentDescription = "liked" }, size = 16f)
+            if (more != null) Icon(BIcon.MORE, look.text2, Modifier.size(40.dp).pressable(Press.ICON, more), size = 18f)
+        }
     }
 }
 

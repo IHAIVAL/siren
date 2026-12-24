@@ -86,15 +86,11 @@ internal fun LocalAlbumPage(m: BrowseModel, a: BrowseActions, group: BrowseItem,
     val numbers = sort.value == "track"
     // (several discs, merged "Disc 1 / Disc 2" albums or disc tags: a heading before each)
     val discHeads = numbers && remember(tracks) { tracks.map { it.disc }.distinct().size > 1 }
-    CoverPageFrame(m, item.title, item.bigImage ?: item.image, padding, {}) { form ->
-        item(key = "head") {
-            Box(Modifier.fillMaxWidth().splitWidth(form.move).testTag(LocalPages.TAG_LIST)) {
-                AlbumHead.Head(item.bigImage ?: item.image, clip, item.title, item.subtitle, meta, notes, form.wideSide, form.narrowW, form.wideness, { whole = true },
-                    if (first.artist.isEmpty()) null else ({ m.open(Route.Detail(LocalLibrary.groupItem(first.artistKey, listOf(first), false))) }),
-                    { play(null, false) }, { play(null, true) }, null)
-            }
-        }
-        places(m, a, item, items, centred = !form.wide)
+    CoverPageFrame(m, AlbumHead.Words(item.title, item.subtitle, meta, item.bigImage ?: item.image, { play(null, false) }, { play(null, true) }, clip = clip,
+        notes = notes, onNotes = { whole = true },
+        onArtist = if (first.artist.isEmpty()) null else ({ m.open(Route.Detail(LocalLibrary.groupItem(first.artistKey, listOf(first), false))) })),
+        padding, {}, tag = LocalPages.TAG_LIST) { form ->
+        places(m, a, item, items, lean = form.lean, modifier = form.item)
         item(key = "sorts") { AlbumChips(m, item, tracks, sort) }
         itemsIndexed(items, key = { _, it -> it.id }) { i, it ->
             Column {
@@ -103,7 +99,7 @@ internal fun LocalAlbumPage(m: BrowseModel, a: BrowseActions, group: BrowseItem,
                 TrackRow(it, it.id in checks, { play(i, false) }, lead = if (numbers) (if (t.trackNo > 0) t.trackNo.toString() else "–") else null)
             }
         }
-        item(key = "count") { Caption(stringResource(R.string.n_tracks, tracks.size) + " · " + stringResource(R.string.n_minutes, tracks.sumOf { it.durationMs } / 60000)) }
+        item(key = "count") { Box(form.item) { Caption(stringResource(R.string.n_tracks, tracks.size) + " · " + stringResource(R.string.n_minutes, tracks.sumOf { it.durationMs } / 60000)) } }
     }
     if (whole && notes != null) AlbumNotesView.Whole(m, item.uri, item.title, item.image, notes) { whole = false }
 }

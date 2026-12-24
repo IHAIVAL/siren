@@ -53,6 +53,7 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.art.AppleMotion
 import com.oneuibook.siren.next.art.Clip
 import com.oneuibook.siren.next.browse.Press.pressable
+import com.oneuibook.siren.next.layout.SidePage
 
 internal const val TAG_ALBUM_HERO = "album_hero"
 internal const val TAG_ALBUM_COVER = "album_cover"
@@ -101,6 +102,45 @@ object AlbumHead {
     fun meta(genre: String?, releaseDate: String): String =
         listOfNotNull(genre?.takeIf { it.isNotBlank() }, releaseDate.take(4).takeIf { it.length == 4 && it.all { c -> c.isDigit() } }).joinToString(" · ")
 
+    /** What a head says and does: the names, the picture ([clip]: its moving one), the editor's notes, play and shuffle and what else there is. */
+    class Words(val title: String, val artist: String, val meta: String, val cover: String?, val onPlay: () -> Unit, val onShuffle: () -> Unit,
+                val onAdd: (() -> Unit)? = null, val clip: Clip? = null, val notes: AppleMotion.Notes? = null, val onNotes: () -> Unit = {},
+                val onArtist: (() -> Unit)? = null)
+
+    /** A narrow cover's lowest quarter into the page's colour, no line between them. */
+    internal fun melt(look: Look): Brush = Brush.verticalGradient(0f to look.bg.copy(alpha = 0f), 0.75f to look.bg.copy(alpha = 0f), 1f to look.bg)
+
+    /** Shuffle · play · ＋ as wide as they are together, dp. */
+    const val BUTTONS_W = 316f
+
+    /** The parts of an album's head beside its songs ([SidePageFrame]). */
+    internal fun parts(w: Words, pad: Float, tag: String?) = HeadParts(true, pad, true, w.onAdd != null, tag,
+        cover = { seen ->
+            Art(w.cover, Modifier.matchParentSize().testTag(TAG_ALBUM_COVER), RectangleShape, px = 1000)
+            if (seen) w.clip?.let { AlbumMotion.Layer(it, Modifier.matchParentSize()) }
+        },
+        names = { align, lines, told -> Names(w.title, w.artist, w.meta, w.onArtist, align, lines, told) },
+        line = { ShortNames(w.title, w.artist, w.meta, w.onArtist) },
+        buttons = { _, gap, slot -> Buttons(w.onPlay, w.onShuffle, w.onAdd, gap, slot) },
+        notes = w.notes?.let { n -> { AlbumNotesView.Lines(n, w.onNotes) } })
+
+    /** The names in one row with the buttons (a low page): the title, under it the artist and the year, a line each. */
+    @Composable
+    private fun ShortNames(title: String, artist: String, meta: String, onArtist: (() -> Unit)?) {
+        val look = LocalLook.current
+        // (of an album's line only the year has room by its artist)
+        val by = if (artist.isEmpty()) meta else meta.split(" · ").firstOrNull { it.length == 4 && it.all { c -> c.isDigit() } }.orEmpty()
+        Column {
+            BasicText(title, style = TextStyle(fontSize = 24.sp, lineHeight = 27.sp, fontWeight = FontWeight.Bold, color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row {
+                if (artist.isNotEmpty()) BasicText(artist, Modifier.weight(1f, fill = false).alignByBaseline().then(if (onArtist != null) Modifier.pressable(Press.ROW, onArtist) else Modifier),
+                    style = TextStyle(fontSize = 20.sp, lineHeight = 25.sp, color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (by.isNotEmpty()) BasicText(by, Modifier.padding(start = if (artist.isNotEmpty()) 8.dp else 0.dp).alignByBaseline(),
+                    style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = soft(look)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+
     /**
      * The head, the narrow and the wide one in one ([wideness] 0 narrow, 1 wide, read while laying out and drawing): on
      * the split's way open or shut a page that is wide in the whole window and narrow beside the player runs from the one
@@ -112,8 +152,8 @@ object AlbumHead {
      * ever grows or shrinks one way on the move.
      */
     @Composable
-    fun Head(cover: String?, clip: Clip?, title: String, artist: String, meta: String, notes: AppleMotion.Notes?, wideSide: () -> Float, narrowW: Dp?,
-             wideness: () -> Float, onNotes: () -> Unit, onArtist: (() -> Unit)?, onPlay: () -> Unit, onShuffle: () -> Unit, onAdd: (() -> Unit)?) {
+    fun Head(words: Words, wideSide: () -> Float, narrowW: Dp?, wideness: () -> Float) {
+        val notes = words.notes
         val look = LocalLook.current
         val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + LocalPageHead.current.room
         val f = { wideness().coerceIn(0f, 1f) }
@@ -129,15 +169,13 @@ object AlbumHead {
                 this.clip = true
                 shadowElevation = 12.dp.toPx() * w
             }) {
-                Art(cover, Modifier.matchParentSize().testTag(TAG_ALBUM_COVER), RectangleShape, px = 1000)
-                clip?.let { AlbumMotion.Layer(it, Modifier.matchParentSize()) }
-                // (narrow: the cover's lowest quarter into the page's colour, no line between them)
-                Box(Modifier.matchParentSize().graphicsLayer { alpha = 1f - f() }
-                    .background(Brush.verticalGradient(0f to look.bg.copy(alpha = 0f), 0.75f to look.bg.copy(alpha = 0f), 1f to look.bg)))
+                Art(words.cover, Modifier.matchParentSize().testTag(TAG_ALBUM_COVER), RectangleShape, px = 1000)
+                words.clip?.let { AlbumMotion.Layer(it, Modifier.matchParentSize()) }
+                Box(Modifier.matchParentSize().graphicsLayer { alpha = 1f - f() }.background(melt(look)))
             }
-            Names(title, artist, meta, onArtist, if (centred) TextAlign.Center else TextAlign.Start, lines)
-            Buttons(onPlay, onShuffle, onAdd)
-            if (notes != null) AlbumNotesView.Lines(notes, onNotes)
+            Names(words.title, words.artist, words.meta, words.onArtist, if (centred) TextAlign.Center else TextAlign.Start, lines)
+            Buttons(words.onPlay, words.onShuffle, words.onAdd)
+            if (notes != null) AlbumNotesView.Lines(notes, words.onNotes)
             Line(Modifier)
         }) { ms, c ->
             val w = f()
@@ -183,11 +221,11 @@ object AlbumHead {
     }
 
     @Composable
-    private fun Names(title: String, artist: String, meta: String, onArtist: (() -> Unit)?, align: TextAlign, lines: Alignment.Horizontal) {
+    private fun Names(title: String, artist: String, meta: String, onArtist: (() -> Unit)?, align: TextAlign, lines: Alignment.Horizontal, told: ((Int) -> Unit)? = null) {
         val look = LocalLook.current
         Column(horizontalAlignment = lines) {
             BasicText(title, style = TextStyle(fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold, color = look.text, textAlign = align),
-                maxLines = 2, overflow = TextOverflow.Ellipsis)
+                maxLines = 2, overflow = TextOverflow.Ellipsis, onTextLayout = told?.let { t -> { r -> t(r.lineCount) } })
             if (artist.isNotEmpty()) BasicText(artist, Modifier.padding(top = 2.dp).then(if (onArtist != null) Modifier.pressable(Press.ROW, onArtist) else Modifier),
                 style = TextStyle(fontSize = 21.sp, lineHeight = 26.sp, color = look.text, textAlign = align), maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (meta.isNotEmpty()) BasicText(meta, Modifier.padding(top = 4.dp),
@@ -196,12 +234,12 @@ object AlbumHead {
     }
 
     /**
-     * Shuffle · play · ＋ (the ＋ puts the songs in a shared playlist, the page's old ⋯), squircles like the artist page's. Play
-     * gives way where the row has less room than the three take. Where there is no ＋ its place is kept, so that play stays
-     * in the middle of the narrow head's row.
+     * Shuffle · play · ＋ (the ＋ puts the songs in a shared playlist, the page's old ⋯), squircles like the artist page's:
+     * [BUTTONS_W] together, or as wide as they are told to be, play giving way or filling up; [gap] dp between them.
+     * Where there is no ＋, [slot] of its place is kept (all of it: play stays in the middle of the narrow head's row).
      */
     @Composable
-    private fun Buttons(onPlay: () -> Unit, onShuffle: () -> Unit, onAdd: (() -> Unit)?) {
+    private fun Buttons(onPlay: () -> Unit, onShuffle: () -> Unit, onAdd: (() -> Unit)?, gap: () -> Float = { SidePage.OVER_GAP }, slot: () -> Float = { 1f }) {
         val look = LocalLook.current
         val round = look.text.copy(alpha = 0.14f)
         Layout({
@@ -217,9 +255,10 @@ object AlbumHead {
                 contentAlignment = Alignment.Center) { Icon(BIcon.PLUS, look.text, Modifier.size(22.dp)) }
         }) { ms, c ->
             val one = 52.dp.roundToPx()
-            val g = 18.dp.roundToPx()
-            val w = minOf(2 * one + 2 * g + 176.dp.roundToPx(), c.maxWidth)
-            val play = (w - 2 * (one + g)).coerceAtLeast(0)
+            val g = gap().dp.roundToPx()
+            val w = if (c.hasFixedWidth) c.maxWidth else minOf(2 * one + 2 * g + 176.dp.roundToPx(), c.maxWidth)
+            val end = if (ms.size > 2) one + g else ((one + g) * slot()).roundToInt()
+            val play = (w - one - g - end).coerceAtLeast(0)
             val s = ms[0].measure(Constraints.fixed(one, one))
             val p = ms[1].measure(Constraints.fixed(play, one))
             val a = ms.getOrNull(2)?.measure(Constraints.fixed(one, one))
@@ -239,15 +278,17 @@ object AlbumHead {
 
     /**
      * A song of the album: its number, its name (the artists under it only where they are not the album's own; on a
-     * wide page in a column of their own, then the length), the ✓, ⋮; a thin line under it from the name on.
+     * wide page in a column of their own, then the length), the ✓, ⋮; a thin line under it from the name on. [timed]: the
+     * length in a row that isn't wide too (the songs beside the cover, [SidePageFrame]).
      */
     @Composable
-    fun Song(t: BrowseItem, n: Int, liked: Boolean, albumArtist: String, wide: Boolean, onClick: () -> Unit) {
+    fun Song(t: BrowseItem, n: Int, liked: Boolean, albumArtist: String, wide: Boolean, timed: Boolean = false, onClick: () -> Unit) {
         val look = LocalLook.current
         val menu = LocalItemMenu.current
         val more = if (menu != null && (t.isTrack || ItemMenu.isYtmSong(t))) ({ menu(t) }) else null
         val own = t.subtitle.isEmpty() || AppleMotion.norm(t.subtitle) == AppleMotion.norm(albumArtist)
-        Column(Modifier.fillMaxWidth().testTag(TAG_ALBUM_ROW)) {
+        val way = LocalRowWay.current
+        Column(Modifier.fillMaxWidth().then(way?.width ?: Modifier).testTag(TAG_ALBUM_ROW)) {
             Row(Modifier.fillMaxWidth().pressable(Press.ROW, onClick, onLong = more).padding(start = if (wide) 28.dp else 16.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 // (12-12 item 2: the player's song's number becomes the playing bars, its title in the accent)
@@ -268,12 +309,16 @@ object AlbumHead {
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (t.durationMs > 0) BasicText(length(t.durationMs), Modifier.padding(end = 8.dp), style = TextStyle(fontSize = 14.sp, color = soft(look)))
                 }
-                AheadMark(ahead, soft(look))
-                if (liked) Icon(BIcon.CHECK, look.accent, Modifier.size(24.dp), size = 16f)
-                if (more != null) Icon(BIcon.MORE_V, soft(look), Modifier.size(40.dp).pressable(Press.ICON, more), size = 18f)
-                else Spacer(Modifier.width(14.dp))
+                RowTail {
+                    if (timed && !wide && t.durationMs > 0) BasicText(length(t.durationMs), (way?.length ?: Modifier).padding(end = 8.dp),
+                        style = TextStyle(fontSize = 14.sp, color = soft(look)), maxLines = 1)
+                    AheadMark(ahead, soft(look))
+                    if (liked) Icon(BIcon.CHECK, look.accent, Modifier.size(24.dp), size = 16f)
+                    if (more != null) Icon(BIcon.MORE_V, soft(look), Modifier.size(40.dp).pressable(Press.ICON, more), size = 18f)
+                    else Spacer(Modifier.width(14.dp))
+                }
             }
-            Line(Modifier.padding(start = if (wide) 62.dp else 50.dp, end = if (wide) 28.dp else 16.dp))
+            Line(Modifier.padding(start = if (wide) 62.dp else 50.dp, end = if (wide) 28.dp else 16.dp).then(way?.line ?: Modifier))
         }
     }
 

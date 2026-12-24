@@ -117,6 +117,10 @@ internal fun Pages(
         val barGeo = Dock.geometry(if (stand != null) win.w else w, h, foot, tablet, places.size + 1, if (music) 1f else 0f, if (folds) 1f else 0f, win.w, stand = stand)
         // (beside the standing bar only the navigation inset is left to keep clear of at the foot)
         val barH = if (!bar) rowRoom ?: 0f else if (stand != null) foot else Dock.chrome(barGeo, h)
+        // (what the bar covers unfolded and with its music, whatever it shows now: a head that stands beside its songs keeps clear of it)
+        val barRoom = remember(stand != null, h, foot, tablet, win.w, bar) {
+            if (!bar || stand != null) 0f else Dock.chrome(Dock.geometry(win.w, h, foot, tablet, 1, 1f, 0f, win.w), h)
+        }
         // (the bar and the pages' foot under it go by the one fold)
         val barFold = rememberBarFold(folds)
         val pillPlace = remember(h, foot, tablet, win.w, raise, dens) { Dock.pillPlace(h, foot, tablet, win.w, { barFold.value }) { raise() / dens.density } }
@@ -125,7 +129,8 @@ internal fun Pages(
         // (the pages are what the bars' frost blurs, old Glass.Backdrop)
         val backdrop = rememberHazeState()
         // (the pages size their cards for the app's window, as the shell measured it)
-        androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.browse.LocalWin provides com.oneuibook.siren.next.browse.Win(win.w, win.h),
+        androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.browse.LocalWin provides com.oneuibook.siren.next.browse.Win(win.w, win.h, win.sideForms),
+            com.oneuibook.siren.next.browse.LocalBarRoom provides barRoom,
             com.oneuibook.siren.next.browse.LocalSplitMove provides move,
             LocalPageHead provides head,
             com.oneuibook.siren.next.browse.LocalPillPlace provides pillPlace.takeIf { bar && stand == null },
