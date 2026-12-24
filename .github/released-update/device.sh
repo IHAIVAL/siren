@@ -22,6 +22,10 @@ tap() { # <text as a pattern>...: scrolls down for it
     local p; p=$(at "$@"); [ -n "$p" ] && { adb shell input tap $p; sleep 3; return 0; }
     adb shell input swipe 540 1500 540 800 300; sleep 2
   done; echo "not on the screen: $*"; return 1; }
+account() { local p; p=$(see | python3 -c '
+import re, sys
+m = re.search(r"content-desc=\"account\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", sys.stdin.read())
+if m: print((int(m[1]) + int(m[3])) // 2, (int(m[2]) + int(m[4])) // 2)'); [ -n "$p" ] && adb shell input tap $p; sleep 4; }
 maybe() { local p; p=$(at "$@"); [ -n "$p" ] && { adb shell input tap $p; sleep 3; }; }
 start() { adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 > /dev/null; sleep "$1"; }
 version() { adb shell dumpsys package $PKG | grep -m1 versionName | tr -d ' \r' | cut -d= -f2; }
@@ -46,7 +50,7 @@ ok=0
 for i in 1 2 3 4 5 6; do
   start 8; maybe Later
   [ -n "$(at Library)" ] || adb shell input keyevent KEYCODE_BACK; sleep 2
-  tap Library; adb shell input tap 970 235; sleep 4; tap Settings; tap About; tap "Check for updates"; sleep 6
+  tap Library; account; tap Settings; tap About; tap "Check for updates"; sleep 6
   if [ -n "$(at "New version $NEW")" ]; then ok=1; note "$OLD offers $NEW in Settings > About"; shot offer_settings; break; fi
   shot "about_$i"; adb shell am force-stop $PKG; sleep 60
 done
