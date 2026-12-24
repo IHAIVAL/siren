@@ -73,6 +73,14 @@
     <string name="pc_ytm_sign_in_title">YouTube Music sign-in</string>
     <string name="pc_ytm_sign_in_failed">Could not sign in to YouTube Music: %1$s</string>
     <string name="pc_ytm_over">YouTube no longer takes your sign-in. Sign in to YouTube Music again in Settings.</string>
+    <string name="pc_song_coming">Getting the song from YouTube Music…</string>
+    <string name="pc_song_slow">Still getting the song · %1$d s</string>
+    <string name="pc_song_lost">This song did not come</string>
+    <string name="pc_song_no_answer">YouTube did not answer. Try again in a moment.</string>
+    <string name="pc_song_sign_in">Sign in to YouTube Music in Settings to play it.</string>
+    <string name="pc_song_unplayable">YouTube Music says this song cannot be played now.</string>
+    <string name="pc_song_refused">YouTube did not give this PC the song.</string>
+    <string name="pc_song_unread">The song came, but its sound could not be read.</string>
     <!-- the phone's text under the same name, said of a PC -->
     <string name="ytm_account_note">Siren keeps only YouTube\'s sign-in cookie, encrypted on this PC for your Windows account. Songs play in Siren\'s own player. Signing out leaves Spotify signed in.</string>
     <!-- 설정 > 소리 > Spotify 무손실 재생: Spotify's Soloist (docs/SOLOIST_PLAN.md) -->

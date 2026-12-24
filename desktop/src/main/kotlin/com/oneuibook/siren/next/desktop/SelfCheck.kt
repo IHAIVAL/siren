@@ -306,9 +306,14 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         }
         // The way of someone signed in, with an account that is none: YouTube refuses it, but the app has to get as far as that.
         check(YtmAuth.save("SAPISID=siren/check; __Secure-3PAPISID=siren/check; SID=siren.check; LOGIN_INFO=siren"))
-        val asked = runCatching { YtmItx.resolve(YtmStream.PROBE_VIDEOS[0], emptySet(), null) }
-        lines += "as an account: ${asked.fold({ YtmItx.lastLine }, Pc::words)}"
-        if (asked.isFailure || "stopped" in YtmItx.lastLine.orEmpty()) wrong += "a song for an account: ${asked.exceptionOrNull()?.let(Pc::words) ?: YtmItx.lastLine}"
+        // (more than once: until 0.8.2 YouTube's page stood still in the middle here, on some PCs every time, and the song never came)
+        for (n in 1..3) {
+            val began = System.nanoTime()
+            val asked = runCatching { YtmItx.resolve(YtmStream.PROBE_VIDEOS[0], emptySet(), null) }
+            lines += "as an account: ${asked.fold({ YtmItx.lastLine }, Pc::words)}, ${(System.nanoTime() - began) / 1_000_000} ms"
+            if (asked.isFailure || listOf("stopped", "no answer in", "Timeout").any { it in YtmItx.lastLine.orEmpty() })
+                wrong += "a song for an account: ${asked.exceptionOrNull()?.let(Pc::words) ?: YtmItx.lastLine}"
+        }
         // (and YouTube says that it does not know the account: Siren's own page there is looked at, finds nobody, and the user is told)
         runCatching { Ytm.catalog.feedHome(null, "KR") }
         lines += app.ytmSession.report()

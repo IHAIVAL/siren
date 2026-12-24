@@ -51,6 +51,12 @@ class PcYtmTest {
         assertEquals("a song: none (UNAVAILABLE), a song, visitor id sent", songless("video lYBUbBu4W08: none (UNAVAILABLE), video a-b_cdEFGH1, visitor id sent"))
     }
 
+    @Test fun `where a song waited is told without what the words came with`() {
+        com.oneuibook.siren.next.ytm.YtmItx.note("signed-out watch config fallback page=WATCH visitorData=CgtAbCdEf cookieFingerprint=abc")
+        val last = com.oneuibook.siren.next.ytm.YtmItx.soFar().substringAfterLast(", ")
+        assertTrue(last, Regex("signed-out watch config fallback \\d+ ms").matches(last))
+    }
+
     @Test fun `an album of YouTube Music's plays under its own name with the stream's quality`() {
         endless = false
         onWindow { play.playLocal(listOf(song(1), song(2), song(3)), 1, "ytm:MPREb_x", "Album") }

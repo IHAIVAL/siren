@@ -73,6 +73,14 @@
     <string name="pc_ytm_sign_in_title">YouTube Music 로그인</string>
     <string name="pc_ytm_sign_in_failed">YouTube Music에 로그인하지 못했어요: %1$s</string>
     <string name="pc_ytm_over">YouTube Music 로그인이 풀렸어요. 설정에서 다시 로그인해 주세요.</string>
+    <string name="pc_song_coming">YouTube Music에서 곡을 받는 중이에요</string>
+    <string name="pc_song_slow">아직 곡을 받는 중이에요 · %1$d초</string>
+    <string name="pc_song_lost">이 곡을 받지 못했어요</string>
+    <string name="pc_song_no_answer">YouTube에서 답이 오지 않았어요. 잠시 뒤 다시 시도해 주세요.</string>
+    <string name="pc_song_sign_in">설정에서 YouTube Music에 로그인하면 재생할 수 있어요.</string>
+    <string name="pc_song_unplayable">YouTube Music이 지금은 재생할 수 없는 곡이라고 답했어요.</string>
+    <string name="pc_song_refused">YouTube가 이 PC에 곡을 내주지 않았어요.</string>
+    <string name="pc_song_unread">곡은 받았지만 소리를 읽지 못했어요.</string>
     <!-- the phone's text under the same name, said of a PC -->
     <string name="ytm_account_note">Siren은 YouTube 로그인 쿠키만 이 PC에 내 Windows 계정으로 암호화해 보관해요. 곡은 Siren 자체 플레이어로 재생돼요. 로그아웃해도 Spotify 로그인은 그대로예요.</string>
     <!-- 설정 > 소리 > Spotify 무손실 재생: Spotify's Soloist (docs/SOLOIST_PLAN.md) -->
