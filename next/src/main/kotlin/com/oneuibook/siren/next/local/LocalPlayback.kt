@@ -71,7 +71,10 @@ class LocalPlayback(
     private val sound: LocalSound = LocalSound(prefs),
     /** Runs a block after some ms on the main thread (the end-of-song watch, the ends of fades and the crossfade's tick). */
     private val later: (Long, () -> Unit) -> Unit = { _, _ -> },
+    /** A small settings file for what is kept every few seconds of a song ([PlaceKept]). */
+    place: SharedPreferences = prefs,
 ) {
+    private val kept = PlaceKept(prefs, place)
     /** The on-device player is about to sound: the other source lets go (old: Spotify paused, Apple Music yields). */
     var onTakeOver: () -> Unit = {}
     /** A file could not be opened or played (old toast R.string.playback_failed). */
@@ -213,8 +216,8 @@ class LocalPlayback(
         override fun text(name: String): String? = prefs.getString(name, null)
         override fun flag(name: String, or: Boolean) = prefs.getBoolean(name, or)
         override fun number(name: String, or: Int) = prefs.getInt(name, or)
-        override fun long(name: String, or: Long) = prefs.getLong(name, or)
-        override fun keep(settings: List<Setting>) = prefs.keep(settings)
+        override fun long(name: String, or: Long) = if (name == PlaceKept.POS) kept.pos(or) else prefs.getLong(name, or)
+        override fun keep(settings: List<Setting>) = kept.keep(settings)
 
         override fun open(voice: ULong, song: PhoneSong): Boolean {
             voices[voice] = open(LocalSong.of(song)) ?: return false

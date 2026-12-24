@@ -2,6 +2,7 @@ package com.oneuibook.siren.next.local
 
 import android.content.Context
 import android.database.MatrixCursor
+import android.os.Looper
 import com.oneuibook.siren.next.state.ContextKind
 import com.oneuibook.siren.next.state.PlayerStore
 import com.oneuibook.siren.next.state.RepeatMode
@@ -14,6 +15,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.RuntimeEnvironment
 import java.util.Random
 import java.util.concurrent.Executor
@@ -484,6 +486,47 @@ class LocalPlaybackTest {
         assertEquals(61_000L, store2.value.playback.positionMs)
         assertEquals("Album", store2.value.context.name)
         assertTrue(p2.owns)
+    }
+
+    /**
+     * 12-25 (battery): the whole settings file was written anew every 4 s of a song, for its place alone. The place has a small
+     * file of its own, and comes back as before; also from the settings of an app before this one, and never on another queue.
+     */
+    @Test fun theSongsPlaceIsKeptWithoutWritingAllTheSettings() {
+        val place = app.getSharedPreferences("local_place_test", Context.MODE_PRIVATE).also { it.edit().clear().commit() }
+        val all = songs()
+        library = PhoneLibrary(app, Executor { it.run() }, prefs, rows = {
+            MatrixCursor(PhoneLibrary.COLUMNS).apply { all.forEach { addRow(arrayOf<Any?>(it.id, it.title, it.artist, it.album, it.albumId, it.durationMs, it.added, it.trackNo, null)) } }
+        }, permitted = { true })
+        library.load()
+        fun player(s: PlayerStore, own: android.content.SharedPreferences) =
+            LocalPlayback(s, library, prefs, open = { FakeVoice(it).also(voices::add) }, focus = focus, clock = { clock }, place = own)
+        fun back(own: android.content.SharedPreferences) = PlayerStore().let { player(it, own).restore(); it.value.track?.title to it.value.playback.positionMs }
+        p = player(store, place)
+        p.play(library.songs, 2, "lalbum:7", "Album")
+        shadowOf(Looper.getMainLooper()).idle()
+        val written = ArrayList<String?>()
+        val seen = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, k -> written += k }
+        prefs.registerOnSharedPreferenceChangeListener(seen)
+        repeat(61) { now.at += 1000; clock += 1000; p.sync() }
+        shadowOf(Looper.getMainLooper()).idle()
+        prefs.unregisterOnSharedPreferenceChangeListener(seen)
+        assertEquals("settings written in a minute of a song", emptyList<String?>(), written)
+        val song = library.songs[2].title
+        val (title, at) = back(place)
+        assertEquals(song, title)
+        assertTrue("$at", at in 57_000L..61_000L)
+        // paused: exactly there
+        p.toggle(); p.sync(); assertEquals(song to 61_000L, back(place))
+        // the next song: the queue is kept with its place, here and there
+        p.next(); assertEquals(library.songs[3].title to 0L, back(place))
+        now.at = 30_000; clock += 5000; p.sync(); assertEquals(library.songs[3].title to 30_000L, back(place))
+        // an app before this one kept it in the settings: there is no small file yet
+        prefs.edit().putLong("lq_pos", 12_000).commit()
+        assertEquals(library.songs[3].title to 12_000L, back(app.getSharedPreferences("local_place_none", Context.MODE_PRIVATE)))
+        // another queue put in its place (a backup): its own place, not this song's
+        prefs.edit().putInt("lq_index", 0).putLong("lq_pos", 7_000).commit()
+        assertEquals(library.songs[0].title to 7_000L, back(place))
     }
 
     @Test fun nothingComesBackAfterSpotifyPlayedLast() {

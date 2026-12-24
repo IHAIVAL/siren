@@ -329,6 +329,9 @@ object SelfTest {
         // (files that could not be read whole, put aside instead of written over: core/siren-store)
         val broken = a.filesDir.walkTopDown().maxDepth(2).filter { ".broken" in it.name }.map { it.name + " " + it.length() + " bytes" }.toList()
         sb.append("saved files: ").append(if (broken.isEmpty()) "none broken" else "broken, put aside: " + broken.joinToString(", ")).append('\n')
+        // (Android writes a settings file whole at each change in it: how much that is, docs/PROGRESS.md 3.17.1)
+        sb.append("settings files: ").append(java.io.File(a.dataDir, "shared_prefs").listFiles().orEmpty().sortedByDescending { it.length() }.take(4)
+            .joinToString(", ") { it.name.removeSuffix(".xml") + " " + (it.length() + 512) / 1024 + " KB" }).append('\n')
         sb.append("same songs written down: ").append(app.sameSong.links.size()).append(" pairs\n")
         sb.append("on-device sound (core): ").append(com.oneuibook.siren.next.local.SongOut.report()).append('\n')
         com.oneuibook.siren.next.core.OutputTest.report().lines().filter { it.isNotEmpty() }.forEach { sb.append("output test, ").append(it).append('\n') }

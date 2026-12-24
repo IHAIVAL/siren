@@ -381,6 +381,7 @@ class SirenApp : Application() {
                     ?: com.oneuibook.siren.next.local.SongVoice.open(this, t)
             },
             focus = focus, clock = SystemClock::elapsedRealtime,
+            place = getSharedPreferences(com.oneuibook.siren.next.local.PlaceKept.FILE, Context.MODE_PRIVATE),
             quality = { t, done ->
                 io.execute {
                     // (a YouTube Music song: the format its stream plays, the address asked once for both)
