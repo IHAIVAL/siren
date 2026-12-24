@@ -56,3 +56,5 @@
 02:47:10 worker 7108 free 11437 commit left 11375 java 4996 2307MB 490s 367h java 7108 1831MB 437s 2064h java 9732 828MB 99s 1058h MsMpEng 5960 246MB 9s 661h java 2608 161MB 4s 564h  PcUnifiedTest > home, the library and explore hold every source's in the three layouts STARTED
 02:47:26 worker 7108 free 11385 commit left 11303 java 4996 2307MB 490s 367h java 7108 1901MB 450s 2089h java 9732 828MB 99s 1058h MsMpEng 5960 246MB 9s 661h java 2608 161MB 4s 564h  PcUnifiedTest > the library's column has every source's lists, and its plus makes a shared playlist STARTED
 02:47:42 worker 7108 free 11400 commit left 11318 java 4996 2307MB 490s 367h java 7108 1877MB 476s 2331h java 9732 828MB 99s 1058h MsMpEng 5960 246MB 9s 661h java 2608 161MB 4s 564h  PcUnifiedTest > a new install starts as it did, and the account card has the four places STARTED
+02:48:02 worker 7108 free 11502 commit left 11094 java 4996 2307MB 490s 362h java 7108 1936MB 481s 2455h java 9732 828MB 99s 1058h java 7648 330MB 0s 310h MsMpEng 5960 246MB 9s 661h  SpotifySoloistTest > it plays what it is told, and says what it plays STARTED
+ended 0
