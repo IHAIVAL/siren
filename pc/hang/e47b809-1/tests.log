@@ -49,3 +49,9 @@ info: downloading 2 components
    Compiling siren-link v0.5.0 (D:\a\siren\siren\core\siren-link)
    Compiling siren-sources v0.5.0 (D:\a\siren\siren\core\siren-sources)
    Compiling siren-ffi v0.5.0 (D:\a\siren\siren\core\siren-ffi)
+    Finished `release` profile [optimized] target(s) in 1m 49s
+   Compiling siren-text v0.5.0 (D:\a\siren\siren\core\siren-text)
+   Compiling siren-net v0.5.0 (D:\a\siren\siren\core\siren-net)
+   Compiling siren-audio v0.5.0 (D:\a\siren\siren\core\siren-audio)
+   Compiling siren-adb v0.5.0 (D:\a\siren\siren\core\siren-adb)
+   Compiling siren-store v0.5.0 (D:\a\siren\siren\core\siren-store)
