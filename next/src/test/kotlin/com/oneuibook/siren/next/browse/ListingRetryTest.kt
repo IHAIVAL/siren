@@ -44,7 +44,7 @@ class ListingRetryTest {
         return null
     }
 
-    private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
+    private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + if (n.config.isClearingSemantics) emptyList() else n.children.flatMap { all(it) }
 
     @Test fun aListThatFailedHasAButtonThatLoadsIt() {
         val f = Fixtures("listing_retry")

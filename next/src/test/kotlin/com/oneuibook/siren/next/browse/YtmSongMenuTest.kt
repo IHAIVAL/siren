@@ -76,7 +76,7 @@ class YtmSongMenuTest {
         return null
     }
 
-    private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
+    private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + if (n.config.isClearingSemantics) emptyList() else n.children.flatMap { all(it) }
     private fun texts(n: SemanticsNode): List<String> = all(n).flatMap { x -> x.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } }
 
     private fun show(content: @Composable () -> Unit): () -> List<SemanticsNode> {

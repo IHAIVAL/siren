@@ -53,7 +53,7 @@ class AccountSwipeTest {
         if (v is ViewGroup) for (i in 0 until v.childCount) root(v.getChildAt(i))?.let { return it }
         return null
     }
-    private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
+    private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + if (n.config.isClearingSemantics) emptyList() else n.children.flatMap { all(it) }
     private fun nodes(): List<SemanticsNode> {
         val r = root(act.window.decorView)!!
         Frames.run(0); r.measureAndLayoutForTest()
