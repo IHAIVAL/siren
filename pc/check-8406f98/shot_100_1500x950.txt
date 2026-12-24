@@ -1,0 +1,51 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.9.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.5.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1484x942 dp, 1484x942 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 179, libraries 184, settings 1170, library 1238, players 1262, window 1690, own songs 1723, first page 1797 ms; classes read ahead: yes; the last to the first page: 1797 ms
+frames, one stays 15.6 ms on the screen:
+  page: 54 in 8 goes, middle 34.5, 95 % 144.0, longest 173.1 ms, 36 over 31.3 (thread held 0, made 8, drawn 28)
+  scroll: 289 in 6 goes, middle 17.5, 95 % 33.0, longest 50.3 ms, 74 over 31.3 (thread held 1, made 0, drawn 73)
+  still for 55 s: 341 frames; while a song played, 0 s: 1
+  the longest: 173.1 page (held 1.0, made 81.9, drawn 90.3), 160.3 page (held 0.0, made 0.0, drawn 160.3), 143.6 page (held 5.7, made 129.1, drawn 8.7), 141.7 page (held 0.4, made 0.9, drawn 140.5), 134.0 page (held 5.0, made 82.0, drawn 47.0)
+the window's thread was held over 50 ms while it started: 3 times, 1167 ms, longest 537 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  60 ms InnerClassLambdaMetafactory.buildCallSite < LambdaProxyClassArchive.findFromArchive
+  30 ms BuiltinClassLoader.loadClass < ClassLoader.findLoadedClass0
+  30 ms HomeKt.rememberRecent < Frame.push
+  30 ms ShellKt.gone < MutableScatterMap.adjustStorage$collection
+  30 ms WWindowPeer.show < WWindowPeer.setIconImagesData
+  30 ms WCanvasPeer.initialize < WComponentPeer._setFont
+  30 ms MainKt.siren < RandomAccessFile.writeBytes0
+  30 ms FocusInvalidationManager.invalidateOwnerFocusState < ComposeSceneMediator.clearFocus
+  30 ms NodeCoordinator.placeSelf < NodeCoordinator.getDrawBlock
+the window's thread was held over 50 ms since then: 16 times, 1387 ms, longest 173 ms
+  30 ms TextMeasurer.access$layout < MultiParagraph.<init>
+  30 ms MeasurePassDelegate.onNodePlaced$org_jetbrains_compose_ui_ui < RectManager.outerToInnerOffset
+  30 ms ShellKt.gone < ScatterMap.get
+  30 ms NodeKindKt.autoInvalidateInsertedNode < DrawModifierNodeKt.invalidateDraw
+  30 ms CompositionImpl.addPendingInvalidationsLocked < CompositionImpl.observer
+  30 ms MethodHandleImpl.makePairwiseConvert < DirectMethodHandle.<init>
+  30 ms Images.bucket
+  30 ms LiveMark.draw < SkikoParagraphBuilder_nonAndroidKt.ComputedStyle
+  30 ms Blur.downscale < CanvasKt._nDrawImageRect
+  30 ms LyricsSideKt.LyricsSide < MethodHandleNatives.resolve
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+label: not tried
+touch: ok, 1 panes, window frame: own
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

@@ -1,0 +1,51 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.9.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.5.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1188x754 dp, 1485x943 px, scale 1.25, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 190, libraries 198, settings 1169, library 1255, players 1278, window 1732, own songs 1756, first page 1803 ms; classes read ahead: yes; the last to the first page: 1803 ms
+frames, one stays 15.6 ms on the screen:
+  page: 55 in 8 goes, middle 38.0, 95 % 140.0, longest 237.5 ms, 38 over 31.3 (thread held 0, made 7, drawn 31)
+  scroll: 290 in 6 goes, middle 17.5, 95 % 33.0, longest 47.7 ms, 69 over 31.3 (thread held 0, made 0, drawn 69)
+  still for 55 s: 342 frames; while a song played, 0 s: 0
+  the longest: 237.5 page (held 0.6, made 25.4, drawn 211.5), 154.2 page (held 1.4, made 115.4, drawn 37.4), 140.0 page (held 0.4, made 1.5, drawn 138.2), 130.0 page (held 1.8, made 116.7, drawn 11.4), 128.4 page (held 0.7, made 1.9, drawn 125.7)
+the window's thread was held over 50 ms while it started: 3 times, 1169 ms, longest 581 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms BuiltinClassLoader.loadClass < ClassLoader.findLoadedClass0
+  30 ms PageHostKt.PageHost < Object.hashCode
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms FieldsKt.Field < FixupList.updateNode
+  30 ms WWindowPeer.show < WComponentPeer.pShow
+  30 ms SirenWindowKt.SirenWindow < Class.initClassName
+  30 ms SpotifyPc.setLevel < MethodHandleNatives.resolve
+  30 ms ShellKt.gone < IntOffset.getY
+  30 ms RootNodeOwner.<init> < DrawScope.<clinit>
+the window's thread was held over 50 ms since then: 14 times, 1137 ms, longest 124 ms
+  60 ms InvocationEvent.<init> < AccessController.getStackAccessControlContext
+  30 ms ButtonsKt.Chevron_euL9pac < Reference.clear0
+  30 ms LayoutModifierNodeCoordinator.measure < HashMap.putVal
+  30 ms LayoutNodeDrawScope.draw < BiasAlignment.align
+  30 ms DroppedKt.dropped < CanvasKt._nDrawRect
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms UniffiLib.uniffi_siren_ffi_fn_func_apple_norm
+  30 ms Operation.executeWithComposeStackTrace < DefaultUiApplier.insertBottomUp
+  30 ms LyricsViewKt.LyricsPage < LyricsLazyListState.<init>
+  30 ms ShellKt.gone < ConstraintsKt.createConstraints
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+label: not tried
+touch: ok, 1 panes, window frame: own
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none
