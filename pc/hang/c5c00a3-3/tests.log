@@ -443,3 +443,15 @@ PcShellTest > the first start leads to the user's own folders STARTED
 PcShellTest > layout 3 in other windows and in the dark STARTED
 
 PcShellTest > layout 3 plays along the foot, with the lyrics and the queue in a panel at the right STARTED
+
+PcShellTest > what another device plays is shown with its name, and the list of devices has this PC first STARTED
+
+PcShellTest > layout 2 is the first choice, with the user's Spotify library in its column STARTED
+
+PcShellTest > a song of the user's plays beside the pages, with its cover and menus STARTED
+
+PcShellTest > the library gives way to the pages STARTED
+
+PcShellTest > the song, the page and the open lyrics stay as the layout is chosen STARTED
+
+PcShellTest > layout 2 has the places above and the library at the left, layout 1 the bar below STARTED
