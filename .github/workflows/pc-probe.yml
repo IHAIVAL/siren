@@ -104,6 +104,14 @@ jobs:
         run: |
           & desktop/shots.ps1 -Siren "$env:LOCALAPPDATA\New folder\Siren" -Out "$PWD\out"
           exit $LASTEXITCODE
+      # (measured only, until it is decided which Java goes into the folder)
+      - name: Java 21 or 25
+        if: github.ref_name == 'claude/project-thread-7bgxui'
+        continue-on-error: true
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          & desktop/java-check.ps1 -Siren "$env:LOCALAPPDATA\New folder\Siren" -Java $env:JAVA_HOME_25_X64 -In "$env:LOCALAPPDATA\java-check" -Out "$PWD\out"
       # (onto this machine, a newer one over it, back from a broken one, and away)
       - name: Install, update and uninstall
         id: place
@@ -129,6 +137,8 @@ jobs:
           SHA=$(git rev-parse --short HEAD)
           FILE="siren-pc-0.8.3-$SHA.zip"
           if [ "$ZIP" = true ]; then
+            # (a zip keeps the clock's time without its zone: unpacked in Korea the jars have the date the class archive knows, and the very first start is a fast one)
+            tzutil //s "Korea Standard Time"
             # (a zip, a clone and a push that do not end take what the checks said with them: each has its time)
             (cd desktop/build/hand-over && timeout 480 7z a -tzip -mx=9 -mfb=258 -mpass=4 "$RUNNER_TEMP/$FILE" Siren > /dev/null) || { echo "::error::no zip"; ZIP=false; BIG=true; }
             date +%T; ls -l "$RUNNER_TEMP/$FILE" || true
