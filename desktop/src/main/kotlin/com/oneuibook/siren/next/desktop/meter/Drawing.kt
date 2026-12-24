@@ -1,6 +1,7 @@
 package com.oneuibook.siren.next.desktop.meter
 
 import androidx.compose.ui.awt.ComposeWindow
+import com.oneuibook.siren.next.desktop.frame.LostCard
 import org.jetbrains.skia.Canvas
 import org.jetbrains.skiko.ExperimentalSkikoApi
 import org.jetbrains.skiko.GraphicsApi
@@ -27,6 +28,8 @@ class Drawing(private val thread: WindowThread, private val frames: FrameMeter) 
     private val tried = LinkedHashSet<GraphicsApi>()
     @Volatile private var window: ComposeWindow? = null
     private var pictures = 0
+    /** What draws the window can go away under it. */
+    val lost = LostCard { window?.let(::layer) }
 
     /** Called with the first frame that is on the screen, on the window's thread. */
     var onFirst: () -> Unit = {}
@@ -47,6 +50,7 @@ class Drawing(private val thread: WindowThread, private val frames: FrameMeter) 
                 thread.drawn()
                 // (a window that is not shown yet is drawn once for itself)
                 if (window?.isShowing == true && pictures++ == 0) onFirst()
+                lost.look()
             }
         }
     }
@@ -70,6 +74,9 @@ class Drawing(private val thread: WindowThread, private val frames: FrameMeter) 
         w.addPropertyChangeListener("graphicsConfiguration") { rate(w.graphicsConfiguration) }
     }
 
+    /** For the app's own check: the graphics card goes away. */
+    fun lose() = LostCard.lose(layer(window!!)!!)
+
     private fun rate(g: GraphicsConfiguration?) { g?.device?.displayMode?.refreshRate?.takeIf { it > 0 }?.let { frames.period = 1_000_000_000L / it } }
 
     private fun layer(c: Component): SkiaLayer? = c as? SkiaLayer ?: (c as? Container)?.components?.firstNotNullOfOrNull(::layer)
@@ -81,7 +88,7 @@ class Drawing(private val thread: WindowThread, private val frames: FrameMeter) 
         val k = g?.defaultTransform?.scaleX ?: 1.0
         fun px(dp: Int) = Math.round(dp * k)
         return listOf(
-            "drawn by: ${way ?: "nothing yet"}, ${card ?: "no graphics card"}" + (if (before.isEmpty()) "" else ", not by ${before.joinToString()}"),
+            "drawn by: ${way ?: "nothing yet"}, ${card ?: "no graphics card"}" + (if (before.isEmpty()) "" else ", not by ${before.joinToString()}") + lost.says()?.let { "; $it" }.orEmpty(),
             if (w == null || g == null) "window: none" else String.format(Locale.ROOT, "window: %dx%d dp, %dx%d px, scale %.2f, screen %dx%d px, %d Hz, %d screens",
                 w.contentPane.width, w.contentPane.height, px(w.contentPane.width), px(w.contentPane.height), k, g.device.displayMode.width, g.device.displayMode.height, g.device.displayMode.refreshRate,
                 java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().screenDevices.size),

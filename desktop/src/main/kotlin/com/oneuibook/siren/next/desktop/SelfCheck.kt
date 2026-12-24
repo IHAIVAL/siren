@@ -74,6 +74,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         onWindow { app.browse.pickSource(Source.LOCAL); app.browse.select(Tab.SONGS) }
         frame(window)
         hands(window)
+        card(window)
         if (song != null) {
             onWindow { app.play.playLocal(listOf(song), 0) }
             // (a CI machine may have no sound output; that is not the app's fault)
@@ -287,6 +288,24 @@ class SelfCheck(private val app: PcApp, private val out: File) {
             delay(700)
             if (app.browse.stack().isNotEmpty()) { wrong += "the mouse's button did not go back over $where"; onWindow { app.browse.back() } }
         }
+    }
+
+    /** The graphics card goes away under the window, as when its driver starts again: what comes after it is still seen. */
+    private suspend fun card(window: ComposeWindow) {
+        val before = picture(window, "card_before") ?: return
+        val drawn = Meter.drawing.lines().first()
+        val said = File(out, "card.txt")
+        if ("DIRECT3D" !in drawn) { said.writeText("not tried: $drawn\n"); return }
+        runCatching { onWindow { Meter.drawing.lose() } }.onFailure { wrong += "the card could not be taken away: $it"; return }
+        onWindow { app.browse.open(Route.Settings("about")) }
+        waitFor(5) { Meter.drawing.lost.count > 0 }
+        delay(1500)
+        val after = Meter.drawing.lines().first()
+        said.writeText("$after\n")
+        if (Meter.drawing.lost.count != 1 || "not by" in after) wrong += "a lost graphics card: $after"
+        if (alike(before, picture(window, "card_after") ?: return) > STILL) wrong += "a lost graphics card: the window stood still"
+        onWindow { app.browse.back() }
+        delay(700)
     }
 
     /** The icon in the tray and the buttons over the taskbar, as far as they go without a hand; and the window into the tray and back. */
