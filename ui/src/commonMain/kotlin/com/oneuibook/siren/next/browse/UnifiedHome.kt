@@ -249,7 +249,7 @@ fun UnifiedHomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
         refreshBusy = m::refreshBusy, titleExtra = { HomeTitlePill(m) }) {
         // (a sign-in that Spotify ended is said also where the other sources fill the page: its rows would only be gone)
         if (!spotify && (account == null && !device || m.auth?.lapsed == true)) {
-            item(key = "connect") { MessageCard(BIcon.PROFILE, ctx.getString(R.string.connect_message), ctx.getString(R.string.connect_spotify), a::login) }
+            item(key = "connect") { SpotifyCard(m, a, R.string.connect_message) }
         }
         if (spotify) item(key = "wait") { WaitNotice(m) }
         var n = 0

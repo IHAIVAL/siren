@@ -26,7 +26,7 @@ Spotify 문서(developer.spotify.com "Refresh Tokens", 12-25에 읽음): 개발�
 
 테스트: `SpotifyAuthApiTest` 8개, `UnifiedHomePageTest` 1개(통합·Spotify 모드의 홈, 보관함, 탐색), `PcAppTest` 하나를 새 규칙에 맞춤. "그 밖의 실패로는 로그아웃되지 않음"을 빼고 모두 고치기 전 코드에서 실패함. 폰 단위 테스트 전체 2236개(건너뜀 103), `UnifiedHomePageTest`·`UnifiedPagesTest`, PC `PcAppTest` 실패 0. 동작 테스트 전체와 나머지 PC 테스트는 돌리지 않음(코어는 그대로).
 
-제안만: 안내 카드의 말은 처음 연결할 때와 같음("Spotify 계정을 연결하면…"). 이미 있는 문구 `why_signed_out`("Spotify 로그인이 풀렸어요. 다시 로그인해 주세요")으로 바꾸면 이유까지 보임.
+카드의 말(코디네이터가 고름, 12-25): Spotify가 끝낸 로그인이면 "Spotify 로그인이 풀렸어요. 다시 로그인해 주세요"(`connect_again`, 세 언어), 처음 연결할 때의 말은 그대로. 여섯 화면(두 홈, 두 보관함, 탐색, 다시 듣기)이 카드 하나(`SpotifyCard`)를 같이 씀. `UnifiedHomePageTest`·`UnifiedPagesTest` 다시 통과, PC는 컴파일만 확인.
 
 [실기기] spotify.com 계정 > 앱 관리에서 이 개발자 앱의 접근을 끊고 Siren을 계속 쓰면(액세스 토큰이 한 시간짜리라 길어도 한 시간 안에) 안내 카드가 나오는지, 눌러 다시 로그인하면 원래대로 돌아오는지. 평소에는 아무것도 달라 보이지 않아야 함.
 
