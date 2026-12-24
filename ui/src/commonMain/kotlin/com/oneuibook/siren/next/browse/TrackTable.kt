@@ -36,7 +36,7 @@ import java.util.Locale
  */
 
 /** From this page width on, dp, songs stand in a table where there is a [LocalDesk]; narrower they are the phone's rows. */
-const val TABLE_FROM = 520f
+const val TABLE_FROM = 380f
 
 /** The page's own width, dp. */
 @Composable
@@ -355,7 +355,7 @@ internal class TrackTable(sort: TableSort = TableSort.OWN, down: Boolean = false
 
     companion object {
         /** The rows' height and the names', dp. */
-        const val ROW_DP = 46f
+        const val ROW_DP = 40f
         const val HEAD_DP = 31f
         const val HEAD = "table_head"
         private const val KEY = "song:"

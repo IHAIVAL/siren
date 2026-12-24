@@ -544,13 +544,13 @@ internal object SheetPull {
 }
 
 /**
- * A menu: the phone's [Sheet] with its [rows]; at a PC, in a window that is no phone's ([Desk.MENU_FROM]), the popover beside
+ * A menu: the phone's [Sheet] with its [rows]; at a PC the popover beside
  * what was pressed ([MenuHost.pop]), without the heading, which is where the menu came from.
  */
 @Composable
 internal fun MenuSheet(key: String, title: String, subtitle: String, art: String?, rows: List<MenuEntry>, onClose: () -> Unit) {
     val menus = LocalMenus.current
-    if (menus == null || LocalDesk.current == null || (LocalWin.current?.w ?: 0f) < Desk.MENU_FROM) {
+    if (menus == null || LocalDesk.current == null) {
         Sheet(key, title, subtitle, art, onClose) { dismiss -> rows.forEach { x -> SheetRow(x.title, x.icon ?: BIcon.NOTE) { dismiss(); x.run() } } }
         return
     }

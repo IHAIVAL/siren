@@ -54,12 +54,12 @@ internal const val TAG_PLAYING_BARS = "playing_bars"
 /**
  * Four bars that bounce while the song plays and stand still at their resting heights while it is paused (upstream
  * Widgets.RowWaveView: 2.2dp bars 2dp apart, at most 14dp high, the same frequencies and phases). Frames are asked only
- * while playing.
+ * while playing; [step]: ms between two of them (0: each one the screen has).
  */
 @Composable
-fun PlayingBars(playing: Boolean, color: Color, modifier: Modifier = Modifier) {
+fun PlayingBars(playing: Boolean, color: Color, modifier: Modifier = Modifier, step: Long = 0) {
     val t by produceState(0.0, playing) {
-        if (playing) while (true) withFrameMillis { value = it / 1000.0 }
+        if (playing) while (true) { if (step > 0) kotlinx.coroutines.delay(step); withFrameMillis { value = it / 1000.0 } }
     }
     Canvas(modifier.testTag(TAG_PLAYING_BARS)) {
         val bw = 2.2.dp.toPx(); val gap = 2.dp.toPx()

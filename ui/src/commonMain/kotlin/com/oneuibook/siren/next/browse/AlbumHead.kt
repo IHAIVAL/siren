@@ -73,15 +73,19 @@ internal const val TAG_ALBUM_ROW = "album_row"
 object AlbumHead {
     /** The cover's main colour (its first corner colour, as the page wash reads them), kept per picture; null until read. */
     @Composable
-    fun coverColour(url: String?): Int? {
+    fun coverColour(url: String?): Int? = coverColours(url).firstOrNull()
+
+    /** The cover's three colours, the main one first. */
+    @Composable
+    internal fun coverColours(url: String?): List<Int> {
         val kept = com.oneuibook.siren.next.keep.ColourKeep.of(LocalContext.current)
-        var col by remember(url) { mutableStateOf(url?.let { kept.get(it)?.firstOrNull() }) }
+        var col by remember(url) { mutableStateOf(url?.let { kept.get(it)?.toList() }.orEmpty()) }
         DisposableEffect(url) {
             var live = true
             if (url != null) Images.load(url, 160) { b ->
                 if (live && b != null) {
                     val c = com.oneuibook.siren.next.art.CoverPalette.corners(b.asAndroidBitmap()).take(3)
-                    if (c.isNotEmpty()) { col = c[0]; kept.put(url, c.toIntArray()) }
+                    if (c.isNotEmpty()) { col = c; kept.put(url, c.toIntArray()) }
                 }
             }
             onDispose { live = false }

@@ -346,7 +346,7 @@ private fun GenreTile(label: String, i: Int, cover: String?, modifier: Modifier,
 
 /** The cover in its tile: nothing until its picture is there, then faded in; clear of the name, which ends at [nameEnd]. */
 @Composable
-private fun GenreCover(url: String?, modifier: Modifier, nameEnd: () -> Float) {
+internal fun GenreCover(url: String?, modifier: Modifier, nameEnd: () -> Float) {
     val img = rememberPicture(url, 320)
     val seen = remember { Animatable(if (img != null) 1f else 0f) }
     LaunchedEffect(img != null) { if (img != null) seen.animateTo(1f, tween(250)) }

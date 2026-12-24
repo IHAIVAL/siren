@@ -80,37 +80,42 @@ internal fun MixesRow(m: BrowseModel, a: BrowseActions, title: Int, number: Int,
 }
 
 @Composable
-private fun mixName(x: SirenMix): String = when (x.kind) {
+internal fun mixName(x: SirenMix): String = when (x.kind) {
     MixKind.OFTEN -> stringResource(R.string.mix_often)
     MixKind.ARTIST -> stringResource(R.string.mix_artist, x.artist)
     MixKind.MISSED -> stringResource(R.string.mix_missed)
     MixKind.NIGHT -> stringResource(R.string.mix_night)
 }
 
+/** What is said of one under its name. */
+@Composable
+internal fun mixLine(x: SirenMix): String = stringResource(R.string.mix_line, when (x.kind) {
+    MixKind.OFTEN -> stringResource(R.string.mix_often_line)
+    MixKind.ARTIST -> stringResource(R.string.n_tracks, x.songs.size)
+    MixKind.MISSED -> stringResource(R.string.mix_missed_line)
+    MixKind.NIGHT -> stringResource(R.string.mix_night_line)
+})
+
 /** One of the app's own mixes: three of its covers as a stack on a ground of its own. */
 @Composable
-private fun MixCard(x: SirenMix, name: String, size: Dp, onClick: () -> Unit) {
-    val line = stringResource(R.string.mix_line, when (x.kind) {
-        MixKind.OFTEN -> stringResource(R.string.mix_often_line)
-        MixKind.ARTIST -> stringResource(R.string.n_tracks, x.songs.size)
-        MixKind.MISSED -> stringResource(R.string.mix_missed_line)
-        MixKind.NIGHT -> stringResource(R.string.mix_night_line)
-    })
-    CoverCard(BrowseItem("mix", x.kind.id, x.uri, name, line), size, null, art = {
-        val (top, foot) = when (x.kind) {
-            MixKind.OFTEN -> Color(0xFF483496) to Color(0xFF181236)
-            MixKind.ARTIST -> Color(0xFF60646C) to Color(0xFF1A1C22)
-            MixKind.MISSED -> Color(0xFF966034) to Color(0xFF341A16)
-            MixKind.NIGHT -> Color(0xFF1E3C82) to Color(0xFF080C28)
-        }
-        Box(Modifier.size(size).background(Brush.verticalGradient(listOf(top, foot)), RoundedCornerShape(16.dp)))
-        // (the front one last; turned about their middles, as they lie in the drawing the user picked)
-        for ((i, p) in STACK.withIndex().reversed()) {
-            val cover = x.covers.getOrNull(i) ?: continue
-            val side = size * p.side
-            Art(cover, Modifier.absoluteOffset(size * p.x, size * p.y).size(side).graphicsLayer { rotationZ = p.turn }.shadow(5.dp, RoundedCornerShape(size * 0.05f)), RoundedCornerShape(size * 0.05f), px = 240)
-        }
-    }, onClick)
+private fun MixCard(x: SirenMix, name: String, size: Dp, onClick: () -> Unit) =
+    CoverCard(BrowseItem("mix", x.kind.id, x.uri, name, mixLine(x)), size, null, art = { MixArt(x, size) }, onClick)
+
+@Composable
+internal fun MixArt(x: SirenMix, size: Dp) {
+    val (top, foot) = when (x.kind) {
+        MixKind.OFTEN -> Color(0xFF483496) to Color(0xFF181236)
+        MixKind.ARTIST -> Color(0xFF60646C) to Color(0xFF1A1C22)
+        MixKind.MISSED -> Color(0xFF966034) to Color(0xFF341A16)
+        MixKind.NIGHT -> Color(0xFF1E3C82) to Color(0xFF080C28)
+    }
+    Box(Modifier.size(size).background(Brush.verticalGradient(listOf(top, foot)), RoundedCornerShape(16.dp)))
+    // (the front one last; turned about their middles, as they lie in the drawing the user picked)
+    for ((i, p) in STACK.withIndex().reversed()) {
+        val cover = x.covers.getOrNull(i) ?: continue
+        val side = size * p.side
+        Art(cover, Modifier.absoluteOffset(size * p.x, size * p.y).size(side).graphicsLayer { rotationZ = p.turn }.shadow(5.dp, RoundedCornerShape(size * 0.05f)), RoundedCornerShape(size * 0.05f), px = 240)
+    }
 }
 
 private class Lying(val x: Float, val y: Float, val side: Float, val turn: Float)

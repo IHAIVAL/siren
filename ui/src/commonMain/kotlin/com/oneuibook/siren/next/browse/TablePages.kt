@@ -34,13 +34,11 @@ import com.oneuibook.siren.next.ytm.YtmKind
  * songs, buttons and menus as the phone's pages, which hand them over here ([tabled]).
  */
 
-/** The page in [cover]'s colour, as the phone's album page is ([CoverPageFrame]). */
+/** The page with [cover]'s colours over its top. */
 @Composable
-private fun InCoverColour(cover: String?, content: @Composable (Brush?) -> Unit) {
-    val base = LocalLook.current
-    val bg = AlbumHead.coverColour(cover)
-    val look = if (bg != null) ArtistLook.of(base, bg, 0, 0) else base
-    CompositionLocalProvider(LocalLook provides look, LocalWash provides null) { content(if (bg != null) ArtistLook.backdrop(look.bg) else null) }
+private fun InCoverColours(cover: String?, content: @Composable () -> Unit) {
+    val wash = rememberWash(AlbumHead.coverColours(cover), LocalLook.current.dark)
+    CompositionLocalProvider(LocalWash provides wash, content = content)
 }
 
 /** An album's, a playlist's, a show's page. */
@@ -61,7 +59,7 @@ internal fun DetailTable(m: BrowseModel, a: BrowseActions, item: BrowseItem, pad
     val facts = listOf(meta, songsLine(tracks, shows)).filter { it.isNotEmpty() }.joinToString(" · ")
     val albumOf = artist.ifEmpty { item.subtitle }.takeIf { album }
     val side = TableCols.side(pageW())
-    @Composable fun page(backdrop: Brush?) = TablePage(m, a, item.title, padding, t, does, { it.item.id in liked }, { m.back() }, backdrop = backdrop, albumOf = albumOf,
+    InCoverColours(cover) { TablePage(m, a, item.title, padding, t, does, { it.item.id in liked }, albumOf = albumOf,
         before = { if (album) places(m, a, item.copy(subtitle = artist.ifEmpty { item.subtitle }, artistName = artist.ifEmpty { item.artistName }), tracks, got is Loaded.Loading) },
         after = {
             when (got) {
@@ -71,8 +69,7 @@ internal fun DetailTable(m: BrowseModel, a: BrowseActions, item: BrowseItem, pad
             }
         }) {
         DeskHead(t, does, kind, item.title, facts, artist.takeIf { album }.orEmpty().ifEmpty { item.subtitle }, onArtist, buttons, notes?.lead?.replace('\n', ' ').orEmpty(), onNotes) { HeadCover(cover, clip) }
-    }
-    if (album) InCoverColour(cover) { page(it) } else page(null)
+    } }
 }
 
 /** One of the user's shared playlists: its rows are drawn to another place, Delete takes them out. */
@@ -101,8 +98,8 @@ internal fun SharedTable(m: BrowseModel, a: BrowseActions, p: UnifiedPlaylists.P
         move = { l, to -> pls.moveTracks(p.id, l, to) },
     )
     val cover = p.coverArt().ifEmpty { null }
-    InCoverColour(cover) { backdrop ->
-        TablePage(m, a, p.name, padding, t, does, { it.item.id in liked }, { m.back() }, backdrop = backdrop,
+    InCoverColours(cover) {
+        TablePage(m, a, p.name, padding, t, does, { it.item.id in liked },
             after = { if (p.tracks.isEmpty()) item(key = "empty") { Caption(stringResource(R.string.upl_empty)) } }) {
             Row(Modifier.testTag(SharedPages.TAG_DETAIL)) {
                 DeskHead(t, does, stringResource(R.string.upl_title), p.name, listOf(facts, lengthLine(songs.map { it.item })).filter { it.isNotEmpty() }.joinToString(" · "),
@@ -116,8 +113,8 @@ internal fun SharedTable(m: BrowseModel, a: BrowseActions, p: UnifiedPlaylists.P
 /** A list without a cover or a maker: the likes, every song of the device, what was played last. [whole]: all of it is read, and its length known. */
 @Composable
 internal fun ListTable(m: BrowseModel, a: BrowseActions, title: String, kind: String, icon: BIcon, padding: PaddingValues, t: TrackTable, does: TableDoes, liked: (TableSong) -> Boolean,
-                       root: Boolean, whole: Boolean = true, list: LazyListState = rememberLazyListState(), before: LazyListScope.() -> Unit = {}, after: LazyListScope.() -> Unit = {}) =
-    TablePage(m, a, title, padding, t, does, liked, if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null, list = list, before = before, after = after) {
+                       whole: Boolean = true, list: LazyListState = rememberLazyListState(), before: LazyListScope.() -> Unit = {}, after: LazyListScope.() -> Unit = {}) =
+    TablePage(m, a, title, padding, t, does, liked, list = list, before = before, after = after) {
         DeskHead(t, does, kind, title, if (whole) songsLine(t.songs.map { it.item }) else "") { HeadTile(icon) }
     }
 
@@ -149,7 +146,7 @@ internal fun rememberLocalTable(m: BrowseModel, items: List<BrowseItem>): TrackT
 
 /** "기기에 저장" over a table, for the songs of a music server. */
 internal fun LazyListScope.keep(net: NetMusic?, nets: List<String>) {
-    if (net != null && nets.isNotEmpty()) item(key = "keep") { Row(Modifier.padding(start = TableCols.side(pageW()), bottom = 10.dp)) { KeepChip(net, nets) } }
+    if (net != null && nets.isNotEmpty()) item(key = "keep") { Row(Modifier.padding(start = TableCols.edge(pageW()), bottom = 10.dp)) { KeepChip(net, nets) } }
 }
 
 /** An album of the phone's. */
@@ -163,8 +160,8 @@ internal fun LocalAlbumTable(m: BrowseModel, a: BrowseActions, item: BrowseItem,
     })
     val does = localDoes(a, tracks, item)
     val net = com.oneuibook.siren.next.settings.netMusic()
-    InCoverColour(item.bigImage ?: item.image) { backdrop ->
-        TablePage(m, a, item.title, padding, t, does, { it.item.id in liked }, { m.back() }, backdrop = backdrop, albumOf = item.subtitle,
+    InCoverColours(item.bigImage ?: item.image) {
+        TablePage(m, a, item.title, padding, t, does, { it.item.id in liked }, albumOf = item.subtitle,
             before = { places(m, a, item, items); keep(net, tracks.mapNotNull { it.net }) }) {
             Row(Modifier.testTag(LocalPages.TAG_LIST)) {
                 DeskHead(t, does, stringResource(R.string.search_kind_album), item.title, listOf(meta, songsLine(items)).filter { it.isNotEmpty() }.joinToString(" · "), item.subtitle, onArtist,
@@ -177,7 +174,7 @@ internal fun LocalAlbumTable(m: BrowseModel, a: BrowseActions, item: BrowseItem,
 /** The row over an artist's table, whose head is the artist's photo: "기기에 저장" and the find field. */
 @Composable
 internal fun FindRow(t: TrackTable, net: NetMusic?, nets: List<String>) =
-    Row(Modifier.fillMaxWidth().padding(horizontal = TableCols.side(pageW()), vertical = 8.dp).testTag(LocalPages.TAG_LIST), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = TableCols.edge(pageW()), vertical = 8.dp).testTag(LocalPages.TAG_LIST), verticalAlignment = Alignment.CenterVertically) {
         if (net != null && nets.isNotEmpty()) KeepChip(net, nets)
         Spacer(Modifier.weight(1f))
         TableFind(t, Modifier.width(200.dp), { !t.folded() })

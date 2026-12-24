@@ -111,6 +111,9 @@ abstract class Desk {
     @Composable abstract fun Bar(list: LazyListState, modifier: Modifier, ink: Color)
     @Composable abstract fun Bar(page: ScrollState, modifier: Modifier, ink: Color)
 
+    /** The wheel over a page that goes up and down, as Windows' own pages have it. */
+    abstract fun wheel(page: ScrollableState): Modifier
+
     /** What the phone asks in a sheet from below ([Sheet], [SheetRow]), as the PC's window does. */
     @Composable abstract fun Ask(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit, rows: @Composable ((dismiss: () -> Unit) -> Unit))
     @Composable abstract fun AskRow(title: String, icon: BIcon, art: String?, color: Color?, onClick: () -> Unit)
@@ -118,8 +121,6 @@ abstract class Desk {
     companion object {
         /** How long the mouse rests on a button before its words come. */
         const val TIP_MS = 500L
-        /** dp of a window from where on a song's menu stands beside what was pressed; under it, the phone's sheet. */
-        const val MENU_FROM = 840f
     }
 }
 

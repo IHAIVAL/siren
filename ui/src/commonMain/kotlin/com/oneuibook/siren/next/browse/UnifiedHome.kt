@@ -305,13 +305,13 @@ fun UnifiedHomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
 }
 
 /** The rows made of YouTube Music's home. */
-private val FROM_FEED = setOf(UnifiedRow.MIXES, UnifiedRow.MOODS, UnifiedRow.QUICK, UnifiedRow.LISTS, UnifiedRow.LIKELY, UnifiedRow.YTM_REST)
+internal val FROM_FEED = setOf(UnifiedRow.MIXES, UnifiedRow.MOODS, UnifiedRow.QUICK, UnifiedRow.LISTS, UnifiedRow.LIKELY, UnifiedRow.YTM_REST)
 
 /** YouTube Music's quick picks: its home's shelf of songs. */
-private fun YtmFeed.quick() = shelves.firstOrNull { it.rows && it.playable.isNotEmpty() }
+internal fun YtmFeed.quick() = shelves.firstOrNull { it.rows && it.playable.isNotEmpty() }
 
 /** Its other shelves, without the cards that [rows] show already ([put]). */
-private fun YtmFeed.rest(put: FeedPicks, rows: List<UnifiedRow>): List<YtmShelf> {
+internal fun YtmFeed.rest(put: FeedPicks, rows: List<UnifiedRow>): List<YtmShelf> {
     val shown = listOf(UnifiedRow.MIXES to put.mixes, UnifiedRow.LISTS to put.lists, UnifiedRow.LIKELY to put.artists).filter { it.first in rows }.flatMapTo(HashSet()) { (_, l) -> l.map { it.id } }
     return shelves.filter { it !== quick() }.map { s -> s.copy(items = s.items.filter { it.id !in shown }) }.filter { it.items.isNotEmpty() }
 }
@@ -364,7 +364,7 @@ private fun Albums(m: BrowseModel, a: BrowseActions, songs: List<LocalSong>, byN
 
 /** What Spotify puts forward for the user, once it is there; nothing on the screen waits for it (its web player may only be starting). */
 @Composable
-private fun rememberSpotifyHome(m: BrowseModel, who: String): SpotifyHome {
+internal fun rememberSpotifyHome(m: BrowseModel, who: String): SpotifyHome {
     val home = m.unifiedHome
     var v by remember(who) { mutableStateOf(home.spotifyKept.of(who)?.firstOrNull()) }
     LaunchedEffect(who, m.refresh) {

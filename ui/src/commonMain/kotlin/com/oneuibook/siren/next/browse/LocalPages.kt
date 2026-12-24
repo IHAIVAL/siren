@@ -309,7 +309,7 @@ fun LocalListPage(m: BrowseModel, a: BrowseActions, group: BrowseItem?, padding:
     }
     val items = remember(tracks) { tracks.map(LocalLibrary::item) }
     if (table) {
-        ListTable(m, a, title, stringResource(R.string.source_local), BIcon.NOTE, padding, rememberLocalTable(m, items), localDoes(a, tracks, null, title.takeIf { shelf != null }), { it.item.id in checks }, root,
+        ListTable(m, a, title, stringResource(R.string.source_local), BIcon.NOTE, padding, rememberLocalTable(m, items), localDoes(a, tracks, null, title.takeIf { shelf != null }), { it.item.id in checks },
             before = { if (st.songs.isNotEmpty()) with(LocalPages) { showChips(m, show) } },
             after = {
                 if (with(LocalPages) { blocked(m, st, a) }) return@ListTable

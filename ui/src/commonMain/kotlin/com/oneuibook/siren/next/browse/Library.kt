@@ -167,7 +167,7 @@ fun ListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: Pad
     val tracks = Listings.isTracks(r.kind)
     val list = rememberListing(m, r.kind, state, r)
     val all = list.all
-    if (tracks && tabled()) { ListingTable(m, a, r.kind, title, padding, root, list, state, liked); return }
+    if (tracks && tabled()) { ListingTable(m, a, r.kind, title, padding, list, state, liked); return }
     // (a bottom-bar place: the tab's first page, big title and the account button, no back)
     PageFrame(title, padding, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null, state = state) {
         if (tracks) item(key = "buttons") {
@@ -193,7 +193,7 @@ fun ListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: Pad
 
 /** The same songs in a table: put in another order or looked through, the rest of the list is read too. */
 @Composable
-private fun ListingTable(m: BrowseModel, a: BrowseActions, kind: String, title: String, padding: PaddingValues, root: Boolean, list: Listing, state: androidx.compose.foundation.lazy.LazyListState, liked: Set<String>) {
+private fun ListingTable(m: BrowseModel, a: BrowseActions, kind: String, title: String, padding: PaddingValues, list: Listing, state: androidx.compose.foundation.lazy.LazyListState, liked: Set<String>) {
     val n = list.all.size
     val all = remember(list, n) { list.all.toList() }
     val t = rememberTrackTable(remember(all) { TableSong.of(all) })
@@ -201,7 +201,7 @@ private fun ListingTable(m: BrowseModel, a: BrowseActions, kind: String, title: 
     fun of(order: List<Int>) = order.map { all[it].uri }
     val does = TableDoes({ order, i -> if (order != null) a.playUris(of(order), i ?: 0) else if (all.isNotEmpty()) m.playList(a, kind, all, i ?: 0) },
         { order -> if (all.isNotEmpty()) a.playUris((if (order != null) of(order) else all.map { it.uri }).shuffled(), 0) })
-    ListTable(m, a, title, stringResource(R.string.nav_source_spotify), if (kind == "liked") BIcon.HEART_FILL else if (kind == "recent") BIcon.CLOCK else BIcon.NOTE, padding, t, does, { it.item.id in liked }, root,
+    ListTable(m, a, title, stringResource(R.string.nav_source_spotify), if (kind == "liked") BIcon.HEART_FILL else if (kind == "recent") BIcon.CLOCK else BIcon.NOTE, padding, t, does, { it.item.id in liked },
         whole = list.whole, list = state) {
         val f = list.failed
         if (list.loading) item(key = "wait") { Skeleton.TableRows(if (all.isEmpty()) DETAIL_STANDINS else 3, TableCols.side(pageW())) }

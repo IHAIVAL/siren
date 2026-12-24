@@ -247,7 +247,7 @@ fun UnifiedListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, paddi
             fun of(order: List<Int>?) = order?.map { l[it] } ?: l
             ListTable(m, a, r.title, stringResource(R.string.nav_source_all), if (recent) BIcon.CLOCK else BIcon.HEART_FILL, padding, t,
                 TableDoes({ order, i -> UnifiedPages.play(a, of(order), i ?: 0, false, r.title, from) }, { order -> of(order).let { UnifiedPages.play(a, it, (Math.random() * it.size).toInt(), true, r.title, from) } }),
-                { !recent || UnifiedHome.checkOf(it.item) in checks }, root, before = { chips(sourceChips(), chip) { chip = it } }) {
+                { !recent || UnifiedHome.checkOf(it.item) in checks }, before = { chips(sourceChips(), chip) { chip = it } }) {
                 if (rows == null) item(key = "wait") { Skeleton.TableRows(DETAIL_STANDINS, TableCols.side(pageW())) }
                 else if (rows.isEmpty()) item(key = "empty") { Caption(stringResource(R.string.empty)) }
             }

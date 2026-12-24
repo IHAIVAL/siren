@@ -223,7 +223,7 @@ internal fun LocalArtistPage(m: BrowseModel, a: BrowseActions, group: BrowseItem
         val t = rememberLocalTable(m, items)
         val does = localDoes(a, tracks, item)
         val net = com.oneuibook.siren.next.settings.netMusic()
-        TablePage(m, a, item.title, padding, t, does, { it.item.id in checks }, { m.back() }, list = state, fullBleed = true,
+        TablePage(m, a, item.title, padding, t, does, { it.item.id in checks }, list = state, washed = false,
             before = { places(m, a, item, items, centred = true); item(key = "find") { FindRow(t, net, tracks.mapNotNull { it.net }) } },
             after = { if (about != null) item(key = "about") { ArtistAbout(about) } }) { hero({ t.playAll(does) }, { t.shuffle(does) }) }
         return

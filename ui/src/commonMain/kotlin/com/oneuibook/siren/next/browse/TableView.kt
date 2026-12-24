@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -86,21 +87,23 @@ import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.art.AppleMotion
 import com.oneuibook.siren.next.browse.Press.pressable
+import com.oneuibook.siren.next.playlist.AppLike
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.ui.MenuEntry
 import com.oneuibook.siren.next.ytm.YtmFallback
-import kotlinx.coroutines.flow.drop
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import kotlinx.coroutines.flow.drop
 
 internal const val TAG_TABLE_ROW = "table_row"
 internal const val TAG_TABLE_NAMES = "table_names"
 internal const val TAG_TABLE_MORE = "table_more"
 internal const val TAG_TABLE_PLAY = "table_play"
+internal const val TAG_TABLE_LIKE = "table_like"
 
 /** The columns a table has: the number, the title with its artist, ✓, the length and ⋯ always; the others where the page is wide enough and there is something in them. */
 internal class TableCols(val cover: Boolean, val artist: Boolean, val album: Boolean, val added: Boolean, val side: Dp) {
@@ -119,23 +122,26 @@ internal class TableCols(val cover: Boolean, val artist: Boolean, val album: Boo
             side = side(w),
         )
 
-        fun side(w: Float): Dp = if (w >= BIG_FROM) 32.dp else 20.dp
+        /** The page's sides to the rows' ends; to what is written over them ([edge]). */
+        fun side(w: Float): Dp = if (w >= ALBUM_FROM) 16.dp else 8.dp
+        fun edge(w: Float): Dp = side(w) + 12.dp
 
         /** The song's artists are the album's: not said again. */
         fun byThem(line: String, albumOf: String) = line.isEmpty() || AppleMotion.norm(line) == AppleMotion.norm(albumOf)
     }
 }
 
-/** The quieter text on this page ([AlbumHead.soft] on a cover's colour). */
-internal val Look.quiet: Color get() = if (page != null) AlbumHead.soft(this) else text2
-/** The ground of a button on it. */
-internal val Look.ground: Color get() = if (page != null) text.copy(alpha = 0.14f) else chip
-internal val Look.line: Color get() = if (page != null) text.copy(alpha = 0.16f) else separator
+/** The quieter text on a table's page, the ground of a button there, a line. */
+internal val Look.quiet: Color get() = text2
+internal val Look.ground: Color get() = text.copy(alpha = if (dark) 0.10f else 0.065f)
+internal val Look.line: Color get() = separator
 
 /** What a table's rows need besides the table itself. */
 internal class TableUse(val t: TrackTable, val cols: TableCols, val does: TableDoes, val liked: (TableSong) -> Boolean, val albumOf: String?,
                         /** The menu of a row, or of all that are picked where it is one of them; null: it has none. */
                         val menu: (TableSong) -> (() -> Unit)?,
+                        /** The ♡ of a row; null: it can't be liked in the app. */
+                        val like: (TableSong) -> (() -> Unit)?,
                         /** Something more under a row. */
                         val note: (@Composable (TableSong) -> Unit)?)
 
@@ -145,17 +151,13 @@ internal class TableUse(val t: TrackTable, val cols: TableCols, val does: TableD
  */
 @Composable
 internal fun TablePage(
-    m: BrowseModel, a: BrowseActions, title: String, padding: PaddingValues, t: TrackTable, does: TableDoes, liked: (TableSong) -> Boolean,
-    onBack: (() -> Unit)?, avatar: (@Composable () -> Unit)? = null, backdrop: Brush? = null, albumOf: String? = null,
-    list: LazyListState = rememberLazyListState(), fullBleed: Boolean = false, before: LazyListScope.() -> Unit = {}, after: LazyListScope.() -> Unit = {},
+    m: BrowseModel, a: BrowseActions, title: String, padding: PaddingValues, t: TrackTable, does: TableDoes, liked: (TableSong) -> Boolean, albumOf: String? = null,
+    list: LazyListState = rememberLazyListState(), washed: Boolean = true, before: LazyListScope.() -> Unit = {}, after: LazyListScope.() -> Unit = {},
     head: @Composable () -> Unit,
 ) {
     val table = rememberTable(m, a, t, does, liked, list, albumOf)
-    val side = TableCols.side(pageW())
-    val play by rememberUpdatedState { t.playAll(does) }
-    val top = remember(table, title, side) { TableTop(t, title, side, { play() }) { TableNames(table) } }
-    CompositionLocalProvider(LocalPageEdge provides side) {
-        PageFrame(title, padding, onBack = onBack, avatar = avatar, state = list, fullBleed = fullBleed, backdrop = backdrop, table = top) {
+    CompositionLocalProvider(LocalPageEdge provides TableCols.edge(pageW())) {
+        TableFrame(rememberTableTop(table, title), list, padding.calculateBottomPadding(), if (!washed) 0 else if (rememberWin().h >= 760f) 360 else 280) {
             t.count(this) {
                 item(key = "head") { head() }
                 before()
@@ -164,6 +166,13 @@ internal fun TablePage(
             }
         }
     }
+}
+
+/** What stands over [u] once the page's own head is gone. */
+@Composable
+internal fun rememberTableTop(u: TableUse, title: String): TableTop {
+    val play by rememberUpdatedState { u.t.playAll(u.does) }
+    return remember(u, title) { TableTop(u.t, title, u.cols.side, { play() }) { TableNames(u) } }
 }
 
 /** The table for a page of its own making: what [songs] lays, with the keyboard, the menu of several and the drag at work. */
@@ -202,7 +211,7 @@ internal fun rememberTable(m: BrowseModel, a: BrowseActions, t: TrackTable, does
                 if (s.key !in t.picked) t.press(s.key)
                 if (t.picked.size > 1) many = true else one()
             })
-        }, note)
+        }, { s -> UnifiedPlaylists.Entry.fromItem(s.item)?.takeIf { m.playlists != null }?.let { e -> { AppLike.toggle(m, e) } } }, note)
     }
 }
 
@@ -263,12 +272,13 @@ internal fun LazyListScope.songs(u: TableUse) {
     }
 }
 
-private val NUMBER = 32.dp
-private val ADDED = 112.dp
-private val CHECK = 28.dp
+private val NUMBER = 40.dp
+private val ADDED = 100.dp
+private val CHECK = 32.dp
 private val LENGTH = 44.dp
-private val MORE = 34.dp
-private const val TITLE_PART = 1.5f
+private val MORE = 40.dp
+/** The album's part of the row's room to the title's one. */
+private const val ALBUM_PART = 0.52f
 
 /** The columns' names; one pressed puts the songs in its order. */
 @Composable
@@ -276,11 +286,12 @@ internal fun TableNames(u: TableUse) {
     val t = u.t
     val look = LocalLook.current
     val quiet = look.quiet
-    val style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = quiet)
+    val style = TextStyle(fontSize = 12.sp, color = quiet)
     @Composable fun name(by: TableSort, label: String, modifier: Modifier, end: Boolean = false, artistToo: Boolean = false, icon: BIcon? = null) {
         val on = t.sort == by || (artistToo && t.sort == TableSort.ARTIST)
         Row(modifier.fillMaxHeight().semantics { selected = on }, horizontalArrangement = if (end) Arrangement.End else Arrangement.Start, verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.height(24.dp).pressable(Press.ROW, { t.press(by, artistToo) }, tip = label.takeIf { icon != null }, mark = Mark.TABLE).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            // (its light reaches a little out of its column, so its letters stand over the rows')
+            Row(Modifier.offset(x = if (end) 0.dp else (-6).dp).height(24.dp).pressable(Press.ROW, { t.press(by, artistToo) }, tip = label.takeIf { icon != null }, mark = Mark.TABLE).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (icon != null) Icon(icon, if (on) look.text else quiet, Modifier.size(14.dp).semantics { contentDescription = label })
                 else BasicText(label, style = if (on) style.copy(color = look.text) else style, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (on) Icon(BIcon.CHEVRON_UP, look.text, Modifier.padding(start = 3.dp).size(11.dp).rotate(if (t.down) 180f else 0f))
@@ -288,12 +299,12 @@ internal fun TableNames(u: TableUse) {
         }
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = u.cols.side).testTag(TAG_TABLE_NAMES)) {
-        Row(Modifier.fillMaxWidth().height(30.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(NUMBER), contentAlignment = Alignment.Center) { BasicText("#", style = style) }
             val byArtist = t.sort == TableSort.ARTIST && !u.cols.artist
-            name(TableSort.TITLE, stringResource(if (byArtist) R.string.sort_artist else R.string.sort_title), Modifier.weight(TITLE_PART), artistToo = !u.cols.artist)
-            if (u.cols.artist) name(TableSort.ARTIST, stringResource(R.string.sort_artist), Modifier.weight(1f))
-            if (u.cols.album) name(TableSort.ALBUM, stringResource(R.string.search_kind_album), Modifier.weight(1f))
+            name(TableSort.TITLE, stringResource(if (byArtist) R.string.sort_artist else R.string.sort_title), Modifier.weight(1f), artistToo = !u.cols.artist)
+            if (u.cols.artist) name(TableSort.ARTIST, stringResource(R.string.sort_artist), Modifier.weight(ALBUM_PART))
+            if (u.cols.album) name(TableSort.ALBUM, stringResource(R.string.search_kind_album), Modifier.weight(ALBUM_PART))
             if (u.cols.added) name(TableSort.ADDED, stringResource(R.string.table_added), Modifier.width(ADDED))
             name(TableSort.LENGTH, stringResource(R.string.sort_duration), Modifier.width(CHECK + LENGTH + 6.dp), end = true, icon = BIcon.CLOCK)
             Spacer(Modifier.width(MORE - 6.dp))
@@ -301,6 +312,8 @@ internal fun TableNames(u: TableUse) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(look.line))
     }
 }
+
+private val ROW = RoundedCornerShape(8.dp)
 
 /** dp the mouse goes with a row before it is taken along, and ms between a double click's two. */
 private val LIFT = 5.dp
@@ -347,7 +360,7 @@ private fun TableRow(u: TableUse, s: TableSong, place: Int, last: Boolean) {
     if (t.focusAt == s.key) LaunchedEffect(Unit) { runCatching { focus.requestFocus() }; t.focusAt = null }
 
     Column(Modifier.padding(horizontal = u.cols.side)) {
-        s.over?.takeIf { t.own }?.let { BasicText(it, Modifier.padding(start = 8.dp, top = if (place == 0) 4.dp else 16.dp, bottom = 6.dp), style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = quiet)) }
+        s.over?.takeIf { t.own }?.let { BasicText(it, Modifier.padding(start = 8.dp, top = if (place == 0) 4.dp else 16.dp, bottom = 6.dp), style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = quiet)) }
         Row(Modifier.fillMaxWidth().height(TrackTable.ROW_DP.dp).testTag(TAG_TABLE_ROW)
             .drawWithContent {
                 drawContent()
@@ -360,7 +373,7 @@ private fun TableRow(u: TableUse, s: TableSong, place: Int, last: Boolean) {
             .graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (t.drag?.keys?.contains(s.key) == true) 0.4f else 1f }
             .onGloballyPositioned { c -> at = c }
             .hoverable(under)
-            .background(if (on) look.accent.copy(alpha = if (look.dark) 0.24f else 0.13f) else Color.Transparent, RoundedCornerShape(10.dp))
+            .background(if (on) look.accent.copy(alpha = if (look.dark) 0.24f else 0.13f) else Color.Transparent, ROW)
             .mark(Mark.TABLE, menu = menu)
             .semantics(mergeDescendants = true) { selected = on; onClick(says) { press(); true } }
             .focusRequester(focus).onFocusChanged { f ->
@@ -411,41 +424,47 @@ private fun TableRow(u: TableUse, s: TableSong, place: Int, last: Boolean) {
                     }
                 }
             }
-            .padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            , verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(NUMBER), contentAlignment = Alignment.Center) {
                 when {
-                    over && !picking && t.drag == null -> Icon(BIcon.PLAY_SMALL, look.text, Modifier.size(28.dp).testTag(TAG_TABLE_PLAY).pressable(Press.ICON, play, mark = Mark.NONE), size = 15f)
-                    active -> PlayingBars(now!!.playing, look.accent, Modifier.size(20.dp, 22.dp))
+                    over && !picking && t.drag == null -> Icon(BIcon.PLAY_SMALL, look.text, Modifier.size(32.dp).testTag(TAG_TABLE_PLAY).pressable(Press.ICON, play, mark = Mark.NONE), size = 15f)
+                    active -> PlayingBars(now!!.playing, look.accent, Modifier.size(20.dp), step = 100)
                     // (an album's songs keep their track numbers; any other list is counted as it is shown)
                     else -> BasicText(if (u.albumOf != null) s.number else (place + 1).toString(), style = TextStyle(fontSize = 13.sp, color = soft), maxLines = 1)
                 }
             }
-            Row(Modifier.weight(TITLE_PART).padding(start = 6.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (u.cols.cover) Art(it.image, Modifier.padding(end = 12.dp).size(34.dp).alpha(faint), RoundedCornerShape(7.dp), px = 96)
+            Row(Modifier.weight(1f).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (u.cols.cover) Art(it.image, Modifier.padding(end = 10.dp).size(32.dp).alpha(faint), RoundedCornerShape(5.dp), px = 96)
                 Column(Modifier.weight(1f).alpha(faint)) {
-                    BasicText(it.title, style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = if (active && !s.gone) look.accent else ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    BasicText(it.title, style = TextStyle(fontSize = 14.sp, lineHeight = 17.5.sp, color = if (active && !s.gone) look.accent else ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val line = if (u.albumOf != null && (u.cols.artist || TableCols.byThem(s.line, u.albumOf))) "" else s.line
-                    if (line.isNotEmpty() || s.marks.isNotEmpty()) Row(Modifier.padding(top = 1.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (s.marks.isNotEmpty()) SourceMarks(s.marks, 14.dp, Modifier.padding(end = 5.dp))
-                        BasicText(line, style = TextStyle(fontSize = 12.sp, color = soft), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (line.isNotEmpty() || s.marks.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (s.marks.isNotEmpty()) SourceMarks(s.marks, 13.dp, Modifier.padding(end = 5.dp))
+                        BasicText(line, style = TextStyle(fontSize = 12.sp, lineHeight = 15.sp, color = soft), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 AheadMark(ahead, quiet)
                 NetMark(it.id)
             }
-            if (u.cols.artist) Cell(s.line, soft, Modifier.weight(1f))
-            if (u.cols.album) Cell(it.albumName, soft, Modifier.weight(1f))
+            if (u.cols.artist) Cell(s.line, soft, Modifier.weight(ALBUM_PART))
+            if (u.cols.album) Cell(it.albumName, soft, Modifier.weight(ALBUM_PART))
             if (u.cols.added) Cell(if (it.added > 0) dayOf(it.added) else "", soft, Modifier.width(ADDED))
+            // (what the row's own buttons are is there all the time, for the keyboard to go to)
+            val more = over || on || focusIn || desk?.mouse != true
             Box(Modifier.width(CHECK), contentAlignment = Alignment.Center) {
-                if (u.liked(s)) Icon(BIcon.CHECK, if (on) look.text else look.accent, Modifier.size(20.dp).semantics { contentDescription = "liked" }, size = 15f)
+                val has = u.liked(s)
+                val like = if (picking || s.gone) null else u.like(s)
+                if (has || like != null) {
+                    val name = stringResource(if (has) R.string.unlike else R.string.a11y_like)
+                    Icon(if (has) BIcon.HEART_FILL else BIcon.HEART, if (has) look.accent else quiet, Modifier.size(28.dp).testTag(TAG_TABLE_LIKE).graphicsLayer { alpha = if (has || (over && !picking)) 1f else 0f }
+                        .then(if (like != null) Modifier.pressable(Press.ICON, like, tip = name) else Modifier).semantics { if (has) contentDescription = "liked" }, size = 15f)
+                }
             }
             BasicText(if (it.durationMs > 0) AlbumHead.length(it.durationMs) else "", Modifier.width(LENGTH), style = TextStyle(fontSize = 13.sp, color = soft, textAlign = TextAlign.End), maxLines = 1)
             if (picking) PickBox(on, pick!!.inPlaylist(entry!!.uri))
             else Box(Modifier.width(MORE), contentAlignment = Alignment.CenterEnd) {
-                // (there all the time, for the keyboard to go to)
-                val more = over || on || focusIn || desk?.mouse != true
-                if (menu != null) Icon(BIcon.MORE, quiet, Modifier.size(30.dp).testTag(TAG_TABLE_MORE).graphicsLayer { alpha = if (more) 1f else 0f }
-                    .pressable(Press.ICON, menu, tip = stringResource(R.string.a11y_more)), size = 18f)
+                if (menu != null) Icon(BIcon.MORE, look.text, Modifier.size(32.dp).testTag(TAG_TABLE_MORE).graphicsLayer { alpha = if (more) 1f else 0f }
+                    .pressable(Press.ICON, menu, tip = stringResource(R.string.a11y_more)), size = 16f)
             }
         }
         u.note?.invoke(s)
@@ -454,7 +473,7 @@ private fun TableRow(u: TableUse, s: TableSong, place: Int, last: Boolean) {
 
 @Composable
 private fun RowScope.Cell(text: String, color: Color, modifier: Modifier) =
-    BasicText(text, modifier.padding(start = 6.dp, end = 12.dp), style = TextStyle(fontSize = 13.sp, color = color), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    BasicText(text, modifier.padding(end = 12.dp), style = TextStyle(fontSize = 13.sp, color = color), maxLines = 1, overflow = TextOverflow.Ellipsis)
 
 /** A finger on a row: a tap plays, a hold opens the menu, and drawn away the list goes with it. */
 private suspend fun AwaitPointerEventScope.finger(held: (Boolean) -> Unit, menu: () -> (() -> Unit)?, tap: () -> Unit) {

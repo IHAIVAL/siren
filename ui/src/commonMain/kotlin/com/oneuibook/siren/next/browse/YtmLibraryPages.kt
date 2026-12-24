@@ -111,7 +111,7 @@ fun YtmListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: 
         val songs = rows.orEmpty()
         val does = TableDoes({ order, i -> if (order == null) play(i ?: 0) else a.playYtm(order.map { songs[it] }, i ?: 0) },
             { order -> if (order == null) play(0, shuffle = true) else a.playYtm(order.map { songs[it] }.shuffled(), 0) })
-        ListTable(m, a, r.title, stringResource(R.string.nav_source_ytm), BIcon.HEART_FILL, padding, t, does, { false }, root) {
+        ListTable(m, a, r.title, stringResource(R.string.nav_source_ytm), BIcon.HEART_FILL, padding, t, does, { false }) {
             when {
                 rows == null && !failed -> item(key = "wait") { Skeleton.TableRows(DETAIL_STANDINS, TableCols.side(pageW())) }
                 failed -> item(key = "failed") { MessageCard(BIcon.INFO, ctx.getString(R.string.ytm_library_failed), ctx.getString(R.string.retry)) { attempt++ } }

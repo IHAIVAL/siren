@@ -104,7 +104,7 @@ internal object SearchParts {
         }
     }
 
-    private fun kindName(k: SearchKind): Int = when (k) {
+    internal fun kindName(k: SearchKind): Int = when (k) {
         SearchKind.SONGS -> R.string.songs
         SearchKind.ALBUMS -> R.string.albums
         SearchKind.ARTISTS -> R.string.artists
@@ -281,7 +281,7 @@ internal object SearchParts {
 
     /** What a result is, before whose it is ("노래 · Vaundy"); a list of one kind leaves the word out. */
     @Composable
-    private fun line(h: Hit, word: Boolean): String {
+    internal fun line(h: Hit, word: Boolean): String {
         val it = h.item
         val name = when (h.kind) {
             SearchKind.SONGS -> R.string.search_kind_song
@@ -356,7 +356,7 @@ internal object SearchParts {
     private val tints = SearchPeek.Memo<List<Color>>(max = 32, keepMs = Long.MAX_VALUE / 2)
 
     @Composable
-    private fun tint(url: String?): List<Color>? {
+    internal fun tint(url: String?): List<Color>? {
         var c by remember(url) { mutableStateOf(url?.let { tints.get(it) }) }
         if (url != null && c == null) DisposableEffect(url) {
             var live = true
