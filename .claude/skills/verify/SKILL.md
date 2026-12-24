@@ -71,7 +71,7 @@ BEH_TABLET=panes ./gradlew :next:behaviourDebugUnitTest --tests '*.ui.BehaviourT
 공개, 태그, `main` 병합은 **사용자가 그때 직접 말해야** 합니다. 준비는 미리 해 둡니다.
 
 1. 새 기능 안내와 시작 가이드를 이번 버전에 맞게 세 언어로 다시 씁니다(12-23, 배포마다). `News.CURRENT`(`settings/Tour.kt`)를 올립니다.
-2. `docs/release-notes/next-v<버전>.md`. 그림 링크가 모두 열리는지, 그림에 개인 이름이 보이지 않는지.
+2. `docs/release-notes/next-v<버전>.md`. 그림 링크가 모두 열리는지, 그림에 개인 이름이 보이지 않는지. 3.15.0까지의 앱은 이 글을 꾸밈 없이 보여 주므로 그대로 읽어도 읽히게 씀(쓰는 법은 `docs/PROGRESS.md`의 "업데이트 창의 새 소식").
 3. 태그 없이 `next-release.yml`을 수동 실행해 봅니다: `release key: OK`, 설치해서 켜 보는 단계(smoke)에 앱이 꺼진 기록이 없는지.
 4. 정식 빌드에는 워치 연결을 넣지 않습니다(12-23, `withWatch`).
 5. 태그 `next-v<버전>`은 `next/VERSION`과 같아야 하고, **테스트를 마친 그 커밋**에 붙입니다. 브랜치 끝이 더 나아갔을 수 있습니다.

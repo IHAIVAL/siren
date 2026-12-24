@@ -834,13 +834,6 @@ private fun About(m: BrowseModel) {
     Caption(stringResource(R.string.about_note))
 }
 
-/** The offer of a newer release: its notes, "update now" (download, check, install) or later. */
-fun offer(a: Activity, r: Updater.Release) {
-    UpdateNotice.offered(a, r.version)
-    AlertDialog.Builder(a).setTitle(a.getString(R.string.upd_available, r.version)).setMessage(r.notes.take(4000))
-        .setPositiveButton(R.string.upd_now) { _, _ -> Updater.install(a, r) }.setNegativeButton(R.string.upd_later, null).show()
-}
-
 /** "Spotify로 보내기" (old Settings sync group, PORT_PLAN 3.3): the switch, "지금 보내기" with how many wait, the note. */
 @Composable
 private fun SyncGroup(m: BrowseModel, sync: com.oneuibook.siren.next.spotify.SpotifySync) {

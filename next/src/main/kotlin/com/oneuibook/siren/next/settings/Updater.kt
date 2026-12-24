@@ -13,6 +13,7 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
+import androidx.compose.ui.unit.IntSize
 import com.oneuibook.siren.next.BuildConfig
 import com.oneuibook.siren.next.R
 import org.json.JSONArray
@@ -35,7 +36,8 @@ object Updater {
     const val PREF_AUTO = "update_auto"
     private const val DAY = 24L * 60 * 60 * 1000
 
-    data class Release(val version: String, val notes: String, val apkUrl: String?, val pageUrl: String?)
+    /** [sizes]: how large the pictures of its notes are ([ReleaseNotes.sizes]). */
+    data class Release(val version: String, val notes: String, val apkUrl: String?, val pageUrl: String?, val sizes: Map<String, IntSize> = emptyMap())
 
     /** A newer release the last check found: the account popup's update tile shows a dot. */
     @Volatile var known: Release? = null
@@ -54,10 +56,11 @@ object Updater {
         check { r, _ -> known = r; if (r != null && !a.isFinishing) offer(r) }
     }
 
-    /** [done](newer release or null, error or null). */
-    fun check(current: String = BuildConfig.VERSION_NAME, done: (Release?, String?) -> Unit) {
+    /** [done](newer release or null, error or null). [window]: it is to be offered ([offer]), so its pictures' sizes are asked for. */
+    fun check(current: String = BuildConfig.VERSION_NAME, window: Boolean = true, done: (Release?, String?) -> Unit) {
         Thread({
             val res = runCatching { pick(JSONArray(fetch("https://api.github.com/repos/$REPO/releases?per_page=30")), current) }
+                .map { r -> if (window) r?.copy(sizes = ReleaseNotes.sizes(r.notes)) else r }
             main.post { done(res.getOrNull(), res.exceptionOrNull()?.let { it.message ?: "error" }) }
         }, "siren-update").start()
     }
