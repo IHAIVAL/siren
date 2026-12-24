@@ -88,3 +88,4 @@ info: downloading 2 components
 > Task :generateResourceAccessorsForTest SKIPPED
 > Task :assembleTestResources
 > Task :processTestResources
+> Task :compileKotlin
