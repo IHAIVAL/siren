@@ -11,6 +11,8 @@ import androidx.compose.runtime.snapshotFlow
 import com.oneuibook.siren.next.state.Panel
 import com.oneuibook.siren.next.state.Progress
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -58,16 +60,26 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
         // (the sheet let down from its second rest goes all the way at once)
         if (a === sheet && to <= 0f && tall.targetValue > 0f) scope.launch { go(tall, 0f) }
         if (held === a) held = null
-        return scope.launch { go(a, to, velocity) }
+        val asked = clock()
+        return scope.launch { go(a, to, velocity, asked) }
     }
 
-    private suspend fun go(a: Animatable<Float, *>, to: Float, velocity: Float? = null) {
+    /** The time of the frames ([androidx.compose.runtime.withFrameNanos]). */
+    internal var clock: () -> Long = System::nanoTime
+
+    private suspend fun go(a: Animatable<Float, *>, to: Float, velocity: Float? = null, asked: Long = clock()) = coroutineScope {
         // (the frame record keeps each kind of movement apart; one that is there already has no frames)
         val m = if (a.value == to) 0L else com.oneuibook.siren.next.ci.FrameStats.moveBegan(nameOf(a, to > a.value))
         // (and what can wait does, look/Moving; the player comes over the pages as it opens or takes the whole window)
         val moves = a.value != to; val covers = moves && to > a.value && (a === open || a === expand)
         if (moves) com.oneuibook.siren.next.look.Moving.begin(covers)
-        try { a.animateTo(to, springOf(a), initialVelocity = velocity ?: a.velocity) }
+        val from = a.value; val v = velocity ?: a.velocity
+        // (and says where on its way it is: its clock starts with the next frame. From rest at one end: how long after the tap)
+        if (m != 0L) launch(start = CoroutineStart.UNDISPATCHED) { androidx.compose.runtime.withFrameNanos { start ->
+            com.oneuibook.siren.next.ci.FrameStats.moveStarted(m, start, (start - asked).coerceAtLeast(0L).takeIf { velocity == null && (from == 0f || from == 1f) }) { ns ->
+                com.oneuibook.siren.next.browse.Grow.share(ns / 1e9f, springOf(a).stiffness, v / (to - from)) }
+        } }
+        try { a.animateTo(to, springOf(a), initialVelocity = v) }
         finally { if (moves) com.oneuibook.siren.next.look.Moving.end(covers); com.oneuibook.siren.next.ci.FrameStats.moveEnded(m) }
     }
 

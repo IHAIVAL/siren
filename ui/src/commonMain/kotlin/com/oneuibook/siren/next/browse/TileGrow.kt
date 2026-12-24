@@ -76,8 +76,14 @@ internal object Grow {
     /** A page whose tile is gone goes aside by this share of the pane's width, as every other page does. */
     const val SLIDE = 0.25f
 
-    /** How far on its way a page is [s] seconds after its start ([WAY] from rest). */
-    fun share(s: Float): Float { val w = kotlin.math.sqrt(WAY.stiffness) * s; return 1f - (1f + w) * kotlin.math.exp(-w) }
+    /**
+     * How far on its way what a spring without a bounce, [stiffness] stiff, moves is [s] seconds after its start: a page
+     * ([WAY] from rest), or another that starts at [v] of its way a second.
+     */
+    fun share(s: Float, stiffness: Float = WAY.stiffness, v: Float = 0f): Float {
+        val w = kotlin.math.sqrt(stiffness)
+        return 1f - (1f + (w - v) * s) * kotlin.math.exp(-w * s)
+    }
 
     /** The strength of the page, [q] of the way there, over the tile's picture, which is whole until it is covered. */
     fun page(q: Float) = ((q - PAGE_FROM) / (TILE_GONE - PAGE_FROM)).coerceIn(0f, 1f)
@@ -262,14 +268,15 @@ internal class TileGrow {
 
     /** When the page now on its way was asked for: the finger left the tile, or Back came (System.nanoTime). */
     private var asked = 0L
-    /** The pages composed until then ([Composed]). */
+    /** The pages composed until then, and those new ([Composed]). */
     private var had = 0
+    private var hadMade = 0
     /** The ways begun so far: a new one is looked at as it starts ([look]). */
     var ways by mutableIntStateOf(0)
         private set
 
     /** The user has just asked for another page. */
-    fun asks() { asked = clock(); had = Composed.pages }
+    fun asks() { asked = clock(); had = Composed.pages; hadMade = Composed.made }
 
     /** When the page now asked for was: now, if [asks] was not told of it. */
     fun askedAt(): Long { if (clock() - asked !in 0L..ASKED_NS) asks(); return asked }
@@ -277,14 +284,10 @@ internal class TileGrow {
     /** The time of the frames ([withFrameNanos]). */
     var clock: () -> Long = System::nanoTime
 
-    /** How long after the tap the way that just began starts, and how far on it is in its first picture after that. */
+    /** How long after the tap the way that just began starts, and how far on it is from then on. */
     suspend fun look() {
         val id = record
-        if (id == 0L) return
-        val start = withFrameNanos { it }
-        FrameStats.pageWaited(id, (start - asked).coerceAtLeast(0L), had)
-        val next = withFrameNanos { it }
-        FrameStats.pageShown(id, Grow.share((next - start) / 1e9f))
+        if (id != 0L) withFrameNanos { FrameStats.moveStarted(id, it, (it - asked).coerceAtLeast(0L), had, hadMade) { ns -> Grow.share(ns / 1e9f) } }
     }
 
     private companion object {

@@ -11,6 +11,5 @@ object FrameStats {
     @JvmStatic fun moveEnded(id: Long) {}
     @JvmStatic fun moveTouched(name: String) {}
     @JvmStatic fun mark(name: String) {}
-    @JvmStatic fun pageWaited(id: Long, waited: Long, pages: Int) {}
-    @JvmStatic fun pageShown(id: Long, share: Float) {}
+    @JvmStatic fun moveStarted(id: Long, start: Long, waited: Long? = null, pages: Int = -1, made: Int = -1, way: (Long) -> Float) {}
 }
