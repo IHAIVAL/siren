@@ -230,6 +230,7 @@ private fun Shell(app: PcApp, screen: Pair<Float, Float>?, given: PlayerMotion?,
             }
             val glass = remember(back, s.palette) { GlassBack(back, s.palette.glow.take(2).takeIf { s.track != null && it.size >= 2 }) }
             CompositionLocalProvider(LocalGlassBack provides glass, LocalWin provides Win(win.w, win.h)) {
+                SongNote(app)
                 ItemSheets(m, actions)
                 app.myMotionAsk?.let { MyMotionSheet(app, it) }
                 app.coverEdit?.let { j -> CoverEditor(j) { if (app.coverEdit === j) app.coverEdit = null } }

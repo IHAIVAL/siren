@@ -323,6 +323,9 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
     /** Sees to it that YouTube takes the account before its songs are asked for ([PcYtmSession.sure]). A worker thread. */
     private fun askYtmAccount() = ytmSession.sure { Ytm.library.account() }
 
+    /** The YouTube Music songs that are on their way, or did not come. */
+    val coming = SongComing(SystemClock::elapsedRealtime) { v -> SongWhy.of(YtmStream.lastMiss, YtmStream.known(v) != null, YtmAuth.signedIn, ytmSession.isOver) }
+
     /** Opens Google's sign-in for YouTube Music. */
     fun ytmSignIn() {
         if (spotify.step == SpotifyPc.Step.NO_ENGINE) { say(getString(R.string.pc_no_webview)); return }
@@ -345,7 +348,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
 
     private fun files() = LocalPlayback(store, folders, prefs,
         open = { t ->
-            t.ytm?.let { v -> voices.stream { if (!YtmStream.ready(v)) askYtmAccount(); YtmStream.open(v) } }
+            t.ytm?.let { v -> voices.stream({ coming.told(v, it) }) { if (!YtmStream.ready(v)) askYtmAccount(); YtmStream.open(v) } }
                 ?: folders.file(t.trackId.value)?.let { f -> voices.file(f.file) { broken[t.trackId.value] = SystemClock.elapsedRealtime() } }
         },
         // (Windows lets every app sound beside the others)
@@ -359,7 +362,8 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
         },
         later = { ms, f -> main.postDelayed(f, ms) }).also { l ->
         l.playable = { t -> t.net == null || folders.file(t.trackId.value) != null && broken[t.trackId.value].let { it == null || SystemClock.elapsedRealtime() - it > BROKEN_MS } }
-        l.onFailed = { say(getString(if (store.value.track?.id?.source == Source.YTM) R.string.playback_failed else R.string.pc_file_failed)) }
+        // (of a YouTube Music song the window says why, and keeps saying it: [SongNote])
+        l.onFailed = { if (store.value.track?.id?.source == Source.YTM) said = getString(R.string.playback_failed) else say(getString(R.string.pc_file_failed)) }
         l.onUnreachable = { say(getString(R.string.pc_file_failed)) }
         l.onStreamHeld = { say(getString(R.string.stream_held)) }
         l.radio = { seed, page, done ->
@@ -806,7 +810,8 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
         "spotify: ${spotify.step}, ${if (auth.loggedIn) "signed in" else "signed out"}, WebView2 ${spotify.engine}, Widevine ${spotify.widevine}",
         "soloist: ${soloistLine()}",
         "youtube music: ${if (YtmAuth.signedIn) "signed in, " + YtmItx.accountLine() else "signed out"}, " + songless("${YtmItx.lastLine ?: "no song asked"}, tokens ${YtmItx.guardLine()}" +
-            listOfNotNull(YtmStream.lastMiss, YtmStream.lastBreak).joinToString("") { ", $it" }) + (ytmBroke?.let { "\nyoutube music did not get ready: $it" } ?: ""),
+            listOfNotNull(YtmStream.lastMiss, YtmStream.lastBreak).joinToString("") { ", $it" }) + (ytmBroke?.let { "\nyoutube music did not get ready: $it" } ?: "") + (coming.lastLost?.let { "\n  the last song lost: " + songless(it.take(160)) } ?: ""),
+        *YtmStream.starts.lines().takeLast(6).map { "  " + songless(it) }.toTypedArray(),
         *ytmSession.report().toTypedArray(), "youtube search: " + Ytm.catalog.lastSearch,
         "files: " + Pc.files() + missing.takeIf { it.isNotEmpty() }?.let { ", missing ${it.size}: " + it.take(5).joinToString() }.orEmpty(),
         "place: ${if (notPlaced != null) "fell back (${lostThere ?: "the new one did not open"}), " else ""}${if (home.installed) "installed" else if (home.here == null) "none" else "unpacked"}, there ${home.version()}, update ${update.step.value}",
