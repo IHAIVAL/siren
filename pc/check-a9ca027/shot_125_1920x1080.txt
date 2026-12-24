@@ -1,0 +1,51 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.9.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.5.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1524x858 dp, 1905x1073 px, scale 1.25, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 142, libraries 146, settings 802, library 852, players 868, window 1205, own songs 1222, first page 1264 ms; classes read ahead: yes; the last to the first page: 1264 ms
+frames, one stays 15.6 ms on the screen:
+  page: 40 in 6 goes, middle 32.0, 95 % 124.5, longest 247.0 ms, 25 over 31.3 (thread held 0, made 4, drawn 21)
+  scroll: 302 in 6 goes, middle 17.0, 95 % 33.0, longest 50.7 ms, 71 over 31.3 (thread held 1, made 0, drawn 70)
+  still for 42 s: 215 frames; while a song played, 0 s: 0
+  the longest: 247.0 page (held 1.3, made 49.9, drawn 195.8), 136.6 page (held 0.4, made 1.1, drawn 135.0), 124.2 page (held 1.9, made 89.7, drawn 32.6), 100.0 page (held 1.9, made 89.4, drawn 8.8), 80.9 page (held 34.7, made 0.7, drawn 45.5)
+the window's thread was held over 50 ms while it started: 3 times, 814 ms, longest 413 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_lyricsprovider_name < Structure.allocateMemory
+  30 ms WindowFrame.put < ClassLoader.findLoadedClass0
+  30 ms MainKt.siren < DataBuffer.<clinit>
+  30 ms WindowsPath.toRealPath < WindowsNativeDispatcher.FindFirstFile0
+  30 ms SirenWindowKt.SirenWindow < MethodHandles.filterRepeatedArgument
+  30 ms Managed.<init> < CleanableImpl.<init>
+  30 ms WWindowPeer.show < WComponentPeer.pShow
+  30 ms PageHostKt.PageHost < ClassLoader.defineClass0
+  30 ms ShellKt.gone < LinkedHashMap.newNode
+the window's thread was held over 50 ms since then: 8 times, 766 ms, longest 179 ms
+  30 ms UniffiLib.uniffi_siren_ffi_fn_func_borrow_for_track
+  30 ms ShellKt.gone < Constraints.getMaxHeight
+  30 ms ComputedStyle.getForegroundPaint < PaintKt.Paint_nReset
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms CardsKt.Shelf < LazyListKt.LazyList
+  30 ms LayoutNode.calculateSemanticsConfiguration < SemanticsModifierNode.getShouldMergeDescendantSemantics
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_play_phone < Reflection.getCallerClass
+  30 ms LayoutNode.attach$org_jetbrains_compose_ui_ui < SemanticsOwner.notifySemanticsChange$org_jetbrains_compose_ui_ui
+  30 ms MyMotionStore.firstArtist < StringsKt__StringsKt.trim
+  30 ms InnerNodeCoordinator.placeAt < MeasurePassDelegate.markNodeAndSubtreeAsPlaced
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+label: not tried
+touch: ok, 1 panes, window frame: own
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

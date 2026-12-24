@@ -1,0 +1,51 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.9.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.5.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1484x942 dp, 1484x942 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 128, libraries 133, settings 784, library 832, players 847, window 1179, own songs 1206, first page 1255 ms; classes read ahead: yes; the last to the first page: 1255 ms
+frames, one stays 15.6 ms on the screen:
+  page: 64 in 8 goes, middle 30.5, 95 % 121.5, longest 129.5 ms, 31 over 31.3 (thread held 1, made 5, drawn 25)
+  scroll: 324 in 6 goes, middle 16.0, 95 % 32.0, longest 46.0 ms, 51 over 31.3 (thread held 0, made 0, drawn 51)
+  still for 52 s: 355 frames; while a song played, 0 s: 0
+  the longest: 129.5 page (held 0.0, made 0.0, drawn 129.5), 127.1 page (held 61.0, made 16.8, drawn 49.2), 122.3 page (held 0.3, made 0.8, drawn 121.1), 121.3 page (held 0.4, made 2.2, drawn 118.6), 103.3 page (held 0.8, made 46.8, drawn 55.7)
+the window's thread was held over 50 ms while it started: 3 times, 800 ms, longest 410 ms
+  120 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms BuiltinClassLoader.loadClass < ClassLoader.findLoadedClass0
+  30 ms SirenWindowKt.SirenWindow < ClassLoader.findLoadedClass0
+  30 ms BIcons.render < Class.initClassName
+  30 ms ShellKt.PcShell < String.intern
+  30 ms WComponentPeer.updateCursorImmediately < WGlobalCursorManager.findHeavyweightUnderCursor
+  30 ms SnapshotKt.readable < SnapshotKt.valid
+  30 ms DesignKt.ink < ColorKt.Color
+  30 ms SirenWindowKt.SirenWindow < SunFontManager.initIDs
+  30 ms PageHostKt.PageHost < ThreadMap.get
+the window's thread was held over 50 ms since then: 8 times, 676 ms, longest 139 ms
+  30 ms Direct3DRenderer.drawFrame < Direct3DRenderer.resizeBuffers
+  30 ms KeptNode.onGloballyPositioned < WComponentPeer.getLocationOnScreen
+  30 ms CardsKt.invoke < ComposableLambdaImpl.invoke
+  30 ms WeakHashMap.get < Size.equals
+  30 ms SkikoGraphicsLayer.updateLayerProperties < PaintKt._nSetImageFilter
+  30 ms SkikoGraphicsLayer.record < CanvasKt.access$_nRestore
+  30 ms ImagesKt.Art < SlotWriter.startGroup
+  30 ms UniffiLib.uniffi_siren_ffi_fn_func_artist_title
+  30 ms ShellKt.gone < MethodHandleNatives.resolve
+  30 ms CardsKt.ShelfHead
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+label: not tried
+touch: ok, 1 panes, window frame: own
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

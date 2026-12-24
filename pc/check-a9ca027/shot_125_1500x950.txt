@@ -1,0 +1,51 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.9.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.5.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1188x754 dp, 1485x943 px, scale 1.25, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 140, libraries 146, settings 847, library 897, players 913, window 1264, own songs 1282, first page 1316 ms; classes read ahead: yes; the last to the first page: 1316 ms
+frames, one stays 15.6 ms on the screen:
+  page: 65 in 8 goes, middle 32.0, 95 % 97.0, longest 135.8 ms, 37 over 31.3 (thread held 0, made 6, drawn 31)
+  scroll: 330 in 6 goes, middle 16.0, 95 % 32.0, longest 47.5 ms, 50 over 31.3 (thread held 0, made 0, drawn 50)
+  still for 54 s: 345 frames; while a song played, 0 s: 0
+  the longest: 135.8 page (held 1.1, made 101.9, drawn 32.8), 119.7 page (held 0.3, made 1.1, drawn 118.3), 97.4 page (held 1.8, made 87.7, drawn 7.9), 97.0 page (held 0.4, made 5.6, drawn 91.0), 91.5 page (held 0.5, made 3.5, drawn 87.5)
+the window's thread was held over 50 ms while it started: 3 times, 843 ms, longest 431 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms ShellKt.gone < DerivedSnapshotState.currentRecord
+  30 ms SnapshotStateObserver.observeReads < ArraysKt___ArraysJvmKt.copyInto
+  30 ms BuiltinClassLoader.loadClass < ClassLoader.findLoadedClass0
+  30 ms Direct3DRenderer.drawAndSwap$default < Direct3DRenderer.swap
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms SideMenuKt.SideMenu < LazyLayoutKt.LazyLayout
+  30 ms AppPrefs.<clinit>
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms NodeKindKt.autoInvalidateInsertedNode < LayoutNode.invalidateMeasurements$org_jetbrains_compose_ui_ui
+the window's thread was held over 50 ms since then: 6 times, 496 ms, longest 102 ms
+  60 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms ParagraphBuilder.makeOps < Object.getClass
+  30 ms ShellKt.gone < ComputedStyle.toMutable
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_play_phone < ClassLoader.defineClass0
+  30 ms Blur.downscale < CanvasKt._nDrawImageRect
+  30 ms ShellKt.gone < LazyListMeasuredItem.<init>
+  30 ms ShellKt.gone < CacheWindowLogicKt.CacheWindowLogic
+  30 ms ParagraphBuilder.<init> < ParagraphBuilderKt._nMake
+  30 ms ShellKt.gone < MutableScatterMap.resizeStorage$collection
+  30 ms ParagraphBuilder.build < ComputedStyle.getTextDecoration
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+label: not tried
+touch: ok, 1 panes, window frame: own
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

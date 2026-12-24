@@ -1,0 +1,51 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.9.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.5.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 990x628 dp, 1485x942 px, scale 1.50, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 126, libraries 132, settings 816, library 870, players 886, window 1243, own songs 1322, first page 1394 ms; classes read ahead: yes; the last to the first page: 1394 ms
+frames, one stays 15.6 ms on the screen:
+  page: 63 in 8 goes, middle 31.5, 95 % 107.0, longest 187.4 ms, 31 over 31.3 (thread held 0, made 7, drawn 24)
+  scroll: 322 in 6 goes, middle 16.5, 95 % 32.5, longest 45.5 ms, 57 over 31.3 (thread held 0, made 0, drawn 57)
+  still for 52 s: 337 frames; while a song played, 0 s: 2
+  the longest: 187.4 page (held 0.0, made 0.0, drawn 187.4), 154.9 page (held 62.1, made 19.2, drawn 73.7), 143.3 page (held 0.0, made 0.0, drawn 143.3), 106.7 page (held 1.5, made 76.1, drawn 29.1), 99.8 page (held 2.6, made 8.3, drawn 88.8)
+the window's thread was held over 50 ms while it started: 4 times, 936 ms, longest 438 ms
+  120 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms SirenWindowKt.SirenWindow < ClassLoader.findLoadedClass0
+  30 ms PcYtmAccount.<init>
+  30 ms InnerClassLambdaMetafactory.buildCallSite < LambdaProxyClassArchive.findFromArchive
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms NodeChain.createAndInsertNodeAsChild < ScrollableNode.<init>
+  30 ms SirenWindowKt.SirenWindow < NativeLibraries.load
+  30 ms JarFile.getJarEntry < ZipFile.getEntryPos
+  30 ms SearchState.<init> < ClassLoader.findLoadedClass0
+  30 ms SirenWindowKt.SirenWindow < SunToolkit.isInstanceOf
+the window's thread was held over 50 ms since then: 10 times, 805 ms, longest 98 ms
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_play_phone < AnnotationWriter.putAnnotations
+  30 ms ImagesKt.Art < BitmapPainter.validateSize
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms ShellKt.gone < LayoutModifierNodeCoordinator.measure
+  30 ms NodeCoordinator.updateLayerBlock < Unsafe.allocateInstance
+  30 ms RowMeasurePolicy.measure < RowColumnMeasurePolicy.createConstraints
+  30 ms BuiltinClassLoader.defineClass < ClassLoader.defineClass1
+  30 ms SnapshotStateObserver.observeReads < Rect.equals
+  30 ms ShellKt.gone < SkikoText.getDefaultFontRasterizationSettings
+  30 ms ShellKt.gone < LayoutNode.getOuterCoordinator$org_jetbrains_compose_ui_ui
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+label: not tried
+touch: ok, 1 panes, window frame: own
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

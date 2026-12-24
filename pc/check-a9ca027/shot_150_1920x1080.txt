@@ -1,0 +1,49 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.9.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.5.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1270x715 dp, 1905x1073 px, scale 1.50, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 123, libraries 129, settings 813, library 861, players 875, window 1215, own songs 1286, first page 1356 ms; classes read ahead: yes; the last to the first page: 1356 ms
+frames, one stays 15.6 ms on the screen:
+  page: 40 in 6 goes, middle 33.0, 95 % 119.5, longest 177.0 ms, 26 over 31.3 (thread held 1, made 6, drawn 19)
+  scroll: 307 in 6 goes, middle 16.5, 95 % 32.5, longest 47.4 ms, 62 over 31.3 (thread held 0, made 0, drawn 62)
+  still for 41 s: 222 frames; while a song played, 0 s: 0
+  the longest: 177.0 page (held 0.0, made 0.0, drawn 177.0), 139.1 page (held 1.7, made 40.7, drawn 96.8), 119.2 page (held 77.7, made 14.7, drawn 26.8), 100.9 page (held 1.2, made 66.8, drawn 32.8), 83.4 page (held 1.8, made 74.6, drawn 7.0)
+the window's thread was held over 50 ms while it started: 4 times, 888 ms, longest 419 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms DirectMethodHandle.makeAllocator < Object.clone
+  30 ms PlayingKt.makeLocal
+  30 ms SirenWindowKt.SirenWindow < ClassLoader.findLoadedClass0
+  30 ms InnerClassLambdaMetafactory.buildCallSite < LambdaProxyClassArchive.findFromArchive
+  30 ms WWindowPeer.show < WComponentPeer.pShow
+  30 ms WToolkit.createCanvas < WCanvasPeer.create
+  30 ms ShellKt.Follow < CombinedContext.minusKey
+  30 ms ShellKt.gone < NearestRangeKeyIndexMap.<init>
+  30 ms SirenWindowKt.SirenWindow < System.getenv
+the window's thread was held over 50 ms since then: 6 times, 496 ms, longest 104 ms
+  30 ms CoreStateKt.keep < MethodHandles.constant
+  30 ms GapComposer.end < PrioritySet.isNotEmpty
+  30 ms SnapshotStateObserver.observeReads < CacheDrawScope.onDrawWithContent
+  30 ms BIcons.render < CleanableImpl.insert
+  30 ms LayoutModifierNodeCoordinator.measure < EnterExitTransitionModifierNode.measure
+  30 ms TableViewKt.rememberTable
+  30 ms LazyLineContentAdapter.getAverageVisibleLineSize < SnapshotKt.currentSnapshot
+  30 ms ImagesKt.Art < SlotWriter.insertSlots
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+label: not tried
+touch: ok, 1 panes, window frame: own
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none
