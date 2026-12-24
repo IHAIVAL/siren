@@ -3,7 +3,7 @@
 
 use siren_lyrics::page::{PageLine, from_sequential};
 use siren_lyrics::timeline::shown;
-use siren_lyrics::{Line, Lyrics, Word, namuwiki, pairs, reading};
+use siren_lyrics::{Backing, Line, Lyrics, Word, namuwiki, pairs, reading};
 
 /// A song's lines as an article has them: the original, how it sounds, what it means.
 const SONG: [[&str; 3]; 5] = [
@@ -120,4 +120,24 @@ fn it_shows_what_it_means_and_how_it_sounds_once_each() {
         assert_eq!(captions(&laid, true)[0].as_deref(), Some("이\n코노"));
         assert_eq!(captions(&laid, false)[2].as_deref(), Some("이"));
     }
+}
+
+#[test]
+fn how_it_sounds_is_not_shown_again_when_it_is_what_it_means() {
+    let mut l = synced();
+    l.lines[0].trans = Some("라라라, 라".into());
+    l.lines[0].pron_made = Some("라라라 라".into());
+    l.lines[1].trans = Some("별이".into());
+    l.lines[1].pron = Some("호시가".into());
+    l.lines[1].backing = Some(Backing {
+        text: "ラララ".into(),
+        trans: Some("라라라".into()),
+        pron: Some("라라라".into()),
+        ..Backing::default()
+    });
+    let s = shown(&l, true, false, true);
+    assert_eq!((s[0].caption.as_deref(), s[0].pron_from), (Some("라라라, 라"), -1));
+    assert_eq!((s[1].caption.as_deref(), s[1].pron_from), (Some("별이\n호시가"), 3));
+    let behind = s[1].behind.as_ref().unwrap();
+    assert_eq!((behind.caption.as_deref(), behind.pron_from), (Some("라라라"), -1));
 }
