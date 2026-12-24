@@ -1,0 +1,63 @@
+
+Welcome to Gradle 9.9.3!
+
+Here are the highlights of this release:
+ - Performance improvements for Kotlin DSL compilation
+ - Test filtering for non-method JUnit Platform tests
+ - Wrapper settings preserved on upgrade
+ - Predefined groups in the Problems API
+
+For more details see https://docs.gradle.org/9.9.3/release-notes.html
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+
+> Task :buildSirenDesktop
+info: syncing channel updates for 1.100.1-x86_64-pc-windows-msvc
+info: latest update on 2026-11-27 for version 1.100.1 (20ddd0171 2026-11-25)
+info: downloading 5 components
+warn: the missing active toolchain `1.100.1-x86_64-pc-windows-msvc` has been auto-installed
+warn: this might cause rustup commands to take longer time to finish than expected
+info: you may opt out with `RUSTUP_AUTO_INSTALL=0` or `rustup set auto-install disable`
+   Compiling siren-text v0.5.0 (D:\a\siren\siren\core\siren-text)
+   Compiling siren-store v0.5.0 (D:\a\siren\siren\core\siren-store)
+   Compiling siren-folders v0.1.0 (D:\a\siren\siren\desktop\native\folders)
+   Compiling siren-desktop v0.1.0 (D:\a\siren\siren\desktop\native)
+    Finished `release` profile [optimized] target(s) in 18.76s
+   Compiling siren-text v0.5.0 (D:\a\siren\siren\core\siren-text)
+   Compiling siren-store v0.5.0 (D:\a\siren\siren\core\siren-store)
+   Compiling siren-folders v0.1.0 (D:\a\siren\siren\desktop\native\folders)
+   Compiling siren-desktop v0.1.0 (D:\a\siren\siren\desktop\native)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 7.06s
+     Running `target\debug\uniffi-bindgen.exe generate 'D:\a\siren\siren\desktop\native\target\release\siren_desktop.dll' --language kotlin --no-format --out-dir 'D:\a\siren\siren\desktop\build\rust\siren-desktop\kotlin'`
+
+> Task :buildSirenFfi
+info: syncing channel updates for 1.100.1-x86_64-pc-windows-msvc
+info: latest update on 2026-11-27 for version 1.100.1 (20ddd0171 2026-11-25)
+info: component clippy is up to date
+info: component rustfmt is up to date
+info: downloading 2 components
+   Compiling siren-text v0.5.0 (D:\a\siren\siren\core\siren-text)
+   Compiling siren-net v0.5.0 (D:\a\siren\siren\core\siren-net)
+   Compiling siren-audio v0.5.0 (D:\a\siren\siren\core\siren-audio)
+   Compiling siren-adb v0.5.0 (D:\a\siren\siren\core\siren-adb)
+   Compiling siren-store v0.5.0 (D:\a\siren\siren\core\siren-store)
+   Compiling siren-match v0.5.0 (D:\a\siren\siren\core\siren-match)
+   Compiling siren-sync v0.5.0 (D:\a\siren\siren\core\siren-sync)
+   Compiling siren-lyrics v0.5.0 (D:\a\siren\siren\core\siren-lyrics)
+   Compiling siren-play v0.5.0 (D:\a\siren\siren\core\siren-play)
+   Compiling siren-link v0.5.0 (D:\a\siren\siren\core\siren-link)
+   Compiling siren-sources v0.5.0 (D:\a\siren\siren\core\siren-sources)
+   Compiling siren-ffi v0.5.0 (D:\a\siren\siren\core\siren-ffi)
+    Finished `release` profile [optimized] target(s) in 1m 37s
+   Compiling siren-text v0.5.0 (D:\a\siren\siren\core\siren-text)
+   Compiling siren-net v0.5.0 (D:\a\siren\siren\core\siren-net)
+   Compiling siren-audio v0.5.0 (D:\a\siren\siren\core\siren-audio)
+   Compiling siren-adb v0.5.0 (D:\a\siren\siren\core\siren-adb)
+   Compiling siren-store v0.5.0 (D:\a\siren\siren\core\siren-store)
+   Compiling siren-match v0.5.0 (D:\a\siren\siren\core\siren-match)
+   Compiling siren-sync v0.5.0 (D:\a\siren\siren\core\siren-sync)
+   Compiling siren-lyrics v0.5.0 (D:\a\siren\siren\core\siren-lyrics)
+   Compiling siren-play v0.5.0 (D:\a\siren\siren\core\siren-play)
+   Compiling siren-link v0.5.0 (D:\a\siren\siren\core\siren-link)
+   Compiling siren-sources v0.5.0 (D:\a\siren\siren\core\siren-sources)
