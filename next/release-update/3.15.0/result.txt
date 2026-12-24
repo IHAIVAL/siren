@@ -1,1 +1,6 @@
-FAIL Android's installer never asked
+3.8.3 offers 3.15.0 by itself at the start
+3.8.3 offers 3.15.0 again a day later
+3.8.3 downloaded 3.15.0, found its signature right and opened Android's installer
+updated to 3.15.0 (versionCode=1044)
+What's new is shown once
+nothing failed
