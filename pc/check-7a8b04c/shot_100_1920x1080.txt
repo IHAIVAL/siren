@@ -1,0 +1,54 @@
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.8.3
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.5.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1904x1041 dp, 1904x1041 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
+start 1: java 135, libraries 140, settings 507, library 592, players 606, app 618, own songs 1063, first page 2262, window 2396 ms; classes read ahead: yes; the last to the first page: 2262 ms
+frames, one stays 15.6 ms on the screen:
+  page: 9 in 3 goes, middle 113.5, 95 % 200.5, longest 1448.2 ms, 9 over 31.3 (thread held 1, made 1, drawn 7)
+  scroll: 122 in 5 goes, middle 50.0, 95 % 70.5, longest 86.7 ms, 122 over 31.3 (thread held 0, made 0, drawn 122)
+  player open: 29 in 4 goes, middle 115.5, 95 % 200.5, longest 435.1 ms, 29 over 31.3 (thread held 0, made 1, drawn 28)
+  lyrics open: 4 in 1 goes, middle 157.0, 95 % 200.5, longest 258.6 ms, 4 over 31.3 (thread held 0, made 0, drawn 4)
+  lyrics beside: 64 in 1 goes, middle 110.5, 95 % 130.0, longest 258.6 ms, 64 over 31.3 (thread held 0, made 0, drawn 64)
+  lyrics close: 6 in 1 goes, middle 120.5, 95 % 170.5, longest 170.3 ms, 6 over 31.3 (thread held 0, made 0, drawn 6)
+  player close: 28 in 3 goes, middle 62.0, 95 % 132.5, longest 147.7 ms, 28 over 31.3 (thread held 0, made 0, drawn 28)
+  still for 14 s: 103 frames; while a song played, 0 s: 0
+  the longest: 1448.2 page (held 800.7, made 368.9, drawn 278.6), 435.1 player open (held 125.9, made 100.9, drawn 208.3), 293.3 player open (held 0.7, made 28.6, drawn 264.0), 258.6 lyrics beside (held 0.2, made 106.4, drawn 151.9), 218.7 player open (held 0.2, made 57.6, drawn 160.9)
+the window's thread was held over 50 ms while it started: 5 times, 1893 ms, longest 935 ms
+  210 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  90 ms PcTray.icon < RandomAccessFile.writeBytes0
+  60 ms UniffiRustCallStatus.<init> < NativeLibraries.load
+  30 ms MainKt.siren < ImageIO.<clinit>
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms SirenWindowKt.SirenWindow < ConcurrentHashMap.next
+  30 ms GraphicsLayer.record < GraphicsLayer.getOutline
+  30 ms PcApp.watch < ClassLoader.findLoadedClass0
+  30 ms WWindowPeer.show < WWindowPeer.setIconImagesData
+  30 ms PlateauKt.scaled_RsTtcXE < ParagraphStyle.setReplaceTabCharacters
+the window's thread was held over 50 ms since then: 14 times, 1808 ms, longest 345 ms
+  90 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  60 ms FrameKt.pageStart < MutableVector.add
+  30 ms BuiltinClassLoader.loadClass < ClassLoader.findLoadedClass0
+  30 ms CoreStateKt.keep < ReverseOrderListView.size
+  30 ms SlotWriter.access$moveGroup < SlotWriter.insertSlots
+  30 ms TableViewKt.TableRow < Intrinsics.areEqual
+  30 ms PlayerScreenKt.placedWhen < String.intern
+  30 ms TableViewKt.TableRow
+  30 ms PlayerScreenKt.placedWhen < AccessController.getStackAccessControlContext
+  30 ms InvocationEvent.<init> < AccessController.getStackAccessControlContext
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+label: not tried
+touch: ok, 1 panes, title bar: dressed
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 2
+errors: none
