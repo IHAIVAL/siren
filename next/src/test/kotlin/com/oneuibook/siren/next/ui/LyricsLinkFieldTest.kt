@@ -2,11 +2,9 @@ package com.oneuibook.siren.next.ui
 
 import android.graphics.Bitmap
 import android.view.View
-import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -120,11 +118,8 @@ class LyricsLinkFieldTest : BehaviourRig() {
     @Config(sdk = [35], qualifiers = "ja-w932dp-h960dp-night-400dpi") @Test fun japanese() = looks("ja")
     @Config(sdk = [35], qualifiers = "en-w932dp-h960dp-night-400dpi") @Test fun english() = looks("en")
 
-    private fun root(v: View): View? {
-        if (v is RootForTest) return v
-        if (v is ViewGroup) for (i in 0 until v.childCount) root(v.getChildAt(i))?.let { return it }
-        return null
-    }
+    /** The view the keyboard writes to. */
+    private fun typed() = root(act.window.decorView) as View
 
     @Config(sdk = [35], qualifiers = "ko-w391dp-h960dp-notnight-400dpi")
     @Test fun theButtonAndTheKeyboardsKeySearchTheSame() {
@@ -138,7 +133,7 @@ class LyricsLinkFieldTest : BehaviourRig() {
         Frames.front(act.window.decorView); settle(200)
         query().config[SemanticsActions.RequestFocus].action!!.invoke(); settle(400)
         val how = EditorInfo()
-        val keys = root(act.window.decorView)!!.onCreateInputConnection(how)!!
+        val keys = typed().onCreateInputConnection(how)!!
         assertEquals("the keyboard shows its search key", EditorInfo.IME_ACTION_SEARCH, how.imeOptions and EditorInfo.IME_MASK_ACTION)
         keys.performEditorAction(EditorInfo.IME_ACTION_SEARCH)
         until { asked.size > 1 }
@@ -154,7 +149,7 @@ class LyricsLinkFieldTest : BehaviourRig() {
         val imm = shadowOf(board)
         val ways = listOf<Pair<String, () -> Unit>>(
             "the button" to { tapOn(button(act.getString(R.string.lyrics_hook_search))) },
-            "the keyboard's key" to { root(act.window.decorView)!!.onCreateInputConnection(EditorInfo())!!.performEditorAction(EditorInfo.IME_ACTION_SEARCH); settle(400) },
+            "the keyboard's key" to { typed().onCreateInputConnection(EditorInfo())!!.performEditorAction(EditorInfo.IME_ACTION_SEARCH); settle(400) },
         )
         for ((i, way) in ways.withIndex()) {
             tap(box(query()).left + 60f, box(query()).center.y)
