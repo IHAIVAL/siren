@@ -2,6 +2,40 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## 리모컨일 때 미디어 카드 하나, 기기 이름 한 번 (2026-12-25, 브랜치 `claude/project-thread-79jnfw`, Android Auto AA1·AA2 `crux7z` `a9c4a91` 위)
+
+사용자(3.17.0, 탭 S10+에서 재생, 폰은 리모컨): 폰에 One UI 미디어 카드와 Siren 알림이 같이 뜸. "아니아니 위에게 나오고", "아래건 없아도 되는데", "그리고 출력 디바이스 음질줄에 왜 또나오는거더라". 계획은 `/mnt/project-files/remote-card/REMOTE_SESSION_BRIEF.md`. `next/VERSION`은 올리지 않음, APK 없음. 새 라이브러리 없음, `core/`는 그대로. **실제 폰에서 본 적 없음.**
+
+- **카드가 둘이던 원인**: 폰이 리모컨이 되면 `gate()`가 서비스를 멈추지만, 다른 앱(워치, 위젯 앱)이 붙잡고 있는 서비스는 죽지 않고 세션도 그대로 남음. 남은 세션이 같은 재생 상태를 읽어 탭의 곡을 "이 폰에서 재생 중"으로 보임. 사용자의 폰에서 무엇이 붙잡고 있었는지는 확인하지 못함.
+- **이제의 규칙** (`playback/SessionGate.kt`, `playback/RemoteCard.kt`, `SirenApp.gate`):
+  - A. 살아 있는 곡이 폰에 보이면 미디어 세션 하나: 이 폰의 소리, 이 폰이 보낸 Connect 재생, 그리고 **찾기만 한 다른 기기**(Connect 기기, Siren 링크). b83 11번("찾기만 한 기기에는 세션 없음")을 사용자의 말로 바꾼 것.
+  - B. 12-23의 일반 알림은 없앰: `RemoteCardService.kt`, 채널 "remote"(앱 시작 때 지움), 권한 셋(`FOREGROUND_SERVICE_CONNECTED_DEVICE`, `CHANGE_NETWORK_STATE`, `POST_PROMOTED_NOTIFICATIONS`), 설정의 안내 줄 둘.
+  - C. 다른 기기가 재생하는 동안 세션은 "소리는 다른 기기"(`PLAYBACK_TYPE_REMOTE`, 볼륨 명령 없음)라고 말함. Android는 그런 세션에 볼륨 키를 주지 않으므로 볼륨 키는 폰 것 그대로. 이 폰이 보낸 Connect 재생도 이제 이렇게 말함(2.5.0부터는 "이 폰"이었음). 바꾸는 곳은 `StorePlayer.deviceOf` 하나.
+  - D. 찾은 기기가 살아 있는 때는 12-23의 규칙 그대로: 재생 중인 곡으로 시작, 멈추면 10분, 링크가 끊기면 바로, Connect 기기는 곡이 끝날 때 한 번 물음. **Spotify 요청 수는 같음**(요청 테스트의 숫자를 고치지 않음).
+  - E. 끝나면 세션은 바로 빔: 서비스보다 세션에 보이는 것을 먼저 비움. 그래서 누가 서비스를 붙잡고 있어도 카드가 남지 않음.
+  - F. 차가 붙어 있는 동안은 찾은 기기의 곡을 보이지 않음(`docs/ANDROID_AUTO_PLAN.md` 5.1).
+- 설정 > 재생 > "다른 기기를 조작할 때"는 그대로(기본 켜짐, 같은 키). 이제 미디어 카드를 켜고 끔.
+- **기기 이름은 한 번** (`ui/Plateau.kt`, `ui/Strip.kt`의 `stripNamed`): 재생 중 바나 아티스트 줄이 이름을 보이면 음질 줄에서는 뺌. 리모컨 표시, 서비스 로고, 음질은 늘 남음. 가사 화면처럼 이름이 어디에도 없으면 음질 줄에 나옴. 두 화면 사이에서는 음질 줄이 흐려졌다 돌아오면서 글이 바뀜. TalkBack이 읽는 말은 그대로. PC에서도 같은 규칙이고 한 줄 플레이어는 전과 같음.
+- 계획과 다르게 한 것 둘: ① 테스트용 `noSession`은 찾은 기기 규칙을 막지 않음(세션에 무엇이 보이는지 앱 전체로 검사하려고. 실제 앱에서는 늘 꺼져 있음). ② Connect로 보낸 적이 있어도 Siren 링크의 리모컨일 때는 "보낸 재생"으로 치지 않음(안 그러면 링크가 끊겨도 카드가 남음).
+- 문서와 다른 코드: `docs/APP_REWRITE.md`의 옛 규칙(원격 출력 중에는 세션 없음)과 `docs/WATCH_PLAN.md` 한 줄을 지금 규칙으로 고침.
+
+테스트:
+- 없앤 기능과 함께 지운 것: `RemoteCardTest`의 `drawnOnlyWhenSomethingChanged`, `aNewSongWaitsAMomentForItsCover`, `swipedAwayItStaysAwayForThatDevice`, `RemoteCardAppTest`의 `theNotificationIsPlainAndFitForALiveUpdate`, `itsServiceRunsWhileItIsUpAndTakesItAway`, `goneBeforeItsServiceStartedNothingIsLeft`, `swipedAway`, `notificationsOffNoServiceEither`.
+- 뜻이 뒤집힌 것: `SessionGateTest.anotherDeviceFoundPlayingGetsNoSession` → `anotherDeviceFoundPlayingGetsTheSessionWhileItIsLive`. 세션 기준으로 고쳐 쓴 것: `RemoteCardAppTest`의 나머지 둘(`whatWasSentFromHereIsNoFoundOne`, `anotherSirensSongUntilItIsLost`), `DormantTest` 하나.
+- 새로: 사용자가 겪은 순서 그대로(폰의 곡 → 탭이 재생), 서비스가 남아 있을 때 세션이 비는지, 세션의 종류와 볼륨, 차가 붙었을 때, 없앤 권한, `DeviceNameOnceTest`(창 9가지 × 재생 중 바 켬/끔 × 화면 넷에서 이름이 두 번 나오지 않음).
+- 돌린 것(클라우드, AA2를 합친 코드): 단위 2,280개 실패 0(103개는 실제 서비스나 실험용 서버가 있어야 해서 건너뜀). 동작 테스트 묶음 172개 중 171개 통과, `SearchPeekPageTest` 하나는 여러 묶음을 한꺼번에 돌려 컴퓨터가 바쁠 때만 실패했고 혼자 돌리면 통과(입력 뒤 쉬는 시간을 실제 시계로 잼. 이 작업과 무관). PC 앱 테스트 전체 통과. 고친 두 곳을 빼면 새 테스트 8개가 실패하는 것을 확인. `core/`는 바꾸지 않아 Rust 테스트는 돌리지 않음.
+
+[실기기] 확인할 것(결과 전에는 완료 아님):
+- [ ] 탭에서 재생하고 폰은 리모컨일 때 폰에 위 카드 하나만 뜨고 아래 알림은 없음. 곡이 바뀌면 카드도 바뀌고 버튼이 탭을 움직임
+- [ ] 그 카드 왼쪽 위(지금 "이 휴대전화"라고 나오던 곳)에 뭐라고 나오는지 스크린샷 한 장
+- [ ] 버즈를 탭에 연결해 듣는 중에 폰에 카드가 떠도 버즈가 탭에 그대로 있음
+- [ ] 그때 폰의 볼륨 키를 누르면 평소와 같은 볼륨 창
+- [ ] 나우바에 나옴
+- [ ] 탭을 멈추면 카드도 멈춤으로 바뀌고 10분 뒤 사라짐. 탭의 Wi-Fi를 끄면 30초쯤 뒤 사라짐
+- [ ] 설정 > 재생 > "다른 기기를 조작할 때"를 끄면 카드가 없음
+- [ ] Spotify 앱이 재생 중인 다른 기기를 Siren에서 볼 때도 첫 번째와 같음
+- [ ] 재생 화면: 재생 중 바에 기기 이름이 보일 때 음질 줄에는 이름이 없음. 가사 화면에서는 음질 줄에 이름이 있음
+
 ## Android Auto 2단계 AA2와 차 가사 스위치 (2026-12-25, 브랜치 `claude/project-thread-crux7z`, AA1 `cbd47369` 위)
 
 계획 `docs/ANDROID_AUTO_PLAN.md` 9장의 AA2, 그리고 AA3에 있던 가사 스위치. `next/VERSION`은 올리지 않음, APK 없음. 새 라이브러리 없음. `ui/`와 `core/`는 바꾸지 않음(PC 앱은 그대로). **실제 차, DHU, 폰에서 본 적 없음.** 자동 테스트로만 확인.
@@ -1571,6 +1605,8 @@ PC판은 이때 기기 곡을 멈추고 Spotify로 넘어감. 폰에도 넣음: 
 
 
 ## 리모컨일 때 알림과 나우바 (2026-12-23, 브랜치 `claude/project-thread-p4v4nu`, 3.11.0 `6105351` 위, 끊긴 기기 처리 `oq7bq5` @ `8bb96ef` 병합)
+
+**2026-12-25에 바뀜**: 이 알림은 없어지고 미디어 카드 하나로 대신함(맨 위의 "리모컨일 때 미디어 카드 하나"). 아래 실기기 확인 다섯은 확인하지 않은 채 닫음.
 
 - 사용자 03:03 KST "리모컨 띄우면 위에 알림 안오나? 나우바랑". `next/VERSION`은 올리지 않음(3.11.0 다음 빌드용).
 - 다른 기기(Connect 기기 또는 Siren 링크의 다른 Siren)가 재생하고 이 폰은 조작만 할 때, 커버·제목·아티스트·재생 기기·이전/일시정지/다음 버튼이 있는 **일반 알림**이 뜸.
