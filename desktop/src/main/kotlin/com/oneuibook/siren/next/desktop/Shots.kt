@@ -13,6 +13,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.awt.Rectangle
 import java.awt.Robot
+import java.awt.image.RenderedImage
 import java.io.File
 import javax.imageio.ImageIO
 import kotlin.math.roundToInt
@@ -46,7 +47,8 @@ class Shots(private val app: PcApp, private val motion: PlayerMotion, private va
             val on = window.bounds
             robot.mouseMove(on.x + on.width / 2, on.y + 8)
             Thread.sleep(700)
-            runCatching { ImageIO.write(robot.createScreenCapture(Rectangle(window.locationOnScreen, window.size)), "png", File(out, "shot_${name}_$of.png")) }
+            // (as the screen has it, pixel by pixel: the plain way gives a picture in dp)
+            runCatching { ImageIO.write(robot.createMultiResolutionScreenCapture(Rectangle(window.locationOnScreen, window.size)).resolutionVariants.last() as RenderedImage, "png", File(out, "shot_${name}_$of.png")) }
         }
         step(2000) { app.browse.select(Tab.HOME) }; picture("home")
         step(1500) { app.browse.select(Tab.SONGS) }; picture("songs")
