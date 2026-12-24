@@ -112,7 +112,7 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
      * A question before a song plays in another's place when only the name matched (roadmap P3, user "이름만 같은 곡은
      * 확인 후 재생"): [Ask.answer] once, false when the sheet is closed without a pick.
      */
-    class Ask(val title: String, val subtitle: String, val art: String?, val yes: String, val no: String, val answer: (Boolean) -> Unit)
+    class Ask(val title: String, val subtitle: String, val art: String?, val yes: String, val no: String, val icon: BIcon = BIcon.PLAY_SMALL, val answer: (Boolean) -> Unit)
     var asking by mutableStateOf<Ask?>(null)
         private set
     /** Opens [a]; one already open is answered no first (its song is no longer the one playing). */
@@ -458,7 +458,7 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions) {
 private fun StandInAsk(menu: ItemMenu, a: ItemMenu.Ask) {
     var yes by remember(a) { mutableStateOf(false) }
     Sheet(key = "ask:" + a.hashCode(), title = a.title, subtitle = a.subtitle, art = a.art, onClose = { if (menu.asking === a) menu.answer(yes) }) { dismiss ->
-        SheetRow(a.yes, BIcon.PLAY_SMALL) { yes = true; dismiss() }
+        SheetRow(a.yes, a.icon) { yes = true; dismiss() }
         SheetRow(a.no, BIcon.CLOSE) { dismiss() }
     }
 }

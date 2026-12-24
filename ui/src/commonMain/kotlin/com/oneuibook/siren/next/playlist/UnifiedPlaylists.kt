@@ -121,10 +121,10 @@ class UnifiedPlaylists(
 
         /** A song row's item (old toItem: "ltrack" for a file on the phone). */
         fun toItem(): BrowseItem = if (local) BrowseItem(LocalLibrary.TYPE_TRACK, "local:$id", uri, title, artist, art.ifEmpty { null },
-            durationMs = durationMs, albumUri = albumUri, albumName = album, artistUri = artistUri, artistName = artist)
-        else if (ytm) BrowseItem(Ytm.TYPE_SONG, id, uri, title, artist, art.ifEmpty { null }, durationMs = durationMs, albumName = album, artistName = artist)
+            durationMs = durationMs, albumUri = albumUri, albumName = album, artistUri = artistUri, artistName = artist, added = at)
+        else if (ytm) BrowseItem(Ytm.TYPE_SONG, id, uri, title, artist, art.ifEmpty { null }, durationMs = durationMs, albumName = album, artistName = artist, added = at)
         else BrowseItem("track", id, uri, title, artist, art.ifEmpty { null }, durationMs = durationMs, albumUri = albumUri, albumName = album,
-            artistUri = artistUri, artistName = artist)
+            artistUri = artistUri, artistName = artist, added = at)
 
         /** The row as the file has it (core/siren-sync, entry.rs). */
         fun toJson(): JSONObject = JSONObject(playlistEntryJson(wire()))

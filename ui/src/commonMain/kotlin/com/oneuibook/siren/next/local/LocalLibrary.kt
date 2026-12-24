@@ -179,7 +179,7 @@ abstract class LocalLibrary(
 
         fun item(t: LocalSong): BrowseItem = BrowseItem(TYPE_TRACK, t.trackId.value, t.uri, t.title, t.artist, t.art.ifEmpty { null },
             durationMs = t.durationMs, albumUri = t.albumKey, albumName = t.albumGroup ?: t.album, trackNumber = t.trackNo,
-            artistUri = t.artistKey, artistName = t.artist)
+            artistUri = t.artistKey, artistName = t.artist, added = t.added * 1000)
 
         fun groupItem(key: String, l: List<LocalSong>, album: Boolean): BrowseItem {
             val f = l.first()
