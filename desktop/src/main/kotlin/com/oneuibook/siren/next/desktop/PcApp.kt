@@ -46,6 +46,7 @@ import com.oneuibook.siren.next.lyrics.AppleTtml
 import com.oneuibook.siren.next.lyrics.Fill
 import com.oneuibook.siren.next.lyrics.IsrcFind
 import com.oneuibook.siren.next.lyrics.LyricOffsets
+import com.oneuibook.siren.next.lyrics.Lyrics
 import com.oneuibook.siren.next.lyrics.LyricsFor
 import com.oneuibook.siren.next.lyrics.LyricsHttp
 import com.oneuibook.siren.next.lyrics.LyricsQuery
@@ -423,20 +424,22 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
             ytmLyrics = { v -> Ytm.catalog.lyrics(v) })
         val fill = Fill.default(http, File(cacheDir, "lyrics_miss.json"), YtmStream::details)
         LyricsTitle.file = File(filesDir, LyricsTitle.FILE)
-        lyrics = LyricsStore(File(cacheDir, "lyrics"), one("siren-lyrics"), { q, key ->
-            val lp = browse.lyrics
-            val wantKo = korean && lp.koTrans()
-            LyricsTrail.begin(key)
-            val sync = lp.asked(sync = true)
+        fun wantKo() = korean && browse.lyrics.koTrans()
+        fun syncIds() = browse.lyrics.asked(sync = true)
+        // (what is laid on the synced lyrics found, or found without any)
+        fun laid(q: LyricsQuery, key: String, synced: Lyrics?): Lyrics? {
             // (the synced lyrics show at once, the translation is laid on when it comes)
-            val synced = pick.find(q, wantKo, sync, key)?.also { lyrics.early(key, it) }
-            if (lyrics.stopped(key)) return@LyricsStore synced
-            fill.run(q, synced, wantKo, key, lp.asked(sync = false), stop = { lyrics.stopped(key) })
+            synced?.let { lyrics.early(key, it) }
+            if (lyrics.stopped(key)) return synced
+            return fill.run(q, synced, wantKo(), key, browse.lyrics.asked(sync = false), stop = { lyrics.stopped(key) })
                 ?.let { LyricsText.fitEnds(it, q.durationMs) }
+        }
+        lyrics = LyricsStore(File(cacheDir, "lyrics"), one("siren-lyrics"), { q, key ->
+            LyricsTrail.begin(key)
+            laid(q, key, pick.find(q, wantKo(), syncIds(), key))
         }, forget = { fill.forget(it); ttmlMisses.forget(it) }, aheadIo = one("siren-lyrics-ahead"),
-            isrcKnown = { k -> AppleTtml.ID !in browse.lyrics.asked(sync = true) || isrcOf(k) != null || !isrcFind.saved(k).isNullOrEmpty() },
-            lateIsrc = { t -> AppleTtml.ID in browse.lyrics.asked(sync = true) &&
-                (isrcOf(t.id.value) != null || isrcFind.find(LyricsQuery(t.artist, t.title, t.album, t.durationMs, t.id.value)).isrc != null) })
+            // (a song kept with another's lyrics asks Apple alone again)
+            first = pick.first(::syncIds, ::wantKo, lay = ::laid))
         // (what comes of it is kept with each song's lyrics; its answers themselves only while the app runs)
         val said = TranslationFile.open(null, SOUNDS_KEPT)
         val madePron = MadePron(lyrics, one("siren-lyrics-sound"), { said }) { korean && browse.lyrics.online() }

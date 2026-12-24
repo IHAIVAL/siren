@@ -48,6 +48,21 @@ class SyncPick(val providers: List<SyncProvider>, waitMs: Long? = null, graceMs:
     /** The last [find] for the song [key] took another's lyrics because the first source did not answer. */
     fun topMissed(key: String): Boolean = core.topMissed(key.wire())
 
+    /**
+     * Apple as [LyricsStore] asks it alone. [ids]: Settings > Lyrics' switched-on providers in the user's order;
+     * [own]: the song has lyrics of its own, before any provider's; [lay]: more laid on its lyrics, as after [find].
+     */
+    fun first(ids: () -> List<String>, wantKorean: () -> Boolean, own: (LyricsQuery) -> Boolean = { false }, lay: (LyricsQuery, String, Lyrics) -> Lyrics?) = object : FirstSource {
+        override fun name() = AppleTtml.NAME.takeIf { ids().firstOrNull() == AppleTtml.ID }
+        override fun missed(key: String) = topMissed(key)
+        override fun ask(q: LyricsQuery, key: String): First? {
+            if (own(q)) return First(null, answered = true)
+            LyricsTrail.begin(key)
+            val f = firstAlone(q, wantKorean(), ids(), key) ?: return null
+            return First(f.lyrics?.let { lay(q, key, it) ?: it }, f.answered)
+        }
+    }
+
     companion object {
         /**
          * The source order (user 12-02, "NetEase 먼저"): NetEase, LRCLIB, QQ Music, Kugou; Apple Music's TTML before them
