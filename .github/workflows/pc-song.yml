@@ -1,0 +1,49 @@
+# For now only: where a YouTube Music song's address waits on Windows (the user's PC, 12-24: no answer in 30 s). The jars of
+# the PC build given out, and one small program. An account that is none; no address in the log. Goes away with the answer.
+name: pc-song
+on:
+  push:
+    branches: ['claude/project-thread-h2ucww']
+    paths: ['.github/workflows/pc-song.yml', '.github/pc-song/**']
+concurrency:
+  group: pc-song
+  cancel-in-progress: true
+jobs:
+  song:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/pc-song
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: The jars
+        run: |
+          gh api "repos/${{ github.repository }}/contents/pc/siren-pc-0.8.1-81db790.zip?ref=u1-shots" -H 'Accept: application/vnd.github.raw' > p.zip
+          7z x -y p.zip -oz > /dev/null
+          find z -maxdepth 3 | head -20
+          A=$(dirname "$(find z -name siren.args)")
+          mkdir j c && cp "$A"/*.jar j/ && rm -f j/skiko*
+          cat "$A/siren.args" | head -40
+          javac -nowarn -cp 'j/*' -d c .github/pc-song/*.java 2>&1 | grep -A3 error || true
+      - name: Songs
+        run: |
+          S=':'; [ "$RUNNER_OS" = Windows ] && S=';'
+          IN='-Dcookie=SAPISID=siren/check;__Secure-3PAPISID=siren/check;SID=siren.check;LOGIN_INFO=siren'
+          go() { echo "=== $*"; timeout 150 java -Djdk.httpclient.HttpClient.log=requests,errors "$@" 2>&1 | cut -c1-260 | grep -v SLF4J || true; }
+          for i in 1 2 3; do go -cp "c${S}j/*" Q dQw4w9WgXcQ lYBUbBu4W08 i_Q88T1HI_w; done
+          go -cp "c${S}j/*" P dQw4w9WgXcQ lYBUbBu4W08

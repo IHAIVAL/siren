@@ -116,25 +116,26 @@ jobs:
           SHA=$(git rev-parse --short HEAD)
           FILE="siren-pc-0.8.1-$SHA.zip"
           if [ "$ZIP" = true ]; then
-            (cd desktop/build/hand-over && 7z a -tzip -mx=9 -mfb=258 -mpass=15 "$RUNNER_TEMP/$FILE" Siren > /dev/null)
-            ls -l "$RUNNER_TEMP/$FILE"
+            # (a zip, a clone and a push that do not end take what the checks said with them: each has its time)
+            (cd desktop/build/hand-over && timeout 480 7z a -tzip -mx=9 -mfb=258 -mpass=4 "$RUNNER_TEMP/$FILE" Siren > /dev/null) || { echo "::error::no zip"; ZIP=false; BIG=true; }
+            date +%T; ls -l "$RUNNER_TEMP/$FILE" || true
             # (GitHub refuses a push with a file over 100 MiB in it, and what the checks said would be lost with it)
-            if [ "$(stat -c %s "$RUNNER_TEMP/$FILE")" -gt 104857600 ]; then echo "::error::$FILE is over 100 MiB"; ZIP=false; BIG=true; fi
+            if [ "$ZIP" = true ] && [ "$(stat -c %s "$RUNNER_TEMP/$FILE")" -gt 104857600 ]; then echo "::error::$FILE is over 100 MiB"; ZIP=false; BIG=true; fi
           fi
-          git clone -q --depth=1 --filter=blob:none --no-checkout --branch u1-shots "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$RUNNER_TEMP/shots"
+          timeout 180 git clone -q --depth=1 --filter=blob:none --no-checkout --branch u1-shots "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$RUNNER_TEMP/shots"
           cd "$RUNNER_TEMP/shots"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git sparse-checkout set --no-cone /pc/none
           for i in 1 2 3 4 5; do
-            git fetch -q --depth=1 --filter=blob:none origin u1-shots
+            timeout 180 git fetch -q --depth=1 --filter=blob:none origin u1-shots
             git checkout -q -f -B u1-shots FETCH_HEAD
             mkdir -p "pc/check-$SHA"
             if [ "$ZIP" = true ]; then cp "$RUNNER_TEMP/$FILE" pc/; fi
             cp "$GITHUB_WORKSPACE"/out/* "pc/check-$SHA/" || true
             git add -f --sparse pc
             git commit -q -m "Siren PC for $SHA"
-            git push -q origin u1-shots && { PUSHED=true; break; }
+            timeout 180 git push -q origin u1-shots && { PUSHED=true; break; }
             sleep $((i * 3))
           done
           if [ "$PUSHED" != true ] || [ "$BIG" = true ]; then echo "::error::the zip was not handed over"; exit 1; fi
