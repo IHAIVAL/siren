@@ -235,7 +235,9 @@ class PcTableTest : PcWindowRig() {
         val id = shared(more = 10)
         ui { app.desk.mouse = false }
         finger(PointerEventType.Press, 500f, row(2))
-        shot("t_held", 0.9f)
+        // (a hold is half a second of the clock on the wall, not of the scene's: on a quick machine the frames alone are over sooner)
+        val from = System.nanoTime()
+        do shot("t_held", 0.3f) while (System.nanoTime() - from < 900_000_000L)
         finger(PointerEventType.Release, 500f, row(2))
         shot("t_held_menu", 0.6f)
         assertTrue(menus.shown != null || app.browse.menu.item != null)
