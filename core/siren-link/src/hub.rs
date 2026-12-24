@@ -5,7 +5,7 @@
 
 use crate::random;
 use crate::seal::{Replay, Seal};
-use crate::wire::{CMD, DIG, DOC, GOT, HAND, HERE, Peer, STATE, Session, TAKE, WATCH, valid_id};
+use crate::wire::{CMD, DIG, DOC, GOT, HAND, HERE, PART, Peer, STATE, Session, TAKE, WANT, WATCH, valid_id};
 use siren_text::json::{Object, Value, object};
 use siren_text::{take, units};
 
@@ -60,7 +60,7 @@ pub enum Heard {
         cmd: String,
         arg: i64,
     },
-    /// `dig` or `doc` ([`crate::wire`]).
+    /// `dig`, `doc`, `want` or `part` ([`crate::wire`]).
     Sync {
         from: Peer,
         kind: &'static str,
@@ -210,17 +210,11 @@ impl Hub {
                 cmd: o.text("c"),
                 arg: o.long("arg", 0),
             },
-            DIG => Heard::Sync {
+            k => Heard::Sync {
                 from,
-                kind: DIG,
+                kind: [DIG, DOC, WANT, PART].into_iter().find(|s| *s == k)?,
                 body: o,
             },
-            DOC => Heard::Sync {
-                from,
-                kind: DOC,
-                body: o,
-            },
-            _ => return None,
         })
     }
 

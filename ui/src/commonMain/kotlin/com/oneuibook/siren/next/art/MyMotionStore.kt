@@ -22,7 +22,9 @@ import java.util.concurrent.Executor
  *    a square one's first picture also as the player's cover, [coverDir]/`mm_<id>.jpg`. `<id>` = the first 24 hex of the
  *    stripped file's SHA-1, so one video bound to many songs is kept once. Data, not cache: nothing goes by itself.
  *  - Record ([recordFile], files/keep/my_motion.json): `clips` (id → shape, size, length, bytes), `binds` (key → clip id,
- *    when, a name to show, the song's length) and `gone` (key → when it was taken off; for the link sync to come, C7).
+ *    when, a name to show, the song's length), `gone` (key → when it was taken off) and `coming` (key → what another of
+ *    the user's devices gave it, its files not here yet). The last two and [MyCoverShare]: Siren 링크 keeps the covers the
+ *    same on the user's devices (C7, user card 12-19 18:47 KST).
  *  - Keys ([Keys]): a song `t:<TrackId>`; the same song on another source `n:<title>|<first artist>` with its length
  *    within [NAME_MS]; an album `a:<first artist>|<album>`. One song's clip: its own, then its name's, then its album's
  *    (user card 12-19 19:21 KST "내 영상 먼저": before Canvas and Apple, which the player sees to).
@@ -42,13 +44,13 @@ import java.util.concurrent.Executor
  * plays over it. An album's bind keeps the album's own picture addresses ([albumCover]): lists show its crop there.
  */
 class MyMotionStore(
-    private val dir: File,
-    private val coverDir: File,
+    internal val dir: File,
+    internal val coverDir: File,
     recordFile: File,
     private val io: Executor,
-    private val probe: (File) -> MyMotionGate.Probe? = ClipProbe::read,
+    internal val probe: (File) -> MyMotionGate.Probe? = ClipProbe::read,
     private val strip: (File, File) -> IntArray? = { a, b -> ClipStrip.videoOnly(a, b) },
-    private val firstPicture: (File, File, Int) -> Boolean = { a, b, px -> ClipStrip.firstPicture(a, b, px) },
+    internal val firstPicture: (File, File, Int) -> Boolean = { a, b, px -> ClipStrip.firstPicture(a, b, px) },
     /** A tall clip's baked black bands, as Canvas's (null: none / could not read). */
     private val judge: (File) -> ClipBands.Verdict? = { f -> ClipBands.of(f) },
     private val clock: () -> Long = System::currentTimeMillis,
@@ -82,7 +84,10 @@ class MyMotionStore(
         val kind: Kind get() = if (photo != null) Kind.PHOTO else Kind.VIDEO
     }
 
-    private val record = MyMotionRecord(recordFile)
+    internal val record = MyMotionRecord(recordFile)
+
+    /** A bind's key was given a cover or had it taken off, here or by a cover that came whole (the link: [MyCoverShare]). */
+    @Volatile var told: (String) -> Unit = {}
 
     private val made = MutableStateFlow<Map<TrackId, Clip>>(emptyMap())
     val ready: StateFlow<Map<TrackId, Clip>> = made
@@ -96,7 +101,7 @@ class MyMotionStore(
 
     /** Why the last picked file was not taken (the self test's `my motion:` line), or null. */
     @Volatile var lastRefusal: String? = null
-        private set
+        internal set
 
     private var followed: List<Track> = emptyList()
     private var back: Track? = null
@@ -188,7 +193,7 @@ class MyMotionStore(
     }
 
     /** Whether [id]'s files are here: a video's clip, or a photo's crop. */
-    private fun kept(id: String): Boolean = clipOf(id) != null || picFile(id) != null
+    internal fun kept(id: String): Boolean = clipOf(id) != null || picFile(id) != null
 
     /** The clip bound to [t] itself (by its id, or the same song by name and length); null: none, or a photo. */
     fun songClip(t: Track): Clip? = songBind(t)?.second?.clip?.let { clipOf(it) ?: stillOf(it) }
@@ -259,10 +264,10 @@ class MyMotionStore(
     }
 
     private fun coverFile(id: String) = File(coverDir, COVER_PREFIX + id + ".jpg")
-    private fun photoFile(id: String) = File(coverDir, PHOTO_PREFIX + id + ".jpg")
-    private fun squareFile(id: String) = File(coverDir, PHOTO_PREFIX + id + SQUARE_END)
-    private fun narrowFile(id: String) = File(coverDir, PHOTO_PREFIX + id + NARROW_END)
-    private fun srcFile(src: String) = File(dir, src + SRC_END)
+    internal fun photoFile(id: String) = File(coverDir, PHOTO_PREFIX + id + ".jpg")
+    internal fun squareFile(id: String) = File(coverDir, PHOTO_PREFIX + id + SQUARE_END)
+    internal fun narrowFile(id: String) = File(coverDir, PHOTO_PREFIX + id + NARROW_END)
+    internal fun srcFile(src: String) = File(dir, src + SRC_END)
     private fun picFile(id: String): File? = if (record.pic(id) == null) null else photoFile(id).takeIf { it.isFile && it.length() > 0L }
 
     /** A tall photo crop as a clip of one still picture (3.3.0 E4: the Canvas path, no player opened). */
@@ -391,31 +396,72 @@ class MyMotionStore(
             val freed = keys.mapNotNull { k -> record.bind(k)?.clip }.distinct().filter { c -> record.users(c).all { it in keys } }
                 .sumOf { c -> sizeOf(c) }
             if (bytes() + photoBytes() - freed + bare.length() > MyMotionGate.TOTAL_CAP) return Put.FULL
-            mp4.delete()
-            if (!bare.renameTo(mp4)) return Put.NOT_STAGED
-            val still = File(dir, STAGE + ".jpg")
-            File(dir, "$id.jpg").delete()
-            still.renameTo(File(dir, "$id.jpg"))
-            if (shape == MyMotionGate.Shape.SQUARE) {
-                coverDir.mkdirs()
-                val part = File(coverDir, COVER_PREFIX + id + ".jpg.part")
-                if (runCatching { firstPicture(mp4, part, COVER_PX) }.getOrDefault(false) && part.length() > 0L) part.renameTo(coverFile(id)) else part.delete()
-            }
-            val bands = if (shape == MyMotionGate.Shape.TALL) runCatching { judge(mp4) }.getOrNull()?.takeIf { !it.unread }?.cut(p.h) else null
-            record.putClip(id, MyMotionRecord.ClipRec(shape, p.w, p.h, p.ms, mp4.length(), clock(), bands?.top ?: 0, bands?.bottom ?: 0))
+            if (!putClip(id, clipReady(id, bare, File(dir, STAGE + ".jpg"), p, shape))) return Put.NOT_STAGED
         }
         clearStage()
         bindAll(keys, id, label, ms)
         return Put.OK
     }
 
+    /** A judged video [file] with what [putClip] needs beside it: its first picture, a square one's cover, its line. */
+    internal class ClipReady(val file: File, val still: File, val cover: File?, val line: MyMotionRecord.ClipRec)
+
+    /** Makes what is shown of the judged video [file] ([p], [shape]); its first picture is [still] already. */
+    internal fun clipReady(id: String, file: File, still: File, p: MyMotionGate.Probe, shape: MyMotionGate.Shape): ClipReady {
+        val cover = if (shape == MyMotionGate.Shape.SQUARE) {
+            coverDir.mkdirs()
+            val part = File(coverDir, COVER_PREFIX + id + ".jpg.part")
+            if (runCatching { firstPicture(file, part, COVER_PX) }.getOrDefault(false) && part.length() > 0L) part else { part.delete(); null }
+        } else null
+        val bands = if (shape == MyMotionGate.Shape.TALL) runCatching { judge(file) }.getOrNull()?.takeIf { !it.unread }?.cut(p.h) else null
+        return ClipReady(file, still, cover, MyMotionRecord.ClipRec(shape, p.w, p.h, p.ms, file.length(), clock(), bands?.top ?: 0, bands?.bottom ?: 0))
+    }
+
+    /** [r]'s files become the clip [id]'s; false: they could not be moved. */
+    @Synchronized
+    internal fun putClip(id: String, r: ClipReady): Boolean {
+        val mp4 = File(dir, "$id.mp4")
+        mp4.delete()
+        if (!r.file.renameTo(mp4)) { r.cover?.delete(); return false }
+        File(dir, "$id.jpg").delete()
+        r.still.renameTo(File(dir, "$id.jpg"))
+        r.cover?.renameTo(coverFile(id))
+        record.putClip(id, r.line)
+        return true
+    }
+
     /** [keys] now name [id]; what they named before goes when nothing else names it. */
     private fun bindAll(keys: List<String>, id: String, label: String, ms: Long) {
-        val now = clock()
-        val before = keys.mapNotNull { record.bind(it)?.clip }
-        for (k in keys) record.putBind(k, MyMotionRecord.Bind(id, now, label, ms))
-        before.filter { it != id }.distinct().forEach { tidyClip(it) }
+        val now = later(keys)
+        for (k in keys) bind(k, MyMotionRecord.Bind(id, now, label, ms))
         changedNow()
+        keys.forEach { told(it) }
+    }
+
+    /** The time of a change made here: after the last one of [keys], also when that was made on a device whose clock is ahead. */
+    private fun later(keys: List<String>): Long = maxOf(clock(), keys.maxOf { record.changedAt(it) } + 1)
+
+    /** [key] names [b]'s clip from now on. */
+    @Synchronized
+    internal fun bind(key: String, b: MyMotionRecord.Bind) {
+        val old = record.bind(key)
+        record.putBind(key, b)
+        if (old != null && old.clip != b.clip) tidyClip(old.clip)
+    }
+
+    /** [key] has no cover since [at]. */
+    @Synchronized
+    internal fun drop(key: String, at: Long) {
+        val old = record.bind(key)
+        record.drop(key, at)
+        if (old != null) tidyClip(old.clip)
+    }
+
+    /** A song's cover is given under its id and its name at once: the other of the two keys, [key] being one ([bindSong]). */
+    internal fun twins(key: String): List<String> {
+        val b = record.bind(key) ?: return emptyList()
+        val other = if (key.startsWith("n:")) "t:" else if (key.startsWith("t:")) "n:" else return emptyList()
+        return record.binds().filter { (k, x) -> k.startsWith(other) && x.clip == b.clip && x.at == b.at }.map { it.first }
     }
 
     // ---- photos (3.3.0 E2) ----
@@ -561,20 +607,13 @@ class MyMotionStore(
     /** Takes one bind off by its key (Settings' list): a song's other key with it, by which the player would show it still. */
     fun remove(key: String) = unbind(listOf(key) + twins(key))
 
-    /** A song's cover is given under its id and its name at once: the other of the two keys, [key] being one ([bindSong]). */
-    internal fun twins(key: String): List<String> {
-        val b = record.bind(key) ?: return emptyList()
-        val other = if (key.startsWith("n:")) "t:" else if (key.startsWith("t:")) "n:" else return emptyList()
-        return record.binds().filter { (k, x) -> k.startsWith(other) && x.clip == b.clip && x.at == b.at }.map { it.first }
-    }
-
     @Synchronized
     private fun unbind(keys: List<String>) {
-        val clips = keys.mapNotNull { record.bind(it)?.clip }.distinct()
-        val now = clock()
-        for (k in keys) if (record.bind(k) != null) record.drop(k, now)
-        clips.forEach { tidyClip(it) }
+        val now = later(keys)
+        val had = keys.filter { record.bind(it) != null || record.coming(it) != null }
+        for (k in had) drop(k, now)
         changedNow()
+        had.forEach { told(it) }
     }
 
     /** A clip no bind uses any more: its files and its line go. */
@@ -602,6 +641,8 @@ class MyMotionStore(
             val pics = record.picIds().filter { record.users(it).isNotEmpty() }.toSet()
             for (c in record.picIds()) if (c !in pics) tidyClip(c)
             val srcs = pics.mapNotNull { record.pic(it)?.src }.toSet()
+            // (what came of a cover not whole yet is asked for again)
+            File(dir, MyCoverShare.DIR).deleteRecursively()
             dir.listFiles()?.forEach { f -> val n = f.name.substringBefore('.'); if (n !in ids && !(f.name.endsWith(SRC_END) && n in srcs)) f.delete() }
             coverDir.listFiles { f -> f.name.startsWith(COVER_PREFIX) }?.forEach { f ->
                 if (f.name.removePrefix(COVER_PREFIX).substringBefore('.') !in ids) f.delete()
@@ -612,12 +653,18 @@ class MyMotionStore(
         }
     }
 
-    private fun changedNow() { synchronized(memo) { memo.clear() }; changed.update { it + 1 }; publish() }
+    internal fun changedNow() { synchronized(memo) { memo.clear() }; changed.update { it + 1 }; publish() }
 
     // ---- Settings and the self test ----
 
+    /** The binds, a song's two keys once: by its name alone only one given on another device to a file of that one. */
+    private fun shown(): List<Pair<String, MyMotionRecord.Bind>> = record.binds().let { all ->
+        val byId = all.filter { it.first.startsWith("t:") }.map { it.second.clip to it.second.at }.toSet()
+        all.filter { (k, b) -> !k.startsWith("n:") || b.clip to b.at !in byId }
+    }
+
     /** Every bind, songs and albums, newest first. */
-    fun list(): List<Entry> = record.binds().filter { (k, _) -> !k.startsWith("n:") }
+    fun list(): List<Entry> = shown()
         .sortedByDescending { it.second.at }
         .mapNotNull { (k, b) ->
             record.pic(b.clip)?.let { p ->
@@ -634,8 +681,8 @@ class MyMotionStore(
 
     /** (clips kept, songs bound, albums bound). */
     fun counts(): Triple<Int, Int, Int> {
-        val b = record.binds().map { it.first }
-        return Triple(record.clipIds().size, b.count { it.startsWith("t:") }, b.count { Keys.isAlbum(it) })
+        val (albums, songs) = shown().partition { Keys.isAlbum(it.first) }
+        return Triple(record.clipIds().size, songs.size, albums.size)
     }
 
     /** 3.3.0 E6: photo crops kept, and photos kept to crop again from. */
@@ -687,9 +734,9 @@ class MyMotionStore(
         private const val MEMO = 64
         private const val STAGE = "in"
 
-        private fun sha1(b: ByteArray): String = MessageDigest.getInstance("SHA-1").digest(b).joinToString("") { "%02x".format(it) }
+        internal fun sha1(b: ByteArray): String = MessageDigest.getInstance("SHA-1").digest(b).joinToString("") { "%02x".format(it) }
 
-        private fun sha1(f: File): String {
+        internal fun sha1(f: File): String {
             val md = MessageDigest.getInstance("SHA-1")
             f.inputStream().use { ins -> val b = ByteArray(64 * 1024); while (true) { val n = ins.read(b); if (n < 0) break; md.update(b, 0, n) } }
             return md.digest().joinToString("") { "%02x".format(it) }
@@ -709,10 +756,17 @@ class MyMotionRecord(private val file: File) {
                       /** 3.6.1: a tall crop's second crop for the narrow screens ([MyMotionStore.narrow]) and its size; null: none. */
                       val alt: CropBox? = null, val altW: Int = 0, val altH: Int = 0)
 
+    /**
+     * C7: what another of the user's devices gave a key, until its files are here: [bytes] of them, a photo's facts
+     * ([pic], its sizes not known yet). [refused]: they came, and this device cannot show them.
+     */
+    data class Coming(val bind: Bind, val bytes: Long, val pic: PicRec?, val refused: Boolean = false)
+
     private var clips: HashMap<String, ClipRec>? = null
     private var pics: HashMap<String, PicRec>? = null
     private var binds: LinkedHashMap<String, Bind>? = null
     private var gone: HashMap<String, Long>? = null
+    private var coming: LinkedHashMap<String, Coming>? = null
     private var arts: HashMap<String, String>? = null
 
     @Synchronized fun clip(id: String): ClipRec? { load(); return clips!![id] }
@@ -723,12 +777,23 @@ class MyMotionRecord(private val file: File) {
     @Synchronized fun picIds(): List<String> { load(); return pics!!.keys.toList() }
     @Synchronized fun users(id: String): List<String> { load(); return binds!!.filterValues { it.clip == id }.keys.toList() }
     @Synchronized fun gone(key: String): Long? { load(); return gone!![key] }
+    @Synchronized fun coming(key: String): Coming? { load(); return coming!![key] }
+    @Synchronized fun coming(): List<Pair<String, Coming>> { load(); return coming!!.map { it.key to it.value } }
+    /** Every key with a cover, or that had one. */
+    @Synchronized fun keys(): Set<String> { load(); return binds!!.keys + coming!!.keys + gone!!.keys }
+    /** When [key]'s cover was last given or taken off, on whichever device; 0: never. */
+    @Synchronized fun changedAt(key: String): Long { load(); return maxOf(binds!![key]?.at ?: 0L, coming!![key]?.bind?.at ?: 0L, gone!![key] ?: 0L) }
+    /** The picture addresses that stand for [key]. */
+    @Synchronized fun artsOf(key: String): List<String> { load(); return arts!!.filterValues { it == key }.keys.toList() }
     /** The album bind key an album picture's address ([ArtAddress.key]) stands for. */
     @Synchronized fun art(address: String): String? { load(); return arts!![address] }
     @Synchronized fun hasArts(): Boolean { load(); return arts!!.isNotEmpty() }
     @Synchronized fun putClip(id: String, c: ClipRec) { load(); clips!![id] = c; save() }
     @Synchronized fun putPic(id: String, p: PicRec) { load(); pics!![id] = p; save() }
-    @Synchronized fun putBind(key: String, b: Bind) { load(); binds!![key] = b; gone!!.remove(key); save() }
+    @Synchronized fun putBind(key: String, b: Bind) { load(); binds!![key] = b; gone!!.remove(key); coming!!.remove(key); save() }
+    @Synchronized fun putComing(key: String, c: Coming) { load(); coming!![key] = c; gone!!.remove(key); save() }
+    /** [key]'s bind goes and is not told of (a key of this device's only). */
+    @Synchronized fun forget(key: String) { load(); if (binds!!.remove(key) != null) save() }
     @Synchronized fun putArt(address: String, key: String) {
         load()
         if (arts!![address] == key) return
@@ -736,13 +801,14 @@ class MyMotionRecord(private val file: File) {
         if (arts!!.size >= MAX_ARTS) arts!!.keys.firstOrNull()?.let { arts!!.remove(it) }
         arts!![address] = key; save()
     }
-    @Synchronized fun drop(key: String, at: Long) { load(); binds!!.remove(key); gone!![key] = at; arts!!.values.removeAll { it == key }; save() }
+    @Synchronized fun drop(key: String, at: Long) { load(); binds!!.remove(key); coming!!.remove(key); gone!![key] = at; arts!!.values.removeAll { it == key }; save() }
     @Synchronized fun dropClip(id: String) { load(); clips!!.remove(id); save() }
     @Synchronized fun dropPic(id: String) { load(); pics!!.remove(id); save() }
 
     private fun load() {
         if (clips != null) return
         val cc = HashMap<String, ClipRec>(); val pp = HashMap<String, PicRec>(); val bb = LinkedHashMap<String, Bind>()
+        val ww = LinkedHashMap<String, Coming>()
         val gg = HashMap<String, Long>(); val aa = LinkedHashMap<String, String>()
         runCatching {
             val o = JSONObject(file.readText())
@@ -750,38 +816,50 @@ class MyMotionRecord(private val file: File) {
                 val shape = MyMotionGate.Shape.of(e.optString("s")) ?: return@let
                 cc[k] = ClipRec(shape, e.optInt("w"), e.optInt("h"), e.optLong("ms"), e.optLong("b"), e.optLong("t"), e.optInt("bt"), e.optInt("bb"))
             } }
-            o.optJSONObject("pics")?.let { c -> for (k in c.keys()) c.optJSONObject(k)?.let { e ->
-                val shape = MyCoverGate.Shape.of(e.optString("s")) ?: return@let
-                val box = CropBox(e.optDouble("l", 0.0).toFloat(), e.optDouble("tp", 0.0).toFloat(), e.optDouble("r", 1.0).toFloat(),
-                    e.optDouble("bm", 1.0).toFloat(), e.optDouble("sq", 0.5).toFloat())
-                val alt = e.optJSONObject("n")?.let { n -> CropBox(n.optDouble("l", 0.0).toFloat(), n.optDouble("tp", 0.0).toFloat(),
-                    n.optDouble("r", 1.0).toFloat(), n.optDouble("bm", 1.0).toFloat(), 0.5f) to (n.optInt("w") to n.optInt("h")) }
-                pp[k] = PicRec(shape, e.optInt("w"), e.optInt("h"), e.optString("src"), box, e.optLong("b"), e.optLong("t"),
-                    alt?.first, alt?.second?.first ?: 0, alt?.second?.second ?: 0)
-            } }
-            o.optJSONObject("binds")?.let { b -> for (k in b.keys()) b.optJSONObject(k)?.let { e ->
-                val c = e.optString("c"); if (c.isNotEmpty()) bb[k] = Bind(c, e.optLong("t"), e.optString("l"), e.optLong("ms"))
+            o.optJSONObject("pics")?.let { c -> for (k in c.keys()) c.optJSONObject(k)?.let { picOf(it) }?.let { pp[k] = it } }
+            o.optJSONObject("binds")?.let { b -> for (k in b.keys()) b.optJSONObject(k)?.let { bindOf(it) }?.let { bb[k] = it } }
+            o.optJSONObject("coming")?.let { b -> for (k in b.keys()) b.optJSONObject(k)?.let { e ->
+                val pic = e.optJSONObject("pic")
+                val c = Coming(bindOf(e) ?: return@let, e.optLong("b"), pic?.let { picOf(it) }, e.optBoolean("no"))
+                if ((pic == null) == (c.pic == null)) ww[k] = c
             } }
             o.optJSONObject("gone")?.let { g -> for (k in g.keys()) gg[k] = g.optLong(k) }
             o.optJSONObject("arts")?.let { a -> for (k in a.keys()) a.optString(k).takeIf { it.isNotEmpty() }?.let { aa[k] = it } }
         }
-        clips = cc; pics = pp; binds = bb; gone = gg; arts = aa
+        clips = cc; pics = pp; binds = bb; gone = gg; arts = aa; coming = ww
     }
+
+    private fun bindOf(e: JSONObject): Bind? = e.optString("c").takeIf { it.isNotEmpty() }?.let { Bind(it, e.optLong("t"), e.optString("l"), e.optLong("ms")) }
+
+    private fun json(v: Bind) = JSONObject().put("c", v.clip).put("t", v.at).put("l", v.label).also { e -> if (v.ms > 0L) e.put("ms", v.ms) }
+
+    private fun picOf(e: JSONObject): PicRec? {
+        val shape = MyCoverGate.Shape.of(e.optString("s")) ?: return null
+        val box = CropBox(e.optDouble("l", 0.0).toFloat(), e.optDouble("tp", 0.0).toFloat(), e.optDouble("r", 1.0).toFloat(),
+            e.optDouble("bm", 1.0).toFloat(), e.optDouble("sq", 0.5).toFloat())
+        val alt = e.optJSONObject("n")?.let { n -> CropBox(n.optDouble("l", 0.0).toFloat(), n.optDouble("tp", 0.0).toFloat(),
+            n.optDouble("r", 1.0).toFloat(), n.optDouble("bm", 1.0).toFloat(), 0.5f) to (n.optInt("w") to n.optInt("h")) }
+        return PicRec(shape, e.optInt("w"), e.optInt("h"), e.optString("src"), box, e.optLong("b"), e.optLong("t"),
+            alt?.first, alt?.second?.first ?: 0, alt?.second?.second ?: 0)
+    }
+
+    private fun json(v: PicRec) = JSONObject().put("s", v.shape.key).put("w", v.w).put("h", v.h).put("src", v.src)
+        .put("l", v.box.l.toDouble()).put("tp", v.box.t.toDouble()).put("r", v.box.r.toDouble()).put("bm", v.box.b.toDouble()).put("sq", v.box.sq.toDouble())
+        .put("b", v.bytes).put("t", v.at).also { e -> v.alt?.let { n -> e.put("n", JSONObject().put("l", n.l.toDouble()).put("tp", n.t.toDouble())
+            .put("r", n.r.toDouble()).put("bm", n.b.toDouble()).put("w", v.altW).put("h", v.altH)) } }
 
     private fun save() {
         val c = JSONObject(); for ((k, v) in clips!!) c.put(k, JSONObject().put("s", v.shape.key).put("w", v.w).put("h", v.h).put("ms", v.ms).put("b", v.bytes).put("t", v.at)
             .also { e -> if (v.bt > 0 || v.bb > 0) e.put("bt", v.bt).put("bb", v.bb) })
-        val p = JSONObject(); for ((k, v) in pics!!) p.put(k, JSONObject().put("s", v.shape.key).put("w", v.w).put("h", v.h).put("src", v.src)
-            .put("l", v.box.l.toDouble()).put("tp", v.box.t.toDouble()).put("r", v.box.r.toDouble()).put("bm", v.box.b.toDouble()).put("sq", v.box.sq.toDouble())
-            .put("b", v.bytes).put("t", v.at).also { e -> v.alt?.let { n -> e.put("n", JSONObject().put("l", n.l.toDouble()).put("tp", n.t.toDouble())
-                .put("r", n.r.toDouble()).put("bm", n.b.toDouble()).put("w", v.altW).put("h", v.altH)) } })
-        val b = JSONObject(); for ((k, v) in binds!!) b.put(k, JSONObject().put("c", v.clip).put("t", v.at).put("l", v.label).also { e -> if (v.ms > 0L) e.put("ms", v.ms) })
+        val p = JSONObject(); for ((k, v) in pics!!) p.put(k, json(v))
+        val b = JSONObject(); for ((k, v) in binds!!) b.put(k, json(v))
+        val w = JSONObject(); for ((k, v) in coming!!) w.put(k, json(v.bind).put("b", v.bytes).also { e -> v.pic?.let { e.put("pic", json(it)) }; if (v.refused) e.put("no", true) })
         val g = JSONObject(); for ((k, v) in gone!!) g.put(k, v)
         val a = JSONObject(); for ((k, v) in arts!!) a.put(k, v)
         runCatching {
             file.parentFile?.mkdirs()
             val tmp = File(file.parentFile, file.name + ".tmp")
-            tmp.writeText(JSONObject().put("v", 2).put("clips", c).put("pics", p).put("binds", b).put("gone", g).put("arts", a).toString())
+            tmp.writeText(JSONObject().put("v", 2).put("clips", c).put("pics", p).put("binds", b).put("gone", g).put("arts", a).put("coming", w).toString())
             if (!tmp.renameTo(file)) tmp.delete()
         }
     }

@@ -1036,13 +1036,15 @@ object SelfTest {
         val (photos, kept) = runCatching { store.photoCounts() }.getOrDefault(0 to 0)
         val bytes = runCatching { store.bytes() }.getOrDefault(0L)
         val photoBytes = runCatching { store.photoBytes() }.getOrDefault(0L)
+        val link = app.share.covers.waiting.value
         val playing = now?.let { t ->
             val (own, kind, shape) = store.what(t) ?: return@let "none"
             (if (own) "song's own" else "album's") + ", " + kind.name.lowercase() + " " + shape +
                 (if (store.coverKey(t) != null) ", cover of it" else "") + (if (t.id in store.hides.value) ", no Canvas over it" else "")
         } ?: "-"
         val line = "$clips videos (${"%.1f".format(bytes / (1024.0 * 1024.0))} MB), $photos photo crops of $kept photos (${"%.1f".format(photoBytes / (1024.0 * 1024.0))} MB), " +
-            "$songs songs, $albums albums; song playing: $playing; last refused: ${store.lastRefusal ?: "-"}"
+            "$songs songs, $albums albums; from other devices: ${link.coming} coming, ${link.full} without room, ${link.refused} not playable here; " +
+            "song playing: $playing; last refused: ${store.lastRefusal ?: "-"}"
         it.done("INFO", line, null, SystemClock.elapsedRealtime() - t0)
     }
 

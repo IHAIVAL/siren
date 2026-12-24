@@ -4,11 +4,12 @@ use crate::hold;
 use crate::link::SirenLink;
 use crate::playlists::{PlaylistDone, PlaylistFile, done};
 use crate::sending::SendingFile;
-use siren_link::share::{Edit, Exchange, Home, Places, Share, Thing, Timing};
+use siren_link::share::{Cover, CoverCrop, CoverPhoto, Edit, Exchange, GivenCover, Home, Places, Share, Thing, Timing};
 use siren_play::song::PhoneSong;
 use siren_sync::playlists::{Now, Playlists};
 use siren_sync::servers::Server;
 use std::collections::{BTreeMap, HashMap};
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 #[uniffi::remote(Record)]
@@ -23,6 +24,41 @@ pub enum Thing {
     Playlist,
     LyricsLink,
     LyricsTiming,
+    Cover,
+    Songs,
+}
+
+#[uniffi::remote(Record)]
+pub struct Cover {
+    pub at: i64,
+    pub given: Option<GivenCover>,
+    pub pictures: Vec<String>,
+}
+
+#[uniffi::remote(Record)]
+pub struct GivenCover {
+    pub id: String,
+    pub label: String,
+    pub ms: i64,
+    pub bytes: i64,
+    pub photo: Option<CoverPhoto>,
+}
+
+#[uniffi::remote(Record)]
+pub struct CoverPhoto {
+    pub shape: String,
+    pub src: String,
+    pub crop: CoverCrop,
+    pub narrow: Option<CoverCrop>,
+}
+
+#[uniffi::remote(Record)]
+pub struct CoverCrop {
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+    pub square: i32,
 }
 
 /// A change another device made to the shared playlists.
@@ -71,6 +107,18 @@ pub trait ShareHome: Send + Sync {
     fn server_stamps(&self) -> HashMap<String, i64>;
     fn put_server(&self, s: Server, at: i64);
     fn drop_server(&self, id: String, at: i64);
+
+    /// What has a cover of the user's, or had one, by a key that means the same on every device.
+    fn covers(&self) -> Vec<String>;
+    fn cover(&self, key: String) -> Option<Cover>;
+    /// The cover (or none) `key` has from now on, its files being here or not; false: no such song or album here.
+    fn put_cover(&self, key: String, c: Cover) -> bool;
+    /// The files still missing, those to be fetched first in front.
+    fn cover_files_wanted(&self) -> Vec<String>;
+    /// The path of a cover's file of that name; null: not here.
+    fn cover_file(&self, name: String) -> Option<String>;
+    /// A missing file came whole, at the path `at` until this returns.
+    fn cover_file_came(&self, name: String, at: String);
 }
 
 struct Around {
@@ -124,18 +172,38 @@ impl Home for Around {
     fn drop_server(&self, id: &str, at: i64) {
         self.app.drop_server(id.into(), at);
     }
+    fn covers(&self) -> Vec<String> {
+        self.app.covers()
+    }
+    fn cover(&self, key: &str) -> Option<Cover> {
+        self.app.cover(key.into())
+    }
+    fn put_cover(&self, key: &str, c: Cover) -> bool {
+        self.app.put_cover(key.into(), c)
+    }
+    fn cover_files_wanted(&self) -> Vec<String> {
+        self.app.cover_files_wanted()
+    }
+    fn cover_file(&self, name: &str) -> Option<PathBuf> {
+        self.app.cover_file(name.into()).map(PathBuf::from)
+    }
+    fn cover_file_came(&self, name: &str, at: &Path) {
+        self.app.cover_file_came(name.into(), at.to_string_lossy().into_owned());
+    }
 }
 
 #[uniffi::export]
 impl SirenLink {
     /// The user's things are the same on every device of the group from now on. `pins`: the folder of the lyrics linked by
-    /// hand; `stamps`: the file with when a link or a timing was changed.
+    /// hand; `stamps`: the file with when a link or a timing was changed; `parts`: the folder (of a cache) of what came so
+    /// far of the covers' files.
     pub fn keep_same(
         &self,
         playlists: Arc<PlaylistFile>,
         sending: Arc<SendingFile>,
         pins: String,
         stamps: String,
+        parts: String,
         home: Arc<dyn ShareHome>,
     ) {
         let lists = playlists.lists();
@@ -144,12 +212,14 @@ impl SirenLink {
             sending: sending.0.clone(),
             pins: pins.into(),
             stamps: stamps.into(),
+            parts: parts.into(),
         };
         let x = Exchange::new(self.0.my_id(), places, Arc::new(Around { app: home, lists }));
         self.0.keep_same(Share::start(x, Arc::downgrade(&self.0)));
     }
 
-    /// The user changed the thing `key` here: a server's or playlist's id, or the player's id of a song.
+    /// The user changed the thing `key` here: a server's or playlist's id, the player's id of a song, or
+    /// what a cover is given to ([`ShareHome::covers`]).
     pub fn changed_here(&self, what: Thing, key: String) {
         self.0.changed_here(what, key);
     }
