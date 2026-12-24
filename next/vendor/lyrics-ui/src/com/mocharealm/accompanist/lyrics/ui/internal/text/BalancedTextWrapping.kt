@@ -4,6 +4,9 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import com.oneuibook.siren.next.ui.LineWrap
 
+/** (Siren) The spaces a row was broken at: a row on the right ends at its last letter. */
+internal val RowEndSpaces = Regex("[ \\u3000]+(?=[\\r\\n])")
+
 /** Insert explicit, balanced breaks at Unicode line opportunities before Compose lays out text. */
 internal fun wrapTextWithBalancedLineBreaks(
     text: String,
@@ -62,9 +65,9 @@ internal fun balancedTextLineBreaks(
     measurer: TextMeasurer,
 ): IntArray? {
     if (text.isEmpty()) return intArrayOf(0)
-    val ranks = LineWrap.ranks(text, lineBreakBoundaries(text, localeTag))
-    val graphemes = graphemeBoundaries(text)
     val layout = measurer.measure(text, style, softWrap = false)
+    if (layout.size.width <= maxWidth) return intArrayOf(text.length)
+    val graphemes = graphemeBoundaries(text)
     val widthPrefix = FloatArray(text.length + 1)
     var clusterStart = 0
     while (clusterStart < text.length) {
@@ -84,16 +87,8 @@ internal fun balancedTextLineBreaks(
         }
         clusterStart = clusterEnd
     }
-    val candidates = buildList {
-        for (offset in 1 until text.length) {
-            if (!graphemes[offset]) continue
-            add(LineBreakCandidate(offset, ranks[offset]))
-        }
+    return LineWrap.rows(text, lineBreakBoundaries(text, localeTag), graphemes, maxWidth) { start, end ->
+        if (start == 0 && end == text.length) layout.size.width.toFloat()
+        else widthPrefix[end] - widthPrefix[start]
     }
-    return balancedLineBreaks(text.length, candidates, maxWidth) { start, end ->
-            var visibleEnd = end
-            while (visibleEnd > start && text[visibleEnd - 1].isWhitespace()) visibleEnd--
-            if (start == 0 && visibleEnd == text.length) layout.size.width.toFloat()
-            else widthPrefix[visibleEnd] - widthPrefix[start]
-        }
 }

@@ -89,6 +89,21 @@ object LineWrap {
     }
 
     /**
+     * Where the rows of [text] end, none wider than [max]; null where a letter alone is. [legal]: where ICU lets a line be
+     * broken; [letters]: the places between whole letters (graphemes); [width]: of the text from the first place up to the
+     * second, which is never behind a space.
+     */
+    fun rows(text: String, legal: IntArray, letters: BooleanArray, max: Float, width: (Int, Int) -> Float): IntArray? {
+        val rank = ranks(text, legal)
+        for (i in rank.indices) if (!letters[i]) rank[i] = Int.MAX_VALUE
+        return rows(text.length, rank, max) { from, to ->
+            var end = to
+            while (end > from && text[end - 1].isWhitespace()) end--
+            width(from, end)
+        }
+    }
+
+    /**
      * Where the rows of a line of [n] pieces end, none wider than [max]; null where a piece alone is. [rank]: of the place
      * after each piece (0..[n]; over [WORD]: not a place). [width]: of the pieces from the first up to, not with, the second,
      * without the spaces at its end.

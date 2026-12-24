@@ -24,10 +24,9 @@ class LineWrapTest {
     private fun ranks(t: String) = LineWrap.ranks(t, lineBreakBoundaries(t, null))
 
     private fun rows(t: String, max: Float): List<String> {
-        val letters = graphemeBoundaries(t)
-        val r = ranks(t).also { for (i in it.indices) if (!letters[i]) it[i] = Int.MAX_VALUE }
         var from = 0
-        return LineWrap.rows(t.length, r, max) { a, b -> wide(t.substring(a, b)) }!!.map { to -> t.substring(from, to).also { from = to } }
+        return LineWrap.rows(t, lineBreakBoundaries(t, null), graphemeBoundaries(t), max) { a, b -> wide(t.substring(a, b)) }!!
+            .map { to -> t.substring(from, to).also { from = to } }
     }
 
     /** [want]: the rows, / between them. */

@@ -331,11 +331,10 @@ private fun prepareLine(
             wrapTextWithBalancedLineBreaks(aligned, animatedPhoneticStyle, layoutWidth, measurer)
         }
     // (Siren, duet: a row on the right ends at its last letter, not at the space it was broken at)
-    val rowEnd = Regex("[ \\u3000]+(?=[\\r\\n])")
     fun captionLayout(text: String?, style: TextStyle) =
         text?.let {
             measurer.measure(
-                if (rightAligned) it.replace(rowEnd, "") else it,
+                if (rightAligned) it.replace(RowEndSpaces, "") else it,
                 style.copy(textAlign = if (rightAligned) TextAlign.Right else TextAlign.Left),
                 constraints = Constraints(maxWidth = layoutWidth.toInt().coerceAtLeast(1)),
             )
