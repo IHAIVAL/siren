@@ -119,6 +119,8 @@
     <string name="without_page">隠れたSpotifyページ</string>
     <string name="without_rest">動作中の作業の後回し</string>
     <string name="without_ahead">プレーヤーの先描き</string>
+    <string name="without_page_picture">ページの画像</string>
+    <string name="without_page_under">下のページの保持</string>
     <string name="frame_report">フレーム記録</string>
     <string name="show_total">残り時間の代わりに曲の長さを表示</string>
     <string name="shelf_titles_below">アートワークの下にタイトル</string>

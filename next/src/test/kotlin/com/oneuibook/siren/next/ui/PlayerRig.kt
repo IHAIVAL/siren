@@ -62,6 +62,9 @@ abstract class PlayerRig {
 
     @After fun quiet() { ctl?.pause()?.stop()?.destroy(); ctl = null; Frames.run(100) }
 
+    /** The song's cover. */
+    protected open fun cover(): Bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF406080.toInt()) }
+
     protected fun song(n: Int, ms: Long) = Lyrics(List(n) { i ->
         Line(i * (ms / n), (i + 1) * (ms / n), words[i % words.size] + " " + i, trans = "드리블하며 걸어가 " + i)
     }, synced = true)
@@ -72,7 +75,7 @@ abstract class PlayerRig {
     protected fun open(n: Int, w: Float, h: Float, density: Float, at: Long = 99_000, ms: Long = 220_000) {
         app = (RuntimeEnvironment.getApplication() as SirenApp).also { it.noSession = true }
         val dir = File(app.cacheDir, "keep").apply { deleteRecursively(); mkdirs() }
-        val pic = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF406080.toInt()) }
+        val pic = cover()
         val png = ByteArrayOutputStream().also { pic.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
         Images.fetch = { png }
         Looks.setCanvas(app.getSharedPreferences("siren", Context.MODE_PRIVATE), CanvasStore.Mode.OFF)

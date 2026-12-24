@@ -286,6 +286,8 @@ internal fun withoutLabel(w: com.oneuibook.siren.next.look.Without): String = st
     com.oneuibook.siren.next.look.Without.WEB_PAGE -> R.string.without_page
     com.oneuibook.siren.next.look.Without.REST -> R.string.without_rest
     com.oneuibook.siren.next.look.Without.AHEAD -> R.string.without_ahead
+    com.oneuibook.siren.next.look.Without.PAGE_PICTURE -> R.string.without_page_picture
+    com.oneuibook.siren.next.look.Without.PAGE_UNDER -> R.string.without_page_under
 })
 
 /** (b68 K2, 2.0.1 T1) What the lyrics measurement switch [p] turns off, as Settings and the lyrics page name it. */
@@ -832,13 +834,6 @@ private fun About(m: BrowseModel) {
     }
     Group(null) { GroupRow(stringResource(R.string.licenses), BIcon.LIST, onClick = { m.open(Route.Settings("licenses")) }) }
     Caption(stringResource(R.string.about_note))
-}
-
-/** The offer of a newer release: its notes, "update now" (download, check, install) or later. */
-fun offer(a: Activity, r: Updater.Release) {
-    UpdateNotice.offered(a, r.version)
-    AlertDialog.Builder(a).setTitle(a.getString(R.string.upd_available, r.version)).setMessage(r.notes.take(4000))
-        .setPositiveButton(R.string.upd_now) { _, _ -> Updater.install(a, r) }.setNegativeButton(R.string.upd_later, null).show()
 }
 
 /** "Spotify로 보내기" (old Settings sync group, PORT_PLAN 3.3): the switch, "지금 보내기" with how many wait, the note. */

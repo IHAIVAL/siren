@@ -152,6 +152,8 @@ fun Plateau(
     panel: com.oneuibook.siren.next.state.Panel? = null,
     /** The song a slide of the cover is bringing in: the title and the artist's name turn to it as the slide starts. */
     lead: com.oneuibook.siren.next.state.Track? = null,
+    /** The player it is in is on its way out of the music bar, or back ([pictureWhile]). */
+    moves: () -> Boolean = { false },
     ground: @Composable () -> Unit = {},
 ) {
     if (box.w <= 1f || box.h <= 1f) return
@@ -230,8 +232,6 @@ fun Plateau(
             com.oneuibook.siren.next.ci.FrameStats.end("plateau.face", ft)
           }
         }
-        // (§3: the rows over the mirror with the lyric preview's letter shadow, one effect on their layer)
-        Box(Modifier.fillMaxSize().then(if (!bare) Modifier else Modifier.graphicsLayer { renderEffect = if (com.oneuibook.siren.next.look.Without.BLUR.now) null else previewShadow(density) })) {
         val bar = rows[Part.BAR]
         // (§1, the strip off: the output at the artist's line's right end; the artist's name ends 8dp before it, "…")
         val deviceItem = rows[Part.DEVICE]
@@ -275,7 +275,7 @@ fun Plateau(
             }
             lift?.and(dl) ?: dl
         }
-        Canvas(Modifier.place(bar.box).ciMark("seek").graphicsLayer { alpha = bar.alpha }
+        @Composable fun SeekPart() = Canvas(Modifier.place(bar.box).ciMark("seek").graphicsLayer { alpha = bar.alpha }
             .pointerInput(dur) {
                 if (dur <= 0) return@pointerInput
                 detectTapGestures { o -> actions.seek((o.x / size.width * dur).toLong()) }
@@ -291,6 +291,11 @@ fun Plateau(
             seekBar(frac(), SeekWave.k(rows.wave, waveK, scrub != null, waveOn), now, scrub != null, nameLift, accent,
                 if (!bare) Color(TRACK) else Color.White.copy(alpha = BareInk.TRACK))
         }
+        // (the bar, whose wave moves by itself, under the rows and not one of their picture)
+        if (!bare) SeekPart()
+        // (§3: the rows over the mirror with the lyric preview's letter shadow, one effect on their layer)
+        Box(Modifier.fillMaxSize().then(if (!bare) Modifier.pictureWhile(moves) else Modifier.graphicsLayer { renderEffect = if (com.oneuibook.siren.next.look.Without.BLUR.now) null else previewShadow(density) })) {
+        if (bare) SeekPart()
         // (3.6.0 item 5: with the face off the letters are white over the cover in either theme: the dark theme's shadow,
         // the faint inks raised (BareInk), the rainbow on its dark-ground basis)
         val darkGround = dark || bare

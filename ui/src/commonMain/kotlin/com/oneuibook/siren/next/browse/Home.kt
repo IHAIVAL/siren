@@ -214,10 +214,10 @@ fun HomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refresh: 
     val ctx = LocalContext.current
     val profile by m.profile.collectAsState()
     val liked by m.checks.collectAsState()
-    LaunchedEffect(Unit) { m.loadProfile() }
+    PageEffect(Unit) { m.loadProfile() }
     // (speed plan S3: every row's kept answers read into memory off the main thread, so rows scrolled to draw at once)
-    LaunchedEffect(refresh) {
-        if (!m.loggedIn()) return@LaunchedEffect
+    PageEffect(refresh) {
+        if (!m.loggedIn()) return@PageEffect
         val specs = homeSpecs(m, ctx)
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             for (sp in specs) if (sp is Shelf) runCatching { m.spotify.fromSaved { sp.load(0) } }
@@ -267,7 +267,7 @@ internal fun WaitNotice(m: BrowseModel) {
     val ctx = LocalContext.current
     var wait by remember { mutableStateOf(0L) }
     var webOff by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
+    PageEffect(Unit) {
         while (true) {
             wait = m.spotify.browseWaitMs()
             // (the web player's sign-in cookie is read off the main thread, not while the page is drawn)
@@ -350,7 +350,7 @@ fun ShelfRow(m: BrowseModel, a: BrowseActions, s: Shelf, number: Int, size: andr
             val fresh = (got as? Loaded.Ok)?.fresh == true
             LaunchedEffect(fresh) { com.oneuibook.siren.next.ci.Startup.homeRow(fresh) }
             // (API diet A3: the liked row is the liked list: learned, not asked)
-            if (s.tracks) LaunchedEffect(items) { if (s.key == "liked") m.liked.learn(items.map { it.id }) else m.liked.check(items.map { it.id }) }
+            if (s.tracks) PageEffect(items) { if (s.key == "liked") m.liked.learn(items.map { it.id }) else m.liked.check(items.map { it.id }) }
             // (2.5.1 A-4, Cider fold since 2.8.x: only rows of album and playlist covers move; songs, artists and mixed rows stay flat)
             Rail(items, size, key = { it.uri }, scaled = scale && RailWidth.holdsCovers(items)) { i, it ->
                 CoverCard(it, size, if (s.tracks) ({ a.playUris(items.map { x -> x.uri }, i) }) else ({ m.openItem(it, a) }))
@@ -394,7 +394,7 @@ private fun rememberRecent(m: BrowseModel, key: Any, max: Int, all: Boolean): Lo
 internal fun RecentGrid(m: BrowseModel, number: Int, refresh: Int, /** Every source's places, each with its mark. */ all: Boolean = false) {
     // (0.0.15 home-recent R3: Spotify's history asked again once a song has played and half an hour has passed)
     var again by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    androidx.compose.runtime.LaunchedEffect(Unit) {
+    PageEffect(Unit) {
         if (kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { m.historyDue() }) again++
     }
     // (0.0.17 recent-local L3: an on-device place among the seen ones needs the library read to make its tile)
@@ -420,7 +420,7 @@ internal fun RecentGrid(m: BrowseModel, number: Int, refresh: Int, /** Every sou
 internal fun rememberLocalRead(m: BrowseModel): Boolean {
     val lib = m.local ?: return false
     val st by lib.state.collectAsState()
-    LaunchedEffect(st.loaded, m.seenVersion) {
+    PageEffect(st.loaded, m.seenVersion) {
         if (!st.loaded && m.seen().any { BrowseModel.isLocalPlace(it.uri) } && lib.hasPermission()) lib.load()
     }
     return st.loaded
@@ -571,7 +571,7 @@ private fun HeardRow(m: BrowseModel, a: BrowseActions, number: Int, refresh: Int
     val got = rememberLoaded(m.spotify, "heard" to (refresh to m.heardVersion)) { HomeRows.heard(m.spotify, m.heardByApp()) }
     val l = (got as? Loaded.Ok)?.value ?: return
     if (l.isEmpty()) return
-    LaunchedEffect(l) { m.liked.check(l.map { it.id }) }
+    PageEffect(l) { m.liked.check(l.map { it.id }) }
     Column {
         SectionTitle(stringResource(R.string.home_heard), number)
         TrackColumns(l, { it.id in liked }) { i -> a.playUris(l.map { it.uri }, i) }

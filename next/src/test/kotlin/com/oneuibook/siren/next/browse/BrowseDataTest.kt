@@ -72,6 +72,23 @@ class BrowseDataTest {
         assertEquals(1, f.sent.size)
     }
 
+    /**
+     * Found with docs/ALBUM_STUTTER_PLAN.md S3 (user 12-24, 100–454 ms of nothing as an album closes): the recent row reads
+     * from memory while home is composed, and within that looks names up in the kept lists; after the first of these it
+     * was asking Spotify, on the main thread.
+     */
+    @Test fun aReadingWithinAReadingDoesNotEndIt() {
+        val f = Fixtures("cache2b")
+        val seen = listOf(SeenPlace("spotify:playlist:p8", "Mix 8", "https://i.scdn.co/image/p8"), SeenPlace("spotify:playlist:p9", "Mix 9", "https://i.scdn.co/image/p9"))
+        fun recent() = HomeRows.recentPlaces(f.spotify, JSONArray(), seen, 8, "Liked").map { it.title }
+        f.sent.clear()
+        assertEquals(listOf("Mix 8", "Mix 9"), f.spotify.fromMemory { recent() })
+        assertEquals(listOf("Mix 8", "Mix 9"), f.spotify.fromSaved { recent() })
+        assertEquals("asked while only what is kept was to be read", emptyList<String>(), f.sent)
+        recent()
+        assertTrue("and asked again after it", f.sent.any { "p8" in it } && f.sent.any { "p9" in it })
+    }
+
     @Test fun keptAnswersSurviveARestart() {
         val f = Fixtures("cache3")
         f.ok("/albums/x", Fixtures.album("x", "X", "Y").toString())

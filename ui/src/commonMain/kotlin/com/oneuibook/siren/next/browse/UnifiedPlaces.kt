@@ -177,7 +177,7 @@ private fun Places(m: BrowseModel, a: BrowseActions, item: BrowseItem, songs: Li
     val ctx = LocalContext.current
     val places = remember(m) { UnifiedPlaces(m, ArtistKeep.of(ctx)) }
     val library = m.local?.state?.collectAsState()?.value
-    LaunchedEffect(Unit) { if (library?.loaded == false) m.local?.load() }
+    PageEffect(Unit) { if (library?.loaded == false) m.local?.load() }
     var known by remember(item.uri) { mutableStateOf(emptyMap<Source, BrowseItem>()) }
     LaunchedEffect(item, library?.songs) { known = withContext(Dispatchers.Default) { places.known(item) } }
     var asked by remember(item.uri) { mutableStateOf<Source?>(null) }

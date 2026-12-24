@@ -1,6 +1,7 @@
 package com.oneuibook.siren.next.lyrics
 
 import com.oneuibook.siren.next.core.ffi.lyricsRules
+import com.oneuibook.siren.next.settings.LyricsPrefs
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
@@ -22,40 +23,162 @@ class LyricsLookupTest {
     private fun lyr(source: String) = Lyrics(listOf(Line(1000, 3000, "line")), true, source, 207_000)
     private fun drain(io: ExecutorService) { repeat(3) { io.submit {}.get() } }
 
-    @Test fun l4FoundWithoutTheIsrcLookedUpOnceMoreForTheSongsNextStart() {
-        val dir = Files.createTempDirectory("lyr_l4").toFile()
+    /** Apple as [LyricsStore] asks it alone: [answer] for each ask, counted; [late]: it did not answer the last lookup. */
+    private class Top(var late: Boolean = false, var on: Boolean = true, val answer: () -> SyncPick.First?) : FirstSource {
+        @Volatile var asked = 0
+        override fun name() = AppleTtml.NAME.takeIf { on }
+        override fun missed(key: String) = late
+        override fun ask(q: LyricsQuery, key: String): SyncPick.First? { asked++; return answer() }
+    }
+    private val silent get() = SyncPick.First(null, answered = false)
+    private val nothing get() = SyncPick.First(null, answered = true)
+    private fun found() = SyncPick.First(lyr(AppleTtml.NAME), answered = true)
+
+    /** One run of the app: the song starts once, and what it shows. */
+    private fun play(dir: java.io.File, find: () -> Lyrics?, top: Top?, pinned: (TrackId) -> LyricsFor? = { null }, at: Long = System.currentTimeMillis()): Lyrics? {
         val io = Executors.newSingleThreadExecutor()
-        // first play: no ISRC anywhere, QQ's lyrics
-        LyricsStore(dir, io, { _, _ -> lyr("QQ Music") }, isrcKnown = { false }).follow(state())
-        drain(io)
-        // next start: the ISRC is known now (the song info panel was opened): what was kept shows, Apple's is looked up
-        var asked = 0
-        val s2 = LyricsStore(dir, io, { _, _ -> asked++; lyr(AppleTtml.NAME) }, isrcKnown = { true }, lateIsrc = { true })
-        s2.follow(state())
-        drain(io)
-        assertEquals("never swapped while it plays", "QQ Music", (s2.lyrics.value[t.id] as LyricsFor.Found).lyrics.source)
-        assertEquals(1, asked)
-        // the start after that: Apple's, and no more lookups
-        val s3 = LyricsStore(dir, io, { _, _ -> asked++; lyr("x") }, isrcKnown = { true }, lateIsrc = { true })
-        s3.follow(state())
-        drain(io)
-        assertEquals(AppleTtml.NAME, (s3.lyrics.value[t.id] as LyricsFor.Found).lyrics.source)
-        assertEquals("looked up once only", 1, asked)
-        io.shutdown(); dir.deleteRecursively()
+        val s = LyricsStore(dir, io, { _, _ -> find() }, pinned = pinned, first = top) { at }
+        s.follow(state())
+        drain(io); io.shutdown()
+        return (s.lyrics.value[t.id] as? LyricsFor.Found)?.lyrics
+    }
+    private fun never(): Lyrics? = throw AssertionError("all the sources asked again")
+    private fun kept(dir: java.io.File) = org.json.JSONObject(keptFile(dir, t.id).readText())
+    private fun keep(dir: java.io.File, source: String, rule: Int, at: Long = System.currentTimeMillis()) =
+        keptFile(dir, t.id).writeText(org.json.JSONObject().put("at", at).put("r", rule).put("lyrics", LyricsJson.to(lyr(source))).toString())
+
+    @Test fun af3LateAppleIsMarkedAndAskedAloneBeforeTheSongShowsNextTime() {
+        val dir = Files.createTempDirectory("lyr_af3").toFile()
+        assertEquals("LyricsPlus", play(dir, { lyr("LyricsPlus") }, Top(late = true) { silent })!!.source)
+        // the next start of the song: Apple alone is asked, and nothing shows until it said
+        val io = Executors.newSingleThreadExecutor()
+        lateinit var s: LyricsStore
+        var shown: LyricsFor? = null
+        val top = Top { shown = s.lyrics.value[t.id]; found() }
+        s = LyricsStore(dir, io, { _, _ -> never() }, first = top)
+        s.follow(state())
+        drain(io); io.shutdown()
+        assertEquals("nothing of LyricsPlus's shows first", LyricsFor.Looking, shown)
+        assertEquals(AppleTtml.NAME, (s.lyrics.value[t.id] as LyricsFor.Found).lyrics.source)
+        assertEquals(1, top.asked)
+        assertTrue(s.firstAsked(), s.firstAsked() == AppleTtml.NAME + " first; asked again for 1 kept songs, 1 of them its lyrics now")
+        // kept from then on: asked no more
+        val after = Top { found() }
+        assertEquals(AppleTtml.NAME, play(dir, ::never, after)!!.source)
+        assertEquals(0, after.asked)
+        dir.deleteRecursively()
+    }
+
+    @Test fun af3AppleStillSilentShowsWhatWasKeptAndAsksOncePerRun() {
+        val dir = Files.createTempDirectory("lyr_af3b").toFile()
+        play(dir, { lyr("LyricsPlus") }, Top(late = true) { silent })
+        val io = Executors.newSingleThreadExecutor()
+        val top = Top { silent }
+        val s = LyricsStore(dir, io, { _, _ -> never() }, first = top)
+        val other = state().withTrack(Track(TrackId.of(Source.SPOTIFY, "other"), "Other", "Other", durationMs = 1), PlayerState().palette)
+        val find = { s.follow(state()); drain(io); (s.lyrics.value[t.id] as LyricsFor.Found).lyrics.source }
+        assertEquals("LyricsPlus", find())
+        s.follow(other.copy(track = null)); assertEquals("LyricsPlus", find())
+        assertEquals("once while the app runs", 1, top.asked)
+        io.shutdown()
+        // the next run asks again
+        val next = Top { found() }
+        assertEquals(AppleTtml.NAME, play(dir, ::never, next)!!.source)
+        dir.deleteRecursively()
+    }
+
+    @Test fun af3AppleSayingNothingClearsTheMark() {
+        val dir = Files.createTempDirectory("lyr_af3c").toFile()
+        val day = 24 * 3600_000L
+        val t0 = 1_000 * day
+        play(dir, { lyr("LyricsPlus") }, Top(late = true) { silent }, at = t0)
+        val top = Top { nothing }
+        assertEquals("LyricsPlus", play(dir, ::never, top, at = t0 + day)!!.source)
+        assertEquals("LyricsPlus", play(dir, ::never, top, at = t0 + 2 * day)!!.source)
+        assertEquals(1, top.asked)
+        assertEquals("what is kept grows no younger", t0, kept(dir).getLong("at"))
+        dir.deleteRecursively()
+    }
+
+    @Test fun af3NothingChangesWhileTheSongPlays() {
+        val dir = Files.createTempDirectory("lyr_af3d").toFile()
+        val io = Executors.newSingleThreadExecutor()
+        val top = Top(late = true) { found() }
+        val s = LyricsStore(dir, io, { _, _ -> lyr("LyricsPlus") }, first = top)
+        s.follow(state()); drain(io)
+        // (the player's state changes many times while a song plays)
+        repeat(3) { s.follow(state(listOf(n1))); drain(io) }
+        assertEquals("LyricsPlus", (s.lyrics.value[t.id] as LyricsFor.Found).lyrics.source)
+        assertEquals(0, top.asked)
+        // what is laid on them later keeps the mark
+        s.amend(t.id) { l -> l.copy(lines = l.lines.map { it.copy(trans = "줄") }) }
+        drain(io); io.shutdown()
+        assertTrue(kept(dir).toString(), kept(dir).getBoolean("fl") && kept(dir).toString().contains("줄"))
+        dir.deleteRecursively()
+    }
+
+    /** As 3.15.0 left them (rule 4), kept a few days. */
+    @Test fun af4KeptBeforeTheRuleNotFromAppleIsAskedOnce() {
+        val dir = Files.createTempDirectory("lyr_af4").toFile()
+        for (source in listOf("LyricsPlus", "QQ Music")) {
+            keep(dir, source, rule = 4)
+            val top = Top { nothing }
+            assertEquals(source, play(dir, ::never, top)!!.source)
+            assertEquals(source, play(dir, ::never, top)!!.source)
+            assertEquals("once", 1, top.asked)
+            keep(dir, source, rule = 4)
+            assertEquals(AppleTtml.NAME, play(dir, ::never, Top { found() })!!.source)
+        }
+        // Apple not first in Settings: nothing is asked again
+        keep(dir, "LyricsPlus", rule = 4)
+        val off = Top(on = false) { found() }
+        assertEquals("LyricsPlus", play(dir, ::never, off)!!.source)
+        assertEquals(0, off.asked)
+        dir.deleteRecursively()
+    }
+
+    /** As 3.15.0 left them, a page's lines on them (its 이 thrown away, "왜 코노거려"): everything is looked up once more, Apple first. */
+    @Test fun a3FilledLyricsKeptBefore316AreLookedUpOnceMore() {
+        val dir = Files.createTempDirectory("lyr_a3").toFile()
+        for (source in listOf("Namuwiki · LyricsPlus", "Namuwiki · " + AppleTtml.NAME)) {
+            keep(dir, source, rule = 4)
+            var asked = 0
+            val top = Top { found() }
+            val find = { asked++; lyr("Namuwiki · " + AppleTtml.NAME) }
+            repeat(2) { assertEquals("Namuwiki · " + AppleTtml.NAME, play(dir, find, top)!!.source) }
+            assertEquals("once, and Apple is asked with the others", 1 to 0, asked to top.asked)
+        }
+        dir.deleteRecursively()
+    }
+
+    @Test fun af4KeptFromAppleIsLeftAlone() {
+        val dir = Files.createTempDirectory("lyr_af4b").toFile()
+        val top = Top { found() }
+        keep(dir, AppleTtml.NAME, rule = 4, at = System.currentTimeMillis() - 20 * 24 * 3600_000L)
+        assertEquals(AppleTtml.NAME, play(dir, ::never, top)!!.source)
+        assertEquals(0, top.asked)
+        dir.deleteRecursively()
+    }
+
+    @Test fun af4AfterSevenDaysAppleIsAskedAgain() {
+        val dir = Files.createTempDirectory("lyr_af4c").toFile()
+        val day = 24 * 3600_000L
+        val t0 = 1_000 * day
+        val top = Top { nothing }
+        play(dir, { lyr("LyricsPlus") }, top, at = t0)
+        fun on(d: Int) = top.asked.also { play(dir, ::never, top, at = t0 + d * day) }.let { top.asked - it }
+        assertEquals(listOf(0, 1, 0, 1), listOf(on(6), on(7), on(13), on(14)))
+        dir.deleteRecursively()
     }
 
     @Test fun l4LinkedByHandIsNeverLookedUpAgain() {
         val dir = Files.createTempDirectory("lyr_l4b").toFile()
-        val io = Executors.newSingleThreadExecutor()
-        LyricsStore(dir, io, { _, _ -> lyr("QQ Music") }, isrcKnown = { false }).follow(state())
-        drain(io)
-        var asked = 0
-        val s2 = LyricsStore(dir, io, { _, _ -> asked++; lyr(AppleTtml.NAME) }, pinned = { LyricsFor.Found(lyr("Pasted")) }, isrcKnown = { true }, lateIsrc = { true })
-        s2.follow(state())
-        drain(io)
-        assertEquals(0, asked)
-        assertTrue((s2.lyrics.value[t.id] as LyricsFor.Found).lyrics.source == "Pasted")
-        io.shutdown(); dir.deleteRecursively()
+        play(dir, { lyr("QQ Music") }, Top(late = true) { silent })
+        val top = Top { found() }
+        assertEquals("Pasted", play(dir, ::never, top, pinned = { LyricsFor.Found(lyr("Pasted")) })!!.source)
+        assertEquals(0, top.asked)
+        assertEquals("what was found before is left as it is", "QQ Music", kept(dir).getJSONObject("lyrics").getString("source"))
+        dir.deleteRecursively()
     }
 
     // ---------------------------------------------------------------- item 12 (融解sink: Apple's words + yure.me's lines)
@@ -205,6 +328,75 @@ class LyricsLookupTest {
         val t0 = System.currentTimeMillis()
         assertEquals(null, pick.find(LyricsQuery("A", "B", "", 207_000), false))
         assertTrue(System.currentTimeMillis() - t0 < 1500)
+    }
+
+    // ---------------------------------------------------------------- 12-24 "싱크가사 최우선이 애플이어야 하는데 자꾸 리릭플러스부터 잡냐"
+
+    /** Apple as the picker knows it (its id), answering after [ms]; [sure]: its answer is this very recording's; [silent]: its server did not answer. */
+    private inner class Apple(val ms: Long, val r: Lyrics?, val sure: Boolean = r != null, val silent: Boolean = false) : SyncProvider {
+        @Volatile var asked = 0
+        override val id = AppleTtml.ID
+        override val name = AppleTtml.NAME
+        override fun lookup(q: LyricsQuery, wantKorean: Boolean): Lyrics? { asked++; Thread.sleep(ms); return r }
+        override fun sure(q: LyricsQuery, l: Lyrics) = sure
+        override fun noAnswer(q: LyricsQuery) = silent
+    }
+    private fun apple(word: Boolean = false) = synced(AppleTtml.NAME, word)
+    private val lp = LyricsPrefs.SYNC[1]
+    private fun q(key: String) = LyricsQuery("Vaundy", "花占い", "", 207_000, key = key)
+
+    /** What [SyncPick.find] gives with [ids] in their order, and how long it took. */
+    private fun picked(key: String, ids: List<String>?, vararg p: SyncProvider): Triple<Lyrics?, Long, SyncPick> {
+        val pick = SyncPick(p.toList(), waitMs = 3000, graceMs = 200, topMs = 1000)
+        val t0 = System.currentTimeMillis()
+        return Triple(pick.find(q(key), false, ids, key), System.currentTimeMillis() - t0, pick)
+    }
+
+    @Test fun af1AppleFirstWinsWithLineSyncOverAnothersWordSync() {
+        val (r, _, pick) = picked("spotify:af1", null, Apple(100, apple()), Slow(lp, 0, synced("LyricsPlus", word = true)))
+        assertEquals(AppleTtml.NAME, r!!.source)
+        assertEquals(LyricsTrail.What.USED, LyricsTrail.of("spotify:af1")!!.first { it.source == AppleTtml.ID }.what)
+        assertEquals(false, pick.topMissed("spotify:af1"))
+    }
+
+    @Test fun af1ACoverFoundBySearchDoesNotWinOutright() {
+        val (r, _, pick) = picked("spotify:af1b", null, Apple(0, apple(), sure = false), Slow(lp, 50, synced("LyricsPlus", word = true)))
+        assertEquals("by the order of 12-05: word sync first", "LyricsPlus", r!!.source)
+        assertEquals("it answered", false, pick.topMissed("spotify:af1b"))
+    }
+
+    @Test fun af1AppleMovedDownHasNoPrivilege() {
+        val apple = Apple(600, apple())
+        val (r, took, pick) = picked("spotify:af1c", listOf(lp, AppleTtml.ID), apple, Slow(lp, 0, synced("LyricsPlus")))
+        assertEquals("LyricsPlus", r!!.source)
+        assertTrue("not waited for past the grace: $took ms", took < 550)
+        assertEquals(false, pick.topMissed("spotify:af1c"))
+        assertEquals(null, pick.firstAlone(q("spotify:af1c"), false, listOf(lp, AppleTtml.ID), "spotify:af1c"))
+    }
+
+    @Test fun af2AppleIsWaitedForPastTheGrace() {
+        val (r, took, _) = picked("spotify:af2", null, Apple(600, apple()), Slow(lp, 50, synced("LyricsPlus", word = true)), Slow("lrclib", 2500, synced("LRCLIB")))
+        assertEquals(AppleTtml.NAME, r!!.source)
+        assertTrue("its answer ends the wait: $took ms", took in 590..1500)
+    }
+
+    @Test fun af2AppleSayingNothingEndsTheWaitAsBefore() {
+        val (r, took, pick) = picked("spotify:af2b", null, Apple(100, null), Slow(lp, 0, synced("LyricsPlus")), Slow("lrclib", 2500, synced("LRCLIB")))
+        assertEquals("LyricsPlus", r!!.source)
+        assertTrue("the others' grace only: $took ms", took < 900)
+        assertEquals("nothing there is an answer", false, pick.topMissed("spotify:af2b"))
+    }
+
+    @Test fun af2NeverLongerThanTheFirstSourcesLimit() {
+        val (r, took, pick) = picked("spotify:af2c", null, Apple(2800, apple()), Slow(lp, 50, synced("LyricsPlus")))
+        assertEquals("LyricsPlus", r!!.source)
+        assertTrue("$took ms", took in 990..2000)
+        assertEquals(true, pick.topMissed("spotify:af2c"))
+        assertEquals("the sheet says it did not answer", LyricsTrail.What.TIMEOUT, LyricsTrail.of("spotify:af2c")!!.first { it.source == AppleTtml.ID }.what)
+        // its server down, said at once: the same
+        val (_, soon, down) = picked("spotify:af2d", null, Apple(0, null, silent = true), Slow(lp, 0, synced("LyricsPlus")))
+        assertEquals(true, down.topMissed("spotify:af2d"))
+        assertTrue("$soon ms", soon < 900)
     }
 
     private val n1 = Track(TrackId.of(Source.SPOTIFY, "next1"), "Next", "Vaundy", durationMs = 200_000)

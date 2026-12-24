@@ -52,6 +52,28 @@ class MovesTest {
         assertTrue("the report starts over", FrameStats.movesLine().startsWith("movements: none"))
     }
 
+    /** docs/ALBUM_STUTTER_PLAN.md S0: a browse page's movement says how long after the tap it began, how far on it was in its first picture, and the pages composed since the tap. */
+    @Test fun aPagesMovementSaysHowItBegan() {
+        val t = 1_000_000_000L
+        fun v(i: Int) = t + (i * every).toLong()
+        for ((i, way) in listOf(96 to 0.021f, 173 to 0.4f, 60 to 0f).withIndex()) {
+            val had = com.oneuibook.siren.next.browse.Composed.pages
+            // (composed after the tap, before the way begins; and once on the way)
+            if (i == 0) com.oneuibook.siren.next.browse.Composed.pages++
+            val a = FrameStats.began("page out of its tile", v(100 * i))
+            FrameStats.pageWaited(a, way.first * ms, had)
+            FrameStats.pageShown(a, way.second)
+            if (i == 1) com.oneuibook.siren.next.browse.Composed.pages++
+            for (k in 1..4) frame(v(100 * i + k))
+            FrameStats.ended(a, v(100 * i + 4) + ms)
+        }
+        // (of a movement over, or none: nothing)
+        FrameStats.pageWaited(0L, ms, 0); FrameStats.pageShown(5L, 1f)
+        assertEquals("  page out of its tile x3: 12 frames, missed 0 (0.0 %), 0 in a row | avg wait 1.0, main 4.0, render 3.0, gpu 2.0, worst 12.0 ms" +
+            " | tap to start median 96, worst 173 ms, first shown at median 2, worst 40 %, pages composed 2" +
+            " | line pictures 0, blurs 0 | web at work in 0 | 0.5 s after: 0 frames, slow 0", FrameStats.movesLine().lines()[1])
+    }
+
     /** A finger's movement goes on while its steps come, and is over soon after the last. */
     @Test fun aFingersStepsAreOneMovement() {
         repeat(5) { FrameStats.moveTouched("player by finger") }

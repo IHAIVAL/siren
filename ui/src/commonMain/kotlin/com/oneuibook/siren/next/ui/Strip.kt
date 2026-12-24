@@ -86,6 +86,8 @@ fun NowStrip(
      * off, the cover, texts, grabber and output icon stay over the mirror, white with the lyric preview's letter shadow.
      */
     face: Boolean = true,
+    /** The player it is in is on its way out of the music bar, or back ([pictureWhile]). */
+    moves: () -> Boolean = { false },
     modifier: Modifier = Modifier,
 ) {
     if (alpha <= 0.01f || box.w <= 1f || box.h <= 1f) return
@@ -104,7 +106,7 @@ fun NowStrip(
         if (face) Box(Modifier.fillMaxSize().glass(back, RoundedCornerShape(r.dp), faceTint, dark, blurDp = 28f, alpha = { 1f - sk }, wash = wash,
             shadow = 0.30f, rawTint = true))
         // (§3: the rest over the mirror with the lyric preview's letter shadow while the strip is not the sheet's head)
-        Box(Modifier.fillMaxSize().then(if (face || sk >= 0.5f) Modifier else Modifier.testTag(TAG_STRIP_BARE).graphicsLayer { renderEffect = if (com.oneuibook.siren.next.look.Without.BLUR.now) null else previewShadow(density) })) {
+        Box(Modifier.fillMaxSize().then(if (face || sk >= 0.5f) Modifier.pictureWhile(moves) else Modifier.testTag(TAG_STRIP_BARE).graphicsLayer { renderEffect = if (com.oneuibook.siren.next.look.Without.BLUR.now) null else previewShadow(density) })) {
         Canvas(Modifier.fillMaxSize()) {
             val g = 1f - wide
             if (g > 0.01f) {

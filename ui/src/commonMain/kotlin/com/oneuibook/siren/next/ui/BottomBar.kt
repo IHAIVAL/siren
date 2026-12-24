@@ -89,9 +89,11 @@ import com.oneuibook.siren.next.browse.BrowseModel
 import com.oneuibook.siren.next.browse.NavTabs
 import com.oneuibook.siren.next.browse.PillPlace
 import com.oneuibook.siren.next.browse.Tab
+import com.oneuibook.siren.next.browse.collectWhileSeen
 import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.layout.lerp
 import kotlin.math.abs
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 
 /** The most frames the keyboard's way up is watched for (a second at 240 Hz and some). */
@@ -126,9 +128,11 @@ fun BottomBar(
     onMiniDown: () -> Unit = {},
     /** How far the tabs have gone down out of the window under the player coming over it, 0..1 (read as the bar is drawn). */
     sink: () -> Float = { 0f },
+    /** Not so while the player stands open over all of it: it stays made, and nothing is done for it. */
+    seen: () -> Boolean = { true },
 ) {
     androidx.compose.runtime.SideEffect { com.oneuibook.siren.next.browse.Composed.bars++ }
-    val s by app.store.state.collectAsState()
+    val s by app.store.state.collectWhileSeen(seen)
     val ready by app.art.ready.collectAsState()
     val places by m.nav.places.collectAsState()
     val searchLeft by m.nav.searchLeft.collectAsState()
@@ -170,8 +174,10 @@ fun BottomBar(
     typing.Watch()
     val motion = rememberFieldMotion(m.search, { typing.on }, { m.search.text.isNotEmpty() })
     val hz = androidx.compose.ui.platform.LocalView.current.display?.refreshRate?.takeIf { it >= 30f } ?: 60f
-    LaunchedEffect(searchOn) {
-        if (searchOn) {
+    val focusOf = androidx.compose.ui.platform.LocalFocusManager.current
+    LaunchedEffect(searchOn, seen) { snapshotFlow(seen).collectLatest { on ->
+        if (!on) { if (typing.on) focusOf.clearFocus(force = true) }
+        else if (searchOn) {
             val where = com.oneuibook.siren.next.browse.SearchTrace.Where(com.oneuibook.siren.next.browse.SearchTrace.opens(),
                 results = m.search.committed != null, playing = app.store.value.playback.playing)
             withFrameMillis { }; runCatching { focus.requestFocus() }; keys?.show()
@@ -184,7 +190,7 @@ fun BottomBar(
             val cost = com.oneuibook.siren.next.browse.SearchTrace.Cost.of(com.oneuibook.siren.next.ci.FrameStats.between(frames.from, frames.to), (1e9 / hz).toLong())
             com.oneuibook.siren.next.browse.SearchTrace.rose(frames.result(cost, where))
         } else keys?.hide()
-    }
+    } }
     val first = places.firstOrNull() ?: NavTabs.HOME
     val labels = slots.map { k -> if (k == "search") ctx.getString(R.string.search) else ctx.getString(NavTabs.label(k, m.mode)) }
     val icons = slots.map { k -> if (k == "search") BIcon.SEARCH else NavTabs.icon(k, m.mode) }
@@ -193,7 +199,9 @@ fun BottomBar(
     val trackImg = remember(art) { art?.asImageBitmap() }
     val artImg = if (opening != null) rememberPicture(opening.thumb) else trackImg
     var now by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
-    LaunchedEffect(s.playback.playing) { while (s.playback.playing) { withFrameMillis { }; now = android.os.SystemClock.elapsedRealtime(); kotlinx.coroutines.delay(250) } }
+    LaunchedEffect(s.playback.playing, seen) { if (s.playback.playing) snapshotFlow(seen).collectLatest { on ->
+        while (on) { withFrameMillis { }; now = android.os.SystemClock.elapsedRealtime(); kotlinx.coroutines.delay(250) }
+    } }
     val pos = if (opening != null) 0L else s.playback.positionAt(now)
     val dur = if (opening != null) opening.durationMs else s.playback.durationMs
     val going = opening != null || s.playback.playing

@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -97,9 +96,9 @@ fun RecapPage(m: BrowseModel, a: BrowseActions, r: Route.Recap, padding: Padding
     // (2.0.0 item 10 T2: Spotify's own history, once brought in; read off the main thread)
     var history by remember { mutableStateOf<RecapStore.ImportInfo?>(null) }
     var years by remember { mutableStateOf<List<String>>(emptyList()) }
-    LaunchedEffect(m.refresh) {
+    PageEffect(m.refresh) {
         val got = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { RecapStore.importInfo(ctx) to RecapStore.historyYears(ctx) }
-        history = got.first; years = got.second
+        whenLanded { history = got.first; years = got.second }
     }
     PageFrame(stringResource(R.string.recap_title), padding, onBack = if (root) null else ({ m.back() }),
         avatar = if (root) ({ AccountButton(m) }) else null, titleExtra = if (mode == 0) ({ WrappedPill() }) else null) {
@@ -171,7 +170,7 @@ private fun SpotifyRecap(m: BrowseModel, a: BrowseActions, period: Int) {
         is Loaded.Failed -> LoadFailed(got) { attempt++ }
         is Loaded.Ok -> Column {
             val (tracks, artists, pls) = got.value
-            LaunchedEffect(tracks) { m.liked.check(tracks.map { it.id }) }
+            PageEffect(tracks) { m.liked.check(tracks.map { it.id }) }
             if (tracks.isEmpty() && artists.isEmpty() && pls.isEmpty()) { MessageCard(BIcon.RECAP, stringResource(R.string.recap_empty)); return@Column }
             val label = stringResource(listOf(R.string.chart_short, R.string.chart_medium, R.string.chart_long)[period])
             HeroCard(stringResource(R.string.recap_spotify), label, ctx.getString(R.string.n_tracks, tracks.size), artists.firstOrNull()?.title.orEmpty())
@@ -217,7 +216,7 @@ private fun LocalRecap(m: BrowseModel, a: BrowseActions, period: RecapStore.Peri
 private fun HistoryRecap(m: BrowseModel, a: BrowseActions, ymPrefix: String?, info: RecapStore.ImportInfo) {
     val ctx = LocalContext.current
     var s by remember { mutableStateOf<RecapStore.Summary?>(null) }
-    LaunchedEffect(ymPrefix, m.refresh) { s = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { RecapStore.history(ctx, ymPrefix, SHOWN) } }
+    PageEffect(ymPrefix, m.refresh) { val got = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { RecapStore.history(ctx, ymPrefix, SHOWN) }; whenLanded { s = got } }
     val got = s ?: run { Skeleton.TrackRows(8); return }
     Column {
         if (got.totalPlays == 0) MessageCard(BIcon.RECAP, stringResource(R.string.recap_empty))

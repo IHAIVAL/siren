@@ -383,16 +383,18 @@ object Layout {
         volume: Boolean = false,
         /** The player is never beside the pages: shut, or the whole window over them (the PC's layout 3). */
         alone: Boolean = false,
-    ): PlayerLayout {
-        val from = spot ?: com.oneuibook.siren.next.ui.Dock.spot(win)
+    ): PlayerLayout = opening(standing(win, p, share, m, paneTwo, paneTwoK, stripShow, face, volume, alone), win, p.open, spot ?: com.oneuibook.siren.next.ui.Dock.spot(win), alone)
+
+    /** The player as it stands open, whatever [Progress.open] is: [compute] but for the opening ([opening]). */
+    private fun standing(win: WindowSpec, p: Progress, share: Float, m: PlateauMetrics, paneTwo: Boolean?, paneTwoK: Float?,
+                         stripShow: StripShow, face: Boolean, volume: Boolean, alone: Boolean): PlayerLayout {
         val kind = WindowKind.of(win)
         val full = win.box
         if (!kind.split) {
-            val content = content(kind, full, win, p, m, inSplit = false, strip = stripShow, face = face, volume = volume)
-            return grow(content, win, p.open, from).copy(pages = if (p.open < 1f) full else null)
+            return content(kind, full, win, p, m, inSplit = false, strip = stripShow, face = face, volume = volume).copy(pages = null)
         }
         // (the pages stay as they are under it, as beside it)
-        if (alone) return grow(content(kind, full, win, p, m, inSplit = false, strip = stripShow, face = face, volume = volume), win, p.open, from).copy(pages = full)
+        if (alone) return content(kind, full, win, p, m, inSplit = false, strip = stripShow, face = face, volume = volume).copy(pages = full)
         val span = win.w - SplitShare.BAND
         val paneW = span * share
         val split = Box(win.w - paneW, 0f, win.w, win.h)
@@ -510,27 +512,37 @@ object Layout {
         val hx = maxOf(band.l + SplitShare.BAND / 2f, PARKED_X)
         val hh = if (band.l + SplitShare.BAND / 2f < PARKED_X) minOf(HANDLE_PARKED_H, win.h) else win.h
         out = out.copy(handle = Box(hx - HANDLE_W / 2f, win.h / 2f - hh / 2f, hx + HANDLE_W / 2f, win.h / 2f + hh / 2f), bandR = bandR(band.l, splitR(win)))
+        return out
+    }
+
+    /**
+     * The player standing open ([open]) as it is [k] of the way out of the music bar at [from]. Only the pane, its corners
+     * and strength, the size its content is drawn at, the cover, the band and the bar's text go their way; what is in the
+     * pane stays as it is laid out there ([PlayerLayout.content]), so the screen reads this where it places and draws and
+     * composes nothing for it (docs/CIDER_MOTION_PLAN.md 6, stage 1, 3).
+     */
+    fun opening(open: PlayerLayout, win: WindowSpec, k: Float, from: BarSpot, alone: Boolean = false): PlayerLayout {
+        if (k >= 1f) return open
+        val g = grow(open, win, k, from)
+        // (over the pages, which keep the whole window under it)
+        val gone = open.band
+        if (alone || gone == null) return g.copy(pages = win.box)
         // opening: the pages keep the whole window until the pane is there, then make room once (b32 item 2, user 12-06:
         // narrowed with the pane they were laid out again on every frame, the recent tiles resizing, a black gap beside
         // them; old slideInPlayer / setOpenP, user 12-03 19:11 "올릴때 탐색창 전환 애니메이션 그지").
         // (b65 item E, b62 recording `97cec114`: the band and the grip were dropped until the pane was there and then
         // appeared in one frame. They come in with the pane now, hugging its left edge over its own height, fading in
         // with it, and the grip takes no touch before the player is open.)
-        if (p.open < 1f) {
-            val bw = out.band!!.w
-            val g = grow(out, win, p.open, from)
-            val gb = Box(g.pane.l - bw, g.pane.t, g.pane.l, g.pane.b)
-            val hh = minOf(out.handle?.h ?: gb.h, gb.h)
-            out = g.copy(
-                pages = full, band = gb, bandAlpha = g.paneAlpha, handleTouch = false,
-                // (the pane's own corners there never go under the band's, so what turns black at the end is only what
-                // shows behind them; the pages' side fades in with it over the last radius, at least [SPLIT_R], of the way up)
-                paneRL = maxOf(g.paneR, out.bandR),
-                bandCorner = if (out.bandR <= 0f) 0f else smooth((1f - maxOf(g.pane.t, win.h - g.pane.b) / maxOf(out.bandR, SPLIT_R)).coerceIn(0f, 1f)),
-                handle = Box(gb.cx - HANDLE_W / 2f, gb.cy - hh / 2f, gb.cx + HANDLE_W / 2f, gb.cy + hh / 2f),
-            )
-        }
-        return out
+        val gb = Box(g.pane.l - gone.w, g.pane.t, g.pane.l, g.pane.b)
+        val hh = minOf(open.handle?.h ?: gb.h, gb.h)
+        return g.copy(
+            pages = win.box, band = gb, bandAlpha = g.paneAlpha, handleTouch = false,
+            // (the pane's own corners there never go under the band's, so what turns black at the end is only what
+            // shows behind them; the pages' side fades in with it over the last radius, at least [SPLIT_R], of the way up)
+            paneRL = maxOf(g.paneR, open.bandR),
+            bandCorner = if (open.bandR <= 0f) 0f else smooth((1f - maxOf(g.pane.t, win.h - g.pane.b) / maxOf(open.bandR, SPLIT_R)).coerceIn(0f, 1f)),
+            handle = Box(gb.cx - HANDLE_W / 2f, gb.cy - hh / 2f, gb.cx + HANDLE_W / 2f, gb.cy + hh / 2f),
+        )
     }
 
     /** Share of the opening by which the bar's text has faded out (old BAR_TEXT_GONE). */

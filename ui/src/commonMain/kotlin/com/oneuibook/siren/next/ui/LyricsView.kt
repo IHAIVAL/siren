@@ -4,6 +4,7 @@ import com.oneuibook.siren.next.layout.LyricsLook
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,9 +37,11 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextMotion
 import androidx.compose.ui.unit.Constraints
@@ -59,6 +62,8 @@ import com.mocharealm.accompanist.lyrics.ui.composable.lyrics.KaraokeLyricsView
 import com.mocharealm.accompanist.lyrics.ui.composable.lyrics.LyricsAnchor
 import com.mocharealm.accompanist.lyrics.ui.composable.lyrics.LyricsFade
 import com.mocharealm.accompanist.lyrics.ui.internal.rendering.BackingAlpha
+import com.mocharealm.accompanist.lyrics.ui.internal.text.RowEndSpaces
+import com.mocharealm.accompanist.lyrics.ui.internal.text.wrapTextWithBalancedLineBreaks
 import com.oneuibook.siren.next.lyrics.LyricsTimeline
 import com.oneuibook.siren.next.lyrics.LyricsTimeline.Shown
 import com.oneuibook.siren.next.lyrics.LyricsTimeline.Slot
@@ -286,29 +291,9 @@ fun LyricsPage(
     if (lines.none { !it.credit && it.startMs >= 0 }) {
         // (b68 item 15, user "가사 중침 조건: 싱크 없음": the library keeps LIB_INSET inside its view on either side for its
         // lines, header and footer; the plain list does the same, so its letters start where synced ones do)
-        Column(modifier.verticalScroll(rememberScrollState())
-            .padding(start = LyricsLook.LIB_INSET.dp, end = LyricsLook.LIB_INSET.dp, top = 8.dp, bottom = 48.dp)) {
-            header?.let { Box(Modifier.padding(top = 14.dp)) { it() } }
-            val back = backStyle(style)
-            // (a duet's lines leave a fifth of the width free on the other side, as the library's do)
-            val wide = if (lines.any { it.right } && lines.any { !it.right }) 0.8f else 1f
-            val share by rememberUpdatedState(onShare)
-            val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-            for ((i, l) in lines.withIndex()) {
-                val side = if (l.right) TextAlign.Right else TextAlign.Unspecified
-                // (a line without a time has nothing to tap for: only the long press)
-                val at = Modifier.align(if (l.right) androidx.compose.ui.AbsoluteAlignment.Right else androidx.compose.ui.AbsoluteAlignment.Left).fillMaxWidth(wide)
-                    .then(if (onShare == null || l.credit) Modifier else Modifier.pointerInput(lines) {
-                        detectTapGestures(onLongPress = { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); share?.invoke(lines, i) })
-                    })
-                BasicText(l.text, at.padding(top = 14.dp), style = main.copy(color = Color.White.copy(alpha = if (l.credit) 0.45f else 1f), textAlign = side))
-                l.caption?.let { BasicText(it, at.padding(top = 3.dp), style = sub.copy(color = Color.White.copy(alpha = 0.9f), textAlign = side)) }
-                l.behind?.let { b ->
-                    BasicText(b.text, at.padding(top = 6.dp), style = back.copy(color = Color.White.copy(alpha = BackingAlpha), textAlign = side))
-                    b.caption?.let { BasicText(it, at.padding(top = 2.dp), style = sub.copy(fontSize = sub.fontSize * LyricsStyle.BACK, color = Color.White.copy(alpha = BackingAlpha), textAlign = side)) }
-                }
-            }
-            footer?.let { Box(Modifier.padding(top = 14.dp)) { it() } }
+        // (the width before the lines: each is broken where it pauses, [LineWrap], as the library breaks synced ones)
+        BoxWithConstraints(modifier, propagateMinConstraints = true) {
+            Plain(lines, constraints.maxWidth, style, header, footer, onShare)
         }
         return
     }
@@ -345,6 +330,55 @@ fun LyricsPage(
         footFade = com.oneuibook.siren.next.layout.Layout.LYRICS_FOOT_FADE.dp,
         standing = unseen,
     )
+}
+
+/** Lyrics without timing: a plain list to scroll, in a view [width] px wide. */
+@Composable
+private fun Plain(lines: List<Shown>, width: Int, style: LyricsStyle, header: (@Composable () -> Unit)?, footer: (@Composable () -> Unit)?,
+                  onShare: ((List<Shown>, Int) -> Unit)?) {
+    val (main, sub) = remember(style) { styles(style) }
+    Column(Modifier.verticalScroll(rememberScrollState())
+        .padding(start = LyricsLook.LIB_INSET.dp, end = LyricsLook.LIB_INSET.dp, top = 8.dp, bottom = 48.dp)) {
+        header?.let { Box(Modifier.padding(top = 14.dp)) { it() } }
+        val back = backStyle(style)
+        // (a duet's lines leave a fifth of the width free on the other side, as the library's do)
+        val wide = if (lines.any { it.right } && lines.any { !it.right }) 0.8f else 1f
+        val inset = with(LocalDensity.current) { LyricsLook.LIB_INSET.dp.roundToPx() }
+        val room = ((width - 2 * inset) * wide).roundToInt()
+        val share by rememberUpdatedState(onShare)
+        val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+        for ((i, l) in lines.withIndex()) {
+            val side = if (l.right) TextAlign.Right else TextAlign.Unspecified
+            // (a line without a time has nothing to tap for: only the long press)
+            val at = Modifier.align(if (l.right) androidx.compose.ui.AbsoluteAlignment.Right else androidx.compose.ui.AbsoluteAlignment.Left).fillMaxWidth(wide)
+                .then(if (onShare == null || l.credit) Modifier else Modifier.pointerInput(lines) {
+                    detectTapGestures(onLongPress = { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); share?.invoke(lines, i) })
+                })
+            BasicText(wrapped(l.text, main, room), at.padding(top = 14.dp), style = main.copy(color = Color.White.copy(alpha = if (l.credit) 0.45f else 1f), textAlign = side))
+            l.caption?.let { BasicText(wrapped(it, sub, room), at.padding(top = 3.dp), style = sub.copy(color = Color.White.copy(alpha = 0.9f), textAlign = side)) }
+            l.behind?.let { b ->
+                BasicText(wrapped(b.text, back, room), at.padding(top = 6.dp), style = back.copy(color = Color.White.copy(alpha = BackingAlpha), textAlign = side))
+                b.caption?.let {
+                    val small = sub.copy(fontSize = sub.fontSize * LyricsStyle.BACK)
+                    BasicText(wrapped(it, small, room), at.padding(top = 2.dp), style = small.copy(color = Color.White.copy(alpha = BackingAlpha), textAlign = side))
+                }
+            }
+        }
+        footer?.let { Box(Modifier.padding(top = 14.dp)) { it() } }
+    }
+}
+
+/** [text] in rows no wider than [room] px, broken where the lyrics library breaks its own lines and captions ([LineWrap]). */
+@Composable
+private fun wrapped(text: String, style: TextStyle, room: Int): String {
+    val measurer = rememberTextMeasurer(0)
+    return remember(text, style, room, measurer) { wrapTextWithBalancedLineBreaks(text, style, room.toFloat(), measurer).replace(RowEndSpaces, "") }
+}
+
+/** A text of the preview's, in the width it is given: [content] draws it as [wrapped]. */
+@Composable
+private fun Wrapped(text: String, style: TextStyle, modifier: Modifier = Modifier, content: @Composable (String) -> Unit) {
+    BoxWithConstraints(modifier.fillMaxWidth()) { content(wrapped(text, style, constraints.maxWidth)) }
 }
 
 /**
@@ -430,12 +464,13 @@ fun LyricsPreview(
                             activeColor = ink, blendMode = BlendMode.SrcOver,
                             showTranslation = false, showPhonetic = false,
                         )
-                        if (caption != null) FollowingCaption(caption, { LyricsAcc.progress(line, now()) }, sub.copy(color = ink),
-                            Modifier.fillMaxWidth().padding(horizontal = LINE_INSET.dp))
+                        if (caption != null) Wrapped(caption, sub, Modifier.padding(horizontal = LINE_INSET.dp)) {
+                            FollowingCaption(it, { LyricsAcc.progress(line, now()) }, sub.copy(color = ink), Modifier.fillMaxWidth())
+                        }
                     }
                     is SyncedLine -> LineAndCaption(Modifier.padding(horizontal = LINE_INSET.dp), rise, under) {
-                        BasicText(line.content, Modifier.fillMaxWidth(), style = main.copy(color = ink))
-                        if (caption != null) BasicText(caption, Modifier.fillMaxWidth().padding(top = 2.dp), style = sub.copy(color = ink))
+                        Wrapped(line.content, main) { BasicText(it, Modifier.fillMaxWidth(), style = main.copy(color = ink)) }
+                        if (caption != null) Wrapped(caption, sub, Modifier.padding(top = 2.dp)) { BasicText(it, Modifier.fillMaxWidth(), style = sub.copy(color = ink)) }
                     }
                     else -> {}
                 }

@@ -63,10 +63,19 @@ if m and (y < low or name == "Library"): print((int(m[1]) + int(m[3])) // 2, y)'
   done
   echo "::warning::\"$1\" is not on the screen"; return 1
 }
+# the account button by its own place: a fixed one missed it by 8 px where the emulator's status bar stood thinner (3.15.0's first run)
+account() {
+  P=$(see | python3 -c '
+import re, sys
+m = re.search(r"content-desc=\"account\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", sys.stdin.read())
+if m: print((int(m[1]) + int(m[3])) // 2, (int(m[2]) + int(m[4])) // 2)')
+  [ -n "$P" ] || { echo "::warning::no account button on the screen"; return 1; }
+  adb shell input tap $P; sleep 4; dismiss
+}
 CORE=$(sed -n 's/^version = "\(.*\)"/\1/p' core/Cargo.toml | head -1)
 # (the search page has no account button: back out of it to the library first)
 for k in 1 2 3; do see | grep -q 'text="Library"' && break; adb shell input keyevent KEYCODE_BACK; sleep 2; done
-tap Library && at 0.9 0.1 && tap Settings && tap About
+tap Library && account && tap Settings && tap About
 adb exec-out screencap -p > "$OUT/about.png"
 if see | grep -q "text=\"$CORE\""; then echo "::notice::Rust core $CORE answers in the release build"
 else echo "::error::Settings > About does not show the Rust core's version $CORE (about.png, about.xml)"; see > "$OUT/about.xml"; fail=1; fi

@@ -119,6 +119,8 @@
     <string name="without_page">숨은 Spotify 페이지</string>
     <string name="without_rest">움직이는 동안 일 미루기</string>
     <string name="without_ahead">플레이어 미리 그리기</string>
+    <string name="without_page_picture">페이지 그림</string>
+    <string name="without_page_under">아래 페이지 두기</string>
     <string name="frame_report">프레임 기록</string>
     <string name="show_total">남은 시간 대신 곡 전체 길이 표시</string>
     <string name="shelf_titles_below">앨범아트 아래 제목</string>

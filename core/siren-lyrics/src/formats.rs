@@ -132,7 +132,8 @@ pub fn karaoke(v: &str) -> Option<Lyrics> {
 }
 
 /// One answer of LyricsPlus: `lyrics[]` of `{time, duration, text, syllabus[{time, duration, text, isBackground}]}` (ms).
-/// Syllables marked as background vocals are left out.
+/// Syllables marked as background vocals are left out. [Lyrics::source]: whose lines they are, as the answer names it
+/// ("Apple", "QQ Music").
 pub fn lyrics_plus(body: &str) -> Option<Lyrics> {
     let o = json::object(body).ok()?;
     let mut lines = Vec::new();
@@ -161,8 +162,24 @@ pub fn lyrics_plus(body: &str) -> Option<Lyrics> {
         }
     }
     lines.sort_by_key(|l| l.start_ms);
-    Lyrics::of(lines, true)
+    let source = o.child("metadata").map(|m| named(&m.text("source")));
+    Some(Lyrics {
+        source: source.unwrap_or_default(),
+        ..Lyrics::of(lines, true)?
+    })
 }
+
+/// A name a server gave, fit to be shown: letters, digits and spaces, at most [NAME_MAX].
+fn named(s: &str) -> String {
+    let plain: String = s
+        .chars()
+        .filter(|c| c.is_alphanumeric() || *c == ' ')
+        .take(NAME_MAX)
+        .collect();
+    trim(&plain).into()
+}
+
+const NAME_MAX: usize = 20;
 
 /// Unison: `{success, data: {lyrics, format, syncType}}`, the lyrics as TTML, LRC or plain text.
 pub fn unison(body: &str, want_korean: bool) -> Option<Lyrics> {

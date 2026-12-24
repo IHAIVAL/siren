@@ -86,11 +86,20 @@ class ShareCardTest {
     @Test fun linesBreakAtSpaces() {
         val p = TextPaint().apply { textSize = 66f }
         val t = "돌아보면 늘 같은 자리였는데 손을 놓던 그 순간에도 나는 너를 미워할 수 없었어"
-        val rows = ShareCard.words(t, p, 700)!!
+        val rows = ShareCard.rows(t, p, 700)!!
         assertEquals(t, rows.joinToString(" "))
         assertTrue(rows.size > 1 && rows.all { p.measureText(it) <= 700f })
-        assertEquals(listOf("짧은 줄"), ShareCard.words("짧은 줄", p, 700))
-        assertNull(ShareCard.words("가".repeat(40), p, 700))
+        assertEquals(listOf("짧은 줄"), ShareCard.rows("짧은 줄", p, 700))
+        val cut = ShareCard.rows("가".repeat(40), p, 700)!!
+        assertEquals("가".repeat(40), cut.joinToString(""))
+        assertTrue("$cut", cut.all { p.measureText(it) <= 700f })
+    }
+
+    /** 3.16.0 (user "이런거", the picture of 呼び声: 輝いて消えない / ものに手を伸ばして): Japanese after its particle, as wide as the cards' letters stand. */
+    @Test fun japaneseBreaksAfterItsParticle() {
+        val p = TextPaint().apply { textSize = 66f }
+        for (w in listOf(808, 932)) assertEquals("$w", listOf("輝いて消えないものに", "手を伸ばして"), ShareCard.rows("輝いて消えないものに手を伸ばして", p, w))
+        assertEquals(listOf("このイデアが描くでしょう", "(イデアが溢れて眠れない)"), ShareCard.rows("このイデアが描くでしょう (イデアが溢れて眠れない)", p, 932))
     }
 
     /** Without a cover the look that is made of one is not there; the others stand on a plain ground. */

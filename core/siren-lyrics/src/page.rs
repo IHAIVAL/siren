@@ -170,15 +170,22 @@ pub fn is_junk_line(s: &str) -> bool {
         || (n > 3 && digits * 2 > n)
 }
 
+/// A Korean line under its original (or beside it): there one syllable is a translation too (この 이, なぜ 왜), which anywhere
+/// else on a page is no lyric ([is_junk_line]).
+pub(crate) fn is_korean_row(s: &str) -> bool {
+    let one_syllable = len(trim(s)) == 1;
+    has_hangul(s) && !is_meta_line(s) && (one_syllable || !is_junk_line(s))
+}
+
 /// Lines in a row as pairs: a non-Korean line and the one or two Korean lines after it (two: how it sounds, then what it
 /// means).
 pub fn from_sequential(lines: &[String]) -> Vec<PageLine> {
-    let fits = |s: &str| (2..=180).contains(&len(s)) && !is_meta_line(s) && !is_junk_line(s);
+    let is_orig = |s: &str| (2..=180).contains(&len(s)) && !is_meta_line(s) && !is_junk_line(s);
     let mut out = Vec::new();
     let mut i = 0;
     while let Some(a) = lines.get(i) {
         let mut next = i + 1;
-        if fits(a) && !has_hangul(a) && has_letters(a) {
+        if is_orig(a) && !has_hangul(a) && has_letters(a) {
             let mut j = i + 1;
             // (3.0.1 N6) a Japanese line's romaji under it, then its Korean line: the romaji is how it sounds
             let mut romaji = None;
@@ -193,7 +200,7 @@ pub fn from_sequential(lines: &[String]) -> Vec<PageLine> {
             let ko: Vec<&String> = lines[j..]
                 .iter()
                 .take(i + 3 - j)
-                .take_while(|c| has_hangul(c) && fits(c))
+                .take_while(|c| len(c) <= 180 && is_korean_row(c))
                 .collect();
             if let Some((last, first)) = ko.split_last() {
                 out.push(PageLine {
