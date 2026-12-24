@@ -182,6 +182,18 @@ class CarSessionTest {
         assertTrue("$calls", calls.isEmpty())
     }
 
+    /** The same rule in the app: a device only found playing is on the phone's media card (user 12-25), and never in the car. */
+    @Test fun aDeviceFoundPlayingIsThePhonesToShowNotTheCars() {
+        app.dormant.wake("test")
+        app.store.update { it.copy(track = state.track, playback = Playback(playing = true, reportedAtMs = android.os.SystemClock.elapsedRealtime(), durationMs = 200_000), output = OutputDevice("id", "Tab", OutputDevice.Kind.CONNECT)) }
+        assertEquals(1, app.sessionPlayer.mediaItemCount)
+        app.car.connected(CarCallers.AUTO)
+        assertFalse(app.shows(app.store.value))
+        assertEquals(0, app.sessionPlayer.mediaItemCount); assertFalse(app.sessionPlayer.playWhenReady)
+        app.car.closed(); pass()
+        assertEquals("the car gone: the phone's card again", 1, app.sessionPlayer.mediaItemCount)
+    }
+
     @Test fun aSongOnItsWayIsShownAndCanBeLetGo() {
         var waiting: CarDesk.Waiting? = null
         val p = StorePlayer({ state }, controls)

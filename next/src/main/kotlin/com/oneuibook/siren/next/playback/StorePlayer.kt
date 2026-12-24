@@ -3,6 +3,7 @@ package com.oneuibook.siren.next.playback
 import android.net.Uri
 import android.os.Looper
 import android.os.SystemClock
+import androidx.media3.common.DeviceInfo
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
@@ -89,6 +90,7 @@ class StorePlayer(private val state: () -> PlayerState, private val controls: Pl
             .setIsSeekable(true)
             .build()
         return b.setPlaylist(listOf(item))
+            .setDeviceInfo(deviceOf(s))
             .setCurrentMediaItemIndex(0)
             .setPlaybackState(Player.STATE_READY)
             .setContentPositionMs { s.playback.positionAt(SystemClock.elapsedRealtime()) }
@@ -97,6 +99,14 @@ class StorePlayer(private val state: () -> PlayerState, private val controls: Pl
 
     /** The song playing is another device's: the session's buttons are not its remote (its own card has those). */
     private fun hidden() = state().let { it.track != null && !shows(it) }
+
+    /**
+     * Where the session says the sound is: elsewhere while another device plays [s] (user 12-25: the media card is what a
+     * remote shows). With no volume command among the commands Media3 makes that a remote session of a fixed volume, which
+     * Android passes over for the volume keys: they stay the phone's own.
+     */
+    private fun deviceOf(s: PlayerState): DeviceInfo =
+        DeviceInfo.Builder(if (s.output.remote) DeviceInfo.PLAYBACK_TYPE_REMOTE else DeviceInfo.PLAYBACK_TYPE_LOCAL).build()
 
     private val done: ListenableFuture<*> = Futures.immediateVoidFuture()
 

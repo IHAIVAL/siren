@@ -9,9 +9,9 @@ import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.car.CarLibrary
 
 /**
- * The media session and its notification (Media3), for the song playing here or on a remote Connect device (2.5.0
- * round C1; a local session, the volume keys the phone's own), see [SessionGate]. Android Auto looks through the library
- * and starts songs by it too ([CarLibrary]).
+ * The media session and its notification (Media3), for the song playing here or on the device this phone is the remote
+ * of ([SessionGate]; what the session shows is [StorePlayer]'s, also while others keep this service alive after its time).
+ * Android Auto looks through the library and starts songs by it too ([CarLibrary]).
  */
 class PlaybackService : MediaLibraryService() {
     private var session: MediaLibrarySession? = null
@@ -21,6 +21,11 @@ class PlaybackService : MediaLibraryService() {
         // the notification's (and the Now Bar's) small icon is Siren's mark, as in 0.20.0, not Media3's play circle
         // (b27, user "나우바 앞에 로고 뭐고")
         setMediaNotificationProvider(DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.ic_stat_siren) })
+        // (another device first heard of with the app off screen: Android lets no card begin then; it comes with the next
+        // change once the app is on screen)
+        setListener(object : Listener {
+            override fun onForegroundServiceStartNotAllowedException() { EventLogs.mediaKeys.add("session card not allowed off screen") }
+        })
         val app = application as SirenApp
         session = MediaLibrarySession.Builder(this, app.sessionPlayer, CarLibrary(app.car))
             .setSessionActivity(app.openAppIntent())
