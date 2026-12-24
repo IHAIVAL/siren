@@ -469,7 +469,7 @@ fun aheadOf(uri: String): YtmFallback.Ahead {
     val v = YtmFallback.changes.collectAsState().value
     val ctx = LocalContext.current
     val a = remember(uri, v) { YtmFallback.ahead(uri, YtmFallback.on(ctx.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE)), android.os.SystemClock.elapsedRealtime()) }
-    if (a == YtmFallback.Ahead.LOOKING) LaunchedEffect(uri) { YtmFallback.wanted(uri)?.let { w -> YtmFallback.finder?.invoke(w) } }
+    if (a == YtmFallback.Ahead.LOOKING) PageEffect(uri) { YtmFallback.wanted(uri)?.let { w -> YtmFallback.finder?.invoke(w) } }
     return a
 }
 

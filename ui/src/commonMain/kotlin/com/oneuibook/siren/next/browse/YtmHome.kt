@@ -107,8 +107,8 @@ object YtmHome {
             val cont = shown.continuation
             if (cont.isNotEmpty()) item(key = "more:$cont") {
                 // (the feed's next page when its end comes into view, as YouTube Music's own home scrolls on)
-                LaunchedEffect(cont) {
-                    val next = withContext(Dispatchers.IO) { runCatching { YtmFeeds.more(catalog, cont) }.getOrNull() } ?: return@LaunchedEffect
+                PageEffect(cont) {
+                    val next = withContext(Dispatchers.IO) { runCatching { YtmFeeds.more(catalog, cont) }.getOrNull() } ?: return@PageEffect
                     tail = tail?.plus(next) ?: next
                 }
                 Spinner(80)
@@ -282,10 +282,10 @@ object YtmHome {
         LaunchedEffect(key) {
             if (feed == null) withContext(Dispatchers.IO) { YtmKeep.saved(key) }?.let { if (feed == null) feed = it }
         }
-        LaunchedEffect(key, again) {
+        PageEffect(key, again) {
             val at = android.os.SystemClock.elapsedRealtime()
-            if (feed != null && asked[key]?.let { at - it < freshMs } == true) return@LaunchedEffect
-            if (kept && withContext(Dispatchers.IO) { YtmKeep.at(key).let { it > maxOf(pulledAt, System.currentTimeMillis() - freshMs) && YtmKeep.saved(key)?.also { f -> feed = f } != null } }) return@LaunchedEffect
+            if (feed != null && asked[key]?.let { at - it < freshMs } == true) return@PageEffect
+            if (kept && withContext(Dispatchers.IO) { YtmKeep.at(key).let { it > maxOf(pulledAt, System.currentTimeMillis() - freshMs) && YtmKeep.saved(key)?.also { f -> feed = f } != null } }) return@PageEffect
             failed = false
             val got = withContext(Dispatchers.IO) { runCatching { load() } }
             got.getOrNull()?.let { f ->

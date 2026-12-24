@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,7 +65,7 @@ internal object LocalShelves {
     fun remembered(lib: LocalLibrary): Map<String, SongShelf>? {
         val st by lib.state.collectAsState()
         var v by remember { mutableStateOf(lib.shelvesNow()) }
-        LaunchedEffect(st.songs) { if (st.loaded) v = withContext(Dispatchers.IO) { lib.shelves() } }
+        PageEffect(st.songs) { if (st.loaded) v = withContext(Dispatchers.IO) { lib.shelves() } }
         return v
     }
 
@@ -75,7 +74,7 @@ internal object LocalShelves {
     fun Folders(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: PaddingValues) {
         val lib = m.local ?: return
         val st by lib.state.collectAsState()
-        LaunchedEffect(Unit) { if (!st.loaded) lib.load() }
+        PageEffect(Unit) { if (!st.loaded) lib.load() }
         val by = remembered(lib)
         val all = remember(st.songs, by) { by?.let { folders(st.songs, it) } }
         val ctx = LocalContext.current

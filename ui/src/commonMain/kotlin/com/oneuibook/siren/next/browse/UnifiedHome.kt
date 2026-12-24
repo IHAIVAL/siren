@@ -225,7 +225,7 @@ fun UnifiedHomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
     val checks by m.checks.collectAsState()
     val files = m.local?.state?.collectAsState()?.value
     val spotify = m.loggedIn()
-    LaunchedEffect(Unit) {
+    PageEffect(Unit) {
         if (spotify) m.loadProfile()
         m.local?.let { if (!it.state.value.loaded) it.load() }
     }
@@ -243,7 +243,7 @@ fun UnifiedHomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
     val fresh = if (UnifiedRow.NEW_MUSIC in rows) rememberRow(m, home.newKept, who, listOf(m.refresh, explore)) { picks.newMusic(explore) } else null
     val likely = if (UnifiedRow.LIKELY in rows) rememberRow(m, home.artistsKept, who, listOf(m.refresh, put, feed == null)) { picks.artists(ctx, put, it && (account == null || feed != null)) } else null
     var mine by remember { mutableStateOf(false) }
-    if (UnifiedRow.RANKINGS in rows) LaunchedEffect(m.refresh) { mine = withContext(Dispatchers.IO) { RecapStore.recent(ctx, 1).isNotEmpty() } }
+    if (UnifiedRow.RANKINGS in rows) PageEffect(m.refresh) { mine = withContext(Dispatchers.IO) { RecapStore.recent(ctx, 1).isNotEmpty() } }
     PageFrame(stringResource(R.string.tab_home), padding, avatar = { AccountButton(m) }, onRefresh = { home.askAgain(); if (device) m.local?.reload() },
         refreshBusy = m::refreshBusy, titleExtra = { HomeTitlePill(m) }) {
         if (!spotify && account == null && !device) {
@@ -276,7 +276,7 @@ fun UnifiedHomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
                 UnifiedRow.LIKED -> { val k = ++n; item(key = r.id) {
                     val version = m.playlists?.version?.collectAsState()?.value
                     var got by remember { mutableStateOf(emptyList<LibraryRow>()) }
-                    LaunchedEffect(version) { got = withContext(Dispatchers.IO) { home.liked() } }
+                    PageEffect(version) { got = withContext(Dispatchers.IO) { home.liked() } }
                     Songs(m, a, got, checks, k, r.title, UnifiedPages.SONGS_URI)
                 } }
                 UnifiedRow.QUICK -> { val k = ++n; feed?.quick()?.let { s -> item(key = r.id) { YtmHome.ShelfRow(m, a, s, k, sq, mark, checks) } } }
@@ -330,7 +330,7 @@ private fun Songs(m: BrowseModel, a: BrowseActions, rows: List<LibraryRow>, chec
     if (rows.isEmpty()) return
     val name = stringResource(title)
     val liked = remember(rows, checks) { rows.filter { r -> r.all.any { UnifiedHome.checkOf(it) in checks } }.mapTo(HashSet()) { it.item.uri } }
-    LaunchedEffect(rows) { m.liked.check(rows.flatMap { it.all }.filter { UnifiedLibrary.sourceOf(it) == Source.SPOTIFY }.map { it.id }) }
+    PageEffect(rows) { m.liked.check(rows.flatMap { it.all }.filter { UnifiedLibrary.sourceOf(it) == Source.SPOTIFY }.map { it.id }) }
     Column {
         SectionTitle(name, number)
         TrackColumns(rows.map { it.item }, { it.uri in liked }) { i ->
@@ -367,7 +367,7 @@ private fun Albums(m: BrowseModel, a: BrowseActions, songs: List<LocalSong>, byN
 private fun rememberSpotifyHome(m: BrowseModel, who: String): SpotifyHome {
     val home = m.unifiedHome
     var v by remember(who) { mutableStateOf(home.spotifyKept.of(who)?.firstOrNull()) }
-    LaunchedEffect(who, m.refresh) {
+    PageEffect(who, m.refresh) {
         if (v == null) v = withContext(Dispatchers.IO) { home.picks.spotifyHome(false) }
         v = withContext(Dispatchers.IO) { home.picks.spotifyHome(true) }.also { home.spotifyKept.put(who, listOf(it)) }
     }
@@ -381,7 +381,7 @@ private fun rememberSpotifyHome(m: BrowseModel, who: String): SpotifyHome {
 @Composable
 internal fun <T> rememberRow(m: BrowseModel, kept: UnifiedHome.Kept<T>, who: String, key: Any, load: (ask: Boolean) -> List<T>): List<T>? {
     var v by remember(who) { mutableStateOf(kept.of(who)) }
-    LaunchedEffect(who, key) {
+    PageEffect(who, key) {
         if (v == null) withContext(Dispatchers.IO) { runCatching { m.spotify.fromSaved { load(false) } }.getOrNull() }?.takeIf { it.isNotEmpty() }?.let { v = it }
         while (true) {
             val got = withContext(Dispatchers.IO) {

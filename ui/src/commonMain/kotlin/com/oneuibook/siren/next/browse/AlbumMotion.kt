@@ -36,6 +36,8 @@ object AlbumMotion {
 
     @Composable
     fun Layer(clip: Clip, modifier: Modifier) {
+        // (under another page there is none: its player would hold the phone's decoder)
+        if (LocalPageLife.current?.covered == true) return
         val app = LocalContext.current.applicationContext as? com.oneuibook.siren.next.SirenApp ?: return
         val players = app.clips
         val key = clip.file.path

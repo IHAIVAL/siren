@@ -200,6 +200,8 @@ object ArtistMotion {
 
     @Composable
     fun Layer(url: String, modifier: Modifier) {
+        // (none under another page, as an album's: [AlbumMotion.Layer])
+        if (LocalPageLife.current?.covered == true) return
         val app = LocalContext.current.applicationContext as? com.oneuibook.siren.next.SirenApp ?: return
         val players = app.clips
         val src by androidx.compose.runtime.produceState<Pair<String, String>?>(null, url) {

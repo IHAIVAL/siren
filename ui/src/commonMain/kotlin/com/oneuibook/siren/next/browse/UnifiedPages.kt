@@ -144,7 +144,7 @@ internal fun rememberLikes(m: BrowseModel, shown: Boolean = true): List<LibraryR
             pls.get(UnifiedPlaylists.LIKED_ID)?.let { UnifiedLibrary.songs(it, pls.together(it.id, m.links), order) }.orEmpty()
         }
     }
-    if (shown) LaunchedEffect(m.refresh) {
+    if (shown) PageEffect(m.refresh) {
         m.takeYtmLikes(shown = true)
         if (m.loggedIn()) m.liked.check(emptyList())
     }
@@ -158,9 +158,9 @@ private fun rememberRecentSongs(m: BrowseModel): List<LibraryRow>? {
     val home = m.unifiedHome
     val profile by m.profile.collectAsState()
     val files = m.local?.state?.collectAsState()?.value
-    LaunchedEffect(Unit) { if (files?.loaded == false) m.local?.load() }
+    PageEffect(Unit) { if (files?.loaded == false) m.local?.load() }
     val v = rememberRow(m, home.recentKept, "${m.loggedIn()}", listOf(m.refresh, m.heardAllVersion, files?.loaded, profile != null)) { home.recent(ctx, it) }
-    LaunchedEffect(v) { if (m.loggedIn()) m.liked.check(emptyList()) }
+    PageEffect(v) { if (m.loggedIn()) m.liked.check(emptyList()) }
     return v
 }
 
@@ -171,12 +171,12 @@ internal fun rememberSourceLists(m: BrowseModel, kind: Kind): SourceLists {
     val ytm by YtmAuth.account.collectAsState()
     val shared = m.playlists?.version?.collectAsState()?.value
     val songs = m.local?.state?.collectAsState()?.value
-    LaunchedEffect(list, ytm, list.attempt, m.refresh) { list.read() }
+    PageEffect(list, ytm, list.attempt, m.refresh) { list.read() }
     LaunchedEffect(list, list.version, shared.takeIf { kind == Kind.PLAYLISTS }, songs?.songs.takeIf { kind != Kind.PLAYLISTS }) { list.together() }
-    if (kind != Kind.PLAYLISTS) LaunchedEffect(Unit) { if (songs?.loaded == false) m.local?.load() }
+    if (kind != Kind.PLAYLISTS) PageEffect(Unit) { if (songs?.loaded == false) m.local?.load() }
     // (Spotify asked to wait: asked again by itself once the wait is over, for as long as the page is open)
     val waits = list.failed.values.firstOrNull { it.waiting }
-    LaunchedEffect(waits) { if (waits != null) { delay(maxOf(waits.waitMs, 5_000L) + 500); list.attempt++ } }
+    PageEffect(waits) { if (waits != null) { delay(maxOf(waits.waitMs, 5_000L) + 500); list.attempt++ } }
     return list
 }
 

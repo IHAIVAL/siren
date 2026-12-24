@@ -358,6 +358,10 @@ class BrowseModel(
     }
     /** The pages that come out of the tile that was tapped, and go back into it. */
     internal val grow = TileGrow()
+    /** Which page is shown, and which stays made under it. */
+    internal var flow: PageFlow? = null
+    /** The system runs short of memory: the page under the one shown goes. Main thread. */
+    fun letGo() { flow?.letGo() }
     /** The page of [from], when it is the one on top, gives way to that of [to], the same on another source: Back goes where it came from. */
     fun swap(from: BrowseItem, to: BrowseItem) {
         val s = stacks.getValue(tab)
@@ -715,10 +719,15 @@ fun <T> rememberLoaded(spotify: SpotifyBrowse, key: Any, load: () -> T): Loaded<
     var v by remember(key) {
         mutableStateOf<Loaded<T>>(runCatching { spotify.fromMemory(load) }.getOrNull()?.takeUnless(::nothing)?.let { Loaded.Ok(it, false) } ?: Loaded.Loading)
     }
-    LaunchedEffect(key) {
-        // (speed plan S3: what is kept only on disk is read here, off the main thread, a frame after the first draw)
+    // (speed plan S3: what is kept only on disk is read here, off the main thread, a frame after the first draw)
+    suspend fun saved() {
         if (v !is Loaded.Ok) withContext(Dispatchers.IO) { runCatching { spotify.fromSaved(load) }.getOrNull() }
             ?.takeUnless(::nothing)?.let { if (v !is Loaded.Ok) v = Loaded.Ok(it, false) }
+    }
+    // (a page made ready under another one has what is kept, and asks for the rest when it is shown)
+    if (LocalPageLife.current?.covered == true) LaunchedEffect(key) { saved() }
+    PageEffect(key) {
+        saved()
         // (API diet A6, 0.0.8 b49 feedback 4–5: a list Spotify asked to wait for is asked again when the wait ends; what
         // was shown stays meanwhile. 0.0.12 feedback B/D: for as long as the list is on screen, not four times and then
         // grey cards for good)

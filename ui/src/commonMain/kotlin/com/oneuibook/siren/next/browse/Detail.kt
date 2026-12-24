@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -121,7 +120,7 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
     val item = (ytmPage as? Loaded.Ok)?.value?.head ?: opened
     val ytmAbout = (ytmPage as? Loaded.Ok)?.value?.about.orEmpty()
     val tracks = (got as? Loaded.Ok)?.value.orEmpty()
-    if (tracks.isNotEmpty() && !ytm) LaunchedEffect(tracks) { m.liked.check(tracks.filter { it.isTrack }.map { it.id }) }
+    if (tracks.isNotEmpty() && !ytm) PageEffect(tracks) { m.liked.check(tracks.filter { it.isTrack }.map { it.id }) }
     fun play(i: Int, shuffle: Boolean = false) {
         if (tracks.isEmpty()) return
         if (ytm) {
@@ -139,7 +138,7 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
     val app = ctx.applicationContext as? com.oneuibook.siren.next.SirenApp
     val albumArtist = item.artistName.ifEmpty { tracks.firstOrNull()?.artistName.orEmpty() }
     val isAlbum = DetailLoad.isAlbum(item) || item.type == com.oneuibook.siren.next.ytm.Ytm.TYPE_ALBUM
-    if (app != null && isAlbum && albumArtist.isNotEmpty()) LaunchedEffect(item.uri, albumArtist) { app.followAlbumPage(item.uri, albumArtist, item.title, true) }
+    if (app != null && isAlbum && albumArtist.isNotEmpty()) PageEffect(item.uri, albumArtist) { app.followAlbumPage(item.uri, albumArtist, item.title, true) }
     val motionPages = app?.let { a0 -> if (isAlbum) a0.motion.pages.collectAsState().value else null }
     // (3.2.0 C4: the user's own square moving cover of this album before Apple's, user card 12-19 19:21 KST "내 영상 먼저")
     val myChanges = app?.myMotion?.changes?.collectAsState()?.value
@@ -155,7 +154,7 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
     val spotifyAlbum = DetailLoad.isAlbum(item) && !ytm && item.uri.startsWith("spotify:album:")
     var albumLiked by remember(item.uri) { mutableStateOf<Boolean?>(null) }
     val likeScope = androidx.compose.runtime.rememberCoroutineScope()
-    if (spotifyAlbum && pageMenu && albumLiked == null) LaunchedEffect(item.uri) {
+    if (spotifyAlbum && pageMenu && albumLiked == null) PageEffect(item.uri) {
         albumLiked = withContext(Dispatchers.IO) { runCatching { SavedLists.albumSaved(m.spotify, item.id) }.getOrDefault(false) }
     }
     val sharable = m.playlists != null && tracks.any { it.isTrack || ItemMenu.isYtmSong(it) }

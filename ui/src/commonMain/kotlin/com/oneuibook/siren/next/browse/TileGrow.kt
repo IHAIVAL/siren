@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -219,7 +218,7 @@ internal class TileGrow {
     /** The tile of [s] now, looked for again when its page has come back; a tile there still is where the page goes to. */
     private fun follow(s: Spot): TileNode? {
         val had = s.tile
-        val n = had?.takeIf { it.isAttached } ?: tiles.filter { it.tile?.uri == s.uri }
+        val n = had?.takeIf { it.isAttached } ?: tiles.filter { it.tile?.uri == s.uri && it.tile?.page == move?.lower }
             .mapNotNull { n -> rectOf(n)?.takeIf { seen(it, s.pane) }?.let { n to it } }
             .minByOrNull { (_, r) -> (r.center - s.at.center).getDistanceSquared() }?.first
         if (n == null) {
@@ -286,13 +285,14 @@ internal class TileGrow {
 internal val LocalTileGrow = staticCompositionLocalOf<TileGrow?> { null }
 
 /** A tile a page can grow out of: what it opens, and its picture's corners. */
-internal class Tile(val grow: TileGrow, val uri: String, val round: Dp, val circle: Boolean)
+internal class Tile(val grow: TileGrow, val uri: String, val round: Dp, val circle: Boolean, /** The page it is on. */ val page: Shown?)
 
 /** null where [item] opens no page (a song, a place not loaded yet). */
 @Composable
 internal fun rememberTile(item: BrowseItem?, round: Dp, circle: Boolean = false): Tile? {
     val grow = LocalTileGrow.current
-    return remember(grow, item?.uri, round, circle) { if (grow == null || item == null || item.isTrack || item.uri.isEmpty()) null else Tile(grow, item.uri, round, circle) }
+    val page = LocalPageLife.current?.me
+    return remember(grow, item?.uri, round, circle, page) { if (grow == null || item == null || item.isTrack || item.uri.isEmpty()) null else Tile(grow, item.uri, round, circle, page) }
 }
 
 /** The tile's tap: the page it opens grows out of it. */
@@ -355,10 +355,11 @@ internal fun GrownPage(grow: TileGrow, flow: PageFlow, me: Shown, pages: Transit
     val way = pages.animateFloat({ Grow.WAY }, "way") { spot?.standing(me, it) ?: 1f }
     fun q(s: Spot) = way.value * (1f - s.peek)
     val seen = me in flow.seen
-    DisposableEffect(me) { onDispose { grow.gone(me) } }
-    Box(Modifier.fillMaxSize().graphicsLayer {
+    val life = remember(flow, me) { PageLife(flow, me) }
+    DisposableEffect(life) { flow.here[me] = life; life.look(); onDispose { grow.gone(me); flow.gone(me) } }
+    Living(life, Modifier.fillMaxSize().graphicsLayer {
             compositingStrategy = flow.picture(me)
-            if (me !in flow.seen) alpha = flow.faint() else if (spot != null) with(grow) { lay(spot, q(spot)) }
+            if (me !in flow.seen) alpha = flow.faint(me) else if (spot != null) with(grow) { lay(spot, q(spot)) }
         }
         .then(if (seen) Modifier else Modifier.clearAndSetSemantics { })
         .onPlaced { grow.placed(me) }
@@ -369,7 +370,7 @@ internal fun GrownPage(grow: TileGrow, flow: PageFlow, me: Shown, pages: Transit
                     if (flow.making != null && flow.peeked == null || grow.move != null && pages.targetState != me) e.changes.forEach { it.consume() }
                 }
             }
-        }, propagateMinConstraints = true) { CompositionLocalProvider(LocalPageLife provides remember(flow, me) { PageLife(flow, me) }) { content() } }
+        }, content)
     if (spot != null) Spacer(Modifier.fillMaxSize().graphicsLayer {
         val q = q(spot)
         val a = if (spot.lost || me !in flow.seen) 0f else Grow.tile(q)

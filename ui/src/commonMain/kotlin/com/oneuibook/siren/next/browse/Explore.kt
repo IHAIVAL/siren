@@ -15,7 +15,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -163,7 +162,7 @@ private fun ExploreShelf(m: BrowseModel, a: BrowseActions, s: Shelf, number: Int
     if (got is Loaded.Failed && (got.code != 429 || got.reason == "budget")) return
     val (title, items) = (got as? Loaded.Ok)?.value ?: (null to null)
     if (items != null && items.isEmpty()) return
-    if (s.tracks && items != null) LaunchedEffect(items) { if (s.key == "e_liked") m.liked.learn(items.map { it.id }) else m.liked.check(items.map { it.id }) }
+    if (s.tracks && items != null) PageEffect(items) { if (s.key == "e_liked") m.liked.learn(items.map { it.id }) else m.liked.check(items.map { it.id }) }
     Column {
         ExploreTitle(title ?: s.title, number)
         if (items == null) Rail(List(8) { it }, size, ExploreRows.GAP_DP) { _, _ -> SmallCard(null, size, false, null) }

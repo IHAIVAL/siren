@@ -79,11 +79,13 @@ fun BrowseHost(
         // (3.15.0: a page opened from a tile grows out of it and goes back into it, [TileGrow]; while a finger swipes
         // back, the page under it is made ready behind the one on top, which stays the one shown. 3.16.1: a page is made
         // ready before its way starts, [PageFlow])
-        val flow = remember(m) { PageFlow(key, m.grow) }
+        val flow = remember(m) { PageFlow(key, m.grow).also { m.flow = it } }
         flow.hz = LocalView.current.display?.refreshRate?.takeIf { it >= 30f } ?: 60f
         flow.paused = paused
         flow.want(key)
+        flow.keep(if (stack.isEmpty()) null else Shown(m.tab, stack.size - 1, stack.getOrNull(stack.size - 2)))
         LaunchedEffect(flow.making) { flow.made() }
+        LaunchedEffect(flow.missing) { flow.fill() }
         LaunchedEffect(m.grow.ways) { m.grow.look() }
         val ui = rememberCoroutineScope()
         val peek = remember(flow) { BackPeek(m, flow, ui) }
@@ -118,21 +120,23 @@ fun BrowseHost(
                 val forward = targetState.tab == initialState.tab && targetState.depth > initialState.depth
                 val back = targetState.tab == initialState.tab && targetState.depth < initialState.depth
                 val z = flow.height(targetState)
+                // (which page is let go of is [PageFlow]'s to say, not the way's)
+                val stay = ExitTransition.KeepUntilTransitionsFinished
                 // (a page being made ready stands where it will be; how it comes is chosen when it does)
                 val waits = targetState == flow.state.pendingTargetState
-                if (waits || m.grow.rises(initialState, targetState) || m.grow.rises(targetState, initialState)) ContentTransform(EnterTransition.None, ExitTransition.KeepUntilTransitionsFinished, z, null)
+                if (waits || m.grow.rises(initialState, targetState) || m.grow.rises(targetState, initialState)) ContentTransform(EnterTransition.None, stay, z, null)
                 else when {
-                    forward -> (slideInHorizontally(tween(350, easing = ease)) { it / 4 } + fadeIn(tween(250))) togetherWith fadeOut(tween(200))
-                    back -> fadeIn(tween(250)) togetherWith (slideOutHorizontally(tween(300, easing = ease)) { it / 4 } + fadeOut(tween(200)))
-                    else -> fadeIn(tween(180)) togetherWith fadeOut(tween(120))
+                    forward -> (slideInHorizontally(tween(350, easing = ease)) { it / 4 } + fadeIn(tween(250))) togetherWith fadeOut(tween(200)) + stay
+                    back -> fadeIn(tween(250)) togetherWith slideOutHorizontally(tween(300, easing = ease)) { it / 4 } + fadeOut(tween(200)) + stay
+                    else -> fadeIn(tween(180)) togetherWith fadeOut(tween(120)) + stay
                 }.apply { targetContentZIndex = z }
             }) { me -> GrownPage(m.grow, flow, me, pages) {
                 val (tab, depth, route) = me
-                @Suppress("NAME_SHADOWING") val padding = pagePad
+                @Suppress("NAME_SHADOWING") val padding = whileSeen(pagePad)
                 // the wash behind home and explore, and every page opened from explore (old AlbumTint / Page.albumWash)
                 val washed = tab == Tab.EXPLORE || (tab == Tab.HOME && route == null)
                 val t0 = FrameStats.begin(if (route == null) "root.compose" else "page.compose")
-                holder.SaveableStateProvider("$tab/$depth/${route?.hashCode() ?: 0}") { CompositionLocalProvider(LocalWash provides if (washed) wash else null, LocalWashBreath provides if (tab == Tab.HOME && route == null) breath else null,
+                holder.SaveableStateProvider("$tab/$depth/${route?.hashCode() ?: 0}") { CompositionLocalProvider(LocalWash provides if (washed) whileSeen(wash) else null, LocalWashBreath provides if (tab == Tab.HOME && route == null) breath else null,
                     LocalCardGlass provides (tab == Tab.HOME && route == null), LocalSongPick provides if (tab == Tab.SEARCH) pick else null) {
                     // (내 기기 음악: its own home, explore, library and lists, old `if (LocalMusic.on()) localHome(p)`)
                     val local = m.source == com.oneuibook.siren.next.state.Source.LOCAL && m.local != null

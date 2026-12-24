@@ -1,7 +1,6 @@
 package com.oneuibook.siren.next.browse
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -227,7 +226,7 @@ internal fun <T, R> Loaded<T>.map(f: (T) -> R): Loaded<R> = when (this) {
 @Composable
 internal fun rememberYtmPage(item: BrowseItem, attempt: Int = 0): Loaded<YtmPages.Page> {
     var v by remember(item.uri) { mutableStateOf<Loaded<YtmPages.Page>>(YtmPages.kept(item.uri)?.let { Loaded.Ok(it, false) } ?: Loaded.Loading) }
-    LaunchedEffect(item.uri, attempt) {
+    PageEffect(item.uri, attempt) {
         val r = withContext(Dispatchers.IO) { runCatching { YtmPages.load(item) } }
         r.onSuccess { v = Loaded.Ok(it, true) }
         r.onFailure { e ->
@@ -242,7 +241,7 @@ internal fun rememberYtmPage(item: BrowseItem, attempt: Int = 0): Loaded<YtmPage
 @Composable
 internal fun rememberYtmMore(browseId: String, max: Int = 20): List<BrowseItem> {
     var v by remember(browseId) { mutableStateOf(emptyList<BrowseItem>()) }
-    if (browseId.isNotEmpty()) LaunchedEffect(browseId) {
+    if (browseId.isNotEmpty()) PageEffect(browseId) {
         v = withContext(Dispatchers.IO) { runCatching { YtmPages.moreSongs(browseId, max) }.getOrDefault(emptyList()) }
     }
     return v

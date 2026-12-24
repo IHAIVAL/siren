@@ -60,6 +60,9 @@ object Moving {
     private fun toRest(now: Long): Long =
         if (Without.REST.now) 0L else if (going.get() > 0) REST_MS else (maxOf(ended, stepped, scrolled) + REST_MS - now).coerceAtLeast(0L)
 
+    /** Nothing has moved for a while. */
+    val resting: Boolean get() = toRest(clock()) <= 0L
+
     /** Does [work], made ahead, at the next rest: now and here if there is one, else on a thread of its own (it hands it on to where it is done). */
     fun atRest(work: () -> Unit) {
         val asked = clock()

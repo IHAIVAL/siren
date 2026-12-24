@@ -93,8 +93,8 @@ fun YtmListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: 
     var rows by remember(r, acc) { mutableStateOf(YtmLibraryPages.kept(r.kind)) }
     var failed by remember(r, acc) { mutableStateOf(false) }
     var attempt by remember(r) { mutableStateOf(0) }
-    LaunchedEffect(r, acc, attempt, m.refresh) {
-        if (acc == null) return@LaunchedEffect
+    PageEffect(r, acc, attempt, m.refresh) {
+        if (acc == null) return@PageEffect
         failed = false
         val got = withContext(Dispatchers.IO) { runCatching { YtmLibraryPages.load(r.kind) } }
         got.onSuccess { rows = it }.onFailure { if (rows == null) failed = true }
