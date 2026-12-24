@@ -1,0 +1,54 @@
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.8.3
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.5.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1174x723 dp, 1468x904 px, scale 1.25, screen 1920x1080 px, 64 Hz, 1 screens
+start 1: java 201, libraries 209, settings 1069, library 1137, players 1155, window 1865, own songs 1885, first page 2006 ms; classes read ahead: yes; the last to the first page: 2006 ms
+frames, one stays 15.6 ms on the screen:
+  page: 9 in 3 goes, middle 185.0, 95 % 200.5, longest 320.5 ms, 9 over 31.3 (thread held 0, made 1, drawn 8)
+  scroll: 128 in 5 goes, middle 48.0, 95 % 69.0, longest 111.3 ms, 128 over 31.3 (thread held 0, made 0, drawn 128)
+  player open: 24 in 4 goes, middle 200.5, 95 % 200.5, longest 455.7 ms, 24 over 31.3 (thread held 0, made 1, drawn 23)
+  lyrics open: 4 in 1 goes, middle 200.5, 95 % 200.5, longest 261.7 ms, 4 over 31.3 (thread held 0, made 0, drawn 4)
+  lyrics page: 55 in 1 goes, middle 129.5, 95 % 163.5, longest 261.7 ms, 55 over 31.3 (thread held 0, made 0, drawn 55)
+  lyrics close: 5 in 1 goes, middle 186.0, 95 % 200.5, longest 207.9 ms, 5 over 31.3 (thread held 0, made 0, drawn 5)
+  player close: 23 in 3 goes, middle 69.0, 95 % 180.5, longest 221.0 ms, 23 over 31.3 (thread held 0, made 3, drawn 20)
+  still for 14 s: 63 frames; while a song played, 0 s: 0
+  the longest: 455.7 player open (held 0.2, made 22.6, drawn 432.9), 410.7 player open (held 97.4, made 72.4, drawn 240.9), 361.4 player open (held 0.8, made 148.8, drawn 211.8), 320.5 page (held 138.6, made 24.5, drawn 157.4), 261.7 lyrics page (held 0.2, made 38.2, drawn 223.3)
+the window's thread was held over 50 ms while it started: 3 times, 1307 ms, longest 815 ms
+  330 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  60 ms InnerClassLambdaMetafactory.buildCallSite < LambdaProxyClassArchive.findFromArchive
+  30 ms SirenWindowKt.SirenWindow < InnerClassLambdaMetafactory.lambdaClassName
+  30 ms PcApp.lyrics < MethodHandleNatives.resolve
+  30 ms FrameKt.pageStart < ScopeMap.add
+  30 ms SearchAnswers.<init> < MutexKt.Mutex
+  30 ms Direct3DRenderer.drawFrame < Direct3DRenderer.initSwapChain
+  30 ms PlateauKt.Plateau < SaversKt.<clinit>
+  30 ms BrowseHostKt.BrowseHost_rglY58k < MutableScatterSet.initializeGrowth
+  30 ms BuiltinClassLoader.loadClass < ClassLoader.findLoadedClass0
+the window's thread was held over 50 ms since then: 15 times, 1645 ms, longest 351 ms
+  90 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms FrameKt.pageStart < LayoutNode.calculateSemanticsConfiguration
+  30 ms Direct3DRenderer.drawFrame < Direct3DRenderer.resizeBuffers
+  30 ms PartsKt.FoldingRail_z_eaty8 < AccessController.getStackAccessControlContext
+  30 ms LocalPagesKt.PosterCard < Float.floatToRawIntBits
+  30 ms GlassKt.glass_hdfVwu4 < RenderNodeKt.RenderNode_nEndRecording
+  30 ms PcPlacesKt.CloseAccount < GapComposer.endRestartGroup
+  30 ms ResolvedHazeBlurStyle.equals < AbstractList.next
+  30 ms PartsKt.keepRailText_una6rus < ComputedStyle.getBrushSize
+  30 ms FrameKt.pageStart < ParagraphKt._nLayout
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+label: not tried
+touch: ok, 1 panes, title bar: dressed
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none
