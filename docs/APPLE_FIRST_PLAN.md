@@ -164,11 +164,14 @@
 - 문자열은 새로 만들지 않습니다(출처 이름은 번역하지 않는 이름).
 - 새 라이브러리 없음.
 
-"Fix pronunciation shown as translation" 스레드(번역·발음 줄, 줄바꿈)와 같이 코딩될 때:
-- `kept.rs`의 번호(`RULES`, `LAID`): 두 계획이 다 올리려 할 수 있습니다. **한 번만** 올리고 그 번호에 두 조건을 같이 겁니다. 그쪽의 "다시 얹기"(파일을 없는 것으로 읽음)가 먼저이고, 그러면 새로 찾으므로 AF4도 같이 끝납니다.
-- `LyricsStore.kt`(`look`, `read`, `write`), `golden/lyrics/store.json`, `LyricsLookupTest.kt`: 같은 파일. 이 계획을 먼저 넣고 그 위에 그쪽을 얹는 순서를 권합니다(이쪽이 `look`의 틀을 바꿈).
-- 애플 가사가 더 자주 잡히면 애플 파일의 발음 줄(`ja-Latn`)과 듀엣 좌우가 더 자주 나옵니다. 그쪽의 발음 줄 규칙과 싱 자동 발음이 애플의 발음 줄과 겹치지 않는지 그쪽 테스트에 한 곡 넣기를 권합니다.
-- "Widen the lyrics link search field"는 손 연결 화면만 건드려서 겹치지 않습니다.
+"Fix pronunciation shown as translation" 스레드의 계획(`docs/LYRICS_ROWS_PLAN.md`, `claude/project-thread-u0bskw` @ `2f964ff6`)과 같이 코딩될 때:
+- `kept.rs`의 번호: 그쪽 A3도 `LAID`와 `RULES`를 5로 올립니다(`no_singers` 비교는 4 그대로). **번호는 한 번만 5로** 올리고 두 조건을 같이 겁니다.
+  그쪽 조건(번역이 얹힌 파일은 규칙 5 전이면 없는 것으로 읽음)이 `read`에서 먼저이고, 그런 곡은 새로 찾으므로 AF1, AF2로 애플이 잡힙니다. AF4의 "애플에만 묻기"는 번역이 얹히지 않은 나머지 파일에만 옵니다.
+  AF3에서 표시를 지우며 파일을 다시 쓸 때 번호가 5가 되는데, 그 길에 오는 파일은 이미 그쪽 조건을 지난 것이라 문제없습니다.
+- 손 연결(핀): 그쪽은 핀에 규칙 번호를 넣어 한 번 다시 얹습니다. 이 계획은 핀을 읽지도 쓰지도 않습니다. 이 곡(イデア)은 손 연결이라 그쪽 길로만 고쳐집니다.
+- 같은 파일: `kept.rs`, `LyricsStore.kt`(`look`, `read`, `write`), `golden/lyrics/store.json`, `LyricsLookupTest.kt`. 이 계획이 `look`의 틀을 바꾸므로 이쪽을 먼저 넣고 그 위에 그쪽을 얹는 순서를 권합니다.
+- 애플 가사가 더 자주 잡히면 애플 파일의 발음 줄(`ja-Latn`)과 듀엣 좌우가 더 자주 나옵니다. 그쪽 A2(번역과 같은 발음은 안 보임)와 싱 자동 발음이 애플의 발음 줄과 겹치지 않는지 그쪽 테스트에 애플 가사 한 곡을 넣기를 권합니다.
+- 줄바꿈(`LineWrap.kt`, 가사 라이브러리, 공유 그림)은 겹치지 않습니다. "Widen the lyrics link search field"는 손 연결 화면만 건드려서 겹치지 않습니다.
 
 ## 6. [실기기] 확인 (빌드 뒤 사용자에게)
 
