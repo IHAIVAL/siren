@@ -1,0 +1,76 @@
+# For now only: four Windows machines run the PC's tests alone, and say on u1-shots (pc/hang/) where they are and with how
+# much memory, since a run that stops takes its log with it. Goes away once the reason is known.
+name: pc-hang
+on:
+  push:
+    branches: ['claude/project-thread-h2ucww']
+    paths: ['.github/workflows/pc-hang.yml']
+concurrency:
+  group: pc-hang-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tests:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4]
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.cargo/registry
+            core/target
+            desktop/native/target
+          key: pc-none
+          restore-keys: pc-
+      - name: Tests
+        run: |
+          SHA=$(git rev-parse --short HEAD)
+          LOG="$RUNNER_TEMP/tests.log"
+          W="$RUNNER_TEMP/say"
+          mkdir -p "$W"
+          touch "$LOG"
+          git clone -q --depth=1 --filter=blob:none --no-checkout --branch u1-shots "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$RUNNER_TEMP/shots"
+          git -C "$RUNNER_TEMP/shots" config user.name "github-actions[bot]"
+          git -C "$RUNNER_TEMP/shots" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$RUNNER_TEMP/shots" sparse-checkout set --no-cone /pc/none
+          say() {
+            tail -c 60000 "$LOG" > "$W/tests.log"
+            for i in 1 2 3 4 5 6; do
+              (cd "$RUNNER_TEMP/shots" && git fetch -q --depth=1 --filter=blob:none origin u1-shots && git checkout -q -f -B u1-shots FETCH_HEAD &&
+                mkdir -p "pc/hang/$SHA-${{ matrix.n }}" && cp "$W"/* "pc/hang/$SHA-${{ matrix.n }}/" && git add -f --sparse pc &&
+                git commit -q -m "PC tests, where they are" && git push -q origin u1-shots) && break
+              sleep $((i * 3 + ${{ matrix.n }}))
+            done
+          }
+          (
+            seen=0
+            while sleep 15; do
+              pid=$("$JAVA_HOME/bin/jps" -l | awk '/GradleWorkerMain/ { print $1; exit }')
+              echo "$(date +%T) worker ${pid:-none} $(powershell -NoProfile -Command "\$o=Get-CimInstance Win32_OperatingSystem; 'free '+[int](\$o.FreePhysicalMemory/1024)+' commit left '+[int](\$o.FreeVirtualMemory/1024); Get-Process | Sort-Object PrivateMemorySize64 -Descending | Select-Object -First 5 | ForEach-Object { \$_.ProcessName+' '+\$_.Id+' '+[int](\$_.PrivateMemorySize64/1MB)+'MB '+[int]\$_.CPU+'s '+\$_.HandleCount+'h' }" | tr -d '\r' | tr '\n' ' ') $(grep STARTED "$LOG" | tail -1)" >> "$W/memory.txt"
+              if [ -z "$pid" ]; then continue; fi
+              seen=$((seen + 1))
+              if [ $((seen % 6)) = 0 ]; then timeout 60 "$JAVA_HOME/bin/jstack" -l "$pid" > "$W/stack.txt" 2>&1; say; fi
+            done
+          ) &
+          WATCH=$!
+          CODE=0
+          ./gradlew --no-daemon -p desktop test > "$LOG" 2>&1 || CODE=$?
+          kill $WATCH || true
+          echo "ended $CODE" >> "$W/memory.txt"
+          say
+          exit $CODE
