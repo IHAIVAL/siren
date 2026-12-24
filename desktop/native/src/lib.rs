@@ -6,6 +6,7 @@ mod controls;
 #[cfg(any(windows, test))]
 mod feed;
 mod fill;
+mod frame;
 mod label;
 mod music;
 mod output;
@@ -16,7 +17,6 @@ mod ring;
 mod shell;
 mod soloist;
 mod taskbar;
-mod titlebar;
 mod web;
 
 use std::fmt;

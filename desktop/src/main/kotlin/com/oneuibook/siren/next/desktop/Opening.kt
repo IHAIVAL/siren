@@ -11,11 +11,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.awt.ComposeWindow
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.browse.Look
 import com.oneuibook.siren.next.core.ffi.coreVersion
 import com.oneuibook.siren.next.desktop.ffi.memory
+import com.oneuibook.siren.next.desktop.frame.WindowButtons
+import com.oneuibook.siren.next.desktop.frame.WindowFrame
+import java.awt.Color
 import kotlin.concurrent.thread
 
 /**
@@ -25,18 +31,25 @@ import kotlin.concurrent.thread
 internal object Opening {
     /** The shell's ground, library column and upper row as empty shapes, as the window had them last. Nothing here needs a font, a picture or the app. */
     @Composable
-    fun Frame(settings: PcSettings) {
+    fun Frame(settings: PcSettings, frame: WindowFrame? = null, filled: Boolean = false) {
         val kept = settings[KEPT]?.split(' ')
         val look = Look(kept?.getOrNull(0)?.let { it == "dark" } ?: isSystemInDarkTheme())
         val kind = kept?.getOrNull(1)?.toIntOrNull() ?: 2
         val narrow = kept?.getOrNull(2) == "narrow"
         BoxWithConstraints(Modifier.fillMaxSize().background(look.bg)) {
             val w = maxWidth.value
+            if (frame != null) WindowButtons(frame, look.text, filled, Modifier.align(Alignment.TopEnd))
             if (kind < 2 || w < PcLayout.WIDE) return@BoxWithConstraints
             val library = PcLayout.library(w, w, narrow)
             Box(Modifier.width(library.dp).fillMaxHeight().padding(start = PcLayout.GAP.dp, top = PcLayout.GAP.dp, bottom = PcLayout.GAP.dp, end = 4.dp).background(look.card, SHAPE))
             Box(Modifier.padding(start = (library + 4f).dp, top = PcLayout.GAP.dp, end = PcLayout.GAP.dp).fillMaxWidth().height(PcLayout.ROW.dp).background(look.card, SHAPE))
         }
+    }
+
+    /** What shows of the window before anything is drawn in it, and at its edge while it grows. */
+    fun ground(window: ComposeWindow, settings: PcSettings) {
+        val dark = settings[KEPT]?.substringBefore(' ')?.let { it == "dark" } ?: return
+        window.background = Color(Look(dark).bg.toArgb())
     }
 
     fun keep(settings: PcSettings, dark: Boolean, layout: PcLayout) { settings[KEPT] = "${if (dark) "dark" else "light"} ${layout.kind} ${if (layout.narrow) "narrow" else "open"}" }

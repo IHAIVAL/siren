@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -97,14 +98,14 @@ import java.util.Date
 /**
  * The window's whole inside: the phone's AppShell for the PC, laid out as [PcLayout] says.
  * The pages with the bottom bar, the player beside or over them, and the sheets and menus over both. [screen]: its two sides in dp
- * (null: the window's), which tell a tablet's shape from a phone's.
+ * (null: the window's), which tell a tablet's shape from a phone's. [top]: what lies over all of it at the window's upper edge.
  */
 @Composable
-fun PcShell(app: PcApp, screen: Pair<Float, Float>? = null, given: PlayerMotion? = null, menus: MenuHost = remember { MenuHost() }) =
-    CompositionLocalProvider(LocalContext provides app, LocalDesk provides app.desk) { app.desk.Fields { Shell(app, screen, given, menus) } }
+fun PcShell(app: PcApp, screen: Pair<Float, Float>? = null, given: PlayerMotion? = null, menus: MenuHost = remember { MenuHost() }, top: @Composable BoxScope.() -> Unit = {}) =
+    CompositionLocalProvider(LocalContext provides app, LocalDesk provides app.desk) { app.desk.Fields { Shell(app, screen, given, menus, top) } }
 
 @Composable
-private fun Shell(app: PcApp, screen: Pair<Float, Float>?, given: PlayerMotion?, menus: MenuHost) {
+private fun Shell(app: PcApp, screen: Pair<Float, Float>?, given: PlayerMotion?, menus: MenuHost, corner: @Composable BoxScope.() -> Unit) {
     val scope = rememberCoroutineScope()
     val motion = given ?: remember { PlayerMotion(scope) }
     val m = app.browse
@@ -237,6 +238,7 @@ private fun Shell(app: PcApp, screen: Pair<Float, Float>?, given: PlayerMotion?,
                 app.myMotionAsk?.let { MyMotionSheet(app, it) }
                 app.coverEdit?.let { j -> CoverEditor(j) { if (app.coverEdit === j) app.coverEdit = null } }
                 MenuLayer(menus, dark)
+                corner()
                 app.desk.Load()
                 app.desk.Tips()
             }

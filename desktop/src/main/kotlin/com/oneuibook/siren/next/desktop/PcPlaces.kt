@@ -45,6 +45,7 @@ import com.oneuibook.siren.next.browse.NavTabs
 import com.oneuibook.siren.next.browse.Press
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.browse.Tab
+import com.oneuibook.siren.next.desktop.frame.kept
 import com.oneuibook.siren.next.look.frosted
 import com.oneuibook.siren.next.ui.FieldFocus
 import com.oneuibook.siren.next.ui.SearchField
@@ -98,7 +99,7 @@ internal fun PlacesRow(app: PcApp, layout: PcLayout, w: Float, back: HazeState, 
     LaunchedEffect(layout.searchAsked) { if (layout.searchAsked != before) runCatching { focus.requestFocus() } }
     // (left by a place or by back: the keys go to the player again)
     LaunchedEffect(searching) { if (!searching) focused.clearFocus() }
-    Box(modifier.padding(start = 4.dp, top = PcLayout.GAP.dp, end = PcLayout.GAP.dp).fillMaxWidth().height(PcLayout.ROW.dp).testTag(TAG_ROW)
+    Box(modifier.padding(start = 4.dp, top = PcLayout.GAP.dp, end = PcLayout.GAP.dp).fillMaxWidth().height(PcLayout.ROW.dp).kept().testTag(TAG_ROW)
         .frosted(back, SHAPE, look.dark, wash = glow)) {
         Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             RowButton(BIcon.BACK, stringResource(R.string.a11y_back), false, enabled = app.trail.hasBack || m.stack().isNotEmpty() || searching, plain = true) { BackStack.back() }

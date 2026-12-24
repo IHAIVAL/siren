@@ -857,7 +857,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         *ytmSession.report().toTypedArray(), "youtube search: " + Ytm.catalog.lastSearch,
         "files: " + Pc.files() + missing.takeIf { it.isNotEmpty() }?.let { ", missing ${it.size}: " + it.take(5).joinToString() }.orEmpty(),
         "place: ${if (notPlaced != null) "fell back (${lostThere ?: "the new one did not open"}), " else ""}${if (home.installed) "installed" else if (home.here == null) "none" else "unpacked"}, there ${home.version()}, update ${update.step.value}",
-        "label: ${label ?: "not tried"}", "touch: $touch, title bar: $frame", "media keys: ${keys.said}", "taskbar: ${tray.said}",
+        "label: ${label ?: "not tried"}", "touch: $touch, window frame: $frame", "media keys: ${keys.said}", "taskbar: ${tray.said}",
         "errors: " + spotify.errors.takeLast(8).joinToString(" | ").ifEmpty { "none" },
     ).joinToString("\n")
 

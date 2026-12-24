@@ -9,9 +9,12 @@ import com.oneuibook.siren.next.core.ffi.SoundEngine
 import com.oneuibook.siren.next.core.ffi.SoundEvents
 import com.oneuibook.siren.next.core.ffi.SoundSource
 import com.oneuibook.siren.next.core.ffi.writeTestWav
+import com.oneuibook.siren.next.desktop.ffi.FrameSpot
 import com.oneuibook.siren.next.desktop.ffi.MediaButton
 import com.oneuibook.siren.next.desktop.ffi.TaskbarButton
+import com.oneuibook.siren.next.desktop.ffi.frameSpot
 import com.oneuibook.siren.next.desktop.ffi.memory
+import com.oneuibook.siren.next.desktop.frame.FrameSize
 import com.oneuibook.siren.next.desktop.meter.Meter
 import com.oneuibook.siren.next.desktop.meter.StartTimes
 import com.oneuibook.siren.next.spotify.UrlHttp
@@ -29,6 +32,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.awt.Color
+import java.awt.Frame
+import java.awt.MouseInfo
 import java.awt.Rectangle
 import java.awt.Robot
 import java.awt.Toolkit
@@ -40,6 +45,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import javax.imageio.ImageIO
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.system.exitProcess
 
 /**
@@ -63,6 +69,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         val song = list.firstOrNull { it.title == "시험 소리" }
         if (list.size != SONGS || song?.album != "시험" || song.trackNo != 1) wrong += "the folder was not read: ${list.size} songs"
         onWindow { app.browse.pickSource(Source.LOCAL); app.browse.select(Tab.SONGS) }
+        frame(window)
         hands(window)
         if (song != null) {
             onWindow { app.play.playLocal(listOf(song), 0) }
@@ -99,6 +106,96 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         File(out, "report.txt").writeText(app.report() + "\n\n" + (if (wrong.isEmpty()) "OK" else wrong.joinToString("\n") { "FAIL $it" }) + "\n")
         app.close()
         exitProcess(if (wrong.isEmpty()) 0 else 1)
+    }
+
+    /**
+     * The window's own frame, by the mouse as a user would: what Windows answers for each part of the upper row, the window moved by
+     * it, filled by two presses there and by the button, made lower at its upper edge, put away and brought back.
+     */
+    private suspend fun frame(window: ComposeWindow) {
+        onWindow { window.toFront() }
+        delay(1500)
+        val lines = arrayListOf(app.frame)
+        try { frame(window, lines) } finally { File(out, "frame.txt").writeText(lines.joinToString("\n") + "\n") }
+    }
+
+    private suspend fun frame(window: ComposeWindow, lines: MutableList<String>) {
+        fun bad(what: String) { wrong += "frame: $what"; lines += "FAIL $what" }
+        if (app.frame != "own") { bad(app.frame); return }
+        val hwnd = window.windowHandle
+        val scale = window.graphicsConfiguration.defaultTransform.scaleX
+        fun px(dp: Int) = (dp * scale).roundToInt()
+        fun inner() = Rectangle(window.contentPane.locationOnScreen, window.contentPane.size)
+        fun spot(x: Int, y: Int) = frameSpot(hwnd, px(x), px(y))
+        lines += "insets ${window.insets}, window ${window.bounds}, inside ${inner()}, scale $scale"
+        if (window.insets.top != 0) bad("${window.insets.top} of Windows' title bar are left")
+        if (inner().y != window.y) bad("the inside begins ${inner().y - window.y} under the window's edge")
+        val w = inner().width
+        val button = FrameSize.BUTTON
+        for ((x, y, spot) in listOf(Triple(w - button / 2, 20, FrameSpot.CLOSE), Triple(w - 1, 0, FrameSpot.CLOSE), Triple(w - button * 3 / 2, 20, FrameSpot.FILL), Triple(w - button * 5 / 2, 20, FrameSpot.MINIMIZE),
+            Triple(w / 2, 1, FrameSpot.TOP), Triple(1, 1, FrameSpot.TOP_LEFT), Triple(w / 2, inner().height / 2, FrameSpot.APP))) {
+            val said = spot(x, y)
+            lines += "$x, $y: $said"
+            if (said != spot) bad("$x, $y is $said, not $spot")
+        }
+        // (somewhere in the row nothing of the app's lies)
+        val free = (20 until w step 10).firstOrNull { x -> (-3..3).all { spot(x + it * 10, 14) == FrameSpot.BAR } } ?: return bad("the row can be held nowhere")
+        val robot = Robot().apply { autoDelay = 25 }
+        suspend fun to(x: Int, y: Int) { inner().let { robot.mouseMove(it.x + x, it.y + y) }; delay(120) }
+        fun down() = robot.mousePress(InputEvent.BUTTON1_DOWN_MASK)
+        fun up() = robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK)
+        suspend fun press(x: Int, y: Int) { to(x, y); down(); up(); delay(1200) }
+        val was = window.bounds
+        to(free, 14)
+        down()
+        val from = MouseInfo.getPointerInfo().location
+        for (i in 1..12) { robot.mouseMove(from.x - i * 3, from.y + i * 3); delay(15) }
+        up(); delay(500)
+        lines += "moved: ${window.bounds}"
+        if (abs(window.x - (was.x - 36)) > 6 || abs(window.y - (was.y + 36)) > 6 || window.size != was.size) bad("held at its row it went from $was to ${window.bounds}")
+        val moved = window.bounds
+        // (Windows' own two presses)
+        to(free, 14); down(); up(); down(); up(); delay(1500)
+        val screen = window.graphicsConfiguration.bounds
+        val bars = Toolkit.getDefaultToolkit().getScreenInsets(window.graphicsConfiguration)
+        val all = Rectangle(screen.x + bars.left, screen.y + bars.top, screen.width - bars.left - bars.right, screen.height - bars.top - bars.bottom)
+        fun filled(by: String) {
+            lines += "filled by $by: window ${window.bounds}, inside ${inner()}, free $all, insets ${window.insets}"
+            if (window.extendedState and Frame.MAXIMIZED_BOTH != Frame.MAXIMIZED_BOTH) bad("$by did not fill the screen")
+            else if (inner().let { abs(it.x - all.x) > 1 || abs(it.y - all.y) > 1 || abs(it.width - all.width) > 2 || abs(it.height - all.height) > 2 }) bad("filled by $by its inside is ${inner()}, the screen's free part $all")
+        }
+        filled("two presses")
+        screen("frame_filled")
+        val corner = inner().width
+        if (spot(corner - 1, 0) != FrameSpot.CLOSE) bad("filled, the corner is ${spot(corner - 1, 0)}")
+        if (spot(free, 1) != FrameSpot.BAR) bad("filled, the edge is ${spot(free, 1)}")
+        press(corner - button * 3 / 2, 20)
+        lines += "given back: ${window.bounds}"
+        if (window.bounds != moved) bad("its button gave ${window.bounds} back, it was $moved")
+        // (Windows 11 shows its layouts there after a moment)
+        to(w - button * 3 / 2, 20); delay(1500)
+        screen("frame_fill_over")
+        press(w - button * 3 / 2, 20)
+        filled("its button")
+        press(inner().width - button * 3 / 2, 20)
+        to(w - button / 2, 20); delay(400)
+        picture(window, "frame_close_over")
+        // (lower by its upper edge, and back)
+        to(w / 2, 2); down()
+        val edge = MouseInfo.getPointerInfo().location
+        for (i in 1..10) { robot.mouseMove(edge.x, edge.y + i * 4); delay(15) }
+        up(); delay(600)
+        lines += "pulled: ${window.bounds}"
+        if (abs(window.height - (moved.height - 40)) > 6 || abs(window.y - (moved.y + 40)) > 6) bad("pulled at its edge it is ${window.bounds}, it was $moved")
+        press(w - button * 5 / 2, 20)
+        waitFor(5) { window.isMinimized }
+        if (!window.isMinimized) bad("its button did not put it away")
+        onWindow { window.isMinimized = false; window.toFront() }
+        waitFor(5) { !window.isMinimized }
+        onWindow { window.bounds = was }
+        delay(1000)
+        lines += "again: ${window.bounds}, inside ${inner()}"
+        if (inner().y != window.y) bad("brought back the inside begins ${inner().y - window.y} under the edge")
     }
 
     /**

@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.desktop
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -10,7 +11,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -19,9 +19,12 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.oneuibook.siren.next.R
-import com.oneuibook.siren.next.desktop.ffi.dressTitleBar
+import com.oneuibook.siren.next.desktop.ffi.FrameButton
 import com.oneuibook.siren.next.desktop.ffi.fillScreen
 import com.oneuibook.siren.next.desktop.ffi.nameProcess
+import com.oneuibook.siren.next.desktop.frame.LocalWindowFrame
+import com.oneuibook.siren.next.desktop.frame.WindowFrame
+import com.oneuibook.siren.next.desktop.frame.WindowTop
 import com.oneuibook.siren.next.desktop.meter.Meter
 import com.oneuibook.siren.next.desktop.meter.StartTimes
 import com.oneuibook.siren.next.ui.PlayerMotion
@@ -86,6 +89,7 @@ private fun siren(args: Array<String>) {
         var calls by remember { mutableIntStateOf(0) }
         // (over the whole screen, F11: nothing of that is kept, but how the window was before)
         var covers by remember { mutableStateOf(false) }
+        val frame = remember { WindowFrame() }
         fun remembered() {
             if (covers) return
             settings["window_full"] = "${state.placement == WindowPlacement.Maximized}"
@@ -121,20 +125,22 @@ private fun siren(args: Array<String>) {
             // (what a text field did not take)
             onKeyEvent = { made?.shortcuts?.rest(it) ?: false },
             // (the phone's icon: next/src/main/res/drawable/ic_launcher_siren_*.xml)
-            first = { it.iconImage = ImageIO.read(PcApp::class.java.getResource("/siren.png")) },
+            first = { it.iconImage = ImageIO.read(PcApp::class.java.getResource("/siren.png")); Opening.ground(it, settings); frame.of(it) },
         ) {
+            CompositionLocalProvider(LocalWindowFrame provides frame) {
             remember { Meter.drawing.on(window); Meter.drawing.onFirst = { Meter.start.mark(StartTimes.WINDOW) } }
             val app = made
             if (app == null) {
-                Opening.Frame(settings)
+                Opening.Frame(settings, frame, filled = state.placement == WindowPlacement.Maximized)
                 LaunchedEffect(Unit) {
+                    frame.ready(window)
                     // (the second is asked for when the first one has been drawn)
                     repeat(2) { withFrameNanos {} }
                     // (one that cannot be made ends, as one without a window does: [main])
                     made = try { PcApp(dir, home = home, settings = settings) } catch (e: Throwable) { e.printStackTrace(); exitProcess(1) }
                         .also { it.tray.show = ::show; it.tray.quit = ::quit; it.begin() }
                 }
-                return@SirenWindow
+                return@CompositionLocalProvider
             }
             if (check != null) LaunchedEffect(Unit) { SelfCheck(app, check).run(window) }
             LaunchedEffect(Unit) {
@@ -169,7 +175,7 @@ private fun siren(args: Array<String>) {
             }
             LaunchedEffect(Unit) { app.touch = Touch.on(window, app.desk, { app.prefs.getBoolean(Touch.AS_FINGER, false) }) { app.trail.forward() } }
             app.painted?.let { look ->
-                LaunchedEffect(look.dark) { app.frame = runCatching { dressTitleBar(window.windowHandle, look.dark, look.bg.rgb(), look.text.rgb()) }.fold({ "dressed" }, { it.message ?: "$it" }) }
+                LaunchedEffect(look.dark) { frame.dark(window, look.dark); window.background = java.awt.Color(look.bg.toArgb()); app.frame = frame.said }
                 LaunchedEffect(look.dark, app.layout.kind, app.layout.narrow) { Opening.keep(settings, look.dark, app.layout) }
             }
             remember {
@@ -183,13 +189,19 @@ private fun siren(args: Array<String>) {
             val motion = remember { PlayerMotion(scope) }
             if (tour != null) LaunchedEffect(Unit) { Tour(app, motion, tour).run(window) }
             if (shots != null) LaunchedEffect(Unit) { Shots(app, motion, shots, args.last()).run(window) }
-            PcShell(app, screen = screen.width.toFloat() to screen.height.toFloat(), given = motion)
+            PcShell(app, screen = screen.width.toFloat() to screen.height.toFloat(), given = motion, top = {
+                WindowTop(frame, filled = state.placement == WindowPlacement.Maximized, covers, leave = { app.shortcuts.fill() }) { b ->
+                    when (b) {
+                        FrameButton.MINIMIZE -> state.isMinimized = true
+                        FrameButton.FILL -> state.placement = if (state.placement == WindowPlacement.Maximized) WindowPlacement.Floating else WindowPlacement.Maximized
+                        FrameButton.CLOSE -> window.dispatchEvent(WindowEvent(window, WindowEvent.WINDOW_CLOSING))
+                    }
+                }
+            })
+            }
         }
     }
 }
 
-/** 0xRRGGBB. */
-private fun Color.rgb(): UInt = (toArgb() and 0xFFFFFF).toUInt()
-
-private const val MIN_W = 420
-private const val MIN_H = 560
+private const val MIN_W = 720
+private const val MIN_H = 480

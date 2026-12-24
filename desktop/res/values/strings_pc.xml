@@ -140,6 +140,10 @@
     <string name="sol_say_old">The Soloist file has expired. Get a new one: Settings &gt; Sound</string>
     <string name="pc_forward">Forward</string>
     <string name="pc_volume_now">Volume %1$d%%</string>
+    <string name="pc_window_minimize">Minimize</string>
+    <string name="pc_window_fill">Maximize</string>
+    <string name="pc_window_restore">Restore</string>
+    <string name="pc_full_leave">Exit full screen</string>
     <string name="pc_mouse_finger">Drag lists with the mouse</string>
     <string name="pc_mouse_finger_note">The mouse\'s left button drags a list along, as a finger does. The wheel, the right button and the scroll bar work either way.</string>
 </resources>
