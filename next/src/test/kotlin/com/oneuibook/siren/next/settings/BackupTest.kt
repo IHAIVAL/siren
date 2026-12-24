@@ -1,7 +1,18 @@
 package com.oneuibook.siren.next.settings
 
 import android.content.Context
+import android.content.SharedPreferences
 import com.oneuibook.siren.next.SecureVault
+import com.oneuibook.siren.next.browse.GenreCovers
+import com.oneuibook.siren.next.keep.ArtistAhead
+import com.oneuibook.siren.next.link.Link
+import com.oneuibook.siren.next.playlist.LikesIn
+import com.oneuibook.siren.next.playlist.MixedQueue
+import com.oneuibook.siren.next.playlist.UnifiedPlaylists
+import com.oneuibook.siren.next.pregen.Pregen
+import com.oneuibook.siren.next.spotify.LikeQueue
+import com.oneuibook.siren.next.ytm.YtmAuth
+import com.oneuibook.siren.next.ytm.YtmLikes
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -50,6 +61,49 @@ class BackupTest {
         assertEquals(1.1f, b.getFloat("lyrics_scale", 0f), 0.001f); assertEquals(setOf("x"), b.getStringSet("tags", null))
         assertEquals("kept", b.getString("other", null))
         assertFalse(b.contains("refresh_token"))
+    }
+
+    /** What a device keeps of its own among the settings, as 3.17.1 wrote it into a backup. */
+    private val own: Map<String, Any> = mapOf(
+        Link.PREF_ID to "aaaaaaaaaaaa", Link.PREF_NAME to "Phone",
+        "lq_ids" to "1,2", "lq_orig" to "", "lq_index" to 1, "lq_pos" to 4_000L, "lq_active" to true, "lq_src" to "lalbum:7", "lq_src_title" to "Album",
+        "lq_shuffle" to false, "lq_ytm" to "[]",
+        MixedQueue.PREF_SAVED to "{}", "home_seen" to "[]", "home_heard_app" to "[]", "home_heard_all" to "[]",
+        LikeQueue.PREF to "[]", YtmLikes.PREF to "{}", "liked_known" to "{}", UnifiedPlaylists.PREF_LIKES_TAKEN to true, LikesIn.PREF_YTM_AT to 5L,
+        YtmAuth.PREF_NAME to "Me", YtmAuth.PREF_PHOTO to "https://x/y.jpg", "asked_streaming" to true, GenreCovers.PREF to "{}",
+        "api_day" to "2026-12-24", "api_day_all" to 100, "api_day_browse" to 50, "api_day_kinds" to "{}", "api_day_quota" to "x", "api_refused" to "{}",
+        "rate_cooldown_until" to 9L, "rate_kind_until" to "{}", "open_hash_getAlbum" to "f".repeat(64), "open_vars_getAlbum" to "{}",
+        "update_last" to 1L, "pregen_last" to 2L, "selftest_last" to "12-24", "browse_reset" to 15, ArtistAhead.RELEASES_RESET to 1,
+        Tour.PREF_SEEN to true, News.PREF_SEEN to "3.15.0", "output_nearby_denied" to true,
+    )
+
+    private fun put(p: SharedPreferences, all: Map<String, Any>) = p.edit().apply {
+        for ((k, v) in all) when (v) {
+            is Boolean -> putBoolean(k, v); is Int -> putInt(k, v); is Long -> putLong(k, v); else -> putString(k, v as String)
+        }
+    }.commit()
+
+    /** 12-25: the file had the device's id in Siren 링크 with it, and the device that read it was no longer listed by the first. */
+    @Test fun whatIsThisDevicesOwnNeverGoesInAFile() {
+        val p = prefs("bk7")
+        put(p, own)
+        // (choices with names like those)
+        val chosen = mapOf(Link.PREF_ON to true, "spotify_open_fallback" to false, "spotify_sync" to false, Pregen.PREF_ON to true, Updater.PREF_AUTO to false,
+            "home_order" to "a,b", "home_recap" to false, "lyr_off_abc" to 300L, "net_servers" to "[]", "net_servers_at" to "{}", "search_history" to "yoasobi")
+        put(p, chosen)
+        assertEquals(chosen.keys, SettingsBackup(p, null).export().getJSONObject("prefs").keys().asSequence().toSet())
+    }
+
+    @Test fun aFileWithAnotherDevicesOwnLeavesThisOnesAlone() {
+        val file = JSONObject().put("format", SettingsBackup.FORMAT).put("version", 1).put("prefs", JSONObject().apply {
+            for ((k, v) in own + ("theme" to "light")) {
+                put(k, JSONObject().put("t", when (v) { is Boolean -> "b"; is Int -> "i"; is Long -> "l"; else -> "s" }).put("v", v))
+            }
+        })
+        val p = prefs("bk8")
+        put(p, mapOf(Link.PREF_ID to "bbbbbbbbbbbb", "lq_ids" to "9", "theme" to "dark"))
+        assertEquals(1, SettingsBackup(p, null).readFrom(ByteArrayInputStream(file.toString().toByteArray()))!!.settings)
+        assertEquals(mapOf(Link.PREF_ID to "bbbbbbbbbbbb", "lq_ids" to "9", "theme" to "light"), p.all)
     }
 
     @Test fun lyricsGoAlongAndOnlyIntoTheLyricsFolder() {
