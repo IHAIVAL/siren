@@ -49,6 +49,7 @@ import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.BrowseItem
 import com.oneuibook.siren.next.browse.DetailLoad
 import com.oneuibook.siren.next.browse.ItemMenu
+import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
 import com.oneuibook.siren.next.state.Source
@@ -346,9 +347,9 @@ fun AlbumBack(app: SirenApp, track: Track?, top: Float, thumb: (@Composable () -
         else { album = a.first; saved = a.second }
     }
     val menus = LocalMenus.current
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).tap(back).padding(top = top.dp, bottom = 24.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).tap(Mark.NONE, onClick = back).padding(top = top.dp, bottom = 24.dp)) {
         val a = album
-        Row(Modifier.fillMaxWidth().tap(back).padding(start = 24.dp, end = 14.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().tap(Mark.NONE, onClick = back).padding(start = 24.dp, end = 14.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(Flight.THUMB.dp).onGloballyPositioned(onThumb).ciMark("back_thumb").testTag(TAG_BACK_THUMB).tap(back)) {
                 if (thumb != null) thumb()
                 else com.oneuibook.siren.next.browse.Art(a?.image ?: track?.artUrl, Modifier.fillMaxSize(), RoundedCornerShape(Flight.THUMB_RADIUS.dp), px = 192)

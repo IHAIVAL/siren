@@ -5,11 +5,9 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.background
@@ -67,6 +65,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.ci.ciMark
 import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.layout.PlateauRows
@@ -310,7 +309,7 @@ fun Plateau(
         val qualityOnArtist = qualityNameItem.alpha > 0.01f
         val artistShown = if (!qualityOnArtist || nameLayout == null) artistItem else {
             // (on a remote the name leaves the quality's mark its room)
-            val most = if (!s.output.remote) artistItem.box.w
+            val most = if (!s.output.elsewhere) artistItem.box.w
                 else artistItem.box.w - PlateauRows.QUALITY_GAP - minOf(PlateauRows.QUALITY_REMOTE, artistItem.box.w * PlateauRows.QUALITY_REMOTE_SHARE)
             val textW = if (nameLayout.hasVisualOverflow) most else minOf(most, nameLayout.size.width * artistItem.scale / densityNow)
             artistItem.copy(box = LBox(artistItem.box.l, artistItem.box.t, artistItem.box.l + textW + 1f, artistItem.box.b))
@@ -328,7 +327,7 @@ fun Plateau(
         val qualityInk = if (darkGround) small else fg.copy(alpha = maxOf(small.alpha, 0.7f))
         val qualityNameShown = if (!qualityOnArtist) qualityNameItem.copy(alpha = 0f) else {
             val l = artistShown.box.r + PlateauRows.QUALITY_GAP
-            if (!s.output.remote && artistItem.box.r - l < PlateauRows.QUALITY_MIN) qualityNameItem.copy(alpha = 0f)
+            if (!s.output.elsewhere && artistItem.box.r - l < PlateauRows.QUALITY_MIN) qualityNameItem.copy(alpha = 0f)
             else qualityNameItem.copy(box = LBox(l, artistItem.box.t, artistItem.box.r, artistItem.box.b))
         }
         // (b105 item 10, user "재생처 표시 글자로 하지 말고 걍 로고로 하면 되잖아": where the song plays from is the
@@ -336,7 +335,7 @@ fun Plateau(
         val qualityLook = QualityLine(com.oneuibook.siren.next.settings.Looks.rainbow, QualityLook.hiRes(Quality.of(s)), fg.copy(alpha = 0.85f), if (darkGround) 0f else 1f - fk)
         val qualityFrom = playingFrom(s)
         // (another device plays and this one is its remote: its mark and the device's name at the line's head)
-        val qualityRemote = if (s.output.remote) stringResource(R.string.quality_remote, s.output.name) else null
+        val qualityRemote = if (s.output.elsewhere) stringResource(R.string.quality_remote, s.output.name) else null
         val qualitySteps = if (s.output.remote) Quality.remoteLine(s, stringResource(R.string.quality_by_app)) else Quality.line(s)
         // (the two never show at once: one is gone in the first 40 % of a movement, the other comes in the last 40 %)
         FitLabel(qualitySteps, qualityItem, qualityInk, shadow, center = 1f - compact, onClick = actions::quality,
@@ -873,7 +872,7 @@ private fun FitLabel(steps: List<String>, item: PlateauRows.Item, color: Color, 
     // (old audioBadge: a tap opens the sound popover from it, diff item 17)
     val mark = logo?.let { com.oneuibook.siren.next.browse.SourceMark.of(it) }
     Canvas(Modifier.place(item.box).ciMark("quality").menuAnchor("quality").graphicsLayer { alpha = item.alpha * (words?.seen ?: 1f); translationY = (words?.off ?: 0f) * density }
-        .clickable(remember { MutableInteractionSource() }, null, onClick = onClick)
+        .tap(onClick)
         .then(listOfNotNull(remote, logoName).joinToString(", ").let { n -> if (n.isNotEmpty()) Modifier.semantics { contentDescription = n } else Modifier })) {
         tick
         val k = item.scale
@@ -959,7 +958,7 @@ private fun OutputChip(o: OutputLabel, item: PlateauRows.Item, color: Color, sha
     val name = o.name.ifEmpty { stringResource(R.string.this_phone) }
     val b = item.box
     Box(Modifier.place(LBox(b.l, b.t - 10f, b.r, b.b + 10f)).ciMark("device").menuAnchor("device").testTag(TAG_DEVICE).graphicsLayer { alpha = item.alpha }
-        .clickable(remember { MutableInteractionSource() }, null, onClick = onClick)
+        .tap(onClick)
         .semantics { contentDescription = name }, contentAlignment = Alignment.CenterEnd) {
         val icon = OutputChipLook.iconOf(b.h).dp
         BasicText(name, Modifier.padding(end = icon + OutputChipLook.GAP.dp).scaled(item, TextAlign.End),
@@ -1000,7 +999,7 @@ private fun Button(item: PlateauRows.Item, g: Glyph, color: Color, glyph: Float,
         Glyph.PLUS, Glyph.HEART -> Haptics.Kind.LIKE; else -> null }
     val view = androidx.compose.ui.platform.LocalView.current
     Box(Modifier.place(item.box).then(if (mark.isEmpty()) Modifier else Modifier.ciMark(mark).menuAnchor(mark)).graphicsLayer { alpha = item.alpha }
-        .clickable(remember { MutableInteractionSource() }, null, onClick = { haptic?.let { Haptics.play(view, it) }; onClick() })
+        .tap(Mark.PLAYER_ICON, desc) { haptic?.let { Haptics.play(view, it) }; onClick() }
         .semantics { contentDescription = desc }, contentAlignment = Alignment.Center) {
         if (under != null) Box(Modifier.fillMaxSize().background(under, androidx.compose.foundation.shape.CircleShape))
         // (the glyph at its own size, old IconView.sizeDp, not its box's share)

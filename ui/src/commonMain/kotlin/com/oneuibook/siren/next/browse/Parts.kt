@@ -9,6 +9,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.overscroll
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.semantics.horizontalScrollAxisRange
@@ -187,11 +188,15 @@ fun SectionTitle(text: String, number: Int = 0, modifier: Modifier = Modifier, /
     }
 }
 
+/** Where a page's cover and columns begin and end when its songs stand in a table ([TablePage]): what lies between them stands there too. */
+internal val LocalPageEdge = compositionLocalOf<Dp?> { null }
+
 /** Grey caption under a section (old Widgets.caption). */
 @Composable
 fun Caption(text: String) {
     val look = LocalLook.current
-    BasicText(text, Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 12.dp), style = Type.caption.copy(color = look.text2))
+    val edge = LocalPageEdge.current ?: 24.dp
+    BasicText(text, Modifier.fillMaxWidth().padding(start = edge, end = edge, top = 8.dp, bottom = 12.dp), style = Type.caption.copy(color = look.text2))
 }
 
 /**
@@ -252,7 +257,7 @@ fun <T> Rail(items: List<T>, cardDp: Dp, gapDp: Int = 8, key: ((T) -> Any)? = nu
         }
     })
     LazyRow(
-        state = state, flingBehavior = fling,
+        Modifier.mouseRail(state, fling), state, flingBehavior = fling,
         contentPadding = PaddingValues(start = PAGE_MARGIN.dp, end = endPad),
         horizontalArrangement = Arrangement.spacedBy(gap),
     ) {
@@ -338,6 +343,7 @@ private fun <T> FoldingRail(items: List<T>, cardDp: Dp, gap: Dp, endPad: Dp, key
             .semantics { horizontalScrollAxisRange = androidx.compose.ui.semantics.ScrollAxisRange({ range.scroll }, { range.max }) }
             .clipToBounds()
             .overscroll(overscroll)
+            .mouseRail(scrollState, fling)
             // (as horizontalScroll does left to right: a finger moving left scrolls on)
             .scrollable(scrollState, Orientation.Horizontal, overscrollEffect = overscroll, reverseDirection = true, flingBehavior = fling)
     ) { c ->
@@ -572,7 +578,7 @@ fun TrackRow(
         AheadMark(ahead, look.text2)
         NetMark(it.id)
         if (liked) Icon(BIcon.CHECK, look.accent, Modifier.size(24.dp).semantics { contentDescription = "liked" }, size = 16f)
-        if (more != null) Icon(BIcon.MORE, look.text2, Modifier.size(40.dp).pressable(Press.ICON, more), size = 18f)
+        if (more != null) Icon(BIcon.MORE, look.text2, Modifier.size(40.dp).pressable(Press.ICON, more, tip = stringResource(R.string.a11y_more)), size = 18f)
     }
 }
 
@@ -653,10 +659,11 @@ fun TrackColumns(items: List<BrowseItem>, liked: (BrowseItem) -> Boolean, play: 
             val first = state.layoutInfo.visibleItemsInfo.firstOrNull() ?: return@computedStateOf 0f
             first.index + (-first.offset).toFloat() / max(1, first.size)
         } }
+        val snap = rememberSnapFlingBehavior(state, SnapPosition.Start)
         Column {
             if (pages > 1) PageDots(pages, pos, look)
             LazyRow(state = state, contentPadding = PaddingValues(horizontal = PAGE_MARGIN.dp), horizontalArrangement = Arrangement.spacedBy(PAGE_MARGIN.dp),
-                flingBehavior = rememberSnapFlingBehavior(state, SnapPosition.Start), modifier = Modifier.testTag(TAG_TRACK_PAGES)) {
+                flingBehavior = snap, modifier = Modifier.testTag(TAG_TRACK_PAGES).mouseRail(state, snap)) {
                 itemsIndexed(sheets) { si, sheet ->
                     Row(Modifier.width(avail.dp), horizontalArrangement = Arrangement.spacedBy(gap.dp)) {
                         sheet.forEachIndexed { k, col ->

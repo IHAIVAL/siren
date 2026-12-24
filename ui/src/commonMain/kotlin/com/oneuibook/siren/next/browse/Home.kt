@@ -293,7 +293,7 @@ internal fun WaitNotice(m: BrowseModel) {
 internal const val TAG_WAIT = "home_wait"
 
 /** Home's rows in order: user sections are the strings, the others [Shelf]s (old homeSpecs). */
-private fun homeSpecs(m: BrowseModel, ctx: android.content.Context): List<Any> {
+internal fun homeSpecs(m: BrowseModel, ctx: android.content.Context): List<Any> {
     val s = m.spotify
     val p = m.homePrefs
     val l = ArrayList<Any>()
@@ -380,7 +380,7 @@ private fun recentPlaces(m: BrowseModel, ctx: android.content.Context, max: Int,
 
 /** [recentPlaces] as a page shows them. */
 @Composable
-private fun rememberRecent(m: BrowseModel, key: Any, max: Int, all: Boolean): Loaded<List<BrowseItem>> {
+internal fun rememberRecent(m: BrowseModel, key: Any, max: Int, all: Boolean): Loaded<List<BrowseItem>> {
     val ctx = LocalContext.current
     val full = "$all|" + if (all) m.loggedIn() else ""
     val got = rememberLoaded(m.spotify, key to full) { recentPlaces(m, ctx, max, all) }

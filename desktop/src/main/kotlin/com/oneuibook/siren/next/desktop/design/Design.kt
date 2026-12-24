@@ -1,0 +1,86 @@
+package com.oneuibook.siren.next.desktop.design
+
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import com.oneuibook.siren.next.browse.Look
+
+/**
+ * The PC's sizes (docs/PC_FOUNDATION_PLAN.md 4.5), dp and sp at 100 %: made for a mouse, and nothing to press is under 32 but in a
+ * text's own row. Every part of the PC's screens takes them from here.
+ */
+internal object Sizes {
+    /** Text: what is read, what stands beside it, a section's name, a page's name. */
+    const val BODY = 14f
+    const val SMALL = 12f
+    const val SECTION = 18f
+    const val TITLE = 28f
+
+    const val CONTROL = 32
+    const val ICON = 17
+    /** The window's upper row, the left menu open and folded, the play bar, the right panel. */
+    const val TOP = 44
+    const val SIDE = 240
+    const val SIDE_FOLDED = 64
+    const val BAR = 76
+    const val PANEL_MIN = 320
+    const val PANEL_MAX = 400
+    /** A song's row and its cover; a menu's item. */
+    const val ROW = 40
+    const val ROW_COVER = 32
+    const val ITEM = 36
+    /** The window's ground between its sheets, and their corners. */
+    const val GAP = 8
+    const val SHEET = 14
+    /** A page's sides. */
+    const val EDGE = 28
+
+    /** Cards are this wide at most and at least, [CARD_GAP] apart. */
+    const val CARD_MIN = 144f
+    const val CARD_MAX = 184f
+    const val CARD_GAP = 16f
+    /** How many of them stand beside each other in [room] dp: as many as leave none wider than the most. */
+    fun cards(room: Float): Int = kotlin.math.ceil((room + CARD_GAP) / (CARD_MAX + CARD_GAP)).toInt().coerceAtLeast(3)
+    fun card(room: Float, n: Int = cards(room)): Float = ((room - (n - 1) * CARD_GAP) / n).coerceIn(96f, CARD_MAX)
+}
+
+/** How long things take, ms: nothing on a PC slides for a third of a second. */
+internal object Times {
+    const val PAGE = 110
+    const val PANEL = 160
+    const val HOVER = 80
+}
+
+/** The two weights every one of Windows' fonts has: Malgun Gothic and Yu Gothic UI have nothing between them that Segoe has too. */
+internal val PLAIN = FontWeight.Normal
+internal val STRONG = FontWeight.Bold
+
+/** What lies under the mouse; what is picked; a field to type in; what stands over the page (a menu, the picked tab). */
+internal val Look.under: Color get() = text.copy(alpha = if (dark) 0.08f else 0.05f)
+internal val Look.pick: Color get() = accent.copy(alpha = if (dark) 0.20f else 0.10f)
+internal val Look.field: Color get() = if (dark) Color(0xFF1C1C1F) else Color.White
+internal val Look.raised: Color get() = if (dark) Color(0xFF222226) else Color.White
+/** The ground of a button that is not the main one. */
+internal val Look.soft: Color get() = text.copy(alpha = if (dark) 0.10f else 0.065f)
+
+/** Letters [size] sp high in lines of [line] of that, in the middle of them. */
+internal fun ink(size: Float, color: Color, weight: FontWeight = PLAIN, spacing: Float = 0f, line: Float = 1.3f) = TextStyle(
+    fontSize = size.sp, fontWeight = weight, color = color, letterSpacing = if (spacing == 0f) androidx.compose.ui.unit.TextUnit.Unspecified else spacing.em,
+    lineHeight = (size * line).sp, lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None))
+
+@Composable
+internal fun Words(text: String, style: TextStyle, modifier: Modifier = Modifier, lines: Int = 1) =
+    BasicText(text, modifier, style = style, maxLines = lines, overflow = TextOverflow.Ellipsis)
+
+/** "3:07". */
+internal fun clock(ms: Long): String {
+    val s = (ms.coerceAtLeast(0) + 500) / 1000
+    return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
+}

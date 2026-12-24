@@ -26,6 +26,7 @@ import com.sun.jna.Pointer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -445,7 +446,7 @@ class PcPlayerTest {
     @Test fun `Siren runs once and is called by the second start`() {
         val one = OnlyOne.of(tmp.root)!!
         assertEquals(null, OnlyOne.of(tmp.root))
-        assertTrue(one.called())
-        assertTrue(!one.called())
+        assertEquals(OnlyOne.Call.SHOW, one.called())
+        assertNull(one.called())
     }
 }

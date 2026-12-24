@@ -1,0 +1,124 @@
+package com.oneuibook.siren.next.desktop.app
+
+import android.os.SystemClock
+import com.oneuibook.siren.next.art.AlbumNotes
+import com.oneuibook.siren.next.art.CanvasStore
+import com.oneuibook.siren.next.art.MotionStore
+import com.oneuibook.siren.next.art.MyMotionStore
+import com.oneuibook.siren.next.art.TrackArtStore
+import com.oneuibook.siren.next.browse.ContextQueue
+import com.oneuibook.siren.next.browse.Images
+import com.oneuibook.siren.next.browse.Items
+import com.oneuibook.siren.next.core.ffi.TranslationFile
+import com.oneuibook.siren.next.desktop.PcApp
+import com.oneuibook.siren.next.lyrics.AppleTtml
+import com.oneuibook.siren.next.lyrics.Fill
+import com.oneuibook.siren.next.lyrics.IsrcFind
+import com.oneuibook.siren.next.lyrics.Lyrics
+import com.oneuibook.siren.next.lyrics.LyricsHttp
+import com.oneuibook.siren.next.lyrics.LyricsQuery
+import com.oneuibook.siren.next.lyrics.LyricsStore
+import com.oneuibook.siren.next.lyrics.LyricsText
+import com.oneuibook.siren.next.lyrics.LyricsTitle
+import com.oneuibook.siren.next.lyrics.LyricsTrail
+import com.oneuibook.siren.next.lyrics.MadePron
+import com.oneuibook.siren.next.lyrics.Misses
+import com.oneuibook.siren.next.lyrics.SyncPick
+import com.oneuibook.siren.next.spotify.UpNext
+import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.state.Track
+import com.oneuibook.siren.next.state.TrackId
+import com.oneuibook.siren.next.ytm.Ytm
+import com.oneuibook.siren.next.ytm.YtmFallback
+import com.oneuibook.siren.next.ytm.YtmStream
+import java.io.File
+import java.util.Locale
+import java.util.concurrent.Executors
+import org.json.JSONObject
+
+internal fun PcApp.makeArt() {
+    art = TrackArtStore(cacheDir, one("siren-art"), Executors.newFixedThreadPool(2, quiet("siren-cover")))
+    art.local = { folders.picture(it, TrackArtStore.MAX_COVER_PX) }
+    Images.dir = File(cacheDir, "browse_img")
+    Images.local = { key, px -> folders.picture(key, px) }
+    myMotion = MyMotionStore(File(filesDir, MyMotionStore.DIR), File(filesDir, MyMotionStore.COVER_DIR), File(filesDir, MyMotionStore.RECORD), one("siren-my-covers"))
+    myMotion.tidy()
+    myMotion.localAlbum = { t -> library.albumKeyOf(t.id) }
+    myMotion.localNames = { k -> library.tracksFor(k).map { it.artist to (it.albumGroup ?: it.album) }.distinct() }
+    art.artOf = { t -> myMotion.coverKey(t) }
+    art.wideOf = { key -> myMotion.wideFile(key)?.let { folders.picture("file://" + it.path, TrackArtStore.MAX_COVER_PX) } }
+    Images.swap = { u -> myMotion.albumCover(u) }
+    // (nothing plays a clip on the PC yet, so none is asked for)
+    val none = MotionStore.Look(null)
+    canvas = CanvasStore(File(cacheDir, CanvasStore.DIR), io, { null }, { CanvasStore.Mode.OFF }, { false })
+    motion = MotionStore(File(cacheDir, MotionStore.DIR), io, { none }, { none }, asking = { false })
+    motionArt = TrackArtStore(File(cacheDir, "motion_art"), io)
+    motionArt.ownOnly = true
+    notes = AlbumNotes(File(filesDir, AlbumNotes.FILE), io, { _, _ -> none }, { Triple(null, "", false) }, asking = { false })
+}
+
+/** A song's ISRC from an answer of Spotify's already kept, or null. */
+internal fun PcApp.isrcOf(key: String): String? = runCatching {
+    val id = TrackId(key)
+    if (id.source != Source.SPOTIFY) null else browse.spotify.saved("/tracks/${id.local}")?.optJSONObject("external_ids")?.optString("isrc")
+}.getOrNull()?.trim()?.ifEmpty { null }
+
+internal fun PcApp.makeLyrics() {
+    val korean = Locale.getDefault().language == "ko"
+    val http = LyricsHttp.URL
+    val ttmlMisses = Misses(File(cacheDir, "lyrics_ttml_miss.json"), AppleTtml.MISS_TTL_MS)
+    val isrcFind = IsrcFind(http, File(filesDir, IsrcFind.FILE))
+    val pick = SyncPick.default(http, ::isrcOf, ttmlMisses, isrcFind,
+        ytmLyrics = { v -> Ytm.catalog.lyrics(v) })
+    val fill = Fill.default(http, File(cacheDir, "lyrics_miss.json"), YtmStream::details)
+    LyricsTitle.file = File(filesDir, LyricsTitle.FILE)
+    fun wantKo() = korean && browse.lyrics.koTrans()
+    fun syncIds() = browse.lyrics.asked(sync = true)
+    // (what is laid on the synced lyrics found, or found without any)
+    fun laid(q: LyricsQuery, key: String, synced: Lyrics?): Lyrics? {
+        // (the synced lyrics show at once, the translation is laid on when it comes)
+        synced?.let { lyrics.early(key, it) }
+        if (lyrics.stopped(key)) return synced
+        return fill.run(q, synced, wantKo(), key, browse.lyrics.asked(sync = false), stop = { lyrics.stopped(key) })
+            ?.let { LyricsText.fitEnds(it, q.durationMs) }
+    }
+    lyrics = LyricsStore(File(cacheDir, "lyrics"), one("siren-lyrics"), { q, key ->
+        LyricsTrail.begin(key)
+        laid(q, key, pick.find(q, wantKo(), syncIds(), key))
+    }, forget = { fill.forget(it); ttmlMisses.forget(it) }, aheadIo = one("siren-lyrics-ahead"),
+        // (a song kept with another's lyrics asks Apple alone again)
+        first = pick.first(::syncIds, ::wantKo, lay = ::laid))
+    // (what comes of it is kept with each song's lyrics; its answers themselves only while the app runs)
+    val said = TranslationFile.open(null, SOUNDS_KEPT)
+    val madePron = MadePron(lyrics, one("siren-lyrics-sound"), { said }) { korean && browse.lyrics.online() }
+    lyrics.onFound = madePron::add
+    // (a song playing in place of one of Spotify's has that one's lyrics)
+    lyrics.asks = { t ->
+        YtmFallback.listSong(t.id.value)?.let { w ->
+            Track(TrackId.of(Source.SPOTIFY, w.uri.removePrefix("spotify:track:")), w.title, w.artist, w.album, if (t.durationMs > 0) t.durationMs else w.durationMs, w.art ?: t.artUrl, albumId = w.albumId)
+        } ?: t
+    }
+}
+
+internal fun PcApp.makeUpNext() {
+    upNext = UpNext(store, { api.call("GET", "/me/player/queue") },
+        fallback = { uri, id, title ->
+            ContextQueue.after(browse.spotify, uri, id, title)?.map {
+                Track(TrackId.of(Source.SPOTIFY, it.id), it.title, it.subtitle, it.albumName, it.durationMs, it.image, albumId = it.albumUri.substringAfter("spotify:album:", ""))
+            }
+        },
+        nameOf = { uri ->
+            val p = uri.split(":")
+            fun named(o: JSONObject, songs: Int) = o.optString("name").ifEmpty { null }?.let { it to maxOf(0, songs) }
+            when {
+                p.size == 3 && p[1] == "playlist" -> browse.spotify.get("/playlists/${p[2]}").let { named(it, Items.total(it)) }
+                p.size == 3 && p[1] == "album" -> browse.spotify.get("/albums/${p[2]}").let { named(it, it.optInt("total_tracks", 0)) }
+                else -> null
+            }
+        },
+        io = { io.execute(it) }, later = { ms, f -> main.postDelayed(f, ms) }, clock = SystemClock::elapsedRealtime)
+    browse.spotify.onQueueAdd = { main.post { upNext.changed() } }
+}
+
+
+private const val SOUNDS_KEPT = 2000u

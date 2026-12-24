@@ -353,9 +353,10 @@ private fun ArtistWideTop(latest: BrowseItem?, top: List<BrowseItem>, liked: (Br
         val side = (if (cardH > 0.dp) cardH else 240.dp).coerceAtMost(leftW - POPULAR_GAP.dp).coerceAtLeast(120.dp)
         val cardW = (maxWidth - PAGE_MARGIN.dp - side - POPULAR_GAP.dp * 2 - POPULAR_PEEK.dp).coerceAtLeast(200.dp)
         val state = rememberLazyListState()
+        val snap = rememberSnapFlingBehavior(state, SnapPosition.Start)
         LazyRow(state = state, contentPadding = PaddingValues(start = PAGE_MARGIN.dp, end = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(POPULAR_GAP.dp), flingBehavior = rememberSnapFlingBehavior(state, SnapPosition.Start),
-            verticalAlignment = Alignment.Top, modifier = Modifier.testTag(TAG_ARTIST_TOP_PAGES)) {
+            horizontalArrangement = Arrangement.spacedBy(POPULAR_GAP.dp), flingBehavior = snap,
+            verticalAlignment = Alignment.Top, modifier = Modifier.testTag(TAG_ARTIST_TOP_PAGES).mouseRail(state, snap)) {
             item(key = "latest") {
                 Column(Modifier.width(side)) {
                     RowTitle(ctx.getString(R.string.artist_latest), Modifier.testTag(TAG_ARTIST_LATEST_HEAD))

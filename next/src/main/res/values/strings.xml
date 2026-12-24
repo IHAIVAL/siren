@@ -18,6 +18,7 @@
     <string name="a11y_like">Like</string>
     <string name="a11y_add">Add to playlist</string>
     <string name="a11y_more">More</string>
+    <string name="a11y_back">Back</string>
     <string name="output_title">Play on</string>
     <string name="output_here">On this phone</string>
     <string name="output_connect">Spotify Connect devices</string>

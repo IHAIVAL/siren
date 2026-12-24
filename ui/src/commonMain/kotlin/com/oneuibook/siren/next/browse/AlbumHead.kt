@@ -73,9 +73,13 @@ internal const val TAG_ALBUM_ROW = "album_row"
 object AlbumHead {
     /** The cover's main colour (its first corner colour, as the page wash reads them), kept per picture; null until read. */
     @Composable
-    fun coverColour(url: String?): Int? {
+    fun coverColour(url: String?): Int? = coverColours(url).firstOrNull()
+
+    /** The cover's three colours, the main one first. */
+    @Composable
+    internal fun coverColours(url: String?): List<Int> {
         val kept = com.oneuibook.siren.next.keep.ColourKeep.of(LocalContext.current)
-        var col by remember(url) { mutableStateOf(url?.let { kept.get(it)?.firstOrNull() }) }
+        var col by remember(url) { mutableStateOf(url?.let { kept.get(it)?.toList() }.orEmpty()) }
         val life = LocalPageLife.current
         DisposableEffect(url) {
             var live = true
@@ -83,7 +87,7 @@ object AlbumHead {
                 if (live && b != null) {
                     val c = com.oneuibook.siren.next.art.CoverPalette.corners(b.asAndroidBitmap()).take(3)
                     // (S4: all of the page changes with it; so not while it grows out of its tile)
-                    if (c.isNotEmpty()) { life.land { if (live) col = c[0] }; kept.put(url, c.toIntArray()) }
+                    if (c.isNotEmpty()) { life.land { if (live) col = c }; kept.put(url, c.toIntArray()) }
                 }
             }
             onDispose { live = false }
@@ -254,7 +258,7 @@ object AlbumHead {
                 }
                 AheadMark(ahead, soft(look))
                 if (liked) Icon(BIcon.CHECK, look.accent, Modifier.size(24.dp), size = 16f)
-                if (more != null) Icon(BIcon.MORE_V, soft(look), Modifier.size(40.dp).pressable(Press.ICON, more), size = 18f)
+                if (more != null) Icon(BIcon.MORE_V, soft(look), Modifier.size(40.dp).pressable(Press.ICON, more, tip = stringResource(R.string.a11y_more)), size = 18f)
                 else Spacer(Modifier.width(14.dp))
             }
             Line(Modifier.padding(start = if (wide) 62.dp else 50.dp, end = if (wide) 28.dp else 16.dp))

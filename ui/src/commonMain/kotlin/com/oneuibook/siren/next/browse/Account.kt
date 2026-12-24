@@ -8,9 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -71,6 +69,7 @@ import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ui.CoverMoves
 import com.oneuibook.siren.next.ui.PlayerMotion
 import com.oneuibook.siren.next.ui.fingerDrag
+import com.oneuibook.siren.next.ui.tap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -283,7 +282,7 @@ fun AccountPopup(m: BrowseModel, a: BrowseActions) {
     val pop = if (look.dark) Color(0xFF161618) else Color(0xFFFAFAFC)
     val rim = if (look.dark) Color(0x33FFFFFF) else Color(0x24000000)
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null) { close() })
+        Box(Modifier.fillMaxSize().tap(Mark.NONE) { close() })
         val w = minOf(AccountSizes.WIDTH_DP.dp, maxWidth - 32.dp)
         Column(Modifier.align(Alignment.TopEnd).padding(top = top + LocalPageHead.current.room.coerceAtLeast(14.dp), end = 16.dp).width(w)
             .graphicsLayer {
@@ -292,7 +291,7 @@ fun AccountPopup(m: BrowseModel, a: BrowseActions) {
                 transformOrigin = TransformOrigin(1f, 0f)
             }
             .background(pop, RoundedCornerShape(AccountSizes.POP_R_DP.dp)).border(1.dp, rim, RoundedCornerShape(AccountSizes.POP_R_DP.dp))
-            .clickable(remember { MutableInteractionSource() }, null) {}) {
+            .tap(Mark.NONE) {}) {
             SourceToggle(m.modes, m.accountSwipe)
             ProfileCard(m, a) { close(it) }
             Row(Modifier.padding(start = AccountSizes.PAD_DP.dp, end = AccountSizes.PAD_DP.dp, top = AccountSizes.GAP_DP.dp, bottom = AccountSizes.PAD_DP.dp),

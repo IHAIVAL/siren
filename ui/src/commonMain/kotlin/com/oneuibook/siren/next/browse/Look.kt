@@ -40,11 +40,13 @@ data class Look(
     val accent: Color = Color(0xFFE92D44),
     /** A page's own background (the artist page's colour, ARTIST_PAGE_PLAN C1); null: the theme's. */
     val page: Color? = null,
+    /** The quieter letters' colour where they stand on a cover's own ground; null: the theme's. */
+    val second: Color? = null,
 ) {
     val bg = page ?: if (dark) Color(0xFF010102) else Color(0xFFF2F2F5)
     val card = if (dark) Color(0xFF17171A) else Color.White
     val text = if (dark) Color(0xFFFCFCFF) else Color(0xFF010102)
-    val text2 = if (dark) Color(0xFF99999E) else Color(0xFF77777A)
+    val text2 = second ?: if (dark) Color(0xFF99999E) else Color(0xFF77777A)
     val text3 = if (dark) Color(0x66EBEBF5) else Color(0x4D3C3C43)
     val chip = if (dark) Color(0xFF252528) else Color(0xFFE8E8ED)
     val separator = if (dark) Color(0x1EFFFFFF) else Color(0x10000000)
@@ -95,12 +97,18 @@ object Press {
     const val ROW = 0.98f
     private val release = CubicBezierEasing(0.22f, 0.25f, 0f, 1f)
 
-    /** [onLong]: a long press (a song's menu on cards, old setOnLongClickListener → trackMenu). */
+    /**
+     * [onLong]: a long press (a song's menu on cards, old setOnLongClickListener → trackMenu); at a PC the mouse's right button
+     * too. [tip]: what a button without words says there while the mouse rests on it; [mark]: how it shows the mouse.
+     */
     @OptIn(ExperimentalFoundationApi::class)
-    fun Modifier.pressable(scale: Float, onClick: (() -> Unit)?, label: String? = null, onLong: (() -> Unit)? = null): Modifier = if (onClick == null) this else composed {
+    fun Modifier.pressable(scale: Float, onClick: (() -> Unit)?, label: String? = null, onLong: (() -> Unit)? = null, tip: String? = label.takeIf { scale == ICON },
+                           mark: Mark = Mark.of(scale)): Modifier = if (onClick == null) this else composed {
         val src = remember { MutableInteractionSource() }
         val down by src.collectIsPressedAsState()
         val s by animateFloatAsState(if (down) scale else 1f, if (down) tween(100) else tween(350, easing = release), label = "press")
-        graphicsLayer { scaleX = s; scaleY = s }.combinedClickable(src, indication = null, onClickLabel = label, onLongClick = onLong, onClick = onClick)
+        val desk = LocalDesk.current
+        graphicsLayer { scaleX = s; scaleY = s }.then(if (desk == null) Modifier else Modifier.mark(mark, tip, onLong))
+            .combinedClickable(src, indication = null, onClickLabel = label, onLongClick = onLong, onClick = onClick)
     }
 }

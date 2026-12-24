@@ -1157,3 +1157,23 @@ fn why_no_picture_came_names_no_address() {
     let stopped = s.film(VID, &want(1080, 607), &at_once(), &stop);
     assert_eq!(stopped.err().as_deref(), Some("stopped"));
 }
+
+/// PC 0.8.1 (user 12-24 "유튜브 걍 안틀어짐"): the player and the quality line ask at once; when nobody gave the song, the one
+/// that waited asked for it all over again, and the song took twice as long to be given up.
+#[test]
+fn a_song_nobody_gives_is_given_up_once_for_all_that_wait_for_it() {
+    let (f, s) = made(false, |_| {
+        std::thread::sleep(Duration::from_millis(60));
+        says("UNPLAYABLE")
+    });
+    let one = |s: &Arc<Streams>| {
+        let s = s.clone();
+        std::thread::spawn(move || s.resolve(VID, false, 0).is_none())
+    };
+    let (a, b) = (one(&s), one(&s));
+    assert!(a.join().unwrap() && b.join().unwrap());
+    assert_eq!(f.calls.lock().unwrap().len(), CLIENTS.len());
+    // (asked for later, it is looked for again)
+    assert!(s.resolve(VID, false, 0).is_none());
+    assert_eq!(f.calls.lock().unwrap().len(), 2 * CLIENTS.len());
+}

@@ -1,30 +1,34 @@
 package com.oneuibook.siren.next.desktop
 
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerButton
+import androidx.compose.ui.input.pointer.PointerButtons
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerKeyboardModifiers
 import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
 import com.oneuibook.siren.next.SecureVault
 import com.oneuibook.siren.next.browse.Images
 import com.oneuibook.siren.next.core.ffi.writeTestWav
-import com.oneuibook.siren.next.layout.Classic
-import com.oneuibook.siren.next.layout.PlateauRows
-import com.oneuibook.siren.next.settings.PcSettings
+import com.oneuibook.siren.next.desktop.shell.PcShell
 import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.HttpResponse
 import com.oneuibook.siren.next.spotify.SpotifyApi
 import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.ui.MenuHost
 import com.oneuibook.siren.next.ui.PlayerMotion
-import org.jetbrains.skia.Bitmap
-import org.jetbrains.skia.EncodedImageFormat
-import org.jetbrains.skia.Image
-import org.junit.After
-import org.junit.Before
 import java.awt.Color
 import java.awt.EventQueue
 import java.awt.GradientPaint
@@ -34,6 +38,12 @@ import java.io.File
 import java.nio.file.Files
 import java.util.Locale
 import javax.imageio.ImageIO
+import kotlinx.coroutines.Dispatchers
+import org.jetbrains.skia.Bitmap
+import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.Image
+import org.junit.After
+import org.junit.Before
 
 /** The whole window on a handheld's 1280×720 dp, with the user's own songs. Pictures in build/outputs/pc-shell. */
 @OptIn(InternalComposeUiApi::class, ExperimentalComposeUiApi::class)
@@ -41,10 +51,14 @@ abstract class PcWindowRig {
     protected val dir: File = Files.createTempDirectory("siren").toFile()
     protected lateinit var app: PcApp
     protected lateinit var scene: ImageComposeScene
-    protected lateinit var motion: PlayerMotion
+    protected lateinit var menus: MenuHost
+    /** Where the app lies on the PC. */
+    protected open val home: PcPlace by lazy { PcPlace.of(File(dir, "app")) }
+    /** The user's Soloist, of which there is nothing yet. */
+    protected open val soloist by lazy { SoloistStage(File(dir, "app")) }
     private var clock = 0L
-    /** The layout of a first start. */
-    protected var first = 0
+    /** The machine's own, which the other tests of this process read their texts in. */
+    private val language = Locale.getDefault()
 
     @Before fun open() {
         Libraries.find()
@@ -55,20 +69,16 @@ abstract class PcWindowRig {
             ImageIO.write(cover(i / 3f, 600), "png", File(f, "cover.png"))
         }
         EventQueue.invokeAndWait {
-            app = PcApp(File(dir, "app"), spotify)
-            PcSettings.page = { _, page, padding, root -> PcSettingsPage(app, page, padding, root) }
+            app = PcApp(File(dir, "app"), spotify, home, soloist.files)
             app.browse.pickSource(Source.LOCAL)
-            first = app.layout.kind
-            app.layout.choose(1)
         }
         app.folders.load()
         scene = window(1280, 720)
     }
 
-    protected fun window(w: Int, h: Int) = ImageComposeScene(w, h, Density(1f)) {
-        val scope = rememberCoroutineScope()
-        motion = remember { PlayerMotion(scope) }
-        PcShell(app, given = motion)
+    // (its effects on the window's own thread, as in the app: by itself such a scene goes on wherever they come back, and changes what is being drawn)
+    protected fun window(w: Int, h: Int) = ImageComposeScene(w, h, Density(1f), coroutineContext = Dispatchers.Main) {
+        PcShell(app, menus = remember { MenuHost().also { menus = it } })
     }
 
     /** Signed in to a Spotify that answers from [answers]. */
@@ -117,18 +127,21 @@ abstract class PcWindowRig {
         }
     }
 
-    @After fun close() { EventQueue.invokeAndWait { scene.close() }; app.close(); dir.deleteRecursively() }
+    private val spoken = Locale.getDefault()
+    // (the language too is as it was: another test reads what is said in English)
+    @After fun close() { Locale.setDefault(spoken); EventQueue.invokeAndWait { scene.close() }; app.close(); dir.deleteRecursively(); Locale.setDefault(language) }
 
-    /** [seconds] of the window go by; what it shows then, also as a file by [name]. */
+    /** [seconds] of the window go by; what it shows then, also as a file by [name]. (Each picture is closed: they are megabytes the collector does not see.) */
     protected fun shot(name: String, seconds: Float = 1.5f): Bitmap {
-        lateinit var last: Image
+        var last: Image? = null
         repeat((seconds * 30).toInt()) {
-            EventQueue.invokeAndWait { clock += 33_000_000; last = scene.render(clock) }
+            EventQueue.invokeAndWait { clock += 33_000_000; last?.close(); last = scene.render(clock) }
             Thread.sleep(8)
         }
         File("build/outputs/pc-shell").mkdirs()
-        File("build/outputs/pc-shell/$name.png").writeBytes(last.encodeToData(EncodedImageFormat.PNG)!!.bytes)
-        return Bitmap.makeFromImage(last)
+        val picture = last!!
+        File("build/outputs/pc-shell/$name.png").writeBytes(picture.encodeToData(EncodedImageFormat.PNG)!!.bytes)
+        return Bitmap.makeFromImage(picture).also { picture.close() }
     }
 
     protected fun colours(b: Bitmap, left: Int = 0, right: Int = b.width) =
@@ -141,14 +154,105 @@ abstract class PcWindowRig {
     }
 
     protected fun tap(x: Float, y: Float, type: PointerType = PointerType.Touch) = EventQueue.invokeAndWait {
-        scene.sendPointerEvent(PointerEventType.Press, Offset(x, y), type = type, timeMillis = clock / 1_000_000)
-        scene.sendPointerEvent(PointerEventType.Release, Offset(x, y), type = type, timeMillis = clock / 1_000_000 + 40)
+        // (as the window hands a press on, a finger's too: [Touch])
+        scene.sendPointerEvent(PointerEventType.Press, Offset(x, y), type = type, timeMillis = clock / 1_000_000, buttons = PointerButtons(isPrimaryPressed = true), button = PointerButton.Primary)
+        scene.sendPointerEvent(PointerEventType.Release, Offset(x, y), type = type, timeMillis = clock / 1_000_000 + 40, buttons = PointerButtons(), button = PointerButton.Primary)
     }
 
-    protected fun rowPart(p: PlateauRows.Part, w: Float = 1280f, h: Float = 720f): Pair<Float, Float> {
-        val b = PlayRow.box(w, h)
-        val r = PlateauRows.of(b.w, 0f, PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H))[p].box
-        return b.l + r.cx to b.t + r.cy
+    /** The mouse, as Windows' own: moved, with its buttons down or not, or its wheel turned by [wheel] notches. */
+    protected fun mouse(what: PointerEventType, x: Float, y: Float, left: Boolean = false, right: Boolean = false, wheel: Float = 0f, ctrl: Boolean = false, shift: Boolean = false) = EventQueue.invokeAndWait {
+        app.desk.mouse = true
+        val button = when { what != PointerEventType.Press && what != PointerEventType.Release -> null; right -> PointerButton.Secondary; else -> PointerButton.Primary }
+        scene.sendPointerEvent(what, Offset(x, y), scrollDelta = Offset(0f, wheel), type = PointerType.Mouse, timeMillis = clock / 1_000_000 + ++after,
+            buttons = PointerButtons(isPrimaryPressed = left && what != PointerEventType.Release, isSecondaryPressed = right && what != PointerEventType.Release), button = button,
+            keyboardModifiers = PointerKeyboardModifiers(isCtrlPressed = ctrl, isShiftPressed = shift))
     }
-    protected fun press(p: PlateauRows.Part, w: Float = 1280f, h: Float = 720f) = rowPart(p, w, h).let { (x, y) -> tap(x, y) }
+
+    protected fun click(x: Float, y: Float, right: Boolean = false, ctrl: Boolean = false, shift: Boolean = false) {
+        mouse(PointerEventType.Move, x, y, ctrl = ctrl, shift = shift)
+        mouse(PointerEventType.Press, x, y, left = !right, right = right, ctrl = ctrl, shift = shift)
+        mouse(PointerEventType.Release, x, y, left = !right, right = right, ctrl = ctrl, shift = shift)
+    }
+
+    protected fun twice(x: Float, y: Float) { click(x, y); click(x, y) }
+
+    /** [text] written into the field that has the keyboard, letter by letter as Windows sends them. */
+    protected fun write(text: String) = EventQueue.invokeAndWait {
+        for (c in text) {
+            val typed = java.awt.event.KeyEvent(javax.swing.JPanel(), java.awt.event.KeyEvent.KEY_TYPED, clock / 1_000_000, 0, java.awt.event.KeyEvent.VK_UNDEFINED, c)
+            scene.sendKeyEvent(KeyEvent(Key.Unknown, KeyEventType.Unknown, codePoint = c.code, nativeEvent = typed))
+        }
+    }
+
+    /** Pressed at [x], [y0] and drawn to [x1], [y1], by a finger or by the mouse. */
+    protected fun draw(x: Float, y0: Float, y1: Float, finger: Boolean, x1: Float = x) {
+        val steps = 12
+        for (i in 0..steps) {
+            val at = Offset(x + (x1 - x) * i / steps, y0 + (y1 - y0) * i / steps)
+            val what = if (i == 0) PointerEventType.Press else PointerEventType.Move
+            if (!finger) mouse(what, at.x, at.y, left = true)
+            else EventQueue.invokeAndWait { app.desk.mouse = false; scene.sendPointerEvent(what, at, type = PointerType.Touch, timeMillis = clock / 1_000_000 + ++after) }
+            frame()
+        }
+        if (!finger) mouse(PointerEventType.Release, x1, y1, left = true)
+        else EventQueue.invokeAndWait { scene.sendPointerEvent(PointerEventType.Release, Offset(x1, y1), type = PointerType.Touch, timeMillis = clock / 1_000_000 + ++after) }
+    }
+
+    /** A key as the window has it ([Main]): the app's own first, what is in the window, the rest. */
+    protected fun key(k: Key, ctrl: Boolean = false, alt: Boolean = false, shift: Boolean = false, up: Boolean = true): Boolean {
+        var taken = false
+        EventQueue.invokeAndWait {
+            for (what in if (up) listOf(KeyEventType.KeyDown, KeyEventType.KeyUp) else listOf(KeyEventType.KeyDown)) {
+                val e = KeyEvent(k, what, isCtrlPressed = ctrl, isAltPressed = alt, isShiftPressed = shift)
+                val by = app.shortcuts.first(e) || scene.sendKeyEvent(e) || app.shortcuts.rest(e)
+                if (what == KeyEventType.KeyDown) taken = by
+            }
+        }
+        return taken
+    }
+
+    private var after = 0L
+    private fun frame() { EventQueue.invokeAndWait { clock += 16_000_000; scene.render(clock).close() } }
+
+    /** Where what is marked [tag] (or says [words]) stands in the window, in its pixels: the first of them, or the one that [which] takes. */
+    protected fun find(tag: String? = null, words: String? = null, which: (SemanticsNode) -> Boolean = { true }): Rect =
+        findAll(tag, words, which).firstOrNull() ?: throw AssertionError("nothing ${tag ?: words} in the window")
+
+    protected fun findAll(tag: String? = null, words: String? = null, which: (SemanticsNode) -> Boolean = { true }): List<Rect> {
+        val found = ArrayList<Rect>()
+        EventQueue.invokeAndWait {
+            fun walk(n: SemanticsNode) {
+                val c = n.config
+                // (kept, but not there for anyone: under what lies over the whole window)
+                if (c.isClearingSemantics) return
+                val hit = (tag == null || c.getOrNull(SemanticsProperties.TestTag) == tag) &&
+                    (words == null || c.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == words } || words in c.getOrNull(SemanticsProperties.ContentDescription).orEmpty())
+                if (hit && !n.boundsInWindow.isEmpty && which(n)) found += n.boundsInWindow
+                n.children.forEach(::walk)
+            }
+            for (o in scene.semanticsOwners) walk(o.unmergedRootSemanticsNode)
+        }
+        return found
+    }
+
+    /** What says something of itself within [tag]: its words or its name, and where it stands. Of one inside another only the inner one. */
+    protected fun parts(tag: String): List<Pair<String, Rect>> {
+        val out = ArrayList<Pair<String, Rect>>()
+        EventQueue.invokeAndWait {
+            fun name(n: SemanticsNode) = n.config.let { c -> c.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull() ?: c.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text }
+            fun inside(n: SemanticsNode): Boolean {
+                val within = n.children.map(::inside).any { it }
+                if (within) return true
+                val says = name(n)?.takeIf { it.isNotEmpty() } ?: return false
+                if (!n.boundsInWindow.isEmpty) out += says to n.boundsInWindow
+                return true
+            }
+            fun walk(n: SemanticsNode) { if (n.config.getOrNull(SemanticsProperties.TestTag) == tag) inside(n) else n.children.forEach(::walk) }
+            for (o in scene.semanticsOwners) walk(o.unmergedRootSemanticsNode)
+        }
+        return out
+    }
+
+    /** The mouse on what is marked [tag] or says [words]. */
+    protected fun press(tag: String? = null, words: String? = null, right: Boolean = false) = find(tag, words).center.let { click(it.x, it.y, right) }
 }

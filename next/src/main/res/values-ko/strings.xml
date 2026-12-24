@@ -18,6 +18,7 @@
     <string name="a11y_like">좋아요</string>
     <string name="a11y_add">플레이리스트에 추가</string>
     <string name="a11y_more">더보기</string>
+    <string name="a11y_back">뒤로</string>
     <string name="output_title">재생 기기 선택</string>
     <string name="output_here">이 휴대폰에서</string>
     <string name="output_connect">Spotify Connect 기기</string>

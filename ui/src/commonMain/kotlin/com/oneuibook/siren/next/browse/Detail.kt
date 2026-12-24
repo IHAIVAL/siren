@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.ui.MenuEntry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -121,8 +122,10 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
     val ytmAbout = (ytmPage as? Loaded.Ok)?.value?.about.orEmpty()
     val tracks = (got as? Loaded.Ok)?.value.orEmpty()
     if (tracks.isNotEmpty() && !ytm) PageEffect(tracks) { m.liked.check(tracks.filter { it.isTrack }.map { it.id }) }
-    fun play(i: Int, shuffle: Boolean = false) {
+    // ([order]: a table's own order of them, or only what was found in it)
+    fun play(i: Int, shuffle: Boolean = false, order: List<Int>? = null) {
         if (tracks.isEmpty()) return
+        @Suppress("NAME_SHADOWING") val tracks = order?.map { tracks[it] } ?: tracks
         if (ytm) {
             // (the page's songs from YouTube Music's stream, the rest of the page as the queue)
             val songs = tracks.map { com.oneuibook.siren.next.ytm.Ytm.ytmItem(it) }
@@ -130,7 +133,7 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
             return
         }
         val uris = tracks.map { it.uri }
-        if (shuffle) a.playUris(uris.shuffled(), 0) else a.playContext(item.uri, uris.getOrNull(i), uris, i)
+        if (shuffle) a.playUris(uris.shuffled(), 0) else if (order != null) a.playUris(uris, i) else a.playContext(item.uri, uris.getOrNull(i), uris, i)
     }
     var pageMenu by remember { mutableStateOf(false) }
     // (b83 item 7, user 12-12 "움직이는 커버 여기서도 보여야하는데": Apple Music's moving cover of the same album, matched by
@@ -160,7 +163,41 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
     val sharable = m.playlists != null && tracks.any { it.isTrack || ItemMenu.isYtmSong(it) }
     // (docs/UNIFIED_MODE_PLAN.md §4.4: a service's playlist copied into one of the app's own, whatever plays its songs)
     val bringable = m.playlists != null && !isAlbum && !DetailLoad.isShow(item) && tracks.any { com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromItem(it) != null }
-    if (isAlbum) AlbumBody(m, a, item, padding, got, tracks, liked, albumArtist, motionClip, albumNotes, { notesOpen = true },
+    val ytmHere = (ytmPage as? Loaded.Ok)?.value?.takeIf { isAlbum }
+    fun like(was: Boolean) {
+        albumLiked = !was
+        likeScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching { m.spotify.change(if (was) "DELETE" else "PUT", "/me/library?uris=" + com.oneuibook.siren.next.spotify.SpotifyBrowse.enc(item.uri)) }.isSuccess
+            }
+            if (!ok) { albumLiked = was; m.menu.say(R.string.action_failed) }
+        }
+    }
+    // (an album's songs come without the album's picture and name)
+    fun addAll() {
+        val album = DetailLoad.isAlbum(item)
+        val songs = tracks.filter { it.isTrack || ItemMenu.isYtmSong(it) }.map { t ->
+            t.copy(image = t.image ?: item.image, albumName = t.albumName.ifEmpty { if (album) item.title else "" },
+                albumUri = t.albumUri.ifEmpty { if (album) item.uri else "" })
+        }
+        m.menu.sharing = SharePick(songs, item.title, item.image)
+    }
+    val table = tabled()
+    if (table) {
+        // (what the last answers of Spotify say of it, if they do: a page opened asks nothing more for its ♡)
+        if (spotifyAlbum) PageEffect(item.uri) {
+            withContext(Dispatchers.IO) { runCatching { m.spotify.fromSaved { SavedLists.albumSaved(m.spotify, item.id) } }.getOrNull() }?.let { if (albumLiked == null) albumLiked = it }
+        }
+        val save = ytmHere?.let { ytmAlbumSave(m, opened, it) }
+        DetailTable(m, a, item, padding, got, tracks, liked, isAlbum, albumArtist, motionClip, albumNotes, { notesOpen = true },
+            TableDoes({ order, i -> play(i ?: 0, false, order) }, { order -> play(0, true, order) }),
+            buildList {
+                if (spotifyAlbum) add(albumLiked.let { was -> HeadButton(if (was == true) BIcon.HEART_FILL else BIcon.HEART, stringResource(if (was == true) R.string.album_unlike else R.string.album_like), TAG_DESK_LIKE, was == true) { like(was == true) } })
+                else if (save != null) add(HeadButton(if (save.first) BIcon.HEART_FILL else BIcon.HEART, stringResource(if (save.first) R.string.ytm_album_unsave else R.string.ytm_album_save), TAG_DESK_LIKE, save.first, save.second))
+                if (sharable && !DetailLoad.isShow(item)) add(HeadButton(BIcon.PLUS, stringResource(R.string.upl_add_all), TAG_ALBUM_ADD) { addAll() })
+                add(HeadButton(BIcon.MORE, stringResource(R.string.a11y_more), TAG_DESK_MORE) { pageMenu = true })
+            }) { attempt++ }
+    } else if (isAlbum) AlbumBody(m, a, item, padding, got, tracks, liked, albumArtist, motionClip, albumNotes, { notesOpen = true },
         { i, sh -> play(i, sh) }, if (sharable || spotifyAlbum || ytm) ({ pageMenu = true }) else null, { attempt++ })
     else PageFrame(item.title, padding, onBack = { m.back() }) {
         item(key = "head") {
@@ -182,7 +219,7 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
                         // (old DetailPage menu's "공용 플레이리스트에 모두 추가", PORT_PLAN 3.2: the page's songs into a shared playlist)
                         if (bringable || (sharable && !DetailLoad.isShow(item))) {
                             Spacer(Modifier.width(4.dp))
-                            Icon(BIcon.MORE, look.text2, Modifier.size(48.dp).pressable(Press.ICON, { pageMenu = true }), size = 18f)
+                            Icon(BIcon.MORE, look.text2, Modifier.size(48.dp).pressable(Press.ICON, { pageMenu = true }, tip = stringResource(R.string.a11y_more)), size = 18f)
                         }
                     }
                 }
@@ -206,32 +243,37 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
         }
     }
     if (notesOpen && albumNotes != null) AlbumNotesView.Whole(m, item.uri, item.title, item.image, albumNotes) { notesOpen = false }
-    if (pageMenu) OverBars(m, "detail_menu") { Sheet(key = "detail_menu:" + item.uri, title = item.title, subtitle = item.subtitle, art = item.image, onClose = { pageMenu = false }) { dismiss ->
+    if (pageMenu) OverBars(m, "detail_menu") {
         val was = albumLiked
-        if (spotifyAlbum && was != null) SheetRow(stringResource(if (was) R.string.album_unlike else R.string.album_like), if (was) BIcon.HEART_FILL else BIcon.HEART) {
-            dismiss()
-            albumLiked = !was
-            likeScope.launch {
-                val ok = withContext(Dispatchers.IO) {
-                    runCatching { m.spotify.change(if (was) "DELETE" else "PUT", "/me/library?uris=" + com.oneuibook.siren.next.spotify.SpotifyBrowse.enc(item.uri)) }.isSuccess
-                }
-                if (!ok) { albumLiked = was; m.menu.say(R.string.action_failed) }
+        MenuSheet(key = "detail_menu:" + item.uri, title = item.title, subtitle = item.subtitle, art = item.image, rows = buildList {
+            if (spotifyAlbum && was != null) add(MenuEntry(stringResource(if (was) R.string.album_unlike else R.string.album_like), if (was) BIcon.HEART_FILL else BIcon.HEART) { like(was) })
+            if (ytmHere != null) addAll(ytmAlbumRows(m, a, opened, ytmHere))
+            if (sharable) add(MenuEntry(stringResource(R.string.upl_add_all), BIcon.LIST) { addAll() })
+            if (bringable) add(MenuEntry(stringResource(R.string.upl_bring), BIcon.UNIFIED) { m.bring(item) })
+            // (a table's page has no bar with buttons for these)
+            if (table) {
+                if (albumNotes != null) add(MenuEntry(stringResource(R.string.album_notes_source), BIcon.INFO) { notesOpen = true })
+                if (item.uri.startsWith("spotify:")) add(MenuEntry(stringResource(R.string.open_in_spotify), BIcon.LINK) { ItemMenu.openInSpotify(ctx, item.uri) })
+                if (ItemMenu.webUrl(item.uri) != null || YtmPages.webUrl(item) != null) add(MenuEntry(stringResource(R.string.share), BIcon.LINK) { if (!ItemMenu.share(ctx, item)) m.menu.say(R.string.action_failed) })
+                if (app != null && spotifyAlbum && com.oneuibook.siren.next.art.MyMotionStore.Keys.album(albumArtist, item.title) != null)
+                    add(MenuEntry(stringResource(R.string.my_motion_album_page), BIcon.ALBUM) { app.myMotionAsk = MyMotionAsk(null, albumArtist, item.title, item.image) })
             }
+        }) { pageMenu = false }
+    }
+}
+
+/** Whether a YouTube Music album is in the account's library, and what puts it there or takes it out; null: no account, or not known. */
+@Composable
+private fun ytmAlbumSave(m: BrowseModel, item: BrowseItem, page: YtmPages.Page): Pair<Boolean, () -> Unit>? {
+    val was = YtmPages.kept(item.uri)?.saved ?: page.saved
+    if (was == null || page.listId.isEmpty() || !com.oneuibook.siren.next.ytm.Ytm.catalog.signedIn) return null
+    return was to {
+        m.ui.launch {
+            val now = withContext(Dispatchers.IO) { runCatching { YtmPages.saveAlbum(item, page, !was) }.getOrNull() }
+            m.menu.say(if (now != !was) R.string.action_failed else if (now) R.string.ytm_album_saved else R.string.ytm_album_unsaved)
         }
-        val page = (ytmPage as? Loaded.Ok)?.value
-        if (ytm && isAlbum && page != null) YtmAlbumRows(m, a, opened, page, dismiss)
-        if (sharable) SheetRow(stringResource(R.string.upl_add_all), BIcon.LIST) {
-            dismiss()
-            val album = DetailLoad.isAlbum(item)
-            // (an album's songs come without the album's picture and name)
-            val songs = tracks.filter { it.isTrack || ItemMenu.isYtmSong(it) }.map { t ->
-                t.copy(image = t.image ?: item.image, albumName = t.albumName.ifEmpty { if (album) item.title else "" },
-                    albumUri = t.albumUri.ifEmpty { if (album) item.uri else "" })
-            }
-            m.menu.sharing = SharePick(songs, item.title, item.image)
-        }
-        if (bringable) SheetRow(stringResource(R.string.upl_bring), BIcon.UNIFIED) { dismiss(); m.bring(item) }
-    } }
+        Unit
+    }
 }
 
 /**
@@ -239,20 +281,12 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
  * account's library or out of it, into what plays, and its page in YouTube Music's app.
  */
 @Composable
-private fun YtmAlbumRows(m: BrowseModel, a: BrowseActions, item: BrowseItem, page: YtmPages.Page, dismiss: () -> Unit) {
+private fun ytmAlbumRows(m: BrowseModel, a: BrowseActions, item: BrowseItem, page: YtmPages.Page): List<MenuEntry> = buildList {
     val ctx = LocalContext.current
-    val was = YtmPages.kept(item.uri)?.saved ?: page.saved
-    if (was != null && page.listId.isNotEmpty() && com.oneuibook.siren.next.ytm.Ytm.catalog.signedIn)
-        SheetRow(stringResource(if (was) R.string.ytm_album_unsave else R.string.ytm_album_save), if (was) BIcon.HEART_FILL else BIcon.HEART) {
-            dismiss()
-            m.ui.launch {
-                val now = withContext(Dispatchers.IO) { runCatching { YtmPages.saveAlbum(item, page, !was) }.getOrNull() }
-                m.menu.say(if (now != !was) R.string.action_failed else if (now) R.string.ytm_album_saved else R.string.ytm_album_unsaved)
-            }
-        }
-    SheetRow(stringResource(R.string.play_next), BIcon.PLAYLIST_GO) { dismiss(); m.menu.enqueueAll(a, page.songs, true) }
-    SheetRow(stringResource(R.string.add_to_queue), BIcon.LIST) { dismiss(); m.menu.enqueueAll(a, page.songs, false) }
-    SheetRow(stringResource(R.string.open_in_ytm), BIcon.LINK) { dismiss(); ItemMenu.openInYtm(ctx, item) }
+    ytmAlbumSave(m, item, page)?.let { (was, save) -> add(MenuEntry(stringResource(if (was) R.string.ytm_album_unsave else R.string.ytm_album_save), if (was) BIcon.HEART_FILL else BIcon.HEART, run = save)) }
+    add(MenuEntry(stringResource(R.string.play_next), BIcon.PLAYLIST_GO) { m.menu.enqueueAll(a, page.songs, true) })
+    add(MenuEntry(stringResource(R.string.add_to_queue), BIcon.LIST) { m.menu.enqueueAll(a, page.songs, false) })
+    add(MenuEntry(stringResource(R.string.open_in_ytm), BIcon.LINK) { ItemMenu.openInYtm(ctx, item) })
 }
 
 /**

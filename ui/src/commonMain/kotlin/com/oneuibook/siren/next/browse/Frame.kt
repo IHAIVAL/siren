@@ -1,12 +1,16 @@
 package com.oneuibook.siren.next.browse
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
@@ -99,7 +103,7 @@ internal object Composed {
  * them show "‹ Title" in the bar (old Page + Header). Scrolled, the bar washes the page under it (old header's wash).
  */
 @Composable
-fun PageFrame(
+internal fun PageFrame(
     title: String,
     padding: PaddingValues,
     onBack: (() -> Unit)? = null,
@@ -148,14 +152,16 @@ fun PageFrame(
     val pull = remember { Pull() }
     val scope = rememberCoroutineScope()
     val busy by androidx.compose.runtime.rememberUpdatedState(refreshBusy)
-    val pullConn = remember(onRefresh) { onRefresh?.let { pull.connection(dens.density, scope, { busy() }, it) } }
+    // (the wheel turned on at the list's top is no pull)
+    val desk = LocalDesk.current
+    val pullConn = remember(onRefresh) { onRefresh?.let { pull.connection(dens.density, scope, { busy() }, { desk?.mouse == true }, it) } }
     // (the split's opening: the background's glows and the account picture go to where the narrower page has them)
     val move = LocalSplitMove.current
     var pageW by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     // (2.5.1 A-2, design C: on home the page's background, its wash, is what the cards' frosted glass blurs, kept as a
     // source of its own under the list; elsewhere there is none and the cards stay as they were)
     val cardBack = if (LocalCardGlass.current) rememberHazeState() else null
-    Box(Modifier.fillMaxSize().onSizeChanged { pageW = it.width }) {
+    Box(Modifier.fillMaxSize().onSizeChanged { pageW = it.width }.then(desk?.wheel(state) ?: Modifier)) {
         val breath = LocalWashBreath.current
         val washWidth: (Float) -> Float = { full -> move?.let { it.at(full / dens.density, full, it.toW * dens.density) } ?: full }
         // (2.5.2 R4: the glass cards blur a wash that holds still, at the breath's middle; the breathing wash is drawn over
@@ -227,7 +233,7 @@ fun PageFrame(
         if (pin != null && pinTop > 0.dp) Box(Modifier.pageStart(head).padding(top = top + 64.dp).fillMaxWidth().height(pinTop).background(look.bg)) { pin() }
         else if (pin != null && pinStart > 0.dp) Box(Modifier.pageStart(head).padding(remember(padding, top) { FootPadding(PaddingValues(top = top + 64.dp)) { padding.calculateBottomPadding() } }).width(pinStart).fillMaxHeight()) { pin() }
         Row(Modifier.pageStart(head).fillMaxWidth().padding(top = top + 14.dp).height(46.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (onBack != null) Box(Modifier.padding(start = 16.dp).size(44.dp).pressable(Press.ICON, onBack).semantics { contentDescription = "back" }
+            if (onBack != null) Box(Modifier.padding(start = 16.dp).size(44.dp).pressable(Press.ICON, onBack, tip = stringResource(R.string.a11y_back)).semantics { contentDescription = "back" }
                 .then(if (roundBar) Modifier.background(roundTint(look), SquircleShape) else Modifier),
                 contentAlignment = Alignment.Center) { Icon(BIcon.BACK, look.text, Modifier.size(24.dp)) }
             Box(Modifier.weight(1f).padding(start = if (onBack != null) 6.dp else 22.dp, end = 12.dp).graphicsLayer { alpha = titleA }) {
@@ -239,6 +245,11 @@ fun PageFrame(
             }.testTag(TAG_AVATAR).padding(end = 16.dp)) { avatar() }
         }
         if (onRefresh != null) Box(Modifier.pageStart(head)) { PullBadge(pull, top) }
+        // (from under the bar's title to where the list ends)
+        val barTop = top + 64.dp
+        if (desk != null) Box(Modifier.pageStart(head).padding(remember(padding, barTop) { FootPadding(PaddingValues(top = barTop)) { padding.calculateBottomPadding() + 8.dp } }).fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
+            DeskBar(state, Modifier.fillMaxHeight())
+        }
     }
 }
 
@@ -337,7 +348,7 @@ internal class Pull {
     val shown = Animatable(0f)
     var refreshing by mutableStateOf(false)
 
-    fun connection(density: Float, scope: CoroutineScope, busy: () -> Boolean, onRefresh: () -> Unit) = object : NestedScrollConnection {
+    fun connection(density: Float, scope: CoroutineScope, busy: () -> Boolean, wheel: () -> Boolean = { false }, onRefresh: () -> Unit) = object : NestedScrollConnection {
         fun dist() = minOf(104f * density, maxOf(0f, (raw - 14f * density) * 0.55f))
         override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
             if (raw <= 0f || available.y >= 0f || source != NestedScrollSource.UserInput) return Offset.Zero
@@ -349,7 +360,7 @@ internal class Pull {
         override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
             if (source != NestedScrollSource.UserInput) return Offset.Zero
             if (consumed.y != 0f && raw <= 0f) moved = true
-            if (available.y <= 0f || refreshing || moved) return Offset.Zero
+            if (available.y <= 0f || refreshing || moved || wheel()) return Offset.Zero
             raw += available.y
             scope.launch { shown.snapTo(dist()) }
             return Offset(0f, available.y)
@@ -392,7 +403,7 @@ private fun PullBadge(p: Pull, top: Dp) {
  */
 @Composable
 fun Avatar(mode: BrowseMode, modifier: Modifier = Modifier, size: Dp = 46.dp, onClick: () -> Unit, face: @Composable () -> Unit) {
-    Box(Modifier.size(size).then(modifier).pressable(Press.ICON, onClick).semantics { contentDescription = "account" }) {
+    Box(Modifier.size(size).then(modifier).pressable(Press.ICON, onClick, tip = stringResource(R.string.set_account)).semantics { contentDescription = "account" }) {
         Box(Modifier.fillMaxSize().clip(CircleShape)) { face() }
         ModeBadge(mode, Modifier.align(Alignment.BottomEnd).offset(x = 2.dp, y = 2.dp).size(size * 0.38f))
     }

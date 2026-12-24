@@ -3,8 +3,6 @@ package com.oneuibook.siren.next.ui
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.layout.lerp
 import com.oneuibook.siren.next.ci.ciMark
+import com.oneuibook.siren.next.browse.Mark
 
 /**
  * The now-playing strip under the plateau, as the old player drew it (NowPlaying GlassChip actionPill / wideStrip and
@@ -99,7 +98,7 @@ fun NowStrip(
     val one = wide >= 0.5f
     Box(
         modifier.offset(box.l.dp, box.t.dp).requiredSize(box.w.dp, box.h.dp).ciMark("strip").graphicsLayer { this.alpha = alpha }
-            .clickable(remember { MutableInteractionSource() }, null, onClick = onPill),
+            .tap(Mark.NONE, onClick = onPill),
     ) {
         // (old GlassChip card / sheet: the plateau's dark glass, light frost in the light theme, over what is behind
         // blurred 28dp, the cover's wash, a soft shadow; no light rim, a hairline in the light theme only)
@@ -143,7 +142,7 @@ fun NowStrip(
         if (oneLine) BasicText(output.name, Modifier.offset((iconL + STRIP_OUT_INTO_ICON - outW).dp, (iconCy - (measure.measure(output.name, outStyle).size.height / dpx) / 2f).dp)
             .testTag(TAG_STRIP_OUT), style = outStyle, maxLines = 1)
         Box(Modifier.offset(iconL.dp, (iconCy - StripOut.TOUCH / 2f).dp).size(StripOut.TOUCH.dp, StripOut.TOUCH.dp).testTag(TAG_STRIP_ICON).ciMark("strip_out").menuAnchor("strip_out")
-            .clickable(remember { MutableInteractionSource() }, null, onClick = onOutput),
+            .tap(Mark.PLAYER_ICON, onClick = onOutput),
             contentAlignment = Alignment.Center) { GlyphIcon(output.glyph, ink.copy(alpha = 0.9f), Modifier.size(24.dp)) }
         val textW = (iconL - textL - 4f).coerceAtLeast(10f)
         if (!one) {
@@ -156,12 +155,12 @@ fun NowStrip(
                 val topStyle = if (names) labelStyle.copy(color = ink.copy(alpha = 0.8f)) else labelStyle
                 androidx.compose.foundation.layout.Row {
                     BasicText(if (names) "$from · ${output.name}" else from,
-                        Modifier.weight(1f, fill = false).clickable(remember { MutableInteractionSource() }, null, onClick = if (names) onOutput else onTap),
+                        Modifier.weight(1f, fill = false).tap(if (names) onOutput else onTap),
                         style = topStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (countUp) BasicText(" · $countText", style = topStyle, maxLines = 1)
                 }
                 // (old fromCount: the number of songs after the name, on its baseline, 8dp on)
-                androidx.compose.foundation.layout.Row(Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = onTap)) {
+                androidx.compose.foundation.layout.Row(Modifier.tap(onTap)) {
                     BasicText(name, Modifier.weight(1f, fill = false).alignByBaseline(), style = nameStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (countText.isNotEmpty() && !countUp) BasicText(countText, Modifier.padding(start = 8.dp).alignByBaseline(), style = countStyle, maxLines = 1)
                 }
@@ -173,12 +172,12 @@ fun NowStrip(
             val room = iconL - textL + WIDE_INTO_ICON
             // (the same two styles as the phone strip's playlist and output, so the text does not change as the strip widens)
             val fit = StripWide.fit(nameM.size.width / dpx, if (output.name.isEmpty()) 0f else outW, room)
-            Box(Modifier.offset(textL.dp, 0.dp).requiredSize(fit.name.dp, box.h.dp).clickable(remember { MutableInteractionSource() }, null, onClick = onTap),
+            Box(Modifier.offset(textL.dp, 0.dp).requiredSize(fit.name.dp, box.h.dp).tap(onTap),
                 contentAlignment = Alignment.CenterStart) {
                 BasicText(name, Modifier.testTag(TAG_STRIP_NAME), style = nameStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (fit.out > 0f) Box(Modifier.offset((textL + room - fit.out).dp, 0.dp).requiredSize(fit.out.dp, box.h.dp)
-                .clickable(remember { MutableInteractionSource() }, null, onClick = onOutput), contentAlignment = Alignment.CenterEnd) {
+                .tap(onOutput), contentAlignment = Alignment.CenterEnd) {
                 BasicText(output.name, Modifier.testTag(TAG_STRIP_OUT), style = outStyle.copy(textAlign = TextAlign.End), maxLines = 1,
                     overflow = TextOverflow.Ellipsis)
             }

@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.ui
 
+import com.oneuibook.siren.next.browse.DeskSide
 import com.oneuibook.siren.next.layout.LyricsLook
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -291,10 +292,12 @@ fun LyricsPage(
     if (lines.none { !it.credit && it.startMs >= 0 }) {
         // (b68 item 15, user "가사 중침 조건: 싱크 없음": the library keeps LIB_INSET inside its view on either side for its
         // lines, header and footer; the plain list does the same, so its letters start where synced ones do)
+        val scroll = rememberScrollState()
         // (the width before the lines: each is broken where it pauses, [LineWrap], as the library breaks synced ones)
         BoxWithConstraints(modifier, propagateMinConstraints = true) {
-            Plain(lines, constraints.maxWidth, style, header, footer, onShare)
+            Plain(scroll, lines, constraints.maxWidth, style, header, footer, onShare)
         }
+        DeskSide(scroll, modifier)
         return
     }
     val lyrics = remember(lines) { LyricsAcc.convert(lines) }
@@ -334,10 +337,10 @@ fun LyricsPage(
 
 /** Lyrics without timing: a plain list to scroll, in a view [width] px wide. */
 @Composable
-private fun Plain(lines: List<Shown>, width: Int, style: LyricsStyle, header: (@Composable () -> Unit)?, footer: (@Composable () -> Unit)?,
+private fun Plain(scroll: androidx.compose.foundation.ScrollState, lines: List<Shown>, width: Int, style: LyricsStyle, header: (@Composable () -> Unit)?, footer: (@Composable () -> Unit)?,
                   onShare: ((List<Shown>, Int) -> Unit)?) {
     val (main, sub) = remember(style) { styles(style) }
-    Column(Modifier.verticalScroll(rememberScrollState())
+    Column(Modifier.verticalScroll(scroll)
         .padding(start = LyricsLook.LIB_INSET.dp, end = LyricsLook.LIB_INSET.dp, top = 8.dp, bottom = 48.dp)) {
         header?.let { Box(Modifier.padding(top = 14.dp)) { it() } }
         val back = backStyle(style)

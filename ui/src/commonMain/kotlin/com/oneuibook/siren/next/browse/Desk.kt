@@ -1,0 +1,360 @@
+package com.oneuibook.siren.next.browse
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.FlingBehavior
+import androidx.compose.foundation.gestures.ScrollableDefaults
+import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.focus.FocusEventModifierNode
+import androidx.compose.ui.focus.FocusProperties
+import androidx.compose.ui.focus.FocusPropertiesModifierNode
+import androidx.compose.ui.focus.FocusState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
+import androidx.compose.ui.node.DelegatingNode
+import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.PointerInputModifierNode
+import androidx.compose.ui.node.currentValueOf
+import androidx.compose.ui.node.invalidateDraw
+import androidx.compose.ui.node.requireLayoutCoordinates
+import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import com.oneuibook.siren.next.ui.LocalMenus
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+
+/**
+ * What a PC has beside a phone: a mouse and a keyboard (docs/PC_REBUILD_PLAN.md §3.5). The PC's window provides one; on the
+ * phone [LocalDesk] is null, and everything here that asks for it leaves the screens there as they are.
+ */
+@Stable
+abstract class Desk {
+    /** The mouse was the last at the window (false: a finger, or nobody yet). What only a mouse uses comes and goes with it. */
+    var mouse by mutableStateOf(false)
+    /** The words beside the button the mouse rests on; the window draws them. */
+    var tip by mutableStateOf<Tip?>(null)
+        internal set
+
+    /** [at]: the button, px in the window. */
+    class Tip(val text: String, val at: Rect)
+
+    /** What the mouse carries (songs of a table on their way to another place); the window draws it beside the pointer. */
+    var carried by mutableStateOf<Carried?>(null)
+        internal set
+
+    /** [count]: how many, where they are more than one. */
+    class Carried(val text: String, val count: Int) {
+        /** The pointer, px in the window. */
+        var at by mutableStateOf(Offset.Zero)
+    }
+
+    /** The lists that take the keys no button or text field took ([TrackTable]); the page opened last has them. */
+    private val lists = ArrayList<(KeyEvent) -> Boolean>()
+
+    internal fun listen(list: (KeyEvent) -> Boolean) { lists += list }
+    internal fun leave(list: (KeyEvent) -> Boolean) { lists -= list }
+
+    /** A key for the list on the page. True: it did something with it. */
+    fun key(e: KeyEvent): Boolean = lists.lastOrNull()?.invoke(e) ?: false
+
+    /** [ink]: the colour of what is written there. */
+    @Composable abstract fun Bar(list: LazyListState, modifier: Modifier, ink: Color)
+    @Composable abstract fun Bar(page: ScrollState, modifier: Modifier, ink: Color)
+
+    /** The wheel over a page that goes up and down, as Windows' own pages have it. */
+    abstract fun wheel(page: ScrollableState): Modifier
+
+    /** What the phone asks in a sheet from below ([Sheet], [SheetRow]), as the PC's window does. */
+    @Composable abstract fun Ask(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit, rows: @Composable ((dismiss: () -> Unit) -> Unit))
+    @Composable abstract fun AskRow(title: String, icon: BIcon, art: String?, color: Color?, onClick: () -> Unit)
+
+    companion object {
+        /** How long the mouse rests on a button before its words come. */
+        const val TIP_MS = 500L
+    }
+}
+
+val LocalDesk = staticCompositionLocalOf<Desk?> { null }
+
+/** A scroll bar beside [list], for a mouse alone: a finger drags the list itself. */
+@Composable
+internal fun DeskBar(list: LazyListState, modifier: Modifier = Modifier, ink: Color = LocalLook.current.text) { LocalDesk.current?.let { if (it.mouse) it.Bar(list, modifier, ink) } }
+
+@Composable
+internal fun DeskBar(page: ScrollState, modifier: Modifier = Modifier, ink: Color = LocalLook.current.text) { LocalDesk.current?.let { if (it.mouse) it.Bar(page, modifier, ink) } }
+
+/** [DeskBar] at the right end of the box that [page] scrolls in, laid over it: the player's pages, which are dark in either theme. */
+@Composable
+internal fun DeskSide(page: ScrollState, modifier: Modifier = Modifier) {
+    if (LocalDesk.current != null) Box(modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) { DeskBar(page, Modifier.fillMaxHeight(), Color.White) }
+}
+
+/**
+ * How something that can be pressed shows the mouse over it and the keyboard at it: [shape] is lit, [inset] in from its
+ * sides; without a shape the thing itself is, as far as it is drawn (a cover, a pill). [ink]: the light's colour where the
+ * theme's text is not the one to go by (the player is dark in either theme). [most]: how large the light gets.
+ */
+class Mark private constructor(internal val shape: Shape?, internal val inset: Dp = 0.dp, internal val ink: Color? = null, internal val press: Boolean = true,
+                               internal val most: Dp = Dp.Infinity) {
+    companion object {
+        val ICON = Mark(SquircleShape)
+        val ROUND = Mark(CircleShape)
+        val BUTTON = Mark(null)
+        val ROW = Mark(RoundedCornerShape(12.dp), inset = 4.dp)
+        /** A row of a [TrackTable]. */
+        val TABLE = Mark(RoundedCornerShape(10.dp))
+        /** The player's: its chips' corners, and its rows'. */
+        val PLAYER = Mark(CHIP, ink = Color.White)
+        /** (a button of the plateau's reaches over its foot, where nothing is drawn) */
+        val PLAYER_ICON = Mark(SquircleShape, ink = Color.White, most = 52.dp)
+        val PLAYER_PILL = Mark(RoundedCornerShape(50), ink = Color.White)
+        /** Pressed, but no button: a sheet's surroundings, a whole page. Neither lit nor in the keyboard's way. */
+        val NONE = Mark(null, press = false)
+
+        internal fun of(scale: Float): Mark = when (scale) { Press.ICON -> ICON; Press.ROW -> ROW; else -> BUTTON }
+
+        /** The light over a thing under the mouse, of its ink. */
+        internal const val LIGHT = 0.08f
+        internal val RING = 2.dp
+    }
+}
+
+/** Corners of 0.32 of the short side (the player's chips), at most 14dp. */
+private val CHIP = object : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
+        RoundedCornerShape(minOf(size.minDimension * 0.32f, with(density) { 14.dp.toPx() })).createOutline(size, layoutDirection, density)
+}
+
+/**
+ * In front of a clickable: the mouse over it, the keyboard's focus at it, [tip] once the mouse has rested on it, and [menu]
+ * at a press of the mouse's right button. Nothing of it without a [LocalDesk].
+ */
+internal fun Modifier.mark(mark: Mark?, tip: String? = null, menu: (() -> Unit)? = null): Modifier = this then MarkElement(mark, tip, menu)
+
+/** The words of a button that has none on it. */
+fun Modifier.tip(text: String): Modifier = mark(null, tip = text)
+
+private data class MarkElement(val mark: Mark?, val tip: String?, val menu: (() -> Unit)?) : ModifierNodeElement<MarkNode>() {
+    override fun create() = MarkNode(mark, tip, menu)
+    override fun update(node: MarkNode) = node.take(mark, tip, menu)
+    override fun InspectorInfo.inspectableProperties() { name = "mark" }
+}
+
+/** Empty on the phone: what works is made only where there is a desk. */
+private class MarkNode(var mark: Mark?, var tip: String?, var menu: (() -> Unit)?) : DelegatingNode(), CompositionLocalConsumerModifierNode {
+    private var live: LiveMark? = null
+
+    // (with a new [menu] or [tip] nothing is drawn or focused anew. And Compose, asked to look at the focus again, passes over
+    // a node that is another's delegate: the ring of a row that is drawn anew as the keyboard gets there would go at once)
+    override val shouldAutoInvalidate get() = false
+
+    fun take(mark: Mark?, tip: String?, menu: (() -> Unit)?) {
+        val new = mark !== this.mark
+        this.mark = mark; this.tip = tip; this.menu = menu
+        if (new) live?.invalidateDraw()
+    }
+
+    override fun onAttach() { currentValueOf(LocalDesk)?.let { live = delegate(LiveMark(it, this)) } }
+    // (a new one each time: a list's next row starts unlit)
+    override fun onDetach() { live?.let(::undelegate); live = null }
+}
+
+private class LiveMark(private val desk: Desk, private val of: MarkNode) : Modifier.Node(), CompositionLocalConsumerModifierNode, PointerInputModifierNode,
+    DrawModifierNode, FocusEventModifierNode, FocusPropertiesModifierNode {
+    private val light = Animatable(0f)
+    private var over = false
+    private var focused = false
+    private var waits: Job? = null
+    private var shown: Desk.Tip? = null
+
+    override val shouldAutoInvalidate get() = false
+
+    override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) {
+        if (pass != PointerEventPass.Main) return
+        when (pointerEvent.type) {
+            PointerEventType.Enter -> if (pointerEvent.changes.any { it.type == PointerType.Mouse }) under(true)
+            PointerEventType.Exit -> under(false)
+            PointerEventType.Press -> {
+                quiet()
+                val menu = of.menu
+                if (menu != null && pointerEvent.buttons.isSecondaryPressed && pointerEvent.changes.none { it.isConsumed }) {
+                    pointerEvent.changes.forEach { it.consume() }
+                    currentValueOf(LocalMenus)?.lastDown = requireLayoutCoordinates().localToRoot(pointerEvent.changes.first().position)
+                    menu()
+                }
+            }
+        }
+    }
+
+    override fun onCancelPointerInput() = under(false)
+
+    private fun under(on: Boolean) {
+        if (over == on) return
+        over = on
+        if (of.mark?.press == true) coroutineScope.launch { light.animateTo(if (on) 1f else 0f, tween(if (on) 60 else 140)) }
+        if (!on) quiet()
+        else if (of.tip != null) waits = coroutineScope.launch {
+            delay(Desk.TIP_MS)
+            val words = of.tip ?: return@launch
+            shown = Desk.Tip(words, requireLayoutCoordinates().boundsInRoot()).also { desk.tip = it }
+        }
+    }
+
+    /** Its words go: pressed, left, or no longer there. */
+    private fun quiet() {
+        waits?.cancel(); waits = null
+        if (shown != null && desk.tip === shown) desk.tip = null
+        shown = null
+    }
+
+    override fun onDetach() = quiet()
+
+    override fun onFocusEvent(focusState: FocusState) {
+        if (focusState.isFocused == focused) return
+        focused = focusState.isFocused
+        invalidateDraw()
+        // (a menu the keyboard opens here comes out of here)
+        if (focused && currentValueOf(LocalInputModeManager).inputMode == InputMode.Keyboard) currentValueOf(LocalMenus)?.lastDown = requireLayoutCoordinates().boundsInRoot().center
+    }
+
+    override fun applyFocusProperties(focusProperties: FocusProperties) { if (of.mark?.press == false) focusProperties.canFocus = false }
+
+    override fun ContentDrawScope.draw() {
+        val mark = of.mark
+        val a = light.value
+        if (mark == null || !mark.press || a <= 0f) drawContent()
+        else {
+            val c = (mark.ink ?: currentValueOf(LocalLook).text).copy(alpha = Mark.LIGHT * a)
+            val shape = mark.shape
+            if (shape == null) {
+                // (what it draws a little outside itself, a shadow, is in the layer too)
+                val r = 24.dp.toPx()
+                val all = Rect(-r, -r, size.width + r, size.height + r)
+                drawContext.canvas.saveLayer(all, Paint())
+                drawContent()
+                drawRect(c, all.topLeft, all.size, blendMode = BlendMode.SrcAtop)
+                drawContext.canvas.restore()
+            } else {
+                drawContent()
+                fill(shape, mark.inset.toPx(), c)
+            }
+        }
+        // (a press of the mouse takes the ring away again: it is the keyboard's)
+        if (mark != null && mark.press && focused && currentValueOf(LocalInputModeManager).inputMode == InputMode.Keyboard) {
+            val w = Mark.RING.toPx()
+            ring(mark.shape ?: RoundedCornerShape(minOf(size.minDimension * 0.34f, 16.dp.toPx())), mark.inset.toPx() + w / 2, mark.ink ?: currentValueOf(LocalLook).accent, w)
+        }
+    }
+
+    private fun ContentDrawScope.within(inset: Float): Size {
+        val most = (of.mark?.most ?: Dp.Infinity).toPx()
+        return Size((minOf(size.width, most) - inset * 2).coerceAtLeast(0f), (minOf(size.height, most) - inset.coerceAtMost(2.dp.toPx()) * 2).coerceAtLeast(0f))
+    }
+
+    private fun ContentDrawScope.fill(shape: Shape, inset: Float, c: Color) {
+        val s = within(inset)
+        translate((size.width - s.width) / 2, (size.height - s.height) / 2) { drawOutline(shape.createOutline(s, layoutDirection, this), c) }
+    }
+
+    private fun ContentDrawScope.ring(shape: Shape, inset: Float, c: Color, w: Float) {
+        val s = within(inset)
+        translate((size.width - s.width) / 2, (size.height - s.height) / 2) { drawOutline(shape.createOutline(s, layoutDirection, this), c, style = Stroke(w)) }
+    }
+}
+
+/** A press of the mouse's right button here that nothing under it took, where. Nothing without a [LocalDesk]. */
+internal fun Modifier.rightPress(on: (Offset) -> Unit): Modifier = composed {
+    if (LocalDesk.current == null) return@composed Modifier
+    val latest by rememberUpdatedState(on)
+    pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                val e = awaitPointerEvent()
+                if (e.type != PointerEventType.Press || !e.buttons.isSecondaryPressed || e.changes.any { it.isConsumed }) continue
+                e.changes.forEach { it.consume() }
+                latest(e.changes.first().position)
+            }
+        }
+    }
+}
+
+/**
+ * A rail under a mouse: pressed and drawn aside it follows, as it does under a finger (Compose lets no list follow a mouse).
+ * The wheel with Shift moves it too. [fling]: how it comes to rest.
+ */
+internal fun Modifier.mouseRail(state: ScrollableState, fling: FlingBehavior? = null): Modifier = composed {
+    if (LocalDesk.current == null) return@composed Modifier
+    val rest = fling ?: ScrollableDefaults.flingBehavior()
+    val scope = rememberCoroutineScope()
+    pointerInput(state, rest) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            if (down.type != PointerType.Mouse) return@awaitEachGesture
+            val speed = VelocityTracker()
+            var gone = 0f
+            var drawn = false
+            while (true) {
+                val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                if (!c.pressed) { if (drawn) c.consume(); break }
+                // (a button or a bar under the mouse has it)
+                if (c.isConsumed && !drawn) break
+                val dx = c.positionChange().x
+                gone += dx
+                speed.addPosition(c.uptimeMillis, Offset(gone, 0f))
+                if (!drawn && abs(gone) > viewConfiguration.touchSlop / 2) drawn = true
+                if (drawn) { c.consume(); state.dispatchRawDelta(-dx) }
+            }
+            if (drawn) scope.launch { state.scroll { with(rest) { performFling(-speed.calculateVelocity().x) } } }
+        }
+    }
+}

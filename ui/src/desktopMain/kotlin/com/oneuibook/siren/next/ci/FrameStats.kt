@@ -1,15 +1,30 @@
 package com.oneuibook.siren.next.ci
 
-/** The phone's frame-time notes (next/.../ci/FrameStats.kt): the shared drawing calls them, the PC keeps none. */
+/**
+ * The phone's frame-time notes (next/.../ci/FrameStats.kt), as the shared screens call them. On the PC the movements go to the
+ * record the window keeps ([keeper]: desktop/.../meter/FrameMeter.kt; none in tests); the single parts of a drawing are not timed.
+ */
 object FrameStats {
+    interface Keeper {
+        /** A movement called [name] begins; the number it is ended by. */
+        fun began(name: String): Long
+        fun ended(id: Long)
+        /** One goes on that nobody ends. */
+        fun touched(name: String)
+        /** What is on the screen from now on; null: nothing that moves by itself. */
+        fun page(name: String?)
+    }
+
+    @JvmField @Volatile var keeper: Keeper? = null
+
     @JvmStatic fun begin(name: String): Long = 0
     @JvmStatic fun end(name: String, start: Long) {}
     @JvmStatic fun between(from: Long, to: Long): List<LongArray> = emptyList()
-    @JvmStatic fun page(name: String?) {}
+    @JvmStatic fun page(name: String?) { keeper?.page(name) }
     @JvmStatic fun seeked() {}
-    @JvmStatic fun moveBegan(name: String): Long = 0
-    @JvmStatic fun moveEnded(id: Long) {}
-    @JvmStatic fun moveTouched(name: String) {}
+    @JvmStatic fun moveBegan(name: String): Long = keeper?.began(name) ?: 0
+    @JvmStatic fun moveEnded(id: Long) { if (id != 0L) keeper?.ended(id) }
+    @JvmStatic fun moveTouched(name: String) { keeper?.touched(name) }
     @JvmStatic fun mark(name: String) {}
     @JvmStatic fun pageWaited(id: Long, waited: Long, pages: Int) {}
     @JvmStatic fun pageShown(id: Long, share: Float) {}
