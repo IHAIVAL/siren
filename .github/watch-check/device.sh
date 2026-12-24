@@ -45,7 +45,7 @@ app() { # <seconds> <what> <extras …>: sets SAID to the check's last line
   for _ in $(seq 1 "$s"); do sleep 1; $P logcat -d -s SirenCI | grep -q "watch done" && break; done
   $P logcat -d -s SirenCI | grep -o "watch .*" | tr -d '\r' | sed 's/^/  /' | tee -a "$OUT/result.txt"
   SAID=$($P logcat -d -s SirenCI | grep -o "watch done .*" | tail -1 | tr -d '\r'); SAID=${SAID#watch done }
-  [ -n "$SAID" ] || { $P logcat -d | grep -A 8 -E "FATAL EXCEPTION|RustPanic|ANR in" | cut -c1-240 | head -40 | tee -a "$OUT/result.txt"; }
+  [ -n "$SAID" ] || { note "INFO nothing said; on top of the phone: $($P shell dumpsys window | grep -m1 mCurrentFocus | tr -d '\r' | cut -c1-160)"; $P logcat -d | grep -A 8 -E "FATAL EXCEPTION|RustPanic|ANR in" | cut -c1-240 | head -40 | tee -a "$OUT/result.txt"; }
 }
 there() { $W shell cmd package list packages --show-versioncode $PKG | tr -d '\r' | sed -n "s/^package:$PKG versionCode://p"; }
 
@@ -131,8 +131,10 @@ note "INFO $(($(date +%s) - B)) s from closing Siren; on top: $(top)"
 has "allow" "$($W shell cmd appops get $PKG REQUEST_INSTALL_PACKAGES | tr -d '\r' | tr '\n' ' ')" "the next one may go the same way"
 check "" "$($W shell ls /data/data/$PKG/files/ | tr -d '\r' | grep update)" "what was sent is not kept"
 note "== over a channel, from the watch to itself"
-older; give loop $NEWER; await 40 LATER; $W shell input keyevent KEYCODE_HOME; await 40 IN
-note "INFO loop: $($W logcat -d -s SirenCI | grep -o 'update .*' | tr -d '\r' | cut -c8- | paste -sd';' - | cut -c1-400), build $(there)"
+# (Android asks for a second update within half a minute of a silent one)
+older; sleep 35; give loop $NEWER; await 60 LATER; $W shell input keyevent KEYCODE_HOME; await 60 IN
+note "INFO loop: $($W logcat -d -s SirenCI | grep -o 'update .*' | tr -d '\r' | cut -c8- | paste -sd';' - | cut -c1-400)"
+check "LATER,HERE,IN" "$(words)" "sent, received and installed without a question"; check "$NEWER" "$(there)" "the build on the watch"
 note "== a watch that asks"
 older; give here $NEWER 1; await 20 LATER; $W shell input keyevent KEYCODE_HOME; await 30 TAP
 check "LATER,HERE,TAP" "$(words)" "the phone hears that the watch asks"
