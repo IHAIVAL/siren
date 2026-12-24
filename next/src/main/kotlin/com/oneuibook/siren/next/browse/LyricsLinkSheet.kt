@@ -2,11 +2,16 @@ package com.oneuibook.siren.next.browse
 
 import android.content.Context
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -24,8 +29,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -73,6 +81,7 @@ fun LyricsLinkSheet(app: SirenApp, t: Track) {
     var ask by remember(t.id) { mutableStateOf<Ask?>(null) }
     val typed = remember(t.id) { TextFieldState() }
     val scope = rememberCoroutineScope()
+    val keys = LocalSoftwareKeyboardController.current
     // (old "영상읽기 진도 정도는 알려줬으면": a lyric video being read for this song, its percentage while the sheet is open)
     var reading by remember(t.id) { mutableStateOf(false) }
     var percent by remember(t.id) { mutableStateOf(-1) }
@@ -104,6 +113,8 @@ fun LyricsLinkSheet(app: SirenApp, t: Track) {
             }
         }
         fun search() {
+            // (what is found comes under the field, where the keyboard stands; as the pages' own search does)
+            keys?.hide()
             results = emptyList()
             status = R.string.lyrics_hook_searching
             val q = words.text.toString()
@@ -115,7 +126,7 @@ fun LyricsLinkSheet(app: SirenApp, t: Track) {
         }
         val auto = stringResource(R.string.lyrics_pick_auto)
         Head(stringResource(R.string.lyrics_pick_sync_now, picked.first ?: auto))
-        Field(words, stringResource(R.string.lyrics_hook_hint), stringResource(R.string.lyrics_hook_search), Modifier.testTag(TAG_LINK_QUERY)) { search() }
+        Field(words, stringResource(R.string.lyrics_hook_hint), stringResource(R.string.lyrics_hook_search), Modifier.testTag(TAG_LINK_QUERY), BIcon.SEARCH) { search() }
         (if (reading && percent >= 0) stringResource(R.string.lyrics_video_progress, percent) else status?.let { stringResource(it) })?.let { BasicText(it, Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = TextStyle(fontSize = 14.sp, color = look.text2)) }
         val synced = stringResource(R.string.lyrics_hook_synced); val plain = stringResource(R.string.lyrics_hook_plain)
         results.forEach { c ->
@@ -231,14 +242,29 @@ private fun Cand(title: String, sub: String, onClick: () -> Unit) {
     }
 }
 
+/** One of the sheet's fields, and at its side the [FieldButton] that does with its text what the keyboard's key does. */
 @Composable
-private fun Field(state: TextFieldState, label: String, action: String, modifier: Modifier = Modifier, hint: String = "", multi: Boolean = false, done: () -> Unit) {
-    val look = LocalLook.current
-    val blank by remember(state) { computedStateOf { state.text.isBlank() } }
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun Field(state: TextFieldState, label: String, action: String, modifier: Modifier = Modifier, icon: BIcon? = null, hint: String = "", multi: Boolean = false, done: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         if (multi) SirenField(state, label, modifier.weight(1f), hint, lines = TextFieldLineLimits.MultiLine(), least = 96.dp, most = 220.dp)
         else SirenField(state, label, modifier.weight(1f), hint, keyboard = KeyboardOptions(imeAction = ImeAction.Search), onEnter = done)
-        BasicText(action, Modifier.pressable(Press.BUTTON, done).padding(10.dp),
-            style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = if (blank) look.text3 else look.accent))
+        FieldButton(state, action, icon, done)
+    }
+}
+
+/**
+ * The button at a field's side, on the field's own ground and as tall as it (user 12-24 "검색창을 최대로 하고 버튼으로"): the
+ * field has all the width but this. [icon] stands for an [action] of many words, which the screen reader still says; a
+ * short one is written.
+ */
+@Composable
+private fun FieldButton(state: TextFieldState, action: String, icon: BIcon?, onClick: () -> Unit) {
+    val look = LocalLook.current
+    val blank by remember(state) { computedStateOf { state.text.isBlank() } }
+    val ink = if (blank) look.text3 else look.accent
+    Box((if (icon != null) Modifier.semantics { contentDescription = action } else Modifier).pressable(Press.BUTTON, onClick)
+        .background(look.chip, RoundedCornerShape(14.dp)).defaultMinSize(56.dp, 56.dp).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+        if (icon != null) Icon(icon, ink, Modifier.size(22.dp))
+        else BasicText(action, style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = ink), maxLines = 1)
     }
 }

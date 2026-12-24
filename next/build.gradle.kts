@@ -217,6 +217,9 @@ tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter {
 // And browse/LocalGroupPagesTest (the phone's album and artist pages read what is told of them off the main thread).
 val localGroups = "*.LocalGroupPagesTest"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(localGroups) } }
+// And ui/LyricsLinkFieldTest (the sheet's search answers off the main thread, its field is typed in).
+val linkField = "*.LyricsLinkFieldTest"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(linkField) } }
 // golden/ (golden/README.md) is read by golden/GoldenTest: a changed answer there runs the unit tests again.
 tasks.withType<Test>().configureEach {
     if (name == "testDebugUnitTest") {
@@ -235,6 +238,7 @@ afterEvaluate {
         filter { includeTestsMatching(smallMotion) }
         filter { includeTestsMatching(ciderMotion) }
         filter { includeTestsMatching(localGroups) }
+        filter { includeTestsMatching(linkField) }
         setForkEvery(1)
         testLogging { events("failed") }
         mustRunAfter(unit)
