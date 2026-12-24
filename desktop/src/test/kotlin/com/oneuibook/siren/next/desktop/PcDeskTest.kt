@@ -90,11 +90,23 @@ class PcDeskTest : PcWindowRig() {
         shot("desk_rail_home", 3f)
         repeat(6) { mouse(PointerEventType.Scroll, 700f, 300f, wheel = 1f) }
         mouse(PointerEventType.Exit, 700f, 300f)
-        val at = shot("desk_rail", 1.5f)
+        fun tops() = findAll(TAG_CARD).map { it.top }.toSortedSet()
+        // (a shelf is asked for as it comes near and goes again if there is nothing for it, in the clock's time and not in this scene's: until
+        // the cards have stood where they are for a second, on a quick machine too, the page is still being put together)
+        var last = tops()
+        var same = 0
+        val until = System.nanoTime() + 30_000_000_000
+        while (same < 10 || last.isEmpty()) {
+            check(System.nanoTime() < until) { "home does not come to rest: $last" }
+            shot("desk_rail_waits", 0.1f)
+            Thread.sleep(80)
+            val now = tops()
+            if (now == last) same++ else { same = 0; last = now }
+        }
+        val at = shot("desk_rail", 0.5f)
         val cards = findAll(TAG_CARD).groupBy { it.top }.values.first { it.size > 3 }.sortedBy { it.left }
         val y = cards[0].top + 40f
         val rail = cards[0].top.toInt() + 4..(cards[0].top + 120f).toInt()
-        fun tops() = findAll(TAG_CARD).map { it.top }.toSortedSet()
         val stood = tops()
         draw(1000f, y, y, finger = false, x1 = 700f)
         mouse(PointerEventType.Exit, 700f, y)
