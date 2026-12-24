@@ -125,7 +125,7 @@ fun SongNote(app: PcApp) {
     if (since != null && (gone < SongComing.QUIET_MS || !s.playback.playing)) return
     val look = LocalLook.current
     Box(Modifier.fillMaxSize().padding(bottom = 96.dp, start = 16.dp, end = 16.dp), contentAlignment = Alignment.BottomCenter) {
-        Row(Modifier.testTag("song note").widthIn(max = 400.dp).shadow(12.dp, RoundedCornerShape(20.dp)).background(if (look.dark) Color(0xF02C2C2E) else Color(0xF0FFFFFF), RoundedCornerShape(20.dp))
+        Row(Modifier.testTag("song note").widthIn(max = 400.dp).shadow(12.dp, RoundedCornerShape(20.dp)).background(if (look.dark) Color(0xFF2C2C2E) else Color.White, RoundedCornerShape(20.dp))
             .padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (at is SongComing.At.Lost) {
                 Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(2.dp)) {
