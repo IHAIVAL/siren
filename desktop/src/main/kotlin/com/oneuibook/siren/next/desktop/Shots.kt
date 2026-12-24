@@ -14,7 +14,7 @@ import java.awt.Rectangle
 import java.awt.Robot
 import java.awt.event.InputEvent
 import java.awt.event.KeyEvent
-import java.awt.image.RenderedImage
+import java.awt.image.BufferedImage
 import java.io.File
 import javax.imageio.ImageIO
 import kotlin.math.roundToInt
@@ -27,14 +27,20 @@ import kotlinx.coroutines.withContext
  * What the app looks like and how it moves on a real Windows (`--shots <folder> <width>x<height>`, the window's size in px;
  * CI's machine, .github/workflows/pc-probe.yml, once for each scale a PC may have): pictures of the window itself, not of a
  * test's drawing, then a long list turned with the wheel and the player opened and shut, and what [Meter] had to say of it.
+ * [short]: only the start and three pages, looked at and not kept, to do it many times over.
  */
-class Shots(private val app: PcApp, private val out: File, private val size: String) {
+class Shots(private val app: PcApp, private val out: File, private val size: String, private val short: Boolean) {
+    private val seen = HashMap<Int, String>()
+    private val twice = ArrayList<String>()
+
     suspend fun run(window: ComposeWindow): Unit = withContext(Dispatchers.IO) {
         out.mkdirs()
         // (nobody is there to close a window that stays)
         val broke = runCatching { take(window) }.exceptionOrNull()
         if (broke != null) File(out, "shot_failed_$size.txt").writeText(broke.stackTraceToString())
-        exitProcess(if (broke == null) 0 else 1)
+        // (each shows something else: two that are the same are of a window that stood still)
+        if (twice.isNotEmpty()) File(out, "shot_failed_$size.txt").writeText(twice.joinToString("\n"))
+        exitProcess(if (broke == null && twice.isEmpty()) 0 else 1)
     }
 
     private suspend fun take(window: ComposeWindow) {
@@ -53,7 +59,11 @@ class Shots(private val app: PcApp, private val out: File, private val size: Str
             if (!still) robot.mouseMove(on.x + on.width / 2, on.y + 8)
             Thread.sleep(700)
             // (as the screen has it, pixel by pixel: the plain way gives a picture in dp)
-            runCatching { ImageIO.write(robot.createMultiResolutionScreenCapture(Rectangle(window.locationOnScreen, window.size)).resolutionVariants.last() as RenderedImage, "png", File(out, "shot_${name}_$of.png")) }
+            runCatching {
+                val all = robot.createMultiResolutionScreenCapture(Rectangle(window.locationOnScreen, window.size)).resolutionVariants.last() as BufferedImage
+                seen.put(all.getRGB(0, 0, all.width, all.height, null, 0, all.width).contentHashCode(), of)?.let { twice += "$of looks as $it did" }
+                if (!short) ImageIO.write(all, "png", File(out, "shot_${name}_$of.png"))
+            }
         }
         step(1500) { app.play.playLocal(songs, 0) }
         step(2000) { app.browse.select(Tab.HOME) }; picture("home")
@@ -63,6 +73,12 @@ class Shots(private val app: PcApp, private val out: File, private val size: Str
         delay(STILL_MS)
         val idle = "home stood still for ${STILL_MS / 1000} s: ${Meter.frames.idle - before} frames"
         step(1500) { app.browse.show(Tab.LIBRARY, listOf(ThisPc.route(app))) }; picture("this_pc")
+        if (short) {
+            step(1500) { app.browse.select(Tab.SONGS) }; picture("songs")
+            File(out, "start_$name.txt").appendText("${Meter.drawing.lines().first()}\n")
+            onWindow { app.close() }
+            return
+        }
         step(1500) { Keeps.open(app, Keeps.PLAYLISTS) }; picture("library")
         step(1500) { app.shell.search(); app.browse.search.type("Song") }; picture("search")
         step(1500) { app.browse.closeSearch(); app.browse.select(Tab.SONGS) }; picture("songs")

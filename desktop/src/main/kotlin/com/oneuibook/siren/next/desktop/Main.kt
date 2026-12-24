@@ -43,7 +43,7 @@ import kotlin.system.exitProcess
 const val VERSION = "0.9.0"
 
 /**
- * `--check <folder>` and `--shots <folder> <size>`: what CI runs, see [SelfCheck] and [Shots]; `--tour <folder>`: what the build runs, see [Tour]; `--place <pid>` and
+ * `--check <folder>` and `--shots <folder> <size> [short]`: what CI runs, see [SelfCheck] and [Shots]; `--tour <folder>`: what the build runs, see [Tour]; `--place <pid>` and
  * `--uninstall`: Siren's way onto this PC and away from it, see [PcPlace]; otherwise the app. `--within <folder>`: with all that is
  * its own in that folder, for the check of those ways.
  */
@@ -188,7 +188,7 @@ private fun siren(args: Array<String>) {
                 }
             }
             if (tour != null) LaunchedEffect(Unit) { Tour(app, tour).run(window) }
-            if (shots != null) LaunchedEffect(Unit) { Shots(app, shots, args.last()).run(window) }
+            if (shots != null) LaunchedEffect(Unit) { Shots(app, shots, args[args.indexOf("--shots") + 2], short = args.last() == "short").run(window) }
             PcShell(app, full = covers, top = {
                 WindowTop(frame, filled = state.placement == WindowPlacement.Maximized, covers, leave = { app.shortcuts.fill() }) { b ->
                     when (b) {
