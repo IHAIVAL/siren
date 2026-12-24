@@ -131,16 +131,17 @@ abstract class PcWindowRig {
 
     @After fun close() { EventQueue.invokeAndWait { scene.close() }; app.close(); dir.deleteRecursively() }
 
-    /** [seconds] of the window go by; what it shows then, also as a file by [name]. */
+    /** [seconds] of the window go by; what it shows then, also as a file by [name]. (Each picture is closed: they are megabytes the collector does not see.) */
     protected fun shot(name: String, seconds: Float = 1.5f): Bitmap {
-        lateinit var last: Image
+        var last: Image? = null
         repeat((seconds * 30).toInt()) {
-            EventQueue.invokeAndWait { clock += 33_000_000; last = scene.render(clock) }
+            EventQueue.invokeAndWait { clock += 33_000_000; last?.close(); last = scene.render(clock) }
             Thread.sleep(8)
         }
         File("build/outputs/pc-shell").mkdirs()
-        File("build/outputs/pc-shell/$name.png").writeBytes(last.encodeToData(EncodedImageFormat.PNG)!!.bytes)
-        return Bitmap.makeFromImage(last)
+        val picture = last!!
+        File("build/outputs/pc-shell/$name.png").writeBytes(picture.encodeToData(EncodedImageFormat.PNG)!!.bytes)
+        return Bitmap.makeFromImage(picture).also { picture.close() }
     }
 
     protected fun colours(b: Bitmap, left: Int = 0, right: Int = b.width) =
@@ -200,7 +201,7 @@ abstract class PcWindowRig {
     }
 
     private var after = 0L
-    private fun frame() { EventQueue.invokeAndWait { clock += 16_000_000; scene.render(clock) } }
+    private fun frame() { EventQueue.invokeAndWait { clock += 16_000_000; scene.render(clock).close() } }
 
     protected fun rowPart(p: PlateauRows.Part, w: Float = 1280f, h: Float = 720f): Pair<Float, Float> {
         val b = PlayRow.box(w, h)

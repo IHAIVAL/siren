@@ -59,13 +59,13 @@ abstract class PcDrawRig : PcWindowRig() {
     }
 
     protected fun pic(name: String, seconds: Float = 1.5f) {
-        lateinit var last: Image
+        var last: Image? = null
         repeat((seconds * 20).toInt()) {
-            EventQueue.invokeAndWait { clock2 += 50_000_000; last = scene.render(clock2) }
+            EventQueue.invokeAndWait { clock2 += 50_000_000; last?.close(); last = scene.render(clock2) }
             Thread.sleep(10)
         }
         out.mkdirs()
-        File(out, "$name.png").writeBytes(last.encodeToData(EncodedImageFormat.PNG)!!.bytes)
+        File(out, "$name.png").writeBytes(last!!.encodeToData(EncodedImageFormat.PNG)!!.bytes)
     }
 
     protected fun ui(f: () -> Unit) = EventQueue.invokeAndWait(f)
