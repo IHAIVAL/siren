@@ -170,7 +170,7 @@ fun PageFrame(
         val headTop = (if (fullBleed) 0.dp else top + if (root) 14.dp else 64.dp) + (if (pin != null) pinTop else 0.dp)
         val headStart = if (pin != null) pinStart else 0.dp
         val room = remember(padding, headTop, headStart) { FootPadding(PaddingValues(top = headTop, start = headStart)) { padding.calculateBottomPadding() + 24.dp } }
-        LazyColumn(Modifier.pageStart(head).fillMaxSize().then(if (pullConn != null) Modifier.nestedScroll(pullConn) else Modifier)
+        LazyColumn(Modifier.pageStart(head).fillMaxSize().rowsTimed().then(if (pullConn != null) Modifier.nestedScroll(pullConn) else Modifier)
             .graphicsLayer { translationY = pull.shown.value * 0.65f }, state = state,
             contentPadding = room,
             cacheWindow = PAGE_CACHE) {
@@ -259,6 +259,14 @@ internal fun Modifier.pageStart(head: PageHead): Modifier {
 }
 
 val LocalPageHead = staticCompositionLocalOf { PageHead() }
+
+/** The page's rows made and laid out, for the frame record. */
+private fun Modifier.rowsTimed(): Modifier = layout { m, c ->
+    val t = com.oneuibook.siren.next.ci.FrameStats.begin("page.rows")
+    val p = m.measure(c)
+    com.oneuibook.siren.next.ci.FrameStats.end("page.rows", t)
+    layout(p.width, p.height) { p.place(0, 0) }
+}
 
 internal const val TAG_AVATAR = "page_avatar"
 

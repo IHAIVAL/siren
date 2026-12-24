@@ -13,9 +13,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -66,6 +68,9 @@ internal object Grow {
     const val PEEK = 0.12f
     /** A page whose tile is gone goes aside by this share of the pane's width, as every other page does. */
     const val SLIDE = 0.25f
+
+    /** How far on its way a page is [s] seconds after its start ([WAY] from rest). */
+    fun share(s: Float): Float { val w = kotlin.math.sqrt(WAY.stiffness) * s; return 1f - (1f + w) * kotlin.math.exp(-w) }
 
     /** The tile's picture over the page, [q] of the way there. */
     fun tile(q: Float) = (1f - q / TILE_GONE).coerceIn(0f, 1f)
@@ -133,6 +138,7 @@ internal class TileGrow {
 
     /** A tile's tap: a page [act] opens at once grows out of it. */
     fun tap(t: Tile, act: () -> Unit) {
+        asks()
         tapped = tiles.firstOrNull { it.tile === t && it.at?.isAttached == true }
         try { act() } finally { tapped = null }
     }
@@ -185,7 +191,7 @@ internal class TileGrow {
     fun rises(lower: Shown, upper: Shown) = move?.let { it.lower == lower && it.upper == upper } == true
 
     /** The way begins, [out] of the tile or back into it: a line in the frame record. */
-    fun began(out: Boolean) { FrameStats.moveEnded(record); record = FrameStats.moveBegan(if (out) "page out of its tile" else "page into its tile") }
+    fun began(out: Boolean) { FrameStats.moveEnded(record); record = FrameStats.moveBegan(if (out) "page out of its tile" else "page into its tile"); ways++ }
 
     /** The way has ended. */
     fun rest() { move = null; want(null); FrameStats.moveEnded(record); record = 0L }
@@ -219,6 +225,29 @@ internal class TileGrow {
         translationX = b.at.left; translationY = b.at.top
         shape = BoxShape(b.at.width / b.scale, b.at.height / b.scale, b.round / b.scale)
         clip = true
+    }
+
+    // ---- the frame record (docs/ALBUM_STUTTER_PLAN.md S0)
+
+    /** When the page now on its way was asked for: the finger left the tile, or Back came (System.nanoTime). */
+    private var asked = 0L
+    /** The pages composed until then ([Composed]). */
+    private var had = 0
+    /** The ways begun so far: a new one is looked at as it starts ([look]). */
+    var ways by mutableIntStateOf(0)
+        private set
+
+    /** The user has just asked for another page. */
+    fun asks() { asked = System.nanoTime(); had = Composed.pages }
+
+    /** How long after the tap the way that just began starts, and how far on it is in its first picture after that. */
+    suspend fun look() {
+        val id = record
+        if (id == 0L) return
+        val start = withFrameNanos { it }
+        FrameStats.pageWaited(id, (start - asked).coerceAtLeast(0L), had)
+        val next = withFrameNanos { it }
+        FrameStats.pageShown(id, Grow.share((next - start) / 1e9f))
     }
 
     /** Mostly within the pane, so that the page comes from (or goes to) something in sight. */

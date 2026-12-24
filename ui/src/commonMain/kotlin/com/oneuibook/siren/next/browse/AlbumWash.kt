@@ -149,7 +149,10 @@ fun PageWash(url: String?, on: Boolean, content: @Composable () -> Unit) {
 fun rememberWash(cols: List<Int>, dark: Boolean): List<Color> {
     val target = AlbumWash.three(cols, dark)
     val ease = CubicBezierEasing(0.2f, 0f, 0f, 1f)
-    return target.mapIndexed { i, c -> animateColorAsState(c, tween(AlbumWash.FADE_MS, easing = ease), label = "wash$i").value }
+    val now = target.mapIndexed { i, c -> animateColorAsState(c, tween(AlbumWash.FADE_MS, easing = ease), label = "wash$i").value }
+    // (the frame record: the page is drawn anew with every step of this)
+    if (now != target) androidx.compose.runtime.SideEffect { com.oneuibook.siren.next.ci.FrameStats.mark("page.wash") }
+    return now
 }
 
 fun Modifier.albumWash(cols: List<Color>?, dark: Boolean, breath: (() -> Float)? = null, width: (Float) -> Float = { it }): Modifier = if (cols == null || cols.all { it.alpha == 0f }) this else drawBehind {
