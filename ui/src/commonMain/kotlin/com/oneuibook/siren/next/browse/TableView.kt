@@ -154,7 +154,7 @@ internal fun TablePage(
     val side = TableCols.side(pageW())
     val play by rememberUpdatedState { t.playAll(does) }
     val top = remember(table, title, side) { TableTop(t, title, side, { play() }) { TableNames(table) } }
-    CompositionLocalProvider(LocalPageEdge provides side + 8.dp) {
+    CompositionLocalProvider(LocalPageEdge provides side) {
         PageFrame(title, padding, onBack = onBack, avatar = avatar, state = list, fullBleed = fullBleed, backdrop = backdrop, table = top) {
             t.count(this) {
                 item(key = "head") { head() }
