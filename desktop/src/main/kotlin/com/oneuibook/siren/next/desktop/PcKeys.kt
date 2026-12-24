@@ -24,11 +24,11 @@ class PcKeys(private val app: PcApp) {
     /** Set by the window ([Main]): over the whole screen, and there and back again. */
     var full: () -> Boolean = { false }
     var fill: () -> Unit = {}
-    /** Set by [PcShell]: the lyrics are opened or shut. */
+    /** Set by [com.oneuibook.siren.next.desktop.shell.PcShell]: the lyrics are opened or shut. */
     var lyrics: () -> Unit = {}
-    /** Set by [PcShell]: a menu or a sheet stands over everything, which Esc closes first. */
+    /** Set by [com.oneuibook.siren.next.desktop.shell.PcShell]: a menu or a sheet stands over everything, which Esc closes first. */
     var over: () -> Boolean = { false }
-    /** Set by [PcShell]: the user goes from button to button with Tab. */
+    /** Set by [com.oneuibook.siren.next.desktop.shell.PcShell]: the user goes from button to button with Tab. */
     var tabbing: () -> Boolean = { false }
 
     /** The key that is held down: Windows sends it again and again. */
@@ -60,9 +60,9 @@ class PcKeys(private val app: PcApp) {
                 else -> false
             }
             ctrl -> when (e.key) {
-                Key.K -> down(e) { app.layout.search(app.browse) }
+                Key.K -> down(e) { app.shell.search() }
                 Key.L -> down(e) { if (app.store.value.track != null) lyrics() }
-                Key.Comma -> down(e) { if (app.browse.stack().lastOrNull() !is Route.Settings) app.browse.open(Route.Settings("main")) }
+                Key.Comma -> down(e) { app.shell.leave(); if (app.browse.stack().lastOrNull() !is Route.Settings) app.browse.open(Route.Settings("main")) }
                 Key.DirectionRight -> !typing && down(e) { app.play.next() }
                 Key.DirectionLeft -> !typing && down(e) { app.play.previous() }
                 Key.DirectionUp -> !typing && down(e, again = true) { louder(1) }

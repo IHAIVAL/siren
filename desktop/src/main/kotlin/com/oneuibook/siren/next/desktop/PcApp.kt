@@ -8,6 +8,7 @@ import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
@@ -38,6 +39,7 @@ import com.oneuibook.siren.next.desktop.ffi.SpotifyLabel
 import com.oneuibook.siren.next.desktop.ffi.pickFolder
 import com.oneuibook.siren.next.desktop.ffi.songQuality
 import com.oneuibook.siren.next.desktop.ffi.spotifyLabel
+import com.oneuibook.siren.next.desktop.shell.ShellState
 import com.oneuibook.siren.next.desktop.meter.Meter
 import com.oneuibook.siren.next.desktop.meter.StartTimes
 import com.oneuibook.siren.next.local.Focus
@@ -135,7 +137,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
             soloistFiles: SoloistFiles = SoloistFiles(File(dir, "soloist")), val settings: PcSettings = PcSettings(File(dir, "settings"))) : SirenApp(File(dir, "app")), AutoCloseable {
     private val http = Http { method, url, headers, body -> http.request(method, url, headers, body).also { Meter.start.mark("Spotify answered") } }
     val prefs: SharedPreferences = getSharedPreferences("siren", Context.MODE_PRIVATE)
-    val layout = PcLayout(prefs)
+    internal val shell = ShellState(prefs)
     val trail by lazy { PcTrail(browse) }
     val desk = PcDesk()
     val shortcuts by lazy { PcKeys(this) }
@@ -175,8 +177,13 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     /** How loud what plays now is, 0–1: Siren here, or the account's other device; under 0: that one takes no volume. */
     fun level(): Float = if (store.value.output.remote) connect.remoteVolume.let { if (it < 0) -1f else it / 100f } else volume
 
+    private var moved by mutableIntStateOf(0)
+    /** [level] for what shows it: drawn again when it was moved here, by whatever moved it. */
+    val loudness: Float get() { moved; return level() }
+
     /** Makes it [v] loud. [done]: let go of, and kept. */
     fun setLevel(v: Float, done: Boolean) {
+        moved++
         if (store.value.output.remote) { connect.setRemoteVolume((v * 100).roundToInt().coerceIn(0, 100), done); return }
         volume = v
         if (done) prefs.edit().putFloat("pc_volume", volume).apply()

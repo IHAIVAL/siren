@@ -9,7 +9,12 @@ import com.oneuibook.siren.next.browse.UnifiedLibrary
 import com.oneuibook.siren.next.browse.UnifiedPages
 import com.oneuibook.siren.next.browse.YtmHome
 import com.oneuibook.siren.next.browse.YtmLibraryPages
-import com.oneuibook.siren.next.layout.PlateauRows
+import com.oneuibook.siren.next.desktop.design.TAG_CARD
+import com.oneuibook.siren.next.desktop.design.TAG_TILE
+import com.oneuibook.siren.next.desktop.shell.PanelTab
+import com.oneuibook.siren.next.desktop.shell.PcActions
+import com.oneuibook.siren.next.desktop.shell.TAG_ACCOUNT
+import com.oneuibook.siren.next.desktop.shell.TAG_SIDE_LIST
 import com.oneuibook.siren.next.local.LocalLibrary
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry
@@ -19,9 +24,12 @@ import com.oneuibook.siren.next.spotify.UrlHttp
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
+import com.oneuibook.siren.next.ui.MenuHost
 import com.oneuibook.siren.next.ytm.Ytm
 import com.oneuibook.siren.next.ytm.YtmAuth
 import com.oneuibook.siren.next.ytm.YtmKeep
+import java.awt.EventQueue
+import java.io.File
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -29,8 +37,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.awt.EventQueue
-import java.io.File
 
 /** Every source as one (통합) on the PC: the phone's pages in the PC's window, over the PC's own shared playlists and likes. */
 class PcUnifiedTest : PcWindowRig() {
@@ -78,27 +84,31 @@ class PcUnifiedTest : PcWindowRig() {
         while (!there()) { check(System.nanoTime() < end) { "no $what" }; shot("8_waiting", 0.2f) }
     }
 
-    @Test fun `a new install starts as it did, and the account card has the four places`() {
+    @Test fun `a new install starts as it did, and the account's menu has the four places`() {
         assertEquals(BrowseMode.LOCAL, app.browse.mode)
         assertEquals(BrowseMode.entries.toList(), app.browse.modes)
-        ui { app.layout.choose(2); app.browse.accountOpen = true }
+        shot("8_before", 0.5f)
+        press(TAG_ACCOUNT)
         shot("8_account")
-        // (통합, the first of the four: the card is 296 wide, 16 from the edge)
-        tap(1280f - 16 - 296 + 26 + 21, 62f + 21 + 10)
+        val four = (menus.shown as MenuHost.Pop).entries.filter { it.checkable }
+        assertEquals(listOf("통합" to false, "이 PC의 음악" to true, "Spotify" to false, "YouTube Music" to false), four.map { it.title to it.checked })
+        press(words = "통합")
         shot("8_account_picked")
         assertEquals(BrowseMode.UNIFIED, app.browse.mode)
     }
 
-    @Test fun `home, the library and explore hold every source's in the three layouts`() {
+    @Test fun `home, the library and explore hold every source's`() {
         all()
-        for (layout in 1..3) {
-            ui { app.layout.choose(layout); app.browse.select(Tab.HOME) }
-            shot("8_home_$layout", 3f)
+        for ((w, h) in listOf(1280 to 720, 1920 to 1000, 860 to 600)) {
+            ui { scene.close(); scene = window(w, h); app.browse.select(Tab.HOME) }
+            shot("8_home_$w", 3f)
+            assertTrue("a home of tiles and shelves", findAll(TAG_TILE).size >= 4)
             ui { app.browse.go(NavTabs.LIBRARY) }
-            shot("8_library_$layout", 2f)
+            shot("8_library_$w", 2f)
+            assertTrue(findAll(TAG_CARD).size >= 4)
             for ((kind, title) in listOf(UnifiedPages.LIKED to "좋아요 표시한 곡", UnifiedPages.PLAYLISTS to "플레이리스트", UnifiedPages.ALBUMS to "앨범", UnifiedPages.ARTISTS to "아티스트")) {
                 ui { app.browse.open(Route.Listing(title, kind)) }
-                shot("8_${kind.substringAfter(':')}_$layout", 1.5f)
+                shot("8_${kind.substringAfter(':')}_$w", 1.5f)
                 ui { BackStack.back() }
             }
         }
@@ -119,41 +129,49 @@ class PcUnifiedTest : PcWindowRig() {
         shot("8_settings_home", 1f)
     }
 
-    @Test fun `the library's column has every source's lists, and its plus makes a shared playlist`() {
+    @Test fun `the left menu has every source's lists, and its plus makes a shared playlist`() {
         all()
-        ui { app.layout.choose(2) }
         until("playlists") { app.browse.shown.list(UnifiedLibrary.Kind.PLAYLISTS).rows.orEmpty().size > 3 }
         shot("8_column", 1f)
-        // (the app's own first, under the liked songs)
-        tap(140f, 206f)
-        shot("8_shared", 1.5f)
+        // (the app's own first)
         val first = app.playlists.list().first { !it.liked }
+        fun rows() = findAll(TAG_SIDE_LIST)
+        rows().first().center.let { click(it.x, it.y) }
+        shot("8_shared", 1.5f)
         assertEquals(Route.Shared(first.id), app.browse.stack().single())
-        tap(196f, 38f)
+        press(words = "새 공용 플레이리스트")
         shot("8_new", 1f)
         assertEquals(1, app.browse.menu.portal.size)
         ui { BackStack.back() }
         shot("8_new_closed", 1f)
         assertTrue(app.browse.menu.portal.isEmpty())
-        ui { app.layout.narrow(true); app.browse.app.setTheme("dark") }
+        ui { app.shell.fold(true); app.browse.app.setTheme("dark") }
         shot("8_dark_narrow", 1f)
-        ui { app.layout.narrow(false) }
+        ui { app.shell.fold(false) }
         shot("8_dark", 1f)
     }
 
-    @Test fun `plus likes the song in the app and offers the playlists, and takes the like back`() {
+    @Test fun `the heart likes the song in the app and takes that back, and its menu offers the playlists`() {
         songs()
         val l = app.library.songs.filter { it.album == "Harbour" }.sortedBy { it.trackNo }
-        ui { app.layout.choose(3); app.play.playLocal(l, 0, l[0].albumKey, "Harbour") }
+        ui { app.play.playLocal(l, 0, l[0].albumKey, "Harbour") }
         shot("8_plus_before", 2f)
         val id = l[0].trackId
         assertFalse(app.playlists.isLiked(id))
-        press(PlateauRows.Part.ACTIONS)
-        shot("8_plus", 1.5f)
+        press(words = "좋아요")
+        shot("8_liked", 0.5f)
         assertTrue(app.playlists.isLiked(id))
         assertTrue(app.store.value.track!!.appLiked)
+        ui { app.shell.open(PanelTab.NOW) }
+        shot("8_plus_panel", 1f)
+        press(words = "더 보기")
+        shot("8_plus_menu", 0.8f)
+        press(words = "플레이리스트에 추가")
+        shot("8_plus", 1.5f)
         assertNotNull(app.browse.menu.sharing)
-        ui { app.browse.menu.unlike!!() }
+        key(androidx.compose.ui.input.key.Key.Escape)
+        shot("8_plus_shut", 0.8f)
+        press(words = "좋아요 취소")
         shot("8_plus_back", 0.5f)
         assertFalse(app.playlists.isLiked(id))
         assertFalse(app.store.value.track!!.appLiked)

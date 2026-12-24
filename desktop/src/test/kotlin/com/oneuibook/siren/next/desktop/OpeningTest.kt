@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Density
 import com.oneuibook.siren.next.browse.Look
+import com.oneuibook.siren.next.desktop.shell.ShellState
 import kotlinx.coroutines.Dispatchers
 import org.jetbrains.skia.Bitmap
 import org.junit.Assert.assertEquals
@@ -21,19 +22,19 @@ import java.nio.file.Files
 class OpeningTest {
     private val file = File(Files.createTempDirectory("siren").toFile(), "settings")
 
-    @Test fun `the bare frame has the window's last layout and colours`() {
+    @Test fun `the bare frame has the window's last parts and colours`() {
         val app = PcSettings(file)
         val settings = PcSettings(file)
-        for (dark in listOf(false, true)) for (narrow in listOf(false, true)) {
-            app["window_frame"] = "${if (dark) "dark" else "light"} 2 ${if (narrow) "narrow" else "open"}"
-            val library = PcLayout.library(1200f, 1200f, narrow)
-            val at = listOf(2 to 400, library.toInt() / 2 to 400, library.toInt() to 400, 700 to 38, 700 to 400)
-            assertEquals("$dark $narrow", Look(dark).run { listOf(bg, card, bg, card, bg) }, frame(PcSettings(file), 1200, at))
+        for (dark in listOf(false, true)) for (folded in listOf(false, true)) for (panel in listOf(null, 340f)) {
+            Opening.keep(app, dark, folded, panel)
+            val side = ShellState.side(1200f, folded)
+            // (the menu's middle, the page just beside it, the row above, the play bar, where the panel begins, and in it)
+            val at = listOf(side / 2 to 400, side + 6 to 400, 700 to 20, 700 to 740, 1200 - 340 - 12 to 400, 1000 to 400)
+            assertEquals("$dark $folded $panel", Look(dark).run { listOf(bg, card, bg, bg, if (panel == null) card else bg, card) }, frame(PcSettings(file), 1200, at))
         }
-        app["window_frame"] = "dark 1 open"
-        assertEquals("layout 1 has nothing at the left and above", List(3) { Look(true).bg }, frame(PcSettings(file), 1200, listOf(100 to 400, 700 to 38, 700 to 400)))
-        app["window_frame"] = "dark 2 open"
-        assertEquals("nor has a small window", List(2) { Look(true).bg }, frame(PcSettings(file), 500, listOf(100 to 400, 300 to 38)))
+        // (under the width for it the panel is over the page, and comes with the app)
+        Opening.keep(app, true, false, 340f)
+        assertEquals(Look(true).run { listOf(bg, card, card) }, frame(PcSettings(file), 800, listOf(30 to 400, 800 - 340 - 12 to 400, 700 to 400)))
         app["window_frame"] = "something else"
         assertTrue("what cannot be read is passed over", frame(PcSettings(file), 1200, listOf(2 to 400)).single() == Look(false).bg)
         assertEquals(null, settings["window_frame"])

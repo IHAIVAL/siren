@@ -1,0 +1,172 @@
+package com.oneuibook.siren.next.desktop.shell
+
+import androidx.compose.ui.geometry.Rect
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.browse.BIcon
+import com.oneuibook.siren.next.browse.BrowseItem
+import com.oneuibook.siren.next.browse.BrowseMode
+import com.oneuibook.siren.next.browse.ItemMenu
+import com.oneuibook.siren.next.browse.MyMotionAsk
+import com.oneuibook.siren.next.browse.NavTabs
+import com.oneuibook.siren.next.browse.Route
+import com.oneuibook.siren.next.browse.SharePick
+import com.oneuibook.siren.next.browse.Tab
+import com.oneuibook.siren.next.desktop.Pc
+import com.oneuibook.siren.next.desktop.PcApp
+import com.oneuibook.siren.next.desktop.design.menuHead
+import com.oneuibook.siren.next.desktop.design.menuNote
+import com.oneuibook.siren.next.desktop.ffi.soundPlaces
+import com.oneuibook.siren.next.local.LocalSong
+import com.oneuibook.siren.next.local.ofYtm
+import com.oneuibook.siren.next.playback.SleepTimer
+import com.oneuibook.siren.next.playlist.AppLike
+import com.oneuibook.siren.next.spotify.Device
+import com.oneuibook.siren.next.spotify.DeviceNames
+import com.oneuibook.siren.next.state.Quality
+import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.ui.Glyph
+import com.oneuibook.siren.next.ui.MenuEntry
+import com.oneuibook.siren.next.ui.MenuHost
+import com.oneuibook.siren.next.ui.SongInfoLoad
+import com.oneuibook.siren.next.ytm.Ytm
+import java.text.DateFormat
+import java.util.Date
+
+/** The playing song's menus. */
+internal class PlayerMenus(private val app: PcApp, private val host: MenuHost, private val shell: ShellState) {
+    private fun leave() = shell.leave()
+    private fun str(id: Int, vararg a: Any) = app.getString(id, *a)
+
+    /** The quality line: where the song comes from and what it is, and where the sound goes. */
+    fun sound() {
+        val s = app.store.value
+        val spotify = Quality.source(s) == Source.SPOTIFY
+        val from = Quality.source(s)?.let { str(if (spotify) R.string.nav_source_spotify else if (it == Source.YTM) R.string.nav_source_ytm else R.string.nav_source_local) }
+        val quality = Quality.of(s)
+        val figures = quality?.steps()?.first()?.let { if (spotify && quality == Quality.SPOTIFY_WEB) it + " · " + str(R.string.snd_song_web) else it }
+            ?: if (Quality.spotifyApp(s)) str(R.string.quality_by_app) else null
+        val song = listOfNotNull(from, figures).joinToString(" · ")
+        // (another device plays: what comes out of it is its own)
+        if (s.output.elsewhere) {
+            host.pop(listOf(MenuEntry(if (from == null) str(R.string.snd_song_unknown) else str(R.string.snd_song_fmt, from), BIcon.WAVE),
+                MenuEntry(str(R.string.snd_switch_output), glyph = app.glyphOf(s.output.type)) { output() }), heading = str(R.string.quality_remote, s.output.name), anchor = host.anchor("quality"))
+            return
+        }
+        host.pop(listOf(MenuEntry(if (song.isEmpty()) str(R.string.snd_song_unknown) else str(R.string.snd_song_fmt, song), BIcon.WAVE),
+            MenuEntry(str(R.string.snd_output_fmt, app.out.device ?: str(R.string.pc_default_output)), glyph = Glyph.DEVICE_PC)),
+            heading = str(R.string.pc_this), anchor = host.anchor("quality"))
+    }
+
+    /**
+     * Where the music plays, one list (docs/PC_FOUNDATION_PLAN.md 4.6): this PC or another of the Spotify account's devices, which then
+     * plays it itself, and under that this PC's own outputs. Those hold for the user's own files and YouTube Music; Spotify always
+     * plays where Windows does, and with one of its songs on the list only says so.
+     */
+    fun output() {
+        val s = app.store.value
+        val spotify = s.track?.id?.source == Source.SPOTIFY
+        val connect = app.auth.loggedIn && (spotify || s.track == null)
+        var devices: List<Device>? = null
+        var asking = connect
+        var limited = false
+        var places: List<com.oneuibook.siren.next.desktop.ffi.SoundPlace> = emptyList()
+        fun rows(): List<MenuEntry> {
+            val out = app.store.value.output
+            val e = ArrayList<MenuEntry>()
+            e += menuHead(str(R.string.pc_devices))
+            e += MenuEntry(str(R.string.pc_this), glyph = Glyph.DEVICE_PC, checked = !out.elsewhere, checkable = true) { app.toThisPc() }
+            // (another Siren's own player is listed only while it is the one playing, as on the phone; Spotify's app on this PC is this PC)
+            val others = devices.orEmpty().filter { !app.device.owns(it.id) && !Pc.isHere(it.name, it.type) && (!DeviceNames.isRegistered(it.name) || out.remote && it.id == out.id) }
+            for (d in others) e += MenuEntry(d.name, glyph = app.glyphOf(d.type), checked = out.remote && d.id == out.id, checkable = true, dim = d.restricted) { app.connect.transfer(d) }
+            if (connect && others.isEmpty()) e += menuNote(str(if (asking) R.string.pc_devices_looking else if (limited) R.string.output_limit else R.string.output_no_devices))
+            e += menuHead(str(R.string.pc_outputs))
+            if (spotify) e += menuNote(str(R.string.pc_output_spotify)) else {
+                val at = app.place?.takeIf { p -> places.any { it.id == p } }
+                e += MenuEntry(str(R.string.pc_default_output), glyph = Glyph.SPEAKER, checked = at == null, checkable = true) { app.goTo(null) }
+                for (p in places) e += MenuEntry(p.name, glyph = Glyph.SPEAKER, checked = at == p.id, checkable = true) { app.goTo(p.id) }
+            }
+            return e
+        }
+        host.pop(rows(), anchor = host.anchor("device"), minWDp = 288f)
+        val mine = host.key
+        fun again() = app.main.post { if (host.key == mine) host.update(rows()) }.let {}
+        if (!spotify) app.io.execute { places = runCatching { soundPlaces() }.getOrDefault(emptyList()); again() }
+        if (connect) app.connect.devices({ l -> devices = l; asking = false; again() }, { e -> limited = e.code == 429; asking = false; again() })
+    }
+
+    /** ⋯: the song's actions. */
+    fun more() {
+        val s = app.store.value
+        val t = s.track ?: return
+        val menu = app.browse.menu
+        val e = ArrayList<MenuEntry>()
+        // (the phone's ＋ likes the song too: here ♡ is a button of its own)
+        AppLike.entryOf(app, t)?.let { x -> e += MenuEntry(str(R.string.a11y_add), BIcon.PLUS) { menu.sharing = SharePick(listOf(x.toItem()), t.title, t.artUrl) } }
+        if (t.id.source == Source.SPOTIFY) {
+            val item = BrowseItem("track", t.id.local, "spotify:track:" + t.id.local, t.title, t.artist, t.artUrl, t.artUrl, durationMs = t.durationMs, albumName = t.album, artistName = t.artist)
+            e += MenuEntry(str(R.string.open_in_spotify), BIcon.LINK) { ItemMenu.openInSpotify(app, item.uri) }
+            e += MenuEntry(str(R.string.radio_song), BIcon.INFINITY) {
+                leave()
+                menu.radio(item) { p -> if (p != null) app.main.post { app.play.playContext(p.uri, null, emptyList(), 0) } }
+            }
+            // (a Spotify playlist takes Spotify's songs only: a queue with others in it goes whole into a shared one, below)
+            if (s.upNext.all { it.id.source == Source.SPOTIFY }) e += MenuEntry(str(R.string.queue_save), BIcon.PLAYLIST_GO) {
+                val now = app.store.value
+                val uris = (listOfNotNull(now.track) + now.upNext).filter { it.id.source == Source.SPOTIFY }.map { "spotify:track:" + it.id.local }.distinct()
+                menu.savingQueue = now.context.name.ifEmpty { str(R.string.queue_save_name, DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date())) } to uris
+            }
+        }
+        if (t.id.source == Source.YTM) {
+            e += MenuEntry(str(R.string.radio_song), BIcon.INFINITY) {
+                leave()
+                app.play.playYtmRadio(LocalSong.ofYtm(t.id.local, t.title, t.artist, t.album, t.durationMs, t.artUrl.orEmpty(), t.albumId, t.artistId), str(R.string.ytm_radio_name, t.title))
+            }
+            e += MenuEntry(str(R.string.ytm_dislike), BIcon.CLOSE) {
+                if (Ytm.catalog.signedIn) app.io.execute { runCatching { Ytm.catalog.dislike(t.id.local) } }
+                menu.say(R.string.ytm_disliked_skip)
+                app.play.next()
+            }
+        }
+        // (a YouTube Music song by its own page, a file by the same song's where that is known)
+        SongInfoLoad.itemOf(app, t)?.let { ItemMenu.shareable(app.browse.elsewhere, it) }?.let { shared ->
+            e += MenuEntry(str(R.string.share), BIcon.LINK) { if (!ItemMenu.share(app, shared)) menu.say(R.string.action_failed) }
+        }
+        AppLike.entryOf(app, t)?.toItem()?.let { x ->
+            if (app.browse.elsewhere?.sources(x).orEmpty().isNotEmpty()) e += MenuEntry(str(R.string.play_elsewhere), BIcon.REPEAT) { menu.elsewhere = x }
+        }
+        if (app.play.standingIn) e += MenuEntry(str(R.string.not_this), BIcon.CLOSE) { menu.say(R.string.not_this_done); app.play.notThis() }
+        e += MenuEntry(str(R.string.up_next), BIcon.LIST) { shell.open(PanelTab.QUEUE); shell.leave() }
+        e += MenuEntry(str(R.string.my_motion), BIcon.ALBUM) { app.myMotionAsk = MyMotionAsk(t, t.artist, t.album, t.artUrl) }
+        val whole = app.queueEntries()
+        if (whole.isNotEmpty()) e += MenuEntry(str(R.string.queue_save_shared), BIcon.QUEUE) {
+            menu.sharing = SharePick(whole.map { it.toItem() }, app.store.value.context.name, whole.first().art.ifEmpty { null })
+        }
+        val left = app.sleep.status(app)
+        e += MenuEntry(if (left == null) str(R.string.sleep_timer) else str(R.string.sleep_timer) + " · " + left, BIcon.CLOCK, checked = app.sleep.active()) { sleepMenu(host.anchor("more")) }
+        e += MenuEntry(str(R.string.pc_song_info), BIcon.INFO) { leave(); shell.open(PanelTab.INFO) }
+        host.pop(e, anchor = host.anchor("more"))
+    }
+
+    fun sleepMenu(anchor: Rect = host.anchor()) {
+        val e = ArrayList<MenuEntry>()
+        if (app.sleep.active()) e += MenuEntry(str(R.string.sleep_off), BIcon.CLOSE) { app.sleep.cancel(app) }
+        for (n in SleepTimer.MINUTES) e += MenuEntry(str(R.string.sleep_min, n), BIcon.CLOCK) { app.sleep.start(app, n) }
+        e += MenuEntry(str(R.string.sleep_end_track), BIcon.NOTE, checked = app.sleep.endOfSong) { app.sleep.stopAtEndOfSong(app) }
+        host.pop(e, heading = str(R.string.sleep_timer), anchor = anchor)
+    }
+
+    /** The account button's: which music the pages show, and what belongs to the app itself. */
+    fun account() {
+        val m = app.browse
+        val e = ArrayList<MenuEntry>()
+        e += menuHead(str(R.string.pc_modes))
+        for (mode in m.modes) e += MenuEntry(str(if (mode == BrowseMode.LOCAL) R.string.pc_music else NavTabs.label(NavTabs.SOURCE, mode)), icon(mode), checked = m.mode == mode, checkable = true) { m.pickMode(mode); if (m.tab != Tab.HOME || m.stack().isNotEmpty()) m.show(Tab.HOME, emptyList()) }
+        e += menuHead("Siren")
+        val left = app.sleep.status(app)
+        e += MenuEntry(if (left == null) str(R.string.sleep_timer) else str(R.string.sleep_timer) + " · " + left, BIcon.CLOCK, checked = app.sleep.active()) { sleepMenu(host.anchor("account")) }
+        e += MenuEntry(str(R.string.tab_settings), BIcon.SETTINGS) { leave(); m.open(Route.Settings("main")) }
+        host.pop(e, heading = m.profileFor(m.mode.source ?: Source.SPOTIFY)?.name, anchor = host.anchor("account"))
+    }
+
+    private fun icon(m: BrowseMode) = when (m.source) { null -> BIcon.UNIFIED; Source.LOCAL -> BIcon.STORAGE; Source.SPOTIFY -> BIcon.SPOTIFY; Source.YTM -> BIcon.PLAY_SMALL }
+}

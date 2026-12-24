@@ -8,7 +8,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
@@ -28,9 +27,9 @@ import com.oneuibook.siren.next.desktop.frame.LocalWindowFrame
 import com.oneuibook.siren.next.desktop.frame.WindowFrame
 import com.oneuibook.siren.next.desktop.frame.WindowTop
 import com.oneuibook.siren.next.desktop.frame.kept
+import com.oneuibook.siren.next.desktop.shell.PcShell
 import com.oneuibook.siren.next.ui.MenuEntry
 import com.oneuibook.siren.next.ui.MenuHost
-import com.oneuibook.siren.next.ui.PlayerMotion
 import kotlinx.coroutines.Dispatchers
 import org.jetbrains.skia.Bitmap
 import org.junit.Assert.assertEquals
@@ -57,15 +56,17 @@ class WindowFrameTest : PcWindowRig() {
     @Test fun `windows knows the row, what is the app's in it and the three buttons, on a PC at 125 percent`() {
         frame.take(7)
         scene.close()
-        EventQueue.invokeAndWait { app.layout.choose(2) }
         draw(framed(1500, 940, 1.25f))
         val now = os.told.last()
         assertEquals("44 dp", 55, now.height)
         assertEquals(FramePlace(1442, 0, 1500, 55), now.close)
         assertEquals("the buttons lie beside each other", now.close!!.left, now.fill!!.right)
         assertEquals(now.fill!!.left, now.minimize!!.right)
-        // (the old shell's row is the app's as a whole)
-        assertEquals("the row of places", 1, now.kept.size)
+        // (the menu, back and forward, the search field, the account, the panel's button; the window is moved by what lies between them)
+        assertEquals("$now", 5, now.kept.size)
+        val across = now.kept.sortedBy { it.left }
+        for ((a, b) in across.zipWithNext()) assertTrue("$a $b", a.right <= b.left)
+        assertTrue("room to take the window by", across.last().right <= now.minimize!!.left && across.zipWithNext().any { (a, b) -> b.left - a.right > 200 })
         val n = os.told.size
         draw(scene)
         assertEquals("nothing moved, nothing is told", n, os.told.size)
@@ -140,10 +141,8 @@ class WindowFrameTest : PcWindowRig() {
 
     private fun framed(w: Int, h: Int, scale: Float, f: WindowFrame = frame): ImageComposeScene {
         scene = ImageComposeScene(w, h, Density(scale), coroutineContext = Dispatchers.Main) {
-            val scope = rememberCoroutineScope()
-            motion = remember { PlayerMotion(scope) }
             CompositionLocalProvider(LocalWindowFrame provides f) {
-                PcShell(app, given = motion, menus = remember { MenuHost().also { menus = it } }, top = { WindowTop(f, filled = false, covers, leave = { left++ }) {} })
+                PcShell(app, menus = remember { MenuHost().also { menus = it } }, top = { WindowTop(f, filled = false, covers, leave = { left++ }) {} })
             }
         }
         return scene

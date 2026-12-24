@@ -1,27 +1,32 @@
 package com.oneuibook.siren.next.desktop
 
-import com.oneuibook.siren.next.state.TrackId
-import com.oneuibook.siren.next.state.Track
-import com.oneuibook.siren.next.state.Playback
-import com.oneuibook.siren.next.state.PlayerState
-import com.oneuibook.siren.next.desktop.ffi.MediaButton
 import android.content.FilePreferences
 import com.oneuibook.siren.next.SecureVault
 import com.oneuibook.siren.next.core.ffi.WavFile
 import com.oneuibook.siren.next.core.ffi.coreVersion
 import com.oneuibook.siren.next.core.ffi.writeTestWav
 import com.oneuibook.siren.next.desktop.ffi.LabelPlace
+import com.oneuibook.siren.next.desktop.ffi.MediaButton
 import com.oneuibook.siren.next.desktop.ffi.SpotifyLabel
-import com.oneuibook.siren.next.spotify.ApiError
+import com.oneuibook.siren.next.desktop.shell.PcActions
 import com.oneuibook.siren.next.keep.ColourKeep
+import com.oneuibook.siren.next.spotify.ApiError
 import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.HttpResponse
 import com.oneuibook.siren.next.spotify.SdkState
 import com.oneuibook.siren.next.spotify.UrlHttp
-import com.oneuibook.siren.next.state.Source
-import com.oneuibook.siren.next.ui.Glyph
 import com.oneuibook.siren.next.state.ContextKind
+import com.oneuibook.siren.next.state.Playback
+import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.RepeatMode
+import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.state.Track
+import com.oneuibook.siren.next.state.TrackId
+import com.oneuibook.siren.next.ui.Glyph
+import java.awt.EventQueue
+import java.io.File
+import java.nio.file.Files
+import java.util.concurrent.CopyOnWriteArrayList
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -30,10 +35,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.awt.EventQueue
-import java.io.File
-import java.nio.file.Files
-import java.util.concurrent.CopyOnWriteArrayList
 
 class PcAppTest {
     @Before fun libraries() = Libraries.find()

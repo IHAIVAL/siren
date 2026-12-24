@@ -9,6 +9,7 @@ import com.oneuibook.siren.next.core.ffi.SoundEngine
 import com.oneuibook.siren.next.core.ffi.SoundEvents
 import com.oneuibook.siren.next.core.ffi.SoundSource
 import com.oneuibook.siren.next.core.ffi.writeTestWav
+import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.ffi.FrameSpot
 import com.oneuibook.siren.next.desktop.ffi.MediaButton
 import com.oneuibook.siren.next.desktop.ffi.TaskbarButton
@@ -17,6 +18,7 @@ import com.oneuibook.siren.next.desktop.ffi.memory
 import com.oneuibook.siren.next.desktop.frame.FrameSize
 import com.oneuibook.siren.next.desktop.meter.Meter
 import com.oneuibook.siren.next.desktop.meter.StartTimes
+import com.oneuibook.siren.next.desktop.shell.PcActions
 import com.oneuibook.siren.next.spotify.UrlHttp
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ui.Dock
@@ -28,9 +30,6 @@ import com.oneuibook.siren.next.ytm.YtmItx
 import com.oneuibook.siren.next.ytm.YtmStream
 import com.sun.jna.Memory
 import com.sun.jna.Pointer
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 import java.awt.Color
 import java.awt.Frame
 import java.awt.MouseInfo
@@ -47,6 +46,9 @@ import javax.imageio.ImageIO
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.system.exitProcess
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /**
  * The app without anybody at the PC (CI's Windows machine, .github/workflows/pc-probe.yml): reads a folder of songs, plays
@@ -200,7 +202,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
 
     /**
      * The mouse, which leaves the list where it is and turns it with its wheel; the way a finger's drag goes (the machine has none,
-     * so its mouse is taken for one); the right button's menu; a song found by what is typed, the player put away and brought back,
+     * so its mouse is taken for one); the right button's menu; a song found by what is typed, the player over the whole window and away again,
      * and two presses that play a song;
      * the whole screen and back, and the mouse's button back.
      */
@@ -248,17 +250,15 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         key(KeyEvent.VK_DOWN); key(KeyEvent.VK_ENTER)
         waitFor(5) { app.store.value.track != null }
         if (app.store.value.track?.title != "곡 12") wrong += "Ctrl+F, 12, down, Enter played ${app.store.value.track?.title}"
-        // (the player has come up beside the pages. Put away it leaves its bar, and a press there brings it back)
+        // (what plays over the whole window by two presses on its cover in the play bar, and away again)
         delay(1500)
-        key(KeyEvent.VK_ESCAPE)
         val away = seen("away") ?: return
-        val bar = Dock.drawn?.mini
-        if (bar == null) wrong += "the player put away left no music bar"
-        else {
-            press((at.y + bar.cy).toInt(), (at.x + PcLayout.library(w.toFloat(), w.toFloat(), app.layout.narrow) + bar.cx).toInt())
-            if (alike(away, seen("brought_back") ?: return) > 0.9) wrong += "its bar did not bring the player back"
-            key(KeyEvent.VK_ESCAPE); delay(1500)
-        }
+        val cover = (at.y + h - Sizes.BAR / 2) to (at.x + 40)
+        press(cover.first, cover.second); press(cover.first, cover.second)
+        delay(700)
+        if (alike(away, seen("whole") ?: return) > 0.9) wrong += "two presses on the cover did not open the player over the window"
+        key(KeyEvent.VK_ESCAPE); delay(1500)
+        if (onWindow { app.shell.whole }) wrong += "Esc left the player over the window"
         // (what was typed is taken away, or an empty field is left: one Esc more would go back a page)
         find(); delay(500)
         key(KeyEvent.VK_ESCAPE); delay(700)

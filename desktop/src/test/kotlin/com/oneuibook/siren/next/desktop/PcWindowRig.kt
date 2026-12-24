@@ -1,11 +1,11 @@
 package com.oneuibook.siren.next.desktop
 
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -15,12 +15,14 @@ import androidx.compose.ui.input.pointer.PointerButtons
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerKeyboardModifiers
 import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
 import com.oneuibook.siren.next.SecureVault
 import com.oneuibook.siren.next.browse.Images
 import com.oneuibook.siren.next.core.ffi.writeTestWav
-import com.oneuibook.siren.next.layout.Classic
-import com.oneuibook.siren.next.layout.PlateauRows
+import com.oneuibook.siren.next.desktop.shell.PcShell
 import com.oneuibook.siren.next.settings.PcSettings
 import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.HttpResponse
@@ -28,12 +30,6 @@ import com.oneuibook.siren.next.spotify.SpotifyApi
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ui.MenuHost
 import com.oneuibook.siren.next.ui.PlayerMotion
-import kotlinx.coroutines.Dispatchers
-import org.jetbrains.skia.Bitmap
-import org.jetbrains.skia.EncodedImageFormat
-import org.jetbrains.skia.Image
-import org.junit.After
-import org.junit.Before
 import java.awt.Color
 import java.awt.EventQueue
 import java.awt.GradientPaint
@@ -43,6 +39,12 @@ import java.io.File
 import java.nio.file.Files
 import java.util.Locale
 import javax.imageio.ImageIO
+import kotlinx.coroutines.Dispatchers
+import org.jetbrains.skia.Bitmap
+import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.Image
+import org.junit.After
+import org.junit.Before
 
 /** The whole window on a handheld's 1280×720 dp, with the user's own songs. Pictures in build/outputs/pc-shell. */
 @OptIn(InternalComposeUiApi::class, ExperimentalComposeUiApi::class)
@@ -50,7 +52,6 @@ abstract class PcWindowRig {
     protected val dir: File = Files.createTempDirectory("siren").toFile()
     protected lateinit var app: PcApp
     protected lateinit var scene: ImageComposeScene
-    protected lateinit var motion: PlayerMotion
     protected lateinit var menus: MenuHost
     /** Where the app lies on the PC. */
     protected open val home: PcPlace by lazy { PcPlace.of(File(dir, "app")) }
@@ -59,8 +60,6 @@ abstract class PcWindowRig {
     private var clock = 0L
     /** The machine's own, which the other tests of this process read their texts in. */
     private val language = Locale.getDefault()
-    /** The layout of a first start. */
-    protected var first = 0
 
     @Before fun open() {
         Libraries.find()
@@ -74,8 +73,6 @@ abstract class PcWindowRig {
             app = PcApp(File(dir, "app"), spotify, home, soloist.files)
             PcSettings.page = { _, page, padding, root -> PcSettingsPage(app, page, padding, root) }
             app.browse.pickSource(Source.LOCAL)
-            first = app.layout.kind
-            app.layout.choose(1)
         }
         app.folders.load()
         scene = window(1280, 720)
@@ -83,9 +80,7 @@ abstract class PcWindowRig {
 
     // (its effects on the window's own thread, as in the app: by itself such a scene goes on wherever they come back, and changes what is being drawn)
     protected fun window(w: Int, h: Int) = ImageComposeScene(w, h, Density(1f), coroutineContext = Dispatchers.Main) {
-        val scope = rememberCoroutineScope()
-        motion = remember { PlayerMotion(scope) }
-        PcShell(app, given = motion, menus = remember { MenuHost().also { menus = it } })
+        PcShell(app, menus = remember { MenuHost().also { menus = it } })
     }
 
     /** Signed in to a Spotify that answers from [answers]. */
@@ -221,10 +216,45 @@ abstract class PcWindowRig {
     private var after = 0L
     private fun frame() { EventQueue.invokeAndWait { clock += 16_000_000; scene.render(clock).close() } }
 
-    protected fun rowPart(p: PlateauRows.Part, w: Float = 1280f, h: Float = 720f): Pair<Float, Float> {
-        val b = PlayRow.box(w, h)
-        val r = PlateauRows.of(b.w, 0f, PlateauRows.Form(Classic.Form.LINE, PlateauRows.LINE_H))[p].box
-        return b.l + r.cx to b.t + r.cy
+    /** Where what is marked [tag] (or says [words]) stands in the window, in its pixels: the first of them, or the one that [which] takes. */
+    protected fun find(tag: String? = null, words: String? = null, which: (SemanticsNode) -> Boolean = { true }): Rect =
+        findAll(tag, words, which).firstOrNull() ?: throw AssertionError("nothing ${tag ?: words} in the window")
+
+    protected fun findAll(tag: String? = null, words: String? = null, which: (SemanticsNode) -> Boolean = { true }): List<Rect> {
+        val found = ArrayList<Rect>()
+        EventQueue.invokeAndWait {
+            fun walk(n: SemanticsNode) {
+                val c = n.config
+                // (kept, but not there for anyone: under what lies over the whole window)
+                if (c.isClearingSemantics) return
+                val hit = (tag == null || c.getOrNull(SemanticsProperties.TestTag) == tag) &&
+                    (words == null || c.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == words } || words in c.getOrNull(SemanticsProperties.ContentDescription).orEmpty())
+                if (hit && !n.boundsInWindow.isEmpty && which(n)) found += n.boundsInWindow
+                n.children.forEach(::walk)
+            }
+            for (o in scene.semanticsOwners) walk(o.unmergedRootSemanticsNode)
+        }
+        return found
     }
-    protected fun press(p: PlateauRows.Part, w: Float = 1280f, h: Float = 720f) = rowPart(p, w, h).let { (x, y) -> tap(x, y) }
+
+    /** What says something of itself within [tag]: its words or its name, and where it stands. Of one inside another only the inner one. */
+    protected fun parts(tag: String): List<Pair<String, Rect>> {
+        val out = ArrayList<Pair<String, Rect>>()
+        EventQueue.invokeAndWait {
+            fun name(n: SemanticsNode) = n.config.let { c -> c.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull() ?: c.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text }
+            fun inside(n: SemanticsNode): Boolean {
+                val within = n.children.map(::inside).any { it }
+                if (within) return true
+                val says = name(n)?.takeIf { it.isNotEmpty() } ?: return false
+                if (!n.boundsInWindow.isEmpty) out += says to n.boundsInWindow
+                return true
+            }
+            fun walk(n: SemanticsNode) { if (n.config.getOrNull(SemanticsProperties.TestTag) == tag) inside(n) else n.children.forEach(::walk) }
+            for (o in scene.semanticsOwners) walk(o.unmergedRootSemanticsNode)
+        }
+        return out
+    }
+
+    /** The mouse on what is marked [tag] or says [words]. */
+    protected fun press(tag: String? = null, words: String? = null, right: Boolean = false) = find(tag, words).center.let { click(it.x, it.y, right) }
 }

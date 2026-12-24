@@ -25,6 +25,7 @@ import com.oneuibook.siren.next.desktop.ffi.nameProcess
 import com.oneuibook.siren.next.desktop.frame.LocalWindowFrame
 import com.oneuibook.siren.next.desktop.frame.WindowFrame
 import com.oneuibook.siren.next.desktop.frame.WindowTop
+import com.oneuibook.siren.next.desktop.shell.PcShell
 import com.oneuibook.siren.next.desktop.meter.Meter
 import com.oneuibook.siren.next.desktop.meter.StartTimes
 import com.oneuibook.siren.next.ui.PlayerMotion
@@ -176,7 +177,9 @@ private fun siren(args: Array<String>) {
             LaunchedEffect(Unit) { app.touch = Touch.on(window, app.desk, { app.prefs.getBoolean(Touch.AS_FINGER, false) }) { app.trail.forward() } }
             app.painted?.let { look ->
                 LaunchedEffect(look.dark) { frame.dark(window, look.dark); window.background = java.awt.Color(look.bg.toArgb()); app.frame = frame.said }
-                LaunchedEffect(look.dark, app.layout.kind, app.layout.narrow) { Opening.keep(settings, look.dark, app.layout) }
+                val shell = app.shell
+                val panel = shell.panelW.takeIf { shell.panel != null }
+                LaunchedEffect(look.dark, shell.folded, panel) { Opening.keep(settings, look.dark, shell.folded, panel) }
             }
             remember {
                 app.shortcuts.full = { covers }
@@ -185,11 +188,9 @@ private fun siren(args: Array<String>) {
                     runCatching { fillScreen(window.windowHandle, !covers) }.onSuccess { covers = !covers }.onFailure { app.frame += ", F11: ${it.message}" }
                 }
             }
-            val scope = rememberCoroutineScope()
-            val motion = remember { PlayerMotion(scope) }
-            if (tour != null) LaunchedEffect(Unit) { Tour(app, motion, tour).run(window) }
-            if (shots != null) LaunchedEffect(Unit) { Shots(app, motion, shots, args.last()).run(window) }
-            PcShell(app, screen = screen.width.toFloat() to screen.height.toFloat(), given = motion, top = {
+            if (tour != null) LaunchedEffect(Unit) { Tour(app, tour).run(window) }
+            if (shots != null) LaunchedEffect(Unit) { Shots(app, shots, args.last()).run(window) }
+            PcShell(app, full = covers, top = {
                 WindowTop(frame, filled = state.placement == WindowPlacement.Maximized, covers, leave = { app.shortcuts.fill() }) { b ->
                     when (b) {
                         FrameButton.MINIMIZE -> state.isMinimized = true

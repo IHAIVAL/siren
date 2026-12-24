@@ -2,6 +2,8 @@ package com.oneuibook.siren.next.desktop.design
 
 import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.withFrameNanos
@@ -12,16 +14,17 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.look.Moving
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 import java.awt.event.MouseWheelEvent
 import kotlin.math.abs
 import kotlin.math.exp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /**
  * The wheel over a page as Windows' browsers turn it: a notch goes 100 dp for the three lines Windows is set to by default, and as
@@ -34,7 +37,9 @@ import kotlin.math.exp
 internal fun Modifier.wheel(page: ScrollableState): Modifier = composed {
     val scope = rememberCoroutineScope()
     val roll = remember(page) { Roll(page, scope) }
-    onPointerEvent(PointerEventType.Scroll, PointerEventPass.Initial) { e ->
+    DisposableEffect(page) { onDispose { Over.pages -= page } }
+    onPointerEvent(PointerEventType.Enter) { if (it.changes.first().type == PointerType.Mouse && page !in Over.pages) Over.pages += page }.onPointerEvent(PointerEventType.Exit) { Over.pages -= page }
+        .onPointerEvent(PointerEventType.Scroll, PointerEventPass.Initial) { e ->
         val by = e.changes.first().scrollDelta
         if (by.y == 0f || e.keyboardModifiers.isShiftPressed || abs(by.x) > abs(by.y)) return@onPointerEvent
         e.changes.forEach { it.consume() }
@@ -42,6 +47,9 @@ internal fun Modifier.wheel(page: ScrollableState): Modifier = composed {
         roll.turn(by.y * lines(e) / 3f * NOTCH.dp.toPx(), whole = by.y == by.y.toInt().toFloat())
     }
 }
+
+/** The pages the mouse is over: only theirs have their bar. */
+internal object Over { val pages = mutableStateListOf<ScrollableState>() }
 
 /** What one notch of the wheel goes, dp, with Windows' own three lines. */
 internal const val NOTCH = 100f

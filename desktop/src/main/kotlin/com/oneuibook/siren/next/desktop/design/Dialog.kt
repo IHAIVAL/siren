@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -30,6 +31,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
@@ -59,6 +63,9 @@ internal fun Dialog(key: String, title: String, subtitle: String, art: String?, 
     val scope = rememberCoroutineScope()
     val closed by rememberUpdatedState(onClose)
     LaunchedEffect(key) { seen.animateTo(1f, tween(120)) }
+    // (the keyboard comes into it, and stays until it is shut)
+    val here = remember { FocusRequester() }
+    LaunchedEffect(key) { runCatching { here.requestFocus() } }
     val dismiss: () -> Unit = {
         if (!closing) {
             closing = true
@@ -70,7 +77,7 @@ internal fun Dialog(key: String, title: String, subtitle: String, art: String?, 
     DisposableEffect(menus) { menus?.let { it.sheets++ }; onDispose { menus?.let { it.sheets-- } } }
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = seen.value }.background(Color.Black.copy(alpha = if (look.dark) 0.5f else 0.32f)).hit(dismiss, mark = Mark.NONE))
-        Column(Modifier.padding(24.dp).widthIn(max = width.dp).fillMaxWidth().heightIn(max = maxHeight - 96.dp).testTag(TAG_DIALOG).graphicsLayer {
+        Column(Modifier.padding(24.dp).widthIn(max = width.dp).fillMaxWidth().heightIn(max = maxHeight - 96.dp).testTag(TAG_DIALOG).focusRequester(here).focusProperties { onExit = { if (!closing) cancelFocusChange() } }.focusGroup().graphicsLayer {
             alpha = seen.value
             val k = 0.98f + 0.02f * seen.value
             scaleX = k; scaleY = k

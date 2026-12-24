@@ -31,9 +31,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.browse.DeskBar
 import com.oneuibook.siren.next.browse.LocalLook
-import com.oneuibook.siren.next.browse.LocalWash
+import com.oneuibook.siren.next.browse.TopWash
 import com.oneuibook.siren.next.browse.PAGE_CACHE
-import com.oneuibook.siren.next.browse.albumWash
+import com.oneuibook.siren.next.browse.gone
 
 /** A sheet on the window's ground: the page, the right panel. */
 @Composable
@@ -42,23 +42,6 @@ internal fun PlainSheet(modifier: Modifier, content: @Composable BoxScope.() -> 
     val shape = RoundedCornerShape(Sizes.SHEET.dp)
     Box(modifier.clip(shape).background(look.card).border(1.dp, look.cardRim, shape), content = content)
 }
-
-/**
- * The cover's colours ([LocalWash]) over the first [h] dp of a page, melting into its sheet: under them the rows' letters have the
- * sheet's own ground again. It goes away with what is scrolled: [gone] px of it already have.
- */
-@Composable
-internal fun TopWash(h: Int, gone: () -> Float = { 0f }) {
-    val look = LocalLook.current
-    val cols = LocalWash.current ?: return
-    Box(Modifier.fillMaxWidth().height(h.dp).graphicsLayer { translationY = -gone(); alpha = if (gone() >= size.height) 0f else 1f }.albumWash(cols, look.dark).drawWithContent {
-        drawContent()
-        drawRect(Brush.verticalGradient(0f to look.card.copy(alpha = if (look.dark) 0.30f else 0.18f), 0.55f to look.card.copy(alpha = 0.72f), 1f to look.card))
-    })
-}
-
-/** How far a list has been scrolled, px, as long as its first item is there; else more than any head is high. */
-internal fun LazyListState.gone(): Float = if (firstVisibleItemIndex > 0) 100_000f else firstVisibleItemScrollOffset.toFloat()
 
 /** A page that goes up and down under the wheel, with its bar at the right. [wash]: the cover's colours at its top. */
 @Composable

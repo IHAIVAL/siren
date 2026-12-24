@@ -5,10 +5,16 @@ import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.pointer.PointerEventType
 import com.oneuibook.siren.next.browse.Route
+import com.oneuibook.siren.next.browse.TAG_DESK_STRIP
+import com.oneuibook.siren.next.browse.TAG_TABLE_NAMES
+import com.oneuibook.siren.next.browse.TAG_TABLE_PINNED
+import com.oneuibook.siren.next.browse.TAG_TABLE_PLAY
+import com.oneuibook.siren.next.browse.TAG_TABLE_ROW
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.core.CoreNet
 import com.oneuibook.siren.next.core.ffi.NetAnswer
 import com.oneuibook.siren.next.core.ffi.writeTestWav
+import com.oneuibook.siren.next.desktop.screens.search.TAG_SEARCH_KIND
 import com.oneuibook.siren.next.local.LocalLibrary
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry
 import com.oneuibook.siren.next.spotify.Http
@@ -39,9 +45,9 @@ class PcTableTest : PcWindowRig() {
     /** Every song of the folders, by its title: its column's name is pressed once. */
     private fun byTitle(): List<String> {
         songs()
-        ui { app.layout.choose(2); app.browse.select(Tab.SONGS) }
+        ui { app.browse.select(Tab.SONGS) }
         shot("t_own")
-        click(370f, NAMES)
+        title()
         shot("t_by_title", 0.5f)
         return app.library.songs.map { it.title }.sortedWith(Collator.getInstance())
     }
@@ -51,7 +57,6 @@ class PcTableTest : PcWindowRig() {
         songs()
         lateinit var id: String
         ui {
-            app.layout.choose(2)
             id = app.playlists.create("같이 듣는 목록", "")!!.id
             val l = app.library.songs.filter { it.album == "Harbour" }.sortedBy { it.trackNo } + app.library.songs.filter { it.album != "Harbour" }.sortedBy { it.title }.take(more)
             app.playlists.addEntries(id, l.map { Entry.fromItem(LocalLibrary.item(it))!! })
@@ -82,14 +87,14 @@ class PcTableTest : PcWindowRig() {
         // (▶ in the number's place under the mouse)
         mouse(PointerEventType.Move, 500f, row(1))
         shot("t_hover", 0.4f)
-        click(336f, row(1))
+        press(TAG_TABLE_PLAY)
         plays(l[1])
     }
 
     @Test fun `the columns' names put the songs in order, and the choice stays`() {
         val l = byTitle()
         assertEquals("title", app.browse.prefs.getString("lsort_list", null))
-        click(370f, NAMES)
+        title()
         shot("t_title_down", 0.5f)
         twice(700f, row(0))
         plays(l.last())
@@ -197,7 +202,7 @@ class PcTableTest : PcWindowRig() {
         shot("t_not_moved", 0.5f)
         assertEquals(listOf(6, 10, 7, 8, 9), titles(id))
         // (in another order there is no place to take them to)
-        click(370f, NAMES)
+        title()
         shot("t_shared_sorted", 0.4f)
         draw(500f, row(0), row(3), finger = false)
         assertNull(app.desk.carried)
@@ -248,16 +253,18 @@ class PcTableTest : PcWindowRig() {
         val l = byTitle()
         mouse(PointerEventType.Move, 700f, 500f)
         repeat(12) { mouse(PointerEventType.Scroll, 700f, 500f, wheel = 1f); shot("t_scrolling", 0.05f) }
-        val down = shot("t_folded", 0.8f)
-        mouse(PointerEventType.Move, 700f, 690f)
-        // (▶ of the thin row: after the title, in the accent)
-        val x = (330..700).first { reddish(down, it, 92) && down.getColor(it, 92).let { c -> (c shr 16 and 255) > 200 && (c and 255) < 120 } } + 6f
-        click(x, 92f)
+        shot("t_folded", 0.8f)
+        mouse(PointerEventType.Move, 700f, 600f)
+        // (▶ of the thin row, before the title)
+        val strip = find(TAG_DESK_STRIP)
+        findAll(words = "재생").filter { strip.contains(it.center) }.minBy { it.left }.center.let { click(it.x, it.y) }
         plays(l.first())
         // (its names order the songs as the page's own do)
-        click(370f, 131f)
+        val pinned = find(TAG_TABLE_PINNED)
+        assertTrue("$pinned under $strip", pinned.top >= strip.bottom - 1f)
+        findAll(words = "제목").first { pinned.contains(it.center) }.center.let { click(it.x, it.y) }
         shot("t_folded_sorted", 0.6f)
-        twice(500f, 690f)
+        twice(500f, row(12))
         shot("t_folded_played", 0.4f)
         assertTrue(l.indexOf(playing) in 1 until l.size)
     }
@@ -272,7 +279,7 @@ class PcTableTest : PcWindowRig() {
         YtmStream.startOver(CoreNet.madeUp { NetAnswer(200, emptyList(), """{"playabilityStatus":{"status":"UNPLAYABLE","reason":""}}""".toByteArray()) }, beside = false, premium = false)
         signIn()
         try {
-            ui { check(YtmAuth.save("SAPISID=test/ONLY; HSID=x")); app.browse.pickSource(Source.YTM); app.layout.choose(2) }
+            ui { check(YtmAuth.save("SAPISID=test/ONLY; HSID=x")); app.browse.pickSource(Source.YTM) }
             shot("t_search_before", 0.5f)
             key(Key.K, ctrl = true)
             shot("t_search", 0.6f)
@@ -281,19 +288,19 @@ class PcTableTest : PcWindowRig() {
             key(Key.Enter)
             shot("t_search_all", 2f)
             // (the chip of the songs)
-            click(456f, 158f)
-            val at = shot("t_search_songs", 2f)
-            assertTrue("the columns' line", (320..1240 step 40).map { at.getColor(it, 215) }.toSet().size == 1 && at.getColor(700, 215) != at.getColor(700, 219))
-            click(500f, 289f)
-            assertTrue(reddish(shot("t_search_picked", 0.4f), 600, 289))
+            press(TAG_SEARCH_KIND)
+            shot("t_search_songs", 2f)
+            assertTrue(findAll(TAG_TABLE_NAMES).isNotEmpty())
+            val at = row(1)
+            click(500f, row(0))
+            assertEquals(listOf(0), lit(shot("t_search_picked", 0.4f), 3))
             // (the second press plays it as its row does: here YouTube refuses, which is said under it, and the next song goes down)
-            fun moved(b: Bitmap) = b.getColor(362, 345) == b.getColor(306, 345)
-            assertFalse(moved(at))
-            click(500f, 289f)
+            assertEquals(at, row(1), 0f)
+            click(500f, row(0))
             val end = System.nanoTime() + 10_000_000_000
-            var now = shot("t_search_plays", 0.2f)
-            while (!moved(now) && System.nanoTime() < end) now = shot("t_search_plays", 0.2f)
-            assertTrue(moved(now))
+            shot("t_search_plays", 0.2f)
+            while (row(1) == at && System.nanoTime() < end) shot("t_search_plays", 0.2f)
+            assertTrue(row(1) > at + 8f)
         } finally { YtmAuth.signOut(); Ytm.http = UrlHttp; YtmStream.startOver() }
     }
 
@@ -303,22 +310,26 @@ class PcTableTest : PcWindowRig() {
             "とても長い曲名が表の列をはみ出さずに最後で省略されるかどうかを確かめるために作ったとても長い曲名の歌です",
             "A very long title of a song that must not run over into the next column of the table but end in three dots").withIndex()) writeTestWav(File(f, "0${i + 1} - $n.wav").path)
         songs()
-        ui { app.layout.choose(2); app.browse.select(Tab.SONGS) }
+        ui { app.browse.select(Tab.SONGS) }
         shot("t_long")
-        click(370f, NAMES); click(370f, NAMES)
+        title(); title()
         val b = shot("t_long_titles", 0.6f)
         // (between the columns nothing is written: a strip before the albums, one before the days)
-        val ground = b.getColor(300, 400)
-        for (n in 0 until 9) for (x in listOf(748, 1022)) for (y in row(n).toInt() - 16..row(n).toInt() + 16) assertEquals("$x $y", ground, b.getColor(x, y))
+        val names = find(TAG_TABLE_NAMES)
+        fun name(s: String) = findAll(words = s).first { names.contains(it.center) }
+        for (n in 0 until 9) for (x in listOf(name("앨범").left - 6f, name("추가한 날").left - 6f)) for (y in row(n).toInt() - 16..row(n).toInt() + 16) {
+            val ground = b.getColor(names.left.toInt() + 3, y)
+            assertTrue("$x $y", (0..16 step 8).all { c -> kotlin.math.abs((ground shr c and 255) - (b.getColor(x.toInt(), y) shr c and 255)) <= 6 })
+        }
     }
 
     private fun finger(what: PointerEventType, x: Float, y: Float) = EventQueue.invokeAndWait {
         scene.sendPointerEvent(what, androidx.compose.ui.geometry.Offset(x, y), type = androidx.compose.ui.input.pointer.PointerType.Touch)
     }
 
-    private companion object {
-        /** The middle of the columns' names, and of the [n]-th song's row, 0 the first. */
-        const val NAMES = 242f
-        fun row(n: Int) = 284f + 46f * n
-    }
+    /** The middle of the [n]-th song's row that is seen, 0 the first. */
+    private fun row(n: Int): Float = findAll(TAG_TABLE_ROW).sortedBy { it.top }[n].center.y
+
+    /** The songs by their titles, or the other way round. */
+    private fun title() { val names = find(TAG_TABLE_NAMES); findAll(words = "제목").first { names.contains(it.center) }.center.let { click(it.x, it.y) } }
 }

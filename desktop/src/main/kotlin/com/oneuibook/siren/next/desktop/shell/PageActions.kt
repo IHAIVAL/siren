@@ -1,0 +1,53 @@
+package com.oneuibook.siren.next.desktop.shell
+
+import com.oneuibook.siren.next.browse.BrowseActions
+import com.oneuibook.siren.next.browse.Route
+import com.oneuibook.siren.next.desktop.PcApp
+import com.oneuibook.siren.next.local.LocalSong
+import com.oneuibook.siren.next.local.ofYtm
+import com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry
+import com.oneuibook.siren.next.state.ContextKind
+import com.oneuibook.siren.next.state.PlayContext
+import com.oneuibook.siren.next.state.PlayerState
+import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.ytm.YtmItem
+
+/** What the pages ask of the shell. */
+internal class PcActions(private val app: PcApp, private val sleep: () -> Unit, private val open: () -> Unit) : BrowseActions {
+    override fun sleepTimer() = sleep()
+    override fun sleepStatus(): String? = app.sleep.status(app)
+    /** Another song was picked: one still being opened no longer plays over it (YtmTaps). */
+    private fun picked() { app.browse.opening = null; app.startsHere() }
+    override fun playContext(contextUri: String, offsetUri: String?, fallbackUris: List<String>, fallbackIndex: Int) { picked(); app.play.playContext(contextUri, offsetUri, fallbackUris, fallbackIndex) }
+    override fun playUris(uris: List<String>, index: Int) { picked(); app.play.playUris(uris, index) }
+    override fun playShared(id: String, index: Int, shuffle: Boolean) {
+        picked()
+        app.playlists.get(id)?.let { app.play.mixed.play(it, index, shuffle) }
+    }
+    override fun playLocal(ids: List<String>, index: Int, sourceKey: String?, sourceTitle: String?, shuffle: Boolean) {
+        picked()
+        val list = ids.mapNotNull(app.folders::song)
+        app.play.playLocal(list, list.indexOfFirst { it.trackId.value == ids.getOrNull(index) }.coerceAtLeast(0), sourceKey, sourceTitle, shuffle)
+    }
+    override fun playYtm(songs: List<YtmItem>, index: Int, placeUri: String?, placeTitle: String?) {
+        val list = songs.filter { it.playable }
+        if (list.isEmpty()) return
+        val at = list.indexOfFirst { it.id == songs.getOrNull(index)?.id }.coerceAtLeast(0)
+        app.play.playLocal(list.map { LocalSong.ofYtm(it) }, at, placeUri, if (placeUri != null) placeTitle else "YouTube Music")
+    }
+    override fun playSongs(songs: List<Entry>, index: Int, uri: String, title: String, shuffle: Boolean) {
+        picked()
+        app.play.mixed.play(songs, PlayContext(ContextKind.PLAYLIST, title, uri = uri), index, shuffle)
+    }
+    override fun enqueue(e: Entry, next: Boolean) = app.play.enqueue(e, next)
+    override fun ytmRadio(song: YtmItem, name: String) = app.play.playYtmRadio(LocalSong.ofYtm(song), name)
+    override fun signIn(source: Source) { if (source == Source.YTM) app.ytmSignIn() }
+    override fun openPlayer() = open()
+    override fun login() { if (!app.signIn()) app.browse.open(Route.Settings("guide")) }
+    override fun updateKnown() = app.update.known
+    override fun checkUpdate() { app.browse.open(Route.Settings("about")); app.update.look() }
+    override fun loggedOut() { app.device.signOut()
+        app.store.update { if (it.track?.id?.source == Source.SPOTIFY) PlayerState() else it }
+    }
+    override fun lyricsChanged(clearCache: Boolean) = app.lyrics.reset(app.store.value, clearCache)
+}

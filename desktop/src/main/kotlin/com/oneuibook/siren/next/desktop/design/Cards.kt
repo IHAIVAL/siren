@@ -45,6 +45,7 @@ import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.browse.SourceMarks
+import com.oneuibook.siren.next.browse.mouseRail
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ui.Glyph
 import kotlinx.coroutines.launch
@@ -112,7 +113,7 @@ internal fun <T> Shelf(title: String, l: List<T>, room: Float, edge: Int = Sizes
     val size = Sizes.card(room)
     Column {
         ShelfHead(title, Modifier.padding(horizontal = edge.dp), rail, all)
-        LazyRow(Modifier.fillMaxWidth(), rail, PaddingValues(horizontal = edge.dp), horizontalArrangement = Arrangement.spacedBy(Sizes.CARD_GAP.dp)) {
+        LazyRow(Modifier.fillMaxWidth().mouseRail(rail), rail, PaddingValues(horizontal = edge.dp), horizontalArrangement = Arrangement.spacedBy(Sizes.CARD_GAP.dp)) {
             itemsIndexed(l) { _, x -> card(x, size) }
         }
     }
@@ -131,3 +132,20 @@ internal fun <T> LazyListScope.grid(name: String, l: List<T>, room: Float, edge:
 /** dp to px here. */
 @Composable
 internal fun px(dp: Float): Float = with(LocalDensity.current) { dp.dp.toPx() }
+
+/** Where covers will stand, while they are read; two rows, still (nothing moves on a page that waits). */
+@Composable
+internal fun CardBones(room: Float, round: Boolean = false, rows: Int = 2) {
+    val c = LocalLook.current.under
+    val n = Sizes.cards(room)
+    val size = Sizes.card(room, n)
+    Column(Modifier.padding(horizontal = Sizes.EDGE.dp)) {
+        repeat(rows) { Row(Modifier.padding(bottom = 18.dp), horizontalArrangement = Arrangement.spacedBy(Sizes.CARD_GAP.dp)) {
+            repeat(n) { Column(Modifier.width(size.dp)) {
+                Box(Modifier.size(size.dp).background(c, if (round) CircleShape else RoundedCornerShape(10.dp)))
+                Box(Modifier.padding(top = 12.dp).size((size * 0.7f).dp, 11.dp).background(c, RoundedCornerShape(4.dp)))
+                Box(Modifier.padding(top = 8.dp).size((size * 0.45f).dp, 9.dp).background(c, RoundedCornerShape(4.dp)))
+            } }
+        } }
+    }
+}

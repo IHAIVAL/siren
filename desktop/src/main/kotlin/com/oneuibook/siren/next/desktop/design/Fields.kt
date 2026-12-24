@@ -5,12 +5,14 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -100,8 +102,8 @@ internal fun <T> Tabs(all: List<Pair<T, String>>, now: T?, modifier: Modifier = 
 internal fun Chip(name: String, on: Boolean, modifier: Modifier = Modifier, lead: (@Composable () -> Unit)? = null, end: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
     val look = LocalLook.current
     Row(modifier.height(28.dp).hit(onClick, mark = Mark.BUTTON).semantics { selected = on }.background(if (on) look.text else look.soft, SquircleShape).padding(horizontal = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-        lead?.invoke()
+        if (lead != null) { lead(); Spacer(Modifier.width(6.dp)) }
         Words(name, ink(13f, if (on) look.bg else look.text))
-        end?.invoke()
+        if (end != null) { Spacer(Modifier.width(5.dp)); end() }
     }
 }

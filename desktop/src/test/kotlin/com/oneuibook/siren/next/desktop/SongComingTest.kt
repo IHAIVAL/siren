@@ -3,8 +3,12 @@ package com.oneuibook.siren.next.desktop
 import com.oneuibook.siren.next.browse.BrowseItem
 import com.oneuibook.siren.next.core.CoreNet
 import com.oneuibook.siren.next.core.ffi.NetAnswer
+import com.oneuibook.siren.next.desktop.shell.PcActions
 import com.oneuibook.siren.next.ytm.Ytm
 import com.oneuibook.siren.next.ytm.YtmStream
+import java.awt.EventQueue
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -12,9 +16,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.awt.EventQueue
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 /** A YouTube Music song that takes its time or never comes says so and why, instead of a pause button at 0:00 (user 12-24). */
 class SongComingTest {

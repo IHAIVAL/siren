@@ -1,0 +1,84 @@
+package com.oneuibook.siren.next.desktop.shell
+
+import android.content.SharedPreferences
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.oneuibook.siren.next.desktop.design.Sizes
+
+/** What of the playing song the panel at the right shows. */
+internal enum class PanelTab { NOW, LYRICS, QUEUE, INFO }
+
+/** Which parts of the window's one frame are open (docs/PC_FOUNDATION_PLAN.md 4.6), kept across starts. */
+@Stable
+internal class ShellState(private val prefs: SharedPreferences) {
+    /** null: folded away. */
+    var panel by mutableStateOf(prefs.getString(PANEL, "")!!.let { n -> PanelTab.entries.firstOrNull { it.name == n && it != PanelTab.INFO } })
+        private set
+    var panelW by mutableFloatStateOf(prefs.getFloat(PANEL_W, Sizes.PANEL_MIN.toFloat()).coerceIn(Sizes.PANEL_MIN.toFloat(), Sizes.PANEL_MAX.toFloat()))
+        private set
+    /** The left menu as icons, by the user's hand. */
+    var folded by mutableStateOf(prefs.getBoolean(FOLDED, false))
+        private set
+    /** The left menu open over the page, where the window has no room for it beside. */
+    var drawer by mutableStateOf(false)
+    /** The playing song over the whole window, and what stands at its right: lyrics, the queue, or nothing. */
+    var whole by mutableStateOf(false)
+        private set
+    var wholeTab by mutableStateOf<PanelTab?>(PanelTab.LYRICS)
+        private set
+    /** Counts the asks for the search field (Ctrl+K). */
+    var searchAsked by mutableIntStateOf(0)
+        private set
+    /** Counts the playlists made here, for the list of them to be read again. */
+    var made by mutableIntStateOf(0)
+
+    /** The panel with [t] in it; shut where that is open already. */
+    fun show(t: PanelTab) = open(if (panel == t) null else t)
+
+    fun open(t: PanelTab?) {
+        panel = t
+        if (t != PanelTab.INFO) prefs.edit().putString(PANEL, t?.name ?: "").apply()
+    }
+
+    /** The panel as it was last, or away. */
+    fun panel() = if (panel != null) { last = panel!!; open(null) } else open(last)
+    private var last = panel ?: PanelTab.NOW
+
+    fun widen(to: Float, done: Boolean) {
+        panelW = to.coerceIn(Sizes.PANEL_MIN.toFloat(), Sizes.PANEL_MAX.toFloat())
+        if (done) prefs.edit().putFloat(PANEL_W, panelW).apply()
+    }
+
+    fun fold(on: Boolean) { folded = on; prefs.edit().putBoolean(FOLDED, on).apply() }
+
+    fun whole(on: Boolean) { whole = on; if (on) drawer = false }
+    fun wholeShow(t: PanelTab) { wholeTab = if (wholeTab == t) null else t }
+
+    /** The lyrics where the user looks: in the panel, or over the whole window. */
+    fun lyrics() { if (whole) wholeShow(PanelTab.LYRICS) else show(PanelTab.LYRICS) }
+    fun queue() { if (whole) wholeShow(PanelTab.QUEUE) else show(PanelTab.QUEUE) }
+
+    fun search() { whole = false; drawer = false; searchAsked++ }
+
+    /** Out of the way of a page that opens. */
+    fun leave() { whole = false; drawer = false }
+
+    companion object {
+        private const val PANEL = "pc_panel"
+        private const val PANEL_W = "pc_panel_w"
+        private const val FOLDED = "pc_menu_folded"
+
+        /** dp of the window from where on the left menu has its names, and from where on the panel stands beside the page. */
+        const val ALL_THREE = 1180f
+        const val BESIDE = 900f
+
+        fun side(window: Float, folded: Boolean): Int = if (window < ALL_THREE || folded) Sizes.SIDE_FOLDED else Sizes.SIDE
+        /** What the page keeps of a window [window] dp wide. */
+        fun page(window: Float, folded: Boolean, panel: Float?): Float =
+            window - side(window, folded) - Sizes.GAP - if (panel != null && window >= BESIDE) panel + Sizes.GAP else 0f
+    }
+}

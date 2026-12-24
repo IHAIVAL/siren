@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.Icon
@@ -78,10 +79,10 @@ internal fun WordButton(label: String, modifier: Modifier = Modifier, icon: BIco
     }
 }
 
-/** A word to press that has no ground of its own: "모두 보기". */
+/** A word to press that has no ground of its own: "모두 보기". [on]: what it opens is there. */
 @Composable
-internal fun WordLink(label: String, modifier: Modifier = Modifier, ink: Color = LocalLook.current.text2, size: Float = 12.5f, onClick: () -> Unit) =
-    Box(modifier.height(26.dp).hit(onClick, mark = Mark.TABLE).padding(horizontal = 7.dp), contentAlignment = Alignment.Center) { Words(label, ink(size, ink)) }
+internal fun WordLink(label: String, modifier: Modifier = Modifier, ink: Color = LocalLook.current.text2, size: Float = 12.5f, weight: FontWeight = PLAIN, on: Boolean = false, onClick: () -> Unit) =
+    Box(modifier.height(26.dp).hit(onClick, mark = Mark.TABLE).padding(horizontal = 7.dp), contentAlignment = Alignment.Center) { Words(label, ink(size, if (on) LocalLook.current.accent else ink, if (on) STRONG else weight)) }
 
 /** A small word in a thin frame: the sound's figures. */
 @Composable

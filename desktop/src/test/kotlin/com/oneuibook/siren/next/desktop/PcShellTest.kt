@@ -3,34 +3,77 @@ package com.oneuibook.siren.next.desktop
 import androidx.activity.compose.BackStack
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
-import com.oneuibook.siren.next.browse.NavTabs
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.Tab
-import com.oneuibook.siren.next.layout.PlateauRows
-import com.oneuibook.siren.next.layout.WindowSpec
+import com.oneuibook.siren.next.desktop.design.Sizes
+import com.oneuibook.siren.next.desktop.design.TAG_CARD
+import com.oneuibook.siren.next.desktop.design.TAG_DIALOG
+import com.oneuibook.siren.next.desktop.design.TAG_MENU
+import com.oneuibook.siren.next.desktop.design.TAG_MENU_ROW
+import com.oneuibook.siren.next.desktop.screens.pc.ThisPc
+import com.oneuibook.siren.next.desktop.shell.PanelTab
+import com.oneuibook.siren.next.desktop.shell.PcActions
+import com.oneuibook.siren.next.desktop.shell.ShellState
+import com.oneuibook.siren.next.desktop.shell.TAG_ACCOUNT
+import com.oneuibook.siren.next.desktop.shell.TAG_BAR
+import com.oneuibook.siren.next.desktop.shell.TAG_CARD_PLAYER
+import com.oneuibook.siren.next.desktop.shell.TAG_DEVICE
+import com.oneuibook.siren.next.desktop.shell.TAG_LYRICS
+import com.oneuibook.siren.next.desktop.shell.TAG_PAGE
+import com.oneuibook.siren.next.desktop.shell.TAG_PANEL
+import com.oneuibook.siren.next.desktop.shell.TAG_QUEUE
+import com.oneuibook.siren.next.desktop.shell.TAG_SEARCH
+import com.oneuibook.siren.next.desktop.shell.TAG_SIDE
+import com.oneuibook.siren.next.desktop.shell.TAG_TOP
+import com.oneuibook.siren.next.desktop.shell.TAG_WHOLE
+import com.oneuibook.siren.next.desktop.shell.TAG_WHOLE_CLOSE
 import com.oneuibook.siren.next.lyrics.Line
 import com.oneuibook.siren.next.lyrics.Lyrics
 import com.oneuibook.siren.next.lyrics.LyricsStore
-import com.oneuibook.siren.next.state.Panel
 import com.oneuibook.siren.next.state.Quality
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
-import com.oneuibook.siren.next.ui.Dock
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import com.oneuibook.siren.next.ui.MenuHost
 import java.awt.EventQueue
 import java.io.File
 import java.util.concurrent.Executors
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
-/** The window's layouts ([PcWindowRig]). */
+/** The window's one frame: its upper row, left menu, page, panel and play bar, and the playing song over the whole of it. */
 @OptIn(InternalComposeUiApi::class, ExperimentalComposeUiApi::class)
 class PcShellTest : PcWindowRig() {
-    @Test fun `the first start leads to the user's own folders`() {
-        assertTrue(colours(shot("first_start")) > 20)
+    private fun harbour() = app.library.songs.filter { it.album == "Harbour" }.sortedBy { it.trackNo }
+
+    private fun play() {
+        val l = harbour()
+        EventQueue.invokeAndWait { app.play.playLocal(l, 0, l[0].albumKey, "Harbour") }
+    }
+
+    private fun there(tag: String) = findAll(tag).isNotEmpty()
+
+    /** Lines of a song's own, a second and a half each. */
+    private fun sing() = EventQueue.invokeAndWait {
+        val lines = listOf("Every street is a river now", "And we are lanterns drifting down", "Say my name when the signal clears", "I'll be the first one at the door",
+            "Hold on, the morning is close", "Open your eyes and let it in", "The city hums, and so do we", "Nothing here is out of tune")
+        app.lyrics = LyricsStore(File(dir, "lyrics"), Executors.newSingleThreadExecutor(), { _, _ ->
+            Lyrics(lines.mapIndexed { i, t -> Line(i * 1500L, i * 1500L + 1400, t, trans = "모든 거리가 이제 강이 되고") }, true, "test")
+        })
+    }
+
+    @Test fun `the first start leads to the user's own folders and accounts`() {
+        shot("first_start")
+        // (in the left menu, which is always there, and on the page, which has nothing else to show)
+        val page = find(TAG_PAGE)
+        assertEquals(2, findAll(words = "폴더 추가").size)
+        assertTrue(findAll(words = "폴더 추가").any { page.contains(it.center) })
         EventQueue.invokeAndWait { app.browse.open(Route.Settings("main")) }
         assertTrue(colours(shot("settings")) > 20)
         assertTrue(app.browse.stack().isNotEmpty())
@@ -43,205 +86,228 @@ class PcShellTest : PcWindowRig() {
         }
     }
 
-    @Test fun `a song of the user's plays beside the pages, with its cover and menus`() {
+    @Test fun `a song of the user's plays from this PC's page, and stands in the bar and the panel`() {
         songs()
-        assertTrue(colours(shot("home_files")) > 100)
-        EventQueue.invokeAndWait { app.browse.select(Tab.LIBRARY) }
-        shot("library_files")
-        EventQueue.invokeAndWait { app.browse.select(Tab.ALBUMS) }
-        shot("albums_files")
-        val l = app.library.songs.filter { it.album == "Harbour" }.sortedBy { it.trackNo }
-        EventQueue.invokeAndWait { app.play.playLocal(l, 0, l[0].albumKey, "Harbour") }
-        val b = shot("player_files", 3f)
-        assertEquals(l[0].trackId, app.store.value.track?.id)
-        // (the cover and its mirror fill the player's third)
-        assertTrue("${colours(b, 900)}", colours(b, 900) > 300)
-        // (⋮ of the player)
-        tap(1244f, 32f)
-        shot("player_more")
-        EventQueue.invokeAndWait { BackStack.back() }
-        shot("player_again")
+        shot("home_files")
+        press(words = "이 PC의 음악")
+        shot("this_pc")
+        assertEquals(ThisPc.KIND, (app.browse.stack().single() as Route.Listing).kind)
+        assertEquals(3, findAll(TAG_CARD).size)
+        press(words = "Harbour")
+        shot("album_files")
+        assertEquals("Harbour", (app.browse.stack().last() as Route.Detail).item.title)
+        find(words = "노래 6").center.let { twice(it.x, it.y) }
+        shot("player_files", 2f)
+        assertEquals(harbour()[0].trackId, app.store.value.track?.id)
+        assertTrue("${parts(TAG_BAR)}", parts(TAG_BAR).any { it.first == "노래 6" })
+        assertFalse(there(TAG_PANEL))
+        press(words = "오른쪽 패널")
+        val b = shot("player_panel", 2f)
+        val panel = find(TAG_PANEL)
+        // (the cover fills the panel's width)
+        assertTrue(colours(b, panel.left.toInt(), panel.right.toInt()) > 200)
+        assertTrue(parts(TAG_PANEL).any { it.first == "노래 7" })
+        press(words = "오른쪽 패널")
+        shot("player_panel_shut")
+        assertFalse(there(TAG_PANEL))
     }
 
-    @Test fun `layout 2 has the places above and the library at the left, layout 1 the bar below`() {
+    @Test fun `the left menu leads to its places, and back and forward go through them`() {
         songs()
-        EventQueue.invokeAndWait { app.layout.choose(2) }
-        shot("2_home")
-        // (the first album in the library's column, then back and forward in the row)
-        tap(140f, 150f)
-        shot("2_album")
-        val page = app.browse.stack().single()
-        EventQueue.invokeAndWait { BackStack.back() }
-        assertTrue(app.browse.stack().isEmpty())
-        shot("2_back", 1f)
-        assertTrue(app.trail.hasForward)
-        tap(FORWARD, 38f)
-        assertEquals(listOf(page), app.browse.stack().toList())
-        // (another place, and back to the page left there, as a browser does)
-        shot("2_forward", 0.3f)
-        EventQueue.invokeAndWait { app.browse.go(NavTabs.EXPLORE) }
-        shot("2_explore")
-        tap(BACK, 38f)
-        assertEquals(Tab.HOME to listOf(page), app.browse.tab to app.browse.stack().toList())
-        shot("2_back_home", 0.3f)
-        tap(FORWARD, 38f)
+        shot("menu_home")
+        press(words = "이 PC의 음악")
+        shot("menu_pc")
+        val pc = app.browse.stack().toList()
+        press(words = "Harbour")
+        shot("menu_album")
+        val album = app.browse.stack().toList()
+        press(words = "탐색")
+        shot("menu_explore")
         assertEquals(Tab.EXPLORE, app.browse.tab)
-        // (Ctrl+K, and what is typed is searched for)
-        EventQueue.invokeAndWait { app.layout.search(app.browse); app.browse.search.type("Harbour") }
-        shot("2_search", 2f)
-        assertEquals(Tab.SEARCH, app.browse.tab)
-        EventQueue.invokeAndWait { app.browse.closeSearch(); app.browse.select(Tab.HOME) }
-        val l = app.library.songs.filter { it.album == "Harbour" }.sortedBy { it.trackNo }
-        EventQueue.invokeAndWait { app.play.playLocal(l, 0, l[0].albumKey, "Harbour") }
-        shot("2_player", 3f)
-        EventQueue.invokeAndWait { app.browse.accountOpen = true }
-        shot("2_account")
-        // (a press on the library beside the open card only closes the card)
-        tap(140f, 200f)
-        assertTrue(!app.browse.accountOpen)
-        assertEquals(listOf(page), app.browse.stack().toList())
-        EventQueue.invokeAndWait { app.layout.narrow(true) }
-        shot("2_narrow")
-        EventQueue.invokeAndWait { app.browse.open(Route.Settings("appearance")) }
-        shot("2_settings")
-        EventQueue.invokeAndWait { app.layout.narrow(false); app.layout.choose(1) }
-        shot("2_to_1")
-        val again = PcLayout(app.prefs)
-        assertEquals(1 to false, again.kind to again.narrow)
+        press(words = "뒤로")
+        shot("menu_back", 0.5f)
+        assertEquals(album, app.browse.stack().toList())
+        press(words = "뒤로")
+        shot("menu_back_twice", 0.5f)
+        assertEquals(pc, app.browse.stack().toList())
+        press(words = "앞으로")
+        shot("menu_forward", 0.5f)
+        assertEquals(album, app.browse.stack().toList())
+        press(words = "앞으로")
+        shot("menu_forward_twice", 0.5f)
+        assertEquals(Tab.EXPLORE, app.browse.tab)
+        press(words = "홈")
+        shot("menu_home_again", 0.5f)
+        assertEquals(Tab.HOME to emptyList<Route>(), app.browse.tab to app.browse.stack().toList())
     }
 
-    @Test fun `layout 2 is the first choice, with the user's Spotify library in its column`() {
-        assertEquals(2, first)
-        EventQueue.invokeAndWait { app.layout.choose(first) }
-        signIn()
-        shot("3_home", 3f)
-        assertTrue("$asked", "GET /me/playlists?limit=50" in asked)
-        // (the first playlist, under the liked songs)
-        tap(140f, 206f)
-        shot("3_playlist", 2f)
-        assertEquals("p1", (app.browse.stack().single() as Route.Detail).item.id)
-        // (＋: a new one, by its name)
-        tap(196f, 38f)
-        shot("3_new", 1f)
-        EventQueue.invokeAndWait { BackStack.back() }
-        shot("3_new_closed", 1f)
-        assertEquals(1, app.browse.stack().size)
-        val t = Track(TrackId.of(Source.SPOTIFY, "t1"), "Supernova Love", "IVE", "I've IVE", 201_000, "https://i.scdn.co/image/b1")
-        EventQueue.invokeAndWait { app.store.update { it.copy(track = t) } }
-        shot("3_player", 3f)
-        // (lyrics open: the pages are a third, the library its covers and the search field its glass)
-        EventQueue.invokeAndWait { motion.run(motion.lyrics, 1f) }
-        shot("3_lyrics", 2f)
-        tap(PcLayout.COVERS + 4 + 8 + 88 + 4 + 104 + 22, 38f)
-        shot("3_lyrics_search", 1f)
+    @Test fun `what is written in the upper row is searched for, and left with the menu`() {
+        songs()
+        shot("search_before", 0.5f)
+        press(TAG_SEARCH)
+        shot("search_empty", 0.6f)
         assertEquals(Tab.SEARCH, app.browse.tab)
+        write("harbour")
+        shot("search_typed", 2f)
+        assertEquals("harbour", app.browse.search.text)
+        key(Key.Enter)
+        shot("search_sent", 2f)
+        assertEquals("harbour", app.browse.search.committed)
+        assertTrue(findAll(words = "노래 6").isNotEmpty())
+        press(words = "홈")
+        shot("search_left", 0.6f)
+        assertEquals(Tab.HOME, app.browse.tab)
+        assertFalse(app.desk.typing)
+    }
+
+    @Test fun `the user's Spotify playlists stand in the left menu, with a new one a press away`() {
+        signIn()
+        shot("lists_home", 3f)
+        assertTrue("$asked", "GET /me/playlists?limit=50" in asked)
+        val side = find(TAG_SIDE)
+        val first = findAll(words = "드라이브").first { side.contains(it.center) }
+        click(first.center.x, first.center.y)
+        shot("lists_playlist", 2f)
+        assertEquals("p1", (app.browse.stack().single() as Route.Detail).item.id)
+        press(words = "새 공용 플레이리스트")
+        shot("lists_new", 1f)
+        assertTrue(there(TAG_DIALOG))
+        key(Key.Escape)
+        shot("lists_new_closed", 1f)
+        assertFalse(there(TAG_DIALOG))
+        assertEquals(1, app.browse.stack().size)
     }
 
     @Test fun `YouTube Music asks for its account in its pages, its library and the settings`() {
-        EventQueue.invokeAndWait { app.layout.choose(2); app.browse.pickSource(Source.YTM); app.browse.select(Tab.LIBRARY) }
-        assertTrue(colours(shot("5_ytm_library", 2f)) > 20)
+        EventQueue.invokeAndWait { app.browse.pickSource(Source.YTM); app.browse.select(Tab.LIBRARY) }
+        assertTrue(colours(shot("ytm_library", 2f)) > 20)
         EventQueue.invokeAndWait { app.browse.open(Route.Settings("ytm_account")) }
-        assertTrue(colours(shot("5_ytm_account", 1f)) > 20)
+        assertTrue(colours(shot("ytm_account", 1f)) > 20)
         // (no browser engine here: said, nothing opened)
         EventQueue.invokeAndWait { PcActions(app, {}, {}).signIn(Source.YTM) }
-        shot("5_ytm_sign_in", 1f)
+        shot("ytm_sign_in", 1f)
         val t = Track(TrackId.of(Source.YTM, "dQw4w9WgXcQ"), "Never Gonna Give You Up", "Rick Astley", "Whenever You Need Somebody", 213_000, null, artistId = "UCx")
         EventQueue.invokeAndWait { app.store.update { it.copy(track = t, fileQuality = Quality("Opus", 256, 0, 48f)) } }
-        shot("5_ytm_player", 3f)
+        shot("ytm_player", 2f)
+        assertTrue("${parts(TAG_BAR)}", parts(TAG_BAR).any { it.first.startsWith("Opus") })
     }
 
-    @Test fun `layout 2 in other windows and in the dark`() {
+    @Test fun `the left menu folds to icons by its button, and opens over the page where the window is narrow`() {
         songs()
-        val l = app.library.songs.filter { it.album == "Harbour" }.sortedBy { it.trackNo }
-        EventQueue.invokeAndWait { app.layout.choose(2); app.browse.app.setTheme("dark"); app.play.playLocal(l, 0, l[0].albumKey, "Harbour") }
-        shot("4_dark", 3f)
-        for ((w, h) in listOf(1440 to 900, 900 to 700, 700 to 720)) {
-            EventQueue.invokeAndWait { scene.close(); scene = window(w, h) }
-            assertTrue(colours(shot("4_${w}x$h", 3f)) > 100)
+        shot("fold_open", 0.6f)
+        assertEquals(Sizes.SIDE, ShellState.side(1280f, app.shell.folded))
+        press(words = "메뉴")
+        shot("fold_folded", 0.8f)
+        assertTrue(app.shell.folded)
+        assertTrue(ShellState(app.prefs).folded)
+        assertTrue("${find(TAG_PAGE)}", find(TAG_PAGE).left < 80f)
+        assertTrue(findAll(words = "좋아요 표시한 곡").all { it.width <= 44f })
+        press(words = "메뉴")
+        shot("fold_again", 0.8f)
+        assertFalse(app.shell.folded)
+        EventQueue.invokeAndWait { scene.close(); scene = window(960, 700) }
+        shot("fold_narrow", 0.8f)
+        val page = find(TAG_PAGE)
+        assertTrue("$page", page.left < 80f)
+        press(words = "메뉴")
+        shot("fold_drawer", 0.8f)
+        assertTrue(app.shell.drawer)
+        assertEquals("the page moved", page, find(TAG_PAGE))
+        press(words = "이 PC의 음악")
+        shot("fold_drawer_went", 0.8f)
+        assertFalse(app.shell.drawer)
+        assertEquals(ThisPc.KIND, (app.browse.stack().single() as Route.Listing).kind)
+        // (it was over the page: the user's choice for a wide window is as it was)
+        assertFalse(app.shell.folded)
+    }
+
+    /** Every size of window, light and dark: the parts are in the window, none over another. */
+    @Test fun `the frame's parts have their places in every window`() {
+        songs(); sing(); play()
+        for ((w, h) in listOf(1280 to 640, 1186 to 754, 1920 to 1000, 1100 to 700, 960 to 700, 860 to 600, 720 to 480)) for (open in listOf(null, PanelTab.NOW)) {
+            EventQueue.invokeAndWait { scene.close(); app.shell.open(open); app.browse.app.setTheme(if (open == null) "dark" else "light"); scene = window(w, h) }
+            val name = "size_${w}x${h}_${open ?: "shut"}"
+            assertTrue(name, colours(shot(name, 1.2f)) > 60)
+            val window = Rect(0f, 0f, w.toFloat(), h.toFloat())
+            val bar = find(TAG_BAR); val page = find(TAG_PAGE); val top = find(TAG_TOP)
+            assertEquals("$name: $bar", h.toFloat(), bar.bottom, 0.5f)
+            assertTrue("$name: $page over $bar", page.bottom <= bar.top && page.top >= top.bottom)
+            assertTrue("$name: ${page.width}", page.width >= if (open != null && w >= ShellState.BESIDE) 480f else 600f)
+            if (open != null) find(TAG_PANEL).let { p ->
+                assertTrue("$name: $p", p.right <= w && p.bottom <= bar.top + 1f && p.width >= Sizes.PANEL_MIN)
+                assertEquals("$name: beside", w >= ShellState.BESIDE, p.left >= page.right)
+            }
+            for (row in listOf(TAG_BAR, TAG_TOP)) {
+                val all = parts(row)
+                for ((i, a) in all.withIndex()) {
+                    assertTrue("$name: $a", a.second.left >= window.left && a.second.right <= window.right)
+                    for (b in all.drop(i + 1)) a.second.intersect(b.second).let { x -> assertFalse("$name: $a over $b", x.width > 1f && x.height > 1f) }
+                }
+            }
         }
     }
 
-    /** Lines of a song's own, a second and a half each. */
-    private fun sing() = EventQueue.invokeAndWait {
-        val lines = listOf("Every street is a river now", "And we are lanterns drifting down", "Say my name when the signal clears", "I'll be the first one at the door",
-            "Hold on, the morning is close", "Open your eyes and let it in", "The city hums, and so do we", "Nothing here is out of tune")
-        app.lyrics = LyricsStore(File(dir, "lyrics"), Executors.newSingleThreadExecutor(), { _, _ ->
-            Lyrics(lines.mapIndexed { i, t -> Line(i * 1500L, i * 1500L + 1400, t, trans = "모든 거리가 이제 강이 되고") }, true, "test")
-        })
+    @Test fun `the lyrics and the queue open in the panel, and shut by the same button`() {
+        songs(); sing(); play()
+        shot("panel_before", 1f)
+        press(words = "가사")
+        shot("panel_lyrics", 2f)
+        assertEquals(PanelTab.LYRICS, app.shell.panel)
+        assertTrue(there(TAG_LYRICS))
+        press(words = "대기열")
+        shot("panel_queue")
+        assertEquals(PanelTab.QUEUE, app.shell.panel)
+        assertTrue(there(TAG_QUEUE) && !there(TAG_LYRICS))
+        // (kept for the next start)
+        assertEquals(PanelTab.QUEUE, ShellState(app.prefs).panel)
+        val at = findAll(words = "대기열").first { find(TAG_BAR).contains(it.center) }
+        click(at.center.x, at.center.y)
+        shot("panel_shut", 0.8f)
+        assertNull(app.shell.panel)
+        assertFalse(there(TAG_PANEL))
     }
 
-    @Test fun `the player put away leaves its bar beside the library, and a press on it brings it back`() {
-        songs()
-        EventQueue.invokeAndWait { app.browse.select(Tab.SONGS); app.play.playLocal(app.library.songs, 0) }
-        // (a small window, a monitor whose library is open, one too low for a tablet's bar, and layout 1, which has no library)
-        for ((w, h, kind) in listOf(Triple(1008, 681, 2), Triple(1920, 1000, 2), Triple(1280, 480, 2), Triple(1280, 720, 1))) {
-            val name = "away_${kind}_${w}x$h"
-            EventQueue.invokeAndWait { scene.close(); app.layout.choose(kind); scene = window(w, h) }
-            shot(name + "_up", 1f)
-            // (a window without room for both has it put away already)
-            if (motion.open.targetValue > 0f) assertTrue(name, key(Key.Escape))
-            shot(name, 1.2f)
-            assertEquals(name, 0f, motion.open.value, 0f)
-            val left = if (kind == 1) 0f else PcLayout.library(w.toFloat(), w.toFloat(), false)
-            val bar = Dock.drawn!!
-            val music = bar.mini
-            assertTrue("$name: no music bar", music != null)
-            assertTrue("$name: $music over ${bar.pill}", music!!.l >= bar.pill.r || music.b <= bar.pill.t)
-            assertTrue("$name: $music", music.w > 200f && left + music.r <= w)
-            // (the player comes out of it, and goes back into it)
-            val from = Dock.spot(WindowSpec(w.toFloat(), h.toFloat(), displayLong = w.toFloat(), displayShort = h.toFloat(), density = 1f, statusBar = false), start = left).bar
-            assertEquals(name, left + music.l, from.l, 0.5f); assertEquals(name, left + music.r, from.r, 0.5f); assertEquals(name, music.t, from.t, 0.5f)
-            click(left + music.cx, music.cy)
-            shot(name + "_again", 1f)
-            assertEquals(name, 1f, motion.open.value, 0f)
-        }
-    }
-
-    @Test fun `layout 3 plays along the foot, with the lyrics and the queue in a panel at the right`() {
-        songs()
-        sing()
-        EventQueue.invokeAndWait { app.layout.choose(3) }
-        shot("5_empty")
-        val l = app.library.songs.filter { it.album == "Harbour" }.sortedBy { it.trackNo }
-        EventQueue.invokeAndWait { app.play.playLocal(l, 0, l[0].albumKey, "Harbour") }
-        shot("5_home", 3f)
-        // (it plays, and the player stays shut under its row)
-        assertEquals(0f, motion.open.value)
-        press(PlateauRows.Part.NEXT)
-        shot("5_next", 0.5f)
-        assertEquals(l[1].trackId, app.store.value.track?.id)
-        press(PlateauRows.Part.WORDS)
-        shot("5_lyrics", 2.5f)
-        assertEquals(Panel.LYRICS, motion.panel())
-        press(PlateauRows.Part.QUEUE)
-        shot("5_queue")
-        assertEquals(Panel.QUEUE, motion.panel())
-        EventQueue.invokeAndWait { motion.show(Panel.INFO) }
-        shot("5_info")
-        // (back closes it before the pages go anywhere)
-        val tab = app.browse.tab
-        EventQueue.invokeAndWait { BackStack.back(); BackStack.back() }
-        shot("5_shut")
-        assertEquals(null to tab, motion.panel() to app.browse.tab)
-        // (the cover opens the player over the window, with what was open)
-        press(PlateauRows.Part.WORDS)
-        shot("5_lyrics_again")
-        press(PlateauRows.Part.COVER)
-        shot("5_opening", 0.12f)
-        shot("5_open", 2f)
-        assertEquals(1f, motion.open.value)
-        EventQueue.invokeAndWait { BackStack.back() }
-        shot("5_open_cover")
-        assertEquals(1f to 0f, motion.open.value to motion.lyrics.value)
-        EventQueue.invokeAndWait { BackStack.back() }
-        shot("5_closed")
-        assertEquals(0f, motion.open.value)
-        // (how loud: tapped in the middle of its line, and kept)
-        val v = rowPart(PlateauRows.Part.VOLUME)
-        tap(v.first, v.second)
-        assertEquals(0.5f, app.volume, 0.02f)
-        assertEquals(app.volume, app.prefs.getFloat("pc_volume", 1f))
-        shot("5_volume", 0.5f)
+    @Test fun `the whole window has its controls on a card under the cover, nothing along its foot, and ways out`() {
+        songs(); sing(); play()
+        shot("whole_before", 1f)
+        press(words = "창 전체로 보기")
+        shot("whole", 2f)
+        assertTrue(app.shell.whole)
+        val card = find(TAG_CARD_PLAYER)
+        // (user 12-24 "아래에 깔지말고 왼쪽으로 보내야")
+        assertTrue("$card", card.right < 640f && card.left >= 0f && card.bottom <= 720f)
+        assertFalse("a bar along the foot", there(TAG_BAR))
+        assertFalse("the page is still there for the keyboard", there(TAG_PAGE))
+        // (the keyboard goes through the card, not through what lies under it: its artist, ♡, and ⋯ opens the song's menu)
+        repeat(3) { key(Key.Tab) }
+        key(Key.Enter)
+        shot("whole_keys", 0.6f)
+        assertTrue((menus.shown as MenuHost.Pop).anchor.let { card.contains(it.center) })
+        key(Key.Escape)
+        shot("whole_keys_shut", 0.6f)
+        assertTrue(app.shell.whole)
+        val lyrics = find(TAG_LYRICS)
+        assertTrue("$lyrics beside $card", lyrics.left >= card.right)
+        assertTrue("${parts(TAG_CARD_PLAYER)}", parts(TAG_CARD_PLAYER).map { it.first }.containsAll(listOf("노래 6", "재생 위치", "음량", "이 PC")))
+        // (the queue in the lyrics' place, then neither: the cover in the middle)
+        fun on(name: String) = findAll(words = name).first { find(TAG_CARD_PLAYER).contains(it.center) }.center.let { click(it.x, it.y) }
+        on("대기열")
+        shot("whole_queue", 1f)
+        assertTrue(there(TAG_QUEUE) && !there(TAG_LYRICS))
+        on("대기열")
+        shot("whole_alone", 1f)
+        assertFalse(there(TAG_QUEUE) || there(TAG_LYRICS))
+        assertEquals(640f, find(TAG_CARD_PLAYER).center.x, 2f)
+        press(TAG_WHOLE_CLOSE)
+        shot("whole_left", 1f)
+        assertFalse(app.shell.whole || there(TAG_WHOLE))
+        assertTrue(there(TAG_BAR))
+        press(words = "창 전체로 보기")
+        shot("whole_again", 0.6f)
+        assertTrue(app.shell.whole)
+        key(Key.Escape)
+        shot("whole_esc", 1f)
+        assertFalse(app.shell.whole || there(TAG_WHOLE))
     }
 
     @Test fun `what another device plays is shown with its name, and the list of devices has this PC first`() {
@@ -249,71 +315,80 @@ class PcShellTest : PcWindowRig() {
         val item = org.json.JSONObject(answers.getValue("/me/top/tracks?limit=50&time_range=short_term")).getJSONArray("items").getJSONObject(1)
         val player = org.json.JSONObject("""{"device":{"id":"phone1","name":"거실 폰","type":"Smartphone","is_active":true,"is_restricted":false,"volume_percent":50},
             "is_playing":true,"progress_ms":61000,"currently_playing_type":"track","shuffle_state":false,"repeat_state":"off"}""").put("item", item)
-        for (layout in 1..3) {
-            EventQueue.invokeAndWait { app.layout.choose(layout); app.connect.applyApi(player, android.os.SystemClock.elapsedRealtime()) }
-            shot("7_remote_$layout", 2f)
-        }
+        EventQueue.invokeAndWait { app.connect.applyApi(player, android.os.SystemClock.elapsedRealtime()) }
+        shot("remote", 2f)
         assertEquals("거실 폰" to true, app.store.value.output.run { name to remote })
-        press(PlateauRows.Part.DEVICE)
-        shot("7_devices", 1f)
+        assertTrue("${parts(TAG_BAR)}", parts(TAG_BAR).any { it.first == "거실 폰" })
+        press(TAG_DEVICE)
+        shot("remote_devices", 1.5f)
         assertTrue("$asked", asked.any { it == "GET /me/player/devices" })
+        val rows = findAll(TAG_MENU_ROW)
+        assertTrue("$rows", rows.size >= 3)
+        assertTrue(rows.first().contains(findAll(words = "이 PC").filter { find(TAG_MENU).contains(it.center) }.minBy { it.top }.center))
     }
 
-    @Test fun `the song, the page and the open lyrics stay as the layout is chosen`() {
+    @Test fun `the account's button opens a menu with whose music is shown and the settings`() {
         songs()
-        sing()
-        val l = app.library.songs.filter { it.album == "Harbour" }.sortedBy { it.trackNo }
-        EventQueue.invokeAndWait { app.layout.choose(2); app.play.playLocal(l, 0, l[0].albumKey, "Harbour"); app.browse.open(Route.Settings("appearance")) }
-        shot("6_two", 2f)
-        EventQueue.invokeAndWait { motion.toggleLyrics() }
-        shot("6_two_lyrics", 2f)
+        shot("account_before", 0.5f)
+        press(TAG_ACCOUNT)
+        shot("account", 0.8f)
+        assertTrue(there(TAG_MENU))
+        press(words = "통합")
+        shot("account_picked", 1f)
+        assertFalse(there(TAG_MENU))
+        assertNull(app.browse.mode.source)
+        press(TAG_ACCOUNT)
+        shot("account_again", 0.8f)
+        find(TAG_MENU).let { menu -> findAll(words = "설정").first { menu.contains(it.center) } }.center.let { click(it.x, it.y) }
+        shot("account_settings", 0.8f)
+        assertEquals(listOf(Route.Settings("main")), app.browse.stack().toList())
+    }
+
+    @Test fun `how loud is set in the bar, by the wheel over it too, and kept`() {
+        songs(); play()
+        shot("loud_before", 1f)
+        val line = find(words = "음량")
+        click(line.center.x, line.center.y)
+        assertEquals(0.5f, app.volume, 0.06f)
+        assertEquals(app.volume, app.prefs.getFloat("pc_volume", 1f))
+        val before = app.volume
+        mouse(androidx.compose.ui.input.pointer.PointerEventType.Scroll, line.center.x, line.center.y, wheel = -1f)
+        assertEquals(before + 0.05f, app.volume, 0.02f)
+        // (pressed on its picture: silent, and back)
+        press(words = "음소거")
+        assertEquals(0f, app.volume, 0f)
+        press(words = "음소거")
+        assertEquals(before + 0.05f, app.volume, 0.02f)
+        shot("loud", 0.5f)
+    }
+
+    @Test fun `the song, the page and the panel stay as the window changes its size`() {
+        songs(); sing(); play()
+        EventQueue.invokeAndWait { app.browse.open(Route.Settings("appearance")); app.shell.open(PanelTab.LYRICS) }
+        shot("stay_wide", 1f)
         val page = app.browse.stack().toList()
-        EventQueue.invokeAndWait { app.layout.choose(3) }
-        shot("6_to_three", 0.04f)
-        shot("6_three")
-        assertEquals(0f to Panel.LYRICS, motion.open.value to motion.panel())
-        EventQueue.invokeAndWait { app.layout.choose(1) }
-        shot("6_one")
-        assertEquals(listOf(1f, 0f, 1f), listOf(motion.open.value, motion.expand.value, motion.lyrics.value))
-        assertEquals(page, app.browse.stack().toList())
-        assertEquals(l[0].trackId, app.store.value.track?.id)
-        // (the whole window stays the whole window)
-        EventQueue.invokeAndWait { motion.run(motion.expand, 1f) }
-        shot("6_one_full")
-        EventQueue.invokeAndWait { app.layout.choose(3) }
-        shot("6_three_full")
-        assertEquals(1f, motion.open.value)
-    }
-
-    @Test fun `layout 3 in other windows and in the dark`() {
-        songs()
-        sing()
-        val l = app.library.songs.filter { it.album == "Harbour" }.sortedBy { it.trackNo }
-        EventQueue.invokeAndWait { app.layout.choose(3); app.browse.app.setTheme("dark"); app.play.playLocal(l, 0, l[0].albumKey, "Harbour") }
-        shot("7_dark", 3f)
-        EventQueue.invokeAndWait { motion.toggleLyrics() }
-        shot("7_dark_lyrics", 2f)
-        for ((w, h) in listOf(1440 to 900, 960 to 700, 840 to 600, 700 to 720)) {
+        for ((w, h) in listOf(960 to 700, 720 to 480, 1920 to 1000)) {
             EventQueue.invokeAndWait { scene.close(); scene = window(w, h) }
-            assertTrue(colours(shot("7_${w}x$h", 3f)) > 100)
+            shot("stay_$w", 1f)
+            assertEquals(page, app.browse.stack().toList())
+            assertEquals(PanelTab.LYRICS, app.shell.panel)
+            assertTrue(there(TAG_LYRICS))
+            assertEquals(harbour()[0].trackId, app.store.value.track?.id)
         }
-        EventQueue.invokeAndWait { app.browse.app.setTheme("light"); scene.close(); scene = window(960, 700) }
-        shot("7_light", 1f)
-        EventQueue.invokeAndWait { motion.toggleLyrics() }
-        shot("7_light_lyrics", 2f)
+        assertNotNull(find(TAG_BAR))
     }
 
-    @Test fun `the library gives way to the pages`() {
-        assertEquals(PcLayout.LIBRARY, PcLayout.library(1280f, 853f, false))
-        assertEquals(PcLayout.COVERS, PcLayout.library(1280f, 853f, true))
-        assertEquals(PcLayout.COVERS, PcLayout.library(1000f, 1000f, false))
-        // (lyrics open: the pages are a third)
-        assertEquals(PcLayout.COVERS, PcLayout.library(1280f, 427f, false))
-    }
-
-    private companion object {
-        /** The row's first two buttons beside the open library, across. */
-        const val BACK = PcLayout.LIBRARY + 4 + 8 + 22
-        const val FORWARD = BACK + 44
+    @Test fun `the left menu and the panel give way to the page`() {
+        assertEquals(Sizes.SIDE, ShellState.side(1280f, false))
+        assertEquals(Sizes.SIDE_FOLDED, ShellState.side(1280f, true))
+        assertEquals(Sizes.SIDE_FOLDED, ShellState.side(1100f, false))
+        // (under it the panel lies over the page, which keeps its width)
+        assertEquals(ShellState.page(860f, false, null), ShellState.page(860f, false, 320f), 0f)
+        assertEquals(320f + Sizes.GAP, ShellState.page(1280f, false, null) - ShellState.page(1280f, false, 320f), 0f)
+        val s = app.shell
+        s.widen(100f, true)
+        assertEquals(Sizes.PANEL_MIN.toFloat(), s.panelW, 0f)
+        s.widen(900f, true)
+        assertEquals(Sizes.PANEL_MAX.toFloat(), ShellState(app.prefs).panelW, 0f)
     }
 }

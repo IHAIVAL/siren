@@ -9,7 +9,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.oneuibook.siren.next.desktop.design.Sizes
+import com.oneuibook.siren.next.desktop.shell.ShellState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,20 +34,22 @@ import kotlin.concurrent.thread
  * the players are made behind it.
  */
 internal object Opening {
-    /** The shell's ground, library column and upper row as empty shapes, as the window had them last. Nothing here needs a font, a picture or the app. */
+    /** The shell's ground, the page's sheet and the panel's as empty shapes, as the window had them last. Nothing here needs a font, a picture or the app. */
     @Composable
     fun Frame(settings: PcSettings, frame: WindowFrame? = null, filled: Boolean = false) {
         val kept = settings[KEPT]?.split(' ')
         val look = Look(kept?.getOrNull(0)?.let { it == "dark" } ?: isSystemInDarkTheme())
-        val kind = kept?.getOrNull(1)?.toIntOrNull() ?: 2
-        val narrow = kept?.getOrNull(2) == "narrow"
+        val folded = kept?.getOrNull(1) == "folded"
+        val panel = kept?.getOrNull(2)?.toFloatOrNull()
         BoxWithConstraints(Modifier.fillMaxSize().background(look.bg)) {
             val w = maxWidth.value
             if (frame != null) WindowButtons(frame, look.text, filled, Modifier.align(Alignment.TopEnd))
-            if (kind < 2 || w < PcLayout.WIDE) return@BoxWithConstraints
-            val library = PcLayout.library(w, w, narrow)
-            Box(Modifier.width(library.dp).fillMaxHeight().padding(start = PcLayout.GAP.dp, top = PcLayout.GAP.dp, bottom = PcLayout.GAP.dp, end = 4.dp).background(look.card, SHAPE))
-            Box(Modifier.padding(start = (library + 4f).dp, top = PcLayout.GAP.dp, end = PcLayout.GAP.dp).fillMaxWidth().height(PcLayout.ROW.dp).background(look.card, SHAPE))
+            @Composable fun sheet(left: Float, width: Float) =
+                Box(Modifier.offset(left.dp, Sizes.TOP.dp).width(width.dp).fillMaxHeight().padding(bottom = (Sizes.TOP + Sizes.BAR).dp).background(look.card, SHEET).border(1.dp, look.cardRim, SHEET))
+            val left = ShellState.side(w, folded).toFloat()
+            val page = ShellState.page(w, folded, panel)
+            sheet(left, page)
+            if (panel != null && w >= ShellState.BESIDE) sheet(left + page + Sizes.GAP, panel)
         }
     }
 
@@ -52,7 +59,8 @@ internal object Opening {
         window.background = Color(Look(dark).bg.toArgb())
     }
 
-    fun keep(settings: PcSettings, dark: Boolean, layout: PcLayout) { settings[KEPT] = "${if (dark) "dark" else "light"} ${layout.kind} ${if (layout.narrow) "narrow" else "open"}" }
+    /** [folded]: the left menu is icons; [panel]: how wide the panel at the right is, null: away. */
+    fun keep(settings: PcSettings, dark: Boolean, folded: Boolean, panel: Float?) { settings[KEPT] = "${if (dark) "dark" else "light"} ${if (folded) "folded" else "open"} ${panel?.toInt() ?: "-"}" }
 
     /** On a thread beside the window's, while that one makes the window: the two native libraries, which the app asks for first of all. */
     fun ahead() {
@@ -64,4 +72,5 @@ internal object Opening {
     }
 
     private const val KEPT = "window_frame"
+    private val SHEET = RoundedCornerShape(Sizes.SHEET.dp)
 }

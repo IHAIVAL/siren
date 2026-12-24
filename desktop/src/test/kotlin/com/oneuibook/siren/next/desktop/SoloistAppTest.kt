@@ -3,14 +3,20 @@ package com.oneuibook.siren.next.desktop
 import androidx.activity.compose.BackStack
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.InternalComposeUiApi
+import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SecureVault
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.desktop.SpotifySoloist.Step
-import com.oneuibook.siren.next.layout.PlateauRows
+import com.oneuibook.siren.next.desktop.shell.PcActions
+import com.oneuibook.siren.next.desktop.shell.TAG_DEVICE
 import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.HttpResponse
 import com.oneuibook.siren.next.state.Quality
 import com.oneuibook.siren.next.ui.MenuHost
+import java.awt.EventQueue
+import java.io.File
+import java.nio.file.Files
+import java.util.concurrent.CopyOnWriteArrayList
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -19,10 +25,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.awt.EventQueue
-import java.io.File
-import java.nio.file.Files
-import java.util.concurrent.CopyOnWriteArrayList
 
 /** The whole app with Soloist, from the phone's rules to what Spotify is asked. */
 class SoloistAppTest {
@@ -142,10 +144,10 @@ class OnePcTest : PcWindowRig() {
         }
     }
     private fun rows(): List<Pair<String, Boolean>> {
-        EventQueue.invokeAndWait { app.layout.choose(3) }
         shot("one_pc_row", 1.5f)
-        press(PlateauRows.Part.DEVICE)
-        waitFor("the list") { menus.shown is MenuHost.Pop }
+        press(TAG_DEVICE)
+        // (it is there at once, and Spotify's devices come into it)
+        waitFor("the list") { (menus.shown as? MenuHost.Pop)?.entries?.none { it.title == app.getString(R.string.pc_devices_looking) } == true }
         val l = (menus.shown as MenuHost.Pop).entries.filter { it.checkable }.map { it.title to it.checked }
         EventQueue.invokeAndWait { BackStack.back() }
         shot("one_pc_list", 1f)
