@@ -25,6 +25,8 @@ class Dissolve(
     val style: ArtChange.Style = if (masked) ArtChange.Style.BLOTCH else ArtChange.Style.FADE,
     val dir: Int = 1,
     val ms: Int = if (masked) MS else FADE_MS,
+    /** How the leaving song's own video stood ([com.oneuibook.siren.next.layout.VideoPlace]); null: the cover did. */
+    val at: com.oneuibook.siren.next.layout.VideoPlace.At? = null,
 ) {
     /** 2.0.1 D8: this dissolve's own progress (0..1 straight, on the frame clock), 0 on the frame the song changes. */
     val k = androidx.compose.animation.core.Animatable(0f)

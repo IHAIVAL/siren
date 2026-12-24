@@ -20,6 +20,7 @@
   - 예외(사용자 결정 2026-12-12 13:28 KST "직접받기 bichird 참고"): Siren Next의 YouTube Music 곡은 YouTube에서 오디오 스트림 주소를 직접 받아 재생합니다(`core/siren-sources/src/ytm/stream.rs`, 앱 쪽 창구는 `next/…/ytm/YtmStream.kt`). 재생만 하고 파일로 저장하지 않으며(메모리 재생 버퍼뿐), 암호화(DRM) 형식은 건너뛰고, 로그아웃 상태로만(쿠키·남의 토큰 없음), 프록시·VPN 없이. BitChord·Echo 등 GPL 앱의 코드는 복사하지 않습니다(방식만 참고).
     - 추가 승인(사용자 카드 2026-12-12 23:39 KST "봇 확인 우회를 직접 승인"): 재생 요청에 익명 방문자 ID(visitorData)를 붙이고 iOS 클라이언트를 예비로 씁니다. 계정·쿠키는 여전히 쓰지 않습니다.
     - 변경(사용자 2026-12-13 "국내는 무료 없다니까?", "bitchord 구현법을 참고해 걍 안되는건 전부", 카드 02:12 KST "InnerTubeX 라이브러리 추가"): 재생 요청은 먼저 사용자 본인의 YouTube Music 로그인 쿠키로 InnerTubeX(`MetrolistGroup/innertubex`, GPL-3.0)를 통해 보내고(Premium 음질), PO 토큰은 숨은 WebView에서 YouTube BotGuard로 만듭니다(`ytm/YtmBotGuard.kt`). 쿠키는 미디어 요청·로그·리포트에 넣지 않습니다. 실패하면 로그아웃 클라이언트로. 이 라이브러리 때문에 Siren Next APK는 GPL-3.0 저작물입니다.
+    - 추가(사용자 카드 2026-12-23 17:29 KST "영상인 곡부터", 계획 `docs/VIDEO_PLAN.md`): YouTube 영상의 화면(화면만 든 스트림)도 같은 조건으로 받아 플레이어에 보여 줍니다. 재생만 하고 저장하지 않으며(메모리 버퍼뿐, 임시 파일 없음), 암호화(DRM) 형식은 건너뛰고, 미디어 요청·로그·리포트에 쿠키를 넣지 않습니다. 봇 확인을 넘는 새 방법은 넣지 않습니다. 정해진 범위는 영상인 곡(동영상·뮤직비디오 항목)이고, 일반 노래·Spotify·내 기기 곡에 영상을 붙이는 것은 따로 정합니다.
 - 남의 토큰 사용(Apple Music 웹 플레이어, Cider 서버 등).
   - 예외(사용자 결정 2026-12-12 "bitchord 구현법을 참고해 걍 안되는건 전부", 토큰 카드에 "항상"): Siren Next는 Apple Music
     웹 플레이어(music.apple.com) 스크립트에 들어 있는 익명 토큰(발급자 AMPWebPlay)으로 Apple 카탈로그(`amp-api.music.apple.com`)에서

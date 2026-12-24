@@ -42,11 +42,15 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
         sheet.value.coerceIn(0f, 1f), pane2.value.coerceIn(0f, 1f), controls.value.coerceIn(0f, 1f),
         tall.value.coerceIn(0f, 1f))
 
-    /** The controls to [to]: away in [CONTROLS_OUT_MS], back in [CONTROLS_IN_MS] (plan B2). */
-    suspend fun runControls(to: Float) {
+    /**
+     * The controls to [to]: away in [CONTROLS_OUT_MS], back in [CONTROLS_IN_MS] (plan B2). [overVideo]: over a video in the
+     * whole window, where the lyric line and they take turns, each with its own easing ([com.oneuibook.siren.next.layout.VideoPlace.big]).
+     */
+    suspend fun runControls(to: Float, overVideo: Boolean = false) {
         if (controls.value == to) return
-        val ms = if (to < controls.value) CONTROLS_OUT_MS else CONTROLS_IN_MS
-        controls.animateTo(to, tween(maxOf(1, (ms * abs(to - controls.value)).toInt()), easing = EASE))
+        val out = to < controls.value
+        val ms = if (overVideo) { if (out) VIDEO_OUT_MS else VIDEO_IN_MS } else if (out) CONTROLS_OUT_MS else CONTROLS_IN_MS
+        controls.animateTo(to, tween(maxOf(1, (ms * abs(to - controls.value)).toInt()), easing = if (overVideo) androidx.compose.animation.core.LinearEasing else EASE))
     }
 
     /**
@@ -408,6 +412,8 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
         /** The lyrics page's controls leaving and coming back (plan §1: 300 ms out, 200 ms in). */
         const val CONTROLS_OUT_MS = 300
         const val CONTROLS_IN_MS = 200
+        private const val VIDEO_OUT_MS = 420
+        private const val VIDEO_IN_MS = 320
         /** What the player drawn ahead shows of itself ([ahead]): one step of 255, which is drawn and which no eye sees. */
         const val AHEAD_ALPHA = 1f / 255f
     }

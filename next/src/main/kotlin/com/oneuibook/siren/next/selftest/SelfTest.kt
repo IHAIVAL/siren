@@ -174,7 +174,7 @@ object SelfTest {
         appleMotion(app, now)
         appleNotes(app, now)
         phase = "youtube music"; notifyUi()
-        ytmStream(now)
+        ytmStream(app, now)
         phase = "lyrics"; notifyUi()
         lyricsNow(app, now)
         providers(app, now)
@@ -1149,7 +1149,7 @@ object SelfTest {
     /** The song searched for the "search answer" row: the one the user's 12-13 recording could not find. */
     private val SEARCH_PROBE = "BLOODY STREAM Coda"
 
-    private fun ytmStream(now: Track?) {
+    private fun ytmStream(app: SirenApp, now: Track?) {
         val playing = now?.id?.takeIf { it.source == com.oneuibook.siren.next.state.Source.YTM }?.value?.substringAfter(':')
         val videos = listOfNotNull(playing) + com.oneuibook.siren.next.ytm.YtmStream.PROBE_VIDEOS.filter { it != playing }
         for (v in videos.take(2)) {
@@ -1169,6 +1169,7 @@ object SelfTest {
                 else -> "WARN"
             }, com.oneuibook.siren.next.ytm.YtmStream.typeWords(type), type.ifEmpty { null })
         }
+        videoPicture(app, playing)
         // (user card 12-13 "InnerTubeX 라이브러리 추가": the signed-in player's last answer and the PO-token page)
         add("youtube music", "signed-in player (InnerTubeX)").done(
             when { !com.oneuibook.siren.next.ytm.YtmAuth.signedIn -> "WARN"; com.oneuibook.siren.next.ytm.YtmItx.lastLine?.contains("(signed in)") == true -> "PASS"; else -> "SKIP" },
@@ -1210,6 +1211,46 @@ object SelfTest {
         val st = com.oneuibook.siren.next.ytm.YtmStream.starts.lines()
         add("youtube music", "start times: last songs").done("PASS",
             if (st.isEmpty()) "no song started since the app started" else st.size.toString() + " events", st.joinToString("\n").ifEmpty { null })
+    }
+
+    /**
+     * docs/VIDEO_PLAN.md V0 (user card 12-23 "영상인 곡부터"): whether a video's picture comes to this phone, how fast and in
+     * which sizes, past the first megabyte too; what the phone decodes by itself; and whether this account's up-next says
+     * which video belongs to a song. The rows name no address, no account and not the playing song.
+     */
+    private fun videoPicture(app: SirenApp, playing: String?) {
+        val stream = com.oneuibook.siren.next.ytm.YtmStream
+        val own = playing?.takeIf { v -> stream.typeOf(v).let { t -> t.isNotEmpty() && !t.endsWith("_ATV") } }
+        val it = add("youtube music", "video picture: " + if (own != null) "the playing video" else "a known music video")
+        val t0 = SystemClock.elapsedRealtime()
+        val p = try { stream.probePicture(own ?: stream.PROBE_VIDEOS[0]) } catch (e: Throwable) {
+            com.oneuibook.siren.next.ytm.YtmStream.Probe("FAIL", "stopped: " + e.javaClass.simpleName, "")
+        }
+        it.done(p.status, p.summary, p.detail.ifEmpty { null }, SystemClock.elapsedRealtime() - t0)
+
+        val made = listOf("H.264" to com.oneuibook.siren.next.ytm.PictureDecoders.h264, "VP9" to com.oneuibook.siren.next.ytm.PictureDecoders.vp9)
+        add("youtube music", "video picture: this phone's decoders").done(if (made.all { m -> m.second?.full == true }) "PASS" else "WARN",
+            made.joinToString("; ") { (codec, d) ->
+                if (d == null) "$codec: none in hardware" else "$codec up to ${d.width}x${d.height}" + if (d.full) "" else ", not 1080p at 60"
+            }, made.mapNotNull { m -> m.second?.name }.joinToString("\n").ifEmpty { null })
+
+        // (V1: what the pictures in the player did this run: sizes, times and counts)
+        val v = app.videos
+        val notes = com.oneuibook.siren.next.ytm.YtmPlayer.notes.lines()
+        add("youtube music", "video picture: in the player").done("INFO", "setting ${v.mode.key}, button ${if (v.on) "on" else "off"}, " +
+            (if (v.metered) "metered network" else "network not metered") + ", ${notes.size} shown lately", notes.joinToString("\n").ifEmpty { null })
+
+        val pair = add("youtube music", "up-next: songs with their videos")
+        val t1 = SystemClock.elapsedRealtime()
+        val cat = com.oneuibook.siren.next.ytm.Ytm.catalog
+        val who = if (cat.signedIn) "signed in" else "signed out"
+        try {
+            val n = cat.pairs(stream.PROBE_SONG)
+            pair.done(if (n.counterparts > 0u) "PASS" else "WARN",
+                "$who: ${n.rows} songs, ${n.counterparts} with a video, ${n.tables} with a table of its parts (at most ${n.parts} parts)", null, SystemClock.elapsedRealtime() - t1)
+        } catch (e: Throwable) {
+            pair.done("WARN", "$who: " + ((e as? com.oneuibook.siren.next.ytm.YtmError)?.let { y -> "HTTP " + y.code } ?: ("stopped: " + e.javaClass.simpleName)), null, SystemClock.elapsedRealtime() - t1)
+        }
     }
 
     // ------------------------------------------------------------------ lyric video reading (0.0.15 OCR O3)

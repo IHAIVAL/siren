@@ -113,6 +113,8 @@ data class PlayerLayout(
     val lyricsView: Box? = null,
     /** The cover's corners, dp: the lyrics page's small cover is rounded ([Layout.THUMB_R]); the big one is square. */
     val coverRadius: Float = 0f,
+    /** What shows in the cover's place, its width over its height: 1 the cover, more the video's whole picture ([VideoPlace]). */
+    val shape: Float = 1f,
     val chips: Box,
     val mini: Box,
     val sheetPanel: Box,
@@ -182,6 +184,9 @@ data class PlayerLayout(
 ) {
     /** Where the pane's content is laid out. */
     val content: Box get() = frame ?: pane
+
+    /** Where a video's picture stands: round [cover], its middle square ([VideoPlace]); the cover itself where none shows. */
+    val picture: Box get() = VideoPlace.picture(cover, shape)
 
     /**
      * Where the sheet's list is laid out: one size at both rests, so between them it is only moved; at the lower one its
@@ -383,18 +388,20 @@ object Layout {
         volume: Boolean = false,
         /** The player is never beside the pages: shut, or the whole window over them (the PC's layout 3). */
         alone: Boolean = false,
-    ): PlayerLayout = opening(standing(win, p, share, m, paneTwo, paneTwoK, stripShow, face, volume, alone), win, p.open, spot ?: com.oneuibook.siren.next.ui.Dock.spot(win), alone)
+        /** The song's own video shows in the cover's place, or is on its way in or out ([VideoPlace]); null: the cover. */
+        video: VideoPlace.At? = null,
+    ): PlayerLayout = opening(standing(win, p, share, m, paneTwo, paneTwoK, stripShow, face, volume, alone, video), win, p.open, spot ?: com.oneuibook.siren.next.ui.Dock.spot(win), alone)
 
     /** The player as it stands open, whatever [Progress.open] is: [compute] but for the opening ([opening]). */
     private fun standing(win: WindowSpec, p: Progress, share: Float, m: PlateauMetrics, paneTwo: Boolean?, paneTwoK: Float?,
-                         stripShow: StripShow, face: Boolean, volume: Boolean, alone: Boolean): PlayerLayout {
+                         stripShow: StripShow, face: Boolean, volume: Boolean, alone: Boolean, video: VideoPlace.At?): PlayerLayout {
         val kind = WindowKind.of(win)
         val full = win.box
         if (!kind.split) {
-            return content(kind, full, win, p, m, inSplit = false, strip = stripShow, face = face, volume = volume).copy(pages = null)
+            return content(kind, full, win, p, m, inSplit = false, strip = stripShow, face = face, volume = volume, video = video).copy(pages = null)
         }
         // (the pages stay as they are under it, as beside it)
-        if (alone) return content(kind, full, win, p, m, inSplit = false, strip = stripShow, face = face, volume = volume).copy(pages = full)
+        if (alone) return content(kind, full, win, p, m, inSplit = false, strip = stripShow, face = face, volume = volume, video = video).copy(pages = full)
         val span = win.w - SplitShare.BAND
         val paneW = span * share
         val split = Box(win.w - paneW, 0f, win.w, win.h)
@@ -402,8 +409,8 @@ object Layout {
         val pagesSplit = Box(0f, 0f, bandBox.l, win.h)
         // beside the pages ↔ the whole window: both ends laid out, everything moves between them (§3.5: nothing teleports,
         // the plateau moves as one block, the pages stay still under the player)
-        fun beside(two: Boolean) = content(kind, split, win, p, m, inSplit = true, paneTwo = two, strip = stripShow, face = face, volume = volume)
-        val b = content(kind, full, win, p, m, inSplit = false, strip = stripShow, face = face, volume = volume)
+        fun beside(two: Boolean) = content(kind, split, win, p, m, inSplit = true, paneTwo = two, strip = stripShow, face = face, volume = volume, video = video)
+        val b = content(kind, full, win, p, m, inSplit = false, strip = stripShow, face = face, volume = volume, video = video)
         val e = p.expand
         // everything between two whole layouts, [e] of the way
         fun between(a: PlayerLayout, b: PlayerLayout, e: Float): PlayerLayout {
@@ -417,7 +424,7 @@ object Layout {
                 pane = lerp(a.pane, b.pane, e),
                 band = lerp(bandBox, Box(0f, 0f, 0f, win.h), e),
                 handle = null,
-                cover = lerp(a.cover, b.cover, e), coverLift = lerp(a.coverLift, b.coverLift, e),
+                cover = lerp(a.cover, b.cover, e), coverLift = lerp(a.coverLift, b.coverLift, e), shape = lerp(a.shape, b.shape, e),
                 sheet = lerp(a.sheet, b.sheet, e),
                 plateau = lerp(a.plateau, b.plateau, e),
                 plateauAlpha = lerp(a.plateauAlpha, b.plateauAlpha, e),
@@ -494,7 +501,7 @@ object Layout {
         )
         if (e >= 1f) out = out.copy(header = b.header, headerAlpha = b.headerAlpha, chipsAlpha = b.chipsAlpha)
         else out = out.copy(
-            cover = coverBox,
+            cover = coverBox, shape = lerp(out.shape, b.shape, leaving),
             sheet = sheetOf(coverBox),
             coverAlpha = 1f - leaving + leaving * unit,
             header = a.header,
@@ -580,7 +587,7 @@ object Layout {
         val cover = laid(lerp(art, shown(l.cover), (k * 1.08f).coerceIn(0f, 1f)))
         val r = lerp(bar.h / 2f, 38f * (1f - k) * 1.4f, (k * 1.2f).coerceIn(0f, 1f))
         return l.copy(
-            pane = pane, frame = rest, scale = sc, cover = cover, sheet = sheetOf(cover), paneR = if (k >= 0.999f) 0f else r,
+            pane = pane, frame = rest, scale = sc, cover = cover, sheet = sheetOf(cover), shape = lerp(1f, l.shape, k), paneR = if (k >= 0.999f) 0f else r,
             paneRL = if (k >= 0.999f) 0f else r,
             paneAlpha = (k / opaqueAt(WindowKind.of(win), from)).coerceIn(0f, 1f), barText = 1f - smooth((k / BAR_TEXT_GONE).coerceIn(0f, 1f)), bar = BarSpot(bar, art),
         )
@@ -603,7 +610,7 @@ object Layout {
     /** The player's content in [pane] for the window's arrangement (split pane, full window): the old app's resting layout. */
     private fun content(
         kind: WindowKind, pane: Box, win: WindowSpec, p: Progress, m: PlateauMetrics, inSplit: Boolean, paneTwo: Boolean = false,
-        strip: StripShow = StripShow.ON, face: Boolean = true, volume: Boolean = false,
+        strip: StripShow = StripShow.ON, face: Boolean = true, volume: Boolean = false, video: VideoPlace.At? = null,
     ): PlayerLayout {
         // (§1: the strip's setting for this pane: beside the pages, in a shared window or on a short cover screen auto has none)
         val stripOn = strip.shows(kind, inSplit, win.multiWindow, pane, twoCol = inSplit && paneTwo && kind == WindowKind.TABLET_SPLIT)
@@ -611,12 +618,13 @@ object Layout {
         // enough for two columns rests as the unfolded screen on its side does, the cover in its left half and the
         // preview, card and strip in its right; the lyrics or a pane open as they do there. Was: its own one-column
         // player at rest, two columns only with a pane open)
-        if (inSplit && paneTwo && kind == WindowKind.TABLET_SPLIT) return twoColumn(kind, pane, win, p, m, restTwoCol(pane, win, stripOn, volume), paneSplit = true)
+        if (inSplit && paneTwo && kind == WindowKind.TABLET_SPLIT) return twoColumn(kind, pane, win, p, m, restTwoCol(pane, win, stripOn, volume), paneSplit = true, video = video)
         val r = rest(kind, pane, win, inSplit, stripOn, face, volume)
-        return when (r.form) {
-            Classic.Form.TWO_COL, Classic.Form.PHONE_SIDE, Classic.Form.V4 -> twoColumn(kind, pane, win, p, m, r)
-            else -> oneColumn(kind, pane, win, p, m, r, inSplit)
+        val l = when (r.form) {
+            Classic.Form.TWO_COL, Classic.Form.PHONE_SIDE, Classic.Form.V4 -> twoColumn(kind, pane, win, p, m, r, video = video)
+            else -> oneColumn(kind, pane, win, p, m, r, inSplit, video)
         }
+        return if (inSplit) l else VideoPlace.big(l, win, p, video)
     }
 
     /** [Classic.rest] for [pane], in window coordinates, with the user's two changes to the 와이드 폴드 cover screen. */
@@ -637,6 +645,10 @@ object Layout {
         return r
     }
 
+    /** The whole window has two columns: a video in the cover's has the 크게 button beside it, for the window's whole room. */
+    fun wideStage(win: WindowSpec): Boolean =
+        win.w > win.h && rest(WindowKind.of(win), win.box, win, inSplit = false).form == Classic.Form.TWO_COL
+
     /** [Classic.twoColRest] for [pane] (T1: the tablet's pane beside the pages), in window coordinates. */
     private fun restTwoCol(pane: Box, win: WindowSpec, stripOn: Boolean = true, volume: Boolean = false): Classic.Rest {
         val top = if (pane.t <= 0.5f) win.insets.top else 0f
@@ -654,11 +666,14 @@ object Layout {
     /** The 와이드 폴드 cover screen on its side: the cover's column (user 12-05, 4:6). */
     const val SHORT_SIDE_COVER = 0.4f
 
-    private fun oneColumn(kind: WindowKind, pane: Box, win: WindowSpec, p: Progress, m: PlateauMetrics, r: Classic.Rest, inSplit: Boolean = false): PlayerLayout {
+    private fun oneColumn(kind: WindowKind, pane: Box, win: WindowSpec, p: Progress, m: PlateauMetrics, r: Classic.Rest, inSplit: Boolean = false,
+                          video: VideoPlace.At? = null): PlayerLayout {
         val top = pane.t + win.insets.top
         val bottom = pane.b - win.insets.bottom - FLOAT
         val plateauFull = r.card
-        val coverBig = r.cover
+        // (the video's whole picture in the cover's place; the blurred cover page behind the lyrics stays the cover's)
+        val big = VideoPlace.place(r.cover, pane, video)
+        val coverBig = big.cover
         val thumb = Box.square(pane.l + THUMB_IN, top + 12f, THUMB)
         val l = p.lyrics
         // one ⋮ at the player's top right that never fades for the lyrics: on the lyrics page it comes down to the small
@@ -725,7 +740,8 @@ object Layout {
         val sheetPanel = Box(pane.l, strip.b, pane.r, strip.b + pane.b - stripUp.b + headUp)
         return PlayerLayout(
             kind = kind, pages = null, pane = pane, band = null, handle = null,
-            cover = cover, coverLift = lift, sheet = sheetOf(cover),
+            // (the small cover beside the title is a square again)
+            cover = cover, coverLift = lift, sheet = sheetOf(cover), shape = lerp(big.shape, 1f, l),
             plateau = lerp(plateau, mini, s), plateauAlpha = 1f - hide, form = PlateauRows.Form.of(r),
             preview = lerp(r.preview, raised, s), previewRoom = raised.b - top - LYRIC_TOP,
             lyrics = lyricsBox, lyricsAlpha = l, lyricsFoot = lyricsFoot,
@@ -741,7 +757,7 @@ object Layout {
             // when the controls hide; the queue's head shows them again)
             // (§1: with the strip off it shows only as the queue sheet's head, coming up from under the plateau with it)
             strip = strip, stripAlpha = if (r.stripOn) 1f - hide else s, stripContent = 1f - l * (1f - s), stripWide = if (r.form == Classic.Form.V4) 1f else 0f, mirror = 1f - l,
-            pour = l, pourAt = coverBig, queueAlpha = s,
+            pour = l, pourAt = r.cover, queueAlpha = s,
             more = more, moreAlpha = 1f - s,
         )
     }
@@ -754,7 +770,7 @@ object Layout {
      *    beside the strip, which stays; the lyrics fill the right above them.
      */
     private fun twoColumn(kind: WindowKind, pane: Box, win: WindowSpec, p: Progress, m: PlateauMetrics, r: Classic.Rest,
-                          paneSplit: Boolean = false): PlayerLayout {
+                          paneSplit: Boolean = false, video: VideoPlace.At? = null): PlayerLayout {
         val top = pane.t + win.insets.top
         // (old panelRect.top with the buttons on ⋮'s row: 23dp over ⋮'s middle (the buttons' 8dp + half their 30), at most
         // 30dp under the status bar; the lines show from 40dp under it (old chipBand: 8 + 30 + 2), just under the buttons;
@@ -935,9 +951,11 @@ object Layout {
             if (r.form == Classic.Form.TWO_COL) melt = minOf(melt, Classic.TWO_COL_MELT)
             stage = Box(pane.l, pane.t, coverNow.r + melt, pane.b)
         }
+        // (the video's whole picture in the cover's column, which stays as wide as the cover makes it)
+        val picture = VideoPlace.place(coverNow, Box(stage.l, stage.t, stage.r - melt, stage.b), video)
         return PlayerLayout(
             kind = kind, pages = null, pane = pane, band = null, handle = null,
-            cover = coverNow, sheet = sheetOf(coverNow),
+            cover = picture.cover, sheet = sheetOf(picture.cover), shape = picture.shape,
             plateau = lerp(restCard, card, l), plateauFold = fold, plateauCompact = if (tablet) l else 0f, plateauNarrow = if (tablet) p.pane2 else 0f,
             form = if (l >= 1f) formTo else form, formTo = formTo, formK = if (l >= 1f) 0f else l,
             // (b30, user "가사창 계속 재생창 위 버튼 전부 겹쳐짐": the queue opened from the lyrics takes their place in the right

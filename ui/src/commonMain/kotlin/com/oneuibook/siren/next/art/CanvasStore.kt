@@ -42,6 +42,12 @@ open class Clip(
 
     /** 3.3.0 E4: a picture only ([StillClip], the user's tall cover photo): [still] is shown and no player opens. */
     open val stillOnly: Boolean get() = false
+
+    /** Its first picture where that is no file ([still]): a song's own video's ([com.oneuibook.siren.next.playback.VideoClip]). A worker thread. */
+    open fun picture(): android.graphics.Bitmap? = null
+
+    /** What plays it; null: the app's own ([com.oneuibook.siren.next.playback.ClipPlayers]). */
+    open val players: com.oneuibook.siren.next.playback.ClipPlayers? get() = null
 }
 
 /**
