@@ -246,13 +246,14 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
         suspend fun fetch(final: Boolean) {
             val titles = (before + knownNow).distinct()
             val name = nameNow
-            rec = withContext(Dispatchers.IO) {
+            val got = withContext(Dispatchers.IO) {
                 com.oneuibook.siren.next.keep.ArtistFetch.refresh(keep, item.id, name, titles, spotImage, country, apple && titles.isNotEmpty(),
                     px = px, final = final, who = "page", waited = android.os.SystemClock.elapsedRealtime() - openedAt) { r ->
                     // (2.0.0 b68 item 17 R2) each stage drawn as it is kept
-                    rec = r
+                    launch { whenLanded { rec = r } }
                 }
-            } ?: rec
+            }
+            whenLanded { rec = got ?: rec }
         }
         // (Spotify's photo and its colours need no titles: drawn while the first titles are awaited)
         if (spotNew && apple && before.isEmpty() && knownNow.isEmpty()) fetch(false)
@@ -587,10 +588,11 @@ internal fun rememberFollow(m: BrowseModel, id: String): Follow {
     val scope = rememberCoroutineScope()
     val s = m.spotify
     PageEffect(id) {
-        on = withContext(Dispatchers.IO) {
+        val got = withContext(Dispatchers.IO) {
             // (API_MIN_PLAN C2: from the kept list of followed artists, not asked on every artist page)
             runCatching { SavedLists.artistFollowed(s, id) }.getOrDefault(false)
         }
+        whenLanded { on = got }
     }
     return Follow(on) {
         if (busy) return@Follow

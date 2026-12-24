@@ -97,7 +97,7 @@ fun YtmListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: 
         if (acc == null) return@PageEffect
         failed = false
         val got = withContext(Dispatchers.IO) { runCatching { YtmLibraryPages.load(r.kind) } }
-        got.onSuccess { rows = it }.onFailure { if (rows == null) failed = true }
+        whenLanded { got.onSuccess { rows = it }.onFailure { if (rows == null) failed = true } }
     }
     val items = remember(rows) { rows.orEmpty().map(Ytm::item) }
     val tracks = r.kind == YtmLibraryPages.LIKED

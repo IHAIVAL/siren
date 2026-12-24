@@ -1,6 +1,7 @@
 package com.oneuibook.siren.next.look
 
 import com.mocharealm.accompanist.lyrics.ui.LyricsHooks
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -53,12 +54,23 @@ object Moving {
     /** A list is scrolled. */
     fun scroll() { scrolled = clock() + STEP_MS }
 
+    /** The panes in which a page is on its way now, or made ready for it. */
+    private val paged = ConcurrentHashMap.newKeySet<Any>()
+    /**
+     * A page of [pane] is on its way to another, or made ready for it ([on]), or has come to rest (docs/ALBUM_STUTTER_PLAN.md
+     * S4). What is made ahead rests for it as for the player; what somebody waits for ([awaitStill]) is asked all the same,
+     * since that is what the page opening is to show: only its answer is held back a moment ([com.oneuibook.siren.next.browse.whenLanded]).
+     */
+    fun page(pane: Any, on: Boolean) { if (on) paged += pane else if (paged.remove(pane)) ended = clock() }
+    /** A page is on its way now, or about to be. */
+    val paging: Boolean get() = paged.isNotEmpty()
+
     /** The player is on its way now. */
     val now: Boolean get() = going.get() > 0 || clock() < stepped
 
     /** ms until there is a rest as far as is known now; 0: there is. */
     private fun toRest(now: Long): Long =
-        if (Without.REST.now) 0L else if (going.get() > 0) REST_MS else (maxOf(ended, stepped, scrolled) + REST_MS - now).coerceAtLeast(0L)
+        if (Without.REST.now) 0L else if (going.get() > 0 || paging) REST_MS else (maxOf(ended, stepped, scrolled) + REST_MS - now).coerceAtLeast(0L)
 
     /** Nothing has moved for a while. */
     val resting: Boolean get() = toRest(clock()) <= 0L
@@ -76,6 +88,9 @@ object Moving {
 
     /** The calling thread, about to make something ahead, waits for a rest (the main thread never waits). */
     fun awaitRest() = await(REST_MOST_MS) { toRest(it) }
+
+    /** As [awaitRest], where a page is on its way now: what an opened page has looked up elsewhere, which comes long after it anyway. */
+    fun awaitPage() { if (paging) awaitRest() }
 
     /** The calling thread, about to do what somebody waits for, waits until the player stands (the main thread never waits). */
     fun awaitStill() = await(STILL_MOST_MS) { if (Without.REST.now) 0L else if (going.get() > 0) LOOK_MS else (stepped - it).coerceAtLeast(0L) }
@@ -120,6 +135,6 @@ object Moving {
 
     internal fun clearForTest() {
         clock = { System.nanoTime() / 1_000_000L }
-        going.set(0); covering.set(0); stepped = Long.MIN_VALUE / 2; scrolled = stepped; ended = stepped; line(true)
+        going.set(0); covering.set(0); paged.clear(); stepped = Long.MIN_VALUE / 2; scrolled = stepped; ended = stepped; line(true)
     }
 }

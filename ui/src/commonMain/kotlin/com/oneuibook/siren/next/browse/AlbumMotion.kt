@@ -38,6 +38,9 @@ object AlbumMotion {
     fun Layer(clip: Clip, modifier: Modifier) {
         // (under another page there is none: its player would hold the phone's decoder)
         if (LocalPageLife.current?.covered == true) return
+        // (docs/ALBUM_STUTTER_PLAN.md S4: opened once its page stands, and held while that is on its way; every picture of
+        // it has the whole page drawn again)
+        if (!rememberStood()) return
         val app = LocalContext.current.applicationContext as? com.oneuibook.siren.next.SirenApp ?: return
         val players = app.clips
         val key = clip.file.path
@@ -45,7 +48,9 @@ object AlbumMotion {
         var shown by remember(key) { mutableStateOf(false) }
         val a by animateFloatAsState(if (shown) 1f else 0f, tween(300), label = "album_motion")
         val cov = LocalPagesCovered.current
-        val covered by remember(cov) { computedStateOf { cov?.invoke() == true } }
+        val life = LocalPageLife.current
+        val under by remember(cov) { computedStateOf { cov?.invoke() == true } }
+        val covered = under || life?.moves == true
         DisposableEffect(key) { onDispose { player.release(); playing = null } }
         LaunchedEffect(player, covered) { player.play(!covered); playing = !covered }
         if (!players.needsSurface) {

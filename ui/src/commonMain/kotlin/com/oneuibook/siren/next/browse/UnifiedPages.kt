@@ -76,9 +76,11 @@ class SourceLists(private val m: BrowseModel, val kind: Kind) {
         version++
         for (s in on) launch {
             val r = withContext(Dispatchers.IO) { runCatching { UnifiedLibrary.load(m, s, kind) } }
-            r.onSuccess { got[s] = it; _failed -= s }.onFailure { _failed[s] = failedOf(it, m.spotify) }
-            loading = loading - s
-            version++
+            whenLanded {
+                r.onSuccess { got[s] = it; _failed -= s }.onFailure { _failed[s] = failedOf(it, m.spotify) }
+                loading = loading - s
+                version++
+            }
         }
     }
 

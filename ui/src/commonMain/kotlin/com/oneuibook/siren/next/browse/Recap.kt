@@ -98,7 +98,7 @@ fun RecapPage(m: BrowseModel, a: BrowseActions, r: Route.Recap, padding: Padding
     var years by remember { mutableStateOf<List<String>>(emptyList()) }
     PageEffect(m.refresh) {
         val got = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { RecapStore.importInfo(ctx) to RecapStore.historyYears(ctx) }
-        history = got.first; years = got.second
+        whenLanded { history = got.first; years = got.second }
     }
     PageFrame(stringResource(R.string.recap_title), padding, onBack = if (root) null else ({ m.back() }),
         avatar = if (root) ({ AccountButton(m) }) else null, titleExtra = if (mode == 0) ({ WrappedPill() }) else null) {
@@ -216,7 +216,7 @@ private fun LocalRecap(m: BrowseModel, a: BrowseActions, period: RecapStore.Peri
 private fun HistoryRecap(m: BrowseModel, a: BrowseActions, ymPrefix: String?, info: RecapStore.ImportInfo) {
     val ctx = LocalContext.current
     var s by remember { mutableStateOf<RecapStore.Summary?>(null) }
-    PageEffect(ymPrefix, m.refresh) { s = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { RecapStore.history(ctx, ymPrefix, SHOWN) } }
+    PageEffect(ymPrefix, m.refresh) { val got = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { RecapStore.history(ctx, ymPrefix, SHOWN) }; whenLanded { s = got } }
     val got = s ?: run { Skeleton.TrackRows(8); return }
     Column {
         if (got.totalPlays == 0) MessageCard(BIcon.RECAP, stringResource(R.string.recap_empty))

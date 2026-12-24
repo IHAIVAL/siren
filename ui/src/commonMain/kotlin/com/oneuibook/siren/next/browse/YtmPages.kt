@@ -228,10 +228,10 @@ internal fun rememberYtmPage(item: BrowseItem, attempt: Int = 0): Loaded<YtmPage
     var v by remember(item.uri) { mutableStateOf<Loaded<YtmPages.Page>>(YtmPages.kept(item.uri)?.let { Loaded.Ok(it, false) } ?: Loaded.Loading) }
     PageEffect(item.uri, attempt) {
         val r = withContext(Dispatchers.IO) { runCatching { YtmPages.load(item) } }
-        r.onSuccess { v = Loaded.Ok(it, true) }
+        r.onSuccess { whenLanded { v = Loaded.Ok(it, true) } }
         r.onFailure { e ->
             if (e is kotlinx.coroutines.CancellationException) throw e
-            if (v !is Loaded.Ok) v = Loaded.Failed((e as? YtmError)?.code ?: 0, e.message ?: "")
+            whenLanded { if (v !is Loaded.Ok) v = Loaded.Failed((e as? YtmError)?.code ?: 0, e.message ?: "") }
         }
     }
     return v
@@ -242,7 +242,8 @@ internal fun rememberYtmPage(item: BrowseItem, attempt: Int = 0): Loaded<YtmPage
 internal fun rememberYtmMore(browseId: String, max: Int = 20): List<BrowseItem> {
     var v by remember(browseId) { mutableStateOf(emptyList<BrowseItem>()) }
     if (browseId.isNotEmpty()) PageEffect(browseId) {
-        v = withContext(Dispatchers.IO) { runCatching { YtmPages.moreSongs(browseId, max) }.getOrDefault(emptyList()) }
+        val got = withContext(Dispatchers.IO) { runCatching { YtmPages.moreSongs(browseId, max) }.getOrDefault(emptyList()) }
+        whenLanded { v = got }
     }
     return v
 }

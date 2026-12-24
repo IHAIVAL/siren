@@ -154,12 +154,14 @@ fun PageWash(url: String?, on: Boolean, content: @Composable () -> Unit) {
     // them quietly when they differ
     val kept = com.oneuibook.siren.next.keep.ColourKeep.of(androidx.compose.ui.platform.LocalContext.current)
     var cols by androidx.compose.runtime.remember(url) { androidx.compose.runtime.mutableStateOf(url?.let { kept.get(it)?.toList() } ?: emptyList()) }
+    val life = LocalPageLife.current
     androidx.compose.runtime.DisposableEffect(url, on) {
         var live = true
         if (url != null && on) Images.load(url, 160) { b ->
             if (live && b != null) {
                 val c = com.oneuibook.siren.next.art.CoverPalette.corners(b.asAndroidBitmap()).take(3)
-                if (c != cols) cols = c
+                // (docs/ALBUM_STUTTER_PLAN.md S4: they go over once the page stands, not while it grows out of its tile)
+                if (c != cols) life.land(soon = false) { if (live) cols = c }
                 kept.put(url, c.toIntArray())
             }
         }

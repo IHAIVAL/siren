@@ -243,7 +243,7 @@ fun UnifiedHomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
     val fresh = if (UnifiedRow.NEW_MUSIC in rows) rememberRow(m, home.newKept, who, listOf(m.refresh, explore)) { picks.newMusic(explore) } else null
     val likely = if (UnifiedRow.LIKELY in rows) rememberRow(m, home.artistsKept, who, listOf(m.refresh, put, feed == null)) { picks.artists(ctx, put, it && (account == null || feed != null)) } else null
     var mine by remember { mutableStateOf(false) }
-    if (UnifiedRow.RANKINGS in rows) PageEffect(m.refresh) { mine = withContext(Dispatchers.IO) { RecapStore.recent(ctx, 1).isNotEmpty() } }
+    if (UnifiedRow.RANKINGS in rows) PageEffect(m.refresh) { val any = withContext(Dispatchers.IO) { RecapStore.recent(ctx, 1).isNotEmpty() }; whenLanded { mine = any } }
     PageFrame(stringResource(R.string.tab_home), padding, avatar = { AccountButton(m) }, onRefresh = { home.askAgain(); if (device) m.local?.reload() },
         refreshBusy = m::refreshBusy, titleExtra = { HomeTitlePill(m) }) {
         if (!spotify && account == null && !device) {
@@ -276,7 +276,7 @@ fun UnifiedHomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
                 UnifiedRow.LIKED -> { val k = ++n; item(key = r.id) {
                     val version = m.playlists?.version?.collectAsState()?.value
                     var got by remember { mutableStateOf(emptyList<LibraryRow>()) }
-                    PageEffect(version) { got = withContext(Dispatchers.IO) { home.liked() } }
+                    PageEffect(version) { val l = withContext(Dispatchers.IO) { home.liked() }; whenLanded { got = l } }
                     Songs(m, a, got, checks, k, r.title, UnifiedPages.SONGS_URI)
                 } }
                 UnifiedRow.QUICK -> { val k = ++n; feed?.quick()?.let { s -> item(key = r.id) { YtmHome.ShelfRow(m, a, s, k, sq, mark, checks) } } }
@@ -368,8 +368,8 @@ private fun rememberSpotifyHome(m: BrowseModel, who: String): SpotifyHome {
     val home = m.unifiedHome
     var v by remember(who) { mutableStateOf(home.spotifyKept.of(who)?.firstOrNull()) }
     PageEffect(who, m.refresh) {
-        if (v == null) v = withContext(Dispatchers.IO) { home.picks.spotifyHome(false) }
-        v = withContext(Dispatchers.IO) { home.picks.spotifyHome(true) }.also { home.spotifyKept.put(who, listOf(it)) }
+        if (v == null) withContext(Dispatchers.IO) { home.picks.spotifyHome(false) }.let { whenLanded { v = it } }
+        withContext(Dispatchers.IO) { home.picks.spotifyHome(true) }.let { home.spotifyKept.put(who, listOf(it)); whenLanded { v = it } }
     }
     return v ?: SpotifyHome.NONE
 }
@@ -382,14 +382,14 @@ private fun rememberSpotifyHome(m: BrowseModel, who: String): SpotifyHome {
 internal fun <T> rememberRow(m: BrowseModel, kept: UnifiedHome.Kept<T>, who: String, key: Any, load: (ask: Boolean) -> List<T>): List<T>? {
     var v by remember(who) { mutableStateOf(kept.of(who)) }
     PageEffect(who, key) {
-        if (v == null) withContext(Dispatchers.IO) { runCatching { m.spotify.fromSaved { load(false) } }.getOrNull() }?.takeIf { it.isNotEmpty() }?.let { v = it }
+        if (v == null) withContext(Dispatchers.IO) { runCatching { m.spotify.fromSaved { load(false) } }.getOrNull() }?.takeIf { it.isNotEmpty() }?.let { whenLanded { v = it } }
         while (true) {
             val got = withContext(Dispatchers.IO) {
                 m.spotify.pageLoads.incrementAndGet()
                 try { runCatching { load(true) }.getOrNull() } finally { m.spotify.pageLoads.decrementAndGet() }
             }
             if (got != null) kept.put(who, got)
-            v = got ?: v.orEmpty()
+            whenLanded { v = got ?: v.orEmpty() }
             val wait = if (m.loggedIn()) m.spotify.browseWaitMs() else 0L
             if (wait <= 0L) break
             delay(maxOf(wait, 5_000L) + 500)

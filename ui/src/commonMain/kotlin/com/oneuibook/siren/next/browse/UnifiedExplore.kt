@@ -84,7 +84,7 @@ object UnifiedExplore {
         val who = "${m.loggedIn()}|${account?.name ?: "-"}"
         val fresh = rememberRow(m, home.exploreNewKept, who, listOf(again, news.feed)) { home.picks.newMusic(news.feed) }
         var mine by remember { mutableStateOf(false) }
-        PageEffect(again) { mine = withContext(Dispatchers.IO) { RecapStore.recent(ctx, 1).isNotEmpty() } }
+        PageEffect(again) { val any = withContext(Dispatchers.IO) { RecapStore.recent(ctx, 1).isNotEmpty() }; whenLanded { mine = any } }
         val lib = m.local
         val songs = lib?.state?.collectAsState()?.value
         PageEffect(Unit) { if (songs?.loaded == false) lib.load() }

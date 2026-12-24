@@ -123,8 +123,10 @@ class Listing(private val m: BrowseModel, private val kind: String) {
         val p = next ?: return
         if (loading || failed != null) return
         loading = true
-        val res = try { read(p) } finally { loading = false }
-        res.onSuccess { (l, then) -> next = then; all += l; learn(l) }.onFailure { failed = failedOf(it, m.spotify) }
+        try {
+            val res = read(p)
+            whenLanded { res.onSuccess { (l, then) -> next = then; all += l; learn(l) }.onFailure { failed = failedOf(it, m.spotify) }; loading = false }
+        } finally { loading = false }
     }
 
     /**
@@ -135,7 +137,7 @@ class Listing(private val m: BrowseModel, private val kind: String) {
         if (all.isEmpty() || failed != null) { failed = null; more(); return }
         val (l, then) = read(Listings.path(kind)).getOrNull() ?: return
         if (l.map { it.uri } == all.take(l.size).map { it.uri }) return
-        all.clear(); all += l; next = then; learn(l)
+        whenLanded { all.clear(); all += l; next = then; learn(l) }
     }
 
     /** What is at [p], and where the next page is. */

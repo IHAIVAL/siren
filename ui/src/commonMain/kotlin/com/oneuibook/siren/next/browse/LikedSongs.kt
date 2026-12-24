@@ -48,7 +48,7 @@ class LikedSongs(
 
     /** The liked list's one reader (2.0.0 item 9, F3): the ✓ here and the songs made ahead read the same list, kept once. */
     val list: LikedList = LikedList(listFile,
-        { o -> runCatching { spotify.webOnly(LikedList.path(o)) }.getOrNull() },
+        { o -> com.oneuibook.siren.next.look.Moving.awaitRest(); runCatching { spotify.webOnly(LikedList.path(o)) }.getOrNull() },
         { o -> runCatching { spotify.get(LikedList.path(o)) }.getOrNull() },
         spotify::browseWaitMs, sleep, now)
 

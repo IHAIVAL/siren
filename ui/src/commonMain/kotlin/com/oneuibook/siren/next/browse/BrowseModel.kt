@@ -722,7 +722,7 @@ fun <T> rememberLoaded(spotify: SpotifyBrowse, key: Any, load: () -> T): Loaded<
     // (speed plan S3: what is kept only on disk is read here, off the main thread, a frame after the first draw)
     suspend fun saved() {
         if (v !is Loaded.Ok) withContext(Dispatchers.IO) { runCatching { spotify.fromSaved(load) }.getOrNull() }
-            ?.takeUnless(::nothing)?.let { if (v !is Loaded.Ok) v = Loaded.Ok(it, false) }
+            ?.takeUnless(::nothing)?.let { whenLanded { if (v !is Loaded.Ok) v = Loaded.Ok(it, false) } }
     }
     // (a page made ready under another one has what is kept, and asks for the rest when it is shown)
     if (LocalPageLife.current?.covered == true) LaunchedEffect(key) { saved() }
@@ -737,9 +737,9 @@ fun <T> rememberLoaded(spotify: SpotifyBrowse, key: Any, load: () -> T): Loaded<
                 try { runCatching { load() } } finally { spotify.pageLoads.decrementAndGet() }
             }
             val e = r.exceptionOrNull()
-            if (e == null) { v = Loaded.Ok(r.getOrThrow(), true); break }
+            if (e == null) { whenLanded { v = Loaded.Ok(r.getOrThrow(), true) }; break }
             val f = failedOf(e, spotify)
-            if (v !is Loaded.Ok) v = f
+            whenLanded { if (v !is Loaded.Ok) v = f }
             if (!f.waiting) break
             delay(maxOf(f.waitMs, 5_000L) + 500)
         }

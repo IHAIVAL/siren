@@ -54,7 +54,7 @@ class CiderMotionStartTest : SmallMotionRig() {
     private fun open(from: LBox) { press(from.cx to from.cy) }
 
     // one of the first frames after the tap is 60 ms late: the way is seen from its start all the same, and nothing is made on it
-    private fun heldUp() = listOf(3, 1, 2, 4).forEachIndexed { i, slow ->
+    private fun heldUp() = listOf(3, 1, 2, 4).forEach { slow ->
         val from = tile()
         open(from)
         var n = 0; var first: Float? = null; var made = 0
@@ -65,9 +65,9 @@ class CiderMotionStartTest : SmallMotionRig() {
             assertTrue("it never starts", n < 30)
         }
         assertTrue("frame $slow late: first seen on its way at $first", first!! <= 0.02f)
-        repeat(80) { frame(); pages() }
-        // (the first time the picture is seen its colours come in on the way, and the page is drawn in them step by step)
-        if (i > 0) assertEquals("pages made on the way", made, Composed.pages)
+        // (nor the first time, when its songs and its picture's colours are not known yet: they come in as it ends)
+        n = 0
+        while (true) { frame(); pages(); if (m.flow!!.still) break; assertEquals("frame $n: pages made on the way", made, Composed.pages); assertTrue(n++ < 120) }
         settle(600); assertEquals(1, m.stack().size); assertEquals(1, pages().size)
         m.back(); settle(1200); assertEquals(1, pages().size)
     }

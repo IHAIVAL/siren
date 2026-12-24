@@ -217,9 +217,10 @@ private fun rememberOnYtm(m: BrowseModel, artist: BrowseItem, songs: List<Browse
     val on = Looks.infoYtm && artist.title.isNotBlank()
     var there by remember(artist.uri) { mutableStateOf<BrowseItem?>(null) }
     PageEffect(artist.uri, on) {
-        there = if (!on) null else withContext(Dispatchers.IO) {
+        val got = if (!on) null else withContext(Dispatchers.IO) {
             runCatching { places.known(artist)[Source.YTM] ?: if (places.missing(artist, Source.YTM)) null else places.find(artist, songs, Source.YTM) }.getOrNull()
         }
+        whenLanded { there = got }
     }
     return there?.let { (rememberYtmPage(it) as? Loaded.Ok)?.value }
 }

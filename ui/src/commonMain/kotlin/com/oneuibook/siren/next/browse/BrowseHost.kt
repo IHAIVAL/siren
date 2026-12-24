@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
@@ -116,6 +117,9 @@ fun BrowseHost(
             val ease = CubicBezierEasing(0.2f, 0f, 0f, 1f)
             val pages = rememberDeferredTransition(flow.state, "pages")
             LaunchedEffect(pages.currentState, pages.targetState, flow.peeked) { if (flow.still) flow.rest() }
+            // (begun anew as the way starts: after the way's own clock, whose frames it goes by)
+            LaunchedEffect(flow.busy, flow.still) { flow.land() }
+            DisposableEffect(flow) { onDispose { flow.left() } }
             pages.AnimatedContent(Modifier.fillMaxSize().onPlaced { m.grow.pane = it }.then(if (pick != null) Modifier.glassSource(pickBack) else Modifier), transitionSpec = {
                 val forward = targetState.tab == initialState.tab && targetState.depth > initialState.depth
                 val back = targetState.tab == initialState.tab && targetState.depth < initialState.depth

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LongState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -24,8 +25,14 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import com.oneuibook.siren.next.look.Moving
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.resume
 
 /**
  * What the parts of the page [me] may know of where it is now ([PageFlow]). Read as state. [covered] and [inSight] are
@@ -34,7 +41,7 @@ import kotlinx.coroutines.flow.collectLatest
  * (GapComposer.insertIfMissing puts the computed state in place of "changed"): the songs never came on the screen.
  */
 @Stable
-internal class PageLife(private val flow: PageFlow, val me: Shown) {
+internal class PageLife(internal val flow: PageFlow, val me: Shown) {
     /** Another page is on it; until it stands on top again, which is the end of the way back to it ([PageEffect]). */
     var covered by mutableStateOf(under())
         private set
@@ -47,6 +54,8 @@ internal class PageLife(private val flow: PageFlow, val me: Shown) {
     fun look() { covered = under(); inSight = sight() }
     /** Something of it is drawn: it can be seen, or is made ready to be. */
     val drawn: Boolean get() = inSight || flow.making == me
+    /** A page is on its way, or made ready for it. */
+    val moves: Boolean get() = flow.moving
     /** It is the page shown, and neither a page nor the player over them is on its way: what turns, bounces or breathes on it by itself does so only now. */
     val stands: Boolean get() = flow.stands(me) && !flow.paused()
 }
@@ -61,7 +70,38 @@ internal val LocalPageLife = staticCompositionLocalOf<PageLife?> { null }
  */
 @Composable
 internal fun PageEffect(vararg keys: Any?, block: suspend CoroutineScope.() -> Unit) {
-    if (LocalPageLife.current?.covered != true) LaunchedEffect(*keys, block = block)
+    val life = LocalPageLife.current
+    if (life?.covered != true) LaunchedEffect(*keys) { if (life == null) block() else withContext(OnPage(life.flow), block) }
+}
+
+/** Puts something on this page with [write]: now or, while a page is on its way, in the frame in which it comes to rest ([PageFlow.put], [soon] as there). */
+internal fun PageLife?.land(soon: Boolean = true, write: () -> Unit) { if (this == null) write() else flow.put(soon, write) }
+
+/** Whether what plays on this page by itself may be opened: once the page stands, and from then on. */
+@Composable
+internal fun rememberStood(): Boolean {
+    val life = LocalPageLife.current ?: return true
+    var stood by remember { mutableStateOf(!life.moves) }
+    if (!stood) DisposableEffect(life) {
+        val h = life.flow.put(soon = false, write = { stood = true })
+        onDispose { if (h != null) life.flow.drop(h) }
+    }
+    return stood
+}
+
+/** The pane whose page an effect is of ([PageEffect]). */
+private class OnPage(val flow: PageFlow) : AbstractCoroutineContextElement(OnPage) { companion object Key : CoroutineContext.Key<OnPage> }
+
+/**
+ * Within a [PageEffect]: puts what has come for the page on the screen with [write], now or, while a page is on its way,
+ * in the frame in which it comes to rest ([PageFlow.put]); goes on once it is there. Outside of one: now.
+ */
+internal suspend fun whenLanded(write: () -> Unit) {
+    val flow = currentCoroutineContext()[OnPage]?.flow ?: return write()
+    suspendCancellableCoroutine { c ->
+        val h = flow.put(write = write, done = { c.resume(Unit) })
+        if (h != null) c.invokeOnCancellation { flow.drop(h) }
+    }
 }
 
 /**

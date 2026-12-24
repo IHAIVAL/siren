@@ -65,7 +65,7 @@ internal object LocalShelves {
     fun remembered(lib: LocalLibrary): Map<String, SongShelf>? {
         val st by lib.state.collectAsState()
         var v by remember { mutableStateOf(lib.shelvesNow()) }
-        PageEffect(st.songs) { if (st.loaded) v = withContext(Dispatchers.IO) { lib.shelves() } }
+        PageEffect(st.songs) { if (st.loaded) withContext(Dispatchers.IO) { lib.shelves() }.let { whenLanded { v = it } } }
         return v
     }
 

@@ -60,6 +60,8 @@ internal class PageFlow(first: Shown, private val grow: TileGrow) {
     private val over = HashMap<Shown, Float>()
     /** The page let go of when memory ran short: not made ahead again. */
     private var refused: Shown? = null
+    /** Something has come for the page being made ready since the last frame: it is composed on this one. */
+    private var stirred = false
 
     /** The page to be shown is [key]; called as the pane is composed. */
     fun want(key: Shown) {
@@ -67,7 +69,7 @@ internal class PageFlow(first: Shown, private val grow: TileGrow) {
         wanted = key
         when {
             // (turned back before the way began: nothing has moved)
-            state.targetState == key -> making = null
+            state.targetState == key -> { making = null; moves() }
             // (one in sight, on its way or under a finger's swipe, goes from where it is)
             key in ready && key in seen -> go(key)
             // (one kept under the page shown has nothing to be composed; but the pictures of the two are made now, and the
@@ -76,7 +78,7 @@ internal class PageFlow(first: Shown, private val grow: TileGrow) {
         }
     }
 
-    private fun make(key: Shown) { making = key; state.defer(key) }
+    private fun make(key: Shown) { making = key; state.defer(key); moves() }
 
     /**
      * [under] is the page under the one to be shown (null: it is a tab's first). Called as the pane is composed, after
@@ -121,12 +123,12 @@ internal class PageFlow(first: Shown, private val grow: TileGrow) {
         var last = 0L; var gap = 0L
         while (making == key) withFrameNanos { now ->
             if (making != key) return@withFrameNanos
-            if (last != 0L && (onTime(now - last, gap, hz) || now - asked >= LIMIT_NS)) {
+            if (last != 0L && (!stirred && onTime(now - last, gap, hz) || now - asked >= LIMIT_NS)) {
                 ready += key; making = null
                 if (wanted == key) go(key)
             } else {
                 if (last != 0L) gap = now - last
-                last = now; beat++
+                last = now; stirred = false; beat++
             }
         }
     }
@@ -141,13 +143,14 @@ internal class PageFlow(first: Shown, private val grow: TileGrow) {
         seen = seen + to
         if (grows) grow.began(out)
         state.animateTo(to)
+        moves()
     }
 
     /** A finger begins to swipe back to [under]: it is in sight from now on, behind the page on top. */
-    fun peek(under: Shown) { peeked = under; seen = seen + under; if (under !in ready) make(under) }
+    fun peek(under: Shown) { peeked = under; seen = seen + under; if (under !in ready) make(under) else moves() }
 
     /** The finger took it back. */
-    fun unpeek(under: Shown) { if (peeked == under) { peeked = null; if (making == under) making = null } }
+    fun unpeek(under: Shown) { if (peeked == under) { peeked = null; if (making == under) making = null; moves() } }
 
     /** Whether nothing is on its way and no finger holds a page. */
     val still get() = state.currentState == state.targetState && peeked == null
@@ -171,6 +174,49 @@ internal class PageFlow(first: Shown, private val grow: TileGrow) {
         ready.retainAll { it == top || it == kept }; ready += top
         over.keys.retainAll(seen)
         grow.rest()
+        moves()
+    }
+
+    // ---- what waits for the way's end (docs/ALBUM_STUTTER_PLAN.md S4)
+
+    /** A page is on its way, under a finger, or made ready to go. */
+    val busy get() = making != null || !still
+
+    /** [busy], as the parts of the pages are told of it: a state of its own, for the reason said at [PageLife]. */
+    var moving by mutableStateOf(false)
+        private set
+    /** Other work is told whether a page moves ([Moving]). */
+    private fun moves() { val b = busy; moving = b; Moving.page(this, b) }
+
+    /** The pane goes: nothing of it moves any more. */
+    fun left() = Moving.page(this, false)
+
+    /** Something to be put on the screen: [soon] also while the page is only made ready, [write] once it may, then [done]. */
+    class Held internal constructor(internal val soon: Boolean, internal val write: () -> Unit, internal val done: () -> Unit) { internal var since = 0L }
+    private val held = ArrayList<Held>()
+
+    /**
+     * Puts on the screen what has come for a page, with [write]: now, or, while one is on its way, in the frame in which it
+     * comes to rest. A list put there half way is composed and drawn whole while the page moves. What comes while the page
+     * is only made ready goes on it at once, so that it is there from the start, and nothing is held back longer than
+     * [HOLD_NS]; [soon] false: not then either, and for as long as it takes (nobody waits for it).
+     */
+    fun put(soon: Boolean = true, write: () -> Unit, done: () -> Unit = {}): Held? {
+        if (if (soon) still else !busy) { stirred = making != null; write(); done(); return null }
+        return Held(soon, write, done).also { held += it }
+    }
+
+    /** Whoever wanted it is gone. */
+    fun drop(h: Held) { held -= h }
+
+    /** Runs while [busy]. Begun after the way's own clock, so that on each frame it is looked at after the page has moved. */
+    suspend fun land() {
+        while (busy || held.isNotEmpty()) withFrameNanos { now ->
+            for (h in held.toList()) {
+                if (h.since == 0L) h.since = now
+                if (if (h.soon) still || now - h.since >= HOLD_NS else !busy) { held -= h; h.write(); h.done() }
+            }
+        }
     }
 
     /** Whether [s] is composed: a page left behind is empty until it is asked for again. */
@@ -185,6 +231,8 @@ internal class PageFlow(first: Shown, private val grow: TileGrow) {
     companion object {
         /** The longest wait after the tap; then the page goes as it is (docs/ALBUM_STUTTER_PLAN.md S1, our pick). */
         const val LIMIT_NS = 250_000_000L
+        /** The longest an answer is held back for a page on its way (the plan's pick). */
+        const val HOLD_NS = 500_000_000L
         private const val UNDER_ALL = -1000f
         private const val FAINT = 1f / 255f
         private const val LOOK_MS = 100L
