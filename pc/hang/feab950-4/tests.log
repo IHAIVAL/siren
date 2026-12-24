@@ -28,3 +28,25 @@ info: you may opt out with `RUSTUP_AUTO_INSTALL=0` or `rustup set auto-install d
    Compiling siren-store v0.5.0 (D:\a\siren\siren\core\siren-store)
    Compiling siren-folders v0.1.0 (D:\a\siren\siren\desktop\native\folders)
    Compiling siren-desktop v0.1.0 (D:\a\siren\siren\desktop\native)
+    Finished `release` profile [optimized] target(s) in 21.20s
+   Compiling siren-text v0.5.0 (D:\a\siren\siren\core\siren-text)
+   Compiling siren-store v0.5.0 (D:\a\siren\siren\core\siren-store)
+   Compiling siren-folders v0.1.0 (D:\a\siren\siren\desktop\native\folders)
+   Compiling siren-desktop v0.1.0 (D:\a\siren\siren\desktop\native)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 8.87s
+     Running `target\debug\uniffi-bindgen.exe generate 'D:\a\siren\siren\desktop\native\target\release\siren_desktop.dll' --language kotlin --no-format --out-dir 'D:\a\siren\siren\desktop\build\rust\siren-desktop\kotlin'`
+
+> Task :buildSirenFfi
+info: syncing channel updates for 1.100.1-x86_64-pc-windows-msvc
+info: latest update on 2026-11-27 for version 1.100.1 (20ddd0171 2026-11-25)
+info: component clippy is up to date
+info: component rustfmt is up to date
+info: downloading 2 components
+   Compiling siren-text v0.5.0 (D:\a\siren\siren\core\siren-text)
+   Compiling siren-net v0.5.0 (D:\a\siren\siren\core\siren-net)
+   Compiling siren-adb v0.5.0 (D:\a\siren\siren\core\siren-adb)
+   Compiling siren-audio v0.5.0 (D:\a\siren\siren\core\siren-audio)
+   Compiling siren-store v0.5.0 (D:\a\siren\siren\core\siren-store)
+   Compiling siren-match v0.5.0 (D:\a\siren\siren\core\siren-match)
+   Compiling siren-sync v0.5.0 (D:\a\siren\siren\core\siren-sync)
+   Compiling siren-lyrics v0.5.0 (D:\a\siren\siren\core\siren-lyrics)
