@@ -23,6 +23,7 @@ import com.oneuibook.siren.next.state.TrackId
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -50,7 +51,8 @@ class SignalProbeTest {
         @Implementation(minSdk = 34) protected fun getPreferredMixerAttributes(@Suppress("UNUSED_PARAMETER") a: AudioAttributes, @Suppress("UNUSED_PARAMETER") d: AudioDeviceInfo): AudioMixerAttributes? = null
         @Implementation(minSdk = 34) protected fun setPreferredMixerAttributes(@Suppress("UNUSED_PARAMETER") a: AudioAttributes, @Suppress("UNUSED_PARAMETER") d: AudioDeviceInfo, @Suppress("UNUSED_PARAMETER") m: AudioMixerAttributes): Boolean { set++; return true }
         @Implementation(minSdk = 34) protected fun clearPreferredMixerAttributes(@Suppress("UNUSED_PARAMETER") a: AudioAttributes, @Suppress("UNUSED_PARAMETER") d: AudioDeviceInfo): Boolean { set++; return true }
-        companion object { var answer: () -> List<AudioMixerAttributes> = { emptyList() }; var set = 0 }
+        @Implementation(minSdk = 28) public override fun getStreamVolumeDb(stream: Int, index: Int, device: Int): Float = db?.invoke(index) ?: super.getStreamVolumeDb(stream, index, device)
+        companion object { var answer: () -> List<AudioMixerAttributes> = { emptyList() }; var set = 0; var db: ((Int) -> Float)? = null }
     }
 
     private val app = (RuntimeEnvironment.getApplication() as SirenApp).also {
@@ -76,7 +78,7 @@ class SignalProbeTest {
     }
 
     @Before fun start() { Offers.answer = { emptyList() }; Offers.set = 0; devices(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) }
-    @After fun end() { Offers.answer = { emptyList() }; app.store.update { com.oneuibook.siren.next.state.PlayerState() } }
+    @After fun end() { Offers.answer = { emptyList() }; Offers.db = null; app.store.update { com.oneuibook.siren.next.state.PlayerState() } }
 
     @Test fun theDacsOutputsAreReadAsThePhoneOffersThem() {
         devices(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, AudioDeviceInfo.TYPE_USB_HEADSET)
@@ -136,6 +138,16 @@ class SignalProbeTest {
         assertEquals(0, asked)
     }
 
+    /** 폴드 울트라 answers 0.0447 at 7 of 15 and 1 at the loudest: a factor. */
+    @Test fun aPhoneThatTellsItsVolumeAsAFactorIsUnderstood() {
+        am.setStreamVolume(AudioManager.STREAM_MUSIC, 5, 0)
+        val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        Offers.db = { if (it == max) 1f else 0.1f }
+        assertEquals(-20f, facts().volume!!.db!!, 0.01f)
+        Offers.db = { if (it == max) 0f else -31.5f }
+        assertEquals(-31.5f, facts().volume!!.db!!, 0f)
+    }
+
     @Config(sdk = [33]) @Test fun beforeAndroid14ItIsNotAsked() {
         devices(AudioDeviceInfo.TYPE_USB_HEADSET)
         val f = facts()
@@ -169,5 +181,10 @@ class SignalProbeTest {
         assertEquals(5, am.getStreamVolume(AudioManager.STREAM_MUSIC))
         assertTrue("no title in what is sent", "비밀" !in SignalPath.report(f))
         prefs.edit().remove(LocalSound.PREF_BALANCE).commit()
+    }
+
+    /** (the PC app builds the same player and has no such mode, so the player itself knows none until the app says) */
+    @Test fun thePlayerOfThePhoneFollowsTheWiredLosslessMode() {
+        assertSame(WiredLossless, (RuntimeEnvironment.getApplication() as SirenApp).local.wired)
     }
 }
