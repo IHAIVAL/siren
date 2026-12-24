@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.Density
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Look
 import com.oneuibook.siren.next.browse.Route
+import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -53,7 +54,7 @@ class PcHomeTest : PcWindowRig() {
         var said: Boolean? = null
         for (dark in listOf(false, true)) {
             EventQueue.invokeAndWait { scene.close() }
-            scene = ImageComposeScene(440, 341, Density(1f)) {
+            scene = ImageComposeScene(440, 341, Density(1f), coroutineContext = Dispatchers.Main) {
                 var all by remember { mutableStateOf(dark) }
                 val look = Look(dark)
                 CompositionLocalProvider(LocalContext provides app, LocalLook provides look) {

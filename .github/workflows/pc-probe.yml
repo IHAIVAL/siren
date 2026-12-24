@@ -43,7 +43,27 @@ jobs:
         working-directory: desktop/native
         run: cargo fmt --check && cargo clippy --locked --workspace --all-targets -- -D warnings && cargo test --locked --workspace
       - name: Tests and the app
-        run: ./gradlew --no-daemon -p desktop test handOver
+        run: |
+          # (the tests take six minutes; now and then they stopped here without a word until the job's time was up)
+          (
+            seen=0
+            while sleep 20; do
+              pid=$("$JAVA_HOME/bin/jps" -l | awk '/GradleWorkerMain/ { print $1; exit }')
+              if [ -z "$pid" ]; then seen=0; continue; fi
+              seen=$((seen + 20))
+              if [ $seen -ge 720 ]; then
+                echo "::error::the tests have not ended after 12 minutes: this is where they were"
+                "$JAVA_HOME/bin/jstack" -l "$pid"
+                taskkill //F //PID "$pid"
+                break
+              fi
+            done
+          ) &
+          WATCH=$!
+          CODE=0
+          ./gradlew --no-daemon -p desktop test handOver || CODE=$?
+          kill $WATCH || true
+          exit $CODE
       # (after a failed test too: the core alone takes ten minutes here)
       - uses: actions/cache/save@v4
         if: always() && steps.cache.outputs.cache-hit != 'true'
@@ -98,6 +118,8 @@ jobs:
           if [ "$ZIP" = true ]; then
             (cd desktop/build/hand-over && 7z a -tzip -mx=9 -mfb=258 -mpass=15 "$RUNNER_TEMP/$FILE" Siren > /dev/null)
             ls -l "$RUNNER_TEMP/$FILE"
+            # (GitHub refuses a push with a file over 100 MiB in it, and what the checks said would be lost with it)
+            if [ "$(stat -c %s "$RUNNER_TEMP/$FILE")" -gt 104857600 ]; then echo "::error::$FILE is over 100 MiB"; ZIP=false; BIG=true; fi
           fi
           git clone -q --depth=1 --filter=blob:none --no-checkout --branch u1-shots "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$RUNNER_TEMP/shots"
           cd "$RUNNER_TEMP/shots"
@@ -112,9 +134,10 @@ jobs:
             cp "$GITHUB_WORKSPACE"/out/* "pc/check-$SHA/" || true
             git add -f --sparse pc
             git commit -q -m "Siren PC for $SHA"
-            git push -q origin u1-shots && break
+            git push -q origin u1-shots && { PUSHED=true; break; }
             sleep $((i * 3))
           done
+          if [ "$PUSHED" != true ] || [ "$BIG" = true ]; then echo "::error::the zip was not handed over"; exit 1; fi
           if [ "$ZIP" = true ]; then echo "::notice::https://github.com/${{ github.repository }}/raw/u1-shots/pc/$FILE"; fi
       # (only now, so that what it said is on u1-shots)
       - name: Installing or updating went wrong

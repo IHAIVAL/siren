@@ -7,6 +7,8 @@
 폰의 3.16.0 줄(`4ap90z` `ddd8150b`, 앱 코드 `992aa7c8`, b194)을 PC 0.8.0 위에 합침. 따로 PC 빌드를 내지 않음(PC 버전은 0.8.0 그대로). **R2는 이 위에서.**
 
 - 겹친 곳: `Detail.kt`(YouTube Music 앨범의 새 메뉴 줄도 `MenuEntry`로, 그래서 PC에서는 마우스 자리의 메뉴에 나옴), `Parts.kt`(레일이 카드에 맞춰 멈추는 것을 마우스로 끌었을 때도 씀), `SongInfo.kt`(새 패널에 막대), `Strip.kt`, `ItemSheet.kt`, `Main.kt`(창이 트레이에 있을 때도 `browse.onScreen(false)`).
+- PC 테스트가 그린 그림을 바로 돌려줌(`PcWindowRig.kt`, `PcDrawRig.kt`): 그대로 두면 메모리가 계속 늘어, 새 화면들이 들어온 뒤로 CI의 Windows에서 끝나지 않았음. 고친 뒤(`7bd008bf`) 테스트 172개(그림만 그리는 15개는 건너뜀) 실패 0, 설치·Defender 검사 통과.
+- **zip 줄이기**: 합친 뒤의 zip이 100.15 MiB라 GitHub(파일 하나에 100 MiB까지)가 받지 않았음. 넘겨줄 때 jar를 압축 없이 다시 싸서(`desktop/build.gradle.kts`의 `loosen`) zip이 전체를 한 번에 누르게 함. 0.8.0의 파일로 재어 보면 zip이 약 14 MB 줄고, 풀었을 때 디스크는 60 MB 늘어남. CI는 100 MiB를 넘으면 결과만 올리고 실패로 끝남(전에는 결과까지 버리고 통과로 보였음).
 - 폰의 새 화면 가운데 PC에 없는 것: 가사·곡 공유 고르기(`next/…/share`). PC에서 "공유"는 전처럼 링크를 복사함.
 
 ## PC판 다시 만들기 R1: 마우스와 창 (2026-12-24, 브랜치 `claude/project-thread-7bgxui`, PC 0.7.2 `h2ucww` 위)

@@ -3,6 +3,10 @@ import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.zip.CRC32
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 import javax.imageio.ImageIO
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
@@ -120,7 +124,11 @@ val CLEANS_BESIDE = "-XX:+ExplicitGCInvokesConcurrent"
 
 tasks.test {
     jvmArgs(SENDS_ORIGIN)
-    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+    testLogging {
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        // (so that a run that stops says at which test)
+        events("started", "failed", "skipped")
+    }
     dependsOn(appLibraries)
     systemProperty("compose.application.resources.dir", layout.buildDirectory.dir("app-resources/common").get().asFile.path)
 }
@@ -185,6 +193,30 @@ fun classArchive(to: File) {
     logger.lifecycle("${tour.resolve("start.txt").readText()} without the archive; ${classes.readLines().size} classes, ${archive.length() / 1024 / 1024} MB")
 }
 
+/**
+ * [jar] written again with nothing in it pressed together: the zip around the folder then presses it as a whole, where a jar's
+ * classes, each pressed by itself, share nothing. A third less to download, for 60 MB more on the disk.
+ */
+fun loosen(jar: File) {
+    val loose = File(jar.path + ".new")
+    ZipFile(jar).use { from ->
+        ZipOutputStream(loose.outputStream().buffered()).use { to ->
+            for (e in from.entries()) {
+                val bytes = from.getInputStream(e).use { it.readBytes() }
+                to.putNextEntry(ZipEntry(e.name).apply {
+                    method = ZipEntry.STORED
+                    size = bytes.size.toLong()
+                    crc = CRC32().apply { update(bytes) }.value
+                    time = 1_577_836_800_000
+                })
+                to.write(bytes)
+                to.closeEntry()
+            }
+        }
+    }
+    check(jar.delete() && loose.renameTo(jar)) { "$jar could not be written again" }
+}
+
 /** The app's picture as Windows wants it for the Start menu and its list of apps: one file with a PNG for each size. */
 fun icon(png: File, to: File) {
     val whole = ImageIO.read(png)
@@ -242,6 +274,8 @@ tasks.register<Sync>("handOver") {
         // (what PcPlace.kt and PcUpdate.kt know a Siren's folder and its version by)
         to.resolve("app/version.txt").writeText("$version")
         icon(file("src/main/resources/siren.png"), to.resolve("app/siren.ico"))
+        // (before the archive, which knows the jars by their size)
+        to.resolve("app").listFiles { f -> f.name.endsWith(".jar") }!!.forEach(::loosen)
         if (windows) classArchive(to)
         // (Java finds its own files by the PC's code page: a folder whose name that page has no letters for cannot be started from, by its short name neither)
         to.resolve("Siren.cmd").writeText(listOf("@echo off", "cd /d \"%~dp0\"", "start \"\" \"runtime\\bin\\javaw.exe\" @app\\siren.args %*", "").joinToString("\r\n"))
