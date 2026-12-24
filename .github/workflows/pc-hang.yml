@@ -57,20 +57,36 @@ jobs:
               sleep $((i * 3 + ${{ matrix.n }}))
             done
           }
-          (
-            seen=0
-            while sleep 15; do
-              pid=$("$JAVA_HOME/bin/jps" -l | awk '/GradleWorkerMain/ { print $1; exit }')
-              echo "$(date +%T) worker ${pid:-none} $(powershell -NoProfile -Command "\$o=Get-CimInstance Win32_OperatingSystem; 'free '+[int](\$o.FreePhysicalMemory/1024)+' commit left '+[int](\$o.FreeVirtualMemory/1024); Get-Process | Sort-Object PrivateMemorySize64 -Descending | Select-Object -First 5 | ForEach-Object { \$_.ProcessName+' '+\$_.Id+' '+[int](\$_.PrivateMemorySize64/1MB)+'MB '+[int]\$_.CPU+'s '+\$_.HandleCount+'h' }" | tr -d '\r' | tr '\n' ' ') $(grep STARTED "$LOG" | tail -1)" >> "$W/memory.txt"
-              if [ -z "$pid" ]; then continue; fi
-              seen=$((seen + 1))
-              if [ $((seen % 6)) = 0 ]; then timeout 60 "$JAVA_HOME/bin/jstack" -l "$pid" > "$W/stack.txt" 2>&1; say; fi
-            done
-          ) &
+          # (looks three times a second; at 4 GB it asks the tests where they are, at 8 it ends them before the machine is gone)
+          cat > "$RUNNER_TEMP/watch.ps1" <<'P'
+          param($w, $jstack)
+          $asked = @{}
+          $n = 0
+          while ($true) {
+            foreach ($p in (Get-Process java -ErrorAction SilentlyContinue)) {
+              $mb = [int]($p.PrivateMemorySize64 / 1MB)
+              if ($n % 6 -eq 0) { Add-Content "$w/memory.txt" "$(Get-Date -Format HH:mm:ss) $($p.Id) $mb MB $([int]$p.CPU)s $($p.Threads.Count)t $($p.HandleCount)h" }
+              if ($mb -gt 4000 -and $asked[$p.Id] -lt 3) {
+                $asked[$p.Id] = 1 + $asked[$p.Id]
+                Add-Content "$w/memory.txt" "$(Get-Date -Format HH:mm:ss.fff) $($p.Id) $mb MB: asked"
+                Start-Process -NoNewWindow $jstack -ArgumentList '-l', $p.Id -RedirectStandardOutput "$w/big$($asked[$p.Id])-$($p.Id).txt"
+              }
+              if ($mb -gt 8000) { Add-Content "$w/memory.txt" "$(Get-Date -Format HH:mm:ss.fff) $($p.Id) $mb MB: ended"; Stop-Process -Force -Id $p.Id }
+            }
+            $n++
+            Start-Sleep -Milliseconds 300
+          }
+          P
+          powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$RUNNER_TEMP/watch.ps1")" "$(cygpath -m "$W")" "$(cygpath -m "$JAVA_HOME")/bin/jstack.exe" &
           WATCH=$!
+          ( while sleep 40; do say; done ) &
+          SAYS=$!
           CODE=0
-          ./gradlew --no-daemon -p desktop test > "$LOG" 2>&1 || CODE=$?
-          kill $WATCH || true
-          echo "ended $CODE" >> "$W/memory.txt"
+          for round in 1 2 3 4 5 6 7 8 9 10; do
+            echo "== round $round $(date +%T)" >> "$W/rounds.txt"
+            ./gradlew --no-daemon -p desktop test --rerun --tests '*PcUnifiedTest' >> "$LOG" 2>&1 || { CODE=$?; echo "failed $CODE $(date +%T)" >> "$W/rounds.txt"; break; }
+          done
+          kill $WATCH $SAYS || true
+          echo "ended $CODE" >> "$W/rounds.txt"
           say
           exit $CODE
