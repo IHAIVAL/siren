@@ -3,10 +3,12 @@ package com.oneuibook.siren.next.desktop
 import androidx.activity.compose.BackStack
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.input.key.Key
 import com.oneuibook.siren.next.browse.NavTabs
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.layout.PlateauRows
+import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.lyrics.Line
 import com.oneuibook.siren.next.lyrics.Lyrics
 import com.oneuibook.siren.next.lyrics.LyricsStore
@@ -15,6 +17,7 @@ import com.oneuibook.siren.next.state.Quality
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
+import com.oneuibook.siren.next.ui.Dock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -165,6 +168,33 @@ class PcShellTest : PcWindowRig() {
         app.lyrics = LyricsStore(File(dir, "lyrics"), Executors.newSingleThreadExecutor(), { _, _ ->
             Lyrics(lines.mapIndexed { i, t -> Line(i * 1500L, i * 1500L + 1400, t, trans = "모든 거리가 이제 강이 되고") }, true, "test")
         })
+    }
+
+    @Test fun `the player put away leaves its bar beside the library, and a press on it brings it back`() {
+        songs()
+        EventQueue.invokeAndWait { app.browse.select(Tab.SONGS); app.play.playLocal(app.library.songs, 0) }
+        // (a small window, a monitor whose library is open, one too low for a tablet's bar, and layout 1, which has no library)
+        for ((w, h, kind) in listOf(Triple(1008, 681, 2), Triple(1920, 1000, 2), Triple(1280, 480, 2), Triple(1280, 720, 1))) {
+            val name = "away_${kind}_${w}x$h"
+            EventQueue.invokeAndWait { scene.close(); app.layout.choose(kind); scene = window(w, h) }
+            shot(name + "_up", 1f)
+            // (a window without room for both has it put away already)
+            if (motion.open.targetValue > 0f) assertTrue(name, key(Key.Escape))
+            shot(name, 1.2f)
+            assertEquals(name, 0f, motion.open.value, 0f)
+            val left = if (kind == 1) 0f else PcLayout.library(w.toFloat(), w.toFloat(), false)
+            val bar = Dock.drawn!!
+            val music = bar.mini
+            assertTrue("$name: no music bar", music != null)
+            assertTrue("$name: $music over ${bar.pill}", music!!.l >= bar.pill.r || music.b <= bar.pill.t)
+            assertTrue("$name: $music", music.w > 200f && left + music.r <= w)
+            // (the player comes out of it, and goes back into it)
+            val from = Dock.spot(WindowSpec(w.toFloat(), h.toFloat(), displayLong = w.toFloat(), displayShort = h.toFloat(), density = 1f, statusBar = false), start = left).bar
+            assertEquals(name, left + music.l, from.l, 0.5f); assertEquals(name, left + music.r, from.r, 0.5f); assertEquals(name, music.t, from.t, 0.5f)
+            click(left + music.cx, music.cy)
+            shot(name + "_again", 1f)
+            assertEquals(name, 1f, motion.open.value, 0f)
+        }
     }
 
     @Test fun `layout 3 plays along the foot, with the lyrics and the queue in a panel at the right`() {
