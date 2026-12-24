@@ -37,6 +37,10 @@
     <string name="share_look_cover">カバー画面</string>
     <string name="share_look_page">歌詞画面</string>
     <string name="share_look_glass">ガラスカード</string>
+    <string name="share_kind_picture">画像</string>
+    <string name="share_kind_video">動画</string>
+    <string name="share_making">作成中 %1$d%%</string>
+    <string name="share_no_video">この端末では動画を作れません</string>
     <!-- the source line above the first lyric and under the last (old Lyrics.sourceLine) -->
     <string name="lyrics_top_lyrics">歌詞 %1$s</string>
     <string name="lyrics_top_trans">翻訳 %1$s</string>

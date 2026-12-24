@@ -1,11 +1,13 @@
 package com.oneuibook.siren.next.ui
 
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.ShareProvider
+import com.oneuibook.siren.next.art.CanvasStore
 import com.oneuibook.siren.next.browse.BrowseItem
 import com.oneuibook.siren.next.browse.ItemMenu
 import com.oneuibook.siren.next.browse.Route
@@ -16,9 +18,13 @@ import com.oneuibook.siren.next.lyrics.Line
 import com.oneuibook.siren.next.lyrics.Lyrics
 import com.oneuibook.siren.next.lyrics.LyricsFor
 import com.oneuibook.siren.next.lyrics.LyricsStore
+import com.oneuibook.siren.next.playback.ClipPlayer
+import com.oneuibook.siren.next.playback.ClipPlayers
+import com.oneuibook.siren.next.settings.Looks
 import com.oneuibook.siren.next.share.ShareCard
 import com.oneuibook.siren.next.share.TAG_SHARE
 import com.oneuibook.siren.next.share.TAG_SHARE_GO
+import com.oneuibook.siren.next.share.TAG_SHARE_KIND
 import com.oneuibook.siren.next.share.TAG_SHARE_LINE
 import com.oneuibook.siren.next.share.TAG_SHARE_NEXT
 import com.oneuibook.siren.next.share.TAG_SHARE_OTHER
@@ -35,6 +41,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.io.File
 import java.util.concurrent.Executors
 
 /**
@@ -180,6 +187,119 @@ class SmallMotionShareTest : SmallMotionRig() {
         hit(TAG_SHARE_NEXT); drawn()
         assertEquals(listOf("glass"), on(TAG_SHARE_SHOT))
         back(); back(); assertFalse(up)
+    }
+
+    /** User 12-25: the lines as a silent film beside the still picture; the pictures play it in their places. */
+    @Test fun lyricsAsAFilm() {
+        start()
+        at(0f); app.browse.select(Tab.HOME); settle(900)
+        val t = app.store.value.track!!
+        val lines = List(3) { i -> ShareLine("line $i of the song") }
+        app.sharing = ShareJob(t.title, t.artist, t.artUrl, t, lines, 1); settle(900)
+        hit(TAG_SHARE_NEXT); drawn()
+        assertEquals(listOf("picture", "video"), tagged(TAG_SHARE_KIND).map { it.first })
+        assertEquals("a still picture unless another was chosen", listOf("picture"), on(TAG_SHARE_KIND))
+        hit("$TAG_SHARE_KIND:video"); drawn()
+        assertEquals(listOf("video"), on(TAG_SHARE_KIND))
+        assertEquals(listOf("cover", "page", "glass"), tagged(TAG_SHARE_SHOT).map { it.first })
+        // (the choice is above the buttons, in the screen)
+        val pill = tagged(TAG_SHARE_KIND).map { it.second.boundsInRoot }
+        val go = nodes().last { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_SHARE_GO }.boundsInRoot
+        assertTrue("$pill $go", pill.all { it.left >= 0f && it.right <= act.window.decorView.width && it.bottom <= go.top })
+        // all three move (they rest for two seconds between two rounds)
+        for (l in listOf("cover", "page", "glass")) {
+            val box = placeOf("$TAG_SHARE_SHOT:$l")!!
+            val seen = List(4) { settle(900); look(box) }
+            assertTrue(l, seen.drop(1).any { it.off(seen[0]) > 0f })
+        }
+        shadowOf(app).clearNextStartedActivities()
+        // (there is no encoder here: the person is told, and the pictures are still there to be sent)
+        hit(TAG_SHARE_GO)
+        var n = 0
+        while (textAt(str(R.string.share)) == null) { assertTrue("still making", n++ < 200); Thread.sleep(30); settle(100) }
+        assertNull(shadowOf(app).nextStartedActivity)
+        assertTrue(up)
+        assertFalse(java.io.File(ShareProvider.dir(app), "lyrics.part").exists())
+        // chosen last, chosen next time; Back goes on as before
+        back(); back(); assertFalse(up)
+        app.sharing = ShareJob(t.title, t.artist, t.artUrl, t, lines, 1); settle(900)
+        hit(TAG_SHARE_NEXT); drawn()
+        assertEquals(listOf("video"), on(TAG_SHARE_KIND))
+        hit("$TAG_SHARE_KIND:picture"); drawn()
+        placeOf("$TAG_SHARE_SHOT:page")!!.let { b -> val a = look(b); settle(1_500); assertEquals("a picture stands still", 0f, a.off(look(b)), 0f) }
+        hit(TAG_SHARE_GO)
+        assertEquals("image/png", sent()!!.type)
+        settle(600); assertFalse(up)
+        // a song is a picture
+        app.sharing = ShareJob(t.title, t.artist, t.artUrl, t, link = "x"); settle(900); drawn()
+        assertEquals(emptyList<String>(), tagged(TAG_SHARE_KIND).map { it.first })
+        back(); assertFalse(up)
+    }
+
+    /** docs/SHARE_CLIP_PLAN.md 6: a song that has a clip can be shared as a film of it, one that has none is as before. */
+    @Test fun aSongWithItsClip() {
+        start()
+        at(0f); app.browse.select(Tab.HOME); settle(900)
+        val t = app.store.value.track!!
+        val kept = Triple(app.canvas, app.clips, Looks.canvas)
+        val waits = java.util.concurrent.LinkedBlockingQueue<Runnable>()
+        val opened = java.util.concurrent.CopyOnWriteArrayList<String>()
+        fun jpeg(f: File, w: Int, h: Int) = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).run { eraseColor(android.graphics.Color.RED); f.outputStream().use { compress(Bitmap.CompressFormat.JPEG, 90, it) } }
+        val dir = File(app.cacheDir, "share_clip").apply { deleteRecursively(); mkdirs() }
+        try {
+            Looks.setCanvas(app.browse.prefs, CanvasStore.Mode.ALWAYS)
+            app.clips = object : ClipPlayers {
+                override val needsSurface = false
+                override fun make() = object : ClipPlayer {
+                    override fun open(file: File, surface: android.view.Surface?, firstFrame: () -> Unit) { opened += file.name; firstFrame() }
+                    override fun play(on: Boolean) {}
+                    override val durationMs = 300L
+                    override fun release() {}
+                }
+                override fun frames(file: File, everyMs: Long, w: Int, h: Int): List<IntArray>? = null
+            }
+            app.canvas = CanvasStore(File(dir, "canvas"), { waits.put(it) }, { CanvasStore.Answer("https://canvaz.scdn.co/x/v.mp4") }, { CanvasStore.Mode.ALWAYS }, { false },
+                fetch = { _, f, _ -> f.writeBytes(ByteArray(64)); CanvasStore.Fetched.OK }, strip = { a, b -> a.copyTo(b, true); intArrayOf(720, 1280) },
+                judge = { null }, firstPicture = { _, b -> jpeg(b, 405, 720) }, recordFile = File(dir, "canvas.json"), spotifyOf = { "4uLU6hMCjMI75M1A2tKUQC" })
+            fun up(song: com.oneuibook.siren.next.state.Track = t) { app.sharing = ShareJob(song.title, song.artist, song.artUrl, song, link = "x", song = song); settle(900) }
+            fun kinds() = tagged(TAG_SHARE_KIND).map { it.first }
+            fun shots() = tagged(TAG_SHARE_SHOT).map { it.first }
+            up(); drawn()
+            // the pictures do not wait for the clip; once it is here there is a choice, and what stood goes on standing
+            assertEquals(emptyList<String>(), kinds()); assertEquals(listOf("cover", "page", "glass"), shots())
+            app.browse.prefs.edit().putString("share_look", "PAGE").apply()
+            waits.poll(5, java.util.concurrent.TimeUnit.SECONDS)!!.run()
+            var n = 0
+            while (kinds().isEmpty()) { assertTrue("no choice", n++ < 100); Thread.sleep(30); settle(100) }
+            assertEquals(listOf("picture"), on(TAG_SHARE_KIND)); assertEquals(listOf("cover", "page", "glass"), shots())
+            assertEquals("a still picture opens no video", emptyList<String>(), opened)
+            // a tall clip has two looks; it plays in the chosen one alone, over the first picture
+            hit("$TAG_SHARE_KIND:video"); drawn()
+            assertEquals(listOf("cover", "glass"), shots()); assertEquals(listOf("cover"), on(TAG_SHARE_SHOT))
+            assertEquals(1, opened.size)
+            for (l in shots()) { val p = look(placeOf("$TAG_SHARE_SHOT:$l")!!).b.let { b -> b.getPixel(b.width / 2, b.height / 4) }
+                assertTrue("$l: the clip's own red: ${Integer.toHexString(p)}", android.graphics.Color.red(p) > 200 && android.graphics.Color.green(p) < 60) }
+            // (there is no decoder here: the person is told, and nothing is sent or left behind)
+            shadowOf(app).clearNextStartedActivities()
+            hit(TAG_SHARE_GO)
+            n = 0
+            while (textAt(str(R.string.share)) == null) { assertTrue("still making", n++ < 200); Thread.sleep(30); settle(100) }
+            assertNull(shadowOf(app).nextStartedActivity); assertTrue(up)
+            assertFalse(File(ShareProvider.dir(app), "song.part").exists())
+            hit("$TAG_SHARE_KIND:picture"); drawn()
+            assertEquals(listOf("cover", "page", "glass"), shots())
+            hit("$TAG_SHARE_KIND:video"); drawn()
+            back(); assertFalse(up)
+            // chosen last, it is what a song whose clip is at hand opens with; a song without one is a picture all the same
+            up(); drawn()
+            assertEquals(listOf("video"), on(TAG_SHARE_KIND)); assertEquals(listOf("cover", "glass"), shots())
+            back(); assertFalse(up)
+            Looks.setCanvas(app.browse.prefs, CanvasStore.Mode.OFF)
+            up(); drawn()
+            assertEquals(emptyList<String>(), kinds()); assertEquals(listOf("cover", "page", "glass"), shots())
+            hit(TAG_SHARE_GO)
+            assertEquals("image/png", sent()!!.type)
+        } finally { app.canvas = kept.first; app.clips = kept.second; Looks.setCanvas(app.browse.prefs, kept.third) }
     }
 
     @Test fun aSongsPicturesAndItsLinkInOneTap() {

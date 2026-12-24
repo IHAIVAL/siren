@@ -159,6 +159,8 @@ object SelfTest {
         player(a, app)
         art(app, now)
         myMotion(app, now)
+        shareFilm(app, now)
+        shareSongFilm(app, now)
         phase = "round"; notifyUi()
         Round(RunEnv(a)).full(app.store.value.track != null)
         phase = "playback"; notifyUi()
@@ -1058,6 +1060,53 @@ object SelfTest {
             "$songs songs, $albums albums; from other devices: ${link.coming} coming, ${link.full} without room, ${link.refused} not playable here; " +
             "song playing: $playing; last refused: ${store.lastRefusal ?: "-"}"
         it.done("INFO", line, null, SystemClock.elapsedRealtime() - t0)
+    }
+
+    /** 곡 공유 영상 (docs/SHARE_CLIP_PLAN.md 5.3): the playing song's own clip made into a film; its size, length and how long it takes. */
+    private fun shareSongFilm(app: SirenApp, now: Track?) {
+        val it = add("player", "song share film: the playing song with its clip")
+        val t0 = SystemClock.elapsedRealtime()
+        val f = File(com.oneuibook.siren.next.ShareProvider.dir(app), "selftest.part")
+        try {
+            val clip = now?.let { t -> com.oneuibook.siren.next.share.ShareClip.of(app, t) }
+            if (now == null || clip == null) { it.done("SKIP", if (now == null) "no song" else "no clip for this song", null, SystemClock.elapsedRealtime() - t0); return }
+            val art = runCatching { app.art.once(now, now.artUrl) }.getOrNull()
+            val card = com.oneuibook.siren.next.share.ShareCard
+            val words = com.oneuibook.siren.next.share.ShareCard.Words("Siren", "Siren")
+            val size = com.oneuibook.siren.next.share.ShareCard.Size.STORY
+            val look = com.oneuibook.siren.next.share.ShareCard.Look.GLASS
+            val a = SystemClock.elapsedRealtime()
+            val over = card.over(if (clip.onCover) card.plan(look, size, words) else card.tall(look, size, words, clip.w, clip.picH), art)
+            val b = SystemClock.elapsedRealtime()
+            val made = com.oneuibook.siren.next.share.ShareVideo.write(f, clip, over) { }
+            val ms = com.oneuibook.siren.next.art.ClipProbe.read(f)?.ms
+            it.done("PASS", "${clip.w}x${clip.h}${if (clip.onCover) " on the cover" else ""} -> ${made.w}x${made.h}, $ms ms long, picture ${b - a} ms, film ${SystemClock.elapsedRealtime() - b} ms, ${f.length() / 1024} KB, ${made.codec}",
+                null, SystemClock.elapsedRealtime() - t0)
+        } catch (e: Exception) {
+            it.done("WARN", "no film: " + e.javaClass.simpleName + ": " + e.message, android.util.Log.getStackTraceString(e), SystemClock.elapsedRealtime() - t0)
+        } finally { f.delete() }
+    }
+
+    /** 움직이는 공유 그림 (docs/SHARE_MOTION_PLAN.md §4.4): the phone's encoder makes a film of three made-up lines; which one, how long it takes, how large it is. */
+    private fun shareFilm(app: SirenApp, now: Track?) {
+        val it = add("player", "moving share picture: a film of three lyric lines")
+        val t0 = SystemClock.elapsedRealtime()
+        val f = File(com.oneuibook.siren.next.ShareProvider.dir(app), "selftest.part")
+        try {
+            val art = runCatching { app.art.once(now, now?.artUrl) }.getOrNull()
+            val words = com.oneuibook.siren.next.share.ShareCard.Words("Siren", "Siren", List(3) { n -> com.oneuibook.siren.next.browse.ShareLine("self test line ${n + 1}", "자가 진단 ${n + 1}") })
+            val out = com.oneuibook.siren.next.share.ShareCard.Look.entries.filter { art != null || it != com.oneuibook.siren.next.share.ShareCard.Look.COVER }.map { look ->
+                val a = SystemClock.elapsedRealtime()
+                val plan = com.oneuibook.siren.next.share.ShareCard.plan(look, com.oneuibook.siren.next.share.ShareCard.Size.CARD, words)
+                val m = com.oneuibook.siren.next.share.ShareMotion(plan, art, com.oneuibook.siren.next.share.ShareCard.draw(plan, art), words)
+                val b = SystemClock.elapsedRealtime()
+                val made = com.oneuibook.siren.next.share.ShareVideo.write(f, m) { }
+                "${look.name.lowercase()}: ${m.frames} frames, parts ${b - a} ms, film ${SystemClock.elapsedRealtime() - b} ms, ${f.length() / 1024} KB, ${made.w}x${made.h}, ${made.codec}"
+            }
+            it.done("PASS", out.last(), out.joinToString("\n"), SystemClock.elapsedRealtime() - t0)
+        } catch (e: Exception) {
+            it.done("WARN", "no film: " + e.javaClass.simpleName + ": " + e.message, android.util.Log.getStackTraceString(e), SystemClock.elapsedRealtime() - t0)
+        } finally { f.delete() }
     }
 
     /**
