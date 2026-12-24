@@ -925,22 +925,24 @@ object SelfTest {
         detail.append("queries: ").append(SpotifyOpen.knownQueries())
         app?.browse?.spotify?.let { s -> detail.append("\nempty web answers not used: ").append(s.webEmpty).append(s.lastWebEmpty?.let { " (last $it)" } ?: "") }
         lib.done(if (bad == 0) "PASS" else "FAIL", parts.joinToString(", "), detail.toString(), SystemClock.elapsedRealtime() - t0)
-        webHome()
+        webLists("web player home: lists made for me (signed in)", com.oneuibook.siren.next.browse.SpotifyHome.PATH, none = "FAIL")
+        // (HOME_MIXES_PLAN HM2: its query was never seen; this tells whether it answers, and how)
+        webLists("web player made-for-you: lists made for me (signed in)", com.oneuibook.siren.next.browse.SpotifyHome.MADE, none = "WARN")
     }
 
     /**
-     * UNIFIED_GAPS_PLAN §4: whether the web player's home gives the lists made for the user (never seen signed in before
-     * 3.16.0). Kinds and counts only: no list's name, and no song.
+     * UNIFIED_GAPS_PLAN §4, HOME_MIXES_PLAN: whether one of the web player's pages gives the lists made for the user.
+     * Kinds, counts and how a list's id begins only: no list's name, and no song. [none]: what no answer is.
      */
-    private fun webHome() {
-        val c = add("spotify", "web player home: lists made for me (signed in)")
+    private fun webLists(name: String, path: String, none: String) {
+        val c = add("spotify", name)
         SpotifyOpen.lastFailure = null
         val t0 = SystemClock.elapsedRealtime()
-        val o = try { SpotifyOpen.get(com.oneuibook.siren.next.browse.SpotifyHome.PATH) } catch (e: Exception) { null }
+        val o = try { SpotifyOpen.get(path) } catch (e: Exception) { null }
         fun n(name: String) = o?.optJSONObject(name)?.optJSONArray("items")?.length() ?: 0
         val asked = "the page's own queries: " + SpotifyOpen.seenQueries()
-        if (o == null) c.done("FAIL", "no answer", SpotifyOpen.lastFailure + "\n" + asked, SystemClock.elapsedRealtime() - t0)
-        else c.done(if (n("made") > 0) "PASS" else "WARN", "made for me " + n("made") + ", put forward " + n("lists"), "sections: " + o.optString("shape") + "\n" + asked, SystemClock.elapsedRealtime() - t0)
+        if (o == null) c.done(none, "no answer", SpotifyOpen.lastFailure + "\n" + asked, SystemClock.elapsedRealtime() - t0)
+        else c.done(if (n("made") + n("again") > 0) "PASS" else "WARN", "made for me " + n("made") + ", played again " + n("again") + ", put forward " + n("lists"), "sections: " + o.optString("shape") + "\n" + asked, SystemClock.elapsedRealtime() - t0)
     }
 
     // ------------------------------------------------------------------ lyrics

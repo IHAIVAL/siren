@@ -23,6 +23,7 @@ object WebAnswers {
     fun playlist(o: JSONObject, id: String, limit: Int, offset: Int) = read("/playlists/$id?${at(limit, offset)}", o)
     fun playlistItems(o: JSONObject, limit: Int, offset: Int, base: String) = read("$base?${at(limit, offset)}", o)
     fun home(o: JSONObject) = read("/me/home", o)
+    fun made(o: JSONObject) = read("/me/made", o)
     fun libraryTracks(o: JSONObject, limit: Int, offset: Int) = read("/me/tracks?${at(limit, offset)}", o)
     fun libraryPage(o: JSONObject, limit: Int, offset: Int, base: String) =
         read(base + (if ('?' in base) "&" else "?") + at(limit, offset), o).let { it.optJSONObject("artists") ?: it }

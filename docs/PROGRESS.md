@@ -526,6 +526,33 @@ Spotify 문서(developer.spotify.com "Refresh Tokens", 12-25에 읽음): 개발�
 
 [실기기] ① 앱에서 플레이어를 닫고 홈 화면으로 나와 위젯의 가사 글자를 누르면 가사 화면까지 열리는지 ② 같은 상태에서 목록 위의 "계속 재생" 글자를 누르면 대기열까지 열리는지 ③ 최근 앱에서 Siren을 지운 뒤 위젯 커버를 누르면 플레이어가 열리는지(지난 곡이 3초 안에 돌아올 때).
 
+## 홈의 믹스 두 줄: "나를 위한 믹스", "다시 듣기 믹스" (2026-12-25, 브랜치 `claude/project-thread-g8h5ia`, `naobj8` `f8dddbf` 위)
+
+사용자 카드 12-25 02:51 KST "믹스 두 줄". `docs/HOME_MIXES_PLAN.md`의 HM1~HM3. 3.17.1 다음 테스트 빌드용이고 `next/VERSION`은 올리지 않음, APK 없음. 새 라이브러리·크레이트 없음. **실제 폰에서 본 적 없음.**
+
+- **두 홈 모두** 최근 재생 아래에 두 줄. "나를 위한 믹스" = 서비스가 만든 것(Spotify의 Daily Mix·Discover Weekly 등, 통합 홈에서는 YouTube Music의 믹스와 번갈아). "다시 듣기 믹스" = Siren이 재생 기록으로 만든 믹스가 먼저, 그다음 On Repeat·Repeat Rewind. 통합 홈은 열두 줄에서 열세 줄(`UnifiedRow.AGAIN`), 순서를 바꿔 둔 사용자에게도 믹스 줄 바로 뒤에 들어감. 설정 > 홈에서 켜고 끔.
+- Spotify 홈의 두 줄은 카드에 소스 표시가 없고, Siren 믹스도 Spotify 곡만으로 만듦(`UnifiedPicks.mixes(only)`). 줄을 그리는 것은 두 홈이 같은 부품(`MixesRow`).
+- 코어: Spotify가 만든 목록을 셋으로 가름(`made`, `again`, `lists`). `format`이 말해 주면 그대로, 아니면 id의 앞부분(On Repeat·Repeat Rewind는 `37i9dQZF1Ep`, 커뮤니티 글에서 본 것이고 공식 문서 아님).
+- Made For You 쪽을 한 번 더 물음(`/me/made`, 웹 플레이어의 `browsePage`, 6시간에 한 번): 홈 답에 다 실리지 않는 Daily Mix 1~6을 채우고, 그 쪽의 순서를 앞에 둠. **이 질의는 본 적 없는 추정**: 못 배우거나 답이 다르면 홈 답만으로 그림(오류 표시 없음). 홈 답을 먼저 그린 뒤에 묻고, 배우려고 페이지를 새로 열지는 않음(다른 질문이 기다리게 되므로).
+- Spotify가 만든 플레이리스트(id `37i9dQZ…`)를 열 때 웹 플레이어에 먼저 물음: 개발자 API는 이것들에 404만 주므로 열 때마다 요청 1개를 아낌. 웹이 못 주거나 빈 목록이면 전처럼 개발자 API.
+- 개발자 API 요청: 통합 홈 첫 열기 7 이하, 다시 열기 0 그대로. 두 줄 때문에 늘어나는 것은 0.
+- 자가 진단: "web player home"에 다시 듣기 개수가 더해지고 "web player made-for-you" 줄이 새로. 목록마다 `format`과 id 앞 11자만 적고 이름과 전체 id는 적지 않음(리포트는 공개 브랜치).
+- YouTube Music의 다시보기 믹스는 아직 "나를 위한 믹스"에 있음: 이름 말고는 가려낼 것을 모름(이름은 언어마다 달라 쓰지 않음).
+
+테스트: 새로 `theDailyMixesStandFirstFromOneOn`(홈 답에 J-Pop 믹스와 Daily Mix 하나만 있어도 1~6이 차례로, 사용자가 본 것), `spotifysOwnHomeHasTheTwoRowsOfMixes`, `theAppsOwnMixesStandAloneWithoutTheServices`, `theMixesOfOneSourceAreItsSongsAlone`, `thePageMadeForTheUserComesBeforeWhatTheHomeHasOfIt`, 코어 5개. 줄이 하나 늘어 바꾼 것: 열두 줄을 적어 둔 `UnifiedHomeTest`·`UnifiedHomePageTest`(열세 줄로), Siren 믹스가 둘째 줄로 옮겨 간 두 시험. `AccountSwipeTest`는 기다리는 동안 화면을 그리게 함: Spotify 홈의 새 줄이 재생 기록을 읽는 동안 빈 카드로 서 있다가 기록이 없으면 빠지는데, 그리지 않는 테스트에서는 아래 줄이 올라오지 않아 요청도 안 나갔음(폰은 매 프레임 그리므로 해당 없음). Spotify 홈의 두 줄은 줄 목록 안에서 읽음(`rememberRowState`, `rememberSpotifyHomeState`): 답이 올 때 그 줄만 다시 만들고 페이지 틀은 그대로 둠(`CiderMotionUnderTest`가 잡은 것). 코어 551개, 앱의 홈·찾기·설정·Spotify 쪽 테스트 통과.
+
+[실기기] ① 통합 홈과 Spotify 홈에 두 줄이 보이는지, Daily Mix가 1번부터 차례로 있는지 ② On Repeat·Repeat Rewind가 "다시 듣기 믹스"에 있는지(없으면 "나를 위한 믹스"에 섞였는지, 아예 없는지. 아예 없을 때만 자가 진단의 두 줄을 부탁) ③ 카드를 눌러 곡 목록이 열리고 재생되는지
+
+## 홈 화면 믹스: 계획과 그림 (2026-12-25, 브랜치 `claude/project-thread-omkfn3`, `4ap90z` `d313fee` 위)
+
+사용자 00:14 KST "메인화면 기능 추가 좀. 스포티파이 공앱은 데일리 믹스랑 다시 듣기 믹스앙 그런것도 있는데...". 계획은 `docs/HOME_MIXES_PLAN.md`, 그림은 프로젝트 폴더 `home-mixes/`. **앱 코드는 바꾸지 않음**, 버전·APK 없음, 새 라이브러리 없음. 코드는 Opus 스레드가 씀.
+
+- 찾은 것: Spotify가 만든 것(J-Pop 믹스, 신곡 레이더)은 통합 홈 "나를 위한 믹스"에 이미 들어옴. 사용자 태블릿 녹화(00:24 KST, 3.17.0)에서 봄 → UG3의 열려 있던 [실기기] "web player home" 확인은 이것으로 답이 남. 다만 한 줄에 Siren·Spotify·YouTube Music 것을 번갈아 놓고, 홈 첫 쪽이 실어 준 것만 받으며, Spotify 모드 홈에는 믹스 줄이 없음.
+- 공식 Web API로는 Daily Mix·On Repeat의 목록도 곡도 못 받음(12-24~25에 문서 확인). 길은 앱 안 웹 플레이어 하나.
+- 제안: 두 홈 모두 최근 재생 아래에 "나를 위한 믹스"(서비스가 만든 것) + "다시 듣기 믹스"(들어 온 곡으로 만든 것: Siren 자체 믹스와 On Repeat 등). Made For You 묶음을 웹 플레이어로 한 번 더 물음(HM2, 질의는 본 적 없는 추정이라 실패하면 지금과 같은 화면). 개발자 API 요청 +0.
+- **정해짐**: 사용자 카드 12-25 02:51 KST "믹스 두 줄"(①). 고르지 않은 것: ② 두 줄 + Spotify 홈의 다른 줄, ③ 지금처럼 한 줄. 만드는 것은 HM1~HM3, HM4는 만들지 않음.
+- 본 적 없는 것(빌드 뒤 [실기기]): 묶음 질의가 답하는지, On Repeat·Repeat Rewind가 어디에 실리는지와 그 `format`, YouTube Music 다시보기 믹스의 id.
+
 ## YouTube Music 홈과 아티스트 페이지의 앨범 줄도 접힘 (2026-12-25, 브랜치 `claude/project-thread-naobj8`, 아래 절 `d37f0a3b` 위)
 
 "늘어나는 커버를 YouTube Music 홈과 아티스트 페이지의 앨범 줄에도 넣을까요?"에 사용자 02:45 KST "ㅇㅇ". 3.17.1 다음 테스트 빌드용이고 `next/VERSION`은 올리지 않음, APK 없음. 새 라이브러리 없음. **실제 폰에서 본 적 없음.**

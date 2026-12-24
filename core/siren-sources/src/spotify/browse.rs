@@ -7,7 +7,7 @@
 //! Blocking: for a worker thread, but for [`Mode::Memory`].
 
 use super::api::{Api, Failure, times, written};
-use super::{param, with};
+use super::{SPOTIFYS, param, with};
 use siren_store::{sha1_name, swap_in};
 use siren_text::json::{self, Object, Value};
 use siren_text::regex::Regex;
@@ -32,10 +32,18 @@ pub const TERM_SEARCH: &str = "/search?type=track,artist,album";
 
 static FILTER: LazyLock<Regex> = LazyLock::new(|| re(r"\b(tag|year|genre):"));
 
-/// Asked of the web player before the developer API. Not my own lists ([`is_mine`]), and not a search with field filters:
-/// the web player's search drops those, and home's "new albums" and the explore shelves came out different.
+/// Asked of the web player before the developer API. Not my own lists ([`is_mine`]) but for those that are Spotify's
+/// ([`is_spotifys`]), and not a search with field filters: the web player's search drops those, and home's "new albums" and
+/// the explore shelves came out different.
 pub fn is_web_first(p: &str) -> bool {
-    !is_mine(p) && !(p.starts_with("/search") && FILTER.is_match(&web::decode(p).unwrap_or_else(|| p.to_owned())))
+    let filtered = || FILTER.is_match(&web::decode(p).unwrap_or_else(|| p.to_owned()));
+    (!is_mine(p) || is_spotifys(p)) && !(p.starts_with("/search") && filtered())
+}
+
+/// A playlist that Spotify made, told by its id: the developer API has none of these ("Playlists owned by Spotify return
+/// 404 for their items"), so asking it first was a request for nothing.
+fn is_spotifys(p: &str) -> bool {
+    p.strip_prefix("/playlists/").is_some_and(|id| id.starts_with(SPOTIFYS))
 }
 
 /// My own library and playlists: the developer API first, the web player only when it asks to wait or refuses, and an
@@ -953,7 +961,22 @@ fn stamp(ms: i64) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::stamp;
+    use super::{fresh_ms, is_web_first, is_web_hollow, stamp};
+    use siren_text::json;
+
+    #[test]
+    fn spotifys_own_playlists_are_the_web_players_to_answer() {
+        for p in ["", "?limit=50", "/items?limit=50"] {
+            let own = format!("/playlists/37i9dQZF1E35aaaaaaaaaa{p}");
+            assert!(is_web_first(&own), "{own}");
+            assert!(!is_web_first(&format!("/playlists/1234567890123456789012{p}")));
+            // (an empty one is no answer still: the developer API is asked after it, as before)
+            assert!(is_web_hollow(&own, &json::object(r#"{"items":[]}"#).unwrap()));
+        }
+        // what is made for the listener: the web player's alone, asked again after 6 h
+        assert!(is_web_first("/me/made"));
+        assert_eq!(fresh_ms("/me/made"), 6 * 3_600_000);
+    }
 
     #[test]
     fn times_as_spotify_writes_them() {

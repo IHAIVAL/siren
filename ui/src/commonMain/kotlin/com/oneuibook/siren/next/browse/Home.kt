@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Press.pressable
+import com.oneuibook.siren.next.state.Source
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
@@ -54,7 +55,7 @@ import java.time.LocalDate
 class HomePrefs(private val prefs: SharedPreferences) {
     companion object {
         /** Every row Settings > Content can hide, in the home's order (old HOME_ROWS). */
-        val ROWS = listOf("recap", "recent", "today", "newforyou", "playlists", "foryou", "liked", "savedalbums", "artists",
+        val ROWS = listOf("recap", "recent", "made", "again", "today", "newforyou", "playlists", "foryou", "liked", "savedalbums", "artists",
             "artistrecords", "newalbums", "charts")
         /** The user's five sections, whose places an order set in Settings fills (old HOME_DEFAULT). */
         val USER_ROWS = listOf("recent", "foryou", "artists", "playlists", "charts")
@@ -215,6 +216,13 @@ fun HomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refresh: 
     val profile by m.profile.collectAsState()
     val liked by m.checks.collectAsState()
     PageEffect(Unit) { m.loadProfile() }
+    val prefs = m.homePrefs
+    // (the two rows of mixes are asked for here and not in their rows: one with nothing in it takes no number. What came is
+    // read where the rows are listed, below: an answer composes the rows, not the page)
+    val who = "spotify:" + profile?.id.orEmpty()
+    val loggedIn = m.loggedIn()
+    val theirs = if (loggedIn && MixRow.entries.any { prefs.on(it.id) }) rememberSpotifyHomeState(m, who) else null
+    val mixes = if (loggedIn && prefs.on(MixRow.AGAIN.id)) rememberRowState(m, m.unifiedHome.mixesKept, who, listOf(refresh, UnifiedPicks.day())) { m.unifiedHome.picks.mixes(ctx, Source.SPOTIFY) } else null
     // (speed plan S3: every row's kept answers read into memory off the main thread, so rows scrolled to draw at once)
     PageEffect(refresh) {
         if (!m.loggedIn()) return@PageEffect
@@ -225,12 +233,12 @@ fun HomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refresh: 
     }
     PageFrame(stringResource(R.string.tab_home), padding, avatar = { AccountButton(m) }, onRefresh = m::pullRefresh, refreshBusy = m::refreshBusy,
         titleExtra = { HomeTitlePill(m) }) {
-        if (!m.loggedIn()) {
+        if (!loggedIn) {
             item { SpotifyCard(m, a, R.string.connect_message) }
             return@PageFrame
         }
         item(key = "wait") { WaitNotice(m) }
-        val prefs = m.homePrefs
+        val made = theirs?.value ?: SpotifyHome.NONE
         val order = prefs.order()
         var n = 0
         var userIdx = 0
@@ -239,6 +247,13 @@ fun HomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refresh: 
             if (spec is Shelf) {
                 val num = ++n
                 item(key = spec.key) { ShelfRow(m, a, spec, num, sq, refresh, liked) }
+                continue
+            }
+            if (spec is MixRow) {
+                val (own, spotifys) = if (spec == MixRow.MADE) emptyList<SirenMix>() to made.made else mixes?.value to made.again
+                if (own?.isEmpty() == true && spotifys.isEmpty()) continue
+                val num = ++n
+                item(key = spec.id) { MixesRow(m, a, spec.title, num, own, remember(spotifys) { listOf(spotifys) }, sq, marks = false) }
                 continue
             }
             val key = order[userIdx++]
@@ -292,12 +307,16 @@ internal fun WaitNotice(m: BrowseModel) {
 
 internal const val TAG_WAIT = "home_wait"
 
-/** Home's rows in order: user sections are the strings, the others [Shelf]s (old homeSpecs). */
+/** Spotify's home's two rows of mixes, as the unified home's ([UnifiedRow.MIXES], [UnifiedRow.AGAIN]; docs/HOME_MIXES_PLAN.md). */
+internal enum class MixRow(val id: String, val title: Int) { MADE("made", R.string.home_mixes), AGAIN("again", R.string.home_again) }
+
+/** Home's rows in order: user sections are the strings, the mixes [MixRow]s, the others [Shelf]s (old homeSpecs). */
 internal fun homeSpecs(m: BrowseModel, ctx: android.content.Context): List<Any> {
     val s = m.spotify
     val p = m.homePrefs
     val l = ArrayList<Any>()
     l += "recent"
+    l.addAll(MixRow.entries.filter { p.on(it.id) })
     fun shelves(id: String) { if (p.on(id)) l.addAll(homeShelves(s, ctx, id)) }
     shelves("today")
     shelves("newforyou")

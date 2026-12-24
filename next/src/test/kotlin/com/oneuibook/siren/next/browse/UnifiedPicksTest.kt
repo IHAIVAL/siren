@@ -75,6 +75,20 @@ class UnifiedPicksTest {
         assertEquals(setOf(Source.YTM), r.mixes().flatMap { it.songs }.flatMap { it.sources }.toSet())
     }
 
+    /** Spotify's own home (HOME_MIXES_PLAN HM3): its songs alone, however much more was played of the others. */
+    @Test fun theMixesOfOneSourceAreItsSongsAlone() {
+        val r = rig("up_one")
+        RecapStore.now = { now }
+        for (i in 10..90) r.play("ytm:VAUNDY000$i", "Vaundy $i", "Vaundy", 3, 2)
+        for (i in 1..6) r.play("spotify:va$i", "Song $i", "Vaundy", 1, 2)
+        for (i in 1..6) r.play("spotify:old$i", "Old $i", "Artist $i", 5, 100)
+        assertTrue("of every source, the ones played most", r.mixes().first().songs.none { it.item.uri.startsWith("spotify:") })
+        val l = r.m.unifiedHome.picks.mixes(r.f.ctx, Source.SPOTIFY)
+        assertEquals(listOf(MixKind.OFTEN, MixKind.MISSED), l.map { it.kind })
+        assertEquals((1..6).map { "Song $it" }.toSet(), l[0].songs.map { it.item.title }.toSet())
+        assertEquals(setOf(Source.SPOTIFY), l.flatMap { it.songs }.flatMap { it.sources }.toSet())
+    }
+
     @Test fun aMixPicksThirtyWithCoversFirst() {
         val r = rig("up_many")
         RecapStore.now = { now }
