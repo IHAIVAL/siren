@@ -59,10 +59,10 @@ internal fun Own(content: @Composable () -> Unit) = content()
 /**
  * What does not change by itself while the player comes out of the music bar or goes back ([moves]; and as it is drawn ahead,
  * [PlayerMotion.ahead]) is one picture then, made smaller with the pane: its letters and signs were cut anew for each size on
- * the way (docs/CIDER_MOTION_PLAN.md 6, stage 1, 4; docs/ALBUM_STUTTER_PLAN.md S6). Off with the pages' ([Without.PAGE_PICTURE]).
+ * the way (docs/CIDER_MOTION_PLAN.md 6, stage 1, 4; docs/ALBUM_STUTTER_PLAN.md S6). [what] takes this one out of a frame record.
  */
-internal fun Modifier.pictureWhile(moves: () -> Boolean): Modifier = graphicsLayer {
-    compositingStrategy = if (PAGES_AS_PICTURES && moves() && !Without.PAGE_PICTURE.now) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+internal fun Modifier.pictureWhile(what: Without, moves: () -> Boolean): Modifier = graphicsLayer {
+    compositingStrategy = if (PAGES_AS_PICTURES && moves() && !what.now) CompositingStrategy.Offscreen else CompositingStrategy.Auto
 }
 
 /**

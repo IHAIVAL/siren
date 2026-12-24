@@ -388,7 +388,7 @@ fun Plateau(
                 if (!bare) Color(TRACK) else Color.White.copy(alpha = BareInk.TRACK), fg)
         }
         }
-        if (!bare) Box(Modifier.fillMaxSize().pictureWhile(moves)) { RowsPart() }
+        if (!bare) Box(Modifier.fillMaxSize().pictureWhile(com.oneuibook.siren.next.look.Without.PLATEAU_PICTURE, moves)) { RowsPart() }
         // (§3: the rows over the mirror with the lyric preview's letter shadow, round what moves by itself too: the bar's
         // wave and the quality's rainbow)
         else Shaded(MovingRows.reach(bar, qualityItem, qualityNameShown, words, densityNow), { SeekPart(); QualityPart() }) { RowsPart() }

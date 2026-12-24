@@ -553,7 +553,7 @@ private fun RecentTile(it: BrowseItem, h: androidx.compose.ui.unit.Dp, modifier:
     // behind barely tint it, and a thin rim, so it stands off the home's cover-coloured wash)
     val back = LocalCardBack.current
     val face = if (back != null) Modifier.glass(back, shape, RecentTiles.plate(look.dark), look.dark, com.oneuibook.siren.next.look.Glass.MIN_BLUR,
-        rawTint = true, shadow = 0f).border(0.7.dp, RecentTiles.rim(look.dark), shape)
+        rawTint = true, shadow = 0f, part = com.oneuibook.siren.next.look.Without.CARD_GLASS).border(0.7.dp, RecentTiles.rim(look.dark), shape)
     else Modifier.background(look.chip, shape)
     Row(modifier.height(h).pressable(Press.BUTTON, tile.tap(onClick)).tile(tile.takeIf { own }).then(face), verticalAlignment = Alignment.CenterVertically) {
         val glyph = when { it.type == "liked" -> BIcon.HEART; it.isArtist -> BIcon.ARTIST; else -> BIcon.NOTE }

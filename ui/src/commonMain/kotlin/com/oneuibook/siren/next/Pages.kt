@@ -138,7 +138,7 @@ internal fun Pages(
             com.oneuibook.siren.next.browse.LocalNowPlaying provides com.oneuibook.siren.next.browse.nowPlaying(m.opening, s.track?.id?.value, s.playback.playing,
                 s.track?.let { com.oneuibook.siren.next.ytm.YtmFallback.standsFor(it.id.value) })) {
             val pagePad = remember(barH, raise, dens) { com.oneuibook.siren.next.browse.FootPadding { barH.dp + with(dens) { raise().toDp() } } }
-            BrowseHost(m, actions, Modifier.fillMaxSize().glassSource(backdrop).underPlayer(under).pictureWhile { ready() || under().let { it > 0f && it < 1f } }.nestedScroll(fold),
+            BrowseHost(m, actions, Modifier.fillMaxSize().glassSource(backdrop).underPlayer(under).pictureWhile(com.oneuibook.siren.next.look.Without.PAGE_PICTURE) { ready() || under().let { it > 0f && it < 1f } }.nestedScroll(fold),
                 padding = pagePad, cover = cover, sheets = false,
                 // (2.5.1 A-1: home's glow rests while the full player covers the pages; beside them, in the split, it goes on.
                 // ALBUM_STUTTER_PLAN S2: from the first step of the player's way on)

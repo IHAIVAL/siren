@@ -121,6 +121,12 @@
     <string name="without_ahead">drawing the player ahead</string>
     <string name="without_page_picture">the pages as pictures</string>
     <string name="without_page_under">keeping the page below</string>
+    <string name="without_plateau_picture">the plateau as a picture</string>
+    <string name="without_strip_picture">the now-playing bar as a picture</string>
+    <string name="without_letter_shadow">the letters\' shadow on the plateau</string>
+    <string name="without_card_glass">home\'s glass</string>
+    <string name="without_bar_glass">the bottom bar\'s glass</string>
+    <string name="without_strip_glass">the now-playing bar\'s glass</string>
     <string name="frame_report">Frame report</string>
     <string name="show_total">Show full length instead of time left</string>
     <string name="shelf_titles_below">Titles under the artwork</string>

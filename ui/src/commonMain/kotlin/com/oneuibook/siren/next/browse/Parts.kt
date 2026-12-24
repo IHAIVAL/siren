@@ -663,7 +663,7 @@ fun TrackColumns(items: List<BrowseItem>, liked: (BrowseItem) -> Boolean, play: 
                             val shape = RoundedCornerShape(22.dp)
                             // (2.5.1 A-2, design C: on home the card is the bottom bar's frosted glass, its rim the glass's;
                             // same corners and size; elsewhere as it was)
-                            val face = if (back != null) Modifier.frosted(back, shape, look.dark, shadow = 0f)
+                            val face = if (back != null) Modifier.frosted(back, shape, look.dark, shadow = 0f, part = com.oneuibook.siren.next.look.Without.CARD_GLASS)
                                 else Modifier.background(look.card, shape).border(0.6.dp, if (look.dark) Color(0x18FFFFFF) else Color(0x0E000000), shape)
                             Column(Modifier.width(colW.dp).testTag(TAG_TRACK_COL).then(face)
                                 .padding(vertical = 4.dp)) {

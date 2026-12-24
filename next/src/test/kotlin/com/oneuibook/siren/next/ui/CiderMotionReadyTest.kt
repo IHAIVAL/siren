@@ -1,9 +1,6 @@
 package com.oneuibook.siren.next.ui
 
 import android.os.SystemClock
-import androidx.compose.ui.graphics.layer.CompositingStrategy
-import androidx.compose.ui.graphics.layer.GraphicsLayer
-import androidx.compose.ui.layout.LayoutInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import com.oneuibook.siren.next.browse.Route
@@ -39,14 +36,8 @@ class CiderMotionReadyTest : SmallMotionRig() {
     /** The next frame comes [ms] late: something held the thread up. */
     private fun late(ms: Long) { ShadowSystemClock.advanceBy(Duration.ofMillis(ms)); frame() }
 
-    /** Whether the pages are one picture now: a layer round home's own heading is drawn apart; not where they are not drawn at all. */
-    private fun pictured(): Boolean {
-        fun apart(layer: Any): Boolean = layer.javaClass.declaredFields.filter { it.type == GraphicsLayer::class.java }
-            .any { it.isAccessible = true; (it.get(layer) as GraphicsLayer?)?.compositingStrategy == CompositingStrategy.Offscreen }
-        var at: LayoutInfo? = nodes().firstOrNull { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text.endsWith("오늘의 추천") } == true }?.layoutInfo
-        while (at != null) { if (at.getModifierInfo().any { i -> i.extra?.let(::apart) == true }) return true; at = at.parentInfo }
-        return false
-    }
+    /** Whether the pages are one picture now, by home's own heading; not where they are not drawn at all. */
+    private fun pictured() = pictured { t -> t.endsWith("오늘의 추천") }
 
     private class Step(val open: Float, val pictured: Boolean, val ahead: Boolean)
     /** Frame by frame until the player has left [from], the [slow]th of them 60 ms late. */

@@ -121,6 +121,12 @@
     <string name="without_ahead">プレーヤーの先描き</string>
     <string name="without_page_picture">ページの画像</string>
     <string name="without_page_under">下のページの保持</string>
+    <string name="without_plateau_picture">操作カードの画像</string>
+    <string name="without_strip_picture">再生中バーの画像</string>
+    <string name="without_letter_shadow">操作カードの文字の影</string>
+    <string name="without_card_glass">ホームのガラス</string>
+    <string name="without_bar_glass">下部バーのガラス</string>
+    <string name="without_strip_glass">再生中バーのガラス</string>
     <string name="frame_report">フレーム記録</string>
     <string name="show_total">残り時間の代わりに曲の長さを表示</string>
     <string name="shelf_titles_below">アートワークの下にタイトル</string>

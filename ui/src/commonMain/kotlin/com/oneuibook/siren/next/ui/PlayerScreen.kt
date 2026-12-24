@@ -1342,6 +1342,7 @@ fun PlayerScreen(
                 sheetFace = face
             }
             @Composable fun LyricsPart() {
+            if (words == null) FramePage(null, progress, steps)
             if (words != null) {
                 val pre = stillSame(remember(words) { LyricsTimeline.shown(words, sing = false, preview = true) })
                 val korean = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "ko"
@@ -1383,8 +1384,7 @@ fun PlayerScreen(
                 val inK = if (shut) 0f else LyricsIn.page(lay.lyricsAlpha) * (1f - progress.sheet).coerceIn(0f, 1f)
                 // (b68 item 13 K1/K4: the frames while the lyrics fill their page, on their own line of the frame record)
                 val framePage = if (inK < 0.99f || lay.lyrics.h <= 1f) null else if (lay.lyricsFoot != null) "lyrics page" else "lyrics beside"
-                androidx.compose.runtime.SideEffect { com.oneuibook.siren.next.ci.FrameStats.page(framePage) }
-                androidx.compose.runtime.DisposableEffect(Unit) { onDispose { com.oneuibook.siren.next.ci.FrameStats.page(null) } }
+                FramePage(framePage, progress, steps)
                 // (one lambda for the page's life, read at draw time: the foot moves with the controls every frame)
                 val lyricsFootEdge = remember { { val l = layNow; val v = l.lyricsView ?: l.lyrics; (minOf(l.lyrics.b, l.lyricsFoot ?: l.lyrics.b) - v.t).dp } }
                 // (docs/CIDER_MOTION_PLAN.md §7 step 1: once opened the page stays, hidden, [LyricsKeep]; it is there from the
@@ -1786,6 +1786,21 @@ private const val CHIP_R = CHIP_H * 0.32f
 internal const val START_NOW_MS = 4500L
 /** The shade behind the raised lyric line follows its height from line to line over this. */
 private const val SHADE_MS = 300
+
+/**
+ * Tells the frame record which screen its frames are of: [page], or else the player standing open, with its face and without
+ * (docs/PLAYER_STUTTER_PLAN.md §11.3: what it costs when nothing of it moves). A scope of its own: the way's ends compose it.
+ */
+@Composable
+private fun FramePage(page: String?, progress: com.oneuibook.siren.next.state.Progress, steps: OpenSteps) {
+    val now = page ?: when {
+        progress.lyrics > 0f || progress.sheet > 0f || steps.shut || steps.moves -> null
+        com.oneuibook.siren.next.settings.Looks.plateauFace -> "player standing, face on"
+        else -> "player standing, face off"
+    }
+    androidx.compose.runtime.SideEffect { com.oneuibook.siren.next.ci.FrameStats.page(now) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { com.oneuibook.siren.next.ci.FrameStats.page(null) } }
+}
 
 /** How far the lyrics page has taken the preview away; the sheet up brings it back, over the player's block. */
 private fun previewOut(lay: PlayerLayout, p: com.oneuibook.siren.next.state.Progress): Float =

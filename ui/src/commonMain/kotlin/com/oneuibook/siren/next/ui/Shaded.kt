@@ -42,7 +42,7 @@ internal fun Shaded(reach: () -> ClosedFloatingPointRange<Float>?, under: @Compo
         drawContent()
         val all = IntSize(ceil(size.width).toInt(), ceil(size.height).toInt())
         if (all.width <= 0 || all.height <= 0) return@drawWithContent
-        val effect = shadow.takeIf { !Without.BLUR.now }
+        val effect = shadow.takeIf { !letterShadowOff }
         whole.renderEffect = effect
         whole.record(size = all) { drawLayer(top) }
         // (what a shadow reaches: the band that changes, and round it what throws one into the band)
@@ -66,6 +66,9 @@ internal fun Shaded(reach: () -> ClosedFloatingPointRange<Float>?, under: @Compo
         Box(Modifier.fillMaxSize().drawnInto(top)) { over() }
     }
 }
+
+/** A frame record is taken without the letters' shadow: by itself, or with everything blurred. */
+internal val letterShadowOff: Boolean get() = Without.LETTER_SHADOW.now || Without.BLUR.now
 
 /** What is in it goes to [layer] and is not drawn here. */
 private fun Modifier.drawnInto(layer: GraphicsLayer): Modifier = drawWithContent { val all: ContentDrawScope = this; layer.record { all.drawContent() } }

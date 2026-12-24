@@ -47,6 +47,7 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import com.oneuibook.siren.next.browse.SearchScope
+import com.oneuibook.siren.next.look.Without
 import com.oneuibook.siren.next.look.androidCanvas
 import com.oneuibook.siren.next.look.frosted
 import androidx.compose.ui.graphics.graphicsLayer
@@ -311,7 +312,7 @@ fun BottomBar(
         // one canvas read the way as it drew, and measured every word and made every icon again on each step of it)
         g.mini?.let { mini ->
             if (miniShow > 0.01f && t != null) WhileSeen({ !miniCovered() }, Modifier.offset(mini.l.dp, mini.t.dp).requiredSize(mini.w.coerceAtLeast(0f).dp, mini.h.coerceAtLeast(0f).dp)) { Box(Modifier.fillMaxSize()
-                .frosted(backdrop, RoundedCornerShape(minOf(mini.h / 2f, Dock.CARD_R).dp), dark, alpha = { miniShow }, wash = glow)) }
+                .frosted(backdrop, RoundedCornerShape(minOf(mini.h / 2f, Dock.CARD_R).dp), dark, alpha = { miniShow }, wash = glow, part = Without.BAR_GLASS)) }
         }
         // (old drawBar: the pill and the folded first tab are one glass surface, frosted over the pages)
         val faces = listOfNotNull(g.pill, g.foldTab)
@@ -325,7 +326,7 @@ fun BottomBar(
         }
         val sunk = { sink() * (heightDp - all.t) * k }
         WhileSeen({ sink() < 1f }, Modifier.offset(all.l.dp, all.t.dp).requiredSize(all.w.coerceAtLeast(0f).dp, all.h.coerceAtLeast(0f).dp)) {
-            Box(Modifier.fillMaxSize().graphicsLayer { translationY = sunk() }.frosted(backdrop, barShape, dark, wash = glow))
+            Box(Modifier.fillMaxSize().graphicsLayer { translationY = sunk() }.frosted(backdrop, barShape, dark, wash = glow, part = Without.BAR_GLASS))
         }
         Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = if (miniCovered()) 0f else 1f }) {
             com.oneuibook.siren.next.browse.Composed.barsDrawn++
