@@ -234,7 +234,7 @@ class CiderMotionAlbumTest : SmallMotionRig() {
             val b = Grow.box(tile, 16f, w, h, i / 20f)
             assertTrue(b.scale * w >= b.at.width - 0.01f && b.scale * h >= b.at.height - 0.01f)
         }
-        assertEquals(1f, Grow.tile(0f), 0f); assertEquals(0f, Grow.tile(Grow.TILE_GONE), 0f); assertEquals(0f, Grow.tile(1f), 0f)
+        assertEquals(0f, Grow.page(0f), 0f); assertEquals(0f, Grow.page(Grow.PAGE_FROM), 0f); assertEquals(1f, Grow.page(Grow.TILE_GONE), 0f); assertEquals(1f, Grow.page(1f), 0f)
     }
 
     /** The first frame of a way: the page where it starts. */

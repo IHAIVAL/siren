@@ -64,8 +64,13 @@ import kotlinx.coroutines.launch
 internal object Grow {
     /** The way there and back: no bounce. Cider's own came out between 330 and 470. */
     val WAY = spring(dampingRatio = 1f, stiffness = 400f, visibilityThreshold = 0.0005f)
-    /** The share of the way by which the tile's picture has gone from over the page (our pick, by eye after Cider's). */
+    /** The share of the way by which the tile's picture has gone and only the page is seen (our pick, by eye after Cider's). */
     const val TILE_GONE = 0.35f
+    /**
+     * The share of the way below which nothing of the page is seen, only the tile's picture (docs/ALBUM_STUTTER_PLAN.md S5,
+     * our pick): the way back spends its last quarter of a second there, and a strip of the page hung under the tile.
+     */
+    const val PAGE_FROM = 0.1f
     /** How much of the way back a finger swiping back takes the page at most before it lets go (our pick). */
     const val PEEK = 0.12f
     /** A page whose tile is gone goes aside by this share of the pane's width, as every other page does. */
@@ -74,8 +79,8 @@ internal object Grow {
     /** How far on its way a page is [s] seconds after its start ([WAY] from rest). */
     fun share(s: Float): Float { val w = kotlin.math.sqrt(WAY.stiffness) * s; return 1f - (1f + w) * kotlin.math.exp(-w) }
 
-    /** The tile's picture over the page, [q] of the way there. */
-    fun tile(q: Float) = (1f - q / TILE_GONE).coerceIn(0f, 1f)
+    /** The strength of the page, [q] of the way there, over the tile's picture, which is whole until it is covered. */
+    fun page(q: Float) = ((q - PAGE_FROM) / (TILE_GONE - PAGE_FROM)).coerceIn(0f, 1f)
 
     /**
      * Where the page is, [q] (0 the tile, 1 the whole pane) of its way from [tile] (px in the pane, corners [round]) to
@@ -189,6 +194,15 @@ internal class TileGrow {
 
     fun spotOf(s: Shown): Spot? = spots[s.tab to s.depth]?.takeIf { it.route == s.route }
 
+    /** The way between [a] and [b] is about to be made ready: the tile has its picture taken now, not on the way's first frame. */
+    fun near(a: Shown, b: Shown) {
+        if (move != null) return
+        val (lower, upper) = if (a.depth < b.depth) a to b else b to a
+        want(if (lower.tab == upper.tab && upper.depth == lower.depth + 1) spotOf(upper)?.uri else null)
+    }
+    /** It is not to be after all. */
+    fun nearNoMore() { if (move == null) want(null) }
+
     /** Whether going between the pages [a] and [b] is a page growing out of its tile or back; otherwise as every other. */
     fun choose(a: Shown, b: Shown): Boolean {
         val (lower, upper) = if (a.depth < b.depth) a to b else b to a
@@ -241,6 +255,7 @@ internal class TileGrow {
         translationX = b.at.left; translationY = b.at.top
         shape = BoxShape(b.at.width / b.scale, b.at.height / b.scale, b.round / b.scale)
         clip = true
+        alpha = Grow.page(q)
     }
 
     // ---- the frame record (docs/ALBUM_STUTTER_PLAN.md S0)
@@ -317,6 +332,9 @@ internal class TileNode(tile: Tile) : Modifier.Node(), DrawModifierNode, LayoutA
         private set
     var picture: GraphicsLayer? = null
         private set
+    /** What its own page draws of it then: the picture, which can be hidden there without that page being drawn again. */
+    private var here: GraphicsLayer? = null
+    private var hidden = false
     private var keeping = false
 
     override fun onAttach() { tile?.let { it.grow.join(this) } }
@@ -333,13 +351,21 @@ internal class TileNode(tile: Tile) : Modifier.Node(), DrawModifierNode, LayoutA
         if (isAttached) invalidateDraw()
     }
 
-    private fun drop() { picture?.let { requireGraphicsContext().releaseGraphicsLayer(it) }; picture = null; keeping = false }
+    /** While its picture is out over the pages the tile itself is not on its page, or it would be seen twice. */
+    fun hide(on: Boolean) { if (hidden != on) { hidden = on; here?.alpha = if (on) 0f else 1f } }
+
+    private fun drop() {
+        listOfNotNull(picture, here).forEach { requireGraphicsContext().releaseGraphicsLayer(it) }
+        picture = null; here = null; hidden = false; keeping = false
+    }
 
     override fun ContentDrawScope.draw() {
         if (!keeping) { drawContent(); return }
         val l = picture ?: requireGraphicsContext().createGraphicsLayer().also { picture = it }
         l.record { this@draw.drawContent() }
-        drawLayer(l)
+        val h = here ?: requireGraphicsContext().createGraphicsLayer().also { here = it; it.alpha = if (hidden) 0f else 1f }
+        h.record { drawLayer(l) }
+        drawLayer(h)
     }
 }
 
@@ -356,7 +382,20 @@ internal fun GrownPage(grow: TileGrow, flow: PageFlow, me: Shown, pages: Transit
     fun q(s: Spot) = way.value * (1f - s.peek)
     val seen = me in flow.seen
     val life = remember(flow, me) { PageLife(flow, me) }
-    DisposableEffect(life) { flow.here[me] = life; life.look(); onDispose { grow.gone(me); flow.gone(me) } }
+    DisposableEffect(life) { flow.here[me] = life; life.look(); onDispose { grow.gone(me); flow.gone(me); spot?.tile?.hide(false) } }
+    // (the tile's own picture, as wide as the page is now, which comes in over it: nothing under it shows through the two)
+    if (spot != null) Spacer(Modifier.fillMaxSize().graphicsLayer {
+        val q = q(spot)
+        val out = !spot.lost && me in flow.seen && q < Grow.TILE_GONE
+        if (out) { with(grow) { lay(spot, q) }; alpha = 1f }
+        spot.tile?.hide(out && !spot.lost)
+    }.drawBehind {
+        val q = q(spot)
+        if (spot.lost || me !in flow.seen || q >= Grow.TILE_GONE) return@drawBehind
+        val pic = spot.tile?.picture ?: return@drawBehind
+        val b = Grow.box(spot.at, spot.round, size.width, size.height, q)
+        if (pic.size.width > 0) scale(b.at.width / pic.size.width / b.scale, pivot = Offset.Zero) { drawLayer(pic) }
+    })
     Living(life, Modifier.fillMaxSize().graphicsLayer {
             compositingStrategy = flow.picture(me)
             if (me !in flow.seen) alpha = flow.faint(me) else if (spot != null) with(grow) { lay(spot, q(spot)) }
@@ -371,19 +410,6 @@ internal fun GrownPage(grow: TileGrow, flow: PageFlow, me: Shown, pages: Transit
                 }
             }
         }, content)
-    if (spot != null) Spacer(Modifier.fillMaxSize().graphicsLayer {
-        val q = q(spot)
-        val a = if (spot.lost || me !in flow.seen) 0f else Grow.tile(q)
-        if (a > 0f) with(grow) { lay(spot, q) }
-        alpha = a
-        compositingStrategy = CompositingStrategy.ModulateAlpha
-    }.drawBehind {
-        val q = q(spot)
-        if (spot.lost || me !in flow.seen || Grow.tile(q) <= 0f) return@drawBehind
-        val pic = spot.tile?.picture ?: return@drawBehind
-        val b = Grow.box(spot.at, spot.round, size.width, size.height, q)
-        if (pic.size.width > 0) scale(b.at.width / pic.size.width / b.scale, pivot = Offset.Zero) { drawLayer(pic) }
-    })
 }
 
 /** A finger swiping back on the page on top: a page grown out of a tile gives way a little before it is let go. */

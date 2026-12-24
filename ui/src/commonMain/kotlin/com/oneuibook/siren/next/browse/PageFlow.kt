@@ -69,7 +69,7 @@ internal class PageFlow(first: Shown, private val grow: TileGrow) {
         wanted = key
         when {
             // (turned back before the way began: nothing has moved)
-            state.targetState == key -> { making = null; moves() }
+            state.targetState == key -> { making = null; grow.nearNoMore(); moves() }
             // (one in sight, on its way or under a finger's swipe, goes from where it is)
             key in ready && key in seen -> go(key)
             // (one kept under the page shown has nothing to be composed; but the pictures of the two are made now, and the
@@ -78,7 +78,7 @@ internal class PageFlow(first: Shown, private val grow: TileGrow) {
         }
     }
 
-    private fun make(key: Shown) { making = key; state.defer(key); moves() }
+    private fun make(key: Shown) { making = key; state.defer(key); grow.near(state.targetState, key); moves() }
 
     /**
      * [under] is the page under the one to be shown (null: it is a tab's first). Called as the pane is composed, after
