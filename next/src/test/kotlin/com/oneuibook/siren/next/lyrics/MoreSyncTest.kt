@@ -40,21 +40,6 @@ class MoreSyncTest {
         assertNull(LyricsPlus.parse("not json"))
     }
 
-    @Test fun lyricsPlusRacesTheMirrorsAndAsksTheLastGoodOneFirst() {
-        LyricsPlus.lastGood = null
-        val asked = Collections.synchronizedList(ArrayList<String>())
-        val good = MoreSync.LP_MIRRORS[2]
-        val http = LyricsHttp { url, _, _ -> asked += url; if (java.net.URI(url).host == good) lpBody else null }
-        val r = LyricsPlus(http).lookup(q, false)!!
-        assertEquals("LyricsPlus", r.source)
-        assertEquals("the server matched by the asked length", 214_000L, r.srcDurationMs)
-        assertEquals(good, LyricsPlus.lastGood)
-        assertEquals(good, LyricsPlus.hosts().first())
-        assertEquals(MoreSync.LP_MIRRORS.toSet(), LyricsPlus.hosts().toSet())
-        assertTrue(asked.all { it.startsWith("https://") && "/v2/lyrics/get?title=" in it && "&duration=214" in it })
-        LyricsPlus.lastGood = null
-    }
-
     /** User 12-24 "자꾸 리릭플러스부터 잡냐": six of its ten songs asked for were Apple's own file, shown as "LyricsPlus". */
     @Test fun af5LyricsPlusNamesWhereItsLinesCameFrom() {
         fun name(metadata: String) = LyricsPlus(LyricsHttp { _, _, _ -> lpBody.replaceFirst("{", "{$metadata") }).lookup(q, false)!!.source
@@ -66,6 +51,46 @@ class MoreSyncTest {
         assertEquals("only letters, digits and spaces, 20 of them", "LyricsPlus (a b1한 defghijklmnop)", name(""""metadata":{"source":"a · b1한 (defghijklmnopqrstuvwxyz)"},""").replace("  ", " "))
         // the sheet and the line over the lyrics say so, and it is still not Apple's own answer
         assertEquals("가사 LyricsPlus (Apple)", LyricsInfo.sourceLine(LyricsPlus.parse(lpBody)!!.copy(source = "LyricsPlus (Apple)"), { "가사 $it" }, { "번역 $it" }))
+        LyricsPlus.lastGood = null
+    }
+
+    @Test fun af6LyricsPlusAsksTheLastGoodMirrorAlone() {
+        LyricsPlus.lastGood = null
+        val mirrors = MoreSync.LP_MIRRORS
+        var good = mirrors[2]
+        var slowMs = 0L
+        // (a list per lookup: a mirror nobody waits for any more may be asked late)
+        fun http(asked: MutableList<String>) = LyricsHttp { url, _, _ ->
+            asked += url
+            val host = java.net.URI(url).host
+            if (host == mirrors[2]) Thread.sleep(slowMs)
+            if (host == good) lpBody else null
+        }
+        fun look(): Set<String> {
+            val asked = Collections.synchronizedList(ArrayList<String>())
+            assertEquals("LyricsPlus", LyricsPlus(http(asked)).lookup(q, false)!!.source)
+            return synchronized(asked) { asked.map { java.net.URI(it).host } }.toSet()
+        }
+        val asked = Collections.synchronizedList(ArrayList<String>())
+        val r = LyricsPlus(http(asked)).lookup(q, false)!!
+        assertEquals("the server matched by the asked length", 214_000L, r.srcDurationMs)
+        assertEquals(good, LyricsPlus.lastGood)
+        assertEquals(good, LyricsPlus.hosts().first())
+        assertEquals(mirrors.toSet(), LyricsPlus.hosts().toSet())
+        assertTrue(synchronized(asked) { asked.toList() }.all { it.startsWith("https://") && "/v2/lyrics/get?title=" in it && "&duration=214" in it })
+        assertEquals("it alone from then on", setOf(good), look())
+        // it is gone: the others at once
+        good = mirrors[4]
+        val t0 = System.currentTimeMillis()
+        assertTrue(good in look())
+        assertTrue(System.currentTimeMillis() - t0 < 1000)
+        assertEquals(setOf(good), look())
+        // it hangs: the others after a moment
+        LyricsPlus.lastGood = mirrors[2]
+        slowMs = 4000
+        val t1 = System.currentTimeMillis()
+        assertTrue(good in look())
+        assertTrue("${System.currentTimeMillis() - t1} ms", System.currentTimeMillis() - t1 in 1100..3000)
         LyricsPlus.lastGood = null
     }
 
