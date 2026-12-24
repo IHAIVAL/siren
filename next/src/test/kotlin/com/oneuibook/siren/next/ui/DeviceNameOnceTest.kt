@@ -21,6 +21,7 @@ import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.Quality
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -62,9 +63,10 @@ class DeviceNameOnceTest : PlayerRig() {
     private fun quality(n: List<SemanticsNode> = nodes()): String? = n.mapNotNull { it.config.getOrNull(QualitySteps) }.also { assertTrue("one quality line at the most", it.size <= 1) }.firstOrNull()?.firstOrNull().orEmpty().ifEmpty { null }
 
     private fun strip(show: StripShow) { Looks.setStrip(prefs, show); settle(12) }
+    /** At rest there (put, not moved: what is asked is what a page shows, not its way). */
     private fun page(lyrics: Boolean, sheet: Boolean) {
-        motion.run(motion.sheet, if (sheet) 1f else 0f); motion.run(motion.lyrics, if (lyrics) 1f else 0f)
-        settle(110)
+        runBlocking { motion.lyrics.snapTo(if (lyrics) 1f else 0f); motion.sheet.snapTo(if (sheet) 1f else 0f) }
+        settle(20)
     }
 
     /** The user's picture first, then every page of the phone's player, the strip on and off. */
@@ -115,8 +117,7 @@ class DeviceNameOnceTest : PlayerRig() {
             window.value = WindowSpec(size.first, size.second, bars, density = 1f)
             strip(show); remote()
             for ((page, at) in listOf("player" to (false to false), "lyrics" to (true to false), "queue" to (false to true), "lyrics + queue" to (true to true))) {
-                kotlinx.coroutines.runBlocking { motion.lyrics.snapTo(if (at.first) 1f else 0f); motion.sheet.snapTo(if (at.second) 1f else 0f) }
-                settle(20)
+                page(at.first, at.second)
                 val n = nodes(); val t = texts(n); val q = quality(n)
                 val times = t.size + (if (q != null && name in q) 1 else 0)
                 val line = "$what, strip $show, $page: $t / $q"

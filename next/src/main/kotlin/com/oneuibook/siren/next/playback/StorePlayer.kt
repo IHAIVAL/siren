@@ -137,7 +137,7 @@ class StorePlayer(private val state: () -> PlayerState, private val controls: Pl
             .build()
     }
 
-    /** The song playing is another device's: the session's buttons are not its remote (its own card has those). */
+    /** The song playing is another device's and not the session's to show: its buttons are no remote for it then. */
     private fun hidden() = state().let { it.track != null && !shows(it) }
 
     /**
