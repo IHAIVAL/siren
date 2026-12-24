@@ -260,6 +260,7 @@ fun PlayerScreen(
     }
     val way = remember(motion, lay, win, spot, alone) { androidx.compose.runtime.derivedStateOf { Layout.opening(lay, win, motion.open.value.coerceIn(0f, 1f), spot, alone) } }
     val steps = remember(way) { OpenSteps(way, { motion.open.value }, win) }
+    val onWay = remember(steps, motion) { { steps.moves || motion.ahead } }
     // (자가 진단: the player as it is drawn now, read when a run asks)
     val wayNow by androidx.compose.runtime.rememberUpdatedState(way)
     val winShown by androidx.compose.runtime.rememberUpdatedState(win)
@@ -1554,7 +1555,7 @@ fun PlayerScreen(
                 from,
                 if (auto) s.upNext.firstOrNull()?.let { "${it.title} · ${it.artist}" }.orEmpty() else s.context.name.ifEmpty { shownTrack?.album.orEmpty() },
                 label.copy(name = outName), dark, back = stageBackdrop, wash = if (com.oneuibook.siren.next.settings.Looks.plateauGlow) s.palette.glow.take(2) else null, count = s.context.count, onTap = { motion.toggleSheet() }, onOutput = actions::output, onPill = { if (swipeUp()) motion.sheetUpOrDown() else motion.toggleSheet() },
-                content = lay.stripContent, face = com.oneuibook.siren.next.settings.Looks.plateauFace, modifier = overBlock)
+                content = lay.stripContent, face = com.oneuibook.siren.next.settings.Looks.plateauFace, moves = onWay, modifier = overBlock)
             // (old drawPlateauLyricsBg: the card's ground is the player's background and, on one column, the mirror, at the
             // card's place, never the cover: where the card reaches over the cover it does not show through)
             val pl = lay.plateau
@@ -1595,7 +1596,7 @@ fun PlayerScreen(
                 glow = com.oneuibook.siren.next.settings.Looks.plateauGlow,
                 accent = PlayerAccent.animated(app.browse.app, com.oneuibook.siren.next.settings.Looks.plateauFace, themeDark, s.palette.corners.firstOrNull() ?: 0),
                 // (a slide under way, the song shown still the one it began on: the title goes with the cover)
-                lead = moves.incoming?.takeIf { moves.holdFor != null && moves.holdFor == shownTrack?.id }) {
+                lead = moves.incoming?.takeIf { moves.holdFor != null && moves.holdFor == shownTrack?.id }, moves = onWay) {
                 CrossArt(shown.art, ownArt, ownK) { a -> StageGround(a, LBox(o.l - pl.l, o.t - pl.t - lay.coverLift, o.r - pl.l, o.b - pl.t - lay.coverLift), { cvNow().offset(o.l - pl.l, o.t - pl.t) },
                     phone = lay.sheetTravel > 1f, mirror = lay.mirror * (1f - cardK), dark = themeDark, pour = lay.pour, pourAt = lay.pourAt.offset(-pl.l, -pl.t - lay.coverLift), pourMoves = pourMoves) }
                 // (a clip showing: the card's ground is its glow where the mirror was; the clip's foot behind the card

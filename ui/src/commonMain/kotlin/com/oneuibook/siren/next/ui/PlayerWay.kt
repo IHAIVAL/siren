@@ -5,13 +5,17 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.UnderPlayer
+import com.oneuibook.siren.next.browse.PAGES_AS_PICTURES
 import com.oneuibook.siren.next.layout.PlayerLayout
 import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.layout.Box as LBox
+import com.oneuibook.siren.next.look.Without
 
 /**
  * docs/CIDER_MOTION_PLAN.md 6, stage 1, 3 (docs/ALBUM_STUTTER_PLAN.md S6): a movement of the player is read where a thing is
@@ -26,6 +30,8 @@ internal class OpenSteps(way: State<PlayerLayout>, open: () -> Float, win: Windo
     val pages: LBox? by derivedStateOf { way.value.pages }
     val shut: Boolean by derivedStateOf { open() <= 0f }
     val begun: Boolean by derivedStateOf { open() > 0.001f }
+    /** On its way. */
+    val moves: Boolean by derivedStateOf { open().let { it > 0f && it < 1f } }
     /** All but there: what it can do open it does from here on. */
     val near: Boolean by derivedStateOf { open() >= 0.95f }
     /** The pane has the status bar: all of it, or its end beside the pages. */
@@ -49,6 +55,15 @@ internal class OpenSteps(way: State<PlayerLayout>, open: () -> Float, win: Windo
 /** A scope of its own: what [content] reads composes it again, and nothing round it. */
 @Composable
 internal fun Own(content: @Composable () -> Unit) = content()
+
+/**
+ * What does not change by itself while the player comes out of the music bar or goes back ([moves]; and as it is drawn ahead,
+ * [PlayerMotion.ahead]) is one picture then, made smaller with the pane: its letters and signs were cut anew for each size on
+ * the way (docs/CIDER_MOTION_PLAN.md 6, stage 1, 4; docs/ALBUM_STUTTER_PLAN.md S6). Off with the pages' ([Without.PAGE_PICTURE]).
+ */
+internal fun Modifier.pictureWhile(moves: () -> Boolean): Modifier = graphicsLayer {
+    compositingStrategy = if (PAGES_AS_PICTURES && moves() && !Without.PAGE_PICTURE.now) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+}
 
 /** [place] at a place on its way: read as it is laid out, so a movement composes nothing for it. */
 fun Modifier.placed(at: () -> LBox): Modifier = this.layout { m, _ ->
