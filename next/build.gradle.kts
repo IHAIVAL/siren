@@ -220,6 +220,9 @@ tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter {
 // And ui/LyricsLinkFieldTest (the sheet's search answers off the main thread, its field is typed in).
 val linkField = "*.LyricsLinkFieldTest"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(linkField) } }
+// And ui/Unseen*Test (the frames the real player asks for are counted).
+val unseenRest = "*.Unseen*Test"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(unseenRest) } }
 // golden/ (golden/README.md) is read by golden/GoldenTest: a changed answer there runs the unit tests again.
 tasks.withType<Test>().configureEach {
     if (name == "testDebugUnitTest") {
@@ -239,6 +242,7 @@ afterEvaluate {
         filter { includeTestsMatching(ciderMotion) }
         filter { includeTestsMatching(localGroups) }
         filter { includeTestsMatching(linkField) }
+        filter { includeTestsMatching(unseenRest) }
         setForkEvery(1)
         testLogging { events("failed") }
         mustRunAfter(unit)

@@ -916,6 +916,8 @@ fun PlayerScreen(
             val covered = lay.tallTravel > 1f && sheetK >= 1f && lay.headUp >= lay.tallTravel - 0.01f
             val coveredNow by androidx.compose.runtime.rememberUpdatedState(covered)
             val unlessCovered = remember { Modifier.drawWithContent { if (!coveredNow) drawContent() } }
+            // (12-25: nobody sees the block: shut, or under the sheet at its second rest, [LocalUnseen])
+            val unseen = remember(steps, motion) { { steps.shut && !motion.ahead || coveredNow } }
             val overBlock = Modifier.zIndex(if (lay.headUp > 0f) 1f else 0f)
             val stageBox = st ?: LBox(0f, 0f, o.w, o.h)
             // (b68 V1: the clip's own column, the stage without the cover's melt)
@@ -1369,8 +1371,8 @@ fun PlayerScreen(
                             compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
                         }.tap { motion.toggleLyrics() }
                     // (b83 item 1: a phone on its side shows the raised block's one-line pill over the full card instead)
-                    if (lay.previewPill) LyricPill(pre, lpos, at, pillStyle, androidx.compose.ui.res.stringResource(R.string.lyrics_pill_open), resting = gone)
-                    else LyricsPreview(pre, lpos, at, previewStyle, onTop = { previewTop.floatValue = it }, rise = rise, resting = gone)
+                    if (lay.previewPill) LyricPill(pre, lpos, at, pillStyle, androidx.compose.ui.res.stringResource(R.string.lyrics_pill_open), resting = gone || covered || steps.shut)
+                    else LyricsPreview(pre, lpos, at, previewStyle, onTop = { previewTop.floatValue = it }, rise = rise, resting = gone || covered || steps.shut)
                 }
                 // (old setPanel(2) from the lyrics: the queue takes the lyrics' place, nothing of the lines under it; b30
                 // "가사창 계속 재생창 위 버튼 전부 겹쳐짐", diff item 24)
@@ -1429,7 +1431,7 @@ fun PlayerScreen(
                     val text = LBox(b.l + LyricsLook.BIG_PAD, lay.lyrics.t, b.r - LyricsLook.BIG_PAD, b.b)
                     val style2 = style
                     LyricsPage(page, lpos, { app.play.seek(it + off) }, Modifier.at(text).ciMark("pane2").testTag(TAG_PANE2).graphicsLayer { alpha = a2 },
-                        anchor = lay.lyricsAnchor.dp, style = style2, header = header, footer = footer, onShare = lyricsShare)
+                        anchor = lay.lyricsAnchor.dp, style = style2, header = header, footer = footer, onShare = lyricsShare, resting = steps.shut)
                 }
             } else if (waiting != null) {
                 // (b83 item 13, user 12-12 "가사 아직 로딩 안될땐 눌러도 가사창으로 이동이 안됨": with no lines yet the
@@ -1588,6 +1590,7 @@ fun PlayerScreen(
                 }
             }
             if (plA > 0.004f) Box(Modifier.at(pl).placedWhen(!covered).graphicsLayer { alpha = plA }.then(if (controlsAway) Swallow else Modifier)) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalUnseen provides unseen) {
             Plateau(s.copy(track = shownTrack), LBox(0f, 0f, pl.w, pl.h), sheetK, lay.form, label, slideActions,
                 dark, lay.formTo, lay.formK, lay.plateauFold, compact = lay.plateauCompact, narrow = lay.plateauNarrow, foldWash = if (lay.plateauFold > 0f) foldWash else null,
                 // (0.0.7 feedback 16, "커버 가로에서 하단바 눌렀는데 가사 전체 종료가 아니라 탐색으로 가짐": the folded card
@@ -1611,6 +1614,7 @@ fun PlayerScreen(
                         drawAmbient(clipShow, gr, cardK)
                     }
                 }
+            }
             }
             }
             }

@@ -442,7 +442,7 @@ fun LyricsPreview(
     // text style's shadow, so on a white cover the sung line had none and was lost)
     val (main, sub) = remember(style) { styles(style) }
     val ink = Color.White
-    SlotFade(slot.key(), modifier) { key, fade ->
+    SlotFade(slot.key(), modifier, still = resting) { key, fade ->
         // (old 12-03 22:24: the library keeps 16dp each side of a line; the line is laid out 32dp wider than the box and
         // 16dp to its left, so its text starts at the box's edge, under the plateau's title)
         val under = remember { CaptionRoom() }
@@ -624,15 +624,17 @@ private fun Fitted(modifier: Modifier, fit: Boolean, shadow: Boolean = false, al
  * both are drawn where they are, and each one's opacity is handed to its content ([Fitted] sets it on the line's own
  * layer, which holds the whole line). Compose's own Crossfade puts each slot in a layer the size of the box, which cut
  * off the part of a line that reaches over the box's top for the length of the change; a box-sized layer here, even
- * one that only modulates alpha, did the same in a software drawing.
+ * one that only modulates alpha, did the same in a software drawing. [still]: nobody sees it, and the next slot is simply there.
  */
 @Composable
-private fun SlotFade(key: Int, modifier: Modifier, content: @Composable (Int, () -> Float) -> Unit) {
+private fun SlotFade(key: Int, modifier: Modifier, still: Boolean, content: @Composable (Int, () -> Float) -> Unit) {
     var cur by remember { mutableIntStateOf(key) }
     var prev by remember { mutableStateOf<Int?>(null) }
     val k = remember { androidx.compose.animation.core.Animatable(1f) }
+    val unseen by rememberUpdatedState(still)
     LaunchedEffect(key) {
         if (key == cur) return@LaunchedEffect
+        if (unseen) { cur = key; k.snapTo(1f); prev = null; return@LaunchedEffect }
         prev = cur
         cur = key
         k.snapTo(0f)
