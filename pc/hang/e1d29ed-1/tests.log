@@ -226,3 +226,12 @@ w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/des
 w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcYtmTest.kt:145:13 Unnecessary non-null assertion (!!) on a non-null receiver of type 'WebView.Told'.
 w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcYtmTest.kt:150:102 Unnecessary non-null assertion (!!) on a non-null receiver of type 'WebView.Told'.
 w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/SoloistRig.kt:96:56 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+
+> Task :compileTestJava NO-SOURCE
+> Task :testClasses
+
+> Task :test
+
+PcUnifiedTest > plus likes the song in the app and offers the playlists, and takes the like back STARTED
+
+PcUnifiedTest > home, the library and explore hold every source's in the three layouts STARTED
