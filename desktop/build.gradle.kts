@@ -124,7 +124,11 @@ val CLEANS_BESIDE = "-XX:+ExplicitGCInvokesConcurrent"
 
 tasks.test {
     jvmArgs(SENDS_ORIGIN)
-    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+    testLogging {
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        // (so that a run that stops says at which test)
+        events("started", "failed", "skipped")
+    }
     dependsOn(appLibraries)
     systemProperty("compose.application.resources.dir", layout.buildDirectory.dir("app-resources/common").get().asFile.path)
 }

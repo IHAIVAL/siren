@@ -43,7 +43,27 @@ jobs:
         working-directory: desktop/native
         run: cargo fmt --check && cargo clippy --locked --workspace --all-targets -- -D warnings && cargo test --locked --workspace
       - name: Tests and the app
-        run: ./gradlew --no-daemon -p desktop test handOver
+        run: |
+          # (the tests take six minutes; now and then they stopped here without a word until the job's time was up)
+          (
+            seen=0
+            while sleep 20; do
+              pid=$("$JAVA_HOME/bin/jps" -l | awk '/GradleWorkerMain/ { print $1; exit }')
+              if [ -z "$pid" ]; then seen=0; continue; fi
+              seen=$((seen + 20))
+              if [ $seen -ge 720 ]; then
+                echo "::error::the tests have not ended after 12 minutes: this is where they were"
+                "$JAVA_HOME/bin/jstack" -l "$pid"
+                taskkill //F //PID "$pid"
+                break
+              fi
+            done
+          ) &
+          WATCH=$!
+          CODE=0
+          ./gradlew --no-daemon -p desktop test handOver || CODE=$?
+          kill $WATCH || true
+          exit $CODE
       # (after a failed test too: the core alone takes ten minutes here)
       - uses: actions/cache/save@v4
         if: always() && steps.cache.outputs.cache-hit != 'true'
