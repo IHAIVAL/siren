@@ -158,7 +158,8 @@ class UnifiedPicks(private val m: BrowseModel) {
 
     /** Spotify's home as its web player tells it (6 h); [ask] false: as it was kept. It may take as long as that page takes to start. */
     fun spotifyHome(ask: Boolean): SpotifyHome = SpotifyHome.of(runCatching {
-        if (ask) m.spotify.web(SpotifyHome.PATH, true) else m.spotify.fromSaved { m.spotify.web(SpotifyHome.PATH, false) }
+        // (one at a time, as in [daily]: the user's name comes while the first answer is on its way, and the row is read again)
+        if (ask) synchronized(asking.getOrPut(SpotifyHome.PATH) { Any() }) { m.spotify.web(SpotifyHome.PATH, true) } else m.spotify.fromSaved { m.spotify.web(SpotifyHome.PATH, false) }
     }.getOrNull())
 
     // ---- 추천 플레이리스트
