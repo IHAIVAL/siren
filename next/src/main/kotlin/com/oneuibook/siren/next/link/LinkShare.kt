@@ -5,6 +5,7 @@ import com.oneuibook.siren.next.core.ffi.PhoneSong
 import com.oneuibook.siren.next.core.ffi.PlaylistEdit
 import com.oneuibook.siren.next.core.ffi.Server
 import com.oneuibook.siren.next.core.ffi.ShareHome
+import com.oneuibook.siren.next.core.ffi.SirenLink
 import com.oneuibook.siren.next.core.ffi.Thing
 import com.oneuibook.siren.next.core.ffi.Timing
 import com.oneuibook.siren.next.core.wire
@@ -33,14 +34,18 @@ class LinkShare(private val app: SirenApp) {
     val status: StateFlow<Status> = flow
 
     fun install() {
-        val link = app.link.core
-        app.playlists.device = { app.link.myId }
-        link.keepSame(app.playlists.core(), app.sync.core(), app.lyricPins.dir.path.wire(), File(app.filesDir, LYRIC_STAMPS).path.wire(), Home())
-        app.playlists.changed = { link.changedHere(Thing.PLAYLIST, it.wire()) }
-        app.lyricPins.changed = { link.changedHere(Thing.LYRICS_LINK, it.wire()) }
-        app.lyricOffsets.changed = { link.changedHere(Thing.LYRICS_TIMING, it.value.wire()) }
-        app.net.changed = { link.changedHere(Thing.SERVER, it) }
+        val link = app.link
+        app.playlists.device = { link.myId }
+        link.again = ::keepSame
+        keepSame(link.core)
+        app.playlists.changed = { link.core.changedHere(Thing.PLAYLIST, it.wire()) }
+        app.lyricPins.changed = { link.core.changedHere(Thing.LYRICS_LINK, it.wire()) }
+        app.lyricOffsets.changed = { link.core.changedHere(Thing.LYRICS_TIMING, it.value.wire()) }
+        app.net.changed = { link.core.changedHere(Thing.SERVER, it) }
     }
+
+    private fun keepSame(core: SirenLink) =
+        core.keepSame(app.playlists.core(), app.sync.core(), app.lyricPins.dir.path.wire(), File(app.filesDir, LYRIC_STAMPS).path.wire(), Home())
 
     private inner class Home : ShareHome {
         override fun now() = System.currentTimeMillis()
