@@ -2,8 +2,7 @@ package com.mocharealm.accompanist.lyrics.ui.internal.text
 
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
-
-internal const val EmergencyBreakPenalty = 1_000_000_000.0
+import com.oneuibook.siren.next.ui.LineWrap
 
 /** Insert explicit, balanced breaks at Unicode line opportunities before Compose lays out text. */
 internal fun wrapTextWithBalancedLineBreaks(
@@ -63,7 +62,7 @@ internal fun balancedTextLineBreaks(
     measurer: TextMeasurer,
 ): IntArray? {
     if (text.isEmpty()) return intArrayOf(0)
-    val legal = lineBreakBoundaries(text, localeTag).toSet()
+    val ranks = LineWrap.ranks(text, lineBreakBoundaries(text, localeTag))
     val graphemes = graphemeBoundaries(text)
     val layout = measurer.measure(text, style, softWrap = false)
     val widthPrefix = FloatArray(text.length + 1)
@@ -88,7 +87,7 @@ internal fun balancedTextLineBreaks(
     val candidates = buildList {
         for (offset in 1 until text.length) {
             if (!graphemes[offset]) continue
-            add(LineBreakCandidate(offset, if (offset in legal) 0.0 else EmergencyBreakPenalty))
+            add(LineBreakCandidate(offset, ranks[offset]))
         }
     }
     return balancedLineBreaks(text.length, candidates, maxWidth) { start, end ->

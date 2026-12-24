@@ -21,6 +21,7 @@ import com.mocharealm.accompanist.lyrics.ui.profile.LyricsProfile
 import com.mocharealm.accompanist.lyrics.ui.preparation.MeasuredLyricsLine
 import com.mocharealm.accompanist.lyrics.ui.internal.text.resolveProfiles
 import com.mocharealm.accompanist.lyrics.ui.internal.text.isRtl
+import com.oneuibook.siren.next.ui.LineWrap
 
 private data class PreparedAtom(
     val profile: LyricsProfile,
@@ -719,7 +720,7 @@ private fun appendBalancedRows(
 ) {
     if (start >= end) return
     val text = buildString { for (index in start until end) append(atoms[index].sourceText) }
-    val legalOffsets = lineBreakBoundaries(text, localeTag).toSet()
+    val ranks = LineWrap.ranks(text, lineBreakBoundaries(text, localeTag))
     val atomOffsets = IntArray(end - start + 1)
     for (index in start until end) {
         atomOffsets[index - start + 1] =
@@ -728,18 +729,11 @@ private fun appendBalancedRows(
     val candidates = mutableListOf<LineBreakCandidate>()
     for (offset in 1 until end - start) {
         val textOffset = atomOffsets[offset]
-        val nextText = atoms[start + offset].sourceText
+        // (a piece that begins with spaces: as well as after them, the row's end is the same)
         var whitespaceEnd = textOffset
         while (whitespaceEnd < text.length && text[whitespaceEnd].isWhitespace()) whitespaceEnd++
-        val legal =
-            textOffset in legalOffsets ||
-                (nextText.firstOrNull()?.isWhitespace() == true &&
-                    legalOffsets.any { it in textOffset..whitespaceEnd })
         candidates.add(
-            LineBreakCandidate(
-                offset,
-                if (legal) 0.0 else EmergencyBreakPenalty,
-            )
+            LineBreakCandidate(offset, (textOffset..whitespaceEnd).minOf { ranks[it] })
         )
     }
     val widths = FloatArray(end - start + 1)
