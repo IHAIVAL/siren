@@ -1,6 +1,5 @@
 package com.oneuibook.siren.next.browse
 
-import androidx.compose.animation.core.DeferredTransitionState
 import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloat
@@ -14,6 +13,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -45,6 +45,7 @@ import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.requireDensity
 import androidx.compose.ui.node.requireGraphicsContext
 import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
@@ -109,6 +110,18 @@ internal class Spot(val uri: String, val route: Route, /** The pane's size then.
     var lost = false
     /** The way back a finger has taken it, 0..[Grow.PEEK]. */
     var peek by mutableFloatStateOf(0f)
+    /** Whether its page goes into the tile and out of it now; false: aside, as every other page. */
+    var on by mutableStateOf(true)
+    /** Its page is on its way back, or was last. */
+    var left by mutableStateOf(false)
+
+    /** Where the page [me] of this tile stands while [at] is the page shown: 0 in the tile, 1 the whole pane. */
+    fun standing(me: Shown, at: Shown): Float = when {
+        at == me || !on -> 1f
+        at.tab == me.tab && at.depth != me.depth -> if (at.depth < me.depth) 0f else 1f
+        // (another page in its place, another tab: one on its way back goes on)
+        else -> if (left) 0f else 1f
+    }
 
     fun moved(at: Rect, round: Float) { this.at = at; this.round = round }
     fun copy(route: Route) = Spot(uri, route, pane, tile, at, round)
@@ -178,9 +191,11 @@ internal class TileGrow {
     /** Whether going between the pages [a] and [b] is a page growing out of its tile or back; otherwise as every other. */
     fun choose(a: Shown, b: Shown): Boolean {
         val (lower, upper) = if (a.depth < b.depth) a to b else b to a
-        move?.let { if (it.lower == lower && it.upper == upper) return true }
+        move?.let { if (it.lower == lower && it.upper == upper) { it.spot.left = b == lower; return true } }
         val s = if (lower.tab == upper.tab && upper.depth == lower.depth + 1) spotOf(upper) else null
-        if (s == null || s.pane != pane?.takeIf { it.isAttached }?.size) { move = null; want(null); return false }
+        if (s == null || s.pane != pane?.takeIf { it.isAttached }?.size) { spotOf(upper)?.on = false; move = null; want(null); return false }
+        s.on = true
+        s.left = b == lower
         if (s.tile?.isAttached != true) s.tile = null
         s.lost = false
         move = Move(lower, upper, s)
@@ -238,7 +253,13 @@ internal class TileGrow {
         private set
 
     /** The user has just asked for another page. */
-    fun asks() { asked = System.nanoTime(); had = Composed.pages }
+    fun asks() { asked = clock(); had = Composed.pages }
+
+    /** When the page now asked for was: now, if [asks] was not told of it. */
+    fun askedAt(): Long { if (clock() - asked !in 0L..ASKED_NS) asks(); return asked }
+
+    /** The time of the frames ([withFrameNanos]). */
+    var clock: () -> Long = System::nanoTime
 
     /** How long after the tap the way that just began starts, and how far on it is in its first picture after that. */
     suspend fun look() {
@@ -248,6 +269,11 @@ internal class TileGrow {
         FrameStats.pageWaited(id, (start - asked).coerceAtLeast(0L), had)
         val next = withFrameNanos { it }
         FrameStats.pageShown(id, Grow.share((next - start) / 1e9f))
+    }
+
+    private companion object {
+        /** A tap longer ago than this asked for something else. */
+        const val ASKED_NS = 1_000_000_000L
     }
 
     /** Mostly within the pane, so that the page comes from (or goes to) something in sight. */
@@ -317,32 +343,36 @@ internal class TileNode(tile: Tile) : Modifier.Node(), DrawModifierNode, LayoutA
 
 /**
  * One page of the pane, [me], in [pages]: a page opened from a tile grows out of it and goes back into it; the page under
- * it stands still. While one is on its way only the page that stays takes touches.
+ * it stands still. While one is on its way only the page that stays takes touches, and none does while one is made ready
+ * for a tap.
  */
 @Composable
-internal fun GrownPage(grow: TileGrow, me: Shown, pages: Transition<Shown>, content: @Composable BoxScope.() -> Unit) {
+internal fun GrownPage(grow: TileGrow, flow: PageFlow, me: Shown, pages: Transition<Shown>, content: @Composable BoxScope.() -> Unit) {
+    if (!flow.live(me)) return
     val spot = remember(me) { grow.spotOf(me) }
-    val way = pages.animateFloat({ Grow.WAY }, "way") { if (grow.move?.upper == me && grow.move?.lower == it) 0f else 1f }
+    val way = pages.animateFloat({ Grow.WAY }, "way") { spot?.standing(me, it) ?: 1f }
     fun q(s: Spot) = way.value * (1f - s.peek)
+    val seen = me in flow.seen
     DisposableEffect(me) { onDispose { grow.gone(me) } }
-    Box(Modifier.fillMaxSize().then(if (spot != null) Modifier.graphicsLayer { with(grow) { lay(spot, q(spot)) } } else Modifier)
+    Box(Modifier.fillMaxSize().graphicsLayer { if (me !in flow.seen) alpha = flow.faint() else if (spot != null) with(grow) { lay(spot, q(spot)) } }
+        .then(if (seen) Modifier else Modifier.clearAndSetSemantics { })
         .onPlaced { grow.placed(me) }
         .pointerInput(me) {
             awaitPointerEventScope {
                 while (true) {
                     val e = awaitPointerEvent(PointerEventPass.Initial)
-                    if (grow.move != null && pages.targetState != me) e.changes.forEach { it.consume() }
+                    if (flow.making != null && flow.peeked == null || grow.move != null && pages.targetState != me) e.changes.forEach { it.consume() }
                 }
             }
         }, propagateMinConstraints = true) { content() }
     if (spot != null) Spacer(Modifier.fillMaxSize().graphicsLayer {
         val q = q(spot)
-        val a = if (spot.lost) 0f else Grow.tile(q)
+        val a = if (spot.lost || me !in flow.seen) 0f else Grow.tile(q)
         if (a > 0f) with(grow) { lay(spot, q) }
-        alpha = if (spot.lost) 0f else a
+        alpha = a
     }.drawBehind {
         val q = q(spot)
-        if (spot.lost || Grow.tile(q) <= 0f) return@drawBehind
+        if (spot.lost || me !in flow.seen || Grow.tile(q) <= 0f) return@drawBehind
         val pic = spot.tile?.picture ?: return@drawBehind
         val b = Grow.box(spot.at, spot.round, size.width, size.height, q)
         if (pic.size.width > 0) scale(b.at.width / pic.size.width / b.scale, pivot = Offset.Zero) { drawLayer(pic) }
@@ -350,13 +380,13 @@ internal fun GrownPage(grow: TileGrow, me: Shown, pages: Transition<Shown>, cont
 }
 
 /** A finger swiping back on the page on top: a page grown out of a tile gives way a little before it is let go. */
-internal class BackPeek(private val m: BrowseModel, private val flow: DeferredTransitionState<Shown>, private val scope: CoroutineScope) {
+internal class BackPeek(private val m: BrowseModel, private val flow: PageFlow, private val scope: CoroutineScope) {
     private var on: TileGrow.Move? = null
     private var from = 0f
     private var back: Job? = null
 
     fun start() {
-        val top = flow.targetState
+        val top = flow.state.targetState
         val s = m.stack(top.tab)
         // (a Back that is not the page's: the account popup's, the player's beside it)
         if (m.accountOpen || m.backHeld?.invoke() == true || top.route == null || s.lastOrNull() != top.route) return
@@ -365,7 +395,7 @@ internal class BackPeek(private val m: BrowseModel, private val flow: DeferredTr
         back?.cancel()
         on = m.grow.move
         from = on?.spot?.peek ?: 0f
-        flow.defer(under)
+        flow.peek(under)
     }
 
     fun move(progress: Float) { on?.spot?.let { it.peek = from + (Grow.PEEK - from) * progress.coerceIn(0f, 1f) } }
@@ -378,7 +408,7 @@ internal class BackPeek(private val m: BrowseModel, private val flow: DeferredTr
         on = null
         back = scope.launch {
             animate(mv.spot.peek, 0f, animationSpec = Grow.WAY) { v, _ -> mv.spot.peek = v }
-            if (flow.pendingTargetState == mv.lower && flow.targetState == mv.upper) flow.animateTo(mv.upper)
+            flow.unpeek(mv.lower)
         }
     }
 }

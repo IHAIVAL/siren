@@ -70,11 +70,11 @@ class CiderMotionAlbumTest : SmallMotionRig() {
         val from = tile()
         val bar = Dock.drawn!!.mini!!
         press(from.cx to from.cy)
-        // the first frame is the tile itself: its place and its picture (it is held 4 % smaller by the finger)
+        // the first frame is the tile itself: its place and its picture (it is held 4 % smaller by the finger). It comes
+        // once the page is made and a frame has come on time (docs/ALBUM_STUTTER_PLAN.md S1, CiderMotionStartTest)
         frame()
         assertTrue("open ${m.stack()}", m.stack().size == 1)
-        frame()
-        var last = moving() ?: throw AssertionError("nothing moves: ${pages()}")
+        var last = begins()
         assertTrue("out of the tile: $last of $from", abs(last.l - from.l) < 0.05f * from.w && abs(last.t - from.t) < 0.05f * from.w && abs(last.w - from.w) < 0.05f * from.w)
         val first = look(from)
         assertTrue("the tile's own picture: ${first.off(Look(from, before.part(from), dd))}", first.off(Look(from, before.part(from), dd)) < 14f)
@@ -99,7 +99,7 @@ class CiderMotionAlbumTest : SmallMotionRig() {
         assertNull(m.grow.move)
 
         act.onBackPressedDispatcher.onBackPressed()
-        frame(2); last = window; frames = 0
+        last = begins(); frames = 0
         while (true) {
             frame(); frames++
             val p = moving() ?: break
@@ -236,6 +236,9 @@ class CiderMotionAlbumTest : SmallMotionRig() {
         }
         assertEquals(1f, Grow.tile(0f), 0f); assertEquals(0f, Grow.tile(Grow.TILE_GONE), 0f); assertEquals(0f, Grow.tile(1f), 0f)
     }
+
+    /** The first frame of a way: the page where it starts. */
+    private fun begins(): LBox { repeat(8) { frame(); moving()?.let { return it } }; throw AssertionError("nothing moves: ${pages()}") }
 
     /** [box] of this picture. */
     private fun Look.part(box: LBox) = android.graphics.Bitmap.createBitmap(b, (box.l * d).toInt(), (box.t * d).toInt(), (box.w * d).toInt(), (box.h * d).toInt())

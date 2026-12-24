@@ -5,7 +5,6 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.DeferredTransitionState
 import androidx.compose.animation.core.rememberDeferredTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -34,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
@@ -77,12 +77,12 @@ fun BrowseHost(
         // the route is part of what is shown, so a leaving page stays itself)
         val key = Shown(m.tab, stack.size, stack.lastOrNull())
         // (3.15.0: a page opened from a tile grows out of it and goes back into it, [TileGrow]; while a finger swipes
-        // back, the page under it is made ready behind the one on top, which stays the one shown)
-        val flow = remember(m) { DeferredTransitionState(key) }
-        if (flow.targetState != key) {
-            if (m.grow.choose(flow.targetState, key)) m.grow.began(out = key.depth > flow.targetState.depth)
-            flow.animateTo(key)
-        }
+        // back, the page under it is made ready behind the one on top, which stays the one shown. 3.16.1: a page is made
+        // ready before its way starts, [PageFlow])
+        val flow = remember(m) { PageFlow(key, m.grow) }
+        flow.hz = LocalView.current.display?.refreshRate?.takeIf { it >= 30f } ?: 60f
+        flow.want(key)
+        LaunchedEffect(flow.making) { flow.made() }
         LaunchedEffect(m.grow.ways) { m.grow.look() }
         val ui = rememberCoroutineScope()
         val peek = remember(flow) { BackPeek(m, flow, ui) }
@@ -110,26 +110,21 @@ fun BrowseHost(
         val pagePad = remember(padding, pick == null) { if (pick == null) padding else FootPadding(padding) { padding.calculateBottomPadding() + SongPick.ROOM_DP.dp } }
         Box(modifier) {
             val ease = CubicBezierEasing(0.2f, 0f, 0f, 1f)
-            val pages = rememberDeferredTransition(flow, "pages")
-            LaunchedEffect(pages.currentState, pages.targetState, flow.pendingTargetState) {
-                if (pages.currentState == pages.targetState && flow.pendingTargetState == null) m.grow.rest()
-            }
-            // (which page is over which: one grown out of a tile stays over the page the tile is on, both ways)
-            val over = remember(m) { HashMap<Shown, Float>() }
+            val pages = rememberDeferredTransition(flow.state, "pages")
+            LaunchedEffect(pages.currentState, pages.targetState, flow.peeked) { if (flow.still) flow.rest() }
             pages.AnimatedContent(Modifier.fillMaxSize().onPlaced { m.grow.pane = it }.then(if (pick != null) Modifier.glassSource(pickBack) else Modifier), transitionSpec = {
                 val forward = targetState.tab == initialState.tab && targetState.depth > initialState.depth
                 val back = targetState.tab == initialState.tab && targetState.depth < initialState.depth
-                val out = m.grow.rises(initialState, targetState); val into = m.grow.rises(targetState, initialState)
-                val z = (over[initialState] ?: 0f) + (if (out) 1f else if (into) -1f else 0f)
-                over.keys.retainAll(setOf(initialState, targetState))
-                over[targetState] = z
-                if (out || into) ContentTransform(EnterTransition.None, ExitTransition.KeepUntilTransitionsFinished, z, null)
+                val z = flow.height(targetState)
+                // (a page being made ready stands where it will be; how it comes is chosen when it does)
+                val waits = targetState == flow.state.pendingTargetState
+                if (waits || m.grow.rises(initialState, targetState) || m.grow.rises(targetState, initialState)) ContentTransform(EnterTransition.None, ExitTransition.KeepUntilTransitionsFinished, z, null)
                 else when {
                     forward -> (slideInHorizontally(tween(350, easing = ease)) { it / 4 } + fadeIn(tween(250))) togetherWith fadeOut(tween(200))
                     back -> fadeIn(tween(250)) togetherWith (slideOutHorizontally(tween(300, easing = ease)) { it / 4 } + fadeOut(tween(200)))
                     else -> fadeIn(tween(180)) togetherWith fadeOut(tween(120))
                 }.apply { targetContentZIndex = z }
-            }) { me -> GrownPage(m.grow, me, pages) {
+            }) { me -> GrownPage(m.grow, flow, me, pages) {
                 val (tab, depth, route) = me
                 @Suppress("NAME_SHADOWING") val padding = pagePad
                 // the wash behind home and explore, and every page opened from explore (old AlbumTint / Page.albumWash)
