@@ -82,6 +82,7 @@ class Car(private val app: SirenApp) : CarDesk.Port {
         was = on
         // (the car takes the phone's sound by itself; an output picked for this phone's own songs would keep them out of it)
         if (on) app.routes.release() else { desk.left(); given.clear(); app.io.execute { CarArt.forget(app) } }
+        app.lockLyrics.follow()
         app.sessionPlayer.changed()
         buttons()
         app.dormant.look()
@@ -216,6 +217,9 @@ class Car(private val app: SirenApp) : CarDesk.Port {
         }
     }
 
+    /** Settings > 가사: the line being sung on the car's playing screen; null: no car is on. */
+    fun lyricLine(): Boolean? = if (on) app.browse.prefs.getBoolean(LYRIC_LINE, false) else null
+
     // ---- what the desk asks
 
     override val state: PlayerState get() = app.store.value
@@ -266,12 +270,15 @@ class Car(private val app: SirenApp) : CarDesk.Port {
             .append(if (it.print.isEmpty()) "" else "\n    certificate " + it.print) } ?: sb.append(" none since the app started")
         sb.append("\ncar connected: ").append(on).append(", Android Auto says: ").append(projecting ?: "nothing")
         sb.append("\nlists read (last 12): ").append(reads.toList().ifEmpty { listOf("none") }.joinToString(" | "))
+        sb.append("\nlyric line in the car: ").append(if (app.browse.prefs.getBoolean(LYRIC_LINE, false)) "on" else "off")
         sb.append("\npictures handed over: ").append(CarArt.served).append(", refused or not read: ").append(CarArt.missed)
         sb.append("\nin-app Spotify player without a window: ").append(if (alone) "allowed" else "off").append(", last: ").append(prefs.getString(ALONE_LAST, null) ?: "never made")
         return (if (on) "connected" else if (callers.answers().any { it.pkg == CarCallers.AUTO && it.ok }) "was connected" else "not connected since the app started") to sb.toString()
     }
 
     companion object {
+        /** Off until it is switched on (user 12-25 00:22 KST, "ㅇㅇ" to: off by default, a switch in Settings). */
+        const val LYRIC_LINE = "car_lyric_line"
         /** A music server's song, by the player's id of it. */
         private const val SERVER = "local:net."
         private const val ALONE = "alone"

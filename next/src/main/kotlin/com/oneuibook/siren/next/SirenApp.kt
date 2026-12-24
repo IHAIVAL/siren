@@ -810,9 +810,8 @@ class SirenApp : Application() {
         }
         // (2.5.2 B-3) the lyric line on the lock screen (standard session metadata), when Settings > Lyrics turns it on
         lockLyrics = com.oneuibook.siren.next.playback.LockLyrics(prefs, { store.value }, { id -> lyrics.lyrics.value[id] },
-            { id -> lyricOffsets.shiftOf(id) }, SystemClock::elapsedRealtime, { ms, f -> main.postDelayed(f, ms) }, { sessionPlayer.changed() })
-        // (not on the car's screen: off there unless switched on for the car, and that switch comes with AA3, docs/ANDROID_AUTO_PLAN.md 7.2)
-        sessionPlayer.lyricLine = { if (car.on) null else lockLyrics.line }
+            { id -> lyricOffsets.shiftOf(id) }, SystemClock::elapsedRealtime, { ms, f -> main.postDelayed(f, ms) }, { sessionPlayer.changed() }, { car.lyricLine() })
+        sessionPlayer.lyricLine = { lockLyrics.line }
         scope.launch { store.state.collect { lockLyrics.follow() } }
         // (the remote's card takes a cover as soon as it is there)
         scope.launch { art.ready.collect { remoteCard.look() } }
