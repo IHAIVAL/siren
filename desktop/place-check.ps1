@@ -114,7 +114,8 @@ Must "Defender finds nothing in it" ($LASTEXITCODE -eq 0)
 # (as on the user's PC on 12-23: Siren opened without it, and only YouTube Music's songs did not play)
 Say "one with a file missing"
 Waiting "99.0.5"
-$jar = Get-ChildItem "$root\new\app" -Filter ktor-client-java*.jar | Select-Object -First 1
+$jar = Get-ChildItem "$root\new\app" -Filter ktor-client-core*.jar | Select-Object -First 1
+if (!$jar) { throw "no such file to leave out" }
 $jar | Remove-Item
 Place "$root\new"
 Must "without $($jar.Name) it takes no place: $(Version), $(Listed)" ($jar -and (Version) -eq "99.0.0" -and (Listed) -eq "99.0.0")
