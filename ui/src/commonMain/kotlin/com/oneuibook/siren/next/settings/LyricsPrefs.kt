@@ -17,6 +17,8 @@ class LyricsPrefs(private val prefs: SharedPreferences, private val korean: () -
         const val SCALE = "lyrics_scale"
         const val ORDER_SYNC = "lyrics_order_sync"
         const val ORDER_FILL = "lyrics_order_fill"
+        /** The saved synced order was dragged into place since Apple comes first ([order]). */
+        const val APPLE_FIRST = "lyrics_apple_first"
         const val SCALE_MIN = 0.8f
         const val SCALE_MAX = 1.5f
 
@@ -125,7 +127,8 @@ class LyricsPrefs(private val prefs: SharedPreferences, private val korean: () -
         // (yure.me came in 12-07, first: an order saved before it gets it on top, user "출처 우선에 yure.me도 추가")
         if (!sync && kept.isNotEmpty() && "yure" !in kept) kept = listOf("yure") + kept
         // (Apple Music's TTML came in 0.0.17, first: a synced order saved before it gets it on top, on by default)
-        if (sync && kept.isNotEmpty() && "apple_ttml" !in kept) kept = listOf("apple_ttml") + kept
+        // (and one saved with it lower down, before user 12-24 "싱크가사 최우선이 애플이어야 하는데": on top, until dragged again)
+        if (sync && kept.isNotEmpty() && ("apple_ttml" !in kept || !prefs.getBoolean(APPLE_FIRST, false))) kept = listOf("apple_ttml") + (kept - "apple_ttml")
         // (upstream Prism's sources came in 12-12: an order saved before them gets them right after Apple's TTML)
         val newer = com.oneuibook.siren.next.lyrics.MoreSync.IDS.filter { it !in kept }
         if (sync && kept.isNotEmpty() && newer.isNotEmpty()) kept.indexOf("apple_ttml").let { i -> kept = kept.take(i + 1) + newer + kept.drop(i + 1) }
@@ -158,7 +161,8 @@ class LyricsPrefs(private val prefs: SharedPreferences, private val korean: () -
     fun setOrder(sync: Boolean, ids: List<String>) {
         val all = if (sync) SYNC else FILL
         val l = ids.filter { it in all }.distinct()
-        prefs.edit().putString(if (sync) ORDER_SYNC else ORDER_FILL, (l + all.filter { it !in l }).joinToString(",")).apply(); changed()
+        prefs.edit().putString(if (sync) ORDER_SYNC else ORDER_FILL, (l + all.filter { it !in l }).joinToString(","))
+            .apply { if (sync) putBoolean(APPLE_FIRST, true) }.apply(); changed()
     }
 
     /** What the player asks, in order: the switched-on providers of the group (none when online lyrics are off). */
