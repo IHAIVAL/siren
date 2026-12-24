@@ -65,10 +65,14 @@ internal fun Modifier.pictureWhile(moves: () -> Boolean): Modifier = graphicsLay
     compositingStrategy = if (PAGES_AS_PICTURES && moves() && !Without.PAGE_PICTURE.now) CompositingStrategy.Offscreen else CompositingStrategy.Auto
 }
 
-/** [place] at a place on its way: read as it is laid out, so a movement composes nothing for it. */
-fun Modifier.placed(at: () -> LBox): Modifier = this.layout { m, _ ->
+/**
+ * [place] at a place on its way: read as it is laid out, so a movement composes nothing for it. To its parent it is as large as
+ * the room it was given, whatever it is on the way: another size on each step had the parent laid out again, and everything
+ * beside this one (the pages under the player, with home's glass) told its place anew (docs/PLAYER_STUTTER_PLAN.md T3).
+ */
+fun Modifier.placed(at: () -> LBox): Modifier = this.layout { m, room ->
     val b = at()
     val w = b.w.coerceAtLeast(0f).dp.roundToPx(); val h = b.h.coerceAtLeast(0f).dp.roundToPx()
     val p = m.measure(Constraints.fixed(w, h))
-    layout(w, h) { at().let { p.placeRelative(it.l.dp.roundToPx(), it.t.dp.roundToPx()) } }
+    layout(if (room.hasBoundedWidth) room.maxWidth else w, if (room.hasBoundedHeight) room.maxHeight else h) { at().let { p.placeRelative(it.l.dp.roundToPx(), it.t.dp.roundToPx()) } }
 }

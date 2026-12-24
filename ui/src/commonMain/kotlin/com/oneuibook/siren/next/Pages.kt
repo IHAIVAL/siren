@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.shape.RoundedCornerShape
 import com.oneuibook.siren.next.look.glassSource
 import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.runtime.Composable
@@ -16,7 +15,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -150,11 +155,20 @@ internal fun Pages(
  * The pages [open] of the way under the player ([UnderPlayer]); as if nothing were here while it is shut. On the way they are
  * one picture that is made smaller, not drawn again at each size (docs/ALBUM_STUTTER_PLAN.md S2): a layer of its own within
  * this one, made before the way starts and not touched on it (docs/PLAYER_STUTTER_PLAN.md T1).
+ *
+ * The picture is drawn smaller; the pages themselves stay where they are. As a layer's own scale each step of the way was
+ * another place in the window for everything on them: every glass tile of home looked again at what lies behind it and was
+ * drawn anew, and all of the page was entered again in Compose's list of places (12 % and 6 % of the main thread's time on the
+ * user's 3.17.0, docs/PLAYER_STUTTER_PLAN.md §10, T3).
  */
-private fun Modifier.underPlayer(open: () -> Float): Modifier = graphicsLayer {
+private fun Modifier.underPlayer(open: () -> Float): Modifier = graphicsLayer { }.drawWithContent {
     val k = open()
-    if (k <= 0f) return@graphicsLayer
-    scaleX = UnderPlayer.scale(k); scaleY = scaleX
-    shape = RoundedCornerShape(UnderPlayer.corner(k).dp)
-    clip = true
+    if (k <= 0f) { drawContent(); return@drawWithContent }
+    val pages = this
+    val s = UnderPlayer.scale(k)
+    val shape = Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, size), CornerRadius(UnderPlayer.corner(k).dp.toPx()))) }
+    withTransform({
+        scale(s, s)
+        clipPath(shape)
+    }) { pages.drawContent() }
 }

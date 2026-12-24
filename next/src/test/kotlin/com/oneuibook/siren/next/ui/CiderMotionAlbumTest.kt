@@ -208,7 +208,10 @@ class CiderMotionAlbumTest : SmallMotionRig() {
         m.select(Tab.HOME); settle(900)
         m.notePlaying("spotify:album:gone1", "Gone Album", null); settle(900)
         val t = nodes().first { n -> n.config.getOrNull(SemanticsProperties.TestTag) == com.oneuibook.siren.next.browse.TAG_RECENT }.let { dp(it.boundsInRoot) }
-        press(t.l + 80f to t.cy); frame(3)
+        // (what comes for the page as it is made ready holds its way back by a frame, [PageFlow.made]: the answer about this
+        // one comes from a thread of its own, on whichever of the first frames)
+        press(t.l + 80f to t.cy)
+        for (i in 0 until 6) { frame(); if (m.grow.move != null) break }
         assertEquals("spotify:album:gone1", m.grow.move?.spot?.uri)
         settle(1200)
         // (the grid's newer places have pushed it out meanwhile)
