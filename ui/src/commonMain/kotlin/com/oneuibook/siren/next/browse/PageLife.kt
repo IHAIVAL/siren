@@ -9,6 +9,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LongState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +28,7 @@ import com.oneuibook.siren.next.look.Moving
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -42,13 +44,13 @@ import kotlin.coroutines.resume
  */
 @Stable
 internal class PageLife(internal val flow: PageFlow, val me: Shown) {
-    /** Another page is on it; until it stands on top again, which is the end of the way back to it ([PageEffect]). */
+    /** Another page is on it, or the player over all of them; until it stands on top again, which is the end of the way back to it ([PageEffect]). */
     var covered by mutableStateOf(under())
         private set
-    /** Something of it can be seen. */
+    /** Something of it can be seen, as far as the pages go. */
     var inSight by mutableStateOf(sight())
         private set
-    private fun under() = Snapshot.withoutReadObservation { flow.kept == me }
+    private fun under() = Snapshot.withoutReadObservation { flow.kept == me || flow.beneath }
     private fun sight() = Snapshot.withoutReadObservation { me in flow.seen }
     /** Where it is has changed. */
     fun look() { covered = under(); inSight = sight() }
@@ -115,6 +117,23 @@ internal fun <T> whileSeen(v: T): T {
     if (life?.inSight != false) { held = v; return v }
     if (held != v) LaunchedEffect(v) { delay(Moving.REST_MS); Moving.rest(); held = v }
     return held
+}
+
+/**
+ * This state for what is drawn only while it is [seen]: under the player open over all of it the last value stays, and a new
+ * one is taken once it has stopped changing and nothing moves, so that a song's change composes nothing there, and neither
+ * does the player's way down.
+ */
+@Composable
+internal fun <T> StateFlow<T>.collectWhileSeen(seen: () -> Boolean): State<T> {
+    val out = remember(this) { mutableStateOf(value) }
+    LaunchedEffect(this, seen) {
+        snapshotFlow(seen).collectLatest { on ->
+            if (on) collect { out.value = it }
+            else collectLatest { v -> if (out.value != v) { delay(Moving.REST_MS); Moving.rest(); out.value = v } }
+        }
+    }
+    return out
 }
 
 /** The keys and the mouse as the page [life] is told of them: under another page it takes no focus, as under a finger. */

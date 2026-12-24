@@ -30,6 +30,7 @@ import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.ui.Dock
 import com.oneuibook.siren.next.ui.rememberBarFold
 import com.oneuibook.siren.next.browse.LocalPageHead
+import com.oneuibook.siren.next.browse.collectWhileSeen
 import com.oneuibook.siren.next.browse.pageStart
 import com.oneuibook.siren.next.ui.BottomBar
 
@@ -70,7 +71,10 @@ internal fun Pages(
     openPlayer: () -> Unit,
 ) {
     val m = app.browse
-    val s by app.store.state.collectAsState()
+    // (docs/ALBUM_STUTTER_PLAN.md S6: under the player standing open over all of them the pages stay made; what plays there
+    // composes nothing here until it rests)
+    val seen = remember(under) { { under() < 1f } }
+    val s by app.store.state.collectWhileSeen(seen)
     val collapses by m.nav.collapses.collectAsState()
     var folded by barFolded
     val fold = remember(collapses) {
@@ -130,11 +134,12 @@ internal fun Pages(
                 padding = pagePad, cover = cover, sheets = false,
                 // (2.5.1 A-1: home's glow rests while the full player covers the pages; beside them, in the split, it goes on.
                 // ALBUM_STUTTER_PLAN S2: from the first step of the player's way on)
-                paused = { under() > 0f || (!kind.split || rowRoom != null) && barCovered() })
+                paused = { under() > 0f || (!kind.split || rowRoom != null) && barCovered() },
+                beneath = remember(under) { { under().let { if (it >= 1f) true else if (it <= 0f) false else null } } })
         }
         top?.invoke(this, backdrop)
         if (bar) BottomBar(app, m, w, h, barFold, foot, tablet, openPlayer, Modifier.pageStart(head).offset { androidx.compose.ui.unit.IntOffset(0, -raise()) }, showMusic = music, windowW = win.w,
-            onOpenDrag = lift, onOpenRelease = letGo, backdrop = backdrop, miniCovered = barCovered, onMiniDown = miniDown, sink = { UnderPlayer.sink(under()) })
+            onOpenDrag = lift, onOpenRelease = letGo, backdrop = backdrop, miniCovered = barCovered, onMiniDown = miniDown, sink = { UnderPlayer.sink(under()) }, seen = seen)
     }
 }
 

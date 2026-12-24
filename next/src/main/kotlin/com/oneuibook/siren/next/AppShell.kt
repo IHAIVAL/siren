@@ -100,8 +100,7 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
     androidx.compose.runtime.SideEffect { com.oneuibook.siren.next.ui.StatusInk.theme = !dark }
     StatusInk.Apply(activity.window)
     // (2.5.0 round S1: ⋮ 스탠바이 모드, on while the player is open)
-    val playerOpen by remember { androidx.compose.runtime.computedStateOf { motion.open.targetValue >= 0.5f } }
-    com.oneuibook.siren.next.ui.Standby.Apply(activity.window, playerOpen)
+    com.oneuibook.siren.next.ui.Standby.Apply(activity.window) { motion.open.targetValue >= 0.5f }
 
     // the plateau's heart follows the liked songs the pages know; the playing cover's colour is the "album" accent
     val tid = s.track?.id
@@ -118,7 +117,11 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
         val on = (if (t.id.source == Source.SPOTIFY) t.id.local else t.id.value) in checks
         if (on != t.appLiked) app.store.update { it.copy(track = it.track?.copy(appLiked = on)) }
     }
-    LaunchedEffect(s.palette) { m.coverAccent = s.palette.corners.firstOrNull() ?: 0 }
+    LaunchedEffect(s.palette) {
+        // (it colours the pages and the bar: under the player open over them they have it once the song's change is over)
+        if (m.flow?.beneath == true) { kotlinx.coroutines.delay(com.oneuibook.siren.next.look.Moving.REST_MS); com.oneuibook.siren.next.look.Moving.rest() }
+        m.coverAccent = s.palette.corners.firstOrNull() ?: 0
+    }
     // (user 12-22: a tap on the new version's notification opens Settings > 정보 and offers it there; its own check then
     // stands for the daily one, so the offer comes once)
     val updateAsk by com.oneuibook.siren.next.settings.UpdateNotice.asked.collectAsState()
@@ -300,7 +303,7 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
             // (the pages make room for the player beside them once it is there, not on its way: b32 item 2; the music bar
             // is drawn until the player growing out of it covers it)
             val beside by remember(motion) { androidx.compose.runtime.computedStateOf { motion.open.value >= 1f } }
-            PlayerScreen(app, win, motion, host, plateau, barFolded = { barFolded.value && app.browse.nav.collapses.value }) { mod, besideW ->
+            PlayerScreen(app, win, motion, host, plateau, barFolded = { barFolded.value && app.browse.nav.collapses.value }, keepPages = true) { mod, besideW ->
                 val move = remember(besideW, motion) { if (besideW > 0f) com.oneuibook.siren.next.browse.SplitMove({ motion.open.value }, besideW) else null }
                 // (b83 item 7: an album page's moving cover stops under the player: a phone's player over the pages, the
                 // split's player at full screen)
@@ -308,7 +311,7 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
                     if (besideW > 0f) ({ motion.expand.value >= 1f }) else ({ motion.open.value >= com.oneuibook.siren.next.layout.Layout.GROW_OPAQUE })
                 }
                 androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.browse.LocalPagesCovered provides covered) {
-                    Pages(app, mod, win, kind, actions, beside, barFolded, barCovered, lift, letGo, move, miniDown = motion::drawAhead, under = under) { motion.run(motion.open, 1f) }
+                    Pages(app, mod, win, kind, actions, kind.split && beside, barFolded, barCovered, lift, letGo, move, miniDown = motion::drawAhead, under = under) { motion.run(motion.open, 1f) }
                 }
             }
         }

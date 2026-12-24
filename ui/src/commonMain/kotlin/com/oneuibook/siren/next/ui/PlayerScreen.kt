@@ -107,6 +107,12 @@ fun PlayerScreen(
     barFolded: () -> Boolean = { false },
     /** The window's own row the player grows out of; it is then never beside the pages but over them, the whole window (the PC's layout 3). */
     row: BarSpot? = null,
+    /**
+     * The pages stay made while the player stands open over all of the window, seen and touched by nobody, as a page under
+     * another one does (docs/ALBUM_STUTTER_PLAN.md S6): thrown away there, the whole page was made again in the first frames
+     * of every way down. They have to know it themselves ([com.oneuibook.siren.next.Pages]' `under`), and rest.
+     */
+    keepPages: Boolean = false,
     /** The browse pages in their box; the second value: how wide they are beside the open player, dp (0: no split here). */
     pages: @Composable (Modifier, Float) -> Unit,
 ) {
@@ -375,7 +381,14 @@ fun PlayerScreen(
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         // (the pages' width once the player stands beside them: on its way open they move what would jump then, b42)
         val pagesBeside = remember(win, share, splits) { if (splits) Layout.compute(win, com.oneuibook.siren.next.state.Progress(open = 1f), share).pages?.w ?: 0f else 0f }
-        Own { steps.pages?.let { pages(Modifier.place(it), pagesBeside) } }
+        Own {
+            val at = steps.pages
+            if (at != null || keepPages && !com.oneuibook.siren.next.look.Without.PAGE_UNDER.now) {
+                val box = at ?: win.box
+                val place = remember(box) { Modifier.place(box) }
+                Box(Modifier.placedWhen(at != null)) { pages(place, pagesBeside) }
+            }
+        }
         // (3.8.1: how light the player is behind the status bar and ⋮, and the split view's veil for the light pane)
         val topLight = remember { TopLight() }
         var veilPages by remember { mutableStateOf(false) }

@@ -23,6 +23,8 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.ci.FrameStats
 import com.oneuibook.siren.next.ui.LocalMenus
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
@@ -60,6 +62,8 @@ fun BrowseHost(
     sheets: Boolean = true,
     /** true while the pages are under the player, or it is on its way over them: what moves on them by itself (home's glow, the playing song's bars) holds. */
     paused: () -> Boolean = { false },
+    /** The player stands open over all of the pages (true), or is shut (false); null on its way: they stay as they are ([PageFlow.beneath]). */
+    beneath: () -> Boolean? = { false },
 ) {
     val ctx = LocalContext.current
     LaunchedEffect(Unit) { if (Images.dir == null) Images.dir = File(ctx.cacheDir, "browse_img") }
@@ -85,6 +89,7 @@ fun BrowseHost(
         flow.paused = paused
         flow.want(key)
         flow.keep(if (stack.isEmpty()) null else Shown(m.tab, stack.size - 1, stack.getOrNull(stack.size - 2)))
+        LaunchedEffect(flow, beneath) { snapshotFlow(beneath).collect { b -> if (b != null) flow.beneath = b } }
         LaunchedEffect(flow.making) { flow.made() }
         LaunchedEffect(flow.missing) { flow.fill() }
         LaunchedEffect(m.grow.ways) { m.grow.look() }
@@ -95,8 +100,10 @@ fun BrowseHost(
         val shown by rememberUpdatedState(homeShown)
         val home = remember { Shown(Tab.HOME, 0, null) }
         val breath = rememberWashBreath { shown && !paused() && flow.stands(home) && wash.seen }
-        // (a menu or a sheet over the pages takes Back itself, whichever of them was put on the screen last)
-        PeekingBackHandler(peek, enabled = LocalMenus.current?.open != true && (stack.isNotEmpty() || m.accountOpen || m.tab == Tab.SEARCH)) {
+        // (a menu or a sheet over the pages takes Back itself, whichever of them was put on the screen last; so does the
+        // player standing open over all of them)
+        val over by remember(beneath) { derivedStateOf { beneath() == true } }
+        com.oneuibook.siren.next.ui.Own { PeekingBackHandler(peek, enabled = !over && LocalMenus.current?.open != true && (stack.isNotEmpty() || m.accountOpen || m.tab == Tab.SEARCH)) {
             m.grow.asks()
             when {
                 m.accountOpen -> m.accountOpen = false
@@ -107,7 +114,7 @@ fun BrowseHost(
                 else -> if (m.backFirst?.invoke() != true) m.back()
             }
             peek.done()
-        }
+        } }
         // (user 12-13 "공용플리 직접 곡추가": while songs are picked for a shared playlist, the search tab's rows are check
         // boxes, its pages leave room at the foot for the pick bar, and the bar is the bottom bar's glass over them)
         val pick = m.songPick?.takeIf { m.tab == Tab.SEARCH }

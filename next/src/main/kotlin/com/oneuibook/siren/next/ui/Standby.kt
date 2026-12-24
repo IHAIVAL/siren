@@ -35,7 +35,9 @@ object Standby {
 
     /** One place in the app: standby follows [playerOpen] and is put on the window while it is on and the player open. */
     @androidx.compose.runtime.Composable
-    fun Apply(window: Window, playerOpen: Boolean) {
+    fun Apply(window: Window, open: () -> Boolean) {
+        // (read here: the tap that opens or shuts the player composed the whole shell for it)
+        val playerOpen by androidx.compose.runtime.remember(open) { androidx.compose.runtime.derivedStateOf(open) }
         androidx.compose.runtime.SideEffect { follow(playerOpen) }
         val active = on && playerOpen
         androidx.compose.runtime.DisposableEffect(active) {

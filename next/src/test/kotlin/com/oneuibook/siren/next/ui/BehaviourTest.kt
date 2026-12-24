@@ -358,7 +358,7 @@ abstract class BehaviourRig {
 
     // ---- what is on screen ----
 
-    private fun root(v: View): RootForTest? {
+    protected fun root(v: View): RootForTest? {
         if (v is RootForTest) return v
         if (v is ViewGroup) for (i in 0 until v.childCount) root(v.getChildAt(i))?.let { return it }
         return null

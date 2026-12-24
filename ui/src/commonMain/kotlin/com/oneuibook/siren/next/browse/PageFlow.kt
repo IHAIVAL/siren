@@ -47,6 +47,12 @@ internal class PageFlow(first: Shown, private val grow: TileGrow) {
     private fun tell() = here.values.forEach { it.look() }
     /** The player comes over the pages, or is there. */
     var paused: () -> Boolean = { false }
+    /**
+     * The player stands open over all of the pages, or is on its way down from there (docs/ALBUM_STUTTER_PLAN.md S6): they
+     * stay made under it, and the page shown rests as one under another page does ([PageLife.covered]).
+     */
+    var beneath = false
+        set(v) { if (field != v) { field = v; tell() } }
     /** Refreshes a second of the display. */
     var hz = 60f
     /** Goes up on each frame of the wait: the page made ready is drawn on every one, so that a late one shows. */
