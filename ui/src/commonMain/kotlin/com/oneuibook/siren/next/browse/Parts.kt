@@ -753,6 +753,11 @@ fun MessageCard(icon: BIcon, message: String, button: String? = null, onClick: (
     }
 }
 
+/** The way to sign in to Spotify where a page has nothing without it: [first] for who never did, or why it is asked again. */
+@Composable
+fun SpotifyCard(m: BrowseModel, a: BrowseActions, first: Int) =
+    MessageCard(BIcon.PROFILE, stringResource(if (m.auth?.lapsed == true) R.string.connect_again else first), stringResource(R.string.connect_spotify), a::login)
+
 /** A turning arc while a list loads (old Spinner), [heightDp] tall. */
 @Composable
 fun Spinner(heightDp: Int = 120) {

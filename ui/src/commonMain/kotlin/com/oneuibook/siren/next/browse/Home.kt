@@ -226,7 +226,7 @@ fun HomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refresh: 
     PageFrame(stringResource(R.string.tab_home), padding, avatar = { AccountButton(m) }, onRefresh = m::pullRefresh, refreshBusy = m::refreshBusy,
         titleExtra = { HomeTitlePill(m) }) {
         if (!m.loggedIn()) {
-            item { MessageCard(BIcon.PROFILE, ctx.getString(R.string.connect_message), ctx.getString(R.string.connect_spotify), a::login) }
+            item { SpotifyCard(m, a, R.string.connect_message) }
             return@PageFrame
         }
         item(key = "wait") { WaitNotice(m) }

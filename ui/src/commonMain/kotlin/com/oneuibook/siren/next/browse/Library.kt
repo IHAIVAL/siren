@@ -61,7 +61,7 @@ fun LibraryPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refres
             }
         }
         if (!m.loggedIn()) {
-            item { MessageCard(BIcon.PROFILE, ctx.getString(R.string.lib_signin), ctx.getString(R.string.connect_spotify), a::login) }
+            item { SpotifyCard(m, a, R.string.lib_signin) }
             return@PageFrame
         }
         item(key = "savedHead") { SectionTitle(ctx.getString(R.string.lib_recently_saved)) }

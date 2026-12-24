@@ -246,8 +246,8 @@ class SpotifyPc(private val io: Executor, private val backend: Backend,
             if (isToken(t)) run("window.sirenToken('$t')") else note("token", "odd")
         } catch (e: ApiError) {
             note("token", "${e.code}")
-            // (400 and 401: the kept sign-in is over; else Spotify only did not answer)
-            if (e.code == 400 || e.code == 401) { step = Step.SIGNED_OUT; backend.refused(); tell("token", "${e.code}") } else tell("offline", "${e.code}")
+            // (401: the kept sign-in is over; else Spotify only did not answer, or not for a reason of the user's)
+            if (e.code == 401) { step = Step.SIGNED_OUT; backend.refused(); tell("token", "${e.code}") } else tell("offline", "${e.code}")
         } catch (e: Exception) {
             note("token", e.javaClass.simpleName)
             tell("offline", "")

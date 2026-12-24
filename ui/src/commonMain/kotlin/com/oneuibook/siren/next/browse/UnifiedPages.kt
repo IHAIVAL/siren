@@ -217,8 +217,8 @@ fun UnifiedLibraryRoot(m: BrowseModel, a: BrowseActions, padding: PaddingValues)
                 GroupRow(stringResource(R.string.lib_episodes), BIcon.WAVE, onClick = { open(R.string.lib_episodes, "episodes") })
                 GroupRow(stringResource(R.string.lib_audiobooks), BIcon.LYRICS, onClick = { open(R.string.lib_audiobooks, "audiobooks") })
             }
-        } else if (ytm == null) item(key = "signin") {
-            MessageCard(BIcon.PROFILE, ctx.getString(R.string.lib_signin), ctx.getString(R.string.connect_spotify), a::login)
+        } else if (ytm == null || m.auth?.lapsed == true) item(key = "signin") {
+            SpotifyCard(m, a, R.string.lib_signin)
         }
         if (likes == null || likes.isNotEmpty()) {
             item(key = "savedHead") { SectionTitle(ctx.getString(R.string.lib_recently_saved)) }

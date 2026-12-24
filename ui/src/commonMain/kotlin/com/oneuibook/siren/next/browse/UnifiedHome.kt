@@ -224,7 +224,8 @@ fun UnifiedHomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
     val profile by m.profile.collectAsState()
     val checks by m.checks.collectAsState()
     val files = m.local?.state?.collectAsState()?.value
-    val spotify = m.loggedIn()
+    // (read again when Spotify is signed in or out)
+    val spotify = m.refresh >= 0 && m.loggedIn()
     PageEffect(Unit) {
         if (spotify) m.loadProfile()
         m.local?.let { if (!it.state.value.loaded) it.load() }
@@ -246,8 +247,9 @@ fun UnifiedHomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
     if (UnifiedRow.RANKINGS in rows) PageEffect(m.refresh) { val any = withContext(Dispatchers.IO) { RecapStore.recent(ctx, 1).isNotEmpty() }; whenLanded { mine = any } }
     PageFrame(stringResource(R.string.tab_home), padding, avatar = { AccountButton(m) }, onRefresh = { home.askAgain(); if (device) m.local?.reload() },
         refreshBusy = m::refreshBusy, titleExtra = { HomeTitlePill(m) }) {
-        if (!spotify && account == null && !device) {
-            item(key = "connect") { MessageCard(BIcon.PROFILE, ctx.getString(R.string.connect_message), ctx.getString(R.string.connect_spotify), a::login) }
+        // (a sign-in that Spotify ended is said also where the other sources fill the page: its rows would only be gone)
+        if (!spotify && (account == null && !device || m.auth?.lapsed == true)) {
+            item(key = "connect") { SpotifyCard(m, a, R.string.connect_message) }
         }
         if (spotify) item(key = "wait") { WaitNotice(m) }
         var n = 0

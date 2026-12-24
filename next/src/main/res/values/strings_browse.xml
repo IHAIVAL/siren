@@ -46,6 +46,7 @@
     </string-array>
     <string name="n_tracks">%d songs</string>
     <string name="connect_message">Connect your Spotify account to see your music here.</string>
+    <string name="connect_again">You were signed out of Spotify. Please sign in again</string>
     <string name="connect_spotify">Connect Spotify</string>
     <string name="exp_refresh">Refresh</string>
     <string name="lib_playlists">Playlists</string>

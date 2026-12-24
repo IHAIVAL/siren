@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
+import com.oneuibook.siren.next.spotify.HttpResponse
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ui.Frames
 import org.junit.After
@@ -265,6 +266,49 @@ class UnifiedHomePageTest {
         val r = UnifiedHomeRig("uhp_none", ytm = false, device = false, spotify = false).also { rig = it }
         show(r.m)
         until("the card") { act!!.getString(com.oneuibook.siren.next.R.string.connect_spotify) in texts() }
+    }
+
+    /**
+     * Code audit 12-25 B: Spotify ends the sign-in (after 180 days, or the user took the app's access away) while a page is
+     * open. The page says so by itself with the way back in, also where another source fills it; signing out does not.
+     */
+    @Test fun aSignInSpotifyEndedAsksToConnectOnEveryHomeAndLibrary() {
+        val r = UnifiedHomeRig("uhp_lapse", account = true).also { rig = it }
+        fun str(id: Int) = act!!.getString(id)
+        val connect = com.oneuibook.siren.next.R.string.connect_spotify
+        val again = com.oneuibook.siren.next.R.string.connect_again
+        val first = listOf(com.oneuibook.siren.next.R.string.connect_message, com.oneuibook.siren.next.R.string.lib_signin)
+        fun end() {
+            r.f.token = { HttpResponse(400, """{"error":"invalid_grant","error_description":"Refresh token expired"}""") }
+            r.f.auth.expire()
+            // (any request of the app's, off the screen's thread)
+            Thread { runCatching { r.f.api.call("GET", "/me/player") } }.apply { start(); join() }
+        }
+        fun back() { r.f.token = { HttpResponse(200, """{"access_token":"AT","refresh_token":"RT","expires_in":3600,"scope":"streaming"}""") }; r.f.signIn(); r.m.refresh++ }
+        fun places() = listOf(BrowseMode.UNIFIED to Tab.HOME, BrowseMode.UNIFIED to Tab.LIBRARY, BrowseMode.SPOTIFY to Tab.HOME, BrowseMode.SPOTIFY to Tab.LIBRARY, BrowseMode.SPOTIFY to Tab.EXPLORE)
+        for ((mode, tab) in places()) {
+            r.m.pickMode(mode); r.m.select(tab)
+            show(r.m)
+            assertFalse("$mode $tab signed in", str(connect) in texts())
+            end()
+            until("$mode $tab: the card") { str(connect) in texts() }
+            assertTrue("$mode $tab: it says why", str(again) in texts())
+            assertTrue("$mode $tab: not the words for a first time", first.none { str(it) in texts() })
+            assertEquals("nobody's name and picture", null, r.m.profile.value)
+            back()
+            until("$mode $tab: the card gone") { str(connect) !in texts() }
+        }
+        r.m.pickMode(BrowseMode.UNIFIED); r.m.select(Tab.HOME)
+        show(r.m)
+        r.m.logout(actions)
+        settle()
+        assertFalse("signed out by the user: the other sources' home, as before", str(connect) in texts())
+        for ((tab, words) in listOf(Tab.HOME to first[0], Tab.LIBRARY to first[1], Tab.EXPLORE to first[0])) {
+            r.m.pickMode(BrowseMode.SPOTIFY); r.m.select(tab)
+            show(r.m)
+            until("$tab: the card of a first time") { str(words) in texts() }
+            assertFalse("$tab: nothing about an ended sign-in", str(again) in texts())
+        }
     }
 
     @Config(sdk = [35], qualifiers = "ko-w411dp-h9000dp-night-mdpi")
