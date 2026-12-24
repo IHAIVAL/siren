@@ -676,10 +676,10 @@ private fun Slider(k: Float, ink: Color, rail: Color, modifier: Modifier, knob: 
 
 /**
  * The play bar (76), the one plateau as a line: cover (52), title and ♡; the buttons over the time bar; quality, lyrics, queue,
- * the DEVICE BUTTON with its name, volume, whole window. [ground]: what it lies on (the window, or see-through over the cover).
+ * the DEVICE BUTTON with its name, volume, whole window. [ground]: what it lies on.
  */
 @Composable
-private fun PlayBar(w: Float, ink: Color, ink2: Color, under: Color, accent: Color, rail: Color, ground: Color, whole: Boolean = false) {
+private fun PlayBar(w: Float, ink: Color, ink2: Color, under: Color, accent: Color, rail: Color, ground: Color) {
     val s = Frame.playing
     // (the quality figures leave first when the window gets narrow)
     val quality = w >= 1100f
@@ -687,7 +687,7 @@ private fun PlayBar(w: Float, ink: Color, ink2: Color, under: Color, accent: Col
     val mid = (w - edge * 2f).coerceIn(280f, 520f)
     Box(Modifier.fillMaxWidth().height(Frame.BAR.dp).background(ground)) {
         Row(Modifier.align(Alignment.CenterStart).padding(start = 12.dp).width(((w - mid) / 2f - 28f).dp), verticalAlignment = Alignment.CenterVertically) {
-            Art(Frame.art(s.cover), Modifier.size(52.dp), RoundedCornerShape(8.dp), px = 320, rim = !whole)
+            Art(Frame.art(s.cover), Modifier.size(52.dp), RoundedCornerShape(8.dp), px = 320, rim = true)
             Column(Modifier.padding(start = 12.dp).weight(1f, fill = false)) {
                 T(s.title, ts(14f, ink, FontWeight.SemiBold, line = 1.3f))
                 T(s.artist, ts(12f, ink2, line = 1.3f))
@@ -698,19 +698,19 @@ private fun PlayBar(w: Float, ink: Color, ink2: Color, under: Color, accent: Col
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 GlyphBtn(Glyph.SHUFFLE, ink2, size = 18)
                 GlyphBtn(Glyph.PREV, ink, size = 22)
-                GlyphBtn(Glyph.PAUSE, if (whole) Color.Black else LocalLook.current.bg, size = 18, bg = ink, box = 36)
+                GlyphBtn(Glyph.PAUSE, LocalLook.current.bg, size = 18, bg = ink, box = 36)
                 GlyphBtn(Glyph.NEXT, ink, size = 22)
                 GlyphBtn(Glyph.REPEAT, accent, size = 18)
             }
             Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 T(time((s.ms * 0.36f).toLong()), ts(11.5f, ink2).copy(textAlign = TextAlign.End), Modifier.width(34.dp))
-                Slider(0.36f, if (whole) ink else accent, rail, Modifier.weight(1f).padding(horizontal = 8.dp))
+                Slider(0.36f, accent, rail, Modifier.weight(1f).padding(horizontal = 8.dp))
                 T(time(s.ms), ts(11.5f, ink2), Modifier.width(34.dp))
             }
         }
         Row(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (quality) T("FLAC 24/48", ts(11f, ink2, FontWeight.SemiBold), Modifier.padding(end = 6.dp).border(1.dp, ink2.copy(alpha = 0.45f), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
-            GlyphBtn(Glyph.LYRICS, if (Frame.tab == FrameTab.LYRICS || whole) accent else ink, size = 19)
+            GlyphBtn(Glyph.LYRICS, if (Frame.tab == FrameTab.LYRICS) accent else ink, size = 19)
             GlyphBtn(Glyph.LIST, if (Frame.tab == FrameTab.QUEUE) accent else ink, size = 19)
             Row(Modifier.padding(start = 4.dp, end = 4.dp).height(Frame.CONTROL.dp).background(if (Frame.devices) accent.copy(alpha = 0.14f) else under, SquircleShape)
                 .onGloballyPositioned { Frame.deviceAt = it.boundsInRoot() }.padding(start = 9.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -720,7 +720,7 @@ private fun PlayBar(w: Float, ink: Color, ink2: Color, under: Color, accent: Col
             }
             GlyphBtn(Glyph.VOLUME, ink, size = 19)
             Slider(0.7f, ink, rail, Modifier.width(84.dp), knob = false)
-            IconBtn(if (whole) BIcon.COLLAPSE else BIcon.EXPAND, ink, Modifier.padding(start = 6.dp), size = 16)
+            IconBtn(BIcon.EXPAND, ink, Modifier.padding(start = 6.dp), size = 16)
         }
     }
 }
@@ -762,18 +762,22 @@ private fun DeviceMenu(w: Float, h: Float) {
 }
 
 /**
- * Now playing over the whole window (plan 4.6): the cover whole on the left with its four-sided mirror (the app's own
- * MirrorCanvas) melting into the album's ground, the lyrics on the right, a close button that is always there, and the
- * play bar see-through over the ground.
+ * Now playing over the whole window (plan 4.6; user 12-24 16:12 KST on the first picture, which had the play bar along the
+ * foot: "전체화면 아래에 깔지말고 왼쪽으로 보내야"): the left column is the cover, whole, with its four-sided mirror (the app's own
+ * MirrorCanvas) and under it the one plateau as a card with everything the play bar has; the lyrics have the right side
+ * from the top of the window to its foot. A close button is always there. Nothing lies along the foot.
  */
 @Composable
 private fun WholeWindow(w: Float, h: Float) {
     val s = Frame.playing
-    val room = h - Frame.TOP - Frame.BAR
-    val cover = minOf(w * 0.38f, room - 88f)
+    val room = h - Frame.TOP
+    val plateau = 170f
+    val gap = 16f
+    val cover = minOf(w * 0.38f, room - 44f - gap - plateau)
     val left = (w * 0.06f).coerceAtLeast(56f)
-    val top = Frame.TOP + (room - cover) / 2f
+    val top = Frame.TOP + (room - cover - gap - plateau) / 2f - 6f
     val white = Color.White
+    val soft = white.copy(alpha = 0.68f)
     Box(Modifier.fillMaxSize().background(Color(0xFF0B0B0D))) {
         Canvas(Modifier.fillMaxSize()) {
             Frame.ground?.let { drawImage(it, IntOffset.Zero, IntSize(it.width, it.height), IntOffset.Zero, IntSize(size.width.toInt(), size.height.toInt()), alpha = 0.60f, filterQuality = FilterQuality.High) }
@@ -789,11 +793,50 @@ private fun WholeWindow(w: Float, h: Float) {
             drawRect(Brush.horizontalGradient(0f to Color.Transparent, l * 0.5f / x to Color.Black, (l + c * 1.01f) / x to Color.Black, (l + c * 1.34f) / x to Color.Transparent, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
         }
         Art(Frame.art(s.cover), Modifier.offset(left.dp, top.dp).size(cover.dp), RoundedCornerShape(0.dp), px = 640)
+        // the plateau, under the cover over its mirror
+        val card = RoundedCornerShape(20.dp)
+        Column(Modifier.offset(left.dp, (top + cover + gap).dp).width(cover.dp).height(plateau.dp).background(Color(0xFF0C0C10).copy(alpha = 0.46f), card).border(1.dp, white.copy(alpha = 0.12f), card)
+            .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    T(s.title, ts(18f, white, FontWeight.Bold, -0.01f, 1.25f))
+                    T("${s.artist} · ${s.album}", ts(13f, soft, line = 1.3f), Modifier.padding(top = 1.dp))
+                }
+                IconBtn(BIcon.HEART_FILL, white, size = 17)
+                IconBtn(BIcon.MORE, white, size = 17)
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                T(time((s.ms * 0.36f).toLong()), ts(11.5f, soft), Modifier.width(30.dp))
+                Slider(0.36f, white, white.copy(alpha = 0.24f), Modifier.weight(1f).padding(horizontal = 6.dp))
+                T(time(s.ms), ts(11.5f, soft).copy(textAlign = TextAlign.End), Modifier.width(30.dp))
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 2.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                GlyphBtn(Glyph.SHUFFLE, soft, size = 19, box = 40)
+                GlyphBtn(Glyph.PREV, white, Modifier.padding(horizontal = 6.dp), size = 25, box = 40)
+                GlyphBtn(Glyph.PAUSE, Color.Black, size = 20, bg = white, box = 42)
+                GlyphBtn(Glyph.NEXT, white, Modifier.padding(horizontal = 6.dp), size = 25, box = 40)
+                GlyphBtn(Glyph.REPEAT, white, size = 19, box = 40)
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                T("FLAC 24/48", ts(11f, soft, FontWeight.SemiBold), Modifier.border(1.dp, white.copy(alpha = 0.34f), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
+                Spacer(Modifier.weight(1f))
+                // (the lyrics are open: its button is lit)
+                GlyphBtn(Glyph.LYRICS, white, size = 19, bg = white.copy(alpha = 0.18f))
+                GlyphBtn(Glyph.LIST, white, Modifier.padding(start = 2.dp), size = 19)
+                Row(Modifier.padding(horizontal = 4.dp).height(Frame.CONTROL.dp).background(white.copy(alpha = 0.14f), SquircleShape).padding(start = 9.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    GlyphIcon(Glyph.DEVICE_PC, white, Modifier.size(18.dp))
+                    T("이 PC", ts(13f, white, FontWeight.SemiBold), Modifier.padding(start = 6.dp, end = 3.dp))
+                    Chev(soft, up = true)
+                }
+                GlyphBtn(Glyph.VOLUME, white, size = 19)
+                Slider(0.7f, white, white.copy(alpha = 0.24f), Modifier.width(if (cover >= 420f) 84.dp else 56.dp))
+            }
+        }
         val lx = left + cover + (w * 0.06f).coerceAtLeast(48f)
         Column(Modifier.offset(lx.dp, Frame.TOP.dp).width((w - lx - 56f).dp).height(room.dp).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
             drawContent()
-            drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.10f to Color.Black, 0.84f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
-        }.padding(top = (room * 0.11f).dp)) {
+            drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.09f to Color.Black, 0.86f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+        }.padding(top = (room * 0.10f).dp)) {
             for ((i, l) in Frame.lyrics.withIndex()) {
                 val on = i == Frame.LINE_NOW
                 T(l.first, ts(27f, white.copy(alpha = if (on) 1f else 0.42f), FontWeight.Bold, -0.01f, 1.3f), Modifier.padding(top = 20.dp), lines = 2)
@@ -808,9 +851,6 @@ private fun WholeWindow(w: Float, h: Float) {
             }
             Spacer(Modifier.weight(1f))
             WinButtons(white)
-        }
-        Box(Modifier.align(Alignment.BottomCenter)) {
-            PlayBar(w, white, white.copy(alpha = 0.66f), white.copy(alpha = 0.14f), white, white.copy(alpha = 0.24f), Color.Black.copy(alpha = 0.26f), whole = true)
         }
     }
 }
