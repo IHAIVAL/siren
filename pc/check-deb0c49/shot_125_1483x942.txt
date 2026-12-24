@@ -1,0 +1,50 @@
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.8.3
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.5.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1174x748 dp, 1468x935 px, scale 1.25, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 184, libraries 194, settings 1163, library 1245, players 1267, window 1731, own songs 1753, first page 1808 ms; classes read ahead: yes; the last to the first page: 1808 ms
+frames, one stays 15.6 ms on the screen:
+  page: 37 in 6 goes, middle 38.0, 95 % 128.5, longest 179.4 ms, 25 over 31.3 (thread held 0, made 5, drawn 20)
+  scroll: 278 in 5 goes, middle 18.0, 95 % 34.5, longest 52.6 ms, 65 over 31.3 (thread held 1, made 0, drawn 64)
+  still for 32 s: 193 frames; while a song played, 0 s: 2
+  the longest: 179.4 page (held 3.0, made 127.5, drawn 48.9), 128.5 page (held 2.0, made 118.5, drawn 8.0), 125.8 page (held 0.0, made 0.0, drawn 125.8), 81.9 page (held 0.7, made 31.1, drawn 50.1), 80.5 page (held 0.3, made 1.5, drawn 78.8)
+the window's thread was held over 50 ms while it started: 3 times, 1173 ms, longest 585 ms
+  120 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms TopRowKt.TopRow < FixupList.updateNode
+  30 ms SirenWindowKt.SirenWindow < SharedSecrets.getJavaLangAccess
+  30 ms SirenWindowKt.SirenWindow < Class.getDeclaredMethods0
+  30 ms BIcons.<clinit> < PathEffect.<clinit>
+  30 ms SkiaParagraph_skikoKt__SkiaParagraph_nonAndroidKt.toSkFontStyle < FontWidth.access$getNORMAL$cp
+  30 ms PcApp.<init> < String.intern
+  30 ms LiveMark.<init> < Float.floatValue
+  30 ms MethodTypeForm.findForm < Object.clone
+  30 ms Glyph.<clinit>
+the window's thread was held over 50 ms since then: 13 times, 1368 ms, longest 212 ms
+  60 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms UniffiLib.uniffi_siren_ffi_fn_func_borrow_for_track
+  30 ms Place.<clinit>
+  30 ms InvocationEvent.<init> < AccessController.getStackAccessControlContext
+  30 ms MeasurePassDelegate.onNodePlaced$org_jetbrains_compose_ui_ui < RectManager.scheduleDebounceCallback
+  30 ms ImagesKt.Art < Operations.popInto
+  30 ms FfiConverterString.write
+  30 ms GraphicsLayerOwnerLayer.<init> < Size.getZero
+  30 ms ShellKt.gone < DrawBackgroundModifier.<init>
+  30 ms Applier.apply < CompositionLocalsKt.getLocalViewConfiguration
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+label: not tried
+touch: ok, 1 panes, window frame: own
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

@@ -1,0 +1,50 @@
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.8.3
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.5.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1270x715 dp, 1905x1073 px, scale 1.50, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 171, libraries 177, settings 1090, library 1161, players 1183, window 1638, own songs 1736, first page 1836 ms; classes read ahead: yes; the last to the first page: 1836 ms
+frames, one stays 15.6 ms on the screen:
+  page: 37 in 6 goes, middle 41.5, 95 % 167.5, longest 238.1 ms, 29 over 31.3 (thread held 1, made 7, drawn 21)
+  scroll: 250 in 5 goes, middle 28.0, 95 % 36.0, longest 50.1 ms, 74 over 31.3 (thread held 1, made 0, drawn 73)
+  still for 31 s: 176 frames; while a song played, 0 s: 2
+  the longest: 238.1 page (held 0.0, made 0.0, drawn 238.1), 167.3 page (held 1.5, made 113.7, drawn 52.1), 159.5 page (held 84.9, made 29.3, drawn 45.3), 114.6 page (held 1.8, made 103.1, drawn 9.7), 113.8 page (held 2.8, made 77.0, drawn 33.9)
+the window's thread was held over 50 ms while it started: 5 times, 1258 ms, longest 567 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms SirenWindowKt.SirenWindow < JLayeredPane.getLayer
+  30 ms ShellKt.gone < NodeCoordinator.updateLayerBlock
+  30 ms LayoutNode.calculateSemanticsConfiguration < SaversKt.<clinit>
+  30 ms MainKt.siren < PNGImageReader.decodeUpFilter
+  30 ms Actuals_awtKt.createRenderer < Direct3DRenderer.isAdapterSupported
+  30 ms CompositionImpl.invalidate < InvalidationResult.<init>
+  30 ms RustBuffer.<init> < AbstractClassLoaderValue.map
+  30 ms FfiConverter.lowerIntoRustBuffer < Reflection.getCallerClass
+the window's thread was held over 50 ms since then: 14 times, 1377 ms, longest 194 ms
+  90 ms SongOut.heard
+  30 ms BIcons.draw < Paint.getSkia$siren_desktop
+  30 ms ButtonsKt.Chevron_euL9pac < DrawStyle.<init>
+  30 ms LiveMark.draw < PaintKt._nSetShader
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_play_phone < ClassLoader.defineClass0
+  30 ms Stage.fxState < ClassLoader.defineClass0
+  30 ms PcDesk.measure < SnapshotStateObserver.recordInvalidation
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms LaunchedEffectImpl.onRemembered < BuildersKt.launch
+  30 ms Placeable.placeWithLayer < MeasurePassDelegate.placeSelf
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+label: not tried
+touch: ok, 1 panes, window frame: own
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

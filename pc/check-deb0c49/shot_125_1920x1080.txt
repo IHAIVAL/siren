@@ -1,0 +1,50 @@
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.8.3
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.5.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1524x858 dp, 1905x1073 px, scale 1.25, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 177, libraries 184, settings 1133, library 1218, players 1243, window 1723, own songs 1743, first page 1792 ms; classes read ahead: yes; the last to the first page: 1792 ms
+frames, one stays 15.6 ms on the screen:
+  page: 36 in 6 goes, middle 37.0, 95 % 187.5, longest 218.0 ms, 22 over 31.3 (thread held 1, made 7, drawn 14)
+  scroll: 240 in 5 goes, middle 30.0, 95 % 36.5, longest 65.4 ms, 79 over 31.3 (thread held 0, made 0, drawn 79)
+  still for 31 s: 177 frames; while a song played, 0 s: 3
+  the longest: 218.0 page (held 0.4, made 150.2, drawn 67.4), 187.2 page (held 82.3, made 31.2, drawn 73.6), 163.1 page (held 5.7, made 145.5, drawn 11.9), 115.2 page (held 1.6, made 74.9, drawn 38.7), 105.9 page (held 0.3, made 25.6, drawn 80.0)
+the window's thread was held over 50 ms while it started: 3 times, 1165 ms, longest 606 ms
+  180 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms UniffiLib.ffi_siren_ffi_rustbuffer_alloc < Reflection.getCallerClass
+  30 ms MyMotionStore.<init>
+  30 ms MeasureAndLayoutDelegate.remeasureIfNeeded < MeasurePassDelegate.remeasure
+  30 ms SideMenuKt.SideMenu_uDo3WH8 < SymbolTable.addConstantNameAndType
+  30 ms TopRowKt.AccountFace < MutableScatterSet.findFirstAvailableSlot
+  30 ms BootstrapMethodInvoker.invoke < AbstractValidatingLambdaMetafactory.isAdaptableToAsReturn
+  30 ms Direct3DRenderer.drawFrame < Direct3DRenderer.initSwapChain
+  30 ms FieldsKt.Field < Object.clone
+  30 ms MainKt.siren < SlotWriter.recalculateMarks
+the window's thread was held over 50 ms since then: 17 times, 1659 ms, longest 242 ms
+  30 ms SkikoGraphicsLayer.record < RenderNodeKt.RenderNode_nBeginRecording
+  30 ms ShellKt.gone < ParagraphStyleKt.ParagraphStyle_nMake
+  30 ms FfiConverterString.lower < ScopedMemoryAccess.copyMemoryInternal
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms SideMenuKt.SideItem < RecomposeScopeImpl.start
+  30 ms ShellKt.gone < MeasurePassDelegate.forEachChildAlignmentLinesOwner
+  30 ms SkikoGraphicsLayer.record < RenderNodeKt.RenderNode_nEndRecording
+  30 ms SmallRowKt.SmallRow < Intrinsics.areEqual
+  30 ms GlowBackgroundLayer.paint < CanvasKt._nDrawRect
+  30 ms RustBuffer.<init> < MethodHandleObjectFieldAccessorImpl.get
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+label: not tried
+touch: ok, 1 panes, window frame: own
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none
