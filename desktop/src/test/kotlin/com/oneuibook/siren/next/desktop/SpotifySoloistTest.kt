@@ -1,17 +1,22 @@
 package com.oneuibook.siren.next.desktop
 
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.desktop.MadeUpServer.Companion.file
+import com.oneuibook.siren.next.desktop.MadeUpServer.Companion.head
 import com.oneuibook.siren.next.desktop.SpotifySoloist.Job
 import com.oneuibook.siren.next.desktop.SpotifySoloist.Step
 import com.oneuibook.siren.next.desktop.ffi.Signature
 import com.oneuibook.siren.next.spotify.Device
 import com.oneuibook.siren.next.spotify.SdkState
 import com.oneuibook.siren.next.state.Quality
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.io.OutputStream
 import java.util.concurrent.CopyOnWriteArrayList
 
 /** Soloist from the user's zip to its last song. */
@@ -195,6 +200,107 @@ class SpotifySoloistTest : SoloistRig() {
         onWindow { soloist.saveKey(FakeSoloist.KEY) }
         wait("the key") { soloist.job == null && soloist.refused != null }
         assertEquals(Job.KEY to SoloistTrouble(SoloistTrouble.Kind.KEY, 1), soloist.refused)
+    }
+
+    // ---- the file from Spotify's server, by the button
+
+    private val server = MadeUpServer()
+    override val fetch = SoloistFetch(server.at("/soloist.zip"))
+    @After fun hangUp() = server.close()
+    private fun serves(z: File) { val b = z.readBytes(); server.answer = { _, o -> o.file(b) } }
+    private fun view() = SoloistView(soloist, false).let { v -> v.fetch.id to v.file?.id }
+
+    @Test fun `the button brings the file, looked at as one of the user's, and nothing else asks for it`() {
+        serves(zip())
+        root.mkdirs(); File(root, "download.part").writeText("half of one, from before")
+        load()
+        assertEquals(Step.NO_FILE, soloist.step)
+        assertFalse(File(root, "download.part").exists())
+        assertEquals(R.string.sol_fetch to null, view())
+        onWindow { soloist.turn(false); soloist.turn(true); soloist.tryAgain(); soloist.follow() }
+        assertEquals(0, server.asked.size)
+        onWindow { soloist.fetch(); soloist.fetch() }
+        step(Step.NO_KEY)
+        assertEquals("2.1.0.17", soloist.version!!.number)
+        assertEquals(R.string.sol_fetch_new to R.string.sol_file_ok, view())
+        // (noted as from the internet, then Spotify's signature, and only then it runs)
+        assertEquals(listOf("download.part from ${SoloistFetch.ADDRESS}", "signature of soloist.exe", "soloist.exe runs"), looks.take(3))
+        assertEquals(1, server.asked.size)
+        assertFalse(File(root, "download.part").exists())
+
+        // Past its 90 days: said, and not fetched before the user presses again
+        onWindow { soloist.saveKey(FakeSoloist.KEY) }
+        pick()
+        step(Step.READY)
+        mode = "old"
+        onWindow { soloist.turn(false); soloist.turn(true) }
+        step(Step.FAILED)
+        assertEquals(SoloistTrouble.Kind.OLD, soloist.trouble!!.kind)
+        Thread.sleep(300)
+        assertEquals(1, server.asked.size)
+        mode = "newer"
+        onWindow { soloist.fetch() }
+        step(Step.READY)
+        assertEquals("2.2.0.1", soloist.version!!.number)
+        assertEquals(2, server.asked.size)
+    }
+
+    @Test fun `a file from the server that is not Spotify's never runs, and the button tries again`() {
+        serves(zip())
+        signature = Signature(0x800B0100u, null)
+        load()
+        fun pressed(): SoloistTrouble? { onWindow { soloist.fetch() }; wait("its end") { soloist.job == null }; return soloist.refused?.also { assertEquals(Job.FETCH, it.first) }?.second }
+        assertEquals(SoloistTrouble(SoloistTrouble.Kind.NOT_SPOTIFYS), pressed())
+        assertEquals(R.string.retry to R.string.sol_file_unsigned, view())
+        assertFalse(looks.any { "runs" in it } || soloist.hasFile || soloist.hasNew)
+        assertEquals(emptyList<String>(), root.list()!!.toList())
+        server.answer = { _, o -> o.file("<html>not here</html>".toByteArray()) }
+        assertEquals(SoloistTrouble(SoloistTrouble.Kind.NOT_SOLOIST), pressed())
+        server.answer = { _, o -> o.head(503, "Content-Length: 0") }
+        assertEquals(SoloistTrouble(SoloistTrouble.Kind.NO_ANSWER, 503), pressed())
+        assertEquals(R.string.retry to R.string.sol_fetch_code, view())
+        server.answer = { _, o -> o.head(200, "Content-Length: 5000"); o.write(ByteArray(2500)) }
+        assertEquals(SoloistTrouble(SoloistTrouble.Kind.HALF), pressed())
+        assertEquals(R.string.retry to R.string.sol_fetch_half, view())
+        assertEquals(emptyList<String>(), root.list()!!.toList())
+        // (one of the user's own is theirs to pick again: that is not what the button does)
+        onWindow { soloist.take(zip()) }
+        wait("the look at it") { soloist.job == null }
+        assertEquals(R.string.sol_fetch to R.string.sol_file_unsigned, view())
+    }
+
+    @Test fun `it plays on while a file comes, and goes on as before when that is stopped`() {
+        ready()
+        say(playing())
+        wait("the song") { "a plays" in heard }
+        val z = zip().readBytes()
+        val half: (String, OutputStream) -> Unit = { _, o -> o.head(200, "Content-Length: ${z.size}"); o.write(z, 0, z.size / 2); o.flush(); Thread.sleep(20_000) }
+        server.answer = half
+        onWindow { soloist.fetch() }
+        wait("half of it") { soloist.fetched > 0.4f }
+        assertEquals(Job.FETCH, soloist.job); assertEquals(Step.READY, soloist.step)
+        assertEquals(SoloistView.Line(R.string.sol_fetching, listOf("${(z.size / 2 * 100f / z.size).toInt()}%")), SoloistView(soloist, true).file)
+        assertEquals(R.string.sol_fetch_stop to R.string.sol_fetching, view())
+        onWindow { soloist.stopFetching() }
+        assertNull(soloist.job); assertNull(soloist.refused)
+        wait("nothing left of it") { !File(root, "download.part").exists() }
+        // (at once anew)
+        mode = "newer"
+        server.answer = { _, o -> o.file(z) }
+        onWindow { soloist.fetch() }
+        wait("the newer one") { soloist.job == null && soloist.hasNew }
+        assertEquals("2.1.0.17", soloist.version!!.number); assertEquals(1, starts())
+        say(status("paused"))
+        wait("its turn") { soloist.version!!.number == "2.2.0.1" && soloist.ready }
+        // (all of it goes, what is on its way too)
+        server.answer = half
+        onWindow { soloist.fetch() }
+        wait("half of it") { soloist.fetched > 0.4f }
+        onWindow { soloist.erase() }
+        assertEquals(Job.ERASE, soloist.job)
+        step(Step.OFF)
+        Thread.sleep(100)
+        assertFalse(root.exists())
     }
 
     @Test fun `it is there while the switch is on and Siren has an account`() {

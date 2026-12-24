@@ -8,6 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import java.io.File
+import java.net.URI
 import java.nio.file.Files
 import java.util.concurrent.Callable
 import java.util.concurrent.CopyOnWriteArrayList
@@ -27,6 +28,10 @@ open class SoloistStage(val dir: File) {
     val held = AtomicInteger()
     val levels = CopyOnWriteArrayList<Float>()
     @Volatile var signature = Signature(0u, "Spotify AB")
+    /** What became of a file before it was used, in turn. */
+    val looks = CopyOnWriteArrayList<String>()
+    /** In the place of Spotify's server, which no test asks: nobody is there. */
+    open val fetch = SoloistFetch(URI("http://127.0.0.1:1/soloist.zip"))
     val windows = object : SoloistWindows {
         // (on Windows by Windows itself)
         override fun hold(pid: Long): AutoCloseable {
@@ -34,7 +39,8 @@ open class SoloistStage(val dir: File) {
             held.incrementAndGet()
             return AutoCloseable { real?.close(); held.decrementAndGet() }
         }
-        override fun signature(f: File) = signature
+        override fun signature(f: File) = signature.also { looks += "signature of ${f.name}" }
+        override fun mark(f: File, address: String) { looks += "${f.name} from $address" }
         override fun volume(pids: List<Long>) = object : SoloistWindows.Volume {
             override fun set(level: Float) { levels += level }
             override fun watch(on: Boolean) {}
@@ -51,7 +57,7 @@ open class SoloistStage(val dir: File) {
             of(FakeSoloist::class.java) + File.pathSeparator + of(Unit::class.java), FakeSoloist::class.java.name)
     }
 
-    val files by lazy { SoloistFiles(root, windows) { program() } }
+    val files by lazy { SoloistFiles(root, windows, fetch = fetch) { exe -> looks += "${exe.name} runs"; program() } }
 
     /** As a user has it who went through the page once. */
     fun given(session: Boolean = true) {

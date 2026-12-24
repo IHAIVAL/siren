@@ -38,10 +38,19 @@ class SoloistView(private val s: SpotifySoloist, private val inUse: Boolean) {
     /** What plays is not lossless: the way to it is to be seen again. */
     val lossy: Boolean get() = s.quality?.lossless == false
 
-    /** The program: what is wrong with the zip given last, or which one is here. */
+    /** What the button says that has Siren fetch the program: it stops what is on its way, too. */
+    val fetch: Line get() = line(when {
+        s.job == Job.FETCH -> R.string.sol_fetch_stop
+        s.refused?.first == Job.FETCH -> R.string.retry
+        s.hasFile -> R.string.sol_fetch_new
+        else -> R.string.sol_fetch
+    })
+
+    /** The program: how far it is, what is wrong with the one that came last, or which one is here. */
     val file: Line? get() = when {
+        s.job == Job.FETCH -> line(R.string.sol_fetching, "${(s.fetched * 100).toInt()}%")
         s.job == Job.FILE -> line(R.string.sol_busy)
-        s.refused?.first == Job.FILE -> why(s.refused!!.second)
+        s.refused?.first == Job.FILE || s.refused?.first == Job.FETCH -> why(s.refused!!.second)
         s.hasNew -> line(R.string.sol_file_new)
         !s.hasFile -> null
         else -> s.version?.let { v -> line(R.string.sol_file_ok, v.number ?: "?", s.daysLeft?.coerceAtLeast(0) ?: "?") } ?: line(R.string.sol_file_there)
@@ -75,6 +84,10 @@ class SoloistView(private val s: SpotifySoloist, private val inUse: Boolean) {
         SoloistTrouble.Kind.SILENT -> line(R.string.sol_silent)
         SoloistTrouble.Kind.CUT -> line(R.string.sol_cut)
         SoloistTrouble.Kind.KEY -> line(R.string.sol_key_failed)
+        SoloistTrouble.Kind.NO_ANSWER -> if (t.number == 0) line(R.string.sol_fetch_net) else line(R.string.sol_fetch_code, "${t.number}")
+        SoloistTrouble.Kind.MOVED -> line(R.string.sol_fetch_moved)
+        SoloistTrouble.Kind.HALF -> line(R.string.sol_fetch_half)
+        SoloistTrouble.Kind.NO_ROOM -> line(R.string.sol_fetch_room)
     }
 
     /** An exit code as Windows shows it. */
@@ -83,8 +96,10 @@ class SoloistView(private val s: SpotifySoloist, private val inUse: Boolean) {
     companion object {
         /** What the user looks for in Spotify's app. */
         val NAME: String get() = Pc.connectName
-        /** Spotify's own pages: the user makes the key and gets the file there, Siren fetches neither. */
+        /** Spotify's own pages: the user makes the key there, and can get the file there themselves instead of by [SpotifySoloist.fetch]. */
         const val KEY_PAGE = "https://developer.spotify.com/dashboard/soloist"
-        const val FILE_PAGE = "https://developer.spotify.com/documentation/soloist/reference/downloads-and-updates"
+        const val FILE_PAGE = "https://developer.spotify.com/personal/documentation/soloist/reference/downloads-and-updates"
+        /** What others made that is in the program. */
+        const val NOTICES_PAGE = "https://developer.spotify.com/personal/documentation/third-party-licenses#soloist"
     }
 }

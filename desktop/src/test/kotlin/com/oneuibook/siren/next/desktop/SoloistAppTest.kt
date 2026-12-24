@@ -5,6 +5,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.InternalComposeUiApi
 import com.oneuibook.siren.next.SecureVault
 import com.oneuibook.siren.next.browse.Route
+import com.oneuibook.siren.next.desktop.MadeUpServer.Companion.head
 import com.oneuibook.siren.next.desktop.SpotifySoloist.Step
 import com.oneuibook.siren.next.layout.PlateauRows
 import com.oneuibook.siren.next.spotify.Http
@@ -23,6 +24,7 @@ import java.awt.EventQueue
 import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 
 /** The whole app with Soloist, from the phone's rules to what Spotify is asked. */
 class SoloistAppTest {
@@ -238,6 +240,37 @@ class SoloistPageTest : PcWindowRig() {
 
     private fun page(name: String) { EventQueue.invokeAndWait { app.browse.open(Route.Settings("soloist")) }; assertTrue(colours(shot(name, 0.8f)) > 20) }
     private fun waitFor(done: () -> Boolean) { val until = System.nanoTime() + 20_000_000_000; while (!done()) { check(System.nanoTime() < until) { app.report() }; Thread.sleep(20) } }
+
+    private val server = MadeUpServer()
+    override val soloist by lazy { object : SoloistStage(File(dir, "app")) { override val fetch = SoloistFetch(server.at("/soloist.zip")) } }
+    @After fun hangUp() = server.close()
+
+    @Test fun `the file is asked for when the user presses, not by the page, the switch or the notice of its end`() {
+        EventQueue.invokeAndWait { scene.close() }
+        scene = window(1280, 2000)
+        signIn()
+        soloist.given()
+        soloist.mode = "old"
+        EventQueue.invokeAndWait { app.device.begin(true) }
+        waitFor { app.soloist.trouble?.kind == SoloistTrouble.Kind.OLD }
+        EventQueue.invokeAndWait { app.inFront() }
+        page("soloist_old")
+        waitFor { "새로 받기" in app.said.orEmpty() }
+        assertEquals(0, server.asked.size)
+        val zip = soloist.zip().readBytes()
+        val seen = CountDownLatch(1)
+        server.answer = { _, o -> o.head(200, "Content-Length: ${zip.size}"); o.write(zip, 0, zip.size / 2); o.flush(); seen.await() }
+        EventQueue.invokeAndWait { app.soloist.fetch() }
+        waitFor { app.soloist.fetched > 0.4f }
+        page("soloist_fetching")
+        assertEquals(SpotifySoloist.Job.FETCH, app.soloist.job)
+        seen.countDown()
+        waitFor { app.soloist.job == null }
+        assertEquals(SoloistTrouble.Kind.HALF, app.soloist.refused?.second?.kind)
+        assertTrue(app.report(), "fetch: half 0" in app.report())
+        page("soloist_half")
+        assertEquals(1, server.asked.size)
+    }
 
     @Test fun `it says how it stands`() {
         EventQueue.invokeAndWait { scene.close() }

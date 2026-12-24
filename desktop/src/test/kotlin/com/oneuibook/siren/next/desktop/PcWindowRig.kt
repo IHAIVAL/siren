@@ -55,7 +55,7 @@ abstract class PcWindowRig {
     /** Where the app lies on the PC. */
     protected open val home: PcPlace by lazy { PcPlace.of(File(dir, "app")) }
     /** The user's Soloist, of which there is nothing yet. */
-    protected val soloist by lazy { SoloistStage(File(dir, "app")) }
+    protected open val soloist by lazy { SoloistStage(File(dir, "app")) }
     private var clock = 0L
     /** The machine's own, which the other tests of this process read their texts in. */
     private val language = Locale.getDefault()

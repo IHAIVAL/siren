@@ -83,9 +83,11 @@ class SpotifySoloist(
     var trouble by mutableStateOf<SoloistTrouble?>(null); private set
     /** What was wrong with what the user asked for last; null: all is well. */
     var refused by mutableStateOf<Pair<Job, SoloistTrouble>?>(null); private set
-    enum class Job { FILE, KEY, PAIR, ERASE }
+    enum class Job { FETCH, FILE, KEY, PAIR, ERASE }
     /** What the user asked for and is being done. */
     var job by mutableStateOf<Job?>(null); private set
+    /** The part of the file that is here, 0–1, while [job] is [Job.FETCH]. */
+    var fetched by mutableStateOf(0f); private set
     var hasFile by mutableStateOf(false); private set
     var hasKey by mutableStateOf(false); private set
     /** A newer file waits for the song to end. */
@@ -104,6 +106,7 @@ class SpotifySoloist(
 
     private val work: ExecutorService = one("siren-soloist")
     private val mouth: ExecutorService = one("siren-soloist-say")
+    private val net: ExecutorService = one("siren-soloist-fetch")
     private val steps = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "siren-soloist-level").apply { isDaemon = true } }
 
     // ---- the player that runs, or is to
@@ -149,7 +152,7 @@ class SpotifySoloist(
         this.on = on
         hope = on
         work.execute {
-            runCatching { old?.let(files::takeOver); if (files.hasNew) files.swap() }
+            runCatching { old?.let(files::takeOver); files.dropFetched(); if (files.hasNew) files.swap() }
             seen()
             later(0) { follow(); then() }
         }
@@ -375,15 +378,52 @@ class SpotifySoloist(
 
     private fun refuse(what: Job, t: SoloistTrouble?) { later(0) { refused = t?.let { what to it } } }
 
+    /**
+     * The newest file from Spotify's server, as the user has just pressed the button for it: nothing but a button calls this
+     * (12-24 17:18 KST). What came is taken like a zip they picked.
+     */
+    fun fetch() {
+        if (job != null) return
+        job = Job.FETCH
+        refused = null
+        fetched = 0f
+        val going = files.fetch.Going().also { fetching = it }
+        var told = 0
+        net.execute {
+            val wrong = files.fetch(going) { part ->
+                val now = (part * 100).toInt()
+                if (now != told) { told = now; later(0) { if (fetching === going) fetched = part } }
+            }
+            later(0) {
+                if (fetching !== going) return@later
+                fetching = null
+                job = null
+                if (wrong == null) take(Job.FETCH, files::takeFetched) else refused = Job.FETCH to wrong
+            }
+        }
+    }
+    private var fetching: SoloistFetch.Going? = null
+    /** The user does not want it any more: all is as before. */
+    fun stopFetching() {
+        val going = fetching ?: return
+        fetching = null
+        job = null
+        going.stop()
+        net.execute(files::dropFetched)
+    }
+
     /** The user's zip: looked at while the player plays on, and taken as soon as that is quiet. */
-    fun take(zip: File) {
+    fun take(zip: File) = take(Job.FILE) { files.take(zip) }
+
+    /** ([asked]: how the user came by the file) */
+    private fun take(asked: Job, look: () -> SoloistTrouble?) {
         if (job != null) return
         job = Job.FILE
         refused = null
         work.execute {
-            val wrong = files.take(zip)
+            val wrong = look()
             seen()
-            later(0) { job = null; refused = wrong?.let { Job.FILE to it }; if (wrong == null && now.state(0)?.paused != false) takeNew() }
+            later(0) { job = null; refused = wrong?.let { asked to it }; if (wrong == null && now.state(0)?.paused != false) takeNew() }
         }
     }
 
@@ -422,9 +462,10 @@ class SpotifySoloist(
 
     /** Takes away the program, the key, the session and the cache; the switch is off then. */
     fun erase() {
+        stopFetching()
         if (job != null) return
         on = false
-        hold(Job.ERASE) { files.erase(); lastId.id = ""; later(0) { version = null; deviceId = null; lastTier = null } }
+        hold(Job.ERASE) { runCatching { net.submit {}.get(3, TimeUnit.SECONDS) }; files.erase(); lastId.id = ""; later(0) { version = null; deviceId = null; lastTier = null } }
     }
 
     // ---- what the phone's rules ask of it
@@ -495,8 +536,9 @@ class SpotifySoloist(
     override fun close() {
         closed = true
         stopPairing()
+        stopFetching()
         turn++
-        work.shutdown(); mouth.shutdown(); steps.shutdownNow()
+        work.shutdown(); mouth.shutdown(); net.shutdown(); steps.shutdownNow()
         run?.end(); begun?.end()
         run = null
     }

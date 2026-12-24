@@ -14,6 +14,8 @@ interface SoloistWindows {
     /** Ends the program [pid] when closed, or when Siren ends in whatever way. */
     fun hold(pid: Long): AutoCloseable
     fun signature(f: File): Signature
+    /** Notes on [f] that it came from [address] on the internet, as a browser does: Windows and an antivirus go by it. */
+    fun mark(f: File, address: String)
     /** The sound of the programs [pids] in Windows' mixer. */
     fun volume(pids: List<Long>): Volume
 
@@ -26,6 +28,8 @@ interface SoloistWindows {
     object Real : SoloistWindows {
         override fun hold(pid: Long): AutoCloseable = Leash.hold(pid.toUInt())
         override fun signature(f: File) = signatureOf(f.path)
+        // (a disk that keeps no such notes does not keep a browser's either)
+        override fun mark(f: File, address: String) { if (Pc.windows) runCatching { File(f.path + SoloistFiles.MARK).writeText("[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=$address\r\n") } }
         override fun volume(pids: List<Long>): Volume = object : Volume {
             private val of = ProgramVolume.of(pids.map { it.toUInt() })
             // (what comes a moment after the end has nothing to turn)
@@ -50,20 +54,24 @@ data class SoloistTrouble(val kind: Kind, val number: Int = 0) {
         ENDED, SILENT, CUT,
         /** It would not take the key. */
         KEY,
+        /** Fetching it: Spotify's server does not answer, or not with the file; it is not at its address any more; it broke off halfway; the disk does not take it. */
+        NO_ANSWER, MOVED, HALF, NO_ROOM,
     }
 }
 
 /**
- * The user's own Soloist on this PC, all of it under [root]: the program they got from Spotify and handed over as a zip, their
- * key (in Soloist's own store, nowhere else) and its session. Nothing is fetched here, and the program is run as it is, with
- * documented arguments only. Everything waits for files or programs: on one thread, not the window's.
+ * The user's own Soloist on this PC, all of it under [root]: the program from Spotify, as a zip that they picked or had
+ * [fetch]ed, their key (in Soloist's own store, nowhere else) and its session. The program is run as it is, with documented
+ * arguments only. Everything waits for files or programs: on one thread, not the window's ([fetch] on one of its own).
  */
-class SoloistFiles(val root: File, val windows: SoloistWindows = SoloistWindows.Real, private val commandMs: Long = 20_000,
+class SoloistFiles(val root: File, val windows: SoloistWindows = SoloistWindows.Real, private val commandMs: Long = 20_000, val fetch: SoloistFetch = SoloistFetch(),
                    private val command: (File) -> List<String> = { listOf(it.path) }) {
     private val bin = File(root, "bin")
     /** An unpacked zip on its way, and one that was looked at and waits to take [bin]'s place. */
     private val part = File(root, "bin.part")
     private val new = File(root, "bin.new")
+    /** Spotify's zip on its way here. */
+    private val coming = File(root, "download.part")
     val data = File(root, "data")
     private val cache = File(root, "cache")
 
@@ -78,6 +86,17 @@ class SoloistFiles(val root: File, val windows: SoloistWindows = SoloistWindows.
     }
 
     // ---- the program
+
+    /** Waits for the zip that [going] fetches from Spotify's server; null: all of it is here, for [takeFetched]. */
+    fun fetch(going: SoloistFetch.Going, said: (Float) -> Unit): SoloistTrouble? {
+        val wrong = going.into(coming, said)
+        if (wrong == null) windows.mark(coming, SoloistFetch.ADDRESS)
+        return wrong
+    }
+
+    /** [take] with what was fetched, which is gone then. */
+    fun takeFetched(): SoloistTrouble? = try { take(coming) } finally { dropFetched() }
+    fun dropFetched() { coming.delete() }
 
     /** Unpacks [zip] and looks at it; it waits for [swap] then. What is there runs on. */
     fun take(zip: File): SoloistTrouble? {
@@ -199,7 +218,7 @@ class SoloistFiles(val root: File, val windows: SoloistWindows = SoloistWindows.
         private const val PORT = "ws.port"
         /** There while it runs only. */
         private val RUNNING = setOf(PORT, "ws.addr", "soloist.pid")
-        private const val MARK = ":Zone.Identifier"
+        internal const val MARK = ":Zone.Identifier"
         private const val MAX_TEXT = 20_000
         private const val TRIES = 10
         private const val TRY_MS = 300L
