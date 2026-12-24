@@ -127,7 +127,7 @@ jobs:
           ZIP: ${{ github.ref_name == 'claude/project-thread-h2ucww' }}
         run: |
           SHA=$(git rev-parse --short HEAD)
-          FILE="siren-pc-0.8.2-$SHA.zip"
+          FILE="siren-pc-0.8.3-$SHA.zip"
           if [ "$ZIP" = true ]; then
             # (a zip, a clone and a push that do not end take what the checks said with them: each has its time)
             (cd desktop/build/hand-over && timeout 480 7z a -tzip -mx=9 -mfb=258 -mpass=4 "$RUNNER_TEMP/$FILE" Siren > /dev/null) || { echo "::error::no zip"; ZIP=false; BIG=true; }
