@@ -28,6 +28,8 @@ open class SoloistStage(val dir: File) {
     val held = AtomicInteger()
     val levels = CopyOnWriteArrayList<Float>()
     @Volatile var signature = Signature(0u, "Spotify AB")
+    /** The names of those that have none all the same. */
+    val unsigned = CopyOnWriteArrayList<String>()
     /** What became of a file before it was used, in turn. */
     val looks = CopyOnWriteArrayList<String>()
     /** In the place of Spotify's server, which no test asks: nobody is there. */
@@ -39,7 +41,7 @@ open class SoloistStage(val dir: File) {
             held.incrementAndGet()
             return AutoCloseable { real?.close(); held.decrementAndGet() }
         }
-        override fun signature(f: File) = signature.also { looks += "signature of ${f.name}" }
+        override fun signature(f: File) = (if (f.name in unsigned) Signature(0x800B0100u, null) else signature).also { looks += "signature of ${f.name}" }
         override fun mark(f: File, address: String) { looks += "${f.name} from $address" }
         override fun volume(pids: List<Long>) = object : SoloistWindows.Volume {
             override fun set(level: Float) { levels += level }
@@ -66,6 +68,11 @@ open class SoloistStage(val dir: File) {
 
     fun zip(vararg files: String = arrayOf("soloist.exe")): File = File(dir, "soloist ${files.size}.zip").also { f ->
         ZipOutputStream(f.outputStream()).use { z -> for (n in files) { z.putNextEntry(ZipEntry(n)); z.write(ByteArray(4)); z.closeEntry() } }
+    }
+
+    /** Spotify's program with [beside] it: a name, and what the file begins with. */
+    fun zipWith(vararg beside: Pair<String, String>): File = File(dir, "soloist with ${beside.size}.zip").also { f ->
+        ZipOutputStream(f.outputStream()).use { z -> for ((n, text) in listOf("soloist/soloist.exe" to "MZ…") + beside) { z.putNextEntry(ZipEntry(n)); z.write(text.toByteArray()); z.closeEntry() } }
     }
 
     // ---- what Soloist says and was told

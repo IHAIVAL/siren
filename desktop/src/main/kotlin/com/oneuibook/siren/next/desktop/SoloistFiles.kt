@@ -95,26 +95,42 @@ class SoloistFiles(val root: File, val windows: SoloistWindows = SoloistWindows.
     }
 
     /** [take] with what was fetched, which is gone then. */
-    fun takeFetched(): SoloistTrouble? = try { take(coming) } finally { dropFetched() }
+    fun takeFetched(): SoloistTrouble? = try { take(coming, picked = false) } finally { dropFetched() }
     fun dropFetched() { coming.delete() }
 
-    /** Unpacks [zip] and looks at it; it waits for [swap] then. What is there runs on. */
-    fun take(zip: File): SoloistTrouble? {
+    /**
+     * Unpacks [zip] and looks at it; it waits for [swap] then. What is there runs on. One that the user [picked] may come from
+     * anywhere, with a library beside Spotify's own program that Windows would load into it: each program file in it has to be
+     * Spotify's. Straight from Spotify's server nothing can be put in, and what else is in there is not known for sure.
+     */
+    fun take(zip: File, picked: Boolean = true): SoloistTrouble? {
         val exe = try { SoloistZip.unpack(zip, part) } catch (e: SoloistZip.Refused) {
             return SoloistTrouble(if (e.why == SoloistZip.Why.NOT_FOR_WINDOWS) SoloistTrouble.Kind.OTHER_SYSTEM else SoloistTrouble.Kind.NOT_SOLOIST)
         } catch (_: IOException) { return SoloistTrouble(SoloistTrouble.Kind.GONE) }
-        val wrong = look(zip, exe)
+        val wrong = look(zip, exe, picked)
         if (wrong == null) { new.deleteRecursively(); if (moved(part, new)) return null }
         part.deleteRecursively()
         return wrong ?: SoloistTrouble(SoloistTrouble.Kind.GONE)
     }
 
-    private fun look(zip: File, exe: File): SoloistTrouble? {
+    /** The program files in what was unpacked last, and how many of them Spotify has not signed. */
+    class Programs(val all: Int, val strange: Int)
+    @Volatile var programs: Programs? = null; private set
+    /** [programs] of what is here, when nothing was unpacked since the app's start. */
+    fun count() { if (programs == null) program?.let { strangers(bin, it) } }
+
+    private fun strangers(of: File, exe: File): List<File> {
+        val all = (of.walkTopDown().filter { it.isFile && SoloistZip.runs(it) } + exe).distinct().toList()
+        return all.filterNot(::spotifys).also { programs = Programs(all.size, it.size) }
+    }
+    private fun spotifys(f: File): Boolean = runCatching { windows.signature(f) }.getOrNull().let { it?.code == 0u && it.signer?.startsWith("Spotify") == true }
+
+    private fun look(zip: File, exe: File, picked: Boolean): SoloistTrouble? {
         // (Windows' note that the zip came from the internet goes on the program too, as when Explorer unpacks it)
         if (Pc.windows) runCatching { File(exe.path + MARK).writeBytes(File(zip.path + MARK).readBytes()) }
-        val sign = runCatching { windows.signature(exe) }.getOrNull()
+        val strange = strangers(part, exe)
         if (!exe.isFile) return SoloistTrouble(SoloistTrouble.Kind.GONE)
-        if (sign?.code != 0u || sign.signer?.startsWith("Spotify") != true) return SoloistTrouble(SoloistTrouble.Kind.NOT_SPOTIFYS)
+        if (exe in strange || picked && strange.isNotEmpty()) return SoloistTrouble(SoloistTrouble.Kind.NOT_SPOTIFYS)
         val said = try { ask(exe, listOf("--version")) } catch (e: IOException) { return SoloistTrouble(SoloistTrouble.Kind.BLOCKED, SoloistText.refused(e)) }
         return when {
             // (an antivirus may take it away as it starts)
@@ -154,6 +170,7 @@ class SoloistFiles(val root: File, val windows: SoloistWindows = SoloistWindows.
 
     /** Takes away all that is here: the program, the key, the account's session, the cache. No program may run. */
     fun erase(): Boolean {
+        programs = null
         for (i in 1..TRIES) { if (root.deleteRecursively() || !root.exists()) return true; Thread.sleep(TRY_MS) }
         return false
     }

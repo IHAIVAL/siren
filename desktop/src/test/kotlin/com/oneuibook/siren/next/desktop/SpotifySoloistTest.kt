@@ -269,6 +269,29 @@ class SpotifySoloistTest : SoloistRig() {
         assertEquals(R.string.sol_fetch to R.string.sol_file_unsigned, view())
     }
 
+    @Test fun `Spotify's program with somebody's library beside it is not taken from a zip the user picked`() {
+        load()
+        unsigned += listOf("version.dll", "notes.txt")
+        fun counted() = soloist.programs!!.let { it.all to it.strange }
+        fun given(give: () -> Unit): SoloistTrouble.Kind? { onWindow(give); wait("the look at it") { soloist.job == null && files.hasNew == false }; return soloist.refused?.second?.kind }
+        // (whatever its name: Windows goes by what is in it)
+        for ((name, all) in listOf("soloist/version.dll" to 2, "soloist/more/notes.txt" to 2)) {
+            assertEquals(name, SoloistTrouble.Kind.NOT_SPOTIFYS, given { soloist.take(zipWith(name to "MZ, a library", "soloist/CHANGELOG.md" to "# 2.1")) })
+            assertEquals(all to 1, counted())
+        }
+        assertFalse(looks.any { "runs" in it } || soloist.hasFile || soloist.hasNew)
+        // A text beside it is nothing to sign, and a library of Spotify's own is Spotify's
+        assertNull(given { soloist.take(zipWith("soloist/notes.txt" to "what others made", "soloist/own.dll" to "MZ, too")) })
+        assertEquals(2 to 0, counted())
+        assertTrue(soloist.hasFile)
+        // From Spotify's own server only the program is looked at, and the report tells of the rest
+        serves(zipWith("soloist/version.dll" to "MZ, from a maker of libraries"))
+        assertNull(given { soloist.fetch() })
+        assertEquals(2 to 1, counted())
+        unsigned += "soloist.exe"
+        assertEquals(SoloistTrouble.Kind.NOT_SPOTIFYS, given { soloist.fetch() })
+    }
+
     @Test fun `it plays on while a file comes, and goes on as before when that is stopped`() {
         ready()
         say(playing())

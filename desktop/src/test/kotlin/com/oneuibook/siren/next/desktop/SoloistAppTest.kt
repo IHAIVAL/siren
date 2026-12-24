@@ -85,7 +85,7 @@ class SoloistAppTest {
             waitFor("the song", app) { app.store.value.playback.playing && Quality.of(app.store.value) != null }
 
             val r = app.report()
-            assertTrue(r, Regex("soloist: ready, in use, 2\\.1\\.0\\.17, -?\\d+ days left, lossless 24 bit").containsMatchIn(r))
+            assertTrue(r, Regex("soloist: ready, in use, 2\\.1\\.0\\.17, -?\\d+ days left, program files 1, not signed by Spotify 0, lossless 24 bit").containsMatchIn(r))
             for (never in listOf("Song a", FakeSoloist.KEY, FakeSoloist.ACCOUNT, id)) assertFalse(never, never in r)
 
             // The switch turned off: the web player goes on

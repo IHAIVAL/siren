@@ -851,7 +851,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     /** Not what it plays, nor anything of the account. */
     private fun soloistLine(): String = listOfNotNull(soloist.step.name.lowercase(), soloist.trouble?.let { "${it.kind.name.lowercase()} ${it.number}" }, if (device.hifi) "in use" else null, if (soloist.on && !soloist.ready) soloist.looked else null,
         soloist.refused?.let { (what, why) -> "${what.name.lowercase()}: ${why.kind.name.lowercase()} ${why.number}" },
-        soloist.version?.number, soloist.daysLeft?.let { "$it days left" }, soloist.lastTier).joinToString()
+        soloist.version?.number, soloist.daysLeft?.let { "$it days left" }, soloist.programs?.let { "program files ${it.all}, not signed by Spotify ${it.strange}" }, soloist.lastTier).joinToString()
 
     override fun close() {
         scope.cancel()

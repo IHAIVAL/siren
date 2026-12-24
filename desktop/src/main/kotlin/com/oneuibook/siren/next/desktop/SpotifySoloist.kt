@@ -97,6 +97,8 @@ class SpotifySoloist(
     var quality by mutableStateOf<Quality?>(null); private set
     /** The word of the last quality that was told, and its bits. */
     var lastTier by mutableStateOf<String?>(null); private set
+    /** For the report. */
+    val programs: SoloistFiles.Programs? get() = files.programs
     val daysLeft: Long? get() = version?.daysLeft(LocalDate.now())
 
     var listener: Listener = object : Listener {}
@@ -214,6 +216,7 @@ class SpotifySoloist(
     /** (on [work]) */
     private fun launch(mine: Int) {
         if (version == null) files.version()?.let { v -> later(0) { version = v } }
+        files.count()
         val p = try { files.play(connectName) } catch (e: IOException) {
             val why = if (files.program == null) SoloistTrouble(SoloistTrouble.Kind.GONE) else SoloistTrouble(SoloistTrouble.Kind.BLOCKED, SoloistText.refused(e))
             later(0) { if (mine == turn) { hasFile = files.program != null; ended(why) } }
