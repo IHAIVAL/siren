@@ -288,9 +288,14 @@ class TrackArtStore(
     private fun writeSheet(f: File, sheet: com.oneuibook.siren.next.look.MirrorCanvas.Sheet, tmpEnd: String = ".tmp"): Boolean {
         f.parentFile?.mkdirs()
         val tmp = File(f.parentFile, f.name + tmpEnd)
-        val ok = tmp.outputStream().use { sheet.bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val ok = GivingWay(tmp.outputStream()).use { sheet.bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         if (!ok || !tmp.renameTo(f)) { tmp.delete(); return false }
         return true
+    }
+
+    /** What a sheet made ahead is written through: packing it takes about as long as making it ([Moving.breath]). */
+    private class GivingWay(out: java.io.OutputStream) : java.io.FilterOutputStream(out) {
+        override fun write(b: ByteArray, off: Int, len: Int) { com.oneuibook.siren.next.look.Moving.breath(); out.write(b, off, len) }
     }
 
     private fun saveSheet(url: String, sheet: com.oneuibook.siren.next.look.MirrorCanvas.Sheet, tmpEnd: String = ".tmp") {
@@ -345,16 +350,16 @@ class TrackArtStore(
     private fun farRun() {
         while (true) {
             val url = synchronized(this) { farWanted.removeFirstOrNull().also { if (it == null) farBusy = false } } ?: return
-            val made = runCatching {
-                if (hasSheet(url)) return@runCatching false
+            val made = runCatching { com.oneuibook.siren.next.look.Moving.givingWay {
+                if (hasSheet(url)) return@givingWay false
                 com.oneuibook.siren.next.look.Moving.awaitRest()
-                val pic = pictureOf(url) ?: return@runCatching false
+                val pic = pictureOf(url) ?: return@givingWay false
                 val sheet = sheetOf(pic.cover, pic.wide, com.oneuibook.siren.next.look.MirrorCanvas.CELL)
                 // (the song came near meanwhile and its own sheet was written: that one stays)
-                if (hasSheet(url)) return@runCatching false
+                if (hasSheet(url)) return@givingWay false
                 saveSheet(url, sheet, ".far.tmp")
                 true
-            }.getOrDefault(false)
+            } }.getOrDefault(false)
             if (made) { farMade++; val gap = farGapMs; if (gap > 0) runCatching { Thread.sleep(gap) } }
         }
     }
