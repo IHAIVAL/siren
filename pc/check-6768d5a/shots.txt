@@ -1,0 +1,7 @@
+screen to 1920x1080: said 0
+1500x950 at 1.0: ended with 0
+1500x950 at 1.25: ended with 0
+1500x950 at 1.5: ended with 0
+1920x1080 at 1.0: ended with 0
+1920x1080 at 1.25: ended with 0
+1920x1080 at 1.5: ended with 0

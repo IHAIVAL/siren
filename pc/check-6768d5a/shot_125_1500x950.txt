@@ -1,0 +1,51 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.8.3
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.5.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1188x754 dp, 1485x943 px, scale 1.25, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 186, libraries 194, settings 1160, library 1241, players 1265, window 1716, own songs 1729, first page 1797 ms; classes read ahead: yes; the last to the first page: 1797 ms
+frames, one stays 15.6 ms on the screen:
+  page: 60 in 8 goes, middle 30.5, 95 % 118.5, longest 162.3 ms, 27 over 31.3 (thread held 0, made 8, drawn 19)
+  scroll: 294 in 6 goes, middle 17.5, 95 % 33.0, longest 48.3 ms, 74 over 31.3 (thread held 1, made 0, drawn 73)
+  still for 56 s: 343 frames; while a song played, 0 s: 0
+  the longest: 162.3 page (held 2.8, made 125.6, drawn 33.8), 140.9 page (held 0.2, made 1.1, drawn 139.5), 135.1 page (held 2.5, made 123.1, drawn 9.6), 118.2 page (held 0.4, made 6.0, drawn 111.9), 101.9 page (held 1.0, made 51.5, drawn 49.5)
+the window's thread was held over 50 ms while it started: 3 times, 1166 ms, longest 575 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  60 ms SirenWindowKt.SirenWindow < ClassLoader.findLoadedClass0
+  30 ms WindowFrame.tell
+  30 ms UniffiLib.<clinit> < String.<init>
+  30 ms MakingKt.makeArt < WinNTFileSystem.canonicalize0
+  30 ms WWindowPeer.show < WComponentPeer.pShow
+  30 ms SideMenuKt.SideMenu_uDo3WH8 < MemberName.<init>
+  30 ms SpotifyPc.setLevel
+  30 ms AlbumWashKt.rememberWash < BoundMethodHandle.copyWithExtendL
+  30 ms RootNodeOwner.<init> < DepthSortedSetsForDifferentPasses.<clinit>
+the window's thread was held over 50 ms since then: 14 times, 1147 ms, longest 149 ms
+  90 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms Stage.immDark < MethodHandleNatives.resolve
+  30 ms LiveMark.draw < CanvasKt._nTranslate
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_play_phone < SymbolTable.setMajorVersionAndClassName
+  30 ms SkikoParagraphIntrinsics.getHasStaleResolvedFonts < LinkedHashMap.<init>
+  30 ms Operation.execute < SubcomposeLayoutState.getState
+  30 ms RustBuffer.<init> < Native.getStructureAlignment
+  30 ms TableViewKt.TableRow < GapComposer.end
+  30 ms Glyphs.render < CanvasKt._nDrawPath
+  30 ms Operation.execute < ComposeUiNode.ApplyOnDeactivatedNodeAssertion
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+label: not tried
+touch: ok, 1 panes, window frame: own
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

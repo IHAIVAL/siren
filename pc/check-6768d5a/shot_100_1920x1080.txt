@@ -1,0 +1,51 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.8.3
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.5.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1904x1072 dp, 1904x1072 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 162, libraries 170, settings 1080, library 1168, players 1188, window 1630, own songs 1643, first page 1704 ms; classes read ahead: yes; the last to the first page: 1704 ms
+frames, one stays 15.6 ms on the screen:
+  page: 34 in 6 goes, middle 43.0, 95 % 190.5, longest 210.8 ms, 26 over 31.3 (thread held 1, made 6, drawn 19)
+  scroll: 267 in 6 goes, middle 26.5, 95 % 33.5, longest 59.0 ms, 75 over 31.3 (thread held 1, made 0, drawn 74)
+  still for 45 s: 220 frames; while a song played, 0 s: 0
+  the longest: 210.8 page (held 0.6, made 5.6, drawn 204.7), 190.0 page (held 2.7, made 148.4, drawn 38.9), 175.9 page (held 1.8, made 154.6, drawn 19.5), 144.9 page (held 60.9, made 34.0, drawn 50.0), 132.7 page (held 1.2, made 79.8, drawn 51.7)
+the window's thread was held over 50 ms while it started: 3 times, 1136 ms, longest 575 ms
+  180 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms ShellKt.gone < TextStyleKt.TextStyle_nMake
+  30 ms UniffiLib.uniffi_siren_desktop_fn_init_callback_vtable_accountlistener < Class.initClassName
+  30 ms Manifest.<init> < InputStream.<init>
+  30 ms ShellKt.Side < LambdaProxyClassArchive.findFromArchive
+  30 ms NodeChain.createAndInsertNodeAsChild < ObjectIntMap.findKeyIndex
+  30 ms SideMenuKt.SideMenu < CacheWindowLogicKt.CacheWindowLogic$default
+  30 ms LikedSongs.<init>
+  30 ms Recomposer.composeInitial$androidx_compose_runtime_runtime < RememberEventDispatcher.dispatchRememberObservers
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_lyricsprovider_name < MethodHandleLongFieldAccessorImpl.setLong
+the window's thread was held over 50 ms since then: 12 times, 1211 ms, longest 155 ms
+  30 ms LiveMark.draw < ContentScale.computeScaleFactor
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_play_phone < ClassLoader.defineClass0
+  30 ms ShellKt.gone < ComposeRuntimeFlags.isLinkBufferComposerEnabled
+  30 ms CardsKt.grid < InvokerBytecodeGenerator.emitReturn
+  30 ms ShellKt.gone < TextOverflow.equals
+  30 ms ImagesKt.Art < IHasImageInfo.getWidth
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms ImagesKt.Art
+  30 ms ShellKt.gone < MeasurePassDelegate.onNodePlaced$org_jetbrains_compose_ui_ui
+  30 ms ParagraphLayouter.layoutParagraph < TextIndent.getRestLine
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+label: not tried
+touch: ok, 1 panes, window frame: own
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none
