@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -153,12 +154,14 @@ internal fun TablePage(
     val side = TableCols.side(pageW())
     val play by rememberUpdatedState { t.playAll(does) }
     val top = remember(table, title, side) { TableTop(t, title, side, { play() }) { TableNames(table) } }
-    PageFrame(title, padding, onBack = onBack, avatar = avatar, state = list, fullBleed = fullBleed, backdrop = backdrop, table = top) {
-        t.count(this) {
-            item(key = "head") { head() }
-            before()
-            songs(table)
-            after()
+    CompositionLocalProvider(LocalPageEdge provides side + 8.dp) {
+        PageFrame(title, padding, onBack = onBack, avatar = avatar, state = list, fullBleed = fullBleed, backdrop = backdrop, table = top) {
+            t.count(this) {
+                item(key = "head") { head() }
+                before()
+                songs(table)
+                after()
+            }
         }
     }
 }

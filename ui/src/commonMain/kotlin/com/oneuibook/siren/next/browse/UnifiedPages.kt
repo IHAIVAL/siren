@@ -299,7 +299,8 @@ private fun sourceChips(local: Boolean = true) = listOfNotNull(Source.SPOTIFY.pr
 
 /** 전체, then [of]. */
 private fun androidx.compose.foundation.lazy.LazyListScope.chips(of: List<Pair<String, Int>>, chosen: String, pick: (String) -> Unit) = item(key = "chips") {
-    LazyRow(Modifier.testTag(UnifiedPages.TAG_CHIPS), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp),
+    val edge = LocalPageEdge.current ?: 16.dp
+    LazyRow(Modifier.testTag(UnifiedPages.TAG_CHIPS), contentPadding = PaddingValues(start = edge, end = edge, top = 2.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for ((k, label) in listOf("" to R.string.search_all) + of) item(key = k) { Chip(stringResource(label), k == chosen) { pick(k) } }
     }
