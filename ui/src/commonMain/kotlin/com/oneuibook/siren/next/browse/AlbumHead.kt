@@ -150,7 +150,8 @@ object AlbumHead {
             val topW = top.toPx() + 72f * dp
             val textW = mix(N - 48f * dp, W - wideX - 32f * dp).roundToInt().coerceAtLeast(1)
             val names = ms[0 + 1].measure(Constraints(maxWidth = textW))
-            val buttons = ms[2].measure(Constraints(maxWidth = W.roundToInt()))
+            // (no wider than what the wide form's cover leaves of the page, 12-24: at a page about 600 wide the ＋ was cut off)
+            val buttons = ms[2].measure(Constraints(maxWidth = mix(N, W - wideX - 16f * dp).roundToInt().coerceAtLeast(1)))
             val note = if (notes != null) ms[3].measure(Constraints.fixedWidth(mix(N, W - 12f * dp - wideX).roundToInt().coerceAtLeast(1))) else null
             val lineH = (0.7f * dp).roundToInt().coerceAtLeast(1)
             val line = ms.last().measure(Constraints.fixed(mix(N - 40f * dp, W - 64f * dp).roundToInt().coerceAtLeast(1), lineH))
@@ -194,24 +195,39 @@ object AlbumHead {
         }
     }
 
-    /** Shuffle · play · ＋ (the ＋ puts the songs in a shared playlist, the page's old ⋯), squircles like the artist page's. */
+    /**
+     * Shuffle · play · ＋ (the ＋ puts the songs in a shared playlist, the page's old ⋯), squircles like the artist page's. Play
+     * gives way where the row has less room than the three take. Where there is no ＋ its place is kept, so that play stays
+     * in the middle of the narrow head's row.
+     */
     @Composable
     private fun Buttons(onPlay: () -> Unit, onShuffle: () -> Unit, onAdd: (() -> Unit)?) {
         val look = LocalLook.current
         val round = look.text.copy(alpha = 0.14f)
-        Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(52.dp).testTag(TAG_ALBUM_SHUFFLE).pressable(Press.ICON, onShuffle, stringResource(R.string.shuffle)).background(round, SquircleShape),
+        Layout({
+            Box(Modifier.testTag(TAG_ALBUM_SHUFFLE).pressable(Press.ICON, onShuffle, stringResource(R.string.shuffle)).background(round, SquircleShape),
                 contentAlignment = Alignment.Center) { Icon(BIcon.SHUFFLE, look.text, Modifier.size(22.dp)) }
             val on = if (ArtistLook.contrast(0xFFFFFFFF.toInt(), look.accent.toArgbInt()) >= ArtistLook.contrast(0xFF000000.toInt(), look.accent.toArgbInt())) Color.White else Color.Black
-            Row(Modifier.width(176.dp).height(52.dp).testTag(TAG_ALBUM_PLAY).pressable(Press.BUTTON, onPlay).background(look.accent, SquircleShape),
+            Row(Modifier.testTag(TAG_ALBUM_PLAY).pressable(Press.BUTTON, onPlay).background(look.accent, SquircleShape),
                 horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 Icon(BIcon.PLAY_SMALL, on, Modifier.size(20.dp), size = 17f)
-                BasicText(stringResource(R.string.play), Modifier.padding(start = 6.dp), style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = on))
+                BasicText(stringResource(R.string.play), Modifier.padding(start = 6.dp), style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = on), maxLines = 1)
             }
-            if (onAdd != null) Box(Modifier.size(52.dp).testTag(TAG_ALBUM_ADD).pressable(Press.ICON, onAdd, stringResource(R.string.upl_add_all)).background(round, SquircleShape),
+            if (onAdd != null) Box(Modifier.testTag(TAG_ALBUM_ADD).pressable(Press.ICON, onAdd, stringResource(R.string.upl_add_all)).background(round, SquircleShape),
                 contentAlignment = Alignment.Center) { Icon(BIcon.PLUS, look.text, Modifier.size(22.dp)) }
-            // (no ＋ here: its place kept, so play stays in the middle of the narrow head's centred row)
-            else Spacer(Modifier.size(52.dp))
+        }) { ms, c ->
+            val one = 52.dp.roundToPx()
+            val g = 18.dp.roundToPx()
+            val w = minOf(2 * one + 2 * g + 176.dp.roundToPx(), c.maxWidth)
+            val play = (w - 2 * (one + g)).coerceAtLeast(0)
+            val s = ms[0].measure(Constraints.fixed(one, one))
+            val p = ms[1].measure(Constraints.fixed(play, one))
+            val a = ms.getOrNull(2)?.measure(Constraints.fixed(one, one))
+            layout(w, one) {
+                s.place(0, 0)
+                p.place(one + g, 0)
+                a?.place(one + g + play + g, 0)
+            }
         }
     }
 
