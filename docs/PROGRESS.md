@@ -2,6 +2,24 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## PC에 Siren 링크: 설계까지, 멈춤 (2026-12-24, 브랜치 `claude/project-thread-n8ra6p`, PC 0.8.1 `h2ucww` `5ac17c61` 위)
+
+사용자 "사이렌 커넥트 어디 로컬 재생 어디"(15:01 KST)로 시작했고, "일단 앱 기초를 다시 쌓는게 먼저일것 같다"(15:08 KST)로 **멈춤**. 코드는 아직 한 줄도 바꾸지 않았고 빌드도 테스트도 돌리지 않음. 아래는 코드를 읽고 정한 것이고, **(미확인)** 은 아직 해 보지 않은 것. 새 라이브러리는 필요 없음.
+
+- **지금**: 링크의 규칙은 전부 코어(`core/siren-link`)에 있고 `siren-ffi`로 나와 있어 PC 앱도 이미 싣고 있음. PC에 없는 것은 셋: 코어가 앱에 묻는 것의 답(폰의 `next/…/link/Link.kt`, `LinkShare.kt`), 같은 Wi-Fi에서 찾기(폰의 `Nearby.kt`, `NsdManager`), 화면(설정의 "내 Siren 기기", 출력 목록의 줄).
+- **코드 나누기**: `Link.kt`와 `LinkShare.kt`에서 폰에만 있는 것(쉬는 상태, 권한, 기기 종류, 찾기, 음악 서버, `lyricPins`)을 작은 인터페이스로 빼고, 두 파일을 `desktop/build.gradle.kts`의 `phoneParts`에 더함(`PlayRouter.Host`와 같은 방식). `Outputs.kt`와 `DeviceForm.kt`도 같이: `DeviceForm.of(Context)`만 폰의 파일로 옮기면 나머지는 Android를 쓰지 않음. `LyricsPins`는 `LyricsLink.kt`에서 제 파일로.
+- **방화벽 창이 뜨지 않는 연결**: Windows는 포트를 열고 기다리는 앱에만 허용 창을 띄움. 그래서 PC는 평소에 포트를 열지 않고 알리지도 않고, 찾은 기기에 **늘 먼저 거는 쪽**이 됨. 코어에 `Shell::listens()` 하나를 더함(폰은 참): 거짓이면 `Desk::start`가 `Door`를 열지 않고 `announce`도 하지 않으며, `Desk::dial`은 `dials(my, id)`를 따지지 않음. 지금 `Net.door`가 "이번 실행"을 가리키는 표시로도 쓰이므로 그 자리는 `Net.lines`로 바꿈. 받는 쪽은 누가 걸었는지 따지지 않으므로 폰 3.16.0은 그대로 통함(코드로 읽음, 미확인).
+- **짝 맺기**: 폰에서 코드를 띄우고 PC에서 6자리를 넣는 것이 기본(PC는 걸기만 함, 방화벽 창 없음). PC에서 코드를 띄우기와 "다른 PC도 이 PC를 찾게" 스위치만 포트를 염. 그 전에 "Windows가 허용할지 묻는 창이 뜨면 허용을 누르세요. 막아도 폰에서 코드를 띄우고 여기에 넣으면 돼요"를 화면에 먼저 보여 줌. 창에는 Siren이 아니라 "OpenJDK Platform binary"로 나올 것이므로(트레이와 같음) 그 이름도 적음(미확인).
+- **PC의 id는 `0000`으로 시작**: id가 낮은 쪽이 거는 규칙이라, 포트를 열었는데 방화벽이 막아도 폰에는 여전히 PC가 검.
+- **찾기**: Windows의 DNS-SD(`DnsServiceBrowse`, `DnsServiceResolve`, `DnsServiceRegister`), `windows` 크레이트의 기능 `Win32_NetworkManagement_Dns`만 더 켬. Windows의 서비스가 대신 물으므로 앱에 방화벽 창이 뜨지 않을 것(미확인, CI의 Windows에서 먼저 볼 것). 네트워크가 바뀌면 `link.wifi(true)`로 다시 찾음.
+- **PC가 말하는 자기**: 종류 "PC". 폰 3.16.0은 모르는 종류를 폰 그림으로 보여 줌(그것뿐). 다음 폰 빌드에 `DeviceForm.Form.PC` 한 줄.
+- **화면이 해야 할 일**(새 기초 위에서): 설정의 "내 Siren 기기", 출력 목록의 "내 Siren 기기"(고르면 `Outputs.pick`의 규칙대로 넘기기·붙기, "이 PC"는 돌려받기), 리모컨일 때 음량 없음(`PcApp.level()`은 지금 `output.remote`를 모두 Spotify Connect로 봄), 다음 곡 목록과 새 재생을 링크로(`playFromQueue`, `queueLeft`, `playShared`, `playSongs`; 폰의 `AppShell.kt` `PlayActions`와 같게), `remote.left`면 플레이어 닫기, 품질 줄에 리모컨 표시와 기기 이름.
+- **조심할 것**: PC의 자기 파일도 id가 `net.<폴더>.<키>`라 코어가 음악 서버의 곡으로 봄(`Entry::is_net`). 넘기기는 제목으로 다시 찾으므로 괜찮지만, 공유 플레이리스트에 담긴 PC 파일은 다른 기기에서 "다른 기기의 파일"로 표시되지 않고 그냥 없는 서버의 곡이 됨. 그렇다고 `ShareHome.servers()`에 폴더를 넣으면 가짜 서버가 폰으로 전해지므로 넣지 말 것. 음악 서버(브랜치 `claude/project-thread-ux2rag`)가 들어오기 전에는 "서버 없음"으로 답함.
+- **시험 계획**: 코어 테스트에 포트를 열지 않는 기기, `PcApp` 둘을 가짜 찾기로 한 컴퓨터에서 서로 이어 넘기기·돌려받기·조종, CI의 Windows에서 찾기와 이름 풀기. 진짜 폰과 PC 사이는 [실기기].
+- **로컬 재생**: 있음(설정 > 음악 폴더 > 폴더 추가). 못 찾는 것이 문제라서, 폴더가 없을 때 그 자리에 "음악 폴더 추가"와 "음악 서버 추가" 단추를 두기로 하고 음악 서버 스레드가 맡음. 그 일도 같이 멈춤.
+
+다시 시작할 때: 코어의 `listens()`와 Kotlin 나누기는 화면과 무관하므로 먼저, 화면은 새 기초가 선 뒤.
+
 ## PC판에 폰 3.16.0 합침 (2026-12-24, 브랜치 `claude/project-thread-h2ucww`)
 
 폰의 3.16.0 줄(`4ap90z` `ddd8150b`, 앱 코드 `992aa7c8`, b194)을 PC 0.8.0 위에 합침. 멈춤을 고친 것과 함께 **PC 0.8.1**(`81db790a`, 14:33 KST 전함, 0.8.0을 대신함). CI의 Windows에서 테스트·Defender·설치·업데이트·지우기 모두 통과, zip 91,061,212바이트. 사용자의 확인을 기다림(목록 `PC_0.8.1_확인할_것.md`): 소리 나는 YouTube Music, 굳지 않는지, 마우스와 창, Soloist. **R2는 이 위에서.**
