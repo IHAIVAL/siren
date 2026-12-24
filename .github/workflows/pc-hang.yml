@@ -79,7 +79,15 @@ jobs:
             if ($quiet -lt 20) { $quietly = 0 }
             if ($quiet -gt 150 + 30 * $quietly -and $quietly -lt 2) {
               $quietly++
-              foreach ($p in (Get-Process java -ErrorAction SilentlyContinue)) { Start-Process -NoNewWindow $jstack -ArgumentList '-l', $p.Id -RedirectStandardOutput "$w/quiet$quietly-$($p.Id).txt" }
+              foreach ($p in (Get-CimInstance Win32_Process -Filter "name='java.exe'" | Where-Object { $_.CommandLine -match 'Gradle Test Executor' })) {
+                $id = $p.ProcessId
+                Add-Content "$w/memory.txt" "$(Get-Date -Format HH:mm:ss) $id says nothing"
+                # (the Java itself may be the one that stands: read from outside, with Windows' own debugger and Java's)
+                $cdb = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe"
+                if (Test-Path $cdb) { & $cdb -pv -p $id -y "srv*$env:RUNNER_TEMP\sym*https://msdl.microsoft.com/download/symbols" -c ".lines -d; !locks; ~*k 40; q" > "$w/native$quietly-$id.txt" 2>&1 }
+                else { Add-Content "$w/memory.txt" 'no cdb' }
+                & ($jstack -replace 'jstack.exe', 'jhsdb.exe') jstack --mixed --pid $id > "$w/java$quietly-$id.txt" 2>&1
+              }
             }
             $n++
             Start-Sleep -Milliseconds 300
