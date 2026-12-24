@@ -217,11 +217,12 @@ fun HomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refresh: 
     val liked by m.checks.collectAsState()
     PageEffect(Unit) { m.loadProfile() }
     val prefs = m.homePrefs
-    // (the two rows of mixes are read here and not in their rows: one with nothing in it takes no number)
+    // (the two rows of mixes are asked for here and not in their rows: one with nothing in it takes no number. What came is
+    // read where the rows are listed, below: an answer composes the rows, not the page)
     val who = "spotify:" + profile?.id.orEmpty()
     val loggedIn = m.loggedIn()
-    val theirs = if (loggedIn && MixRow.entries.any { prefs.on(it.id) }) rememberSpotifyHome(m, who) else SpotifyHome.NONE
-    val mixes = if (loggedIn && prefs.on(MixRow.AGAIN.id)) rememberRow(m, m.unifiedHome.mixesKept, who, listOf(refresh, UnifiedPicks.day())) { m.unifiedHome.picks.mixes(ctx, Source.SPOTIFY) } else null
+    val theirs = if (loggedIn && MixRow.entries.any { prefs.on(it.id) }) rememberSpotifyHomeState(m, who) else null
+    val mixes = if (loggedIn && prefs.on(MixRow.AGAIN.id)) rememberRowState(m, m.unifiedHome.mixesKept, who, listOf(refresh, UnifiedPicks.day())) { m.unifiedHome.picks.mixes(ctx, Source.SPOTIFY) } else null
     // (speed plan S3: every row's kept answers read into memory off the main thread, so rows scrolled to draw at once)
     PageEffect(refresh) {
         if (!m.loggedIn()) return@PageEffect
@@ -237,6 +238,7 @@ fun HomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refresh: 
             return@PageFrame
         }
         item(key = "wait") { WaitNotice(m) }
+        val made = theirs?.value ?: SpotifyHome.NONE
         val order = prefs.order()
         var n = 0
         var userIdx = 0
@@ -248,10 +250,10 @@ fun HomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refresh: 
                 continue
             }
             if (spec is MixRow) {
-                val (own, made) = if (spec == MixRow.MADE) emptyList<SirenMix>() to theirs.made else mixes to theirs.again
-                if (own?.isEmpty() == true && made.isEmpty()) continue
+                val (own, spotifys) = if (spec == MixRow.MADE) emptyList<SirenMix>() to made.made else mixes?.value to made.again
+                if (own?.isEmpty() == true && spotifys.isEmpty()) continue
                 val num = ++n
-                item(key = spec.id) { MixesRow(m, a, spec.title, num, own, remember(made) { listOf(made) }, sq, marks = false) }
+                item(key = spec.id) { MixesRow(m, a, spec.title, num, own, remember(spotifys) { listOf(spotifys) }, sq, marks = false) }
                 continue
             }
             val key = order[userIdx++]

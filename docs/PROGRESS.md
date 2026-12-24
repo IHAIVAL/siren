@@ -15,7 +15,7 @@
 - 자가 진단: "web player home"에 다시 듣기 개수가 더해지고 "web player made-for-you" 줄이 새로. 목록마다 `format`과 id 앞 11자만 적고 이름과 전체 id는 적지 않음(리포트는 공개 브랜치).
 - YouTube Music의 다시보기 믹스는 아직 "나를 위한 믹스"에 있음: 이름 말고는 가려낼 것을 모름(이름은 언어마다 달라 쓰지 않음).
 
-테스트: 새로 `theDailyMixesStandFirstFromOneOn`(홈 답에 J-Pop 믹스와 Daily Mix 하나만 있어도 1~6이 차례로, 사용자가 본 것), `spotifysOwnHomeHasTheTwoRowsOfMixes`, `theAppsOwnMixesStandAloneWithoutTheServices`, `theMixesOfOneSourceAreItsSongsAlone`, `thePageMadeForTheUserComesBeforeWhatTheHomeHasOfIt`, 코어 5개. 줄이 하나 늘어 바꾼 것: 열두 줄을 적어 둔 `UnifiedHomeTest`·`UnifiedHomePageTest`(열세 줄로), Siren 믹스가 둘째 줄로 옮겨 간 두 시험. `AccountSwipeTest`는 기다리는 동안 화면을 그리게 함: Spotify 홈의 새 줄이 재생 기록을 읽는 동안 빈 카드로 서 있다가 기록이 없으면 빠지는데, 그리지 않는 테스트에서는 아래 줄이 올라오지 않아 요청도 안 나갔음(폰은 매 프레임 그리므로 해당 없음). 코어 551개, 앱의 홈·찾기·설정·Spotify 쪽 테스트 통과.
+테스트: 새로 `theDailyMixesStandFirstFromOneOn`(홈 답에 J-Pop 믹스와 Daily Mix 하나만 있어도 1~6이 차례로, 사용자가 본 것), `spotifysOwnHomeHasTheTwoRowsOfMixes`, `theAppsOwnMixesStandAloneWithoutTheServices`, `theMixesOfOneSourceAreItsSongsAlone`, `thePageMadeForTheUserComesBeforeWhatTheHomeHasOfIt`, 코어 5개. 줄이 하나 늘어 바꾼 것: 열두 줄을 적어 둔 `UnifiedHomeTest`·`UnifiedHomePageTest`(열세 줄로), Siren 믹스가 둘째 줄로 옮겨 간 두 시험. `AccountSwipeTest`는 기다리는 동안 화면을 그리게 함: Spotify 홈의 새 줄이 재생 기록을 읽는 동안 빈 카드로 서 있다가 기록이 없으면 빠지는데, 그리지 않는 테스트에서는 아래 줄이 올라오지 않아 요청도 안 나갔음(폰은 매 프레임 그리므로 해당 없음). Spotify 홈의 두 줄은 줄 목록 안에서 읽음(`rememberRowState`, `rememberSpotifyHomeState`): 답이 올 때 그 줄만 다시 만들고 페이지 틀은 그대로 둠(`CiderMotionUnderTest`가 잡은 것). 코어 551개, 앱의 홈·찾기·설정·Spotify 쪽 테스트 통과.
 
 [실기기] ① 통합 홈과 Spotify 홈에 두 줄이 보이는지, Daily Mix가 1번부터 차례로 있는지 ② On Repeat·Repeat Rewind가 "다시 듣기 믹스"에 있는지(없으면 "나를 위한 믹스"에 섞였는지, 아예 없는지. 아예 없을 때만 자가 진단의 두 줄을 부탁) ③ 카드를 눌러 곡 목록이 열리고 재생되는지
 

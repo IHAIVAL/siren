@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -374,15 +375,20 @@ private fun Albums(m: BrowseModel, a: BrowseActions, songs: List<LocalSong>, byN
  * starting). Its home first, which answers at once: the page made for the user may have to be learned.
  */
 @Composable
-internal fun rememberSpotifyHome(m: BrowseModel, who: String): SpotifyHome {
+internal fun rememberSpotifyHome(m: BrowseModel, who: String): SpotifyHome = rememberSpotifyHomeState(m, who).value ?: SpotifyHome.NONE
+
+/** As [rememberSpotifyHome], for a page that reads it where its rows are listed: an answer then composes the rows, not the page. */
+@Composable
+internal fun rememberSpotifyHomeState(m: BrowseModel, who: String): State<SpotifyHome?> {
     val home = m.unifiedHome
-    var v by remember(who) { mutableStateOf(home.spotifyKept.of(who)?.firstOrNull()) }
+    val state = remember(who) { mutableStateOf(home.spotifyKept.of(who)?.firstOrNull()) }
+    var v by state
     PageEffect(who, m.refresh) {
         if (v == null) withContext(Dispatchers.IO) { home.picks.spotifyHome() }.let { whenLanded { v = it } }
         for (path in listOf(SpotifyHome.PATH, SpotifyHome.MADE))
             withContext(Dispatchers.IO) { home.picks.spotifyHome(path) }.let { home.spotifyKept.put(who, listOf(it)); whenLanded { v = it } }
     }
-    return v ?: SpotifyHome.NONE
+    return state
 }
 
 /**
@@ -390,8 +396,14 @@ internal fun rememberSpotifyHome(m: BrowseModel, who: String): SpotifyHome {
  * asked for ([load] true); while Spotify asks the app to wait, again when that ends. Null: not read yet.
  */
 @Composable
-internal fun <T> rememberRow(m: BrowseModel, kept: UnifiedHome.Kept<T>, who: String, key: Any, load: (ask: Boolean) -> List<T>): List<T>? {
-    var v by remember(who) { mutableStateOf(kept.of(who)) }
+internal fun <T> rememberRow(m: BrowseModel, kept: UnifiedHome.Kept<T>, who: String, key: Any, load: (ask: Boolean) -> List<T>): List<T>? =
+    rememberRowState(m, kept, who, key, load).value
+
+/** As [rememberRow], for a page that reads it where its rows are listed ([rememberSpotifyHomeState]). */
+@Composable
+internal fun <T> rememberRowState(m: BrowseModel, kept: UnifiedHome.Kept<T>, who: String, key: Any, load: (ask: Boolean) -> List<T>): State<List<T>?> {
+    val state = remember(who) { mutableStateOf(kept.of(who)) }
+    var v by state
     PageEffect(who, key) {
         if (v == null) withContext(Dispatchers.IO) { runCatching { m.spotify.fromSaved { load(false) } }.getOrNull() }?.takeIf { it.isNotEmpty() }?.let { whenLanded { v = it } }
         while (true) {
@@ -406,5 +418,5 @@ internal fun <T> rememberRow(m: BrowseModel, kept: UnifiedHome.Kept<T>, who: Str
             delay(maxOf(wait, 5_000L) + 500)
         }
     }
-    return v
+    return state
 }
