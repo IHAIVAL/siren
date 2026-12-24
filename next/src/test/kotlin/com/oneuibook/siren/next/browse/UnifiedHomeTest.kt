@@ -32,18 +32,18 @@ class UnifiedHomeTest {
         context = PlayContext(if (uri == null) ContextKind.NONE else ContextKind.PLAYLIST, name, null, uri),
         playback = Playback(playing = true, positionMs = 0, reportedAtMs = at, durationMs = 201_000))
 
-    private val twelve = listOf(UnifiedRow.RECENT, UnifiedRow.MIXES, UnifiedRow.MOODS, UnifiedRow.HEARD, UnifiedRow.QUICK, UnifiedRow.LISTS, UnifiedRow.PLAYLISTS,
+    private val thirteen = listOf(UnifiedRow.RECENT, UnifiedRow.MIXES, UnifiedRow.AGAIN, UnifiedRow.MOODS, UnifiedRow.HEARD, UnifiedRow.QUICK, UnifiedRow.LISTS, UnifiedRow.PLAYLISTS,
         UnifiedRow.NEW_MUSIC, UnifiedRow.TODAY, UnifiedRow.LIKELY, UnifiedRow.RANKINGS, UnifiedRow.ADDED)
 
-    @Test fun twelveRowsAreOnAndTheOthersWaitInTheSettings() {
+    @Test fun thirteenRowsAreOnAndTheOthersWaitInTheSettings() {
         val r = rig("uh_rows")
         val h = r.m.unifiedHome
-        assertEquals(twelve, h.rows { true })
-        assertEquals("a signed-out source's rows go", twelve - UnifiedRow.MOODS - UnifiedRow.QUICK, h.rows { it == Source.LOCAL })
+        assertEquals(thirteen, h.rows { true })
+        assertEquals("a signed-out source's rows go", thirteen - UnifiedRow.MOODS - UnifiedRow.QUICK, h.rows { it == Source.LOCAL })
         h.set(UnifiedRow.CHARTS, true)
         h.set(UnifiedRow.RECENT, false)
         h.setOrder(listOf(UnifiedRow.CHARTS) + (UnifiedRow.entries - UnifiedRow.CHARTS))
-        assertEquals("the kept order", listOf(UnifiedRow.CHARTS) + (twelve - UnifiedRow.RECENT), h.rows { true })
+        assertEquals("the kept order", listOf(UnifiedRow.CHARTS) + (thirteen - UnifiedRow.RECENT), h.rows { true })
         assertTrue("Spotify's own home is as it was", HomePrefs.ROWS.all(r.m.homePrefs::on) && r.m.homePrefs.order() == HomePrefs.USER_ROWS)
         h.resetOrder()
         assertEquals(UnifiedRow.entries.toList(), h.order())
@@ -54,9 +54,12 @@ class UnifiedHomeTest {
         // (3.15.0's order, the quick picks moved to the top by the user)
         r.m.prefs.edit().putString("uhome_order", "quick,recent,heard,playlists,today,added,new_for_you,liked,saved_albums,artists,artist_records,new_albums,charts,ytm_rest,device_albums").commit()
         val shown = r.m.unifiedHome.rows { true }
-        assertEquals("each new one after the row it follows at first", listOf(UnifiedRow.QUICK, UnifiedRow.LISTS, UnifiedRow.RECENT, UnifiedRow.MIXES, UnifiedRow.MOODS, UnifiedRow.HEARD,
+        assertEquals("each new one after the row it follows at first", listOf(UnifiedRow.QUICK, UnifiedRow.LISTS, UnifiedRow.RECENT, UnifiedRow.MIXES, UnifiedRow.AGAIN, UnifiedRow.MOODS, UnifiedRow.HEARD,
             UnifiedRow.PLAYLISTS, UnifiedRow.NEW_MUSIC, UnifiedRow.TODAY, UnifiedRow.LIKELY, UnifiedRow.RANKINGS, UnifiedRow.ADDED), shown)
         assertEquals("none is lost", UnifiedRow.entries.toSet(), r.m.unifiedHome.order().toSet())
+        // (3.17.0's, its mixes moved down by the user: the mixes of what was played go with them)
+        r.m.prefs.edit().putString("uhome_order", "recent,moods,heard,quick,lists,playlists,new_music,today,likely,rankings,mixes,added").commit()
+        assertEquals(listOf(UnifiedRow.RANKINGS, UnifiedRow.MIXES, UnifiedRow.AGAIN, UnifiedRow.ADDED), r.m.unifiedHome.rows { true }.takeLast(4))
     }
 
     @Test fun theSongsHeardAreEverySourcesAndTheSameOneIsOnce() {

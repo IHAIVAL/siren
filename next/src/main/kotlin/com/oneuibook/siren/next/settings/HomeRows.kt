@@ -30,13 +30,15 @@ internal fun HomeRowsSetting(m: BrowseModel) = if (m.unified) UnifiedRows(m) els
 private fun HomeRowsLook(m: BrowseModel) {
     val hp = m.homePrefs
     var version by remember { mutableIntStateOf(0) }
-    val titles = mapOf("recap" to R.string.home_recap, "recent" to R.string.home_recent, "today" to R.string.home_today,
+    val titles = mapOf("recap" to R.string.home_recap, "recent" to R.string.home_recent,
+        "made" to R.string.home_mixes, "again" to R.string.home_again, "today" to R.string.home_today,
         "newforyou" to R.string.home_new_for_you, "playlists" to R.string.home_playlists, "foryou" to R.string.home_heard,
         "liked" to R.string.lib_liked, "savedalbums" to R.string.exp_saved_albums, "artists" to R.string.home_artists,
         "artistrecords" to R.string.home_artist_records_rows, "newalbums" to R.string.exp_new_albums, "charts" to R.string.home_charts)
     fun icon(id: String) = when (id) {
         "recap" -> BIcon.RECAP; "artists", "artistrecords" -> BIcon.ARTIST; "playlists" -> BIcon.LIST; "liked" -> BIcon.HEART
-        "savedalbums", "newalbums", "today", "newforyou" -> BIcon.ALBUM; "charts" -> BIcon.WAVE; else -> BIcon.CLOCK
+        "savedalbums", "newalbums", "today", "newforyou" -> BIcon.ALBUM; "charts" -> BIcon.WAVE
+        "made" -> BIcon.INFINITY; "again" -> BIcon.REPEAT; else -> BIcon.CLOCK
     }
     // (user 12-01: every row the home shows)
     Group(stringResource(R.string.set_home_sections)) {

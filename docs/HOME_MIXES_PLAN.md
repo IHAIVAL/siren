@@ -2,7 +2,7 @@
 
 사용자(12-25 00:14 KST, 3.17.0 테스트 빌드): "메인화면 기능 추가 좀. 스포티파이 공앱은 데일리 믹스랑 다시 듣기 믹스앙 그런것도 있는데..."
 
-계획과 그림만 있는 문서입니다. 앱 코드는 바꾸지 않았습니다. 기준 코드는 `claude/project-thread-4ap90z` @ `d313fee`(3.17.1)이고,
+**HM1~HM3은 만들었습니다**(12-25, 브랜치 `claude/project-thread-g8h5ia`, `docs/PROGRESS.md` 맨 위). 아래는 만들기 전의 계획이고, 기준 코드는 `claude/project-thread-4ap90z` @ `d313fee`(3.17.1)이고,
 코드는 Opus 스레드가 씁니다. 스레드 "Add stretching covers to unified home"이 통합 홈의 줄(카드가 가장자리에서 접히는 것)을 고치는 중이라
 그 결과 위에 얹습니다(같은 파일 `UnifiedPickRows.kt`, `UnifiedHome.kt`).
 

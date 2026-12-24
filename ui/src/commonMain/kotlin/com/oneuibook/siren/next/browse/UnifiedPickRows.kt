@@ -74,9 +74,12 @@ private fun Modifier.atCorner(gap: Dp): Modifier = layout { mm, c ->
 
 internal const val TAG_CARD_MARK = "card_mark"
 
-/** 나를 위한 믹스: the app's own ([own], without a mark; a tap plays them) in turn with the services' ([others]). */
+/**
+ * 나를 위한 믹스 and 다시 듣기 믹스: the app's own ([own], without a mark; a tap plays them; null: being read) in turn with the
+ * services' ([others]), which have their source's mark but on a home of one source ([marks] false).
+ */
 @Composable
-internal fun MixesRow(m: BrowseModel, a: BrowseActions, title: Int, number: Int, own: List<SirenMix>?, others: List<List<BrowseItem>>, size: Dp) {
+internal fun MixesRow(m: BrowseModel, a: BrowseActions, title: Int, number: Int, own: List<SirenMix>?, others: List<List<BrowseItem>>, size: Dp, marks: Boolean = true) {
     val cards = remember(own, others) { UnifiedPicks.inTurn<Any>(listOf(own.orEmpty()) + others) { if (it is SirenMix) it.uri else (it as BrowseItem).uri } }
     if (cards.isEmpty() && own != null) return
     Column {
@@ -86,7 +89,8 @@ internal fun MixesRow(m: BrowseModel, a: BrowseActions, title: Int, number: Int,
             if (it is SirenMix) {
                 val name = mixName(it)
                 MixCard(it, name, size) { a.playSongs(it.songs.mapNotNull { s -> UnifiedPlaylists.Entry.fromItem(s.item) }, 0, it.uri, name, false) }
-            } else MarkedCard(it as BrowseItem, size) { m.openItem(it, a) }
+            } else if (marks) MarkedCard(it as BrowseItem, size) { m.openItem(it, a) }
+            else CoverCard(it as BrowseItem, size) { m.openItem(it, a) }
         }
     }
 }
