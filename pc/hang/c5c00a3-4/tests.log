@@ -495,3 +495,119 @@ PcUnifiedTest > plus likes the song in the app and offers the playlists, and tak
 PcUnifiedTest > home, the library and explore hold every source's in the three layouts STARTED
 
 PcUnifiedTest > the library's column has every source's lists, and its plus makes a shared playlist STARTED
+
+PcUnifiedTest > a shared playlist plays from the song tapped and is there again after a restart STARTED
+
+PcUnifiedTest > a new install starts as it did, and the account card has the four places STARTED
+
+PcWindowPlaceTest > a screen that is gone does not keep the window STARTED
+
+PcWindowPlaceTest > a window that filled a screen fills the same one again STARTED
+
+PcWindowPlaceTest > a window opens where it was STARTED
+
+PcYtmSessionTest > nothing is renewed for one that YouTube takes, or for nobody's STARTED
+
+PcYtmSessionTest > the report tells what came and nothing of whose it is STARTED
+
+PcYtmSessionTest > an answer to a stranger has the sign-in renewed and is asked for again STARTED
+
+PcYtmSessionTest > only the catalogue is asked STARTED
+
+PcYtmSessionTest > a list whose connection broke is asked for once more, an edit or a silence is not STARTED
+
+PcYtmSessionTest > before a song the account is asked about, once in a while STARTED
+
+PcYtmSessionTest > a sign-in that is over is said once and not tried again until another one is there STARTED
+
+PcYtmTest > the phone's hidden page speaks to its objects and to nothing else STARTED
+
+PcYtmTest > a radio of the song playing takes the place of what came after it STARTED
+
+PcYtmTest > the report does not say which song STARTED
+
+PcYtmTest > with the ∞ on, songs like the last one follow a list, once each STARTED
+
+PcYtmTest > an album of YouTube Music's plays under its own name with the stream's quality STARTED
+
+PcYtmTest > no more songs are asked for with the ∞ off, with repeat, or again and again where there are none STARTED
+
+SoloistAppTest > a song goes to Soloist, on after its end, and to the web player when it is turned off STARTED
+
+SoloistBlockedTest > a program Windows will not start is told by its number STARTED
+
+SoloistLevelTest > another fade or a level of its own takes its place, and it says so STARTED
+
+SoloistLevelTest > a fade goes smoothly there, under the app's own level STARTED
+
+SoloistNowTest > the next song begins at its top, and has no quality until it is told STARTED
+
+SoloistNowTest > playing elsewhere or signed out, there is nothing here STARTED
+
+SoloistNowTest > the whole state is the web player's in its words STARTED
+
+SoloistNowTest > at the end of a list the last song stands STARTED
+
+SoloistNowTest > what comes is said as it is STARTED
+
+SoloistNowTest > what it does not know changes nothing STARTED
+
+SoloistNowTest > the bar stands and goes on where the song does STARTED
+
+SoloistPageTest > it says how it stands STARTED
+
+SoloistRulesTest > Windows' number for a program it would not start STARTED
+
+SoloistRulesTest > the version and the day it was built, whichever way it is written STARTED
+
+SoloistRulesTest > the zip is unpacked with its program found STARTED
+
+SoloistRulesTest > a zip that reaches out, is too big or is not Soloist's is refused and leaves nothing STARTED
+
+SoloistRulesTest > a link in the zip is refused STARTED
+
+SoloistSilentTest > one that does not answer in time is ended STARTED
+
+SpotifySoloistTest > it plays what it is told, and says what it plays STARTED
+
+SpotifySoloistTest > from the user's zip and key to the account's device, and back to nothing STARTED
+
+SpotifySoloistTest > another account is paired with, or the old one kept STARTED
+
+SpotifySoloistTest > a newer one takes its place once nothing plays STARTED
+
+SpotifySoloistTest > one that does not start is tried three times more, then the user says when STARTED
+
+SpotifySoloistTest > a zip or a key that is not right is told, and what is there stays STARTED
+
+SpotifySoloistTest > it dies while it plays, and is there again under the same id STARTED
+
+SpotifySoloistTest > one past its days, or that is not there, is not tried again STARTED
+
+SpotifySoloistTest > the app that closes while it starts leaves nothing running STARTED
+
+SpotifySoloistTest > it is there while the switch is on and Siren has an account STARTED
+
+SpotifySoloistTest > what the check of 0_6_1 left is taken over STARTED
+
+SpotifySoloistTest > a soft pause is silent before it stops, and the next start has its level STARTED
+
+SpotifySoloistTest > of two PCs' players the one it was before is this one's STARTED
+
+TouchTest > the wheel is the mouse's, and bars come and go with who is there STARTED
+
+TouchTest > a finger drags the lists, and leaves no mouse behind it STARTED
+
+TouchTest > the user can have the mouse drag as a finger does STARTED
+
+TouchTest > the mouse stays a mouse, and a click with a shaking hand is no drag STARTED
+
+TouchTest > where Windows does not say, every press is a finger's, as it was before STARTED
+
+TouchTest > the right button Windows makes of a held finger does not come after the finger's own hold STARTED
+
+[Incubating] Problems report is available at: file:///D:/a/siren/siren/desktop/build/reports/problems/problems-report.html
+
+BUILD SUCCESSFUL in 16m 35s
+13 actionable tasks: 13 executed
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.3/userguide/configuration_cache_enabling.html
