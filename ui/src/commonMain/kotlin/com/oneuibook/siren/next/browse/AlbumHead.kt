@@ -149,10 +149,11 @@ object AlbumHead {
      * the top edge to edge, the names centred under it, then shuffle · play · ＋, then the notes. Wide: the cover on the
      * left, [wideSide] (its side in the wide form, dp, read while laying out; [wideSide] of the page's width), the names, notes and buttons on its right. The
      * narrow form is laid out for [narrowW] (the page's width beside the player; null: the page's own), so the cover only
-     * ever grows or shrinks one way on the move.
+     * ever grows or shrinks one way on the move; the wide form's buttons for [wideW] (the page's in the whole window; null:
+     * the page's own), so play doesn't get narrower and wide again on it.
      */
     @Composable
-    fun Head(words: Words, wideSide: () -> Float, narrowW: Dp?, wideness: () -> Float) {
+    fun Head(words: Words, wideSide: () -> Float, narrowW: Dp?, wideW: Dp?, wideness: () -> Float) {
         val notes = words.notes
         val look = LocalLook.current
         val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + LocalPageHead.current.room
@@ -189,7 +190,7 @@ object AlbumHead {
             val textW = mix(N - 48f * dp, W - wideX - 32f * dp).roundToInt().coerceAtLeast(1)
             val names = ms[0 + 1].measure(Constraints(maxWidth = textW))
             // (no wider than what the wide form's cover leaves of the page, 12-24: at a page about 600 wide the ＋ was cut off)
-            val buttons = ms[2].measure(Constraints(maxWidth = mix(N, W - wideX - 16f * dp).roundToInt().coerceAtLeast(1)))
+            val buttons = ms[2].measure(Constraints(maxWidth = mix(N, (wideW?.toPx() ?: W) - wideX - 16f * dp).roundToInt().coerceAtLeast(1)))
             val note = if (notes != null) ms[3].measure(Constraints.fixedWidth(mix(N, W - 12f * dp - wideX).roundToInt().coerceAtLeast(1))) else null
             val lineH = (0.7f * dp).roundToInt().coerceAtLeast(1)
             val line = ms.last().measure(Constraints.fixed(mix(N - 40f * dp, W - 64f * dp).roundToInt().coerceAtLeast(1), lineH))

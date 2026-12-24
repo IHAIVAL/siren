@@ -362,7 +362,7 @@ internal fun CoverPageFrame(m: BrowseModel, words: AlbumHead.Words, padding: Pad
                     // (b97, user 12-13 "공용플리에 이 개좆같은 애니메이션 남아있네": laid out for the width the page has on the
                     // split's way, as the other pages' heads)
                     Box(Modifier.fillMaxWidth().splitWidth(move).then(if (tag != null) Modifier.testTag(tag) else Modifier)) {
-                        AlbumHead.Head(words, form.wideSide, form.narrowW, form.wideness)
+                        AlbumHead.Head(words, form.wideSide, form.narrowW, if (morph) fullW.dp else null, form.wideness)
                     }
                 }
                 content(form)
