@@ -23,6 +23,8 @@ import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import com.mocharealm.accompanist.lyrics.ui.internal.text.graphemeBoundaries
+import com.mocharealm.accompanist.lyrics.ui.internal.text.lineBreakBoundaries
 import com.oneuibook.siren.next.ShareProvider
 import com.oneuibook.siren.next.art.Art
 import com.oneuibook.siren.next.browse.BIcon
@@ -31,6 +33,7 @@ import com.oneuibook.siren.next.browse.ShareLine
 import com.oneuibook.siren.next.look.Stage
 import com.oneuibook.siren.next.state.Palette
 import com.oneuibook.siren.next.ui.BareShade
+import com.oneuibook.siren.next.ui.LineWrap
 import com.oneuibook.siren.next.ui.PLATEAU_R
 import com.oneuibook.siren.next.ui.RIM
 import com.oneuibook.siren.next.ui.glowFace
@@ -120,36 +123,21 @@ object ShareCard {
         if (shadow) setShadowLayer(px * 0.42f, 0f, px * 0.03f, SHADOW)
     }
 
-    /**
-     * [t] in [w], broken at spaces where every word fits (Korean breaks inside words otherwise), its rows evened; over
-     * [rows] of them cut short.
-     */
-    private fun lay(t: String, p: TextPaint, w: Int, rows: Int, spacing: Float = 1.1f): StaticLayout {
-        val s = words(t, p, w)?.takeIf { it.size <= rows }?.joinToString("\n") ?: t
+    /** [t] in [w], broken where the lyrics page breaks its lines ([rows]); over [most] rows of them cut short. */
+    private fun lay(t: String, p: TextPaint, w: Int, most: Int, spacing: Float = 1.1f): StaticLayout {
+        val s = rows(t, p, w)?.takeIf { it.size <= most }?.joinToString("\n") ?: t
         return StaticLayout.Builder.obtain(s, 0, s.length, p, w).setLineSpacing(0f, spacing).setIncludePad(false)
-            .setBreakStrategy(LineBreaker.BREAK_STRATEGY_BALANCED).setMaxLines(rows).setEllipsize(TextUtils.TruncateAt.END).build()
+            .setBreakStrategy(LineBreaker.BREAK_STRATEGY_BALANCED).setMaxLines(most).setEllipsize(TextUtils.TruncateAt.END).build()
     }
 
-    /** The rows of [t]: as few as it takes, then as narrow as that count allows; null where a word alone is too wide. */
-    internal fun words(t: String, p: TextPaint, w: Int): List<String>? {
-        val parts = t.split(' ').filter { it.isNotEmpty() }
-        if (parts.any { p.measureText(it) > w }) return null
-        fun rows(limit: Float): List<String> {
-            val out = ArrayList<String>()
-            var row = ""
-            for (x in parts) {
-                val n = if (row.isEmpty()) x else "$row $x"
-                if (row.isEmpty() || p.measureText(n) <= limit) row = n else { out += row; row = x }
-            }
-            if (row.isNotEmpty()) out += row
-            return out
-        }
-        val n = rows(w.toFloat()).size
-        if (n < 2) return rows(w.toFloat())
-        var lo = 0f
-        var hi = w.toFloat()
-        repeat(12) { val mid = (lo + hi) / 2; if (rows(mid).size <= n) hi = mid else lo = mid }
-        return rows(hi)
+    /** The rows of [t] by the lyrics' one rule ([LineWrap]), without the spaces between them; null where a letter alone is too wide. */
+    internal fun rows(t: String, p: TextPaint, w: Int): List<String>? {
+        val wide = FloatArray(t.length).also { p.getTextWidths(t, it) }
+        val upTo = FloatArray(t.length + 1)
+        for (i in wide.indices) upTo[i + 1] = upTo[i] + wide[i]
+        val ends = LineWrap.rows(t, lineBreakBoundaries(t, null), graphemeBoundaries(t), w.toFloat()) { a, b -> upTo[b] - upTo[a] } ?: return null
+        var from = 0
+        return ends.map { to -> t.substring(from, to).trim().also { from = to } }
     }
 
     private fun Canvas.put(l: StaticLayout, x: Float, y: Float) { save(); translate(x, y); l.draw(this); restore() }
