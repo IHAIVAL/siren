@@ -286,7 +286,7 @@ fun UnifiedHomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
                 UnifiedRow.QUICK -> { val k = ++n; feed?.quick()?.let { s -> item(key = r.id) { YtmHome.ShelfRow(m, a, s, k, sq, mark, checks) } } }
                 UnifiedRow.YTM_REST -> feed?.rest(put, rows).orEmpty().forEachIndexed { i, s ->
                     val k = ++n
-                    item(key = "${r.id}$i:${s.title}") { YtmHome.ShelfRow(m, a, s, k, sq, mark, checks, fold = true) }
+                    item(key = "${r.id}$i:${s.title}") { YtmHome.ShelfRow(m, a, s, k, sq, mark, checks) }
                 }
                 UnifiedRow.TODAY -> { val k = ++n; item(key = r.id) {
                     val songs = files?.songs.orEmpty()
