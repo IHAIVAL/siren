@@ -30,6 +30,7 @@
     <string name="pc_label_reading">読み取り中…</string>
     <string name="pc_report">状態をコピー</string>
     <string name="pc_report_note">曲名、フォルダー、アカウント情報は含まれません。</string>
+    <string name="pc_software">このPCではグラフィックカードを使わずに画面を描いているため、遅くなることがあります。グラフィックドライバーを更新してみてください。</string>
     <string name="pc_layout">ウィンドウの配置</string>
     <string name="pc_layout_1">下のタブ</string>
     <string name="pc_layout_2">上のバー＋左のライブラリ</string>

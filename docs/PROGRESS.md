@@ -2,6 +2,21 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## PC 앱 기초 다시 쌓기 F0: 앱이 스스로 재는 것 (2026-12-24, 브랜치 `claude/project-thread-7bgxui`, `h2ucww`의 PC 0.8.2 위)
+
+계획 `docs/PC_FOUNDATION_PLAN.md` §4.1. 사용자의 PC에서 0.8.1이 느린 까닭(시작 8540 ms, 화면)을 짐작하지 않고 재서 고치려고 가장 먼저. 코드는 `desktop/…/meter/`. 새 라이브러리 없음, 폰은 그대로.
+
+- **상태 복사에 새 줄**(이름과 숫자뿐. 곡, 폴더, 계정, 주소 없음)
+  - 무엇으로 그리나: Direct3D / OpenGL / 소프트웨어, 그래픽 카드 이름, 포기한 방식. 소프트웨어면 맨 위에 적고 사용자에게 한 번 알림(`pc_software`, 세 언어).
+  - 창: dp와 px, 배율, 화면 크기와 주사율.
+  - 시작: 몇 번째인지, 단계마다 걸린 시간(java, libraries, settings, library, players, app, own songs, window, first page, Spotify·YouTube의 첫 답), 클래스 저장소(`siren.jsa`)를 썼는지, 지난 여섯 번의 첫 페이지까지 시간.
+  - 장면: 움직임마다(휠, 끌기, 페이지, 플레이어 열고 닫기, 가사 화면) 장면 수, 가운데값, 95 %값, 가장 긴 것, 주기의 두 배를 넘긴 수와 그 까닭(창의 스레드가 다른 일을 함 / 화면을 짜는 시간 / 그리는 시간). 아무것도 움직이지 않을 때 그린 장면 수도(0이어야 함).
+  - 창의 스레드가 50 ms 넘게 잡힌 때: 횟수와 합, 그때 코드의 어디였는지(30 ms마다 들여다본 함수 이름), 시작하는 동안과 그 뒤를 나눠서.
+- **창을 우리가 만듦**(`SirenWindow.kt`): Compose의 `Window`와 같은 일을 하고, 그리는 쪽에 재는 것을 넘겨줌. 창 틀(F3)도 여기서.
+- **공용 화면의 움직임 이름**은 폰의 `FrameStats` 자리 그대로. PC의 빈 껍데기(`ui/desktopMain/…/ci/FrameStats.kt`)가 이제 기록에 넘김.
+- **CI의 Windows에서 진짜 창**(`Shots.kt`, `desktop/shots.ps1`): 화면을 1920x1080으로 바꾸고 100·125·150 %, 1483x942와 1920x1080 px 창으로 홈·노래·플레이어·가사·설정을 찍고, 500곡 목록을 휠로 넘기며 잰 기록을 남김(`pc/check-*/shot_*`).
+- **테스트**: 새 `MeterTest` 10개. 자가 점검이 진짜 창에서 휠의 장면, 그리는 방식, 시작 단계가 적혔는지 봄.
+
 ## PC판 다시 만들기 R2: 곡 표와 페이지 머리 (2026-12-24, 브랜치 `claude/project-thread-7bgxui`, `h2ucww`의 PC 0.8.1 위)
 
 `docs/PC_REBUILD_PLAN.md` §3.4와 §4의 R2만. 새 라이브러리도 그림·글꼴 파일도 없음. PC 버전은 다음 빌드를 만드는 스레드가 올림. 그림은 `/mnt/project-files/pc-rebuild/r2/`.

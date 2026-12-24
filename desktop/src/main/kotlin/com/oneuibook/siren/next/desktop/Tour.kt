@@ -4,22 +4,15 @@ import androidx.compose.ui.awt.ComposeWindow
 import com.oneuibook.siren.next.browse.BrowseMode
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.Tab
-import com.oneuibook.siren.next.core.ffi.writeTestWav
-import com.oneuibook.siren.next.lyrics.Line
-import com.oneuibook.siren.next.lyrics.Lyrics
-import com.oneuibook.siren.next.lyrics.LyricsStore
+import com.oneuibook.siren.next.desktop.meter.Meter
+import com.oneuibook.siren.next.desktop.meter.StartTimes
 import com.oneuibook.siren.next.spotify.UrlHttp
 import com.oneuibook.siren.next.state.Panel
 import com.oneuibook.siren.next.ui.PlayerMotion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import java.awt.Color
-import java.awt.GradientPaint
-import java.awt.image.BufferedImage
 import java.io.File
-import java.util.concurrent.Executors
-import javax.imageio.ImageIO
 import kotlin.system.exitProcess
 
 /**
@@ -29,18 +22,9 @@ import kotlin.system.exitProcess
  */
 class Tour(private val app: PcApp, private val motion: PlayerMotion, private val out: File) {
     suspend fun run(window: ComposeWindow): Unit = withContext(Dispatchers.IO) {
-        while (app.startMs == 0L) delay(20)
-        File(out, "start.txt").writeText("first picture after ${app.startMs} ms")
-        for (n in 1..5) File(out, "songs/Siren/Album $n").run {
-            mkdirs()
-            writeTestWav(File(this, "0$n - Song $n.wav").path)
-            ImageIO.write(cover(n / 5f), "png", File(this, "cover.png"))
-        }
-        onWindow { app.lyrics = LyricsStore(File(out, "lyrics"), Executors.newSingleThreadExecutor { r -> Thread(r).apply { isDaemon = true } }, { _, _ ->
-            Lyrics(List(40) { i -> Line(i * 1500L, i * 1500L + 1400, "Line $i of the song", trans = "노래의 $i 번째 줄") }, true, "tour")
-        }) }
-        app.folders.useFolders(listOf(File(out, "songs").path))
-        repeat(100) { if (app.folders.state.value.songs.size < 5) delay(100) }
+        while (Meter.start[StartTimes.SCREEN] == null) delay(20)
+        File(out, "start.txt").writeText("first picture after ${Meter.start[StartTimes.SCREEN]} ms")
+        MadeUp.into(app, out, 5)
         val songs = app.folders.state.value.songs
         for (m in BrowseMode.entries - BrowseMode.LOCAL + BrowseMode.LOCAL) step { app.browse.pickMode(m); app.browse.select(Tab.HOME) }
         for (t in Tab.entries) step { app.browse.select(t) }
@@ -67,11 +51,4 @@ class Tour(private val app: PcApp, private val motion: PlayerMotion, private val
 
     private suspend fun step(ms: Long = 600, f: () -> Unit) { onWindow(f); delay(ms) }
     private suspend fun onWindow(f: () -> Unit) = withContext(Dispatchers.Main) { f() }
-
-    private fun cover(hue: Float) = BufferedImage(600, 600, BufferedImage.TYPE_INT_RGB).also { b ->
-        b.createGraphics().apply {
-            paint = GradientPaint(0f, 0f, Color.getHSBColor(hue, 0.7f, 0.9f), 600f, 600f, Color.getHSBColor(hue + 0.15f, 0.8f, 0.4f))
-            fillRect(0, 0, 600, 600)
-        }
-    }
 }

@@ -12,6 +12,8 @@ import com.oneuibook.siren.next.core.ffi.writeTestWav
 import com.oneuibook.siren.next.desktop.ffi.MediaButton
 import com.oneuibook.siren.next.desktop.ffi.TaskbarButton
 import com.oneuibook.siren.next.desktop.ffi.memory
+import com.oneuibook.siren.next.desktop.meter.Meter
+import com.oneuibook.siren.next.desktop.meter.StartTimes
 import com.oneuibook.siren.next.spotify.UrlHttp
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ui.Dock
@@ -93,6 +95,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         app.update.look()
         waitFor(30) { app.update.step.value.let { it != PcUpdate.Step.Idle && it != PcUpdate.Step.Asking } }
         if (app.update.step.value == PcUpdate.Step.Asking) wrong += "the look for a newer version did not end"
+        measured()
         File(out, "report.txt").writeText(app.report() + "\n\n" + (if (wrong.isEmpty()) "OK" else wrong.joinToString("\n") { "FAIL $it" }) + "\n")
         app.close()
         exitProcess(if (wrong.isEmpty()) 0 else 1)
@@ -262,6 +265,13 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         if (spotify.widevine != "yes") wrong += "no Widevine: ${spotify.widevine}"
         if (spotify.errors.none { it.startsWith("authentication_error:") }) wrong += "Spotify's player did not get as far as the sign-in"
         app.auth.logout()
+    }
+
+    /** The app's record of itself, which is all that somebody whose PC is slow can send: it has to have seen the start, the wheel and what draws. */
+    private fun measured() {
+        if ((Meter.frames.of("scroll")?.first ?: 0) < 5) wrong += "the wheel's frames were not counted: ${Meter.frames.lines()}"
+        if (Meter.drawing.software == null) wrong += "not known what draws the window"
+        for (step in listOf("java", "libraries", "app", StartTimes.WINDOW, StartTimes.SCREEN)) if (Meter.start[step] == null) wrong += "the start has no \"$step\": ${Meter.start.line()}"
     }
 
     /** What Soloist needs of the finished app and of Windows (Soloist itself is never here, and is off): its socket, who signed a file, a level in the mixer. */

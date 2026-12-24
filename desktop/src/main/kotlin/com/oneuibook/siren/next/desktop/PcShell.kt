@@ -50,6 +50,7 @@ import com.oneuibook.siren.next.browse.SharePick
 import com.oneuibook.siren.next.browse.SplitMove
 import com.oneuibook.siren.next.browse.Win
 import com.oneuibook.siren.next.browse.pageStart
+import com.oneuibook.siren.next.ci.FrameStats
 import com.oneuibook.siren.next.desktop.ffi.soundPlaces
 import com.oneuibook.siren.next.layout.Layout
 import com.oneuibook.siren.next.layout.WindowKind
@@ -113,7 +114,7 @@ private fun Shell(app: PcApp, screen: Pair<Float, Float>?, given: PlayerMotion?,
     menus.others = { app.coverEdit != null }
     // (first on the way back's list, so last asked: with nothing left to close, to where the user was before)
     BackHandler(app.trail.hasBack) { app.trail.back() }
-    LaunchedEffect(app) { snapshotFlow { app.trail.place() }.collect { app.trail.seen() } }
+    LaunchedEffect(app) { snapshotFlow { app.trail.place() }.collect { app.trail.seen(); FrameStats.moveTouched("page") } }
     val split = remember { mutableStateOf(false) }
     val wide = remember { mutableStateOf(false) }
     /** Lyrics and queue open beside the pages while the player is down (layout 3). */

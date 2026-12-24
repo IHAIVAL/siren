@@ -30,6 +30,7 @@
     <string name="pc_label_reading">Reading…</string>
     <string name="pc_report">Copy the status for a report</string>
     <string name="pc_report_note">No song names, folders or account details are in it.</string>
+    <string name="pc_software">This PC draws Siren without its graphics card, so it can be slow. A newer graphics driver may help.</string>
     <string name="pc_layout">Window layout</string>
     <string name="pc_layout_1">Bar below</string>
     <string name="pc_layout_2">Row above + library</string>

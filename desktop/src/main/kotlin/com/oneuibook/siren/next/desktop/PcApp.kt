@@ -38,6 +38,7 @@ import com.oneuibook.siren.next.desktop.ffi.SpotifyLabel
 import com.oneuibook.siren.next.desktop.ffi.pickFolder
 import com.oneuibook.siren.next.desktop.ffi.songQuality
 import com.oneuibook.siren.next.desktop.ffi.spotifyLabel
+import com.oneuibook.siren.next.desktop.meter.Meter
 import com.oneuibook.siren.next.local.Focus
 import com.oneuibook.siren.next.local.LocalPlayback
 import com.oneuibook.siren.next.local.LocalSong
@@ -128,8 +129,9 @@ import kotlin.math.roundToInt
  * What plays, and what comes next, is the phone's own too (LocalPlayback, SpotifyPlayback and PlayRouter over the core).
  * Not here yet: music servers, lyrics of a song's other versions, Canvas and Apple's moving covers.
  */
-class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace = PcPlace.of(dir),
+class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(dir),
             soloistFiles: SoloistFiles = SoloistFiles(File(dir, "soloist"))) : SirenApp(File(dir, "app")), AutoCloseable {
+    private val http = Http { method, url, headers, body -> http.request(method, url, headers, body).also { Meter.start.mark("Spotify answered") } }
     val prefs: SharedPreferences = getSharedPreferences("siren", Context.MODE_PRIVATE)
     val settings = PcSettings(File(dir, "settings"))
     val layout = PcLayout(prefs)
@@ -181,8 +183,6 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
 
     /** The sleep timer's way out, for Spotify's page ([PlayRouter.Host.pageLevel]). */
     private var fade = 1f
-    /** From the program's start to the window's first picture, for the report; 0: not there yet. */
-    @Volatile var startMs = 0L
     /** False while the window is minimized or in the tray. */
     @Volatile var visible = true
         set(v) {
@@ -207,6 +207,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
         takeOver(PcVault(File(dir, "vault")), settings, prefs)
         Looks.load(prefs)
         CanvasLook.load(prefs)
+        Meter.start.mark("settings")
         store = PlayerStore()
         folders = PcLibrary(File(dir, "music"), prefs) { getString(R.string.unknown_artist) }
         library = folders
@@ -224,6 +225,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
         // (no Spotify there yet: the user's own music is what there is to see)
         if (!auth.loggedIn && !prefs.contains("source")) browse.pickSource(Source.LOCAL)
         lyrics()
+        Meter.start.mark("library")
         spotify = SpotifyPc(io, account)
         ytm = PcYtm({ spotify.web }, spotify::note)
         // (a test's own web stays)
@@ -246,6 +248,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
         SearchMerge.first = { has -> PlayOrder.from(has, prefs, sameSong.usable()) }
         YtmFallback.finder = ::lookForMark
         upNext()
+        Meter.start.mark("players")
         val windows = one("siren-keys").asCoroutineDispatcher()
         keys = MediaKeys(this, scope, windows)
         tray = PcTray(this, scope, windows)
@@ -261,7 +264,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
     fun start() {
         out.goTo(place)
         // (its queue from last time, not playing; then the app's own that was over it)
-        folders.load { main.post { local.restore(); restoreMixed() } }
+        folders.load { main.post { Meter.start.mark("own songs"); local.restore(); restoreMixed() } }
         shared.start()
         sync.onAppEvent()
         device.begin(prefs.getBoolean(SOLOIST, false))
@@ -650,6 +653,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
         }
         scope.launch {
             store.state.collect { s ->
+                Meter.frames.playing = s.playback.playing
                 val t = s.track
                 if (t != null && t.id != tempoFor) {
                     tempoFor = t.id
@@ -717,6 +721,13 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
         private set
     fun forgetSaid() { said = null }
     fun say(text: String) = main.post { said = text; Toast.makeText(this, text, Toast.LENGTH_SHORT).show() }
+
+    /** Once on this PC: the window is drawn without the graphics card ([software]), so it is slow whatever Siren does. */
+    fun sayIfSoftware(software: Boolean?) {
+        if (software != true || prefs.getBoolean(TOLD_SOFTWARE, false)) return
+        prefs.edit().putBoolean(TOLD_SOFTWARE, true).apply()
+        say(getString(R.string.pc_software))
+    }
 
     // ---- Spotify's account
 
@@ -803,10 +814,12 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
     var frame = "not dressed"
 
     /** For the user to send when something is wrong: no song, folder, account or token. */
-    fun report(): String = listOf(
+    fun report(): String = listOfNotNull(
+        if (Meter.drawing.software == true) "DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone" else null,
         "Siren PC $VERSION", Pc.system(), "core " + try { coreVersion() } catch (e: Throwable) { "$e" },
         "sound: " + out.report(), "player: " + (if (local.owns) "own" else if (store.value.track == null) "nothing" else if (store.value.output.remote) "another device" else "spotify here") + (if (broken.isEmpty()) "" else ", ${broken.size} files not opened"),
-        "start: $startMs ms", "folders: ${folders.scan.value.folders.size}, songs ${folders.state.value.songs.size}, unread ${folders.scan.value.unread ?: 0}",
+        *Meter.lines(settings.int(STARTS), settings[START_LOG]).toTypedArray(),
+        "folders: ${folders.scan.value.folders.size}, songs ${folders.state.value.songs.size}, unread ${folders.scan.value.unread ?: 0}",
         "spotify: ${spotify.step}, ${if (auth.loggedIn) "signed in" else "signed out"}, WebView2 ${spotify.engine}, Widevine ${spotify.widevine}",
         "soloist: ${soloistLine()}",
         "youtube music: ${if (YtmAuth.signedIn) "signed in, " + YtmItx.accountLine() else "signed out"}, " + songless("${YtmItx.lastLine ?: "no song asked"}, tokens ${YtmItx.guardLine()}" +
@@ -847,6 +860,8 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
         /** The switch of Spotify's Soloist, off until the user sets it. */
         const val SOLOIST = "pc_soloist"
         private const val SOLOIST_SOON_DAYS = 14
+
+        private const val TOLD_SOFTWARE = "pc_told_software"
 
         /** How long a file that did not open is passed over. */
         private const val BROKEN_MS = 60_000L

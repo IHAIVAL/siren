@@ -30,6 +30,7 @@
     <string name="pc_label_reading">읽는 중…</string>
     <string name="pc_report">상태 복사</string>
     <string name="pc_report_note">곡 이름, 폴더, 계정 정보는 들어가지 않아요.</string>
+    <string name="pc_software">이 PC에서는 그래픽 카드 없이 화면을 그리고 있어서 느릴 수 있어요. 그래픽 드라이버를 업데이트해 보세요.</string>
     <string name="pc_layout">창 배치</string>
     <string name="pc_layout_1">아래 탭 줄</string>
     <string name="pc_layout_2">위쪽 줄 + 왼쪽 보관함</string>
