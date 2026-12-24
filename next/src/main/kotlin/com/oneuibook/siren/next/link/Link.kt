@@ -47,14 +47,18 @@ class Link(private val app: SirenApp) {
     private val prefs = app.getSharedPreferences("siren", Context.MODE_PRIVATE)
     private val main = app.main
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val nearby = Nearby(app, main) { core }
+    private val nearby = Nearby(app, main, { core }, ::idTaken)
 
-    /** This device's id in the group (random, kept). */
-    val myId: String = prefs.getString(PREF_ID, null)?.takeIf { validId(it) } ?: linkNewId().also { prefs.edit().putString(PREF_ID, it).apply() }
+    /** This device's id in the group (random, kept); another one after [idTaken]. */
+    @Volatile var myId: String = prefs.getString(PREF_ID, null)?.takeIf { validId(it) } ?: newId()
+        private set
 
     /** Another clock in a test. */
     internal var wall: () -> Long = System::currentTimeMillis
-    internal val core: SirenLink = SirenLink(myId, Phone(), app.local.brain, app.spotify.player, app.store.core)
+    @Volatile internal var core: SirenLink = made()
+        private set
+    /** Told of each [core] made after the first ([LinkShare]). */
+    internal var again: (SirenLink) -> Unit = {}
 
     private val peerFlow = MutableStateFlow<List<Peer>>(emptyList())
     private val runningFlow = MutableStateFlow(false)
@@ -96,6 +100,39 @@ class Link(private val app: SirenApp) {
 
     /** Android 17 (targetSdk 37) gates the local network behind this permission (plan §2, A). */
     fun permitted(): Boolean = Build.VERSION.SDK_INT < 37 || app.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED
+
+    // ---------------------------------------------------------------- this device's id
+
+    private fun newId() = linkNewId().also { prefs.edit().putString(PREF_ID, it).apply() }
+    private fun made() = SirenLink(myId, Phone(), app.local.brain, app.spotify.player, app.store.core)
+
+    /** The id [renew] is to take. */
+    private var nextId: String? = null
+    private var renewed = false
+
+    /**
+     * Another Siren on this Wi-Fi has this device's id: a settings backup read here brought it along (up to 3.17.1), and the
+     * two take each other for themselves. This one gets a new id, once in a run; the group is the same, so no pairing again.
+     */
+    internal fun idTaken() {
+        if (renewed) return
+        renewed = true
+        nextId = newId()
+        renew()
+    }
+
+    /** The link starts again with the new id; not in the middle of a pairing or a hand-over, or while a remote ([Phone.changed] comes back). */
+    private fun renew() {
+        val id = nextId ?: return
+        val now = core.now()
+        if (now.busy || now.remote != null) return
+        nextId = null
+        core.stop()
+        myId = id
+        core = made()
+        again(core)
+        core.start()
+    }
 
     // ---------------------------------------------------------------- pairing
 
@@ -163,7 +200,8 @@ class Link(private val app: SirenApp) {
     private inner class Phone : LinkShell {
         override fun wall() = this@Link.wall()
         override fun clock() = SystemClock.elapsedRealtime()
-        override fun later(ms: Long, token: ULong) { main.postDelayed({ core.due(token) }, ms) }
+        // (the core that asks: another may be there by then)
+        override fun later(ms: Long, token: ULong) { val of = core; main.postDelayed({ of.due(token) }, ms) }
         override fun wake() { main.post { core.work() } }
 
         override fun allowed() = app.dormant.awake && on && paired() && permitted()
@@ -192,6 +230,7 @@ class Link(private val app: SirenApp) {
             runningFlow.value = n.running
             pairingFlow.value = n.pairing
             remote.leftFlow.value = n.left
+            if (nextId != null) main.post { renew() }
         }
         override fun file(id: String): PhoneSong? = app.library.byId()["local:$id"]?.takeIf(app.local.playable)?.core()
         override fun files(): List<PhoneSong> = app.library.songs.map { it.core() }
