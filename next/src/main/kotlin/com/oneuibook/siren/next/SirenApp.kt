@@ -639,18 +639,16 @@ class SirenApp : Application() {
         fun fileWords(q: com.oneuibook.siren.next.lyrics.LyricsQuery, wantKo: Boolean) = q.key.takeIf { it.startsWith("local:net.") }?.let {
             com.oneuibook.siren.next.lyrics.FileWords.of(runCatching { net.words(it.removePrefix("local:net.")) }.getOrNull(), getString(R.string.net_lyrics), q.durationMs, wantKo)
         }
-        lyrics = LyricsStore(java.io.File(cacheDir, com.oneuibook.siren.next.settings.LYRICS_DIR), Executors.newSingleThreadExecutor(), { q, key ->
-            if (ci) return@LyricsStore com.oneuibook.siren.next.ci.CiSpotify.lyrics()
-            val lp = browse.lyrics
-            val wantKo = korean && lp.koTrans()
-            com.oneuibook.siren.next.lyrics.LyricsTrail.begin(key)
-            val sync = lp.asked(sync = true)
+        fun wantKo() = korean && browse.lyrics.koTrans()
+        fun syncIds() = browse.lyrics.asked(sync = true)
+        // (what is laid on the synced lyrics found, or found without any)
+        fun laid(q: com.oneuibook.siren.next.lyrics.LyricsQuery, key: String, synced: com.oneuibook.siren.next.lyrics.Lyrics?): com.oneuibook.siren.next.lyrics.Lyrics? {
             // (2.0.0 b68 Q1: the synced lyrics show at once, the translation is laid on when it comes)
-            val synced = com.oneuibook.siren.next.lyrics.FileWords.first(fileWords(q, wantKo)) { pick.find(q, wantKo, sync, key) }?.also { lyrics.early(key, it) }
+            synced?.let { lyrics.early(key, it) }
             // (Q3: a song skipped past goes no further than what it has)
-            if (lyrics.stopped(key)) return@LyricsStore synced
+            if (lyrics.stopped(key)) return synced
             val quick = synced?.let { quickMachine(it, key) }
-            fill.run(q, synced, wantKo, key, lp.asked(sync = false), loose = { lq -> loose.find(lq, wantKo, sync) }, stop = { lyrics.stopped(key) })
+            return fill.run(q, synced, wantKo(), key, browse.lyrics.asked(sync = false), loose = { lq -> loose.find(lq, wantKo(), syncIds()) }, stop = { lyrics.stopped(key) })
                 ?.let { com.oneuibook.siren.next.lyrics.LyricsText.fitEnds(it, q.durationMs) }
                 ?.let { r ->
                     if (lyrics.stopped(key)) return@let r
@@ -658,13 +656,16 @@ class SirenApp : Application() {
                     quick?.let { f -> runCatching { f.get(com.oneuibook.siren.next.lyrics.MachineTranslate.GWEB_LIMIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS) } }
                     machineTranslate(r) ?: r
                 }
+        }
+        lyrics = LyricsStore(java.io.File(cacheDir, com.oneuibook.siren.next.settings.LYRICS_DIR), Executors.newSingleThreadExecutor(), { q, key ->
+            if (ci) return@LyricsStore com.oneuibook.siren.next.ci.CiSpotify.lyrics()
+            com.oneuibook.siren.next.lyrics.LyricsTrail.begin(key)
+            laid(q, key, com.oneuibook.siren.next.lyrics.FileWords.first(fileWords(q, wantKo())) { pick.find(q, wantKo(), syncIds(), key) })
         }, pinned = { id -> pins.shown(id.value) }, forget = { fill.forget(it); ttmlMisses.forget(it) }, pinnedTrack = { t -> lyricsLink.shown(t) },
             // (2.0.0 b68 Q3: the songs ahead on a thread of their own, so the playing song's lookup comes first)
             aheadIo = Executors.newSingleThreadExecutor(),
-            // (2.0.0 b68 L4: lyrics found before the song's ISRC was known are looked up once more when it is)
-            isrcKnown = { k -> com.oneuibook.siren.next.lyrics.AppleTtml.ID !in browse.lyrics.asked(sync = true) || isrcOf(k) != null || !isrcFind.saved(k).isNullOrEmpty() },
-            lateIsrc = { t -> com.oneuibook.siren.next.lyrics.AppleTtml.ID in browse.lyrics.asked(sync = true) &&
-                (isrcOf(t.id.value) != null || isrcFind.find(com.oneuibook.siren.next.lyrics.LyricsQuery(t.artist, t.title, t.album, t.durationMs, t.id.value)).isrc != null) })
+            // (user 12-24 "싱크가사 최우선이 애플이어야 하는데": a song kept with another's lyrics asks Apple alone again)
+            first = pick.first({ if (ci) emptyList() else syncIds() }, ::wantKo, own = { q -> fileWords(q, wantKo()) != null }, lay = ::laid))
         // Lyric videos (old LyricsVideoOcr): after synced lyrics in another language come without Korean lines, a fan
         // lyric video's burned-in lines are read in the background (Wi-Fi, charging, Settings > Lyrics) and put on them
         val videoOcr = com.oneuibook.siren.next.lyrics.VideoOcr
