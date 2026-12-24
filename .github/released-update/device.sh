@@ -33,7 +33,7 @@ why() { # what became of the download, the app's check and Android's installer
   echo "--- the file"; adb shell "ls -l /sdcard/Android/data/$PKG/files/Download"; adb shell "sha256sum /sdcard/Android/data/$PKG/files/Download/*"; sha256sum "$DIST/siren-$NEW.apk"
   echo "--- the download"; adb shell content query --uri content://downloads/all_downloads --projection _id:status:current_bytes:total_bytes:mediaprovider_uri
   echo "--- the log"; grep -iE "DownloadManager|DownloadProvider|DownloadThread|PackageInstaller|InstallStart|InstallStaging|package-archive|parse package|ApkSign|Toast|Background activity|$PKG" "$OUT/logcat.txt" | grep -vE "chatty|gralloc|OpenGL" | cut -c1-260 | tail -120
-  echo "--- the installer, opened by hand"; adb shell "id=\$(content query --uri content://downloads/all_downloads --projection _id | tail -1 | sed 's/.*_id=//'); am start -a android.intent.action.VIEW -t application/vnd.android.package-archive -d content://downloads/all_downloads/\$id --grant-read-uri-permission"; sleep 8; texts; shot by_hand; }
+}
 
 adb wait-for-device; adb root > /dev/null; sleep 3; adb wait-for-device
 echo "abis: $(adb shell getprop ro.product.cpu.abilist)"
@@ -47,22 +47,40 @@ start 15; shot old_start
 # the offer comes by itself at the first start, over the tour
 if wait_for 30 "New version $NEW"; then note "$OLD offers $NEW by itself at the start"; shot offer; maybe Later; else echo "no offer by itself (GitHub may have refused this address)"; fi
 tap Skip; sleep 5; shot old_home; texts
-# something of the user's: a search, kept among the recent ones
-if tap Search; then sleep 2; adb shell input text sirenkept; sleep 2; adb shell input keyevent 66; sleep 6; shot old_search; fi
-adb shell am force-stop $PKG; sleep 1; keep before
-# the app looks once a day: a day later, by its own note of when it last looked
-adb shell "cd /data/data/$PKG/shared_prefs && for f in *.xml; do if grep -q update_last \$f; then grep -v update_last \$f > /data/local/tmp/p.xml; cat /data/local/tmp/p.xml > \$f; echo looked: \$f; fi; done"
+adb shell am force-stop $PKG; sleep 1
+# a user's own choices in the app's own file: dark, teal, two searches; and the app looks for a new version once a day,
+# by its own note of when it last did: a day later
+adb pull /data/data/$PKG/shared_prefs/siren.xml "$OUT/siren.xml" > /dev/null
+python3 - "$OUT/siren.xml" <<'P'
+import sys, xml.etree.ElementTree as ET
+t = ET.parse(sys.argv[1]); r = t.getroot(); mine = {"theme": "dark", "accent_color": "teal", "search_history": "sirenkept\nanother search"}
+for e in list(r):
+    if e.get("name") in mine: r.remove(e)
+for k, v in mine.items(): ET.SubElement(r, "string", name=k).text = v
+t.write(sys.argv[1], encoding="utf-8", xml_declaration=True)
+P
+adb push "$OUT/siren.xml" /data/local/tmp/p.xml > /dev/null; adb shell "cat /data/local/tmp/p.xml > /data/data/$PKG/shared_prefs/siren.xml"; rm "$OUT/siren.xml"
+a_day_later() { adb shell "cd /data/data/$PKG/shared_prefs && grep -v update_last siren.xml > /data/local/tmp/p.xml; cat /data/local/tmp/p.xml > siren.xml"; }
+a_day_later; start 12; shot old_mine; adb shell am force-stop $PKG; sleep 1; keep before
+# this emulator is slow enough for Android's own installer to "not respond" at first: its dialog is let up and its Wait
+# pressed, as a user would (with the dialogs hidden Android ends the installer without a word: runs of 12-24)
+adb shell settings put global hide_error_dialogs 0; adb logcat -G 16M; adb logcat -c; asked=0
 for i in 1 2 3; do
-  start 10
-  if wait_for 45 "New version $NEW"; then note "$OLD offers $NEW again a day later"; break; fi
-  texts; adb shell am force-stop $PKG; sleep 30
-  adb shell "cd /data/data/$PKG/shared_prefs && for f in *.xml; do if grep -q update_last \$f; then grep -v update_last \$f > /data/local/tmp/p.xml; cat /data/local/tmp/p.xml > \$f; fi; done"
+  a_day_later; start 10
+  for _ in $(seq 1 15); do [ -n "$(at "New version $NEW")" ] && break; maybe Wait; sleep 3; done
+  if [ -n "$(at "New version $NEW")" ]; then note "$OLD offers $NEW again a day later"; else texts; adb shell am force-stop $PKG; sleep 30; continue; fi
+  shot offer_again; tap Update || { fail "no Update button"; exit 1; }
+  for _ in $(seq 1 40); do
+    [ -n "$(at "Do you want to update[^\"]*")" ] && { asked=1; break; }
+    maybe Wait && echo "Wait pressed"; sleep 2
+  done
+  [ $asked = 1 ] && break
+  texts; shot no_installer; adb shell am force-stop $PKG; sleep 5
 done
-adb logcat -G 16M; adb logcat -c; shot offer_again
-tap Update || { fail "no Update button"; exit 1; }
-for _ in 1 2 3 4 5 6; do shot after_update; sleep 2; done
-if wait_for 120 "Do you want to update[^\"]*"; then shot installer; tap Update; else texts; why; fail "Android's installer never opened (download or signature)"; exit 1; fi
-for _ in $(seq 1 30); do [ "$(version)" = "$NEW" ] && break; sleep 3; done
+if [ $asked = 1 ]; then note "$OLD downloaded $NEW, found its signature right and opened Android's installer"; shot installer; tap Update
+else why; fail "Android's installer never asked"; exit 1; fi
+for _ in $(seq 1 60); do [ "$(version)" = "$NEW" ] && break; maybe Wait; sleep 3; done
+adb shell settings put global hide_error_dialogs 1
 shot installed
 if [ "$(version)" = "$NEW" ]; then note "updated to $(version) ($(adb shell dumpsys package $PKG | grep -m1 -o 'versionCode=[0-9]*'))"; else fail "still $(version)"; exit 1; fi
 adb shell am force-stop $PKG; start 15; shot new_start
@@ -86,8 +104,11 @@ for k in gone: print("gone", k, a[k][:80])
 for k in other: print("different", k, a[k][:80], "->", b[k][:80])
 fs = lambda d: {os.path.relpath(os.path.join(p, f), d) for p, _, l in os.walk(d + "/files") for f in l}
 print("files gone:", sorted(fs(sys.argv[1]) - fs(sys.argv[2])))
-print("::notice::the search is " + ("kept" if any("sirenkept" in v for v in b.values()) else "NOT kept") + (" (it was saved before)" if any("sirenkept" in v for v in a.values()) else " (it was never saved: the script missed the field)"))
+mine = [k for k in ("theme", "accent_color", "search_history") if "siren.xml:" + k in a]
+lost = [k for k in mine if a["siren.xml:" + k] != b.get("siren.xml:" + k)]
+print(f"::notice::the user's own choices (theme, colour, searches): {len(mine)} of 3 in place before, " + ("NOT kept: " + ", ".join(lost) if lost or len(mine) < 3 else "all kept"))
 P
+grep -q "all kept" "$OUT/kept.txt" || fail "a setting was not kept"
 adb logcat -b crash -d > "$OUT/crash.txt"; grep -q "Process: $PKG" "$OUT/crash.txt" && { fail "a crash"; head -40 "$OUT/crash.txt"; }
 rm -rf "$OUT/before" "$OUT/after"
 [ $bad = 0 ] && note "nothing failed"
