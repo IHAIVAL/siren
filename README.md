@@ -7,7 +7,7 @@
 
 <img src="docs/readme/split-canvas.jpg" width="49%" alt="펼친 화면: 홈과 Canvas 영상 플레이어"> <img src="docs/readme/full-canvas-hero.jpg" width="49%" alt="전체 화면을 채우는 Canvas 영상과 가사">
 
-<sub>갤럭시 Z 폴드 펼친 화면. 왼쪽 사진은 둘러보기와 플레이어를 나란히 연 모습이고, 가운데 손잡이를 끌면 오른쪽 사진처럼 플레이어가 전체 화면이 됩니다.</sub>
+<sub>갤럭시 Z 폴드 펼친 화면. 둘러보기와 플레이어 사이의 손잡이를 끌면 플레이어가 전체 화면이 됩니다.</sub>
 
 > 아는 분들께 돌리는 개인 프로젝트이고, Spotify · Google(YouTube) · Apple과 관계없는 비공식 앱입니다.
 
