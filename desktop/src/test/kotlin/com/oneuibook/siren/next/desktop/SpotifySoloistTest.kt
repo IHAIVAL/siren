@@ -52,13 +52,13 @@ class SpotifySoloistTest : SoloistRig() {
         pick()
         step(Step.NOT_LISTED)
         assertEquals(listOf("loaded"), heard)
-        listed = listOf(Device(id, SpotifySoloist.NAME, "Speaker"))
+        listed = listOf(Device(id, Pc.connectName, "Speaker"))
         step(Step.READY)
         assertEquals(id, soloist.deviceId); assertEquals(id, kept.id)
         assertEquals(listOf("loaded", "ready $id"), heard)
 
         // Documented arguments only, and the key in Soloist's own store only
-        assertEquals(listOf("setup-api-key --data-dir ROOT/data", "-n Siren PC Hi-Fi --ws 127.0.0.1:0 --data-dir ROOT/data --cache-dir ROOT/cache --cache-size 1024 --initial-volume 100"), told())
+        assertEquals(listOf("setup-api-key --data-dir ROOT/data", "-n ${Pc.connectName} --ws 127.0.0.1:0 --data-dir ROOT/data --cache-dir ROOT/cache --cache-size 1024 --initial-volume 100"), told())
         assertEquals(listOf("store"), dir.walkTopDown().filter { it.isFile && FakeSoloist.KEY in it.readText(Charsets.ISO_8859_1) }.map { it.name }.toList())
 
         onWindow { soloist.erase() }
@@ -225,7 +225,7 @@ class SpotifySoloistTest : SoloistRig() {
         ready()
         onWindow { soloist.pair() }
         wait("the wait") { soloist.job == Job.PAIR && told().last().endsWith("--pair") }
-        assertEquals("-n Siren PC Hi-Fi --data-dir ROOT/data --cache-dir ROOT/cache --pair", told().last())
+        assertEquals("-n ${Pc.connectName} --data-dir ROOT/data --cache-dir ROOT/cache --pair", told().last())
         onWindow { soloist.stopPairing() }
         step(Step.READY)
         assertNull(soloist.refused)
@@ -236,21 +236,49 @@ class SpotifySoloistTest : SoloistRig() {
         assertEquals(3, starts()); assertNull(soloist.refused)
     }
 
-    @Test fun `of two PCs' players the one it was before is this one's`() {
+    @Test fun `of several listed under this PC's name the one that is there now is found`() {
         kept.id = "ffff"
-        listed = listOf(Device(id, SpotifySoloist.NAME, "Speaker"), Device("ffff", SpotifySoloist.NAME, "Speaker"))
+        // (Siren's web player on this PC has the name too, and another PC's has its own)
+        val web = Device("0a1b", Pc.connectName, "Computer", active = true)
+        val other = Device("cccc", Pc.connectName("OTHER"), "Speaker", active = true)
+        fun mine(id: String, active: Boolean = false) = Device(id, Pc.connectName, "Speaker", active)
+        listed = listOf(web, other, mine(id), mine("ffff"))
         ready()
-        assertEquals("ffff", soloist.deviceId)
-        // (a new id, and nothing tells the two apart: not guessed)
-        listed = listOf(Device("a1", SpotifySoloist.NAME, "Speaker"), Device("b2", SpotifySoloist.NAME, "Speaker"))
+        assertEquals("the one it was before", "ffff", soloist.deviceId)
+        // (one it had before is still listed, and Spotify does not know it any more: the next one)
+        listed = listOf(web, other, mine("ffff"), mine("a-1"), mine("b_2"))
+        onWindow { soloist.restart() }
+        step(Step.READY)
+        assertEquals("a-1" to "a-1", soloist.deviceId to kept.id)
+        // (where it plays there is nothing to choose)
+        say(playing())
+        wait("the song") { soloist.quality != null }
+        listed = listOf(web, other, mine("a-1"), mine("b_2", active = true))
+        onWindow { soloist.restart() }
+        step(Step.READY)
+        assertEquals("b_2", soloist.deviceId)
+        // (what is no id, or somebody else's, is not taken; in the report only how many there were)
+        listed = listOf(web, other, mine(""), mine("a b"))
         onWindow { soloist.restart() }
         step(Step.NOT_LISTED)
-        // (Spotify that does not answer says nothing about it)
+        assertEquals("devices 4, of its name 3, usable 0", soloist.looked)
+        // (Spotify's answer to what plays names it before the list does)
+        onWindow { for (d in listOf(web, other)) soloist.meets(d) }
+        assertEquals(Step.NOT_LISTED, soloist.step)
+        onWindow { soloist.meets(mine("c-3", active = true)) }
+        assertEquals(Step.READY to "c-3", soloist.step to soloist.deviceId)
+    }
+
+    @Test fun `Spotify that does not answer says nothing about it`() {
+        listed = emptyList()
+        given()
+        load()
+        step(Step.NOT_LISTED)
         listed = null
         onWindow { soloist.tryAgain() }
         Thread.sleep(200)
         assertEquals(Step.STARTING, soloist.step)
-        listed = listOf(Device("a1", SpotifySoloist.NAME, "Speaker"))
+        listed = listOf(Device("a1", Pc.connectName, "Speaker"))
         step(Step.READY)
         assertEquals("a1", kept.id)
     }

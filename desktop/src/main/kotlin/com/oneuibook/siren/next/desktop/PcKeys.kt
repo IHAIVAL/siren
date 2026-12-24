@@ -38,7 +38,7 @@ class PcKeys(private val app: PcApp) {
     fun first(e: KeyEvent): Boolean {
         if (e.type == KeyEventType.KeyUp && held == e.key) held = null
         // (a button that was clicked keeps the keyboard, and Space would press it again)
-        return e.key == Key.Spacebar && plain(e) && !e.isShiftPressed && !tabbing() && !app.desk.typing && down(e) { app.play.toggle() }
+        return e.key == Key.Spacebar && plain(e) && !e.isShiftPressed && !tabbing() && !app.desk.typing && down(e) { app.toggle() }
     }
 
     /** What nothing in the window took. */
@@ -51,7 +51,7 @@ class PcKeys(private val app: PcApp) {
             plain(e) -> when (e.key) {
                 Key.Escape -> down(e) { if (full() && !over()) fill() else BackStack.back() }
                 Key.F11 -> down(e) { fill() }
-                Key.Spacebar -> !typing && down(e) { app.play.toggle() }
+                Key.Spacebar -> !typing && down(e) { app.toggle() }
                 else -> false
             }
             alt -> when (e.key) {

@@ -1,19 +1,23 @@
 package com.oneuibook.siren.next.desktop
 
+import androidx.activity.compose.BackStack
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.InternalComposeUiApi
 import com.oneuibook.siren.next.SecureVault
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.desktop.SpotifySoloist.Step
-import com.oneuibook.siren.next.spotify.DeviceNames
+import com.oneuibook.siren.next.layout.PlateauRows
 import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.HttpResponse
 import com.oneuibook.siren.next.state.Quality
+import com.oneuibook.siren.next.ui.MenuHost
 import org.json.JSONObject
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import java.awt.EventQueue
 import java.io.File
@@ -24,7 +28,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 class SoloistAppTest {
     private val dir: File = Files.createTempDirectory("siren").toFile()
     private val stage = SoloistStage(dir)
-    private val id = "0123456789abcdef0123456789abcdef01234567"
+    private val id = "0123456789abcdef-89abcdef_01234567"
     private val asked = CopyOnWriteArrayList<Pair<String, JSONObject>>()
 
     private fun waitFor(what: String, app: PcApp, done: () -> Boolean) {
@@ -37,7 +41,7 @@ class SoloistAppTest {
         val http = Http { method, url, _, body ->
             if (url.startsWith("https://accounts.spotify.com/")) HttpResponse(200, """{"access_token":"AT","expires_in":3600}""")
             else if (method == "PUT") { asked += url.substringAfter("/v1") to JSONObject(body ?: "{}"); HttpResponse(204, "") }
-            else if (url.endsWith("/me/player/devices")) HttpResponse(200, """{"devices":[{"id":"$id","name":"${DeviceNames.PC_HIFI}","type":"Speaker","is_active":false,"is_restricted":false}]}""")
+            else if (url.endsWith("/me/player/devices")) HttpResponse(200, """{"devices":[{"id":"$id","name":"${Pc.connectName}","type":"Speaker","is_active":false,"is_restricted":false}]}""")
             else HttpResponse(204, "")
         }
         stage.given()
@@ -95,10 +99,142 @@ class SoloistAppTest {
     }
 }
 
+/** This PC is one thing to the user, whichever program on it plays (user 12-24: "무손실이긴 한데", with this PC's own sound shown as another device's). */
+@OptIn(InternalComposeUiApi::class, ExperimentalComposeUiApi::class)
+class OnePcTest : PcWindowRig() {
+    private val id = "0123456789abcdef-89abcdef_01234567"
+    private val pc = Pc.name
+    /** What Spotify lists, and what it says of the player. */
+    @Volatile private var listed = ""
+    @Volatile private var player: JSONObject? = null
+
+    @Before fun name() { Pc.name = "PSW-GALAXYBOOKI" }
+    @After fun back() { Pc.name = pc }
+
+    override val answers: Map<String, String> = object : AbstractMap<String, String>() {
+        override val entries get() = emptySet<Map.Entry<String, String>>()
+        override fun get(key: String): String? = when {
+            key == "/me/player/devices" -> """{"devices":[$listed]}"""
+            key.startsWith("/me/player?") || key == "/me/player" -> player?.toString()
+            key.startsWith("/me/player/") -> "{}"
+            else -> null
+        }
+    }
+
+    private fun device(id: String, name: String, type: String) = """{"id":"$id","name":"$name","type":"$type","is_active":false,"is_restricted":false,"volume_percent":100}"""
+    private val app1 = device("a0b1", "PSW-GALAXYBOOKI", "Computer")
+    private val tv = device("tv", "TV", "TV")
+    private val hifi get() = device(id, Pc.connectName, "Speaker")
+    /** Spotify says that [on] has the song. */
+    private fun has(on: String, playing: Boolean) = EventQueue.invokeAndWait {
+        player = JSONObject("""{"is_playing":$playing,"progress_ms":61000,"currently_playing_type":"track","shuffle_state":false,"repeat_state":"off",
+            "item":{"type":"track","id":"a","uri":"spotify:track:a","name":"Song a","duration_ms":210000,"artists":[],"album":{"name":"","images":[]}}}""").put("device", JSONObject(on))
+        app.connect.applyApi(player!!, android.os.SystemClock.elapsedRealtime())
+    }
+    private fun waitFor(what: String, done: () -> Boolean) {
+        val until = System.nanoTime() + 20_000_000_000
+        while (true) {
+            var there = false
+            EventQueue.invokeAndWait { there = done() }
+            if (there) return
+            if (System.nanoTime() > until) throw AssertionError("$what: $asked ${app.report()}")
+            Thread.sleep(20)
+        }
+    }
+    private fun rows(): List<Pair<String, Boolean>> {
+        EventQueue.invokeAndWait { app.layout.choose(3) }
+        shot("one_pc_row", 1.5f)
+        press(PlateauRows.Part.DEVICE)
+        waitFor("the list") { menus.shown is MenuHost.Pop }
+        val l = (menus.shown as MenuHost.Pop).entries.filter { it.checkable }.map { it.title to it.checked }
+        EventQueue.invokeAndWait { BackStack.back() }
+        shot("one_pc_list", 1f)
+        return l
+    }
+    private fun line() = app.store.value.let { if (it.output.remote) Quality.remoteLine(it, "by the app") else Quality.line(it) }.first()
+
+    @Test fun `Soloist that another device plays on is this PC, with what really comes`() {
+        listed = tv
+        signIn()
+        soloist.given()
+        EventQueue.invokeAndWait { app.device.begin(true) }
+        waitFor("the account's session") { app.soloist.looked != null }
+        soloist.say(soloist.playing())
+        has(hifi, playing = true)
+        // (not found yet: this PC all the same, and nothing is claimed of its quality)
+        assertEquals(false to true, app.store.value.output.run { elsewhere to remote })
+        assertEquals(null, Quality.of(app.store.value))
+        // (its name is in what Spotify says plays: that finds it)
+        waitFor("Soloist") { app.soloist.ready }
+        waitFor("its song here") { !app.store.value.output.remote && app.store.value.playback.playing }
+        assertEquals("FLAC 24bit/44.1kHz", line())
+        assertTrue(app.device.owns(id))
+        shot("one_pc_hifi", 1.5f)
+        listed = listOf(hifi, app1, tv, device("0f", Pc.connectName, "Computer")).joinToString()
+        assertEquals(listOf("이 PC" to true, "TV" to false), rows())
+    }
+
+    private fun pick(song: String) { asked.clear(); EventQueue.invokeAndWait { PcActions(app, {}, {}).playUris(listOf("spotify:track:$song"), 0) } }
+    private fun asks(what: String) = waitFor(what) { asked.any { it == what } }
+
+    @Test fun `Spotify's app on this PC is this PC, and a song started here takes the lossless way by itself`() {
+        listed = listOf(hifi, app1, tv).joinToString()
+        signIn()
+        soloist.given()
+        EventQueue.invokeAndWait { app.device.begin(true) }
+        waitFor("Soloist") { app.soloist.ready }
+        has(app1, playing = true)
+        shot("one_pc_app", 1.5f)
+        assertEquals(false to true, app.store.value.output.run { elsewhere to remote })
+        assertEquals("by the app", line())
+        assertEquals(listOf("이 PC" to true, "TV" to false), rows())
+        pick("b")
+        asks("PUT /me/player/play?device_id=$id")
+        // (what stands still in Spotify's app goes on in the better player too, and so does this PC picked anew)
+        for (press in listOf<() -> Unit>({ app.toggle() }, { app.toThisPc() })) {
+            has(app1, playing = false)
+            asked.clear()
+            EventQueue.invokeAndWait(press)
+            assertEquals(id, app.connect.reportedDevice?.id)
+            asks("PUT /me/player")
+            soloist.say(soloist.playing())
+            waitFor("the song here") { app.store.value.output.let { !it.remote } && app.store.value.playback.playing && Quality.of(app.store.value)?.lossless == true }
+        }
+        // (another device keeps what is started for it)
+        has(tv, playing = true)
+        assertTrue(app.store.value.output.elsewhere)
+        pick("c")
+        asks("PUT /me/player/play?device_id=tv")
+
+        // The switch off: Spotify's app may itself bring lossless, the web player cannot, so nothing is taken from it
+        EventQueue.invokeAndWait { app.useSoloist(false) }
+        has(app1, playing = true)
+        assertFalse(app.store.value.output.elsewhere)
+        pick("d")
+        asks("PUT /me/player/play?device_id=a0b1")
+        has(app1, playing = false)
+        asked.clear()
+        EventQueue.invokeAndWait { app.toThisPc(); app.toggle() }
+        asks("PUT /me/player/play")
+        assertEquals("a0b1", app.connect.reportedDevice?.id)
+    }
+
+    @Test fun `this PC goes by its own name on Spotify Connect`() {
+        assertEquals("Siren PC (PSW-GALAXYBOOKI)", Pc.connectName)
+        assertEquals("Siren PC", Pc.connectName(""))
+        // (into a page's script and onto a command line only plain letters, but still a name for each PC)
+        val odd = listOf("거실 PC", "a'b", "x\\y", "A".repeat(40), "작은방 PC").map(Pc::connectName)
+        assertEquals(5, odd.toSet().size)
+        for (n in odd) assertTrue(n, Regex("Siren PC \\([0-9A-F]{4}\\)").matches(n))
+        assertEquals(listOf(true, true, false, false, false), listOf("PSW-GALAXYBOOKI" to "Computer", Pc.connectName to "Speaker", "PSW-GALAXYBOOKI" to "Smartphone",
+            "ROG-ALLY" to "Computer", Pc.connectName("ROG-ALLY") to "Speaker").map { (n, t) -> Pc.isHere(n, t) })
+    }
+}
+
 /** 설정 > 소리 > Spotify 무손실 재생, at both ends of its way. */
 @OptIn(InternalComposeUiApi::class, ExperimentalComposeUiApi::class)
 class SoloistPageTest : PcWindowRig() {
-    override val answers = mapOf("/me/player/devices" to """{"devices":[{"id":"hifi","name":"${DeviceNames.PC_HIFI}","type":"Speaker","is_active":false,"is_restricted":false}]}""")
+    override val answers = mapOf("/me/player/devices" to """{"devices":[{"id":"hifi","name":"${Pc.connectName}","type":"Speaker","is_active":false,"is_restricted":false}]}""")
 
     private fun page(name: String) { EventQueue.invokeAndWait { app.browse.open(Route.Settings("soloist")) }; assertTrue(colours(shot(name, 0.8f)) > 20) }
     private fun waitFor(done: () -> Boolean) { val until = System.nanoTime() + 20_000_000_000; while (!done()) { check(System.nanoTime() < until) { app.report() }; Thread.sleep(20) } }

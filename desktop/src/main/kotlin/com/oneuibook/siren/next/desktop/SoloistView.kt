@@ -81,7 +81,8 @@ class SoloistView(private val s: SpotifySoloist, private val inUse: Boolean) {
     private fun code(n: Int) = if (n in 0..255) "$n" else "0x%08X".format(Locale.ROOT, n)
 
     companion object {
-        const val NAME = SpotifySoloist.NAME
+        /** What the user looks for in Spotify's app. */
+        val NAME: String get() = Pc.connectName
         /** Spotify's own pages: the user makes the key and gets the file there, Siren fetches neither. */
         const val KEY_PAGE = "https://developer.spotify.com/dashboard/soloist"
         const val FILE_PAGE = "https://developer.spotify.com/documentation/soloist/reference/downloads-and-updates"

@@ -1,0 +1,23 @@
+# For once: the way onto a PC and away again, with a zip that is made already (pc-probe's own check looked for a jar 0.8.2 has not).
+name: pc-place
+on:
+  push:
+    branches: ['claude/project-thread-h2ucww']
+    paths: ['.github/workflows/pc-place.yml']
+permissions:
+  contents: read
+jobs:
+  place:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP\siren.zip"
+          Invoke-WebRequest "https://raw.githubusercontent.com/${{ github.repository }}/u1-shots/pc/siren-pc-0.8.2-206f086.zip" -OutFile $zip -Headers @{ Authorization = "Bearer ${{ github.token }}" }
+          (Get-FileHash $zip).Hash; (Get-Item $zip).Length
+          $to = "$env:LOCALAPPDATA\New folder"; mkdir $to, "$PWD\out" | Out-Null
+          & 7z x $zip "-o$to" -y | Select-Object -Last 3
+          & desktop/place-check.ps1 -Siren "$to\Siren" -In "$env:LOCALAPPDATA\Siren check" -Out "$PWD\out"
+          exit $LASTEXITCODE

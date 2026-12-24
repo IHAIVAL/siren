@@ -246,7 +246,7 @@ private fun Shell(app: PcApp, screen: Pair<Float, Float>?, given: PlayerMotion?,
 
 /** The plateau's buttons. */
 private class PcPlateau(private val app: PcApp, private val motion: PlayerMotion, private val menus: PcMenus, private val leave: () -> Unit) : PlateauActions {
-    override fun toggle() = app.play.toggle()
+    override fun toggle() = app.toggle()
     override fun next() = app.play.next()
     override fun previous() = app.play.previous()
     override fun seek(ms: Long) = app.play.seek(ms)
@@ -303,9 +303,10 @@ private class PcMenus(private val app: PcApp, private val host: MenuHost, privat
         val from = Quality.source(s)?.let { str(if (spotify) R.string.nav_source_spotify else if (it == Source.YTM) R.string.nav_source_ytm else R.string.nav_source_local) }
         val quality = Quality.of(s)
         val figures = quality?.steps()?.first()?.let { if (spotify && quality == Quality.SPOTIFY_WEB) it + " · " + str(R.string.snd_song_web) else it }
+            ?: if (Quality.spotifyApp(s)) str(R.string.quality_by_app) else null
         val song = listOfNotNull(from, figures).joinToString(" · ")
         // (another device plays: what comes out of it is its own)
-        if (s.output.remote) {
+        if (s.output.elsewhere) {
             host.pop(listOf(MenuEntry(if (from == null) str(R.string.snd_song_unknown) else str(R.string.snd_song_fmt, from), BIcon.WAVE),
                 MenuEntry(str(R.string.snd_switch_output), glyph = app.glyphOf(s.output.type)) { output() }), heading = str(R.string.quality_remote, s.output.name), anchor = host.anchor("quality"))
             return
@@ -325,9 +326,9 @@ private class PcMenus(private val app: PcApp, private val host: MenuHost, privat
         if (s.track?.id?.source == Source.SPOTIFY && app.auth.loggedIn) {
             fun rows(all: List<Device>?, limited: Boolean): List<MenuEntry> {
                 val out = app.store.value.output
-                // (another Siren's own player is listed only while it is the one playing, as on the phone)
-                val others = all.orEmpty().filter { !app.device.owns(it.id) && (!DeviceNames.isRegistered(it.name) || out.remote && it.id == out.id) }
-                return listOf(MenuEntry(str(R.string.pc_this), glyph = Glyph.DEVICE_PC, checked = !out.remote, checkable = true) { if (app.store.value.output.remote) app.connect.takeHere() }) +
+                // (another Siren's own player is listed only while it is the one playing, as on the phone; Spotify's app on this PC is this PC)
+                val others = all.orEmpty().filter { !app.device.owns(it.id) && !Pc.isHere(it.name, it.type) && (!DeviceNames.isRegistered(it.name) || out.remote && it.id == out.id) }
+                return listOf(MenuEntry(str(R.string.pc_this), glyph = Glyph.DEVICE_PC, checked = !out.elsewhere, checkable = true) { app.toThisPc() }) +
                     others.map { d ->
                         MenuEntry(d.name, glyph = app.glyphOf(d.type), checked = out.remote && d.id == out.id, checkable = true, dim = d.restricted) { app.connect.transfer(d) }
                     } +
@@ -423,7 +424,7 @@ internal class PcActions(private val app: PcApp, private val sleep: () -> Unit, 
     override fun sleepTimer() = sleep()
     override fun sleepStatus(): String? = app.sleep.status(app)
     /** Another song was picked: one still being opened no longer plays over it (YtmTaps). */
-    private fun picked() { app.browse.opening = null }
+    private fun picked() { app.browse.opening = null; app.startsHere() }
     override fun playContext(contextUri: String, offsetUri: String?, fallbackUris: List<String>, fallbackIndex: Int) { picked(); app.play.playContext(contextUri, offsetUri, fallbackUris, fallbackIndex) }
     override fun playUris(uris: List<String>, index: Int) { picked(); app.play.playUris(uris, index) }
     override fun playShared(id: String, index: Int, shuffle: Boolean) {
