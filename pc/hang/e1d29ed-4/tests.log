@@ -66,3 +66,25 @@ info: downloading 2 components
    Compiling siren-lyrics v0.5.0 (D:\a\siren\siren\core\siren-lyrics)
    Compiling siren-sources v0.5.0 (D:\a\siren\siren\core\siren-sources)
    Compiling siren-link v0.5.0 (D:\a\siren\siren\core\siren-link)
+   Compiling siren-ffi v0.5.0 (D:\a\siren\siren\core\siren-ffi)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 40.13s
+     Running `target\debug\uniffi-bindgen.exe generate 'D:\a\siren\siren\core\target\release\siren_ffi.dll' --language kotlin --no-format --out-dir 'D:\a\siren\siren\desktop\build\rust\siren-ffi\kotlin'`
+
+> Task :checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :convertXmlValueResourcesForMain NO-SOURCE
+> Task :copyNonXmlValueResourcesForMain NO-SOURCE
+> Task :prepareComposeResourcesTaskForMain NO-SOURCE
+> Task :generateResourceAccessorsForMain SKIPPED
+> Task :generateActualResourceCollectorsForMain SKIPPED
+> Task :generateComposeResClass SKIPPED
+> Task :pcStrings
+> Task :phoneParts
+> Task :assembleMainResources
+> Task :processResources
+> Task :appLibraries
+> Task :convertXmlValueResourcesForTest NO-SOURCE
+> Task :copyNonXmlValueResourcesForTest NO-SOURCE
+> Task :prepareComposeResourcesTaskForTest NO-SOURCE
+> Task :generateResourceAccessorsForTest SKIPPED
+> Task :assembleTestResources
+> Task :processTestResources
