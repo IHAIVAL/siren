@@ -55,6 +55,20 @@ class MoreSyncTest {
         LyricsPlus.lastGood = null
     }
 
+    /** User 12-24 "자꾸 리릭플러스부터 잡냐": six of its ten songs asked for were Apple's own file, shown as "LyricsPlus". */
+    @Test fun af5LyricsPlusNamesWhereItsLinesCameFrom() {
+        fun name(metadata: String) = LyricsPlus(LyricsHttp { _, _, _ -> lpBody.replaceFirst("{", "{$metadata") }).lookup(q, false)!!.source
+        LyricsPlus.lastGood = null
+        assertEquals("LyricsPlus (Apple)", name(""""metadata":{"source":"Apple","sourceUrl":"https://lrc.red/s/x.ttml"},"""))
+        assertEquals("LyricsPlus (QQ Music)", name(""""metadata":{"source":"QQ Music"},"""))
+        assertEquals("LyricsPlus", name(""))
+        assertEquals("LyricsPlus", name(""""metadata":{"source":" · <> "},"""))
+        assertEquals("only letters, digits and spaces, 20 of them", "LyricsPlus (a b1한 defghijklmnop)", name(""""metadata":{"source":"a · b1한 (defghijklmnopqrstuvwxyz)"},""").replace("  ", " "))
+        // the sheet and the line over the lyrics say so, and it is still not Apple's own answer
+        assertEquals("가사 LyricsPlus (Apple)", LyricsInfo.sourceLine(LyricsPlus.parse(lpBody)!!.copy(source = "LyricsPlus (Apple)"), { "가사 $it" }, { "번역 $it" }))
+        LyricsPlus.lastGood = null
+    }
+
     @Test fun onlyTheirOwnHostsOverHttps() {
         assertTrue(MoreSync.allowed("https://lyrics-api.boidu.dev/getLyrics?s=a"))
         assertTrue(MoreSync.allowed("https://unison.boidu.dev/lyrics?song=a"))

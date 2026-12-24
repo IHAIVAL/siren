@@ -96,7 +96,8 @@ pub fn mirrors() -> Vec<&'static str> {
 }
 
 /// LyricsPlus, the YouLy+ backend on volunteer mirrors: every mirror asked at once, the first good answer wins and its
-/// mirror is asked first next time. Syllables marked as background vocals are left out.
+/// mirror is asked first next time. It hands on others' lyrics, Apple's most often: whose is in the name shown. Syllables
+/// marked as background vocals are left out.
 pub struct LyricsPlus {
     pub http: Arc<dyn Http>,
     pub isrc_of: Option<Ask>,
@@ -141,7 +142,12 @@ impl Provider for LyricsPlus {
             let left = end.checked_duration_since(Instant::now())?;
             if let (host, Some(r)) = told.recv_timeout(left).ok()? {
                 set_last_good(Some(host.to_string()));
-                return with_length(Some(r), self.name(), q.duration_ms);
+                let name = if r.source.is_empty() {
+                    self.name()
+                } else {
+                    format!("{} ({})", self.name(), r.source)
+                };
+                return with_length(Some(r), name, q.duration_ms);
             }
         }
     }
