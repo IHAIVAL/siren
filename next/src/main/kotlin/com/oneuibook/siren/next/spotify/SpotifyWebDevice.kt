@@ -519,10 +519,11 @@ window.onSpotifyWebPlaybackSDKReady = function() {
     o.shuffle = !!s.shuffle; o.repeat_mode = s.repeat_mode || 0; o.context_uri = (s.context && s.context.uri) || '';
     // (0.0.12 feedback C: the songs it plays next, autoplay's too, known here without asking Spotify's queue)
     o.next = (w.next_tracks || []).map(song);
+    window.sirenBeat(!o.paused);
     Siren.onState(__N, JSON.stringify(o));
   }
   player.addListener('player_state_changed', function(s) {
-    if (!s) { Siren.onNoState(__N); return; }
+    if (!s) { window.sirenBeat(false); Siren.onNoState(__N); return; }
     send(s);
   });
   // (2.11.1: its state as it is now, asked; nothing when it plays nothing)
@@ -531,10 +532,15 @@ window.onSpotifyWebPlaybackSDKReady = function() {
   };
   player.connect();
 };
-// (2.0.1 b69 P1: a tick every 250 ms; every 10 s the longest wait between two ticks, to see the page stand still)
-(function(){ var last = performance.now(), max = 0, t0 = last;
-  setInterval(function() { var n = performance.now(); max = Math.max(max, n - last); last = n;
-    if (n - t0 >= 10000) { try { Siren.beat(__N, Math.round(max)); } catch (e) {} max = 0; t0 = n; } }, 250); })();
+// (2.0.1 b69 P1: a tick every 250 ms; every 10 s the longest wait between two ticks, to see the page stand still. 12-25,
+// battery: while a song plays, and for 30 s after; it woke the paused page four times a second for as long as the app lived)
+(function(){ var last, max, t0, on = 0, off = 0;
+  function tick() { var n = performance.now(); max = Math.max(max, n - last); last = n;
+    if (n - t0 >= 10000) { try { Siren.beat(__N, Math.round(max)); } catch (e) {} max = 0; t0 = n; } }
+  window.sirenBeat = function(plays) { if (!plays && !on) return; clearTimeout(off);
+    if (!on) { last = t0 = performance.now(); max = 0; on = setInterval(tick, 250); }
+    if (!plays) off = setTimeout(function() { clearInterval(on); on = 0; }, 30000); };
+  window.sirenBeat(true); window.sirenBeat(false); })();
 window.sirenVol = 1; window.sirenMul = 1;
 window.sirenApply = function() { var p = window.sirenPlayer; if (!p) return; try { p.setVolume(Math.max(0.0001, window.sirenVol * window.sirenMul)); } catch (e) {} };
 window.sirenSetMul = function(m) { window.sirenMul = m; window.sirenApply(); };
