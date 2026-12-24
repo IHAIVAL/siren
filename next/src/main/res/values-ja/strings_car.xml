@@ -7,6 +7,6 @@
     <string name="car_other_sources">ほかのソース</string>
     <string name="car_nothing_yet">続きから聴ける曲がまだありません。先にスマホで1曲再生してください。</string>
     <string name="car_open_phone">スマホでSirenを一度開いてから、もう一度お試しください。</string>
-    <string name="car_no_voice">車で曲名を言って再生する機能はまだ使えません。</string>
+    <string name="car_not_found">「%s」の検索結果がありません。</string>
     <string name="car_alone">車からSirenを開かずにSpotifyを開始（試験）</string>
 </resources>

@@ -55,6 +55,7 @@ class CarDesk(private val port: Port, private val shelf: CarShelf, private val l
         fun changed()
         /** A word on the car's screen. */
         fun tell(what: Int)
+        fun tell(text: String)
     }
     /** The song on its way: [uid], the player's id of it ("": not known); [id], its row's. */
     class Waiting(val id: String, val uid: String, val title: String, val artist: String, val image: String?)
@@ -71,16 +72,28 @@ class CarDesk(private val port: Port, private val shelf: CarShelf, private val l
     /** A row of the car's lists was tapped. */
     fun pick(id: String) {
         if (id == CarShelf.GO_ON) { resume(); return }
-        if (shelf.has(id)) { val n = begin(null); go(n, id, shelf.pick(id)); return }
-        val n = begin(Waiting(id, "", "", "", null))
-        port.read({ runCatching { shelf.pick(id) }.getOrNull() }) { go(n, id, it) }
+        if (shelf.has(id)) { val n = begin(null); go(n, runCatching { shelf.pick(id) }); return }
+        look(Waiting(id, "", "", "", null)) { shelf.pick(id) }
     }
 
-    private fun go(n: Int, id: String, p: CarShelf.Pick?) {
+    /** "OO 틀어 줘": what the words find plays. */
+    fun say(w: Said) = look(Waiting(SAID, "", w.words, "", null)) { shelf.said(w) }
+
+    private fun look(w: Waiting, find: () -> CarShelf.Pick?) {
+        val n = begin(w)
+        port.read({ runCatching(find) }) { go(n, it) }
+    }
+
+    private fun go(n: Int, found: Result<CarShelf.Pick?>) {
         if (n != seq) return
-        if (p == null) { drop(); port.tell(R.string.load_failed); return }
-        picked = id
-        waiting = Waiting(id, p.row.song, p.row.title, p.row.sub, p.row.image)
+        val p = found.getOrNull()
+        if (p == null) {
+            drop()
+            (found.exceptionOrNull() as? CarShelf.NoPlay)?.let { port.tell(it.why) } ?: port.tell(R.string.load_failed)
+            return
+        }
+        picked = p.row.id
+        waiting = Waiting(p.row.id, p.row.song, p.row.title, p.row.sub, p.row.image)
         port.changed()
         start { p.play() }
     }
@@ -142,6 +155,9 @@ class CarDesk(private val port: Port, private val shelf: CarShelf, private val l
         if (t == w.uid || t != before || port.clock() - since >= SAME_MS) drop()
     }
 
+    /** A song of the queue was picked in the car: what the app says of it is for the car too. */
+    fun touched() { if (waiting == null) { seq++; since = port.clock() } }
+
     /** ⏸ while a song is on its way: it is let go. */
     fun pause() { if (waiting != null) { seq++; drop() } }
 
@@ -164,6 +180,7 @@ class CarDesk(private val port: Port, private val shelf: CarShelf, private val l
     private fun drop() { if (waiting != null) { waiting = null; port.changed() } }
 
     private companion object {
+        const val SAID = "said"
         /** The last queue comes back within this, as for the widget's ▶. */
         const val QUEUE_MS = 3000L
         const val STEP_MS = 150L

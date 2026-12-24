@@ -47,9 +47,46 @@ class StorePlayer(private val state: () -> PlayerState, private val controls: Pl
     @Volatile var resume: (String?) -> Boolean = { false }
     /** ⏸ while a song is on its way. */
     @Volatile var letGo: () -> Unit = {}
+    /**
+     * The songs after the playing one stand in the session as its queue (AA2): a car's screen has a list of them. Only
+     * while a car is on, so whatever else reads the session (the notification, Bluetooth, a watch) finds it as before.
+     */
+    @Volatile var queued: () -> Boolean = { false }
+    /** A picture of a song of the queue that the car may read; [jump]: the i-th song of [PlayerState.upNext] plays. */
+    @Volatile var pictureOf: (com.oneuibook.siren.next.state.Track) -> Uri? = { null }
+    @Volatile var jump: (Int) -> Unit = {}
 
     /** The state the session shows. */
     private fun shown(): PlayerState = state().let { if (it.track == null || shows(it)) it else PlayerState() }
+
+    /** The queue as the session has it now, made once for each list. */
+    private class Ahead(val of: List<com.oneuibook.siren.next.state.Track>, val now: String, val songs: List<com.oneuibook.siren.next.state.Track>, val items: List<MediaItemData>)
+    private var ahead: Ahead? = null
+
+    private fun ahead(s: PlayerState, now: String): List<MediaItemData> {
+        if (!queued()) { ahead = null; return emptyList() }
+        ahead?.let { if (it.of === s.upNext && it.now == now) return it.items }
+        val songs = s.upNext.take(QUEUE)
+        // (a song may stand in a list twice, its id in the session only once)
+        val seen = hashMapOf(now to 1)
+        val items = songs.map { t ->
+            val n = seen.merge(t.id.value, 1, Int::plus)!!
+            MediaItemData.Builder(if (n == 1) t.id.value else t.id.value + "#" + n)
+                .setMediaItem(MediaItem.Builder().setMediaId(t.id.value).setMediaMetadata(MediaMetadata.Builder().setTitle(t.title).setArtist(t.artist)
+                    .setArtworkUri(pictureOf(t)).build()).build())
+                .setDurationUs(if (t.durationMs > 0) t.durationMs * 1000 else androidx.media3.common.C.TIME_UNSET).build()
+        }
+        ahead = Ahead(s.upNext, now, songs, items)
+        return items
+    }
+
+    /** The [i]-th song after the playing one was picked in the car: that song, wherever it stands in the list by now. */
+    private fun jumpTo(i: Int) {
+        val t = ahead?.songs?.getOrNull(i) ?: return
+        val l = state().upNext
+        val at = if (l.getOrNull(i)?.id == t.id) i else l.indexOfFirst { it.id == t.id }
+        if (at >= 0) jump(at)
+    }
 
     private fun log(what: String) = EventLogs.mediaKeys.add("session " + what + " from " + (sender() ?: "?"))
 
@@ -59,11 +96,12 @@ class StorePlayer(private val state: () -> PlayerState, private val controls: Pl
         val s = shown()
         val t = s.track
         val coming = waiting()
+        val rest = if (coming == null && t != null) ahead(s, t.id.value) else emptyList()
         val commands = Player.Commands.Builder().addAll(
             Player.COMMAND_PLAY_PAUSE, Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_PREVIOUS,
             Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, Player.COMMAND_SET_SHUFFLE_MODE, Player.COMMAND_SET_REPEAT_MODE,
             Player.COMMAND_GET_CURRENT_MEDIA_ITEM, Player.COMMAND_GET_METADATA, Player.COMMAND_GET_TIMELINE,
-        ).addIf(Player.COMMAND_SET_MEDIA_ITEM, picks()).build()
+        ).addIf(Player.COMMAND_SET_MEDIA_ITEM, picks()).addIf(Player.COMMAND_SEEK_TO_MEDIA_ITEM, rest.isNotEmpty()).build()
         val b = State.Builder()
             .setAvailableCommands(commands)
             .setPlayWhenReady(s.playback.playing, Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE)
@@ -88,7 +126,9 @@ class StorePlayer(private val state: () -> PlayerState, private val controls: Pl
             .setDurationUs(if (t.durationMs > 0) t.durationMs * 1000 else androidx.media3.common.C.TIME_UNSET)
             .setIsSeekable(true)
             .build()
-        return b.setPlaylist(listOf(item))
+        // (the queue is named by the place it is of)
+        if (rest.isNotEmpty() && s.context.name.isNotEmpty()) b.setPlaylistMetadata(MediaMetadata.Builder().setTitle(s.context.name).build())
+        return b.setPlaylist(listOf(item) + rest)
             .setCurrentMediaItemIndex(0)
             .setPlaybackState(Player.STATE_READY)
             .setContentPositionMs { s.playback.positionAt(SystemClock.elapsedRealtime()) }
@@ -113,9 +153,11 @@ class StorePlayer(private val state: () -> PlayerState, private val controls: Pl
         log(when (seekCommand) {
             Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> "next"
             Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> "previous"
+            Player.COMMAND_SEEK_TO_MEDIA_ITEM -> "queue"
             else -> "seek"
         })
         if (hidden()) return done
+        if (seekCommand == Player.COMMAND_SEEK_TO_MEDIA_ITEM && mediaItemIndex > 0) { jumpTo(mediaItemIndex - 1); return done }
         when (seekCommand) {
             Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> controls.next()
             Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> controls.previous()
@@ -139,4 +181,9 @@ class StorePlayer(private val state: () -> PlayerState, private val controls: Pl
     }
 
     private fun currentRepeat() = state().repeat
+
+    private companion object {
+        /** As many songs of the queue as the car is sent. */
+        const val QUEUE = 50
+    }
 }

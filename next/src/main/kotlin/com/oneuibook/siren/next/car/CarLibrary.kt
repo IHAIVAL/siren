@@ -14,11 +14,11 @@ import androidx.media3.session.MediaSession.ConnectionResult.AcceptedResultBuild
 import androidx.media3.session.MediaSession.ControllerInfo
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionError
+import androidx.media3.session.SessionResult
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
-import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.playback.EventLogs
 
 /**
@@ -33,9 +33,7 @@ class CarLibrary(private val car: Car) : MediaLibrarySession.Callback {
         val r = AcceptedResultBuilder(session, controller)
         if (car.callers.check(controller.packageName, controller.uid).ok) {
             car.connected(controller.packageName)
-            // (no search yet: a list that offers one and finds nothing)
-            return r.setAvailableSessionCommands(MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
-                    .remove(SessionCommand.COMMAND_CODE_LIBRARY_SEARCH).remove(SessionCommand.COMMAND_CODE_LIBRARY_GET_SEARCH_RESULT).build())
+            return r.setAvailableSessionCommands(MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().addSessionCommands(CarButtons.COMMANDS).build())
                 .setAvailablePlayerCommands(MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS).build()
         }
         val given = r.build()
@@ -45,6 +43,8 @@ class CarLibrary(private val car: Car) : MediaLibrarySession.Callback {
         // would keep a "resume" card of Siren's in the status bar, which there never was)
         val none = own || controller.packageName == SYSTEM_UI
         for (c in LIBRARY) if (none || c != SessionCommand.COMMAND_CODE_LIBRARY_GET_LIBRARY_ROOT && c != SessionCommand.COMMAND_CODE_LIBRARY_GET_CHILDREN) may.remove(c)
+        // (the session's buttons are the system's to give out: the car's are among them, shown while one is on)
+        if (none) may.addSessionCommands(CarButtons.COMMANDS)
         r.setAvailableSessionCommands(may.build())
         // (what the notification may do is what the session says it can: the car reads there that songs can be picked)
         if (!own) r.setAvailablePlayerCommands(given.availablePlayerCommands.buildUpon().remove(Player.COMMAND_SET_MEDIA_ITEM).remove(Player.COMMAND_CHANGE_MEDIA_ITEMS).build())
@@ -75,8 +75,29 @@ class CarLibrary(private val car: Car) : MediaLibrarySession.Callback {
         if (!ok(browser) || page > 0) return Futures.immediateFuture(LibraryResult.ofItemList(emptyList(), params))
         if (parentId == CarShelf.ROOT) return Futures.immediateFuture(LibraryResult.ofItemList(car.shelf.tabs().map { item(it, browser.packageName, tab = true) }, params))
         val answer = SettableFuture.create<LibraryResult<ImmutableList<MediaItem>>>()
-        car.list(parentId, make = { l -> l.map { item(it, browser.packageName) } }) { answer.set(LibraryResult.ofItemList(it, params)) }
+        car.list(parentId, make = { l -> l.take(pageSize).map { item(it, browser.packageName) } }) { answer.set(LibraryResult.ofItemList(it, params)) }
         return answer
+    }
+
+    /** Words typed on the car's screen, or the results of what was said to it: looked for once, and handed over in [onGetSearchResult]. */
+    override fun onSearch(session: MediaLibrarySession, browser: ControllerInfo, query: String, params: LibraryParams?): ListenableFuture<LibraryResult<Void>> {
+        if (!ok(browser)) return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_NOT_SUPPORTED))
+        car.search(query, make = { it }) { session.notifySearchResultChanged(browser, query, it.size, params) }
+        return Futures.immediateFuture(LibraryResult.ofVoid(params))
+    }
+
+    override fun onGetSearchResult(session: MediaLibrarySession, browser: ControllerInfo, query: String, page: Int, pageSize: Int, params: LibraryParams?): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+        if (!ok(browser) || page > 0) return Futures.immediateFuture(LibraryResult.ofItemList(emptyList(), params))
+        val answer = SettableFuture.create<LibraryResult<ImmutableList<MediaItem>>>()
+        car.search(query, make = { l -> l.take(pageSize).map { item(it, browser.packageName) } }) { answer.set(LibraryResult.ofItemList(it, params)) }
+        return answer
+    }
+
+    override fun onCustomCommand(session: MediaSession, controller: ControllerInfo, customCommand: SessionCommand, args: Bundle): ListenableFuture<SessionResult> {
+        val b = CarButtons.pressed(customCommand) ?: return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
+        EventLogs.mediaKeys.add("car " + b.name.lowercase(java.util.Locale.ROOT) + " from " + controller.packageName)
+        car.press(b)
+        return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
     }
 
     /** [tab]: its icon stands alone. */
@@ -105,7 +126,7 @@ class CarLibrary(private val car: Car) : MediaLibrarySession.Callback {
                 it.mediaId.isNotEmpty() -> car.desk.pick(it.mediaId)
                 // ("play some music": with no name said, what was playing)
                 said != null && said.isBlank() -> car.desk.resume()
-                else -> car.tell(R.string.car_no_voice)
+                !said.isNullOrBlank() -> car.desk.say(Said.of(said, it.requestMetadata.extras))
             }
         }
         return Futures.immediateFailedFuture(UnsupportedOperationException("played by the app"))

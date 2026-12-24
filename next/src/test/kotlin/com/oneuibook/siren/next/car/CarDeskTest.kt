@@ -4,7 +4,9 @@ import android.content.Context
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.BrowseActions
 import com.oneuibook.siren.next.browse.Fixtures
+import com.oneuibook.siren.next.browse.SearchState
 import com.oneuibook.siren.next.browse.Shelves
+import com.oneuibook.siren.next.spotify.SpotifyBrowse
 import com.oneuibook.siren.next.state.ContextKind
 import com.oneuibook.siren.next.state.OutputDevice
 import com.oneuibook.siren.next.state.PlayContext
@@ -41,6 +43,7 @@ class CarDeskTest {
         override fun <T> read(f: () -> T, then: (T) -> Unit) { reads += { then(f()) } }
         override fun changed() {}
         override fun tell(what: Int) { did += "told $what" }
+        override fun tell(text: String) { did += "told $text" }
     }
     private val f = Fixtures("cardesk").also { it.library(); it.model.loadProfile(); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle() }
     private val acts = object : BrowseActions {
@@ -51,7 +54,8 @@ class CarDeskTest {
     }
     private val prefs = f.ctx.getSharedPreferences("car_test", Context.MODE_PRIVATE).also { it.edit().clear().commit() }
     private val last = LastHere(prefs)
-    private val shelf = CarShelf(f.ctx, f.model, Shelves(f.ctx, f.model, acts) { false })
+    private val search = CarSearch(f.model, { it.run() }, { false })
+    private val shelf = CarShelf(f.ctx, f.model, Shelves(f.ctx, f.model, acts) { false }, search)
     private val desk = CarDesk(port, shelf, last)
 
     private fun pass(ms: Long) {
@@ -81,7 +85,7 @@ class CarDeskTest {
 
     @Test fun aForgottenListIsReadFirstAndOnlyTheLastPickPlays() {
         val rows = shelf.page(CarShelf.TABS[1]).rows
-        val fresh = CarDesk(port, CarShelf(f.ctx, f.model, Shelves(f.ctx, f.model, acts) { false }), last)
+        val fresh = CarDesk(port, CarShelf(f.ctx, f.model, Shelves(f.ctx, f.model, acts) { false }, search), last)
         fresh.pick(rows[1].id); fresh.pick(rows[2].id)
         assertTrue(did.isEmpty()); assertTrue(fresh.waiting != null)
         reads.forEach { it() }
@@ -90,7 +94,7 @@ class CarDeskTest {
 
     @Test fun aPauseLetsTheSongOnItsWayGo() {
         val id = shelf.page(CarShelf.TABS[1]).rows[1].id
-        val fresh = CarDesk(port, CarShelf(f.ctx, f.model, Shelves(f.ctx, f.model, acts) { false }), last)
+        val fresh = CarDesk(port, CarShelf(f.ctx, f.model, Shelves(f.ctx, f.model, acts) { false }, search), last)
         fresh.pick(id); fresh.pause(); reads.forEach { it() }
         assertNull(fresh.waiting); assertTrue(did.isEmpty())
     }
@@ -101,6 +105,33 @@ class CarDeskTest {
         did.clear()
         desk.pick(shelf.page(CarShelf.TABS[1]).rows[1].id); assertTrue(desk.asked())
         pass(50_000); assertNull(desk.waiting); pass(20_000); assertFalse(desk.asked())
+    }
+
+    /** "OO 틀어 줘": the words stand on the screen while they are looked for, and nothing plays before something is found. */
+    @Test fun whatIsSaidIsFoundAndPlays() {
+        f.ok(SearchState.PATH + SpotifyBrowse.enc("hype boy"), org.json.JSONObject().put("tracks", org.json.JSONObject(Fixtures.page(Fixtures.track("t5", "Hype Boy", "NewJeans"), Fixtures.track("t6", "Hype", "Else")))).toString())
+        plays("spotify:old"); remote = true
+        desk.say(Said("hype boy"))
+        assertEquals("hype boy", desk.waiting!!.title); assertTrue(did.isEmpty())
+        plays("spotify:old"); assertEquals("hype boy", desk.waiting!!.title)
+        reads.forEach { it() }
+        assertEquals(listOf("here", "shuffled"), did); assertEquals("Hype Boy", desk.waiting!!.title); assertEquals("spotify:t5", desk.waiting!!.uid)
+        plays("spotify:t5"); assertNull(desk.waiting)
+    }
+
+    @Test fun whatIsNotFoundIsSaidInTheCar() {
+        f.ok(SearchState.PATH + SpotifyBrowse.enc("없는 노래"), "{}")
+        desk.say(Said("없는 노래")); reads.forEach { it() }
+        assertEquals(listOf("told " + f.ctx.getString(R.string.car_not_found, "없는 노래")), did); assertNull(desk.waiting)
+        // (a pause, or another pick, while it is looked for: it doesn't play after all)
+        did.clear(); reads.clear()
+        desk.say(Said("없는 노래")); desk.pause(); reads.forEach { it() }
+        assertTrue(did.isEmpty()); assertNull(desk.waiting)
+    }
+
+    /** What the app says after a tap on the queue is for the car, for a while. */
+    @Test fun aTapOnTheQueueIsAskedForInTheCar() {
+        assertFalse(desk.asked()); pass(60_000); desk.touched(); assertTrue(desk.asked()); pass(60_000); assertFalse(desk.asked())
     }
 
     @Test fun playGoesOnWithTheSongShown() {

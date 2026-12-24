@@ -189,7 +189,19 @@ class Shelves(private val ctx: Context, private val m: BrowseModel, private val 
         }
     }
 
-    private fun readLocal() {
+    /** One source's songs that a search for [q] found, as a tap on one of the search page's rows plays them. */
+    fun found(q: String, s: Source, songs: List<BrowseItem>) = Shelf(q, songs.map(::song), playable = true) { l, i, sh ->
+        val from = if (sh) l.shuffled() else l
+        val at = if (sh) 0 else i
+        when (s) {
+            Source.LOCAL -> a.playLocal(from.map { it.id }, at)
+            Source.SPOTIFY -> a.playUris(from.map { it.uri }, at)
+            Source.YTM -> a.playYtm(from.map(Ytm::ytmItem), at)
+        }
+    }
+
+    /** The phone's music is read (once). */
+    fun readLocal() {
         val lib = m.local ?: return
         if (!lib.state.value.loaded) CountDownLatch(1).let { read -> lib.load { read.countDown() }; read.await(LOCAL_WAIT_S, TimeUnit.SECONDS) }
     }
