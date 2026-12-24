@@ -395,9 +395,12 @@ class UnifiedPlaylists(
         return n
     }
 
-    fun removeTrack(id: String, index: Int): Boolean {
-        if (index < 0) return false
-        val d = edit { remove(id.wire(), index.toUInt(), it) }
+    fun removeTrack(id: String, index: Int): Boolean = removeTracks(id, listOf(index))
+
+    /** Several songs taken out at once. */
+    fun removeTracks(id: String, picked: List<Int>): Boolean {
+        if (picked.any { it < 0 }) return false
+        val d = edit { removeAll(id.wire(), picked.map { i -> i.toUInt() }, it) }
         if (!d.ok) return false
         told(id)
         // (taken out of the liked songs is a like taken back; other playlists' removals stay in the app)
@@ -405,9 +408,12 @@ class UnifiedPlaylists(
         return true
     }
 
-    fun moveTrack(id: String, from: Int, to: Int): Boolean {
-        if (from < 0 || to < 0) return false
-        return edit { moveTrack(id.wire(), from.toUInt(), to.toUInt(), it) }.ok.also { if (it) told(id) }
+    fun moveTrack(id: String, from: Int, to: Int): Boolean = moveTracks(id, listOf(from), to)
+
+    /** Several songs put together, in the order they stand in, so that [to] of the others are before them. */
+    fun moveTracks(id: String, picked: List<Int>, to: Int): Boolean {
+        if (to < 0 || picked.any { it < 0 }) return false
+        return edit { moveTracks(id.wire(), picked.map { i -> i.toUInt() }, to.toUInt(), it) }.ok.also { if (it) told(id) }
     }
 
     // ---- Siren 링크 (docs/SIREN_LINK_PLAN.md §7)
