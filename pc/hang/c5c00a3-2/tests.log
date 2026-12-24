@@ -461,3 +461,41 @@ PcShellTest > the library gives way to the pages STARTED
 PcShellTest > the song, the page and the open lyrics stay as the layout is chosen STARTED
 
 PcShellTest > layout 2 has the places above and the library at the left, layout 1 the bar below STARTED
+
+PcShellTest > YouTube Music asks for its account in its pages, its library and the settings STARTED
+
+PcSpotifyDeviceTest > signed out there is none, and the next account starts as the switch stands STARTED
+
+PcSpotifyDeviceTest > the switch turned off in a song leaves it to the web player STARTED
+
+PcSpotifyDeviceTest > Soloist that dies and does not come back leaves the song to the web player STARTED
+
+PcSpotifyDeviceTest > picked in Spotify's app on a phone it is the one, in the midst of a song too STARTED
+
+PcSpotifyDeviceTest > with the switch off all is the web player's, as before STARTED
+
+PcSpotifyDeviceTest > a song picked while Soloist is gone is the web player's at once STARTED
+
+PcSpotifyDeviceTest > Soloist that will not start leaves all to the web player, and comes in once nothing plays STARTED
+
+PcSpotifyDeviceTest > Soloist that dies in a song goes on with it when it is back STARTED
+
+PcSpotifyDeviceTest > with it on Soloist is the one, and the web player does not come up beside it STARTED
+
+PcTrailTest > back and forward go over tabs and pages STARTED
+
+PcTrailTest > a page's own way back can be gone forward from, a new page ends that STARTED
+
+PcTrailTest > a place chosen again is a new step, search left by its cross is not STARTED
+
+PcTrayTest > the pictures are the player's own, in the size and the order Windows takes STARTED
+
+PcTrayTest > closing the window ends Siren unless the user chose the tray, and there is an icon STARTED
+
+PcTrayTest > a button does nothing without a song STARTED
+
+PcTrayTest > out of sight only the playing song's cover stays in memory, and the next ones are back with the window STARTED
+
+PcUnifiedTest > plus likes the song in the app and offers the playlists, and takes the like back STARTED
+
+PcUnifiedTest > home, the library and explore hold every source's in the three layouts STARTED
