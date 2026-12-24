@@ -165,6 +165,7 @@ object SelfTest {
         playback(app)
         link(app)
         watch(app)
+        car(app)
         musicServers(app)
         inAppPlayer(app)
         phase = "spotify"; notifyUi()
@@ -644,6 +645,12 @@ object SelfTest {
             !l.permitted() -> "local network permission not given"
             else -> "found " + peers.size + (if (l.remote.on) ", remote" else "")
         }, sb.toString())
+    }
+
+    /** Android Auto: who connected, how long the lists took, the pictures, and the in-app player made with no window. */
+    private fun car(app: SirenApp) {
+        val (short, rest) = onMain { app.car.report() } ?: return
+        add("playback", "Android Auto").done("INFO", short, rest)
     }
 
     /** The watch app and its last install ([com.oneuibook.siren.next.watch.Watch.report]); a build without the watch says nothing. */

@@ -119,6 +119,16 @@ class PlayerStateTest {
         assertEquals(listOf("RogAlly"), Quality.remoteLine(app.copy(output = app.output.copy(type = "Speaker")), "app"))
     }
 
+    /** User 12-25 "음질줄에 왜 또나오는거더라": the same steps without the name where the player says it elsewhere. */
+    @Test fun aRemotesLineWithoutTheNameItHasElsewhere() {
+        val far = PlayerState(track = Track(TrackId("local:link.b.1"), "S", "A"), output = OutputDevice("b", "RogAlly", OutputDevice.Kind.SIREN), fileQuality = Quality("FLAC", 1411, 24, 44.1f), bpm = 128f)
+        assertEquals(listOf("FLAC 24bit/44.1kHz 1411kbps · 128 BPM", "FLAC 24bit/44.1kHz 1411kbps", "FLAC 24bit/44.1kHz", "FLAC"), Quality.remoteLine(far, "app", named = false))
+        assertEquals(listOf("128 BPM"), Quality.remoteLine(far.copy(fileQuality = null), "app", named = false))
+        assertEquals("the marks alone", emptyList<String>(), Quality.remoteLine(far.copy(fileQuality = null, bpm = null), "app", named = false))
+        val app = PlayerState(track = Track(TrackId("spotify:x"), "S", "A"), output = OutputDevice("c", "RogAlly", OutputDevice.Kind.CONNECT, "Computer"))
+        assertEquals(listOf("app"), Quality.remoteLine(app, "app", named = false))
+    }
+
     /** User 12-12 "현재 재생중인 곡 재생소스 확인법 필요함": the quality line starts with where the song plays from, and keeps it when short. */
     @Test fun theQualityLineSaysWhereTheSongPlaysFrom() {
         val ytm = PlayerState(track = Track(TrackId("ytm:abcdefghijk"), "怪獣の花唄", "Vaundy"), fileQuality = Quality("AAC", 130, 0, 44.1f), bpm = 140f)

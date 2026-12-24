@@ -90,6 +90,18 @@ object SpotifyWebDevice : InAppDevice {
     /** Starts the device in the current window (the activity sets it; it may refuse, e.g. without scope "streaming"). */
     var starter: (() -> Unit)? = null
 
+    /**
+     * Android Auto (docs/ANDROID_AUTO_PLAN.md 4.1): where a page may be made while no window of Siren's is open (the
+     * application), or null. The page itself is the same one: a window that opens later takes it ([start]).
+     */
+    var windowless: () -> Context? = { null }
+    /** What became of a page made without a window, for the self test. */
+    var onAlone: (String) -> Unit = {}
+    private var aloneAt = 0L
+
+    /** The way to start the device now; null: there is none. */
+    private fun opener(): (() -> Unit)? = starter ?: windowless()?.let { c -> { startAlone(c) } }
+
     /** Whether a Spotify song plays on this device now (C1; the app sets it from the player's state). */
     var playingHere: () -> Boolean = { false }
     @Volatile private var preserveUntil = Long.MIN_VALUE / 2
@@ -137,7 +149,7 @@ object SpotifyWebDevice : InAppDevice {
 
     override fun wake() {
         // at once on the main thread, so the play that follows knows whether a page is coming (old Player.play)
-        val r = Runnable { if (web == null || failed) starter?.invoke(); wakeForBackground() }
+        val r = Runnable { if (web == null || failed) opener()?.invoke(); wakeForBackground() }
         if (Looper.myLooper() == Looper.getMainLooper()) r.run() else main.post(r)
     }
 
@@ -152,10 +164,10 @@ object SpotifyWebDevice : InAppDevice {
 
     /**
      * C3 (Prism restartForStaleDevice): a new page in the current window, which registers with a new id. Without a window
-     * (no activity has started the device) nothing is done: a page cannot be made there.
+     * (no activity has started the device) nothing is done: a page cannot be made there ([windowless]: from the car it may).
      */
     override fun restart() {
-        if (starter == null) return
+        val open = opener() ?: return
         deviceId = null
         restarting = true
         val r = Runnable {
@@ -165,7 +177,7 @@ object SpotifyWebDevice : InAppDevice {
                 reconnect.ready()
                 if (web != null) stop()
                 restarts++
-                starter?.invoke()
+                open()
             } finally { restarting = false }
         }
         if (Looper.myLooper() == Looper.getMainLooper()) r.run() else main.post(r)
@@ -173,17 +185,31 @@ object SpotifyWebDevice : InAppDevice {
     override val ready: Boolean get() = deviceId != null
 
     /** Starts the device inside [activity] (or moves the running one there). Main thread. */
-    @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
     fun start(activity: Activity) {
         if (web != null && failed) stop()
         web?.let { attach(activity, it); return }
+        make(activity) { attach(activity, it) }
+    }
+
+    /** Starts the device with no window (Main thread): a page never attached to one counts as seen, so it is not paused. */
+    private fun startAlone(app: Context) {
+        if (web != null && failed) stop()
+        if (web != null) return
+        make(app.applicationContext) {}
+        aloneAt = android.os.SystemClock.elapsedRealtime()
+        onAlone("made, not ready yet")
+    }
+
+    /** [placed]: puts the page into a window, before it loads. */
+    @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
+    private fun make(c: Context, placed: (WebView) -> Unit) {
+        aloneAt = 0L
         failed = false
         lastError = null
-        val sdk = File(activity.cacheDir, "spotify_sdk.js")
+        val sdk = File(c.cacheDir, "spotify_sdk.js")
         if (!sdk.isFile || System.currentTimeMillis() - sdk.lastModified() > SDK_TTL_MS) refreshSdk(sdk)
         nonce = WebPlaybackGuard.newNonce()
-        val c = MutableContextWrapper(activity).also { ctx = it }
-        val w: WebView = KeepAliveWebView(c)
+        val w: WebView = KeepAliveWebView(MutableContextWrapper(c).also { ctx = it })
         w.settings.apply {
             allowFileAccess = false
             allowContentAccess = false
@@ -201,7 +227,7 @@ object SpotifyWebDevice : InAppDevice {
             override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? {
                 // (the emulator checks' build: a stand-in for the SDK, see ci/Ci.kt)
                 if (com.oneuibook.siren.next.ci.Ci.on && req.url?.toString() == SDK_URL)
-                    return runCatching { WebResourceResponse("application/javascript", "utf-8", activity.assets.open("ci_sdk.js")) }.getOrNull()
+                    return runCatching { WebResourceResponse("application/javascript", "utf-8", c.assets.open("ci_sdk.js")) }.getOrNull()
                 if (req.url?.toString() == SDK_URL && sdk.isFile && sdk.length() > 1024) {
                     return runCatching { WebResourceResponse("application/javascript", "utf-8", FileInputStream(sdk)) }.getOrNull()
                 }
@@ -219,9 +245,9 @@ object SpotifyWebDevice : InAppDevice {
         if (com.oneuibook.siren.next.ci.Ci.on) com.oneuibook.siren.next.ci.CiSpotify.page = { s -> main.post { js(s) } }
         w.alpha = 0f
         web = w
-        attach(activity, w)
-        registerNetworkCallback(activity.applicationContext)
-        w.loadDataWithBaseURL(WebPlaybackGuard.BASE_URL, html(deviceName(activity)), "text/html", "utf-8", null)
+        placed(w)
+        registerNetworkCallback(c.applicationContext)
+        w.loadDataWithBaseURL(WebPlaybackGuard.BASE_URL, html(deviceName(c)), "text/html", "utf-8", null)
     }
 
     /**
@@ -274,6 +300,7 @@ object SpotifyWebDevice : InAppDevice {
         lastError = null
         deviceId = id
         activate()
+        if (aloneAt > 0) onAlone("ready after " + sinceAlone() + " ms, no sound yet")
         listener?.onReady(id)
     }
 
@@ -291,6 +318,7 @@ object SpotifyWebDevice : InAppDevice {
      */
     internal fun errored(kind: String, message: String) {
         lastError = "$kind: $message"
+        if (aloneAt > 0) onAlone("$kind after " + sinceAlone() + " ms")
         if (kind == "authentication_error") {
             val wait = reconnect.authError(signedIn())
             if (wait >= 0) {
@@ -303,6 +331,8 @@ object SpotifyWebDevice : InAppDevice {
         if (kind == "initialization_error" || kind == "account_error" || kind == "authentication_error") failed = true
         listener?.onError(kind, message)
     }
+
+    private fun sinceAlone() = android.os.SystemClock.elapsedRealtime() - aloneAt
 
     /** The activity goes away: the page keeps playing on the application context. */
     fun detach(activity: Activity) {
@@ -467,6 +497,7 @@ object SpotifyWebDevice : InAppDevice {
             main.post {
                 // the new song runs (another id, or the same one from the top): the level back up
                 if (fadeInPending && !s.paused && (s.trackId != fadeFromId || s.positionMs < 2000)) main.postDelayed({ fadeIn() }, 40)
+                if (aloneAt > 0 && !s.paused && s.positionMs > 0) { onAlone("playing after " + sinceAlone() + " ms"); aloneAt = 0L }
                 listener?.onState(s)
             }
         }

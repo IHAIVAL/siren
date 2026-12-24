@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.playback
 
+import androidx.media3.common.DeviceInfo
 import androidx.media3.common.Player
 import com.oneuibook.siren.next.state.OutputDevice
 import com.oneuibook.siren.next.state.PlayerState
@@ -60,6 +61,34 @@ class StorePlayerTest {
         val want = android.media.session.PlaybackState.ACTION_SKIP_TO_NEXT or android.media.session.PlaybackState.ACTION_SKIP_TO_PREVIOUS or android.media.session.PlaybackState.ACTION_PLAY_PAUSE
         assertEquals(want, told and want)
         s.release()
+    }
+
+    /**
+     * User 12-25: as a remote the session says that the sound is elsewhere, with a volume nobody can turn from here. Android
+     * gives the volume keys to no such session (MediaSessionRecord.canHandleVolumeKey), so they stay the phone's own.
+     */
+    @Test fun aRemotesSessionSaysTheSoundIsElsewhereAndTakesNoVolumeKeys() {
+        val p = StorePlayer({ state }, controls)
+        val volume = listOf(Player.COMMAND_ADJUST_DEVICE_VOLUME_WITH_FLAGS, Player.COMMAND_SET_DEVICE_VOLUME_WITH_FLAGS) +
+            @Suppress("DEPRECATION") listOf(Player.COMMAND_ADJUST_DEVICE_VOLUME, Player.COMMAND_SET_DEVICE_VOLUME)
+        assertEquals(DeviceInfo.PLAYBACK_TYPE_LOCAL, p.deviceInfo.playbackType)
+        for (kind in listOf(OutputDevice.Kind.SIREN, OutputDevice.Kind.CONNECT)) {
+            state = state.copy(output = OutputDevice("tab", "Tab S10+", kind)); p.changed(); ShadowLooper.idleMainLooper()
+            assertEquals(DeviceInfo.PLAYBACK_TYPE_REMOTE, p.deviceInfo.playbackType)
+            assertTrue(volume.none { p.isCommandAvailable(it) })
+        }
+        // (what Media3 makes of it for the platform's session)
+        val wrapper = Class.forName("androidx.media3.session.PlayerWrapper")
+        fun told(): Any? {
+            val s = androidx.media3.session.MediaSession.Builder(org.robolectric.RuntimeEnvironment.getApplication(), p).setId("volume").build()
+            val impl = s.javaClass.getDeclaredMethod("getImpl").apply { isAccessible = true }.invoke(s)!!
+            val player = generateSequence<Class<*>>(impl.javaClass) { it.superclass }.firstNotNullOf { c -> c.declaredMethods.firstOrNull { it.name == "getPlayerWrapper" } }.apply { isAccessible = true }.invoke(impl)
+            return Class.forName("androidx.media3.session.MediaSessionLegacyStub").getDeclaredMethod("createVolumeProviderCompat", wrapper).apply { isAccessible = true }.invoke(null, player).also { s.release() }
+        }
+        val provider = (told()!!.let { v -> v.javaClass.getMethod("getVolumeProvider").invoke(v) }) as android.media.VolumeProvider
+        assertEquals(android.media.VolumeProvider.VOLUME_CONTROL_FIXED, provider.volumeControl)
+        state = state.copy(output = OutputDevice.THIS_PHONE); p.changed(); ShadowLooper.idleMainLooper()
+        assertEquals("a local session as ever", null, told())
     }
 
     @Test fun theLockScreenLineTakesTheArtistRowUnderTheTitle() {

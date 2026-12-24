@@ -215,6 +215,11 @@ private fun Main(m: BrowseModel) {
                 com.oneuibook.siren.next.pregen.Pregen.schedule(ctx)
             }
         }
+        // (docs/ANDROID_AUTO_PLAN.md 4.1: in the test app only, until a phone has shown that a page with no window plays)
+        if (BuildConfig.TEST_APP) (ctx.applicationContext as? com.oneuibook.siren.next.SirenApp)?.car?.let { car ->
+            var alone by remember { mutableStateOf(car.alone) }
+            Toggle(BIcon.DEVICE, stringResource(R.string.car_alone), alone) { alone = it; car.alone = it }
+        }
         // (3.7.4: whether this phone lets Siren switch its output, for a screenshot; a tap asks for the permission)
         (ctx.applicationContext as? com.oneuibook.siren.next.SirenApp)?.let { OutputProbeRow(it.routes) }
         if (com.oneuibook.siren.next.ci.FrameStats.enabled) {
@@ -621,14 +626,10 @@ private fun Playback(m: BrowseModel) {
     }
 }
 
-/**
- * User 12-23: the notification while another device plays and this phone is its remote ([RemoteCard]), its switch, and
- * what stands in its way on this phone: Siren's notifications off, or Live Updates (One UI's Now Bar) not let through.
- */
+/** User 12-25: the media card while another device plays and this phone is its remote ([RemoteCard]): its switch. */
 @Composable
 private fun RemoteCardGroup(m: BrowseModel) {
     val ctx = LocalContext.current
-    val F = com.oneuibook.siren.next.playback.RemoteCardFace
     Group(stringResource(R.string.remote_card_group)) {
         var on by remember { mutableStateOf(m.prefs.getBoolean(com.oneuibook.siren.next.playback.RemoteCard.PREF, true)) }
         Toggle(BIcon.NOTE, stringResource(R.string.remote_card), on) {
@@ -636,13 +637,6 @@ private fun RemoteCardGroup(m: BrowseModel) {
             m.prefs.edit().putBoolean(com.oneuibook.siren.next.playback.RemoteCard.PREF, it).apply()
             (ctx.applicationContext as? com.oneuibook.siren.next.SirenApp)?.remoteCard?.look()
         }
-        var blocked by remember { mutableStateOf(F.blocked(ctx)) }
-        var unpromoted by remember { mutableStateOf(F.promotable(ctx) == false) }
-        androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { blocked = F.blocked(ctx); unpromoted = F.promotable(ctx) == false; onPauseOrDispose { } }
-        if (on && blocked) GroupRow(stringResource(R.string.upd_notify_off), BIcon.INFO, stringResource(R.string.upd_notify_off_open), {
-            runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName)) }
-        })
-        else if (on && unpromoted) GroupRow(stringResource(R.string.remote_card_now_bar), BIcon.INFO, stringResource(R.string.upd_notify_off_open), { F.openPromotion(ctx) })
     }
     Caption(stringResource(R.string.remote_card_note))
 }

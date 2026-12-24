@@ -1,10 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- the notification while this phone is another device's remote (playback/RemoteCard.kt) -->
+<!-- the media card while this phone is another device's remote (playback/RemoteCard.kt) -->
 <resources>
     <string name="remote_card_group">다른 기기를 조작할 때</string>
-    <string name="remote_card">곡과 버튼이 있는 알림</string>
-    <string name="remote_card_now_bar">나우바에는 표시되지 않음</string>
-    <string name="remote_card_note">다른 기기에서 재생 중이고 이 휴대폰은 리모컨일 때 곡과 버튼을 알림으로 보여줘요. 미디어 재생으로 등록하지 않아서 버즈를 끌어오지 않고, 볼륨 키도 이 휴대폰 그대로예요. Spotify 기기는 화면이 켜져 있을 때만 곡이 끝날 때 한 번씩 Spotify에 물어봐요.\n나우바는 Android 16부터예요. Galaxy에서는 개발자 옵션의 모든 앱 라이브 알림(Live notifications for all apps)을 켜야 보일 수 있어요.</string>
-    <string name="remote_card_channel">리모컨</string>
-    <string name="remote_card_playing_on">%1$s에서 재생 중</string>
+    <string name="remote_card">미디어 카드와 나우바</string>
+    <string name="remote_card_note">다른 기기에서 재생 중이고 이 휴대폰은 리모컨일 때도 곡과 버튼이 미디어 카드, 나우바, 잠금화면에 나와요. 이 휴대폰에서 재생할 때와 같은 카드예요. 볼륨 키는 이 휴대폰 그대로예요. Spotify 기기는 화면이 켜져 있을 때만 곡이 끝날 때 한 번씩 Spotify에 물어봐요.</string>
 </resources>
