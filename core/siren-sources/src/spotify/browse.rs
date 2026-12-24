@@ -565,9 +565,12 @@ impl Browse {
             }
         };
         let answer = if mine {
-            let answer = self.fetch(path).map(|o| {
+            // (between the look at what is kept and here, another's question may have been answered: not sent again)
+            let came = self.kept(path).filter(|s| self.is_fresh(path, s)).map(|s| Ok(s.said));
+            let answer = came.unwrap_or_else(|| {
+                let o = self.fetch(path)?;
                 self.note_snapshot(path, &o);
-                self.keep(path, o.written(), self.host.now())
+                Ok(self.keep(path, o.written(), self.host.now()))
             });
             *lock(&flight.answer) = Some(answer.clone());
             flight.came.notify_all();
