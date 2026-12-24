@@ -87,21 +87,22 @@ impl Kind for Servers {
         if first { a } else { b }.clone()
     }
 
-    fn keep(&mut self, key: &str, doc: &Value) {
+    fn keep(&mut self, key: &str, doc: &Value) -> bool {
         let at = doc.long("at", 0);
         let Some(s) = doc.child("s") else {
-            return self.home.drop_server(key, at);
+            self.home.drop_server(key, at);
+            return true;
         };
         // (a kind this version doesn't know, or no server at all: not taken in)
         let s = Server::from_json(s).filter(|s| s.id == key && KINDS.contains(&&*s.kind) && !s.host.is_empty());
-        if let Some(s) = s {
-            self.home.put_server(
-                Server {
-                    pin: String::new(),
-                    ..s
-                },
-                at,
-            );
-        }
+        let Some(s) = s else { return false };
+        self.home.put_server(
+            Server {
+                pin: String::new(),
+                ..s
+            },
+            at,
+        );
+        true
     }
 }

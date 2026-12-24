@@ -12,6 +12,7 @@ use ring::rand::{SecureRandom, SystemRandom};
 use siren_net::server::{ServerTls, Stream, Versions, connect};
 use siren_text::re;
 use siren_text::regex::Regex;
+use siren_text::web::base64;
 use std::collections::{HashMap, VecDeque};
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
@@ -482,22 +483,6 @@ pub(super) fn challenge(header: &str) -> Option<Challenge> {
 
 fn hex(b: &[u8]) -> String {
     b.iter().map(|b| format!("{b:02x}")).collect()
-}
-
-fn base64(b: &[u8]) -> String {
-    const LETTERS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::with_capacity(b.len().div_ceil(3) * 4);
-    for c in b.chunks(3) {
-        let n = c.iter().fold(0u32, |n, b| n << 8 | *b as u32) << (8 * (3 - c.len()));
-        for i in 0..4 {
-            out.push(if i <= c.len() {
-                LETTERS[(n >> (18 - 6 * i) & 63) as usize] as char
-            } else {
-                '='
-            });
-        }
-    }
-    out
 }
 
 /// (the versions of TLS a WebDAV server is offered)

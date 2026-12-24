@@ -7,15 +7,21 @@ use siren_link::link::{
     About, GOT_MS, IDLE_MS, Link, MOVE_MS, Note, Pairing, QUIET_MS, STATE_EVERY_MS, Service, Shell,
 };
 use siren_link::net::Carrier;
+use siren_link::share::{Cover, Edit, Exchange, GivenCover, Home, Places, Share, Thing, Timing};
 use siren_link::wire::{Peer, Song};
 use siren_link::{link, same_file};
 use siren_play::host::Far;
 use siren_play::song::PhoneSong;
 use siren_play::state::{Change, OutputKind, Place, PlaceKind, Repeat, State, Track};
 use siren_play::{Store, Watcher};
+use siren_store::Scratch;
 use siren_sync::entry::{Entry, Playlist};
-use std::collections::VecDeque;
+use siren_sync::playlists::{Now, Playlists};
+use siren_sync::sending::Sending;
+use siren_sync::servers::Server;
+use std::collections::{BTreeMap, VecDeque};
 use std::net::{Ipv4Addr, SocketAddr};
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering::*};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::{Duration, Instant};
@@ -41,7 +47,7 @@ struct Device {
     name: String,
     world: Arc<World>,
     store: Arc<Store>,
-    link: OnceLock<Link>,
+    link: OnceLock<Arc<Link>>,
     timers: Mutex<Vec<(i64, u64)>>,
     log: Mutex<Vec<String>>,
     secret: Mutex<Option<Vec<u8>>>,
@@ -256,7 +262,7 @@ impl World {
             awake: AtomicBool::new(false),
         });
         let of = || Arc::new(Of(Arc::downgrade(&d)));
-        let _ = d.link.set(Link::new(id.into(), of(), of(), store));
+        let _ = d.link.set(Arc::new(Link::new(id.into(), of(), of(), store)));
         self.devices.lock().unwrap().push(Arc::downgrade(&d));
         d
     }
@@ -317,7 +323,7 @@ impl World {
 }
 
 impl Device {
-    fn link(&self) -> &Link {
+    fn link(&self) -> &Arc<Link> {
         self.link.get().unwrap()
     }
     fn note(&self, what: String) {
@@ -772,6 +778,115 @@ fn spotify_is_asked_once_when_another_siren_changes_what_it_plays() {
     w.pump();
     w.pass(5_000, &[&a]);
     assert!(a.log().is_empty());
+}
+
+/// An app with one cover of the user's, its file in `dir`, and nothing else to keep the same.
+struct OneCover {
+    dir: Scratch,
+    cover: Mutex<Option<Cover>>,
+}
+
+impl Home for OneCover {
+    fn now(&self) -> i64 {
+        START
+    }
+    fn pack(&self, text: &str) -> String {
+        text.into()
+    }
+    fn unpack(&self, packed: &str) -> Option<String> {
+        Some(packed.into())
+    }
+    fn came(&self, _: &str) {}
+    fn files(&self) -> Vec<PhoneSong> {
+        Vec::new()
+    }
+    fn edit(&self, _: Edit) {}
+    fn timing(&self, _: &str) -> Timing {
+        Timing { shift: 0, start: -1 }
+    }
+    fn set_timing(&self, _: &str, _: Timing) {}
+    fn timed(&self) -> Vec<String> {
+        Vec::new()
+    }
+    fn relinked(&self, _: &str) {}
+    fn servers(&self) -> Vec<Server> {
+        Vec::new()
+    }
+    fn server_stamps(&self) -> BTreeMap<String, i64> {
+        BTreeMap::new()
+    }
+    fn put_server(&self, _: Server, _: i64) {}
+    fn drop_server(&self, _: &str, _: i64) {}
+    fn covers(&self) -> Vec<String> {
+        let c = self.cover.lock().unwrap();
+        c.iter().map(|_| "t:spotify:abc".into()).collect()
+    }
+    fn cover(&self, _: &str) -> Option<Cover> {
+        self.cover.lock().unwrap().clone()
+    }
+    fn put_cover(&self, _: &str, c: Cover) -> bool {
+        *self.cover.lock().unwrap() = Some(c);
+        true
+    }
+    fn cover_files_wanted(&self) -> Vec<String> {
+        let given = self.cover.lock().unwrap().clone().and_then(|c| c.given);
+        let name = given.map(|g| g.id).filter(|n| !self.dir.path(n).exists());
+        name.into_iter().collect()
+    }
+    fn cover_file(&self, name: &str) -> Option<PathBuf> {
+        Some(self.dir.path(name)).filter(|f| f.exists())
+    }
+    fn cover_file_came(&self, name: &str, at: &Path) {
+        std::fs::rename(at, self.dir.path(name)).unwrap();
+    }
+}
+
+fn shares(d: &Arc<Device>) -> Arc<OneCover> {
+    let dir = Scratch::new(&format!("one_cover_{}", d.id));
+    let places = Places {
+        playlists: Arc::new(Mutex::new(Playlists::open(dir.path(""), &Now::default()).0)),
+        sending: Arc::new(Mutex::new(Sending::open(dir.path("")))),
+        pins: dir.path("pins"),
+        stamps: dir.path("ly.json"),
+        parts: dir.path("parts"),
+    };
+    let app = Arc::new(OneCover {
+        dir,
+        cover: Mutex::default(),
+    });
+    let x = Exchange::new(&d.id, places, app.clone());
+    d.link().keep_same(Share::start(x, Arc::downgrade(d.link())));
+    app
+}
+
+#[test]
+fn a_cover_put_on_one_reaches_the_others_with_its_file() {
+    let (w, a, b, c) = three();
+    let [on_a, on_b, on_c] = [&a, &b, &c].map(shares);
+    let file: Vec<u8> = (0..400_000u32).map(|i| (i % 251) as u8).collect();
+    let id = "0123456789abcdef01234567";
+    std::fs::write(on_a.dir.path(id), &file).unwrap();
+    let given = GivenCover {
+        id: id.into(),
+        bytes: file.len() as i64,
+        ..GivenCover::default()
+    };
+    on_a.put_cover(
+        "t:spotify:abc",
+        Cover {
+            at: START,
+            given: Some(given),
+            ..Cover::default()
+        },
+    );
+    a.link().changed_here(Thing::Cover, "t:spotify:abc".into());
+    a.until("both have it", |_| {
+        w.pump();
+        on_b.dir.path(id).exists() && on_c.dir.path(id).exists()
+    });
+    for d in [on_b, on_c] {
+        assert_eq!(std::fs::read(d.dir.path(id)).unwrap(), file);
+    }
 }
 
 #[test]
