@@ -17,10 +17,14 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.lyrics.LyricsFor
 import com.oneuibook.siren.next.lyrics.LyricsText
+import com.oneuibook.siren.next.playback.EventLogs
+import com.oneuibook.siren.next.playback.PlayOrder
+import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.spotify.ApiError
 import com.oneuibook.siren.next.spotify.SpotifyApi
 import com.oneuibook.siren.next.spotify.SpotifyOpen
 import com.oneuibook.siren.next.state.OutputDevice
+import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
 import org.json.JSONArray
 import org.json.JSONObject
@@ -163,6 +167,7 @@ object SelfTest {
         Round(RunEnv(a)).full(app.store.value.track != null)
         phase = "playback"; notifyUi()
         playback(app)
+        unified(app)
         link(app)
         watch(app)
         musicServers(app)
@@ -621,6 +626,40 @@ object SelfTest {
         val probe = com.oneuibook.siren.next.output.SignalProbe(app)
         onMain { probe.song() }?.let { song -> sb.append("\nsignal path:\n").append(com.oneuibook.siren.next.output.SignalPath.report(probe.read(song)).prependIndent("  ")) }
         it.done(if (s.track == null) "WARN" else "INFO", if (s.track == null) "nothing playing" else kind + ", up next " + s.upNext.size, sb.toString())
+    }
+
+    /**
+     * 통합 모드 (docs/UNIFIED_MODE_PLAN.md U8): the mode, the sources that can play now and their order, the pairs of same
+     * songs kept, the app's queue and how often it changes players, the last songs looked for elsewhere. A shared playlist's
+     * name is not said. What 폴백 모드 looked up is in its own line ("fallback mode: last stand-ins").
+     */
+    private fun unified(app: SirenApp) {
+        val (summary, detail) = unifiedLines(app)
+        add("playback", "unified mode").done("INFO", summary, detail)
+    }
+
+    internal fun unifiedLines(app: SirenApp): Pair<String, String> {
+        val mode = app.browse.mode.name.lowercase()
+        val order = PlayOrder.of(prefs(app))
+        val now = app.sameSong.usable()
+        val can = { s: Source -> when (s) {
+            Source.SPOTIFY -> now.spotify
+            Source.YTM -> now.ytm && !now.elsewhere
+            Source.LOCAL -> now.phone && !now.elsewhere
+        } }
+        val links = app.sameSong.links.size()
+        val q = app.mixed
+        val songs = if (q.isActive) q.fullQueue() else emptyList()
+        val queue = if (songs.isEmpty()) "off" else "song ${q.index + 1} of ${songs.size}" + (if (q.waiting) ", waiting for play" else "")
+        // (one player takes the songs in a row that are its own at once: YouTube Music's and files are the phone player's)
+        val runs = songs.zipWithNext().count { (a, b) -> (a.source == UnifiedPlaylists.SRC_SPOTIFY) != (b.source == UnifiedPlaylists.SRC_SPOTIFY) } + if (songs.isEmpty()) 0 else 1
+        val by = songs.groupingBy { it.source }.eachCount().entries.joinToString(", ") { (s, n) -> "$s $n" }
+        val looked = EventLogs.elsewhere.lines()
+        return "$mode, queue: $queue, same songs kept: $links" to listOf(
+            "play order: " + order.joinToString(" > ") { it.prefix + if (can(it)) "" else " (can't now)" },
+            "app queue: $queue" + if (songs.isEmpty()) "" else "; $by; $runs runs",
+            "looked for on another source (last 10): " + looked.ifEmpty { listOf("none since the app started") }.joinToString("\n  ", if (looked.isEmpty()) "" else "\n  "),
+        ).joinToString("\n")
     }
 
     /**
