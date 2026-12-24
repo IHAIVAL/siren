@@ -184,12 +184,15 @@ fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: Padd
     // the page in the cover's colour, the cover across the top (left of the names on a wide page), the round back and ⋮;
     // the counts of each source (or the description) under the name, shuffle · play)
     val cover = p.coverArt().ifEmpty { null }
-    CoverPageFrame(m, p.name, cover, padding, { RoundBarButton(BIcon.MORE_V, "more") { menuOpen = true } }) { form ->
+    // (how many songs from each source, or what the user wrote of an empty one)
+    val counts = SharedPages.counts(p, localName) ?: p.desc.ifEmpty { stringResource(R.string.upl_subtitle) }
+    if (tabled()) SharedTable(m, a, p, padding, checks, gone, counts, ::play, { rowMenu = it }) { menuOpen = true }
+    else CoverPageFrame(m, p.name, cover, padding, { RoundBarButton(BIcon.MORE_V, "more") { menuOpen = true } }) { form ->
         item(key = "head") {
             // (b97, user 12-13 "공용플리에 이 개좆같은 애니메이션 남아있네": laid out for the width the page has on the split's
             // way, as the other pages' heads)
             Box(Modifier.fillMaxWidth().splitWidth(form.move).testTag(SharedPages.TAG_DETAIL)) {
-                AlbumHead.Head(cover, null, p.name, "", SharedPages.counts(p, localName) ?: p.desc.ifEmpty { stringResource(R.string.upl_subtitle) },
+                AlbumHead.Head(cover, null, p.name, "", counts,
                     null, form.wideSide, form.narrowW, form.wideness, {}, null,
                     { play(0) }, { play((Math.random() * p.tracks.size).toInt(), true) }, null)
             }

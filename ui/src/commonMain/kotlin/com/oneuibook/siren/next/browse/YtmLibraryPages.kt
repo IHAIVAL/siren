@@ -106,6 +106,20 @@ fun YtmListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: 
         if (l.isEmpty()) return
         if (shuffle) a.playYtm(l.shuffled(), 0) else a.playYtm(l, i)
     }
+    if (tracks && acc != null && tabled()) {
+        val t = rememberTrackTable(remember(items) { TableSong.of(items) })
+        val songs = rows.orEmpty()
+        val does = TableDoes({ order, i -> if (order == null) play(i ?: 0) else a.playYtm(order.map { songs[it] }, i ?: 0) },
+            { order -> if (order == null) play(0, shuffle = true) else a.playYtm(order.map { songs[it] }.shuffled(), 0) })
+        ListTable(m, a, r.title, stringResource(R.string.nav_source_ytm), BIcon.HEART_FILL, padding, t, does, { false }, root) {
+            when {
+                rows == null && !failed -> item(key = "wait") { Skeleton.TableRows(DETAIL_STANDINS, TableCols.side(pageW())) }
+                failed -> item(key = "failed") { MessageCard(BIcon.INFO, ctx.getString(R.string.ytm_library_failed), ctx.getString(R.string.retry)) { attempt++ } }
+                items.isEmpty() -> item(key = "empty") { Caption(stringResource(R.string.ytm_library_empty)) }
+            }
+        }
+        return
+    }
     PageFrame(r.title, padding, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null) {
         if (acc == null) {
             item(key = "signin") { MessageCard(BIcon.PROFILE, ctx.getString(R.string.ytm_library_signin), ctx.getString(R.string.ytm_signin)) { a.signIn(Source.YTM) } }

@@ -31,6 +31,12 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -138,12 +144,14 @@ internal object SearchParts {
 
     // ---- a search sent: the top result's card, four songs, the shelves
 
-    fun LazyListScope.results(u: SearchUi, s: SearchState, t: SearchTaps, m: BrowseModel, a: BrowseActions, liked: State<Set<String>>) {
+    fun LazyListScope.results(u: SearchUi, s: SearchState, t: SearchTaps, m: BrowseModel, a: BrowseActions, liked: State<Set<String>>,
+                              /** The songs' table, where "노래" is picked and the page has room for one. */
+                              table: TableUse? = null) {
         if (u.nothing) { item(key = "nothing") { Caption(stringResource(R.string.no_results)); if (u.signIn) SignIn() }; return }
         if (u.kind != null) {
             item(key = "gap") { Spacer(Modifier.height(8.dp)) }
-            rows("row", u.rows, u, t, liked)
-            if (u.songBones > 0) item(key = "bones") { Skeleton.TrackRows(u.songBones) }
+            if (table != null && u.kind == SearchKind.SONGS) songs(table) else rows("row", u.rows, u, t, liked)
+            if (u.songBones > 0) item(key = "bones") { if (table != null) Skeleton.TableRows(u.songBones, table.cols.side) else Skeleton.TrackRows(u.songBones) }
             failed(u, t, late = false)
             failed(u, t, late = true)
             return
@@ -291,6 +299,23 @@ internal object SearchParts {
             else -> it.subtitle
         }
         return listOf(if ((word || who.isEmpty()) && name != null) stringResource(name) else "", who).filter { x -> x.isNotEmpty() }.joinToString(" · ")
+    }
+
+    /** The found songs [hits] in a table (docs/PC_REBUILD_PLAN.md §3.4); a row plays what it plays as a row here ([SearchTaps.tap]). */
+    @Composable
+    fun table(m: BrowseModel, a: BrowseActions, hits: List<Hit>, taps: SearchTaps, liked: State<Set<String>>, list: LazyListState): TableUse {
+        val byKey = remember(hits) { hits.associateBy { it.key } }
+        val t = rememberTrackTable(remember(hits) {
+            hits.mapIndexed { i, h -> TableSong(h.item, (i + 1).toString(), h.key, if (h.src == Source.YTM) h.item.artistName.ifEmpty { h.item.subtitle } else h.item.subtitle, h.marks, h.plays.item) }
+        })
+        t.finds = false
+        val top = with(LocalDensity.current) { (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + LocalPageHead.current.room + PageBar.SOLID_DP.dp).toPx() }
+        SideEffect { t.over = top }
+        val does = TableDoes({ order, i -> hits.getOrNull(order?.getOrNull(i ?: 0) ?: i ?: 0)?.let(taps::tap) })
+        val ids = liked.value
+        return rememberTable(m, a, t, does, { s -> s.item.id in ids || byKey[s.key]?.also?.any { it.item.id in ids } == true }, list) { s ->
+            byKey[s.key]?.plays?.takeIf { it.src == Source.YTM }?.let { YtmTapNote(taps.ytm, it.item.id) }
+        }
     }
 
     /** One result as a row: a song is the lists' song row, a video YouTube Music's, the rest a cover, a name and what it is. */

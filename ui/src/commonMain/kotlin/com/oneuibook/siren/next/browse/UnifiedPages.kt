@@ -241,6 +241,18 @@ fun UnifiedListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, paddi
         val checks by m.checks.collectAsState()
         val from = if (recent) UnifiedHome.HEARD_URI else UnifiedPages.SONGS_URI
         val rows = remember(all, chip) { all?.let { UnifiedPages.chosen(it, chip) } }
+        if (tabled()) {
+            val l = rows.orEmpty()
+            val t = rememberTrackTable(remember(rows) { l.mapIndexed { i, it -> TableSong(it.item, (i + 1).toString(), "$i:${it.item.uri}", marks = it.sources) } })
+            fun of(order: List<Int>?) = order?.map { l[it] } ?: l
+            ListTable(m, a, r.title, stringResource(R.string.nav_source_all), if (recent) BIcon.CLOCK else BIcon.HEART_FILL, padding, t,
+                TableDoes({ order, i -> UnifiedPages.play(a, of(order), i ?: 0, false, r.title, from) }, { order -> of(order).let { UnifiedPages.play(a, it, (Math.random() * it.size).toInt(), true, r.title, from) } }),
+                { !recent || UnifiedHome.checkOf(it.item) in checks }, root, before = { chips(sourceChips(), chip) { chip = it } }) {
+                if (rows == null) item(key = "wait") { Skeleton.TableRows(DETAIL_STANDINS, TableCols.side(pageW())) }
+                else if (rows.isEmpty()) item(key = "empty") { Caption(stringResource(R.string.empty)) }
+            }
+            return
+        }
         PageFrame(r.title, padding, onBack = back, avatar = avatar) {
             chips(sourceChips(), chip) { chip = it }
             if (!rows.isNullOrEmpty()) item(key = "buttons") {
