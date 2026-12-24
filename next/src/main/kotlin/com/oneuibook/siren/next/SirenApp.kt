@@ -824,8 +824,9 @@ class SirenApp : Application() {
         // (the card's lyrics: the lines timed as the lyrics page times them, another version's moved to this recording;
         // user 12-13 "위젯 가사 싱크 이상해")
         com.oneuibook.siren.next.widget.NowPlayingWidget.follow(this, scope, store.state, art.ready, lyrics.lyrics,
-            { s, raw -> com.oneuibook.siren.next.lyrics.LyricsBorrow.forTrack(raw, s.track?.title, s.track?.durationMs ?: 0L,
-                lyricOffsets.startOf(s.track?.id), null, s.bpm ?: 0f) ?: raw }) { id -> lyricOffsets.shiftOf(id) }
+            com.oneuibook.siren.next.widget.TimedLyrics({ id -> lyricOffsets.startOf(id) }) { s, raw, start ->
+                com.oneuibook.siren.next.lyrics.LyricsBorrow.forTrack(raw, s.track?.title, s.track?.durationMs ?: 0L, start, null, s.bpm ?: 0f) ?: raw
+            }) { id -> lyricOffsets.shiftOf(id) }
         // the watch's Now Bar, on a phone whose watch has Siren (docs/WATCH_PLAN.md 8)
         dormant.whenAwake { com.oneuibook.siren.next.watch.Watch.follow(this) }
         // the cover's colours become the player's once its art is made (the plateau glow follows, §3.1)

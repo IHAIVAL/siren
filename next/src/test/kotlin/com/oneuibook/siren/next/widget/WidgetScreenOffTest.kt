@@ -7,6 +7,9 @@ import android.content.Intent
 import android.os.PowerManager
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SirenApp
+import com.oneuibook.siren.next.lyrics.Line
+import com.oneuibook.siren.next.lyrics.Lyrics
+import com.oneuibook.siren.next.lyrics.LyricsFor
 import com.oneuibook.siren.next.state.Playback
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.Track
@@ -99,5 +102,32 @@ class WidgetScreenOffTest {
         assertTrue(until { given(id) !== before })
         assertNotSame(before, given(id))
         assertFalse(WidgetSnapshot.read(NowPlayingWidget.prefs(c)).playing)
+    }
+
+    /** The lyric clock asks every 0.3 s: the whole text goes through the core once for a song, its lyrics and what times them. */
+    @Test fun theLyricsAreTimedOnceForASong() = kotlinx.coroutines.runBlocking {
+        val main = Thread.currentThread()
+        var start = -1L
+        var made = 0
+        var onMain = 0
+        val timed = TimedLyrics({ start }) { _, l, from -> made++; if (Thread.currentThread() === main) onMain++; l.copy(srcDurationMs = from) }
+        fun lyr(t: String) = LyricsFor.Found(Lyrics(listOf(Line(1000, text = t)), true, srcDurationMs = 300_000))
+        val one = lyr("one")
+        val s = PlayerState(track = Track(TrackId("spotify:1"), "title", "artist", durationMs = 200_000))
+        val first = timed.of(s, one)
+        assertEquals(-1L, (first as LyricsFor.Found).lyrics.srcDurationMs)
+        // the song playing on: the very same lyrics, so what is laid out from them is kept too
+        for (at in 1L..20L) assertSame(first, timed.of(s.copy(playback = Playback(true, at * 300, at * 300, durationMs = 200_000)), LyricsFor.Found(one.lyrics)))
+        assertEquals(1, made)
+        // what times them: the tempo found, the start the user marks, another song, other lyrics
+        timed.of(s.copy(bpm = 120f), one); assertEquals(2, made)
+        start = 5000
+        assertEquals(5000L, (timed.of(s.copy(bpm = 120f), one) as LyricsFor.Found).lyrics.srcDurationMs); assertEquals(3, made)
+        timed.of(s.copy(track = s.track!!.copy(id = TrackId("spotify:2")), bpm = 120f), one); assertEquals(4, made)
+        timed.of(s.copy(track = s.track!!.copy(id = TrackId("spotify:2")), bpm = 120f), lyr("two")); assertEquals(5, made)
+        assertEquals("never on the thread that draws", 0, onMain)
+        // nothing to time
+        assertSame(LyricsFor.Looking, timed.of(s, LyricsFor.Looking))
+        assertEquals(null, timed.of(s, null)); assertEquals(5, made)
     }
 }
