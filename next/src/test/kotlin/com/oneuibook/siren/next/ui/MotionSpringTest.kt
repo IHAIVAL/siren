@@ -50,7 +50,11 @@ class MotionSpringTest {
         fun check(a: Animatable<Float, *>, stiffness: Float, to: Float, v: Float?) {
             val from = a.value
             motion.run(a, to, v)
-            way(a).forEachIndexed { i, x -> if (x != to) assertEquals("$i from $from at $v", x,
+            val way = way(a)
+            // (T1: from rest the player itself stands for two frames more, while its pictures are made)
+            val still = way.takeWhile { it == from }.size
+            assertEquals("frames it waits", if (a === motion.open && v == null) 2 else 0, still)
+            way.drop(still).forEachIndexed { i, x -> if (x != to) assertEquals("$i from $from at $v", x,
                 from + (to - from) * com.oneuibook.siren.next.browse.Grow.share((i + 1) * 0.008f, stiffness, (v ?: 0f) / (to - from)), 0.002f) }
         }
         for ((a, s) in listOf(motion.open to PlayerMotion.PLAYER_SPRING, motion.sheet to PlayerMotion.PANEL_SPRING)) {

@@ -147,6 +147,7 @@ fun PlayerScreen(
     // tall photo's narrow crop, every other window its main one, MyMotionStore.narrow)
     val narrowScreen = kind == WindowKind.PHONE || kind == WindowKind.PHONE_SIDE
     androidx.compose.runtime.SideEffect { app.myMotion.narrow = narrowScreen }
+    motion.hz = androidx.compose.ui.platform.LocalView.current.display?.refreshRate?.takeIf { it >= 30f } ?: 60f
     // the tablet split's share the user dragged to, kept per window width (§3.5)
     val prefs = remember { app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE) }
     val shareKey = "split_share_${win.w.toInt()}"
@@ -259,7 +260,7 @@ fun PlayerScreen(
         else l.copy(lyricsView = LBox(l.lyrics.l, l.lyrics.t, l.lyrics.l + layoutAt(settledShare).lyrics.w, l.lyrics.b))
     }
     val way = remember(motion, lay, win, spot, alone) { androidx.compose.runtime.derivedStateOf { Layout.opening(lay, win, motion.open.value.coerceIn(0f, 1f), spot, alone) } }
-    val steps = remember(way) { OpenSteps(way, { motion.open.value }, win) }
+    val steps = remember(way) { OpenSteps(way, { motion.open.value }, win) { motion.ahead } }
     val onWay = remember(steps, motion) { { steps.moves || motion.ahead } }
     // (자가 진단: the player as it is drawn now, read when a run asks)
     val wayNow by androidx.compose.runtime.rememberUpdatedState(way)
@@ -867,12 +868,17 @@ fun PlayerScreen(
         // once, for the pane at rest, and only drawn smaller: nothing in it is measured again on the way, b32 item 2)
         Box(Modifier.placed { way.value.pane }.ciMark("pane").graphicsLayer {
             val g = way.value
-            // (3.15.0: shut, for the one frame of PlayerMotion.ahead in its place)
+            // (3.15.0: shut, for the frames of PlayerMotion.ahead in its place)
             if (motion.ahead && motion.open.value <= 0f) { translationY = -(win.h + Layout.RISE_GAP).dp.toPx(); alpha = PlayerMotion.AHEAD_ALPHA } else alpha = g.paneAlpha
+            // (drawn on each of them, open too: a value nothing shows of, for a layer that is not turned)
+            if (motion.ahead) cameraDistance = androidx.compose.ui.graphics.DefaultCameraDistance + 0.01f * (motion.beat % 2)
         }.graphicsLayer {
             val g = way.value
             clip = true
             shape = if (maxOf(g.paneR, g.paneRL) > 0.5f) RoundedCornerShape(g.paneRL.dp, g.paneR.dp, g.paneR.dp, g.paneRL.dp) else androidx.compose.ui.graphics.RectangleShape
+        }.pointerInput(motion) {
+            // (nobody sees it there: a second tap on the music bar is not for what the player has in its place)
+            awaitPointerEventScope { while (true) awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).let { e -> if (motion.ahead && motion.open.value <= 0f) e.changes.forEach { it.consume() } } }
         }.background(Color.Black)) {
           val o = lay.content
           Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).requiredSize(o.w.coerceAtLeast(0f).dp, o.h.coerceAtLeast(0f).dp)

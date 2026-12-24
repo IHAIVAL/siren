@@ -25,9 +25,9 @@ import com.oneuibook.siren.next.look.Without
  * What of the way out of the music bar ([way], [Layout.opening]) the screen is composed from after all: each of these turns
  * once on the way, and only what reads it is composed for it.
  */
-internal class OpenSteps(way: State<PlayerLayout>, open: () -> Float, win: WindowSpec) {
-    /** Where the pages are, or none: under the player standing open over the whole window. */
-    val pages: LBox? by derivedStateOf { way.value.pages }
+internal class OpenSteps(way: State<PlayerLayout>, open: () -> Float, win: WindowSpec, ahead: () -> Boolean) {
+    /** Where the pages are, or none: under the player standing open over the whole window, but for the moment before it leaves it ([PlayerMotion.ahead]). */
+    val pages: LBox? by derivedStateOf { way.value.pages ?: if (ahead()) win.box else null }
     val shut: Boolean by derivedStateOf { open() <= 0f }
     val begun: Boolean by derivedStateOf { open() > 0.001f }
     /** On its way. */
