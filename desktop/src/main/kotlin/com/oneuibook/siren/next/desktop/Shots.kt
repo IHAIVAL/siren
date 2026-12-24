@@ -75,9 +75,18 @@ class Shots(private val app: PcApp, private val out: File, private val size: Str
         delay(700)
         picture("menu", still = true)
         robot.keyPress(KeyEvent.VK_ESCAPE); robot.keyRelease(KeyEvent.VK_ESCAPE)
+        // (what comes with the mouse over a list: the row's buttons, the scroll bar)
+        delay(400)
+        robot.mouseWheel(1)
+        picture("list_mouse", still = true)
         step(1500) { app.shell.open(PanelTab.LYRICS) }; picture("lyrics")
         step(1500) { app.shell.open(PanelTab.QUEUE) }; picture("queue")
         step(2500) { app.shell.whole(true) }; picture("whole")
+        // (over a dark cover, a bright one and one of many small things; in the window's first size, for the others show no more)
+        if (size == FIRST) for (n in 1..MadeUp.SHAPES) {
+            val of = songs.filter { it.album == "Album $n" }
+            step(2500) { app.play.playLocal(of, 0) }; picture("whole_$n")
+        }
         delay(3000)
         for (n in 1..3) { step(900) { app.shell.whole(false) }; step(900) { app.shell.whole(true) } }
         step(900) { app.shell.whole(false); app.shell.open(PanelTab.NOW) }
@@ -85,6 +94,10 @@ class Shots(private val app: PcApp, private val out: File, private val size: Str
         // (a question in the middle of the window; opened, it asks nobody for anything)
         step(900) { app.shell.setup = true }; picture("dialog")
         step(600) { app.shell.setup = false }
+        if (size == FIRST) {
+            step(1500) { app.browse.app.setTheme("dark"); app.shell.open(null); app.browse.show(Tab.HOME, emptyList()) }; picture("home_dark")
+            step(1500) { app.browse.show(Tab.SONGS, emptyList()); app.shell.open(PanelTab.NOW) }; picture("songs_dark")
+        }
         step(6000) { if (app.store.value.playback.playing) app.play.toggle() }
         File(out, "shot_$name.txt").writeText("$idle\n${app.report()}\n")
         onWindow { app.close() }
@@ -96,5 +109,7 @@ class Shots(private val app: PcApp, private val out: File, private val size: Str
     private companion object {
         const val SONGS = 500
         const val STILL_MS = 8000L
+        /** The window as it opens for the first time, 1200 by 760 dp, on a notebook at 125 %. */
+        const val FIRST = "1500x950"
     }
 }

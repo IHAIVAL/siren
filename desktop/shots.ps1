@@ -25,10 +25,10 @@ public static class Screen {
 }
 '@
 $lines = @("screen to 1920x1080: $([Screen]::To(1920, 1080))")
-foreach ($size in "1483x942", "1920x1080") { foreach ($scale in "1.0", "1.25", "1.5") {
+foreach ($size in "1500x950", "1920x1080") { foreach ($scale in "1.0", "1.25", "1.5") {
     $here = "$env:TEMP\shots"; Remove-Item -Recurse -Force $here -ErrorAction SilentlyContinue
     $app = Start-Process -PassThru -WorkingDirectory $Siren "$Siren\runtime\bin\javaw.exe" -ArgumentList "-Dsun.java2d.uiScale=$scale", "@app\siren.args", "--shots", "`"$here`"", $size
-    if (!$app.WaitForExit(100000)) { $lines += "$size at ${scale}: did not end"; $app.Kill() } else { $lines += "$size at ${scale}: ended with $($app.ExitCode)" }
+    if (!$app.WaitForExit(170000)) { $lines += "$size at ${scale}: did not end"; $app.Kill() } else { $lines += "$size at ${scale}: ended with $($app.ExitCode)" }
     Copy-Item "$here\shot_*" $Out
 } }
 $lines | Tee-Object "$Out\shots.txt"
