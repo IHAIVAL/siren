@@ -271,7 +271,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
     private fun measured() {
         if ((Meter.frames.of("scroll")?.first ?: 0) < 5) wrong += "the wheel's frames were not counted: ${Meter.frames.lines()}"
         if (Meter.drawing.software == null) wrong += "not known what draws the window"
-        for (step in listOf("java", "libraries", "app", StartTimes.WINDOW, StartTimes.SCREEN)) if (Meter.start[step] == null) wrong += "the start has no \"$step\": ${Meter.start.line()}"
+        for (step in listOf("java", "libraries", StartTimes.WINDOW, "players", StartTimes.SCREEN)) if (Meter.start[step] == null) wrong += "the start has no \"$step\": ${Meter.start.line()}"
     }
 
     /** What Soloist needs of the finished app and of Windows (Soloist itself is never here, and is off): its socket, who signed a file, a level in the mixer. */

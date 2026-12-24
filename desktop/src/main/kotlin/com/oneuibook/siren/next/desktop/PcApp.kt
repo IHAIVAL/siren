@@ -39,6 +39,7 @@ import com.oneuibook.siren.next.desktop.ffi.pickFolder
 import com.oneuibook.siren.next.desktop.ffi.songQuality
 import com.oneuibook.siren.next.desktop.ffi.spotifyLabel
 import com.oneuibook.siren.next.desktop.meter.Meter
+import com.oneuibook.siren.next.desktop.meter.StartTimes
 import com.oneuibook.siren.next.local.Focus
 import com.oneuibook.siren.next.local.LocalPlayback
 import com.oneuibook.siren.next.local.LocalSong
@@ -131,10 +132,9 @@ import kotlin.math.roundToInt
  * Not here yet: music servers, lyrics of a song's other versions, Canvas and Apple's moving covers.
  */
 class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(dir),
-            soloistFiles: SoloistFiles = SoloistFiles(File(dir, "soloist"))) : SirenApp(File(dir, "app")), AutoCloseable {
+            soloistFiles: SoloistFiles = SoloistFiles(File(dir, "soloist")), val settings: PcSettings = PcSettings(File(dir, "settings"))) : SirenApp(File(dir, "app")), AutoCloseable {
     private val http = Http { method, url, headers, body -> http.request(method, url, headers, body).also { Meter.start.mark("Spotify answered") } }
     val prefs: SharedPreferences = getSharedPreferences("siren", Context.MODE_PRIVATE)
-    val settings = PcSettings(File(dir, "settings"))
     val layout = PcLayout(prefs)
     val trail by lazy { PcTrail(browse) }
     val desk = PcDesk()
@@ -250,11 +250,11 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         SearchMerge.first = { has -> PlayOrder.from(has, prefs, sameSong.usable()) }
         YtmFallback.finder = ::lookForMark
         upNext()
-        Meter.start.mark("players")
         val windows = one("siren-keys").asCoroutineDispatcher()
         keys = MediaKeys(this, scope, windows)
         tray = PcTray(this, scope, windows)
         follow()
+        Meter.start.mark("players")
     }
 
     fun goTo(p: String?) {
@@ -263,12 +263,19 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         out.goTo(p)
     }
 
-    fun start() {
-        out.goTo(place)
+    /** Fills the first page: what this PC has of the user's, and what is kept of the accounts. The players come after it ([startPlayers]). */
+    fun begin() {
+        com.oneuibook.siren.next.settings.PcSettings.page = { _, page, padding, root -> PcSettingsPage(this, page, padding, root) }
+        Toast.shown = { browse.menu.say(it) }
         // (its queue from last time, not playing; then the app's own that was over it)
         folders.load { main.post { Meter.start.mark("own songs"); local.restore(); restoreMixed() } }
         shared.start()
         sync.onAppEvent()
+    }
+
+    /** What nobody waits for before the first page is there: the output, and Spotify's and YouTube Music's hidden pages. */
+    fun startPlayers() {
+        out.goTo(place)
         device.begin(prefs.getBoolean(SOLOIST, false))
         thread(name = "siren-start", isDaemon = true) {
             spotify.start(File(dir, "web"))
@@ -278,6 +285,12 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
                 wakeYtm()
             }
         }
+    }
+
+    /** The first page was there [ms] after the start: counted and kept for the report. */
+    fun started(ms: Long) {
+        settings[STARTS] = "${(settings.int(STARTS) ?: 0) + 1}"
+        settings[START_LOG] = StartTimes.log(settings[START_LOG], ms)
     }
 
     /** Whether something newer is out, once a day and without a word when that cannot be told; only for the Siren that lies at its place. */
@@ -877,6 +890,9 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         const val SOLOIST = "pc_soloist"
         private const val SOLOIST_SOON_DAYS = 14
 
+        /** How often Siren was opened on this PC, and how long the last times took to the first page. */
+        private const val STARTS = "starts"
+        private const val START_LOG = "start_log"
         private const val TOLD_SOFTWARE = "pc_told_software"
 
         /** How long a file that did not open is passed over. */

@@ -23,7 +23,7 @@ import kotlin.system.exitProcess
 class Tour(private val app: PcApp, private val motion: PlayerMotion, private val out: File) {
     suspend fun run(window: ComposeWindow): Unit = withContext(Dispatchers.IO) {
         while (Meter.start[StartTimes.SCREEN] == null) delay(20)
-        File(out, "start.txt").writeText("first picture after ${Meter.start[StartTimes.SCREEN]} ms")
+        File(out, "start.txt").writeText("first picture after ${Meter.start[StartTimes.SCREEN]} ms (${Meter.start.line()})")
         MadeUp.into(app, out, 5)
         val songs = app.folders.state.value.songs
         for (m in BrowseMode.entries - BrowseMode.LOCAL + BrowseMode.LOCAL) step { app.browse.pickMode(m); app.browse.select(Tab.HOME) }

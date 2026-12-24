@@ -1,6 +1,5 @@
 package com.oneuibook.siren.next.desktop
 
-import android.widget.Toast
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,13 +24,11 @@ import com.oneuibook.siren.next.desktop.ffi.fillScreen
 import com.oneuibook.siren.next.desktop.ffi.nameProcess
 import com.oneuibook.siren.next.desktop.meter.Meter
 import com.oneuibook.siren.next.desktop.meter.StartTimes
-import com.oneuibook.siren.next.settings.PcSettings
 import com.oneuibook.siren.next.ui.PlayerMotion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.awt.Dimension
-import java.awt.EventQueue
 import java.awt.GraphicsEnvironment
 import java.awt.Rectangle
 import java.awt.event.WindowAdapter
@@ -69,25 +66,20 @@ private fun siren(args: Array<String>) {
     if ("--uninstall" in args) return leaving(home, dir)
     val one = OnlyOne.of(dir) ?: return
     Meter.start.mark("libraries")
+    Opening.ahead()
     Meter.begin()
-    var made: PcApp? = null
-    EventQueue.invokeAndWait { made = PcApp(dir, home = home) }
-    val app = made!!
-    Meter.start.mark("app")
-    val starts = (app.settings.int(STARTS) ?: 0) + 1
-    app.settings[STARTS] = "$starts"
-    PcSettings.page = { _, page, padding, root -> PcSettingsPage(app, page, padding, root) }
-    Toast.shown = { app.browse.menu.say(it) }
     // (never larger than the screen: a handheld has 1280×720 dp, less its taskbar)
     val screen = GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
+    val settings = PcSettings(File(dir, "settings"))
     val size = DpSize(
-        (app.settings.int("window_w") ?: 1200).coerceIn(MIN_W, maxOf(MIN_W, screen.width)).dp,
-        (app.settings.int("window_h") ?: 760).coerceIn(MIN_H, maxOf(MIN_H, screen.height)).dp,
+        (settings.int("window_w") ?: 1200).coerceIn(MIN_W, maxOf(MIN_W, screen.width)).dp,
+        (settings.int("window_h") ?: 760).coerceIn(MIN_H, maxOf(MIN_H, screen.height)).dp,
     )
-    val full = if (app.settings["window_full"] == "true") WindowPlacement.Maximized else WindowPlacement.Floating
-    app.start()
+    val full = if (settings["window_full"] == "true") WindowPlacement.Maximized else WindowPlacement.Floating
     application {
-        val was = remember { PcWindowPlace.again(app.settings.int("window_x"), app.settings.int("window_y"), size.width.value.toInt(), PcWindowPlace.screens()) }
+        // (null: the window is there first, with the bare frame in it, and what it shows is made behind it)
+        var made by remember { mutableStateOf<PcApp?>(null) }
+        val was = remember { PcWindowPlace.again(settings.int("window_x"), settings.int("window_y"), size.width.value.toInt(), PcWindowPlace.screens()) }
         val state = rememberWindowState(full, position = was?.let { WindowPosition(it.x.dp, it.y.dp) } ?: WindowPosition(Alignment.Center), size = size)
         // (false: it is in the tray, and plays on)
         var shown by remember { mutableStateOf(true) }
@@ -96,53 +88,67 @@ private fun siren(args: Array<String>) {
         var covers by remember { mutableStateOf(false) }
         fun remembered() {
             if (covers) return
-            app.settings["window_full"] = "${state.placement == WindowPlacement.Maximized}"
+            settings["window_full"] = "${state.placement == WindowPlacement.Maximized}"
             val at = state.position.takeIf { it.isSpecified }?.let { Rectangle(it.x.value.toInt(), it.y.value.toInt(), state.size.width.value.toInt(), state.size.height.value.toInt()) }
             if (state.placement == WindowPlacement.Floating) {
-                app.settings["window_w"] = "${state.size.width.value.toInt()}"
-                app.settings["window_h"] = "${state.size.height.value.toInt()}"
-                if (at != null) { app.settings["window_x"] = "${at.x}"; app.settings["window_y"] = "${at.y}" }
+                settings["window_w"] = "${state.size.width.value.toInt()}"
+                settings["window_h"] = "${state.size.height.value.toInt()}"
+                if (at != null) { settings["window_x"] = "${at.x}"; settings["window_y"] = "${at.y}" }
             } else if (at != null) PcWindowPlace.screenOf(at, PcWindowPlace.screens())?.let { s ->
                 // (it fills the same screen again)
-                val p = PcWindowPlace.onScreen(app.settings.int("window_x"), app.settings.int("window_y"), app.settings.int("window_w") ?: size.width.value.toInt(), s)
-                app.settings["window_x"] = "${p.x}"; app.settings["window_y"] = "${p.y}"
+                val p = PcWindowPlace.onScreen(settings.int("window_x"), settings.int("window_y"), settings.int("window_w") ?: size.width.value.toInt(), s)
+                settings["window_x"] = "${p.x}"; settings["window_y"] = "${p.y}"
             }
         }
-        fun quit() { remembered(); app.close(); exitApplication() }
-        // (out here: nothing inside a hidden window is asked again until it is back)
-        LaunchedEffect(state.isMinimized, shown) { app.visible = shown && !state.isMinimized; Meter.frames.seen = app.visible; app.browse.onScreen(app.visible) }
+        fun quit() { remembered(); made?.close(); exitApplication() }
+        fun show() { shown = true; state.isMinimized = false; calls++ }
         LaunchedEffect(Unit) {
-            app.tray.show = { shown = true; state.isMinimized = false; calls++ }
-            app.tray.quit = ::quit
             while (true) {
                 delay(500)
-                when (one.called()) { OnlyOne.Call.SHOW -> app.tray.show(); OnlyOne.Call.QUIT -> quit(); null -> {} }
+                when (one.called()) { OnlyOne.Call.SHOW -> show(); OnlyOne.Call.QUIT -> quit(); null -> {} }
             }
         }
+        // (out here: nothing inside a hidden window is asked again until it is back)
+        made?.let { app -> LaunchedEffect(app, state.isMinimized, shown) { app.visible = shown && !state.isMinimized; Meter.frames.seen = app.visible; app.browse.onScreen(app.visible) } }
         SirenWindow(
             state = state,
             visible = shown,
             title = "Siren",
             smallest = Dimension(MIN_W, MIN_H),
             drawing = Meter.drawing,
-            onClose = { if (app.tray.keeps) { remembered(); shown = false } else quit() },
-            onPreviewKeyEvent = app.shortcuts::first,
+            onClose = { if (made?.tray?.keeps == true) { remembered(); shown = false } else quit() },
+            onPreviewKeyEvent = { made?.shortcuts?.first(it) ?: false },
             // (what a text field did not take)
-            onKeyEvent = app.shortcuts::rest,
+            onKeyEvent = { made?.shortcuts?.rest(it) ?: false },
             // (the phone's icon: next/src/main/res/drawable/ic_launcher_siren_*.xml)
             first = { it.iconImage = ImageIO.read(PcApp::class.java.getResource("/siren.png")) },
         ) {
             remember { Meter.drawing.on(window); Meter.drawing.onFirst = { Meter.start.mark(StartTimes.WINDOW) } }
+            val app = made
+            if (app == null) {
+                Opening.Frame(settings)
+                LaunchedEffect(Unit) {
+                    // (the second is asked for when the first one has been drawn)
+                    repeat(2) { withFrameNanos {} }
+                    // (one that cannot be made ends, as one without a window does: [main])
+                    made = try { PcApp(dir, home = home, settings = settings) } catch (e: Throwable) { e.printStackTrace(); exitProcess(1) }
+                        .also { it.tray.show = ::show; it.tray.quit = ::quit; it.begin() }
+                }
+                return@SirenWindow
+            }
             if (check != null) LaunchedEffect(Unit) { SelfCheck(app, check).run(window) }
             LaunchedEffect(Unit) {
-                // (the second is asked for when the first one has been drawn)
                 repeat(2) { withFrameNanos {} }
                 Meter.start.mark(StartTimes.SCREEN)
                 Meter.thread.started = true
                 home.isUp()
-                app.settings[START_LOG] = StartTimes.log(app.settings[START_LOG], Meter.start[StartTimes.SCREEN]!!)
+                app.startPlayers()
+                app.keys.start(window.windowHandle)
+                app.tray.start(window.windowHandle, window.graphicsConfiguration.defaultTransform.scaleX)
+                app.started(Meter.start[StartTimes.SCREEN]!!)
                 app.sayIfSoftware(Meter.drawing.software)
                 app.lookForMissing()
+                withContext(Dispatchers.IO) { home.dateJars() }
                 if (FELL_BACK in args) app.fellBack(after(FELL_BACK)?.takeUnless { it.startsWith("-") || it == "." })
                 // (once the start is over: what an update left behind goes, and a newer one is looked for)
                 delay(20_000)
@@ -161,11 +167,10 @@ private fun siren(args: Array<String>) {
                 window.addWindowFocusListener(seen)
                 onDispose { window.removeWindowFocusListener(seen) }
             }
-            LaunchedEffect(Unit) { app.keys.start(window.windowHandle) }
-            LaunchedEffect(Unit) { app.tray.start(window.windowHandle, window.graphicsConfiguration.defaultTransform.scaleX) }
             LaunchedEffect(Unit) { app.touch = Touch.on(window, app.desk, { app.prefs.getBoolean(Touch.AS_FINGER, false) }) { app.trail.forward() } }
             app.painted?.let { look ->
                 LaunchedEffect(look.dark) { app.frame = runCatching { dressTitleBar(window.windowHandle, look.dark, look.bg.rgb(), look.text.rgb()) }.fold({ "dressed" }, { it.message ?: "$it" }) }
+                LaunchedEffect(look.dark, app.layout.kind, app.layout.narrow) { Opening.keep(settings, look.dark, app.layout) }
             }
             remember {
                 app.shortcuts.full = { covers }
@@ -186,8 +191,5 @@ private fun siren(args: Array<String>) {
 /** 0xRRGGBB. */
 private fun Color.rgb(): UInt = (toArgb() and 0xFFFFFF).toUInt()
 
-/** How often Siren was opened on this PC, and how long the last times took. */
-internal const val STARTS = "starts"
-internal const val START_LOG = "start_log"
 private const val MIN_W = 420
 private const val MIN_H = 560

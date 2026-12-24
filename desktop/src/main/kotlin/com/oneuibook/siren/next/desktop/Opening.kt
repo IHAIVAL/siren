@@ -1,0 +1,54 @@
+package com.oneuibook.siren.next.desktop
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.oneuibook.siren.next.browse.Look
+import com.oneuibook.siren.next.core.ffi.coreVersion
+import com.oneuibook.siren.next.desktop.ffi.memory
+import kotlin.concurrent.thread
+
+/**
+ * The first moments of the window (docs/PC_FOUNDATION_PLAN.md, F1): it shows its bare frame, and the accounts, the library and
+ * the players are made behind it.
+ */
+internal object Opening {
+    /** The shell's ground, library column and upper row as empty shapes, as the window had them last. Nothing here needs a font, a picture or the app. */
+    @Composable
+    fun Frame(settings: PcSettings) {
+        val kept = settings[KEPT]?.split(' ')
+        val look = Look(kept?.getOrNull(0)?.let { it == "dark" } ?: isSystemInDarkTheme())
+        val kind = kept?.getOrNull(1)?.toIntOrNull() ?: 2
+        val narrow = kept?.getOrNull(2) == "narrow"
+        BoxWithConstraints(Modifier.fillMaxSize().background(look.bg)) {
+            val w = maxWidth.value
+            if (kind < 2 || w < PcLayout.WIDE) return@BoxWithConstraints
+            val library = PcLayout.library(w, w, narrow)
+            Box(Modifier.width(library.dp).fillMaxHeight().padding(start = PcLayout.GAP.dp, top = PcLayout.GAP.dp, bottom = PcLayout.GAP.dp, end = 4.dp).background(look.card, SHAPE))
+            Box(Modifier.padding(start = (library + 4f).dp, top = PcLayout.GAP.dp, end = PcLayout.GAP.dp).fillMaxWidth().height(PcLayout.ROW.dp).background(look.card, SHAPE))
+        }
+    }
+
+    fun keep(settings: PcSettings, dark: Boolean, layout: PcLayout) { settings[KEPT] = "${if (dark) "dark" else "light"} ${layout.kind} ${if (layout.narrow) "narrow" else "open"}" }
+
+    /** On a thread beside the window's, while that one makes the window: the two native libraries, which the app asks for first of all. */
+    fun ahead() {
+        thread(name = "siren-ahead", isDaemon = true) {
+            // (what goes wrong here goes wrong again where it is needed, and is told there)
+            runCatching { coreVersion() }
+            runCatching { memory() }
+        }
+    }
+
+    private const val KEPT = "window_frame"
+}

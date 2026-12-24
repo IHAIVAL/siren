@@ -2,6 +2,19 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## PC 앱 기초 다시 쌓기 F1: 시작 (2026-12-24, 브랜치 `claude/project-thread-7bgxui`, F0 위)
+
+계획 `docs/PC_FOUNDATION_PLAN.md` §4.2. 새 라이브러리 없음, 폰은 그대로.
+
+- **순서를 뒤집음**(`Main.kt`): 창을 먼저 띄우고 빈 틀(바탕, 보관함 칸, 위 줄의 빈 꼴. `Opening.kt`)을 그린 뒤에 계정·보관함·가사(`PcApp`)를 만듦. 전에는 다 만든 뒤에 창이 떴음. 빈 틀은 지난번의 밝기와 배치를 따름(설정 `window_frame`). 글자도 그림도 쓰지 않음.
+- **첫 페이지 다음으로 미룬 것**: 출력 기기, Spotify와 YouTube Music의 숨은 페이지, Soloist, 미디어 키, 트레이, 설정 파일 쓰기(`PcApp.startPlayers`, `started`).
+- **옆에서 미리 읽음**: 네이티브 라이브러리 둘(`Opening.ahead`). 여기서 0.15초.
+- **zip에서 막 푼 Siren의 첫 실행**: 푼 jar의 날짜가 클래스 저장소를 만든 때와 달라 저장소를 못 쓰고 모든 클래스를 새로 읽었음. zip을 한국 시각으로 묶어 한국에서 풀면 날짜가 맞고, 다른 곳에서는 첫 페이지 바로 뒤에 날짜를 맞춰(전에는 20초 뒤) 다음 실행부터 빠름.
+- **여기(리눅스, 그래픽 카드 없음)에서**: 창이 보일 때까지 전 약 1.4초 → 0.5초(Java가 돌기 시작한 때부터), 첫 페이지까지는 비슷함(1.4초).
+- **하지 않은 것**: Skia 셰이더 캐시를 디스크에 두기. Skiko 0.156.1이 그 자리를 내주지 않음.
+- **재는 중**: Java 25와 AOT 캐시(`desktop/java-check.ps1`, CI에서만). 여기서는 5 % 안팎으로 빠름. Windows 숫자를 보고 정함.
+- **테스트**: 새 `OpeningTest`. `PcUnifiedTest`는 시작을 나눈 두 함수를 차례로 부르고, `PcPlaceTest`의 날짜 테스트는 `tidy` 대신 새 `dateJars`를 봄(보는 내용은 같음).
+
 ## PC 앱 기초 다시 쌓기 F0: 앱이 스스로 재는 것 (2026-12-24, 브랜치 `claude/project-thread-7bgxui`, `h2ucww`의 PC 0.8.2 위)
 
 계획 `docs/PC_FOUNDATION_PLAN.md` §4.1. 사용자의 PC에서 0.8.1이 느린 까닭(시작 8540 ms, 화면)을 짐작하지 않고 재서 고치려고 가장 먼저. 코드는 `desktop/…/meter/`. 새 라이브러리 없음, 폰은 그대로.

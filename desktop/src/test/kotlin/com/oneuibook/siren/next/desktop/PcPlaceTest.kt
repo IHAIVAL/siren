@@ -119,7 +119,7 @@ class PcPlaceTest {
         p.put(zip)
         assertEquals("at its place at once", made, date(p.current))
         assertFalse("the unzipped one has its own", made == date(zip))
-        p.tidy()
+        p.dateJars()
         assertEquals("until it was open once", made, date(zip))
     }
 

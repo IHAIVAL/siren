@@ -178,7 +178,7 @@ class PcUnifiedTest : PcWindowRig() {
             scene = window(1280, 720)
         }
         assertEquals(5, app.playlists.get(id)!!.tracks.size)
-        ui { app.start() }
+        ui { app.begin(); app.startPlayers() }
         until("queue", 20) { app.store.value.track?.id == l[1].trackId }
         assertFalse(app.store.value.playback.playing)
         assertTrue(app.play.mixed.isActive || app.queueLeft() > 0 || app.store.value.upNext.isNotEmpty())
