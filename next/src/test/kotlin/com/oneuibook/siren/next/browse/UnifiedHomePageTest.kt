@@ -63,7 +63,8 @@ class UnifiedHomePageTest {
         if (v is ViewGroup) for (i in 0 until v.childCount) root(v.getChildAt(i))?.let { return it }
         return null
     }
-    private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
+    // (nothing beneath a page that lies under another one: it stays made, but nobody can read or touch it, docs/ALBUM_STUTTER_PLAN.md S3)
+    private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + if (n.config.isClearingSemantics) emptyList() else n.children.flatMap { all(it) }
     private fun nodes() = root(act!!.window.decorView)!!.let { it.measureAndLayoutForTest(); all(it.semanticsOwner.unmergedRootSemanticsNode) }
     private fun texts() = nodes().flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { t -> t.text } }
     private fun tagged(tag: String) = nodes().filter { it.config.getOrNull(SemanticsProperties.TestTag) == tag }
@@ -129,6 +130,8 @@ class UnifiedHomePageTest {
         assertTrue("moods, without the podcasts", "휴식" in texts() && "팟캐스트" !in texts())
         println("spotify, first open: ${r.f.sent}")
         assertTrue("seven at most: ${r.f.sent}", r.f.sent.size <= 7)
+        // (the rows stand before the last of them is asked for)
+        until("YouTube Music's four") { r.asked.filter { it.isNotEmpty() }.toSet().size >= 4 }
         assertEquals("each of YouTube Music's once", listOf("FEmusic_explore", "FEmusic_home", "FEmusic_liked_albums", "FEmusic_liked_playlists"), r.asked.filter { it.isNotEmpty() }.sorted())
         assertEquals("eight tiles at most", true, tagged(TAG_RECENT).size in 3..RECENT_HOME)
         assertTrue("공용" in texts() || nodes().any { n -> said(n).any { it.endsWith(", 공용") } })
@@ -180,13 +183,13 @@ class UnifiedHomePageTest {
     }
 
     /** The web player's home, as the core reads it out: two lists made for the user, one of Spotify's editors'. */
-    private class WebHome : com.oneuibook.siren.next.spotify.WebCatalog {
+    private class WebHome(private val slowMs: Long = 0) : com.oneuibook.siren.next.spotify.WebCatalog {
         val asked = java.util.Collections.synchronizedList(ArrayList<String>())
         private fun list(id: String, name: String, line: String) = """{"type":"playlist","id":"$id","uri":"spotify:playlist:$id","name":"$name","description":"$line","images":[{"url":"https://i.scdn.co/image/$id","width":300,"height":300}],"owner":{"id":"spotify","display_name":"Spotify"}}"""
         override fun handles(path: String) = path == SpotifyHome.PATH
         override fun usable() = true
         override fun ask(path: String, quick: Boolean): org.json.JSONObject? {
-            asked += path
+            asked += path; if (slowMs > 0) Thread.sleep(slowMs)
             return if (path != SpotifyHome.PATH) null else org.json.JSONObject("""{"made":{"items":[${list("37i9dQZF1E35a", "Daily Mix 1", "Vaundy, yama")},${list("37i9dQZEVXcb", "Discover Weekly", "New")}]},"lists":{"items":[${list("37i9dQZF1DXc", "J-Pop Now", "The editors")}]}}""")
         }
         override fun radio(seedUri: String): String? = null
@@ -219,6 +222,17 @@ class UnifiedHomePageTest {
         assertEquals("nothing of the developer API", emptyList<String>(), r2.f.sent.filter { it != "GET /me" })
         tap("Daily Mix 1")
         assertEquals("spotify:playlist:37i9dQZF1E35a", (r2.m.stack().last() as Route.Detail).item.uri)
+    }
+
+    /** The row is read again when the user's name comes, often while the first answer is on its way. */
+    @Test fun theWebPlayersHomeIsAskedOnceForTwoWhoReadItTogether() {
+        val r = UnifiedHomeRig("uhp_web_two").also { rig = it }
+        val web = WebHome(slowMs = 300)
+        r.f.spotify.web = web
+        val got = java.util.concurrent.ConcurrentLinkedQueue<Int>()
+        List(2) { Thread { got += r.m.unifiedHome.picks.spotifyHome(true).made.size }.apply { start() } }.forEach { it.join(10_000) }
+        assertEquals("both have it", listOf(2, 2), got.toList())
+        assertEquals("asked of the web player once", 1, web.asked.count { it == SpotifyHome.PATH })
     }
 
     @Test fun aMixOfTheAppsPlaysAndAMoodAndAChartOpen() {

@@ -154,7 +154,7 @@ internal fun PlayerPreview(modifier: Modifier = Modifier, focus: Boolean = false
                     val back = rememberHazeState()
                     Box(Modifier.fillMaxSize().hazeSource(back)) {
                         StageBack(art, dark = dark)
-                        CoverStage(art, lay.cover.offset(-o.l, -o.t), if (o.t <= 0.5f) win.insets.top else 0f,
+                        CoverStage(art, { lay.cover.offset(-o.l, -o.t) }, if (o.t <= 0.5f) win.insets.top else 0f,
                             phone = lay.sheetTravel > 1f, mirror = lay.mirror, dark = dark, radius = lay.coverRadius)
                     }
                     val from = stringResource(R.string.strip_playing_from)
@@ -167,7 +167,7 @@ internal fun PlayerPreview(modifier: Modifier = Modifier, focus: Boolean = false
                         Plateau(s, LBox(0f, 0f, pl.w, pl.h), 0f, lay.form, label, Still, dark = dark, face = Looks.plateauFace,
                             glow = Looks.plateauGlow,
                             accent = PlayerAccent.animated(app.browse.app, Looks.plateauFace, dark, s.palette.corners.firstOrNull() ?: 0)) {
-                            StageGround(art, LBox(o.l - pl.l, o.t - pl.t, o.r - pl.l, o.b - pl.t), lay.cover.offset(-pl.l, -pl.t),
+                            StageGround(art, LBox(o.l - pl.l, o.t - pl.t, o.r - pl.l, o.b - pl.t), { lay.cover.offset(-pl.l, -pl.t) },
                                 phone = lay.sheetTravel > 1f, mirror = lay.mirror, dark = dark)
                         }
                     }

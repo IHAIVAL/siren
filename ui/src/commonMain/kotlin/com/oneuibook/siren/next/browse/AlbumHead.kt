@@ -76,12 +76,14 @@ object AlbumHead {
     fun coverColour(url: String?): Int? {
         val kept = com.oneuibook.siren.next.keep.ColourKeep.of(LocalContext.current)
         var col by remember(url) { mutableStateOf(url?.let { kept.get(it)?.firstOrNull() }) }
+        val life = LocalPageLife.current
         DisposableEffect(url) {
             var live = true
             if (url != null) Images.load(url, 160) { b ->
                 if (live && b != null) {
                     val c = com.oneuibook.siren.next.art.CoverPalette.corners(b.asAndroidBitmap()).take(3)
-                    if (c.isNotEmpty()) { col = c[0]; kept.put(url, c.toIntArray()) }
+                    // (S4: all of the page changes with it; so not while it grows out of its tile)
+                    if (c.isNotEmpty()) { life.land { if (live) col = c[0] }; kept.put(url, c.toIntArray()) }
                 }
             }
             onDispose { live = false }

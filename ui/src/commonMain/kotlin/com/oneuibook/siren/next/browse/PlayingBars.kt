@@ -3,9 +3,6 @@ package com.oneuibook.siren.next.browse
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -54,19 +51,18 @@ internal const val TAG_PLAYING_BARS = "playing_bars"
 /**
  * Four bars that bounce while the song plays and stand still at their resting heights while it is paused (upstream
  * Widgets.RowWaveView: 2.2dp bars 2dp apart, at most 14dp high, the same frequencies and phases). Frames are asked only
- * while playing.
+ * while playing, on a page that stands ([rememberPageClock]).
  */
 @Composable
 fun PlayingBars(playing: Boolean, color: Color, modifier: Modifier = Modifier) {
-    val t by produceState(0.0, playing) {
-        if (playing) while (true) withFrameMillis { value = it / 1000.0 }
-    }
+    val clock = rememberPageClock(playing)
     Canvas(modifier.testTag(TAG_PLAYING_BARS)) {
         val bw = 2.2.dp.toPx(); val gap = 2.dp.toPx()
         val total = BARS * bw + (BARS - 1) * gap
         val x0 = (size.width - total) / 2f
         val maxH = minOf(size.height * 0.85f, 14.dp.toPx()); val minH = 3.2.dp.toPx()
         val cy = size.height / 2f
+        val t = clock.longValue / 1000.0
         for (i in 0 until BARS) {
             val k = height(i, t, playing)
             val bh = minH + (maxH - minH) * k

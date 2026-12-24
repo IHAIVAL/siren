@@ -153,6 +153,7 @@ class MotionStore(
      */
     fun appleAlbum(key: String, find: () -> Look): Look { synchronized(albumLock) {
         record.albumOf(key.wire(), clock())?.let { return Look(it.ifEmpty { null }, "written down as none") }
+        com.oneuibook.siren.next.look.Moving.awaitPage()
         val a = find()
         if (!a.value.isNullOrEmpty() || !a.retry) record.putAlbumOf(key.wire(), a.value.wire(), clock())
         return a
@@ -168,6 +169,7 @@ class MotionStore(
         if (album.isNullOrEmpty()) { lastSkip = "album: " + a.why; if (a.retry) again(); return }
         clipOf(album)?.let { c -> c.file.setLastModified(clock()); out(c); return }
         if (record.hasNone(album.wire(), clock())) return
+        com.oneuibook.siren.next.look.Moving.awaitPage()
         val master = squareOf(album)
         val url = master.value
         if (url.isNullOrEmpty()) {

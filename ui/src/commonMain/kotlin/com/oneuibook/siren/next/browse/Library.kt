@@ -73,7 +73,7 @@ fun LibraryPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refres
                 is Loaded.Failed -> LoadFailed(got) { attempt++ }
                 is Loaded.Ok -> {
                     val l = got.value
-                    LaunchedEffect(l) { m.liked.learn(l.map { it.id }) }
+                    PageEffect(l) { m.liked.learn(l.map { it.id }) }
                     if (l.isEmpty()) Caption(stringResource(R.string.empty))
                     else TrackCard(l, liked) { i -> m.playLiked(a, l, i) }
                 }
@@ -123,32 +123,47 @@ class Listing(private val m: BrowseModel, private val kind: String) {
         val p = next ?: return
         if (loading || failed != null) return
         loading = true
-        val res = withContext(Dispatchers.IO) { runCatching { m.spotify.get(p) } }
-        loading = false
-        res.onSuccess { o ->
-            val src = o.optJSONObject("artists") ?: o
-            next = src.optString("next").takeIf { it.isNotEmpty() && it != "null" }?.removePrefix("https://api.spotify.com/v1")
-            val l = Items.of(src.optJSONArray("items"))
-            all += l
-            if (kind == "liked") m.liked.learn(l.map { it.id }) else if (Listings.isTracks(kind)) m.liked.check(l.map { it.id })
-        }.onFailure { failed = failedOf(it, m.spotify) }
+        try {
+            val res = read(p)
+            whenLanded { res.onSuccess { (l, then) -> next = then; all += l; learn(l) }.onFailure { failed = failedOf(it, m.spotify) }; loading = false }
+        } finally { loading = false }
     }
+
+    /**
+     * The page of this list stands on top again after another one: its first songs or places are looked up once more (what
+     * is kept answers where it still holds), and where they are others now the list starts over; else it stays as far as it was read.
+     */
+    suspend fun again() {
+        if (all.isEmpty() || failed != null) { failed = null; more(); return }
+        val (l, then) = read(Listings.path(kind)).getOrNull() ?: return
+        if (l.map { it.uri } == all.take(l.size).map { it.uri }) return
+        whenLanded { all.clear(); all += l; next = then; learn(l) }
+    }
+
+    /** What is at [p], and where the next page is. */
+    private suspend fun read(p: String): Result<Pair<List<BrowseItem>, String?>> = withContext(Dispatchers.IO) { runCatching { m.spotify.get(p) } }.map { o ->
+        val src = o.optJSONObject("artists") ?: o
+        Items.of(src.optJSONArray("items")) to src.optString("next").takeIf { it.isNotEmpty() && it != "null" }?.removePrefix("https://api.spotify.com/v1")
+    }
+
+    private fun learn(l: List<BrowseItem>) { if (kind == "liked") m.liked.learn(l.map { it.id }) else if (Listings.isTracks(kind)) m.liked.check(l.map { it.id }) }
 }
 
 /** The list [kind], a page read now and the next ones as [state] nears its end; read anew for another [key]. */
 @Composable
 fun rememberListing(m: BrowseModel, kind: String, state: androidx.compose.foundation.lazy.LazyListState, key: Any = kind): Listing {
     val l = remember(key) { Listing(m, kind) }
-    LaunchedEffect(l, l.attempt) { l.failed = null; l.more() }
+    val asked = remember(l) { intArrayOf(-1) }
+    PageEffect(l, l.attempt) { if (asked[0] == l.attempt) l.again() else { asked[0] = l.attempt; l.failed = null; l.more() } }
     // (Spotify asked to wait: the page asks again by itself once the wait is over, for as long as it is open)
-    LaunchedEffect(l, l.failed) {
-        val f = l.failed ?: return@LaunchedEffect
-        if (!f.waiting) return@LaunchedEffect
+    PageEffect(l, l.failed) {
+        val f = l.failed ?: return@PageEffect
+        if (!f.waiting) return@PageEffect
         kotlinx.coroutines.delay(maxOf(f.waitMs, 5_000L) + 500)
         l.attempt++
     }
     val nearEnd by remember(state) { computedStateOf { (state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= state.layoutInfo.totalItemsCount - 8 } }
-    LaunchedEffect(l, nearEnd, l.all.size) { if (nearEnd && l.all.isNotEmpty()) l.more() }
+    PageEffect(l, nearEnd, l.all.size) { if (nearEnd && l.all.isNotEmpty()) l.more() }
     return l
 }
 

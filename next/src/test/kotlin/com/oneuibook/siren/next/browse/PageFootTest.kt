@@ -70,7 +70,7 @@ class PageFootTest {
         act.setContent {
             val p = place
             val pill = Dock.pillPlace(p.h, p.nav, p.tablet, p.winW, { fold }, { raise })
-            CompositionLocalProvider(LocalLook provides look, LocalWash provides wash, LocalPillPlace provides pill) {
+            CompositionLocalProvider(LocalLook provides look, LocalWash provides wash?.let { w -> Wash { w } }, LocalPillPlace provides pill) {
                 Box(Modifier.size(p.w.dp, p.h.dp)) {
                     key(p) {
                         // (the pages' room at the foot as the shell gives it: the whole bar's, the music bar's too)

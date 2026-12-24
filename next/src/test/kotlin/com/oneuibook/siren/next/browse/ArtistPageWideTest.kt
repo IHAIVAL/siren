@@ -71,7 +71,7 @@ class ArtistPageWideTest {
         return null
     }
 
-    private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
+    private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + if (n.config.isClearingSemantics) emptyList() else n.children.flatMap { all(it) }
 
     /**
      * (G12 12-2) The wide arrangement on a page at least 600dp wide: the newest release and the popular songs side by

@@ -286,6 +286,8 @@ internal fun withoutLabel(w: com.oneuibook.siren.next.look.Without): String = st
     com.oneuibook.siren.next.look.Without.WEB_PAGE -> R.string.without_page
     com.oneuibook.siren.next.look.Without.REST -> R.string.without_rest
     com.oneuibook.siren.next.look.Without.AHEAD -> R.string.without_ahead
+    com.oneuibook.siren.next.look.Without.PAGE_PICTURE -> R.string.without_page_picture
+    com.oneuibook.siren.next.look.Without.PAGE_UNDER -> R.string.without_page_under
 })
 
 /** (b68 K2, 2.0.1 T1) What the lyrics measurement switch [p] turns off, as Settings and the lyrics page name it. */

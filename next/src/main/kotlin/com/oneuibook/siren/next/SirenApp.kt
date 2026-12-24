@@ -269,16 +269,24 @@ class SirenApp : Application() {
     }
 
     /**
-     * The system wants memory: the lyrics' line pictures go but for those on screen ([com.oneuibook.siren.next.ui.LyricsMemory]).
+     * The system wants memory: the lyrics' line pictures go but for those on screen ([com.oneuibook.siren.next.ui.LyricsMemory]),
+     * and the page kept made under the one shown (docs/ALBUM_STUTTER_PLAN.md S3) while the app is on the screen: in the
+     * background Android drops its pictures by itself, and Compose lets go of nothing until the app is back.
      * Android 14 and later says so only as the app leaves the screen and in the background; before, also while it runs short.
      */
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         @Suppress("DEPRECATION")
         if (level >= TRIM_MEMORY_RUNNING_LOW) com.oneuibook.siren.next.ui.LyricsMemory.letGo()
+        @Suppress("DEPRECATION")
+        if ((level == TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_RUNNING_CRITICAL) && ::browse.isInitialized) browse.letGo()
     }
 
-    override fun onLowMemory() { super.onLowMemory(); com.oneuibook.siren.next.ui.LyricsMemory.letGo() }
+    override fun onLowMemory() {
+        super.onLowMemory()
+        com.oneuibook.siren.next.ui.LyricsMemory.letGo()
+        if (::browse.isInitialized) browse.letGo()
+    }
 
     override fun onCreate() {
         super.onCreate()

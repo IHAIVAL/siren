@@ -402,13 +402,15 @@ object FrameStats {
         /** wait, main thread, RenderThread, GPU: ns in all. */
         val parts = LongArray(4)
         var worst = 0L; var pictures = 0L; var blurs = 0; var web = 0; var after = 0; var afterSlow = 0
+        /** The browse pages' own (docs/ALBUM_STUTTER_PLAN.md S0): from the tap to the way's start, ms; how far on its way a page was in its first picture after the start, %; the times a page was composed from the tap to the way's end. */
+        val waits = ArrayList<Int>(); val firsts = ArrayList<Int>(); var pages = 0
     }
 
     /** One movement, from [from] to [to] (System.nanoTime), a frame due [every] ns; [last]: its newest frame's. */
     private class Move(val name: String, val from: Long, val every: Long, val sum: MoveSum) {
         var to = Long.MAX_VALUE
         var last = from
-        var pictures = 0L; var blurs = 0
+        var pictures = 0L; var blurs = 0; var pages = 0
     }
 
     private val moveSums = LinkedHashMap<String, MoveSum>()
@@ -468,11 +470,21 @@ object FrameStats {
     private fun counted(m: Move) {
         val pictures = com.mocharealm.accompanist.lyrics.ui.LyricsHooks.rasterized.get().toLong()
         val blurs = com.oneuibook.siren.next.look.Stage.pouredHere.get()
+        val pages = com.oneuibook.siren.next.browse.Composed.pages
         if (m.last != m.from || m.to != Long.MAX_VALUE) {
             m.sum.pictures += (pictures - m.pictures).coerceAtLeast(0L); m.sum.blurs += (blurs - m.blurs).coerceAtLeast(0)
+            m.sum.pages += (pages - m.pages).coerceAtLeast(0)
         }
-        m.pictures = pictures; m.blurs = blurs
+        m.pictures = pictures; m.blurs = blurs; m.pages = pages
     }
+
+    /** A browse page's movement [id] (as [moveBegan] gave it) started [waited] ns after the tap that asked for it, when [pages] pages had been composed so far. */
+    @JvmStatic fun pageWaited(id: Long, waited: Long, pages: Int) = pageNote(id) { sum.waits += (waited / 1_000_000L).toInt(); this.pages = pages }
+
+    /** The first picture of the browse page's movement [id] after its start had it [share] (0..1) of its way. */
+    @JvmStatic fun pageShown(id: Long, share: Float) = pageNote(id) { sum.firsts += Math.round(share * 100f) }
+
+    private fun pageNote(id: Long, note: Move.() -> Unit) { if (id != 0L) synchronized(lock) { moves.lastOrNull { it.from == id }?.note() } }
 
     /**
      * A frame of vsync [vsync] with its parts [p] (as [between] tells them), a hidden page at work or not. It is a
@@ -501,6 +513,7 @@ object FrameStats {
     /**
      * A line for each kind of movement: "lyrics open x5: 214 frames, missed 31 (12.7 %), 3 in a row | avg wait 2.1, main
      * 6.3, render 7.0, gpu 3.1, worst 38.2 ms | line pictures 9, blurs 0 | web at work in 4 | 0.5 s after: 40 frames, slow 2".
+     * A browse page's has, after the worst: "| tap to start median 96, worst 173 ms, first shown at median 2, worst 4 %, pages composed 1".
      */
     @JvmStatic fun movesLine(): String = synchronized(lock) {
         if (moveSums.isEmpty()) return "movements: none\n"
@@ -512,11 +525,16 @@ object FrameStats {
                     .append(ms(s.parts[0] / s.frames)).append(", main ").append(ms(s.parts[1] / s.frames)).append(", render ").append(ms(s.parts[2] / s.frames))
                     .append(", gpu ").append(ms(s.parts[3] / s.frames)).append(", worst ").append(ms(s.worst)).append(" ms")
             }
+            if (s.waits.isNotEmpty()) sb.append(" | tap to start ").append(midAndMost(s.waits, "ms")).append(", first shown at ").append(midAndMost(s.firsts, "%"))
+                .append(", pages composed ").append(s.pages)
             sb.append(" | line pictures ").append(s.pictures).append(", blurs ").append(s.blurs).append(" | web at work in ").append(s.web)
                 .append(" | 0.5 s after: ").append(s.after).append(" frames, slow ").append(s.afterSlow).append('\n')
         }
         sb.toString()
     }
+
+    /** "median 96, worst 173 ms". */
+    private fun midAndMost(l: List<Int>, unit: String): String = if (l.isEmpty()) "-" else "median ${l.sorted()[(l.size - 1) / 2]}, worst ${l.max()} $unit"
 
     private fun ms(ns: Long): String = String.format(Locale.US, "%.1f", ns / 1e6)
 
