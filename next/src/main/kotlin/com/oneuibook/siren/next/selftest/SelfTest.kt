@@ -1098,6 +1098,8 @@ object SelfTest {
                 com.oneuibook.siren.next.lyrics.AppleTtml.diag(now.id.value)?.let { d -> sb.append("\napple ttml: ").append(d) }
                 // (2.0.0 b68 Q6: the last lookups' times, first lyrics shown and all done)
                 com.oneuibook.siren.next.lyrics.LyricsStore.Times.text().takeIf { t -> t.isNotEmpty() }?.let { t -> sb.append("\nlyrics lookup times:\n").append(t) }
+                // (12-24 "싱크가사 최우선이 애플이어야 하는데": the order asked in, and the kept songs Apple was asked for again)
+                sb.append("\nsynced sources asked: ").append(app.browse.lyrics.asked(sync = true).joinToString(", ").ifEmpty { "none" }).append("; ").append(app.lyrics.firstAsked())
                 // (3.0.1 N9: what each source answered for this song in this run, with why it had nothing)
                 com.oneuibook.siren.next.lyrics.LyricsTrail.of(now.id.value)?.takeIf { l -> l.isNotEmpty() }?.let { l ->
                     sb.append("\nsources for this song (this run):\n").append(l.joinToString("\n") { st -> com.oneuibook.siren.next.lyrics.LyricsTrail.line(st) })
