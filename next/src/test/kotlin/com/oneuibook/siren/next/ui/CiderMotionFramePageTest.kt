@@ -34,8 +34,13 @@ class CiderMotionFramePageTest : SmallMotionRig() {
         return seen
     }
 
-    @Test fun thePlayerStandingIsALineOfItsOwn() {
+    // (one case: only the first window of a JVM is given frames)
+    @Test fun thePlayerStandingIsALineOfItsOwnAndEachPictureHasItsSwitch() {
         start(); settle(1500)
+        standing(); switches()
+    }
+
+    private fun standing() {
         assertNull("shut", FrameStats.pageName())
         for ((face, what) in listOf(true to "player standing, face on", false to "player standing, face off")) {
             Looks.set(app.browse.prefs, Looks.PLATEAU_FACE, face)
@@ -55,15 +60,16 @@ class CiderMotionFramePageTest : SmallMotionRig() {
         motion.run(motion.open, 1f); names(motion.open, 1f)
         Looks.set(app.browse.prefs, Looks.PLATEAU_FACE, true); frame(3)
         assertEquals("player standing, face on", FrameStats.pageName())
+        motion.run(motion.open, 0f); names(motion.open, 0f)
     }
 
     /** T0-g: each picture of the way can be left out of a record by itself, the others staying. */
-    @Test fun eachPictureHasASwitchOfItsOwn() {
-        start(); settle(1500)
+    private fun switches() {
         Looks.set(app.browse.prefs, Looks.PLATEAU_FACE, true); settle(300)
-        val title = app.store.value.track!!.title
+        // (the plateau by its elapsed time: home shows the song's title too)
+        val time = Regex("""\d+:\d\d""")
         val queue = str(R.string.strip_playing_from)
-        fun now() = listOf(pictured { it.endsWith("오늘의 추천") }, pictured { it == title }, pictured { it.startsWith(queue) })
+        fun now() = listOf(pictured { it.endsWith("오늘의 추천") }, pictured { time.matches(it) }, pictured { it.startsWith(queue) })
         val all = listOf(Without.PAGE_PICTURE, Without.PLATEAU_PICTURE, Without.STRIP_PICTURE)
         try {
             for (out in listOf(null) + all) {
