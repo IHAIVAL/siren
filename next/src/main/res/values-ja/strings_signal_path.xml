@@ -78,7 +78,7 @@
     <string name="sig_wired_exact_note">%1$sは、この機器に音を混ぜず変えない出力を提供しています。Sirenはまだこの出力を使いません。</string>
     <string name="sig_wired_exact_no_cd_note">%1$sは、この機器にビットパーフェクト出力を提供していますが、44.1kHzはありません。CD音質の曲は変換されます。</string>
     <string name="sig_wired_rates">ビットパーフェクトなし、レートは選択可能</string>
-    <string name="sig_wired_rates_note">%1$sは、この機器を44.1kHzを含む曲のレートに合わせて開けます。Sirenはまだこの方法で開きません。</string>
+    <string name="sig_wired_rates_note">%1$sは、この機器を44.1kHzを含む曲のレートに合わせて開けます。設定 &gt; サウンドの有線ロスレスをオンにすると、このように開きます。</string>
     <string name="sig_wired_no_cd_note">%1$sは、この機器を44.1kHzで開けません。CD音質の曲は変換されます。</string>
     <string name="sig_wired_nothing">ビットパーフェクトなし</string>
     <string name="sig_wired_nothing_note">%1$sは、この機器の出力をアプリに選ばせていません。音は決まったレートでのみ出ます。</string>
@@ -103,4 +103,29 @@
     <string name="sig_copy">結果をコピー</string>
     <string name="sig_copy_without">この画面は見るだけで、再生、音量、出力は変えません。コピーした内容に曲名やアカウントは含まれませんが、接続したUSB機器の製品名は含まれます。</string>
     <string name="sig_note">緑と黄色は、曲、設定、Androidから直接読み取った値です。</string>
+
+    <!-- 유선 무손실 (13.3): the switch in Settings > 소리, the quality line's capsule, and what the page says of it -->
+    <string name="wired_lossless">有線ロスレス</string>
+    <string name="wired_lossless_note">USB DACやUSB-Cイヤホンで端末内の曲とミュージックサーバーの曲を聴くとき、曲と同じレートで出力し、Sirenは音を変えません。その間はクロスフェード、音量の平準化、左右バランス、フェード、イコライザーを使わず、イヤホンを抜くと必ず停止します。Spotify、YouTube Music、Bluetooth、スピーカーはこれまでどおり再生します。</string>
+    <string name="wired_lossless_old">Android 14以降で使えます</string>
+    <string name="wired_lossless_off_now">有線ロスレス中はオフ</string>
+    <string name="wired_lossless_through">そのまま通過 (有線ロスレス)</string>
+    <string name="sig_failed">失敗</string>
+    <string name="sig_wl_note">曲と同じ%1$sで開き、Sirenは音を変えていません。音量は端末が調節し、その先はアプリからは見えません。</string>
+    <string name="sig_wl_failed">有線ロスレスで開けません</string>
+    <string name="sig_wl_failed_note">曲のレート%1$sで開くよう求めましたが、そのとおりに開きませんでした。この曲は通常の再生になります。</string>
+    <string name="sig_wl_song">有線ロスレスは、端末内とミュージックサーバーの曲のうちSirenが直接再生する曲だけに使います。</string>
+    <string name="sig_wl_output">音がUSB機器に出ていないため、有線ロスレスは使いません。</string>
+    <string name="sig_wl_rate">接続した機器に%1$sの出力がないため、有線ロスレスは使いません。</string>
+    <string name="sig_wl_taken">別のアプリが接続した機器の出力を変えました。次の曲でもう一度求めます。</string>
+    <string name="sig_wl_through">そのまま通過</string>
+    <string name="sig_wl_through_note">測定の結果、変わったサンプルなし。クロスフェード、音量の平準化、バランス、フェードはオフ</string>
+    <string name="sig_wl_touched">今、音が変わりました</string>
+    <string name="sig_wl_touched_note">停止や移動の直後は、プツッという音を防ぐため少しの間こう表示されます</string>
+    <string name="sig_wl_asked_opened">要求 %1$s、実際 %2$s</string>
+    <string name="sig_wl_asked_refused">要求 %1$s、拒否</string>
+    <string name="sig_wl_ordinary">通常の再生で出力します。</string>
+    <string name="sig_wl_asked_unread">%1$sを要求しましたが、どう開いたかは読み取れません</string>
+    <string name="sig_wl_asked_note">要求 %1$s。曲と同じレート、ほかのアプリの音が混ざることがあります</string>
+    <string name="sig_wired_rates_on_note">%1$sは接続した機器を44.1kHzを含む曲のレートで開けます。有線ロスレスがオンなので、端末内とミュージックサーバーの曲をこのように開きます。</string>
 </resources>

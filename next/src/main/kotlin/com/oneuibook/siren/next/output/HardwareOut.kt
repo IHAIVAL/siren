@@ -9,6 +9,7 @@ import com.sun.jna.NativeLibrary
 import com.sun.jna.Pointer
 import com.sun.jna.ptr.PointerByReference
 import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
 
 /**
  * The rate and the format Android really opened the on-device songs' output with (docs/WIRED_LOSSLESS_PLAN.md 13.2).
@@ -17,15 +18,16 @@ import java.util.concurrent.Executors
  * phone maker's part; what that does with it on the way to the DAC is not seen from here either.
  */
 object HardwareOut {
-    /** How the track was opened. [turn]: which track; [device]: the output Siren itself sends it to, 0 for none; [routed]: where it goes. */
-    data class Ask(val turn: Int, val hz: Int, val session: Int, val device: Int = 0, val saving: Boolean = false, val routed: Int = 0)
+    /** How the track was opened. [turn]: which track; [device]: the output Siren itself sends it to, 0 for none; [routed]: where it goes; [wired]: for [WiredLossless]. */
+    data class Ask(val turn: Int, val hz: Int, val session: Int, val device: Int = 0, val saving: Boolean = false, val routed: Int = 0, val wired: Boolean = false)
 
     private class Seen(val ask: Ask, val opened: SignalFacts.Opened?, val at: Long)
 
     /** Tests: the phone's answer. */
     @Volatile internal var test: ((Ask) -> SignalFacts.Opened?)? = null
 
-    private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "siren-measure").apply { isDaemon = true } }
+    /** For what is asked of Android about the output: neither the main thread nor the output's own waits for it. */
+    internal val io: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "siren-measure").apply { isDaemon = true } }
     private var last: Seen? = null
 
     /** The output was opened, or goes elsewhere now: looked at on a thread of its own. */
@@ -39,7 +41,7 @@ object HardwareOut {
         val ask = SongOut.asking() ?: return null
         val at = SystemClock.elapsedRealtime()
         last?.let { if (it.ask == ask && at - it.at < maxAgeMs) return it.opened }
-        return read(ask).also { last = Seen(ask, it, at) }
+        return read(ask).also { last = Seen(ask, it, at); WiredLossless.measured(ask, it) }
     }
 
     internal fun read(ask: Ask): SignalFacts.Opened? {

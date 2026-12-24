@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioRouting
 import android.media.AudioTimestamp
 import android.media.AudioTrack
@@ -15,6 +16,7 @@ import android.os.SystemClock
 import com.oneuibook.siren.next.core.ffi.SoundEngine
 import com.oneuibook.siren.next.core.ffi.SoundVoice
 import com.oneuibook.siren.next.output.HardwareOut
+import com.oneuibook.siren.next.output.WiredLossless
 import com.sun.jna.Native
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -22,7 +24,8 @@ import java.nio.ByteOrder
 /**
  * Where the on-device songs sound: the core mixes them ([SoundEngine]) and a thread of its own keeps one AudioTrack filled
  * with that. The track has the songs' own rate and is opened again when it changes; it stands still while nothing plays.
- * Every song goes through the same audio session, so the phone's equalizer takes them all.
+ * Every song goes through the same audio session, so the phone's equalizer takes them all; only in [WiredLossless]' mode the
+ * track has one of its own that no equalizer is told of.
  */
 object SongOut {
     /** What is mixed and not heard yet: at least this, more when the phone was too slow for it, at most [ROOM_MS]. */
@@ -35,6 +38,8 @@ object SongOut {
     /** The way from the track to the ear is measured this often, and is never this long. */
     private const val MEASURE_MS = 500L
     private const val FAR_MS = 1000
+    /** Silence before the first sound of an output opened by [WiredLossless]: a DAC that changes its rate swallows some. */
+    private const val LEAD_MS = 150
 
     private val main = Handler(Looper.getMainLooper())
     val engine: SoundEngine by lazy { SoundEngine(48_000u) }
@@ -64,14 +69,28 @@ object SongOut {
     /** The songs go on at another rate: when what the track holds was heard, it is opened again. */
     private var nextRate = 0
     private var changeBy = 0L
+    /** It is to be opened otherwise ([WiredLossless]), at the rate it has: when what it holds was heard, as above. */
+    private var change = false
+    /** Something [WiredLossless] goes by may have changed. */
+    private var again = false
+    /** The last song started is one of the user's own, a file or a music server's. */
+    private var own = false
+    private var last: SoundVoice? = null
+    /** The track's first frames are silence, not the engine's: how many, and how many of them it has not taken yet. */
+    private var lead = 0L
+    private var leadLeft = 0L
+    /** The engine's frame after the last one that was not a song's sample as it was decoded. */
+    private var touched = 0L
     /** The engine's frame from which on nothing plays; -1: something does. */
     private var quietFrom = -1L
     private var underruns = 0
     /** Counts the tracks opened. */
     private var turn = 0
+    /** The track was opened in [WiredLossless]' mode. */
+    private var wired = false
 
     private const val FRAME = 8
-    private val MUSIC = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
+    internal val MUSIC: AudioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
     private val SILENCE: ByteBuffer = ByteBuffer.allocateDirect(192_000 / 1000 * BLOCK_MS * FRAME)
 
     @Volatile private var preferred: AudioDeviceInfo? = null
@@ -85,8 +104,14 @@ object SongOut {
 
     fun attach(c: Context) { if (!::app.isInitialized) app = c.applicationContext }
 
-    /** [voice] plays from here on; the output runs. */
-    internal fun play(voice: SoundVoice): Unit = synchronized(lock) {
+    /** The session of the wired lossless mode's tracks: told to no equalizer. */
+    private val alone: Int by lazy { (app.getSystemService(Context.AUDIO_SERVICE) as AudioManager).generateAudioSessionId() }
+
+    /** [voice] plays from here on; the output runs. [own]: a song of the user's own ([WiredLossless]). */
+    internal fun play(voice: SoundVoice, own: Boolean): Unit = synchronized(lock) {
+        if (own != this.own || (voice !== last && WiredLossless.next())) again = true
+        this.own = own
+        last = voice
         if (heldFor != null && heldFor !== voice) forget()
         heldFor = null
         voice.play()
@@ -96,6 +121,8 @@ object SongOut {
         running = true
         wake(true)
         runCatching { track?.play() }
+        // (paused before it could be seen how the output was opened)
+        if (wired && track != null) HardwareOut.look()
         if (thread == null) thread = Thread(::feed, "siren-output").apply { isDaemon = true; start() }
         lock.notifyAll()
     }
@@ -114,6 +141,20 @@ object SongOut {
     /** [voice] went elsewhere or was let go: what the output, standing still, holds of it is not played any more. */
     internal fun moved(voice: SoundVoice): Unit = synchronized(lock) { if (heldFor === voice) { forget(); heldFor = null } }
 
+    /** A song went to the phone's own player: the output is not kept as [WiredLossless] had it for the one before. */
+    internal fun elsewhere(): Unit = synchronized(lock) { if (own) { own = false; recheck() } }
+
+    /** [WiredLossless]: what it goes by may have changed. The output's thread looks, and opens it anew where it did. */
+    internal fun recheck(): Unit = synchronized(lock) { again = true; lock.notifyAll() }
+
+    /** Where Siren itself sends the on-device songs; null: where the phone does. */
+    internal fun sentTo(): AudioDeviceInfo? = preferred
+
+    /** The song that sounds has gone out as it was decoded for half a second and more; null: none sounds. */
+    fun untouched(): Boolean? = synchronized(lock) { track?.takeIf { running && quietFrom < 0 }?.let { plainNow() } }
+
+    private fun plainNow() = heardNow() - touched > rate / 2
+
     /** How many of the engine's frames were heard. */
     fun heard(): ULong = synchronized(lock) { heardNow() }.toULong()
 
@@ -123,6 +164,7 @@ object SongOut {
      */
     fun prefer(d: AudioDeviceInfo?): Boolean {
         preferred = d
+        WiredLossless.look()
         val taken = synchronized(lock) { track?.let { t -> runCatching { t.setPreferredDevice(d) }.getOrDefault(false) || !running } ?: true }
         return LocalVoice.prefer(d) && taken
     }
@@ -138,7 +180,7 @@ object SongOut {
     fun asking(): HardwareOut.Ask? = synchronized(lock) {
         track?.takeIf { running && quietFrom < 0 }?.let { t ->
             // (Android itself makes a track with room for this much a power saving one)
-            runCatching { HardwareOut.Ask(turn, t.sampleRate, t.audioSessionId, preferred?.id ?: 0, t.performanceMode == AudioTrack.PERFORMANCE_MODE_POWER_SAVING, t.routedDevice?.id ?: 0) }.getOrNull()
+            runCatching { HardwareOut.Ask(turn, t.sampleRate, t.audioSessionId, preferred?.id ?: 0, t.performanceMode == AudioTrack.PERFORMANCE_MODE_POWER_SAVING, t.routedDevice?.id ?: 0, wired) }.getOrNull()
         }
     }
 
@@ -160,14 +202,56 @@ object SongOut {
     private fun feed() {
         runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO) }
         while (true) {
+            synchronized(lock) { while (!running && !again) lock.wait() }
+            mode()
             val heard = synchronized(lock) {
-                while (!running) lock.wait()
+                if (!running) return@synchronized null
                 try { step() } catch (e: Exception) { lost(e) }
+                if (wired && track != null) WiredLossless.plain(plainNow())
                 heardNow()
-            }
+            } ?: continue
             engine.tend(heard.toULong())
-            synchronized(lock) { if (running) lock.wait(LOOK_MS) }
+            // (between two tracks there is nothing to wait for)
+            synchronized(lock) { if (running && !again && track != null) lock.wait(LOOK_MS) }
         }
+    }
+
+    /**
+     * What the output is to be opened as, before it is and whenever [recheck] asks: [WiredLossless] may have Android open
+     * it at the song's own rate, which it does between two tracks and without this lock, for play and pause must not wait
+     * for Android.
+     */
+    private fun mode() {
+        val hz: Int
+        val own: Boolean
+        synchronized(lock) {
+            val new = running && track == null
+            if (!again && !new) return
+            again = false
+            // (the rate of the song that is to be heard, before anything is opened at another)
+            if (new) rate = engine.fill(address, 0u).rate.toInt()
+            hz = rate
+            own = this.own
+        }
+        val w = WiredLossless.wanted(own, hz)
+        val same = WiredLossless.settled(w)
+        val opens = synchronized(lock) {
+            if (track != null) {
+                if (same) return
+                if (running) { change = true; return }
+                rest()
+            }
+            running
+        }
+        WiredLossless.take(if (opens) w else null)
+    }
+
+    /** The output, standing still, is let go: the song it is held for goes on from the same place on the next one. */
+    private fun rest() {
+        heldFor?.let { v -> v.seek(v.positionMs(heardNow().toULong())) }
+        heldFor = null
+        forget()
+        letGo()
     }
 
     private fun step() {
@@ -178,19 +262,32 @@ object SongOut {
         if (short > underruns) { underruns = short; if (written > rate) t.bufferSizeInFrames = t.bufferSizeInFrames * 3 / 2 }
         if (nextRate > 0) {
             // (the frames of the old rate first; silence behind them keeps the track going to the last)
-            if (heardNow() - base < changeBy) { silence(t); return }
+            if (heardNow() - base < changeBy - lead) { silence(t); return }
             letGo()
-            open()
-            return step()
+            start()
+            // (nothing plays any more: no new one for it)
+            if (quietFrom >= 0) { running = false; heldFor = null; again = true; wake(false) }
+            return
         }
         // (never more than its room at once: a track that takes everything would hold this thread for good)
         var room = t.bufferSizeInFrames
         while (room > 0) {
+            if (leadLeft > 0) {
+                val n = silence(t, leadLeft)
+                leadLeft -= n
+                room -= n.toInt()
+                if (n == 0L) break
+                continue
+            }
             if (!block.hasRemaining()) {
+                // (not a frame of the next song before it is known what it goes out as)
+                if (again) return
+                if (change) { nextRate = rate; changeBy = written; return }
                 val frames = rate / 1000 * BLOCK_MS
                 val f = engine.fill(address, frames.toUInt())
                 if (!f.playing) { if (quietFrom < 0) quietFrom = engine.mixed().toLong() } else quietFrom = -1
                 if (f.rate.toInt() != rate) { nextRate = f.rate.toInt(); changeBy = written; return }
+                if (!f.plain) touched = engine.mixed().toLong()
                 block.position(0).limit(f.frames.toInt() * FRAME)
                 if (f.frames == 0u) return
             }
@@ -210,36 +307,44 @@ object SongOut {
         }
     }
 
-    private fun silence(t: AudioTrack) {
+    /** Silence, [most] frames of it at most; how many the track took. */
+    private fun silence(t: AudioTrack, most: Long = Long.MAX_VALUE): Long {
         SILENCE.clear()
-        val n = t.write(SILENCE, SILENCE.capacity(), AudioTrack.WRITE_NON_BLOCKING)
+        val n = t.write(SILENCE, minOf(SILENCE.capacity().toLong(), most.coerceAtMost(Int.MAX_VALUE.toLong()) * FRAME).toInt(), AudioTrack.WRITE_NON_BLOCKING)
         if (n < 0) throw IllegalStateException("AudioTrack.write: $n")
         written += n / FRAME
+        return (n / FRAME).toLong()
     }
 
     private fun open(): AudioTrack {
+        wired = WiredLossless.acting
+        change = false
         val format = AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_FLOAT).setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build()
         val least = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_FLOAT)
-        val t = AudioTrack.Builder().setAudioAttributes(MUSIC).setAudioFormat(format).setSessionId(LocalVoice.session(app))
+        val t = AudioTrack.Builder().setAudioAttributes(MUSIC).setAudioFormat(format).setSessionId(if (wired) alone else LocalVoice.session(app))
             .setBufferSizeInBytes(maxOf(least, rate / 1000 * ROOM_MS * FRAME)).build()
         check(t.state == AudioTrack.STATE_INITIALIZED) { "no AudioTrack at $rate Hz" }
         t.bufferSizeInFrames = maxOf(least / FRAME, rate / 1000 * AHEAD_MS)
         runCatching { t.startThresholdInFrames = rate / 1000 * START_MS }
         preferred?.let { d -> runCatching { t.setPreferredDevice(d) } }
-        t.addOnRoutingChangedListener(AudioRouting.OnRoutingChangedListener { routed?.invoke(); HardwareOut.look() }, main)
+        t.addOnRoutingChangedListener(AudioRouting.OnRoutingChangedListener { routed?.invoke(); HardwareOut.look(); WiredLossless.look() }, main)
         track = t
         turn++
         way = 0
         start()
+        if (wired) { lead = rate / 1000L * LEAD_MS; leadLeft = lead }
         t.play()
         HardwareOut.look()
         return t
     }
 
-    /** The track is empty: its next frame is the engine's next. */
+    /** The track is empty: its next frame is the engine's next, after what is left of the silence before it. */
     private fun start() {
         block.limit(0)
         base = engine.mixed().toLong()
+        touched = base
+        lead = if (track == null) 0 else (lead - told).coerceAtLeast(0)
+        leadLeft = lead
         written = 0
         played = 0
         lastHead = 0
@@ -263,6 +368,9 @@ object SongOut {
         track = null
         if (nextRate > 0) rate = nextRate
         nextRate = 0
+        change = false
+        lead = 0
+        leadLeft = 0
     }
 
     /** The track is gone (its audio server died, or none could be opened): a new one, and if that fails too the songs are told. */
@@ -272,6 +380,8 @@ object SongOut {
         engine.cut()
         start()
         if (had) return
+        // (asked of Android for the wired lossless mode and not to be had: it is opened as it always was)
+        if (WiredLossless.broke()) return
         android.util.Log.w("SirenOut", "no output", e)
         running = false
         heldFor = null
@@ -302,7 +412,7 @@ object SongOut {
         if (running) runCatching { head(t) }
         // (never back: a longer way found while a song plays holds its place for that long)
         told = maxOf(told, played - way)
-        return base + if (nextRate > 0) minOf(told, changeBy) else told
+        return base + ((if (nextRate > 0) minOf(told, changeBy) else told) - lead).coerceAtLeast(0)
     }
 
     private fun wake(on: Boolean) {

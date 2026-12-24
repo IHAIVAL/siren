@@ -25,11 +25,14 @@ import com.oneuibook.siren.next.browse.Fixtures
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Look
 import com.oneuibook.siren.next.browse.Route
+import com.oneuibook.siren.next.output.FakeWired
+import com.oneuibook.siren.next.output.HardwareOut
 import com.oneuibook.siren.next.output.SignalFacts
 import com.oneuibook.siren.next.output.SignalFacts.Offer
 import com.oneuibook.siren.next.output.SignalFacts.Out
 import com.oneuibook.siren.next.output.SignalFacts.Wired
 import com.oneuibook.siren.next.output.SignalProbe
+import com.oneuibook.siren.next.output.WiredLossless
 import com.oneuibook.siren.next.state.OutputDevice.Kind
 import com.oneuibook.siren.next.state.Quality
 import org.junit.After
@@ -67,6 +70,13 @@ class SignalPathPageTest {
         Offer(48_000, AudioFormat.ENCODING_PCM_16BIT, 2, false)))))
     private val spotify = SignalFacts(SignalFacts.Song.SPOTIFY, engine = SignalFacts.Engine.WEB, volume = SignalFacts.Volume(9, 15, -14.2f), mixerHz = 48_000, sdk = 36, android = "16")
 
+    private val want = WiredLossless.Want(7, Offer(44_100, AudioFormat.ENCODING_PCM_32BIT, 2, false))
+    private val offered = takes.copy(offers = FakeWired.RHODIUM)
+    private val lossless = converted.copy(opened = SignalFacts.Opened(44_100, AudioFormat.ENCODING_PCM_32BIT, 2, 7), untouched = true, volume = SignalFacts.Volume(7, 15, -27f), wired = listOf(offered),
+        lossless = WiredLossless.State(on = true, usb = true, acting = true, want = want, opened = SignalFacts.Opened(44_100, AudioFormat.ENCODING_PCM_32BIT, 2, 7), there = true, plain = true))
+    private val failed = SignalFacts.Opened(384_000, AudioFormat.ENCODING_PCM_32BIT, 2, 7).let { o ->
+        lossless.copy(opened = o, lossless = WiredLossless.State(on = true, usb = true, why = WiredLossless.Why.FAILED, want = want, failed = WiredLossless.Failed(want, o))) }
+
     private val model = Fixtures("signal_page").model
     private val actions = object : com.oneuibook.siren.next.browse.BrowseActions {
         override fun playContext(contextUri: String, offsetUri: String?, fallbackUris: List<String>, fallbackIndex: Int) {}
@@ -76,7 +86,7 @@ class SignalPathPageTest {
     }
 
     @Before fun first() = com.oneuibook.siren.next.ui.Frames.firstPicture()
-    @After fun end() { SignalProbe.test = null }
+    @After fun end() { SignalProbe.test = null; FakeWired.end() }
 
     private fun root(v: View): RootForTest? {
         if (v is RootForTest) return v
@@ -156,5 +166,57 @@ class SignalPathPageTest {
     @Test fun itReadsByItself() = page("signal_path", null) { act, t ->
         assertTrue("$t", act.getString(R.string.sig_none) in t && act.getString(R.string.sig_wired_empty) in t)
         assertFalse("no steps without a song", act.getString(R.string.sig_steps) in t)
+    }
+
+    // ---------------------------------------------------------------- 유선 무손실 (docs/WIRED_LOSSLESS_PLAN.md 13.3)
+
+    @Config(qualifiers = "ko-w411dp-h1500dp-420dpi")
+    @Test fun wiredLosslessActs() = page("signal_path", lossless, "lossless") { act, t ->
+        for (s in listOf(R.string.wired_lossless, R.string.sig_wl_through, R.string.sig_wired_rates)) assertTrue("${act.getString(s)} in $t", act.getString(s) in t)
+        assertTrue("$t", "44.1kHz · 32bit로 열림" in t && act.getString(R.string.sig_failed) !in t)
+    }
+
+    @Config(qualifiers = "ko-w411dp-h1500dp-420dpi")
+    @Test fun wiredLosslessFailed() = page("signal_path", failed, "lossless_failed") { act, t ->
+        assertTrue("$t", act.getString(R.string.sig_wl_failed) in t && act.getString(R.string.sig_failed) in t && "요청 44.1kHz · 32bit, 열린 것 384kHz · 32bit" in t)
+    }
+
+    @Config(qualifiers = "en-w411dp-h1500dp-420dpi")
+    @Test fun wiredLosslessInEnglish() = page("signal_path", lossless, "lossless_en") { _, t -> assertTrue("$t", "Wired lossless" in t && "Opened at 44.1kHz · 32bit" in t) }
+
+    @Config(qualifiers = "ja-w411dp-h1500dp-420dpi")
+    @Test fun wiredLosslessFailedInJapanese() = page("signal_path", failed, "lossless_failed_ja") { _, t -> assertTrue("$t", "要求 44.1kHz · 32bit、実際 384kHz · 32bit" in t) }
+
+    /** The switch: off at first; on with a USB device there, what it turns off says so and keeps its settings. */
+    @Config(qualifiers = "ko-w411dp-h1100dp-420dpi")
+    @Test fun theSwitchOnTheSoundPage() {
+        val off = "유선 무손실 중에는 꺼짐"
+        val fake = FakeWired(usb = 7)
+        FakeWired.start(fake, on = false)
+        page("sound", null, "sound_wired_off") { act, t ->
+            assertTrue("$t", act.getString(R.string.wired_lossless) in t && act.getString(R.string.wired_lossless_note) in t)
+            assertFalse(off in t)
+        }
+        WiredLossless.set(true)
+        HardwareOut.io.submit {}.get()
+        page("sound", null, "sound_wired") { act, t ->
+            assertTrue("$t", off in t)
+            press(act, act.getString(R.string.bpa_dsp_section))
+            assertEquals("its page still opens: other songs use it", Route.Settings("sound_dsp"), model.stack().last())
+        }
+        page("sound_dsp", null, "sound_wired_dsp") { _, t -> assertEquals("ReplayGain and balance", 2, t.count { it == off }) }
+        page("playback", null, "sound_wired_playback") { _, t -> assertEquals("crossfade, fade and ReplayGain", 3, t.count { it == off }) }
+        // the switch on and nothing plugged in: all is as ever
+        fake.usb = null
+        fake.moved()
+        HardwareOut.io.submit {}.get()
+        page("sound", null) { _, t -> assertFalse(off in t) }
+    }
+
+    @Config(sdk = [33], qualifiers = "ko-w411dp-h1100dp-420dpi")
+    @Test fun beforeAndroid14TheSwitchIsNotThere() = page("sound", null, "sound_wired_old") { act, t ->
+        assertTrue("$t", act.getString(R.string.wired_lossless_old) in t)
+        val row = nodes(act).first { it.config.getOrNull(SemanticsProperties.TestTag) == "wired_lossless" }
+        assertTrue("nothing to press", all(row).none { it.config.getOrNull(SemanticsProperties.ToggleableState) != null || it.config.getOrNull(SemanticsActions.OnClick) != null })
     }
 }

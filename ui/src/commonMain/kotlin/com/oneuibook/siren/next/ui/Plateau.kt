@@ -338,12 +338,13 @@ fun Plateau(
         // (another device plays and this one is its remote: its mark and the device's name at the line's head)
         val qualityRemote = if (s.output.remote) stringResource(R.string.quality_remote, s.output.name) else null
         val qualitySteps = if (s.output.remote) Quality.remoteLine(s, stringResource(R.string.quality_by_app)) else Quality.line(s)
+        val qualityBadge = if (QualityBadge.wired && !s.output.remote) stringResource(R.string.wired_lossless) else null
         // (the two never show at once: one is gone in the first 40 % of a movement, the other comes in the last 40 %)
         FitLabel(qualitySteps, qualityItem, qualityInk, shadow, center = 1f - compact, onClick = actions::quality,
-            look = qualityLook, logo = Quality.source(s), logoName = qualityFrom, remote = qualityRemote)
+            look = qualityLook, logo = Quality.source(s), logoName = qualityFrom, remote = qualityRemote, badge = qualityBadge)
         // (it goes and comes with the name before it: its place is where that name ends)
         FitLabel(qualitySteps, qualityNameShown, fg.copy(alpha = 0.5f), shadow, center = 0f, onClick = actions::quality,
-            look = qualityLook, logo = Quality.source(s), logoName = qualityFrom, remote = qualityRemote, words = words)
+            look = qualityLook, logo = Quality.source(s), logoName = qualityFrom, remote = qualityRemote, badge = qualityBadge, words = words)
         val on = fg
         if (line) {
             fun ink(p: com.oneuibook.siren.next.state.Panel) = if (panel == p) Color.White else fg
@@ -858,6 +859,8 @@ private fun FitLabel(steps: List<String>, item: PlateauRows.Item, color: Color, 
                      look: QualityLine = QualityLine(), logo: com.oneuibook.siren.next.state.Source? = null, logoName: String? = null,
                      /** Another device plays: what its mark at the line's head is called (TalkBack), else null. */
                      remote: String? = null,
+                     /** A small capsule after the words, in the line's own colour ([QualityBadge]). */
+                     badge: String? = null,
                      /** The song's own line it stands on: it moves with that line's change. */
                      words: SongWords? = null) {
     if (item.alpha <= 0.01f || (steps.isEmpty() && logo == null && remote == null)) return
@@ -874,7 +877,7 @@ private fun FitLabel(steps: List<String>, item: PlateauRows.Item, color: Color, 
     val mark = logo?.let { com.oneuibook.siren.next.browse.SourceMark.of(it) }
     Canvas(Modifier.place(item.box).ciMark("quality").menuAnchor("quality").graphicsLayer { alpha = item.alpha * (words?.seen ?: 1f); translationY = (words?.off ?: 0f) * density }
         .clickable(remember { MutableInteractionSource() }, null, onClick = onClick)
-        .then(listOfNotNull(remote, logoName).joinToString(", ").let { n -> if (n.isNotEmpty()) Modifier.semantics { contentDescription = n } else Modifier })) {
+        .then(listOfNotNull(remote, logoName, badge).joinToString(", ").let { n -> if (n.isNotEmpty()) Modifier.semantics { contentDescription = n } else Modifier })) {
         tick
         val k = item.scale
         val size = Size(this.size.width / k, this.size.height / k)
@@ -887,7 +890,11 @@ private fun FitLabel(steps: List<String>, item: PlateauRows.Item, color: Color, 
         // the words)
         val rw = if (remote == null) 0f else size1
         fun fits(before: Float) = steps.firstOrNull { measurer.measure(it, style).size.width <= size.width - before }
-        val withMark = fits(rw + (if (remote != null) space else 0f) + (if (mark != null) size1 + space else 0f))
+        // (the capsule takes the words' room, and is left out where not even the shortest of them fits beside it)
+        val bm = badge?.let { measurer.measure(it, TextStyle(color = color, fontSize = (item.textSp * QualityBadge.TEXT).sp, fontWeight = FontWeight.SemiBold), maxLines = 1) }
+            ?.takeIf { fits((if (mark != null) size1 + space else 0f) + it.size.width + QualityBadge.ROOM * density) != null }
+        val bw = if (bm == null) 0f else bm.size.width + QualityBadge.ROOM * density
+        val withMark = fits(rw + (if (remote != null) space else 0f) + (if (mark != null) size1 + space else 0f) + bw)
         val showMark = mark != null && (remote == null || withMark != null || steps.isEmpty())
         val fit = withMark ?: if (remote == null) steps.lastOrNull() ?: "" else fits(rw + space) ?: ""
         val d = if (showMark) size1 else 0f
@@ -895,7 +902,7 @@ private fun FitLabel(steps: List<String>, item: PlateauRows.Item, color: Color, 
         val rg = if (remote == null || (!showMark && fit.isEmpty())) 0f else space
         val m = measurer.measure(fit, style, maxLines = 1)
         val textW = if (fit.isEmpty()) 0 else m.size.width
-        val xr = (size.width - rw - rg - d - gap - textW).coerceAtLeast(0f) / 2 * center
+        val xr = (size.width - rw - rg - d - gap - textW - bw).coerceAtLeast(0f) / 2 * center
         val x0 = xr + rw + rg
         if (remote != null) drawGlyph(Glyph.REMOTE, xr + rw / 2, size.height / 2, rw * QualityLogo.REMOTE, look.base)
         if (mark != null && showMark) {
@@ -907,6 +914,13 @@ private fun FitLabel(steps: List<String>, item: PlateauRows.Item, color: Color, 
         if (fit.isEmpty()) return@scale
         val x = x0 + d + gap
         val at = Offset(x, (size.height - m.size.height) / 2)
+        if (bm != null) {
+            val box = Size(bm.size.width + QualityBadge.PAD * 2 * density, bm.size.height + QualityBadge.TALLER * density)
+            val left = Offset(x + textW + QualityBadge.GAP * density, (size.height - box.height) / 2)
+            drawRoundRect(color.copy(alpha = color.alpha * QualityBadge.EDGE), left, box, androidx.compose.ui.geometry.CornerRadius(box.height / 2),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(QualityBadge.STROKE * density))
+            drawText(bm, topLeft = Offset(left.x + QualityBadge.PAD * density, (size.height - bm.size.height) / 2), alpha = QualityBadge.INK)
+        }
         val w = size.width
         val base = look.base.toArgb()
         when {
@@ -939,6 +953,23 @@ internal object QualityLogo {
     const val GAP = 5f
     /** The remote mark's glyph against the service's round mark. */
     const val REMOTE = 1.2f
+}
+
+/**
+ * The capsule after the quality line's words (docs/DESIGN.md): 유선 무손실, only for what was measured of the song playing
+ * on this phone (next/…/output/WiredLossless.kt sets it). Not part of the player's state: a remote never shows it.
+ */
+internal object QualityBadge {
+    var wired by mutableStateOf(false)
+    /** Its letters against the line's, dp around them and before it, and how strong its letters and its edge are. */
+    const val TEXT = 0.8f
+    const val PAD = 5.5f
+    const val GAP = 7f
+    const val ROOM = PAD * 2 + GAP
+    const val TALLER = 2.2f
+    const val STROKE = 0.9f
+    const val INK = 0.86f
+    const val EDGE = 0.42f
 }
 
 /** How the quality line looks: the rainbow setting, a high-resolution file's shine, the letters' own colour, the ink (0 dark … 1 light plateau). */

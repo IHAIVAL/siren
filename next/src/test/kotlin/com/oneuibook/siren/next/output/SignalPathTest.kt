@@ -252,4 +252,82 @@ class SignalPathTest {
             if (k.any { it in '가'..'힣' }) { assertFalse(n.name, k == e); assertFalse(n.name, k == j) }
         }
     }
+
+    // ---------------------------------------------------------------- 유선 무손실 (13.3)
+
+    private val want = WiredLossless.Want(7, Offer(44_100, AudioFormat.ENCODING_PCM_32BIT, 2, false))
+    private val acts = WiredLossless.State(on = true, usb = true, acting = true, want = want, opened = Opened(44_100, AudioFormat.ENCODING_PCM_32BIT, 2, 7), there = true, plain = true)
+    /** The same song with the switch on; the settings that change the sound are on too, and off for as long. */
+    private val lossless = clean.copy(set = Settings(crossfadeS = 6, gain = 0.5f, balance = 20, pauseFade = true), untouched = true, lossless = acts, volume = Volume(7, 15, -27f))
+
+    @Test fun wiredLosslessSaysWhatWasAskedAndMeasured() {
+        val p = path(lossless)
+        assertEquals("유선 무손실", p.head.value)
+        assertEquals("blue: the volume and the phone's inside are not Siren's", Mark.PART, p.head.mark)
+        assertTrue(p.head.note, "44.1kHz" in p.head.note)
+        p.step(R.string.sig_siren).let { assertEquals(Mark.OK, it.mark); assertEquals("그대로 통과", it.value) }
+        p.step(R.string.sig_android).let {
+            assertEquals(Mark.OK, it.mark)
+            assertEquals("44.1kHz · 32bit로 열림", it.value)
+            assertTrue(it.note, it.note.startsWith("요청 44.1kHz · 32bit"))
+        }
+        assertEquals("the volume is said as it is", "47% (-27.0dB)", p.step(R.string.sig_volume).value)
+        assertEquals(Mark.UNSEEN, p.step(R.string.sig_inside_usb, s(R.string.this_phone)).mark)
+        val r = SignalPath.report(lossless)
+        assertTrue(r, "wired lossless: on, acting\nasked: 44100 Hz 32, accepted\n" in r && "Siren: untouched\n" in r && "Android opened: 44100 Hz 32, 2 ch\n" in r)
+    }
+
+    @Test fun aSoftPauseIsNotSaidToBeUntouched() {
+        val p = path(lossless.copy(untouched = false, lossless = acts.copy(plain = false)))
+        assertEquals(Mark.CHANGED, p.step(R.string.sig_siren).mark)
+        assertTrue(p.head.value != s(R.string.wired_lossless))
+        assertTrue("Siren: changed" in SignalPath.report(lossless.copy(untouched = false)))
+    }
+
+    @Test fun whatWasNotOpenedAsAskedIsAFailure() {
+        val out = Opened(384_000, AudioFormat.ENCODING_PCM_32BIT, 2, 7)
+        val other = lossless.copy(opened = out, lossless = WiredLossless.State(on = true, usb = true, why = WiredLossless.Why.FAILED, want = want, failed = WiredLossless.Failed(want, out)))
+        path(other).let { p ->
+            assertEquals(Mark.FAIL, p.head.mark)
+            p.step(R.string.sig_android).let {
+                assertEquals(Mark.FAIL, it.mark)
+                assertEquals("요청 44.1kHz · 32bit, 열린 것 384kHz · 32bit", it.value)
+                assertEquals("일반 재생으로 나갑니다.", it.note)
+            }
+            assertEquals("the settings count again", Mark.CHANGED, p.step(R.string.sig_siren).mark)
+        }
+        SignalPath.report(other).let { assertTrue(it, "wired lossless: on, not acting: asked for and not opened so\nasked: 44100 Hz 32, accepted, but opened: 384000 Hz 32\n" in it) }
+        val refused = other.copy(lossless = other.lossless.copy(failed = WiredLossless.Failed(want, null)))
+        assertEquals("요청 44.1kHz · 32bit, 거절됨", path(refused).step(R.string.sig_android).value)
+        assertTrue("asked: 44100 Hz 32, refused\n" in SignalPath.report(refused))
+    }
+
+    @Test fun askedAndNotReadIsNotSaidToBeOpened() {
+        val p = path(lossless.copy(opened = null, lossless = acts.copy(opened = null)))
+        assertEquals(Mark.UNSEEN, p.step(R.string.sig_android).mark)
+        assertEquals(s(R.string.sig_unknown), p.head.value)
+    }
+
+    @Test fun theHeadSaysWhyItIsNotUsed() {
+        fun note(why: WiredLossless.Why, f: SignalFacts = clean, taken: Boolean = false) = path(f.copy(lossless = WiredLossless.State(on = true, why = why, taken = taken))).head.note
+        val slow = clean.copy(quality = Quality("FLAC", 0, 24, 88.2f), trackHz = 88_200)
+        assertTrue(note(WiredLossless.Why.RATE, slow), "88.2kHz 출력이 없어" in note(WiredLossless.Why.RATE, slow))
+        assertTrue(s(R.string.sig_wl_output) in note(WiredLossless.Why.OUTPUT))
+        assertTrue(s(R.string.sig_wl_song) in note(WiredLossless.Why.SONG, clean.copy(song = Song.SPOTIFY, engine = SignalFacts.Engine.WEB)))
+        assertTrue(s(R.string.sig_wl_taken) in path(lossless.copy(lossless = acts.copy(taken = true))).head.note)
+        assertEquals("the switch is off: as ever", path(clean).head.note, path(clean.copy(lossless = WiredLossless.State(why = WiredLossless.Why.OUTPUT))).head.note)
+        assertTrue("wired lossless: off\n" in SignalPath.report(clean))
+    }
+
+    @Test fun aLossyFileGoesTheSameWayWithoutTheName() {
+        val p = path(lossless.copy(quality = Quality("MP3", 320, 0, 44.1f)))
+        assertEquals(s(R.string.sig_lossy), p.head.value)
+        assertEquals("그대로 통과", p.step(R.string.sig_siren).value)
+    }
+
+    @Test fun theDiagnosisPointsAtTheSwitch() {
+        val w = dac.copy(offers = listOf(Offer(44_100, AudioFormat.ENCODING_PCM_32BIT, 2, false)))
+        assertTrue("설정 > 소리의 유선 무손실을 켜면" in path(clean.copy(wired = listOf(w))).wired.single().head.note)
+        assertTrue("유선 무손실이 켜져 있어" in path(lossless.copy(wired = listOf(w))).wired.single().head.note)
+    }
 }

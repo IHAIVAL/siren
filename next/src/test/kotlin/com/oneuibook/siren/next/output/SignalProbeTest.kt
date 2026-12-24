@@ -23,6 +23,7 @@ import com.oneuibook.siren.next.state.TrackId
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -180,5 +181,10 @@ class SignalProbeTest {
         assertEquals(5, am.getStreamVolume(AudioManager.STREAM_MUSIC))
         assertTrue("no title in what is sent", "비밀" !in SignalPath.report(f))
         prefs.edit().remove(LocalSound.PREF_BALANCE).commit()
+    }
+
+    /** (the PC app builds the same player and has no such mode, so the player itself knows none until the app says) */
+    @Test fun thePlayerOfThePhoneFollowsTheWiredLosslessMode() {
+        assertSame(WiredLossless, (RuntimeEnvironment.getApplication() as SirenApp).local.wired)
     }
 }

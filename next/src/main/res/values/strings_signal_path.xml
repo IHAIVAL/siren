@@ -78,7 +78,7 @@
     <string name="sig_wired_exact_note">%1$s offers this device an output that mixes nothing in and changes nothing. Siren does not use it yet.</string>
     <string name="sig_wired_exact_no_cd_note">%1$s offers this device bit-perfect output, but not at 44.1kHz. CD-quality songs get converted.</string>
     <string name="sig_wired_rates">No bit-perfect, but the rate can be chosen</string>
-    <string name="sig_wired_rates_note">%1$s can open this device at a song\'s own rate, 44.1kHz included. Siren does not do so yet.</string>
+    <string name="sig_wired_rates_note">%1$s can open this device at a song\'s own rate, 44.1kHz included. Turn on Wired lossless in Settings &gt; Sound to open it this way.</string>
     <string name="sig_wired_no_cd_note">%1$s can\'t open this device at 44.1kHz, so CD-quality songs get converted.</string>
     <string name="sig_wired_nothing">No bit-perfect</string>
     <string name="sig_wired_nothing_note">%1$s does not let apps choose an output for this device. The sound only goes out at a set rate.</string>
@@ -103,4 +103,29 @@
     <string name="sig_copy">Copy the result</string>
     <string name="sig_copy_without">This page only looks: it does not change playback, volume or output. What you copy leaves out song names and accounts; it does hold the product name of the USB device.</string>
     <string name="sig_note">Green and yellow are read from the song, the settings and Android.</string>
+
+    <!-- 유선 무손실 (13.3): the switch in Settings > 소리, the quality line's capsule, and what the page says of it -->
+    <string name="wired_lossless">Wired lossless</string>
+    <string name="wired_lossless_note">With a USB DAC or USB-C earphones, songs on this device and on your music servers go out at their own rate and Siren leaves their sound alone. Meanwhile crossfade, ReplayGain, balance, fades and the equalizer are not used, and unplugging always pauses. Spotify, YouTube Music, Bluetooth and the speaker play as before.</string>
+    <string name="wired_lossless_old">Needs Android 14 or later</string>
+    <string name="wired_lossless_off_now">Off in wired lossless</string>
+    <string name="wired_lossless_through">Passed through (wired lossless)</string>
+    <string name="sig_failed">Failed</string>
+    <string name="sig_wl_note">Opened at the song\'s own %1$s, and Siren leaves the sound alone. The phone sets the volume; what comes after that, apps can\'t see.</string>
+    <string name="sig_wl_failed">Not opened as wired lossless</string>
+    <string name="sig_wl_failed_note">The song\'s own rate, %1$s, was asked for but not opened. This song plays the ordinary way.</string>
+    <string name="sig_wl_song">Wired lossless is only for songs on this device and your music servers that Siren plays itself.</string>
+    <string name="sig_wl_output">The sound does not go to a USB device, so wired lossless is not used.</string>
+    <string name="sig_wl_rate">There is no %1$s output for the connected device, so wired lossless is not used.</string>
+    <string name="sig_wl_taken">Another app changed the connected device\'s output. Siren asks again with the next song.</string>
+    <string name="sig_wl_through">Passed through</string>
+    <string name="sig_wl_through_note">Measured: no sample changed. Crossfade, ReplayGain, balance and fades are off</string>
+    <string name="sig_wl_touched">Just changed the sound</string>
+    <string name="sig_wl_touched_note">Seen for a moment after a pause or a jump, which are softened so they do not click</string>
+    <string name="sig_wl_asked_opened">Asked %1$s, opened %2$s</string>
+    <string name="sig_wl_asked_refused">Asked %1$s, refused</string>
+    <string name="sig_wl_ordinary">The song plays the ordinary way.</string>
+    <string name="sig_wl_asked_unread">Asked for %1$s, but how it was opened could not be read</string>
+    <string name="sig_wl_asked_note">Asked %1$s. The song\'s own rate, other apps\' sound may be mixed in</string>
+    <string name="sig_wired_rates_on_note">%1$s can open this device at a song\'s own rate, 44.1kHz included. Wired lossless is on, so songs on this device and your music servers are opened this way.</string>
 </resources>

@@ -26,11 +26,15 @@ import com.oneuibook.siren.next.spotify.SpotifyPlayback
 import com.oneuibook.siren.next.spotify.SpotifyWebDevice
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.PlayerStore
+import com.oneuibook.siren.next.state.Quality
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.util.concurrent.Executors
 import androidx.compose.runtime.getValue
@@ -455,6 +459,15 @@ class SirenApp : Application() {
             }
         })
         scope.launch { store.state.collect { play.watch() } }
+        // (유선 무손실: it is for songs of the user's own playing here, and its badge for what was measured of this very song)
+        val wired = com.oneuibook.siren.next.output.WiredLossless
+        local.wired = wired
+        wired.start(this, prefs, here = { wired.own(store.value) }, changed = { local.soundChanged(); local.queueChanged() })
+        scope.launch { store.state.map(wired::own).distinctUntilChanged().collect { wired.look() } }
+        scope.launch {
+            combine(store.state.map { it to Quality.of(it) }.distinctUntilChangedBy { it.second to wired.own(it.first) }, wired.state) { (s, q), w -> wired.own(s) && wired.badge(w, q) }
+                .collect { com.oneuibook.siren.next.ui.QualityBadge.wired = it }
+        }
         dormant.whenAwake { scope.launch { while (true) { kotlinx.coroutines.delay(1000); play.watch() } } }
         // (old PlaybackGuard, PORT_PLAN P1: unplugged headphones pause Spotify in Siren's own player too)
         runCatching {

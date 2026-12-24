@@ -699,6 +699,70 @@ class LocalPlaybackTest {
         ReplayGain.clearForTest()
     }
 
+    // ---------------------------------------------------------------- 유선 무손실 (docs/WIRED_LOSSLESS_PLAN.md 13.3)
+
+    private class Wired(override var acting: Boolean = false, override var near: Boolean = false, override var pausesUnplugged: Boolean = false) : WiredRules
+
+    @Test fun wiredLosslessLeavesTheSongsLevelAlone() {
+        prefs.edit().putInt(LocalSound.PREF_BALANCE, 50).putBoolean(LocalSound.PREF_FADE_PAUSE, true).commit()
+        val w = Wired()
+        val p = soundPlayer()
+        p.wired = w
+        p.play(songs(), 0)
+        val v = now
+        assertEquals(0.5f, v.vol, 0.001f); assertEquals(1f, v.volR, 0.001f)
+        w.acting = true
+        p.soundChanged()
+        assertEquals("no balance", 1f, v.vol, 0f); assertEquals(1f, v.volR, 0f)
+        p.setLevel(0.3f)
+        assertEquals("nor the sleep timer's level", 1f, v.vol, 0f)
+        p.toggle()
+        assertFalse("a pause without a fade is one at once", v.on)
+        w.acting = false
+        p.soundChanged()
+        assertEquals("all of it again", 0.15f, v.vol, 0.001f)
+        assertEquals("the settings are kept", 50, prefs.getInt(LocalSound.PREF_BALANCE, 0))
+    }
+
+    @Test fun wiredLosslessJoinsSongsInsteadOfCrossfading() {
+        prefs.edit().putInt(LocalSound.PREF_XFADE, 6).commit()
+        val w = Wired(acting = true, near = true)
+        val p = soundPlayer()
+        p.wired = w
+        p.play(songs(), 0)
+        assertEquals("the next song is opened to follow", 2, voices.size)
+        val a = voices[0]
+        a.at = 176_000
+        runTimers(clock + 600)
+        assertFalse("no crossfade near the end", voices[1].on)
+        assertEquals(1f, a.vol, 0f)
+        // the song that plays does not take part (its rate is not offered), the next of the user's own may
+        w.acting = false
+        p.queueChanged()
+        a.at = 177_000
+        runTimers(clock + 600)
+        assertFalse(voices.drop(1).any { it.on })
+        // no USB device: the crossfade as set
+        w.near = false
+        p.queueChanged()
+        a.at = 177_500
+        runTimers(clock + 600)
+        assertTrue("it crossfades again", voices.last().on)
+    }
+
+    @Test fun wiredLosslessAlwaysPausesWhenThePlugIsPulled() {
+        prefs.edit().putBoolean(LocalPlayback.PREF_UNPLUG, false).commit()
+        val w = Wired()
+        val p = soundPlayer()
+        p.wired = w
+        p.play(songs(), 0)
+        p.onNoisy()
+        assertTrue("the setting says to go on", now.on)
+        w.pausesUnplugged = true
+        p.onNoisy()
+        assertFalse(now.on)
+    }
+
     // ---------------------------------------------------------------- 2.5.2 B-5: crossfade exceptions
 
     /** Song 1 near its end with a 6 s crossfade on; returns the player and the first song's voice. */
