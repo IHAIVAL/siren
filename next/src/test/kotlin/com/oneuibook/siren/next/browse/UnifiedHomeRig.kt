@@ -14,12 +14,15 @@ import com.oneuibook.siren.next.ytm.YtmKeep
 import org.json.JSONObject
 import java.io.File
 
-/** The unified home with all three sources: [Fixtures]' Spotify, a signed-in YouTube Music, three albums on the phone, two playlists of the app's own. */
-class UnifiedHomeRig(name: String, ytm: Boolean = true, device: Boolean = true, spotify: Boolean = true) {
+/**
+ * The unified home with all three sources: [Fixtures]' Spotify, a signed-in YouTube Music, three albums on the phone, two
+ * playlists of the app's own. [account]: signed in to Spotify as long as [Fixtures.auth] is, as the app; else as [spotify] says.
+ */
+class UnifiedHomeRig(name: String, ytm: Boolean = true, device: Boolean = true, spotify: Boolean = true, account: Boolean = false) {
     val f = Fixtures(name).also { it.library() }
     /** The app's model on threads of its own: [Fixtures]' waits a minute on the screen's thread for the liked list to be whole. */
     private val io = java.util.concurrent.Executors.newCachedThreadPool { Thread(it, "rig").apply { isDaemon = true } }
-    val m = BrowseModel(f.spotify, f.prefs, { spotify }, io)
+    val m = if (account) BrowseModel(f.spotify, f.prefs, { f.auth.loggedIn }, io, f.auth) else BrowseModel(f.spotify, f.prefs, { spotify }, io)
     /** What YouTube Music was asked (browse ids). */
     val asked: MutableList<String> = java.util.Collections.synchronizedList(ArrayList())
     /** Its home: the account's quick picks, mixes, albums, four lists of its editors (real ones of 12-23) and three artists. */
