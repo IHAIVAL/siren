@@ -918,6 +918,7 @@ fun PlayerScreen(
             val unlessCovered = remember { Modifier.drawWithContent { if (!coveredNow) drawContent() } }
             // (12-25: nobody sees the block: shut, or under the sheet at its second rest, [LocalUnseen])
             val unseen = remember(steps, motion) { { steps.shut && !motion.ahead || coveredNow } }
+            androidx.compose.runtime.SideEffect { clipShow.hide(covered || lay.pour >= 1f) }
             val overBlock = Modifier.zIndex(if (lay.headUp > 0f) 1f else 0f)
             val stageBox = st ?: LBox(0f, 0f, o.w, o.h)
             // (b68 V1: the clip's own column, the stage without the cover's melt)
