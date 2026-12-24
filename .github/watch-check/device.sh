@@ -45,7 +45,15 @@ app() { # <seconds> <what> <extras …>: sets SAID to the check's last line
   for _ in $(seq 1 "$s"); do sleep 1; $P logcat -d -s SirenCI | grep -q "watch done" && break; done
   $P logcat -d -s SirenCI | grep -o "watch .*" | tr -d '\r' | sed 's/^/  /' | tee -a "$OUT/result.txt"
   SAID=$($P logcat -d -s SirenCI | grep -o "watch done .*" | tail -1 | tr -d '\r'); SAID=${SAID#watch done }
-  [ -n "$SAID" ] || { note "INFO nothing said; on top of the phone: $($P shell dumpsys window | grep -m1 mCurrentFocus | tr -d '\r' | cut -c1-160)"; $P logcat -d | grep -A 8 -E "FATAL EXCEPTION|RustPanic|ANR in" | cut -c1-240 | head -40 | tee -a "$OUT/result.txt"; }
+  [ -n "$SAID" ] || { note "INFO nothing said; on top of the phone: $($P shell dumpsys window | grep -m1 mCurrentFocus | tr -d '\r' | cut -c1-160)"; $P logcat -d | grep -A 8 -E "FATAL EXCEPTION|RustPanic|ANR in" | cut -c1-240 | head -40 | tee -a "$OUT/result.txt"; died; }
+}
+died() { # what the emulated phone's own Android wrote down when it fell over (it takes every app with it)
+  local t
+  $P logcat -d | grep -E "Fatal signal|IN SYSTEM PROCESS|WATCHDOG KILLING|lowmemorykiller: Kill" | cut -c1-240 | head -10
+  for t in system_server_crash system_server_native_crash system_server_watchdog system_server_pre_watchdog; do
+    $P shell dumpsys dropbox --print $t | tr -d '\r' | grep -vE '^(Drop box|Max entries|Searching|\(No entries|$)' | cut -c1-240 | head -45 | sed "s/^/  $t: /"
+  done
+  $P shell 'f=$(ls -t /data/tombstones/tombstone_?? 2> /dev/null | head -1); [ -n "$f" ] && head -45 "$f"' | tr -d '\r' | cut -c1-240 | sed 's/^/  tombstone: /'
 }
 there() { $W shell cmd package list packages --show-versioncode $PKG | tr -d '\r' | sed -n "s/^package:$PKG versionCode://p"; }
 
