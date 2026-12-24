@@ -1,6 +1,7 @@
 package com.oneuibook.siren.next.desktop.meter
 
 import com.oneuibook.siren.next.ci.FrameStats
+import com.oneuibook.siren.next.desktop.frame.Letters
 import java.awt.Toolkit
 
 /**
@@ -21,7 +22,7 @@ object Meter {
     }
 
     /** [starts]: this one's number; [log]: how long the last ones took to the first page, this one last. */
-    fun lines(starts: Int?, log: String?): List<String> = drawing.lines() +
+    fun lines(starts: Int?, log: String?): List<String> = drawing.lines() + Letters.says +
         ("start ${starts ?: "?"}: ${start.line()}; classes read ahead: ${if (StartTimes.readAhead) "yes" else "no"}; the last to the first page: ${log?.ifEmpty { null } ?: "none"} ms") +
         frames.lines() + thread.lines()
 }

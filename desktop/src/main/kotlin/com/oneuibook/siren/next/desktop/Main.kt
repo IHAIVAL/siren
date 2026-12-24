@@ -23,6 +23,7 @@ import com.oneuibook.siren.next.desktop.ffi.FrameButton
 import com.oneuibook.siren.next.desktop.ffi.fillScreen
 import com.oneuibook.siren.next.desktop.ffi.nameProcess
 import com.oneuibook.siren.next.desktop.frame.LocalWindowFrame
+import com.oneuibook.siren.next.desktop.frame.Letters
 import com.oneuibook.siren.next.desktop.frame.WindowFrame
 import com.oneuibook.siren.next.desktop.frame.WindowTop
 import com.oneuibook.siren.next.desktop.shell.PcShell
@@ -72,6 +73,7 @@ private fun siren(args: Array<String>) {
     Meter.start.mark("libraries")
     Opening.ahead()
     Meter.begin()
+    Letters.set()
     // (never larger than the screen: a handheld has 1280×720 dp, less its taskbar)
     val screen = GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
     val settings = PcSettings(File(dir, "settings"))
@@ -126,7 +128,7 @@ private fun siren(args: Array<String>) {
             // (what a text field did not take)
             onKeyEvent = { made?.shortcuts?.rest(it) ?: false },
             // (the phone's icon: next/src/main/res/drawable/ic_launcher_siren_*.xml)
-            first = { it.iconImage = ImageIO.read(PcApp::class.java.getResource("/siren.png")); Opening.ground(it, settings); frame.of(it) },
+            first = { it.iconImage = ImageIO.read(PcApp::class.java.getResource("/siren.png")); Opening.ground(it, settings); Letters.on(it); frame.of(it) },
         ) {
             CompositionLocalProvider(LocalWindowFrame provides frame) {
             remember { Meter.drawing.on(window); Meter.drawing.onFirst = { Meter.start.mark(StartTimes.WINDOW) } }

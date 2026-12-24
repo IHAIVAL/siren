@@ -16,6 +16,7 @@ import com.oneuibook.siren.next.desktop.ffi.TaskbarButton
 import com.oneuibook.siren.next.desktop.ffi.frameSpot
 import com.oneuibook.siren.next.desktop.ffi.memory
 import com.oneuibook.siren.next.desktop.frame.FrameSize
+import com.oneuibook.siren.next.desktop.frame.Letters
 import com.oneuibook.siren.next.desktop.meter.Meter
 import com.oneuibook.siren.next.desktop.meter.StartTimes
 import com.oneuibook.siren.next.desktop.shell.PcActions
@@ -368,6 +369,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
     private fun measured() {
         if ((Meter.frames.of("scroll")?.first ?: 0) < 5) wrong += "the wheel's frames were not counted: ${Meter.frames.lines()}"
         if (Meter.drawing.software == null) wrong += "not known what draws the window"
+        if ("Compose's own" in Letters.says) wrong += "the letters are not drawn as Windows draws its own: ${Letters.says}"
         for (step in listOf("java", "libraries", StartTimes.WINDOW, "players", StartTimes.SCREEN)) if (Meter.start[step] == null) wrong += "the start has no \"$step\": ${Meter.start.line()}"
     }
 
