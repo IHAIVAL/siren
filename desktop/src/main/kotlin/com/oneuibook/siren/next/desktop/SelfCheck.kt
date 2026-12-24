@@ -14,6 +14,7 @@ import com.oneuibook.siren.next.desktop.ffi.TaskbarButton
 import com.oneuibook.siren.next.desktop.ffi.memory
 import com.oneuibook.siren.next.spotify.UrlHttp
 import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.ui.Dock
 import com.oneuibook.siren.next.ytm.Ytm
 import com.oneuibook.siren.next.ytm.YtmAuth
 import com.oneuibook.siren.next.ytm.YtmBotGuard
@@ -99,7 +100,8 @@ class SelfCheck(private val app: PcApp, private val out: File) {
 
     /**
      * The mouse, which leaves the list where it is and turns it with its wheel; the way a finger's drag goes (the machine has none,
-     * so its mouse is taken for one); the right button's menu; a song found by what is typed, and two presses that play one;
+     * so its mouse is taken for one); the right button's menu; a song found by what is typed, the player put away and brought back,
+     * and two presses that play a song;
      * the whole screen and back, and the mouse's button back.
      */
     private suspend fun hands(window: ComposeWindow) {
@@ -115,7 +117,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
             for (i in 1..20) robot.mouseMove(at.x + w / 4, at.y + h * 3 / 4 - h * i / 40)
             robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK)
         }
-        fun press(y: Int) { robot.mouseMove(at.x + w / 4, y); robot.mousePress(InputEvent.BUTTON1_DOWN_MASK); robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK) }
+        fun press(y: Int, x: Int = at.x + w / 4) { robot.mouseMove(x, y); robot.mousePress(InputEvent.BUTTON1_DOWN_MASK); robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK) }
         // (the song that is pulled at later is picked already: it looks the same afterwards)
         press(at.y + h * 3 / 4)
         val before = seen("songs") ?: return
@@ -146,6 +148,17 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         key(KeyEvent.VK_DOWN); key(KeyEvent.VK_ENTER)
         waitFor(5) { app.store.value.track != null }
         if (app.store.value.track?.title != "곡 12") wrong += "Ctrl+F, 12, down, Enter played ${app.store.value.track?.title}"
+        // (the player has come up beside the pages. Put away it leaves its bar, and a press there brings it back)
+        delay(1500)
+        key(KeyEvent.VK_ESCAPE)
+        val away = seen("away") ?: return
+        val bar = Dock.drawn?.mini
+        if (bar == null) wrong += "the player put away left no music bar"
+        else {
+            press((at.y + bar.cy).toInt(), (at.x + PcLayout.library(w.toFloat(), w.toFloat(), app.layout.narrow) + bar.cx).toInt())
+            if (alike(away, seen("brought_back") ?: return) > 0.9) wrong += "its bar did not bring the player back"
+            key(KeyEvent.VK_ESCAPE); delay(1500)
+        }
         find(); delay(500)
         key(KeyEvent.VK_ESCAPE); key(KeyEvent.VK_ESCAPE); delay(700)
         press(at.y + h / 2); press(at.y + h / 2)
