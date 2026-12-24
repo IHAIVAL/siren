@@ -5,6 +5,8 @@ import android.media.AudioDeviceInfo
 import android.media.AudioTrack
 import android.net.Uri
 import android.os.Looper
+import com.oneuibook.siren.next.output.HardwareOut
+import com.oneuibook.siren.next.output.SignalFacts
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -192,6 +194,40 @@ class SongVoiceTest {
         v.start()
         until { h.ended }
         assertEquals("nothing lost, nothing twice", (1..28_000).toList(), numbers())
+    }
+
+    /** docs/WIRED_LOSSLESS_PLAN.md 13.2: [HardwareOut] asks with what the track was opened with, off the output's thread. */
+    @Test fun whatTheOutputWasOpenedWithIsAskedAsTheTrackWas() {
+        val asked = CopyOnWriteArrayList<HardwareOut.Ask>()
+        val on = CopyOnWriteArrayList<String>()
+        HardwareOut.test = { asked += it; on += Thread.currentThread().name; SignalFacts.Opened(384_000, android.media.AudioFormat.ENCODING_PCM_32BIT, 2) }
+        try {
+            assertNull("nothing sounds", HardwareOut.now())
+            val (v, _) = open(wav("a.wav", 0, 40_000))
+            v.start()
+            until { asked.isNotEmpty() && v.position > 0 }
+            assertEquals(RATE, asked.first().hz)
+            assertEquals(LocalVoice.session(c), asked.first().session)
+            assertEquals("Siren sent it nowhere", 0, asked.first().device)
+            assertTrue("$on", on.none { it == "siren-output" })
+            val n = asked.size
+            assertEquals(384_000, HardwareOut.now(60_000)?.hz)
+            assertEquals("told again without asking", n, asked.size)
+            v.pause()
+            assertNull("the output rests", HardwareOut.now(60_000))
+        } finally { HardwareOut.test = null }
+    }
+
+    /** No such library here: not known, and the song plays. */
+    @Test fun withoutTheLibraryItIsNotKnown() {
+        assertNull(HardwareOut.read(HardwareOut.Ask(1, RATE, 5)))
+        HardwareOut.test = { SignalFacts.Opened(48_000, 2, 2, device = 9) }
+        try {
+            assertNull("another output than the track's", HardwareOut.read(HardwareOut.Ask(1, RATE, 5, routed = 3)))
+            assertEquals(48_000, HardwareOut.read(HardwareOut.Ask(1, RATE, 5, routed = 9))?.hz)
+        } finally { HardwareOut.test = null }
+        assertEquals(listOf(android.media.AudioFormat.ENCODING_PCM_16BIT, android.media.AudioFormat.ENCODING_PCM_FLOAT, android.media.AudioFormat.ENCODING_PCM_24BIT_PACKED,
+            android.media.AudioFormat.ENCODING_PCM_32BIT, 0, 0), listOf(1, 2, 3, 4, 5, -1).map(HardwareOut::encoding))
     }
 
     @Test fun aSeekWhilePausedForgetsWhatTheOutputHeld() {

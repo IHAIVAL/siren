@@ -57,6 +57,8 @@
     <string name="sig_android_same_note">The song\'s own rate. Other apps\' sound may be mixed in</string>
     <string name="sig_android_changed">%1$s to %2$s</string>
     <string name="sig_android_changed_note">Android changes the rate and mixes it with other sound</string>
+    <string name="sig_android_opened">Opened at %1$s</string>
+    <string name="sig_android_bits_note">Too few bits to hold this song whole</string>
     <string name="sig_android_told">The output\'s rate, as Android tells it</string>
     <string name="sig_android_unread">The output\'s rate could not be read</string>
     <string name="sig_inside">%1$s, after Android</string>

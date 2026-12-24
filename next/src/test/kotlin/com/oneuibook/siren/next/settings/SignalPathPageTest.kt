@@ -61,8 +61,8 @@ class SignalPathPageTest {
     private val takes = Wired(7, "USB-C DAC", usb = true, rates = listOf(44_100, 48_000, 96_000, 192_000, 384_000),
         encodings = listOf(AudioFormat.ENCODING_PCM_16BIT, AudioFormat.ENCODING_PCM_32BIT), channels = listOf(2), offers = emptyList())
     private val converted = SignalFacts(SignalFacts.Song.FILE, quality = Quality("FLAC", 0, 16, 44.1f), engine = SignalFacts.Engine.CORE, trackHz = 44_100,
-        volume = SignalFacts.Volume(9, 15, -14.2f), mixerHz = 48_000, out = Out(Kind.USB, "USB-C DAC", id = 7), wired = listOf(takes), sdk = 36, android = "16")
-    private val exact = converted.copy(mixerHz = 44_100, volume = SignalFacts.Volume(15, 15, 0f), wired = listOf(takes.copy(offers = listOf(
+        volume = SignalFacts.Volume(9, 15, -14.2f), mixerHz = 48_000, opened = SignalFacts.Opened(48_000, AudioFormat.ENCODING_PCM_24BIT_PACKED, 2), out = Out(Kind.USB, "USB-C DAC", id = 7), wired = listOf(takes), sdk = 36, android = "16")
+    private val exact = converted.copy(opened = SignalFacts.Opened(44_100, AudioFormat.ENCODING_PCM_32BIT, 2), volume = SignalFacts.Volume(15, 15, 0f), wired = listOf(takes.copy(offers = listOf(
         Offer(44_100, AudioFormat.ENCODING_PCM_16BIT, 2, true), Offer(48_000, AudioFormat.ENCODING_PCM_16BIT, 2, true), Offer(96_000, AudioFormat.ENCODING_PCM_24BIT_PACKED, 2, true),
         Offer(48_000, AudioFormat.ENCODING_PCM_16BIT, 2, false)))))
     private val spotify = SignalFacts(SignalFacts.Song.SPOTIFY, engine = SignalFacts.Engine.WEB, volume = SignalFacts.Volume(9, 15, -14.2f), mixerHz = 48_000, sdk = 36, android = "16")
@@ -129,7 +129,7 @@ class SignalPathPageTest {
         assertTrue("$t", "44.1kHz에서 48kHz로" in t)
         press(act, act.getString(R.string.sig_copy))
         val clip = act.getSystemService(ClipboardManager::class.java).primaryClip!!.getItemAt(0).text.toString()
-        assertTrue(clip, clip.startsWith("Siren ") && "Android's output: 48000 Hz" in clip && "BIT_PERFECT offered by the phone: no" in clip)
+        assertTrue(clip, clip.startsWith("Siren ") && "Android opened: 48000 Hz 24, 2 ch\nphone's general output: 48000 Hz" in clip && "BIT_PERFECT offered by the phone: no" in clip)
     }
 
     @Config(qualifiers = "ko-w411dp-h1500dp-420dpi")

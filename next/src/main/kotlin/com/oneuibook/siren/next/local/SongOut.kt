@@ -14,6 +14,7 @@ import android.os.Process
 import android.os.SystemClock
 import com.oneuibook.siren.next.core.ffi.SoundEngine
 import com.oneuibook.siren.next.core.ffi.SoundVoice
+import com.oneuibook.siren.next.output.HardwareOut
 import com.sun.jna.Native
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -66,6 +67,8 @@ object SongOut {
     /** The engine's frame from which on nothing plays; -1: something does. */
     private var quietFrom = -1L
     private var underruns = 0
+    /** Counts the tracks opened. */
+    private var turn = 0
 
     private const val FRAME = 8
     private val MUSIC = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
@@ -130,6 +133,14 @@ object SongOut {
 
     /** The frames a second of the output while a song sounds through it; 0 when none does. Only read (the signal path page). */
     fun rateNow(): Int = synchronized(lock) { track?.takeIf { running && quietFrom < 0 }?.let { t -> runCatching { t.sampleRate }.getOrNull() } ?: 0 }
+
+    /** How the track of the song that sounds was opened, for [HardwareOut] to ask in the same way; null: none sounds. */
+    fun asking(): HardwareOut.Ask? = synchronized(lock) {
+        track?.takeIf { running && quietFrom < 0 }?.let { t ->
+            // (Android itself makes a track with room for this much a power saving one)
+            runCatching { HardwareOut.Ask(turn, t.sampleRate, t.audioSessionId, preferred?.id ?: 0, t.performanceMode == AudioTrack.PERFORMANCE_MODE_POWER_SAVING, t.routedDevice?.id ?: 0) }.getOrNull()
+        }
+    }
 
     /** The formats the core did not read, for the self test: how many songs went to the phone's own player and why. */
     private val others = LinkedHashMap<String, Int>()
@@ -215,11 +226,13 @@ object SongOut {
         t.bufferSizeInFrames = maxOf(least / FRAME, rate / 1000 * AHEAD_MS)
         runCatching { t.startThresholdInFrames = rate / 1000 * START_MS }
         preferred?.let { d -> runCatching { t.setPreferredDevice(d) } }
-        t.addOnRoutingChangedListener(AudioRouting.OnRoutingChangedListener { routed?.invoke() }, main)
+        t.addOnRoutingChangedListener(AudioRouting.OnRoutingChangedListener { routed?.invoke(); HardwareOut.look() }, main)
         track = t
+        turn++
         way = 0
         start()
         t.play()
+        HardwareOut.look()
         return t
     }
 

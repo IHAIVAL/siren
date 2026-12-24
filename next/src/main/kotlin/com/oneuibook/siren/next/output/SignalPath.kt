@@ -7,6 +7,7 @@ import com.oneuibook.siren.next.state.Quality
 import java.math.BigDecimal
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.log10
 import kotlin.math.roundToInt
 
 /**
@@ -23,8 +24,10 @@ data class SignalFacts(
     val trackHz: Int = 0,
     val set: Settings = Settings(),
     val volume: Volume? = null,
-    /** Frames a second Android says it sends the phone's media sound out with. */
+    /** Frames a second of the phone's general output, as Android tells it: not a USB device's nor a Bluetooth link's. */
     val mixerHz: Int = 0,
+    /** What Android opened the output of the song playing with, measured ([HardwareOut]). */
+    val opened: Opened? = null,
     val out: Out = Out(),
     val wired: List<Wired> = emptyList(),
     /** The USB audio devices plugged in, by the ids and names they carry themselves (no serial number). */
@@ -49,6 +52,9 @@ data class SignalFacts(
         /** Nothing is taken off: Android's own figure where it gives one. */
         val full: Boolean get() = fixed || if (db != null) abs(db) < 0.05f else index >= max
     }
+
+    /** An output as it runs. [encoding]: 0 for one without a name here. [device]: the output device it is on, 0 when not told. */
+    data class Opened(val hz: Int, val encoding: Int, val channels: Int, val device: Int = 0)
 
     /** Where the sound goes. [format]: a Bluetooth link's codec. [id]: its [Wired]. */
     data class Out(val kind: Kind = Kind.THIS_PHONE, val name: String = "", val format: String = "", val id: Int = 0)
@@ -103,6 +109,19 @@ class SignalPath private constructor(val head: Step, val steps: List<Step>, val 
             else -> 0
         }
 
+        /**
+         * The volume in dB from what the phone answers for the step it is at ([now]) and for the loudest one ([top]). It is
+         * meant to be dB, 0 at the loudest; some phones answer with the factor the samples are multiplied by, 1 there
+         * (폴드 울트라: 0.0447 at 7 of 15, which is -27 dB). Null: it is neither.
+         */
+        fun db(now: Float?, top: Float?): Float? = when {
+            now == null || now.isNaN() -> null
+            now < 0f -> now
+            top == null || top.isNaN() -> null
+            top in 0.9f..1.1f -> 20 * log10(now)
+            else -> now.takeIf { it == 0f }
+        }
+
         private fun formats(o: List<SignalFacts.Offer>): String = formats(o.map { it.hz }, o.map { it.encoding })
         /** "44.1 · 48kHz / 16 · 24bit", with what of it is known. */
         private fun formats(hz: List<Int>, encodings: List<Int>): String {
@@ -120,7 +139,8 @@ class SignalPath private constructor(val head: Step, val steps: List<Step>, val 
             append("played by: ").append(f.engine.name.lowercase(Locale.ROOT)).append(if (f.trackHz > 0) ", handed over at ${f.trackHz} Hz" else "").append('\n')
             append("settings: crossfade ${f.set.crossfadeS} s, ReplayGain x${f.set.gain}, balance ${f.set.balance}, pause fade ${f.set.pauseFade}\n")
             append("volume: ").append(f.volume?.let { "${it.index} of ${it.max}, ${it.db?.let { d -> "$d dB" } ?: "dB not known"}${if (it.fixed) ", fixed" else ""}" } ?: "not known").append('\n')
-            append("Android's output: ").append(if (f.mixerHz > 0) "${f.mixerHz} Hz" else "not known").append('\n')
+            append("Android opened: ").append(f.opened?.let { "${it.hz} Hz ${encoding(it.encoding)}, ${it.channels} ch" } ?: "not known").append('\n')
+            append("phone's general output: ").append(if (f.mixerHz > 0) "${f.mixerHz} Hz" else "not known").append('\n')
             append("goes to: ").append(f.out.kind.name.lowercase(Locale.ROOT)).append(if (f.out.format.isEmpty()) "" else ", " + f.out.format).append('\n')
             append("without the mixer: ").append(f.direct?.joinToString("; ")?.ifEmpty { "nothing" } ?: "not asked").append('\n')
             if (f.wired.isEmpty()) append("wired: nothing connected\n")
@@ -150,6 +170,7 @@ class SignalPath private constructor(val head: Step, val steps: List<Step>, val 
             AudioFormat.ENCODING_PCM_24BIT_PACKED -> "24"
             AudioFormat.ENCODING_PCM_32BIT -> "32"
             AudioFormat.ENCODING_PCM_FLOAT -> "float"
+            0 -> "other format"
             else -> "encoding $e"
         }
     }
@@ -164,6 +185,8 @@ class SignalPath private constructor(val head: Step, val steps: List<Step>, val 
         val lossy = q != null && !q.lossless
         /** What Siren hands on: what it opened, or would open for the song. */
         val handedHz = if (f.trackHz > 0) f.trackHz else songHz
+        /** What Android sends on: measured, or else the general output's, which is the speaker's and the 3.5 mm plug's alone. */
+        val outHz = f.opened?.hz ?: if (f.out.kind == Kind.THIS_PHONE || f.out.kind == Kind.WIRED) f.mixerHz else 0
 
         fun head(): Step {
             fun h(mark: Mark, title: Int, note: String) = Step(mark, "", t(title), note)
@@ -173,9 +196,9 @@ class SignalPath private constructor(val head: Step, val steps: List<Step>, val 
                 f.song == SignalFacts.Song.SPOTIFY -> h(Mark.UNSEEN, R.string.sig_spotify, t(R.string.sig_spotify_note))
                 lossy -> h(Mark.CHANGED, R.string.sig_lossy, t(R.string.sig_lossy_note, q!!.codec))
                 f.out.kind == Kind.BLUETOOTH -> h(Mark.CHANGED, R.string.sig_bt, t(R.string.sig_bt_note))
-                songHz <= 0 || f.mixerHz <= 0 -> h(Mark.UNSEEN, R.string.sig_unknown, t(R.string.sig_unknown_note))
-                handedHz != songHz || f.mixerHz != songHz ->
-                    h(Mark.CHANGED, R.string.sig_converted, t(R.string.sig_converted_note, hz(songHz), hz(if (f.mixerHz != songHz) f.mixerHz else handedHz)))
+                songHz <= 0 || outHz <= 0 -> h(Mark.UNSEEN, R.string.sig_unknown, t(R.string.sig_unknown_note))
+                handedHz != songHz || outHz != songHz ->
+                    h(Mark.CHANGED, R.string.sig_converted, t(R.string.sig_converted_note, hz(songHz), hz(if (outHz != songHz) outHz else handedHz)))
                 changes().isNotEmpty() -> h(Mark.CHANGED, R.string.sig_set, t(R.string.sig_set_note, hz(songHz)))
                 else -> h(Mark.PART, R.string.sig_same, t(R.string.sig_same_note, hz(songHz)))
             }
@@ -197,7 +220,7 @@ class SignalPath private constructor(val head: Step, val steps: List<Step>, val 
         /** What Siren does to this song all along. */
         private fun always(): List<String> = listOfNotNull(
             if (handedHz != songHz && songHz > 0) t(R.string.sig_siren_rate, hz(handedHz)) else null,
-            if (abs(f.set.gain - 1f) > 0.001f) t(R.string.sig_siren_gain, String.format(Locale.US, "%+.1f", 20 * kotlin.math.log10(f.set.gain.coerceAtLeast(0.0001f)))) else null,
+            if (abs(f.set.gain - 1f) > 0.001f) t(R.string.sig_siren_gain, String.format(Locale.US, "%+.1f", 20 * log10(f.set.gain.coerceAtLeast(0.0001f)))) else null,
             if (f.set.balance != 0) t(R.string.sig_siren_balance, (if (f.set.balance < 0) "L " else "R ") + abs(f.set.balance)) else null)
 
         /** And only where a song starts, stops or gives way to the next. */
@@ -227,12 +250,20 @@ class SignalPath private constructor(val head: Step, val steps: List<Step>, val 
         private fun android(): Step {
             val tag = t(R.string.sig_android)
             return when {
-                f.mixerHz <= 0 -> Step(Mark.UNSEEN, tag, t(R.string.sig_not_known), t(R.string.sig_android_unread))
-                f.song == SignalFacts.Song.SPOTIFY || handedHz <= 0 -> Step(Mark.OK, tag, hz(f.mixerHz), t(R.string.sig_android_told))
-                handedHz == f.mixerHz -> Step(Mark.OK, tag, t(R.string.sig_android_same, hz(f.mixerHz)), t(R.string.sig_android_same_note))
-                else -> Step(Mark.CHANGED, tag, t(R.string.sig_android_changed, hz(handedHz), hz(f.mixerHz)), t(R.string.sig_android_changed_note))
+                outHz <= 0 -> Step(Mark.UNSEEN, tag, t(R.string.sig_not_known), t(R.string.sig_android_unread))
+                f.song == SignalFacts.Song.SPOTIFY || handedHz <= 0 -> Step(Mark.OK, tag, hz(outHz), t(R.string.sig_android_told))
+                handedHz != outHz -> Step(Mark.CHANGED, tag, t(R.string.sig_android_changed, hz(handedHz), hz(outHz)), t(R.string.sig_android_changed_note))
+                f.opened == null -> Step(Mark.OK, tag, t(R.string.sig_android_same, hz(outHz)), t(R.string.sig_android_same_note))
+                narrow(f.opened) -> Step(Mark.CHANGED, tag, t(R.string.sig_android_opened, opened(f.opened)), t(R.string.sig_android_bits_note))
+                else -> Step(Mark.OK, tag, t(R.string.sig_android_opened, opened(f.opened)), t(R.string.sig_android_same_note))
             }
         }
+
+        /** "44.1kHz · 32bit". */
+        private fun opened(o: SignalFacts.Opened) = listOf(hz(o.hz), bits(o.encoding).let { if (it > 0) "${it}bit" else "" }).filter { it.isNotEmpty() }.joinToString(" · ")
+
+        /** It does not hold all of the song's bits (nothing holds more than 24 of them anyway). */
+        private fun narrow(o: SignalFacts.Opened) = !lossy && bits(o.encoding) in 1 until (q?.bits ?: 0).coerceAtMost(24)
 
         private fun inside(): Step =
             Step(Mark.UNSEEN, t(if (f.out.kind == Kind.USB) R.string.sig_inside_usb else R.string.sig_inside, self), t(R.string.sig_inside_maker), t(R.string.sig_inside_note))

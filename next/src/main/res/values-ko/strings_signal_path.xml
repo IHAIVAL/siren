@@ -57,6 +57,8 @@
     <string name="sig_android_same_note">곡과 같은 속도. 다른 앱 소리와 섞일 수 있음</string>
     <string name="sig_android_changed">%1$s에서 %2$s로</string>
     <string name="sig_android_changed_note">Android가 속도를 바꿔 다른 소리와 섞음</string>
+    <string name="sig_android_opened">%1$s로 열림</string>
+    <string name="sig_android_bits_note">곡의 비트를 다 담지 못함</string>
     <string name="sig_android_told">Android가 알려 준 출력 속도</string>
     <string name="sig_android_unread">출력 속도를 읽지 못함</string>
     <string name="sig_inside">%1$s 안쪽</string>
