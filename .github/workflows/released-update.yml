@@ -41,10 +41,11 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_7
+          cores: 4
           ram-size: 4096M
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
-          disable-animations: false
+          disable-animations: true
           script: bash .github/released-update/device.sh "$OLD" "$NEW" /tmp/dist /tmp/out
       - name: Pictures onto u1-shots (next/release-update/<new>/)
         if: always()
@@ -56,7 +57,7 @@ jobs:
           git sparse-checkout set --no-cone /next/index.tsv
           for i in 1 2 3 4 5; do
             git fetch -q --depth=1 --filter=blob:none origin u1-shots && git checkout -q -f -B u1-shots FETCH_HEAD
-            rm -rf "next/release-update/$NEW"; mkdir -p "next/release-update/$NEW" && cp /tmp/out/*.* "next/release-update/$NEW/"
+            git rm -r -q --cached --sparse "next/release-update/$NEW" || true; rm -rf "next/release-update/$NEW"; mkdir -p "next/release-update/$NEW" && cp /tmp/out/*.* "next/release-update/$NEW/"
             git add -f --sparse "next/release-update/$NEW"
             git commit -q -m "Siren $OLD updated to the published $NEW" && git push -q origin u1-shots && break
             sleep $((i * 3))

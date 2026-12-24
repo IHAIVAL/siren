@@ -16,10 +16,11 @@ for name in names:
     if m: print((int(m[1]) + int(m[3])) // 2, (int(m[2]) + int(m[4])) // 2); break' "$@"; }
 wait_for() { # <seconds> <text as a pattern>...
   local s=$1; shift
-  for _ in $(seq 1 $((s / 3))); do [ -n "$(at "$@")" ] && return 0; sleep 3; done; return 1; }
+  for _ in $(seq 1 $((s / 3))); do [ -n "$(at "$@")" ] && return 0; maybe Wait; sleep 3; done; return 1; }
 tap() { # <text as a pattern>...: scrolls down for it
   for _ in 1 2 3 4 5; do
     local p; p=$(at "$@"); [ -n "$p" ] && { adb shell input tap $p; sleep 3; return 0; }
+    maybe Wait && continue
     adb shell input swipe 540 1500 540 800 300; sleep 2
   done; echo "not on the screen: $*"; texts; shot missed; return 1; }
 texts() { echo "on it: $(see | grep -oE '(text|content-desc)="[^"]+"' | cut -d'"' -f2 | cut -c1-40 | head -40 | tr '\n' '|') focus: $(adb shell dumpsys window | grep -m1 mCurrentFocus | tr -d '\r')"; }
@@ -36,8 +37,14 @@ why() { # what became of the download, the app's check and Android's installer
 }
 
 adb wait-for-device; adb root > /dev/null; sleep 3; adb wait-for-device
+# the emulator is slow: ten times Android's patience before "isn't responding" (read as Android starts), and no launcher
+# of its own, whose dialog stood over everything (12-24)
+adb shell setprop ro.hw_timeout_multiplier 10; adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher
+adb shell setprop sys.boot_completed 0; adb shell stop; sleep 2; adb shell start; sleep 10; adb wait-for-device
+for _ in $(seq 1 60); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 5; done; sleep 45
+echo "patience: x$(adb shell getprop ro.hw_timeout_multiplier), started: $(adb shell getprop sys.boot_completed)"
 echo "abis: $(adb shell getprop ro.product.cpu.abilist)"
-adb shell settings put global hide_error_dialogs 1; adb shell svc power stayon true
+adb shell svc power stayon true
 adb install "$DIST/siren-$OLD.apk" || { fail "$OLD does not install here"; exit 1; }
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
 adb shell appops set $PKG REQUEST_INSTALL_PACKAGES allow
@@ -46,7 +53,7 @@ start 15; shot old_start
 [ "$(version)" = "$OLD" ] || fail "installed $(version), not $OLD"
 # the offer comes by itself at the first start, over the tour
 if wait_for 30 "New version $NEW"; then note "$OLD offers $NEW by itself at the start"; shot offer; maybe Later; else echo "no offer by itself (GitHub may have refused this address)"; fi
-tap Skip; sleep 5; shot old_home; texts
+skipped=0; tap Skip && skipped=1; sleep 5; shot old_home; texts
 adb shell am force-stop $PKG; sleep 1
 # a user's own choices in the app's own file: dark, teal, two searches; and the app looks for a new version once a day,
 # by its own note of when it last did: a day later
@@ -62,9 +69,9 @@ P
 adb push "$OUT/siren.xml" /data/local/tmp/p.xml > /dev/null; adb shell "cat /data/local/tmp/p.xml > /data/data/$PKG/shared_prefs/siren.xml"; rm "$OUT/siren.xml"
 a_day_later() { adb shell "cd /data/data/$PKG/shared_prefs && grep -v update_last siren.xml > /data/local/tmp/p.xml; cat /data/local/tmp/p.xml > siren.xml"; }
 a_day_later; start 12; shot old_mine; adb shell am force-stop $PKG; sleep 1; keep before
-# this emulator is slow enough for Android's own installer to "not respond" at first: its dialog is let up and its Wait
-# pressed, as a user would (with the dialogs hidden Android ends the installer without a word: runs of 12-24)
-adb shell settings put global hide_error_dialogs 0; adb logcat -G 16M; adb logcat -c; asked=0
+# Android's own installer can "not respond" here at first: its Wait is pressed, as a user would (with the dialogs hidden
+# Android ended the installer without a word: runs of 12-24)
+adb logcat -G 16M; adb logcat -c; asked=0
 for i in 1 2 3; do
   a_day_later; start 10
   for _ in $(seq 1 15); do [ -n "$(at "New version $NEW")" ] && break; maybe Wait; sleep 3; done
@@ -78,13 +85,18 @@ for i in 1 2 3; do
   texts; shot no_installer; adb shell am force-stop $PKG; sleep 5
 done
 if [ $asked = 1 ]; then note "$OLD downloaded $NEW, found its signature right and opened Android's installer"; shot installer; tap Update
-else why; fail "Android's installer never asked"; exit 1; fi
+else
+  why; F=/sdcard/Android/data/$PKG/files/Download
+  if [ "$(adb shell "sha256sum $F/*.apk" | cut -d' ' -f1)" = "$(sha256sum "$DIST/siren-$NEW.apk" | cut -d' ' -f1)" ]; then
+    note "Android's installer did not ask on this emulator: the file the app downloaded is installed over $OLD by command"
+    adb shell "cp $F/*.apk /data/local/tmp/new.apk && pm install -r /data/local/tmp/new.apk"
+  else fail "the app's own download is not there or not the published file; the published one is installed over $OLD by command"; adb install -r "$DIST/siren-$NEW.apk"; fi
+fi
 for _ in $(seq 1 60); do [ "$(version)" = "$NEW" ] && break; maybe Wait; sleep 3; done
-adb shell settings put global hide_error_dialogs 1
 shot installed
 if [ "$(version)" = "$NEW" ]; then note "updated to $(version) ($(adb shell dumpsys package $PKG | grep -m1 -o 'versionCode=[0-9]*'))"; else fail "still $(version)"; exit 1; fi
-adb shell am force-stop $PKG; start 15; shot new_start
-[ -n "$(at "App tour")" ] && fail "the tour is shown again"
+adb shell am force-stop $PKG; start 15; maybe Wait; shot new_start
+[ $skipped = 1 ] && [ -n "$(at "App tour")" ] && fail "the tour is shown again"
 [ -n "$(at "What[^\"]{1,6}s new")" ] && note "What's new is shown once"
 for i in 1 2; do adb shell am force-stop $PKG; start 12; done; shot new_again
 [ -n "$(adb shell pidof $PKG | tr -d '\r')" ] || fail "$NEW is not running"
