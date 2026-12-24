@@ -23,6 +23,10 @@
 F5는 사용자의 답(창 배치 셋 대신 틀 하나)을 기다립니다. 확인: 그리는 테스트는 `PC_AUDIT` 없이 돌리면 건너뜁니다(1개 건너뜀, 실패 0). 다른 테스트는 돌리지 않았습니다(테스트 폴더에 파일 둘만 더함).
 참고로 확인한 것: Compose 1.13.0의 기본 글꼴 이름 목록에 Windows는 Segoe UI가 들어 있습니다(`ui-skiko-desktop` jar의 `PlatformFont_skikoKt`). Linux는 Noto Sans, DejaVu Sans 순서라 이 컨테이너의 그림은 글꼴을 따로 지정했습니다.
 
+**Spotify 무손실 화면 조건 반영 (12-24 16:05 KST).** "Build Spotify lossless into PC app" 스레드가 `docs/SOLOIST_SCREENS.md`(9ietl9 `715b1724`)를 보내와 `PC_FOUNDATION_PLAN.md` 4.6(재생 줄, 기기 메뉴, 출력 목록)과 4.7(설정)에 넣었습니다.
+계획과 달랐던 것 하나를 고쳤습니다: GitHub 조사 표가 "Soloist는 Windows에서 켤 때의 출력 기기에 머묾(Spotifast #1214)"을 지금의 사실처럼 적었는데, 그 이슈는 12-23 19:33 KST에 "completed"로 닫혔습니다(GitHub 검색으로 확인).
+Soloist 2.0부터 기본 출력을 따라간다는 것은 그 스레드가 Spotify 문서에서 읽은 것이고 여기서 다시 확인하지는 않았습니다. 그림은 다시 그리지 않았습니다(그림의 재생 줄 음질 글 "FLAC 24/48"은 줄여 그린 것이라 계획에 따르지 말라고 적음).
+
 ## PC판 다시 만들기: 검토와 계획 (2026-12-24, 브랜치 `claude/project-thread-jn2rzn`)
 
 사용자 "PC판 ㅈㄴ 대충이네 완전 제대로 만들어"(00:00 KST 12-24), 어느 화면이냐는 물음에 "걍 모든거". 코드는 고치지 않았고, 검토·그림·계획만 있음.
