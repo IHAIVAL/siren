@@ -229,3 +229,5 @@ Daemon will be stopped at the end of the build
 > Task :test
 
 PcUnifiedTest > plus likes the song in the app and offers the playlists, and takes the like back STARTED
+
+PcUnifiedTest > home, the library and explore hold every source's in the three layouts STARTED
