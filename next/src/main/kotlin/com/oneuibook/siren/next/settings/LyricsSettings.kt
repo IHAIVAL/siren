@@ -88,6 +88,17 @@ internal fun LyricsSettings(m: BrowseModel, a: BrowseActions) {
         }
     }
     Caption(stringResource(R.string.lyrics_lock_screen_note))
+    // (Android Auto, user 12-25 "ㅇㅇ": off by default, switched on here)
+    Group(null) {
+        val pref = com.oneuibook.siren.next.car.Car.LYRIC_LINE
+        var line by remember { mutableStateOf(m.prefs.getBoolean(pref, false)) }
+        Toggle(BIcon.LYRICS, stringResource(R.string.car_lyric_line), line) {
+            line = it
+            m.prefs.edit().putBoolean(pref, it).apply()
+            (ctx.applicationContext as? com.oneuibook.siren.next.SirenApp)?.lockLyrics?.follow()
+        }
+    }
+    Caption(stringResource(R.string.car_lyric_line_note))
     // (user 12-01 "끌어서 재배치", 12-02 "두 묶음으로": two groups, synced lyrics first, then the sources that fill in)
     Group(stringResource(R.string.lyrics_group_sync)) { ProviderOrder(lp, true) { a.lyricsChanged(true) } }
     Group(stringResource(R.string.lyrics_group_fill)) { ProviderOrder(lp, false) { a.lyricsChanged(true) } }

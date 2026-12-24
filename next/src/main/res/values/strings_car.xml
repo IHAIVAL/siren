@@ -7,6 +7,8 @@
     <string name="car_other_sources">Other sources</string>
     <string name="car_nothing_yet">Nothing to go on with yet. Play a song once on your phone.</string>
     <string name="car_open_phone">Open Siren once on your phone, then try again.</string>
-    <string name="car_no_voice">Playing a song by its name does not work in the car yet.</string>
+    <string name="car_not_found">Nothing found for “%s”.</string>
     <string name="car_alone">Start Spotify from the car without opening Siren (trial)</string>
+    <string name="car_lyric_line">Lyric line in the car (Android Auto)</string>
+    <string name="car_lyric_line_note">Shows the synced line being sung where the artist usually is on the car\'s playing screen. While a car is connected, the lock screen follows this switch too. It is off by default because you are driving.</string>
 </resources>

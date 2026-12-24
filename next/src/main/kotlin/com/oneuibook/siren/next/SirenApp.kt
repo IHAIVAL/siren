@@ -498,6 +498,9 @@ class SirenApp : Application() {
         sessionPlayer.idOf = car::idOf
         sessionPlayer.picks = { car.heard }
         sessionPlayer.resume = car::play
+        sessionPlayer.queued = { car.on }
+        sessionPlayer.pictureOf = car::queuePicture
+        sessionPlayer.jump = car::jump
         SpotifyWebDevice.windowless = { car.pageHome() }
         SpotifyWebDevice.onAlone = car::noteAlone
         // (covers are read on their own two threads, the mirrors made one at a time on another)
@@ -807,9 +810,8 @@ class SirenApp : Application() {
         }
         // (2.5.2 B-3) the lyric line on the lock screen (standard session metadata), when Settings > Lyrics turns it on
         lockLyrics = com.oneuibook.siren.next.playback.LockLyrics(prefs, { store.value }, { id -> lyrics.lyrics.value[id] },
-            { id -> lyricOffsets.shiftOf(id) }, SystemClock::elapsedRealtime, { ms, f -> main.postDelayed(f, ms) }, { sessionPlayer.changed() })
-        // (not on the car's screen: off there unless switched on for the car, and that switch comes with AA3, docs/ANDROID_AUTO_PLAN.md 7.2)
-        sessionPlayer.lyricLine = { if (car.on) null else lockLyrics.line }
+            { id -> lyricOffsets.shiftOf(id) }, SystemClock::elapsedRealtime, { ms, f -> main.postDelayed(f, ms) }, { sessionPlayer.changed() }, { car.lyricLine() })
+        sessionPlayer.lyricLine = { lockLyrics.line }
         scope.launch { store.state.collect { lockLyrics.follow() } }
         scope.launch { lyrics.lyrics.collect { lockLyrics.follow() } }
         // Settings > Lyrics changed: look the lyrics up again
@@ -838,6 +840,7 @@ class SirenApp : Application() {
         // the car: the song last played here, and its lists as the phone's pages change
         scope.launch { store.state.collect { car.follow() } }
         scope.launch { androidx.compose.runtime.snapshotFlow { browse.mode }.collect { car.follow() } }
+        scope.launch { browse.checks.collect { car.buttons() } }
         // the watch's Now Bar, on a phone whose watch has Siren (docs/WATCH_PLAN.md 8)
         dormant.whenAwake { com.oneuibook.siren.next.watch.Watch.follow(this) }
         // the cover's colours become the player's once its art is made (the plateau glow follows, §3.1)

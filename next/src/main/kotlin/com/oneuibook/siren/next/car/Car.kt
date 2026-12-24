@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.SystemClock
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.SessionError
@@ -15,8 +16,10 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.Shelves
+import com.oneuibook.siren.next.playlist.AppLike
 import com.oneuibook.siren.next.spotify.SpotifyWebDevice
 import com.oneuibook.siren.next.state.PlayerState
+import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
 import java.util.concurrent.ConcurrentLinkedDeque
 
@@ -35,7 +38,7 @@ class Car(private val app: SirenApp) : CarDesk.Port {
         CarShelf(app, app.browse, Shelves(app, app.browse, object : PlayActions(app) {
             override fun openPlayer() {}
             override fun login() {}
-        })) { desk.next() }
+        }), CarSearch(app.browse, { Thread(it, "siren-car-search").start() }), away = { it.id.startsWith(SERVER) && !app.net.playable(it.id.removePrefix(SERVER)) }) { desk.next() }
     }
     val desk: CarDesk by lazy { CarDesk(this, shelf, last) }
 
@@ -53,7 +56,7 @@ class Car(private val app: SirenApp) : CarDesk.Port {
 
     // ---- the service
 
-    fun opened(s: MediaLibrarySession) { session = s }
+    fun opened(s: MediaLibrarySession) { session = s; worn = null }
 
     /** The checked caller [caller] connects. */
     fun connected(caller: String) {
@@ -78,10 +81,12 @@ class Car(private val app: SirenApp) : CarDesk.Port {
         if (on == was) return
         was = on
         // (the car takes the phone's sound by itself; an output picked for this phone's own songs would keep them out of it)
-        if (on) app.routes.release() else { desk.left(); app.io.execute { CarArt.forget(app) } }
+        if (on) app.routes.release() else { desk.left(); given.clear(); app.io.execute { CarArt.forget(app) } }
+        app.lockLyrics.follow()
         // (a device this phone only found playing is the phone's to show, not the car's, plan 5.1. The car going may be
         // the service's own end: looked at after it)
-        if (on) app.sessionAgain() else app.main.post { app.sessionAgain() }
+        if (on) app.sessionAgain() else { app.sessionPlayer.changed(); app.main.post { app.sessionAgain() } }
+        buttons()
         app.dormant.look()
     }
 
@@ -110,16 +115,20 @@ class Car(private val app: SirenApp) : CarDesk.Port {
     private val reads = ConcurrentLinkedDeque<String>()
 
     /** The list [id], read on its own thread, made into [make]'s; [done] there. */
-    fun <T> list(id: String, make: (List<CarShelf.Row>) -> List<T>, done: (List<T>) -> Unit) {
+    fun <T> list(id: String, make: (List<CarShelf.Row>) -> List<T>, done: (List<T>) -> Unit) = rows(kindOf(id), { shelf.page(id) }) { done(runCatching { make(it) }.getOrDefault(emptyList())) }
+
+    /** The same for what a search for [q] finds. */
+    fun <T> search(q: String, make: (List<CarShelf.Row>) -> List<T>, done: (List<T>) -> Unit) = rows("search", { shelf.found(q) }) { done(runCatching { make(it) }.getOrDefault(emptyList())) }
+
+    private fun rows(what: String, read: () -> CarShelf.Page, done: (List<CarShelf.Row>) -> Unit) {
         val t0 = SystemClock.elapsedRealtime()
         reader.execute {
-            val p = runCatching { shelf.page(id) }.getOrElse { CarShelf.Page(emptyList(), app.getString(R.string.load_failed)) }
-            val l = runCatching { make(p.rows) }.getOrDefault(emptyList())
-            reads.addLast(kindOf(id) + " " + (SystemClock.elapsedRealtime() - t0) + " ms " + l.size + " rows")
+            val p = runCatching(read).getOrElse { CarShelf.Page(emptyList(), app.getString(R.string.load_failed)) }
+            reads.addLast(what + " " + (SystemClock.elapsedRealtime() - t0) + " ms " + p.rows.size + " rows")
             while (reads.size > 12) reads.pollFirst()
-            done(l)
+            done(p.rows)
             // (an empty list says why)
-            if (l.isEmpty() && p.note.isNotEmpty()) app.main.post { tell(p.note) }
+            if (p.rows.isEmpty() && p.note.isNotEmpty()) app.main.post { tell(p.note) }
         }
     }
     /** (no names of lists or songs in the self test: only what kind of list it was) */
@@ -144,6 +153,7 @@ class Car(private val app: SirenApp) : CarDesk.Port {
         if (s.track != null && s.playback.playing && !s.output.remote && !app.link.remote.on) last.played(s)
         if (!heard) { shown = null; return }
         desk.follow(s)
+        buttons()
         val b = app.browse
         val now = listOf(b.mode, b.loggedIn(), com.oneuibook.siren.next.ytm.YtmAuth.signedIn)
         val at = s.context.uri ?: s.context.name
@@ -167,6 +177,51 @@ class Car(private val app: SirenApp) : CarDesk.Port {
         return true
     }
 
+    // ---- the queue and the buttons, while the car is on
+
+    /** The pictures of the queue's songs handed to the car. */
+    private val given = object : LinkedHashMap<String, Uri>(64, 0.75f, true) {
+        override fun removeEldestEntry(e: Map.Entry<String, Uri>) = size > 200
+    }
+    fun queuePicture(t: Track): Uri? {
+        val from = t.artUrl.orEmpty()
+        return given.getOrPut(from) { if (from.isEmpty()) CarArt.icon(app, BIcon.NOTE, tile = true, to = CarCallers.AUTO) else CarArt.give(app, from, CarCallers.AUTO) }
+    }
+
+    /** The [i]-th song after the playing one. */
+    fun jump(i: Int) { desk.touched(); app.playFromQueue(i) }
+
+    /** The buttons as they are now, told to the session when that changes. */
+    private var worn: CarButtons.Look? = null
+    private var asked: Track? = null
+    fun buttons() {
+        val to = session ?: return
+        val s = app.store.value
+        val t = s.track?.takeIf { shows(s) }
+        val coming = on && desk.waiting != null
+        val now = if (!on || t == null && !coming) null else CarButtons.Look(if (coming || t == null) null else AppLike.isLiked(app, t), s.shuffle, s.repeat)
+        // (whether Spotify has it liked is asked as the player on the phone's screen asks it)
+        if (now != null && !coming && t != null && t.id != asked?.id) { asked = t; if (t.id.source == Source.SPOTIFY) app.browse.liked.check(listOf(t.id.local)) }
+        if (now == worn) return
+        worn = now
+        to.setMediaButtonPreferences(now?.let { CarButtons.of(app, it) } ?: emptyList())
+        // (Media3 leaves a mark of them in the session's extras)
+        if (now == null) to.setSessionExtras(Bundle.EMPTY)
+    }
+
+    fun press(b: CarButtons.Press) {
+        val s = app.store.value
+        if (!on || s.track == null || !shows(s)) return
+        when (b) {
+            CarButtons.Press.LIKE -> if (desk.waiting == null) AppLike.toggle(app)
+            CarButtons.Press.SHUFFLE -> app.play.toggleShuffle()
+            CarButtons.Press.REPEAT -> app.play.cycleRepeat()
+        }
+    }
+
+    /** Settings > 가사: the line being sung on the car's playing screen; null: no car is on. */
+    fun lyricLine(): Boolean? = if (on) app.browse.prefs.getBoolean(LYRIC_LINE, false) else null
+
     // ---- what the desk asks
 
     override val state: PlayerState get() = app.store.value
@@ -182,11 +237,11 @@ class Car(private val app: SirenApp) : CarDesk.Port {
     override fun clock(): Long = SystemClock.elapsedRealtime()
     override fun later(ms: Long, f: () -> Unit) { app.main.postDelayed(f, ms) }
     override fun <T> read(f: () -> T, then: (T) -> Unit) = reader.execute { val r = f(); app.main.post { then(r) } }
-    override fun changed() = app.sessionPlayer.changed()
+    override fun changed() { app.sessionPlayer.changed(); buttons() }
     override fun tell(what: Int) = tell(app.getString(what))
 
     /** A word on the car's screen (Android Auto shows the session's error text for a moment). */
-    fun tell(text: String) { if (heard) runCatching { session?.sendError(SessionError(SessionError.ERROR_UNKNOWN, text)) } }
+    override fun tell(text: String) { if (heard) runCatching { session?.sendError(SessionError(SessionError.ERROR_UNKNOWN, text)) } }
 
     /** The app says [text] on the phone's screen: on the car's too, when it is about a song picked there. */
     fun said(text: String) { if (heard && desk.asked()) { desk.failed(); tell(text) } }
@@ -217,16 +272,21 @@ class Car(private val app: SirenApp) : CarDesk.Port {
             .append(if (it.print.isEmpty()) "" else "\n    certificate " + it.print) } ?: sb.append(" none since the app started")
         sb.append("\ncar connected: ").append(on).append(", Android Auto says: ").append(projecting ?: "nothing")
         sb.append("\nlists read (last 12): ").append(reads.toList().ifEmpty { listOf("none") }.joinToString(" | "))
+        sb.append("\nlyric line in the car: ").append(if (app.browse.prefs.getBoolean(LYRIC_LINE, false)) "on" else "off")
         sb.append("\npictures handed over: ").append(CarArt.served).append(", refused or not read: ").append(CarArt.missed)
         sb.append("\nin-app Spotify player without a window: ").append(if (alone) "allowed" else "off").append(", last: ").append(prefs.getString(ALONE_LAST, null) ?: "never made")
         return (if (on) "connected" else if (callers.answers().any { it.pkg == CarCallers.AUTO && it.ok }) "was connected" else "not connected since the app started") to sb.toString()
     }
 
-    private companion object {
-        const val ALONE = "alone"
-        const val ALONE_LAST = "alone_last"
-        const val STATE = "content://androidx.car.app.connection"
-        const val COLUMN = "CarConnectionState"
-        const val CHANGED = "androidx.car.app.connection.action.CAR_CONNECTION_UPDATED"
+    companion object {
+        /** Off until it is switched on (user 12-25 00:22 KST, "ㅇㅇ" to: off by default, a switch in Settings). */
+        const val LYRIC_LINE = "car_lyric_line"
+        /** A music server's song, by the player's id of it. */
+        private const val SERVER = "local:net."
+        private const val ALONE = "alone"
+        private const val ALONE_LAST = "alone_last"
+        private const val STATE = "content://androidx.car.app.connection"
+        private const val COLUMN = "CarConnectionState"
+        private const val CHANGED = "androidx.car.app.connection.action.CAR_CONNECTION_UPDATED"
     }
 }

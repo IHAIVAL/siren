@@ -34,7 +34,7 @@ class CarShelfTest {
         override fun login() { error("the phone's screen stays as it is") }
     }
     private fun made(name: String) = Fixtures(name).also { it.library(); it.model.loadProfile(); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle() }
-    private fun car(f: Fixtures, next: CarShelf.Resume? = null) = CarShelf(f.ctx, f.model, Shelves(f.ctx, f.model, acts) { false }) { next }
+    private fun car(f: Fixtures, next: CarShelf.Resume? = null) = CarShelf(f.ctx, f.model, Shelves(f.ctx, f.model, acts) { false }, CarSearch(f.model, { it.run() }, { false })) { next }
     private fun songs(f: Fixtures, n: Int) {
         f.model.local = PhoneLibrary(f.ctx, Executor { it.run() }, f.prefs, permitted = { true }, rows = { MatrixCursor(PhoneLibrary.COLUMNS).apply {
             for (i in 1..n) addRow(arrayOf<Any?>(i.toLong(), "곡 $i", "가수", "앨범 ${i % 3}", (i % 3).toLong(), 200_000L, 300L - i, i, "가수"))

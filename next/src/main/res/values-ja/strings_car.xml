@@ -7,6 +7,8 @@
     <string name="car_other_sources">ほかのソース</string>
     <string name="car_nothing_yet">続きから聴ける曲がまだありません。先にスマホで1曲再生してください。</string>
     <string name="car_open_phone">スマホでSirenを一度開いてから、もう一度お試しください。</string>
-    <string name="car_no_voice">車で曲名を言って再生する機能はまだ使えません。</string>
+    <string name="car_not_found">「%s」の検索結果がありません。</string>
     <string name="car_alone">車からSirenを開かずにSpotifyを開始（試験）</string>
+    <string name="car_lyric_line">車で歌詞を1行表示（Android Auto）</string>
+    <string name="car_lyric_line_note">車の再生画面で、アーティストの位置に今歌われている行を表示します。車に接続している間は、ロック画面もこの設定に従います。運転中のため、初期設定はオフです。</string>
 </resources>
