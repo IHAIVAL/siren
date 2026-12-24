@@ -45,6 +45,8 @@ internal class PageLife(private val flow: PageFlow, val me: Shown) {
     private fun sight() = Snapshot.withoutReadObservation { me in flow.seen }
     /** Where it is has changed. */
     fun look() { covered = under(); inSight = sight() }
+    /** Something of it is drawn: it can be seen, or is made ready to be. */
+    val drawn: Boolean get() = inSight || flow.making == me
     /** It is the page shown, and neither a page nor the player over them is on its way: what turns, bounces or breathes on it by itself does so only now. */
     val stands: Boolean get() = flow.stands(me) && !flow.paused()
 }

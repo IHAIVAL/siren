@@ -90,10 +90,10 @@ fun BrowseHost(
         val ui = rememberCoroutineScope()
         val peek = remember(flow) { BackPeek(m, flow, ui) }
         // (2.5.1 A-1: home's glow brightens and dims slowly while home's own page is showing and the wash is on)
-        val homeShown = m.tab == Tab.HOME && stack.isEmpty() && wash.any { it.alpha > 0f }
+        val homeShown = m.tab == Tab.HOME && stack.isEmpty()
         val shown by rememberUpdatedState(homeShown)
         val home = remember { Shown(Tab.HOME, 0, null) }
-        val breath = rememberWashBreath { shown && !paused() && flow.stands(home) }
+        val breath = rememberWashBreath { shown && !paused() && flow.stands(home) && wash.seen }
         // (a menu or a sheet over the pages takes Back itself, whichever of them was put on the screen last)
         PeekingBackHandler(peek, enabled = LocalMenus.current?.open != true && (stack.isNotEmpty() || m.accountOpen || m.tab == Tab.SEARCH)) {
             m.grow.asks()
@@ -136,7 +136,7 @@ fun BrowseHost(
                 // the wash behind home and explore, and every page opened from explore (old AlbumTint / Page.albumWash)
                 val washed = tab == Tab.EXPLORE || (tab == Tab.HOME && route == null)
                 val t0 = FrameStats.begin(if (route == null) "root.compose" else "page.compose")
-                holder.SaveableStateProvider("$tab/$depth/${route?.hashCode() ?: 0}") { CompositionLocalProvider(LocalWash provides if (washed) whileSeen(wash) else null, LocalWashBreath provides if (tab == Tab.HOME && route == null) breath else null,
+                holder.SaveableStateProvider("$tab/$depth/${route?.hashCode() ?: 0}") { CompositionLocalProvider(LocalWash provides if (washed) rememberPageWash(wash) else null, LocalWashBreath provides if (tab == Tab.HOME && route == null) breath else null,
                     LocalCardGlass provides (tab == Tab.HOME && route == null), LocalSongPick provides if (tab == Tab.SEARCH) pick else null) {
                     // (내 기기 음악: its own home, explore, library and lists, old `if (LocalMusic.on()) localHome(p)`)
                     val local = m.source == com.oneuibook.siren.next.state.Source.LOCAL && m.local != null
