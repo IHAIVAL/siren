@@ -13,7 +13,7 @@
     <string name="watch_update">Update the watch app</string>
     <string name="watch_reinstall">Install again</string>
     <string name="watch_install_note">From this phone, without a PC. About 3 minutes.</string>
-    <string name="watch_note">It goes over your Wi-Fi with the watch\'s wireless debugging. The only thing sent is the Siren watch app that came inside this app; nothing else on the watch is touched.</string>
+    <string name="watch_note">Installing goes over your Wi-Fi with the watch\'s wireless debugging. The only thing sent is the Siren watch app that came inside this app; nothing else on the watch is touched. The watch\'s Siren is also allowed to install its own next versions, which this phone sends it over Bluetooth.</string>
     <string name="watch_not_inside">This build has no watch app inside.</string>
     <string name="watch_permission_note">Needed to find the watch on the same Wi-Fi.</string>
     <string name="watch_steps">On the watch</string>
@@ -80,6 +80,23 @@
     <string name="watch_forget">Remove the install key</string>
     <string name="watch_forget_note">The next install asks for the 6 digits again.</string>
     <string name="watch_forget_help">The watch lists this phone as Siren under Wireless debugging &gt; Paired devices; it can be removed there too.</string>
+    <!-- an update over Bluetooth, which the watch puts in its own place -->
+    <string name="watch_over_note">Over Bluetooth. A minute or two.</string>
+    <string name="watch_over_sending">Sending the new Siren to the watch…</string>
+    <string name="watch_over_sending_note">A minute or two. You can leave this page.</string>
+    <string name="watch_over_later">It installs when Siren is closed on the watch</string>
+    <string name="watch_over_later_note">Siren is open there right now.</string>
+    <string name="watch_over_tap">Tap the update on the watch</string>
+    <string name="watch_over_tap_note">The watch asks once whether Siren may be updated. Tap the Siren notification there, then Update.</string>
+    <string name="watch_over_done">The watch app is updated too</string>
+    <string name="watch_over_declined">The update was cancelled on the watch</string>
+    <string name="watch_over_declined_note">The watch keeps its older Siren.</string>
+    <string name="watch_over_other">Install over wireless debugging</string>
+    <string name="watch_over_failed">The watch app could not be updated</string>
+    <string name="watch_over_failed_note">Settings &gt; Watch shows why, and lets you try again.</string>
+    <string name="watch_by_hand">Use wireless debugging this time</string>
+    <string name="watch_by_hand_note">Only this once. After that the watch app goes along by itself, over Bluetooth, whenever Siren on the phone is updated.</string>
+    <string name="watch_by_hand_ask">Install it from Settings &gt; Watch over wireless debugging, only this once. After that the watch app goes along by itself whenever Siren on the phone is updated.</string>
     <!-- its cards in the guide and in the news (settings/Tour.kt), and its libraries among the licences -->
     <string name="tour_watch_t">Watch</string>
     <string name="tour_watch_b">See the song and lyrics playing on your phone on a Galaxy Watch. From the watch you can play and pause, like, change the volume or the output device, and choose what to play. The sound comes from the phone\'s output, not from the watch.\nIt installs right from this phone, without a PC. In Settings &gt; Watch, tap “Install on the watch” and follow the steps. It takes about 3 minutes.\nYou need a Galaxy Watch4 or later, and Android 13 or later on the phone.</string>

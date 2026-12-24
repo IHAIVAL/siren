@@ -13,7 +13,7 @@
     <string name="watch_update">워치 앱 업데이트</string>
     <string name="watch_reinstall">다시 설치</string>
     <string name="watch_install_note">PC 없이 이 폰에서 바로 넣어요. 3분쯤 걸려요.</string>
-    <string name="watch_note">같은 Wi-Fi에서 워치의 무선 디버깅으로 넣어요. 보내는 것은 이 앱에 들어 있는 Siren 워치 앱뿐이고, 워치의 다른 것은 건드리지 않아요.</string>
+    <string name="watch_note">설치는 같은 Wi-Fi에서 워치의 무선 디버깅으로 해요. 보내는 것은 이 앱에 들어 있는 Siren 워치 앱뿐이고, 워치의 다른 것은 건드리지 않아요. 다음 버전부터는 폰이 블루투스로 보내면 워치의 Siren이 스스로 설치하도록 허용도 해 둬요.</string>
     <string name="watch_not_inside">이 빌드에는 워치 앱이 들어 있지 않아요.</string>
     <string name="watch_permission_note">같은 Wi-Fi에서 워치를 찾으려면 필요해요.</string>
     <string name="watch_steps">워치에서 할 일</string>
@@ -80,6 +80,23 @@
     <string name="watch_forget">설치 키 지우기</string>
     <string name="watch_forget_note">다음 설치 때 6자리 숫자를 다시 물어요.</string>
     <string name="watch_forget_help">워치의 무선 디버깅 &gt; 페어링된 기기에 이 폰이 Siren으로 남아 있어요. 거기에서도 지울 수 있어요.</string>
+    <!-- an update over Bluetooth, which the watch puts in its own place -->
+    <string name="watch_over_note">블루투스로 보내요. 1~2분 걸려요.</string>
+    <string name="watch_over_sending">워치로 새 Siren을 보내는 중…</string>
+    <string name="watch_over_sending_note">1~2분 걸려요. 이 화면을 나가도 돼요.</string>
+    <string name="watch_over_later">워치에서 Siren을 닫으면 설치돼요</string>
+    <string name="watch_over_later_note">지금 워치에 Siren이 열려 있어요.</string>
+    <string name="watch_over_tap">워치에서 업데이트를 눌러 주세요</string>
+    <string name="watch_over_tap_note">Siren을 업데이트해도 되는지 워치가 한 번 물어봐요. 워치의 Siren 알림을 누르고 업데이트를 누르세요.</string>
+    <string name="watch_over_done">워치 앱도 업데이트했어요</string>
+    <string name="watch_over_declined">워치에서 업데이트를 취소했어요</string>
+    <string name="watch_over_declined_note">워치에는 옛 버전의 Siren이 그대로 있어요.</string>
+    <string name="watch_over_other">무선 디버깅으로 설치</string>
+    <string name="watch_over_failed">워치 앱을 업데이트하지 못했어요</string>
+    <string name="watch_over_failed_note">설정 &gt; 워치에서 이유를 보고 다시 할 수 있어요.</string>
+    <string name="watch_by_hand">이번에는 무선 디버깅으로 넣어 주세요</string>
+    <string name="watch_by_hand_note">이번 한 번만 하면 돼요. 다음부터는 폰의 Siren을 업데이트하면 워치 앱도 블루투스로 저절로 같이 올라가요.</string>
+    <string name="watch_by_hand_ask">이번 한 번만 설정 &gt; 워치에서 무선 디버깅으로 넣어 주세요. 다음부터는 폰의 Siren을 업데이트하면 워치 앱도 저절로 같이 올라가요.</string>
     <!-- its cards in the guide and in the news (settings/Tour.kt), and its libraries among the licences -->
     <string name="tour_watch_t">워치</string>
     <string name="tour_watch_b">휴대폰에서 재생 중인 곡과 가사를 갤럭시 워치에서 볼 수 있어요. 재생, 좋아요, 음량, 출력 기기를 워치에서 조작하고, 들을 곡도 골라요. 소리는 워치가 아니라 휴대폰에서 고른 기기로 나와요.\nPC 없이 이 휴대폰에서 바로 설치해요. 설정 &gt; 워치에서 \'워치에 설치\'를 누르고 나오는 순서대로 하면 돼요. 3분쯤 걸려요.\n갤럭시 워치4부터 되고, 휴대폰은 Android 13 이상이어야 해요.</string>
