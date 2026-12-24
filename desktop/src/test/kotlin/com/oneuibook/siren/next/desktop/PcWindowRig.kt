@@ -134,7 +134,9 @@ abstract class PcWindowRig {
         }
     }
 
-    @After fun close() { EventQueue.invokeAndWait { scene.close() }; app.close(); dir.deleteRecursively(); Locale.setDefault(language) }
+    private val spoken = Locale.getDefault()
+    // (the language too is as it was: another test reads what is said in English)
+    @After fun close() { Locale.setDefault(spoken); EventQueue.invokeAndWait { scene.close() }; app.close(); dir.deleteRecursively(); Locale.setDefault(language) }
 
     /** [seconds] of the window go by; what it shows then, also as a file by [name]. (Each picture is closed: they are megabytes the collector does not see.) */
     protected fun shot(name: String, seconds: Float = 1.5f): Bitmap {
