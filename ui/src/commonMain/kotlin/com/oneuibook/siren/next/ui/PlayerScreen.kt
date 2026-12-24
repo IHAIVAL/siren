@@ -153,6 +153,7 @@ fun PlayerScreen(
     // tall photo's narrow crop, every other window its main one, MyMotionStore.narrow)
     val narrowScreen = kind == WindowKind.PHONE || kind == WindowKind.PHONE_SIDE
     androidx.compose.runtime.SideEffect { app.myMotion.narrow = narrowScreen }
+    motion.hz = androidx.compose.ui.platform.LocalView.current.display?.refreshRate?.takeIf { it >= 30f } ?: 60f
     // the tablet split's share the user dragged to, kept per window width (§3.5)
     val prefs = remember { app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE) }
     val shareKey = "split_share_${win.w.toInt()}"
@@ -270,7 +271,7 @@ fun PlayerScreen(
         else l.copy(lyricsView = LBox(l.lyrics.l, l.lyrics.t, l.lyrics.l + layoutAt(settledShare).lyrics.w, l.lyrics.b))
     }
     val way = remember(motion, lay, win, spot, alone) { androidx.compose.runtime.derivedStateOf { Layout.opening(lay, win, motion.open.value.coerceIn(0f, 1f), spot, alone) } }
-    val steps = remember(way) { OpenSteps(way, { motion.open.value }, win) }
+    val steps = remember(way) { OpenSteps(way, { motion.open.value }, win) { motion.ahead } }
     val onWay = remember(steps, motion) { { steps.moves || motion.ahead } }
     // (자가 진단: the player as it is drawn now, read when a run asks)
     val wayNow by androidx.compose.runtime.rememberUpdatedState(way)
@@ -919,12 +920,17 @@ fun PlayerScreen(
         // once, for the pane at rest, and only drawn smaller: nothing in it is measured again on the way, b32 item 2)
         Box(Modifier.placed { way.value.pane }.ciMark("pane").graphicsLayer {
             val g = way.value
-            // (3.15.0: shut, for the one frame of PlayerMotion.ahead in its place)
+            // (3.15.0: shut, for the frames of PlayerMotion.ahead in its place)
             if (motion.ahead && motion.open.value <= 0f) { translationY = -(win.h + Layout.RISE_GAP).dp.toPx(); alpha = PlayerMotion.AHEAD_ALPHA } else alpha = g.paneAlpha
+            // (drawn on each of them, open too: a value nothing shows of, for a layer that is not turned)
+            if (motion.ahead) cameraDistance = androidx.compose.ui.graphics.DefaultCameraDistance + 0.01f * (motion.beat % 2)
         }.graphicsLayer {
             val g = way.value
             clip = true
             shape = if (maxOf(g.paneR, g.paneRL) > 0.5f) RoundedCornerShape(g.paneRL.dp, g.paneR.dp, g.paneR.dp, g.paneRL.dp) else androidx.compose.ui.graphics.RectangleShape
+        }.pointerInput(motion) {
+            // (nobody sees it there: a second tap on the music bar is not for what the player has in its place)
+            awaitPointerEventScope { while (true) awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).let { e -> if (motion.ahead && motion.open.value <= 0f) e.changes.forEach { it.consume() } } }
         }.background(Color.Black)) {
           val o = lay.content
           Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).requiredSize(o.w.coerceAtLeast(0f).dp, o.h.coerceAtLeast(0f).dp)
@@ -1416,6 +1422,7 @@ fun PlayerScreen(
                 sheetFace = face
             }
             @Composable fun LyricsPart() {
+            if (words == null) FramePage(null, progress, steps)
             if (words != null) {
                 val pre = stillSame(remember(words) { LyricsTimeline.shown(words, sing = false, preview = true) })
                 val korean = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "ko"
@@ -1457,8 +1464,7 @@ fun PlayerScreen(
                 val inK = if (shut) 0f else LyricsIn.page(lay.lyricsAlpha) * (1f - progress.sheet).coerceIn(0f, 1f)
                 // (b68 item 13 K1/K4: the frames while the lyrics fill their page, on their own line of the frame record)
                 val framePage = if (inK < 0.99f || lay.lyrics.h <= 1f) null else if (lay.lyricsFoot != null) "lyrics page" else "lyrics beside"
-                androidx.compose.runtime.SideEffect { com.oneuibook.siren.next.ci.FrameStats.page(framePage) }
-                androidx.compose.runtime.DisposableEffect(Unit) { onDispose { com.oneuibook.siren.next.ci.FrameStats.page(null) } }
+                FramePage(framePage, progress, steps)
                 // (one lambda for the page's life, read at draw time: the foot moves with the controls every frame)
                 val lyricsFootEdge = remember { { val l = layNow; val v = l.lyricsView ?: l.lyrics; (minOf(l.lyrics.b, l.lyricsFoot ?: l.lyrics.b) - v.t).dp } }
                 // (docs/CIDER_MOTION_PLAN.md §7 step 1: once opened the page stays, hidden, [LyricsKeep]; it is there from the
@@ -1881,6 +1887,21 @@ internal const val START_NOW_MS = 4500L
 private const val VIDEO_CHIP_IN = 2f
 /** The shade behind the raised lyric line follows its height from line to line over this. */
 private const val SHADE_MS = 300
+
+/**
+ * Tells the frame record which screen its frames are of: [page], or else the player standing open, with its face and without
+ * (docs/PLAYER_STUTTER_PLAN.md §11.3: what it costs when nothing of it moves). A scope of its own: the way's ends compose it.
+ */
+@Composable
+private fun FramePage(page: String?, progress: com.oneuibook.siren.next.state.Progress, steps: OpenSteps) {
+    val now = page ?: when {
+        progress.lyrics > 0f || progress.sheet > 0f || steps.shut || steps.moves -> null
+        com.oneuibook.siren.next.settings.Looks.plateauFace -> "player standing, face on"
+        else -> "player standing, face off"
+    }
+    androidx.compose.runtime.SideEffect { com.oneuibook.siren.next.ci.FrameStats.page(now) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { com.oneuibook.siren.next.ci.FrameStats.page(null) } }
+}
 
 /** How far the lyrics page has taken the preview away; the sheet up brings it back, over the player's block. */
 private fun previewOut(lay: PlayerLayout, p: com.oneuibook.siren.next.state.Progress): Float =

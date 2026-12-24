@@ -300,6 +300,7 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
         val barCovered = remember(spot, kind) { { motion.open.value >= com.oneuibook.siren.next.layout.Layout.opaqueAt(kind, spot()) } }
         // (the pages shrink and the tabs go down under a player that comes over the whole window, not beside one)
         val under = remember(kind, motion) { if (kind.split) ({ 0f }) else ({ motion.open.value }) }
+        val ready = remember(kind, motion) { if (kind.split) ({ false }) else ({ motion.ahead }) }
         // (the app under the menus is recorded: their glass blurs it, old GlassMenu over Glass.Backdrop. Ally QA 12-06: the
         // old sheets were frosted with the cover's colours in them, Next's plain white)
         val appBack = rememberHazeState()
@@ -315,7 +316,7 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
                     if (besideW > 0f) ({ motion.expand.value >= 1f }) else ({ motion.open.value >= com.oneuibook.siren.next.layout.Layout.GROW_OPAQUE })
                 }
                 androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.browse.LocalPagesCovered provides covered) {
-                    Pages(app, mod, win, kind, actions, kind.split && beside, barFolded, barCovered, lift, letGo, move, miniDown = motion::drawAhead, under = under) { motion.run(motion.open, 1f) }
+                    Pages(app, mod, win, kind, actions, kind.split && beside, barFolded, barCovered, lift, letGo, move, miniDown = motion::drawAhead, under = under, ready = ready) { motion.run(motion.open, 1f) }
                 }
             }
         }

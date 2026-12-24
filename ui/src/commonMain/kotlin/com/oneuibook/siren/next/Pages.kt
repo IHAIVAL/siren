@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.shape.RoundedCornerShape
 import com.oneuibook.siren.next.look.glassSource
 import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.runtime.Composable
@@ -16,7 +15,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -33,6 +38,7 @@ import com.oneuibook.siren.next.browse.LocalPageHead
 import com.oneuibook.siren.next.browse.collectWhileSeen
 import com.oneuibook.siren.next.browse.pageStart
 import com.oneuibook.siren.next.ui.BottomBar
+import com.oneuibook.siren.next.ui.pictureWhile
 
 /**
  * What the pages do while the player comes over them (user 12-23 "하단바 올리기", docs/CIDER_MOTION_PLAN.md 8-3, as Cider's in
@@ -70,12 +76,14 @@ internal fun Pages(
     under: () -> Float = { 0f },
     /** Nothing behind the pages moves by itself (the glow of home's ground does not breathe). */
     still: Boolean = false,
+    /** It is made ready to come over them, or to leave them ([com.oneuibook.siren.next.ui.PlayerMotion.ahead]): they are as they will be on its way. */
+    ready: () -> Boolean = { false },
     openPlayer: () -> Unit,
 ) {
     val m = app.browse
     // (docs/ALBUM_STUTTER_PLAN.md S6: under the player standing open over all of them the pages stay made; what plays there
     // composes nothing here until it rests)
-    val seen = remember(under) { { under() < 1f } }
+    val seen = remember(under, ready) { { under() < 1f || ready() } }
     val s by app.store.state.collectWhileSeen(seen)
     val collapses by m.nav.collapses.collectAsState()
     var folded by barFolded
@@ -134,12 +142,12 @@ internal fun Pages(
             com.oneuibook.siren.next.browse.LocalNowPlaying provides com.oneuibook.siren.next.browse.nowPlaying(m.opening, s.track?.id?.value, s.playback.playing,
                 s.track?.let { com.oneuibook.siren.next.ytm.YtmFallback.standsFor(it.id.value) })) {
             val pagePad = remember(barH, raise, dens) { com.oneuibook.siren.next.browse.FootPadding { barH.dp + with(dens) { raise().toDp() } } }
-            BrowseHost(m, actions, Modifier.fillMaxSize().glassSource(backdrop).underPlayer(under).nestedScroll(fold),
+            BrowseHost(m, actions, Modifier.fillMaxSize().glassSource(backdrop).underPlayer(under).pictureWhile(com.oneuibook.siren.next.look.Without.PAGE_PICTURE) { ready() || under().let { it > 0f && it < 1f } }.nestedScroll(fold),
                 padding = pagePad, cover = cover, sheets = false,
                 // (2.5.1 A-1: home's glow rests while the full player covers the pages; beside them, in the split, it goes on.
                 // ALBUM_STUTTER_PLAN S2: from the first step of the player's way on)
                 paused = { still || under() > 0f || (!kind.split || rowRoom != null) && barCovered() },
-                beneath = remember(under) { { under().let { if (it >= 1f) true else if (it <= 0f) false else null } } })
+                beneath = remember(under, ready) { { under().let { if (it >= 1f && !ready()) true else if (it <= 0f) false else null } } })
         }
         top?.invoke(this, backdrop)
         if (bar) BottomBar(app, m, w, h, barFold, foot, tablet, openPlayer, Modifier.pageStart(head).offset { androidx.compose.ui.unit.IntOffset(0, -raise()) }, showMusic = music, windowW = room,
@@ -147,14 +155,24 @@ internal fun Pages(
     }
 }
 
-/** The pages [open] of the way under the player ([UnderPlayer]); as if nothing were here while it is shut. */
-private fun Modifier.underPlayer(open: () -> Float): Modifier = graphicsLayer {
+/**
+ * The pages [open] of the way under the player ([UnderPlayer]); as if nothing were here while it is shut. On the way they are
+ * one picture that is made smaller, not drawn again at each size (docs/ALBUM_STUTTER_PLAN.md S2): a layer of its own within
+ * this one, made before the way starts and not touched on it (docs/PLAYER_STUTTER_PLAN.md T1).
+ *
+ * The picture is drawn smaller; the pages themselves stay where they are. As a layer's own scale each step of the way was
+ * another place in the window for everything on them: every glass tile of home looked again at what lies behind it and was
+ * drawn anew, and all of the page was entered again in Compose's list of places (12 % and 6 % of the main thread's time on the
+ * user's 3.17.0, docs/PLAYER_STUTTER_PLAN.md §10, T3).
+ */
+private fun Modifier.underPlayer(open: () -> Float): Modifier = graphicsLayer { }.drawWithContent {
     val k = open()
-    if (k <= 0f) return@graphicsLayer
-    scaleX = UnderPlayer.scale(k); scaleY = scaleX
-    // (docs/ALBUM_STUTTER_PLAN.md S2: on the way they are one picture that is made smaller, not drawn again at each size)
-    if (k < 1f && com.oneuibook.siren.next.browse.PAGES_AS_PICTURES && !com.oneuibook.siren.next.look.Without.PAGE_PICTURE.now)
-        compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
-    shape = RoundedCornerShape(UnderPlayer.corner(k).dp)
-    clip = true
+    if (k <= 0f) { drawContent(); return@drawWithContent }
+    val pages = this
+    val s = UnderPlayer.scale(k)
+    val shape = Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, size), CornerRadius(UnderPlayer.corner(k).dp.toPx()))) }
+    withTransform({
+        scale(s, s)
+        clipPath(shape)
+    }) { pages.drawContent() }
 }

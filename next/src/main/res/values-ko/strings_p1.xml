@@ -121,6 +121,12 @@
     <string name="without_ahead">플레이어 미리 그리기</string>
     <string name="without_page_picture">페이지 그림</string>
     <string name="without_page_under">아래 페이지 두기</string>
+    <string name="without_plateau_picture">플래토 그림</string>
+    <string name="without_strip_picture">지금 재생 중 바 그림</string>
+    <string name="without_letter_shadow">플래토 글자 그림자</string>
+    <string name="without_card_glass">홈 유리</string>
+    <string name="without_bar_glass">하단바 유리</string>
+    <string name="without_strip_glass">지금 재생 중 바 유리</string>
     <string name="frame_report">프레임 기록</string>
     <string name="show_total">남은 시간 대신 곡 전체 길이 표시</string>
     <string name="shelf_titles_below">앨범아트 아래 제목</string>

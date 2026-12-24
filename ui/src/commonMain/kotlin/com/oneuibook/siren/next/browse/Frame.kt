@@ -92,7 +92,11 @@ internal val LocalPillPlace = staticCompositionLocalOf<PillPlace?> { null }
 /** How many times page frames and the bottom bar were composed (for the checks that typing and the keyboard don't). */
 internal object Composed {
     @Volatile var pages = 0
+    /** Of [pages], those of a page that was not there before: the others are composed again. */
+    @Volatile var made = 0
     @Volatile var bars = 0
+    /** Pictures of the bottom bar drawn: the music bar's and the tabs'. */
+    @Volatile var barsDrawn = 0
     /** Steps of home's glow drawn. */
     @Volatile var breaths = 0
 }
@@ -134,6 +138,7 @@ internal fun PageFrame(
     content: LazyListScope.() -> Unit,
 ) {
     androidx.compose.runtime.SideEffect { Composed.pages++ }
+    androidx.compose.runtime.DisposableEffect(Unit) { Composed.made++; onDispose { } }
     val look = LocalLook.current
     val head = LocalPageHead.current
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + head.room

@@ -299,17 +299,10 @@ fun Plateau(
             seekBar(frac(), SeekWave.k(rows.wave, waveK, scrub != null, waveOn), now, scrub != null, nameLift, accent,
                 if (!bare) Color(TRACK) else Color.White.copy(alpha = BareInk.TRACK))
         }
-        // (the bar, whose wave moves by itself, under the rows and not one of their picture)
-        if (!bare) SeekPart()
-        // (§3: the rows over the mirror with the lyric preview's letter shadow, one effect on their layer)
-        Box(Modifier.fillMaxSize().then(if (!bare) Modifier.pictureWhile(moves) else Modifier.graphicsLayer { renderEffect = if (com.oneuibook.siren.next.look.Without.BLUR.now) null else previewShadow(density) })) {
-        if (bare) SeekPart()
         // (3.6.0 item 5: with the face off the letters are white over the cover in either theme: the dark theme's shadow,
         // the faint inks raised (BareInk), the rainbow on its dark-ground basis)
         val darkGround = dark || bare
         val shadow = if (darkGround) Shadow(Color(0x66000000), blurRadius = 5f * density()) else Shadow.None
-        val titleText = words.title
-        Label(titleText, rows[Part.TITLE], fg, shadow, bold = true, mark = "title", flow = true, words = words)
         // (b83 item 1: the raised block has the quality on the artist's row, right after the name, dimmer; the name keeps
         // its room and the quality is shortened first, or left out when under QUALITY_MIN dp is left. 3.6.0: its own part,
         // QUALITY_NAME, that fades in there while the row's QUALITY fades out on its row: nothing crosses the name)
@@ -323,15 +316,8 @@ fun Plateau(
             val textW = if (nameLayout.hasVisualOverflow) most else minOf(most, nameLayout.size.width * artistItem.scale / densityNow)
             artistItem.copy(box = LBox(artistItem.box.l, artistItem.box.t, artistItem.box.l + textW + 1f, artistItem.box.b))
         }
-        Label(artistText, artistShown, fg.copy(alpha = if (!bare) 0.7f else BareInk.ARTIST), shadow, mark = "artist", onTap = actions::artist, words = words)
         // (old FoldBar: its second line, the time too, at 70 %)
         val small = fg.copy(alpha = (if (!bare) 0.6f else BareInk.SMALL) + 0.1f * fk)
-        // (old elapsed / remain: Ui.medium)
-        Label(time(pos), rows[Part.ELAPSED], small, shadow, weight = FontWeight.Medium)
-        // (old FoldBar's time: Ui.regular)
-        // (Settings > 재생 > 남은 시간 대신 전체 길이, old showTotal; the folded card keeps the time left, as old FoldBar)
-        val total = com.oneuibook.siren.next.settings.Looks.showTotal && fk <= 0.5f
-        Label(com.oneuibook.siren.next.settings.Looks.endTime(dur, pos, ::time, total), rows[Part.REMAIN], small, shadow, align = TextAlign.End, weight = if (fk > 0.5f) FontWeight.Normal else FontWeight.Medium)
         // (2.0.1: on the light plateau the quality line is as dark as the artist line, it was as faint as the times)
         val qualityInk = if (darkGround) small else fg.copy(alpha = maxOf(small.alpha, 0.7f))
         val qualityNameShown = if (!qualityOnArtist) qualityNameItem.copy(alpha = 0f) else {
@@ -352,12 +338,27 @@ fun Plateau(
         fun qualitySteps(elsewhere: Float) = if (s.output.remote) Quality.remoteLine(s, byApp, NameOnce.here(elsewhere)) else Quality.line(s)
         fun PlateauRows.Item.turned(elsewhere: Float) = if (s.output.elsewhere) copy(alpha = alpha * NameOnce.alpha(elsewhere)) else this
         val qualityBadge = if (QualityBadge.wired && !s.output.remote) stringResource(R.string.wired_lossless) else null
+        @Composable fun QualityPart() {
         // (the two never show at once: one is gone in the first 40 % of a movement, the other comes in the last 40 %)
         FitLabel(qualitySteps(onCard), qualityItem.turned(onCard), qualityInk, shadow, center = 1f - compact, onClick = actions::quality,
             look = qualityLook, logo = Quality.source(s), logoName = qualityFrom, remote = qualityRemote, badge = qualityBadge)
         // (it goes and comes with the name before it: its place is where that name ends)
         FitLabel(qualitySteps(named), qualityNameShown.turned(named), fg.copy(alpha = 0.5f), shadow, center = 0f, onClick = actions::quality,
             look = qualityLook, logo = Quality.source(s), logoName = qualityFrom, remote = qualityRemote, badge = qualityBadge, words = words)
+        }
+        // (the bar, whose wave moves by itself, under the rows and not one of their picture)
+        if (!bare) SeekPart()
+        @Composable fun RowsPart() {
+        val titleText = words.title
+        Label(titleText, rows[Part.TITLE], fg, shadow, bold = true, mark = "title", flow = true, words = words)
+        Label(artistText, artistShown, fg.copy(alpha = if (!bare) 0.7f else BareInk.ARTIST), shadow, mark = "artist", onTap = actions::artist, words = words)
+        // (old elapsed / remain: Ui.medium)
+        Label(time(pos), rows[Part.ELAPSED], small, shadow, weight = FontWeight.Medium)
+        // (old FoldBar's time: Ui.regular)
+        // (Settings > 재생 > 남은 시간 대신 전체 길이, old showTotal; the folded card keeps the time left, as old FoldBar)
+        val total = com.oneuibook.siren.next.settings.Looks.showTotal && fk <= 0.5f
+        Label(com.oneuibook.siren.next.settings.Looks.endTime(dur, pos, ::time, total), rows[Part.REMAIN], small, shadow, align = TextAlign.End, weight = if (fk > 0.5f) FontWeight.Normal else FontWeight.Medium)
+        if (!bare) QualityPart()
         val on = fg
         if (line) {
             fun ink(p: com.oneuibook.siren.next.state.Panel) = if (panel == p) Color.White else fg
@@ -401,6 +402,10 @@ fun Plateau(
                 if (!bare) Color(TRACK) else Color.White.copy(alpha = BareInk.TRACK), fg)
         }
         }
+        if (!bare) Box(Modifier.fillMaxSize().pictureWhile(com.oneuibook.siren.next.look.Without.PLATEAU_PICTURE, moves)) { RowsPart() }
+        // (§3: the rows over the mirror with the lyric preview's letter shadow, round what moves by itself too: the bar's
+        // wave and the quality's rainbow)
+        else Shaded(MovingRows.reach(bar, qualityItem, qualityNameShown, words, densityNow), { SeekPart(); QualityPart() }) { RowsPart() }
     }
 }
 
@@ -591,7 +596,7 @@ private fun DrawScope.seekBar(frac: Float, wave: Float, now: Long, thick: Boolea
         val light = mix(accent, Color.White, 0.5f)
         val cols = listOf(light.copy(alpha = 112 / 255f), Color.White.copy(alpha = 144 / 255f), accent.copy(alpha = 144 / 255f))
         for (layer in 0 until 3) {
-            val amp = min(23f.dp.toPx() * (1 - layer * .14f) * wave, len * 0.5f)
+            val amp = min(SeekWave.HEIGHT.dp.toPx() * (1 - layer * .14f) * wave, len * 0.5f)
             drawPath(wavePath(len, y, amp, phase, layer, lift), cols[layer])
         }
     }
@@ -611,6 +616,26 @@ private fun DrawScope.seekBar(frac: Float, wave: Float, now: Long, thick: Boolea
  */
 internal object SeekWave {
     fun k(row: Float, playing: Float, scrubbing: Boolean, on: Boolean): Float = if (!on || scrubbing) 0f else row * playing
+
+    /** The wave's height over the line, dp; what it does under it, and the handle with its glow under a finger, is less. */
+    const val HEIGHT = 23f
+}
+
+/** How far down from the rows' top the ones that move by themselves draw: the bar and the quality line ([Shaded]). */
+internal object MovingRows {
+    /** Round the quality line's box, dp: letters taller than it, and their own soft shadow. */
+    const val LETTERS = 8f
+
+    /** The first and the last px of those that show; null: none does. Read while drawing (the song's line moves there). */
+    fun reach(bar: PlateauRows.Item, quality: PlateauRows.Item, byName: PlateauRows.Item, words: SongWords, density: Float): () -> ClosedFloatingPointRange<Float>? = {
+        var from = Float.MAX_VALUE; var to = -Float.MAX_VALUE
+        fun add(t: Float, b: Float) { from = minOf(from, t); to = maxOf(to, b) }
+        // (a pixel more for soft edges)
+        if (bar.alpha > 0f) add(bar.box.cy - SeekWave.HEIGHT - 1f / density, bar.box.cy + SeekWave.HEIGHT + 1f / density)
+        if (quality.alpha > 0.01f) add(quality.box.t - LETTERS, quality.box.b + LETTERS)
+        if (byName.alpha > 0.01f) { val off = words.off; add(byName.box.t - LETTERS + off, byName.box.b + LETTERS + off) }
+        if (from > to) null else from * density..to * density
+    }
 }
 
 /** One wave layer over the played part (old MediaWave height, eased at both ends). */

@@ -89,6 +89,21 @@ object Moving {
     /** The calling thread, about to make something ahead, waits for a rest (the main thread never waits). */
     fun awaitRest() = await(REST_MOST_MS) { toRest(it) }
 
+    private val givesWay = ThreadLocal<Boolean>()
+
+    /**
+     * Does [work], made ahead and long (a mirror sheet is about a second of one core), so that it stands back in its middle
+     * too: begun at a rest, it went on into the movement after it (docs/PLAYER_STUTTER_PLAN.md §10.4). It rests wherever it
+     * calls [breath].
+     */
+    fun <T> givingWay(work: () -> T): T {
+        givesWay.set(true)
+        try { return work() } finally { givesWay.remove() }
+    }
+
+    /** Within a long piece of work, every few rows of a picture: made ahead ([givingWay]) it waits here for a rest; anything else goes on. */
+    fun breath() { if (givesWay.get() == true) awaitRest() }
+
     /** As [awaitRest], where a page is on its way now: what an opened page has looked up elsewhere, which comes long after it anyway. */
     fun awaitPage() { if (paging) awaitRest() }
 
