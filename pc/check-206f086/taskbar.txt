@@ -1,0 +1,2 @@
+in the tray at 790,720 32x48, buttons placed 2
+back: active true, in the tray at 790,720 32x48, buttons placed 3
