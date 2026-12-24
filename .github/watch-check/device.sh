@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Siren's watch app sent from an emulated phone to an emulated watch, whose wireless debugging is Android's own:
-# device.sh <phone.apk> <out dir>. The phone is emulator-5554, the watch emulator-5556.
+# device.sh <phone.apk> <a newer watch.apk> <out dir>. The phone is emulator-5554, the watch emulator-5556.
 set -u
-APK=$1; OUT=$2; PKG=io.github.ihaival.siren.next; mkdir -p "$OUT"; bad=0
+APK=$1; NEXT=$2; OUT=$3; PKG=io.github.ihaival.siren.next; mkdir -p "$OUT"; bad=0
 P="adb -s emulator-5554"; W="adb -s emulator-5556"; CODE=314159
 note() { echo "$1"; echo "$1" >> "$OUT/result.txt"; }
 check() { if [ "$1" = "$2" ]; then note "PASS $3: $2"; else bad=1; note "FAIL $3: $2, not $1"; fi; }
@@ -74,6 +74,7 @@ check "$MINE" "$(there)" "the build on the watch"
 # (the first time its question about notifications may stand over it)
 has "WatchActivity" "$($W shell dumpsys activity activities | grep -m1 -oE 'ActivityRecord.*/com.oneuibook.siren.next.wear.WatchActivity[^}]*' | tr -d '\r')" "Siren is open on the watch"
 sleep 3; check 0 "$($W shell settings get global adb_wifi_enabled | tr -d '\r')" "wireless debugging on the watch"
+has "allow" "$($W shell cmd appops get $PKG REQUEST_INSTALL_PACKAGES | tr -d '\r' | tr '\n' ' ')" "the watch's Siren may update itself"
 note "INFO keys the watch keeps: $($W shell cat /data/misc/adb/adb_temp_keys.xml 2> /dev/null | tr -cd '[:print:]' | grep -o 'Siren' | sort | uniq -c | tr -s ' \n' ' ')"
 note "== again, without digits"
 wireless "$W" 0; reach "$W"
@@ -100,6 +101,48 @@ app 120 watch --es connect 41000
 has "OTHER_KEY" "$SAID" "it is not written over"
 app 120 watch --es connect 41000 --es anew 1
 has "Sent(quiet=false)" "$SAID" "taken off first, by the user's word"; check "$MINE" "$(there)" "the build on the watch"
+note "== a newer one, put in its place by the watch's Siren itself"
+WA=$PKG/com.oneuibook.siren.next.wear.WatchActivity
+give() { $W logcat -c; $W shell input keyevent KEYCODE_WAKEUP; $W shell am start -S -W -n $WA --es ci "$1" --es build "$2" --es ask "${3:-0}" > /dev/null; }
+words() { $W logcat -d -s SirenCI | grep -oE 'update [A-Z]+( .*)?$' | tr -d '\r' | cut -c8- | sed 's/ *$//' | paste -sd, -; }
+await() { for _ in $(seq 1 "$1"); do case ",$(words)," in *",$2"*) return;; esac; sleep 1; done; }
+top() { $W shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|ResumedActivity' | tr -d '\r' | grep -oE '[A-Za-z0-9_.]+/[A-Za-z0-9_.]+' | head -1; }
+picture() { $W exec-out screencap -p > "$OUT/$1.png"; $W shell uiautomator dump /sdcard/u.xml > /dev/null 2>&1; $W shell cat /sdcard/u.xml > "$OUT/$1.xml"; note "INFO $1: $(top): $(grep -oE 'text="[^"]+"' "$OUT/$1.xml" | cut -c7- | tr -d '"' | paste -sd'|' -)"; }
+press() { # <picture> <regex of the text>
+  local b; b=$(python3 - "$OUT/$1.xml" "$2" <<'P'
+import re, sys
+s = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+for n in re.findall(r"<node [^>]*>", s):
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    if b and any(re.fullmatch(sys.argv[2], t, re.I) for t in re.findall(r' (?:text|content-desc)="([^"]+)"', n)):
+        x = list(map(int, b.groups())); print((x[0] + x[2]) // 2, (x[1] + x[3]) // 2); break
+P
+); [ -n "$b" ] && $W shell input tap $b; note "INFO pressed ${b:-nothing}"; }
+$W push "$NEXT" /data/local/tmp/next-watch.apk > /dev/null; $W shell chmod 644 /data/local/tmp/next-watch.apk
+$W shell pm grant $PKG android.permission.POST_NOTIFICATIONS
+unzip -o -q "$APK" assets/watch/siren-watch.apk -d /tmp/x
+older() { $W install -r -d /tmp/x/assets/watch/siren-watch.apk | tail -1; sleep 3; check "$MINE" "$(there)" "the older one again"; }
+NEWER=$((MINE + 1))
+give here $NEWER; await 20 LATER
+check "LATER" "$(words)" "it waits while Siren is open there"; check "$MINE" "$(there)" "the build on the watch"
+B=$(date +%s); $W shell input keyevent KEYCODE_HOME; await 60 IN
+check "LATER,HERE,IN" "$(words)" "nothing is asked, and the new one says it runs"; check "$NEWER" "$(there)" "the build on the watch"
+note "INFO $(($(date +%s) - B)) s from closing Siren; on top: $(top)"
+has "allow" "$($W shell cmd appops get $PKG REQUEST_INSTALL_PACKAGES | tr -d '\r' | tr '\n' ' ')" "the next one may go the same way"
+check "" "$($W shell ls /data/data/$PKG/files/ | tr -d '\r' | grep update)" "what was sent is not kept"
+note "== over a channel, from the watch to itself"
+older; give loop $NEWER; await 40 LATER; $W shell input keyevent KEYCODE_HOME; await 40 IN
+note "INFO loop: $($W logcat -d -s SirenCI | grep -o 'update .*' | tr -d '\r' | cut -c8- | paste -sd';' - | cut -c1-400), build $(there)"
+note "== a watch that asks"
+older; give here $NEWER 1; await 20 LATER; $W shell input keyevent KEYCODE_HOME; await 30 TAP
+check "LATER,HERE,TAP" "$(words)" "the phone hears that the watch asks"
+has "channel=update" "$($W shell dumpsys notification --noredact | tr -d '\r' | grep -o "pkg=$PKG.*channel=update" | head -1 | cut -c1-200)" "a notification leads there"
+$W shell am start -W -n $WA > /dev/null; sleep 6; picture ask
+press ask 'install|update|ok|allow|yes|continue'; await 60 IN; sleep 2; picture asked
+check "$NEWER" "$(there)" "one tap does it"
+note "== a watch that lets Siren install nothing"
+$W shell cmd appops set $PKG REQUEST_INSTALL_PACKAGES deny; give here $((NEWER + 1)); await 20 BARRED
+check "BARRED" "$(words)" "the phone hears it before anything is sent"
 note "== a phone is no watch"
 wireless "$P" 1; reach "$P"
 app 90 watch --es pair 37000 --es connect 41000 --es code $CODE
