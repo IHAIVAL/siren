@@ -50,6 +50,12 @@ class SoloistRulesTest {
         assertNull(why(zip(exe)))
     }
 
+    @Test fun `a program file is known by what it begins with`() {
+        fun of(b: ByteArray) = SoloistZip.runs(File(dir, "x.txt").apply { writeBytes(b) })
+        assertEquals(listOf(true, true, false, false, false), listOf("MZ", "MZ\u0090", "M", "", "# MZ").map { of(it.toByteArray(Charsets.ISO_8859_1)) })
+        assertTrue(SoloistZip.runs(File(dir, "not there")))
+    }
+
     @Test fun `a link in the zip is refused`() {
         val f = zip("soloist.exe" to ByteArray(4), "also" to "/etc/passwd".toByteArray())
         RandomAccessFile(f, "rw").use { r ->

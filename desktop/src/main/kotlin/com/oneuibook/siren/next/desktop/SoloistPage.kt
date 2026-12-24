@@ -64,10 +64,14 @@ fun SoloistPage(app: PcApp) {
     Caption(stringResource(R.string.sol_key_page_note))
 
     Group(stringResource(R.string.sol_2)) {
-        GroupRow(stringResource(R.string.sol_file_page), BIcon.GLOBE, "developer.spotify.com", { open(SoloistView.FILE_PAGE) })
+        GroupRow(words(v.fetch), BIcon.DOWNLOAD, v.file?.let { words(it) }, { if (s.job == Job.FETCH) s.stopFetching() else s.fetch() })
         GroupSeparator()
         val title = stringResource(R.string.sol_file_pick)
-        GroupRow(title, BIcon.DOWNLOAD, v.file?.let { words(it) }, { if (s.job == null) pickZip(title)?.let(s::take) })
+        GroupRow(title, BIcon.STORAGE, onClick = { if (s.job == null) pickZip(title)?.let(s::take) })
+        GroupSeparator()
+        GroupRow(stringResource(R.string.sol_file_page), BIcon.GLOBE, "developer.spotify.com", { open(SoloistView.FILE_PAGE) })
+        GroupSeparator()
+        GroupRow(stringResource(R.string.sol_notices), BIcon.GLOBE, "developer.spotify.com", { open(SoloistView.NOTICES_PAGE) })
     }
     Caption(stringResource(R.string.sol_file_note))
 
