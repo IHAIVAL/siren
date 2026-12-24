@@ -14,6 +14,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.overscroll
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.semantics.horizontalScrollAxisRange
@@ -192,11 +193,15 @@ fun SectionTitle(text: String, number: Int = 0, modifier: Modifier = Modifier, /
     }
 }
 
+/** Where a page's cover and columns begin and end when its songs stand in a table ([TablePage]): what lies between them stands there too. */
+internal val LocalPageEdge = compositionLocalOf<Dp?> { null }
+
 /** Grey caption under a section (old Widgets.caption). */
 @Composable
 fun Caption(text: String) {
     val look = LocalLook.current
-    BasicText(text, Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 12.dp), style = Type.caption.copy(color = look.text2))
+    val edge = LocalPageEdge.current ?: 24.dp
+    BasicText(text, Modifier.fillMaxWidth().padding(start = edge, end = edge, top = 8.dp, bottom = 12.dp), style = Type.caption.copy(color = look.text2))
 }
 
 /**

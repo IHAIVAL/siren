@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -122,7 +123,8 @@ internal fun MoodsRow(m: BrowseModel, title: Int, number: Int, moods: List<YtmLi
     if (moods.isEmpty()) return
     Column {
         SectionTitle(stringResource(title), number, mark = Source.YTM)
-        LazyRow(Modifier.testTag(TAG_MOODS).padding(top = 2.dp, bottom = 2.dp), contentPadding = PaddingValues(horizontal = PAGE_MARGIN.dp),
+        val rail = rememberLazyListState()
+        LazyRow(Modifier.testTag(TAG_MOODS).padding(top = 2.dp, bottom = 2.dp).mouseRail(rail), rail, contentPadding = PaddingValues(horizontal = PAGE_MARGIN.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(moods, key = { it.browseId + it.params }) { l -> Chip(l.title, false) { m.open(Route.Listing(l.title, YtmHome.kind(l))) } }
         }

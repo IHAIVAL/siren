@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The song table (docs/PC_REBUILD_PLAN.md §3.4) -->
+    <string name="table_added">Date added</string>
+    <string name="table_find">Find in this list</string>
+    <string name="table_none">Nothing in this list matches</string>
+    <string name="day_today">Today</string>
+    <string name="day_yesterday">Yesterday</string>
+    <string name="days_ago">%d days ago</string>
+    <!-- How a day is written (java.time patterns): this year's, and an earlier one's -->
+    <string name="day_date">MMM d</string>
+    <string name="day_date_year">MMM d, yyyy</string>
+</resources>

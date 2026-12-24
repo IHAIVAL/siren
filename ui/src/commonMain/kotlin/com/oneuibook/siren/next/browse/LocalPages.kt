@@ -299,12 +299,25 @@ fun LocalListPage(m: BrowseModel, a: BrowseActions, group: BrowseItem?, padding:
     val net = com.oneuibook.siren.next.settings.netMusic()
     LaunchedEffect(Unit) { if (!st.loaded) lib.load(); net?.check() }
     val sort = rememberLocalSort(m, LIST_SORT)
+    // (a table sorts by its columns' names)
+    val table = tabled()
+    val order = if (table) LIST_SORT.first else sort.value
     val show = LocalPages.showing(m)
     val shelves = if (shelf == null) null else LocalShelves.remembered(lib)
-    val tracks = remember(st.songs, sort.value, show, shelves) {
-        LocalLibrary.sorted(LocalLibrary.shown(if (shelf == null) st.songs else LocalShelves.songs(st.songs, shelves.orEmpty(), shelf), show), sort.value)
+    val tracks = remember(st.songs, order, show, shelves) {
+        LocalLibrary.sorted(LocalLibrary.shown(if (shelf == null) st.songs else LocalShelves.songs(st.songs, shelves.orEmpty(), shelf), show), order)
     }
     val items = remember(tracks) { tracks.map(LocalLibrary::item) }
+    if (table) {
+        ListTable(m, a, title, stringResource(R.string.source_local), BIcon.NOTE, padding, rememberLocalTable(m, items), localDoes(a, tracks, null, title.takeIf { shelf != null }), { it.item.id in checks }, root,
+            before = { if (st.songs.isNotEmpty()) with(LocalPages) { showChips(m, show) } },
+            after = {
+                if (with(LocalPages) { blocked(m, st, a) }) return@ListTable
+                if (shelf != null && shelves == null) item(key = "wait") { Skeleton.TableRows(DETAIL_STANDINS, TableCols.side(pageW())) }
+                else if (items.isEmpty()) item(key = "empty") { Caption(stringResource(R.string.empty)) }
+            })
+        return
+    }
     val play = localPlay(a, tracks, null, title.takeIf { shelf != null })
     PageFrame(title, padding, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null) {
         if (with(LocalPages) { blocked(m, st, a) }) return@PageFrame
@@ -361,7 +374,7 @@ internal fun LocalChips(of: LocalSort, sort: MutableState<String>, nets: List<St
 
 /** "기기에 저장" for the songs [nets] of an album or artist: how far it is while they come, the check once all are here; a tap on either takes them off. */
 @Composable
-private fun KeepChip(net: com.oneuibook.siren.next.net.NetMusic, nets: List<String>) {
+internal fun KeepChip(net: com.oneuibook.siren.next.net.NetMusic, nets: List<String>) {
     val st by net.keep.state.collectAsState()
     val (picked, here) = remember(st, nets) { nets.count(net.keep::wanted) to nets.count(net.keep::has) }
     val all = picked == nets.size

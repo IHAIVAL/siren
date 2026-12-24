@@ -15,7 +15,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
@@ -24,6 +23,8 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.desktop.ffi.dressTitleBar
 import com.oneuibook.siren.next.desktop.ffi.fillScreen
 import com.oneuibook.siren.next.desktop.ffi.nameProcess
+import com.oneuibook.siren.next.desktop.meter.Meter
+import com.oneuibook.siren.next.desktop.meter.StartTimes
 import com.oneuibook.siren.next.settings.PcSettings
 import com.oneuibook.siren.next.ui.PlayerMotion
 import kotlinx.coroutines.Dispatchers
@@ -36,8 +37,6 @@ import java.awt.Rectangle
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 import java.io.File
-import java.time.Duration
-import java.time.Instant
 import javax.imageio.ImageIO
 import kotlin.system.exitProcess
 
@@ -45,7 +44,7 @@ import kotlin.system.exitProcess
 const val VERSION = "0.8.3"
 
 /**
- * `--check <folder>`: what CI runs, see [SelfCheck]; `--tour <folder>`: what the build runs, see [Tour]; `--place <pid>` and
+ * `--check <folder>` and `--shots <folder> <size>`: what CI runs, see [SelfCheck] and [Shots]; `--tour <folder>`: what the build runs, see [Tour]; `--place <pid>` and
  * `--uninstall`: Siren's way onto this PC and away from it, see [PcPlace]; otherwise the app. `--within <folder>`: with all that is
  * its own in that folder, for the check of those ways.
  */
@@ -55,21 +54,28 @@ fun main(args: Array<String>) {
 }
 
 private fun siren(args: Array<String>) {
+    Meter.start.mark("java")
     Libraries.find()
     fun after(asked: String) = args.indexOf(asked).takeIf { it >= 0 }?.let { args.getOrElse(it + 1) { "." } }
     val check = after("--check")?.let(::File)
     val tour = after("--tour")?.let(::File)
+    val shots = after("--shots")?.let(::File)
     val within = after("--within")?.let(::File)
-    val dir = (check ?: tour ?: within)?.resolve("data") ?: PcApp.dataDir
-    val home = PcPlace.of(within ?: check ?: tour)
+    val dir = (check ?: tour ?: shots ?: within)?.resolve("data") ?: PcApp.dataDir
+    val home = PcPlace.of(within ?: check ?: tour ?: shots)
     // (Windows then knows the window, its place in the taskbar and the music by the entry in the Start menu)
     if (home.installed) runCatching { nameProcess(PcPlace.ID) }
     if ("--place" in args) return placing(home, asked(after("--place")), dir)
     if ("--uninstall" in args) return leaving(home, dir)
     val one = OnlyOne.of(dir) ?: return
+    Meter.start.mark("libraries")
+    Meter.begin()
     var made: PcApp? = null
     EventQueue.invokeAndWait { made = PcApp(dir, home = home) }
     val app = made!!
+    Meter.start.mark("app")
+    val starts = (app.settings.int(STARTS) ?: 0) + 1
+    app.settings[STARTS] = "$starts"
     PcSettings.page = { _, page, padding, root -> PcSettingsPage(app, page, padding, root) }
     Toast.shown = { app.browse.menu.say(it) }
     // (never larger than the screen: a handheld has 1280×720 dp, less its taskbar)
@@ -104,7 +110,7 @@ private fun siren(args: Array<String>) {
         }
         fun quit() { remembered(); app.close(); exitApplication() }
         // (out here: nothing inside a hidden window is asked again until it is back)
-        LaunchedEffect(state.isMinimized, shown) { app.visible = shown && !state.isMinimized; app.browse.onScreen(app.visible) }
+        LaunchedEffect(state.isMinimized, shown) { app.visible = shown && !state.isMinimized; Meter.frames.seen = app.visible; app.browse.onScreen(app.visible) }
         LaunchedEffect(Unit) {
             app.tray.show = { shown = true; state.isMinimized = false; calls++ }
             app.tray.quit = ::quit
@@ -113,26 +119,29 @@ private fun siren(args: Array<String>) {
                 when (one.called()) { OnlyOne.Call.SHOW -> app.tray.show(); OnlyOne.Call.QUIT -> quit(); null -> {} }
             }
         }
-        Window(
-            onCloseRequest = { if (app.tray.keeps) { remembered(); shown = false } else quit() },
+        SirenWindow(
+            state = state,
             visible = shown,
             title = "Siren",
-            state = state,
+            smallest = Dimension(MIN_W, MIN_H),
+            drawing = Meter.drawing,
+            onClose = { if (app.tray.keeps) { remembered(); shown = false } else quit() },
             onPreviewKeyEvent = app.shortcuts::first,
             // (what a text field did not take)
             onKeyEvent = app.shortcuts::rest,
+            // (the phone's icon: next/src/main/res/drawable/ic_launcher_siren_*.xml)
+            first = { it.iconImage = ImageIO.read(PcApp::class.java.getResource("/siren.png")) },
         ) {
-            remember {
-                window.minimumSize = Dimension(MIN_W, MIN_H)
-                // (the phone's icon: next/src/main/res/drawable/ic_launcher_siren_*.xml)
-                window.iconImage = ImageIO.read(PcApp::class.java.getResource("/siren.png"))
-            }
+            remember { Meter.drawing.on(window); Meter.drawing.onFirst = { Meter.start.mark(StartTimes.WINDOW) } }
             if (check != null) LaunchedEffect(Unit) { SelfCheck(app, check).run(window) }
             LaunchedEffect(Unit) {
                 // (the second is asked for when the first one has been drawn)
                 repeat(2) { withFrameNanos {} }
-                app.startMs = Duration.between(ProcessHandle.current().info().startInstant().orElse(Instant.now()), Instant.now()).toMillis()
+                Meter.start.mark(StartTimes.SCREEN)
+                Meter.thread.started = true
                 home.isUp()
+                app.settings[START_LOG] = StartTimes.log(app.settings[START_LOG], Meter.start[StartTimes.SCREEN]!!)
+                app.sayIfSoftware(Meter.drawing.software)
                 app.lookForMissing()
                 if (FELL_BACK in args) app.fellBack(after(FELL_BACK)?.takeUnless { it.startsWith("-") || it == "." })
                 // (once the start is over: what an update left behind goes, and a newer one is looked for)
@@ -168,6 +177,7 @@ private fun siren(args: Array<String>) {
             val scope = rememberCoroutineScope()
             val motion = remember { PlayerMotion(scope) }
             if (tour != null) LaunchedEffect(Unit) { Tour(app, motion, tour).run(window) }
+            if (shots != null) LaunchedEffect(Unit) { Shots(app, motion, shots, args.last()).run(window) }
             PcShell(app, screen = screen.width.toFloat() to screen.height.toFloat(), given = motion)
         }
     }
@@ -176,5 +186,8 @@ private fun siren(args: Array<String>) {
 /** 0xRRGGBB. */
 private fun Color.rgb(): UInt = (toArgb() and 0xFFFFFF).toUInt()
 
+/** How often Siren was opened on this PC, and how long the last times took. */
+internal const val STARTS = "starts"
+internal const val START_LOG = "start_log"
 private const val MIN_W = 420
 private const val MIN_H = 560

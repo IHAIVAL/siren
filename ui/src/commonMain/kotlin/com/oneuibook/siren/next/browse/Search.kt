@@ -227,10 +227,18 @@ fun SearchPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
             if (k != top) { if (top.isNotEmpty()) { state.requestScrollToItem(0); taps.value = SearchTaps(m, a, s) }; top = k }
         }
     }
+    // (the songs alone, where there is room for a table: composed anew as they come, not as letters do)
+    val room = tabled()
+    val found by remember(room) { computedStateOf { if (room) ui.takeIf { it.view == SearchUi.View.RESULTS && it.kind == SearchKind.SONGS }?.rows?.takeIf { it.isNotEmpty() } else null } }
+    val table = found?.let { SearchParts.table(m, a, it, taps.value, liked, state) }
     Box(Modifier.fillMaxSize()) {
-        PageFrame(stringResource(R.string.search), padding, state = state, titleStart = TITLE_START.dp) {
+        PageFrame(stringResource(R.string.search), padding, state = state, titleStart = TITLE_START.dp) page@{
             val u = ui
             val t = taps.value
+            if (table != null && u.view == SearchUi.View.RESULTS) {
+                table.t.count(this, before = 1) { item(key = "filters") { SearchParts.Filters(s, u) }; with(SearchParts) { results(u, s, t, m, a, liked, table) } }
+                return@page
+            }
             item(key = "filters") { SearchParts.Filters(s, u) }
             when (u.view) {
                 // (no genres where Spotify isn't searched: its tiles are Spotify searches)

@@ -39,9 +39,11 @@ class PcDeskTest : PcWindowRig() {
 
     @Test fun `a finger drags a list, the mouse does not but its wheel moves it`() {
         val at = album()
-        draw(700f, 600f, 300f, finger = false)
+        draw(700f, 606f, 300f, finger = false)
         mouse(PointerEventType.Exit, 700f, 300f)
-        assertTrue("the mouse dragged it", alike(at, shot("desk_mouse_drag"), x = 320..1200) > 0.98)
+        // (its press picks the row it is on, which is lit from 583 to 629)
+        val held = shot("desk_mouse_drag")
+        for (y in listOf(100..580, 632..700)) assertTrue("the mouse dragged it", alike(at, held, x = 320..1200, y = y) > 0.98)
         mouse(PointerEventType.Move, 700f, 400f)
         repeat(3) { mouse(PointerEventType.Scroll, 700f, 400f, wheel = 1f) }
         mouse(PointerEventType.Exit, 700f, 400f)
@@ -83,7 +85,7 @@ class PcDeskTest : PcWindowRig() {
 
     @Test fun `the player's buttons are lit, its menu comes out of its button, and its queue has a bar`() {
         album()
-        click(700f, ROW)
+        twice(700f, ROW)
         mouse(PointerEventType.Move, 700f, 700f)
         val at = shot("desk_player", 2f)
         mouse(PointerEventType.Move, 1170f, 670f)
@@ -110,13 +112,13 @@ class PcDeskTest : PcWindowRig() {
         mouse(PointerEventType.Move, 700f, ROW)
         val lit = shot("desk_lit", 0.5f)
         assertNotEquals(at.getColor(700, ROW.toInt()), lit.getColor(700, ROW.toInt()))
-        assertEquals(at.getColor(700, ROW.toInt() + 66), lit.getColor(700, ROW.toInt() + 66))
-        mouse(PointerEventType.Move, 700f, ROW + 66)
+        assertEquals(at.getColor(700, ROW.toInt() + 46), lit.getColor(700, ROW.toInt() + 46))
+        mouse(PointerEventType.Move, 700f, ROW + 46)
         assertEquals(at.getColor(700, ROW.toInt()), shot("desk_lit_next", 0.5f).getColor(700, ROW.toInt()))
         // (a finger lights nothing)
-        mouse(PointerEventType.Exit, 700f, ROW + 66)
+        mouse(PointerEventType.Exit, 700f, ROW + 46)
         tap(1250f, 38f)
-        assertEquals(at.getColor(700, ROW.toInt() + 66), shot("desk_finger_unlit", 0.5f).getColor(700, ROW.toInt() + 66))
+        assertEquals(at.getColor(700, ROW.toInt() + 46), shot("desk_finger_unlit", 0.5f).getColor(700, ROW.toInt() + 46))
     }
 
     @Test fun `the right button opens a song's menu beside the mouse`() {
@@ -139,17 +141,23 @@ class PcDeskTest : PcWindowRig() {
         assertNull(menus.shown)
         assertEquals(Tab.SONGS, app.browse.tab)
         // (⋯ and a finger's hold have the same)
-        click(1250f, ROW)
+        click(1225f, ROW)
         shot("desk_menu_more", 0.6f)
         assertEquals(pop.entries.map { it.title }, (menus.shown as MenuHost.Pop).entries.map { it.title })
         key(Key.Escape)
         shot("desk_menu_more_esc", 0.6f)
         // (opened by the keyboard, it comes out of the button the keyboard is at)
+        // (▶, shuffle, the find field, the four names, and the first song: it has the frame, and the arrows take it along)
+        fun framed(b: Bitmap, y: Float) = !near(b.getColor(700, y.toInt() - 22), b.getColor(700, y.toInt() - 16))
         repeat(8) { key(Key.Tab) }
+        shot("desk_first_row", 0.4f).let { assertTrue(framed(it, ROW - 46)); assertFalse(framed(it, ROW)) }
+        key(Key.DirectionDown); key(Key.DirectionDown)
+        shot("desk_third_row", 0.4f).let { assertTrue(framed(it, ROW + 46)); assertFalse(framed(it, ROW - 46)) }
+        key(Key.Tab)
         key(Key.Enter)
         shot("desk_menu_keys", 0.6f)
         val at = (menus.shown as MenuHost.Pop).anchor
-        assertTrue("$at", at.left in 1230f..1270f)
+        assertTrue("$at", at.left in 1210f..1240f && at.top == ROW + 46)
     }
 
     @Test fun `a narrow window has the phone's sheet`() {
@@ -199,7 +207,7 @@ class PcDeskTest : PcWindowRig() {
 
     @Test fun `the window's keys`() {
         album()
-        click(700f, ROW)
+        twice(700f, ROW)
         shot("desk_playing", 2f)
         val song = app.store.value.track
         assertNotNull(song)
@@ -295,7 +303,7 @@ class PcDeskTest : PcWindowRig() {
 
     private companion object {
         /** The middle of the second song's row, and of the scroll bar. */
-        const val ROW = 346f
+        const val ROW = 330f
         const val BAR_X = 1275
     }
 }

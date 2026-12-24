@@ -12,8 +12,11 @@ import com.oneuibook.siren.next.core.ffi.writeTestWav
 import com.oneuibook.siren.next.desktop.ffi.MediaButton
 import com.oneuibook.siren.next.desktop.ffi.TaskbarButton
 import com.oneuibook.siren.next.desktop.ffi.memory
+import com.oneuibook.siren.next.desktop.meter.Meter
+import com.oneuibook.siren.next.desktop.meter.StartTimes
 import com.oneuibook.siren.next.spotify.UrlHttp
 import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.ui.Dock
 import com.oneuibook.siren.next.ytm.Ytm
 import com.oneuibook.siren.next.ytm.YtmAuth
 import com.oneuibook.siren.next.ytm.YtmBotGuard
@@ -92,6 +95,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         app.update.look()
         waitFor(30) { app.update.step.value.let { it != PcUpdate.Step.Idle && it != PcUpdate.Step.Asking } }
         if (app.update.step.value == PcUpdate.Step.Asking) wrong += "the look for a newer version did not end"
+        measured()
         File(out, "report.txt").writeText(app.report() + "\n\n" + (if (wrong.isEmpty()) "OK" else wrong.joinToString("\n") { "FAIL $it" }) + "\n")
         app.close()
         exitProcess(if (wrong.isEmpty()) 0 else 1)
@@ -99,7 +103,9 @@ class SelfCheck(private val app: PcApp, private val out: File) {
 
     /**
      * The mouse, which leaves the list where it is and turns it with its wheel; the way a finger's drag goes (the machine has none,
-     * so its mouse is taken for one); the right button's menu, the whole screen and back, and the mouse's button back.
+     * so its mouse is taken for one); the right button's menu; a song found by what is typed, the player put away and brought back,
+     * and two presses that play a song;
+     * the whole screen and back, and the mouse's button back.
      */
     private suspend fun hands(window: ComposeWindow) {
         onWindow { window.toFront() }
@@ -114,7 +120,11 @@ class SelfCheck(private val app: PcApp, private val out: File) {
             for (i in 1..20) robot.mouseMove(at.x + w / 4, at.y + h * 3 / 4 - h * i / 40)
             robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK)
         }
+        fun press(y: Int, x: Int = at.x + w / 4) { robot.mouseMove(x, y); robot.mousePress(InputEvent.BUTTON1_DOWN_MASK); robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK) }
+        // (the song that is pulled at later is picked already: it looks the same afterwards)
+        press(at.y + h * 3 / 4)
         val before = seen("songs") ?: return
+        if (app.store.value.track != null) wrong += "one press played a song"
         if (!app.touch.startsWith("ok, ") || "every" in app.touch) wrong += "touch: ${app.touch}"
         pull()
         // (nothing on the page moves by itself. A list turned by whole rows differs only in the songs' numbers)
@@ -134,6 +144,32 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         fun key(k: Int) { robot.keyPress(k); robot.keyRelease(k) }
         key(KeyEvent.VK_ESCAPE)
         delay(700)
+        fun find() { robot.keyPress(KeyEvent.VK_CONTROL); key(KeyEvent.VK_F); robot.keyRelease(KeyEvent.VK_CONTROL) }
+        find(); delay(500)
+        key(KeyEvent.VK_1); key(KeyEvent.VK_2); delay(500)
+        seen("find")
+        key(KeyEvent.VK_DOWN); key(KeyEvent.VK_ENTER)
+        waitFor(5) { app.store.value.track != null }
+        if (app.store.value.track?.title != "곡 12") wrong += "Ctrl+F, 12, down, Enter played ${app.store.value.track?.title}"
+        // (the player has come up beside the pages. Put away it leaves its bar, and a press there brings it back)
+        delay(1500)
+        key(KeyEvent.VK_ESCAPE)
+        val away = seen("away") ?: return
+        val bar = Dock.drawn?.mini
+        if (bar == null) wrong += "the player put away left no music bar"
+        else {
+            press((at.y + bar.cy).toInt(), (at.x + PcLayout.library(w.toFloat(), w.toFloat(), app.layout.narrow) + bar.cx).toInt())
+            if (alike(away, seen("brought_back") ?: return) > 0.9) wrong += "its bar did not bring the player back"
+            key(KeyEvent.VK_ESCAPE); delay(1500)
+        }
+        // (what was typed is taken away, or an empty field is left: one Esc more would go back a page)
+        find(); delay(500)
+        key(KeyEvent.VK_ESCAPE); delay(700)
+        press(at.y + h / 2); press(at.y + h / 2)
+        // (that one was found alone; now the others are there to go on with)
+        waitFor(5) { app.queueEntries().size > 1 }
+        if (app.queueEntries().size <= 1) wrong += "two presses played nothing"
+        seen("played")
         val was = window.bounds
         key(KeyEvent.VK_F11)
         delay(1500)
@@ -229,6 +265,13 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         if (spotify.widevine != "yes") wrong += "no Widevine: ${spotify.widevine}"
         if (spotify.errors.none { it.startsWith("authentication_error:") }) wrong += "Spotify's player did not get as far as the sign-in"
         app.auth.logout()
+    }
+
+    /** The app's record of itself, which is all that somebody whose PC is slow can send: it has to have seen the start, the wheel and what draws. */
+    private fun measured() {
+        if ((Meter.frames.of("scroll")?.first ?: 0) < 5) wrong += "the wheel's frames were not counted: ${Meter.frames.lines()}"
+        if (Meter.drawing.software == null) wrong += "not known what draws the window"
+        for (step in listOf("java", "libraries", "app", StartTimes.WINDOW, StartTimes.SCREEN)) if (Meter.start[step] == null) wrong += "the start has no \"$step\": ${Meter.start.line()}"
     }
 
     /** What Soloist needs of the finished app and of Windows (Soloist itself is never here, and is off): its socket, who signed a file, a level in the mixer. */

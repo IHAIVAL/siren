@@ -95,6 +95,15 @@ jobs:
           Start-Process -WorkingDirectory C:\ "$to\Siren\Siren.cmd" -ArgumentList '--check', "$PWD\out"
           foreach ($i in 1..84) { Start-Sleep 5; if (!(Get-Process javaw -ErrorAction SilentlyContinue)) { break } }
           if (!(Test-Path out/report.txt)) { Write-Host '::error::the app did not report'; exit 1 }
+      # (as on the user's PCs, 100, 125 and 150 %: the real window, and what the app measured of itself meanwhile)
+      - name: How it looks and moves at each scale
+        id: shots
+        continue-on-error: true
+        shell: pwsh
+        timeout-minutes: 11
+        run: |
+          & desktop/shots.ps1 -Siren "$env:LOCALAPPDATA\New folder\Siren" -Out "$PWD\out"
+          exit $LASTEXITCODE
       # (onto this machine, a newer one over it, back from a broken one, and away)
       - name: Install, update and uninstall
         id: place
@@ -144,6 +153,9 @@ jobs:
           done
           if [ "$PUSHED" != true ] || [ "$BIG" = true ]; then echo "::error::the zip was not handed over"; exit 1; fi
           if [ "$ZIP" = true ]; then echo "::notice::https://github.com/${{ github.repository }}/raw/u1-shots/pc/$FILE"; fi
+      - name: The pictures at each scale went wrong
+        if: steps.shots.outcome == 'failure'
+        run: exit 1
       # (only now, so that what it said is on u1-shots)
       - name: Installing or updating went wrong
         if: steps.place.outcome == 'failure'

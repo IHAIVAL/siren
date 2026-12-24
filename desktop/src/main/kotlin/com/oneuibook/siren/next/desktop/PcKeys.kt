@@ -17,6 +17,7 @@ import kotlin.math.roundToInt
 /**
  * What the window's keys do (docs/PC_REBUILD_PLAN.md §3.2): Space, Ctrl+← →: the player; Ctrl+↑ ↓: louder, quieter;
  * Ctrl+K, Ctrl+L, Ctrl+,: the search, the lyrics, the settings; F11: the whole screen; Esc, Alt+← →: back and forward.
+ * The song table on the page has the arrows, Home, End, Enter, Delete, Ctrl+A and Ctrl+F ([com.oneuibook.siren.next.browse.TrackTable]).
  * The keys a text is written with do nothing here while one is.
  */
 class PcKeys(private val app: PcApp) {
@@ -45,6 +46,7 @@ class PcKeys(private val app: PcApp) {
         val typing = app.desk.typing
         val ctrl = e.isCtrlPressed && !e.isAltPressed && !e.isMetaPressed
         val alt = e.isAltPressed && !e.isCtrlPressed && !e.isMetaPressed
+        if (!over() && (!typing || (ctrl && e.key == Key.F)) && app.desk.key(e)) return true
         return when {
             plain(e) -> when (e.key) {
                 Key.Escape -> down(e) { if (full() && !over()) fill() else BackStack.back() }

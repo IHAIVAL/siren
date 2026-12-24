@@ -13,9 +13,12 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,7 +50,10 @@ import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.PlatformTextInputInterceptor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.browse.Desk
@@ -122,6 +128,21 @@ class PcDesk : Desk() {
             .border(0.8.dp, look.cardRim, shape).padding(horizontal = 10.dp, vertical = 6.dp), style = TextStyle(fontSize = 12.sp, color = look.text), maxLines = 1)
     }
 
+    /** What the mouse carries, beside the pointer. */
+    @Composable
+    fun Load() {
+        val c = carried ?: return
+        val look = LocalLook.current
+        val shape = RoundedCornerShape(11.dp)
+        Row(Modifier.offset { IntOffset((c.at.x + 14.dp.toPx()).roundToInt(), (c.at.y + 10.dp.toPx()).roundToInt()) }.testTag(TAG_LOAD).shadow(10.dp, shape)
+            .background(if (look.dark) Color(0xFF2C2C2E) else Color.White, shape).border(0.8.dp, look.cardRim, shape).padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            if (c.count > 1) BasicText(c.count.toString(), Modifier.padding(end = 8.dp).background(look.accent, RoundedCornerShape(8.dp)).padding(horizontal = 7.dp, vertical = 1.dp),
+                style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White))
+            BasicText(c.text, Modifier.widthIn(max = 220.dp), style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+
     /** A bar asks for no height of its own: what stands beside it (a menu) is asked how high it would be, and Compose's bar has no answer. */
     private object Unasked : LayoutModifier {
         override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
@@ -137,6 +158,7 @@ class PcDesk : Desk() {
     companion object {
         const val TAG_BAR = "desk_bar"
         const val TAG_TIP = "desk_tip"
+        const val TAG_LOAD = "desk_load"
         /** dp a notch of the wheel moves a list by its bar, about what it does over the list. */
         private const val WHEEL = 60f
     }
