@@ -3,6 +3,7 @@
 2026-12-24, 분석 전용 스레드 "Fix stutter when opening albums". 코드는 쓰지 않았습니다(분석은 Fable, 코드는 Opus).
 기준 코드: `claude/project-thread-4ap90z` 끝 `ddd8150b`(앱 코드 `992aa7c8`, 테스트 빌드 3.16.0 b194).
 자료(장면 사진, 재는 스크립트): `/mnt/project-files/album-stutter/`.
+2차(3.17.0의 기록으로 본 남은 것: 플레이어와 움직임 직후): `docs/PLAYER_STUTTER_PLAN.md`.
 
 ## 1. 요청
 
