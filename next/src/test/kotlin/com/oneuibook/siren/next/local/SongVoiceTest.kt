@@ -79,6 +79,8 @@ class SongVoiceTest {
 
         @org.robolectric.annotation.RealObject lateinit var real: AudioTrack
         private fun shadowed() = real
+        /** (in [made] a moment before it is told whose shadow it is) */
+        val known get() = ::real.isInitialized
         fun device() = device
     }
 
@@ -310,7 +312,7 @@ class SongVoiceTest {
         return FakeWired(usb = 0, log = log).also { FakeWired.start(it, here = here); HardwareOut.io.submit {}.get() }
     }
 
-    private fun session() = made.last().real.audioSessionId
+    private fun session() = made.last { it.known }.real.audioSessionId
     private val state get() = WiredLossless.state.value
 
     @Test fun wiredLosslessAsksThenOpensThenMeasures() {
