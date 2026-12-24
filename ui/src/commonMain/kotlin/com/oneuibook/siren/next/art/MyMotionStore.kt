@@ -558,8 +558,15 @@ class MyMotionStore(
         if (keys.isNotEmpty()) unbind(keys)
     }
 
-    /** Takes one bind off by its key (Settings' list). */
-    fun remove(key: String) = unbind(listOf(key))
+    /** Takes one bind off by its key (Settings' list): a song's other key with it, by which the player would show it still. */
+    fun remove(key: String) = unbind(listOf(key) + twins(key))
+
+    /** A song's cover is given under its id and its name at once: the other of the two keys, [key] being one ([bindSong]). */
+    internal fun twins(key: String): List<String> {
+        val b = record.bind(key) ?: return emptyList()
+        val other = if (key.startsWith("n:")) "t:" else if (key.startsWith("t:")) "n:" else return emptyList()
+        return record.binds().filter { (k, x) -> k.startsWith(other) && x.clip == b.clip && x.at == b.at }.map { it.first }
+    }
 
     @Synchronized
     private fun unbind(keys: List<String>) {
