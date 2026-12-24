@@ -24,7 +24,8 @@ class DesignCGlassTest {
         // (2.8.0, on purpose: home's recently played tiles leave the shared material for a lighter neutral plate of their
         // own, user 12-12 "최근 재생 너무 눈에 안띈다 / 유리판은 좋은데 거기도 커버빛은 별로야"; that one glass, and only it, is
         // allowed in Home.kt, at the shared least blur)
-        val uses = mapOf("ui/BottomBar.kt" to 2, "browse/Home.kt" to 0, "browse/Parts.kt" to 1)
+        // (the bottom bar's: the music bar, the pill, and since 12-24 the search field's own pill beside the standing bar)
+        val uses = mapOf("ui/BottomBar.kt" to 3, "browse/Home.kt" to 0, "browse/Parts.kt" to 1)
         for ((path, n) in uses) {
             val s = src(path)
             assertEquals(path, n, Regex("""\.frosted\(""").findAll(s).count())
