@@ -82,6 +82,7 @@ import com.oneuibook.siren.next.spotify.SpotifyMapping
 import com.oneuibook.siren.next.spotify.SpotifyPlayback
 import com.oneuibook.siren.next.spotify.UpNext
 import com.oneuibook.siren.next.spotify.UrlHttp
+import com.oneuibook.siren.next.state.OutputDevice
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.PlayerStore
 import com.oneuibook.siren.next.state.Quality
@@ -235,6 +236,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
             }, old = File(dir, "soloist-probe"))
         device = PcSpotifyDevice(spotify, soloist, later)
         Quality.ofSpotify = { device.quality }
+        OutputDevice.alsoHere = { Pc.isHere(it.name, it.type) }
         connect = SpotifyPlayback(store, api, prefs, device, io = { io.execute(it) }, later = { ms, f -> main.postDelayed(f, ms) }, clock = SystemClock::elapsedRealtime)
         device.listener = heard()
         connect.onProblem = { p -> main.post { play.problem(p) } }
@@ -482,6 +484,20 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
         if (place != null) connect.playContext(place, uri, listOf(uri), 0, at, here = true) else connect.playUris(listOf(uri), 0, at, here = true)
     }
 
+    // ---- one computer, whichever of its players has Spotify
+
+    /** Spotify's own app on this computer has the account's playback, though the player here that can bring lossless is ready. */
+    private val besideLossless: Boolean get() = !local.owns && device.hifi && device.ready && store.value.output.let { it.remote && !it.elsewhere }
+
+    /** The user picked this PC in the output menu. (Spotify's app on it is this PC too: only a better player takes over from it.) */
+    fun toThisPc() { if (store.value.output.elsewhere || besideLossless) connect.takeHere() }
+
+    /** A song is about to be started: it goes to the player that can bring lossless, not to Spotify's app beside it. */
+    fun startsHere() { if (besideLossless) connect.playNextHere() }
+
+    /** ▶/⏸; what stands still in Spotify's app beside Siren goes on in Siren's own player when that can bring lossless. */
+    fun toggle() { if (besideLossless && !store.value.playback.playing && store.value.track != null) connect.takeHere(play = true) else play.toggle() }
+
     // ---- Soloist (설정 > 소리)
 
     fun useSoloist(on: Boolean) { prefs.edit().putBoolean(SOLOIST, on).apply(); device.turn(on) }
@@ -683,7 +699,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
 
     @Composable override fun output(): OutputLabel {
         val s by store.state.collectAsState()
-        return if (s.output.remote) OutputLabel(s.output.name, glyphOf(s.output.type)) else OutputLabel(stringResource(R.string.pc_this), Glyph.DEVICE_PC)
+        return if (s.output.elsewhere) OutputLabel(s.output.name, glyphOf(s.output.type)) else OutputLabel(stringResource(R.string.pc_this), Glyph.DEVICE_PC)
     }
 
     /** The picture for one of Spotify's kinds of device (the phone's Outputs.connectGlyph). */
@@ -801,7 +817,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
     /** For the user to send when something is wrong: no song, folder, account or token. */
     fun report(): String = listOf(
         "Siren PC $VERSION", Pc.system(), "core " + try { coreVersion() } catch (e: Throwable) { "$e" },
-        "sound: " + out.report(), "player: " + (if (local.owns) "own" else if (store.value.track == null) "nothing" else if (store.value.output.remote) "another device" else "spotify here") + (if (broken.isEmpty()) "" else ", ${broken.size} files not opened"),
+        "sound: " + out.report(), "player: " + (if (local.owns) "own" else if (store.value.track == null) "nothing" else if (store.value.output.elsewhere) "another device" else if (store.value.output.remote) "spotify's app here" else "spotify here") + (if (broken.isEmpty()) "" else ", ${broken.size} files not opened"),
         "start: $startMs ms", "folders: ${folders.scan.value.folders.size}, songs ${folders.state.value.songs.size}, unread ${folders.scan.value.unread ?: 0}",
         "spotify: ${spotify.step}, ${if (auth.loggedIn) "signed in" else "signed out"}, WebView2 ${spotify.engine}, Widevine ${spotify.widevine}",
         "soloist: ${soloistLine()}",

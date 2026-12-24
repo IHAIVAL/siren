@@ -145,13 +145,14 @@ data class Quality(val codec: String, val kbps: Int = 0, val bits: Int = 0, val 
          * The quality line of a remote (user 12-23 "리모컨인건 구분 가능해야해"): the playing device's name with every
          * step, so the figures never read as this phone's own. The tempo goes first, then the end of a long name, then a
          * figure; the codec alone is last (the line's remote mark stays whatever fits). [byApp]: said instead of the
-         * figures when the Spotify app plays, whose quality nobody tells.
+         * figures when the Spotify app plays, whose quality nobody tells. An app on this very machine needs no name.
          */
         fun remoteLine(s: PlayerState, byApp: String): List<String> {
-            val name = s.output.name.trim()
+            val name = if (s.output.elsewhere) s.output.name.trim() else ""
             val names = listOf(name, shortName(name)).filter { it.isNotEmpty() }.distinct()
             val bpm = s.bpm?.let { "${kotlin.math.round(it).toInt()} BPM" }
             val q = of(s)?.steps() ?: if (spotifyApp(s)) listOf(byApp) else emptyList()
+            if (q.isEmpty() && names.isEmpty()) return listOfNotNull(bpm)
             if (q.isEmpty()) return names.flatMap { n -> listOfNotNull(bpm?.let { "$n · $it" }) } + names
             val full = names.firstOrNull()?.let { "$it · " }.orEmpty() + q.first()
             val said = q.flatMap { x -> if (names.isEmpty()) listOf(x) else names.map { "$it · $x" } }
@@ -225,8 +226,14 @@ data class OutputDevice(val id: String, val name: String, val kind: Kind, val ty
     /** A remote Connect device plays (the session stays, a local one: the volume keys are the phone's own, 2.5.0 round C1). */
     val remote: Boolean get() = kind == Kind.CONNECT || kind == Kind.SIREN
 
+    /** What the user sees as another device: [remote], but for another app on this very machine. */
+    val elsewhere: Boolean get() = remote && !(kind == Kind.CONNECT && alsoHere(this))
+
     companion object {
         val THIS_PHONE = OutputDevice("local", "", Kind.THIS_PHONE)
+
+        /** Whether a Connect device is an app on this very machine: Siren PC knows Spotify's app beside it (user 12-24: this PC is one thing). The phone tells none apart. */
+        var alsoHere: (OutputDevice) -> Boolean = { false }
     }
 }
 

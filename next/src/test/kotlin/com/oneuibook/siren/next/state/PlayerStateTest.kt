@@ -78,6 +78,23 @@ class PlayerStateTest {
         assertEquals(Quality.SPOTIFY_WEB, Quality.of(here))
     }
 
+    /** User 12-24: Spotify's own app on the PC Siren runs on is no other device: no mark and no name before the words. The phone knows none such. */
+    @Test fun anAppOnThisVeryMachineIsNotElsewhere() {
+        val s = PlayerState(track = Track(TrackId("spotify:track:x"), "S", "A"), output = OutputDevice("p", "MY-PC", OutputDevice.Kind.CONNECT, "Computer"), bpm = 128f)
+        assertTrue(s.output.elsewhere); assertFalse(OutputDevice.THIS_PHONE.elsewhere)
+        assertEquals("MY-PC · by the app · 128 BPM", Quality.remoteLine(s, "by the app").first())
+        val was = OutputDevice.alsoHere
+        try {
+            OutputDevice.alsoHere = { it.name == "MY-PC" || it.name == "Siren PC (MY-PC)" }
+            assertEquals(false to true, s.output.elsewhere to s.output.remote)
+            assertEquals(listOf("by the app · 128 BPM", "by the app"), Quality.remoteLine(s, "by the app"))
+            // (Siren's own player here before it is recognised: nothing is claimed)
+            assertEquals(listOf("128 BPM"), Quality.remoteLine(s.copy(output = s.output.copy(name = "Siren PC (MY-PC)", type = "Speaker")), "by the app"))
+            assertTrue(s.output.copy(name = "TV").elsewhere)
+            assertTrue("another Siren this one is the remote of", s.output.copy(kind = OutputDevice.Kind.SIREN).elsewhere)
+        } finally { OutputDevice.alsoHere = was }
+    }
+
     /** User 12-23 "사이렌 커넥트 네트워크로 보내주면 되잖아": as another Siren's remote, what that one says; nothing said, nothing shown. */
     @Test fun qualityOnARemoteIsWhatTheOtherSirenSays() {
         val far = PlayerState(track = Track(TrackId("spotify:x"), "S", "A"), output = OutputDevice("b", "RogAlly", OutputDevice.Kind.SIREN), fileQuality = Quality("FLAC", 0, 24, 44.1f))
