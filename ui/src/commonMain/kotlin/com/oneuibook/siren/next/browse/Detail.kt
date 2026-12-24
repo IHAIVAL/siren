@@ -433,13 +433,16 @@ private object PlainHead {
 
     /** In a low page's row: shuffle a round one, then play, then ⋯, as an album's stand there. */
     @Composable
-    private fun Low(onPlay: () -> Unit, onShuffle: () -> Unit, onMore: (() -> Unit)?) {
+    private fun Low(play: Float, onPlay: () -> Unit, onShuffle: () -> Unit, onMore: (() -> Unit)?) {
         val look = LocalLook.current
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(52.dp).pressable(Press.ICON, onShuffle, stringResource(R.string.shuffle)).background(look.chip, SquircleShape), contentAlignment = Alignment.Center) {
                 Icon(BIcon.SHUFFLE, look.accent, Modifier.size(22.dp))
             }
-            PillButton(BIcon.PLAY_SMALL, stringResource(R.string.play), true, Modifier.width(SidePage.LOW_PLAY.dp).height(52.dp), onPlay)
+            if (play >= SidePage.LOW_PLAY_WORD) PillButton(BIcon.PLAY_SMALL, stringResource(R.string.play), true, Modifier.width(play.dp).height(52.dp), onPlay)
+            else Box(Modifier.size(play.dp, 52.dp).pressable(Press.BUTTON, onPlay, stringResource(R.string.play)).background(look.accent, SquircleShape), contentAlignment = Alignment.Center) {
+                Icon(BIcon.PLAY_SMALL, androidx.compose.ui.graphics.Color.White, Modifier.size(20.dp), size = 17f)
+            }
             if (onMore != null) Icon(BIcon.MORE, look.text2, Modifier.size(52.dp).pressable(Press.ICON, onMore), size = 18f)
         }
     }
@@ -458,7 +461,7 @@ private object PlainHead {
                 if (item.subtitle.isNotEmpty()) Sub(item.subtitle, Modifier, TextAlign.Start)
             }
         },
-        buttons = { low, _, _ -> if (low) Low(onPlay, onShuffle, onMore) else Buttons(onPlay, onShuffle, onMore, Modifier) },
+        buttons = { play, _, _ -> if (play != null) Low(play, onPlay, onShuffle, onMore) else Buttons(onPlay, onShuffle, onMore, Modifier) },
         notes = null)
 }
 

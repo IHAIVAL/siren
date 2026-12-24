@@ -4,7 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.computedStateOf
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import kotlin.math.roundToInt
@@ -121,7 +123,7 @@ object AlbumHead {
         },
         names = { align, lines, told -> Names(w.title, w.artist, w.meta, w.onArtist, align, lines, told) },
         line = { ShortNames(w.title, w.artist, w.meta, w.onArtist) },
-        buttons = { _, gap, slot -> Buttons(w.onPlay, w.onShuffle, w.onAdd, gap, slot) },
+        buttons = { play, gap, slot -> Buttons(w.onPlay, w.onShuffle, w.onAdd, gap, slot, word = play == null || play >= SidePage.LOW_PLAY_WORD) },
         notes = w.notes?.let { n -> { AlbumNotesView.Lines(n, w.onNotes) } })
 
     /** The names in one row with the buttons (a low page): the title, under it the artist and the year, a line each. */
@@ -132,11 +134,20 @@ object AlbumHead {
         val by = if (artist.isEmpty()) meta else meta.split(" · ").firstOrNull { it.length == 4 && it.all { c -> c.isDigit() } }.orEmpty()
         Column {
             BasicText(title, style = TextStyle(fontSize = 24.sp, lineHeight = 27.sp, fontWeight = FontWeight.Bold, color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Row {
-                if (artist.isNotEmpty()) BasicText(artist, Modifier.weight(1f, fill = false).alignByBaseline().then(if (onArtist != null) Modifier.pressable(Press.ROW, onArtist) else Modifier),
+            // (the year where all of the artist's name has room by it: the name is not cut short for it)
+            Layout({
+                if (artist.isNotEmpty()) BasicText(artist, if (onArtist != null) Modifier.pressable(Press.ROW, onArtist) else Modifier,
                     style = TextStyle(fontSize = 20.sp, lineHeight = 25.sp, color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (by.isNotEmpty()) BasicText(by, Modifier.padding(start = if (artist.isNotEmpty()) 8.dp else 0.dp).alignByBaseline(),
+                if (by.isNotEmpty()) BasicText(by, Modifier.padding(start = if (artist.isNotEmpty()) 8.dp else 0.dp),
                     style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = soft(look)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }) { ms, c ->
+                val shown = if (ms.size < 2 || ms[0].maxIntrinsicWidth(c.maxHeight) + ms[1].maxIntrinsicWidth(c.maxHeight) <= c.maxWidth) ms.size else 1
+                val ps = ms.take(shown).reversed().fold(emptyList<Placeable>()) { made, m -> listOf(m.measure(Constraints(maxWidth = (c.maxWidth - made.sumOf { it.width }).coerceAtLeast(0)))) + made }
+                val line = ps.maxOfOrNull { it[FirstBaseline] } ?: 0
+                layout(ps.sumOf { it.width }, ps.maxOfOrNull { line - it[FirstBaseline] + it.height } ?: 0) {
+                    var x = 0
+                    for (p in ps) { p.place(x, line - p[FirstBaseline]); x += p.width }
+                }
             }
         }
     }
@@ -238,19 +249,20 @@ object AlbumHead {
      * Shuffle · play · ＋ (the ＋ puts the songs in a shared playlist, the page's old ⋯), squircles like the artist page's:
      * [BUTTONS_W] together, or as wide as they are told to be, play giving way or filling up; [gap] dp between them.
      * Where there is no ＋, [slot] of its place is kept (all of it: play stays in the middle of the narrow head's row).
+     * [word]: play has its word by the glyph.
      */
     @Composable
-    private fun Buttons(onPlay: () -> Unit, onShuffle: () -> Unit, onAdd: (() -> Unit)?, gap: () -> Float = { SidePage.OVER_GAP }, slot: () -> Float = { 1f }) {
+    private fun Buttons(onPlay: () -> Unit, onShuffle: () -> Unit, onAdd: (() -> Unit)?, gap: () -> Float = { SidePage.OVER_GAP }, slot: () -> Float = { 1f }, word: Boolean = true) {
         val look = LocalLook.current
         val round = look.text.copy(alpha = 0.14f)
         Layout({
             Box(Modifier.testTag(TAG_ALBUM_SHUFFLE).pressable(Press.ICON, onShuffle, stringResource(R.string.shuffle)).background(round, SquircleShape),
                 contentAlignment = Alignment.Center) { Icon(BIcon.SHUFFLE, look.text, Modifier.size(22.dp)) }
             val on = if (ArtistLook.contrast(0xFFFFFFFF.toInt(), look.accent.toArgbInt()) >= ArtistLook.contrast(0xFF000000.toInt(), look.accent.toArgbInt())) Color.White else Color.Black
-            Row(Modifier.testTag(TAG_ALBUM_PLAY).pressable(Press.BUTTON, onPlay).background(look.accent, SquircleShape),
+            Row(Modifier.testTag(TAG_ALBUM_PLAY).pressable(Press.BUTTON, onPlay, if (word) null else stringResource(R.string.play)).background(look.accent, SquircleShape),
                 horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 Icon(BIcon.PLAY_SMALL, on, Modifier.size(20.dp), size = 17f)
-                BasicText(stringResource(R.string.play), Modifier.padding(start = 6.dp), style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = on), maxLines = 1)
+                if (word) BasicText(stringResource(R.string.play), Modifier.padding(start = 6.dp), style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = on), maxLines = 1)
             }
             if (onAdd != null) Box(Modifier.testTag(TAG_ALBUM_ADD).pressable(Press.ICON, onAdd, stringResource(R.string.upl_add_all)).background(round, SquircleShape),
                 contentAlignment = Alignment.Center) { Icon(BIcon.PLUS, look.text, Modifier.size(22.dp)) }

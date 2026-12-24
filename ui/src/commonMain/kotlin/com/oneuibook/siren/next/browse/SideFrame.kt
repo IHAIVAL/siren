@@ -70,7 +70,7 @@ internal val LocalBarRoom = staticCompositionLocalOf { 0f }
 /**
  * What a page gives for a head that stands beside its songs ([SideForm]). [names] are laid out once for each end of the
  * way beside the player, from the middle or from the left; [line] are LOW's, a line each; [buttons] fill the width they
- * are given, in LOW as small as [SidePage.lowRow] has them.
+ * are given, in LOW as small as [SidePage.lowRow] has them, with play as wide as they are told ([SidePage.lowPlay]).
  */
 internal class HeadParts(
     /** An album's look: narrow, the cover lies across the page's top and melts into it. Else the older one, a cover in the middle under the title in the bar. */
@@ -86,7 +86,7 @@ internal class HeadParts(
     val cover: @Composable BoxScope.(Boolean) -> Unit,
     val names: @Composable (TextAlign, Alignment.Horizontal, (Int) -> Unit) -> Unit,
     val line: @Composable () -> Unit,
-    val buttons: @Composable (low: Boolean, gap: () -> Float, slot: () -> Float) -> Unit,
+    val buttons: @Composable (play: Float?, gap: () -> Float, slot: () -> Float) -> Unit,
     val notes: (@Composable () -> Unit)?,
 ) {
     /** The buttons' height, and their width where they stand in the middle of a narrow page [w] wide. */
@@ -383,7 +383,7 @@ class SideColumns internal constructor(internal val f: SideForm, internal val pa
             // (the names wrap as each end has them: where the two are the same lines, only the one is seen all the way)
             if (stage != SideForm.Stage.BESIDE) Box(Modifier.layoutId("names")) { parts.names(TextAlign.Start, lines) { titleLines = it } }
             if (stage != SideForm.Stage.REST) Box(Modifier.layoutId("names there")) { parts.names(if (f.overThere) TextAlign.Center else TextAlign.Start, lines) {} }
-            Box(Modifier.layoutId("buttons")) { parts.buttons(false, gap, slot) }
+            Box(Modifier.layoutId("buttons")) { parts.buttons(null, gap, slot) }
             parts.notes?.let { notes ->
                 if (stage != SideForm.Stage.BESIDE) Box(Modifier.layoutId("notes")) { notes() }
                 if (stage != SideForm.Stage.REST) Box(Modifier.layoutId("notes there")) { notes() }
@@ -437,13 +437,14 @@ class SideColumns internal constructor(internal val f: SideForm, internal val pa
     /** The head of a low page: the cover, and one row with the names and the buttons over the songs. It is drawn over the bar's backing. */
     @Composable
     internal fun Low(modifier: Modifier, pulls: Pulls) {
-        val rowW = SidePage.lowRow(parts.more)
+        val play = remember(f, parts.more) { SidePage.lowPlay(f.w, f.h, f.top, f.bar, parts.more) }
+        val rowW = SidePage.lowRow(parts.more, play)
         Layout({
             Cover(Modifier.layoutId("cover").scrolls(pulls), true)
             // (the songs go under the row: a finger on it is not theirs)
             Box(Modifier.layoutId("row").scrolls(pulls))
             Box(Modifier.layoutId("names")) { parts.line() }
-            Box(Modifier.layoutId("buttons")) { parts.buttons(true, { SidePage.GAP }, { 0f }) }
+            Box(Modifier.layoutId("buttons")) { parts.buttons(play, { SidePage.GAP }, { 0f }) }
         }, modifier.fillMaxSize().then(if (parts.tag != null) Modifier.testTag(parts.tag) else Modifier)) { ms, c ->
             fun px(v: Float) = (v * density).roundToInt()
             val at = SidePage.low(f.w, f.h, f.top, f.bar, 0f, rowW)

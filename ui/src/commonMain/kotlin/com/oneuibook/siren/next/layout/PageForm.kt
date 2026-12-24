@@ -80,6 +80,9 @@ object SidePage {
     const val LOW_ROW_UP = 4f
     const val ROW_H = 52f
     const val LOW_PLAY = 110f
+    /** The least room the names are to have there, and play's least width with its word: narrower it is a round one. */
+    const val LOW_NAMES = 140f
+    const val LOW_PLAY_WORD = 84f
     const val LOW_LIST_TOP = 49f
     const val LOW_NAMES_END = 12f
 
@@ -151,8 +154,15 @@ object SidePage {
         return HeadSpots(Box.square((w - side) / 2f, y, side), 12f, 10f, 0f, (w - namesW) / 2f, namesY, Box.ltwh(16f, rowY, w - 32f, row), GAP, 0f, null, rowY + row + 10f)
     }
 
-    /** How wide LOW's buttons are together: shuffle, play and, with [more], a third. */
-    fun lowRow(more: Boolean): Float = ROW_H + GAP + LOW_PLAY + if (more) GAP + ROW_H else 0f
+    /** How wide LOW's buttons are together: shuffle, [play] and, with [more], a third. */
+    fun lowRow(more: Boolean, play: Float = LOW_PLAY): Float = ROW_H + GAP + play + if (more) GAP + ROW_H else 0f
+
+    /** Play's width in LOW ([low]): it gives way where the names have less than [LOW_NAMES], down to a round one ([ROW_H]) without its word. */
+    fun lowPlay(w: Float, h: Float, top: Float, bar: Float, more: Boolean): Float {
+        val s = low(w, h, top, bar, 0f, lowRow(more))
+        val play = LOW_PLAY - max(0f, LOW_NAMES - (s.buttons.l - LOW_NAMES_END - s.namesX))
+        return if (play >= LOW_PLAY_WORD) play else ROW_H
+    }
 
     /** Where the songs' column starts. [pad]: how far in its rows start: an album's numbers stand where the wide page's do (28 in), LOW's under the names. */
     fun listX(form: PageForm, w: Float, h: Float, top: Float, bar: Float, pad: Float, wideRows: Boolean): Float = when (form) {

@@ -71,6 +71,15 @@ class PageFormTest {
         }
         assertEquals(292f, SidePage.low(811f, 411f, top, 0f, 52f, 238f).cover.w, 0.1f)
         assertEquals(297f, SidePage.low(825f, 369f, top, 0f, 52f, 238f).cover.w, 0.1f)
+        // where the names would have little room (a small phone, the 와이드 폴드's cover screen) play gives way, not they
+        for ((w, h) in listOf(811f to 411f, 825f to 369f, 778f to 411f)) assertEquals("$w x $h", 110f, SidePage.lowPlay(w, h, top, 0f, true), 0f)
+        for ((w, h) in listOf(671f to 475f, 700f to 360f, 670f to 360f, 640f to 330f, 600f to 360f)) {
+            val play = SidePage.lowPlay(w, h, top, 0f, true)
+            val s = SidePage.low(w, h, top, 0f, 52f, SidePage.lowRow(true, play))
+            assertTrue("$w x $h: play $play", play == 52f || play in 84f..110f)
+            assertTrue("$w x $h: the names' room ${s.buttons.l - SidePage.LOW_NAMES_END - s.namesX} of $s", s.buttons.l - SidePage.LOW_NAMES_END - s.namesX > 85f)
+        }
+        assertTrue(SidePage.lowPlay(671f, 475f, top, 0f, true).let { p -> SidePage.low(671f, 475f, top, 0f, 52f, SidePage.lowRow(true, p)).let { it.buttons.l - SidePage.LOW_NAMES_END - it.namesX } } > 130f)
         // (a bar left at the foot of a window too low for the standing one: the cover ends over it)
         val b = bar(780f, 320f)
         assertTrue(SidePage.low(780f, 320f, top, b, 52f, 238f).cover.b <= 320f - b)
