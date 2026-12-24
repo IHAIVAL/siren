@@ -104,6 +104,28 @@ jobs:
         run: |
           & desktop/shots.ps1 -Siren "$env:LOCALAPPDATA\New folder\Siren" -Out "$PWD\out"
           exit $LASTEXITCODE
+      # (12-24: three times in some eighty runs the machine itself went away, in three different steps, and all it had said with
+      # it. The pictures and the starts take the longest, so they are on u1-shots before the next step begins)
+      - name: Keep what it said so far
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          SHA=$(git rev-parse --short HEAD)
+          timeout 120 git clone -q --depth=1 --filter=blob:none --no-checkout --branch u1-shots "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$RUNNER_TEMP/kept"
+          cd "$RUNNER_TEMP/kept"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git sparse-checkout set --no-cone /pc/none
+          for i in 1 2 3; do
+            timeout 60 git fetch -q --depth=1 --filter=blob:none origin u1-shots
+            git checkout -q -f -B u1-shots FETCH_HEAD
+            mkdir -p "pc/check-$SHA"
+            cp "$GITHUB_WORKSPACE"/out/* "pc/check-$SHA/" || true
+            git add -f --sparse pc
+            git commit -q -m "Siren PC for $SHA, so far"
+            timeout 60 git push -q origin u1-shots && break
+            sleep $((i * 3))
+          done
       # (onto this machine, a newer one over it, back from a broken one, and away)
       - name: Install, update and uninstall
         id: place
@@ -149,7 +171,7 @@ jobs:
             if [ "$ZIP" = true ]; then cp "$RUNNER_TEMP/$FILE" pc/; fi
             cp "$GITHUB_WORKSPACE"/out/* "pc/check-$SHA/" || true
             git add -f --sparse pc
-            git commit -q -m "Siren PC for $SHA"
+            git commit -q --allow-empty -m "Siren PC for $SHA"
             timeout 180 git push -q origin u1-shots && { PUSHED=true; break; }
             sleep $((i * 3))
           done
