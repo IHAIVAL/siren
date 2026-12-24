@@ -37,8 +37,11 @@ jobs:
             ~/.cargo/registry
             core/target
             desktop/native/target
-          key: pc-${{ hashFiles('desktop/build.gradle.kts', 'ui/shared.gradle.kts', 'desktop/native/Cargo.lock', 'core/Cargo.lock', 'core/rust-toolchain.toml') }}
-          restore-keys: pc-
+          key: pc2-${{ hashFiles('desktop/build.gradle.kts', 'ui/shared.gradle.kts', 'desktop/native/Cargo.lock', 'core/Cargo.lock', 'core/rust-toolchain.toml') }}
+          # (pc-8f00…: the last whole one of the old name, for a first start)
+          restore-keys: |
+            pc2-
+            pc-8f0084a4387412e12c917dffb21f7217b34feeaa80cfd80e6f47aa27f723ec5f
       - name: Rust checks
         working-directory: desktop/native
         run: cargo fmt --check && cargo clippy --locked --workspace --all-targets -- -D warnings && cargo test --locked --workspace
@@ -66,7 +69,8 @@ jobs:
           exit $CODE
       # (after a failed test too: the core alone takes ten minutes here)
       - uses: actions/cache/save@v4
-        if: always() && steps.cache.outputs.cache-hit != 'true'
+        # (not of a run that was stopped: it may be in the middle of writing a file, and the next ones cannot read it, 12-24)
+        if: (!cancelled()) && steps.cache.outputs.cache-hit != 'true'
         with:
           path: |
             ~/.gradle/caches
@@ -114,7 +118,7 @@ jobs:
           ZIP: ${{ github.ref_name == 'claude/project-thread-h2ucww' }}
         run: |
           SHA=$(git rev-parse --short HEAD)
-          FILE="siren-pc-0.8.1-$SHA.zip"
+          FILE="siren-pc-0.8.2-$SHA.zip"
           if [ "$ZIP" = true ]; then
             # (a zip, a clone and a push that do not end take what the checks said with them: each has its time)
             (cd desktop/build/hand-over && timeout 480 7z a -tzip -mx=9 -mfb=258 -mpass=4 "$RUNNER_TEMP/$FILE" Siren > /dev/null) || { echo "::error::no zip"; ZIP=false; BIG=true; }

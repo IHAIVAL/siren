@@ -200,7 +200,8 @@ private fun Shell(app: PcApp, screen: Pair<Float, Float>?, given: PlayerMotion?,
                 val barFolded = remember { mutableStateOf(false) }
                 // (a narrow window is a phone's in every layout)
                 val places = app.layout.kind >= 2 && win.w >= PcLayout.WIDE
-                PlayerScreen(app, win, motion, host, plateau, barFolded = { barFolded.value && m.nav.collapses.value }, row = if (alone) remember(win.w, win.h) { PlayRow.spot(win.w, win.h) } else null) { mod, besideW ->
+                PlayerScreen(app, win, motion, host, plateau, barFolded = { barFolded.value && m.nav.collapses.value }, row = if (alone) remember(win.w, win.h) { PlayRow.spot(win.w, win.h) } else null,
+                    pagesStart = if (places) PcLayout.library(win.w, win.w, app.layout.narrow) else 0f) { mod, besideW ->
                     val over = { motion.open.value >= Layout.GROW_OPAQUE }
                     val covered = remember(besideW, motion) { if (besideW > 0f) ({ motion.expand.value >= 1f }) else over }
                     BoxWithConstraints(mod) {
@@ -230,6 +231,7 @@ private fun Shell(app: PcApp, screen: Pair<Float, Float>?, given: PlayerMotion?,
             }
             val glass = remember(back, s.palette) { GlassBack(back, s.palette.glow.take(2).takeIf { s.track != null && it.size >= 2 }) }
             CompositionLocalProvider(LocalGlassBack provides glass, LocalWin provides Win(win.w, win.h)) {
+                SongNote(app)
                 ItemSheets(m, actions)
                 app.myMotionAsk?.let { MyMotionSheet(app, it) }
                 app.coverEdit?.let { j -> CoverEditor(j) { if (app.coverEdit === j) app.coverEdit = null } }

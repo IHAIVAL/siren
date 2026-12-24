@@ -19,7 +19,7 @@ plugins {
 }
 
 // The PC app's own version (docs/RUST_PC_PLAN.md question 7 is open); the same as VERSION in Main.kt.
-version = "0.8.1"
+version = "0.8.2"
 
 // Compose without Material, as on the phone (CLAUDE.md)
 configurations.configureEach {
@@ -34,8 +34,8 @@ dependencies {
     // YouTube Music, the phone's way and versions (../next/build.gradle.kts): user card 12-23 04:31 KST "InnerTubeX와 Ktor 넣기".
     // InnerTubeX is GPL-3.0, so the PC app that carries it is a GPL-3.0 work (as is QuackJS, which it brings).
     implementation("com.github.MetrolistGroup.innertubex:innertubex-desktop:v0.14.0")
-    // (the phone's is ktor-client-android; which stands in for it here: src/main/kotlin/io/ktor/client/engine/android)
-    implementation("io.ktor:ktor-client-java:3.6.2")
+    // (the phone's engine is ktor-client-android; its stand-in is our own: src/main/kotlin/io/ktor/client/engine/android)
+    implementation("io.ktor:ktor-client-core:3.6.2")
     implementation("io.ktor:ktor-client-content-negotiation:3.6.2")
     implementation("io.ktor:ktor-serialization-kotlinx-json:3.6.2")
     testImplementation("junit:junit:4.13.2")

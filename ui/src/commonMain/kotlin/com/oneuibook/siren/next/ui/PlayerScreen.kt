@@ -108,6 +108,8 @@ fun PlayerScreen(
     barFolded: () -> Boolean = { false },
     /** The window's own row the player grows out of; it is then never beside the pages but over them, the whole window (the PC's layout 3). */
     row: BarSpot? = null,
+    /** What the window keeps at the left of its pages while the player is shut, dp: the music bar the player grows out of stands beside it (the PC's library). */
+    pagesStart: Float = 0f,
     /** The browse pages in their box; the second value: how wide they are beside the open player, dp (0: no split here). */
     pages: @Composable (Modifier, Float) -> Unit,
 ) {
@@ -240,7 +242,7 @@ fun PlayerScreen(
     SharePart()
     val settledShare = if (dragging || shareGlide.job?.isActive == true) shareTarget else share
     val paneTwo = if (kind == WindowKind.TABLET_SPLIT) SplitShare.paneTwoColumns(kind, (win.w - SplitShare.BAND) * settledShare) else null
-    fun layoutAt(share: Float) = Layout.compute(win, motion.progress, share, spot = row ?: Dock.spot(win, barFolded()), paneTwo = paneTwo, paneTwoK = twoK, stripShow = com.oneuibook.siren.next.settings.Looks.strip,
+    fun layoutAt(share: Float) = Layout.compute(win, motion.progress, share, spot = row ?: Dock.spot(win, barFolded(), pagesStart), paneTwo = paneTwo, paneTwoK = twoK, stripShow = com.oneuibook.siren.next.settings.Looks.strip,
                 face = com.oneuibook.siren.next.settings.Looks.plateauFace, volume = com.oneuibook.siren.next.settings.Looks.volumeBar, alone = alone)
     val lay = layoutAt(share).let { l ->
         // (user 12-23, recording "가사 복귀 야니메이션 어색", found on the tablet on its side, whose pane widens for the lyrics (b68
@@ -904,7 +906,7 @@ fun PlayerScreen(
             // progress, each end's column and plateau laid out at rest (this frame's own layout where it is at rest))
             val clipRests = com.oneuibook.siren.next.layout.ClipPlace.restsOf(motion.progress, lay, splits,
                 face = com.oneuibook.siren.next.settings.Looks.plateauFace) { q ->
-                Layout.compute(win, q, share, spot = row ?: Dock.spot(win, barFolded()), paneTwo = paneTwo, paneTwoK = twoK, stripShow = com.oneuibook.siren.next.settings.Looks.strip,
+                Layout.compute(win, q, share, spot = row ?: Dock.spot(win, barFolded(), pagesStart), paneTwo = paneTwo, paneTwoK = twoK, stripShow = com.oneuibook.siren.next.settings.Looks.strip,
                 face = com.oneuibook.siren.next.settings.Looks.plateauFace, volume = com.oneuibook.siren.next.settings.Looks.volumeBar, alone = alone) }
             // (2.0.1 b69 item 5 F1 / 2.0.3 G1, C3: the plateau in the clip's column sets its least width and a banded
             // picture's foot, CanvasFit.placed)

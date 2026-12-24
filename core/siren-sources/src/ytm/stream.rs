@@ -374,7 +374,8 @@ pub struct Streams {
     beside: Option<Runner>,
     visitor: Mutex<Option<(String, i64)>>,
     cache: Mutex<HashMap<String, Audio>>,
-    asking: Mutex<HashMap<String, Arc<Mutex<()>>>>,
+    /// One search at a time for a song, and when the last one that found nothing was over.
+    asking: Mutex<HashMap<String, Arc<Mutex<Option<Instant>>>>>,
     /// Clients refused, by song and label, and for any song: until when.
     refused: Mutex<HashMap<(String, String), i64>>,
     demoted: Mutex<HashMap<String, i64>>,
@@ -611,11 +612,16 @@ impl Streams {
         }
         // (the player and the quality line ask at once when a song starts: one asks, the other takes its answer)
         let since = self.now();
+        let came = Instant::now();
         let turn = hold(&self.asking).entry(video.into()).or_default().clone();
-        let _turn = hold(&turn);
+        let mut missed = hold(&turn);
         let good = |a: &Audio| (!fresh || a.asked_at_ms >= since) && self.is_good(a) && (itag == 0 || a.itag == itag);
         if let Some(a) = self.known(video).filter(good) {
             return Some(a);
+        }
+        // (that nobody gives it is an answer too: asked for all over again, a song took twice as long to be given up)
+        if missed.is_some_and(|at| at > came) {
+            return None;
         }
         let start = Instant::now();
         let mut asked = Asked {
@@ -642,6 +648,7 @@ impl Streams {
             None => {
                 self.forget(video);
                 hold(&self.last).miss = Some(asked.lines.join("\n"));
+                *missed = Some(Instant::now());
             }
         }
         found
