@@ -7,7 +7,7 @@ OLD=$1; NEW=$2; DIST=$3; OUT=$4; PKG=io.github.ihaival.siren; mkdir -p "$OUT"; b
 note() { echo "::notice::$1"; echo "$1" >> "$OUT/result.txt"; }
 fail() { bad=1; echo "::error::$1"; echo "FAIL $1" >> "$OUT/result.txt"; shot fail; see > "$OUT/fail.xml"; }
 n=0; shot() { n=$((n + 1)); adb exec-out screencap -p > "$OUT/$(printf %02d $n)_$1.png"; }
-see() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb shell cat /sdcard/ui.xml 2> /dev/null; }
+see() { adb shell rm -f /sdcard/ui.xml; adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb shell cat /sdcard/ui.xml 2> /dev/null; }
 at() { see | python3 -c '
 import re, sys
 x, names = sys.stdin.read(), sys.argv[1:]
@@ -21,11 +21,8 @@ tap() { # <text as a pattern>...: scrolls down for it
   for _ in 1 2 3 4 5; do
     local p; p=$(at "$@"); [ -n "$p" ] && { adb shell input tap $p; sleep 3; return 0; }
     adb shell input swipe 540 1500 540 800 300; sleep 2
-  done; echo "not on the screen: $*"; return 1; }
-account() { local p; p=$(see | python3 -c '
-import re, sys
-m = re.search(r"content-desc=\"account\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", sys.stdin.read())
-if m: print((int(m[1]) + int(m[3])) // 2, (int(m[2]) + int(m[4])) // 2)'); [ -n "$p" ] && adb shell input tap $p; sleep 4; }
+  done; echo "not on the screen: $*"; texts; shot missed; return 1; }
+texts() { echo "on it: $(see | grep -oE '(text|content-desc)="[^"]+"' | cut -d'"' -f2 | cut -c1-40 | head -40 | tr '\n' '|') focus: $(adb shell dumpsys window | grep -m1 mCurrentFocus | tr -d '\r')"; }
 maybe() { local p; p=$(at "$@"); [ -n "$p" ] && { adb shell input tap $p; sleep 3; }; }
 start() { adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 > /dev/null; sleep "$1"; }
 version() { adb shell dumpsys package $PKG | grep -m1 versionName | tr -d ' \r' | cut -d= -f2; }
@@ -42,21 +39,20 @@ start 15; shot old_start
 [ "$(version)" = "$OLD" ] || fail "installed $(version), not $OLD"
 # the offer comes by itself at the first start, over the tour
 if wait_for 30 "New version $NEW"; then note "$OLD offers $NEW by itself at the start"; shot offer; maybe Later; else echo "no offer by itself (GitHub may have refused this address)"; fi
-tap Skip; shot old_home
+tap Skip; sleep 5; shot old_home; texts
 # something of the user's: a search, kept among the recent ones
-tap Search; sleep 3; adb shell input text sirenkept; sleep 2; adb shell input keyevent 66; sleep 6; shot old_search
-adb shell am force-stop $PKG; keep before
-ok=0
-for i in 1 2 3 4 5 6; do
-  start 8; maybe Later
-  [ -n "$(at Library)" ] || adb shell input keyevent KEYCODE_BACK; sleep 2
-  tap Library; account; tap Settings; tap About; tap "Check for updates"; sleep 6
-  if [ -n "$(at "New version $NEW")" ]; then ok=1; note "$OLD offers $NEW in Settings > About"; shot offer_settings; break; fi
-  shot "about_$i"; adb shell am force-stop $PKG; sleep 60
+if tap Search; then sleep 2; adb shell input text sirenkept; sleep 2; adb shell input keyevent 66; sleep 6; shot old_search; fi
+adb shell am force-stop $PKG; sleep 1; keep before
+# the app looks once a day: a day later, by its own note of when it last looked
+adb shell "cd /data/data/$PKG/shared_prefs && for f in *.xml; do if grep -q update_last \$f; then grep -v update_last \$f > /data/local/tmp/p.xml; cat /data/local/tmp/p.xml > \$f; echo looked: \$f; fi; done"
+for i in 1 2 3; do
+  start 10
+  if wait_for 45 "New version $NEW"; then note "$OLD offers $NEW again a day later"; break; fi
+  texts; adb shell am force-stop $PKG; sleep 30
+  adb shell "cd /data/data/$PKG/shared_prefs && for f in *.xml; do if grep -q update_last \$f; then grep -v update_last \$f > /data/local/tmp/p.xml; cat /data/local/tmp/p.xml > \$f; fi; done"
 done
-[ $ok = 1 ] || fail "$OLD never offered $NEW in Settings"
-tap Update || fail "no Update button"
-if wait_for 180 "Do you want to update[^\"]*"; then shot installer; tap Update; else fail "Android's installer never opened (download or signature)"; fi
+tap Update || { fail "no Update button"; exit 1; }
+if wait_for 120 "Do you want to update[^\"]*"; then shot installer; tap Update; else texts; fail "Android's installer never opened (download or signature)"; exit 1; fi
 for _ in $(seq 1 30); do [ "$(version)" = "$NEW" ] && break; sleep 3; done
 shot installed
 if [ "$(version)" = "$NEW" ]; then note "updated to $(version) ($(adb shell dumpsys package $PKG | grep -m1 -o 'versionCode=[0-9]*'))"; else fail "still $(version)"; exit 1; fi
