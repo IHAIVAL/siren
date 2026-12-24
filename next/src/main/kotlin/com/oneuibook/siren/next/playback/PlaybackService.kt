@@ -2,17 +2,19 @@ package com.oneuibook.siren.next.playback
 
 import android.content.Intent
 import androidx.media3.session.DefaultMediaNotificationProvider
+import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SirenApp
+import com.oneuibook.siren.next.car.CarLibrary
 
 /**
  * The media session and its notification (Media3), for the song playing here or on a remote Connect device (2.5.0
- * round C1; a local session, the volume keys the phone's own), see [SessionGate].
+ * round C1; a local session, the volume keys the phone's own), see [SessionGate]. Android Auto looks through the library
+ * and starts songs by it too ([CarLibrary]).
  */
-class PlaybackService : MediaSessionService() {
-    private var session: MediaSession? = null
+class PlaybackService : MediaLibraryService() {
+    private var session: MediaLibrarySession? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -20,20 +22,15 @@ class PlaybackService : MediaSessionService() {
         // (b27, user "나우바 앞에 로고 뭐고")
         setMediaNotificationProvider(DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.ic_stat_siren) })
         val app = application as SirenApp
-        session = MediaSession.Builder(this, app.sessionPlayer)
+        session = MediaLibrarySession.Builder(this, app.sessionPlayer, CarLibrary(app.car))
             .setSessionActivity(app.openAppIntent())
-            .setCallback(object : MediaSession.Callback {
-                // (2.0.0 item 20 G3: which apps connect, for the self-test; the answer is Media3's own)
-                override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
-                    EventLogs.mediaKeys.add("connected " + controller.packageName)
-                    return super.onConnect(session, controller)
-                }
-            })
-            .build()
+            // (a list that could not be read is an empty one here, never the player's error)
+            .setLibraryErrorReplicationMode(MediaLibrarySession.LIBRARY_ERROR_REPLICATION_MODE_NONE)
+            .build().also(app.car::opened)
         app.sessionPlayer.sender = { session?.controllerForCurrentRequest?.packageName }
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         // closing the app from Recents keeps the song playing; nothing playing: go
@@ -42,6 +39,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        (application as SirenApp).car.closed()
         session?.release()
         session = null
         super.onDestroy()

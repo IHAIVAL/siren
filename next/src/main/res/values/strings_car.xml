@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android Auto (car/) -->
+<resources>
+    <string name="car_resume">Keep listening</string>
+    <string name="car_resume_from">From %s</string>
+    <string name="car_shuffle">Shuffle play</string>
+    <string name="car_other_sources">Other sources</string>
+    <string name="car_nothing_yet">Nothing to go on with yet. Play a song once on your phone.</string>
+    <string name="car_open_phone">Open Siren once on your phone, then try again.</string>
+    <string name="car_no_voice">Playing a song by its name does not work in the car yet.</string>
+    <string name="car_alone">Start Spotify from the car without opening Siren (trial)</string>
+</resources>

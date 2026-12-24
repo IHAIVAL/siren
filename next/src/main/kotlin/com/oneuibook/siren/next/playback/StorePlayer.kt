@@ -36,23 +36,44 @@ class StorePlayer(private val state: () -> PlayerState, private val controls: Pl
      */
     @Volatile var artOf: (com.oneuibook.siren.next.state.Track) -> String? = { null }
 
+    /** Whether the session shows [PlayerState]'s song: with the car's browser there it lives on where the app holds none ([SessionGate]). */
+    @Volatile var shows: (PlayerState) -> Boolean = { true }
+
+    /** Android Auto (car/): a song on its way, shown until it is there; the car's id of the playing song; songs can be picked. */
+    @Volatile var waiting: () -> com.oneuibook.siren.next.car.CarDesk.Waiting? = { null }
+    @Volatile var idOf: (com.oneuibook.siren.next.state.Track) -> String? = { null }
+    @Volatile var picks: () -> Boolean = { false }
+    /** ▶ with no song shown, from an app: true, it was seen to. */
+    @Volatile var resume: (String?) -> Boolean = { false }
+    /** ⏸ while a song is on its way. */
+    @Volatile var letGo: () -> Unit = {}
+
+    /** The state the session shows. */
+    private fun shown(): PlayerState = state().let { if (it.track == null || shows(it)) it else PlayerState() }
+
     private fun log(what: String) = EventLogs.mediaKeys.add("session " + what + " from " + (sender() ?: "?"))
 
     fun changed() = invalidateState()
 
     override fun getState(): State {
-        val s = state()
+        val s = shown()
         val t = s.track
+        val coming = waiting()
         val commands = Player.Commands.Builder().addAll(
             Player.COMMAND_PLAY_PAUSE, Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_PREVIOUS,
             Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, Player.COMMAND_SET_SHUFFLE_MODE, Player.COMMAND_SET_REPEAT_MODE,
             Player.COMMAND_GET_CURRENT_MEDIA_ITEM, Player.COMMAND_GET_METADATA, Player.COMMAND_GET_TIMELINE,
-        ).build()
+        ).addIf(Player.COMMAND_SET_MEDIA_ITEM, picks()).build()
         val b = State.Builder()
             .setAvailableCommands(commands)
             .setPlayWhenReady(s.playback.playing, Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE)
             .setShuffleModeEnabled(s.shuffle)
             .setRepeatMode(when (s.repeat) { RepeatMode.OFF -> Player.REPEAT_MODE_OFF; RepeatMode.ALL -> Player.REPEAT_MODE_ALL; RepeatMode.ONE -> Player.REPEAT_MODE_ONE })
+        if (coming != null) return b.setPlayWhenReady(true, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST).setPlaybackState(Player.STATE_BUFFERING)
+            .setPlaylist(listOf(MediaItemData.Builder(coming.uid.ifEmpty { coming.id })
+                .setMediaItem(MediaItem.Builder().setMediaId(coming.id).setMediaMetadata(MediaMetadata.Builder().setTitle(coming.title).setArtist(coming.artist)
+                    .apply { coming.image?.let { setArtworkUri(Uri.parse(it.substringBefore("#song="))) } }.build()).build()).build()))
+            .setCurrentMediaItemIndex(0).build()
         if (t == null) return b.setPlaybackState(Player.STATE_IDLE).build()
         val line = lyricLine()
         val meta = MediaMetadata.Builder().setTitle(t.title).setArtist(if (line != null) LockLyrics.MARK + line else t.artist).setAlbumTitle(t.album)
@@ -63,7 +84,7 @@ class StorePlayer(private val state: () -> PlayerState, private val controls: Pl
             .apply { if (line != null) setDisplayTitle(LockLyrics.titleWithArtist(t.title, t.artist)) }
             .build()
         val item = MediaItemData.Builder(t.id.value)
-            .setMediaItem(MediaItem.Builder().setMediaId(t.id.value).setMediaMetadata(meta).build())
+            .setMediaItem(MediaItem.Builder().setMediaId(idOf(t) ?: t.id.value).setMediaMetadata(meta).build())
             .setDurationUs(if (t.durationMs > 0) t.durationMs * 1000 else androidx.media3.common.C.TIME_UNSET)
             .setIsSeekable(true)
             .build()
@@ -74,11 +95,17 @@ class StorePlayer(private val state: () -> PlayerState, private val controls: Pl
             .build()
     }
 
+    /** The song playing is another device's: the session's buttons are not its remote (its own card has those). */
+    private fun hidden() = state().let { it.track != null && !shows(it) }
+
     private val done: ListenableFuture<*> = Futures.immediateVoidFuture()
 
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
-        log((if (playWhenReady) "play" else "pause") + if (playWhenReady == state().playback.playing) " (already so)" else "")
-        if (playWhenReady != state().playback.playing) controls.toggle()
+        val s = shown()
+        log((if (playWhenReady) "play" else "pause") + if (playWhenReady == s.playback.playing) " (already so)" else "")
+        if (!playWhenReady) letGo()
+        if (playWhenReady && s.track == null && resume(sender())) return done
+        if (playWhenReady != s.playback.playing && !hidden()) controls.toggle()
         return done
     }
 
@@ -88,6 +115,7 @@ class StorePlayer(private val state: () -> PlayerState, private val controls: Pl
             Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> "previous"
             else -> "seek"
         })
+        if (hidden()) return done
         when (seekCommand) {
             Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> controls.next()
             Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> controls.previous()
@@ -97,12 +125,13 @@ class StorePlayer(private val state: () -> PlayerState, private val controls: Pl
     }
 
     override fun handleSetShuffleModeEnabled(shuffleModeEnabled: Boolean): ListenableFuture<*> {
-        if (shuffleModeEnabled != state().shuffle) controls.toggleShuffle()
+        if (!hidden() && shuffleModeEnabled != state().shuffle) controls.toggleShuffle()
         return done
     }
 
     override fun handleSetRepeatMode(repeatMode: Int): ListenableFuture<*> {
         val want = when (repeatMode) { Player.REPEAT_MODE_ALL -> RepeatMode.ALL; Player.REPEAT_MODE_ONE -> RepeatMode.ONE; else -> RepeatMode.OFF }
+        if (hidden()) return done
         var guard = 0
         // the source cycles off → all → one
         while (guard++ < 3 && currentRepeat() != want) controls.cycleRepeat()

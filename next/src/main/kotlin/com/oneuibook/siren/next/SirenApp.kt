@@ -170,6 +170,8 @@ class SirenApp : Application() {
         internal set
     /** Siren 링크 L3: shared playlists, the app's likes and lyric links kept the same on the user's paired Sirens. */
     val share = com.oneuibook.siren.next.link.LinkShare(this)
+    /** Android Auto: the lists and picks of the car's screen (car/). */
+    val car by lazy { com.oneuibook.siren.next.car.Car(this) }
     /** Lyrics linked by hand (kept in files/). */
     lateinit var lyricPins: com.oneuibook.siren.next.lyrics.LyricsPins
     val io = Executors.newFixedThreadPool(4)
@@ -205,7 +207,7 @@ class SirenApp : Application() {
             as? com.oneuibook.siren.next.ytm.YtmFallback.Found.Song)?.item
 
     /** A short note on screen, from any thread. */
-    private fun say(text: String) { main.post { android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show() } }
+    private fun say(text: String) { main.post { car.said(text); android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show() } }
 
     /** A play the user asked for that went nowhere says why on screen (b25 failed silently). */
     private fun sayProblem(p: SpotifyPlayback.Problem) {
@@ -214,7 +216,7 @@ class SirenApp : Application() {
             com.oneuibook.siren.next.spotify.DeviceNames.isSirenName(p.detail)
         if (sirenThere) say(getString(R.string.play_siren_asleep, p.detail)) else
         say(when (p.code) {
-            0 -> getString(R.string.play_failed_device)
+            0 -> car.noDevice() ?: getString(R.string.play_failed_device)
             SpotifyPlayback.NO_SOUND -> getString(R.string.play_no_sound, p.detail.ifBlank { getString(R.string.play_no_sound_unknown) })
             SpotifyPlayback.REMOTE_GONE -> getString(R.string.play_remote_gone, p.detail)
             SpotifyPlayback.STARTING -> getString(R.string.play_starting)
@@ -489,6 +491,14 @@ class SirenApp : Application() {
         // (the music servers' kept scans first: the queue kept from last time may hold their songs)
         if (!ci) dormant.whenAwake { net.start { library.load { main.post { local.restore(); restoreMixed(prefs) } } } }
         sessionPlayer = StorePlayer({ store.value }, play)
+        sessionPlayer.shows = ::shows
+        sessionPlayer.waiting = { car.desk.waiting }
+        sessionPlayer.letGo = { car.desk.pause() }
+        sessionPlayer.idOf = car::idOf
+        sessionPlayer.picks = { car.heard }
+        sessionPlayer.resume = car::play
+        SpotifyWebDevice.windowless = { car.pageHome() }
+        SpotifyWebDevice.onAlone = car::noteAlone
         // (covers are read on their own two threads, the mirrors made one at a time on another)
         art = if (ci) TrackArtStore(cacheDir, Executors.newSingleThreadExecutor(), Executors.newFixedThreadPool(2), fetch = com.oneuibook.siren.next.ci.CiSpotify::image)
             else TrackArtStore(cacheDir, Executors.newSingleThreadExecutor(), Executors.newFixedThreadPool(2))
@@ -798,7 +808,8 @@ class SirenApp : Application() {
         // (2.5.2 B-3) the lyric line on the lock screen (standard session metadata), when Settings > Lyrics turns it on
         lockLyrics = com.oneuibook.siren.next.playback.LockLyrics(prefs, { store.value }, { id -> lyrics.lyrics.value[id] },
             { id -> lyricOffsets.shiftOf(id) }, SystemClock::elapsedRealtime, { ms, f -> main.postDelayed(f, ms) }, { sessionPlayer.changed() })
-        sessionPlayer.lyricLine = { lockLyrics.line }
+        // (not on the car's screen: whether it shows a line there is the user's to say, docs/ANDROID_AUTO_PLAN.md 7.2)
+        sessionPlayer.lyricLine = { if (car.on) null else lockLyrics.line }
         scope.launch { store.state.collect { lockLyrics.follow() } }
         // (the remote's card takes a cover as soon as it is there)
         scope.launch { art.ready.collect { remoteCard.look() } }
@@ -826,6 +837,9 @@ class SirenApp : Application() {
         com.oneuibook.siren.next.widget.NowPlayingWidget.follow(this, scope, store.state, art.ready, lyrics.lyrics,
             { s, raw -> com.oneuibook.siren.next.lyrics.LyricsBorrow.forTrack(raw, s.track?.title, s.track?.durationMs ?: 0L,
                 lyricOffsets.startOf(s.track?.id), null, s.bpm ?: 0f) ?: raw }) { id -> lyricOffsets.shiftOf(id) }
+        // the car: the song last played here, and its lists as the phone's pages change
+        scope.launch { store.state.collect { car.follow() } }
+        scope.launch { androidx.compose.runtime.snapshotFlow { browse.mode }.collect { car.follow() } }
         // the watch's Now Bar, on a phone whose watch has Siren (docs/WATCH_PLAN.md 8)
         dormant.whenAwake { com.oneuibook.siren.next.watch.Watch.follow(this) }
         // the cover's colours become the player's once its art is made (the plateau glow follows, §3.1)
@@ -864,7 +878,8 @@ class SirenApp : Application() {
          * ([remoteCard]: the user controls it from there), the same hour.
          */
         override fun held() = (store.value.playback.playing && elsewhere() && (spotify.sentAway || link.remote.on || remoteCard.shown != null) && SystemClock.elapsedRealtime() - leftAt < FOLLOW_MS) ||
-            link.busy || com.oneuibook.siren.next.selftest.SelfTest.running || com.oneuibook.siren.next.pregen.Pregen.running ||
+            // (a car connected: the drive is a use of the app, playing or not)
+            car.on || link.busy || com.oneuibook.siren.next.selftest.SelfTest.running || com.oneuibook.siren.next.pregen.Pregen.running ||
             // (a music server just added or scanned again by hand: read to its end)
             net.scanningForUser || net.keep.busy ||
             // (paused by a call: the song goes on after it)
@@ -879,7 +894,10 @@ class SirenApp : Application() {
     }
 
     /** Whether the app shows [s] itself, by its media session. */
-    fun holdsSession(s: PlayerState): Boolean = com.oneuibook.siren.next.playback.SessionGate.wanted(s, noSession, ::spotify.isInitialized && spotify.sentAway)
+    fun holdsSession(s: PlayerState): Boolean = !noSession && shows(s)
+
+    /** Whether [s]'s song is the session's to show ([com.oneuibook.siren.next.playback.SessionGate]). */
+    fun shows(s: PlayerState): Boolean = com.oneuibook.siren.next.playback.SessionGate.wanted(s, false, ::spotify.isInitialized && spotify.sentAway)
 
     /**
      * A song there: a session (notification, lock screen), whatever plays it, a remote Connect device too (2.5.0 round
