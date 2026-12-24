@@ -3,7 +3,7 @@
 
 use siren_lyrics::page::{PageLine, from_sequential};
 use siren_lyrics::timeline::shown;
-use siren_lyrics::{Backing, Line, Lyrics, Word, namuwiki, pairs, reading};
+use siren_lyrics::{Backing, Line, Lyrics, Word, namuwiki, pairs, reading, ttml};
 
 /// A song's lines as an article has them: the original, how it sounds, what it means.
 const SONG: [[&str; 3]; 5] = [
@@ -140,4 +140,23 @@ fn how_it_sounds_is_not_shown_again_when_it_is_what_it_means() {
     assert_eq!((s[1].caption.as_deref(), s[1].pron_from), (Some("별이\n호시가"), 3));
     let behind = s[1].behind.as_ref().unwrap();
     assert_eq!((behind.caption.as_deref(), behind.pron_from), (Some("라라라"), -1));
+}
+
+/// Apple's file with a pronunciation of its own (romaji, read in Hangul), under a page's translation.
+#[test]
+fn apples_own_pronunciation_stands_once_under_the_translation() {
+    let sung = |i: usize, t: &str| format!("<p begin=\"{i}0.000\" end=\"{i}4.000\" itunes:key=\"L{i}\">{t}</p>");
+    let said = |i: usize, t: &str| format!("<text for=\"L{i}\">{t}</text>");
+    let ttml = format!(
+        "<tt xmlns=\"http://www.w3.org/ns/ttml\" xmlns:itunes=\"http://music.apple.com/lyric-ttml-internal\" itunes:timing=\"Line\" xml:lang=\"ja\"><head><metadata><iTunesMetadata><transliterations><transliteration xml:lang=\"ja-Latn\">{}</transliteration></transliterations></iTunesMetadata></metadata></head><body dur=\"1:00.000\"><div>{}</div></body></tt>",
+        said(1, "kono") + &said(2, "rarara") + &said(3, "yoru no sora"),
+        sung(1, "この") + &sung(2, "ラララ") + &sung(3, "夜の空"),
+    );
+    let apple = ttml::parse(&ttml, true).unwrap().lyrics;
+    let page = [("この", "이"), ("ラララ", "라라라"), ("夜の空", "밤하늘")].map(|(o, k)| line(o, k, None));
+    let laid = pairs::lay(&apple, &page, true, pairs::Keep::All).lyrics.unwrap();
+    assert_eq!(
+        captions(&laid, true),
+        ["이\n코노", "라라라", "밤하늘\n요루 노 소라"].map(|c| Some(c.into()))
+    );
 }

@@ -41,6 +41,7 @@ pub struct Pin {
     pub sync: Option<Pick>,
     pub sync_lyrics: Option<Lyrics>,
     pub fill: Option<Fill>,
+    pub laid_before: bool,
 }
 
 #[uniffi::export]

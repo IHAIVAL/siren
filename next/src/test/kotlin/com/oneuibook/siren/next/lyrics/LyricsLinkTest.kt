@@ -33,9 +33,8 @@ class LyricsLinkTest {
 
     private val fills = ArrayList<Lyrics>()
 
-    private fun rig(auto: Lyrics? = synced("Auto"), fillAuto: (Lyrics) -> Lyrics? = { null }): Pair<LyricsLink, LyricsPins> {
-        val pins = LyricsPins(Files.createTempDirectory("pins").toFile())
-        val http = LyricsHttp { _, _, _ -> null }
+    private fun rig(auto: Lyrics? = synced("Auto"), pins: LyricsPins = LyricsPins(Files.createTempDirectory("pins").toFile()),
+                    http: LyricsHttp = LyricsHttp { _, _, _ -> null }, fillAuto: (Lyrics) -> Lyrics? = { null }): Pair<LyricsLink, LyricsPins> {
         val link = LyricsLink(pins, listOf(P("a", "A", emptyList(), null), P("b", "B", listOf(candB), synced("B", first = 12_000))),
             Namuwiki(http, null), Genius(http), http, Executors.newFixedThreadPool(2), auto = { auto }, wantKo = { true }, changed = { changed += it },
             fillAuto = { _, base, _ -> fills += base; fillAuto(base) })
@@ -195,6 +194,84 @@ class LyricsLinkTest {
         assertFalse(shown(pins)!!.synced)
         assertEquals(other, shown(pins)!!.lines.map { it.text })
         assertTrue(LyricsLink.HandTrace.last.contains("saved without timing"))
+    }
+
+    /** The song of 12-24, a line of one word in it, as Apple times it. */
+    private val konoJp = listOf("この") + jp
+    private val konoSync = Lyrics(konoJp.mapIndexed { i, s -> Line(12_000 + i * 5000L, 12_000 + i * 5000L + 4000, s) }, true, "B", 200_000)
+    private val article = "<html><head><title>x - 나무위키</title></head><body><h2>1. 개요</h2><p>노래</p><h2>2. 가사</h2>" +
+        (listOf(listOf("この", "코노", "이")) + jp.indices.map { listOf(jp[it], "발음 $it", ko[it]) }).joinToString("") { l -> l.joinToString("") { "<p>$it</p>" } } + "</body></html>"
+    /** Those lyrics as 3.15.0 put them together: 이 thrown away, 코노 in its place. */
+    private val konoOld = konoSync.copy(source = "Namuwiki · B", lines = konoSync.lines.mapIndexed { i, l ->
+        if (i == 0) l.copy(trans = "코노") else l.copy(trans = ko[i - 1], pron = "발음 ${i - 1}") })
+
+    /** A link made in 3.15.0: no rule in its file. */
+    private fun oldPin(e: LyricsPins.Entry): LyricsPins {
+        val pins = LyricsPins(Files.createTempDirectory("pins").toFile())
+        pins.write(t.id.value, e)
+        val f = pins.dir.listFiles()!!.single()
+        f.writeText(f.readText().also { assertTrue(it, "\"r\":5," in it) }.replace("\"r\":5,", ""))
+        return pins
+    }
+    private fun caption(l: LyricsFor?) = (l as LyricsFor.Found).lyrics.lines.first().let { it.trans to it.pron }
+
+    /** User 12-24 "코인노래방도 아니고 왜 코노거려": their song was linked by hand, so its lyrics were kept as laid before the fix. */
+    @Test
+    fun a3ALinkMadeBeforeTheRuleIsLaidAgainOnce() {
+        val picked = LyricsPins.Fill("namu", "イデア", "Namuwiki")
+        for (e in listOf(
+            LyricsPins.Entry("namu", "イデア", t.title, t.artist, 200_000, konoOld, candB, konoSync, picked),
+            // the page on the automatic lookup's timing
+            LyricsPins.Entry("namu", "イデア", t.title, t.artist, 200_000, konoOld, null, null, picked))) {
+            var read = 0
+            val http = LyricsHttp { _, _, _ -> read++; article }
+            val pins = oldPin(e)
+            val link = rig(pins = pins, http = http).first
+            assertEquals("이" to "코노", caption(link.shown(t)))
+            assertEquals("what was picked stays picked", (if (e.sync != null) "B · いばら" else null) to "Namuwiki · イデア", link.picked(t))
+            assertEquals(ko, (link.shown(t) as LyricsFor.Found).lyrics.lines.drop(1).map { it.trans })
+            assertEquals("the timing too", konoSync.lines.map { it.startMs }, (link.shown(t) as LyricsFor.Found).lyrics.lines.map { it.startMs })
+            // the next run of the app: kept, the page not read again
+            assertEquals("이" to "코노", caption(rig(pins = pins, http = http).first.shown(t)))
+            assertEquals(1, read)
+        }
+    }
+
+    @Test
+    fun a3ALinkWithTheTranslationOnAutomaticIsFilledAgainOnce() {
+        val fresh = konoOld.copy(lines = konoOld.lines.mapIndexed { i, l -> if (i == 0) l.copy(trans = "이", pron = "코노") else l })
+        val pins = oldPin(LyricsPins.Entry("b", "7", t.title, t.artist, 200_000, konoOld, candB, konoSync, null))
+        val link = rig(pins = pins, fillAuto = { fresh }).first
+        assertEquals("이" to "코노", caption(link.shown(t)))
+        assertEquals("on the synced lyrics as picked", listOf(konoSync), fills)
+        assertEquals("B · いばら" to null, link.picked(t))
+        assertEquals("이" to "코노", caption(rig(pins = pins, fillAuto = { error("not asked") }).first.shown(t)))
+        // synced lyrics picked alone, nothing of a page's on them: nothing to lay again
+        fills.clear()
+        val own = konoSync.copy(lines = konoSync.lines.map { it.copy(trans = "제 번역") })
+        assertEquals("제 번역" to null, caption(rig(pins = oldPin(LyricsPins.Entry("b", "7", t.title, t.artist, 200_000, own, candB, own, null))).first.shown(t)))
+        assertTrue(fills.isEmpty())
+    }
+
+    @Test
+    fun a3APageThatCannotBeReadLeavesTheLinkAsItIsForTheNextRun() {
+        val pins = oldPin(LyricsPins.Entry("namu", "イデア", t.title, t.artist, 200_000, konoOld, candB, konoSync, LyricsPins.Fill("namu", "イデア", "Namuwiki")))
+        var asked = 0
+        val link = rig(pins = pins, http = { _, _, _ -> asked++; null }).first
+        assertEquals("코노" to null, caption(link.shown(t)))
+        val once = asked
+        assertEquals("코노" to null, caption(link.shown(t)))
+        assertEquals("once while the app runs", once, asked)
+        assertTrue(pins.read(t.id.value)!!.laidBefore)
+        assertEquals("이" to "코노", caption(rig(pins = pins, http = { _, _, _ -> article }).first.shown(t)))
+    }
+
+    @Test
+    fun a3APageWhoseLinesFitNoMoreLeavesTheLinkAsItIs() {
+        val pins = oldPin(LyricsPins.Entry("namu", "イデア", t.title, t.artist, 200_000, konoOld, candB, konoSync, LyricsPins.Fill("namu", "イデア", "Namuwiki")))
+        val other = listOf("全然違う歌の一行目です", "知らない言葉が並ぶ二行目", "どこにもない三行目の歌詞", "最後に来る四行目の言葉")
+        assertEquals("코노" to null, caption(rig(pins = pins, http = { _, _, _ -> namuArticle(other, ko) }).first.shown(t)))
+        assertFalse("not read again", pins.read(t.id.value)!!.laidBefore)
     }
 
     /** b106: the browser's page as evaluateJavascript gives it (a JSON string), read as the page's HTML. */

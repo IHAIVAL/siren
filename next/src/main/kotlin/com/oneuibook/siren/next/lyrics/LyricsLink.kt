@@ -37,6 +37,8 @@ class LyricsPins(val dir: File, private val now: () -> Long = System::currentTim
         /** Null for "no lyrics". */
         val lyrics: Lyrics?,
         val sync: LyricsCand? = null, val syncLyrics: Lyrics? = null, val fill: Fill? = null,
+        /** Read from a link whose lines were put on the synced lyrics under an older rule (core/siren-lyrics, kept.rs). */
+        val laidBefore: Boolean = false,
     ) {
         val none: Boolean get() = provider == NONE || lyrics == null
     }
@@ -56,13 +58,13 @@ class LyricsPins(val dir: File, private val now: () -> Long = System::currentTim
     fun read(key: String): Entry? = lyricsPin(path(key), key.wire())?.let { p ->
         Entry(p.picked.provider, p.picked.id, p.picked.title, p.picked.artist, p.picked.durationMs, p.lyrics?.app(),
             p.sync?.let { LyricsCand(it.provider, it.id, it.title, it.artist, it.durationMs, true) }, p.syncLyrics?.app(),
-            p.fill?.let { Fill(it.provider, it.id, it.label, it.text) })
+            p.fill?.let { Fill(it.provider, it.id, it.label, it.text) }, p.laidBefore)
     }
 
     fun write(key: String, e: Entry): Boolean = lyricsPinPut(path(key), key.wire(), Pin(
         Pick(e.provider.wire(), e.id.wire(), e.title.wire(), e.artist.wire(), e.durationMs), e.lyrics?.wire(),
         e.sync?.let { Pick(it.provider.wire(), it.id.wire(), it.title.wire(), it.artist.wire(), it.durationMs) }, e.syncLyrics?.wire(),
-        e.fill?.let { CoreFill(it.provider.wire(), it.id.wire(), it.label.wire(), it.text?.wire()) }), now()).also { if (it) changed?.invoke(key) }
+        e.fill?.let { CoreFill(it.provider.wire(), it.id.wire(), it.label.wire(), it.text?.wire()) }, laidBefore = false), now()).also { if (it) changed?.invoke(key) }
 
     fun writeNone(key: String): Boolean = write(key, Entry(NONE, "", "", "", 0, null))
 
@@ -272,12 +274,39 @@ class LyricsLink(
         val e = pins.read(key(t)) ?: return null
         if (e.none) return LyricsFor.None
         val l = e.lyrics ?: return LyricsFor.None
+        layAgain(t, e, l)?.let { return LyricsFor.Found(it) }
         if (e.fill != null || e.sync == null || !l.synced || l.hasTrans || !wantKo() || !LyricsText.needsKorean(l)) return LyricsFor.Found(l)
         val got = runCatching { fillAuto(query(t), l, key(t)) }.getOrNull()?.takeIf { it.hasTrans && it.synced }
             ?: return LyricsFor.Found(l)
         val done = got.copy(srcDurationMs = l.srcDurationMs, loose = l.loose)
         pins.write(key(t), LyricsPins.Entry(e.provider, e.id, e.title, e.artist, e.durationMs, done, e.sync, e.syncLyrics, null))
         return LyricsFor.Found(done)
+    }
+
+    /** The songs [layAgain] was run for since the app started. */
+    private val laidAgain = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /**
+     * (user 12-24 "코인노래방도 아니고 왜 코노거려") a link keeps the lyrics as they were put together when it was made, so a rule
+     * mended since does not reach them: a page's lines [l] has from an older rule are put on the synced lyrics once more,
+     * the page read again as when it was linked (or found again, when the translation was left on automatic). What was
+     * picked stays picked. Null: as they are: under the rule now, no page's, or the page can't be read now, which is
+     * tried again in the next run.
+     */
+    private fun layAgain(t: Track, e: LyricsPins.Entry, l: Lyrics): Lyrics? {
+        if (!e.laidBefore || !wantKo() || !laidAgain.add(key(t))) return null
+        val sync = syncOf(e)?.second
+        val got = if (e.fill != null) {
+            val m = refetch(e.fill, sync ?: l) ?: return null
+            if (l.synced) merge(m, sync ?: l, e.fill.label) else unsynced(m, e.fill.label)
+        } else {
+            if (sync == null || sync.hasTrans || (l.page == null && " · " !in l.source)) return null
+            runCatching { fillAuto(query(t), sync, key(t)) }.getOrNull()?.takeIf { it.hasTrans && it.synced } ?: return null
+        }
+        // (the page changed and its lines fit no more: what is kept stays, and is not tried again)
+        val done = got?.copy(srcDurationMs = l.srcDurationMs, loose = l.loose) ?: l
+        pins.write(key(t), LyricsPins.Entry(e.provider, e.id, e.title, e.artist, e.durationMs, done, e.sync, e.syncLyrics, e.fill))
+        return done
     }
 
     private fun syncOf(e: LyricsPins.Entry?): Pair<LyricsCand, Lyrics>? {

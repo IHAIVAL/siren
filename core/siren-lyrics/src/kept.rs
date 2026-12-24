@@ -8,10 +8,12 @@ use siren_text::json::{self, Object, Value};
 use std::fs;
 use std::path::Path;
 
-/// The rule a page's lines were laid on synced lyrics with; kept lyrics from a page under an older one are looked up again.
+/// The rule a page's lines were laid on synced lyrics with; kept lyrics from a page under an older one are looked up again,
+/// and laid again where they were picked by hand ([Pin::laid_before]).
 /// 1: the lines a page has between found ones are kept. 2: word-synced lyrics keep their lines, page lines timed inside
 /// their line's span. 3: a page line over several synced lines, and the page's two Korean lines the right way round.
-const LAID: i32 = 3;
+/// 5: a line's translation of one syllable.
+const LAID: i32 = 5;
 /// The first rule who sings a line and what sounds behind it were kept under ([Kept::no_singers]).
 const SUNG_BY: i32 = 4;
 /// What is kept now. 5: the first source's lyrics come before all others' ([Kept::ask_first]).
@@ -231,6 +233,8 @@ pub struct Pin {
     pub sync_lyrics: Option<Lyrics>,
     /// The page or pasted text whose lines were put on them.
     pub fill: Option<Fill>,
+    /// They were put on them under an older rule ([LAID]).
+    pub laid_before: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -298,6 +302,7 @@ pub fn read_pin(file: &Path, key: &str) -> Option<Pin> {
             label: f.text("label"),
             text: f.get("text").map(Value::as_text),
         }),
+        laid_before: !none && o.int("r", 0) < LAID,
     })
 }
 
@@ -312,6 +317,7 @@ pub fn write_pin(file: &Path, key: &str, p: &Pin, now: i64) -> bool {
     let o = Object::new()
         .put("id", key)
         .put("pin", p.picked.object().put("at", now))
+        .put("r", RULES)
         .put_some("lyrics", p.lyrics.as_ref().map(Lyrics::json))
         .put_some("sync", p.sync.as_ref().map(Pick::object))
         .put_some("syncLyrics", p.sync_lyrics.as_ref().map(Lyrics::json))
@@ -419,9 +425,11 @@ mod tests {
             write(&f, &found(source), 1);
             assert_eq!(read(&f, 1, None).is_some(), taken, "{source}");
         }
-        let old = fs::read_to_string(&f).unwrap().replace("\"r\":5", "\"r\":2");
-        fs::write(&f, old).unwrap();
-        assert_eq!(read(&f, 1, None), None);
+        let now = fs::read_to_string(&f).unwrap();
+        for rule in 0..5 {
+            fs::write(&f, now.replace("\"r\":5", &format!("\"r\":{rule}"))).unwrap();
+            assert_eq!(read(&f, 1, None), None, "{rule}");
+        }
     }
 
     #[test]
@@ -484,6 +492,7 @@ mod tests {
                 text: Some(String::new()),
                 ..Fill::default()
             }),
+            laid_before: false,
         };
         assert!(write_pin(&f, "spotify:1", &p, 3));
         assert_eq!((read_pin(&f, "spotify:1"), read_pin(&f, "spotify:2")), (Some(p), None));
@@ -491,6 +500,11 @@ mod tests {
         assert_eq!(raw, fs::read_to_string(&f).unwrap());
         assert!(put_raw_pin(&d.path("b.json"), "spotify:1", &raw) && !put_raw_pin(&d.path("c.json"), "other", &raw));
         assert_eq!(pinned(&d.path("")), ["spotify:1", "spotify:1"]);
+        // one made before the links had a rule, or under an older one
+        for old in ["", "\"r\":3,"] {
+            fs::write(&f, raw.replace("\"r\":5,", old)).unwrap();
+            assert!(read_pin(&f, "spotify:1").unwrap().laid_before, "{old}");
+        }
         // half a file is no link
         fs::write(&f, &raw[..raw.len() / 2]).unwrap();
         assert_eq!((read_pin(&f, "spotify:1"), raw_pin(&f, "spotify:1")), (None, None));

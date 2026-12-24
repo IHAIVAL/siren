@@ -137,6 +137,20 @@ class LyricsLookupTest {
         dir.deleteRecursively()
     }
 
+    /** As 3.15.0 left them, a page's lines on them (its 이 thrown away, "왜 코노거려"): everything is looked up once more, Apple first. */
+    @Test fun a3FilledLyricsKeptBefore316AreLookedUpOnceMore() {
+        val dir = Files.createTempDirectory("lyr_a3").toFile()
+        for (source in listOf("Namuwiki · LyricsPlus", "Namuwiki · " + AppleTtml.NAME)) {
+            keep(dir, source, rule = 4)
+            var asked = 0
+            val top = Top { found() }
+            val find = { asked++; lyr("Namuwiki · " + AppleTtml.NAME) }
+            repeat(2) { assertEquals("Namuwiki · " + AppleTtml.NAME, play(dir, find, top)!!.source) }
+            assertEquals("once, and Apple is asked with the others", 1 to 0, asked to top.asked)
+        }
+        dir.deleteRecursively()
+    }
+
     @Test fun af4KeptFromAppleIsLeftAlone() {
         val dir = Files.createTempDirectory("lyr_af4b").toFile()
         val top = Top { found() }
