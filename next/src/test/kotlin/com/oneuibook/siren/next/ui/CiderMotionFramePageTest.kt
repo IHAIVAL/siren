@@ -21,7 +21,7 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "ko-w391dp-h960dp-night-400dpi")
-class FramePageTest : SmallMotionRig() {
+class CiderMotionFramePageTest : SmallMotionRig() {
     @After fun clean() { Looks.set(app.browse.prefs, Looks.PLATEAU_FACE, Looks.PLATEAU_FACE_DEFAULT); FrameStats.page(null); FrameStats.report(true) }
 
     /** Frame by frame until [a] has come to rest at [to]: the name each frame's went under on the way. */
