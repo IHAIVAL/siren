@@ -159,8 +159,9 @@ class SelfCheck(private val app: PcApp, private val out: File) {
             if (alike(away, seen("brought_back") ?: return) > 0.9) wrong += "its bar did not bring the player back"
             key(KeyEvent.VK_ESCAPE); delay(1500)
         }
+        // (what was typed is taken away, or an empty field is left: one Esc more would go back a page)
         find(); delay(500)
-        key(KeyEvent.VK_ESCAPE); key(KeyEvent.VK_ESCAPE); delay(700)
+        key(KeyEvent.VK_ESCAPE); delay(700)
         press(at.y + h / 2); press(at.y + h / 2)
         // (that one was found alone; now the others are there to go on with)
         waitFor(5) { app.queueEntries().size > 1 }
