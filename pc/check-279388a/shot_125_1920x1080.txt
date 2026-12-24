@@ -1,0 +1,51 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.9.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.5.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1524x858 dp, 1905x1073 px, scale 1.25, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 187, libraries 193, settings 1005, library 1071, players 1095, window 1517, own songs 1532, first page 1583 ms; classes read ahead: yes; the last to the first page: 1583 ms
+frames, one stays 15.6 ms on the screen:
+  page: 36 in 6 goes, middle 32.5, 95 % 160.0, longest 173.3 ms, 20 over 31.3 (thread held 0, made 7, drawn 13)
+  scroll: 236 in 6 goes, middle 30.5, 95 % 47.5, longest 68.0 ms, 98 over 31.3 (thread held 0, made 0, drawn 98)
+  still for 43 s: 197 frames; while a song played, 0 s: 1
+  the longest: 173.3 page (held 0.4, made 1.4, drawn 171.6), 159.7 page (held 0.5, made 3.3, drawn 156.0), 152.7 page (held 1.6, made 111.2, drawn 40.0), 144.4 page (held 6.3, made 126.2, drawn 12.0), 110.4 page (held 17.4, made 22.8, drawn 70.2)
+the window's thread was held over 50 ms while it started: 3 times, 1031 ms, longest 529 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms FrameProducer.update$default < PictureHolder.<init>
+  30 ms IconsKt.Icon < MethodHandleNatives.resolve
+  30 ms BrowseModel.<init> < ClassLoader.findLoadedClass0
+  30 ms MethodHandles.getDirectConstructorCommon < MemberName.asSpecial
+  30 ms PageHostKt.PageHost < ConcurrentHashMap.putVal
+  30 ms ShellKt.gone < NodeCoordinator.placeAt
+  30 ms NodeKindKt.calculateNodeKindSetFromIncludingDelegates < Object.hashCode
+  30 ms ShellKt.gone < NodeCoordinator.headNode
+  30 ms PageKt.ScrollPage
+the window's thread was held over 50 ms since then: 14 times, 1268 ms, longest 197 ms
+  30 ms LiveMark.draw < SpanStyle.getBrush
+  30 ms Stage.<init> < ClassLoader.findLoadedClass0
+  30 ms ShellKt.gone < MeasurePassDelegate.checkChildrenPlaceOrderForUpdates
+  30 ms BIcons.stroke < PaintKt._nSetMode
+  30 ms LiveMark.draw < NodeCoordinator.draw
+  30 ms LocalPlayback.playable
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms NodeChain.updateFrom$org_jetbrains_compose_ui_ui < ClickableElement.create
+  30 ms IconsKt.Icon < CanvasKt.Canvas
+  30 ms DesignKt.ink
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+label: not tried
+touch: ok, 1 panes, window frame: own
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

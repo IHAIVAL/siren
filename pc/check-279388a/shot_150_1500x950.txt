@@ -1,0 +1,51 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.9.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.5.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 990x628 dp, 1485x942 px, scale 1.50, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 183, libraries 189, settings 1073, library 1139, players 1164, window 1617, own songs 1704, first page 1792 ms; classes read ahead: yes; the last to the first page: 1792 ms
+frames, one stays 15.6 ms on the screen:
+  page: 51 in 8 goes, middle 40.5, 95 % 133.0, longest 224.1 ms, 41 over 31.3 (thread held 0, made 8, drawn 33)
+  scroll: 252 in 6 goes, middle 27.5, 95 % 47.0, longest 47.8 ms, 77 over 31.3 (thread held 1, made 0, drawn 76)
+  still for 54 s: 327 frames; while a song played, 0 s: 1
+  the longest: 224.1 page (held 0.0, made 0.0, drawn 224.1), 160.3 page (held 0.0, made 0.0, drawn 160.3), 132.6 page (held 2.3, made 92.7, drawn 37.5), 112.0 page (held 2.1, made 100.8, drawn 9.1), 106.4 page (held 0.8, made 45.9, drawn 59.7)
+the window's thread was held over 50 ms while it started: 4 times, 1157 ms, longest 559 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms SirenWindowKt.SirenWindow < ReferencedKeyMap.get
+  30 ms DisposableEffectImpl.onRemembered < DefaultWindowExceptionHandlerFactory.exceptionHandler
+  30 ms SirenWindowKt.SirenWindow < InputMap.put
+  30 ms MeasurePassDelegate.layoutChildren < LookaheadCapablePlaceable.placeChildren
+  30 ms ShellKt.gone < SnapshotIdSet.set
+  30 ms WComponentPeer.updateCursorImmediately < WGlobalCursorManager.setCursor
+  30 ms MainKt.siren < ReentrantLock.lock
+  30 ms PcApp.<init> < Class.initClassName
+the window's thread was held over 50 ms since then: 12 times, 930 ms, longest 120 ms
+  60 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms Direct3DRenderer.drawFrame < Direct3DRenderer.resizeBuffers
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_play_phone < ClassLoader.defineClass0
+  30 ms Stage.fxState < MethodHandleNatives.resolve
+  30 ms GapComposer.updateProviderMapGroup < TrieNode.keyAtIndex
+  30 ms ShellKt.gone < PersistentHashMapBuilder.setOwnership
+  30 ms ShellKt.gone < ParagraphFontResolutions.<init>
+  30 ms Density.roundToPx < NodeCoordinator.getDensity
+  30 ms JobSupport.fold < CoroutineContext.plus
+  30 ms InnerNodeCoordinator.measure < LayoutNode.getChildren$org_jetbrains_compose_ui_ui
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+label: not tried
+touch: ok, 1 panes, window frame: own
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

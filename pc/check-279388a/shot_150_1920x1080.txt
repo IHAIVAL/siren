@@ -1,0 +1,51 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.9.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.5.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1270x715 dp, 1905x1073 px, scale 1.50, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 175, libraries 181, settings 1042, library 1121, players 1137, window 1550, own songs 1640, first page 1730 ms; classes read ahead: yes; the last to the first page: 1730 ms
+frames, one stays 15.6 ms on the screen:
+  page: 36 in 6 goes, middle 39.5, 95 % 169.5, longest 229.1 ms, 27 over 31.3 (thread held 1, made 7, drawn 19)
+  scroll: 243 in 6 goes, middle 30.0, 95 % 45.5, longest 54.7 ms, 95 over 31.3 (thread held 0, made 0, drawn 95)
+  still for 44 s: 214 frames; while a song played, 0 s: 0
+  the longest: 229.1 page (held 0.0, made 0.0, drawn 229.1), 169.5 page (held 53.9, made 70.3, drawn 45.3), 136.6 page (held 84.9, made 16.2, drawn 35.5), 134.5 page (held 2.1, made 91.8, drawn 40.6), 109.5 page (held 2.0, made 99.1, drawn 8.4)
+the window's thread was held over 50 ms while it started: 4 times, 1122 ms, longest 525 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms SideMenuKt.SideMenu < StringBuilder.append
+  30 ms ShellKt.gone < CombinedClickableElement.equals
+  30 ms WWindowPeer.show < WWindowPeer.setIconImagesData
+  30 ms ButtonsKt.MenuButton < StrokeCap.getRound
+  30 ms ComposableLambdaImpl.invoke < ProvideSystemTheme_desktopKt.ProvideSystemTheme
+  30 ms ShellKt.PcShell < GapComposer.end
+  30 ms CoroutineContextKt.newCoroutineContext < Boolean.valueOf
+  30 ms FfiConverter.lowerIntoRustBuffer < Reflection.getCallerClass
+the window's thread was held over 50 ms since then: 15 times, 1237 ms, longest 252 ms
+  60 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms ButtonsKt.MenuButton
+  30 ms GapComposer.endRoot < Stack.clear
+  30 ms PersistentHashMapBuilder.putAll < TrieNode.nodeIndex$androidx_compose_runtime_runtime
+  30 ms TableViewKt.TableRow < MethodHandleNatives.resolve
+  30 ms WeakHashMap.get < Float.hashCode
+  30 ms ShellKt.gone < NodeCoordinator.onMeasureResultChanged
+  30 ms ShellKt.Root < BackHandlerKt.BackHandler
+  30 ms NodeCoordinator.updateLayerParameters$default < GraphicsLayerScopeKt.getDefaultShadowColor
+  30 ms NodeCoordinator.hitTest < LayoutNode.hitTest
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+label: not tried
+touch: ok, 1 panes, window frame: own
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none
