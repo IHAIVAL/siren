@@ -63,9 +63,11 @@ object YtmItx {
 
     /** Its own words, without the figures and names that may follow them: no address, video, token or account. */
     internal fun note(message: String) {
-        val said = message.substringBefore(" page=").substringBefore(" type=").filter { it.isLetter() || it in " -;" }.trim().take(48)
+        val said = message.split(' ').takeWhile { '=' !in it }.joinToString(" ").filter { it.isLetter() || it in " -;" }.trim().take(48)
         synchronized(steps) { steps += "$said ${(System.nanoTime() - askedAt) / 1_000_000} ms"; while (steps.size > STEPS) steps.removeFirst() }
     }
+
+    internal fun soFar(): String = synchronized(steps) { steps.joinToString().ifEmpty { "nothing" } }
 
     private fun parts(): Parts? {
         parts?.let { return it }
@@ -147,7 +149,7 @@ object YtmItx {
         }
         if (s == null) {
             lastLine = "video $videoId: none (${if (asked) "every client refused" else "no answer in ${TIMEOUT_MS / 1000} s"})" + (if (signedIn) ", signed in" else ", signed out") +
-                synchronized(steps) { if (asked || steps.isEmpty()) "" else ", so far: " + steps.joinToString() }
+                if (asked) "" else ", so far: " + soFar()
             return null
         }
         val a = audioOf(s, signedIn, System.currentTimeMillis()) ?: run {
