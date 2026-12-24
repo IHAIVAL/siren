@@ -59,3 +59,6 @@ info: downloading 2 components
    Compiling siren-sync v0.5.0 (D:\a\siren\siren\core\siren-sync)
    Compiling siren-lyrics v0.5.0 (D:\a\siren\siren\core\siren-lyrics)
    Compiling siren-play v0.5.0 (D:\a\siren\siren\core\siren-play)
+   Compiling siren-link v0.5.0 (D:\a\siren\siren\core\siren-link)
+   Compiling siren-sources v0.5.0 (D:\a\siren\siren\core\siren-sources)
+   Compiling siren-ffi v0.5.0 (D:\a\siren\siren\core\siren-ffi)
