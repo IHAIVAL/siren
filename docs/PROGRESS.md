@@ -7,7 +7,7 @@
 폰의 3.16.0 줄(`4ap90z` `ddd8150b`, 앱 코드 `992aa7c8`, b194)을 PC 0.8.0 위에 합침. 멈춤을 고친 것과 함께 **PC 0.8.1**. **R2는 이 위에서.**
 
 - 겹친 곳: `Detail.kt`(YouTube Music 앨범의 새 메뉴 줄도 `MenuEntry`로, 그래서 PC에서는 마우스 자리의 메뉴에 나옴), `Parts.kt`(레일이 카드에 맞춰 멈추는 것을 마우스로 끌었을 때도 씀), `SongInfo.kt`(새 패널에 막대), `Strip.kt`, `ItemSheet.kt`, `Main.kt`(창이 트레이에 있을 때도 `browse.onScreen(false)`).
-- **앱 전체가 굳던 것을 고침(0.6.0~0.8.0에 있었음)**: 합친 뒤 CI의 Windows에서 테스트가 자주 끝나지 않아, 멈춘 세 대를 Windows의 디버거로 읽어 찾음. 세 번 모두 코어의 스레드 "lyrics"가 끝나는 자리. 3.13.0부터 코어의 스레드는 끝날 때까지 Java에 붙어 있는데(폰에 필요함), Windows에서는 JNA가 그 스레드를 `DllMain`에서 떼어 냄. 그동안 Windows는 시작하거나 끝나는 다른 스레드를 모두 세워 두고, Java가 마침 그런 스레드를 기다리면 아무것도 나아가지 않음. 가사를 찾은 뒤, 스트림을 읽던 곡이 끝난 뒤에 날 수 있음. 이제 PC에서는 물을 때만 붙어 있음(`core/siren-ffi/src/bin/uniffi-bindgen.rs`, 폰은 그대로). 테스트 `PcCoreThreadTest`.
+- **앱 전체가 굳던 것을 고침(0.6.0~0.8.0에 있었음)**: 합친 뒤 CI의 Windows에서 테스트가 자주 끝나지 않아, 멈춘 세 대를 Windows의 디버거로 읽어 찾음. 세 번 모두 코어의 스레드 "lyrics"가 끝나는 자리. 3.13.0부터 코어의 스레드는 끝날 때까지 Java에 붙어 있는데(폰에 필요함), Windows에서는 JNA가 그 스레드를 `DllMain`에서 떼어 냄. 그동안 Windows는 시작하거나 끝나는 다른 스레드를 모두 세워 두고, Java가 마침 그런 스레드를 기다리면 아무것도 나아가지 않음. 가사를 찾은 뒤, 스트림을 읽던 곡이 끝난 뒤에 날 수 있음. 이제 PC에서는 물을 때만 붙어 있음(`core/siren-ffi/src/bin/uniffi-bindgen.rs`, 폰은 그대로). 테스트 `PcCoreThreadTest`. 고치기 전에는 네 대 중 세 대가 세 번 안에 멈췄고, 고친 뒤에는 네 대에서 열 번씩 40번 모두 끝남.
 - 테스트만의 것 두 가지: 그린 그림을 바로 돌려줌(메모리), 화면의 일을 앱처럼 창의 스레드에서 함(`PcWindowRig.kt`, `PcDrawRig.kt`. 전에는 재는 중인 목록이 바뀌어 `IndexOutOfBounds`가 한 번 났음. 앱은 원래 창의 스레드에서만 하므로 해당 없음).
 - **zip 줄이기**: 합친 뒤의 zip이 100.15 MiB라 GitHub(파일 하나에 100 MiB까지)가 받지 않았음. 넘겨줄 때 jar를 압축 없이 다시 싸서(`desktop/build.gradle.kts`의 `loosen`) zip이 전체를 한 번에 누르게 함. zip은 86.7 MiB, 풀었을 때 디스크는 60 MB 늘어남. CI는 100 MiB를 넘으면 결과만 올리고 실패로 끝남(전에는 결과까지 버리고 통과로 보였음).
 - 폰의 새 화면 가운데 PC에 없는 것: 가사·곡 공유 고르기(`next/…/share`). PC에서 "공유"는 전처럼 링크를 복사함.
