@@ -127,7 +127,7 @@ private fun Ground(a: Art, at: WholeSpot) = Box(Modifier.fillMaxSize()) {
         val l = at.left.dp.toPx()
         val c = at.cover.dp.toPx()
         val x = size.width
-        drawRect(Brush.horizontalGradient(0f to Color.Transparent, l * 0.5f / x to Color.Black, (l + c * 1.01f) / x to Color.Black, ((l + c * 1.34f) / x).coerceAtMost(0.999f) to Color.Transparent, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+        drawRect(Brush.horizontalGradient(0f to Color.Black, (l + c * 1.01f) / x to Color.Black, ((l + c * 1.34f) / x).coerceAtMost(0.999f) to Color.Transparent, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
     }) {
         val sheet = a.sheet ?: return@Canvas
         val l = at.left.dp.toPx()
