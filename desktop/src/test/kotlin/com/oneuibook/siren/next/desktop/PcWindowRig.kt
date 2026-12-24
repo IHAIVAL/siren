@@ -27,6 +27,7 @@ import com.oneuibook.siren.next.spotify.SpotifyApi
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ui.MenuHost
 import com.oneuibook.siren.next.ui.PlayerMotion
+import kotlinx.coroutines.Dispatchers
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
@@ -77,7 +78,8 @@ abstract class PcWindowRig {
         scene = window(1280, 720)
     }
 
-    protected fun window(w: Int, h: Int) = ImageComposeScene(w, h, Density(1f)) {
+    // (its effects on the window's own thread, as in the app: by itself such a scene goes on wherever they come back, and changes what is being drawn)
+    protected fun window(w: Int, h: Int) = ImageComposeScene(w, h, Density(1f), coroutineContext = Dispatchers.Main) {
         val scope = rememberCoroutineScope()
         motion = remember { PlayerMotion(scope) }
         PcShell(app, given = motion, menus = remember { MenuHost().also { menus = it } })

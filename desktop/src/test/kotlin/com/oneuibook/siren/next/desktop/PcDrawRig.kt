@@ -22,6 +22,7 @@ import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
 import com.oneuibook.siren.next.ui.MenuHost
 import com.oneuibook.siren.next.ui.PlayerMotion
+import kotlinx.coroutines.Dispatchers
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import org.junit.Assume.assumeTrue
@@ -50,7 +51,7 @@ abstract class PcDrawRig : PcWindowRig() {
         EventQueue.invokeAndWait {
             runCatching { scene.close() }
             dp = scale; wDp = w; hDp = h
-            scene = ImageComposeScene((w * scale).toInt(), (h * scale).toInt(), Density(scale)) {
+            scene = ImageComposeScene((w * scale).toInt(), (h * scale).toInt(), Density(scale), coroutineContext = Dispatchers.Main) {
                 val scope = rememberCoroutineScope()
                 motion = remember { PlayerMotion(scope) }
                 if (content != null) content() else PcShell(app, screen = w.toFloat() to h.toFloat(), given = motion, menus = remember { MenuHost().also { menus = it } })
