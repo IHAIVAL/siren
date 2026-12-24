@@ -1,0 +1,33 @@
+02:31:42 worker none free 11466 commit left 15510 java 4520 784MB 38s 936h MsMpEng 4016 249MB 12s 682h java 2264 163MB 2s 565h powershell 6112 82MB 1s 631h WaAppAgent 3780 62MB 3s 1111h  
+02:32:02 worker none free 11286 commit left 14791 java 4520 847MB 54s 956h cargo 9652 649MB 8s 395h MsMpEng 4016 248MB 12s 675h java 2264 163MB 2s 565h powershell 1636 82MB 1s 629h  
+02:32:18 worker none free 11936 commit left 15236 java 4520 849MB 54s 956h MsMpEng 4016 248MB 12s 675h java 2264 164MB 2s 565h rustc 7676 147MB 10s 139h powershell 9352 82MB 1s 629h  
+02:32:34 worker none free 12014 commit left 14080 rustc 5648 1284MB 3s 326h java 4520 851MB 54s 957h MsMpEng 4016 248MB 12s 675h java 2264 164MB 2s 565h powershell 1584 82MB 1s 634h  
+02:32:51 worker none free 11874 commit left 14441 java 4520 853MB 54s 955h rustc 4984 337MB 4s 190h rustc 848 253MB 5s 237h MsMpEng 4016 248MB 12s 675h rustc 10156 164MB 1s 158h  
+02:33:09 worker none free 11339 commit left 13778 java 4520 863MB 55s 955h rustc 9340 518MB 16s 246h rustc 4984 464MB 21s 190h rustc 9828 306MB 6s 163h rustc 8356 294MB 2s 245h  
+02:33:27 worker none free 11899 commit left 14890 java 4520 842MB 55s 955h MsMpEng 4016 248MB 12s 675h rustc 8356 209MB 19s 139h rustc 9340 202MB 32s 139h java 2264 161MB 2s 566h  
+02:33:44 worker none free 12332 commit left 15139 java 4520 842MB 55s 952h MsMpEng 4016 248MB 12s 675h rustc 8356 236MB 35s 139h java 2264 161MB 2s 566h powershell 3448 82MB 1s 629h  
+02:34:00 worker none free 12294 commit left 14799 java 4520 842MB 55s 949h rustc 1916 582MB 3s 294h MsMpEng 4016 248MB 12s 675h java 2264 161MB 2s 566h powershell 8748 82MB 1s 627h  
+02:34:16 worker none free 12210 commit left 15011 java 4520 842MB 55s 949h rustc 1916 371MB 19s 139h MsMpEng 4016 248MB 12s 675h java 2264 161MB 2s 566h powershell 7088 82MB 1s 629h  
+02:34:32 worker none free 12169 commit left 14955 java 4520 842MB 55s 949h rustc 1916 423MB 35s 139h MsMpEng 4016 248MB 12s 675h java 2264 161MB 2s 566h powershell 9404 82MB 1s 634h  
+02:34:48 worker none free 12369 commit left 14946 java 4520 842MB 55s 949h rustc 1916 452MB 51s 139h MsMpEng 4016 248MB 12s 674h java 2264 161MB 2s 564h powershell 6724 82MB 1s 629h  
+02:35:04 worker none free 12354 commit left 14904 java 4520 842MB 55s 946h rustc 1916 496MB 67s 140h MsMpEng 4016 248MB 12s 675h java 2264 161MB 2s 564h powershell 3232 82MB 1s 629h  
+02:35:20 worker none free 12189 commit left 14308 java 4520 842MB 55s 950h rustc 3616 423MB 6s 190h rustc 6572 350MB 3s 243h MsMpEng 4016 248MB 12s 675h rustc 2408 190MB 4s 162h  
+02:35:38 worker none free 12443 commit left 14861 java 4520 842MB 55s 950h rustc 3252 348MB 3s 246h MsMpEng 4016 248MB 12s 675h java 2264 161MB 2s 564h rustc 3616 116MB 35s 139h  
+02:35:55 worker none free 12337 commit left 14770 java 4520 842MB 55s 950h rustc 3616 474MB 73s 140h MsMpEng 4016 248MB 12s 675h java 2264 161MB 3s 564h powershell 6808 82MB 1s 634h  
+02:36:12 worker none free 11698 commit left 12917 rustc 2032 2395MB 25s 361h java 4520 842MB 55s 950h MsMpEng 4016 248MB 12s 675h java 2264 161MB 3s 564h powershell 5904 82MB 1s 632h  
+02:36:29 worker none free 12485 commit left 14815 java 4520 870MB 64s 991h java 1516 595MB 12s 406h MsMpEng 4016 248MB 12s 674h java 2264 160MB 3s 564h powershell 5168 83MB 1s 634h  
+02:36:46 worker none free 11896 commit left 14061 java 1516 1331MB 70s 443h java 4520 871MB 64s 990h MsMpEng 4016 248MB 12s 674h java 2264 160MB 3s 563h powershell 4992 82MB 1s 632h  
+02:37:03 worker none free 11698 commit left 13902 java 1516 1503MB 122s 444h java 4520 871MB 64s 991h MsMpEng 4016 248MB 12s 674h java 2264 160MB 3s 563h powershell 10144 82MB 1s 630h  
+02:37:20 worker none free 11458 commit left 13716 java 1516 1687MB 175s 444h java 4520 871MB 64s 991h MsMpEng 4016 248MB 12s 674h java 2264 162MB 3s 563h powershell 8920 82MB 1s 632h  
+02:37:37 worker none free 11380 commit left 13660 java 1516 1746MB 227s 444h java 4520 871MB 64s 985h MsMpEng 4016 248MB 12s 674h java 2264 162MB 3s 563h powershell 5776 82MB 1s 636h  
+02:37:54 worker none free 11219 commit left 13528 java 1516 1897MB 283s 439h java 4520 871MB 64s 980h MsMpEng 4016 248MB 12s 674h java 2264 162MB 3s 563h powershell 1700 82MB 1s 635h  
+02:38:12 worker none free 11208 commit left 13509 java 1516 1909MB 335s 439h java 4520 875MB 64s 980h MsMpEng 4016 248MB 12s 674h java 2264 162MB 3s 563h powershell 5624 82MB 1s 634h  
+02:38:29 worker none free 11103 commit left 13404 java 1516 2017MB 385s 439h java 4520 875MB 64s 980h MsMpEng 4016 248MB 12s 674h java 2264 162MB 3s 563h powershell 4184 82MB 1s 632h  
+02:38:46 worker none free 10773 commit left 13105 java 1516 2238MB 427s 375h java 4520 888MB 70s 1000h MsMpEng 4016 248MB 12s 687h java 2264 163MB 3s 563h powershell 2620 82MB 1s 636h  
+02:39:04 worker none free 10502 commit left 12908 java 1516 2263MB 451s 427h java 4520 895MB 89s 1013h MsMpEng 5320 453MB 2s 577h java 2264 163MB 3s 563h powershell 6664 82MB 1s 635h  
+02:39:22 worker 9208 free 10477 commit left 12988 java 1516 2213MB 494s 376h java 4520 891MB 91s 1086h MsMpEng 5320 246MB 9s 674h java 9208 175MB 5s 599h java 2264 163MB 3s 563h  PcAppTest > only what it should be goes into the page's scripts and Spotify's addresses STARTED
+02:39:39 worker 9208 free 10278 commit left 12900 java 1516 2213MB 494s 371h java 4520 891MB 92s 1084h MsMpEng 5320 246MB 9s 671h java 9208 216MB 12s 1294h java 2264 163MB 3s 563h  PcAuditTest > allyTablet STARTED
+02:39:56 worker 9208 free 10146 commit left 12752 java 1516 2214MB 494s 370h java 4520 893MB 92s 1079h java 9208 330MB 23s 1298h MsMpEng 5320 246MB 9s 671h java 2264 161MB 3s 563h  PcDeskTest > the mouse takes a rail along, and lets go of it without pressing a card STARTED
+02:40:12 worker 9208 free 10038 commit left 12694 java 1516 2214MB 494s 370h java 4520 893MB 92s 1079h java 9208 468MB 36s 1352h MsMpEng 5320 246MB 9s 677h java 2264 161MB 3s 563h  PcDeskTest > the mouse takes a rail along, and lets go of it without pressing a card STARTED
+02:40:28 worker 9208 free 9696 commit left 12343 java 1516 2214MB 494s 370h java 4520 893MB 92s 1063h java 9208 740MB 57s 1457h MsMpEng 5320 246MB 9s 675h java 2264 161MB 3s 563h  PcDeskTest > the player's buttons are lit, its menu comes out of its button, and its queue has a bar STARTED
+02:40:44 worker 9208 free 9663 commit left 12315 java 1516 2214MB 494s 365h java 4520 893MB 92s 1063h java 9208 844MB 80s 1474h MsMpEng 5320 246MB 9s 675h java 2264 160MB 3s 563h  PcDeskTest > the window's keys STARTED
