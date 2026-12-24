@@ -516,7 +516,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
 
     private fun watch() {
         scope.launch { store.state.collect { play.watch() } }
-        scope.launch { while (true) { delay(1000); play.watch() } }
+        scope.launch { while (true) { delay(1000); play.watch(); if (soloist.on && !soloist.ready) connect.reportedDevice?.let(soloist::meets) } }
         // (the phone's MainActivity.poll)
         scope.launch {
             while (true) {
@@ -815,7 +815,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp, val home: PcPlace =
     ).joinToString("\n")
 
     /** Not what it plays, nor anything of the account. */
-    private fun soloistLine(): String = listOfNotNull(soloist.step.name.lowercase(), soloist.trouble?.let { "${it.kind.name.lowercase()} ${it.number}" }, if (device.hifi) "in use" else null,
+    private fun soloistLine(): String = listOfNotNull(soloist.step.name.lowercase(), soloist.trouble?.let { "${it.kind.name.lowercase()} ${it.number}" }, if (device.hifi) "in use" else null, if (soloist.on && !soloist.ready) soloist.looked else null,
         soloist.version?.number, soloist.daysLeft?.let { "$it days left" }, soloist.lastTier).joinToString()
 
     override fun close() {

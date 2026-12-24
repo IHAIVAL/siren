@@ -11,9 +11,6 @@ import java.util.Locale
  * The table and its rules are the core's (core/siren-play, device_names).
  */
 object DeviceNames {
-    /** Siren PC's second Connect device: Spotify's own Soloist, which can bring lossless ("Siren PC" is the web player). */
-    const val PC_HIFI = "Siren PC Hi-Fi"
-
     internal fun korean(): Boolean = Locale.getDefault().language.equals("ko", true)
 
     /** Siren's own in-app Connect device ("Siren", "Siren 테스트 (…)", "Siren Next (…)"): never renamed. */

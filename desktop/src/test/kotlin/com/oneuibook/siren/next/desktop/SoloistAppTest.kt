@@ -5,7 +5,7 @@ import androidx.compose.ui.InternalComposeUiApi
 import com.oneuibook.siren.next.SecureVault
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.desktop.SpotifySoloist.Step
-import com.oneuibook.siren.next.spotify.DeviceNames
+import com.oneuibook.siren.next.layout.PlateauRows
 import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.HttpResponse
 import com.oneuibook.siren.next.state.Quality
@@ -24,7 +24,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 class SoloistAppTest {
     private val dir: File = Files.createTempDirectory("siren").toFile()
     private val stage = SoloistStage(dir)
-    private val id = "0123456789abcdef0123456789abcdef01234567"
+    private val id = "0123456789abcdef-89abcdef_01234567"
     private val asked = CopyOnWriteArrayList<Pair<String, JSONObject>>()
 
     private fun waitFor(what: String, app: PcApp, done: () -> Boolean) {
@@ -37,7 +37,7 @@ class SoloistAppTest {
         val http = Http { method, url, _, body ->
             if (url.startsWith("https://accounts.spotify.com/")) HttpResponse(200, """{"access_token":"AT","expires_in":3600}""")
             else if (method == "PUT") { asked += url.substringAfter("/v1") to JSONObject(body ?: "{}"); HttpResponse(204, "") }
-            else if (url.endsWith("/me/player/devices")) HttpResponse(200, """{"devices":[{"id":"$id","name":"${DeviceNames.PC_HIFI}","type":"Speaker","is_active":false,"is_restricted":false}]}""")
+            else if (url.endsWith("/me/player/devices")) HttpResponse(200, """{"devices":[{"id":"$id","name":"${Pc.connectName}","type":"Speaker","is_active":false,"is_restricted":false}]}""")
             else HttpResponse(204, "")
         }
         stage.given()
@@ -98,7 +98,7 @@ class SoloistAppTest {
 /** 설정 > 소리 > Spotify 무손실 재생, at both ends of its way. */
 @OptIn(InternalComposeUiApi::class, ExperimentalComposeUiApi::class)
 class SoloistPageTest : PcWindowRig() {
-    override val answers = mapOf("/me/player/devices" to """{"devices":[{"id":"hifi","name":"${DeviceNames.PC_HIFI}","type":"Speaker","is_active":false,"is_restricted":false}]}""")
+    override val answers = mapOf("/me/player/devices" to """{"devices":[{"id":"hifi","name":"${Pc.connectName}","type":"Speaker","is_active":false,"is_restricted":false}]}""")
 
     private fun page(name: String) { EventQueue.invokeAndWait { app.browse.open(Route.Settings("soloist")) }; assertTrue(colours(shot(name, 0.8f)) > 20) }
     private fun waitFor(done: () -> Boolean) { val until = System.nanoTime() + 20_000_000_000; while (!done()) { check(System.nanoTime() < until) { app.report() }; Thread.sleep(20) } }

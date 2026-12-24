@@ -113,9 +113,9 @@ data class Quality(val codec: String, val kbps: Int = 0, val bits: Int = 0, val 
         /** The quality of what [s] plays, or null when it cannot be known. */
         fun of(s: PlayerState): Quality? {
             val t = s.track ?: return null
-            // (a remote device is unknown, b83 item 10: but another Siren plays through the same web player, all but the PC's Soloist)
+            // (a remote device is unknown, b83 item 10: but another Siren plays through the same web player, all but the PC's Soloist, which is a "Speaker")
             if (s.output.kind == OutputDevice.Kind.SIREN) return s.fileQuality
-            if (s.output.remote) return if (t.id.source == Source.SPOTIFY && DeviceNames.isSirenName(s.output.name) && s.output.name != DeviceNames.PC_HIFI) SPOTIFY_WEB else null
+            if (s.output.remote) return if (t.id.source == Source.SPOTIFY && DeviceNames.isSirenName(s.output.name) && !s.output.type.equals("Speaker", true)) SPOTIFY_WEB else null
             return when (t.id.source) {
                 Source.SPOTIFY -> ofSpotify()
                 Source.LOCAL, Source.YTM -> s.fileQuality

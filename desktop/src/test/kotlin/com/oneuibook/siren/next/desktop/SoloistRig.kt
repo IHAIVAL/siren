@@ -89,7 +89,8 @@ open class SoloistStage(val dir: File) {
 
 /** [SpotifySoloist] with [FakeSoloist] in the program's place, and a thread of the test's in the window's. */
 abstract class SoloistRig : SoloistStage(Files.createTempDirectory("soloist").toFile()) {
-    val id = "0123456789abcdef0123456789abcdef01234567"
+    /** (as Soloist's real one: not letters and digits alone) */
+    val id = "0123456789abcdef-89abcdef_01234567"
 
     private val broke = CopyOnWriteArrayList<Throwable>()
     private val window = Executors.newSingleThreadScheduledExecutor()
@@ -98,7 +99,7 @@ abstract class SoloistRig : SoloistStage(Files.createTempDirectory("soloist").to
 
     @Volatile var signed = true
     /** What Spotify lists for the account; null: it does not answer. */
-    @Volatile var listed: List<Device>? = listOf(Device("phone", "거실 폰", "Smartphone"), Device(id, SpotifySoloist.NAME, "Speaker"))
+    @Volatile var listed: List<Device>? = listOf(Device("phone", "거실 폰", "Smartphone"), Device(id, Pc.connectName, "Speaker"))
     val kept = object : SpotifySoloist.Kept { @Volatile override var id = "" }
     open val times = SoloistTimes(login = 150, again = listOf(50, 80, 110), looks = listOf(20, 20, 20), looksLater = 60, answer = 300)
     val soloist: SpotifySoloist by lazy {

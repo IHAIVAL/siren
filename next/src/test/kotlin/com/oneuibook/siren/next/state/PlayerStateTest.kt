@@ -1,6 +1,5 @@
 package com.oneuibook.siren.next.state
 
-import com.oneuibook.siren.next.spotify.DeviceNames
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -66,7 +65,8 @@ class PlayerStateTest {
     @Test fun qualityOnThePcsSoloistIsNotGuessed() {
         val pc = PlayerState(track = Track(TrackId("spotify:track:x"), "S", "A"), output = OutputDevice("p", "Siren PC", OutputDevice.Kind.CONNECT))
         assertEquals(Quality.SPOTIFY_WEB, Quality.of(pc))
-        assertEquals(null, Quality.of(pc.copy(output = OutputDevice("h", DeviceNames.PC_HIFI, OutputDevice.Kind.CONNECT))))
+        assertEquals(Quality.SPOTIFY_WEB, Quality.of(pc.copy(output = pc.output.copy(name = "Siren PC (ALLY)", type = "Computer"))))
+        assertEquals(null, Quality.of(pc.copy(output = pc.output.copy(name = "Siren PC (ALLY)", type = "Speaker"))))
         // (where Soloist plays, what it gets counts, and nothing when it has not said; a song of another source is not its)
         val here = pc.copy(output = OutputDevice.THIS_PHONE, fileQuality = Quality("PCM", 1411))
         val was = Quality.ofSpotify

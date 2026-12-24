@@ -1,7 +1,6 @@
 package com.oneuibook.siren.next.desktop
 
 import com.oneuibook.siren.next.desktop.SpotifySoloist.Step
-import com.oneuibook.siren.next.spotify.DeviceNames
 import com.oneuibook.siren.next.spotify.SdkState
 import com.oneuibook.siren.next.state.Quality
 import org.junit.Assert.assertEquals
@@ -45,7 +44,7 @@ class PcSpotifyDeviceTest : SoloistRig() {
         begin(on = false)
         web("ready", page)
         last("ready $page")
-        assertEquals(listOf(true, page, "Siren PC"), listOf(device.ready, device.deviceId, device.connectName))
+        assertEquals(listOf(true, page, Pc.connectName), listOf(device.ready, device.deviceId, device.connectName))
         webPlays("a"); last("a plays")
         assertEquals(Quality.SPOTIFY_WEB, device.quality)
         web("gone"); last("gone")
@@ -58,7 +57,7 @@ class PcSpotifyDeviceTest : SoloistRig() {
         begin()
         assertTrue(device.hifi && web.resting)
         last("ready $id")
-        assertEquals(listOf(true, id, DeviceNames.PC_HIFI), listOf(device.ready, device.deviceId, device.connectName))
+        assertEquals(listOf(true, id, Pc.connectName), listOf(device.ready, device.deviceId, device.connectName))
         say(playing()); last("a plays")
         assertEquals("FLAC 24bit/44.1kHz", device.quality!!.steps().first())
         // (what the page still says is nobody's, but for the account)
