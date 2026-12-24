@@ -1457,6 +1457,29 @@ golden: `golden/play/spotify.json` 27줄과 `router.json` 3줄을 다시 적음.
 - [ ] 밝은 커버 곡, 플래토 판 켬/끔, 절전 모드, 태블릿 세로
 - [ ] 자가 진단의 넘김 줄(가장 큰 걸음)
 
+## Spotify Soloist 조사와 계획 (2026-12-23, 계획만, 브랜치 `claude/project-thread-hjonvn`, `h2ucww` `c12caa1` 위)
+
+앱 코드는 바꾸지 않음. 문서: `docs/SOLOIST_PLAN.md`(사본 `/mnt/project-files/soloist/SOLOIST_PLAN.md`).
+
+- 사용자 "ㄱㄱㄱㄱ"(15:21 KST, "Soloist를 PC 사이렌에 붙일 수 있는지 약관과 방법부터 조사해 볼까요?"에 대한 답).
+- Soloist = Spotify 공식의 화면 없는 Connect 재생기(Windows x86_64 지원, Premium이면 FLAC 24비트/44.1kHz, 로컬 WebSocket으로 조종).
+- 약관: 사용자가 자기 키로 자기 PC에서 돌리고 Siren이 조종하는 것은 문서가 적은 쓰임("Your app or script can control it through the optional WebSocket API or soloist ctl"). 실행 파일을 Siren에 넣어 배포하는 것, 키를 넣거나 나눠 쓰는 것, 고치거나 뜯어보는 것은 금지. Siren이 사용자의 PC에서 Spotify 서버의 파일을 받아 오는 것은 적힌 것이 없음.
+  처음에는 검색 발췌로 판단했고, 15:40 KST쯤 사용자가 작업 환경 `siren`에 `developer.spotify.com`을 허용해 **약관, 정책, Soloist 문서 12쪽을 원문으로 읽음. 결론은 같음.** 개발자 약관 본문은 Soloist를 이름으로 부르지 않음(일반 조항이 걸림). 못 읽은 것은 Spotify 일반 이용 약관(`www.spotify.com`)뿐.
+- 원문에서 새로 안 것: 2.1.0부터 실제 음질을 소켓이 줌(`audio_quality`), 전용 출력(`--exclusive`), 음량 넘겨받기(`--volume-passthrough`), 시작 음량 기본 40, 포트는 data 폴더의 `ws.port`, 소켓은 기기 id를 주지 않음.
+- 모양(제안): PC의 `InAppDevice` 자리에 두 번째 구현. 코어와 폰은 그대로. 기본 꺼짐, 안 되면 웹 플레이어로.
+- 먼저 볼 것: 무손실이 실제로 오는지(spotify/soloist #3), Windows Insider에서 뜨는지(#26), 페어링(#54). 그래서 첫 단계는 로갈리 확인(S0).
+- 폰·워치: Spotify가 Android용을 내놓지 않음. 넣지 않음.
+- **사용자 결정(15:37 KST, 카드): "로갈리 확인부터 시작".** S0의 지시서는 문서 §7.1(코드는 `desktop/`만, Soloist 파일과 키는 저장소·CI·보고서에 없음). 코드 스레드를 코디네이터에게 요청함.
+- 키: Siren은 보관하지 않고 `soloist setup-api-key`의 표준 입력으로 한 번 넘김(`SecureVault`에 넣을 것이 없음). S0가 data 폴더에 키가 글자 그대로 놓이는지 봄.
+- 남은 질문(S0 뒤, 하나씩): 파일을 Siren이 받게 할지, PC3b를 접을지, `--integrator-name`으로 이름을 알릴지.
+- **S0 통과(23:39와 23:44 KST의 보고서 둘, 로갈리, PC 0.7.0, Soloist 2.1.1.8)**: 뜸(Insider), Spotify AB 서명, 페어링 됨, 페이드 둘 다 매끈함(`set_volume` 51단계), 키는 파일에 글자 그대로 없음, 잠자기와 Wi-Fi 끊김 뒤 소켓과 로그인 유지. 무손실은 첫 보고서에서 안 왔고(`high`, Vorbis 160kbps: 기기의 음질이 기본값 "자동"이었음), 휴대폰 Spotify 앱 → Connect → 기기 이름 옆 `>` → 오디오 품질에서 무손실로 바꾼 뒤 **FLAC 24비트로 옴**(`audio_quality` lossless, 평균 1,798kbps). 이 값은 12월 중순부터 Spotify 서버에 있고 `prefs`는 무시됨: Siren이 대신 바꿀 공식 방법은 없어 S1의 설정 화면이 안내함.
+- S1의 지시서(문서 §7.3)와 사용자에게 달라지는 것(§7.4)을 씀. 정한 것: Soloist 기기 이름 `Siren PC Hi-Fi`(가칭), 페이드는 Windows 프로그램별 음량, S0의 폴더를 이어받음, `ui/`의 `Quality.of`에 규칙 두 줄(폰 동작은 그대로), S0의 확인 화면은 S1에서 없앰. **사용자 결정(12-24 00:00 KST, 카드): "만들기 시작".** S1의 코드 스레드를 코디네이터에게 요청함.
+  [실기기] 아직: Web API로 곡을 보내 끝에서 멈추는지, 전용 출력의 소리, 음량 넘겨받기.
+- **S1 코드 검토(12-24 02:40 KST, 문서 §7.5)**: 코드는 `claude/project-thread-9ietl9` @ `d9f36b31`(가짜 Soloist로만 돌려 봄). 키·소켓·파일·서명 규칙을 코드에서 읽어 확인했고(돌려 본 것은 아님), 지시서와 달라진 여섯 가지는 모두 받아들임. 남긴 것: 폴더가 옮겨져 방화벽 창이 다시 뜰 수 있음, 이름이 같은 PC 둘, Spotify 앱에서 바꾼 음량을 Siren이 따라가지 않음. 로갈리 확인 9개는 그 브랜치 PROGRESS에 있고 결과를 기다림.
+- **S1 첫 사용 결과를 문서에 반영(12-24 16:02 KST, 문서 §7.6, §7.7)**: 사용자의 갤럭시 북(PC 0.8.1)에서 무손실로 재생됨. Siren이 자기 Soloist를 못 알아보던 것은 코드 스레드가 `9ietl9` @ `715b1724`에서 고침(아직 PC 빌드에 없음). 내 검토(§7.5)는 id를 글자와 숫자로만 거르는 규칙을 읽고도 넘어갔음. 문서를 코드에 맞춤: 기기 이름은 `Siren PC (PC이름)` 하나(`Siren PC Hi-Fi` 없어짐), 이 PC의 Spotify 앱은 "이 PC", 설정 화면은 새 PC 기초에서 `docs/SOLOIST_SCREENS.md`대로. 질문 6(이름)은 닫고, 질문 2(파일을 Siren이 받아 올지)를 카드로 물음. 고르면 만들 것은 §7.7.
+- **사용자 결정(12-24 17:18 KST, 카드): "누르면 Siren이 받기".** Soloist 파일은 사용자가 단추를 누를 때 Siren이 Spotify의 주소 하나(`soloist-builds.spotifycdn.com`)에서 받음. 묻지 않고 받는 것은 고르지 않음. 지시서는 문서 §7.7의 ①, 코드 스레드("Build Spotify lossless into PC app")에 넘김. 코드가 들어갈 때 CLAUDE.md의 "Siren이 내려받지도 않습니다"를 이 결정으로 고침.
+- **파일 받기 코드 검토(12-24 17:50 KST, 문서 §7.7 끝)**: `9ietl9` @ `23901fbe`, 읽어서 확인(돌려 본 것 아님). 지시서대로이고, 시스템 프록시를 따르지 않는 것 하나는 받아들임(자바에서는 프로그램 전체 설정이라 YouTube Music 요청까지 바뀜). **본 빈틈**: 사용자가 고른 zip은 `soloist.exe`의 서명만 보므로 진짜 exe 옆에 끼운 DLL이 실행될 수 있음(S1부터 있던 것, 내 지시서 §5.3이 빠뜨림). 고른 zip은 안의 프로그램 파일 모두가 Spotify 서명이어야 받도록 코드 스레드에 전함. 진짜 zip의 안은 아직 본 적 없음. → 17:55 KST에 `9ietl9` @ `7ea02e0b`로 고쳐짐(읽어서 확인, 아직 PC 빌드에 없음). 전 빌드로 이미 넣은 파일은 다시 보지 않음.
+
 ## PC판 통합 모드 (2026-12-23, 브랜치 `claude/project-thread-os092p`, `4ap90z` `32bfd014` 위)
 
 사용자 "ㄱㄱ"(12:33 KST, "PC에도 통합 모드(홈·보관함)를 넣을까요?"에 대한 답). 폰의 화면과 규칙을 그대로 씀(PC용 사본 없음). `next/VERSION`은 올리지 않음. PC판 0.6.0으로 15:12 KST 전달(`claude/project-thread-h2ucww`, e5b7c5a. Windows에서 전체 테스트 통과, Defender는 아무것도 찾지 않음, YouTube Music 곡은 이번에도 CI 컴퓨터에서 막힘). 사용자 PC에서 보기 전이라 끝난 것은 아님.
@@ -2766,8 +2789,6 @@ PC판은 이때 기기 곡을 멈추고 Spotify로 넘어감. 폰에도 넣음: 
 | 코어에서 받는 AudioTrack | 61ms | 425ms | 없음 | (해당 없음) |
 
 둘 다 재생 중에 출력을 바꾼 기록은 없음. 숫자로는 차이가 없다고 보고 (나) AudioTrack을 권함: 출력을 고를 때 스트림을 다시 열지 않음(AAudio는 다시 열어야 하고 에뮬레이터에서 130ms쯤 끊김). 결정은 `docs/RUST_PC_PLAN.md`에.
-
-완료 조건: ① 클라우드는 확인(새로 받은 저장소에서 한 명령), Windows PC는 [실기기] ② ③ ④ ⑤ 됨(⑤의 `next.yml` 시간만 다음 테스트 빌드 때).
 
 [실기기] 확인할 것(결과 전에는 RC0 완료 아님):
 - [ ] 앱이 전과 같이 켜지고 재생됨
