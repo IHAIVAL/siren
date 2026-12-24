@@ -119,6 +119,15 @@ data class PlayerLayout(
     /** How far the sheet's head rises (old travel = stripTop − sheetTop), dp; 0 where the queue opens in a column. */
     val sheetTravel: Float = 0f,
     /**
+     * How far the sheet, once up, goes on up to its second rest under the status bar (dp; Progress.tall), 0 where there is
+     * none; [headUp]: how much of that it has gone. It comes over the player's block and the cover, which stay where they
+     * are (measured on the user's recording of Cider, 12-23).
+     */
+    val tallTravel: Float = 0f,
+    val headUp: Float = 0f,
+    /** The sheet's face starts this far over the strip: at the second rest it has the whole pane, the status bar's place too. */
+    val faceOver: Float = 0f,
+    /**
      * The tablet's full window on its side (old tabletFull, user 12-03 16:35): a second pane right of the first, a third
      * of the window (old pane2Rect), shown by [pane2Alpha]. The first is [lyrics] or [sheetPanel].
      */
@@ -136,6 +145,12 @@ data class PlayerLayout(
      * "가사화면에서 스크롤 업 했을때 겹침": the cover, title and ＋ stayed under the small plateau).
      */
     val thumbK: Float = 1f,
+    /**
+     * How far [cover] stands over its resting place (dp): under the phone's queue / info sheet the cover and its mirror go
+     * up as one piece until the cover's own top is the pane's (user 12-23 20:47 KST "이거 올렸을때 미러도 같이 밀려서 앨범만
+     * 보여야지"). The stage is drawn as it rests and moved by this ([com.oneuibook.siren.next.ui.CoverStage]'s lift).
+     */
+    val coverLift: Float = 0f,
     /** The pane's corner radius (dp): round while the player grows out of the music bar, square at rest. */
     val paneR: Float = 0f,
     /** The same for its two left corners: beside the pages they end in the band's corners ([bandR]), not square. */
@@ -167,6 +182,13 @@ data class PlayerLayout(
 ) {
     /** Where the pane's content is laid out. */
     val content: Box get() = frame ?: pane
+
+    /**
+     * Where the sheet's list is laid out: one size at both rests, so between them it is only moved; at the lower one its
+     * foot, [listUnder] tall, is under the pane's.
+     */
+    val sheetList: Box get() = sheetPanel.copy(b = sheetPanel.b + listUnder)
+    val listUnder: Float get() = maxOf(0f, tallTravel - headUp)
 
     /**
      * Where a Canvas clip may stand (2.0.0 b68 V1, user "침범시발 침범"): the stage without its melt. The melt is the
@@ -361,16 +383,18 @@ object Layout {
         volume: Boolean = false,
         /** The player is never beside the pages: shut, or the whole window over them (the PC's layout 3). */
         alone: Boolean = false,
-    ): PlayerLayout {
-        val from = spot ?: com.oneuibook.siren.next.ui.Dock.spot(win)
+    ): PlayerLayout = opening(standing(win, p, share, m, paneTwo, paneTwoK, stripShow, face, volume, alone), win, p.open, spot ?: com.oneuibook.siren.next.ui.Dock.spot(win), alone)
+
+    /** The player as it stands open, whatever [Progress.open] is: [compute] but for the opening ([opening]). */
+    private fun standing(win: WindowSpec, p: Progress, share: Float, m: PlateauMetrics, paneTwo: Boolean?, paneTwoK: Float?,
+                         stripShow: StripShow, face: Boolean, volume: Boolean, alone: Boolean): PlayerLayout {
         val kind = WindowKind.of(win)
         val full = win.box
         if (!kind.split) {
-            val content = content(kind, full, win, p, m, inSplit = false, strip = stripShow, face = face, volume = volume)
-            return grow(content, win, p.open, from).copy(pages = if (p.open < 1f) full else null)
+            return content(kind, full, win, p, m, inSplit = false, strip = stripShow, face = face, volume = volume).copy(pages = null)
         }
         // (the pages stay as they are under it, as beside it)
-        if (alone) return grow(content(kind, full, win, p, m, inSplit = false, strip = stripShow, face = face, volume = volume), win, p.open, from).copy(pages = full)
+        if (alone) return content(kind, full, win, p, m, inSplit = false, strip = stripShow, face = face, volume = volume).copy(pages = full)
         val span = win.w - SplitShare.BAND
         val paneW = span * share
         val split = Box(win.w - paneW, 0f, win.w, win.h)
@@ -393,7 +417,7 @@ object Layout {
                 pane = lerp(a.pane, b.pane, e),
                 band = lerp(bandBox, Box(0f, 0f, 0f, win.h), e),
                 handle = null,
-                cover = lerp(a.cover, b.cover, e),
+                cover = lerp(a.cover, b.cover, e), coverLift = lerp(a.coverLift, b.coverLift, e),
                 sheet = lerp(a.sheet, b.sheet, e),
                 plateau = lerp(a.plateau, b.plateau, e),
                 plateauAlpha = lerp(a.plateauAlpha, b.plateauAlpha, e),
@@ -420,6 +444,7 @@ object Layout {
                 lyricsAnchor = lerp(a.lyricsAnchor, b.lyricsAnchor, e),
                 chips = lerp(a.chips, b.chips, e),
                 mini = lerp(a.mini, b.mini, e), sheetTravel = lerp(a.sheetTravel, b.sheetTravel, e),
+                tallTravel = lerp(a.tallTravel, b.tallTravel, e), headUp = lerp(a.headUp, b.headUp, e), faceOver = lerp(a.faceOver, b.faceOver, e),
                 sheetPanel = lerp(a.sheetPanel, b.sheetPanel, e),
                 pane2 = b.pane2, pane2Chips = b.pane2Chips, pane2Alpha = if (e >= 1f) b.pane2Alpha else 0f,
                 stage = if (a.stage == null && b.stage == null) null else lerp(a.stage ?: a.pane, b.stage ?: b.pane, e),
@@ -487,33 +512,52 @@ object Layout {
         val hx = maxOf(band.l + SplitShare.BAND / 2f, PARKED_X)
         val hh = if (band.l + SplitShare.BAND / 2f < PARKED_X) minOf(HANDLE_PARKED_H, win.h) else win.h
         out = out.copy(handle = Box(hx - HANDLE_W / 2f, win.h / 2f - hh / 2f, hx + HANDLE_W / 2f, win.h / 2f + hh / 2f), bandR = bandR(band.l, splitR(win)))
+        return out
+    }
+
+    /**
+     * The player standing open ([open]) as it is [k] of the way out of the music bar at [from]. Only the pane, its corners
+     * and strength, the size its content is drawn at, the cover, the band and the bar's text go their way; what is in the
+     * pane stays as it is laid out there ([PlayerLayout.content]), so the screen reads this where it places and draws and
+     * composes nothing for it (docs/CIDER_MOTION_PLAN.md 6, stage 1, 3).
+     */
+    fun opening(open: PlayerLayout, win: WindowSpec, k: Float, from: BarSpot, alone: Boolean = false): PlayerLayout {
+        if (k >= 1f) return open
+        val g = grow(open, win, k, from)
+        // (over the pages, which keep the whole window under it)
+        val gone = open.band
+        if (alone || gone == null) return g.copy(pages = win.box)
         // opening: the pages keep the whole window until the pane is there, then make room once (b32 item 2, user 12-06:
         // narrowed with the pane they were laid out again on every frame, the recent tiles resizing, a black gap beside
         // them; old slideInPlayer / setOpenP, user 12-03 19:11 "올릴때 탐색창 전환 애니메이션 그지").
         // (b65 item E, b62 recording `97cec114`: the band and the grip were dropped until the pane was there and then
         // appeared in one frame. They come in with the pane now, hugging its left edge over its own height, fading in
         // with it, and the grip takes no touch before the player is open.)
-        if (p.open < 1f) {
-            val bw = out.band!!.w
-            val g = grow(out, win, p.open, from)
-            val gb = Box(g.pane.l - bw, g.pane.t, g.pane.l, g.pane.b)
-            val hh = minOf(out.handle?.h ?: gb.h, gb.h)
-            out = g.copy(
-                pages = full, band = gb, bandAlpha = g.paneAlpha, handleTouch = false,
-                // (the pane's own corners there never go under the band's, so what turns black at the end is only what
-                // shows behind them; the pages' side fades in with it over the last radius, at least [SPLIT_R], of the way up)
-                paneRL = maxOf(g.paneR, out.bandR),
-                bandCorner = if (out.bandR <= 0f) 0f else smooth((1f - maxOf(g.pane.t, win.h - g.pane.b) / maxOf(out.bandR, SPLIT_R)).coerceIn(0f, 1f)),
-                handle = Box(gb.cx - HANDLE_W / 2f, gb.cy - hh / 2f, gb.cx + HANDLE_W / 2f, gb.cy + hh / 2f),
-            )
-        }
-        return out
+        val gb = Box(g.pane.l - gone.w, g.pane.t, g.pane.l, g.pane.b)
+        val hh = minOf(open.handle?.h ?: gb.h, gb.h)
+        return g.copy(
+            pages = win.box, band = gb, bandAlpha = g.paneAlpha, handleTouch = false,
+            // (the pane's own corners there never go under the band's, so what turns black at the end is only what
+            // shows behind them; the pages' side fades in with it over the last radius, at least [SPLIT_R], of the way up)
+            paneRL = maxOf(g.paneR, open.bandR),
+            bandCorner = if (open.bandR <= 0f) 0f else smooth((1f - maxOf(g.pane.t, win.h - g.pane.b) / maxOf(open.bandR, SPLIT_R)).coerceIn(0f, 1f)),
+            handle = Box(gb.cx - HANDLE_W / 2f, gb.cy - hh / 2f, gb.cx + HANDLE_W / 2f, gb.cy + hh / 2f),
+        )
     }
 
     /** Share of the opening by which the bar's text has faded out (old BAR_TEXT_GONE). */
     const val BAR_TEXT_GONE = 0.35f
-    /** Share of the opening by which the pane covers the music bar. */
+    /** Share of the opening by which the pane covers the music bar beside the pages, the most it is anywhere ([opaqueAt]). */
     const val GROW_OPAQUE = 0.1f
+    /** Over the pages the pane covers the bar once its top is this far up, dp: as far as the finger had to go for it when all of the way was 280dp. */
+    const val OPAQUE_DP = 28f
+
+    /** How far the pane's top goes from the bar at [spot] to the window's top, dp: the finger takes it along (docs/CIDER_MOTION_PLAN.md 8-3). */
+    fun openTravel(spot: BarSpot): Float = spot.bar.t.coerceAtLeast(120f)
+
+    /** Share of the opening by which the pane covers the music bar at [spot]. */
+    fun opaqueAt(kind: WindowKind, spot: BarSpot): Float =
+        if (kind.split) GROW_OPAQUE else minOf(GROW_OPAQUE, OPAQUE_DP / openTravel(spot))
 
     /**
      * The player [k] of the way open (old NowPlaying.dispatchDraw, value for value): its rect goes from the music bar to
@@ -538,7 +582,7 @@ object Layout {
         return l.copy(
             pane = pane, frame = rest, scale = sc, cover = cover, sheet = sheetOf(cover), paneR = if (k >= 0.999f) 0f else r,
             paneRL = if (k >= 0.999f) 0f else r,
-            paneAlpha = (k / GROW_OPAQUE).coerceIn(0f, 1f), barText = 1f - smooth((k / BAR_TEXT_GONE).coerceIn(0f, 1f)), bar = BarSpot(bar, art),
+            paneAlpha = (k / opaqueAt(WindowKind.of(win), from)).coerceIn(0f, 1f), barText = 1f - smooth((k / BAR_TEXT_GONE).coerceIn(0f, 1f)), bar = BarSpot(bar, art),
         )
     }
 
@@ -552,6 +596,8 @@ object Layout {
         pane2 = pane2.offset(dx, dy), pane2Chips = pane2Chips.offset(dx, dy),
         header = header.offset(dx, dy), ghosts = ghosts.map { it.copy(box = it.box.offset(dx, dy)) },
         stage = stage?.offset(dx, dy),
+        // (3.15.0: with its pane; left behind it was another place of the cover's, blurred again as the player went and came)
+        pourAt = pourAt.offset(dx, dy),
     )
 
     /** The player's content in [pane] for the window's arrangement (split pane, full window): the old app's resting layout. */
@@ -618,7 +664,10 @@ object Layout {
         // one ⋮ at the player's top right that never fades for the lyrics: on the lyrics page it comes down to the small
         // cover's middle and ＋ sits just left of it (old NowPlaying moreDy / plusDx; b27 user "삼점메뉴도 사라졌다 나타나게")
         val more = r.more.offset(0f, l * (thumb.cy - r.more.cy))
-        val cover = lerp(coverBig, thumb, l)
+        // (user 12-23 20:47 KST "이거 올렸을때 미러도 같이 밀려서 앨범만 보여야지": under the coming sheet the cover goes up with
+        // its mirror, the mirror over it out past the pane's top; the lyrics page's small cover stays and fades, thumbK)
+        val lift = p.sheet * (1f - l) * maxOf(0f, coverBig.t - pane.t)
+        val cover = lerp(coverBig, thumb, l).offset(0f, -lift)
         // (docs/LYRICS_CONTROLS_PLAN.md C1-C3, user 12-07 "영상처럼 띄웠다가 가사만": on the lyrics page the small plateau and
         // the buttons' row float over the lines and leave a while after the last touch, fading and dropping 12dp; the
         // queue raised from the lyrics always has its block)
@@ -665,21 +714,25 @@ object Layout {
         // as large as it is and as wide, its text on the title's edge; was: it faded, a small one-line copy in the block)
         val raised = r.preview.offset(mini.l + PlateauRows.PAD - r.preview.l, mini.t + PlateauRows.MINI_LYRIC - r.preview.b)
         val stripUp = r.strip.offset(0f, head - r.strip.t)
+        // (docs/CIDER_MOTION_PLAN.md 8-4: pulled up once more, the head goes on to just under the status bar, over the block)
+        val tallTravel = maxOf(0f, head - (top + PlateauRows.SHEET_TALL_TOP))
+        val headUp = tallTravel * p.tall
         // (P5: the queue raised from the lyrics page rises from the lowered strip)
         val stripLy = r.strip.offset(0f, drop)
-        val strip = lerp(stripLy, stripUp, s)
+        val strip = lerp(stripLy, stripUp.offset(0f, -headUp), s)
         // (docs/CIDER_MOTION_PLAN.md 6: one size all the way, hanging from the sheet's head, so the list is laid out once and only moved.
         // Was: from the pane's foot up, growing, laid out again on every frame)
-        val sheetPanel = Box(pane.l, strip.b, pane.r, strip.b + pane.b - stripUp.b)
+        val sheetPanel = Box(pane.l, strip.b, pane.r, strip.b + pane.b - stripUp.b + headUp)
         return PlayerLayout(
             kind = kind, pages = null, pane = pane, band = null, handle = null,
-            cover = cover, sheet = sheetOf(cover),
+            cover = cover, coverLift = lift, sheet = sheetOf(cover),
             plateau = lerp(plateau, mini, s), plateauAlpha = 1f - hide, form = PlateauRows.Form.of(r),
             preview = lerp(r.preview, raised, s), previewRoom = raised.b - top - LYRIC_TOP,
             lyrics = lyricsBox, lyricsAlpha = l, lyricsFoot = lyricsFoot,
             lyricsSp = if (likeFull) LyricsLook.bigSp(win.w / 2f - 16f) else LyricsLook.SP,
             lyricsAnchor = anchorY - lyricsBox.t, coverRadius = THUMB_R * l,
             chips = chips, mini = mini, sheetPanel = sheetPanel, sheetTravel = stripLy.t - stripUp.t,
+            tallTravel = tallTravel, headUp = headUp, faceOver = (top + PlateauRows.SHEET_TALL_TOP - pane.t) * p.tall,
             // (b105, "가사화면에서 스크롤 업 했을때 겹침": the small plateau goes up to where the header row is, so the
             // header and the small cover leave with the sheet coming up, as ⋮ does)
             header = Box(thumb.r + 14f, thumb.t, more.l - 2f, thumb.b), headerAlpha = fadeIn(l) * (1f - s), chipsAlpha = fadeIn(l),

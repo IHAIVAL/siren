@@ -52,7 +52,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
+import com.oneuibook.siren.next.look.glassSource
 import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,6 +89,8 @@ internal val LocalPillPlace = staticCompositionLocalOf<PillPlace?> { null }
 internal object Composed {
     @Volatile var pages = 0
     @Volatile var bars = 0
+    /** Steps of home's glow drawn. */
+    @Volatile var breaths = 0
 }
 
 /**
@@ -160,7 +162,7 @@ fun PageFrame(
         // it as a layer of its own, outside what the cards blur, so the breath no longer blurs every card again a dozen
         // times a second. Was: the one breathing wash was the cards' source)
         val apart = cardBack != null && breath != null
-        Box(Modifier.matchParentSize().then(if (cardBack != null) Modifier.hazeSource(cardBack) else Modifier)
+        Box(Modifier.matchParentSize().then(if (cardBack != null) Modifier.glassSource(cardBack) else Modifier)
             .then(if (backdrop != null) Modifier.background(backdrop) else Modifier.background(look.bg))
             .albumWash(LocalWash.current, look.dark, if (apart) WashBreath.STILL_FN else breath, washWidth))
         if (apart) Box(Modifier.matchParentSize()
@@ -170,7 +172,7 @@ fun PageFrame(
         val headTop = (if (fullBleed) 0.dp else top + if (root) 14.dp else 64.dp) + (if (pin != null) pinTop else 0.dp)
         val headStart = if (pin != null) pinStart else 0.dp
         val room = remember(padding, headTop, headStart) { FootPadding(PaddingValues(top = headTop, start = headStart)) { padding.calculateBottomPadding() + 24.dp } }
-        LazyColumn(Modifier.pageStart(head).fillMaxSize().then(if (pullConn != null) Modifier.nestedScroll(pullConn) else Modifier)
+        LazyColumn(Modifier.pageStart(head).fillMaxSize().rowsTimed().then(if (pullConn != null) Modifier.nestedScroll(pullConn) else Modifier)
             .graphicsLayer { translationY = pull.shown.value * 0.65f }, state = state,
             contentPadding = room,
             cacheWindow = PAGE_CACHE) {
@@ -259,6 +261,14 @@ internal fun Modifier.pageStart(head: PageHead): Modifier {
 }
 
 val LocalPageHead = staticCompositionLocalOf { PageHead() }
+
+/** The page's rows made and laid out, for the frame record. */
+private fun Modifier.rowsTimed(): Modifier = layout { m, c ->
+    val t = com.oneuibook.siren.next.ci.FrameStats.begin("page.rows")
+    val p = m.measure(c)
+    com.oneuibook.siren.next.ci.FrameStats.end("page.rows", t)
+    layout(p.width, p.height) { p.place(0, 0) }
+}
 
 internal const val TAG_AVATAR = "page_avatar"
 

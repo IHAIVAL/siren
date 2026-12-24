@@ -29,3 +29,36 @@ Changes made here (Siren, 12-06):
   returned null and the page drew nothing until the new geometry was ready, then its lines came back one a frame.
   `KaraokeLyricsView` passes `warmUp` (`warmShownLines`): the replacement's rasters for the lines it will show are made
   first, so the scenes change in one frame. Other lyrics (another song) start empty, as published.
+- 3.15.0 (docs/CIDER_MOTION_PLAN.md §7 step 1, frame record of 3.13.0: each opening of the lyrics page made the pictures
+  of 42–45 of a 44-line song):
+  - `KaraokeLyricsView(standing)`: the page is kept but not shown. The list stands at the sung line and moves with it at
+    once, no scroll, no springs, no follow (`LyricsLazyListState.standing`, `standAt`, `LyricsAutoScroll.kt`), and is
+    measured by hand as the line changes, Compose not measuring what is not placed. A new list takes its first place the
+    same way: as published it started at the first line and scrolled down to the sung one, making every line on the way.
+    3.15.1 (the page is made hidden, before its first opening): the first measuring by hand waits a frame, so that it does
+    not run while the composition the page comes with is still being put in place.
+  - `LyricsLazyColumn.kt`, `LyricsScrollChainState.reach()`: while the springs move, as much is laid out beyond the view
+    as they reach, where it was a whole view on either side: each line the song went on by had 17 more lines made.
+  - `LyricsRenderResources.kt`: the picture cache has a limit in bytes (`RasterCachePolicy.MAX_BYTES`, 24 MB), none in
+    lines (was 24 lines / 16 MB); `close()` frees a scene's pictures as it goes (`RememberLyricsScene.kt`), and
+    `LyricsHooks.letGo()` all that is not on screen. `LyricsHooks.heldBytes` counts them.
+- 3.15.0 (a frame record's switches, `look/Without`): `LyricsHooks.blurs`; false draws the lines without the sung words' glow
+  (`PreparedLineText.kt`) and lets captions come and go unblurred (`LyricsReveal.kt`). True, all is as before.
+- 3.15.0 (work that can wait rests while the player moves, the app's `look/Moving`): `LyricsHooks.rest`, called before the
+  picture of a line further down than the next one below the view is made (`LyricsTexturePrefetch.kt`, with
+  `LyricsLazyListState.beyond`); the lines shown and the next one never wait, nor does any while a finger scrolls the
+  lyrics. Of the pages made, the nearest go up to the GPU first. Not set, nothing waits.
+- 3.14.0 (user 12-23, "듀엣 좌우 가사와 배경 보컬"): background vocals (`AccompanimentKaraokeLine`) are always there under their
+  line, dim until they are sung, where they had opened with their line and closed after it and moved the lines under it
+  (`internal/playback/LyricsPlaybackState.kt`, `LyricsPlaybackTimeline.kt`, `preparation/PreparedLine.kt`). Those that begin
+  before their line are under it too, their caption is as much smaller as they are, a caption's row on the right ends at
+  its last letter (`internal/preparation/LyricsPreparation.kt`); 8dp between them and their line, none under them, at 0.7
+  (`BackingAlpha`; `internal/layout/LyricsItemHeight.kt`, `internal/rendering/PreparedLineText.kt`,
+  `composable/lyrics/KaraokeLyricsView.kt` for the list's height). The list goes to the next line when that starts, also
+  while the background vocals of the last one sound; these stay lit.
+- 3.16.0 (user 12-24, "그리고 줄바꿈 좀 손봐주면 안돼?"; docs/LYRICS_ROWS_PLAN.md §5): where a line and its captions are broken is
+  the app's one rule, `ui/LineWrap` (the shared screens' source, compiled in the same module on the phone and the PC): after
+  a mark, else a space, else a Japanese particle, else where the script changes, and inside a word only where it is wider
+  than the row. `balancedLineBreaks` (`internal/text/LineBreakBoundaries.kt`) had evened the rows over all of ICU's places,
+  which are between any two Hangul syllables or kana; its places now carry a rank where they had a penalty
+  (`internal/text/BalancedTextWrapping.kt`, `profile/CjkProfile.kt`, `internal/preparation/LyricsPreparation.kt`).

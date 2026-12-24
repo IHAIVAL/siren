@@ -5,4 +5,26 @@
     <string name="home_device_added">Recently added music</string>
     <string name="home_ytm_rest">Other home rows</string>
     <string name="home_device_albums">Albums on this device</string>
+    <!-- Its rows of recommendations (docs/UNIFIED_GAPS_PLAN.md §3.2) -->
+    <string name="home_mixes">Mixes for you</string>
+    <string name="home_moods">For your mood</string>
+    <string name="home_lists">Recommended playlists</string>
+    <string name="home_new_music">New music</string>
+    <string name="home_likely">Artists you may like</string>
+    <string name="home_rankings">Charts</string>
+    <string name="mix_line">Siren · %s</string>
+    <string name="mix_often">Most played mix</string>
+    <string name="mix_often_line">last 3 months</string>
+    <string name="mix_missed">Not heard in a while</string>
+    <string name="mix_missed_line">loved, but not for 2 months</string>
+    <string name="mix_artist">%s mix</string>
+    <string name="mix_night">Late-night songs</string>
+    <string name="mix_night_line">10 p.m. to 5 a.m.</string>
+    <string name="chart_mine_month">My chart\nthis month</string>
+    <string name="chart_mine_year">My chart\nthis year</string>
+    <string name="chart_korea">Korea\ntop songs</string>
+    <string name="chart_japan">Japan\ntop songs</string>
+    <string name="chart_world">Global\ntop songs</string>
+    <string name="recap_every">All sources</string>
+    <string name="recap_every_title">Your recap</string>
 </resources>

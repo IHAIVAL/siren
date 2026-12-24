@@ -17,7 +17,7 @@ import java.util.concurrent.Executor
  * M1–M6; user 12-12 "움직이는 커버 활성화햤어??" / "ㅇㅇ 다 추가해"): the square moving cover of a song's album, kept
  * as a silent clip like a Canvas one and shown in the cover's own place ([Clip.onCover]).
  *
- *  - Which songs: Spotify songs and YouTube Music songs with an album name, looked up whether they have a Canvas or not
+ *  - Which songs: Spotify songs, YouTube Music songs and files with an album name, looked up whether they have a Canvas or not
  *    (2.9.5, user 12-14 "지금 캔버스 있으면 움직이는 커버를 아예 안가져와서 가로에서 움직이는 커버가 안뜨고": a phone on
  *    its side shows no Canvas but does show the moving cover). The player still shows a Canvas first where it shows one
  *    (M5, user's card 12-08 "Canvas 먼저, 없으면 애플"); that choice is made there, not here.
@@ -65,14 +65,24 @@ class MotionStore(
     private val pending = HashSet<TrackId>()
     private val later = HashMap<TrackId, Long>()
 
-    /** Spotify songs, and (b97, user 12-12 "유튜브 뮤직모드에서 … 움직이는 머시깽이도 안뜨고") YouTube Music songs with an album name. */
-    private fun takes(t: Track) = t.id.source == Source.SPOTIFY || (t.id.source == Source.YTM && t.album.isNotBlank())
+    /**
+     * Spotify songs, and (b97, user 12-12 "유튜브 뮤직모드에서 … 움직이는 머시깽이도 안뜨고") YouTube Music songs with an album
+     * name; 3.16.0 (UNIFIED_GAPS_PLAN 1, item 7), files with an artist and one too.
+     */
+    private fun takes(t: Track) = t.id.source == Source.SPOTIFY || (t.album.isNotBlank() && (t.id.source == Source.YTM || t.artist.isNotBlank()))
+
+    /** The files met this run → what their Apple album is written down under ([localAlbum]'s page). */
+    private val files = java.util.concurrent.ConcurrentHashMap<TrackId, String>()
+
+    /** What [t]'s Apple album is written down under: its id; a file's album, as the phone numbers its files anew. */
+    private fun keyOf(t: Track): String = if (t.id.source != Source.LOCAL) t.id.value
+        else pageKey(localAlbum(t.artist, t.album)).also { files[t.id] = it }
 
     /** The current song and the next two: kept ones shown at once, the rest looked up off this thread. */
     fun follow(s: PlayerState) {
         if (!shows()) return
         val want = s.prebuild.take(3).filter { takes(it) }
-        for (t in want) if (t.id !in made.value) known(t.id)?.let { publish(t.id, it) }
+        for (t in want) if (t.id !in made.value) known(keyOf(t))?.let { publish(t.id, it) }
         if (!asking()) return
         val todo = synchronized(this) {
             want.filter { t ->
@@ -121,11 +131,11 @@ class MotionStore(
     /** The song before the playing one: its kept cover only, never asked for (as CanvasStore.keepBack). */
     fun keepBack(id: TrackId?) {
         if (id == null || !shows() || id in made.value) return
-        known(id)?.let { publish(id, it) }
+        known(files[id] ?: id.value)?.let { publish(id, it) }
     }
 
-    private fun known(id: TrackId): Clip? {
-        val album = record.albumOf(id.value.wire(), clock())?.takeIf { it.isNotEmpty() } ?: return null
+    private fun known(key: String): Clip? {
+        val album = record.albumOf(key.wire(), clock())?.takeIf { it.isNotEmpty() } ?: return null
         return clipOf(album)
     }
 
@@ -135,7 +145,7 @@ class MotionStore(
         return Clip(f, r.w, r.h, onCover = true)
     }
 
-    private fun take(t: Track) = take(t.id.value, { albumOf(t) }, { retry(t.id) }) { publish(t.id, it) }
+    private fun take(t: Track) = take(keyOf(t), { albumOf(t) }, { retry(t.id) }) { publish(t.id, it) }
 
     /**
      * The Apple album written down for [key] (a song's id, or [pageKey]'s album page), else looked up with [find] and
@@ -143,6 +153,7 @@ class MotionStore(
      */
     fun appleAlbum(key: String, find: () -> Look): Look { synchronized(albumLock) {
         record.albumOf(key.wire(), clock())?.let { return Look(it.ifEmpty { null }, "written down as none") }
+        com.oneuibook.siren.next.look.Moving.awaitPage()
         val a = find()
         if (!a.value.isNullOrEmpty() || !a.retry) record.putAlbumOf(key.wire(), a.value.wire(), clock())
         return a
@@ -158,6 +169,7 @@ class MotionStore(
         if (album.isNullOrEmpty()) { lastSkip = "album: " + a.why; if (a.retry) again(); return }
         clipOf(album)?.let { c -> c.file.setLastModified(clock()); out(c); return }
         if (record.hasNone(album.wire(), clock())) return
+        com.oneuibook.siren.next.look.Moving.awaitPage()
         val master = squareOf(album)
         val url = master.value
         if (url.isNullOrEmpty()) {
@@ -236,7 +248,13 @@ class MotionStore(
         const val DIR = "apple_motion"
         const val RECORD = "keep/apple_motion.json"
 
-        /** An album page's key in the record: "page:" + the album's uri ("spotify:album:…", "apple:album:…"). */
+        /** An album page's key in the record: "page:" + the album's uri ("spotify:album:…", "ytm:MPRE…", [localAlbum]). */
         fun pageKey(albumUri: String) = "page:$albumUri"
+
+        /** An album of the phone's as its page and its songs ask for it. */
+        fun localAlbum(artist: String, name: String) = "lalbum:$artist|$name"
+
+        /** The albums [com.oneuibook.siren.next.SirenApp.followAlbumPage] looks for by their names: every source's. */
+        fun byName(albumUri: String) = listOf("spotify:album:", "ytm:MPRE", "lalbum:").any(albumUri::startsWith)
     }
 }

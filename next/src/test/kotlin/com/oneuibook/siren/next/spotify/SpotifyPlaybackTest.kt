@@ -46,6 +46,8 @@ class SpotifyPlaybackTest {
         override fun fade(to: Float, ms: Int, tag: String) { fades += "$tag $to $ms" }
         override fun restoreVolume() { fades += "restore" }
         override fun restart() { calls += "restart"; ready = false; deviceId = null }
+        var asks = 0
+        override fun askState() { asks++ }
     }
 
     private class FakeSession : AppSession {
@@ -422,6 +424,55 @@ class SpotifyPlaybackTest {
         sent.clear()
         pb.onSdkState(sdk("T3", 0))
         assertTrue(sent.toString(), sent.none { it.contains("spotify:track:T1") })
+    }
+
+    /**
+     * User 12-24 "한곡반복 걸어놨는데 다음곡?이 넘어가질때 있네 / 곡 하나짜리 ep 재생할때인득": Spotify turns its repeat off at every
+     * new play, and it was put back for the first two plays of the same song in a row only.
+     */
+    @Test fun repeatOneIsPutBackAtEveryPlayOfTheSameSong() {
+        dev.ready = true; dev.deviceId = "PHONE"
+        prefs.edit().putString("repeat", "track").apply()
+        for (i in 1..4) {
+            sent.clear()
+            pb.playContext("spotify:album:EP", "spotify:track:T1", listOf("spotify:track:T1"), 0)
+            clock += 400
+            pb.onSdkState(sdk("T1", 0))
+            assertEquals("play $i: $sent", 1, sent.count { it.startsWith("PUT /me/player/repeat?state=track") })
+            clock += 5_000
+        }
+    }
+
+    /**
+     * The same report: the page speaks only when something changes, so the safety net has no word of it near the song's end.
+     * It goes by the clock, asks the page just before the end, and the song Spotify went on to is never shown.
+     */
+    @Test fun repeatOneNeedsNoWordNearTheEnd() {
+        dev.ready = true; dev.deviceId = "PHONE"
+        prefs.edit().putString("repeat", "track").apply()
+        clock += 10_000
+        pb.onSdkState(sdk("T1", 100))
+        runTimers(clock + 100_000)
+        assertEquals(0, dev.asks)
+        runTimers(clock + 95_500)
+        runTimers(clock + 1_000)
+        assertEquals("asked once where it is", 1, dev.asks)
+        clock += 3_300
+        sent.clear()
+        pb.onSdkState(sdk("T2", 0))
+        assertTrue(sent.toString(), sent.any { it.startsWith("PUT /me/player/play?device_id=PHONE") && it.contains("spotify:track:T1") })
+        assertEquals("T1", store.value.track!!.id.local)
+        clock += 300
+        pb.onSdkState(sdk("T2", 300))
+        assertEquals("T1", store.value.track!!.id.local)
+        clock += 200
+        pb.onSdkState(sdk("T1", 0))
+        assertEquals("T1", store.value.track!!.id.local)
+        assertTrue(store.value.playback.playing)
+        // in the middle of a song another one is somebody's wish
+        clock += 100_000
+        pb.onSdkState(sdk("T3", 0))
+        assertEquals("T3", store.value.track!!.id.local)
     }
 
     // ---- the sound on the in-app player (PORT_PLAN P2, old SpotifyWeb F1)

@@ -1,8 +1,9 @@
-//! Lyrics machine translation (siren-lyrics, translate).
+//! Lyrics machine translation, and a machine's reading of Japanese for Sing (siren-lyrics, translate and reading).
 
 use std::sync::Arc;
 
 use siren_lyrics::Lyrics;
+use siren_lyrics::reading;
 use siren_lyrics::translate::engines::{self, Keys as TranslateKeys};
 use siren_lyrics::translate::{self, by_line, guess_lang};
 
@@ -43,6 +44,33 @@ impl SourceNet {
     ) -> Option<Vec<Option<String>>> {
         engines::ask(&self.0, &engine, &keys, &texts, &all, &target)
     }
+
+    /// How the lines without a pronunciation sound, by the keyless engine; what it said before is in `kept`. Lines it
+    /// could not read, or that got no answer, are not among them.
+    pub fn sounds(&self, lyrics: Lyrics, kept: Arc<TranslationFile>) -> Vec<Sounded> {
+        let said = reading::sounds(&lyrics, &kept.0, |t| engines::sound(&self.0, t));
+        said.into_iter().map(|(text, sound)| Sounded { text, sound }).collect()
+    }
+}
+
+/// A line and how it sounds in Hangul.
+#[derive(uniffi::Record)]
+pub struct Sounded {
+    pub text: String,
+    pub sound: String,
+}
+
+/// Japanese lyrics with a line whose pronunciation no source gave.
+#[uniffi::export]
+pub fn lyrics_wants_sound(lyrics: Lyrics) -> bool {
+    reading::wants(&lyrics)
+}
+
+/// The lyrics with those on the lines that still have none, apart from the sources' own. None: nothing changed.
+#[uniffi::export]
+pub fn lyrics_lay_sound(lyrics: Lyrics, said: Vec<Sounded>) -> Option<Lyrics> {
+    let said: Vec<(String, String)> = said.into_iter().map(|s| (s.text, s.sound)).collect();
+    reading::lay(&lyrics, &said)
 }
 
 /// The lines of `texts` into `target`, each from its own language, a language at a time. `song`: the song's language.

@@ -66,6 +66,9 @@ interface BrowseActions {
     fun settingsRestored() {}
 }
 
+/** The pages' actions for what stands outside them (the player's song info); null where nothing can be played. */
+val LocalBrowseActions = androidx.compose.runtime.staticCompositionLocalOf<BrowseActions?> { null }
+
 /** The signed-in user's profile (avatar, name), per source. */
 data class Profile(val name: String, val image: String?, val product: String = "", val id: String = "")
 
@@ -77,7 +80,7 @@ sealed interface Route {
     data class Listing(val title: String, val kind: String) : Route
     data class Settings(val page: String) : Route
     /** The recap; [local]: on its local side (the plays not from Spotify). */
-    data class Recap(val local: Boolean) : Route
+    data class Recap(val local: Boolean, val all: Boolean = false, val period: Int = 2) : Route
     /** An artist's releases in full, with the discography chip picked ([filter]). */
     data class Releases(val all: List<BrowseItem>, val filter: Int) : Route
     /** The shared playlists ([id] null), or one of them (old UnifiedPlaylistsPage / UnifiedPlaylistDetailPage). */
@@ -125,6 +128,7 @@ class BrowseModel(
         io.execute { spotify.erase("/") }
         _profile.value = null
         liked.forget()
+        genreCovers.forget()
         likesIn?.let { io.execute { it.spotifyOut() } }
         a.loggedOut()
         refresh++
@@ -150,9 +154,19 @@ class BrowseModel(
     /** The unified home's rows (Settings > 홈·탐색 화면 while [unified]) and what it read last. */
     val unifiedHome by lazy { UnifiedHome(this) }
     val search = SearchState(prefs)
+    /** The covers of the search page's genre tiles. */
+    val genreCovers by lazy { GenreCovers(spotify, prefs) }
 
     /** Work a page starts that goes on when the page is left; on the main thread. */
     internal val ui = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main.immediate)
+
+    private var covers: kotlinx.coroutines.Job? = null
+
+    /** The app came on the screen or left it: the genre tiles' covers are seen to while it is there, not beside a search. */
+    fun onScreen(on: Boolean) {
+        covers?.cancel()
+        covers = if (on && loggedIn()) ui.launch(Dispatchers.IO) { genreCovers.fill { tab != Tab.SEARCH && loggedIn() } } else null
+    }
 
     /**
      * A tapped YouTube Music song whose address is being asked for ([YtmTaps]): the rows' playing mark and the music bar
@@ -180,6 +194,8 @@ class BrowseModel(
      * info / turned cover, before the pages'): the player sets it; true = it took the Back.
      */
     var backFirst: (() -> Boolean)? = null
+    /** Whether [backFirst] would take a Back now (asked while a finger is still swiping back). */
+    var backHeld: (() -> Boolean)? = null
 
     private val _profile = MutableStateFlow<Profile?>(null)
     val profile: StateFlow<Profile?> = _profile
@@ -198,6 +214,7 @@ class BrowseModel(
         val s = m.source
         if (s != null) { pickSource(s); return }
         if (source == Source.LOCAL) pickSource(nav.nextSource(Source.LOCAL))
+        if (!unified) search.startAll()
         unified = true
         prefs.edit().putBoolean(PREF_UNIFIED, true).putBoolean(NavTabs.PREF_LAST_UNIFIED, true).apply()
         takeYtmLikes()
@@ -337,14 +354,23 @@ class BrowseModel(
         (r as? Route.Detail)?.item?.let(::knowYtm)
         (r as? Route.Artist)?.item?.let(::knowYtm)
         stacks.getValue(tab) += r
+        grow.opened(tab, stacks.getValue(tab).size, r)
     }
+    /** The pages that come out of the tile that was tapped, and go back into it. */
+    internal val grow = TileGrow()
+    /** Which page is shown, and which stays made under it. */
+    internal var flow: PageFlow? = null
+    /** The system runs short of memory: the page under the one shown goes. Main thread. */
+    fun letGo() { flow?.letGo() }
     /** The page of [from], when it is the one on top, gives way to that of [to], the same on another source: Back goes where it came from. */
     fun swap(from: BrowseItem, to: BrowseItem) {
         val s = stacks.getValue(tab)
         val top = when (val r = s.lastOrNull()) { is Route.Detail -> r.item; is Route.Artist -> r.item; else -> null }
         if (top?.uri != from.uri) return
         knowYtm(to)
+        val was = s.last()
         s[s.lastIndex] = if (to.isArtist) Route.Artist(to) else Route.Detail(to)
+        grow.swapped(tab, s.size, was, s.last())
     }
     /** [t] with [pages] open on it, as they were (the PC's back and forward). */
     fun show(t: Tab, pages: List<Route>) {
@@ -693,10 +719,15 @@ fun <T> rememberLoaded(spotify: SpotifyBrowse, key: Any, load: () -> T): Loaded<
     var v by remember(key) {
         mutableStateOf<Loaded<T>>(runCatching { spotify.fromMemory(load) }.getOrNull()?.takeUnless(::nothing)?.let { Loaded.Ok(it, false) } ?: Loaded.Loading)
     }
-    LaunchedEffect(key) {
-        // (speed plan S3: what is kept only on disk is read here, off the main thread, a frame after the first draw)
+    // (speed plan S3: what is kept only on disk is read here, off the main thread, a frame after the first draw)
+    suspend fun saved() {
         if (v !is Loaded.Ok) withContext(Dispatchers.IO) { runCatching { spotify.fromSaved(load) }.getOrNull() }
-            ?.takeUnless(::nothing)?.let { if (v !is Loaded.Ok) v = Loaded.Ok(it, false) }
+            ?.takeUnless(::nothing)?.let { whenLanded { if (v !is Loaded.Ok) v = Loaded.Ok(it, false) } }
+    }
+    // (a page made ready under another one has what is kept, and asks for the rest when it is shown)
+    if (LocalPageLife.current?.covered == true) LaunchedEffect(key) { saved() }
+    PageEffect(key) {
+        saved()
         // (API diet A6, 0.0.8 b49 feedback 4–5: a list Spotify asked to wait for is asked again when the wait ends; what
         // was shown stays meanwhile. 0.0.12 feedback B/D: for as long as the list is on screen, not four times and then
         // grey cards for good)
@@ -706,9 +737,9 @@ fun <T> rememberLoaded(spotify: SpotifyBrowse, key: Any, load: () -> T): Loaded<
                 try { runCatching { load() } } finally { spotify.pageLoads.decrementAndGet() }
             }
             val e = r.exceptionOrNull()
-            if (e == null) { v = Loaded.Ok(r.getOrThrow(), true); break }
+            if (e == null) { whenLanded { v = Loaded.Ok(r.getOrThrow(), true) }; break }
             val f = failedOf(e, spotify)
-            if (v !is Loaded.Ok) v = f
+            whenLanded { if (v !is Loaded.Ok) v = f }
             if (!f.waiting) break
             delay(maxOf(f.waitMs, 5_000L) + 500)
         }

@@ -14,6 +14,7 @@ import com.metrolist.innertubex.extraction.InnerTubeExtractor
 import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.innertubex.extraction.YtConfigParserImpl
 import com.metrolist.innertubex.extraction.generateClientPlaybackNonce
+import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
 import com.metrolist.innertubex.models.YouTubeLocale
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.android.Android
@@ -29,7 +30,7 @@ import java.io.File
  * YouTube Music through InnerTubeX (user card 12-13 02:12 KST "InnerTubeX 라이브러리 추가"; user 12-13 "국내는 무료
  * 없다니까?", "bitchord 구현법을 참고해 걍 안되는건 전부"): the account the user signed in with ([YtmAuth], their own
  * cookie; nobody else's) asks for the song, as BitChord does, so a Premium account gets its own audio (Opus ~256 kbps,
- * itag 774) instead of the signed-out 128 kbps. InnerTubeX picks the client, solves the player's cipher (QuickJS) and asks
+ * itag 774) instead of the signed-out 128 kbps. InnerTubeX picks the client, solves the player's cipher (QuackJS) and asks
  * [YtmBotGuard] for PO tokens. Its answer becomes a [YtmAudio] played the same way (the core's ranges, memory only, nothing
  * saved). HLS and SABR answers are not taken (the platform player reads plain ranges). Null, or nothing set up: the
  * signed-out clients of [YtmStream] are asked as before. Addresses, cookies and tokens are never logged or reported.
@@ -52,6 +53,10 @@ object YtmItx {
     /** The PO-token page's state, for the self test. */
     fun guardLine(): String = parts?.guard?.let { g -> "minted ${g.minted}" + (g.lastError?.let { ", last error: $it" } ?: "") } ?: "not started"
 
+    /** How the signed-in account's songs are asked for, for the self test: it names no account. */
+    fun accountLine(): String =
+        if (YtmAuth.needsToken) "asked with a token (without one YouTube refused them past 1 MB: probably no Premium)" else "asked without a token, as Premium's are"
+
     private fun parts(): Parts? {
         parts?.let { return it }
         val c = app ?: return null
@@ -66,7 +71,7 @@ object YtmItx {
                 if (e.level != InnerTubeLogLevel.DEBUG) android.util.Log.i("SirenItx", e.tag + ": " + e.message)
             }
             val prefs = c.getSharedPreferences("siren_itx", Context.MODE_PRIVATE)
-            // (the cipher answers kept between runs: the open cipher table InnerTubeX's hosts read, as BitChord does)
+            // (the table of YouTube's players kept between runs)
             val repo = object : PlayerConfigRepository {
                 override val enabled = true
                 override val sourceUrl = PLAYER_CONFIG_URL
@@ -87,31 +92,23 @@ object YtmItx {
             val inner = InnerTube(http, logger = log)
             val store = RemotePlayerConfigStore(http, repo, log)
             val cipher = YouTubeCipherService(http, store, log)
-            val dir = File(c.cacheDir, "itx_players").apply { mkdirs() }
-            runBlocking {
-                cipher.setPreprocessedPlayerCache(
-                    { key -> File(dir, safe(key)).takeIf { it.isFile }?.readText() },
-                    { key, v -> val f = File(dir, safe(key)); if (v == null) f.delete() else f.writeText(v); trim(dir) },
-                )
-            }
+            // (the players kept here for InnerTubeX 0.7.0; it reads none since 0.14.0)
+            File(c.cacheDir, "itx_players").deleteRecursively()
             val guard = YtmBotGuard(c)
-            val ex = InnerTubeExtractor(YtConfigParserImpl(http, inner, store, log), cipher, inner, tokenProvider = guard, logger = log)
+            val ex = InnerTubeExtractor(YtConfigParserImpl(http, inner, store, log, cipher), cipher, inner, tokenProvider = guard, logger = log)
             return Parts(inner, ex, guard, http).also { parts = it }
         }
     }
 
-    /** Builds the parts a first song would wait for (the client, the cipher's kept answers); true when built. No request about a song. */
+    /** Builds the parts a first song would wait for (the client, the kept table of players); true when built. No request about a song. */
     fun warm(): Boolean = parts() != null
-
-    private fun safe(key: String) = key.replace(Regex("[^A-Za-z0-9._-]"), "_").take(120)
-
-    private fun trim(dir: File) {
-        dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(3)?.forEach { it.delete() }
-    }
 
     /**
      * [videoId]'s audio through InnerTubeX, signed in when the user is ([YtmAuth.playerCookie]); [excluded]: InnerTubeX
      * profiles refused for this song. Blocks (a worker thread); null when nothing playable came.
+     *
+     * Every account is asked for as a Premium one, whose songs need no PO token. One that was found to need it
+     * ([YtmAuth.needsToken]) has the profiles that go without one set aside, so InnerTubeX asks [YtmBotGuard] from the first.
      */
     fun resolve(videoId: String, excluded: Set<String>, visitor: String?): YtmAudio? {
         val p = parts() ?: return null
@@ -121,14 +118,15 @@ object YtmItx {
         p.inner.locale = YouTubeLocale(gl = "KR", hl = "ko")
         val signedIn = cookie != null
         val hints = ContentHints().withPremium(signedIn).withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true)
+        val aside = if (YtmAuth.needsToken) excluded + WITHOUT_TOKEN else excluded
         val s = try {
             runBlocking {
                 withTimeoutOrNull(TIMEOUT_MS) {
-                    p.extractor.extract(videoId, hints, excluded, if (signedIn) AudioQuality.HIGH else AudioQuality.AUTO, generateClientPlaybackNonce())
+                    p.extractor.extract(videoId, hints, aside, if (signedIn) AudioQuality.HIGH else AudioQuality.AUTO, generateClientPlaybackNonce())
                 }
             }
         } catch (e: StreamResolveException) {
-            lastLine = "video $videoId: none (${e.reason})" + if (signedIn) ", signed in" else ", signed out"
+            lastLine = "video $videoId: none (${why(e)})" + if (signedIn) ", signed in" else ", signed out"
             return null
         } catch (e: Exception) {
             lastLine = "video $videoId: stopped (${e.javaClass.simpleName})"
@@ -143,6 +141,22 @@ object YtmItx {
         return a
     }
 
+    /** Whether the account asked for [a] without the PO token that YouTube lets Premium alone go without. */
+    fun tokenless(a: YtmAudio): Boolean = a.client.endsWith(SIGNED_IN) && profileOf(a.client) in WITHOUT_TOKEN
+
+    /** InnerTubeX's profiles that ask so. */
+    internal val WITHOUT_TOKEN: Set<String> by lazy {
+        PlaybackClientCatalog.automaticManifests.filter { it.poTokens.gvs.premiumMayBypass }.mapTo(HashSet()) { it.id + "__nopo" }
+    }
+
+    /** Why InnerTubeX gave nothing, with what the last clients it asked came to ("WEB_REMIX__nopo playability:UNPLAYABLE"): words
+     *  of its own, no address, token or account in them. */
+    fun why(e: StreamResolveException): String {
+        val asked = e.diagnostics?.attempts.orEmpty().filterNot { it.outcome.startsWith("selection:") }
+            .map { (it.profileId ?: it.clientName) + " " + it.outcome.substringBefore(',') }.distinct().takeLast(3)
+        return e.reason.name + if (asked.isEmpty()) "" else ": " + asked.joinToString(", ")
+    }
+
     /** An InnerTubeX stream as the player's [YtmAudio]; null when it is not plain ranges on YouTube's media hosts. */
     fun audioOf(s: ExtractedStream, signedIn: Boolean, now: Long): YtmAudio? {
         if (s.sabrBootstrap != null || !YtmStream.isAllowedMediaUrl(s.audioUrl)) return null
@@ -152,15 +166,22 @@ object YtmItx {
         val ua = s.headers.entries.firstOrNull { it.key.equals("User-Agent", true) }?.value.orEmpty()
         val expires = s.expiresAt?.toEpochMilliseconds() ?: (now + 5 * 3_600_000L)
         return YtmAudio(s.videoId, s.audioUrl, s.itag, mime, ((s.bitrate ?: 0) + 500) / 1000, bytes, (s.sampleRate ?: 0) / 1000f,
-            0L, ITX_PREFIX + s.profileId + if (signedIn) " (signed in)" else "", ua, expires, now,
+            0L, ITX_PREFIX + s.profileId + if (signedIn) SIGNED_IN else "", ua, expires, now,
             headers = s.headers.filterKeys { k -> !k.equals("Cookie", true) && !k.equals("Authorization", true) && !k.equals("Range", true) })
     }
 
     /** The client label of an InnerTubeX answer starts with this; the rest up to " (" is its profile id. */
     const val ITX_PREFIX = "InnerTubeX "
+    private const val SIGNED_IN = " (signed in)"
 
     fun profileOf(client: String): String? = if (client.startsWith(ITX_PREFIX)) client.removePrefix(ITX_PREFIX).substringBefore(" (") else null
 
     private const val TIMEOUT_MS = 30_000L
-    private const val PLAYER_CONFIG_URL = "https://raw.githubusercontent.com/ZemerTeam/zemer-cipher/master/library/src/main/assets/player_configs.json"
+    /**
+     * The open table of YouTube's players (how each one ciphers its addresses). InnerTubeX reads one only from Faraday, its
+     * own project's; the Zemer one named here until 3.14.0 it never asked for, so every new player was worked out by running
+     * its whole script (seconds), and a player that could not be was a song without the account's audio (found 12-23: YouTube's
+     * player of 12-22, e03ac44d).
+     */
+    internal const val PLAYER_CONFIG_URL = "https://raw.githubusercontent.com/MetrolistGroup/faraday/master/registry/player_configs.json"
 }

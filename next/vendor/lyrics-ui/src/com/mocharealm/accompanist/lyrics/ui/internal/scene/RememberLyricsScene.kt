@@ -63,8 +63,13 @@ internal fun rememberLyricsScene(
             val next = LyricsScene(prepared, timeline, resources, items)
             // (Siren 2.7.0) the lines that will show are made before the old scene gives way (a bound on the wait:
             // after it the scene changes anyway and the rest come in as they are made)
-            if (replacing) warm?.let { w -> withTimeoutOrNull(WARM_UP_LIMIT_MS) { w(next) } }
-            sceneState.value = next
+            try {
+                if (replacing) warm?.let { w -> withTimeoutOrNull(WARM_UP_LIMIT_MS) { w(next) } }
+                sceneState.value = next
+            } finally {
+                // (Siren 3.15.0: given up before it was shown, it holds nothing)
+                if (sceneState.value !== next) resources.close()
+            }
         }
     }
     val scene = sceneState.value ?: holding ?: return null
@@ -73,6 +78,11 @@ internal fun rememberLyricsScene(
         snapshotFlow { position() }.collect { scene.timeline.update(it) }
     }
     SideEffect { scene.resources.updateColor(color) }
+    // (Siren 3.15.0: the pictures go with the scene, at once)
+    DisposableEffect(scene.resources) {
+        scene.resources.open()
+        onDispose { scene.resources.close() }
+    }
     return scene
 }
 

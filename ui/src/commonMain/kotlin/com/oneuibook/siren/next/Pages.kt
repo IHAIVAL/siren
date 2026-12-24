@@ -6,7 +6,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxSize
-import dev.chrisbanes.haze.hazeSource
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.oneuibook.siren.next.look.glassSource
 import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -16,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -28,8 +30,29 @@ import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.ui.Dock
 import com.oneuibook.siren.next.ui.rememberBarFold
 import com.oneuibook.siren.next.browse.LocalPageHead
+import com.oneuibook.siren.next.browse.collectWhileSeen
 import com.oneuibook.siren.next.browse.pageStart
 import com.oneuibook.siren.next.ui.BottomBar
+
+/**
+ * What the pages do while the player comes over them (user 12-23 "하단바 올리기", docs/CIDER_MOTION_PLAN.md 8-3, as Cider's in
+ * the user's recording), by how far it is open. They are drawn smaller about their middle, never laid out again.
+ */
+internal object UnderPlayer {
+    /** How much smaller they are once it is open. */
+    const val SHRINK = 0.08f
+    /** Their corners there, dp. */
+    const val CORNER = 20f
+    /** The share of the opening by which the tabs have gone down out of the window. */
+    const val SINK_BY = 0.35f
+
+    fun scale(open: Float) = 1f - SHRINK * open.coerceIn(0f, 1f)
+    fun corner(open: Float) = CORNER * open.coerceIn(0f, 1f)
+    /** The tabs' way down, 0..1. */
+    fun sink(open: Float) = (open / SINK_BY).coerceIn(0f, 1f)
+    /** Whether the status bar ([bar] dp) of a window [h] dp tall has more of the black behind the pages than of them. */
+    fun blackAtBar(open: Float, h: Float, bar: Float) = bar > 0f && h * (1f - scale(open)) / 2f > bar / 2f
+}
 
 /** The browse pages with the bottom bar over their foot; scrolling down folds the bar (Settings > bottom bar). */
 @Composable
@@ -41,15 +64,23 @@ internal fun Pages(
     top: (@Composable BoxScope.(dev.chrisbanes.haze.HazeState) -> Unit)? = null,
     /** What the music's own row in [top] covers of the pages' foot, dp: there is no bottom bar then. */
     rowRoom: Float? = null,
+    /** A finger went down on the music bar. */
+    miniDown: () -> Unit = {},
+    /** How far the player that comes over the pages is open ([UnderPlayer]; read as they are drawn); 0 where it stands beside them. */
+    under: () -> Float = { 0f },
     openPlayer: () -> Unit,
 ) {
     val m = app.browse
-    val s by app.store.state.collectAsState()
+    // (docs/ALBUM_STUTTER_PLAN.md S6: under the player standing open over all of them the pages stay made; what plays there
+    // composes nothing here until it rests)
+    val seen = remember(under) { { under() < 1f } }
+    val s by app.store.state.collectWhileSeen(seen)
     val collapses by m.nav.collapses.collectAsState()
     var folded by barFolded
     val fold = remember(collapses) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                com.oneuibook.siren.next.look.Moving.scroll()
                 if (collapses && available.y < -6f) folded = true
                 else if (available.y > 6f) folded = false
                 return Offset.Zero
@@ -99,13 +130,27 @@ internal fun Pages(
             com.oneuibook.siren.next.browse.LocalNowPlaying provides com.oneuibook.siren.next.browse.nowPlaying(m.opening, s.track?.id?.value, s.playback.playing,
                 s.track?.let { com.oneuibook.siren.next.ytm.YtmFallback.standsFor(it.id.value) })) {
             val pagePad = remember(barH, raise, dens) { com.oneuibook.siren.next.browse.FootPadding { barH.dp + with(dens) { raise().toDp() } } }
-            BrowseHost(m, actions, Modifier.fillMaxSize().hazeSource(backdrop).nestedScroll(fold),
+            BrowseHost(m, actions, Modifier.fillMaxSize().glassSource(backdrop).underPlayer(under).nestedScroll(fold),
                 padding = pagePad, cover = cover, sheets = false,
-                // (2.5.1 A-1: home's glow rests while the full player covers the pages; beside them, in the split, it goes on)
-                paused = { (!kind.split || rowRoom != null) && barCovered() })
+                // (2.5.1 A-1: home's glow rests while the full player covers the pages; beside them, in the split, it goes on.
+                // ALBUM_STUTTER_PLAN S2: from the first step of the player's way on)
+                paused = { under() > 0f || (!kind.split || rowRoom != null) && barCovered() },
+                beneath = remember(under) { { under().let { if (it >= 1f) true else if (it <= 0f) false else null } } })
         }
         top?.invoke(this, backdrop)
         if (bar) BottomBar(app, m, w, h, barFold, foot, tablet, openPlayer, Modifier.pageStart(head).offset { androidx.compose.ui.unit.IntOffset(0, -raise()) }, showMusic = music, windowW = win.w,
-            onOpenDrag = lift, onOpenRelease = letGo, backdrop = backdrop, miniCovered = barCovered)
+            onOpenDrag = lift, onOpenRelease = letGo, backdrop = backdrop, miniCovered = barCovered, onMiniDown = miniDown, sink = { UnderPlayer.sink(under()) }, seen = seen)
     }
+}
+
+/** The pages [open] of the way under the player ([UnderPlayer]); as if nothing were here while it is shut. */
+private fun Modifier.underPlayer(open: () -> Float): Modifier = graphicsLayer {
+    val k = open()
+    if (k <= 0f) return@graphicsLayer
+    scaleX = UnderPlayer.scale(k); scaleY = scaleX
+    // (docs/ALBUM_STUTTER_PLAN.md S2: on the way they are one picture that is made smaller, not drawn again at each size)
+    if (k < 1f && com.oneuibook.siren.next.browse.PAGES_AS_PICTURES && !com.oneuibook.siren.next.look.Without.PAGE_PICTURE.now)
+        compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+    shape = RoundedCornerShape(UnderPlayer.corner(k).dp)
+    clip = true
 }

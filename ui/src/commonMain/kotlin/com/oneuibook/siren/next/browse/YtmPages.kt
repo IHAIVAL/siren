@@ -1,7 +1,6 @@
 package com.oneuibook.siren.next.browse
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +38,11 @@ object YtmPages {
         /** An artist's channel and whether the account subscribes to it (null: no subscribe button), 12-12 item 3. */
         val channelId: String = "",
         val subscribed: Boolean? = null,
+        /** An artist's subscribers and listeners of a month, in YouTube Music's words. */
+        val heard: String = "",
+        /** The playlist an album's songs are, and whether the account has the album in its library (null: signed out). */
+        val listId: String = "",
+        val saved: Boolean? = null,
     )
 
     /** The pages read this run, newest last (a page opened again shows at once and is read again behind it). */
@@ -82,6 +86,17 @@ object YtmPages {
     fun subscribe(key: String, page: Page, on: Boolean, catalog: YtmCatalog = this.catalog()) {
         catalog.subscribe(page.channelId, on)
         synchronized(kept) { kept[key]?.let { kept[key] = it.copy(subscribed = on) } }
+        com.oneuibook.siren.next.ytm.YtmFactsKeep.app?.forget(page.channelId)
+    }
+
+    /**
+     * Keeps [page]'s album in the signed-in account's library ([on]) or lets it go (blocking: a worker thread); whether it
+     * is there after, as YouTube Music's page of it says. Throws [YtmError].
+     */
+    fun saveAlbum(item: BrowseItem, page: Page, on: Boolean, catalog: YtmCatalog = this.catalog()): Boolean {
+        com.oneuibook.siren.next.ytm.YtmLibrary(catalog).saveAlbum(page.listId, on)
+        UnifiedPicks.albumsChanged()
+        return runCatching { load(item, catalog).saved }.getOrNull() ?: on
     }
 
     /** A playlist is browsed as "VL" + its id (cards give "VLPL…", songs' links "PL…" / "OLAK5uy_…"). */
@@ -107,7 +122,7 @@ object YtmPages {
                     albumUri = s.albumUri.ifEmpty { head.id }) else s
             }
         }
-        return Page(head, songs)
+        return Page(head, songs, about = d.about, listId = if (album) d.listId else "", saved = if (album) d.saved else null)
     }
 
     /**
@@ -130,7 +145,8 @@ object YtmPages {
             }
         }
         val songs = d.tracks.filter { it.playable }.map { song(it) }
-        return Page(head, songs, Items.newestFirst(releases), related, d.meta, d.moreSongs, d.channelId, d.subscribed)
+        return Page(head, songs, Items.newestFirst(releases), related, d.about.ifEmpty { d.meta }, d.moreSongs, d.channelId, d.subscribed,
+            listOf(d.subscribers, d.listeners).filter { it.isNotEmpty() }.joinToString(" · "))
     }
 
     /** An album card on an artist page as a release (its year, album or single). */
@@ -146,10 +162,12 @@ object YtmPages {
     fun song(t: YtmItem, n: Int = 0): BrowseItem =
         Ytm.item(t).copy(subtitle = t.artist.ifEmpty { t.subtitle }, trackNumber = n)
 
-    /** [Page.about] in the form the artist page's About card reads (its "biography", shown as text). */
-    fun aboutJson(text: String): JSONObject? = text.trim().takeIf { it.isNotEmpty() }?.let {
-        val html = it.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>")
-        JSONObject().put("biography", html)
+    /** [Page.about] and [Page.heard] in the form the artist page's About card reads (its "biography", shown as text). */
+    fun aboutJson(text: String, heard: String = ""): JSONObject? {
+        val t = text.trim()
+        if (t.isEmpty() && heard.isEmpty()) return null
+        val html = t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>")
+        return JSONObject().put("biography", html).put("heard", heard)
     }
 
     /** The page's address on YouTube Music (share), from a "ytm:" item; null for anything else. */
@@ -208,12 +226,12 @@ internal fun <T, R> Loaded<T>.map(f: (T) -> R): Loaded<R> = when (this) {
 @Composable
 internal fun rememberYtmPage(item: BrowseItem, attempt: Int = 0): Loaded<YtmPages.Page> {
     var v by remember(item.uri) { mutableStateOf<Loaded<YtmPages.Page>>(YtmPages.kept(item.uri)?.let { Loaded.Ok(it, false) } ?: Loaded.Loading) }
-    LaunchedEffect(item.uri, attempt) {
+    PageEffect(item.uri, attempt) {
         val r = withContext(Dispatchers.IO) { runCatching { YtmPages.load(item) } }
-        r.onSuccess { v = Loaded.Ok(it, true) }
+        r.onSuccess { whenLanded { v = Loaded.Ok(it, true) } }
         r.onFailure { e ->
             if (e is kotlinx.coroutines.CancellationException) throw e
-            if (v !is Loaded.Ok) v = Loaded.Failed((e as? YtmError)?.code ?: 0, e.message ?: "")
+            whenLanded { if (v !is Loaded.Ok) v = Loaded.Failed((e as? YtmError)?.code ?: 0, e.message ?: "") }
         }
     }
     return v
@@ -223,8 +241,9 @@ internal fun rememberYtmPage(item: BrowseItem, attempt: Int = 0): Loaded<YtmPage
 @Composable
 internal fun rememberYtmMore(browseId: String, max: Int = 20): List<BrowseItem> {
     var v by remember(browseId) { mutableStateOf(emptyList<BrowseItem>()) }
-    if (browseId.isNotEmpty()) LaunchedEffect(browseId) {
-        v = withContext(Dispatchers.IO) { runCatching { YtmPages.moreSongs(browseId, max) }.getOrDefault(emptyList()) }
+    if (browseId.isNotEmpty()) PageEffect(browseId) {
+        val got = withContext(Dispatchers.IO) { runCatching { YtmPages.moreSongs(browseId, max) }.getOrDefault(emptyList()) }
+        whenLanded { v = got }
     }
     return v
 }

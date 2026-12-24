@@ -6,7 +6,7 @@ use siren_lyrics::page::{self, PageLine};
 use siren_lyrics::pairs::{self, Keep};
 use siren_lyrics::rank::{self, Hit, Query};
 use siren_lyrics::song::{self, Found, GeniusHit};
-use siren_lyrics::{Line, Lyrics, Word, borrow, credit, ends, formats, hangul, korean, lrc, timeline, ttml};
+use siren_lyrics::{Backing, Line, Lyrics, Word, borrow, credit, ends, formats, hangul, korean, lrc, timeline, ttml};
 
 // ---- the files' data classes
 
@@ -30,6 +30,18 @@ fn word(v: &Value) -> Word {
     }
 }
 
+fn backing(v: &Value) -> Backing {
+    Backing {
+        start_ms: long(v, "startMs"),
+        end_ms: long(v, "endMs"),
+        text: text(v, "text"),
+        words: list(v, "words", word),
+        trans: opt(v, "trans"),
+        pron: opt(v, "pron"),
+        pron_made: None,
+    }
+}
+
 fn line(v: &Value) -> Line {
     Line {
         start_ms: long(v, "startMs"),
@@ -38,8 +50,11 @@ fn line(v: &Value) -> Line {
         words: v["words"].as_array().map(|w| w.iter().map(word).collect()),
         trans: opt(v, "trans"),
         pron: opt(v, "pron"),
+        pron_made: None,
         explicit_end: is(v, "explicitEnd"),
         note: is(v, "note"),
+        voice: long(v, "voice") as i32,
+        backing: v.get("backing").map(backing),
     }
 }
 
@@ -63,9 +78,16 @@ fn lyrics(c: &Value) -> Lyrics {
 /// (what is null or, where it can't be null, empty is left out: an empty translation is written)
 fn written(l: &Lyrics) -> Value {
     let word = |w: &Word| without_empty(json!({"startMs": w.start_ms, "durMs": w.dur_ms, "text": w.text}));
+    let words = |w: &[Word]| w.iter().map(word).collect::<Value>();
+    let backing = |b: &Backing| {
+        without_empty(json!({
+            "startMs": b.start_ms, "endMs": b.end_ms, "text": b.text, "words": words(&b.words), "trans": b.trans, "pron": b.pron,
+        }))
+    };
     let line = |l: &Line| {
         let mut o = without_empty(json!({
             "startMs": l.start_ms, "endMs": l.end_ms, "text": l.text, "explicitEnd": l.explicit_end, "note": l.note,
+            "voice": l.voice, "backing": l.backing.as_ref().map(backing),
         }));
         for (name, v) in [("trans", &l.trans), ("pron", &l.pron)] {
             if let Some(t) = v {
@@ -73,7 +95,7 @@ fn written(l: &Lyrics) -> Value {
             }
         }
         if let Some(w) = &l.words {
-            o["words"] = w.iter().map(word).collect();
+            o["words"] = words(w);
         }
         o
     };
@@ -466,11 +488,18 @@ fn borrow_rate() {
 fn timeline() {
     let span =
         |s: &timeline::Span| without_empty(json!({"toChar": s.to_char, "startMs": s.start_ms, "endMs": s.end_ms}));
+    let spans = |s: &[timeline::Span]| s.iter().map(span).collect::<Value>();
+    let behind = |b: &timeline::Behind| {
+        without_empty(json!({
+            "startMs": b.start_ms, "endMs": b.end_ms, "text": b.text, "caption": b.caption, "spans": spans(&b.spans),
+            "pronFrom": b.pron_from,
+        }))
+    };
     let shown = |s: &timeline::Shown| {
-        without_empty(
-            json!({"startMs": s.start_ms, "endMs": s.end_ms, "text": s.text, "caption": s.caption, "credit": s.credit,
-            "spans": s.spans.iter().map(span).collect::<Value>(), "pronFrom": s.pron_from}),
-        )
+        without_empty(json!({
+            "startMs": s.start_ms, "endMs": s.end_ms, "text": s.text, "caption": s.caption, "credit": s.credit,
+            "spans": spans(&s.spans), "pronFrom": s.pron_from, "right": s.right, "behind": s.behind.as_ref().map(behind),
+        }))
     };
     check_part("lyrics/timeline", "lines", |c| {
         timeline::shown(&lyrics(c), is(c, "sing"), is(c, "preview"), is(c, "koreanCredits"))

@@ -7,6 +7,3 @@ object GoogleSearch { @Suppress("UNUSED_PARAMETER") fun search(q: String): List<
 
 /** Reads burnt-in subtitles on the phone; here only the self test's answer shape. */
 object VideoOcr { class Probe(val status: String, val summary: String, val detail: String = "") }
-
-/** The picture of a few lines to share is drawn on the phone; the lines it is made from. */
-object LyricsCard { fun texts(r: Lyrics): List<String> = r.lines.map { if (it.note) "" else it.text } }

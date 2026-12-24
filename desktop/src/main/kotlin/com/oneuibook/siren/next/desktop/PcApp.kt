@@ -28,6 +28,7 @@ import com.oneuibook.siren.next.browse.Items
 import com.oneuibook.siren.next.browse.RecapStore
 import com.oneuibook.siren.next.browse.SearchMerge
 import com.oneuibook.siren.next.browse.YtmLibraryPages
+import com.oneuibook.siren.next.core.ffi.TranslationFile
 import com.oneuibook.siren.next.core.ffi.coreVersion
 import com.oneuibook.siren.next.core.ffi.sharedSavedPlaylist
 import com.oneuibook.siren.next.core.wire
@@ -45,6 +46,7 @@ import com.oneuibook.siren.next.lyrics.AppleTtml
 import com.oneuibook.siren.next.lyrics.Fill
 import com.oneuibook.siren.next.lyrics.IsrcFind
 import com.oneuibook.siren.next.lyrics.LyricOffsets
+import com.oneuibook.siren.next.lyrics.Lyrics
 import com.oneuibook.siren.next.lyrics.LyricsFor
 import com.oneuibook.siren.next.lyrics.LyricsHttp
 import com.oneuibook.siren.next.lyrics.LyricsQuery
@@ -52,6 +54,7 @@ import com.oneuibook.siren.next.lyrics.LyricsStore
 import com.oneuibook.siren.next.lyrics.LyricsText
 import com.oneuibook.siren.next.lyrics.LyricsTitle
 import com.oneuibook.siren.next.lyrics.LyricsTrail
+import com.oneuibook.siren.next.lyrics.MadePron
 import com.oneuibook.siren.next.lyrics.Misses
 import com.oneuibook.siren.next.lyrics.SyncPick
 import com.oneuibook.siren.next.playback.PlayOrder
@@ -421,20 +424,26 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
             ytmLyrics = { v -> Ytm.catalog.lyrics(v) })
         val fill = Fill.default(http, File(cacheDir, "lyrics_miss.json"), YtmStream::details)
         LyricsTitle.file = File(filesDir, LyricsTitle.FILE)
-        lyrics = LyricsStore(File(cacheDir, "lyrics"), one("siren-lyrics"), { q, key ->
-            val lp = browse.lyrics
-            val wantKo = korean && lp.koTrans()
-            LyricsTrail.begin(key)
-            val sync = lp.asked(sync = true)
+        fun wantKo() = korean && browse.lyrics.koTrans()
+        fun syncIds() = browse.lyrics.asked(sync = true)
+        // (what is laid on the synced lyrics found, or found without any)
+        fun laid(q: LyricsQuery, key: String, synced: Lyrics?): Lyrics? {
             // (the synced lyrics show at once, the translation is laid on when it comes)
-            val synced = pick.find(q, wantKo, sync, key)?.also { lyrics.early(key, it) }
-            if (lyrics.stopped(key)) return@LyricsStore synced
-            fill.run(q, synced, wantKo, key, lp.asked(sync = false), stop = { lyrics.stopped(key) })
+            synced?.let { lyrics.early(key, it) }
+            if (lyrics.stopped(key)) return synced
+            return fill.run(q, synced, wantKo(), key, browse.lyrics.asked(sync = false), stop = { lyrics.stopped(key) })
                 ?.let { LyricsText.fitEnds(it, q.durationMs) }
+        }
+        lyrics = LyricsStore(File(cacheDir, "lyrics"), one("siren-lyrics"), { q, key ->
+            LyricsTrail.begin(key)
+            laid(q, key, pick.find(q, wantKo(), syncIds(), key))
         }, forget = { fill.forget(it); ttmlMisses.forget(it) }, aheadIo = one("siren-lyrics-ahead"),
-            isrcKnown = { k -> AppleTtml.ID !in browse.lyrics.asked(sync = true) || isrcOf(k) != null || !isrcFind.saved(k).isNullOrEmpty() },
-            lateIsrc = { t -> AppleTtml.ID in browse.lyrics.asked(sync = true) &&
-                (isrcOf(t.id.value) != null || isrcFind.find(LyricsQuery(t.artist, t.title, t.album, t.durationMs, t.id.value)).isrc != null) })
+            // (a song kept with another's lyrics asks Apple alone again)
+            first = pick.first(::syncIds, ::wantKo, lay = ::laid))
+        // (what comes of it is kept with each song's lyrics; its answers themselves only while the app runs)
+        val said = TranslationFile.open(null, SOUNDS_KEPT)
+        val madePron = MadePron(lyrics, one("siren-lyrics-sound"), { said }) { korean && browse.lyrics.online() }
+        lyrics.onFound = madePron::add
         // (a song playing in place of one of Spotify's has that one's lyrics)
         lyrics.asks = { t ->
             YtmFallback.listSong(t.id.value)?.let { w ->
@@ -630,7 +639,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
         "sound: " + out.report(), "player: " + (if (local.owns) "own" else if (store.value.track == null) "nothing" else if (store.value.output.remote) "another device" else "spotify here") + (if (broken.isEmpty()) "" else ", ${broken.size} files not opened"),
         "folders: ${folders.scan.value.folders.size}, songs ${folders.state.value.songs.size}, unread ${folders.scan.value.unread ?: 0}",
         "spotify: ${spotify.step}, ${if (auth.loggedIn) "signed in" else "signed out"}, WebView2 ${spotify.engine}, Widevine ${spotify.widevine}",
-        "youtube music: ${if (YtmAuth.signedIn) "signed in" else "signed out"}, " + songless("${YtmItx.lastLine ?: "no song asked"}, tokens ${YtmItx.guardLine()}" +
+        "youtube music: ${if (YtmAuth.signedIn) "signed in, " + YtmItx.accountLine() else "signed out"}, " + songless("${YtmItx.lastLine ?: "no song asked"}, tokens ${YtmItx.guardLine()}" +
             listOfNotNull(YtmStream.lastMiss, YtmStream.lastBreak).joinToString("") { ", $it" }),
         "label: ${label ?: "not tried"}", "touch: $touch", "media keys: ${keys.said}",
         "errors: " + spotify.errors.takeLast(8).joinToString(" | ").ifEmpty { "none" },
@@ -659,6 +668,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
         /** How long a file that did not open is passed over. */
         private const val BROKEN_MS = 60_000L
         private const val LOOK_AGAIN_MS = 30_000L
+        private const val SOUNDS_KEPT = 2000u
 
         val dataDir: File get() = File(System.getenv("LOCALAPPDATA") ?: System.getProperty("java.io.tmpdir"), "Siren")
     }

@@ -18,7 +18,7 @@ import kotlin.math.PI
  * The browse pages' icons: Siren's own hand-drawn 24x24 icons (old Icons.java, no third-party assets), drawn the same way.
  * The player's glyphs stay in ui/Glyphs.kt.
  */
-enum class BIcon { HOME, EXPLORE, LIBRARY, SETTINGS, SEARCH, QUEUE, PROFILE, PLAY, PLAY_SMALL, PAUSE, MORE, MORE_V, LYRICS, SHUFFLE, LIST, CHEVRON, BACK, CHECK, REPEAT, REPEAT_ONE, DEVICE, NOTE, CLOCK, HEART, HEART_FILL, GLOBE, APPEARANCE, CONTENT, WAVE, DOWNLOAD, STORAGE, INFO, LOGOUT, ALBUM, ARTIST, CLOSE, PLUS, HEADPHONES, KEY, LINK, EXPAND, COLLAPSE, CHEVRON_UP, INFINITY, DRAG, VIDEO, RECAP, SLIDERS, PLAYLIST_GO, SPOTIFY, PRISM, SIDEBAR, UNIFIED, EYE, EYE_OFF }
+enum class BIcon { HOME, EXPLORE, LIBRARY, SETTINGS, SEARCH, QUEUE, PROFILE, PLAY, PLAY_SMALL, PAUSE, MORE, MORE_V, LYRICS, SHUFFLE, LIST, CHEVRON, BACK, CHECK, REPEAT, REPEAT_ONE, DEVICE, NOTE, CLOCK, HEART, HEART_FILL, GLOBE, APPEARANCE, CONTENT, WAVE, DOWNLOAD, STORAGE, INFO, LOGOUT, ALBUM, ARTIST, CLOSE, PLUS, HEADPHONES, KEY, LINK, EXPAND, COLLAPSE, CHEVRON_UP, INFINITY, DRAG, VIDEO, RECAP, SLIDERS, PLAYLIST_GO, SPOTIFY, PRISM, SIDEBAR, UNIFIED, EYE, EYE_OFF, WATCH }
 
 /** [icon] drawn [size] wide in the middle of [modifier]'s box (size 0: the box's short side). */
 @Composable
@@ -36,7 +36,7 @@ fun settingsColor(icon: BIcon, accent: Color): Color = Color(
         BIcon.SETTINGS, BIcon.CHEVRON_UP -> 0xFF6B7A90
         BIcon.APPEARANCE -> 0xFF7CB342
         BIcon.EXPLORE -> 0xFFE5508A
-        BIcon.CONTENT, BIcon.LIST, BIcon.QUEUE -> 0xFF1FAF9F
+        BIcon.CONTENT, BIcon.LIST, BIcon.QUEUE, BIcon.WATCH -> 0xFF1FAF9F
         BIcon.WAVE, BIcon.PLAY, BIcon.REPEAT, BIcon.INFINITY -> 0xFF8B5CF6
         BIcon.HEADPHONES -> 0xFF6E5CF2
         BIcon.SLIDERS -> 0xFF4F6BED
@@ -389,6 +389,18 @@ internal object BIcons {
                 c.drawPath(p, P);
                 c.drawCircle(12f, 12f, 3f, P);
                 if (id == BIcon.EYE_OFF) c.drawLine(4.4f, 20f, 19.6f, 4f, P);
+            }
+            BIcon.WATCH -> {
+                // the strap above and below a round case with its hands
+                fill();
+                p.moveTo(8.6f, 7f); p.lineTo(9.4f, 2.2f); p.lineTo(14.6f, 2.2f); p.lineTo(15.4f, 7f); p.close();
+                p.moveTo(8.6f, 17f); p.lineTo(9.4f, 21.8f); p.lineTo(14.6f, 21.8f); p.lineTo(15.4f, 17f); p.close();
+                c.drawPath(p, P);
+                stroke(1.9f);
+                c.drawCircle(12f, 12f, 6.2f, P);
+                P.strokeWidth = 1.6f;
+                c.drawLine(12f, 12.4f, 12f, 8.8f, P);
+                c.drawLine(12f, 12.4f, 14.2f, 13.6f, P);
             }
             BIcon.LINK -> {
                 stroke(1.9f);

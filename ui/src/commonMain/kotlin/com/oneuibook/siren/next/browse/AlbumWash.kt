@@ -4,7 +4,10 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -82,8 +85,30 @@ object AlbumWash {
     }
 }
 
-/** The wash colours for the pages under it (null: no wash on these pages). */
-val LocalWash = staticCompositionLocalOf<List<Color>?> { null }
+/**
+ * The wash's three colours as they are now. Read as a page is drawn, never as it is composed: a new song's or cover's
+ * colours come in over [AlbumWash.FADE_MS], and each of those steps used to compose every page anew (the user's frame
+ * record 12-24: over half of the frames slow just after an album opened).
+ */
+@Stable
+class Wash(private val now: () -> List<Color>) {
+    val colours: List<Color> get() = now()
+    /** Whether there is any to be seen. */
+    val seen: Boolean get() = colours.any { it.alpha > 0f }
+}
+
+/** The wash of the pages under it (null: no wash on these pages). */
+val LocalWash = staticCompositionLocalOf<Wash?> { null }
+
+/** [w] for a page: under another one it keeps the colours it had, drawing none of the steps nobody sees, and has the new ones once it is made ready for the way back. */
+@Composable
+internal fun rememberPageWash(w: Wash): Wash {
+    val life = LocalPageLife.current ?: return w
+    return remember(w, life) {
+        var had: List<Color>? = null
+        Wash { had?.takeIf { !life.drawn } ?: w.colours.also { had = it } }
+    }
+}
 
 /** Home's glow breath, how bright its glows are now ([WashBreath]); null: the glows hold still (every other page). */
 val LocalWashBreath = staticCompositionLocalOf<(() -> Float)?> { null }
@@ -109,7 +134,7 @@ fun rememberWashBreath(active: () -> Boolean): () -> Float {
                 played += (t - last).coerceIn(0L, WashBreath.MAX_GAP_MS)
                 last = t
                 val next = WashBreath.at(played)
-                if (WashBreath.worthDrawing(level.floatValue, next)) level.floatValue = next
+                if (WashBreath.worthDrawing(level.floatValue, next)) { level.floatValue = next; Composed.breaths++ }
                 kotlinx.coroutines.delay(WashBreath.TICK_MS)
             }
         }
@@ -129,12 +154,14 @@ fun PageWash(url: String?, on: Boolean, content: @Composable () -> Unit) {
     // them quietly when they differ
     val kept = com.oneuibook.siren.next.keep.ColourKeep.of(androidx.compose.ui.platform.LocalContext.current)
     var cols by androidx.compose.runtime.remember(url) { androidx.compose.runtime.mutableStateOf(url?.let { kept.get(it)?.toList() } ?: emptyList()) }
+    val life = LocalPageLife.current
     androidx.compose.runtime.DisposableEffect(url, on) {
         var live = true
         if (url != null && on) Images.load(url, 160) { b ->
             if (live && b != null) {
                 val c = com.oneuibook.siren.next.art.CoverPalette.corners(b.asAndroidBitmap()).take(3)
-                if (c != cols) cols = c
+                // (docs/ALBUM_STUTTER_PLAN.md S4: they go over once the page stands, not while it grows out of its tile)
+                if (c != cols) life.land(soon = false) { if (live) cols = c }
                 kept.put(url, c.toIntArray())
             }
         }
@@ -146,13 +173,23 @@ fun PageWash(url: String?, on: Boolean, content: @Composable () -> Unit) {
 
 /** [cols] crossfaded over [AlbumWash.FADE_MS] when the song changes. */
 @Composable
-fun rememberWash(cols: List<Int>, dark: Boolean): List<Color> {
+fun rememberWash(cols: List<Int>, dark: Boolean): Wash {
     val target = AlbumWash.three(cols, dark)
     val ease = CubicBezierEasing(0.2f, 0f, 0f, 1f)
-    return target.mapIndexed { i, c -> animateColorAsState(c, tween(AlbumWash.FADE_MS, easing = ease), label = "wash$i").value }
+    val steps = target.mapIndexed { i, c -> animateColorAsState(c, tween(AlbumWash.FADE_MS, easing = ease), label = "wash$i") }
+    val goal by rememberUpdatedState(target)
+    return remember {
+        Wash {
+            val now = steps.map { it.value }
+            // (the frame record: the page's background is drawn anew with every step of this)
+            if (now != goal) com.oneuibook.siren.next.ci.FrameStats.mark("page.wash")
+            now
+        }
+    }
 }
 
-fun Modifier.albumWash(cols: List<Color>?, dark: Boolean, breath: (() -> Float)? = null, width: (Float) -> Float = { it }): Modifier = if (cols == null || cols.all { it.alpha == 0f }) this else drawBehind {
+fun Modifier.albumWash(wash: Wash?, dark: Boolean, breath: (() -> Float)? = null, width: (Float) -> Float = { it }): Modifier = if (wash == null) this else drawBehind {
+    val cols = wash.colours
     // ([width]: the page's width the glows are laid out for, px, of its own; the split's opening narrows it on the way)
     val w = width(size.width); val h = size.height
     val first = cols.firstOrNull { it.alpha > 0f } ?: return@drawBehind

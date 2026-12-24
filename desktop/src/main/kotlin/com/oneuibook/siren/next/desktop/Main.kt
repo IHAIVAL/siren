@@ -30,7 +30,7 @@ import java.io.File
 import javax.imageio.ImageIO
 
 /** The PC app's own version (docs/RUST_PC_PLAN.md question 7 is open). */
-const val VERSION = "0.5.0"
+const val VERSION = "0.6.0"
 
 /** `--check <folder>`: what CI runs, see [SelfCheck]; otherwise the app. */
 fun main(args: Array<String>) {
@@ -93,7 +93,7 @@ fun main(args: Array<String>) {
                 }
             }
             if (check != null) LaunchedEffect(Unit) { SelfCheck(app, check).run(window) }
-            LaunchedEffect(state.isMinimized) { app.visible = !state.isMinimized }
+            LaunchedEffect(state.isMinimized) { app.visible = !state.isMinimized; app.browse.onScreen(app.visible) }
             DisposableEffect(Unit) {
                 val seen = object : WindowAdapter() { override fun windowGainedFocus(e: WindowEvent) = app.inFront() }
                 window.addWindowFocusListener(seen)

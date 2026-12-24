@@ -334,14 +334,14 @@ private fun SharedRow(it: BrowseItem, badge: Source, liked: Boolean, gone: Boole
 
 /** Name and description of a new shared playlist ([p] null) or of [p] (old createUnifiedPlaylistDialog / editUnifiedPlaylistDialog). */
 @Composable
-fun PlaylistForm(m: BrowseModel, p: UnifiedPlaylists.Playlist?, created: (UnifiedPlaylists.Playlist) -> Unit = {}, closing: Boolean = false, close: () -> Unit) {
+fun PlaylistForm(m: BrowseModel, p: UnifiedPlaylists.Playlist?, created: (UnifiedPlaylists.Playlist) -> Unit = {}, close: () -> Unit) {
     val pls = m.playlists ?: return
     val look = LocalLook.current
     val name = remember(p?.id) { TextFieldState(p?.name.orEmpty()) }
     val desc = remember(p?.id) { TextFieldState(p?.desc.orEmpty()) }
     val blank by remember(name) { computedStateOf { name.text.isBlank() } }
     Sheet(key = "upl_form:" + (p?.id ?: "new"), title = stringResource(if (p == null) R.string.upl_create else R.string.pl_edit), subtitle = "", art = null,
-        onClose = close, closeNow = closing) { dismiss ->
+        onClose = close) { dismiss ->
         SirenField(name, stringResource(R.string.pl_name_hint), Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
         SirenField(desc, stringResource(R.string.pl_desc_hint), Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {

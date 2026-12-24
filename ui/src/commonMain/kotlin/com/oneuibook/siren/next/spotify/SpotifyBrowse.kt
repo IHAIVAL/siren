@@ -46,6 +46,9 @@ class SpotifyBrowse(private val api: SpotifyApi, dir: File, private val now: () 
         fun canonical(p: String): String = spotifyCanonical(p.wire())
 
         fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
+
+        /** The first page of [search]. */
+        fun searchPath(type: String, q: String): String = "/search?type=$type&limit=10&q=${enc(q)}"
     }
 
     /** How long Spotify still asks browsing to wait (ms). */
@@ -117,20 +120,22 @@ class SpotifyBrowse(private val api: SpotifyApi, dir: File, private val now: () 
 
     /**
      * Runs [block] answering every [get] from what is kept only (never the network): a page draws its last rows at once
-     * with the same code that loads them, then loads them fresh.
+     * with the same code that loads them, then loads them fresh. One within another ends with the outer one (12-24: home's
+     * recent row, read from memory as it is composed, looked a name up in the kept lists so, and asked Spotify for the next
+     * place there and then, on the main thread).
      */
-    fun <T> fromSaved(block: () -> T): T {
-        savedOnly.set(true)
-        try { return block() } finally { savedOnly.remove() }
-    }
+    fun <T> fromSaved(block: () -> T): T = only(savedOnly, block)
 
     /**
      * Speed plan S3: [fromSaved] from what is in memory only (no file read, no JSON parse while a frame is drawn); what
      * is only on disk is [NotSaved] here and read off the main thread ([rememberLoaded]'s first value).
      */
-    fun <T> fromMemory(block: () -> T): T {
-        memOnly.set(true)
-        try { return fromSaved(block) } finally { memOnly.remove() }
+    fun <T> fromMemory(block: () -> T): T = only(memOnly) { fromSaved(block) }
+
+    private fun <T> only(what: ThreadLocal<Boolean>, block: () -> T): T {
+        val outer = what.get()
+        what.set(true)
+        try { return block() } finally { if (outer == null) what.remove() else what.set(outer) }
     }
 
     class NotSaved(path: String) : Exception("not saved: $path")
@@ -139,6 +144,9 @@ class SpotifyBrowse(private val api: SpotifyApi, dir: File, private val now: () 
 
     /** The last answer kept for [path], however old (within [keepMs]); null if none. Never touches the network. */
     fun saved(path: String): JSONObject? = answer(path) { core.saved(path.wire(), it) }
+
+    /** Those of [paths] whose kept answer has [words] in it, as they are written there. Never touches the network. */
+    fun keepWords(paths: List<String>, words: String): List<String> = core.keepWords(paths.wire(), words.wire())
 
     /**
      * The last answer kept for [path] however it was dropped ([forget]), within [keepMs]: what [get] falls back on when
@@ -186,7 +194,7 @@ class SpotifyBrowse(private val api: SpotifyApi, dir: File, private val now: () 
 
     /** One search page (10, the most Spotify allows a development app since 2026); refresh [salt] walks the offsets. */
     fun search(type: String, q: String, salt: Int = 0): JSONArray {
-        val base = "/search?type=$type&limit=10&q=${enc(q)}"
+        val base = searchPath(type, q)
         val off = (salt % 3) * 10
         val a = runCatching { page(if (off == 0) base else "$base&offset=$off", type + "s") }.getOrDefault(JSONArray())
         return if (a.length() > 0 || off == 0) a else page(base, type + "s")

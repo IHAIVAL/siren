@@ -4,7 +4,8 @@
 //!
 //! Covered: `/artists/{id}` (profile) with its `top-tracks`, `related-artists`, `albums` and Siren's own `overview`;
 //! `/albums/{id}` and its `tracks`; `/playlists/{id}` and its `items` or `tracks`; `/search`; and, signed in to the web
-//! player only, `/me/tracks`, `/me/playlists`, `/me/albums`, `/me/following?type=artist`. No query is known for a song.
+//! player only, `/me/tracks`, `/me/playlists`, `/me/albums`, `/me/following?type=artist` and Siren's own `/me/home` (what
+//! its home puts forward). No query is known for a song.
 
 use super::{encode_part, param, with};
 use siren_text::json::{self, Object, Value};
@@ -17,7 +18,7 @@ const API: &str = "https://api.spotify.com/v1";
 
 /// The queries' names (hashes) seen on 2026-12-02; the page's own newer ones replace them. The library's were never seen
 /// signed in: they are learned.
-pub const DEFAULT_HASHES: [(&str, &str); 9] = [
+pub const DEFAULT_HASHES: [(&str, &str); 10] = [
     (
         "queryArtistOverview",
         "eafb1620d783ece118e72fbfede2b0064483e029d3c1aafafa1c2de0e25a89e7",
@@ -54,6 +55,10 @@ pub const DEFAULT_HASHES: [(&str, &str); 9] = [
     (
         "fetchPlaylist",
         "21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf",
+    ),
+    (
+        "home",
+        "e8cedfc1aa7cc8bad7a83a3f39456164fbca7eb92dd626640a5910991ec898c0",
     ),
 ];
 
@@ -294,6 +299,22 @@ pub fn plan(path: &str) -> Option<Plan> {
                 }
                 _ => None,
             }
+        }
+        // (Siren's own: the page asks this itself as it opens, so its own variables are there nearly always)
+        ["me", "home"] => {
+            let defaults = Object::new()
+                .put("includeHomeChapterVideoCards", false)
+                .put("homeEndUserIntegration", "INTEGRATION_WEB_PLAYER")
+                .put("timeZone", "UTC")
+                .put("sp_t", "")
+                .put("facet", "")
+                .put("sectionItemsLimit", 10)
+                .put("includeEpisodeContentRatingsV2", true);
+            let asked = Query {
+                defaults: Some(defaults.into()),
+                ..query("home", Object::new(), "/".into())
+            };
+            Plan::library(asked, |a| home(&a[0]))
         }
         // (a question about some songs or artists by id, or a cursor page, stays with the developer API)
         ["me", _] if param(path, "ids").is_some() || param(path, "after").is_some() => None,
@@ -1040,6 +1061,80 @@ pub fn playlist_items(o: &Value, limit: i32, offset: i32, base: &str) -> Read {
     let items = playlist_songs(content);
     let total = count(content, "totalCount", items.len());
     Ok(page_with_next(items, total, limit, offset, base))
+}
+
+// ---- its home (docs/UNIFIED_GAPS_PLAN.md §4)
+
+/// What Spotify's own playlist on the home is, told by its `format` where that is known and else by its id: the ones made
+/// for a listener and its editors' ones have ids of their own.
+enum Put {
+    Made,
+    Forward,
+}
+
+fn put_forward(d: &Value) -> Option<Put> {
+    let owner = d.child("ownerV2").and_then(|o| o.child("data"));
+    if owner.is_none_or(|o| o.text("uri") != "spotify:user:spotify") {
+        return None;
+    }
+    let (format, uri) = (d.text("format"), d.text("uri"));
+    let id = id_of(&uri);
+    match &*format {
+        // (a chart is the same for everyone, and has a row of its own)
+        "chart" => None,
+        "editorial" | "inspiredby-mix" => Some(Put::Forward),
+        _ if ["37i9dQZF1E", "37i9dQZEVX"].iter().any(|p| id.starts_with(p)) => Some(Put::Made),
+        _ => Some(Put::Forward),
+    }
+}
+
+/// The home's playlists (`home`): those made for the listener (`made`) and those put forward (`lists`), in the home's
+/// order, each once; `shape`: what its sections hold, by kind and count alone, for the self test. The answer was seen
+/// signed out only (2026-12-02), where nothing is made for anyone: a kind of section or playlist not known is no error.
+pub fn home(o: &Value) -> Read {
+    let all = data(o, "home")?
+        .child("sectionContainer")
+        .and_then(|c| c.child("sections"));
+    let Some(all) = all else {
+        return none("home sections");
+    };
+    let (mut made, mut lists) = (Vec::<Value>::new(), Vec::<Value>::new());
+    let mut shape = Vec::new();
+    for s in rows(Some(all), "items") {
+        let mut kinds: Vec<(String, i32)> = Vec::new();
+        for i in rows(s.child("sectionItems"), "items") {
+            let Some(d) = unwrap(i.child("content")) else {
+                continue;
+            };
+            let kind = [d.text("__typename"), d.text("format")];
+            let kind = trim(&kind.join(" ")).to_owned();
+            match kinds.iter_mut().find(|(k, _)| *k == kind) {
+                Some((_, n)) => *n += 1,
+                None => kinds.push((kind, 1)),
+            }
+            if d.text("__typename") != "Playlist" || d.text("name").is_empty() {
+                continue;
+            }
+            let to = match put_forward(&d) {
+                Some(Put::Made) => &mut made,
+                Some(Put::Forward) => &mut lists,
+                None => continue,
+            };
+            let p: Value = playlist_of(&d).into();
+            if !to.iter().any(|x| x.text("uri") == p.text("uri")) {
+                to.push(p);
+            }
+        }
+        let kinds: Vec<String> = kinds.iter().map(|(k, n)| format!("{k}×{n}")).collect();
+        let name = s.child("data").map(|d| d.text("__typename")).unwrap_or_default();
+        shape.push(format!("{name}: {}", kinds.join(", ")));
+    }
+    let list = |items: Vec<Value>| Object::new().put("items", Value::Array(items));
+    Ok(Object::new()
+        .put("made", list(made))
+        .put("lists", list(lists))
+        .put("shape", shape.join("; "))
+        .into())
 }
 
 // ---- for the self test

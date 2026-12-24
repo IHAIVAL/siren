@@ -4,15 +4,26 @@ use siren_lyrics::page::{self, PageLine};
 use siren_lyrics::pairs::{self, Keep, Laid};
 use siren_lyrics::rank::{self, Hit, Query};
 use siren_lyrics::song::{self, Found, GeniusHit};
-use siren_lyrics::timeline::{self, Shown, Span};
+use siren_lyrics::timeline::{self, Behind, Shown, Span};
 use siren_lyrics::ttml::{self, Parsed};
-use siren_lyrics::{Line, Lyrics, Word, borrow, credit, ends, formats, hangul, korean, lrc};
+use siren_lyrics::{Backing, Line, Lyrics, Word, borrow, credit, ends, formats, hangul, korean, lrc};
 
 #[uniffi::remote(Record)]
 pub struct Word {
     pub start_ms: i64,
     pub dur_ms: i64,
     pub text: String,
+}
+
+#[uniffi::remote(Record)]
+pub struct Backing {
+    pub start_ms: i64,
+    pub end_ms: i64,
+    pub text: String,
+    pub words: Vec<Word>,
+    pub trans: Option<String>,
+    pub pron: Option<String>,
+    pub pron_made: Option<String>,
 }
 
 #[uniffi::remote(Record)]
@@ -23,8 +34,11 @@ pub struct Line {
     pub words: Option<Vec<Word>>,
     pub trans: Option<String>,
     pub pron: Option<String>,
+    pub pron_made: Option<String>,
     pub explicit_end: bool,
     pub note: bool,
+    pub voice: i32,
+    pub backing: Option<Backing>,
 }
 
 #[uniffi::remote(Record)]
@@ -460,6 +474,18 @@ pub struct Shown {
     pub text: String,
     pub caption: Option<String>,
     pub credit: bool,
+    pub spans: Vec<Span>,
+    pub pron_from: i32,
+    pub right: bool,
+    pub behind: Option<Behind>,
+}
+
+#[uniffi::remote(Record)]
+pub struct Behind {
+    pub start_ms: i64,
+    pub end_ms: i64,
+    pub text: String,
+    pub caption: Option<String>,
     pub spans: Vec<Span>,
     pub pron_from: i32,
 }

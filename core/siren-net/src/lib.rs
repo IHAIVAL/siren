@@ -35,6 +35,17 @@ pub struct Request<'a> {
     pub read_ms: u64,
     /// A longer answer is not taken ([`NetError::TooLong`]).
     pub most: usize,
+    /// The kind of address it leaves from; none: whichever connects first. Where that kind does not connect, the other is
+    /// taken after all.
+    pub over: Option<Family>,
+}
+
+/// The two kinds of internet address. A phone often has both, and which one a new connection takes changes from one to the
+/// next.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Family {
+    V4,
+    V6,
 }
 
 /// More than any answer the core reads whole.
@@ -53,6 +64,7 @@ impl<'a> Request<'a> {
             connect_ms,
             read_ms,
             most: MOST_BYTES,
+            over: None,
         }
     }
 

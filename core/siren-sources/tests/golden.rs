@@ -48,10 +48,14 @@ fn ytm_detail() {
         let mut o = without_empty(json!({
             "browseId": d.browse_id, "kind": d.kind.name(), "title": d.title, "subtitle": d.subtitle, "meta": d.meta,
             "image": d.image, "artistId": d.artist_id, "tracks": all(&d.tracks, item), "shelves": shelves(&d.shelves),
-            "artist": d.artist, "moreSongs": d.more_songs, "channelId": d.channel_id,
+            "artist": d.artist, "moreSongs": d.more_songs, "channelId": d.channel_id, "about": d.about,
+            "subscribers": d.subscribers, "listeners": d.listeners, "listId": d.list_id, "plays": d.plays,
         }));
         if let Some(on) = d.subscribed {
             o["subscribed"] = json!(on);
+        }
+        if let Some(on) = d.saved {
+            o["saved"] = json!(on);
         }
         o
     });

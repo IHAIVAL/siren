@@ -29,7 +29,7 @@ Google Data Layer의 `MessageClient`(play-services-wearable 20.0.1, 사용자 �
 
 | | 하는 일 | 파일 |
 |---|---|---|
-| 둘 다 | 주고받는 말, 폰의 시계 맞추기, 커버 자리, 버튼 그림 | `watch/WatchWire.kt`, `WatchClock.kt`, `WatchLook.kt`, `ui/Glyphs.kt` (next/에 한 벌, wear/가 빌드 때 가져감) |
+| 둘 다 | 주고받는 말, 폰의 시계 맞추기, 커버 자리, 버튼 그림 | `watch/WatchWire.kt`, `WatchClock.kt`, `WatchLook.kt`, `ui/Glyphs.kt` (`next/src/watch/`에 한 벌, wear/가 빌드 때 가져감) |
 | 폰 | 열린 워치에 바뀐 것만 보냄 | `watch/WatchDesk.kt` |
 | 폰 | 워치 화면 한 장을 그려 JPEG로 | `watch/WatchPainter.kt` |
 | 폰 | **폰 앱과 만나는 단 한 곳** | `watch/SirenWatch.kt` (`PhonePlayer`) |
@@ -55,11 +55,13 @@ Google Data Layer의 `MessageClient`(play-services-wearable 20.0.1, 사용자 �
 
 ## 5. 정식 배포 전에 정할 것
 
-- play-services-wearable은 소스가 공개되지 않은 라이브러리이고 Siren APK는 GPL-3.0입니다(InnerTubeX 때문). **배포 전에 다시 묻기로 함.** 폰 앱의 `SirenWatch.kt`와 의존성 한 줄을 빼면 폰 앱에서는 사라집니다.
-- 워치 APK를 어떻게 나눠 줄지(지금은 PC에서 adb로만 설치).
+- play-services-wearable은 소스가 공개되지 않은 라이브러리이고 Siren APK는 GPL-3.0입니다(InnerTubeX 때문). **사용자 카드 12-23 21:03 KST "정식 버전에서는 빼기"**: 3.15.0부터 정식 빌드에는 워치와 관련된 것이 없고, 테스트 빌드에는 그대로 있습니다.
+  폰 앱의 워치 코드·글·매니페스트는 모두 `next/src/watch/`에 있고, 정식 빌드는 그 자리에 빈 `next/src/nowatch/`를 씁니다. 앱이 워치를 아는 곳은 두 폴더에 같은 이름으로 있는 `watch/Watch.kt`뿐입니다. 어느 빌드에 넣을지는 `next/build.gradle.kts` 맨 위의 `withWatch` 한 줄.
+- 워치 APK를 어떻게 나눠 줄지: 테스트 빌드는 폰 앱 안에 같은 빌드의 워치 앱이 들어 있고, 설정 > 워치가 워치의 무선 디버깅으로 넣습니다(6자리 코드, `docs/WATCH_INSTALL_PLAN.md`). 실기기 확인 전.
 
 ## 6. 워치에 테스트 빌드 넣기
 
+폰에서: 설정 > 워치 > 워치에 설치(3.14.0 다음 빌드부터, `docs/WATCH_INSTALL_PLAN.md`). 아래는 PC로 넣는 법입니다.
 폰의 테스트 빌드와 워치 APK는 **같은 CI 빌드에서 나온 것**이어야 합니다(서명 키가 같아야 통함).
 
 1. 워치: 설정 > 워치 정보 > 소프트웨어 정보에서 "소프트웨어 버전"을 여러 번 눌러 개발자 옵션을 켬.

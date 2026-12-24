@@ -3,11 +3,13 @@
 //! an optional source, every failure ignored. Only [HOSTS], only https; a search answer's `lyricsUrl` is followed only to
 //! them. What is sent: the ISRC, or the title and artist (no account, no token).
 
-use super::isrc::{From, Got, IsrcFind};
+use super::isrc::{self, From, Got, IsrcFind};
 use super::misses::{DAY_MS, Misses};
 use super::{Ask, Clock, Http, LyricsCand, Provider, Recent, SongQuery, WebAnswer, enc, fits, hold, only_on};
 use crate::Lyrics;
+use crate::korean::mixed_korean;
 use crate::rank::{self, Hit, Query, apple_hits, file_fits, length_group};
+use crate::song::among;
 use crate::ttml::{self, Parsed};
 use siren_text::json::{self, Value};
 use siren_text::number::round;
@@ -109,6 +111,10 @@ struct Diag {
     from: &'static str,
     why: String,
     dropped: Vec<String>,
+    /// The file names this very recording: read by its ISRC, or a search's hit by the song's own artist.
+    own: bool,
+    /// Something asked did not answer.
+    silent: bool,
 }
 
 fn or<'a>(s: &'a str, other: &'a str) -> &'a str {
@@ -234,11 +240,13 @@ impl AppleTtml {
         d.how = "isrc".into();
         d.host = HOST_TTML.into();
         d.answer = code(a.as_ref());
+        d.silent |= failed(a.as_ref());
         let body = a.as_ref().and_then(|a| a.body.as_deref());
         // (the ISRC names this recording: its length when the file gives none)
         let got = body
             .and_then(|b| ttml::parse(b, want_korean))
             .map(|p| long(p, q.duration_ms));
+        d.own = got.is_some();
         if got.is_none()
             && a.is_some_and(|a| a.not_there())
             && let Some(m) = self.misses(q)
@@ -275,7 +283,6 @@ impl AppleTtml {
         if d.answer != "200" {
             d.answer = code(sa.as_ref());
         }
-        let failed = |a: Option<&WebAnswer>| a.is_none_or(|a| a.code != 200 && !a.not_there());
         let mut failing = failed(sa.as_ref());
         let mut got = None;
         for r in ranked.iter().take(FETCH_HITS) {
@@ -294,9 +301,11 @@ impl AppleTtml {
                     .push(format!("\"{}\" file length {}s", take(&h.title, 24), ms / 1000));
                 continue;
             }
+            d.own = among(q.primary(), &h.artist);
             got = Some(long(p, h.duration_ms));
             break;
         }
+        d.silent |= failing;
         if got.is_none()
             && !failing
             && let Some(m) = self.misses(q)
@@ -305,6 +314,11 @@ impl AppleTtml {
         }
         (got, true)
     }
+}
+
+/// No answer, or an error's: neither the file nor "not there".
+fn failed(a: Option<&WebAnswer>) -> bool {
+    a.is_none_or(|a| a.code != 200 && !a.not_there())
 }
 
 fn code(a: Option<&WebAnswer>) -> String {
@@ -372,6 +386,7 @@ impl Provider for AppleTtml {
         let mut d = Diag {
             isrc: isrc.isrc.is_some(),
             from: isrc.from.word(),
+            silent: isrc.why == isrc::NO_ANSWER,
             why: isrc.why,
             ..Diag::default()
         };
@@ -429,16 +444,24 @@ impl Provider for AppleTtml {
         })
     }
 
-    /// Q2: word sync read by the song's ISRC names this very recording; nothing else is waited for (unless the file says
-    /// another length: then the order decides, 0.0.17 T4).
-    fn decisive(&self, q: &SongQuery, l: &Lyrics) -> bool {
-        l.word_synced()
-            && !q.key.is_empty()
+    /// Synced lyrics, by word or by line, read by the song's ISRC or found under its own artist (a cover has the song's
+    /// title and length too), and as long as the song.
+    fn sure(&self, q: &SongQuery, l: &Lyrics) -> bool {
+        l.synced
+            && !l.lines.is_empty()
+            && !mixed_korean(l)
             && length_group(l.src_duration_ms, q.duration_ms) != 2
-            && hold(&DIAGS)
-                .get(&q.key)
-                .is_some_and(|d| d.how == "isrc" && d.answer == "200" && d.lines > 0)
+            && last(q, |d| d.own)
     }
+
+    fn no_answer(&self, q: &SongQuery) -> bool {
+        last(q, |d| d.silent)
+    }
+}
+
+/// [is] the last lookup of [q] so; false for a song without a key, whose lookups are not remembered.
+fn last(q: &SongQuery, is: impl Fn(&Diag) -> bool) -> bool {
+    !q.key.is_empty() && hold(&DIAGS).get(&q.key).is_some_and(|d| is(d))
 }
 
 /// The song checked by hand on 12-07 (Vaundy 踊り子): the self-test's probe.

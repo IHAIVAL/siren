@@ -198,6 +198,9 @@ class CoverMoves(private val scope: CoroutineScope) {
         pressJob?.cancel()
         pressJob = scope.launch { lift.animateTo(0f, tween(320)) }
         scope.launch {
+            val m = com.oneuibook.siren.next.ci.FrameStats.moveBegan(if (to > 0.5f) "cover turn" else "cover turn back")
+            com.oneuibook.siren.next.look.Moving.begin()
+            try {
             // (3.7.2: toward the album side, the shrinking picture is put where the cover stands and drawn once before it
             // moves, so its first frame does not jump by the time it took to build, FlipFrame.PREP)
             if (to > 0.5f && flip.value <= FlipFrame.FLAT) {
@@ -207,6 +210,7 @@ class CoverMoves(private val scope: CoroutineScope) {
             }
             val ms = max(120L, (FLIP_MS * abs(to - flip.value)).roundToLong()).toInt()
             flip.animateTo(to, tween(ms, easing = SINE_80))
+            } finally { com.oneuibook.siren.next.look.Moving.end(); com.oneuibook.siren.next.ci.FrameStats.moveEnded(m) }
         }
     }
 

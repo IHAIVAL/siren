@@ -8,6 +8,7 @@ import android.os.SystemClock
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import com.mocharealm.accompanist.lyrics.ui.LyricsHooks
+import com.oneuibook.siren.next.look.Without
 import java.io.File
 
 /**
@@ -38,6 +39,18 @@ object LyricsProbe {
 
     /** Back to nothing switched off (as published). */
     fun reset() { if (now != LyricsHooks.PROBE_NONE || LyricsHooks.probe != LyricsHooks.PROBE_NONE) set(LyricsHooks.PROBE_NONE) }
+
+    // 3.15.0: the player's suspects (look/Without), next to the lyrics page's own.
+    /** Settings > Debug: the player goes on without [what], or with it again; the record names it from here on. Main thread. */
+    fun without(what: Without, out: Boolean) {
+        if (what.now == out) return
+        Without.set(what, out)
+        if (what == Without.WEB_PAGE) com.oneuibook.siren.next.spotify.SpotifyOpen.leaveOut(out)
+        FrameStats.probeChanged()
+    }
+
+    /** Everything back (the record is shared). */
+    fun withAll() { for (w in Without.entries) without(w, false) }
 
     // ---------------------------------------------------------------- automatic measurement (L4 b)
 
@@ -79,7 +92,7 @@ object LyricsProbe {
         if (autoMs.intValue < 0) return
         if (at - startedAt > AUTO_MAX_MS) { autoEnd(); return }
         if (!onPage) return
-        if (!sampled) { sampled = true; appCtx?.let { sample(it) } }
+        if (!sampled) { sampled = true; armed = false; synchronized(sampleMoves) { sampleMoves.clear() }; appCtx?.let { sample(it) } }
         val ms = autoMs.intValue + dt
         if (ms >= TOTAL_MS) { autoEnd(); return }
         autoMs.intValue = ms.toInt()
@@ -105,19 +118,47 @@ object LyricsProbe {
     // ---------------------------------------------------------------- RenderThread stack sample (L4 c)
 
     const val SAMPLE_MS = 10_000L
-    /** What became of the last sample: "not taken", "taking", "saved 120 KB", "refused (rate limit)", … */
-    val sampleState = mutableStateOf("not taken")
+    const val NOT_TAKEN = "not taken"
+    const val WAITING = "waiting for the player to move"
+    private const val TAKING = "taking"
+    /** What became of the last sample: [NOT_TAKEN], [WAITING], "taking", "saved 120 KB", "refused (rate limit)", … */
+    val sampleState = mutableStateOf(NOT_TAKEN)
     /** The last sample's trace file. */
     @Volatile var sampleFile: File? = null
         private set
+    /** The last sample was handed to the share sheet: the next tap asks for a new one. */
+    var sampleShared = false
+
+    // 3.15.0 (docs/CIDER_MOTION_PLAN.md §7 step 4): a sample of the player's movements, not of the lyrics page alone.
+    @Volatile private var armed = false
+    /** The movements that began while the last sample was taken, and how many of each (guarded by itself). */
+    private val sampleMoves = LinkedHashMap<String, Int>()
+
+    /** Settings > Debug: a sample is taken from the player's next movement on, so what is done in its [SAMPLE_MS] is in it. */
+    fun arm(c: Context) {
+        if (sampleState.value == TAKING) return
+        appCtx = c.applicationContext
+        sampleState.value = WAITING
+        armed = true
+    }
+
+    /** The player begins to move ([FrameStats.moveBegan], by its name there). Main thread; the asking is not on it. */
+    internal fun moved(name: String) {
+        if (armed) {
+            armed = false
+            appCtx?.let { c -> Thread { sample(c) }.start() }
+            synchronized(sampleMoves) { sampleMoves.clear(); sampleMoves[name] = 1 }
+        } else if (sampleState.value == TAKING) synchronized(sampleMoves) { sampleMoves.merge(name, 1, Int::plus) }
+    }
 
     /** Asks Android for a stack sample of this app for [SAMPLE_MS]. */
     fun sample(c: Context) {
+        sampleShared = false
         if (Build.VERSION.SDK_INT < 35) { sampleState.value = "needs Android 15"; return }
         if (Build.FINGERPRINT == "robolectric") { sampleState.value = "not on a phone"; return }
         val pm = c.getSystemService(android.os.ProfilingManager::class.java) ?: run { sampleState.value = "no profiling service"; return }
         val cancel = android.os.CancellationSignal()
-        sampleState.value = "taking"
+        sampleState.value = TAKING
         try {
             pm.requestProfiling(android.os.ProfilingManager.PROFILING_TYPE_STACK_SAMPLING, null, "lyrics", cancel, { r -> main.post(r) }) { r ->
                 val path = r.resultFilePath
@@ -154,5 +195,6 @@ object LyricsProbe {
 
     /** One line for the frame report and the self test: the measurement and the sample. */
     fun line(): String = "lyrics auto measurement: " + (if (autoMs.intValue >= 0) "running " + autoMs.intValue / 1000 + "/" + TOTAL_MS / 1000 + " s" else if (autoDone.value) "done" else "not run") +
-        ", RenderThread sample: " + sampleState.value
+        ", RenderThread sample: " + sampleState.value +
+        synchronized(sampleMoves) { if (sampleMoves.isEmpty()) "" else sampleMoves.entries.joinToString(prefix = ", over ") { (n, k) -> "$n x$k" } }
 }

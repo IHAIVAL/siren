@@ -11,6 +11,8 @@ import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.art.TrackArtStore
 import com.oneuibook.siren.next.layout.Insets
 import com.oneuibook.siren.next.layout.Layout
+import com.oneuibook.siren.next.layout.SplitShare
+import com.oneuibook.siren.next.layout.WindowKind
 import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.state.Playback
 import com.oneuibook.siren.next.state.Progress
@@ -46,6 +48,9 @@ class SplitCornersShotTest {
     private fun light(c: Int) = ((c shr 16 and 255) + (c shr 8 and 255) + (c and 255)) / 3f
 
     private fun shot(w: Float, h: Float, expand: Float, lyrics: Float, corner: Float = 0f): Bitmap {
+        // (each picture has its own screen: what the one before left waiting on Compose's dispatcher holds this one's state
+        // back. tabletSide's second picture so missed the player widening for its lyrics, except now and then in a full run)
+        Frames.fresh()
         val app = (RuntimeEnvironment.getApplication() as SirenApp).also { it.noSession = true }
         val dir = File(app.cacheDir, "corner").apply { deleteRecursively(); mkdirs() }
         val cover = java.io.ByteArrayOutputStream().also {
@@ -72,15 +77,19 @@ class SplitCornersShotTest {
     }
 
     private fun check(w: Float, h: Float, d: Float, expand: Float, lyrics: Float = 0f, corner: Float = 0f) {
-        val lay = Layout.compute(WindowSpec(w, h, INSETS, corner = corner), Progress(open = 1f, expand = expand, lyrics = lyrics))
+        val win = WindowSpec(w, h, INSETS, corner = corner)
+        // (the tablet's player beside the pages goes from a third to two thirds for its lyrics, item 27)
+        val kind = WindowKind.of(win)
+        val share = SplitShare.snaps(kind, w).takeIf { it.size == 2 }?.get(if (lyrics > 0.5f) 1 else 0) ?: SplitShare.default(kind, w)
+        val lay = Layout.compute(win, Progress(open = 1f, expand = expand, lyrics = lyrics), share)
         val b = shot(w, h, expand, lyrics, corner)
         val r = lay.bandR
         // (a point [k] of the way from the corner to the arc's middle and past it: the arc is at 0.293 of the radius)
         for ((side, x, dir) in listOf(Triple("pages", lay.band!!.l, -1), Triple("player", lay.pane.l, 1))) for (end in listOf("head", "foot")) {
             fun at(k: Float): Float {
-                val px = (x * d + dir * (r * k * d + 0.5f)).roundToInt().coerceIn(0, b.width - 1)
+                val px = kotlin.math.floor((x * d).roundToInt() + dir * (r * k * d + 0.5f)).toInt().coerceIn(0, b.width - 1)
                 val off = r * k * d + 0.5f
-                val py = (if (end == "head") off else b.height - 1 - off).roundToInt().coerceIn(0, b.height - 1)
+                val py = kotlin.math.floor(if (end == "head") off else b.height - off).toInt().coerceIn(0, b.height - 1)
                 return light(b.getPixel(px, py))
             }
             val what = "$w x $h, corner $corner, expand $expand, lyrics $lyrics, $side $end"

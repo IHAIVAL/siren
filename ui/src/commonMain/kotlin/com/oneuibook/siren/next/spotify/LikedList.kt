@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.spotify
 
+import com.oneuibook.siren.next.keep.swapIn
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -96,7 +97,7 @@ class LikedList(
             val tmp = File(f.path + ".tmp")
             tmp.writeText(JSONObject().put("at", k.at).put("total", k.total).put("head", k.head).put("whole", k.whole)
                 .put("tracks", JSONArray().apply { k.tracks.forEach { put(it) } }).toString())
-            tmp.renameTo(f)
+            tmp.swapIn(f)
         }
     }
 
@@ -126,7 +127,6 @@ class LikedList(
             runCatching { onPage(got) }
         }
         add(first)
-        if (k == null && restAfterMs > 0L) sleep(restAfterMs)
         var page = first
         var offset = 0
         while (!cancel()) {
@@ -136,6 +136,7 @@ class LikedList(
                 wholeReads.incrementAndGet(); lastWholeAt = now()
                 return Read(out, total, head, whole = true, unchanged = false)
             }
+            if (offset == 0 && k == null && restAfterMs > 0L) sleep(restAfterMs)
             offset += PAGE
             sleep(WEB_GAP_MS)
             if (cancel() || waitMs() > 0L) break

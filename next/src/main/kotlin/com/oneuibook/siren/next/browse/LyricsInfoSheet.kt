@@ -73,6 +73,7 @@ fun LyricsInfoSheet(app: SirenApp, t: Track) {
         val lines = listOfNotNull(
             stringResource(R.string.lyrics_info_lyrics, named(info?.lyrics) ?: none),
             stringResource(R.string.lyrics_info_trans, named(info?.translation) ?: none),
+            shown?.takeIf { it.pronMadeLines > 0 }?.let { stringResource(R.string.lyrics_info_pron_made) },
             // (2.0.0 b68 M3: the languages Apple's own file has; only Korean is shown, so "영어" says why another's is)
             shown?.takeIf { it.source.contains(com.oneuibook.siren.next.lyrics.AppleTtml.NAME) }
                 ?.let { com.oneuibook.siren.next.lyrics.AppleTtml.transLangs(t.id.value) }

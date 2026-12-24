@@ -125,6 +125,76 @@ class SearchShotTest {
     @Config(sdk = [35], qualifiers = "ko-w707dp-h1700dp-night-420dpi")
     @Test fun allSourcesFold() = shots("s3fold", 707f, 1700f, ytmIn = true)
 
+    @Config(sdk = [35], qualifiers = "ko-w411dp-h891dp-night-420dpi")
+    @Test fun genresPhone() = genres("phone", 411f, 891f)
+
+    @Config(sdk = [35], qualifiers = "ko-w707dp-h823dp-night-420dpi")
+    @Test fun genresFold() = genres("fold", 707f, 823f)
+
+    /** The narrowest tiles (a window tall enough for all of them), and the longest names on them. */
+    @Config(sdk = [35], qualifiers = "ko-w353dp-h1000dp-night-420dpi")
+    @Test fun genresFoldSplit() = genres("foldsplit", 353f, 1000f, winW = 707f)
+
+    @Config(sdk = [35], qualifiers = "ja-w353dp-h1000dp-night-420dpi")
+    @Test fun genresJapanese() = genres("ja", 353f, 1000f, winW = 707f)
+
+    /**
+     * The empty page's genre tiles, before explore's genre shelves were ever seen and after (user 12-02 "장르 둘러보기 아트가
+     * 없네", 12-23 "여기 이미지 만들지 않았나"): each has another cover at its lower right, and what is behind its name stays
+     * the tile's own colour, also where the name is long enough to reach a white cover.
+     */
+    private fun genres(device: String, w: Float, h: Float, winW: Float = w) {
+        val app = (RuntimeEnvironment.getApplication() as SirenApp).also { it.noSession = true }
+        val names = app.resources.getStringArray(com.oneuibook.siren.next.R.array.genres).drop(1)
+        val white = ByteArrayOutputStream().also { Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888).apply { eraseColor(-1) }.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        val real = System.getenv("SEARCH_MOCK_COVERS") != null
+        Images.clearMemory()
+        Images.fetch = { if (!real && it.endsWith("genre${names.size}")) white else cover(it) }
+        Images.dir = null
+        val f = Fixtures("search_genres")
+        f.prefs.edit().putString("search_history", "loom").commit()
+        val m = f.model
+        m.app.setTheme("dark")
+        m.pickSource(Source.SPOTIFY)
+        m.search.pick(SearchScope.SPOTIFY)
+        m.select(Tab.SEARCH)
+        val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        act.setContent { Screen(app, m, w, h, false, winW, true) }
+        val d = act.resources.displayMetrics.density
+        fun draw(): Bitmap = Bitmap.createBitmap((w * d).toInt(), (h * d).toInt(), Bitmap.Config.ARGB_8888).also { act.window.decorView.draw(Canvas(it)) }
+        fun snap(name: String): Bitmap {
+            repeat(4) { Frames.run(500); draw(); Frames.work(12) }
+            return draw().also { b -> File(File("build/outputs/ui-screens").apply { mkdirs() }, "genres_${device}_$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        }
+        val before = snap("before")
+        val shelves = ExploreRows.specs(m, f.ctx).associateBy { it.key }
+        for (i in 1..names.size) {
+            f.ok(SpotifyBrowse.searchPath("track", ExploreRows.GENRE_QUERY[i]), JSONObject().put("tracks", JSONObject().put("items", JSONArray().put(Fixtures.track("g$i", "Song $i", "Artist $i", "genre$i")))).toString())
+            shelves.getValue("e_g$i").load(0)
+        }
+        val asked = f.sent.count { "/search" in it }
+        assertEquals("what explore asked, and nothing the page did", names.size, asked)
+        val after = snap("after")
+        assertEquals("the page with its covers asks nothing", asked, f.sent.count { "/search" in it })
+        fun off(x: Int, y: Int): Int { val (p, q) = before.getPixel(x, y) to after.getPixel(x, y); return listOf(16, 8, 0).maxOf { kotlin.math.abs((p shr it and 255) - (q shr it and 255)) } }
+        val pageW = w * d - 2 * PAGE_MARGIN * d
+        val cols = Genres.cols(w)
+        val tile = (pageW - (cols - 1) * Genres.GAP * d) / cols
+        val shown = nodes(act)
+        // (the bottom bar covers the page's foot; a row under the window has no place)
+        val seen = names.withIndex().filter { (_, t) -> shown.at(t).bottom.let { it > 0f && it < (h - 100) * d } }
+        assertTrue("tiles on the screen: ${seen.map { it.value }}", seen.size >= if (h > 900f || w > 600f) names.size else 8)
+        for ((i, t) in seen) {
+            val name = shown.at(t)
+            val right = PAGE_MARGIN * d + i % cols * (tile + Genres.GAP * d) + tile
+            val foot = name.bottom + 12 * d
+            assertTrue("$t has a cover", (4..30).any { off((right - it * d).toInt(), (foot - 34 * d).toInt()) > 24 })
+            val behind = (name.left.toInt() until name.right.toInt()).maxOf { x -> (name.top.toInt() until name.bottom.toInt()).maxOf { y -> off(x, y) } }
+            println("genre tile \"$t\" on $device: ${((right - name.right) / d).toInt()}dp beside the name, its ground off by $behind")
+            assertTrue("the name \"$t\" stands on its tile's colour, off by $behind", behind <= 40)
+        }
+    }
+
     private fun shots(device: String, w: Float, h: Float, winW: Float = w, dark: Boolean = true, all: Boolean = false, ytmIn: Boolean = false) {
         val app = (RuntimeEnvironment.getApplication() as SirenApp).also { it.noSession = true }
         Images.fetch = ::cover
@@ -236,7 +306,7 @@ class SearchShotTest {
         if (v is ViewGroup) for (i in 0 until v.childCount) root(v.getChildAt(i))?.let { return it }
         return null
     }
-    private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
+    private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + if (n.config.isClearingSemantics) emptyList() else n.children.flatMap { all(it) }
     private fun nodes(act: ComponentActivity) = all(root(act.window.decorView)!!.also { it.measureAndLayoutForTest() }.semanticsOwner.unmergedRootSemanticsNode)
     private fun List<SemanticsNode>.at(t: String) = firstOrNull { it.config.getOrNull(SemanticsProperties.Text)?.any { x -> x.text == t } == true }?.boundsInRoot ?: error("no \"$t\" on the page")
 

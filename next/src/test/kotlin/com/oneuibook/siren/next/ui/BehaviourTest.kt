@@ -358,7 +358,7 @@ abstract class BehaviourRig {
 
     // ---- what is on screen ----
 
-    private fun root(v: View): RootForTest? {
+    protected fun root(v: View): RootForTest? {
         if (v is RootForTest) return v
         if (v is ViewGroup) for (i in 0 until v.childCount) root(v.getChildAt(i))?.let { return it }
         return null
@@ -367,8 +367,9 @@ abstract class BehaviourRig {
     protected fun nodes(): List<SemanticsNode> {
         val out = ArrayList<SemanticsNode>()
         // (only what is placed, as TalkBack reads it: the queue made ahead is composed but not on the screen, and this raw
-        // tree still lists its rows where they last stood)
-        fun walk(n: SemanticsNode) { if (!n.layoutInfo.isPlaced) return; out += n; n.children.forEach(::walk) }
+        // tree still lists its rows where they last stood; nor what is under a node that says nothing of what is in it, as
+        // the page kept made under the one shown)
+        fun walk(n: SemanticsNode) { if (!n.layoutInfo.isPlaced) return; out += n; if (!n.config.isClearingSemantics) n.children.forEach(::walk) }
         root(act.window.decorView)?.let { it.measureAndLayoutForTest(); it.updateSemanticsForTest(); walk(it.semanticsOwner.unmergedRootSemanticsNode) }
         return out
     }
@@ -401,6 +402,16 @@ abstract class BehaviourRig {
         val bmp = Bitmap.createBitmap((w * d).toInt(), (h * d).toInt(), Bitmap.Config.ARGB_8888)
         v.draw(Canvas(bmp))
         return bmp
+    }
+
+    /** The window [b] drawn [scale] times its size about its middle, over black. */
+    protected fun shrunk(b: Bitmap, scale: Float): Bitmap {
+        val out = Bitmap.createBitmap(b.width, b.height, Bitmap.Config.ARGB_8888)
+        val c = Canvas(out)
+        c.drawColor(0xFF000000.toInt())
+        c.scale(scale, scale, b.width / 2f, b.height / 2f)
+        c.drawBitmap(b, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
+        return out
     }
 
     /** Brightness 0..255 of the brightest pixel in a small square around ([x], [y]) dp. */
@@ -1016,7 +1027,10 @@ abstract class BehaviourRig {
                         // (pictures of the way, to look at: build/outputs/ui-screens/grow_*.png)
                         File(File("build/outputs/ui-screens").apply { mkdirs() }, "grow_${kind().name.lowercase()}_${w.toInt()}_${"%02d".format((o * 100).toInt())}.png")
                             .outputStream().use { now.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                        above = maxOf(above, diff(before, now, LBox(rest.l + 24f, 40f, rest.r - 24f, l.pane.t - 14f)))
+                        // (3.15.0, user 12-23 "하단바 올리기": the page above it is the one from before, a little smaller about
+                        // the middle, [UnderPlayer]; beside a split's pane it stays as it was)
+                        val under = if (kind().split) before else shrunk(before, com.oneuibook.siren.next.UnderPlayer.scale(o))
+                        above = maxOf(above, diff(under, now, LBox(rest.l + 24f, 40f, rest.r - 24f, l.pane.t - 14f)))
                         inside = maxOf(inside, diff(before, now, LBox(l.pane.l + 20f, l.pane.t + 20f, l.pane.r - 20f, minOf(l.pane.b, from.t) - 20f)))
                     }
                 }
@@ -1024,7 +1038,7 @@ abstract class BehaviourRig {
             settle(900)
             // (b42: beside a split's pane the page above it is no longer the picture from before: its tiles and the rows
             // under them move with the player there, S12)
-            check("P10", "재생바를 열면 플레이어가 재생바 자리에서 자라남 (위쪽은 열리는 동안 원래 화면 그대로)",
+            check("P10", "재생바를 열면 플레이어가 재생바 자리에서 자라남 (위쪽은 열리는 동안 원래 화면이 가운데로 조금 작아진 것 그대로)",
                 seen >= 5 && tops && (above < 6f || kind().split) && inside > 8f && motion.open.value >= 0.99f && lay().pane == rest,
                 "frames=$seen tops=$tops above=$above inside=$inside open=${motion.open.value} bar=$from rest=$rest")
             if (kind().split) {

@@ -325,5 +325,11 @@
     <string name="panel_expand_note">スプリットビューで歌詞、曲情報、次に再生を開くと、プレーヤーが全画面に広がります。タブレットでは1つ開くごとに1/3、2/3、全画面と1段階ずつ広がり、閉じると1段階戻ります。</string>
     <string name="album_like">Spotifyでいいね</string>
     <string name="album_unlike">Spotifyのいいねを取り消す</string>
+    <string name="ytm_pl_add">YouTube Musicのプレイリストに追加</string>
+    <string name="open_in_ytm">YouTube Musicで開く</string>
+    <string name="ytm_album_save">YouTube Musicのライブラリに保存</string>
+    <string name="ytm_album_unsave">YouTube Musicのライブラリから削除</string>
+    <string name="ytm_album_saved">YouTube Musicのライブラリに保存しました</string>
+    <string name="ytm_album_unsaved">YouTube Musicのライブラリから削除しました</string>
     <string name="lyrics_size_side_preview">横画面のプレビュー</string>
 </resources>

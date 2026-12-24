@@ -6,6 +6,13 @@ data class Word(val startMs: Long, val durMs: Long, val text: String) {
 }
 
 /**
+ * What sounds behind a line (background vocals), sung along with it or after it: its text without the brackets it is
+ * written in, [words] empty when only the line is timed. [pronMade]: as [Line.pronMade].
+ */
+data class Backing(val startMs: Long, val endMs: Long, val text: String, val words: List<Word> = emptyList(), val trans: String? = null, val pron: String? = null,
+                   val pronMade: String? = null)
+
+/**
  * One lyric line. [startMs] −1: unsynced. [trans]: the source's own Korean line (never machine translation unless the
  * user turns that on, N10); [pron]: how it sounds in Hangul (Sing, §3.3).
  */
@@ -20,6 +27,11 @@ data class Line(
     val explicitEnd: Boolean = endMs > startMs,
     /** A note of the app's own over the lyrics ("다른 버전 가사 · 시간은 대략", [LyricsBorrow]): shown as a credit line. */
     val note: Boolean = false,
+    /** Who sings it: the song's singers numbered from 1 as the lyrics name them, −1 all together, 0 when they do not say. */
+    val voice: Int = 0,
+    val backing: Backing? = null,
+    /** How it sounds as a machine reads it ([MadePron]): shown only where there is no [pron], and never taken for one. */
+    val pronMade: String? = null,
 ) {
     /** (asked of the core once a line: the page asks it of every line at every frame) */
     @Transient private var creditLine: Boolean? = null
@@ -45,7 +57,10 @@ data class Lyrics(
     val transBy: String? = null,
 ) {
     val wordSynced: Boolean get() = lines.any { !it.words.isNullOrEmpty() }
-    val hasPron: Boolean get() = lines.any { !it.pron.isNullOrBlank() }
+    /** Sing has something to show, from a source or a machine. */
+    val hasPron: Boolean get() = lines.any { !it.pron.isNullOrBlank() || !it.pronMade.isNullOrBlank() }
+    /** The lines whose shown pronunciation is a machine's. */
+    val pronMadeLines: Int get() = lines.count { it.pron.isNullOrBlank() && !it.pronMade.isNullOrBlank() }
     val hasTrans: Boolean get() = lines.any { !it.trans.isNullOrBlank() }
 
     /** The first sung line's start (credit lines skipped), or −1. */

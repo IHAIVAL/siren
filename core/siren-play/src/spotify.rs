@@ -6,7 +6,8 @@
 //!  - `/me/player` is asked at most every 4 s, answers older than the last command are dropped, and right after ⏭/⏮ on
 //!    another device an answer still naming the song left is ignored for a moment;
 //!  - while another source plays, a song started here from another device takes the player over ([`Spotify::outside`]);
-//!  - the user's repeat is put back when Spotify drops it, at most twice a song.
+//!  - the user's repeat is put back when Spotify drops it, at most twice a play; under repeat-one the in-app player's song
+//!    plays again at its end whatever Spotify's own repeat says ([`Spotify::repeat_one_net`]).
 //!
 //! Its requests run on another thread than its buttons. What it knows ([`Vars`]) is locked only to look or to write,
 //! never while the shell or the state is asked: each of them may call back.
@@ -72,6 +73,20 @@ const SEEK_RETRY_MS: i64 = 1_000;
 /// The volume bar's requests while it is dragged, at most this often.
 const VOLUME_SEND_MS: i64 = 150;
 const RELIST_MS: i64 = 20_000;
+/// Repeat-one: this close to the song's end by the clock it is over.
+const STOPPED_END_MS: i64 = 3_500;
+const LEFT_END_MS: i64 = 4_000;
+/// The in-app player speaks only when something changes, so it is asked where the song is this long before its end, and
+/// once more this long after it when it said nothing of it.
+const END_ASK_MS: i64 = 5_000;
+const END_LATE_MS: i64 = 2_000;
+/// The song started again must play by then, else it is asked for once more: its own player only had to go on, or Spotify
+/// was asked for it. Asked where it is this long before.
+const AGAIN_HERE_MS: i64 = 1_500;
+const AGAIN_PLAY_MS: i64 = 4_000;
+const AGAIN_ASK_MS: i64 = 300;
+/// Spotify's autoplay this soon after that is still what followed the song's end.
+const AGAIN_LATE_MS: i64 = 2_000;
 /// The player's errors after [`Spotify::pause_own`] are not said this long.
 const QUIET_MS: i64 = 4_000;
 const NEVER: i64 = i64::MIN / 2;
@@ -438,8 +453,14 @@ struct Vars {
     sound_at: i64,
     moved_at: i64,
     last_page: Option<PageState>,
-    /// The one before, for the repeat-one net.
-    prev_page: Option<PageState>,
+    /// The song it was last heard on while the playback is its own, and when: for the repeat-one net.
+    prev_page: Option<(PageState, i64)>,
+    /// How often it was asked about the end of that song.
+    end_asks: u32,
+    again: Option<Again>,
+    agains: u64,
+    /// The songs of the last play, where Spotify was given them itself.
+    songs: Vec<String>,
     /// The last seek on the in-app player: its number, place, and when.
     last_seek: Option<(u64, i64, i64)>,
     seeks: u64,
@@ -452,13 +473,16 @@ struct Vars {
     yielded_at: i64,
     /// The in-app player has been still since, or was not playing: a song it plays now is a new one.
     stilled: bool,
+    /// When a late song of the app's own was paused again, until the in-app player says so.
+    hushed_at: i64,
     /// The app's own play it has not started yet: when it was asked, and the song and place it was on.
     owed: Option<(i64, String, i64)>,
     suspect: Option<Suspect>,
     quiet_until: i64,
     last_logged: String,
-    /// When the user last skipped or started a song.
+    /// When the user last skipped or started a song, and that the in-app player has not come to it yet.
     last_user_skip: i64,
+    user_skips: bool,
     here_until: i64,
     /// The device the user just picked, until Spotify names it.
     transfer_to: Option<Moving>,
@@ -482,6 +506,26 @@ struct Suspect {
     looking: bool,
 }
 
+/// Repeat-one's own start of the song that ended.
+struct Again {
+    n: u64,
+    song: PageState,
+    /// What was tried: 0 the in-app player's own way back, 1 a play as it was, 2 the song alone.
+    step: u32,
+    /// Since when the in-app player plays it. Until then the song Spotify went on to is not shown.
+    heard: Option<i64>,
+}
+
+/// What a state of the in-app player means for the song repeat-one plays again and again.
+enum End {
+    /// Nothing: it is taken as it is.
+    Not,
+    /// On its way back: nothing in between is shown.
+    Wait,
+    /// Over: it starts again, from this step on.
+    Over(Box<PageState>, u32),
+}
+
 /// What a state of the in-app player means while another source plays.
 enum Outside {
     Nothing,
@@ -496,6 +540,7 @@ impl Vars {
         if s.paused {
             self.stilled = true;
             self.suspect = None;
+            self.hushed_at = NEVER;
             return Outside::Nothing;
         }
         let owed = self.owed.as_ref().is_some_and(|o| now - o.0 < OWN_START_MS);
@@ -503,7 +548,12 @@ impl Vars {
         if now - self.yielded_at < OWN_PAUSE_MS || owed || !self.stilled {
             // (paused once is enough: playing on after that, somebody wants it)
             self.stilled |= now - self.yielded_at >= OWN_PAUSE_MS;
+            self.hushed_at = now;
             return Outside::Ours;
+        }
+        // (said before that pause took hold)
+        if now - self.hushed_at < OWN_PAUSE_MS {
+            return Outside::Nothing;
         }
         let looks = match &mut self.suspect {
             Some(was) if was.song == s.track_id && s.position_ms > was.position_ms => return Outside::Came,
@@ -522,6 +572,77 @@ impl Vars {
         Outside::Look
     }
 
+    /// Repeat-one: `s` as the end of the song before it, by the app's clock (the in-app player may have said nothing since
+    /// that one began). `playing`: the player shows it playing, so no pause of the app's own ended it.
+    fn end_of_song(&mut self, s: &PageState, playing: bool, now: i64) -> End {
+        if let Some(a) = &mut self.again {
+            let same = a.song.track_id == s.track_id;
+            if same && !s.paused {
+                a.heard.get_or_insert(now);
+            }
+            let Some(heard) = a.heard else {
+                return End::Wait;
+            };
+            if !same && let Some(a) = self.again.take().filter(|_| now - heard < AGAIN_LATE_MS) {
+                return End::Over(Box::new(a.song), a.step + 1);
+            }
+        }
+        if s.track_id.is_empty() && s.track_uri.is_empty() {
+            return End::Not;
+        }
+        if s.duration_ms - s.position_ms > END_ASK_MS {
+            self.end_asks = 0;
+        }
+        let Some((prev, at)) = self.prev_page.replace((s.clone(), now)) else {
+            return End::Not;
+        };
+        let other = s.track_id != prev.track_id;
+        let since_skip = now - self.last_user_skip;
+        let asked = since_skip <= 3_000 || (self.user_skips && since_skip < OWN_START_MS);
+        if other || s.position_ms < prev.position_ms {
+            self.user_skips = false;
+        }
+        if asked || prev.track_id.is_empty() || prev.duration_ms <= 5_000 {
+            return End::Not;
+        }
+        let (place, stands) = if prev.paused {
+            // (paused by itself, a moment ago)
+            (
+                prev.position_ms,
+                at - self.last_command > OWN_PAUSE_MS && now - at < OWN_START_MS,
+            )
+        } else {
+            (prev.position_ms + now - at, playing)
+        };
+        let over = |slack: i64| stands && place >= prev.duration_ms - slack;
+        let stopped = !other && s.paused && s.position_ms == 0 && !prev.paused && s.repeat_mode != 2;
+        if stopped && over(STOPPED_END_MS) {
+            End::Over(Box::new(prev), 0)
+        } else if other && !s.track_id.is_empty() && !prev.track_uri.is_empty() && over(LEFT_END_MS) {
+            End::Over(Box::new(prev), 1)
+        } else {
+            End::Not
+        }
+    }
+
+    /// The in-app player is to be asked where its song is, to know its end.
+    fn asks_end(&self, now: i64) -> bool {
+        let Some((s, at)) = self.prev_page.as_ref().filter(|(s, _)| !s.paused && s.duration_ms > 0) else {
+            return false;
+        };
+        let left = s.duration_ms - s.position_ms - (now - at);
+        match self.end_asks {
+            0 => left <= END_ASK_MS,
+            1 => left <= -END_LATE_MS,
+            _ => false,
+        }
+    }
+
+    /// The in-app player's songs are not followed for now: another device or another source plays, or a new play is asked.
+    fn lose_track(&mut self) {
+        (self.prev_page, self.again) = (None, None);
+    }
+
     /// The app's own play is heard once the in-app player is on another song than before, or further back in it.
     fn pay(&mut self, s: &PageState) {
         let heard = |o: &(i64, String, i64)| !s.paused && (o.1 != s.track_id || s.position_ms < o.2);
@@ -531,7 +652,7 @@ impl Vars {
     }
 }
 
-type Came = Arc<dyn Fn() + Send + Sync>;
+type OnOutside = Arc<dyn Fn(bool) + Send + Sync>;
 type Job = Box<dyn FnOnce(&Arc<Spotify>) + Send>;
 /// Told None when it played, else what went wrong.
 type Played = Box<dyn FnOnce(&Arc<Spotify>, Option<Problem>) + Send>;
@@ -556,8 +677,9 @@ pub struct Spotify {
     in_app_name: String,
     vars: Mutex<Vars>,
     jobs: Mutex<HashMap<u64, Job>>,
-    /// Told when a song is started here from another device while another source plays.
-    came: Mutex<Option<Came>>,
+    /// Told while another source plays: true, a song was started here from another device; false, one of the app's own
+    /// started late and is paused again.
+    on_outside: Mutex<Option<OnOutside>>,
     last_token: AtomicU64,
 }
 
@@ -590,6 +712,10 @@ impl Spotify {
                 moved_at: NEVER,
                 last_page: None,
                 prev_page: None,
+                end_asks: 0,
+                again: None,
+                agains: 0,
+                songs: Vec::new(),
                 last_seek: None,
                 seeks: 0,
                 play_seq: 0,
@@ -598,11 +724,13 @@ impl Spotify {
                 yielded: false,
                 yielded_at: NEVER,
                 stilled: true,
+                hushed_at: NEVER,
                 owed: None,
                 suspect: None,
                 quiet_until: NEVER,
                 last_logged: String::new(),
                 last_user_skip: NEVER,
+                user_skips: false,
                 here_until: NEVER,
                 transfer_to: None,
                 late_transfer: None,
@@ -613,7 +741,7 @@ impl Spotify {
                 last_recovery: "-",
             }),
             jobs: Mutex::default(),
-            came: Mutex::default(),
+            on_outside: Mutex::default(),
             last_token: AtomicU64::new(0),
         })
     }
@@ -950,6 +1078,12 @@ impl Spotify {
             a.as_ref().and_then(|a| a.device.as_ref()).map_or("null", |d| &d.id)
         ));
         self.log_answer(a.as_ref());
+        if let Some(a) = &a
+            && self.is_between(a)
+        {
+            self.trace(Some(a), "ignored (repeat-one starts its song again)");
+            return;
+        }
         let Some(a) = a else {
             self.trace(None, "no session: paused");
             self.vars().reported = None;
@@ -1044,21 +1178,24 @@ impl Spotify {
         }
     }
 
-    pub(crate) fn on_came(&self, came: impl Fn() + Send + Sync + 'static) {
-        *self.came.lock().unwrap_or_else(PoisonError::into_inner) = Some(Arc::new(came));
+    pub(crate) fn on_outside(&self, tell: impl Fn(bool) + Send + Sync + 'static) {
+        *self.on_outside.lock().unwrap_or_else(PoisonError::into_inner) = Some(Arc::new(tell));
     }
 
     /// The in-app player said something while another source plays. Only its own word counts, never `/me/player`: Spotify
     /// playing on another device stops nothing here. A song started on it from there takes the player over once it is seen
     /// moving on; one of the app's own that starts late is paused.
     fn outside(self: &Arc<Self>, s: &PageState, now: i64) {
-        let Some(came) = self.came.lock().unwrap_or_else(PoisonError::into_inner).clone() else {
+        let Some(tell) = self.on_outside.lock().unwrap_or_else(PoisonError::into_inner).clone() else {
             return;
         };
         let what = self.vars().outside(s, now);
         match what {
             Outside::Nothing => {}
-            Outside::Ours => self.shell.page_toggle(true, 0),
+            Outside::Ours => {
+                self.shell.page_toggle(true, 0);
+                tell(false);
+            }
             Outside::Look => self.later(OUTSIDE_LOOK_MS, |p| {
                 let still = {
                     let mut v = p.vars();
@@ -1071,7 +1208,7 @@ impl Spotify {
             }),
             Outside::Came => {
                 self.shell.log("started here from another device".into());
-                came();
+                tell(true);
             }
         }
     }
@@ -1087,7 +1224,8 @@ impl Spotify {
                 return false;
             };
             v.yielded = false;
-            (v.suspect, v.prev_page, v.transfer_to) = (None, None, None);
+            v.lose_track();
+            (v.suspect, v.transfer_to) = (None, None);
             (s, v.page_at)
         };
         self.merge_page(s, mine, at);
@@ -1130,6 +1268,7 @@ impl Spotify {
                 v.heard = (s.track_id.clone(), s.position_ms);
             }
             if v.yielded {
+                v.lose_track();
                 drop(v);
                 self.outside(&s, now);
                 return;
@@ -1138,10 +1277,11 @@ impl Spotify {
             if v.transfer_to.as_ref().is_some_and(|t| t.id == mine) {
                 v.transfer_to = None;
             }
-            v.reported
-                .as_ref()
-                .is_some_and(|d| d.id != mine)
-                .then(|| !s.paused && v.transfer_to.is_none())
+            let elsewhere = v.reported.as_ref().is_some_and(|d| d.id != mine);
+            if elsewhere {
+                v.lose_track();
+            }
+            elsewhere.then(|| !s.paused && v.transfer_to.is_none())
         };
         if let Some(took_over) = elsewhere {
             // (another device was playing and this one now plays: asked once who has it)
@@ -1150,7 +1290,7 @@ impl Spotify {
             }
             return;
         }
-        if self.repeat_one_net(&s) {
+        if self.repeat_one_net(&s, now) {
             return;
         }
         // (playback taken by another device often comes as a plain "paused", and while the in-app player plays nothing
@@ -1213,6 +1353,12 @@ impl Spotify {
             return;
         }
         self.end_fade_tick();
+        let now = self.clock();
+        let near = self.vars().asks_end(now);
+        if near && self.wanted_repeat() == Repeat::One {
+            self.vars().end_asks += 1;
+            self.ask_state();
+        }
         self.later(TICK_MS, Self::tick);
     }
 
@@ -1274,44 +1420,106 @@ impl Spotify {
     }
 
     /// Spotify sometimes drops repeat-one, and the song ends or moves on: the same song starts again, unless the user
-    /// skipped just now. True: handled.
-    fn repeat_one_net(self: &Arc<Self>, s: &PageState) -> bool {
-        let prev = self.vars().prev_page.replace(s.clone());
-        let one = self.wanted_repeat() == Repeat::One;
-        let Some(prev) = prev.filter(|_| one && s.repeat_mode != 2) else {
-            return false;
+    /// skipped just now. True: handled, and `s` is not shown.
+    fn repeat_one_net(self: &Arc<Self>, s: &PageState, now: i64) -> bool {
+        let (one, playing) = (self.wanted_repeat() == Repeat::One, self.playing());
+        let end = {
+            let mut v = self.vars();
+            if !one {
+                v.again = None;
+            }
+            v.end_of_song(s, playing, now)
         };
-        if self.clock() - self.vars().last_user_skip <= 3_000 || prev.track_id.is_empty() || prev.duration_ms <= 5_000 {
-            return false;
+        match end {
+            End::Over(song, step) if one => self.start_again(*song, step),
+            End::Wait => true,
+            _ => false,
         }
-        let ended_here = s.paused
-            && s.position_ms == 0
-            && !prev.paused
-            && prev.position_ms >= prev.duration_ms - 3_500
-            && s.track_id == prev.track_id;
-        let skipped = !s.track_id.is_empty()
-            && s.track_id != prev.track_id
-            && prev.position_ms >= prev.duration_ms - 4_000
-            && !prev.track_uri.is_empty();
-        if !ended_here && !skipped {
-            return false;
-        }
-        let uri = prev.track_uri.clone();
-        self.vars().prev_page = Some(PageState {
-            position_ms: 0,
-            paused: true,
-            ..prev
-        });
-        if ended_here {
+    }
+
+    /// Repeat-one's `song` from its start. The in-app player goes back to it by itself where it stands at its end (`step`
+    /// 0); Spotify is asked for it, first in what it played from, so that the songs after it are kept, then alone. False:
+    /// it does not come, and what really plays is shown.
+    fn start_again(self: &Arc<Self>, song: PageState, step: u32) -> bool {
+        let own = self.shell.page().here();
+        let n = {
+            let mut v = self.vars();
+            let here = own.is_some() && v.reported.as_ref().is_none_or(|d| Some(&d.id) == own.as_ref());
+            if step > 2 || !here {
+                v.again = None;
+                return false;
+            }
+            v.agains += 1;
+            // (a new play for Spotify, which drops its repeat again)
+            (v.prev_page, v.repeat_fixes) = (None, 0);
+            v.again = Some(Again {
+                n: v.agains,
+                song: song.clone(),
+                step,
+                heard: None,
+            });
+            v.agains
+        };
+        let wait = if step == 0 {
             self.shell.page_seek(0);
             self.shell.page_toggle(false, 0);
+            AGAIN_HERE_MS
         } else {
             let to = self.target_id();
-            let body = written(Object::new().put("uris", texts(&[uri])));
+            let body = self.again_body(&song, step == 2);
             self.command("PUT", with_device("/me/player/play", to.as_deref()), Some(body), false);
-        }
+            AGAIN_PLAY_MS
+        };
         self.send_repeat(Repeat::One, false);
+        self.later(wait - AGAIN_ASK_MS, move |p| {
+            if p.still_waits(n) {
+                p.ask_state();
+            }
+        });
+        self.later(wait, move |p| {
+            if p.still_waits(n) && !p.start_again(song, step + 1) {
+                p.ask_state();
+                p.refresh(true);
+            }
+        });
         true
+    }
+
+    /// The `n`-th start again is still the last one, and not heard.
+    fn still_waits(&self, n: u64) -> bool {
+        self.vars()
+            .again
+            .as_ref()
+            .is_some_and(|a| a.n == n && a.heard.is_none())
+    }
+
+    /// An answer names what Spotify went on to on this device while repeat-one's song is on its way back.
+    fn is_between(&self, a: &Heard) -> bool {
+        let own = self.shell.page().id;
+        let v = self.vars();
+        let waits = v.again.as_ref().filter(|x| x.heard.is_none());
+        waits.is_some_and(|x| {
+            own.is_some()
+                && a.device.as_ref().map(|d| &d.id) == own.as_ref()
+                && a.track.as_ref().is_some_and(|t| local(&t.id) != x.song.track_id)
+        })
+    }
+
+    fn again_body(&self, s: &PageState, alone: bool) -> String {
+        let uri = &s.track_uri;
+        let place = &s.context_uri;
+        if !alone && (place.starts_with("spotify:album:") || place.starts_with("spotify:playlist:")) {
+            return written(
+                Object::new()
+                    .put("context_uri", &**place)
+                    .put("offset", Object::new().put("uri", &**uri)),
+            );
+        }
+        let v = self.vars();
+        match v.songs.iter().position(|u| u == uri).filter(|_| !alone) {
+            Some(i) => uri_body(&v.songs, i as i32, 0),
+            None => written(Object::new().put("uris", texts(std::slice::from_ref(uri)))),
+        }
     }
 
     /// The in-app player registered: it takes the session only when nothing plays or waits anywhere.
@@ -1350,10 +1558,17 @@ impl Spotify {
 
     /// `smooth`: an answer for the same song, still playing, close to the bar's own clock keeps the clock.
     fn merge(self: &Arc<Self>, a: Heard, smooth: bool, at: i64) {
-        self.vars().reported.clone_from(&a.device);
+        let own = self.shell.page().id;
+        {
+            let mut v = self.vars();
+            v.reported.clone_from(&a.device);
+            if a.device.as_ref().map(|d| &d.id) != own.as_ref() {
+                v.lose_track();
+            }
+        }
         let (wanted, asked) = (self.wanted_repeat(), self.asked_repeat());
         let of_queue = self.vars().of_queue;
-        let output = output_of(a.device.as_ref(), self.shell.page().id.as_deref());
+        let output = output_of(a.device.as_ref(), own.as_deref());
         let id = a.track.as_ref().map(|t| local(&t.id).to_owned());
         self.store.update(|s| {
             let bar = s.playback.position_at(at);
@@ -1471,7 +1686,11 @@ impl Spotify {
     /// What is shown before Spotify answers.
     fn show(&self, f: impl FnOnce(&mut State, i64)) {
         let now = self.clock();
-        self.vars().last_command = now;
+        {
+            let mut v = self.vars();
+            v.last_command = now;
+            v.again = None;
+        }
         self.store.update(|s| f(s, now));
     }
 
@@ -1553,7 +1772,10 @@ impl Spotify {
 
     fn skip(self: &Arc<Self>, on: bool) {
         let now = self.clock();
-        self.vars().last_user_skip = now;
+        {
+            let mut v = self.vars();
+            (v.last_user_skip, v.user_skips) = (now, true);
+        }
         let (playing, id) = self
             .store
             .with(|s| (s.playback.playing, s.track.as_ref().map(|t| local(&t.id).to_owned())));
@@ -1677,9 +1899,10 @@ impl Spotify {
         if !std::mem::replace(&mut v.yielded, true) {
             // (a play not sent yet stays unsent)
             v.play_seq += 1;
+            v.lose_track();
             v.yielded_at = now;
             v.stilled = !here || v.last_page.as_ref().is_none_or(|l| l.paused);
-            v.suspect = None;
+            (v.suspect, v.hushed_at) = (None, NEVER);
         }
     }
 
@@ -1697,6 +1920,7 @@ impl Spotify {
                 return;
             }
             v.last_command = now;
+            v.lose_track();
         }
         self.shell.page_toggle(true, 0);
         if self.in_app_active() {
@@ -1786,6 +2010,7 @@ impl Spotify {
         let nth = usize::try_from(index).ok().and_then(|i| uris.get(i).cloned());
         let one = offset.or(nth).filter(|u| is_playable_uri(u));
         let fallback = (!uris.is_empty()).then(|| uri_body(&uris, index, position_ms));
+        self.vars().songs = uris;
         self.start_play(body, fallback, one.map(|u| uri_body(&[u], 0, position_ms)), here);
     }
 
@@ -1795,12 +2020,9 @@ impl Spotify {
             .and_then(|i| uris.get(i).cloned())
             .into_iter()
             .collect();
-        self.start_play(
-            uri_body(&uris, index, position_ms),
-            None,
-            Some(uri_body(&one, 0, position_ms)),
-            here,
-        );
+        let body = uri_body(&uris, index, position_ms);
+        self.vars().songs = uris;
+        self.start_play(body, None, Some(uri_body(&one, 0, position_ms)), here);
     }
 
     /// The next play goes to the in-app player: a shared playlist handed over from another Siren.
@@ -1817,7 +2039,10 @@ impl Spotify {
             let here = here || now < v.here_until;
             v.here_until = NEVER;
             let was_yielded = std::mem::replace(&mut v.yielded, false);
-            v.last_user_skip = now;
+            (v.last_user_skip, v.user_skips) = (now, true);
+            // (Spotify drops the repeat on a new play, the same song's too: it may be put back again)
+            v.repeat_fixes = 0;
+            v.lose_track();
             v.play_seq += 1;
             (v.reported.clone().filter(|_| !here && !was_yielded), v.play_seq, here)
         };
@@ -2237,6 +2462,7 @@ impl Spotify {
             v.transfer_play = play;
             v.waking = None;
             v.reported = Some((*to).clone());
+            v.lose_track();
             v.transfer_to = Some(to.clone());
             v.transfer_until = now + TRANSFER_CONFIRM_MS;
         }

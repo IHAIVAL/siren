@@ -1,7 +1,5 @@
 package com.oneuibook.siren.next.browse
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -34,9 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -98,9 +94,11 @@ object LocalPages {
     @Composable
     fun Listing(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: PaddingValues, root: Boolean) {
         if (r.kind == SONGS) { LocalListPage(m, a, null, padding, root, r.title); return }
+        if (r.kind == LocalShelves.FOLDERS) { LocalShelves.Folders(m, a, r, padding); return }
+        if (LocalShelves.isOne(r.kind)) { LocalListPage(m, a, null, padding, root, r.title, r.kind); return }
         val lib = m.local ?: return
         val st by lib.state.collectAsState()
-        LaunchedEffect(Unit) { if (!st.loaded) lib.load() }
+        PageEffect(Unit) { if (!st.loaded) lib.load() }
         val album = r.kind == ALBUMS
         val show = showing(m)
         val groups = remember(st.songs, album, show) { groups(st.songs, album, show) }
@@ -141,6 +139,13 @@ object LocalPages {
         }
     }
 
+    /**
+     * What an album's moving cover and words are asked for by ([com.oneuibook.siren.next.SirenApp.followAlbumPage]): its uri;
+     * the names of one of the phone's, whose keys change when the phone numbers its files anew.
+     */
+    fun pageUri(it: BrowseItem, artist: String): String =
+        if (it.type == LocalLibrary.TYPE_ALBUM) com.oneuibook.siren.next.art.MotionStore.localAlbum(artist, it.title) else it.uri
+
     /** The greeting for [hour] of the day (old localHome: morning from 5, afternoon from 12, evening from 18). */
     fun greeting(hour: Int): Int = if (hour in 5..11) R.string.greet_morning else if (hour in 12..17) R.string.greet_afternoon else R.string.greet_evening
 
@@ -153,7 +158,7 @@ object LocalPages {
     private fun Home(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
         val lib = m.local ?: return
         val st by lib.state.collectAsState()
-        LaunchedEffect(Unit) { if (!st.loaded) lib.load() }
+        PageEffect(Unit) { if (!st.loaded) lib.load() }
         val win = rememberWin()
         val railSq = rememberRailDp()
         val hour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
@@ -195,7 +200,7 @@ object LocalPages {
     private fun Library(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
         val lib = m.local ?: return
         val st by lib.state.collectAsState()
-        LaunchedEffect(Unit) { if (!st.loaded) lib.load() }
+        PageEffect(Unit) { if (!st.loaded) lib.load() }
         val ctx = LocalContext.current
         fun open(kind: String) = m.open(Route.Listing(ctx.getString(titleOf(kind)), kind))
         PageFrame(stringResource(R.string.tab_library), padding, avatar = { AccountButton(m) }) {
@@ -224,7 +229,7 @@ object LocalPages {
     internal fun Explore(m: BrowseModel, a: BrowseActions, padding: PaddingValues, head: ExploreHead? = null) {
         val lib = m.local ?: return
         val st by lib.state.collectAsState()
-        LaunchedEffect(Unit) { if (!st.loaded) lib.load() }
+        PageEffect(Unit) { if (!st.loaded) lib.load() }
         val win = rememberWin()
         val railSq = rememberRailDp()
         var salt by rememberSaveable { mutableIntStateOf(0) }
@@ -280,90 +285,77 @@ object LocalPages {
 }
 
 /**
- * An album's or an artist's songs, or every song ([group] null): play and shuffle, the sorts as chips (and, for an
- * album, its cover changed or put back), the rows; an album in track order shows each song's number before its cover
- * and a heading before each disc (old LocalListPage).
+ * Every song of the device's ([group] null): play and shuffle, the sorts as chips, the rows (old LocalListPage). An album
+ * and an artist have pages of their own ([LocalAlbumPage], [LocalArtistPage]).
  */
 @Composable
-fun LocalListPage(m: BrowseModel, a: BrowseActions, group: BrowseItem?, padding: PaddingValues, root: Boolean = false, title: String = group?.title.orEmpty()) {
+fun LocalListPage(m: BrowseModel, a: BrowseActions, group: BrowseItem?, padding: PaddingValues, root: Boolean = false, title: String = group?.title.orEmpty(),
+                  /** The songs of one genre or folder ([LocalShelves]) instead of every song. */
+                  shelf: String? = null) {
+    if (group != null) { if (LocalLibrary.isAlbumKey(group.uri)) LocalAlbumPage(m, a, group, padding) else LocalArtistPage(m, a, group, padding); return }
     val lib = m.local ?: return
     val st by lib.state.collectAsState()
     val checks by m.checks.collectAsState()
     val net = com.oneuibook.siren.next.settings.netMusic()
-    LaunchedEffect(Unit) { if (!st.loaded) lib.load(); net?.check() }
-    val album = group != null && LocalLibrary.isAlbumKey(group.uri)
-    val sortKey = if (album) "lsort_album" else "lsort_list"
-    var sort by remember(sortKey) { mutableStateOf(m.prefs.getString(sortKey, null) ?: if (album) "track" else "added") }
-    val show = if (group == null) LocalPages.showing(m) else LocalLibrary.SHOW_ALL
-    val tracks = remember(st.songs, group?.uri, sort, show) {
-        LocalLibrary.sorted(if (group == null) LocalLibrary.shown(st.songs, show)
-            else st.songs.filter { it.albumKey == group.uri || it.artistKey == group.uri && !it.twin }, sort)
+    PageEffect(Unit) { if (!st.loaded) lib.load(); net?.check() }
+    val sort = rememberLocalSort(m, LIST_SORT)
+    val show = LocalPages.showing(m)
+    val shelves = if (shelf == null) null else LocalShelves.remembered(lib)
+    val tracks = remember(st.songs, sort.value, show, shelves) {
+        LocalLibrary.sorted(LocalLibrary.shown(if (shelf == null) st.songs else LocalShelves.songs(st.songs, shelves.orEmpty(), shelf), show), sort.value)
     }
     val items = remember(tracks) { tracks.map(LocalLibrary::item) }
-    val ids = remember(items) { items.map { it.id } }
-    fun play(i: Int, shuffle: Boolean = false) { if (ids.isNotEmpty()) a.playLocal(ids, i, group?.uri, group?.title, shuffle) }
-    val numbers = album && sort == "track"
-    // (several discs, merged "Disc 1 / Disc 2" albums or disc tags: a heading before each)
-    val discHeads = numbers && remember(tracks) { tracks.map { it.disc }.distinct().size > 1 }
-    val app = LocalContext.current.applicationContext as? com.oneuibook.siren.next.SirenApp
-    val scope = rememberCoroutineScope()
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null && group != null) lib.setCover(group.uri, uri.toString())
-    }
+    val play = localPlay(a, tracks, null, title.takeIf { shelf != null })
     PageFrame(title, padding, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null) {
         if (with(LocalPages) { blocked(m, st, a) }) return@PageFrame
-        if (group == null) with(LocalPages) { showChips(m, show) } else places(m, a, group, items)
+        if (shelf != null && shelves == null) { item(key = "wait") { Skeleton.TrackRows(DETAIL_STANDINS) }; return@PageFrame }
+        with(LocalPages) { showChips(m, show) }
         item(key = "buttons") {
             Row(Modifier.fillMaxWidth().splitWidth(LocalSplitMove.current).testTag(LocalPages.TAG_LIST).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp)) {
-                PillButton(BIcon.PLAY_SMALL, stringResource(R.string.play), true, Modifier.weight(1f).height(48.dp)) {
-                    // (from the first song that can play: a server's songs may be away)
-                    play(app?.let { x -> tracks.indexOfFirst(x.local.playable) }?.coerceAtLeast(0) ?: 0)
-                }
+                PillButton(BIcon.PLAY_SMALL, stringResource(R.string.play), true, Modifier.weight(1f).height(48.dp)) { play(null, false) }
                 Spacer(Modifier.width(12.dp))
-                // (old: shuffle on and a song at random first)
-                PillButton(BIcon.SHUFFLE, stringResource(R.string.shuffle), false, Modifier.weight(1f).height(48.dp)) { play((Math.random() * ids.size).toInt(), true) }
+                PillButton(BIcon.SHUFFLE, stringResource(R.string.shuffle), false, Modifier.weight(1f).height(48.dp)) { play(null, true) }
             }
         }
-        item(key = "sorts") {
-            val opts = if (album) listOf("track" to R.string.sort_track, "title" to R.string.sort_title, "added" to R.string.sort_added, "duration" to R.string.sort_duration)
-                else listOf("added" to R.string.sort_added, "title" to R.string.sort_title, "artist" to R.string.sort_artist, "duration" to R.string.sort_duration)
-            LazyRow(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (group != null && net != null && tracks.any { it.net != null }) item { KeepChip(net, tracks.mapNotNull { it.net }) }
-                items(opts.size) { i ->
-                    val (key, label) = opts[i]
-                    Chip(stringResource(label), key == sort) { m.prefs.edit().putString(sortKey, key).apply(); sort = key }
-                }
-                if (album && group != null) {
-                    // (3.6.0 item 3: one way to an album's cover, "커버 편집" as the player's ⋮ opens it; an old "커버 변경"
-                    // cover still shows, and "원래 커버로" takes both off)
-                    val first = tracks.firstOrNull()
-                    val my = app?.takeIf { first != null }
-                    item {
-                        Chip(stringResource(R.string.cover_set), false) {
-                            if (my != null && first != null) my.myMotionAsk = MyMotionAsk(null, first.artist, first.albumGroup ?: first.album, first.art.ifEmpty { null }, group.uri)
-                            else runCatching { pick.launch(arrayOf("image/*")) }
-                        }
-                    }
-                    // (the songs' picture key changes with the cover, so this is read again when it does)
-                    if (first?.art?.startsWith("file://") == true) item {
-                        Chip(stringResource(R.string.cover_reset), false) {
-                            lib.clearCover(group.uri)
-                            my?.let { x -> scope.launch(Dispatchers.IO) { x.myMotion.unbindAlbum(first.artist, first.albumGroup ?: first.album, group.uri) } }
-                        }
-                    }
-                }
-            }
-        }
-        itemsIndexed(items, key = { _, it -> it.id }) { i, it ->
-            Column {
-                val t = tracks[i]
-                if (discHeads && (i == 0 || tracks[i - 1].disc != t.disc)) BasicText(
-                    if (t.disc > 0) stringResource(R.string.disc_n, t.disc) else stringResource(R.string.disc_other),
-                    Modifier.fillMaxWidth().padding(start = 20.dp, top = if (i == 0) 6.dp else 18.dp, end = 20.dp, bottom = 6.dp),
-                    style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = LocalLook.current.text2))
-                TrackRow(it, it.id in checks, { play(i) }, lead = if (numbers) (if (t.trackNo > 0) t.trackNo.toString() else "–") else null)
-            }
-        }
+        item(key = "sorts") { LocalChips(LIST_SORT, sort, emptyList()) }
+        itemsIndexed(items, key = { _, it -> it.id }) { i, it -> TrackRow(it, it.id in checks, { play(i, false) }) }
+    }
+}
+
+/** The sorts of a list, and where the one picked is kept. */
+internal class LocalSort(val key: String, val first: String, val options: List<Pair<String, Int>>)
+
+internal val LIST_SORT = LocalSort("lsort_list", "added", listOf("added" to R.string.sort_added, "title" to R.string.sort_title, "artist" to R.string.sort_artist, "duration" to R.string.sort_duration))
+internal val ALBUM_SORT = LocalSort("lsort_album", "track", listOf("track" to R.string.sort_track, "title" to R.string.sort_title, "added" to R.string.sort_added, "duration" to R.string.sort_duration))
+
+@Composable
+internal fun rememberLocalSort(m: BrowseModel, of: LocalSort): MutableState<String> {
+    val state = remember(of) { mutableStateOf(m.prefs.getString(of.key, null) ?: of.first) }
+    LaunchedEffect(state.value) { if (m.prefs.getString(of.key, null) ?: of.first != state.value) m.prefs.edit().putString(of.key, state.value).apply() }
+    return state
+}
+
+/**
+ * Plays [tracks] from one of them (null: from the first that can play, a server's songs may be away; to shuffle, one at
+ * random first), as the list [group], or as one of the name [title] alone.
+ */
+@Composable
+internal fun localPlay(a: BrowseActions, tracks: List<LocalSong>, group: BrowseItem?, title: String? = group?.title): (Int?, Boolean) -> Unit {
+    val app = LocalContext.current.applicationContext as? com.oneuibook.siren.next.SirenApp
+    return { i, shuffle ->
+        val from = i ?: if (shuffle) (Math.random() * tracks.size).toInt() else app?.let { x -> tracks.indexOfFirst(x.local.playable) }?.coerceAtLeast(0) ?: 0
+        if (tracks.isNotEmpty()) a.playLocal(tracks.map { it.trackId.value }, from, group?.uri, title, shuffle)
+    }
+}
+
+/** "기기에 저장" for a server's songs [nets], the sorts, then the page's own chips. */
+@Composable
+internal fun LocalChips(of: LocalSort, sort: MutableState<String>, nets: List<String>, more: LazyListScope.() -> Unit = {}) {
+    val net = com.oneuibook.siren.next.settings.netMusic()
+    LazyRow(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (net != null && nets.isNotEmpty()) item { KeepChip(net, nets) }
+        items(of.options.size) { i -> val (key, label) = of.options[i]; Chip(stringResource(label), key == sort.value) { sort.value = key } }
+        more()
     }
 }
 
@@ -387,7 +379,8 @@ private fun KeepChip(net: com.oneuibook.siren.next.net.NetMusic, nets: List<Stri
 @Composable
 fun PosterCard(it: BrowseItem, w: Dp, cover: Boolean, caption: String, onClick: () -> Unit) {
     val shape = RoundedCornerShape(24.dp)
-    Box(Modifier.size(w, w * (if (cover) 1.08f else 1.30f)).pressable(Press.BUTTON, onClick).semantics { contentDescription = it.title }) {
+    val tile = rememberTile(it, 24.dp)
+    Box(Modifier.size(w, w * (if (cover) 1.08f else 1.30f)).pressable(Press.BUTTON, tile.tap(onClick)).tile(tile).semantics { contentDescription = it.title }) {
         Art(it.bigImage ?: it.image, Modifier.matchParentSize(), shape, px = 640)
         // (the fade starts 38 % down: clear, 10 %, 44 %, 75 % black at 0, 36, 72 and 100 % of the rest)
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color(0x00000000), 0.38f to Color(0x00000000),

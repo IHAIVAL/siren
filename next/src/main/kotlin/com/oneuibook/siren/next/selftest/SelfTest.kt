@@ -2,6 +2,7 @@ package com.oneuibook.siren.next.selftest
 
 import android.app.Activity
 import android.content.Context
+import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -40,13 +41,16 @@ import java.util.concurrent.TimeUnit
  * 자가 진단 (old SelfTest.kt, for Next's own state; b42 feedback 16): one run checks what only the phone can show (the
  * device and window, the player's layout as it is drawn now with a picture of the window, the cover and mirror, what
  * plays and where, the Spotify sign-in and its answers, the playing song's lyrics and every lyric provider) and writes
- * report.md / report.json; the report goes to the developer through Siren's relay (relay/, the old three steps), by
- * itself after each run when the build has the relay. No token, password, cookie value, account name or output
+ * report.md / report.json; the report goes to the developer through Siren's relay (relay/, the old three steps) when the
+ * person taps "개발자에게 보내기" (user 12-23 17:09 KST "누를 때만 보내기": it is public and holds pictures of the app), or by itself
+ * after each run once they turn [PREF_AUTO] on. No token, password, cookie value, account name or output
  * device name goes in ([scrub]).
  */
 object SelfTest {
     const val PREF_AUTO = "selftest_auto_upload"
     private const val PREF_LAST = "selftest_last"
+    /** Whether a run sends its report by itself: only when the person has turned it on. */
+    fun sendsByItself(p: SharedPreferences): Boolean = p.getBoolean(PREF_AUTO, false)
     const val REPO = "IHAIVAL/siren"
     const val BRANCH = "selftest-reports"
     /** The name the relay files this app's reports under (the old app sends its bare version). */
@@ -139,7 +143,7 @@ object SelfTest {
             running = false
             phase = ""
             notifyUi()
-            if (hasRelay() && prefs(app).getBoolean(PREF_AUTO, true)) uploadNow(app)
+            if (hasRelay() && sendsByItself(prefs(app))) uploadNow(app)
         }, "siren-selftest").start()
     }
 
@@ -160,6 +164,7 @@ object SelfTest {
         phase = "playback"; notifyUi()
         playback(app)
         link(app)
+        watch(app)
         musicServers(app)
         inAppPlayer(app)
         phase = "spotify"; notifyUi()
@@ -399,7 +404,7 @@ object SelfTest {
     /** K4: at most this share of the lyrics page's frames late, in %. */
     private const val LYRICS_LATE_MAX = 5.0
 
-    private fun oneUi(): String? = try {
+    internal fun oneUi(): String? = try {
         val v = Build.VERSION::class.java.getField("SEM_PLATFORM_INT").getInt(null) - 90000
         if (v <= 0) null else (v / 10000).toString() + "." + (v % 10000) / 100
     } catch (e: Throwable) { null }
@@ -612,6 +617,9 @@ object SelfTest {
         sb.append("\nmedia keys and session (last 10): ").append(logs.mediaKeys.lines().ifEmpty { listOf("none") }.joinToString(" | "))
         sb.append("\noutput switching: ").append(app.routes.line())
         sb.append("\noutput picks (last 10): ").append(logs.output.lines().ifEmpty { listOf("none") }.joinToString(" | "))
+        // (docs/WIRED_LOSSLESS_PLAN.md W1: the lines of Settings > 소리 > 신호 경로 확인's copy button)
+        val probe = com.oneuibook.siren.next.output.SignalProbe(app)
+        onMain { probe.song() }?.let { song -> sb.append("\nsignal path:\n").append(com.oneuibook.siren.next.output.SignalPath.report(probe.read(song)).prependIndent("  ")) }
         it.done(if (s.track == null) "WARN" else "INFO", if (s.track == null) "nothing playing" else kind + ", up next " + s.upNext.size, sb.toString())
     }
 
@@ -636,6 +644,12 @@ object SelfTest {
             !l.permitted() -> "local network permission not given"
             else -> "found " + peers.size + (if (l.remote.on) ", remote" else "")
         }, sb.toString())
+    }
+
+    /** The watch app and its last install ([com.oneuibook.siren.next.watch.Watch.report]); a build without the watch says nothing. */
+    private fun watch(app: SirenApp) {
+        val (fine, short, rest) = com.oneuibook.siren.next.watch.Watch.report(app) ?: return
+        add("playback", "Siren on the watch").done(if (fine) "INFO" else "WARN", short, rest)
     }
 
     /**
@@ -901,6 +915,22 @@ object SelfTest {
         detail.append("queries: ").append(SpotifyOpen.knownQueries())
         app?.browse?.spotify?.let { s -> detail.append("\nempty web answers not used: ").append(s.webEmpty).append(s.lastWebEmpty?.let { " (last $it)" } ?: "") }
         lib.done(if (bad == 0) "PASS" else "FAIL", parts.joinToString(", "), detail.toString(), SystemClock.elapsedRealtime() - t0)
+        webHome()
+    }
+
+    /**
+     * UNIFIED_GAPS_PLAN §4: whether the web player's home gives the lists made for the user (never seen signed in before
+     * 3.16.0). Kinds and counts only: no list's name, and no song.
+     */
+    private fun webHome() {
+        val c = add("spotify", "web player home: lists made for me (signed in)")
+        SpotifyOpen.lastFailure = null
+        val t0 = SystemClock.elapsedRealtime()
+        val o = try { SpotifyOpen.get(com.oneuibook.siren.next.browse.SpotifyHome.PATH) } catch (e: Exception) { null }
+        fun n(name: String) = o?.optJSONObject(name)?.optJSONArray("items")?.length() ?: 0
+        val asked = "the page's own queries: " + SpotifyOpen.seenQueries()
+        if (o == null) c.done("FAIL", "no answer", SpotifyOpen.lastFailure + "\n" + asked, SystemClock.elapsedRealtime() - t0)
+        else c.done(if (n("made") > 0) "PASS" else "WARN", "made for me " + n("made") + ", put forward " + n("lists"), "sections: " + o.optString("shape") + "\n" + asked, SystemClock.elapsedRealtime() - t0)
     }
 
     // ------------------------------------------------------------------ lyrics
@@ -1051,7 +1081,7 @@ object SelfTest {
                 val tr = r.lines.count { l -> !l.trans.isNullOrEmpty() }
                 val (sync, fill) = runCatching { app.lyricsLink.picked(now) }.getOrDefault(null to null)
                 sb.append("source: ").append(r.source).append(", ").append(r.lines.size).append(" lines, synced ").append(r.synced).append(", word timing ").append(r.wordSynced)
-                    .append(", translated lines ").append(tr).append(", pronunciation ").append(r.hasPron).append('\n')
+                    .append(", translated lines ").append(tr).append(", pronunciation ").append(r.hasPron).append(", of it by machine ").append(r.pronMadeLines).append(" lines\n")
                 sb.append("credit lines: ").append(r.lines.count { l -> l.credit }).append(", first sung line at ").append(r.firstStartMs).append(" ms, made for a ")
                     .append(r.srcDurationMs / 1000).append(" s recording (song ").append(now.durationMs / 1000).append(" s)\n")
                 sb.append("linked by hand: ").append(listOfNotNull(sync, fill).joinToString(" / ").ifEmpty { "no" })
@@ -1068,6 +1098,8 @@ object SelfTest {
                 com.oneuibook.siren.next.lyrics.AppleTtml.diag(now.id.value)?.let { d -> sb.append("\napple ttml: ").append(d) }
                 // (2.0.0 b68 Q6: the last lookups' times, first lyrics shown and all done)
                 com.oneuibook.siren.next.lyrics.LyricsStore.Times.text().takeIf { t -> t.isNotEmpty() }?.let { t -> sb.append("\nlyrics lookup times:\n").append(t) }
+                // (12-24 "싱크가사 최우선이 애플이어야 하는데": the order asked in, and the kept songs Apple was asked for again)
+                sb.append("\nsynced sources asked: ").append(app.browse.lyrics.asked(sync = true).joinToString(", ").ifEmpty { "none" }).append("; ").append(app.lyrics.firstAsked())
                 // (3.0.1 N9: what each source answered for this song in this run, with why it had nothing)
                 com.oneuibook.siren.next.lyrics.LyricsTrail.of(now.id.value)?.takeIf { l -> l.isNotEmpty() }?.let { l ->
                     sb.append("\nsources for this song (this run):\n").append(l.joinToString("\n") { st -> com.oneuibook.siren.next.lyrics.LyricsTrail.line(st) })
@@ -1142,7 +1174,8 @@ object SelfTest {
             when { !com.oneuibook.siren.next.ytm.YtmAuth.signedIn -> "WARN"; com.oneuibook.siren.next.ytm.YtmItx.lastLine?.contains("(signed in)") == true -> "PASS"; else -> "SKIP" },
             (if (com.oneuibook.siren.next.ytm.YtmAuth.signedIn) "signed in" else "signed out: 128 kbps only") + "; last: " +
                 (com.oneuibook.siren.next.ytm.YtmItx.lastLine ?: "no song asked yet"),
-            "PO tokens: " + com.oneuibook.siren.next.ytm.YtmItx.guardLine())
+            (if (com.oneuibook.siren.next.ytm.YtmAuth.signedIn) "songs: " + com.oneuibook.siren.next.ytm.YtmItx.accountLine() + "\n" else "") +
+                "PO tokens: " + com.oneuibook.siren.next.ytm.YtmItx.guardLine())
         // (b97 "1분 넘어가면 끊기는": the last stream that broke while playing, where and how; no address)
         val broke = com.oneuibook.siren.next.ytm.YtmStream.lastBreak
         add("youtube music", "last stream that broke while playing").done(if (broke == null) "PASS" else "WARN",

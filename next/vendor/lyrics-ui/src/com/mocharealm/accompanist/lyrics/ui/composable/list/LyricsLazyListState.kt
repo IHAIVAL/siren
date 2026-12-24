@@ -75,6 +75,25 @@ class LyricsLazyListState(
         private set
 
     internal val chain = LyricsScrollChainState()
+
+    /**
+     * (Siren 3.15.0) The list stands at the sung item ([sungItem]) and moves with it at once, without scroll or springs:
+     * while its page is hidden, and for its first frames on screen. As published a new list started at its first item and
+     * scrolled down to the sung one, making every line on the way (42–45 of a 44-line song).
+     */
+    internal var standing by mutableStateOf(false)
+    internal var sungItem: () -> Int = { -1 }
+    /** No place yet: neither shown before nor given one. */
+    internal val fresh get() = pendingIndex == 0 && pendingOffset == 0
+
+    internal fun standAt(index: Int) {
+        pendingIndex = null
+        anchoringContentChange = false
+        position = heights.top(index).coerceIn(0.0, maxPosition)
+        firstVisibleItemIndex = heights.itemAt(position)
+        firstVisibleItemScrollOffset = (position - heights.top(firstVisibleItemIndex)).coerceAtLeast(0.0).roundToInt()
+    }
+
     private var followingChain = false
     private var predictingFollow = false
     internal var followAnchorIndex = -1
@@ -669,7 +688,14 @@ class LyricsLazyListState(
         ready = true
     }
 
+    /** (Siren 3.15.0) From the first visible item's top to the view's foot; 0: not measured yet. */
+    private var room = 0
+
+    /** (Siren 3.15.0) [index] is further down than the item that comes in next at the view's foot. */
+    internal fun beyond(index: Int): Boolean = room > 0 && index > heights.itemAt(position + room) + 1
+
     internal fun updateRange(top: Int, bottom: Int, viewport: Int) {
+        room = viewport - top
         val previousMaxPosition = maxPosition
         maxPosition =
             if (heights.size == 0) 0.0

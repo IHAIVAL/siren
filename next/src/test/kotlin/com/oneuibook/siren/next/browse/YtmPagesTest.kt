@@ -144,6 +144,41 @@ class YtmPagesTest {
         assertEquals("https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg", YtmPages.bigThumb("https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg?sqp=x"))
     }
 
+    /** 3.16.0 (UNIFIED_GAPS_PLAN 1, item 5): kept in the account's library by the album's own list, and read back from the page. */
+    @Test fun anAlbumIsKeptAndLetGoAndItsPageSaysSo() {
+        val sent = ArrayList<Pair<String, JSONObject>>()
+        var kept = false
+        val account = object : Http {
+            override fun request(method: String, url: String, headers: Map<String, String>, body: String?): HttpResponse {
+                val path = url.substringAfter("/youtubei/v1/").substringBefore('?')
+                sent += path to JSONObject(body ?: "{}")
+                if (path == "like/like") kept = true
+                if (path == "like/removelike") kept = false
+                if (path != "browse") return HttpResponse(200, "{}")
+                val page = JSONObject(fixture("song_album.json"))
+                fun mark(o: Any?) {
+                    if (o is JSONObject) {
+                        o.optJSONObject("toggleButtonRenderer")?.put("isToggled", kept)
+                        o.keys().forEach { mark(o.opt(it)) }
+                    } else if (o is org.json.JSONArray) for (i in 0 until o.length()) mark(o.opt(i))
+                }
+                mark(page)
+                return HttpResponse(200, page.toString())
+            }
+        }
+        val c = YtmCatalog(account, "ko", "KR", auth = { mapOf("Cookie" to "SAPISID=test/ONLY", "Authorization" to "SAPISIDHASH 1_x") })
+        val opened = Ytm.item(YtmItem(YtmKind.ALBUM, "MPREb_J5zKmRO4m3x", "strobo"))
+        val p = YtmPages.load(opened, c)
+        assertTrue("the album's own list: ${p.listId}", p.listId.startsWith("OLAK5uy_"))
+        assertEquals(false, p.saved)
+        assertTrue(YtmPages.saveAlbum(opened, p, true, c))
+        assertEquals(p.listId, sent.single { it.first == "like/like" }.second.getJSONObject("target").getString("playlistId"))
+        assertEquals("the page as it stands", true, YtmPages.kept(opened.uri)!!.saved)
+        assertFalse(YtmPages.saveAlbum(opened, p, false, c))
+        assertEquals(1, sent.count { it.first == "like/removelike" })
+        assertEquals(false, YtmPages.kept(opened.uri)!!.saved)
+    }
+
     @Test fun sharedLinksAreYouTubeMusicPages() {
         assertEquals("https://music.youtube.com/browse/MPREb_X", YtmPages.webUrl(Ytm.item(YtmItem(YtmKind.ALBUM, "MPREb_X", "A"))))
         assertEquals("https://music.youtube.com/channel/UCX", YtmPages.webUrl(Ytm.item(YtmItem(YtmKind.ARTIST, "UCX", "A"))))

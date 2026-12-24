@@ -463,32 +463,33 @@ pub fn romaji_to_hangul(text: &str) -> Option<String> {
 fn romaji_word(w: &str) -> Option<String> {
     let mut out = String::new();
     let mut rest = w;
-    while let Some(c) = rest.chars().next() {
-        let after = &rest[c.len_utf8()..];
-        let next = after.chars().next().unwrap_or(' ');
-        let single = if matches!(c, '\'' | '-') {
-            Some("")
-        } else if (c == 'n' && !"aeiouy".contains(next)) || (c == 'm' && "bpm".contains(next)) {
-            // ん: n at the end or before a consonant (or an apostrophe); m before b, p, m (shimbun)
-            Some("ん")
-        } else if (c == next && !"aeioun".contains(c)) || rest.starts_with("tch") {
-            // a doubled consonant (kk, tt, ss, pp, tch): small っ
-            Some("っ")
-        } else {
-            None
-        };
-        if let Some(k) = single {
-            out.push_str(k);
-            rest = after;
-        } else {
-            let (r, k) = ROMAJI
-                .iter()
-                .find_map(|l| l.iter().find(|(r, _)| rest.starts_with(r)))?;
-            out.push_str(k);
-            rest = &rest[r.len()..];
-        }
+    while !rest.is_empty() {
+        let (kana, after) = romaji_step(rest)?;
+        out.push_str(kana);
+        rest = after;
     }
     Some(out)
+}
+
+/// The kana [rest], romaji, starts with, and what is after it; None when it starts with something else.
+pub(crate) fn romaji_step(rest: &str) -> Option<(&'static str, &str)> {
+    let c = rest.chars().next()?;
+    let after = &rest[c.len_utf8()..];
+    let next = after.chars().next().unwrap_or(' ');
+    if matches!(c, '\'' | '-') {
+        Some(("", after))
+    } else if (c == 'n' && !"aeiouy".contains(next)) || (c == 'm' && "bpm".contains(next)) {
+        // ん: n at the end or before a consonant (or an apostrophe); m before b, p, m (shimbun)
+        Some(("ん", after))
+    } else if (c == next && !"aeioun".contains(c)) || rest.starts_with("tch") {
+        // a doubled consonant (kk, tt, ss, pp, tch): small っ
+        Some(("っ", after))
+    } else {
+        let (r, k) = ROMAJI
+            .iter()
+            .find_map(|l| l.iter().find(|(r, _)| rest.starts_with(r)))?;
+        Some((k, &rest[r.len()..]))
+    }
 }
 
 // ---------------------------------------------------------------- filling a result
@@ -504,6 +505,9 @@ pub fn fill(mut r: Lyrics, romaji: Option<&Lyrics>) -> Lyrics {
         .map(|m| m.lines.iter().filter(|l| !is_blank(&l.text)).collect())
         .unwrap_or_default();
     for l in &mut r.lines {
+        if let Some(b) = l.backing.as_mut().filter(|b| b.pron.is_none() && has_kana(&b.text)) {
+            b.pron = kana_to_hangul(&b.text).filter(|p| *p != b.text);
+        }
         if l.pron.is_some() || !(has_kana(&l.text) || l.text.chars().any(is_han)) {
             continue;
         }

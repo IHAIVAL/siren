@@ -1,8 +1,11 @@
 package com.oneuibook.siren.next.browse
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.rememberDeferredTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -17,19 +20,27 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.res.stringResource
 import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.ci.FrameStats
+import com.oneuibook.siren.next.ui.LocalMenus
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
-import dev.chrisbanes.haze.hazeSource
+import com.oneuibook.siren.next.look.glassSource
 import dev.chrisbanes.haze.rememberHazeState
 import java.io.File
 
@@ -49,8 +60,10 @@ fun BrowseHost(
     cover: List<Int> = emptyList(),
     /** false: the shell draws [ItemSheets] itself, over the player too (the plateau's ＋ and ⋮). */
     sheets: Boolean = true,
-    /** true while the pages are out of sight under something opaque (the full player): home's glow stops breathing. */
+    /** true while the pages are under the player, or it is on its way over them: what moves on them by itself (home's glow, the playing song's bars) holds. */
     paused: () -> Boolean = { false },
+    /** The player stands open over all of the pages (true), or is shut (false); null on its way: they stay as they are ([PageFlow.beneath]). */
+    beneath: () -> Boolean? = { false },
 ) {
     val ctx = LocalContext.current
     LaunchedEffect(Unit) { if (Images.dir == null) Images.dir = File(ctx.cacheDir, "browse_img") }
@@ -62,18 +75,37 @@ fun BrowseHost(
     val holder = rememberSaveableStateHolder()
     val wash = rememberWash(if (m.prefs.getBoolean(AlbumWash.PREF, true)) cover else emptyList(), dark)
     val itemMenu: (BrowseItem) -> Unit = remember(m) { { m.menu.open(it) } }
-    CompositionLocalProvider(LocalLook provides look, LocalItemMenu provides itemMenu) {
+    CompositionLocalProvider(LocalLook provides look, LocalItemMenu provides itemMenu, LocalTileGrow provides m.grow) {
         val stack = m.stack()
+        // (b32, user "화면 전환될때마다 홈화면 1프레임씩 뜸": the page was looked up in the stack as it is NOW, so after a
+        // pop the page still fading out had no route left and drew the tab's first page, home, for its whole exit;
+        // the route is part of what is shown, so a leaving page stays itself)
+        val key = Shown(m.tab, stack.size, stack.lastOrNull())
+        // (3.15.0: a page opened from a tile grows out of it and goes back into it, [TileGrow]; while a finger swipes
+        // back, the page under it is made ready behind the one on top, which stays the one shown. 3.16.1: a page is made
+        // ready before its way starts, [PageFlow])
+        val flow = remember(m) { PageFlow(key, m.grow).also { m.flow = it } }
+        flow.hz = LocalView.current.display?.refreshRate?.takeIf { it >= 30f } ?: 60f
+        flow.paused = paused
+        flow.want(key)
+        flow.keep(if (stack.isEmpty()) null else Shown(m.tab, stack.size - 1, stack.getOrNull(stack.size - 2)))
+        LaunchedEffect(flow, beneath) { snapshotFlow(beneath).collect { b -> if (b != null) flow.beneath = b } }
+        LaunchedEffect(flow.making) { flow.made() }
+        LaunchedEffect(flow.missing) { flow.fill() }
+        LaunchedEffect(m.grow.ways) { m.grow.look() }
+        val ui = rememberCoroutineScope()
+        val peek = remember(flow) { BackPeek(m, flow, ui) }
         // (2.5.1 A-1: home's glow brightens and dims slowly while home's own page is showing and the wash is on)
-        val homeShown = m.tab == Tab.HOME && stack.isEmpty() && wash.any { it.alpha > 0f }
+        val homeShown = m.tab == Tab.HOME && stack.isEmpty()
         val shown by rememberUpdatedState(homeShown)
-        val breath = rememberWashBreath { shown && !paused() }
-        BackHandler(enabled = stack.isNotEmpty() || m.accountOpen || m.menu.item != null || m.menu.picking != null || m.menu.sharing != null || m.menu.asking != null || m.tab == Tab.SEARCH) {
+        val home = remember { Shown(Tab.HOME, 0, null) }
+        val breath = rememberWashBreath { shown && !paused() && flow.stands(home) && wash.seen }
+        // (a menu or a sheet over the pages takes Back itself, whichever of them was put on the screen last; so does the
+        // player standing open over all of them)
+        val over by remember(beneath) { derivedStateOf { beneath() == true } }
+        com.oneuibook.siren.next.ui.Own { PeekingBackHandler(peek, enabled = !over && LocalMenus.current?.open != true && (stack.isNotEmpty() || m.accountOpen || m.tab == Tab.SEARCH)) {
+            m.grow.asks()
             when {
-                m.menu.asking != null -> m.menu.answer(false)
-                m.menu.sharing != null -> { m.menu.sharing = null; m.menu.unlike = null }
-                m.menu.picking != null -> m.menu.picking = null
-                m.menu.item != null -> m.menu.close()
                 m.accountOpen -> m.accountOpen = false
                 // (the search field's page: Back closes the sources' menu, then drops the picked kind (S2), then leaves
                 // search as its ✕ does, old onExitSearch)
@@ -81,31 +113,41 @@ fun BrowseHost(
                 // (b32, user "가사에서 뒤로 가기 하고 싶은데 설정만 뒤로 가짐")
                 else -> if (m.backFirst?.invoke() != true) m.back()
             }
-        }
+            peek.done()
+        } }
         // (user 12-13 "공용플리 직접 곡추가": while songs are picked for a shared playlist, the search tab's rows are check
         // boxes, its pages leave room at the foot for the pick bar, and the bar is the bottom bar's glass over them)
         val pick = m.songPick?.takeIf { m.tab == Tab.SEARCH }
         val pickBack = rememberHazeState()
         val pagePad = remember(padding, pick == null) { if (pick == null) padding else FootPadding(padding) { padding.calculateBottomPadding() + SongPick.ROOM_DP.dp } }
         Box(modifier) {
-            // (b32, user "화면 전환될때마다 홈화면 1프레임씩 뜸": the page was looked up in the stack as it is NOW, so after a
-            // pop the page still fading out had no route left and drew the tab's first page, home, for its whole exit;
-            // the route is part of what is shown, so a leaving page stays itself)
-            val key = Shown(m.tab, stack.size, stack.lastOrNull())
             val ease = CubicBezierEasing(0.2f, 0f, 0f, 1f)
-            AnimatedContent(key, Modifier.fillMaxSize().then(if (pick != null) Modifier.hazeSource(pickBack) else Modifier), transitionSpec = {
+            val pages = rememberDeferredTransition(flow.state, "pages")
+            LaunchedEffect(pages.currentState, pages.targetState, flow.peeked) { if (flow.still) flow.rest() }
+            // (begun anew as the way starts: after the way's own clock, whose frames it goes by)
+            LaunchedEffect(flow.busy, flow.still) { flow.land() }
+            DisposableEffect(flow) { onDispose { flow.left() } }
+            pages.AnimatedContent(Modifier.fillMaxSize().onPlaced { m.grow.pane = it }.then(if (pick != null) Modifier.glassSource(pickBack) else Modifier), transitionSpec = {
                 val forward = targetState.tab == initialState.tab && targetState.depth > initialState.depth
                 val back = targetState.tab == initialState.tab && targetState.depth < initialState.depth
-                when {
-                    forward -> (slideInHorizontally(tween(350, easing = ease)) { it / 4 } + fadeIn(tween(250))) togetherWith fadeOut(tween(200))
-                    back -> fadeIn(tween(250)) togetherWith (slideOutHorizontally(tween(300, easing = ease)) { it / 4 } + fadeOut(tween(200)))
-                    else -> fadeIn(tween(180)) togetherWith fadeOut(tween(120))
-                }
-            }, label = "pages") { (tab, depth, route) ->
-                @Suppress("NAME_SHADOWING") val padding = pagePad
+                val z = flow.height(targetState)
+                // (which page is let go of is [PageFlow]'s to say, not the way's)
+                val stay = ExitTransition.KeepUntilTransitionsFinished
+                // (a page being made ready stands where it will be; how it comes is chosen when it does)
+                val waits = targetState == flow.state.pendingTargetState
+                if (waits || m.grow.rises(initialState, targetState) || m.grow.rises(targetState, initialState)) ContentTransform(EnterTransition.None, stay, z, null)
+                else when {
+                    forward -> (slideInHorizontally(tween(350, easing = ease)) { it / 4 } + fadeIn(tween(250))) togetherWith fadeOut(tween(200)) + stay
+                    back -> fadeIn(tween(250)) togetherWith slideOutHorizontally(tween(300, easing = ease)) { it / 4 } + fadeOut(tween(200)) + stay
+                    else -> fadeIn(tween(180)) togetherWith fadeOut(tween(120)) + stay
+                }.apply { targetContentZIndex = z }
+            }) { me -> GrownPage(m.grow, flow, me, pages) {
+                val (tab, depth, route) = me
+                @Suppress("NAME_SHADOWING") val padding = whileSeen(pagePad)
                 // the wash behind home and explore, and every page opened from explore (old AlbumTint / Page.albumWash)
                 val washed = tab == Tab.EXPLORE || (tab == Tab.HOME && route == null)
-                holder.SaveableStateProvider("$tab/$depth/${route?.hashCode() ?: 0}") { CompositionLocalProvider(LocalWash provides if (washed) wash else null, LocalWashBreath provides if (tab == Tab.HOME && route == null) breath else null,
+                val t0 = FrameStats.begin(if (route == null) "root.compose" else "page.compose")
+                holder.SaveableStateProvider("$tab/$depth/${route?.hashCode() ?: 0}") { CompositionLocalProvider(LocalWash provides if (washed) rememberPageWash(wash) else null, LocalWashBreath provides if (tab == Tab.HOME && route == null) breath else null,
                     LocalCardGlass provides (tab == Tab.HOME && route == null), LocalSongPick provides if (tab == Tab.SEARCH) pick else null) {
                     // (내 기기 음악: its own home, explore, library and lists, old `if (LocalMusic.on()) localHome(p)`)
                     val local = m.source == com.oneuibook.siren.next.state.Source.LOCAL && m.local != null
@@ -133,7 +175,8 @@ fun BrowseHost(
                         Tab.SETTINGS -> com.oneuibook.siren.next.settings.SettingsPage(m, a, "main", padding, root = true)
                     } else Page(m, a, route, padding)
                 } }
-            }
+                FrameStats.end(if (route == null) "root.compose" else "page.compose", t0)
+            } }
             if (pick != null) PickBar(pick, pickBack, cover.takeIf { it.size >= 2 },
                 Modifier.align(Alignment.BottomCenter).pageStart(LocalPageHead.current).padding(remember(padding) { FootPadding(PaddingValues(horizontal = 12.dp)) { padding.calculateBottomPadding() + 10.dp } }),
                 onAdd = { m.finishPick() }, onCancel = { m.closeSearch() })

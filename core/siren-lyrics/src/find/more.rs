@@ -76,7 +76,7 @@ fn seconds(name: &str, ms: i64) -> String {
     }
 }
 
-/// The mirror that answered last, asked first (process-wide, as upstream).
+/// The mirror that answered last, asked alone first (process-wide).
 static LAST_GOOD: Mutex<Option<String>> = Mutex::new(None);
 
 pub fn last_good() -> Option<String> {
@@ -95,8 +95,10 @@ pub fn mirrors() -> Vec<&'static str> {
     l
 }
 
-/// LyricsPlus, the YouLy+ backend on volunteer mirrors: every mirror asked at once, the first good answer wins and its
-/// mirror is asked first next time. Syllables marked as background vocals are left out, as the TTML reader does.
+/// LyricsPlus, the YouLy+ backend on volunteer mirrors: the first good answer wins, and its mirror is asked alone next
+/// time, the others only when it fails or takes longer than [LyricsPlus::ALONE_MS] (12-24: five of the six are gone, and
+/// every lookup asked them all). It hands on others' lyrics, Apple's most often: which ones is in the name shown.
+/// Syllables marked as background vocals are left out.
 pub struct LyricsPlus {
     pub http: Arc<dyn Http>,
     pub isrc_of: Option<Ask>,
@@ -105,6 +107,8 @@ pub struct LyricsPlus {
 
 impl LyricsPlus {
     pub const WAIT_MS: u64 = 5500;
+    /// How long the last good mirror has before the others are asked too (my default).
+    pub const ALONE_MS: u64 = 1200;
 }
 
 impl Provider for LyricsPlus {
@@ -127,23 +131,38 @@ impl Provider for LyricsPlus {
             + &asked("album", &q.album)
             + &asked("isrc", &isrc);
         let (tell, told) = channel();
-        for host in mirrors() {
+        let ask = |host: &'static str| {
             let (http, tell, url) = (self.http.clone(), tell.clone(), format!("https://{host}{path}"));
             Later::start(move || {
                 let r = get(&*http, &url).and_then(|b| lyrics_plus(&b));
                 // (nobody waits any more: another mirror was first)
                 let _ = tell.send((host, r));
             });
-        }
-        drop(tell);
+        };
         let end = Instant::now() + Duration::from_millis(self.wait_ms);
-        loop {
-            let left = end.checked_duration_since(Instant::now())?;
-            if let (host, Some(r)) = told.recv_timeout(left).ok()? {
-                set_last_good(Some(host.to_string()));
-                return with_length(Some(r), self.name(), q.duration_ms);
-            }
+        let hosts = mirrors();
+        let alone = usize::from(last_good().is_some());
+        hosts[..alone].iter().for_each(|h| ask(h));
+        // (what the mirror asked alone said in time)
+        let first = (alone > 0).then(|| told.recv_timeout(Duration::from_millis(Self::ALONE_MS)).ok());
+        let mut good = first.flatten().filter(|(_, r)| r.is_some());
+        if good.is_none() {
+            hosts[alone..].iter().for_each(|h| ask(h));
+            drop(tell);
         }
+        while good.is_none() {
+            let left = end.checked_duration_since(Instant::now())?;
+            good = Some(told.recv_timeout(left).ok()?).filter(|(_, r)| r.is_some());
+        }
+        let (host, r) = good?;
+        set_last_good(Some(host.to_string()));
+        let whose = r.as_ref().map_or("", |r| &r.source);
+        let name = if whose.is_empty() {
+            self.name()
+        } else {
+            format!("{} ({whose})", self.name())
+        };
+        with_length(r, name, q.duration_ms)
     }
 }
 

@@ -16,6 +16,7 @@ import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ui.Glyph
 import com.oneuibook.siren.next.ui.MenuEntry
 import com.oneuibook.siren.next.ui.MenuHost
+import com.oneuibook.siren.next.ui.SongInfoLoad
 
 /**
  * The player's menus, each the 0.20.0 one (docs/NEXT_FIX_PLAN.md 17–20), shown through the one [MenuHost]:
@@ -174,7 +175,10 @@ class PlayerMenus(
             menu.say(R.string.ytm_disliked_skip)
             app.play.next()
         }
-        if (item != null && ItemMenu.webUrl(uri) != null) e += MenuEntry(str(R.string.share), BIcon.LINK) { if (!ItemMenu.share(activity, item)) menu.say(R.string.action_failed) }
+        // (3.16.0, UNIFIED_GAPS_PLAN 1 item 4: a YouTube Music song by its own page, a file by the same song's where that is known)
+        SongInfoLoad.itemOf(app, t)?.let { ItemMenu.shareable(app.browse.elsewhere, it) }?.let { shared ->
+            e += MenuEntry(str(R.string.share), BIcon.LINK) { if (!ItemMenu.share(activity, shared)) menu.say(R.string.action_failed) }
+        }
         e += MenuEntry(str(R.string.up_next), BIcon.LIST) { openQueue() }
         // (Canvas, T3: on every screen, only for a song with a clip; the two-column player has no tap for it)
         // (2.9.5: a Canvas clip under the Canvas setting, a moving cover under its own switch)
@@ -197,10 +201,10 @@ class PlayerMenus(
         }
         // (user 12-08 "플레이어에서 캔버스 끄기 삼점매뉴 안에(일시적)": every song, this run of the app only; back on from here)
         canvasForNow()?.let { e += it }
-        e += MenuEntry(str(R.string.queue_save), BIcon.PLAYLIST_GO) {
+        // (a Spotify playlist takes Spotify's songs only: a queue with others in it goes whole into a shared one, below)
+        if (app.store.value.let { s -> (s.upNext + t).all { it.id.source == Source.SPOTIFY } }) e += MenuEntry(str(R.string.queue_save), BIcon.PLAYLIST_GO) {
             val s = app.store.value
-            val uris = (listOfNotNull(s.track?.takeIf { it.id.source == Source.SPOTIFY }?.let { "spotify:track:" + it.id.local }) +
-                s.upNext.filter { it.id.source == Source.SPOTIFY }.map { "spotify:track:" + it.id.local }).distinct()
+            val uris = (listOfNotNull(s.track) + s.upNext).filter { it.id.source == Source.SPOTIFY }.map { "spotify:track:" + it.id.local }.distinct()
             val name = s.context.name.ifEmpty {
                 str(R.string.queue_save_name, java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date()))
             }

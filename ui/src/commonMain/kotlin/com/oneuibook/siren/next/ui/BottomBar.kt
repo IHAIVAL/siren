@@ -64,6 +64,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.focus.focusRequester
@@ -88,9 +89,11 @@ import com.oneuibook.siren.next.browse.BrowseModel
 import com.oneuibook.siren.next.browse.NavTabs
 import com.oneuibook.siren.next.browse.PillPlace
 import com.oneuibook.siren.next.browse.Tab
+import com.oneuibook.siren.next.browse.collectWhileSeen
 import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.layout.lerp
 import kotlin.math.abs
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 
 /** The most frames the keyboard's way up is watched for (a second at 240 Hz and some). */
@@ -121,9 +124,15 @@ fun BottomBar(
     backdrop: dev.chrisbanes.haze.HazeState? = null,
     /** The player has grown over the music bar: the bar is not drawn (it keeps its place; read as it is drawn). */
     miniCovered: () -> Boolean = { false },
+    /** A finger went down on the music bar, where it opens the player (not on ▶). */
+    onMiniDown: () -> Unit = {},
+    /** How far the tabs have gone down out of the window under the player coming over it, 0..1 (read as the bar is drawn). */
+    sink: () -> Float = { 0f },
+    /** Not so while the player stands open over all of it: it stays made, and nothing is done for it. */
+    seen: () -> Boolean = { true },
 ) {
     androidx.compose.runtime.SideEffect { com.oneuibook.siren.next.browse.Composed.bars++ }
-    val s by app.store.state.collectAsState()
+    val s by app.store.state.collectWhileSeen(seen)
     val ready by app.art.ready.collectAsState()
     val places by m.nav.places.collectAsState()
     val searchLeft by m.nav.searchLeft.collectAsState()
@@ -165,8 +174,10 @@ fun BottomBar(
     typing.Watch()
     val motion = rememberFieldMotion(m.search, { typing.on }, { m.search.text.isNotEmpty() })
     val hz = androidx.compose.ui.platform.LocalView.current.display?.refreshRate?.takeIf { it >= 30f } ?: 60f
-    LaunchedEffect(searchOn) {
-        if (searchOn) {
+    val focusOf = androidx.compose.ui.platform.LocalFocusManager.current
+    LaunchedEffect(searchOn, seen) { snapshotFlow(seen).collectLatest { on ->
+        if (!on) { if (typing.on) focusOf.clearFocus(force = true) }
+        else if (searchOn) {
             val where = com.oneuibook.siren.next.browse.SearchTrace.Where(com.oneuibook.siren.next.browse.SearchTrace.opens(),
                 results = m.search.committed != null, playing = app.store.value.playback.playing)
             withFrameMillis { }; runCatching { focus.requestFocus() }; keys?.show()
@@ -179,7 +190,7 @@ fun BottomBar(
             val cost = com.oneuibook.siren.next.browse.SearchTrace.Cost.of(com.oneuibook.siren.next.ci.FrameStats.between(frames.from, frames.to), (1e9 / hz).toLong())
             com.oneuibook.siren.next.browse.SearchTrace.rose(frames.result(cost, where))
         } else keys?.hide()
-    }
+    } }
     val first = places.firstOrNull() ?: NavTabs.HOME
     val labels = slots.map { k -> if (k == "search") ctx.getString(R.string.search) else ctx.getString(NavTabs.label(k, m.mode)) }
     val icons = slots.map { k -> if (k == "search") BIcon.SEARCH else NavTabs.icon(k, m.mode) }
@@ -188,10 +199,13 @@ fun BottomBar(
     val trackImg = remember(art) { art?.asImageBitmap() }
     val artImg = if (opening != null) rememberPicture(opening.thumb) else trackImg
     var now by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
-    LaunchedEffect(s.playback.playing) { while (s.playback.playing) { withFrameMillis { }; now = android.os.SystemClock.elapsedRealtime(); kotlinx.coroutines.delay(250) } }
+    LaunchedEffect(s.playback.playing, seen) { if (s.playback.playing) snapshotFlow(seen).collectLatest { on ->
+        while (on) { withFrameMillis { }; now = android.os.SystemClock.elapsedRealtime(); kotlinx.coroutines.delay(250) }
+    } }
     val pos = if (opening != null) 0L else s.playback.positionAt(now)
     val dur = if (opening != null) opening.durationMs else s.playback.durationMs
     val going = opening != null || s.playback.playing
+    val pauseK = playPause(going)
     val measurer = rememberTextMeasurer()
 
     // (b25, user "홈 스크롤이 안됨": the touches are taken only on the bar's band at the foot, never over the pages above it)
@@ -199,6 +213,8 @@ fun BottomBar(
     val downAt = remember { arrayOf(Offset.Zero) }
     val geoNow = rememberUpdatedState(g)
     val bandNow = rememberUpdatedState(band)
+    val showNow = rememberUpdatedState(miniShow)
+    val downNow = rememberUpdatedState(onMiniDown)
     val dragNow = rememberUpdatedState(onOpenDrag)
     val releaseNow = rememberUpdatedState(onOpenRelease)
     val view = androidx.compose.ui.platform.LocalView.current
@@ -236,7 +252,11 @@ fun BottomBar(
         // where the finger went down (the drag below learns of it only once it has moved past the touch slop, by which
         // time a quick flick up from the bar has left the bar's band)
         .pointerInput(Unit) {
-            awaitEachGesture { downAt[0] = awaitFirstDown(requireUnconsumed = false).position }
+            awaitEachGesture {
+                downAt[0] = awaitFirstDown(requireUnconsumed = false).position
+                val x = downAt[0].x / density; val y = downAt[0].y / density + bandNow.value
+                if (showNow.value > 0.5f && geoNow.value.mini?.let { x >= it.l && x < it.r - 14f - 40f && y in it.t..it.b } == true) downNow.value()
+            }
         }
         .pointerInput(Unit) {
             // (keyed on nothing: while the player rises the pages under it shrink and the bar's geometry changes; a new
@@ -295,7 +315,9 @@ fun BottomBar(
                     CornerRadius(minOf(b.h / 2f, Dock.CARD_R) * k)))
             }
         }
+        val sunk = { sink() * (heightDp - all.t) * k }
         Box(Modifier.offset(all.l.dp, all.t.dp).requiredSize(all.w.coerceAtLeast(0f).dp, all.h.coerceAtLeast(0f).dp)
+            .graphicsLayer { translationY = sunk(); alpha = if (sink() >= 1f) 0f else 1f }
             .frosted(backdrop, barShape, dark, wash = glow))
         Canvas(Modifier.fillMaxSize()) {
             Dock.drawn = g
@@ -329,7 +351,7 @@ fun BottomBar(
                             IntSize((artS * dp).toInt(), (artS * dp).toInt()), alpha = miniShow)
                     } else drawRoundRect(Color(0x33FFFFFF), Offset(ax * dp, ay * dp), Size(artS * dp, artS * dp), CornerRadius(artR * dp), alpha = miniShow)
                     val playCx = mini.r - 14f - 20f
-                    drawGlyph(if (going) Glyph.PAUSE else Glyph.PLAY, playCx * dp, mini.cy * dp, (if (going) 22f else 21f) * dp, fg.copy(alpha = miniShow))
+                    drawPlayPause(pauseK.value, playCx * dp, mini.cy * dp, (21f + pauseK.value) * dp, fg.copy(alpha = miniShow))
                     val tx = ax + artS + 10f
                     val avail = playCx - 20f - tx - 4f
                     val timed = dur > 0 && avail > 120f
@@ -342,54 +364,56 @@ fun BottomBar(
                 }
                 // (no rim of its own: its edge is the glass's, as the pill's; design C keeps the bottom bar's border)
             }
-            // the tab pill (and, folded, the first tab's button)
-            val pill = g.pill
-            val searchK = searchNow.value
-            val tabsA = (1f - collapse * 2.2f).coerceIn(0f, 1f) * (1f - searchK * 2.4f).coerceIn(0f, 1f)
-            val slotW = (pill.w - 10f) / slots.size
-            val lensCx = pill.l + 5f + slotW * (lens + 0.5f)
-            val th = pill.h - 10f
-            Dock.drawnLens = if (selected >= 0 && tabsA > 0.01f) lensCx else Float.NaN
-            if (selected >= 0 && tabsA > 0.01f) {
-                val lr = minOf(th / 2f, Dock.CARD_R - 6f)
-                drawRoundRect(accent.copy(alpha = (if (dark) 0.24f else 0.14f) * tabsA), Offset((lensCx - slotW / 2f) * dp, (pill.cy - th / 2f) * dp),
-                    Size(slotW * dp, th * dp), CornerRadius(lr * dp))
-            }
-            fun tabs(col: Color) = slots.indices.forEach { i ->
-                val cx = pill.l + 5f + slotW * (i + 0.5f)
-                drawIntoCanvas { BIcons.draw(it.androidCanvas, icons[i], cx * dp, (pill.cy - 7.5f) * dp, 23f * dp, col.toArgb()) }
-                text(measurer, labels[i], cx, pill.cy + (if (g.tablet) 17f else 18.5f), slotW - 4f, 12f, col,
-                    if (i == selected) FontWeight.Bold else FontWeight.Medium, center = true)
-            }
-            if (tabsA > 0.01f) {
-                // (old drawTabs: the glyphs in ink, and their accent copy only under the capsule, so the colour moves with it)
-                tabs(ink(dark).copy(alpha = tabsA))
-                if (selected >= 0) clipRect((lensCx - slotW / 2f) * dp, (pill.cy - th / 2f) * dp,
-                    (lensCx + slotW / 2f) * dp, (pill.cy + th / 2f) * dp) { tabs(accent.copy(alpha = tabsA)) }
-            }
-            // (search mode: the glyph at the field's left, ✕ at the pill's right end, old drawTabs' G style; while the
-            // field is typed in the glyph takes the accent and the glass is a shade lighter, and the ✕ stands on a soft
-            // ground of its own once there is something to take away)
-            val sa = ((searchK - 0.25f) / 0.75f).coerceIn(0f, 1f)
-            if (sa > 0.01f) {
-                val on = motion.on
-                val has = motion.has
-                if (on > 0f) drawRoundRect(Color.White.copy(alpha = (if (dark) 0.05f else 0.30f) * on * sa), Offset(pill.l * dp, pill.t * dp), Size(pill.w * dp, pill.h * dp), CornerRadius(cardR(pill)))
-                val cx = pill.r - Dock.SEARCH_CLOSE_IN
-                if (has > 0f) drawRoundRect(ink(dark).copy(alpha = clearGround(dark) * has * sa), Offset((cx - 16f) * dp, (pill.cy - 16f) * dp), Size(32f * dp, 32f * dp), CornerRadius(11f * dp))
-                drawIntoCanvas {
-                    BIcons.draw(it.androidCanvas, BIcon.SEARCH, (pill.l + 25f) * dp, pill.cy * dp, 20f * dp,
-                        androidx.compose.ui.graphics.lerp(ink2(dark), accent, on).copy(alpha = sa).toArgb())
-                    BIcons.draw(it.androidCanvas, BIcon.CLOSE, cx * dp, pill.cy * dp, (18f - 3f * has) * dp,
-                        androidx.compose.ui.graphics.lerp(ink2(dark), ink(dark), has).copy(alpha = sa).toArgb())
+            translate(top = sunk()) {
+                // the tab pill (and, folded, the first tab's button)
+                val pill = g.pill
+                val searchK = searchNow.value
+                val tabsA = (1f - collapse * 2.2f).coerceIn(0f, 1f) * (1f - searchK * 2.4f).coerceIn(0f, 1f)
+                val slotW = (pill.w - 10f) / slots.size
+                val lensCx = pill.l + 5f + slotW * (lens + 0.5f)
+                val th = pill.h - 10f
+                Dock.drawnLens = if (selected >= 0 && tabsA > 0.01f) lensCx else Float.NaN
+                if (selected >= 0 && tabsA > 0.01f) {
+                    val lr = minOf(th / 2f, Dock.CARD_R - 6f)
+                    drawRoundRect(accent.copy(alpha = (if (dark) 0.24f else 0.14f) * tabsA), Offset((lensCx - slotW / 2f) * dp, (pill.cy - th / 2f) * dp),
+                        Size(slotW * dp, th * dp), CornerRadius(lr * dp))
                 }
-            }
-            val fa = ((collapse - 0.35f) / 0.65f).coerceIn(0f, 1f)
-            if (fa > 0.01f) {
-                drawIntoCanvas { BIcons.draw(it.androidCanvas, BIcon.SEARCH, pill.cx * dp, pill.cy * dp, 24f * dp, ink(dark).copy(alpha = fa).toArgb()) }
-                g.foldTab?.let { ft ->
-                    val on = NavTabs.tabOf(first) == m.tab
-                    drawIntoCanvas { BIcons.draw(it.androidCanvas, NavTabs.icon(first, m.mode), ft.cx * dp, ft.cy * dp, 24f * dp, (if (on) accent else ink(dark)).copy(alpha = fa).toArgb()) }
+                fun tabs(col: Color) = slots.indices.forEach { i ->
+                    val cx = pill.l + 5f + slotW * (i + 0.5f)
+                    drawIntoCanvas { BIcons.draw(it.androidCanvas, icons[i], cx * dp, (pill.cy - 7.5f) * dp, 23f * dp, col.toArgb()) }
+                    text(measurer, labels[i], cx, pill.cy + (if (g.tablet) 17f else 18.5f), slotW - 4f, 12f, col,
+                        if (i == selected) FontWeight.Bold else FontWeight.Medium, center = true)
+                }
+                if (tabsA > 0.01f) {
+                    // (old drawTabs: the glyphs in ink, and their accent copy only under the capsule, so the colour moves with it)
+                    tabs(ink(dark).copy(alpha = tabsA))
+                    if (selected >= 0) clipRect((lensCx - slotW / 2f) * dp, (pill.cy - th / 2f) * dp,
+                        (lensCx + slotW / 2f) * dp, (pill.cy + th / 2f) * dp) { tabs(accent.copy(alpha = tabsA)) }
+                }
+                // (search mode: the glyph at the field's left, ✕ at the pill's right end, old drawTabs' G style; while the
+                // field is typed in the glyph takes the accent and the glass is a shade lighter, and the ✕ stands on a soft
+                // ground of its own once there is something to take away)
+                val sa = ((searchK - 0.25f) / 0.75f).coerceIn(0f, 1f)
+                if (sa > 0.01f) {
+                    val on = motion.on
+                    val has = motion.has
+                    if (on > 0f) drawRoundRect(Color.White.copy(alpha = (if (dark) 0.05f else 0.30f) * on * sa), Offset(pill.l * dp, pill.t * dp), Size(pill.w * dp, pill.h * dp), CornerRadius(cardR(pill)))
+                    val cx = pill.r - Dock.SEARCH_CLOSE_IN
+                    if (has > 0f) drawRoundRect(ink(dark).copy(alpha = clearGround(dark) * has * sa), Offset((cx - 16f) * dp, (pill.cy - 16f) * dp), Size(32f * dp, 32f * dp), CornerRadius(11f * dp))
+                    drawIntoCanvas {
+                        BIcons.draw(it.androidCanvas, BIcon.SEARCH, (pill.l + 25f) * dp, pill.cy * dp, 20f * dp,
+                            androidx.compose.ui.graphics.lerp(ink2(dark), accent, on).copy(alpha = sa).toArgb())
+                        BIcons.draw(it.androidCanvas, BIcon.CLOSE, cx * dp, pill.cy * dp, (18f - 3f * has) * dp,
+                            androidx.compose.ui.graphics.lerp(ink2(dark), ink(dark), has).copy(alpha = sa).toArgb())
+                    }
+                }
+                val fa = ((collapse - 0.35f) / 0.65f).coerceIn(0f, 1f)
+                if (fa > 0.01f) {
+                    drawIntoCanvas { BIcons.draw(it.androidCanvas, BIcon.SEARCH, pill.cx * dp, pill.cy * dp, 24f * dp, ink(dark).copy(alpha = fa).toArgb()) }
+                    g.foldTab?.let { ft ->
+                        val on = NavTabs.tabOf(first) == m.tab
+                        drawIntoCanvas { BIcons.draw(it.androidCanvas, NavTabs.icon(first, m.mode), ft.cx * dp, ft.cy * dp, 24f * dp, (if (on) accent else ink(dark)).copy(alpha = fa).toArgb()) }
+                    }
                 }
             }
         }
@@ -398,7 +422,7 @@ fun BottomBar(
             val p = g.pill
             SearchField(m.search, scopeLabel(m.search.scope(m.mode)), motion, typing, dark, accent, { typing.away(); keysNow.value?.hide() }, Modifier.offset((p.l + Dock.SEARCH_FIELD_IN).dp, (p.cy - 24f).dp)
                 .requiredSize((p.w - Dock.SEARCH_FIELD_IN - Dock.SEARCH_CLOSE_W).coerceAtLeast(1f).dp, 48.dp)
-                .graphicsLayer { alpha = ((searchNow.value - 0.4f) / 0.6f).coerceIn(0f, 1f) }
+                .graphicsLayer { translationY = sunk(); alpha = ((searchNow.value - 0.4f) / 0.6f).coerceIn(0f, 1f) }
                 .focusRequester(focus).testTag(Dock.TAG_SEARCH_FIELD))
         }
         if (com.oneuibook.siren.next.ci.Ci.on) {

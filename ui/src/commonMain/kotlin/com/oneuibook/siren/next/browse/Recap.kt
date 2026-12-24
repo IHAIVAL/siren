@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -48,6 +47,9 @@ import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.playlist.UnifiedPlaylists
+import com.oneuibook.siren.next.state.Track
+import com.oneuibook.siren.next.state.TrackId
 import org.json.JSONArray
 import java.util.Locale
 
@@ -82,24 +84,30 @@ fun recapTime(ctx: android.content.Context, ms: Long): String =
 
 /**
  * Recap (old RecapPage): Spotify / local switch, the period chips, a hero card, then the top artists (ranked), songs and
- * (local) albums or (Spotify) its own recap playlists. [Route.Recap.local]: open on the local side.
+ * (local) albums or (Spotify) its own recap playlists. [Route.Recap.local]: open on the local side. While every source is one
+ * (통합), or [Route.Recap.all], a page of the app's plays of all of them stands first.
  */
 @Composable
 fun RecapPage(m: BrowseModel, a: BrowseActions, r: Route.Recap, padding: PaddingValues, root: Boolean = false) {
     val ctx = LocalContext.current
-    var mode by rememberSaveable { mutableIntStateOf(if (r.local || !m.loggedIn()) 2 else 0) }
-    var period by rememberSaveable { mutableIntStateOf(2) }
+    val all = m.unified || r.all
+    var mode by rememberSaveable { mutableIntStateOf(if (all) ALL else if (r.local || !m.loggedIn()) 2 else 0) }
+    var period by rememberSaveable { mutableIntStateOf(r.period) }
     // (2.0.0 item 10 T2: Spotify's own history, once brought in; read off the main thread)
     var history by remember { mutableStateOf<RecapStore.ImportInfo?>(null) }
     var years by remember { mutableStateOf<List<String>>(emptyList()) }
-    LaunchedEffect(m.refresh) {
+    PageEffect(m.refresh) {
         val got = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { RecapStore.importInfo(ctx) to RecapStore.historyYears(ctx) }
-        history = got.first; years = got.second
+        whenLanded { history = got.first; years = got.second }
     }
     PageFrame(stringResource(R.string.recap_title), padding, onBack = if (root) null else ({ m.back() }),
         avatar = if (root) ({ AccountButton(m) }) else null, titleExtra = if (mode == 0) ({ WrappedPill() }) else null) {
         item(key = "src") {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 8.dp)) {
+                if (all) {
+                    SegPill(stringResource(R.string.recap_every), mode == ALL, Modifier.weight(1f)) { mode = ALL; period = minOf(period, 2) }
+                    Spacer(Modifier.width(6.dp))
+                }
                 SegPill("Spotify", mode == 0, Modifier.weight(1f)) { mode = 0; period = minOf(period, 2) }
                 Spacer(Modifier.width(6.dp))
                 if (history != null) {
@@ -120,7 +128,7 @@ fun RecapPage(m: BrowseModel, a: BrowseActions, r: Route.Recap, padding: Padding
             }
         }
         when {
-            mode == 2 -> item(key = "local$period") { LocalRecap(m, a, RecapStore.Period.entries[period]) }
+            mode == 2 || mode == ALL -> item(key = "local$mode$period") { LocalRecap(m, a, RecapStore.Period.entries[period], all = mode == ALL) }
             mode == 1 && history != null -> item(key = "history$period") {
                 val prefix = when (period) {
                     0 -> RecapStore.ym(); 1 -> RecapStore.ym().take(4); 2 -> null
@@ -162,7 +170,7 @@ private fun SpotifyRecap(m: BrowseModel, a: BrowseActions, period: Int) {
         is Loaded.Failed -> LoadFailed(got) { attempt++ }
         is Loaded.Ok -> Column {
             val (tracks, artists, pls) = got.value
-            LaunchedEffect(tracks) { m.liked.check(tracks.map { it.id }) }
+            PageEffect(tracks) { m.liked.check(tracks.map { it.id }) }
             if (tracks.isEmpty() && artists.isEmpty() && pls.isEmpty()) { MessageCard(BIcon.RECAP, stringResource(R.string.recap_empty)); return@Column }
             val label = stringResource(listOf(R.string.chart_short, R.string.chart_medium, R.string.chart_long)[period])
             HeroCard(stringResource(R.string.recap_spotify), label, ctx.getString(R.string.n_tracks, tracks.size), artists.firstOrNull()?.title.orEmpty())
@@ -187,13 +195,17 @@ private fun SpotifyRecap(m: BrowseModel, a: BrowseActions, period: Int) {
 
 /** How many of each list a recap shows. */
 private const val SHOWN = 15
+/** [RecapPage]'s page of every source's plays. */
+private const val ALL = 3
+/** The place the recap's songs of several sources play from. */
+private const val RECAP_URI = "siren:recap"
 
 @Composable
-private fun LocalRecap(m: BrowseModel, a: BrowseActions, period: RecapStore.Period) {
+private fun LocalRecap(m: BrowseModel, a: BrowseActions, period: RecapStore.Period, all: Boolean) {
     val ctx = LocalContext.current
-    val s = remember(period, m.refresh) { RecapStore.summary(ctx, period, localOnly = true, most = SHOWN) }
+    val s = remember(period, all, m.refresh) { RecapStore.summary(ctx, period, localOnly = !all, most = SHOWN) }
     if (s.totalPlays == 0) { MessageCard(BIcon.RECAP, stringResource(R.string.recap_empty)); return }
-    SummaryRecap(m, a, s, stringResource(R.string.recap_local))
+    SummaryRecap(m, a, s, stringResource(if (all) R.string.recap_every_title else R.string.recap_local))
 }
 
 /**
@@ -204,7 +216,7 @@ private fun LocalRecap(m: BrowseModel, a: BrowseActions, period: RecapStore.Peri
 private fun HistoryRecap(m: BrowseModel, a: BrowseActions, ymPrefix: String?, info: RecapStore.ImportInfo) {
     val ctx = LocalContext.current
     var s by remember { mutableStateOf<RecapStore.Summary?>(null) }
-    LaunchedEffect(ymPrefix, m.refresh) { s = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { RecapStore.history(ctx, ymPrefix, SHOWN) } }
+    PageEffect(ymPrefix, m.refresh) { val got = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { RecapStore.history(ctx, ymPrefix, SHOWN) }; whenLanded { s = got } }
     val got = s ?: run { Skeleton.TrackRows(8); return }
     Column {
         if (got.totalPlays == 0) MessageCard(BIcon.RECAP, stringResource(R.string.recap_empty))
@@ -235,8 +247,11 @@ private fun SummaryRecap(m: BrowseModel, a: BrowseActions, s: RecapStore.Summary
             val l = s.topTracks.take(SHOWN).map { e ->
                 BrowseItem("ltrack", e.id, e.uri, e.name, e.artist + " · " + ctx.getString(R.string.recap_plays, e.plays), e.art.ifEmpty { null }, durationMs = e.durationMs, albumName = e.album)
             }
-            // (a song the history only knows by name: searched for)
-            TrackCard(l, emptySet(), numbered = true) { i -> if (l[i].uri.isEmpty()) find(l[i].title + " " + s.topTracks[i].artist) else a.playUris(l.map { it.uri }.filter { it.isNotEmpty() }, l.take(i).count { it.uri.isNotEmpty() }) }
+            // (a song the history only knows by name: searched for; songs of several sources: each played where it is)
+            val songs = s.topTracks.take(SHOWN).map { e -> runCatching { UnifiedPlaylists.Entry.fromTrack(Track(TrackId(e.id), e.name, e.artist, e.album, e.durationMs, e.art.ifEmpty { null }), e.uri) }.getOrNull() }
+            TrackCard(l, emptySet(), numbered = true) { i -> if (l[i].uri.isEmpty()) find(l[i].title + " " + s.topTracks[i].artist)
+                else if (songs[i] != null && songs.filterNotNull().map { it.trackId()?.source }.distinct().size > 1) a.playSongs(songs.filterNotNull(), songs.take(i).count { it != null }, RECAP_URI, kicker, false)
+                else a.playUris(l.map { it.uri }.filter { it.isNotEmpty() }, l.take(i).count { it.uri.isNotEmpty() }) }
         }
         if (s.topAlbums.isNotEmpty()) {
             SectionTitle(stringResource(R.string.recap_top_albums))
@@ -295,9 +310,9 @@ private fun HeroCard(kicker: String, big: String, sub: String, topArtist: String
 
 /** Home's recap pill in the big title's row when it is not Wrapped's season (old addRecapPill): accent tint, icon, name. */
 @Composable
-fun RecapPill(local: Boolean, onClick: () -> Unit) {
+fun RecapPill(name: Int, onClick: () -> Unit) {
     val look = LocalLook.current
-    val label = stringResource(if (local) R.string.recap_local else R.string.recap_spotify)
+    val label = stringResource(name)
     Row(Modifier.height(32.dp).pressable(Press.BUTTON, onClick).semantics { contentDescription = label }
         .background(look.accent.copy(alpha = if (look.dark) .22f else .12f), CircleShape).padding(start = 12.dp, end = 14.dp),
         verticalAlignment = Alignment.CenterVertically) {
@@ -313,5 +328,5 @@ fun HomeTitlePill(m: BrowseModel) {
     if (m.source == Source.SPOTIFY && Wrapped.inSeason()) { WrappedPill(); return }
     if (!m.homePrefs.on("recap")) return
     val local = m.source != Source.SPOTIFY
-    RecapPill(local) { m.open(Route.Recap(local)) }
+    RecapPill(if (m.unified) R.string.recap_title else if (local) R.string.recap_local else R.string.recap_spotify) { m.open(Route.Recap(local)) }
 }

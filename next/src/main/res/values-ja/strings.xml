@@ -91,6 +91,7 @@
     <string name="lyrics_info">歌詞の出典</string>
     <string name="lyrics_info_lyrics">歌詞：%1$s</string>
     <string name="lyrics_info_trans">翻訳：%1$s</string>
+    <string name="lyrics_info_pron_made">発音: 元にない行はGoogleが自動で読んだものです（間違うことがあります）</string>
     <string name="lyrics_info_none">なし</string>
     <string name="lyrics_info_copy">この内容をコピー</string>
     <string name="lyrics_info_pinned">手動で設定: %1$s</string>
@@ -116,7 +117,7 @@
     <string name="selftest_sending">送信中…</string>
     <string name="selftest_send_limit">今日送れるレポートの上限に達しました。明日もう一度送ってください</string>
     <string name="selftest_send_auto">検査のたびに自動で送る</string>
-    <string name="selftest_relay_note">レポートはSirenの中継サーバーを通して%1$s（公開リポジトリ）の%2$sブランチに上がり、開発者に通知されます。トークン、パスワード、Cookieの値、アカウント名、Bluetooth機器名は含みません。つながらない時はzipで共有してください。</string>
+    <string name="selftest_relay_note">送ったレポートはSirenの中継サーバーを通して%1$s（公開リポジトリ）の%2$sブランチに上がり、開発者に通知されます。トークン、パスワード、Cookieの値、アカウント名は含みません。Bluetooth機器名は文章では隠しますが、画面写真には見えるまま写ります。つながらない時はテキストをコピーしてください。</string>
     <string name="selftest_notice_budget80" formatted="false">今月の要約予算の80%を使用</string>
     <string name="selftest_notice_budget">要約予算を使い切り、要約なしで送信</string>
     <string name="selftest_notice_credit">APIクレジット不足、要約なしで送信</string>

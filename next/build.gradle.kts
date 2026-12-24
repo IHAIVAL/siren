@@ -1,6 +1,10 @@
 // Siren Next (docs/APP_REWRITE.md): the whole app rebuilt in Kotlin + Compose, beside the old app/ until the swap (N14).
 // Libraries: Kotlin standard library, Compose and other official AndroidX only (user 12-05); anything else needs approval.
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.security.MessageDigest
 import java.util.Properties
+import java.util.zip.ZipFile
 import org.gradle.process.ExecOperations
 
 plugins {
@@ -13,6 +17,13 @@ val keystoreProps = Properties().apply {
     val f = rootProject.file("keystore.properties")
     if (f.isFile) f.inputStream().use { load(it) }
 }
+
+/**
+ * The builds that have to do with the watch: Google's closed library that talks to it, all of src/watch, and (but a debug build) the
+ * watch app inside. The official build is not among them (user card 12-23 21:03 KST "정식 버전에서는 빼기"): it has src/nowatch,
+ * and nothing in it, its manifest, its pages or its licences tells of a watch. Put "release" in to have it there again.
+ */
+val withWatch = listOf("debug", "fast")
 
 android {
     namespace = "com.oneuibook.siren.next"
@@ -157,13 +168,14 @@ dependencies {
     // as 0.20.0; user 12-06 approved it for Next). Version as the old app's (1.32.0).
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
     // YouTube Music played from the signed-in account (Premium audio), as BitChord does: InnerTubeX's client catalogue,
-    // player cipher (QuickJS) and PO-token contracts. User card 12-13 02:12 KST "InnerTubeX 라이브러리 추가"; GPL-3.0
-    // (MetrolistGroup/innertubex, tag v0.7.0, JitPack): the APK that carries it is a GPL-3.0 work. Its HTTP client is
-    // Ktor's (the version it is built with, 3.5.2), on the platform's own connection (no OkHttp).
-    implementation("com.github.MetrolistGroup.innertubex:innertubex-android:v0.7.0")
-    implementation("io.ktor:ktor-client-android:3.5.2")
-    implementation("io.ktor:ktor-client-content-negotiation:3.5.2")
-    implementation("io.ktor:ktor-serialization-kotlinx-json:3.5.2")
+    // player cipher and PO-token contracts. User card 12-13 02:12 KST "InnerTubeX 라이브러리 추가"; GPL-3.0
+    // (MetrolistGroup/innertubex, tag v0.14.0, JitPack): the APK that carries it is a GPL-3.0 work. It brings QuackJS
+    // 0.1.4 (MetrolistGroup/quackjs, GPL-3.0, Kotlin only; user 12-23 15:38 KST) for the cipher, in place of quickjs-kt.
+    // Its HTTP client is Ktor's (the version it is built with, 3.6.2), on the platform's own connection (no OkHttp).
+    implementation("com.github.MetrolistGroup.innertubex:innertubex-android:v0.14.0")
+    implementation("io.ktor:ktor-client-android:3.6.2")
+    implementation("io.ktor:ktor-client-content-negotiation:3.6.2")
+    implementation("io.ktor:ktor-serialization-kotlinx-json:3.6.2")
     // Music servers' SMB shares (docs/NETWORK_SOURCES_PLAN.md 9; user card 2026-12-21 23:55 KST "smbj 추가 승인"):
     // smbj 0.15.0 (Apache-2.0; Maven Central, checked 2026-12-21) with what it brings: Bouncy Castle bcprov-jdk18on
     // 1.85.2 (MIT-style), mbassador 1.3.2 (MIT), asn-one 0.6.0 (Apache-2.0), slf4j-api 2.0.18 (MIT; no binding: its
@@ -175,8 +187,8 @@ dependencies {
     testImplementation("net.java.dev.jna:jna:5.19.1")
     // The watch app's messages (watch/, docs/WATCH_PLAN.md): Google's data layer, the only way a phone app and its watch app
     // talk over the watch's own Bluetooth link. User card 12-22 22:41 KST "Google 것 넣기". Closed source (Android SDK
-    // terms): to be looked at again before a release, the APK being a GPL-3.0 work
-    implementation("com.google.android.gms:play-services-wearable:20.0.1")
+    // terms), and the APK is a GPL-3.0 work: the official build does without it ([withWatch])
+    for (type in withWatch) add("${type}Implementation", "com.google.android.gms:play-services-wearable:20.0.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
 }
@@ -191,10 +203,23 @@ dependencies {
 // browse/CoverEditorTest (3.4.0: in the full unit run its shape chip's tap never reached the editor; alone it passes).
 // So do browse/PageFootTest and ui/PageFootShellTest (the one page put at one place after another), and
 // browse/SearchFieldTest, ui/FieldShotTest and ui/SirenFieldTest (typed in letter by letter, the label on its way), and
-// browse/AccountSwipeTest (its slides are watched frame by frame), browse/UnifiedPagesTest, browse/UnifiedHomePageTest and browse/UnifiedPlacesTest.
+// browse/AccountSwipeTest (its slides are watched frame by frame), browse/UnifiedPagesTest, browse/UnifiedHomePageTest and browse/UnifiedPlacesTest,
+// and ui/WatchSettingsShotTest (its page follows an install step by step).
 tasks.withType<Test>().configureEach {
-    if (name == "testDebugUnitTest") filter { excludeTestsMatching("*.BehaviourTest"); excludeTestsMatching("*.LyricsShotTest"); excludeTestsMatching("*.CaptionClockTest"); excludeTestsMatching("*.ListingRetryTest"); excludeTestsMatching("*.ArtistPageTest"); excludeTestsMatching("*.ArtistPageWideTest"); excludeTestsMatching("*.SearchPageTest"); excludeTestsMatching("*.AlbumPageTest"); excludeTestsMatching("*.AlbumPageWideTest"); excludeTestsMatching("*.SharedCoverSheetTest"); excludeTestsMatching("*.SongPickPageTest"); excludeTestsMatching("*.SearchPeekPageTest"); excludeTestsMatching("*.RailWidthDragTest"); excludeTestsMatching("*.RailWidthLocalDragTest"); excludeTestsMatching("*.YtmSearchOrderTest"); excludeTestsMatching("*.SharedCopyPageTest"); excludeTestsMatching("*.ArtChangeDemoTest"); excludeTestsMatching("*.LinkSettingsPairTest"); excludeTestsMatching("*.RecentAllPageTest"); excludeTestsMatching("*.UnifiedHomePageTest"); excludeTestsMatching("*.WidgetSettingsPageTest"); excludeTestsMatching("*.CoverEditorTest"); excludeTestsMatching("*.SearchSpeedTest"); excludeTestsMatching("*.YtmTapTest"); excludeTestsMatching("*.SearchStillTest"); excludeTestsMatching("*.SearchFieldTest"); excludeTestsMatching("*.FieldShotTest"); excludeTestsMatching("*.SirenFieldTest"); excludeTestsMatching("*.SearchShotTest"); excludeTestsMatching("*.SearchFlowPageTest"); excludeTestsMatching("*.SearchAllPageTest"); excludeTestsMatching("*.PageFoot*Test"); excludeTestsMatching("*.CanvasEdge*Test"); excludeTestsMatching("*.FlipShrink*Test"); isFailOnNoMatchingTests = false; excludeTestsMatching("*.AccountSwipeTest"); excludeTestsMatching("*.UnifiedPagesTest"); excludeTestsMatching("*.UnifiedPlacesTest") }
+    if (name == "testDebugUnitTest") filter { excludeTestsMatching("*.BehaviourTest"); excludeTestsMatching("*.LyricsShotTest"); excludeTestsMatching("*.LyricsKeep*Test"); excludeTestsMatching("*.PouredAheadTest"); excludeTestsMatching("*.PlayerMovesTest"); excludeTestsMatching("*.PlayerAheadTest"); excludeTestsMatching("*.CaptionClockTest"); excludeTestsMatching("*.ListingRetryTest"); excludeTestsMatching("*.ArtistPageTest"); excludeTestsMatching("*.ArtistPageWideTest"); excludeTestsMatching("*.SearchPageTest"); excludeTestsMatching("*.AlbumPageTest"); excludeTestsMatching("*.AlbumPageWideTest"); excludeTestsMatching("*.SharedCoverSheetTest"); excludeTestsMatching("*.SongPickPageTest"); excludeTestsMatching("*.SearchPeekPageTest"); excludeTestsMatching("*.RailWidthDragTest"); excludeTestsMatching("*.RailWidthLocalDragTest"); excludeTestsMatching("*.YtmSearchOrderTest"); excludeTestsMatching("*.SharedCopyPageTest"); excludeTestsMatching("*.ArtChangeDemoTest"); excludeTestsMatching("*.LinkSettingsPairTest"); excludeTestsMatching("*.RecentAllPageTest"); excludeTestsMatching("*.UnifiedHomePageTest"); excludeTestsMatching("*.WidgetSettingsPageTest"); excludeTestsMatching("*.CoverEditorTest"); excludeTestsMatching("*.SearchSpeedTest"); excludeTestsMatching("*.YtmTapTest"); excludeTestsMatching("*.SearchStillTest"); excludeTestsMatching("*.SearchFieldTest"); excludeTestsMatching("*.FieldShotTest"); excludeTestsMatching("*.SirenFieldTest"); excludeTestsMatching("*.SearchShotTest"); excludeTestsMatching("*.SearchFlowPageTest"); excludeTestsMatching("*.SearchAllPageTest"); excludeTestsMatching("*.PageFoot*Test"); excludeTestsMatching("*.CanvasEdge*Test"); excludeTestsMatching("*.FlipShrink*Test"); isFailOnNoMatchingTests = false; excludeTestsMatching("*.AccountSwipeTest"); excludeTestsMatching("*.UnifiedPagesTest"); excludeTestsMatching("*.UnifiedPlacesTest"); excludeTestsMatching("*.WatchSettingsShotTest") }
 }
+// So do ui/SmallMotion*Test (docs/SMALL_MOTION_PLAN.md: small movements watched frame by frame).
+val smallMotion = "*.SmallMotion*Test"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(smallMotion) } }
+// And the CiderMotion*Test (docs/CIDER_MOTION_PLAN.md 8), watched the same way.
+val ciderMotion = "*.CiderMotion*Test"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(ciderMotion) } }
+// And browse/LocalGroupPagesTest (the phone's album and artist pages read what is told of them off the main thread).
+val localGroups = "*.LocalGroupPagesTest"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(localGroups) } }
+// And ui/LyricsLinkFieldTest (the sheet's search answers off the main thread, its field is typed in).
+val linkField = "*.LyricsLinkFieldTest"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(linkField) } }
 // golden/ (golden/README.md) is read by golden/GoldenTest: a changed answer there runs the unit tests again.
 tasks.withType<Test>().configureEach {
     if (name == "testDebugUnitTest") {
@@ -209,7 +234,11 @@ afterEvaluate {
         group = "verification"
         testClassesDirs = files(provider { unit.get().testClassesDirs })
         classpath = files(provider { unit.get().classpath })
-        filter { includeTestsMatching("*.BehaviourTest"); includeTestsMatching("*.LyricsShotTest"); includeTestsMatching("*.CaptionClockTest"); includeTestsMatching("*.ListingRetryTest"); includeTestsMatching("*.ArtistPageTest"); includeTestsMatching("*.ArtistPageWideTest"); includeTestsMatching("*.SearchPageTest"); includeTestsMatching("*.AlbumPageTest"); includeTestsMatching("*.AlbumPageWideTest"); includeTestsMatching("*.SharedCoverSheetTest"); includeTestsMatching("*.SongPickPageTest"); includeTestsMatching("*.SearchPeekPageTest"); includeTestsMatching("*.RailWidthDragTest"); includeTestsMatching("*.RailWidthLocalDragTest"); includeTestsMatching("*.YtmSearchOrderTest"); includeTestsMatching("*.SharedCopyPageTest"); includeTestsMatching("*.ArtChangeDemoTest"); includeTestsMatching("*.LinkSettingsPairTest"); includeTestsMatching("*.RecentAllPageTest"); includeTestsMatching("*.UnifiedHomePageTest"); includeTestsMatching("*.WidgetSettingsPageTest"); includeTestsMatching("*.CoverEditorTest"); includeTestsMatching("*.SearchSpeedTest"); includeTestsMatching("*.YtmTapTest"); includeTestsMatching("*.SearchStillTest"); includeTestsMatching("*.SearchFieldTest"); includeTestsMatching("*.FieldShotTest"); includeTestsMatching("*.SirenFieldTest"); includeTestsMatching("*.SearchShotTest"); includeTestsMatching("*.SearchFlowPageTest"); includeTestsMatching("*.SearchAllPageTest"); includeTestsMatching("*.PageFoot*Test"); includeTestsMatching("*.CanvasEdge*Test"); includeTestsMatching("*.FlipShrink*Test"); includeTestsMatching("*.AccountSwipeTest"); includeTestsMatching("*.UnifiedPagesTest"); includeTestsMatching("*.UnifiedPlacesTest") }
+        filter { includeTestsMatching("*.BehaviourTest"); includeTestsMatching("*.LyricsShotTest"); includeTestsMatching("*.LyricsKeep*Test"); includeTestsMatching("*.PouredAheadTest"); includeTestsMatching("*.PlayerMovesTest"); includeTestsMatching("*.PlayerAheadTest"); includeTestsMatching("*.CaptionClockTest"); includeTestsMatching("*.ListingRetryTest"); includeTestsMatching("*.ArtistPageTest"); includeTestsMatching("*.ArtistPageWideTest"); includeTestsMatching("*.SearchPageTest"); includeTestsMatching("*.AlbumPageTest"); includeTestsMatching("*.AlbumPageWideTest"); includeTestsMatching("*.SharedCoverSheetTest"); includeTestsMatching("*.SongPickPageTest"); includeTestsMatching("*.SearchPeekPageTest"); includeTestsMatching("*.RailWidthDragTest"); includeTestsMatching("*.RailWidthLocalDragTest"); includeTestsMatching("*.YtmSearchOrderTest"); includeTestsMatching("*.SharedCopyPageTest"); includeTestsMatching("*.ArtChangeDemoTest"); includeTestsMatching("*.LinkSettingsPairTest"); includeTestsMatching("*.RecentAllPageTest"); includeTestsMatching("*.UnifiedHomePageTest"); includeTestsMatching("*.WidgetSettingsPageTest"); includeTestsMatching("*.CoverEditorTest"); includeTestsMatching("*.SearchSpeedTest"); includeTestsMatching("*.YtmTapTest"); includeTestsMatching("*.SearchStillTest"); includeTestsMatching("*.SearchFieldTest"); includeTestsMatching("*.FieldShotTest"); includeTestsMatching("*.SirenFieldTest"); includeTestsMatching("*.SearchShotTest"); includeTestsMatching("*.SearchFlowPageTest"); includeTestsMatching("*.SearchAllPageTest"); includeTestsMatching("*.PageFoot*Test"); includeTestsMatching("*.CanvasEdge*Test"); includeTestsMatching("*.FlipShrink*Test"); includeTestsMatching("*.AccountSwipeTest"); includeTestsMatching("*.UnifiedPagesTest"); includeTestsMatching("*.UnifiedPlacesTest"); includeTestsMatching("*.WatchSettingsShotTest") }
+        filter { includeTestsMatching(smallMotion) }
+        filter { includeTestsMatching(ciderMotion) }
+        filter { includeTestsMatching(localGroups) }
+        filter { includeTestsMatching(linkField) }
         setForkEvery(1)
         testLogging { events("failed") }
         mustRunAfter(unit)
@@ -337,6 +366,58 @@ abstract class BuildCoreAndroid : CargoTask() {
     }
 }
 
+/**
+ * No method of our screens over [limit] in the APK as it ships, after R8 (3.15.0): Android never compiles a method of more than
+ * 10,000 code units, neither ahead of time nor while it runs, and logs that only from 16,383 on. PlayerScreen had grown to
+ * 24,210.
+ */
+abstract class CheckMethodSizes : DefaultTask() {
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.NONE) abstract val apk: DirectoryProperty
+    @get:Input abstract val limit: Property<Int>
+    /** Whose methods: the starts of their classes' names, and of those left out (run once, at start). */
+    @get:Input abstract val ours: ListProperty<String>
+    @get:Input abstract val leftOut: ListProperty<String>
+    @get:OutputFile abstract val report: RegularFileProperty
+
+    @TaskAction fun run() {
+        val all = apk.get().asFile.walk().filter { it.extension == "apk" }.flatMap { f ->
+            ZipFile(f).use { z -> z.entries().toList().filter { it.name.matches(Regex("classes\\d*\\.dex")) }.map { z.getInputStream(it).readBytes() } }
+        }.flatMap { sizes(it) }.filter { (name, _) -> ours.get().any { name.startsWith(it) } && leftOut.get().none { name.startsWith(it) } }.toList()
+        if (all.isEmpty()) throw GradleException("No method of ${ours.get()} in ${apk.get()}: the check reads nothing")
+        val top = all.sortedByDescending { it.second }.take(10).joinToString("\n") { (name, size) -> "$size $name" }
+        report.get().asFile.writeText(top + "\n")
+        if (all.any { it.second > limit.get() })
+            throw GradleException("A method over ${limit.get()} code units is never compiled on the phone: split it (as PlayerScreen's parts). The largest:\n$top")
+    }
+
+    /** Every method with code in a dex file, as class.method, and its size in code units (the format: source.android.com, Dalvik executable). */
+    private fun sizes(dex: ByteArray): List<Pair<String, Int>> {
+        val b = ByteBuffer.wrap(dex).order(ByteOrder.LITTLE_ENDIAN)
+        var at = 0
+        fun uleb(): Int { var r = 0; var s = 0; while (true) { val x = dex[at++].toInt(); r = r or (x and 127 shl s); if (x >= 0) return r; s += 7 } }
+        val strings = b.getInt(0x3c); val types = b.getInt(0x44); val methods = b.getInt(0x5c); val classes = b.getInt(0x64)
+        fun string(i: Int): String { at = b.getInt(strings + 4 * i); uleb(); val from = at; while (dex[at] != 0.toByte()) at++; return String(dex, from, at - from) }
+        val out = mutableListOf<Pair<String, Int>>()
+        for (c in 0 until b.getInt(0x60)) {
+            val data = b.getInt(classes + 32 * c + 24)
+            if (data == 0) continue
+            val name = string(b.getInt(types + 4 * b.getInt(classes + 32 * c))).removePrefix("L").removeSuffix(";").replace('/', '.')
+            at = data
+            val fields = uleb() + uleb(); val direct = uleb(); val virtual = uleb()
+            repeat(2 * fields) { uleb() }
+            for (kind in listOf(direct, virtual)) {
+                var method = 0
+                repeat(kind) {
+                    method += uleb(); uleb()
+                    val code = uleb()
+                    if (code != 0) { val back = at; out += "$name.${string(b.getInt(methods + 8 * method + 4))}" to b.getInt(code + 12); at = back }
+                }
+            }
+        }
+        return out
+    }
+}
+
 val core = rootProject.layout.projectDirectory.dir("core")
 val coreSources = fileTree(core) { exclude("target") }
 val cmakeVersion = "3.31.6"
@@ -385,10 +466,91 @@ androidComponents {
             cargoNdk.set(installCargoNdk.flatMap { it.root })
         }
         v.sources.jniLibs!!.addGeneratedSourceDirectory(libs, BuildCoreAndroid::out)
+        if (v.buildType != "debug") {
+            val sizes = tasks.register<CheckMethodSizes>("check${name}MethodSizes") {
+                apk.set(v.artifacts.get(com.android.build.api.artifact.SingleArtifact.APK))
+                limit.set(10_000)
+                ours.set(listOf("com.oneuibook.siren.next.", "com.mocharealm.accompanist."))
+                leftOut.set(listOf("com.oneuibook.siren.next.core.ffi."))
+                report.set(layout.buildDirectory.file("reports/method-sizes-${v.name}.txt"))
+            }
+            tasks.matching { it.name == "assemble$name" }.configureEach { dependsOn(sizes) }
+        }
     }
 }
 tasks.withType<Test>().configureEach {
     val host = coreHost.flatMap { it.out }
     inputs.dir(host).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("coreHost")
     systemProperty("jna.library.path", host.get().asFile.path)
+}
+
+// ---------------------------------------------------------------- the licences (licenses/, Settings > 정보 > 오픈소스 라이선스)
+// The APK is a GPL-3.0 work because InnerTubeX is in it, and has to carry the licences and notices of what is in it: made from the
+// release's own list of libraries and the core's crates, in the assets under licenses/. The builds with the watch have a list of their
+// own, with Google's library in it.
+extra["licenses.app"] = "Siren for Android"
+extra["licenses.classpath"] = "releaseRuntimeClasspath"
+extra["licenses.more"] = mapOf("licensesFast" to "fastRuntimeClasspath")
+extra["licenses.rust"] = mapOf("../core" to "siren-ffi")
+extra["licenses.target"] = "aarch64-linux-android"
+extra["licenses.inside"] = "../licenses/inside-phone.txt"
+extra["licenses.beside"] = listOf("../licenses/texts/onnxruntime-1.32.0.txt")
+apply(from = "../licenses/notices.gradle.kts")
+
+/** Puts the texts one folder down, where the page looks for them. */
+abstract class LicenseAssets : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val texts: ConfigurableFileCollection
+    /** The watch app's texts, where it is inside: its own list, what it shares with the others is there already. */
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val watch: ConfigurableFileCollection
+    @get:OutputDirectory abstract val out: DirectoryProperty
+
+    @TaskAction fun run() {
+        out.get().asFile.deleteRecursively()
+        texts.asFileTree.forEach { it.copyTo(out.get().file("licenses/${it.name}").asFile) }
+        watch.asFileTree.filter { it.name == "NOTICES.txt" }.forEach { it.copyTo(out.get().file("licenses/NOTICES-watch.txt").asFile) }
+    }
+}
+androidComponents {
+    onVariants { v ->
+        val put = tasks.register<LicenseAssets>("put${v.name.replaceFirstChar { it.uppercase() }}Licenses") { texts.from(tasks.named(if (v.buildType in withWatch) "licensesFast" else "licenses")) }
+        v.sources.assets!!.addGeneratedSourceDirectory(put, LicenseAssets::out)
+    }
+}
+
+// ---------------------------------------------------------------- the watch app (docs/WATCH_INSTALL_PLAN.md 4.3)
+// [withWatch], at the top, says which builds have to do with the watch: they get src/watch (its code, texts and service), the others
+// src/nowatch. The test build also carries the watch app of the same build (wear/: same package, key and versionCode), which
+// Settings > 워치 puts on the watch; its SHA-256 beside it is looked at before it is sent. A debug build has none and says so. Its cards
+// in the guide and in the news (settings/Tour.kt) and its libraries among the licences go by whether it is inside.
+for (type in android.buildTypes) android.sourceSets.getByName(type.name).run {
+    val at = if (type.name in withWatch) "src/watch" else "src/nowatch"
+    kotlin.srcDir("$at/kotlin")
+    if (type.name in withWatch) res.srcDir("$at/res")
+}
+androidComponents {
+    for (type in withWatch) onVariants(selector().withBuildType(type)) { it.sources.manifests.addStaticManifestFile("src/watch/AndroidManifest.xml") }
+}
+abstract class TakeWatchApp : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NONE) abstract val from: ConfigurableFileCollection
+    @get:OutputDirectory abstract val out: DirectoryProperty
+
+    @TaskAction fun run() {
+        val apk = from.asFileTree.files.single { it.extension == "apk" }.readBytes()
+        val dir = out.get().dir("watch").asFile
+        dir.deleteRecursively()
+        dir.mkdirs()
+        dir.resolve("siren-watch.apk").writeBytes(apk)
+        dir.resolve("siren-watch.apk.sha256").writeText(MessageDigest.getInstance("SHA-256").digest(apk).joinToString("") { "%02x".format(it) })
+    }
+}
+androidComponents {
+    for (type in withWatch - "debug") onVariants(selector().withBuildType(type)) { v ->
+        val watch = configurations.create("${v.name}WatchApp") { isCanBeConsumed = false }
+        dependencies.add(watch.name, dependencies.project(mapOf("path" to ":wear", "configuration" to "${v.name}WatchApk")))
+        val take = tasks.register<TakeWatchApp>("take${v.name.replaceFirstChar { it.uppercase() }}WatchApp") { from.from(watch) }
+        v.sources.assets!!.addGeneratedSourceDirectory(take, TakeWatchApp::out)
+        val its = configurations.create("${v.name}WatchLicenses") { isCanBeConsumed = false }
+        dependencies.add(its.name, dependencies.project(mapOf("path" to ":wear", "configuration" to "licenseTexts")))
+        tasks.named<LicenseAssets>("put${v.name.replaceFirstChar { it.uppercase() }}Licenses") { this.watch.from(its) }
+    }
 }

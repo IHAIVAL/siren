@@ -199,6 +199,7 @@ impl Device {
             sync: None,
             sync_lyrics: None,
             fill: None,
+            laid_before: false,
         };
         assert!(write_pin(&self.pin(song), song, &p, self.phone.now()));
         self.x().changed(Thing::LyricsLink, song);

@@ -83,11 +83,15 @@ object HomeRows {
     const val HEARD_MAX = 45
 
     /** Spotify's "today's picks": saved albums and long-time favourites, a new handful each day. */
-    fun today(s: com.oneuibook.siren.next.spotify.SpotifyBrowse): List<BrowseItem> {
-        val pool = Items.distinctByName(Items.of(s.page("/me/albums?limit=50")) +
-            Items.albumsOf(s.page("/me/top/tracks?limit=50&time_range=long_term"), 50))
-        return pool.shuffled(java.util.Random(LocalDate.now().toEpochDay())).take(12)
-    }
+    fun today(s: com.oneuibook.siren.next.spotify.SpotifyBrowse): List<BrowseItem> =
+        todayPool { s.page(it) }.shuffled(java.util.Random(LocalDate.now().toEpochDay())).take(12)
+
+    /** What they are picked from. */
+    fun todayPool(page: (String) -> JSONArray): List<BrowseItem> = Items.distinctByName(Items.of(page("/me/albums?limit=50")) +
+        Items.albumsOf(page("/me/top/tracks?limit=50&time_range=long_term"), 50))
+
+    /** The lists that name the user's artists, and the key each one's items stand under. */
+    val MY_ARTISTS = listOf(TOP_ARTISTS to null, "/me/top/artists?limit=50&time_range=long_term" to null, "/me/top/artists?limit=50&time_range=short_term" to null, FOLLOWING to "artists")
 
     /** "New music for you": the latest releases of the artists listened to and followed. */
     fun newForYou(s: com.oneuibook.siren.next.spotify.SpotifyBrowse): List<BrowseItem> {
@@ -138,8 +142,7 @@ object HomeRows {
         // (API diet A7) a place's name and picture come from the lists already here (my playlists, my most played and
         // followed artists) before Spotify is asked; a playlist is asked at the address its page uses
         fun known(type: String, id: String): BrowseItem? {
-            val lists = if (type == "playlist") listOf(SpotifyBrowse.MY_PLAYLISTS to null)
-                else listOf(TOP_ARTISTS to null, "/me/top/artists?limit=50&time_range=long_term" to null, "/me/top/artists?limit=50&time_range=short_term" to null, FOLLOWING to "artists")
+            val lists = if (type == "playlist") listOf(SpotifyBrowse.MY_PLAYLISTS to null) else MY_ARTISTS
             for ((path, key) in lists) {
                 val a = runCatching { s.fromSaved { s.page(path, key) } }.getOrNull() ?: continue
                 for (i in 0 until a.length()) { val o = a.optJSONObject(i) ?: continue; if (o.optString("id") == id) return Items.item(o) }
@@ -211,10 +214,10 @@ fun HomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refresh: 
     val ctx = LocalContext.current
     val profile by m.profile.collectAsState()
     val liked by m.checks.collectAsState()
-    LaunchedEffect(Unit) { m.loadProfile() }
+    PageEffect(Unit) { m.loadProfile() }
     // (speed plan S3: every row's kept answers read into memory off the main thread, so rows scrolled to draw at once)
-    LaunchedEffect(refresh) {
-        if (!m.loggedIn()) return@LaunchedEffect
+    PageEffect(refresh) {
+        if (!m.loggedIn()) return@PageEffect
         val specs = homeSpecs(m, ctx)
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             for (sp in specs) if (sp is Shelf) runCatching { m.spotify.fromSaved { sp.load(0) } }
@@ -264,7 +267,7 @@ internal fun WaitNotice(m: BrowseModel) {
     val ctx = LocalContext.current
     var wait by remember { mutableStateOf(0L) }
     var webOff by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
+    PageEffect(Unit) {
         while (true) {
             wait = m.spotify.browseWaitMs()
             // (the web player's sign-in cookie is read off the main thread, not while the page is drawn)
@@ -347,7 +350,7 @@ fun ShelfRow(m: BrowseModel, a: BrowseActions, s: Shelf, number: Int, size: andr
             val fresh = (got as? Loaded.Ok)?.fresh == true
             LaunchedEffect(fresh) { com.oneuibook.siren.next.ci.Startup.homeRow(fresh) }
             // (API diet A3: the liked row is the liked list: learned, not asked)
-            if (s.tracks) LaunchedEffect(items) { if (s.key == "liked") m.liked.learn(items.map { it.id }) else m.liked.check(items.map { it.id }) }
+            if (s.tracks) PageEffect(items) { if (s.key == "liked") m.liked.learn(items.map { it.id }) else m.liked.check(items.map { it.id }) }
             // (2.5.1 A-4, Cider fold since 2.8.x: only rows of album and playlist covers move; songs, artists and mixed rows stay flat)
             Rail(items, size, key = { it.uri }, scaled = scale && RailWidth.holdsCovers(items)) { i, it ->
                 CoverCard(it, size, if (s.tracks) ({ a.playUris(items.map { x -> x.uri }, i) }) else ({ m.openItem(it, a) }))
@@ -391,7 +394,7 @@ private fun rememberRecent(m: BrowseModel, key: Any, max: Int, all: Boolean): Lo
 internal fun RecentGrid(m: BrowseModel, number: Int, refresh: Int, /** Every source's places, each with its mark. */ all: Boolean = false) {
     // (0.0.15 home-recent R3: Spotify's history asked again once a song has played and half an hour has passed)
     var again by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    androidx.compose.runtime.LaunchedEffect(Unit) {
+    PageEffect(Unit) {
         if (kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { m.historyDue() }) again++
     }
     // (0.0.17 recent-local L3: an on-device place among the seen ones needs the library read to make its tile)
@@ -417,7 +420,7 @@ internal fun RecentGrid(m: BrowseModel, number: Int, refresh: Int, /** Every sou
 internal fun rememberLocalRead(m: BrowseModel): Boolean {
     val lib = m.local ?: return false
     val st by lib.state.collectAsState()
-    LaunchedEffect(st.loaded, m.seenVersion) {
+    PageEffect(st.loaded, m.seenVersion) {
         if (!st.loaded && m.seen().any { BrowseModel.isLocalPlace(it.uri) } && lib.hasPermission()) lib.load()
     }
     return st.loaded
@@ -429,9 +432,10 @@ internal fun RecentTileGrid(tiles: List<BrowseItem>, /** Each with its source's 
     RecentTilesLayout(tiles.size, { i -> tiles[i].uri.ifEmpty { tiles[i].type + tiles[i].id } }) { i, h ->
         val t = tiles[i]
         val from = if (marks) UnifiedLibrary.markOf(t) else null
-        if (from == null) RecentTile(t, h, Modifier.testTag(TAG_RECENT)) { open(t) }
-        else Box {
-            RecentTile(t, h, Modifier.fillMaxWidth().testTag(TAG_RECENT)) { open(t) }
+        val tile = rememberTile(t, RECENT_ROUND)
+        if (from == null) RecentTile(t, h, Modifier.testTag(TAG_RECENT), tile, own = true) { open(t) }
+        else Box(Modifier.tile(tile)) {
+            RecentTile(t, h, Modifier.fillMaxWidth().testTag(TAG_RECENT), tile, own = false) { open(t) }
             SourceBadge(from, Modifier.padding(start = h - 17.dp, top = h - 17.dp).size(15.dp))
         }
     }
@@ -478,6 +482,7 @@ internal fun RecentTilesLayout(count: Int, key: (Int) -> Any, tile: @Composable 
 }
 
 internal const val TAG_RECENT = "recent_tile"
+private val RECENT_ROUND = 10.dp
 internal const val TAG_RECENT_ALL = "recent_all"
 /** Home's grid holds this many recent places; its page ([RecentAllPage]) up to [RECENT_ALL]. */
 internal const val RECENT_HOME = 8
@@ -540,9 +545,9 @@ object RecentTiles {
 }
 
 @Composable
-private fun RecentTile(it: BrowseItem, h: androidx.compose.ui.unit.Dp, modifier: Modifier, onClick: () -> Unit) {
+private fun RecentTile(it: BrowseItem, h: androidx.compose.ui.unit.Dp, modifier: Modifier, /** What its page grows out of; [own]: this alone, with nothing standing on it. */ tile: Tile?, own: Boolean, onClick: () -> Unit) {
     val look = LocalLook.current
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(RECENT_ROUND)
     // (2.5.1 A-2, design C: on home the tile is frosted glass; elsewhere as it was. 2.8.0, user 12-12 "최근 재생 너무 눈에 안띈다 /
     // 유리판은 좋은데 거기도 커버빛은 별로야": a lighter plate of its own, a neutral grey over the blur so the cover's colours
     // behind barely tint it, and a thin rim, so it stands off the home's cover-coloured wash)
@@ -550,7 +555,7 @@ private fun RecentTile(it: BrowseItem, h: androidx.compose.ui.unit.Dp, modifier:
     val face = if (back != null) Modifier.glass(back, shape, RecentTiles.plate(look.dark), look.dark, com.oneuibook.siren.next.look.Glass.MIN_BLUR,
         rawTint = true, shadow = 0f).border(0.7.dp, RecentTiles.rim(look.dark), shape)
     else Modifier.background(look.chip, shape)
-    Row(modifier.height(h).pressable(Press.BUTTON, onClick).then(face), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.height(h).pressable(Press.BUTTON, tile.tap(onClick)).tile(tile.takeIf { own }).then(face), verticalAlignment = Alignment.CenterVertically) {
         val glyph = when { it.type == "liked" -> BIcon.HEART; it.isArtist -> BIcon.ARTIST; else -> BIcon.NOTE }
         Box(Modifier.size(h).background(Color.Transparent, shape)) {
             Art(it.image, Modifier.size(h), if (it.isArtist) CircleShape else RoundedCornerShape(topStart = 10.dp, bottomStart = 10.dp), px = 160, glyph = glyph)
@@ -566,7 +571,7 @@ private fun HeardRow(m: BrowseModel, a: BrowseActions, number: Int, refresh: Int
     val got = rememberLoaded(m.spotify, "heard" to (refresh to m.heardVersion)) { HomeRows.heard(m.spotify, m.heardByApp()) }
     val l = (got as? Loaded.Ok)?.value ?: return
     if (l.isEmpty()) return
-    LaunchedEffect(l) { m.liked.check(l.map { it.id }) }
+    PageEffect(l) { m.liked.check(l.map { it.id }) }
     Column {
         SectionTitle(stringResource(R.string.home_heard), number)
         TrackColumns(l, { it.id in liked }) { i -> a.playUris(l.map { it.uri }, i) }

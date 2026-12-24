@@ -57,6 +57,22 @@ object Frames {
         }
     }
 
+    /** The screens standing now: this test's own, and those earlier tests left without taking them down. */
+    fun standing(): Int = androidx.compose.runtime.Recomposer.runningRecomposers.value.size
+
+    /**
+     * Screens left standing by earlier tests go now. What is one for the whole app is one for them too: they write the status
+     * bar's icons ([StatusInk]) and take what a widget asked for ([com.oneuibook.siren.next.widget.WidgetOpen]) before this
+     * test's own screen has seen it.
+     */
+    fun alone() {
+        for (r in androidx.compose.runtime.Recomposer.runningRecomposers.value) {
+            val its = r.javaClass.declaredFields.first { it.type == androidx.compose.runtime.Recomposer::class.java }.apply { isAccessible = true }
+            (its.get(r) as androidx.compose.runtime.Recomposer).cancel()
+        }
+        run(64)
+    }
+
     /**
      * The window of [v] is the one in front, as on a phone: Robolectric does not tell the window's listeners, and without
      * it a text field that has the focus starts no session with a keyboard (no input connection to type through).

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -139,6 +140,27 @@ class DesignPickTest {
         for (i in 1..10) { send(MotionEvent.ACTION_MOVE, i / 10f); Frames.run(16) }
         send(MotionEvent.ACTION_UP, 1f)
         settle()
+    }
+
+    /** 3.15.0: back from the page a card's button opened, the tour is on that card; left any other way, it starts at the first. */
+    @Test fun theTourComesBackToTheCardItsButtonIsOn() {
+        val f = Fixtures("tour_back")
+        page = "tour"
+        ctl.get().setContent {
+            val pages = rememberSaveableStateHolder()
+            pages.SaveableStateProvider(page) {
+                CompositionLocalProvider(LocalPreviewHost provides host, LocalPageW provides pageW) { SettingsPage(f.model, actions, page, PaddingValues()) }
+            }
+        }
+        settle()
+        fun away() { page = "about"; settle(); page = "tour"; settle() }
+        repeat(Tour.FULL.shown(ctl.get()).lastIndex) { turn(R.string.tour_next) }
+        assertTrue("${texts()}", s(R.string.tour_test_t) in texts())
+        turn(R.string.tour_test_open)
+        away()
+        assertTrue("${texts()}", s(R.string.tour_test_t) in texts())
+        away()
+        assertTrue("${texts()}", s(Tour.CARDS.first().title) in texts())
     }
 
     @Test fun whatIsTappedIsSavedAsTheSettingsSaveItAndShownThere() {

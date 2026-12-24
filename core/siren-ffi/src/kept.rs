@@ -12,8 +12,9 @@ use std::sync::{Arc, Mutex};
 #[uniffi::remote(Record)]
 pub struct Kept {
     pub lyrics: Option<Lyrics>,
-    pub no_isrc: bool,
+    pub ask_first: bool,
     pub partial: bool,
+    pub no_singers: bool,
 }
 
 #[uniffi::remote(Record)]
@@ -40,6 +41,7 @@ pub struct Pin {
     pub sync: Option<Pick>,
     pub sync_lyrics: Option<Lyrics>,
     pub fill: Option<Fill>,
+    pub laid_before: bool,
 }
 
 #[uniffi::export]
@@ -58,10 +60,16 @@ pub fn lyrics_rules() -> i32 {
     kept::RULES
 }
 
-/// The song's file in the lyrics cache.
+/// The song's file in the lyrics cache. [first]: the name of the source that comes before all others, if there is one.
 #[uniffi::export]
-pub fn lyrics_kept(file: String, now: i64) -> Option<Kept> {
-    kept::read(Path::new(&file), now)
+pub fn lyrics_kept(file: String, now: i64, first: Option<String>) -> Option<Kept> {
+    kept::read(Path::new(&file), now, first.as_deref())
+}
+
+/// The first source has none of the song: its file stays as it is.
+#[uniffi::export]
+pub fn lyrics_first_had_none(file: String, now: i64) -> bool {
+    kept::first_had_none(Path::new(&file), now)
 }
 
 #[uniffi::export]

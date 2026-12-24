@@ -42,7 +42,9 @@ class PlayServicesPhone(private val c: Context) : Phone {
             .addOnFailureListener { failed(Phone.Lost.NO_PHONE) }
     }
 
-    private fun send(to: String, ask: WatchAsk, failed: (Phone.Lost) -> Unit) {
+    private fun send(to: String, a: WatchAsk, failed: (Phone.Lost) -> Unit) {
+        // (the phone's Settings > 워치 compares it with its own)
+        val ask = if (a.what == WatchAsk.OPEN) a.copy(build = c.packageManager.getPackageInfo(c.packageName, 0).longVersionCode) else a
         Wearable.getMessageClient(c).sendMessage(to, WatchWire.ASK, ask.bytes()).addOnFailureListener { node = null; failed(Phone.Lost.NO_PHONE) }
     }
 }

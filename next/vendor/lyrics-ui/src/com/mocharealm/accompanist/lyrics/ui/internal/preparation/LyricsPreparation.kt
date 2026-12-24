@@ -21,6 +21,7 @@ import com.mocharealm.accompanist.lyrics.ui.profile.LyricsProfile
 import com.mocharealm.accompanist.lyrics.ui.preparation.MeasuredLyricsLine
 import com.mocharealm.accompanist.lyrics.ui.internal.text.resolveProfiles
 import com.mocharealm.accompanist.lyrics.ui.internal.text.isRtl
+import com.oneuibook.siren.next.ui.LineWrap
 
 private data class PreparedAtom(
     val profile: LyricsProfile,
@@ -179,9 +180,16 @@ private fun prepareLine(
             textMotion = TextMotion.Animated,
             lineBreak = LineBreak.Paragraph,
         )
-    val animatedPhoneticStyle = phoneticStyle.copy(textMotion = TextMotion.Animated)
+    // (Siren, duet: background vocals' captions are smaller than the line's by as much as the vocals are)
+    val captionScale =
+        if (accompaniment && accompanimentStyle.fontSize.isSp && normalStyle.fontSize.isSp)
+            accompanimentStyle.fontSize.value / normalStyle.fontSize.value
+        else 1f
+    fun caption(style: TextStyle) =
+        if (captionScale == 1f || !style.fontSize.isSp) style else style.copy(fontSize = style.fontSize * captionScale)
+    val animatedPhoneticStyle = caption(phoneticStyle).copy(textMotion = TextMotion.Animated)
     val animatedTranslationStyle =
-        translationStyle.copy(
+        caption(translationStyle).copy(
             textMotion = TextMotion.Animated,
             lineBreak = LineBreak.Paragraph,
         )
@@ -307,12 +315,9 @@ private fun prepareLine(
                 layoutWidth, fontScale,
             )
         }
-    val mainTextStart = line.syllables.minOfOrNull { it.start } ?: line.start
-    fun textStart(nestedLine: PreparedLine) =
-        nestedLine.source.syllables.minOfOrNull { it.start } ?: nestedLine.source.start
-    val orderedNested = nested.sortedBy { textStart(it) }
-    val before = orderedNested.filter { textStart(it) < mainTextStart }
-    val after = orderedNested.filter { textStart(it) >= mainTextStart }
+    // (Siren, duet: background vocals go under their line, those that start before it too; as published these went over it)
+    val before = emptyList<PreparedLine>()
+    val after = nested.sortedBy { it.source.syllables.minOfOrNull { s -> s.start } ?: it.source.start }
     val translationText = line.translation?.takeIf { it.isNotBlank() }
     val wrappedTranslation =
         translationText?.let {
@@ -325,10 +330,11 @@ private fun prepareLine(
             val aligned = alignPhoneticLineBreaks(phonetic, translationRows)
             wrapTextWithBalancedLineBreaks(aligned, animatedPhoneticStyle, layoutWidth, measurer)
         }
+    // (Siren, duet: a row on the right ends at its last letter, not at the space it was broken at)
     fun captionLayout(text: String?, style: TextStyle) =
         text?.let {
             measurer.measure(
-                it,
+                if (rightAligned) it.replace(RowEndSpaces, "") else it,
                 style.copy(textAlign = if (rightAligned) TextAlign.Right else TextAlign.Left),
                 constraints = Constraints(maxWidth = layoutWidth.toInt().coerceAtLeast(1)),
             )
@@ -713,7 +719,7 @@ private fun appendBalancedRows(
 ) {
     if (start >= end) return
     val text = buildString { for (index in start until end) append(atoms[index].sourceText) }
-    val legalOffsets = lineBreakBoundaries(text, localeTag).toSet()
+    val ranks = LineWrap.ranks(text, lineBreakBoundaries(text, localeTag))
     val atomOffsets = IntArray(end - start + 1)
     for (index in start until end) {
         atomOffsets[index - start + 1] =
@@ -722,18 +728,11 @@ private fun appendBalancedRows(
     val candidates = mutableListOf<LineBreakCandidate>()
     for (offset in 1 until end - start) {
         val textOffset = atomOffsets[offset]
-        val nextText = atoms[start + offset].sourceText
+        // (a piece that begins with spaces: as well as after them, the row's end is the same)
         var whitespaceEnd = textOffset
         while (whitespaceEnd < text.length && text[whitespaceEnd].isWhitespace()) whitespaceEnd++
-        val legal =
-            textOffset in legalOffsets ||
-                (nextText.firstOrNull()?.isWhitespace() == true &&
-                    legalOffsets.any { it in textOffset..whitespaceEnd })
         candidates.add(
-            LineBreakCandidate(
-                offset,
-                if (legal) 0.0 else EmergencyBreakPenalty,
-            )
+            LineBreakCandidate(offset, (textOffset..whitespaceEnd).minOf { ranks[it] })
         )
     }
     val widths = FloatArray(end - start + 1)

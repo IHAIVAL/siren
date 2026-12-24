@@ -5,14 +5,13 @@ import androidx.compose.runtime.mutableStateOf
 import com.mocharealm.accompanist.lyrics.ui.preparation.PreparedLine
 import com.mocharealm.accompanist.lyrics.ui.preparation.PreparedLyrics
 import com.mocharealm.accompanist.lyrics.ui.preparation.PreparedRow
-import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeLine
 
 /** One playback owner per view; prepared geometry may be shared by independent clocks. */
 internal class LyricsPlaybackState(prepared: PreparedLyrics) {
     private val rows = prepared.allLines.flatMap { it.rows }.associateWith { RowPlaybackState() }
-    private val lines = prepared.allLines.associateWith {
-        LinePlaybackState(it.source !is KaraokeLine.AccompanimentKaraokeLine)
-    }
+    // (Siren, duet: background vocals always show, dim until they are sung; as published they opened with their line and
+    // closed after it, and the lines under it moved each time)
+    private val lines = prepared.allLines.associateWith { LinePlaybackState(true) }
 
     fun row(row: PreparedRow): RowPlaybackState = rows.getValue(row)
     fun line(line: PreparedLine): LinePlaybackState = lines.getValue(line)

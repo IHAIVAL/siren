@@ -15,7 +15,7 @@ import com.oneuibook.siren.next.core.wire
  * More synced-lyrics sources, ported from upstream Prism (MIT, Bundelldebug/prism-music-android 2787891,
  * LyricsSources.java "B1A1"; user 12-12 "프리즘도 재탐구 · 신기능도", items 1–4 picked):
  *
- *  - LyricsPlus     the YouLy+ backend on volunteer mirrors, all raced at once, the last one that answered asked first
+ *  - LyricsPlus     the YouLy+ backend on volunteer mirrors, the last one that answered asked alone first, then all
  *  - BetterLyrics   Apple Music TTML through the BetterLyrics backend (lyrics-api.boidu.dev/getLyrics)
  *  - BL Portato     QQ Music karaoke timing through the same backend (/qq/getLyrics)
  *  - Unison         community-submitted lyrics (TTML, LRC or plain; unison.boidu.dev)
@@ -51,12 +51,12 @@ object MoreSync {
 }
 
 /**
- * LyricsPlus (`/v2/lyrics/get`): every mirror asked at once, the first good answer wins and its mirror is asked first
- * next time (upstream lyricsPlus). Syllables marked as background vocals are left out, as the TTML reader does.
+ * LyricsPlus (`/v2/lyrics/get`): the first good answer of its mirrors wins, and that mirror is asked alone
+ * next time, the others when it fails or is slow. Syllables marked as background vocals are left out.
  */
 class LyricsPlus(http: LyricsHttp, isrcOf: (String) -> String? = { null }) : CoreProvider(LyricsProvider.lyricsPlus(LyricsHttp.net(http), asking(isrcOf))) {
     companion object {
-        /** The mirror that answered last, asked first (process-wide, as upstream). */
+        /** The mirror that answered last, asked alone first (process-wide). */
         var lastGood: String?
             get() = lyricsPlusLastGood()
             set(host) = lyricsPlusSetLastGood(host)

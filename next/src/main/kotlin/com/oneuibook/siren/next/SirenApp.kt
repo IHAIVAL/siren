@@ -77,7 +77,7 @@ class SirenApp : Application() {
         internal set // tests put in one that reads made-up files
     /**
      * b83 item 7: an album page's square moving cover asked for ([com.oneuibook.siren.next.art.MotionStore.followPage]):
-     * the album's uri ("spotify:album:…" / "apple:album:…"), its artist and its name; b83 item 8, its editor's notes
+     * the album's uri ("spotify:album:…" / "ytm:MPRE…" / a file's [com.oneuibook.siren.next.art.MotionStore.localAlbum] / "apple:album:…"), its artist and its name; b83 item 8, its editor's notes
      * too ([notes]). [cover] false: the page shows no cover (Apple's album list), its notes only.
      */
     var followAlbumPage: (uri: String, artist: String, name: String, cover: Boolean) -> Unit = { _, _, _, _ -> }
@@ -106,8 +106,8 @@ class SirenApp : Application() {
     var linking by androidx.compose.runtime.mutableStateOf<com.oneuibook.siren.next.state.Track?>(null)
     /** The song whose lyrics are being written or edited by hand ("가사 직접 입력·편집", old LyricsEdit). */
     var editing by androidx.compose.runtime.mutableStateOf<com.oneuibook.siren.next.state.Track?>(null)
-    /** The song whose "가사 공유" line list is up (old shareLyricsMenu). */
-    var sharing by androidx.compose.runtime.mutableStateOf<com.oneuibook.siren.next.browse.ShareLines?>(null)
+    /** What the share screen is up for: a song's lyrics ("가사 공유", a long press on a line), a song, an album or a playlist. */
+    var sharing by androidx.compose.runtime.mutableStateOf<com.oneuibook.siren.next.browse.ShareJob?>(null)
     /** 3.2.0 C3: the "내 움직이는 커버" sheet's song / album, or null. */
     var myMotionAsk by androidx.compose.runtime.mutableStateOf<com.oneuibook.siren.next.browse.MyMotionAsk?>(null)
     /** 3.3.0 E3: the cover edit screen, over everything (a photo of the user's cover, a shared playlist's cover). */
@@ -268,6 +268,26 @@ class SirenApp : Application() {
         library.remakeArt()
     }
 
+    /**
+     * The system wants memory: the lyrics' line pictures go but for those on screen ([com.oneuibook.siren.next.ui.LyricsMemory]),
+     * and the page kept made under the one shown (docs/ALBUM_STUTTER_PLAN.md S3) while the app is on the screen: in the
+     * background Android drops its pictures by itself, and Compose lets go of nothing until the app is back.
+     * Android 14 and later says so only as the app leaves the screen and in the background; before, also while it runs short.
+     */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        @Suppress("DEPRECATION")
+        if (level >= TRIM_MEMORY_RUNNING_LOW) com.oneuibook.siren.next.ui.LyricsMemory.letGo()
+        @Suppress("DEPRECATION")
+        if ((level == TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_RUNNING_CRITICAL) && ::browse.isInitialized) browse.letGo()
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        com.oneuibook.siren.next.ui.LyricsMemory.letGo()
+        if (::browse.isInitialized) browse.letGo()
+    }
+
     override fun onCreate() {
         super.onCreate()
         com.oneuibook.siren.next.ci.Startup.processStarted(this)
@@ -350,6 +370,7 @@ class SirenApp : Application() {
         library = com.oneuibook.siren.next.local.PhoneLibrary(this, io, prefs, finder = Executors.newSingleThreadExecutor { r -> Thread(r, "local-find") })
         net = com.oneuibook.siren.next.net.NetMusic(this, prefs, library)
         library.onReload = { io.execute { net.publish() } }
+        library.netFile = { t -> t.net?.let { n -> com.oneuibook.siren.next.local.FileFacts(bytes = net.size(n), place = net.sources.get(n.substringBefore('.'))?.name.orEmpty(), added = t.added) } }
         com.oneuibook.siren.next.local.LocalArt.netMissing = { f -> net.makeArt(f) }
         val focus = com.oneuibook.siren.next.local.LocalFocus(this, { local.onFocusChange(it) }, { if (!ownSwitch()) local.onNoisy() })
         local = com.oneuibook.siren.next.local.LocalPlayback(store, library, prefs,
@@ -598,7 +619,7 @@ class SirenApp : Application() {
                     if (appleId != null) com.oneuibook.siren.next.art.MotionStore.Look(appleId) else findAlbum(artist, name)
                 }
                 val key = com.oneuibook.siren.next.art.MotionStore.pageKey(uri)
-                if (appleId != null || uri.startsWith("spotify:album:")) { if (cover) motion.followPage(key, find); notes.follow(key, find) }
+                if (appleId != null || com.oneuibook.siren.next.art.MotionStore.byName(uri)) { if (cover) motion.followPage(key, find); notes.follow(key, find) }
             }
         }
         val ttmlMisses = com.oneuibook.siren.next.lyrics.Misses(java.io.File(cacheDir, "lyrics_ttml_miss.json"), com.oneuibook.siren.next.lyrics.AppleTtml.MISS_TTL_MS)
@@ -626,18 +647,16 @@ class SirenApp : Application() {
         fun fileWords(q: com.oneuibook.siren.next.lyrics.LyricsQuery, wantKo: Boolean) = q.key.takeIf { it.startsWith("local:net.") }?.let {
             com.oneuibook.siren.next.lyrics.FileWords.of(runCatching { net.words(it.removePrefix("local:net.")) }.getOrNull(), getString(R.string.net_lyrics), q.durationMs, wantKo)
         }
-        lyrics = LyricsStore(java.io.File(cacheDir, com.oneuibook.siren.next.settings.LYRICS_DIR), Executors.newSingleThreadExecutor(), { q, key ->
-            if (ci) return@LyricsStore com.oneuibook.siren.next.ci.CiSpotify.lyrics()
-            val lp = browse.lyrics
-            val wantKo = korean && lp.koTrans()
-            com.oneuibook.siren.next.lyrics.LyricsTrail.begin(key)
-            val sync = lp.asked(sync = true)
+        fun wantKo() = korean && browse.lyrics.koTrans()
+        fun syncIds() = browse.lyrics.asked(sync = true)
+        // (what is laid on the synced lyrics found, or found without any)
+        fun laid(q: com.oneuibook.siren.next.lyrics.LyricsQuery, key: String, synced: com.oneuibook.siren.next.lyrics.Lyrics?): com.oneuibook.siren.next.lyrics.Lyrics? {
             // (2.0.0 b68 Q1: the synced lyrics show at once, the translation is laid on when it comes)
-            val synced = com.oneuibook.siren.next.lyrics.FileWords.first(fileWords(q, wantKo)) { pick.find(q, wantKo, sync, key) }?.also { lyrics.early(key, it) }
+            synced?.let { lyrics.early(key, it) }
             // (Q3: a song skipped past goes no further than what it has)
-            if (lyrics.stopped(key)) return@LyricsStore synced
+            if (lyrics.stopped(key)) return synced
             val quick = synced?.let { quickMachine(it, key) }
-            fill.run(q, synced, wantKo, key, lp.asked(sync = false), loose = { lq -> loose.find(lq, wantKo, sync) }, stop = { lyrics.stopped(key) })
+            return fill.run(q, synced, wantKo(), key, browse.lyrics.asked(sync = false), loose = { lq -> loose.find(lq, wantKo(), syncIds()) }, stop = { lyrics.stopped(key) })
                 ?.let { com.oneuibook.siren.next.lyrics.LyricsText.fitEnds(it, q.durationMs) }
                 ?.let { r ->
                     if (lyrics.stopped(key)) return@let r
@@ -645,13 +664,16 @@ class SirenApp : Application() {
                     quick?.let { f -> runCatching { f.get(com.oneuibook.siren.next.lyrics.MachineTranslate.GWEB_LIMIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS) } }
                     machineTranslate(r) ?: r
                 }
+        }
+        lyrics = LyricsStore(java.io.File(cacheDir, com.oneuibook.siren.next.settings.LYRICS_DIR), Executors.newSingleThreadExecutor(), { q, key ->
+            if (ci) return@LyricsStore com.oneuibook.siren.next.ci.CiSpotify.lyrics()
+            com.oneuibook.siren.next.lyrics.LyricsTrail.begin(key)
+            laid(q, key, com.oneuibook.siren.next.lyrics.FileWords.first(fileWords(q, wantKo())) { pick.find(q, wantKo(), syncIds(), key) })
         }, pinned = { id -> pins.shown(id.value) }, forget = { fill.forget(it); ttmlMisses.forget(it) }, pinnedTrack = { t -> lyricsLink.shown(t) },
             // (2.0.0 b68 Q3: the songs ahead on a thread of their own, so the playing song's lookup comes first)
             aheadIo = Executors.newSingleThreadExecutor(),
-            // (2.0.0 b68 L4: lyrics found before the song's ISRC was known are looked up once more when it is)
-            isrcKnown = { k -> com.oneuibook.siren.next.lyrics.AppleTtml.ID !in browse.lyrics.asked(sync = true) || isrcOf(k) != null || !isrcFind.saved(k).isNullOrEmpty() },
-            lateIsrc = { t -> com.oneuibook.siren.next.lyrics.AppleTtml.ID in browse.lyrics.asked(sync = true) &&
-                (isrcOf(t.id.value) != null || isrcFind.find(com.oneuibook.siren.next.lyrics.LyricsQuery(t.artist, t.title, t.album, t.durationMs, t.id.value)).isrc != null) })
+            // (user 12-24 "싱크가사 최우선이 애플이어야 하는데": a song kept with another's lyrics asks Apple alone again)
+            first = pick.first({ if (ci) emptyList() else syncIds() }, ::wantKo, own = { q -> fileWords(q, wantKo()) != null }, lay = ::laid))
         // Lyric videos (old LyricsVideoOcr): after synced lyrics in another language come without Korean lines, a fan
         // lyric video's burned-in lines are read in the background (Wi-Fi, charging, Settings > Lyrics) and put on them
         val videoOcr = com.oneuibook.siren.next.lyrics.VideoOcr
@@ -668,7 +690,11 @@ class SirenApp : Application() {
                     w.title, w.artist, w.album, if (t.durationMs > 0) t.durationMs else w.durationMs, w.art ?: t.artUrl, albumId = w.albumId)
             } ?: t
         }
+        val madePron = com.oneuibook.siren.next.lyrics.MadePron(lyrics, Executors.newSingleThreadExecutor(), com.oneuibook.siren.next.lyrics.TransMemory::open) {
+            korean && !ci && android.os.Build.FINGERPRINT != "robolectric" && browse.lyrics.online()
+        }
         lyrics.onFound = { t, r ->
+            madePron.add(t, r)
             val lp = browse.lyrics
             if (!ci && r.synced && korean && lp.koTrans() && "youtube" in lp.asked(sync = false) && videoOcr.enabled(this)
                 && videoOcr.startsByItself(r, { videoOcr.reapplies(this, r, t.id.value) }, { pins.shown(t.id.value) != null })) videoOcr.request(this, t)
@@ -801,7 +827,7 @@ class SirenApp : Application() {
             { s, raw -> com.oneuibook.siren.next.lyrics.LyricsBorrow.forTrack(raw, s.track?.title, s.track?.durationMs ?: 0L,
                 lyricOffsets.startOf(s.track?.id), null, s.bpm ?: 0f) ?: raw }) { id -> lyricOffsets.shiftOf(id) }
         // the watch's Now Bar, on a phone whose watch has Siren (docs/WATCH_PLAN.md 8)
-        dormant.whenAwake { com.oneuibook.siren.next.watch.SirenWatch.follow(this) }
+        dormant.whenAwake { com.oneuibook.siren.next.watch.Watch.follow(this) }
         // the cover's colours become the player's once its art is made (the plateau glow follows, §3.1)
         scope.launch {
             // (user 12-12 "커버도 걍 평균값 벹어": while the song's Canvas plays, its averaged still's colours)
@@ -890,6 +916,7 @@ class SirenApp : Application() {
         // (Siren 링크: the user's other Sirens on the same Wi-Fi; off until Settings > 내 Siren 기기)
         link = com.oneuibook.siren.next.link.Link(this)
         link.install()
+        com.oneuibook.siren.next.watch.Watch.start(this)
         if (!ci) dormant.whenAwake { shared.start() }
         // back online (roadmap P2): what stopped for no network or a server error goes again now, not at the next start
         if (!ci) dormant.whenAwake { runCatching {

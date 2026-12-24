@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.unit.dp
 import java.io.File
 import java.util.concurrent.LinkedBlockingQueue
@@ -42,9 +43,9 @@ object Images {
     private val io = ThreadPoolExecutor(4, 4, 0L, TimeUnit.MILLISECONDS, LinkedBlockingQueue())
     private val main = Handler(Looper.getMainLooper())
     /** One asked for a picture on its way ([load]), to take back with [cancel]. */
-    class Ticket internal constructor(internal val key: String, internal val done: (ImageBitmap?) -> Unit)
-    /** A picture on its way: its work, and who asked for it. */
-    private class Coming(val work: Runnable, val asked: MutableList<Ticket>)
+    class Ticket internal constructor(internal val key: String, /** Not on the screen, so far as is known ([seen]). */ @Volatile internal var ahead: Boolean, internal val done: (ImageBitmap?) -> Unit)
+    /** A picture on its way: its work, who asked for it, and whether it is put off until the pages rest. */
+    private class Coming(val work: Runnable, val asked: MutableList<Ticket>) { var parked = false }
     private val waiting = HashMap<String, Coming>()
     @Volatile var dir: File? = null
     /** Tests answer from here instead of the network; null: the core's own client. */
@@ -71,13 +72,20 @@ object Images {
     private fun key(url: String, px: Int) = url + "#" + bucket(px)
     private fun bucket(px: Int) = when { px <= 160 -> 160; px <= 320 -> 320; px <= 640 -> 640; else -> 1280 }
 
-    /** [done] runs on the main thread (null: no picture). Returns what [cancel] takes; null: it was in memory. */
-    fun load(asked: String, px: Int, done: (ImageBitmap?) -> Unit): Ticket? {
+    /**
+     * [done] runs on the main thread (null: no picture). Returns what [cancel] takes; null: it was in memory. [ahead]: for
+     * something not on the screen yet, which waits while a page is on its way (docs/ALBUM_STUTTER_PLAN.md S4) unless it
+     * turns out to be there ([seen]).
+     */
+    fun load(asked: String, px: Int, ahead: Boolean = false, done: (ImageBitmap?) -> Unit): Ticket? {
         val url = swapped(asked)
         val k = key(url, px)
         mem.get(k)?.let { done(it); return null }
-        val t = Ticket(k, done)
+        val t = Ticket(k, ahead, done)
         val work = Runnable {
+            if (park(k)) return@Runnable
+            // (3.15.0: not while the player comes over the pages, look/Moving)
+            com.oneuibook.siren.next.look.Moving.awaitCovered()
             val b = runCatching {
                 if (com.oneuibook.siren.next.local.LocalArt.isLocal(url)) local?.invoke(url, bucket(px))?.asImageBitmap()
                 else decode(bytes(url) ?: return@runCatching null, bucket(px))
@@ -87,7 +95,7 @@ object Images {
         }
         synchronized(waiting) {
             val c = waiting[k]
-            if (c != null) c.asked += t else { waiting[k] = Coming(work, mutableListOf(t)); io.execute(work) }
+            if (c != null) { c.asked += t; if (!ahead) go(c) } else { waiting[k] = Coming(work, mutableListOf(t)); io.execute(work) }
         }
         return t
     }
@@ -99,8 +107,22 @@ object Images {
      */
     fun cancel(t: Ticket) = synchronized(waiting) {
         val c = waiting[t.key]
-        if (c != null && c.asked.remove(t) && c.asked.isEmpty() && io.remove(c.work)) waiting.remove(t.key)
+        if (c != null && c.asked.remove(t) && c.asked.isEmpty() && (c.parked || io.remove(c.work))) { c.parked = false; waiting.remove(t.key) }
     }
+
+    /** What [t] was asked for is on the screen. */
+    fun seen(t: Ticket) { t.ahead = false; synchronized(waiting) { waiting[t.key]?.let(::go) } }
+
+    /** Whether the picture [k] is put off: a page is on its way, and nothing on the screen wants it. */
+    private fun park(k: String): Boolean = synchronized(waiting) {
+        val c = waiting[k] ?: return false
+        if (!com.oneuibook.siren.next.look.Moving.paging || c.asked.any { !it.ahead }) return false
+        c.parked = true
+        com.oneuibook.siren.next.look.Moving.atRest { synchronized(waiting) { go(c) } }
+        true
+    }
+
+    private fun go(c: Coming) { if (c.parked) { c.parked = false; io.execute(c.work) } }
 
     /** A picture's bytes, from the disk copy when there is one (else fetched and kept). Off the main thread. */
     fun bytes(url: String): ByteArray? = CoreNet.pictures(fetch).picture(url.wire(), dir?.path?.wire())
@@ -115,6 +137,28 @@ object Images {
     }
 }
 
+/** The picture at [url], null until it is there; asked for as long as it is composed. */
+@Composable
+internal fun rememberPicture(url: String?, px: Int, /** Told once what it is for is on the screen; null: it is. */ place: PicturePlace? = null): ImageBitmap? {
+    val v = Images.version
+    var img by remember(url, px, v) { mutableStateOf(url?.let { Images.cached(it, px) }) }
+    if (url != null && img == null) DisposableEffect(url, px, v) {
+        var live = true
+        val t = Images.load(url, px, ahead = place?.there == false) { if (live) img = it }
+        place?.ticket = t
+        onDispose { live = false; place?.ticket = null; if (t != null) Images.cancel(t) }
+    }
+    return img
+}
+
+/** Whether what a picture is for has been placed (a list makes its next rows ahead, and places them as they are scrolled to). */
+internal class PicturePlace {
+    var there = false
+        private set
+    var ticket: Images.Ticket? = null
+    fun placed() { if (!there) { there = true; ticket?.let(Images::seen) } }
+}
+
 /**
  * A cover or photo filling [modifier]'s box, clipped to [shape]; until it comes (or without one) the placeholder tint
  * with the icon [glyph] in the middle (old Img.ArtView).
@@ -122,18 +166,12 @@ object Images {
 @Composable
 fun Art(url: String?, modifier: Modifier, shape: Shape, px: Int = 320, glyph: BIcon? = BIcon.NOTE, rim: Boolean = false) {
     val look = LocalLook.current
-    val v = Images.version
-    var img by remember(url, px, v) { mutableStateOf(url?.let { Images.cached(it, px) }) }
-    if (url != null && img == null) DisposableEffect(url, px, v) {
-        var live = true
-        val t = Images.load(url, px) { if (live) img = it }
-        onDispose { live = false; if (t != null) Images.cancel(t) }
-    }
-    var m = modifier.clip(shape).background(look.placeholder)
+    val place = remember { PicturePlace() }
+    val img = rememberPicture(url, px, place)
+    var m = modifier.onPlaced { place.placed() }.clip(shape).background(look.placeholder)
     if (rim) m = m.border(0.7.dp, look.coverRim, shape)
     Box(m, contentAlignment = Alignment.Center) {
-        val i = img
-        if (i != null) Image(i, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+        if (img != null) Image(img, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
         else if (glyph != null) Icon(glyph, look.text3, Modifier.fillMaxSize(0.4f))
     }
 }

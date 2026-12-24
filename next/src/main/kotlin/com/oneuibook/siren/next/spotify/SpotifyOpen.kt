@@ -101,8 +101,19 @@ object SpotifyOpen : WebCatalog {
     /** The web player's sign-in is asked for (browse/WebGate): switched on, a real app (not the emulator checks). */
     @JvmStatic fun required(): Boolean = enabled() && !off && appContext != null
 
+    /** 3.15.0: left out for a frame record (look/Without.WEB_PAGE, never kept): as with the setting off, and no page is up. */
+    @Volatile private var leftOut = false
+
+    /** Main thread. Back again, the page comes up as after coming on screen. */
+    fun leaveOut(out: Boolean) {
+        if (out == leftOut) return
+        leftOut = out
+        if (out) { settle(false); stop() } else if (onScreen) foreground(true)
+    }
+
     @JvmStatic fun enabled(): Boolean {
         val p = prefs ?: return false
+        if (leftOut) return false
         return p.getBoolean(PREF, true)
     }
 
@@ -230,7 +241,7 @@ object SpotifyOpen : WebCatalog {
         // (2.0.1 b69 P2: not while a song starts in the in-app player: tried again when it has played 5 s)
         val hold = com.oneuibook.siren.next.playback.HeavyPages.holdLeft()
         if (hold > 0) { MAIN.postDelayed({ warm() }, hold + 50); return }
-        MAIN.post { if (web == null) start() }
+        MAIN.post { if (web == null && !leftOut) start() }
     }
 
     /**
@@ -388,7 +399,11 @@ object SpotifyOpen : WebCatalog {
     /** Runs the page call [js] makes for an answer number, and waits for that answer (status, body). */
     private fun send(call: (Int) -> String): Pair<Int, String>? {
         if (System.currentTimeMillis() < coolUntil) return null
+        // (3.15.0, number 1 of the ideas: a question waits while the player is on its way, and is asked as it stands; at
+        // most a second. Only the app's own questions here: the page itself, and the one that plays, are left as they are)
+        com.oneuibook.siren.next.look.Moving.awaitStill()
         if (!slots.tryAcquire(20, TimeUnit.SECONDS)) return null
+        com.oneuibook.siren.next.ci.WebPages.began()
         try {
             val id = seq.incrementAndGet()
             val f = CompletableFuture<Pair<Int, String>>()
@@ -400,6 +415,7 @@ object SpotifyOpen : WebCatalog {
             }
             return try { f.get(20, TimeUnit.SECONDS) } catch (e: Exception) { null } finally { answers.remove(id) }
         } finally {
+            com.oneuibook.siren.next.ci.WebPages.done()
             slots.release()
         }
     }
@@ -411,7 +427,8 @@ object SpotifyOpen : WebCatalog {
     private fun learn(op: String, path: String): Boolean = synchronized(learnLock) {
         // (callers come with no hash for [op]: one there now was learned while this one waited its turn)
         if (hashes[op] != null) return true
-        val ok = learnNow(op, path)
+        com.oneuibook.siren.next.ci.WebPages.began()
+        val ok = try { learnNow(op, path) } finally { com.oneuibook.siren.next.ci.WebPages.done() }
         if (ok) learnFailed.remove(op) else learnFailed[op] = System.currentTimeMillis()
         ok
     }
@@ -624,11 +641,19 @@ object SpotifyOpen : WebCatalog {
         if (web == null) com.oneuibook.siren.next.playback.HeavyPages.awaitOpen()
         val f = CompletableFuture<Boolean>()
         synchronized(readyWait) { readyWait.add(f) }
-        MAIN.post { if (web == null) start() else checkReady(0) }
+        MAIN.post { if (leftOut) settle(false) else if (web == null) start() else checkReady(0) }
         val ok = try { f.get(ms, TimeUnit.MILLISECONDS) } catch (e: Exception) { false }
-        if (!ok) failedUntil = System.currentTimeMillis() + 5 * 60_000L
+        if (!ok && !leftOut) failedUntil = System.currentTimeMillis() + 5 * 60_000L
         return ok
     }
+
+    /** The page is loading (or done with it), for the frame record. Main thread. */
+    private fun loading(on: Boolean) {
+        if (on == isLoading) return
+        isLoading = on
+        if (on) com.oneuibook.siren.next.ci.WebPages.began() else com.oneuibook.siren.next.ci.WebPages.done()
+    }
+    private var isLoading = false
 
     private fun settle(ok: Boolean) {
         val l = synchronized(readyWait) { ArrayList(readyWait).also { readyWait.clear() } }
@@ -645,6 +670,7 @@ object SpotifyOpen : WebCatalog {
         val w = try { WebView(c) } catch (e: Throwable) { broken = "webview"; settle(false); return }
         web = w
         com.oneuibook.siren.next.ci.WebPages.opened(com.oneuibook.siren.next.ci.WebPages.OPEN_SPOTIFY)
+        loading(true)
         ready = false
         nonce = newNonce()
         val s = w.settings
@@ -697,11 +723,12 @@ object SpotifyOpen : WebCatalog {
             if (v != null && v.contains("y")) {
                 ready = true
                 readyAt = System.currentTimeMillis()
+                loading(false)
                 settle(true)
                 learnAtStart(w)
                 return@evaluateJavascript
             }
-            if (n >= 60) { settle(false); return@evaluateJavascript }
+            if (n >= 60) { loading(false); settle(false); return@evaluateJavascript }
             // (its first queries may have gone out before the watch was in: a search page makes it ask again)
             if (n == 16) w.evaluateJavascript(go("/search"), null)
             MAIN.postDelayed({ checkReady(n + 1) }, 500)
@@ -764,6 +791,9 @@ object SpotifyOpen : WebCatalog {
         }
     }
 
+    /** For the self test: the names of the queries the page itself ran since the app started. */
+    @JvmStatic fun seenQueries(): String = hashes.keys.sorted().joinToString(", ")
+
     private fun restart() {
         val f = CompletableFuture<Boolean>()
         MAIN.post { stop(); f.complete(true) }
@@ -784,6 +814,7 @@ object SpotifyOpen : WebCatalog {
         val w = web ?: return
         web = null
         com.oneuibook.siren.next.ci.WebPages.closed(com.oneuibook.siren.next.ci.WebPages.OPEN_SPOTIFY)
+        loading(false)
         ready = false
         nonce = newNonce()
         try { w.stopLoading(); w.removeJavascriptInterface("SirenOpen"); w.destroy() } catch (_: Exception) {}
