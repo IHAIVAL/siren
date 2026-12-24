@@ -56,7 +56,10 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.Desk
+import com.oneuibook.siren.next.desktop.design.Dialog
+import com.oneuibook.siren.next.desktop.design.DialogRow
 import com.oneuibook.siren.next.browse.LocalLook
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -103,6 +106,10 @@ class PcDesk : Desk() {
                     unhoverColor = ink.copy(alpha = 0.28f), hoverColor = ink.copy(alpha = 0.5f)), interactionSource = at)
         }
     }
+
+    @Composable override fun Ask(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit, rows: @Composable ((dismiss: () -> Unit) -> Unit)) =
+        Dialog(key, title, subtitle, art, onClose) { rows(it) }
+    @Composable override fun AskRow(title: String, icon: BIcon, art: String?, color: Color?, onClick: () -> Unit) = DialogRow(title, icon, art, color, onClick)
 
     /** The words of the button the mouse rests on, under it (over it at the window's foot). */
     @Composable

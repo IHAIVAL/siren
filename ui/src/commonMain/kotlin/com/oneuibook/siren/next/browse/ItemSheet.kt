@@ -576,6 +576,8 @@ internal fun MenuSheet(key: String, title: String, subtitle: String, art: String
 @Composable
 internal fun Sheet(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit,
                    rows: @Composable ((dismiss: () -> Unit) -> Unit)) {
+    // (a PC's window asks in its middle)
+    LocalDesk.current?.let { it.Ask(key, title, subtitle, art, onClose, rows); return }
     val look = LocalLook.current
     val k = remember(key) { Animatable(0f).apply { updateBounds(0f, 1f) } }
     val drag = remember(key) { Animatable(0f).apply { updateBounds(lowerBound = 0f) } }
@@ -652,6 +654,7 @@ internal fun Sheet(key: String, title: String, subtitle: String, art: String?, o
 /** A sheet row: icon (or a small picture) in front of a large label. */
 @Composable
 internal fun SheetRow(title: String, icon: BIcon, art: String? = null, color: Color? = null, onClick: () -> Unit) {
+    LocalDesk.current?.let { it.AskRow(title, icon, art, color, onClick); return }
     val look = LocalLook.current
     val fg = color ?: if (look.dark) Color.White else Color(0xFF0A0A0C)
     Row(Modifier.fillMaxWidth().heightIn(min = ROW_DP.dp).pressable(Press.ROW, onClick).padding(start = 16.dp, end = 24.dp, top = 12.dp, bottom = 12.dp),

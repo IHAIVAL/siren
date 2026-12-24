@@ -1,0 +1,125 @@
+package com.oneuibook.siren.next.desktop.design
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.oneuibook.siren.next.browse.BIcon
+import com.oneuibook.siren.next.browse.Icon
+import com.oneuibook.siren.next.browse.LocalLook
+import com.oneuibook.siren.next.browse.Mark
+import com.oneuibook.siren.next.browse.SquircleShape
+import com.oneuibook.siren.next.browse.mark
+import com.oneuibook.siren.next.ui.Glyph
+import com.oneuibook.siren.next.ui.GlyphIcon
+
+/**
+ * Something to press: lit under the mouse, ringed at the keyboard, [tip] once the mouse rests on it. [menu]: at the mouse's right
+ * button and under a finger that stays. It does not give way under the press, as the phone's does.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+internal fun Modifier.hit(onClick: () -> Unit, tip: String? = null, mark: Mark = Mark.ICON, menu: (() -> Unit)? = null, twice: (() -> Unit)? = null, on: Boolean = true): Modifier =
+    if (!on) this else mark(mark, tip, menu).combinedClickable(interactionSource = null, indication = null, role = Role.Button, onLongClick = menu, onDoubleClick = twice, onClick = onClick)
+
+/** The name of a button that has none written on it. */
+internal fun Modifier.named(name: String): Modifier = semantics { contentDescription = name }
+
+/** An icon to press, 32 by 32. */
+@Composable
+internal fun IconButton(icon: BIcon, name: String, modifier: Modifier = Modifier, ink: Color = LocalLook.current.text, size: Int = Sizes.ICON, box: Int = Sizes.CONTROL, ground: Color = Color.Transparent,
+                        enabled: Boolean = true, flip: Boolean = false, mark: Mark = Mark.ICON, onClick: () -> Unit) =
+    Box(modifier.size(box.dp).hit(onClick, name, mark, on = enabled).named(name).background(ground, CircleShape), contentAlignment = Alignment.Center) {
+        Icon(icon, if (enabled) ink else LocalLook.current.text3, Modifier.size(size.dp).graphicsLayer { scaleX = if (flip) -1f else 1f })
+    }
+
+/** The same with one of the player's glyphs. */
+@Composable
+internal fun GlyphButton(glyph: Glyph, name: String, modifier: Modifier = Modifier, ink: Color = LocalLook.current.text, size: Int = 19, box: Int = Sizes.CONTROL, ground: Color = Color.Transparent,
+                         enabled: Boolean = true, mark: Mark = Mark.ICON, onClick: () -> Unit) =
+    Box(modifier.size(box.dp).hit(onClick, name, mark, on = enabled).named(name).background(ground, CircleShape), contentAlignment = Alignment.Center) {
+        GlyphIcon(glyph, if (enabled) ink else ink.copy(alpha = ink.alpha * 0.4f), Modifier.size(size.dp))
+    }
+
+/** A button with a word on it. [main]: the one the place is there for. */
+@Composable
+internal fun WordButton(label: String, modifier: Modifier = Modifier, icon: BIcon? = null, main: Boolean = false, enabled: Boolean = true, ground: Color? = null, rim: Color? = null, onClick: () -> Unit) {
+    val look = LocalLook.current
+    val fill = ground ?: if (main) look.accent else look.soft
+    val ink = if (main) Color.White else look.text
+    Row(modifier.alpha(if (enabled) 1f else 0.4f).height(Sizes.CONTROL.dp).hit(onClick, mark = Mark.BUTTON, on = enabled).background(fill, SquircleShape).then(if (rim != null) Modifier.border(1.dp, rim, SquircleShape) else Modifier)
+        .padding(start = if (icon != null) 11.dp else 14.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) Icon(icon, ink, Modifier.size(15.dp))
+        Words(label, ink(13.5f, ink, STRONG), Modifier.padding(start = if (icon != null) 6.dp else 0.dp))
+    }
+}
+
+/** A word to press that has no ground of its own: "모두 보기". */
+@Composable
+internal fun WordLink(label: String, modifier: Modifier = Modifier, ink: Color = LocalLook.current.text2, size: Float = 12.5f, onClick: () -> Unit) =
+    Box(modifier.height(26.dp).hit(onClick, mark = Mark.TABLE).padding(horizontal = 7.dp), contentAlignment = Alignment.Center) { Words(label, ink(size, ink)) }
+
+/** A small word in a thin frame: the sound's figures. */
+@Composable
+internal fun Tag(text: String, ink: Color, modifier: Modifier = Modifier, rim: Color = ink.copy(alpha = 0.45f), onClick: (() -> Unit)? = null, tip: String? = null) {
+    val shape = RoundedCornerShape(6.dp)
+    Words(text, ink(11f, ink, STRONG), modifier.then(if (onClick != null) Modifier.hit(onClick, tip, Mark.BUTTON) else Modifier).border(1.dp, rim, shape).padding(horizontal = 6.dp, vertical = 2.dp))
+}
+
+/** ⌄, or ⌃, in the icons' stroke. */
+@Composable
+internal fun Chevron(ink: Color, modifier: Modifier = Modifier, up: Boolean = false, box: Int = 12) = Canvas(modifier.size(box.dp)) {
+    val u = size.width / 12f
+    val a = if (up) 7.6f else 4.4f
+    val b = if (up) 4.4f else 7.6f
+    drawPath(Path().apply { moveTo(2.6f * u, a * u); lineTo(6f * u, b * u); lineTo(9.4f * u, a * u) }, ink, style = Stroke(1.5f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
+}
+
+/** ☰ in the icons' stroke. */
+@Composable
+internal fun MenuButton(name: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val ink = LocalLook.current.text
+    Canvas(modifier.size(Sizes.CONTROL.dp).hit(onClick, name).named(name)) {
+        val u = 18.dp.toPx() / 24f
+        val o = Offset((size.width - 24f * u) / 2f, (size.height - 24f * u) / 2f)
+        for (y in listOf(6.5f, 12f, 17.5f)) drawLine(ink, o + Offset(4f * u, y * u), o + Offset(20f * u, y * u), 1.9f * u, StrokeCap.Round)
+    }
+}
+
+/** The right panel's switch: a window with its right part marked, filled while the panel is there. */
+@Composable
+internal fun PanelButton(on: Boolean, name: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val look = LocalLook.current
+    val ink = if (on) look.accent else look.text
+    Canvas(modifier.size(Sizes.CONTROL.dp).hit(onClick, name).named(name)) {
+        val u = 18.dp.toPx() / 24f
+        val o = Offset((size.width - 24f * u) / 2f, (size.height - 24f * u) / 2f)
+        drawRoundRect(ink, o + Offset(3.2f * u, 4.6f * u), Size(17.6f * u, 14.8f * u), CornerRadius(3.4f * u), style = Stroke(1.8f * u))
+        if (on) drawRoundRect(ink, o + Offset(14.4f * u, 7.2f * u), Size(3.8f * u, 9.6f * u), CornerRadius(1.2f * u))
+        else drawLine(ink, o + Offset(14.6f * u, 5f * u), o + Offset(14.6f * u, 19f * u), 1.8f * u)
+    }
+}
