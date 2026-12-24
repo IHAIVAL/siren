@@ -154,8 +154,19 @@ class NowPlayingWidget : AppWidgetProvider() {
          * Follows the player for as long as the app runs: each change of the song, its cover or ▶/⏸ is written to the
          * snapshot (and the cover file, off the main thread) and every widget drawn ([sized]), at most every
          * [THROTTLE_MS]; while a song plays, again as the played part moves on a pixel (1 to 5 s) and as the lyric line
-         * changes. With no widget on the home screen nothing is drawn.
+         * changes. With no widget on the home screen nothing is drawn, and with the screen off neither ([waits]).
          */
+
+        /**
+         * Whether the widgets wait for the screen to come on (12-25, battery): it is off ([lit] false), so nobody sees them,
+         * and the app is sure to hear it come on ([RESYNC] draws them then) because the song's notification holds its process
+         * ([importance], as Android names it). Paused, or held by nothing, they are drawn at once also in the dark: the process may stand
+         * still or be ended before the screen comes on, and an old song would be left standing as playing.
+         */
+        internal fun waits(lit: Boolean, playing: Boolean, importance: () -> Int): Boolean =
+            !lit && playing && importance() <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE
+
+        private fun importance(): Int = android.app.ActivityManager.RunningAppProcessInfo().also { android.app.ActivityManager.getMyMemoryState(it) }.importance
 
         /** [lyr]: the song's lyrics; [next], [from]: what the card's queue face shows (empty on the other faces: no redraw for them). */
         private class Frame(val snap: WidgetSnapshot, val cover: Bitmap?, val nudge: Int, val mode: CardMode,
@@ -258,6 +269,14 @@ class NowPlayingWidget : AppWidgetProvider() {
                             face = null; lyricAt = null; lineAt = null
                             w.write(prefs(app)); kept = w; return@collect
                         }
+                        if (waits(power?.isInteractive != false, w.playing, ::importance)) {
+                            // (the screen is off: the words only; no cover made or written, nothing sent to the launcher, no
+                            // clock kept; the screen coming on nudges, and all of it is brought up to date from here)
+                            tick?.cancel(); tick = null
+                            playedTick?.cancel(); playedTick = null
+                            settle?.cancel(); settle = null
+                            w.write(prefs(app)); kept = w; return@collect
+                        }
                         val bmp = f.cover
                         var shown: Bitmap? = null
                         withContext(Dispatchers.IO) {
@@ -292,7 +311,8 @@ class NowPlayingWidget : AppWidgetProvider() {
                         if (!w.playing || w.durationMs <= 0) { playedTick?.cancel(); playedTick = null } else if (playedTick?.isActive != true) playedTick = scope.launch {
                             while (true) {
                                 delay(CardLook.playedTickMs(kept.durationMs, WidgetShape.widestPx(app, WidgetShape.ids(app))))
-                                if (power?.isInteractive == false) continue
+                                // (screen off: the clock ends too, the screen coming on starts it again)
+                                if (power?.isInteractive == false) return@launch
                                 val per = CardLook.played(kept.positionAt(android.os.SystemClock.elapsedRealtime()), kept.durationMs)
                                 val px = CardLook.playedPx(per, WidgetShape.widestPx(app, WidgetShape.ids(app)))
                                 if (px == playedAt) continue
@@ -306,8 +326,9 @@ class NowPlayingWidget : AppWidgetProvider() {
                         if (!follows) { tick?.cancel(); tick = null } else if (tick?.isActive != true) tick = scope.launch {
                             while (true) {
                                 delay(LYRIC_TICK_MS)
-                                // (screen off: nothing drawn; the screen coming on draws the widgets again at the line sung then)
-                                if (power?.isInteractive == false) continue
+                                // (screen off: nothing drawn and the clock ends; the screen coming on draws the widgets
+                                // again at the line sung then and starts it again)
+                                if (power?.isInteractive == false) return@launch
                                 val s = state.value
                                 val t = s.track ?: continue
                                 if (t.id.value != kept.key) continue
