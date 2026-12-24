@@ -1,0 +1,51 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.8.3
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.5.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 979x623 dp, 1469x935 px, scale 1.50, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 141, libraries 146, settings 824, library 877, players 893, window 1237, own songs 1304, first page 1375 ms; classes read ahead: yes; the last to the first page: 1375 ms
+frames, one stays 15.6 ms on the screen:
+  page: 43 in 6 goes, middle 30.5, 95 % 115.5, longest 178.3 ms, 21 over 31.3 (thread held 1, made 6, drawn 14)
+  scroll: 291 in 5 goes, middle 17.0, 95 % 32.5, longest 46.6 ms, 63 over 31.3 (thread held 0, made 0, drawn 63)
+  still for 39 s: 212 frames; while a song played, 0 s: 0
+  the longest: 178.3 page (held 0.0, made 0.0, drawn 178.3), 136.8 page (held 66.1, made 18.1, drawn 52.6), 115.3 page (held 0.2, made 1.0, drawn 114.1), 112.1 page (held 0.0, made 0.0, drawn 112.1), 103.5 page (held 1.2, made 73.3, drawn 29.1)
+the window's thread was held over 50 ms while it started: 4 times, 900 ms, longest 427 ms
+  90 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  60 ms ShellKt.Root
+  30 ms BuiltinClassLoader.loadClass < ClassLoader.findLoadedClass0
+  30 ms ShellKt.gone < ManagedStringKt._nMake
+  30 ms MainKt.siren < URLClassPath.getBytes
+  30 ms Direct3DRenderer.drawAndSwap$default < Direct3DRenderer.swap
+  30 ms SirenWindowKt.SirenWindow < StringJoiner.<init>
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms SideMenuKt.SideItem < RangesKt___RangesKt.coerceAtMost
+  30 ms Canvas.drawPicture < CanvasKt._nDrawPicture
+the window's thread was held over 50 ms since then: 9 times, 753 ms, longest 113 ms
+  30 ms LiveMark.draw < ParagraphKt._nPaint
+  30 ms WeakHashMap.hash < Offset.hashCode
+  30 ms HomePartsKt.Songs < Modifier.all
+  30 ms FixupList.executeAndFlushAllPendingFixups < Operation.getGroupAnchor
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_play_phone < ClassLoader.defineClass0
+  30 ms ShellKt.gone < Object.clone
+  30 ms WireKt.wire < IntProgression.iterator
+  30 ms InvocationEvent.<init> < AccessController.getStackAccessControlContext
+  30 ms ParagraphBuilder.build < ComputedStyle.getTopRatio
+  30 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+label: not tried
+touch: ok, 1 panes, window frame: own
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

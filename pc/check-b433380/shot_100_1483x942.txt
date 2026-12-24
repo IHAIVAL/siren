@@ -1,0 +1,51 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.8.3
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.5.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1467x934 dp, 1467x934 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 130, libraries 134, settings 877, library 936, players 956, window 1283, own songs 1311, first page 1359 ms; classes read ahead: yes; the last to the first page: 1359 ms
+frames, one stays 15.6 ms on the screen:
+  page: 45 in 6 goes, middle 29.5, 95 % 104.0, longest 131.8 ms, 18 over 31.3 (thread held 0, made 6, drawn 12)
+  scroll: 305 in 5 goes, middle 16.0, 95 % 32.5, longest 47.6 ms, 52 over 31.3 (thread held 0, made 0, drawn 52)
+  still for 39 s: 221 frames; while a song played, 0 s: 1
+  the longest: 131.8 page (held 0.0, made 0.0, drawn 131.8), 106.0 page (held 0.2, made 0.9, drawn 104.9), 103.6 page (held 1.0, made 81.6, drawn 20.9), 97.0 page (held 1.7, made 88.0, drawn 7.3), 77.6 page (held 0.0, made 0.0, drawn 77.6)
+the window's thread was held over 50 ms while it started: 3 times, 891 ms, longest 417 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms BuiltinClassLoader.loadClass < ClassLoader.findLoadedClass0
+  30 ms InnerClassLambdaMetafactory.buildCallSite < LambdaProxyClassArchive.findFromArchive
+  30 ms FieldsKt.Field < LambdaForm.<init>
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms Window.show < WWindowPeer.setFocusableWindow
+  30 ms BrowseModelKt.nothing < Arrays.hashCode
+  30 ms MainKt.siren < PNGImageReader.<clinit>
+  30 ms SirenWindowKt.SirenWindow < System.getenv
+  30 ms ShellKt.gone < CompositionImpl.access$getCurrentComputedState$p
+the window's thread was held over 50 ms since then: 9 times, 737 ms, longest 161 ms
+  30 ms LyricsAcc.breaksAnywhere < Character.<clinit>
+  30 ms FfiConverterString.toUtf8 < ByteBuffer.allocate
+  30 ms InvocationEvent.<init> < AccessController.getStackAccessControlContext
+  30 ms ShellKt.gone < LayoutModifierNodeCoordinator.getTail
+  30 ms ShellKt.gone < MutableIntObjectMap.<init>
+  30 ms UniffiLib.uniffi_siren_ffi_fn_func_artist_title
+  30 ms DesignKt.ink < ColorKt.Color
+  30 ms SkikoGraphicsLayer.record < RenderNodeKt.RenderNode_nEndRecording
+  30 ms FfiConverterString.toUtf8 < UTF_8.encodeBufferLoop
+  30 ms TextMeasurer.measure < TextLayoutInput.<init>
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+label: not tried
+touch: ok, 1 panes, window frame: own
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

@@ -1,0 +1,51 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.8.3
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.5.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1174x748 dp, 1468x935 px, scale 1.25, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 138, libraries 144, settings 817, library 859, players 873, window 1206, own songs 1216, first page 1256 ms; classes read ahead: yes; the last to the first page: 1256 ms
+frames, one stays 15.6 ms on the screen:
+  page: 39 in 6 goes, middle 33.0, 95 % 120.5, longest 182.4 ms, 21 over 31.3 (thread held 0, made 4, drawn 17)
+  scroll: 300 in 5 goes, middle 17.0, 95 % 32.5, longest 46.5 ms, 60 over 31.3 (thread held 0, made 0, drawn 60)
+  still for 42 s: 224 frames; while a song played, 0 s: 1
+  the longest: 182.4 page (held 79.5, made 12.1, drawn 90.9), 120.5 page (held 0.2, made 1.1, drawn 119.2), 116.9 page (held 1.4, made 89.0, drawn 26.6), 89.6 page (held 1.8, made 79.7, drawn 8.2), 74.1 page (held 33.7, made 0.8, drawn 39.7)
+the window's thread was held over 50 ms while it started: 3 times, 808 ms, longest 399 ms
+  120 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms MemberName.resolveOrFail < Object.clone
+  30 ms FfiConverterString.toUtf8 < HeapByteBuffer.put
+  30 ms WWindowPeer.show < WComponentPeer.pShow
+  30 ms SirenWindowKt.SirenWindow < StringConcatFactory.makeConcatWithConstants
+  30 ms PcDesk.Load < LambdaProxyClassArchive.findFromArchive
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms ShellKt.gone < LookaheadCapablePlaceable.getRulers
+  30 ms TopRowKt.SearchField
+  30 ms ShellKt.gone < NodeKindKt.autoInvalidateNodeIncludingDelegates
+the window's thread was held over 50 ms since then: 9 times, 834 ms, longest 152 ms
+  30 ms ShellKt.gone < ConstraintsKt.constrain
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_play_phone < Structure.get
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms ShellKt.gone < SnapshotKt.resetGlobalSnapshotLocked
+  30 ms InvocationEvent.<init> < AccessController.getStackAccessControlContext
+  30 ms SkiaBackedCanvas.restore < CanvasKt._nRestore
+  30 ms SnapshotKt.overwritableRecord < SnapshotMutableStateImpl.getFirstStateRecord
+  30 ms MyMotionStore.album < StringConcatHelper.mix
+  30 ms Operation.execute < Operation.executeWithComposeStackTrace
+  30 ms SkiaGraphicsContext.createPlatformGraphicsLayer < RenderNodeKt.RenderNode_nMake
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+label: not tried
+touch: ok, 1 panes, window frame: own
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

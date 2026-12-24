@@ -1,0 +1,51 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.8.3
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.5.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1904x1072 dp, 1904x1072 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 145, libraries 149, settings 816, library 872, players 886, window 1218, own songs 1233, first page 1275 ms; classes read ahead: yes; the last to the first page: 1275 ms
+frames, one stays 15.6 ms on the screen:
+  page: 39 in 6 goes, middle 32.5, 95 % 142.0, longest 147.4 ms, 23 over 31.3 (thread held 0, made 5, drawn 18)
+  scroll: 273 in 5 goes, middle 17.0, 95 % 32.5, longest 47.2 ms, 64 over 31.3 (thread held 1, made 0, drawn 63)
+  still for 42 s: 212 frames; while a song played, 0 s: 0
+  the longest: 147.4 page (held 2.7, made 114.2, drawn 30.5), 141.9 page (held 53.2, made 10.5, drawn 78.2), 138.6 page (held 0.3, made 1.2, drawn 137.1), 107.6 page (held 0.8, made 55.6, drawn 51.2), 105.6 page (held 1.7, made 95.8, drawn 8.1)
+the window's thread was held over 50 ms while it started: 3 times, 791 ms, longest 412 ms
+  90 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms FieldsKt.Field < ChangeList.pushRemember
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms Container.validate < Container.layout
+  30 ms WWindowPeer.show < WComponentPeer.pShow
+  30 ms ShellKt.gone < ComputedStyle.getFontStyle
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_lyricsprovider_name < Pointer.getValue
+  30 ms MainKt.siren < RandomAccessFile.writeBytes0
+  30 ms Canvas.drawPicture < CanvasKt._nDrawPicture
+  30 ms SirenWindowKt.SirenWindow < ByteBuffer.putBuffer
+the window's thread was held over 50 ms since then: 9 times, 833 ms, longest 145 ms
+  30 ms InvocationEvent.<init> < AccessController.getStackAccessControlContext
+  30 ms ShellKt.gone < ParagraphBuilder.makeOps
+  30 ms LiveMark.draw < ParagraphKt._nLayout
+  30 ms UniffiLib.ffi_siren_ffi_rustbuffer_alloc < Reflection.getCallerClass
+  30 ms ParagraphLayouter.layoutParagraph < TextIndent.getRestLine
+  30 ms TableViewKt.TableRow < GapComposer.end
+  30 ms JobSupport.getCancellationException < AbstractStringBuilder.ensureCapacityInternal
+  30 ms LayoutModifierNodeCoordinator.measure < MeasureScope.layout
+  30 ms PlatformWindowContext.convertLocalToScreenPosition < WComponentPeer.getLocationOnScreen
+  30 ms MusicBackgroundEffect.<clinit> < MethodHandleNatives.resolve
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+label: not tried
+touch: ok, 1 panes, window frame: own
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none
