@@ -104,24 +104,6 @@ jobs:
         run: |
           & desktop/shots.ps1 -Siren "$env:LOCALAPPDATA\New folder\Siren" -Out "$PWD\out"
           exit $LASTEXITCODE
-      # (looked at only, until it is decided how letters are drawn: ours in a real window, and Windows' own)
-      - name: The ways to draw letters
-        if: github.ref_name == 'claude/project-thread-7bgxui'
-        continue-on-error: true
-        shell: pwsh
-        timeout-minutes: 8
-        run: |
-          & desktop/letters.ps1 -Out "$PWD\out"
-          $env:PC_LETTERS = "$PWD\out"
-          ./gradlew.bat --no-daemon -p desktop test --tests "*LettersRig"
-      # (measured only, until it is decided which Java goes into the folder)
-      - name: Java 21 or 25
-        if: github.ref_name == 'claude/project-thread-7bgxui'
-        continue-on-error: true
-        shell: pwsh
-        timeout-minutes: 10
-        run: |
-          & desktop/java-check.ps1 -Siren "$env:LOCALAPPDATA\New folder\Siren" -Java $env:JAVA_HOME_25_X64 -In "$env:LOCALAPPDATA\java-check" -Out "$PWD\out"
       # (onto this machine, a newer one over it, back from a broken one, and away)
       - name: Install, update and uninstall
         id: place
