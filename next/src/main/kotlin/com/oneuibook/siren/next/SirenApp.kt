@@ -541,7 +541,7 @@ class SirenApp : Application() {
             // (b97, user 12-12 "유튜브 뮤직모드에서 canvas 왜 안떠?": a YouTube Music song's Canvas is its Spotify twin's,
             // found by title, artist and length with Spotify's search (the web player's, as the hand-off's), never the dev API)
             spotifyOf = if (ci) null else { t -> sameSong.spotifyOf(t) })
-        videos = com.oneuibook.siren.next.ytm.YtmVideos.of(this, prefs)
+        videos = com.oneuibook.siren.next.ytm.PhoneVideos.of(this, prefs)
         com.oneuibook.siren.next.browse.Images.local = { key, px -> com.oneuibook.siren.next.local.LocalArt.load(this, key, px) }
         routes = LocalRoutes(this)
         routes.localSong = { store.value.track?.id?.source?.phonePlayer == true }
