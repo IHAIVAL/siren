@@ -4,7 +4,10 @@
 mod rig;
 
 use rig::*;
+use siren_play::Added;
 use siren_play::known::{Found, ListSong, RowKind, YtmRow};
+use siren_play::song::PhoneSong;
+use siren_play::state::OutputKind;
 use siren_sync::Playlist;
 
 fn playlist(ids: &[&str]) -> Playlist {
@@ -182,4 +185,119 @@ fn a_song_put_next_plays_after_spotifys_own() {
     a.player.run(|b| b.next());
     a.pass(2_000);
     a.only_spotify("S2");
+}
+
+// ---- several at once
+
+fn put_all(a: &App, songs: &[(&str, &str)], next: bool) -> Added {
+    let songs = songs.iter().map(|(source, id)| (*entry(source, id)).clone()).collect();
+    let (tell, came) = std::sync::mpsc::channel();
+    a.player.run(move |b| tell.send(b.enqueue_all(songs, next)).unwrap());
+    came.recv().unwrap()
+}
+
+fn row(i: usize) -> PhoneSong {
+    let id = format!("{i:_<11}");
+    PhoneSong::of_ytm(&id, id.clone(), "A".into(), String::new(), SONG_MS, String::new())
+}
+
+/// This device's player has the songs 0, 1, 2.
+fn of_phone() -> App {
+    let a = App::new();
+    a.player
+        .run(|b| b.play_phone((0..3).map(row).collect(), 0, None, None, false));
+    a.pass(1_000);
+    a
+}
+
+const ABC: [(&str, &str); 3] = [("ytm", "A"), ("ytm", "B"), ("ytm", "C")];
+
+#[test]
+fn an_album_put_next_plays_in_its_order() {
+    // in this device's own list
+    let a = of_phone();
+    assert_eq!(put_all(&a, &ABC, true), Added::Yes);
+    assert_eq!(next(&a), ["A", "B", "C", "1__________", "2__________"]);
+    // at the end of what was put there by hand, as one song would go
+    assert_eq!(put_all(&a, &[("ytm", "D"), ("ytm", "E")], false), Added::Yes);
+    assert_eq!(next(&a)[..6], ["A", "B", "C", "D", "E", "1__________"]);
+    // and one song put next is still the very next
+    put(&a, "ytm", "F");
+    assert_eq!(next(&a)[..3], ["F", "A", "B"]);
+
+    // with songs of Spotify's among them the list becomes the app's queue
+    let a = of_phone();
+    assert_eq!(
+        put_all(&a, &[("ytm", "A"), ("spotify", "S"), ("ytm", "C")], true),
+        Added::Yes
+    );
+    assert!(a.player.shared().active);
+    assert_eq!(next(&a), ["A", "S", "C", "1__________", "2__________"]);
+    a.only_phone("ytm:0__________");
+
+    // in the app's queue
+    let a = App::new();
+    let list = playlist(&["S1", "S2", "S3"]);
+    a.player.run(move |b| b.shared_play(&list, 0, false, 0));
+    a.pass(2_000);
+    assert_eq!(put_all(&a, &ABC, true), Added::Yes);
+    assert_eq!(next(&a), ["A", "B", "C", "S2", "S3"]);
+    assert_eq!(put_all(&a, &[("spotify", "D"), ("ytm", "E")], false), Added::Yes);
+    assert_eq!(next(&a), ["A", "B", "C", "D", "E", "S2", "S3"]);
+    a.only_spotify("S1");
+    // on another device Spotify is to take them in, which it does one at a time: the queue is not ahead of it
+    a.answers();
+    if let Some(d) = a.rig.w().answer.as_mut().and_then(|h| h.device.as_mut()) {
+        d.id = "TV".into();
+    }
+    a.spotify.refresh(true);
+    a.pass(500);
+    assert_eq!(a.store.with(|s| s.output.kind), OutputKind::Connect);
+    assert_eq!(
+        put_all(&a, &[("spotify", "F"), ("spotify", "G")], true),
+        Added::BySpotify
+    );
+    assert_eq!(put_all(&a, &ABC, true), Added::No);
+    assert_eq!(next(&a)[0], "A");
+}
+
+/// Shuffled, they play in their order, and stay together where they were put once shuffle goes off.
+#[test]
+fn an_album_put_next_into_a_shuffled_list_keeps_its_order() {
+    for shared in [false, true] {
+        let a = App::new();
+        if shared {
+            let list = playlist(&["S1", "S2", "S3"]);
+            a.player.run(move |b| b.shared_play(&list, 0, true, 0));
+        } else {
+            a.player
+                .run(|b| b.play_phone((0..3).map(row).collect(), 0, None, None, true));
+        }
+        a.pass(2_000);
+        put_all(&a, &ABC, true);
+        assert_eq!(next(&a)[..3], ["A", "B", "C"]);
+        a.player.run(|b| b.toggle_shuffle());
+        a.pass(100);
+        let after = next(&a);
+        let at = after.iter().position(|t| t == "A").unwrap();
+        assert_eq!(after[at..at + 3], ["A", "B", "C"], "{after:?}");
+    }
+}
+
+/// Spotify's own list takes Spotify's songs itself; with others among them what plays becomes the app's queue.
+#[test]
+fn an_album_put_next_after_spotifys_own_list() {
+    let a = App::new();
+    a.play_spotify("S");
+    a.pass(2_000);
+    a.only_spotify("S");
+    assert_eq!(
+        put_all(&a, &[("spotify", "A"), ("spotify", "B")], true),
+        Added::BySpotify
+    );
+    assert!(!a.player.shared().active);
+    assert_eq!(put_all(&a, &ABC, true), Added::Yes);
+    assert_eq!(next(&a)[..3], ["A", "B", "C"]);
+    assert_eq!(put_all(&a, &[], true), Added::No);
+    a.only_spotify("S");
 }
