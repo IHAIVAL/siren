@@ -58,6 +58,10 @@ abstract class PlayerRig {
     protected val window = mutableStateOf<WindowSpec?>(null)
     protected val words = listOf("ドリブルして歩いていく", "夜の向こうへ駆けていく僕らは", "まだ知らない歌を歌っている", "晴れた日の午後に君を思い出す")
 
+    /** The player made anew in the same window, standing at [expand] from its first frame. */
+    protected fun fresh(expand: Float) { opened.value = opened.value.first + 1 to expand; settle(60) }
+    private val opened = mutableStateOf(0 to 0f)
+
     @Before fun pace() { Frames.pace(); Frames.fresh() }
 
     @After fun quiet() { ctl?.pause()?.stop()?.destroy(); ctl = null; Frames.run(100) }
@@ -86,10 +90,13 @@ abstract class PlayerRig {
         window.value = WindowSpec(w, h, Insets(top = 30f, bottom = 16f), density = density)
         act = Robolectric.buildActivity(ComponentActivity::class.java).setup().also { ctl = it }.get()
         act.setContent {
-            val scope = rememberCoroutineScope()
-            motion = remember { PlayerMotion(scope, open = true) }
-            PlayerScreen(app, window.value!!, motion,
-                object : PlayerHost { override fun output() {} }, NoActions) { m, _ -> Box(m.background(Color(0xFF101012))) }
+            val (which, expand) = opened.value
+            androidx.compose.runtime.key(which) {
+                val scope = rememberCoroutineScope()
+                motion = remember { PlayerMotion(scope, open = true).also { m -> if (expand > 0f) kotlinx.coroutines.runBlocking { m.expand.snapTo(expand) } } }
+                PlayerScreen(app, window.value!!, motion,
+                    object : PlayerHost { override fun output() {} }, NoActions) { m, _ -> Box(m.background(Color(0xFF101012))) }
+            }
         }
         bmp = Bitmap.createBitmap((w * density).toInt(), (h * density).toInt(), Bitmap.Config.ARGB_8888)
         Frames.run(600)
