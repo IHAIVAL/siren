@@ -1,6 +1,7 @@
 package com.oneuibook.siren.next.desktop.shell
 
 import android.content.SharedPreferences
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -32,6 +33,14 @@ internal class ShellState(private val prefs: SharedPreferences) {
         private set
     /** The first setup of Spotify's lossless is open. */
     var setup by mutableStateOf(false)
+    /** The music server whose window is open, or a new one's ([com.oneuibook.siren.next.settings.NEW]). */
+    var server by mutableStateOf<String?>(null)
+    /** Where the settings open again after the whole window was drawn anew ([com.oneuibook.siren.next.desktop.PcLanguage]); taken once. */
+    var settingsAgain: String? = null
+    /** Counts what the whole window was drawn anew for, other than the language: a settings backup put in. */
+    var anew by mutableIntStateOf(0)
+    /** What the user is writing to us (설정 > 정보), kept while the page is left. */
+    val feedback = TextFieldState()
     /** Counts the asks for the search field (Ctrl+K). */
     var searchAsked by mutableIntStateOf(0)
         private set

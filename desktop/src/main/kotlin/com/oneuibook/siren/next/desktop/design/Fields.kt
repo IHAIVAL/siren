@@ -10,15 +10,18 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.runtime.Composable
@@ -34,21 +37,28 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.browse.BIcon
+import com.oneuibook.siren.next.browse.DeskBar
 import com.oneuibook.siren.next.browse.Icon
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.browse.SquircleShape
 
-/** One line to type in, 32 high: [icon] and [hint] in it, [end] at its right. [enter]: the key of that name. [secret]: dots in place of what is typed. */
+/** One line to type in, 32 high: [icon] and [hint] in it, [end] at its right. [enter]: the key of that name, which only an [action] of its own hands on. [secret]: dots in place of what is typed. [letters]: what may be. */
 @Composable
-internal fun Field(state: TextFieldState, hint: String, modifier: Modifier = Modifier, icon: BIcon? = null, focus: FocusRequester = remember { FocusRequester() }, action: ImeAction = ImeAction.Default,
-                   focused: (Boolean) -> Unit = {}, enter: () -> Unit = {}, secret: Boolean = false, end: @Composable RowScope.() -> Unit = {}) {
+internal fun Field(state: TextFieldState, hint: String, modifier: Modifier = Modifier, icon: BIcon? = null, focus: FocusRequester = remember { FocusRequester() }, action: ImeAction = ImeAction.Done,
+                   focused: (Boolean) -> Unit = {}, enter: () -> Unit = {}, secret: Boolean = false, letters: InputTransformation? = null, end: @Composable RowScope.() -> Unit = {}) {
     val look = LocalLook.current
     var on by remember { mutableStateOf(false) }
     val style = ink(13.5f, look.text)
@@ -66,7 +76,27 @@ internal fun Field(state: TextFieldState, hint: String, modifier: Modifier = Mod
     val keys = KeyboardOptions(imeAction = action)
     if (secret) BasicSecureTextField(state, field, textStyle = style, cursorBrush = SolidColor(look.accent), keyboardOptions = keys.copy(autoCorrectEnabled = false, keyboardType = KeyboardType.Password), onKeyboardAction = { enter() },
         textObfuscationMode = TextObfuscationMode.Hidden, decorator = decorator)
-    else BasicTextField(state, field, textStyle = style, lineLimits = TextFieldLineLimits.SingleLine, cursorBrush = SolidColor(look.accent), keyboardOptions = keys, onKeyboardAction = { enter() }, decorator = decorator)
+    else BasicTextField(state, field, inputTransformation = letters, textStyle = style, lineLimits = TextFieldLineLimits.SingleLine, cursorBrush = SolidColor(look.accent), keyboardOptions = keys, onKeyboardAction = { enter() }, decorator = decorator)
+}
+
+/** A text of many lines to write in, [least]..[most] dp high: it scrolls in itself. Ctrl Enter: [done], as Enter is a new line in it. */
+@Composable
+internal fun TextBox(state: TextFieldState, name: String, modifier: Modifier = Modifier, hint: String = "", least: Int = 96, most: Int = 220, focus: FocusRequester = remember { FocusRequester() }, done: () -> Unit = {}) {
+    val look = LocalLook.current
+    var on by remember { mutableStateOf(false) }
+    val style = ink(13.5f, look.text, line = 1.5f)
+    val scroll = rememberScrollState()
+    BasicTextField(state, modifier.heightIn(least.dp, most.dp).focusRequester(focus).onFocusChanged { on = it.isFocused }.named(name)
+        .onPreviewKeyEvent { e -> (e.isCtrlPressed && (e.key == Key.Enter || e.key == Key.NumPadEnter)).also { if (it && e.type == KeyEventType.KeyDown) done() } },
+        textStyle = style, lineLimits = TextFieldLineLimits.MultiLine(), cursorBrush = SolidColor(look.accent), scrollState = scroll, decorator = { lines ->
+            Box(Modifier.fillMaxWidth().background(look.field, SquircleShape).border(if (on) 1.5.dp else 1.dp, if (on) look.accent else look.cardRim, SquircleShape), propagateMinConstraints = true) {
+                Box(Modifier.padding(start = 12.dp, end = 14.dp, top = 9.dp, bottom = 9.dp), propagateMinConstraints = true) {
+                    if (state.text.isEmpty()) Words(hint, style.copy(color = look.text2), lines = 6)
+                    lines()
+                }
+                Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterEnd) { DeskBar(scroll, Modifier.fillMaxHeight()) }
+            }
+        })
 }
 
 /** A key's name in a small frame: "Ctrl K". */

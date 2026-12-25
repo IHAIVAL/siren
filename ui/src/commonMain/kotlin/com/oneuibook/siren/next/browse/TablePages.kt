@@ -162,7 +162,7 @@ internal fun LocalAlbumTable(m: BrowseModel, a: BrowseActions, item: BrowseItem,
     val net = com.oneuibook.siren.next.settings.netMusic()
     InCoverColours(item.bigImage ?: item.image) {
         TablePage(m, a, item.title, padding, t, does, { it.item.id in liked }, albumOf = item.subtitle,
-            before = { places(m, a, item, items); keep(net, tracks.mapNotNull { it.net }) }) {
+            before = { places(m, a, item, items); keep(net, tracks.mapNotNull { it.server }) }) {
             Row(Modifier.testTag(LocalPages.TAG_LIST)) {
                 DeskHead(t, does, stringResource(R.string.search_kind_album), item.title, listOf(meta, songsLine(items)).filter { it.isNotEmpty() }.joinToString(" · "), item.subtitle, onArtist,
                     listOf(HeadButton(BIcon.MORE, stringResource(R.string.a11y_more), TAG_DESK_MORE, press = onMenu)), notes?.lead?.replace('\n', ' ').orEmpty(), onNotes) { HeadCover(item.bigImage ?: item.image, clip) }

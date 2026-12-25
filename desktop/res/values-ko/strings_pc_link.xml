@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Siren link on the PC; the rest of its texts are the phone's (strings_link.xml). -->
+<resources>
+    <string name="pc_link_note">휴대폰, 태블릿, 다른 PC의 Siren을 서로 연결해요. 재생 바의 기기 단추에서 기기를 고르면 음악이 그 기기로 넘어가고 이 PC는 리모컨이 돼요. 같은 Wi-Fi 안에서만, 암호화해서 오가요.</string>
+    <string name="pc_link_type_note">휴대폰이나 태블릿의 Siren에서 설정 &gt; 내 Siren 기기 &gt; 기기 추가를 누르세요. 뜨는 숫자 6자리를 3분 안에 여기에 입력하면 돼요. 두 기기가 같은 Wi-Fi에 있어야 해요.</string>
+    <string name="pc_link_show">이 PC에 코드 띄우기</string>
+    <string name="pc_link_show_do">코드 띄우기</string>
+    <string name="pc_link_show_note">다른 PC를 연결할 때 써요. 그동안 다른 기기가 이 PC로 들어와야 해서, Windows가 방화벽 창을 띄워 허용할지 물을 수 있어요. 허용하지 않아도 Siren은 그대로 돼요. 그때는 다른 기기에 코드를 띄우고 위에 입력하세요.</string>
+    <string name="pc_link_left">%1$s 남음</string>
+    <string name="pc_link_joining">코드를 띄운 기기를 찾는 중…</string>
+    <string name="pc_link_listen">다른 PC도 이 PC를 찾게</string>
+    <string name="pc_link_listen_note">휴대폰, 태블릿과는 꺼 둬도 돼요. PC끼리 연결하려면 둘 중 한 대에서 켜세요. 켜면 Windows가 방화벽 창을 띄워 허용할지 물을 수 있어요. 허용하지 않으면 다른 PC에서 켜면 돼요.</string>
+    <string name="pc_link_connect">휴대폰·태블릿 연결하기</string>
+    <string name="pc_link_none">안 보이면 그 기기에서 Siren을 열어 두세요</string>
+    <string name="pc_link_said">%1$s · 재생 중: %2$s</string>
+</resources>

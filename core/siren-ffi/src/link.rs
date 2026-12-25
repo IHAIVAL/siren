@@ -18,7 +18,7 @@ use std::sync::Arc;
 pub struct Peer {
     pub id: String,
     pub name: String,
-    /// "PHONE", "FOLDABLE", "TABLET".
+    /// "PHONE", "FOLDABLE", "TABLET", "PC".
     #[uniffi(default = "PHONE")]
     pub form: String,
     #[uniffi(default = "")]
@@ -116,6 +116,9 @@ pub trait LinkShell: Send + Sync {
     /// Switched on, in a group, let onto the network, and the app not at rest.
     fn allowed(&self) -> bool;
     fn on_screen(&self) -> bool;
+    /// Others may dial this device: it opens a port and is announced. False: it finds the others all the same and does all the
+    /// dialling itself.
+    fn listens(&self) -> bool;
     fn about(&self) -> About;
     fn secret(&self) -> Option<Vec<u8>>;
     /// Keeps the group's secret, in place of any before, and switches the link on.
@@ -160,6 +163,9 @@ impl link::Shell for Around {
     }
     fn on_screen(&self) -> bool {
         self.0.on_screen()
+    }
+    fn listens(&self) -> bool {
+        self.0.listens()
     }
     fn about(&self) -> About {
         self.0.about()

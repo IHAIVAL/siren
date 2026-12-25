@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Siren link on the PC; the rest of its texts are the phone's (strings_link.xml). -->
+<resources>
+    <string name="pc_link_note">スマホ、タブレット、ほかの PC の Siren とつながります。再生バーのデバイスボタンで選ぶと音楽がそのデバイスに移り、この PC はリモコンになります。同じ Wi-Fi の中だけで、暗号化してやり取りします。</string>
+    <string name="pc_link_type_note">スマホかタブレットの Siren で「設定 &gt; マイSirenデバイス &gt; デバイスを追加」を押し、表示される 6 桁の数字を 3 分以内にここへ入力してください。どちらも同じ Wi-Fi にいる必要があります。</string>
+    <string name="pc_link_show">この PC にコードを表示</string>
+    <string name="pc_link_show_do">コードを表示</string>
+    <string name="pc_link_show_note">ほかの PC を追加するときに使います。その間はほかのデバイスがこの PC に接続するため、Windows がファイアウォールの画面で許可するか尋ねることがあります。許可しなくても Siren は使えます。その場合はほかのデバイスにコードを表示し、上に入力してください。</string>
+    <string name="pc_link_left">残り %1$s</string>
+    <string name="pc_link_joining">コードを表示したデバイスを探しています…</string>
+    <string name="pc_link_listen">ほかの PC からも見つかるようにする</string>
+    <string name="pc_link_listen_note">スマホやタブレットとはオフのままで大丈夫です。PC 同士をつなぐには、どちらか 1 台でオンにしてください。オンにすると Windows がファイアウォールの画面で許可するか尋ねることがあります。許可しない場合は、もう 1 台の PC でオンにしてください。</string>
+    <string name="pc_link_connect">スマホ・タブレットをつなぐ</string>
+    <string name="pc_link_none">見つからないときは、そのデバイスで Siren を開いてください</string>
+    <string name="pc_link_said">%1$s · 再生中: %2$s</string>
+</resources>

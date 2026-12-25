@@ -1,0 +1,54 @@
+# The audit's group 6 with the PC app's newest (this branch only): real server software, the merged core, the PC app's tests.
+name: audit-group6
+on:
+  push:
+    branches: ['claude/audit-group6-ci']
+permissions:
+  contents: read
+concurrency:
+  group: audit-group6
+  cancel-in-progress: true
+jobs:
+  servers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo .github/net-lab/up.sh /tmp/lab && sudo chmod a+rx /tmp/lab /tmp/lab/cert && sudo chmod a+r /tmp/lab/cert/cert.pem
+      - working-directory: core
+        run: |
+          set -o pipefail
+          NET_LAB=/tmp/lab cargo test --locked -p siren-sources --test lab -- --nocapture 2>&1 | tee /tmp/log.txt | tail -60
+      - working-directory: core
+        run: cargo test --locked -p siren-sources -p siren-sync -p siren-link 2>&1 | tee -a /tmp/log.txt | grep -E 'FAILED|panicked|test result|^error'
+      - if: always()
+        run: grep -aE 'panicked|FAILED|^error|test result' /tmp/log.txt | head -30 | while IFS= read -r l; do echo "::notice::${l:0:300}"; done
+  pc:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - shell: bash
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          ./gradlew --no-daemon --continue -p desktop test 2>&1 | tee log.txt
+      - if: failure()
+        shell: bash
+        run: grep -aE '^e: |error:|What went wrong|Could not|FAILED' log.txt | head -25 | while IFS= read -r l; do echo "::error::${l:0:400}"; done
+      - if: always()
+        shell: bash
+        run: |
+          python - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          t = f = 0; bad = []
+          for p in glob.glob('*/build/test-results/*/*.xml'):
+              r = ET.parse(p).getroot(); t += int(r.get('tests')); f += int(r.get('failures')) + int(r.get('errors'))
+              for c in r.iter('testcase'):
+                  for e in list(c.findall('failure')) + list(c.findall('error')):
+                      bad.append(f"{c.get('classname')}.{c.get('name')}: {(e.get('message') or '')[:300]}".replace('\n', ' '))
+          print(f"::notice::{t} run, {f} failed")
+          for b in bad[:40]: print("::error::" + b.encode('ascii', 'replace').decode())
+          PY

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The PC's lyric tools; a name the phone also has takes the phone's place on the PC only. -->
+<resources>
+    <string name="lyrics_hook_browser">브라우저에서 찾기 (찾은 페이지 주소를 복사해 아래에 붙여넣으세요)</string>
+    <string name="pc_lyrics_clear">비우기</string>
+    <string name="pc_lyrics_clear_note">찾아 둔 가사와 만들어 둔 번역을 지우고 다시 찾아요. 직접 연결하거나 입력한 가사는 그대로 남아요.</string>
+    <string name="mt_note">기본은 꺼짐이에요. 켜면 가사 소스에 자체 번역이 없는 가사만 앱 언어로 기계 번역해 각 줄 아래에 보여줘요. DeepL·Google·파파고는 본인 키로 가사 문장을 그 서비스에 보내요.</string>
+    <string name="pc_lyrics_video">가사 영상</string>
+    <string name="lyrics_video_ocr">가사 영상 속 번역 읽기</string>
+    <string name="pc_lyrics_video_note">번역이 없는 외국어 가사에 유튜브 가사 영상의 한글 자막을 읽어 붙여요. 처음 쓸 때 읽기 도구 약 23MB를 한 번 받아요.</string>
+    <string name="pc_lyrics_video_mains">노트북과 휴대용 PC에서만 달라져요. 가사 연결 창에서 직접 누르면 언제든 읽어요.</string>
+    <string name="lyrics_video_reading">영상을 읽는 중이에요. 이 창은 닫아도 돼요. 끝나면 가사에 붙어요(진행률은 가사 출처 창에 나와요)</string>
+</resources>
