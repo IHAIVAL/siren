@@ -11,12 +11,13 @@
 - **짝 맺기**: 기본은 폰에서 코드를 띄우고 PC에 6자리를 넣기. 포트를 여는 것은 둘뿐이고 누르기 전에 그 줄에 설명이 있음: "이 PC에 코드 띄우기"(코드가 떠 있는 동안), "다른 PC도 이 PC를 찾게"(기본 꺼짐, `link_listen`). PC끼리는 둘 중 하나가 켜야 함.
 - **PC의 id는 `0000`으로 시작**: 둘 다 걸 수 있을 때 거는 쪽이 PC라, 방화벽이 막아도 이어짐.
 - **찾기**: Windows의 DNS-SD(`desktop/native/src/names.rs`, 승인된 `windows` 크레이트의 기능만 더 켬). 진짜 Windows(CI)에서 알리기, 찾기, 주소 풀기를 확인. 네트워크가 바뀌면 1.5초 뒤 IPv4 주소를 견주어 다시 찾음.
-- **폰과 같이 쓰는 코드**: `Link.kt`, `LinkShare.kt`, `LyricsPins.kt`, `Outputs.kt`, `DeviceForm.kt`(`phoneParts`). 기기마다 다른 것은 `LinkHost`(폰 `PhoneLink.kt`, PC `desktop/…/link/PcLink.kt`).
+- **폰과 같이 쓰는 코드**: `Link.kt`, `LinkShare.kt`, `Outputs.kt`, `DeviceForm.kt`(`phoneParts`), `LyricsPins.kt`(`ui/`). 기기마다 다른 것은 `LinkHost`(폰 `PhoneLink.kt`, PC `desktop/…/link/PcLink.kt`).
 - **폰과 같은 규칙**: 고르기 전에는 재생이 옮겨 가지 않음. 조종하던 기기가 사라지면 멈춘 것으로 보이고 큰 플레이어가 닫히며, 저절로 다시 붙지 않음. ▶는 그 곡을 이 PC에서 재생. 다른 Siren의 음량은 움직이지 못함. 트레이에 있어도 링크는 켜져 있음.
 - **PC 폴더의 곡**: id가 `net.<폴더>.<키>`라 다른 기기가 음악 서버의 곡으로 보던 것을 고침(`siren-sync`의 `of_server`).
 - **음악 서버**: 폰처럼 서버 목록도 기기끼리 맞춰짐. 비밀번호는 보내지 않으므로 받은 기기에서 한 번 넣음. PC의 음악 폴더는 서버로 전하지 않음.
 - **테스트**: `LinkTest`(`PcApp` 둘을 진짜 소켓으로: 짝 맺기와 틀린 코드, 넘기기, 조종, 되돌려받기, 붙기, 끊김, PC끼리, 플레이리스트와 음악 서버 맞추기), `LinkScreenTest`(메뉴와 설정), CI의 Windows에서는 `SelfCheck`의 `link()`(코드를 띄우고 이름으로 찾기, 화면 그림).
 - **찾아서 고친 버그(폰에도 있던 것)**: 곡이 아직 열리는 중에 다른 기기로 넘기거나 전화가 오거나 이어폰을 뽑으면, 멈추라는 말이 걸릴 곳이 없어 다 열린 뒤에 저절로 소리가 났음. 이제 멈춘 채로 열림(`core/siren-play` `when_opened`, `tests/opening.rs`). CI의 Windows가 느려서 드러남. 폰은 다음 폰 빌드에 들어감.
+- **Windows의 시험이 찾아 준 둘**: 다른 기기에서 막 건너온 음악 서버를 그 순간 지우면 지운 시각이 건너온 시각으로 덮여 다른 기기에 남던 것(폰에도 있던 것, `core/siren-sources` `Music::keeping`, `tests/shared_servers.rs`). Windows의 `File.renameTo`는 있는 파일을 바꾸지 않아서 직접 넣은 커버의 기록이 첫 번째 것만 남고 서버 앨범의 그림을 다시 만들지 못하던 것(`MyMotionStore.kt`, `NetArt.kt`, `MyCoverRecordTest`).
 - **합치면서 고침**: PC 설정의 홈 화면 항목이 새 줄 "made", "again"의 이름을 몰라 오류로 닫히던 것.
 
 [실기기] PC와 폰(또는 태블릿)을 같은 Wi-Fi에 두고:
