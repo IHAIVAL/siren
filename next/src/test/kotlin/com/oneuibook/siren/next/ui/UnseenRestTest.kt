@@ -59,17 +59,11 @@ class UnseenRestTest : PlayerRig() {
     }
 
     @Config(sdk = [35], qualifiers = "ko-w391dp-h960dp-400dpi")
-    @Test fun underTheWholeSheetTheBlockRests() {
+    @Test fun overTheSheetTheBlockMovesOn() {
         drawn = false
         open(12, 391f, 960f, 2.5f)
         motion.run(motion.sheet, 1f); settle(200)
-        val half = changed(240)
-        motion.run(motion.tall, 1f); settle(200)
-        val whole = changed(240)
-        assertTrue("half up, the block over it moves on: $half", half > 230)
-        assertTrue("under the whole sheet: $whole", whole <= 8)
-        motion.run(motion.tall, 0f); settle(200)
-        val again = changed(240)
-        assertTrue("half up again: $again", again > 230)
+        val up = changed(240)
+        assertTrue("the queue up, the block over it moves on: $up", up > 230)
     }
 }

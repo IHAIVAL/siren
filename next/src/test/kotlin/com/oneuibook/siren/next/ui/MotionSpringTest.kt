@@ -75,7 +75,7 @@ class MotionSpringTest {
         val m = PlayerMotion(scope)
         fun rest() { catchUp(); frame(0); catchUp(); repeat(200) { frame(8); catchUp() } }
         try {
-            for (a in listOf(m.open, m.expand, m.lyrics, m.sheet, m.pane2, m.tall)) {
+            for (a in listOf(m.open, m.expand, m.lyrics, m.sheet, m.pane2)) {
                 // (slowly up two thirds of the way, the value a third of it behind)
                 repeat(6) { m.drag(a, 0.05f) }
                 catchUp()

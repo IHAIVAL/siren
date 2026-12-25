@@ -557,43 +557,6 @@ class LayoutTest {
     }
 
     /**
-     * docs/CIDER_MOTION_PLAN.md 8-4 (user 12-23 "이단 확장"): the sheet, up, goes on to just under the status bar, over the block
-     * and the cover, which stay where they are; its list has one size all the way and its face the whole pane at the end.
-     */
-    @Test fun theSheetGoesOnToUnderTheStatusBar() {
-        var seen = 0
-        for ((name, win) in devices) for (lyrics in listOf(0f, 1f)) for (e in listOf(0f, 1f)) {
-            fun at(tall: Float, sheet: Float = 1f) = Layout.compute(win, Progress(open = 1f, expand = e, lyrics = lyrics, sheet = sheet, tall = tall))
-            val o = at(0f)
-            val tag = "$name lyrics=$lyrics expand=$e"
-            if (o.sheetTravel <= 1f) {
-                val u = at(1f)
-                assertTrue("$tag two columns have no second rest", near(u.strip.t, o.strip.t) && near(u.sheetPanel.t, o.sheetPanel.t) && near(u.sheetPanel.b, o.sheetPanel.b) &&
-                    u.headUp == 0f && u.faceOver == 0f && u.tallTravel == 0f)
-                continue
-            }
-            seen++
-            assertTrue("$tag room for it", o.tallTravel > 100f && near(o.listUnder, o.tallTravel))
-            var y = o.strip.t
-            for (i in 0..20) {
-                val m = at(i / 20f)
-                assertTrue("$tag at $i the head", near(m.strip.t, o.strip.t - o.tallTravel * i / 20f) && m.strip.t <= y + 1e-3f)
-                y = m.strip.t
-                assertTrue("$tag at $i the list under the strip, to the pane's foot", near(m.sheetPanel.t, m.strip.b) && near(m.sheetPanel.b, m.pane.b))
-                assertTrue("$tag at $i the list one size: ${o.sheetList} ${m.sheetList}", near(m.sheetList.h, o.sheetList.h) && near(m.sheetList.t, m.strip.b))
-                assertEquals("$tag at $i the block and the cover stay", listOf(o.mini, o.plateau, o.preview, o.cover, o.sheet), listOf(m.mini, m.plateau, m.preview, m.cover, m.sheet))
-                assertEquals("$tag at $i", o.coverLift, m.coverLift, 0f)
-            }
-            val up = at(1f)
-            assertTrue("$tag under the status bar", near(up.strip.t, up.pane.t + win.insets.top + PlateauRows.SHEET_TALL_TOP))
-            assertTrue("$tag its face to the pane's top", near(up.strip.t - up.faceOver, up.pane.t) && o.faceOver == 0f)
-            assertEquals("$tag none of the list under the window", 0f, up.listUnder, 0.01f)
-            assertEquals("$tag shut, it is not there", at(0f, 0f).strip, at(1f, 0f).strip)
-        }
-        assertTrue("one-column sheets seen: $seen", seen >= 6)
-    }
-
-    /**
      * §3.5 (user 20:50–21:24 KST 12-03): expanding the split with the lyrics open. The header cover and title fade
      * in place, the chips fade out at the bottom and in at the top, and the visible cover copy never jumps.
      */
