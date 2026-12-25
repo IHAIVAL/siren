@@ -964,11 +964,12 @@ fun PlayerScreen(
             val faceK by live { if (pendingStill != null) clipHide else clipK }
             // (3.7.2: the moving cover's own art comes in with it, as one piece with the clip, CrossArt)
             val ownK by live { if (ownArt != null && (pendingStill != null || clipHere?.file == shownClip?.file)) faceK else 0f }
-            // (2.0.1 R6: each frame of a long-press turn, for the self test)
-            androidx.compose.runtime.SideEffect {
+            // (2.0.1 R6: each frame of a long-press turn, for the self test; a layer of nothing, told anew as the clip's strength
+            // changes: the player is not composed for it)
+            Box(Modifier.graphicsLayer {
                 com.oneuibook.siren.next.ui.ClipTrace.flipFrame(flipFace != null, FlipFrame.region(fk, flipFace != null, clipAway), clipK,
                     !FlipFrame.turning(fk) && moves.flipTo <= 0f, fk)
-            }
+            })
             val paneBox by live { LBox(0f, 0f, o.w, o.h) }
             // (how far the phone's queue / info sheet is up; 0 where they open in a column. SheetLook: its shade stands in
             // for the veils behind the block as it comes)
