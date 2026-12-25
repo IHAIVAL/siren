@@ -2,9 +2,7 @@ name: pc-ocr
 # Can the PC app read lyrics off a video with Windows' own text reading, as well as the phone's reader does? (docs/PC_FEATURES_PLAN.md
 # 5.9 and 7.) Made-up lines on made-up pictures; the numbers go to the log and to u1-shots under pc-ocr/.
 on:
-  push:
-    branches: ['claude/project-thread-e1m6w6']
-    paths: ['.github/ocr/**', '.github/workflows/pc-ocr.yml']
+  # (run by hand; measured 2026-12-25, the numbers are in docs/PROGRESS.md)
   workflow_dispatch:
 permissions:
   contents: read
