@@ -70,15 +70,18 @@ internal fun PcApp.makeArt() {
 
 /** Spotify's Canvas clips, as the phone's SirenApp has them; their addresses come from Spotify's own web page ([SpotifyOpen]). */
 private fun PcApp.makeCanvas() {
+    // (of the clips the page tells only who signed in to it; before that a "none" of its would be written down for each song)
+    val told = { spotifyOpen.signedIn.value }
     canvas = CanvasStore(File(cacheDir, CanvasStore.DIR), one("siren-canvas"),
-        ask = { uri -> SpotifyOpen.canvas(uri)?.let { CanvasStore.Answer(it.url, it.url == null && it.raw.isNotEmpty() && !it.type.startsWith("IMAGE", true)) } },
+        ask = { uri -> if (!told()) null else SpotifyOpen.canvas(uri)?.let { CanvasStore.Answer(it.url, it.url == null && it.raw.isNotEmpty() && !it.type.startsWith("IMAGE", true)) } },
         // (none is asked for where nothing could show it)
         mode = { if (MediaClips.engine == null) CanvasStore.Mode.OFF else CanvasStore.Mode.of(prefs.getString(CanvasStore.PREF, null)) },
         metered = { false },
         likedDir = File(filesDir, CanvasStore.LIKED_DIR),
         recordFile = File(filesDir, CanvasStore.RECORD),
         // (a YouTube Music song's is the same song's on Spotify)
-        spotifyOf = { t -> sameSong.spotifyOf(t) })
+        spotifyOf = { t -> if (told()) sameSong.spotifyOf(t) else null })
+    spotifyOpen.found = { canvas.forgetNone(); following.again() }
 }
 
 /** Apple Music's moving covers and its words of the albums, found without a sign-in: the phone's SirenApp, line for line. */

@@ -44,8 +44,6 @@ import com.oneuibook.siren.next.share.ShareMotion
 import com.oneuibook.siren.next.spotify.SpotifyOpen
 import com.oneuibook.siren.next.spotify.UrlHttp
 import com.oneuibook.siren.next.state.Source
-import com.oneuibook.siren.next.state.Track
-import com.oneuibook.siren.next.state.TrackId
 import com.oneuibook.siren.next.ytm.Ytm
 import com.oneuibook.siren.next.ytm.YtmAuth
 import com.oneuibook.siren.next.ytm.YtmBotGuard
@@ -53,6 +51,7 @@ import com.oneuibook.siren.next.ytm.YtmCatalog
 import com.oneuibook.siren.next.ytm.YtmItx
 import com.oneuibook.siren.next.ytm.YtmStream
 import com.sun.jna.Memory
+import com.sun.jna.NativeLibrary
 import com.sun.jna.Pointer
 import java.awt.Color
 import java.awt.Frame
@@ -67,7 +66,6 @@ import java.awt.event.WindowEvent
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.net.URLEncoder
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.imageio.ImageIO
 import kotlin.concurrent.thread
@@ -125,6 +123,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         taskbar(window, song?.artist)
         spotify()
         openSpotify()
+        webSignIn()
         youtube(window)
         minimized(window)
         app.label.go()   // (there is no Spotify app here: only that Windows answers)
@@ -591,6 +590,10 @@ class SelfCheck(private val app: PcApp, private val out: File) {
             app.forgetSaid()
             val t = thread(name = "siren-pick", isDaemon = true) { go() }
             delay(4000)
+            // (the first one took longer on a busy machine, 12-25, and what was pressed too early went nowhere: once it is there, Siren's
+            // own is no longer the one in front)
+            waitFor(30) { !t.isAlive || !window.isActive }
+            delay(500)
             screen("files_$what")
             if (!t.isAlive) { wrong += "files: no window for $what: ${app.said}"; return false }
             keys()
@@ -706,16 +709,15 @@ class SelfCheck(private val app: PcApp, private val out: File) {
     }
 
     /**
-     * The hidden page of Spotify's web player, asked as the app asks it: a song's Canvas, which is then fetched and read as for a song
-     * that plays (told in numbers: no picture of it is kept), and an album; then it tries to go to
-     * another site and is still there. Of the answers only their status, kind and host are written down.
+     * The hidden page of Spotify's web player, asked as the app asks it: a song's Canvas (it is told of none while nobody is signed
+     * in, 12-25: of 24 songs that have one), and an album; then it tries to go to another site and is still there. Of the answers
+     * only their status, kind and host are written down.
      */
     private suspend fun openSpotify() {
         val lines = ArrayList<String>()
         val from = System.nanoTime()
         val canvas = SpotifyOpen.canvas("spotify:track:6dOtVTDdiauQNBQEDOtlAB")
         lines += "canvas: ${SpotifyOpen.canvasNote}, ${(System.nanoTime() - from) / 1_000_000} ms with the page's start"
-        lines += canvases()
         val album = SpotifyOpen.get("/albums/4aawyAB9vmqN3uQ7FjRGTy")
         lines += "album: " + if (album == null) "none, ${SpotifyOpen.lastFailure?.let(PcSpotifyOpen::failure)}" else "${album.optJSONObject("tracks")?.optJSONArray("items")?.length()} songs"
         onWindow { app.spotifyOpen.run("location.href = 'https://example.com/'") {} }
@@ -734,43 +736,34 @@ class SelfCheck(private val app: PcApp, private val out: File) {
     }
 
     /**
-     * Whether the page, which is nobody's, is told of Canvases at all (12-25: of the song above it was said that it has none): some songs
-     * that had one on the user's phone, and widely played ones. The first one found is fetched ([canvasOf]). Spotify's songs change, so
-     * that none has one is told, not held against the app.
+     * Spotify's sign-in for that page: its window opens on Spotify's own page and in front of the app's, goes to no other site, and is
+     * gone once the user signs out. Nobody signs in here.
      */
-    private fun canvases(): List<String> {
-        val lines = ArrayList<String>()
-        val with = ArrayList<String>()
-        var none = 0; var unsaid = 0
-        for (q in listOf("Demons Imagine Dragons", "花占い Vaundy", "踊り子 Vaundy", "BIRDS OF A FEATHER Billie Eilish", "Blinding Lights The Weeknd", "Espresso Sabrina Carpenter", "APT. ROSÉ Bruno Mars", "Die With A Smile Lady Gaga")) {
-            val found = SpotifyOpen.get("/search?type=track&limit=3&q=" + URLEncoder.encode(q, "UTF-8"))?.optJSONObject("tracks")?.optJSONArray("items")
-            if (found == null) { lines += "search \"$q\": ${SpotifyOpen.lastFailure?.let(PcSpotifyOpen::failure) ?: "nothing"}"; continue }
-            val of = (0 until minOf(3, found.length())).mapNotNull { found.optJSONObject(it)?.optString("id")?.takeIf(String::isNotEmpty) }
-            val said = of.map { id -> SpotifyOpen.canvas("spotify:track:$id").also { a -> if (a == null) unsaid++ else if (a.url == null) none++ else with += id } }
-            lines += "$q: " + said.joinToString { a -> if (a == null) "no answer" else if (a.url != null) "a clip" else if (a.raw.isNotEmpty()) "no video, ${a.type}" else "none" }
-        }
-        return listOf("canvases: ${with.size} with a clip, $none without, $unsaid not answered") + lines + listOfNotNull(with.firstOrNull()?.let(::canvasOf))
+    private suspend fun webSignIn() {
+        val web = app.spotifyOpen
+        val title = "Siren: Spotify's web sign-in"
+        onWindow { web.signIn(title, {}) { wrong += "Spotify's web sign-in: $it" } }
+        waitFor(30) { "accounts.spotify.com" in web.line() }
+        delay(3000)
+        screen("web_sign_in")
+        val open = web.line()
+        val front = inFront()
+        web.signOut()
+        waitFor(10) { "> closed" in web.line() }
+        File(out, "web_sign_in.txt").writeText("$open\nin front: $front\n${web.line()}\n")
+        if ("sign-in: accounts.spotify.com" !in open || "refused" in open.substringAfter("sign-in: ").substringBefore(", ")) wrong += "Spotify's web sign-in did not open: $open"
+        if (front != title) wrong += "Spotify's web sign-in is not in front of the app: $front"
+        if ("> closed" !in web.line()) wrong += "Spotify's web sign-in stays open: ${web.line()}"
+        if (web.signedIn.value) wrong += "signed in to Spotify's web page, with nobody there"
     }
 
-    /** The Canvas of Spotify's song [id] by the app's own way: fetched, its sound taken off, and read from its first picture to its last by Windows. */
-    private fun canvasOf(id: String): String {
-        val from = System.nanoTime()
-        fun ms() = (System.nanoTime() - from) / 1_000_000
-        val clip = app.canvas.once(Track(TrackId.of(Source.SPOTIFY, id), "", ""))
-        if (clip == null) { wrong += "a Canvas was not fetched: ${app.canvas.lastSkip}"; return "its clip: none, ${app.canvas.lastSkip}" }
-        val fetched = ms()
-        val engine = checkNotNull(MediaClips.engine)
-        return runCatching {
-            val facts = engine.facts(clip.file)
-            var read = 0
-            engine.open(clip.file).use { p ->
-                val row = p.w * 4
-                Memory(row.toLong() * p.h).use { m -> while (p.next() >= 0) { p.draw(Pointer.nativeValue(m), row, p.w, p.h); read++ } }
-            }
-            if (read == 0 || read < facts.pictures * 9 / 10) wrong += "a Canvas was not read to its end: $read of $facts"
-            "its clip: ${clip.w}x${clip.h}, bands ${clip.cut}, first picture ${clip.still != null}, ${clip.file.length() / 1024} KB, fetched and ready in $fetched ms; $facts, $read pictures drawn whole in ${ms() - fetched} ms"
-        }.getOrElse { wrong += "a Canvas was not read: $it"; "its clip: $it" }
-    }
+    /** The title of the window Windows has in front. */
+    private fun inFront(): String = runCatching {
+        val user = NativeLibrary.getInstance("user32")
+        val text = Memory(512)
+        val n = user.getFunction("GetWindowTextW").invokeInt(arrayOf(user.getFunction("GetForegroundWindow").invokePointer(arrayOf()), text, 256))
+        if (n > 0) text.getWideString(0) else ""
+    }.getOrElse { "$it" }
 
     /** The app's record of itself, which is all that somebody whose PC is slow can send: it has to have seen the start, the wheel and what draws. */
     private fun measured() {

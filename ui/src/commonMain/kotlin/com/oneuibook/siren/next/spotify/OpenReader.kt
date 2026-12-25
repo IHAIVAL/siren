@@ -67,6 +67,14 @@ abstract class OpenReader : WebCatalog {
     fun shouldAllowNavigation(u: Uri?): Boolean =
         u != null && "https".equals(u.scheme, true) && "open.spotify.com".equals(u.host, true)
 
+    /** [host] is another provider's sign-in (Google, Facebook, Apple, …), which Spotify's own may not go to. */
+    fun socialProvider(host: String?): Boolean {
+        val h = host?.lowercase() ?: return false
+        fun under(d: String) = h == d || h.endsWith(".$d")
+        return under("google.com") || under("facebook.com") || under("apple.com") || under("naver.com") ||
+            under("kakao.com") || under("line.me")
+    }
+
     @Volatile private var web: OpenPage? = null
     @Volatile private var ready = false
     /** When the page last came up. */

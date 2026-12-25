@@ -5,7 +5,9 @@
 //! YouTube Music's two pages live in the same engine: Google's sign-in (the phone's `YtmLogin`) and the hidden page its
 //! `YtmBotGuard` runs in, Siren's own text under YouTube's address; that page asks the network for nothing of YouTube's.
 //!
-//! And open.spotify.com, the phone's hidden page of it ([`WebPlayer::site`]): signed in to nothing, in a profile of its own.
+//! And open.spotify.com, the phone's hidden page of it ([`WebPlayer::site`]), in a profile of its own: nobody's, or the user's once
+//! they signed in on Spotify's own page there ([`WebPlayer::sign_in_site`]; the phone's `SpotifyOpen.signIn`). The session stays in the
+//! engine: of its cookie the app is told only whether there is one.
 
 use crate::DesktopError;
 use std::sync::Arc;
@@ -55,7 +57,23 @@ pub trait SiteListener: Send + Sync {
     fn answered(&self, ask: u32, value: String);
     /// The page wanted to go to another host, which it may not; the host only.
     fn host_refused(&self, host: String);
+    /// The page is loaded, and somebody is signed in there or not.
+    fn session(&self, there: bool);
     /// It could not be made, or its engine has ended.
+    fn failed(&self, reason: String);
+}
+
+/// Spotify's sign-in for open.spotify.com ([`WebPlayer::sign_in_site`]). Told on the browser's own thread: return quickly.
+#[uniffi::export(with_foreign)]
+pub trait SessionListener: Send + Sync {
+    /// A page of this host is loaded.
+    fn at(&self, host: String);
+    /// Signed in, and the window is closed. The session stays in the engine.
+    fn signed_in(&self);
+    /// The window was closed without it.
+    fn closed(&self);
+    /// The host only.
+    fn host_refused(&self, host: String);
     fn failed(&self, reason: String);
 }
 
@@ -117,8 +135,8 @@ impl WebPlayer {
         self.0.forget_youtube();
     }
 
-    /// Makes a hidden page for `https://open.spotify.com/`, empty until [`Self::site_load`]. Nobody is signed in there: it
-    /// shares nothing with the player, the sign-ins and YouTube. `script` runs first in every document of that site, and in
+    /// Makes a hidden page for `https://open.spotify.com/`, empty until [`Self::site_load`]. It shares nothing with the player, its
+    /// sign-in and YouTube; its own sign-in is [`Self::sign_in_site`]. `script` runs first in every document of that site, and in
     /// nothing else. No sound, no pictures, no other site. `id`: the caller's own name for it.
     pub fn site(&self, id: u32, script: String, listener: Arc<dyn SiteListener>) {
         self.0.site(id, script, listener);
@@ -136,6 +154,18 @@ impl WebPlayer {
 
     pub fn site_end(&self, id: u32) {
         self.0.site_end(id);
+    }
+
+    /// Shows Spotify's sign-in for open.spotify.com in a window of its own, until there is a session. One that stands open comes to
+    /// the front, and `listener` is told nothing.
+    pub fn sign_in_site(&self, title: String, listener: Arc<dyn SessionListener>) {
+        self.0.sign_in_site(title, listener);
+    }
+
+    /// Forgets who signed in to open.spotify.com, its cookies and all that was kept of it; an open sign-in is closed. The hidden
+    /// pages are the caller's to end first.
+    pub fn forget_site(&self) {
+        self.0.forget_site();
     }
 
     /// Whether the player page is making sound, as the browser engine itself sees it. None when it does not answer.
@@ -192,6 +222,23 @@ mod rules {
     /// Spotify's web player and no other page of Spotify's (the phone's `OpenReader.shouldAllowNavigation`).
     pub fn is_open_spotify(address: &str) -> bool {
         host(address).as_deref() == Some("open.spotify.com")
+    }
+
+    /// Where its sign-in starts (the phone's `SpotifyOpen.SIGN_IN`).
+    pub const OPEN_SPOTIFY_LOGIN: &str =
+        "https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F";
+    pub const OPEN_SPOTIFY: &str = "https://open.spotify.com/";
+
+    /// Spotify's own pages only (the phone's `SpotifyOpen.allowedInSignIn`): not those of Google, Facebook or Apple.
+    pub fn may_sign_in_to_site_at(address: &str) -> bool {
+        host(address).is_some_and(|h| within(&h, "spotify.com"))
+    }
+
+    /// A cookie with a session of open.spotify.com in it (the phone's `SpotifyOpen.signedIn`).
+    pub fn has_session(cookie: &str) -> bool {
+        cookie
+            .split("; ")
+            .any(|c| c.split_once('=').is_some_and(|(n, v)| n == "sp_dc" && !v.is_empty()))
     }
 
     /// `script` for the site's own page: the engine runs it in the frames of other sites within it, too.
@@ -340,6 +387,42 @@ mod rules {
         }
 
         #[test]
+        fn the_web_players_sign_in_opens_spotifys_hosts_only() {
+            for ok in [
+                OPEN_SPOTIFY_LOGIN,
+                OPEN_SPOTIFY,
+                "https://challenge.spotify.com/c/x",
+                "https://www.spotify.com/kr-ko/password-reset/",
+            ] {
+                assert!(may_sign_in_to_site_at(ok), "{ok}");
+            }
+            for no in [
+                "http://accounts.spotify.com/login",
+                "https://accounts.google.com/o/oauth2/v2/auth",
+                "https://www.facebook.com/v2.3/dialog/oauth",
+                "https://appleid.apple.com/auth/authorize",
+                "https://notspotify.com/",
+                "https://accounts.spotify.com.example.org/",
+                "https://accounts.spotify.com@example.org/",
+                "https://example.org\\.spotify.com/",
+                "sirenmusic://callback?code=1",
+                "about:blank",
+                "file:///c:/x",
+            ] {
+                assert!(!may_sign_in_to_site_at(no), "{no}");
+            }
+        }
+
+        #[test]
+        fn a_session_is_spotifys_own_cookie_with_something_in_it() {
+            assert!(has_session("sp_t=a; sp_dc=b=c; sp_key=d"));
+            assert!(has_session("sp_dc=b"));
+            for no in ["", "sp_t=a", "sp_dc=", "xsp_dc=b", "sp_t=sp_dc=b", "SP_DC=b"] {
+                assert!(!has_session(no), "{no}");
+            }
+        }
+
+        #[test]
         fn its_script_is_for_its_own_page_only() {
             let s = on_open_spotify("a();");
             assert!(s.starts_with("if (window === window.top && location.origin === 'https://open.spotify.com') {"));
@@ -359,7 +442,7 @@ mod rules {
 
 #[cfg(windows)]
 mod os {
-    use super::{AccountListener, PageListener, SiteListener, WebListener, rules};
+    use super::{AccountListener, PageListener, SessionListener, SiteListener, WebListener, rules};
     use crate::DesktopError;
     use std::collections::HashMap;
     use std::sync::mpsc::{Sender, channel};
@@ -399,6 +482,13 @@ mod os {
         SiteLoad(u32, String),
         SiteRun(u32, String, Option<u32>),
         SiteEnd(u32),
+        /// The hidden page with this number is loaded.
+        SiteAt(u32),
+        SiteSignIn(String, Arc<dyn SessionListener>),
+        /// Spotify's sign-in for open.spotify.com came to this address.
+        SiteSignInAt(String),
+        SiteSignedIn,
+        SiteForget,
         Account(String, String, Arc<dyn AccountListener>),
         /// Google's sign-in came to this address.
         AccountAt(String),
@@ -438,7 +528,14 @@ mod os {
         listener: Arc<dyn SiteListener>,
     }
 
-    /// Its profile: nobody signs in to anything there.
+    /// Its sign-in while it stands open.
+    struct SiteSignIn {
+        view: WebView,
+        window: Window,
+        listener: Arc<dyn SessionListener>,
+    }
+
+    /// The profile of both, where the session is kept, apart from the profile of the other pages.
     const OPEN_SPOTIFY: &str = "open-spotify";
     /// Where the sign-in to YouTube Music is kept, apart from the profile of the other pages.
     const YOUTUBE: &str = "youtube";
@@ -481,6 +578,7 @@ mod os {
                 let mut sign_in: Option<(WebView, Window)> = None;
                 let mut pages: HashMap<u32, (WebView, Window)> = HashMap::new();
                 let mut sites: HashMap<u32, Site> = HashMap::new();
+                let mut site_sign_in: Option<SiteSignIn> = None;
                 let mut account: Option<Account> = None;
                 let mut renewal: Option<Renewal> = None;
                 let mut renewals = 0;
@@ -521,7 +619,7 @@ mod os {
                             pages.remove(&id);
                         }
                         Event::UserEvent(Ask::Site(id, script, listener)) => {
-                            match site(windows, &mut context, &script, listener.clone()) {
+                            match site(windows, &mut context, id, &script, &ask, listener.clone()) {
                                 Ok((view, window)) => {
                                     let s = Site {
                                         view,
@@ -554,6 +652,57 @@ mod os {
                         Event::UserEvent(Ask::SiteEnd(id)) => {
                             sites.remove(&id);
                         }
+                        Event::UserEvent(Ask::SiteAt(id)) => {
+                            if let Some(s) = sites.get(&id) {
+                                let listener = s.listener.clone();
+                                // (not known: nothing is said, and what was known stays)
+                                let _ = cookie(&s.view, rules::OPEN_SPOTIFY, move |c| {
+                                    listener.session(rules::has_session(&c));
+                                });
+                            }
+                        }
+                        Event::UserEvent(Ask::SiteSignIn(title, listener)) => {
+                            if let Some(s) = &site_sign_in {
+                                s.window.set_minimized(false);
+                                s.window.set_focus();
+                            } else {
+                                match spotify(windows, &mut context, title, &ask, listener.clone()) {
+                                    Ok((view, window)) => {
+                                        // (Windows may open it behind the app's own, and then the button seems to do nothing)
+                                        window.set_focus();
+                                        site_sign_in = Some(SiteSignIn { view, window, listener });
+                                    }
+                                    Err(e) => listener.failed(e),
+                                }
+                            }
+                        }
+                        Event::UserEvent(Ask::SiteSignInAt(address)) => {
+                            if let Some(s) = &site_sign_in {
+                                s.listener.at(rules::host(&address).unwrap_or_default());
+                                if rules::is_open_spotify(&address) {
+                                    let ask = ask.clone();
+                                    let read = cookie(&s.view, rules::OPEN_SPOTIFY, move |c| {
+                                        if rules::has_session(&c) {
+                                            let _ = ask.send_event(Ask::SiteSignedIn);
+                                        }
+                                    });
+                                    if let Err(e) = read {
+                                        s.listener.failed(e.to_string());
+                                    }
+                                }
+                            }
+                        }
+                        Event::UserEvent(Ask::SiteSignedIn) => {
+                            if let Some(s) = site_sign_in.take() {
+                                s.listener.signed_in();
+                            }
+                        }
+                        Event::UserEvent(Ask::SiteForget) => {
+                            if let Some(s) = site_sign_in.take() {
+                                s.listener.closed();
+                            }
+                            forgetting.extend(forget(windows, &mut context, OPEN_SPOTIFY, &ask));
+                        }
                         Event::UserEvent(Ask::Account(address, title, listener)) => {
                             match google(windows, &mut context, address, title, &ask, listener.clone()) {
                                 Ok((view, window)) => {
@@ -570,7 +719,7 @@ mod os {
                         Event::UserEvent(Ask::AccountAt(address)) => {
                             if let Some(a) = account.as_ref().filter(|_| rules::on_youtube(&address)) {
                                 let ask = ask.clone();
-                                let read = music_cookie(&a.view, move |cookie| {
+                                let read = cookie(&a.view, rules::MUSIC, move |cookie| {
                                     let _ = if rules::has_account(&cookie) {
                                         ask.send_event(Ask::AccountKept(cookie))
                                     } else if rules::wants_music(&address) {
@@ -618,7 +767,7 @@ mod os {
                         Event::UserEvent(Ask::RenewRead(id)) => {
                             if let Some(r) = renewal.as_ref().filter(|r| r.id == id) {
                                 let ask = ask.clone();
-                                let read = music_cookie(&r.view, move |cookie| {
+                                let read = cookie(&r.view, rules::MUSIC, move |cookie| {
                                     let _ = ask.send_event(Ask::RenewEnd(id, cookie));
                                 });
                                 if let Err(e) = read {
@@ -640,14 +789,14 @@ mod os {
                             if let Some(r) = renewal.take() {
                                 r.listener.closed();
                             }
-                            // (the profile is reached through a page in it; it stays until its data is gone)
-                            if let Ok(f) = empty(windows, &mut context) {
-                                let _ = f.0.clear_all_browsing_data();
-                                forgetting.push(f);
-                                later(&ask, SETTLE, Ask::Forgotten);
+                            forgetting.extend(forget(windows, &mut context, YOUTUBE, &ask));
+                        }
+                        Event::UserEvent(Ask::Forgotten) => {
+                            // (each has its own four seconds: the oldest is the one whose time is over)
+                            if !forgetting.is_empty() {
+                                forgetting.remove(0);
                             }
                         }
-                        Event::UserEvent(Ask::Forgotten) => forgetting.clear(),
                         Event::UserEvent(Ask::Close) => *flow = ControlFlow::Exit,
                         Event::WindowEvent {
                             event: WindowEvent::CloseRequested,
@@ -664,6 +813,15 @@ mod os {
                         } if account.as_ref().is_some_and(|a| a.window.id() == window_id) => {
                             if let Some(a) = account.take() {
                                 a.listener.closed();
+                            }
+                        }
+                        Event::WindowEvent {
+                            event: WindowEvent::CloseRequested,
+                            window_id,
+                            ..
+                        } if site_sign_in.as_ref().is_some_and(|s| s.window.id() == window_id) => {
+                            if let Some(s) = site_sign_in.take() {
+                                s.listener.closed();
                             }
                         }
                         _ => {}
@@ -718,6 +876,16 @@ mod os {
 
         pub fn site_end(&self, id: u32) {
             self.ask(Ask::SiteEnd(id));
+        }
+
+        pub fn sign_in_site(&self, title: String, listener: Arc<dyn SessionListener>) {
+            if !self.ask(Ask::SiteSignIn(title, listener.clone())) {
+                listener.failed("the engine has ended".to_owned());
+            }
+        }
+
+        pub fn forget_site(&self) {
+            self.ask(Ask::SiteForget);
         }
 
         pub fn sign_in_youtube(&self, address: String, title: String, listener: Arc<dyn AccountListener>) {
@@ -819,6 +987,8 @@ mod os {
             .with_inner_size(LogicalSize::new(520, 760))
             .build(windows)
             .map_err(|e| e.to_string())?;
+        // (Windows may open it behind the app's own)
+        window.set_focus();
         let ask = ask.clone();
         let view = builder(context)
             .with_https_scheme(true)
@@ -872,15 +1042,18 @@ mod os {
         Ok((view, window))
     }
 
-    /// open.spotify.com as any visitor gets it. (The size is the phone's for it: a list there asks for the rows a window shows.)
+    /// open.spotify.com as any browser gets it. (The size is the phone's for it: a list there asks for the rows a window shows.)
     fn site(
         windows: &EventLoopWindowTarget<Ask>,
         context: &mut WebContext,
+        id: u32,
         script: &str,
+        ask: &EventLoopProxy<Ask>,
         listener: Arc<dyn SiteListener>,
     ) -> Result<(WebView, Window), String> {
         let window = unseen_of(windows, LogicalSize::new(1280, 800))?;
         let (told, died) = (listener.clone(), listener.clone());
+        let ask = ask.clone();
         let view = builder(context)
             .with_profile_name(OPEN_SPOTIFY)
             .with_initialization_script(rules::on_open_spotify(script))
@@ -892,6 +1065,11 @@ mod os {
                 ok
             })
             .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
+            .with_on_page_load_handler(move |e, address| {
+                if matches!(e, PageLoadEvent::Finished) && rules::is_open_spotify(&address) {
+                    let _ = ask.send_event(Ask::SiteAt(id));
+                }
+            })
             .with_ipc_handler(move |r: Request<String>| {
                 if rules::is_open_spotify(&r.uri().to_string()) {
                     listener.said(r.into_body());
@@ -942,6 +1120,41 @@ mod os {
         }
     }
 
+    /// Spotify's sign-in for the page above, in the same profile. Nothing of it is passed to the app: no script, no messages.
+    fn spotify(
+        windows: &EventLoopWindowTarget<Ask>,
+        context: &mut WebContext,
+        title: String,
+        ask: &EventLoopProxy<Ask>,
+        listener: Arc<dyn SessionListener>,
+    ) -> Result<(WebView, Window), String> {
+        let window = WindowBuilder::new()
+            .with_title(title)
+            .with_inner_size(LogicalSize::new(520, 760))
+            .build(windows)
+            .map_err(|e| e.to_string())?;
+        let ask = ask.clone();
+        let view = builder(context)
+            .with_profile_name(OPEN_SPOTIFY)
+            .with_url(rules::OPEN_SPOTIFY_LOGIN)
+            .with_navigation_handler(move |to| {
+                let ok = rules::may_sign_in_to_site_at(&to);
+                if !ok {
+                    listener.host_refused(rules::host(&to).unwrap_or_else(|| "not https".to_owned()));
+                }
+                ok
+            })
+            .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
+            .with_on_page_load_handler(move |e, address| {
+                if matches!(e, PageLoadEvent::Finished) {
+                    let _ = ask.send_event(Ask::SiteSignInAt(address));
+                }
+            })
+            .build(&window)
+            .map_err(|e| e.to_string())?;
+        Ok((view, window))
+    }
+
     fn google(
         windows: &EventLoopWindowTarget<Ask>,
         context: &mut WebContext,
@@ -955,6 +1168,8 @@ mod os {
             .with_inner_size(LogicalSize::new(520, 700))
             .build(windows)
             .map_err(|e| e.to_string())?;
+        // (Windows may open it behind the app's own)
+        window.set_focus();
         let ask = ask.clone();
         let view = builder(context)
             .with_profile_name(YOUTUBE)
@@ -1001,11 +1216,28 @@ mod os {
         Ok((view, window))
     }
 
-    /// An empty page in YouTube's profile.
-    fn empty(windows: &EventLoopWindowTarget<Ask>, context: &mut WebContext) -> Result<(WebView, Window), String> {
+    /// Has all that `profile` keeps thrown away. It is reached through a page in it, which stays until that is done.
+    fn forget(
+        windows: &EventLoopWindowTarget<Ask>,
+        context: &mut WebContext,
+        profile: &str,
+        ask: &EventLoopProxy<Ask>,
+    ) -> Option<(WebView, Window)> {
+        let page = empty(windows, context, profile).ok()?;
+        let _ = page.0.clear_all_browsing_data();
+        later(ask, SETTLE, Ask::Forgotten);
+        Some(page)
+    }
+
+    /// An empty page in `profile`.
+    fn empty(
+        windows: &EventLoopWindowTarget<Ask>,
+        context: &mut WebContext,
+        profile: &str,
+    ) -> Result<(WebView, Window), String> {
         let window = unseen(windows)?;
         let view = builder(context)
-            .with_profile_name(YOUTUBE)
+            .with_profile_name(profile)
             .with_html("<!DOCTYPE html>")
             .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
             .build(&window)
@@ -1013,9 +1245,9 @@ mod os {
         Ok((view, window))
     }
 
-    /// Hands `done` what YouTube Music would be sent as a cookie by this page. (Not waited for here: the engine answers on
+    /// Hands `done` what `site` would be sent as a cookie by this page. (Not waited for here: the engine answers on
     /// this thread, once it is free again.)
-    fn music_cookie(view: &WebView, done: impl FnOnce(String) + 'static) -> windows_core::Result<()> {
+    fn cookie(view: &WebView, site: &str, done: impl FnOnce(String) + 'static) -> windows_core::Result<()> {
         let page = view.webview().cast::<ICoreWebView2_2>()?;
         let told = GetCookiesCompletedHandler::create(Box::new(move |code, list| {
             code?;
@@ -1023,7 +1255,7 @@ mod os {
             Ok(())
         }));
         // SAFETY: `page` is alive (its WebView is borrowed), this is the thread that made it, and the engine keeps `told` itself.
-        unsafe { page.CookieManager()?.GetCookies(&HSTRING::from(rules::MUSIC), &told) }
+        unsafe { page.CookieManager()?.GetCookies(&HSTRING::from(site), &told) }
     }
 
     fn cookies(list: ICoreWebView2CookieList) -> windows_core::Result<String> {
@@ -1054,7 +1286,7 @@ mod os {
 
 #[cfg(not(windows))]
 mod os {
-    use super::{AccountListener, PageListener, SiteListener, WebListener};
+    use super::{AccountListener, PageListener, SessionListener, SiteListener, WebListener};
     use crate::DesktopError;
     use std::sync::Arc;
 
@@ -1093,6 +1325,12 @@ mod os {
         pub fn site_run(&self, _: u32, _: String, _: Option<u32>) {}
 
         pub fn site_end(&self, _: u32) {}
+
+        pub fn sign_in_site(&self, _: String, listener: Arc<dyn SessionListener>) {
+            listener.failed("Windows only".to_owned());
+        }
+
+        pub fn forget_site(&self) {}
 
         pub fn sign_in_youtube(&self, _: String, _: String, listener: Arc<dyn AccountListener>) {
             listener.failed("Windows only".to_owned());

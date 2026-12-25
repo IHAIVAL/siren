@@ -305,8 +305,8 @@ class CanvasStore(
 
     private fun none(key: String) = record.none(key, clock())
 
-    /** Every "none" written down goes (asked again); the clips stay. */
-    fun forgetNone() = record.forgetNone()
+    /** Every "none" written down goes (asked again), and nobody waits to be asked again; the clips stay. */
+    fun forgetNone() { synchronized(this) { later.clear() }; record.forgetNone() }
 
     /** Songs in the record with a clip / written down as none. */
     fun counts(): Pair<Int, Int> = record.all().values.partition { it.has }.let { (with, without) -> with.size to without.size }

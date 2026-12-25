@@ -140,7 +140,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     val account = PcSpotifyAccount(this)
     val ytm: PcYtm
     /** Spotify's own web pages, read unseen ([SpotifyOpen]). */
-    val spotifyOpen = PcSpotifyOpen { spotify.web }
+    val spotifyOpen = PcSpotifyOpen(prefs) { spotify.web }
     /** The YouTube Music account. */
     val google: PcYtmAccount
     internal val ytmRadio by lazy { YtmRadio(Ytm.catalog) }

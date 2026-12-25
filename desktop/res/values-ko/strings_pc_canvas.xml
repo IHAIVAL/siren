@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Spotify's Canvas (docs/PC_FEATURES_PLAN.md C2b). The note says what holds without a sign-in on Spotify's page (docs/PROGRESS.md); 4d4a20ed8 has the one for when Canvases come. -->
+<!-- Spotify's Canvas (docs/PC_FEATURES_PLAN.md C2b) -->
 <resources>
     <string name="pc_canvas">Canvas 영상</string>
-    <string name="pc_canvas_note">Spotify의 Canvas 영상은 아직 PC에서 나오지 않아요. Siren이 로그인하지 않은 Spotify 페이지에 묻는데, 그 페이지가 영상을 알려 주지 않아요. 지금은 아티스트 페이지의 움직이는 사진만 이 스위치를 따라요. 창이 안 보이거나 Windows가 배터리를 아끼는 동안에는 쉬어요.</string>
+    <string name="pc_canvas_note">Spotify 곡에 Canvas 영상이 있으면 커버 대신 크게, 소리 없이 틀어요. 계정 › 웹 플레이어 로그인을 해 두어야 나와요. YouTube Music 곡은 Spotify에 있는 같은 곡의 영상이 나와요. 한 곡만 커버로 보려면 ⋯ 메뉴에서 바꿔요. 아티스트 페이지의 움직이는 사진도 이 스위치를 따라요. 창이 안 보이거나 Windows가 배터리를 아끼는 동안에는 쉬어요.</string>
     <string name="pc_storage_canvas_note">전에 튼 Canvas 영상이에요. 지우면 필요할 때 다시 받아요.</string>
 </resources>

@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Spotify's web player on the PC: nobody signs in to it there, which the phone's text offers. -->
+<!-- Spotify's web player on the PC: signed in to for the Canvases only, not for the user's lists, which the phone's text offers. -->
 <resources>
-    <string name="open_fallback_note">아티스트·앨범·곡·검색·공개 재생목록 화면을 Spotify 웹 플레이어(open.spotify.com)에서 뒤에서 읽어 와서 Spotify 개발자 API의 한도를 아껴요. 거기에는 로그인하지 않으므로, 좋아요 표시한 곡과 내 재생목록은 지금처럼 개발자 API로 불러와요. 비공식 방법이라 Spotify가 웹 플레이어를 바꾸면 안 될 수 있어요.</string>
+    <string name="open_fallback_note">아티스트·앨범·곡·검색·공개 재생목록 화면을 Spotify 웹 플레이어(open.spotify.com)에서 뒤에서 읽어 와서 Spotify 개발자 API의 한도를 아껴요. 좋아요 표시한 곡과 내 재생목록은 지금처럼 개발자 API로 불러와요. 비공식 방법이라 Spotify가 웹 플레이어를 바꾸면 안 될 수 있어요.</string>
+    <string name="pc_web_login">로그인</string>
+    <string name="pc_web_login_note">Canvas 영상을 보려면 필요해요. Spotify 화면에서 이메일(또는 사용자 이름)과 비밀번호로 로그인해 주세요. 로그인 정보는 이 PC의 Siren 안에만 남고, 좋아요 표시한 곡과 재생목록을 읽는 데에는 쓰지 않아요.</string>
+    <string name="pc_web_login_failed">웹 플레이어에 로그인하지 못했어요: %1$s</string>
 </resources>
