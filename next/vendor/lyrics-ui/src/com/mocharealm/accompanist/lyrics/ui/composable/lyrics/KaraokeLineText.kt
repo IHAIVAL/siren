@@ -25,6 +25,7 @@ import com.mocharealm.accompanist.lyrics.ui.internal.scene.LyricsLayoutRequest
  * Standalone entry point. In a lyrics list, pass a complete prepared line from the parent cache.
  *
  * @param currentTimeProvider Playback position in milliseconds, backed by observable Compose state.
+ * @param onPictured (Siren) called once the line's picture is made: until then it takes its room and draws nothing.
  */
 @Composable
 fun KaraokeLineText(
@@ -43,6 +44,7 @@ fun KaraokeLineText(
     preparedLine: PreparedLine? = null,
     textMeasurer: TextMeasurer = rememberTextMeasurer(),
     renderProfiles: List<LyricsProfile> = DefaultLyricsProfiles,
+    onPictured: (() -> Unit)? = null,
 ) {
     val lyrics = remember(line) {
         com.mocharealm.accompanist.lyrics.core.model.SyncedLyrics(listOf(line))
@@ -59,6 +61,9 @@ fun KaraokeLineText(
                         .toPx()
                 }
                 .coerceAtLeast(1f)
+        // (Siren, user 12-25 "전환시 가사 깜빡임": a line laid out again (another width or size) gives way only once
+        // the picture of what replaces it is made, as the page's lines do since 2.7.0; it was blank for a frame or two)
+        val phoneticNow by rememberUpdatedState(showPhonetic)
         val scene = rememberLyricsScene(
             LyricsLayoutRequest(
                 lyrics, profiles, textMeasurer, normalLineTextStyle, accompanimentLineTextStyle,
@@ -68,9 +73,13 @@ fun KaraokeLineText(
             activeColor,
             currentTimeProvider,
             external,
+            warmUp = { next -> warmShownLines(next, first = 0, viewPx = Float.MAX_VALUE, gapPx = 0f, phonetic = phoneticNow) },
         ) ?: return@BoxWithConstraints
+        val prepared = scene.lyrics.lines.single()!!
+        if (onPictured != null && scene.resources.rasterState(if (showPhonetic) prepared else prepared.compact ?: prepared).value != null)
+            SideEffect(onPictured)
         PreparedLineText(
-            scene.lyrics.lines.single()!!,
+            prepared,
             scene.timeline.state,
             scene.resources,
             currentTimeProvider = currentTimeProvider,

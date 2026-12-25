@@ -1403,21 +1403,37 @@ fun PlayerScreen(
             // (old setBig: 26sp lines 22dp apart, or the big look beside the cover / in the unfolded split; diff item 27)
             // (0.0.7 feedback 7 and 13: the preview and the page each have their size on the cover screen and on the main
             // screen; the main screen's preview starts at 32sp, the cover screen's at 26)
-            // (0.0.9 feedback 3: in the 폴드 split the cover screen's sizes; changed only once the expand has come to rest,
-            // so the lines stay still while the player grows, 0.0.10 b49 item 2)
+            // (0.0.9 feedback 3: in the 폴드 split the cover screen's sizes; the page's changed only once the expand has come to
+            // rest, so its lines stay still while the player grows, 0.0.10 b49 item 2; the preview's go with it, [previewEnds])
             var expandedAtRest by remember { mutableStateOf(motion.expand.value >= 1f) }
             androidx.compose.runtime.LaunchedEffect(motion) {
                 androidx.compose.runtime.snapshotFlow { motion.expand.value }.collect { v ->
                     if (v >= 1f) expandedAtRest = true else if (v <= 0f) expandedAtRest = false
                 }
             }
-            val mainScreen = com.oneuibook.siren.next.settings.LyricsPrefs.mainSizes(win.w, win.h, kind == WindowKind.FOLD_SPLIT, expandedAtRest)
+            fun mainScreenAt(full: Boolean) = com.oneuibook.siren.next.settings.LyricsPrefs.mainSizes(win.w, win.h, kind == WindowKind.FOLD_SPLIT, full)
+            fun previewStyleOf(main: Boolean) = LyricsStyle.ofSp(app.browse.lyrics.sp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.of(main, page = false)))
+            val mainScreen = mainScreenAt(expandedAtRest)
             val pageSize = com.oneuibook.siren.next.settings.LyricsPrefs.Size.of(mainScreen, page = true)
             // (0.0.8 b49 feedback 3: each is the size set, in sp; no width rule or base under it any more)
             val style = remember(version, mainScreen) { LyricsStyle.ofSp(app.browse.lyrics.sp(pageSize)) }
-            val previewStyle = remember(version, mainScreen) {
-                LyricsStyle.ofSp(app.browse.lyrics.sp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.of(mainScreen, page = false)))
+            // (user 12-25, "전환시 가사 깜빡임, 크기 전환 어색함": where the player has a place beside the pages, the preview is
+            // each end's own line, laid out for the place it stands in there, and grows from the one to the other with the way.
+            // Was: one line, its width the pane's of the moment, its letters switched once the way had ended)
+            @Composable fun previewEnd(full: Boolean) = remember(version, win, share, wideHeld, videoAt, com.oneuibook.siren.next.settings.Looks.strip,
+                com.oneuibook.siren.next.settings.Looks.plateauFace, com.oneuibook.siren.next.settings.Looks.volumeBar) {
+                layoutAt(com.oneuibook.siren.next.state.Progress(open = 1f, expand = if (full) 1f else 0f), share, wideHeld)
+                    .takeIf { it.preview.h > 1f && !it.previewPill }?.let { PreviewEnds.End(it.preview.w, previewStyleOf(mainScreenAt(full)), it.previewRoom, it.raise) }
             }
+            val atPane = if (splits) previewEnd(full = false) else null
+            val atFull = if (splits) previewEnd(full = true) else null
+            val previewEnds = remember(atPane, atFull, motion) {
+                if (atPane == null || atFull == null) null else PreviewEnds(atPane, atFull, { motion.expand.value }) { motion.progress.sheet }
+            }
+            val endsHeld = remember(win, splits) { arrayOf(previewEnds) }
+            val paneMoves = if (snapsNow.isNotEmpty()) share !in snapsNow else wideHeld != null
+            // (no such way, or a preview at one end of it only: the one line's)
+            val previewStyle = (atPane ?: atFull)?.style ?: remember(version, mainScreen) { previewStyleOf(mainScreen) }
             // (2.10.3: the phone-on-its-side pill's own size, Settings > 가사 > 가로 화면 미리보기)
             val pillStyle = remember(version) { LyricsStyle.ofSp(app.browse.lyrics.sp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.SIDE_PREVIEW)) }
             val sheetOn by live { sheetThere && !shut }
@@ -1434,7 +1450,7 @@ fun PlayerScreen(
                     androidx.compose.animation.core.tween(ArtChange.blendMs(PAL_BLEND_MS), easing = PlayerMotion.EASE), label = "sheetShade")
                 // (behind the lyric line as it is drawn now, one row or four; a song without lyrics leaves the cover its light)
                 val tall by live { previewTop.floatValue.let { drawn ->
-                    if (words != null && !drawn.isNaN()) lay.preview.h - drawn / d.density else if (words != null || waiting == LyricsFor.Looking) previewStyle.lineSp * 1.3f else 0f } }
+                    if (words != null && !drawn.isNaN()) lay.preview.h - drawn / d.density else if (words != null || waiting == LyricsFor.Looking) (previewEnds?.near?.style ?: previewStyle).lineSp * 1.3f else 0f } }
                 val lyric by androidx.compose.animation.core.animateFloatAsState(tall,
                     androidx.compose.animation.core.tween(SHADE_MS, easing = PlayerMotion.EASE), label = "sheetLyric")
                 val lies by live { SheetLook.shadeAt(lay.strip.t, lay.content.t + win.insets.top, lyric) }
@@ -1465,16 +1481,12 @@ fun PlayerScreen(
                 // from the lyrics page it comes in with it; was: it faded, a smaller copy of the line in the block. On two
                 // columns it goes with the queue coming beside it)
                 val out by live { previewOut(lay, progress) }
-                // (on the full window's way its words are laid out for the narrower of its two ends, its width and its room, not
-                // anew for each width between)
-                val previewEnd = live { if (motion.expand.value.let { it <= 0f || it >= 1f }) null
-                    else listOf(0f, 1f).map { layoutAt(progress.copy(expand = it), share, wideHeld) }.minBy { it.preview.w }.let { it.preview.w to it.previewRoom } }
-                val rise = remember(layLive, previewEnd) { LineRise({ previewEnd.value?.second ?: layLive.value.previewRoom }) { progress.sheet * layLive.value.raise } }
+                val rise = remember(layLive) { LineRise({ layLive.value.previewRoom }) { progress.sheet * layLive.value.raise } }
                 // (user 12-23, recording "가사 복귀 야니메이션 어색": taken away under the open page and made again on the way
                 // back, the line came in only once its picture was made, whole and at once, the player long there. It stays,
                 // hidden as the page is, and fades in from its first frame)
                 val previewed by live { lay.preview.h > 1f }
-                if (previewed) {
+                if (previewed) Own {
                     val gone by live { out >= 1f }
                     val pill by live { lay.previewPill }
                     val at = if (gone) Modifier.sized { lay.preview }.placedWhen(false)
@@ -1482,10 +1494,13 @@ fun PlayerScreen(
                             alpha = (1f - out) * previewBeside(lay, progress); translationY = -LyricsIn.PREVIEW_LIFT.dp.toPx() * out
                             // (b65 G9: the fade without a layer of its own, which cut the line that reaches above the box)
                             compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
-                        }.tap { motion.toggleLyrics() }.asWideAs { previewEnd.value?.first }
+                        }.tap { motion.toggleLyrics() }
+                    // (hidden under the lyrics page it keeps its lines until the pane stands again: a tablet's widens as the lyrics
+                    // open, and they were made for one width after another that nobody sees)
+                    if (!paneMoves || !gone) endsHeld[0] = previewEnds
                     // (b83 item 1: a phone on its side shows the raised block's one-line pill over the full card instead)
                     if (pill) LyricPill(pre, lpos, at, pillStyle, androidx.compose.ui.res.stringResource(R.string.lyrics_pill_open), resting = gone || steps.shut)
-                    else LyricsPreview(pre, lpos, at, previewStyle, onTop = { previewTop.floatValue = it }, rise = rise, resting = gone || steps.shut)
+                    else LyricsPreview(pre, lpos, at, previewStyle, onTop = { previewTop.floatValue = it }, rise = rise, resting = gone || steps.shut, ends = endsHeld[0])
                 }
                 // (old setPanel(2) from the lyrics: the queue takes the lyrics' place, nothing of the lines under it; b30
                 // "가사창 계속 재생창 위 버튼 전부 겹쳐짐", diff item 24)
@@ -1501,8 +1516,10 @@ fun PlayerScreen(
                 val room by live { lay.lyrics.h > 1f }
                 val coming by live { !shut && room && lay.lyricsAlpha > 0f && progress.sheet < 1f }
                 val seen by live { inK > 0.004f && room }
-                // (the player shut with the lyrics open in it: nobody sees them)
-                val away = steps.shut
+                // (and the player shut with the lyrics open in it: nobody sees them)
+                val pageRests by live { !coming || steps.shut }
+                // (closing, it is put away once the player stands, not in the middle of the movement)
+                val pageUnseen by live { !seen && !(coming && motion.lyrics.targetValue < 0.5f) || steps.shut }
                 // (feedback 2: laid out in the steady view, the part shown clipped out of it)
                 val view by live { lay.lyricsView ?: lay.lyrics }
                 val footed by live { lay.lyricsFoot != null }
@@ -1512,13 +1529,17 @@ fun PlayerScreen(
                 // (and before the first opening of a song: its page is made at a rest while the player stands open, or it came in
                 // empty, its lines one by one once they were laid out)
                 val readyFor = LyricsKeep.For(page, style, s.track?.id, win)
-                var ahead by remember { mutableStateOf<LyricsKeep.For?>(null) }
-                val standing = !shut && motion.open.targetValue > 0.5f
-                androidx.compose.runtime.LaunchedEffect(readyFor, standing) {
-                    if (standing) { com.oneuibook.siren.next.look.Moving.rest(); ahead = readyFor }
+                // (told anew at every such rest; that the player starts to close is nothing the lyrics are composed again for)
+                var ahead by remember { mutableStateOf<LyricsKeep.For?>(null, androidx.compose.runtime.neverEqualPolicy()) }
+                val stands = { !shut && motion.open.targetValue > 0.5f }
+                Own {
+                    val standing by live { stands() }
+                    androidx.compose.runtime.LaunchedEffect(readyFor, standing) {
+                        if (standing) { com.oneuibook.siren.next.look.Moving.rest(); ahead = readyFor }
+                    }
                 }
                 lyricsKeep.page(LyricsKeep.Page(page, view, anchorNow, style, footed, header, footer), coming, s.track?.id, win,
-                    ahead = room && standing && ahead == readyFor)?.let { p ->
+                    ahead = room && ahead == readyFor && androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation { stands() })?.let { p ->
                     val m = if (!seen) Modifier.sized { p.view }.placedWhen(false)
                         else Modifier.at { view }.ciMark("lyrics").testTag(TAG_PAGE).placedWhen(true).graphicsLayer {
                             alpha = inK; translationY = LyricsIn.PAGE_RISE.dp.toPx() * (1f - inK)
@@ -1534,9 +1555,8 @@ fun PlayerScreen(
                             LyricsPage(p.lines, lyricsPos, lyricsSeek, Modifier.fillMaxSize(), anchorNow = p.anchor, style = p.style, header = p.header, footer = p.footer,
                                 // (plan C4: the lines down to the foot, fading out over the last 24dp, so nothing of them shows
                                 // through the floating plateau; b68 K3: inside the library's one layer, no second layer of ours)
-                                footEdge = if (p.foot) lyricsFootEdge else null, resting = !coming || away,
-                                // (closing, it is put away once the player stands, not in the middle of the movement)
-                                unseen = !seen && !(coming && motion.lyrics.targetValue < 0.5f) || away, onShare = lyricsShare)
+                                footEdge = if (p.foot) lyricsFootEdge else null, resting = pageRests,
+                                unseen = pageUnseen, onShare = lyricsShare)
                         }
                     }
                 }
@@ -1561,7 +1581,7 @@ fun PlayerScreen(
                     LyricsWord(androidx.compose.ui.res.stringResource(R.string.lyrics_looking),
                         Modifier.at { lay.preview }.ciMark("preview").testTag(TAG_PREVIEW).graphicsLayer {
                             alpha = (1f - out) * previewBeside(lay, progress); translationY = -LyricsIn.PREVIEW_LIFT.dp.toPx() * out
-                        }.tap { motion.toggleLyrics() }, if (pill) pillStyle else previewStyle)
+                        }.tap { motion.toggleLyrics() }, if (pill) pillStyle else previewStyle, ends = if (pill) null else previewEnds)
                 val inK by live { if (shut) 0f else LyricsIn.page(lay.lyricsAlpha) * (1f - progress.sheet).coerceIn(0f, 1f) }
                 val seen by live { inK > 0.004f && lay.lyrics.h > 1f }
                 if (seen) {
@@ -1902,12 +1922,6 @@ private fun Modifier.placedWhen(on: Boolean): Modifier =
 private fun Modifier.underWhole(there: Boolean, kept: () -> Boolean): Modifier =
     this.layout { m, c -> val p = m.measure(c); layout(p.width, p.height) { if (there || kept()) p.place(0, 0) } }
         .then(if (there) Modifier else Modifier.clearAndSetSemantics { }.drawWithContent { clipRect(0f, 0f, 0f, 0f) { this@drawWithContent.drawContent() } })
-
-/** What is in it is laid out [w] dp wide, from its left edge, whatever its own width is; null: as wide as it is. */
-private fun Modifier.asWideAs(w: () -> Float?): Modifier = this.layout { m, c ->
-    val p = m.measure(w()?.dp?.roundToPx()?.let { Constraints.fixed(it, c.maxHeight) } ?: c)
-    if (w() == null) layout(p.width, p.height) { p.place(0, 0) } else layout(c.maxWidth, c.maxHeight) { p.place(0, 0) }
-}
 
 /** The lyrics page's title row beside the cover's thumbnail: title, artist, ＋ (⋮ is the player's own); a tap closes the lyrics. */
 @Composable

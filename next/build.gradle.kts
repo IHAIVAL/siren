@@ -229,6 +229,9 @@ tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter {
 // And ui/Sideways*Test (a phone on its side: the standing bar, pages in two columns, the player opening beside them), watched frame by frame.
 val sideways = "*.Sideways*Test"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(sideways) } }
+// And ui/LyricsWay*Test (the preview's line on the way between the split and the full window), watched frame by frame.
+val lyricsWay = "*.LyricsWay*Test"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(lyricsWay) } }
 // golden/ (golden/README.md) is read by golden/GoldenTest: a changed answer there runs the unit tests again.
 tasks.withType<Test>().configureEach {
     if (name == "testDebugUnitTest") {
@@ -251,6 +254,7 @@ afterEvaluate {
         filter { includeTestsMatching(widgetTap) }
         filter { includeTestsMatching(unseenRest) }
         filter { includeTestsMatching(sideways) }
+        filter { includeTestsMatching(lyricsWay) }
         setForkEvery(1)
         testLogging { events("failed") }
         mustRunAfter(unit)

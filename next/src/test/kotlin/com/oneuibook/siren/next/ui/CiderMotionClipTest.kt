@@ -63,7 +63,7 @@ class CiderMotionClipTest : PlayerRig() {
 
     @Config(sdk = [35], qualifiers = "ko-w391dp-h960dp-240dpi")
     @Test fun theCoverStaysUntilItsClipIsThere() {
-        drawn = false; opened = false
+        drawn = false; openAtFirst = false
         open(40, 391f, 960f, 1.5f)
         // (its picture is read beside the screen's thread)
         kotlinx.coroutines.runBlocking { motion.open.snapTo(1f) }
