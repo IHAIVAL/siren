@@ -16,7 +16,7 @@
 - **휴대폰에 닿은 것**(동작 같음): 다른 회사 로그인인지 보는 `socialProvider`의 내용이 공용 `OpenReader`로 감. `CanvasStore.forgetNone`이 기다리던 곡도 풀어 줌(휴대폰은 앱을 켤 때 한 번 부르고, 그때는 기다리는 곡이 없음).
 - **자가 점검**(`SelfCheck.webSignIn`): Windows에서 진짜 로그인 창을 열어 Spotify 화면인지 보고 로그아웃으로 닫음. 로그인은 하지 않음. 24곡을 묻던 점검은 답을 얻어서 뺌.
 - **테스트**: `PcSpotifyOpenTest`에 6개, Rust 규칙 2개(갈 수 있는 호스트, 세션 쿠키).
-- **확인**: h2ucww `dff43f48d`(PC 0.10.0의 줄)를 합친 뒤 여기(Linux)에서 새 테스트와 닿은 테스트 53개, `ui` 테스트, Windows용 clippy 통과. Windows 실행의 답은 아래에 이어 적음.
+- **확인**: h2ucww `dff43f48d`(PC 0.10.0의 줄)를 합친 뒤 여기(Linux)에서 PC 테스트 전체(352개, 건너뛴 18개는 따로 켤 때만 도는 것: 화면 그림 그리기 10, 진짜 서버 7, Soloist 받기 1), `ui` 테스트, Windows용 clippy, 휴대폰 앱의 컴파일과 SpotifyOpen·Canvas 테스트 통과. Windows 실행의 답은 아래에 이어 적음.
 - **아직 모름**: 로그인한 페이지가 PC에서도 캔버스를 알려 주는지. 휴대폰에서 되는 방식과 같지만 진짜 계정으로는 해 보지 않음.
 
 [실기기: 이 커밋이 든 첫 PC 빌드]
