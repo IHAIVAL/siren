@@ -36,6 +36,7 @@ jobs:
           git fetch -q --depth=1 origin claude/pc-glass-mockup
           git show FETCH_HEAD:mockup/pc-glass/try.patch > "$RUNNER_TEMP/try.patch"
           git apply --ignore-whitespace "$RUNNER_TEMP/try.patch"
+          sed -i 's/^import androidx.compose.ui.graphics.asComposeImageBitmap/import androidx.compose.ui.graphics.asComposeShader\nimport androidx.compose.ui.graphics.asComposeImageBitmap/' desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/design/CoverGround.kt
           ./gradlew --no-daemon -p desktop handOver > build.txt 2>&1 || { grep '^e: ' build.txt; tail -30 build.txt; exit 1; }
           sed '/^foreach (\$size/,$d' desktop/shots.ps1 | sed 's/@("-Dsun.java2d.uiScale=$scale",/@("-Dsun.java2d.uiScale=$scale", "-Dglass=$script:Glass",/' > race.ps1
           grep -c 'Dglass' race.ps1

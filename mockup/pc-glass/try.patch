@@ -20,7 +20,7 @@ index 2977e609..406f00e6 100644
 +        val k = side / CoverGround.SIDE
 +        val shader = g.picture(through, dark).asSkiaBitmap().makeShader(org.jetbrains.skia.FilterTileMode.CLAMP, org.jetbrains.skia.FilterTileMode.CLAMP, SamplingMode.LINEAR,
 +            org.jetbrains.skia.Matrix33(k, 0f, (room.width - side) / 2f - at.x, 0f, k, (room.height - side) / 2f - at.y, 0f, 0f, 1f))
-+        drawRoundRect(androidx.compose.ui.graphics.ShaderBrush(shader), cornerRadius = androidx.compose.ui.geometry.CornerRadius(r))
++        drawRoundRect(androidx.compose.ui.graphics.ShaderBrush(shader.asComposeShader()), cornerRadius = androidx.compose.ui.geometry.CornerRadius(r))
 +    }
 +
      companion object {
