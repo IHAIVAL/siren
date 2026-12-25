@@ -105,6 +105,7 @@ class LyricsLink(
      * translation), as the automatic lookup does; null: nothing filled. [String] is the song's key for the misses.
      */
     private val fillAuto: (LyricsQuery, Lyrics, String) -> Lyrics? = { _, _, _ -> null },
+    kept: (Track) -> Lyrics? = { null },
 ) {
     /** READING: a YouTube video without captions, its burned-in lines are being read ([VideoOcr.readNow]). */
     /**

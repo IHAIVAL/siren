@@ -327,6 +327,17 @@ class PcAppTest {
         } finally { again.close() }
     }
 
+    @Test fun `where the song is goes into a file of its own, not into the one with the sign-ins`() {
+        val at = songs()
+        val app = app()
+        try {
+            app.folders.useFolders(at)
+            waitFor("the songs") { app.library.songs.size == 2 && app.folders.scan.value.unread == null }
+            EventQueue.invokeAndWait { app.play.playLocal(app.library.songs.sortedBy { it.trackNo }, 0) }
+            waitFor("the place") { app.getSharedPreferences("siren_place", 0).contains("lq_pos") }
+        } finally { EventQueue.invokeAndWait { app.close() } }
+    }
+
     @Test fun `what the phone plays is shown as the phone's, and a file here takes its place`() {
         val app = app()
         try {
