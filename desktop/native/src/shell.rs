@@ -1,4 +1,4 @@
-//! Small things only Windows has: its folder window, keeping a secret for this Windows user, how much memory the app takes.
+//! Small things only Windows has: its windows for folders and files, keeping a secret for this Windows user, how much memory the app takes.
 
 use crate::DesktopError;
 
@@ -7,6 +7,20 @@ use crate::DesktopError;
 #[uniffi::export]
 pub fn pick_folder(title: String) -> Result<Option<String>, DesktopError> {
     os::pick_folder(&title)
+}
+
+/// Windows' own window for opening files, as [`pick_folder`]: only those whose names end in one of `ends` ("json") are
+/// listed, under the word `kind`. `many`: more than one can be taken. Empty: the user closed it.
+#[uniffi::export]
+pub fn pick_files(title: String, kind: String, ends: Vec<String>, many: bool) -> Result<Vec<String>, DesktopError> {
+    os::pick_files(title, kind, ends, many)
+}
+
+/// Windows' own window for where to save a file, as [`pick_folder`]: `name` is written in it already, and one that ends
+/// otherwise than in `end` ("json") gets that. It has asked whether a file that is there may go. None: the user closed it.
+#[uniffi::export]
+pub fn pick_save(title: String, name: String, kind: String, end: String) -> Result<Option<String>, DesktopError> {
+    os::pick_save(title, name, kind, end)
 }
 
 /// `secret` (a sign-in) so that only this Windows user on this PC can read it again (DPAPI): the PC's SecureVault.
@@ -48,8 +62,11 @@ mod os {
     };
     use windows::Win32::System::ProcessStatus::{GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS};
     use windows::Win32::System::Threading::GetCurrentProcess;
+    use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
     use windows::Win32::UI::Shell::{
-        FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog, SIGDN_FILESYSPATH,
+        FILEOPENDIALOGOPTIONS, FOS_ALLOWMULTISELECT, FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_NOCHANGEDIR,
+        FOS_OVERWRITEPROMPT, FOS_PICKFOLDERS, FileOpenDialog, FileSaveDialog, IFileDialog, IFileOpenDialog,
+        IFileSaveDialog, IShellItem, SIGDN_FILESYSPATH,
     };
     use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
     use windows_core::{HRESULT, HSTRING, PCWSTR};
@@ -69,36 +86,115 @@ mod os {
         })
     }
 
-    pub fn pick_folder(title: &str) -> Result<Option<String>, DesktopError> {
-        let title = HSTRING::from(title);
-        // (such a window needs a thread that is COM's in its own way; the caller's may not be)
-        std::thread::spawn(move || {
-            // SAFETY: this thread is new, so nothing else set COM up on it, and all that COM hands out here is let go before
-            // CoUninitialize (`pick` returns text only).
+    /// What `f` answers on a thread that is COM's in its own way, as such a window needs it; the caller's may not be.
+    /// `f` returns text only, so that all COM hands out in it is let go before that ends.
+    fn on_com<T: Send + 'static>(
+        none: T,
+        f: impl FnOnce() -> windows_core::Result<T> + Send + 'static,
+    ) -> Result<T, DesktopError> {
+        let asked = std::thread::spawn(move || {
+            // SAFETY: this thread is new, so nothing else set COM up on it, and nothing of COM outlives `f`.
             unsafe {
                 CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()?;
-                let r = pick(&title);
+                let r = f();
                 CoUninitialize();
                 r
             }
-        })
-        .join()
-        .unwrap_or_else(|_| Ok(None))
-        .map_err(refused)
+        });
+        asked.join().unwrap_or(Ok(none)).map_err(refused)
     }
 
+    pub fn pick_folder(title: &str) -> Result<Option<String>, DesktopError> {
+        let title = HSTRING::from(title);
+        on_com(None, move || {
+            // SAFETY: plain COM calls on an object that lives through them, on a thread COM is set up on.
+            unsafe {
+                let d: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
+                if !shown(&d, &title, FOS_PICKFOLDERS)? {
+                    return Ok(None);
+                }
+                path(&d.GetResult()?)
+            }
+        })
+    }
+
+    pub fn pick_files(title: String, kind: String, ends: Vec<String>, many: bool) -> Result<Vec<String>, DesktopError> {
+        on_com(Vec::new(), move || {
+            // SAFETY: as in `pick_folder`; the list's items are asked for by numbers it says it has.
+            unsafe {
+                let d: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
+                only(&d, &kind, &ends)?;
+                let more = if many {
+                    FOS_ALLOWMULTISELECT
+                } else {
+                    FILEOPENDIALOGOPTIONS(0)
+                };
+                if !shown(&d, &HSTRING::from(title), FOS_FILEMUSTEXIST | more)? {
+                    return Ok(Vec::new());
+                }
+                let all = d.GetResults()?;
+                let mut out = Vec::new();
+                for i in 0..all.GetCount()? {
+                    out.extend(path(&all.GetItemAt(i)?)?);
+                }
+                Ok(out)
+            }
+        })
+    }
+
+    pub fn pick_save(title: String, name: String, kind: String, end: String) -> Result<Option<String>, DesktopError> {
+        on_com(None, move || {
+            // SAFETY: as in `pick_folder`; Windows copies the texts it is given.
+            unsafe {
+                let d: IFileSaveDialog = CoCreateInstance(&FileSaveDialog, None, CLSCTX_INPROC_SERVER)?;
+                only(&d, &kind, std::slice::from_ref(&end))?;
+                d.SetDefaultExtension(&HSTRING::from(end))?;
+                d.SetFileName(&HSTRING::from(name))?;
+                if !shown(&d, &HSTRING::from(title), FOS_OVERWRITEPROMPT)? {
+                    return Ok(None);
+                }
+                path(&d.GetResult()?)
+            }
+        })
+    }
+
+    /// Only files whose names end in one of `ends` are listed.
+    ///
     /// SAFETY: on a thread COM is set up on.
-    unsafe fn pick(title: &HSTRING) -> windows_core::Result<Option<String>> {
-        // SAFETY: plain COM calls on objects that live through them; the name is COM's memory, read once and let go once.
+    unsafe fn only(d: &IFileDialog, kind: &str, ends: &[String]) -> windows_core::Result<()> {
+        let kind = HSTRING::from(kind);
+        let spec = HSTRING::from(ends.iter().map(|e| format!("*.{e}")).collect::<Vec<_>>().join(";"));
+        // SAFETY: both texts outlive the call, and Windows copies them.
         unsafe {
-            let d: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
-            d.SetOptions(d.GetOptions()? | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM)?;
+            d.SetFileTypes(&[COMDLG_FILTERSPEC {
+                pszName: PCWSTR(kind.as_ptr()),
+                pszSpec: PCWSTR(spec.as_ptr()),
+            }])
+        }
+    }
+
+    /// The window over the one in front, until the user is done with it; false: closed.
+    ///
+    /// SAFETY: on a thread COM is set up on.
+    unsafe fn shown(d: &IFileDialog, title: &HSTRING, more: FILEOPENDIALOGOPTIONS) -> windows_core::Result<bool> {
+        // SAFETY: plain COM calls on an object that lives through them.
+        unsafe {
+            d.SetOptions(d.GetOptions()? | FOS_FORCEFILESYSTEM | FOS_NOCHANGEDIR | more)?;
             d.SetTitle(title)?;
             match d.Show(Some(GetForegroundWindow())) {
-                Err(e) if e.code() == HRESULT::from_win32(ERROR_CANCELLED.0) => return Ok(None),
-                r => r?,
+                Err(e) if e.code() == HRESULT::from_win32(ERROR_CANCELLED.0) => Ok(false),
+                r => r.map(|()| true),
             }
-            let name = d.GetResult()?.GetDisplayName(SIGDN_FILESYSPATH)?;
+        }
+    }
+
+    /// Where `i` lies on the disk.
+    ///
+    /// SAFETY: on a thread COM is set up on.
+    unsafe fn path(i: &IShellItem) -> windows_core::Result<Option<String>> {
+        // SAFETY: the name is COM's memory, read once and let go once.
+        unsafe {
+            let name = i.GetDisplayName(SIGDN_FILESYSPATH)?;
             let path = name.to_string();
             CoTaskMemFree(Some(name.0.cast()));
             Ok(path.ok())
@@ -157,6 +253,14 @@ mod os {
     }
 
     pub fn pick_folder(_: &str) -> Result<Option<String>, DesktopError> {
+        windows_only()
+    }
+
+    pub fn pick_files(_: String, _: String, _: Vec<String>, _: bool) -> Result<Vec<String>, DesktopError> {
+        windows_only()
+    }
+
+    pub fn pick_save(_: String, _: String, _: String, _: String) -> Result<Option<String>, DesktopError> {
         windows_only()
     }
 

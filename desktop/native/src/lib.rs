@@ -12,6 +12,7 @@ mod frame;
 mod label;
 mod mp4;
 mod music;
+mod names;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod nv12;
 mod output;
