@@ -7,5 +7,5 @@ object SpotifyHistory {
     class Play(val id: String, val uri: String, val name: String, val artist: String, val album: String, val at: Long, val ms: Long)
 }
 
-/** Pictures to share are drawn on the phone: here a long press on a lyric line does nothing, and a song's 공유 sends its link. */
-val SHARE_PICTURES = false
+/** Pictures and films to share are drawn here too (desktop/…/share). */
+val SHARE_PICTURES = true

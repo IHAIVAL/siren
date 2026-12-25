@@ -16,6 +16,7 @@ data class Rect(@JvmField var left: Int, @JvmField var top: Int, @JvmField var r
     val isEmpty: Boolean get() = left >= right || top >= bottom
     fun set(l: Int, t: Int, r: Int, b: Int) { left = l; top = t; right = r; bottom = b }
     fun set(o: Rect) = set(o.left, o.top, o.right, o.bottom)
+    fun offset(dx: Int, dy: Int) { left += dx; right += dx; top += dy; bottom += dy }
 }
 
 /** Android's RectF. */

@@ -59,7 +59,8 @@ sourceSets {
         kotlin.setSrcDirs(listOf("src/desktopTest/kotlin", "../next/src/test/kotlin"))
         val phone = listOf("state/*", "layout/*", "look/MirrorTest.kt", "look/DarkCoverTest.kt", "look/StagePouredTest.kt", "look/Ambient*",
             "ui/ControlsClockTest.kt", "ui/QualityContrastTest.kt", "ui/LineWrapTest.kt", "browse/Fixtures.kt",
-            "lyrics/LyricsEditTest.kt", "lyrics/FileWordsTest.kt", "lyrics/MachineTranslateTest.kt").map { "com/oneuibook/siren/next/$it" }
+            "lyrics/LyricsEditTest.kt", "lyrics/FileWordsTest.kt", "lyrics/MachineTranslateTest.kt",
+            "share/ShareCardTest.kt", "share/ShareMotionTest.kt", "share/ShareClipTest.kt", "share/SharePlacesTest.kt").map { "com/oneuibook/siren/next/$it" }
         val mine = file("src/desktopTest/kotlin").toPath()
         kotlin.exclude("**/B250CanvasTest.kt")   // (Canvas's seam: the clips are not on the PC, stage PC5)
         kotlin.include { it.isDirectory || it.file.toPath().startsWith(mine) || phone.any { p -> it.path.startsWith(p.removeSuffix("*")) } }
