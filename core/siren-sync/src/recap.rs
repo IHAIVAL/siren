@@ -1,6 +1,7 @@
 //! The app's own play history, by song and month (files/recap_v1.json), and Spotify's own history brought in beside it
 //! (files/recap_spotify.json). Everything that reads Spotify's plays reads both; where a song's month is in both, the
-//! larger count only (the plays Siren counted are in Spotify's history as well).
+//! larger count only (the plays Siren counted are in Spotify's history as well). Spotify's short history names its songs by
+//! artist and title only: they are the app's own Spotify songs of that name ([`Names`]).
 //!
 //! Months are "yyyy-MM" in the phone's own time zone: the caller gives them.
 
@@ -114,6 +115,11 @@ pub enum Period {
 impl Month {
     fn is_spotify(&self) -> bool {
         self.uri.starts_with("spotify:") || self.id.starts_with("spotify:") || self.id.starts_with(NAME_PREFIX)
+    }
+
+    /// Known by its name only.
+    fn is_named(&self) -> bool {
+        self.id.starts_with(NAME_PREFIX)
     }
 
     fn json(&self, art: bool) -> Value {
@@ -264,7 +270,33 @@ impl Recap {
                 }
             }
         }
+        let names = if self.imported.iter().any(Month::is_named) {
+            Names::of(&self.own)
+        } else {
+            Names::default()
+        };
         for e in &self.imported {
+            if e.is_named() {
+                let key = name_key(&e.artist, &e.name);
+                if let Some(here) = names.by_month.get(&(key.clone(), &*e.ym)) {
+                    beside(&mut out, here.iter().map(|id| places[&(*id, &*e.ym)]).collect(), e);
+                    continue;
+                }
+                if let Some(song) = names.songs.get(&key) {
+                    match places.get(&(&*song.id, &*e.ym)) {
+                        Some(i) => beside(&mut out, vec![*i], e),
+                        None => {
+                            places.insert((&song.id, &e.ym), out.len());
+                            out.push(Month {
+                                id: song.id.clone(),
+                                uri: song.uri.clone(),
+                                ..e.clone()
+                            });
+                        }
+                    }
+                    continue;
+                }
+            }
             match places.get(&(&*e.id, &*e.ym)) {
                 Some(i) => {
                     let night = e.night.max(out[*i].night);
@@ -489,6 +521,69 @@ impl Recap {
     }
 }
 
+/// A song's artist and title as Spotify's short history is matched by them.
+fn name_key(artist: &str, name: &str) -> String {
+    format!("{}\u{0}{}", artist.trim().to_lowercase(), name.trim().to_lowercase())
+}
+
+/// The app's own Spotify songs by [`name_key`].
+#[derive(Default)]
+struct Names<'a> {
+    /// The ids played in a month.
+    by_month: HashMap<(String, &'a str), Vec<&'a str>>,
+    /// The one played most.
+    songs: HashMap<String, &'a Month>,
+}
+
+impl<'a> Names<'a> {
+    fn of(own: &'a [Month]) -> Names<'a> {
+        let mut n = Names::default();
+        let mut plays: HashMap<&str, i32> = HashMap::new();
+        let songs = || {
+            own.iter()
+                .filter(|e| e.id.starts_with("spotify:") && !e.name.is_empty())
+        };
+        for e in songs() {
+            *plays.entry(&e.id).or_default() += e.plays;
+        }
+        for e in songs() {
+            // (Spotify names the first artist only, and "Tyler, The Creator" is one: every beginning is a name)
+            let ends = e.artist.match_indices(", ").map(|(i, _)| i).chain([e.artist.len()]);
+            for end in ends {
+                let key = name_key(&e.artist[..end], &e.name);
+                let best = n.songs.entry(key.clone()).or_insert(e);
+                if plays[&*e.id] > plays[&*best.id] {
+                    *best = e;
+                }
+                let ids = n.by_month.entry((key, &e.ym)).or_default();
+                if !ids.contains(&&*e.id) {
+                    ids.push(&e.id);
+                }
+            }
+        }
+        n
+    }
+}
+
+/// Spotify's plays `e` of the month's songs at [places] (one name, more than one id: a single and its album): what Spotify
+/// counted beyond them all goes to the one played most.
+fn beside(out: &mut [Month], places: Vec<usize>, e: &Month) {
+    let sum = |of: fn(&Month) -> i64| places.iter().map(|i| of(&out[*i])).sum::<i64>();
+    let more = i64::from(e.plays) - sum(|m| m.plays.into());
+    let longer = e.listened_ms - sum(|m| m.listened_ms);
+    let night = i64::from(e.night) - sum(|m| m.night.into());
+    let Some(most) = places.into_iter().min_by_key(|i| Reverse(out[*i].plays)) else {
+        return;
+    };
+    let m = &mut out[most];
+    if more > 0 {
+        m.plays += more as i32;
+        m.listened_ms += longer.max(0);
+        m.last_played_at = m.last_played_at.max(e.last_played_at);
+    }
+    m.night += night.max(0) as i32;
+}
+
 /// The place of [key] in a list, from 1 (0: not there).
 fn place(l: &[Month], key: &str, of: impl Fn(&Month) -> &str) -> i32 {
     if key.is_empty() {
@@ -702,5 +797,73 @@ mod tests {
         let new = &r.at_night(1)[0];
         assert_eq!((&*new.id, new.night, new.plays), ("spotify:new", 3, 4));
         assert_eq!(Recap::open(d.path(""), "2026-12").at_night(1)[0].night, 3);
+    }
+
+    /// A play of Spotify's short history: the song by its first artist and title only.
+    fn named(artist: &str, name: &str, at: i64, ym: &str) -> Play {
+        Play {
+            id: format!("{NAME_PREFIX}{artist} — {name}"),
+            uri: String::new(),
+            name: name.into(),
+            artist: artist.into(),
+            album: String::new(),
+            ..play("", at, ym)
+        }
+    }
+
+    fn heard(id: &str, artist: &str, name: &str, at: i64, ym: &str) -> Play {
+        Play {
+            name: name.into(),
+            artist: artist.into(),
+            ..play(id, at, ym)
+        }
+    }
+
+    #[test]
+    fn a_play_brought_in_by_name_is_not_counted_beside_the_apps_own() {
+        let d = Scratch::new("recap-named");
+        let mut r = Recap::open(d.path(""), "2026-12");
+        for at in 0..3 {
+            r.record(heard("spotify:r", "Tyler, The Creator, Kali", "Rain", at, "2026-12"));
+        }
+        r.record(heard("local:r", "Kali", "Rain", 9, "2026-12"));
+        // (the same three and two more, played in Spotify's own app; the month before, only there)
+        let mut there: Vec<Play> = (0..5)
+            .map(|at| named("Tyler, the creator", "RAIN", at, "2026-12"))
+            .collect();
+        there.push(named("Tyler, The Creator", "Rain", 0, "2026-11"));
+        there.push(named("Kali", "Rain", 0, "2026-12"));
+        r.import(there, 50);
+        let s = r.summary(Period::Month, false, "2026-12");
+        let of = |l: &[Month]| l.iter().map(|e| (e.id.clone(), e.plays)).collect::<Vec<_>>();
+        assert_eq!(s.plays, 7, "5 of the song, one of the file, one of another's");
+        assert_eq!(of(&s.tracks)[0], ("spotify:r".into(), 5));
+        assert_eq!((&*s.tracks[0].name, &*s.tracks[0].uri), ("Rain", "spotify:r"));
+        assert_eq!(s.tracks[0].listened_ms, 300_000);
+        // (over the year it is one song too)
+        let y = r.summary(Period::Year, false, "2026-12");
+        assert_eq!((of(&y.tracks)[0].clone(), y.tracks.len()), (("spotify:r".into(), 6), 3));
+        // (what is kept is as it was: without the import the app's own plays are left)
+        r.clear_import();
+        assert_eq!(r.summary(Period::Year, false, "2026-12").plays, 4);
+    }
+
+    #[test]
+    fn a_song_known_by_two_ids_is_counted_once_against_its_name() {
+        let d = Scratch::new("recap-two-ids");
+        let mut r = Recap::open(d.path(""), "2026-12");
+        for at in 0..3 {
+            r.record(heard("spotify:single", "A", "Rain", at, "2026-12"));
+        }
+        r.record(heard("spotify:album", "A, B", "Rain", 5, "2026-12"));
+        r.import((0..4).map(|at| named("A", "Rain", at, "2026-12")).collect(), 50);
+        let s = r.summary(Period::Month, false, "2026-12");
+        let of: Vec<_> = s.tracks.iter().map(|e| (&*e.id, e.plays)).collect();
+        assert_eq!(of, [("spotify:single", 3), ("spotify:album", 1)]);
+        assert_eq!((s.plays, s.ms), (4, 240_000));
+        // (one more there than here goes to the one played most)
+        r.import((0..5).map(|at| named("A", "Rain", at, "2026-12")).collect(), 50);
+        let s = r.summary(Period::Month, false, "2026-12");
+        assert_eq!((s.plays, s.ms, s.tracks[0].plays), (5, 300_000, 4));
     }
 }
