@@ -11,10 +11,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -37,10 +35,11 @@ import com.oneuibook.siren.next.browse.GroupSeparator
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.net.NetCache
+import com.oneuibook.siren.next.net.NetDevice
 import com.oneuibook.siren.next.net.NetError
 import com.oneuibook.siren.next.net.NetMusic
 import com.oneuibook.siren.next.net.NetServer
-import com.oneuibook.siren.next.net.netCleanPath
+import com.oneuibook.siren.next.net.NetText
 import com.oneuibook.siren.next.ui.SirenField
 import com.oneuibook.siren.next.ui.onTyped
 import kotlinx.coroutines.Dispatchers
@@ -66,7 +65,7 @@ internal fun NetSettings(m: BrowseModel) {
     var allowed by remember { mutableStateOf(net.permitted()) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> allowed = ok; if (ok) servers.forEach { net.scan(it.id) } }
     if (servers.isNotEmpty() && !allowed) Group(null) {
-        GroupRow(stringResource(R.string.link_permission), BIcon.KEY, stringResource(R.string.net_permission_note), { ask.launch(NetMusic.PERMISSION) })
+        GroupRow(stringResource(R.string.link_permission), BIcon.KEY, stringResource(R.string.net_permission_note), { ask.launch(NetDevice.PERMISSION) })
     }
     if (servers.isNotEmpty()) Group(null) {
         servers.forEachIndexed { i, s ->
@@ -139,168 +138,85 @@ private fun NetCacheRows(m: BrowseModel, net: NetMusic) {
 }
 
 
-/**
- * The page of one server ([id]) or of a new one ([NEW]): its kind, address, account, music folders; check, save, scan,
- * remove. An FTP server is spoken to encrypted unless the user turns that off (a warning says what it means); one with a
- * certificate of its own making is trusted only when the user says so, that certificate and no other.
- */
+/** The page of one server ([id]) or of a new one ([NEW]): its kind, address, account, music folders; check, save, scan, remove ([ServerForm]). */
 @Composable
 internal fun NetServerPage(m: BrowseModel, id: String) {
     val net = netMusic() ?: return
     val ctx = LocalContext.current
     val look = LocalLook.current
-    val io = remember { Executors.newSingleThreadExecutor() }
-    val main = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
-    val old = remember(id) { net.sources.get(id) }
-    val hasPw = remember(id) { old != null && net.sources.password(id) != null }
-    var kind by remember { mutableStateOf(old?.kind ?: NetServer.SMB) }
-    val address = remember { TextFieldState(old?.address() ?: "") }
-    val name = remember { TextFieldState(old?.name ?: "") }
-    val user = remember { TextFieldState(old?.let { if (it.domain.isNotEmpty()) it.domain + "\\" + it.user else it.user } ?: "") }
-    val pw = remember { TextFieldState() }
-    var plain by remember { mutableStateOf(old?.plain ?: false) }
-    // (the certificate the user trusted, and the place it is of; the one the last check was refused for)
-    var pin by remember { mutableStateOf(old?.pin ?: "") }
-    var shownCert by remember { mutableStateOf<String?>(null) }
-    val chosen = remember { mutableStateListOf<String>().apply { addAll(old?.folders ?: emptyList()) } }
-    // (what the check said: null not asked, "" working, else a NetError kind; the folder picker's place and its folders)
-    var checked by remember { mutableStateOf<String?>(null) }
-    var checking by remember { mutableStateOf(false) }
-    var at by remember { mutableStateOf<String?>(null) }
-    var subs by remember { mutableStateOf<List<String>>(emptyList()) }
+    val form = remember(id) {
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        ServerForm(net, id, Executors.newSingleThreadExecutor()) { main.post(it) }
+    }
+    val old = form.old
+    val kind = form.kind
     var removing by remember { mutableStateOf(false) }
     val status by net.status.collectAsState()
 
     // (Android 17: asked for with the first check or save, which goes on once it is answered)
     var then by remember { mutableStateOf<() -> Unit>({}) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { then() }
-    fun allowed(f: () -> Unit) { if (net.permitted()) f() else { then = f; ask.launch(NetMusic.PERMISSION) } }
+    fun allowed(f: () -> Unit) { if (form.parsed == null || net.permitted()) f() else { then = f; ask.launch(NetDevice.PERMISSION) } }
 
-    val typedAt by remember { computedStateOf { address.text.toString() } }
-    fun parsed() = NetServer.parse(kind, typedAt)
-    // (the place the certificate [pin] was trusted at)
-    fun place() = parsed()?.let { it.host to it.port }
-    val placed = remember { arrayOf(place()) }
-    fun draft(): NetServer? {
-        val p = parsed() ?: return null
-        val u = user.text.trim().toString()
-        // (a Windows account of a domain: "DOMAIN\\name")
-        val (dom, usr) = if (kind == NetServer.SMB && u.contains('\\')) u.substringBefore('\\') to u.substringAfter('\\') else "" to u
-        return NetServer(old?.id ?: NetServer.newId(), kind, name.text.trim().toString(), p.host, p.port, p.share,
-            chosen.toList().ifEmpty { listOf(p.folder) }, usr, dom, plain = kind == NetServer.FTP && plain,
-            pin = if (kind == NetServer.SMB || kind == NetServer.FTP && plain || (p.host to p.port) != placed[0]) "" else pin)
-    }
-    // (typed: the new one; empty on a server that has one: the kept one; a new server without one: a guest)
-    fun password(): String? = pw.text.toString().ifEmpty { if (old != null && hasPw) net.sources.password(old.id) else "" }
-
-    fun list(s: NetServer, dir: String) {
-        io.execute {
-            val r = net.folders(s, password(), dir)
-            main.post { subs = r.getOrDefault(emptyList()); at = dir; if (r.isFailure) checked = (r.exceptionOrNull() as? NetError)?.kind ?: NetError.OTHER }
-        }
-    }
-    fun check() {
-        val s = draft() ?: run { checked = NetError.OTHER; return }
-        allowed {
-            checking = true; shownCert = null
-            val dir = parsed()?.folder ?: ""
-            io.execute {
-                val r = net.failure(s.copy(folders = listOf(dir)), password())
-                main.post {
-                    checking = false; checked = r?.kind ?: ""; shownCert = r?.cert
-                    if (r == null) list(s, dir)
-                }
-            }
-        }
-    }
-    /** Another place, or another way there: what was found out does not hold for it. */
-    fun other() { checked = null; at = null; shownCert = null; placed[0] = place() }
-    // (the trusted certificate is that of the place typed before: another host or port, and it is asked for again)
-    address.onTyped { if (place() != placed[0]) pin = ""; other() }
-    user.onTyped { checked = null }
-    pw.onTyped { checked = null }
+    form.address.onTyped { form.addressTyped() }
+    form.user.onTyped { form.accountTyped() }
+    form.password.onTyped { form.accountTyped() }
 
     if (old == null) Group(stringResource(R.string.net_kind)) {
         for ((i, k) in NetServer.KINDS.withIndex()) {
             if (i > 0) GroupSeparator()
-            Option(stringResource(kindName(k)), k == kind) { if (k != kind) { kind = k; pin = ""; other() } }
+            Option(stringResource(kindName(k)), k == kind) { form.pick(k) }
         }
     }
     Group(if (old == null) null else stringResource(kindName(kind))) {
-        Input(address, stringResource(when (kind) {
-            NetServer.DAV -> R.string.net_address_hint_dav; NetServer.FTP -> R.string.net_address_hint_ftp; else -> R.string.net_address_hint
-        }))
-        Input(name, stringResource(R.string.net_name_hint))
-        Input(user, stringResource(R.string.net_user_hint))
-        Input(pw, stringResource(if (hasPw) R.string.net_password_kept else R.string.net_password_hint), secret = true)
-        if (kind == NetServer.FTP) Toggle(BIcon.KEY, stringResource(R.string.net_plain), plain) { plain = it; pin = ""; other() }
-        val bad = typedAt.isNotBlank() && parsed() == null
-        GroupRow(stringResource(if (checking) R.string.net_checking else R.string.net_check), BIcon.LINK,
-            when {
-                bad -> stringResource(when {
-                    kind == NetServer.DAV && typedAt.trim().startsWith("http://", true) -> R.string.net_bad_address_http
-                    kind == NetServer.DAV -> R.string.net_bad_address_dav
-                    kind == NetServer.FTP -> R.string.net_bad_address_ftp
-                    else -> R.string.net_bad_address
-                })
-                checked == "" -> stringResource(R.string.net_ok)
-                checked != null -> errorText(checked)
-                else -> null
-            }, onClick = ::check)
-        val cert = shownCert
-        if (cert != null && (checked == NetError.CERT || checked == NetError.CERT_CHANGED)) {
+        Input(form.address, stringResource(addressHint(kind)))
+        Input(form.name, stringResource(R.string.net_name_hint))
+        Input(form.user, stringResource(R.string.net_user_hint))
+        Input(form.password, stringResource(if (form.hasPassword) R.string.net_password_kept else R.string.net_password_hint), secret = true)
+        if (kind == NetServer.FTP) Toggle(BIcon.KEY, stringResource(R.string.net_plain), form.plain) { form.turnPlain(it) }
+        val bad = form.badAddress
+        val checked = form.checked
+        GroupRow(stringResource(if (form.checking) R.string.net_checking else R.string.net_check), BIcon.LINK,
+            if (bad != null) stringResource(bad) else if (checked == "") stringResource(R.string.net_ok) else checked?.let { errorText(it) },
+            onClick = { allowed(form::check) })
+        if (form.canTrust) {
             GroupSeparator()
-            GroupRow(stringResource(R.string.net_trust), BIcon.KEY, onClick = { pin = cert; check() })
-        } else if (pin.isNotEmpty()) {
+            GroupRow(stringResource(R.string.net_trust), BIcon.KEY, onClick = form::trust)
+        } else if (form.pin.isNotEmpty()) {
             GroupSeparator()
-            GroupRow(stringResource(R.string.net_untrust), BIcon.CLOSE, onClick = { pin = ""; other() })
+            GroupRow(stringResource(R.string.net_untrust), BIcon.CLOSE, onClick = form::untrust)
         }
     }
-    if (kind == NetServer.FTP && plain) Warning(stringResource(R.string.net_plain_note))
-    val cert = shownCert ?: pin.ifEmpty { null }
-    if (cert != null) {
-        if (checked == NetError.CERT_CHANGED) Warning(stringResource(R.string.net_cert_changed_note)) else if (shownCert != null) Caption(stringResource(R.string.net_cert_note))
-        BasicText(stringResource(R.string.net_fingerprint) + "\n" + cert.uppercase().chunked(4).chunked(8).joinToString("\n") { it.joinToString(" ") },
+    if (kind == NetServer.FTP && form.plain) Warning(stringResource(R.string.net_plain_note))
+    form.cert?.let { cert ->
+        if (form.checked == NetError.CERT_CHANGED) Warning(stringResource(R.string.net_cert_changed_note)) else if (form.refused != null) Caption(stringResource(R.string.net_cert_note))
+        BasicText(stringResource(R.string.net_fingerprint) + "\n" + fingerprint(cert),
             Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 8.dp).testTag("net_cert"),
             style = TextStyle(fontSize = 12.sp, color = look.text2, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace))
     }
-    Caption(stringResource(when (kind) {
-        NetServer.DAV -> R.string.net_address_note_dav; NetServer.FTP -> R.string.net_address_note_ftp; else -> R.string.net_address_note
-    }))
+    Caption(stringResource(addressNote(kind)))
 
-    // (the music folders: picked in the server's own folders once the check worked)
-    val shown = chosen.toList().ifEmpty { parsed()?.let { listOf(it.folder) } ?: emptyList() }
-    val whole = stringResource(if (kind == NetServer.SMB) R.string.net_whole_share else R.string.net_whole)
-    // (nothing to show before an address is typed)
+    // (the music folders: picked in the server's own folders once the check worked; nothing to show before an address is typed)
+    val shown = form.folders
+    val whole = stringResource(wholeOf(kind))
     if (shown.isNotEmpty()) Group(stringResource(R.string.net_folders)) {
         shown.forEachIndexed { i, f ->
             if (i > 0) GroupSeparator()
-            GroupRow(f.ifEmpty { whole }, BIcon.CHECK, onClick = if (chosen.isNotEmpty()) ({ chosen.remove(f) }) else null)
+            GroupRow(f.ifEmpty { whole }, BIcon.CHECK, onClick = if (form.folderPicked) ({ form.dropFolder(f) }) else null)
         }
-        val here = at
-        if (here != null && checked == "") {
+        val here = form.at
+        if (here != null && form.checked == "") {
             GroupSeparator()
-            GroupRow(stringResource(R.string.net_folder_add), BIcon.PLUS, here.ifEmpty { whole }, {
-                val s = netCleanPath(here)
-                if (chosen.isEmpty()) parsed()?.folder?.let { if (it != s) chosen.add(it) }
-                // (a folder inside a chosen one, or around one: only the outer stays)
-                chosen.removeAll { it.startsWith("$s/") || s.isEmpty() }
-                if (chosen.none { it == s || it.isEmpty() || s.startsWith("$it/") }) chosen.add(s)
-            })
-            if (here.isNotEmpty()) GroupRow(stringResource(R.string.net_up), BIcon.BACK, onClick = { draft()?.let { list(it, here.substringBeforeLast('/', "")) } })
-            for (d in subs) GroupRow(com.oneuibook.siren.next.net.NetText.shown(d.substringAfterLast('/')), BIcon.ALBUM, onClick = { draft()?.let { list(it, d) } })
+            GroupRow(stringResource(R.string.net_folder_add), BIcon.PLUS, here.ifEmpty { whole }, form::addFolder)
+            if (here.isNotEmpty()) GroupRow(stringResource(R.string.net_up), BIcon.BACK, onClick = { form.open(here.substringBeforeLast('/', "")) })
+            for (d in form.subs) GroupRow(NetText.shown(d.substringAfterLast('/')), BIcon.ALBUM, onClick = { form.open(d) })
         }
     }
     if (shown.isNotEmpty()) Caption(stringResource(R.string.net_folders_note))
 
     Group(null) {
-        GroupRow(stringResource(R.string.save), BIcon.DOWNLOAD, onClick = onClick@{
-            val s = draft() ?: run { checked = NetError.OTHER; return@onClick }
-            val p = if (pw.text.isNotEmpty()) pw.text.toString() else if (old == null) "" else null
-            allowed {
-                if (!net.save(s, p)) android.widget.Toast.makeText(ctx, R.string.action_failed, android.widget.Toast.LENGTH_SHORT).show()
-                else m.back()
-            }
+        GroupRow(stringResource(R.string.save), BIcon.DOWNLOAD, onClick = {
+            allowed { when (form.save()) { true -> m.back(); false -> android.widget.Toast.makeText(ctx, R.string.action_failed, android.widget.Toast.LENGTH_SHORT).show(); null -> {} } }
         })
         if (old != null) {
             GroupRow(stringResource(R.string.net_rescan), BIcon.REPEAT, statusText(status[old.id]), { net.scan(old.id) })
@@ -309,10 +225,6 @@ internal fun NetServerPage(m: BrowseModel, id: String) {
             })
         }
     }
-}
-
-private fun kindName(kind: String): Int = when (kind) {
-    NetServer.DAV -> R.string.net_kind_dav; NetServer.FTP -> R.string.net_kind_ftp; else -> R.string.net_server_group
 }
 
 /** What the user should know before going on, in a box of its own. */
@@ -326,36 +238,5 @@ private fun Warning(text: String) {
 private val WARN = androidx.compose.ui.graphics.Color(0xFFE5484D)
 
 @Composable
-internal fun statusText(s: NetMusic.Status?): String? = when {
-    s == null -> null
-    s.scanning && s.found == 0 -> stringResource(R.string.net_listing)
-    s.scanning -> stringResource(R.string.net_scanning, s.tagged, s.found)
-    s.error != null -> errorText(s.error)
-    else -> stringResource(R.string.net_songs, s.found)
-}
-
-@Composable
-private fun errorText(kind: String?): String = stringResource(when (kind) {
-    NetError.UNREACHABLE -> R.string.net_err_unreachable
-    NetError.SIGN_IN -> R.string.net_err_sign_in
-    NetError.NO_SHARE -> R.string.net_err_no_share
-    NetError.NO_FOLDER -> R.string.net_err_no_folder
-    NetError.CERT -> R.string.net_err_cert
-    NetError.CERT_CHANGED -> R.string.net_err_cert_changed
-    NetError.NO_TLS -> R.string.net_err_no_tls
-    NetError.NO_DAV -> R.string.net_err_no_dav
-    NetError.NO_PASSWORD -> R.string.net_err_no_password
-    else -> R.string.net_err_other
-})
-
-@Composable
-internal fun netMusic(): NetMusic? = (LocalContext.current.applicationContext as? com.oneuibook.siren.next.SirenApp)
-    ?.takeIf { runCatching { it.net }.isSuccess }?.net
-
-@Composable
 private fun Input(state: TextFieldState, label: String, secret: Boolean = false) =
     SirenField(state, label, Modifier.padding(horizontal = 14.dp, vertical = 5.dp), secret = secret, keyboard = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri))
-
-/** The server page's route: this and the server's id, or [NEW]. */
-internal const val EDIT = "net_edit:"
-internal const val NEW = "new"

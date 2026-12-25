@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Press.pressable
+import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.spotify.ApiError
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
 import com.oneuibook.siren.next.state.Source
@@ -386,7 +387,7 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions) {
             if (m.playlists != null) add(Entry(addShared, BIcon.QUEUE) { share1() })
             // (a song of the user's own music server: to stay on the phone, or not any more)
             val net = (ctx.applicationContext as? com.oneuibook.siren.next.SirenApp)?.takeIf { x -> runCatching { x.net }.isSuccess }?.net
-            val n = it.id.removePrefix("local:net.").takeIf { x -> x != it.id }
+            val n = LocalSong.serverSong(it.id)
             if (net != null && n != null) {
                 val on = net.keep.wanted(n)
                 add(Entry(ctx.getString(if (on) R.string.net_unkeep else R.string.net_keep), if (on) BIcon.CLOSE else BIcon.DOWNLOAD) {

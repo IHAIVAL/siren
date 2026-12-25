@@ -9,9 +9,12 @@ import com.oneuibook.siren.next.art.TrackArtStore
 import com.oneuibook.siren.next.browse.ContextQueue
 import com.oneuibook.siren.next.browse.Images
 import com.oneuibook.siren.next.browse.Items
+import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.core.ffi.TranslationFile
 import com.oneuibook.siren.next.desktop.PcApp
+import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.lyrics.AppleTtml
+import com.oneuibook.siren.next.lyrics.FileWords
 import com.oneuibook.siren.next.lyrics.Fill
 import com.oneuibook.siren.next.lyrics.IsrcFind
 import com.oneuibook.siren.next.lyrics.Lyrics
@@ -72,6 +75,10 @@ internal fun PcApp.makeLyrics() {
         ytmLyrics = { v -> Ytm.catalog.lyrics(v) })
     val fill = Fill.default(http, File(cacheDir, "lyrics_miss.json"), YtmStream::details)
     LyricsTitle.file = File(filesDir, LyricsTitle.FILE)
+    // (the .lrc beside a song on the user's own music server comes before every provider)
+    fun fileWords(q: LyricsQuery, wantKo: Boolean) = LocalSong.serverSong(q.key)?.let { n ->
+        FileWords.of(runCatching { net.words(n) }.getOrNull(), getString(R.string.net_lyrics), q.durationMs, wantKo)
+    }
     fun wantKo() = korean && browse.lyrics.koTrans()
     fun syncIds() = browse.lyrics.asked(sync = true)
     // (what is laid on the synced lyrics found, or found without any)
@@ -84,10 +91,10 @@ internal fun PcApp.makeLyrics() {
     }
     lyrics = LyricsStore(File(cacheDir, "lyrics"), one("siren-lyrics"), { q, key ->
         LyricsTrail.begin(key)
-        laid(q, key, pick.find(q, wantKo(), syncIds(), key))
+        laid(q, key, FileWords.first(fileWords(q, wantKo())) { pick.find(q, wantKo(), syncIds(), key) })
     }, forget = { fill.forget(it); ttmlMisses.forget(it) }, aheadIo = one("siren-lyrics-ahead"),
         // (a song kept with another's lyrics asks Apple alone again)
-        first = pick.first(::syncIds, ::wantKo, lay = ::laid))
+        first = pick.first(::syncIds, ::wantKo, own = { q -> fileWords(q, wantKo()) != null }, lay = ::laid))
     // (what comes of it is kept with each song's lyrics; its answers themselves only while the app runs)
     val said = TranslationFile.open(null, SOUNDS_KEPT)
     val madePron = MadePron(lyrics, one("siren-lyrics-sound"), { said }) { korean && browse.lyrics.online() }

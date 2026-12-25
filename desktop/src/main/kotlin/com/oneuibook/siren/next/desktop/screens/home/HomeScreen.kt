@@ -2,6 +2,8 @@ package com.oneuibook.siren.next.desktop.screens.home
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -73,6 +75,7 @@ import com.oneuibook.siren.next.desktop.design.WordButton
 import com.oneuibook.siren.next.desktop.design.WordLink
 import com.oneuibook.siren.next.desktop.screens.library.Keeps
 import com.oneuibook.siren.next.desktop.screens.library.playOf
+import com.oneuibook.siren.next.desktop.screens.pc.AddMusic
 import com.oneuibook.siren.next.desktop.screens.pc.ThisPc
 import com.oneuibook.siren.next.local.LocalLibrary
 import com.oneuibook.siren.next.local.LocalSong
@@ -111,14 +114,15 @@ private fun LazyListScope.head(u: HomeUse, recent: Boolean, pill: Boolean = true
     }
 }
 
-/** Nothing to show yet: the three ways to have some music here. */
+/** Nothing to show yet: the ways to have some music here. */
+@OptIn(ExperimentalLayoutApi::class)
 private fun LazyListScope.welcome(u: HomeUse, vararg ways: Source) = item(key = "welcome") {
     val app = u.app
     Column(Modifier.padding(start = Sizes.EDGE.dp, end = Sizes.EDGE.dp, top = 8.dp)) {
         Note(stringResource(R.string.pc_welcome), Modifier.widthIn(max = 460.dp))
-        Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for ((i, s) in ways.withIndex()) when (s) {
-                Source.LOCAL -> WordButton(stringResource(R.string.pc_folder_add), icon = BIcon.PLUS, main = i == 0) { app.addFolder() }
+                Source.LOCAL -> AddMusic(app, main = i == 0)
                 Source.SPOTIFY -> WordButton(stringResource(R.string.connect_spotify), main = i == 0) { u.a.signIn(s) }
                 Source.YTM -> WordButton(stringResource(R.string.ytm_signin), main = i == 0) { u.a.signIn(s) }
             }

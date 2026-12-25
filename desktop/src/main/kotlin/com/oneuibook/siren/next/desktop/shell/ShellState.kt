@@ -32,6 +32,8 @@ internal class ShellState(private val prefs: SharedPreferences) {
         private set
     /** The first setup of Spotify's lossless is open. */
     var setup by mutableStateOf(false)
+    /** The music server whose window is open, or a new one's ([com.oneuibook.siren.next.settings.NEW]). */
+    var server by mutableStateOf<String?>(null)
     /** Counts the asks for the search field (Ctrl+K). */
     var searchAsked by mutableIntStateOf(0)
         private set
