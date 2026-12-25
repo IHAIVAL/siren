@@ -233,12 +233,13 @@ class LyricsLinkTest {
         link.linkCandidate(t, candB, shown(pins))
         val was = pins.dir.listFiles()!!.single().readText()
         // no network: the automatic lyrics are not to be had either
-        assertEquals(LyricsLink.Outcome.NOTHING, rig(auto = null, pins = pins).first.syncToAutomatic(t))
-        assertEquals(was, pins.dir.listFiles()!!.single().readText())
+        val away = rig(auto = null, pins = pins).first.syncToAutomatic(t)
+        assertEquals("the link as it was", listOf(was), pins.dir.listFiles()!!.map { it.readText() })
+        assertEquals(LyricsLink.Outcome.NOTHING, away)
         // the automatic lyrics are another song's lines
         assertEquals(LyricsLink.Outcome.NOTHING, rig(auto = others, pins = pins).first.syncToAutomatic(t))
         assertEquals(LyricsLink.Outcome.NO_FIT, rig(auto = others, pins = pins, http = { _, _, _ -> namuArticle(jp, ko) }).first.syncToAutomatic(t))
-        assertEquals(was, pins.dir.listFiles()!!.single().readText())
+        assertEquals(listOf(was), pins.dir.listFiles()!!.map { it.readText() })
         assertEquals(LyricsLink.Outcome.OK, link.syncToAutomatic(t))
         assertEquals(null to "Namuwiki · x", link.picked(t))
         assertEquals(10_000L, shown(pins)!!.lines.first().startMs)

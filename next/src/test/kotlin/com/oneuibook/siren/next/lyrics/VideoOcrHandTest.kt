@@ -114,8 +114,9 @@ class VideoOcrHandTest {
         val (link, pins) = rig { auto }
         link.linkCandidate(t, candB, null)
         assertEquals(true, link.putVideo(t, "vid0000000b", "Lyric video", cues(12_000)))
-        assertEquals(LyricsLink.Outcome.NOTHING, link.syncToAutomatic(t))
+        val out = link.syncToAutomatic(t)
         assertEquals("B · いばら" to "YouTube · Lyric video", link.picked(t))
+        assertEquals(LyricsLink.Outcome.NOTHING, out)
         assertEquals(ko, pins.read(t.id.value)!!.lyrics!!.lines.map { it.trans })
         auto = synced("Auto")
         assertEquals(LyricsLink.Outcome.OK, link.syncToAutomatic(t))
