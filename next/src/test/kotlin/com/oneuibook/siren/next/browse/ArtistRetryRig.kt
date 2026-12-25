@@ -16,11 +16,10 @@ import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.keep.ArtistKeep
 import com.oneuibook.siren.next.spotify.HttpResponse
+import com.oneuibook.siren.next.ui.Frames
 import org.json.JSONArray
 import org.robolectric.Robolectric
-import org.robolectric.shadows.ShadowLooper
 import java.io.File
-import java.util.concurrent.TimeUnit
 
 /** IVE's page over a Spotify that answers nothing of what [down] says (the audit's BROWSE1-4). One in a JVM, as [ListingRetryTest]. */
 class ArtistRetryRig(name: String, down: (String) -> Boolean) {
@@ -28,6 +27,7 @@ class ArtistRetryRig(name: String, down: (String) -> Boolean) {
     private val whole = HashMap(f.answers)
     private val photos = ArtistArt.net
     private val pictures = Images.fetch
+    init { Frames.fresh(); Frames.pace() }
     private val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
     private val actions = object : BrowseActions {
         override fun playContext(contextUri: String, offsetUri: String?, fallbackUris: List<String>, fallbackIndex: Int) {}
@@ -60,7 +60,7 @@ class ArtistRetryRig(name: String, down: (String) -> Boolean) {
     }
     private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + if (n.config.isClearingSemantics) emptyList() else n.children.flatMap { all(it) }
     private fun nodes() = all(root(act.window.decorView)!!.semanticsOwner.unmergedRootSemanticsNode)
-    private fun settle() = repeat(120) { Thread.sleep(15); ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS); root(act.window.decorView)?.measureAndLayoutForTest() }
+    private fun settle() = repeat(6) { Frames.run(300); Frames.work(6); root(act.window.decorView)?.measureAndLayoutForTest() }
 
     fun texts() = nodes().flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { t -> t.text } }
     fun said(id: Int) = texts().count { it.startsWith(f.ctx.getString(id)) }
