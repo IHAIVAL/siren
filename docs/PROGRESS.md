@@ -101,6 +101,36 @@
 - **지움**: `PcSettingsPage.kt`, `SoloistPage.kt`, 공용 화면 쪽의 끼우는 자리 `PcSettings.page`, 쓰지 않는 글 넷.
 - **테스트**: 새 `SettingsTest` 5개. `SoloistPageTest`는 화면이 바뀌어 새 화면에 맞춰 다시 쓰고 셋을 보탬(보는 것은 같음: 누를 때만 받는지, 지금 어떤지).
 
+## 점검 묶음 8: 그 밖에 눈에 띄는 것 (2026-12-25, 브랜치 `claude/audit-group8-rest`, `4ap90z` `bd35f20d`에서)
+
+사용자 14:15 KST "8개랬지? 세개씩 진행", 16:10 KST "5678 갸시"(개시로 읽음). 버전은 올리지 않음. 새 라이브러리와 새 문자열 없음. 어느 빌드에 넣을지는 사용자가 정함.
+
+| 점검 번호 | 겪던 일 | 지금 |
+|---|---|---|
+| BROWSE1-4 | 아티스트 페이지가 실패해도 이름 아래가 비어 있음 | 인기곡과 음반이 모두 안 오면 "불러오지 못했어요"와 다시 시도 하나. 한쪽만 안 오면 온 것은 그대로 두고 안 온 자리에 표시. 다시 시도는 안 온 것만이 아니라 페이지를 다시 읽음 |
+| SEARCH-3 | YouTube Music 홈에서 고른 기분이 다른 탭에 갔다 오면 풀리고 칩 줄도 사라짐 | 고른 칩을 통째로 보관하고(`HomeMoods`), 칩 줄은 보관해 둔 전체 홈에서 채움. 전체 홈을 못 읽었어도 고른 칩과 "전체"는 남아 돌아갈 길이 있음. 폰과 PC가 같은 코드를 씀 |
+| WEAR-1 | 워치에서 가사 없는 곡을 지나 앞 곡으로 돌아오면 가사가 안 나옴 | 다른 곡을 알릴 때 "보낸 가사" 기억을 비움. 돌아오면 다시 보냄 |
+| APPSHELL-1 | 설정 백업을 불러와도 테마, 하단 탭, 기본 서비스 등이 그대로이고, 뒤에 고치면 백업에서 온 값을 덮어씀 | 불러온 즉시 앱이 들고 있던 값을 모두 다시 읽음(`SirenApp.settingsRestored`): 테마·강조색, 화면 모양, Canvas, 하단 탭, 서비스·통합, 검색 소스, 영상, 유선 무손실, 곡마다 맞춘 가사 싱크, 기기 음악, 잠금 화면 가사, 가사 |
+| SERVICES-1 | 인터넷 없이 켰다가 연결되면 Spotify 화면마다 최대 8초 더 걸림 | 30초 안에 안 열린 숨은 페이지는 닫고, 연결이 없어 못 연 것은 바로 닫음. 1분 뒤 첫 요청이나 네트워크가 돌아올 때 새로 엶. 그 사이에는 기다리지 않고 개발자 API로 감 |
+| APPSHELL-2 | 파일이나 음성 검색으로 연 것이 나중에 저절로 다시 실행됨 | 화면이 다시 만들어질 때와 최근 앱에서 열 때는 처음 요청을 다시 하지 않음. 켜져 있을 때 새로 온 요청은 전처럼 함 |
+| SERVICES-2 | 웹 화면 엔진이 죽으면 앱도 꺼짐 | 모든 웹 화면이 `web/PageClient.kt`를 써서 앱이 남음. 숨은 페이지는 버리고 필요할 때 새로 열고, 로그인 창과 가사 브라우저는 닫음. Spotify를 앱에서 듣던 중이면 그 자리에서 멈춘 것으로 알리고, 재생을 누르면 새로 엶(저절로 이어지지는 않음) |
+| PC1-1 | PC를 켠 직후 "로그인이 풀렸어요"가 잘못 나옴 | 브라우저가 뜰 때까지 30초까지 기다림. 못 물어본 것(`PcYtm.Unasked`)과 로그인한 계정이 없는 것을 나눔. 못 물어봤으면 안내하지 않고 1분 뒤 다시 물음 |
+
+- 백업을 불러온 뒤에도 앱을 다시 켜야 바뀌는 것은 찾지 못함. PC는 이 브랜치에 설정 백업이 없어(`qhtpcm`, `83wr6o`에만 있음) 손대지 않음.
+- 테스트: 새 테스트 19개(폰 16, PC 3)가 고치기 전 코드에서 모두 실패하고 고친 뒤 모두 통과. `ArtistReleasesTest`, `ArtistRetryTest`·`ArtistRetryPartTest`·`ArtistRetryWideTest`, `HomeMoodKeptTest`(PC는 `PcMoodsTest`), `WatchDeskTest`, `BackupTakenTest`, `SpotifyOpenAgainTest`, `OpenedAgainTest`, `PageClientTest`, `PcYtmTest`·`PcYtmSessionTest`. 폰 단위 2483개(하나는 테스트를 바로잡아 따로 다시 돌림), 화면 동작 215개, PC 공용 228개, PC 앱 255개 통과. 화면 동작 전체에서 `LyricsKeepMoveTest.tabletOnItsSide`가 한 번 실패했고, 같은 코드에서 그 클래스만 여섯 번 다시 돌렸을 때는 모두 통과(바쁜 컴퓨터에서 가사 줄이 늦게 만들어진 것으로 보임, 추정). 새 테스트 둘도 처음에는 기대한 글자가 틀려 바로잡고 따로 돌림. 엔진이 죽는 것과 안드로이드가 처음 요청을 다시 주는 것은 흉내 낸 것이고 실제 기기에서는 보지 못함.
+- `h2ucww`와 합친 코드(아래 방법대로)로도 폰의 새 테스트와 PC의 새 테스트가 통과함. 그 합친 코드는 올리지 않음.
+- 합칠 때 겹치는 곳: 묶음 1·3·4·5·6·7과는 코드가 겹치지 않음.
+  - 묶음 2(`claude/audit-group2-lyrics`): `SirenApp.kt`의 `onAvailable` 한 줄. `shared.onNetworkBack()` 다음에 `lyrics.onNetworkBack(store.value)`와 `SpotifyOpen.networkBack()`을 모두 둠.
+  - PC 쪽 브랜치(`h2ucww`, `qhtpcm`, `7vb5px`, `claude/pc-glass`): `PcApp.kt`는 PC 쪽 줄을 쓰고 `PcYtm(…)` 뒤에 `.also { it.comes = { spotify.step != SpotifyPc.Step.NO_ENGINE } }`를 붙임. `SpotifyOpen.kt`는 숨은 페이지가 `ui/…/spotify/OpenReader.kt`로 옮겨가 있어 PC 쪽 파일을 쓰고 이것만 더함: 두 `WebViewClient()`를 `PageClient()`로, 로그인 창의 `gone`은 `d.dismiss()`, 숨은 페이지의 `gone`과 첫 화면의 `onReceivedError`는 `giveUp()`. `giveUp()`은 `gaveUp = true; lost()`, `notUp()`도 `giveUp()`으로 재정의, `networkBack()`은 `gaveUp`일 때만 `startOver()` 뒤 화면에 있으면 다시 엶. `SpotifyOpenAgainTest`가 이 동작을 지킴(필드를 이름으로 읽으므로 `web`의 자리가 바뀐 것만 맞추면 됨).
+- [실기기] 폰
+  - 비행기 모드에서 처음 여는 아티스트 → 안내와 다시 시도, 연결 후 다시 시도로 채워지는지.
+  - 설정 백업을 내보내고 테마와 하단 탭을 바꾼 뒤 불러오기 → 바로 백업의 모습인지, 그 뒤 탭 하나를 고쳐도 나머지가 그대로인지.
+  - 비행기 모드로 Siren을 켜고 1분쯤 뒤 연결 → 앨범과 검색이 바로 열리는지, Canvas가 나오는지.
+  - 파일 관리자에서 음악 파일을 열고, 홈으로 나가 한참 뒤 최근 앱에서 돌아오기 → 그 파일이 다시 시작하지 않는지.
+  - 웹 화면 엔진이 죽는 것은 손으로 만들기 어려움: 오래 쓰는 동안 갑자기 꺼지는 일이 줄었는지만.
+- [실기기] 워치: 가사 있는 곡 → 가사 없는 곡 → 이전 곡에서 가사가 다시 나오는지.
+- [실기기] PC: 며칠 쉬었다가 통합이나 YouTube Music으로 켰을 때 "로그인이 풀렸어요"가 안 뜨는지. YouTube Music 홈에서 기분을 고르고 보관함에 갔다 와도 그대로인지(폰도).
+
 ## PC 앱 기초 다시 쌓기 F5: 새 틀과 일곱 화면 (2026-12-24, 브랜치 `claude/project-thread-7bgxui`, F4 위)
 
 계획 §4.6과 그 그림들. 전에는 폰의 화면을 늘려 썼고, 이제 PC의 화면은 `desktop/`에 따로 있음(`shell/`, `screens/`). 폰과 나누는 것은 커버, 아이콘, 색, 거울, 가사 줄, 곡 표, 앨범·플레이리스트·아티스트 페이지.
