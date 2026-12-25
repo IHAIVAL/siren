@@ -24,6 +24,7 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.browse.SquircleShape
+import com.oneuibook.siren.next.desktop.PcApp
 import com.oneuibook.siren.next.desktop.design.Note
 import com.oneuibook.siren.next.desktop.design.STRONG
 import com.oneuibook.siren.next.desktop.design.Words
@@ -31,6 +32,7 @@ import com.oneuibook.siren.next.desktop.design.hit
 import com.oneuibook.siren.next.desktop.design.ink
 import com.oneuibook.siren.next.desktop.design.raised
 import com.oneuibook.siren.next.layout.LyricsLook
+import com.oneuibook.siren.next.lyrics.Lyrics
 import com.oneuibook.siren.next.lyrics.LyricsBorrow
 import com.oneuibook.siren.next.lyrics.LyricsFor
 import com.oneuibook.siren.next.lyrics.LyricsInfo
@@ -50,6 +52,24 @@ import kotlin.math.abs
 
 internal const val TAG_LYRICS = "pc_lyrics"
 
+/** The playing song's words as they are shown and timed here. [raw]: as they were found. */
+internal class SongWords(val state: LyricsFor?, val raw: Lyrics?, val words: Lyrics?, val off: Long, val marked: Long)
+
+@Composable
+internal fun rememberSongWords(app: PcApp, s: PlayerState): SongWords {
+    val found by app.lyrics.lyrics.collectAsState()
+    val t = s.track
+    val state = t?.let { found[it.id] }
+    val raw = (state as? LyricsFor.Found)?.lyrics
+    val marked = app.lyricOffsets.startOf(t?.id)
+    val borrowed = stringResource(R.string.lyr_other_version_timed)
+    val words = remember(raw, marked, t?.durationMs, s.bpm) { LyricsBorrow.forTrack(raw, t?.title, t?.durationMs ?: 0L, marked, borrowed, s.bpm ?: 0f) }
+    return SongWords(state, raw, words, app.lyricOffsets.shiftOf(t?.id), marked)
+}
+
+/** Where the song is in its words. */
+internal fun SongWords.now(app: PcApp, s: PlayerState): Long = app.lyricClock.at(s.playback, s.track?.id, SystemClock.elapsedRealtime()) - off
+
 /**
  * The playing song's lyrics, their lines drawn by the player's own part, in the colour of the ground they stand on, with what belongs to
  * them at the foot. [whole]: over the whole window, in its size.
@@ -58,15 +78,11 @@ internal const val TAG_LYRICS = "pc_lyrics"
 internal fun LyricsSide(p: Player, s: PlayerState, modifier: Modifier = Modifier, whole: Boolean = false) = BoxWithConstraints(modifier.fillMaxSize()) {
     val app = p.app
     val look = LocalLook.current
-    val found by app.lyrics.lyrics.collectAsState()
     val version by app.browse.lyrics.version.collectAsState()
     val t = s.track
-    val state = t?.let { found[it.id] }
-    val raw = (state as? LyricsFor.Found)?.lyrics
-    val marked = app.lyricOffsets.startOf(t?.id)
-    val borrowed = stringResource(R.string.lyr_other_version_timed)
-    val words = remember(raw, marked, t?.durationMs, s.bpm) { LyricsBorrow.forTrack(raw, t?.title, t?.durationMs ?: 0L, marked, borrowed, s.bpm ?: 0f) }
-    val off = app.lyricOffsets.shiftOf(t?.id)
+    val song = rememberSongWords(app, s)
+    val (state, raw, words) = Triple(song.state, song.raw, song.words)
+    val off = song.off
     val size = if (whole) LyricsPrefs.Size.MAIN_PAGE else LyricsPrefs.Size.COVER_PAGE
     val style = remember(version, size) { LyricsStyle.ofSp(app.browse.lyrics.sp(size)) }
     val h = maxHeight.value
@@ -81,21 +97,21 @@ internal fun LyricsSide(p: Player, s: PlayerState, modifier: Modifier = Modifier
     val line: ((Boolean) -> (@Composable () -> Unit)?) = { first -> source?.let { l -> { LyricsSourceLine(l, top = first) { app.lyricsInfo = t } } } }
     // (the lines are drawn in white for the phone's dark player: on a light ground each keeps its strength in the ground's ink)
     val tint = remember(look.dark) { if (look.dark) null else ColorFilter.tint(look.text) }
-    LyricsPage(lines, { app.lyricClock.at(s.playback, t?.id, SystemClock.elapsedRealtime()) - off }, { app.play.seek(it + off) },
+    LyricsPage(lines, { song.now(app, s) }, { app.play.seek(it + off) },
         Modifier.fillMaxSize().graphicsLayer { colorFilter = tint }.testTag(TAG_LYRICS), anchor = (h * if (whole) LyricsLook.BIG_ANCHOR else LyricsLook.ANCHOR).dp, style = style, header = line(true), footer = line(false))
     val here = { startLyricsHere(app, t, raw, s.playback.positionAt(SystemClock.elapsedRealtime())) }
     val menus = LocalMenus.current
     Row(Modifier.align(Alignment.BottomEnd).padding(end = if (whole) 0.dp else 12.dp, bottom = if (whole) 20.dp else 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (words.synced && words.srcDurationMs > 0 && (t?.durationMs ?: 0L) > 0 && abs(words.srcDurationMs - t!!.durationMs) > START_NOW_MS && off == 0L && marked < 0)
+        if (words.synced && words.srcDurationMs > 0 && (t?.durationMs ?: 0L) > 0 && abs(words.srcDurationMs - t!!.durationMs) > START_NOW_MS && off == 0L && song.marked < 0)
             Small(stringResource(R.string.lyrics_start_now), false, onClick = here)
         Small("Aa", false, Modifier.menuAnchor("chip_Aa")) { menus?.pop(aaEntries(app, app, t?.id, words, here, size) { p.shell.leave() }, heading = app.getString(R.string.set_lyrics), anchor = menus.anchor("chip_Aa")) }
         if (words.hasPron) Small("Sing", s.singOn) { app.toggleSing() }
     }
 }
 
-/** A small word to press over the lines. */
+/** A small word to press over the lines, or beside a heart. */
 @Composable
-private fun Small(name: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun Small(name: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val look = LocalLook.current
     val ground = if (on) look.text else if (look.dark) look.text.copy(alpha = 0.16f) else look.raised
     Box(modifier.height(28.dp).hit(onClick, mark = Mark.BUTTON).background(ground, SquircleShape).background(look.text.copy(alpha = if (on) 0f else 0.06f), SquircleShape).padding(horizontal = 11.dp), contentAlignment = Alignment.Center) {
