@@ -160,11 +160,12 @@ class ArtistReleasesTest {
         assertTrue(runCatching { ArtistLoad.top(f.spotify, vaundyItem()) }.isFailure)
         assertTrue(runCatching { ArtistLoad.releases(f.spotify, vaundyItem()) }.isFailure)
         // (one kind of three came: what there is)
-        f.ok(ArtistLoad.kindPath(vaundy, "single"), Fixtures.page(Fixtures.album("s1", "Vaundy single", "Vaundy", "single")))
-        assertEquals(listOf("Vaundy single"), ArtistLoad.releases(f.spotify, vaundyItem()).map { it.title })
+        val g = Fixtures("artist_answered").also { it.spotify.web = Web().apply { on = false } }
+        g.ok(ArtistLoad.kindPath(vaundy, "single"), Fixtures.page(Fixtures.album("s1", "Vaundy single", "Vaundy", "single")))
+        assertEquals(listOf("Vaundy single"), ArtistLoad.releases(g.spotify, vaundyItem()).map { it.title })
         // (an app Spotify gives no top songs to: the search's, none here)
-        f.ok(SpotifyBrowse.searchPath("track", "artist:\"Vaundy\""), "{\"tracks\":" + Fixtures.page() + "}")
-        assertEquals(emptyList<BrowseItem>(), ArtistLoad.top(f.spotify, vaundyItem()))
+        g.ok(SpotifyBrowse.searchPath("track", "artist:\"Vaundy\""), "{\"tracks\":" + Fixtures.page() + "}")
+        assertEquals(emptyList<BrowseItem>(), ArtistLoad.top(g.spotify, vaundyItem()))
     }
 
     // ---------------------------------------------------------------- A4
