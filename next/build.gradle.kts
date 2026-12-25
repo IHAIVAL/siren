@@ -217,6 +217,9 @@ tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter {
 // And browse/LocalGroupPagesTest (the phone's album and artist pages read what is told of them off the main thread).
 val localGroups = "*.LocalGroupPagesTest"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(localGroups) } }
+// And browse/ArtistRetry*Test (a page that did not load).
+val pageAgain = listOf("*.ArtistRetry*Test")
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { pageAgain.forEach { excludeTestsMatching(it) } } }
 // And ui/LyricsLinkFieldTest (the sheet's search answers off the main thread, its field is typed in).
 val linkField = "*.LyricsLinkFieldTest"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(linkField) } }
@@ -247,6 +250,7 @@ afterEvaluate {
         filter { includeTestsMatching(smallMotion) }
         filter { includeTestsMatching(ciderMotion) }
         filter { includeTestsMatching(localGroups) }
+        filter { pageAgain.forEach { includeTestsMatching(it) } }
         filter { includeTestsMatching(linkField) }
         filter { includeTestsMatching(widgetTap) }
         filter { includeTestsMatching(unseenRest) }
