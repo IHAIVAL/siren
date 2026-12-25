@@ -412,7 +412,6 @@ internal abstract class PlayActions(protected val app: SirenApp) : BrowseActions
         val at = list.indexOfFirst { it.ytm == songs.getOrNull(index)?.id }.coerceAtLeast(0)
         app.play.playLocal(list, at, placeUri, if (placeUri != null) placeTitle else "YouTube Music")
     }
-    override fun settingsRestored() = app.settingsRestored()
     override fun enqueue(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry, next: Boolean) = app.play.enqueue(e, next)
     override fun ytmRadio(song: com.oneuibook.siren.next.ytm.YtmItem, name: String) = app.play.playYtmRadio(com.oneuibook.siren.next.local.LocalSong.ofYtm(song), name)
 }

@@ -15,8 +15,7 @@ import java.net.SocketTimeoutException
  * with HTTP 200 and next to no music (the user's PC, 12-24: an empty home, a search without songs, and no song that
  * starts), and says so in every answer ("logged_in"). A browser gets its Google cookies renewed as it goes; a copy taken
  * once does not. So an answer to a stranger has the cookie read again from Siren's own YouTube page ([renew]: a cookie, or
- * null when nobody is signed in there; it throws when the page could not be asked, which says nothing of the sign-in), and
- * the request is sent once more.
+ * null when nobody is signed in there), and the request is sent once more.
  *
  * [ask]: the network. [over]: the sign-in is gone and the user has to sign in again (told once for each cookie).
  */
@@ -81,9 +80,8 @@ class PcYtmSession(
         if (YtmAuth.playerCookie() != old) return@synchronized YtmAuth.signedIn
         if (old == lost || triedAt?.let { now() - it < AGAIN_MS } == true) return@synchronized false
         triedAt = now()
-        val asked = runCatching(renew)
+        val c = runCatching(renew).getOrNull()
         if (YtmAuth.playerCookie() != old) return@synchronized YtmAuth.signedIn
-        val c = asked.getOrElse { note("sign-in not renewed: Siren's YouTube page could not be asked (${it.message ?: it.javaClass.simpleName})"); return@synchronized false }
         note("sign-in renewed: " + if (c == null) "no account in Siren's YouTube page" else if (c == old) "the same" else "yes")
         val token = YtmAuth.needsToken
         if (c == null || c == old || !YtmAuth.save(c)) { gone(old); return@synchronized false }

@@ -13,9 +13,9 @@ import android.view.Window
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.TextView
-import com.oneuibook.siren.next.web.PageClient
 
 /**
  * YouTube Music sign-in (YTM mode, docs/YTM_MODE.md): Google's own sign-in page in a full-screen WebView; once it lands
@@ -79,8 +79,7 @@ object YtmLogin {
                 web.loadUrl(YtmCatalog.ORIGIN + "/")
             }
         }
-        web.webViewClient = object : PageClient() {
-            override fun gone(view: WebView) = d.dismiss()
+        web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
                 !isAllowed(request.url.toString())
             override fun onPageFinished(view: WebView, url: String?) = check(url)

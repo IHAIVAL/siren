@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -270,18 +271,22 @@ private fun HomeUse.OfSpotify() {
 /** YouTube Music's home as it sends it, its moods over it; the next part of it is read when its end comes into sight. */
 @Composable
 private fun HomeUse.OfYtm() {
+    var chip by rememberSaveable { mutableStateOf<String?>(null) }
+    var chips by remember { mutableStateOf(emptyList<YtmLink>()) }
     var again by remember { mutableIntStateOf(0) }
+    val picked = chips.firstOrNull { it.params == chip }
     val account by YtmAuth.account.collectAsState()
-    val moods = YtmHome.rememberHomeMoods()
-    val st = YtmHome.rememberHome(moods, again)
+    val st = YtmHome.rememberFeed("home|${chip.orEmpty()}|${YtmHome.account()}", again) { YtmFeeds.home(Ytm.catalog, picked) }
     val base = st.feed
+    // (the moods come with the page of all of it; one mood's keeps them as they were)
+    LaunchedEffect(base) { if (base != null && base.chips.isNotEmpty() && chip == null) chips = base.chips }
     var tail by remember(base) { mutableStateOf<YtmFeed?>(null) }
     val shown = base?.let { b -> tail?.let { b.plus(it) } ?: b }
     ScrollPage {
         head(this@OfYtm, recent = false, pill = false)
-        if (moods.chips.isNotEmpty()) item(key = "chips") {
-            WordsRow(null, listOf<Pair<String, () -> Unit>>(stringResource(R.string.ytm_home_all) to { moods.picked = null }) + moods.chips.map { c -> c.title to { moods.tap(c) } },
-                on = if (moods.picked == null) 0 else 1 + moods.chips.indexOfFirst(moods::on))
+        if (chips.isNotEmpty()) item(key = "chips") {
+            WordsRow(null, listOf<Pair<String, () -> Unit>>(stringResource(R.string.ytm_home_all) to { chip = null }) + chips.map { c -> c.title to { chip = if (c.params == chip) null else c.params } },
+                on = if (chip == null) 0 else 1 + chips.indexOfFirst { it.params == chip })
         }
         val sides = Modifier.padding(start = Sizes.EDGE.dp, end = Sizes.EDGE.dp, top = 14.dp)
         when {

@@ -109,9 +109,6 @@ class SearchState(private val prefs: SharedPreferences) {
         prefs.edit().putString(SearchScope.PREF, s.key).apply()
     }
 
-    /** The settings were put in from outside (a backup): read again. */
-    fun again() { picked = SearchScope.of(prefs.getString(SearchScope.PREF, null)) }
-
     /** 통합 was entered (3.16.0): searches start at every source, not at the one picked while the pages were one source's. */
     fun startAll() {
         if (picked == SearchScope.ALL) return

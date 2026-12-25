@@ -8,7 +8,7 @@ import android.os.SystemClock
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
-import com.oneuibook.siren.next.web.PageClient
+import android.webkit.WebViewClient
 import org.json.JSONObject
 import org.json.JSONTokener
 import java.util.concurrent.LinkedBlockingQueue
@@ -174,8 +174,7 @@ object VideoWeb {
                 VideoOcr.MAIN.postDelayed({ tick() }, if (st == "ok" || st == "skip") 40L else 150L)
             }
         }
-        w.webViewClient = object : PageClient() {
-            override fun gone(view: WebView) = finish("the page's engine is gone")
+        w.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest?): Boolean =
                 req == null || !allowed(req.url)
             override fun onPageFinished(view: WebView, u: String?) {

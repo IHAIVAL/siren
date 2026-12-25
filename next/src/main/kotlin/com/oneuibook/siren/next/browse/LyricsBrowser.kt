@@ -19,11 +19,11 @@ import android.view.Window
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.lyrics.LyricsLink
-import com.oneuibook.siren.next.web.PageClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -157,8 +157,7 @@ object LyricsBrowser {
             address.text = try { Uri.parse(url ?: "").host ?: "" } catch (_: Exception) { "" }
             status.text = ""
         }
-        w.webViewClient = object : PageClient() {
-            override fun gone(view: WebView) = d.dismiss()
+        w.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest?): Boolean {
                 val u = req?.url ?: return true
                 val target = inAppTarget(u.toString()) ?: return true

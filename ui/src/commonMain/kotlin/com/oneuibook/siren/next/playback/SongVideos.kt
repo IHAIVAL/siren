@@ -73,14 +73,6 @@ class SongVideos(
     var big by mutableStateOf(prefs?.getBoolean(PREF_BIG, false) ?: false)
         private set
 
-    /** The settings were put in from outside (a backup): read again. */
-    fun again() {
-        mode = Mode.of(prefs?.getString(PREF_MODE, null))
-        on = prefs?.getBoolean(PREF_ON, false) ?: false
-        big = prefs?.getBoolean(PREF_BIG, false) ?: false
-        gone.clear()
-    }
-
     fun choose(m: Mode) { mode = m; gone.clear(); prefs?.edit()?.putString(PREF_MODE, m.key)?.apply() }
     fun show(v: Boolean) { on = v; gone.clear(); prefs?.edit()?.putBoolean(PREF_ON, v)?.apply() }
     fun enlarge(v: Boolean) { big = v; prefs?.edit()?.putBoolean(PREF_BIG, v)?.apply() }

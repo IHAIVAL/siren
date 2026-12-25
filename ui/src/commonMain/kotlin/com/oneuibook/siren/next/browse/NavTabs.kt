@@ -93,13 +93,6 @@ class NavTabs(private val prefs: SharedPreferences) {
     private val _searchLeft = MutableStateFlow(prefs.getBoolean(PREF_SEARCH_LEFT, false))
     val searchLeft: StateFlow<Boolean> = _searchLeft
 
-    /** The settings were put in from outside (a backup): read again. */
-    fun again() {
-        _places.value = parse(prefs.getString(PREF, null))
-        _collapses.value = prefs.getBoolean(PREF_COLLAPSE, true)
-        _searchLeft.value = prefs.getBoolean(PREF_SEARCH_LEFT, false)
-    }
-
     fun save(l: List<String>) {
         val p = parse(l.joinToString(","))
         prefs.edit().putString(PREF, p.joinToString(",")).apply()

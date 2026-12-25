@@ -147,9 +147,6 @@ object WiredLossless : WiredRules {
         if (to) watch() else look()
     }
 
-    /** The settings were put in from outside (a backup): the switch as it is kept now. */
-    fun again() { prefs?.getBoolean(PREF, false)?.let { if (it != on) set(it) } }
-
     private fun watch() {
         val p = phone ?: return
         if (!watching) {

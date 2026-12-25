@@ -17,9 +17,9 @@ import java.util.concurrent.atomic.AtomicInteger
 class PcYtm(private val engine: () -> WebPlayer?, private val note: (what: String, why: String) -> Unit) : WebView.Maker {
     private val pages = AtomicInteger()
     @Volatile private var signingIn = false
-    /** Whether an engine that is not there yet may still come (the app sets it), and how long [renewed] waits for it. */
     var comes: () -> Boolean = { true }
     internal var comesMs = 30_000L
+    class Unasked(why: String) : Exception(why)
 
     init { WebView.maker = this }
 
@@ -54,26 +54,19 @@ class PcYtm(private val engine: () -> WebPlayer?, private val note: (what: Strin
 
     /**
      * The account's cookie as it is now, read from YouTube Music's page in Siren's own browser, where the user signed in: the
-     * page is loaded unseen and closed again. Null when nobody is signed in there. A page asked for as the app starts waits for
-     * the browser, which comes up after the window. A worker thread.
+     * page is loaded unseen and closed again. Null when nobody is signed in there, or it did not answer. A worker thread.
      */
-    @Throws(Unasked::class)
     fun renewed(): String? {
-        val until = System.nanoTime() + comesMs * 1_000_000
-        while (engine() == null && comes() && System.nanoTime() < until) Thread.sleep(50)
-        val e = engine() ?: throw Unasked("no browser engine")
-        val got = LinkedBlockingQueue<Result<String>>()
+        val e = engine() ?: return null
+        val got = LinkedBlockingQueue<String>()
         e.renewYoutube(object : AccountListener {
-            override fun signedIn(cookie: String) { got.put(Result.success(cookie)) }
-            override fun closed() { got.put(Result.success("")) }
+            override fun signedIn(cookie: String) { got.put(cookie) }
+            override fun closed() { got.put("") }
             override fun hostRefused(host: String) {}
-            override fun failed(reason: String) { note("ytm renewal", reason); got.put(Result.failure(Unasked(reason))) }
+            override fun failed(reason: String) { note("ytm renewal", reason); got.put("") }
         })
-        return (got.poll(RENEW_S, TimeUnit.SECONDS) ?: throw Unasked("no answer")).getOrThrow().ifEmpty { null }
+        return got.poll(RENEW_S, TimeUnit.SECONDS)?.ifEmpty { null }
     }
-
-    /** Siren's browser could not be asked whether somebody is signed in there. */
-    class Unasked(why: String) : Exception(why)
 
     /** Nothing of the account stays in Siren's browser. */
     fun forget() { engine()?.forgetYoutube() }

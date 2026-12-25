@@ -11,7 +11,7 @@ import android.view.ViewGroup
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
-import com.oneuibook.siren.next.web.PageClient
+import android.webkit.WebViewClient
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -85,8 +85,7 @@ object GoogleSearch {
         s.domStorageEnabled = true
         s.blockNetworkImage = true
         s.mediaPlaybackRequiresUserGesture = true
-        w.webViewClient = object : PageClient() {
-            override fun gone(view: WebView) { f.complete(null) }
+        w.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest?): Boolean = req == null || !allowed(req.url)
             override fun onPageFinished(view: WebView, u: String?) {
                 if (f.isDone) return

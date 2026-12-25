@@ -201,25 +201,12 @@ class BrowseModel(
     val profile: StateFlow<Profile?> = _profile
 
     /** The source chosen in the account popup's toggle; kept across starts. While [unified], the one whose home shows. */
-    var source by mutableStateOf(keptSource())
+    var source by mutableStateOf(Source.ofPrefix(prefs.getString("source", "") ?: "") ?: Source.SPOTIFY)
         private set
 
     /** Every source as one ([BrowseMode.UNIFIED]); off until it is picked, kept across starts. */
-    var unified by mutableStateOf(keptUnified())
+    var unified by mutableStateOf(prefs.getBoolean(PREF_UNIFIED, false) && source != Source.LOCAL)
         private set
-
-    private fun keptSource() = Source.ofPrefix(prefs.getString("source", "") ?: "") ?: Source.SPOTIFY
-    private fun keptUnified() = prefs.getBoolean(PREF_UNIFIED, false) && source != Source.LOCAL
-
-    /** The settings were put in from outside (a backup): what was read of them at the start is read again. Main thread. */
-    fun settingsAgain() {
-        app.again()
-        nav.again()
-        search.again()
-        source = keptSource()
-        unified = keptUnified()
-        localShowNow = keptLocalShow()
-    }
 
     val mode: BrowseMode get() = if (unified) BrowseMode.UNIFIED else BrowseMode.of(source)
 
@@ -566,8 +553,7 @@ class BrowseModel(
     @Volatile var historyAskedAt = 0L
         private set
     /** Which on-device songs the lists show ([com.oneuibook.siren.next.local.LocalLibrary.SHOW]); kept. */
-    private var localShowNow by mutableStateOf(keptLocalShow())
-    private fun keptLocalShow() = prefs.getString(com.oneuibook.siren.next.local.LocalLibrary.SHOW, null) ?: com.oneuibook.siren.next.local.LocalLibrary.SHOW_ALL
+    private var localShowNow by mutableStateOf(prefs.getString(com.oneuibook.siren.next.local.LocalLibrary.SHOW, null) ?: com.oneuibook.siren.next.local.LocalLibrary.SHOW_ALL)
     var localShow: String
         get() = localShowNow
         set(v) { localShowNow = v; prefs.edit().putString(com.oneuibook.siren.next.local.LocalLibrary.SHOW, v).apply() }
