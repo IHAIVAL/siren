@@ -126,7 +126,7 @@ jobs:
           ZIP: ${{ github.ref_name == 'claude/project-thread-h2ucww' }}
         run: |
           SHA=$(git rev-parse --short HEAD)
-          FILE="siren-pc-0.10.0-$SHA.zip"
+          FILE="siren-pc-0.11.0-$SHA.zip"
           if [ "$ZIP" = true ]; then
             # (a zip keeps the clock's time without its zone: unpacked in Korea the jars have the date the class archive knows, and the very first start is a fast one)
             tzutil //s "Korea Standard Time"

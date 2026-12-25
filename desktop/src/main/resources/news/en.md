@@ -1,3 +1,8 @@
+## 0.11.0
+
+- **Sharing lyrics and songs**: make a picture or a silent video of lyric lines or a song, then copy it, save it or drag it out of the window. Right-click a lyric line, or use Share in a song's ⋯ menu.
+- **Reading lyric videos**: lyrics in another language without a translation take the Korean subtitles of a YouTube lyric video. The first use fetches about 23 MB once. A video YouTube refuses cannot be read. You can turn this off in Settings > Lyrics.
+
 ## 0.10.0
 
 - **Siren link**: hand the song over to your phone or tablet and back, and control one from the other. Type the 6 digits your phone shows in Settings > My Siren devices.
@@ -6,7 +11,6 @@
 - **YouTube videos**: for songs that are videos on YouTube Music, the player's “Video” button shows the video.
 - **Canvas**: sign in to the web player in Settings > Accounts to try Spotify's Canvas videos in the cover's place. This is new on the PC, so tell us if they do not show.
 - **Lyrics**: link or type lyrics yourself, read the .lrc file beside a song, and turn on machine translation. It is in Settings > Lyrics.
-- **Reading lyric videos**: lyrics in another language without a translation take the Korean subtitles of a YouTube lyric video. The first use fetches about 23 MB once. A video YouTube refuses cannot be read. You can turn this off in Settings > Lyrics.
 - **Settings backup**: save your settings to a file and restore them. A file saved by Siren on a phone works too. It is in Settings > Storage management.
 - **Spotify history**: choose the ZIP you got from Spotify to bring in what you listened to before. It is in Settings > Accounts.
 - **Scrobbling**: send the songs you hear to Last.fm and ListenBrainz. It is in Settings > Playback.
