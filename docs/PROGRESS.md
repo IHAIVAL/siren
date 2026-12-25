@@ -16,8 +16,8 @@
 - **앨범의 Apple 글**(`notes`)도 폰처럼 나옴.
 - **계획과 다른 것**: 색 바꾸기와 줄이기를 Source Reader의 RGB32 대신 NV12를 받아 직접 함(보이는 크기로 바로 줄여 더 적게 복사). 받은 파일은 조각을 하나로 모은 보통 MP4로 바꿔 둠(되감기가 확실함). 장면을 미리 푸는 스레드는 Rust가 아니라 Kotlin에 있음. 그래픽 카드로 푸는 것(DXVA)은 쓰지 않음.
 - **잰 것**(CI의 Windows, 그래픽 카드 없음): 1080x1080 한 장을 540x540으로 2~4 ms, 원래 크기로 7~12 ms. 처음으로 되감을 때 18~29 ms(세 장 앞서 풀어 두므로 끊기지 않음).
-- **테스트**: 새 `ClipsTest` 11개, `MovingCoverTest` 4개, Rust 20개(영상을 실제로 푸는 것은 Windows에서만). 리눅스에서 `desktop` 268개와 `ui` 196개 모두 통과. `PcWindowRig`는 Apple에 아무것도 묻지 않음. 자가 점검(`SelfCheck.clips`, `clips.txt`): 패널, 창 전체, 그래픽 카드를 잃은 뒤, 최소화, 다른 창 밑, 멈춤.
-- **C2(Canvas)가 쓸 것**: `MediaClips.make()` + `ClipTarget` + `ClipView`(어떤 모양이든), `MovingCover`, `coverClip`(지금은 Canvas 자리에 빈 목록), `MediaClips.frames()`(빛 번짐용 작은 장면들), `ClipRest`는 저절로 적용됨.
+- **테스트**: 새 `ClipsTest` 11개, `MovingCoverTest` 4개, Rust 20개(영상을 실제로 푸는 것은 Windows에서만). 합친 바탕에서 `desktop` 269개와 `ui` 229개 모두 통과(리눅스). `PcWindowRig`는 Apple에 아무것도 묻지 않음. 자가 점검(`SelfCheck.clips`, `clips.txt`): 패널, 창 전체, 그래픽 카드를 잃은 뒤, 최소화, 다른 창 밑, 멈춤.
+- **C2(Canvas, 자리는 C "창 높이만큼 크게")가 쓸 것**: `MediaClips.make()` + `ClipTarget` + `ClipView`(어떤 모양이든), `MovingCover`, `coverClip`(지금은 Canvas 자리에 빈 목록), `MediaClips.frames()`(빛 번짐용 작은 장면들), `ClipRest`는 저절로 적용됨. 720x1280 한 장을 원래 크기로 그리는 데 5~9 ms(CI)라 창 높이만큼 커도 초당 30장에 여유가 있음.
 
 [실기기: 이 커밋이 든 첫 PC 빌드]
 - [ ] 움직이는 커버가 있는 앨범을 틀면 오른쪽 패널과 창 전체의 커버가 움직임, 멈추면 같이 멈추고 다른 앨범의 곡으로 바뀌면 바뀜
