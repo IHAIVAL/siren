@@ -14,15 +14,18 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - run: sudo .github/net-lab/up.sh /tmp/lab && sudo chmod a+rx /tmp/lab /tmp/lab/cert && sudo chmod a+r /tmp/lab/cert/cert.pem
+      - run: |
+          sudo .github/net-lab/up.sh /tmp/lab && sudo chmod a+rx /tmp/lab /tmp/lab/cert && sudo chmod a+r /tmp/lab/cert/cert.pem
       - working-directory: core
         run: |
           set -o pipefail
           NET_LAB=/tmp/lab cargo test --locked -p siren-sources --test lab -- --nocapture 2>&1 | tee /tmp/log.txt | tail -60
       - working-directory: core
-        run: cargo test --locked -p siren-sources -p siren-sync -p siren-link 2>&1 | tee -a /tmp/log.txt | grep -E 'FAILED|panicked|test result|^error'
+        run: |
+          cargo test --locked -p siren-sources -p siren-sync -p siren-link 2>&1 | tee -a /tmp/log.txt | grep -E 'FAILED|panicked|test result|^error'
       - if: always()
-        run: grep -aE 'panicked|FAILED|^error|test result' /tmp/log.txt | head -30 | while IFS= read -r l; do echo "::notice::${l:0:300}"; done
+        run: |
+          grep -aE 'panicked|FAILED|^error|test result' /tmp/log.txt | head -30 | while IFS= read -r l; do echo "::notice::${l:0:300}"; done
   pc:
     runs-on: windows-latest
     timeout-minutes: 90
@@ -37,7 +40,8 @@ jobs:
           ./gradlew --no-daemon --continue -p desktop test 2>&1 | tee log.txt
       - if: failure()
         shell: bash
-        run: grep -aE '^e: |error:|What went wrong|Could not|FAILED' log.txt | head -25 | while IFS= read -r l; do echo "::error::${l:0:400}"; done
+        run: |
+          grep -aE '^e: |error:|What went wrong|Could not|FAILED' log.txt | head -25 | while IFS= read -r l; do echo "::error::${l:0:400}"; done
       - if: always()
         shell: bash
         run: |
