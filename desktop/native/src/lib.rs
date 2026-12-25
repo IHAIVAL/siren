@@ -10,6 +10,7 @@ mod fill;
 mod frame;
 mod label;
 mod music;
+mod names;
 mod output;
 mod place;
 mod pointer;
