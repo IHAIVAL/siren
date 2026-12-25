@@ -1,0 +1,49 @@
+# The phone's own tests over claude/pc-glass, which touches a few files both apps have (ui/). No app is built or signed.
+name: pc-glass-phone
+on:
+  push:
+    branches: ['claude/pc-glass-mockup']
+    paths: ['mockup/pc-glass/phone.txt']
+permissions:
+  contents: read
+concurrency:
+  group: pc-glass-phone
+  cancel-in-progress: true
+jobs:
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [browse, ui, rest]
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: claude/pc-glass }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" "ndk;28.2.13676358" "cmake;3.31.6" > /dev/null
+      - name: Tests
+        env: { PART: '${{ matrix.part }}' }
+        run: |
+          chmod +x gradlew
+          P=com.oneuibook.siren.next
+          D=next/src/test/kotlin/com/oneuibook/siren/next
+          WITH=()
+          case $PART in
+            browse|ui) WITH=(--tests "$P.$PART.*") ;;
+            rest) for f in $(find $D -name '*Test.kt' | sed "s|$D/||;s|\.kt$||;s|/|.|g" | grep -vE '^(browse|ui)\.'); do WITH+=(--tests "$P.$f"); done ;;
+          esac
+          ./gradlew --no-daemon --continue :next:testDebugUnitTest "${WITH[@]}" 2>&1 | tee log.txt | grep -E "FAILED|^e: |BUILD|tests completed" ; exit ${PIPESTATUS[0]}
+      - name: What it said
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as E
+          n = f = s = 0
+          for p in glob.glob('next/build/test-results/testDebugUnitTest/*.xml'):
+              r = E.parse(p).getroot(); n += int(r.get('tests')); f += int(r.get('failures')) + int(r.get('errors')); s += int(r.get('skipped'))
+              for c in r.iter('testcase'):
+                  for x in c.findall('failure') + c.findall('error'): print('::error::' + c.get('classname') + ' ' + c.get('name') + ' ' + (x.text or '')[:400].replace('\n', ' / '))
+          print(f'::notice::tests {n} failed {f} skipped {s}')
+          PY
