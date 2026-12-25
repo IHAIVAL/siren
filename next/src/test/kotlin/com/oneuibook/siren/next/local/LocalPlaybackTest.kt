@@ -7,6 +7,7 @@ import com.oneuibook.siren.next.state.ContextKind
 import com.oneuibook.siren.next.state.PlayerStore
 import com.oneuibook.siren.next.state.RepeatMode
 import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.scrobble.Listens
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -121,6 +122,33 @@ class LocalPlaybackTest {
         assertEquals(listOf("Song 3", "Song 4"), s.upNext.map { it.title })
         assertEquals(ContextKind.ALBUM, s.context.kind); assertEquals("Album", s.context.name)
         assertTrue(p.owns); assertEquals(1, tookOver)
+    }
+
+    /** A whole list heard through, every second looked at as the app does: each of its songs is one listen (12-25: none was, nothing in the state changes in the middle of a song). */
+    private fun heardThrough(list: List<LocalSong>): List<String> {
+        val listens = Listens(store) { clock }
+        p.play(list, 0, null, "List")
+        for (s in list) {
+            val v = voices.last { it.song.id == s.id && it.song.ytm == s.ytm }
+            repeat(179) { v.at += 1000; tick() }
+            // (not playedOut(): the end of a real song brings no look at its place)
+            v.at = v.dur; v.completed()
+        }
+        return listens.heard
+    }
+
+    @Test fun songsHeardThroughAreScrobbled() = assertEquals(listOf("Song 1", "Song 2", "Song 3"), heardThrough(songs(3)))
+
+    /** (their rows may not say how long they are: the length comes with the stream) */
+    @Test fun ytmSongsHeardThroughAreScrobbled() = assertEquals(listOf("Ytm 1", "Ytm 2"), heardThrough(ytmSongs()))
+
+    @Test fun aSkippedSongIsNotScrobbled() {
+        val listens = Listens(store) { clock }
+        p.play(songs(2), 0, null, "List")
+        repeat(60) { now.at += 1000; tick() }
+        p.next()
+        tick()
+        assertEquals(emptyList<String>(), listens.heard)
     }
 
     /**

@@ -66,13 +66,12 @@ class Scrobbler(
     fun onState(t: Track?, playing: Boolean) {
         if (!lastfmOn() && !listenBrainzOn()) { follow.stop(); return }
         val song = t?.let { ScrobbleSong(it.id.value.wire(), it.title.wire(), it.artist.wire(), it.album.wire(), it.durationMs) }
-        when (val s = follow.onState(song, playing, includeSpotify(), clock(), wall())) {
+        for (s in follow.onState(song, playing, includeSpotify(), clock(), wall())) when (s) {
             is ScrobbleStep.NowPlaying -> io.execute { runCatching { if (net.scrobbleNowPlaying(s.v1, keys())) lastfmGone() } }
             is ScrobbleStep.Listened -> {
                 prefs.edit().putString(P_PENDING, scrobbleQueued(prefs.getString(P_PENDING, null), s.v1, lastfmOn(), listenBrainzOn())).apply()
                 flush()
             }
-            ScrobbleStep.Nothing -> {}
         }
     }
 
