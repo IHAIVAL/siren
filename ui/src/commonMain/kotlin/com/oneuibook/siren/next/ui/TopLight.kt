@@ -29,6 +29,7 @@ class TopLight {
         val coverAlpha: Float, val stage: Box?,
         /** The clip over the cover: its still and where the file and the seen picture lie; null: none shows. */
         val clip: Bitmap? = null, val clipFile: Box? = null, val clipPic: Box? = null, val glow: ((Canvas, RectF) -> Unit)? = null,
+        val rests: PaneRests = PaneRests.NONE,
     ) {
         /** The same with the sheet all the way up: the cover [by] dp higher, the clip's picture with its top at the pane's. */
         fun raised(by: Float): Scene {
@@ -94,6 +95,7 @@ class TopLight {
         c.translate(-spot.l * d, -spot.t * d)
         pane.set(0f, 0f, s.content.w * d, s.content.h * d)
         val p = pourR.dp(s.pourAt, d)
+        stage.rests = s.rests.px(d)
         stage.drawBack(c, s.art.cover, pane, d, dark = s.dark)
         if (s.coverAlpha > 0.004f) {
             val layer = if (s.coverAlpha < 0.999f) c.saveLayerAlpha(pane, (255f * s.coverAlpha).roundToInt()) else c.save()

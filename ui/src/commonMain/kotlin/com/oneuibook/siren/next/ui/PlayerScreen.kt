@@ -750,6 +750,22 @@ fun PlayerScreen(
                     next = a !== ownArt?.cover && a !== shownArt?.cover)
             }
         }
+        // (docs/STUTTER_ROUND3_PLAN.md §9: the places the pane rests in beside the pages and over them. On the way from one to
+        // the next the background is those two's, look/Stage.rests; the one not stood in is made while nothing moves)
+        val restShares = if (!splits) emptyList() else snapsNow.ifEmpty { listOf(share) }
+        val rests = remember(motion, win, restShares, spot, alone, videoAt, looks.strip, looks.plateauFace, looks.volumeBar) {
+            // (as the panels are: the same all along the handle's way, so worked out once for it)
+            val panels = androidx.compose.runtime.derivedStateOf { progress.copy(expand = 0f) }
+            fun at(i: Int, p: com.oneuibook.siren.next.state.Progress) = layoutAt(p.copy(expand = if (i < restShares.size) 0f else 1f), restShares[minOf(i, restShares.size - 1)], null)
+            val places = if (restShares.isEmpty()) IntRange.EMPTY else 0..restShares.size
+            val beside = androidx.compose.runtime.derivedStateOf { places.map { i -> at(i, panels.value).let { l -> val c = if (l.shape != 1f) l.picture else l.cover; c.l - l.content.l to l.content.r - c.r } } }
+            PaneRests(places.map { at(it, com.oneuibook.siren.next.state.Progress(open = 1f)).content }) { beside.value[it] }
+        }
+        androidx.compose.runtime.LaunchedEffect(shownId?.let { ready[it] }, ownArt, rests, themeDark, d.density) {
+            com.oneuibook.siren.next.look.Moving.rest()
+            for (a in listOfNotNull(shownId?.let { ready[it] }, ownArt)) for (r in rests.boxes)
+                com.oneuibook.siren.next.look.MusicBackgroundEffect.request(null, a.cover, Math.round(r.w * d.density), Math.round(r.h * d.density), d.density, themeDark, {})
+        }
         val pourMoves by live { shareMoves || motion.expand.value > 0f && motion.expand.value < 1f }
         // (3.7.2, docs/CANVAS_ROUND_PLAN.md 4: the album side's ground and the clip's picture are made while the long
         // press counts (the cover rising), not on the turn's first frame; that frame took 30–50 ms the first time and the
@@ -1048,7 +1064,7 @@ fun PlayerScreen(
             val scene by live { sceneArt?.let { a ->
                 TopLight.Scene(a, paneBox, cv, lay.sheetTravel > 1f, lay.mirror, themeDark, lay.pour, lay.pourAt.offset(-o.l, -o.t), lay.coverAlpha, st,
                     clip = clipStill?.asAndroidBitmap(), clipFile = if (clipOn != null) clipFit?.file else null, clipPic = if (clipOn != null) clipFit?.pic else null,
-                    glow = clipGlow?.let { g -> { c: android.graphics.Canvas, r: android.graphics.RectF -> paintGlow(c, g, r, 1f) } })
+                    glow = clipGlow?.let { g -> { c: android.graphics.Canvas, r: android.graphics.RectF -> paintGlow(c, g, r, 1f) } }, rests = rests)
             } }
             // (standing: on its way in it is looked at as it will stand)
             val beside by live { OpenSteps.standsBeside(lay) }
@@ -1112,7 +1128,7 @@ fun PlayerScreen(
                 val fc = clipShow.face
                 val face = flipFace
                 if (face != null && fc != null) {
-                    if (flipWhole) StageBack(sceneArt, dark = themeDark)
+                    if (flipWhole) StageBack(sceneArt, dark = themeDark, rests = rests)
                     StillFace(clipShow, fc, face, placeClip(fc, flightNow().cover, flightLay()), paneBox, clipEdgeStage, { 1f }, glow = flipWhole,
                         round = if (fc.onCover) 0f else -1f, live = true, halves = clipHalves, shown = shownAs)
                     if (flipWhole) { Veil(fc, { 1f }); BarShade() }
@@ -1130,7 +1146,7 @@ fun PlayerScreen(
             Box(Modifier.fillMaxSize().onGloballyPositioned { paneAt[0] = it }.glassSource(stageBackdrop)) {
                 // (b84 T1: while the cover's layer fades its poured cover is under it too, so the lyrics page's blur
                 // neither drops out at the movement's start nor jumps in at its end)
-                CrossArt(shown.art, ownArt, { ownK }) { a -> StageBack(a, dark = themeDark) {
+                CrossArt(shown.art, ownArt, { ownK }) { a -> StageBack(a, dark = themeDark, rests = rests) {
                     if (lay.coverAlpha < 0.999f && lay.pour > 0.004f) StageNow(pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), pourMoves = pourMoves) else StageNow()
                 } }
                 // (2.5.0 S1–S4, user "분할 블러 가사만인것도 이상하네. 반반": on two columns the clip's slow glow runs over its
@@ -1184,7 +1200,7 @@ fun PlayerScreen(
                         phone = lay.sheetTravel > 1f, mirror = lay.mirror * (1f - if (glowLive) faceK else 0f),
                         pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), pourMoves = pourMoves, radius = lay.coverRadius,
                         coverK = (1f - faceK) * lay.thumbK, lift = lay.coverLift, left = if (turning && flying) FlipFrame.leftK(FlipFrame.shrink(fk)) else -1f) },
-                        dark = themeDark, edges = { edgesOf(way.value) }) }
+                        dark = themeDark, edges = { edgesOf(way.value) }, rests = rests) }
                     // (3.6.0 item 4: the landing frame's still stands as its clip will, StillFace)
                     if (pendingStill != null && shownClip != null)
                         StillFace(clipShow, shownClip, pendingStill, placeNow(shownClip), paneBox, clipEdgeStage, { clipHide },
@@ -1266,14 +1282,14 @@ fun PlayerScreen(
                                 drawRect(androidx.compose.ui.graphics.ShaderBrush(sh), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
                             }
                         }) {
-                            StageBack(dv.leaving, dark = themeDark)
+                            StageBack(dv.leaving, dark = themeDark, rests = rests)
                             val pic = dv.picture
                             val oc = dv.clip
                             // (the leaving song's own video stands as it stood, its mirror round it, whatever the new song is)
                             val dl by live { if (dv.at == videoAt) lay else layoutAt(progress, share, wideHeld, dv.at) }
                             @Composable fun Leaving(coverK: () -> Float) = CoverStage(dv.leaving, { coverOf(nowOf(dl)) }, { StageNow(statusTop,
                                 phone = lay.sheetTravel > 1f, mirror = lay.mirror, pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), pourMoves = pourMoves,
-                                radius = lay.coverRadius, coverK = coverK(), lift = dl.coverLift) }, dark = themeDark, edges = { edgesOf(nowOf(dl)) })
+                                radius = lay.coverRadius, coverK = coverK(), lift = dl.coverLift) }, dark = themeDark, edges = { edgesOf(nowOf(dl)) }, rests = rests)
                             // (3.6.0 item 4: the leaving clip's picture stands as it stood, its glow and soft edges, StillFace)
                             if (pic != null && oc != null) {
                                 if (oc is com.oneuibook.siren.next.playback.VideoClip) Leaving { 0f }
@@ -1325,10 +1341,10 @@ fun PlayerScreen(
                     }
                 }).graphicsLayer { translationX = dx.dp.toPx() }) {
                     if (inArt != null) CoverStage(inArt, { coverOf(nowOf(inLay)) }, { StageNow(statusTop, phone = lay.sheetTravel > 1f,
-                        mirror = lay.mirror * (if (inAt != null) 1f else 1f - inK), coverK = 1f - inK, lift = inLay.coverLift) }, dark = themeDark, edges = { edgesOf(nowOf(inLay)) })
+                        mirror = lay.mirror * (if (inAt != null) 1f else 1f - inK), coverK = 1f - inK, lift = inLay.coverLift) }, dark = themeDark, edges = { edgesOf(nowOf(inLay)) }, rests = rests)
                     // (b68 J5: a song not known at all comes in as the stage's own ground, the album's colours, not a flat
                     // grey square)
-                    else StageBack(shown.art, dark = themeDark)
+                    else StageBack(shown.art, dark = themeDark, rests = rests)
                     // (3.6.0 item 4, user 12-20 "플래토 껐을때 전환효과 이상": the incoming still stands as it will once landed,
                     // its glow under it and its soft foot, StillFace; it was the picture clipped square over the album's
                     // flat ground, which the card had hidden)
@@ -1749,7 +1765,7 @@ fun PlayerScreen(
                 // (a slide under way, the song shown still the one it began on: the title goes with the cover)
                 lead = moves.incoming?.takeIf { moves.holdFor != null && moves.holdFor == shownTrack?.id }, moves = onWay) {
                 CrossArt(shown.art, ownArt, { ownK }) { a -> StageGround(a, { LBox(o.l - pl.l, o.t - pl.t - lay.coverLift, o.r - pl.l, o.b - pl.t - lay.coverLift) }, { cvNow().offset(o.l - pl.l, o.t - pl.t) }, themeDark,
-                    edges = { edgesOf(way.value)?.offset(o.l - pl.l, o.t - pl.t) }) {
+                    edges = { edgesOf(way.value)?.offset(o.l - pl.l, o.t - pl.t) }, rests = rests) {
                     StageNow(phone = lay.sheetTravel > 1f, mirror = lay.mirror * (1f - cardK), pour = lay.pour, pourAt = lay.pourAt.offset(-pl.l, -pl.t - lay.coverLift), pourMoves = pourMoves)
                 } }
                 // (a clip showing: the card's ground is its glow where the mirror was; the clip's foot behind the card
