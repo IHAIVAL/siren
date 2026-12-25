@@ -70,12 +70,13 @@ mod os {
     use crate::nv12::planes;
     use std::sync::OnceLock;
     use windows::Win32::Media::MediaFoundation::{
-        IMFMediaBuffer, IMFMediaType, IMFSample, IMFSinkWriter, MF_MT_AVG_BITRATE, MF_MT_DEFAULT_STRIDE,
-        MF_MT_FRAME_RATE, MF_MT_FRAME_SIZE, MF_MT_INTERLACE_MODE, MF_MT_MAX_KEYFRAME_SPACING, MF_MT_MPEG2_PROFILE,
-        MF_MT_PIXEL_ASPECT_RATIO, MF_MT_TRANSFER_FUNCTION, MF_MT_VIDEO_NOMINAL_RANGE, MF_MT_VIDEO_PRIMARIES,
-        MF_MT_YUV_MATRIX, MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, MF_TRANSCODE_CONTAINERTYPE, MFNominalRange_16_235,
-        MFTranscodeContainerType_MPEG4, MFVideoFormat_H264, MFVideoFormat_NV12, MFVideoInterlace_Progressive,
-        MFVideoPrimaries_BT709, MFVideoTransFunc_709, MFVideoTransferMatrix_BT709, eAVEncH264VProfile_High,
+        CODECAPI_AVEncMPVDefaultBPictureCount, IMFMediaBuffer, IMFMediaType, IMFSample, IMFSinkWriter,
+        MF_MT_AVG_BITRATE, MF_MT_DEFAULT_STRIDE, MF_MT_FRAME_RATE, MF_MT_FRAME_SIZE, MF_MT_INTERLACE_MODE,
+        MF_MT_MAX_KEYFRAME_SPACING, MF_MT_MPEG2_PROFILE, MF_MT_PIXEL_ASPECT_RATIO, MF_MT_TRANSFER_FUNCTION,
+        MF_MT_VIDEO_NOMINAL_RANGE, MF_MT_VIDEO_PRIMARIES, MF_MT_YUV_MATRIX, MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS,
+        MF_TRANSCODE_CONTAINERTYPE, MFNominalRange_16_235, MFTranscodeContainerType_MPEG4, MFVideoFormat_H264,
+        MFVideoFormat_NV12, MFVideoInterlace_Progressive, MFVideoPrimaries_BT709, MFVideoTransFunc_709,
+        MFVideoTransferMatrix_BT709, eAVEncH264VProfile_High,
     };
     use windows_core::{HRESULT, HSTRING, Interface, PCWSTR, s, w};
 
@@ -154,8 +155,12 @@ mod os {
                 let track = writer
                     .AddStream(&written)
                     .map_err(|e| refused("no film of that kind", e))?;
-                writer
-                    .SetInputMediaType(track, &drawn, None)
+                // (no picture made of a later one: with those the first is shown a picture's time late, a gap where a film is
+                // played over and over)
+                let order = windows.attributes().map_err(|e| refused("attributes", e))?;
+                order
+                    .SetUINT32(&CODECAPI_AVEncMPVDefaultBPictureCount, 0)
+                    .and_then(|()| writer.SetInputMediaType(track, &drawn, &order))
                     .map_err(|e| refused("no encoder", e))?;
                 writer.BeginWriting().map_err(|e| refused("the beginning", e))?;
                 Ok(Self {
