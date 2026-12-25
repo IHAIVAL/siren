@@ -813,7 +813,7 @@ fun PlayerScreen(
             val vt = VelocityTracker()
             var on = false
             var travel = 0f
-            detectHorizontalDragGestures(
+            try { detectHorizontalDragGestures(
                 onDragStart = { o ->
                     val l = layNow
                     val wx = o.x / density + l.content.l
@@ -828,13 +828,14 @@ fun PlayerScreen(
                         { d -> Haptics.play(hapticView, Haptics.Kind.SKIP); if (d > 0) actions.next() else actions.previousSong() }, shownNow)
                     on = false
                 },
+                onDragCancel = { if (on) moves.cancel(); on = false },
             ) { ch, dx ->
                 if (!on) return@detectHorizontalDragGestures
                 travel += dx / density
                 vt.addPosition(ch.uptimeMillis, androidx.compose.ui.geometry.Offset(travel, 0f))
                 moves.drag(travel, pageW(layNow), has, neighbor)
                 ch.consume()
-            }
+            } } finally { moves.cancel() }
         }.pointerInput(kind) {
             fun inRegion(o: androidx.compose.ui.geometry.Offset): Boolean {
                 val l = layNow
@@ -922,7 +923,7 @@ fun PlayerScreen(
             val flipBox = LBox(o.l, o.t, o.r, region(lay))
             // (the song asked for is the one shown: the stage is in its place from this frame, see CoverMoves.landed)
             val landed = moves.landed(shownId)
-            val sw = if (landed) 0f else moves.swipe.value
+            val sw = if (landed) moves.landedAt else moves.swipe.value
             // (standing, and on its way from the music bar's picture)
             val cv = lay.cover.offset(-o.l, -o.t)
             val cvNow = { way.value.let { it.cover.offset(-it.content.l, -it.content.t) } }
