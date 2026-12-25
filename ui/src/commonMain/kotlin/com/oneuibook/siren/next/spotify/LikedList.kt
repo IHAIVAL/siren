@@ -52,6 +52,21 @@ class LikedList(
             return (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { it.optJSONObject("track") ?: it.takeIf { o -> o.has("id") } } }
         }
 
+        private val OFFSET = Regex("[?&]offset=(\\d+)")
+
+        /**
+         * Where the page after [page], itself from [offset], begins; null: it was the last one. Not told from how many songs
+         * it has: the web player's has fewer where Spotify keeps back a song, the first one, kept here, has fewer once a
+         * like was taken back (the rest have moved up by as many: they are asked from there, a song that comes twice is
+         * taken once; only after the first page, so that a list with many songs kept back is not asked for bit by bit).
+         */
+        internal fun after(page: JSONObject, offset: Int): Int? {
+            if (page.isNull("next")) return null
+            val songs = page.optJSONArray("items")?.length() ?: 0
+            val said = OFFSET.find(page.optString("next"))?.groupValues?.get(1)?.toIntOrNull() ?: (offset + PAGE)
+            return (if (offset > 0 || songs == 0) said else minOf(said, songs)).takeIf { it > offset } ?: (offset + PAGE)
+        }
+
         private fun headOf(page: JSONObject): String = tracksOf(page).firstOrNull()?.optString("id").orEmpty()
     }
 
@@ -85,7 +100,9 @@ class LikedList(
             val o = JSONObject(f.readText())
             val a = o.getJSONArray("tracks")
             // (a list Pregen kept before F3 has no "whole": it wrote only whole lists)
-            Kept(o.getLong("at"), o.getInt("total"), o.getString("head"), o.optBoolean("whole", true), (0 until a.length()).map { a.getJSONObject(it) })
+            // (until the audit of 12-25 a read could end at a page short of a song and be kept as whole: such a one is read again)
+            val sure = o.optBoolean("ended") || a.length() >= minOf(o.getInt("total"), MAX)
+            Kept(o.getLong("at"), o.getInt("total"), o.getString("head"), o.optBoolean("whole", true) && sure, (0 until a.length()).map { a.getJSONObject(it) })
         }.getOrNull()?.also { mem = it }
     }
 
@@ -95,7 +112,7 @@ class LikedList(
         runCatching {
             f.parentFile?.mkdirs()
             val tmp = File(f.path + ".tmp")
-            tmp.writeText(JSONObject().put("at", k.at).put("total", k.total).put("head", k.head).put("whole", k.whole)
+            tmp.writeText(JSONObject().put("at", k.at).put("total", k.total).put("head", k.head).put("whole", k.whole).put("ended", true)
                 .put("tracks", JSONArray().apply { k.tracks.forEach { put(it) } }).toString())
             tmp.swapIn(f)
         }
@@ -130,14 +147,14 @@ class LikedList(
         var page = first
         var offset = 0
         while (!cancel()) {
-            val items = page.optJSONArray("items")?.length() ?: 0
-            if (items < PAGE || page.isNull("next") || offset + PAGE >= MAX || total in 0..(offset + PAGE)) {
+            val next = after(page, offset)
+            if (next == null || next >= MAX || total in 0..next) {
                 write(Kept(now(), total, head, true, out))
                 wholeReads.incrementAndGet(); lastWholeAt = now()
                 return Read(out, total, head, whole = true, unchanged = false)
             }
             if (offset == 0 && k == null && restAfterMs > 0L) sleep(restAfterMs)
-            offset += PAGE
+            offset = next
             sleep(WEB_GAP_MS)
             if (cancel() || waitMs() > 0L) break
             val o = offset
