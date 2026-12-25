@@ -121,7 +121,7 @@ internal fun HomeRows(app: PcApp) {
         }
     } else {
         val hp = m.homePrefs
-        val names = mapOf("recap" to R.string.home_recap, "recent" to R.string.home_recent, "today" to R.string.home_today, "newforyou" to R.string.home_new_for_you, "playlists" to R.string.home_playlists,
+        val names = mapOf("recap" to R.string.home_recap, "recent" to R.string.home_recent, "made" to R.string.home_mixes, "again" to R.string.home_again, "today" to R.string.home_today, "newforyou" to R.string.home_new_for_you, "playlists" to R.string.home_playlists,
             "foryou" to R.string.home_heard, "liked" to R.string.lib_liked, "savedalbums" to R.string.exp_saved_albums, "artists" to R.string.home_artists, "artistrecords" to R.string.home_artist_records_rows,
             "newalbums" to R.string.exp_new_albums, "charts" to R.string.home_charts).mapValues { stringResource(it.value) }
         val order = remember(version) { hp.order() }
