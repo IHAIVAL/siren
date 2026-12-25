@@ -1,5 +1,5 @@
-loom: a cover's four pictures, ms: 7, 6, 6, 6, 6, 6, 6, 7, 6, 6, 6, 6
-moon: a cover's four pictures, ms: 6, 6, 5, 5, 5, 6, 5, 5, 5, 5, 6, 6
-large: a cover's four pictures, ms: 7, 6, 5, 5, 7, 6, 10, 7, 5, 6, 5, 7
-replica: a cover's four pictures, ms: 5, 5, 5, 5, 5, 6, 5, 5, 5, 5, 5, 5
-wrecked: a cover's four pictures, ms: 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 7
+loom: a cover's four pictures, ms: 8, 8, 8, 10, 8, 8, 8, 8, 8, 11, 8, 8
+moon: a cover's four pictures, ms: 8, 8, 7, 7, 8, 7, 7, 10, 9, 7, 10, 8
+large: a cover's four pictures, ms: 8, 8, 10, 10, 10, 10, 9, 10, 10, 10, 10, 10
+replica: a cover's four pictures, ms: 8, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7
+wrecked: a cover's four pictures, ms: 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7
