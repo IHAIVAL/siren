@@ -66,11 +66,16 @@ class PcLibrary(private val dir: File, private val prefs: SharedPreferences, pri
         scans.execute {
             val l = scanFlow.value.folders
             scanFlow.value = Scan(l, if (l.isEmpty()) null else 0)
+            // (how many are left is said each time; the list itself is made anew now and then: that takes as long as it is, and
+            // every page that shows it goes through all of it again)
+            var shownAt: Long? = null
             try {
                 music.scan(l, object : MusicProgress {
                     override fun found(songs: UInt, read: UInt) {
                         scanFlow.value = scanFlow.value.copy(unread = (songs - read).toInt())
+                        if (shownAt?.let { System.nanoTime() - it < SHOW_EVERY_NS } == true) return
                         show()
+                        shownAt = System.nanoTime()
                     }
                 })
             } catch (_: MusicException) { }
@@ -82,8 +87,10 @@ class PcLibrary(private val dir: File, private val prefs: SharedPreferences, pri
 
     private fun show() {
         val found = music.songs(true, unknown())
+        // (one for all the songs of an album: its key is hashed and the user's own cover looked for on the disk)
+        val art = HashMap<String, String>()
         val songs = found.map { s ->
-            LocalSong(0, "net:" + s.id, s.title, s.artist, s.album, 0, s.durationMs, s.added, s.disc, s.track, s.albumKey, s.albumGroup, artOf(s.albumKey), net = s.id)
+            LocalSong(0, "net:" + s.id, s.title, s.artist, s.album, 0, s.durationMs, s.added, s.disc, s.track, s.albumKey, s.albumGroup, art.getOrPut(s.albumKey) { artOf(s.albumKey) }, net = s.id)
         }.sortedByDescending { it.added }
         files = found.associateBy { "local:net." + it.id }
         byIds = songs.associateBy { it.trackId.value }
@@ -137,6 +144,8 @@ class PcLibrary(private val dir: File, private val prefs: SharedPreferences, pri
 
     companion object {
         const val FOLDERS = "pc_music_folders"
+        /** The list is made anew this long after it was last, while the folders are read. */
+        const val SHOW_EVERY_NS = 1_500_000_000L
         private const val ART = "file://album/"
     }
 }
