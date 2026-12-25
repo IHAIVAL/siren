@@ -45,8 +45,8 @@ internal class FakeWired(@Volatile var usb: Int? = 7, @Volatile var offers: List
 
         /**
          * A phone never gives an audio session's number twice; the made up one counts from 1 again in every test, and the
-         * equalizer's session and the mode's own, each kept from the test that needed it first, could be the same. (For a test
-         * whose songs open the app's real sound, too: the mode's own number is asked of the first of them's app.)
+         * equalizer's session and the mode's own, each kept from the test that needed it first, could be the same.
+         * Also for a test whose songs open the app's real sound: the mode's own number comes from the first such test.
          */
         fun ownSessions() {
             val app = RuntimeEnvironment.getApplication()

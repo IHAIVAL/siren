@@ -9,6 +9,11 @@ on:
     branches: [main]
     paths: ['next/**', 'ui/**', 'wear/**', 'core/**', 'settings.gradle.kts', 'build.gradle.kts', 'gradle/**', '.github/workflows/next.yml']
   workflow_dispatch:
+    inputs:
+      only_tests:
+        description: 'Only the tests, no APK published'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -17,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [apk, tests]
+        part: ${{ fromJSON(inputs.only_tests && '["tests"]' || '["apk", "tests"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
@@ -111,6 +116,9 @@ jobs:
               for c in r.iter('testcase'):
                   for e in list(c.findall('failure')) + list(c.findall('error')):
                       bad.append(f"{c.get('classname')}.{c.get('name')}: {(e.get('message') or '')[:200]}")
+          for p in glob.glob('next/build/test-results/testDebugUnitTest/*SignalPathPageTest.xml'):
+              for l in open(p, encoding='utf-8'):
+                  if 'SIGDUMP' in l: print(l.rstrip()[:1500])
           print(f"::notice::next unit tests: {t} run, {f} failed")
           for b in bad: print(f"::error::{b}")
           # the behaviour checks that failed, by id and window (the test's own report names only its last line)
