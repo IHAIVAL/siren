@@ -7,6 +7,8 @@ import com.oneuibook.siren.next.state.OutputDevice
 import com.oneuibook.siren.next.state.Playback
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
+import com.oneuibook.siren.next.ui.Frames
+import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -39,6 +41,9 @@ class SleepAwakeTest {
         shadowOf(app).declareComponentUnbindable(ComponentName(app, PlaybackService::class.java))
         main.idle()
     }
+
+    /** What the last step left for the main thread is done: the next test's page would wait for it for good ([Frames.fresh]). */
+    @After fun rest() { shadowOf(Looper.getMainLooper()).idle(); Frames.fresh() }
 
     @Test fun thePhoneStaysUpForATimerOverASpeaker() {
         plays(speaker)

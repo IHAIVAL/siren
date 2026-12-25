@@ -7,9 +7,11 @@ import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.output.FakeWired
 import com.oneuibook.siren.next.playback.PlaybackService
+import com.oneuibook.siren.next.ui.Frames
 import com.oneuibook.siren.next.ytm.Ytm
 import com.oneuibook.siren.next.ytm.YtmItem
 import com.oneuibook.siren.next.ytm.YtmKind
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
@@ -40,6 +42,9 @@ class PlayNextOrderTest {
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(listOf("2", "3"), next().take(2))
     }
+
+    /** What the last step left for the main thread is done: the next test's page would wait for it for good ([Frames.fresh]). */
+    @After fun rest() { shadowOf(Looper.getMainLooper()).idle(); Frames.fresh() }
 
     @Test fun anAlbumPutNextPlaysInItsOrder() {
         menu.enqueueAll(actions, listOf("a", "b", "c").map(::item), true)

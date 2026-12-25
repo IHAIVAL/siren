@@ -13,7 +13,7 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
-        with: { ref: 0f23f24903e3fa605174608664501913c4f9572a }
+        with: { ref: 88471eb72afa23412d1bc35f647c6092e5b0bf8c }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '21' }
       - uses: actions/cache/restore@v4

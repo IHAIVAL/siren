@@ -7,6 +7,7 @@ import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.android.asCoroutineDispatcher
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -50,6 +51,9 @@ class CoverMovesTest {
         letGo(v)
     }
     private fun comes(i: Int) { at = i; moves.shown(shown); main.idle() }
+
+    /** What the last step left for the main thread is done: the next test's page would wait for it for good ([Frames.fresh]). */
+    @After fun rest() { shadowOf(Looper.getMainLooper()).idle(); Frames.fresh() }
 
     @Test fun aPullBackWhileTheNextSongIsWaitedForBringsTheSongBefore() {
         swipe(-240f)
