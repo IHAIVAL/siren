@@ -59,7 +59,7 @@ internal fun LyricsSide(p: Player, s: PlayerState, modifier: Modifier = Modifier
     val app = p.app
     val look = LocalLook.current
     val found by app.lyrics.lyrics.collectAsState()
-    val sizes by app.browse.lyrics.sizes.collectAsState()
+    val version by app.browse.lyrics.sizes.collectAsState()
     val t = s.track
     val state = t?.let { found[it.id] }
     val raw = (state as? LyricsFor.Found)?.lyrics
@@ -68,7 +68,7 @@ internal fun LyricsSide(p: Player, s: PlayerState, modifier: Modifier = Modifier
     val words = remember(raw, marked, t?.durationMs, s.bpm) { LyricsBorrow.forTrack(raw, t?.title, t?.durationMs ?: 0L, marked, borrowed, s.bpm ?: 0f) }
     val off = app.lyricOffsets.shiftOf(t?.id)
     val size = if (whole) LyricsPrefs.Size.MAIN_PAGE else LyricsPrefs.Size.COVER_PAGE
-    val style = remember(sizes, size) { LyricsStyle.ofSp(app.browse.lyrics.sp(size)) }
+    val style = remember(version, size) { LyricsStyle.ofSp(app.browse.lyrics.sp(size)) }
     val h = maxHeight.value
     if (words == null) {
         if (state == LyricsFor.Looking || state == LyricsFor.None || t == null)
