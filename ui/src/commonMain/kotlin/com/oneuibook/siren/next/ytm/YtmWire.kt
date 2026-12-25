@@ -26,7 +26,7 @@ internal fun List<CoreItems>.shelves(): Map<String, List<YtmItem>> = associate {
 
 internal fun CoreSearch.app() = YtmSearch(top?.app(), songs.apps(), videos.apps(), artists.apps(), albums.apps(), playlists.apps())
 internal fun CoreDetail.app() = YtmDetail(browseId, kind.app(), title, subtitle, meta, image, artistId, tracks.apps(), shelves.shelves(), artist, moreSongs, channelId, subscribed,
-    about, subscribers, listeners, listId, saved, plays)
+    about, subscribers, listeners, listId, saved, plays, cut)
 internal fun CoreFacts.app() = YtmFacts(song?.app(), artists.map { it.name to it.id }, credits.map { it.role to it.names }, related.songs.apps(), related.playlists.apps(),
     related.artists.apps(), album?.app(), artist?.app())
 internal fun CoreUpNext.app() = YtmRadio.Page(songs.apps(), continuation, playlistId)

@@ -629,11 +629,26 @@ impl Search {
 
 // ---- pages
 
+/// How much of a shelf is read.
+const SHELF: usize = 25;
+
 /// Carousel, list and grid shelves by their clean titles; the shelves of one title are one.
 pub fn shelves_into(res: &Value, out: &mut Vec<Shelf>) {
-    let kinds = ["musicCarouselShelfRenderer", "musicShelfRenderer", "gridRenderer"];
-    for shelf in kinds.iter().flat_map(|k| collect(res, k)) {
-        let list = items(Some(shelf), 25);
+    shelves_with(res, out, SHELF);
+}
+
+/// [`shelves_into`] with `rows` of a list shelf at most: where that is the page's own songs, all of them.
+fn shelves_with(res: &Value, out: &mut Vec<Shelf>, rows: usize) {
+    let kinds = [
+        ("musicCarouselShelfRenderer", SHELF),
+        ("musicShelfRenderer", rows),
+        ("gridRenderer", SHELF),
+    ];
+    for (shelf, most) in kinds
+        .iter()
+        .flat_map(|(k, n)| collect(res, k).into_iter().map(|s| (s, *n)))
+    {
+        let list = items(Some(shelf), most);
         if list.is_empty() {
             continue;
         }
@@ -674,6 +689,7 @@ pub fn detail(res: &Value, browse_id: &str, kind: Kind, fallback_title: &str) ->
         list_id: String::new(),
         saved: None,
         plays: Vec::new(),
+        cut: false,
     };
     let headers = [
         "musicResponsiveHeaderRenderer",
@@ -702,7 +718,7 @@ pub fn detail(res: &Value, browse_id: &str, kind: Kind, fallback_title: &str) ->
         // (YTM pages 12-12) an artist's songs are its list shelf, not the first shelf that can play (its videos'
         // carousel comes first in the answer); the shelf's title links to the playlist of all of them
         if let Some(shelf) = find(res, "musicShelfRenderer") {
-            for i in items(Some(shelf), 25) {
+            for i in items(Some(shelf), SHELF) {
                 add_track(&mut d, i);
             }
             let all = first_run_nav(shelf.child("title"))
@@ -712,7 +728,7 @@ pub fn detail(res: &Value, browse_id: &str, kind: Kind, fallback_title: &str) ->
         }
     }
     let mut raw = Vec::new();
-    shelves_into(res, &mut raw);
+    shelves_with(res, &mut raw, if kind == Kind::Artist { SHELF } else { usize::MAX });
     for Shelf { title, items } in raw {
         let (songs, cards): (Vec<Item>, Vec<Item>) = items.into_iter().partition(Item::playable);
         if !cards.is_empty() {
@@ -748,6 +764,18 @@ pub fn detail(res: &Value, browse_id: &str, kind: Kind, fallback_title: &str) ->
         d.plays = plays(res, &d.tracks);
     }
     d
+}
+
+/// The songs of `part`, a page of the album's list, that `d` has not yet, with what the page says of them.
+pub(super) fn more_tracks(d: &mut Detail, part: &Value) {
+    let had = d.tracks.len();
+    items(Some(part), usize::MAX).into_iter().for_each(|i| add_track(d, i));
+    let new = plays(part, &d.tracks[had..]);
+    if !new.is_empty() || !d.plays.is_empty() {
+        d.plays.resize(had, String::new());
+        d.plays.extend(new);
+        d.plays.resize(d.tracks.len(), String::new());
+    }
 }
 
 /// How often each of [tracks] was played: the text of its row after the title and the artist.

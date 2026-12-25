@@ -43,6 +43,8 @@ object YtmPages {
         /** The playlist an album's songs are, and whether the account has the album in its library (null: signed out). */
         val listId: String = "",
         val saved: Boolean? = null,
+        /** [songs] go to the album's end; false: YouTube Music did not give the rest of them. */
+        val whole: Boolean = true,
     )
 
     /** The pages read this run, newest last (a page opened again shows at once and is read again behind it). */
@@ -122,7 +124,7 @@ object YtmPages {
                     albumUri = s.albumUri.ifEmpty { head.id }) else s
             }
         }
-        return Page(head, songs, about = d.about, listId = if (album) d.listId else "", saved = if (album) d.saved else null)
+        return Page(head, songs, about = d.about, listId = if (album) d.listId else "", saved = if (album) d.saved else null, whole = !d.cut)
     }
 
     /**
