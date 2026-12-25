@@ -1,0 +1,1 @@
+languages: ["en-US", "ja", "ko"], largest side 10000
