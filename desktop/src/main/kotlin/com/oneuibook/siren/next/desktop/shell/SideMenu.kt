@@ -51,6 +51,7 @@ import com.oneuibook.siren.next.desktop.design.Words
 import com.oneuibook.siren.next.desktop.design.hit
 import com.oneuibook.siren.next.desktop.design.ink
 import com.oneuibook.siren.next.desktop.design.melt
+import com.oneuibook.siren.next.desktop.design.onGlass
 import com.oneuibook.siren.next.desktop.design.named
 import com.oneuibook.siren.next.desktop.design.raised
 import com.oneuibook.siren.next.desktop.design.under
@@ -107,8 +108,8 @@ internal fun SideMenu(app: PcApp, names: Boolean, modifier: Modifier = Modifier,
                 }
                 if (names) item(key = "add") {
                     FlowRow(Modifier.fillMaxWidth().padding(start = 12.dp, top = 4.dp, bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        WordButton(stringResource(R.string.pc_folder_add), icon = BIcon.PLUS, ground = look.raised, rim = look.cardRim) { app.addFolder() }
-                        WordButton(stringResource(R.string.net_add), icon = BIcon.PLUS, ground = look.raised, rim = look.cardRim) { app.shell.server = NEW }
+                        WordButton(stringResource(R.string.pc_folder_add), icon = BIcon.PLUS, ground = look.onGlass(look.raised), rim = look.cardRim) { app.addFolder() }
+                        WordButton(stringResource(R.string.net_add), icon = BIcon.PLUS, ground = look.onGlass(look.raised), rim = look.cardRim) { app.shell.server = NEW }
                     }
                 }
                 label("library", R.string.tab_library, names)

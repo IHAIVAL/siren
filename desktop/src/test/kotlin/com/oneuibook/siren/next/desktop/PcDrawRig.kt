@@ -86,7 +86,7 @@ abstract class PcDrawRig : PcWindowRig() {
 
     protected fun ui(f: () -> Unit) = EventQueue.invokeAndWait(f)
 
-    protected val albums = listOf(
+    protected open val albums = listOf(
         Triple("Imagine Dragons", "LOOM", listOf("Wake Up", "Nice to Meet You", "Eyes Closed", "Take Me to the Beach", "In Your Corner", "Gods Don't Pray", "Don't Forget Me", "Kid", "Fire in These Hills")),
         Triple("Sou", "だって", listOf("愚者のパレード", "ミスターフィクサー", "ネロ", "常夜灯", "センス・オブ・ワンダー", "ユーレイ")),
         Triple("RADWIMPS", "GUAP", listOf("大団円", "KANASHIBARI", "SHIWAKUCHA", "人間ごっこ", "うたかた歌")),

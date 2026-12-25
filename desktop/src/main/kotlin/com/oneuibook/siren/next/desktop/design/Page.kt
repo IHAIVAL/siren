@@ -28,6 +28,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.runtime.CompositionLocalProvider
+import com.oneuibook.siren.next.browse.LocalSheetGround
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.browse.DeskBar
 import com.oneuibook.siren.next.browse.LocalLook
@@ -40,6 +45,13 @@ import com.oneuibook.siren.next.browse.gone
 internal fun PlainSheet(modifier: Modifier, content: @Composable BoxScope.() -> Unit) {
     val look = LocalLook.current
     val shape = RoundedCornerShape(Sizes.SHEET.dp)
+    val glass = LocalGlass.current
+    if (glass != null) {
+        CompositionLocalProvider(LocalSheetGround provides { it.pane(RectangleShape, look.card.copy(alpha = Glass.way.sheet), rim = false) }) {
+            Box(modifier.pane(shape, look.card.copy(alpha = Glass.way.sheet)), content = content)
+        }
+        return
+    }
     Box(modifier.clip(shape).background(look.card).border(1.dp, look.cardRim, shape), content = content)
 }
 
@@ -68,7 +80,11 @@ internal fun PageTitle(title: String, line: String = "", modifier: Modifier = Mo
 }
 
 /** What melts into [ground] at the top and at the foot of a list that goes on there. */
-internal fun Modifier.melt(ground: Color, top: Float = 0f, foot: Float = 20f): Modifier = drawWithContent {
+internal fun Modifier.melt(ground: Color, top: Float = 0f, foot: Float = 20f): Modifier = if (ground == Color.Transparent) graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+    drawContent()
+    val b = foot.dp.toPx()
+    drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), size.height - b, size.height), Offset(0f, size.height - b), Size(size.width, b), blendMode = BlendMode.DstIn)
+} else drawWithContent {
     drawContent()
     val a = top.dp.toPx()
     val b = foot.dp.toPx()

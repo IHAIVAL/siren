@@ -29,6 +29,7 @@ import com.oneuibook.siren.next.desktop.design.STRONG
 import com.oneuibook.siren.next.desktop.design.Words
 import com.oneuibook.siren.next.desktop.design.hit
 import com.oneuibook.siren.next.desktop.design.ink
+import com.oneuibook.siren.next.desktop.design.onGlass
 import com.oneuibook.siren.next.desktop.design.raised
 import com.oneuibook.siren.next.layout.LyricsLook
 import com.oneuibook.siren.next.lyrics.LyricsBorrow
@@ -97,7 +98,7 @@ internal fun LyricsSide(p: Player, s: PlayerState, modifier: Modifier = Modifier
 @Composable
 private fun Small(name: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val look = LocalLook.current
-    val ground = if (on) look.text else if (look.dark) look.text.copy(alpha = 0.16f) else look.raised
+    val ground = if (on) look.text else if (look.dark) look.text.copy(alpha = 0.16f) else look.onGlass(look.raised)
     Box(modifier.height(28.dp).hit(onClick, mark = Mark.BUTTON).background(ground, SquircleShape).background(look.text.copy(alpha = if (on) 0f else 0.06f), SquircleShape).padding(horizontal = 11.dp), contentAlignment = Alignment.Center) {
         Words(name, ink(12.5f, if (on) look.bg else look.text, STRONG))
     }

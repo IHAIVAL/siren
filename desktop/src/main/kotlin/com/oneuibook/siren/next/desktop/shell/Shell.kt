@@ -46,6 +46,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.CoverEditor
@@ -65,10 +66,18 @@ import com.oneuibook.siren.next.browse.Win
 import com.oneuibook.siren.next.ci.FrameStats
 import com.oneuibook.siren.next.desktop.PcApp
 import com.oneuibook.siren.next.desktop.SongNote
+import com.oneuibook.siren.next.desktop.design.Glass
+import com.oneuibook.siren.next.desktop.design.GlassBack
+import com.oneuibook.siren.next.desktop.design.GlassWay
+import com.oneuibook.siren.next.desktop.design.LocalGlass
 import com.oneuibook.siren.next.desktop.design.Menus
 import com.oneuibook.siren.next.desktop.design.PlainSheet
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.Times
+import com.oneuibook.siren.next.desktop.design.glassSecond
+import com.oneuibook.siren.next.desktop.design.pane
+import com.oneuibook.siren.next.desktop.design.paneTint
+import com.oneuibook.siren.next.desktop.design.rememberGlass
 import com.oneuibook.siren.next.desktop.frame.LocalWindowFrame
 import com.oneuibook.siren.next.desktop.screens.pc.dropped
 import com.oneuibook.siren.next.desktop.screens.settings.LosslessSetup
@@ -115,7 +124,9 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
     val theme by m.app.theme.collectAsState()
     val accent by m.app.accentKey.collectAsState()
     val dark = m.app.dark(isSystemInDarkTheme()).also { theme.length }
-    val look = Look(dark, m.app.accent(app, dark, accent, m.coverAccent))
+    val covers by app.art.ready.collectAsState()
+    val glassy = Glass.way != GlassWay.OFF && s.track?.let { covers[it.id] } != null
+    val look = Look(dark, m.app.accent(app, dark, accent, m.coverAccent), second = if (glassy) glassSecond(dark) else null)
     SideEffect { app.painted = look }
     val mode = LocalInputModeManager.current
     SideEffect {
@@ -135,7 +146,9 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
             val art = s.track?.let { ready[it.id] }
             val wide = w >= ShellState.ALL_THREE
             LaunchedEffect(wide) { if (wide) shell.drawer = false }
-            CompositionLocalProvider(LocalWin provides Win(w, h), LocalPreviewHost provides PreviewHost(win, false), LocalPagesCovered provides { shell.whole }) {
+            val glass = rememberGlass(art, IntSize(constraints.maxWidth, constraints.maxHeight), dark)
+            if (Glass.way != GlassWay.OFF) GlassBack(glass)
+            CompositionLocalProvider(LocalGlass provides glass, LocalWin provides Win(w, h), LocalPreviewHost provides PreviewHost(win, false), LocalPagesCovered provides { shell.whole }) {
                 // (under what plays over the whole window nothing is drawn, once it is there, and no key gets to it)
                 val whole = remember { MutableTransitionState(shell.whole) }
                 whole.targetState = shell.whole
@@ -150,7 +163,10 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
                             val beside = w >= ShellState.BESIDE
                             val panel = if (shell.panel != null) shell.panelW else null
                             Row(Modifier.fillMaxSize()) {
-                                SideMenu(app, side == Sizes.SIDE)
+                                if (glass == null) SideMenu(app, side == Sizes.SIDE)
+                                else Box(Modifier.width(side.dp).fillMaxHeight().padding(start = Sizes.GAP.dp, end = if (side == Sizes.SIDE) Sizes.GAP.dp else 4.dp).pane(RoundedCornerShape(Sizes.SHEET.dp), look.paneTint())) {
+                                    SideMenu(app, side == Sizes.SIDE, Modifier.fillMaxWidth().padding(top = 6.dp), Color.Transparent)
+                                }
                                 val pageW = ShellState.page(w, shell.folded, panel)
                                 PlainSheet(Modifier.width(pageW.dp).fillMaxHeight().testTag(TAG_PAGE)) { PageHost(app, s, pageW, h) }
                             }
@@ -158,7 +174,8 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
                             if (panel != null && !beside) Box(Modifier.fillMaxSize().tap(Mark.NONE) { shell.open(null) })
                             Side(p, s, art, beside)
                         }
-                        PlayBar(p, s, time, w)
+                        if (glass == null) PlayBar(p, s, time, w)
+                        else Box(Modifier.fillMaxWidth().padding(Sizes.GAP.dp).pane(RoundedCornerShape(Sizes.SHEET.dp), look.paneTint())) { PlayBar(p, s, time, w - 2 * Sizes.GAP) }
                     }
                     Drawer(app, shell)
                 }

@@ -63,8 +63,9 @@ internal fun Field(state: TextFieldState, hint: String, modifier: Modifier = Mod
     var on by remember { mutableStateOf(false) }
     val style = ink(13.5f, look.text)
     val field = modifier.height(Sizes.CONTROL.dp).focusRequester(focus).onFocusChanged { if (it.isFocused != on) { on = it.isFocused; focused(on) } }.named(hint)
+    val ground = look.onGlass(look.field)
     val decorator = TextFieldDecorator { line ->
-        Row(Modifier.fillMaxSize().background(look.field, SquircleShape).border(if (on) 1.5.dp else 1.dp, if (on) look.accent else look.cardRim, SquircleShape).padding(start = 11.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxSize().background(ground, SquircleShape).border(if (on) 1.5.dp else 1.dp, if (on) look.accent else look.cardRim, SquircleShape).padding(start = 11.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) Icon(icon, look.text2, Modifier.padding(end = 8.dp).size(16.dp))
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 if (state.text.isEmpty()) Words(hint, style.copy(color = look.text2))

@@ -128,6 +128,9 @@ private fun TableStrip(top: TableTop, state: LazyListState) {
 /** How far a list has been scrolled, px, as long as its first item is there; else more than any head is high. */
 internal fun LazyListState.gone(): Float = if (firstVisibleItemIndex > 0) 100_000f else firstVisibleItemScrollOffset.toFloat()
 
+/** (the PC's glass mock-up) What draws the page's sheet anew under what stands over its list; null: it has one plain colour, [Look.bg]. */
+val LocalSheetGround = androidx.compose.runtime.compositionLocalOf<(@Composable (Modifier) -> Modifier)?> { null }
+
 /**
  * The cover's colours ([LocalWash]) over the first [h] dp of a PC's page, melting into its sheet ([Look.card]): under them the rows'
  * letters have the sheet's own ground again. It goes away with what is scrolled: [gone] px of it already have.
@@ -136,6 +139,7 @@ internal fun LazyListState.gone(): Float = if (firstVisibleItemIndex > 0) 100_00
 internal fun TopWash(h: Int, gone: () -> Float = { 0f }) {
     val look = LocalLook.current
     val cols = LocalWash.current ?: return
+    if (LocalSheetGround.current != null) return
     Box(Modifier.fillMaxWidth().height(h.dp).graphicsLayer { translationY = -gone(); alpha = if (gone() >= size.height) 0f else 1f }.albumWash(cols, look.dark).drawWithContent {
         drawContent()
         drawRect(Brush.verticalGradient(0f to look.card.copy(alpha = if (look.dark) 0.30f else 0.18f), 0.55f to look.card.copy(alpha = 0.72f), 1f to look.card))
@@ -156,7 +160,7 @@ internal fun TableFrame(top: TableTop, state: LazyListState, foot: Dp, wash: Int
         val near by remember(top) { computedStateOf { top.t.songs.isNotEmpty() && top.t.headY() < top.pin + 200f * top.t.px } }
         // (there before it is seen: the names in the list go under it in the frame in which they come to its place)
         if (near) Box(Modifier.fillMaxWidth().padding(top = TableTop.STRIP_DP.dp).graphicsLayer { val on = top.pinned(); alpha = if (on) 1f else 0f; translationY = if (on) 0f else -size.height * 100f }
-            .background(look.bg).testTag(TAG_TABLE_PINNED).scrollable(state, Orientation.Vertical, reverseDirection = true)) { top.names() }
+            .then(LocalSheetGround.current?.invoke(Modifier) ?: Modifier.background(look.bg)).testTag(TAG_TABLE_PINNED).scrollable(state, Orientation.Vertical, reverseDirection = true)) { top.names() }
         TableStrip(top, state)
         DeskBar(state, Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(vertical = 6.dp))
     }
