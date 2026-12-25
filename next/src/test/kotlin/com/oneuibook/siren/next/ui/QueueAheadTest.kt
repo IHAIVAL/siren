@@ -28,6 +28,7 @@ import com.oneuibook.siren.next.layout.Insets
 import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.settings.Looks
 import com.oneuibook.siren.next.state.ContextKind
+import com.oneuibook.siren.next.state.Panel
 import com.oneuibook.siren.next.state.PlayContext
 import com.oneuibook.siren.next.state.Playback
 import com.oneuibook.siren.next.state.Track
