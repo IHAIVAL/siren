@@ -2,7 +2,9 @@ package com.oneuibook.siren.next.browse
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -202,3 +204,30 @@ fun Modifier.albumWash(wash: Wash?, dark: Boolean, breath: (() -> Float)? = null
     drawRect(AlbumWash.glow(cols[1], a, Offset(w * 0.95f, h), diag * 0.90f))
     drawRect(AlbumWash.glow(cols[2], a * 0.75f, Offset(w, h * 0.42f), diag * 0.55f))
 }
+
+/** The theme's colour, [from], still over a page's own that has come only now, and how much of it ([rememberVeil]). */
+internal class Veil(val from: Color, val alpha: () -> Float)
+
+internal val LocalVeil = staticCompositionLocalOf<Veil?> { null }
+
+/** How long a cover's colour takes to come over a page that opened without it. */
+private const val VEIL_MS = 400
+
+/**
+ * For a page in its cover's colour ([there]: it is known): where the page opened before the colour was known, it doesn't
+ * change in one frame as it comes, the theme's [from] goes off it. Only read as the page is drawn. null: known at once.
+ */
+@Composable
+internal fun rememberVeil(there: Boolean, from: Color): Veil? {
+    val atOnce = remember { there }
+    if (atOnce) return null
+    val a = animateFloatAsState(if (there) 0f else 1f, tween(VEIL_MS), label = "veil")
+    return remember(from) { Veil(from) { a.value } }
+}
+
+/** [veil] over a page's ground. */
+internal fun Modifier.veiled(veil: Veil?): Modifier = if (veil == null) this else drawBehind { veil.alpha().let { if (it > 0f) drawRect(veil.from, alpha = it) } }
+
+/** A cover's foot into the page's colour ([AlbumHead.melt]), under [veil] as the page is. */
+internal fun Modifier.melts(look: Look, veil: Veil?): Modifier = background(AlbumHead.melt(look.bg)).then(
+    if (veil == null) Modifier else Modifier.drawBehind { veil.alpha().let { if (it > 0f) drawRect(AlbumHead.melt(veil.from), alpha = it) } })
