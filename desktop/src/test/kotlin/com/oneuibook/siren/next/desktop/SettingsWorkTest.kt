@@ -187,10 +187,12 @@ class SettingsWorkTest : PcWindowRig() {
     @Test fun `the licences beside the app are listed and read`() {
         open("licenses")
         shot("set_licenses", 0.8f)
+        down()
         assertTrue(findAll(TAG_SETTINGS).isNotEmpty())
         assertTrue(findAll(words = "GNU General Public License 3.0").isNotEmpty())
-        // (Siren's own, the list, the GPL)
-        findAll(words = str(R.string.pc_set_open))[2].center.let { click(it.x, it.y) }
+        // (the button in its row)
+        val y = find(words = "GNU General Public License 3.0").center.y
+        findAll(words = str(R.string.pc_set_open)).minBy { kotlin.math.abs(it.center.y - y) }.center.let { click(it.x, it.y) }
         assertEquals(Route.Settings(LICENSE + "GPL-3.0.txt"), app.browse.stack().last())
         shotUntil("set_license_text") { findAll(which = { true }, words = (1..30).joinToString("\n") { "gpl line $it" }).isNotEmpty() }
         // (nothing outside that folder)

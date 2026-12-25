@@ -20,6 +20,7 @@ import com.oneuibook.siren.next.browse.BrowseModel
 import com.oneuibook.siren.next.browse.Look
 import com.oneuibook.siren.next.browse.SearchMerge
 import com.oneuibook.siren.next.desktop.app.Dpapi
+import com.oneuibook.siren.next.desktop.app.FileWindows
 import com.oneuibook.siren.next.desktop.app.Following
 import com.oneuibook.siren.next.desktop.app.LabelTry
 import com.oneuibook.siren.next.desktop.app.Loudness
@@ -43,6 +44,7 @@ import com.oneuibook.siren.next.desktop.ffi.windowSeen
 import com.oneuibook.siren.next.desktop.meter.Meter
 import com.oneuibook.siren.next.desktop.meter.StartTimes
 import com.oneuibook.siren.next.desktop.screens.settings.LosslessHint
+import com.oneuibook.siren.next.desktop.screens.settings.News
 import com.oneuibook.siren.next.desktop.shell.ShellState
 import com.oneuibook.siren.next.local.LocalPlayback
 import com.oneuibook.siren.next.lyrics.LyricOffsets
@@ -251,6 +253,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
 
     /** The first page was there [ms] after the start: counted and kept for the report. */
     fun started(ms: Long) {
+        if (News.unseen(prefs, usedBefore = (settings.int(STARTS) ?: 0) > 0)) say(getString(R.string.pc_news_there, VERSION))
         settings[STARTS] = "${(settings.int(STARTS) ?: 0) + 1}"
         settings[START_LOG] = StartTimes.log(settings[START_LOG], ms)
     }
@@ -270,7 +273,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     fun toggle() { if (besideLossless && !store.value.playback.playing && store.value.track != null) connect.takeHere(play = true) else play.toggle() }
 
     /** Siren in another language at once: the window draws itself anew ([PcLanguage.now]), and what had read its words before reads them again. */
-    fun speak(l: String) {
+    fun speak(l: String, keepLyrics: Boolean = false) {
         val korean = PcLanguage.korean
         language.pick(l)
         tray.reword()
@@ -278,7 +281,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         folders.regroup()
         browse.refresh++
         // (translations into Korean are looked for in Korean alone)
-        if (korean != PcLanguage.korean) lyrics.reset(store.value, clearDisk = true)
+        if (korean != PcLanguage.korean && !keepLyrics) lyrics.reset(store.value, clearDisk = true)
     }
 
     // ---- Soloist (설정 > 소리)
@@ -369,6 +372,9 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         val l = folders.scan.value.folders
         if (f !in l) folders.useFolders(l + f)
     }
+
+    /** Windows' own windows for opening and saving files; a test has its own. */
+    internal var windows: FileWindows = FileWindows.Own
 
     val label = LabelTry()
 
