@@ -95,12 +95,7 @@ object SpotifyOpen : OpenReader() {
      * which the sign-in window refuses (the allow-list stays as it is); such a refusal says to sign in with e-mail and
      * password instead.
      */
-    @JvmStatic fun socialProvider(u: Uri?): Boolean {
-        val h = u?.host?.lowercase() ?: return false
-        fun under(d: String) = h == d || h.endsWith(".$d")
-        return under("google.com") || under("facebook.com") || under("apple.com") || under("naver.com") ||
-            under("kakao.com") || under("line.me")
-    }
+    @JvmStatic fun socialProvider(u: Uri?): Boolean = socialProvider(u?.host)
 
     /** L1: a host for the trace, never more of the address. */
     private fun hostOf(u: Uri?): String = u?.host?.lowercase() ?: "?"
