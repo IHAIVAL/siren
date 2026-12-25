@@ -20,6 +20,9 @@ class SleepTimer(private val brain: PlayBrain, private val clock: () -> Long = S
         fun fadeLevel(leftMs: Long): Float = sleepFadeLevel(leftMs)
     }
 
+    /** The timer was set, or called off. */
+    var changed: () -> Unit = {}
+
     /** Stop when the song playing now ends. */
     val endOfSong: Boolean get() = brain.sleep().endOfSong
 
@@ -36,17 +39,20 @@ class SleepTimer(private val brain: PlayBrain, private val clock: () -> Long = S
 
     fun start(c: Context, minutes: Int) {
         brain.sleepIn(minutes)
+        changed()
         toast(c, c.getString(R.string.sleep_set, minutes))
     }
 
     fun stopAtEndOfSong(c: Context) {
         brain.sleepAtEnd()
+        changed()
         toast(c, c.getString(R.string.sleep_set_end))
     }
 
     fun cancel(c: Context) {
         val was = active()
         brain.sleepOff()
+        changed()
         if (was) toast(c, c.getString(R.string.sleep_cancelled))
     }
 
