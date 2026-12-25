@@ -61,6 +61,40 @@ class PlayerStateTest {
         assertEquals(Quality.SPOTIFY_WEB, Quality.of(sib.copy(output = OutputDevice.THIS_PHONE)))
     }
 
+    /** The PC's Soloist (docs/SOLOIST_PLAN.md §7.3) may bring lossless or not: the phone it plays for as a remote cannot know, its web player beside it is as before. */
+    @Test fun qualityOnThePcsSoloistIsNotGuessed() {
+        val pc = PlayerState(track = Track(TrackId("spotify:track:x"), "S", "A"), output = OutputDevice("p", "Siren PC", OutputDevice.Kind.CONNECT))
+        assertEquals(Quality.SPOTIFY_WEB, Quality.of(pc))
+        assertEquals(Quality.SPOTIFY_WEB, Quality.of(pc.copy(output = pc.output.copy(name = "Siren PC (ALLY)", type = "Computer"))))
+        assertEquals(null, Quality.of(pc.copy(output = pc.output.copy(name = "Siren PC (ALLY)", type = "Speaker"))))
+        // (where Soloist plays, what it gets counts, and nothing when it has not said; a song of another source is not its)
+        val here = pc.copy(output = OutputDevice.THIS_PHONE, fileQuality = Quality("PCM", 1411))
+        val was = Quality.ofSpotify
+        try {
+            for (q in listOf(Quality("FLAC", 0, 24, 44.1f), Quality("Vorbis", 160), null)) { Quality.ofSpotify = { q }; assertEquals(q, Quality.of(here)) }
+            assertEquals("PCM", Quality.of(here.copy(track = Track(TrackId("local:1"), "S", "A")))!!.codec)
+            assertEquals(Quality.SPOTIFY_WEB, Quality.of(pc))
+        } finally { Quality.ofSpotify = was }
+        assertEquals(Quality.SPOTIFY_WEB, Quality.of(here))
+    }
+
+    /** User 12-24: Spotify's own app on the PC Siren runs on is no other device: no mark and no name before the words. The phone knows none such. */
+    @Test fun anAppOnThisVeryMachineIsNotElsewhere() {
+        val s = PlayerState(track = Track(TrackId("spotify:track:x"), "S", "A"), output = OutputDevice("p", "MY-PC", OutputDevice.Kind.CONNECT, "Computer"), bpm = 128f)
+        assertTrue(s.output.elsewhere); assertFalse(OutputDevice.THIS_PHONE.elsewhere)
+        assertEquals("MY-PC · by the app · 128 BPM", Quality.remoteLine(s, "by the app").first())
+        val was = OutputDevice.alsoHere
+        try {
+            OutputDevice.alsoHere = { it.name == "MY-PC" || it.name == "Siren PC (MY-PC)" }
+            assertEquals(false to true, s.output.elsewhere to s.output.remote)
+            assertEquals(listOf("by the app · 128 BPM", "by the app"), Quality.remoteLine(s, "by the app"))
+            // (Siren's own player here before it is recognised: nothing is claimed)
+            assertEquals(listOf("128 BPM"), Quality.remoteLine(s.copy(output = s.output.copy(name = "Siren PC (MY-PC)", type = "Speaker")), "by the app"))
+            assertTrue(s.output.copy(name = "TV").elsewhere)
+            assertTrue("another Siren this one is the remote of", s.output.copy(kind = OutputDevice.Kind.SIREN).elsewhere)
+        } finally { OutputDevice.alsoHere = was }
+    }
+
     /** User 12-23 "사이렌 커넥트 네트워크로 보내주면 되잖아": as another Siren's remote, what that one says; nothing said, nothing shown. */
     @Test fun qualityOnARemoteIsWhatTheOtherSirenSays() {
         val far = PlayerState(track = Track(TrackId("spotify:x"), "S", "A"), output = OutputDevice("b", "RogAlly", OutputDevice.Kind.SIREN), fileQuality = Quality("FLAC", 0, 24, 44.1f))
@@ -83,6 +117,16 @@ class PlayerStateTest {
         val app = PlayerState(track = Track(TrackId("spotify:x"), "S", "A"), output = OutputDevice("c", "RogAlly", OutputDevice.Kind.CONNECT, "Computer"))
         assertEquals(listOf("RogAlly · app", "RogAlly"), Quality.remoteLine(app, "app"))
         assertEquals(listOf("RogAlly"), Quality.remoteLine(app.copy(output = app.output.copy(type = "Speaker")), "app"))
+    }
+
+    /** User 12-25 "음질줄에 왜 또나오는거더라": the same steps without the name where the player says it elsewhere. */
+    @Test fun aRemotesLineWithoutTheNameItHasElsewhere() {
+        val far = PlayerState(track = Track(TrackId("local:link.b.1"), "S", "A"), output = OutputDevice("b", "RogAlly", OutputDevice.Kind.SIREN), fileQuality = Quality("FLAC", 1411, 24, 44.1f), bpm = 128f)
+        assertEquals(listOf("FLAC 24bit/44.1kHz 1411kbps · 128 BPM", "FLAC 24bit/44.1kHz 1411kbps", "FLAC 24bit/44.1kHz", "FLAC"), Quality.remoteLine(far, "app", named = false))
+        assertEquals(listOf("128 BPM"), Quality.remoteLine(far.copy(fileQuality = null), "app", named = false))
+        assertEquals("the marks alone", emptyList<String>(), Quality.remoteLine(far.copy(fileQuality = null, bpm = null), "app", named = false))
+        val app = PlayerState(track = Track(TrackId("spotify:x"), "S", "A"), output = OutputDevice("c", "RogAlly", OutputDevice.Kind.CONNECT, "Computer"))
+        assertEquals(listOf("app"), Quality.remoteLine(app, "app", named = false))
     }
 
     /** User 12-12 "현재 재생중인 곡 재생소스 확인법 필요함": the quality line starts with where the song plays from, and keeps it when short. */

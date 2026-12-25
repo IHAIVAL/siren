@@ -422,7 +422,7 @@ object SpotifyOpen : WebCatalog {
 
     /**
      * Sends the page to [path] (where it runs [op] itself) and waits until it has, so its hash is known: first inside the
-     * page (its own router, the session stays), then as a new page load.
+     * page (its own router, the session stays), then as a new page load ([NO_RELOAD]: not for these).
      */
     private fun learn(op: String, path: String): Boolean = synchronized(learnLock) {
         // (callers come with no hash for [op]: one there now was learned while this one waited its turn)
@@ -433,6 +433,11 @@ object SpotifyOpen : WebCatalog {
         ok
     }
 
+    /**
+     * Queries that nothing waits for and whose page was never seen to run them (docs/HOME_MIXES_PLAN.md HM2): the page is
+     * not loaded anew to learn one, which would hold up every other question.
+     */
+    private val NO_RELOAD = setOf("browsePage")
     private val learnLock = Any()
     /** op → when the page last could not be made to run it (B3). */
     private val learnFailed = ConcurrentHashMap<String, Long>()
@@ -454,6 +459,7 @@ object SpotifyOpen : WebCatalog {
         }
         MAIN.post { w.evaluateJavascript(go(path), null) }
         if (waitFor(12_000)) return true
+        if (op in NO_RELOAD) return false
         MAIN.post { if (web === w) w.loadUrl(HOME.trimEnd('/') + path) }
         if (!waitFor(20_000)) return false
         awaitReady(15_000)
@@ -779,7 +785,7 @@ object SpotifyOpen : WebCatalog {
 
     /** For the self test: which of the queries the app uses have a hash, and which failed to be learned lately. */
     @JvmStatic fun knownQueries(): String {
-        val ops = (SpotifyOpenMap.DEFAULT_HASHES.keys + START_LEARN.map { it.first }).toSortedSet()
+        val ops = (SpotifyOpenMap.DEFAULT_HASHES.keys + START_LEARN.map { it.first } + NO_RELOAD).toSortedSet()
         val t = System.currentTimeMillis()
         return ops.joinToString(", ") { op ->
             op + "=" + when {

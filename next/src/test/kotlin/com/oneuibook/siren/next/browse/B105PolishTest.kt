@@ -94,10 +94,10 @@ class B105PolishTest {
 
     @Test fun qualityLineHasTheMarkNotTheName() {
         val src = com.oneuibook.siren.next.Sources.file("ui/Plateau.kt").readText()
-        val call = src.substringAfter("val qualitySteps = ").substringBefore("OutputChip(")
-        // (a remote's line has the playing device's name instead, user 12-23)
+        val call = src.substringAfter("fun qualitySteps(").substringBefore("OutputChip(")
+        // (a remote's line has the playing device's name instead, user 12-23, where nothing else on the player has it, 12-25)
         assertTrue("the line's words without the source's name: $call", call.lineSequence().first().endsWith("else Quality.line(s)"))
-        assertEquals("both places draw those words", 2, call.split("FitLabel(qualitySteps, ").size - 1)
+        assertEquals("both places draw those words", 2, call.split("FitLabel(qualitySteps(").size - 1)
         assertTrue("the mark is drawn from the source", call.contains("logo = Quality.source(s)"))
         // (the marks are the account popup's: the same colours and glyphs)
         assertEquals(androidx.compose.ui.graphics.Color(0xFF1ED760), SourceMark.of(Source.SPOTIFY).bg)

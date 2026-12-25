@@ -14,6 +14,7 @@ import com.oneuibook.siren.next.spotify.SpotifyMapping
 import com.oneuibook.siren.next.state.PlayerStore
 import com.oneuibook.siren.next.state.Quality
 import com.oneuibook.siren.next.state.RepeatMode
+import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.core
 import com.oneuibook.siren.next.state.keep
 import com.oneuibook.siren.next.ytm.YtmStream
@@ -54,6 +55,16 @@ interface Focus {
     fun abandon()
 }
 
+/** What the on-device player asks of the wired lossless mode (output/WiredLossless.kt on a phone; a PC has none). */
+interface WiredRules {
+    /** The output runs in this mode: crossfade, fades, ReplayGain, balance and the sleep timer's level leave the songs alone. */
+    val acting: Boolean get() = false
+    /** The switch is on and the phone's music goes to a USB device: the next song of the user's own may want it. */
+    val near: Boolean get() = false
+    /** A plug pulled out pauses, whatever the setting says: also just after the mode ended, which the pull itself does. */
+    val pausesUnplugged: Boolean get() = false
+}
+
 /**
  * The on-device player (old LocalMusic's playback half): the core has its queue and decides (siren-play's phone.rs); this
  * is the phone it plays on: the voices, the settings, the library, the audio focus. Main thread only.
@@ -71,7 +82,10 @@ class LocalPlayback(
     private val sound: LocalSound = LocalSound(prefs),
     /** Runs a block after some ms on the main thread (the end-of-song watch, the ends of fades and the crossfade's tick). */
     private val later: (Long, () -> Unit) -> Unit = { _, _ -> },
+    /** A small settings file for what is kept every few seconds of a song ([PlaceKept]). */
+    place: SharedPreferences = prefs,
 ) {
+    private val kept = PlaceKept(prefs, place)
     /** The on-device player is about to sound: the other source lets go (old: Spotify paused, Apple Music yields). */
     var onTakeOver: () -> Unit = {}
     /** A file could not be opened or played (old toast R.string.playback_failed). */
@@ -104,6 +118,9 @@ class LocalPlayback(
     var onAhead: (now: LocalSong, next: LocalSong?) -> Unit = { _, _ -> }
     /** The playing song's picture changed: the art is to be made again for it (the app sets it). */
     var onArtChanged: (com.oneuibook.siren.next.state.Track) -> Unit = {}
+
+    /** Wired lossless: while the songs go out untouched, what changes their sound is off, whatever its setting says (the app sets it). */
+    internal var wired: WiredRules = object : WiredRules {}
 
     /** What plays and comes next, for every source ([com.oneuibook.siren.next.playback.PlayRouter] joins Spotify's player to it). */
     internal val brain = PlayBrain(Phone(), store.core)
@@ -211,10 +228,16 @@ class LocalPlayback(
         override fun draws(n: UInt): List<UInt> = random().let { r -> (n.toInt() downTo 2).map { r.nextInt(it).toUInt() } }
 
         override fun text(name: String): String? = prefs.getString(name, null)
-        override fun flag(name: String, or: Boolean) = prefs.getBoolean(name, or)
-        override fun number(name: String, or: Int) = prefs.getInt(name, or)
-        override fun long(name: String, or: Long) = prefs.getLong(name, or)
-        override fun keep(settings: List<Setting>) = prefs.keep(settings)
+        override fun flag(name: String, or: Boolean) = when {
+            name == LocalSound.PREF_FADE_PAUSE && wired.acting -> false
+            name == PREF_UNPLUG && wired.pausesUnplugged -> true
+            else -> prefs.getBoolean(name, or)
+        }
+        override fun number(name: String, or: Int) = if (name == LocalSound.PREF_XFADE && alone()) 0 else prefs.getInt(name, or)
+        /** No two songs at once: the one that sounds, or the one after it, goes out by itself. */
+        private fun alone() = wired.acting || (wired.near && store.value.upNext.firstOrNull()?.id?.source == Source.LOCAL)
+        override fun long(name: String, or: Long) = if (name == PlaceKept.POS) kept.pos(or) else prefs.getLong(name, or)
+        override fun keep(settings: List<Setting>) = kept.keep(settings)
 
         override fun open(voice: ULong, song: PhoneSong): Boolean {
             voices[voice] = open(LocalSong.of(song)) ?: return false
@@ -226,7 +249,10 @@ class LocalPlayback(
         override fun start(voice: ULong) = on(voice) { it.start() }
         override fun pause(voice: ULong) = on(voice) { it.pause() }
         override fun seek(voice: ULong, ms: Long) = on(voice) { it.seekTo(ms) }
-        override fun level(voice: ULong, uri: String, level: Float) = on(voice) { v -> sound.gains(uri).let { v.setVolume(it[0] * level, it[1] * level) } }
+        override fun level(voice: ULong, uri: String, level: Float) = on(voice) { v ->
+            if (wired.acting && !uri.startsWith(YTM)) v.setVolume(1f, 1f)
+            else sound.gains(uri).let { v.setVolume(it[0] * level, it[1] * level) }
+        }
         override fun fade(voice: ULong, curve: Curve, from: Float?, to: Float, ms: Int) = on(voice) { it.fade(when (curve) {
             Curve.SMOOTH -> FadeCurve.SMOOTH
             Curve.CROSS_IN -> FadeCurve.CROSS_IN
@@ -276,6 +302,9 @@ class LocalPlayback(
         const val PREF_RESUME = "resume_after_focus"
         /** The queue's ∞ (old pref "autoplay"): the phone's library after its files, YouTube Music's up-next after its songs. */
         const val PREF_AUTOPLAY = "autoplay"
+
+        /** A YouTube Music song's uri begins so ([LocalSong.ofYtm]). */
+        private const val YTM = "ytm:"
 
         // android.media.AudioManager.AUDIOFOCUS_*
         const val GAIN = 1

@@ -2,13 +2,15 @@
 //! app's YtmStreamTest had it).
 
 use siren_net::{Answer, Family, Http, NetError, Request};
-use siren_sources::ytm::range::{Fault, Runner};
+use siren_sources::ytm::picture::{Codec, FilmWant, Picture, choose, pictures};
+use siren_sources::ytm::radio::{Pairs, pairs};
+use siren_sources::ytm::range::{Fault, Range, Runner};
 use siren_sources::ytm::stream::{
     AUTH_BOUNDARY, Audio, CHUNK, CLIENTS, EXPIRY_MARGIN_MS, Host, Premium, Streams, VISITOR, VISITOR_MS, fetch,
     is_media_url, made_for, pick,
 };
 use siren_text::json::{self, Object, Value};
-use std::sync::atomic::{AtomicI64, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -830,4 +832,348 @@ fn a_token_is_asked_for_once_and_only_after_a_refusal() {
     });
     assert_eq!(s.resolve(THIRD, false, 0).unwrap().client, CLIENTS[0].label());
     assert_eq!(f.account().0.len(), 1);
+}
+
+// ---- a video's picture (docs/VIDEO_PLAN.md)
+
+/// What ANDROID_VR 1.65.10 answered for an official music video (12-23, signed out), its addresses replaced.
+const VIDEO: &str = include_str!("data/ytm-player-video.json");
+
+/// That answer's pictures, with [more] formats beside.
+fn video(more: Vec<Value>) -> Vec<Picture> {
+    let kept = json::object(VIDEO).unwrap();
+    let formats = kept.child("streamingData").unwrap().array("adaptiveFormats").unwrap();
+    let all = answer("OK", [formats, &more].concat());
+    pictures(&all.into(), VID, &CLIENTS[0], 1000)
+}
+
+fn picture(itag: i32, mime: &str, more: Object) -> Value {
+    let more = Value::from(more);
+    let size = [("width", 1920), ("height", 1080), ("fps", 24)];
+    let own = size.into_iter().filter(|(k, _)| !more.has(k));
+    let own = own.fold(Object::new(), |o, (k, v)| o.put(k, v));
+    let all = more.entries().iter().fold(own, |o, (k, v)| o.put(k, v.clone()));
+    format(itag, mime, 4000, all)
+}
+
+#[test]
+fn a_videos_pictures_are_read_from_the_songs_own_answer() {
+    let all = video(Vec::new());
+    assert_eq!(all.len(), 22, "every size of the three codecs, and no sound");
+    let p = all.iter().find(|p| p.at.itag == 136).unwrap();
+    assert_eq!(
+        p.describe(),
+        "720p H.264 1280x720 24fps, 747kbps, 20 MB, ANDROID_VR 1.65.10"
+    );
+    assert_eq!((p.at.bytes, p.at.duration_ms, p.rate()), (21_065_325, 225_749, 93_313));
+    assert_eq!(p.at.expires_at_ms, 1000 + 21_540_000);
+    assert!(all.iter().all(|p| p.at.ua == CLIENTS[0].ua));
+    // (854x480 and 426x240 are YouTube's 480p and 240p)
+    let steps: Vec<i32> = all
+        .iter()
+        .filter(|p| p.codec == Codec::H264)
+        .map(Picture::step)
+        .collect();
+    assert_eq!(steps, [1080, 720, 480, 360, 240, 144]);
+}
+
+#[test]
+fn a_wide_an_upright_and_an_old_video_have_the_step_youtube_names() {
+    let step = |w, h| {
+        let size = Object::new().put("width", w).put("height", h);
+        let f = picture(137, r#"video/mp4; codecs="avc1.640028""#, size);
+        let all = answer("OK", vec![f]);
+        pictures(&all.into(), VID, &CLIENTS[0], 0)[0].step()
+    };
+    assert_eq!(step(1920, 804), 1080);
+    assert_eq!(step(1080, 1920), 1080);
+    assert_eq!(step(1440, 1080), 1080);
+    assert_eq!(step(640, 272), 360);
+}
+
+#[test]
+fn a_picture_with_drm_without_an_address_or_in_hdr_is_passed_over() {
+    let avc = r#"video/mp4; codecs="avc1.640028""#;
+    let with = |k: &str, v: Value| Object::new().put(k, v);
+    let families = Value::Array(vec!["WIDEVINE".into()]);
+    let curve = Object::new().put("transferCharacteristics", "COLOR_TRANSFER_CHARACTERISTICS_SMPTEST2084");
+    let more = vec![
+        picture(900, avc, with("drmFamilies", families)),
+        picture(901, avc, with("url", "".into())),
+        picture(902, avc, with("url", "http://rr1---sn-test.googlevideo.com/x".into())),
+        picture(903, avc, with("url", "https://example.com/videoplayback".into())),
+        picture(904, r#"video/webm; codecs="vp09.02.51.10""#, Object::new()),
+        picture(905, r#"video/webm; codecs="vp9""#, with("colorInfo", curve.into())),
+        picture(906, avc, with("contentLength", "0".into())),
+        picture(907, r#"video/3gpp; codecs="mp4v.20.3""#, Object::new()),
+    ];
+    assert_eq!(video(more), video(Vec::new()));
+}
+
+/// V0: what the phone is asked to measure, and that the report names neither the video nor an address.
+#[test]
+fn the_picture_probe_says_how_fast_each_client_gives_the_picture_past_the_first_megabyte() {
+    let (f, s) = made(false, |_| (200, VIDEO.into()));
+    let p = s.probe_picture(VID);
+    assert_eq!(p.status, "PASS", "{}\n{}", p.summary, p.detail);
+    assert!(
+        p.summary
+            .starts_with("720p H.264 1280x720 24fps, 747kbps, 20 MB, ANDROID_VR 1.65.10; past 1 MB: 524288 bytes in ")
+    );
+    let lines: Vec<&str> = p.detail.lines().collect();
+    assert_eq!(
+        lines[0],
+        "ANDROID_VR 1.65.10: OK, H.264 144p-1080p, VP9 144p-2160p, AV1 144p-2160p"
+    );
+    let sizes: Vec<&str> = lines[3..].iter().map(|l| l.split(' ').next().unwrap()).collect();
+    assert_eq!(sizes, ["720p", "480p", "1080p", "720p", "720p"]);
+    assert!(
+        lines[3].contains("; first range: 65536 bytes in ")
+            && lines[3].contains("; three quarters in: 65536 bytes in ")
+    );
+    assert!(lines[5].starts_with("1080p VP9 1920x1080"), "{}", lines[5]);
+    let asked = f.fetched();
+    let ranges: Vec<(i64, i64)> = asked.iter().map(|(_, from, to)| (*from, *to)).collect();
+    let far = 21_065_325 / 4 * 3;
+    assert_eq!(ranges[..5], [(0, 65_535), PAST, (far, far + 65_535), PAST, PAST]);
+    assert_eq!(ranges.len(), 3 * 3 + 2, "the other sizes from the first client alone");
+    for said in [&p.summary, &p.detail] {
+        assert!(
+            !said.contains("googlevideo") && !said.contains("http") && !said.contains(VID),
+            "{said}"
+        );
+    }
+}
+
+#[test]
+fn the_picture_probe_tells_a_picture_that_stops_from_one_refused() {
+    let (f, s) = made(false, |_| (200, VIDEO.into()));
+    f.refuse(|_, from| (from >= AUTH_BOUNDARY).then_some(Fault::Refused(403)));
+    let p = s.probe_picture(VID);
+    assert_eq!(p.status, "WARN");
+    assert!(p.detail.contains("past 1 MB: HTTP 403 after "), "{}", p.detail);
+    f.refuse(|_, _| Some(Fault::Refused(403)));
+    assert_eq!(s.probe_picture(VID).status, "FAIL");
+    f.play(|_| says("LOGIN_REQUIRED"));
+    let p = s.probe_picture(VID);
+    assert_eq!(p.status, "FAIL");
+    assert!(
+        p.detail.contains("LOGIN_REQUIRED (Sign in), no picture formats"),
+        "{}",
+        p.detail
+    );
+}
+
+/// V0: whether an account's up-next pairs a song with its official video, and with which part of it: numbers only.
+#[test]
+fn an_up_next_answers_counterparts_are_counted() {
+    let song: Value = Object::new()
+        .put("playlistPanelVideoRenderer", Object::new().put("videoId", VID))
+        .into();
+    let part = |at: &str| {
+        Object::new()
+            .put("primaryVideoStartTimeMilliseconds", at)
+            .put("counterpartVideoStartTimeMilliseconds", at)
+            .put("durationMilliseconds", "1000")
+    };
+    let wrapped = |c: Object| {
+        let w = Object::new()
+            .put("primaryRenderer", song.clone())
+            .put("counterpart", Value::Array(vec![c.into()]));
+        Object::new().put("playlistPanelVideoWrapperRenderer", w)
+    };
+    let table = Object::new().put("segment", Value::Array(vec![part("0").into(), part("1000").into()]));
+    let rows = vec![
+        wrapped(Object::new().put("segmentMap", table)).into(),
+        song.clone(),
+        wrapped(Object::new()).into(),
+        Object::new().put("automixPreviewVideoRenderer", Object::new()).into(),
+    ];
+    let path = [
+        "contents",
+        "singleColumnMusicWatchNextResultsRenderer",
+        "tabbedRenderer",
+        "watchNextTabbedResultsRenderer",
+        "tabs",
+        "tabRenderer",
+        "content",
+        "musicQueueRenderer",
+        "content",
+        "playlistPanelRenderer",
+    ];
+    let panel = Value::from(Object::new().put("contents", Value::Array(rows)));
+    let next = path.iter().rev().fold(panel, |v, name| {
+        let v = if *name == "tabs" { Value::Array(vec![v]) } else { v };
+        Object::new().put(name, v).into()
+    });
+    let said = Pairs {
+        rows: 3,
+        counterparts: 2,
+        tables: 1,
+        parts: 2,
+    };
+    assert_eq!(pairs(&next), said);
+    assert_eq!(pairs(&Object::new().into()), Pairs::default());
+}
+
+fn want(width: i32, height: i32) -> FilmWant {
+    FilmWant {
+        width,
+        height,
+        most: 1080,
+        vp9: true,
+        at_ms: 0,
+    }
+}
+
+/// docs/VIDEO_PLAN.md 5: the smallest picture that is not drawn larger than it is.
+#[test]
+fn the_picture_chosen_is_the_smallest_that_fills_its_place() {
+    let all = video(Vec::new());
+    let said = |w: FilmWant| choose(&all, &w).map(|p| (p.codec, p.step()));
+    // (폴드 울트라: the cover screen's column, the split pane, the inner screen's whole width; a small box)
+    assert_eq!(said(want(1080, 607)), Some((Codec::H264, 720)));
+    assert_eq!(said(want(980, 551)), Some((Codec::H264, 720)));
+    assert_eq!(said(want(1968, 1107)), Some((Codec::Vp9, 1080)));
+    assert_eq!(said(want(640, 360)), Some((Codec::H264, 360)));
+    // (no VP9 decoder; mobile data; one step lower after falling behind)
+    let plain = FilmWant {
+        vp9: false,
+        ..want(1968, 1107)
+    };
+    assert_eq!(said(plain), Some((Codec::H264, 720)));
+    let mobile = FilmWant {
+        most: 480,
+        ..want(1968, 1107)
+    };
+    assert_eq!(said(mobile), Some((Codec::H264, 480)));
+    assert_eq!(
+        said(FilmWant {
+            most: 479,
+            ..want(1080, 607)
+        }),
+        Some((Codec::H264, 360))
+    );
+    assert_eq!(said(FilmWant { most: 0, ..mobile }), None);
+}
+
+#[test]
+fn av1_is_never_chosen_and_vp9_only_where_there_is_no_h264() {
+    let small = |itag, mime: &str| picture(itag, mime, Object::new().put("width", 640).put("height", 360));
+    let av1 = small(396, r#"video/mp4; codecs="av01.0.01M.08""#);
+    let vp9 = small(243, r#"video/webm; codecs="vp9""#);
+    let pick = |formats, w| {
+        let all = pictures(&answer("OK", formats).into(), VID, &CLIENTS[0], 0);
+        choose(&all, &w).map(|p| p.at.itag)
+    };
+    assert_eq!(pick(vec![av1.clone(), vp9.clone()], want(600, 338)), Some(243));
+    let plain = FilmWant {
+        vp9: false,
+        ..want(600, 338)
+    };
+    assert_eq!(pick(vec![av1, vp9], plain), None);
+}
+
+/// [VIDEO]'s formats, as an answer.
+fn film_answer() -> (u16, String) {
+    let kept = json::object(VIDEO).unwrap();
+    ok(kept
+        .child("streamingData")
+        .unwrap()
+        .array("adaptiveFormats")
+        .unwrap()
+        .to_vec())
+}
+
+fn film(s: &Arc<Streams>, w: FilmWant) -> Result<(Picture, Range), String> {
+    s.film(VID, &w, &at_once(), &Arc::default())
+}
+
+/// 720p of [VIDEO] at 60 s: its bytes before the range the song is at.
+const AT_MINUTE: i64 = 21_065_325 * 60_000 / 225_749 / CHUNK * CHUNK;
+
+/// The first range and the one the song is at come with the address, and reading them fetches neither again.
+#[test]
+fn a_picture_opens_where_the_song_is() {
+    let (f, s) = made(false, |_| film_answer());
+    let w = FilmWant {
+        at_ms: 60_000,
+        ..want(1080, 607)
+    };
+    let (p, range) = film(&s, w).unwrap();
+    assert_eq!((p.step(), p.at.itag, range.size()), (720, 136, 21_065_325));
+    let asked: Vec<i64> = f.fetched().iter().map(|a| a.1).collect();
+    assert_eq!(asked, [0, AT_MINUTE]);
+    range.read(0, 100).unwrap();
+    assert_eq!(f.fetched(), []);
+    range.read(AT_MINUTE + 10, 100).unwrap();
+    let ahead: Vec<i64> = f.fetched().iter().map(|a| (a.1 - AT_MINUTE) / CHUNK).collect();
+    assert_eq!(ahead, [1, 2], "ten seconds, and no fewer than two ranges");
+    assert_eq!(f.calls().len(), 1);
+}
+
+/// The sound's own signed-out answer brought the picture: YouTube is not asked again.
+#[test]
+fn a_picture_of_the_sounds_own_answer_is_not_asked_for() {
+    let (f, s) = made(false, |_| film_answer());
+    s.resolve(VID, false, 0).unwrap();
+    assert_eq!(f.calls().len(), 1);
+    film(&s, want(1080, 607)).unwrap();
+    assert_eq!(f.calls().len(), 1);
+    // (its address about to end: asked again)
+    f.later(6 * 3_600_000);
+    film(&s, want(1080, 607)).unwrap();
+    assert_eq!(f.calls().len(), 2);
+}
+
+/// A picture refused past the first megabyte: the next client's; and the song's sound is asked for as if nothing was.
+#[test]
+fn a_picture_refused_leaves_the_sound_alone() {
+    let (f, s) = made(false, |_| film_answer());
+    f.refuse(|agent, from| (agent.contains("1.65.10") && from >= AUTH_BOUNDARY).then_some(Fault::Refused(403)));
+    let (p, _) = film(&s, want(1080, 607)).unwrap();
+    assert_eq!(p.at.client, "ANDROID_VR 1.43.32");
+    f.refuse(|_, _| None);
+    assert_eq!(s.resolve(VID, false, 0).unwrap().client, "ANDROID_VR 1.65.10");
+    // (and the client refused is not asked for this picture again)
+    f.fetched();
+    let (p, _) = film(&s, want(1080, 607)).unwrap();
+    assert_eq!(p.at.client, "ANDROID_VR 1.43.32");
+}
+
+#[test]
+fn why_no_picture_came_names_no_address() {
+    let (_, s) = made(false, |c| match &*c.client().text("clientName") {
+        "ANDROID_VR" => says("UNPLAYABLE"),
+        _ => ok(vec![aac(140, 130, Object::new())]),
+    });
+    let Err(why) = film(&s, want(1080, 607)) else { panic!() };
+    assert_eq!(
+        why,
+        "ANDROID_VR 1.65.10: UNPLAYABLE (Sign in), no picture to show; ANDROID_VR 1.43.32: UNPLAYABLE (Sign in), no picture to show; \
+         IOS 20.10.4: OK, no picture to show"
+    );
+    let stop = Arc::new(AtomicBool::new(true));
+    let stopped = s.film(VID, &want(1080, 607), &at_once(), &stop);
+    assert_eq!(stopped.err().as_deref(), Some("stopped"));
+}
+
+/// PC 0.8.1 (user 12-24 "유튜브 걍 안틀어짐"): the player and the quality line ask at once; when nobody gave the song, the one
+/// that waited asked for it all over again, and the song took twice as long to be given up.
+#[test]
+fn a_song_nobody_gives_is_given_up_once_for_all_that_wait_for_it() {
+    let (f, s) = made(false, |_| {
+        std::thread::sleep(Duration::from_millis(60));
+        says("UNPLAYABLE")
+    });
+    let one = |s: &Arc<Streams>| {
+        let s = s.clone();
+        std::thread::spawn(move || s.resolve(VID, false, 0).is_none())
+    };
+    let (a, b) = (one(&s), one(&s));
+    assert!(a.join().unwrap() && b.join().unwrap());
+    assert_eq!(f.calls.lock().unwrap().len(), CLIENTS.len());
+    // (asked for later, it is looked for again)
+    assert!(s.resolve(VID, false, 0).is_none());
+    assert_eq!(f.calls.lock().unwrap().len(), 2 * CLIENTS.len());
 }

@@ -46,6 +46,7 @@
     </string-array>
     <string name="n_tracks">%d曲</string>
     <string name="connect_message">Spotifyアカウントを連携すると、ここにあなたの音楽が表示されます。</string>
+    <string name="connect_again">Spotifyのログインが切れました。もう一度ログインしてください</string>
     <string name="connect_spotify">Spotifyと連携</string>
     <string name="exp_refresh">更新</string>
     <string name="lib_playlists">プレイリスト</string>

@@ -156,22 +156,26 @@ internal fun Living(life: PageLife, modifier: Modifier, content: @Composable Box
 /**
  * Frame times (ms) for what moves on a page by itself while [on]: the bars of the song playing, the light over stand-ins,
  * a turning arc. The clock holds while its page is on its way or under another one, so that the page then is a picture
- * that needs no drawing (docs/ALBUM_STUTTER_PLAN.md S2), and goes on from there. 0 before the first frame.
+ * that needs no drawing (docs/ALBUM_STUTTER_PLAN.md S2), and goes on from there. 0 before the first frame. [step]: ms
+ * between two of them (0: each frame the screen has).
  */
 @Composable
-internal fun rememberPageClock(on: Boolean = true): LongState {
+internal fun rememberPageClock(on: Boolean = true, step: Long = 0): LongState {
     val life = LocalPageLife.current
     val now = remember { mutableLongStateOf(0L) }
-    if (on) LaunchedEffect(life) {
+    if (on) LaunchedEffect(life, step) {
         // (the time it held, left out)
         var held = 0L
         snapshotFlow { life?.stands != false }.collectLatest { stands ->
             if (!stands) return@collectLatest
             var first = true
-            while (true) withInfiniteAnimationFrameMillis { t ->
-                if (first && now.longValue != 0L) held = (t - now.longValue - FRAME_MS).coerceAtLeast(0L)
-                first = false
-                now.longValue = t - held
+            while (true) {
+                if (step > 0) kotlinx.coroutines.delay(step)
+                withInfiniteAnimationFrameMillis { t ->
+                    if (first && now.longValue != 0L) held = (t - now.longValue - FRAME_MS).coerceAtLeast(0L)
+                    first = false
+                    now.longValue = t - held
+                }
             }
         }
     }

@@ -367,7 +367,14 @@ object ClipPlace {
                 */
                val lines: List<Float> = emptyList(),
                /** The one of [lines] between the lyrics' preview and the title ([titleLine]); null: the plateau's top is the line. */
-               val title: Float? = null)
+               val title: Float? = null,
+               /**
+                * A tablet's pane beside the pages in its wide form (12-25): it stands as the 폴드 울트라's whole window does, so a clip
+                * does too ([CanvasFit.plateFloor]). By [split]'s rule a 9:16 one filled 931dp and showed half of its height.
+                */
+               val wide: Boolean = false) {
+        internal fun of(share: Float) = Rest(col, plateau, weight * share, split, inColumn, cover, lines, title, wide)
+    }
 
     /** The resting ends round [p]: [now] where it is at rest, else each laid out by [layout]. */
     fun restsOf(p: com.oneuibook.siren.next.state.Progress, now: PlayerLayout,
@@ -383,9 +390,16 @@ object ClipPlace {
         val col = (r.clipStage ?: r.stage)?.offset(-o.l, -o.t) ?: Box(0f, 0f, o.w, o.h)
         val pl = r.plateau.offset(-o.l, -o.t)
         val here = CanvasFit.plateauIn(col, pl) != null
-        Rest(col, pl, wt, split = splits && q.expand < 0.5f, inColumn = col.w < o.w - 1f, cover = r.cover.offset(-o.l, -o.t),
+        val beside = splits && q.expand < 0.5f
+        val wide = beside && r.form.kind == Classic.Form.V4
+        Rest(col, pl, wt, split = beside && !wide, wide = wide, inColumn = col.w < o.w - 1f, cover = r.cover.offset(-o.l, -o.t),
             lines = if (here) linesOf(r, pl, face, col.w) else emptyList(), title = if (here) titleLine(r, pl, face, col.w) else null)
     }
+
+    /** The same for a pane that is itself between two places it rests in ([ends], SplitShare.ends). */
+    fun restsOf(p: com.oneuibook.siren.next.state.Progress, now: PlayerLayout, splits: Boolean, face: Boolean, ends: List<SplitShare.End>,
+                layout: (com.oneuibook.siren.next.state.Progress, SplitShare.End) -> PlayerLayout): List<Rest> =
+        ends.flatMap { e -> restsOf(p, if (ends.size == 1) now else layout(p, e), splits, face) { q -> layout(q, e) }.map { it.of(e.weight) } }
 
     /**
      * 3.8.3 (user 12-22 17:56 KST "분할선 말인데 버튼 아래보단 그 아래요소와의 중앙점이 더 맞지 않나"): the last line, where a clip
@@ -476,6 +490,7 @@ object ClipPlace {
               /** After 3.13.0: [CanvasFit.centresTall] of the window. */
               centreTall: Boolean = false): CanvasFit.Placed =
         mix(rests.map { r ->
+            val plateWide = plateWide || r.wide
             if (!still && cutTop <= 0 && cutBottom <= 0) return@map clip(r, w, h, centreTall || r.split, plateWide, crops, pos) to r.weight
             if (!still && fillColumn) fillColumn(r, w, h, cutTop, cutBottom, pos)?.let { return@map it to r.weight }
             if (!still && (toTitle || r.split)) toTitle(r, w, h, cutTop, cutBottom, pos, seen = true)?.let { return@map it to r.weight }

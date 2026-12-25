@@ -2,15 +2,23 @@ package com.oneuibook.siren.next.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import com.oneuibook.siren.next.browse.PAGES_AS_PICTURES
+import com.oneuibook.siren.next.browse.PageFlow
 import com.oneuibook.siren.next.state.Panel
 import com.oneuibook.siren.next.state.Progress
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -26,12 +34,6 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     val lyrics = way(0f)
     val sheet = way(0f)
 
-    /**
-     * The queue / info sheet, up, on to its second rest under the status bar (docs/CIDER_MOTION_PLAN.md 8-4): one more swipe up
-     * from the first, one more down or a Back to it again. It goes back to 0 with the sheet ([run]).
-     */
-    val tall = way(0f)
-
     /** The tablet's second pane: out past the right edge → a third of the window (old pane2K). */
     val pane2 = way(0f)
 
@@ -39,37 +41,89 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     val controls = Animatable(1f)
 
     val progress: Progress get() = Progress(open.value.coerceIn(0f, 1f), expand.value.coerceIn(0f, 1f), lyrics.value.coerceIn(0f, 1f),
-        sheet.value.coerceIn(0f, 1f), pane2.value.coerceIn(0f, 1f), controls.value.coerceIn(0f, 1f),
-        tall.value.coerceIn(0f, 1f))
+        sheet.value.coerceIn(0f, 1f), pane2.value.coerceIn(0f, 1f), controls.value.coerceIn(0f, 1f))
 
-    /** The controls to [to]: away in [CONTROLS_OUT_MS], back in [CONTROLS_IN_MS] (plan B2). */
-    suspend fun runControls(to: Float) {
+    /**
+     * The controls to [to]: away in [CONTROLS_OUT_MS], back in [CONTROLS_IN_MS] (plan B2). [overVideo]: over a video in the
+     * whole window, where the lyric line and they take turns, each with its own easing ([com.oneuibook.siren.next.layout.VideoPlace.big]).
+     */
+    suspend fun runControls(to: Float, overVideo: Boolean = false) {
         if (controls.value == to) return
-        val ms = if (to < controls.value) CONTROLS_OUT_MS else CONTROLS_IN_MS
-        controls.animateTo(to, tween(maxOf(1, (ms * abs(to - controls.value)).toInt()), easing = EASE))
+        val out = to < controls.value
+        val ms = if (overVideo) { if (out) VIDEO_OUT_MS else VIDEO_IN_MS } else if (out) CONTROLS_OUT_MS else CONTROLS_IN_MS
+        controls.animateTo(to, tween(maxOf(1, (ms * abs(to - controls.value)).toInt()), easing = if (overVideo) androidx.compose.animation.core.LinearEasing else EASE))
     }
 
     /**
      * Runs [a] to [to] on its spring ([springOf]), taking the finger's speed on ([velocity], progress a second; none given:
      * its own at the moment): nothing changes pace as the finger lifts or as it is turned back on its way, and a tap starts
-     * it from rest.
+     * it from rest, the player itself once its pictures are made ([ready]).
      */
     fun run(a: Animatable<Float, *>, to: Float, velocity: Float? = null): kotlinx.coroutines.Job {
-        // (the sheet let down from its second rest goes all the way at once)
-        if (a === sheet && to <= 0f && tall.targetValue > 0f) scope.launch { go(tall, 0f) }
         if (held === a) held = null
-        return scope.launch { go(a, to, velocity) }
+        val asked = clock()
+        return scope.launch { go(a, to, velocity, asked) }
     }
 
-    private suspend fun go(a: Animatable<Float, *>, to: Float, velocity: Float? = null) {
-        // (the frame record keeps each kind of movement apart; one that is there already has no frames)
-        val m = if (a.value == to) 0L else com.oneuibook.siren.next.ci.FrameStats.moveBegan(nameOf(a, to > a.value))
-        // (and what can wait does, look/Moving; the player comes over the pages as it opens or takes the whole window)
-        val moves = a.value != to; val covers = moves && to > a.value && (a === open || a === expand)
+    /** The time of the frames ([androidx.compose.runtime.withFrameNanos]). */
+    internal var clock: () -> Long = System::nanoTime
+
+    private suspend fun go(a: Animatable<Float, *>, to: Float, velocity: Float? = null, asked: Long = clock()) = coroutineScope {
+        val from = a.value; val v = velocity ?: a.velocity
+        val moves = from != to; val rests = velocity == null && (from == 0f || from == 1f)
+        // (what can wait does, look/Moving; the player comes over the pages as it opens or takes the whole window)
+        val covers = moves && to > from && (a === open || a === expand)
         if (moves) com.oneuibook.siren.next.look.Moving.begin(covers)
-        try { a.animateTo(to, springOf(a), initialVelocity = velocity ?: a.velocity) }
-        finally { if (moves) com.oneuibook.siren.next.look.Moving.end(covers); com.oneuibook.siren.next.ci.FrameStats.moveEnded(m) }
+        val me = Any()
+        var m = 0L
+        try {
+            val at = if (moves && rests && a === open && PAGES_AS_PICTURES && !com.oneuibook.siren.next.look.Without.AHEAD.now) ready(me, to, asked) else null
+            // (the frame record keeps each kind of movement apart; one that is there already has no frames. It is told where on
+            // its way the movement is: the clock starts with the next frame, or did with the one it was ready on. From rest at
+            // one end: how long after the tap)
+            if (a.value != to) m = com.oneuibook.siren.next.ci.FrameStats.moveBegan(nameOf(a, to > from))
+            fun started(start: Long) = com.oneuibook.siren.next.ci.FrameStats.moveStarted(m, start, (start - asked).coerceAtLeast(0L).takeIf { rests }) { ns ->
+                com.oneuibook.siren.next.browse.Grow.share(ns / 1e9f, springOf(a).stiffness, v / (to - from)) }
+            if (m != 0L) { if (at != null) started(at) else launch(start = CoroutineStart.UNDISPATCHED) { withFrameNanos { started(it) } } }
+            a.animateTo(to, springOf(a), initialVelocity = v) { if (making === me && value != from) making = null }
+        } finally {
+            if (making === me) making = null
+            if (moves) com.oneuibook.siren.next.look.Moving.end(covers)
+            com.oneuibook.siren.next.ci.FrameStats.moveEnded(m)
+        }
     }
+
+    /**
+     * docs/PLAYER_STUTTER_PLAN.md T1: the player asked to go to [to], from rest at the other end, stands where it is until what
+     * goes with it is made: the pages' picture, the plateau's, the strip's and the shut player itself ([ahead]). They were
+     * made in the first frames of the way while its spring's clock ran, so the way was first seen well on its way. Gives the
+     * frame the clock starts on: the first to come on time ([PageFlow.onTime]) after one on which the pictures were there
+     * and drawn, and [LIMIT_NS] after the tap at the latest. [open] is already on its way to [to] for everyone who asks;
+     * whatever else moves it meanwhile, a finger or a turn back, ends the wait.
+     */
+    private suspend fun CoroutineScope.ready(me: Any, to: Float, asked: Long): Long {
+        making = me
+        // (it holds its value; the spring then takes over from it on the frame it had last, which is the one it was ready on)
+        val hold = launch(start = CoroutineStart.UNDISPATCHED) { open.animateTo(to, snap(delayMillis = Int.MAX_VALUE)) }
+        var since = asked; var last = 0L; var gap = 0L; var frames = 0; var on = false
+        while (!on && hold.isActive) withFrameNanos { now ->
+            if (frames == 0) since = minOf(asked, now)
+            // (composed and drawn within the first frame; the render thread's part of that shows in when the third one comes)
+            on = frames >= 2 && PageFlow.onTime(now - last, gap, hz) || frames >= 1 && now - since >= LIMIT_NS
+            if (frames > 0) gap = now - last
+            last = now; frames++; beat++
+        }
+        if (hold.isCancelled) throw CancellationException("moved by something else")
+        return last
+    }
+
+    /** Whose wait it is ([ready]); null: nothing is made ready. */
+    private var making by mutableStateOf<Any?>(null)
+    /** Goes up on each frame of the wait: the player is drawn on every one, so that a late one shows. */
+    var beat by mutableIntStateOf(0)
+        private set
+    /** Refreshes a second of the display; the screen sets it. */
+    var hz = 60f
 
     /** The movement's name in the frame record; [up]: null under a finger. */
     private fun nameOf(a: Animatable<Float, *>, up: Boolean?): String {
@@ -77,7 +131,6 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
         return when {
             a === lyrics -> way("lyrics", "open", "close")
             a === sheet -> way("panel", "up", "down")
-            a === tall -> way("panel's second rest", "up", "down")
             a === expand -> way("whole window", "in", "out")
             a === pane2 -> way("second pane", "in", "out")
             else -> way("player", "open", "close")
@@ -87,10 +140,11 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     /**
      * The shut player is drawn where it will stand, all but unseen ([AHEAD_ALPHA]), for a frame (3.15.0, number 2 of the
      * ideas of 12-23). Shut, it is laid out under the window's foot, where the GPU leaves it out, so its cover, its
-     * mirror and its letters went up to it in the first frame of the opening. The screen reads it as it draws.
+     * mirror and its letters went up to it in the first frame of the opening. The screen reads it as it draws. True too
+     * while the player is made ready to open or to close ([ready]): what is a picture on the way is one already.
      */
-    var ahead by mutableStateOf(false)
-        private set
+    val ahead: Boolean get() = early || making != null
+    private var early by mutableStateOf(false)
     private var aheadJob: kotlinx.coroutines.Job? = null
 
     /** A finger is down on the music bar: the player may open next ([ahead]). */
@@ -98,19 +152,21 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
         if (open.value > 0f || open.isRunning || aheadJob?.isActive == true || com.oneuibook.siren.next.look.Without.AHEAD.now) return
         aheadJob = scope.launch {
             val m = com.oneuibook.siren.next.ci.FrameStats.moveBegan("player drawn ahead")
-            ahead = true
+            early = true
             // (the first is given as this frame, or the next, begins, the second as the one after it does: one is drawn)
-            try { repeat(2) { androidx.compose.runtime.withFrameNanos { } } } finally { ahead = false; com.oneuibook.siren.next.ci.FrameStats.moveEnded(m) }
+            try { repeat(2) { androidx.compose.runtime.withFrameNanos { } } } finally { early = false; com.oneuibook.siren.next.ci.FrameStats.moveEnded(m) }
         }
     }
 
-    private fun springOf(a: Animatable<Float, *>) = if (a === sheet || a === tall || a === lyrics) PANEL_SPRING else PLAYER_SPRING
+    private fun springOf(a: Animatable<Float, *>) = if (a === sheet || a === lyrics) PANEL_SPRING else PLAYER_SPRING
 
     // What a finger has hold of, and where the finger has it. The value itself follows a little later ([dragTo]'s launch):
     // when a frame is late, the last moves and the lift come in together, and the value is still where it was before them
     // (3.16.0's update check: the song info pulled two thirds of the way up fell back down).
     private var held: Animatable<Float, *>? = null
     private var heldAt = 0f
+    /** It was open, or on its way there, as the finger took it. */
+    private var heldOpen = false
 
     /** Where [a] is asked to be: where the finger has it, else its value. */
     fun at(a: Animatable<Float, *>): Float = if (held === a) heldAt else a.value
@@ -121,6 +177,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     /** A finger has [a] at [to]. */
     fun dragTo(a: Animatable<Float, *>, to: Float): kotlinx.coroutines.Job {
         val there = to.coerceIn(0f, 1f)
+        if (held !== a) heldOpen = a.targetValue >= 1f
         held = a; heldAt = there
         com.oneuibook.siren.next.ci.FrameStats.moveTouched(nameOf(a, null))
         com.oneuibook.siren.next.look.Moving.step()
@@ -130,8 +187,9 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     /** The finger let go at [velocity] (progress units a second): to the end it was flung to, else the nearer one. */
     fun release(a: Animatable<Float, *>, velocity: Float): kotlinx.coroutines.Job {
         val to = Settle.target(at(a), velocity)
-        // (the song info or the queue pulled up by hand and let go on its way up is opened as a tap opens it)
-        if (a === sheet && to >= 1f) grow(from = 0)
+        // (the song info or the queue pulled up by hand and let go on its way up is opened as a tap opens it; one that was up
+        // already, pulled down a little and let go, only goes back)
+        if (a === sheet && to >= 1f && !(held === a && heldOpen)) grow(from = 0)
         return run(a, to, velocity)
     }
 
@@ -312,17 +370,14 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
      */
     fun toggleSheet() {
         if (pick(Panel.QUEUE) || besideInFull(Panel.QUEUE)) return
-        if (sheet.targetValue > 0.5f) { if (info) info = false else lower(); return }
+        if (sheet.targetValue > 0.5f) { if (info) info = false else run(sheet, 0f); return }
         queueUp()
     }
-
-    /** The sheet one rest down: from the second to the first, from there shut. */
-    private fun lower() { if (tall.targetValue > 0f) run(tall, 0f) else run(sheet, 0f) }
 
     /** The strip beside its text (old toggleSheet): up with the queue; up already, with either, down. */
     fun sheetUpOrDown() {
         if (pick(Panel.QUEUE)) return
-        if (sheet.targetValue > 0.5f) { lower(); return }
+        if (sheet.targetValue > 0.5f) { run(sheet, 0f); return }
         queueUp()
     }
 
@@ -377,13 +432,13 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     val inner: Boolean get() = second != null || sheet.targetValue > 0f || lyrics.targetValue > 0f
 
     /**
-     * Old NowPlaying.backStep: the second pane, the sheet (one rest down, the song info over the queue first), the lyrics. It comes
+     * Old NowPlaying.backStep: the second pane, the sheet (the song info over the queue first), the lyrics. It comes
      * before the pages' own Back (b32, user "가사에서 뒤로 가기 하고 싶은데 설정만 뒤로 가짐": in the split, with Settings
      * open beside the lyrics, Back went through Settings' pages and never reached the lyrics).
      */
     fun backStep(): Boolean = when {
         second != null -> { closeSecond(); true }
-        sheet.targetValue > 0f -> { if (onePane && info && infoOverQueue) info = false else lower(); true }
+        sheet.targetValue > 0f -> { if (onePane && info && infoOverQueue) info = false else run(sheet, 0f); true }
         lyrics.targetValue > 0f -> { runLyrics(0f); true }
         else -> false
     }
@@ -408,8 +463,12 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
         /** The lyrics page's controls leaving and coming back (plan §1: 300 ms out, 200 ms in). */
         const val CONTROLS_OUT_MS = 300
         const val CONTROLS_IN_MS = 200
+        private const val VIDEO_OUT_MS = 420
+        private const val VIDEO_IN_MS = 320
         /** What the player drawn ahead shows of itself ([ahead]): one step of 255, which is drawn and which no eye sees. */
         const val AHEAD_ALPHA = 1f / 255f
+        /** The longest wait after the tap; then the player goes as it is ([ready]; docs/PLAYER_STUTTER_PLAN.md T1, the plan's pick). */
+        const val LIMIT_NS = 100_000_000L
     }
 }
 

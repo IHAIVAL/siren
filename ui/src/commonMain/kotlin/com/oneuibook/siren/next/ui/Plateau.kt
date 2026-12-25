@@ -5,11 +5,9 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.background
@@ -67,6 +65,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.ci.ciMark
 import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.layout.PlateauRows
@@ -81,6 +80,7 @@ import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import kotlinx.coroutines.flow.collectLatest
 
 /** What the plateau's buttons do. */
 interface PlateauActions {
@@ -154,6 +154,8 @@ fun Plateau(
     lead: com.oneuibook.siren.next.state.Track? = null,
     /** The player it is in is on its way out of the music bar, or back ([pictureWhile]). */
     moves: () -> Boolean = { false },
+    /** How much of the output's name is read beside the card, on the 재생 중 strip, 0 to 1 ([stripNamed]). */
+    named: Float = 0f,
     ground: @Composable () -> Unit = {},
 ) {
     if (box.w <= 1f || box.h <= 1f) return
@@ -171,11 +173,17 @@ fun Plateau(
     // own layer; the composition reads the whole seconds alone)
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     var glowNow by remember { mutableLongStateOf(now) }
+    val unseen by androidx.compose.runtime.rememberUpdatedState(LocalUnseen.current)
     LaunchedEffect(playing) {
         now = SystemClock.elapsedRealtime(); glowNow = now
-        while (playing) withFrameMillis {
+        fun tick() {
             now = SystemClock.elapsedRealtime()
             if (now - glowNow >= GLOW_FRAME_MS) glowNow = now
+        }
+        if (playing) androidx.compose.runtime.snapshotFlow { unseen() }.collectLatest { off ->
+            // (nobody sees it: a look a second, so it is all but right already in the first frame that is seen again)
+            while (off) { withFrameMillis { tick() }; kotlinx.coroutines.delay(UNSEEN_LOOK_MS) }
+            while (true) withFrameMillis { tick() }
         }
     }
     val waveK by animateFloatAsState(if (playing) 1f else 0f, tween(260), label = "wave")
@@ -291,17 +299,10 @@ fun Plateau(
             seekBar(frac(), SeekWave.k(rows.wave, waveK, scrub != null, waveOn), now, scrub != null, nameLift, accent,
                 if (!bare) Color(TRACK) else Color.White.copy(alpha = BareInk.TRACK))
         }
-        // (the bar, whose wave moves by itself, under the rows and not one of their picture)
-        if (!bare) SeekPart()
-        // (§3: the rows over the mirror with the lyric preview's letter shadow, one effect on their layer)
-        Box(Modifier.fillMaxSize().then(if (!bare) Modifier.pictureWhile(moves) else Modifier.graphicsLayer { renderEffect = if (com.oneuibook.siren.next.look.Without.BLUR.now) null else previewShadow(density) })) {
-        if (bare) SeekPart()
         // (3.6.0 item 5: with the face off the letters are white over the cover in either theme: the dark theme's shadow,
         // the faint inks raised (BareInk), the rainbow on its dark-ground basis)
         val darkGround = dark || bare
         val shadow = if (darkGround) Shadow(Color(0x66000000), blurRadius = 5f * density()) else Shadow.None
-        val titleText = words.title
-        Label(titleText, rows[Part.TITLE], fg, shadow, bold = true, mark = "title", flow = true, words = words)
         // (b83 item 1: the raised block has the quality on the artist's row, right after the name, dimmer; the name keeps
         // its room and the quality is shortened first, or left out when under QUALITY_MIN dp is left. 3.6.0: its own part,
         // QUALITY_NAME, that fades in there while the row's QUALITY fades out on its row: nothing crosses the name)
@@ -310,40 +311,54 @@ fun Plateau(
         val qualityOnArtist = qualityNameItem.alpha > 0.01f
         val artistShown = if (!qualityOnArtist || nameLayout == null) artistItem else {
             // (on a remote the name leaves the quality's mark its room)
-            val most = if (!s.output.remote) artistItem.box.w
+            val most = if (!s.output.elsewhere) artistItem.box.w
                 else artistItem.box.w - PlateauRows.QUALITY_GAP - minOf(PlateauRows.QUALITY_REMOTE, artistItem.box.w * PlateauRows.QUALITY_REMOTE_SHARE)
             val textW = if (nameLayout.hasVisualOverflow) most else minOf(most, nameLayout.size.width * artistItem.scale / densityNow)
             artistItem.copy(box = LBox(artistItem.box.l, artistItem.box.t, artistItem.box.l + textW + 1f, artistItem.box.b))
         }
-        Label(artistText, artistShown, fg.copy(alpha = if (!bare) 0.7f else BareInk.ARTIST), shadow, mark = "artist", onTap = actions::artist, words = words)
         // (old FoldBar: its second line, the time too, at 70 %)
         val small = fg.copy(alpha = (if (!bare) 0.6f else BareInk.SMALL) + 0.1f * fk)
-        // (old elapsed / remain: Ui.medium)
-        Label(time(pos), rows[Part.ELAPSED], small, shadow, weight = FontWeight.Medium)
-        // (old FoldBar's time: Ui.regular)
-        // (Settings > 재생 > 남은 시간 대신 전체 길이, old showTotal; the folded card keeps the time left, as old FoldBar)
-        val total = com.oneuibook.siren.next.settings.Looks.showTotal && fk <= 0.5f
-        Label(com.oneuibook.siren.next.settings.Looks.endTime(dur, pos, ::time, total), rows[Part.REMAIN], small, shadow, align = TextAlign.End, weight = if (fk > 0.5f) FontWeight.Normal else FontWeight.Medium)
         // (2.0.1: on the light plateau the quality line is as dark as the artist line, it was as faint as the times)
         val qualityInk = if (darkGround) small else fg.copy(alpha = maxOf(small.alpha, 0.7f))
         val qualityNameShown = if (!qualityOnArtist) qualityNameItem.copy(alpha = 0f) else {
             val l = artistShown.box.r + PlateauRows.QUALITY_GAP
-            if (!s.output.remote && artistItem.box.r - l < PlateauRows.QUALITY_MIN) qualityNameItem.copy(alpha = 0f)
+            if (!s.output.elsewhere && artistItem.box.r - l < PlateauRows.QUALITY_MIN) qualityNameItem.copy(alpha = 0f)
             else qualityNameItem.copy(box = LBox(l, artistItem.box.t, artistItem.box.r, artistItem.box.b))
         }
         // (b105 item 10, user "재생처 표시 글자로 하지 말고 걍 로고로 하면 되잖아": where the song plays from is the
         // service's round mark at the line's head, its name only for TalkBack)
         val qualityLook = QualityLine(com.oneuibook.siren.next.settings.Looks.rainbow, QualityLook.hiRes(Quality.of(s)), fg.copy(alpha = 0.85f), if (darkGround) 0f else 1f - fk)
         val qualityFrom = playingFrom(s)
-        // (another device plays and this one is its remote: its mark and the device's name at the line's head)
-        val qualityRemote = if (s.output.remote) stringResource(R.string.quality_remote, s.output.name) else null
-        val qualitySteps = if (s.output.remote) Quality.remoteLine(s, stringResource(R.string.quality_by_app)) else Quality.line(s)
+        // (another device plays and this one is its remote: its mark at the line's head, and the device's name where nothing
+        // else on the player says it, user 12-25 "출력 디바이스 음질줄에 왜 또나오는거더라": the strip, or with the strip off
+        // the artist's line, whose right end it is on the full card; one row has the output's icon alone)
+        val qualityRemote = if (s.output.elsewhere) stringResource(R.string.quality_remote, s.output.name) else null
+        val byApp = stringResource(R.string.quality_by_app)
+        val onCard = if (form.bare && !line) 1f else named
+        fun qualitySteps(elsewhere: Float) = if (s.output.remote) Quality.remoteLine(s, byApp, NameOnce.here(elsewhere)) else Quality.line(s)
+        fun PlateauRows.Item.turned(elsewhere: Float) = if (s.output.elsewhere) copy(alpha = alpha * NameOnce.alpha(elsewhere)) else this
+        val qualityBadge = if (QualityBadge.wired && !s.output.remote) stringResource(R.string.wired_lossless) else null
+        @Composable fun QualityPart() {
         // (the two never show at once: one is gone in the first 40 % of a movement, the other comes in the last 40 %)
-        FitLabel(qualitySteps, qualityItem, qualityInk, shadow, center = 1f - compact, onClick = actions::quality,
-            look = qualityLook, logo = Quality.source(s), logoName = qualityFrom, remote = qualityRemote)
+        FitLabel(qualitySteps(onCard), qualityItem.turned(onCard), qualityInk, shadow, center = 1f - compact, onClick = actions::quality,
+            look = qualityLook, logo = Quality.source(s), logoName = qualityFrom, remote = qualityRemote, badge = qualityBadge)
         // (it goes and comes with the name before it: its place is where that name ends)
-        FitLabel(qualitySteps, qualityNameShown, fg.copy(alpha = 0.5f), shadow, center = 0f, onClick = actions::quality,
-            look = qualityLook, logo = Quality.source(s), logoName = qualityFrom, remote = qualityRemote, words = words)
+        FitLabel(qualitySteps(named), qualityNameShown.turned(named), fg.copy(alpha = 0.5f), shadow, center = 0f, onClick = actions::quality,
+            look = qualityLook, logo = Quality.source(s), logoName = qualityFrom, remote = qualityRemote, badge = qualityBadge, words = words)
+        }
+        // (the bar, whose wave moves by itself, under the rows and not one of their picture)
+        if (!bare) SeekPart()
+        @Composable fun RowsPart() {
+        val titleText = words.title
+        Label(titleText, rows[Part.TITLE], fg, shadow, bold = true, mark = "title", flow = true, words = words)
+        Label(artistText, artistShown, fg.copy(alpha = if (!bare) 0.7f else BareInk.ARTIST), shadow, mark = "artist", onTap = actions::artist, words = words)
+        // (old elapsed / remain: Ui.medium)
+        Label(time(pos), rows[Part.ELAPSED], small, shadow, weight = FontWeight.Medium)
+        // (old FoldBar's time: Ui.regular)
+        // (Settings > 재생 > 남은 시간 대신 전체 길이, old showTotal; the folded card keeps the time left, as old FoldBar)
+        val total = com.oneuibook.siren.next.settings.Looks.showTotal && fk <= 0.5f
+        Label(com.oneuibook.siren.next.settings.Looks.endTime(dur, pos, ::time, total), rows[Part.REMAIN], small, shadow, align = TextAlign.End, weight = if (fk > 0.5f) FontWeight.Normal else FontWeight.Medium)
+        if (!bare) QualityPart()
         val on = fg
         if (line) {
             fun ink(p: com.oneuibook.siren.next.state.Panel) = if (panel == p) Color.White else fg
@@ -387,6 +402,10 @@ fun Plateau(
                 if (!bare) Color(TRACK) else Color.White.copy(alpha = BareInk.TRACK), fg)
         }
         }
+        if (!bare) Box(Modifier.fillMaxSize().pictureWhile(com.oneuibook.siren.next.look.Without.PLATEAU_PICTURE, moves)) { RowsPart() }
+        // (§3: the rows over the mirror with the lyric preview's letter shadow, round what moves by itself too: the bar's
+        // wave and the quality's rainbow)
+        else Shaded(MovingRows.reach(bar, qualityItem, qualityNameShown, words, densityNow), { SeekPart(); QualityPart() }) { RowsPart() }
     }
 }
 
@@ -399,8 +418,12 @@ fun Plateau(
 private fun VolumeBar(item: PlateauRows.Item, actions: PlateauActions, icon: Color, accent: Color, track: Color, thumb: Color) {
     var level by remember { mutableFloatStateOf(actions.volume()) }
     var drag by remember { mutableStateOf<Float?>(null) }
+    val unseen by androidx.compose.runtime.rememberUpdatedState(LocalUnseen.current)
     LaunchedEffect(actions) {
         while (true) {
+            // (nobody sees it, or the app is off the screen, where no frame comes: nothing is asked)
+            untilSeen { unseen() }
+            withFrameMillis { }
             if (drag == null) level = actions.volume()
             kotlinx.coroutines.delay(VOLUME_POLL_MS)
         }
@@ -492,6 +515,8 @@ internal object BareShade {
 const val PAL_BLEND_MS = ClipShow.SWITCH_MS
 /** The face glow's frame step: about 30 a second (frame report A). */
 private const val GLOW_FRAME_MS = 33L
+/** How often the clock of a player nobody sees is looked at. */
+private const val UNSEEN_LOOK_MS = 1000L
 internal const val RIM = 0x5CFFFFFF
 /** The old info card's corner (GlassChip card: 22dp). */
 internal const val PLATEAU_R = 22f
@@ -571,7 +596,7 @@ private fun DrawScope.seekBar(frac: Float, wave: Float, now: Long, thick: Boolea
         val light = mix(accent, Color.White, 0.5f)
         val cols = listOf(light.copy(alpha = 112 / 255f), Color.White.copy(alpha = 144 / 255f), accent.copy(alpha = 144 / 255f))
         for (layer in 0 until 3) {
-            val amp = min(23f.dp.toPx() * (1 - layer * .14f) * wave, len * 0.5f)
+            val amp = min(SeekWave.HEIGHT.dp.toPx() * (1 - layer * .14f) * wave, len * 0.5f)
             drawPath(wavePath(len, y, amp, phase, layer, lift), cols[layer])
         }
     }
@@ -591,6 +616,26 @@ private fun DrawScope.seekBar(frac: Float, wave: Float, now: Long, thick: Boolea
  */
 internal object SeekWave {
     fun k(row: Float, playing: Float, scrubbing: Boolean, on: Boolean): Float = if (!on || scrubbing) 0f else row * playing
+
+    /** The wave's height over the line, dp; what it does under it, and the handle with its glow under a finger, is less. */
+    const val HEIGHT = 23f
+}
+
+/** How far down from the rows' top the ones that move by themselves draw: the bar and the quality line ([Shaded]). */
+internal object MovingRows {
+    /** Round the quality line's box, dp: letters taller than it, and their own soft shadow. */
+    const val LETTERS = 8f
+
+    /** The first and the last px of those that show; null: none does. Read while drawing (the song's line moves there). */
+    fun reach(bar: PlateauRows.Item, quality: PlateauRows.Item, byName: PlateauRows.Item, words: SongWords, density: Float): () -> ClosedFloatingPointRange<Float>? = {
+        var from = Float.MAX_VALUE; var to = -Float.MAX_VALUE
+        fun add(t: Float, b: Float) { from = minOf(from, t); to = maxOf(to, b) }
+        // (a pixel more for soft edges)
+        if (bar.alpha > 0f) add(bar.box.cy - SeekWave.HEIGHT - 1f / density, bar.box.cy + SeekWave.HEIGHT + 1f / density)
+        if (quality.alpha > 0.01f) add(quality.box.t - LETTERS, quality.box.b + LETTERS)
+        if (byName.alpha > 0.01f) { val off = words.off; add(byName.box.t - LETTERS + off, byName.box.b + LETTERS + off) }
+        if (from > to) null else from * density..to * density
+    }
 }
 
 /** One wave layer over the played part (old MediaWave height, eased at both ends). */
@@ -737,13 +782,16 @@ private fun Label(text: String, item: PlateauRows.Item, color: Color, shadow: Sh
         if (TitleFlow.flows(textW, item.box.w)) {
             // (frames are asked only while the title moves; its rest is one timer on the main looper)
             var since by remember(text) { mutableLongStateOf(0L) }
+            val unseen by androidx.compose.runtime.rememberUpdatedState(LocalUnseen.current)
             LaunchedEffect(text, textW, item.box.w) {
                 val pass = TitleFlow.passMs(textW)
                 while (TitleFlow.testMs < 0L) {
                     since = 0L
+                    untilSeen { unseen() }
                     rest(TitleFlow.HOLD_MS)
                     val t0 = withFrameMillis { it } - TitleFlow.HOLD_MS
-                    while (true) { val t = withFrameMillis { it } - t0; if (t >= pass) break; since = t }
+                    // (out of sight it stops where it is, and starts anew from its first letter once it is seen)
+                    while (!unseen()) { val t = withFrameMillis { it } - t0; if (t >= pass) break; since = t }
                 }
             }
             BasicText(text, at.flowing(textW, item.box.w) { if (TitleFlow.testMs >= 0L) TitleFlow.testMs else since }.scaled(item, align),
@@ -853,11 +901,25 @@ internal fun playingFrom(s: com.oneuibook.siren.next.state.PlayerState): String?
     null -> null
 }
 
+/**
+ * The playing device's name on a remote's quality line ([Quality.remoteLine]) by how much of it is read elsewhere on the
+ * player, 0 to 1: there or not, the line's words change while the line is not seen.
+ */
+internal object NameOnce {
+    fun here(elsewhere: Float): Boolean = elsewhere < 0.5f
+    fun alpha(elsewhere: Float): Float = kotlin.math.abs(2f * elsewhere - 1f).coerceIn(0f, 1f)
+}
+
+/** What the quality line can say, the longest first, for the checks (it is drawn, not a text of its own). */
+internal val QualitySteps = androidx.compose.ui.semantics.SemanticsPropertyKey<List<String>>("QualitySteps")
+
 @Composable
 private fun FitLabel(steps: List<String>, item: PlateauRows.Item, color: Color, shadow: Shadow, center: Float, onClick: () -> Unit,
                      look: QualityLine = QualityLine(), logo: com.oneuibook.siren.next.state.Source? = null, logoName: String? = null,
                      /** Another device plays: what its mark at the line's head is called (TalkBack), else null. */
                      remote: String? = null,
+                     /** A small capsule after the words, in the line's own colour ([QualityBadge]). */
+                     badge: String? = null,
                      /** The song's own line it stands on: it moves with that line's change. */
                      words: SongWords? = null) {
     if (item.alpha <= 0.01f || (steps.isEmpty() && logo == null && remote == null)) return
@@ -867,14 +929,15 @@ private fun FitLabel(steps: List<String>, item: PlateauRows.Item, color: Color, 
     // (old PlayerBadge: the rainbow and the shine move 20 frames a second while the line is drawn)
     val moving = look.rainbow || look.hiRes
     var tick by remember { mutableLongStateOf(0L) }
+    val unseen by androidx.compose.runtime.rememberUpdatedState(LocalUnseen.current)
     LaunchedEffect(moving) {
-        while (moving) { withFrameMillis { tick = it }; kotlinx.coroutines.delay(QualityLook.FRAME_MS) }
+        while (moving) { untilSeen { unseen() }; withFrameMillis { tick = it }; kotlinx.coroutines.delay(QualityLook.FRAME_MS) }
     }
     // (old audioBadge: a tap opens the sound popover from it, diff item 17)
     val mark = logo?.let { com.oneuibook.siren.next.browse.SourceMark.of(it) }
     Canvas(Modifier.place(item.box).ciMark("quality").menuAnchor("quality").graphicsLayer { alpha = item.alpha * (words?.seen ?: 1f); translationY = (words?.off ?: 0f) * density }
-        .clickable(remember { MutableInteractionSource() }, null, onClick = onClick)
-        .then(listOfNotNull(remote, logoName).joinToString(", ").let { n -> if (n.isNotEmpty()) Modifier.semantics { contentDescription = n } else Modifier })) {
+        .tap(onClick)
+        .then(listOfNotNull(remote, logoName, badge).joinToString(", ").let { n -> Modifier.semantics { set(QualitySteps, steps); if (n.isNotEmpty()) contentDescription = n } })) {
         tick
         val k = item.scale
         val size = Size(this.size.width / k, this.size.height / k)
@@ -887,7 +950,11 @@ private fun FitLabel(steps: List<String>, item: PlateauRows.Item, color: Color, 
         // the words)
         val rw = if (remote == null) 0f else size1
         fun fits(before: Float) = steps.firstOrNull { measurer.measure(it, style).size.width <= size.width - before }
-        val withMark = fits(rw + (if (remote != null) space else 0f) + (if (mark != null) size1 + space else 0f))
+        // (the capsule takes the words' room, and is left out where not even the shortest of them fits beside it)
+        val bm = badge?.let { measurer.measure(it, TextStyle(color = color, fontSize = (item.textSp * QualityBadge.TEXT).sp, fontWeight = FontWeight.SemiBold), maxLines = 1) }
+            ?.takeIf { fits((if (mark != null) size1 + space else 0f) + it.size.width + QualityBadge.ROOM * density) != null }
+        val bw = if (bm == null) 0f else bm.size.width + QualityBadge.ROOM * density
+        val withMark = fits(rw + (if (remote != null) space else 0f) + (if (mark != null) size1 + space else 0f) + bw)
         val showMark = mark != null && (remote == null || withMark != null || steps.isEmpty())
         val fit = withMark ?: if (remote == null) steps.lastOrNull() ?: "" else fits(rw + space) ?: ""
         val d = if (showMark) size1 else 0f
@@ -895,7 +962,7 @@ private fun FitLabel(steps: List<String>, item: PlateauRows.Item, color: Color, 
         val rg = if (remote == null || (!showMark && fit.isEmpty())) 0f else space
         val m = measurer.measure(fit, style, maxLines = 1)
         val textW = if (fit.isEmpty()) 0 else m.size.width
-        val xr = (size.width - rw - rg - d - gap - textW).coerceAtLeast(0f) / 2 * center
+        val xr = (size.width - rw - rg - d - gap - textW - bw).coerceAtLeast(0f) / 2 * center
         val x0 = xr + rw + rg
         if (remote != null) drawGlyph(Glyph.REMOTE, xr + rw / 2, size.height / 2, rw * QualityLogo.REMOTE, look.base)
         if (mark != null && showMark) {
@@ -907,6 +974,13 @@ private fun FitLabel(steps: List<String>, item: PlateauRows.Item, color: Color, 
         if (fit.isEmpty()) return@scale
         val x = x0 + d + gap
         val at = Offset(x, (size.height - m.size.height) / 2)
+        if (bm != null) {
+            val box = Size(bm.size.width + QualityBadge.PAD * 2 * density, bm.size.height + QualityBadge.TALLER * density)
+            val left = Offset(x + textW + QualityBadge.GAP * density, (size.height - box.height) / 2)
+            drawRoundRect(color.copy(alpha = color.alpha * QualityBadge.EDGE), left, box, androidx.compose.ui.geometry.CornerRadius(box.height / 2),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(QualityBadge.STROKE * density))
+            drawText(bm, topLeft = Offset(left.x + QualityBadge.PAD * density, (size.height - bm.size.height) / 2), alpha = QualityBadge.INK)
+        }
         val w = size.width
         val base = look.base.toArgb()
         when {
@@ -941,6 +1015,23 @@ internal object QualityLogo {
     const val REMOTE = 1.2f
 }
 
+/**
+ * The capsule after the quality line's words (docs/DESIGN.md): 유선 무손실, only for what was measured of the song playing
+ * on this phone (next/…/output/WiredLossless.kt sets it). Not part of the player's state: a remote never shows it.
+ */
+internal object QualityBadge {
+    var wired by mutableStateOf(false)
+    /** Its letters against the line's, dp around them and before it, and how strong its letters and its edge are. */
+    const val TEXT = 0.8f
+    const val PAD = 5.5f
+    const val GAP = 7f
+    const val ROOM = PAD * 2 + GAP
+    const val TALLER = 2.2f
+    const val STROKE = 0.9f
+    const val INK = 0.86f
+    const val EDGE = 0.42f
+}
+
 /** How the quality line looks: the rainbow setting, a high-resolution file's shine, the letters' own colour, the ink (0 dark … 1 light plateau). */
 internal data class QualityLine(val rainbow: Boolean = false, val hiRes: Boolean = false, val base: Color = Color.White, val ink: Float = 0f)
 
@@ -959,7 +1050,7 @@ private fun OutputChip(o: OutputLabel, item: PlateauRows.Item, color: Color, sha
     val name = o.name.ifEmpty { stringResource(R.string.this_phone) }
     val b = item.box
     Box(Modifier.place(LBox(b.l, b.t - 10f, b.r, b.b + 10f)).ciMark("device").menuAnchor("device").testTag(TAG_DEVICE).graphicsLayer { alpha = item.alpha }
-        .clickable(remember { MutableInteractionSource() }, null, onClick = onClick)
+        .tap(onClick)
         .semantics { contentDescription = name }, contentAlignment = Alignment.CenterEnd) {
         val icon = OutputChipLook.iconOf(b.h).dp
         BasicText(name, Modifier.padding(end = icon + OutputChipLook.GAP.dp).scaled(item, TextAlign.End),
@@ -1000,7 +1091,7 @@ private fun Button(item: PlateauRows.Item, g: Glyph, color: Color, glyph: Float,
         Glyph.PLUS, Glyph.HEART -> Haptics.Kind.LIKE; else -> null }
     val view = androidx.compose.ui.platform.LocalView.current
     Box(Modifier.place(item.box).then(if (mark.isEmpty()) Modifier else Modifier.ciMark(mark).menuAnchor(mark)).graphicsLayer { alpha = item.alpha }
-        .clickable(remember { MutableInteractionSource() }, null, onClick = { haptic?.let { Haptics.play(view, it) }; onClick() })
+        .tap(Mark.PLAYER_ICON, desc) { haptic?.let { Haptics.play(view, it) }; onClick() }
         .semantics { contentDescription = desc }, contentAlignment = Alignment.Center) {
         if (under != null) Box(Modifier.fillMaxSize().background(under, androidx.compose.foundation.shape.CircleShape))
         // (the glyph at its own size, old IconView.sizeDp, not its box's share)

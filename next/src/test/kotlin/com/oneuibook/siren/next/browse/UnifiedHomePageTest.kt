@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
+import com.oneuibook.siren.next.spotify.HttpResponse
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ui.Frames
 import org.junit.After
@@ -31,6 +32,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import kotlin.math.roundToInt
 
 /**
  * The unified home and explore as pages (UNIFIED_MODE_PLAN U5): the rows in order with their marks, what Spotify is asked
@@ -92,8 +94,8 @@ class UnifiedHomePageTest {
         File("build/outputs/ui-screens").apply { mkdirs() }.resolve("unified_home_$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    private val twelve = listOf("1  최근 재생", "2  나를 위한 믹스", "3  기분에 맞춰", "4  최근·많이 들은 곡", "5  빠른 선곡", "6  추천 플레이리스트", "7  플레이리스트",
-        "8  새로 나온 음악", "9  오늘의 추천", "10  좋아할 만한 아티스트", "11  차트", "12  최근 추가한 음악")
+    private val thirteen = listOf("1  최근 재생", "2  나를 위한 믹스", "3  다시 듣기 믹스", "4  기분에 맞춰", "5  최근·많이 들은 곡", "6  빠른 선곡", "7  추천 플레이리스트", "8  플레이리스트",
+        "9  새로 나온 음악", "10  오늘의 추천", "11  좋아할 만한 아티스트", "12  차트", "13  최근 추가한 음악")
 
     /** A year of listening on three sources: old favourites, this month's, and a few songs of one artist at night. */
     private fun listened(r: UnifiedHomeRig) {
@@ -115,18 +117,18 @@ class UnifiedHomePageTest {
     }
 
     @Config(sdk = [35], qualifiers = "ko-w411dp-h4400dp-night-mdpi")
-    @Test fun theHomeHasTwelveRowsAndAsksSpotifySevenTimesAtMost() {
-        val r = UnifiedHomeRig("uhp_twelve").also { rig = it }
+    @Test fun theHomeHasThirteenRowsAndAsksSpotifySevenTimesAtMost() {
+        val r = UnifiedHomeRig("uhp_thirteen").also { rig = it }
         val m = r.m
         listened(r)
         m.notePlaying("ytm:MPREb_WHIP", "Whiplash", "https://i/whip.jpg")
         m.notePlaying("lalbum:11", "밤양갱", null)
         show(m)
-        until("the twelve rows") { titles() == twelve }
+        until("the thirteen rows") { titles() == thirteen }
         // (the app's own mixes and playlists wear no mark)
         until("the cards' marks") { tagged(TAG_CARD_MARK).map { said(it).single() }.toSet() == setOf("Spotify", "YouTube Music") }
-        // (one of the app's, then YouTube Music's own, in turn)
-        assertTrue(texts().toString(), "많이 들은 곡 믹스" in texts() && "Siren · 최근 3개월" in texts() && "믹스 1" in texts())
+        // (YouTube Music's own, then the app's)
+        assertTrue(texts().toString(), "많이 들은 곡 믹스" in texts() && "Siren · 최근 3개월" in texts() && texts().indexOf("믹스 1") in 0 until texts().indexOf("많이 들은 곡 믹스"))
         assertTrue("moods, without the podcasts", "휴식" in texts() && "팟캐스트" !in texts())
         println("spotify, first open: ${r.f.sent}")
         assertTrue("seven at most: ${r.f.sent}", r.f.sent.size <= 7)
@@ -138,7 +140,7 @@ class UnifiedHomePageTest {
         shot("phone")
         val sent = r.f.sent.size
         show(m)
-        until("the rows again") { titles() == twelve }
+        until("the rows again") { titles() == thirteen }
         settle()
         assertEquals("opened again: nothing asked", sent, r.f.sent.size)
         assertEquals(4, r.asked.count { it.isNotEmpty() })
@@ -170,7 +172,7 @@ class UnifiedHomePageTest {
 
     /** Each of the new rows alone on the home. */
     @Test fun noneOfTheNewRowsAsksSpotifysDeveloperApi() {
-        for (row in listOf(UnifiedRow.MIXES, UnifiedRow.MOODS, UnifiedRow.LISTS, UnifiedRow.NEW_MUSIC, UnifiedRow.LIKELY, UnifiedRow.RANKINGS)) {
+        for (row in listOf(UnifiedRow.MIXES, UnifiedRow.AGAIN, UnifiedRow.MOODS, UnifiedRow.LISTS, UnifiedRow.NEW_MUSIC, UnifiedRow.LIKELY, UnifiedRow.RANKINGS)) {
             act?.finish(); rig?.close()
             val r = UnifiedHomeRig("uhp_" + row.id).also { rig = it }
             listened(r)
@@ -182,46 +184,124 @@ class UnifiedHomePageTest {
         }
     }
 
-    /** The web player's home, as the core reads it out: two lists made for the user, one of Spotify's editors'. */
-    private class WebHome(private val slowMs: Long = 0) : com.oneuibook.siren.next.spotify.WebCatalog {
+    /**
+     * The web player's home, as the core reads it out: two lists made for the user, one that plays again what was played, one
+     * of Spotify's editors'; [page]: also its page made for the user, without it that one can't be learned.
+     */
+    private class WebHome(private val slowMs: Long = 0, private val page: Boolean = false) : com.oneuibook.siren.next.spotify.WebCatalog {
         val asked = java.util.Collections.synchronizedList(ArrayList<String>())
+        private val daily = (1..6).map { list("37i9dQZF1E35$it", "Daily Mix $it", "Vaundy, yama") }
+        private val again = listOf(list("37i9dQZF1Epa", "On Repeat", "Songs you love"), list("37i9dQZF1Epb", "Repeat Rewind", "Past favourites"))
+        private fun answer(made: List<String>, again: List<String>, lists: List<String>) = org.json.JSONObject("""{"made":{"items":$made},"again":{"items":$again},"lists":{"items":$lists}}""")
         private fun list(id: String, name: String, line: String) = """{"type":"playlist","id":"$id","uri":"spotify:playlist:$id","name":"$name","description":"$line","images":[{"url":"https://i.scdn.co/image/$id","width":300,"height":300}],"owner":{"id":"spotify","display_name":"Spotify"}}"""
-        override fun handles(path: String) = path == SpotifyHome.PATH
+        override fun handles(path: String) = path == SpotifyHome.PATH || path == SpotifyHome.MADE
         override fun usable() = true
         override fun ask(path: String, quick: Boolean): org.json.JSONObject? {
             asked += path; if (slowMs > 0) Thread.sleep(slowMs)
-            return if (path != SpotifyHome.PATH) null else org.json.JSONObject("""{"made":{"items":[${list("37i9dQZF1E35a", "Daily Mix 1", "Vaundy, yama")},${list("37i9dQZEVXcb", "Discover Weekly", "New")}]},"lists":{"items":[${list("37i9dQZF1DXc", "J-Pop Now", "The editors")}]}}""")
+            return when {
+                path == SpotifyHome.PATH -> answer(listOf(list("37i9dQZF1EQj", "J-Pop 믹스", "Ado"), daily[2], list("37i9dQZEVXcb", "Discover Weekly", "New")), again.take(1), listOf(list("37i9dQZF1DXc", "J-Pop Now", "The editors")))
+                page -> answer(daily, again, emptyList())
+                else -> null
+            }
         }
         override fun radio(seedUri: String): String? = null
     }
 
-    /** UNIFIED_GAPS_PLAN UG3: in the rows there are already, after the app's own, and gone with the answer. */
+    /** The titles of what stands in the row [title], in its order. */
+    private fun inRow(title: String): List<String> = texts().let { t ->
+        val at = t.indexOfFirst { Regex("\\d+  " + Regex.escape(title)).matches(it) }
+        if (at < 0) emptyList() else t.drop(at + 1).takeWhile { !Regex("\\d+  .+").matches(it) }
+    }
+    private fun only(m: BrowseModel, vararg rows: UnifiedRow) = UnifiedRow.entries.forEach { m.unifiedHome.set(it, it in rows) }
+
+    /** UNIFIED_GAPS_PLAN UG3, HOME_MIXES_PLAN: what the services made in one row, the app's own and On Repeat in the next; gone with the answer. */
     @Test fun whatSpotifyMadeForTheUserStandsInTheRowsOnlyWhenItAnswers() {
+        val three = listOf("1  나를 위한 믹스", "2  다시 듣기 믹스", "3  추천 플레이리스트")
         val r = UnifiedHomeRig("uhp_web").also { rig = it }
         listened(r)
-        for (row in UnifiedRow.entries) r.m.unifiedHome.set(row, row == UnifiedRow.MIXES || row == UnifiedRow.LISTS)
+        only(r.m, UnifiedRow.MIXES, UnifiedRow.AGAIN, UnifiedRow.LISTS)
         show(r.m)
-        until("the rows without it") { titles() == listOf("1  나를 위한 믹스", "2  추천 플레이리스트") && "믹스 1" in texts() }
-        assertFalse(texts().any { "Daily Mix" in it || "J-Pop Now" in it })
+        until("the rows without it") { titles() == three && "믹스 1" in inRow("나를 위한 믹스") && "많이 들은 곡 믹스" in inRow("다시 듣기 믹스") }
+        assertFalse(texts().any { "Daily Mix" in it || "J-Pop Now" in it || "On Repeat" in it })
         rig?.close()
 
         val r2 = UnifiedHomeRig("uhp_web2").also { rig = it }
         listened(r2)
-        for (row in UnifiedRow.entries) r2.m.unifiedHome.set(row, row == UnifiedRow.MIXES || row == UnifiedRow.LISTS)
+        only(r2.m, UnifiedRow.MIXES, UnifiedRow.AGAIN, UnifiedRow.LISTS)
         val web = WebHome()
         r2.f.spotify.web = web
         show(r2.m)
-        until("Spotify's too") { "Daily Mix 1" in texts() && "J-Pop Now" in texts() }
-        val t = texts()
-        assertTrue("the app's, Spotify's, YouTube Music's: $t", t.indexOf("많이 들은 곡 믹스") < t.indexOf("Daily Mix 1") && t.indexOf("Daily Mix 1") < t.indexOf("믹스 1"))
+        until("Spotify's too") { "Daily Mix 3" in texts() && "J-Pop Now" in texts() }
+        assertEquals(three, titles())
+        val made = inRow("나를 위한 믹스"); val again = inRow("다시 듣기 믹스")
+        assertTrue("Spotify's and YouTube Music's in turn: $made", made.indexOf("J-Pop 믹스") in 0 until made.indexOf("믹스 1") && made.indexOf("믹스 1") < made.indexOf("Daily Mix 3"))
+        assertTrue("the app's first: $again", again.indexOf("많이 들은 곡 믹스") in 0 until again.indexOf("On Repeat"))
+        assertTrue("each in its own row", "On Repeat" !in made && made.none { it.startsWith("Siren · ") })
         assertTrue(tagged(TAG_CARD_MARK).map { said(it).single() }.containsAll(listOf("Spotify", "YouTube Music")))
+        until("the page made for the user, tried") { SpotifyHome.MADE in web.asked }
         show(r2.m)
-        until("again") { "Daily Mix 1" in texts() }
+        until("again") { "Daily Mix 3" in texts() }
         settle()
         assertEquals("asked of the web player once", 1, web.asked.count { it == SpotifyHome.PATH })
         assertEquals("nothing of the developer API", emptyList<String>(), r2.f.sent.filter { it != "GET /me" })
-        tap("Daily Mix 1")
-        assertEquals("spotify:playlist:37i9dQZF1E35a", (r2.m.stack().last() as Route.Detail).item.uri)
+        tap("Daily Mix 3")
+        assertEquals("spotify:playlist:37i9dQZF1E353", (r2.m.stack().last() as Route.Detail).item.uri)
+    }
+
+    /** User 12-25 "스포티파이 공앱은 데일리 믹스랑 다시 듣기 믹스앙 그런것도 있는데": on their home only J-Pop 믹스 and one Daily Mix had come. */
+    @Test fun theDailyMixesStandFirstFromOneOn() {
+        val r = UnifiedHomeRig("uhp_daily", ytm = false).also { rig = it }
+        listened(r)
+        only(r.m, UnifiedRow.MIXES, UnifiedRow.AGAIN)
+        val web = WebHome(page = true)
+        r.f.spotify.web = web
+        show(r.m)
+        until("the six") { inRow("나를 위한 믹스").filter { it.startsWith("Daily") }.let { it.size > 1 && it == (1..it.size).map { n -> "Daily Mix $n" } } }
+        val all = r.m.unifiedHome.picks.spotifyHome()
+        assertEquals((1..6).map { "Daily Mix $it" } + listOf("J-Pop 믹스", "Discover Weekly"), all.made.map { it.title })
+        assertEquals("each once", listOf("On Repeat", "Repeat Rewind"), all.again.map { it.title })
+        settle()
+        assertEquals("each asked once, the home first", listOf(SpotifyHome.PATH, SpotifyHome.MADE), web.asked.toList())
+        assertEquals("nothing of the developer API", emptyList<String>(), r.f.sent.filter { it != "GET /me" })
+    }
+
+    /** Without a service's there is no row of them, and the app's own keep theirs. */
+    @Test fun theAppsOwnMixesStandAloneWithoutTheServices() {
+        val r = UnifiedHomeRig("uhp_alone", ytm = false).also { rig = it }
+        listened(r)
+        only(r.m, UnifiedRow.MIXES, UnifiedRow.AGAIN)
+        show(r.m)
+        until("one row") { titles() == listOf("1  다시 듣기 믹스") && "많이 들은 곡 믹스" in texts() }
+        assertTrue("no mark on them", tagged(TAG_CARD_MARK).isEmpty())
+    }
+
+    /** User 12-25, card "믹스 두 줄": Spotify's own home has the two rows too, of Spotify alone, so without marks. */
+    @Test fun spotifysOwnHomeHasTheTwoRowsOfMixes() {
+        val r = UnifiedHomeRig("uhp_sp_mixes").also { rig = it }
+        listened(r)
+        r.m.pickSource(Source.SPOTIFY)
+        show(r.m)
+        until("under 최근 재생, the app's own alone without the web player") { titles().take(2) == listOf("1  최근 재생", "2  다시 듣기 믹스") && "많이 들은 곡 믹스" in texts() }
+        rig?.close()
+
+        val r2 = UnifiedHomeRig("uhp_sp_mixes2").also { rig = it }
+        listened(r2)
+        r2.m.pickSource(Source.SPOTIFY)
+        HomePrefs.ROWS.forEach { r2.m.homePrefs.set(it, it == "made" || it == "again") }
+        r2.f.spotify.web = WebHome(page = true)
+        show(r2.m)
+        until("both") { titles() == listOf("1  나를 위한 믹스", "2  다시 듣기 믹스") && "Daily Mix 1" in inRow("나를 위한 믹스") && "On Repeat" in inRow("다시 듣기 믹스") }
+        assertTrue("the app's own first", inRow("다시 듣기 믹스").first() == "많이 들은 곡 믹스")
+        assertFalse("nothing of YouTube Music's", "믹스 1" in texts())
+        assertTrue("no marks", tagged(TAG_CARD_MARK).isEmpty())
+        assertEquals("nothing of the developer API", emptyList<String>(), r2.f.sent.filter { it != "GET /me" })
+        shot("spotify_mixes")
+        tap("많이 들은 곡 믹스")
+        assertTrue(played.toString(), Regex("siren:mix:often spotify:track:\\S+ of \\d+").matches(played.single()))
+        // (switched off in the settings, it goes)
+        r2.m.homePrefs.set("again", false)
+        show(r2.m)
+        until("one") { titles() == listOf("1  나를 위한 믹스") }
     }
 
     /** The row is read again when the user's name comes, often while the first answer is on its way. */
@@ -230,17 +310,17 @@ class UnifiedHomePageTest {
         val web = WebHome(slowMs = 300)
         r.f.spotify.web = web
         val got = java.util.concurrent.ConcurrentLinkedQueue<Int>()
-        List(2) { Thread { got += r.m.unifiedHome.picks.spotifyHome(true).made.size }.apply { start() } }.forEach { it.join(10_000) }
-        assertEquals("both have it", listOf(2, 2), got.toList())
+        List(2) { Thread { got += r.m.unifiedHome.picks.spotifyHome(SpotifyHome.PATH).made.size }.apply { start() } }.forEach { it.join(10_000) }
+        assertEquals("both have it", listOf(3, 3), got.toList())
         assertEquals("asked of the web player once", 1, web.asked.count { it == SpotifyHome.PATH })
     }
 
     @Test fun aMixOfTheAppsPlaysAndAMoodAndAChartOpen() {
         val r = UnifiedHomeRig("uhp_open").also { rig = it }
         listened(r)
-        for (row in UnifiedRow.entries) r.m.unifiedHome.set(row, row in setOf(UnifiedRow.MIXES, UnifiedRow.MOODS, UnifiedRow.RANKINGS))
+        for (row in UnifiedRow.entries) r.m.unifiedHome.set(row, row in setOf(UnifiedRow.AGAIN, UnifiedRow.MOODS, UnifiedRow.RANKINGS))
         show(r.m)
-        until("the rows") { titles() == listOf("1  나를 위한 믹스", "2  기분에 맞춰", "3  차트") && "많이 들은 곡 믹스" in texts() }
+        until("the rows") { titles() == listOf("1  다시 듣기 믹스", "2  기분에 맞춰", "3  차트") && "많이 들은 곡 믹스" in texts() }
         shot("open")
         tap("많이 들은 곡 믹스")
         assertTrue(played.toString(), Regex("siren:mix:often \\S+ of \\d+").matches(played.single()))
@@ -266,6 +346,49 @@ class UnifiedHomePageTest {
         until("the card") { act!!.getString(com.oneuibook.siren.next.R.string.connect_spotify) in texts() }
     }
 
+    /**
+     * Code audit 12-25 B: Spotify ends the sign-in (after 180 days, or the user took the app's access away) while a page is
+     * open. The page says so by itself with the way back in, also where another source fills it; signing out does not.
+     */
+    @Test fun aSignInSpotifyEndedAsksToConnectOnEveryHomeAndLibrary() {
+        val r = UnifiedHomeRig("uhp_lapse", account = true).also { rig = it }
+        fun str(id: Int) = act!!.getString(id)
+        val connect = com.oneuibook.siren.next.R.string.connect_spotify
+        val again = com.oneuibook.siren.next.R.string.connect_again
+        val first = listOf(com.oneuibook.siren.next.R.string.connect_message, com.oneuibook.siren.next.R.string.lib_signin)
+        fun end() {
+            r.f.token = { HttpResponse(400, """{"error":"invalid_grant","error_description":"Refresh token expired"}""") }
+            r.f.auth.expire()
+            // (any request of the app's, off the screen's thread)
+            Thread { runCatching { r.f.api.call("GET", "/me/player") } }.apply { start(); join() }
+        }
+        fun back() { r.f.token = { HttpResponse(200, """{"access_token":"AT","refresh_token":"RT","expires_in":3600,"scope":"streaming"}""") }; r.f.signIn(); r.m.refresh++ }
+        fun places() = listOf(BrowseMode.UNIFIED to Tab.HOME, BrowseMode.UNIFIED to Tab.LIBRARY, BrowseMode.SPOTIFY to Tab.HOME, BrowseMode.SPOTIFY to Tab.LIBRARY, BrowseMode.SPOTIFY to Tab.EXPLORE)
+        for ((mode, tab) in places()) {
+            r.m.pickMode(mode); r.m.select(tab)
+            show(r.m)
+            assertFalse("$mode $tab signed in", str(connect) in texts())
+            end()
+            until("$mode $tab: the card") { str(connect) in texts() }
+            assertTrue("$mode $tab: it says why", str(again) in texts())
+            assertTrue("$mode $tab: not the words for a first time", first.none { str(it) in texts() })
+            assertEquals("nobody's name and picture", null, r.m.profile.value)
+            back()
+            until("$mode $tab: the card gone") { str(connect) !in texts() }
+        }
+        r.m.pickMode(BrowseMode.UNIFIED); r.m.select(Tab.HOME)
+        show(r.m)
+        r.m.logout(actions)
+        settle()
+        assertFalse("signed out by the user: the other sources' home, as before", str(connect) in texts())
+        for ((tab, words) in listOf(Tab.HOME to first[0], Tab.LIBRARY to first[1], Tab.EXPLORE to first[0])) {
+            r.m.pickMode(BrowseMode.SPOTIFY); r.m.select(tab)
+            show(r.m)
+            until("$tab: the card of a first time") { str(words) in texts() }
+            assertFalse("$tab: nothing about an ended sign-in", str(again) in texts())
+        }
+    }
+
     @Config(sdk = [35], qualifiers = "ko-w411dp-h9000dp-night-mdpi")
     @Test fun everyRowCanBeSwitchedOn() {
         val r = UnifiedHomeRig("uhp_all").also { rig = it }
@@ -279,6 +402,104 @@ class UnifiedHomePageTest {
         assertEquals("the quick picks stay one row", 1, names.count { it == "빠른 선곡" })
         assertEquals("numbered without a gap in what is asked for", names.size, names.distinct().size)
         shot("all")
+    }
+
+    /** A row that goes sideways: how far (px), and its cards on the screen as they stand (left edge, width); songs and words are none. */
+    private class Sideways(val goes: Float, val cards: List<Pair<Float, Float>>)
+    private fun sideways(): Map<String, Sideways> {
+        val all = nodes().filter { it.layoutInfo.isPlaced }
+        val heads = all.mapNotNull { n -> n.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text?.takeIf { Regex("\\d+  .+").matches(it) }?.let { it.substringAfter("  ") to n.positionInRoot.y } }
+        val rails = all.filter { it.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null }
+        return heads.mapIndexedNotNull { i, (title, y) ->
+            val rail = rails.firstOrNull { it.positionInRoot.y > y && it.positionInRoot.y < (heads.getOrNull(i + 1)?.second ?: Float.MAX_VALUE) } ?: return@mapIndexedNotNull null
+            title to Sideways(rail.config[SemanticsProperties.HorizontalScrollAxisRange].maxValue(), all(rail).filter { it.layoutInfo.isPlaced && it.config.getOrNull(SemanticsActions.OnClick) != null && it.size.height >= 100 }
+                .map { it.positionInRoot.x to it.size.width.toFloat() }.filter { it.first < 411f }.sortedBy { it.first })
+        }.toMap()
+    }
+    /** Whether the row's cards stand as a folding rail's do ([RailGeometry]); false: every one is as wide as the first. */
+    private fun folds(title: String, r: Sideways): Boolean {
+        val full = r.cards.first().second
+        if (r.cards.all { it.second == full }) return false
+        val end = maxOf(4, PAGE_MARGIN - 12)
+        val g = RailGeometry(((r.goes + 411 - PAGE_MARGIN - end + 12) / (full + 12)).roundToInt(), full.toInt(), 12, PAGE_MARGIN, end, 411)
+        assertEquals("$title: as Cider's", g.layout(0f).map { it.left.toFloat() to it.width.toFloat() }, r.cards)
+        return true
+    }
+
+    /** User 12-24 "앨범 스크롤할때 늘어나는 그게 없음": the unified home's rows of covers, of any source, fold at the right edge as Spotify's home's do. */
+    @Config(sdk = [35], qualifiers = "ko-w411dp-h9000dp-night-mdpi")
+    @Test fun everyRowOfCoversFoldsAtItsRightEdge() {
+        val r = UnifiedHomeRig("uhp_folds").also { rig = it }
+        listened(r)
+        UnifiedRow.entries.forEach { r.m.unifiedHome.set(it, true) }
+        // (YouTube Music's mixes alone here are too few to go sideways)
+        r.f.spotify.web = WebHome(page = true)
+        show(r.m)
+        until("the last rows") { titles().any { it.endsWith("내 기기 앨범") } && titles().any { it.endsWith("추천 앨범") } && "Daily Mix 1" in texts() }
+        settle()
+        val rows = sideways().filterValues { it.goes > 0f && it.cards.isNotEmpty() }
+        val (fold, flat) = rows.entries.partition { folds(it.key, it.value) }.let { (a, b) -> a.map { it.key } to b.map { it.key } }
+        println("fold: $fold\nflat: $flat")
+        // (round pictures, songs, words and the charts' tiles stay as they are)
+        val still = listOf("기분에 맞춰", "최근·많이 들은 곡", "빠른 선곡", "좋아할 만한 아티스트", "차트", "좋아요 표시한 곡", "자주 듣는 아티스트", "나의 차트")
+        assertEquals("rows of covers that do not fold", emptyList<String>(), flat - still.toSet())
+        assertEquals("rows that should not", emptyList<String>(), fold.filter { it in still })
+        for (n in listOf("나를 위한 믹스", "다시 듣기 믹스", "추천 플레이리스트", "플레이리스트", "새로 나온 음악", "오늘의 추천", "최근 추가한 음악", "내 기기 앨범")) assertTrue("$n in $fold", n in fold)
+        // (without the row its lists are in, YouTube Music's own shelf of them shows)
+        r.m.unifiedHome.set(UnifiedRow.LISTS, false)
+        show(r.m)
+        until("its shelf") { sideways()["연말연시"]?.cards?.isNotEmpty() == true }
+        assertTrue(folds("연말연시", sideways().getValue("연말연시")))
+        // YouTube Music's own home shows the same shelf, folding too (user 12-25 02:45 KST "ㅇㅇ", asked about that home and the artist page)
+        r.m.pickSource(Source.YTM)
+        show(r.m)
+        until("YouTube Music's own") { sideways()["연말연시"]?.cards?.isNotEmpty() == true }
+        settle()
+        val (own, ownFlat) = sideways().filterValues { it.goes > 0f && it.cards.isNotEmpty() }.entries.partition { folds(it.key, it.value) }.let { (a, b) -> a.map { it.key } to b.map { it.key } }
+        assertEquals(listOf("연말연시"), own)
+        assertEquals("round pictures stay as they are", listOf("비슷한 아티스트"), ownFlat)
+    }
+
+    /** One of the app's own mixes narrowed at the edge shows the middle of its picture, as a cover does: its three covers as large and as they lay. */
+    @Test fun aMixNarrowedAtTheEdgeIsCutNotSqueezed() {
+        val r = UnifiedHomeRig("uhp_mix_cut").also { rig = it }
+        fun mix(k: MixKind) = SirenMix(k, "", (1..3).map { LibraryRow(listOf(BrowseItem("track", "${k.id}$it", "spotify:track:${k.id}$it", "Song $it", image = "https://i.scdn.co/image/${k.id}$it"))) })
+        val (a, b, c, d) = MixKind.entries.map(::mix)
+        act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        act!!.setContent { androidx.compose.foundation.layout.Column {
+            // (the same mix third, at the edge, and first)
+            for (own in listOf(listOf(a, b, c, d), listOf(c, a, b, d))) MixesRow(r.m, actions, com.oneuibook.siren.next.R.string.home_mixes, 1, own, emptyList(), 150.dp)
+        } }
+        val name = act!!.getString(com.oneuibook.siren.next.R.string.mix_missed)
+        val v = act!!.window.decorView
+        fun picture() = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888).also { v.draw(Canvas(it)) }
+        repeat(3) { settle(); picture() }
+        val (cut, whole) = nodes().filter { n -> n.layoutInfo.isPlaced && n.config.getOrNull(SemanticsActions.OnClick) != null && said(n).any { it.startsWith(name) } }.sortedBy { it.positionInRoot.y }
+        assertEquals(150, whole.size.width)
+        assertTrue("narrowed: ${cut.size}", cut.size.width in 40..90 && cut.size.height == 150)
+        val p = picture()
+        var off = 0; var n = 0; val seen = HashSet<Int>()
+        // (above the words; the edges have their own rim and corners)
+        for (y in 6 until 80) for (dx in -(cut.size.width / 2 - 4)..(cut.size.width / 2 - 4)) {
+            fun at(x: androidx.compose.ui.semantics.SemanticsNode) = p.getPixel((x.positionInWindow.x + x.size.width / 2f + dx).toInt(), (x.positionInWindow.y + y).toInt())
+            val i = at(cut); val j = at(whole)
+            seen += j; n++
+            if ((0..2).any { k -> kotlin.math.abs((i shr 8 * k and 255) - (j shr 8 * k and 255)) > 24 }) off++
+        }
+        assertTrue("there is a picture (${seen.size} colours)", seen.size > 20)
+        assertTrue("$off of $n px are not the whole one's middle", off < n / 20)
+    }
+
+    /** Explore's new music is the same row as home's. */
+    @Test fun exploresNewMusicFoldsAsHomesDoes() {
+        val r = UnifiedHomeRig("uhp_explore_folds").also { rig = it }
+        r.m.select(Tab.EXPLORE)
+        show(r.m)
+        until("its rows") { "4  새로 나온 음악" in titles() }
+        settle()
+        val rows = sideways()
+        assertTrue("new music", folds("새로 나온 음악", rows.getValue("새로 나온 음악")))
+        assertFalse("the charts' tiles", folds("차트", rows.getValue("차트")))
     }
 
     @Test fun exploreShowsOneSourceAtATimeAndKeepsTheLastOne() {

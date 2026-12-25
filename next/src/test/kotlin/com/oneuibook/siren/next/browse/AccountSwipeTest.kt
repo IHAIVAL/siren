@@ -116,9 +116,11 @@ class AccountSwipeTest {
         }, Modifier.fillMaxSize(), PaddingValues(top = 32.dp, bottom = 80.dp)) }
         Frames.run(1000)
         // (home's own first load goes on beside the frames, on real threads: its last question is the liked list's, for the
-        // ✓ of the songs heard lately. Unwaited for, it came with the first pull and looked like the pull's own)
+        // ✓ of the songs heard lately. Unwaited for, it came with the first pull and looked like the pull's own. Drawn as it
+        // waits, as on a phone: the row of mixes stands empty until the history is read and then goes, and the rows under it
+        // come up, and ask, only when the page is laid out again)
         var left = 200
-        while ("GET /me/tracks?limit=50" !in f.sent && left-- > 0) Frames.work(1)
+        while ("GET /me/tracks?limit=50" !in f.sent && left-- > 0) { Frames.work(1); shot() }
         assertTrue("home has loaded: ${f.sent}", "GET /me/tracks?limit=50" in f.sent)
         Frames.work()
         val local = f.ctx.getString(R.string.source_local)

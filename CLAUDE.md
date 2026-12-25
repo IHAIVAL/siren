@@ -20,11 +20,20 @@
   - 예외(사용자 결정 2026-12-12 13:28 KST "직접받기 bichird 참고"): Siren Next의 YouTube Music 곡은 YouTube에서 오디오 스트림 주소를 직접 받아 재생합니다(`core/siren-sources/src/ytm/stream.rs`, 앱 쪽 창구는 `next/…/ytm/YtmStream.kt`). 재생만 하고 파일로 저장하지 않으며(메모리 재생 버퍼뿐), 암호화(DRM) 형식은 건너뛰고, 로그아웃 상태로만(쿠키·남의 토큰 없음), 프록시·VPN 없이. BitChord·Echo 등 GPL 앱의 코드는 복사하지 않습니다(방식만 참고).
     - 추가 승인(사용자 카드 2026-12-12 23:39 KST "봇 확인 우회를 직접 승인"): 재생 요청에 익명 방문자 ID(visitorData)를 붙이고 iOS 클라이언트를 예비로 씁니다. 계정·쿠키는 여전히 쓰지 않습니다.
     - 변경(사용자 2026-12-13 "국내는 무료 없다니까?", "bitchord 구현법을 참고해 걍 안되는건 전부", 카드 02:12 KST "InnerTubeX 라이브러리 추가"): 재생 요청은 먼저 사용자 본인의 YouTube Music 로그인 쿠키로 InnerTubeX(`MetrolistGroup/innertubex`, GPL-3.0)를 통해 보내고(Premium 음질), PO 토큰은 숨은 WebView에서 YouTube BotGuard로 만듭니다(`ytm/YtmBotGuard.kt`). 쿠키는 미디어 요청·로그·리포트에 넣지 않습니다. 실패하면 로그아웃 클라이언트로. 이 라이브러리 때문에 Siren Next APK는 GPL-3.0 저작물입니다.
+    - 추가(사용자 카드 2026-12-23 17:29 KST "영상인 곡부터", 계획 `docs/VIDEO_PLAN.md`): YouTube 영상의 화면(화면만 든 스트림)도 같은 조건으로 받아 플레이어에 보여 줍니다. 재생만 하고 저장하지 않으며(메모리 버퍼뿐, 임시 파일 없음), 암호화(DRM) 형식은 건너뛰고, 미디어 요청·로그·리포트에 쿠키를 넣지 않습니다. 봇 확인을 넘는 새 방법은 넣지 않습니다. 정해진 범위는 영상인 곡(동영상·뮤직비디오 항목)이고, 일반 노래·Spotify·내 기기 곡에 영상을 붙이는 것은 따로 정합니다.
+  - 예외(사용자 2026-12-25 03:25 KST "곡 공유할때 캔버스내 움직이는 커버로 영상 만들기"): 곡을 공유할 때 그 곡의 Canvas 클립이나 움직이는 커버(Apple Music의 것, 사용자가 넣은 것)로 소리 없는 MP4를 만들어 사용자가 고른 앱에 넘깁니다(`next/…/share/ShareVideo.kt`). 사용자가 공유를 누를 때와 자가 진단에서만 만들고(자가 진단의 것은 바로 지움), 소리는 넣지 않으며(03:26 KST "아 그러면 뭐 됐음"), 영상을 받는 주소와 토큰의 쓰임은 재생 화면과 같습니다. 암호화(DRM) 형식은 다루지 않습니다.
 - 남의 토큰 사용(Apple Music 웹 플레이어, Cider 서버 등).
   - 예외(사용자 결정 2026-12-12 "bitchord 구현법을 참고해 걍 안되는건 전부", 토큰 카드에 "항상"): Siren Next는 Apple Music
     웹 플레이어(music.apple.com) 스크립트에 들어 있는 익명 토큰(발급자 AMPWebPlay)으로 Apple 카탈로그(`amp-api.music.apple.com`)에서
     움직이는 커버·앨범 설명·아티스트 영상만 읽습니다(`core/siren-sources/src/apple/catalog.rs`, 창구는 `ui/…/art/AppleWeb.kt`). 토큰은 메모리에만 두고(파일·로그·자가진단에 없음)
     카탈로그 호스트에만 보내며, 로그인·사용자 토큰·재생에는 쓰지 않습니다. BitChord 코드는 복사하지 않습니다(방식만 참고).
+- Spotify의 Soloist(PC판에서만, 사용자 카드 2026-12-24 00:00 KST "만들기 시작", 설계 `docs/SOLOIST_PLAN.md`)를 아래 밖으로 쓰는 것. 코드는 `desktop/…/SpotifySoloist.kt`, `SoloistFiles.kt`, `SoloistFetch.kt`.
+  - 프로그램 파일을 저장소·CI·PC zip에 넣지 않습니다. Siren은 사용자가 단추를 누를 때만, Spotify의 주소 하나(`https://soloist-builds.spotifycdn.com/soloist_release_windows_x86_64.zip`)에서 사용자의 PC로 받습니다(사용자 카드 2026-12-24 17:18 KST "누르면 Siren이 받기". 같이 물은 "만료 전에 저절로 받기"는 고르지 않았으므로, 누르지 않은 때에 받는 코드는 두지 않음). 요청에 계정·토큰·키·PC 이름을 넣지 않고, 다른 서버로 넘기면 받지 않습니다. 사용자가 직접 받은 zip을 고르는 길도 남깁니다.
+  - 받은 것이든 고른 것이든 Spotify의 서명을 확인하기 전에는 실행하지 않고, 서명이 없으면 쓰지 않습니다. 파일을 고치거나 뜯어보지 않습니다.
+  - 문서에 있는 명령줄과 WebSocket 명령만 쓰고, 소켓은 `127.0.0.1:0`에만 엽니다. 문서에 없는 `prefs`나 Spotify 내부 서비스에는 쓰지 않습니다.
+  - 사용자의 키는 `setup-api-key`의 표준 입력으로 한 번 넘기고 지웁니다. 저장·로그·리포트에 남기지 않고 `--api-key`는 쓰지 않습니다.
+  - Soloist의 소리를 받거나 분석하거나 저장하지 않고(Windows의 프로그램별 음량만 움직임), Soloist가 쓰는 글은 읽고 버립니다. 로그인·Premium 확인·90일 만료를 우회하지 않습니다.
+  - 기본은 꺼짐이고, Defender를 끄라고 안내하지 않습니다.
 - 원본 저장소 `Bundelldebug/prism-music-android`에 push 또는 PR.
 
 ## 비밀값

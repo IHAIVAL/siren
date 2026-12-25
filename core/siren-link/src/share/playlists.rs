@@ -109,8 +109,10 @@ impl Kind for Lists {
         }
     }
 
-    fn keep(&mut self, key: &str, doc: &Value) {
-        let Some(theirs) = Doc::from_json(doc) else { return };
+    fn keep(&mut self, key: &str, doc: &Value) -> bool {
+        let Some(theirs) = Doc::from_json(doc) else {
+            return false;
+        };
         let copy = Arc::new(Mutex::new(String::new()));
         let (id, copied, around) = (key.to_owned(), copy.clone(), self.around());
         self.home.edit(Box::new(move |lists, now| {
@@ -137,6 +139,7 @@ impl Kind for Lists {
         if !copy.is_empty() && key != LIKED {
             hold(&self.sending).adopt(key, &copy, self.home.now());
         }
+        true
     }
 
     /// Another device's files are looked for again: the library may have been read since, or a server added.

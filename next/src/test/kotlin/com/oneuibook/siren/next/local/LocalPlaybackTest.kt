@@ -2,10 +2,12 @@ package com.oneuibook.siren.next.local
 
 import android.content.Context
 import android.database.MatrixCursor
+import android.os.Looper
 import com.oneuibook.siren.next.state.ContextKind
 import com.oneuibook.siren.next.state.PlayerStore
 import com.oneuibook.siren.next.state.RepeatMode
 import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.scrobble.Listens
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -14,6 +16,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.RuntimeEnvironment
 import java.util.Random
 import java.util.concurrent.Executor
@@ -119,6 +122,33 @@ class LocalPlaybackTest {
         assertEquals(listOf("Song 3", "Song 4"), s.upNext.map { it.title })
         assertEquals(ContextKind.ALBUM, s.context.kind); assertEquals("Album", s.context.name)
         assertTrue(p.owns); assertEquals(1, tookOver)
+    }
+
+    /** A whole list heard through, every second looked at as the app does: each of its songs is one listen (12-25: none was, nothing in the state changes in the middle of a song). */
+    private fun heardThrough(list: List<LocalSong>): List<String> {
+        val listens = Listens(store) { clock }
+        p.play(list, 0, null, "List")
+        for (s in list) {
+            val v = voices.last { it.song.id == s.id && it.song.ytm == s.ytm }
+            repeat(179) { v.at += 1000; tick() }
+            // (not playedOut(): the end of a real song brings no look at its place)
+            v.at = v.dur; v.completed()
+        }
+        return listens.heard
+    }
+
+    @Test fun songsHeardThroughAreScrobbled() = assertEquals(listOf("Song 1", "Song 2", "Song 3"), heardThrough(songs(3)))
+
+    /** (their rows may not say how long they are: the length comes with the stream) */
+    @Test fun ytmSongsHeardThroughAreScrobbled() = assertEquals(listOf("Ytm 1", "Ytm 2"), heardThrough(ytmSongs()))
+
+    @Test fun aSkippedSongIsNotScrobbled() {
+        val listens = Listens(store) { clock }
+        p.play(songs(2), 0, null, "List")
+        repeat(60) { now.at += 1000; tick() }
+        p.next()
+        tick()
+        assertEquals(emptyList<String>(), listens.heard)
     }
 
     /**
@@ -486,6 +516,47 @@ class LocalPlaybackTest {
         assertTrue(p2.owns)
     }
 
+    /**
+     * 12-25 (battery): the whole settings file was written anew every 4 s of a song, for its place alone. The place has a small
+     * file of its own, and comes back as before; also from the settings of an app before this one, and never on another queue.
+     */
+    @Test fun theSongsPlaceIsKeptWithoutWritingAllTheSettings() {
+        val place = app.getSharedPreferences("local_place_test", Context.MODE_PRIVATE).also { it.edit().clear().commit() }
+        val all = songs()
+        library = PhoneLibrary(app, Executor { it.run() }, prefs, rows = {
+            MatrixCursor(PhoneLibrary.COLUMNS).apply { all.forEach { addRow(arrayOf<Any?>(it.id, it.title, it.artist, it.album, it.albumId, it.durationMs, it.added, it.trackNo, null)) } }
+        }, permitted = { true })
+        library.load()
+        fun player(s: PlayerStore, own: android.content.SharedPreferences) =
+            LocalPlayback(s, library, prefs, open = { FakeVoice(it).also(voices::add) }, focus = focus, clock = { clock }, place = own)
+        fun back(own: android.content.SharedPreferences) = PlayerStore().let { player(it, own).restore(); it.value.track?.title to it.value.playback.positionMs }
+        p = player(store, place)
+        p.play(library.songs, 2, "lalbum:7", "Album")
+        shadowOf(Looper.getMainLooper()).idle()
+        val written = ArrayList<String?>()
+        val seen = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, k -> written += k }
+        prefs.registerOnSharedPreferenceChangeListener(seen)
+        repeat(61) { now.at += 1000; clock += 1000; p.sync() }
+        shadowOf(Looper.getMainLooper()).idle()
+        prefs.unregisterOnSharedPreferenceChangeListener(seen)
+        assertEquals("settings written in a minute of a song", emptyList<String?>(), written)
+        val song = library.songs[2].title
+        val (title, at) = back(place)
+        assertEquals(song, title)
+        assertTrue("$at", at in 57_000L..61_000L)
+        // paused: exactly there
+        p.toggle(); p.sync(); assertEquals(song to 61_000L, back(place))
+        // the next song: the queue is kept with its place, here and there
+        p.next(); assertEquals(library.songs[3].title to 0L, back(place))
+        now.at = 30_000; clock += 5000; p.sync(); assertEquals(library.songs[3].title to 30_000L, back(place))
+        // an app before this one kept it in the settings: there is no small file yet
+        prefs.edit().putLong("lq_pos", 12_000).commit()
+        assertEquals(library.songs[3].title to 12_000L, back(app.getSharedPreferences("local_place_none", Context.MODE_PRIVATE)))
+        // another queue put in its place (a backup): its own place, not this song's
+        prefs.edit().putInt("lq_index", 0).putLong("lq_pos", 7_000).commit()
+        assertEquals(library.songs[0].title to 7_000L, back(place))
+    }
+
     @Test fun nothingComesBackAfterSpotifyPlayedLast() {
         library.load()
         p.play(songs(), 0)
@@ -697,6 +768,70 @@ class LocalPlaybackTest {
         p.soundChanged()
         assertEquals(0.5f, v.vol, 0.001f); assertEquals(0.5f, v.volR, 0.001f)
         ReplayGain.clearForTest()
+    }
+
+    // ---------------------------------------------------------------- 유선 무손실 (docs/WIRED_LOSSLESS_PLAN.md 13.3)
+
+    private class Wired(override var acting: Boolean = false, override var near: Boolean = false, override var pausesUnplugged: Boolean = false) : WiredRules
+
+    @Test fun wiredLosslessLeavesTheSongsLevelAlone() {
+        prefs.edit().putInt(LocalSound.PREF_BALANCE, 50).putBoolean(LocalSound.PREF_FADE_PAUSE, true).commit()
+        val w = Wired()
+        val p = soundPlayer()
+        p.wired = w
+        p.play(songs(), 0)
+        val v = now
+        assertEquals(0.5f, v.vol, 0.001f); assertEquals(1f, v.volR, 0.001f)
+        w.acting = true
+        p.soundChanged()
+        assertEquals("no balance", 1f, v.vol, 0f); assertEquals(1f, v.volR, 0f)
+        p.setLevel(0.3f)
+        assertEquals("nor the sleep timer's level", 1f, v.vol, 0f)
+        p.toggle()
+        assertFalse("a pause without a fade is one at once", v.on)
+        w.acting = false
+        p.soundChanged()
+        assertEquals("all of it again", 0.15f, v.vol, 0.001f)
+        assertEquals("the settings are kept", 50, prefs.getInt(LocalSound.PREF_BALANCE, 0))
+    }
+
+    @Test fun wiredLosslessJoinsSongsInsteadOfCrossfading() {
+        prefs.edit().putInt(LocalSound.PREF_XFADE, 6).commit()
+        val w = Wired(acting = true, near = true)
+        val p = soundPlayer()
+        p.wired = w
+        p.play(songs(), 0)
+        assertEquals("the next song is opened to follow", 2, voices.size)
+        val a = voices[0]
+        a.at = 176_000
+        runTimers(clock + 600)
+        assertFalse("no crossfade near the end", voices[1].on)
+        assertEquals(1f, a.vol, 0f)
+        // the song that plays does not take part (its rate is not offered), the next of the user's own may
+        w.acting = false
+        p.queueChanged()
+        a.at = 177_000
+        runTimers(clock + 600)
+        assertFalse(voices.drop(1).any { it.on })
+        // no USB device: the crossfade as set
+        w.near = false
+        p.queueChanged()
+        a.at = 177_500
+        runTimers(clock + 600)
+        assertTrue("it crossfades again", voices.last().on)
+    }
+
+    @Test fun wiredLosslessAlwaysPausesWhenThePlugIsPulled() {
+        prefs.edit().putBoolean(LocalPlayback.PREF_UNPLUG, false).commit()
+        val w = Wired()
+        val p = soundPlayer()
+        p.wired = w
+        p.play(songs(), 0)
+        p.onNoisy()
+        assertTrue("the setting says to go on", now.on)
+        w.pausesUnplugged = true
+        p.onNoisy()
+        assertFalse(now.on)
     }
 
     // ---------------------------------------------------------------- 2.5.2 B-5: crossfade exceptions

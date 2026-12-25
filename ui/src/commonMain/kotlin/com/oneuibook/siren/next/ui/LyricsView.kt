@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.ui
 
+import com.oneuibook.siren.next.browse.DeskSide
 import com.oneuibook.siren.next.layout.LyricsLook
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -291,10 +292,12 @@ fun LyricsPage(
     if (lines.none { !it.credit && it.startMs >= 0 }) {
         // (b68 item 15, user "가사 중침 조건: 싱크 없음": the library keeps LIB_INSET inside its view on either side for its
         // lines, header and footer; the plain list does the same, so its letters start where synced ones do)
+        val scroll = rememberScrollState()
         // (the width before the lines: each is broken where it pauses, [LineWrap], as the library breaks synced ones)
         BoxWithConstraints(modifier, propagateMinConstraints = true) {
-            Plain(lines, constraints.maxWidth, style, header, footer, onShare)
+            Plain(scroll, lines, constraints.maxWidth, style, header, footer, onShare)
         }
+        DeskSide(scroll, modifier)
         return
     }
     val lyrics = remember(lines) { LyricsAcc.convert(lines) }
@@ -334,10 +337,10 @@ fun LyricsPage(
 
 /** Lyrics without timing: a plain list to scroll, in a view [width] px wide. */
 @Composable
-private fun Plain(lines: List<Shown>, width: Int, style: LyricsStyle, header: (@Composable () -> Unit)?, footer: (@Composable () -> Unit)?,
+private fun Plain(scroll: androidx.compose.foundation.ScrollState, lines: List<Shown>, width: Int, style: LyricsStyle, header: (@Composable () -> Unit)?, footer: (@Composable () -> Unit)?,
                   onShare: ((List<Shown>, Int) -> Unit)?) {
     val (main, sub) = remember(style) { styles(style) }
-    Column(Modifier.verticalScroll(rememberScrollState())
+    Column(Modifier.verticalScroll(scroll)
         .padding(start = LyricsLook.LIB_INSET.dp, end = LyricsLook.LIB_INSET.dp, top = 8.dp, bottom = 48.dp)) {
         header?.let { Box(Modifier.padding(top = 14.dp)) { it() } }
         val back = backStyle(style)
@@ -442,7 +445,7 @@ fun LyricsPreview(
     // text style's shadow, so on a white cover the sung line had none and was lost)
     val (main, sub) = remember(style) { styles(style) }
     val ink = Color.White
-    SlotFade(slot.key(), modifier) { key, fade ->
+    SlotFade(slot.key(), modifier, still = resting) { key, fade ->
         // (old 12-03 22:24: the library keeps 16dp each side of a line; the line is laid out 32dp wider than the box and
         // 16dp to its left, so its text starts at the box's edge, under the plateau's title)
         val under = remember { CaptionRoom() }
@@ -624,15 +627,17 @@ private fun Fitted(modifier: Modifier, fit: Boolean, shadow: Boolean = false, al
  * both are drawn where they are, and each one's opacity is handed to its content ([Fitted] sets it on the line's own
  * layer, which holds the whole line). Compose's own Crossfade puts each slot in a layer the size of the box, which cut
  * off the part of a line that reaches over the box's top for the length of the change; a box-sized layer here, even
- * one that only modulates alpha, did the same in a software drawing.
+ * one that only modulates alpha, did the same in a software drawing. [still]: nobody sees it, and the next slot is simply there.
  */
 @Composable
-private fun SlotFade(key: Int, modifier: Modifier, content: @Composable (Int, () -> Float) -> Unit) {
+private fun SlotFade(key: Int, modifier: Modifier, still: Boolean, content: @Composable (Int, () -> Float) -> Unit) {
     var cur by remember { mutableIntStateOf(key) }
     var prev by remember { mutableStateOf<Int?>(null) }
     val k = remember { androidx.compose.animation.core.Animatable(1f) }
+    val unseen by rememberUpdatedState(still)
     LaunchedEffect(key) {
         if (key == cur) return@LaunchedEffect
+        if (unseen) { cur = key; k.snapTo(1f); prev = null; return@LaunchedEffect }
         prev = cur
         cur = key
         k.snapTo(0f)

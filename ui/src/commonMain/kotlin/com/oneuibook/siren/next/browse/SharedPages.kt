@@ -52,6 +52,7 @@ import com.oneuibook.siren.next.playlist.CoverImage
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.spotify.SpotifySync
+import com.oneuibook.siren.next.ui.MenuEntry
 import com.oneuibook.siren.next.ui.SirenField
 
 /**
@@ -183,16 +184,12 @@ fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: Padd
     // the page in the cover's colour, the cover across the top (left of the names on a wide page), the round back and ⋮;
     // the counts of each source (or the description) under the name, shuffle · play)
     val cover = p.coverArt().ifEmpty { null }
-    CoverPageFrame(m, p.name, cover, padding, { RoundBarButton(BIcon.MORE_V, "more") { menuOpen = true } }) { form ->
-        item(key = "head") {
-            // (b97, user 12-13 "공용플리에 이 개좆같은 애니메이션 남아있네": laid out for the width the page has on the split's
-            // way, as the other pages' heads)
-            Box(Modifier.fillMaxWidth().splitWidth(form.move).testTag(SharedPages.TAG_DETAIL)) {
-                AlbumHead.Head(cover, null, p.name, "", SharedPages.counts(p, localName) ?: p.desc.ifEmpty { stringResource(R.string.upl_subtitle) },
-                    null, form.wideSide, form.narrowW, form.wideness, {}, null,
-                    { play(0) }, { play((Math.random() * p.tracks.size).toInt(), true) }, null)
-            }
-        }
+    // (how many songs from each source, or what the user wrote of an empty one)
+    val counts = SharedPages.counts(p, localName) ?: p.desc.ifEmpty { stringResource(R.string.upl_subtitle) }
+    if (tabled()) SharedTable(m, a, p, padding, checks, gone, counts, ::play, { rowMenu = it }) { menuOpen = true }
+    else CoverPageFrame(m, AlbumHead.Words(p.name, "", counts, cover,
+        { play(0) }, { play((Math.random() * p.tracks.size).toInt(), true) }), padding, { RoundBarButton(BIcon.MORE_V, "more") { menuOpen = true } },
+        tag = SharedPages.TAG_DETAIL) { form ->
         // (user 12-13 "공용플리 직접 곡추가 기능 => 바로 검색메뉴 호출해서 체크후 추가하기": search opens with check boxes)
         item(key = "add_songs") { AddSongsRow { m.pickSongsFor(p) } }
         if (p.tracks.isEmpty()) item(key = "empty") { Caption(stringResource(R.string.upl_empty)) }
@@ -201,47 +198,48 @@ fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: Padd
                 val it = e.toItem()
                 SharedRow(it, SharedPages.badgeOf(e), it.id in checks, i in gone, { play(i) }) { rowMenu = i }
             }
-            item(key = "count") { Caption(ctx.getString(R.string.n_tracks, p.tracks.size)) }
+            item(key = "count") { Box(form.item) { Caption(ctx.getString(R.string.n_tracks, p.tracks.size)) } }
         }
     }
-    if (menuOpen) OverBars(m, "upl_menu:" + p.id) { Sheet(key = "upl_menu:" + p.id, title = p.name, subtitle = ctx.getString(R.string.n_tracks, p.tracks.size), art = p.coverArt().ifEmpty { null },
-        onClose = { menuOpen = false }) { dismiss ->
-        if (p.tracks.isNotEmpty()) {
-            SheetRow(stringResource(R.string.play), BIcon.PLAY_SMALL) { dismiss(); play(0) }
-            SheetRow(stringResource(R.string.shuffle), BIcon.SHUFFLE) { dismiss(); play((Math.random() * p.tracks.size).toInt(), true) }
-        }
-        SheetRow(stringResource(R.string.upl_pick_open), BIcon.PLUS) { dismiss(); m.pickSongsFor(p) }
-        // (its songs of the user's own music servers, to stay on the phone)
-        val net = com.oneuibook.siren.next.settings.netMusic()
-        val nets = p.tracks.filter { it.local && it.id.startsWith("net.") }.map { it.id.removePrefix("net.") }
-        if (net != null && nets.isNotEmpty()) {
-            val on = nets.all(net.keep::wanted)
-            SheetRow(stringResource(if (on) R.string.net_unkeep else R.string.net_keep), if (on) BIcon.CLOSE else BIcon.DOWNLOAD) {
-                dismiss(); net.keepSongs(nets, !on); m.menu.say(if (on) R.string.net_unkeep_said else R.string.net_keep_said)
+    if (menuOpen) OverBars(m, "upl_menu:" + p.id) {
+        MenuSheet(key = "upl_menu:" + p.id, title = p.name, subtitle = ctx.getString(R.string.n_tracks, p.tracks.size), art = p.coverArt().ifEmpty { null }, rows = buildList {
+            if (p.tracks.isNotEmpty()) {
+                add(MenuEntry(stringResource(R.string.play), BIcon.PLAY_SMALL) { play(0) })
+                add(MenuEntry(stringResource(R.string.shuffle), BIcon.SHUFFLE) { play((Math.random() * p.tracks.size).toInt(), true) })
             }
-        }
-        SheetRow(stringResource(R.string.pl_edit), BIcon.APPEARANCE) { dismiss(); editing = true }
-        SheetRow(stringResource(R.string.cover_set), BIcon.ALBUM) { dismiss(); covering = true }
-        SheetRow(stringResource(R.string.upl_delete), BIcon.CLOSE) { dismiss(); pls.delete(p.id); m.back() }
-    } }
+            add(MenuEntry(stringResource(R.string.upl_pick_open), BIcon.PLUS) { m.pickSongsFor(p) })
+            // (its songs of the user's own music servers, to stay on the phone)
+            val net = com.oneuibook.siren.next.settings.netMusic()
+            val nets = p.tracks.filter { it.local && it.id.startsWith("net.") }.map { it.id.removePrefix("net.") }
+            if (net != null && nets.isNotEmpty()) {
+                val on = nets.all(net.keep::wanted)
+                add(MenuEntry(stringResource(if (on) R.string.net_unkeep else R.string.net_keep), if (on) BIcon.CLOSE else BIcon.DOWNLOAD) {
+                    net.keepSongs(nets, !on); m.menu.say(if (on) R.string.net_unkeep_said else R.string.net_keep_said)
+                })
+            }
+            add(MenuEntry(stringResource(R.string.pl_edit), BIcon.APPEARANCE) { editing = true })
+            add(MenuEntry(stringResource(R.string.cover_set), BIcon.ALBUM) { covering = true })
+            add(MenuEntry(stringResource(R.string.upl_delete), BIcon.CLOSE) { pls.delete(p.id); m.back() })
+        }) { menuOpen = false }
+    }
     rowMenu?.let { i ->
         val e = p.tracks.getOrNull(i) ?: run { rowMenu = null; return@let }
-        OverBars(m, "upl_row") { Sheet(key = "upl_row:$i:" + e.uri, title = e.title, subtitle = e.artist, art = e.art.ifEmpty { null }, onClose = { rowMenu = null }) { dismiss ->
-            SheetRow(stringResource(R.string.play), BIcon.PLAY_SMALL) { dismiss(); play(i) }
-            if (i > 0) SheetRow(stringResource(R.string.pl_move_up), BIcon.CHEVRON_UP) { dismiss(); pls.moveTrack(p.id, i, i - 1) }
-            if (i < p.tracks.size - 1) SheetRow(stringResource(R.string.pl_move_down), BIcon.CHEVRON) { dismiss(); pls.moveTrack(p.id, i, i + 1) }
-            if (e.albumUri.isNotEmpty()) SheetRow(stringResource(R.string.go_album), BIcon.ALBUM) {
-                dismiss()
-                m.open(Route.Detail(if (e.local) BrowseItem(com.oneuibook.siren.next.local.LocalLibrary.TYPE_ALBUM, e.albumUri, e.albumUri, e.album)
-                    else BrowseItem("album", e.albumUri.substringAfterLast(':'), e.albumUri, e.album)))
-            }
-            if (e.artistUri.isNotEmpty()) SheetRow(stringResource(R.string.go_artist), BIcon.ARTIST) {
-                dismiss()
-                if (e.local) m.open(Route.Detail(BrowseItem(com.oneuibook.siren.next.local.LocalLibrary.TYPE_ARTIST, e.artistUri, e.artistUri, e.artist)))
-                else m.open(Route.Artist(BrowseItem("artist", e.artistUri.substringAfterLast(':'), e.artistUri, e.artist)))
-            }
-            SheetRow(stringResource(R.string.pl_remove_track), BIcon.CLOSE) { dismiss(); pls.removeTrack(p.id, i); m.menu.say(R.string.pl_removed) }
-        } }
+        OverBars(m, "upl_row") {
+            MenuSheet(key = "upl_row:$i:" + e.uri, title = e.title, subtitle = e.artist, art = e.art.ifEmpty { null }, rows = buildList {
+                add(MenuEntry(stringResource(R.string.play), BIcon.PLAY_SMALL) { play(i) })
+                if (i > 0) add(MenuEntry(stringResource(R.string.pl_move_up), BIcon.CHEVRON_UP) { pls.moveTrack(p.id, i, i - 1) })
+                if (i < p.tracks.size - 1) add(MenuEntry(stringResource(R.string.pl_move_down), BIcon.CHEVRON) { pls.moveTrack(p.id, i, i + 1) })
+                if (e.albumUri.isNotEmpty()) add(MenuEntry(stringResource(R.string.go_album), BIcon.ALBUM) {
+                    m.open(Route.Detail(if (e.local) BrowseItem(com.oneuibook.siren.next.local.LocalLibrary.TYPE_ALBUM, e.albumUri, e.albumUri, e.album)
+                        else BrowseItem("album", e.albumUri.substringAfterLast(':'), e.albumUri, e.album)))
+                })
+                if (e.artistUri.isNotEmpty()) add(MenuEntry(stringResource(R.string.go_artist), BIcon.ARTIST) {
+                    if (e.local) m.open(Route.Detail(BrowseItem(com.oneuibook.siren.next.local.LocalLibrary.TYPE_ARTIST, e.artistUri, e.artistUri, e.artist)))
+                    else m.open(Route.Artist(BrowseItem("artist", e.artistUri.substringAfterLast(':'), e.artistUri, e.artist)))
+                })
+                add(MenuEntry(stringResource(R.string.pl_remove_track), BIcon.CLOSE) { pls.removeTrack(p.id, i); m.menu.say(R.string.pl_removed) })
+            }) { rowMenu = null }
+        }
     }
     if (editing) OverBars(m, "upl_form:" + p.id) { PlaylistForm(m, p) { editing = false } }
     if (covering) OverBars(m, "upl_cover:" + p.id) {
@@ -306,7 +304,8 @@ private fun SharedRow(it: BrowseItem, badge: Source, liked: Boolean, gone: Boole
     // picture, moving while it plays, and its title in the accent ([TrackRow]))
     val now = LocalNowPlaying.current
     val active = now?.matches(it) == true
-    Row(Modifier.fillMaxWidth().pressable(Press.ROW, onClick, onLong = onMore).padding(start = 20.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+    val way = LocalRowWay.current
+    Row(Modifier.fillMaxWidth().then(way?.width ?: Modifier).pressable(Press.ROW, onClick, onLong = onMore).padding(start = 20.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) {
             Art(it.image, Modifier.size(46.dp), RoundedCornerShape(13.dp), px = 160)
@@ -320,6 +319,7 @@ private fun SharedRow(it: BrowseItem, badge: Source, liked: Boolean, gone: Boole
             BasicText(it.title, style = Type.rowTitle.copy(color = when { gone -> look.text3; active -> look.accent; else -> look.text }), maxLines = 1, overflow = TextOverflow.Ellipsis)
             BasicText(it.subtitle, Modifier.padding(top = 3.5.dp), style = Type.rowSub.copy(color = if (gone) look.text3 else look.text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        RowTail {
         if (liked) Icon(BIcon.CHECK, look.accent, Modifier.size(24.dp), size = 16f)
         // (old sourceBadgeView: the source's colour at 22 % (14 % light) inside, 36 % on the rim, its icon at 12.5dp)
         // (b97, user 12-12 "위에건 유튜브 뮤직인데 스포티 로고로 뜸": each entry's own source; YouTube Music's red play mark)
@@ -328,7 +328,8 @@ private fun SharedRow(it: BrowseItem, badge: Source, liked: Boolean, gone: Boole
             .border(0.75.dp, col.copy(alpha = 0.36f), CircleShape), contentAlignment = Alignment.Center) {
             Icon(when (badge) { Source.LOCAL -> BIcon.NOTE; Source.YTM -> BIcon.PLAY_SMALL; else -> BIcon.SPOTIFY }, col, Modifier.size(15.dp), size = 12.5f)
         }
-        Icon(BIcon.MORE, look.text2, Modifier.size(40.dp).pressable(Press.ICON, onMore), size = 18f)
+        Icon(BIcon.MORE, look.text2, Modifier.size(40.dp).pressable(Press.ICON, onMore, tip = stringResource(R.string.a11y_more)), size = 18f)
+        }
     }
 }
 

@@ -10,6 +10,8 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
@@ -39,6 +41,7 @@ import com.oneuibook.siren.next.ui.RIM
 import com.oneuibook.siren.next.ui.glowFace
 import java.io.File
 import java.io.FileOutputStream
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 
@@ -48,8 +51,8 @@ import kotlin.math.min
  * player's own stage ([Stage]: the album background, the poured cover page, the mirror sheet) and the plateau's own face
  * ([glowFace]), so a picture is of the app as it stands. The sizes are the player's, a picture being a phone's width.
  *
- * [plan] lays a picture out (its height, for the place it will have), [draw] makes it. Both for a worker thread, and any
- * number at a time: nothing is shared between two of them.
+ * [plan] lays a picture out (its height, for the place it will have), [draw] makes it, [parts] makes what a moving one is
+ * put together from ([ShareMotion]). All for a worker thread, and any number at a time: nothing is shared between two of them.
  */
 object ShareCard {
     /** [COVER]: the player with its cover, the lines on the mirror under it. [PAGE]: the lyrics page. [GLASS]: the plateau's card on the album background. */
@@ -61,7 +64,7 @@ object ShareCard {
     data class Words(val title: String, val artist: String, val lines: List<ShareLine> = emptyList())
 
     /** A picture laid out. */
-    class Plan internal constructor(val look: Look, val size: Size, val h: Int, internal val paint: Pen.() -> Unit)
+    class Plan internal constructor(val look: Look, val size: Size, val h: Int, internal val tall: Boolean = false, internal val paint: Pen.() -> Unit)
 
     const val W = 1080
     const val STORY_H = 1920
@@ -90,6 +93,10 @@ object ShareCard {
     private const val OUT = 54
     private const val PIN = 62
     private const val HEAD = 150
+    /** With a tall clip: a card's height (4:5), how far a clip that ends on the picture melts into the ground, the dark under the letters. */
+    private const val TALL_H = 1350
+    private const val MELT = 200f
+    private const val TALL_SHADE = 0.74f
     /** The dark under the letters on a bright cover, the plateau's own ([BareShade]) a little stronger. */
     private const val SHADE = 0.34f
     private const val SHADOW = 0x73000000
@@ -104,15 +111,84 @@ object ShareCard {
         Look.GLASS -> glass(size, words)
     }
 
-    fun draw(p: Plan, art: Art?): Bitmap {
+    fun draw(p: Plan, art: Art?): Bitmap = paint(p, art, ALL).first
+
+    /** What a picture is painted of, from the ground up: the background or the player's cover, the glass card, the small cover with the names and the app's name, the lines. */
+    private const val GROUND = 1
+    private const val FACE = 2
+    private const val HEADER = 4
+    private const val LINES = 8
+    private const val ALL = GROUND or FACE or HEADER or LINES
+
+    /** The parts [which] of [p], and the pen that painted them. */
+    private fun paint(p: Plan, art: Art?, which: Int): Pair<Bitmap, Pen> {
         val b = Bitmap.createBitmap(W, p.h, Bitmap.Config.ARGB_8888)
-        Pen(Canvas(b), art, p.h).run(p.paint)
+        val pen = Pen(Canvas(b), art, p.h, which).apply(p.paint)
         // (whole everywhere: written without transparency)
-        b.setHasAlpha(false)
+        if (which and GROUND != 0) b.setHasAlpha(false)
         // (shown at a third of its size in the picker: its letters stay smooth)
         b.setHasMipMap(true)
-        return b
+        return b to pen
     }
+
+    /** A picture with its clip's place [at] left open, to lie over the clip; [at] may go past the picture's edges, which cut it. */
+    internal class Over(val picture: Bitmap, val at: RectF)
+
+    /** [p] over its clip: a square one in the cover's place, a tall one ([tall]) as the plan has it. All else is as [draw] has it. */
+    internal fun over(p: Plan, art: Art?): Over {
+        val b = Bitmap.createBitmap(W, p.h, Bitmap.Config.ARGB_8888)
+        val pen = Pen(Canvas(b), art, p.h, ALL, open = !p.tall).apply(p.paint)
+        b.setHasMipMap(true)
+        return Over(b, checkNotNull(pen.clipAt))
+    }
+
+    /** A line's place on a picture: its letters [main] at [x], [y], its translation [sub] at [subY]. */
+    internal class Spot(val x: Float, val y: Float, val main: StaticLayout, val sub: StaticLayout?, val subY: Float)
+
+    /**
+     * A picture without its lines, and their places. The glass card, whose lights drift, is not in it either: it goes [at]
+     * its place between [under] and [over] ([face]). The other looks are [under] alone.
+     */
+    internal class Parts(val under: Bitmap, val over: Bitmap?, val at: RectF?, val spots: List<Spot>)
+
+    internal fun parts(p: Plan, art: Art?): Parts {
+        if (p.look != Look.GLASS) return paint(p, art, ALL - LINES).let { (b, pen) -> Parts(b, null, null, pen.spots) }
+        val (under, pen) = paint(p, art, GROUND)
+        return Parts(under, paint(p, art, HEADER).first, pen.cardAt, pen.spots)
+    }
+
+    /** The plateau's card at [at], its lights as they stand at [t] s. [small]: they are drawn on it, [SMALL] times smaller, and from there (they have no edges; a software canvas takes 40 ms for them at full size). */
+    internal fun face(c: Canvas, at: RectF, art: Art?, t: Double, small: Bitmap? = null) {
+        val r = PLATEAU_R * D
+        val colours = (art?.palette ?: Palette.DEFAULT).corners.map { androidx.compose.ui.graphics.Color(it) }
+        fun on(c: Canvas, draw: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit) =
+            CanvasDrawScope().draw(Density(D), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(c), androidx.compose.ui.geometry.Size(at.width(), at.height()), draw)
+        c.save()
+        c.translate(at.left, at.top)
+        if (small != null) {
+            small.eraseColor(0)
+            on(Canvas(small).apply { scale(1f / SMALL, 1f / SMALL) }) { glowFace(colours, t, dark = true) }
+            c.drawRoundRect(0f, 0f, at.width(), at.height(), r, r, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                shader = BitmapShader(small, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(Matrix().apply { setScale(SMALL, SMALL) }) }
+            })
+        }
+        on(c) {
+            if (small == null) {
+                val clip = androidx.compose.ui.graphics.Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, size.width, size.height, CornerRadius(r))) }
+                drawContext.canvas.save()
+                drawContext.canvas.clipPath(clip)
+                glowFace(colours, t, dark = true)
+                drawContext.canvas.restore()
+            }
+            drawRoundRect(androidx.compose.ui.graphics.Color(RIM), Offset(D / 2f, D / 2f), androidx.compose.ui.geometry.Size(size.width - D, size.height - D),
+                CornerRadius(r), Stroke(D))
+        }
+        c.restore()
+    }
+
+    /** What [face] draws the lights of a card at [at] on. */
+    internal fun small(at: RectF): Bitmap = Bitmap.createBitmap(ceil(at.width() / SMALL).toInt(), ceil(at.height() / SMALL).toInt(), Bitmap.Config.ARGB_8888)
+    private const val SMALL = 4f
 
     // ---- the letters ----
 
@@ -143,7 +219,7 @@ object ShareCard {
     private fun Canvas.put(l: StaticLayout, x: Float, y: Float) { save(); translate(x, y); l.draw(this); restore() }
 
     /** The chosen lines, each with its translation under it. */
-    private class Block(lines: List<ShareLine>, w: Int, size: Float, shadow: Boolean, most: Pair<Int, Int> = ROWS[0]) {
+    internal class Block(lines: List<ShareLine>, w: Int, size: Float, shadow: Boolean, most: Pair<Int, Int> = ROWS[0]) {
         private val main = ink(size, 700, Color.WHITE, shadow).apply { letterSpacing = -0.01f }
         private val sub = ink(size * 0.64f, 600, 0xD1FFFFFF.toInt(), shadow)
         private val rows = lines.map { l -> lay(l.text, main, w, most.first) to l.trans?.let { lay(it, sub, w, most.second) } }
@@ -152,14 +228,10 @@ object ShareCard {
         /** How many rows of letters there are in all. */
         val count = rows.sumOf { (a, b) -> a.lineCount + (b?.lineCount ?: 0) }
         val height = rows.sumOf { (a, b) -> a.height + if (b != null) b.height + within else 0 } + between * max(0, rows.size - 1)
-        fun draw(c: Canvas, x: Float, top: Float) {
+        /** Where each line stands, the first at [x], [top]. */
+        fun spots(x: Float, top: Float): List<Spot> {
             var y = top
-            for ((a, b) in rows) {
-                c.put(a, x, y)
-                y += a.height
-                if (b != null) { c.put(b, x, y + within); y += b.height + within }
-                y += between
-            }
+            return rows.map { (a, b) -> Spot(x, y, a, b, y + a.height + within).also { y += a.height + (if (b != null) b.height + within else 0) + between } }
         }
     }
 
@@ -175,7 +247,7 @@ object ShareCard {
     }
 
     /** Title over artist, the title on at most [rows] rows. */
-    private class Names(words: Words, w: Int, title: Float, artist: Float, rows: Int, shadow: Boolean = false) {
+    internal class Names(words: Words, w: Int, title: Float, artist: Float, rows: Int, shadow: Boolean = false) {
         private val t = lay(words.title, ink(title, 700, Color.WHITE, shadow), w, rows, 1.08f)
         private val a = words.artist.takeIf { it.isNotBlank() }?.let { lay(it, ink(artist, 500, 0xBFFFFFFF.toInt(), shadow), w, 1) }
         private val gap = (artist * 0.3f).toInt()
@@ -189,53 +261,81 @@ object ShareCard {
 
     // ---- what they stand on ----
 
-    /** One picture being drawn, [h] tall. */
-    internal class Pen(val c: Canvas, private val art: Art?, private val h: Int) {
+    /** One picture being drawn, [h] tall: the parts of it that are [which]. */
+    internal class Pen(private val c: Canvas, private val art: Art?, private val h: Int, private val which: Int, private val open: Boolean = false) {
+        /** The lines' places, and the glass card's, whether they are drawn or not. */
+        var spots: List<Spot> = emptyList()
+            private set
+        var cardAt: RectF? = null
+            private set
+        /** Where the clip goes: the cover's place if the pen leaves that [open], or a tall clip's. */
+        var clipAt: RectF? = null
+            private set
         private val stage = Stage(still = true) {}
         private val pane = RectF(0f, 0f, W.toFloat(), h.toFloat())
 
         /** The lyrics page's ground: the album background and the cover's page poured over it. No cover: a dark grey. */
         fun back() {
+            if (which and GROUND == 0) return
             if (art != null) return stage.drawBack(c, art.cover, pane, D, pour = 1f, pourAt = RectF(0f, 0f, W.toFloat(), W.toFloat()))
             val dark = Color.rgb((Color.red(NO_COVER) * 0.65f).toInt(), (Color.green(NO_COVER) * 0.65f).toInt(), (Color.blue(NO_COVER) * 0.65f).toInt())
             c.drawRect(pane, Paint().apply { shader = LinearGradient(0f, 0f, 0f, pane.bottom, NO_COVER, dark, Shader.TileMode.CLAMP) })
         }
 
-        /** The player's cover at [at] with its mirror all round, and the soft dark under the letters on a bright one. */
-        fun player(at: RectF) {
-            val art = art ?: return back()
-            stage.draw(c, art.cover, art.sheet, pane, at, D, 0f, phone = true)
-            val k = BareShade.of(art.palette) / BareShade.MAX * SHADE
-            if (k <= 0.01f) return
+        /** A tall clip's place at the picture's width, [ch] tall: the picture's middle row its own where it is the taller, else from the top, melting into the ground at its foot. */
+        fun tall(ch: Float) {
+            val top = min(0f, (h - ch) / 2f)
+            clipAt = RectF(0f, top, W.toFloat(), top + ch)
+            val to = min(top + ch, h.toFloat())
+            c.drawRect(0f, 0f, W.toFloat(), to, Paint().apply {
+                xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
+                if (to < h) shader = LinearGradient(0f, to - MELT, 0f, to, Color.BLACK, Color.TRANSPARENT, Shader.TileMode.CLAMP)
+            })
+        }
+
+        /** The soft dark under the letters over a clip, from [top] down: always at its strongest, as a clip can turn bright at any moment. */
+        fun shade(top: Float) = dark(top, 520f, TALL_SHADE)
+
+        private fun dark(top: Float, over: Float, k: Float) {
             val n = 12
             val dark = IntArray(n + 1) { val t = it / n.toFloat(); (255 * k * t * t * (3f - 2f * t)).toInt() shl 24 }
-            val top = at.bottom - 90f
-            c.drawRect(0f, top, pane.right, pane.bottom, Paint().apply { shader = LinearGradient(0f, top, 0f, top + 210f, dark, null, Shader.TileMode.CLAMP) })
+            c.drawRect(0f, top, pane.right, pane.bottom, Paint().apply { shader = LinearGradient(0f, top, 0f, top + over, dark, null, Shader.TileMode.CLAMP) })
+        }
+
+        private fun open(at: RectF, r: Float) {
+            clipAt = at
+            c.drawRoundRect(at, r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) })
+        }
+
+        /** The player's cover at [at] with its mirror all round, and the soft dark under the letters on a bright one. */
+        fun player(at: RectF) {
+            if (which and GROUND == 0) return
+            val art = art ?: return back()
+            stage.draw(c, art.cover, art.sheet, pane, at, D, 0f, phone = true)
+            if (open) open(at, 0f)
+            val k = BareShade.of(art.palette) / BareShade.MAX * SHADE
+            if (k > 0.01f) dark(at.bottom - 90f, 210f, k)
         }
 
         /** The plateau's card at [at]. */
         fun card(at: RectF) {
-            val r = PLATEAU_R * D
-            c.save()
-            c.translate(at.left, at.top)
-            CanvasDrawScope().draw(Density(D), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(c), androidx.compose.ui.geometry.Size(at.width(), at.height())) {
-                val clip = androidx.compose.ui.graphics.Path().apply {
-                    addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, size.width, size.height, CornerRadius(r)))
-                }
-                drawContext.canvas.save()
-                drawContext.canvas.clipPath(clip)
-                glowFace((art?.palette ?: Palette.DEFAULT).corners.map { androidx.compose.ui.graphics.Color(it) }, 0.0, dark = true)
-                drawContext.canvas.restore()
-                drawRoundRect(androidx.compose.ui.graphics.Color(RIM), Offset(D / 2f, D / 2f), androidx.compose.ui.geometry.Size(size.width - D, size.height - D),
-                    CornerRadius(r), Stroke(D))
-            }
-            c.restore()
+            cardAt = at
+            if (which and FACE != 0) face(c, at, art, 0.0)
         }
+
+        fun lines(b: Block, x: Float, top: Float) {
+            spots = b.spots(x, top)
+            if (which and LINES != 0) for (l in spots) { c.put(l.main, l.x, l.y); l.sub?.let { c.put(it, l.x, l.subY) } }
+        }
+
+        fun names(n: Names, x: Float, top: Float) { if (which and HEADER != 0) n.draw(c, x, top) }
 
         /** The cover, [s] wide, its corners as round as the lyrics page's small one's for its size; none: its empty place. */
         fun cover(x: Float, y: Float, s: Float) {
+            if (which and HEADER == 0) return
             val at = RectF(x, y, x + s, y + s)
             val r = if (s <= THUMB) THUMB_R * s / THUMB else min(THUMB_R * 1.6f, s * 0.07f)
+            if (open) return open(at, r)
             val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
             val b = art?.cover
             if (b == null) {
@@ -252,6 +352,7 @@ object ShareCard {
 
         /** The app's name, its letters standing on [base]; [right]: ending at [x]. */
         fun mark(x: Float, base: Float, right: Boolean = false, shadow: Boolean = false) {
+            if (which and HEADER == 0) return
             val p = ink(32f, 600, 0x99FFFFFF.toInt(), shadow)
             if (right) p.textAlign = Paint.Align.RIGHT
             c.drawText("Siren", x, base, p)
@@ -274,8 +375,8 @@ object ShareCard {
         return Plan(Look.PAGE, size, if (size == Size.CARD) rest + b.height + 2 * PAD else STORY_H) {
             back()
             cover(PAD.toFloat(), top.toFloat(), THUMB.toFloat())
-            names.draw(c, PAD + THUMB + 36f, top + (THUMB - names.height) / 2f)
-            b.draw(c, PAD.toFloat(), top + THUMB + 64f)
+            names(names, PAD + THUMB + 36f, top + (THUMB - names.height) / 2f)
+            lines(b, PAD.toFloat(), top + THUMB + 64f)
             mark(PAD.toFloat(), top + THUMB + 64f + b.height + 86f)
         }
     }
@@ -289,7 +390,7 @@ object ShareCard {
             return Plan(Look.PAGE, size, s + 2 * PAD) {
                 back()
                 cover(PAD.toFloat(), PAD.toFloat(), s.toFloat())
-                names.draw(c, x, PAD + (s - names.height) / 2f - 14f)
+                names(names, x, PAD + (s - names.height) / 2f - 14f)
                 mark((W - PAD).toFloat(), PAD + s - 4f, right = true)
             }
         }
@@ -300,7 +401,7 @@ object ShareCard {
         return Plan(Look.PAGE, size, STORY_H) {
             back()
             cover(x, top.toFloat(), s.toFloat())
-            names.draw(c, x, top + s + 60f)
+            names(names, x, top + s + 60f)
             mark(x, top + s + 60f + names.height + 90f)
         }
     }
@@ -312,9 +413,9 @@ object ShareCard {
         // (over the first letters, under the last line, and the row of the app's name where the names alone fill the width)
         val rest = 52 + names.height + if (alone) 64 else 44
         fun Pen.letters(b: Block?, top: Float) {
-            b?.draw(c, PAD.toFloat(), top)
+            if (b != null) lines(b, PAD.toFloat(), top)
             val y = top + if (b != null) b.height + 44 else 0
-            names.draw(c, PAD.toFloat(), y)
+            names(names, PAD.toFloat(), y)
             mark((W - PAD).toFloat(), y + names.height + if (alone) 56f else -8f, right = true, shadow = true)
         }
         if (size == Size.CARD) {
@@ -351,9 +452,47 @@ object ShareCard {
             card(at)
             val x = at.left + PIN
             val y = at.top + PIN
-            if (alone) { cover(x, y, w.toFloat()); names.draw(c, x, y + w + 48f) }
-            else { cover(x, y, HEAD.toFloat()); names.draw(c, x + HEAD + 34f, y + (HEAD - names.height) / 2f); b?.draw(c, x, y + over) }
+            if (alone) { cover(x, y, w.toFloat()); names(names, x, y + w + 48f) }
+            else { cover(x, y, HEAD.toFloat()); names(names, x + HEAD + 34f, y + (HEAD - names.height) / 2f); if (b != null) lines(b, x, y + over) }
             mark(x, at.bottom - PIN - 4f)
+        }
+    }
+
+    // ---- a song with a tall clip ----
+
+    /** The looks a song with a tall clip has: the lyrics page has only a small cover, no place for one. */
+    val TALL: List<Look> = Look.entries - Look.PAGE
+
+    /**
+     * A song with a tall clip (a Canvas, the user's own), [cw] × [ch] its picture: it stands as on the player's cover screen,
+     * at the picture's width; [Look.COVER]: the names on it; [Look.GLASS]: the names on the plateau's card.
+     */
+    fun tall(look: Look, size: Size, words: Words, cw: Int, ch: Int): Plan {
+        val h = if (size == Size.STORY) STORY_H else TALL_H
+        val clip = W * ch / cw.toFloat()
+        if (look == Look.GLASS) {
+            val foot = if (size == Size.STORY) STORY_H - STORY_FOOT else h - OUT
+            val at = RectF(OUT.toFloat(), (foot - 2 * PIN - HEAD).toFloat(), (W - OUT).toFloat(), foot.toFloat())
+            // (the app's name at its right end)
+            val names = header(words, (at.width() - 2 * PIN - HEAD - 34 - 120).toInt())
+            return Plan(look, size, h, tall = true) {
+                back()
+                tall(clip)
+                card(at)
+                cover(at.left + PIN, at.top + PIN, HEAD.toFloat())
+                names(names, at.left + PIN + HEAD + 34f, at.top + PIN + (HEAD - names.height) / 2f)
+                mark(at.right - PIN, at.bottom - PIN - 4f, right = true)
+            }
+        }
+        val names = Names(words, W - 2 * PAD, 68f, 46f, 2, shadow = true)
+        val foot = if (size == Size.STORY) STORY_H - STORY_FOOT else h - 64
+        val y = foot - 56f - names.height
+        return Plan(Look.COVER, size, h, tall = true) {
+            back()
+            tall(clip)
+            shade(y - 430f)
+            names(names, PAD.toFloat(), y)
+            mark((W - PAD).toFloat(), foot.toFloat(), right = true, shadow = true)
         }
     }
 
@@ -364,11 +503,11 @@ object ShareCard {
         File(ShareProvider.dir(c), "$name.png").also { f -> FileOutputStream(f).use { check(b.compress(Bitmap.CompressFormat.PNG, 100, it)) } }
     }.getOrNull()
 
-    /** The share sheet for a picture [write] made (read grant on the one picture only), [text] with it. */
+    /** The share sheet for a picture or film in the share folder (read grant on the one file only), [text] with it. */
     fun intent(c: Context, f: File, text: String, title: String): Intent {
         val u = ShareProvider.uriFor(c, f.name)
         val send = Intent(Intent.ACTION_SEND).apply {
-            type = "image/png"
+            type = ShareProvider.typeOf(f.name)
             putExtra(Intent.EXTRA_STREAM, u)
             putExtra(Intent.EXTRA_TEXT, text)
             clipData = ClipData.newRawUri("", u)

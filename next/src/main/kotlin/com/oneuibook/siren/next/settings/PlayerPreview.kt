@@ -158,14 +158,15 @@ internal fun PlayerPreview(modifier: Modifier = Modifier, focus: Boolean = false
                             phone = lay.sheetTravel > 1f, mirror = lay.mirror, dark = dark, radius = lay.coverRadius)
                     }
                     val from = stringResource(R.string.strip_playing_from)
+                    val playsFrom = s.context.name.ifEmpty { track.album }
                     NowStrip(lay.strip.offset(-o.l, -o.t), lay.stripAlpha, lay.stripWide, 0f, art?.cover, from,
-                        s.context.name.ifEmpty { track.album }, label, dark, onTap = {}, onOutput = {}, back = back,
+                        playsFrom, label, dark, onTap = {}, onOutput = {}, back = back,
                         wash = if (Looks.plateauGlow) s.palette.glow.take(2) else null, count = s.context.count,
                         content = lay.stripContent, face = Looks.plateauFace)
                     val pl = lay.plateau
                     Box(Modifier.at(pl)) {
                         Plateau(s, LBox(0f, 0f, pl.w, pl.h), 0f, lay.form, label, Still, dark = dark, face = Looks.plateauFace,
-                            glow = Looks.plateauGlow,
+                            glow = Looks.plateauGlow, named = com.oneuibook.siren.next.ui.stripNamed(lay, playsFrom, label.name),
                             accent = PlayerAccent.animated(app.browse.app, Looks.plateauFace, dark, s.palette.corners.firstOrNull() ?: 0)) {
                             StageGround(art, LBox(o.l - pl.l, o.t - pl.t, o.r - pl.l, o.b - pl.t), { lay.cover.offset(-pl.l, -pl.t) },
                                 phone = lay.sheetTravel > 1f, mirror = lay.mirror, dark = dark)

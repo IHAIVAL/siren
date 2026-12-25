@@ -43,6 +43,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -352,9 +353,10 @@ private fun ArtistWideTop(latest: BrowseItem?, top: List<BrowseItem>, liked: (Br
         val side = (if (cardH > 0.dp) cardH else 240.dp).coerceAtMost(leftW - POPULAR_GAP.dp).coerceAtLeast(120.dp)
         val cardW = (maxWidth - PAGE_MARGIN.dp - side - POPULAR_GAP.dp * 2 - POPULAR_PEEK.dp).coerceAtLeast(200.dp)
         val state = rememberLazyListState()
+        val snap = rememberSnapFlingBehavior(state, SnapPosition.Start)
         LazyRow(state = state, contentPadding = PaddingValues(start = PAGE_MARGIN.dp, end = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(POPULAR_GAP.dp), flingBehavior = rememberSnapFlingBehavior(state, SnapPosition.Start),
-            verticalAlignment = Alignment.Top, modifier = Modifier.testTag(TAG_ARTIST_TOP_PAGES)) {
+            horizontalArrangement = Arrangement.spacedBy(POPULAR_GAP.dp), flingBehavior = snap,
+            verticalAlignment = Alignment.Top, modifier = Modifier.testTag(TAG_ARTIST_TOP_PAGES).mouseRail(state, snap)) {
             item(key = "latest") {
                 Column(Modifier.width(side)) {
                     RowTitle(ctx.getString(R.string.artist_latest), Modifier.testTag(TAG_ARTIST_LATEST_HEAD))
@@ -427,7 +429,7 @@ private fun ReleaseRail(title: String, l: List<BrowseItem>, onAll: () -> Unit, o
         val more = !railFits(l.size, size.value, maxWidth.value)
         Column {
             MoreTitle(title, if (more) onAll else null)
-            Rail(l.take(10), size, 10, key = { it.uri }) { _, r -> ReleaseCard(r, size) { onItem(r) } }
+            Rail(l.take(10), size, 10, key = { it.uri }, scaled = RailWidth.holdsCovers(l)) { _, r -> ReleaseCard(r, size) { onItem(r) } }
         }
     }
 }
@@ -535,7 +537,7 @@ private fun Discography(m: BrowseModel, a: BrowseActions, all: List<BrowseItem>,
             labels.forEachIndexed { i, (res, n) -> if (i == 0 || n > 0) item { Chip(ctx.getString(res), i == filter) { pick(i) } } }
         }
         // (the newest ten of the kind chosen; the ">" by the title opens them all, user 12-07 "확장버튼")
-        Rail(l.take(10), size, 10, key = { it.uri }) { _, it -> ReleaseCard(it, size) { m.openItem(it, a) } }
+        Rail(l.take(10), size, 10, key = { it.uri }, scaled = RailWidth.holdsCovers(l)) { _, it -> ReleaseCard(it, size) { m.openItem(it, a) } }
     }
 }
 
@@ -543,11 +545,13 @@ private fun Discography(m: BrowseModel, a: BrowseActions, all: List<BrowseItem>,
 @Composable
 fun ReleaseCard(it: BrowseItem, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
     val look = LocalLook.current
+    // (in a folding rail the words keep the full card's layout and are cut at its edge, as [SquareCard]'s)
+    val fold = LocalRailCard.current
     val tile = rememberTile(it, 20.dp)
-    Column(Modifier.width(size).pressable(Press.ROW, tile.tap(onClick))) {
+    Column(Modifier.width(size).pressable(Press.ROW, tile.tap(onClick)).then(if (fold != null) Modifier.clipToBounds() else Modifier)) {
         Art(it.image, Modifier.size(size).tile(tile), RoundedCornerShape(20.dp), rim = true)
-        BasicText(it.title, Modifier.fillMaxWidth().padding(top = 8.dp), style = Type.cardTitle.copy(color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        BasicText(it.releaseDate.take(4), Modifier.padding(top = 2.dp), style = Type.cardSub.copy(color = look.text2), maxLines = 1)
+        BasicText(it.title, Modifier.keepRailText(fold).fillMaxWidth().padding(top = 8.dp), style = Type.cardTitle.copy(color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        BasicText(it.releaseDate.take(4), Modifier.keepRailText(fold).padding(top = 2.dp), style = Type.cardSub.copy(color = look.text2), maxLines = 1)
     }
 }
 

@@ -57,12 +57,14 @@ import com.oneuibook.siren.next.browse.Art
 import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.BrowseActions
 import com.oneuibook.siren.next.browse.BrowseItem
+import com.oneuibook.siren.next.browse.DeskSide
 import com.oneuibook.siren.next.browse.LocalBrowseActions
 import com.oneuibook.siren.next.browse.LocalPages
 import com.oneuibook.siren.next.browse.RecapStore
 import com.oneuibook.siren.next.browse.SourceMarks
 import com.oneuibook.siren.next.browse.UnifiedLibrary
 import com.oneuibook.siren.next.browse.YtmPages
+import com.oneuibook.siren.next.browse.mouseRail
 import com.oneuibook.siren.next.browse.playFound
 import com.oneuibook.siren.next.browse.rememberFollow
 import com.oneuibook.siren.next.browse.rememberSubscribe
@@ -88,10 +90,9 @@ import java.util.Locale
  * player for its page ([leave]). The look is the queue sheet's: white on the sheet's glass, in soft cards.
  */
 @Composable
-fun SongInfo(m: Modifier, app: SirenApp, track: Track?, scroll: androidx.compose.foundation.ScrollState = rememberScrollState(),
-             /** On the phone's sheet: the room under the last card ([PanelPull.foot]), px. */
-             foot: () -> Int = { 0 }, leave: () -> Unit) {
+fun SongInfo(m: Modifier, app: SirenApp, track: Track?, leave: () -> Unit) {
     val ctx = LocalContext.current
+    val scroll = rememberScrollState()
     var retry by remember { mutableIntStateOf(0) }
     val load = remember(track?.id, retry) { track?.let { SongInfoLoad(app, ctx, it) } }
     // (nothing for a moment: what is kept comes in at once, the cards that have to be asked for come in after it)
@@ -106,7 +107,7 @@ fun SongInfo(m: Modifier, app: SirenApp, track: Track?, scroll: androidx.compose
             settled = true
         }
     }
-    Column(m.verticalScroll(scroll).footRoom(foot).padding(top = 4.dp, bottom = 16.dp)) {
+    Column(m.verticalScroll(scroll).padding(top = 4.dp, bottom = 16.dp)) {
         if (load == null || track == null || !started) return@Column
         val p by load.parts.collectAsState()
         val cards = remember(p) { load.cards(p) }
@@ -122,6 +123,7 @@ fun SongInfo(m: Modifier, app: SirenApp, track: Track?, scroll: androidx.compose
             Pill(stringResource(R.string.retry), false) { retry++ }
         }
     }
+    DeskSide(scroll, m)
 }
 
 /** How long the panel waits for its first cards before it shows what it has. */
@@ -165,7 +167,7 @@ private fun About(app: SirenApp, track: Track, c: SongCards, go: Go, settled: Bo
     Shown(c.album != null, settled) { c.album?.let { AlbumCard(app, it, name, go) } }
     Shown(c.more.isNotEmpty(), settled) {
         Card(stringResource(R.string.np_info_more_albums, name)) {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(rail(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 for (al in c.more) Column(Modifier.width(96.dp).tap { go.to(al) }) {
                     Art(al.image, Modifier.size(96.dp), RoundedCornerShape(8.dp))
                     BasicText(al.title, Modifier.padding(top = 4.dp), style = TextStyle(color = DIM, fontSize = 13.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -358,7 +360,7 @@ private fun Like(app: SirenApp, load: SongInfoLoad, track: Track, c: SongCards, 
     Shown(c.similar.isNotEmpty() && go.a != null, settled) { go.a?.let { Similar(app, load, track, c.similar, it) } }
     Shown(c.alike.isNotEmpty(), settled) {
         Card(stringResource(R.string.np_info_alike)) {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(rail(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 for (x in c.alike) Column(Modifier.width(76.dp).tap { go.to(x) }, horizontalAlignment = Alignment.CenterHorizontally) {
                     Art(x.image, Modifier.size(76.dp), CircleShape, glyph = BIcon.ARTIST)
                     BasicText(x.title, Modifier.padding(top = 6.dp), style = TextStyle(color = Color.White, fontSize = 12.5.sp, textAlign = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -379,12 +381,16 @@ private fun ListRow(x: BrowseItem, go: Go) = Row(Modifier.fillMaxWidth().tap { g
     }
 }
 
+/** A row that goes aside under a finger, and under the PC's mouse. */
+@Composable
+private fun rail(): Modifier { val s = rememberScrollState(); return Modifier.mouseRail(s).horizontalScroll(s) }
+
 /** Songs like this one, each from where it plays; a tap plays them all from there. */
 @Composable
 private fun Similar(app: SirenApp, load: SongInfoLoad, track: Track, songs: List<BrowseItem>, a: BrowseActions) {
     val name = stringResource(R.string.np_similar_to, track.title)
     Card(stringResource(R.string.np_info_similar)) {
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(rail(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             songs.forEachIndexed { i, s ->
                 Column(Modifier.width(96.dp).testTag(TAG_SIMILAR).tap { a.playSongs(songs.mapNotNull { UnifiedPlaylists.Entry.fromItem(it) }, i, "siren:similar", name, false) }) {
                     Box {

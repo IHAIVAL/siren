@@ -116,7 +116,7 @@ object YtmHome {
         }
     }
 
-    /** A home shelf: songs in card columns (quick picks), anything else as a row of covers (artists round). */
+    /** A home shelf: songs in card columns (quick picks), anything else as a row of covers (artists round); all albums and playlists: it folds at the edge ([RailWidth]). */
     @Composable
     internal fun ShelfRow(m: BrowseModel, a: BrowseActions, s: YtmShelf, number: Int, size: Dp, mark: Source? = null, liked: Set<String> = emptySet()) {
         Column {
@@ -126,8 +126,7 @@ object YtmHome {
                 TrackColumns(songs.map(Ytm::item), { "ytm:" + it.id in liked }) { i -> a.playYtm(songs, i) }
             } else {
                 val cards = s.items.map(Ytm::item)
-                // (flat: the rails that scale are only the three the user asked for, HomeMotionTest)
-                Rail(cards, size, key = { it.uri }) { i, it ->
+                Rail(cards, size, key = { it.uri }, scaled = RailWidth.holdsCovers(cards)) { i, it ->
                     CoverCard(it, size) { tap(m, a, s, s.items[i]) }
                 }
             }
@@ -250,7 +249,7 @@ object YtmHome {
     // ---- items
 
     /** A tapped card: a song or video plays with the shelf's songs after it; an album, playlist or artist opens its page. */
-    private fun tap(m: BrowseModel, a: BrowseActions, s: YtmShelf, it: YtmItem) {
+    internal fun tap(m: BrowseModel, a: BrowseActions, s: YtmShelf, it: YtmItem) {
         if (it.playable) {
             val songs = s.playable
             a.playYtm(songs, songs.indexOfFirst { x -> x.id == it.id }.coerceAtLeast(0))
@@ -275,7 +274,7 @@ object YtmHome {
 
     /** [load] read off the main thread: what was kept first (memory at once, the disk a frame later), then fresh. */
     @Composable
-    private fun rememberFeed(key: String, again: Int, freshMs: Long = 0, /** [freshMs] counts from when it was kept, not only within this run. */ kept: Boolean = false, load: () -> YtmFeed): FeedState {
+    internal fun rememberFeed(key: String, again: Int, freshMs: Long = 0, /** [freshMs] counts from when it was kept, not only within this run. */ kept: Boolean = false, load: () -> YtmFeed): FeedState {
         YtmKeep.use(LocalContext.current.cacheDir)
         var feed by remember(key) { mutableStateOf(YtmKeep.memory(key)) }
         var failed by remember(key) { mutableStateOf(false) }

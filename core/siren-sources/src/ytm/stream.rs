@@ -9,7 +9,8 @@
 //! and its bytes are fetched as the others' are, without a cookie. Addresses are never logged or put in a report.
 
 use super::is_video_id;
-use super::range::{Fault, Range, Runner, Slot};
+use super::picture::{Picture, Shown, pictures};
+use super::range::{Fault, Range, Runner, Slot, SoundFirst};
 use siren_net::{Family, Http, NetError, Request};
 use siren_text::json::{self, Object, Value};
 use siren_text::number::{double_text, long};
@@ -17,6 +18,7 @@ use siren_text::take;
 use siren_text::web::{Uri, query};
 use std::collections::HashMap;
 use std::net::IpAddr;
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
@@ -38,14 +40,14 @@ pub const AUTH_BOUNDARY: i64 = 1024 * 1024;
 /// 512 KB a range: what googlevideo serves the VR client reliably (BitChord's measured figure).
 pub const CHUNK: i64 = 512 * 1024;
 /// A client refused for a song is passed over for it this long.
-const REFUSED_MS: i64 = 20 * 60_000;
+pub(super) const REFUSED_MS: i64 = 20 * 60_000;
 /// A client refused for any song is asked after the others this long.
 const DEMOTED_MS: i64 = 30 * 60_000;
 /// The songs whose first ranges are held at once (a megabyte each).
 const HEADS: usize = 3;
 /// How YouTube says it wants a sign-in.
-const LOGIN: &str = "LOGIN_REQUIRED";
-const PROBE_BYTES: i64 = 65_536;
+pub(super) const LOGIN: &str = "LOGIN_REQUIRED";
+pub(super) const PROBE_BYTES: i64 = 65_536;
 /// The client label of the app's signed-in player starts with this; the rest up to " (" is its profile.
 pub const ITX: &str = "InnerTubeX ";
 /// How such a label says the account asked, and how its profile ends when a token went with the ask.
@@ -185,6 +187,17 @@ pub fn made_for(url: &str) -> Option<Family> {
 /// be refused (HTTP 403), at the start or in the middle of a song. The idea (one kind for all of YouTube) is BitChord
 /// 1.11.1's; there it is a second try after a refusal, here nothing is asked twice.
 pub fn fetch(net: &dyn Http, a: &Audio, from: i64, to: i64) -> Result<Vec<u8>, Fault> {
+    fetch_until(net, a, from, to, None)
+}
+
+/// The same, given up when [stop] is raised.
+pub(super) fn fetch_until(
+    net: &dyn Http,
+    a: &Audio,
+    from: i64,
+    to: i64,
+    stop: Option<&AtomicBool>,
+) -> Result<Vec<u8>, Fault> {
     if !is_media_url(&a.url) {
         return Err(Fault::Network("not a YouTube media address".into()));
     }
@@ -195,6 +208,7 @@ pub fn fetch(net: &dyn Http, a: &Audio, from: i64, to: i64) -> Result<Vec<u8>, F
         // (one too many tells a longer answer)
         most: (to - from + 2) as usize,
         over: made_for(&a.url),
+        stop,
         ..Request::api("GET", &url).only(&[MEDIA_HOSTS])
     };
     for (k, v) in &a.headers {
@@ -214,13 +228,14 @@ pub fn fetch(net: &dyn Http, a: &Audio, from: i64, to: i64) -> Result<Vec<u8>, F
     }
 }
 
-/// One client's answer: its HTTP code, playability, and the audio it offers, best first.
+/// One client's answer: its HTTP code, playability, the audio it offers, best first, and the pictures.
 pub struct Answer {
-    client: String,
+    pub(super) client: String,
     http: u16,
-    status: String,
+    pub(super) status: String,
     reason: String,
     pub audio: Vec<Audio>,
+    pub pictures: Vec<Picture>,
     error: Option<String>,
 }
 
@@ -253,7 +268,7 @@ impl Answer {
     }
 
     /// The same in a few words, for a song's steps: "OK", or why it gave nothing to play.
-    fn said(&self) -> String {
+    pub(super) fn said(&self) -> String {
         match (&*self.status, &self.error) {
             (_, Some(e)) => format!("no answer ({e})"),
             ("", None) => format!("HTTP {}", self.http),
@@ -274,6 +289,12 @@ fn status(player: &Value) -> String {
         .unwrap_or_default()
 }
 
+/// When the addresses of an answer's `streamingData` that came [now] end.
+pub(super) fn expires(data: &Value, now: i64) -> i64 {
+    let left = long(&data.text("expiresInSeconds")).unwrap_or(21_540);
+    now + left.wrapping_mul(1000)
+}
+
 /// The answer's audio-only formats that can be played as they are, best first: AAC-LC (every phone decodes it in hardware;
 /// the plan's "AAC 우선"), then Opus, then HE-AAC, each by bitrate. Passed over: a format without a plain address (a
 /// signature to decipher), with DRM, a dynamic-range-compressed copy, and a dubbed (non-default) track.
@@ -281,10 +302,7 @@ pub fn pick(player: &Value, video: &str, c: &Client, now: i64) -> Vec<Audio> {
     let Some(data) = player.child("streamingData") else {
         return Vec::new();
     };
-    let expires = now
-        + long(&data.text("expiresInSeconds"))
-            .unwrap_or(21_540)
-            .wrapping_mul(1000);
+    let expires = expires(data, now);
     let details = player.child("videoDetails");
     let length = details.and_then(|d| long(&d.text("lengthSeconds"))).unwrap_or(0);
     let one = |f: &Value| {
@@ -367,19 +385,23 @@ pub type Head = Vec<(i64, Arc<Slot>)>;
 
 /// The addresses of songs, asked for and remembered. Every call here may block: a worker thread's.
 pub struct Streams {
-    net: Arc<dyn Http>,
+    pub(super) net: Arc<dyn Http>,
     host: Arc<dyn Host>,
     now: Clock,
     /// Runs the first range's fetch beside the check ([Streams::checked]); None: it is not fetched ahead.
     beside: Option<Runner>,
     visitor: Mutex<Option<(String, i64)>>,
     cache: Mutex<HashMap<String, Audio>>,
-    asking: Mutex<HashMap<String, Arc<Mutex<()>>>>,
+    /// One search at a time for a song, and when the last one that found nothing was over.
+    asking: Mutex<HashMap<String, Arc<Mutex<Option<Instant>>>>>,
     /// Clients refused, by song and label, and for any song: until when.
     refused: Mutex<HashMap<(String, String), i64>>,
     demoted: Mutex<HashMap<String, i64>>,
     heads: Mutex<Vec<(String, Head)>>,
     last: Mutex<Last>,
+    /// What the songs' sound has on its way: their pictures wait for it.
+    pub(super) sound: Arc<SoundFirst>,
+    pub(super) shown: Mutex<Shown>,
 }
 
 /// What went wrong last, for the self test. No address in any of them.
@@ -400,7 +422,7 @@ pub struct Probe {
     pub detail: String,
 }
 
-fn hold<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(super) fn hold<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -417,7 +439,7 @@ struct Denied {
     forbidden: bool,
 }
 
-fn ms(since: Instant) -> u128 {
+pub(super) fn ms(since: Instant) -> u128 {
     since.elapsed().as_millis()
 }
 
@@ -440,11 +462,17 @@ impl Streams {
             demoted: Mutex::default(),
             heads: Mutex::default(),
             last: Mutex::default(),
+            sound: Arc::default(),
+            shown: Mutex::default(),
         }
     }
 
-    fn now(&self) -> i64 {
+    pub(super) fn now(&self) -> i64 {
         (self.now)()
+    }
+
+    pub(super) fn clock(&self) -> Clock {
+        self.now.clone()
     }
 
     pub fn last(&self) -> Last {
@@ -528,6 +556,7 @@ impl Streams {
             status: String::new(),
             reason: String::new(),
             audio: Vec::new(),
+            pictures: Vec::new(),
             error,
         };
         let a = match self.post(video, c, visitor) {
@@ -539,12 +568,16 @@ impl Streams {
             return answer(200, Some("not JSON".into()));
         };
         let status = status(&player);
+        let (audio, pictures) = match &*status {
+            "OK" => (
+                pick(&player, video, c, self.now()),
+                pictures(&player, video, c, self.now()),
+            ),
+            _ => Default::default(),
+        };
         Answer {
-            audio: if status == "OK" {
-                pick(&player, video, c, self.now())
-            } else {
-                Vec::new()
-            },
+            audio,
+            pictures,
             reason: player
                 .child("playabilityStatus")
                 .map(|p| p.text("reason"))
@@ -611,12 +644,18 @@ impl Streams {
         }
         // (the player and the quality line ask at once when a song starts: one asks, the other takes its answer)
         let since = self.now();
+        let came = Instant::now();
         let turn = hold(&self.asking).entry(video.into()).or_default().clone();
-        let _turn = hold(&turn);
+        let mut missed = hold(&turn);
         let good = |a: &Audio| (!fresh || a.asked_at_ms >= since) && self.is_good(a) && (itag == 0 || a.itag == itag);
         if let Some(a) = self.known(video).filter(good) {
             return Some(a);
         }
+        // (that nobody gives it is an answer too: asked for all over again, a song took twice as long to be given up)
+        if missed.is_some_and(|at| at > came) {
+            return None;
+        }
+        let _first = self.sound.coming();
         let start = Instant::now();
         let mut asked = Asked {
             lines: Vec::new(),
@@ -642,12 +681,13 @@ impl Streams {
             None => {
                 self.forget(video);
                 hold(&self.last).miss = Some(asked.lines.join("\n"));
+                *missed = Some(Instant::now());
             }
         }
         found
     }
 
-    fn is_good(&self, a: &Audio) -> bool {
+    pub(super) fn is_good(&self, a: &Audio) -> bool {
         a.expires_at_ms - EXPIRY_MARGIN_MS > self.now()
     }
 
@@ -702,6 +742,8 @@ impl Streams {
             }
             let mut a = answer.audio.swap_remove(same.unwrap_or(0));
             a.asked_at_ms = self.now();
+            // (a video's picture came with the same answer: it is not asked for a second time)
+            self.note_pictures(video, answer.pictures);
             // (b97: the first megabyte only is no address to play: the next client)
             if self.passes(&a, asked).is_ok() {
                 return Some(a);
@@ -794,7 +836,7 @@ impl Streams {
     }
 
     /// [CLIENTS], those refused for some song lately asked last.
-    fn order(&self) -> Vec<&'static Client> {
+    pub(super) fn order(&self) -> Vec<&'static Client> {
         let now = self.now();
         let mut demoted = hold(&self.demoted);
         demoted.retain(|_, until| *until > now);
@@ -926,6 +968,7 @@ impl Streams {
             .telling(Box::new(move |a, at, f, refreshed| {
                 told.note_break(a, at, f, refreshed)
             }))
+            .first(self.sound.clone())
             .with_head(head),
         )
     }
@@ -1026,7 +1069,7 @@ fn for_kind(a: &Audio) -> &'static str {
 }
 
 /// The range that tells whether an address goes on past the first megabyte: its first and last byte.
-fn past(a: &Audio) -> (i64, i64) {
+pub(super) fn past(a: &Audio) -> (i64, i64) {
     let from = if a.bytes > AUTH_BOUNDARY + CHUNK {
         AUTH_BOUNDARY
     } else {

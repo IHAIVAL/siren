@@ -35,7 +35,8 @@ pub trait PageListener: Send + Sync {
 /// Google's sign-in for YouTube Music. Told on the browser's own thread: return quickly.
 #[uniffi::export(with_foreign)]
 pub trait AccountListener: Send + Sync {
-    /// Signed in: YouTube Music's cookie, a secret. The window is closed and nothing of it stays in the engine.
+    /// Signed in: YouTube Music's cookie, a secret. The window is closed; the sign-in stays in a profile of its own in the
+    /// engine, apart from Spotify's pages, so that it can be renewed there ([`WebPlayer::renew_youtube`]).
     fn signed_in(&self, cookie: String);
     fn closed(&self);
     /// The host only.
@@ -88,6 +89,17 @@ impl WebPlayer {
     /// Shows Google's sign-in from `address` on in a window of its own, until YouTube Music has an account.
     pub fn sign_in_youtube(&self, address: String, title: String, listener: Arc<dyn AccountListener>) {
         self.0.sign_in_youtube(address, title, listener);
+    }
+
+    /// Loads YouTube Music unseen where the user signed in to it, which has Google renew the sign-in as in any browser, and
+    /// tells its cookie as it is then; `closed`: no account is there.
+    pub fn renew_youtube(&self, listener: Arc<dyn AccountListener>) {
+        self.0.renew_youtube(listener);
+    }
+
+    /// Forgets the sign-in to YouTube Music, its cookies and all its pages kept.
+    pub fn forget_youtube(&self) {
+        self.0.forget_youtube();
     }
 
     /// Whether the player page is making sound, as the browser engine itself sees it. None when it does not answer.
@@ -309,6 +321,14 @@ mod os {
         AccountAt(String),
         AccountToMusic,
         AccountKept(String),
+        Renew(Arc<dyn AccountListener>),
+        /// The page of the renewal with this number is there.
+        RenewAt(u32),
+        /// Its scripts had their time: the cookie is read.
+        RenewRead(u32),
+        RenewEnd(u32, String),
+        Forget,
+        Forgotten,
         Close,
     }
 
@@ -318,6 +338,32 @@ mod os {
         window: Window,
         listener: Arc<dyn AccountListener>,
         sent_to_music: bool,
+    }
+
+    /// YouTube Music's page while the sign-in is renewed.
+    struct Renewal {
+        id: u32,
+        view: WebView,
+        _window: Window,
+        listener: Arc<dyn AccountListener>,
+    }
+
+    /// Where the sign-in to YouTube Music is kept, apart from the profile of the other pages.
+    const YOUTUBE: &str = "youtube";
+    /// How long the page has, once loaded, to have its cookies renewed (its scripts do that after the page itself is there).
+    const SETTLE: Duration = Duration::from_secs(4);
+    /// A page that never finishes loading is read, too.
+    const RENEW: Duration = Duration::from_secs(25);
+
+    fn later(ask: &EventLoopProxy<Ask>, after: Duration, what: Ask) {
+        let ask = ask.clone();
+        let wait = move || {
+            std::thread::sleep(after);
+            let _ = ask.send_event(what);
+        };
+        let _ = std::thread::Builder::new()
+            .name("siren-web-wait".to_owned())
+            .spawn(wait);
     }
 
     /// The pages live on a thread of their own: WebView2 answers only the thread that made it.
@@ -343,6 +389,9 @@ mod os {
                 let mut sign_in: Option<(WebView, Window)> = None;
                 let mut pages: HashMap<u32, (WebView, Window)> = HashMap::new();
                 let mut account: Option<Account> = None;
+                let mut renewal: Option<Renewal> = None;
+                let mut renewals = 0;
+                let mut forgetting: Vec<(WebView, Window)> = Vec::new();
                 events.run_return(move |event, windows, flow| {
                     *flow = ControlFlow::Wait;
                     match event {
@@ -419,6 +468,59 @@ mod os {
                                 a.listener.signed_in(cookie);
                             }
                         }
+                        Event::UserEvent(Ask::Renew(listener)) => {
+                            renewals += 1;
+                            let id = renewals;
+                            if let Some(r) = renewal.take() {
+                                r.listener.closed();
+                            }
+                            match music(windows, &mut context, id, &ask) {
+                                Ok((view, window)) => {
+                                    renewal = Some(Renewal {
+                                        id,
+                                        view,
+                                        _window: window,
+                                        listener,
+                                    });
+                                    later(&ask, RENEW, Ask::RenewRead(id));
+                                }
+                                Err(e) => listener.failed(e),
+                            }
+                        }
+                        Event::UserEvent(Ask::RenewAt(id)) => later(&ask, SETTLE, Ask::RenewRead(id)),
+                        Event::UserEvent(Ask::RenewRead(id)) => {
+                            if let Some(r) = renewal.as_ref().filter(|r| r.id == id) {
+                                let ask = ask.clone();
+                                let read = music_cookie(&r.view, move |cookie| {
+                                    let _ = ask.send_event(Ask::RenewEnd(id, cookie));
+                                });
+                                if let Err(e) = read {
+                                    r.listener.failed(e.to_string());
+                                    renewal = None;
+                                }
+                            }
+                        }
+                        Event::UserEvent(Ask::RenewEnd(id, cookie)) => {
+                            if let Some(r) = renewal.take_if(|r| r.id == id) {
+                                if rules::has_account(&cookie) {
+                                    r.listener.signed_in(cookie);
+                                } else {
+                                    r.listener.closed();
+                                }
+                            }
+                        }
+                        Event::UserEvent(Ask::Forget) => {
+                            if let Some(r) = renewal.take() {
+                                r.listener.closed();
+                            }
+                            // (the profile is reached through a page in it; it stays until its data is gone)
+                            if let Ok(f) = empty(windows, &mut context) {
+                                let _ = f.0.clear_all_browsing_data();
+                                forgetting.push(f);
+                                later(&ask, SETTLE, Ask::Forgotten);
+                            }
+                        }
+                        Event::UserEvent(Ask::Forgotten) => forgetting.clear(),
                         Event::UserEvent(Ask::Close) => *flow = ControlFlow::Exit,
                         Event::WindowEvent {
                             event: WindowEvent::CloseRequested,
@@ -476,6 +578,14 @@ mod os {
 
         pub fn sign_in_youtube(&self, address: String, title: String, listener: Arc<dyn AccountListener>) {
             self.ask(Ask::Account(address, title, listener));
+        }
+
+        pub fn renew_youtube(&self, listener: Arc<dyn AccountListener>) {
+            self.ask(Ask::Renew(listener));
+        }
+
+        pub fn forget_youtube(&self) {
+            self.ask(Ask::Forget);
         }
 
         pub fn sounding(&self) -> Option<bool> {
@@ -629,7 +739,7 @@ mod os {
             .map_err(|e| e.to_string())?;
         let ask = ask.clone();
         let view = builder(context)
-            .with_incognito(true)
+            .with_profile_name(YOUTUBE)
             .with_url(address)
             .with_navigation_handler(move |to| {
                 let ok = rules::may_sign_in_to_youtube_at(&to);
@@ -644,6 +754,42 @@ mod os {
                     let _ = ask.send_event(Ask::AccountAt(address));
                 }
             })
+            .build(&window)
+            .map_err(|e| e.to_string())?;
+        Ok((view, window))
+    }
+
+    /// YouTube Music itself, unseen, as the user signed in to it.
+    fn music(
+        windows: &EventLoopWindowTarget<Ask>,
+        context: &mut WebContext,
+        id: u32,
+        ask: &EventLoopProxy<Ask>,
+    ) -> Result<(WebView, Window), String> {
+        let window = unseen(windows)?;
+        let ask = ask.clone();
+        let view = builder(context)
+            .with_profile_name(YOUTUBE)
+            .with_url(rules::MUSIC)
+            .with_navigation_handler(|to| rules::may_sign_in_to_youtube_at(&to))
+            .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
+            .with_on_page_load_handler(move |e, address| {
+                if matches!(e, PageLoadEvent::Finished) && rules::on_youtube(&address) {
+                    let _ = ask.send_event(Ask::RenewAt(id));
+                }
+            })
+            .build(&window)
+            .map_err(|e| e.to_string())?;
+        Ok((view, window))
+    }
+
+    /// An empty page in YouTube's profile.
+    fn empty(windows: &EventLoopWindowTarget<Ask>, context: &mut WebContext) -> Result<(WebView, Window), String> {
+        let window = unseen(windows)?;
+        let view = builder(context)
+            .with_profile_name(YOUTUBE)
+            .with_html("<!DOCTYPE html>")
+            .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
             .build(&window)
             .map_err(|e| e.to_string())?;
         Ok((view, window))
@@ -723,6 +869,12 @@ mod os {
         pub fn sign_in_youtube(&self, _: String, _: String, listener: Arc<dyn AccountListener>) {
             listener.failed("Windows only".to_owned());
         }
+
+        pub fn renew_youtube(&self, listener: Arc<dyn AccountListener>) {
+            listener.failed("Windows only".to_owned());
+        }
+
+        pub fn forget_youtube(&self) {}
 
         pub fn sounding(&self) -> Option<bool> {
             None

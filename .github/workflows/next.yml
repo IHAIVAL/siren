@@ -1,22 +1,30 @@
 # Siren Next (docs/APP_REWRITE.md): unit tests (debug) + the test APK of the next/ module on every push of the rebuild
 # branch. The test APK is the release-style "fast" build (speed plan S1: R8, not debuggable, Siren Next's package).
 # The APK also goes onto branch u1-shots under next/ (artifact downloads are blocked for the sessions) with a row in
-# next/index.tsv. It signs with the same cached CI debug key as debug-apk.yml, so each build installs over the last.
+# next/index.tsv. The APK and the tests are two jobs side by side: a test that fails, or a machine GitHub takes away,
+# does not cost the APK (12-25). So a published APK is handed over only once the tests passed on the same code. It signs with the same cached CI debug key as debug-apk.yml, so each build installs over the last.
 name: next
 on:
   push:
     branches: [main]
     paths: ['next/**', 'ui/**', 'wear/**', 'core/**', 'settings.gradle.kts', 'build.gradle.kts', 'gradle/**', '.github/workflows/next.yml']
   workflow_dispatch:
+    inputs:
+      only_tests:
+        description: 'Only the tests, no APK published'
+        type: boolean
+        default: false
 permissions:
   contents: read
-concurrency:
-  group: next-${{ github.ref }}
-  cancel-in-progress: false
 jobs:
   build:
+    name: ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.only_tests && '["tests"]' || '["apk", "tests"]') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 80
+    timeout-minutes: 120
     permissions:
       contents: write
     steps:
@@ -54,7 +62,8 @@ jobs:
           echo "VER=$(cat next/VERSION)" >> "$GITHUB_ENV"
           echo "CODE=${{ github.run_number }}" >> "$GITHUB_ENV"
       # the self-test relay's address and app key (relay/README.md, as debug-apk.yml); nothing when its secrets are not set
-      - env:
+      - if: matrix.part == 'apk'
+        env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           SELFTEST_APP_KEY: ${{ secrets.SELFTEST_APP_KEY }}
@@ -73,6 +82,7 @@ jobs:
       # The test builds are signed with the release key's secrets (next-release.yml); their package
       # (io.github.ihaival.siren.next) still differs from the release app's. Never printed, removed after the build.
       - name: Test build key (the release key's secrets; never printed, removed after the build)
+        if: matrix.part == 'apk'
         env:
           KS_B64: ${{ secrets.SIREN_KEYSTORE_B64 }}
           KS_PW: ${{ secrets.SIREN_KEYSTORE_PASSWORD }}
@@ -87,12 +97,16 @@ jobs:
             echo "::warning::SIREN_KEYSTORE_B64 / SIREN_KEYSTORE_PASSWORD missing: the test build is signed with this branch's own debug key"
           fi
       - name: Rust core checks
+        if: matrix.part == 'tests'
         working-directory: core
         run: cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked
-      - run: chmod +x gradlew && ./gradlew --no-daemon --continue :next:testDebugUnitTest :next:assembleFast :wear:testDebugUnitTest :wear:assembleFast -PsirenVersionName="$VER" -PsirenVersionCode="$CODE" -PsirenRelayUrl="${RELAY_URL:-}" -PsirenRelayKey="${RELAY_KEY:-}"
+      - if: matrix.part == 'tests'
+        run: chmod +x gradlew && ./gradlew --no-daemon --continue :next:testDebugUnitTest :wear:testDebugUnitTest -PsirenVersionName="$VER" -PsirenVersionCode="$CODE"
+      - if: matrix.part == 'apk'
+        run: chmod +x gradlew && ./gradlew --no-daemon :next:assembleFast :wear:assembleFast -PsirenVersionName="$VER" -PsirenVersionCode="$CODE" -PsirenRelayUrl="${RELAY_URL:-}" -PsirenRelayKey="${RELAY_KEY:-}"
       - if: always()
         run: rm -f keystore.properties "$RUNNER_TEMP/siren-test.jks"
-      - if: always()
+      - if: always() && matrix.part == 'tests'
         run: |
           python3 - <<'PY'
           import glob, xml.etree.ElementTree as ET
@@ -102,6 +116,9 @@ jobs:
               for c in r.iter('testcase'):
                   for e in list(c.findall('failure')) + list(c.findall('error')):
                       bad.append(f"{c.get('classname')}.{c.get('name')}: {(e.get('message') or '')[:200]}")
+          for p in glob.glob('next/build/test-results/testDebugUnitTest/*SignalPathPageTest.xml'):
+              for l in open(p, encoding='utf-8'):
+                  if 'SIGDUMP' in l: print(l.rstrip()[:1500])
           print(f"::notice::next unit tests: {t} run, {f} failed")
           for b in bad: print(f"::error::{b}")
           # the behaviour checks that failed, by id and window (the test's own report names only its last line)
@@ -113,7 +130,8 @@ jobs:
                   elif 'FAIL' in c: print(f"::error::behaviour {' | '.join(c)[:600]}")
           print(f"::notice::next behaviour checks: {ok} passed")
           PY
-      - run: |
+      - if: matrix.part == 'apk'
+        run: |
           SHA=$(git rev-parse --short HEAD)
           FILE="siren-$VER-b$CODE-$SHA.apk"
           SUMMARY=$(git log -1 --no-merges --format=%s HEAD | tr '\t' ' ')

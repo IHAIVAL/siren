@@ -114,6 +114,9 @@ class LocalRoutes(
         return if (real != null) route(real) else devs.firstOrNull { it.id == preferredId }?.let { route(it) }
     }
 
+    /** An output picked for the on-device songs alone is let go: they play where the phone's sound goes. */
+    fun release() { if (preferredId != null) { letGo(); read() } }
+
     private fun letGo() {
         preferredId = null
         com.oneuibook.siren.next.local.SongOut.prefer(null)

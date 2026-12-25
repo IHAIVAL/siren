@@ -661,6 +661,12 @@ class BrowseModel(
             (if (playedSinceHistory) ", played since" else "")
     }
 
+    init {
+        // (Spotify ended the sign-in: the open page shows the way back in. What was kept stays, unlike in [logout]: who comes
+        // back is the same person, and need not wait for every list again)
+        auth?.onLapse = { ui.launch { if (!loggedIn()) { _profile.value = null; refresh++ } } }
+    }
+
     /** Shown pages ask this when they appear; once per process, then from the cache. */
     fun loadProfile() = io.execute {
         val o = runCatching { spotify.fromSaved { spotify.get("/me") } }.getOrNull()

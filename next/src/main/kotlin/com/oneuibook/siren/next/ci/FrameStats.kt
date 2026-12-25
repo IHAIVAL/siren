@@ -215,6 +215,7 @@ object FrameStats {
         // is only there: the hidden Spotify page is kept up all the time, so it stood by 53 of 53 slow frames in 3.13.0)
         val web = WebPages.working()
         synchronized(lock) {
+            val inFrame by lazy(LazyThreadSafetyMode.NONE) { sectionsIn(intended, uiEnd) }
             if (pg != null) {
                 val a = pages.getOrPut(pg) { LongArray(7) }
                 a[0]++; if (isJank) a[1]++; if (isJank && web.isNotEmpty()) a[6]++
@@ -222,7 +223,7 @@ object FrameStats {
             }
             frames++
             countAfterSeek(intended, total, isJank)
-            countMoves(vsync, p, web.isNotEmpty())
+            countMoves(vsync, p, web.isNotEmpty(), isJank) { told(total, deadline, p, inFrame) }
             dropped += drop
             deadlineSum += deadline
             val totalMs = total / 1_000_000L
@@ -232,18 +233,6 @@ object FrameStats {
             janky++
             if (com.oneuibook.siren.next.pregen.Pregen.running) jankyPregen++
             for (k in p.indices) phase[k] += p[k]
-            // sections of this frame, newest first, until before the frame's start
-            val inFrame = LinkedHashMap<String, Long>()
-            var n = 0
-            var i = (secHead - 1 + RING) % RING
-            while (n < RING) {
-                val name = secName[i] ?: break
-                val s = secStart[i]
-                if (s + secDur[i] < intended - 2_000_000L) break
-                if (s <= uiEnd) inFrame[name] = (inFrame[name] ?: 0L) + secDur[i]
-                i = (i - 1 + RING) % RING
-                n++
-            }
             for ((name, d) in inFrame) {
                 val a = sections.getOrPut(name) { LongArray(5) }
                 a[3] += d
@@ -263,11 +252,7 @@ object FrameStats {
                 j = (j - 1 + MSG_RING) % MSG_RING
             }
             if (worst.size < 15 || total > worst.last().total) {
-                val sb = StringBuilder()
-                sb.append(ms(total)).append("ms/").append(ms(deadline))
-                for (k in 0 until 9) if (p[k] >= 500_000L) sb.append(' ').append(phaseNames[k]).append('=').append(ms(p[k]))
-                for ((name, d) in inFrame) sb.append(" [").append(name).append(' ').append(ms(d)).append(']')
-                sb.append(msgs)
+                val sb = StringBuilder(told(total, deadline, p, inFrame)).append(msgs)
                 if (com.oneuibook.siren.next.pregen.Pregen.running) sb.append(" | pregen running")
                 if (web.isNotEmpty()) sb.append(" | web at work: ").append(web)
                 worst.add(Worst(total, sb.toString()))
@@ -275,6 +260,31 @@ object FrameStats {
                 while (worst.size > 15) worst.removeAt(worst.size - 1)
             }
         }
+    }
+
+    /** The sections of the frame meant for [intended] whose UI thread's part was over by [uiEnd], newest first: ns by name. Under [lock]. */
+    private fun sectionsIn(intended: Long, uiEnd: Long): Map<String, Long> {
+        val out = LinkedHashMap<String, Long>()
+        var n = 0
+        var i = (secHead - 1 + RING) % RING
+        while (n < RING) {
+            val name = secName[i] ?: break
+            val s = secStart[i]
+            if (s + secDur[i] < intended - 2_000_000L) break
+            if (s <= uiEnd) out[name] = (out[name] ?: 0L) + secDur[i]
+            i = (i - 1 + RING) % RING
+            n++
+        }
+        return out
+    }
+
+    /** "48.0ms/27.0 delay=20.1 draw=3.2 [page.compose 12.3]": a frame's time and what it had, its parts from half a ms on, its sections. */
+    private fun told(total: Long, deadline: Long, p: LongArray, sections: Map<String, Long>): String {
+        val sb = StringBuilder()
+        sb.append(ms(total)).append("ms/").append(ms(deadline))
+        for (k in 0 until 9) if (p[k] >= 500_000L) sb.append(' ').append(phaseNames[k]).append('=').append(ms(p[k]))
+        for ((name, d) in sections) sb.append(" [").append(name).append(' ').append(ms(d)).append(']')
+        return sb.toString()
     }
 
     /**
@@ -399,24 +409,42 @@ object FrameStats {
     /** What the movements of one name came to. */
     private class MoveSum {
         var times = 0; var frames = 0; var missed = 0; var most = 0
-        /** wait, main thread, RenderThread, GPU: ns in all. */
-        val parts = LongArray(4)
-        var worst = 0L; var pictures = 0L; var blurs = 0; var web = 0; var after = 0; var afterSlow = 0
-        /** The browse pages' own (docs/ALBUM_STUTTER_PLAN.md S0): from the tap to the way's start, ms; how far on its way a page was in its first picture after the start, %; the times a page was composed from the tap to the way's end. */
-        val waits = ArrayList<Int>(); val firsts = ArrayList<Int>(); var pages = 0
+        /** The frames' parts, as [between] tells them: ns in all. */
+        val parts = LongArray(10)
+        var worst = 0L; var pictures = 0L; var blurs = 0; var web = 0
+        /** Where the most refreshes in a row were missed, and the frames about them (docs/PLAYER_STUTTER_PLAN.md T0). */
+        var gap = ""
+        /** The frames after them: those late as the whole record counts them, those over two refreshes, the longest and what was in it. */
+        var after = 0; var afterLate = 0; var afterSlow = 0; var afterWorst = 0L; var afterIs = ""
+        /** From the tap to the way's start, ms; how far on its way it was in its first picture after the start, %. */
+        val waits = ArrayList<Int>(); val firsts = ArrayList<Int>()
+        /** The times a browse page was composed from the tap to the way's end, and the pages new among them. */
+        var pages = 0; var made = 0
     }
 
     /** One movement, from [from] to [to] (System.nanoTime), a frame due [every] ns; [last]: its newest frame's. */
     private class Move(val name: String, val from: Long, val every: Long, val sum: MoveSum) {
         var to = Long.MAX_VALUE
         var last = from
-        var pictures = 0L; var blurs = 0; var pages = 0
+        var pictures = 0L; var blurs = 0; var pages = 0; var made = 0
+        /** Its clock runs from the frame of [start], and [way] is how far on it is so many ns later; null: a finger's has none. */
+        var start = 0L; var way: ((Long) -> Float)? = null
+        /** It was started from rest and has not been seen on its way yet. */
+        var unseen = false
+
+        fun share(at: Long): Int? = way?.let { Math.round(it((at - start).coerceAtLeast(0L)).coerceIn(0f, 1f) * 100f) }
+        /** Where it stood from [a] to [b]: "at 3 to 41 % of its way"; a finger's: "120 to 196 ms from its start". */
+        fun where(a: Long, b: Long): String =
+            if (way == null) "${(a - from) / 1_000_000L} to ${(b - from) / 1_000_000L} ms from its start"
+            else if (b <= start) "before its way" else "at ${share(a)} to ${share(b)} % of its way"
     }
 
     private val moveSums = LinkedHashMap<String, MoveSum>()
     /** The newest last. */
     private val moves = ArrayDeque<Move>()
     private const val MOVES_KEPT = 32
+    /** The last two frames, the newer first: the work in each, and what the report says of it. */
+    private val had = arrayOfNulls<Pair<Long, () -> String>>(2)
     /** Looked at this long after a movement: what it put off, or left behind. */
     private const val AFTER_MOVE_NS = 500_000_000L
     /** A finger's movement goes on this long past its last step. */
@@ -471,64 +499,93 @@ object FrameStats {
         val pictures = com.mocharealm.accompanist.lyrics.ui.LyricsHooks.rasterized.get().toLong()
         val blurs = com.oneuibook.siren.next.look.Stage.pouredHere.get()
         val pages = com.oneuibook.siren.next.browse.Composed.pages
+        val made = com.oneuibook.siren.next.browse.Composed.made
         if (m.last != m.from || m.to != Long.MAX_VALUE) {
             m.sum.pictures += (pictures - m.pictures).coerceAtLeast(0L); m.sum.blurs += (blurs - m.blurs).coerceAtLeast(0)
-            m.sum.pages += (pages - m.pages).coerceAtLeast(0)
+            m.sum.pages += (pages - m.pages).coerceAtLeast(0); m.sum.made += (made - m.made).coerceAtLeast(0)
         }
-        m.pictures = pictures; m.blurs = blurs; m.pages = pages
+        m.pictures = pictures; m.blurs = blurs; m.pages = pages; m.made = made
     }
 
-    /** A browse page's movement [id] (as [moveBegan] gave it) started [waited] ns after the tap that asked for it, when [pages] pages had been composed so far. */
-    @JvmStatic fun pageWaited(id: Long, waited: Long, pages: Int) = pageNote(id) { sum.waits += (waited / 1_000_000L).toInt(); this.pages = pages }
-
-    /** The first picture of the browse page's movement [id] after its start had it [share] (0..1) of its way. */
-    @JvmStatic fun pageShown(id: Long, share: Float) = pageNote(id) { sum.firsts += Math.round(share * 100f) }
-
-    private fun pageNote(id: Long, note: Move.() -> Unit) { if (id != 0L) synchronized(lock) { moves.lastOrNull { it.from == id }?.note() } }
+    /**
+     * The clock of the movement [id] (as [moveBegan] gave it) runs from the frame of [start]; [way]: how far on its way it is
+     * (0..1) so many ns later. [waited]: the ns from the tap that asked for it, where it starts from rest; [pages], [made]: a
+     * browse page's, the pages composed and those new when it was asked for ([com.oneuibook.siren.next.browse.Composed]).
+     */
+    @JvmStatic fun moveStarted(id: Long, start: Long, waited: Long? = null, pages: Int = -1, made: Int = -1, way: (Long) -> Float) {
+        if (id != 0L) synchronized(lock) {
+            val m = moves.lastOrNull { it.from == id } ?: return
+            m.start = start; m.way = way
+            if (waited != null) { m.sum.waits += (waited / 1_000_000L).toInt(); m.unseen = true }
+            if (pages >= 0) { m.pages = pages; m.made = made }
+        }
+    }
 
     /**
-     * A frame of vsync [vsync] with its parts [p] (as [between] tells them), a hidden page at work or not. It is a
-     * movement's where its main thread's work was still going on as that began, up to the last vsync in it. A refresh with
-     * no frame of the app between two of a movement's own is one it missed. Under [lock].
+     * A frame of vsync [vsync] with its parts [p] (as [between] tells them), a hidden page at work or not, [late] past its
+     * deadline or not, [told] what the report says of it. It is a movement's where its main thread's work was still going on
+     * as that began, up to the last vsync in it. A refresh with no frame of the app between two of a movement's own is one it
+     * missed. One in no movement comes after the one that ended last, if that is not long ago. Under [lock].
      */
-    internal fun countMoves(vsync: Long, p: LongArray, web: Boolean) = synchronized(lock) {
+    internal fun countMoves(vsync: Long, p: LongArray, web: Boolean, late: Boolean = false, told: () -> String = { "" }) = synchronized(lock) {
         val main = p[1] + p[2] + p[3] + p[4]
-        for (m in moves) {
+        var within = false
+        for (m in moves) if (vsync <= m.to && vsync + main >= m.from) {
+            within = true
             val s = m.sum
-            if (vsync <= m.to && vsync + main >= m.from) {
-                val gap = ((vsync - m.last + m.every / 2) / m.every).toInt() - 1
-                if (gap > 0) { s.missed += gap; if (gap > s.most) s.most = gap }
-                if (vsync > m.last) m.last = vsync
-                s.frames++
-                s.parts[0] += p[0]; s.parts[1] += main; s.parts[2] += p[5] + p[6]; s.parts[3] += p[8]
-                if (p[9] > s.worst) s.worst = p[9]
-                if (web) s.web++
-            } else if (vsync > m.to && vsync - m.to <= AFTER_MOVE_NS) {
-                s.after++
-                if (p[9] > 2 * m.every) s.afterSlow++
+            val gap = ((vsync - m.last + m.every / 2) / m.every).toInt() - 1
+            if (gap > 0) {
+                s.missed += gap
+                if (gap > s.most) {
+                    s.most = gap
+                    // (the one that ended it has waited; who held it up is among those before it)
+                    s.gap = m.where(m.last, vsync) + ", ended by " + told() + (had.filterNotNull().maxByOrNull { it.first }?.let { ", after " + it.second() } ?: "")
+                }
             }
+            if (m.unseen && vsync > m.start) { m.unseen = false; m.share(vsync)?.let { s.firsts += it } }
+            if (vsync > m.last) m.last = vsync
+            s.frames++
+            for (k in p.indices) s.parts[k] += p[k]
+            if (p[9] > s.worst) s.worst = p[9]
+            if (web) s.web++
         }
+        had[1] = had[0]; had[0] = main + p[5] + p[6] + p[7] to told
+        if (within) return@synchronized
+        val m = moves.filter { it.to < vsync }.maxByOrNull { it.to } ?: return@synchronized
+        if (vsync - m.to > AFTER_MOVE_NS) return@synchronized
+        val s = m.sum
+        s.after++
+        if (late) s.afterLate++
+        if (p[9] > 2 * m.every) s.afterSlow++
+        if (p[9] > s.afterWorst) { s.afterWorst = p[9]; s.afterIs = told() }
     }
 
     /**
      * A line for each kind of movement: "lyrics open x5: 214 frames, missed 31 (12.7 %), 3 in a row | avg wait 2.1, main
-     * 6.3, render 7.0, gpu 3.1, worst 38.2 ms | line pictures 9, blurs 0 | web at work in 4 | 0.5 s after: 40 frames, slow 2".
-     * A browse page's has, after the worst: "| tap to start median 96, worst 173 ms, first shown at median 2, worst 4 %, pages composed 1".
+     * 6.3 (input 0.1, anim 2.0, layout 1.9, draw 2.3), render 7.0, gpu 3.1, worst 38.2 ms | tap to start median 9, worst 14 ms,
+     * first shown at median 2, worst 4 %, pages made 0, again 1 | line pictures 9, blurs 0 | web at work in 4 | 0.5 s after:
+     * 40 frames, late 2, over 2 refreshes 9, longest 31.0ms/27.0 layout=24.1 [page.rows 22.9]". Where refreshes were missed,
+     * a second one: "3 in a row at 0 to 12 % of its way, ended by 48.0ms/27.0 delay=20.1, after 61.3ms/27.0 issue=44.0".
      */
     @JvmStatic fun movesLine(): String = synchronized(lock) {
         if (moveSums.isEmpty()) return "movements: none\n"
-        val sb = StringBuilder("movements (missed: refreshes without a frame):\n")
+        val sb = StringBuilder("movements (missed: refreshes without a frame; late: past the deadline):\n")
         for ((name, s) in moveSums) {
+            fun avg(vararg k: Int) = ms(k.sumOf { s.parts[it] } / s.frames)
             sb.append("  ").append(name).append(" x").append(s.times).append(": ").append(s.frames).append(" frames, missed ").append(s.missed)
             if (s.frames > 0) {
                 sb.append(String.format(Locale.US, " (%.1f %%)", 100.0 * s.missed / (s.missed + s.frames))).append(", ").append(s.most).append(" in a row | avg wait ")
-                    .append(ms(s.parts[0] / s.frames)).append(", main ").append(ms(s.parts[1] / s.frames)).append(", render ").append(ms(s.parts[2] / s.frames))
-                    .append(", gpu ").append(ms(s.parts[3] / s.frames)).append(", worst ").append(ms(s.worst)).append(" ms")
+                    .append(avg(0)).append(", main ").append(avg(1, 2, 3, 4))
+                    .append(" (input ").append(avg(1)).append(", anim ").append(avg(2)).append(", layout ").append(avg(3)).append(", draw ").append(avg(4))
+                    .append("), render ").append(avg(5, 6)).append(", gpu ").append(avg(8)).append(", worst ").append(ms(s.worst)).append(" ms")
             }
             if (s.waits.isNotEmpty()) sb.append(" | tap to start ").append(midAndMost(s.waits, "ms")).append(", first shown at ").append(midAndMost(s.firsts, "%"))
-                .append(", pages composed ").append(s.pages)
+                .append(", pages made ").append(s.made).append(", again ").append((s.pages - s.made).coerceAtLeast(0))
             sb.append(" | line pictures ").append(s.pictures).append(", blurs ").append(s.blurs).append(" | web at work in ").append(s.web)
-                .append(" | 0.5 s after: ").append(s.after).append(" frames, slow ").append(s.afterSlow).append('\n')
+                .append(" | 0.5 s after: ").append(s.after).append(" frames")
+            if (s.after > 0) sb.append(", late ").append(s.afterLate).append(", over 2 refreshes ").append(s.afterSlow).append(", longest ").append(s.afterIs)
+            sb.append('\n')
+            if (s.most > 0) sb.append("    ").append(s.most).append(" in a row ").append(s.gap).append('\n')
         }
         sb.toString()
     }
@@ -645,7 +702,7 @@ object FrameStats {
             since = nowMs()
             frames = 0; janky = 0; jankyPregen = 0; dropped = 0; deadlineSum = 0
             hist.fill(0); fine.fill(0); phase.fill(0)
-            sections.clear(); scenes.clear(); longMsgs.clear(); worst.clear(); pages.clear(); moveSums.clear(); moves.clear()
+            sections.clear(); scenes.clear(); longMsgs.clear(); worst.clear(); pages.clear(); moveSums.clear(); moves.clear(); had.fill(null)
         }
         sb.toString()
     }

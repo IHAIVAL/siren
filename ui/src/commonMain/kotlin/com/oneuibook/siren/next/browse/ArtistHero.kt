@@ -260,6 +260,9 @@ object KeptPics {
 
     fun cached(f: File): ImageBitmap? = mem.get(key(f))
 
+    /** The ones on no page now go (the PC's window is out of sight): read from their files again. */
+    fun clearMemory() = mem.evictAll()
+
     fun load(f: File, maxSide: Int, fast: Boolean = false, done: (ImageBitmap?) -> Unit) {
         mem.get(key(f))?.let { done(it); return }
         (if (fast) fastIo else io).execute {

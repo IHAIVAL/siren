@@ -18,7 +18,10 @@ object Classic {
         BLEED,
         /** The same in a split's player pane (old fullBleed with side): thinner card rows. */
         BLEED_SIDE,
-        /** A wide pane not wide enough for two columns (old wideSlots v4): cover ≤ 560dp centred, card and strip under it. */
+        /**
+         * A wide pane not wide enough for two columns (old wideSlots v4): cover ≤ 560dp centred, card and strip under it. A
+         * tablet's pane beside the pages rests so when it is wide, whatever its shape (12-25).
+         */
         V4,
         /** A wide pane on its side (old landStage, landB): cover left half, preview · card · strip on the right, the strip's foot on the cover's (§4). */
         TWO_COL,
@@ -148,7 +151,10 @@ object Classic {
              /** 3.6.2: the card's face is on (Looks.plateauFace); off, the phone-shaped card spreads ([Rest.faceOff]). */
              face: Boolean = true,
              /** 3.6.4: the volume bar (Looks.volumeBar), [Rest.volume]. */
-             volume: Boolean = false): Rest {
+             volume: Boolean = false,
+             /** A tablet's pane beside the pages in its wide form (12-25): [Form.V4] whatever its shape. */
+             wide: Boolean = false): Rest {
+        if (wide) return v4(w, h, top, nav, fontScale, translation, volume).stripOff(strip)
         val isWide = !side && splitPlayerWindow(w, h) && !uprightSingle(w, h)
         // (old Ui.cover(): the short cover screen is a property of the whole screen, not of the pane)
         if (!isWide) return bleed(w, h, top, nav, gesture, side, density, fontScale, shortCover(screenW, screenH), !face, volume).stripOff(strip)
@@ -301,13 +307,6 @@ object Classic {
 
     /** The v4 card's contents at this scale (old v4Scale). */
     const val V4_SCALE = 0.92f
-
-    /**
-     * The two-column rest of a [w] × [h] pane whatever its shape (2.5.0 round T1: a tablet's pane beside the pages, near
-     * square, laid out as the unfolded screen on its side).
-     */
-    fun twoColRest(w: Float, h: Float, top: Float, nav: Float, fontScale: Float = 1f, strip: Boolean = true, volume: Boolean = false): Rest =
-        twoCol(w, h, top, nav, fontScale, 0f, strip, volume)
 
     /** wideSlots, two columns on its side (landStage): landB, or phoneSide for a phone-sized window. */
     private fun twoCol(W: Float, H: Float, s: Float, nav: Float, fs: Float, coverShare: Float, stripOn: Boolean = true,

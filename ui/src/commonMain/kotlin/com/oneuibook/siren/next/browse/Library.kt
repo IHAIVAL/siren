@@ -61,7 +61,7 @@ fun LibraryPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refres
             }
         }
         if (!m.loggedIn()) {
-            item { MessageCard(BIcon.PROFILE, ctx.getString(R.string.lib_signin), ctx.getString(R.string.connect_spotify), a::login) }
+            item { SpotifyCard(m, a, R.string.lib_signin) }
             return@PageFrame
         }
         item(key = "savedHead") { SectionTitle(ctx.getString(R.string.lib_recently_saved)) }
@@ -113,6 +113,8 @@ object Listings {
 class Listing(private val m: BrowseModel, private val kind: String) {
     val all = mutableStateListOf<BrowseItem>()
     private var next by mutableStateOf<String?>(Listings.path(kind))
+    /** All of it is here. */
+    val whole: Boolean get() = next == null
     // (0.0.12 feedback D+: why it failed, asked again when Spotify's wait ends, or by the button)
     var failed by mutableStateOf<Loaded.Failed?>(null)
     var loading by mutableStateOf(false)
@@ -180,6 +182,7 @@ fun ListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: Pad
     val tracks = Listings.isTracks(r.kind)
     val list = rememberListing(m, r.kind, state, r)
     val all = list.all
+    if (tracks && tabled()) { ListingTable(m, a, r.kind, title, padding, list, state, liked); return }
     // (a bottom-bar place: the tab's first page, big title and the account button, no back)
     PageFrame(title, padding, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null, state = state) {
         if (tracks) item(key = "buttons") {
@@ -200,6 +203,26 @@ fun ListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: Pad
         else if (f != null && r.kind == "episodes" && (f.code == 401 || f.code == 403) && all.isEmpty()) item { Caption(stringResource(R.string.lib_episodes_scope)) }
         else if (f != null) item { LoadFailed(f) { list.attempt++ } }
         else if (all.isEmpty()) item { Caption(stringResource(R.string.empty)) }
+    }
+}
+
+/** The same songs in a table: put in another order or looked through, the rest of the list is read too. */
+@Composable
+private fun ListingTable(m: BrowseModel, a: BrowseActions, kind: String, title: String, padding: PaddingValues, list: Listing, state: androidx.compose.foundation.lazy.LazyListState, liked: Set<String>) {
+    val n = list.all.size
+    val all = remember(list, n) { list.all.toList() }
+    val t = rememberTrackTable(remember(all) { TableSong.of(all) })
+    LaunchedEffect(t.own, n, list.loading) { if (!t.own && n > 0) list.more() }
+    fun of(order: List<Int>) = order.map { all[it].uri }
+    val does = TableDoes({ order, i -> if (order != null) a.playUris(of(order), i ?: 0) else if (all.isNotEmpty()) m.playList(a, kind, all, i ?: 0) },
+        { order -> if (all.isNotEmpty()) a.playUris((if (order != null) of(order) else all.map { it.uri }).shuffled(), 0) })
+    ListTable(m, a, title, stringResource(R.string.nav_source_spotify), if (kind == "liked") BIcon.HEART_FILL else if (kind == "recent") BIcon.CLOCK else BIcon.NOTE, padding, t, does, { it.item.id in liked },
+        whole = list.whole, list = state) {
+        val f = list.failed
+        if (list.loading) item(key = "wait") { Skeleton.TableRows(if (all.isEmpty()) DETAIL_STANDINS else 3, TableCols.side(pageW())) }
+        else if (f != null && kind == "episodes" && (f.code == 401 || f.code == 403) && all.isEmpty()) item(key = "scope") { Caption(stringResource(R.string.lib_episodes_scope)) }
+        else if (f != null) item(key = "failed") { LoadFailed(f) { list.attempt++ } }
+        else if (all.isEmpty()) item(key = "empty") { Caption(stringResource(R.string.empty)) }
     }
 }
 

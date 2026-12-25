@@ -58,10 +58,35 @@ class PcVault(private val dir: File, private val seal: (ByteArray) -> ByteArray 
 class OnlyOne private constructor(private val channel: FileChannel, private val lock: FileLock, private val call: File) {
     private var seen = call.lastModified()
 
-    /** Siren was started once more since the last time asked: its window is wanted. */
-    fun called(): Boolean { val now = call.lastModified(); return (now != seen).also { seen = now } }
+    enum class Call { SHOW, QUIT }
+
+    /** What another Siren wants of this one since the last time asked: started once more, its window; or its end ([end]). null: nothing. */
+    fun called(): Call? {
+        val now = call.lastModified()
+        if (now == seen) return null
+        seen = now
+        return if (runCatching { call.readText() }.getOrNull() == END) Call.QUIT else Call.SHOW
+    }
 
     companion object {
+        private const val END = "end"
+
+        /** The Siren that runs in [dir] is asked to end, and waited for; true: none runs there (any more). */
+        fun end(dir: File, ms: Long): Boolean {
+            if (!File(dir, "running").exists()) return true
+            val until = System.currentTimeMillis() + ms
+            var told = false
+            while (true) {
+                val free = runCatching { FileChannel.open(File(dir, "running").toPath(), WRITE).use { c -> c.tryLock()?.also { it.release() } != null } }.getOrDefault(false)
+                if (free) return true
+                if (!told) { told = true; ask(dir, END) }
+                if (System.currentTimeMillis() > until) return false
+                Thread.sleep(200)
+            }
+        }
+
+        private fun ask(dir: File, what: String) = File(dir, "show").run { writeText(what); setLastModified(System.currentTimeMillis()) }
+
         /** null: Siren already runs in [dir]; it is told to show itself. */
         fun of(dir: File): OnlyOne? {
             dir.mkdirs()
@@ -70,8 +95,7 @@ class OnlyOne private constructor(private val channel: FileChannel, private val 
             val l = runCatching { c.tryLock() }.getOrNull()
             if (l != null) return OnlyOne(c, l, call)
             c.close()
-            call.writeText("")
-            call.setLastModified(System.currentTimeMillis())
+            ask(dir, "")
             return null
         }
     }

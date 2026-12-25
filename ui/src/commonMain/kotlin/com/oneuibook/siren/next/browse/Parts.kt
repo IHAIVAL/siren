@@ -9,6 +9,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.overscroll
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.semantics.horizontalScrollAxisRange
@@ -83,7 +84,9 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** The window's size in dp (cards are sized for the window, not the page, so the split never resizes them: old 12-02). */
-data class Win(val w: Float, val h: Float) {
+data class Win(val w: Float, val h: Float,
+               /** An album's page stands in two columns in a window on its side ([com.oneuibook.siren.next.layout.WindowSpec.sideForms]). */
+               val sides: Boolean = false) {
     /** A Fold's short cover screen (old ScreenClass.shortCover). */
     val cover get() = w < 600f && h / max(1f, w) in 1f..1.75f
     val desktop get() = w >= 840f
@@ -121,7 +124,9 @@ val LocalWin = androidx.compose.runtime.staticCompositionLocalOf<Win?> { null }
  * finger's own way when the bar is pulled up), toward the page [toW] dp wide (b42, user "최근재생이 움직이는 애니메이션이
  * 하단바 올라오고 나서 움직이는데 하단바 움직임에 맞춰서" / "계정 프로필 순간이동" / "배경색도 자연스러운 이동").
  */
-class SplitMove(val k: () -> Float, val toW: Float) {
+class SplitMove(val k: () -> Float, val toW: Float,
+                /** The page's widths with the handle between it and the player on a third line, the widest first ([SplitShare.pageWidths]); empty: there are no lines. */
+                val lines: List<Float> = emptyList()) {
     /** A length that is [full] in a page [pageW] wide and [to] beside the player, now. Nothing moves in a page already that narrow. */
     fun at(pageW: Float, full: Float, to: Float): Float = if (pageW <= toW + 1f) full else full + (to - full) * k().coerceIn(0f, 1f)
 }
@@ -187,11 +192,15 @@ fun SectionTitle(text: String, number: Int = 0, modifier: Modifier = Modifier, /
     }
 }
 
+/** Where a page's cover and columns begin and end when its songs stand in a table ([TablePage]): what lies between them stands there too. */
+internal val LocalPageEdge = compositionLocalOf<Dp?> { null }
+
 /** Grey caption under a section (old Widgets.caption). */
 @Composable
 fun Caption(text: String) {
     val look = LocalLook.current
-    BasicText(text, Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 12.dp), style = Type.caption.copy(color = look.text2))
+    val edge = LocalPageEdge.current ?: 24.dp
+    BasicText(text, Modifier.fillMaxWidth().padding(start = edge, end = edge, top = 8.dp, bottom = 12.dp), style = Type.caption.copy(color = look.text2))
 }
 
 /**
@@ -227,11 +236,12 @@ internal const val TAG_RETRY = "load_retry"
 
 /**
  * A horizontal row of cards: page margin 20dp at the start, the gap after each card (old Widgets.rail, gap = spacing + 4).
- * [scaled] (only the rails that ask for it: Spotify home's album and playlist rows, the device's albums), with the
- * system's animations on: the cards fold in at the rail's right edge as Cider's shelves do (user 12-13, measured from
- * the user's Cider recording, [RailGeometry]): every card [cardDp] wide, except near the right edge, where a card is
- * laid out narrower the closer its left edge comes to it, at its full height (the cover cropped, not squeezed), and the
- * cards after it close up behind it with the same gap. See [FoldingRail].
+ * [scaled] (only the rails that ask for it: Spotify home's album and playlist rows, the device's albums and, user 12-24
+ * "앨범 스크롤할때 늘어나는 그게 없음", the unified home's rows of covers; since 12-25 those of YouTube Music's home and an
+ * artist's releases too), with the system's animations on: the cards fold in at the rail's right edge as Cider's
+ * shelves do (user 12-13, measured from the user's Cider recording, [RailGeometry]): every card [cardDp] wide, except
+ * near the right edge, where a card is laid out narrower the closer its left edge comes to it, at its full height (the
+ * cover cropped, not squeezed), and the cards after it close up behind it with the same gap. See [FoldingRail].
  * Let go, every rail comes to rest with a card on the page margin, or at its end ([RailSnap]).
  */
 @Composable
@@ -251,7 +261,7 @@ fun <T> Rail(items: List<T>, cardDp: Dp, gapDp: Int = 8, key: ((T) -> Any)? = nu
         }
     })
     LazyRow(
-        state = state, flingBehavior = fling,
+        Modifier.mouseRail(state, fling), state, flingBehavior = fling,
         contentPadding = PaddingValues(start = PAGE_MARGIN.dp, end = endPad),
         horizontalArrangement = Arrangement.spacedBy(gap),
     ) {
@@ -337,6 +347,7 @@ private fun <T> FoldingRail(items: List<T>, cardDp: Dp, gap: Dp, endPad: Dp, key
             .semantics { horizontalScrollAxisRange = androidx.compose.ui.semantics.ScrollAxisRange({ range.scroll }, { range.max }) }
             .clipToBounds()
             .overscroll(overscroll)
+            .mouseRail(scrollState, fling)
             // (as horizontalScroll does left to right: a finger moving left scrolls on)
             .scrollable(scrollState, Orientation.Horizontal, overscrollEffect = overscroll, reverseDirection = true, flingBehavior = fling)
     ) { c ->
@@ -544,7 +555,8 @@ fun TrackRow(
     val ahead = if (plays.isTrack) aheadOf(plays.uri) else YtmFallback.Ahead.PLAYS
     // (plan 4: a server's song dims while its server isn't there)
     val faint = if (isAway(plays.id)) aheadAlpha(YtmFallback.Ahead.CANT) else aheadAlpha(ahead)
-    Row(Modifier.fillMaxWidth().pressable(Press.ROW, onClick, onLong = more).padding(start = if (lead != null) 8.dp else 20.dp, end = if (more != null) 10.dp else 20.dp, top = 10.dp, bottom = 10.dp),
+    val way = LocalRowWay.current
+    Row(Modifier.fillMaxWidth().then(way?.width ?: Modifier).pressable(Press.ROW, onClick, onLong = more).padding(start = if (lead != null) 8.dp else 20.dp, end = if (more != null) 10.dp else 20.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (lead != null) Box(Modifier.size(26.dp, 44.dp), contentAlignment = Alignment.Center) {
             if (active) PlayingBars(now!!.playing, look.accent, Modifier.size(26.dp, 44.dp))
@@ -568,10 +580,12 @@ fun TrackRow(
             RowLine(line, marks)
         }
         // (user 12-03 "좋아요 한 노래는 탐색창에서도 보이게": the plateau's ✓ in every song list)
-        AheadMark(ahead, look.text2)
-        NetMark(it.id)
-        if (liked) Icon(BIcon.CHECK, look.accent, Modifier.size(24.dp).semantics { contentDescription = "liked" }, size = 16f)
-        if (more != null) Icon(BIcon.MORE, look.text2, Modifier.size(40.dp).pressable(Press.ICON, more), size = 18f)
+        RowTail {
+            AheadMark(ahead, look.text2)
+            NetMark(it.id)
+            if (liked) Icon(BIcon.CHECK, look.accent, Modifier.size(24.dp).semantics { contentDescription = "liked" }, size = 16f)
+            if (more != null) Icon(BIcon.MORE, look.text2, Modifier.size(40.dp).pressable(Press.ICON, more, tip = stringResource(R.string.a11y_more)), size = 18f)
+        }
     }
 }
 
@@ -652,10 +666,11 @@ fun TrackColumns(items: List<BrowseItem>, liked: (BrowseItem) -> Boolean, play: 
             val first = state.layoutInfo.visibleItemsInfo.firstOrNull() ?: return@computedStateOf 0f
             first.index + (-first.offset).toFloat() / max(1, first.size)
         } }
+        val snap = rememberSnapFlingBehavior(state, SnapPosition.Start)
         Column {
             if (pages > 1) PageDots(pages, pos, look)
             LazyRow(state = state, contentPadding = PaddingValues(horizontal = PAGE_MARGIN.dp), horizontalArrangement = Arrangement.spacedBy(PAGE_MARGIN.dp),
-                flingBehavior = rememberSnapFlingBehavior(state, SnapPosition.Start), modifier = Modifier.testTag(TAG_TRACK_PAGES)) {
+                flingBehavior = snap, modifier = Modifier.testTag(TAG_TRACK_PAGES).mouseRail(state, snap)) {
                 itemsIndexed(sheets) { si, sheet ->
                     Row(Modifier.width(avail.dp), horizontalArrangement = Arrangement.spacedBy(gap.dp)) {
                         sheet.forEachIndexed { k, col ->
@@ -663,7 +678,7 @@ fun TrackColumns(items: List<BrowseItem>, liked: (BrowseItem) -> Boolean, play: 
                             val shape = RoundedCornerShape(22.dp)
                             // (2.5.1 A-2, design C: on home the card is the bottom bar's frosted glass, its rim the glass's;
                             // same corners and size; elsewhere as it was)
-                            val face = if (back != null) Modifier.frosted(back, shape, look.dark, shadow = 0f)
+                            val face = if (back != null) Modifier.frosted(back, shape, look.dark, shadow = 0f, part = com.oneuibook.siren.next.look.Without.CARD_GLASS)
                                 else Modifier.background(look.card, shape).border(0.6.dp, if (look.dark) Color(0x18FFFFFF) else Color(0x0E000000), shape)
                             Column(Modifier.width(colW.dp).testTag(TAG_TRACK_COL).then(face)
                                 .padding(vertical = 4.dp)) {
@@ -751,6 +766,11 @@ fun MessageCard(icon: BIcon, message: String, button: String? = null, onClick: (
         }
     }
 }
+
+/** The way to sign in to Spotify where a page has nothing without it: [first] for who never did, or why it is asked again. */
+@Composable
+fun SpotifyCard(m: BrowseModel, a: BrowseActions, first: Int) =
+    MessageCard(BIcon.PROFILE, stringResource(if (m.auth?.lapsed == true) R.string.connect_again else first), stringResource(R.string.connect_spotify), a::login)
 
 /** A turning arc while a list loads (old Spinner), [heightDp] tall. */
 @Composable

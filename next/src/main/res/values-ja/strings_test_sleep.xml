@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The test app's sleep mode (rest/Dormant.kt), Settings > Debug -->
+<!-- The test app's sleep mode (rest/Dormant.kt) and the resting Spotify player (spotify/SpotifyWebDevice.kt), Settings > Debug -->
 <resources>
     <string name="test_sleep">スリープモード(テストアプリ)</string>
     <string name="test_sleep_note">オンの間、このテストアプリは使っていないとき何もしません。画面になく再生もしていない状態が3分続くと自動で終了し、アプリを開くかウィジェットのボタンを押すまで起きません。アプリを閉じたままマイSirenデバイスの接続やお気に入りの曲の先の準備を試すときはオフにしてください。</string>
+    <string name="web_player_rests">停止中のSpotifyプレーヤーを休ませる(テストアプリ)</string>
+    <string name="web_player_rests_note">オンにすると、Spotifyの曲を一時停止して30秒後に裏で動くWebプレーヤーが休み、再生を押すと起きます。長く止めたあとの再生は少し遅れることがあり、かかった時間は自己診断に記録されます。</string>
 </resources>

@@ -36,6 +36,8 @@
     <string name="tour_lyrics_b">커버 아래의 가사를 누르면 가사 전체가 열려요. 번역과 발음도 함께 볼 수 있고, 글자 크기는 Aa에서 바꿔요.\n가사가 없거나 틀리면 Aa &gt; \'가사 직접 연결\'에서 다른 가사를 고르거나 붙여 넣어요.</string>
     <string name="tour_find_t">음악 찾기</string>
     <string name="tour_find_b">검색의 \'전체\'는 내 기기, Spotify, YouTube Music 가운데 연결한 곳을 한 번에 찾아요. 같은 곡은 한 줄로 보여 줘요.\n집에 있는 NAS나 PC의 음악도 들을 수 있어요. 설정 &gt; 음악 서버에서 추가하면 내 기기 음악에 함께 나와요.</string>
+    <string name="tour_unified_t">통합 모드</string>
+    <string name="tour_unified_b">내 기기 음악, Spotify, YouTube Music을 한 화면에 모아 봐요. 홈, 탐색, 보관함이 하나로 합쳐지고, 여러 곳의 곡을 섞어도 이어서 재생돼요.\n화면 위쪽의 프로필 사진을 누르고 \'통합\'을 고르면 켜져요. 사진을 옆으로 밀어도 바뀌어요.\n같은 곡을 어디에서 재생할지는 설정 &gt; 재생 &gt; 재생 우선순위에서 정해요.</string>
     <string name="tour_wide_t">넓은 화면과 다른 기기</string>
     <string name="tour_wide_b">폴드와 태블릿에서는 플레이어 옆에 가사나 대기열을 나란히 열 수 있어요. 화면을 접거나 펴도 보던 곳에서 이어져요.\n음질 표시 옆의 기기 이름을 누르면 이어폰, 스피커, 다른 기기로 바꿔서 재생해요. Siren이 깔린 내 다른 기기는 설정 &gt; 내 Siren 기기에서 연결해요.</string>
     <string name="tour_more_t">더 꾸미기</string>
@@ -121,6 +123,12 @@
     <string name="without_ahead">플레이어 미리 그리기</string>
     <string name="without_page_picture">페이지 그림</string>
     <string name="without_page_under">아래 페이지 두기</string>
+    <string name="without_plateau_picture">플래토 그림</string>
+    <string name="without_strip_picture">지금 재생 중 바 그림</string>
+    <string name="without_letter_shadow">플래토 글자 그림자</string>
+    <string name="without_card_glass">홈 유리</string>
+    <string name="without_bar_glass">하단바 유리</string>
+    <string name="without_strip_glass">지금 재생 중 바 유리</string>
     <string name="frame_report">프레임 기록</string>
     <string name="show_total">남은 시간 대신 곡 전체 길이 표시</string>
     <string name="shelf_titles_below">앨범아트 아래 제목</string>
