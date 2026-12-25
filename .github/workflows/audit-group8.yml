@@ -8,12 +8,12 @@ concurrency:
   group: audit-group8-${{ github.sha }}
   cancel-in-progress: false
 jobs:
-  pc-merged-phone:
+  phone-keep:
     runs-on: ubuntu-latest
     timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
-        with: { ref: 31e002cfdb7986f0564d0f9030dce102f662af90 }
+        with: { ref: ffd6bb7d5736f6431e327249fef24b546e10daed }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '21' }
       - uses: actions/cache/restore@v4
@@ -28,8 +28,9 @@ jobs:
         run: |
           set -o pipefail
           chmod +x gradlew
-          ./gradlew --no-daemon --continue :next:testDebugUnitTest --tests '*.WatchDeskTest' --tests '*.ArtistReleasesTest' --tests '*.PageClientTest' --tests '*.SpotifyOpenAgainTest' --tests '*.OpenedAgainTest' --tests '*.BackupTakenTest' -x :next:behaviourDebugUnitTest 2>&1 | tee -a log.txt || CODE=1
-          ./gradlew --no-daemon --continue :next:behaviourDebugUnitTest --tests '*.ArtistRetry*Test' --tests '*.HomeMoodKeptTest' -x :next:testDebugUnitTest 2>&1 | tee -a log.txt || CODE=1
+          ./gradlew --no-daemon --continue :next:behaviourDebugUnitTest --tests '*.LyricsKeepMoveTest' -x :next:testDebugUnitTest --rerun 2>&1 | tee -a log.txt || CODE=1
+          ./gradlew --no-daemon --continue :next:behaviourDebugUnitTest --tests '*.LyricsKeepMoveTest' -x :next:testDebugUnitTest --rerun 2>&1 | tee -a log.txt || CODE=1
+          ./gradlew --no-daemon --continue :next:behaviourDebugUnitTest --tests '*.LyricsKeepMoveTest' -x :next:testDebugUnitTest --rerun 2>&1 | tee -a log.txt || CODE=1
           exit ${CODE:-0}
       - if: failure()
         shell: bash
