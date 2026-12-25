@@ -1,9 +1,9 @@
-2026-12-25 06:48:07.566: [INFO] CurrentProfilePath: D:\a\siren\siren\out\data\web\EBWebView\Default
-2026-12-25 06:48:07.566: [INFO] Profiles total count: 1
-2026-12-25 06:48:07.566: [INFO] Profile: name=Profile 1 path=D:\a\siren\siren\out\data\web\EBWebView\Default lastActive=null
-2026-12-25 06:48:07.566: [INFO] LastUsedProfileDir: D:\a\siren\siren\out\data\web\EBWebView\Default
-2026-12-25 06:48:07.566: [INFO] OnDoneLoading sync enabled: 0
-2026-12-25 06:48:07.566: [INFO] BookmarkModelLoaded, ids_reassigned: 0
-2026-12-25 06:48:07.566: [INFO] BookmarksLoadDropped droppedNodes=0
-2026-12-25 06:48:07.566: [INFO] BookmarksSnapshot Startup total=0 bar=0 other=0 mobile=0 showBar=0 showBarNTP=1
-2026-12-25 06:50:58.513: [INFO] BookmarksSnapshot Shutdown total=0 bar=0 other=0 mobile=0 showBar=0 showBarNTP=1
+2026-12-25 08:01:09.766: [INFO] CurrentProfilePath: D:\a\siren\siren\out\data\web\EBWebView\Default
+2026-12-25 08:01:09.766: [INFO] Profiles total count: 1
+2026-12-25 08:01:09.766: [INFO] Profile: name=Profile 1 path=D:\a\siren\siren\out\data\web\EBWebView\Default lastActive=null
+2026-12-25 08:01:09.766: [INFO] LastUsedProfileDir: D:\a\siren\siren\out\data\web\EBWebView\Default
+2026-12-25 08:01:09.766: [INFO] OnDoneLoading sync enabled: 0
+2026-12-25 08:01:09.766: [INFO] BookmarkModelLoaded, ids_reassigned: 0
+2026-12-25 08:01:09.766: [INFO] BookmarksLoadDropped droppedNodes=0
+2026-12-25 08:01:09.766: [INFO] BookmarksSnapshot Startup total=0 bar=0 other=0 mobile=0 showBar=0 showBarNTP=1
+2026-12-25 08:04:56.376: [INFO] BookmarksSnapshot Shutdown total=0 bar=0 other=0 mobile=0 showBar=0 showBarNTP=1

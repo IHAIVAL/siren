@@ -1,6 +1,6 @@
 home stood still for 8 s: 0 frames
 DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
-Siren PC 0.10.0
+Siren PC 0.11.0
 Windows Server 2025 (10.0.26100.34034, amd64)
 core 0.7.0
 sound: nothing open, opened again 0; 
@@ -8,44 +8,44 @@ player: own
 drawn by: DIRECT3D, Microsoft Basic Render Driver
 window: 1188x754 dp, 1485x943 px, scale 1.25, screen 1920x1080 px, 64 Hz, 1 screens
 letters: ClearType, RGB_H
-start 1: java 190, libraries 198, settings 1096, library 1173, players 1214, window 1738, own songs 1762, first page 1809 ms; classes read ahead: yes; the last to the first page: 1809 ms
+start 1: java 185, libraries 193, settings 1229, library 1302, players 1334, window 1859, own songs 1882, first page 1937 ms; classes read ahead: yes; the last to the first page: 1937 ms
 frames, one stays 15.6 ms on the screen:
-  page: 51 in 8 goes, middle 47.5, 95 % 126.0, longest 164.7 ms, 48 over 31.3 (thread held 0, made 8, drawn 40)
-  scroll: 186 in 6 goes, middle 32.5, 95 % 50.5, longest 63.9 ms, 134 over 31.3 (thread held 0, made 0, drawn 134)
-  still for 58 s: 319 frames; while a song played, 0 s: 0
-  the longest: 164.7 page (held 0.5, made 1.5, drawn 162.7), 137.0 page (held 2.6, made 112.8, drawn 21.5), 125.8 page (held 1.3, made 101.6, drawn 22.9), 115.0 page (held 0.8, made 57.4, drawn 56.8), 113.3 page (held 0.4, made 1.0, drawn 111.9)
-the window's thread was held over 50 ms while it started: 3 times, 1234 ms, longest 668 ms
-  210 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
-  30 ms BuiltinClassLoader.loadClass < ClassLoader.findLoadedClass0
-  30 ms UniffiLib.uniffi_siren_ffi_fn_method_missfile_drop_before_301
-  30 ms IconsKt.Icon < MethodHandleNatives.resolve
-  30 ms BrowseModel.<init> < ClassLoader.findLoadedClass0
-  30 ms InnerClassLambdaMetafactory.buildCallSite < LambdaProxyClassArchive.findFromArchive
-  30 ms Following.start
-  30 ms WindowFrame.getOn < MutableSnapshot.getReadObserver
-  30 ms SirenWindowKt.SirenWindow < WindowsNativeDispatcher.FindClose
-  30 ms MeasurePassDelegate.remeasure < LayoutNode.updateChildrenIfDirty$org_jetbrains_compose_ui_ui
-the window's thread was held over 50 ms since then: 22 times, 1835 ms, longest 148 ms
-  90 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
-  90 ms InvocationEvent.<init> < AccessController.getStackAccessControlContext
-  60 ms ShellKt.gone < ParagraphKt._nLayout
-  30 ms UniffiLib.uniffi_siren_desktop_fn_func_frame_places
-  30 ms LyricsSideKt.LyricsSide < Object.hashCode
-  30 ms BIcons.draw < PaintKt._nSetDither
-  30 ms BIcons.render < PathBuilderKt.PathBuilder_nMake
-  30 ms Operation.execute < Operation.executeWithComposeStackTrace
-  30 ms LiveMark.draw < CanvasKt._nSave
-  30 ms ParagraphBuilder.makeSkTextStyle < HashMap.putVal
+  page: 51 in 8 goes, middle 45.0, 95 % 115.5, longest 166.7 ms, 46 over 31.3 (thread held 0, made 9, drawn 37)
+  scroll: 197 in 6 goes, middle 32.0, 95 % 47.5, longest 60.4 ms, 144 over 31.3 (thread held 0, made 0, drawn 144)
+  still for 57 s: 340 frames; while a song played, 0 s: 0
+  the longest: 166.7 page (held 6.9, made 139.5, drawn 20.3), 140.7 page (held 1.6, made 112.9, drawn 26.1), 115.1 page (held 0.9, made 63.9, drawn 50.3), 105.5 page (held 0.6, made 1.3, drawn 103.6), 81.3 page (held 6.1, made 40.2, drawn 34.9)
+the window's thread was held over 50 ms while it started: 3 times, 1367 ms, longest 659 ms
+  180 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms SirenWindowKt.SirenWindow < ClassLoader.findLoadedClass0
+  30 ms WindowsPath.toRealPath < WindowsNativeDispatcher.FindFirstFile0
+  30 ms ShellKt.gone < MeasurePassDelegate.clearPlaceOrder
+  30 ms PageKt.melt < ClassLoader.findLoadedClass0
+  30 ms ServerMusic.<init> < ClassLoader.findLoadedClass0
+  30 ms UniffiLib.uniffi_siren_desktop_fn_func_take_frame
+  30 ms SideMenuKt.SideMenu < HashMap.hash
+  30 ms ShellKt.gone < Object.hashCode
+  30 ms CoverGroundKt.GroundBack
+the window's thread was held over 50 ms since then: 21 times, 1967 ms, longest 305 ms
+  90 ms ShellKt.gone < ParagraphKt._nLayout
+  60 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms UniffiLib.uniffi_siren_ffi_fn_func_apple_norm < Reflection.getCallerClass
+  30 ms LazyLayoutItemContentFactoryKt.SkippableItem_JVlU9Rs < Unsafe.allocateInstance
+  30 ms Images.key < Integer.getChars
+  30 ms TableViewKt.TableRow
+  30 ms TransformedTextFieldState.getUntransformedText < SnapshotKt.readable
+  30 ms NodeCoordinator.updateLayerBlock$default < NodeCoordinator.updateLayerParameters
+  30 ms UniffiRustCallStatus.<init> < ClassLoader.defineClass0
+  30 ms CompositionImpl.dispose < LazyLayoutItemContentFactory.dispose
 folders: 1, songs 500, unread 0
 music servers: none
 spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
-spotify's web page: no page, 0 made
+spotify's web page: no page, 0 made, nobody signed in
 canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
 soloist: off
 youtube music: signed out, no song asked, tokens not started
 youtube sign-in: none, renewed 0
 youtube search: none yet
-files: 88, all there
+files: 89, all there
 place: unpacked, there null, update Idle
 scrobbling: last.fm off, listenbrainz off, waiting 0
 language: Windows' own
@@ -53,6 +53,8 @@ siren link: off
 label: not tried
 touch: ok, 1 panes, window frame: own
 clips: opens 0, errors 0, reopened 0, surface back 0, open 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
 media keys: ok
 taskbar: in the tray at 1686,1032 32x48, buttons placed 1
 errors: none

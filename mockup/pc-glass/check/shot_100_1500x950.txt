@@ -1,6 +1,6 @@
 home stood still for 8 s: 0 frames
 DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
-Siren PC 0.10.0
+Siren PC 0.11.0
 Windows Server 2025 (10.0.26100.34034, amd64)
 core 0.7.0
 sound: nothing open, opened again 0; 
@@ -8,44 +8,44 @@ player: own
 drawn by: DIRECT3D, Microsoft Basic Render Driver
 window: 1484x942 dp, 1484x942 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
 letters: ClearType, RGB_H
-start 1: java 186, libraries 194, settings 1093, library 1175, players 1213, window 1747, own songs 1785, first page 1847 ms; classes read ahead: yes; the last to the first page: 1847 ms
+start 1: java 177, libraries 186, settings 1183, library 1268, players 1310, window 1880, own songs 1920, first page 1985 ms; classes read ahead: yes; the last to the first page: 1985 ms
 frames, one stays 15.6 ms on the screen:
-  page: 50 in 8 goes, middle 45.0, 95 % 174.5, longest 196.2 ms, 44 over 31.3 (thread held 0, made 9, drawn 35)
-  scroll: 193 in 6 goes, middle 32.5, 95 % 52.0, longest 90.3 ms, 138 over 31.3 (thread held 0, made 0, drawn 138)
-  still for 60 s: 313 frames; while a song played, 0 s: 1
-  the longest: 196.2 page (held 0.0, made 0.0, drawn 196.2), 176.0 page (held 0.6, made 5.9, drawn 169.6), 174.0 page (held 1.9, made 136.8, drawn 35.3), 142.9 page (held 0.8, made 71.1, drawn 71.0), 140.4 page (held 1.3, made 117.5, drawn 21.5)
-the window's thread was held over 50 ms while it started: 3 times, 1228 ms, longest 678 ms
-  180 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
-  30 ms ConcurrentHashMap.get < Arrays.hashCode
-  30 ms BIcon.<clinit>
-  30 ms SirenWindowKt.SirenWindow < StringConcatFactory.generateMHInlineCopy
-  30 ms LayoutNodeDrawScope.drawDirect < LayoutNodeDrawScope.toPx
-  30 ms Siren_desktopKt.takeFrame
-  30 ms SirenWindowKt.SirenWindow < ClassLoader.findBootstrapClass
-  30 ms ShellKt.PcShell < LambdaProxyClassArchive.findFromArchive
-  30 ms MainKt.siren < WinNTFileSystem.delete0
-  30 ms WindowButtonsKt.WindowButtons < GapComposer.updateValue
-the window's thread was held over 50 ms since then: 23 times, 1951 ms, longest 184 ms
-  90 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
-  30 ms CompositionImpl.prepareCompose < CompositionImpl.recordWriteOf
-  30 ms DesignKt.Words < TypeIntrinsics.isFunctionOfArity
-  30 ms TrackTable.plain < ImageStringsReader.stringFromByteBufferMatches
-  30 ms CardsKt.grid < LambdaFormBuffer.insertParameter
-  30 ms SmallRowKt.Length < Arrays.fill
-  30 ms Toolkit.getEventQueue < SunToolkit.getSystemEventQueueImplPP
-  30 ms CoverGroundKt.compare
-  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_play_phone < SymbolTable.computeBootstrapMethodsSize
-  30 ms Blur.downscale < CanvasKt._nDrawImageRect
+  page: 53 in 8 goes, middle 42.5, 95 % 156.0, longest 195.6 ms, 44 over 31.3 (thread held 0, made 6, drawn 38)
+  scroll: 200 in 6 goes, middle 32.5, 95 % 45.5, longest 68.0 ms, 143 over 31.3 (thread held 0, made 0, drawn 143)
+  still for 58 s: 332 frames; while a song played, 0 s: 1
+  the longest: 195.6 page (held 0.0, made 0.0, drawn 195.6), 161.0 page (held 2.3, made 133.3, drawn 25.4), 155.6 page (held 2.0, made 128.4, drawn 25.1), 139.7 page (held 0.8, made 72.7, drawn 66.2), 114.0 page (held 0.0, made 0.0, drawn 114.0)
+the window's thread was held over 50 ms while it started: 3 times, 1404 ms, longest 731 ms
+  210 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  90 ms BuiltinClassLoader.loadClass < ClassLoader.findLoadedClass0
+  30 ms ShellKt.gone < TextStringSimpleNode.measure
+  30 ms FieldsKt.Field < BasicTextFieldKt.BasicTextField
+  30 ms SirenWindowKt.SirenWindow < ResourceBundleEnumeration.hasMoreElements
+  30 ms SnapshotKt.advanceGlobalSnapshot < ScatterSetWrapper.<init>
+  30 ms CanvasRecord.<init> < ClassLoader.findLoadedClass0
+  30 ms SideMenuKt.SideMenu < BytecodeDescriptor.unparseSig
+  30 ms SirenWindowKt.SirenWindow < ComposeSceneContext_skikoKt.<clinit>
+  30 ms MakingKt.makeUpNext
+the window's thread was held over 50 ms since then: 21 times, 1827 ms, longest 181 ms
+  60 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms SlidersKt.Slider < CoroutineContext.get
+  30 ms ShellKt.gone < TextOverflow.equals
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_play_phone < BytecodeDescriptor.unparseSig
+  30 ms MeasureAndLayoutDelegate.remeasureIfNeeded < LayoutNode.remeasure
+  30 ms AlignmentLines.onAlignmentsChanged < AlignmentLines.onAlignmentsChanged
+  30 ms WindowFrame.put < Intrinsics.areEqual
+  30 ms ShellKt.gone < StringsKt__StringsKt.split
+  30 ms ShellKt.gone < FontSynthesis.constructor
+  30 ms NodeChain.updateFrom$org_jetbrains_compose_ui_ui < Arrays.fill
 folders: 1, songs 500, unread 0
 music servers: none
 spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
-spotify's web page: no page, 0 made
+spotify's web page: no page, 0 made, nobody signed in
 canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
 soloist: off
 youtube music: signed out, no song asked, tokens not started
 youtube sign-in: none, renewed 0
 youtube search: none yet
-files: 88, all there
+files: 89, all there
 place: unpacked, there null, update Idle
 scrobbling: last.fm off, listenbrainz off, waiting 0
 language: Windows' own
@@ -53,6 +53,8 @@ siren link: off
 label: not tried
 touch: ok, 1 panes, window frame: own
 clips: opens 0, errors 0, reopened 0, surface back 0, open 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
 media keys: ok
 taskbar: in the tray at 1686,1032 32x48, buttons placed 1
 errors: none

@@ -1,6 +1,6 @@
 home stood still for 8 s: 0 frames
 DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
-Siren PC 0.10.0
+Siren PC 0.11.0
 Windows Server 2025 (10.0.26100.34034, amd64)
 core 0.7.0
 sound: nothing open, opened again 0; 
@@ -8,44 +8,44 @@ player: own
 drawn by: DIRECT3D, Microsoft Basic Render Driver
 window: 1270x715 dp, 1905x1073 px, scale 1.50, screen 1920x1080 px, 64 Hz, 1 screens
 letters: ClearType, RGB_H
-start 1: java 181, libraries 187, settings 1039, library 1097, players 1131, window 1636, own songs 1721, first page 1813 ms; classes read ahead: yes; the last to the first page: 1813 ms
+start 1: java 175, libraries 182, settings 1111, library 1193, players 1227, window 1759, own songs 1857, first page 1960 ms; classes read ahead: yes; the last to the first page: 1960 ms
 frames, one stays 15.6 ms on the screen:
-  page: 32 in 6 goes, middle 60.5, 95 % 162.0, longest 242.2 ms, 32 over 31.3 (thread held 1, made 3, drawn 28)
-  scroll: 151 in 6 goes, middle 47.0, 95 % 62.0, longest 78.5 ms, 142 over 31.3 (thread held 0, made 0, drawn 142)
-  still for 48 s: 203 frames; while a song played, 0 s: 0
-  the longest: 242.2 page (held 0.0, made 0.0, drawn 242.2), 161.9 page (held 2.3, made 125.5, drawn 34.1), 157.9 page (held 91.4, made 17.5, drawn 49.0), 141.0 page (held 1.9, made 109.6, drawn 29.5), 133.2 page (held 0.4, made 1.1, drawn 131.6)
-the window's thread was held over 50 ms while it started: 4 times, 1196 ms, longest 619 ms
-  210 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
-  60 ms BuiltinClassLoader.loadClass < ClassLoader.findLoadedClass0
-  30 ms PageHostKt.PageHost < MutableScatterSet.findAbsoluteInsertIndex
+  page: 32 in 6 goes, middle 55.5, 95 % 159.0, longest 245.5 ms, 32 over 31.3 (thread held 0, made 5, drawn 27)
+  scroll: 163 in 6 goes, middle 43.0, 95 % 54.0, longest 83.9 ms, 151 over 31.3 (thread held 0, made 0, drawn 151)
+  still for 47 s: 212 frames; while a song played, 0 s: 1
+  the longest: 245.5 page (held 0.0, made 0.0, drawn 245.5), 158.6 page (held 2.1, made 128.2, drawn 28.3), 122.7 page (held 1.4, made 93.1, drawn 28.3), 118.7 page (held 0.5, made 1.1, drawn 117.1), 103.5 page (held 0.0, made 0.0, drawn 103.5)
+the window's thread was held over 50 ms while it started: 5 times, 1437 ms, longest 676 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms MemberName.resolveOrFail < Object.clone
+  30 ms PageHostKt.PageHost < MapsKt__MapsKt.plus
   30 ms ShellKt.gone < NodeCoordinator.placeSelf
-  30 ms ShellKt.gone < Snapshot.observe
   30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
-  30 ms Look.<init> < ColorKt.Color
-  30 ms RustBuffer.<init> < Structure.<init>
-  30 ms SirenWindowKt.SirenWindow < SkiaBackedCanvas_skikoKt.<clinit>
-  30 ms ButtonsKt.Chevron
-the window's thread was held over 50 ms since then: 14 times, 1320 ms, longest 172 ms
-  30 ms WholePlayerKt.WholePlayer < CrossfadeKt.Crossfade
-  30 ms ShellKt.gone < ParagraphStyleKt.ParagraphStyle_nMake
-  30 ms Stage.fxState < ClassLoader.defineClass0
-  30 ms LiveMark.<init> < AnimationVector1D.reset$org_jetbrains_compose_animation_animation_core
-  30 ms LyricsAcc.breaksAnywhere < Character.<clinit>
-  30 ms ShellKt.gone < Arrays.fill
-  30 ms InnerNodeCoordinator.measure < BoxMeasurePolicy.measure
-  30 ms LiveMark.draw < MutableScatterSet.dropDeletes$collection
-  30 ms DispatchedContinuationKt.resumeCancellableWithInternal < SwingUtilities.invokeLater
-  30 ms LayoutNodeSubcompositionsState.measure < DirectMethodHandle.allocateInstance
+  30 ms ShellKt.gone < PersistentHashMapBuilder.put
+  30 ms MainKt.siren < AbstractQueuedSynchronizer.release
+  30 ms MainKt.siren < BufferedInputStream.read
+  30 ms SideMenuKt.SideMenu < EffectsKt.SideEffect
+  30 ms Win32FontManager.registerFontFile < WinNTFileSystem.checkAccess0
+the window's thread was held over 50 ms since then: 15 times, 1170 ms, longest 139 ms
+  30 ms MutableScatterMap.set < MutableScatterMap.resizeStorage$collection
+  30 ms Direct3DRenderer.drawAndSwap$default < Direct3DRenderer.swap
+  30 ms uniffiCallbackInterfacePlayShell.callback
+  30 ms ParagraphBuilder.build < ParagraphBuilderKt._nBuild
+  30 ms LayoutNode.calculateSemanticsConfiguration < SemanticsConfiguration.setMergingSemanticsOfDescendants
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_play_phone < MethodHandleLongFieldAccessorImpl.setLong
+  30 ms ShellKt.gone < SlotWriter.endInsert
+  30 ms CompositionImpl.applyChangesInLocked < LaunchedEffectImpl.onRemembered
+  30 ms ParagraphLayouter.layoutParagraph < WeakKeysCache.access$getCache$p
+  30 ms LiveMark.draw < NodeCoordinator._get_drawBlock_
 folders: 1, songs 500, unread 0
 music servers: none
 spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
-spotify's web page: no page, 0 made
+spotify's web page: no page, 0 made, nobody signed in
 canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
 soloist: off
 youtube music: signed out, no song asked, tokens not started
 youtube sign-in: none, renewed 0
 youtube search: none yet
-files: 88, all there
+files: 89, all there
 place: unpacked, there null, update Idle
 scrobbling: last.fm off, listenbrainz off, waiting 0
 language: Windows' own
@@ -53,6 +53,8 @@ siren link: off
 label: not tried
 touch: ok, 1 panes, window frame: own
 clips: opens 0, errors 0, reopened 0, surface back 0, open 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
 media keys: ok
 taskbar: in the tray at 1686,1032 32x48, buttons placed 1
 errors: none

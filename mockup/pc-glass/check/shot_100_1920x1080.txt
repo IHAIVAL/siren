@@ -1,6 +1,6 @@
 home stood still for 8 s: 0 frames
 DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
-Siren PC 0.10.0
+Siren PC 0.11.0
 Windows Server 2025 (10.0.26100.34034, amd64)
 core 0.7.0
 sound: nothing open, opened again 0; 
@@ -8,44 +8,44 @@ player: own
 drawn by: DIRECT3D, Microsoft Basic Render Driver
 window: 1904x1072 dp, 1904x1072 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
 letters: ClearType, RGB_H
-start 1: java 196, libraries 202, settings 1017, library 1084, players 1120, window 1629, own songs 1651, first page 1702 ms; classes read ahead: yes; the last to the first page: 1702 ms
+start 1: java 170, libraries 176, settings 1069, library 1138, players 1173, window 1672, own songs 1698, first page 1753 ms; classes read ahead: yes; the last to the first page: 1753 ms
 frames, one stays 15.6 ms on the screen:
-  page: 29 in 6 goes, middle 54.0, 95 % 192.0, longest 234.0 ms, 29 over 31.3 (thread held 1, made 4, drawn 24)
-  scroll: 156 in 6 goes, middle 45.5, 95 % 62.0, longest 91.4 ms, 144 over 31.3 (thread held 0, made 0, drawn 144)
-  still for 45 s: 200 frames; while a song played, 0 s: 0
-  the longest: 234.0 page (held 1.7, made 187.7, drawn 44.7), 191.8 page (held 2.3, made 150.1, drawn 39.4), 171.5 page (held 0.5, made 1.5, drawn 169.5), 122.2 page (held 75.9, made 20.5, drawn 25.8), 119.4 page (held 1.5, made 81.2, drawn 36.7)
-the window's thread was held over 50 ms while it started: 3 times, 1127 ms, longest 640 ms
+  page: 30 in 6 goes, middle 54.5, 95 % 200.5, longest 214.8 ms, 29 over 31.3 (thread held 1, made 4, drawn 24)
+  scroll: 160 in 6 goes, middle 43.5, 95 % 59.5, longest 76.7 ms, 140 over 31.3 (thread held 0, made 0, drawn 140)
+  still for 46 s: 207 frames; while a song played, 0 s: 0
+  the longest: 214.8 page (held 2.4, made 175.7, drawn 36.7), 205.4 page (held 3.2, made 89.6, drawn 112.5), 183.0 page (held 1.7, made 151.5, drawn 29.8), 139.3 page (held 0.4, made 16.7, drawn 122.2), 82.9 page (held 0.4, made 1.0, drawn 81.4)
+the window's thread was held over 50 ms while it started: 3 times, 1238 ms, longest 631 ms
   180 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
-  30 ms SirenWindowKt.SirenWindow < AwtDragAndDropManager.<init>
   30 ms SirenWindowKt.SirenWindow < ClassLoader.findLoadedClass0
-  30 ms DroppedKt.dropped < PaintKt._nSetColor
-  30 ms SirenWindowKt.SirenWindow < Class.isInterface
-  30 ms Window.show < WWindowPeer.setFocusableWindow
-  30 ms PlayingKt.makeLocal < MethodHandleNatives.refKindIsMethod
-  30 ms InvocationEvent.<init> < AccessController.getContext
-  30 ms NodeChain.updateFrom$org_jetbrains_compose_ui_ui < LayoutElement.create
-  30 ms HomeKt.rememberRecent < Class.isAssignableFrom
-the window's thread was held over 50 ms since then: 17 times, 1553 ms, longest 188 ms
-  30 ms ShellKt.gone < DisposableSaveableStateRegistry_skikoKt.DisposableSaveableStateRegistry
-  30 ms ShellKt.gone < TextStyle.getFontSynthesis
-  30 ms BIcons.render < PathKt._nMakeCombining
-  30 ms ThisPcKt.LocalCard < Character.isUpperCase
-  30 ms ShellKt.gone < ComposerChangeListWriter.pushSlotTableOperationPreamble
-  30 ms MeasurePassDelegate.placeOuterCoordinatorBlock < Placeable.handleMotionFrameOfReferencePlacement
-  30 ms LiveMark.draw < BorderLogic.createDrawRoundRectBorder
-  30 ms LocalLibrary.isAlbumKey
-  30 ms SkikoParagraph.<init> < ParagraphBuilder.pushStyle
-  30 ms InnerNodeCoordinator.placeAt < MeasurePassDelegate.markNodeAndSubtreeAsPlaced
+  30 ms SirenWindowKt.SirenWindow < ResourceBundleEnumeration.hasMoreElements
+  30 ms SkikoInside.device < LambdaForm.compileToBytecode
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms WindowsPath.toRealPath < WindowsNativeDispatcher.FindFirstFile0
+  30 ms FocusEventModifierNodeKt.invalidateFocusEvent < MutableScatterSet.add
+  30 ms ShellKt.gone < Managed.<init>
+  30 ms GraphicsPrimitiveMgr.locatePrim < Arrays.binarySearch0
+  30 ms SirenWindowKt.SirenWindow < ComposeSceneMediator.<init>
+the window's thread was held over 50 ms since then: 18 times, 1687 ms, longest 196 ms
+  30 ms ShellKt.gone < GapComposer.getCurrentRecomposeScope$androidx_compose_runtime_runtime
+  30 ms HomePartsKt.Songs < ComposeUiNode.getSetModifier
+  30 ms Stage.fxState < ClassLoader.defineClass0
+  30 ms HomePartsKt.Cards
+  30 ms MeasurePassDelegate.<init> < AlignmentLines.<init>
+  30 ms ShellKt.gone < MeasurePassDelegate.forEachChildAlignmentLinesOwner
+  30 ms ThisPcKt.LocalCard < SlotWriter.update
+  30 ms MeasurePassDelegate.layoutChildren < MeasurePassDelegate.forEachChildAlignmentLinesOwner
+  30 ms LiveMark.draw < ParagraphKt._nUpdateForegroundPaint
+  30 ms RustBuffer.<init> < Reflection.getCallerClass
 folders: 1, songs 500, unread 0
 music servers: none
 spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
-spotify's web page: no page, 0 made
+spotify's web page: no page, 0 made, nobody signed in
 canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
 soloist: off
 youtube music: signed out, no song asked, tokens not started
 youtube sign-in: none, renewed 0
 youtube search: none yet
-files: 88, all there
+files: 89, all there
 place: unpacked, there null, update Idle
 scrobbling: last.fm off, listenbrainz off, waiting 0
 language: Windows' own
@@ -53,6 +53,8 @@ siren link: off
 label: not tried
 touch: ok, 1 panes, window frame: own
 clips: opens 0, errors 0, reopened 0, surface back 0, open 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
 media keys: ok
 taskbar: in the tray at 1686,1032 32x48, buttons placed 1
 errors: none

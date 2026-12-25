@@ -1,2 +1,3 @@
-2026/12/25-06:50:05.550 1d1c Creating DB D:\a\siren\siren\out\data\web\EBWebView\WV2Profile_open-spotify\Service Worker\Database since it was missing.
-2026/12/25-06:50:05.556 1d1c Reusing MANIFEST D:\a\siren\siren\out\data\web\EBWebView\WV2Profile_open-spotify\Service Worker\Database/MANIFEST-000001
+2026/12/25-08:04:13.161 56c Reusing MANIFEST D:\a\siren\siren\out\data\web\EBWebView\WV2Profile_open-spotify\Service Worker\Database/MANIFEST-000001
+2026/12/25-08:04:13.161 56c Recovering log #3
+2026/12/25-08:04:13.161 56c Reusing old log D:\a\siren\siren\out\data\web\EBWebView\WV2Profile_open-spotify\Service Worker\Database/000003.log 

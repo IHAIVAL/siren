@@ -1,6 +1,6 @@
 home stood still for 8 s: 0 frames
 DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
-Siren PC 0.10.0
+Siren PC 0.11.0
 Windows Server 2025 (10.0.26100.34034, amd64)
 core 0.7.0
 sound: nothing open, opened again 0; 
@@ -8,44 +8,44 @@ player: own
 drawn by: DIRECT3D, Microsoft Basic Render Driver
 window: 1524x858 dp, 1905x1073 px, scale 1.25, screen 1920x1080 px, 64 Hz, 1 screens
 letters: ClearType, RGB_H
-start 1: java 171, libraries 177, settings 985, library 1053, players 1085, window 1588, own songs 1613, first page 1671 ms; classes read ahead: yes; the last to the first page: 1671 ms
+start 1: java 152, libraries 161, settings 1081, library 1155, players 1184, window 1705, own songs 1727, first page 1775 ms; classes read ahead: yes; the last to the first page: 1775 ms
 frames, one stays 15.6 ms on the screen:
-  page: 30 in 6 goes, middle 61.5, 95 % 161.0, longest 174.5 ms, 30 over 31.3 (thread held 1, made 5, drawn 24)
-  scroll: 155 in 6 goes, middle 46.0, 95 % 61.5, longest 77.9 ms, 148 over 31.3 (thread held 0, made 0, drawn 148)
-  still for 47 s: 193 frames; while a song played, 0 s: 0
-  the longest: 174.5 page (held 2.6, made 140.1, drawn 31.9), 160.5 page (held 1.4, made 123.9, drawn 35.1), 149.1 page (held 0.5, made 1.2, drawn 147.4), 139.4 page (held 79.2, made 21.1, drawn 39.1), 111.5 page (held 1.9, made 61.5, drawn 48.1)
-the window's thread was held over 50 ms while it started: 3 times, 1143 ms, longest 625 ms
-  180 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
-  30 ms RustBuffer.<init> < MethodHandleLongFieldAccessorImpl.getLong
+  page: 31 in 6 goes, middle 53.5, 95 % 171.0, longest 179.3 ms, 30 over 31.3 (thread held 1, made 4, drawn 25)
+  scroll: 163 in 6 goes, middle 42.5, 95 % 55.5, longest 74.5 ms, 149 over 31.3 (thread held 0, made 0, drawn 149)
+  still for 47 s: 209 frames; while a song played, 0 s: 0
+  the longest: 179.3 page (held 2.6, made 149.4, drawn 27.3), 170.9 page (held 2.3, made 140.3, drawn 28.3), 130.0 page (held 0.4, made 1.3, drawn 128.3), 129.5 page (held 86.1, made 19.1, drawn 24.2), 89.5 page (held 1.2, made 56.0, drawn 32.3)
+the window's thread was held over 50 ms while it started: 3 times, 1271 ms, longest 655 ms
+  210 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms MainKt.siren < ImageIO.<clinit>
   30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
-  30 ms ShellKt.gone < GapComposer.doCompose
-  30 ms MainKt.siren < Arrays.equals
-  30 ms MakingKt.makeArt
-  30 ms LiveMark.draw < SolidColor.equals
-  30 ms MethodHandleNatives.linkCallSite < BootstrapMethodInvoker.invoke
-  30 ms SirenWindowKt.SirenWindow < ClassLoader.defineClass0
-  30 ms UniffiLib.uniffi_siren_ffi_fn_method_servermusic_start < MethodHandleNatives.resolve
-the window's thread was held over 50 ms since then: 15 times, 1328 ms, longest 186 ms
-  60 ms ShellKt.gone < AccessController.getStackAccessControlContext
-  30 ms LazyLayoutSemanticStateKt.collectionInfo < DerivedSnapshotState.currentRecord
-  30 ms BIcons.render < Canvas.drawCircle
-  30 ms SlidersKt.Slider_LHOAhiI < ProgressBarRangeInfo.<init>
-  30 ms ParagraphBuilder.build < ParagraphBuilderKt._nBuild
-  30 ms ShellKt.gone < ParagraphLayouter.<init>
-  30 ms LocalPlayback.readQuality < LambdaProxyClassArchive.findFromArchive
-  30 ms EffectsKt.DisposableEffect < DefaultLazyKey.equals
-  30 ms DesignKt.Words < Updater.constructor
-  30 ms LiveMark.draw < ParagraphBuilder.getDrawStyle
+  30 ms ClassLoaders.loadClassOrNull < ClassLoader.findBootstrapClass
+  30 ms Container.doLayout < ComposeWindowPanel.setBounds
+  30 ms DesignKt.Words < ClassLoader.findLoadedClass0
+  30 ms SirenWindowKt.SirenWindow < MethodHandles.revealDirect
+  30 ms SirenWindowKt.SirenWindow < ConcurrentHashMap.get
+  30 ms ShellKt.gone < LayoutNode.getApplyingModifierOnAttach$org_jetbrains_compose_ui_ui
+  30 ms MainKt.siren < PNGImageReader.decodeUpFilter
+the window's thread was held over 50 ms since then: 16 times, 1564 ms, longest 191 ms
+  60 ms SkiaGraphicsContext.createPlatformGraphicsLayer < RenderNodeKt.RenderNode_nMake
+  30 ms TableViewKt.TableRow
+  30 ms Stage.immDark < Shader.$values
+  30 ms SnapshotKt.advanceGlobalSnapshot < ScatterSetWrapper.contains
+  30 ms SkikoParagraphBuilder_nonAndroidKt.access$ComputedStyle < SpanStyle.getBrush
+  30 ms ThisPcKt.Sort < LambdaProxyClassArchive.findFromArchive
+  30 ms DesignKt.ink < ColorKt.Color
+  30 ms LyricsSideKt.LyricsSide < ClassWriter.<init>
+  30 ms ShellKt.gone < Intrinsics.areEqual
+  30 ms DroppedKt.dropped < SkikoParagraphBuilder_nonAndroidKt.ComputedStyle
 folders: 1, songs 500, unread 0
 music servers: none
 spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
-spotify's web page: no page, 0 made
+spotify's web page: no page, 0 made, nobody signed in
 canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
 soloist: off
 youtube music: signed out, no song asked, tokens not started
 youtube sign-in: none, renewed 0
 youtube search: none yet
-files: 88, all there
+files: 89, all there
 place: unpacked, there null, update Idle
 scrobbling: last.fm off, listenbrainz off, waiting 0
 language: Windows' own
@@ -53,6 +53,8 @@ siren link: off
 label: not tried
 touch: ok, 1 panes, window frame: own
 clips: opens 0, errors 0, reopened 0, surface back 0, open 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
 media keys: ok
 taskbar: in the tray at 1686,1032 32x48, buttons placed 1
 errors: none

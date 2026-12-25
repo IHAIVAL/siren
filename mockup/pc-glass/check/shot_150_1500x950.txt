@@ -1,6 +1,6 @@
 home stood still for 8 s: 0 frames
 DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
-Siren PC 0.10.0
+Siren PC 0.11.0
 Windows Server 2025 (10.0.26100.34034, amd64)
 core 0.7.0
 sound: nothing open, opened again 0; 
@@ -8,44 +8,44 @@ player: own
 drawn by: DIRECT3D, Microsoft Basic Render Driver
 window: 990x628 dp, 1485x942 px, scale 1.50, screen 1920x1080 px, 64 Hz, 1 screens
 letters: ClearType, RGB_H
-start 1: java 189, libraries 195, settings 1007, library 1075, players 1113, window 1635, own songs 1725, first page 1818 ms; classes read ahead: yes; the last to the first page: 1818 ms
+start 1: java 164, libraries 171, settings 1090, library 1168, players 1201, window 1746, own songs 1843, first page 1946 ms; classes read ahead: yes; the last to the first page: 1946 ms
 frames, one stays 15.6 ms on the screen:
-  page: 46 in 8 goes, middle 46.5, 95 % 139.5, longest 244.1 ms, 43 over 31.3 (thread held 1, made 8, drawn 34)
-  scroll: 188 in 6 goes, middle 32.5, 95 % 53.0, longest 64.1 ms, 140 over 31.3 (thread held 0, made 0, drawn 140)
-  still for 58 s: 319 frames; while a song played, 0 s: 1
-  the longest: 244.1 page (held 0.0, made 0.0, drawn 244.1), 164.7 page (held 88.6, made 18.3, drawn 57.8), 139.3 page (held 0.0, made 0.0, drawn 139.3), 132.5 page (held 2.1, made 105.9, drawn 24.5), 131.3 page (held 1.5, made 103.7, drawn 26.1)
-the window's thread was held over 50 ms while it started: 4 times, 1230 ms, longest 657 ms
+  page: 46 in 8 goes, middle 46.0, 95 % 162.0, longest 246.7 ms, 42 over 31.3 (thread held 1, made 8, drawn 33)
+  scroll: 189 in 6 goes, middle 33.0, 95 % 50.0, longest 66.7 ms, 146 over 31.3 (thread held 0, made 0, drawn 146)
+  still for 59 s: 334 frames; while a song played, 0 s: 0
+  the longest: 246.7 page (held 0.0, made 0.0, drawn 246.7), 179.5 page (held 0.7, made 105.7, drawn 73.1), 161.8 page (held 106.3, made 20.6, drawn 34.8), 141.4 page (held 2.1, made 112.3, drawn 26.9), 141.3 page (held 1.1, made 111.5, drawn 28.6)
+the window's thread was held over 50 ms while it started: 5 times, 1449 ms, longest 686 ms
   180 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
-  30 ms PlayBarKt.Tail
-  30 ms SirenWindowKt.SirenWindow < ClassLoader.findLoadedClass0
-  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
-  30 ms ShellKt.gone < MutableVector.<init>
-  30 ms TrackBpm.<init> < ClassLoader.findLoadedClass0
-  30 ms ShellKt.gone < ArrayList.<init>
-  30 ms SirenWindowKt.SirenWindow < FileDispatcherImpl.seek0
-  30 ms Kept.<init>
-  30 ms WindowButtonsKt.WindowButtons < InnerClassLambdaMetafactory.spinInnerClass
-the window's thread was held over 50 ms since then: 19 times, 1534 ms, longest 171 ms
+  30 ms WindowsPath.toRealPath < WindowsNativeDispatcher.FindFirstFile0
+  30 ms SirenWindowKt.SirenWindow < LambdaProxyClassArchive.findFromArchive
+  30 ms Keeps.of < ConcurrentHashMap.putIfAbsent
+  30 ms UniffiLib.uniffi_siren_ffi_fn_constructor_spotifyrequests_new < Reflection.getCallerClass
+  30 ms LayoutNode.calculateSemanticsConfiguration < TextFieldDecoratorModifierNode.applySemantics
+  30 ms Following.invokeSuspend < BufferedChannel.<init>
+  30 ms NodeCoordinator.invalidateLayer < RootNodeOwner.access$requestDraw
+  30 ms ClassLoader.findNative < NativeLibrary.findEntry0
+  30 ms ShellKt.gone < Collections.get
+the window's thread was held over 50 ms since then: 19 times, 1670 ms, longest 194 ms
   60 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
-  30 ms RightPanelKt.NowFace$under < NodeCoordinator.getDensity
-  30 ms PlayerStore.changed < ContinuationImpl.getContext
-  30 ms ShellKt.gone < Expect_jvmKt.invokeComposable
-  30 ms ThisPcKt.ThisPcScreen < Formatter.format
-  30 ms WComponentPeer.updateCursorImmediately < WGlobalCursorManager.findHeavyweightUnderCursor
-  30 ms ShellKt.gone < ParagraphStyleKt._nSetTextStyle
-  30 ms ShellKt.gone < ParagraphBuilderKt._nMake
-  30 ms CoverGroundKt.GroundBack_XZDtTMs
-  30 ms MethodType.makeImpl < MethodTypeForm.canonicalizeAll
+  30 ms SlotWriter.close < SlotWriter.childContainsAnyMarks
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_prepared
+  30 ms AbstractClickableNode.onAttach < SnapshotStateObserver.observeReads
+  30 ms MeasurePassDelegate.performMeasureBlock < ConstraintsKt.constrain
+  30 ms DroppedKt.dropped < CanvasKt._nTranslate
+  30 ms ParagraphBuilder.build < ComputedStyle.getFontFeatureSettings
+  30 ms ShellKt.gone < RememberEventDispatcher.<init>
+  30 ms ShellKt.gone < FocusTargetNode.<init>
+  30 ms LocalLibrary.albumKeyOf
 folders: 1, songs 500, unread 0
 music servers: none
 spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
-spotify's web page: no page, 0 made
+spotify's web page: no page, 0 made, nobody signed in
 canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
 soloist: off
 youtube music: signed out, no song asked, tokens not started
 youtube sign-in: none, renewed 0
 youtube search: none yet
-files: 88, all there
+files: 89, all there
 place: unpacked, there null, update Idle
 scrobbling: last.fm off, listenbrainz off, waiting 0
 language: Windows' own
@@ -53,6 +53,8 @@ siren link: off
 label: not tried
 touch: ok, 1 panes, window frame: own
 clips: opens 0, errors 0, reopened 0, surface back 0, open 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
 media keys: ok
 taskbar: in the tray at 1686,1032 32x48, buttons placed 1
 errors: none

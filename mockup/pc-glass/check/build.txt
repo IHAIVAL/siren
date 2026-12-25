@@ -11,7 +11,11 @@ For more details see https://docs.gradle.org/9.9.3/release-notes.html
 
 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
 Daemon will be stopped at the end of the build 
-> Task :checkRuntime
+w: file:///D:/a/siren/siren/desktop/build.gradle.kts:34:36: 'val currentOs: String' is deprecated. currentOs is deprecated and will be removed in a future release. You might need to replace currentOs with these explicit dependencies:
+implementation("org.jetbrains.compose.ui:ui:<composeVersion>")
+implementation("org.jetbrains.compose.foundation:foundation:<composeVersion>")
+implementation("org.jetbrains.compose.material:material:<composeVersion>")
+Compose now publishes an artifact containing binaries for all supported desktop operating systems. During packaging, binaries for non-target operating systems are automatically removed.
 > Task :checkRuntime FROM-CACHE
 
 > Task :buildSirenDesktop
@@ -25,12 +29,12 @@ info: you may opt out with `RUSTUP_AUTO_INSTALL=0` or `rustup set auto-install d
    Compiling siren-store v0.7.0 (D:\a\siren\siren\core\siren-store)
    Compiling siren-folders v0.1.0 (D:\a\siren\siren\desktop\native\folders)
    Compiling siren-desktop v0.1.0 (D:\a\siren\siren\desktop\native)
-    Finished `release` profile [optimized] target(s) in 35.48s
+    Finished `release` profile [optimized] target(s) in 37.40s
    Compiling siren-text v0.7.0 (D:\a\siren\siren\core\siren-text)
    Compiling siren-store v0.7.0 (D:\a\siren\siren\core\siren-store)
    Compiling siren-folders v0.1.0 (D:\a\siren\siren\desktop\native\folders)
    Compiling siren-desktop v0.1.0 (D:\a\siren\siren\desktop\native)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 13.07s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 13.18s
      Running `target\debug\uniffi-bindgen.exe generate 'D:\a\siren\siren\desktop\native\target\release\siren_desktop.dll' --language kotlin --no-format --out-dir 'D:\a\siren\siren\desktop\build\rust\siren-desktop\kotlin'`
 
 > Task :buildSirenFfi
@@ -41,30 +45,30 @@ info: component rustfmt is up to date
 info: downloading 2 components
    Compiling siren-text v0.7.0 (D:\a\siren\siren\core\siren-text)
    Compiling siren-net v0.7.0 (D:\a\siren\siren\core\siren-net)
-   Compiling siren-audio v0.7.0 (D:\a\siren\siren\core\siren-audio)
    Compiling siren-adb v0.7.0 (D:\a\siren\siren\core\siren-adb)
+   Compiling siren-audio v0.7.0 (D:\a\siren\siren\core\siren-audio)
    Compiling siren-store v0.7.0 (D:\a\siren\siren\core\siren-store)
    Compiling siren-sync v0.7.0 (D:\a\siren\siren\core\siren-sync)
    Compiling siren-match v0.7.0 (D:\a\siren\siren\core\siren-match)
    Compiling siren-lyrics v0.7.0 (D:\a\siren\siren\core\siren-lyrics)
    Compiling siren-play v0.7.0 (D:\a\siren\siren\core\siren-play)
-   Compiling siren-sources v0.7.0 (D:\a\siren\siren\core\siren-sources)
    Compiling siren-link v0.7.0 (D:\a\siren\siren\core\siren-link)
+   Compiling siren-sources v0.7.0 (D:\a\siren\siren\core\siren-sources)
    Compiling siren-ffi v0.7.0 (D:\a\siren\siren\core\siren-ffi)
-    Finished `release` profile [optimized] target(s) in 2m 27s
+    Finished `release` profile [optimized] target(s) in 2m 48s
    Compiling siren-text v0.7.0 (D:\a\siren\siren\core\siren-text)
    Compiling siren-net v0.7.0 (D:\a\siren\siren\core\siren-net)
    Compiling siren-audio v0.7.0 (D:\a\siren\siren\core\siren-audio)
    Compiling siren-adb v0.7.0 (D:\a\siren\siren\core\siren-adb)
    Compiling siren-store v0.7.0 (D:\a\siren\siren\core\siren-store)
-   Compiling siren-match v0.7.0 (D:\a\siren\siren\core\siren-match)
    Compiling siren-sync v0.7.0 (D:\a\siren\siren\core\siren-sync)
-   Compiling siren-lyrics v0.7.0 (D:\a\siren\siren\core\siren-lyrics)
+   Compiling siren-match v0.7.0 (D:\a\siren\siren\core\siren-match)
    Compiling siren-play v0.7.0 (D:\a\siren\siren\core\siren-play)
-   Compiling siren-link v0.7.0 (D:\a\siren\siren\core\siren-link)
+   Compiling siren-lyrics v0.7.0 (D:\a\siren\siren\core\siren-lyrics)
    Compiling siren-sources v0.7.0 (D:\a\siren\siren\core\siren-sources)
+   Compiling siren-link v0.7.0 (D:\a\siren\siren\core\siren-link)
    Compiling siren-ffi v0.7.0 (D:\a\siren\siren\core\siren-ffi)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 00s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 08s
      Running `target\debug\uniffi-bindgen.exe generate 'D:\a\siren\siren\core\target\release\siren_ffi.dll' --language kotlin --no-format --out-dir 'D:\a\siren\siren\desktop\build\rust\siren-ffi\kotlin'`
 
 > Task :checkKotlinGradlePluginConfigurationErrors SKIPPED
@@ -76,6 +80,7 @@ info: downloading 2 components
 > Task :generateComposeResClass SKIPPED
 > Task :pcStrings
 > Task :phoneParts
+> Task :readingClasses
 > Task :assembleMainResources
 > Task :processResources
 > Task :createRuntimeImage
@@ -112,6 +117,8 @@ w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/des
 w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/Opening.kt:76:13 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
 w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcFiles.kt:27:44 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
 w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcFiles.kt:37:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcPictures.kt:34:27 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcPictures.kt:35:28 Unused return value of 'runCatching'.
 w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcPlace.kt:75:63 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
 w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcPlace.kt:103:33 Unused return value of 'runCatching'.
 w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcPlace.kt:123:38 Unused return value of 'runCatching'.
@@ -120,9 +127,10 @@ w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/des
 w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcVoice.kt:140:13 Unused return value of 'runCatching'.
 w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcVoice.kt:169:43 Unused return value of 'runCatching'.
 w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcYtmSession.kt:55:9 Unused return value of 'runCatching'.
-w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SelfCheck.kt:384:13 Unused return value of 'runCatching'.
-w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SelfCheck.kt:721:9 Unused return value of 'runCatching'.
-w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SelfCheck.kt:773:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SelfCheck.kt:401:13 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SelfCheck.kt:530:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SelfCheck.kt:888:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SelfCheck.kt:942:9 Unused return value of 'runCatching'.
 w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/Shots.kt:63:13 Unused return value of 'runCatching'.
 w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SoloistFiles.kt:32:71 Unused return value of 'runCatching'.
 w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SoloistFiles.kt:130:25 Unused return value of 'runCatching'.
@@ -137,7 +145,7 @@ w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/des
 w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SpotifySoloist.kt:471:27 Unused return value of 'runCatching'.
 w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SpotifySoloist.kt:481:85 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
 w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/Tour.kt:55:9 Unused return value of 'runCatching'.
-w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/app/Making.kt:157:23 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/app/Making.kt:161:23 Unused return value of 'runCatching'.
 w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/app/PcSpotifyAccount.kt:20:73 Unused return value of 'fold'.
 w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/app/PcYtmAccount.kt:36:9 Unused return value of 'runCatching'.
 w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/app/PcYtmAccount.kt:54:21 Unused return value of 'runCatching'.
@@ -145,6 +153,7 @@ w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/des
 w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/design/Dialog.kt:79:27 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
 w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/design/Dialog.kt:151:29 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
 w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/design/Dialog.kt:167:29 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/design/VideoCover.kt:96:90 Unnecessary safe call on a receiver of non-null type 'Film'.
 w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/frame/WindowFrame.kt:91:41 Unused return value of 'runCatching'.
 w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/screens/home/HomeScreen.kt:237:112 Unused return value of 'runCatching'.
 w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/screens/settings/Accounts.kt:52:40 Unused return value of 'runCatching'.
@@ -152,11 +161,13 @@ w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/des
 w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/shell/Player.kt:50:13 'when' is exhaustive so 'else' is redundant here.
 w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/shell/Player.kt:61:13 'when' is exhaustive so 'else' is redundant here.
 w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/shell/PlayerMenus.kt:162:60 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
-w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/shell/Shell.kt:126:63 Unused return value of 'length'. It was coerced to 'Unit' due to a functional parameter type.
-w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/shell/Shell.kt:253:91 Unnecessary safe call on a receiver of non-null type 'Track'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/shell/Shell.kt:129:63 Unused return value of 'length'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/shell/Shell.kt:258:91 Unnecessary safe call on a receiver of non-null type 'Track'.
 w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/shell/TopRow.kt:97:68 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/shell/WholePlayer.kt:192:62 Unnecessary safe call on a receiver of non-null type 'Film'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/shell/WholePlayer.kt:209:30 Unnecessary safe call on a receiver of non-null type 'Film'.
 w: file:///D:/a/siren/siren/desktop/src/main/kotlin/io/ktor/client/engine/android/Android.kt:91:66 'suspend fun ByteReadChannel.readRemaining(): Source' is deprecated. Use readBuffer().
-w: file:///D:/a/siren/siren/next/vendor/lyrics-ui/src/com/mocharealm/accompanist/lyrics/ui/composable/lyrics/LyricsLineItem.kt:59:17 Unused return value of 'invoke'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/next/vendor/lyrics-ui/src/com/mocharealm/accompanist/lyrics/ui/composable/lyrics/LyricsLineItem.kt:60:17 Unused return value of 'invoke'. It was coerced to 'Unit' due to a functional parameter type.
 w: file:///D:/a/siren/siren/next/vendor/lyrics-ui/src/com/mocharealm/accompanist/lyrics/ui/internal/effects/LineVariantTransition.kt:88:49 Unused return value of 'invoke'. It was coerced to 'Unit' due to a functional parameter type.
 w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/CanvasStore.kt:188:67 Unused return value of 'runCatching'.
 w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/CanvasStore.kt:194:34 Unused return value of 'runCatching'.
@@ -232,6 +243,17 @@ w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ly
 w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/lyrics/LyricsStore.kt:233:25 Condition is always 'true'.
 w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/lyrics/LyricsStore.kt:238:49 Unused return value of 'runCatching'.
 w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/lyrics/MadePron.kt:29:13 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/lyrics/VideoOcr.kt:287:17 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/lyrics/VideoOcr.kt:297:17 Unused return value of 'invoke'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/lyrics/VideoOcr.kt:508:19 'constructor(p0: String!): URL' is deprecated. Deprecated in Java.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/lyrics/VideoOcr.kt:617:17 'constructor(p0: String!): URL' is deprecated. Deprecated in Java.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/lyrics/VideoOcr.kt:626:27 'constructor(p0: String!): URL' is deprecated. Deprecated in Java.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/lyrics/VideoOcr.kt:684:17 'constructor(p0: String!): URL' is deprecated. Deprecated in Java.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/lyrics/VideoOcr.kt:717:17 'constructor(p0: String!): URL' is deprecated. Deprecated in Java.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/lyrics/VideoOcr.kt:722:19 'constructor(p0: String!): URL' is deprecated. Deprecated in Java.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/lyrics/VideoOcr.kt:815:104 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/lyrics/VideoOcr.kt:1474:19 'constructor(p0: String!): URL' is deprecated. Deprecated in Java.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/lyrics/VideoOcr.kt:1552:9 Unused return value of 'runCatching'.
 w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/lyrics/VideoRecords.kt:84:9 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
 w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/playback/SleepTimer.kt:54:9 Unused return value of 'runCatching'.
 w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/scrobble/Scrobbler.kt:70:56 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
@@ -249,9 +271,14 @@ w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ui
 w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ui/SongInfo.kt:399:105 Unnecessary safe call on a receiver of non-null type 'Source'.
 w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ytm/YtmFactsKeep.kt:21:9 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
 w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ytm/YtmFeed.kt:120:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ytm/YtmPlayer.kt:66:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ytm/YtmPlayer.kt:74:31 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ytm/YtmPlayer.kt:168:37 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ytm/YtmPlayer.kt:168:79 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ytm/YtmPlayer.kt:226:22 Unused return value of 'runCatching'.
 w: file:///D:/a/siren/siren/ui/src/desktopMain/kotlin/android/content/Preferences.kt:98:13 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
 w: file:///D:/a/siren/siren/ui/src/desktopMain/kotlin/com/oneuibook/siren/next/look/AndroidCanvas.kt:7:83 'val Canvas.nativeCanvas: Canvas' is deprecated. Naming alignment to avoid ambiguity: use [Canvas.skiaCanvas] extension instead.
-w: file:///D:/a/siren/siren/ui/src/desktopMain/kotlin/com/oneuibook/siren/next/playback/ClipView.kt:72:16 'val Canvas.nativeCanvas: Canvas' is deprecated. Naming alignment to avoid ambiguity: use [Canvas.skiaCanvas] extension instead.
+w: file:///D:/a/siren/siren/ui/src/desktopMain/kotlin/com/oneuibook/siren/next/playback/ClipView.kt:75:16 'val Canvas.nativeCanvas: Canvas' is deprecated. Naming alignment to avoid ambiguity: use [Canvas.skiaCanvas] extension instead.
 
 > Task :compileJava NO-SOURCE
 > Task :classes
@@ -262,22 +289,23 @@ The distribution is written to D:\a\siren\siren\desktop\build\compose\binaries\m
 
 > Task :createDistributable
 > Task :handOver
-[21.904s][warning][cds] java.lang.ClassNotFoundException: jdk.proxy1.$Proxy0
-[21.904s][warning][cds] Preload Warning: Cannot find jdk/proxy1/$Proxy0
-[21.904s][warning][cds] java.lang.ClassNotFoundException: jdk.proxy2.$Proxy1
-[21.904s][warning][cds] Preload Warning: Cannot find jdk/proxy2/$Proxy1
-[21.905s][warning][cds] java.lang.ClassNotFoundException: jdk.proxy2.$Proxy2
-[21.905s][warning][cds] Preload Warning: Cannot find jdk/proxy2/$Proxy2
-[26.521s][warning][cds] java.lang.ClassNotFoundException: java.lang.invoke.BoundMethodHandle$Species_LI
-[26.521s][warning][cds] Preload Warning: Cannot find java/lang/invoke/BoundMethodHandle$Species_LI
-[33.678s][warning][cds] Skipping jdk/internal/event/Event: JFR event class
+[1225/075727.894:ERROR:ui\gfx\win\window_impl.cc:172] Failed to unregister class Chrome_WidgetWin_0. Error = 6
+[11.510s][warning][cds] java.lang.ClassNotFoundException: jdk.proxy1.$Proxy0
+[11.510s][warning][cds] Preload Warning: Cannot find jdk/proxy1/$Proxy0
+[11.518s][warning][cds] java.lang.ClassNotFoundException: jdk.proxy2.$Proxy1
+[11.518s][warning][cds] Preload Warning: Cannot find jdk/proxy2/$Proxy1
+[11.523s][warning][cds] java.lang.ClassNotFoundException: jdk.proxy2.$Proxy2
+[11.523s][warning][cds] Preload Warning: Cannot find jdk/proxy2/$Proxy2
+[17.719s][warning][cds] java.lang.ClassNotFoundException: java.lang.invoke.BoundMethodHandle$Species_LI
+[17.719s][warning][cds] Preload Warning: Cannot find java/lang/invoke/BoundMethodHandle$Species_LI
+[26.498s][warning][cds] Skipping jdk/internal/event/Event: JFR event class
 openjdk version "21.0.13.1" 2026-11-17 LTS
 OpenJDK Runtime Environment Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS)
 OpenJDK 64-Bit Server VM Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS, mixed mode, sharing)
-first picture after 4373 ms (java 298, libraries 336, settings 2371, library 2613, players 2760, window 4231, own songs 4295, first page 4373 ms) without the archive; 12821 classes, 87 MB
+first picture after 4082 ms (java 273, libraries 312, settings 2344, library 2549, players 2651, window 3932, own songs 3994, first page 4082 ms) without the archive; 12908 classes, 87 MB
 
 [Incubating] Problems report is available at: file:///D:/a/siren/siren/desktop/build/reports/problems/problems-report.html
 
-BUILD SUCCESSFUL in 10m 4s
-18 actionable tasks: 17 executed, 1 from cache
+BUILD SUCCESSFUL in 10m 45s
+19 actionable tasks: 18 executed, 1 from cache
 Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.3/userguide/configuration_cache_enabling.html

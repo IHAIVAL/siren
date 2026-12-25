@@ -1,11 +1,22 @@
-2026-12-25 06:50:02.760: [INFO] CurrentProfilePath: D:\a\siren\siren\out\data\web\EBWebView\WV2Profile_open-spotify
-2026-12-25 06:50:02.760: [INFO] Profiles total count: 2
-2026-12-25 06:50:02.760: [INFO] Profile: name=Profile 1 path=D:\a\siren\siren\out\data\web\EBWebView\Default lastActive=2026-12-25T06:48:07.946Z
-2026-12-25 06:50:02.760: [INFO] Profile: name=Profile 2 path=D:\a\siren\siren\out\data\web\EBWebView\WV2Profile_open-spotify lastActive=null
-2026-12-25 06:50:02.760: [INFO] LastUsedProfileDir: D:\a\siren\siren\out\data\web\EBWebView\Default
-2026-12-25 06:50:02.760: [INFO] MostRecentlyActiveProfile: name=Profile 1 path=D:\a\siren\siren\out\data\web\EBWebView\Default lastActive=2026-12-25T06:48:07.946Z
-2026-12-25 06:50:02.760: [INFO] OnDoneLoading sync enabled: 0
-2026-12-25 06:50:02.760: [INFO] BookmarkModelLoaded, ids_reassigned: 0
-2026-12-25 06:50:02.760: [INFO] BookmarksLoadDropped droppedNodes=0
-2026-12-25 06:50:02.760: [INFO] BookmarksSnapshot Startup total=0 bar=0 other=0 mobile=0 showBar=0 showBarNTP=1
-2026-12-25 06:50:58.459: [INFO] BookmarksSnapshot Shutdown total=0 bar=0 other=0 mobile=0 showBar=0 showBarNTP=1
+2026-12-25 08:04:03.446: [INFO] CurrentProfilePath: D:\a\siren\siren\out\data\web\EBWebView\WV2Profile_open-spotify
+2026-12-25 08:04:03.446: [INFO] Profiles total count: 2
+2026-12-25 08:04:03.446: [INFO] Profile: name=Profile 1 path=D:\a\siren\siren\out\data\web\EBWebView\Default lastActive=2026-12-25T08:01:10.071Z
+2026-12-25 08:04:03.446: [INFO] Profile: name=Profile 2 path=D:\a\siren\siren\out\data\web\EBWebView\WV2Profile_open-spotify lastActive=null
+2026-12-25 08:04:03.446: [INFO] LastUsedProfileDir: D:\a\siren\siren\out\data\web\EBWebView\Default
+2026-12-25 08:04:03.446: [INFO] MostRecentlyActiveProfile: name=Profile 1 path=D:\a\siren\siren\out\data\web\EBWebView\Default lastActive=2026-12-25T08:01:10.071Z
+2026-12-25 08:04:03.446: [INFO] OnDoneLoading sync enabled: 0
+2026-12-25 08:04:03.446: [INFO] BookmarkModelLoaded, ids_reassigned: 0
+2026-12-25 08:04:03.446: [INFO] BookmarksLoadDropped droppedNodes=0
+2026-12-25 08:04:03.446: [INFO] BookmarksSnapshot Startup total=0 bar=0 other=0 mobile=0 showBar=0 showBarNTP=1
+2026-12-25 08:04:12.189: [INFO] BookmarksSnapshot Shutdown total=0 bar=0 other=0 mobile=0 showBar=0 showBarNTP=1
+2026-12-25 08:04:12.788: [INFO] CurrentProfilePath: D:\a\siren\siren\out\data\web\EBWebView\WV2Profile_open-spotify
+2026-12-25 08:04:12.788: [INFO] Profiles total count: 2
+2026-12-25 08:04:12.788: [INFO] Profile: name=Profile 1 path=D:\a\siren\siren\out\data\web\EBWebView\Default lastActive=2026-12-25T08:01:10.071Z
+2026-12-25 08:04:12.788: [INFO] Profile: name=Profile 2 path=D:\a\siren\siren\out\data\web\EBWebView\WV2Profile_open-spotify lastActive=2026-12-25T08:04:08.364Z
+2026-12-25 08:04:12.788: [INFO] LastUsedProfileDir: D:\a\siren\siren\out\data\web\EBWebView\WV2Profile_open-spotify
+2026-12-25 08:04:12.788: [INFO] MostRecentlyActiveProfile: name=Profile 2 path=D:\a\siren\siren\out\data\web\EBWebView\WV2Profile_open-spotify lastActive=2026-12-25T08:04:08.364Z
+2026-12-25 08:04:12.788: [INFO] OnDoneLoading sync enabled: 0
+2026-12-25 08:04:12.788: [INFO] BookmarkModelLoaded, ids_reassigned: 0
+2026-12-25 08:04:12.788: [INFO] BookmarksLoadDropped droppedNodes=0
+2026-12-25 08:04:12.788: [INFO] BookmarksSnapshot Startup total=0 bar=0 other=0 mobile=0 showBar=0 showBarNTP=1
+2026-12-25 08:04:16.934: [INFO] BookmarksSnapshot Shutdown total=0 bar=0 other=0 mobile=0 showBar=0 showBarNTP=1
