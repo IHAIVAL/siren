@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The PC's lyric tools; a name the phone also has takes the phone's place on the PC only. -->
+<resources>
+    <string name="lyrics_hook_browser">ブラウザで探す（見つけたページのアドレスをコピーして下に貼り付けてください）</string>
+    <string name="pc_lyrics_clear">消去</string>
+    <string name="pc_lyrics_clear_note">見つけた歌詞と作った翻訳を消して探し直します。自分でリンクした歌詞や入力した歌詞は残ります。</string>
+</resources>

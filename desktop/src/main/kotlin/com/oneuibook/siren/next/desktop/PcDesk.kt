@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.v2.ScrollbarAdapter
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -59,11 +60,20 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.oneuibook.siren.next.browse.AskButton
 import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.Desk
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.desktop.design.Dialog
+import com.oneuibook.siren.next.desktop.design.DIALOG
+import com.oneuibook.siren.next.desktop.design.DialogButtons
+import com.oneuibook.siren.next.desktop.design.DialogField
+import com.oneuibook.siren.next.desktop.design.DialogFound
+import com.oneuibook.siren.next.desktop.design.DialogHead
+import com.oneuibook.siren.next.desktop.design.DialogLine
 import com.oneuibook.siren.next.desktop.design.DialogRow
+import com.oneuibook.siren.next.desktop.design.DialogText
+import com.oneuibook.siren.next.desktop.design.WIDE_DIALOG
 import com.oneuibook.siren.next.desktop.design.NOTCH
 import com.oneuibook.siren.next.desktop.design.Over
 import com.oneuibook.siren.next.desktop.design.wheel
@@ -117,9 +127,16 @@ class PcDesk : Desk() {
 
     override fun wheel(page: ScrollableState): Modifier = Modifier.wheel(page)
 
-    @Composable override fun Ask(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit, rows: @Composable ((dismiss: () -> Unit) -> Unit)) =
-        Dialog(key, title, subtitle, art, onClose) { rows(it) }
+    @Composable override fun Ask(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit, wide: Boolean, rows: @Composable ((dismiss: () -> Unit) -> Unit)) =
+        Dialog(key, title, subtitle, art, onClose, if (wide) WIDE_DIALOG else DIALOG) { rows(it) }
     @Composable override fun AskRow(title: String, icon: BIcon, art: String?, color: Color?, onClick: () -> Unit) = DialogRow(title, icon, art, color, onClick)
+    @Composable override fun AskHead(text: String) = DialogHead(text)
+    @Composable override fun AskLine(text: String, modifier: Modifier, faint: Boolean) = DialogLine(text, modifier, faint)
+    @Composable override fun AskFound(title: String, about: String, modifier: Modifier, onClick: () -> Unit) = DialogFound(title, about, modifier, onClick)
+    @Composable override fun AskField(state: TextFieldState, label: String, action: String, modifier: Modifier, icon: BIcon?, hint: String, multi: Boolean, done: () -> Unit) =
+        DialogField(state, label, action, modifier, icon, hint, multi, done)
+    @Composable override fun AskText(state: TextFieldState, label: String, hint: String, modifier: Modifier, done: () -> Unit) = DialogText(state, label, hint, modifier, done)
+    @Composable override fun AskButtons(all: List<AskButton>, foot: Boolean) = DialogButtons(all, foot)
 
     /** The words of the button the mouse rests on, under it (over it at the window's foot). */
     @Composable

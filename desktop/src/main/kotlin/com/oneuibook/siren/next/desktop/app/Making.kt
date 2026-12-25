@@ -1,6 +1,7 @@
 package com.oneuibook.siren.next.desktop.app
 
 import android.os.SystemClock
+import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.art.AlbumNotes
 import com.oneuibook.siren.next.art.CanvasStore
 import com.oneuibook.siren.next.art.MotionStore
@@ -9,13 +10,17 @@ import com.oneuibook.siren.next.art.TrackArtStore
 import com.oneuibook.siren.next.browse.ContextQueue
 import com.oneuibook.siren.next.browse.Images
 import com.oneuibook.siren.next.browse.Items
-import com.oneuibook.siren.next.core.ffi.TranslationFile
 import com.oneuibook.siren.next.desktop.PcApp
 import com.oneuibook.siren.next.lyrics.AppleTtml
+import com.oneuibook.siren.next.lyrics.FileWords
 import com.oneuibook.siren.next.lyrics.Fill
+import com.oneuibook.siren.next.lyrics.Genius
 import com.oneuibook.siren.next.lyrics.IsrcFind
+import com.oneuibook.siren.next.lyrics.Loose
 import com.oneuibook.siren.next.lyrics.Lyrics
 import com.oneuibook.siren.next.lyrics.LyricsHttp
+import com.oneuibook.siren.next.lyrics.LyricsLink
+import com.oneuibook.siren.next.lyrics.LyricsPins
 import com.oneuibook.siren.next.lyrics.LyricsQuery
 import com.oneuibook.siren.next.lyrics.LyricsStore
 import com.oneuibook.siren.next.lyrics.LyricsText
@@ -23,7 +28,10 @@ import com.oneuibook.siren.next.lyrics.LyricsTitle
 import com.oneuibook.siren.next.lyrics.LyricsTrail
 import com.oneuibook.siren.next.lyrics.MadePron
 import com.oneuibook.siren.next.lyrics.Misses
+import com.oneuibook.siren.next.lyrics.Namuwiki
 import com.oneuibook.siren.next.lyrics.SyncPick
+import com.oneuibook.siren.next.lyrics.TransMemory
+import com.oneuibook.siren.next.lyrics.YouTube
 import com.oneuibook.siren.next.spotify.UpNext
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
@@ -71,7 +79,15 @@ internal fun PcApp.makeLyrics() {
     val pick = SyncPick.default(http, ::isrcOf, ttmlMisses, isrcFind,
         ytmLyrics = { v -> Ytm.catalog.lyrics(v) })
     val fill = Fill.default(http, File(cacheDir, "lyrics_miss.json"), YtmStream::details)
+    // (another version's lyrics where nothing has any)
+    val loose = Loose(pick.providers, enabled = { prefs.getBoolean(Loose.PREF, true) })
+    // (lyrics linked by hand are the user's, not the cache's)
+    val pins = LyricsPins(File(filesDir, "lyrics_pin"))
     LyricsTitle.file = File(filesDir, LyricsTitle.FILE)
+    LyricsTitle.lookup = LyricsTitle.Lookup(Genius(http), { "genius" in browse.lyrics.asked(sync = false) }, pick.providers.firstOrNull { it.id == "netease" }, pick.providers.firstOrNull { it.id == "qq" })
+    TransMemory.file = File(filesDir, TransMemory.FILE)
+    // (the .lrc beside a song comes before every provider)
+    fun fileWords(q: LyricsQuery, wantKo: Boolean) = FileWords.of(folders.file(q.key)?.file?.let { OwnWords.beside(File(it)) }, getString(R.string.net_lyrics), q.durationMs, wantKo)
     fun wantKo() = korean && browse.lyrics.koTrans()
     fun syncIds() = browse.lyrics.asked(sync = true)
     // (what is laid on the synced lyrics found, or found without any)
@@ -79,18 +95,16 @@ internal fun PcApp.makeLyrics() {
         // (the synced lyrics show at once, the translation is laid on when it comes)
         synced?.let { lyrics.early(key, it) }
         if (lyrics.stopped(key)) return synced
-        return fill.run(q, synced, wantKo(), key, browse.lyrics.asked(sync = false), stop = { lyrics.stopped(key) })
+        return fill.run(q, synced, wantKo(), key, browse.lyrics.asked(sync = false), loose = { lq -> loose.find(lq, wantKo(), syncIds()) }, stop = { lyrics.stopped(key) })
             ?.let { LyricsText.fitEnds(it, q.durationMs) }
     }
     lyrics = LyricsStore(File(cacheDir, "lyrics"), one("siren-lyrics"), { q, key ->
         LyricsTrail.begin(key)
-        laid(q, key, pick.find(q, wantKo(), syncIds(), key))
-    }, forget = { fill.forget(it); ttmlMisses.forget(it) }, aheadIo = one("siren-lyrics-ahead"),
+        laid(q, key, FileWords.first(fileWords(q, wantKo())) { pick.find(q, wantKo(), syncIds(), key) })
+    }, pinned = { id -> pins.shown(id.value) }, forget = { fill.forget(it); ttmlMisses.forget(it) }, pinnedTrack = { t -> lyricsLink.shown(t) }, aheadIo = one("siren-lyrics-ahead"),
         // (a song kept with another's lyrics asks Apple alone again)
-        first = pick.first(::syncIds, ::wantKo, lay = ::laid))
-    // (what comes of it is kept with each song's lyrics; its answers themselves only while the app runs)
-    val said = TranslationFile.open(null, SOUNDS_KEPT)
-    val madePron = MadePron(lyrics, one("siren-lyrics-sound"), { said }) { korean && browse.lyrics.online() }
+        first = pick.first(::syncIds, ::wantKo, own = { q -> fileWords(q, wantKo()) != null }, lay = ::laid))
+    val madePron = MadePron(lyrics, one("siren-lyrics-sound"), TransMemory::open) { korean && browse.lyrics.online() }
     lyrics.onFound = madePron::add
     // (a song playing in place of one of Spotify's has that one's lyrics)
     lyrics.asks = { t ->
@@ -98,6 +112,16 @@ internal fun PcApp.makeLyrics() {
             Track(TrackId.of(Source.SPOTIFY, w.uri.removePrefix("spotify:track:")), w.title, w.artist, w.album, if (t.durationMs > 0) t.durationMs else w.durationMs, w.art ?: t.artUrl, albumId = w.albumId)
         } ?: t
     }
+    lyricsLink = LyricsLink(pins, pick.providers, Namuwiki(http, null), Genius(http), http, io,
+        auto = { q -> FileWords.first(fileWords(q, wantKo())) { pick.find(q, wantKo(), syncIds()) } },
+        wantKo = ::wantKo,
+        pastedLabel = { getString(R.string.lyrics_src_pasted) },
+        changed = { t -> lyrics.again(t) },
+        fillAuto = { q, base, key -> fill.run(q, base, wantKo(), key, browse.lyrics.asked(sync = false)) })
+    val yt = YouTube(http, YtmStream::details)
+    lyricsLink.captions = { _, video -> yt.fromVideo(YouTube.Video(video, video, "", 0L, false), null, wantKo()) }
+    // (burnt-in lines are not read on the PC yet)
+    lyricsLink.readVideo = null
 }
 
 internal fun PcApp.makeUpNext() {
@@ -119,6 +143,3 @@ internal fun PcApp.makeUpNext() {
         io = { io.execute(it) }, later = { ms, f -> main.postDelayed(f, ms) }, clock = SystemClock::elapsedRealtime)
     browse.spotify.onQueueAdd = { main.post { upNext.changed() } }
 }
-
-
-private const val SOUNDS_KEPT = 2000u

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The PC's lyric tools; a name the phone also has takes the phone's place on the PC only. -->
+<resources>
+    <string name="lyrics_hook_browser">브라우저에서 찾기 (찾은 페이지 주소를 복사해 아래에 붙여넣으세요)</string>
+    <string name="pc_lyrics_clear">비우기</string>
+    <string name="pc_lyrics_clear_note">찾아 둔 가사와 만들어 둔 번역을 지우고 다시 찾아요. 직접 연결하거나 입력한 가사는 그대로 남아요.</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The PC's lyric tools; a name the phone also has takes the phone's place on the PC only. -->
+<resources>
+    <string name="lyrics_hook_browser">Find in your browser (copy the page\'s address and paste it below)</string>
+    <string name="pc_lyrics_clear">Clear</string>
+    <string name="pc_lyrics_clear_note">Clears the lyrics found and the translations made, and looks again. Lyrics you linked or wrote yourself stay.</string>
+</resources>

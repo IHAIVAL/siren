@@ -25,6 +25,7 @@ import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.lyrics.LyricsFor
 import com.oneuibook.siren.next.lyrics.LyricsInfo
 import com.oneuibook.siren.next.lyrics.LyricsTrail.What
+import com.oneuibook.siren.next.lyrics.VideoOcr
 import com.oneuibook.siren.next.state.Track
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -46,18 +47,18 @@ fun LyricsInfoSheet(app: SirenApp, t: Track) {
     var percent by remember(t.id) { mutableStateOf(-1) }
     var videoNote by remember(t.id) { mutableStateOf<String?>(null) }
     var videoLog by remember(t.id) { mutableStateOf(emptyList<String>()) }
-    LaunchedEffect(t.id) {
+    if (VideoOcr.HERE) LaunchedEffect(t.id) {
         while (true) {
-            percent = com.oneuibook.siren.next.lyrics.VideoOcr.progress(t.id.value)
-            videoNote = com.oneuibook.siren.next.lyrics.VideoOcr.diag(t.id.value)?.lineSequence()?.firstOrNull()
-            videoLog = com.oneuibook.siren.next.lyrics.VideoOcr.diag(t.id.value)?.lineSequence()?.drop(1)?.filter { it.isNotBlank() }?.toList()?.takeLast(12).orEmpty()
+            percent = VideoOcr.progress(t.id.value)
+            videoNote = VideoOcr.diag(t.id.value)?.lineSequence()?.firstOrNull()
+            videoLog = VideoOcr.diag(t.id.value)?.lineSequence()?.drop(1)?.filter { it.isNotBlank() }?.toList()?.takeLast(12).orEmpty()
             kotlinx.coroutines.delay(1000)
         }
     }
     LaunchedEffect(t.id, shown) { withContext(Dispatchers.IO) { val p = app.lyricsLink.picked(t); val has = app.lyricsLink.pinned(t); picked = p; pinned = has } }
     var details by remember(t.id) { mutableStateOf(false) }
     val trail = remember(t.id, shown) { com.oneuibook.siren.next.lyrics.LyricsTrail.of(t.id.value) }
-    Sheet(key = "lyrics_info:" + t.id.value, title = stringResource(R.string.lyrics_info), subtitle = t.title, art = t.artUrl, onClose = { app.lyricsInfo = null }) { dismiss ->
+    Sheet(key = "lyrics_info:" + t.id.value, title = stringResource(R.string.lyrics_info), subtitle = t.title, art = t.artUrl, onClose = { app.lyricsInfo = null }, wide = true) { dismiss ->
         val none = stringResource(R.string.lyrics_info_none)
         val info = shown?.let { LyricsInfo.of(it, picked) }
         // (0.0.7 feedback 12, "가사출처 자세히", old lyricsInfo: a web page named by its site, "blog.naver.com/someone";
@@ -86,7 +87,9 @@ fun LyricsInfoSheet(app: SirenApp, t: Track) {
         ) + (if (details) steps.map { it.second } else steps.filter { it.first.what == com.oneuibook.siren.next.lyrics.LyricsTrail.What.USED }.map { it.second } +
             listOfNotNull(if (missedNames.isEmpty()) null else stringResource(R.string.lyrics_info_missed, missedNames.joinToString(", ")))) +
             (if (details) videoLog.map { "  $it" } else emptyList())
-        lines.forEach {
+        val desk = LocalDesk.current
+        if (desk != null) lines.forEach { desk.AskLine(it, Modifier.testTag(TAG_INFO_LINE), false) }
+        else lines.forEach {
             BasicText(it, Modifier.testTag(TAG_INFO_LINE).padding(horizontal = 20.dp, vertical = 10.dp),
                 style = TextStyle(fontSize = 16.sp, color = look.text), maxLines = 3, overflow = TextOverflow.Ellipsis)
         }

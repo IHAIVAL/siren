@@ -88,7 +88,7 @@ import kotlinx.coroutines.cancel
  * Siren on the PC behind the shared screens: what the phone's SirenApp.onCreate makes, with this PC's own files, players
  * and folders. [dir]: where it keeps its data. Made on the window's thread, before the window. [http]: how Spotify is reached.
  * What plays, and what comes next, is the phone's own too (LocalPlayback, SpotifyPlayback and PlayRouter over the core).
- * Not here yet: music servers, lyrics of a song's other versions, Canvas and Apple's moving covers.
+ * Not here yet: music servers, Canvas and Apple's moving covers.
  */
 class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(dir),
             soloistFiles: SoloistFiles = SoloistFiles(File(dir, "soloist")), val settings: PcSettings = PcSettings(File(dir, "settings"))) : SirenApp(File(dir, "app")), AutoCloseable {
