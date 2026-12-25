@@ -1,0 +1,3 @@
+07:02:54Z the one before is seen; it ends next
+memory free 12702 MB, to promise 17131 MB, disk free 20309 MB, 148 programs
+MsMpEng 396, pwsh 229, powershell 210, explorer 173, StartMenuExperienceHost 131
