@@ -50,7 +50,7 @@ import java.io.File
  * take at the bottom. [accent]: Settings' accent colour.
  */
 @Composable
-fun BrowseHost(
+internal fun BrowseHost(
     m: BrowseModel,
     a: BrowseActions,
     modifier: Modifier = Modifier,
@@ -64,6 +64,8 @@ fun BrowseHost(
     paused: () -> Boolean = { false },
     /** The player stands open over all of the pages (true), or is shut (false); null on its way: they stay as they are ([PageFlow.beneath]). */
     beneath: () -> Boolean? = { false },
+    /** Where the search field has a pill of its own at the foot of the search tab's pages (beside the standing bar): they end behind it. */
+    field: PillPlace? = null,
 ) {
     val ctx = LocalContext.current
     LaunchedEffect(Unit) { if (Images.dir == null) Images.dir = File(ctx.cacheDir, "browse_img") }
@@ -119,7 +121,8 @@ fun BrowseHost(
         // boxes, its pages leave room at the foot for the pick bar, and the bar is the bottom bar's glass over them)
         val pick = m.songPick?.takeIf { m.tab == Tab.SEARCH }
         val pickBack = rememberHazeState()
-        val pagePad = remember(padding, pick == null) { if (pick == null) padding else FootPadding(padding) { padding.calculateBottomPadding() + SongPick.ROOM_DP.dp } }
+        val searchPad = remember(padding, field) { if (field == null) padding else FootPadding(padding) { field.top().dp } }
+        val pagePad = remember(searchPad, pick == null) { if (pick == null) searchPad else FootPadding(searchPad) { searchPad.calculateBottomPadding() + SongPick.ROOM_DP.dp } }
         Box(modifier) {
             val ease = CubicBezierEasing(0.2f, 0f, 0f, 1f)
             val pages = rememberDeferredTransition(flow.state, "pages")
@@ -143,12 +146,13 @@ fun BrowseHost(
                 }.apply { targetContentZIndex = z }
             }) { me -> GrownPage(m.grow, flow, me, pages) {
                 val (tab, depth, route) = me
-                @Suppress("NAME_SHADOWING") val padding = whileSeen(pagePad)
+                @Suppress("NAME_SHADOWING") val padding = whileSeen(if (field == null || tab == Tab.SEARCH) pagePad else padding)
                 // the wash behind home and explore, and every page opened from explore (old AlbumTint / Page.albumWash)
                 val washed = tab == Tab.EXPLORE || (tab == Tab.HOME && route == null)
                 val t0 = FrameStats.begin(if (route == null) "root.compose" else "page.compose")
                 holder.SaveableStateProvider("$tab/$depth/${route?.hashCode() ?: 0}") { CompositionLocalProvider(LocalWash provides if (washed) rememberPageWash(wash) else null, LocalWashBreath provides if (tab == Tab.HOME && route == null) breath else null,
-                    LocalCardGlass provides (tab == Tab.HOME && route == null), LocalSongPick provides if (tab == Tab.SEARCH) pick else null) {
+                    LocalCardGlass provides (tab == Tab.HOME && route == null), LocalSongPick provides if (tab == Tab.SEARCH) pick else null,
+                    LocalPillPlace provides (field?.takeIf { tab == Tab.SEARCH } ?: LocalPillPlace.current)) {
                     // (내 기기 음악: its own home, explore, library and lists, old `if (LocalMusic.on()) localHome(p)`)
                     val local = m.source == com.oneuibook.siren.next.state.Source.LOCAL && m.local != null
                     // (every source as one, docs/UNIFIED_MODE_PLAN.md U4–U5: its own home, explore, library and lists)
@@ -178,7 +182,7 @@ fun BrowseHost(
                 FrameStats.end(if (route == null) "root.compose" else "page.compose", t0)
             } }
             if (pick != null) PickBar(pick, pickBack, cover.takeIf { it.size >= 2 },
-                Modifier.align(Alignment.BottomCenter).pageStart(LocalPageHead.current).padding(remember(padding) { FootPadding(PaddingValues(horizontal = 12.dp)) { padding.calculateBottomPadding() + 10.dp } }),
+                Modifier.align(Alignment.BottomCenter).pageStart(LocalPageHead.current).padding(remember(searchPad) { FootPadding(PaddingValues(horizontal = 12.dp)) { searchPad.calculateBottomPadding() + 10.dp } }),
                 onAdd = { m.finishPick() }, onCancel = { m.closeSearch() })
             AccountPopup(m, a)
             if (sheets) ItemSheets(m, a)
