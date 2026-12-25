@@ -35,7 +35,7 @@ jobs:
       - name: Both apps
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          read -r RUN < mockup/pc-glass/race.txt
+          RUN=$(tr -dc 0-9 < mockup/pc-glass/race.txt)
           mkdir -p b/new b/old
           gh run download "$RUN" -n siren-pc-glass -D b/new
           mv core/target was/core/target; mv desktop/native/target was/desktop/native/target
@@ -59,7 +59,63 @@ jobs:
       - name: Hand over
         if: always()
         run: |
-          rm -rf mockup/pc-glass/race; mkdir -p mockup/pc-glass/race; cp race/shots.txt race/old_* race/new_* mockup/pc-glass/race/
+          mkdir -p mockup/pc-glass/race; cp race/* mockup/pc-glass/race/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f mockup/pc-glass/race; git commit -q -m "PC glass: the race" || exit 0
+          for i in 1 2 3 4; do git push -q origin HEAD:claude/pc-glass-mockup && break; git pull -q --rebase --depth=20; sleep $((i*4)); done
+  # (the app's own check, several times over by each: what goes wrong only now and then)
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { which: [old, new] } }
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: a34b4b01c90bffddb4bca37ebf9b5665ed414ba7, path: was }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.cargo/registry
+            core/target
+            desktop/native/target
+          key: pc2-race
+          restore-keys: |
+            pc2-
+      - name: Both apps
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          RUN=$(tr -dc 0-9 < mockup/pc-glass/race.txt)
+          mkdir -p b/new b/old
+          gh run download "$RUN" -n siren-pc-glass -D b/new
+          mv core/target was/core/target; mv desktop/native/target was/desktop/native/target
+          [ ${{ matrix.which }} = new ] || (cd was && ./gradlew --no-daemon -p desktop handOver > ../build.txt 2>&1) || { tail -40 build.txt; exit 1; }
+          [ ${{ matrix.which }} = new ] || mv was/desktop/build/hand-over/Siren b/old/Siren
+      - name: Check
+        shell: pwsh
+        run: |
+          mkdir race -Force | Out-Null
+          foreach ($n in 1..5) {
+              $to = "$env:LOCALAPPDATA\New folder $n"; mkdir $to | Out-Null
+              Copy-Item -Recurse "b/${{ matrix.which }}/Siren" $to/Siren
+              $out = "$PWD\out$n"; mkdir $out | Out-Null
+              Copy-Item was/desktop/src/test/resources/clips/square_own.mp4 "$out/clip.mp4"
+              Copy-Item was/desktop/src/test/resources/clips/tall_own.mp4 "$out/clip_tall.mp4"
+              Start-Process -WorkingDirectory C:\ "$to\Siren\Siren.cmd" -ArgumentList '--check', $out
+              foreach ($i in 1..96) { Start-Sleep 5; if (!(Get-Process javaw -ErrorAction SilentlyContinue)) { break } }
+              Get-Process javaw -ErrorAction SilentlyContinue | Stop-Process -Force
+              "== $n" | Add-Content "race/check_${{ matrix.which }}.txt"
+              Get-Content "$out/report.txt" -ErrorAction SilentlyContinue | Select-String '^FAIL|scroll:|page:|drawn by' | ForEach-Object { $_.Line } | Add-Content "race/check_${{ matrix.which }}.txt"
+          }
+      - name: Hand over
+        if: always()
+        run: |
+          mkdir -p mockup/pc-glass/race; cp race/* mockup/pc-glass/race/
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f mockup/pc-glass/race; git commit -q -m "PC glass: the race" || exit 0
