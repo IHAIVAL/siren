@@ -586,12 +586,14 @@ impl Found {
 }
 
 /// What Windows reads of a video at a time, and where in it such a block begins.
+#[cfg(any(windows, test))]
 pub const BLOCK: u64 = 256 << 10;
 
 /// What is put behind a video in parts so that Windows finds a place in it: the list of the parts that stands before them
 /// (`sidx`), which its reader does not look at, written as the one it looks for at the end (`mfra`). Without it every part
 /// before the place is fetched to see how long it is. `head`: the video's first [`BLOCK`], `length`: all of its bytes. The list
 /// begins with a block of its own: looking for it asks for none of the video. None: no such video.
+#[cfg(any(windows, test))]
 pub fn places(head: &[u8], length: u64) -> Option<Vec<u8>> {
     let (mut video, mut list) = (None, None);
     for (name, body) in Bytes(head).boxes() {

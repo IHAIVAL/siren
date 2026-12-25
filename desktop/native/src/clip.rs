@@ -629,7 +629,7 @@ mod tests {
         use crate::music::SongReadError;
         use std::sync::Condvar;
         use std::sync::atomic::{AtomicBool, Ordering};
-        use std::time::{Duration, Instant};
+        use std::time::Duration;
 
         fn number(c: &Clip, w: u32, h: u32) -> u32 {
             let pitch = w * 4 + 16;
@@ -756,15 +756,9 @@ mod tests {
                 self.hold(u64::MAX);
             }
 
-            /// What was asked for since the last time, for `when`.
-            fn asked(&self, when: &str) -> Vec<(u64, u32)> {
-                let asked = std::mem::take(&mut *self.asked.lock().unwrap());
-                println!(
-                    "PROBE {when}: {} reads: {:?}",
-                    asked.len(),
-                    &asked[..asked.len().min(60)]
-                );
-                asked
+            /// What was asked for since the last time.
+            fn asked(&self) -> Vec<(u64, u32)> {
+                std::mem::take(&mut *self.asked.lock().unwrap())
             }
         }
 
@@ -820,14 +814,12 @@ mod tests {
             assert_eq!((c.size().width, c.size().height), (320, 180));
             let first = c.next().unwrap().unwrap();
             assert_eq!(number(&c, 320, 180), 0);
-            m.asked("the first picture");
             m.hold(u64::MAX);
             for n in 1..1440 {
                 let at = c.next().unwrap().unwrap_or_else(|| panic!("only {n}"));
                 assert_eq!((step(at - first), number(&c, 160, 90)), (n, n % 32), "at {at}");
             }
             assert_eq!(c.next().unwrap(), None);
-            m.asked("to the end");
         }
 
         #[test]
@@ -835,13 +827,11 @@ mod tests {
             let m = Memory::new();
             let c = Clip::open_bytes(m.clone()).unwrap();
             c.next().unwrap();
-            m.asked("the first picture");
+            m.asked();
             for (to, whole) in [(41_700, 40_000), (3_000, 0), (59_000, 55_000), (27_000, 25_000), (0, 0)] {
-                let t = Instant::now();
                 c.seek(to).unwrap();
                 let mut at = c.next().unwrap().unwrap();
-                println!("PROBE to {to} in {:?}", t.elapsed());
-                let asked = m.asked(&format!("to {to}"));
+                let asked = m.asked();
                 assert_eq!((at, number(&c, 160, 90)), (whole, step(whole) % 32));
                 while at < to {
                     at = c.next().unwrap().unwrap();
@@ -878,7 +868,6 @@ mod tests {
             assert!(!waits.is_finished());
             m.stop();
             let (n, why) = within("the end", || waits.join().unwrap());
-            println!("PROBE stopped after {n}: {why:?}");
             assert!(n >= 120, "{n}");
             assert!(format!("{why:?}").contains("stopped"), "{why:?}");
             assert!(c.next().is_err());
