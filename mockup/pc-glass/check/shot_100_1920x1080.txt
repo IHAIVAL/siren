@@ -8,34 +8,34 @@ player: own
 drawn by: DIRECT3D, Microsoft Basic Render Driver
 window: 1904x1072 dp, 1904x1072 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
 letters: ClearType, RGB_H
-start 1: java 109, libraries 113, settings 658, library 700, players 719, window 1001, own songs 1016, first page 1042 ms; classes read ahead: yes; the last to the first page: 1042 ms
+start 1: java 196, libraries 202, settings 1017, library 1084, players 1120, window 1629, own songs 1651, first page 1702 ms; classes read ahead: yes; the last to the first page: 1702 ms
 frames, one stays 15.6 ms on the screen:
-  page: 38 in 6 goes, middle 38.0, 95 % 112.0, longest 130.2 ms, 27 over 31.3 (thread held 1, made 4, drawn 22)
-  scroll: 196 in 6 goes, middle 32.0, 95 % 47.5, longest 60.8 ms, 115 over 31.3 (thread held 0, made 0, drawn 115)
-  still for 41 s: 209 frames; while a song played, 0 s: 1
-  the longest: 130.2 page (held 1.0, made 112.3, drawn 16.9), 111.5 page (held 0.5, made 5.2, drawn 105.9), 99.3 page (held 1.6, made 79.3, drawn 18.4), 94.5 page (held 0.4, made 1.0, drawn 93.1), 94.4 page (held 0.8, made 45.9, drawn 47.6)
-the window's thread was held over 50 ms while it started: 3 times, 688 ms, longest 363 ms
-  90 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
-  30 ms ShellKt.gone < ParagraphBuilder.makeSkTextStyle
-  30 ms SirenWindowKt.SirenWindow < EmptyList.getSize
-  30 ms InnerClassLambdaMetafactory.buildCallSite < LambdaProxyClassArchive.findFromArchive
-  30 ms SlotWriter.rawUpdate < SlotWriter.moveSlotGapTo
-  30 ms UniffiLib.ffi_siren_ffi_rustbuffer_alloc < Unsafe.putLong
-  30 ms NodeChain.createAndInsertNodeAsChild < TextFieldDecoratorModifierNode.<init>
-  30 ms MainKt.siren < RandomAccessFile.writeBytes0
-  30 ms ValidatePipe.scaleImage < BufferedImage.getWidth
-  30 ms Direct3DRenderer.drawFrame < Direct3DRenderer.initSwapChain
-the window's thread was held over 50 ms since then: 8 times, 709 ms, longest 135 ms
-  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_play_phone < AccessibleObject.slowVerifyAccess
-  30 ms RenderNode.<init> < RefCnt.getPTR
-  30 ms MarkNode.onAttach < DelegatableNodeKt.requireOwner
-  30 ms ShellKt.gone < KaraokeLyricsViewKt.KaraokeLyricsView_iPnEjj8
-  30 ms InvocationEvent.<init> < AccessController.getStackAccessControlContext
-  30 ms RowColumnMeasurePolicyKt.measure$default < MeasurePassDelegate.trackMeasurementByParent
-  30 ms ShellKt.gone < LayoutNodeSubcompositionsState.subcompose
-  30 ms InnerNodeCoordinator.performDraw < NodeCoordinator.drawContainedDrawModifiers
-  30 ms ShellKt.gone < AccessController.getStackAccessControlContext
-  30 ms LiveMark.draw < ParagraphStyle.getLineBreak
+  page: 29 in 6 goes, middle 54.0, 95 % 192.0, longest 234.0 ms, 29 over 31.3 (thread held 1, made 4, drawn 24)
+  scroll: 156 in 6 goes, middle 45.5, 95 % 62.0, longest 91.4 ms, 144 over 31.3 (thread held 0, made 0, drawn 144)
+  still for 45 s: 200 frames; while a song played, 0 s: 0
+  the longest: 234.0 page (held 1.7, made 187.7, drawn 44.7), 191.8 page (held 2.3, made 150.1, drawn 39.4), 171.5 page (held 0.5, made 1.5, drawn 169.5), 122.2 page (held 75.9, made 20.5, drawn 25.8), 119.4 page (held 1.5, made 81.2, drawn 36.7)
+the window's thread was held over 50 ms while it started: 3 times, 1127 ms, longest 640 ms
+  180 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms SirenWindowKt.SirenWindow < AwtDragAndDropManager.<init>
+  30 ms SirenWindowKt.SirenWindow < ClassLoader.findLoadedClass0
+  30 ms DroppedKt.dropped < PaintKt._nSetColor
+  30 ms SirenWindowKt.SirenWindow < Class.isInterface
+  30 ms Window.show < WWindowPeer.setFocusableWindow
+  30 ms PlayingKt.makeLocal < MethodHandleNatives.refKindIsMethod
+  30 ms InvocationEvent.<init> < AccessController.getContext
+  30 ms NodeChain.updateFrom$org_jetbrains_compose_ui_ui < LayoutElement.create
+  30 ms HomeKt.rememberRecent < Class.isAssignableFrom
+the window's thread was held over 50 ms since then: 17 times, 1553 ms, longest 188 ms
+  30 ms ShellKt.gone < DisposableSaveableStateRegistry_skikoKt.DisposableSaveableStateRegistry
+  30 ms ShellKt.gone < TextStyle.getFontSynthesis
+  30 ms BIcons.render < PathKt._nMakeCombining
+  30 ms ThisPcKt.LocalCard < Character.isUpperCase
+  30 ms ShellKt.gone < ComposerChangeListWriter.pushSlotTableOperationPreamble
+  30 ms MeasurePassDelegate.placeOuterCoordinatorBlock < Placeable.handleMotionFrameOfReferencePlacement
+  30 ms LiveMark.draw < BorderLogic.createDrawRoundRectBorder
+  30 ms LocalLibrary.isAlbumKey
+  30 ms SkikoParagraph.<init> < ParagraphBuilder.pushStyle
+  30 ms InnerNodeCoordinator.placeAt < MeasurePassDelegate.markNodeAndSubtreeAsPlaced
 folders: 1, songs 500, unread 0
 music servers: none
 spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes

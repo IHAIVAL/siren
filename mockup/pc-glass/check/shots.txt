@@ -1,13 +1,13 @@
 screen to 1920x1080: said 0
-1500x950 at 1.0: ended with 0 after 89 s
-1500x950 at 1.25: ended with 0 after 89 s
-1500x950 at 1.5: ended with 0 after 89 s
-1920x1080 at 1.0: ended with 0 after 68 s
-1920x1080 at 1.25: ended with 0 after 68 s
-1920x1080 at 1.5: ended with 0 after 68 s
-start 1 of 6: ended with 0 after 14 s
-start 2 of 6: ended with 0 after 13 s
-start 3 of 6: ended with 0 after 13 s
-start 4 of 6: ended with 0 after 13 s
-start 5 of 6: ended with 0 after 13 s
-start 6 of 6: ended with 0 after 13 s
+1500x950 at 1.0: ended with 0 after 94 s
+1500x950 at 1.25: ended with 0 after 93 s
+1500x950 at 1.5: ended with 0 after 93 s
+1920x1080 at 1.0: ended with 0 after 71 s
+1920x1080 at 1.25: ended with 0 after 71 s
+1920x1080 at 1.5: ended with 0 after 72 s
+start 1 of 6: ended with 0 after 16 s
+start 2 of 6: ended with 0 after 15 s
+start 3 of 6: ended with 0 after 14 s
+start 4 of 6: ended with 0 after 15 s
+start 5 of 6: ended with 0 after 14 s
+start 6 of 6: ended with 0 after 15 s

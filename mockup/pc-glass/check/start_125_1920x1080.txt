@@ -1,4 +1,4 @@
-drawn by: DIRECT3D, Microsoft Basic Render Driver
+drawn by: DIRECT3D, Microsoft Basic Render Driver; the card was lost 1 times: removed (0x887a0005)
 drawn by: DIRECT3D, Microsoft Basic Render Driver
 drawn by: DIRECT3D, Microsoft Basic Render Driver
 drawn by: DIRECT3D, Microsoft Basic Render Driver

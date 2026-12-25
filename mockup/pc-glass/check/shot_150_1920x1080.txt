@@ -8,31 +8,34 @@ player: own
 drawn by: DIRECT3D, Microsoft Basic Render Driver
 window: 1270x715 dp, 1905x1073 px, scale 1.50, screen 1920x1080 px, 64 Hz, 1 screens
 letters: ClearType, RGB_H
-start 1: java 97, libraries 99, settings 657, library 698, players 720, window 1004, own songs 1066, first page 1121 ms; classes read ahead: yes; the last to the first page: 1121 ms
+start 1: java 181, libraries 187, settings 1039, library 1097, players 1131, window 1636, own songs 1721, first page 1813 ms; classes read ahead: yes; the last to the first page: 1813 ms
 frames, one stays 15.6 ms on the screen:
-  page: 39 in 6 goes, middle 39.5, 95 % 152.0, longest 168.2 ms, 27 over 31.3 (thread held 0, made 6, drawn 21)
-  scroll: 205 in 6 goes, middle 32.0, 95 % 47.5, longest 61.0 ms, 132 over 31.3 (thread held 0, made 0, drawn 132)
-  still for 42 s: 213 frames; while a song played, 0 s: 1
-  the longest: 168.2 page (held 0.5, made 23.8, drawn 143.9), 151.6 page (held 0.0, made 0.0, drawn 151.6), 118.0 page (held 2.8, made 36.1, drawn 79.1), 78.9 page (held 1.8, made 59.6, drawn 17.4), 76.3 page (held 1.0, made 51.7, drawn 23.6)
-the window's thread was held over 50 ms while it started: 3 times, 671 ms, longest 370 ms
-  120 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
-  30 ms BuiltinClassLoader.loadClass < ClassLoader.findLoadedClass0
-  30 ms SideMenuKt.SideMenu < Arrays.copyOfRangeByte
-  30 ms CoverGroundKt.<clinit> < ClassLoader.findLoadedClass0
-  30 ms BIcons.render < PathBuilder.<init>
-  30 ms PcYtmAccount.<init> < LambdaProxyClassArchive.findFromArchive
-  30 ms Actuals_awtKt.makeDefaultRenderFactory < Direct3DRenderer.createDirectXDevice
-  30 ms MainKt.siren < WindowsNativeDispatcher.CreateFile0
-  30 ms SirenWindowKt.SirenWindow < WindowsNativeDispatcher.asNativeBuffer
-  30 ms NodeChain.updateFrom$org_jetbrains_compose_ui_ui < GraphicsLayerElement.create
-the window's thread was held over 50 ms since then: 4 times, 315 ms, longest 120 ms
-  30 ms ButtonsKt.hit
-  30 ms SkiaGraphicsContext.createPlatformGraphicsLayer < RenderNodeKt.RenderNode_nMake
-  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_play_phone < LambdaForm.replaceNames
-  30 ms NodeCoordinator.updateLayerBlock < NodeCoordinator.getSnapshotObserver
-  30 ms UniffiLib.uniffi_siren_desktop_fn_func_frame_places < ClassVisitor.<init>
-  30 ms Stage.get
-  30 ms PlaceableKt.getDefaultConstraints < ConstraintsKt.createConstraints
+  page: 32 in 6 goes, middle 60.5, 95 % 162.0, longest 242.2 ms, 32 over 31.3 (thread held 1, made 3, drawn 28)
+  scroll: 151 in 6 goes, middle 47.0, 95 % 62.0, longest 78.5 ms, 142 over 31.3 (thread held 0, made 0, drawn 142)
+  still for 48 s: 203 frames; while a song played, 0 s: 0
+  the longest: 242.2 page (held 0.0, made 0.0, drawn 242.2), 161.9 page (held 2.3, made 125.5, drawn 34.1), 157.9 page (held 91.4, made 17.5, drawn 49.0), 141.0 page (held 1.9, made 109.6, drawn 29.5), 133.2 page (held 0.4, made 1.1, drawn 131.6)
+the window's thread was held over 50 ms while it started: 4 times, 1196 ms, longest 619 ms
+  210 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  60 ms BuiltinClassLoader.loadClass < ClassLoader.findLoadedClass0
+  30 ms PageHostKt.PageHost < MutableScatterSet.findAbsoluteInsertIndex
+  30 ms ShellKt.gone < NodeCoordinator.placeSelf
+  30 ms ShellKt.gone < Snapshot.observe
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms Look.<init> < ColorKt.Color
+  30 ms RustBuffer.<init> < Structure.<init>
+  30 ms SirenWindowKt.SirenWindow < SkiaBackedCanvas_skikoKt.<clinit>
+  30 ms ButtonsKt.Chevron
+the window's thread was held over 50 ms since then: 14 times, 1320 ms, longest 172 ms
+  30 ms WholePlayerKt.WholePlayer < CrossfadeKt.Crossfade
+  30 ms ShellKt.gone < ParagraphStyleKt.ParagraphStyle_nMake
+  30 ms Stage.fxState < ClassLoader.defineClass0
+  30 ms LiveMark.<init> < AnimationVector1D.reset$org_jetbrains_compose_animation_animation_core
+  30 ms LyricsAcc.breaksAnywhere < Character.<clinit>
+  30 ms ShellKt.gone < Arrays.fill
+  30 ms InnerNodeCoordinator.measure < BoxMeasurePolicy.measure
+  30 ms LiveMark.draw < MutableScatterSet.dropDeletes$collection
+  30 ms DispatchedContinuationKt.resumeCancellableWithInternal < SwingUtilities.invokeLater
+  30 ms LayoutNodeSubcompositionsState.measure < DirectMethodHandle.allocateInstance
 folders: 1, songs 500, unread 0
 music servers: none
 spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes

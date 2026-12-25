@@ -8,34 +8,34 @@ player: own
 drawn by: DIRECT3D, Microsoft Basic Render Driver
 window: 990x628 dp, 1485x942 px, scale 1.50, screen 1920x1080 px, 64 Hz, 1 screens
 letters: ClearType, RGB_H
-start 1: java 103, libraries 109, settings 646, library 688, players 707, window 1008, own songs 1067, first page 1121 ms; classes read ahead: yes; the last to the first page: 1121 ms
+start 1: java 189, libraries 195, settings 1007, library 1075, players 1113, window 1635, own songs 1725, first page 1818 ms; classes read ahead: yes; the last to the first page: 1818 ms
 frames, one stays 15.6 ms on the screen:
-  page: 61 in 8 goes, middle 32.0, 95 % 75.5, longest 150.0 ms, 34 over 31.3 (thread held 0, made 6, drawn 28)
-  scroll: 224 in 6 goes, middle 31.5, 95 % 47.0, longest 50.9 ms, 108 over 31.3 (thread held 0, made 0, drawn 108)
-  still for 53 s: 373 frames; while a song played, 0 s: 0
-  the longest: 150.0 page (held 0.0, made 0.0, drawn 150.0), 76.1 page (held 3.6, made 47.2, drawn 25.3), 75.5 page (held 1.0, made 61.7, drawn 12.8), 75.4 page (held 0.7, made 2.9, drawn 71.8), 74.1 page (held 2.0, made 57.3, drawn 14.8)
-the window's thread was held over 50 ms while it started: 3 times, 705 ms, longest 378 ms
-  90 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
-  30 ms ShellKt.gone < RootNodeOwner.onLayoutChange
-  30 ms ShellKt.gone
-  30 ms BufImgSurfaceData.createData < BufImgSurfaceData.initRaster
-  30 ms ShellKt.gone < SnapshotStateObserver.done
-  30 ms NodeChain.createAndInsertNodeAsChild < TextFieldDecoratorModifierNode.<init>
-  30 ms ConflatedBufferedChannel.trySendImpl < ConcurrentLinkedListNode.get_prev$volatile$FU
-  30 ms PageHostKt.PageHost
-  30 ms SirenWindowKt.SirenWindow < DataFlavorUtil.<clinit>
-  30 ms ClassLoader.findNative < NativeLibrary.findEntry0
-the window's thread was held over 50 ms since then: 8 times, 637 ms, longest 169 ms
+  page: 46 in 8 goes, middle 46.5, 95 % 139.5, longest 244.1 ms, 43 over 31.3 (thread held 1, made 8, drawn 34)
+  scroll: 188 in 6 goes, middle 32.5, 95 % 53.0, longest 64.1 ms, 140 over 31.3 (thread held 0, made 0, drawn 140)
+  still for 58 s: 319 frames; while a song played, 0 s: 1
+  the longest: 244.1 page (held 0.0, made 0.0, drawn 244.1), 164.7 page (held 88.6, made 18.3, drawn 57.8), 139.3 page (held 0.0, made 0.0, drawn 139.3), 132.5 page (held 2.1, made 105.9, drawn 24.5), 131.3 page (held 1.5, made 103.7, drawn 26.1)
+the window's thread was held over 50 ms while it started: 4 times, 1230 ms, longest 657 ms
+  180 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms PlayBarKt.Tail
+  30 ms SirenWindowKt.SirenWindow < ClassLoader.findLoadedClass0
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms ShellKt.gone < MutableVector.<init>
+  30 ms TrackBpm.<init> < ClassLoader.findLoadedClass0
+  30 ms ShellKt.gone < ArrayList.<init>
+  30 ms SirenWindowKt.SirenWindow < FileDispatcherImpl.seek0
+  30 ms Kept.<init>
+  30 ms WindowButtonsKt.WindowButtons < InnerClassLambdaMetafactory.spinInnerClass
+the window's thread was held over 50 ms since then: 19 times, 1534 ms, longest 171 ms
   60 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
-  30 ms Glyphs.render < RRect.<init>
-  30 ms HashMap.getNode < FontStyle.hashCode
-  30 ms ShellKt.gone < LayoutNode.<init>
-  30 ms ShellKt.gone < TextOverflow.equals
-  30 ms ShellKt.gone < ParagraphKt._nLayout
-  30 ms LiveMark.draw < Paragraph.paint
-  30 ms GapComposer.composeInitial$androidx_compose_runtime_runtime < Recomposer.composeInitial$androidx_compose_runtime_runtime
-  30 ms CardsKt.CardBones < PaddingKt.padding
-  30 ms UniffiLib.uniffi_siren_ffi_fn_func_artist_title < Class.getConstructors
+  30 ms RightPanelKt.NowFace$under < NodeCoordinator.getDensity
+  30 ms PlayerStore.changed < ContinuationImpl.getContext
+  30 ms ShellKt.gone < Expect_jvmKt.invokeComposable
+  30 ms ThisPcKt.ThisPcScreen < Formatter.format
+  30 ms WComponentPeer.updateCursorImmediately < WGlobalCursorManager.findHeavyweightUnderCursor
+  30 ms ShellKt.gone < ParagraphStyleKt._nSetTextStyle
+  30 ms ShellKt.gone < ParagraphBuilderKt._nMake
+  30 ms CoverGroundKt.GroundBack_XZDtTMs
+  30 ms MethodType.makeImpl < MethodTypeForm.canonicalizeAll
 folders: 1, songs 500, unread 0
 music servers: none
 spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes

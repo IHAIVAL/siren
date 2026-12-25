@@ -11,6 +11,7 @@ For more details see https://docs.gradle.org/9.9.3/release-notes.html
 
 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
 Daemon will be stopped at the end of the build 
+> Task :checkRuntime
 > Task :checkRuntime FROM-CACHE
 
 > Task :buildSirenDesktop
@@ -24,12 +25,12 @@ info: you may opt out with `RUSTUP_AUTO_INSTALL=0` or `rustup set auto-install d
    Compiling siren-store v0.7.0 (D:\a\siren\siren\core\siren-store)
    Compiling siren-folders v0.1.0 (D:\a\siren\siren\desktop\native\folders)
    Compiling siren-desktop v0.1.0 (D:\a\siren\siren\desktop\native)
-    Finished `release` profile [optimized] target(s) in 21.56s
+    Finished `release` profile [optimized] target(s) in 35.48s
    Compiling siren-text v0.7.0 (D:\a\siren\siren\core\siren-text)
    Compiling siren-store v0.7.0 (D:\a\siren\siren\core\siren-store)
    Compiling siren-folders v0.1.0 (D:\a\siren\siren\desktop\native\folders)
    Compiling siren-desktop v0.1.0 (D:\a\siren\siren\desktop\native)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 8.01s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 13.07s
      Running `target\debug\uniffi-bindgen.exe generate 'D:\a\siren\siren\desktop\native\target\release\siren_desktop.dll' --language kotlin --no-format --out-dir 'D:\a\siren\siren\desktop\build\rust\siren-desktop\kotlin'`
 
 > Task :buildSirenFfi
@@ -40,30 +41,30 @@ info: component rustfmt is up to date
 info: downloading 2 components
    Compiling siren-text v0.7.0 (D:\a\siren\siren\core\siren-text)
    Compiling siren-net v0.7.0 (D:\a\siren\siren\core\siren-net)
-   Compiling siren-adb v0.7.0 (D:\a\siren\siren\core\siren-adb)
    Compiling siren-audio v0.7.0 (D:\a\siren\siren\core\siren-audio)
+   Compiling siren-adb v0.7.0 (D:\a\siren\siren\core\siren-adb)
    Compiling siren-store v0.7.0 (D:\a\siren\siren\core\siren-store)
-   Compiling siren-match v0.7.0 (D:\a\siren\siren\core\siren-match)
    Compiling siren-sync v0.7.0 (D:\a\siren\siren\core\siren-sync)
+   Compiling siren-match v0.7.0 (D:\a\siren\siren\core\siren-match)
    Compiling siren-lyrics v0.7.0 (D:\a\siren\siren\core\siren-lyrics)
    Compiling siren-play v0.7.0 (D:\a\siren\siren\core\siren-play)
    Compiling siren-sources v0.7.0 (D:\a\siren\siren\core\siren-sources)
    Compiling siren-link v0.7.0 (D:\a\siren\siren\core\siren-link)
    Compiling siren-ffi v0.7.0 (D:\a\siren\siren\core\siren-ffi)
-    Finished `release` profile [optimized] target(s) in 1m 30s
+    Finished `release` profile [optimized] target(s) in 2m 27s
    Compiling siren-text v0.7.0 (D:\a\siren\siren\core\siren-text)
    Compiling siren-net v0.7.0 (D:\a\siren\siren\core\siren-net)
    Compiling siren-audio v0.7.0 (D:\a\siren\siren\core\siren-audio)
    Compiling siren-adb v0.7.0 (D:\a\siren\siren\core\siren-adb)
    Compiling siren-store v0.7.0 (D:\a\siren\siren\core\siren-store)
-   Compiling siren-sync v0.7.0 (D:\a\siren\siren\core\siren-sync)
    Compiling siren-match v0.7.0 (D:\a\siren\siren\core\siren-match)
-   Compiling siren-play v0.7.0 (D:\a\siren\siren\core\siren-play)
+   Compiling siren-sync v0.7.0 (D:\a\siren\siren\core\siren-sync)
    Compiling siren-lyrics v0.7.0 (D:\a\siren\siren\core\siren-lyrics)
-   Compiling siren-sources v0.7.0 (D:\a\siren\siren\core\siren-sources)
+   Compiling siren-play v0.7.0 (D:\a\siren\siren\core\siren-play)
    Compiling siren-link v0.7.0 (D:\a\siren\siren\core\siren-link)
+   Compiling siren-sources v0.7.0 (D:\a\siren\siren\core\siren-sources)
    Compiling siren-ffi v0.7.0 (D:\a\siren\siren\core\siren-ffi)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 38.20s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 00s
      Running `target\debug\uniffi-bindgen.exe generate 'D:\a\siren\siren\core\target\release\siren_ffi.dll' --language kotlin --no-format --out-dir 'D:\a\siren\siren\desktop\build\rust\siren-ffi\kotlin'`
 
 > Task :checkKotlinGradlePluginConfigurationErrors SKIPPED
@@ -107,8 +108,8 @@ w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/y
 w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/ytm/YtmStream.kt:63:46 Unused return value of 'runCatching'.
 w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/ytm/YtmStream.kt:196:28 Unused return value of 'runCatching'.
 w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/Main.kt:66:25 Unused return value of 'runCatching'.
-w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/Opening.kt:73:13 Unused return value of 'runCatching'.
-w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/Opening.kt:74:13 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/Opening.kt:75:13 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/Opening.kt:76:13 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
 w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcFiles.kt:27:44 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
 w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcFiles.kt:37:9 Unused return value of 'runCatching'.
 w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcPlace.kt:75:63 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
@@ -261,23 +262,22 @@ The distribution is written to D:\a\siren\siren\desktop\build\compose\binaries\m
 
 > Task :createDistributable
 > Task :handOver
-[1225/060747.342:ERROR:ui\gfx\win\window_impl.cc:172] Failed to unregister class Chrome_WidgetWin_0. Error = 6
-[7.787s][warning][cds] java.lang.ClassNotFoundException: jdk.proxy1.$Proxy0
-[7.787s][warning][cds] Preload Warning: Cannot find jdk/proxy1/$Proxy0
-[7.787s][warning][cds] java.lang.ClassNotFoundException: jdk.proxy2.$Proxy1
-[7.787s][warning][cds] Preload Warning: Cannot find jdk/proxy2/$Proxy1
-[7.787s][warning][cds] java.lang.ClassNotFoundException: jdk.proxy2.$Proxy2
-[7.787s][warning][cds] Preload Warning: Cannot find jdk/proxy2/$Proxy2
-[11.158s][warning][cds] java.lang.ClassNotFoundException: java.lang.invoke.BoundMethodHandle$Species_LI
-[11.158s][warning][cds] Preload Warning: Cannot find java/lang/invoke/BoundMethodHandle$Species_LI
-[15.923s][warning][cds] Skipping jdk/internal/event/Event: JFR event class
+[21.904s][warning][cds] java.lang.ClassNotFoundException: jdk.proxy1.$Proxy0
+[21.904s][warning][cds] Preload Warning: Cannot find jdk/proxy1/$Proxy0
+[21.904s][warning][cds] java.lang.ClassNotFoundException: jdk.proxy2.$Proxy1
+[21.904s][warning][cds] Preload Warning: Cannot find jdk/proxy2/$Proxy1
+[21.905s][warning][cds] java.lang.ClassNotFoundException: jdk.proxy2.$Proxy2
+[21.905s][warning][cds] Preload Warning: Cannot find jdk/proxy2/$Proxy2
+[26.521s][warning][cds] java.lang.ClassNotFoundException: java.lang.invoke.BoundMethodHandle$Species_LI
+[26.521s][warning][cds] Preload Warning: Cannot find java/lang/invoke/BoundMethodHandle$Species_LI
+[33.678s][warning][cds] Skipping jdk/internal/event/Event: JFR event class
 openjdk version "21.0.13.1" 2026-11-17 LTS
 OpenJDK Runtime Environment Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS)
 OpenJDK 64-Bit Server VM Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS, mixed mode, sharing)
-first picture after 2620 ms (java 188, libraries 210, settings 1428, library 1539, players 1606, window 2534, own songs 2573, first page 2620 ms) without the archive; 12815 classes, 87 MB
+first picture after 4373 ms (java 298, libraries 336, settings 2371, library 2613, players 2760, window 4231, own songs 4295, first page 4373 ms) without the archive; 12821 classes, 87 MB
 
 [Incubating] Problems report is available at: file:///D:/a/siren/siren/desktop/build/reports/problems/problems-report.html
 
-BUILD SUCCESSFUL in 6m 6s
+BUILD SUCCESSFUL in 10m 4s
 18 actionable tasks: 17 executed, 1 from cache
 Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.3/userguide/configuration_cache_enabling.html
