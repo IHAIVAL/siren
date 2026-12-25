@@ -1,0 +1,60 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.11.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1904x1072 dp, 1904x1072 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 180, libraries 188, settings 1222, library 1302, players 1340, window 1855, own songs 1877, first page 1926 ms; classes read ahead: yes; the last to the first page: 1926 ms
+frames, one stays 15.6 ms on the screen:
+  page: 28 in 6 goes, middle 53.5, 95 % 188.5, longest 247.1 ms, 28 over 31.3 (thread held 0, made 4, drawn 24)
+  scroll: 158 in 6 goes, middle 44.0, 95 % 57.5, longest 79.2 ms, 139 over 31.3 (thread held 0, made 0, drawn 139)
+  still for 46 s: 205 frames; while a song played, 0 s: 0
+  the longest: 247.1 page (held 2.3, made 199.1, drawn 45.8), 188.3 page (held 2.0, made 155.4, drawn 30.9), 166.0 page (held 3.9, made 87.1, drawn 74.9), 137.4 page (held 0.4, made 16.7, drawn 120.3), 85.5 page (held 0.5, made 1.3, drawn 83.7)
+the window's thread was held over 50 ms while it started: 3 times, 1303 ms, longest 664 ms
+  180 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms BIcons.render < Path.addOval
+  30 ms ShellKt.gone < FlowLayoutOverflowState.setOverflowMeasurables
+  30 ms Manifest.getTrustedAttributes < HashMap.getNode
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms ShellKt.gone < MutableScatterMap.findFirstAvailableSlot
+  30 ms LambdaFormEditor.foldArgumentsForm < LambdaFormEditor.<init>
+  30 ms SideMenuKt.SideMenu < LazyListDefaults.cacheWindow
+  30 ms uniffiCallbackInterfaceServerShell.callback
+  30 ms MethodTypeForm.findForm < Object.clone
+the window's thread was held over 50 ms since then: 15 times, 1633 ms, longest 213 ms
+  30 ms NodeCoordinator.updateLayerBlock < GraphicsLayerOwnerLayer.updateLayerProperties
+  30 ms LyricsRevealKt.LyricsReveal < Snapshot.restoreCurrent
+  30 ms LiveMark.draw < CanvasKt._nTranslate
+  30 ms uniffiCallbackInterfacePlayShell.callback
+  30 ms FfiConverterTypeShown.read
+  30 ms LiveMark.draw < NodeCoordinator.drawContainedDrawModifiers
+  30 ms MonotonicFrameClockKt.withFrameNanos < CancelHandler.<init>
+  30 ms LyricsSideKt.LyricsSide < SlotWriter.insertSlots
+  30 ms TextStringSimpleNode.draw < Paragraph.paint
+  30 ms UniffiLib.ffi_siren_desktop_rustbuffer_alloc < Invokers.maybeCustomize
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, the last cover that does not move: album: written down as none
+share: nothing yet
+lyric videos: none read
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

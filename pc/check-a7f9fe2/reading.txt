@@ -1,0 +1,24 @@
+40 frames read
+4390 ms with the fetching
+1883 ms the second time
+1.1 to 4.8 s, 1.00: 너의 목소리가 들려
+5.3 to 8.5 s, 0.99: 밤하늘에 별이 내려
+9.1 to 12.8 s, 0.97: 먼 도시의 불빛을 보며
+13.3 to 16.5 s, 1.00: 내일도 분명 노래할 테니
+17.1 to 20.8 s, 0.97: 우리는 다시 만날 거야
+models: PASS, 3 files there, SHA-256 as pinned
+ocr_det_v3.onnx: 2429873 bytes, SHA-256 as pinned
+ocr_rec_ko_v5.onnx: 13401252 bytes, SHA-256 as pinned
+ocr_rec_ko_v5_dict.txt: 47451 bytes, SHA-256 as pinned
+
+search: PASS, 19 results, 14 lyric videos
+요아소비 - 밤을 달리다(夜に駆ける) [가사/발음/해석] (259 s)
+멜로디에 속아 가사를 잊지마🤫🌠 : YOASOBI - 夜に駆ける(밤을 달리다) [가사/해석/lyrics] (260 s)
+YOASOBI「밤을 달리다」 Official Music Video (276 s)
+[YOASOBI]「밤을 달리다/夜に駆ける」한국어 자막 (278 s)
+💙요아소비 노래 중 원탑 : 요아소비(YOASOBI) - 밤을 달리다(夜に駆ける) [가사/해석/번역] (260 s)
+ANDROID_VR 1.65.10: HTTP 200 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.), 0 picture streams
+ANDROID_VR 1.62.27: HTTP 200 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.), 0 picture streams
+IOS 20.10.4: HTTP 200 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.), 0 picture streams
+picture file: SKIP, no client gave a picture stream
+
