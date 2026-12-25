@@ -4,6 +4,7 @@ import com.oneuibook.siren.next.core.ffi.coreVersion
 import com.oneuibook.siren.next.desktop.Pc
 import com.oneuibook.siren.next.desktop.PcApp
 import com.oneuibook.siren.next.desktop.VERSION
+import com.oneuibook.siren.next.desktop.link.PcLink
 import com.oneuibook.siren.next.desktop.meter.Meter
 import com.oneuibook.siren.next.ytm.Ytm
 import com.oneuibook.siren.next.ytm.YtmAuth
@@ -25,9 +26,12 @@ fun PcApp.report(): String = listOfNotNull(
     *google.session.report().toTypedArray(), "youtube search: " + Ytm.catalog.lastSearch,
     "files: " + Pc.files() + own.missing.takeIf { it.isNotEmpty() }?.let { ", missing ${it.size}: " + it.take(5).joinToString() }.orEmpty(),
     "place: ${if (own.notPlaced != null) "fell back (${own.lostThere ?: "the new one did not open"}), " else ""}${if (home.installed) "installed" else if (home.here == null) "none" else "unpacked"}, there ${home.version()}, update ${update.step.value}",
-    "label: ${label.said ?: "not tried"}", "touch: $touch, window frame: $frame", "media keys: ${keys.said}", "taskbar: ${tray.said}",
+    "siren link: " + linkLine(), "label: ${label.said ?: "not tried"}", "touch: $touch, window frame: $frame", "media keys: ${keys.said}", "taskbar: ${tray.said}",
     "errors: " + spotify.errors.takeLast(8).joinToString(" | ").ifEmpty { "none" },
 ).joinToString("\n")
+
+private fun PcApp.linkLine(): String = if (!link.on) "off" else listOfNotNull(if (link.paired()) "paired" else "not paired", if (link.running.value) "running" else "resting",
+    "found ${link.peers.value.size}", if (link.remote.on) "remote" + (if (link.remote.lost) ", lost" else "") else null, if (prefs.getBoolean(PcLink.LISTEN, false)) "found by PCs" else null, link.problem.ifEmpty { null }).joinToString()
 
 /** Not what it plays, nor anything of the account. */
 private fun PcApp.soloistLine(): String = listOfNotNull(soloist.step.name.lowercase(), soloist.trouble?.let { "${it.kind.name.lowercase()} ${it.number}" }, if (device.hifi) "in use" else null, if (soloist.on && !soloist.ready) soloist.looked else null,
