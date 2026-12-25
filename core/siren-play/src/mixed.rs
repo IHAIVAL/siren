@@ -666,6 +666,13 @@ impl Mixed {
         self.changed(w)
     }
 
+    /// The songs given to Spotify, as far as the queue still goes on with them, and which of them it is on.
+    pub fn given(&self) -> Option<(Vec<String>, usize)> {
+        let of_spotify = self.playing_now().is_some_and(|e| !phone(e));
+        (self.is_active() && !self.waiting && of_spotify)
+            .then(|| (self.run.songs.iter().map(|e| e.uri.clone()).collect(), self.run.on))
+    }
+
     /// The queue after the song it is on changed: the player that has it is given the right songs to go on with.
     fn changed(&mut self, w: &dyn World) -> Vec<Do> {
         let mut out = vec![self.keep(), Do::Changed];
@@ -1125,6 +1132,8 @@ impl Mixed {
             Vec::new()
         };
         if spotify {
+            // (asked anew: it has these songs and no others)
+            self.run.rest.clear();
             self.spotify.start = w.now();
             self.spotify.expected = self.run.songs[k].id.clone();
             self.spotify.saw_playing = false;
