@@ -37,8 +37,11 @@ object NetArt {
     /** Largest side of a kept picture. */
     const val MAX_PX = 1200
 
-    /** Makes [out] from [bytes], a folder's picture or the one in a song; false when they are none. */
-    fun make(out: File, bytes: ByteArray): Boolean {
+    /**
+     * Makes [out] from [bytes], a folder's picture or the one in a song; false when they are none. One at a time: two places
+     * that show an album at once would write the same file, and Windows does not put a file over one that is there.
+     */
+    @Synchronized fun make(out: File, bytes: ByteArray): Boolean {
         val b = decode(bytes) ?: return false
         val side = minOf(b.width, b.height)
         val sq = Bitmap.createBitmap(b, (b.width - side) / 2, (b.height - side) / 2, side, side)
@@ -46,7 +49,7 @@ object NetArt {
         out.parentFile?.mkdirs()
         val tmp = File(out.parentFile, out.name + ".tmp")
         FileOutputStream(tmp).use { s.compress(Bitmap.CompressFormat.JPEG, 92, it) }
-        return tmp.renameTo(out)
+        return tmp.renameTo(out) || out.isFile.also { tmp.delete() }
     }
 
     private fun decode(bytes: ByteArray): Bitmap? {
