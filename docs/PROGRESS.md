@@ -11,9 +11,9 @@
 - **화면**: 이 PC의 음악, 통합과 이 PC만 보는 홈, 보관함이 비었을 때 "음악 폴더 추가"와 "음악 서버 추가"가 나란히. 왼쪽 메뉴에도 둘. 추가와 고치기는 창 하나(`ServerDialog`). 설정 > 음악 폴더와 서버에 목록, 이 PC에 저장, 재생 캐시. 서버가 있으면 이 PC의 음악에 전체·이 PC·네트워크.
 - **안전**: 비밀번호는 `SecureVault`(Windows 계정으로 암호화), 모르는 인증서는 지문을 보고 "이 서버만 신뢰"를 눌러야 받음, 평문 FTP는 켰을 때만이고 경고를 보임, 상태 복사에는 종류와 곡 수만.
 - **네트워크 바뀜**: Windows가 알려 주지 않아 창이 앞에 올 때 봄(`lookAtNetwork`).
-- **같이 고친 것**: ① 폰에도 있던 버그: 공유 폴더 전체로 시작해 안쪽 폴더를 "이 폴더 추가"해도 전체로 남음. 이제 고른 폴더만 남음. ② PC의 입력 칸에서 Enter가 먹지 않던 것(Client ID, Soloist 키 칸도).
+- **같이 고친 것**: ① 폰에도 있던 버그: 공유 폴더 전체로 시작해 안쪽 폴더를 "이 폴더 추가"해도 전체로 남음. 이제 고른 폴더만 남음. ② PC의 입력 칸에서 Enter가 먹지 않던 것(Client ID, Soloist 키 칸도). ③ PC 폴더 곡의 커버가 다른 기기로 갈 수 있던 것(`MyCoverShare.travels`, Siren 링크가 PC에 들어오기 전에 막음).
 - **라이브러리**: 폰에서 승인된 smbj 0.15.0. 딸린 jar까지 11.2 MB라 zip은 92.1 MB에서 약 103 MB가 될 것으로 보임(계산, 재지 않음). 올릴 수 있는 한도는 104.86 MB라 1~2 MB밖에 남지 않음. 넘으면 Bouncy Castle에서 쓰지 않는 부분을 빼는 방법이 있음.
-- **시험**: `ServersTest`(화면과 가짜 서버), `ServersLabTest`(실제 Samba, Apache, nginx, vsftpd, ProFTPD로 추가, 태그, 커버, 소리까지. `NET_LAB`이 있을 때만). PC 앱의 Java 모듈만으로도 SMB가 되는 것을 따로 확인함.
+- **시험**: `ServersTest`(화면과 가짜 서버), `ServersLabTest`(실제 Samba, Apache, nginx, vsftpd, ProFTPD로 추가, 태그, 커버, 소리까지. `NET_LAB`이 있을 때만). PC 앱의 Java 모듈만으로도 SMB가 되는 것을 따로 확인함. `4ap90z`의 `92c4c9c4`(3.18.0에 들어갈 것)를 합친 뒤 폰의 단위 시험과 PC 앱 시험 통과. 폰의 동작 시험은 관련된 셋(`LocalGroupPagesTest`, `UnifiedPlacesTest`, `UnifiedPagesTest`)만 돌림.
 - **안 해 본 것**: Windows에서 실행, 실제 NAS. 사용자에게는 서버가 없으므로 부탁하지 않음. `\\서버\폴더`를 폴더로 추가하는 길도 실제 공유 폴더로는 시험하지 않음.
 
 ## 다음 테스트 빌드(3.18.0)에 넣을 것을 합침 (2026-12-25, 브랜치 `claude/project-thread-4ap90z`)
