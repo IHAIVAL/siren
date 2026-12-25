@@ -51,7 +51,7 @@ internal class SpotifyPart(
 internal class SpotifyArtist(val about: String, val monthly: Long, val alike: List<BrowseItem>)
 
 /** A file on the device: its artist's and album's places in the library, and the file. */
-internal class DevicePart(val song: LocalSong, val artist: BrowseItem?, val album: BrowseItem?, val file: FileFacts?, val quality: Quality?)
+internal class DevicePart(val song: LocalSong, val artist: BrowseItem?, val album: BrowseItem?, val file: FileFacts?, val quality: Quality?, /** The album's songs, by name. */ val songs: List<String>)
 
 /** What has come in of a song's info; each part is there once its source answered. */
 internal data class SongParts(
@@ -61,6 +61,8 @@ internal data class SongParts(
     val spotRanks: List<String> = emptyList(),
     val device: DevicePart? = null,
     val ytm: YtmFacts? = null,
+    /** Songs like it, each as the file on this device where it is here. */
+    val similar: List<BrowseItem> = emptyList(),
     val places: List<Place> = emptyList(),
     val lists: List<BrowseItem> = emptyList(),
     /** The first cards (artist, album) are what they will be, or their source did not answer. */
@@ -121,7 +123,8 @@ internal class SongInfoLoad(private val app: SirenApp, private val ctx: Context,
         val named = song.artist.isNotEmpty() && song.artist != ctx.getString(R.string.unknown_artist)
         return DevicePart(song, if (named && by.isNotEmpty()) LocalLibrary.groupItem(song.artistKey, by, album = false) else null,
             if (song.album.isNotEmpty() && album.isNotEmpty()) LocalLibrary.groupItem(song.albumKey, album, album = true) else null,
-            app.library.fileOf(song), app.store.value.takeIf { it.track?.id == track.id }?.let { Quality.of(it) })
+            app.library.fileOf(song), app.store.value.takeIf { it.track?.id == track.id }?.let { Quality.of(it) },
+            if (song.album.isNotEmpty()) LocalLibrary.sorted(album, "track").map { it.title } else emptyList())
     }
 
     private suspend fun spotify() = coroutineScope {
@@ -205,6 +208,9 @@ internal class SongInfoLoad(private val app: SirenApp, private val ctx: Context,
         } ?: return
         val f = runCatching { YtmFactsKeep.of(ctx.cacheDir).of(id, YtmPages.catalog()) }.getOrNull() ?: return
         flow.update { it.copy(ytm = f, head = it.head || from != Source.SPOTIFY) }
+        // (each is held against every song of the device: here, once, and no more of them than are shown)
+        val like = f.songs.asSequence().filter { it.playable && it.id != f.song?.id }.map { onDevice(YtmPages.song(it)) }.filter { it.uri != item?.uri }.distinctBy { it.uri }.take(SIMILAR).toList()
+        flow.update { it.copy(similar = like) }
     }
 
     // ---- where it is
@@ -265,7 +271,7 @@ internal class SongInfoLoad(private val app: SirenApp, private val ctx: Context,
 
     // ---- the cards
 
-    /** [p] as cards. */
+    /** [p] as cards. On the main thread, again for each part that came in: nothing here goes through the device's songs. */
     fun cards(p: SongParts): SongCards {
         val y = p.ytm
         val page = y?.artist?.let { d -> y.artists.firstOrNull()?.let { (name, id) -> YtmPages.artist(d, BrowseItem(Ytm.TYPE_ARTIST, id, "ytm:$id", name, artistName = name)) } }
@@ -279,7 +285,7 @@ internal class SongInfoLoad(private val app: SirenApp, private val ctx: Context,
             album = record(p), more = p.spot?.more ?: if (this.from == Source.YTM) page?.releases.orEmpty().filter { it.id != y?.album?.browseId }.take(MORE) else emptyList(),
             details = p.spot?.details?.ifEmpty { null } ?: details(p), file = file, label = p.spot?.label.orEmpty(), copyrights = p.spot?.copyrights.orEmpty(),
             ranks = ranks(p.stats) + p.spotRanks,
-            similar = y?.songs.orEmpty().filter { it.playable && it.id != y?.song?.id }.map { onDevice(YtmPages.song(it)) }.filter { it.uri != item?.uri }.distinctBy { it.uri }.take(SIMILAR),
+            similar = p.similar,
             alike = p.spotArtist?.alike?.ifEmpty { null } ?: y?.alike.orEmpty().map(YtmPages::related).ifEmpty { page?.related.orEmpty() }.take(MORE),
             picks = y?.playlists.orEmpty().take(PICKS).map { Ytm.item(it).let { l -> l.copy(subtitle = l.subtitle.ifEmpty { ctx.getString(R.string.nav_source_ytm) }) } },
             songs = p.spot?.songs?.ifEmpty { null } ?: albumSongs(p))
@@ -343,7 +349,7 @@ internal class SongInfoLoad(private val app: SirenApp, private val ctx: Context,
 
     private fun albumSongs(p: SongParts): List<String> = when (from) {
         Source.YTM -> p.ytm?.album?.tracks.orEmpty().map { it.title }
-        Source.LOCAL -> p.device?.song?.albumKey?.takeIf { p.device.album != null }?.let { k -> LocalLibrary.sorted(app.library.group(true)[k].orEmpty(), "track").map { it.title } }.orEmpty()
+        Source.LOCAL -> p.device?.songs.orEmpty()
         Source.SPOTIFY -> emptyList()
     }
 
