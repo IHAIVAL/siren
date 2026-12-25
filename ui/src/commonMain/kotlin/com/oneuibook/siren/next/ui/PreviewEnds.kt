@@ -49,16 +49,17 @@ class PreviewEnds(val pane: End, val full: End, private val e: () -> Float, priv
 
     /**
      * How strong [end]'s line is now. The one that comes is whole over the one there before that one goes, so the line is never
-     * two of half its strength. [carrierThere], [otherThere]: its picture is made; the one without is not waited for.
+     * two of half its strength; and it has taken over well before its end ([QUICK]), where the way is slow: broken in other
+     * places, the two are not one picture. [carrierThere], [otherThere]: its picture is made; the one without is not waited for.
      */
     fun strength(end: End, carrierThere: Boolean = true, otherThere: Boolean = true): Float {
         val carries = end === carrier
         if (!otherThere) return if (carries) 1f else 0f
         if (!carrierThere) return if (carries) 0f else 1f
-        val at = e().coerceIn(0f, 1f)
-        val k = 1f - (if (carrier === pane) 1f - at else at) / change
+        val left = e().coerceIn(0f, 1f).let { if (carrier === pane) 1f - it else it }
+        val k = (change - left) / (change * QUICK)
         return (if (carries) 2f - 2f * k else 2f * k).coerceIn(0f, 1f)
     }
 
-    private companion object { const val CHANGE = 0.25f }
+    private companion object { const val CHANGE = 0.25f; const val QUICK = 0.6f }
 }
