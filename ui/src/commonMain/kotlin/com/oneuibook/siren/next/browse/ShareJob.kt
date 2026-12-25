@@ -22,8 +22,8 @@ class ShareJob(
     val lines: List<ShareLine> = emptyList(), val at: Int = -1, val link: String = "", val song: Track? = null,
 ) {
     companion object {
-        /** The most lines on a picture. */
-        const val MOST = 5
+        /** The most lines on a picture (5 until the user's "좀 늘려줘", 12-25): as many as a story holds in every look, translations too, at letters still read. */
+        const val MOST = 8
 
         /** [words]' lines that can go on a picture: no credits, notes or blanks. */
         fun rows(words: Lyrics): List<Shown> = LyricsTimeline.shown(words, sing = false, preview = true)

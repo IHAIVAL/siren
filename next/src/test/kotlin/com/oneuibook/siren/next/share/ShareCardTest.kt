@@ -7,10 +7,12 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.net.Uri
+import android.text.StaticLayout
 import android.text.TextPaint
 import com.oneuibook.siren.next.ShareProvider
 import com.oneuibook.siren.next.art.Art
 import com.oneuibook.siren.next.art.CoverPalette
+import com.oneuibook.siren.next.browse.ShareJob
 import com.oneuibook.siren.next.browse.ShareLine
 import com.oneuibook.siren.next.look.BlurBitmapCache
 import com.oneuibook.siren.next.look.Stage
@@ -56,9 +58,10 @@ class ShareCardTest {
     @Test fun aCardIsAsTallAsItsWordsAndAStoryAPhone() {
         for (l in Look.entries) {
             assertEquals(ShareCard.STORY_H, ShareCard.plan(l, Size.STORY, long).h)
-            val hs = listOf(1, 2, 5).map { n -> ShareCard.plan(l, Size.CARD, long.copy(lines = long.lines.take(n))).h }
+            // (short ones: a card over CARD_MAX makes its letters smaller)
+            val hs = listOf(1, 2, 5).map { n -> ShareCard.plan(l, Size.CARD, short.copy(lines = List(n) { short.lines[0] })).h }
             assertTrue("$l $hs", hs[0] < hs[1] && hs[1] < hs[2])
-            assertTrue("$l: without the translation", ShareCard.plan(l, Size.CARD, long.copy(lines = long.lines.map { it.copy(trans = null) })).h < hs[2])
+            assertTrue("$l: without the translation", ShareCard.plan(l, Size.CARD, short.copy(lines = List(5) { short.lines[0].copy(trans = null) })).h < hs[2])
             for (z in Size.entries) for (w in listOf(short, alone)) {
                 val b = ShareCard.draw(ShareCard.plan(l, z, w), art())
                 assertEquals("$l $z", ShareCard.W to ShareCard.plan(l, z, w).h, b.width to b.height)
@@ -79,6 +82,41 @@ class ShareCardTest {
             val p = ShareCard.plan(l, Size.CARD, w)
             val at = lettered(ShareCard.draw(p, black))
             assertTrue("$l card ${w.lines.size}: $at of ${p.h}", at.first >= 40 && at.last <= p.h - 40)
+        }
+    }
+
+    private fun sung(n: Int, main: String, trans: String?) = ShareCard.Words("Paper Moon", "Made Up Band", List(n) { ShareLine(main, trans) })
+    private fun StaticLayout.cut() = getEllipsisCount(lineCount - 1) > 0
+
+    /** As many lines as can be chosen (user 12-25 "최대 줄 좀 늘려줘"), each with its translation: on every picture whole, and large enough to read. */
+    @Test fun theMostLinesAreWholeOnEveryPicture() {
+        assertEquals(8, ShareJob.MOST)
+        for ((main, trans) in listOf("When the river learns to run uphill" to "강물이 거슬러 오르는 법을 배우면", "忘れないように 忘れないように" to "잊지 않도록, 잊지 않도록", "돌아보면 늘 같은 자리였는데" to null))
+            for (l in Look.entries) for (z in Size.entries) {
+                val p = ShareCard.plan(l, z, sung(ShareJob.MOST, main, trans))
+                val spots = ShareCard.parts(p, black).spots
+                assertEquals(ShareJob.MOST, spots.size)
+                for (s in spots) {
+                    assertFalse("$l $z $main", s.main.cut() || s.sub?.cut() == true)
+                    assertEquals("$l $z", trans != null, s.sub != null)
+                    assertTrue("$l $z: ${s.main.paint.textSize}", s.main.paint.textSize >= 42f)
+                }
+                assertTrue("$l $z: ${p.h}", p.h <= ShareCard.CARD_MAX)
+                val at = lettered(ShareCard.draw(p, black))
+                if (z == Size.STORY) assertTrue("$l: $at", at.first >= 240 && at.last <= ShareCard.STORY_H - 260)
+            }
+    }
+
+    /** Lines too long for a story lose their translations before their own letters; on a card they lose nothing. */
+    @Test fun theLyricsStayBeforeTheirTranslations() {
+        val w = sung(ShareJob.MOST, "I left the porch light burning all night long so you could find the way", "네가 돌아오는 길을 찾을 수 있도록 밤새 현관 불을 켜 두고 기다리고 있었어")
+        for (l in Look.entries - Look.COVER) {
+            val spots = ShareCard.parts(ShareCard.plan(l, Size.STORY, w), black).spots
+            assertTrue("$l", spots.none { it.main.cut() } && spots.all { it.sub == null })
+        }
+        for (l in Look.entries) {
+            val spots = ShareCard.parts(ShareCard.plan(l, Size.CARD, w), black).spots
+            assertTrue("$l", spots.none { it.main.cut() || it.sub!!.cut() })
         }
     }
 
