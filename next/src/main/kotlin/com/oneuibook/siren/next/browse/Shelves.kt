@@ -13,7 +13,9 @@ import com.oneuibook.siren.next.ytm.YtmFeeds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.CountDownLatch
@@ -183,11 +185,18 @@ class Shelves(private val ctx: Context, private val m: BrowseModel, private val 
                 if (sh) a.playYtm(songs.shuffled(), 0, p.head.uri, p.head.title) else a.playYtm(songs, i, p.head.uri, p.head.title)
             }
         }
-        else -> Shelf(it.title, (if (it.isArtist) ArtistLoad.top(m.spotify, it) else DetailLoad.tracks(m.spotify, it)).map(::song), playable = true) { l, i, sh ->
-            val uris = l.map { x -> x.uri }
-            if (sh) a.playUris(uris.shuffled(), 0) else a.playContext(it.uri, uris.getOrNull(i), uris, i)
-        }
+        else -> spotifySongs(it, if (it.isArtist) SongPart(ArtistLoad.top(m.spotify, it)) else DetailLoad.first(m.spotify, it), 0)
     }
+
+    /** The songs of [of] after its first [had], and the way to the page after them. */
+    private fun spotifySongs(of: BrowseItem, part: SongPart, had: Int): Shelf =
+        Shelf(of.title, part.songs.drop(had).map(::song), next = if (part.whole) null else ({ spotifySongs(of, part.more(), part.songs.size) }), playable = true) { l, i, sh ->
+            val uris = l.map { x -> x.uri }
+            if (!sh) a.playContext(of.uri, uris.getOrNull(i), uris, i)
+            else if (part.whole) a.playUris(SongPart.shuffled(l), 0)
+            // (a shuffle is of all the songs; of those that are here when the rest can't be read: there is nobody to tell it to)
+            else m.ui.launch { a.playUris(SongPart.shuffled(withContext(Dispatchers.IO) { runCatching { part.all().songs } }.getOrDefault(l)), 0) }
+        }
 
     /** One source's songs that a search for [q] found, as a tap on one of the search page's rows plays them. */
     fun found(q: String, s: Source, songs: List<BrowseItem>) = Shelf(q, songs.map(::song), playable = true) { l, i, sh ->

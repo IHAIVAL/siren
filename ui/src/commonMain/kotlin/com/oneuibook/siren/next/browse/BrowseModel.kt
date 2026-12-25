@@ -712,6 +712,7 @@ sealed interface Loaded<out T> {
 private fun nothing(v: Any?): Boolean = when (v) {
     is Collection<*> -> v.isEmpty()
     is Pair<*, *> -> nothing(v.second)
+    is SongPart -> v.songs.isEmpty()
     else -> false
 }
 
