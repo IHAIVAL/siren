@@ -175,6 +175,8 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     // (3.16.0's update check: the song info pulled two thirds of the way up fell back down).
     private var held: Animatable<Float, *>? = null
     private var heldAt = 0f
+    /** It was open, or on its way there, as the finger took it. */
+    private var heldOpen = false
 
     /** Where [a] is asked to be: where the finger has it, else its value. */
     fun at(a: Animatable<Float, *>): Float = if (held === a) heldAt else a.value
@@ -185,6 +187,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     /** A finger has [a] at [to]. */
     fun dragTo(a: Animatable<Float, *>, to: Float): kotlinx.coroutines.Job {
         val there = to.coerceIn(0f, 1f)
+        if (held !== a) heldOpen = a.targetValue >= 1f
         held = a; heldAt = there
         com.oneuibook.siren.next.ci.FrameStats.moveTouched(nameOf(a, null))
         com.oneuibook.siren.next.look.Moving.step()
@@ -194,8 +197,9 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     /** The finger let go at [velocity] (progress units a second): to the end it was flung to, else the nearer one. */
     fun release(a: Animatable<Float, *>, velocity: Float): kotlinx.coroutines.Job {
         val to = Settle.target(at(a), velocity)
-        // (the song info or the queue pulled up by hand and let go on its way up is opened as a tap opens it)
-        if (a === sheet && to >= 1f) grow(from = 0)
+        // (the song info or the queue pulled up by hand and let go on its way up is opened as a tap opens it; one that was up
+        // already, pulled down a little and let go, only goes back)
+        if (a === sheet && to >= 1f && !(held === a && heldOpen)) grow(from = 0)
         return run(a, to, velocity)
     }
 
