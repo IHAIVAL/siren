@@ -30,9 +30,9 @@ abstract class ComposedRig : PlayerRig() {
 
     /**
      * Way by way, there and back. The first round makes what is made once; a way is looked at again while what the lyrics
-     * library makes beside the screen's thread (its lines' pictures) still comes in on it.
+     * library makes beside the screen's thread (its lines' pictures) still comes in on it. [most]: a frame's, in the middle of them.
      */
-    protected fun ways(vararg ways: Pair<String, () -> Unit>) {
+    protected fun ways(vararg ways: Pair<String, () -> Unit>, most: Int = MOST) {
         Composer.setTracer(object : CompositionTracer {
             override fun isTraceInProgress() = on
             override fun traceEventStart(key: Int, dirty1: Int, dirty2: Int, info: String) { count++ }
@@ -43,14 +43,14 @@ abstract class ComposedRig : PlayerRig() {
         val left = LinkedHashMap<String, List<Int>>()
         for (round in 1..ROUNDS) {
             rest(); left.clear()
-            ways.forEach { (name, run) -> composed(run).let { n -> println("$name $n"); if (n.sorted()[n.size / 2] > MOST || n.max() > LUMP) left[name] = n } }
+            ways.forEach { (name, run) -> composed(run).let { n -> println("$name $n"); if (n.sorted()[n.size / 2] > most || n.max() > LUMP) left[name] = n } }
             if (left.isEmpty()) return
         }
         fail(left.entries.joinToString("\n") { (name, n) -> "$name composes $n a frame" })
     }
 
     /** Forty lines of a minute each: the sung line stays the same one while the ways are looked at. */
-    protected fun song(w: Float, h: Float) = open(40, w, h, 2.5f, at = 20 * 60_000L + 2_000, ms = 40 * 60_000L)
+    protected fun song(w: Float, h: Float, density: Float = 2.5f) = open(40, w, h, density, at = 20 * 60_000L + 2_000, ms = 40 * 60_000L)
 
     protected fun everyWay(): Array<Pair<String, () -> Unit>> = arrayOf(
         "lyrics open" to { motion.toggleLyrics() }, "lyrics close" to { motion.toggleLyrics() },
@@ -74,5 +74,22 @@ class CiderMotionComposedSplitTest : ComposedRig() {
     @Test fun besideThePagesAndOverTheWholeWindow() {
         drawn = false; song(800f, 900f)
         ways(*everyWay(), "to the full window" to { motion.run(motion.expand, 1f) }, "back beside the pages" to { motion.run(motion.expand, 0f) })
+    }
+}
+
+/**
+ * The tablet on its side: the player goes from a third of the window to two as its lyrics open. Until 12-26 the share of the
+ * moment was read where the player is composed: some 640 composables a frame, and 47 on the full window's way.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class CiderMotionComposedTabletTest : ComposedRig() {
+    @Config(sdk = [35], qualifiers = "ko-w1280dp-h800dp-land-320dpi")
+    @Test fun thePaneGrowing() {
+        drawn = false; song(1280f, 800f, 2f)
+        ways("lyrics open" to { motion.toggleLyrics() }, "lyrics close" to { motion.toggleLyrics() },
+            "to the full window" to { motion.run(motion.expand, 1f) }, "back beside the pages" to { motion.run(motion.expand, 0f) })
+        // (the shade behind the lyric line goes with the line's own rise there, in a scope of its own: 12)
+        ways("sheet up" to { motion.toggleSheet() }, "sheet down" to { motion.toggleSheet() }, most = 12)
     }
 }
