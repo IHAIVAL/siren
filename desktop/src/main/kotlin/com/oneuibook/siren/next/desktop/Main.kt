@@ -40,7 +40,7 @@ import javax.imageio.ImageIO
 import kotlin.system.exitProcess
 
 /** The PC app's own version (docs/RUST_PC_PLAN.md question 7 is open). */
-const val VERSION = "0.9.0"
+const val VERSION = "0.10.0"
 
 /**
  * `--check <folder>` and `--shots <folder> <size> [short]`: what CI runs, see [SelfCheck] and [Shots]; `--tour <folder>`: what the build runs, see [Tour]; `--place <pid>` and
@@ -149,6 +149,7 @@ private fun siren(args: Array<String>) {
                 Meter.thread.started = true
                 home.isUp()
                 app.startPlayers()
+                if (Pc.windows) app.startClips(window.windowHandle)
                 app.keys.start(window.windowHandle)
                 app.tray.start(window.windowHandle, window.graphicsConfiguration.defaultTransform.scaleX)
                 app.started(Meter.start[StartTimes.SCREEN]!!)

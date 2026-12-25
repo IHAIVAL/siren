@@ -571,6 +571,40 @@ fn a_servers_song_is_the_same_on_both() {
     assert_eq!(a.digest(), b.digest());
 }
 
+/// A PC's file is known by the id its folders give it, which is no server's: on the PC it stays that file, another device plays
+/// its own of the song, or none.
+#[test]
+fn a_file_in_a_pcs_folders_is_no_servers_song() {
+    let (pc, phone) = two();
+    let id = |n: u32| format!("net.00000000.{n:016x}");
+    let entry = |n: u32, title: &str| Entry {
+        id: id(n),
+        uri: format!("net:00000000.{n:016x}"),
+        ..file("", title)
+    };
+    let in_folder = |n: u32, title: &str| PhoneSong {
+        net: Some(id(n)["net.".len()..].into()),
+        uri: format!("net:00000000.{n:016x}"),
+        ..on_phone(0, title)
+    };
+    // (the same song twice on the PC, as in an album and a best-of)
+    *pc.phone.files.lock().unwrap() = vec![in_folder(1, "Rain"), in_folder(2, "Rain"), in_folder(3, "Snow")];
+    phone.phone.files.lock().unwrap().push(on_phone(905, "Rain"));
+    let p = pc.create("Files", "");
+    pc.add(&p, vec![entry(2, "Rain"), entry(3, "Snow")]);
+    meet(&pc, &phone);
+    assert_eq!(phone.ids(&p), ["905".to_owned(), id(3)]);
+    assert_eq!(pc.ids(&p), [id(2), id(3)], "the one that was put in, not the other");
+    assert_eq!(pc.digest(), phone.digest());
+    assert_eq!(meet(&pc, &phone), 2, "nothing more to say");
+    // the phone puts its own file in: the PC plays its own of it
+    phone.clock(9_000);
+    phone.add(&p, vec![file("906", "Snow")]);
+    push(&phone, &[&pc]);
+    assert_eq!(pc.ids(&p), [id(2), id(3), id(3)]);
+    assert_eq!(pc.digest(), phone.digest());
+}
+
 #[test]
 fn lyrics_linked_by_hand_and_timing_go_across() {
     let (a, b) = two();

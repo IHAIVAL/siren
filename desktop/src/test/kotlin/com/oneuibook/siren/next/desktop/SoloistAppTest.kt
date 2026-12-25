@@ -136,10 +136,14 @@ class OnePcTest : PcWindowRig() {
     private val app1 = device("a0b1", "PSW-GALAXYBOOKI", "Computer")
     private val tv = device("tv", "TV", "TV")
     private val hifi get() = device(id, Pc.connectName, "Speaker")
-    /** Spotify says that [on] has the song. */
-    private fun has(on: String, playing: Boolean) = EventQueue.invokeAndWait {
+    /** Spotify says that [on] has the song, when it is asked next. */
+    private fun answers(on: String, playing: Boolean) {
         player = JSONObject("""{"is_playing":$playing,"progress_ms":61000,"currently_playing_type":"track","shuffle_state":false,"repeat_state":"off",
             "item":{"type":"track","id":"a","uri":"spotify:track:a","name":"Song a","duration_ms":210000,"artists":[],"album":{"name":"","images":[]}}}""").put("device", JSONObject(on))
+    }
+    /** The same, and the app has heard it. */
+    private fun has(on: String, playing: Boolean) = EventQueue.invokeAndWait {
+        answers(on, playing)
         app.connect.applyApi(player!!, android.os.SystemClock.elapsedRealtime())
     }
     private fun waitFor(what: String, done: () -> Boolean) {
@@ -208,6 +212,8 @@ class OnePcTest : PcWindowRig() {
             EventQueue.invokeAndWait(press)
             assertEquals(id, app.connect.reportedDevice?.id)
             asks("PUT /me/player")
+            // (Spotify knows of it from then on: the app may ask at any moment who plays)
+            answers(hifi, playing = true)
             soloist.say(soloist.playing())
             waitFor("the song here") { app.store.value.output.let { !it.remote } && app.store.value.playback.playing && Quality.of(app.store.value)?.lossless == true }
         }

@@ -5,14 +5,19 @@ import com.oneuibook.siren.next.SecureVault
 import com.oneuibook.siren.next.browse.Images
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.Tab
+import com.oneuibook.siren.next.core.ffi.Pairing
 import com.oneuibook.siren.next.core.ffi.SoundEngine
 import com.oneuibook.siren.next.core.ffi.SoundEvents
 import com.oneuibook.siren.next.core.ffi.SoundSource
 import com.oneuibook.siren.next.core.ffi.writeTestWav
 import com.oneuibook.siren.next.desktop.app.report
+import com.oneuibook.siren.next.desktop.app.saveBackup
+import com.oneuibook.siren.next.desktop.app.takeBackup
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.ffi.FrameSpot
 import com.oneuibook.siren.next.desktop.ffi.MediaButton
+import com.oneuibook.siren.next.desktop.ffi.Names
+import com.oneuibook.siren.next.desktop.ffi.NamesHeard
 import com.oneuibook.siren.next.desktop.ffi.TaskbarButton
 import com.oneuibook.siren.next.desktop.ffi.frameSpot
 import com.oneuibook.siren.next.desktop.ffi.memory
@@ -20,7 +25,10 @@ import com.oneuibook.siren.next.desktop.frame.FrameSize
 import com.oneuibook.siren.next.desktop.frame.Letters
 import com.oneuibook.siren.next.desktop.meter.Meter
 import com.oneuibook.siren.next.desktop.meter.StartTimes
+import com.oneuibook.siren.next.desktop.shell.PanelTab
+import com.oneuibook.siren.next.desktop.screens.settings.copy
 import com.oneuibook.siren.next.desktop.shell.PcActions
+import com.oneuibook.siren.next.playback.MediaClips
 import com.oneuibook.siren.next.spotify.UrlHttp
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ytm.Ytm
@@ -43,7 +51,9 @@ import java.awt.event.WindowEvent
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
 import javax.imageio.ImageIO
+import kotlin.concurrent.thread
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.system.exitProcess
@@ -54,7 +64,7 @@ import kotlinx.coroutines.withContext
 /**
  * The app without anybody at the PC (CI's Windows machine, .github/workflows/pc-probe.yml): reads a folder of songs, plays
  * one as far as the machine has an output, uses the mouse and keys on the list of them ([hands]), goes
- * into the tray and comes back, asks Spotify's player to connect with a token it must refuse, plays a song of YouTube Music's signed out, writes `report.txt` and pictures of the window into [out], and
+ * into the tray and comes back, shows a clip ([clips]), asks Spotify's player to connect with a token it must refuse, plays a song of YouTube Music's signed out, writes `report.txt` and pictures of the window into [out], and
  * ends with 0 when everything that needs no speaker and no account worked.
  */
 class SelfCheck(private val app: PcApp, private val out: File) {
@@ -75,6 +85,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         frame(window)
         hands(window)
         card(window)
+        files(window)
         if (song != null) {
             onWindow { app.play.playLocal(listOf(song), 0) }
             // (a CI machine may have no sound output; that is not the app's fault)
@@ -92,6 +103,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
             waitFor(5) { app.keys.last == MediaButton.NEXT }
             if (song.artist !in seen || app.keys.last != MediaButton.NEXT) wrong += "Windows' media controls: $seen, ${app.keys.last}, ${app.keys.said}"
         }
+        clips(window)
         taskbar(window, song?.artist)
         spotify()
         youtube(window)
@@ -100,6 +112,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         waitFor(20) { !app.label.said.isNullOrEmpty() }
         if (app.label.said != "no Spotify window") wrong += "the look for Spotify's window: ${app.label.said}"
         soloist()
+        link()
         val net = runCatching { UrlHttp.request("GET", "https://api.spotify.com/v1/me", emptyMap(), null).code }
         if (net.getOrNull() != 401) wrong += "no secure way to Spotify: $net"
         // (GitHub may be tired of this machine's address: only that something was said)
@@ -308,6 +321,130 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         delay(700)
     }
 
+    /**
+     * A moving cover of the user's own on the playing song (made up by us, desktop/src/test/resources/clips/square_own.mp4: left a grey
+     * that changes with every picture, right red over blue, 30 a second, with a sound track): read, shown in the cover's place, and
+     * moving only while somebody can see it.
+     */
+    private suspend fun clips(window: ComposeWindow) {
+        val lines = ArrayList<String>()
+        try { clips(window, lines) } finally { File(out, "clips.txt").writeText(lines.joinToString("\n") + "\n") }
+    }
+
+    private suspend fun clips(window: ComposeWindow, lines: MutableList<String>) {
+        fun bad(what: String) { wrong += "clips: $what"; lines += "FAIL $what" }
+        val file = File(out, "clip.mp4")
+        val song = app.store.value.track
+        if (!file.isFile || song == null) { bad("nothing to try it with"); return }
+        val put = app.myMotion.stage { file.inputStream() }
+        lines += "read: ${put.probe}, ${put.verdict?.failed}, ${put.refused}"
+        if (put.verdict?.ok != true) { app.myMotion.cancel(); bad("the video was not taken"); return }
+        /** The pictures a second while [ms] go by. */
+        suspend fun pace(ms: Long = 2000): Double { val n = MediaClips.pictures; val t0 = System.nanoTime(); delay(ms); return (MediaClips.pictures - n) * 1e9 / (System.nanoTime() - t0) }
+        suspend fun moves(where: String) {
+            waitFor(8) { MediaClips.pictures.let { n -> delay(500); MediaClips.pictures > n + 5 } }
+            val a = pace()
+            lines += "$where: %.1f a second".format(a)
+            if (a < 20) bad("$where, %.1f pictures a second: ${MediaClips.report()}, seen ${app.clipRest.seen()}".format(a))
+        }
+        suspend fun stands(where: String) {
+            // (Windows is asked once a second)
+            delay(1800)
+            val a = pace()
+            lines += "$where: %.1f a second".format(a)
+            if (a > 0) bad("$where, and it moves")
+        }
+        val panel = app.shell.panel
+        // (a machine without a sound output plays on, unheard)
+        val told = app.voices.onNoOutput
+        val played = app.store.value.playback.playing
+        onWindow { app.voices.onNoOutput = {}; app.myMotion.bindSong(song, put); app.shell.open(PanelTab.NOW); if (!played) app.play.toggle() }
+        moves("in the panel")
+        val a = picture(window, "clip_panel")
+        delay(400)
+        val b = picture(window, "clip_panel_later")
+        if (a != null && b != null) colours(a, b).let { (red, blue, over, changed) ->
+            lines += "red $red, blue $blue, red over blue: $over, changed $changed"
+            if (red < 3000 || blue < 3000 || !over || changed < 3000) bad("not the clip's picture: red $red, blue $blue, red over blue $over, changed $changed")
+        }
+        onWindow { app.shell.whole(true) }
+        delay(700)
+        moves("over the whole window")
+        picture(window, "clip_whole")
+        if (MediaClips.open.count { it.on } != 1) bad("${MediaClips.open.count { it.on }} clips move, one is seen")
+        onWindow { app.shell.whole(false) }
+        delay(700)
+        if ("DIRECT3D" in Meter.drawing.lines().first()) {
+            runCatching { onWindow { Meter.drawing.lose() } }
+            moves("after the graphics card was lost")
+        }
+        onWindow { window.isMinimized = true }
+        stands("minimized")
+        onWindow { window.isMinimized = false; window.toFront() }
+        moves("back again")
+        val over = onWindow { Frame().apply { isUndecorated = true; background = Color.DARK_GRAY; bounds = window.bounds.apply { grow(20, 20) }; isAlwaysOnTop = true; isVisible = true } }
+        stands("under another window")
+        onWindow { over.dispose() }
+        moves("in sight again")
+        onWindow { app.play.toggle() }
+        stands("paused")
+        onWindow { app.myMotion.unbindSong(song); app.shell.open(panel); app.voices.onNoOutput = told; if (played) app.play.toggle() }
+        delay(700)
+        if (MediaClips.open.isNotEmpty()) bad("${MediaClips.open.size} clips stay open")
+        lines += "clips: " + MediaClips.report()
+        lines += Meter.frames.lines()
+    }
+
+    private data class Seen(val red: Int, val blue: Int, val over: Boolean, val changed: Int)
+
+    /** How much of [a] is the clip's red and its blue, whether the one stands over the other, and how much is another grey in [b]. */
+    private fun colours(a: BufferedImage, b: BufferedImage): Seen {
+        var red = 0; var blue = 0; var redY = 0L; var blueY = 0L; var changed = 0
+        for (y in 0 until minOf(a.height, b.height)) for (x in 0 until minOf(a.width, b.width)) {
+            val c = Color(a.getRGB(x, y)); val d = Color(b.getRGB(x, y))
+            if (c.red > 200 && c.green < 60 && c.blue < 60) { red++; redY += y }
+            if (c.blue > 200 && c.green < 60 && c.red < 60) { blue++; blueY += y }
+            if (abs(c.red - c.green) < 4 && abs(c.red - c.blue) < 4 && abs(d.red - d.green) < 4 && abs(d.red - d.blue) < 4 && abs(c.red - d.red) > 4) changed++
+        }
+        return Seen(red, blue, red > 0 && blue > 0 && redY / red < blueY / blue, changed)
+    }
+
+    /** Windows' own windows for files, worked by the keyboard: closed, the settings saved to a file, and brought back from it. */
+    private suspend fun files(window: ComposeWindow) {
+        val robot = Robot().apply { autoDelay = 40 }
+        fun key(k: Int) { robot.keyPress(k); robot.keyRelease(k) }
+        val f = File(out, "내 설정.json")
+        fun name() {
+            copy(f.path)
+            robot.keyPress(KeyEvent.VK_CONTROL); key(KeyEvent.VK_V); robot.keyRelease(KeyEvent.VK_CONTROL)
+            Thread.sleep(500)
+            key(KeyEvent.VK_ENTER)
+        }
+        suspend fun ask(what: String, keys: () -> Unit, go: () -> Unit): Boolean {
+            onWindow { window.toFront() }
+            app.forgetSaid()
+            val t = thread(name = "siren-pick", isDaemon = true) { go() }
+            delay(4000)
+            screen("files_$what")
+            if (!t.isAlive) { wrong += "files: no window for $what: ${app.said}"; return false }
+            keys()
+            waitFor(15) { !t.isAlive }
+            if (t.isAlive) wrong += "files: the window for $what did not end"
+            delay(1000)
+            return !t.isAlive
+        }
+        if (!ask("closed", { key(KeyEvent.VK_ESCAPE) }) { app.saveBackup() }) return
+        if (app.said != null) wrong += "files: closed, and yet: ${app.said}"
+        app.prefs.edit().putBoolean(PcTray.KEEP, false).apply()
+        if (!ask("save", ::name) { app.saveBackup() }) return
+        if (!f.isFile) { wrong += "files: nothing was saved: ${app.said}"; return }
+        app.prefs.edit().remove(PcTray.KEEP).apply()
+        if (!ask("open", ::name) { app.takeBackup() }) return
+        waitFor(5) { app.prefs.contains(PcTray.KEEP) }
+        if (!app.prefs.contains(PcTray.KEEP)) wrong += "files: nothing came back: ${app.said}"
+        app.prefs.edit().remove(PcTray.KEEP).apply()
+    }
+
     /** The icon in the tray and the buttons over the taskbar, as far as they go without a hand; and the window into the tray and back. */
     private suspend fun taskbar(window: ComposeWindow, artist: String?) {
         val tray = app.tray
@@ -340,6 +477,20 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         waitFor(5) { placed() > before }
         if (placed() <= before) wrong += "no buttons after coming back: ${tray.said}"
         app.prefs.edit().remove(PcTray.KEEP).apply()
+        // another language: the icon and the buttons are asked for again with its words, and are heard as before
+        val spoken = app.language.now
+        onWindow { app.speak("ja") }
+        delay(500)
+        waitFor(20) { tray.said.startsWith("in the tray at") }
+        File(out, "taskbar.txt").appendText("in Japanese: ${tray.said}\n")
+        if (!tray.said.startsWith("in the tray at") || "buttons:" in tray.said) wrong += "the taskbar in another language: ${tray.said}"
+        screen("japanese")
+        onWindow { app.speak(spoken) }
+        delay(500)
+        waitFor(20) { tray.said.startsWith("in the tray at") }
+        tray.pretend(TaskbarButton.PREVIOUS)
+        waitFor(5) { tray.last == TaskbarButton.PREVIOUS }
+        if (tray.last != TaskbarButton.PREVIOUS) wrong += "the taskbar's button was not heard after another language: ${tray.last}"
     }
 
     /** What the app takes of the PC's memory while it is looked at, as many covers in it as it keeps, and a while after it was minimized. */
@@ -397,6 +548,33 @@ class SelfCheck(private val app: PcApp, private val out: File) {
     }
 
     /** What Soloist needs of the finished app and of Windows (Soloist itself is never here, and is off): its socket, who signed a file, a level in the mixer. */
+    /**
+     * Siren link: a code is shown, which opens this PC's port and has Windows announce it, and Windows finds it again by the name.
+     * (No other Siren is here. The picture says whether Windows asked about the port.)
+     */
+    private suspend fun link() {
+        val kind = "_sirenpair._tcp"
+        val seen = CopyOnWriteArrayList<String>()
+        val names = Names(object : NamesHeard {
+            override fun found(kind: String, name: String) { seen += name }
+            override fun lost(kind: String, name: String) {}
+            override fun announced(kind: String, name: String) {}
+            override fun trouble(kind: String, problem: String, looking: Boolean) { wrong += "Siren link, the look for names: $problem" }
+            override fun moved() {}
+        })
+        onWindow { app.link.setOn(true); app.link.startPairing() }
+        waitFor(20) { app.link.pairing.value is Pairing.Showing }
+        if (app.link.pairing.value !is Pairing.Showing) wrong += "Siren link shows no code: ${app.link.pairing.value}, ${app.link.problem}"
+        names.look(kind)
+        waitFor(30) { seen.isNotEmpty() }
+        val at = seen.firstOrNull()?.let { names.resolve(kind, it) }
+        if (at == null || at.port.toInt() <= 0) wrong += "Siren link was not found by its name: $seen, $at, ${app.link.problem}"
+        screen("link")
+        names.quiet(kind)
+        names.close()
+        onWindow { app.link.cancelPairing(); app.link.setOn(false) }
+    }
+
     private fun soloist() {
         runCatching { SoloistSocket.open(1, {}) }.let { if (it.isFailure || it.getOrNull() != null) wrong += "the socket for Soloist: $it" }
         val java = File(System.getProperty("java.home"), "bin/javaw.exe")
