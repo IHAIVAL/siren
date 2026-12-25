@@ -585,6 +585,63 @@ impl Found {
     }
 }
 
+/// What Windows reads of a video at a time, and where in it such a block begins.
+pub const BLOCK: u64 = 256 << 10;
+
+/// What is put behind a video in parts so that Windows finds a place in it: the list of the parts that stands before them
+/// (`sidx`), which its reader does not look at, written as the one it looks for at the end (`mfra`). Without it every part
+/// before the place is fetched to see how long it is. `head`: the video's first [`BLOCK`], `length`: all of its bytes. The list
+/// begins with a block of its own: looking for it asks for none of the video. None: no such video.
+pub fn places(head: &[u8], length: u64) -> Option<Vec<u8>> {
+    let (mut video, mut list) = (None, None);
+    for (name, body) in Bytes(head).boxes() {
+        match &name {
+            b"moov" => video = Some(Found::of(body.0).ok()?),
+            b"sidx" => {
+                let end = body.0.as_ptr_range().end as usize - head.as_ptr() as usize;
+                list = Some((body, end as u64));
+                break;
+            }
+            _ => {}
+        }
+    }
+    let (video, (mut sidx, mut at)) = (video?, list?);
+    let (version, _) = sidx.version().ok()?;
+    sidx.take(4).ok()?;
+    let clock = sidx.u32().ok().filter(|c| *c != 0)?;
+    let mut time = sidx.time(version).ok()?;
+    at = at.checked_add(sidx.time(version).ok()?)?;
+    let count = sidx.u32().ok()? & 0xffff;
+    let mut entries = Vec::new();
+    for _ in 0..count {
+        let (size, lasts) = (sidx.u32().ok()?, sidx.u32().ok()?);
+        sidx.take(4).ok()?;
+        // (a list of lists)
+        if size >> 31 != 0 {
+            return None;
+        }
+        let there = u128::from(time) * u128::from(video.head.clock) / u128::from(clock);
+        entries.extend(u64::try_from(there).ok()?.to_be_bytes());
+        entries.extend(at.to_be_bytes());
+        entries.extend([1, 1, 1]);
+        time = time.checked_add(lasts.into())?;
+        at = at.checked_add(size.into())?;
+    }
+    if count == 0 || at > length {
+        return None;
+    }
+    let tfra = full(
+        b"tfra",
+        1,
+        0,
+        &[&video.track.to_be_bytes(), &[0; 4], &count.to_be_bytes(), &entries],
+    );
+    let size = (8 + tfra.len() + 16) as u32;
+    let mfra = boxed(b"mfra", &[&tfra, &full(b"mfro", 0, 0, &[&size.to_be_bytes()])]);
+    let gap = (length + 8).next_multiple_of(BLOCK) - length - 8;
+    Some([boxed(b"free", &[&vec![0; gap as usize]]), mfra].concat())
+}
+
 /// The pictures of a file with one list for all; none where they come in parts.
 fn listed(stbl: Bytes) -> Read1<Vec<Picture>> {
     let table = |name: &[u8; 4]| -> Read1<Option<(Bytes, usize)>> {
@@ -752,6 +809,54 @@ mod tests {
             assert_eq!(names, [*b"ftyp", *b"moov", *b"mdat"]);
             std::fs::remove_file(to).unwrap();
         }
+    }
+
+    #[test]
+    fn the_parts_of_a_video_are_listed_behind_it() {
+        let mut all = std::fs::read(clip("wide_pieces.mp4")).unwrap();
+        let length = all.len() as u64;
+        let behind = places(&all[..2000], length).unwrap();
+        // (where its parts are, by going through them)
+        let mut parts = Vec::new();
+        let mut at = 0;
+        for (name, body) in Bytes(&all).boxes() {
+            if &name == b"moof" {
+                parts.push(at);
+            }
+            at += 8 + body.0.len() as u64;
+        }
+        assert_eq!((at, parts.len()), (length, 12));
+        all.extend(&behind);
+        let end = all.len();
+        // (its last word says how long the list is, which has the last block for itself)
+        let long = Bytes(&all[end - 4..]).u32().unwrap() as usize;
+        assert_eq!((end - long) as u64, BLOCK);
+        let (name, mfra) = Bytes(&all[end - long..]).boxes().next().unwrap();
+        assert_eq!((&name, mfra.0.len() + 8), (b"mfra", long));
+        let mut tfra = mfra.find(b"tfra").unwrap();
+        assert_eq!(tfra.version().unwrap(), (1, 0));
+        let clock = Movie::read(&clip("wide_pieces.mp4")).unwrap().head.clock;
+        assert_eq!([(); 3].map(|()| tfra.u32().unwrap()), [1, 0, 12]);
+        for (i, part) in (0_u64..).zip(parts) {
+            let is = (tfra.u64().unwrap(), tfra.u64().unwrap(), tfra.take(3).unwrap());
+            assert_eq!(is, (i * 5 * u64::from(clock), part, &[1, 1, 1][..]));
+        }
+        assert!(tfra.0.is_empty());
+        // (and it is still a file every reader goes through to its end)
+        let names: Vec<_> = Bytes(&all).boxes().map(|(n, _)| n).collect();
+        assert_eq!(names[names.len() - 3..], [*b"mdat", *b"free", *b"mfra"]);
+    }
+
+    #[test]
+    fn a_video_without_a_list_of_its_parts_stays_as_it_is() {
+        for name in ["square_parts.mp4", "tall_with_sound.mp4", "README.md"] {
+            let all = std::fs::read(clip(name)).unwrap();
+            assert_eq!(places(&all, all.len() as u64), None, "{name}");
+        }
+        let all = std::fs::read(clip("wide_pieces.mp4")).unwrap();
+        assert_eq!(places(&all[..700], all.len() as u64), None);
+        assert_eq!(places(&all, all.len() as u64 - 1), None);
+        assert_eq!(places(&[], 0), None);
     }
 
     #[test]

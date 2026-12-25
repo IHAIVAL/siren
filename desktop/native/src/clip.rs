@@ -756,15 +756,15 @@ mod tests {
                 self.hold(u64::MAX);
             }
 
-            fn said(&self, when: &str) {
-                let mut asked = self.asked.lock().unwrap();
-                let sum: u64 = asked.iter().map(|(_, n)| u64::from(*n)).sum();
+            /// What was asked for since the last time, for `when`.
+            fn asked(&self, when: &str) -> Vec<(u64, u32)> {
+                let asked = std::mem::take(&mut *self.asked.lock().unwrap());
                 println!(
-                    "PROBE {when}: {} reads, {sum} bytes: {:?}",
+                    "PROBE {when}: {} reads: {:?}",
                     asked.len(),
                     &asked[..asked.len().min(60)]
                 );
-                asked.clear();
+                asked
             }
         }
 
@@ -791,86 +791,80 @@ mod tests {
             (at * 24 + 500).div_euclid(1000) as u32
         }
 
+        /// What `f` gives; it does not stand still for good.
+        fn within<T: Send + 'static>(what: &str, f: impl FnOnce() -> T + Send + 'static) -> T {
+            let (to, done) = std::sync::mpsc::channel();
+            std::thread::spawn(move || to.send(f()));
+            done.recv_timeout(Duration::from_secs(30))
+                .unwrap_or_else(|e| panic!("{what}: {e}"))
+        }
+
+        /// Goes on until there is no next one: how many there were, and why it ended.
+        fn run_out(c: &Clip) -> (u32, Result<Option<u64>, DesktopError>) {
+            let mut n = 0;
+            loop {
+                match c.next() {
+                    Ok(Some(_)) => n += 1,
+                    r => return (n, r),
+                }
+            }
+        }
+
         #[test]
-        fn in_memory_and_in_pieces() {
+        fn a_video_out_of_memory() {
             let m = Memory::new();
-            let t = Instant::now();
-            let c = Clip::open_bytes(m.clone()).unwrap();
-            println!("PROBE opened after {:?}, {:?}", t.elapsed(), c.size());
-            m.said("opening");
+            // (what begins it is all that it takes to open it)
+            m.hold(PIECE as u64);
+            let of = m.clone();
+            let c = within("opening", move || Clip::open_bytes(of)).unwrap();
+            assert_eq!((c.size().width, c.size().height), (320, 180));
             let first = c.next().unwrap().unwrap();
-            println!("PROBE first picture at {first} after {:?}", t.elapsed());
-            m.said("first picture");
             assert_eq!(number(&c, 320, 180), 0);
+            m.asked("the first picture");
+            m.hold(u64::MAX);
             for n in 1..1440 {
                 let at = c.next().unwrap().unwrap_or_else(|| panic!("only {n}"));
                 assert_eq!((step(at - first), number(&c, 160, 90)), (n, n % 32), "at {at}");
             }
-            m.said("to the end");
             assert_eq!(c.next().unwrap(), None);
-            println!("PROBE all after {:?}", t.elapsed());
+            m.asked("to the end");
         }
 
         #[test]
-        fn another_place_in_pieces() {
+        fn another_place_without_all_that_lies_before_it() {
             let m = Memory::new();
             let c = Clip::open_bytes(m.clone()).unwrap();
             c.next().unwrap();
-            m.said("opening and one");
-            for to in [41_700, 3_000, 59_000, 27_000, 0] {
+            m.asked("the first picture");
+            for (to, whole) in [(41_700, 40_000), (3_000, 0), (59_000, 55_000), (27_000, 25_000), (0, 0)] {
                 let t = Instant::now();
                 c.seek(to).unwrap();
-                m.said(&format!("to {to}"));
-                let at = c.next().unwrap().unwrap();
-                println!(
-                    "PROBE sought {to}: at {at} after {:?}, picture {}",
-                    t.elapsed(),
-                    number(&c, 160, 90)
-                );
-                m.said("and one");
-                let (mut n, mut last) = (1, at);
-                while last < to {
-                    last = c.next().unwrap().unwrap();
-                    n += 1;
+                let mut at = c.next().unwrap().unwrap();
+                println!("PROBE to {to} in {:?}", t.elapsed());
+                let asked = m.asked(&format!("to {to}"));
+                assert_eq!((at, number(&c, 160, 90)), (whole, step(whole) % 32));
+                while at < to {
+                    at = c.next().unwrap().unwrap();
                 }
-                println!(
-                    "PROBE there at {last} after {n} pictures and {:?}: {} is {}",
-                    t.elapsed(),
-                    step(last) % 32,
-                    number(&c, 160, 90)
-                );
+                assert_eq!(number(&c, 160, 90), step(at) % 32);
+                assert!(asked.len() <= 3, "to {to}: {asked:?}");
             }
         }
 
         #[test]
-        fn bytes_that_come_late() {
+        fn bytes_that_come_late_hold_nobody_else_up() {
             let m = Memory::new();
             m.hold(3 << 20);
-            let (c, late) = (Clip::open_bytes(m.clone()), m.clone());
-            println!("PROBE late: open {:?}", c.as_ref().map(|c| c.size()));
-            let c = c.unwrap();
-            let waits = std::thread::spawn(move || {
-                let mut n = 0;
-                let t = Instant::now();
-                loop {
-                    match c.next() {
-                        Ok(Some(_)) => n += 1,
-                        r => break (n, r, t.elapsed()),
-                    }
-                }
+            let of = m.clone();
+            let c = within("opening", move || Clip::open_bytes(of)).unwrap();
+            let waits = std::thread::spawn(move || run_out(&c));
+            std::thread::sleep(Duration::from_millis(500));
+            within("another", || {
+                through(clip("tall_with_sound.mp4"), (270, 480), 24, 41_667)
             });
-            std::thread::sleep(Duration::from_millis(700));
-            // (another one goes on meanwhile)
-            let t = Instant::now();
-            through(clip("tall_with_sound.mp4"), (270, 480), 24, 41_667);
-            println!(
-                "PROBE late: another whole one in {:?}, waiting {}",
-                t.elapsed(),
-                !waits.is_finished()
-            );
-            late.said("late");
-            late.hold(u64::MAX);
-            println!("PROBE late: {:?}", waits.join().unwrap());
+            assert!(!waits.is_finished());
+            m.hold(u64::MAX);
+            assert_eq!(within("the end", || waits.join().unwrap()), (1440, Ok(None)));
         }
 
         #[test]
@@ -879,37 +873,16 @@ mod tests {
             m.hold(3 << 20);
             let c = Clip::open_bytes(m.clone()).unwrap();
             let d = c.clone();
-            let waits = std::thread::spawn(move || {
-                loop {
-                    match d.next() {
-                        Ok(Some(_)) => {}
-                        r => break (r, Instant::now()),
-                    }
-                }
-            });
+            let waits = std::thread::spawn(move || run_out(&d));
             std::thread::sleep(Duration::from_millis(500));
-            let t = Instant::now();
-            println!("PROBE stop: waiting {}", !waits.is_finished());
+            assert!(!waits.is_finished());
             m.stop();
-            let (r, ended) = waits.join().unwrap();
-            println!("PROBE stop: {r:?} after {:?}", ended - t);
-            println!("PROBE stop: again {:?}", c.next());
-            let t = Instant::now();
-            drop(c);
-            println!("PROBE stop: let go of in {:?}", t.elapsed());
-            // (let go of while it waits)
-            let m = Memory::new();
-            let c = Clip::open_bytes(m.clone()).unwrap();
-            m.hold(6 << 20);
-            c.seek(40_000).unwrap();
-            let free = m.clone();
-            std::thread::spawn(move || {
-                std::thread::sleep(Duration::from_millis(1500));
-                free.hold(u64::MAX);
-            });
-            let t = Instant::now();
-            drop(c);
-            println!("PROBE stop: let go of unread in {:?}", t.elapsed());
+            let (n, why) = within("the end", || waits.join().unwrap());
+            println!("PROBE stopped after {n}: {why:?}");
+            assert!(n >= 120, "{n}");
+            assert!(format!("{why:?}").contains("stopped"), "{why:?}");
+            assert!(c.next().is_err());
+            within("letting go", move || drop(c));
         }
 
         /// `SIREN_CLIP=a.mp4 cargo test --release -- --ignored --nocapture how_long`: what a picture costs on this PC.

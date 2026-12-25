@@ -1,7 +1,9 @@
 //! A video that is no file (a YouTube song's own picture, docs/VIDEO_PLAN.md): its bytes are asked of the app and held in
 //! memory only, and Media Foundation reads them through this as it reads a file's.
 
+use crate::mp4::{BLOCK, places};
 use crate::music::SongBytes;
+use std::borrow::Cow;
 use std::ptr;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -28,18 +30,27 @@ pub struct Answers {
 /// The bytes, and why they ended before the video did.
 pub struct Film {
     bytes: Arc<dyn SongBytes>,
-    size: u64,
+    /// How many there are of them, and what stands behind them for Windows alone ([`places`]).
+    own: u64,
+    behind: Vec<u8>,
     broke: Mutex<Option<String>>,
 }
 
 impl Film {
     pub fn new(bytes: Arc<dyn SongBytes>) -> Arc<Self> {
-        let size = bytes.size();
+        let own = bytes.size();
+        // (bytes that do not come are asked for again by the one who reads them, and told then)
+        let behind = bytes.read(0, BLOCK as u32).ok().and_then(|head| places(&head, own));
         Arc::new(Self {
             bytes,
-            size,
+            own,
+            behind: behind.unwrap_or_default(),
             broke: Mutex::default(),
         })
+    }
+
+    fn size(&self) -> u64 {
+        self.own + self.behind.len() as u64
     }
 
     pub fn broke(&self) -> Option<String> {
@@ -53,11 +64,18 @@ impl Film {
     unsafe fn read(&self, at: u64, to: *mut u8, len: usize) -> Result<u32> {
         let mut n = 0;
         while n < len {
-            let left = u32::try_from(len - n).unwrap_or(u32::MAX);
-            let got = self.bytes.read(at + n as u64, left).map_err(|e| {
-                *hold(&self.broke) = Some(e.to_string());
-                windows_core::Error::from_hresult(E_FAIL)
-            })?;
+            let at = at + n as u64;
+            let got = if let Some(over) = at.checked_sub(self.own) {
+                let from = usize::try_from(over).map_or(self.behind.len(), |o| o.min(self.behind.len()));
+                Cow::Borrowed(&self.behind[from..])
+            } else {
+                let left = (len - n).min((self.own - at) as usize);
+                let got = self.bytes.read(at, u32::try_from(left).unwrap_or(u32::MAX));
+                Cow::Owned(got.map_err(|e| {
+                    *hold(&self.broke) = Some(e.to_string());
+                    windows_core::Error::from_hresult(E_FAIL)
+                })?)
+            };
             let more = got.len().min(len - n);
             if more == 0 {
                 break;
@@ -127,7 +145,7 @@ impl Stream {
     fn on(&self, len: u32) -> u64 {
         let mut at = hold(&self.at);
         let from = *at;
-        *at = (from + u64::from(len)).min(self.film.size.max(from));
+        *at = (from + u64::from(len)).min(self.film.size().max(from));
         from
     }
 }
@@ -160,7 +178,7 @@ impl IMFByteStream_Impl for Stream_Impl {
     }
 
     fn GetLength(&self) -> Result<u64> {
-        Ok(self.film.size)
+        Ok(self.film.size())
     }
 
     fn SetLength(&self, _: u64) -> Result<()> {
@@ -177,7 +195,7 @@ impl IMFByteStream_Impl for Stream_Impl {
     }
 
     fn IsEndOfStream(&self) -> Result<BOOL> {
-        Ok((*hold(&self.at) >= self.film.size).into())
+        Ok((*hold(&self.at) >= self.film.size()).into())
     }
 
     fn Read(&self, to: *mut u8, len: u32, came: *mut u32) -> Result<()> {
