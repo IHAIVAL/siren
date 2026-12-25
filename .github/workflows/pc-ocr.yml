@@ -1,0 +1,62 @@
+name: pc-ocr
+# Can the PC app read lyrics off a video with Windows' own text reading, as well as the phone's reader does? (docs/PC_FEATURES_PLAN.md
+# 5.9 and 7.) Made-up lines on made-up pictures; the numbers go to the log and to u1-shots under pc-ocr/.
+on:
+  push:
+    branches: ['claude/project-thread-e1m6w6']
+    paths: ['.github/ocr/**', '.github/workflows/pc-ocr.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg fonts-noto-cjk fonts-noto-cjk-extra fonts-nanum > /dev/null
+          pip install -q onnxruntime==1.32.0 numpy pillow scipy
+          python3 .github/ocr/frames.py frames
+          python3 .github/ocr/phone.py frames frames/phone.tsv
+      - uses: actions/upload-artifact@v4
+        with: { name: frames, path: frames, retention-days: 1 }
+  windows:
+    needs: frames
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: frames, path: frames }
+      - name: Build
+        shell: bash
+        run: cd .github/ocr/win && cargo build --release && ./target/release/ocr-try.exe
+      - name: Languages
+        shell: powershell
+        continue-on-error: true
+        run: |
+          foreach ($l in 'ko-KR', 'ja-JP') {
+            $n = "Language.OCR~~~$l~0.0.1.0"
+            try { Add-WindowsCapability -Online -Name $n -ErrorAction Stop | Out-String | Write-Host } catch { Write-Host "$n : $_" }
+            Get-WindowsCapability -Online -Name $n | Format-List Name, State, DownloadSize | Out-String | Write-Host
+          }
+      - name: Read and compare
+        shell: bash
+        env: { PYTHONUTF8: '1' }
+        run: |
+          mkdir -p out && ./.github/ocr/win/target/release/ocr-try.exe frames out/windows.tsv | tee out/log.txt
+          cp frames/phone.tsv frames/truth.json frames/480_*_01.png out/
+          python .github/ocr/score.py frames/truth.json frames/phone.tsv out/windows.tsv | tee out/score.txt
+      - name: Keep
+        if: always()
+        shell: bash
+        run: |
+          SHA=${GITHUB_SHA::8}
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch -q --depth=1 origin u1-shots && git checkout -q -f -B u1-shots FETCH_HEAD
+          mkdir -p "pc-ocr/$SHA" && cp -r out/. "pc-ocr/$SHA/" && git add -f pc-ocr && git commit -q -m "pc-ocr $SHA" || exit 0
+          for i in 1 2 3 4 5; do git push -q origin HEAD:u1-shots && break; git fetch -q origin u1-shots && git rebase -q FETCH_HEAD; done
