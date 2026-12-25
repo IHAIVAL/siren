@@ -5,7 +5,7 @@
 
 use super::isrc::{self, From, Got, IsrcFind};
 use super::misses::{DAY_MS, Misses};
-use super::{Ask, Clock, Http, LyricsCand, Provider, Recent, SongQuery, WebAnswer, enc, fits, hold, only_on};
+use super::{Ask, Clock, Http, LyricsCand, Provider, Recent, SongQuery, WebAnswer, enc, failed, fits, hold, only_on};
 use crate::Lyrics;
 use crate::korean::mixed_korean;
 use crate::rank::{self, Hit, Query, apple_hits, file_fits, length_group};
@@ -314,11 +314,6 @@ impl AppleTtml {
         }
         (got, true)
     }
-}
-
-/// No answer, or an error's: neither the file nor "not there".
-fn failed(a: Option<&WebAnswer>) -> bool {
-    a.is_none_or(|a| a.code != 200 && !a.not_there())
 }
 
 fn code(a: Option<&WebAnswer>) -> String {

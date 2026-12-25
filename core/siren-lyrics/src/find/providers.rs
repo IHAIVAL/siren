@@ -1,6 +1,6 @@
 //! LRCLIB, NetEase, QQ Music, Kugou, and a YouTube Music song's own Lyrics tab.
 
-use super::{Ask, Http, LyricsCand, Provider, SongQuery, enc};
+use super::{Answer, Ask, Heard, Http, LyricsCand, Provider, Reach, SongQuery, enc};
 use crate::Lyrics;
 use crate::hangul;
 use crate::korean::merge_translation;
@@ -174,6 +174,10 @@ impl Provider for Lrclib {
         plain
     }
 
+    fn answer(&self, q: &SongQuery, want_korean: bool) -> Answer {
+        Heard::listen(&self.0, |http| Lrclib(http).lookup(q, want_korean))
+    }
+
     /// By title and artist first when the keyword is the track's own, then as free text.
     fn candidates(&self, keyword: &str, q: Option<&SongQuery>) -> Option<Vec<LyricsCand>> {
         let ask = |query: String| self.found(self.0.get(&format!("{LRCLIB}search?{query}"), &[], 5500));
@@ -338,6 +342,10 @@ impl Provider for NetEase {
         self.fetch(&h.id, h.duration_ms, want_korean)
     }
 
+    fn answer(&self, q: &SongQuery, want_korean: bool) -> Answer {
+        Heard::listen(&self.0, |http| NetEase(http).lookup(q, want_korean))
+    }
+
     fn candidates(&self, keyword: &str, _q: Option<&SongQuery>) -> Option<Vec<LyricsCand>> {
         let l = self.search(keyword).unwrap_or_default();
         Some(l.into_iter().map(|h| h.cand(self.id())).collect())
@@ -396,6 +404,10 @@ impl Provider for QqMusic {
     fn lookup(&self, q: &SongQuery, want_korean: bool) -> Option<Lyrics> {
         let h = pick(self.search(&words(q)?)?, q)?;
         self.fetch(&h.id, h.duration_ms, want_korean)
+    }
+
+    fn answer(&self, q: &SongQuery, want_korean: bool) -> Answer {
+        Heard::listen(&self.0, |http| QqMusic(http).lookup(q, want_korean))
     }
 
     fn candidates(&self, keyword: &str, _q: Option<&SongQuery>) -> Option<Vec<LyricsCand>> {
@@ -474,6 +486,10 @@ impl Provider for Kugou {
         self.fetch(&h.id, &h.extra, h.duration_ms)
     }
 
+    fn answer(&self, q: &SongQuery, want_korean: bool) -> Answer {
+        Heard::listen(&self.0, |http| Kugou(http).lookup(q, want_korean))
+    }
+
     /// (candidates without a title are left out of the list shown to the user)
     fn candidates(&self, keyword: &str, _q: Option<&SongQuery>) -> Option<Vec<LyricsCand>> {
         let l = self.search(keyword, 0).unwrap_or_default();
@@ -503,6 +519,16 @@ impl Provider for YtmTab {
 
     fn name(&self) -> String {
         "YouTube Music".into()
+    }
+
+    /// (a song played from elsewhere has no tab, and of one that has none the app does not say why)
+    fn answer(&self, q: &SongQuery, want_korean: bool) -> Answer {
+        let lyrics = self.lookup(q, want_korean);
+        let reach = Reach {
+            answered: lyrics.is_some(),
+            silent: false,
+        };
+        Answer { lyrics, reach }
     }
 
     fn lookup(&self, q: &SongQuery, _want_korean: bool) -> Option<Lyrics> {

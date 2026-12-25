@@ -705,6 +705,8 @@ class SirenApp : Application() {
         }, pinned = { id -> pins.shown(id.value) }, forget = { fill.forget(it); ttmlMisses.forget(it); isrcFind.forget(it) }, pinnedTrack = { t -> lyricsLink.shown(t) },
             // (2.0.0 b68 Q3: the songs ahead on a thread of their own, so the playing song's lookup comes first)
             aheadIo = Executors.newSingleThreadExecutor(),
+            heard = { key -> com.oneuibook.siren.next.lyrics.SourcesHeard.of(pick.reach(key), fill.reach(key)) },
+            lay = { q, key, l -> com.oneuibook.siren.next.lyrics.LyricsTrail.begin(key); laid(q, key, l) },
             // (user 12-24 "싱크가사 최우선이 애플이어야 하는데": a song kept with another's lyrics asks Apple alone again)
             first = pick.first({ if (ci) emptyList() else syncIds() }, ::wantKo, own = { q -> fileWords(q, wantKo()) != null }, lay = ::laid))
         // Lyric videos (old LyricsVideoOcr): after synced lyrics in another language come without Korean lines, a fan
@@ -975,7 +977,7 @@ class SirenApp : Application() {
         if (!ci) dormant.whenAwake { runCatching {
             getSystemService(android.net.ConnectivityManager::class.java)?.registerDefaultNetworkCallback(
                 object : android.net.ConnectivityManager.NetworkCallback() {
-                    override fun onAvailable(network: android.net.Network) { main.post { if (dormant.awake) shared.onNetworkBack() } }
+                    override fun onAvailable(network: android.net.Network) { main.post { if (dormant.awake) { shared.onNetworkBack(); lyrics.onNetworkBack(store.value) } } }
                     // (the music servers are asked again; on mobile data alone, or on nothing, they are away at once)
                     override fun onCapabilitiesChanged(network: android.net.Network, c: android.net.NetworkCapabilities) {
                         if (dormant.awake) net.onNetwork(network,

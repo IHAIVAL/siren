@@ -1,11 +1,13 @@
 package com.oneuibook.siren.next.lyrics
 
+import com.oneuibook.siren.next.core.ffi.lyricsFilledAgain
 import com.oneuibook.siren.next.core.ffi.lyricsFirstHadNone
 import com.oneuibook.siren.next.core.ffi.lyricsForget
 import com.oneuibook.siren.next.core.ffi.lyricsJson
 import com.oneuibook.siren.next.core.ffi.lyricsKeep
 import com.oneuibook.siren.next.core.ffi.lyricsKept
 import com.oneuibook.siren.next.core.ffi.lyricsOfJson
+import com.oneuibook.siren.next.core.ffi.Reach
 import com.oneuibook.siren.next.core.wire
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.Track
@@ -40,8 +42,22 @@ interface FirstSource {
 }
 
 /**
+ * Whether the sources asked for a song answered at its last lookup (12-25: a moment without a connection was kept as "no
+ * lyrics" for a day, and as "no translation" for a month). [someone]: one did; [missing]: one did not, so "none" may not be
+ * so; [korean]: the song lacks Korean lines that one which did not answer may have.
+ */
+class SourcesHeard(val someone: Boolean, val missing: Boolean, val korean: Boolean) {
+    companion object {
+        val ALL = SourcesHeard(someone = true, missing = false, korean = false)
+        /** From what the synced lyrics' sources ([SyncPick.reach]) and those that fill in ([Fill.reach]) say. */
+        fun of(sync: Reach, fill: Reach) = SourcesHeard(sync.answered || fill.answered, sync.silent || fill.silent, fill.silent)
+    }
+}
+
+/**
  * The lyrics of the current track and the next ones (looked up ahead, so a song change shows its lyrics at once). Kept on
- * disk: found lyrics 30 days, "none" 1 day (a provider may add them).
+ * disk: found lyrics 30 days, "none" 1 day (a provider may add them); "none" where a source did not answer 10 minutes, and
+ * not at all where nobody did.
  */
 class LyricsStore(
     private val dir: File,
@@ -63,6 +79,10 @@ class LyricsStore(
      * waits behind theirs.
      */
     private val aheadIo: ExecutorService = io,
+    /** Whether the sources answered at the last lookup of the song [String] ([find], [lay]). */
+    private val heard: (String) -> SourcesHeard = { SourcesHeard.ALL },
+    /** More laid on a song's synced lyrics, as [find] does: for lyrics kept without Korean lines a source did not answer for ([fillAgain]). */
+    private val lay: ((LyricsQuery, String, Lyrics) -> Lyrics?)? = null,
     // (last: the tests give it as a trailing lambda)
     private val now: () -> Long = System::currentTimeMillis,
 ) {
@@ -115,6 +135,7 @@ class LyricsStore(
         val want = listOfNotNull(s.track) + next
         val ids = want.map { it.id }.toSet()
         synchronized(asked) { asked.retainAll(ids) }
+        unsure.keys.retainAll(ids)
         // (Q3: a song skipped past is looked up no further: what it found so far is kept, the rest is left out)
         jobs.forEach { (id, j) -> if (id !in ids) j.stopped = true }
         // (every change of the map is atomic: this runs on the main thread at each change of the player's state while
@@ -122,6 +143,23 @@ class LyricsStore(
         known.update { m -> m.filterKeys { it in ids } }
         s.track?.let { ask(it, now = true) }
         if (ahead) next.forEach { ask(it, now = false) }
+        want.forEach { t -> unsure[t.id]?.let { at -> if (now() - at >= UNSURE_MS) lookOnceMore(t) } }
+    }
+
+    /** The songs that show "none" while a source did not answer, and since when. */
+    private val unsure = java.util.concurrent.ConcurrentHashMap<TrackId, Long>()
+
+    /** The connection is back: a followed song that shows "none" because nobody could be asked is looked up again. */
+    fun onNetworkBack(s: PlayerState) = (listOfNotNull(s.track) + s.upNext.take(AHEAD)).forEach { if (unsure.containsKey(it.id)) lookOnceMore(it, fresh = true) }
+
+    /**
+     * What [t] shows stays until something is found; on the songs ahead's thread, so a new song never waits for it. [fresh]:
+     * a "none" kept a moment ago while a source did not answer is not taken.
+     */
+    private fun lookOnceMore(t: Track, fresh: Boolean = false) {
+        if (unsure.remove(t.id) == null) return
+        synchronized(asked) { if (!asked.remove(t.id)) return }
+        ask(t, now = false, fresh = fresh)
     }
 
     /**
@@ -178,9 +216,29 @@ class LyricsStore(
             out = n
             m + (id to LyricsFor.Found(n))
         }
-        val n = out ?: return false
-        io.execute { if (pinned(id) == null && pinned(disk(id)) == null) write(disk(id), LyricsFor.Found(n), askFirst = read(disk(id))?.askFirst ?: missed(id)) }
+        val n = out ?: return if (known.value[id] is LyricsFor.Found) false else amendKept(id, f)
+        io.execute { if (pinned(id) == null && pinned(disk(id)) == null) keepAmended(id, n, read(disk(id))) }
         return true
+    }
+
+    /**
+     * [amend] for a song that shows no lyrics now (it is no longer among the playing one and the next, or [ahead] made it
+     * ready): the ones kept on disk are changed, so they are there when it plays (audit LYRICSUI-1).
+     */
+    private fun amendKept(id: TrackId, f: (Lyrics) -> Lyrics?): Boolean {
+        if (pinned(id) != null || pinned(disk(id)) != null) return false
+        val k = read(disk(id)) ?: return false
+        val cur = (k.v as? LyricsFor.Found)?.lyrics ?: return false
+        val n = f(cur)?.takeIf { it != cur } ?: return false
+        keepAmended(id, n, k)
+        return true
+    }
+
+    /** (the marks stay as they were; Korean lines are no longer owed once more of them came) */
+    private fun keepAmended(id: TrackId, l: Lyrics, before: Kept?) {
+        val had = (before?.v as? LyricsFor.Found)?.let { Fill.share(it.lyrics) } ?: 0f
+        write(disk(id), LyricsFor.Found(l), partial = before?.partial == true, askFirst = before?.askFirst ?: missed(id),
+            unanswered = before?.unanswered == true && Fill.share(l) <= had, oldCode = before?.oldCode == true)
     }
 
     /**
@@ -189,10 +247,10 @@ class LyricsStore(
      * failed (asked again on the next run). [onFound] is called as for a song that plays (its lyric video is asked for).
      */
     fun ahead(t: Track): LyricsFor? {
-        val got = linked(t) ?: read(disk(t))?.let { k -> askFirst(t, k) ?: k.v.takeIf { !k.partial } } ?: runCatching {
+        val got = linked(t) ?: read(disk(t))?.let { k -> askFirst(t, k) ?: fillAgain(t, k) ?: k.v.takeIf { !k.partial } } ?: runCatching {
             find(query(t), t.id.value)
         }.getOrElse { return null }.let { if (it == null || it.lines.isEmpty()) LyricsFor.None else LyricsFor.Found(it) }
-            .also { write(disk(t), it, askFirst = missed(t.id)) }
+            .also { if (!keep(t, it)) return null }
         if (got is LyricsFor.Found) runCatching { onFound(t, got.lyrics) }
         return got
     }
@@ -200,40 +258,48 @@ class LyricsStore(
     /** The lyrics kept for [id] on disk (or linked by hand), never looked up; null: none kept. */
     fun kept(id: TrackId): Lyrics? = ((pinned(id) ?: pinned(disk(id)) ?: read(disk(id))?.v) as? LyricsFor.Found)?.lyrics
 
-    private fun ask(t: Track, now: Boolean) {
-        val fresh = synchronized(asked) { asked.add(t.id) }
-        if (!fresh) {
+    private fun ask(t: Track, now: Boolean, fresh: Boolean = false) {
+        if (!synchronized(asked) { asked.add(t.id) }) {
             // (Q3: a song looked up ahead that plays now and whose lookup has not started: started now, on the playing
             // song's thread)
             if (now) jobs[t.id]?.let { j -> if (!j.started.get() && !j.stopped) j.run?.let { io.execute(it) } }
             return
         }
+        unsure.remove(t.id)
         if (known.value[t.id] == null) put(t.id, LyricsFor.Looking)
         val job = Job()
         jobs[t.id] = job
         job.run = Runnable {
             if (!job.started.compareAndSet(false, true)) return@Runnable
-            try { if (!job.stopped) look(t, job) } finally { jobs.remove(t.id, job) }
+            try { if (!job.stopped) look(t, job, fresh) } finally { jobs.remove(t.id, job) }
         }
         (if (now) io else aheadIo).execute(job.run)
     }
 
-    private fun look(t: Track, job: Job) {
+    private fun look(t: Track, job: Job, fresh: Boolean) {
         job.t0 = now()
         val pin = linked(t)
-        val kept = if (pin == null) read(disk(t)) else null
+        val kept = if (pin == null) read(disk(t))?.takeUnless { fresh && it.unanswered && it.v is LyricsFor.None } else null
         // (Q3: what a lookup cut short had found shows at once while the song is looked up again)
         if (kept != null && kept.partial) (kept.v as? LyricsFor.Found)?.let { f -> early(t.id.value, f.lyrics) }
         // (Apple's lyrics kept before the app read who sings a line and what is sung behind it: looked up once more for the
         // song's next start, never swapped while it plays; linked by hand: never)
-        if (kept != null && !kept.partial && kept.noSingers && kept.v is LyricsFor.Found) aheadIo.execute { lookAgain(t) { it.source.contains(AppleTtml.NAME) } }
-        val cached = pin ?: kept?.let { askFirst(t, it) } ?: kept?.takeIf { !it.partial }?.v
+        // (and Apple's lyrics by a recording's code taken without a look at its title, which may be another song's: whatever is
+        // found now, when Apple answered; audit LYRICSCORE-1)
+        if (kept != null && !kept.partial && (kept.noSingers || kept.oldCode) && kept.v is LyricsFor.Found)
+            aheadIo.execute { lookAgain(t) { it.source.contains(AppleTtml.NAME) || kept.oldCode && !missed(t.id) } }
+        // (Korean lines asked for again: what is kept shows meanwhile)
+        if (kept != null && kept.fillAgain && !kept.askFirst) (kept.v as? LyricsFor.Found)?.let { f -> early(t.id.value, f.lyrics) }
+        val cached = pin ?: kept?.let { askFirst(t, it) ?: fillAgain(t, it) } ?: kept?.takeIf { !it.partial }?.v
+        // (half a lookup's lyrics stay when the whole one finds nothing because a source did not answer)
+        val half = kept?.takeIf { cached == null && it.partial }?.v
         val got = cached ?: runCatching { find(query(t), t.id.value) }.getOrNull()
-            .let { if (it == null || it.lines.isEmpty()) LyricsFor.None else LyricsFor.Found(it) }
-            .also { if (cached == null) { if (!job.cut) write(disk(t), it, askFirst = missed(t.id)) else if (it is LyricsFor.Found) write(disk(t), it, partial = true) } }
+            .let { if (it != null && it.lines.isNotEmpty()) LyricsFor.Found(it) else half?.takeIf { heard(t.id.value).missing } ?: LyricsFor.None }
+            .also { if (cached == null && it !== half) { if (!job.cut) keep(t, it) else if (it is LyricsFor.Found) write(disk(t), it, partial = true) } }
         // (Q6: how long the song waited for its first lyrics and for the rest, for the self-test)
         if (cached == null || kept?.askFirst == true) Times.add(t.title, if (job.firstAt >= 0) job.firstAt - job.t0 else -1, now() - job.t0, (got as? LyricsFor.Found)?.lyrics?.hasTrans == true, job.cut)
         synchronized(asked) { if (t.id !in asked) return }
+        if (got is LyricsFor.None && !job.cut && (if (cached == null) heard(t.id.value).missing else kept?.unanswered == true)) unsure[t.id] = now() else unsure.remove(t.id)
         synchronized(job) { job.done = true; put(t.id, got) }
         if (got is LyricsFor.Found && !job.cut) runCatching { onFound(t, got.lyrics) }
     }
@@ -289,9 +355,37 @@ class LyricsStore(
         // (linked by hand meanwhile: that stays)
         if (linked(t) != null) return null
         val l = r.lyrics?.takeIf { it.lines.isNotEmpty() }?.let { LyricsFor.Found(it) }
-        if (l != null) { turnedFirst.incrementAndGet(); write(at, l, partial = jobs[t.id]?.cut == true) }
+        if (l != null) { turnedFirst.incrementAndGet(); write(at, l, partial = jobs[t.id]?.cut == true, unanswered = heard(t.id.value).korean) }
         else if (r.answered) lyricsFirstHadNone(file(at).path.wire(), now())
         return l
+    }
+
+    /**
+     * What a lookup of [t] found just now is kept. False: nothing was found because nobody could be asked (no connection):
+     * that is no answer, and the song is looked up again the next time (audit LYRICSUI-4).
+     */
+    private fun keep(t: Track, v: LyricsFor): Boolean {
+        val h = heard(t.id.value)
+        if (v !is LyricsFor.Found && h.missing && !h.someone) return false
+        write(disk(t), v, askFirst = missed(t.id), unanswered = if (v is LyricsFor.Found) h.korean else h.missing)
+        return true
+    }
+
+    /**
+     * [t]'s lyrics [k] were kept without Korean lines while a source of those did not answer ([Kept.fillAgain]): asked for
+     * again on the synced lyrics as they were found, less a machine's lines, and kept as long as they would have been. Null:
+     * what is kept stays (audit LYRICSUI-5).
+     */
+    private fun fillAgain(t: Track, k: Kept): LyricsFor.Found? {
+        val old = (k.v as? LyricsFor.Found)?.lyrics?.takeIf { k.fillAgain } ?: return null
+        val on = lay ?: return null
+        val bare = old.copy(lines = old.lines.map { it.copy(trans = null) }, transBy = null, page = null, source = old.source.substringAfterLast(" · "))
+        val r = runCatching { on(query(t), t.id.value, bare) }.getOrElse { return null }?.takeIf { it.lines.isNotEmpty() }
+        // (linked by hand meanwhile: that stays; skipped past: asked the next time)
+        if (jobs[t.id]?.cut == true || linked(t) != null) return null
+        val l = r?.takeIf { old.transBy != null && it.hasTrans && it.transBy == null || Fill.share(it) >= Fill.share(old) } ?: old
+        lyricsFilledAgain(file(disk(t)).path.wire(), l.wire(), heard(t.id.value).korean, now())
+        return LyricsFor.Found(l)
     }
 
     /** For the self-test: the source that comes first, how many kept songs it was asked for alone in this run, and how many show its lyrics since. */
@@ -303,7 +397,7 @@ class LyricsStore(
     /** [t] looked up once more, what is found kept on disk when it [fits]; what shows stays until the song starts again. */
     private fun lookAgain(t: Track, fits: (Lyrics) -> Boolean) {
         val r = runCatching { find(query(t), t.id.value) }.getOrNull()
-        if (r != null && r.lines.isNotEmpty() && fits(r) && linked(t) == null) write(disk(t), LyricsFor.Found(r))
+        if (r != null && r.lines.isNotEmpty() && fits(r) && linked(t) == null) write(disk(t), LyricsFor.Found(r), askFirst = missed(t.id), unanswered = heard(t.id.value).korean)
     }
 
     private fun file(id: TrackId): File {
@@ -314,18 +408,19 @@ class LyricsStore(
     /**
      * What is kept on disk (core/siren-lyrics, kept.rs, says for how long): [askFirst] another source's lyrics, the first
      * one to be asked before they show; [partial] what a lookup cut short had found (Q3): shown, and the song looked up again; [noSingers]
-     * Apple's lyrics kept before the singers and the background vocals were read.
+     * Apple's lyrics kept before the singers and the background vocals were read; [unanswered] a source did not answer,
+     * [fillAgain] and is to be asked again now for the Korean lines; [oldCode] Apple's by a code whose title was not compared.
      */
-    private class Kept(val v: LyricsFor, val askFirst: Boolean, val partial: Boolean, val noSingers: Boolean)
+    private class Kept(val v: LyricsFor, val askFirst: Boolean, val partial: Boolean, val noSingers: Boolean, val unanswered: Boolean, val fillAgain: Boolean, val oldCode: Boolean)
 
     private fun read(id: TrackId): Kept? = lyricsKept(file(id).path.wire(), now(), first?.name())?.let { k ->
-        Kept(k.lyrics?.let { LyricsFor.Found(it.app()) } ?: LyricsFor.None, k.askFirst, k.partial, k.noSingers)
+        Kept(k.lyrics?.let { LyricsFor.Found(it.app()) } ?: LyricsFor.None, k.askFirst, k.partial, k.noSingers, k.unanswered, k.fillAgain, k.oldCode)
     }
 
-    private fun write(id: TrackId, v: LyricsFor, partial: Boolean = false, askFirst: Boolean = false) {
+    private fun write(id: TrackId, v: LyricsFor, partial: Boolean = false, askFirst: Boolean = false, unanswered: Boolean = false, oldCode: Boolean = false) {
         if (v is LyricsFor.Looking) return
         val l = (v as? LyricsFor.Found)?.lyrics
-        lyricsKeep(file(id).path.wire(), CoreKept(l?.wire(), askFirst, partial, noSingers = false), now())
+        lyricsKeep(file(id).path.wire(), CoreKept(l?.wire(), askFirst, partial, noSingers = false, unanswered = unanswered, fillAgain = false, oldCode = oldCode), now())
     }
 
     /** The last [KEEP] lookups' times (Q6, "가사 매칭속도도 좀"): the self-test's "lyrics:" line. */
@@ -352,6 +447,8 @@ class LyricsStore(
     companion object {
         /** How many songs ahead are looked up (Q5, my default). */
         const val AHEAD = 2
+        /** A song that shows "none" while a source did not answer is looked up again after this long, at the player's next change (my default). */
+        const val UNSURE_MS = 60_000L
     }
 }
 

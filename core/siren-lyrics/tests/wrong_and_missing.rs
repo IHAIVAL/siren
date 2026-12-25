@@ -1,10 +1,16 @@
 //! The code audit's group 2 (user 12-25 "다음 수정도 하고"): another song's lyrics taken for this one's (LYRICSCORE-1,
-//! LYRICSCORE-6).
+//! LYRICSCORE-6), and what counts as a source that did not answer (LYRICSUI-4, LYRICSUI-5).
 
+use siren_lyrics::Lyrics;
+use siren_lyrics::find::fill::{Fill, FillSource, Filled, GeniusFill, Run, Source, Why};
+use siren_lyrics::find::genius::Genius;
 use siren_lyrics::find::isrc::{From, IsrcFind};
-use siren_lyrics::find::providers::{Kugou, NetEase};
-use siren_lyrics::find::{Http, Provider, SongQuery, WebAnswer};
-use siren_lyrics::song;
+use siren_lyrics::find::misses::Misses;
+use siren_lyrics::find::providers::{Kugou, Lrclib, NetEase, YtmTab};
+use siren_lyrics::find::sync::SyncPick;
+use siren_lyrics::find::web::{Once, WebSearch};
+use siren_lyrics::find::{Http, Provider, Reach, SongQuery, WebAnswer};
+use siren_lyrics::{Line, song};
 use siren_store::Scratch;
 use std::fs;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -316,4 +322,142 @@ fn without_a_length_only_a_title_that_tells_is_enough() {
     ] {
         assert!(!other(artist, title, found, by), "{title}");
     }
+}
+
+// ---- who did not answer (LYRICSUI-4, LYRICSUI-5)
+
+const NOBODY: Reach = Reach {
+    answered: false,
+    silent: true,
+};
+const ALL: Reach = Reach {
+    answered: true,
+    silent: false,
+};
+
+#[test]
+fn no_connection_is_told_from_no_lyrics() {
+    let net = Net::new(&[]);
+    let pick = SyncPick::new(
+        vec![
+            Arc::new(Lrclib(net.clone())),
+            Arc::new(NetEase(net.clone())),
+            Arc::new(YtmTab(Arc::new(|_| None))),
+        ],
+        3000,
+        100,
+        1000,
+    );
+    let q = q("Vaundy", "Tokyo Flash", 214_000);
+    assert_eq!(pick.find(&q, false, None, Some("a")), None);
+    assert_eq!(pick.reach("a"), ALL, "each said it has none");
+    net.down.store(true, Ordering::Relaxed);
+    assert_eq!(pick.find(&q, false, None, Some("a")), None);
+    assert_eq!(pick.reach("a"), NOBODY);
+    net.down.store(false, Ordering::Relaxed);
+    net.says.lock().unwrap().push(("lrclib.net", 503, String::new()));
+    pick.find(&q, false, None, Some("a"));
+    assert_eq!(
+        pick.reach("a"),
+        Reach {
+            answered: true,
+            silent: true
+        }
+    );
+}
+
+struct One(&'static str, Filled);
+
+impl FillSource for One {
+    fn id(&self) -> String {
+        self.0.into()
+    }
+
+    fn fill(&self, _q: &SongQuery, _base: Option<&Lyrics>, _want_ko: bool) -> Filled {
+        self.1.clone()
+    }
+}
+
+fn japanese(trans: Option<&str>) -> Lyrics {
+    let line = |(i, t): (usize, &str)| Line {
+        trans: trans.map(String::from),
+        ..Line::new(i as i64 * 5000, 0, t)
+    };
+    Lyrics {
+        lines: ["夜の空に", "星が降る", "この声が", "届くように"]
+            .into_iter()
+            .enumerate()
+            .map(line)
+            .collect(),
+        synced: true,
+        source: "LRCLIB".into(),
+        ..Lyrics::default()
+    }
+}
+
+/// What the lookup of a translation leaves to be asked again.
+fn left(want_ko: bool, sources: Vec<One>) -> (Option<Lyrics>, bool) {
+    let all = sources.into_iter().map(|s| Source::Other(Arc::new(s))).collect();
+    let fill = Fill::new(all, None);
+    let how = Run {
+        want_ko,
+        key: "f",
+        ids: None,
+        loose: None,
+        stop: &|| false,
+    };
+    let r = fill.run(&SongQuery::default(), Some(japanese(None)), &how);
+    (r, fill.reach("f").silent)
+}
+
+#[test]
+fn a_translation_that_could_not_be_asked_for_is_owed() {
+    let bot_check = || One("namu", Err(Why::failed("bot check")));
+    let none = || One("genius", Err(Why::none("")));
+    let found = || One("youtube", Ok(japanese(Some("별이 내려"))));
+    let (r, owed) = left(true, vec![bot_check(), none()]);
+    assert!(owed && r.is_some_and(|r| r.lines[0].trans.is_none()));
+    assert!(!left(true, vec![none()]).1, "each said it has none");
+    assert!(!left(true, vec![bot_check(), found()]).1, "another had it");
+    assert!(!left(false, vec![bot_check()]).1, "none wanted");
+}
+
+#[test]
+fn genius_out_of_reach_is_not_a_song_without_lyrics() {
+    let net = Net::new(&[]);
+    let misses = Arc::new(Misses::open(None, 1000, Arc::new(|| 0)));
+    let genius = Source::Other(Arc::new(GeniusFill(Arc::new(Genius(net.clone())))));
+    let fill = Fill::new(vec![genius], Some(misses.clone()));
+    let how = Run {
+        want_ko: true,
+        key: "g",
+        ids: None,
+        loose: None,
+        stop: &|| false,
+    };
+    let q = q("Vaundy", "Tokyo Flash", 214_000);
+    net.down.store(true, Ordering::Relaxed);
+    assert_eq!(fill.run(&q, None, &how), None);
+    assert_eq!((fill.reach("g"), misses.is_miss("g", "genius:plain")), (NOBODY, false));
+    net.down.store(false, Ordering::Relaxed);
+    fill.run(&q, None, &how);
+    assert_eq!((fill.reach("g"), misses.is_miss("g", "genius:plain")), (ALL, true));
+}
+
+#[test]
+fn a_web_search_that_did_not_answer_is_made_again() {
+    let net = Net::new(&[]);
+    let once = Once::new(Arc::new(WebSearch {
+        http: net.clone(),
+        google: None,
+    }));
+    let q = q("Vaundy", "Tokyo Flash", 214_000);
+    net.down.store(true, Ordering::Relaxed);
+    assert!(once.links("Vaundy", &q).is_none());
+    net.down.store(false, Ordering::Relaxed);
+    net.says.lock().unwrap().push(("", 200, "<html></html>".into()));
+    assert!(once.links("Vaundy", &q).is_some());
+    let n = net.asked.load(Ordering::Relaxed);
+    once.links("Vaundy", &q);
+    assert_eq!(net.asked.load(Ordering::Relaxed), n, "one that answered is kept");
 }

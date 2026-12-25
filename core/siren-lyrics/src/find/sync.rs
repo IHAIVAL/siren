@@ -8,7 +8,7 @@
 //! ([SyncPick::top_missed]): it alone is asked again before the song shows the next time ([SyncPick::first_alone]).
 
 use super::trail::{self, Step, What, sync_kind};
-use super::{Later, Provider, Recent, SongQuery, apple, hold};
+use super::{Answer, Later, Provider, Reach, Recent, SongQuery, apple, hold};
 use crate::Lyrics;
 use crate::ends::fit_ends;
 use crate::korean::merge_dual_korean;
@@ -24,6 +24,8 @@ pub struct SyncPick {
     pub top_ms: u64,
     /// The songs the first source did not answer for ([SyncPick::top_missed]).
     missed: Mutex<Recent<()>>,
+    /// Whether those asked for a song answered ([SyncPick::reach]).
+    reach: Mutex<Recent<Reach>>,
 }
 
 /// What the first source, asked alone, says of a song.
@@ -66,7 +68,14 @@ impl SyncPick {
             grace_ms,
             top_ms,
             missed: Mutex::new(Recent::new(64)),
+            reach: Mutex::new(Recent::new(64)),
         }
+    }
+
+    /// Whether the providers answered at the last [SyncPick::find] for the song [key]: when it found nothing and one did
+    /// not, the song may have lyrics yet.
+    pub fn reach(&self, key: &str) -> Reach {
+        hold(&self.reach).get(key).copied().unwrap_or_default()
     }
 
     /// The last [SyncPick::find] for the song [key] took another source's lyrics because the first one did not answer.
@@ -122,9 +131,9 @@ impl SyncPick {
         for (i, p) in providers.iter().enumerate() {
             let (p, q, tell) = (p.clone(), q.clone(), tell.clone());
             Later::start(move || {
-                let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| p.lookup(&q, want_korean)));
+                let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| p.answer(&q, want_korean)));
                 // (nobody waits any more: the song has its lyrics)
-                let _ = tell.send((i, r.ok().flatten()));
+                let _ = tell.send((i, r.ok()));
             });
         }
         drop(tell);
@@ -138,6 +147,7 @@ impl SyncPick {
         let mut grace: Option<Instant> = None;
         let mut surely = None;
         let mut cut = false;
+        let mut reach = Reach::default();
         for left in (0..n).rev() {
             let waiting = top.is_some() && ms[0].is_none();
             let end = match grace {
@@ -150,7 +160,17 @@ impl SyncPick {
             let wait = end.saturating_duration_since(Instant::now());
             let Ok((i, r)) = told.recv_timeout(wait) else { break };
             ms[i] = Some(start.elapsed().as_millis() as i64);
-            let Some(r) = r.filter(|r| !r.lines.is_empty()) else {
+            // (one that broke off has not answered)
+            let silent = Reach {
+                answered: false,
+                silent: true,
+            };
+            let r = r.unwrap_or(Answer {
+                lyrics: None,
+                reach: silent,
+            });
+            reach.add(r.reach);
+            let Some(r) = r.lyrics.filter(|r| !r.lines.is_empty()) else {
                 continue;
             };
             let long = r.synced && length_group(r.src_duration_ms, q.duration_ms) != 2;
@@ -166,6 +186,10 @@ impl SyncPick {
         }
         let missed = top.filter(|t| surely.is_none() && (ms[0].is_none() || t.no_answer(q)));
         self.set_missed(key, missed.is_some());
+        reach.silent |= ms.iter().any(Option::is_none);
+        if let Some(key) = key {
+            hold(&self.reach).put(key, reach);
+        }
         // (0.0.7 feedback 12: what each provider answered, for the source sheet's details; Q6: how long it took)
         let mut found: Vec<(Lyrics, i32)> = Vec::new();
         for (i, r) in got.into_iter().enumerate() {

@@ -18,7 +18,7 @@ use siren_lyrics::find::tempo::{self, Tempos};
 use siren_lyrics::find::trail::{self, Step, What};
 use siren_lyrics::find::web::{self, Google, Once, WebSearch};
 use siren_lyrics::find::youtube::{self, YouTube};
-use siren_lyrics::find::{Ask, Clock, Http, LyricsCand, Provider, SongQuery, Web, WebAnswer, loose, titles};
+use siren_lyrics::find::{Ask, Clock, Http, LyricsCand, Provider, Reach, SongQuery, Web, WebAnswer, loose, titles};
 use siren_lyrics::genius::GeniusSong;
 use siren_lyrics::namuwiki::NamuArticle;
 use siren_lyrics::page::PageLine;
@@ -60,6 +60,13 @@ pub struct LyricsCand {
 pub struct WebAnswer {
     pub code: i32,
     pub body: Option<String>,
+}
+
+/// Whether those asked for a song answered.
+#[uniffi::remote(Record)]
+pub struct Reach {
+    pub answered: bool,
+    pub silent: bool,
 }
 
 /// A made-up web, for tests. None: no answer.
@@ -511,6 +518,11 @@ impl ProviderPick {
     pub fn top_missed(&self, key: String) -> bool {
         self.0.top_missed(&key)
     }
+
+    /// Whether the providers answered at the last [ProviderPick::find] for the song.
+    pub fn reach(&self, key: String) -> Reach {
+        self.0.reach(&key)
+    }
 }
 
 #[uniffi::export]
@@ -952,10 +964,14 @@ pub struct FillOrder(Fill);
 impl FillOrder {
     #[uniffi::constructor]
     pub fn new(turns: Vec<Arc<FillTurn>>, misses: Option<Arc<MissFile>>) -> Arc<FillOrder> {
-        Arc::new(FillOrder(Fill {
-            sources: turns.iter().map(|t| t.source.clone()).collect(),
-            misses: misses.map(|m| m.0.clone()),
-        }))
+        let sources = turns.iter().map(|t| t.source.clone()).collect();
+        Arc::new(FillOrder(Fill::new(sources, misses.map(|m| m.0.clone()))))
+    }
+
+    /// Whether the sources answered at the last [FillOrder::run] for the song. `silent`: it still lacks lyrics, or its
+    /// Korean lines, that one which did not answer may have.
+    pub fn reach(&self, key: String) -> Reach {
+        self.0.reach(&key)
     }
 
     #[allow(clippy::too_many_arguments)]
