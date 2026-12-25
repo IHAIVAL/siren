@@ -1,0 +1,51 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.9.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 990x628 dp, 1485x942 px, scale 1.50, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 175, libraries 182, settings 1141, library 1226, players 1250, window 1721, own songs 1802, first page 1907 ms; classes read ahead: yes; the last to the first page: 1907 ms
+frames, one stays 15.6 ms on the screen:
+  page: 53 in 8 goes, middle 36.0, 95 % 164.0, longest 214.0 ms, 35 over 31.3 (thread held 1, made 9, drawn 25)
+  scroll: 283 in 6 goes, middle 19.0, 95 % 33.5, longest 46.6 ms, 74 over 31.3 (thread held 0, made 0, drawn 74)
+  still for 58 s: 355 frames; while a song played, 0 s: 0
+  the longest: 214.0 page (held 0.0, made 0.0, drawn 214.0), 180.2 page (held 90.8, made 25.6, drawn 63.9), 163.8 page (held 1.5, made 116.5, drawn 45.8), 163.6 page (held 0.0, made 0.0, drawn 163.6), 119.6 page (held 1.9, made 105.6, drawn 12.1)
+the window's thread was held over 50 ms while it started: 5 times, 1315 ms, longest 598 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms Opening.Frame < ComposerKt.isTraceInProgress
+  30 ms SirenWindowKt.SirenWindow < AwtDragAndDropManager.<init>
+  30 ms ForEachGestureKt.awaitEachGesture < CancellableContinuationKt.invokeOnCancellation
+  30 ms ItemSheetKt.Notice < LambdaProxyClassArchive.findFromArchive
+  30 ms NodeChain.createAndInsertNodeAsChild < EnterExitTransitionModifierNode.<init>
+  30 ms DroppedKt.dropped < ParagraphBuilder.updateForegroundPaint
+  30 ms FieldsKt.Field < ToolbarHandlerState.<init>
+  30 ms SirenWindowKt.SirenWindow < ZipFile.get
+  30 ms ShellKt.gone < Cleaner.getNext
+the window's thread was held over 50 ms since then: 15 times, 1222 ms, longest 118 ms
+  90 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms Stage.fxState < RectF.width
+  30 ms LyricsAcc.breaksAnywhere < Character.<init>
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms InvocationEvent.<init> < AccessController.getStackAccessControlContext
+  30 ms ShellKt.gone < AnimatedContentTransitionScopeImpl.measure
+  30 ms DroppedKt.dropped < CanvasDrawScope.configurePaint
+  30 ms LiveMark.draw < ParagraphKt._nPaint
+  30 ms ShellKt.gone < ChangeList.pushRemember
+  30 ms ShellKt.gone < ArraysKt___ArraysJvmKt.asList
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+label: not tried
+touch: ok, 1 panes, window frame: own
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

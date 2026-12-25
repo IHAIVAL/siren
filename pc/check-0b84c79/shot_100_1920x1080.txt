@@ -1,0 +1,51 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.9.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1904x1072 dp, 1904x1072 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 174, libraries 181, settings 1133, library 1197, players 1224, window 1662, own songs 1675, first page 1734 ms; classes read ahead: yes; the last to the first page: 1734 ms
+frames, one stays 15.6 ms on the screen:
+  page: 32 in 6 goes, middle 39.5, 95 % 178.0, longest 203.2 ms, 26 over 31.3 (thread held 0, made 6, drawn 20)
+  scroll: 256 in 6 goes, middle 29.0, 95 % 35.5, longest 60.8 ms, 87 over 31.3 (thread held 1, made 0, drawn 86)
+  still for 46 s: 227 frames; while a song played, 0 s: 0
+  the longest: 203.2 page (held 1.5, made 164.0, drawn 37.7), 177.5 page (held 1.9, made 164.2, drawn 11.4), 150.4 page (held 6.7, made 66.6, drawn 77.2), 109.1 page (held 17.3, made 21.5, drawn 70.3), 93.2 page (held 0.4, made 1.8, drawn 91.0)
+the window's thread was held over 50 ms while it started: 3 times, 1147 ms, longest 550 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms MemberName.resolveOrFail < Object.clone
+  30 ms MainKt.siren < FileChannelImpl.<init>
+  30 ms SirenWindowKt.SirenWindow < Class.getDeclaredMethods0
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms PageHostKt.PageHost < LambdaProxyClassArchive.findFromArchive
+  30 ms InteropContainer_skikoKt.TrackInteropPlacementContainer < ComposeUiNode.<clinit>
+  30 ms SirenWindowKt.SirenWindow < Unsafe.convEndian
+  30 ms SkikoInside.device < Arrays.fill
+  30 ms ShellKt.gone < ConcurrentHashMap.putIfAbsent
+the window's thread was held over 50 ms since then: 13 times, 1387 ms, longest 211 ms
+  60 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms TableViewKt.TableRow < SnapshotMutableStateImpl.setValue
+  30 ms Color.getUnspecified < ColorModel.getComponentCount
+  30 ms SirenApp.io < AccessController.getStackAccessControlContext
+  30 ms RenderNode.setClipRect$default < RenderNodeKt.RenderNode_nSetClipRect
+  30 ms LiveMark.draw < Canvas.restore
+  30 ms ShellKt.gone < PaintKt.Paint_nMake
+  30 ms LiveMark.draw < SnapshotMutableStateImpl.getValue
+  30 ms RootNodeOwner.createLayer < RootNodeOwner.access$getGraphicsContext$p
+  30 ms ShellKt.gone < SnapshotStateObserver.observeReads
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+label: not tried
+touch: ok, 1 panes, window frame: own
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none
