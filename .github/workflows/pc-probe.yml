@@ -5,7 +5,7 @@
 name: pc-probe
 on:
   push:
-    branches: ['claude/project-thread-h2ucww', 'claude/project-thread-bxj3am', 'claude/project-thread-7bgxui', 'claude/project-thread-nv4w5c', 'claude/project-thread-n8ra6p']
+    branches: ['claude/project-thread-h2ucww', 'claude/project-thread-bxj3am', 'claude/project-thread-7bgxui', 'claude/project-thread-nv4w5c', 'claude/project-thread-n8ra6p', 'claude/project-thread-r889s2']
     paths: ['desktop/**', 'ui/**', 'licenses/**', '.github/workflows/pc-probe.yml']
   workflow_dispatch:
 permissions:
