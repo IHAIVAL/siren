@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.desktop.app
 
+import android.content.Context
 import android.os.SystemClock
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.ItemMenu
@@ -14,6 +15,7 @@ import com.oneuibook.siren.next.local.Focus
 import com.oneuibook.siren.next.local.LocalPlayback
 import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.local.LocalSound
+import com.oneuibook.siren.next.local.PlaceKept
 import com.oneuibook.siren.next.local.ReplayGain
 import com.oneuibook.siren.next.local.ofYtm
 import com.oneuibook.siren.next.playback.PlayOrder
@@ -43,6 +45,8 @@ internal fun PcApp.makeLocal() = LocalPlayback(store, folders, prefs,
     // (Windows lets every app sound beside the others)
     focus = object : Focus { override fun request() = true; override fun abandon() {} },
     clock = SystemClock::elapsedRealtime,
+    // (kept every few seconds: in a file of its own, as on the phone, and the one with the sign-ins and all settings is left alone)
+    place = getSharedPreferences(PlaceKept.FILE, Context.MODE_PRIVATE),
     quality = { t, done -> io.execute { val q = qualityOf(t); main.post { done(q) } } },
     sound = LocalSound(prefs) { uri, done ->
         // (a file of this PC's is a "net:" song, see PcLibrary)
