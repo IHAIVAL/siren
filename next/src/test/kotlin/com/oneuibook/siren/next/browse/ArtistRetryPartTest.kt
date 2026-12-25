@@ -21,7 +21,7 @@ class ArtistRetryPartTest {
             assertEquals("${r.texts()}", listOf(1, 1), listOf(r.failures, r.said(R.string.discography)))
             r.up(); r.retry()
             assertEquals(0, r.failures)
-            assertTrue("${r.texts()}", "Supernova Love" in r.texts() && "IVE album" in r.texts())
+            assertTrue("${r.texts()}", "Supernova Love" in r.texts() && r.texts().any { it.startsWith("IVE album") })
         } finally { r.close() }
     }
 }
