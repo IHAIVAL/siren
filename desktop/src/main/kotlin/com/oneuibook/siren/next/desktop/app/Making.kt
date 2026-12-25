@@ -2,6 +2,8 @@ package com.oneuibook.siren.next.desktop.app
 
 import android.os.SystemClock
 import com.oneuibook.siren.next.art.AlbumNotes
+import com.oneuibook.siren.next.art.AppleMotion
+import com.oneuibook.siren.next.art.AppleWeb
 import com.oneuibook.siren.next.art.CanvasStore
 import com.oneuibook.siren.next.art.MotionStore
 import com.oneuibook.siren.next.art.MyMotionStore
@@ -23,6 +25,8 @@ import com.oneuibook.siren.next.lyrics.LyricsTrail
 import com.oneuibook.siren.next.lyrics.MadePron
 import com.oneuibook.siren.next.lyrics.Misses
 import com.oneuibook.siren.next.lyrics.SyncPick
+import com.oneuibook.siren.next.playback.MediaClips
+import com.oneuibook.siren.next.settings.Looks
 import com.oneuibook.siren.next.spotify.UpNext
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
@@ -47,13 +51,43 @@ internal fun PcApp.makeArt() {
     art.artOf = { t -> myMotion.coverKey(t) }
     art.wideOf = { key -> myMotion.wideFile(key)?.let { folders.picture("file://" + it.path, TrackArtStore.MAX_COVER_PX) } }
     Images.swap = { u -> myMotion.albumCover(u) }
-    // (nothing plays a clip on the PC yet, so none is asked for)
-    val none = MotionStore.Look(null)
+    // (Canvas comes with a stage of its own)
     canvas = CanvasStore(File(cacheDir, CanvasStore.DIR), io, { null }, { CanvasStore.Mode.OFF }, { false })
-    motion = MotionStore(File(cacheDir, MotionStore.DIR), io, { none }, { none }, asking = { false })
-    motionArt = TrackArtStore(File(cacheDir, "motion_art"), io)
+    makeApple()
+}
+
+/** Apple Music's moving covers and its words of the albums, found without a sign-in: the phone's SirenApp, line for line. */
+private fun PcApp.makeApple() {
+    // (the Spotify account's store, else the one of the PC's own country)
+    val country = { runCatching { browse.spotify.saved("/me")?.optString("country") }.getOrNull()?.takeIf { it.length == 2 } ?: Locale.getDefault().country }
+    val language = { Locale.getDefault().language }
+    val findAlbum = { artist: String, name: String ->
+        val (id, why, retry) = AppleMotion.albumAnywhere(artist, name, country()) { a, n, c -> AppleWeb.searchAlbum(a, n, c) }
+        MotionStore.Look(id.ifEmpty { null }, why, retry)
+    }
+    // (none is asked for where nothing could show it)
+    val shows = { MediaClips.engine != null && prefs.getBoolean(Looks.APPLE_MOTION, true) }
+    motion = MotionStore(File(cacheDir, MotionStore.DIR), one("siren-moving"), albumOf = { t -> findAlbum(t.artist, t.album) },
+        squareOf = { album ->
+            val (url, why, retry) = AppleMotion.squareAnywhere(album, country()) { id, c -> AppleWeb.albumSquare(id, c, language()) }
+            MotionStore.Look(url, why, retry)
+        },
+        asking = shows, recordFile = File(filesDir, MotionStore.RECORD))
+    motionArt = TrackArtStore(File(cacheDir, "motion_art"), one("siren-moving-art"), one("siren-moving-cover"))
     motionArt.ownOnly = true
-    notes = AlbumNotes(File(filesDir, AlbumNotes.FILE), io, { _, _ -> none }, { Triple(null, "", false) }, asking = { false })
+    motionArt.local = { folders.picture(it, TrackArtStore.MAX_COVER_PX) }
+    motionArt.artOf = { t -> motion.ready.value[t.id]?.still?.let { "file://" + it.path + "?v=" + it.lastModified() } }
+    notes = AlbumNotes(File(filesDir, AlbumNotes.FILE), one("siren-notes"), albumOf = { key, find -> motion.appleAlbum(key, find) },
+        read = { id -> AppleWeb.album(id, country(), language()).first?.notes?.let { Triple(it, "", false) } ?: AppleMotion.pageNotes(id, country(), language()) })
+    followAlbumPage = { uri, artist, name, cover ->
+        val appleId = uri.removePrefix("apple:album:").takeIf { uri.startsWith("apple:album:") && it.isNotEmpty() && it.all(Char::isDigit) }
+        val find = { if (appleId != null) MotionStore.Look(appleId) else findAlbum(artist, name) }
+        if (appleId != null || MotionStore.byName(uri)) {
+            val key = MotionStore.pageKey(uri)
+            if (cover) motion.followPage(key, find)
+            notes.follow(key, find)
+        }
+    }
 }
 
 /** A song's ISRC from an answer of Spotify's already kept, or null. */
