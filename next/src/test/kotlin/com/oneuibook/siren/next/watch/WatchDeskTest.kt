@@ -199,6 +199,17 @@ class WatchDeskTest {
         assertEquals(1300L, WatchLyrics.of(sent.last { it.path == WatchWire.LYRICS }.bytes)!!.lines[0].startMs)
     }
 
+    /** The audit's WEAR-1: the watch lets go of a song's lyrics with the song, so they go again when it is back. */
+    @Test fun aSongComeBackToHasItsLyricsAgain() {
+        val a = WatchDesk.Words(listOf(LyricsTimeline.Shown(1000, 2000, "君", null, false, emptyList())), true, 0)
+        player.words = a; open(); assertEquals(1, paths().count { it == WatchWire.LYRICS })
+        sent.clear(); player.words = null; player.state.value = player.state.value.copy(track = track("b")); pass(WatchDesk.ART_WAIT_MS + 500)
+        assertEquals("ytm:b", sent.last { it.path == WatchWire.NOW }.now.key); assertFalse(WatchWire.LYRICS in paths())
+        sent.clear(); player.words = a; player.state.value = player.state.value.copy(track = track("a")); pass(WatchDesk.ART_WAIT_MS + 500)
+        assertEquals("ytm:a", WatchLyrics.of(sent.single { it.path == WatchWire.LYRICS }.bytes)!!.key)
+        assertTrue("after the song's name", paths().indexOf(WatchWire.LYRICS) > paths().indexOf(WatchWire.NOW))
+    }
+
     @Test fun aClosedALostAndASilentWatchAreLeft() {
         open(); assertTrue(desk.open)
         desk.ask("w", WatchAsk(WatchAsk.CLOSE)); assertFalse(desk.open)
