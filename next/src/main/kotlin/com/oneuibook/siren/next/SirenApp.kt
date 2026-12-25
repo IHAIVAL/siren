@@ -975,7 +975,7 @@ class SirenApp : Application() {
         if (!ci) dormant.whenAwake { runCatching {
             getSystemService(android.net.ConnectivityManager::class.java)?.registerDefaultNetworkCallback(
                 object : android.net.ConnectivityManager.NetworkCallback() {
-                    override fun onAvailable(network: android.net.Network) { main.post { if (dormant.awake) shared.onNetworkBack() } }
+                    override fun onAvailable(network: android.net.Network) { main.post { if (dormant.awake) { shared.onNetworkBack(); com.oneuibook.siren.next.spotify.SpotifyOpen.networkBack() } } }
                     // (the music servers are asked again; on mobile data alone, or on nothing, they are away at once)
                     override fun onCapabilitiesChanged(network: android.net.Network, c: android.net.NetworkCapabilities) {
                         if (dormant.awake) net.onNetwork(network,
@@ -985,6 +985,27 @@ class SirenApp : Application() {
                     override fun onLost(network: android.net.Network) { if (dormant.awake) net.onNetwork(null, false) }
                 })
         } }
+    }
+
+    /**
+     * A settings backup was read in: what holds a setting since the app started reads it again (the pages do as the activity
+     * is made anew, which follows). The rest reads its settings each time. Main thread.
+     */
+    fun settingsRestored() {
+        com.oneuibook.siren.next.settings.Looks.load(browse.prefs)
+        com.oneuibook.siren.next.settings.CanvasLook.load(browse.prefs)
+        browse.settingsAgain()
+        videos.again()
+        com.oneuibook.siren.next.output.WiredLossless.again()
+        lyricOffsets.again(listOfNotNull(store.value.track?.id) + store.value.upNext.take(1).map { it.id })
+        if (BuildConfig.TEST_APP) SpotifyWebDevice.setRest(browse.prefs.getBoolean(SpotifyWebDevice.PREF_REST, false))
+        // (the sound's own, the up-next list's, and albums in several discs as one)
+        local.soundChanged(); local.queueChanged()
+        library.reload()
+        lockLyrics.follow()
+        // (the lyrics in the file are on the disk now: they are read from there)
+        lyrics.reset(store.value, clearDisk = false)
+        browse.refresh++
     }
 
     /** The same song on another source ([com.oneuibook.siren.next.playback.SameSong]). */

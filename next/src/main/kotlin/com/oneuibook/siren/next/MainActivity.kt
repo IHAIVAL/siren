@@ -37,7 +37,7 @@ class MainActivity : ComponentActivity() {
         SpotifyWebDevice.starter = ::startDevice
         // (a lyric video that can only be watched plays under this window's views: lyrics/VideoWeb.kt)
         com.oneuibook.siren.next.lyrics.VideoWeb.activity = java.lang.ref.WeakReference(this)
-        handle(intent)
+        if (asksNow(savedInstanceState, intent)) handle(intent)
         com.oneuibook.siren.next.ci.Ci.handle(this, intent)
         // (no system click sound on taps: user card 12-19 17:48 KST, ui/Tap.kt QuietTaps)
         setContent { com.oneuibook.siren.next.ui.QuietTaps { AppShell(app) } }
@@ -63,6 +63,14 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val REQ_LOCAL = 41
+
+        /**
+         * Whether [i] asks for something as the activity is made. Android keeps what first opened it, a file or a search too,
+         * and gives it again with an activity it makes anew ([saved]) and with one opened from the recent apps: done already.
+         * (What is asked while Siren is there comes by [onNewIntent].)
+         */
+        internal fun asksNow(saved: Bundle?, i: Intent?): Boolean =
+            saved == null && i != null && i.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -152,6 +152,20 @@ class ArtistReleasesTest {
         assertTrue(ArtistLoad.last, ArtistLoad.last.endsWith("from api"))
     }
 
+    /** The audit's BROWSE1-4: nothing answered is an error the page can tell; an answer with nothing in it is not. */
+    @Test fun nothingAnsweredIsNotAnArtistWithNothing() {
+        val f = Fixtures("artist_unanswered")
+        f.spotify.web = Web().apply { on = false }
+        assertTrue(runCatching { ArtistLoad.top(f.spotify, vaundyItem()) }.isFailure)
+        assertTrue(runCatching { ArtistLoad.releases(f.spotify, vaundyItem()) }.isFailure)
+        // (one kind of three came: what there is)
+        f.ok(ArtistLoad.kindPath(vaundy, "single"), Fixtures.page(Fixtures.album("s1", "Vaundy single", "Vaundy", "single")))
+        assertEquals(listOf("Vaundy single"), ArtistLoad.releases(f.spotify, vaundyItem()).map { it.title })
+        // (an app Spotify gives no top songs to: the search's, none here)
+        f.ok(SpotifyBrowse.searchPath("track", "artist:\"Vaundy\""), "{\"tracks\":" + Fixtures.page() + "}")
+        assertEquals(emptyList<BrowseItem>(), ArtistLoad.top(f.spotify, vaundyItem()))
+    }
+
     // ---------------------------------------------------------------- A4
 
     @Test fun theListsKeptBeforeTheFixAreAskedAgainOnce() {

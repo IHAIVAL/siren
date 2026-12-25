@@ -22,7 +22,7 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
-import android.webkit.WebViewClient
+import com.oneuibook.siren.next.web.PageClient
 import org.json.JSONObject
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -554,7 +554,8 @@ object SpotifyOpen : WebCatalog {
         val trace = com.oneuibook.siren.next.playback.EventLogs.signIn
         trace.add("opened")
         var hinted = false
-        w.webViewClient = object : WebViewClient() {
+        w.webViewClient = object : PageClient() {
+            override fun gone(view: WebView) { trace.add("engine gone"); d.dismiss() }
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest?): Boolean {
                 if (req == null) return true
                 if (allowedInSignIn(req.url)) return false
@@ -639,6 +640,25 @@ object SpotifyOpen : WebCatalog {
 
     /** The page did not come up: asked again only after this (so screens do not wait half a minute each time). */
     @Volatile private var failedUntil = 0L
+    /** [giveUp] and no page since. */
+    @Volatile private var gaveUp = false
+    private const val AGAIN_MS = 60_000L
+
+    /** The page has not come up (or its engine is gone): it goes, and the first question after [AGAIN_MS] opens another. Main thread. */
+    private fun giveUp() {
+        gaveUp = true
+        failedUntil = System.currentTimeMillis() + AGAIN_MS
+        settle(false)
+        stop()
+    }
+
+    /** The phone is on a network again: a page that was given up is opened anew now, on screen, or with the next question. Main thread. */
+    fun networkBack() {
+        if (!gaveUp) return
+        gaveUp = false
+        failedUntil = 0L
+        if (onScreen) warm()
+    }
 
     private fun awaitReady(ms: Long): Boolean {
         if (ready && web != null) return true
@@ -694,9 +714,14 @@ object SpotifyOpen : WebCatalog {
         s.blockNetworkImage = true
         // (the phone's own user agent gets an "open the app" page with no session: the desktop one, as in the probe)
         s.userAgentString = desktopUa(s.userAgentString)
-        w.webViewClient = object : WebViewClient() {
+        w.webViewClient = object : PageClient() {
+            override fun gone(view: WebView) { if (web === view) giveUp() }
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest?): Boolean =
                 req == null || !shouldAllowNavigation(req.url)
+            override fun onReceivedError(view: WebView, req: WebResourceRequest?, err: android.webkit.WebResourceError?) {
+                // (no network, most of all: nothing will come of this page)
+                if (req?.isForMainFrame == true) MAIN.post { if (web === view && !ready) giveUp() }
+            }
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                 view.evaluateJavascript(HOOK, null)
             }
@@ -728,13 +753,14 @@ object SpotifyOpen : WebCatalog {
             if (web !== w) return@evaluateJavascript
             if (v != null && v.contains("y")) {
                 ready = true
+                gaveUp = false
                 readyAt = System.currentTimeMillis()
                 loading(false)
                 settle(true)
                 learnAtStart(w)
                 return@evaluateJavascript
             }
-            if (n >= 60) { loading(false); settle(false); return@evaluateJavascript }
+            if (n >= 60) { giveUp(); return@evaluateJavascript }
             // (its first queries may have gone out before the watch was in: a search page makes it ask again)
             if (n == 16) w.evaluateJavascript(go("/search"), null)
             MAIN.postDelayed({ checkReady(n + 1) }, 500)
