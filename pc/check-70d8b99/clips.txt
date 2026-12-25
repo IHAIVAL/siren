@@ -1,0 +1,17 @@
+read: Probe(mime=video/avc, w=480, h=480, ms=3200, frames=96, hdr=false, bytes=7381, plays=true), [], null
+in the panel: 30.0 a second
+red 18189, blue 18189, red over blue: true, changed 36134
+over the whole window: 30.0 a second
+after the graphics card was lost: 30.0 a second
+minimized: 0.0 a second
+back again: 30.0 a second
+under another window: 0.0 a second
+in sight again: 30.0 a second
+paused: 0.0 a second
+clips: opens 2, errors 0, reopened 0, surface back 0, open 0, 480x480 as 270x270, 2.6 ms a picture (at most 129), 456 shown, 0 late
+frames, one stays 15.6 ms on the screen:
+  page: 49 in 8 goes, middle 27.5, 95 % 171.5, longest 1220.5 ms, 18 over 31.3 (thread held 2, made 8, drawn 8)
+  drag: 62 in 2 goes, middle 16.0, 95 % 32.0, longest 37.3 ms, 5 over 31.3 (thread held 0, made 0, drawn 5)
+  scroll: 17 in 1 goes, middle 16.0, 95 % 51.0, longest 50.8 ms, 2 over 31.3 (thread held 0, made 0, drawn 2)
+  still for 22 s: 75 frames; while a song played, 15 s: 523
+  the longest: 1220.5 page (held 1028.4, made 2.7, drawn 189.4), 237.8 page (held 0.5, made 223.8, drawn 13.5), 171.4 page (held 0.9, made 97.3, drawn 73.1), 166.3 page (held 0.0, made 0.0, drawn 166.3), 119.9 page (held 55.9, made 24.6, drawn 39.4)

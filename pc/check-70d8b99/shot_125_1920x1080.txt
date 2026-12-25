@@ -1,0 +1,56 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.9.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1524x858 dp, 1905x1073 px, scale 1.25, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 135, libraries 141, settings 823, library 875, players 897, window 1243, own songs 1261, first page 1294 ms; classes read ahead: yes; the last to the first page: 1294 ms
+frames, one stays 15.6 ms on the screen:
+  page: 38 in 6 goes, middle 38.0, 95 % 117.5, longest 145.8 ms, 28 over 31.3 (thread held 1, made 6, drawn 21)
+  scroll: 293 in 6 goes, middle 17.0, 95 % 33.0, longest 73.0 ms, 73 over 31.3 (thread held 1, made 0, drawn 72)
+  still for 42 s: 218 frames; while a song played, 0 s: 0
+  the longest: 145.8 page (held 1.0, made 106.7, drawn 38.0), 117.4 page (held 1.4, made 1.0, drawn 115.1), 116.2 page (held 5.3, made 98.0, drawn 12.8), 115.0 page (held 74.7, made 14.5, drawn 25.8), 93.6 page (held 1.2, made 46.7, drawn 45.7)
+the window's thread was held over 50 ms while it started: 3 times, 841 ms, longest 438 ms
+  120 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms BIcons.draw < Paint.getSkia$siren_desktop
+  30 ms MakingKt.makeLyrics < VerifyAccess.isClassAccessible
+  30 ms SirenWindowKt.SirenWindow < FileInputStream.read
+  30 ms WindowsPath.parse < WindowsPathParser.normalize
+  30 ms WWindowPeer.show < WComponentPeer.pShow
+  30 ms DisposableEffectImpl.onRemembered < ComposeWindow.setContent
+  30 ms ShellKt.Side < LambdaProxyClassArchive.findFromArchive
+  30 ms ShellKt.gone < MemberName.hashCode
+  30 ms FieldsKt.Field < ScrollableKt.scrollable
+the window's thread was held over 50 ms since then: 8 times, 770 ms, longest 138 ms
+  30 ms ShellKt.gone < GapAnchor.toIndexFor
+  30 ms ParagraphBuilder.textStyleToParagraphStyle < ParagraphStyleKt.ParagraphStyle_nMake
+  30 ms PcFilesKt.swapIn < WindowsNativeDispatcher.MoveFileEx0
+  30 ms GraphicsLayer.setRoundRectOutline < Float.intBitsToFloat
+  30 ms UniffiLib.uniffi_siren_ffi_fn_func_artist_title
+  30 ms DroppedKt.dropped < TimSort.countRunAndMakeAscending
+  30 ms BoxMeasurePolicy.measure_3p2s80s < BoxKt.getBoxChildDataNode
+  30 ms LayoutNode.invalidateSemantics$org_jetbrains_compose_ui_ui < LayoutNode.calculateSemanticsConfiguration
+  30 ms NodeCoordinator.placeAt < NodeCoordinator.updateLayerBlock
+  30 ms LiveMark.draw < BitmapPainter.getIntrinsicSize
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 88, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, the last cover that does not move: album: written down as none
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

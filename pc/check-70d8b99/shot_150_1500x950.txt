@@ -1,0 +1,56 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.9.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver; the card was lost 1 times: removed (0x887a0005)
+window: 990x628 dp, 1485x942 px, scale 1.50, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 136, libraries 140, settings 858, library 910, players 932, window 1305, own songs 1367, first page 1440 ms; classes read ahead: yes; the last to the first page: 1440 ms
+frames, one stays 15.6 ms on the screen:
+  page: 56 in 8 goes, middle 30.5, 95 % 134.5, longest 240.5 ms, 26 over 31.3 (thread held 1, made 7, drawn 18)
+  scroll: 306 in 6 goes, middle 17.0, 95 % 32.5, longest 46.8 ms, 73 over 31.3 (thread held 0, made 0, drawn 73)
+  still for 55 s: 358 frames; while a song played, 0 s: 0
+  the longest: 240.5 page (held 39.9, made 3.0, drawn 197.7), 171.3 page (held 0.0, made 0.0, drawn 171.3), 134.2 page (held 0.8, made 1.9, drawn 131.5), 128.2 page (held 0.2, made 1.5, drawn 126.5), 122.5 page (held 0.4, made 1.2, drawn 120.9)
+the window's thread was held over 50 ms while it started: 3 times, 896 ms, longest 462 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms BuiltinClassLoader.loadClass < ClassLoader.findLoadedClass0
+  30 ms SirenWindowKt.SirenWindow < Reference.refersTo0
+  30 ms ButtonsKt.IconButton
+  30 ms MethodHandles.findConstructor < MethodHandles.checkAccess
+  30 ms UniffiLib.ffi_siren_ffi_rustbuffer_alloc < ConcurrentHashMap.transfer
+  30 ms WWindowPeer.show < WComponentPeer.pShow
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms LayoutNode.attach$org_jetbrains_compose_ui_ui < NodeKindKt.autoInvalidateNodeIncludingDelegates
+  30 ms AlbumWashKt.rememberWash < Oklab.getMinValue
+the window's thread was held over 50 ms since then: 13 times, 1088 ms, longest 240 ms
+  150 ms LostCard._init_ < DirectContextKt._nFlushAndSubmit
+  30 ms BIcons.render < Class.getSimpleName
+  30 ms PaddingNode.measure < HashMap.isEmpty
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_phone_pause_now < Frame.execute
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms InvocationEvent.<init> < AccessController.getStackAccessControlContext
+  30 ms PlayerStore.changed < Concurrent_commonKt.getValue
+  30 ms OwnerSnapshotObserver.clearInvalidObservations$org_jetbrains_compose_ui_ui < OwnerSnapshotObserver.clearInvalidObservations
+  30 ms SubcompositionKt.createSubcomposition < CompositionImpl.createChangeList
+  30 ms DefaultUiApplier.insertBottomUp < MutableVectorWithMutationTracking.add
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 88, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, the last cover that does not move: album: written down as none
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

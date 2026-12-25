@@ -1,0 +1,56 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.9.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1904x1072 dp, 1904x1072 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 131, libraries 137, settings 823, library 875, players 900, window 1258, own songs 1276, first page 1310 ms; classes read ahead: yes; the last to the first page: 1310 ms
+frames, one stays 15.6 ms on the screen:
+  page: 39 in 6 goes, middle 32.0, 95 % 143.5, longest 153.0 ms, 24 over 31.3 (thread held 0, made 5, drawn 19)
+  scroll: 304 in 6 goes, middle 16.5, 95 % 32.5, longest 56.0 ms, 64 over 31.3 (thread held 1, made 0, drawn 63)
+  still for 43 s: 219 frames; while a song played, 0 s: 0
+  the longest: 153.0 page (held 0.4, made 0.9, drawn 151.7), 143.3 page (held 1.1, made 113.5, drawn 28.6), 134.6 page (held 1.2, made 4.4, drawn 129.0), 123.1 page (held 1.9, made 107.4, drawn 13.8), 87.0 page (held 0.4, made 2.5, drawn 84.2)
+the window's thread was held over 50 ms while it started: 3 times, 848 ms, longest 453 ms
+  90 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms UnifiedRow.<clinit>
+  30 ms FfiConverterTypeGoogleLinks.lower
+  30 ms SkikoInside.device < StringBuilder.<init>
+  30 ms LayoutNode.applyModifier < NodeKindKt.<clinit>
+  30 ms ShellKt.gone < Arrays.copyOf
+  30 ms NodeKindKt.calculateNodeKindSetFromIncludingDelegates < Object.hashCode
+  30 ms TopRowKt.SearchField
+  30 ms Opening.Frame < SubcomposeLayoutState.<init>
+  30 ms NodeCoordinator.<clinit> < BuiltinClassLoader.loadClass
+the window's thread was held over 50 ms since then: 8 times, 768 ms, longest 142 ms
+  30 ms BIcons.render < Canvas.drawCircle
+  30 ms PaddingNode.measure < NodeCoordinator.onMeasureResultChanged
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_play_phone < ClassLoader.defineClass0
+  30 ms PaddingNode.measure_3p2s80s < Placeable.access$getParentLayoutDirection
+  30 ms ShellKt.gone < ParagraphLayouter.<init>
+  30 ms LyricsAcc.breaksAnywhere < Character.<clinit>
+  30 ms ParagraphLayouter.layoutParagraph < WeakKeysCache.access$getCache$p
+  30 ms ShellKt.gone < Placeable.setMeasurementConstraints
+  30 ms ShellKt.gone < Constraints.getHasFixedHeight
+  30 ms LocalPlayback.later < MethodHandleNatives.resolve
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 88, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, the last cover that does not move: album: written down as none
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

@@ -1,0 +1,56 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.9.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver; the card was lost 1 times: removed (0x887a0005)
+window: 1188x754 dp, 1485x943 px, scale 1.25, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 134, libraries 140, settings 897, library 944, players 970, window 1377, own songs 1396, first page 1441 ms; classes read ahead: yes; the last to the first page: 1441 ms
+frames, one stays 15.6 ms on the screen:
+  page: 58 in 8 goes, middle 31.5, 95 % 125.5, longest 234.1 ms, 31 over 31.3 (thread held 0, made 8, drawn 23)
+  scroll: 312 in 6 goes, middle 16.5, 95 % 32.5, longest 47.7 ms, 53 over 31.3 (thread held 0, made 0, drawn 53)
+  still for 56 s: 361 frames; while a song played, 0 s: 0
+  the longest: 234.1 page (held 47.9, made 1.0, drawn 185.3), 135.9 page (held 1.9, made 100.3, drawn 33.7), 125.0 page (held 0.2, made 1.9, drawn 123.0), 119.9 page (held 0.4, made 1.0, drawn 118.5), 115.6 page (held 0.7, made 62.5, drawn 52.4)
+the window's thread was held over 50 ms while it started: 3 times, 957 ms, longest 495 ms
+  90 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms ShellKt.Follow
+  30 ms Expect_jvmKt.invokeComposable < Wrapper_skikoKt.setContent
+  30 ms SirenWindowKt.SirenWindow < ClassLoader.findLoadedClass0
+  30 ms InnerClassLambdaMetafactory.buildCallSite < LambdaProxyClassArchive.findFromArchive
+  30 ms SkikoInside.device < ImmutableCollections.iterator
+  30 ms ShellKt.gone < ArrayList.<init>
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms PlayRouter.<init>
+  30 ms ConcurrentHashMap.get < Arrays.hashCode
+the window's thread was held over 50 ms since then: 11 times, 1044 ms, longest 234 ms
+  150 ms LostCard._init_ < DirectContextKt._nFlushAndSubmit
+  30 ms SkikoInside.anew < Direct3DRenderer.createDirectXDevice
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms InvocationEvent.<init> < AccessController.getStackAccessControlContext
+  30 ms ShellKt.gone < FontKt._nGetMetrics
+  30 ms ShellKt.gone < Paragraph.getHeight
+  30 ms ShellKt.gone < GapComposer.doCompose
+  30 ms MotionStore.follow < Thread.start0
+  30 ms WindowButtonsKt.WindowButtons_OadGlvw < WComponentPeer.getLocationOnScreen
+  30 ms LyricsViewKt.LyricsPage < KaraokeLyricsViewKt.KaraokeLyricsView
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 88, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, the last cover that does not move: album: written down as none
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none
