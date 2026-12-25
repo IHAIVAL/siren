@@ -39,6 +39,7 @@ import com.oneuibook.siren.next.ytm.YtmCatalog
 import com.oneuibook.siren.next.ytm.YtmItx
 import com.oneuibook.siren.next.ytm.YtmStream
 import com.sun.jna.Memory
+import com.sun.jna.NativeLibrary
 import com.sun.jna.Pointer
 import java.awt.Color
 import java.awt.Frame
@@ -591,23 +592,34 @@ class SelfCheck(private val app: PcApp, private val out: File) {
     }
 
     /**
-     * Spotify's sign-in for that page: its window opens on Spotify's own page, goes to no other site, and is gone once the user signs
-     * out. Nobody signs in here.
+     * Spotify's sign-in for that page: its window opens on Spotify's own page and in front of the app's, goes to no other site, and is
+     * gone once the user signs out. Nobody signs in here.
      */
     private suspend fun webSignIn() {
         val web = app.spotifyOpen
-        onWindow { web.signIn("Siren", {}) { wrong += "Spotify's web sign-in: $it" } }
+        val title = "Siren: Spotify's web sign-in"
+        onWindow { web.signIn(title, {}) { wrong += "Spotify's web sign-in: $it" } }
         waitFor(30) { "accounts.spotify.com" in web.line() }
         delay(3000)
         screen("web_sign_in")
         val open = web.line()
+        val front = inFront()
         web.signOut()
         waitFor(10) { "> closed" in web.line() }
-        File(out, "web_sign_in.txt").writeText("$open\n${web.line()}\n")
+        File(out, "web_sign_in.txt").writeText("$open\nin front: $front\n${web.line()}\n")
         if ("sign-in: accounts.spotify.com" !in open || "refused" in open.substringAfter("sign-in: ").substringBefore(", ")) wrong += "Spotify's web sign-in did not open: $open"
+        if (front != title) wrong += "Spotify's web sign-in is not in front of the app: $front"
         if ("> closed" !in web.line()) wrong += "Spotify's web sign-in stays open: ${web.line()}"
         if (web.signedIn.value) wrong += "signed in to Spotify's web page, with nobody there"
     }
+
+    /** The title of the window Windows has in front. */
+    private fun inFront(): String = runCatching {
+        val user = NativeLibrary.getInstance("user32")
+        val text = Memory(512)
+        val n = user.getFunction("GetWindowTextW").invokeInt(arrayOf(user.getFunction("GetForegroundWindow").invokePointer(arrayOf()), text, 256))
+        if (n > 0) text.getWideString(0) else ""
+    }.getOrElse { "$it" }
 
     /** The app's record of itself, which is all that somebody whose PC is slow can send: it has to have seen the start, the wheel and what draws. */
     private fun measured() {
