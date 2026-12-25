@@ -1,0 +1,58 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.10.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1270x715 dp, 1905x1073 px, scale 1.50, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 139, libraries 145, settings 970, library 1023, players 1052, window 1433, own songs 1503, first page 1578 ms; classes read ahead: yes; the last to the first page: 1578 ms
+frames, one stays 15.6 ms on the screen:
+  page: 37 in 6 goes, middle 40.5, 95 % 145.0, longest 182.0 ms, 25 over 31.3 (thread held 1, made 6, drawn 18)
+  scroll: 287 in 6 goes, middle 18.0, 95 % 32.5, longest 46.3 ms, 73 over 31.3 (thread held 1, made 0, drawn 72)
+  still for 43 s: 216 frames; while a song played, 0 s: 1
+  the longest: 182.0 page (held 0.0, made 0.0, drawn 182.0), 145.0 page (held 70.6, made 13.2, drawn 61.2), 139.2 page (held 0.0, made 0.0, drawn 139.2), 131.4 page (held 0.4, made 1.2, drawn 129.8), 112.1 page (held 1.2, made 71.0, drawn 39.9)
+the window's thread was held over 50 ms while it started: 4 times, 982 ms, longest 481 ms
+  120 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms ShellKt.gone < SnapshotStateObserver.observeReads
+  30 ms SirenWindowKt.SirenWindow < Class.isInterface
+  30 ms InnerClassLambdaMetafactory.spinInnerClass < SymbolTable.getConstantPoolLength
+  30 ms FieldsKt.Decoration < FixupList.updateNode
+  30 ms CancellableContinuationImpl.getResult < DispatchedContinuation.get_reusableCancellableContinuation$volatile$FU
+  30 ms UniffiLib.ffi_siren_ffi_rustbuffer_alloc < Structure.read
+  30 ms MethodTypeForm.findForm < Object.clone
+  30 ms WComponentPeer.updateCursorImmediately < WGlobalCursorManager.findHeavyweightUnderCursor
+  30 ms SirenWindowKt.SirenWindow < Win32FontManager.populateHardcodedFileNameMap
+the window's thread was held over 50 ms since then: 9 times, 757 ms, longest 142 ms
+  30 ms ShellKt.gone < DerivedSnapshotState.readableHash
+  30 ms MeasurePassDelegate.onNodePlaced$org_jetbrains_compose_ui_ui < RectManager.outerToInnerOffset
+  30 ms Stage.fxState < MethodHandleNatives.resolve
+  30 ms LyricsAcc.breaksAnywhere < Character.<clinit>
+  30 ms UniffiLib.ffi_siren_ffi_rustbuffer_alloc < Pointer.read
+  30 ms PageKt.melt_RPmYEkk < Gradient.<init>
+  30 ms SkikoParagraph.paint < ParagraphKt._nPaint
+  30 ms CanvasLayersComposeSceneImpl.processHover < HitPathTracker.addHitPath
+  30 ms SkiaBackedPaint_skikoKt.asComposePaint < BlendMode.getSrcOver
+  30 ms Placeable.placeRelative$default < LayoutModifierNodeCoordinator.placeAt
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 88, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, the last cover that does not move: album: written down as none
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none
