@@ -975,9 +975,21 @@ impl Brain {
             if self.shell.look(v).playing {
                 self.shell.pause(v);
             }
+            self.when_opened(v, false);
             self.full(v);
         }
         self.phone_sync();
+    }
+
+    /// Whether the song asked for plays once it is there; nothing when it is there already.
+    fn when_opened(&mut self, v: u64, on: bool) {
+        if let Some(Opened {
+            role: Role::Asked { play, .. },
+            ready: false,
+        }) = self.phone.opened.get_mut(&v)
+        {
+            *play = on;
+        }
     }
 
     /// Spotify plays: this player stops and gives the focus up.
@@ -1056,6 +1068,7 @@ impl Brain {
                 self.ramp_in(v);
             }
             if !self.shell.look(v).playing {
+                self.when_opened(v, true);
                 self.shell.start(v);
             }
             self.ensure_ticker();
