@@ -170,7 +170,7 @@ private fun albumLine(lib: LocalLibrary?, tracks: List<LocalSong>): String {
 @Composable
 private fun AlbumChips(m: BrowseModel, item: BrowseItem, tracks: List<LocalSong>, sort: MutableState<String>) {
     val covers = albumCovers(m, item, tracks)
-    LocalChips(ALBUM_SORT, sort, tracks.mapNotNull { it.net }) {
+    LocalChips(ALBUM_SORT, sort, tracks.mapNotNull { it.server }) {
         for ((label, does) in covers) item { Chip(stringResource(label), false, does) }
     }
 }
@@ -224,14 +224,14 @@ internal fun LocalArtistPage(m: BrowseModel, a: BrowseActions, group: BrowseItem
         val does = localDoes(a, tracks, item)
         val net = com.oneuibook.siren.next.settings.netMusic()
         TablePage(m, a, item.title, padding, t, does, { it.item.id in checks }, list = state, washed = false,
-            before = { places(m, a, item, items, centred = true); item(key = "find") { FindRow(t, net, tracks.mapNotNull { it.net }) } },
+            before = { places(m, a, item, items, centred = true); item(key = "find") { FindRow(t, net, tracks.mapNotNull { it.server }) } },
             after = { if (about != null) item(key = "about") { ArtistAbout(about) } }) { hero({ t.playAll(does) }, { t.shuffle(does) }) }
         return
     }
     PageFrame(item.title, padding, onBack = { m.back() }, state = state, fullBleed = true) {
         item(key = "hero") { hero({ play(null, false) }, { play(null, true) }) }
         places(m, a, item, items, centred = true)
-        item(key = "sorts") { Box(Modifier.testTag(LocalPages.TAG_LIST)) { LocalChips(LIST_SORT, sort, tracks.mapNotNull { it.net }) } }
+        item(key = "sorts") { Box(Modifier.testTag(LocalPages.TAG_LIST)) { LocalChips(LIST_SORT, sort, tracks.mapNotNull { it.server }) } }
         itemsIndexed(items, key = { _, it -> it.id }) { i, it -> TrackRow(it, it.id in checks, { play(i, false) }) }
         if (about != null) item(key = "about") { ArtistAbout(about) }
     }
