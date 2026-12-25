@@ -34,6 +34,7 @@ import com.oneuibook.siren.next.browse.SquircleShape
 import com.oneuibook.siren.next.desktop.design.Chevron
 import com.oneuibook.siren.next.desktop.design.GlyphButton
 import com.oneuibook.siren.next.desktop.design.IconButton
+import com.oneuibook.siren.next.desktop.design.LocalGlass
 import com.oneuibook.siren.next.desktop.design.STRONG
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.Slider
@@ -71,6 +72,7 @@ internal fun PlayBar(p: Player, s: PlayerState, time: PlayTime, w: Float) {
     val edge = if (quality) (if (short) 436f else 464f) else if (!short) 344f else if (tabs) 320f else 256f
     val mid = (w - edge * 2f).coerceIn(220f, 520f)
     val soft = look.text2
+    val rail = look.text.copy(alpha = if (LocalGlass.current != null) 0.24f else 0.14f)
     // (what a double click's first press shut or opened is as it was, under the whole window)
     var was by remember { mutableStateOf<PanelTab?>(null) }
     Box(Modifier.fillMaxWidth().height(Sizes.BAR.dp).testTag(TAG_BAR)) {
@@ -88,11 +90,11 @@ internal fun PlayBar(p: Player, s: PlayerState, time: PlayTime, w: Float) {
         }
         Column(Modifier.align(Alignment.Center).width(mid.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Controls(p, s, look.text, soft, look.accent, look.text, look.bg, 36, 22) }
-            SeekRow(p, s, time, look.accent, look.text.copy(alpha = 0.14f), soft, Modifier.padding(top = 2.dp))
+            SeekRow(p, s, time, look.accent, rail, soft, Modifier.padding(top = 2.dp))
         }
         Row(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (quality) QualityTag(p, s, soft, Modifier.padding(end = 6.dp))
-            Tail(p, s, look.text, soft, look.accent, look.text.copy(alpha = 0.14f), if (short) 56 else 84, tabs = tabs)
+            Tail(p, s, look.text, soft, look.accent, rail, if (short) 56 else 84, tabs = tabs)
             IconButton(BIcon.EXPAND, stringResource(R.string.pc_whole), Modifier.padding(start = 6.dp), ink = look.text, size = 16) { if (t != null) p.shell.whole(true) }
         }
     }

@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposeImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.asSkiaBitmap
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.IntOffset
@@ -69,7 +70,7 @@ internal val LocalGlass = compositionLocalOf<GlassGround?> { null }
 
 internal object GlassMaking {
     /** The brightest a dark theme's ground gets, the darkest a light one's: the quieter letters keep 4.5 to 1 on it. */
-    private const val DARK_MOST = 0.075
+    private const val DARK_MOST = 0.055
     private const val LIGHT_LEAST = 0.52
     private const val LONGEST = 1080
 
@@ -79,7 +80,7 @@ internal object GlassMaking {
         val h = (room.height / k).roundToInt().coerceAtLeast(16)
         val from = Image.makeFromBitmap(cover)
         fun one(soft: Float, colour: Float, veil: Float) = veiled(blurred(from, w, h, soft, colour), dark, veil).asComposeImageBitmap()
-        return GlassGround(one(0.045f, 1.35f, if (dark) 0.38f else 0.30f), one(0.10f, 1.6f, if (dark) 0.30f else 0.36f), room, dark)
+        return GlassGround(one(0.045f, if (dark) 1.2f else 1.35f, if (dark) 0.40f else 0.30f), one(0.10f, if (dark) 1.35f else 1.6f, if (dark) 0.32f else 0.36f), room, dark)
     }
 
     /** The cover over all of [w]×[h] and a little more, blurred by [soft] of the longer side. */
@@ -153,6 +154,9 @@ internal fun Modifier.pane(shape: Shape, tint: Color, rim: Boolean = true): Modi
 /** A field's or a small button's ground: [plain], and on glass a little light. */
 @Composable
 internal fun Look.onGlass(plain: Color): Color = if (LocalGlass.current == null) plain else if (dark) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.60f)
+
+/** The accent over a cover's colours, which may be its own: lighter on a dark one, deeper on a light one, by [much]. */
+internal fun glassAccent(accent: Color, dark: Boolean, much: Float) = lerp(accent, if (dark) Color.White else Color.Black, if (dark) much else much * 0.6f)
 
 /** The quieter letters over a cover: nearer to the full ones than on a plain ground. */
 internal fun glassSecond(dark: Boolean) = if (dark) Color(0xFFC6C6CC) else Color(0xFF47474C)

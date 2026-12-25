@@ -22,7 +22,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
+        id: cache
         with:
           path: |
             ~/.gradle/caches
@@ -42,6 +43,17 @@ jobs:
           rm -rf mockup/pc-glass/out
           set -o pipefail
           ./gradlew --no-daemon -p desktop test --tests '*PcGlassTest*' 2>&1 | tee "$RUNNER_TEMP/log.txt"
+      # (after a failed drawing too: the core alone takes ten minutes)
+      - uses: actions/cache/save@v4
+        if: (!cancelled()) && steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.cargo/registry
+            core/target
+            desktop/native/target
+          key: ${{ steps.cache.outputs.cache-primary-key }}
       - name: Hand over
         if: always()
         run: |

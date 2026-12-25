@@ -61,7 +61,7 @@ class PcGlassTest : PcDrawRig() {
                 if (!rows) continue
                 ui { app.shell.open(PanelTab.LYRICS); app.browse.show(Tab.HOME, listOf(Route.Detail(list))) }
                 pic("_", 2f)
-                find(TAG_PAGE).let { at -> repeat(5) { mouse(PointerEventType.Scroll, at.center.x, at.center.y, wheel = 1f); pic("_", 0.1f) } }
+                find(TAG_PAGE).let { at -> mouse(PointerEventType.Scroll, at.center.x, at.center.y, wheel = -60f); pic("_", 0.8f); repeat(5) { mouse(PointerEventType.Scroll, at.center.x, at.center.y, wheel = 1f); pic("_", 0.1f) } }
                 mouse(PointerEventType.Move, 2f, 2f)
                 jpg("${name}_rows", 1.5f)
             }

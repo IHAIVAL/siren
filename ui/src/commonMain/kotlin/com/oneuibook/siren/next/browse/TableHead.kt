@@ -113,7 +113,7 @@ internal class TableTop(val t: TrackTable, val title: String, val side: Dp, val 
 private fun TableStrip(top: TableTop, state: LazyListState) {
     val look = LocalLook.current
     val up by remember(top) { computedStateOf { top.fold() > 0f } }
-    if (up) Row(Modifier.fillMaxWidth().height(TableTop.STRIP_DP.dp).graphicsLayer { alpha = top.fold() }.background(look.bg).scrollable(state, Orientation.Vertical, reverseDirection = true)
+    if (up) Row(Modifier.fillMaxWidth().height(TableTop.STRIP_DP.dp).graphicsLayer { alpha = top.fold() }.then(LocalSheetGround.current?.invoke(Modifier) ?: Modifier.background(look.bg)).scrollable(state, Orientation.Vertical, reverseDirection = true)
         .testTag(TAG_DESK_STRIP).padding(start = top.side + 12.dp, end = top.side + 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             val play = stringResource(R.string.play)
