@@ -84,6 +84,15 @@ class SpotifyOpenAgainTest {
         error(main = true); assertNull(page())
     }
 
+    @Test fun itsEngineGoneItIsOpenedAgainToo() {
+        val w = page()!!
+        assertTrue("the app stays", shadowOf(w).webViewClient.onRenderProcessGone(w, null)); pass(1)
+        assertNull(page())
+        set("failedUntil", 0L)
+        assertTrue(open.waits(album)); pass(1)
+        assertEquals(2, Page.loads.size)
+    }
+
     private class Request(private val main: Boolean) : WebResourceRequest {
         override fun getUrl(): Uri = Uri.parse("https://open.spotify.com/")
         override fun isForMainFrame() = main

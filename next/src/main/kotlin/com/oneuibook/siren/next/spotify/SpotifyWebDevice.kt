@@ -16,8 +16,8 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import com.oneuibook.siren.next.web.PageClient
 import java.io.File
 import java.io.FileInputStream
 import java.net.HttpURLConnection
@@ -127,6 +127,9 @@ object SpotifyWebDevice : InAppDevice {
     @Volatile private var restOn = false
     /** The page's last word: a song plays on it. */
     private var pagePlays = false
+    /** What it last said of its song, and when (elapsedRealtime). */
+    private var lastState: SdkState? = null
+    private var lastStateAt = 0L
     /** Since when nothing has played on it (elapsedRealtime). */
     private var idleSince = 0L
     /** Since when it rests; 0: awake. */
@@ -166,6 +169,13 @@ object SpotifyWebDevice : InAppDevice {
         restsSince = 0L
         InAppTrace.rests.add("awake")
         web?.let { runCatching { it.onResume() } }
+    }
+
+    /** What the page says of its song. Main thread. */
+    internal fun said(s: SdkState) {
+        lastState = s
+        lastStateAt = android.os.SystemClock.elapsedRealtime()
+        heard(!s.paused)
     }
 
     /** The page says whether a song plays on it (null: it has none, playback left it). Main thread. */
@@ -301,7 +311,9 @@ object SpotifyWebDevice : InAppDevice {
             domStorageEnabled = true
             mediaPlaybackRequiresUserGesture = false
         }
-        w.webViewClient = object : WebViewClient() {
+        w.webViewClient = object : PageClient() {
+            override fun gone(view: WebView) { if (web === view) pageGone() }
+
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean =
                 !WebPlaybackGuard.allowNavigation(req.isForMainFrame, req.url)
 
@@ -425,8 +437,28 @@ object SpotifyWebDevice : InAppDevice {
 
     fun stop() {
         unregisterNetworkCallback()
+        web?.evaluateJavascript("window.sirenPlayer && window.sirenPlayer.disconnect()", null)
+        letGo()
+    }
+
+    /**
+     * The page's engine is gone, and the song with it: the player is told that it stopped where it was, and the next play
+     * makes a new page ([wake]).
+     */
+    private fun pageGone() {
+        InAppTrace.rests.add("the page's engine is gone")
+        com.oneuibook.siren.next.playback.HeavyPages.onInAppGone()
+        val now = android.os.SystemClock.elapsedRealtime()
+        val s = lastState?.takeIf { !it.paused }
+        if (s != null) listener?.onState(s.copy(paused = true, positionMs = (s.positionMs + now - lastStateAt).coerceAtMost(maxOf(s.durationMs, s.positionMs))))
+        val id = deviceId
+        unregisterNetworkCallback()
+        letGo()
+        if (id != null) listener?.onNotReady(id)
+    }
+
+    private fun letGo() {
         val w = web ?: return
-        w.evaluateJavascript("window.sirenPlayer && window.sirenPlayer.disconnect()", null)
         (w.parent as? ViewGroup)?.removeView(w)
         w.destroy()
         web = null
@@ -435,6 +467,7 @@ object SpotifyWebDevice : InAppDevice {
         activated = false
         main.removeCallbacks(goToRest)
         restsSince = 0L; pagePlays = false; idleSince = 0L
+        lastState = null
     }
 
     private fun attach(activity: Activity, w: WebView) {
@@ -585,7 +618,7 @@ object SpotifyWebDevice : InAppDevice {
                 com.oneuibook.siren.next.ci.Ci.note("sdk paused=${s.paused} pos=${s.positionMs}")
             }
             main.post {
-                heard(!s.paused)
+                said(s)
                 // the new song runs (another id, or the same one from the top): the level back up
                 if (fadeInPending && !s.paused && (s.trackId != fadeFromId || s.positionMs < 2000)) main.postDelayed({ fadeIn() }, 40)
                 if (aloneAt > 0 && !s.paused && s.positionMs > 0) { onAlone("playing after " + sinceAlone() + " ms"); aloneAt = 0L }
@@ -596,7 +629,7 @@ object SpotifyWebDevice : InAppDevice {
         @JavascriptInterface fun onNoState(n: String?) {
             if (!ok(n)) return
             com.oneuibook.siren.next.playback.HeavyPages.onInAppGone()
-            main.post { heard(null); listener?.onNoState() }
+            main.post { heard(null); lastState = null; listener?.onNoState() }
         }
 
         /** (2.0.1 b69 P1) The page's heartbeat: its longest stand-still in the last 10 s. */

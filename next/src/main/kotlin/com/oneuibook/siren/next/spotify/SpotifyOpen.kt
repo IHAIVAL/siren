@@ -22,7 +22,7 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
-import android.webkit.WebViewClient
+import com.oneuibook.siren.next.web.PageClient
 import org.json.JSONObject
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -554,7 +554,8 @@ object SpotifyOpen : WebCatalog {
         val trace = com.oneuibook.siren.next.playback.EventLogs.signIn
         trace.add("opened")
         var hinted = false
-        w.webViewClient = object : WebViewClient() {
+        w.webViewClient = object : PageClient() {
+            override fun gone(view: WebView) { trace.add("engine gone"); d.dismiss() }
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest?): Boolean {
                 if (req == null) return true
                 if (allowedInSignIn(req.url)) return false
@@ -643,7 +644,7 @@ object SpotifyOpen : WebCatalog {
     @Volatile private var gaveUp = false
     private const val AGAIN_MS = 60_000L
 
-    /** The page has not come up: it goes, and the first question after [AGAIN_MS] opens another. Main thread. */
+    /** The page has not come up (or its engine is gone): it goes, and the first question after [AGAIN_MS] opens another. Main thread. */
     private fun giveUp() {
         gaveUp = true
         failedUntil = System.currentTimeMillis() + AGAIN_MS
@@ -713,7 +714,8 @@ object SpotifyOpen : WebCatalog {
         s.blockNetworkImage = true
         // (the phone's own user agent gets an "open the app" page with no session: the desktop one, as in the probe)
         s.userAgentString = desktopUa(s.userAgentString)
-        w.webViewClient = object : WebViewClient() {
+        w.webViewClient = object : PageClient() {
+            override fun gone(view: WebView) { if (web === view) giveUp() }
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest?): Boolean =
                 req == null || !shouldAllowNavigation(req.url)
             override fun onReceivedError(view: WebView, req: WebResourceRequest?, err: android.webkit.WebResourceError?) {
