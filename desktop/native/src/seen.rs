@@ -13,6 +13,13 @@ pub fn saving_battery() -> bool {
     os::saving()
 }
 
+/// The screen stays on, and the PC awake, as long as from the last touch of a key: asked for again and again while a video plays.
+/// Nothing is left behind once it is not.
+#[uniffi::export]
+pub fn stay_awake() {
+    os::awake();
+}
+
 /// Left, top, right, bottom; right and bottom are the first ones outside.
 #[cfg(any(windows, test))]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -67,8 +74,8 @@ mod os {
     use windows::Win32::Foundation::{COLORREF, HANDLE, HWND, RECT};
     use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute};
     use windows::Win32::System::Power::{
-        DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS, GetSystemPowerStatus, POWERBROADCAST_SETTING,
-        PowerSettingRegisterNotification, SYSTEM_POWER_STATUS,
+        DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS, ES_DISPLAY_REQUIRED, ES_SYSTEM_REQUIRED, GetSystemPowerStatus,
+        POWERBROADCAST_SETTING, PowerSettingRegisterNotification, SYSTEM_POWER_STATUS, SetThreadExecutionState,
     };
     use windows::Win32::System::StationsAndDesktops::{
         CloseDesktop, DESKTOP_CONTROL_FLAGS, DESKTOP_READOBJECTS, OpenInputDesktop,
@@ -213,6 +220,11 @@ mod os {
         // SAFETY: written during the call.
         unsafe { GetSystemPowerStatus(&mut is) }.is_ok() && is.SystemStatusFlag == 1
     }
+
+    pub fn awake() {
+        // SAFETY: no memory; without ES_CONTINUOUS it only sets Windows' two clocks back.
+        unsafe { SetThreadExecutionState(ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED) };
+    }
 }
 
 #[cfg(not(windows))]
@@ -225,6 +237,8 @@ mod os {
     pub fn saving() -> bool {
         false
     }
+
+    pub fn awake() {}
 }
 
 #[cfg(test)]

@@ -39,6 +39,7 @@ import com.oneuibook.siren.next.desktop.app.restoreMixed
 import com.oneuibook.siren.next.desktop.app.takeOver
 import com.oneuibook.siren.next.desktop.ffi.pickFolder
 import com.oneuibook.siren.next.desktop.ffi.savingBattery
+import com.oneuibook.siren.next.desktop.ffi.stayAwake
 import com.oneuibook.siren.next.desktop.ffi.windowSeen
 import com.oneuibook.siren.next.desktop.meter.Meter
 import com.oneuibook.siren.next.desktop.meter.StartTimes
@@ -243,7 +244,9 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     /** Videos can be shown from now on, as far as Windows reads them; they stand still while nobody sees [window]. */
     fun startClips(window: Long) {
         clipRest.seen = { windowSeen(window) && !savingBattery() }
+        clipRest.awake = ::stayAwake
         MediaClips.engine = WindowsClips
+        videos = PcVideos.of(this, prefs, WindowsClips::open)
         // (an artist's photo that moves, from Apple's catalog as on the phone)
         ArtistArt.webMotion = { id, cc -> AppleWeb.artistMotion(id, cc) }
         following.again()

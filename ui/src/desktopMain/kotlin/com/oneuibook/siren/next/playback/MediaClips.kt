@@ -40,8 +40,11 @@ object MediaClips : ClipPlayers {
 
     /** Those that play, or would if they were not at [rest]. */
     internal val open = CopyOnWriteArraySet<Playing>()
+    /** A song's own video plays ([com.oneuibook.siren.next.ytm.YtmPlayer], which is none of [open]). The window's thread. */
+    var film = false
+        set(v) { if (field != v) { field = v; asked() } }
     /** Whether one would move now: only then is it worth asking whether anybody sees it. */
-    val wanted: Boolean get() = open.any { it.on }
+    val wanted: Boolean get() = film || open.any { it.on }
     /** Told when [wanted] may have changed. */
     @Volatile var asked: () -> Unit = {}
 
