@@ -26,6 +26,7 @@ fun PcApp.report(): String = listOfNotNull(
     *google.session.report().toTypedArray(), "youtube search: " + Ytm.catalog.lastSearch,
     "files: " + Pc.files() + own.missing.takeIf { it.isNotEmpty() }?.let { ", missing ${it.size}: " + it.take(5).joinToString() }.orEmpty(),
     "place: ${if (own.notPlaced != null) "fell back (${own.lostThere ?: "the new one did not open"}), " else ""}${if (home.installed) "installed" else if (home.here == null) "none" else "unpacked"}, there ${home.version()}, update ${update.step.value}",
+    browse.scrobbler.run { "scrobbling: last.fm ${if (lastfmOn()) "on" else "off"}, listenbrainz ${if (listenBrainzOn()) "on" else "off"}, waiting ${pendingCount()}" }, "language: ${language.now.ifEmpty { "Windows' own" }}",
     "label: ${label.said ?: "not tried"}", "touch: $touch, window frame: $frame", "media keys: ${keys.said}", "taskbar: ${tray.said}",
     "errors: " + spotify.errors.takeLast(8).joinToString(" | ").ifEmpty { "none" },
 ).joinToString("\n")

@@ -13,6 +13,8 @@ import com.oneuibook.siren.next.ui.Glyph
 import com.oneuibook.siren.next.ui.Glyphs
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -36,6 +38,8 @@ class PcTray(private val app: PcApp, private val scope: CoroutineScope, private 
         private set
     @Volatile private var bar: Taskbar? = null
     @Volatile private var why = "not asked"
+    private var window: Pair<Long, Double>? = null
+    private var job: Job? = null
 
     /** For the report: what Windows made of it. */
     val said: String get() = bar?.report() ?: why
@@ -45,12 +49,16 @@ class PcTray(private val app: PcApp, private val scope: CoroutineScope, private 
 
     /** [window]: its number at Windows; [scale]: how many pixels one of its dp has. */
     fun start(window: Long, scale: Double) {
+        this.window = window to scale
         fun str(id: Int) = app.getString(id)
         val words = TaskbarWords(app = "Siren", previous = str(R.string.a11y_previous), play = str(R.string.play), pause = str(R.string.a11y_pause),
             next = str(R.string.a11y_next), show = str(R.string.pc_tray_show), quit = str(R.string.pc_tray_quit))
         // (the size of Windows' small icons)
         val pictures = pictures((16 * scale).roundToInt())
-        scope.launch(io) {
+        val before = job
+        job = scope.launch(io) {
+            before?.cancelAndJoin()
+            bar?.let { bar = null; it.end() }
             val listener = object : TaskbarListener {
                 override fun pressed(button: TaskbarButton) {
                     last = button
@@ -62,6 +70,9 @@ class PcTray(private val app: PcApp, private val scope: CoroutineScope, private 
             app.store.state.map { it.track?.let { t -> name(t.title, t.artist) } to it.playback.playing }.distinctUntilChanged().collect { (song, playing) -> b.state(song, playing) }
         }
     }
+
+    /** The app speaks another language: the icon and the buttons are asked for again with its words. */
+    fun reword() { window?.let { (w, scale) -> start(w, scale) } }
 
     private fun press(b: TaskbarButton) {
         when (b) {

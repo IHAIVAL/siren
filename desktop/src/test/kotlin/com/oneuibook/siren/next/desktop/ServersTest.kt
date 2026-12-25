@@ -9,6 +9,7 @@ import com.oneuibook.siren.next.browse.BrowseMode
 import com.oneuibook.siren.next.browse.LocalPages
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.Tab
+import com.oneuibook.siren.next.core.ffi.writeTestWav
 import com.oneuibook.siren.next.desktop.app.report
 import com.oneuibook.siren.next.desktop.design.TAG_DIALOG
 import com.oneuibook.siren.next.desktop.design.TAG_SWITCH
@@ -84,6 +85,18 @@ class ServersTest : PcWindowRig() {
     private fun added() {
         assertTrue(app.net.save(nas, "secret"))
         until("no songs") { app.library.songs.count { it.server != null } == 5 && app.net.status.value[nas.id]?.scanning == false }
+    }
+
+    @Test fun `an album's discs on a server follow the setting too`() {
+        for (d in 1..2) File(dir, "nas/Music/가수 9/상자 Disc $d").apply { mkdirs() }.let { writeTestWav(File(it, "01 - 디스크 $d.wav").path) }
+        assertTrue(app.net.save(nas, "secret"))
+        fun albums() = app.library.songs.filter { it.server != null && it.title.startsWith("디스크") }.let { l -> l.size to l.map { it.albumGroup ?: it.albumKey }.distinct().size }
+        until("one album") { albums() == 2 to 1 }
+        for ((on, n) in listOf(false to 2, true to 1)) {
+            app.prefs.edit().putBoolean(PcLibrary.MERGE, on).apply()
+            app.folders.regroup()
+            until("discs as one: $on") { albums() == 2 to n }
+        }
     }
 
     @Test fun `every empty place of the user's own music offers a folder and a server`() {

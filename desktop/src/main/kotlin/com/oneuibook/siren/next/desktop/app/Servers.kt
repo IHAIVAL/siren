@@ -11,6 +11,7 @@ import java.net.NetworkInterface
 internal fun PcApp.makeServers() {
     net = NetMusic(this, prefs, folders)
     folders.netFile = { t -> t.server?.let { n -> FileFacts(bytes = net.size(n), place = net.sources.get(n.substringBefore('.'))?.label().orEmpty(), added = t.added) } }
+    folders.netRegroup = { net.publish() }
     folders.netArt = { key -> NetArt.file(filesDir, key)?.takeIf { it.isFile || net.makeArt(it) } }
 }
 
