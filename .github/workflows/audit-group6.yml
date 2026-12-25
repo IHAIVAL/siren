@@ -1,58 +1,33 @@
-# The audit's group 6 with the PC app's newest (this branch only): real server software, the merged core, the PC app's tests.
+# The audit's group 6 (this branch only): the phone's tests of the music servers.
 name: audit-group6
 on:
   push:
     branches: ['claude/audit-group6-ci']
 permissions:
   contents: read
-concurrency:
-  group: audit-group6
-  cancel-in-progress: true
 jobs:
-  servers:
+  phone-servers:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - run: |
-          sudo .github/net-lab/up.sh /tmp/lab && sudo chmod a+rx /tmp/lab /tmp/lab/cert && sudo chmod a+r /tmp/lab/cert/cert.pem
-      - working-directory: core
-        run: |
-          set -o pipefail
-          NET_LAB=/tmp/lab cargo test --locked -p siren-sources --test lab -- --nocapture 2>&1 | tee /tmp/log.txt | tail -60
-      - working-directory: core
-        run: |
-          cargo test --locked -p siren-sources -p siren-sync -p siren-link 2>&1 | tee -a /tmp/log.txt | grep -E 'FAILED|panicked|test result|^error'
-      - if: always()
-        run: |
-          grep -aE 'panicked|FAILED|^error|test result' /tmp/log.txt | head -30 | while IFS= read -r l; do echo "::notice::${l:0:300}"; done
-  pc:
-    runs-on: windows-latest
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v4
+        with: { ref: 15679c22279096c21badb02dbf97ed2e7e1743ca }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '21' }
-      - shell: bash
-        run: |
-          set -o pipefail
+      - run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" "ndk;28.2.13676358" "cmake;3.31.6" > /dev/null
+      - run: |
           chmod +x gradlew
-          ./gradlew --no-daemon --continue -p desktop test 2>&1 | tee log.txt
-      - if: failure()
-        shell: bash
-        run: |
-          grep -aE '^e: |error:|What went wrong|Could not|FAILED' log.txt | head -25 | while IFS= read -r l; do echo "::error::${l:0:400}"; done
+          ./gradlew --no-daemon --continue :next:testDebugUnitTest --tests '*.net.*' --tests '*.NetSettingsPageTest' --tests '*.NetLibraryPageTest' --tests '*.local.*'
       - if: always()
-        shell: bash
         run: |
-          python - <<'PY'
+          python3 - <<'PY'
           import glob, xml.etree.ElementTree as ET
-          t = f = 0; bad = []
-          for p in glob.glob('*/build/test-results/*/*.xml'):
+          t = f = 0
+          for p in glob.glob('next/build/test-results/testDebugUnitTest/*.xml'):
               r = ET.parse(p).getroot(); t += int(r.get('tests')); f += int(r.get('failures')) + int(r.get('errors'))
               for c in r.iter('testcase'):
-                  for e in list(c.findall('failure')) + list(c.findall('error')):
-                      bad.append(f"{c.get('classname')}.{c.get('name')}: {(e.get('message') or '')[:300]}".replace('\n', ' '))
+                  if c.get('name') in ('coversComeWhenTheServerIsBack', 'aFolderThatLooksEmptyKeepsItsSongs'): print('::notice::' + c.get('name') + (' FAILED' if len(c) else ' ok'))
+                  for e in list(c.findall('failure')) + list(c.findall('error')): print(f"::error::{c.get('classname')}.{c.get('name')}: {(e.get('message') or '')[:300]}")
           print(f"::notice::{t} run, {f} failed")
-          for b in bad[:40]: print("::error::" + b.encode('ascii', 'replace').decode())
           PY
