@@ -658,7 +658,8 @@ private fun rememberSides(ends: PreviewEnds?, fade: () -> Float, resting: Boolea
         if (resting) return@LaunchedEffect
         if (!moves) {
             androidx.compose.runtime.snapshotFlow { shown() }.first { it >= 1f }
-            com.oneuibook.siren.next.look.Moving.rest()
+            // (nobody waits for it: no way is so long that it is made on it)
+            do com.oneuibook.siren.next.look.Moving.rest() while (!com.oneuibook.siren.next.look.Moving.resting)
         }
         both = true
     }
