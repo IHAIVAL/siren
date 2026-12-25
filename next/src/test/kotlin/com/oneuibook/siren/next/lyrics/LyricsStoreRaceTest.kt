@@ -41,5 +41,28 @@ class LyricsStoreRaceTest {
         assertEquals("rounds in which the lyrics that had arrived were gone", 0, lost)
     }
 
+    /** Settings changed one after another while a lookup runs: those still waiting are of settings that are no more, and only the last is done (audit LYRICSUI-6). */
+    @Test
+    fun settingsChangedWhileALookupRunsAreLookedUpOnceMoreNotOnceEach() {
+        val io = Executors.newSingleThreadExecutor()
+        val t = Track(TrackId.of(Source.SPOTIFY, "1"), "Song", "A", durationMs = 180_000)
+        val s = PlayerState().withTrack(t, PlayerState().palette, upNext = emptyList())
+        val root = Files.createTempDirectory("lyr_again").toFile()
+        val looks = java.util.concurrent.atomic.AtomicInteger()
+        val began = java.util.concurrent.CountDownLatch(1)
+        val go = java.util.concurrent.CountDownLatch(1)
+        val store = LyricsStore(root, io, { _, _ -> looks.incrementAndGet(); began.countDown(); go.await(); null })
+        store.follow(s)
+        began.await()
+        repeat(10) { store.reset(s, clearDisk = true) }
+        go.countDown()
+        io.submit {}.get()
+        println("MEASURE LYRICSUI-6 lookups for 10 changes while one ran: ${looks.get() - 1}")
+        assertEquals(LyricsFor.None, store.lyrics.value[t.id])
+        io.shutdown()
+        root.deleteRecursively()
+        assertEquals("the one that ran, and one with the settings as they are", 2, looks.get())
+    }
+
     private companion object { const val ROUNDS = 300 }
 }

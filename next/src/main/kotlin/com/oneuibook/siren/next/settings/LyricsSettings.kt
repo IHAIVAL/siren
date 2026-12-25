@@ -37,7 +37,7 @@ fun providerName(id: String): String = when (id) {
 /**
  * Settings > Lyrics (old LyricsPage): online lyrics, translations, the lines' size; the synced-lyrics sources and the
  * sources that fill in, each group in the order it is asked, dragged by the handle, each with its switch; clear the kept
- * lyrics. The player is told of every change ([BrowseActions.lyricsChanged]).
+ * lyrics. The player is told of every change but the size's ([BrowseActions.lyricsChanged]).
  */
 @Composable
 internal fun LyricsSettings(m: BrowseModel, a: BrowseActions) {
@@ -71,7 +71,7 @@ internal fun LyricsSettings(m: BrowseModel, a: BrowseActions) {
             val span = LyricsPrefs.SP_MAX - LyricsPrefs.SP_MIN
             OneUiSlider((sp - LyricsPrefs.SP_MIN) / span, span.roundToInt(), Modifier.padding(horizontal = 4.dp)) { t ->
                 sp = Math.round(LyricsPrefs.SP_MIN + t * span).toFloat()
-                lp.setSp(sz, sp); a.lyricsChanged(false)
+                lp.setSp(sz, sp)
             }
         }
         // (the home screen widget's lyric size moved to Settings > 화면 > 홈 화면 위젯, 12-19 plan F)

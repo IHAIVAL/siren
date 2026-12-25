@@ -142,6 +142,8 @@ class LyricsStore(
      */
     fun reset(s: PlayerState, clearDisk: Boolean) {
         synchronized(asked) { asked.clear() }
+        // (the lookups still waiting are of the old settings: left out, or each change put one more before the next song's)
+        jobs.values.forEach { it.stopped = true }
         known.value = emptyMap()
         io.execute {
             lyricsForget(dir.path.wire(), clearDisk)

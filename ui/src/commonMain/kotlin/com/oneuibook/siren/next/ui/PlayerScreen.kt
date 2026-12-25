@@ -1350,7 +1350,7 @@ fun PlayerScreen(
             val lyricsShare = remember { if (com.oneuibook.siren.next.browse.SHARE_PICTURES) { page: List<LyricsTimeline.Shown>, i: Int -> shareNow(page, i) } else null }
             val lyricsKeep = remember { LyricsKeep() }
             if (words == null) lyricsKeep.drop()
-            val version by app.browse.lyrics.version.collectAsState()
+            val sizes by app.browse.lyrics.sizes.collectAsState()
             // (old setBig: 26sp lines 22dp apart, or the big look beside the cover / in the unfolded split; diff item 27)
             // (0.0.7 feedback 7 and 13: the preview and the page each have their size on the cover screen and on the main
             // screen; the main screen's preview starts at 32sp, the cover screen's at 26)
@@ -1365,12 +1365,12 @@ fun PlayerScreen(
             val mainScreen = com.oneuibook.siren.next.settings.LyricsPrefs.mainSizes(win.w, win.h, kind == WindowKind.FOLD_SPLIT, expandedAtRest)
             val pageSize = com.oneuibook.siren.next.settings.LyricsPrefs.Size.of(mainScreen, page = true)
             // (0.0.8 b49 feedback 3: each is the size set, in sp; no width rule or base under it any more)
-            val style = remember(version, mainScreen) { LyricsStyle.ofSp(app.browse.lyrics.sp(pageSize)) }
-            val previewStyle = remember(version, mainScreen) {
+            val style = remember(sizes, mainScreen) { LyricsStyle.ofSp(app.browse.lyrics.sp(pageSize)) }
+            val previewStyle = remember(sizes, mainScreen) {
                 LyricsStyle.ofSp(app.browse.lyrics.sp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.of(mainScreen, page = false)))
             }
             // (2.10.3: the phone-on-its-side pill's own size, Settings > 가사 > 가로 화면 미리보기)
-            val pillStyle = remember(version) { LyricsStyle.ofSp(app.browse.lyrics.sp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.SIDE_PREVIEW)) }
+            val pillStyle = remember(sizes) { LyricsStyle.ofSp(app.browse.lyrics.sp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.SIDE_PREVIEW)) }
             val sheetOn = lay.queueAlpha > 0f && !shut
             var sheetFace: Color? = null
             // (SheetLook: a shade of the sheet's colour behind the block, the lyric line that comes up with it over the shade)
