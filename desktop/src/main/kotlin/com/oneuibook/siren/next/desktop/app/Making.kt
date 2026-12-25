@@ -35,6 +35,7 @@ import com.oneuibook.siren.next.lyrics.Misses
 import com.oneuibook.siren.next.lyrics.Namuwiki
 import com.oneuibook.siren.next.lyrics.SyncPick
 import com.oneuibook.siren.next.lyrics.TransMemory
+import com.oneuibook.siren.next.lyrics.VideoOcr
 import com.oneuibook.siren.next.lyrics.YouTube
 import com.oneuibook.siren.next.playback.MediaClips
 import com.oneuibook.siren.next.settings.Looks
@@ -152,7 +153,15 @@ internal fun PcApp.makeLyrics() {
         // (a song kept with another's lyrics asks Apple alone again)
         first = pick.first(::syncIds, ::wantKo, own = { q -> fileWords(q, wantKo()) != null }, lay = ::laid))
     val madePron = MadePron(lyrics, one("siren-lyrics-sound"), TransMemory::open) { PcLanguage.korean && browse.lyrics.online() }
-    lyrics.onFound = madePron::add
+    // (as the phone: synced lyrics in another language without Korean lines take a fan lyric video's burnt-in ones, read behind the rest)
+    VideoOcr.appContext = this
+    VideoOcr.amend = { id, f -> lyricPins.shown(id) == null && lyrics.amend(TrackId(id), f) }
+    VideoOcr.byHandPut = { t, video, title, cues -> lyricsLink.putVideo(t, video, title, cues) }
+    lyrics.onFound = { t, r ->
+        madePron.add(t, r)
+        if (VideoOcr.HERE && r.synced && wantKo() && "youtube" in browse.lyrics.asked(sync = false) && VideoOcr.enabled(this)
+            && VideoOcr.startsByItself(r, { VideoOcr.reapplies(this, r, t.id.value) }, { lyricPins.shown(t.id.value) != null })) VideoOcr.request(this, t)
+    }
     // (a song playing in place of one of Spotify's has that one's lyrics)
     lyrics.asks = { t ->
         YtmFallback.listSong(t.id.value)?.let { w ->
@@ -167,8 +176,7 @@ internal fun PcApp.makeLyrics() {
         fillAuto = { q, base, key -> fill.run(q, base, wantKo(), key, browse.lyrics.asked(sync = false))?.let { r -> MachineTranslate.lay(this, prefs, r) ?: r } })
     val yt = YouTube(http, YtmStream::details)
     lyricsLink.captions = { _, video -> yt.fromVideo(YouTube.Video(video, video, "", 0L, false), null, wantKo()) }
-    // (burnt-in lines are not read on the PC yet)
-    lyricsLink.readVideo = null
+    lyricsLink.readVideo = { t, video -> VideoOcr.readNow(this, t, video) { code -> say(getString(VideoOcr.outcomeText(code))) } }
 }
 
 internal fun PcApp.makeUpNext() {

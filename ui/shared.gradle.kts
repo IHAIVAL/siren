@@ -17,7 +17,19 @@ the<SourceSetContainer>().named("main") {
     resources.srcDir(files(strings.map { it.dir("resources") }).builtBy("pcStrings"))
 }
 
+// The ONNX Runtime that reads lyrics off videos, the phone's version (../next/build.gradle.kts; user's card 12-25 12:49 KST). Only its
+// Java half goes in: Microsoft's package holds the libraries of three systems, 56 MB, and the app fetches the two for Windows when
+// they are first needed (src/desktopMain/…/lyrics/ReadingEngine.kt).
+val readingPackage = configurations.create("readingPackage")
+val readingClasses = tasks.register<Jar>("readingClasses") {
+    archiveFileName = "onnxruntime-1.32.0-java.jar"
+    destinationDirectory = layout.buildDirectory.dir("reading")
+    from({ zipTree(readingPackage.singleFile) }) { include("ai/onnxruntime/*.class", "META-INF/maven/**") }
+}
+
 dependencies {
+    "readingPackage"("com.microsoft.onnxruntime:onnxruntime:1.32.0")
+    "implementation"(files(readingClasses))
     // the phone's frosted glass, the same version (../next/build.gradle.kts)
     "implementation"("dev.chrisbanes.haze:haze:2.2.0")
     "implementation"("dev.chrisbanes.haze:haze-blur:2.2.0")

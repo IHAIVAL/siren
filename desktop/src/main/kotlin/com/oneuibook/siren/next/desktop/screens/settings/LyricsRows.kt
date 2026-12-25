@@ -18,11 +18,12 @@ import com.oneuibook.siren.next.desktop.design.Toggle
 import com.oneuibook.siren.next.desktop.design.WordButton
 import com.oneuibook.siren.next.lyrics.LyricsTitle
 import com.oneuibook.siren.next.lyrics.TransMemory
+import com.oneuibook.siren.next.lyrics.VideoOcr
 import com.oneuibook.siren.next.settings.LyricsPrefs
 import com.oneuibook.siren.next.settings.providerName
 import kotlin.math.roundToInt
 
-/** Settings > Lyrics (the phone's LyricsSettings, without what only a phone has: the lock screen, the car, the reading of videos). */
+/** Settings > Lyrics (the phone's LyricsSettings, without what only a phone has: the lock screen, the car). */
 internal fun lyricsRows(app: PcApp): List<Settings> {
     val l = app.browse.lyrics
     return listOf(
@@ -33,6 +34,9 @@ internal fun lyricsRows(app: PcApp): List<Settings> {
         Settings(R.string.lyrics_group_sync, Setting.Own(R.string.lyrics_group_sync, R.string.lyrics_priority_note) { Sources(app, true) }),
         Settings(R.string.lyrics_group_fill, Setting.Own(R.string.lyrics_group_fill, R.string.lyrics_priority_note) { Sources(app, false) }),
         translateRows(app),
+        Settings(R.string.pc_lyrics_video,
+            Setting.Turn(R.string.lyrics_video_ocr, R.string.pc_lyrics_video_note, { app.prefs.getBoolean(VideoOcr.PREF_ENABLED, true) }) { app.prefs.edit().putBoolean(VideoOcr.PREF_ENABLED, it).apply() },
+            Setting.Turn(R.string.lyrics_video_ocr_charging, R.string.pc_lyrics_video_mains, { app.prefs.getBoolean(VideoOcr.PREF_CHARGING, true) }) { app.prefs.edit().putBoolean(VideoOcr.PREF_CHARGING, it).apply() }),
         Settings(null, Setting.Own(R.string.lyrics_clear_cache, R.string.pc_lyrics_clear_note) { ClearLyrics(app) }))
 }
 
