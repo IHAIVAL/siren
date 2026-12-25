@@ -45,7 +45,7 @@
 - **안전**: 비밀번호는 `SecureVault`(Windows 계정으로 암호화), 모르는 인증서는 지문을 보고 "이 서버만 신뢰"를 눌러야 받음, 평문 FTP는 켰을 때만이고 경고를 보임, 상태 복사에는 종류와 곡 수만.
 - **네트워크 바뀜**: Windows가 알려 주지 않아 창이 앞에 올 때 봄(`lookAtNetwork`).
 - **같이 고친 것**: ① 폰에도 있던 버그: 공유 폴더 전체로 시작해 안쪽 폴더를 "이 폴더 추가"해도 전체로 남음. 이제 고른 폴더만 남음. ② PC의 입력 칸에서 Enter가 먹지 않던 것(Client ID, Soloist 키 칸도). ③ PC 폴더 곡의 커버가 다른 기기로 갈 수 있던 것(`MyCoverShare.travels`, Siren 링크가 PC에 들어오기 전에 막음).
-- **라이브러리와 스위치**: SMB에는 smbj 0.15.0이 필요하고 사용자의 승인(12-21)은 폰 것이라, PC에 넣을지 카드로 물음(답 기다림). 그때까지 `desktop/gradle.properties`의 `siren.smb=false`: smbj 없이 빌드되고(`desktop/src/nosmb/`의 빈 `SmbFs`) 서버 종류에 SMB가 없음. WebDAV와 FTP는 그대로. 넣기로 하면 그 줄을 `true`로. 넣으면 딸린 jar까지 11.2 MB라 zip은 92.1 MB에서 약 103 MB(계산, 재지 않음)이고 한도는 104.86 MB. 두 상태 모두 `ServersTest`, `ServersLabTest` 통과.
+- **라이브러리와 스위치**: SMB에 필요한 smbj 0.15.0을 PC에도 넣음(사용자 카드 12-25 11:21 KST "넣기"). 딸린 jar까지 11.2 MB라 zip은 92.1 MB에서 약 103 MB(계산, 재지 않음)이고 한도는 104.86 MB. 넘으면 Bouncy Castle에서 쓰지 않는 부분을 빼거나, `desktop/gradle.properties`의 `siren.smb=false`로 SMB 없이 빌드함(`desktop/src/nosmb/`). 두 상태 모두 `ServersTest`, `ServersLabTest` 통과.
 - **시험**: `ServersTest`(화면과 가짜 서버), `ServersLabTest`(실제 Samba, Apache, nginx, vsftpd, ProFTPD로 추가, 태그, 커버, 소리까지. `NET_LAB`이 있을 때만). PC 앱의 Java 모듈만으로도 SMB가 되는 것을 따로 확인함. `4ap90z`의 `92c4c9c4`(3.18.0에 들어갈 것)를 합친 뒤 폰의 단위 시험과 PC 앱 시험 통과. 폰의 동작 시험은 관련된 셋(`LocalGroupPagesTest`, `UnifiedPlacesTest`, `UnifiedPagesTest`)만 돌림.
 - **안 해 본 것**: Windows에서 실행, 실제 NAS. 사용자에게는 서버가 없으므로 부탁하지 않음. `\\서버\폴더`를 폴더로 추가하는 길도 실제 공유 폴더로는 시험하지 않음.
 
