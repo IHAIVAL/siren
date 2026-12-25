@@ -160,7 +160,10 @@ class SearchFieldTest : BehaviourRig() {
     /** R10: neither the focus, the letters nor the ✕ composes the bar again. */
     @Test fun theBarIsNotComposedForTheField() {
         open(); settle(1500)
-        val bars = Composed.bars
+        // (a cover that comes late composes the bar too: once nothing has for a while)
+        var bars = Composed.bars
+        var still = 0
+        while (still < 20) { settle(50); Thread.sleep(20); if (Composed.bars == bars) still++ else { bars = Composed.bars; still = 0 } }
         val k = keyboard()
         k.puts("ㅂ", "바", "반"); Frames.run(300)
         k.commitText("반", 1); Frames.run(300)
