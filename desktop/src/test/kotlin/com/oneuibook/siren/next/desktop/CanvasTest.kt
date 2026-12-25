@@ -174,6 +174,51 @@ class CanvasTest : PcWindowRig() {
         assertEquals("the names are not back", title, find(words = "노래 t2") { it.boundsInRoot.left >= panel.left })
     }
 
+    /** What stands at [x], [y] in every frame of [seconds]: how much of the cover's red and of the clip's green, 0 to 1. */
+    private fun frames(seconds: Float, x: Float, y: Float, each: () -> Unit = {}): List<Pair<Float, Float>> = List((seconds * 30).toInt()) {
+        val c = Color(shot("canvas_frame", 0.034f).getColor(x.toInt(), y.toInt()))
+        each()
+        c.red / 230f to c.green / 220f
+    }
+
+    @Test fun `cover and clip become each other without a jump or a flash`() {
+        clips.still = true
+        val red = File(dir, "red.png").also { ImageIO.write(BufferedImage(64, 64, BufferedImage.TYPE_INT_RGB).apply { createGraphics().run { color = Color(230, 0, 0); fillRect(0, 0, 64, 64); dispose() } }, "png", it) }
+        fun turn(cover: Boolean) = ui { app.canvas.showCover(TrackId.of(Source.SPOTIFY, "t1"), cover) }
+        fun smooth(where: String, f: List<Pair<Float, Float>>, toClip: Boolean) {
+            val told = "$where, ${if (toClip) "to the clip" else "to the cover"}: " + f.joinToString { "%.2f+%.2f".format(it.first, it.second) }
+            val (going, coming) = f.map { if (toClip) it.first else it.second } to f.map { if (toClip) it.second else it.first }
+            assertTrue("it does not get there, $told", going.last() < 0.05f && coming.last() > 0.9f)
+            assertTrue("it turns back, $told", going.zipWithNext().all { (a, b) -> b <= a + 0.03f } && coming.zipWithNext().all { (a, b) -> b >= a - 0.03f })
+            assertTrue("it jumps, $told", coming.zipWithNext().all { (a, b) -> b - a < 0.4f })
+            assertTrue("what is behind them flashes, $told", f.all { (r, g) -> r + g > 0.75f })
+        }
+        ui { app.store.update { it.copy(track = song("t1").copy(artUrl = red.toURI().toString().replace("file:/", "file:///")), playback = it.playback.copy(playing = true)) } }
+        ui { app.shell.open(PanelTab.NOW) }
+        until("no cover") { app.art.ready.value[TrackId.of(Source.SPOTIFY, "t1")]?.sheet != null && tall().size == 1 }
+        shot("canvas_frames", 1f)
+        val panel = find(TAG_PANEL)
+        val names = ArrayList<Float>()
+        val name = { names += find(words = "노래 t1") { it.boundsInRoot.left >= panel.left }.top; Unit }
+        for (whole in listOf(false, true)) {
+            ui { app.shell.whole(whole) }
+            shot("canvas_frames", 1f)
+            val at = tall().last()
+            val x = at.center.x; val y = at.top + 120f
+            val where = if (whole) "over the whole window" else "in the panel"
+            for (cover in listOf(true, false)) {
+                names.clear()
+                turn(cover)
+                smooth(where, frames(1f, x, y) { if (!whole) name() }, !cover)
+                if (!whole) {
+                    val far = kotlin.math.abs(names.last() - names.first())
+                    val steps = names.zipWithNext { a, b -> if (cover) a - b else b - a }
+                    assertTrue("the names jump: $names", far > 100f && steps.all { it > -1f && it < far * 0.4f })
+                }
+            }
+        }
+    }
+
     @Test fun `in a low window its names stand where they are seen`() {
         ui { runCatching { scene.close() }; scene = window(1280, 480); app.shell.open(PanelTab.NOW) }
         play("t1")

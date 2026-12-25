@@ -34,8 +34,9 @@
 | `PcSettings.page` | 설정 화면 |
 | `SpotifyOpen.init` | 숨은 open.spotify.com 페이지를 만드는 브라우저 엔진. 넣기 전에는 아무것도 묻지 않음 |
 | `BuildConfig.VERSION_NAME`, `SirenApp.output()` | 버전, 출력 이름 |
+| `MediaClips.engine` | 움직이는 커버와 Canvas를 푸는 것(Windows의 Media Foundation). 넣기 전에는 멈춘 커버뿐이고 어디에도 묻지 않음 |
 
-아직 PC에 없는 것: 움직이는 커버와 Canvas(`CanvasStore` OFF, `MotionStore` `asking = false`), 음악 서버, 영상 가사 읽기, 구글 로그인.
+아직 PC에 없는 것: 음악 서버, 영상 가사 읽기, 구글 로그인.
 
 ## 확인
 
