@@ -2866,6 +2866,11 @@ abstract class BehaviourRig {
             fetch = { _, f, _ -> f.writeBytes(ByteArray(64)); com.oneuibook.siren.next.art.CanvasStore.Fetched.OK },
             strip = { a, b -> a.copyTo(b, true); intArrayOf(720, 1280) },
             judge = { com.oneuibook.siren.next.art.ClipBands.Verdict(22, 22, 100, 32, 0, null) })
+        // (the app has one store for its life, and the player looks for another only as it is composed: a movement no longer
+        // composes it, docs/STUTTER_ROUND3_PLAN.md U1, the setting does)
+        com.oneuibook.siren.next.settings.Looks.setCanvas(prefs, com.oneuibook.siren.next.art.CanvasStore.Mode.OFF)
+        settle(100)
+        com.oneuibook.siren.next.settings.Looks.setCanvas(prefs, com.oneuibook.siren.next.art.CanvasStore.Mode.ALWAYS)
         app.canvas.follow(app.store.value)
         at(1f, expand = 1f)
         settle(900)

@@ -125,7 +125,9 @@ class QueueAheadTest {
         motion.info = false
         val way = (1..14).map { motion.drag(motion.sheet, 0.03f); frame() }
         val end = way.last()
-        assertTrue("the way is composed at all: $end", (end["PlayerScreen"] ?: 0) > 0)
+        // (until 3.18.0 the whole player was composed on every one of them: docs/STUTTER_ROUND3_PLAN.md U1)
+        assertTrue("the trace sees what is composed on the way: $way", way.sumOf { it.values.sum() } > 0)
+        assertTrue("and the player is not: $way", way.none { "PlayerScreen" in it })
         for ((i, f) in way.withIndex()) for (what in listOf("BasicText", "Image", "Art"))
             assertTrue("frame $i makes ${f[what]} $what, the last ${end[what]}", (f[what] ?: 0) <= (end[what] ?: 0) + 2)
         assertTrue("a screen of rows on the way", "다음 0" in texts() && "다음 ${QueueAhead.SCREEN - 1}" in texts())
