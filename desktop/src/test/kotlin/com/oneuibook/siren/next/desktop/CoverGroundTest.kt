@@ -152,7 +152,7 @@ class CoverGroundTest : PcWindowRig() {
         assertNull(ground.next)
     }
 
-    @Test fun `skipping quickly shows the first and the last, and nothing jumps`() {
+    @Test fun `skipping quickly ends on the last song's cover, and nothing jumps`() {
         songs()
         shot("ground_none", 0.5f)
         val all = listOf(0xFFFFFF, 0x000000, 0xFF0000, 0x00FF00, 0xFFFFFF, 0x0000FF).map { c -> CoverGround.of(picture(64) { _, _ -> c }) }
@@ -166,7 +166,8 @@ class CoverGroundTest : PcWindowRig() {
         }
         for (g in all) { ui { ground.next = g }; repeat(3) { frame() } }
         repeat(40) { frame() }
-        assertEquals(listOf(all.first(), all.last()), seen)
+        // (one comes in, and then the last of those that waited: never the ones between)
+        assertEquals(listOf(all.last()), seen)
         ui { ground.next = null }
         repeat(20) { frame() }
         assertFalse(ground.covered)

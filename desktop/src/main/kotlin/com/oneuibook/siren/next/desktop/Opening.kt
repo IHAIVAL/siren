@@ -14,7 +14,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.oneuibook.siren.next.desktop.design.Sizes
-import com.oneuibook.siren.next.desktop.design.paneTint
+import com.oneuibook.siren.next.desktop.design.Through
+import com.oneuibook.siren.next.desktop.design.WindowGround
 import com.oneuibook.siren.next.desktop.shell.ShellState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -48,9 +49,10 @@ internal object Opening {
             @Composable fun sheet(left: Float, width: Float, ground: androidx.compose.ui.graphics.Color = look.card) =
                 Box(Modifier.offset(left.dp, Sizes.TOP.dp).width(width.dp).fillMaxHeight().padding(bottom = (Sizes.TOP + Sizes.FOOT).dp).background(ground, SHEET).border(1.dp, look.cardRim, SHEET))
             val side = ShellState.side(w, folded)
+            val pane = WindowGround.plain(look.dark, Through.PANE)
             val left = side.toFloat()
-            sheet(Sizes.GAP.toFloat(), left - Sizes.GAP - ShellState.beside(side), look.paneTint)
-            Box(Modifier.align(Alignment.BottomCenter).padding(Sizes.GAP.dp).fillMaxWidth().height(Sizes.BAR.dp).background(look.paneTint, SHEET).border(1.dp, look.cardRim, SHEET))
+            sheet(Sizes.GAP.toFloat(), left - Sizes.GAP - ShellState.beside(side), pane)
+            Box(Modifier.align(Alignment.BottomCenter).padding(Sizes.GAP.dp).fillMaxWidth().height(Sizes.BAR.dp).background(pane, SHEET).border(1.dp, look.cardRim, SHEET))
             val page = ShellState.page(w, folded, panel)
             sheet(left, page)
             if (panel != null && w >= ShellState.BESIDE) sheet(left + page + Sizes.GAP, panel)

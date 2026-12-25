@@ -4,11 +4,11 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Density
 import com.oneuibook.siren.next.browse.Look
-import com.oneuibook.siren.next.desktop.design.paneTint
+import com.oneuibook.siren.next.desktop.design.Through
+import com.oneuibook.siren.next.desktop.design.WindowGround
 import com.oneuibook.siren.next.desktop.shell.ShellState
 import kotlinx.coroutines.Dispatchers
 import org.jetbrains.skia.Bitmap
@@ -42,7 +42,7 @@ class OpeningTest {
         assertEquals(null, settings["window_frame"])
     }
 
-    private val Look.pane get() = Color(paneTint.compositeOver(bg).toArgb())
+    private val Look.pane get() = Color(WindowGround.plain(dark, Through.PANE).toArgb())
 
     private fun frame(settings: PcSettings, width: Int, at: List<Pair<Int, Int>>): List<Color> {
         var seen = emptyList<Color>()
