@@ -1,5 +1,6 @@
 ## 0.11.0
 
+- **The playing cover behind the window**: the colours of the playing album cover show softly through the whole window, with the menu and the play bar as panes of glass on it. With no song, or a song without a cover, the window is plain as before.
 - **Sharing lyrics and songs**: make a picture or a silent video of up to eight lyric lines or a song, then copy it, save it or drag it out of the window. Right-click a lyric line, or use Share in a song's ⋯ menu.
 - **Reading lyric videos**: lyrics in another language without a translation take the Korean subtitles of a YouTube lyric video. The first use fetches about 23 MB once. A video YouTube refuses cannot be read. You can turn this off in Settings > Lyrics.
 
