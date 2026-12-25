@@ -2,7 +2,7 @@
 //! what the two players do to each other (outside.rs) and of repeat-one (repeat_one.rs).
 #![allow(dead_code)] // each test file uses its own part of it
 
-use siren_play::host::Host;
+use siren_play::host::{Far, Host};
 use siren_play::known::{Known, ListSong};
 use siren_play::song::PhoneSong;
 use siren_play::spotify::{Device, Heard, Page, PageState, Press, Problem, Refusal, Session, Spotify, SpotifyShell};
@@ -94,6 +94,12 @@ pub struct World {
     pub said: Vec<i32>,
     pub remote: bool,
     pub fallback: bool,
+    /// The Spotify account's kind.
+    pub product: Option<String>,
+    /// How often the page was asked for the song before.
+    pub backs: u32,
+    /// What this device was asked to pass on to the one it is the remote of.
+    pub far: Vec<Far>,
     /// Searches of YouTube Music not answered yet.
     pub searches: Vec<u64>,
     pub focus: bool,
@@ -372,7 +378,9 @@ impl SpotifyShell for Spot {
     fn page_next(&self) {
         self.0.w().sent.push("page next".into());
     }
-    fn page_previous(&self) {}
+    fn page_previous(&self) {
+        self.0.w().backs += 1;
+    }
     fn page_seek(&self, ms: i64) {
         let mut w = self.0.w();
         let playing = w.web.playing;
@@ -413,6 +421,12 @@ impl Host for Around {
     }
     fn fallback_on(&self) -> bool {
         self.0.w().fallback
+    }
+    fn far(&self, what: Far) {
+        self.0.w().far.push(what);
+    }
+    fn product(&self) -> Option<String> {
+        self.0.w().product.clone()
     }
     fn look_up(&self, _: ListSong, ticket: Option<u64>, _: bool) {
         self.0.w().searches.extend(ticket);

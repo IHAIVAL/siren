@@ -201,7 +201,10 @@ impl Brain {
                         s.playback.reported_at_ms = now;
                     });
                 }
-                Do::Changed => self.lay_shared_over(),
+                Do::Changed => {
+                    self.list_follows_queue();
+                    self.lay_shared_over();
+                }
                 Do::Later(generation) => {
                     let next = self.mixed.song_over(generation, &self.book);
                     self.perform(next);

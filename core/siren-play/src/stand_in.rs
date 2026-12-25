@@ -303,6 +303,31 @@ impl Brain {
         }
     }
 
+    /// The app's queue changed: the list it gave is followed as far as the queue still goes on with it, and what comes then
+    /// is the queue's to say.
+    pub(crate) fn list_follows_queue(&mut self) {
+        if !self.stand_in.of_shared {
+            return;
+        }
+        let Some((uris, on)) = self.mixed.given() else { return };
+        let left = uris.len() as i32;
+        if !self.list.goes_on_as(uris, on) {
+            return;
+        }
+        if self.stand_in.id.is_some()
+            && let Some((_, after)) = self.mixed.place()
+        {
+            self.stand_in.after = Arc::new(after);
+            self.lay_stand_in_over();
+        }
+        // (the song before is over and the one looked for in its turn is not next any more)
+        if self.stand_in.asked.as_ref().is_some_and(|a| a.index >= left) {
+            self.end_looking();
+            self.clear_stand_in();
+            self.shared_ended();
+        }
+    }
+
     /// Where the stand-in playing plays from.
     pub(crate) fn stand_in_place(&self) -> Option<Place> {
         self.stand_in.place.clone().filter(|_| self.stand_in_now().is_some())
