@@ -12,6 +12,7 @@ import com.oneuibook.siren.next.core.ffi.Thing
 import com.oneuibook.siren.next.core.ffi.Timing
 import com.oneuibook.siren.next.core.wire
 import com.oneuibook.siren.next.lyrics.LyricsPins
+import com.oneuibook.siren.next.net.NetServer
 import com.oneuibook.siren.next.state.TrackId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,21 +35,8 @@ import java.util.zip.GZIPOutputStream
  * playlists, the app's likes, each song's lyric link and timing, the music servers and the user's own covers are kept the
  * same on the user's paired Sirens whenever they see each other. The core does it (core/siren-link, share.rs) on a thread of
  * its own; here is what it asks of the app.
- *
- * [servers] null: an app that has no music servers (the PC's, so far). It keeps none and passes none on.
  */
-class LinkShare(private val app: SirenApp, private val linkOf: () -> Link, private val pinsOf: () -> LyricsPins, private val servers: Servers?) {
-    /** The music servers this device has, and when each was changed or taken away (a time below 0) here. */
-    interface Servers {
-        /** [changed] is told the id of a server that was changed here. */
-        fun told(changed: (String) -> Unit)
-        fun all(): List<Server>
-        fun stamps(): Map<String, Long>
-        fun put(s: Server, at: Long)
-        fun drop(id: String, at: Long)
-    }
-
-
+class LinkShare(private val app: SirenApp, private val linkOf: () -> Link, private val pinsOf: () -> LyricsPins) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     data class Status(val lastAt: Long = 0L, val from: String = "")
@@ -70,7 +58,7 @@ class LinkShare(private val app: SirenApp, private val linkOf: () -> Link, priva
         app.playlists.changed = { link.core.changedHere(Thing.PLAYLIST, it.wire()) }
         pinsOf().changed = { link.core.changedHere(Thing.LYRICS_LINK, it.wire()) }
         app.lyricOffsets.changed = { link.core.changedHere(Thing.LYRICS_TIMING, it.value.wire()) }
-        servers?.told { link.core.changedHere(Thing.SERVER, it) }
+        app.net.changed = { link.core.changedHere(Thing.SERVER, it) }
         app.myMotion.told = { k -> covers.portable(k)?.let { link.core.changedHere(Thing.COVER, it.wire()) } }
         // (an on-device album is known by its songs: once they are read, and when others are there, the covers are looked
         // through again; the songs' own changes, as a picture made again, are none of that)
@@ -104,10 +92,10 @@ class LinkShare(private val app: SirenApp, private val linkOf: () -> Link, priva
             app.main.post { app.store.value.track?.takeIf { it.id.value == song }?.let { app.lyrics.again(it) } }
         }
 
-        override fun servers() = servers?.all().orEmpty()
-        override fun serverStamps() = servers?.stamps().orEmpty()
-        override fun putServer(s: Server, at: Long) { servers?.put(s, at) }
-        override fun dropServer(id: String, at: Long) { servers?.drop(id, at) }
+        override fun servers() = app.net.shared.servers().map { it.core() }
+        override fun serverStamps() = app.net.shared.stamps()
+        override fun putServer(s: Server, at: Long) = app.net.shared.put(NetServer.of(s), at)
+        override fun dropServer(id: String, at: Long) = app.net.shared.drop(id, at)
 
         override fun covers() = covers.keys().map { it.wire() }
         override fun cover(key: String) = covers.cover(key)

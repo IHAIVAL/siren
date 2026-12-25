@@ -73,8 +73,10 @@ class PcShellTest : PcWindowRig() {
         shot("first_start")
         // (in the left menu, which is always there, and on the page, which has nothing else to show)
         val page = find(TAG_PAGE)
-        assertEquals(2, findAll(words = "폴더 추가").size)
-        assertTrue(findAll(words = "폴더 추가").any { page.contains(it.center) })
+        for (what in listOf("폴더", "서버")) {
+            assertFalse(page.contains(find(words = "$what 추가").center))
+            assertTrue(page.contains(find(words = "음악 $what 추가").center))
+        }
         EventQueue.invokeAndWait { app.browse.open(Route.Settings("main")) }
         assertTrue(colours(shot("settings")) > 20)
         assertTrue(app.browse.stack().isNotEmpty())

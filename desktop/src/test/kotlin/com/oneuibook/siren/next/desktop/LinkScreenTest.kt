@@ -35,7 +35,7 @@ class LinkScreenTest : PcWindowRig() {
     /** Another Siren of the user's with the same songs, which can be dialled as a phone can. */
     private fun another() {
         ui {
-            other = PcApp(File(dir, "other"), Http { _, _, _, _ -> error("no network") }, net = wifi.net, out = SongOut { rate, ahead, _ -> FakeOutput("other", rate, ahead) })
+            other = PcApp(File(dir, "other"), Http { _, _, _, _ -> error("no network") }, names = wifi.net, out = SongOut { rate, ahead, _ -> FakeOutput("other", rate, ahead) })
             other.prefs.edit().putBoolean(PcLink.LISTEN, true).apply()
             other.folders.load()
             other.folders.useFolders(listOf(File(dir, "music").path))
@@ -44,6 +44,9 @@ class LinkScreenTest : PcWindowRig() {
             for (a in listOf(app, other)) { a.share.install(); a.link.install() }
             other.link.setName("거실 태블릿")
         }
+        // (a slow machine has not read them by the time the first is to play)
+        val until = System.nanoTime() + 20_000_000_000
+        while (other.library.songs.size < app.library.songs.size || other.folders.scan.value.unread != null) { check(System.nanoTime() < until) { "no songs there" }; Thread.sleep(20) }
     }
 
     private fun inMenu(words: String) = findAll(words = words).filter { r -> findAll(TAG_MENU).any { it.contains(r.center) } }

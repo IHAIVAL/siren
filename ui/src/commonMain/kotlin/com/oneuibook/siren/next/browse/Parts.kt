@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Press.pressable
+import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.look.frosted
 import kotlin.math.abs
 import kotlin.math.max
@@ -490,14 +491,12 @@ fun aheadAlpha(a: YtmFallback.Ahead): Float = if (a == YtmFallback.Ahead.CANT ||
 /** Whether a music server's song (its [id], "local:net.…") can't be played now: its server isn't there and it isn't kept on the phone. */
 @Composable
 fun isAway(id: String): Boolean {
-    if (!id.startsWith(NET_ID)) return false
+    val song = LocalSong.serverSong(id) ?: return false
     val net = com.oneuibook.siren.next.settings.netMusic() ?: return false
     val down by net.reach.down.collectAsState()
     val kept by net.cache.changes.collectAsState()
-    return remember(id, down, kept) { !net.playable(id.removePrefix(NET_ID)) }
+    return remember(id, down, kept) { !net.playable(song) }
 }
-
-private const val NET_ID = "local:net."
 
 const val TAG_NET = "net_song"
 const val TAG_NET_KEPT = "net_song_kept"
@@ -505,11 +504,10 @@ const val TAG_NET_KEPT = "net_song_kept"
 /** The mark of a music server's song ([id], "local:net.…"; plan 10): a disk, or an arrow down once it stays on the phone. */
 @Composable
 fun NetMark(id: String) {
-    if (!id.startsWith(NET_ID)) return
-    // (the PC has no servers yet; its own files have such names)
+    val song = LocalSong.serverSong(id) ?: return
     val net = com.oneuibook.siren.next.settings.netMusic() ?: return
     val st by net.keep.state.collectAsState()
-    val kept = remember(id, st) { net.keep.has(id.removePrefix(NET_ID)) }
+    val kept = remember(id, st) { net.keep.has(song) }
     val say = stringResource(if (kept) R.string.net_kept else R.string.net_title)
     Icon(if (kept) BIcon.DOWNLOAD else BIcon.STORAGE, LocalLook.current.text3,
         Modifier.size(20.dp).testTag(if (kept) TAG_NET_KEPT else TAG_NET).semantics { contentDescription = say }, size = 14f)

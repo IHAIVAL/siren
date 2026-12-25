@@ -18,6 +18,7 @@ fun PcApp.report(): String = listOfNotNull(
     "sound: " + out.report(), "player: " + (if (local.owns) "own" else if (store.value.track == null) "nothing" else if (store.value.output.elsewhere) "another device" else if (store.value.output.remote) "spotify's app here" else "spotify here") + (if (broken.isEmpty()) "" else ", ${broken.size} files not opened"),
     *Meter.lines(settings.int(PcApp.STARTS), settings[PcApp.START_LOG]).toTypedArray(),
     "folders: ${folders.scan.value.folders.size}, songs ${folders.state.value.songs.size}, unread ${folders.scan.value.unread ?: 0}",
+    "music servers: " + serverLine(),
     "spotify: ${spotify.step}, ${if (auth.loggedIn) "signed in" else "signed out"}, WebView2 ${spotify.engine}, Widevine ${spotify.widevine}",
     "soloist: ${soloistLine()}",
     "youtube music: ${if (YtmAuth.signedIn) "signed in, " + YtmItx.accountLine() else "signed out"}, " + songless("${YtmItx.lastLine ?: "no song asked"}, tokens ${YtmItx.guardLine()}" +
@@ -32,6 +33,16 @@ fun PcApp.report(): String = listOfNotNull(
 
 private fun PcApp.linkLine(): String = if (!link.on) "off" else listOfNotNull(if (link.paired()) "paired" else "not paired", if (link.running.value) "running" else "resting",
     "found ${link.peers.value.size}", if (link.remote.on) "remote" + (if (link.remote.lost) ", lost" else "") else null, if (prefs.getBoolean(PcLink.LISTEN, false)) "found by PCs" else null, link.problem.ifEmpty { null }).joinToString()
+
+/** Of each what kind it is and how its scan went; not where it is, nor its name. */
+private fun PcApp.serverLine(): String {
+    val (states, down) = net.status.value to net.reach.down.value
+    return net.sources.list().joinToString("; ") { s ->
+        val now = states[s.id]
+        s.kind + (if (s.plain) " not encrypted" else "") + (if (s.pin.isNotEmpty()) " own certificate" else "") +
+            (if (now == null) "" else ", songs ${now.found}" + (if (now.scanning) ", reading ${now.tagged}" else "") + (now.error?.let { ", $it" } ?: "")) + if (s.id in down) ", away" else ""
+    }.ifEmpty { "none" }
+}
 
 /** Not what it plays, nor anything of the account. */
 private fun PcApp.soloistLine(): String = listOfNotNull(soloist.step.name.lowercase(), soloist.trouble?.let { "${it.kind.name.lowercase()} ${it.number}" }, if (device.hifi) "in use" else null, if (soloist.on && !soloist.ready) soloist.looked else null,

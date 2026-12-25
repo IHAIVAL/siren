@@ -26,9 +26,11 @@ import com.oneuibook.siren.next.desktop.app.PcSpotifyAccount
 import com.oneuibook.siren.next.desktop.app.PcYtmAccount
 import com.oneuibook.siren.next.desktop.app.hearsSpotify
 import com.oneuibook.siren.next.desktop.app.hostOfPlays
+import com.oneuibook.siren.next.desktop.app.lookAtNetwork
 import com.oneuibook.siren.next.desktop.app.makeArt
 import com.oneuibook.siren.next.desktop.app.makeLocal
 import com.oneuibook.siren.next.desktop.app.makeLyrics
+import com.oneuibook.siren.next.desktop.app.makeServers
 import com.oneuibook.siren.next.desktop.app.makeUpNext
 import com.oneuibook.siren.next.desktop.app.marker
 import com.oneuibook.siren.next.desktop.app.restoreMixed
@@ -95,12 +97,12 @@ import kotlinx.coroutines.cancel
  * Siren on the PC behind the shared screens: what the phone's SirenApp.onCreate makes, with this PC's own files, players
  * and folders. [dir]: where it keeps its data. Made on the window's thread, before the window. [http]: how Spotify is reached.
  * What plays, and what comes next, is the phone's own too (LocalPlayback, SpotifyPlayback and PlayRouter over the core).
- * [net]: who finds the user's other Sirens on the network.
- * Not here yet: music servers, lyrics of a song's other versions, Canvas and Apple's moving covers.
+ * [names]: who finds the user's other Sirens on the network.
+ * Not here yet: lyrics of a song's other versions, Canvas and Apple's moving covers.
  */
 class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(dir),
             soloistFiles: SoloistFiles = SoloistFiles(File(dir, "soloist")), val settings: PcSettings = PcSettings(File(dir, "settings")),
-            net: LinkNet = LinkNet(::WindowsNames), val out: SongOut = SongOut()) : SirenApp(File(dir, "app")), AutoCloseable {
+            names: LinkNet = LinkNet(::WindowsNames), val out: SongOut = SongOut()) : SirenApp(File(dir, "app")), AutoCloseable {
     private val http = Http { method, url, headers, body -> http.request(method, url, headers, body).also { Meter.start.mark("Spotify answered") } }
     val prefs: SharedPreferences = getSharedPreferences("siren", Context.MODE_PRIVATE)
     internal val shell = ShellState(prefs)
@@ -169,6 +171,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         store = PlayerStore()
         folders = PcLibrary(File(dir, "music"), prefs) { getString(R.string.unknown_artist) }
         library = folders
+        makeServers()
         lyricOffsets = LyricOffsets(prefs)
         auth = SpotifyAuth(prefs, http)
         api = SpotifyApi(auth, prefs, http)
@@ -208,9 +211,8 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         SearchMerge.first = { has -> PlayOrder.from(has, prefs, sameSong.usable()) }
         YtmFallback.finder = marker()
         makeUpNext()
-        link = Link(this, PcLink(this, net))
-        // (no music servers on the PC yet: with them come the phone's PhoneServers, next/…/link/PhoneLink.kt)
-        share = LinkShare(this, { link }, { lyricPins }, null)
+        link = Link(this, PcLink(this, names))
+        share = LinkShare(this, { link }, { lyricPins })
         val windows = one("siren-keys").asCoroutineDispatcher()
         keys = MediaKeys(this, scope, windows)
         tray = PcTray(this, scope, windows)
@@ -228,7 +230,8 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     fun begin() {
         Toast.shown = { browse.menu.say(it) }
         // (its queue from last time, not playing; then the app's own that was over it)
-        folders.load { main.post { Meter.start.mark("own songs"); local.restore(); restoreMixed() } }
+        // (the servers' songs as they were last read come first: some may be in that queue)
+        net.start { folders.load { main.post { Meter.start.mark("own songs"); local.restore(); restoreMixed() } }; lookAtNetwork() }
         shared.start()
         sync.onAppEvent()
     }
@@ -299,6 +302,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         shared.onNetworkBack()
         sync.onAppEvent()
         if (auth.loggedIn) connect.onForeground()
+        io.execute { lookAtNetwork() }
     }
 
     internal fun quiet(name: String) = { r: Runnable -> Thread(r, name).apply { isDaemon = true } }

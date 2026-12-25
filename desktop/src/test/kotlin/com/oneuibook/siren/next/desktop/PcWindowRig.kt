@@ -72,7 +72,7 @@ abstract class PcWindowRig {
             ImageIO.write(cover(i / 3f, 600), "png", File(f, "cover.png"))
         }
         EventQueue.invokeAndWait {
-            app = PcApp(File(dir, "app"), spotify, home, soloist.files, net = net)
+            app = PcApp(File(dir, "app"), spotify, home, soloist.files, names = net)
             app.browse.pickSource(Source.LOCAL)
         }
         app.folders.load()

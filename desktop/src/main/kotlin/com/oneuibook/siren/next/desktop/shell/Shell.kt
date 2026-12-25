@@ -28,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
@@ -68,6 +69,7 @@ import com.oneuibook.siren.next.desktop.design.Times
 import com.oneuibook.siren.next.desktop.frame.LocalWindowFrame
 import com.oneuibook.siren.next.desktop.screens.pc.dropped
 import com.oneuibook.siren.next.desktop.screens.settings.LosslessSetup
+import com.oneuibook.siren.next.desktop.screens.settings.ServerDialog
 import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.settings.LocalPreviewHost
 import com.oneuibook.siren.next.settings.PreviewHost
@@ -164,6 +166,7 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
                 SongNote(app)
                 ItemSheets(m, actions)
                 if (shell.setup) LosslessSetup(app)
+                shell.server?.let { key(it) { ServerDialog(app, it) } }
                 app.myMotionAsk?.let { MyMotionSheet(app, it) }
                 app.coverEdit?.let { j -> CoverEditor(j) { if (app.coverEdit === j) app.coverEdit = null } }
                 Menus(menus)

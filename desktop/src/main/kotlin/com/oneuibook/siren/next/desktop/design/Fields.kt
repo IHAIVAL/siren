@@ -46,9 +46,9 @@ import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.browse.SquircleShape
 
-/** One line to type in, 32 high: [icon] and [hint] in it, [end] at its right. [enter]: the key of that name. [secret]: dots in place of what is typed. [letters]: what may be. */
+/** One line to type in, 32 high: [icon] and [hint] in it, [end] at its right. [enter]: the key of that name, which only an [action] of its own hands on. [secret]: dots in place of what is typed. [letters]: what may be. */
 @Composable
-internal fun Field(state: TextFieldState, hint: String, modifier: Modifier = Modifier, icon: BIcon? = null, focus: FocusRequester = remember { FocusRequester() }, action: ImeAction = ImeAction.Default,
+internal fun Field(state: TextFieldState, hint: String, modifier: Modifier = Modifier, icon: BIcon? = null, focus: FocusRequester = remember { FocusRequester() }, action: ImeAction = ImeAction.Done,
                    focused: (Boolean) -> Unit = {}, enter: () -> Unit = {}, secret: Boolean = false, letters: InputTransformation? = null, end: @Composable RowScope.() -> Unit = {}) {
     val look = LocalLook.current
     var on by remember { mutableStateOf(false) }

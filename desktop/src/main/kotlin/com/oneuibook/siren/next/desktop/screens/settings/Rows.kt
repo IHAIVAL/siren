@@ -67,7 +67,7 @@ internal fun MusicFolders(app: PcApp) {
         if (scan.folders.isNotEmpty()) {
             WordButton(stringResource(R.string.pc_read_again), Modifier.padding(start = 8.dp), enabled = scan.unread == null) { app.folders.reload() }
             val left = scan.unread
-            Note(if (left == null) stringResource(R.string.pc_songs, lib.songs.size) else if (left == 0) stringResource(R.string.pc_looking) else stringResource(R.string.pc_reading, left), Modifier.padding(start = 14.dp))
+            Note(if (left == null) stringResource(R.string.pc_songs, lib.songs.count { it.server == null }) else if (left == 0) stringResource(R.string.pc_looking) else stringResource(R.string.pc_reading, left), Modifier.padding(start = 14.dp))
         }
     }
     Note(stringResource(R.string.pc_folders_note))

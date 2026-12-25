@@ -61,7 +61,7 @@
     <string name="pc_leave_note">ログイン、設定、プレイリストはこのPCに残り、もう一度インストールすると続きから使えます。音楽ファイルには触れません。</string>
     <string name="pc_leave_all_note">ログイン、設定、このPCだけにあるプレイリストとお気に入りも削除します。元に戻せません。音楽ファイルには触れません。</string>
     <!-- in place of the phone's -->
-    <string name="local_empty">まだ曲がありません。音楽のあるフォルダを追加してください。</string>
+    <string name="local_empty">まだ曲がありません。音楽フォルダーかミュージックサーバーを追加してください。</string>
     <string name="net_add_folder">音楽フォルダを追加</string>
     <string name="pc_ytm_sign_in_title">YouTube Musicログイン</string>
     <string name="pc_ytm_sign_in_failed">YouTube Musicにログインできませんでした: %1$s</string>
@@ -205,7 +205,7 @@
     <string name="pc_none_found">これらのフォルダーに音楽ファイルが見つかりませんでした。</string>
     <string name="pc_folder_added">フォルダー「%1$s」を追加しました</string>
     <string name="pc_folder_had">フォルダー「%1$s」はすでにあります</string>
-    <string name="pc_welcome">音楽フォルダーを追加するか、アカウントを連携してください。ファイルやフォルダーをウィンドウにドラッグしても追加できます。</string>
+    <string name="pc_welcome">音楽フォルダーかミュージックサーバーを追加するか、アカウントを接続してください。ファイルやフォルダーをウィンドウにドロップしても追加できます。</string>
     <string name="pc_search_none">まだ検索できる場所がありません。音楽フォルダーを追加するか、アカウントを連携してください。</string>
     <!-- the settings (F6) -->
     <string name="pc_set_find">設定を検索</string>

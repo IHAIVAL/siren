@@ -6,6 +6,7 @@ import com.oneuibook.siren.next.SecureVault
 import com.oneuibook.siren.next.core.ffi.Pairing
 import com.oneuibook.siren.next.core.ffi.Service
 import com.oneuibook.siren.next.desktop.link.PcLink
+import com.oneuibook.siren.next.net.NetServer
 import com.oneuibook.siren.next.playlist.AppLike
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.spotify.Http
@@ -52,7 +53,7 @@ class LinkTest {
     private fun pc(name: String, first: (PcApp) -> Unit): PcApp {
         lateinit var app: PcApp
         ui {
-            app = PcApp(File(dir, name), Http { _, _, _, _ -> error("no network") }, net = wifi.net,
+            app = PcApp(File(dir, name), Http { _, _, _, _ -> error("no network") }, names = wifi.net,
                 out = SongOut { rate, ahead, place -> FakeOutput(name, rate, ahead).also { outputs += it } })
             first(app)
             app.link.setName(name)
@@ -152,6 +153,15 @@ class LinkTest {
         assertFalse(laptop.store.value.output.remote)
     }
 
+    @Test fun `a song handed over while it is still opening does not sound here too`() {
+        pair()
+        ui { laptop.play.playLocal(laptop.library.songs.sortedBy { it.title }, 0); laptop.link.hand(peer(laptop)!!) }
+        until("it goes on there") { desk.sounds && laptop.link.remote.on }
+        Thread.sleep(500)
+        assertFalse(heard(laptop))
+        assertTrue(heard(desk))
+    }
+
     @Test fun `with nothing here the other's song is only driven, and nothing moves`() {
         pair()
         desk.playFiles(1)
@@ -213,5 +223,17 @@ class LinkTest {
         assertEquals("노래 3", e.title)
         assertNotNull("and is found among the files here", desk.folders.song("local:" + e.id) ?: desk.library.songs.firstOrNull { it.uri == e.uri })
         assertNull(desk.link.problem.ifEmpty { null })
+    }
+
+    @Test fun `a music server goes to the other without its password, and the folders of a PC never do`() {
+        pair()
+        val nas = NetServer("0a1b2c3d", NetServer.SMB, "서재 NAS", "127.0.0.1", 9, "share", listOf("Music"), "me")
+        ui { assertTrue(laptop.net.save(nas, "a password")) }
+        until("the server came", 40) { desk.net.sources.list().isNotEmpty() }
+        val came = desk.net.sources.list().single()
+        assertEquals(nas.name to nas.host, came.name to came.host)
+        assertFalse("the password stayed where it was typed", File(dir, "desk").walk().any { it.isFile && "a password" in it.readText(Charsets.ISO_8859_1) })
+        ui { desk.net.remove(nas.id) }
+        until("and it is gone on both", 40) { laptop.net.sources.list().isEmpty() }
     }
 }
