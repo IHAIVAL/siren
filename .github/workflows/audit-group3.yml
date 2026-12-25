@@ -5,43 +5,57 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: audit-group3-b
+  group: audit-group3-c
   cancel-in-progress: true
 jobs:
-  unit-merged:
-    runs-on: ubuntu-latest
+  pc-link:
+    runs-on: windows-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with: { ref: acd5d48d4f7504bd43abfcb819a87a4a5ecf2fe6, fetch-depth: 0 }
       - shell: bash
-        run: git config user.name ci && git config user.email ci@example.invalid && git merge --no-edit origin/claude/project-thread-4ap90z origin/claude/audit-group1-keep-user-data origin/claude/audit-group2-lyrics && git log -1 --format=%P
+        run: git config user.name ci && git config user.email ci@example.invalid && git merge --no-edit ee88aec7c8420e929f9554b7abb2262f09fffeef && git log -1 --format=%P
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '21' }
-      # Maven Central answers runners with 429 at times: Google's mirror of it first (as the cloud sessions do)
-      - run: |
-          mkdir -p ~/.gradle/init.d
-          cat > ~/.gradle/init.d/central-mirror.gradle <<'G'
-          settingsEvaluated { s ->
-              [s.dependencyResolutionManagement.repositories, s.pluginManagement.repositories].each { rh ->
-                  def m = rh.maven { name = 'centralMirror'; url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
-                  rh.remove(m); rh.addFirst(m)
-              }
-          }
-          G
-      - uses: actions/cache/restore@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: gradle-next-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties') }}
-          restore-keys: gradle-next-
-      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" "ndk;28.2.13676358" "cmake;3.31.6" > /dev/null
       - shell: bash
         run: |
           set -o pipefail
           chmod +x gradlew
-          ./gradlew --no-daemon --continue :next:testDebugUnitTest  -x :next:behaviourDebugUnitTest 2>&1 | tee -a log.txt || CODE=1
+          ./gradlew --no-daemon --continue -p desktop test --tests '*.LinkTest' 2>&1 | tee -a log.txt || CODE=1
+          exit ${CODE:-0}
+      - if: failure()
+        shell: bash
+        run: |
+          [ -f log.txt ] || exit 0
+          grep -aE '^e: |error:|What went wrong|Could not|FAILED' log.txt | head -25 | while IFS= read -r l; do echo "::error::${l:0:400}"; done
+      - if: always()
+        shell: bash
+        run: |
+          python - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          t = f = 0; bad = []
+          for p in glob.glob('*/build/test-results/*/*.xml'):
+              r = ET.parse(p).getroot(); t += int(r.get('tests')); f += int(r.get('failures')) + int(r.get('errors'))
+              for c in r.iter('testcase'):
+                  for e in list(c.findall('failure')) + list(c.findall('error')):
+                      bad.append(f"{c.get('classname')}.{c.get('name')}: {(e.get('message') or '')[:300]}".replace('\n', ' '))
+          print(f"::notice::{t} run, {f} failed")
+          for b in bad[:40]: print("::error::" + b.encode('ascii', 'replace').decode())
+          PY
+  pc-link-alone:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: ee88aec7c8420e929f9554b7abb2262f09fffeef }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - shell: bash
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          ./gradlew --no-daemon --continue -p desktop test --tests '*.LinkTest' 2>&1 | tee -a log.txt || CODE=1
           exit ${CODE:-0}
       - if: failure()
         shell: bash
