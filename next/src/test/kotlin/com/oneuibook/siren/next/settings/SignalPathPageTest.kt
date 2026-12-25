@@ -163,7 +163,11 @@ class SignalPathPageTest {
     @Test fun onTheUnfoldedPhone() = page("signal_path", converted, "fold") { act, t -> assertTrue(act.getString(R.string.sig_wired_nothing) in t) }
 
     /** With the real probe: the page fills in by itself and nothing is needed to be playing. */
-    @Test fun itReadsByItself() = page("signal_path", null) { act, t ->
+    @Test fun itReadsByItself() = page("signal_path", null) { act, _ ->
+        // (the probe reads on another thread, which a busy machine lets wait: looked at once it has answered)
+        var tries = 0
+        while (act.getString(R.string.sig_none) !in texts(act) && tries++ < 500) { Thread.sleep(20); ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS); root(act.window.decorView)?.measureAndLayoutForTest() }
+        val t = texts(act)
         assertTrue("$t", act.getString(R.string.sig_none) in t && act.getString(R.string.sig_wired_empty) in t)
         assertFalse("no steps without a song", act.getString(R.string.sig_steps) in t)
     }
