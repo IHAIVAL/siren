@@ -1,0 +1,25 @@
+search: Success(20)
+token: minted 2, ok
+song: at 0 ms, Couldn't start playback, null, then 25 more
+samples from 0 s: 0 ms of 0, 48000 Hz, loudest 0.00, first after -1 ms, failed: no source
+samples from 90 s: 0 ms of 0, 48000 Hz, loudest 0.00, first after -1 ms, failed: no source
+as an account: video dQw4w9WgXcQ: itag 251 Opus 137kbps 48kHz, 3433755 bytes, InnerTubeX WEB_REMIX__nopo (signed in), 266 ms
+as an account: video dQw4w9WgXcQ: itag 251 Opus 137kbps 48kHz, 3433755 bytes, InnerTubeX WEB_REMIX__nopo (signed in), 218 ms
+as an account: video dQw4w9WgXcQ: itag 251 Opus 137kbps 48kHz, 3433755 bytes, InnerTubeX WEB_REMIX__nopo (signed in), 233 ms
+youtube sign-in: no longer taken by YouTube, renewed 0
+  next: HTTP 200, signed out, musicQueue 1 chipCloud 1, 742 ms
+  next: HTTP 200, signed out, musicQueue 1, 110 ms
+  browse a page: HTTP 200, signed out, musicDescriptionShelf 1, 86 ms
+  next: HTTP 200, signed out, musicQueue 1, 128 ms
+  browse a page: HTTP 200, signed out, musicDescriptionShelf 1, 57 ms
+  browse FEmusic_liked_playlists: HTTP 200, account NOT taken, itemSection 1 message 1, 46 ms
+  browse FEmusic_liked_videos: HTTP 200, account NOT taken, itemSection 1 message 1, 48 ms
+  browse FEmusic_home: HTTP 200, account NOT taken, musicCarouselShelf 2 musicTastebuilderShelf 1 chipCloud 1, 287 ms
+  sign-in renewed: no account in Siren's YouTube page
+  browse next page: HTTP 200, account NOT taken, no shelves, 60 ms
+  browse FEmusic_new_releases: HTTP 200, account NOT taken, grid 1 musicCarouselShelf 2, 352 ms
+  browse FEmusic_charts: HTTP 200, account NOT taken, musicShelf 1 musicCarouselShelf 2, 133 ms
+-11s video i_Q88T1HI_w: address none after 3254 ms [visitor id 0 ms, InnerTubeX nothing (none (UNAVAILABLE: WEB_EMBEDDED_PLAYER playability:LOGIN_REQUIRED, ANDROID_KIDS response_shape:adaptive_direct=absent, WEB_KIDS playability:ERROR), signed out) 2946 ms, ANDROID_VR 1.65.10 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 189 ms, ANDROID_VR 1.43.32 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 61 ms, IOS 20.10.4 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 56 ms]
+-10s video lYBUbBu4W08: address none after 5466 ms [visitor id 0 ms, InnerTubeX nothing (none (UNAVAILABLE: WEB_EMBEDDED_PLAYER playability:LOGIN_REQUIRED, ANDROID_KIDS response_shape:adaptive_direct=absent, WEB_KIDS playability:ERROR), signed out) 5178 ms, ANDROID_VR 1.65.10 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 155 ms, ANDROID_VR 1.43.32 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 58 ms, IOS 20.10.4 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 73 ms]
+-7s video lYBUbBu4W08: address none after 1226 ms [visitor id 0 ms, InnerTubeX nothing (none (UNAVAILABLE: WEB_EMBEDDED_PLAYER playability:LOGIN_REQUIRED, ANDROID_KIDS response_shape:adaptive_direct=absent, WEB_KIDS playability:ERROR), signed out) 947 ms, ANDROID_VR 1.65.10 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 162 ms, ANDROID_VR 1.43.32 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 61 ms, IOS 20.10.4 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 55 ms]
+-6s video lYBUbBu4W08: address none after 1087 ms [visitor id 0 ms, InnerTubeX nothing (none (UNAVAILABLE: WEB_EMBEDDED_PLAYER playability:LOGIN_REQUIRED, ANDROID_KIDS response_shape:adaptive_direct=absent, WEB_KIDS playability:ERROR), signed out) 818 ms, ANDROID_VR 1.65.10 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 146 ms, ANDROID_VR 1.43.32 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 58 ms, IOS 20.10.4 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 63 ms]

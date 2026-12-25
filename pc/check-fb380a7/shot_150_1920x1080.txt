@@ -1,0 +1,56 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.10.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1270x715 dp, 1905x1073 px, scale 1.50, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 104, libraries 108, settings 667, library 709, players 731, window 1007, own songs 1058, first page 1117 ms; classes read ahead: yes; the last to the first page: 1117 ms
+frames, one stays 15.6 ms on the screen:
+  page: 45 in 6 goes, middle 31.0, 95 % 102.0, longest 230.4 ms, 22 over 31.3 (thread held 0, made 6, drawn 16)
+  scroll: 275 in 6 goes, middle 17.5, 95 % 47.0, longest 47.4 ms, 78 over 31.3 (thread held 0, made 0, drawn 78)
+  still for 41 s: 214 frames; while a song played, 0 s: 0
+  the longest: 230.4 page (held 0.5, made 20.3, drawn 209.6), 138.9 page (held 0.0, made 0.0, drawn 138.9), 101.8 page (held 0.4, made 1.0, drawn 100.4), 91.3 page (held 1.0, made 60.1, drawn 30.3), 85.9 page (held 5.2, made 72.0, drawn 8.8)
+the window's thread was held over 50 ms while it started: 3 times, 673 ms, longest 355 ms
+  90 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms BuiltinClassLoader.loadClass < ClassLoader.findLoadedClass0
+  30 ms PageHostKt.PageHost < SlotWriter.insertGroups
+  30 ms ShellKt.gone < InnerNodeCoordinator.<init>
+  30 ms FieldsKt.Field < MethodHandleNatives.resolve
+  30 ms PlayerMenus.<clinit>
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_lyricsprovider_name < Reference.refersTo0
+  30 ms MainKt.siren < WindowsPath.resolve
+  30 ms SkikoInside.device < ClassLoader.defineClass0
+  30 ms InnerClassLambdaMetafactory.buildCallSite < LambdaProxyClassArchive.loadedByBuiltinLoader
+the window's thread was held over 50 ms since then: 7 times, 487 ms, longest 92 ms
+  30 ms ShellKt.gone < SkikoGraphicsLayer.updateLayerProperties
+  30 ms ShellKt.gone < ColumnMeasurePolicy.mainAxisSize
+  30 ms SnapshotKt.advanceGlobalSnapshot < SnapshotStateObserver.removeChanges
+  30 ms SnapshotStateObserver.observeReads < RoundRectKt.getBoundingRect
+  30 ms ShellKt.gone < ChangeList.pushInsertSlots
+  30 ms LocalLibrary.albumKeyOf < StringsKt__StringsJVMKt.startsWith$default
+  30 ms Blur.boxH
+  30 ms ParagraphLayouter.layoutParagraph < ParagraphKt._nLayout
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 88, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, the last cover that does not move: album: written down as none
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none
