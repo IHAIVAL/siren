@@ -1,7 +1,1 @@
-CoverGroundTest > skipping quickly shows the first and the last, and nothing jumps FAILED
-    java.lang.AssertionError: expected:<[com.oneuibook.siren.next.desktop.design.CoverGround@411a5965, com.oneuibook.siren.next.desktop.design.CoverGround@4fe533ff]> but was:<[com.oneuibook.siren.next.desktop.design.CoverGround@4fe533ff]>
-OpeningTest > the bare frame has the window's last parts and colours FAILED
-    java.lang.AssertionError: true false null expected:<[Color(0.05882353, 0.05882353, 0.0627451, 1.0, sRGB IEC61966-2.1), Color(0.09019608, 0.09019608, 0.101960786, 1.0, sRGB IEC61966-2.1), Color(0.003921569, 0.003921569, 0.007843138, 1.0, sRGB IEC61966-2.1), Color(0.05882353, 0.05882353, 0.0627451, 1.0, sRGB IEC61966-2.1), Color(0.09019608, 0.09019608, 0.101960786, 1.0, sRGB IEC61966-2.1), Color(0.09019608, 0.09019608, 0.101960786, 1.0, sRGB IEC61966-2.1)]> but was:<[Color(0.05490196, 0.05490196, 0.05882353, 1.0, sRGB IEC61966-2.1), Color(0.09019608, 0.09019608, 0.101960786, 1.0, sRGB IEC61966-2.1), Color(0.003921569, 0.003921569, 0.007843138, 1.0, sRGB IEC61966-2.1), Color(0.05490196, 0.05490196, 0.05882353, 1.0, sRGB IEC61966-2.1), Color(0.09019608, 0.09019608, 0.101960786, 1.0, sRGB IEC61966-2.1), Color(0.09019608, 0.09019608, 0.101960786, 1.0, sRGB IEC61966-2.1)]>
-353 tests completed, 2 failed, 17 skipped
-> Task :test FAILED
-BUILD FAILED in 17m 34s
+BUILD SUCCESSFUL in 20m 19s

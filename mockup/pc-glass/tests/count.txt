@@ -1,1 +1,1 @@
-tests 353 failed 2 skipped 17
+tests 353 failed 0 skipped 17
