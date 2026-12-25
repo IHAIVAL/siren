@@ -29,6 +29,10 @@ class PreviewEnds(val pane: End, val full: End, private val e: () -> Float, priv
     /** How much larger than laid out [end]'s line is drawn now, and at most on the way. */
     fun scale(end: End): Float = sp() / end.style.lineSp
     fun most(end: End): Float = maxOf(pane.style.lineSp, full.style.lineSp) / end.style.lineSp
+    /** [scale] of [end] as it is read on the way: always the same one, so a line is not composed again for it. */
+    fun size(end: End): () -> Float = if (end === pane) paneSize else fullSize
+    private val paneSize = { scale(pane) }
+    private val fullSize = { scale(full) }
 
     /** The sheet's rise under [end]'s line, in that line's own measure: at rest the end's own, one from the other on the way. */
     fun rise(end: End): LineRise = if (end === pane) paneRise else fullRise

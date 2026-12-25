@@ -445,52 +445,64 @@ fun LyricsPreview(
     val lyrics = remember(lines) { LyricsAcc.convert(lines.map { it.copy(caption = null) }) }
     val marks = remember(lyrics) { LyricsRest.marks(lyrics) }
     val now = clock(position, marks.takeIf { resting })
-    val slot by remember(lines) { computedStateOf { LyricsTimeline.slot(lines, now().toLong()) } }
+    val slotNow = remember(lines) { computedStateOf { LyricsTimeline.slot(lines, now().toLong()) } }
+    val slot by slotNow
+    SlotFade(slot.key(), modifier, still = resting) { key, fade ->
+        // (old 12-03 22:24: the library keeps 16dp each side of a line; the line is laid out 32dp wider than the box and
+        // 16dp to its left, so its text starts at the box's edge, under the plateau's title)
+        val sides = rememberSides(ends, fade, resting)
+        Fitted(Modifier.fillMaxSize(), fit, sides, ends, alpha = fade, onTop = onTop, rise = rise) { side ->
+            // (with [ends] the line does not look at [style] and [rise]: the player's opening changes them)
+            PreviewLine(side, ends, key, lines, lyrics, slotNow, now, captions, if (ends == null) style else LyricsStyle.DEFAULT, if (ends == null) rise else null)
+        }
+    }
+}
+
+/**
+ * One line of the preview as laid out at [side]: slot [key]'s of [lyrics], or a break's dots. Composed again only as one of
+ * these changes, not whenever the preview is (as the player starts to open: both ends' lines are there then).
+ */
+@Composable
+private fun PreviewLine(side: EndLine, ends: PreviewEnds?, key: Int, lines: List<Shown>, lyrics: SyncedLyrics, slot: androidx.compose.runtime.State<Slot>,
+                        now: () -> Int, captions: Boolean, style: LyricsStyle, rise: LineRise?) {
     // (user 12-07 "그럼 가사 색변경 대신 그걸로": one look everywhere — white lines, drawn as they are (SrcOver), with a
     // strong soft shadow, over a light cover and over a Canvas clip alike. The dark-ink rule on light covers and the
     // per-clip ink reading are gone; no dark band under the lines. 0.0.9 feedback 1 and 0.0.15 b65 G3.)
     // (the shadow is the line layer's own drop shadow, [previewShadow]: the lyrics library draws its lines without the
     // text style's shadow, so on a white cover the sung line had none and was lost)
     val ink = Color.White
-    SlotFade(slot.key(), modifier, still = resting) { key, fade ->
-        // (old 12-03 22:24: the library keeps 16dp each side of a line; the line is laid out 32dp wider than the box and
-        // 16dp to its left, so its text starts at the box's edge, under the plateau's title)
-        val sides = rememberSides(ends, fade, resting)
-        Fitted(Modifier.fillMaxSize(), fit, sides, ends, alpha = fade, onTop = onTop, rise = rise) { side ->
-            val look = side.of(ends)?.style ?: style
-            val (main, sub) = remember(look) { styles(look) }
-            val under = side.under
-            val up = side.rise(ends, rise)
-            if (key <= -2) {
-                val b = slot as? Slot.Break
-                if (b != null) KaraokeBreathingDots(
-                    alignment = KaraokeAlignment.Start, startTimeMs = b.fromMs.toInt(), endTimeMs = b.toMs.toInt(), currentTimeProvider = now,
-                    lineHeight = (look.lineSp * 1.3f).dp,
-                    defaults = com.mocharealm.accompanist.lyrics.ui.composable.lyrics.KaraokeBreathingDotsDefaults(breathingDotsColor = ink),
+    val look = side.of(ends)?.style ?: style
+    val (main, sub) = remember(look) { styles(look) }
+    val under = side.under
+    val up = side.rise(ends, rise)
+    if (key <= -2) {
+        val b = slot.value as? Slot.Break
+        if (b != null) KaraokeBreathingDots(
+            alignment = KaraokeAlignment.Start, startTimeMs = b.fromMs.toInt(), endTimeMs = b.toMs.toInt(), currentTimeProvider = now,
+            lineHeight = (look.lineSp * 1.3f).dp,
+            defaults = com.mocharealm.accompanist.lyrics.ui.composable.lyrics.KaraokeBreathingDotsDefaults(breathingDotsColor = ink),
+        )
+        side.There()
+    } else {
+        val caption = if (captions) lines.getOrNull(key)?.caption else null
+        when (val line = lyrics.lines.getOrNull(key)) {
+            is KaraokeLine -> LineAndCaption(Modifier, up, under, KARAOKE_FOOT.dp, side.size(ends)) {
+                KaraokeLineText(
+                    line, now,
+                    normalLineTextStyle = main, translationTextStyle = sub, accompanimentLineTextStyle = sub, phoneticTextStyle = sub,
+                    activeColor = ink, blendMode = BlendMode.SrcOver,
+                    showTranslation = false, showPhonetic = false, onPictured = side.pictured,
                 )
-                side.There()
-            } else {
-                val caption = if (captions) lines.getOrNull(key)?.caption else null
-                when (val line = lyrics.lines.getOrNull(key)) {
-                    is KaraokeLine -> LineAndCaption(Modifier, up, under, KARAOKE_FOOT.dp, side.size(ends)) {
-                        KaraokeLineText(
-                            line, now,
-                            normalLineTextStyle = main, translationTextStyle = sub, accompanimentLineTextStyle = sub, phoneticTextStyle = sub,
-                            activeColor = ink, blendMode = BlendMode.SrcOver,
-                            showTranslation = false, showPhonetic = false, onPictured = side.pictured,
-                        )
-                        if (caption != null) Wrapped(caption, sub, Modifier.padding(horizontal = LINE_INSET.dp)) {
-                            FollowingCaption(it, { LyricsAcc.progress(line, now()) }, sub.copy(color = ink), Modifier.fillMaxWidth())
-                        }
-                    }
-                    is SyncedLine -> LineAndCaption(Modifier.padding(horizontal = LINE_INSET.dp), up, under, if (caption != null) CAPTION_GAP.dp else 0.dp, side.size(ends)) {
-                        Wrapped(line.content, main) { BasicText(it, Modifier.fillMaxWidth(), style = main.copy(color = ink)) }
-                        if (caption != null) Wrapped(caption, sub, Modifier.padding(top = CAPTION_GAP.dp)) { BasicText(it, Modifier.fillMaxWidth(), style = sub.copy(color = ink)) }
-                        side.There()
-                    }
-                    else -> {}
+                if (caption != null) Wrapped(caption, sub, Modifier.padding(horizontal = LINE_INSET.dp)) {
+                    FollowingCaption(it, { LyricsAcc.progress(line, now()) }, sub.copy(color = ink), Modifier.fillMaxWidth())
                 }
             }
+            is SyncedLine -> LineAndCaption(Modifier.padding(horizontal = LINE_INSET.dp), up, under, if (caption != null) CAPTION_GAP.dp else 0.dp, side.size(ends)) {
+                Wrapped(line.content, main) { BasicText(it, Modifier.fillMaxWidth(), style = main.copy(color = ink)) }
+                if (caption != null) Wrapped(caption, sub, Modifier.padding(top = CAPTION_GAP.dp)) { BasicText(it, Modifier.fillMaxWidth(), style = sub.copy(color = ink)) }
+                side.There()
+            }
+            else -> {}
         }
     }
 }
@@ -634,7 +646,7 @@ private class EndLine(val full: Boolean) {
     fun rise(ends: PreviewEnds?, alone: LineRise?): LineRise? = of(ends)?.let { ends!!.rise(it) } ?: alone
 
     /** How much larger than laid out it is drawn now; null: always as laid out. */
-    fun size(ends: PreviewEnds?): (() -> Float)? = of(ends)?.let { end -> { ends!!.scale(end) } }
+    fun size(ends: PreviewEnds?): (() -> Float)? = of(ends)?.let { ends!!.size(it) }
 
     /** What is drawn as it is composed. */
     @Composable fun There() = androidx.compose.runtime.SideEffect(pictured)
@@ -646,11 +658,14 @@ private class EndLine(val full: Boolean) {
  */
 @Composable
 private fun rememberSides(ends: PreviewEnds?, fade: () -> Float, resting: Boolean): List<EndLine> {
-    val pane = remember { EndLine(full = false) }
-    val full = remember { EndLine(full = true) }
+    // (the lists are kept: a new one would have the lines composed again whenever the preview is, as at the first frame of the
+    // player's opening)
+    val two = remember { listOf(EndLine(full = false), EndLine(full = true)) }
+    val pane = remember { listOf(two[0]) }
+    val full = remember { listOf(two[1]) }
     var both by remember { mutableStateOf(false) }
-    if (ends == null) return listOf(pane)
-    if (both) return listOf(pane, full)
+    if (ends == null) return pane
+    if (both) return two
     val stood = ends.stood()
     val moves = ends.moves && !resting
     val shown by rememberUpdatedState(fade)
@@ -663,7 +678,7 @@ private fun rememberSides(ends: PreviewEnds?, fade: () -> Float, resting: Boolea
         }
         both = true
     }
-    return if (moves) listOf(pane, full) else listOf(if (stood === ends.full) full else pane)
+    return if (moves) two else if (stood === ends.full) full else pane
 }
 
 /** The end the player last stood at: on the way, the one it has come from. */
