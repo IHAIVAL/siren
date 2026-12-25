@@ -8,34 +8,34 @@ player: own
 drawn by: DIRECT3D, Microsoft Basic Render Driver
 window: 1524x858 dp, 1905x1073 px, scale 1.25, screen 1920x1080 px, 64 Hz, 1 screens
 letters: ClearType, RGB_H
-start 1: java 108, libraries 112, settings 679, library 729, players 750, window 1095, own songs 1111, first page 1145 ms; classes read ahead: yes; the last to the first page: 1145 ms
+start 1: java 101, libraries 106, settings 590, library 634, players 652, window 930, own songs 946, first page 980 ms; classes read ahead: yes; the last to the first page: 980 ms
 frames, one stays 15.6 ms on the screen:
-  page: 35 in 6 goes, middle 49.5, 95 % 122.0, longest 192.5 ms, 34 over 31.3 (thread held 0, made 2, drawn 32)
-  scroll: 157 in 6 goes, middle 47.0, 95 % 62.0, longest 64.0 ms, 151 over 31.3 (thread held 0, made 0, drawn 151)
-  still for 42 s: 197 frames; while a song played, 0 s: 1
-  the longest: 192.5 page (held 0.8, made 6.3, drawn 185.4), 121.7 page (held 2.3, made 89.8, drawn 29.7), 108.0 page (held 0.5, made 2.1, drawn 105.5), 106.9 page (held 1.0, made 47.9, drawn 58.0), 103.8 page (held 2.0, made 76.4, drawn 25.4)
-the window's thread was held over 50 ms while it started: 3 times, 787 ms, longest 436 ms
+  page: 39 in 6 goes, middle 38.0, 95 % 101.0, longest 126.6 ms, 25 over 31.3 (thread held 0, made 4, drawn 21)
+  scroll: 204 in 6 goes, middle 32.0, 95 % 47.5, longest 55.4 ms, 135 over 31.3 (thread held 0, made 0, drawn 135)
+  still for 41 s: 205 frames; while a song played, 0 s: 0
+  the longest: 126.6 page (held 0.6, made 3.0, drawn 123.0), 100.9 page (held 1.7, made 82.0, drawn 17.2), 97.9 page (held 1.7, made 69.7, drawn 26.5), 83.9 page (held 1.0, made 48.3, drawn 34.7), 73.0 page (held 0.5, made 1.4, drawn 71.0)
+the window's thread was held over 50 ms while it started: 3 times, 652 ms, longest 356 ms
   120 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
-  30 ms YtmStreams.open
-  30 ms MainKt.siren < ThreadLocal.getCarrierThreadLocal
-  30 ms SirenWindowKt.SirenWindow < KeyEvent.<clinit>
-  30 ms PageHostKt.PageHost < MethodWriter.computeMethodInfoSize
-  30 ms ShellKt.gone < MeasurePassDelegate.getLayoutNode
-  30 ms Direct3DRenderer.drawFrame < CanvasKt._nClear
-  30 ms LayoutNode.applyModifier < TextFieldDecoratorModifier.create
-  30 ms Component.setVisible < Window.closeSplashScreen
-  30 ms MainKt.invokeSuspend < StringBuilder.<init>
-the window's thread was held over 50 ms since then: 8 times, 880 ms, longest 350 ms
-  30 ms SnapshotLongState_nonAndroidKt.createSnapshotMutableLongState < StateRecord.<init>
-  30 ms BIcons.render < PathKt._nMakeCombining
-  30 ms SkikoGraphics.createPaint < SkiaBackedPaint.<init>
-  30 ms ShellKt.gone < LongObjectMap.<init>
-  30 ms ShellKt.gone < ConstraintsKt.constrainWidth
-  30 ms ManagedString.<init> < ManagedString.getPTR
-  30 ms Recomposer.applyAndCheck < SnapshotKt.resetGlobalSnapshotLocked
-  30 ms DesignKt.Words < Updater.constructor
-  30 ms RootNodeOwner.createLayer < GraphicsLayerOwnerLayer.<init>
-  30 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms ShellKt.gone < TextStyleKt._nGetFontMetrics
+  30 ms RootNodeOwner.<init> < MethodHandles.canBeCached
+  30 ms WWindowPeer.show < WComponentPeer.pShow
+  30 ms SirenWindowKt.SirenWindow < ClientPropertyKey.<clinit>
+  30 ms PageKt.PlainSheet < LambdaProxyClassArchive.findFromArchive
+  30 ms IconsKt.Icon < GapComposer.exitRecomposeScope
+  30 ms MainKt.siren < RandomAccessFile.writeBytes0
+  30 ms Container.recursiveRelocateHeavyweightChildren < WComponentPeer.reshape
+  30 ms ShellKt.gone < ArrayList.clear
+the window's thread was held over 50 ms since then: 8 times, 579 ms, longest 100 ms
+  30 ms LiveMark.draw < CanvasKt._nRestore
+  30 ms ParagraphBuilder.build < ParagraphFontResolutions.resolve
+  30 ms LayoutNode.attach$org_jetbrains_compose_ui_ui < LayoutNode.attach$org_jetbrains_compose_ui_ui
+  30 ms SkikoGraphicsLayer.setOutline < RenderNode.setClipPath
+  30 ms InvocationEvent.<init> < AccessController.getStackAccessControlContext
+  30 ms Placeable.placeWithLayer < Placeable.handleMotionFrameOfReferencePlacement
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_phone_pause_now < LambdaFormBuffer.endEdit
+  30 ms SkikoText.createParagraph < Float.floatToRawIntBits
+  30 ms TreeSet.remove < TreeMap.fixAfterDeletion
+  30 ms GraphicsLayer.record < Canvas.save
 folders: 1, songs 500, unread 0
 music servers: none
 spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes

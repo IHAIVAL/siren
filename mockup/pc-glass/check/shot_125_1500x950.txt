@@ -8,34 +8,34 @@ player: own
 drawn by: DIRECT3D, Microsoft Basic Render Driver
 window: 1188x754 dp, 1485x943 px, scale 1.25, screen 1920x1080 px, 64 Hz, 1 screens
 letters: ClearType, RGB_H
-start 1: java 118, libraries 122, settings 773, library 821, players 854, window 1250, own songs 1270, first page 1306 ms; classes read ahead: yes; the last to the first page: 1306 ms
+start 1: java 101, libraries 105, settings 679, library 720, players 741, window 1066, own songs 1082, first page 1114 ms; classes read ahead: yes; the last to the first page: 1114 ms
 frames, one stays 15.6 ms on the screen:
-  page: 51 in 8 goes, middle 47.5, 95 % 125.0, longest 125.8 ms, 48 over 31.3 (thread held 0, made 5, drawn 43)
-  scroll: 193 in 6 goes, middle 32.5, 95 % 49.0, longest 61.3 ms, 140 over 31.3 (thread held 0, made 0, drawn 140)
-  still for 56 s: 345 frames; while a song played, 0 s: 0
-  the longest: 125.8 page (held 2.0, made 101.0, drawn 22.9), 125.7 page (held 1.1, made 2.3, drawn 122.3), 124.6 page (held 2.5, made 96.8, drawn 25.2), 120.5 page (held 0.7, made 1.3, drawn 118.6), 84.2 page (held 0.9, made 42.2, drawn 41.1)
-the window's thread was held over 50 ms while it started: 3 times, 918 ms, longest 497 ms
-  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
-  30 ms SideMenuKt.SideMenu < LazySaveableStateHolder.<init>
-  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  page: 65 in 8 goes, middle 33.0, 95 % 70.5, longest 112.2 ms, 42 over 31.3 (thread held 0, made 8, drawn 34)
+  scroll: 229 in 6 goes, middle 30.5, 95 % 47.0, longest 55.7 ms, 97 over 31.3 (thread held 0, made 0, drawn 97)
+  still for 55 s: 366 frames; while a song played, 0 s: 0
+  the longest: 112.2 page (held 0.6, made 79.3, drawn 32.2), 97.5 page (held 1.6, made 81.0, drawn 15.0), 82.3 page (held 0.9, made 64.2, drawn 17.3), 70.2 page (held 0.4, made 0.9, drawn 69.0), 67.3 page (held 0.7, made 34.1, drawn 32.4)
+the window's thread was held over 50 ms while it started: 3 times, 728 ms, longest 405 ms
+  90 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms SharedLikes.<init> < LambdaProxyClassArchive.findFromArchive
+  30 ms SirenWindowKt.SirenWindow < ClassLoader.findLoadedClass0
+  30 ms HomeScreenKt.recents
   30 ms WWindowPeer.show < WComponentPeer.pShow
-  30 ms SirenWindowKt.SirenWindow < Win32FontManager.getEUDCFontFile
-  30 ms PageKt.melt < LayoutModifierNodeCoordinator.performDraw
-  30 ms UniffiLib.ffi_siren_ffi_rustbuffer_alloc < Reflection.getCallerClass
-  30 ms RootNodeOwner.getLocaleList < CollectionsKt__CollectionsKt.emptyList
-  30 ms OwnerSnapshotObserver.clear$org_jetbrains_compose_ui_ui < SnapshotStateObserver.getScopeToValues
-  30 ms CanvasLayersComposeSceneImpl.<init> < RootNodeOwner.<init>
-the window's thread was held over 50 ms since then: 17 times, 1334 ms, longest 181 ms
-  120 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
-  30 ms Placeable.access$handleMotionFrameOfReferencePlacement < Intrinsics.areEqual
-  30 ms ShellKt.gone < SnapshotKt.advanceGlobalSnapshot
-  30 ms FocusableNode.<init> < DelegatableNodeKt.isDelegationRoot
-  30 ms CompositionImpl.applyChanges < MutableSetWrapper.remove
-  30 ms LiveMark.draw < BackgroundNode.getOutline
-  30 ms ShellKt.gone < ParagraphKt._nLayout
-  30 ms ShellKt.gone < MeasurePassDelegate.getLastConstraints
-  30 ms ShellKt.gone < ULong.hashCode
-  30 ms ShellKt.gone < ConstraintsKt.createConstraints
+  30 ms ShellKt.gone < LazyListMeasuredItem.<init>
+  30 ms InvocationEvent.<init> < AccessController.getStackAccessControlContext
+  30 ms ShellKt.gone < Paint.<init>
+  30 ms Container.recursiveRelocateHeavyweightChildren < WComponentPeer.reshape
+  30 ms SkiaBackedPaint.setColor < PaintKt._nSetColor
+the window's thread was held over 50 ms since then: 9 times, 834 ms, longest 225 ms
+  120 ms ShellKt.gone < ParagraphKt._nLayout
+  60 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms ShellKt.gone < SnapshotKt.currentSnapshot
+  30 ms MarkNode.onAttach < NodeCoordinator.invalidateLayer
+  30 ms TableViewKt.TableRow < Unsafe.allocateInstance
+  30 ms KeptNode.onGloballyPositioned < WComponentPeer.getLocationOnScreen
+  30 ms MadeUp.invokeSuspend < AccessController.getStackAccessControlContext
+  30 ms PageKt.melt < Shader.makeLinearGradient
+  30 ms RowColumnMeasurePolicyKt.measure$default < MeasurePassDelegate.remeasure
+  30 ms RecapKt.HomeTitlePill < ComposerChangeListWriter.endCurrentGroup
 folders: 1, songs 500, unread 0
 music servers: none
 spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes

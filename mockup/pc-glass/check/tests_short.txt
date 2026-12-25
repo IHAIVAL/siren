@@ -1,7 +1,0 @@
-e: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/CoverGroundTest.kt:81:43 Prohibited vararg parameter type 'Color'.
-> Task :compileTestKotlin FAILED
-[8.101s][warning][cds] java.lang.ClassNotFoundException: jdk.proxy1.$Proxy0
-[8.121s][warning][cds] java.lang.ClassNotFoundException: jdk.proxy2.$Proxy1
-[8.122s][warning][cds] java.lang.ClassNotFoundException: jdk.proxy2.$Proxy2
-[11.166s][warning][cds] java.lang.ClassNotFoundException: java.lang.invoke.BoundMethodHandle$Species_LI
-BUILD FAILED in 18m 52s

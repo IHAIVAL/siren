@@ -8,34 +8,34 @@ player: own
 drawn by: DIRECT3D, Microsoft Basic Render Driver
 window: 1484x942 dp, 1484x942 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
 letters: ClearType, RGB_H
-start 1: java 126, libraries 133, settings 824, library 875, players 902, window 1392, own songs 1425, first page 1476 ms; classes read ahead: yes; the last to the first page: 1476 ms
+start 1: java 104, libraries 108, settings 725, library 762, players 784, window 1109, own songs 1135, first page 1177 ms; classes read ahead: yes; the last to the first page: 1177 ms
 frames, one stays 15.6 ms on the screen:
-  page: 52 in 8 goes, middle 45.0, 95 % 115.5, longest 187.1 ms, 45 over 31.3 (thread held 1, made 4, drawn 40)
-  scroll: 188 in 6 goes, middle 32.5, 95 % 53.0, longest 64.5 ms, 135 over 31.3 (thread held 0, made 0, drawn 135)
-  still for 55 s: 362 frames; while a song played, 0 s: 1
-  the longest: 187.1 page (held 0.0, made 0.0, drawn 187.1), 123.0 page (held 1.9, made 99.1, drawn 22.0), 115.3 page (held 0.9, made 48.7, drawn 65.7), 111.4 page (held 55.5, made 17.0, drawn 38.9), 106.2 page (held 0.0, made 0.0, drawn 106.2)
-the window's thread was held over 50 ms while it started: 3 times, 1002 ms, longest 589 ms
-  180 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
-  30 ms FfiConverter.lowerIntoRustBuffer < Buffer.limit
-  30 ms UniffiLib.uniffi_siren_ffi_fn_method_servermusic_start < SymbolTable.addConstantMemberReference
-  30 ms MainKt.siren < ImageReadParam.<init>
-  30 ms DroppedKt.dropped < MutableVector.addAll
-  30 ms ShellKt.gone < ParagraphKt._nLayout
-  30 ms ShellKt.gone < ParagraphFontResolutions.getInitialFont
-  30 ms NodeKindKt.calculateNodeKindSetFromIncludingDelegates < Long.numberOfTrailingZeros
-  30 ms SnapshotThreadLocal.get < Thread.threadId
-  30 ms ShellKt.Root < Object.clone
-the window's thread was held over 50 ms since then: 15 times, 1324 ms, longest 325 ms
-  120 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
-  60 ms ShellKt.gone < Unsafe.allocateInstance
-  30 ms DepthSortedSetsForDifferentPasses.isEmpty < AbstractMap.isEmpty
-  30 ms LocalSong.getArtistKey < StringConcatHelper.simpleConcat
-  30 ms SnapshotStateObserver.recordRead < Intrinsics.areEqual
-  30 ms SmallRowKt.SmallRow < GapComposer.getCurrentRecomposeScope$androidx_compose_runtime_runtime
-  30 ms RustBuffer.asByteBuffer < MappedByteBuffer.position
-  30 ms ShellKt.gone < SpanStyle.getBrush
-  30 ms UniffiLib.ffi_siren_ffi_rustbuffer_free < Memory.setPointer
-  30 ms BIcons.stroke < Paint.getSkia$siren_desktop
+  page: 65 in 8 goes, middle 32.0, 95 % 90.5, longest 119.1 ms, 37 over 31.3 (thread held 1, made 5, drawn 31)
+  scroll: 242 in 6 goes, middle 30.0, 95 % 47.0, longest 49.5 ms, 91 over 31.3 (thread held 0, made 0, drawn 91)
+  still for 53 s: 362 frames; while a song played, 0 s: 0
+  the longest: 119.1 page (held 0.0, made 0.0, drawn 119.1), 100.8 page (held 0.6, made 2.9, drawn 97.3), 100.1 page (held 1.6, made 81.2, drawn 17.2), 90.2 page (held 1.0, made 69.4, drawn 19.8), 81.9 page (held 0.7, made 38.3, drawn 42.9)
+the window's thread was held over 50 ms while it started: 3 times, 754 ms, longest 400 ms
+  90 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms ColorSpaceKt.connect < Long.numberOfTrailingZeros
+  30 ms HomeScreenKt.HomeScreen
+  30 ms MainKt.siren < MethodHandleNatives.resolve
+  30 ms ButtonsKt.PanelButton < Class.initClassName
+  30 ms ShellKt.gone < RectList.insert
+  30 ms ComposableLambdaImpl.invoke < ProvideSystemTheme_desktopKt.ProvideSystemTheme
+  30 ms SirenWindowKt.SirenWindow < MethodHandleNatives.resolve
+  30 ms SpotifySoloist.one < MethodHandleImpl.computeValueConversions
+  30 ms ColorSpaces.<clinit> < Rgb.generateOetf
+the window's thread was held over 50 ms since then: 5 times, 397 ms, longest 100 ms
+  30 ms StandaloneCoroutine.<init> < JobSupport.attachChild
+  30 ms LyricsAcc.line
+  30 ms SnapshotStateObserver.observeReads < BoxMeasurePolicy.measure_3p2s80s
+  30 ms TableViewKt.TableRow
+  30 ms ShellKt.gone < CompositionLocalKt.CompositionLocalProvider
+  30 ms ShellKt.gone < LayoutModifierNodeCoordinator.getTail
+  30 ms UniffiLib.uniffi_siren_ffi_fn_func_apple_norm < Structure.ensureAllocated
+  30 ms InnerNodeCoordinator.placeAt < MeasurePassDelegate.markNodeAndSubtreeAsPlaced
+  30 ms DispatchedContinuationKt.resumeCancellableWithInternal < ExecutorCoroutineDispatcherImpl.getExecutor
+  30 ms ShellKt.gone < EnterExitTransitionModifierNode.measure
 folders: 1, songs 500, unread 0
 music servers: none
 spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes

@@ -1,24 +1,24 @@
-2026-12-25 05:47:39.450: [INFO] CurrentProfilePath: D:\a\siren\siren\out\data\web\EBWebView\WV2Profile_youtube
-2026-12-25 05:47:39.450: [INFO] Profiles total count: 3
-2026-12-25 05:47:39.450: [INFO] Profile: name=Profile 3 path=D:\a\siren\siren\out\data\web\EBWebView\WV2Profile_youtube lastActive=null
-2026-12-25 05:47:39.450: [INFO] Profile: name=Profile 1 path=D:\a\siren\siren\out\data\web\EBWebView\Default lastActive=2026-12-25T05:47:38.261Z
-2026-12-25 05:47:39.450: [INFO] Profile: name=Profile 2 path=D:\a\siren\siren\out\data\web\EBWebView\WV2Profile_open-spotify lastActive=2026-12-25T05:47:18.117Z
-2026-12-25 05:47:39.450: [INFO] LastUsedProfileDir: D:\a\siren\siren\out\data\web\EBWebView\Default
-2026-12-25 05:47:39.450: [INFO] MostRecentlyActiveProfile: name=Profile 1 path=D:\a\siren\siren\out\data\web\EBWebView\Default lastActive=2026-12-25T05:47:38.261Z
-2026-12-25 05:47:39.450: [INFO] OnDoneLoading sync enabled: 0
-2026-12-25 05:47:39.450: [INFO] BookmarkModelLoaded, ids_reassigned: 0
-2026-12-25 05:47:39.450: [INFO] BookmarksLoadDropped droppedNodes=0
-2026-12-25 05:47:39.450: [INFO] BookmarksSnapshot Startup total=0 bar=0 other=0 mobile=0 showBar=0 showBarNTP=1
-2026-12-25 05:47:45.211: [INFO] BookmarksSnapshot Shutdown total=0 bar=0 other=0 mobile=0 showBar=0 showBarNTP=1
-2026-12-25 05:47:45.772: [INFO] CurrentProfilePath: D:\a\siren\siren\out\data\web\EBWebView\WV2Profile_youtube
-2026-12-25 05:47:45.772: [INFO] Profiles total count: 3
-2026-12-25 05:47:45.772: [INFO] Profile: name=Profile 3 path=D:\a\siren\siren\out\data\web\EBWebView\WV2Profile_youtube lastActive=2026-12-25T05:47:39.464Z
-2026-12-25 05:47:45.772: [INFO] Profile: name=Profile 1 path=D:\a\siren\siren\out\data\web\EBWebView\Default lastActive=2026-12-25T05:47:38.261Z
-2026-12-25 05:47:45.772: [INFO] Profile: name=Profile 2 path=D:\a\siren\siren\out\data\web\EBWebView\WV2Profile_open-spotify lastActive=2026-12-25T05:47:18.117Z
-2026-12-25 05:47:45.772: [INFO] LastUsedProfileDir: D:\a\siren\siren\out\data\web\EBWebView\WV2Profile_youtube
-2026-12-25 05:47:45.772: [INFO] MostRecentlyActiveProfile: name=Profile 3 path=D:\a\siren\siren\out\data\web\EBWebView\WV2Profile_youtube lastActive=2026-12-25T05:47:39.464Z
-2026-12-25 05:47:45.772: [INFO] OnDoneLoading sync enabled: 0
-2026-12-25 05:47:45.772: [INFO] BookmarkModelLoaded, ids_reassigned: 0
-2026-12-25 05:47:45.772: [INFO] BookmarksLoadDropped droppedNodes=0
-2026-12-25 05:47:45.772: [INFO] BookmarksSnapshot Startup total=0 bar=0 other=0 mobile=0 showBar=0 showBarNTP=1
-2026-12-25 05:47:49.797: [INFO] BookmarksSnapshot Shutdown total=0 bar=0 other=0 mobile=0 showBar=0 showBarNTP=1
+2026-12-25 06:10:36.221: [INFO] CurrentProfilePath: D:\a\siren\siren\out\data\web\EBWebView\WV2Profile_youtube
+2026-12-25 06:10:36.221: [INFO] Profiles total count: 3
+2026-12-25 06:10:36.221: [INFO] Profile: name=Profile 2 path=D:\a\siren\siren\out\data\web\EBWebView\WV2Profile_open-spotify lastActive=2026-12-25T06:10:17.368Z
+2026-12-25 06:10:36.221: [INFO] Profile: name=Profile 1 path=D:\a\siren\siren\out\data\web\EBWebView\Default lastActive=2026-12-25T06:10:35.160Z
+2026-12-25 06:10:36.221: [INFO] Profile: name=Profile 3 path=D:\a\siren\siren\out\data\web\EBWebView\WV2Profile_youtube lastActive=null
+2026-12-25 06:10:36.221: [INFO] LastUsedProfileDir: D:\a\siren\siren\out\data\web\EBWebView\Default
+2026-12-25 06:10:36.221: [INFO] MostRecentlyActiveProfile: name=Profile 1 path=D:\a\siren\siren\out\data\web\EBWebView\Default lastActive=2026-12-25T06:10:35.160Z
+2026-12-25 06:10:36.221: [INFO] OnDoneLoading sync enabled: 0
+2026-12-25 06:10:36.221: [INFO] BookmarkModelLoaded, ids_reassigned: 0
+2026-12-25 06:10:36.221: [INFO] BookmarksLoadDropped droppedNodes=0
+2026-12-25 06:10:36.221: [INFO] BookmarksSnapshot Startup total=0 bar=0 other=0 mobile=0 showBar=0 showBarNTP=1
+2026-12-25 06:10:41.898: [INFO] BookmarksSnapshot Shutdown total=0 bar=0 other=0 mobile=0 showBar=0 showBarNTP=1
+2026-12-25 06:10:42.416: [INFO] CurrentProfilePath: D:\a\siren\siren\out\data\web\EBWebView\WV2Profile_youtube
+2026-12-25 06:10:42.416: [INFO] Profiles total count: 3
+2026-12-25 06:10:42.416: [INFO] Profile: name=Profile 2 path=D:\a\siren\siren\out\data\web\EBWebView\WV2Profile_open-spotify lastActive=2026-12-25T06:10:17.368Z
+2026-12-25 06:10:42.416: [INFO] Profile: name=Profile 1 path=D:\a\siren\siren\out\data\web\EBWebView\Default lastActive=2026-12-25T06:10:35.160Z
+2026-12-25 06:10:42.416: [INFO] Profile: name=Profile 3 path=D:\a\siren\siren\out\data\web\EBWebView\WV2Profile_youtube lastActive=2026-12-25T06:10:36.229Z
+2026-12-25 06:10:42.416: [INFO] LastUsedProfileDir: D:\a\siren\siren\out\data\web\EBWebView\WV2Profile_youtube
+2026-12-25 06:10:42.416: [INFO] MostRecentlyActiveProfile: name=Profile 3 path=D:\a\siren\siren\out\data\web\EBWebView\WV2Profile_youtube lastActive=2026-12-25T06:10:36.229Z
+2026-12-25 06:10:42.416: [INFO] OnDoneLoading sync enabled: 0
+2026-12-25 06:10:42.416: [INFO] BookmarkModelLoaded, ids_reassigned: 0
+2026-12-25 06:10:42.416: [INFO] BookmarksLoadDropped droppedNodes=0
+2026-12-25 06:10:42.416: [INFO] BookmarksSnapshot Startup total=0 bar=0 other=0 mobile=0 showBar=0 showBarNTP=1
+2026-12-25 06:10:46.440: [INFO] BookmarksSnapshot Shutdown total=0 bar=0 other=0 mobile=0 showBar=0 showBarNTP=1
