@@ -78,7 +78,7 @@ class CoverGroundTest : PcWindowRig() {
             val g = CoverGround.of(cover)
             for (dark in listOf(true, false)) {
                 val look = Look(dark).overCover(0.3f)
-                fun least(b: ImageBitmap, vararg on: Color): Float = b.asSkiaBitmap().let { p ->
+                fun least(b: ImageBitmap, on: List<Color>): Float = b.asSkiaBitmap().let { p ->
                     (0 until p.width step 6).minOf { x -> (0 until p.height step 6).minOf { y ->
                         val l = on.fold(Color(p.getColor(x, y))) { under, c -> c.compositeOver(under) }.luminance()
                         val t = look.text2.luminance()
@@ -86,8 +86,8 @@ class CoverGroundTest : PcWindowRig() {
                     } }
                 }
                 val field = Color.White.copy(alpha = if (dark) 0.08f else 0.60f)
-                for ((where, much) in listOf("the search field" to least(g.back(dark), field), "the menu" to least(g.pane(dark), look.paneTint), "what is picked in it" to least(g.pane(dark), look.paneTint, look.under),
-                    "the page" to least(g.pane(dark), look.sheetTint(1f)), "a row under the mouse" to least(g.pane(dark), look.sheetTint(1f), look.under))) assertTrue("$name ${if (dark) "dark" else "light"} $where: $much", much >= 4.5f)
+                for ((where, much) in listOf("the search field" to least(g.back(dark), listOf(field)), "the menu" to least(g.pane(dark), listOf(look.paneTint)), "what is picked in it" to least(g.pane(dark), listOf(look.paneTint, look.under)),
+                    "the page" to least(g.pane(dark), listOf(look.sheetTint(1f))), "a row under the mouse" to least(g.pane(dark), listOf(look.sheetTint(1f), look.under)))) assertTrue("$name ${if (dark) "dark" else "light"} $where: $much", much >= 4.5f)
             }
         }
     }
