@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -87,15 +88,39 @@ abstract class Desk {
     /** [at]: the button, px in the window. */
     class Tip(val text: String, val at: Rect)
 
+    /** What the mouse carries (songs of a table on their way to another place); the window draws it beside the pointer. */
+    var carried by mutableStateOf<Carried?>(null)
+        internal set
+
+    /** [count]: how many, where they are more than one. */
+    class Carried(val text: String, val count: Int) {
+        /** The pointer, px in the window. */
+        var at by mutableStateOf(Offset.Zero)
+    }
+
+    /** The lists that take the keys no button or text field took ([TrackTable]); the page opened last has them. */
+    private val lists = ArrayList<(KeyEvent) -> Boolean>()
+
+    internal fun listen(list: (KeyEvent) -> Boolean) { lists += list }
+    internal fun leave(list: (KeyEvent) -> Boolean) { lists -= list }
+
+    /** A key for the list on the page. True: it did something with it. */
+    fun key(e: KeyEvent): Boolean = lists.lastOrNull()?.invoke(e) ?: false
+
     /** [ink]: the colour of what is written there. */
     @Composable abstract fun Bar(list: LazyListState, modifier: Modifier, ink: Color)
     @Composable abstract fun Bar(page: ScrollState, modifier: Modifier, ink: Color)
 
+    /** The wheel over a page that goes up and down, as Windows' own pages have it. */
+    abstract fun wheel(page: ScrollableState): Modifier
+
+    /** What the phone asks in a sheet from below ([Sheet], [SheetRow]), as the PC's window does. */
+    @Composable abstract fun Ask(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit, rows: @Composable ((dismiss: () -> Unit) -> Unit))
+    @Composable abstract fun AskRow(title: String, icon: BIcon, art: String?, color: Color?, onClick: () -> Unit)
+
     companion object {
         /** How long the mouse rests on a button before its words come. */
         const val TIP_MS = 500L
-        /** dp of a window from where on a song's menu stands beside what was pressed; under it, the phone's sheet. */
-        const val MENU_FROM = 840f
     }
 }
 
@@ -126,6 +151,8 @@ class Mark private constructor(internal val shape: Shape?, internal val inset: D
         val ROUND = Mark(CircleShape)
         val BUTTON = Mark(null)
         val ROW = Mark(RoundedCornerShape(12.dp), inset = 4.dp)
+        /** A row of a [TrackTable]. */
+        val TABLE = Mark(RoundedCornerShape(10.dp))
         /** The player's: its chips' corners, and its rows'. */
         val PLAYER = Mark(CHIP, ink = Color.White)
         /** (a button of the plateau's reaches over its foot, where nothing is drawn) */
@@ -167,6 +194,10 @@ private data class MarkElement(val mark: Mark?, val tip: String?, val menu: (() 
 private class MarkNode(var mark: Mark?, var tip: String?, var menu: (() -> Unit)?) : DelegatingNode(), CompositionLocalConsumerModifierNode {
     private var live: LiveMark? = null
 
+    // (with a new [menu] or [tip] nothing is drawn or focused anew. And Compose, asked to look at the focus again, passes over
+    // a node that is another's delegate: the ring of a row that is drawn anew as the keyboard gets there would go at once)
+    override val shouldAutoInvalidate get() = false
+
     fun take(mark: Mark?, tip: String?, menu: (() -> Unit)?) {
         val new = mark !== this.mark
         this.mark = mark; this.tip = tip; this.menu = menu
@@ -185,6 +216,8 @@ private class LiveMark(private val desk: Desk, private val of: MarkNode) : Modif
     private var focused = false
     private var waits: Job? = null
     private var shown: Desk.Tip? = null
+
+    override val shouldAutoInvalidate get() = false
 
     override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) {
         if (pass != PointerEventPass.Main) return

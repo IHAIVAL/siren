@@ -12,6 +12,7 @@ import androidx.compose.ui.scene.ComposeScene
 import com.oneuibook.siren.next.browse.Desk
 import com.oneuibook.siren.next.desktop.ffi.pointer
 import com.oneuibook.siren.next.desktop.ffi.watchPointer
+import com.oneuibook.siren.next.desktop.meter.Meter
 import java.awt.AWTEvent
 import java.awt.EventQueue
 import java.awt.Toolkit
@@ -44,10 +45,7 @@ class Touch private constructor(private val window: ComposeWindow, private val k
         override fun watch() = runCatching { watchPointer(window).toInt() }.getOrDefault(0)
     }
 
-    override fun dispatchEvent(e: AWTEvent) {
-        if (e is MouseEvent && take(e)) return
-        super.dispatchEvent(e)
-    }
+    override fun dispatchEvent(e: AWTEvent) = Meter.thread.event(e) { if (e !is MouseEvent || !take(e)) super.dispatchEvent(e) }
 
     private fun take(e: MouseEvent): Boolean {
         if (SwingUtilities.getWindowAncestor(e.component) !== window && e.component !== window) return false

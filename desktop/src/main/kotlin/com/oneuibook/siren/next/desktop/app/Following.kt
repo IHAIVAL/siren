@@ -1,0 +1,119 @@
+package com.oneuibook.siren.next.desktop.app
+
+import android.os.SystemClock
+import com.oneuibook.siren.next.browse.Images
+import com.oneuibook.siren.next.browse.KeptPics
+import com.oneuibook.siren.next.browse.RecapStore
+import com.oneuibook.siren.next.desktop.PcApp
+import com.oneuibook.siren.next.desktop.main
+import com.oneuibook.siren.next.desktop.meter.Meter
+import com.oneuibook.siren.next.lyrics.LyricsHttp
+import com.oneuibook.siren.next.playback.SongStages
+import com.oneuibook.siren.next.playback.TrackBpm
+import com.oneuibook.siren.next.spotify.SpotifyPlayback
+import com.oneuibook.siren.next.state.PlayerState
+import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.state.TrackId
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** What goes along with the playing song: its cover, colours, lyrics and tempo are made in time, and what nobody sees is let go. On the window's thread. */
+internal class Following(private val app: PcApp, private val scope: CoroutineScope) {
+    /** False while the window is minimized or in the tray. */
+    @Volatile var visible = true
+        set(v) {
+            if (field == v) return
+            field = v
+            if (v) { resting?.cancel(); resting = null; ahead(app.store.value) } else rest()
+        }
+    private var resting: Job? = null
+    /** How long the window is out of sight, or a song plays there, before the pictures are let go: a glance away costs nothing. */
+    var restAfterMs = 5_000L
+    /** Has the covers, mirrors and lyrics made that a state needs; set by [start]. */
+    private var ahead: (PlayerState) -> Unit = {}
+
+    /**
+     * The window is out of sight: a moment later the pictures nobody sees are let go, but for the playing song's; and so
+     * again after each song that comes while it stays so.
+     */
+    private fun rest() {
+        resting?.cancel()
+        resting = scope.launch {
+            app.store.state.map { it.track?.id }.distinctUntilChanged().collectLatest { id ->
+                delay(restAfterMs)
+                app.art.keepOnly(id)
+                Images.clearMemory()
+                KeptPics.clearMemory()
+                // (their pixels are Skia's, not Java's: Java does not notice how much they are and would clean up much later)
+                withContext(Dispatchers.IO) { System.gc() }
+            }
+        }
+    }
+
+    fun start() {
+        watch()
+        val stages = SongStages(SystemClock::elapsedRealtime) { ms, f -> app.main.postDelayed(f, ms) }
+        val tempo = TrackBpm(LyricsHttp.URL, app.io, File(app.cacheDir, TrackBpm.FILE), uriOf = { t -> app.folders.file(t.id.value)?.file },
+            readHead = { f -> TrackBpm.head { File(f).inputStream() } }, isrcOf = { app.isrcOf("spotify:$it") })
+        var tempoFor: TrackId? = null
+        ahead = { s ->
+            // (out of sight only the playing song's: Windows' media controls show it)
+            val near = if (!visible) 0 else if (stages.due(SongStages.ART_AHEAD_MS)) Int.MAX_VALUE else SongStages.ART_AT_ONCE
+            app.art.follow(s.copy(upNext = s.upNext.take(near)))
+            app.lyrics.follow(s, ahead = stages.due(SongStages.LYRICS_AHEAD_MS))
+        }
+        scope.launch {
+            app.store.state.collect { s ->
+                Meter.frames.playing = s.playback.playing
+                val t = s.track
+                if (t != null && t.id != tempoFor) {
+                    tempoFor = t.id
+                    tempo.request(t) { bpm -> app.main.post { app.store.update { if (it.track?.id == t.id && it.bpm != bpm) it.copy(bpm = bpm) else it } } }
+                }
+                stages.follow(t?.id) { ahead(app.store.value) }
+                ahead(s)
+                app.myMotion.follow(s)
+                app.lyricOffsets.follow(listOfNotNull(t?.id) + s.upNext.take(1).map { it.id })
+                app.play.follow()
+                if (!app.play.mixed.isActive && t?.id?.source == Source.SPOTIFY) app.upNext.follow(s)
+                RecapStore.onState(app, t, s.playback.playing)
+                app.browse.scrobbler.onState(t, s.playback.playing)
+                app.browse.onState(s)
+            }
+        }
+        scope.launch {
+            var first = true
+            app.browse.lyrics.version.collect { if (!first) app.lyrics.reset(app.store.value, clearDisk = false); first = false }
+        }
+        scope.launch {
+            app.myMotion.changes.collect { n -> if (n > 0) { app.store.value.prebuild.forEach { app.art.remake(it) }; Images.version++ } }
+        }
+        // the cover's colours become the player's once its art is made
+        scope.launch {
+            combine(app.store.state, app.art.ready) { s, ready -> s.track?.let { ready[it.id]?.palette } }
+                .collect { p -> if (p != null && p != app.store.value.palette) app.store.update { it.copy(palette = p) } }
+        }
+    }
+
+    private fun watch() {
+        scope.launch { app.store.state.collect { app.play.watch() } }
+        scope.launch { while (true) { delay(1000); app.play.watch(); if (app.soloist.on && !app.soloist.ready) app.connect.reportedDevice?.let(app.soloist::meets) } }
+        // (the phone's MainActivity.poll)
+        scope.launch {
+            while (true) {
+                val ms = if (visible && app.auth.loggedIn) app.connect.pollMs() else 0
+                delay(if (ms > 0) ms else SpotifyPlayback.POLL_MAX_MS)
+                if (visible && app.auth.loggedIn && app.connect.pollMs() > 0) app.connect.refresh()
+            }
+        }
+    }
+}

@@ -91,7 +91,8 @@ mod os {
     use windows::Win32::System::SystemInformation::GetTickCount;
     use windows::Win32::UI::WindowsAndMessaging::{
         CallWindowProcW, DefWindowProcW, EnumChildWindows, GWLP_WNDPROC, GetClassNameW, GetMessageExtraInfo,
-        GetWindowLongPtrW, IsWindow, SetWindowLongPtrW, WM_MOUSEFIRST, WM_MOUSELAST, WM_NCDESTROY, WNDPROC,
+        GetWindowLongPtrW, HTTRANSPARENT, IsWindow, SetWindowLongPtrW, WM_MOUSEFIRST, WM_MOUSELAST, WM_NCDESTROY,
+        WM_NCHITTEST, WNDPROC,
     };
     use windows_core::BOOL;
 
@@ -165,6 +166,10 @@ mod os {
             // SAFETY: it reads what came with the message this thread is hearing now.
             let extra = unsafe { GetMessageExtraInfo() };
             LAST.store(pack(now(), by_hand(extra.0)), Relaxed);
+        }
+        // (the window's upper row and its buttons: the window itself answers for them, frame.rs)
+        if message == WM_NCHITTEST && crate::frame::passes(window, l) {
+            return LRESULT(HTTRANSPARENT as isize);
         }
         let id = window.0 as isize;
         let own = {

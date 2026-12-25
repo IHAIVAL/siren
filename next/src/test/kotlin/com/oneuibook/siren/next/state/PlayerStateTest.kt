@@ -1,6 +1,5 @@
 package com.oneuibook.siren.next.state
 
-import com.oneuibook.siren.next.spotify.DeviceNames
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -66,7 +65,8 @@ class PlayerStateTest {
     @Test fun qualityOnThePcsSoloistIsNotGuessed() {
         val pc = PlayerState(track = Track(TrackId("spotify:track:x"), "S", "A"), output = OutputDevice("p", "Siren PC", OutputDevice.Kind.CONNECT))
         assertEquals(Quality.SPOTIFY_WEB, Quality.of(pc))
-        assertEquals(null, Quality.of(pc.copy(output = OutputDevice("h", DeviceNames.PC_HIFI, OutputDevice.Kind.CONNECT))))
+        assertEquals(Quality.SPOTIFY_WEB, Quality.of(pc.copy(output = pc.output.copy(name = "Siren PC (ALLY)", type = "Computer"))))
+        assertEquals(null, Quality.of(pc.copy(output = pc.output.copy(name = "Siren PC (ALLY)", type = "Speaker"))))
         // (where Soloist plays, what it gets counts, and nothing when it has not said; a song of another source is not its)
         val here = pc.copy(output = OutputDevice.THIS_PHONE, fileQuality = Quality("PCM", 1411))
         val was = Quality.ofSpotify
@@ -76,6 +76,23 @@ class PlayerStateTest {
             assertEquals(Quality.SPOTIFY_WEB, Quality.of(pc))
         } finally { Quality.ofSpotify = was }
         assertEquals(Quality.SPOTIFY_WEB, Quality.of(here))
+    }
+
+    /** User 12-24: Spotify's own app on the PC Siren runs on is no other device: no mark and no name before the words. The phone knows none such. */
+    @Test fun anAppOnThisVeryMachineIsNotElsewhere() {
+        val s = PlayerState(track = Track(TrackId("spotify:track:x"), "S", "A"), output = OutputDevice("p", "MY-PC", OutputDevice.Kind.CONNECT, "Computer"), bpm = 128f)
+        assertTrue(s.output.elsewhere); assertFalse(OutputDevice.THIS_PHONE.elsewhere)
+        assertEquals("MY-PC · by the app · 128 BPM", Quality.remoteLine(s, "by the app").first())
+        val was = OutputDevice.alsoHere
+        try {
+            OutputDevice.alsoHere = { it.name == "MY-PC" || it.name == "Siren PC (MY-PC)" }
+            assertEquals(false to true, s.output.elsewhere to s.output.remote)
+            assertEquals(listOf("by the app · 128 BPM", "by the app"), Quality.remoteLine(s, "by the app"))
+            // (Siren's own player here before it is recognised: nothing is claimed)
+            assertEquals(listOf("128 BPM"), Quality.remoteLine(s.copy(output = s.output.copy(name = "Siren PC (MY-PC)", type = "Speaker")), "by the app"))
+            assertTrue(s.output.copy(name = "TV").elsewhere)
+            assertTrue("another Siren this one is the remote of", s.output.copy(kind = OutputDevice.Kind.SIREN).elsewhere)
+        } finally { OutputDevice.alsoHere = was }
     }
 
     /** User 12-23 "사이렌 커넥트 네트워크로 보내주면 되잖아": as another Siren's remote, what that one says; nothing said, nothing shown. */

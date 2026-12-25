@@ -70,7 +70,7 @@ class PcTray(private val app: PcApp, private val scope: CoroutineScope, private 
             else -> if (acts(app.store.value)) when (b) {
                 TaskbarButton.PREVIOUS -> app.play.previous()
                 TaskbarButton.NEXT -> app.play.next()
-                else -> app.play.toggle()
+                else -> app.toggle()
             }
         }
     }

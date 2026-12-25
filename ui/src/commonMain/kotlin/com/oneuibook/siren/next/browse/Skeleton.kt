@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -67,6 +68,24 @@ object Skeleton {
     @Composable
     fun TrackRows(count: Int, numbered: Boolean = false) = Sweep {
         Column(Modifier.fillMaxWidth().testTag(TAG)) { repeat(count) { i -> TrackRowBone(i, numbered) } }
+    }
+
+    /** Song rows as a PC's table lays them ([TableNames]' columns stay empty). */
+    @Composable
+    fun TableRows(count: Int, side: Dp, covers: Boolean = true) = Sweep {
+        Column(Modifier.fillMaxWidth().testTag(TAG).padding(horizontal = side)) {
+            repeat(count) { i ->
+                Row(Modifier.fillMaxWidth().height(TrackTable.ROW_DP.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) { Line(TextStyle(fontSize = 13.sp), Modifier.width(10.dp)) }
+                    if (covers) Box(Modifier.size(32.dp).bone(RoundedCornerShape(5.dp)))
+                    Column(Modifier.weight(1f).padding(start = if (covers) 10.dp else 0.dp)) {
+                        Line(TextStyle(fontSize = 14.sp), Modifier.fillMaxWidth(TITLE[i % TITLE.size] * 0.6f))
+                        if (covers) Line(TextStyle(fontSize = 12.sp), Modifier.padding(top = 1.dp).fillMaxWidth(SUB[i % SUB.size] * 0.6f))
+                    }
+                    Line(TextStyle(fontSize = 13.sp), Modifier.padding(end = 40.dp).width(28.dp))
+                }
+            }
+        }
     }
 
     /** Song rows in the library's card ([TrackCard]). */

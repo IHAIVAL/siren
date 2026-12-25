@@ -5,12 +5,10 @@ import androidx.compose.runtime.Composable
 import com.oneuibook.siren.next.browse.BrowseActions
 import com.oneuibook.siren.next.browse.BrowseModel
 
-/** The settings' pages: the PC app puts its own in ([page]) until the phone's come over. */
-object PcSettings { @Volatile var page: @Composable (m: BrowseModel, page: String, padding: PaddingValues, root: Boolean) -> Unit = { _, _, _, _ -> } }
-
+/** Never shown: the PC app has settings of its own, and its shell shows them before a shared page is asked for (desktop/…/screens/settings). */
 @Suppress("UNUSED_PARAMETER")
 @Composable
-fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: PaddingValues, root: Boolean = false) = PcSettings.page(m, page, padding, root)
+fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: PaddingValues, root: Boolean = false) {}
 
 @Composable
 internal fun netMusic(): com.oneuibook.siren.next.net.NetMusic? = null

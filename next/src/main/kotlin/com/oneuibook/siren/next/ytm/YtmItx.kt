@@ -57,6 +57,18 @@ object YtmItx {
     fun accountLine(): String =
         if (YtmAuth.needsToken) "asked with a token (without one YouTube refused them past 1 MB: probably no Premium)" else "asked without a token, as Premium's are"
 
+    /** What InnerTubeX did for the last song and when (ms since it was asked for): where a search stood that came to nothing. */
+    private val steps = ArrayDeque<String>()
+    @Volatile private var askedAt = 0L
+
+    /** Its own words, without the figures and names that may follow them: no address, video, token or account. */
+    internal fun note(message: String) {
+        val said = message.split(' ').takeWhile { '=' !in it }.joinToString(" ").filter { it.isLetter() || it in " -;" }.trim().take(48)
+        synchronized(steps) { steps += "$said ${(System.nanoTime() - askedAt) / 1_000_000} ms"; while (steps.size > STEPS) steps.removeFirst() }
+    }
+
+    internal fun soFar(): String = synchronized(steps) { steps.joinToString().ifEmpty { "nothing" } }
+
     private fun parts(): Parts? {
         parts?.let { return it }
         val c = app ?: return null
@@ -68,6 +80,7 @@ object YtmItx {
                 expectSuccess = false
             }
             val log = InnerTubeLogger { e ->
+                if (e.tag == "InnerTubeExtractor" || e.tag == "YtConfigParser") note(e.message)
                 if (e.level != InnerTubeLogLevel.DEBUG) android.util.Log.i("SirenItx", e.tag + ": " + e.message)
             }
             val prefs = c.getSharedPreferences("siren_itx", Context.MODE_PRIVATE)
@@ -120,6 +133,7 @@ object YtmItx {
         val hints = ContentHints().withPremium(signedIn).withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true)
         val aside = if (YtmAuth.needsToken) excluded + WITHOUT_TOKEN else excluded
         var asked = false
+        synchronized(steps) { steps.clear(); askedAt = System.nanoTime() }
         val s = try {
             runBlocking {
                 withTimeoutOrNull(TIMEOUT_MS) {
@@ -133,7 +147,11 @@ object YtmItx {
             lastLine = "video $videoId: stopped (${e.javaClass.simpleName})"
             return null
         }
-        if (s == null) { lastLine = "video $videoId: none (${if (asked) "every client refused" else "no answer in ${TIMEOUT_MS / 1000} s"})" + if (signedIn) ", signed in" else ", signed out"; return null }
+        if (s == null) {
+            lastLine = "video $videoId: none (${if (asked) "every client refused" else "no answer in ${TIMEOUT_MS / 1000} s"})" + (if (signedIn) ", signed in" else ", signed out") +
+                if (asked) "" else ", so far: " + soFar()
+            return null
+        }
         val a = audioOf(s, signedIn, System.currentTimeMillis()) ?: run {
             lastLine = "video $videoId: ${s.profileId} gave a stream this player cannot read (HLS/SABR or another host)"
             return null
@@ -178,6 +196,7 @@ object YtmItx {
     fun profileOf(client: String): String? = if (client.startsWith(ITX_PREFIX)) client.removePrefix(ITX_PREFIX).substringBefore(" (") else null
 
     private const val TIMEOUT_MS = 30_000L
+    private const val STEPS = 8
     /**
      * The open table of YouTube's players (how each one ciphers its addresses). InnerTubeX reads one only from Faraday, its
      * own project's; the Zemer one named here until 3.14.0 it never asked for, so every new player was worked out by running

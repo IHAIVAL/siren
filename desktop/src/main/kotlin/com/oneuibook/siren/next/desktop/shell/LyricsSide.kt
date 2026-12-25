@@ -1,0 +1,104 @@
+package com.oneuibook.siren.next.desktop.shell
+
+import android.os.SystemClock
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.browse.LocalLook
+import com.oneuibook.siren.next.browse.Mark
+import com.oneuibook.siren.next.browse.SquircleShape
+import com.oneuibook.siren.next.desktop.design.Note
+import com.oneuibook.siren.next.desktop.design.STRONG
+import com.oneuibook.siren.next.desktop.design.Words
+import com.oneuibook.siren.next.desktop.design.hit
+import com.oneuibook.siren.next.desktop.design.ink
+import com.oneuibook.siren.next.desktop.design.raised
+import com.oneuibook.siren.next.layout.LyricsLook
+import com.oneuibook.siren.next.lyrics.LyricsBorrow
+import com.oneuibook.siren.next.lyrics.LyricsFor
+import com.oneuibook.siren.next.lyrics.LyricsInfo
+import com.oneuibook.siren.next.lyrics.LyricsTimeline
+import com.oneuibook.siren.next.settings.LyricsPrefs
+import com.oneuibook.siren.next.state.PlayerState
+import com.oneuibook.siren.next.ui.LocalMenus
+import com.oneuibook.siren.next.ui.LyricsPage
+import com.oneuibook.siren.next.ui.LyricsSourceLine
+import com.oneuibook.siren.next.ui.LyricsStyle
+import com.oneuibook.siren.next.ui.START_NOW_MS
+import com.oneuibook.siren.next.ui.aaEntries
+import com.oneuibook.siren.next.ui.menuAnchor
+import com.oneuibook.siren.next.ui.startLyricsHere
+import com.oneuibook.siren.next.ui.stillSame
+import kotlin.math.abs
+
+internal const val TAG_LYRICS = "pc_lyrics"
+
+/**
+ * The playing song's lyrics, their lines drawn by the player's own part, in the colour of the ground they stand on, with what belongs to
+ * them at the foot. [whole]: over the whole window, in its size.
+ */
+@Composable
+internal fun LyricsSide(p: Player, s: PlayerState, modifier: Modifier = Modifier, whole: Boolean = false) = BoxWithConstraints(modifier.fillMaxSize()) {
+    val app = p.app
+    val look = LocalLook.current
+    val found by app.lyrics.lyrics.collectAsState()
+    val version by app.browse.lyrics.version.collectAsState()
+    val t = s.track
+    val state = t?.let { found[it.id] }
+    val raw = (state as? LyricsFor.Found)?.lyrics
+    val marked = app.lyricOffsets.startOf(t?.id)
+    val borrowed = stringResource(R.string.lyr_other_version_timed)
+    val words = remember(raw, marked, t?.durationMs, s.bpm) { LyricsBorrow.forTrack(raw, t?.title, t?.durationMs ?: 0L, marked, borrowed, s.bpm ?: 0f) }
+    val off = app.lyricOffsets.shiftOf(t?.id)
+    val size = if (whole) LyricsPrefs.Size.MAIN_PAGE else LyricsPrefs.Size.COVER_PAGE
+    val style = remember(version, size) { LyricsStyle.ofSp(app.browse.lyrics.sp(size)) }
+    val h = maxHeight.value
+    if (words == null) {
+        if (state == LyricsFor.Looking || state == LyricsFor.None || t == null)
+            Note(stringResource(if (t == null) R.string.pc_nothing else if (state == LyricsFor.None) R.string.lyrics_not_found else R.string.lyrics_looking), Modifier.align(Alignment.Center).padding(horizontal = 20.dp))
+        return@BoxWithConstraints
+    }
+    val korean = java.util.Locale.getDefault().language == "ko"
+    val lines = stillSame(remember(words, s.singOn, korean) { LyricsTimeline.shown(words, s.singOn, preview = false, koreanCredits = korean) })
+    val source = remember(words) { LyricsInfo.sourceLine(words, { app.getString(R.string.lyrics_top_lyrics, it) }, { app.getString(R.string.lyrics_top_trans, it) }) }
+    val line: ((Boolean) -> (@Composable () -> Unit)?) = { first -> source?.let { l -> { LyricsSourceLine(l, top = first) { app.lyricsInfo = t } } } }
+    // (the lines are drawn in white for the phone's dark player: on a light ground each keeps its strength in the ground's ink)
+    val tint = remember(look.dark) { if (look.dark) null else ColorFilter.tint(look.text) }
+    LyricsPage(lines, { app.lyricClock.at(s.playback, t?.id, SystemClock.elapsedRealtime()) - off }, { app.play.seek(it + off) },
+        Modifier.fillMaxSize().graphicsLayer { colorFilter = tint }.testTag(TAG_LYRICS), anchor = (h * if (whole) LyricsLook.BIG_ANCHOR else LyricsLook.ANCHOR).dp, style = style, header = line(true), footer = line(false))
+    val here = { startLyricsHere(app, t, raw, s.playback.positionAt(SystemClock.elapsedRealtime())) }
+    val menus = LocalMenus.current
+    Row(Modifier.align(Alignment.BottomEnd).padding(end = if (whole) 0.dp else 12.dp, bottom = if (whole) 20.dp else 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (words.synced && words.srcDurationMs > 0 && (t?.durationMs ?: 0L) > 0 && abs(words.srcDurationMs - t!!.durationMs) > START_NOW_MS && off == 0L && marked < 0)
+            Small(stringResource(R.string.lyrics_start_now), false, onClick = here)
+        Small("Aa", false, Modifier.menuAnchor("chip_Aa")) { menus?.pop(aaEntries(app, app, t?.id, words, here, size) { p.shell.leave() }, heading = app.getString(R.string.set_lyrics), anchor = menus.anchor("chip_Aa")) }
+        if (words.hasPron) Small("Sing", s.singOn) { app.toggleSing() }
+    }
+}
+
+/** A small word to press over the lines. */
+@Composable
+private fun Small(name: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val look = LocalLook.current
+    val ground = if (on) look.text else if (look.dark) look.text.copy(alpha = 0.16f) else look.raised
+    Box(modifier.height(28.dp).hit(onClick, mark = Mark.BUTTON).background(ground, SquircleShape).background(look.text.copy(alpha = if (on) 0f else 0.06f), SquircleShape).padding(horizontal = 11.dp), contentAlignment = Alignment.Center) {
+        Words(name, ink(12.5f, if (on) look.bg else look.text, STRONG))
+    }
+}

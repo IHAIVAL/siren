@@ -73,14 +73,14 @@ class SpotifyPc(private val io: Executor, private val backend: Backend,
         private set
     override val ready: Boolean get() = deviceId != null
     override val running: Boolean get() = web != null && backend.signedIn
-    override val connectName: String get() = NAME
+    override val connectName: String get() = Pc.connectName
 
     fun start(dataDir: File) {
         if (web != null) return
         engine = runCatching { webEngineVersion() }.getOrElse { note("webview2", it.message ?: "$it"); null }
         if (engine == null) { step = Step.NO_ENGINE; return }
         val nonce = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(16).also(SecureRandom()::nextBytes))
-        val page = SpotifyPc::class.java.getResource("/spotify.html")!!.readText().replace("__NONCE__", nonce).replace("__NAME__", NAME)
+        val page = SpotifyPc::class.java.getResource("/spotify.html")!!.readText().replace("__NONCE__", nonce).replace("__NAME__", connectName)
         web = WebPlayer.open(dataDir.path, page, nonce, this)
     }
 
@@ -265,8 +265,6 @@ class SpotifyPc(private val io: Executor, private val backend: Backend,
     }
 
     companion object {
-        /** On Spotify Connect; the phone knows another Siren by its first word. */
-        const val NAME = "Siren PC"
         private val MAIN = Handler(Looper.getMainLooper())
         // ---- the phone's (SpotifyWebDevice)
         private const val DROPPED_MS = 3500L
