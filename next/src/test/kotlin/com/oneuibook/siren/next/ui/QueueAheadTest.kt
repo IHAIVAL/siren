@@ -55,7 +55,7 @@ import java.util.concurrent.Executors
  * way up on the user's recording. Its whole list was made on the first frame of the way (1,372 composables against 733 a
  * frame after, about seven times the work, and four times on the second frame). It is made ahead now: the first frame of
  * the way makes no text and no picture, whatever the queue holds; and what is made ahead is not there for anyone until
- * it shows.
+ * it shows. Of a queue of any length only the rows in sight are made (audit PERF-1, 12-25).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -77,7 +77,7 @@ class QueueAheadTest {
         override fun traceEventEnd() {}
     })
 
-    private fun open(rows: List<Track>) {
+    private fun open(rows: List<Track>, win: WindowSpec = WindowSpec(391f, 960f, Insets(top = 30f, bottom = 16f), density = 1f)) {
         app = (RuntimeEnvironment.getApplication() as SirenApp).also { it.noSession = true }
         val pic = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF406080.toInt()) }
         val png = ByteArrayOutputStream().also { pic.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
@@ -90,7 +90,7 @@ class QueueAheadTest {
         act.setContent {
             val scope = rememberCoroutineScope()
             motion = remember { PlayerMotion(scope, open = true) }
-            PlayerScreen(app, WindowSpec(391f, 960f, Insets(top = 30f, bottom = 16f), density = 1f), motion, object : PlayerHost { override fun output() {} }, NoActions) { m, _ ->
+            PlayerScreen(app, win, motion, object : PlayerHost { override fun output() {} }, NoActions) { m, _ ->
                 Box(m.background(Color(0xFF101012)))
             }
         }
@@ -128,12 +128,30 @@ class QueueAheadTest {
         assertTrue("the way is composed at all: $end", (end["PlayerScreen"] ?: 0) > 0)
         for ((i, f) in way.withIndex()) for (what in listOf("BasicText", "Image", "Art"))
             assertTrue("frame $i makes ${f[what]} $what, the last ${end[what]}", (f[what] ?: 0) <= (end[what] ?: 0) + 2)
-        assertTrue("a screen of rows on the way", "다음 0" in texts() && "다음 ${QueueAhead.SCREEN - 1}" in texts())
+        val onTheWay = rows()
+        assertTrue("a screen of rows on the way: $onTheWay", onTheWay.size >= 8 && onTheWay == onTheWay.indices.toList())
         motion.release(motion.sheet, 3f)
         trace(false)
         Frames.run(1500)
         assertEquals(1f, motion.sheet.value)
-        assertTrue("all of them once it is up", (0 until 35).all { "다음 $it" in texts() })
+        assertTrue("the same once it is up: ${rows()}", rows().containsAll(onTheWay) && rows() == rows().indices.toList())
+        // (and all of them as it is scrolled)
+        val seen = rows().toMutableSet()
+        repeat(8) { swipeUp(400f); seen += rows() }
+        assertEquals("all of them, one by one", (0 until 35).toSet(), seen)
+    }
+
+    private fun rows() = texts().filter { it.startsWith("다음 ") }.map { it.substring(3).toInt() }
+
+    private fun swipeUp(d: Float, x: Float = 200f, y: Float = 800f) {
+        val t0 = android.os.SystemClock.uptimeMillis()
+        fun touch(a: Int, at: Float, dt: Long) = act.window.decorView.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0 + dt, a, x, at, 0))
+        touch(android.view.MotionEvent.ACTION_DOWN, y, 0)
+        for (i in 1..10) { touch(android.view.MotionEvent.ACTION_MOVE, y - d / 10f * i, 30L * i); Frames.run(16) }
+        // (held still before it is let go: no fling)
+        for (i in 1..5) { touch(android.view.MotionEvent.ACTION_MOVE, y - d, 300L + 30L * i); Frames.run(16) }
+        touch(android.view.MotionEvent.ACTION_UP, y - d, 480)
+        Frames.run(300)
     }
 
     /** The queue as it is when it opens, not as it was when it was made ahead; shut and opened again it is at its top. */
@@ -159,5 +177,39 @@ class QueueAheadTest {
         assertTrue("gone", texts().none { it.startsWith("새 ") })
         motion.toggleSheet(); Frames.run(1500)
         assertEquals("at its top again", top, topOf("새 0"), 1f)
+    }
+
+    /** The most rows a frame makes, and how many in all, as the queue of [n] comes up in [win]. */
+    private fun up(n: Int, win: WindowSpec, name: String): Pair<Int, Int> {
+        open(queue(n), win)
+        // (over the whole window, where a tablet has the queue as a pane beside the lyrics)
+        val tablet = win.w > 600f
+        if (tablet) { motion.run(motion.expand, 1f); Frames.run(1500); motion.toggleLyrics() }
+        Frames.run(1500)
+        trace(true)
+        motion.toggleSheet()
+        var all = 0; var most = 0; var ms = 0.0
+        repeat(400) {
+            val t = System.nanoTime()
+            val f = frame()["AheadMark"] ?: 0
+            ms = maxOf(ms, (System.nanoTime() - t) / 1e6)
+            all += f; most = maxOf(most, f)
+        }
+        trace(false)
+        println("MEASURE PERF-1 $name, a queue of $n: rows gone through in all $all, most in one frame $most, longest frame %.0f ms, rows there ${rows().size}".format(ms))
+        if (tablet) assertEquals(Panel.QUEUE, motion.second) else assertEquals(1f, motion.sheet.value)
+        return all to most
+    }
+
+    @Test @Config(qualifiers = "ko-w391dp-h960dp-mdpi") fun onAPhoneALongQueueCostsNoMoreThanAScreenOfIt() {
+        val (all, _) = up(500, WindowSpec(391f, 960f, Insets(top = 30f, bottom = 16f), density = 1f), "phone")
+        assertTrue("$all rows", all <= 4 * QueueAhead.SCREEN)
+        assertTrue("${rows()}", rows().size in 8..20)
+    }
+
+    @Test @Config(qualifiers = "ko-w1400dp-h876dp-mdpi") fun onATabletALongQueueCostsNoMoreThanAScreenOfIt() {
+        val (all, most) = up(500, WindowSpec(1400f, 876f, Insets(top = 30f, bottom = 16f), density = 1f), "tablet")
+        assertTrue("$all rows, $most in one frame", all <= 4 * QueueAhead.SCREEN && most <= 2 * QueueAhead.SCREEN)
+        assertTrue("${rows()}", rows().size in 8..20)
     }
 }

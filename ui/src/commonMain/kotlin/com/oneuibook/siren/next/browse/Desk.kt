@@ -139,6 +139,11 @@ internal fun DeskSide(page: ScrollState, modifier: Modifier = Modifier) {
     if (LocalDesk.current != null) Box(modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) { DeskBar(page, Modifier.fillMaxHeight(), Color.White) }
 }
 
+@Composable
+internal fun DeskSide(list: LazyListState, modifier: Modifier = Modifier) {
+    if (LocalDesk.current != null) Box(modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) { DeskBar(list, Modifier.fillMaxHeight(), Color.White) }
+}
+
 /**
  * How something that can be pressed shows the mouse over it and the keyboard at it: [shape] is lit, [inset] in from its
  * sides; without a shape the thing itself is, as far as it is drawn (a cover, a pill). [ink]: the light's colour where the

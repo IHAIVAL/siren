@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.runtime.InternalComposeTracingApi::class)
+
 package com.oneuibook.siren.next.ui
 
 import android.graphics.Bitmap
@@ -10,8 +12,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -49,17 +50,17 @@ class QueueRowsTest {
     private var there by mutableStateOf(false)
     private val log = ArrayList<String>()
     private lateinit var act: ComponentActivity
+    private val list = LazyListState()
 
     @Before fun pace() { Frames.pace(); Frames.fresh() }
 
     private fun open() {
         act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         act.setContent {
-            val scroll = rememberScrollState()
-            Column(Modifier.fillMaxSize().background(Color(0xFF26262C)).verticalScroll(scroll)) {
+            Column(Modifier.fillMaxSize().background(Color(0xFF26262C))) {
                 QueueRows(rows, null, QueueEdit(mine,
                     remove = { i, t -> log += "remove $i ${t.title}"; rows = rows - t },
-                    move = { i, t, to -> log += "move $i ${t.title} $to"; rows = (rows - t).toMutableList().apply { add(to, t) } }), there, scroll) { log += "play $it" }
+                    move = { i, t, to -> log += "move $i ${t.title} $to"; rows = (rows - t).toMutableList().apply { add(to, t) } }), there, list) { log += "play $it" }
             }
         }
         settle()
@@ -167,4 +168,84 @@ class QueueRowsTest {
     }
 
     private fun BitmapOf(v: View): Bitmap = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888).also { v.draw(android.graphics.Canvas(it)) }
+
+    private fun many(n: Int) { rows = List(n) { song(Source.SPOTIFY, "m$it", "곡 $it") }; mine = n; there = false }
+    private fun songs() = nodes().mapNotNull { n -> n.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text }.filter { it.startsWith("곡 ") }.map { it.substring(2).toInt() }
+
+    /** Of a long queue only the rows in sight are there, the last ones too once it is scrolled there (audit PERF-1). */
+    @Test fun ofALongQueueOnlyTheRowsInSightAreMade() {
+        many(500)
+        open()
+        val seen = songs()
+        assertTrue("$seen", seen.size in 10..20 && seen == seen.indices.toList())
+        list.requestScrollToItem(500)
+        settle()
+        assertEquals("the end of it", 499, songs().last())
+        assertTrue("${songs()}", songs().size in 10..20)
+    }
+
+    /** Held at the list's lower edge, a row goes on down with the list, past where it stood, and is put where the finger is. */
+    @Test fun aRowHeldAtTheEdgeGoesFarDownTheList() {
+        many(200)
+        open()
+        val grip = said(act.getString(R.string.lyrics_order_drag, "곡 2")).single().boundsInRoot.center
+        val row = titled("곡 1").y - titled("곡 0").y
+        val h = act.window.decorView.height.toFloat()
+        drag(grip, Offset(0f, h - 20f - grip.y), up = false)
+        settle(3_000)
+        assertTrue("its own row is far out of sight: ${songs()}", songs().first { it != 2 } > 10)
+        assertEquals("nothing is moved before it is let go", emptyList<String>(), log)
+        // (off the edge, to a row in the middle: the one under the finger makes room)
+        val y = h / 2f
+        fun at(k: Int) = act.window.decorView.dispatchTouchEvent(MotionEvent.obtain(0, SystemClock.uptimeMillis(), k, grip.x, y, 0))
+        at(MotionEvent.ACTION_MOVE); settle(300)
+        val top = list.firstVisibleItemIndex - 1 + list.firstVisibleItemScrollOffset / row
+        at(MotionEvent.ACTION_UP); settle()
+        val to = log.single().substringAfterLast(' ').toInt()
+        assertTrue(log.single(), log.single().startsWith("move 2 곡 2 "))
+        assertEquals("the place under the finger", (y - row / 2f) / row + top, to.toFloat(), 1f)
+        assertEquals("and it stands there", y, titled("곡 2").y, row)
+    }
+
+    /** Let go of without a change it goes back to its place, and the list is as it was. */
+    @Test fun aRowPutBackWhereItWasLeavesTheListAsItWas() {
+        open()
+        val was = titles().map { titled(it).y }
+        val grip = said(act.getString(R.string.lyrics_order_drag, "둘")).single().boundsInRoot.center
+        drag(grip, Offset(0f, 14f))
+        assertEquals(emptyList<String>(), log)
+        assertEquals(was, titles().map { titled(it).y })
+        val b = BitmapOf(act.window.decorView)
+        val c = titled("둘")
+        assertTrue("it is drawn again", (-10..10).any { x -> (-8..8).any { y -> b.getPixel((c.x + x).toInt(), (c.y + y).toInt()) and 0xFF > 200 } })
+    }
+
+    /** The finger moves a row: the others stand where they are or make room, and none is gone through again for it (audit PERF-1). */
+    @Test fun aRowOnItsWayCostsNothingButItself() {
+        many(200)
+        open()
+        val grip = said(act.getString(R.string.lyrics_order_drag, "곡 2")).single().boundsInRoot.center
+        val row = titled("곡 1").y - titled("곡 0").y
+        drag(grip, Offset(0f, 20f), up = false)
+        var made = 0; var on = true
+        androidx.compose.runtime.Composer.setTracer(object : androidx.compose.runtime.CompositionTracer {
+            override fun isTraceInProgress() = on
+            override fun traceEventStart(key: Int, dirty1: Int, dirty2: Int, info: String) { if (info.substringBefore(" (").endsWith("AheadMark")) made++ }
+            override fun traceEventEnd() {}
+        })
+        val moves = 40
+        var ms = 0.0
+        for (i in 1..moves) {
+            val t = System.nanoTime()
+            act.window.decorView.dispatchTouchEvent(MotionEvent.obtain(0, SystemClock.uptimeMillis(), MotionEvent.ACTION_MOVE, grip.x, grip.y + 20f + row * 4f * i / moves, 0))
+            settle(16)
+            ms += (System.nanoTime() - t) / 1e6
+        }
+        on = false
+        act.window.decorView.dispatchTouchEvent(MotionEvent.obtain(0, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, grip.x, grip.y + 20f + row * 4f, 0))
+        settle()
+        println("MEASURE PERF-1 a row dragged over 4 others in a queue of 200: rows gone through $made in $moves moves, %.1f ms a move".format(ms / moves))
+        assertEquals(listOf("move 2 곡 2 6"), log)
+        assertTrue("$made rows for $moves moves", made <= moves)
+    }
 }
