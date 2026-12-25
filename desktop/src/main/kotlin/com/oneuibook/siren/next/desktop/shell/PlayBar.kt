@@ -44,6 +44,7 @@ import com.oneuibook.siren.next.desktop.design.hit
 import com.oneuibook.siren.next.desktop.design.ink
 import com.oneuibook.siren.next.desktop.design.named
 import com.oneuibook.siren.next.desktop.design.under
+import com.oneuibook.siren.next.desktop.ffi.savingBattery
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.Quality
 import com.oneuibook.siren.next.state.RepeatMode
@@ -53,6 +54,7 @@ import com.oneuibook.siren.next.ui.menuAnchor
 
 internal const val TAG_BAR = "pc_bar"
 internal const val TAG_DEVICE = "pc_device"
+internal const val TAG_VIDEO_CHIP = "pc_video_chip"
 
 /**
  * The playing song along the window's foot, always there: its cover, title and ♡; the buttons over the time; its quality, the lyrics,
@@ -102,6 +104,16 @@ internal fun PlayBar(p: Player, s: PlayerState, time: PlayTime, w: Float) {
 internal fun Heart(p: Player, s: PlayerState, ink: Color, on: Color, modifier: Modifier = Modifier) {
     val liked = s.track?.let { it.liked || it.appLiked } == true
     IconButton(if (liked) BIcon.HEART_FILL else BIcon.HEART, stringResource(if (liked) R.string.pc_unlike else R.string.pc_like), modifier, ink = if (liked) on else ink, size = 16) { p.like() }
+}
+
+/** 영상, left of the heart: only on a song that is a video, and while it plays here. */
+@Composable
+internal fun VideoChip(p: Player, s: PlayerState, modifier: Modifier = Modifier) {
+    val videos = p.app.videos
+    val t = s.track
+    if (t == null || s.output.remote || !videos.has(t)) return
+    val on = videos.wanted(t)
+    Small(stringResource(R.string.video_chip), on, modifier.testTag(TAG_VIDEO_CHIP)) { videos.press(t, on, !savingBattery()) }
 }
 
 /** ⇄ ⏮ ▶ ⏭ ↻; [ground] and [glyph]: the round button's, [play] dp wide. */

@@ -28,7 +28,7 @@ internal interface FilmStrip : AutoCloseable {
     fun end()
 }
 
-/** desktop/native/src/film.rs. */
+/** desktop/native/src/filming.rs. */
 internal object WindowsFilms : FilmEngine {
     override fun start(to: File, w: Int, h: Int, fps: Int, bits: Int, whole: Int): FilmStrip {
         val film = Film.start(to.path, FilmShape(w.toUInt(), h.toUInt(), fps.toUInt(), bits.toUInt(), whole.toUInt()))

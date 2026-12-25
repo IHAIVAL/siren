@@ -1,6 +1,7 @@
 package com.oneuibook.siren.next.desktop
 
 import com.oneuibook.siren.next.desktop.ffi.Clip
+import com.oneuibook.siren.next.desktop.ffi.SongBytes
 import com.oneuibook.siren.next.desktop.ffi.clipBare
 import com.oneuibook.siren.next.desktop.ffi.clipFacts
 import com.oneuibook.siren.next.playback.ClipEngine
@@ -18,6 +19,8 @@ import kotlinx.coroutines.withContext
 /** Windows' own video decoder (desktop/native/src/clip.rs) as the clips' players ask for it. */
 object WindowsClips : ClipEngine {
     override fun open(file: File): ClipPictures = Reading(Clip.open(file.path))
+    /** A video that is no file: read from [bytes], in memory only. */
+    fun open(bytes: SongBytes): ClipPictures = Reading(Clip.openBytes(bytes))
     override fun facts(file: File): ClipFacts = clipFacts(file.path).ours()
     override fun bare(from: File, to: File): ClipFacts = clipBare(from.path, to.path).ours()
 
@@ -37,11 +40,14 @@ object WindowsClips : ClipEngine {
 /**
  * Lets the clips stand still while nobody can see them: the window in the tray or minimized ([visible]), wholly under another one,
  * the screen off or locked, and while Windows saves the battery, as on the phone ([seen]). But for the first Windows does not say
- * when that changes: it is asked now and then, and only while a clip would move. On the window's thread.
+ * when that changes: it is asked now and then, and only while a clip would move. On the window's thread. While a song's own video is
+ * watched the screen is kept on ([awake]), as on the phone.
  */
 internal class ClipRest(private val scope: CoroutineScope, private val everyMs: Long = 1_000) : AutoCloseable {
     /** Any thread. */
     @Volatile var seen: () -> Boolean = { true }
+    /** Any thread. */
+    @Volatile var awake: () -> Unit = {}
     var visible = true
         set(v) { field = v; if (!v) MediaClips.rest = true; look() }
     private var looking: Job? = null
@@ -56,6 +62,7 @@ internal class ClipRest(private val scope: CoroutineScope, private val everyMs: 
             while (true) {
                 val there = withContext(Dispatchers.IO) { runCatching(seen).getOrDefault(true) }
                 MediaClips.rest = !there
+                if (there && MediaClips.film) awake()
                 // (back in sight it moves again sooner than it stops)
                 delay(if (there) everyMs else everyMs / 2)
             }

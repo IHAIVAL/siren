@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.ytm
 
+import android.view.Surface
 import kotlin.math.abs
 
 /** Where the song is, as heard: [mark] counts the seeks. */
@@ -15,6 +16,26 @@ interface Pictures {
     fun seek(ms: Long)
     /** There are no more. */
     val ended: Boolean
+}
+
+/**
+ * A video's [Pictures] as the device's own decoder gives them, from the core's bytes in memory, drawn into a view's surface. One
+ * thread uses it; [attach] and [stop] come from any.
+ */
+interface FilmPictures : Pictures {
+    val width: Int
+    val height: Int
+    /** Reads what the video is; waits for the network. */
+    fun read()
+    /** The bytes round [ms] on their way, before the pictures there are wanted ([read] first). */
+    fun near(ms: Long)
+    /** The decoder starts, drawing into [to]. */
+    fun start(to: Surface)
+    /** The view's surface went (null), or is there again: the decoder goes on into the new one. */
+    fun attach(to: Surface?)
+    /** Whatever waits for bytes ends now, and no more are fetched. */
+    fun stop()
+    fun release()
 }
 
 /**

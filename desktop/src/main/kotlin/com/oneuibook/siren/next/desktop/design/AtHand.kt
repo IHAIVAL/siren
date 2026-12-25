@@ -36,17 +36,17 @@ import kotlinx.coroutines.delay
  * The way out of what fills the window or the screen, in its corner [at], [near] being what counts as near it (user 12-25: "전체화면
  * 나가기버튼은 항상 띄우지 말고 주변 호버할때만"). It is seen while the mouse is near and while the keyboard is at it; for [SEEN_MS]
  * when it has come, so that it is known to be there; and as long after a finger's touch anywhere, for a finger is near nothing. A finger
- * on its place while it is not seen only calls it. [zone] goes onto the whole of what is near.
+ * on its place while it is not seen only calls it. [zone] goes onto the whole of what is near. [gone]: not even then, a video is watched.
  */
 @Composable
-internal fun BoxScope.AtHand(at: Alignment, near: PaddingValues, zone: Modifier = Modifier, button: @Composable () -> Unit) {
+internal fun BoxScope.AtHand(at: Alignment, near: PaddingValues, zone: Modifier = Modifier, gone: Boolean = false, button: @Composable () -> Unit) {
     var over by remember { mutableStateOf(false) }
     var on by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
     var called by remember { mutableStateOf(true) }
     var calls by remember { mutableIntStateOf(0) }
     LaunchedEffect(calls) { called = true; delay(SEEN_MS); called = false }
-    val seen = over || on || focused || called
+    val seen = (over || on || focused || called) && !gone
     val a by animateFloatAsState(if (seen) 1f else 0f, tween(if (seen) Times.PAGE else Times.PANEL), label = "at hand")
     val touch = { e: PointerEvent -> e.type == PointerEventType.Press && e.changes.any { it.type == PointerType.Touch } }
     val call = { e: PointerEvent, pass: PointerEventPass -> if (pass == PointerEventPass.Final && touch(e)) calls++ }

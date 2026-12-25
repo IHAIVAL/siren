@@ -12,6 +12,7 @@ import com.oneuibook.siren.next.settings.Looks
 import com.oneuibook.siren.next.ytm.Ytm
 import com.oneuibook.siren.next.ytm.YtmAuth
 import com.oneuibook.siren.next.ytm.YtmItx
+import com.oneuibook.siren.next.ytm.YtmPlayer
 import com.oneuibook.siren.next.ytm.YtmStream
 
 /** For the user to send when something is wrong: no song, folder, account or token. */
@@ -33,7 +34,7 @@ fun PcApp.report(): String = listOfNotNull(
     "files: " + Pc.files() + own.missing.takeIf { it.isNotEmpty() }?.let { ", missing ${it.size}: " + it.take(5).joinToString() }.orEmpty(),
     "place: ${if (own.notPlaced != null) "fell back (${own.lostThere ?: "the new one did not open"}), " else ""}${if (home.installed) "installed" else if (home.here == null) "none" else "unpacked"}, there ${home.version()}, update ${update.step.value}",
     browse.scrobbler.run { "scrobbling: last.fm ${if (lastfmOn()) "on" else "off"}, listenbrainz ${if (listenBrainzOn()) "on" else "off"}, waiting ${pendingCount()}" }, "language: ${language.now.ifEmpty { "Windows' own" }}",
-    "siren link: " + linkLine(), "label: ${label.said ?: "not tried"}", "touch: $touch, window frame: $frame", "clips: " + MediaClips.report() + (motion.lastSkip?.let { ", the last cover that does not move: $it" } ?: ""), "share: ${listOf(Films.says, shareOut.says).filter { it.isNotEmpty() }.joinToString(", ").ifEmpty { "nothing yet" }}", "media keys: ${keys.said}", "taskbar: ${tray.said}",
+    "siren link: " + linkLine(), "label: ${label.said ?: "not tried"}", "touch: $touch, window frame: $frame", "clips: " + MediaClips.report() + (motion.lastSkip?.let { ", the last cover that does not move: $it" } ?: ""), *YtmPlayer.notes.lines().takeLast(3).map { "video: $it" }.toTypedArray(), "share: ${listOf(Films.says, shareOut.says).filter { it.isNotEmpty() }.joinToString(", ").ifEmpty { "nothing yet" }}", "media keys: ${keys.said}", "taskbar: ${tray.said}",
     "errors: " + spotify.errors.takeLast(8).joinToString(" | ").ifEmpty { "none" },
 ).joinToString("\n")
 

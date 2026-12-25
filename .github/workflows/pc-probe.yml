@@ -96,6 +96,7 @@ jobs:
           Get-AuthenticodeSignature $to/Siren/runtime/bin/javaw.exe | Format-List Status, SignerCertificate
           # (clips of our own for the player to show)
           Copy-Item desktop/src/test/resources/clips/square_own.mp4 out/clip.mp4
+          Copy-Item desktop/src/test/resources/clips/wide_pieces.mp4 out/film.mp4
           Copy-Item desktop/src/test/resources/clips/tall_own.mp4 out/clip_tall.mp4
           Start-Process -WorkingDirectory C:\ "$to\Siren\Siren.cmd" -ArgumentList '--check', "$PWD\out"
           foreach ($i in 1..96) { Start-Sleep 5; if (!(Get-Process javaw -ErrorAction SilentlyContinue)) { break } }
@@ -109,49 +110,11 @@ jobs:
         run: |
           & desktop/shots.ps1 -Siren "$env:LOCALAPPDATA\New folder\Siren" -Out "$PWD\out"
           exit $LASTEXITCODE
-      # (12-24: three times in some eighty runs the machine itself went away, in three different steps, and all it had said with
-      # it. The pictures and the starts take the longest, so they are on u1-shots before the next step begins)
-      - name: Keep what it said so far
-        continue-on-error: true
-        timeout-minutes: 5
-        run: |
-          SHA=$(git rev-parse --short HEAD)
-          timeout 120 git clone -q --depth=1 --filter=blob:none --no-checkout --branch u1-shots "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$RUNNER_TEMP/kept"
-          cd "$RUNNER_TEMP/kept"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git sparse-checkout set --no-cone /pc/none
-          for i in 1 2 3; do
-            timeout 60 git fetch -q --depth=1 --filter=blob:none origin u1-shots
-            git checkout -q -f -B u1-shots FETCH_HEAD
-            mkdir -p "pc/check-$SHA"
-            cp "$GITHUB_WORKSPACE"/out/* "pc/check-$SHA/" || true
-            git add -f --sparse pc
-            git commit -q -m "Siren PC for $SHA, so far"
-            timeout 60 git push -q origin u1-shots && break
-            sleep $((i * 3))
-          done
-      # (onto this machine, a newer one over it, back from a broken one, and away)
-      - name: Install, update and uninstall
-        id: place
-        continue-on-error: true
-        shell: pwsh
-        env:
-          KEEP_TOKEN: ${{ github.token }}
-        timeout-minutes: 15
-        run: |
-          & desktop/place-check.ps1 -Siren "$env:LOCALAPPDATA\New folder\Siren" -In "$env:LOCALAPPDATA\Siren check" -Out "$PWD\out"
-          exit $LASTEXITCODE
-      - name: What it said
-        run: |
-          cat out/report.txt | tee -a "$GITHUB_STEP_SUMMARY" || true
-          python - <<'PY'
-          import os
-          p = 'out/report.txt'
-          text = open(p, encoding='utf-8').read() if os.path.exists(p) else 'no report'
-          print('::notice::' + text.replace('%', '%25').replace('\r', '').replace('\n', '%0A').encode('ascii', 'replace').decode())
-          PY
+      # (the machine itself goes away now and then, on 12-25 four times in the middle of the next step, and all it had said with it:
+      # so the zip and what was said until here are on u1-shots before that step begins. A zip there says nothing of that step)
       - name: Zip and hand over
+        id: zip
+        continue-on-error: true
         env:
           ZIP: ${{ github.ref_name == 'claude/project-thread-h2ucww' }}
         run: |
@@ -184,10 +147,53 @@ jobs:
           done
           if [ "$PUSHED" != true ] || [ "$BIG" = true ]; then echo "::error::the zip was not handed over"; exit 1; fi
           if [ "$ZIP" = true ]; then echo "::notice::https://github.com/${{ github.repository }}/raw/u1-shots/pc/$FILE"; fi
+      # (onto this machine, a newer one over it, back from a broken one, and away)
+      - name: Install, update and uninstall
+        id: place
+        continue-on-error: true
+        shell: pwsh
+        env:
+          KEEP_TOKEN: ${{ github.token }}
+        timeout-minutes: 15
+        run: |
+          & desktop/place-check.ps1 -Siren "$env:LOCALAPPDATA\New folder\Siren" -In "$env:LOCALAPPDATA\Siren check" -Out "$PWD\out"
+          exit $LASTEXITCODE
+      - name: What it said
+        run: |
+          cat out/report.txt | tee -a "$GITHUB_STEP_SUMMARY" || true
+          python - <<'PY'
+          import os
+          p = 'out/report.txt'
+          text = open(p, encoding='utf-8').read() if os.path.exists(p) else 'no report'
+          print('::notice::' + text.replace('%', '%25').replace('\r', '').replace('\n', '%0A').encode('ascii', 'replace').decode())
+          PY
+      - name: Keep what that said
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          SHA=$(git rev-parse --short HEAD)
+          timeout 120 git clone -q --depth=1 --filter=blob:none --no-checkout --branch u1-shots "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$RUNNER_TEMP/kept"
+          cd "$RUNNER_TEMP/kept"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git sparse-checkout set --no-cone /pc/none
+          for i in 1 2 3; do
+            timeout 60 git fetch -q --depth=1 --filter=blob:none origin u1-shots
+            git checkout -q -f -B u1-shots FETCH_HEAD
+            mkdir -p "pc/check-$SHA"
+            cp "$GITHUB_WORKSPACE"/out/* "pc/check-$SHA/" || true
+            git add -f --sparse pc
+            git commit -q -m "Siren PC for $SHA"
+            timeout 60 git push -q origin u1-shots && break
+            sleep $((i * 3))
+          done
       - name: The pictures at each scale went wrong
         if: steps.shots.outcome == 'failure'
         run: exit 1
       # (only now, so that what it said is on u1-shots)
       - name: Installing or updating went wrong
         if: steps.place.outcome == 'failure'
+        run: exit 1
+      - name: The zip went wrong
+        if: steps.zip.outcome == 'failure'
         run: exit 1

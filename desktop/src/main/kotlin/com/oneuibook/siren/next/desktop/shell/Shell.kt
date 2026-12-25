@@ -65,10 +65,12 @@ import com.oneuibook.siren.next.browse.Win
 import com.oneuibook.siren.next.ci.FrameStats
 import com.oneuibook.siren.next.desktop.PcApp
 import com.oneuibook.siren.next.desktop.SongNote
+import com.oneuibook.siren.next.desktop.design.Film
 import com.oneuibook.siren.next.desktop.design.Menus
 import com.oneuibook.siren.next.desktop.design.PlainSheet
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.Times
+import com.oneuibook.siren.next.desktop.design.rememberFilm
 import com.oneuibook.siren.next.desktop.frame.LocalWindowFrame
 import com.oneuibook.siren.next.desktop.screens.pc.dropped
 import com.oneuibook.siren.next.desktop.screens.settings.LosslessSetup
@@ -136,6 +138,7 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
             val art = s.track?.let { ready[it.id] }
             val wide = w >= ShellState.ALL_THREE
             LaunchedEffect(wide) { if (wide) shell.drawer = false }
+            val film = rememberFilm(app, s, shell.whole || shell.panel == PanelTab.NOW)
             CompositionLocalProvider(LocalWin provides Win(w, h), LocalPreviewHost provides PreviewHost(win, false), LocalPagesCovered provides { shell.whole }) {
                 // (under what plays over the whole window nothing is drawn, once it is there, and no key gets to it)
                 val whole = remember { MutableTransitionState(shell.whole) }
@@ -157,7 +160,7 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
                             }
                             // (a play of its own over the page where there is no room beside it)
                             if (panel != null && !beside) Box(Modifier.fillMaxSize().tap(Mark.NONE) { shell.open(null) })
-                            Side(p, s, art, beside)
+                            Side(p, s, art, film, beside)
                         }
                         PlayBar(p, s, time, w)
                     }
@@ -166,7 +169,7 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
                 BackHandler(shell.panel != null && w < ShellState.BESIDE) { shell.open(null) }
                 BackHandler(shell.drawer) { shell.drawer = false }
                 BackHandler(shell.whole) { shell.whole(false) }
-                AnimatedVisibility(whole, enter = fadeIn(tween(Times.PANEL)), exit = fadeOut(tween(Times.PAGE))) { WholePlayer(p, s, time, art) }
+                AnimatedVisibility(whole, enter = fadeIn(tween(Times.PANEL)), exit = fadeOut(tween(Times.PAGE))) { WholePlayer(p, s, time, art, film, full) }
                 SongNote(app)
                 ItemSheets(m, actions)
                 if (shell.setup) LosslessSetup(app)
@@ -191,7 +194,7 @@ private fun Modifier.gone(on: Boolean) = then(if (on) Modifier.clearAndSetSemant
 
 /** The panel of what plays: beside the page, whose room is there at once, or over its right end. The window's ground before it is drawn wider and narrower. */
 @Composable
-private fun BoxScope.Side(p: Player, s: com.oneuibook.siren.next.state.PlayerState, art: com.oneuibook.siren.next.art.Art?, beside: Boolean) {
+private fun BoxScope.Side(p: Player, s: com.oneuibook.siren.next.state.PlayerState, art: com.oneuibook.siren.next.art.Art?, film: Film?, beside: Boolean) {
     val shell = p.shell
     val tab = shell.panel
     val last = remember { arrayOf(tab ?: PanelTab.NOW) }
@@ -202,7 +205,7 @@ private fun BoxScope.Side(p: Player, s: com.oneuibook.siren.next.state.PlayerSta
                 var at = 0f
                 detectHorizontalDragGestures({ at = shell.panelW }, { shell.widen(at, true) }, { shell.widen(at, true) }) { c, by -> c.consume(); at -= by / density; shell.widen(at, false) }
             })
-            RightPanel(p, s, last[0], art, Modifier.width(shell.panelW.dp).fillMaxHeight().then(if (beside) Modifier else Modifier.shadow(24.dp, RoundedCornerShape(Sizes.SHEET.dp))))
+            RightPanel(p, s, last[0], art, film, Modifier.width(shell.panelW.dp).fillMaxHeight().then(if (beside) Modifier else Modifier.shadow(24.dp, RoundedCornerShape(Sizes.SHEET.dp))))
         }
     }
 }

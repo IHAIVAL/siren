@@ -17,8 +17,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
-/// The largest step taken in H.264, which every phone decodes with ease but which is large above 720p; and in VP9.
-const H264_MOST: i32 = 720;
+/// The largest step taken in VP9.
 const VP9_MOST: i32 = 1080;
 /// What is held ahead of the picture shown: this long, in 512 KB ranges no fewer and no more than these (6 MB).
 const AHEAD_S: i64 = 10;
@@ -158,16 +157,19 @@ pub struct FilmWant {
     pub most: i32,
     /// The phone decodes VP9 in hardware.
     pub vp9: bool,
+    /// No step above this in H.264: every phone decodes it with ease, but it is large above 720p. A PC, which has nothing else,
+    /// takes 1080.
+    pub h264: i32,
     /// Where the song is.
     pub at_ms: i64,
 }
 
-/// The picture to fetch for [w]: the smallest that is not drawn larger than it is, else the largest; H.264 up to 720p,
-/// VP9 above and where there is no H.264.
+/// The picture to fetch for [w]: the smallest that is not drawn larger than it is, else the largest; H.264 up to its own
+/// limit, VP9 above and where there is no H.264.
 pub fn choose<'a>(all: &'a [Picture], w: &FilmWant) -> Option<&'a Picture> {
     let taken = |p: &&Picture| {
         let most = match p.codec {
-            Codec::H264 => H264_MOST,
+            Codec::H264 => w.h264,
             Codec::Vp9 if w.vp9 => VP9_MOST,
             _ => return false,
         };

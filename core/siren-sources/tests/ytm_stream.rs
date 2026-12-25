@@ -1022,6 +1022,7 @@ fn want(width: i32, height: i32) -> FilmWant {
         height,
         most: 1080,
         vp9: true,
+        h264: 720,
         at_ms: 0,
     }
 }
@@ -1042,6 +1043,15 @@ fn the_picture_chosen_is_the_smallest_that_fills_its_place() {
         ..want(1968, 1107)
     };
     assert_eq!(said(plain), Some((Codec::H264, 720)));
+    // (a PC: H.264 alone, and as fine as it is shown)
+    let pc = |width, height| FilmWant {
+        vp9: false,
+        h264: 1080,
+        ..want(width, height)
+    };
+    assert_eq!(said(pc(1968, 1107)), Some((Codec::H264, 1080)));
+    assert_eq!(said(pc(564, 317)), Some((Codec::H264, 360)));
+    assert_eq!(said(pc(1000, 563)), Some((Codec::H264, 720)));
     let mobile = FilmWant {
         most: 480,
         ..want(1968, 1107)

@@ -36,6 +36,7 @@ import com.oneuibook.siren.next.desktop.screens.settings.copy
 import com.oneuibook.siren.next.desktop.shell.PcActions
 import com.oneuibook.siren.next.lyrics.LyricsTimeline
 import com.oneuibook.siren.next.playback.MediaClips
+import com.oneuibook.siren.next.playback.SongVideos
 import com.oneuibook.siren.next.share.ClipTimes
 import com.oneuibook.siren.next.share.ShareCard
 import com.oneuibook.siren.next.share.ShareClip
@@ -80,7 +81,7 @@ import kotlinx.coroutines.withContext
 /**
  * The app without anybody at the PC (CI's Windows machine, .github/workflows/pc-probe.yml): reads a folder of songs, plays
  * one as far as the machine has an output, uses the mouse and keys on the list of them ([hands]), goes
- * into the tray and comes back, shows a clip ([clips]), asks Spotify's player to connect with a token it must refuse, plays a song of YouTube Music's signed out, writes `report.txt` and pictures of the window into [out], and
+ * into the tray and comes back, shows a clip ([clips]) and a song's own video ([FilmCheck]), asks Spotify's player to connect with a token it must refuse, plays a song of YouTube Music's signed out, writes `report.txt` and pictures of the window into [out], and
  * ends with 0 when everything that needs no speaker and no account worked.
  */
 class SelfCheck(private val app: PcApp, private val out: File) {
@@ -120,6 +121,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
             if (song.artist !in seen || app.keys.last != MediaButton.NEXT) wrong += "Windows' media controls: $seen, ${app.keys.last}, ${app.keys.said}"
         }
         clips(window)
+        FilmCheck(out, wrong).run { lines, made -> film(window, lines, made) }
         taskbar(window, song?.artist)
         spotify()
         openSpotify()
@@ -509,6 +511,55 @@ class SelfCheck(private val app: PcApp, private val out: File) {
 
     /** Whether [f] says it has a sound track. */
     private fun hasSound(f: File) = String(f.readBytes(), Charsets.ISO_8859_1).let { "soun" in it || "mp4a" in it }
+
+    /**
+     * [FilmCheck]'s video as the playing song's own, where one stands in the player: in the panel, beside the lyrics, over the window with
+     * the card on it, and by itself once nobody has touched anything. What it says goes among [FilmCheck]'s lines.
+     */
+    private suspend fun film(window: ComposeWindow, lines: MutableList<String>, made: SongVideos) {
+        fun bad(what: String) { wrong += "film: $what"; lines += "FAIL $what" }
+        val robot = Robot()
+        val was = app.videos
+        val (panel, side) = app.shell.panel to app.shell.wholeTab
+        val told = app.voices.onNoOutput
+        val played = app.store.value.playback.playing
+        val at = window.contentPane.locationOnScreen
+        val (w, h) = window.contentPane.width to window.contentPane.height
+        /** Shown and going on: how much of it there is, px. */
+        suspend fun place(where: String, name: String): Int {
+            val x = picture(window, name) ?: return 0
+            delay(400)
+            val (red, blue, above, changed) = colours(x, picture(window, "${name}_later") ?: return 0)
+            lines += "$where: red $red, blue $blue, red over blue: $above, changed $changed"
+            if (red < 2000 || blue < 1000 || !above || changed < 2000) bad("$where it is not the video's picture: red $red, blue $blue, red over blue $above, changed $changed")
+            return red + blue
+        }
+        onWindow { app.voices.onNoOutput = {}; app.videos = made; made.show(true); app.shell.open(PanelTab.NOW); if (!played) app.play.toggle() }
+        delay(2500)
+        val small = place("in the panel", "film_panel")
+        onWindow { app.shell.whole(true); if (app.shell.wholeTab != PanelTab.LYRICS) app.shell.wholeShow(PanelTab.LYRICS) }
+        delay(1500)
+        val beside = place("beside the lyrics", "film_beside")
+        onWindow { app.shell.wholeShow(PanelTab.LYRICS) }
+        // (somebody is at the mouse)
+        repeat(40) { robot.mouseMove(at.x + w / 3 + it % 2 * 8, at.y + h / 3); delay(100) }
+        val large = place("over the window", "film_whole")
+        if (large < beside * 2 || beside < small) bad("it is not larger where there is more room: $small, $beside, $large")
+        delay(5000)
+        val alone = place("by itself", "film_alone")
+        if (alone <= large) bad("the card does not go: $large, then $alone")
+        robot.mouseMove(at.x + w / 3, at.y + h / 3 + 20)
+        delay(700)
+        val back = place("with the mouse back", "film_back")
+        if (back >= alone) bad("the card does not come back: $alone, then $back")
+        for (n in listOf("video beside", "video under the card", "video by itself")) if ((Meter.frames.of(n)?.first ?: 0) < 20) bad("few frames of \"$n\": ${Meter.frames.of(n)}")
+        onWindow {
+            made.show(false); app.shell.whole(false); app.videos = was; app.shell.open(panel); app.voices.onNoOutput = told; if (played != app.store.value.playback.playing) app.play.toggle()
+            if (app.shell.wholeTab != side) app.shell.wholeShow(side ?: app.shell.wholeTab!!)
+        }
+        delay(700)
+        lines += Meter.frames.lines()
+    }
 
     private data class Seen(val red: Int, val blue: Int, val over: Boolean, val changed: Int)
 
