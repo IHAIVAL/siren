@@ -975,7 +975,7 @@ class SirenApp : Application() {
         if (!ci) dormant.whenAwake { runCatching {
             getSystemService(android.net.ConnectivityManager::class.java)?.registerDefaultNetworkCallback(
                 object : android.net.ConnectivityManager.NetworkCallback() {
-                    override fun onAvailable(network: android.net.Network) { main.post { if (dormant.awake) shared.onNetworkBack() } }
+                    override fun onAvailable(network: android.net.Network) { main.post { if (dormant.awake) { shared.onNetworkBack(); com.oneuibook.siren.next.spotify.SpotifyOpen.networkBack() } } }
                     // (the music servers are asked again; on mobile data alone, or on nothing, they are away at once)
                     override fun onCapabilitiesChanged(network: android.net.Network, c: android.net.NetworkCapabilities) {
                         if (dormant.awake) net.onNetwork(network,
