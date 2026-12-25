@@ -136,6 +136,8 @@ jobs:
         id: place
         continue-on-error: true
         shell: pwsh
+        env:
+          KEEP_TOKEN: ${{ github.token }}
         timeout-minutes: 15
         run: |
           & desktop/place-check.ps1 -Siren "$env:LOCALAPPDATA\New folder\Siren" -In "$env:LOCALAPPDATA\Siren check" -Out "$PWD\out"
