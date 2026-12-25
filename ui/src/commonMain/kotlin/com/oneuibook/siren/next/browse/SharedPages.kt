@@ -48,6 +48,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Press.pressable
+import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.playlist.CoverImage
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.state.Source
@@ -210,7 +211,7 @@ fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: Padd
             add(MenuEntry(stringResource(R.string.upl_pick_open), BIcon.PLUS) { m.pickSongsFor(p) })
             // (its songs of the user's own music servers, to stay on the phone)
             val net = com.oneuibook.siren.next.settings.netMusic()
-            val nets = p.tracks.filter { it.local && it.id.startsWith("net.") }.map { it.id.removePrefix("net.") }
+            val nets = p.tracks.filter { it.local }.mapNotNull { LocalSong.serverSong(it.id) }
             if (net != null && nets.isNotEmpty()) {
                 val on = nets.all(net.keep::wanted)
                 add(MenuEntry(stringResource(if (on) R.string.net_unkeep else R.string.net_keep), if (on) BIcon.CLOSE else BIcon.DOWNLOAD) {

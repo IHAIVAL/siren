@@ -83,7 +83,7 @@ internal fun SpotifyAccount(app: PcApp, guide: Boolean) {
     if (open) FirstSetup(app, actions) { tick++ }
 }
 
-/** The phone's first setup (SetupGuidePage) without its web player's sign-in, which the PC does not use. */
+/** The phone's first setup (SetupGuidePage) without its web player's sign-in, which nothing but the Canvases needs here ([spotifyWebRows]). */
 @Composable
 private fun FirstSetup(app: PcApp, actions: PcActions, changed: () -> Unit) {
     val m = app.browse

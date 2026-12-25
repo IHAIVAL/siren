@@ -38,7 +38,7 @@ class SpotifyOpenAgainTest {
     private val open = SpotifyOpen
     private val album = "/albums/4aawyAB9vmqN3uQ7FjRGTy"
     private fun set(name: String, v: Any) { runCatching { ReflectionHelpers.setField(open, name, v) } }
-    private fun page(): WebView? = ReflectionHelpers.getField(open, "web")
+    private fun page(): WebView? = ReflectionHelpers.getField(open, "page")
     private fun pass(seconds: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(seconds))
     private fun fresh() { set("failedUntil", 0L); set("gaveUp", false); set("warmedAt", 0L) }
 

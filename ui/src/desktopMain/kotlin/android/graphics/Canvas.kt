@@ -14,12 +14,19 @@ class Canvas private constructor(private val c: org.jetbrains.skia.Canvas, priva
     val width: Int get() = on?.width ?: c.localClipBounds.width.toInt()
     val height: Int get() = on?.height ?: c.localClipBounds.height.toInt()
 
+    /** (What is drawn small and made larger where the graphics card would not do it alone: on a PC there may be none.) */
+    val isHardwareAccelerated: Boolean get() = false
+
+    /** For Compose and for a text's rows, which paint by themselves. */
+    internal fun raw(): org.jetbrains.skia.Canvas { on?.writing(); return c }
+
     private fun paint(p: Paint, f: org.jetbrains.skia.Canvas.(org.jetbrains.skia.Paint) -> Unit) { on?.writing(); p.draw(c, f) }
 
     fun save(): Int = c.save()
     fun restore() { c.restore() }
     fun restoreToCount(n: Int) { c.restoreToCount(n) }
     fun saveLayer(r: RectF?, p: Paint?): Int = if (r == null) c.saveLayer(c.localClipBounds, p?.skia) else c.saveLayer(r.skia(), p?.skia)
+    fun saveLayer(l: Float, t: Float, r: Float, b: Float, p: Paint?): Int = saveLayer(RectF(l, t, r, b), p)
     fun saveLayerAlpha(r: RectF?, alpha: Int): Int = saveLayer(r, Paint().also { it.alpha = alpha })
     fun saveLayerAlpha(l: Float, t: Float, r: Float, b: Float, alpha: Int): Int = saveLayerAlpha(RectF(l, t, r, b), alpha)
 
@@ -39,6 +46,8 @@ class Canvas private constructor(private val c: org.jetbrains.skia.Canvas, priva
     fun drawColor(color: Int) { on?.writing(); c.drawPaint(org.jetbrains.skia.Paint().also { it.color = color }) }
     fun drawRect(r: RectF, p: Paint) = paint(p) { drawRect(r.skia(), it) }
     fun drawRect(l: Float, t: Float, r: Float, b: Float, p: Paint) = drawRect(RectF(l, t, r, b), p)
+    fun drawRect(r: Rect, p: Paint) = drawRect(RectF(r), p)
+    fun drawRoundRect(l: Float, t: Float, r: Float, b: Float, rx: Float, ry: Float, p: Paint) = drawRoundRect(RectF(l, t, r, b), rx, ry, p)
     fun drawRoundRect(r: RectF, rx: Float, ry: Float, p: Paint) = paint(p) { drawRRect(Path.round(r, rx, ry), it) }
     fun drawOval(r: RectF, p: Paint) = paint(p) { drawOval(r.skia(), it) }
     fun drawCircle(x: Float, y: Float, radius: Float, p: Paint) { if (radius > 0f) paint(p) { drawCircle(x, y, radius, it) } }

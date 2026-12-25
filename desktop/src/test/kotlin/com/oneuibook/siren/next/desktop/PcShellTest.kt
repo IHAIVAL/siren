@@ -73,8 +73,10 @@ class PcShellTest : PcWindowRig() {
         shot("first_start")
         // (in the left menu, which is always there, and on the page, which has nothing else to show)
         val page = find(TAG_PAGE)
-        assertEquals(2, findAll(words = "폴더 추가").size)
-        assertTrue(findAll(words = "폴더 추가").any { page.contains(it.center) })
+        for (what in listOf("폴더", "서버")) {
+            assertFalse(page.contains(find(words = "$what 추가").center))
+            assertTrue(page.contains(find(words = "음악 $what 추가").center))
+        }
         EventQueue.invokeAndWait { app.browse.open(Route.Settings("main")) }
         assertTrue(colours(shot("settings")) > 20)
         assertTrue(app.browse.stack().isNotEmpty())
@@ -163,10 +165,10 @@ class PcShellTest : PcWindowRig() {
 
     @Test fun `the user's Spotify playlists stand in the left menu, with a new one a press away`() {
         signIn()
-        shot("lists_home", 3f)
+        fun first() = find(TAG_SIDE).let { side -> findAll(words = "드라이브").firstOrNull { side.contains(it.center) } }
+        shotUntil("lists_home") { first() != null }
         assertTrue("$asked", "GET /me/playlists?limit=50" in asked)
-        val side = find(TAG_SIDE)
-        val first = findAll(words = "드라이브").first { side.contains(it.center) }
+        val first = first()!!
         click(first.center.x, first.center.y)
         shot("lists_playlist", 2f)
         assertEquals("p1", (app.browse.stack().single() as Route.Detail).item.id)
@@ -342,7 +344,7 @@ class PcShellTest : PcWindowRig() {
         assertEquals("거실 폰" to true, app.store.value.output.run { name to remote })
         assertTrue("${parts(TAG_BAR)}", parts(TAG_BAR).any { it.first == "거실 폰" })
         press(TAG_DEVICE)
-        shot("remote_devices", 1.5f)
+        shotUntil("remote_devices") { findAll(TAG_MENU_ROW).size >= 3 }
         assertTrue("$asked", asked.any { it == "GET /me/player/devices" })
         val rows = findAll(TAG_MENU_ROW)
         assertTrue("$rows", rows.size >= 3)

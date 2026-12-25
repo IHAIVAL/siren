@@ -1,4 +1,9 @@
 package android.graphics
 
-/** See [android.view.TextureView]: a name only on a PC. */
-class SurfaceTexture private constructor() { fun release() {} }
+import com.oneuibook.siren.next.playback.ClipTarget
+
+/** See [android.view.TextureView]: where a clip's pictures go. */
+class SurfaceTexture internal constructor() {
+    internal val target = ClipTarget()
+    fun release() = target.close()
+}

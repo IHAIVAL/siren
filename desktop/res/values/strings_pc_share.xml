@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sharing lyrics and songs (docs/PC_FEATURES_PLAN.md H1) -->
+<resources>
+    <string name="pc_share_save">Save</string>
+    <string name="pc_share_copy">Copy</string>
+    <string name="pc_share_link">Copy link</string>
+    <string name="pc_share_saved">Saved: %1$s</string>
+    <string name="pc_share_drag">You can also drag a picture out of the window.</string>
+    <string name="pc_share_drag_video">You can also drag the video out of the window.</string>
+    <string name="pc_share_drag_later">Saving or copying makes the video first. After that you can drag it out too.</string>
+</resources>

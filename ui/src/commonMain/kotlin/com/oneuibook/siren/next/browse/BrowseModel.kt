@@ -542,7 +542,7 @@ class BrowseModel(
         val st = lib.state.value
         val songs = lib.tracksFor(e.uri)
         // (a music server's need neither the permission nor the phone's files read)
-        if (songs.isEmpty() || (!st.permitted || !st.loaded) && songs.none { it.net != null }) return null
+        if (songs.isEmpty() || (!st.permitted || !st.loaded) && songs.none { it.server != null }) return null
         val album = com.oneuibook.siren.next.local.LocalLibrary.isAlbumKey(e.uri)
         val g = com.oneuibook.siren.next.local.LocalLibrary.groupItem(e.uri, songs, album)
         return g.copy(title = e.title.ifEmpty { g.title }, image = e.image ?: g.image)

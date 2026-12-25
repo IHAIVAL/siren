@@ -52,6 +52,9 @@ import com.oneuibook.siren.next.browse.Icon
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.browse.SquircleShape
+import com.oneuibook.siren.next.ui.LocalMenus
+import com.oneuibook.siren.next.ui.MenuEntry
+import com.oneuibook.siren.next.ui.menuAnchor
 import kotlin.math.roundToInt
 
 internal const val TAG_SWITCH = "pc_switch"
@@ -89,6 +92,18 @@ internal fun SettingRow(name: String, note: String? = null, modifier: Modifier =
             end()
         }
         if (line) Box(Modifier.fillMaxWidth().height(1.dp).background(look.separator))
+    }
+}
+
+/** One of more than fit beside each other: the picked one's name, and all of them ([of]: key and name) in a menu under it. [id]: its own among those on the page. */
+@Composable
+internal fun Picker(id: String, of: List<Pair<String, String>>, now: String, strong: Boolean = false, pick: (String) -> Unit) {
+    val look = LocalLook.current
+    val menus = LocalMenus.current ?: return
+    Row(Modifier.height(Sizes.CONTROL.dp).menuAnchor(id).hit({ menus.pop(of.map { (k, n) -> MenuEntry(n, checked = k == now, checkable = true) { pick(k) } }, anchor = menus.anchor(id)) }, mark = Mark.BUTTON)
+        .background(look.soft, SquircleShape).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Words(of.first { it.first == now }.second, ink(Sizes.BODY, look.text, if (strong) STRONG else PLAIN))
+        Chevron(look.text2, Modifier.padding(start = 8.dp))
     }
 }
 
