@@ -1,0 +1,66 @@
+# The app as it was (h2ucww's own build) and claude/pc-glass's, one after the other on one machine: what each says of its frames.
+name: pc-glass-race
+on:
+  push:
+    branches: ['claude/pc-glass-mockup']
+    paths: ['mockup/pc-glass/race.txt']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: pc-glass-race
+  cancel-in-progress: true
+jobs:
+  race:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: a34b4b01c90bffddb4bca37ebf9b5665ed414ba7, path: was }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.cargo/registry
+            core/target
+            desktop/native/target
+          key: pc2-race
+          restore-keys: |
+            pc2-
+      - name: Both apps
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          read -r RUN < mockup/pc-glass/race.txt
+          mkdir -p b/new b/old
+          gh run download "$RUN" -n siren-pc-glass -D b/new
+          mv core/target was/core/target; mv desktop/native/target was/desktop/native/target
+          (cd was && ./gradlew --no-daemon -p desktop handOver > ../build.txt 2>&1) || { tail -40 build.txt; exit 1; }
+          mv was/desktop/build/hand-over/Siren b/old/Siren; ls b/new b/old
+          git fetch -q --depth=1 origin claude/pc-glass
+          git show FETCH_HEAD:desktop/shots.ps1 | sed '/^foreach (\$size/,$d' > race.ps1
+          cat >> race.ps1 <<'PS'
+          foreach ($n in 1..3) { foreach ($which in 'old', 'new') {
+              $script:Siren = "$PWD\b\$which\Siren"
+              $here = "$env:TEMP\race"; Remove-Item -Recurse -Force $here -ErrorAction SilentlyContinue
+              Run "$which $n" '1.25' $here 170000 @('1920x1080')
+              Copy-Item "$here\shot_125_1920x1080.txt" "$Out\${which}_$n.txt" -ErrorAction SilentlyContinue
+          } }
+          PS
+      - name: Race
+        shell: pwsh
+        run: |
+          mkdir race -Force | Out-Null
+          & ./race.ps1 -Siren "$PWD\b\old\Siren" -Out "$PWD\race"
+      - name: Hand over
+        if: always()
+        run: |
+          rm -rf mockup/pc-glass/race; mkdir -p mockup/pc-glass/race; cp race/shots.txt race/old_* race/new_* mockup/pc-glass/race/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f mockup/pc-glass/race; git commit -q -m "PC glass: the race" || exit 0
+          for i in 1 2 3 4; do git push -q origin HEAD:claude/pc-glass-mockup && break; git pull -q --rebase --depth=20; sleep $((i*4)); done
