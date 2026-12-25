@@ -41,7 +41,7 @@ dependencies {
     implementation("io.ktor:ktor-client-core:3.6.2")
     implementation("io.ktor:ktor-client-content-negotiation:3.6.2")
     implementation("io.ktor:ktor-serialization-kotlinx-json:3.6.2")
-    // Music servers over SMB, the phone's (../next/build.gradle.kts), with what it brings; only with siren.smb=true (gradle.properties)
+    // Music servers over SMB, the phone's (../next/build.gradle.kts), with what it brings; user card 12-25 11:21 KST "넣기"; siren.smb=false (gradle.properties) leaves it out
     if (smb) implementation("com.hierynomus:smbj:0.15.0")
     testImplementation("junit:junit:4.13.2")
 }
