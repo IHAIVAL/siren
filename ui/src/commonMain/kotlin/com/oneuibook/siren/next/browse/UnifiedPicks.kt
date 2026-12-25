@@ -5,6 +5,7 @@ import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
 import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.state.TrackId
 import com.oneuibook.siren.next.ytm.Ytm
 import com.oneuibook.siren.next.ytm.YtmAuth
 import com.oneuibook.siren.next.ytm.YtmFactsKeep
@@ -53,15 +54,25 @@ class FeedPicks private constructor(val mixes: List<YtmItem>, val lists: List<Yt
 }
 
 /**
- * What Spotify's own home puts forward: the lists it made for the user (Daily Mix, Discover Weekly …) and its editors'. Only
- * the web player has them, signed in with the user's own account; without it, or when it answers otherwise, there is none.
+ * What Spotify puts forward by itself: the lists it made for the user ([made]: Daily Mix, Discover Weekly …), those of them
+ * that play again what was played ([again]: On Repeat …), and its editors' ([lists]). Only the web player has them, signed
+ * in with the user's own account; without it, or when it answers otherwise, there is none.
  */
-class SpotifyHome(val made: List<BrowseItem>, val lists: List<BrowseItem>) {
+class SpotifyHome(val made: List<BrowseItem>, val again: List<BrowseItem>, val lists: List<BrowseItem>) {
+    /** With [o]'s after these, each once; one made for the user is no list for anyone, whichever of the two tells it. */
+    operator fun plus(o: SpotifyHome): SpotifyHome {
+        fun once(a: List<BrowseItem>, b: List<BrowseItem>, but: List<BrowseItem> = emptyList()) = (a + b).distinctBy { it.uri }.filter { x -> but.none { it.uri == x.uri } }
+        val again = once(again, o.again)
+        val made = once(made, o.made, again)
+        return SpotifyHome(made, again, once(lists, o.lists, made + again))
+    }
+
     companion object {
-        /** Siren's own path for it: never one of the developer API's. */
+        /** Siren's own paths for them, never the developer API's: its home, which has some of them, and its page of all it makes for the user. */
         const val PATH = "/me/home"
-        val NONE = SpotifyHome(emptyList(), emptyList())
-        fun of(o: JSONObject?): SpotifyHome = if (o == null) NONE else SpotifyHome(list(o, "made"), list(o, "lists"))
+        const val MADE = "/me/made"
+        val NONE = SpotifyHome(emptyList(), emptyList(), emptyList())
+        fun of(o: JSONObject?): SpotifyHome = if (o == null) NONE else SpotifyHome(list(o, "made"), list(o, "again"), list(o, "lists"))
         private fun list(o: JSONObject, name: String) = Items.of(o.optJSONObject(name)?.optJSONArray("items"))
     }
 }
@@ -83,8 +94,9 @@ class UnifiedPicks(private val m: BrowseModel) {
         const val MIX_SONGS = 30
         /** Fewer songs than this make no mix. */
         const val MIX_LEAST = 5
-        /** What a day's [MIX_SONGS] are picked from. */
+        /** What a day's [MIX_SONGS] are picked from; of one source alone, the first of so many of every source's. */
         private const val POOL = 60
+        private const val POOL_OF_ALL = 600
         /** "오랜만에 듣는 곡": played this often once, and not for this long. */
         private const val MISSED_PLAYS = 5
         private const val MISSED_MS = 60L * DAY_MS
@@ -113,12 +125,13 @@ class UnifiedPicks(private val m: BrowseModel) {
         }
     }
 
-    // ---- 나를 위한 믹스: the app's own
+    // ---- 나를 위한 믹스, 다시 듣기 믹스
 
-    /** Today's mixes; one too short, or nearly another one again, is left out. */
-    internal fun mixes(ctx: Context): List<SirenMix> {
-        val months = RecapStore.months(OFTEN_MONTHS)
-        val often = RecapStore.often(ctx, months, POOL)
+    /** The app's own mixes today; one too short, or nearly another one again, is left out. [only]: of that source's songs alone. */
+    internal fun mixes(ctx: Context, only: Source? = null): List<SirenMix> {
+        val most = if (only == null) POOL else POOL_OF_ALL
+        fun List<RecapStore.Entry>.mine() = if (only == null) this else filter { sourceOf(it) == only }.take(POOL)
+        val often = RecapStore.often(ctx, RecapStore.months(OFTEN_MONTHS), most).mine()
         val out = ArrayList<SirenMix>()
         fun add(kind: MixKind, pool: List<RecapStore.Entry>, artist: String = "") {
             val songs = rows(pool).let { l -> handful(l, day(), MIX_SONGS) { kind.id + it.item.uri } }
@@ -127,18 +140,20 @@ class UnifiedPicks(private val m: BrowseModel) {
             if (out.none { o -> o.songs.count { it.item.uri in uris } * 5 > maxOf(o.songs.size, uris.size) * 4 }) out += SirenMix(kind, artist, songs)
         }
         add(MixKind.OFTEN, often)
-        add(MixKind.MISSED, RecapStore.missed(ctx, RecapStore.now() - MISSED_MS, MISSED_PLAYS, POOL))
+        add(MixKind.MISSED, RecapStore.missed(ctx, RecapStore.now() - MISSED_MS, MISSED_PLAYS, most).mine())
         val artists = often.map { it.artist.substringBefore(", ") }.filter { it.isNotEmpty() }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(MIX_ARTISTS).map { it.key }
         // (the day's artist, else the next one with songs enough)
         for (i in artists.indices) {
             val n = out.size
             val who = artists[((day() + i) % artists.size).toInt()]
-            add(MixKind.ARTIST, RecapStore.byArtist(ctx, who, POOL), who)
+            add(MixKind.ARTIST, RecapStore.byArtist(ctx, who, most).mine(), who)
             if (out.size > n) break
         }
-        add(MixKind.NIGHT, RecapStore.atNight(ctx, POOL))
+        add(MixKind.NIGHT, RecapStore.atNight(ctx, most).mine())
         return out
     }
+
+    private fun sourceOf(e: RecapStore.Entry): Source? = runCatching { TrackId(e.id).source }.getOrNull()
 
     /** The songs of the history that can be played now, the same one of several sources once, those with a cover first. */
     private fun rows(l: List<RecapStore.Entry>): List<LibraryRow> {
@@ -151,14 +166,24 @@ class UnifiedPicks(private val m: BrowseModel) {
         return if (with.size >= MIX_SONGS) with else with + without.take(MIX_SONGS - with.size)
     }
 
-    /** The services' mixes for that row, each service's apart, in the user's order of the sources. */
+    /**
+     * What the services made for the user, each service's apart, in the user's order of the sources. (YouTube Music's mix of
+     * what was played again is among them: nothing but its name tells it.)
+     */
     fun mixesOf(p: FeedPicks, s: SpotifyHome): List<List<BrowseItem>> = inOrder(mapOf(Source.SPOTIFY to s.made, Source.YTM to p.mixes.map(Ytm::item)))
 
     private fun inOrder(l: Map<Source, List<BrowseItem>>): List<List<BrowseItem>> = UnifiedLibrary.order(m).mapNotNull { l[it] }
 
-    /** Spotify's home as its web player tells it (6 h); [ask] false: as it was kept. It may take as long as that page takes to start. */
-    fun spotifyHome(ask: Boolean): SpotifyHome = SpotifyHome.of(runCatching {
-        if (ask) m.spotify.web(SpotifyHome.PATH, true) else m.spotify.fromSaved { m.spotify.web(SpotifyHome.PATH, false) }
+    /**
+     * What Spotify's web player tells of its home and of its page made for the user (6 h each), that page's own order first
+     * (Daily Mix 1, 2 …); [ask]: which of the two is asked for now, the other as it was kept. It may take as long as the web
+     * player takes to start.
+     */
+    fun spotifyHome(ask: String? = null): SpotifyHome = told(SpotifyHome.MADE, ask) + told(SpotifyHome.PATH, ask)
+
+    private fun told(path: String, ask: String?): SpotifyHome = SpotifyHome.of(runCatching {
+        // (one at a time, as in [daily]: the user's name comes while the first answer is on its way, and the row is read again)
+        if (ask == path) synchronized(asking.getOrPut(path) { Any() }) { m.spotify.web(path, true) } else m.spotify.fromSaved { m.spotify.web(path, false) }
     }.getOrNull())
 
     // ---- 추천 플레이리스트

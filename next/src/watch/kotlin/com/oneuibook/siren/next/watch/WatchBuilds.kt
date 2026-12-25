@@ -1,7 +1,10 @@
 package com.oneuibook.siren.next.watch
 
-/** A watch connected to the phone. [build]: its Siren's; 0: one of before 3.14.0, which does not say; null: it has none. */
-data class WatchSeen(val name: String, val build: Long?)
+/**
+ * A watch connected to the phone. [build]: its Siren's; 0: one of before 3.14.0, which does not say; null: it has none.
+ * [updates]: that Siren takes a newer one over Bluetooth ([WatchWire.WATCH_UPDATES]). [node]: where to send to it.
+ */
+data class WatchSeen(val name: String, val build: Long?, val updates: Boolean = false, val node: String = "")
 
 /** A watch's Siren said over Bluetooth that it is [build]; [at]: the phone's clock then (elapsedRealtime). */
 data class WatchSaid(val build: Long, val at: Long)

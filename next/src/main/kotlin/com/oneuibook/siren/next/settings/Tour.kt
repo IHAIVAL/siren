@@ -111,6 +111,7 @@ object Tour {
         Card(BIcon.PLAY, R.string.tour_player_t, R.string.tour_player_b),
         Card(BIcon.LYRICS, R.string.tour_lyrics_t, R.string.tour_lyrics_b),
         Card(BIcon.SEARCH, R.string.tour_find_t, R.string.tour_find_b),
+        Card(BIcon.UNIFIED, R.string.tour_unified_t, R.string.tour_unified_b),
         Card(BIcon.DEVICE, R.string.tour_wide_t, R.string.tour_wide_b)) + listOfNotNull(Watch.guide) + PICKS +
         Card(BIcon.SETTINGS, R.string.tour_more_t, R.string.tour_more_b) +
         // (user 12-23 17:00 KST "자가진단 안내도 함 넣어줘": what it is for, what goes out, and that it does so on a tap)

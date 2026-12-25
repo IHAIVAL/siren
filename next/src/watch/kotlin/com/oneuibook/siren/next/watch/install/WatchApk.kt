@@ -14,6 +14,9 @@ import java.security.MessageDigest
  * before it goes anywhere (docs/WATCH_INSTALL_PLAN.md 5): [bytes] are what was looked at, and what is sent.
  */
 internal class WatchApk(val bytes: ByteArray, val pkg: String, val build: Long) {
+    /** The SHA-256 of [bytes]. */
+    val sum: String by lazy { sum(bytes) }
+
     /** Why it is not sent. */
     enum class Wrong { NOT_INSIDE, CHANGED, UNREADABLE, OLD_PHONE, PACKAGE, KEY, BUILD }
 
@@ -43,11 +46,13 @@ internal class WatchApk(val bytes: ByteArray, val pkg: String, val build: Long) 
             return if (w != null || it == null) null to (if (w == Wrong.UNREADABLE && Build.VERSION.SDK_INT < READABLE_SDK) Wrong.OLD_PHONE else w) else WatchApk(bytes, it.pkg, it.build) to null
         }
 
+        private fun sum(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { b -> "%02x".format(b) }
+
         private fun of(p: PackageInfo) = Of(p.packageName, Updater.signers(p), p.longVersionCode)
 
         /** What is wrong with [bytes], which say [it] of themselves, for the phone app [me] of build [build]; null: nothing. */
         fun wrong(bytes: ByteArray, sum: String, it: Of?, me: Of?, build: Long): Wrong? = when {
-            MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { b -> "%02x".format(b) } != sum.trim() -> Wrong.CHANGED
+            sum(bytes) != sum.trim() -> Wrong.CHANGED
             it == null || me == null -> Wrong.UNREADABLE
             it.pkg != me.pkg -> Wrong.PACKAGE
             it.keys.none { k -> k in me.keys } -> Wrong.KEY

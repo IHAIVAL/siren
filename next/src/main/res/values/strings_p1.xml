@@ -36,6 +36,8 @@
     <string name="tour_lyrics_b">Tap the lyrics under the cover to open all of them. You can see a translation and the pronunciation too, and change the text size in Aa.\nMissing or wrong? Aa &gt; Link lyrics yourself lets you pick other lyrics or paste your own.</string>
     <string name="tour_find_t">Finding music</string>
     <string name="tour_find_b">“All” in Search looks through this device, Spotify and YouTube Music at once, wherever you are connected. The same song is shown as one line.\nMusic on a NAS or PC at home plays too. Add it in Settings &gt; Music servers, and it appears with your on-device music.</string>
+    <string name="tour_unified_t">Unified mode</string>
+    <string name="tour_unified_b">Your on-device music, Spotify and YouTube Music on one screen. Home, Explore and Library become one, and songs from different places play one after another.\nTap your profile picture at the top and choose Unified. Swiping the picture sideways switches too.\nSettings &gt; Playback &gt; Playback priority decides where a song plays when several places have it.</string>
     <string name="tour_wide_t">Wide screens and other devices</string>
     <string name="tour_wide_b">On foldables and tablets, the lyrics or the queue can stay open beside the player. Fold or unfold the screen and you carry on where you were.\nTap the device name next to the quality label to play on earphones, a speaker or another device. Your other devices with Siren are connected in Settings &gt; My Siren devices.</string>
     <string name="tour_more_t">More to change</string>
@@ -119,6 +121,14 @@
     <string name="without_page">hidden Spotify page</string>
     <string name="without_rest">putting work off while moving</string>
     <string name="without_ahead">drawing the player ahead</string>
+    <string name="without_page_picture">the pages as pictures</string>
+    <string name="without_page_under">keeping the page below</string>
+    <string name="without_plateau_picture">the plateau as a picture</string>
+    <string name="without_strip_picture">the now-playing bar as a picture</string>
+    <string name="without_letter_shadow">the letters\' shadow on the plateau</string>
+    <string name="without_card_glass">home\'s glass</string>
+    <string name="without_bar_glass">the bottom bar\'s glass</string>
+    <string name="without_strip_glass">the now-playing bar\'s glass</string>
     <string name="frame_report">Frame report</string>
     <string name="show_total">Show full length instead of time left</string>
     <string name="shelf_titles_below">Titles under the artwork</string>

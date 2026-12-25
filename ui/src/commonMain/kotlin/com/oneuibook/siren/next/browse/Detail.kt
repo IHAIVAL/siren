@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.browse
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,7 +18,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +46,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.oneuibook.siren.next.browse.Press.pressable
+import com.oneuibook.siren.next.layout.SidePage
 import com.oneuibook.siren.next.spotify.ApiError
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
 
@@ -122,7 +124,7 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
     val item = (ytmPage as? Loaded.Ok)?.value?.head ?: opened
     val ytmAbout = (ytmPage as? Loaded.Ok)?.value?.about.orEmpty()
     val tracks = (got as? Loaded.Ok)?.value.orEmpty()
-    if (tracks.isNotEmpty() && !ytm) LaunchedEffect(tracks) { m.liked.check(tracks.filter { it.isTrack }.map { it.id }) }
+    if (tracks.isNotEmpty() && !ytm) PageEffect(tracks) { m.liked.check(tracks.filter { it.isTrack }.map { it.id }) }
     // ([order]: a table's own order of them, or only what was found in it)
     fun play(i: Int, shuffle: Boolean = false, order: List<Int>? = null) {
         if (tracks.isEmpty()) return
@@ -142,7 +144,7 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
     val app = ctx.applicationContext as? com.oneuibook.siren.next.SirenApp
     val albumArtist = item.artistName.ifEmpty { tracks.firstOrNull()?.artistName.orEmpty() }
     val isAlbum = DetailLoad.isAlbum(item) || item.type == com.oneuibook.siren.next.ytm.Ytm.TYPE_ALBUM
-    if (app != null && isAlbum && albumArtist.isNotEmpty()) LaunchedEffect(item.uri, albumArtist) { app.followAlbumPage(item.uri, albumArtist, item.title, true) }
+    if (app != null && isAlbum && albumArtist.isNotEmpty()) PageEffect(item.uri, albumArtist) { app.followAlbumPage(item.uri, albumArtist, item.title, true) }
     val motionPages = app?.let { a0 -> if (isAlbum) a0.motion.pages.collectAsState().value else null }
     // (3.2.0 C4: the user's own square moving cover of this album before Apple's, user card 12-19 19:21 KST "내 영상 먼저")
     val myChanges = app?.myMotion?.changes?.collectAsState()?.value
@@ -158,7 +160,7 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
     val spotifyAlbum = DetailLoad.isAlbum(item) && !ytm && item.uri.startsWith("spotify:album:")
     var albumLiked by remember(item.uri) { mutableStateOf<Boolean?>(null) }
     val likeScope = androidx.compose.runtime.rememberCoroutineScope()
-    if (spotifyAlbum && pageMenu && albumLiked == null) LaunchedEffect(item.uri) {
+    if (spotifyAlbum && pageMenu && albumLiked == null) PageEffect(item.uri) {
         albumLiked = withContext(Dispatchers.IO) { runCatching { SavedLists.albumSaved(m.spotify, item.id) }.getOrDefault(false) }
     }
     val sharable = m.playlists != null && tracks.any { it.isTrack || ItemMenu.isYtmSong(it) }
@@ -186,7 +188,7 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
     val table = tabled()
     if (table) {
         // (what the last answers of Spotify say of it, if they do: a page opened asks nothing more for its ♡)
-        if (spotifyAlbum) LaunchedEffect(item.uri) {
+        if (spotifyAlbum) PageEffect(item.uri) {
             withContext(Dispatchers.IO) { runCatching { m.spotify.fromSaved { SavedLists.albumSaved(m.spotify, item.id) } }.getOrNull() }?.let { if (albumLiked == null) albumLiked = it }
         }
         val save = ytmHere?.let { ytmAlbumSave(m, opened, it) }
@@ -200,37 +202,12 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
             }) { attempt++ }
     } else if (isAlbum) AlbumBody(m, a, item, padding, got, tracks, liked, albumArtist, motionClip, albumNotes, { notesOpen = true },
         { i, sh -> play(i, sh) }, if (sharable || spotifyAlbum || ytm) ({ pageMenu = true }) else null, { attempt++ })
-    else PageFrame(item.title, padding, onBack = { m.back() }) {
-        item(key = "head") {
-            BoxWithConstraints(Modifier.fillMaxWidth().splitWidth(LocalSplitMove.current)) {
-                val s = min(250.dp, maxWidth - 120.dp)
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    // (b83 item 7, user 12-12 Mercury: an album opened from where no picture came along showed the grey
-                    // note; its songs carry the album's picture once loaded)
-                    Art(item.bigImage ?: item.image, Modifier.padding(top = 8.dp).size(s).shadow(10.dp, RoundedCornerShape(12.dp)), RoundedCornerShape(12.dp), px = 640)
-                    BasicText(item.title, Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 20.dp),
-                        style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold, color = look.text, textAlign = TextAlign.Center), maxLines = 2,
-                        overflow = TextOverflow.Ellipsis)
-                    BasicText(item.subtitle, Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 4.dp),
-                        style = TextStyle(fontSize = 18.sp, color = look.accent, textAlign = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 10.dp)) {
-                        PillButton(BIcon.PLAY_SMALL, stringResource(R.string.play), true, Modifier.weight(1f).height(48.dp)) { play(0) }
-                        Spacer(Modifier.width(12.dp))
-                        PillButton(BIcon.SHUFFLE, stringResource(R.string.shuffle), false, Modifier.weight(1f).height(48.dp)) { play(0, true) }
-                        // (old DetailPage menu's "공용 플레이리스트에 모두 추가", PORT_PLAN 3.2: the page's songs into a shared playlist)
-                        if (bringable || (sharable && !DetailLoad.isShow(item))) {
-                            Spacer(Modifier.width(4.dp))
-                            Icon(BIcon.MORE, look.text2, Modifier.size(48.dp).pressable(Press.ICON, { pageMenu = true }, tip = stringResource(R.string.a11y_more)), size = 18f)
-                        }
-                    }
-                }
-            }
-        }
+    else PlainPageFrame(m, item, padding, if (bringable || (sharable && !DetailLoad.isShow(item))) ({ pageMenu = true }) else null, { play(0) }, { play(0, true) }) { wide ->
         when (got) {
-            Loaded.Loading -> item { Skeleton.TrackRows(DETAIL_STANDINS, numbered = DetailLoad.isAlbum(item) || item.type == "audiobook") }
+            Loaded.Loading -> item { Box(wide) { Skeleton.TrackRows(DETAIL_STANDINS, numbered = DetailLoad.isAlbum(item) || item.type == "audiobook") } }
             is Loaded.Failed -> item {
                 // (API diet A6: Spotify's wait says how long and asks again itself; anything else can be tried again)
-                LoadFailed(got) { attempt++ }
+                Box(wide) { LoadFailed(got) { attempt++ } }
             }
             is Loaded.Ok -> {
                 if (tracks.isEmpty()) item { Caption(ctx.getString(R.string.empty)) }
@@ -238,7 +215,7 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
                 itemsIndexed(tracks, key = { i, t -> "$i:${t.uri}" }) { i, t -> TrackRow(t, t.id in liked, { play(i) }, if (numbered) i + 1 else 0) }
                 if (tracks.isNotEmpty()) item {
                     val mins = tracks.sumOf { it.durationMs } / 60000
-                    Caption(ctx.getString(if (DetailLoad.isShow(item)) R.string.n_episodes else R.string.n_tracks, tracks.size) + " · " + ctx.getString(R.string.n_minutes, mins))
+                    Box(wide) { Caption(ctx.getString(if (DetailLoad.isShow(item)) R.string.n_episodes else R.string.n_tracks, tracks.size) + " · " + ctx.getString(R.string.n_minutes, mins)) }
                 }
             }
         }
@@ -309,35 +286,45 @@ private fun AlbumBody(m: BrowseModel, a: BrowseActions, item: BrowseItem, paddin
     } else first?.let { t -> { m.open(Route.Artist(BrowseItem("artist", t.artistUri.substringAfterLast(':'), t.artistUri, albumArtist))) } }
     val meta = AlbumHead.meta(tracks.firstOrNull()?.genres?.firstOrNull(), item.releaseDate.ifEmpty { tracks.firstOrNull()?.releaseDate.orEmpty() })
     val menu = LocalItemMenu.current
-    CoverPageFrame(m, item.title, cover, padding, {
+    val words = AlbumHead.Words(item.title, albumArtist.ifEmpty { item.subtitle }, meta, cover, { play(0, false) }, { play(0, true) }, onAdd, clip, notes, onNotes, onArtist)
+    CoverPageFrame(m, words, padding, {
         RoundBarButton(BIcon.LINK, ctx.getString(R.string.share)) { ItemMenu.share(ctx, item) }
         // (the item menu is Spotify's: save, open in Spotify; a YouTube Music album has its own, the ＋'s)
         if (menu != null && !ytm) RoundBarButton(BIcon.MORE_V, "more") { menu(item) }
         else if (ytm && onAdd != null) RoundBarButton(BIcon.MORE_V, "more") { onAdd() }
-    }) { form ->
-        item(key = "head") {
-            Box(Modifier.fillMaxWidth().splitWidth(form.move)) {
-                AlbumHead.Head(cover, clip, item.title, albumArtist.ifEmpty { item.subtitle }, meta, notes, form.wideSide, form.narrowW, form.wideness, onNotes, onArtist,
-                    { play(0, false) }, { play(0, true) }, onAdd)
-            }
-        }
-        places(m, a, item.copy(subtitle = albumArtist.ifEmpty { item.subtitle }, artistName = albumArtist.ifEmpty { item.artistName }), tracks, got is Loaded.Loading, centred = !form.wide)
+    }, pad = SidePage.SONG_PAD) { form ->
+        places(m, a, item.copy(subtitle = albumArtist.ifEmpty { item.subtitle }, artistName = albumArtist.ifEmpty { item.artistName }), tracks, got is Loaded.Loading,
+            lean = form.lean, modifier = form.item)
         when (got) {
-            Loaded.Loading -> item { Skeleton.AlbumRows(DETAIL_STANDINS, form.wide) }
-            is Loaded.Failed -> item { LoadFailed(got) { retry() } }
+            Loaded.Loading -> item { Box(form.item) { Skeleton.AlbumRows(DETAIL_STANDINS, form.wide) } }
+            is Loaded.Failed -> item { Box(form.item) { LoadFailed(got) { retry() } } }
             is Loaded.Ok -> {
                 if (tracks.isEmpty()) item { Caption(ctx.getString(R.string.empty)) }
                 itemsIndexed(tracks, key = { i, t -> "$i:${t.uri}" }) { i, t ->
-                    // (b105 user "곡 줄바꿈이 튐": on the split's way the rows go from one form into the other with the head)
-                    AlbumRowMorph(if (form.morph) form.wideness else null, form.move?.toW, form.wide) { w ->
-                        AlbumHead.Song(t, t.trackNumber.takeIf { n -> n > 0 } ?: (i + 1), t.id in liked, albumArtist, w) { play(i, false) }
+                    AlbumRow(form) { w, timed ->
+                        AlbumHead.Song(t, t.trackNumber.takeIf { n -> n > 0 } ?: (i + 1), t.id in liked, albumArtist, w, timed) { play(i, false) }
                     }
                 }
                 if (tracks.isNotEmpty()) item {
                     val mins = tracks.sumOf { it.durationMs } / 60000
-                    Caption(ctx.getString(R.string.n_tracks, tracks.size) + " · " + ctx.getString(R.string.n_minutes, mins))
+                    Box(form.item) { Caption(ctx.getString(R.string.n_tracks, tracks.size) + " · " + ctx.getString(R.string.n_minutes, mins)) }
                 }
             }
+        }
+    }
+}
+
+/** An album's song in the page's form now ([row]: in columns or not, with its length or without), one into the other on the split's way. */
+@Composable
+private fun AlbumRow(form: CoverHeadForm, row: @Composable (wide: Boolean, timed: Boolean) -> Unit) {
+    val side = form.side
+    when {
+        // (b105 user "곡 줄바꿈이 튐": on the split's way the rows go from one form into the other with the head)
+        side == null -> AlbumRowMorph(if (form.morph) form.wideness else null, form.move?.toW, form.wide) { w -> row(w, false) }
+        // (beside the cover: one row all the way, [RowWay])
+        !side.wideRows -> row(false, true)
+        else -> androidx.compose.runtime.CompositionLocalProvider(LocalRowWay provides null) {
+            AlbumRowMorph(side.wideness.takeIf { side.to != null }, side.listW1, true, SidePage.WIDE_PAD - SidePage.SONG_PAD) { w -> row(w, !w && !side.overThere) }
         }
     }
 }
@@ -345,24 +332,40 @@ private fun AlbumBody(m: BrowseModel, a: BrowseActions, item: BrowseItem, paddin
 /**
  * The album page's head form on the split's way ([CoverPageFrame]): [wide] the form the page settles in; [morph] the
  * page runs from the wide form in the whole window into the narrow one beside the player; [wideSide] and [wideness]
- * as [AlbumHead.Head] reads them; [narrowW] the narrow form's width while it morphs.
+ * as [AlbumHead.Head] reads them; [narrowW] the narrow form's width while it morphs. [side]: the head stands beside the
+ * songs instead ([SidePageFrame]).
  */
-internal class CoverHeadForm(val move: SplitMove?, val wide: Boolean, val morph: Boolean, val wideSide: () -> Float, val wideness: () -> Float) {
+internal class CoverHeadForm(val move: SplitMove?, val wide: Boolean, val morph: Boolean, val wideSide: () -> Float, val wideness: () -> Float, val side: SideForm? = null) {
     val narrowW: Dp? get() = if (morph) move!!.toW.dp else null
+    /** Where a short row of chips stands. */
+    val lean: Alignment.Horizontal get() = side?.lean ?: if (wide) Alignment.Start else Alignment.CenterHorizontally
+    /** What isn't a song's row, on the split's way. */
+    val item: Modifier get() = side?.item ?: Modifier
 }
 
 /**
  * The frame of a page with [AlbumHead]'s look (b83 album page; 2.10.5, user 12-14 "공용 플리 … 커버 보여주는 UI가 구버전":
  * the shared playlist's page too): the page in [cover]'s colour with [bar]'s round buttons by the round back, and the
- * head's form on the split's way ([CoverHeadForm]) for [content].
+ * head's form on the split's way ([CoverHeadForm]) for [content], what comes under the head of [words] ([tag]: its test
+ * tag). In a window on its side the head stands beside it ([SidePageFrame]); [pad]: how far in its rows start then.
  */
 @Composable
-internal fun CoverPageFrame(m: BrowseModel, title: String, cover: String?, padding: PaddingValues, bar: @Composable () -> Unit,
-                            content: androidx.compose.foundation.lazy.LazyListScope.(CoverHeadForm) -> Unit) {
+internal fun CoverPageFrame(m: BrowseModel, words: AlbumHead.Words, padding: PaddingValues, bar: @Composable () -> Unit, tag: String? = null,
+                            pad: Float = TRACK_PAD, content: androidx.compose.foundation.lazy.LazyListScope.(CoverHeadForm) -> Unit) {
     val base = LocalLook.current
-    val bg = AlbumHead.coverColour(cover)
+    val bg = AlbumHead.coverColour(words.cover)
     val look = if (bg != null) ArtistLook.of(base, bg, 0, 0) else base
+    val backdrop = if (bg != null) ArtistLook.backdrop(look.bg) else null
     val move = LocalSplitMove.current
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val side = rememberSideForm(pad, album = true)
+    if (side != null) {
+        val form = remember(side) { CoverHeadForm(move, side.wideRows, false, { 0f }, side.wideness, side) }
+        androidx.compose.runtime.CompositionLocalProvider(LocalLook provides look, LocalWash provides null) {
+            SidePageFrame(words.title, padding, side, AlbumHead.parts(words, pad, tag), list, { m.back() }, backdrop, bar) { content(form) }
+        }
+        return
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // (the width the page settles at: the songs' rows are laid out once for the end; the head goes from the one form
         // into the other with the split's move when the page is wide in the whole window and narrow beside the player,
@@ -387,11 +390,113 @@ internal fun CoverPageFrame(m: BrowseModel, title: String, cover: String?, paddi
         }
         val form = CoverHeadForm(move, wide, morph, wideSide, wideness)
         androidx.compose.runtime.CompositionLocalProvider(LocalLook provides look, LocalWash provides null) {
-            PageFrame(title, padding, onBack = { m.back() }, fullBleed = true, roundBar = true,
-                backdrop = if (bg != null) ArtistLook.backdrop(look.bg) else null,
-                avatar = { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { bar() } }) { content(form) }
+            PageFrame(words.title, padding, onBack = { m.back() }, state = list, fullBleed = true, roundBar = true, backdrop = backdrop,
+                avatar = { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { bar() } }) {
+                item(key = "head") {
+                    // (b97, user 12-13 "공용플리에 이 개좆같은 애니메이션 남아있네": laid out for the width the page has on the
+                    // split's way, as the other pages' heads)
+                    Box(Modifier.fillMaxWidth().splitWidth(move).then(if (tag != null) Modifier.testTag(tag) else Modifier)) {
+                        AlbumHead.Head(words, form.wideSide, form.narrowW, if (morph) fullW.dp else null, form.wideness)
+                    }
+                }
+                content(form)
+            }
         }
     }
+}
+
+/** How far in [TrackRow] and a shared playlist's row start, dp. */
+internal const val TRACK_PAD = 20f
+
+/**
+ * The older head's page (a service's playlist, a show): the cover in the middle under the bar, the names, play and
+ * shuffle as two pills with ⋯ ([onMore]) after them, then [content], given how wide what isn't a song's row is. In a
+ * window on its side the same parts stand beside the songs, as an album's do ([SidePageFrame]).
+ */
+@Composable
+private fun PlainPageFrame(m: BrowseModel, item: BrowseItem, padding: PaddingValues, onMore: (() -> Unit)?, onPlay: () -> Unit, onShuffle: () -> Unit,
+                           content: androidx.compose.foundation.lazy.LazyListScope.(Modifier) -> Unit) {
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val side = rememberSideForm(TRACK_PAD, album = false)
+    // (b83 item 7, user 12-12 Mercury: an album opened from where no picture came along showed the grey note; its songs
+    // carry the album's picture once loaded)
+    val picture = item.bigImage ?: item.image
+    if (side != null) {
+        SidePageFrame(item.title, padding, side, PlainHead.parts(item, picture, onPlay, onShuffle, onMore), list, { m.back() }) { content(side.item) }
+        return
+    }
+    PageFrame(item.title, padding, onBack = { m.back() }, state = list) {
+        item(key = "head") {
+            BoxWithConstraints(Modifier.fillMaxWidth().splitWidth(LocalSplitMove.current)) {
+                val s = min(250.dp, maxWidth - 120.dp)
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Art(picture, Modifier.padding(top = 8.dp).size(s).shadow(10.dp, RoundedCornerShape(12.dp)), RoundedCornerShape(12.dp), px = 640)
+                    PlainHead.Title(item.title, Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 20.dp))
+                    PlainHead.Sub(item.subtitle, Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 4.dp))
+                    PlainHead.Buttons(onPlay, onShuffle, onMore, Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 10.dp))
+                }
+            }
+        }
+        content(Modifier)
+    }
+}
+
+/** The older head's parts. */
+private object PlainHead {
+    @Composable
+    fun Title(text: String, modifier: Modifier, align: TextAlign = TextAlign.Center, lines: Int = 2, told: ((Int) -> Unit)? = null) =
+        BasicText(text, modifier, style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold, color = LocalLook.current.text, textAlign = align), maxLines = lines,
+            overflow = TextOverflow.Ellipsis, onTextLayout = told?.let { t -> { r -> t(r.lineCount) } })
+
+    @Composable
+    fun Sub(text: String, modifier: Modifier, align: TextAlign = TextAlign.Center) =
+        BasicText(text, modifier, style = TextStyle(fontSize = 18.sp, color = LocalLook.current.accent, textAlign = align), maxLines = 1, overflow = TextOverflow.Ellipsis)
+
+    @Composable
+    fun Buttons(onPlay: () -> Unit, onShuffle: () -> Unit, onMore: (() -> Unit)?, modifier: Modifier) =
+        Row(modifier.fillMaxWidth()) {
+            PillButton(BIcon.PLAY_SMALL, stringResource(R.string.play), true, Modifier.weight(1f).height(48.dp), onPlay)
+            Spacer(Modifier.width(12.dp))
+            PillButton(BIcon.SHUFFLE, stringResource(R.string.shuffle), false, Modifier.weight(1f).height(48.dp), onShuffle)
+            // (old DetailPage menu's "공용 플레이리스트에 모두 추가", PORT_PLAN 3.2: the page's songs into a shared playlist)
+            if (onMore != null) {
+                Spacer(Modifier.width(4.dp))
+                Icon(BIcon.MORE, LocalLook.current.text2, Modifier.size(48.dp).pressable(Press.ICON, onMore, tip = stringResource(R.string.a11y_more)), size = 18f)
+            }
+        }
+
+    /** In a low page's row: shuffle a round one, then play, then ⋯, as an album's stand there. */
+    @Composable
+    private fun Low(play: Float, onPlay: () -> Unit, onShuffle: () -> Unit, onMore: (() -> Unit)?) {
+        val look = LocalLook.current
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(52.dp).pressable(Press.ICON, onShuffle, stringResource(R.string.shuffle)).background(look.chip, SquircleShape), contentAlignment = Alignment.Center) {
+                Icon(BIcon.SHUFFLE, look.accent, Modifier.size(22.dp))
+            }
+            if (play >= SidePage.LOW_PLAY_WORD) PillButton(BIcon.PLAY_SMALL, stringResource(R.string.play), true, Modifier.width(play.dp).height(52.dp), onPlay)
+            else Box(Modifier.size(play.dp, 52.dp).pressable(Press.BUTTON, onPlay, stringResource(R.string.play)).background(look.accent, SquircleShape), contentAlignment = Alignment.Center) {
+                Icon(BIcon.PLAY_SMALL, androidx.compose.ui.graphics.Color.White, Modifier.size(20.dp), size = 17f)
+            }
+            if (onMore != null) Icon(BIcon.MORE, look.text2, Modifier.size(52.dp).pressable(Press.ICON, onMore, tip = stringResource(R.string.a11y_more)), size = 18f)
+        }
+    }
+
+    fun parts(item: BrowseItem, picture: String?, onPlay: () -> Unit, onShuffle: () -> Unit, onMore: (() -> Unit)?) = HeadParts(false, TRACK_PAD, false, onMore != null, null,
+        cover = { Art(picture, Modifier.matchParentSize(), androidx.compose.ui.graphics.RectangleShape, px = 640) },
+        names = { align, lines, told ->
+            Column(horizontalAlignment = lines) {
+                Title(item.title, Modifier, align, told = told)
+                if (item.subtitle.isNotEmpty()) Sub(item.subtitle, Modifier.padding(top = 4.dp), align)
+            }
+        },
+        line = {
+            Column {
+                Title(item.title, Modifier, TextAlign.Start, 1)
+                if (item.subtitle.isNotEmpty()) Sub(item.subtitle, Modifier, TextAlign.Start)
+            }
+        },
+        buttons = { play, _, _ -> if (play != null) Low(play, onPlay, onShuffle, onMore) else Buttons(onPlay, onShuffle, onMore, Modifier) },
+        notes = null)
 }
 
 /** How many song rows stand in while a list or an album loads: about a screen of them. */
@@ -404,10 +509,11 @@ internal const val DETAIL_STANDINS = 10
  * out again for the page's whole width on every frame of the way (the names' "…" moving), then stepped into the wide
  * form in one frame at the end. Now each form is laid out once for its own end's width (the half page's [toW], the whole
  * page's), never re-wrapped; on the way the two cross-fade and the row's height goes from the one's to the other's.
- * At rest only the one form is composed.
+ * At rest only the one form is composed. [apart]: how much further in the wide form's song starts, dp, where the two are
+ * to lie on each other all the way, so that a song's name doesn't show twice.
  */
 @Composable
-internal fun AlbumRowMorph(wideness: (() -> Float)?, toW: Float?, wide: Boolean, row: @Composable (Boolean) -> Unit) {
+internal fun AlbumRowMorph(wideness: (() -> Float)?, toW: Float?, wide: Boolean, apart: Float = 0f, row: @Composable (Boolean) -> Unit) {
     if (wideness == null || toW == null) { row(wide); return }
     val moving by remember(wideness) { androidx.compose.runtime.computedStateOf { RowMorph.moving(wideness()) } }
     val wideAtRest by remember(wideness) { androidx.compose.runtime.computedStateOf { wideness() >= 0.5f } }
@@ -426,8 +532,8 @@ internal fun AlbumRowMorph(wideness: (() -> Float)?, toW: Float?, wide: Boolean,
         val t = wideness().coerceIn(0f, 1f)
         val h = RowMorph.height(n.height, w.height, t)
         layout(if (c.hasBoundedWidth) c.maxWidth else maxOf(n.width, w.width), h) {
-            n.place(0, 0)
-            w.place(0, 0)
+            n.place((apart * t).dp.roundToPx(), 0)
+            w.place((apart * (t - 1f)).dp.roundToPx(), 0)
         }
     }
 }

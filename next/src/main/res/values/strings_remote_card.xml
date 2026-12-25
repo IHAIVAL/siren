@@ -1,10 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- the notification while this phone is another device's remote (playback/RemoteCard.kt) -->
+<!-- the media card while this phone is another device's remote (playback/RemoteCard.kt) -->
 <resources>
     <string name="remote_card_group">While controlling another device</string>
-    <string name="remote_card">Notification with playback controls</string>
-    <string name="remote_card_now_bar">Not shown in the Now Bar</string>
-    <string name="remote_card_note">When another device plays and this phone only controls it, a notification shows the song and its buttons. It is not a media session, so earbuds are not pulled over and the volume keys stay this phone\'s. For a Spotify device it asks Spotify once at the end of each song, only while the screen is on.\nNow Bar: Android 16 or later. On a Galaxy, Samsung may hold other apps back until \"Live notifications for all apps\" is on in Developer options.</string>
-    <string name="remote_card_channel">Remote control</string>
-    <string name="remote_card_playing_on">Playing on %1$s</string>
+    <string name="remote_card">Media card and Now Bar</string>
+    <string name="remote_card_note">When another device plays and this phone only controls it, the song and its buttons show in the media card, the Now Bar and on the lock screen, like this phone\'s own playback. The volume keys stay this phone\'s. For a Spotify device it asks Spotify once at the end of each song, only while the screen is on.</string>
 </resources>

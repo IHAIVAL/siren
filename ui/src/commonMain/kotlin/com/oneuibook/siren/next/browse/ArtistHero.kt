@@ -200,6 +200,9 @@ object ArtistMotion {
 
     @Composable
     fun Layer(url: String, modifier: Modifier) {
+        // (none under another page, nor before its own stands, as an album's: [AlbumMotion.Layer])
+        val life = LocalPageLife.current
+        if (life?.covered == true || !rememberStood()) return
         val app = LocalContext.current.applicationContext as? com.oneuibook.siren.next.SirenApp ?: return
         val players = app.clips
         val src by androidx.compose.runtime.produceState<Pair<String, String>?>(null, url) {
@@ -211,6 +214,8 @@ object ArtistMotion {
         var shown by remember(address) { mutableStateOf(false) }
         val a by androidx.compose.animation.core.animateFloatAsState(if (shown) 1f else 0f, tween(300), label = "motion")
         DisposableEffect(address) { onDispose { player.release(); note.left() } }
+        val holds = life?.moves == true
+        LaunchedEffect(player, holds) { player.play(!holds) }
         if (!players.needsSurface) {
             LaunchedEffect(address) { opened += address; note.opened(); player.openUrl(address, null) { shown = true; note.picture("player") }; player.play(true) }
             return

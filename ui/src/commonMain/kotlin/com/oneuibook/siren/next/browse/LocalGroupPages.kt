@@ -11,7 +11,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -56,7 +55,7 @@ import kotlinx.coroutines.withContext
 private fun rememberTracks(m: BrowseModel, st: LocalLibrary.State, group: BrowseItem, sort: String): List<LocalSong> {
     val lib = m.local
     val net = com.oneuibook.siren.next.settings.netMusic()
-    LaunchedEffect(Unit) { if (!st.loaded) lib?.load(); net?.check() }
+    PageEffect(Unit) { if (!st.loaded) lib?.load(); net?.check() }
     return remember(st.songs, group.uri, sort) { LocalLibrary.sorted(st.songs.filter { it.albumKey == group.uri || it.artistKey == group.uri && !it.twin }, sort) }
 }
 
@@ -103,15 +102,11 @@ internal fun LocalAlbumPage(m: BrowseModel, a: BrowseActions, group: BrowseItem,
                 for ((label, does) in covers) add(MenuEntry(stringResource(label), BIcon.ALBUM, run = does))
             }) { menu = false }
         }
-    } else CoverPageFrame(m, item.title, item.bigImage ?: item.image, padding, {}) { form ->
-        item(key = "head") {
-            Box(Modifier.fillMaxWidth().splitWidth(form.move).testTag(LocalPages.TAG_LIST)) {
-                AlbumHead.Head(item.bigImage ?: item.image, clip, item.title, item.subtitle, meta, notes, form.wideSide, form.narrowW, form.wideness, { whole = true },
-                    onArtist,
-                    { play(null, false) }, { play(null, true) }, null)
-            }
-        }
-        places(m, a, item, items, centred = !form.wide)
+    } else CoverPageFrame(m, AlbumHead.Words(item.title, item.subtitle, meta, item.bigImage ?: item.image, { play(null, false) }, { play(null, true) }, clip = clip,
+        notes = notes, onNotes = { whole = true },
+        onArtist = onArtist),
+        padding, {}, tag = LocalPages.TAG_LIST) { form ->
+        places(m, a, item, items, lean = form.lean, modifier = form.item)
         item(key = "sorts") { AlbumChips(m, item, tracks, sort) }
         itemsIndexed(items, key = { _, it -> it.id }) { i, it ->
             Column {
@@ -120,7 +115,7 @@ internal fun LocalAlbumPage(m: BrowseModel, a: BrowseActions, group: BrowseItem,
                 TrackRow(it, it.id in checks, { play(i, false) }, lead = if (numbers) (if (t.trackNo > 0) t.trackNo.toString() else "–") else null)
             }
         }
-        item(key = "count") { Caption(stringResource(R.string.n_tracks, tracks.size) + " · " + stringResource(R.string.n_minutes, tracks.sumOf { it.durationMs } / 60000)) }
+        item(key = "count") { Box(form.item) { Caption(stringResource(R.string.n_tracks, tracks.size) + " · " + stringResource(R.string.n_minutes, tracks.sumOf { it.durationMs } / 60000)) } }
     }
     if (whole && notes != null) AlbumNotesView.Whole(m, item.uri, item.title, item.image, notes) { whole = false }
 }
@@ -139,7 +134,7 @@ private fun app(): SirenApp? = LocalContext.current.applicationContext as? Siren
 private fun albumClip(item: BrowseItem): Clip? {
     val app = app() ?: return null
     val page = LocalPages.pageUri(item, item.subtitle)
-    if (item.subtitle.isNotBlank() && item.title.isNotBlank()) LaunchedEffect(page) { app.followAlbumPage(page, item.subtitle, item.title, true) }
+    if (item.subtitle.isNotBlank() && item.title.isNotBlank()) PageEffect(page) { app.followAlbumPage(page, item.subtitle, item.title, true) }
     val pages by app.motion.pages.collectAsState()
     val changes by app.myMotion.changes.collectAsState()
     val mine = remember(changes, page) { app.myMotion.albumClip(item.subtitle, item.title)?.takeIf { it.onCover } }
@@ -247,10 +242,11 @@ private fun rememberOnYtm(m: BrowseModel, artist: BrowseItem, songs: List<Browse
     val places = remember(m) { UnifiedPlaces(m, ArtistKeep.of(ctx)) }
     val on = Looks.infoYtm && artist.title.isNotBlank()
     var there by remember(artist.uri) { mutableStateOf<BrowseItem?>(null) }
-    LaunchedEffect(artist.uri, on) {
-        there = if (!on) null else withContext(Dispatchers.IO) {
+    PageEffect(artist.uri, on) {
+        val got = if (!on) null else withContext(Dispatchers.IO) {
             runCatching { places.known(artist)[Source.YTM] ?: if (places.missing(artist, Source.YTM)) null else places.find(artist, songs, Source.YTM) }.getOrNull()
         }
+        whenLanded { there = got }
     }
     return there?.let { (rememberYtmPage(it) as? Loaded.Ok)?.value }
 }

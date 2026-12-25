@@ -37,6 +37,10 @@
     <string name="share_look_cover">커버 화면</string>
     <string name="share_look_page">가사 화면</string>
     <string name="share_look_glass">유리 카드</string>
+    <string name="share_kind_picture">그림</string>
+    <string name="share_kind_video">동영상</string>
+    <string name="share_making">만드는 중 %1$d%%</string>
+    <string name="share_no_video">이 기기에서는 동영상을 만들 수 없어요</string>
     <!-- the source line above the first lyric and under the last (old Lyrics.sourceLine) -->
     <string name="lyrics_top_lyrics">가사 %1$s</string>
     <string name="lyrics_top_trans">번역 %1$s</string>

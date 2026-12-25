@@ -2,6 +2,7 @@ package com.oneuibook.siren.next.browse
 
 import android.graphics.Bitmap
 import android.os.Looper
+import com.oneuibook.siren.next.look.Moving
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -56,5 +57,37 @@ class ImagesQueueTest {
         assertEquals(listOf("busy0", "a", "c2", "e", "b2"), got)
         // (one that has come: nothing to take back)
         Images.cancel(c1!!)
+    }
+
+    /**
+     * docs/ALBUM_STUTTER_PLAN.md S4: while a page is on its way a picture for what a list made ahead waits; one on the
+     * screen does not, nor one that comes onto it meanwhile.
+     */
+    @Test fun aPictureAheadWaitsWhileAPageMoves() {
+        val png = ByteArrayOutputStream().also { Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        val fetched = Collections.synchronizedList(ArrayList<String>())
+        Images.fetch = { u -> fetched += u.substringAfter("ahead_"); png }
+        val got = ArrayList<String>()
+        fun ask(n: String, ahead: Boolean) = Images.load("https://i.scdn.co/image/ahead_$n", 160, ahead) { got += n }
+        fun until(n: String) { val t = System.currentTimeMillis() + 10_000; while (n !in got && System.currentTimeMillis() < t) { Thread.sleep(5); shadowOf(Looper.getMainLooper()).idle() } }
+        var now = 10_000L
+        Moving.clearForTest(); Moving.clock = { now }
+        try {
+            ask("still", true); until("still"); assertEquals("nothing moves", listOf("still"), got)
+            Moving.page(this, true)
+            ask("far", true); val near = ask("near", true); ask("farther", true); val gone = ask("gone", true)
+            ask("here", false); until("here")
+            assertEquals(listOf("still", "here"), got)
+            Images.seen(near!!); until("near")
+            assertEquals("scrolled to", listOf("still", "here", "near"), got)
+            // (somebody else wants it, on the screen)
+            ask("far", false); until("far")
+            Images.cancel(gone!!)
+            assertEquals(listOf("still", "here", "near", "far", "far"), got)
+            assertEquals(listOf("still", "here", "near", "far"), fetched.toList())
+            Moving.page(this, false); now += Moving.REST_MS
+            until("farther")
+            assertEquals("at the rest", listOf("still", "here", "near", "far", "farther"), fetched.toList())
+        } finally { Moving.clearForTest() }
     }
 }

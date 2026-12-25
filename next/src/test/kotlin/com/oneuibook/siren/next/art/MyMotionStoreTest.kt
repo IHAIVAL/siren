@@ -68,6 +68,17 @@ class MyMotionStoreTest {
         assertNull(r.store.coverKey(sp("a")))
     }
 
+    /** The ✕ in Settings: the song's name keeps no cover either (it did: the player went on showing it). */
+    @Test fun takenOffInSettingsTheSongHasNoneAnyMore() {
+        val r = Rig()
+        r.store.bindSong(sp("a"), r.stage(byteArrayOf(1, 2, 3)))
+        val row = r.store.list().single()
+        r.store.remove(row.key)
+        assertNull(r.store.clipFor(sp("a")))
+        assertTrue(r.store.list().isEmpty())
+        assertTrue(r.dir.list()!!.isEmpty())
+    }
+
     @Test fun aRefusedFileIsNotKeptAndSaysWhy() {
         val r = Rig(); r.ms = 52_000
         val st = r.stage(byteArrayOf(1))

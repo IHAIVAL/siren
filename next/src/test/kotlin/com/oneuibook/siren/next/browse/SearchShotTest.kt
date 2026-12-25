@@ -306,7 +306,7 @@ class SearchShotTest {
         if (v is ViewGroup) for (i in 0 until v.childCount) root(v.getChildAt(i))?.let { return it }
         return null
     }
-    private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
+    private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + if (n.config.isClearingSemantics) emptyList() else n.children.flatMap { all(it) }
     private fun nodes(act: ComponentActivity) = all(root(act.window.decorView)!!.also { it.measureAndLayoutForTest() }.semanticsOwner.unmergedRootSemanticsNode)
     private fun List<SemanticsNode>.at(t: String) = firstOrNull { it.config.getOrNull(SemanticsProperties.Text)?.any { x -> x.text == t } == true }?.boundsInRoot ?: error("no \"$t\" on the page")
 

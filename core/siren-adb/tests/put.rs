@@ -73,6 +73,7 @@ fn paired_and_put() {
             format!("exec:cmd package list packages --show-versioncode {PACKAGE}"),
             format!("exec:cmd package install -r -S {}", apk.len()),
             format!("exec:cmd package list packages --show-versioncode {PACKAGE}"),
+            format!("exec:cmd appops set {PACKAGE} REQUEST_INSTALL_PACKAGES allow"),
             format!("exec:am start -n {PACKAGE}/com.oneuibook.siren.next.wear.WatchActivity"),
             "exec:settings put global adb_wifi_enabled 0".to_owned(),
         ]

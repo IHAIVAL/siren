@@ -7,9 +7,8 @@ import org.json.JSONArray
 /**
  * Since 12-12 the fallback only: a song plays from YouTube's stream first ([YtmStream], user "직접받기"); when YouTube
  * gives no playable stream for it, this finds where else it plays (the search page's YouTube Music chip): the same song on this phone,
- * else on Spotify, found with [YtmMatch] (Spotify: the strict search, then looser ones, [YtmMatch.spotifyQueries]). YouTube Music itself is never played: no stream, no player request, no
- * cookie or sign-in, no hidden WebView (CLAUDE.md "하지 않는 것", roadmap 5.2). When no source has the song, [Result.Missing]
- * says why, and the search page shows that under the row.
+ * else on Spotify, found with [YtmMatch] (Spotify: the strict search, then looser ones, [YtmMatch.spotifyQueries]). When no
+ * source has the song, [Result.Missing] says why, and the search page shows that under the row.
  *
  * Where it is looked for first is the user's order ([com.oneuibook.siren.next.playback.PlayOrder]); what was found before
  * is not looked for again.

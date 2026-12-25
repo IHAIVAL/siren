@@ -26,6 +26,10 @@ class PlayerMovesTest : PlayerRig() {
         val r = FrameStats.report(true)
         val names = r.lines().filter { it.contains(" | line pictures ") }.map { it.trim().substringBefore(":") }
         assertEquals(listOf("lyrics open x2", "panel up x1", "panel down x1", "lyrics close x2", "player by finger x1", "player close x1", "player open x1"), names)
+        // (docs/PLAYER_STUTTER_PLAN.md T0: from rest, how long after the tap it started; let go by a finger, there is no tap)
+        fun line(name: String) = r.lines().first { it.startsWith("  $name x") }
+        for (n in listOf("lyrics open", "panel up", "player open")) org.junit.Assert.assertTrue(line(n), " | tap to start median " in line(n))
+        for (n in listOf("player by finger", "player close")) assertFalse(line(n), "tap to start" in line(n))
         for (w in listOf("곡 12", "가수", "앨범", "keep12") + words) assertFalse("nothing of the song: $w", r.contains(w))
     }
 

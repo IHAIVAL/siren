@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBars
 import com.oneuibook.siren.next.local.ofYtm
@@ -24,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.browse.BrowseActions
 import com.oneuibook.siren.next.browse.BrowseHost
@@ -35,6 +37,8 @@ import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.settings.Updater
 import com.oneuibook.siren.next.state.Panel
 import com.oneuibook.siren.next.state.PlayerState
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ui.Dock
@@ -100,8 +104,7 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
     androidx.compose.runtime.SideEffect { com.oneuibook.siren.next.ui.StatusInk.theme = !dark }
     StatusInk.Apply(activity.window)
     // (2.5.0 round S1: ⋮ 스탠바이 모드, on while the player is open)
-    val playerOpen by remember { androidx.compose.runtime.computedStateOf { motion.open.targetValue >= 0.5f } }
-    com.oneuibook.siren.next.ui.Standby.Apply(activity.window, playerOpen)
+    com.oneuibook.siren.next.ui.Standby.Apply(activity.window) { motion.open.targetValue >= 0.5f }
 
     // the plateau's heart follows the liked songs the pages know; the playing cover's colour is the "album" accent
     val tid = s.track?.id
@@ -118,7 +121,11 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
         val on = (if (t.id.source == Source.SPOTIFY) t.id.local else t.id.value) in checks
         if (on != t.appLiked) app.store.update { it.copy(track = it.track?.copy(appLiked = on)) }
     }
-    LaunchedEffect(s.palette) { m.coverAccent = s.palette.corners.firstOrNull() ?: 0 }
+    LaunchedEffect(s.palette) {
+        // (it colours the pages and the bar: under the player open over them they have it once the song's change is over)
+        if (m.flow?.beneath == true) { kotlinx.coroutines.delay(com.oneuibook.siren.next.look.Moving.REST_MS); com.oneuibook.siren.next.look.Moving.rest() }
+        m.coverAccent = s.palette.corners.firstOrNull() ?: 0
+    }
     // (user 12-22: a tap on the new version's notification opens Settings > 정보 and offers it there; its own check then
     // stands for the daily one, so the offer comes once)
     val updateAsk by com.oneuibook.siren.next.settings.UpdateNotice.asked.collectAsState()
@@ -136,6 +143,12 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
             else android.widget.Toast.makeText(activity, if (err != null) com.oneuibook.siren.next.R.string.upd_failed else com.oneuibook.siren.next.R.string.upd_latest, android.widget.Toast.LENGTH_SHORT).show()
         }
     }
+    // (user 12-25: the watch's Siren goes along with this one; where it could not, that is said)
+    com.oneuibook.siren.next.watch.Watch.Notice(activity) {
+        motion.run(motion.sheet, 0f)
+        if (split) motion.run(motion.expand, 0f) else motion.run(motion.open, 0f)
+        com.oneuibook.siren.next.browse.Route.Settings("watch").let { if (m.stack().lastOrNull() != it) m.open(it) }
+    }
     // (12-12 item 4: a file opened from another app plays, and the player opens for it)
     val fileOpened by DefaultApp.openPlayer.collectAsState()
     LaunchedEffect(fileOpened) { if (fileOpened) { DefaultApp.opened(); motion.run(motion.open, 1f) } }
@@ -144,17 +157,19 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
     LaunchedEffect(remoteLeft) { if (remoteLeft) { app.link.remote.leftSeen(); motion.shut() } }
     // (the card widget, user 12-13: a tap on its cover opens the player, its lyrics button the lyrics page, its 이어서 재생
     // button the queue; a tap that started the app waits a moment for the last queue to come back)
-    val widgetAsk by com.oneuibook.siren.next.widget.WidgetOpen.asked.collectAsState()
-    LaunchedEffect(widgetAsk) {
-        val ask = widgetAsk ?: return@LaunchedEffect
-        com.oneuibook.siren.next.widget.WidgetOpen.taken()
-        if (app.store.value.track == null) kotlinx.coroutines.withTimeoutOrNull(com.oneuibook.siren.next.widget.WidgetOpen.WAIT_MS) { app.store.state.first { it.track != null } }
-        if (app.store.value.track == null) return@LaunchedEffect
-        motion.run(motion.open, 1f).join()
-        when (ask) {
-            com.oneuibook.siren.next.widget.WidgetOpen.Target.PLAYER -> {}
-            com.oneuibook.siren.next.widget.WidgetOpen.Target.LYRICS -> if (motion.second != Panel.LYRICS && !(motion.lyrics.targetValue > 0.5f && motion.sheet.targetValue < 0.5f)) motion.toggleLyrics()
-            com.oneuibook.siren.next.widget.WidgetOpen.Target.QUEUE -> motion.openQueue()
+    // (12-25: each request is worked through to its end, and only a newer one takes its place. It was this effect's key: taken,
+    // it stopped the effect a frame later, and so the wait for the song and what comes after the player's opening)
+    LaunchedEffect(Unit) {
+        com.oneuibook.siren.next.widget.WidgetOpen.asked.filterNotNull().collectLatest { ask ->
+            com.oneuibook.siren.next.widget.WidgetOpen.taken()
+            if (app.store.value.track == null) kotlinx.coroutines.withTimeoutOrNull(com.oneuibook.siren.next.widget.WidgetOpen.WAIT_MS) { app.store.state.first { it.track != null } }
+            if (app.store.value.track == null) return@collectLatest
+            motion.run(motion.open, 1f).join()
+            when (ask) {
+                com.oneuibook.siren.next.widget.WidgetOpen.Target.PLAYER -> {}
+                com.oneuibook.siren.next.widget.WidgetOpen.Target.LYRICS -> if (motion.second != Panel.LYRICS && !(motion.lyrics.targetValue > 0.5f && motion.sheet.targetValue < 0.5f)) motion.toggleLyrics()
+                com.oneuibook.siren.next.widget.WidgetOpen.Target.QUEUE -> motion.openQueue()
+            }
         }
     }
 
@@ -168,13 +183,16 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
             maxWidth.value, maxHeight.value,
             // (old MainActivity: the status bar's top, the navigation bar's bottom and, apart, the gesture area's bottom)
             Insets(bars.getTop(d) / d.density, WindowInsets.navigationBars.getBottom(d) / d.density,
-                WindowInsets.mandatorySystemGestures.getBottom(d) / d.density),
+                WindowInsets.mandatorySystemGestures.getBottom(d) / d.density,
+                // (the camera's hole or the three buttons at the left of a phone on its side: the bar stands beside them)
+                maxOf(WindowInsets.displayCutout.getLeft(d, LayoutDirection.Ltr), WindowInsets.navigationBars.getLeft(d, LayoutDirection.Ltr)) / d.density),
             given?.first ?: (maxOf(display.width(), display.height()) / d.density),
             given?.second ?: (minOf(display.width(), display.height()) / d.density),
             d.density,
             // (now-playing bar §1: the strip's auto setting has none in a window shared with another app)
             multiWindow = activity.isInMultiWindowMode,
             corner = screenCorner(androidx.compose.ui.platform.LocalView.current.display) / d.density,
+            sideForms = true,
         )
         val kind = WindowKind.of(win)
         split = kind.split
@@ -293,6 +311,7 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
         val barCovered = remember(spot, kind) { { motion.open.value >= com.oneuibook.siren.next.layout.Layout.opaqueAt(kind, spot()) } }
         // (the pages shrink and the tabs go down under a player that comes over the whole window, not beside one)
         val under = remember(kind, motion) { if (kind.split) ({ 0f }) else ({ motion.open.value }) }
+        val ready = remember(kind, motion) { if (kind.split) ({ false }) else ({ motion.ahead }) }
         // (the app under the menus is recorded: their glass blurs it, old GlassMenu over Glass.Backdrop. Ally QA 12-06: the
         // old sheets were frosted with the cover's colours in them, Next's plain white)
         val appBack = rememberHazeState()
@@ -300,15 +319,16 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
             // (the pages make room for the player beside them once it is there, not on its way: b32 item 2; the music bar
             // is drawn until the player growing out of it covers it)
             val beside by remember(motion) { androidx.compose.runtime.computedStateOf { motion.open.value >= 1f } }
-            PlayerScreen(app, win, motion, host, plateau, barFolded = { barFolded.value && app.browse.nav.collapses.value }) { mod, besideW ->
-                val move = remember(besideW, motion) { if (besideW > 0f) com.oneuibook.siren.next.browse.SplitMove({ motion.open.value }, besideW) else null }
+            PlayerScreen(app, win, motion, host, plateau, barFolded = { barFolded.value && app.browse.nav.collapses.value }, keepPages = true) { mod, besideW ->
+                val lines = remember(win) { com.oneuibook.siren.next.layout.SplitShare.pageWidths(kind, win.w) }
+                val move = remember(besideW, motion, lines) { if (besideW > 0f) com.oneuibook.siren.next.browse.SplitMove({ motion.open.value }, besideW, lines) else null }
                 // (b83 item 7: an album page's moving cover stops under the player: a phone's player over the pages, the
                 // split's player at full screen)
                 val covered = remember(besideW, motion) {
                     if (besideW > 0f) ({ motion.expand.value >= 1f }) else ({ motion.open.value >= com.oneuibook.siren.next.layout.Layout.GROW_OPAQUE })
                 }
                 androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.browse.LocalPagesCovered provides covered) {
-                    Pages(app, mod, win, kind, actions, beside, barFolded, barCovered, lift, letGo, move, miniDown = motion::drawAhead, under = under) { motion.run(motion.open, 1f) }
+                    Pages(app, mod, win, kind, actions, kind.split && beside, barFolded, barCovered, lift, letGo, move, miniDown = motion::drawAhead, under = under, ready = ready) { motion.run(motion.open, 1f) }
                 }
             }
         }

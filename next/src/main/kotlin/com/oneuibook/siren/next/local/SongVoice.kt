@@ -14,6 +14,7 @@ import com.oneuibook.siren.next.core.ffi.SoundReadException
 import com.oneuibook.siren.next.core.ffi.SoundSource
 import com.oneuibook.siren.next.core.ffi.SoundVoice
 import com.oneuibook.siren.next.net.NetMusic
+import com.oneuibook.siren.next.output.WiredLossless
 import com.oneuibook.siren.next.ytm.YtmStream
 import java.io.File
 import java.util.concurrent.Executor
@@ -31,6 +32,8 @@ class SongVoice private constructor(
     /** The song was let go (its file or stream is closed). */
     private val close: () -> Unit = {},
     private val readied: () -> Unit = {},
+    /** One of the user's own songs, a file or a music server's: the ones the wired lossless mode is for. */
+    private val own: Boolean = true,
 ) : Voice {
     private var voice: SoundVoice? = null
     /** The phone's own player has the song. */
@@ -65,10 +68,10 @@ class SongVoice private constructor(
     }
 
     override fun start() {
-        old?.let { return it.start() }
+        old?.let { SongOut.elsewhere(); return it.start() }
         val v = voice ?: return
         if (!ready || gone) return
-        SongOut.play(v)
+        SongOut.play(v, own)
         wifi?.keep(true)
     }
 
@@ -110,6 +113,8 @@ class SongVoice private constructor(
         old?.let { return it.follow(n?.old) && (next == null || n?.old != null) }
         val v = voice ?: return false
         if (gone || !ready || (next != null && (n?.voice == null || n.old != null))) return false
+        // (with a USB device the output is opened otherwise for one's own songs than for YouTube Music's: between two songs)
+        if (n != null && n.own != own && WiredLossless.near) return false
         v.follow(n?.voice)
         this.next = n
         return true
@@ -203,7 +208,7 @@ class SongVoice private constructor(
             SongOut.attach(app)
             val bytes = Bytes(source)
             return live(SongVoice({ at, told -> SongOut.engine.openSource(bytes, at.toULong(), told) },
-                other = { LocalVoice.openStream(app, io, readied, source) }, wifi = LocalVoice.Wifi(app), close = bytes::close, readied = readied))
+                other = { LocalVoice.openStream(app, io, readied, source) }, wifi = LocalVoice.Wifi(app), close = bytes::close, readied = readied, own = false))
         }
     }
 

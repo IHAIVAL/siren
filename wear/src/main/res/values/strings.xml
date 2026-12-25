@@ -27,4 +27,7 @@
     <string name="preview_artist">Siren</string>
     <string name="shuffle">Shuffle</string>
     <string name="play_failed">Couldn\'t play it. Check your phone</string>
+    <!-- the notification of an update the watch asks about -->
+    <string name="update_title">Siren update</string>
+    <string name="update_tap">Tap to install it</string>
 </resources>

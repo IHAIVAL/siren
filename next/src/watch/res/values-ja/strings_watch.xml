@@ -13,7 +13,7 @@
     <string name="watch_update">ウォッチアプリを更新</string>
     <string name="watch_reinstall">もう一度インストール</string>
     <string name="watch_install_note">PCなしで、このスマートフォンから入れます。3分ほどかかります。</string>
-    <string name="watch_note">同じWi-Fiで、ウォッチのワイヤレスデバッグを使って入れます。送るのはこのアプリに入っているSirenのウォッチアプリだけで、ウォッチのほかのものには触れません。</string>
+    <string name="watch_note">インストールは、同じWi-Fiでウォッチのワイヤレスデバッグを使います。送るのはこのアプリに入っているSirenのウォッチアプリだけで、ウォッチのほかのものには触れません。次のバージョンからは、スマートフォンがBluetoothで送ったものをウォッチのSirenが自分でインストールできるように許可もしておきます。</string>
     <string name="watch_not_inside">このビルドにはウォッチアプリが入っていません。</string>
     <string name="watch_permission_note">同じWi-Fiでウォッチを探すために必要です。</string>
     <string name="watch_steps">ウォッチですること</string>
@@ -80,6 +80,23 @@
     <string name="watch_forget">インストール用のキーを削除</string>
     <string name="watch_forget_note">次のインストールで、もう一度6桁の数字を聞きます。</string>
     <string name="watch_forget_help">ウォッチのワイヤレスデバッグ &gt; ペア設定済みのデバイスに、このスマートフォンがSirenという名前で残っています。そこからも削除できます。</string>
+    <!-- an update over Bluetooth, which the watch puts in its own place -->
+    <string name="watch_over_note">Bluetoothで送ります。1〜2分かかります。</string>
+    <string name="watch_over_sending">ウォッチに新しいSirenを送っています…</string>
+    <string name="watch_over_sending_note">1〜2分かかります。この画面を離れても大丈夫です。</string>
+    <string name="watch_over_later">ウォッチでSirenを閉じるとインストールされます</string>
+    <string name="watch_over_later_note">今ウォッチでSirenが開いています。</string>
+    <string name="watch_over_tap">ウォッチで更新をタップしてください</string>
+    <string name="watch_over_tap_note">Sirenを更新してよいか、ウォッチが一度たずねます。ウォッチのSirenの通知をタップして、更新をタップしてください。</string>
+    <string name="watch_over_done">ウォッチアプリも更新しました</string>
+    <string name="watch_over_declined">ウォッチで更新をキャンセルしました</string>
+    <string name="watch_over_declined_note">ウォッチのSirenは古いバージョンのままです。</string>
+    <string name="watch_over_other">ワイヤレスデバッグでインストール</string>
+    <string name="watch_over_failed">ウォッチアプリを更新できませんでした</string>
+    <string name="watch_over_failed_note">設定 &gt; ウォッチで理由を確認して、もう一度試せます。</string>
+    <string name="watch_by_hand">今回はワイヤレスデバッグで入れてください</string>
+    <string name="watch_by_hand_note">今回だけです。次からは、スマートフォンのSirenを更新すると、ウォッチアプリもBluetoothで自動的に更新されます。</string>
+    <string name="watch_by_hand_ask">今回だけ、設定 &gt; ウォッチからワイヤレスデバッグで入れてください。次からは、スマートフォンのSirenを更新すると、ウォッチアプリも自動的に更新されます。</string>
     <!-- its cards in the guide and in the news (settings/Tour.kt), and its libraries among the licences -->
     <string name="tour_watch_t">ウォッチ</string>
     <string name="tour_watch_b">スマホで再生中の曲と歌詞を Galaxy Watch で見られます。再生、いいね、音量、出力先をウォッチで操作でき、聴く曲も選べます。音はウォッチではなく、スマホで選んだ機器から出ます。\nPC なしで、このスマホからそのまま入れられます。設定 &gt; ウォッチ で「ウォッチにインストール」をタップして、手順どおりに進めてください。3分ほどかかります。\nGalaxy Watch4 以降と、Android 13 以降のスマホが必要です。</string>

@@ -2,6 +2,7 @@ package com.mocharealm.accompanist.lyrics.ui.profile
 
 import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeSyllable
 import com.mocharealm.accompanist.lyrics.ui.internal.text.*
+import com.oneuibook.siren.next.ui.LineWrap
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -61,7 +62,7 @@ object CjkProfile : DefaultLyricsProfile() {
         for (index in units.indices) widths[index + 1] = widths[index] + units[index].width
         if (widths.last() <= maxWidth) return listOf(units)
 
-        // Preserve balanced Unicode wrapping after splitting a source word into drawables.
+        // Keep the rows' rule after splitting a source word into drawables.
         val offsets = IntArray(units.size + 1)
         val text = buildString {
             for ((index, unit) in units.withIndex()) {
@@ -73,9 +74,9 @@ object CjkProfile : DefaultLyricsProfile() {
         }
         val localeTag =
             units.first().layout.layoutInput.style.localeList?.firstOrNull()?.toLanguageTag()
-        val legal = lineBreakBoundaries(text, localeTag).toSet()
+        val ranks = LineWrap.ranks(text, lineBreakBoundaries(text, localeTag))
         val candidates = (1 until units.size).map { index ->
-            LineBreakCandidate(index, if (offsets[index] in legal) 0.0 else EmergencyBreakPenalty)
+            LineBreakCandidate(index, ranks[offsets[index]])
         }
         val breaks = balancedLineBreaks(units.size, candidates, maxWidth) { from, to ->
             widths[to] - widths[from]

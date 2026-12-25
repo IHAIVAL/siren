@@ -120,20 +120,22 @@ class SpotifyBrowse(private val api: SpotifyApi, dir: File, private val now: () 
 
     /**
      * Runs [block] answering every [get] from what is kept only (never the network): a page draws its last rows at once
-     * with the same code that loads them, then loads them fresh.
+     * with the same code that loads them, then loads them fresh. One within another ends with the outer one (12-24: home's
+     * recent row, read from memory as it is composed, looked a name up in the kept lists so, and asked Spotify for the next
+     * place there and then, on the main thread).
      */
-    fun <T> fromSaved(block: () -> T): T {
-        savedOnly.set(true)
-        try { return block() } finally { savedOnly.remove() }
-    }
+    fun <T> fromSaved(block: () -> T): T = only(savedOnly, block)
 
     /**
      * Speed plan S3: [fromSaved] from what is in memory only (no file read, no JSON parse while a frame is drawn); what
      * is only on disk is [NotSaved] here and read off the main thread ([rememberLoaded]'s first value).
      */
-    fun <T> fromMemory(block: () -> T): T {
-        memOnly.set(true)
-        try { return fromSaved(block) } finally { memOnly.remove() }
+    fun <T> fromMemory(block: () -> T): T = only(memOnly) { fromSaved(block) }
+
+    private fun <T> only(what: ThreadLocal<Boolean>, block: () -> T): T {
+        val outer = what.get()
+        what.set(true)
+        try { return block() } finally { if (outer == null) what.remove() else what.set(outer) }
     }
 
     class NotSaved(path: String) : Exception("not saved: $path")

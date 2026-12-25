@@ -24,10 +24,16 @@ import java.util.concurrent.ConcurrentHashMap
  * Android 17 (targetSdk 37): all of this needs ACCESS_LOCAL_NETWORK, asked for in Settings > 내 Siren 기기; without it the
  * system lets nothing through (connections time out) and the list stays empty.
  */
-internal class Nearby(context: Context, private val main: Handler, private val link: () -> SirenLink) {
+internal class Nearby(
+    context: Context,
+    private val main: Handler,
+    private val link: () -> SirenLink,
+    /** The name this device is to be found under is another's on this Wi-Fi. Main thread. */
+    private val taken: () -> Unit,
+) {
     private val nsd = context.getSystemService(NsdManager::class.java)
     private val cm = context.getSystemService(ConnectivityManager::class.java)
-    private val announced = HashMap<Service, NsdManager.RegistrationListener>()
+    internal val announced = HashMap<Service, NsdManager.RegistrationListener>()
     private val looking = HashMap<Service, NsdManager.DiscoveryListener>()
     private var wifi: ConnectivityManager.NetworkCallback? = null
     /** What was found, by name, to ask for its place. */
@@ -39,7 +45,14 @@ internal class Nearby(context: Context, private val main: Handler, private val l
     fun announce(what: Service, name: String, port: Int) {
         val info = NsdServiceInfo().apply { serviceName = name; serviceType = type(what); this.port = port }
         val l = object : NsdManager.RegistrationListener {
-            override fun onServiceRegistered(i: NsdServiceInfo) {}
+            /**
+             * (12-25) Of two devices with one name the system gives the later one another ("<name> (2)") and tells it here. A
+             * Siren's name has its id in it, so the other one has this device's id.
+             */
+            override fun onServiceRegistered(i: NsdServiceInfo) {
+                val got = i.serviceName ?: return
+                if (what == Service.SIREN && got != name) main.post { if (announced[what] === this) taken() }
+            }
             override fun onRegistrationFailed(i: NsdServiceInfo, code: Int) = tell { trouble(what, "register $code", false) }
             override fun onServiceUnregistered(i: NsdServiceInfo) {}
             override fun onUnregistrationFailed(i: NsdServiceInfo, code: Int) {}

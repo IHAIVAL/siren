@@ -145,10 +145,12 @@ data class Quality(val codec: String, val kbps: Int = 0, val bits: Int = 0, val 
          * The quality line of a remote (user 12-23 "리모컨인건 구분 가능해야해"): the playing device's name with every
          * step, so the figures never read as this phone's own. The tempo goes first, then the end of a long name, then a
          * figure; the codec alone is last (the line's remote mark stays whatever fits). [byApp]: said instead of the
-         * figures when the Spotify app plays, whose quality nobody tells. An app on this very machine needs no name.
+         * figures when the Spotify app plays, whose quality nobody tells. An app on this very machine needs no name. Not
+         * [named]: the device's name is read elsewhere on the player (user 12-25 "음질줄에 왜 또나오는거더라"), the figures
+         * alone here, or nothing.
          */
-        fun remoteLine(s: PlayerState, byApp: String): List<String> {
-            val name = if (s.output.elsewhere) s.output.name.trim() else ""
+        fun remoteLine(s: PlayerState, byApp: String, named: Boolean = true): List<String> {
+            val name = if (named && s.output.elsewhere) s.output.name.trim() else ""
             val names = listOf(name, shortName(name)).filter { it.isNotEmpty() }.distinct()
             val bpm = s.bpm?.let { "${kotlin.math.round(it).toInt()} BPM" }
             val q = of(s)?.steps() ?: if (spotifyApp(s)) listOf(byApp) else emptyList()
@@ -223,7 +225,7 @@ data class OutputDevice(val id: String, val name: String, val kind: Kind, val ty
     /** [SIREN]: another Siren of the user's on the same Wi-Fi plays, this one is its remote (Siren 링크, [type] = its form). */
     enum class Kind { THIS_PHONE, BLUETOOTH, WIRED, USB, CONNECT, SIREN }
 
-    /** A remote Connect device plays (the session stays, a local one: the volume keys are the phone's own, 2.5.0 round C1). */
+    /** Another device plays, this one is its remote (the media session says so, and the volume keys stay the phone's own). */
     val remote: Boolean get() = kind == Kind.CONNECT || kind == Kind.SIREN
 
     /** What the user sees as another device: [remote], but for another app on this very machine. */

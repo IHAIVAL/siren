@@ -187,16 +187,9 @@ fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: Padd
     // (how many songs from each source, or what the user wrote of an empty one)
     val counts = SharedPages.counts(p, localName) ?: p.desc.ifEmpty { stringResource(R.string.upl_subtitle) }
     if (tabled()) SharedTable(m, a, p, padding, checks, gone, counts, ::play, { rowMenu = it }) { menuOpen = true }
-    else CoverPageFrame(m, p.name, cover, padding, { RoundBarButton(BIcon.MORE_V, "more") { menuOpen = true } }) { form ->
-        item(key = "head") {
-            // (b97, user 12-13 "공용플리에 이 개좆같은 애니메이션 남아있네": laid out for the width the page has on the split's
-            // way, as the other pages' heads)
-            Box(Modifier.fillMaxWidth().splitWidth(form.move).testTag(SharedPages.TAG_DETAIL)) {
-                AlbumHead.Head(cover, null, p.name, "", counts,
-                    null, form.wideSide, form.narrowW, form.wideness, {}, null,
-                    { play(0) }, { play((Math.random() * p.tracks.size).toInt(), true) }, null)
-            }
-        }
+    else CoverPageFrame(m, AlbumHead.Words(p.name, "", counts, cover,
+        { play(0) }, { play((Math.random() * p.tracks.size).toInt(), true) }), padding, { RoundBarButton(BIcon.MORE_V, "more") { menuOpen = true } },
+        tag = SharedPages.TAG_DETAIL) { form ->
         // (user 12-13 "공용플리 직접 곡추가 기능 => 바로 검색메뉴 호출해서 체크후 추가하기": search opens with check boxes)
         item(key = "add_songs") { AddSongsRow { m.pickSongsFor(p) } }
         if (p.tracks.isEmpty()) item(key = "empty") { Caption(stringResource(R.string.upl_empty)) }
@@ -205,7 +198,7 @@ fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: Padd
                 val it = e.toItem()
                 SharedRow(it, SharedPages.badgeOf(e), it.id in checks, i in gone, { play(i) }) { rowMenu = i }
             }
-            item(key = "count") { Caption(ctx.getString(R.string.n_tracks, p.tracks.size)) }
+            item(key = "count") { Box(form.item) { Caption(ctx.getString(R.string.n_tracks, p.tracks.size)) } }
         }
     }
     if (menuOpen) OverBars(m, "upl_menu:" + p.id) {
@@ -311,7 +304,8 @@ private fun SharedRow(it: BrowseItem, badge: Source, liked: Boolean, gone: Boole
     // picture, moving while it plays, and its title in the accent ([TrackRow]))
     val now = LocalNowPlaying.current
     val active = now?.matches(it) == true
-    Row(Modifier.fillMaxWidth().pressable(Press.ROW, onClick, onLong = onMore).padding(start = 20.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+    val way = LocalRowWay.current
+    Row(Modifier.fillMaxWidth().then(way?.width ?: Modifier).pressable(Press.ROW, onClick, onLong = onMore).padding(start = 20.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) {
             Art(it.image, Modifier.size(46.dp), RoundedCornerShape(13.dp), px = 160)
@@ -325,6 +319,7 @@ private fun SharedRow(it: BrowseItem, badge: Source, liked: Boolean, gone: Boole
             BasicText(it.title, style = Type.rowTitle.copy(color = when { gone -> look.text3; active -> look.accent; else -> look.text }), maxLines = 1, overflow = TextOverflow.Ellipsis)
             BasicText(it.subtitle, Modifier.padding(top = 3.5.dp), style = Type.rowSub.copy(color = if (gone) look.text3 else look.text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        RowTail {
         if (liked) Icon(BIcon.CHECK, look.accent, Modifier.size(24.dp), size = 16f)
         // (old sourceBadgeView: the source's colour at 22 % (14 % light) inside, 36 % on the rim, its icon at 12.5dp)
         // (b97, user 12-12 "위에건 유튜브 뮤직인데 스포티 로고로 뜸": each entry's own source; YouTube Music's red play mark)
@@ -334,6 +329,7 @@ private fun SharedRow(it: BrowseItem, badge: Source, liked: Boolean, gone: Boole
             Icon(when (badge) { Source.LOCAL -> BIcon.NOTE; Source.YTM -> BIcon.PLAY_SMALL; else -> BIcon.SPOTIFY }, col, Modifier.size(15.dp), size = 12.5f)
         }
         Icon(BIcon.MORE, look.text2, Modifier.size(40.dp).pressable(Press.ICON, onMore, tip = stringResource(R.string.a11y_more)), size = 18f)
+        }
     }
 }
 

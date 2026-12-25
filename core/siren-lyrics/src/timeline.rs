@@ -3,6 +3,7 @@
 
 use crate::credit::credit_in_korean;
 use crate::model::{sound, told};
+use crate::song::norm;
 use crate::{Backing, Line, Lyrics, TOGETHER, Word};
 use regex::Regex;
 use siren_text::{DOT, END, find_units, is_blank, is_space, len, re, trim, units};
@@ -86,8 +87,10 @@ fn sides(voices: &[i32]) -> Vec<bool> {
     out
 }
 
-/// The caption of a line: the translation first, then the pronunciation; and where that one begins.
+/// The caption of a line: the translation first, then the pronunciation; and where that one begins. One that reads as the
+/// translation does (ラララ, 라라라 twice) is not said again.
 fn caption(trans: Option<&str>, pron: Option<&str>) -> (Option<String>, i32) {
+    let pron = pron.filter(|p| trans.is_none_or(|t| norm(t) != norm(p)));
     let parts: Vec<&str> = trans.into_iter().chain(pron).collect();
     let pron_from = trans.filter(|_| pron.is_some()).map_or(-1, |t| len(t) as i32 + 1);
     ((!parts.is_empty()).then(|| parts.join("\n")), pron_from)
