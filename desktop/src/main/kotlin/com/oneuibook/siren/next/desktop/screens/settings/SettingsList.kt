@@ -30,6 +30,7 @@ internal fun settingsOf(app: PcApp, guide: Boolean): Map<Part, List<Settings>> {
         Part.GENERAL to generalRows(app),
         Part.FOLDERS to listOf(Settings(null, Setting.Own(R.string.pc_folders, R.string.pc_folder_add, R.string.pc_read_again, R.string.pc_folders_note) { MusicFolders(app) })) + serverRows(app) +
             Settings(null, Setting.Switch(PcLibrary.MERGE, true, R.string.merge_discs, R.string.merge_discs_note) { app.folders.regroup() }),
+        Part.LINK to linkRows(app),
         Part.PLAYBACK to listOf(
             Settings(R.string.play_order, Setting.Own(R.string.play_order, R.string.play_order_note) { PlaysFrom(app) },
                 Setting.Switch(YtmFallback.PREF, true, R.string.fallback_mode, if (YtmAuth.signedIn) R.string.fallback_mode_note else R.string.fallback_needs_ytm, heard)),

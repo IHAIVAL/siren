@@ -41,15 +41,22 @@ import com.oneuibook.siren.next.desktop.app.takeOver
 import com.oneuibook.siren.next.desktop.ffi.pickFolder
 import com.oneuibook.siren.next.desktop.ffi.savingBattery
 import com.oneuibook.siren.next.desktop.ffi.windowSeen
+import com.oneuibook.siren.next.desktop.link.LinkNet
+import com.oneuibook.siren.next.desktop.link.PcLink
+import com.oneuibook.siren.next.desktop.link.WindowsNames
 import com.oneuibook.siren.next.desktop.meter.Meter
 import com.oneuibook.siren.next.desktop.meter.StartTimes
 import com.oneuibook.siren.next.desktop.screens.settings.LosslessHint
 import com.oneuibook.siren.next.desktop.screens.settings.News
 import com.oneuibook.siren.next.desktop.shell.ShellState
+import com.oneuibook.siren.next.link.Link
+import com.oneuibook.siren.next.link.LinkShare
 import com.oneuibook.siren.next.local.LocalPlayback
 import com.oneuibook.siren.next.lyrics.LyricOffsets
 import com.oneuibook.siren.next.lyrics.Lyrics
 import com.oneuibook.siren.next.lyrics.LyricsFor
+import com.oneuibook.siren.next.lyrics.LyricsPins
+import com.oneuibook.siren.next.output.Outputs
 import com.oneuibook.siren.next.playback.MediaClips
 import com.oneuibook.siren.next.playback.PlayOrder
 import com.oneuibook.siren.next.playback.PlayRouter
@@ -97,10 +104,12 @@ import kotlinx.coroutines.cancel
  * Siren on the PC behind the shared screens: what the phone's SirenApp.onCreate makes, with this PC's own files, players
  * and folders. [dir]: where it keeps its data. Made on the window's thread, before the window. [http]: how Spotify is reached, [scrobbles]: Last.fm and ListenBrainz.
  * What plays, and what comes next, is the phone's own too (LocalPlayback, SpotifyPlayback and PlayRouter over the core).
+ * [names]: who finds the user's other Sirens on the network.
  * Not here yet: Canvas.
  */
 class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(dir),
-            soloistFiles: SoloistFiles = SoloistFiles(File(dir, "soloist")), val settings: PcSettings = PcSettings(File(dir, "settings")), scrobbles: Http = UrlHttp) : SirenApp(File(dir, "app")), AutoCloseable {
+            soloistFiles: SoloistFiles = SoloistFiles(File(dir, "soloist")), val settings: PcSettings = PcSettings(File(dir, "settings")), scrobbles: Http = UrlHttp,
+            names: LinkNet = LinkNet(::WindowsNames), val out: SongOut = SongOut()) : SirenApp(File(dir, "app")), AutoCloseable {
     private val http = Http { method, url, headers, body -> http.request(method, url, headers, body).also { Meter.start.mark("Spotify answered") } }
     val prefs: SharedPreferences = getSharedPreferences("siren", Context.MODE_PRIVATE)
     val language = PcLanguage(prefs)
@@ -111,7 +120,6 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     val shortcuts by lazy { PcKeys(this) }
     /** What the window is painted with, for its title bar ([Main]); null: not known yet. */
     var painted by mutableStateOf<Look?>(null)
-    val out = SongOut()
     /** The output picked for the user's own songs ([SongOut.goTo]). */
     var place: String? = settings["output"]?.ifEmpty { null }
         private set
@@ -139,10 +147,17 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     val own = OwnFiles(this)
     /** Files that did not open, and when: passed over for a while. */
     internal val broken = ConcurrentHashMap<String, Long>()
+    /** The user's other Sirens on the same Wi-Fi (Siren 링크), and what is kept the same on them. */
+    val link: Link
+    val share: LinkShare
+    /** The lyrics the user linked to a song, here or on another of their Sirens. */
+    internal val lyricPins = LyricsPins(File(filesDir, "lyrics_pin"))
     val loud = Loudness(prefs, object : Loudness.Other {
         override val plays get() = store.value.output.remote
-        override val volume get() = connect.remoteVolume
-        override fun set(percent: Int, done: Boolean) = connect.setRemoteVolume(percent, done)
+        // (another Siren is as loud as it is made there, as on the phone)
+        private val siren get() = store.value.output.kind == OutputDevice.Kind.SIREN
+        override val volume get() = if (siren) -1 else connect.remoteVolume
+        override fun set(percent: Int, done: Boolean) { if (!siren) connect.setRemoteVolume(percent, done) }
     // (a file's samples are multiplied by it, and half as loud to the ear is about a quarter of them; Spotify's player has its own way)
     }, here = { voices.level = it * it; local.soundChanged() }, page = { device.setLevel(it) })
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -205,6 +220,8 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         SearchMerge.first = { has -> PlayOrder.from(has, prefs, sameSong.usable()) }
         YtmFallback.finder = marker()
         makeUpNext()
+        link = Link(this, PcLink(this, names))
+        share = LinkShare(this, { link }, { lyricPins })
         val windows = one("siren-keys").asCoroutineDispatcher()
         keys = MediaKeys(this, scope, windows)
         tray = PcTray(this, scope, windows)
@@ -232,6 +249,8 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     fun startPlayers() {
         out.goTo(place)
         device.begin(prefs.getBoolean(SOLOIST, false))
+        share.install()
+        link.install()
         thread(name = "siren-start", isDaemon = true) {
             spotify.start(File(dir, "web"))
             // (as the phone: what the first song would otherwise wait for; and whether YouTube still knows the account, with its name)
@@ -264,7 +283,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     private val besideLossless: Boolean get() = !local.owns && device.hifi && device.ready && store.value.output.let { it.remote && !it.elsewhere }
 
     /** The user picked this PC in the output menu. (Spotify's app on it is this PC too: only a better player takes over from it.) */
-    fun toThisPc() { if (store.value.output.elsewhere || besideLossless) connect.takeHere() }
+    fun toThisPc() { if (link.remote.on) link.giveBack() else if (store.value.output.elsewhere || besideLossless) connect.takeHere() }
 
     /** A song is about to be started: it goes to the player that can bring lossless, not to Spotify's app beside it. */
     fun startsHere() { if (besideLossless) connect.playNextHere() }
@@ -324,8 +343,10 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
 
     @Composable override fun output(): OutputLabel {
         val s by store.state.collectAsState()
-        return if (s.output.elsewhere) OutputLabel(s.output.name, glyphOf(s.output.type)) else OutputLabel(stringResource(R.string.pc_this), Glyph.DEVICE_PC)
+        return if (s.output.elsewhere) OutputLabel(s.output.name, glyphOf(s.output)) else OutputLabel(stringResource(R.string.pc_this), Glyph.DEVICE_PC)
     }
+
+    fun glyphOf(o: OutputDevice): Glyph = if (o.kind == OutputDevice.Kind.SIREN) Outputs.sirenGlyph(o.type) else glyphOf(o.type)
 
     /** The picture for one of Spotify's kinds of device (the phone's Outputs.connectGlyph). */
     fun glyphOf(type: String): Glyph = when (type.lowercase(Locale.ROOT)) {
@@ -335,8 +356,8 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         else -> Glyph.SPEAKER
     }
 
-    override fun playFromQueue(i: Int) = play.playFromQueue(i)
-    override fun queueLeft(): Int = play.mixed.left
+    override fun playFromQueue(i: Int) = link.jump(i)
+    override fun queueLeft(): Int = if (link.remote.on) 0 else play.mixed.left
     override fun queueRemove(i: Int, t: Track) = play.mixed.remove(i, t.id)
     override fun queueMove(i: Int, t: Track, to: Int) = play.mixed.move(i, t.id, to)
     /** What plays, as a shared playlist's songs (the phone's). */
@@ -385,6 +406,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     var frame = "not dressed"
 
     override fun close() {
+        link.rest()
         clipRest.close()
         scope.cancel()
         keys.close()

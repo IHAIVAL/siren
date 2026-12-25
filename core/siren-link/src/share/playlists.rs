@@ -8,7 +8,7 @@
 use super::{Home, Kind};
 use siren_match::names::Named;
 use siren_play::song::PhoneSong;
-use siren_sync::entry::{Entry, LIKED, Playlist};
+use siren_sync::entry::{Entry, LIKED, Playlist, of_server};
 use siren_sync::merge::{self, Doc};
 use siren_sync::playlists::{Playlists, is_photo};
 use siren_sync::sending::Sending;
@@ -150,7 +150,7 @@ impl Kind for Lists {
             let Some(p) = hold(&self.lists).get(&id).cloned() else {
                 continue;
             };
-            let elsewhere = |e: &Arc<Entry>| !e.oid.is_empty() || e.is_net() && !around.has_server(&e.id);
+            let elsewhere = |e: &Arc<Entry>| !e.oid.is_empty() || e.is_net() && !around.has(e);
             if !p.tracks.iter().any(elsewhere) {
                 continue;
             }
@@ -234,11 +234,20 @@ impl Around {
         server.is_some_and(|s| ids.iter().any(|i| i == s))
     }
 
+    /// A music server's song whose server is here, or a file in this PC's own folders.
+    fn has(&self, e: &Entry) -> bool {
+        let own = |f: &PhoneSong| f.net.as_deref() == e.id.strip_prefix("net.") && f.title == e.title;
+        self.has_server(&e.id) || !of_server(&e.id) && self.all().iter().any(own)
+    }
+
+    fn all(&self) -> &[PhoneSong] {
+        self.files.get_or_init(|| self.home.files())
+    }
+
     /// This device's file of the song: the title, the first artist and the length.
     fn file(&self, e: &Entry) -> Option<&PhoneSong> {
-        let files = self.files.get_or_init(|| self.home.files());
         let song = Named::new(&e.title, &e.artist);
-        files.iter().find(|f| {
+        self.all().iter().find(|f| {
             f.ytm.is_none()
                 && (e.duration_ms <= 0 || f.duration_ms <= 0 || (e.duration_ms - f.duration_ms).abs() <= NEAR_MS)
                 && song.is(&f.title, &f.artist)
@@ -258,7 +267,7 @@ impl Around {
 
     fn row(&self, e: &Arc<Entry>) -> Arc<Entry> {
         let known = if e.is_net() {
-            self.has_server(&e.id)
+            self.has(e)
         } else {
             !e.is_local() || e.dev.is_empty() || e.dev == self.me
         };

@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.runtime.Composable
@@ -54,10 +55,10 @@ import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.browse.SquircleShape
 
-/** One line to type in, 32 high: [icon] and [hint] in it, [end] at its right. [enter]: the key of that name, which only an [action] of its own hands on. [secret]: dots in place of what is typed. */
+/** One line to type in, 32 high: [icon] and [hint] in it, [end] at its right. [enter]: the key of that name, which only an [action] of its own hands on. [secret]: dots in place of what is typed. [letters]: what may be. */
 @Composable
 internal fun Field(state: TextFieldState, hint: String, modifier: Modifier = Modifier, icon: BIcon? = null, focus: FocusRequester = remember { FocusRequester() }, action: ImeAction = ImeAction.Done,
-                   focused: (Boolean) -> Unit = {}, enter: () -> Unit = {}, secret: Boolean = false, end: @Composable RowScope.() -> Unit = {}) {
+                   focused: (Boolean) -> Unit = {}, enter: () -> Unit = {}, secret: Boolean = false, letters: InputTransformation? = null, end: @Composable RowScope.() -> Unit = {}) {
     val look = LocalLook.current
     var on by remember { mutableStateOf(false) }
     val style = ink(13.5f, look.text)
@@ -75,7 +76,7 @@ internal fun Field(state: TextFieldState, hint: String, modifier: Modifier = Mod
     val keys = KeyboardOptions(imeAction = action)
     if (secret) BasicSecureTextField(state, field, textStyle = style, cursorBrush = SolidColor(look.accent), keyboardOptions = keys.copy(autoCorrectEnabled = false, keyboardType = KeyboardType.Password), onKeyboardAction = { enter() },
         textObfuscationMode = TextObfuscationMode.Hidden, decorator = decorator)
-    else BasicTextField(state, field, textStyle = style, lineLimits = TextFieldLineLimits.SingleLine, cursorBrush = SolidColor(look.accent), keyboardOptions = keys, onKeyboardAction = { enter() }, decorator = decorator)
+    else BasicTextField(state, field, inputTransformation = letters, textStyle = style, lineLimits = TextFieldLineLimits.SingleLine, cursorBrush = SolidColor(look.accent), keyboardOptions = keys, onKeyboardAction = { enter() }, decorator = decorator)
 }
 
 /** A text of many lines to write in, [least]..[most] dp high: it scrolls in itself. Ctrl Enter: [done], as Enter is a new line in it. */

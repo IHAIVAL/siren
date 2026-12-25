@@ -32,6 +32,7 @@ internal enum class Part(val title: Int, val icon: BIcon, vararg val pages: Stri
     ACCOUNTS(R.string.pc_set_accounts, BIcon.PROFILE, "main", "account", "guide", "ytm_account"),
     GENERAL(R.string.set_general, BIcon.SETTINGS, "general"),
     FOLDERS(R.string.pc_set_folders, BIcon.STORAGE, "net"),
+    LINK(R.string.link_title, BIcon.LINK, "link"),
     PLAYBACK(R.string.set_playback, BIcon.PLAY, "playback", "scrobble"),
     SOUND(R.string.sound_title, BIcon.HEADPHONES, "sound", "soloist"),
     LYRICS(R.string.set_lyrics, BIcon.LYRICS, "lyrics"),

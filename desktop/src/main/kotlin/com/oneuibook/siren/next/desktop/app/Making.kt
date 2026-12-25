@@ -24,7 +24,6 @@ import com.oneuibook.siren.next.lyrics.Loose
 import com.oneuibook.siren.next.lyrics.Lyrics
 import com.oneuibook.siren.next.lyrics.LyricsHttp
 import com.oneuibook.siren.next.lyrics.LyricsLink
-import com.oneuibook.siren.next.lyrics.LyricsPins
 import com.oneuibook.siren.next.lyrics.LyricsQuery
 import com.oneuibook.siren.next.lyrics.LyricsStore
 import com.oneuibook.siren.next.lyrics.LyricsText
@@ -119,7 +118,6 @@ internal fun PcApp.makeLyrics() {
     // (another version's lyrics where nothing has any)
     val loose = Loose(pick.providers, enabled = { prefs.getBoolean(Loose.PREF, true) })
     // (lyrics linked by hand are the user's, not the cache's)
-    val pins = LyricsPins(File(filesDir, "lyrics_pin"))
     LyricsTitle.file = File(filesDir, LyricsTitle.FILE)
     LyricsTitle.lookup = LyricsTitle.Lookup(Genius(http), { "genius" in browse.lyrics.asked(sync = false) }, pick.providers.firstOrNull { it.id == "netease" }, pick.providers.firstOrNull { it.id == "qq" })
     TransMemory.file = File(filesDir, TransMemory.FILE)
@@ -150,7 +148,7 @@ internal fun PcApp.makeLyrics() {
     lyrics = LyricsStore(File(cacheDir, "lyrics"), one("siren-lyrics"), { q, key ->
         LyricsTrail.begin(key)
         laid(q, key, FileWords.first(fileWords(q, wantKo())) { pick.find(q, wantKo(), syncIds(), key) })
-    }, pinned = { id -> pins.shown(id.value) }, forget = { fill.forget(it); ttmlMisses.forget(it) }, pinnedTrack = { t -> lyricsLink.shown(t) }, aheadIo = one("siren-lyrics-ahead"),
+    }, pinned = { id -> lyricPins.shown(id.value) }, forget = { fill.forget(it); ttmlMisses.forget(it) }, pinnedTrack = { t -> lyricsLink.shown(t) }, aheadIo = one("siren-lyrics-ahead"),
         // (a song kept with another's lyrics asks Apple alone again)
         first = pick.first(::syncIds, ::wantKo, own = { q -> fileWords(q, wantKo()) != null }, lay = ::laid))
     val madePron = MadePron(lyrics, one("siren-lyrics-sound"), TransMemory::open) { PcLanguage.korean && browse.lyrics.online() }
@@ -161,7 +159,7 @@ internal fun PcApp.makeLyrics() {
             Track(TrackId.of(Source.SPOTIFY, w.uri.removePrefix("spotify:track:")), w.title, w.artist, w.album, if (t.durationMs > 0) t.durationMs else w.durationMs, w.art ?: t.artUrl, albumId = w.albumId)
         } ?: t
     }
-    lyricsLink = LyricsLink(pins, pick.providers, Namuwiki(http, null), Genius(http), http, io,
+    lyricsLink = LyricsLink(lyricPins, pick.providers, Namuwiki(http, null), Genius(http), http, io,
         auto = { q -> FileWords.first(fileWords(q, wantKo())) { pick.find(q, wantKo(), syncIds()) } },
         wantKo = ::wantKo,
         pastedLabel = { getString(R.string.lyrics_src_pasted) },
