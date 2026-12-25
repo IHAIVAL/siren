@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sharing lyrics and songs (docs/PC_FEATURES_PLAN.md H1) -->
+<resources>
+    <string name="pc_share_save">저장</string>
+    <string name="pc_share_copy">복사</string>
+    <string name="pc_share_link">링크 복사</string>
+    <string name="pc_share_saved">저장했어요: %1$s</string>
+    <string name="pc_share_drag">그림을 창 밖으로 끌어다 놓을 수도 있어요.</string>
+    <string name="pc_share_drag_video">동영상을 창 밖으로 끌어다 놓을 수도 있어요.</string>
+    <string name="pc_share_drag_later">저장이나 복사를 누르면 동영상을 만들어요. 만든 뒤에는 끌어다 놓을 수도 있어요.</string>
+</resources>

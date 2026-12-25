@@ -3,7 +3,6 @@
 <resources>
     <string name="pc_this">このPC</string>
     <string name="pc_default_output">Windowsの既定の出力</string>
-    <string name="pc_not_yet">PC版にはまだない機能です</string>
     <string name="pc_no_output">音を出す装置がありません。</string>
     <string name="pc_file_failed">このファイルを再生できませんでした。</string>
     <string name="pc_offline">Spotifyに接続できませんでした。インターネット接続を確認してください。</string>

@@ -1,9 +1,13 @@
 package com.oneuibook.siren.next.desktop
 
+import android.graphics.Bitmap
 import androidx.compose.ui.awt.ComposeWindow
 import com.oneuibook.siren.next.SecureVault
 import com.oneuibook.siren.next.browse.Images
 import com.oneuibook.siren.next.browse.Route
+import com.oneuibook.siren.next.browse.ShareJob
+import com.oneuibook.siren.next.browse.ShareLine
+import com.oneuibook.siren.next.browse.ShareSung
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.core.ffi.SoundEngine
 import com.oneuibook.siren.next.core.ffi.SoundEvents
@@ -20,11 +24,19 @@ import com.oneuibook.siren.next.desktop.frame.FrameSize
 import com.oneuibook.siren.next.desktop.frame.Letters
 import com.oneuibook.siren.next.desktop.meter.Meter
 import com.oneuibook.siren.next.desktop.meter.StartTimes
+import com.oneuibook.siren.next.desktop.share.Films
+import com.oneuibook.siren.next.desktop.share.ShareOut
 import com.oneuibook.siren.next.desktop.shell.PanelTab
 import com.oneuibook.siren.next.desktop.shell.PcActions
+import com.oneuibook.siren.next.lyrics.LyricsTimeline
 import com.oneuibook.siren.next.playback.MediaClips
+import com.oneuibook.siren.next.share.ClipTimes
+import com.oneuibook.siren.next.share.ShareCard
+import com.oneuibook.siren.next.share.ShareClip
+import com.oneuibook.siren.next.share.ShareMotion
 import com.oneuibook.siren.next.spotify.UrlHttp
 import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.ytm.Ytm
 import com.oneuibook.siren.next.ytm.YtmAuth
 import com.oneuibook.siren.next.ytm.YtmBotGuard
@@ -39,6 +51,7 @@ import java.awt.MouseInfo
 import java.awt.Rectangle
 import java.awt.Robot
 import java.awt.Toolkit
+import java.awt.datatransfer.DataFlavor
 import java.awt.event.InputEvent
 import java.awt.event.KeyEvent
 import java.awt.event.WindowEvent
@@ -364,6 +377,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         if (MediaClips.open.count { it.on } != 1) bad("${MediaClips.open.count { it.on }} clips move, one is seen")
         onWindow { app.shell.whole(false) }
         delay(700)
+        share(window, song)
         if ("DIRECT3D" in Meter.drawing.lines().first()) {
             runCatching { onWindow { Meter.drawing.lose() } }
             moves("after the graphics card was lost")
@@ -384,6 +398,82 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         lines += "clips: " + MediaClips.report()
         lines += Meter.frames.lines()
     }
+
+    /** What is shared (docs/PC_FEATURES_PLAN.md 5.7): a film of two lines and one of [song]'s clip, each read again, and a picture on Windows' clipboard. */
+    private suspend fun share(window: ComposeWindow, song: Track) {
+        val lines = ArrayList<String>()
+        fun bad(what: String) { wrong += "share: $what"; lines += "FAIL $what" }
+        try { share(window, song, lines, ::bad) } catch (e: Exception) { bad("$e") } finally { File(out, "share.txt").writeText(lines.joinToString("\n") + "\n") }
+    }
+
+    private suspend fun share(window: ComposeWindow, song: Track, lines: MutableList<String>, bad: (String) -> Unit) {
+        val clips = MediaClips.engine ?: return bad("no decoder")
+        val films = app.films ?: return bad("no encoder")
+        val art = app.art.once(song, song.artUrl)
+        /** [f]'s [n]-th picture, as large as it is. */
+        fun still(f: File, n: Int): Bitmap = clips.open(f).use { r ->
+            repeat(n) { r.next() }
+            check(r.next() >= 0) { "no picture $n" }
+            Bitmap.createBitmap(r.w, r.h, Bitmap.Config.ARGB_8888).also { b -> b.memory { at, pitch -> r.draw(at, pitch, b.width, b.height) } }
+        }
+        fun away(a: Int, b: Int) = maxOf(abs((a shr 16 and 255) - (b shr 16 and 255)), abs((a shr 8 and 255) - (b shr 8 and 255)), abs((a and 255) - (b and 255)))
+        fun facts(f: File, w: Int, h: Int, pictures: Int, ms: Long) {
+            val was = clips.facts(f)
+            lines += "${f.name}: $was, ${f.length()} bytes, ${Films.says}"
+            if (was.w != w || was.h != h || was.pictures != pictures || abs(was.ms - ms) > 100) bad("${f.name}: $was, not ${w}x$h with $pictures pictures in $ms ms")
+            if (hasSound(f)) bad("${f.name} has a sound track")
+        }
+
+        val said = listOf("한 줄을 부르는 동안" to "while a line is sung", "글자가 하나씩 켜집니다" to null).mapIndexed { i, (t, tr) ->
+            ShareLine(t, tr, ShareSung(i * 1500L, listOf(LyricsTimeline.Span(t.length, i * 1500L, i * 1500L + 1300)))) }
+        val words = ShareCard.Words(song.title, song.artist, said)
+        val plan = ShareCard.plan(ShareCard.Look.COVER, ShareCard.Size.CARD, words)
+        val card = ShareCard.draw(plan, art)
+        val motion = ShareMotion(plan, art, card, words)
+        val sung = File(out, "share_lyrics.mp4")
+        Films.write(films, sung, motion) {}
+        facts(sung, card.width, card.height / 2 * 2, motion.frames, motion.frames * 1000L / ShareMotion.FPS.toLong())
+        // (its last picture is the still one)
+        still(sung, motion.frames - 1).let { b ->
+            var far = 0; var n = 0
+            for (x in 8 until b.width step 16) for (y in 8 until b.height step 16) { n++; if (away(b.getPixel(x, y), card.getPixel(x, y)) > 24) far++ }
+            lines += "the last picture: $far of $n places are not the card's"
+            if (far > n / 50) bad("the film is not the card: $far of $n places")
+        }
+
+        val clip = ShareClip.of(app, song) ?: return bad("the song has no clip")
+        val alone = ShareCard.plan(ShareCard.Look.COVER, ShareCard.Size.CARD, ShareCard.Words(song.title, song.artist))
+        val over = ShareCard.over(alone, art)
+        val moving = File(out, "share_clip.mp4")
+        Films.write(films, clips, moving, clip, over) {}
+        val from = clips.facts(clip.file)
+        val times = ClipTimes(0, from.ms * 1000 - from.ms * 1000 / from.pictures, from.pictures)
+        facts(moving, over.picture.width, over.picture.height / 2 * 2, clips.facts(moving).pictures, times.endUs / 1000)
+        still(moving, 3).let { b ->
+            // (the clip's right half is red over blue; what the card pours over its foot is not looked at)
+            val x = (over.at.left + over.at.width() * 0.75f).toInt()
+            val c = b.getPixel(x, (over.at.top + over.at.height() * 0.25f).toInt())
+            lines += "the clip's red: ${Integer.toHexString(c)}"
+            if (away(c, 0xFFFF0000.toInt()) > 60) bad("not the clip's red: ${Integer.toHexString(c)}")
+        }
+
+        val png = app.shareOut.picture(card, "${ShareOut.name("시험", song.artist)}.png")
+        app.shareOut.clipboard(ShareOut.Parcel(png, card))
+        val board = Toolkit.getDefaultToolkit().systemClipboard
+        val files = runCatching { board.getData(DataFlavor.javaFileListFlavor) }
+        val image = runCatching { board.getData(DataFlavor.imageFlavor) as java.awt.Image }
+        lines += "clipboard: $files, ${image.map { "${it.getWidth(null)}x${it.getHeight(null)}" }}"
+        if ((files.getOrNull() as? List<*>)?.singleOrNull() != png || image.getOrNull()?.getWidth(null) != card.width) bad("the clipboard has not got it")
+
+        onWindow { app.sharing = ShareJob(song.title, song.artist, song.artUrl, song, said, 0, song = song) }
+        delay(3000)
+        picture(window, "share_window")
+        onWindow { app.sharing = null }
+        delay(700)
+    }
+
+    /** Whether [f] says it has a sound track. */
+    private fun hasSound(f: File) = String(f.readBytes(), Charsets.ISO_8859_1).let { "soun" in it || "mp4a" in it }
 
     private data class Seen(val red: Int, val blue: Int, val over: Boolean, val changed: Int)
 

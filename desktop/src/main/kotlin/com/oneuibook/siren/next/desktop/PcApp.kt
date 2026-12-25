@@ -20,6 +20,7 @@ import com.oneuibook.siren.next.browse.BrowseModel
 import com.oneuibook.siren.next.browse.Look
 import com.oneuibook.siren.next.browse.SearchMerge
 import com.oneuibook.siren.next.desktop.app.Dpapi
+import com.oneuibook.siren.next.desktop.app.FileWindows
 import com.oneuibook.siren.next.desktop.app.Following
 import com.oneuibook.siren.next.desktop.app.LabelTry
 import com.oneuibook.siren.next.desktop.app.Loudness
@@ -39,6 +40,9 @@ import com.oneuibook.siren.next.desktop.app.restoreMixed
 import com.oneuibook.siren.next.desktop.app.takeOver
 import com.oneuibook.siren.next.desktop.ffi.pickFolder
 import com.oneuibook.siren.next.desktop.ffi.savingBattery
+import com.oneuibook.siren.next.desktop.share.FilmEngine
+import com.oneuibook.siren.next.desktop.share.ShareOut
+import com.oneuibook.siren.next.desktop.share.WindowsFilms
 import com.oneuibook.siren.next.desktop.ffi.windowSeen
 import com.oneuibook.siren.next.desktop.meter.Meter
 import com.oneuibook.siren.next.desktop.meter.StartTimes
@@ -244,10 +248,18 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     fun startClips(window: Long) {
         clipRest.seen = { windowSeen(window) && !savingBattery() }
         MediaClips.engine = WindowsClips
+        films = WindowsFilms
         // (an artist's photo that moves, from Apple's catalog as on the phone)
         ArtistArt.webMotion = { id, cc -> AppleWeb.artistMotion(id, cc) }
         following.again()
     }
+
+    /** What writes films to share; null: none here. */
+    internal var films: FilmEngine? = null
+    /** Windows' own windows for opening and saving files; a test has its own. */
+    internal var windows: FileWindows = FileWindows.Own
+    /** Where what is shared goes. */
+    internal val shareOut by lazy { ShareOut(File(cacheDir, "share")) }
 
     /** The first page was there [ms] after the start: counted and kept for the report. */
     fun started(ms: Long) {

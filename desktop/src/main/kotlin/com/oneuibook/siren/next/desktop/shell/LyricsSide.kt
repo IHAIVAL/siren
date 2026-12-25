@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.browse.SquircleShape
@@ -41,9 +42,11 @@ import com.oneuibook.siren.next.ui.LocalMenus
 import com.oneuibook.siren.next.ui.LyricsPage
 import com.oneuibook.siren.next.ui.LyricsSourceLine
 import com.oneuibook.siren.next.ui.LyricsStyle
+import com.oneuibook.siren.next.ui.MenuEntry
 import com.oneuibook.siren.next.ui.START_NOW_MS
 import com.oneuibook.siren.next.ui.aaEntries
 import com.oneuibook.siren.next.ui.menuAnchor
+import com.oneuibook.siren.next.ui.shareLine
 import com.oneuibook.siren.next.ui.startLyricsHere
 import com.oneuibook.siren.next.ui.stillSame
 import kotlin.math.abs
@@ -81,10 +84,12 @@ internal fun LyricsSide(p: Player, s: PlayerState, modifier: Modifier = Modifier
     val line: ((Boolean) -> (@Composable () -> Unit)?) = { first -> source?.let { l -> { LyricsSourceLine(l, top = first) { app.lyricsInfo = t } } } }
     // (the lines are drawn in white for the phone's dark player: on a light ground each keeps its strength in the ground's ink)
     val tint = remember(look.dark) { if (look.dark) null else ColorFilter.tint(look.text) }
-    LyricsPage(lines, { app.lyricClock.at(s.playback, t?.id, SystemClock.elapsedRealtime()) - off }, { app.play.seek(it + off) },
-        Modifier.fillMaxSize().graphicsLayer { colorFilter = tint }.testTag(TAG_LYRICS), anchor = (h * if (whole) LyricsLook.BIG_ANCHOR else LyricsLook.ANCHOR).dp, style = style, header = line(true), footer = line(false))
-    val here = { startLyricsHere(app, t, raw, s.playback.positionAt(SystemClock.elapsedRealtime())) }
+    // (the line's own menu, at the mouse)
     val menus = LocalMenus.current
+    val share: (List<LyricsTimeline.Shown>, Int) -> Unit = { page, i -> menus?.pop(listOf(MenuEntry(app.getString(R.string.lyrics_share), BIcon.LINK) { shareLine(app, t, words, page, i) })) }
+    LyricsPage(lines, { app.lyricClock.at(s.playback, t?.id, SystemClock.elapsedRealtime()) - off }, { app.play.seek(it + off) },
+        Modifier.fillMaxSize().graphicsLayer { colorFilter = tint }.testTag(TAG_LYRICS), anchor = (h * if (whole) LyricsLook.BIG_ANCHOR else LyricsLook.ANCHOR).dp, style = style, header = line(true), footer = line(false), onShare = share)
+    val here = { startLyricsHere(app, t, raw, s.playback.positionAt(SystemClock.elapsedRealtime())) }
     Row(Modifier.align(Alignment.BottomEnd).padding(end = if (whole) 0.dp else 12.dp, bottom = if (whole) 20.dp else 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (words.synced && words.srcDurationMs > 0 && (t?.durationMs ?: 0L) > 0 && abs(words.srcDurationMs - t!!.durationMs) > START_NOW_MS && off == 0L && marked < 0)
             Small(stringResource(R.string.lyrics_start_now), false, onClick = here)

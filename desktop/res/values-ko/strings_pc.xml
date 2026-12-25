@@ -3,7 +3,6 @@
 <resources>
     <string name="pc_this">이 PC</string>
     <string name="pc_default_output">Windows 기본 출력</string>
-    <string name="pc_not_yet">PC판에는 아직 없는 기능이에요</string>
     <string name="pc_no_output">소리를 낼 장치가 없어요.</string>
     <string name="pc_file_failed">이 파일을 틀지 못했어요.</string>
     <string name="pc_offline">Spotify에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.</string>

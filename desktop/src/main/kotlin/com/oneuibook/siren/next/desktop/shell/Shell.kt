@@ -73,6 +73,7 @@ import com.oneuibook.siren.next.desktop.frame.LocalWindowFrame
 import com.oneuibook.siren.next.desktop.screens.pc.dropped
 import com.oneuibook.siren.next.desktop.screens.settings.LosslessSetup
 import com.oneuibook.siren.next.desktop.screens.settings.ServerDialog
+import com.oneuibook.siren.next.desktop.share.ShareWindow
 import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.settings.LocalPreviewHost
 import com.oneuibook.siren.next.settings.PreviewHost
@@ -170,6 +171,7 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
                 app.editing?.let { LyricsEditSheet(app, it) }
                 app.lyricsInfo?.let { LyricsInfoSheet(app, it) }
                 app.myMotionAsk?.let { MyMotionSheet(app, it) }
+                app.sharing?.let { j -> ShareWindow(app, j) { if (app.sharing === j) app.sharing = null } }
                 app.coverEdit?.let { j -> CoverEditor(j) { if (app.coverEdit === j) app.coverEdit = null } }
                 Menus(menus)
                 CompositionLocalProvider(LocalLook provides if (shell.whole) Look(true, look.accent) else look) { top() }
@@ -235,10 +237,4 @@ private fun Follow(app: PcApp, shell: ShellState) {
     // (what the account plays elsewhere is asked when the song is looked at, as on the phone)
     val looks by rememberUpdatedState(shell.whole || shell.panel == PanelTab.NOW)
     LaunchedEffect(app) { snapshotFlow { looks }.collect { if (it && app.auth.loggedIn) app.connect.onPlayerShown() } }
-    // (its sheet has not come over yet)
-    LaunchedEffect(app.sharing) {
-        if (app.sharing == null) return@LaunchedEffect
-        app.sharing = null
-        app.say(app.getString(R.string.pc_not_yet))
-    }
 }
