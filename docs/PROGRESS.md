@@ -2,18 +2,20 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
-## PC판 음악 서버: 살펴보고 방법만 정함, 멈춤 (2026-12-24, 브랜치 `claude/project-thread-ux2rag`)
+## PC판 음악 서버: SMB·WebDAV·FTP (2026-12-25, 브랜치 `claude/project-thread-ux2rag`, 0.9.0 다음 버전용)
 
-사용자 "로컬 서버말이야"(15:01 KST)로 PC판에 음악 서버(SMB·WebDAV·FTP)를 넣기 시작했다가, "일단 앱 기초를 다시 쌓는게 먼저일것 같다"(15:08 KST)로 멈춤. **코드는 아직 한 줄도 없음.** 빌드도 테스트도 돌리지 않았고, 아래는 코드를 읽고 정한 것. 새 기초가 서면 여기서 이어 감.
+사용자 "로컬 서버말이야"(12-24 15:01 KST), "그거보단 pc에도 기능 다 넣는걸 우선으로 하자"(12-25 09:23 KST). 폰의 음악 서버를 PC 앱에 그대로 넣음.
 
-- **이미 있는 것**: 서버 쪽 일은 거의 모두 Rust 코어에 있고(`core/siren-ffi/src/servers.rs`의 `ServerMusic`: 훑기, WebDAV, FTP(S), 재생 캐시, 기기에 저장, 인증서 지문) PC용으로도 이미 빌드됨. 앱이 줄 것은 `ServerShell` 하나와 SMB(`SmbFs.kt`, smbj)뿐. 곡은 `SoundEngine.openServer`로 재생. 인증서는 PC에서 Windows가 판단함.
-- **화면과 상관없이 쓸 수 있는 부분**(새 기초에서도 그대로): 폰의 `next/…/net/`(`NetMusic`, `NetFs`, `NetKeep`, `NetServer`, `NetText`, `NetArt`, `SmbFs`)를 `desktop/build.gradle.kts`의 `phoneParts`로 같이 컴파일. 폰 쪽에서 고칠 것은 셋: `NetMusic`이 `PhoneLibrary` 대신 `LocalLibrary`를 받음, 태그·그림 읽기와 권한은 기기마다 한 파일로 나눔, `NetSettings`가 `app.link`를 직접 보지 않음.
-- **PC가 새로 줄 것**: 서버 곡의 태그·그림·음질(`desktop/native/folders/src/tags.rs`가 지금은 파일만 읽음. 바이트를 주는 쪽을 받게 넓힘), 네트워크가 바뀐 것을 알아채기(Windows가 알려 주지 않으므로 창이 앞에 올 때 봄), 비밀번호는 지금 있는 `SecureVault`(DPAPI).
-- **먼저 풀어야 할 것**: PC의 폴더 곡도 이름이 서버 곡과 같음(`LocalSong.net` = `00000000.<키>`, `desktop/native/src/music.rs`의 `PLACE`). 그래서 `net != null`을 "서버 곡"으로 보는 공용 코드(이 기기/네트워크 칩, 기기에 저장, 서버 표시, 공유 플레이리스트의 메뉴)가 PC의 폴더 곡을 서버 곡으로 잘못 봄. 이름을 바꾸면 사용자의 플레이리스트와 대기열이 끊기므로, 이름은 두고 `00000000`을 서버로 세지 않는 물음 하나를 `LocalSong`에 둠.
-- **라이브러리**: smbj 0.15.0은 폰에서 승인된 것과 같은 것(딸린 Bouncy Castle이 가장 큼). PC zip이 얼마나 커지는지는 재지 않음(0.8.1에서 100 MiB까지 약 13 MiB 남음). `licenses/inside-pc.txt`에 적을 것. PC의 Java에는 Kerberos 모듈이 없으므로 로그인 방식을 폰처럼 NTLM만 두고 확인할 것.
-- **화면**(새 기초의 모양으로 만들 것): 설정에 "음악 서버"와 "음악 폴더"를 따로. 내 기기 음악이 비었을 때 "음악 폴더 추가"와 "음악 서버 추가" 단추 둘을 바로 거기에(사용자가 폴더를 추가하는 곳을 찾지 못했음). 모바일 데이터 스위치는 PC에 없음. "이 폰"이라고 쓴 문구는 PC용으로 바꿈.
-- **Windows의 네트워크 폴더**: `\\서버\폴더`나 네트워크 드라이브는 지금도 설정 > 음악 폴더 > 폴더 추가로 될 것으로 보임(`on_disk()`와 그 테스트가 그런 주소를 다룸). 실제 공유 폴더로는 시험하지 않음. 이어 할 때 CI의 Windows에서 공유 폴더를 만들어 확인하고, 되면 그 화면에 적음.
-- **시험**: 사용자에게는 서버가 없으므로 부탁하지 않음. `.github/net-lab`의 실제 서버 프로그램으로 함.
+- **코드는 폰과 하나**: 서버 일은 전부터 Rust 코어(`ServerMusic`)에 있고, 폰의 `next/…/net/`, `settings/ServerForm.kt`(새 파일, 서버 화면의 상태), `settings/NetWords.kt`를 `phoneParts`로 PC에서도 컴파일함. 기기마다 다른 것(태그·그림·음질 읽기, 권한)은 `net/NetDevice.kt` 하나씩. 폰의 서버 화면도 `ServerForm`으로 옮겼고 보이는 것은 그대로.
+- **PC 폴더 곡과 서버 곡**: 둘 다 이름이 `net:`이라 `LocalSong.server`로 가름(`00000000`은 이 PC). 이름을 바꾸지 않았으므로 플레이리스트와 대기열은 그대로. 다른 기기로 서버를 보낼 때는 `NetSources`에 있는 것만이고 PC의 폴더는 들어가지 않음.
+- **화면**: 이 PC의 음악, 통합과 이 PC만 보는 홈, 보관함이 비었을 때 "음악 폴더 추가"와 "음악 서버 추가"가 나란히. 왼쪽 메뉴에도 둘. 추가와 고치기는 창 하나(`ServerDialog`). 설정 > 음악 폴더와 서버에 목록, 이 PC에 저장, 재생 캐시. 서버가 있으면 이 PC의 음악에 전체·이 PC·네트워크.
+- **안전**: 비밀번호는 `SecureVault`(Windows 계정으로 암호화), 모르는 인증서는 지문을 보고 "이 서버만 신뢰"를 눌러야 받음, 평문 FTP는 켰을 때만이고 경고를 보임, 상태 복사에는 종류와 곡 수만.
+- **네트워크 바뀜**: Windows가 알려 주지 않아 창이 앞에 올 때 봄(`lookAtNetwork`).
+- **같이 고친 것**: ① 폰에도 있던 버그: 공유 폴더 전체로 시작해 안쪽 폴더를 "이 폴더 추가"해도 전체로 남음. 이제 고른 폴더만 남음. ② PC의 입력 칸에서 Enter가 먹지 않던 것(Client ID, Soloist 키 칸도).
+- **라이브러리**: 폰에서 승인된 smbj 0.15.0. 딸린 jar까지 11.2 MB라 zip은 92.1 MB에서 약 103 MB가 될 것으로 보임(계산, 재지 않음). 올릴 수 있는 한도는 104.86 MB라 1~2 MB밖에 남지 않음. 넘으면 Bouncy Castle에서 쓰지 않는 부분을 빼는 방법이 있음.
+- **시험**: `ServersTest`(화면과 가짜 서버), `ServersLabTest`(실제 Samba, Apache, nginx, vsftpd, ProFTPD로 추가, 태그, 커버, 소리까지. `NET_LAB`이 있을 때만). PC 앱의 Java 모듈만으로도 SMB가 되는 것을 따로 확인함.
+- **안 해 본 것**: Windows에서 실행, 실제 NAS. 사용자에게는 서버가 없으므로 부탁하지 않음. `\\서버\폴더`를 폴더로 추가하는 길도 실제 공유 폴더로는 시험하지 않음.
+
 ## PC 0.9.0 전달 (2026-12-25 02:45 KST, `a9ca0271`, 브랜치 `claude/project-thread-h2ucww`)
 
 0.8.3을 대신함. 0.8.3 + 새 PC 화면(F1~F6) + Soloist 파일을 단추로 받기 + 그래픽 카드를 잃으면 다시 잡기. 공개 배포는 아님.
