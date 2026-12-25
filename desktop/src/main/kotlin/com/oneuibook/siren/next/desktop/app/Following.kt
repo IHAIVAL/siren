@@ -33,6 +33,7 @@ internal class Following(private val app: PcApp, private val scope: CoroutineSco
         set(v) {
             if (field == v) return
             field = v
+            app.openSpotify()
             if (v) { resting?.cancel(); resting = null; ahead(app.store.value) } else rest()
         }
     private var resting: Job? = null

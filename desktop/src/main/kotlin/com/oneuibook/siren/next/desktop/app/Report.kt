@@ -18,6 +18,7 @@ fun PcApp.report(): String = listOfNotNull(
     *Meter.lines(settings.int(PcApp.STARTS), settings[PcApp.START_LOG]).toTypedArray(),
     "folders: ${folders.scan.value.folders.size}, songs ${folders.state.value.songs.size}, unread ${folders.scan.value.unread ?: 0}",
     "spotify: ${spotify.step}, ${if (auth.loggedIn) "signed in" else "signed out"}, WebView2 ${spotify.engine}, Widevine ${spotify.widevine}",
+    "spotify's web page: " + spotifyOpen.line(),
     "soloist: ${soloistLine()}",
     "youtube music: ${if (YtmAuth.signedIn) "signed in, " + YtmItx.accountLine() else "signed out"}, " + songless("${YtmItx.lastLine ?: "no song asked"}, tokens ${YtmItx.guardLine()}" +
         listOfNotNull(YtmStream.lastMiss, YtmStream.lastBreak).joinToString("") { ", $it" }) + (google.broke?.let { "\nyoutube music did not get ready: $it" } ?: "") + (google.coming.lastLost?.let { "\n  the last song lost: " + songless(it.take(160)) } ?: ""),

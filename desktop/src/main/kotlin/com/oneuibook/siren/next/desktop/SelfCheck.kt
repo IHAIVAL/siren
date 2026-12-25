@@ -21,6 +21,7 @@ import com.oneuibook.siren.next.desktop.frame.Letters
 import com.oneuibook.siren.next.desktop.meter.Meter
 import com.oneuibook.siren.next.desktop.meter.StartTimes
 import com.oneuibook.siren.next.desktop.shell.PcActions
+import com.oneuibook.siren.next.spotify.SpotifyOpen
 import com.oneuibook.siren.next.spotify.UrlHttp
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ytm.Ytm
@@ -94,6 +95,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         }
         taskbar(window, song?.artist)
         spotify()
+        openSpotify()
         youtube(window)
         minimized(window)
         app.label.go()   // (there is no Spotify app here: only that Windows answers)
@@ -386,6 +388,32 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         if (spotify.widevine != "yes") wrong += "no Widevine: ${spotify.widevine}"
         if (spotify.errors.none { it.startsWith("authentication_error:") }) wrong += "Spotify's player did not get as far as the sign-in"
         app.auth.logout()
+    }
+
+    /**
+     * The hidden page of Spotify's web player, asked as the app asks it: a song's Canvas and an album; then it tries to go to
+     * another site and is still there. Of the answers only their status, kind and host are written down.
+     */
+    private suspend fun openSpotify() {
+        val lines = ArrayList<String>()
+        val from = System.nanoTime()
+        val canvas = SpotifyOpen.canvas("spotify:track:6dOtVTDdiauQNBQEDOtlAB")
+        lines += "canvas: ${SpotifyOpen.canvasNote}, ${(System.nanoTime() - from) / 1_000_000} ms with the page's start"
+        val album = SpotifyOpen.get("/albums/4aawyAB9vmqN3uQ7FjRGTy")
+        lines += "album: " + if (album == null) "none, ${SpotifyOpen.lastFailure?.let(PcSpotifyOpen::failure)}" else "${album.optJSONObject("tracks")?.optJSONArray("items")?.length()} songs"
+        onWindow { app.spotifyOpen.run("location.href = 'https://example.com/'") {} }
+        waitFor(10) { app.spotifyOpen.refused.isNotEmpty() }
+        delay(1000)
+        var at: String? = null
+        onWindow { app.spotifyOpen.run("location.host") { at = it } }
+        waitFor(5) { at != null }
+        lines += "sent to another site: refused ${app.spotifyOpen.refused.keys}, now at $at"
+        lines += app.spotifyOpen.line()
+        lines += "queries: " + SpotifyOpen.knownQueries()
+        File(out, "spotify_open.txt").writeText(lines.joinToString("\n") + "\n")
+        if ("example.com" !in app.spotifyOpen.refused || at != "\"open.spotify.com\"") wrong += "Spotify's web page left its site: ${app.spotifyOpen.refused}, $at"
+        if (canvas == null) wrong += "no answer about a Canvas: ${app.spotifyOpen.line()}"
+        if (album == null) wrong += "no album from Spotify's web page: ${app.spotifyOpen.line()}"
     }
 
     /** The app's record of itself, which is all that somebody whose PC is slow can send: it has to have seen the start, the wheel and what draws. */

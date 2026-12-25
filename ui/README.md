@@ -32,7 +32,8 @@
 | `BackStack.back()` | Esc, 마우스 뒤로 단추. 닫을 것이 없으면 `false` |
 | `Toast.shown` | 짧은 알림을 창에 보이기 |
 | `PcSettings.page` | 설정 화면 |
-| `SpotifyOpen.signed`, `BuildConfig.VERSION_NAME`, `SirenApp.output()` | 로그인 여부, 버전, 출력 이름 |
+| `SpotifyOpen.init` | 숨은 open.spotify.com 페이지를 만드는 브라우저 엔진. 넣기 전에는 아무것도 묻지 않음 |
+| `BuildConfig.VERSION_NAME`, `SirenApp.output()` | 버전, 출력 이름 |
 
 아직 PC에 없는 것: 움직이는 커버와 Canvas(`CanvasStore` OFF, `MotionStore` `asking = false`), 음악 서버, 영상 가사 읽기, 구글 로그인.
 
