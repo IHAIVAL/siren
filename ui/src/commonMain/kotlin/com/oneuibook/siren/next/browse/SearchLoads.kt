@@ -334,7 +334,7 @@ internal class SearchTaps(private val m: BrowseModel, private val a: BrowseActio
             when {
                 songs.isEmpty() -> m.menu.say(R.string.load_failed)
                 h.src == Source.YTM -> songs.map { x -> Ytm.ytmItem(x) }.let { l -> a.playYtm(if (shuffle) l.shuffled() else l, 0, it.uri, it.title) }
-                else -> a.playUris(songs.map { x -> x.uri }.shuffled(), 0)
+                else -> a.playUris(SongPart.shuffled(songs), 0)
             }
         }
     }
