@@ -9,9 +9,12 @@ import com.oneuibook.siren.next.art.TrackArtStore
 import com.oneuibook.siren.next.browse.ContextQueue
 import com.oneuibook.siren.next.browse.Images
 import com.oneuibook.siren.next.browse.Items
+import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.core.ffi.TranslationFile
 import com.oneuibook.siren.next.desktop.PcApp
+import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.lyrics.AppleTtml
+import com.oneuibook.siren.next.lyrics.FileWords
 import com.oneuibook.siren.next.lyrics.Fill
 import com.oneuibook.siren.next.lyrics.IsrcFind
 import com.oneuibook.siren.next.lyrics.LyricsHttp
@@ -71,13 +74,17 @@ internal fun PcApp.makeLyrics() {
         ytmLyrics = { v -> Ytm.catalog.lyrics(v) })
     val fill = Fill.default(http, File(cacheDir, "lyrics_miss.json"), YtmStream::details)
     LyricsTitle.file = File(filesDir, LyricsTitle.FILE)
+    // (the .lrc beside a song on the user's own music server comes before every provider)
+    fun fileWords(q: LyricsQuery, wantKo: Boolean) = LocalSong.serverSong(q.key)?.let { n ->
+        FileWords.of(runCatching { net.words(n) }.getOrNull(), getString(R.string.net_lyrics), q.durationMs, wantKo)
+    }
     lyrics = LyricsStore(File(cacheDir, "lyrics"), one("siren-lyrics"), { q, key ->
         val lp = browse.lyrics
         val wantKo = korean && lp.koTrans()
         LyricsTrail.begin(key)
         val sync = lp.asked(sync = true)
         // (the synced lyrics show at once, the translation is laid on when it comes)
-        val synced = pick.find(q, wantKo, sync, key)?.also { lyrics.early(key, it) }
+        val synced = FileWords.first(fileWords(q, wantKo)) { pick.find(q, wantKo, sync, key) }?.also { lyrics.early(key, it) }
         if (lyrics.stopped(key)) return@LyricsStore synced
         fill.run(q, synced, wantKo, key, lp.asked(sync = false), stop = { lyrics.stopped(key) })
             ?.let { LyricsText.fitEnds(it, q.durationMs) }

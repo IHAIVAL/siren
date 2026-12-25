@@ -30,7 +30,7 @@ import kotlin.math.roundToInt
 /** The settings' parts, at their left. [pages]: what the shared screens call them ([com.oneuibook.siren.next.browse.Route.Settings]). */
 internal enum class Part(val title: Int, val icon: BIcon, vararg val pages: String) {
     ACCOUNTS(R.string.pc_set_accounts, BIcon.PROFILE, "main", "account", "guide", "ytm_account"),
-    FOLDERS(R.string.pc_folders, BIcon.STORAGE, "net"),
+    FOLDERS(R.string.pc_set_folders, BIcon.STORAGE, "net"),
     PLAYBACK(R.string.set_playback, BIcon.PLAY, "playback"),
     SOUND(R.string.sound_title, BIcon.HEADPHONES, "sound", "soloist"),
     LYRICS(R.string.set_lyrics, BIcon.LYRICS, "lyrics"),

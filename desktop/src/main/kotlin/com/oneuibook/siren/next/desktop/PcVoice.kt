@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import com.oneuibook.siren.next.core.ffi.FadeCurve
+import com.oneuibook.siren.next.core.ffi.ServerStream
 import com.oneuibook.siren.next.core.ffi.SoundEvents
 import com.oneuibook.siren.next.core.ffi.SoundReadException
 import com.oneuibook.siren.next.core.ffi.SoundSource
@@ -31,6 +32,9 @@ class PcVoices(private val out: SongOut) : AutoCloseable {
 
     /** The file at [path]; [bad]: it could not be opened, told before the player is. */
     fun file(path: String, bad: () -> Unit = {}): Voice = keep(PcVoice({ at, told -> out.engine.openPath(path, at.toULong(), told) }, bad = bad))
+
+    /** A music server's song, which the core reads by itself. */
+    fun server(song: ServerStream): Voice = keep(PcVoice({ at, told -> out.engine.openServer(song, at.toULong(), told) }, close = song::shut))
 
     /** What [source] gives, on the core's threads, which may wait for it; null: nothing. It is held in memory only. [way]: how it comes. */
     fun stream(way: (Way) -> Unit = {}, source: () -> MediaDataSource?): Voice {

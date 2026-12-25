@@ -38,6 +38,8 @@ dependencies {
     implementation("io.ktor:ktor-client-core:3.6.2")
     implementation("io.ktor:ktor-client-content-negotiation:3.6.2")
     implementation("io.ktor:ktor-serialization-kotlinx-json:3.6.2")
+    // Music servers over SMB, the phone's (../next/build.gradle.kts): user card 12-21 23:55 KST "smbj 추가 승인", with what it brings
+    implementation("com.hierynomus:smbj:0.15.0")
     testImplementation("junit:junit:4.13.2")
 }
 
@@ -57,14 +59,17 @@ val phoneParts = tasks.register<Sync>("phoneParts") {
         include("$next/local/LocalPlayback.kt", "$next/local/LocalSound.kt", "$next/local/ReplayGain.kt", "$next/local/YtmSongs.kt",
             "$next/playback/PlayRouter.kt", "$next/playback/SameSong.kt", "$next/playlist/MixedQueue.kt",
             "$next/spotify/SpotifyPlayback.kt", "$next/spotify/AppSession.kt", "$next/spotify/InAppTrace.kt", "$next/ci/WebPages.kt", "$next/settings/DragOrder.kt", "$next/settings/HomeRows.kt",
-            "$next/ytm/YtmStream.kt", "$next/ytm/YtmItx.kt", "$next/ytm/YtmBotGuard.kt")
+            "$next/ytm/YtmStream.kt", "$next/ytm/YtmItx.kt", "$next/ytm/YtmBotGuard.kt",
+            // (the user's music servers; what they ask of the device: src/main/kotlin/…/net/NetDevice.kt)
+            "$next/net/*.kt", "$next/settings/NetWords.kt", "$next/settings/ServerForm.kt", "$next/lyrics/FileWords.kt")
+        exclude("$next/net/NetDevice.kt")
     }
     into(layout.buildDirectory.dir("phone-parts"))
 }
 kotlin.sourceSets.main {
     kotlin.srcDir(phoneParts)
-    // (ui/'s own build plays nothing and says so in files of these names; here are the phone's)
-    val silent = listOf("local/LocalPlayback.kt", "playback/PlayRouter.kt", "ytm/YtmStream.kt").map { file("../ui/src/desktopMain/kotlin/com/oneuibook/siren/next/$it") }
+    // (ui/'s own build plays nothing and has no servers, and says so in files of these names; here are the phone's)
+    val silent = listOf("local/LocalPlayback.kt", "playback/PlayRouter.kt", "ytm/YtmStream.kt", "net/NetMusic.kt", "settings/NetWords.kt").map { file("../ui/src/desktopMain/kotlin/com/oneuibook/siren/next/$it") }
     kotlin.exclude { it.file in silent }
 }
 
