@@ -138,3 +138,4 @@
 194	3.16.0	992aa7c	2026-12-23T23:17:46Z	siren-3.16.0-b194-992aa7c.apk	3.16.0: update-check films the song info's swipe from a song's start, slowly
 196	3.17.0	7364f07	2026-12-24T09:54:48Z	siren-3.17.0-b196-7364f07.apk	3.17.0: tests: the link sheet's test finds the page's root by the rig's own
 198	3.17.1	ff70970	2026-12-24T23:44:51Z	siren-3.17.1-b198-ff70970.apk	3.17.1: a Spotify answer that came while another page looked is not asked for again
+203	3.18.0	320efc5	2026-12-25T04:53:11Z	siren-3.18.0-b203-320efc5.apk	3.18.0: ci: the APK and the tests are two jobs side by side
