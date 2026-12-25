@@ -33,9 +33,10 @@ jobs:
         with: { name: frames, path: frames }
       - name: Build
         shell: bash
-        run: cd .github/ocr/win && cargo build --release && ./target/release/ocr-try.exe
+        run: cd .github/ocr/win && cargo build --release && ./target/release/ocr-try.exe ../../../frames first.tsv 2 && cat first.tsv
       - name: Languages
         shell: powershell
+        # (about twelve minutes each)
         continue-on-error: true
         run: |
           foreach ($l in 'ko-KR', 'ja-JP') {
