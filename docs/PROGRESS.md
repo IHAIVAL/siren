@@ -6,7 +6,7 @@
 
 `docs/PC_FEATURES_PLAN.md` 5.8과 6.4(그 문서는 `jn2rzn`에 있음). `h2ucww` `dff43f48`(0.10.0) 위. 폰에 있는 "영상인 곡의 영상"(`docs/VIDEO_PLAN.md`)을 PC에. 조건은 폰과 같음: 영상인 곡만, 메모리에서만(임시 파일 없음), 암호화 형식은 건너뜀, 미디어 요청·로그·리포트에 쿠키 없음. 새 라이브러리 없음.
 
-- **영상 읽기**(`desktop/native/src/seen.rs`, `clip.rs`): 코어가 메모리에 받는 영상(`YtmFilm`)을 Windows의 Media Foundation이 바이트 흐름으로 읽음. Windows는 YouTube 파일의 색인(`sidx`)을 보지 않고 파일 끝의 `mfra`를 찾으므로, 그 표를 만들어 끝에 붙인 것처럼 보여 줌. 그래서 곡 중간으로 갈 때 앞부분을 다 받지 않음. H.264만(1080p까지).
+- **영상 읽기**(`desktop/native/src/film.rs`, `clip.rs`, `mp4.rs`): 코어가 메모리에 받는 영상(`YtmFilm`)을 Windows의 Media Foundation이 바이트 흐름으로 읽음. Windows는 YouTube 파일의 색인(`sidx`)을 보지 않고 파일 끝의 `mfra`를 찾으므로, 그 표를 만들어 끝에 붙인 것처럼 보여 줌. 그래서 곡 중간으로 갈 때 앞부분을 다 받지 않음. H.264만(1080p까지).
 - **노래 시각**: 폰의 `YtmPlayer`, `PicturePace`, `YtmVideos`를 `ui/commonMain`으로 옮겨 같이 쓰고, 해독기만 기기의 것(`PcPictures.kt`, 폰은 `next/…/ytm/PhoneVideos.kt`). 소리가 기준이고 영상이 따라감.
 - **자리**(`WholeSpot.film`, `design/VideoCover.kt`): 가사·대기열 옆에서는 영상 전체가 카드 너비로 커버의 가운데에, 닫으면 창 가득(카드는 그 위 제자리), 오른쪽 패널에서는 커버의 정사각 안에. 카드·가사·이름 줄은 움직이지 않음(테스트). F11에서는 위 줄 자리까지.
 - **"영상" 단추**(`shell/PlayBar.kt` `VideoChip`): 영상인 곡에서만, 하트 왼쪽. 처음은 꺼짐, 마지막 상태를 기억. 다른 기기에서 재생하는 동안에는 없음.
@@ -15,7 +15,7 @@
 - **패널과 창 전체가 한 재생기를 같이 씀**: 오가도 다시 받지 않고, 아무 데서도 안 보이면 놓음. 최소화·가려짐·잠금·배터리 절약에는 C1의 `ClipRest`대로 쉼.
 - **설정** 화면 > "YouTube 동영상": 끄기와 켜기 둘(폰의 "Wi-Fi에서만"은 PC에서 뜻이 없음. 안에서는 폰과 같은 값 `wifi`라 백업을 오가도 폰의 데이터를 쓰지 않음).
 - **같이 고친 것**: 전체 화면(F11)에서 창 전체 플레이어가 열려 있으면 오른쪽 위 나가기 단추가 마우스에 눌리지 않았음(플레이어 바탕이 먼저 받음). 커밋 `1ead7c008` 하나로 따로 있음.
-- **확인한 것**: 새 테스트(`SongVideoTest` 7, `SongVideoRestTest` 2, `SongVideoFullTest` 2, `GlassTest`, `PcPicturesTest`, Rust의 `seen.rs`). Windows(CI)에서 우리 영상이 메모리에서 읽히고 중간으로 감(`film.txt`).
+- **확인한 것**: 새 테스트(`SongVideoTest` 7, `SongVideoRestTest` 2, `SongVideoFullTest` 2, `GlassTest`, `PcPicturesTest`, Rust의 `film.rs`). Windows(CI)에서 우리 영상이 메모리에서 읽히고 중간으로 감(`film.txt`).
 - **아직 모르는 것**: 진짜 YouTube 영상이 사용자의 PC에서 나오는지(CI에는 로그인이 없음), 입 모양이 맞는지, 유리를 그리는 데 드는 시간. "상태 복사"에 `video:` 줄(크기, 첫 장면까지의 시간, 놓친 장면 수)과 `video beside` / `video under the card` / `video by itself` 줄(장면마다 그린 시간)이 나옴. 곡 이름과 주소는 없음.
 - [ ] [실기기] YouTube Music에서 뮤직비디오를 틀고 "영상": 몇 초 안에 영상이 나오고 입 모양이 맞음. 1분 뒤쪽으로 옮긴 뒤에도, 10분 뒤에도 맞음
 - [ ] [실기기] 창 전체에서 가사를 닫으면 창 가득. 가만히 두면 카드가 사라지고, 마우스를 움직이면 돌아옴
