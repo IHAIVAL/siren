@@ -1,8 +1,6 @@
 package com.oneuibook.siren.next.link
 
 import android.content.Context
-import android.content.pm.PackageManager
-import android.os.Build
 import android.os.SystemClock
 import android.util.Base64
 import com.oneuibook.siren.next.BuildConfig
@@ -24,12 +22,8 @@ import com.oneuibook.siren.next.core.ffi.linkNewId
 import com.oneuibook.siren.next.core.wire
 import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.local.ofYtm
-import com.oneuibook.siren.next.output.DeviceForm
 import com.oneuibook.siren.next.playback.PlayRouter
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
-import com.oneuibook.siren.next.spotify.DeviceNames
-import com.oneuibook.siren.next.spotify.SpotifyWebDevice
-import com.oneuibook.siren.next.spotify.localDeviceName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -41,13 +35,13 @@ import kotlinx.coroutines.launch
  * Siren 링크 (docs/SIREN_LINK_PLAN.md): the user's Sirens sharing one group secret (handed over by a one-time 6-digit code)
  * show each other in the output list; picking one hands over what plays here and this device becomes its remote; "이 휴대폰"
  * takes it back. The core has all of it (core/siren-link); here are the settings, the group's secret in [SecureVault], and what
- * the core asks of the phone ([Phone], [Nearby]). Main thread.
+ * the core asks of the app ([Shell]). The phone's and the PC's are this one: what differs is in [host]. Main thread.
  */
-class Link(private val app: SirenApp) {
+class Link(private val app: SirenApp, private val host: LinkHost) {
     private val prefs = app.getSharedPreferences("siren", Context.MODE_PRIVATE)
     private val main = app.main
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val nearby = Nearby(app, main, { core }, ::idTaken)
+    private val names = host.names({ core }, ::idTaken)
 
     /** This device's id in the group (random, kept); another one after [idTaken]. */
     @Volatile var myId: String = prefs.getString(PREF_ID, null)?.takeIf { validId(it) } ?: newId()
@@ -84,7 +78,7 @@ class Link(private val app: SirenApp) {
             ?: code()?.toByteArray()
     /** In a group: made here or paired with another device. */
     fun paired(): Boolean = secret() != null
-    fun name(): String = prefs.getString(PREF_NAME, null)?.takeIf { it.isNotBlank() } ?: DeviceNames.localDeviceName(app)
+    fun name(): String = prefs.getString(PREF_NAME, null)?.takeIf { it.isNotBlank() } ?: host.name()
     /** What went wrong on the network last, for the settings page and the self test ("" fine). */
     val problem: String get() = core.now().problem
 
@@ -98,13 +92,16 @@ class Link(private val app: SirenApp) {
         core.stateChanged()
     }
 
-    /** Android 17 (targetSdk 37) gates the local network behind this permission (plan §2, A). */
-    fun permitted(): Boolean = Build.VERSION.SDK_INT < 37 || app.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED
+    /** Android 17 (targetSdk 37) gates the local network behind [PERMISSION] (plan §2, A). */
+    fun permitted(): Boolean = host.permitted()
+
+    /** Whether others may dial this device changed ([LinkHost.listens]): the link starts anew with it. */
+    fun again() { core.stop(); wake() }
 
     // ---------------------------------------------------------------- this device's id
 
-    private fun newId() = linkNewId().also { prefs.edit().putString(PREF_ID, it).apply() }
-    private fun made() = SirenLink(myId, Phone(), app.local.brain, app.spotify.player, app.store.core)
+    private fun newId() = (host.idStart + linkNewId()).also { prefs.edit().putString(PREF_ID, it).apply() }
+    private fun made() = SirenLink(myId, Shell(), app.local.brain, host.spotify.player, app.store.core)
 
     /** The id [renew] is to take. */
     private var nextId: String? = null
@@ -121,7 +118,7 @@ class Link(private val app: SirenApp) {
         renew()
     }
 
-    /** The link starts again with the new id; not in the middle of a pairing or a hand-over, or while a remote ([Phone.changed] comes back). */
+    /** The link starts again with the new id; not in the middle of a pairing or a hand-over, or while a remote ([Shell.changed] comes back). */
     private fun renew() {
         val id = nextId ?: return
         val now = core.now()
@@ -197,17 +194,17 @@ class Link(private val app: SirenApp) {
 
     // ---------------------------------------------------------------- what the core asks
 
-    private inner class Phone : LinkShell {
+    private inner class Shell : LinkShell {
         override fun wall() = this@Link.wall()
         override fun clock() = SystemClock.elapsedRealtime()
         // (the core that asks: another may be there by then)
         override fun later(ms: Long, token: ULong) { val of = core; main.postDelayed({ of.due(token) }, ms) }
         override fun wake() { main.post { core.work() } }
 
-        override fun allowed() = app.dormant.awake && on && paired() && permitted()
-        override fun onScreen() = app.onScreen
-        override fun listens() = true
-        override fun about() = About(name().wire(), DeviceForm.of(app).name, BuildConfig.VERSION_NAME, SpotifyWebDevice.deviceId.orEmpty().wire())
+        override fun allowed() = host.awake && on && paired() && permitted()
+        override fun onScreen() = host.onScreen
+        override fun listens() = host.listens
+        override fun about() = About(name().wire(), host.form.name, BuildConfig.VERSION_NAME, host.spotifyDevice.wire())
         override fun secret() = this@Link.secret()
         override fun keepSecret(secret: ByteArray) {
             SecureVault.put(prefs, PREF_SECRET, Base64.encodeToString(secret, Base64.NO_WRAP))
@@ -215,10 +212,10 @@ class Link(private val app: SirenApp) {
             prefs.edit().putBoolean(PREF_ON, true).apply()
         }
 
-        override fun announce(what: Service, name: String, port: UShort) = nearby.announce(what, name, port.toInt())
-        override fun look(what: Service) = nearby.look(what)
-        override fun quiet(what: Service) = nearby.quiet(what)
-        override fun resolve(what: Service, name: String): Address? = nearby.resolve(name)
+        override fun announce(what: Service, name: String, port: UShort) = names.announce(what, name, port.toInt())
+        override fun look(what: Service) = names.look(what)
+        override fun quiet(what: Service) = names.quiet(what)
+        override fun resolve(what: Service, name: String): Address? = names.resolve(what, name)
 
         override fun say(n: LinkNote) = say(when (n) {
             is LinkNote.HandFailed -> app.getString(R.string.link_hand_failed, n.name)
@@ -236,7 +233,7 @@ class Link(private val app: SirenApp) {
         override fun file(id: String): PhoneSong? = app.library.byId()["local:$id"]?.takeIf(app.local.playable)?.core()
         override fun files(): List<PhoneSong> = app.library.songs.map { it.core() }
         override fun onYtm(title: String, artist: String, durationMs: Long): PhoneSong? =
-            runCatching { app.ytmSame(title, artist, durationMs) }.getOrNull()?.let { LocalSong.ofYtm(it).core() }
+            runCatching { host.onYtm(title, artist, durationMs) }.getOrNull()?.let { LocalSong.ofYtm(it).core() }
     }
 
     private fun say(text: String) = android.widget.Toast.makeText(app, text, android.widget.Toast.LENGTH_LONG).show()
