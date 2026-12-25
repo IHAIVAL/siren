@@ -1,0 +1,52 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.9.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver; the card was lost 1 times: removed (0x887a0005)
+window: 990x628 dp, 1485x942 px, scale 1.50, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 150, libraries 155, settings 856, library 907, players 927, window 1287, own songs 1360, first page 1434 ms; classes read ahead: yes; the last to the first page: 1434 ms
+frames, one stays 15.6 ms on the screen:
+  page: 55 in 8 goes, middle 33.5, 95 % 130.0, longest 240.3 ms, 32 over 31.3 (thread held 0, made 7, drawn 25)
+  scroll: 297 in 6 goes, middle 17.0, 95 % 32.5, longest 47.2 ms, 63 over 31.3 (thread held 0, made 0, drawn 63)
+  still for 57 s: 363 frames; while a song played, 0 s: 1
+  the longest: 240.3 page (held 44.5, made 1.1, drawn 194.7), 186.8 page (held 0.0, made 0.0, drawn 186.8), 129.8 page (held 0.0, made 0.0, drawn 129.8), 123.1 page (held 0.3, made 2.4, drawn 120.4), 120.6 page (held 0.4, made 1.2, drawn 118.9)
+the window's thread was held over 50 ms while it started: 4 times, 932 ms, longest 444 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms ShellKt.gone < TextStyleKt._nGetFontMetrics
+  30 ms PageHostKt.PageHost < Integer.lowestOneBit
+  30 ms InnerClassLambdaMetafactory.buildCallSite < LambdaProxyClassArchive.findFromArchive
+  30 ms NodeKindKt.autoInvalidateNodeSelf < LayoutNode.requestRemeasure$org_jetbrains_compose_ui_ui$default
+  30 ms WWindowPeer.show < WComponentPeer.pShow
+  30 ms FieldsKt.Decoration < Snapshot.getCurrent
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms TextFieldSelectionState.textFieldSelectionGestures < SelectionAdjustment.<clinit>
+  30 ms InnerNodeCoordinator.placeAt < LookaheadCapablePlaceable.isPlacingForAlignment$org_jetbrains_compose_ui_ui
+the window's thread was held over 50 ms since then: 12 times, 1157 ms, longest 240 ms
+  180 ms LostCard._init_ < DirectContextKt._nFlushAndSubmit
+  30 ms SkikoInside.anew < Direct3DRenderer.createDirectXDevice
+  30 ms ShellKt.gone < ComposableLambdaImpl.invoke
+  30 ms LyricsAcc.units$flush
+  30 ms ShellKt.gone < HashMap.putVal
+  30 ms LayoutNodeSubcompositionsState.subcompose < MeasurePassDelegate.getChildDelegates$org_jetbrains_compose_ui_ui
+  30 ms RecapKt.RecapPill < SizeElement.<init>
+  30 ms Images.load < LinkedBlockingQueue.<init>
+  30 ms SwingUtilities.convertPoint < Component.getLocationOnScreen_NoTreeLock
+  30 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+label: not tried
+touch: ok, 1 panes, window frame: own
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

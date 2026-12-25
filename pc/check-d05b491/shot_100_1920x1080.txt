@@ -1,0 +1,52 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.9.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1904x1072 dp, 1904x1072 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 152, libraries 158, settings 859, library 916, players 940, window 1293, own songs 1306, first page 1358 ms; classes read ahead: yes; the last to the first page: 1358 ms
+frames, one stays 15.6 ms on the screen:
+  page: 36 in 6 goes, middle 33.5, 95 % 151.0, longest 173.0 ms, 22 over 31.3 (thread held 0, made 6, drawn 16)
+  scroll: 278 in 6 goes, middle 20.5, 95 % 34.5, longest 53.5 ms, 73 over 31.3 (thread held 1, made 0, drawn 72)
+  still for 44 s: 223 frames; while a song played, 0 s: 0
+  the longest: 173.0 page (held 1.2, made 144.4, drawn 27.4), 150.7 page (held 0.5, made 1.2, drawn 149.0), 140.2 page (held 1.2, made 64.6, drawn 74.5), 134.3 page (held 2.0, made 122.9, drawn 9.4), 121.9 page (held 0.6, made 5.2, drawn 116.1)
+the window's thread was held over 50 ms while it started: 3 times, 851 ms, longest 451 ms
+  120 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms BuiltinClassLoader.loadClass < ClassLoader.findLoadedClass0
+  30 ms MainKt.siren < ImageTypeSpecifier.createBufferedImage
+  30 ms PcKeys.<init>
+  30 ms SideMenuKt.label < InvokerBytecodeGenerator.isStaticallyNameable
+  30 ms RustBuffer.<init> < MethodHandleLongFieldAccessorImpl.getLong
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms InvocationEvent.<init> < AccessController.getStackAccessControlContext
+  30 ms SirenWindowKt.SirenWindow < SunFontManager.getDefaultFontFile
+  30 ms LayoutNode.attach$org_jetbrains_compose_ui_ui < RootNodeOwner.getSnapshotObserver
+the window's thread was held over 50 ms since then: 10 times, 839 ms, longest 144 ms
+  30 ms DroppedKt.dropped < LayoutNode.getZSortedChildren
+  30 ms TableViewKt.TableRow < AnimateAsStateKt.animateFloatAsState
+  30 ms LyricsTimeline.shown
+  30 ms InnerClassLambdaMetafactory.buildCallSite < LambdaProxyClassArchive.findFromArchive
+  30 ms ParagraphLayouter_nonAndroidKt.access$sameValueAs < Float.intBitsToFloat
+  30 ms ShellKt.gone < LruCache.get
+  30 ms ShellKt.gone < Constraints.fitPrioritizingWidth
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms ShellKt.gone < Snapshot.<init>
+  30 ms LiveMark.draw < SnapshotKt.readable
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+label: not tried
+touch: ok, 1 panes, window frame: own
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

@@ -1,0 +1,27 @@
+screen to 1920x1080: said 0
+1500x950 at 1.0: ended with 0 after 92 s
+1500x950 at 1.25: ended with 0 after 91 s
+1500x950 at 1.5: ended with 0 after 91 s
+1920x1080 at 1.0: ended with 0 after 70 s
+1920x1080 at 1.25: ended with 0 after 70 s
+1920x1080 at 1.5: ended with 0 after 70 s
+start 1 of 20: ended with 0 after 15 s
+start 2 of 20: ended with 0 after 14 s
+start 3 of 20: ended with 0 after 14 s
+start 4 of 20: ended with 0 after 14 s
+start 5 of 20: ended with 0 after 14 s
+start 6 of 20: ended with 0 after 14 s
+start 7 of 20: ended with 0 after 14 s
+start 8 of 20: ended with 0 after 14 s
+start 9 of 20: ended with 0 after 14 s
+start 10 of 20: ended with 0 after 14 s
+start 11 of 20: ended with 0 after 14 s
+start 12 of 20: ended with 0 after 14 s
+start 13 of 20: ended with 0 after 14 s
+start 14 of 20: ended with 0 after 14 s
+start 15 of 20: ended with 0 after 13 s
+start 16 of 20: ended with 0 after 14 s
+start 17 of 20: ended with 0 after 13 s
+start 18 of 20: ended with 0 after 14 s
+start 19 of 20: ended with 0 after 14 s
+start 20 of 20: ended with 0 after 14 s

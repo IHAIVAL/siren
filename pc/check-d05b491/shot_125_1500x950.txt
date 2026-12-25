@@ -1,0 +1,52 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.9.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver; the card was lost 1 times: removed (0x887a0005)
+window: 1188x754 dp, 1485x943 px, scale 1.25, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 147, libraries 154, settings 947, library 1013, players 1032, window 1370, own songs 1382, first page 1421 ms; classes read ahead: yes; the last to the first page: 1421 ms
+frames, one stays 15.6 ms on the screen:
+  page: 54 in 8 goes, middle 32.5, 95 % 118.5, longest 258.2 ms, 30 over 31.3 (thread held 0, made 7, drawn 23)
+  scroll: 317 in 6 goes, middle 16.5, 95 % 32.0, longest 47.1 ms, 51 over 31.3 (thread held 0, made 0, drawn 51)
+  still for 56 s: 364 frames; while a song played, 0 s: 0
+  the longest: 258.2 page (held 57.2, made 5.5, drawn 195.5), 119.9 page (held 0.4, made 1.2, drawn 118.2), 118.4 page (held 5.5, made 103.4, drawn 9.5), 112.9 page (held 1.4, made 89.0, drawn 22.5), 90.3 page (held 0.6, made 1.3, drawn 88.4)
+the window's thread was held over 50 ms while it started: 3 times, 912 ms, longest 440 ms
+  120 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms BuiltinClassLoader.loadClass < ClassLoader.findLoadedClass0
+  30 ms PartsKt.<clinit> < Class.initClassName
+  30 ms Direct3DRenderer.drawAndSwap$default < Direct3DRenderer.swap
+  30 ms MainKt.siren < RandomAccessFile.readBytes0
+  30 ms SkiaBackedPaint.setColor < Rgb.<init>
+  30 ms SirenWindowKt.SirenWindow < String.lastIndexOf
+  30 ms Opening.Frame < WrapContentElement.width
+  30 ms SirenWindowKt.SirenWindow < Wrapper.convert
+  30 ms LyricsProvider.name < Memory.getByte
+the window's thread was held over 50 ms since then: 15 times, 1230 ms, longest 257 ms
+  180 ms LostCard._init_ < DirectContextKt._nFlushAndSubmit
+  30 ms NodeCoordinator.updateLayerBlock < ReusableGraphicsLayerScope.reset
+  30 ms SkikoInside.anew < Direct3DRenderer.disposeDevice
+  30 ms Stage.fxState < ClassLoader.defineClass0
+  30 ms LazyLayoutMeasureScopeImpl.compose < CollectionsKt___CollectionsKt.getOrNull
+  30 ms BootstrapMethodInvoker.invoke < BytecodeDescriptor.unparse
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms LayoutNodeDrawScope.drawRect < CanvasDrawScope.configurePaint
+  30 ms ShellKt.gone < RootNodeOwner.onRequestRelayout
+  30 ms Operations.executeAndFlushAllPendingOperations < Applier.apply
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+label: not tried
+touch: ok, 1 panes, window frame: own
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

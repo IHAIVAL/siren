@@ -1,0 +1,52 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.9.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1484x942 dp, 1484x942 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 137, libraries 141, settings 888, library 937, players 959, window 1312, own songs 1342, first page 1400 ms; classes read ahead: yes; the last to the first page: 1400 ms
+frames, one stays 15.6 ms on the screen:
+  page: 61 in 8 goes, middle 31.5, 95 % 126.0, longest 140.0 ms, 31 over 31.3 (thread held 1, made 8, drawn 22)
+  scroll: 299 in 6 goes, middle 16.5, 95 % 32.5, longest 48.1 ms, 51 over 31.3 (thread held 1, made 0, drawn 50)
+  still for 56 s: 376 frames; while a song played, 0 s: 0
+  the longest: 140.0 page (held 0.8, made 73.1, drawn 66.1), 138.0 page (held 0.0, made 0.0, drawn 138.0), 126.9 page (held 0.7, made 1.2, drawn 125.0), 125.6 page (held 1.9, made 111.4, drawn 12.3), 116.6 page (held 67.0, made 16.9, drawn 32.6)
+the window's thread was held over 50 ms while it started: 3 times, 880 ms, longest 448 ms
+  120 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms BuiltinClassLoader.loadClass < ClassLoader.findLoadedClass0
+  30 ms RootNodeOwner.<init> < LayoutNode.<clinit>
+  30 ms SirenWindowKt.SirenWindow < ClassLoader.findLoadedClass0
+  30 ms InvocationEvent.<init> < AccessController.getStackAccessControlContext
+  30 ms SideMenuKt.SideMenu_uDo3WH8 < LambdaProxyClassArchive.findFromArchive
+  30 ms MeasurePassDelegate.onNodePlaced$org_jetbrains_compose_ui_ui < IntOffset.getY
+  30 ms PageHostKt.PageHost
+  30 ms FfiConverterSequenceTypeLyricsProvider.allocationSize
+  30 ms MeasureAndLayoutDelegate.dispatchOnPositionedCallbacks < ArraysKt___ArraysJvmKt.sortWith
+the window's thread was held over 50 ms since then: 17 times, 1259 ms, longest 127 ms
+  30 ms Placeable.access$placeAt < MeasurePassDelegate.onNodePlaced$org_jetbrains_compose_ui_ui
+  30 ms NodeCoordinator.updateLayerBlock < ReusableGraphicsLayerScope.reset
+  30 ms uniffiCallbackInterfacePlayShell.callback
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms UniffiLib.ffi_siren_desktop_rustbuffer_free < SymbolTable.addConstantUtf8
+  30 ms ShellKt.gone < LayoutModifierNodeCoordinator.getTail
+  30 ms DesignKt.Words < CompositionLocalMapKt.read
+  30 ms LyricsViewKt.LyricsPage < ClassLoader.findLoadedClass0
+  30 ms LiveMark.draw < ParagraphKt._nUpdateForegroundPaint
+  30 ms PcDesk.measure < ConstraintsKt.offset
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+label: not tried
+touch: ok, 1 panes, window frame: own
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none
