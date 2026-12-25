@@ -139,7 +139,7 @@
 - **곡의 동영상**은 움직이는 커버가 있을 때(사용자가 넣은 것 포함). Canvas도 같은 길(`ShareClip.of`)이라, PC에 Canvas가 오게 되면(Spotify 웹 로그인, 사용자의 선택을 기다림) 저절로 동영상이 됨.
 - **폰**: `ShareCard`, `ShareMotion`, `ShareClip`, `SharePlaces`가 `ui/commonMain`으로(그대로 옮김, 커밋 하나). 그림 선반은 `ShareShelf.kt` 하나로 폰과 PC가 같이 씀. Android 공유 시트로 보내는 것은 `next/…/share/ShareSend.kt`. 가사 줄의 `mark(menu)`는 폰에서 아무것도 하지 않음. `ShareCardTest`의 파일 쓰기 테스트 하나는 Android 것이라 `ShareSendTest`로 옮김(내용은 그대로).
 - **PC의 글자 배치**(`ui/src/desktopMain/kotlin/android/text/Layout.kt`): `StaticLayout`을 Skia로. 줄 높이는 Android의 것에 맞췄지만 글꼴이 달라 폰과 점 하나까지 같지는 않음.
-- **테스트**: 합친 바탕에서 PC 전체 359개(리눅스와 Windows)와 `ui` 전체 통과. 새 `ShareWindowTest` 10개, 폰의 공유 테스트 21개가 PC 쪽에서도 돎. 폰은 단위 테스트 전체와 공유·가사의 동작 테스트(`SmallMotionShare/Sheets/Back`, `LyricsShot`, `LyricsKeep*`, `BEH_QUICK`)가 통과(합치기 전). 나머지 동작 테스트는 돌리지 않음. 자가 점검(`SelfCheck.share`, `share.txt`): 가사와 클립의 동영상을 Windows에서 만들어 다시 풀어 크기, 장면 수, 길이, 색, 소리 없음을 보고 클립보드를 확인.
+- **테스트**: 합친 바탕에서 PC 전체 359개(리눅스와 Windows)와 `ui` 전체 통과. 그 뒤 YouTube 영상(`2673aa77`)과 합친 것은 PC 전체 382개, 웹 로그인(`8e85afe1`)까지 합친 것은 관련 테스트와 `ui` 전체 280개를 리눅스에서만 봄(Windows 실행은 없음). 새 `ShareWindowTest` 10개, 폰의 공유 테스트 21개가 PC 쪽에서도 돎. 폰은 단위 테스트 전체와 공유·가사의 동작 테스트(`SmallMotionShare/Sheets/Back`, `LyricsShot`, `LyricsKeep*`, `BEH_QUICK`)가 통과(합치기 전). 나머지 동작 테스트는 돌리지 않음. 자가 점검(`SelfCheck.share`, `share.txt`): 가사와 클립의 동영상을 Windows에서 만들어 다시 풀어 크기, 장면 수, 길이, 색, 소리 없음을 보고 클립보드를 확인.
 - **진짜 Windows(CI)에서 본 것**(실행 51728332507, `29474031`, `u1-shots`의 `pc/check-2947403/`의 `share.txt`, `share_window.png`, 만든 MP4 둘): 켠 앱에서 가사 6.2초짜리(1080x1574, 186장)를 0.85초에, 클립 9.6초짜리(288장)를 3.6초에 만듦. 다시 읽으면 장면 수, 길이, 색이 맞고 소리 줄기 없음. 클립보드에 파일과 그림이 같이 들어감. 저장 창과 끌어다 놓기, 다른 앱에 붙는 것은 여기서 볼 수 없었음.
 
 [실기기: 이 커밋이 든 첫 PC 빌드]
