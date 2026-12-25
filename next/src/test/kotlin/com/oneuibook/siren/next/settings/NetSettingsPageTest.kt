@@ -226,7 +226,7 @@ class NetSettingsPageTest {
             r.nodes().first { it.config.getOrNull(SemanticsActions.SetText) != null }.config[SemanticsActions.SetText].action!!.invoke(AnnotatedString("\\\\PC\\Music"))
             r.settle()
             r.tap(r.act.getString(R.string.net_check))
-            assertEquals(listOf(com.oneuibook.siren.next.net.NetMusic.PERMISSION),
+            assertEquals(listOf(com.oneuibook.siren.next.net.NetDevice.PERMISSION),
                 org.robolectric.Shadows.shadowOf(r.act).lastRequestedPermission?.requestedPermissions?.toList())
             app.net.sources.save(NetServer("0a1b2c42", NetServer.SMB, "NAS", "nas", 445, "Music", listOf("")), "pw")
             val l = rig { "net" }
