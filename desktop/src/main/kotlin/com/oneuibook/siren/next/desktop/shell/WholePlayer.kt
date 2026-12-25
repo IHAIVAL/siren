@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,6 +47,7 @@ import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Look
 import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.browse.SquircleShape
+import com.oneuibook.siren.next.desktop.design.AtHand
 import com.oneuibook.siren.next.desktop.design.Chevron
 import com.oneuibook.siren.next.desktop.design.IconButton
 import com.oneuibook.siren.next.desktop.design.KeyName
@@ -89,7 +91,7 @@ internal class WholeSpot(w: Float, h: Float, side: Boolean) {
 /**
  * The playing song over the whole window: at the left its cover, whole, with its mirror on four sides, and under it the one plateau as a
  * card with everything the play bar has; at the right the lyrics or the queue, from under the upper row to the window's foot. Nothing
- * lies along the foot (user 12-24: "전체화면 아래에 깔지말고 왼쪽으로 보내야"), and the way out is always in sight.
+ * lies along the foot (user 12-24: "전체화면 아래에 깔지말고 왼쪽으로 보내야"), and the way out comes where the mouse nears it ([AtHand]).
  */
 @Composable
 internal fun WholePlayer(p: Player, s: PlayerState, time: PlayTime, art: Art?) {
@@ -107,11 +109,13 @@ internal fun WholePlayer(p: Player, s: PlayerState, time: PlayTime, art: Art?) {
                 if (side == PanelTab.QUEUE) QueueView(p, s, Modifier.padding(bottom = 12.dp), now = false)
                 else LyricsSide(p, s, whole = true)
             }
-            Row(Modifier.padding(start = 12.dp, top = 6.dp).kept().height(Sizes.CONTROL.dp).testTag(TAG_WHOLE_CLOSE).hit({ p.shell.whole(false) }, mark = Mark.BUTTON).background(PLATE, SquircleShape).border(1.dp, Color.White.copy(alpha = 0.12f), SquircleShape)
-                .padding(start = 8.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Chevron(Color.White, box = 14)
-                Words(stringResource(R.string.close), ink(13.5f, Color.White, STRONG), Modifier.padding(start = 6.dp))
-                KeyName("Esc", Color.White.copy(alpha = 0.7f), Color.White.copy(alpha = 0.14f), Modifier.padding(start = 8.dp))
+            AtHand(Alignment.TopStart, PaddingValues(start = 12.dp, top = 6.dp, end = 64.dp, bottom = 64.dp), Modifier.kept()) {
+                Row(Modifier.height(Sizes.CONTROL.dp).testTag(TAG_WHOLE_CLOSE).hit({ p.shell.whole(false) }, mark = Mark.BUTTON).background(PLATE, SquircleShape).border(1.dp, Color.White.copy(alpha = 0.12f), SquircleShape)
+                    .padding(start = 8.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Chevron(Color.White, box = 14)
+                    Words(stringResource(R.string.close), ink(13.5f, Color.White, STRONG), Modifier.padding(start = 6.dp))
+                    KeyName("Esc", Color.White.copy(alpha = 0.7f), Color.White.copy(alpha = 0.14f), Modifier.padding(start = 8.dp))
+                }
             }
         }
     }
