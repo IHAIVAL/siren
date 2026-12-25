@@ -39,6 +39,18 @@ class ItemMenuTest {
         assertEquals(listOf("p1", "p3"), f.model.menu.ownPlaylists().map { it.id })
     }
 
+    /** Audit BROWSE1-5: the picker ended at the first 50 of the user's playlists. */
+    @Test fun playlistPickerListsAllMyPlaylists() {
+        val f = Fixtures("menu2b")
+        f.ok("/me", """{"id":"me","display_name":"M"}""")
+        f.model.loadProfile()
+        val others = Fixtures.playlist("p60", "Theirs").put("owner", JSONObject().put("id", "else").put("display_name", "X"))
+        val all = (1..120).map { if (it == 60) others else Fixtures.playlist("p$it", "Mine $it") }
+        f.longList("/me/playlists", all) { it }
+        assertEquals((1..120).filter { it != 60 }.map { "p$it" }, f.model.menu.ownPlaylists().map { it.id })
+        assertEquals("a request a page", 3, f.sent.count { it.startsWith("GET /me/playlists") })
+    }
+
     @Test fun addToPlaylistPostsUrisAndAsksForSignInWhenRefused() {
         val f = Fixtures("menu3")
         val pl = Items.item(Fixtures.playlist("p1", "Mine"))!!

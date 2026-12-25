@@ -16,6 +16,13 @@ const MAX_PAGES: usize = 20;
 /// A playlist holds at most 5,000 songs.
 const PLAYLIST_PAGES: usize = 60;
 
+/// What holds the songs of a next page.
+const NEXT_PAGE: [&str; 3] = [
+    "musicPlaylistShelfContinuation",
+    "musicShelfContinuation",
+    "appendContinuationItemsAction",
+];
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum List {
     LikedSongs,
@@ -88,29 +95,50 @@ impl Catalog {
     /// The songs of the playlist page `browse_id` ("VLPL…") to their end; signed out too, a public one. Only the playlist's
     /// own list: under it YouTube Music goes on with songs it suggests.
     pub fn playlist(&self, browse_id: &str) -> Answer<Read> {
-        let mut out = Read::default();
-        let mut res = self.browse(browse_id)?;
-        let mut names = ["musicPlaylistShelfRenderer", "musicShelfRenderer"];
-        for page in 1.. {
-            let Some(part) = names.iter().find_map(|n| find(&res, n)) else {
-                break;
-            };
+        let mut out = Vec::new();
+        let own = ["musicPlaylistShelfRenderer", "musicShelfRenderer"];
+        let whole = self.pages(self.browse(browse_id)?, own, PLAYLIST_PAGES, |part| {
             let rows = parse::items(Some(part), usize::MAX);
             rows.into_iter()
                 .filter(Item::playable)
-                .for_each(|i| add_new(&mut out.rows, i));
-            let token = parse::continuation(part);
-            out.whole = token.is_empty();
-            if out.whole || page >= PLAYLIST_PAGES {
+                .for_each(|i| add_new(&mut out, i));
+        });
+        Ok(Read {
+            rows: out,
+            whole: whole.unwrap_or(false),
+        })
+    }
+
+    /// Gives `each` the page's own list in `first` (the renderer of `own` that is there) and its next pages, `most` in all;
+    /// whether that was its end, None: there is no such list.
+    pub(super) fn pages(
+        &self,
+        first: Value,
+        own: [&str; 2],
+        most: usize,
+        mut each: impl FnMut(&Value),
+    ) -> Option<bool> {
+        let part = own.iter().find_map(|n| find(&first, n))?;
+        each(part);
+        let mut token = parse::continuation(part);
+        for _ in 1..most {
+            if token.is_empty() {
                 break;
             }
-            match self.more("browse", &token) {
-                Ok(next) => res = next,
-                Err(_) => break,
+            let Ok(next) = self.more("browse", &token) else {
+                return Some(false);
+            };
+            let Some(part) = NEXT_PAGE.iter().find_map(|n| find(&next, n)) else {
+                return Some(false);
+            };
+            each(part);
+            let then = parse::continuation(part);
+            if then == token {
+                return Some(false);
             }
-            names = ["musicPlaylistShelfContinuation", "appendContinuationItemsAction"];
+            token = then;
         }
-        Ok(out)
+        Some(token.is_empty())
     }
 
     /// Read from the account's menu; None when it could not be.

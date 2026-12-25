@@ -124,4 +124,41 @@ class LikedListTest {
         assertEquals(listOf(0), webAsked)
         assertEquals(1, l.wholeReads.get())
     }
+
+    /** Audit SRCA-2: a page may be short of songs with more after it. The web player leaves out a song it can't show, */
+    @Test fun aPageShortOfASongIsNotTheEnd() {
+        val l = LikedList(null, { o -> webAsked += o; page(o).apply {
+            if (o == 0) getJSONArray("items").remove(10)
+            put("next", if (o + 50 < liked.size) "https://api.spotify.com/v1/me/tracks?offset=${o + 50}&limit=50" else JSONObject.NULL)
+        } }, { null }, { wait }, { clock += it }, { clock })
+        val r = l.read()!!
+        assertTrue(r.whole)
+        assertEquals(liked - "s11", r.ids())
+        assertTrue("$webAsked", webAsked.size <= 4)
+    }
+
+    /** and the first page kept here is short of the song whose like was just taken back: the 51st has moved up to be the 50th. */
+    @Test fun aPageAfterALikeTakenBackMissesNoSong() {
+        liked = (1..120).map { "s$it" }
+        val kept = page(0).apply { getJSONArray("items").remove(3); put("total", 119) }
+        liked = liked - "s4"
+        val l = LikedList(null, { o -> webAsked += o; if (o == 0) kept else page(o) }, { null }, { wait }, { clock += it }, { clock })
+        val r = l.read()!!
+        assertTrue(r.whole)
+        assertEquals("all of them, none twice", liked, r.ids())
+    }
+
+    /** A list that was cut so before and kept as whole is read again. */
+    @Test fun aCutListKeptBeforeIsReadAgain() {
+        val f = tmp()
+        val cut = JSONArray().apply { liked.take(49).forEach { put(JSONObject().put("id", it).put("name", "Song $it")) } }
+        f.writeText(JSONObject().put("at", clock).put("total", 120).put("head", "s1").put("whole", true).put("tracks", cut).toString())
+        val r = list(f).read()!!
+        assertTrue(r.whole)
+        assertEquals(liked, r.ids())
+        // (once: the next start takes what is kept)
+        webAsked.clear()
+        assertTrue(list(f).read()!!.unchanged)
+        assertEquals(listOf(0), webAsked)
+    }
 }

@@ -254,6 +254,7 @@ pub fn saved(s: &str) -> Option<Facts> {
             listeners: o.text("li"),
             list_id: o.text("pl"),
             saved: None,
+            whole: true,
             plays: listed(o, "n", |p| Some(p.text("n"))),
         })
     }

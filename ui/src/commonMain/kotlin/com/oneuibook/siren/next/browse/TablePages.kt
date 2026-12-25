@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.browse
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -44,10 +45,14 @@ private fun InCoverColours(cover: String?, content: @Composable () -> Unit) {
 /** An album's, a playlist's, a show's page. */
 @Composable
 internal fun DetailTable(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: PaddingValues, got: Loaded<List<BrowseItem>>, tracks: List<BrowseItem>, liked: Set<String>,
-                         album: Boolean, artist: String, clip: Clip?, notes: AppleMotion.Notes?, onNotes: () -> Unit, does: TableDoes, buttons: List<HeadButton>, retry: () -> Unit) {
+                         album: Boolean, artist: String, clip: Clip?, notes: AppleMotion.Notes?, onNotes: () -> Unit, does: TableDoes, buttons: List<HeadButton>,
+                         /** Stands under the songs that are here when there are more ([total] in all), which [more] reads. */
+                         goesOn: (@Composable (@Composable () -> Unit) -> Unit)?, total: Int, more: () -> Unit, retry: () -> Unit) {
     val cover = item.bigImage ?: item.image ?: tracks.firstNotNullOfOrNull { it.image }
     val shows = DetailLoad.isShow(item)
     val t = rememberTrackTable(remember(tracks, album) { TableSong.of(tracks) { i, it -> if (album && it.trackNumber > 0) it.trackNumber else i + 1 } })
+    // (put in another order or looked through, the rest of the list is read too, as a library list's)
+    androidx.compose.runtime.LaunchedEffect(t.own, tracks.size) { if (!t.own && goesOn != null) more() }
     val first = tracks.firstOrNull { it.artistName == artist && it.artistUri.isNotEmpty() }
     val onArtist: (() -> Unit)? = when {
         !album -> null
@@ -56,16 +61,18 @@ internal fun DetailTable(m: BrowseModel, a: BrowseActions, item: BrowseItem, pad
     }
     val kind = stringResource(when { album -> R.string.search_kind_album; item.type == "audiobook" -> R.string.lib_audiobooks; shows -> R.string.lib_shows; else -> R.string.search_kind_playlist })
     val meta = if (album) AlbumHead.meta(tracks.firstOrNull()?.genres?.firstOrNull(), item.releaseDate.ifEmpty { tracks.firstOrNull()?.releaseDate.orEmpty() }) else ""
-    val facts = listOf(meta, songsLine(tracks, shows)).filter { it.isNotEmpty() }.joinToString(" · ")
+    val length = if (goesOn == null) songsLine(tracks, shows) else if (total > 0) stringResource(if (shows) R.string.n_episodes else R.string.n_tracks, total) else ""
+    val facts = listOf(meta, length).filter { it.isNotEmpty() }.joinToString(" · ")
     val albumOf = artist.ifEmpty { item.subtitle }.takeIf { album }
     val side = TableCols.side(pageW())
     InCoverColours(cover) { TablePage(m, a, item.title, padding, t, does, { it.item.id in liked }, albumOf = albumOf,
-        before = { if (album) places(m, a, item.copy(subtitle = artist.ifEmpty { item.subtitle }, artistName = artist.ifEmpty { item.artistName }), tracks, got is Loaded.Loading) },
+        before = { if (album) places(m, a, item.copy(subtitle = artist.ifEmpty { item.subtitle }, artistName = artist.ifEmpty { item.artistName }), tracks, got is Loaded.Loading || goesOn != null) },
         after = {
             when (got) {
                 Loaded.Loading -> item(key = "wait") { Skeleton.TableRows(DETAIL_STANDINS, side, covers = !album) }
                 is Loaded.Failed -> item(key = "failed") { LoadFailed(got) { retry() } }
-                is Loaded.Ok -> if (tracks.isEmpty()) item(key = "empty") { Caption(stringResource(R.string.empty)) }
+                is Loaded.Ok -> if (goesOn != null) item { Column { goesOn { Skeleton.TableRows(3, side, covers = !album) } } }
+                    else if (tracks.isEmpty()) item(key = "empty") { Caption(stringResource(R.string.empty)) }
             }
         }) {
         DeskHead(t, does, kind, item.title, facts, artist.takeIf { album }.orEmpty().ifEmpty { item.subtitle }, onArtist, buttons, notes?.lead?.replace('\n', ' ').orEmpty(), onNotes) { HeadCover(cover, clip) }

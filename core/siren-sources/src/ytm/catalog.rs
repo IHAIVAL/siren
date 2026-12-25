@@ -27,6 +27,9 @@ pub const VIDEOS: &str = "EgWKAQIQAWoMEAMQBBAJEAoQBRAV";
 /// The Artists filter.
 pub const ARTISTS: &str = "EgWKAQIgAWoKEAMQBBAJEAoQBQ==";
 
+/// How many pages of an album are read at most (100 songs a page or so).
+const ALBUM_PAGES: usize = 20;
+
 /// The requests that only make sense signed in (they change the account or read it).
 const ACCOUNT_ENDPOINTS: &[&str] = &[
     "like/like",
@@ -396,7 +399,7 @@ impl Catalog {
         Ok(shelves.into_iter().flat_map(|s| s.items).collect())
     }
 
-    /// An album, playlist or artist page. An artist page that came back without album shelves (a topic channel) gets them
+    /// An album, playlist or artist page; an album's songs to their end. An artist page that came back without album shelves (a topic channel) gets them
     /// from a search for the artist's name.
     pub fn detail(&self, browse_id: &str, kind: Option<Kind>, fallback_title: &str) -> Answer<Detail> {
         if browse_id.is_empty() || needs_account(browse_id) && !self.signed_in() {
@@ -408,7 +411,13 @@ impl Catalog {
         } else {
             browse_id.to_string()
         };
-        let mut d = parse::detail(&self.browse(&id)?, &id, kind, fallback_title);
+        let res = self.browse(&id)?;
+        let mut d = parse::detail(&res, &id, kind, fallback_title);
+        if kind == Kind::Album {
+            let own = ["musicShelfRenderer", "musicPlaylistShelfRenderer"];
+            let whole = self.pages(res, own, ALBUM_PAGES, |part| parse::more_tracks(&mut d, part));
+            d.whole = whole.unwrap_or(true);
+        }
         if kind == Kind::Artist
             && d.shelves.is_empty()
             && !d.title.is_empty()

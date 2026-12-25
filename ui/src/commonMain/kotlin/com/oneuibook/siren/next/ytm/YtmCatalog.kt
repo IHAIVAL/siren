@@ -109,6 +109,8 @@ data class YtmDetail(
     val saved: Boolean? = null,
     /** How often each of [tracks] was played, in YouTube Music's words; empty when the page doesn't say. */
     val plays: List<String> = emptyList(),
+    /** [tracks] go to the album's end; false: a next page did not come. */
+    val whole: Boolean = true,
 )
 
 /** What YouTube Music tells of a song: its own pages, its album's and its first artist's ([YtmCatalog.facts]). */

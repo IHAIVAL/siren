@@ -445,6 +445,11 @@ fn rows<'a>(o: Option<&'a Value>, name: &str) -> impl Iterator<Item = &'a Value>
     list.iter().filter(|v| v.is_object())
 }
 
+/// How many rows the page `list` has, whatever is in them.
+fn read_in(list: &Value) -> usize {
+    list.array("items").unwrap_or_default().len()
+}
+
 fn count(o: &Value, name: &str, or: usize) -> i32 {
     o.int(name, or as i32)
 }
@@ -733,9 +738,11 @@ pub fn appears_on(o: &Value, limit: i32, offset: i32) -> Read {
     Ok(page(cut(all, limit, offset), total, limit, offset))
 }
 
-fn page_of(items: Vec<Value>, total: i32, limit: i32, offset: i32, next: impl Fn(i32) -> String) -> Value {
-    let end = offset.saturating_add(items.len() as i32);
-    let more = end < total && !items.is_empty();
+/// `read`: how many rows Spotify's own page had, those among them that can't be shown and are not in `items` too: the next
+/// page begins after them all.
+fn page_of(items: Vec<Value>, read: usize, total: i32, limit: i32, offset: i32, next: impl Fn(i32) -> String) -> Value {
+    let end = offset.saturating_add(read as i32);
+    let more = end < total && read > 0;
     Object::new()
         .put("items", Value::Array(items))
         .put("total", total)
@@ -746,13 +753,14 @@ fn page_of(items: Vec<Value>, total: i32, limit: i32, offset: i32, next: impl Fn
 }
 
 fn page(items: Vec<Value>, total: i32, limit: i32, offset: i32) -> Value {
-    page_of(items, total, limit, offset, |_| "open:next".into())
+    let read = items.len();
+    page_of(items, read, total, limit, offset, |_| "open:next".into())
 }
 
 /// A page with the developer API's own "next" address, so that screens that follow it ask the next page (here or there).
-fn page_with_next(items: Vec<Value>, total: i32, limit: i32, offset: i32, base: &str) -> Value {
+fn page_with_next(items: Vec<Value>, read: usize, total: i32, limit: i32, offset: i32, base: &str) -> Value {
     let sep = if base.contains('?') { '&' } else { '?' };
-    page_of(items, total, limit, offset, |end| {
+    page_of(items, read, total, limit, offset, |end| {
         format!("{API}{base}{sep}offset={end}&limit={limit}")
     })
 }
@@ -1001,7 +1009,8 @@ pub fn library_tracks(o: &Value, limit: i32, offset: i32) -> Read {
     };
     let out: Vec<Value> = rows(Some(lib), "items").filter_map(one).collect();
     let total = count(lib, "totalCount", out.len());
-    Ok(page_with_next(out, total, limit, offset, "/me/tracks"))
+    let read = read_in(lib);
+    Ok(page_with_next(out, read, total, limit, offset, "/me/tracks"))
 }
 
 /// One kind of the library list (`libraryV3`): playlists, albums (`{added_at, album}`) or artists.
@@ -1025,7 +1034,8 @@ pub fn library_page(o: &Value, kind: &str, limit: i32, offset: i32, base: &str) 
     // (the list can hold rows of other kinds, such as Liked Songs: the total is the server's count)
     let end = offset.saturating_add(out.len() as i32);
     let total = count(lib, "totalCount", out.len()).max(end);
-    Ok(page_with_next(out, total, limit, offset, base))
+    let read = read_in(lib);
+    Ok(page_with_next(out, read, total, limit, offset, base))
 }
 
 /// A playlist and its content.
@@ -1063,7 +1073,8 @@ pub fn playlist(o: &Value, id: &str, limit: i32, offset: i32) -> Read {
     };
     let total = content.int("totalCount", 0);
     let base = format!("/playlists/{id}/items");
-    let page = page_with_next(playlist_songs(content), total, limit, offset, &base);
+    let read = read_in(content);
+    let page = page_with_next(playlist_songs(content), read, total, limit, offset, &base);
     Ok(out.put("items", page.clone()).put("tracks", page).into())
 }
 
@@ -1071,7 +1082,8 @@ pub fn playlist_items(o: &Value, limit: i32, offset: i32, base: &str) -> Read {
     let (_, content) = playlist_content(o)?;
     let items = playlist_songs(content);
     let total = count(content, "totalCount", items.len());
-    Ok(page_with_next(items, total, limit, offset, base))
+    let read = read_in(content);
+    Ok(page_with_next(items, read, total, limit, offset, base))
 }
 
 // ---- its home (docs/UNIFIED_GAPS_PLAN.md §4) and what it makes for the listener (docs/HOME_MIXES_PLAN.md)
@@ -1364,5 +1376,61 @@ mod tests {
         }
         assert_eq!(o.text("shape"), "{browse:{__typename=NotFound,message:s}}");
         assert!(made_for_you(&json::object(r#"{"errors":[]}"#).unwrap()).is_err());
+    }
+
+    /// `n` rows of a page of songs, those of `hidden` without the song: what is not to be had any more, or not here.
+    fn songs(wrap: &str, n: usize, hidden: &[usize]) -> String {
+        let row = |i: usize| match hidden.contains(&i) {
+            true => format!(r#"{{"{wrap}":{{"data":{{"__typename":"NotFound"}}}}}}"#),
+            false => {
+                format!(r#"{{"{wrap}":{{"data":{{"__typename":"Track","uri":"spotify:track:t{i}","name":"t{i}"}}}}}}"#)
+            }
+        };
+        (0..n).map(row).collect::<Vec<_>>().join(",")
+    }
+
+    /// (audit SRCA-2: the next page was asked for from the row after as many as were left, so a song came twice)
+    #[test]
+    fn the_next_page_begins_after_every_row_of_this_one() {
+        let next = |o: &Value| (o.array("items").unwrap().len(), o.text("next"));
+        let liked = |n, hidden: &[usize], offset| {
+            let rows = songs("track", n, hidden);
+            let o = format!(r#"{{"data":{{"me":{{"library":{{"tracks":{{"totalCount":400,"items":[{rows}]}}}}}}}}}}"#);
+            library_tracks(&json::object(&o).unwrap(), 50, offset).unwrap()
+        };
+        let at = |list: &str, n: i32| format!("{API}{list}?offset={n}&limit=50");
+        assert_eq!(next(&liked(50, &[], 50)), (50, at("/me/tracks", 100)));
+        assert_eq!(next(&liked(50, &[7, 8], 50)), (48, at("/me/tracks", 100)));
+        // (the last page ends the list, whatever it hides)
+        assert_eq!(liked(50, &[7, 49], 350).get("next"), Some(&Value::Null));
+
+        let list = format!(
+            r#"{{"data":{{"playlistV2":{{"__typename":"Playlist","uri":"spotify:playlist:p","content":{{"totalCount":120,"items":[{}]}}}}}}}}"#,
+            songs("itemV2", 50, &[0, 1, 49])
+        );
+        let list = json::object(&list).unwrap();
+        let whole = playlist(&list, "p", 50, 0).unwrap();
+        let of = at("/playlists/p/items", 50);
+        assert_eq!(next(whole.child("items").unwrap()), (47, of.clone()));
+        assert_eq!(
+            next(&playlist_items(&list, 50, 0, "/playlists/p/items").unwrap()),
+            (47, of)
+        );
+
+        // (the sidebar's list has rows of other kinds between the playlists)
+        let mine = format!(
+            r#"{{"data":{{"me":{{"libraryV3":{{"totalCount":70,"items":[{}]}}}}}}}}"#,
+            (0..50)
+                .map(|i| match i {
+                    0 | 1 => r#"{"item":{"data":{"__typename":"PseudoPlaylist"}}}"#.into(),
+                    i => format!(
+                        r#"{{"item":{{"_uri":"spotify:playlist:p{i}","data":{{"__typename":"Playlist","name":"p{i}"}}}}}}"#
+                    ),
+                })
+                .collect::<Vec<String>>()
+                .join(",")
+        );
+        let mine = library_page(&json::object(&mine).unwrap(), "playlist", 50, 0, "/me/playlists").unwrap();
+        assert_eq!(next(&mine), (48, at("/me/playlists", 50)));
     }
 }

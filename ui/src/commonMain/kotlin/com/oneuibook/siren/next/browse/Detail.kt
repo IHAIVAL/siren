@@ -55,21 +55,27 @@ object DetailLoad {
     fun isAlbum(it: BrowseItem) = it.type == "album" || it.uri.startsWith("spotify:album:")
     fun isShow(it: BrowseItem) = it.type == "show" || it.type == "audiobook"
 
-    fun tracks(s: SpotifyBrowse, it: BrowseItem): List<BrowseItem> = when {
-        isAlbum(it) -> album(s, it)
-        isShow(it) -> Items.of(s.page(if (it.type == "audiobook") "/audiobooks/${it.id}/chapters?limit=50" else "/shows/${it.id}/episodes?limit=50"))
+    /** All of them, or throws. */
+    fun tracks(s: SpotifyBrowse, it: BrowseItem): List<BrowseItem> = first(s, it).all().songs
+
+    /** The first page of them. */
+    fun first(s: SpotifyBrowse, it: BrowseItem): SongPart = when {
+        isAlbum(it) -> albumFirst(s, it)
+        isShow(it) -> (if (it.type == "audiobook") "/audiobooks/${it.id}/chapters" else "/shows/${it.id}/episodes").let { at -> SongPart.of(s.get("$at?limit=50"), at, s::get) }
         else -> playlist(s, it)
     }
 
+    fun album(s: SpotifyBrowse, it: BrowseItem): List<BrowseItem> = albumFirst(s, it).all().songs
+
     /** An album's songs carry no pictures or album: they get the album's (so rows, the player and the ✓ have them). */
-    fun album(s: SpotifyBrowse, it: BrowseItem): List<BrowseItem> {
+    private fun albumFirst(s: SpotifyBrowse, it: BrowseItem): SongPart {
         val o = s.get("/albums/${it.id}")
-        val first = Items.of((o.optJSONObject("tracks") ?: o.optJSONObject("items"))?.optJSONArray("items"))
-        val all = if (first.isEmpty()) Items.of(s.page("/albums/${it.id}/tracks?limit=50")) else first
+        val at = "/albums/${it.id}/tracks"
+        val first = (o.optJSONObject("tracks") ?: o.optJSONObject("items"))?.takeIf { l -> Items.of(l.optJSONArray("items")).isNotEmpty() } ?: s.get("$at?limit=50")
         val img = Items.image(o, 300) ?: it.image
         // (b83 album page: the year and genre line under the names reads them from the songs)
         val genres = o.optJSONArray("genres")?.let { g -> (0 until g.length()).mapNotNull { g.optString(it).ifEmpty { null } } }.orEmpty()
-        return all.map { t -> t.copy(image = t.image ?: img, albumUri = t.albumUri.ifEmpty { it.uri }, albumName = t.albumName.ifEmpty { o.optString("name") },
+        return SongPart.of(first, at, s::get) { t -> t.copy(image = t.image ?: img, albumUri = t.albumUri.ifEmpty { it.uri }, albumName = t.albumName.ifEmpty { o.optString("name") },
             releaseDate = t.releaseDate.ifEmpty { o.optString("release_date") }, genres = t.genres.ifEmpty { genres }) }
     }
 
@@ -82,26 +88,30 @@ object DetailLoad {
     }
 
     /** "items" since 2026 ("tracks" before); the playlist's own page of entries when the object has none. */
-    fun playlist(s: SpotifyBrowse, it: BrowseItem): List<BrowseItem> {
+    fun playlist(s: SpotifyBrowse, it: BrowseItem): SongPart {
         val o = runCatching { s.get("/playlists/${it.id}") }.getOrNull()
-        val a = (o?.optJSONObject("items") ?: o?.optJSONObject("tracks"))?.optJSONArray("items")
+        val at = "/playlists/${it.id}/items"
+        val list = o?.optJSONObject("items") ?: o?.optJSONObject("tracks")
+        val a = list?.optJSONArray("items")
+        // (the pages after the first are asked of whom the first one is, see A11 below)
+        fun web(p: String) = s.web(p, true) ?: throw ApiError(0, "no answer")
         // (0.0.14 b63, "Your Top Songs 2026" "아직 아무것도 없어요": an empty first page of a playlist that says it has
         // songs, or of one that is not mine, is read again below, not shown as an empty playlist)
-        val total = (o?.optJSONObject("items") ?: o?.optJSONObject("tracks"))?.optInt("total", -1) ?: -1
-        if (a != null && (a.length() > 0 || (total == 0 && readable(s, o!!)))) return Items.of(a)
+        val total = list?.optInt("total", -1) ?: -1
+        if (a != null && (a.length() > 0 || (total == 0 && readable(s, o!!)))) return SongPart.of(list, at, if (readable(s, o!!)) s::get else { p -> s.web(p, true) ?: s.get(p) })
         // (API diet A11, Feb 2026 development mode: a playlist's songs are read only for playlists I made or edit with
         // others; someone else's is not asked of the developer API at all (old Spotify's 0-call filter). Spotify's web
         // player reads them (PORT_PLAN P6); when it cannot, the page says so.)
         if (o != null && !readable(s, o)) {
-            val web = s.web("/playlists/${it.id}/items?limit=50", true)?.optJSONArray("items")
-            if (web != null && web.length() > 0) return Items.of(web)
+            val web = s.web("$at?limit=50", true)
+            if ((web?.optJSONArray("items")?.length() ?: 0) > 0) return SongPart.of(web, at, ::web)
             throw ApiError(403, "someone else's playlist", "not_own_playlist")
         }
         // (Feb 2026: at most 50 per page on /playlists/{id}/items)
         val id = it.id
         // (b63 self test: Spotify's own mixes, "Your Top Songs 2026", are refused by the developer API and come back empty
         // from a web player not signed in: said so, with the web player's sign-in, never shown as an empty playlist)
-        return runCatching { Items.of(s.page("/playlists/$id/items?limit=50")) }.recoverCatching { Items.of(s.page("/playlists/$id/tracks?limit=50")) }
+        return runCatching { SongPart.of(s.get("$at?limit=50"), at, s::get) }.recoverCatching { SongPart.of(s.get("/playlists/$id/tracks?limit=50"), at, s::get) }
             .getOrElse { e ->
                 if (o == null && e is ApiError && e.code in setOf(403, 404)) throw ApiError(403, "Spotify's own playlist", "not_own_playlist")
                 throw e
@@ -120,15 +130,27 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
     // header fills in what the card that opened it didn't have)
     val ytm = com.oneuibook.siren.next.ytm.Ytm.isYtm(opened)
     val ytmPage = if (ytm) rememberYtmPage(opened, attempt) else null
-    val got = ytmPage?.map { it.songs } ?: rememberLoaded(m.spotify, opened.uri to attempt) { DetailLoad.tracks(m.spotify, opened) }
+    // (Spotify's are read a page at a time: [list] has what came after the first one)
+    val first = if (ytm) null else rememberLoaded(m.spotify, opened.uri to attempt) { DetailLoad.first(m.spotify, opened) }
+    val list = remember(opened.uri) { SongList(m) }
+    androidx.compose.runtime.SideEffect { list.first = (first as? Loaded.Ok)?.value }
+    val part = (first as? Loaded.Ok)?.value?.let(list::from)
+    val got = ytmPage?.map { it.songs } ?: first!!.map { list.from(it).songs }
+    val whole = if (ytm) (ytmPage as? Loaded.Ok)?.value?.whole != false else part?.whole != false
+    // (what stands under the songs that are here while there are more)
+    val goesOn: (@Composable (@Composable () -> Unit) -> Unit)? = if (whole) null else if (part != null) ({ stand -> SongsGoOn(list, part, stand) })
+        else ({ LoadFailed(Loaded.Failed(0, "")) { attempt++ } })
+    fun all(use: (List<BrowseItem>) -> Unit) { if (!ytm) list.all(use) else if (whole) use((ytmPage as? Loaded.Ok)?.value?.songs.orEmpty()) else { m.menu.say(R.string.load_failed); attempt++ } }
     val item = (ytmPage as? Loaded.Ok)?.value?.head ?: opened
     val ytmAbout = (ytmPage as? Loaded.Ok)?.value?.about.orEmpty()
     val tracks = (got as? Loaded.Ok)?.value.orEmpty()
     if (tracks.isNotEmpty() && !ytm) PageEffect(tracks) { m.liked.check(tracks.filter { it.isTrack }.map { it.id }) }
     // ([order]: a table's own order of them, or only what was found in it)
-    fun play(i: Int, shuffle: Boolean = false, order: List<Int>? = null) {
-        if (tracks.isEmpty()) return
-        @Suppress("NAME_SHADOWING") val tracks = order?.map { tracks[it] } ?: tracks
+    fun play(i: Int, shuffle: Boolean = false, order: List<Int>? = null, of: List<BrowseItem> = tracks) {
+        if (of.isEmpty()) return
+        // (a shuffle is of all the songs, those not read yet too)
+        if (shuffle && order == null && !whole) { all { play(0, true, it.indices.toList(), it) }; return }
+        @Suppress("NAME_SHADOWING") val tracks = order?.map { of[it] } ?: of
         if (ytm) {
             // (the page's songs from YouTube Music's stream, the rest of the page as the queue)
             val songs = tracks.map { com.oneuibook.siren.next.ytm.Ytm.ytmItem(it) }
@@ -136,7 +158,7 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
             return
         }
         val uris = tracks.map { it.uri }
-        if (shuffle) a.playUris(uris.shuffled(), 0) else if (order != null) a.playUris(uris, i) else a.playContext(item.uri, uris.getOrNull(i), uris, i)
+        if (shuffle) a.playUris(SongPart.shuffled(tracks), 0) else if (order != null) a.playUris(uris, i) else a.playContext(item.uri, uris.getOrNull(i), uris, i)
     }
     var pageMenu by remember { mutableStateOf(false) }
     // (b83 item 7, user 12-12 "움직이는 커버 여기서도 보여야하는데": Apple Music's moving cover of the same album, matched by
@@ -177,14 +199,16 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
         }
     }
     // (an album's songs come without the album's picture and name)
-    fun addAll() {
+    fun addAll() = all { l ->
         val album = DetailLoad.isAlbum(item)
-        val songs = tracks.filter { it.isTrack || ItemMenu.isYtmSong(it) }.map { t ->
+        val songs = l.filter { it.isTrack || ItemMenu.isYtmSong(it) }.map { t ->
             t.copy(image = t.image ?: item.image, albumName = t.albumName.ifEmpty { if (album) item.title else "" },
                 albumUri = t.albumUri.ifEmpty { if (album) item.uri else "" })
         }
         m.menu.sharing = SharePick(songs, item.title, item.image)
     }
+    // (an album has a page or two more at most, and is told from others by all of its songs: read at once)
+    if (isAlbum && part != null && !part.whole) SongsNear(list, part)
     val table = tabled()
     if (table) {
         // (what the last answers of Spotify say of it, if they do: a page opened asks nothing more for its ♡)
@@ -199,9 +223,9 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
                 else if (save != null) add(HeadButton(if (save.first) BIcon.HEART_FILL else BIcon.HEART, stringResource(if (save.first) R.string.ytm_album_unsave else R.string.ytm_album_save), TAG_DESK_LIKE, save.first, save.second))
                 if (sharable && !DetailLoad.isShow(item)) add(HeadButton(BIcon.PLUS, stringResource(R.string.upl_add_all), TAG_ALBUM_ADD) { addAll() })
                 add(HeadButton(BIcon.MORE, stringResource(R.string.a11y_more), TAG_DESK_MORE) { pageMenu = true })
-            }) { attempt++ }
+            }, goesOn, part?.total ?: -1, { if (part != null && list.failed == null) list.more() }) { attempt++ }
     } else if (isAlbum) AlbumBody(m, a, item, padding, got, tracks, liked, albumArtist, motionClip, albumNotes, { notesOpen = true },
-        { i, sh -> play(i, sh) }, if (sharable || spotifyAlbum || ytm) ({ pageMenu = true }) else null, { attempt++ })
+        { i, sh -> play(i, sh) }, if (sharable || spotifyAlbum || ytm) ({ pageMenu = true }) else null, goesOn, { attempt++ })
     else PlainPageFrame(m, item, padding, if (bringable || (sharable && !DetailLoad.isShow(item))) ({ pageMenu = true }) else null, { play(0) }, { play(0, true) }) { wide ->
         when (got) {
             Loaded.Loading -> item { Box(wide) { Skeleton.TrackRows(DETAIL_STANDINS, numbered = DetailLoad.isAlbum(item) || item.type == "audiobook") } }
@@ -212,8 +236,12 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
             is Loaded.Ok -> {
                 if (tracks.isEmpty()) item { Caption(ctx.getString(R.string.empty)) }
                 val numbered = DetailLoad.isAlbum(item) || item.type == "audiobook"
-                itemsIndexed(tracks, key = { i, t -> "$i:${t.uri}" }) { i, t -> TrackRow(t, t.id in liked, { play(i) }, if (numbered) i + 1 else 0) }
-                if (tracks.isNotEmpty()) item {
+                itemsIndexed(tracks, key = { i, t -> "$i:${t.uri}" }) { i, t ->
+                    if (part != null && !part.whole && i == tracks.size - SONGS_AHEAD) SongsNear(list, part)
+                    TrackRow(t, t.id in liked, { play(i) }, if (numbered) i + 1 else 0)
+                }
+                if (goesOn != null) item { Column(wide) { goesOn { Skeleton.TrackRows(3, numbered = numbered) } } }
+                else if (tracks.isNotEmpty()) item {
                     val mins = tracks.sumOf { it.durationMs } / 60000
                     Box(wide) { Caption(ctx.getString(if (DetailLoad.isShow(item)) R.string.n_episodes else R.string.n_tracks, tracks.size) + " · " + ctx.getString(R.string.n_minutes, mins)) }
                 }
@@ -275,7 +303,7 @@ private fun ytmAlbumRows(m: BrowseModel, a: BrowseActions, item: BrowseItem, pag
 @Composable
 private fun AlbumBody(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: PaddingValues, got: Loaded<List<BrowseItem>>, tracks: List<BrowseItem>,
                       liked: Set<String>, albumArtist: String, clip: com.oneuibook.siren.next.art.Clip?, notes: com.oneuibook.siren.next.art.AppleMotion.Notes?,
-                      onNotes: () -> Unit, play: (Int, Boolean) -> Unit, onAdd: (() -> Unit)?, retry: () -> Unit) {
+                      onNotes: () -> Unit, play: (Int, Boolean) -> Unit, onAdd: (() -> Unit)?, goesOn: (@Composable (@Composable () -> Unit) -> Unit)?, retry: () -> Unit) {
     val ctx = LocalContext.current
     val cover = item.bigImage ?: item.image ?: tracks.firstNotNullOfOrNull { it.image }
     val first = tracks.firstOrNull { it.artistName == albumArtist && it.artistUri.isNotEmpty() }
@@ -293,7 +321,7 @@ private fun AlbumBody(m: BrowseModel, a: BrowseActions, item: BrowseItem, paddin
         if (menu != null && !ytm) RoundBarButton(BIcon.MORE_V, "more") { menu(item) }
         else if (ytm && onAdd != null) RoundBarButton(BIcon.MORE_V, "more") { onAdd() }
     }, pad = SidePage.SONG_PAD) { form ->
-        places(m, a, item.copy(subtitle = albumArtist.ifEmpty { item.subtitle }, artistName = albumArtist.ifEmpty { item.artistName }), tracks, got is Loaded.Loading,
+        places(m, a, item.copy(subtitle = albumArtist.ifEmpty { item.subtitle }, artistName = albumArtist.ifEmpty { item.artistName }), tracks, got is Loaded.Loading || goesOn != null,
             lean = form.lean, modifier = form.item)
         when (got) {
             Loaded.Loading -> item { Box(form.item) { Skeleton.AlbumRows(DETAIL_STANDINS, form.wide) } }
@@ -305,7 +333,8 @@ private fun AlbumBody(m: BrowseModel, a: BrowseActions, item: BrowseItem, paddin
                         AlbumHead.Song(t, t.trackNumber.takeIf { n -> n > 0 } ?: (i + 1), t.id in liked, albumArtist, w, timed) { play(i, false) }
                     }
                 }
-                if (tracks.isNotEmpty()) item {
+                if (goesOn != null) item { Column(form.item) { goesOn { Skeleton.AlbumRows(3, form.wide) } } }
+                else if (tracks.isNotEmpty()) item {
                     val mins = tracks.sumOf { it.durationMs } / 60000
                     Box(form.item) { Caption(ctx.getString(R.string.n_tracks, tracks.size) + " · " + ctx.getString(R.string.n_minutes, mins)) }
                 }
@@ -498,6 +527,9 @@ private object PlainHead {
         buttons = { play, _, _ -> if (play != null) Low(play, onPlay, onShuffle, onMore) else Buttons(onPlay, onShuffle, onMore, Modifier) },
         notes = null)
 }
+
+/** The next page of songs is asked for so many rows before the end of what is here. */
+private const val SONGS_AHEAD = 8
 
 /** How many song rows stand in while a list or an album loads: about a screen of them. */
 internal const val DETAIL_STANDINS = 10

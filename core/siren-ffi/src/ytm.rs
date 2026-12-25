@@ -77,6 +77,7 @@ pub struct YtmDetail {
     pub list_id: String,
     pub saved: Option<bool>,
     pub plays: Vec<String>,
+    pub whole: bool,
 }
 
 #[uniffi::remote(Record)]
