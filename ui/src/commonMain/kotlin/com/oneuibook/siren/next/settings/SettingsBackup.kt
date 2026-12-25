@@ -5,6 +5,7 @@ import com.oneuibook.siren.next.core.JsonIn
 import com.oneuibook.siren.next.core.JsonIn.Kind
 import com.oneuibook.siren.next.core.ffi.fileMerge
 import com.oneuibook.siren.next.core.wire
+import com.oneuibook.siren.next.keep.swapIn
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -59,6 +60,8 @@ class SettingsBackup(
         private val OWN = setOf(
             // Siren 링크: two devices with one id take each other for themselves, and neither lists the other
             "link_id", "link_name",
+            // whether this PC waits for others to come to it (it opens a port, and Windows asks about that)
+            "link_listen",
             // the queue it played last and what was heard on it (a song of the phone is a number that is another song elsewhere)
             "mixed_queue", "home_seen", "home_heard_app", "home_heard_all",
             // the signed-in accounts: likes not yet sent, what is known of their likes, who they are, what they were told
@@ -175,7 +178,8 @@ class SettingsBackup(
                 dir.mkdirs()
                 val tmp = File(dir, target.name + ".part")
                 tmp.writeText(text)
-                if (tmp.renameTo(target)) n++ else tmp.delete()
+                // (over the one that is there: renameTo does not on Windows)
+                if (runCatching { tmp.swapIn(target) }.isSuccess) n++ else tmp.delete()
             }
         }
         r.endObject()
