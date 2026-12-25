@@ -704,10 +704,41 @@ mod tests {
             stopped: AtomicBool,
         }
 
+        /// The video in pieces as heavy as a real one: [`PIECE`] more bytes, which are nothing, behind the pictures of each.
+        fn heavy() -> Vec<u8> {
+            let was = std::fs::read(clip("wide_pieces.mp4")).unwrap();
+            let word = |b: &[u8], at: usize| u32::from_be_bytes(b[at..at + 4].try_into().unwrap()) as usize;
+            let (mut now, mut at) = (Vec::new(), 0);
+            while at < was.len() {
+                let size = word(&was, at);
+                let mut part = was[at..at + size].to_vec();
+                let mut more = |i: usize| {
+                    let n = (word(&part, i) + PIECE) as u32;
+                    part[i..i + 4].copy_from_slice(&n.to_be_bytes());
+                };
+                match &was[at + 4..at + 8] {
+                    b"sidx" => {
+                        let first = if was[at + 8] == 0 { 32 } else { 40 };
+                        (first..size).step_by(12).for_each(more);
+                    }
+                    b"mdat" => {
+                        more(0);
+                        part.resize(size + PIECE, 0);
+                    }
+                    _ => {}
+                }
+                now.extend(part);
+                at += size;
+            }
+            now
+        }
+
+        const PIECE: usize = 1 << 20;
+
         impl Memory {
-            fn of(name: &str) -> Arc<Self> {
+            fn new() -> Arc<Self> {
                 Arc::new(Self {
-                    bytes: std::fs::read(clip(name)).unwrap(),
+                    bytes: heavy(),
                     asked: Mutex::default(),
                     from: Mutex::new(u64::MAX),
                     free: Condvar::new(),
@@ -762,7 +793,7 @@ mod tests {
 
         #[test]
         fn in_memory_and_in_pieces() {
-            let m = Memory::of("wide_pieces.mp4");
+            let m = Memory::new();
             let t = Instant::now();
             let c = Clip::open_bytes(m.clone()).unwrap();
             println!("PROBE opened after {:?}, {:?}", t.elapsed(), c.size());
@@ -782,7 +813,7 @@ mod tests {
 
         #[test]
         fn another_place_in_pieces() {
-            let m = Memory::of("wide_pieces.mp4");
+            let m = Memory::new();
             let c = Clip::open_bytes(m.clone()).unwrap();
             c.next().unwrap();
             m.said("opening and one");
@@ -813,8 +844,8 @@ mod tests {
 
         #[test]
         fn bytes_that_come_late() {
-            let m = Memory::of("wide_pieces.mp4");
-            m.hold(30_000);
+            let m = Memory::new();
+            m.hold(3 << 20);
             let (c, late) = (Clip::open_bytes(m.clone()), m.clone());
             println!("PROBE late: open {:?}", c.as_ref().map(|c| c.size()));
             let c = c.unwrap();
@@ -844,8 +875,8 @@ mod tests {
 
         #[test]
         fn bytes_that_stop() {
-            let m = Memory::of("wide_pieces.mp4");
-            m.hold(30_000);
+            let m = Memory::new();
+            m.hold(3 << 20);
             let c = Clip::open_bytes(m.clone()).unwrap();
             let d = c.clone();
             let waits = std::thread::spawn(move || {
@@ -867,9 +898,9 @@ mod tests {
             drop(c);
             println!("PROBE stop: let go of in {:?}", t.elapsed());
             // (let go of while it waits)
-            let m = Memory::of("wide_pieces.mp4");
+            let m = Memory::new();
             let c = Clip::open_bytes(m.clone()).unwrap();
-            m.hold(10_000);
+            m.hold(6 << 20);
             c.seek(40_000).unwrap();
             let free = m.clone();
             std::thread::spawn(move || {
