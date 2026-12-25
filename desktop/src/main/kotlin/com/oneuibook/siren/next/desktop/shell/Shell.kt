@@ -94,7 +94,7 @@ internal const val TAG_EDGE = "pc_panel_edge"
  */
 @Composable
 fun PcShell(app: PcApp, full: Boolean = false, menus: MenuHost = remember { MenuHost() }, top: @Composable BoxScope.() -> Unit = {}) =
-    CompositionLocalProvider(LocalContext provides app, LocalDesk provides app.desk, LocalMenus provides menus) { key(app.language.now) { app.desk.Fields { Root(app, full, menus, top) } } }
+    CompositionLocalProvider(LocalContext provides app, LocalDesk provides app.desk, LocalMenus provides menus) { key(app.language.now, app.shell.anew) { app.desk.Fields { Root(app, full, menus, top) } } }
 
 @Composable
 private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable BoxScope.() -> Unit) {
@@ -108,6 +108,10 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
     // (first on the way back's list, so last asked: with nothing left to close, to where the user was before)
     BackHandler(app.trail.hasBack) { app.trail.back() }
     LaunchedEffect(app) { snapshotFlow { app.trail.place() }.collect { app.trail.seen(); FrameStats.moveTouched("page") } }
+
+    // (Siren 링크: the device driven from here went away; the player that covers the window showed that one)
+    val left by app.link.remote.left.collectAsState()
+    LaunchedEffect(left) { if (left) { app.link.remote.leftSeen(); shell.leave() } }
 
     val theme by m.app.theme.collectAsState()
     val accent by m.app.accentKey.collectAsState()

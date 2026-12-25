@@ -127,6 +127,14 @@ class AtHandTest : PcWindowRig() {
         assertEquals(1, left)
         click(at.center.x, at.center.y, false)
         assertEquals("the mouse's", 2, left)
+        // (over the player that fills the window too, whose own ground takes presses)
+        EventQueue.invokeAndWait { app.shell.whole(true) }
+        shot("hand_full_whole", 0.6f)
+        click(at.center.x, at.center.y, false)
+        assertEquals("over the whole window's player", 3, left)
+        press(TAG_WHOLE_CLOSE)
+        shot("hand_full_whole_out", 0.6f)
+        assertFalse(app.shell.whole)
     }
 
     /** With [type] a finger's: what a tap is in this rig. */

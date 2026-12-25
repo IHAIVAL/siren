@@ -24,7 +24,6 @@ import com.oneuibook.siren.next.lyrics.Loose
 import com.oneuibook.siren.next.lyrics.Lyrics
 import com.oneuibook.siren.next.lyrics.LyricsHttp
 import com.oneuibook.siren.next.lyrics.LyricsLink
-import com.oneuibook.siren.next.lyrics.LyricsPins
 import com.oneuibook.siren.next.lyrics.LyricsQuery
 import com.oneuibook.siren.next.lyrics.LyricsStore
 import com.oneuibook.siren.next.lyrics.LyricsText
@@ -39,6 +38,7 @@ import com.oneuibook.siren.next.lyrics.TransMemory
 import com.oneuibook.siren.next.lyrics.YouTube
 import com.oneuibook.siren.next.playback.MediaClips
 import com.oneuibook.siren.next.settings.Looks
+import com.oneuibook.siren.next.spotify.SpotifyOpen
 import com.oneuibook.siren.next.spotify.UpNext
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
@@ -64,9 +64,21 @@ internal fun PcApp.makeArt() {
     art.artOf = { t -> myMotion.coverKey(t) }
     art.wideOf = { key -> myMotion.wideFile(key)?.let { folders.picture("file://" + it.path, TrackArtStore.MAX_COVER_PX) } }
     Images.swap = { u -> myMotion.albumCover(u) }
-    // (Canvas comes with a stage of its own)
-    canvas = CanvasStore(File(cacheDir, CanvasStore.DIR), io, { null }, { CanvasStore.Mode.OFF }, { false })
+    makeCanvas()
     makeApple()
+}
+
+/** Spotify's Canvas clips, as the phone's SirenApp has them; their addresses come from Spotify's own web page ([SpotifyOpen]). */
+private fun PcApp.makeCanvas() {
+    canvas = CanvasStore(File(cacheDir, CanvasStore.DIR), one("siren-canvas"),
+        ask = { uri -> SpotifyOpen.canvas(uri)?.let { CanvasStore.Answer(it.url, it.url == null && it.raw.isNotEmpty() && !it.type.startsWith("IMAGE", true)) } },
+        // (none is asked for where nothing could show it)
+        mode = { if (MediaClips.engine == null) CanvasStore.Mode.OFF else CanvasStore.Mode.of(prefs.getString(CanvasStore.PREF, null)) },
+        metered = { false },
+        likedDir = File(filesDir, CanvasStore.LIKED_DIR),
+        recordFile = File(filesDir, CanvasStore.RECORD),
+        // (a YouTube Music song's is the same song's on Spotify)
+        spotifyOf = { t -> sameSong.spotifyOf(t) })
 }
 
 /** Apple Music's moving covers and its words of the albums, found without a sign-in: the phone's SirenApp, line for line. */
@@ -119,7 +131,6 @@ internal fun PcApp.makeLyrics() {
     // (another version's lyrics where nothing has any)
     val loose = Loose(pick.providers, enabled = { prefs.getBoolean(Loose.PREF, true) })
     // (lyrics linked by hand are the user's, not the cache's)
-    val pins = LyricsPins(File(filesDir, "lyrics_pin"))
     LyricsTitle.file = File(filesDir, LyricsTitle.FILE)
     LyricsTitle.lookup = LyricsTitle.Lookup(Genius(http), { "genius" in browse.lyrics.asked(sync = false) }, pick.providers.firstOrNull { it.id == "netease" }, pick.providers.firstOrNull { it.id == "qq" })
     TransMemory.file = File(filesDir, TransMemory.FILE)
@@ -150,7 +161,7 @@ internal fun PcApp.makeLyrics() {
     lyrics = LyricsStore(File(cacheDir, "lyrics"), one("siren-lyrics"), { q, key ->
         LyricsTrail.begin(key)
         laid(q, key, FileWords.first(fileWords(q, wantKo())) { pick.find(q, wantKo(), syncIds(), key) })
-    }, pinned = { id -> pins.shown(id.value) }, forget = { fill.forget(it); ttmlMisses.forget(it) }, pinnedTrack = { t -> lyricsLink.shown(t) }, aheadIo = one("siren-lyrics-ahead"),
+    }, pinned = { id -> lyricPins.shown(id.value) }, forget = { fill.forget(it); ttmlMisses.forget(it) }, pinnedTrack = { t -> lyricsLink.shown(t) }, aheadIo = one("siren-lyrics-ahead"),
         // (a song kept with another's lyrics asks Apple alone again)
         first = pick.first(::syncIds, ::wantKo, own = { q -> fileWords(q, wantKo()) != null }, lay = ::laid))
     val madePron = MadePron(lyrics, one("siren-lyrics-sound"), TransMemory::open) { PcLanguage.korean && browse.lyrics.online() }
@@ -161,7 +172,7 @@ internal fun PcApp.makeLyrics() {
             Track(TrackId.of(Source.SPOTIFY, w.uri.removePrefix("spotify:track:")), w.title, w.artist, w.album, if (t.durationMs > 0) t.durationMs else w.durationMs, w.art ?: t.artUrl, albumId = w.albumId)
         } ?: t
     }
-    lyricsLink = LyricsLink(pins, pick.providers, Namuwiki(http, null), Genius(http), http, io,
+    lyricsLink = LyricsLink(lyricPins, pick.providers, Namuwiki(http, null), Genius(http), http, io,
         auto = { q -> FileWords.first(fileWords(q, wantKo())) { pick.find(q, wantKo(), syncIds()) } },
         wantKo = ::wantKo,
         pastedLabel = { getString(R.string.lyrics_src_pasted) },

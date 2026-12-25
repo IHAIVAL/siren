@@ -26,10 +26,12 @@ internal fun settingsOf(app: PcApp, guide: Boolean): Map<Part, List<Settings>> {
     return linkedMapOf(
         Part.ACCOUNTS to listOf(
             Settings(R.string.nav_source_spotify, Setting.Own(R.string.set_spotify_account, R.string.connect_spotify, R.string.reconnect, R.string.logout, R.string.guide_title) { SpotifyAccount(app, guide) }),
-            Settings(R.string.nav_source_ytm, Setting.Own(R.string.set_ytm_account, R.string.ytm_signin, R.string.logout) { YtmAccount(app) })),
+            *spotifyWebRows().toTypedArray(),
+            Settings(R.string.nav_source_ytm, Setting.Own(R.string.set_ytm_account, R.string.ytm_signin, R.string.logout) { YtmAccount(app) })) + statsRows(app),
         Part.GENERAL to generalRows(app),
         Part.FOLDERS to listOf(Settings(null, Setting.Own(R.string.pc_folders, R.string.pc_folder_add, R.string.pc_read_again, R.string.pc_folders_note) { MusicFolders(app) })) + serverRows(app) +
             Settings(null, Setting.Switch(PcLibrary.MERGE, true, R.string.merge_discs, R.string.merge_discs_note) { app.folders.regroup() }),
+        Part.LINK to linkRows(app),
         Part.PLAYBACK to listOf(
             Settings(R.string.play_order, Setting.Own(R.string.play_order, R.string.play_order_note) { PlaysFrom(app) },
                 Setting.Switch(YtmFallback.PREF, true, R.string.fallback_mode, if (YtmAuth.signedIn) R.string.fallback_mode_note else R.string.fallback_needs_ytm, heard)),
@@ -52,9 +54,9 @@ internal fun settingsOf(app: PcApp, guide: Boolean): Map<Part, List<Settings>> {
         Part.WINDOW to listOf(Settings(null,
             Setting.Switch(PcTray.KEEP, false, R.string.pc_close_to_tray, R.string.pc_close_to_tray_note),
             Setting.Switch(Touch.AS_FINGER, false, R.string.pc_mouse_finger, R.string.pc_mouse_finger_note))),
-        Part.STORAGE to storageRows(app),
+        Part.STORAGE to storageRows(app) + backupRows(app),
         Part.ABOUT to listOf(
-            Settings(null, Setting.Own(R.string.version, R.string.pc_report, R.string.pc_report_note) { ThisSiren(app) }),
+            Settings(null, Setting.Own(R.string.version, R.string.pc_report, R.string.pc_report_note) { ThisSiren(app) }, *newsRows(app)),
             Settings(R.string.upd_group, Setting.Own(R.string.upd_check, R.string.upd_group, R.string.upd_auto, R.string.pc_update_note) { Updates(app) }),
             Settings(null, Setting.Own(R.string.pc_place, R.string.pc_leave_row, R.string.pc_place_note) { Place(app) }),
             Settings(R.string.licenses, Setting.Own(R.string.licenses, R.string.licenses_note, R.string.licenses_list, R.string.licenses_source, R.string.about_note) { LicenseRows(app) }),

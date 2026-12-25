@@ -7,6 +7,20 @@ $ErrorActionPreference = "Stop"
 $root = "$In\Programs\Siren"; $line = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Siren (check)"
 $lines = [System.Collections.Generic.List[string]]::new(); $script:wrong = $false
 function Say($s) { $lines.Add("$s"); Write-Host $s }
+# On GitHub: how far it has come and what the machine has left, put on u1-shots at once. (12-25: three times in some twelve runs the
+# machine went away in the middle of this, and everything it had said with it)
+$token = $env:KEEP_TOKEN; Remove-Item Env:KEEP_TOKEN -ErrorAction SilentlyContinue; $script:far = 0
+function Far($where) {
+    if (!$token) { return }
+    $script:far++
+    try {
+        $os = Get-CimInstance Win32_OperatingSystem; $sha = "$env:GITHUB_SHA".Substring(0, 7)
+        $most = Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 5 | ForEach-Object { "$($_.Name) $([int]($_.WorkingSet64 / 1MB))" }
+        $text = "$((Get-Date).ToUniversalTime().ToString('HH:mm:ss'))Z $where`nmemory free $([int]($os.FreePhysicalMemory / 1KB)) MB, to promise $([int]($os.FreeVirtualMemory / 1KB)) MB, disk free $([int]((Get-PSDrive C).Free / 1MB)) MB, $((Get-Process).Count) programs`n$($most -join ', ')`n"
+        $body = @{ message = "Siren PC for ${sha}: $where"; branch = "u1-shots"; content = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($text)) } | ConvertTo-Json
+        Invoke-RestMethod -Method Put -TimeoutSec 15 -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/contents/pc/check-$sha/far-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-$($script:far).txt" -Headers @{ Authorization = "Bearer $token" } -ContentType "application/json" -Body $body | Out-Null
+    } catch { Write-Host "      (not kept: $($_.Exception.Message))" }
+}
 # (when a line of this file itself fails: what was said until then is kept)
 trap { Say "FAIL  this check stopped: $_"; $lines | Set-Content -Encoding utf8 "$Out\place.txt"; exit 1 }
 function Must($what, $ok) { if ($ok) { Say "ok    $what" } else { Say "FAIL  $what"; $script:wrong = $true } }
@@ -71,6 +85,7 @@ function Story($how, $log) {
     $story += $waits | Sort-Object took -Descending | Select-Object -First 25 | Sort-Object at | ForEach-Object { "{0:n3} s +{1:n3}  {2} -> {3}" -f $_.at, $_.took, $_.from, $_.to }
     $story + "" | Add-Content -Encoding utf8 "$Out\start.txt"
 }
+Far "placed and started; the clock and the starts next"
 # (the user's clock, not the one the archive was made by: dates of files must not turn on it)
 $zone = tzutil /g; if ($env:CI) { tzutil /s "Korea Standard Time" }
 # How long until it shows itself, with the classes read ahead (app\siren.jsa) and as it would be without them
@@ -102,16 +117,19 @@ if ($env:CI) { tzutil /s $zone }
 Start-Process "$In\Menu\Siren.lnk"
 Until 60 { Test-Path "$root\up" } | Out-Null
 
+Far "the starts are timed; a newer one next"
 Say "a newer one, while that one runs"
 Waiting "99.0.0"
 Place "$root\new"
 Must "it took the place: $(Version), $(Listed)" ((Version) -eq "99.0.0" -and (Listed) -eq "99.0.0")
 Must "one runs" ((Running).Count -eq 1)
 Must "what was left behind goes" (Until 60 { !(Test-Path "$root\old") -and !(Test-Path "$root\new") })
+Far "the newer one is there; Defender next"
 & "$PSScriptRoot\scan.ps1" -Path $root -Report "$Out\defender_placed.txt"
 Must "Defender finds nothing in it" ($LASTEXITCODE -eq 0)
 
 # (as on the user's PC on 12-23: Siren opened without it, and only YouTube Music's songs did not play)
+Far "Defender is done; a file missing next"
 Say "one with a file missing"
 Waiting "99.0.5"
 $jar = Get-ChildItem "$root\new\app" -Filter ktor-client-core*.jar | Select-Object -First 1
@@ -125,6 +143,7 @@ Running | Stop-Process -Force; Start-Sleep 2
 # (Java's own files are read-only)
 if (Test-Path "$root\new") { Remove-Item -Recurse -Force "$root\new" }
 
+Far "one that cannot start next"
 Say "one that cannot start"
 Waiting "99.1.0"
 Get-ChildItem -Recurse "$root\new\app" -Filter siren_ffi.dll | Remove-Item
@@ -138,6 +157,7 @@ Must "without a long wait for a window that cannot come" ($script:took -lt 60)
 Must "and runs" (Until 60 { (Running).Count -eq 1 })
 Start-Sleep 8; Picture "fell_back"
 
+Far "away next"
 Say "away"
 $said = (Get-ItemProperty $line).UninstallString
 cmd /c $said
@@ -157,5 +177,6 @@ Must "so are the entry and the line" (!(Test-Path "$In\Menu\Siren.lnk") -and !(T
 Must "none runs" ((Running).Count -eq 0)
 Must "what Siren kept of the user's is still there" ((Get-ChildItem "$In\data" -Recurse -File).Count -gt 0)
 Picture "gone"
+Far "all done"
 $lines | Set-Content -Encoding utf8 "$Out\place.txt"
 exit $(if ($script:wrong) { 1 } else { 0 })

@@ -215,6 +215,9 @@ pub struct Music {
     /// The album of each song ("<server>.<key>").
     albums: Mutex<HashMap<String, String>>,
     open: Mutex<HashMap<String, Arc<dyn Folder>>>,
+    /// Held while a server is kept or taken away together with its time: one taken away while it was still coming from
+    /// another device had its time written over by that one's, so nobody heard that it was gone.
+    keeping: Mutex<()>,
     /// Raised when a server is changed or taken away: its running scan stops.
     turns: Mutex<HashMap<String, u32>>,
     /// Albums with no picture to be had (not asked again until the next scan).
@@ -311,6 +314,7 @@ impl Music {
                 open: Mutex::default(),
                 turns: Mutex::default(),
                 no_art: Mutex::default(),
+                keeping: Mutex::default(),
                 user_scans: AtomicU32::new(0),
             }
         })
@@ -383,21 +387,24 @@ impl Music {
 
     /// Adds or changes a server (`password` None: kept); its songs are scanned again from the start when its place changed.
     pub fn save(&self, s: &Server, password: Option<&str>) -> bool {
-        let saved = self.put(s, password, true);
+        let saved = {
+            let _one = locked(&self.keeping);
+            let saved = self.put(s, password, true);
+            if saved {
+                self.shell.stamp(&s.id, self.shell.now());
+            }
+            saved
+        };
         if saved {
-            self.told(&s.id, self.shell.now());
+            self.shell.changed(&s.id);
         }
         saved
-    }
-
-    fn told(&self, id: &str, at: i64) {
-        self.shell.stamp(id, at);
-        self.shell.changed(id);
     }
 
     /// A server from another of the user's devices: as it is there; this device's password and trusted certificate stay when
     /// the place is the same.
     pub fn put_shared(&self, s: Server, at: i64) {
+        let _one = locked(&self.keeping);
         let id = s.id.clone();
         let mine = self.server(&id).filter(|m| same_place(m, &s) && m.port == s.port);
         // (its password was never typed here: not tried without one, or the server may lock the account)
@@ -416,6 +423,7 @@ impl Music {
 
     /// A server was taken away on another of the user's devices.
     pub fn drop_shared(&self, id: &str, at: i64) {
+        let _one = locked(&self.keeping);
         if self.server(id).is_some() {
             self.take(id);
         }
@@ -461,8 +469,12 @@ impl Music {
 
     /// Takes a server away with its scan, its pictures and its password.
     pub fn remove(&self, id: &str) {
-        self.take(id);
-        self.told(id, -self.shell.now());
+        {
+            let _one = locked(&self.keeping);
+            self.take(id);
+            self.shell.stamp(id, -self.shell.now());
+        }
+        self.shell.changed(id);
     }
 
     fn take(&self, id: &str) {

@@ -1,6 +1,7 @@
 package com.oneuibook.siren.next.art
 
 import com.oneuibook.siren.next.browse.ArtistArt
+import com.oneuibook.siren.next.keep.swapIn
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
@@ -860,7 +861,8 @@ class MyMotionRecord(private val file: File) {
             file.parentFile?.mkdirs()
             val tmp = File(file.parentFile, file.name + ".tmp")
             tmp.writeText(JSONObject().put("v", 2).put("clips", c).put("pics", p).put("binds", b).put("gone", g).put("arts", a).put("coming", w).toString())
-            if (!tmp.renameTo(file)) tmp.delete()
+            // (renameTo does not replace a file on Windows: only the first change would be kept there)
+            runCatching { tmp.swapIn(file) }.onFailure { tmp.delete() }
         }
     }
 
@@ -954,7 +956,7 @@ object MyCoverIo {
         f.parentFile?.mkdirs()
         val tmp = File(f.parentFile, f.name + ".tmp")
         tmp.writeBytes(bytes)
-        if (!tmp.renameTo(f)) { tmp.delete(); return@runCatching false }
+        runCatching { tmp.swapIn(f) }.onFailure { tmp.delete(); return@runCatching false }
         true
     }.getOrDefault(false)
 }
