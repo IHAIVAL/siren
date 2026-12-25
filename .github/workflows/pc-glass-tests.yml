@@ -1,0 +1,111 @@
+# claude/pc-glass tried on Windows (this branch only holds what it is tried with: the covers, the drawing test and this file).
+name: pc-glass-tests
+on:
+  push:
+    branches: ['claude/pc-glass-mockup']
+    paths: ['mockup/pc-glass/tests.txt']
+permissions:
+  contents: write
+concurrency:
+  group: pc-glass-tests
+  cancel-in-progress: true
+env:
+  OF: claude/pc-glass
+jobs:
+  draw:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: claude/pc-glass }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.cargo/registry
+            core/target
+            desktop/native/target
+          key: pc2-${{ hashFiles('desktop/build.gradle.kts', 'ui/shared.gradle.kts', 'desktop/native/Cargo.lock', 'core/Cargo.lock', 'core/rust-toolchain.toml') }}
+          restore-keys: |
+            pc2-
+      - uses: actions/checkout@v4
+        with: { ref: claude/pc-glass-mockup, path: with }
+      - name: Draw
+        env:
+          PC_AUDIT: ${{ github.workspace }}/with/mockup/pc-glass/covers
+          PC_AUDIT_OUT: ${{ github.workspace }}/with/mockup/pc-glass/out
+        run: |
+          rm -rf with/mockup/pc-glass/out; mkdir -p with/mockup/pc-glass/out
+          git rev-parse HEAD > with/mockup/pc-glass/out/of.txt
+          T=desktop/src/test/kotlin/com/oneuibook/siren/next/desktop
+          cp with/mockup/pc-glass/look/CoverGroundLookTest.kt $T/
+          sed -i 's/protected val albums/protected open val albums/' $T/PcDrawRig.kt
+          set -o pipefail
+          ./gradlew --no-daemon -p desktop test --tests '*CoverGround*' --tests '*OpeningTest*' 2>&1 | tee "$RUNNER_TEMP/log.txt"
+      - name: Hand over
+        if: always()
+        run: |
+          mkdir -p with/mockup/pc-glass/out
+          tail -c 60000 "$RUNNER_TEMP/log.txt" > with/mockup/pc-glass/out/log.txt || true
+          cd with
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A mockup/pc-glass/out
+          git commit -q -m "PC glass: the pictures" || exit 0
+          for i in 1 2 3 4; do git pull -q --rebase && git push -q origin HEAD:claude/pc-glass-mockup && break; sleep $((i*4)); done
+  whole:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: claude/pc-glass }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: actions/cache/restore@v4
+        id: cache
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.cargo/registry
+            core/target
+            desktop/native/target
+          key: pc2-${{ hashFiles('desktop/build.gradle.kts', 'ui/shared.gradle.kts', 'desktop/native/Cargo.lock', 'core/Cargo.lock', 'core/rust-toolchain.toml') }}
+          restore-keys: |
+            pc2-
+      - name: Tests and the app
+        run: |
+          mkdir -p out; git rev-parse HEAD > out/of.txt
+          CODE=0
+          timeout 3000 ./gradlew --no-daemon --continue -p desktop test > out/tests.txt 2>&1 || CODE=$?
+          tail -c 3000 out/tests.txt
+          grep -E "FAILED|AssertionError|Exception|tests completed|^e: |BUILD" out/tests.txt | head -200 > out/tests_short.txt || true
+          python - <<'PY'
+          import glob, xml.etree.ElementTree as E
+          n = f = s = 0
+          for p in glob.glob('desktop/build/test-results/test/*.xml'):
+              r = E.parse(p).getroot(); n += int(r.get('tests')); f += int(r.get('failures')) + int(r.get('errors')); s += int(r.get('skipped'))
+              for c in r.iter('testcase'):
+                  for x in c.findall('failure') + c.findall('error'): open('out/failed.txt', 'a', encoding='utf-8').write(c.get('classname') + ' | ' + c.get('name') + '\n' + (x.text or '')[:900] + '\n\n')
+          open('out/count.txt', 'w').write(f'tests {n} failed {f} skipped {s}\n')
+          PY
+          cat out/count.txt
+          mkdir -p out/shell; cp desktop/build/outputs/pc-shell/*.png out/shell/ 2>/dev/null || true
+          exit $CODE
+      - name: Hand over
+        if: (!cancelled())
+        run: |
+          rm -f out/clip*.mp4
+          git clone -q --depth=1 --branch claude/pc-glass-mockup "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$RUNNER_TEMP/with"
+          cd "$RUNNER_TEMP/with"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm -rf mockup/pc-glass/tests; mkdir -p mockup/pc-glass/tests; cp -r "$GITHUB_WORKSPACE"/out/* mockup/pc-glass/tests/
+          git add -f -A mockup/pc-glass/tests
+          git commit -q -m "PC glass: the tests" || exit 0
+          for i in 1 2 3 4; do git push -q origin HEAD:claude/pc-glass-mockup && break; git pull -q --rebase --depth=20; sleep $((i*4)); done
