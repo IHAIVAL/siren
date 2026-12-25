@@ -53,15 +53,15 @@ jobs:
       - name: Tests and the app
         id: tests
         run: |
-          # (the tests take six minutes; now and then they stopped here without a word until the job's time was up)
+          # (the tests took six minutes at first and take thirteen by 12-25: cut off at twelve they failed though all went on; now and then they stopped here without a word until the job's time was up)
           (
             seen=0
             while sleep 20; do
               pid=$("$JAVA_HOME/bin/jps" -l | awk '/GradleWorkerMain/ { print $1; exit }')
               if [ -z "$pid" ]; then seen=0; continue; fi
               seen=$((seen + 20))
-              if [ $seen -ge 720 ]; then
-                echo "::error::the tests have not ended after 12 minutes: this is where they were"
+              if [ $seen -ge 1200 ]; then
+                echo "::error::the tests have not ended after 20 minutes: this is where they were"
                 "$JAVA_HOME/bin/jstack" -l "$pid"
                 taskkill //F //PID "$pid"
                 break
