@@ -46,6 +46,7 @@ jobs:
         working-directory: desktop/native
         run: cargo fmt --check && cargo clippy --locked --workspace --all-targets -- -D warnings && cargo test --locked --workspace
       - name: Tests and the app
+        id: tests
         run: |
           # (the tests take six minutes; now and then they stopped here without a word until the job's time was up)
           (
@@ -70,7 +71,8 @@ jobs:
       # (after a failed test too: the core alone takes ten minutes here)
       - uses: actions/cache/save@v4
         # (not of a run that was stopped: it may be in the middle of writing a file, and the next ones cannot read it, 12-24)
-        if: (!cancelled()) && steps.cache.outputs.cache-hit != 'true'
+        # (nor of one that ended before the app was built: it would stand in the place of a whole one, 12-25)
+        if: (!cancelled()) && steps.cache.outputs.cache-hit != 'true' && steps.tests.conclusion != 'skipped'
         with:
           path: |
             ~/.gradle/caches
