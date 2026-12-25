@@ -14,6 +14,12 @@ sealed interface LyricsAnchor {
         }
     }
 
+    /**
+     * (Siren) [Fixed] at a distance on its way, asked for as the lines are laid out: nothing is composed for it. Not with
+     * [LyricsFade.ToAnchor], which is composed.
+     */
+    class Moving(val offset: () -> Dp) : LyricsAnchor
+
     /** Fraction of the lyrics viewport height; 0.5 places the anchor at its center. */
     data class Fraction(val fraction: Float) : LyricsAnchor {
         init {

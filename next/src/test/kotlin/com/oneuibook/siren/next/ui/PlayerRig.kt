@@ -83,11 +83,12 @@ abstract class PlayerRig {
         app.lyrics = LyricsStore(File(dir, "lyrics").apply { mkdirs() }, Executors.newSingleThreadExecutor(), { q, _ ->
             song(q.title.substringAfter(" ").toInt(), ms) })
         play(n, at, ms)
+        hook(dir)
         window.value = WindowSpec(w, h, Insets(top = 30f, bottom = 16f), density = density)
         act = Robolectric.buildActivity(ComponentActivity::class.java).setup().also { ctl = it }.get()
         act.setContent {
             val scope = rememberCoroutineScope()
-            motion = remember { PlayerMotion(scope, open = true) }
+            motion = remember { PlayerMotion(scope, open = opened) }
             PlayerScreen(app, window.value!!, motion,
                 object : PlayerHost { override fun output() {} }, NoActions) { m, _ -> Box(m.background(Color(0xFF101012))) }
         }
@@ -97,6 +98,11 @@ abstract class PlayerRig {
         ShadowChoreographer.setFrameDelay(Duration.ofMillis(8))
         settle(120)
     }
+
+    /** What else the song has, before the player is there ([dir]: this test's own folder). */
+    protected open fun hook(dir: File) {}
+    /** The player stands open from its first frame. */
+    protected var opened = true
 
     protected fun play(n: Int, at: Long, ms: Long) {
         val t = track(n, ms)

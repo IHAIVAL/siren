@@ -62,3 +62,7 @@ Changes made here (Siren, 12-06):
   than the row. `balancedLineBreaks` (`internal/text/LineBreakBoundaries.kt`) had evened the rows over all of ICU's places,
   which are between any two Hangul syllables or kana; its places now carry a rank where they had a penalty
   (`internal/text/BalancedTextWrapping.kt`, `profile/CjkProfile.kt`, `internal/preparation/LyricsPreparation.kt`).
+- 3.18.x (docs/STUTTER_ROUND3_PLAN.md U1): `LyricsAnchor.Moving`: the sung line's place as a value read while the list is laid
+  out. The app's plateau and with it that place move on every frame of the page's coming and going, and each of them had
+  composed the whole page anew; the list's padding (`MovingPadding` in `KaraokeLyricsView.kt`) reads it in measure alone.
+  The published anchors are as they were.

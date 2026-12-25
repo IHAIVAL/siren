@@ -287,6 +287,8 @@ fun LyricsPage(
     unseen: Boolean = resting,
     /** A long press on line n of these, a credit line but for (a picture of it to share, docs/LYRICS_SHARE_PLAN.md). */
     onShare: ((List<Shown>, Int) -> Unit)? = null,
+    /** [anchor], dp, where it goes with the player: read as the lines are laid out, so nothing is composed for it. */
+    anchorNow: (() -> Float)? = null,
 ) {
     val (main, sub) = remember(style) { styles(style) }
     if (lines.none { !it.credit && it.startMs >= 0 }) {
@@ -322,7 +324,7 @@ fun LyricsPage(
         topFade = LyricsFade.Fixed(TOP_FADE.dp),
         showTranslation = false,
         showPhonetic = true,
-        anchor = LyricsAnchor.Fixed(anchor.coerceAtLeast(0.dp)),
+        anchor = if (anchorNow != null) remember(anchorNow) { LyricsAnchor.Moving { anchorNow().coerceAtLeast(0f).dp } } else LyricsAnchor.Fixed(anchor.coerceAtLeast(0.dp)),
         scrollChain = LyricsStyle.CHAIN,
         header = header,
         footer = footer,
@@ -562,7 +564,11 @@ private const val FIT_MIN = 0.5f
  * to the status bar there (dp). A translation with no room leaves on the way, the line coming down onto its place; only a
  * line that is taller than the room by itself is drawn smaller.
  */
-class LineRise(val room: Float, val k: () -> Float)
+class LineRise(private val roomNow: () -> Float, val k: () -> Float) {
+    constructor(room: Float, k: () -> Float) : this({ room }, k)
+
+    val room: Float get() = roomNow()
+}
 
 /** The height of the caption under a line, as last measured (px): what the line comes down by when the caption leaves. */
 private class CaptionRoom { var h = 0 }

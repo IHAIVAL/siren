@@ -83,11 +83,13 @@ internal object SheetLook {
     }
 }
 
-/** [SheetLook]'s shade in a box from its start to its foot: [colour] coming in to the box's [whole] (0..1), then [k] strong. */
+/** [SheetLook]'s shade in a box from its start to its foot: [colourNow] coming in to the box's [wholeNow] (0..1), then [strong]; read as it is drawn. */
 @Composable
-internal fun SheetShade(modifier: Modifier, colour: Color, whole: Float, k: Float) {
-    if (k <= 0.004f) return
+internal fun SheetShade(modifier: Modifier, colourNow: () -> Color, wholeNow: () -> Float, strong: () -> Float) {
     Canvas(modifier) {
+        val k = strong()
+        if (k <= 0.004f) return@Canvas
+        val colour = colourNow(); val whole = wholeNow()
         val stops = Array(10) { i ->
             if (i == 9) 1f to colour.copy(alpha = k)
             else { val t = i / 8f; whole * t to colour.copy(alpha = k * t * t * (3f - 2f * t)) }
