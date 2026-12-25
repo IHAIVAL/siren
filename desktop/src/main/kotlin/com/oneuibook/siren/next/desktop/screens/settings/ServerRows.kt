@@ -59,6 +59,7 @@ import com.oneuibook.siren.next.desktop.design.hit
 import com.oneuibook.siren.next.desktop.design.ink
 import com.oneuibook.siren.next.desktop.design.soft
 import com.oneuibook.siren.next.desktop.screens.pc.ThisPc
+import com.oneuibook.siren.next.net.NetDevice
 import com.oneuibook.siren.next.net.NetCache
 import com.oneuibook.siren.next.net.NetError
 import com.oneuibook.siren.next.net.NetKeep
@@ -88,7 +89,7 @@ internal const val TAG_SUB = "pc_server_folder"
 
 /** What there is to set of the music servers. */
 internal fun serverRows(app: PcApp): List<Settings> = listOf(
-    Settings(R.string.net_title, Setting.Own(R.string.net_title, R.string.net_add, R.string.net_note, R.string.net_server_group, R.string.net_kind_dav, R.string.net_kind_ftp) { MusicServers(app) }),
+    Settings(R.string.net_title, Setting.Own(R.string.net_title, R.string.net_add, R.string.net_note, *NetDevice.KINDS.map(::kindName).toIntArray()) { MusicServers(app) }),
     Settings(null, Setting.Own(R.string.net_keep, R.string.net_keep_note, R.string.net_cache, R.string.net_cache_note) { ServerRoom(app) }))
 
 /** The user's music servers, each with its scan's state; a press on one opens its window ([ServerDialog]). */
@@ -166,7 +167,7 @@ internal fun ServerDialog(app: PcApp, id: String) {
     Dialog("server:$id", old?.label() ?: stringResource(R.string.pc_server_add), old?.let { stringResource(kindName(it.kind)) }.orEmpty(), null, { app.shell.server = null }, width = 560) { dismiss ->
         Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
             if (old == null) FlowRow(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (k in NetServer.KINDS) Chip(stringResource(kindName(k)), k == kind) { form.pick(k) }
+                for (k in NetDevice.KINDS) Chip(stringResource(kindName(k)), k == kind) { form.pick(k) }
             }
             Typed(stringResource(R.string.pc_server_address), form.address, stringResource(addressHint(kind)), form::check)
             Typed(stringResource(R.string.username), form.user, stringResource(R.string.net_user_hint), form::check)

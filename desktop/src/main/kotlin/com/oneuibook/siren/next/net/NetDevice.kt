@@ -11,6 +11,9 @@ import com.oneuibook.siren.next.state.Quality
 
 /** What [NetMusic] needs of the device it runs on: the PC's (the phone's: next/…/net/NetDevice.kt). Songs are read as those in the PC's folders are. */
 internal object NetDevice {
+    /** The kinds of server there can be here, the first being what a new one starts as (SMB only when it is built in: build.gradle.kts). */
+    val KINDS = NetServer.KINDS.filter { it != NetServer.SMB || SmbFs.HERE }
+
     /** Windows asks nobody before an app speaks to the home network. */
     fun permitted(@Suppress("UNUSED_PARAMETER") app: Context): Boolean = true
 

@@ -3,6 +3,7 @@ package com.oneuibook.siren.next.desktop
 import android.content.FilePreferences
 import android.content.Context
 import com.oneuibook.siren.next.SecureVault
+import com.oneuibook.siren.next.net.SmbFs
 import com.oneuibook.siren.next.net.NetDevice
 import com.oneuibook.siren.next.net.NetError
 import com.oneuibook.siren.next.net.NetMusic
@@ -81,6 +82,6 @@ class ServersLabTest(private val name: String, private val s: NetServer) {
             arrayOf("nginx", server(NetServer.DAV, 8444)),
             arrayOf("vsftpd-plain", server(NetServer.FTP, 2121, plain = true)),
             arrayOf("vsftpd-tls", server(NetServer.FTP, 2122)),
-            arrayOf("proftpd-tls", server(NetServer.FTP, 2123)))
+            arrayOf("proftpd-tls", server(NetServer.FTP, 2123))).filter { SmbFs.HERE || (it[1] as NetServer).kind != NetServer.SMB }
     }
 }

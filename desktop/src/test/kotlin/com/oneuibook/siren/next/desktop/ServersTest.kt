@@ -21,6 +21,7 @@ import com.oneuibook.siren.next.desktop.screens.settings.TAG_SUB
 import com.oneuibook.siren.next.desktop.screens.settings.TAG_WARNING
 import com.oneuibook.siren.next.local.LocalLibrary
 import com.oneuibook.siren.next.local.LocalSong
+import com.oneuibook.siren.next.net.SmbFs
 import com.oneuibook.siren.next.net.NetEntry
 import com.oneuibook.siren.next.net.NetError
 import com.oneuibook.siren.next.net.NetFs
@@ -111,7 +112,10 @@ class ServersTest : PcWindowRig() {
     @Test fun `a server is typed, checked, given its folder and kept, and its songs come up`() {
         EventQueue.invokeAndWait { app.shell.server = NEW }
         shot("server_new", 0.6f)
-        press(words = app.getString(R.string.net_address_hint)); write("\\\\nas\\share")
+        // (the first kind offered: a shared folder, or a WebDAV address in an app built without SMB)
+        assertEquals(if (SmbFs.HERE) 1 else 0, findAll(words = app.getString(R.string.net_server_group)).size)
+        if (SmbFs.HERE) { press(words = app.getString(R.string.net_address_hint)); write("\\\\nas\\share") }
+        else { press(words = app.getString(R.string.net_address_hint_dav)); write("https://nas/share") }
         press(words = app.getString(R.string.net_user_hint)); write("me")
         typeIn(app.getString(R.string.net_password_hint)); write("wrong")
         press(words = "연결 확인")
