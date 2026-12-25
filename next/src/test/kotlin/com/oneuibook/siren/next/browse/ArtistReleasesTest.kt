@@ -1,6 +1,7 @@
 package com.oneuibook.siren.next.browse
 
 import com.oneuibook.siren.next.keep.ArtistAhead
+import com.oneuibook.siren.next.spotify.SpotifyBrowse
 import com.oneuibook.siren.next.spotify.SpotifyOpenMap
 import com.oneuibook.siren.next.spotify.WebAnswers
 import com.oneuibook.siren.next.spotify.WebCatalog
