@@ -3,18 +3,23 @@
 //! ([`shell`]). Built on every system so that the bindings are the same; most of it only works on Windows.
 
 mod card;
+mod clip;
 mod controls;
 #[cfg(any(windows, test))]
 mod feed;
 mod fill;
 mod frame;
 mod label;
+mod mp4;
 mod music;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod nv12;
 mod output;
 mod place;
 mod pointer;
 #[cfg(any(windows, test))]
 mod ring;
+mod seen;
 mod shell;
 mod soloist;
 mod taskbar;

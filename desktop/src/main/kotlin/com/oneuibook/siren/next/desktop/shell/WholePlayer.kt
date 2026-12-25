@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,11 +53,13 @@ import com.oneuibook.siren.next.desktop.design.AtHand
 import com.oneuibook.siren.next.desktop.design.Chevron
 import com.oneuibook.siren.next.desktop.design.IconButton
 import com.oneuibook.siren.next.desktop.design.KeyName
+import com.oneuibook.siren.next.desktop.design.MovingCover
 import com.oneuibook.siren.next.desktop.design.STRONG
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.Words
 import com.oneuibook.siren.next.desktop.design.hit
 import com.oneuibook.siren.next.desktop.design.ink
+import com.oneuibook.siren.next.desktop.design.rememberCoverClip
 import com.oneuibook.siren.next.desktop.frame.kept
 import com.oneuibook.siren.next.look.MirrorCanvas
 import com.oneuibook.siren.next.look.androidCanvas
@@ -102,7 +106,13 @@ internal fun WholePlayer(p: Player, s: PlayerState, time: PlayTime, art: Art?) {
             val h = maxHeight.value
             val side = p.shell.wholeTab
             val at = remember(w, h, side != null) { WholeSpot(w, h, side != null) }
-            Crossfade(art, Modifier.fillMaxSize(), tween(260), label = "whole") { a -> if (a != null) Ground(a, at) }
+            val clip = rememberCoverClip(p.app, s.track?.id)
+            val own by p.app.motionArt.ready.collectAsState()
+            val moving by p.app.motion.ready.collectAsState()
+            // (Apple's moving cover stands on its own first picture, its mirror and ground too, as on the phone)
+            val shown = s.track?.id?.let { id -> own[id]?.takeIf { clip != null && clip === moving[id] } } ?: art
+            Crossfade(shown, Modifier.fillMaxSize(), tween(260), label = "whole") { a -> if (a != null) Ground(a, at) }
+            MovingCover(p.app.clips, clip, s.playback.playing, Modifier.offset(at.left.dp, at.top.dp).size(at.cover.dp))
             Box(Modifier.offset(at.left.dp, at.top.dp).size(at.cover.dp).hit({}, stringResource(R.string.pc_whole_leave_twice), Mark.NONE, twice = { p.shell.whole(false) }))
             PlayCard(p, s, time, at.card, Modifier.offset(at.cardLeft.dp, (at.top + at.cover + WholeSpot.GAP).dp))
             if (side != null) Box(Modifier.offset(at.words.dp, Sizes.TOP.dp).size(at.wordsW.dp, (h - Sizes.TOP).dp)) {

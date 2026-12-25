@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.desktop.shell
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -24,6 +26,7 @@ import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.desktop.design.IconButton
 import com.oneuibook.siren.next.desktop.design.Length
+import com.oneuibook.siren.next.desktop.design.MovingCover
 import com.oneuibook.siren.next.desktop.design.Note
 import com.oneuibook.siren.next.desktop.design.PlainSheet
 import com.oneuibook.siren.next.desktop.design.STRONG
@@ -35,6 +38,7 @@ import com.oneuibook.siren.next.desktop.design.Words
 import com.oneuibook.siren.next.desktop.design.hit
 import com.oneuibook.siren.next.desktop.design.ink
 import com.oneuibook.siren.next.desktop.design.named
+import com.oneuibook.siren.next.desktop.design.rememberCoverClip
 import com.oneuibook.siren.next.desktop.design.wheel
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.Quality
@@ -87,7 +91,10 @@ private fun NowSide(p: Player, s: PlayerState) = BoxWithConstraints(Modifier.fil
     val scroll = rememberScrollState()
     Column(Modifier.fillMaxSize().wheel(scroll).verticalScroll(scroll).padding(horizontal = 12.dp)) {
         Box(Modifier.fillMaxWidth().padding(top = 12.dp), contentAlignment = Alignment.Center) {
-            Art(t.artUrl, Modifier.size(cover.dp).hit({}, stringResource(R.string.pc_whole_twice), Mark.NONE, twice = { p.shell.whole(true) }).named(stringResource(R.string.pc_whole)), RoundedCornerShape(12.dp), px = 640, rim = true)
+            val form = RoundedCornerShape(12.dp)
+            Art(t.artUrl, Modifier.size(cover.dp).hit({}, stringResource(R.string.pc_whole_twice), Mark.NONE, twice = { p.shell.whole(true) }).named(stringResource(R.string.pc_whole)), form, px = 640, rim = true)
+            // (under what plays over the whole window it stands still)
+            MovingCover(p.app.clips, rememberCoverClip(p.app, t.id), s.playback.playing && !p.shell.whole, Modifier.size(cover.dp), Modifier.clip(form).border(0.7.dp, look.coverRim, form))
         }
         Row(Modifier.fillMaxWidth().padding(top = 12.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
