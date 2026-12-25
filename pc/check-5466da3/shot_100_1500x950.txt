@@ -1,0 +1,53 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.9.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.5.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1484x942 dp, 1484x942 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 175, libraries 181, settings 1046, library 1113, players 1133, window 1587, own songs 1618, first page 1694 ms; classes read ahead: yes; the last to the first page: 1694 ms
+frames, one stays 15.6 ms on the screen:
+  page: 50 in 8 goes, middle 41.0, 95 % 162.5, longest 165.3 ms, 37 over 31.3 (thread held 1, made 7, drawn 29)
+  scroll: 263 in 6 goes, middle 26.0, 95 % 33.0, longest 68.1 ms, 73 over 31.3 (thread held 0, made 0, drawn 73)
+  still for 59 s: 333 frames; while a song played, 0 s: 0
+  the longest: 165.3 page (held 0.0, made 0.0, drawn 165.3), 164.4 page (held 0.4, made 1.2, drawn 162.9), 162.4 page (held 2.3, made 147.1, drawn 13.0), 148.5 page (held 1.3, made 119.1, drawn 28.2), 143.6 page (held 0.9, made 67.4, drawn 75.4)
+the window's thread was held over 50 ms while it started: 3 times, 1073 ms, longest 557 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms BuiltinClassLoader.loadClass < ClassLoader.findLoadedClass0
+  30 ms SirenWindowKt.SirenWindow < IOUtil.acquireScope
+  30 ms SirenWindowKt.SirenWindow < awt.getContents
+  30 ms PcApp.<init> < ClassWriter.<init>
+  30 ms WWindowPeer.show < WComponentPeer.pShow
+  30 ms PageHostKt.PageHost < ClassLoader.defineClass0
+  30 ms PartsKt.<clinit> < ImmutableCollections.size
+  30 ms InnerNodeCoordinator.measure < MeasurePassDelegate.remeasure
+  30 ms MainKt.siren < AccessController.getStackAccessControlContext
+the window's thread was held over 50 ms since then: 18 times, 1559 ms, longest 148 ms
+  30 ms LiveMark.draw < CanvasKt._nRestore
+  30 ms ThisPcKt.Folders < Unsafe.allocateInstance
+  30 ms RootNodeOwner.onDetach < ArraysKt___ArraysJvmKt.fill
+  30 ms ShellKt.gone < LayoutNode.attach$org_jetbrains_compose_ui_ui
+  30 ms ShellKt.gone < MeasurePassDelegate.forEachChildAlignmentLinesOwner
+  30 ms PageKt.PageTitle < ComposableLambdaImpl.invoke
+  30 ms ButtonsKt.Chevron_euL9pac < SkiaBackedPath.lineTo
+  30 ms LiveMark.draw < Paint.reset
+  30 ms OwnerSnapshotObserver.clearInvalidObservations$org_jetbrains_compose_ui_ui < OwnerSnapshotObserver.clearInvalidObservations
+  30 ms ShellKt.gone < SpanStyle.<init>
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+label: not tried
+touch: ok, 1 panes, window frame: own
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

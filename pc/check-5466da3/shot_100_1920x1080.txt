@@ -1,0 +1,53 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.9.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.5.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1904x1072 dp, 1904x1072 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 186, libraries 191, settings 1081, library 1160, players 1182, window 1595, own songs 1607, first page 1661 ms; classes read ahead: yes; the last to the first page: 1661 ms
+frames, one stays 15.6 ms on the screen:
+  page: 34 in 6 goes, middle 39.5, 95 % 162.0, longest 192.1 ms, 26 over 31.3 (thread held 0, made 6, drawn 20)
+  scroll: 241 in 6 goes, middle 30.5, 95 % 40.5, longest 56.3 ms, 92 over 31.3 (thread held 1, made 0, drawn 91)
+  still for 46 s: 211 frames; while a song played, 0 s: 0
+  the longest: 192.1 page (held 1.8, made 151.9, drawn 38.4), 161.7 page (held 1.8, made 147.5, drawn 12.4), 134.4 page (held 0.3, made 18.8, drawn 115.2), 126.3 page (held 1.5, made 77.5, drawn 47.2), 96.1 page (held 0.5, made 2.3, drawn 93.3)
+the window's thread was held over 50 ms while it started: 3 times, 1092 ms, longest 540 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_watch_spotify < SymbolTable.<init>
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms SirenWindowKt.SirenWindow < LambdaProxyClassArchive.findFromArchive
+  30 ms ShellKt.Drawer < SimpleMethodHandle.<init>
+  30 ms SourceNet.<init>
+  30 ms ShellKt.gone < NodeCoordinator.updateLayerBlock
+  30 ms UniffiLib.uniffi_siren_ffi_fn_clone_lyricsprovider
+  30 ms PcDesk.Fields < GapComposer.startProvider
+  30 ms Direct3DRenderer.drawFrame < Direct3DRenderer.initSwapChain
+the window's thread was held over 50 ms since then: 12 times, 1141 ms, longest 171 ms
+  30 ms LayoutModifierNodeCoordinator.onAfterPlaceAt < Placeable.placeWithLayer$default
+  30 ms ShellKt.gone < FlowLayoutOverflowState.setOverflowMeasurables
+  30 ms SnapshotStateKt__DerivedStateKt.derivedStateOf < ObjectIntMapKt.emptyObjectIntMap
+  30 ms FfiConverterRustBuffer.lift
+  30 ms LiveMark.draw < BitmapPainter.onDraw
+  30 ms LiveMark.draw < ComputedStyle.<init>
+  30 ms LiveMark.draw < CanvasDrawScope.drawImage
+  30 ms ShellKt.gone < Managed.<init>
+  30 ms SlotWriter.moveFrom < SlotWriter.access$getSlotsGapStart$p
+  30 ms ShellKt.gone < GapComposer.startReaderGroup
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+label: not tried
+touch: ok, 1 panes, window frame: own
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

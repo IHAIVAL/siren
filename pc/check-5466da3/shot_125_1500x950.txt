@@ -1,0 +1,53 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.9.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.5.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1188x754 dp, 1485x943 px, scale 1.25, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 197, libraries 207, settings 1128, library 1201, players 1227, window 1680, own songs 1701, first page 1747 ms; classes read ahead: yes; the last to the first page: 1747 ms
+frames, one stays 15.6 ms on the screen:
+  page: 48 in 8 goes, middle 43.5, 95 % 121.5, longest 180.3 ms, 38 over 31.3 (thread held 0, made 9, drawn 29)
+  scroll: 259 in 6 goes, middle 29.0, 95 % 35.5, longest 51.5 ms, 81 over 31.3 (thread held 1, made 0, drawn 80)
+  still for 58 s: 337 frames; while a song played, 0 s: 0
+  the longest: 180.3 page (held 2.2, made 142.0, drawn 36.1), 125.2 page (held 0.6, made 5.0, drawn 119.5), 121.4 page (held 1.8, made 110.5, drawn 9.1), 120.5 page (held 0.8, made 60.2, drawn 59.5), 98.7 page (held 0.5, made 1.4, drawn 96.8)
+the window's thread was held over 50 ms while it started: 3 times, 1109 ms, longest 569 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms LiveMark.draw < SpanStyle.getTextDecoration
+  30 ms BuiltinClassLoader.loadClass < ClassLoader.findLoadedClass0
+  30 ms SirenWindowKt.SirenWindow < SurfaceSkiaLayerComponent.<init>
+  30 ms SideMenuKt.SideMenu < IntIntMapKt.<clinit>
+  30 ms SirenWindowKt.SirenWindow < awt.getContents
+  30 ms ShellKt.gone < ComposeSceneMediator.getSemanticsOwnerListener
+  30 ms FfiConverterTypePlayShell.lower < ClassLoader.findLoadedClass0
+  30 ms InteropContainer_skikoKt.TrackInteropPlacementContainer < ComposeUiNode.<clinit>
+  30 ms MainKt.siren < WinNTFileSystem.getBooleanAttributes0
+the window's thread was held over 50 ms since then: 17 times, 1444 ms, longest 142 ms
+  30 ms DerivedSnapshotState.isInvalidFor < DerivedSnapshotState.isValid
+  30 ms SlidersKt.Slider_LHOAhiI < Float.floatToRawIntBits
+  30 ms RecapStore.onState < Thread.start0
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms MyMotionStore.firstArtist < Character.isSpaceChar
+  30 ms Operation.executeWithComposeStackTrace < Operations.executeAndFlushAllPendingOperations
+  30 ms ShellKt.gone < MeasureAndLayoutDelegate.forceMeasureTheSubtreeInternal
+  30 ms InnerNodeCoordinator.placeAt < MeasurePassDelegate.layoutChildren
+  30 ms OwnerSnapshotObserver.clearInvalidObservations$org_jetbrains_compose_ui_ui < OwnerSnapshotObserver.clearInvalidObservations
+  30 ms LyricsAcc.units$flush
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+label: not tried
+touch: ok, 1 panes, window frame: own
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

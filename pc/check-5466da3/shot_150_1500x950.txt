@@ -1,0 +1,53 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.9.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.5.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 990x628 dp, 1485x942 px, scale 1.50, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 188, libraries 195, settings 1068, library 1128, players 1151, window 1604, own songs 1697, first page 1786 ms; classes read ahead: yes; the last to the first page: 1786 ms
+frames, one stays 15.6 ms on the screen:
+  page: 54 in 8 goes, middle 35.0, 95 % 158.5, longest 229.7 ms, 34 over 31.3 (thread held 0, made 7, drawn 27)
+  scroll: 262 in 6 goes, middle 28.0, 95 % 37.0, longest 84.0 ms, 79 over 31.3 (thread held 1, made 0, drawn 78)
+  still for 58 s: 340 frames; while a song played, 0 s: 0
+  the longest: 229.7 page (held 0.0, made 0.0, drawn 229.7), 203.2 page (held 83.7, made 24.6, drawn 95.0), 158.1 page (held 1.7, made 111.5, drawn 44.9), 131.6 page (held 1.8, made 118.2, drawn 11.7), 105.7 page (held 0.8, made 50.1, drawn 54.8)
+the window's thread was held over 50 ms while it started: 4 times, 1180 ms, longest 555 ms
+  180 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms MemberName.resolveOrFail < Object.clone
+  30 ms MainKt.siren < Object.hashCode
+  30 ms RowColumnMeasurePolicyKt.measure < LayoutNode.resetSubtreeIntrinsicsUsage$org_jetbrains_compose_ui_ui
+  30 ms MainKt.siren < FileDescriptor.close0
+  30 ms ShellKt.gone < SnapshotStateObserver.clearObsoleteStateReads
+  30 ms SirenWindowKt.SirenWindow < FileDispatcherImpl.seek0
+  30 ms SirenWindowKt.SirenWindow < Spliterators.spliterator
+  30 ms MainKt.siren < ByteInterleavedRaster.putByteData
+  30 ms Siren_desktopKt.takeFrame
+the window's thread was held over 50 ms since then: 17 times, 1312 ms, longest 134 ms
+  90 ms ShellKt.gone < ParagraphKt._nLayout
+  60 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms BuiltinClassLoader.loadClass < ClassLoader.findLoadedClass0
+  30 ms LayoutNodeSubcompositionsState.disposeOrReuseStartingFromIndex < MutableOrderedScatterSet.findAbsoluteInsertIndex
+  30 ms SkikoParagraph.<init> < ParagraphBuilder.getAnnotations
+  30 ms HashMap.getNode < FontStyle.hashCode
+  30 ms LiveMark.draw < FilterMipmap.<init>
+  30 ms ShellKt.gone < ThreadMap.get
+  30 ms Placeable.place$default < Placeable.handleMotionFrameOfReferencePlacement
+  30 ms MeasurePassDelegate.onNodePlaced$org_jetbrains_compose_ui_ui < IntObjectMap.containsKey
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+label: not tried
+touch: ok, 1 panes, window frame: own
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none
