@@ -5,6 +5,7 @@ import com.oneuibook.siren.next.SecureVault
 import com.oneuibook.siren.next.browse.Images
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.Tab
+import com.oneuibook.siren.next.core.ffi.Pairing
 import com.oneuibook.siren.next.core.ffi.SoundEngine
 import com.oneuibook.siren.next.core.ffi.SoundEvents
 import com.oneuibook.siren.next.core.ffi.SoundSource
@@ -13,6 +14,8 @@ import com.oneuibook.siren.next.desktop.app.report
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.ffi.FrameSpot
 import com.oneuibook.siren.next.desktop.ffi.MediaButton
+import com.oneuibook.siren.next.desktop.ffi.Names
+import com.oneuibook.siren.next.desktop.ffi.NamesHeard
 import com.oneuibook.siren.next.desktop.ffi.TaskbarButton
 import com.oneuibook.siren.next.desktop.ffi.frameSpot
 import com.oneuibook.siren.next.desktop.ffi.memory
@@ -43,6 +46,7 @@ import java.awt.event.WindowEvent
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
 import javax.imageio.ImageIO
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -100,6 +104,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         waitFor(20) { !app.label.said.isNullOrEmpty() }
         if (app.label.said != "no Spotify window") wrong += "the look for Spotify's window: ${app.label.said}"
         soloist()
+        link()
         val net = runCatching { UrlHttp.request("GET", "https://api.spotify.com/v1/me", emptyMap(), null).code }
         if (net.getOrNull() != 401) wrong += "no secure way to Spotify: $net"
         // (GitHub may be tired of this machine's address: only that something was said)
@@ -397,6 +402,33 @@ class SelfCheck(private val app: PcApp, private val out: File) {
     }
 
     /** What Soloist needs of the finished app and of Windows (Soloist itself is never here, and is off): its socket, who signed a file, a level in the mixer. */
+    /**
+     * Siren link: a code is shown, which opens this PC's port and has Windows announce it, and Windows finds it again by the name.
+     * (No other Siren is here. The picture says whether Windows asked about the port.)
+     */
+    private suspend fun link() {
+        val kind = "_sirenpair._tcp"
+        val seen = CopyOnWriteArrayList<String>()
+        val names = Names(object : NamesHeard {
+            override fun found(kind: String, name: String) { seen += name }
+            override fun lost(kind: String, name: String) {}
+            override fun announced(kind: String, name: String) {}
+            override fun trouble(kind: String, problem: String, looking: Boolean) { wrong += "Siren link, the look for names: $problem" }
+            override fun moved() {}
+        })
+        onWindow { app.link.setOn(true); app.link.startPairing() }
+        waitFor(20) { app.link.pairing.value is Pairing.Showing }
+        if (app.link.pairing.value !is Pairing.Showing) wrong += "Siren link shows no code: ${app.link.pairing.value}, ${app.link.problem}"
+        names.look(kind)
+        waitFor(30) { seen.isNotEmpty() }
+        val at = seen.firstOrNull()?.let { names.resolve(kind, it) }
+        if (at == null || at.port.toInt() <= 0) wrong += "Siren link was not found by its name: $seen, $at, ${app.link.problem}"
+        screen("link")
+        names.quiet(kind)
+        names.close()
+        onWindow { app.link.cancelPairing(); app.link.setOn(false) }
+    }
+
     private fun soloist() {
         runCatching { SoloistSocket.open(1, {}) }.let { if (it.isFailure || it.getOrNull() != null) wrong += "the socket for Soloist: $it" }
         val java = File(System.getProperty("java.home"), "bin/javaw.exe")
