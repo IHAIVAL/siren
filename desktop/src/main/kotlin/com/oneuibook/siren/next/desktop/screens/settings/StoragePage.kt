@@ -35,7 +35,8 @@ internal fun caches(app: PcApp): List<PcCache> {
     return listOf(
         PcCache(R.string.image_cache, R.string.pc_storage_pictures_note, { pictures.sumOf(::sizeOf) }) { pictures.forEach(::empty); Images.clearMemory() },
         PcCache(R.string.set_lyrics, R.string.pc_storage_lyrics_note, { sizeOf(lyrics) }) { empty(lyrics) },
-        PcCache(R.string.artist_keep_group, R.string.pc_storage_artists_note, { ArtistKeep.of(app).run { bytes() + seenBytes() } }) { ArtistKeep.of(app).clear() })
+        PcCache(R.string.artist_keep_group, R.string.pc_storage_artists_note, { ArtistKeep.of(app).run { bytes() + seenBytes() } }) { ArtistKeep.of(app).clear() },
+        PcCache(R.string.pc_covers_move, R.string.pc_storage_covers_note, app.motion::bytes, app.motion::clear))
 }
 
 /** What Siren keeps on this PC, how much of it, and its clearing (the phone's Storage). */
