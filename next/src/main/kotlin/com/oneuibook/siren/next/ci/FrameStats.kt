@@ -412,12 +412,16 @@ object FrameStats {
         /** The frames' parts, as [between] tells them: ns in all. */
         val parts = LongArray(10)
         var worst = 0L; var pictures = 0L; var blurs = 0; var web = 0
+        /** The frames over [LONG_NS], by what most of each went into (docs/STUTTER_ROUND3_PLAN.md U0). */
+        val long = LinkedHashMap<String, Int>()
         /** Where the most refreshes in a row were missed, and the frames about them (docs/PLAYER_STUTTER_PLAN.md T0). */
         var gap = ""
         /** The frames after them: those late as the whole record counts them, those over two refreshes, the longest and what was in it. */
         var after = 0; var afterLate = 0; var afterSlow = 0; var afterWorst = 0L; var afterIs = ""
         /** From the tap to the way's start, ms; how far on its way it was in its first picture after the start, %. */
         val waits = ArrayList<Int>(); val firsts = ArrayList<Int>()
+        /** The times that wait went on for as long as it may. */
+        var limits = 0
         /** The times a browse page was composed from the tap to the way's end, and the pages new among them. */
         var pages = 0; var made = 0
     }
@@ -447,6 +451,8 @@ object FrameStats {
     private val had = arrayOfNulls<Pair<Long, () -> String>>(2)
     /** Looked at this long after a movement: what it put off, or left behind. */
     private const val AFTER_MOVE_NS = 500_000_000L
+    /** A frame longer than this is one of the long ones, each counted by its kind. */
+    private const val LONG_NS = 50_000_000L
     /** A finger's movement goes on this long past its last step. */
     private const val FINGER_NS = 100_000_000L
 
@@ -510,13 +516,14 @@ object FrameStats {
     /**
      * The clock of the movement [id] (as [moveBegan] gave it) runs from the frame of [start]; [way]: how far on its way it is
      * (0..1) so many ns later. [waited]: the ns from the tap that asked for it, where it starts from rest; [pages], [made]: a
-     * browse page's, the pages composed and those new when it was asked for ([com.oneuibook.siren.next.browse.Composed]).
+     * browse page's, the pages composed and those new when it was asked for ([com.oneuibook.siren.next.browse.Composed]);
+     * [limit]: how long it waits at the most.
      */
-    @JvmStatic fun moveStarted(id: Long, start: Long, waited: Long? = null, pages: Int = -1, made: Int = -1, way: (Long) -> Float) {
+    @JvmStatic fun moveStarted(id: Long, start: Long, waited: Long? = null, pages: Int = -1, made: Int = -1, limit: Long = Long.MAX_VALUE, way: (Long) -> Float) {
         if (id != 0L) synchronized(lock) {
             val m = moves.lastOrNull { it.from == id } ?: return
             m.start = start; m.way = way
-            if (waited != null) { m.sum.waits += (waited / 1_000_000L).toInt(); m.unseen = true }
+            if (waited != null) { m.sum.waits += (waited / 1_000_000L).toInt(); if (waited >= limit) m.sum.limits++; m.unseen = true }
             if (pages >= 0) { m.pages = pages; m.made = made }
         }
     }
@@ -547,6 +554,7 @@ object FrameStats {
             s.frames++
             for (k in p.indices) s.parts[k] += p[k]
             if (p[9] > s.worst) s.worst = p[9]
+            if (p[9] > LONG_NS) s.long.merge(kind(p), 1, Int::plus)
             if (web) s.web++
         }
         had[1] = had[0]; had[0] = main + p[5] + p[6] + p[7] to told
@@ -560,10 +568,14 @@ object FrameStats {
         if (p[9] > s.afterWorst) { s.afterWorst = p[9]; s.afterIs = told() }
     }
 
+    /** What most of a frame went into, of its parts [p] (as [between] tells them); an input is part of what it moves. */
+    private fun kind(p: LongArray): String =
+        listOf("delay" to p[0], "anim" to p[1] + p[2], "draw" to p[3] + p[4], "sync" to p[5], "issue" to p[6], "swap/gpu" to maxOf(p[7], p[8])).maxBy { it.second }.first
+
     /**
      * A line for each kind of movement: "lyrics open x5: 214 frames, missed 31 (12.7 %), 3 in a row | avg wait 2.1, main
-     * 6.3 (input 0.1, anim 2.0, layout 1.9, draw 2.3), render 7.0, gpu 3.1, worst 38.2 ms | tap to start median 9, worst 14 ms,
-     * first shown at median 2, worst 4 %, pages made 0, again 1 | line pictures 9, blurs 0 | web at work in 4 | 0.5 s after:
+     * 6.3 (input 0.1, anim 2.0, layout 1.9, draw 2.3), render 7.0, gpu 3.1, worst 58.2 ms, over 50 ms 1 (issue 1) | tap to start median 9, worst
+     * 14 ms, at the limit 0, first shown at median 2, worst 4 %, pages made 0, again 1 | line pictures 9, blurs 0 | web at work in 4 | 0.5 s after:
      * 40 frames, late 2, over 2 refreshes 9, longest 31.0ms/27.0 layout=24.1 [page.rows 22.9]". Where refreshes were missed,
      * a second one: "3 in a row at 0 to 12 % of its way, ended by 48.0ms/27.0 delay=20.1, after 61.3ms/27.0 issue=44.0".
      */
@@ -577,9 +589,10 @@ object FrameStats {
                 sb.append(String.format(Locale.US, " (%.1f %%)", 100.0 * s.missed / (s.missed + s.frames))).append(", ").append(s.most).append(" in a row | avg wait ")
                     .append(avg(0)).append(", main ").append(avg(1, 2, 3, 4))
                     .append(" (input ").append(avg(1)).append(", anim ").append(avg(2)).append(", layout ").append(avg(3)).append(", draw ").append(avg(4))
-                    .append("), render ").append(avg(5, 6)).append(", gpu ").append(avg(8)).append(", worst ").append(ms(s.worst)).append(" ms")
+                    .append("), render ").append(avg(5, 6)).append(", gpu ").append(avg(8)).append(", worst ").append(ms(s.worst)).append(" ms, over 50 ms ").append(s.long.values.sum())
+                if (s.long.isNotEmpty()) sb.append(s.long.entries.sortedByDescending { it.value }.joinToString(prefix = " (", postfix = ")") { "${it.key} ${it.value}" })
             }
-            if (s.waits.isNotEmpty()) sb.append(" | tap to start ").append(midAndMost(s.waits, "ms")).append(", first shown at ").append(midAndMost(s.firsts, "%"))
+            if (s.waits.isNotEmpty()) sb.append(" | tap to start ").append(midAndMost(s.waits, "ms")).append(", at the limit ").append(s.limits).append(", first shown at ").append(midAndMost(s.firsts, "%"))
                 .append(", pages made ").append(s.made).append(", again ").append((s.pages - s.made).coerceAtLeast(0))
             sb.append(" | line pictures ").append(s.pictures).append(", blurs ").append(s.blurs).append(" | web at work in ").append(s.web)
                 .append(" | 0.5 s after: ").append(s.after).append(" frames")

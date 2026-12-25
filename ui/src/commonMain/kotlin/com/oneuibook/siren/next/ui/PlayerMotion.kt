@@ -82,7 +82,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
             // its way the movement is: the clock starts with the next frame, or did with the one it was ready on. From rest at
             // one end: how long after the tap)
             if (a.value != to) m = com.oneuibook.siren.next.ci.FrameStats.moveBegan(nameOf(a, to > from))
-            fun started(start: Long) = com.oneuibook.siren.next.ci.FrameStats.moveStarted(m, start, (start - asked).coerceAtLeast(0L).takeIf { rests }) { ns ->
+            fun started(start: Long) = com.oneuibook.siren.next.ci.FrameStats.moveStarted(m, start, (start - asked).coerceAtLeast(0L).takeIf { rests }, limit = LIMIT_NS) { ns ->
                 com.oneuibook.siren.next.browse.Grow.share(ns / 1e9f, springOf(a).stiffness, v / (to - from)) }
             if (m != 0L) { if (at != null) started(at) else launch(start = CoroutineStart.UNDISPATCHED) { withFrameNanos { started(it) } } }
             a.animateTo(to, springOf(a), initialVelocity = v) { if (making === me && value != from) making = null }
