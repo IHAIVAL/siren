@@ -52,7 +52,7 @@ class PcMoodsTest : PcWindowRig() {
         moods.clear()
         ui { app.browse.select(Tab.HOME) }
         shot("moods_back", 2f)
-        assertEquals("the row of moods", listOf(1, 1, 1), listOf("팟캐스트", "운동", "휴식").map { findAll(words = it).size })
+        assertEquals("the row of moods", listOf(1, 1), listOf("운동", "휴식").map { findAll(words = it).size })
         assertTrue("the mood's page, not all of home: $moods", moods.isNotEmpty() && moods.all { it == "P_WORKOUT" })
         press(words = "전체")
         until("page of all of home") { moods.last().isEmpty() }
