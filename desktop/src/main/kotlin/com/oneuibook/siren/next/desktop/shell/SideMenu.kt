@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -58,6 +60,7 @@ import com.oneuibook.siren.next.desktop.screens.library.KeptItem
 import com.oneuibook.siren.next.desktop.screens.library.newPlaylist
 import com.oneuibook.siren.next.desktop.screens.library.rememberKept
 import com.oneuibook.siren.next.desktop.screens.pc.ThisPc
+import com.oneuibook.siren.next.settings.NEW
 import com.oneuibook.siren.next.ui.Glyph
 import com.oneuibook.siren.next.ui.GlyphIcon
 
@@ -80,6 +83,7 @@ private fun BrowseModel.at(has: (String) -> Boolean): String? {
 }
 
 /** The menu at the window's left (docs/PC_FOUNDATION_PLAN.md 4.6): with its names, or ([names] false) as icons. [gone]: something was opened. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SideMenu(app: PcApp, names: Boolean, modifier: Modifier = Modifier, ground: Color = LocalLook.current.bg, gone: () -> Unit = {}) {
     val m = app.browse
@@ -102,8 +106,9 @@ internal fun SideMenu(app: PcApp, names: Boolean, modifier: Modifier = Modifier,
                     SideItem(stringResource(R.string.pc_music), names, at == ThisPc.KIND, { go { m.show(Tab.LIBRARY, listOf(ThisPc.route(app))) } }) { GlyphIcon(Glyph.DEVICE_PC, it, Modifier.size(19.dp)) }
                 }
                 if (names) item(key = "add") {
-                    Box(Modifier.fillMaxWidth().padding(start = 12.dp, top = 4.dp, bottom = 2.dp)) {
+                    FlowRow(Modifier.fillMaxWidth().padding(start = 12.dp, top = 4.dp, bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         WordButton(stringResource(R.string.pc_folder_add), icon = BIcon.PLUS, ground = look.raised, rim = look.cardRim) { app.addFolder() }
+                        WordButton(stringResource(R.string.net_add), icon = BIcon.PLUS, ground = look.raised, rim = look.cardRim) { app.shell.server = NEW }
                     }
                 }
                 label("library", R.string.tab_library, names)

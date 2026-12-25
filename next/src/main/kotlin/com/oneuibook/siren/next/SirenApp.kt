@@ -239,16 +239,8 @@ class SirenApp : Application() {
      * Machine translation (old Lyrics.find's last step, off unless an engine is chosen in Settings > Lyrics): only the
      * lines the sources left without a translation, into the app's language. The lookup's thread.
      */
-    private fun machineTranslate(r: com.oneuibook.siren.next.lyrics.Lyrics): com.oneuibook.siren.next.lyrics.Lyrics? {
-        val mt = com.oneuibook.siren.next.lyrics.MachineTranslate
-        val prefs = getSharedPreferences("siren", Context.MODE_PRIVATE)
-        val e = mt.engine(prefs)
-        if (e == mt.OFF || r.transBy != null) return null
-        val target = mt.targetLang(java.util.Locale.getDefault().language)
-        if (mt.allTranslated(r, target)) return null
-        val name = mt.engineName(e, getString(R.string.mt_engine_device), gwebName = getString(R.string.mt_by_gweb))
-        return mt.fill(r, e, target, name) { src, all -> mt.ask(this, prefs, e, src, all, target) }
-    }
+    private fun machineTranslate(r: com.oneuibook.siren.next.lyrics.Lyrics): com.oneuibook.siren.next.lyrics.Lyrics? =
+        com.oneuibook.siren.next.lyrics.MachineTranslate.lay(this, getSharedPreferences("siren", Context.MODE_PRIVATE), r)
 
     /** The keyless machine translation laid on the synced lyrics at once (its own thread, so the lookup goes on). */
     private val quickIo by lazy { Executors.newSingleThreadExecutor() }
@@ -259,9 +251,7 @@ class SirenApp : Application() {
      * them when it comes (the lookup goes on from the untranslated lyrics). Null when there is nothing to do.
      */
     private fun quickMachine(s: com.oneuibook.siren.next.lyrics.Lyrics, key: String): java.util.concurrent.Future<*>? {
-        val mt = com.oneuibook.siren.next.lyrics.MachineTranslate
-        if (!mt.quickFirst(mt.engine(getSharedPreferences("siren", Context.MODE_PRIVATE))) || s.transBy != null) return null
-        if (mt.allTranslated(s, mt.targetLang(java.util.Locale.getDefault().language))) return null
+        if (!com.oneuibook.siren.next.lyrics.MachineTranslate.quickWanted(getSharedPreferences("siren", Context.MODE_PRIVATE), s)) return null
         return quickIo.submit { machineTranslate(s)?.let { if (!lyrics.stopped(key)) lyrics.earlyMore(key, it) } }
     }
 
@@ -551,7 +541,7 @@ class SirenApp : Application() {
             // (b97, user 12-12 "유튜브 뮤직모드에서 canvas 왜 안떠?": a YouTube Music song's Canvas is its Spotify twin's,
             // found by title, artist and length with Spotify's search (the web player's, as the hand-off's), never the dev API)
             spotifyOf = if (ci) null else { t -> sameSong.spotifyOf(t) })
-        videos = com.oneuibook.siren.next.ytm.YtmVideos.of(this, prefs)
+        videos = com.oneuibook.siren.next.ytm.PhoneVideos.of(this, prefs)
         com.oneuibook.siren.next.browse.Images.local = { key, px -> com.oneuibook.siren.next.local.LocalArt.load(this, key, px) }
         routes = LocalRoutes(this)
         routes.localSong = { store.value.track?.id?.source?.phonePlayer == true }

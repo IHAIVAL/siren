@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Press.pressable
+import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.spotify.ApiError
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
 import com.oneuibook.siren.next.state.Source
@@ -300,7 +301,7 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
 
         /**
          * "공유" on [it]: a song's, an album's or a playlist's pictures to pick from, its link in one tap beside them (user
-         * 12-23 "곡 공유창도 비슷하게"; docs/LYRICS_SHARE_PLAN.md); where there are none (the PC, an artist), the link at once.
+         * 12-23 "곡 공유창도 비슷하게"; docs/LYRICS_SHARE_PLAN.md); where there are none (an artist), the link at once.
          * False: nothing to share it by.
          */
         fun share(c: Context, it: BrowseItem): Boolean {
@@ -386,7 +387,7 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions) {
             if (m.playlists != null) add(Entry(addShared, BIcon.QUEUE) { share1() })
             // (a song of the user's own music server: to stay on the phone, or not any more)
             val net = (ctx.applicationContext as? com.oneuibook.siren.next.SirenApp)?.takeIf { x -> runCatching { x.net }.isSuccess }?.net
-            val n = it.id.removePrefix("local:net.").takeIf { x -> x != it.id }
+            val n = LocalSong.serverSong(it.id)
             if (net != null && n != null) {
                 val on = net.keep.wanted(n)
                 add(Entry(ctx.getString(if (on) R.string.net_unkeep else R.string.net_keep), if (on) BIcon.CLOSE else BIcon.DOWNLOAD) {
@@ -579,13 +580,13 @@ internal fun MenuSheet(key: String, title: String, subtitle: String, art: String
  * A sheet from the bottom of the browse pane: scrim, rounded top, handle, the item's art / title / subtitle, a divider,
  * then the rows; dragging the header down, tapping the scrim or Back closes it (old GlassMenu.bottomSheet). It comes and goes
  * on the queue panel's spring, at the finger's speed where one lets it go, and a flick down closes it however short
- * (docs/SMALL_MOTION_PLAN.md 3, user 12-23 on the film).
+ * (docs/SMALL_MOTION_PLAN.md 3, user 12-23 on the film). [wide]: there is much to read or write in it, for a PC's window.
  */
 @Composable
-internal fun Sheet(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit,
+internal fun Sheet(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit, wide: Boolean = false,
                    rows: @Composable ((dismiss: () -> Unit) -> Unit)) {
     // (a PC's window asks in its middle)
-    LocalDesk.current?.let { it.Ask(key, title, subtitle, art, onClose, rows); return }
+    LocalDesk.current?.let { it.Ask(key, title, subtitle, art, onClose, wide, rows); return }
     val look = LocalLook.current
     val k = remember(key) { Animatable(0f).apply { updateBounds(0f, 1f) } }
     val drag = remember(key) { Animatable(0f).apply { updateBounds(lowerBound = 0f) } }

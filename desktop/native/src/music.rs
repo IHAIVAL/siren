@@ -68,6 +68,92 @@ pub struct MusicSong {
     pub added: i64,
 }
 
+#[derive(Debug, uniffi::Error)]
+pub enum SongReadError {
+    Failed { why: String },
+}
+
+impl std::fmt::Display for SongReadError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Self::Failed { why } = self;
+        f.write_str(why)
+    }
+}
+
+impl std::error::Error for SongReadError {}
+
+impl From<uniffi::UnexpectedUniFFICallbackError> for SongReadError {
+    fn from(e: uniffi::UnexpectedUniFFICallbackError) -> Self {
+        Self::Failed { why: e.reason }
+    }
+}
+
+/// A song, or a video, that is no file here: a music server's, or YouTube's, which the core reads.
+#[uniffi::export(with_foreign)]
+pub trait SongBytes: Send + Sync {
+    fn size(&self) -> u64;
+    /// At most `len` bytes from `at` on; none at the end.
+    fn read(&self, at: u64, len: u32) -> Result<Vec<u8>, SongReadError>;
+}
+
+struct Read(Arc<dyn SongBytes>);
+
+impl tags::Bytes for Read {
+    fn size(&self) -> u64 {
+        self.0.size()
+    }
+
+    fn read(&self, at: u64, to: &mut [u8]) -> io::Result<usize> {
+        let len = u32::try_from(to.len()).unwrap_or(u32::MAX);
+        let got = self.0.read(at, len).map_err(io::Error::other)?;
+        let n = got.len().min(to.len());
+        to[..n].copy_from_slice(&got[..n]);
+        Ok(n)
+    }
+}
+
+fn elsewhere(song: Arc<dyn SongBytes>) -> tags::Elsewhere {
+    tags::Elsewhere(Arc::new(Read(song)))
+}
+
+/// What a song says of itself; "" or 0: nothing.
+#[derive(Debug, uniffi::Record)]
+pub struct SongTags {
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub album_artist: String,
+    pub track: i32,
+    pub disc: i32,
+    pub duration_ms: i64,
+}
+
+/// None: not a song that can be read here.
+#[uniffi::export]
+pub fn song_tags_of(song: Arc<dyn SongBytes>) -> Option<SongTags> {
+    let t = tags::read(elsewhere(song))?;
+    Some(SongTags {
+        title: t.title,
+        artist: t.artist,
+        album: t.album,
+        album_artist: t.album_artist,
+        track: t.track,
+        disc: t.disc,
+        duration_ms: t.duration_ms,
+    })
+}
+
+/// The picture in it.
+#[uniffi::export]
+pub fn song_picture_of(song: Arc<dyn SongBytes>) -> Option<Vec<u8>> {
+    tags::picture(elsewhere(song))
+}
+
+#[uniffi::export]
+pub fn song_quality_of(song: Arc<dyn SongBytes>) -> Option<SongQuality> {
+    tags::quality(elsewhere(song)).map(SongQuality::of)
+}
+
 /// What a song file is made of; 0 or "": not known.
 #[derive(Debug, uniffi::Record)]
 pub struct SongQuality {
@@ -77,16 +163,21 @@ pub struct SongQuality {
     pub hz: u32,
 }
 
+impl SongQuality {
+    fn of(q: tags::Quality) -> Self {
+        Self {
+            codec: q.codec.to_owned(),
+            kbps: q.kbps,
+            bits: q.bits,
+            hz: q.hz,
+        }
+    }
+}
+
 /// `file`: [`MusicSong::file`]. Reads its head.
 #[uniffi::export]
 pub fn song_quality(file: String) -> Option<SongQuality> {
-    let q = tags::quality(file.as_ref())?;
-    Some(SongQuality {
-        codec: q.codec.to_owned(),
-        kbps: q.kbps,
-        bits: q.bits,
-        hz: q.hz,
-    })
+    tags::quality(file).map(SongQuality::of)
 }
 
 #[derive(uniffi::Object)]
@@ -212,7 +303,7 @@ impl MusicFolders {
             let path = on_disk(&cover?);
             (fs::metadata(&path).ok()?.len() <= PICTURE_MAX).then(|| fs::read(path).ok())?
         };
-        own().or_else(|| tags::picture(&on_disk(&song)))
+        own().or_else(|| tags::picture(on_disk(&song)))
     }
 }
 

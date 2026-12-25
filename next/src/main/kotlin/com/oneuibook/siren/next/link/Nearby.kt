@@ -30,7 +30,7 @@ internal class Nearby(
     private val link: () -> SirenLink,
     /** The name this device is to be found under is another's on this Wi-Fi. Main thread. */
     private val taken: () -> Unit,
-) {
+) : LinkNames {
     private val nsd = context.getSystemService(NsdManager::class.java)
     private val cm = context.getSystemService(ConnectivityManager::class.java)
     internal val announced = HashMap<Service, NsdManager.RegistrationListener>()
@@ -42,7 +42,7 @@ internal class Nearby(
     private fun type(what: Service) = when (what) { Service.SIREN -> "_sirenlink._tcp"; Service.PAIRING -> "_sirenpair._tcp" }
     private fun tell(f: SirenLink.() -> Unit) { main.post { link().f() } }
 
-    fun announce(what: Service, name: String, port: Int) {
+    override fun announce(what: Service, name: String, port: Int) {
         val info = NsdServiceInfo().apply { serviceName = name; serviceType = type(what); this.port = port }
         val l = object : NsdManager.RegistrationListener {
             /**
@@ -61,7 +61,7 @@ internal class Nearby(
         runCatching { nsd?.registerService(info, NsdManager.PROTOCOL_DNS_SD, l) }.onFailure { e -> tell { trouble(what, "register: " + e.message, false) } }
     }
 
-    fun look(what: Service) {
+    override fun look(what: Service) {
         val l = object : NsdManager.DiscoveryListener {
             override fun onDiscoveryStarted(type: String) {}
             override fun onDiscoveryStopped(type: String) {}
@@ -79,7 +79,7 @@ internal class Nearby(
         if (what == Service.SIREN && wifi == null) watchWifi()
     }
 
-    fun quiet(what: Service) {
+    override fun quiet(what: Service) {
         announced.remove(what)?.let(::unregister)
         looking.remove(what)?.let(::stopLooking)
         if (what == Service.SIREN) {
@@ -104,7 +104,7 @@ internal class Nearby(
 
     /** Where [name] is (a thread of the core's, one name at a time: older Androids take no more). */
     @Suppress("DEPRECATION")
-    fun resolve(name: String): Address? {
+    override fun resolve(what: Service, name: String): Address? {
         val (nsd, info) = (nsd ?: return null) to (found[name] ?: return null)
         val lock = Object()
         var out: Address? = null

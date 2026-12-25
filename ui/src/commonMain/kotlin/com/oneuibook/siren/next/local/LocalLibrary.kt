@@ -68,6 +68,12 @@ abstract class LocalLibrary(
     /** Back to the album's own picture. */
     abstract fun clearCover(albumKey: String)
 
+    /** Whether the discs of an album stand together as one (the servers' songs are grouped the same way). */
+    open fun mergeDiscs(): Boolean = true
+
+    /** The music servers' songs are now [l] ([com.oneuibook.siren.next.net.NetMusic]): they join this device's own in [songs], newest first. */
+    abstract fun setNet(l: List<LocalSong>)
+
     /** The songs' album keys by song id, made again when the songs change. */
     @Volatile private var albumIds: Pair<List<LocalSong>, Map<String, String>>? = null
 
@@ -159,8 +165,8 @@ abstract class LocalLibrary(
         const val SHOW_PHONE = "phone"
         const val SHOW_NET = "net"
         fun shown(songs: List<LocalSong>, show: String = SHOW_ALL): List<LocalSong> = when (show) {
-            SHOW_PHONE -> songs.filter { it.net == null }
-            SHOW_NET -> songs.filter { it.net != null }
+            SHOW_PHONE -> songs.filter { it.server == null }
+            SHOW_NET -> songs.filter { it.server != null }
             else -> if (songs.none { it.twin }) songs else songs.filter { !it.twin }
         }
 

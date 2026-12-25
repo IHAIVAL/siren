@@ -1,0 +1,243 @@
+package com.oneuibook.siren.next.share
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.SirenApp
+import com.oneuibook.siren.next.art.Art
+import com.oneuibook.siren.next.art.Clip
+import com.oneuibook.siren.next.browse.AlbumMotion
+import com.oneuibook.siren.next.browse.BIcon
+import com.oneuibook.siren.next.browse.Icon
+import com.oneuibook.siren.next.browse.LocalLook
+import com.oneuibook.siren.next.browse.Press
+import com.oneuibook.siren.next.browse.Press.pressable
+import com.oneuibook.siren.next.browse.ShareJob
+import com.oneuibook.siren.next.browse.SquircleShape
+import com.oneuibook.siren.next.look.androidCanvas
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
+
+internal const val TAG_SHARE_SHOT = "share_shot"
+internal const val PREF_LOOK = "share_look"
+internal const val PREF_KIND = "share_kind"
+
+/** What is sent (user 12-25): the picture standing still, or a silent film: of its lines being sung ([ShareMotion]), or of a song with its clip ([ShareClip]). */
+internal enum class ShareKind { PICTURE, VIDEO }
+
+/** What is chosen on the share screen, for as long as it is up. */
+@Stable
+internal class ShareChoice(val job: ShareJob, last: String?, lastKind: String?) {
+    private val wanted = ShareKind.entries.firstOrNull { it.name == lastKind } ?: ShareKind.PICTURE
+    /** The lines' step is over, or there is none. */
+    var picking by mutableStateOf(job.lines.isEmpty())
+    var lines by mutableStateOf(if (job.at in job.lines.indices) setOf(job.at) else emptySet())
+        private set
+    var trans by mutableStateOf(true)
+    var size by mutableStateOf(ShareCard.Size.CARD)
+    var look by mutableStateOf(ShareCard.Look.entries.firstOrNull { it.name == last } ?: ShareCard.Look.entries.first())
+
+    /** A song's lyrics can move, and a song with a [clip]; anything else is a picture. */
+    var kind by mutableStateOf(if (job.lines.isEmpty()) ShareKind.PICTURE else wanted)
+    /** The clip the player shows with the song shared alone, once it is here. */
+    var clip by mutableStateOf<Clip?>(null)
+        private set
+    val moves: Boolean get() = job.lines.isNotEmpty() || clip != null
+
+    /** The song's clip is here; [seen]: its pictures stand already, and stay the ones chosen. */
+    fun found(c: Clip, seen: Boolean) { clip = c; if (!seen) kind = wanted }
+
+    val full: Boolean get() = lines.size >= ShareJob.MOST
+    val hasTrans: Boolean get() = lines.any { job.lines[it].trans != null }
+
+    /** Line [i] tapped: on the picture, or off it again; one more than fits is left out. */
+    fun toggle(i: Int) { if (i in lines) lines -= i else if (!full) lines += i }
+
+    /** The picture's words: the chosen lines in the song's order. */
+    fun words() = ShareCard.Words(job.title, job.artist, lines.sorted().map { i -> job.lines[i].let { if (trans) it else it.copy(trans = null) } })
+}
+
+// ---- the pictures ----
+
+/** The pictures laid out for [words] and [size], and those drawn already: whole, or [over] the song's [clip], whose first picture is [still]. */
+internal class Shots(val words: ShareCard.Words, val size: ShareCard.Size, val plans: List<ShareCard.Plan>, val made: Map<ShareCard.Look, Bitmap>, val art: Art?,
+                    val clip: Clip? = null, val over: Map<ShareCard.Look, ShareCard.Over> = emptyMap(), val still: Bitmap? = null) {
+    fun has(l: ShareCard.Look?) = l in made || l in over
+    /** What is chosen now, not what was before it: what is shared is the picture shown. */
+    fun of(c: ShareChoice) = words == c.words() && size == c.size && clip == c.clip.takeIf { c.kind == ShareKind.VIDEO }
+}
+
+/**
+ * The finished pictures of what is chosen, all three drawn on worker threads. Their empty places stand first; once there
+ * are pictures, those stay until all of the next ones are there and change places with them at once.
+ */
+@Composable
+internal fun shots(app: SirenApp, c: ShareChoice): Shots? {
+    val job = c.job
+    val words = c.words()
+    val size = c.size
+    val clip = c.clip.takeIf { c.kind == ShareKind.VIDEO }
+    var now by remember(job) { mutableStateOf<Shots?>(null) }
+    val art = remember(job) { arrayOfNulls<Result<Art?>>(1) }
+    LaunchedEffect(words, size, clip) {
+        fun plans(cover: Boolean) = if (clip == null || clip.onCover) ShareCard.looks(cover).map { ShareCard.plan(it, size, words) }
+            else ShareCard.TALL.map { ShareCard.tall(it, size, words, clip.w, clip.picH) }
+        if (now == null) now = Shots(words, size, withContext(Dispatchers.Default) { plans(job.artUrl != null) }, emptyMap(), null)
+        val a = art[0] ?: withContext(Dispatchers.IO) { runCatching { app.art.once(job.track, job.artUrl) } }.also { art[0] = it }
+        now = withContext(Dispatchers.Default) {
+            val plans = plans(a.getOrNull() != null)
+            if (clip != null) {
+                val over = plans.map { p -> async { runCatching { p.look to ShareCard.over(p, a.getOrNull()) }.getOrNull() } }.awaitAll()
+                return@withContext Shots(words, size, plans, emptyMap(), a.getOrNull(), clip, over.filterNotNull().toMap(), clip.still?.let { BitmapFactory.decodeFile(it.path) })
+            }
+            val made = plans.map { p -> async { runCatching { ShareCard.draw(p, a.getOrNull()) }.getOrNull()?.let { p.look to it } } }.awaitAll()
+            Shots(words, size, plans, made.filterNotNull().toMap(), a.getOrNull())
+        }
+    }
+    return now
+}
+
+/** The pictures of [s] as films, once all of them are there to start together; none while still pictures are chosen. */
+@Composable
+internal fun motions(s: Shots?, kind: ShareKind): Map<ShareCard.Look, ShareMotion> {
+    var now by remember { mutableStateOf<Pair<Shots, Map<ShareCard.Look, ShareMotion>>?>(null) }
+    LaunchedEffect(s, kind) {
+        now = if (s == null || kind == ShareKind.PICTURE || s.words.lines.isEmpty()) null else s to withContext(Dispatchers.Default) {
+            s.plans.map { p -> async { s.made[p.look]?.let { b -> runCatching { p.look to ShareMotion(p, s.art, b, s.words) }.getOrNull() } } }.awaitAll().filterNotNull().toMap()
+        }
+    }
+    return now?.takeIf { it.first === s && kind != ShareKind.PICTURE }?.second.orEmpty()
+}
+
+/** A film played over and over, [clock] being the frame up; the same frames as in the file. */
+@Composable
+private fun Film(m: ShareMotion, clock: () -> Int) {
+    val brush = remember(m) { m.Brush() }
+    Box(Modifier.fillMaxSize().drawBehind {
+        drawIntoCanvas {
+            val c = it.androidCanvas
+            c.save()
+            c.scale(size.width / ShareCard.W, size.height / m.plan.h)
+            brush.draw(c, m.frame(clock().coerceAtMost(m.frames - 1)))
+            c.restore()
+        }
+    })
+}
+
+/** [o] over [clip], which plays in its open place if this is the one [chosen] and stands there as its first picture [still] if not: one video at a time. */
+@Composable
+private fun Clipped(o: ShareCard.Over, clip: Clip, still: Bitmap?, chosen: Boolean) {
+    val first = remember(still) { still?.asImageBitmap() }
+    val over = remember(o) { o.picture.asImageBitmap() }
+    val at = remember(o, clip) { ShareClip.whole(clip, o.at) }
+    // (all of the clip's file where it is on the picture, whatever of that is in sight)
+    val there = Modifier.layout { m, room ->
+        val k = room.maxWidth / ShareCard.W.toFloat()
+        val p = m.measure(Constraints.fixed((at.width() * k).roundToInt(), (at.height() * k).roundToInt()))
+        layout(room.maxWidth, room.maxHeight) { p.place((at.left * k).roundToInt(), (at.top * k).roundToInt()) }
+    }
+    if (first != null) Image(first, null, there, contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.Medium)
+    if (chosen) AlbumMotion.Layer(clip, there)
+    Image(over, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.Medium)
+}
+
+/** The pictures side by side ([SharePlaces]), as large as the room shows all of them; those with a film in [moving] play it, and the [chosen] one its clip. */
+@Composable
+internal fun Shelf(s: Shots?, moving: Map<ShareCard.Look, ShareMotion>, chosen: ShareCard.Look?, modifier: Modifier,
+                   /** What more a picture has under the hand: on the PC it is dragged out of the window. */
+                   each: (ShareCard.Look) -> Modifier = { Modifier }, pick: (ShareCard.Look) -> Unit) {
+    val look = LocalLook.current
+    // (one clock: the same lines take the same time on each)
+    val clock = remember { mutableIntStateOf(0) }
+    LaunchedEffect(moving) {
+        clock.intValue = 0
+        val n = moving.values.firstOrNull()?.frames ?: return@LaunchedEffect
+        val from = withFrameNanos { it }
+        while (true) withFrameNanos { clock.intValue = ((it - from) * ShareMotion.FPS.toLong() / 1_000_000_000L % n).toInt() }
+    }
+    BoxWithConstraints(modifier) {
+        if (s == null) return@BoxWithConstraints
+        val laid = SharePlaces.of(maxWidth.value - 2 * SIDE, maxHeight.value - 2 * EDGE, s.plans.map { it.h / ShareCard.W.toFloat() })
+        Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            Box(Modifier.fillMaxWidth().height((laid.h + 2 * EDGE).dp.coerceAtLeast(this@BoxWithConstraints.maxHeight)))
+            for ((i, p) in s.plans.withIndex()) {
+                val b = laid.at[i]
+                val on = p.look == chosen
+                val name = stringResource(when (p.look) {
+                    ShareCard.Look.COVER -> R.string.share_look_cover
+                    ShareCard.Look.PAGE -> R.string.share_look_page
+                    ShareCard.Look.GLASS -> R.string.share_look_glass
+                })
+                Box(Modifier.offset((SIDE + b.l - RING).dp, (EDGE + b.t - RING).dp).size((b.w + 2 * RING).dp, (b.h + 2 * RING).dp)
+                    .then(each(p.look)).testTag("$TAG_SHARE_SHOT:${p.look.name.lowercase()}").pressable(Press.ROW, { pick(p.look) }).semantics { contentDescription = name; selected = on }
+                    .then(if (on) Modifier.border(2.5.dp, look.accent, RoundedCornerShape((CORNER + RING).dp)) else Modifier).padding(RING.dp)) {
+                    val shape = RoundedCornerShape(CORNER.dp)
+                    val img = remember(s.made[p.look]) { s.made[p.look]?.asImageBitmap() }
+                    Box(Modifier.fillMaxSize().clip(shape).background(look.placeholder)) {
+                        val film = moving[p.look]
+                        val over = s.over[p.look]
+                        if (over != null && s.clip != null) Clipped(over, s.clip, s.still, on)
+                        else if (film != null) Film(film) { clock.intValue }
+                        else if (img != null) Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.Medium)
+                    }
+                    Box(Modifier.fillMaxSize().border(0.8.dp, look.coverRim, shape))
+                }
+            }
+            // (on the ring's corner, off the picture's words)
+            laid.at.getOrNull(s.plans.indexOfFirst { it.look == chosen })?.let { b ->
+                Icon(BIcon.CHECK, Color.White, Modifier.offset((SIDE + b.r + OUT - CHECK).dp, (EDGE + b.b + OUT - CHECK).dp).size(CHECK.dp).background(look.accent, SquircleShape), size = 15f)
+            }
+        }
+    }
+}
+
+/** The pictures' distance from the shelf's sides and ends, their corners, the chosen one's ring round it, its check and how far that stands out (dp). */
+private const val SIDE = 20f
+private const val EDGE = 10f
+private const val CORNER = 16f
+private const val RING = 5f
+private const val CHECK = 26f
+private const val OUT = 10f

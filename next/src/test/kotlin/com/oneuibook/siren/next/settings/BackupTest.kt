@@ -106,6 +106,17 @@ class BackupTest {
         assertEquals(mapOf(Link.PREF_ID to "bbbbbbbbbbbb", "lq_ids" to "9", "theme" to "light"), p.all)
     }
 
+    /** 12-25: the PC writes the same file; what is only a PC's does not come onto the phone, nor its sealed secrets. */
+    @Test fun aPcsFileBringsWhatThePhoneHasToo() {
+        fun s(v: String) = JSONObject().put("t", "s").put("v", v)
+        val file = JSONObject().put("format", SettingsBackup.FORMAT).put("version", 1).put("prefs", JSONObject()
+            .put("theme", s("light")).put("home_recap", JSONObject().put("t", "b").put("v", false))
+            .put("pc_language", s("ja")).put("pc_music_folders", s("C:\\Music")).put("weird", s("pc1:AQAAANCMnd8")))
+        val p = prefs("bk9")
+        assertEquals(2, SettingsBackup(p, null).readFrom(ByteArrayInputStream(file.toString().toByteArray()))!!.settings)
+        assertEquals(mapOf("theme" to "light", "home_recap" to false), p.all)
+    }
+
     @Test fun lyricsGoAlongAndOnlyIntoTheLyricsFolder() {
         File(dir, "$sha.json").writeText("""{"lines":[]}""")
         File(dir, "notes.txt").writeText("no")

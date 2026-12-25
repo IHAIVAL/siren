@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spotify's web player on the PC: signed in to for the Canvases only, not for the user's lists, which the phone's text offers. -->
+<resources>
+    <string name="open_fallback_note">アーティスト・アルバム・曲・検索・公開プレイリストの画面をSpotifyのウェブプレーヤー(open.spotify.com)からバックグラウンドで読み込み、Spotifyの開発者APIの制限を節約します。お気に入りの曲と自分のプレイリストはこれまでどおり開発者APIから読み込みます。非公式の方法のため、Spotifyがウェブプレーヤーを変えると使えなくなることがあります。</string>
+    <string name="pc_web_login">ログイン</string>
+    <string name="pc_web_login_note">Canvas動画を見るために必要です。Spotifyの画面でメールアドレス(またはユーザー名)とパスワードでログインしてください。ログイン情報はこのPCのSirenの中だけに残り、お気に入りの曲やプレイリストの読み込みには使いません。</string>
+    <string name="pc_web_login_failed">ウェブプレーヤーにログインできませんでした: %1$s</string>
+</resources>
