@@ -301,7 +301,7 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
 
         /**
          * "공유" on [it]: a song's, an album's or a playlist's pictures to pick from, its link in one tap beside them (user
-         * 12-23 "곡 공유창도 비슷하게"; docs/LYRICS_SHARE_PLAN.md); where there are none (the PC, an artist), the link at once.
+         * 12-23 "곡 공유창도 비슷하게"; docs/LYRICS_SHARE_PLAN.md); where there are none (an artist), the link at once.
          * False: nothing to share it by.
          */
         fun share(c: Context, it: BrowseItem): Boolean {
