@@ -76,7 +76,8 @@ class LyricToolsTest : PcWindowRig() {
 
     private fun shown() = (app.lyrics.lyrics.value[song.id] as? LyricsFor.Found)?.lyrics
     private fun words(id: Int, vararg with: Any) = app.getString(id, *with)
-    private fun open(name: String, set: () -> Unit) { EventQueue.invokeAndWait(set); shot(name, 0.8f); assertEquals(name, 1, findAll(TAG_DIALOG).size) }
+    /** (The dialog before it is gone from the window first: shut and opened between two pictures it stays the same one, which read the song's lyrics before they were saved. Windows, 12-25) */
+    private fun open(name: String, set: () -> Unit) { shotUntil(name) { findAll(TAG_DIALOG).isEmpty() }; EventQueue.invokeAndWait(set); shot(name, 0.8f); assertEquals(name, 1, findAll(TAG_DIALOG).size) }
     private fun gone(name: String) { shot(name, 0.6f); assertTrue(name, findAll(TAG_DIALOG).isEmpty()) }
     private fun type(tag: String, text: String) {
         find(tag) { n ->
