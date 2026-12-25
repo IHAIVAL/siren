@@ -319,6 +319,46 @@ impl Ink {
     }
 }
 
+/// The other way: `width` times `height` points of blue, green, red and a fourth nobody reads, `pitch` bytes a line, as the
+/// planes a video is written from, one after the other in `to` (light, then the colours, no room between lines), in HD's
+/// numbers (BT.709, black 16, white 235). Both sides even. False: the numbers do not fit each other, and nothing was written.
+pub fn planes(from: &[u8], pitch: usize, width: usize, height: usize, to: &mut [u8]) -> bool {
+    let line = width * 4;
+    if width == 0
+        || height == 0
+        || !width.is_multiple_of(2)
+        || !height.is_multiple_of(2)
+        || pitch < line
+        || (height - 1) * pitch + line > from.len()
+        || to.len() != width * height / 2 * 3
+    {
+        return false;
+    }
+    let (light, colour) = to.split_at_mut(width * height);
+    let row = |y: usize| from[y * pitch..][..line].as_chunks::<4>().0;
+    for (y, out) in light.chunks_exact_mut(width).enumerate() {
+        for (o, p) in out.iter_mut().zip(row(y)) {
+            let (b, g, r) = (u32::from(p[0]), u32::from(p[1]), u32::from(p[2]));
+            // (the three make 219 / 255 together, in shares of 1 / 65536)
+            *o = ((11966 * r + 40254 * g + 4064 * b + (16 << 16) + 32768) >> 16) as u8;
+        }
+    }
+    for (y, out) in colour.chunks_exact_mut(width).enumerate() {
+        let (above, below) = (row(y * 2).as_chunks::<2>().0, row(y * 2 + 1).as_chunks::<2>().0);
+        for ((o, a), c) in out.as_chunks_mut::<2>().0.iter_mut().zip(above).zip(below) {
+            let sum = |i: usize| i32::from(a[0][i]) + i32::from(a[1][i]) + i32::from(c[0][i]) + i32::from(c[1][i]);
+            let (b, g, r) = (sum(0), sum(1), sum(2));
+            // (each row comes to nothing for a grey; of four points at once, so in shares of 1 / 262144)
+            let whole = |v: i32| ((v + (128 << 18) + (1 << 17)) >> 18) as u8;
+            *o = [
+                whole(-6596 * r - 22189 * g + 28785 * b),
+                whole(28785 * r - 26145 * g - 2640 * b),
+            ];
+        }
+    }
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -564,5 +604,60 @@ mod tests {
                 assert!(drawn(&p.planes(), LOOK, tw, th).iter().all(|p| p[1] == 255));
             }
         }
+    }
+
+    /// What is written for a video and read again is the same picture, but for a colour shared by four points.
+    #[test]
+    fn a_picture_goes_there_and_back() {
+        let (w, h, pitch) = (64, 48, 64 * 4 + 12);
+        let mut was = vec![9_u8; pitch * h];
+        let inks: [[u8; 3]; 8] = [
+            [0, 0, 0],
+            [255, 255, 255],
+            [0, 0, 255],
+            [0, 255, 0],
+            [255, 0, 0],
+            [128, 128, 128],
+            [30, 90, 200],
+            [255, 255, 0],
+        ];
+        for y in 0..h {
+            for x in 0..w {
+                was[y * pitch + x * 4..][..3].copy_from_slice(&inks[(x / 8 + y / 16) % 8]);
+            }
+        }
+        let mut two = vec![0; w * h / 2 * 3];
+        assert!(planes(&was, pitch, w, h, &mut two));
+        assert_eq!((two[0], two[8]), (16, 235));
+        assert_eq!(&two[w * h..][..2], &[128, 128]);
+        let (light, colour) = two.split_at(w * h);
+        let from = Planes {
+            light,
+            colour,
+            pitch: w,
+            left: 0,
+            top: 0,
+            width: w,
+            height: h,
+        };
+        let mut now = vec![0; w * h * 4];
+        let mut paper = Paper {
+            to: &mut now,
+            pitch: w * 4,
+            width: w,
+            height: h,
+        };
+        assert!(Drawer::default().draw(&from, LOOK, &mut paper));
+        for (x, y) in (0..w)
+            .step_by(8)
+            .flat_map(|x| (0..h).step_by(16).map(move |y| (x + 4, y + 8)))
+        {
+            for i in 0..3 {
+                let (a, b) = (was[y * pitch + x * 4 + i], now[(y * w + x) * 4 + i]);
+                assert!(a.abs_diff(b) <= 2, "{x},{y}: {a} came back as {b}");
+            }
+        }
+        assert!(!planes(&was, pitch, w - 1, h, &mut two) && !planes(&was, w, w, h, &mut two));
+        assert!(!planes(&was[..100], pitch, w, h, &mut two) && !planes(&was, pitch, w, h, &mut two[1..]));
     }
 }

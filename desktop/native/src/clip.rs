@@ -123,7 +123,7 @@ impl Clip {
 }
 
 #[cfg(windows)]
-mod os {
+pub(crate) mod os {
     use super::ClipSize;
     use crate::DesktopError;
     use crate::nv12::{Drawer, Look, Matrix, Paper, Planes};
@@ -147,17 +147,17 @@ mod os {
 
     const VIDEO: u32 = MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32;
 
-    fn refused(what: &str, e: windows_core::Error) -> DesktopError {
+    pub(crate) fn refused(what: &str, e: windows_core::Error) -> DesktopError {
         DesktopError::Refused {
             reason: format!("{what}: {e}"),
         }
     }
 
-    type Out = *mut *mut c_void;
+    pub(crate) type Out = *mut *mut c_void;
 
     /// The doors into Media Foundation, looked for when the first video is opened: an N edition of Windows has none of its
     /// files, and a program that names them does not start there.
-    struct Foundation {
+    pub(crate) struct Foundation {
         attributes: unsafe extern "system" fn(Out, u32) -> HRESULT,
         media_type: unsafe extern "system" fn(Out) -> HRESULT,
         file: unsafe extern "system" fn(MF_FILE_ACCESSMODE, MF_FILE_OPENMODE, MF_FILE_FLAGS, PCWSTR, Out) -> HRESULT,
@@ -165,7 +165,7 @@ mod os {
     }
 
     impl Foundation {
-        fn get() -> Result<&'static Self, DesktopError> {
+        pub(crate) fn get() -> Result<&'static Self, DesktopError> {
             static ONE: OnceLock<Result<Foundation, String>> = OnceLock::new();
             ONE.get_or_init(Self::start)
                 .as_ref()
@@ -193,17 +193,22 @@ mod os {
             }
         }
 
-        fn attributes(&self) -> windows_core::Result<IMFAttributes> {
+        pub(crate) fn attributes(&self) -> windows_core::Result<IMFAttributes> {
             // SAFETY: hands out one of what is asked for, or an error.
             made(|out| unsafe { (self.attributes)(out, 2) })
         }
 
         fn nv12(&self) -> windows_core::Result<IMFMediaType> {
+            self.video(&MFVideoFormat_NV12)
+        }
+
+        /// A video of `kind`, of which nothing else is said yet.
+        pub(crate) fn video(&self, kind: &GUID) -> windows_core::Result<IMFMediaType> {
             // SAFETY: as above; the two are what makes it a video of that kind.
             unsafe {
                 let t: IMFMediaType = made(|out| (self.media_type)(out))?;
                 t.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video)?;
-                t.SetGUID(&MF_MT_SUBTYPE, &MFVideoFormat_NV12)?;
+                t.SetGUID(&MF_MT_SUBTYPE, kind)?;
                 Ok(t)
             }
         }
@@ -247,7 +252,7 @@ mod os {
     ///
     /// # Safety
     /// `F` is that function's type, a pointer to it.
-    unsafe fn door<F: Copy>(file: PCWSTR, name: PCSTR) -> Result<F, String> {
+    pub(crate) unsafe fn door<F: Copy>(file: PCWSTR, name: PCSTR) -> Result<F, String> {
         const { assert!(size_of::<F>() == size_of::<usize>()) };
         // SAFETY: from Windows' own folder, and it stays loaded; both names end in a zero. The rest is the caller's word.
         unsafe {
@@ -258,7 +263,7 @@ mod os {
         }
     }
 
-    fn made<T: Interface>(make: impl FnOnce(Out) -> HRESULT) -> windows_core::Result<T> {
+    pub(crate) fn made<T: Interface>(make: impl FnOnce(Out) -> HRESULT) -> windows_core::Result<T> {
         let mut out = std::ptr::null_mut();
         make(&mut out).ok()?;
         // SAFETY: on success it is one of what was asked for, handed over; none is an error.
