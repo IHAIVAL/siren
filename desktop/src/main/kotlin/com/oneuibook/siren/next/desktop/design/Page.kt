@@ -22,13 +22,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.withSaveLayer
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.browse.DeskBar
 import com.oneuibook.siren.next.browse.LocalLook
@@ -37,13 +39,12 @@ import com.oneuibook.siren.next.browse.TopWash
 import com.oneuibook.siren.next.browse.PAGE_CACHE
 import com.oneuibook.siren.next.browse.gone
 
-/** A sheet on the window's ground: the page, the right panel. The playing song's cover comes through it a little ([CoverGround]). */
+/** A sheet on the window's ground: the page, the right panel. The playing song's cover comes through it a little ([CoverGround]). [firm]: as a pane's. */
 @Composable
-internal fun PlainSheet(modifier: Modifier, content: @Composable BoxScope.() -> Unit) {
-    val look = LocalLook.current
+internal fun PlainSheet(modifier: Modifier, firm: Boolean = false, content: @Composable BoxScope.() -> Unit) {
     // (what stands over the page's rows has the same ground, so that they go under it)
-    val again: (@Composable (Modifier) -> Modifier)? = if (LocalGround.current?.covered == true) ({ m -> m.pane(RectangleShape, rim = false, look::sheetTint) }) else null
-    CompositionLocalProvider(LocalSheetGround provides again) { Box(modifier.pane(RoundedCornerShape(Sizes.SHEET.dp), tint = look::sheetTint), content = content) }
+    val again: (@Composable (Modifier) -> Modifier)? = if (LocalGround.current?.covered == true) ({ m -> m.pane(RectangleShape, Through.SHEET, rim = false) }) else null
+    CompositionLocalProvider(LocalSheetGround provides again) { Box(modifier.pane(RoundedCornerShape(Sizes.SHEET.dp), Through.SHEET, firm = firm), content = content) }
 }
 
 /** A page that goes up and down under the wheel, with its bar at the right. [wash]: the cover's colours at its top. */
@@ -71,10 +72,14 @@ internal fun PageTitle(title: String, line: String = "", modifier: Modifier = Mo
 }
 
 /** A list that goes on fades out over its last [foot] dp, whatever is behind it. */
-internal fun Modifier.melt(foot: Float = 20f): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-    drawContent()
-    val b = foot.dp.toPx()
-    drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), size.height - b, size.height), Offset(0f, size.height - b), Size(size.width, b), blendMode = BlendMode.DstIn)
+internal fun Modifier.melt(foot: Float = 20f): Modifier = drawWithContent {
+    val b = size.height - foot.dp.roundToPx()
+    clipRect(bottom = b) { this@drawWithContent.drawContent() }
+    // (only its foot is a layer of its own)
+    drawContext.canvas.withSaveLayer(Rect(0f, b, size.width, size.height), Paint()) {
+        clipRect(top = b) { this@drawWithContent.drawContent() }
+        drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), b, size.height), Offset(0f, b), Size(size.width, size.height - b), blendMode = BlendMode.DstIn)
+    }
 }
 
 /** A few words where a page or a list has nothing to show. */

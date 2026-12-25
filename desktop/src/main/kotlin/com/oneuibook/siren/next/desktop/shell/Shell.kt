@@ -77,7 +77,6 @@ import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.Times
 import com.oneuibook.siren.next.desktop.design.overCover
 import com.oneuibook.siren.next.desktop.design.pane
-import com.oneuibook.siren.next.desktop.design.paneTint
 import com.oneuibook.siren.next.desktop.frame.LocalWindowFrame
 import com.oneuibook.siren.next.desktop.screens.pc.dropped
 import com.oneuibook.siren.next.desktop.screens.settings.LosslessSetup
@@ -168,17 +167,17 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
                             val beside = w >= ShellState.BESIDE
                             val panel = if (shell.panel != null) shell.panelW else null
                             Row(Modifier.fillMaxSize()) {
-                                Box(Modifier.width(side.dp).fillMaxHeight().padding(start = Sizes.GAP.dp, end = ShellState.beside(side).dp).pane(RoundedCornerShape(Sizes.SHEET.dp)) { look.paneTint }) {
+                                Box(Modifier.width(side.dp).fillMaxHeight().padding(start = Sizes.GAP.dp, end = ShellState.beside(side).dp).pane(RoundedCornerShape(Sizes.SHEET.dp), firm = true)) {
                                     CompositionLocalProvider(LocalLook provides onPane) { SideMenu(app, side == Sizes.SIDE, Modifier.fillMaxWidth().padding(top = 6.dp)) }
                                 }
                                 val pageW = ShellState.page(w, shell.folded, panel)
-                                PlainSheet(Modifier.width(pageW.dp).fillMaxHeight().testTag(TAG_PAGE)) { PageHost(app, s, pageW, h) }
+                                PlainSheet(Modifier.width(pageW.dp).fillMaxHeight().testTag(TAG_PAGE), firm = true) { PageHost(app, s, pageW, h) }
                             }
                             // (a play of its own over the page where there is no room beside it)
                             if (panel != null && !beside) Box(Modifier.fillMaxSize().tap(Mark.NONE) { shell.open(null) })
                             Side(p, s, art, beside)
                         }
-                        Box(Modifier.fillMaxWidth().padding(Sizes.GAP.dp).pane(RoundedCornerShape(Sizes.SHEET.dp)) { look.paneTint }) {
+                        Box(Modifier.fillMaxWidth().padding(Sizes.GAP.dp).pane(RoundedCornerShape(Sizes.SHEET.dp), firm = true)) {
                             CompositionLocalProvider(LocalLook provides onPane) { PlayBar(p, s, time, w) }
                         }
                     }
@@ -233,8 +232,7 @@ private fun BoxScope.Side(p: Player, s: com.oneuibook.siren.next.state.PlayerSta
 private fun Drawer(app: PcApp, shell: ShellState) {
     if (shell.drawer) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f)).tap(Mark.NONE) { shell.drawer = false })
     AnimatedVisibility(shell.drawer, enter = fadeIn(tween(Times.PAGE)) + slideInHorizontally(tween(Times.PANEL)) { -it / 6 }, exit = fadeOut(tween(Times.PAGE))) {
-        val look = LocalLook.current
-        Box(Modifier.shadow(24.dp).pane(RectangleShape) { look.paneTint }.width(Sizes.SIDE.dp).fillMaxHeight().padding(top = Sizes.TOP.dp).tap(Mark.NONE) {}) { SideMenu(app, true, Modifier.fillMaxWidth()) { shell.drawer = false } }
+        Box(Modifier.shadow(24.dp).pane(RectangleShape).width(Sizes.SIDE.dp).fillMaxHeight().padding(top = Sizes.TOP.dp).tap(Mark.NONE) {}) { SideMenu(app, true, Modifier.fillMaxWidth()) { shell.drawer = false } }
     }
 }
 

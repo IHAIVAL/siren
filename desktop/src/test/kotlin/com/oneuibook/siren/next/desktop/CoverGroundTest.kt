@@ -5,7 +5,6 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
@@ -16,9 +15,9 @@ import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.desktop.design.CoverGround
 import com.oneuibook.siren.next.desktop.design.Sizes
+import com.oneuibook.siren.next.desktop.design.Through
+import com.oneuibook.siren.next.desktop.design.WindowGround
 import com.oneuibook.siren.next.desktop.design.overCover
-import com.oneuibook.siren.next.desktop.design.paneTint
-import com.oneuibook.siren.next.desktop.design.sheetTint
 import com.oneuibook.siren.next.desktop.design.under
 import com.oneuibook.siren.next.desktop.shell.PanelTab
 import com.oneuibook.siren.next.desktop.shell.TAG_PAGE
@@ -78,7 +77,7 @@ class CoverGroundTest : PcWindowRig() {
             val g = CoverGround.of(cover)
             for (dark in listOf(true, false)) {
                 val look = Look(dark).overCover(0.3f)
-                fun least(b: ImageBitmap, on: List<Color>): Float = b.asSkiaBitmap().let { p ->
+                fun least(through: Through, on: List<Color> = emptyList()): Float = g.picture(through, dark).asSkiaBitmap().let { p ->
                     (0 until p.width step 6).minOf { x -> (0 until p.height step 6).minOf { y ->
                         val l = on.fold(Color(p.getColor(x, y))) { under, c -> c.compositeOver(under) }.luminance()
                         val t = look.text2.luminance()
@@ -86,8 +85,8 @@ class CoverGroundTest : PcWindowRig() {
                     } }
                 }
                 val field = Color.White.copy(alpha = if (dark) 0.08f else 0.60f)
-                for ((where, much) in listOf("the search field" to least(g.back(dark), listOf(field)), "the menu" to least(g.pane(dark), listOf(look.paneTint)), "what is picked in it" to least(g.pane(dark), listOf(look.paneTint, look.under)),
-                    "the page" to least(g.pane(dark), listOf(look.sheetTint(1f))), "a row under the mouse" to least(g.pane(dark), listOf(look.sheetTint(1f), look.under)))) assertTrue("$name ${if (dark) "dark" else "light"} $where: $much", much >= 4.5f)
+                for ((where, much) in listOf("the search field" to least(Through.NOTHING, listOf(field)), "the menu" to least(Through.PANE), "what is picked in it" to least(Through.PANE, listOf(look.under)),
+                    "the page" to least(Through.SHEET), "a row under the mouse" to least(Through.SHEET, listOf(look.under)))) assertTrue("$name ${if (dark) "dark" else "light"} $where: $much", much >= 4.5f)
             }
         }
     }
@@ -136,10 +135,11 @@ class CoverGroundTest : PcWindowRig() {
         assertNull(ground.next)
         until("it stays") { !ground.covered }
         val plain = shot("ground_plain", 0.3f)
-        assertEquals(0f, ground.much, 0f)
-        val look = Look(app.painted!!.dark)
-        assertTrue(near(plain.getColor(700, 3), android(look.bg)))
-        assertTrue(near(plain.getColor(find(TAG_PAGE).left.toInt() + 6, 500), android(look.card)))
+        val dark = app.painted!!.dark
+        for ((x, through) in listOf(700 to Through.NOTHING, 12 to Through.PANE, find(TAG_PAGE).left.toInt() + 6 to Through.SHEET)) {
+            assertTrue("$through", near(plain.getColor(x, if (through == Through.NOTHING) 3 else 500), android(WindowGround.plain(dark, through))))
+        }
+        assertEquals(Look(dark).card, WindowGround.plain(dark, Through.SHEET))
     }
 
     @Test fun `the switch for the cover's colours turns it off`() {
