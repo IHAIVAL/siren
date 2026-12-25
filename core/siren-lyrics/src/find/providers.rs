@@ -5,7 +5,7 @@ use crate::Lyrics;
 use crate::hangul;
 use crate::korean::merge_translation;
 use crate::lrc::{parse, parse_yrc};
-use crate::song::{clean_title, norm, unrelated, version_mismatch};
+use crate::song::{clean_title, doubt, norm, unrelated, version_mismatch, whole_title};
 use siren_text::json::{self, Value};
 use siren_text::number::round;
 use siren_text::web::mime_base64;
@@ -95,6 +95,7 @@ impl Lrclib {
             let score = d * 25
                 + if synced { 0 } else { 200 }
                 + if apart(&title, &norm(&clean_title(&t))) { 120 } else { 0 }
+                + if whole_title(&clean, &t) { 0 } else { 60 }
                 + if apart(&artist, &norm(&ar)) { 120 } else { 0 };
             if best.is_none_or(|(s, _)| score < s) {
                 best = Some((score, o));
@@ -237,10 +238,10 @@ impl Hit {
 /// How far a hit's length may be from the track's.
 const LENGTH_MS: i64 = 4500;
 
-/// The hit that is this track: the closest length within [LENGTH_MS], earlier hits first, the title matching.
+/// The hit that is this track: the closest length within [LENGTH_MS], earlier hits first, this very title and artist
+/// before what only may be them ([doubt]).
 fn pick(hits: Vec<Hit>, q: &SongQuery) -> Option<Hit> {
     let clean = q.clean();
-    let title = norm(&clean);
     let mut best: Option<(i64, Hit)> = None;
     for (i, h) in hits.into_iter().enumerate() {
         let (off, known) = h.off(q);
@@ -250,8 +251,7 @@ fn pick(hits: Vec<Hit>, q: &SongQuery) -> Option<Hit> {
         {
             continue;
         }
-        let far = apart(&title, &norm(&clean_title(&h.title)));
-        let score = off + i as i64 * 150 + if far { 3000 } else { 0 };
+        let score = off + i as i64 * 150 + doubt(q.primary(), &clean, &h.title, &h.artists);
         if best.as_ref().is_none_or(|(s, _)| score < *s) {
             best = Some((score, h));
         }
@@ -462,7 +462,7 @@ impl Provider for Kugou {
         if words.is_empty() {
             return None;
         }
-        // (Kugou's hits carry no reliable title: the closest length among related ones)
+        // (Kugou's hits carry no reliable title: the closest length among related ones, this very song's first)
         let h = self
             .search(words, q.duration_ms)?
             .into_iter()
@@ -470,7 +470,7 @@ impl Provider for Kugou {
                 let (off, known) = h.off(q);
                 off <= LENGTH_MS && !unrelated(q.primary(), &clean, &h.title, &h.artists, known)
             })
-            .min_by_key(|h| h.off(q).0)?;
+            .min_by_key(|h| h.off(q).0 + doubt(q.primary(), &clean, &h.title, &h.artists))?;
         self.fetch(&h.id, &h.extra, h.duration_ms)
     }
 

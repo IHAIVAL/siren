@@ -217,6 +217,10 @@ impl IsrcSearch {
         self.0.saved(&key)
     }
 
+    pub fn forget(&self, key: String) {
+        self.0.forget(&key);
+    }
+
     pub fn find(&self, query: SongQuery) -> IsrcGot {
         let g = self.0.find(&query);
         IsrcGot {

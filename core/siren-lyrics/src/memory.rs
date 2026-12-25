@@ -155,6 +155,10 @@ impl Titles {
     }
 }
 
+/// The rule ISRCs are found by now, kept with each. 2: a title that can be compared and differs is another song's (12-25);
+/// one found before is not taken, so it is looked up once more.
+const ISRC_RULE: i64 = 2;
+
 /// Songs' ISRCs, and when they were found.
 pub struct Isrcs(Aged<(String, i64)>);
 
@@ -162,7 +166,7 @@ impl Isrcs {
     pub fn open(path: Option<PathBuf>, most: usize) -> Isrcs {
         Isrcs(Aged::open(path, most, |v| {
             let i = v.items();
-            matches!(v, Value::Array(_)).then(|| {
+            (i.get(2).and_then(Value::as_long) == Some(ISRC_RULE)).then(|| {
                 (
                     i.first().map_or_else(String::new, Value::as_text),
                     i.get(1).and_then(Value::as_long).unwrap_or(0),
@@ -181,7 +185,18 @@ impl Isrcs {
 
     pub fn put(&mut self, song: &str, isrc: &str, now: i64) {
         self.0.put(song.to_owned(), (isrc.to_owned(), now));
-        self.0.save(|(i, at)| Value::Array(vec![(**i).into(), (*at).into()]));
+        self.save();
+    }
+
+    pub fn forget(&mut self, song: &str) {
+        if self.0.map.remove(song).is_some() {
+            self.save();
+        }
+    }
+
+    fn save(&mut self) {
+        self.0
+            .save(|(i, at)| Value::Array(vec![(**i).into(), (*at).into(), ISRC_RULE.into()]));
     }
 }
 

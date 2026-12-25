@@ -17,6 +17,8 @@ static VERSION_AFTER_DASH: LazyLock<Regex> = LazyLock::new(|| {
     ))
 });
 static ARTISTS: LazyLock<Regex> = LazyLock::new(|| re(r"[,&/、]| feat\.? | ft\.? "));
+static IN_BRACKETS: LazyLock<Regex> = LazyLock::new(|| re(r"[(\[（［【]([^)\]）］】]*)[)\]）］】]"));
+static TITLE_PARTS: LazyLock<Regex> = LazyLock::new(|| re(r"\s[-–/|]\s|[／｜]"));
 static BRACKETED: LazyLock<Regex> = LazyLock::new(|| re(&format!(r"^({DOT}*?)\s*[(（]([^()（）]+)[)）]\s*{END}")));
 
 /// The first artist of "A, B & C".
@@ -84,19 +86,112 @@ fn same_script(a: &str, b: &str) -> bool {
     scripts(a) & scripts(b) != 0
 }
 
-/// Not this song (user 12-01: a live track got a Chinese song's lyrics; a file got another song by the same artist): same
-/// title and artist → this song; same title, artist unknown or in another script → this song; same title, another artist
-/// in the same script → only the exact title with close lengths (a cover); same artist, title in another script → only
-/// with close lengths; otherwise not. No lyrics beat another song's.
-pub fn unrelated(artist: &str, clean: &str, found_title: &str, found_artists: &str, lengths_close: bool) -> bool {
-    let artist_ok = among(artist, found_artists);
-    if same_title(clean, found_title) {
-        if artist_ok || norm(found_artists).is_empty() || !same_script(artist, found_artists) {
-            return false;
-        }
-        return !(lengths_close && norm(clean) == norm(&clean_title(found_title)));
+/// [s] as it sounds, in Hangul: kana and romaji read, Hangul as it is. None: kanji, or no name to read.
+fn sound(s: &str) -> Option<String> {
+    let read = match scripts(s) {
+        1 => romaji_to_hangul(s),
+        2 => kana_to_hangul(s),
+        4 => Some(s.into()),
+        _ => None,
+    };
+    read.map(|r| norm(&r)).filter(|r| !r.is_empty())
+}
+
+/// "요루시카", "ヨルシカ" and "Yorushika". False when either cannot be read.
+fn sounds_same(a: &str, b: &str) -> bool {
+    sound(a).is_some_and(|a| sound(b) == Some(a))
+}
+
+/// [artist] is one of the found ones, written the same or read the same.
+fn by_the_artist(artist: &str, found: &str) -> bool {
+    among(artist, found) || ARTISTS.split(found).any(|a| sounds_same(artist, trim(a)))
+}
+
+/// What a title may be called whole: itself, what stands before its brackets, what is in them, and the parts of
+/// "좋은 날 - Good Day" or "좋은 날 / Good Day".
+fn names(title: &str) -> Vec<String> {
+    let title = clean_title(title);
+    let mut l = vec![norm(&title), norm(&IN_BRACKETS.replace_all(&title, " "))];
+    l.extend(IN_BRACKETS.captures_iter(&title).map(|m| norm(group(&m, 1))));
+    l.extend(TITLE_PARTS.split(&title).map(norm));
+    l.retain(|n| !n.is_empty());
+    l
+}
+
+/// The found title is this one, not only one that holds it ("Love" in "Love Story"). [clean]: as in [same_title].
+pub fn whole_title(clean: &str, found: &str) -> bool {
+    let found = names(found);
+    names(clean).iter().any(|n| found.contains(n))
+}
+
+/// A title few songs share: ten Latin letters, or two of any other script.
+fn telling(title: &str) -> bool {
+    let n = norm(title);
+    n.chars().filter(|c| script(*c) != 1 && is_letter(*c)).count() >= 2 || n.chars().count() >= 10
+}
+
+/// The found title may be this one in another script: "花占い" and "hanauranai", "Yuukai Sink" and "融解sink". Not when
+/// they can be compared and differ, nor for titles without a letter ("1999").
+pub(crate) fn written_otherwise(title: &str, found: &str) -> bool {
+    let (a, b) = (scripts(title), scripts(found));
+    let both = a & b;
+    if a == 0 || b == 0 || both == a && both == b {
+        return false;
     }
-    !artist_ok || !lengths_close || same_script(clean, &clean_title(found_title))
+    let part = |s: &str| -> String {
+        let l = s.chars().filter(|c| is_letter(*c) && script(*c) & both != 0);
+        l.flat_map(char::to_lowercase).collect()
+    };
+    both == 0 || hold(&part(title), &part(found))
+}
+
+/// The found title is one of [titles]: written the same, or read the same ("いばら", "イバラ").
+pub(crate) fn titled(titles: &[String], found: &str) -> bool {
+    let raw = trim(found);
+    let is = |t: &String| same_title(t, found) || t == raw || sounds_same(t, &clean_title(found));
+    titles.iter().any(is)
+}
+
+/// Not this song (user 12-01: a live track got a Chinese song's lyrics; a file got another song by the same artist): same
+/// title and artist → this song; same title, artist unknown or in another script → this song when the title is the whole
+/// one or a telling one, with close lengths, or (lengths unknown) both (12-25: "Love" by 아이유 got "Love Story"); same
+/// title, another artist in the same script → only the exact title with close lengths (a cover); same artist, title in
+/// another script → only with close lengths; otherwise not. No lyrics beat another song's.
+pub fn unrelated(artist: &str, clean: &str, found_title: &str, found_artists: &str, lengths_close: bool) -> bool {
+    if !same_title(clean, found_title) {
+        return !among(artist, found_artists) || !lengths_close || same_script(clean, &clean_title(found_title));
+    }
+    if by_the_artist(artist, found_artists) {
+        return false;
+    }
+    let found = clean_title(found_title);
+    if !norm(found_artists).is_empty() && same_script(artist, found_artists) {
+        return !(lengths_close && norm(clean) == norm(&found));
+    }
+    let whole = whole_title(clean, found_title);
+    let shorter = if norm(clean).len() <= norm(&found).len() {
+        clean
+    } else {
+        &found
+    };
+    !(if lengths_close {
+        whole || telling(shorter)
+    } else {
+        whole && telling(clean)
+    })
+}
+
+/// How much a hit that is not [unrelated] is less surely this song than one of the same title and artist, in ms of length:
+/// the title only holds this one, or neither holds the other; the artist's name cannot be compared, or is another's.
+pub fn doubt(artist: &str, clean: &str, found_title: &str, found_artists: &str) -> i64 {
+    let title = if whole_title(clean, found_title) {
+        0
+    } else if same_title(clean, found_title) {
+        2000
+    } else {
+        3000
+    };
+    title + if by_the_artist(artist, found_artists) { 0 } else { 1500 }
 }
 
 // ---- the title in its own script (user 12-01: "ado의 ibara면 등록명은 일본어라 못읽거든?")

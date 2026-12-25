@@ -702,7 +702,7 @@ class SirenApp : Application() {
             if (ci) return@LyricsStore com.oneuibook.siren.next.ci.CiSpotify.lyrics()
             com.oneuibook.siren.next.lyrics.LyricsTrail.begin(key)
             laid(q, key, com.oneuibook.siren.next.lyrics.FileWords.first(fileWords(q, wantKo())) { pick.find(q, wantKo(), syncIds(), key) })
-        }, pinned = { id -> pins.shown(id.value) }, forget = { fill.forget(it); ttmlMisses.forget(it) }, pinnedTrack = { t -> lyricsLink.shown(t) },
+        }, pinned = { id -> pins.shown(id.value) }, forget = { fill.forget(it); ttmlMisses.forget(it); isrcFind.forget(it) }, pinnedTrack = { t -> lyricsLink.shown(t) },
             // (2.0.0 b68 Q3: the songs ahead on a thread of their own, so the playing song's lookup comes first)
             aheadIo = Executors.newSingleThreadExecutor(),
             // (user 12-24 "싱크가사 최우선이 애플이어야 하는데": a song kept with another's lyrics asks Apple alone again)

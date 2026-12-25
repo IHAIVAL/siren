@@ -14,9 +14,9 @@ import java.io.File
 /**
  * A song's ISRC for Apple Music's lyrics (2.0.0 b68 item 8, plan L1; user 12-07 23:58 KST "ㅇㅇ", with the new host
  * api.deezer.com): what the app already has at hand comes first ([AppleTtml]'s `isrcOf`); else Deezer's public search
- * (no key, no sign-in; only the title and the artist are sent). A hit is this recording when its artist matches and its
- * length is within 2 s of the track's: its title may be written otherwise (the lyrics server and Deezer keep
- * some Japanese songs under romanized titles, "hanauranai" for 花占い). The Spotify developer API is never asked.
+ * (no key, no sign-in; only the title and the artist are sent). A hit is this recording when its artist matches, its
+ * length is within 2 s of the track's and its title is the track's or that title in another script (the lyrics server and
+ * Deezer keep some Japanese songs under romanized titles, "hanauranai" for 花占い). The Spotify developer API is never asked.
  *
  * What was found is kept per song in [file] (files/, so the song keeps it); "Deezer answered, nothing fits" for
  * three days. A request that failed (no answer, an error answer) is not kept. (core/siren-lyrics, find/isrc.rs)
@@ -35,6 +35,9 @@ class IsrcFind(http: LyricsHttp, file: File?, clock: (() -> Long)? = null) {
      * asks. (b84: the "" a search by title alone kept before is not taken: such a song is searched again.)
      */
     fun saved(key: String): String? = core.saved(key.wire())
+
+    /** What is kept for the song [key] goes: the next [find] asks again. */
+    fun forget(key: String) = core.forget(key.wire())
 
     /** The song's ISRC: kept, else Deezer's search (this asks the network: a worker thread). */
     fun find(q: LyricsQuery): Got = core.find(q.wire()).let { g ->

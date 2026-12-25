@@ -1,15 +1,16 @@
 //! A song's ISRC for Apple Music's lyrics (2.0.0 b68 item 8, plan L1; user 12-07 23:58 KST "ㅇㅇ", with the new host
 //! api.deezer.com): what the app has at hand comes first ([super::apple]); else Deezer's public search (no key, no
-//! sign-in; only the title and the artist are sent). A hit is this recording when its artist matches and its length is
-//! within [LENGTH_MS] of the track's: its title may be written otherwise (the lyrics server and Deezer keep some Japanese
-//! songs under romanized titles, "hanauranai" for 花占い). The Spotify developer API is never asked.
+//! sign-in; only the title and the artist are sent). A hit is this recording when its artist matches, its length is
+//! within [LENGTH_MS] of the track's and its title is the track's or that title in another script (the lyrics server and
+//! Deezer keep some Japanese songs under romanized titles, "hanauranai" for 花占い): a title that can be compared and
+//! differs is another song of theirs (12-25). The Spotify developer API is never asked.
 //!
 //! What was found is kept per song ([crate::memory]); "Deezer answered, nothing fits" for three days. A request that failed
 //! (no answer, an error answer) is not kept.
 
 use super::{Clock, Http, SongQuery, enc, hold, only_on};
 use crate::memory::{Isrcs, NO_ISRC};
-use crate::song::{same_artist, same_title, version_mismatch};
+use crate::song::{same_artist, titled, version_mismatch, whole_title, written_otherwise};
 use siren_text::json::{self, Value};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -102,6 +103,11 @@ impl IsrcFind {
         }
     }
 
+    /// What is kept for the song goes: the next lookup searches again ("다시 찾기").
+    pub fn forget(&self, key: &str) {
+        hold(&self.kept).forget(key);
+    }
+
     fn search(&self, words: &str) -> Option<Value> {
         ask(&*self.http, &format!("{API}/search?limit={LIMIT}&q={}", enc(words)))
     }
@@ -121,15 +127,16 @@ impl IsrcFind {
             return Got::none(NO_ANSWER);
         };
         // (b84, user 12-12 "곡코드로 찾는다메", 세계의 비밀 / 융해싱크 / 주름맞추기: Spotify gives some Japanese songs Korean or
-        // romanized titles, so the search by title finds nothing; then the artist's recordings of this length, whatever
-        // the title: Deezer's own artist and length filter)
-        let by_length = || {
-            let o = (q.duration_ms > 0)
-                .then(|| self.search(&by_length(artist, q.duration_ms)))
-                .flatten();
-            o.and_then(|o| by_length_pick(&o, q))
-        };
-        let Some(h) = pick(&o, q).or_else(by_length) else {
+        // romanized titles, so the search by title finds nothing; then the artist's recordings of this length: Deezer's own
+        // artist and length filter)
+        let mut hit = pick(&o, q);
+        if hit.is_none() && q.duration_ms > 0 {
+            let Some(o) = self.search(&by_length(artist, q.duration_ms)) else {
+                return Got::none(NO_ANSWER);
+            };
+            hit = by_length_pick(&o, q);
+        }
+        let Some(h) = hit else {
             self.save(&q.key, NO_ISRC);
             return Got::none("deezer: no artist + length match");
         };
@@ -162,6 +169,23 @@ impl DeezerHit {
     fn off(&self, q: &SongQuery) -> i64 {
         (self.duration_ms - q.duration_ms).abs()
     }
+
+    /// 0 its title is one of [titles], 1 it holds one (or is held), 2 it may be one in another script; None: another song's.
+    fn title(&self, titles: &[String]) -> Option<i32> {
+        if titles.iter().any(|t| whole_title(t, &self.title)) {
+            Some(0)
+        } else if titled(titles, &self.title) {
+            Some(1)
+        } else {
+            let other = titles.iter().all(|t| written_otherwise(t, &self.title));
+            other.then_some(2)
+        }
+    }
+}
+
+/// What the song is called: its title, and the one in its own script when it is known.
+fn titles(q: &SongQuery) -> Vec<String> {
+    std::iter::once(q.clean()).chain(q.alt.clone()).collect()
 }
 
 pub fn hits(o: &Value) -> Vec<DeezerHit> {
@@ -198,29 +222,34 @@ pub fn by_length(artist: &str, duration_ms: i64) -> String {
     format!("artist:\"{}\" dur_min:{lo} dur_max:{hi}", artist.replace('"', ""))
 }
 
-/// From the artist-and-length search (b84): the one recording whose length is nearest the track's; none when two are about
-/// as near (within a second of each other: which is this song can't be told without the title).
+/// From the artist-and-length search (b84): the one recording whose length is nearest the track's, a matching title first;
+/// none when two are about as near (within a second of each other: which is this song can't be told without the title).
 pub fn by_length_pick(o: &Value, q: &SongQuery) -> Option<DeezerHit> {
+    let titles = titles(q);
     let mut l = hits(o);
     l.retain(|h| {
         h.by(q.primary()) && !version_mismatch(&q.title, &h.title) && h.duration_ms > 0 && h.off(q) <= LENGTH_MS
     });
+    let surest = l.iter().filter_map(|h| h.title(&titles)).min()?;
+    l.retain(|h| h.title(&titles) == Some(surest));
     l.sort_by_key(|h| h.off(q));
     let first = l.first()?;
     let others = l[1..].iter().any(|h| h.isrc != first.isrc || h.id != first.id);
     (!others || l[1].off(q) - first.off(q) >= 1000).then(|| first.clone())
 }
 
-/// The hit that is this recording: the artist matches and the length is within [LENGTH_MS] (a track of unknown length: the
-/// title must match too); not a live / karaoke / cover version; a matching title first, then Deezer's own order.
+/// The hit that is this recording: the artist matches, the length is within [LENGTH_MS] and the title is the track's or
+/// may be it in another script (a track of unknown length: the title must match); not a live / karaoke / cover version; a
+/// matching title first, then Deezer's own order.
 pub fn pick(o: &Value, q: &SongQuery) -> Option<DeezerHit> {
-    let titles: Vec<String> = std::iter::once(q.clean()).chain(q.alt.clone()).collect();
-    let titled = |h: &DeezerHit| titles.iter().any(|t| same_title(t, &h.title));
-    let fits = |h: &DeezerHit| {
+    let titles = titles(q);
+    let how = |h: &DeezerHit| {
+        let title = h.title(&titles)?;
         let long = q.duration_ms > 0 && h.duration_ms > 0 && h.off(q) <= LENGTH_MS;
-        h.by(q.primary()) && !version_mismatch(&q.title, &h.title) && (long || q.duration_ms <= 0 && titled(h))
+        let fits =
+            h.by(q.primary()) && !version_mismatch(&q.title, &h.title) && (long || q.duration_ms <= 0 && title < 2);
+        fits.then_some(title)
     };
-    let l = hits(o).into_iter().enumerate().filter(|(_, h)| fits(h));
-    l.min_by_key(|(i, h)| i + if titled(h) { 0 } else { 1000 })
-        .map(|(_, h)| h)
+    let l = hits(o).into_iter().filter_map(|h| Some((how(&h)?, h)));
+    l.min_by_key(|(title, _)| *title).map(|(_, h)| h)
 }

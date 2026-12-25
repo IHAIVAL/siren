@@ -85,7 +85,7 @@ internal fun PcApp.makeLyrics() {
     lyrics = LyricsStore(File(cacheDir, "lyrics"), one("siren-lyrics"), { q, key ->
         LyricsTrail.begin(key)
         laid(q, key, pick.find(q, wantKo(), syncIds(), key))
-    }, forget = { fill.forget(it); ttmlMisses.forget(it) }, aheadIo = one("siren-lyrics-ahead"),
+    }, forget = { fill.forget(it); ttmlMisses.forget(it); isrcFind.forget(it) }, aheadIo = one("siren-lyrics-ahead"),
         // (a song kept with another's lyrics asks Apple alone again)
         first = pick.first(::syncIds, ::wantKo, lay = ::laid))
     // (what comes of it is kept with each song's lyrics; its answers themselves only while the app runs)
