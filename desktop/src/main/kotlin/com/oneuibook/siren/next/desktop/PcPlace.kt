@@ -114,10 +114,11 @@ class PcPlace(val here: File?, val root: File, private val menu: PcMenu, private
         return false
     }
 
+    /** Out of an unpacked zip: the next start is a fast one. */
+    fun dateJars() { here?.let(::dated) }
+
     /** What earlier changes left. A version waiting in `new` stays while it is a newer one than this. */
     fun tidy() {
-        // (out of an unpacked zip: the next start is a fast one)
-        here?.let(::dated)
         if (!installed) return
         for (d in listOf(old, part)) runCatching { clear(d) }
         if (ready() == null) runCatching { clear(fresh) }

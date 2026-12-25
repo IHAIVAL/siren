@@ -1,0 +1,164 @@
+package com.oneuibook.siren.next.desktop.shell
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.browse.Art
+import com.oneuibook.siren.next.browse.BIcon
+import com.oneuibook.siren.next.browse.LocalLook
+import com.oneuibook.siren.next.browse.Mark
+import com.oneuibook.siren.next.browse.SquircleShape
+import com.oneuibook.siren.next.desktop.design.Chevron
+import com.oneuibook.siren.next.desktop.design.GlyphButton
+import com.oneuibook.siren.next.desktop.design.IconButton
+import com.oneuibook.siren.next.desktop.design.STRONG
+import com.oneuibook.siren.next.desktop.design.Sizes
+import com.oneuibook.siren.next.desktop.design.Slider
+import com.oneuibook.siren.next.desktop.design.Tag
+import com.oneuibook.siren.next.desktop.design.Words
+import com.oneuibook.siren.next.desktop.design.clock
+import com.oneuibook.siren.next.desktop.design.hit
+import com.oneuibook.siren.next.desktop.design.ink
+import com.oneuibook.siren.next.desktop.design.named
+import com.oneuibook.siren.next.desktop.design.under
+import com.oneuibook.siren.next.state.PlayerState
+import com.oneuibook.siren.next.state.Quality
+import com.oneuibook.siren.next.state.RepeatMode
+import com.oneuibook.siren.next.ui.Glyph
+import com.oneuibook.siren.next.ui.GlyphIcon
+import com.oneuibook.siren.next.ui.menuAnchor
+
+internal const val TAG_BAR = "pc_bar"
+internal const val TAG_DEVICE = "pc_device"
+
+/**
+ * The playing song along the window's foot, always there: its cover, title and ♡; the buttons over the time; its quality, the lyrics,
+ * the queue, where it plays, how loud, and the way to the whole window. The one plateau, as a line ([PlayCard] is it as a card).
+ */
+@Composable
+internal fun PlayBar(p: Player, s: PlayerState, time: PlayTime, w: Float) {
+    val look = LocalLook.current
+    val t = s.track
+    // (the figures go first when the window gets narrow)
+    val quality = w >= ShellState.ALL_THREE
+    // (the bar of the volume gives way to the song's)
+    val short = if (quality) w < 1280f else w < 960f
+    // (in the narrowest windows the panel's own tabs are the way to the lyrics and the queue)
+    val tabs = w >= 880f
+    val edge = if (quality) (if (short) 436f else 464f) else if (!short) 344f else if (tabs) 320f else 256f
+    val mid = (w - edge * 2f).coerceIn(220f, 520f)
+    val soft = look.text2
+    // (what a double click's first press shut or opened is as it was, under the whole window)
+    var was by remember { mutableStateOf<PanelTab?>(null) }
+    Box(Modifier.fillMaxWidth().height(Sizes.BAR.dp).testTag(TAG_BAR)) {
+        Row(Modifier.align(Alignment.CenterStart).padding(start = 12.dp).width(((w - mid) / 2f - 28f).dp), verticalAlignment = Alignment.CenterVertically) {
+            Art(t?.artUrl, Modifier.size(52.dp).then(if (t == null) Modifier else Modifier.hit({ was = p.shell.panel; p.shell.open(PanelTab.NOW) }, mark = Mark.BUTTON, twice = { p.shell.open(was); p.shell.whole(true) }).named(stringResource(R.string.pc_now))),
+                RoundedCornerShape(8.dp), px = 320, rim = true)
+            if (t == null) Words(stringResource(R.string.pc_nothing), ink(13f, soft), Modifier.padding(start = 12.dp))
+            else {
+                Column(Modifier.padding(start = 12.dp).weight(1f, fill = false)) {
+                    Words(t.title, ink(Sizes.BODY, look.text, STRONG))
+                    Words(t.artist, ink(Sizes.SMALL, soft), Modifier.hit(p::artist, mark = Mark.BUTTON))
+                }
+                Heart(p, s, look.text, look.accent, Modifier.padding(start = 8.dp))
+            }
+        }
+        Column(Modifier.align(Alignment.Center).width(mid.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Controls(p, s, look.text, soft, look.accent, look.text, look.bg, 36, 22) }
+            SeekRow(p, s, time, look.accent, look.text.copy(alpha = 0.14f), soft, Modifier.padding(top = 2.dp))
+        }
+        Row(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (quality) QualityTag(p, s, soft, Modifier.padding(end = 6.dp))
+            Tail(p, s, look.text, soft, look.accent, look.text.copy(alpha = 0.14f), if (short) 56 else 84, tabs = tabs)
+            IconButton(BIcon.EXPAND, stringResource(R.string.pc_whole), Modifier.padding(start = 6.dp), ink = look.text, size = 16) { if (t != null) p.shell.whole(true) }
+        }
+    }
+}
+
+@Composable
+internal fun Heart(p: Player, s: PlayerState, ink: Color, on: Color, modifier: Modifier = Modifier) {
+    val liked = s.track?.let { it.liked || it.appLiked } == true
+    IconButton(if (liked) BIcon.HEART_FILL else BIcon.HEART, stringResource(if (liked) R.string.pc_unlike else R.string.pc_like), modifier, ink = if (liked) on else ink, size = 16) { p.like() }
+}
+
+/** ⇄ ⏮ ▶ ⏭ ↻; [ground] and [glyph]: the round button's, [play] dp wide. */
+@Composable
+internal fun RowScope.Controls(p: Player, s: PlayerState, ink: Color, soft: Color, on: Color, ground: Color, glyph: Color, play: Int, skip: Int, box: Int = Sizes.CONTROL) {
+    val playing = s.playback.playing
+    GlyphButton(Glyph.SHUFFLE, stringResource(R.string.shuffle), ink = if (s.shuffle) on else soft, size = 18, box = box, onClick = p::shuffle)
+    GlyphButton(Glyph.PREV, stringResource(R.string.pc_previous), ink = ink, size = skip, box = box, onClick = p::previous)
+    GlyphButton(if (playing) Glyph.PAUSE else Glyph.PLAY, stringResource(if (playing) R.string.pc_pause else R.string.play), Modifier.testTag("pc_play"), ink = glyph, size = play / 2, box = play, ground = ground, onClick = p::toggle)
+    GlyphButton(Glyph.NEXT, stringResource(R.string.pc_next), ink = ink, size = skip, box = box, onClick = p::next)
+    GlyphButton(if (s.repeat == RepeatMode.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, stringResource(R.string.pc_repeat), ink = if (s.repeat != RepeatMode.OFF) on else soft, size = 18, box = box, onClick = p::repeat)
+}
+
+/** The time, the bar it is moved by, the song's length. */
+@Composable
+internal fun SeekRow(p: Player, s: PlayerState, time: PlayTime, ink: Color, rail: Color, soft: Color, modifier: Modifier = Modifier) = Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Now(time, soft)
+    Slider({ time.part }, stringResource(R.string.pc_seek), Modifier.weight(1f).padding(horizontal = 8.dp), ink, rail, enabled = s.track != null) { k ->
+        val to = (k * time.length).toLong()
+        time.ms = to
+        p.seek(to)
+    }
+    Words(if (time.length > 0) clock(time.length) else "–:––", ink(11.5f, soft), Modifier.width(36.dp))
+}
+
+/** (alone, for nothing else to be drawn anew with each second) */
+@Composable
+private fun Now(time: PlayTime, soft: Color) = Words(if (time.length > 0) clock(time.second) else "–:––", ink(11.5f, soft).copy(textAlign = TextAlign.End), Modifier.width(36.dp))
+
+/** What is known of the sound, as the core says it. */
+@Composable
+internal fun QualityTag(p: Player, s: PlayerState, ink: Color, modifier: Modifier = Modifier, longest: Boolean = false) {
+    val steps = Quality.of(s)?.steps()
+    val text = steps?.let { if (longest) it.first() else it.getOrElse(1) { _ -> it.last() } } ?: if (Quality.spotifyApp(s)) stringResource(R.string.quality_by_app) else return
+    Tag(text, ink, modifier.menuAnchor("quality"), onClick = p.menus::sound, tip = stringResource(R.string.pc_quality))
+}
+
+/** The lyrics, the queue, where it plays, how loud. */
+@Composable
+internal fun RowScope.Tail(p: Player, s: PlayerState, ink: Color, soft: Color, on: Color, rail: Color, volume: Int, lit: Color = Color.Transparent, tabs: Boolean = true) {
+    val shell = p.shell
+    val tab = if (shell.whole) shell.wholeTab else shell.panel
+    @Composable fun toggle(g: Glyph, name: String, t: PanelTab, go: () -> Unit) =
+        GlyphButton(g, name, ink = if (tab == t) on else ink, ground = if (tab == t) lit else Color.Transparent, onClick = go)
+    if (tabs) toggle(Glyph.LYRICS, stringResource(R.string.set_lyrics), PanelTab.LYRICS, shell::lyrics)
+    if (tabs) toggle(Glyph.LIST, stringResource(R.string.pc_queue), PanelTab.QUEUE, shell::queue)
+    val out = p.app.output()
+    val away = s.output.elsewhere
+    Row(Modifier.padding(horizontal = 4.dp).height(Sizes.CONTROL.dp).menuAnchor("device").testTag(TAG_DEVICE).background(if (lit != Color.Transparent) lit else LocalLook.current.under, SquircleShape)
+        .hit(p.menus::output, stringResource(R.string.pc_devices)).padding(start = 9.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        GlyphIcon(out.glyph, if (away) on else ink, Modifier.size(18.dp))
+        Words(out.name, ink(13f, if (away) on else ink, STRONG), Modifier.padding(start = 6.dp, end = 3.dp).widthIn(max = 110.dp))
+        Chevron(if (away) on else soft, up = true)
+    }
+    val app = p.app
+    val level = app.loud.shown
+    GlyphButton(if (level in 0f..0.001f) Glyph.VOLUME_LOW else Glyph.VOLUME, stringResource(R.string.pc_mute), ink = if (level < 0f) soft else ink, onClick = p::mute)
+    Slider({ app.loud.shown.coerceAtLeast(0f) }, stringResource(R.string.pc_volume), Modifier.width(volume.dp), ink, rail, enabled = level >= 0f, turn = 0.05f, moves = { app.loud.set(it, false) }) { app.loud.set(it, true) }
+}
+

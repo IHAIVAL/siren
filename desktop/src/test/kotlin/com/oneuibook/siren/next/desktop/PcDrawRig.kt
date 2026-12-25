@@ -1,6 +1,7 @@
 package com.oneuibook.siren.next.desktop
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -14,6 +15,12 @@ import com.oneuibook.siren.next.browse.NavTabs
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.core.ffi.writeTestWav
+import com.oneuibook.siren.next.desktop.ffi.FrameListener
+import com.oneuibook.siren.next.desktop.ffi.FramePlaces
+import com.oneuibook.siren.next.desktop.frame.LocalWindowFrame
+import com.oneuibook.siren.next.desktop.frame.WindowFrame
+import com.oneuibook.siren.next.desktop.frame.WindowTop
+import com.oneuibook.siren.next.desktop.shell.PcShell
 import com.oneuibook.siren.next.lyrics.Line
 import com.oneuibook.siren.next.lyrics.Lyrics
 import com.oneuibook.siren.next.lyrics.LyricsStore
@@ -22,19 +29,19 @@ import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
 import com.oneuibook.siren.next.ui.MenuHost
 import com.oneuibook.siren.next.ui.PlayerMotion
+import java.awt.EventQueue
+import java.io.File
+import java.util.concurrent.Executors
 import kotlinx.coroutines.Dispatchers
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import org.junit.Assume.assumeTrue
 import org.junit.Test
-import java.awt.EventQueue
-import java.io.File
-import java.util.concurrent.Executors
 
 /**
  * What the pictures of the review of 12-24 ("PC판 제대로") are drawn with: the real app in a window of the user's size, with
  * real covers and a made-up Spotify account. Only runs when asked: PC_AUDIT=<folder of covers> (png), PC_AUDIT_OUT=<folder>,
- * PC_AUDIT_WIN=<name>.
+ * PC_AUDIT_WIN=<name>, or several with commas.
  */
 @OptIn(InternalComposeUiApi::class, ExperimentalComposeUiApi::class)
 abstract class PcDrawRig : PcWindowRig() {
@@ -46,15 +53,23 @@ abstract class PcDrawRig : PcWindowRig() {
     protected var wDp = 1280
     protected var hDp = 720
 
+    /** The window's own buttons are drawn as on Windows. */
+    private val frame = WindowFrame(object : WindowFrame.Os {
+        override fun take(window: Long, listener: FrameListener) {}
+        override fun places(all: FramePlaces) {}
+        override fun dark(window: Long, dark: Boolean) {}
+        override fun panes(window: Long) {}
+    }).apply { take(7) }
+
     /** What the user would see of it: [w]×[h] dp at [scale]. */
     protected fun win(w: Int, h: Int, scale: Float, content: (@Composable () -> Unit)? = null) {
         EventQueue.invokeAndWait {
             runCatching { scene.close() }
             dp = scale; wDp = w; hDp = h
             scene = ImageComposeScene((w * scale).toInt(), (h * scale).toInt(), Density(scale), coroutineContext = Dispatchers.Main) {
-                val scope = rememberCoroutineScope()
-                motion = remember { PlayerMotion(scope) }
-                if (content != null) content() else PcShell(app, screen = w.toFloat() to h.toFloat(), given = motion, menus = remember { MenuHost().also { menus = it } })
+                if (content != null) content() else CompositionLocalProvider(LocalWindowFrame provides frame) {
+                    PcShell(app, menus = remember { MenuHost().also { menus = it } }) { WindowTop(frame, filled = false, covers = false, leave = {}) {} }
+                }
             }
         }
     }
@@ -109,14 +124,27 @@ abstract class PcDrawRig : PcWindowRig() {
                 "album":{"type":"album","id":"b${t.third}","uri":"spotify:album:b${t.third}","name":"$album","images":${pic("c${t.third}")},"artists":[{"name":"${t.second}"}]}}"""
         }
         val some = tracks.take(24)
-        mapOf("/me" to """{"id":"me","display_name":"맨하탄","product":"premium","images":${pic("c4")}}""",
+        val at = albums.indexOfFirst { it.first == "Vaundy" }
+        val found = albums[at].third.take(8).mapIndexed { n, t ->
+            """{"type":"track","id":"v$n","uri":"spotify:track:v$n","name":"$t","duration_ms":${191000 + n * 8300},"artists":[{"name":"Vaundy","id":"a$at","uri":"spotify:artist:a$at"}],
+                "album":{"type":"album","id":"b$at","uri":"spotify:album:b$at","name":"${albums[at].second}","images":${pic("c$at")},"artists":[{"name":"Vaundy"}]}}"""
+        }
+        val records = albums.mapIndexed { i, a -> """{"type":"album","album_type":"album","id":"b$i","uri":"spotify:album:b$i","name":"${a.second}","release_date":"20${15 + i}-04-01","images":${pic("c$i")},"artists":[{"name":"${a.first}","id":"a$i"}]}""" }
+        val people = albums.mapIndexed { i, a -> """{"type":"artist","id":"a$i","uri":"spotify:artist:a$i","name":"${a.first}","images":${pic("c$i")}}""" }.let { l -> listOf(l[at]) + (l - l[at]) }.distinctBy { it.substringAfter("name") }
+        val answer = """{"tracks":{"items":[${found.joinToString()}]},"albums":{"items":[${records.joinToString()}]},"artists":{"items":[${people.joinToString()}]},"playlists":{"items":[${lists.take(8).joinToString()}]}}"""
+        // (what is not answered here is refused, and a refused address is not asked again: the new albums' is the search's own)
+        mapOf("/search?type=album&limit=10&q=tag%3Anew" to """{"albums":{"items":[${records.joinToString()}]}}""") + listOf("va", "vaundy").associate { com.oneuibook.siren.next.browse.SearchState.PATH + it to answer } + mapOf("/me" to """{"id":"me","display_name":"맨하탄","product":"premium","images":${pic("c4")}}""",
             "/me/player/devices" to """{"devices":[{"id":"phone1","name":"폴드 울트라","type":"Smartphone","is_active":false,"is_restricted":false},{"id":"tv","name":"거실 TV","type":"TV","is_active":false,"is_restricted":false}]}""",
             "/me/playlists?limit=50" to """{"items":[${lists.joinToString()}],"next":null}""",
             "/me/player/recently-played?limit=50" to """{"items":[${some.joinToString { """{"track":$it}""" }}]}""",
-            "/me/tracks?limit=50" to """{"items":[${tracks.joinToString { """{"track":$it}""" }}],"total":${tracks.size}}""",
+            "/me/tracks?limit=50" to """{"items":[${tracks.joinToString { """{"added_at":"2026-12-01T10:00:00Z","track":$it}""" }}],"total":${tracks.size}}""",
             "/me/top/tracks?limit=50&time_range=short_term" to """{"items":[${some.shuffled(java.util.Random(3)).joinToString()}]}""",
             "/me/top/tracks?limit=50&time_range=medium_term" to """{"items":[${some.shuffled(java.util.Random(5)).joinToString()}]}""",
-            "/playlists/p1" to lists[0].replace(Regex("\"items\":\\{\"total\":\\d+}"), "\"items\":{\"total\":${tracks.size},\"items\":[${tracks.joinToString { """{"item":$it,"track":$it}""" }}]}"))
+            "/playlists/p1" to lists[0].replace(Regex("\"items\":\\{\"total\":\\d+}"), "\"items\":{\"total\":${tracks.size},\"items\":[${tracks.mapIndexed { i, it -> """{"added_at":"${java.time.Instant.now().minusSeconds(86400L * i * i / 2)}","item":$it,"track":$it}""" }.joinToString()}]}")) + albums.flatMapIndexed { i, a ->
+            // (an album's songs come without its picture)
+            val songs = a.third.mapIndexed { n, t -> """{"type":"track","id":"b${i}s$n","uri":"spotify:track:b${i}s$n","name":"$t","track_number":${n + 1},"duration_ms":${181000 + n * 9700},"artists":[{"name":"${a.first}${if (n % 4 == 2) ", 幾田りら" else ""}","id":"a$i","uri":"spotify:artist:a$i"}]}""" }
+            listOf("/albums/b$i" to """{"type":"album","id":"b$i","uri":"spotify:album:b$i","name":"${a.second}","release_date":"2023-11-15","genres":["J-Pop"],"images":${pic("c$i")},"artists":[{"name":"${a.first}","id":"a$i"}],"tracks":{"items":[${songs.joinToString()}],"next":null}}""")
+        }
     }
 
     protected fun spotify() = ui {
@@ -149,5 +177,5 @@ abstract class PcDrawRig : PcWindowRig() {
         spotify()
     }
 
-    protected fun only(name: String) = assumeTrue(System.getenv("PC_AUDIT_WIN").let { it == null || it == name })
+    protected fun only(name: String) = assumeTrue(System.getenv("PC_AUDIT_WIN").let { it == null || name in it.split(',') })
 }

@@ -304,7 +304,7 @@ fun Plateau(
         val qualityOnArtist = qualityNameItem.alpha > 0.01f
         val artistShown = if (!qualityOnArtist || nameLayout == null) artistItem else {
             // (on a remote the name leaves the quality's mark its room)
-            val most = if (!s.output.remote) artistItem.box.w
+            val most = if (!s.output.elsewhere) artistItem.box.w
                 else artistItem.box.w - PlateauRows.QUALITY_GAP - minOf(PlateauRows.QUALITY_REMOTE, artistItem.box.w * PlateauRows.QUALITY_REMOTE_SHARE)
             val textW = if (nameLayout.hasVisualOverflow) most else minOf(most, nameLayout.size.width * artistItem.scale / densityNow)
             artistItem.copy(box = LBox(artistItem.box.l, artistItem.box.t, artistItem.box.l + textW + 1f, artistItem.box.b))
@@ -322,7 +322,7 @@ fun Plateau(
         val qualityInk = if (darkGround) small else fg.copy(alpha = maxOf(small.alpha, 0.7f))
         val qualityNameShown = if (!qualityOnArtist) qualityNameItem.copy(alpha = 0f) else {
             val l = artistShown.box.r + PlateauRows.QUALITY_GAP
-            if (!s.output.remote && artistItem.box.r - l < PlateauRows.QUALITY_MIN) qualityNameItem.copy(alpha = 0f)
+            if (!s.output.elsewhere && artistItem.box.r - l < PlateauRows.QUALITY_MIN) qualityNameItem.copy(alpha = 0f)
             else qualityNameItem.copy(box = LBox(l, artistItem.box.t, artistItem.box.r, artistItem.box.b))
         }
         // (b105 item 10, user "재생처 표시 글자로 하지 말고 걍 로고로 하면 되잖아": where the song plays from is the
@@ -330,7 +330,7 @@ fun Plateau(
         val qualityLook = QualityLine(com.oneuibook.siren.next.settings.Looks.rainbow, QualityLook.hiRes(Quality.of(s)), fg.copy(alpha = 0.85f), if (darkGround) 0f else 1f - fk)
         val qualityFrom = playingFrom(s)
         // (another device plays and this one is its remote: its mark and the device's name at the line's head)
-        val qualityRemote = if (s.output.remote) stringResource(R.string.quality_remote, s.output.name) else null
+        val qualityRemote = if (s.output.elsewhere) stringResource(R.string.quality_remote, s.output.name) else null
         val qualitySteps = if (s.output.remote) Quality.remoteLine(s, stringResource(R.string.quality_by_app)) else Quality.line(s)
         // (the two never show at once: one is gone in the first 40 % of a movement, the other comes in the last 40 %)
         FitLabel(qualitySteps, qualityItem, qualityInk, shadow, center = 1f - compact, onClick = actions::quality,

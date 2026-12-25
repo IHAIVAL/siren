@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.desktop
 
+import com.oneuibook.siren.next.desktop.meter.Meter
 import com.oneuibook.siren.next.core.CoreNet
 import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.HttpResponse
@@ -66,6 +67,7 @@ class PcYtmSession(
             began = now()
             try { ask.request(method, url, headers, body) } catch (again: Exception) { failed(again); throw again }
         }
+        Meter.start.mark("YouTube answered")
         val known = known(a.body)
         if (cookie != null && known == true) { taken = cookie to now(); lost = null }
         note("$what: HTTP ${a.code}, ${if (cookie == null) "signed out" else when (known) { true -> "account taken"; false -> "account NOT taken"; null -> "account not told" }}, " +

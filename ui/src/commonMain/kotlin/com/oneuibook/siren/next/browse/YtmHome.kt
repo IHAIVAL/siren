@@ -250,7 +250,7 @@ object YtmHome {
     // ---- items
 
     /** A tapped card: a song or video plays with the shelf's songs after it; an album, playlist or artist opens its page. */
-    private fun tap(m: BrowseModel, a: BrowseActions, s: YtmShelf, it: YtmItem) {
+    internal fun tap(m: BrowseModel, a: BrowseActions, s: YtmShelf, it: YtmItem) {
         if (it.playable) {
             val songs = s.playable
             a.playYtm(songs, songs.indexOfFirst { x -> x.id == it.id }.coerceAtLeast(0))
@@ -275,7 +275,7 @@ object YtmHome {
 
     /** [load] read off the main thread: what was kept first (memory at once, the disk a frame later), then fresh. */
     @Composable
-    private fun rememberFeed(key: String, again: Int, freshMs: Long = 0, /** [freshMs] counts from when it was kept, not only within this run. */ kept: Boolean = false, load: () -> YtmFeed): FeedState {
+    internal fun rememberFeed(key: String, again: Int, freshMs: Long = 0, /** [freshMs] counts from when it was kept, not only within this run. */ kept: Boolean = false, load: () -> YtmFeed): FeedState {
         YtmKeep.use(LocalContext.current.cacheDir)
         var feed by remember(key) { mutableStateOf(YtmKeep.memory(key)) }
         var failed by remember(key) { mutableStateOf(false) }

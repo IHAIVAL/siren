@@ -2,20 +2,25 @@ package com.oneuibook.siren.next.desktop
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.ScrollbarStyle
 import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,6 +28,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.v2.ScrollbarAdapter
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,13 +53,22 @@ import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.PlatformTextInputInterceptor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.Desk
 import com.oneuibook.siren.next.browse.LocalLook
-import kotlinx.coroutines.launch
+import com.oneuibook.siren.next.desktop.design.Dialog
+import com.oneuibook.siren.next.desktop.design.DialogRow
+import com.oneuibook.siren.next.desktop.design.NOTCH
+import com.oneuibook.siren.next.desktop.design.Over
+import com.oneuibook.siren.next.desktop.design.wheel
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /** The window's mouse and keyboard, for the shared screens. */
 class PcDesk : Desk() {
@@ -72,31 +87,39 @@ class PcDesk : Desk() {
         try { next.startInputMethod(request) } finally { fields-- }
     }
 
-    @Composable override fun Bar(list: LazyListState, modifier: Modifier, ink: Color) = Bar(rememberScrollbarAdapter(list), modifier, ink)
-    @Composable override fun Bar(page: ScrollState, modifier: Modifier, ink: Color) = Bar(rememberScrollbarAdapter(page), modifier, ink)
+    @Composable override fun Bar(list: LazyListState, modifier: Modifier, ink: Color) = Bar(rememberScrollbarAdapter(list), list, modifier, ink)
+    @Composable override fun Bar(page: ScrollState, modifier: Modifier, ink: Color) = Bar(rememberScrollbarAdapter(page), page, modifier, ink)
 
-    /** A thin bar, wider while the mouse is at it. (Compose draws none where everything fits.) */
+    /** A thin bar, there while the mouse is over its [page] and while that moves, and wider with the mouse at it. (Compose draws none where everything fits.) */
     @OptIn(ExperimentalComposeUiApi::class)
     @Composable
-    private fun Bar(of: ScrollbarAdapter, modifier: Modifier, ink: Color) {
+    private fun Bar(of: ScrollbarAdapter, page: ScrollableState, modifier: Modifier, ink: Color) {
         val at = remember { MutableInteractionSource() }
         val near by at.collectIsHoveredAsState()
         val held by at.collectIsDraggedAsState()
-        val wide by animateDpAsState(if (near || held) 8.dp else 4.dp, tween(120), label = "bar")
+        val wide by animateDpAsState(if (near || held) 10.dp else 4.dp, tween(120), label = "bar")
         val scope = rememberCoroutineScope()
-        Box(modifier.then(Unasked).width(14.dp).hoverable(at).testTag(TAG_BAR)
+        val there by remember(page) { derivedStateOf { page in Over.pages || page.isScrollInProgress } }
+        val seen by animateFloatAsState(if (there || near || held) 1f else 0f, tween(if (there) 90 else 240), label = "bar seen")
+        Box(modifier.graphicsLayer { alpha = seen }.then(Unasked).width(14.dp).hoverable(at).testTag(TAG_BAR)
             // (it lies over the list, which does not hear the wheel here)
             .onPointerEvent(PointerEventType.Scroll) { e ->
                 val by = e.changes.first()
                 if (by.isConsumed || by.scrollDelta.y == 0f) return@onPointerEvent
                 by.consume()
-                scope.launch { of.scrollTo((of.scrollOffset + by.scrollDelta.y * WHEEL.dp.toPx()).coerceIn(0.0, (of.contentSize - of.viewportSize).coerceAtLeast(0.0))) }
+                scope.launch { of.scrollTo((of.scrollOffset + by.scrollDelta.y * NOTCH.dp.toPx()).coerceIn(0.0, (of.contentSize - of.viewportSize).coerceAtLeast(0.0))) }
             }, contentAlignment = Alignment.CenterEnd) {
             VerticalScrollbar(of, Modifier.fillMaxHeight().padding(end = 2.dp, top = 2.dp, bottom = 2.dp),
                 style = ScrollbarStyle(minimalHeight = 36.dp, thickness = wide, shape = RoundedCornerShape(4.dp), hoverDurationMillis = 120,
                     unhoverColor = ink.copy(alpha = 0.28f), hoverColor = ink.copy(alpha = 0.5f)), interactionSource = at)
         }
     }
+
+    override fun wheel(page: ScrollableState): Modifier = Modifier.wheel(page)
+
+    @Composable override fun Ask(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit, rows: @Composable ((dismiss: () -> Unit) -> Unit)) =
+        Dialog(key, title, subtitle, art, onClose) { rows(it) }
+    @Composable override fun AskRow(title: String, icon: BIcon, art: String?, color: Color?, onClick: () -> Unit) = DialogRow(title, icon, art, color, onClick)
 
     /** The words of the button the mouse rests on, under it (over it at the window's foot). */
     @Composable
@@ -122,6 +145,21 @@ class PcDesk : Desk() {
             .border(0.8.dp, look.cardRim, shape).padding(horizontal = 10.dp, vertical = 6.dp), style = TextStyle(fontSize = 12.sp, color = look.text), maxLines = 1)
     }
 
+    /** What the mouse carries, beside the pointer. */
+    @Composable
+    fun Load() {
+        val c = carried ?: return
+        val look = LocalLook.current
+        val shape = RoundedCornerShape(11.dp)
+        Row(Modifier.offset { IntOffset((c.at.x + 14.dp.toPx()).roundToInt(), (c.at.y + 10.dp.toPx()).roundToInt()) }.testTag(TAG_LOAD).shadow(10.dp, shape)
+            .background(if (look.dark) Color(0xFF2C2C2E) else Color.White, shape).border(0.8.dp, look.cardRim, shape).padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            if (c.count > 1) BasicText(c.count.toString(), Modifier.padding(end = 8.dp).background(look.accent, RoundedCornerShape(8.dp)).padding(horizontal = 7.dp, vertical = 1.dp),
+                style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White))
+            BasicText(c.text, Modifier.widthIn(max = 220.dp), style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+
     /** A bar asks for no height of its own: what stands beside it (a menu) is asked how high it would be, and Compose's bar has no answer. */
     private object Unasked : LayoutModifier {
         override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
@@ -137,7 +175,6 @@ class PcDesk : Desk() {
     companion object {
         const val TAG_BAR = "desk_bar"
         const val TAG_TIP = "desk_tip"
-        /** dp a notch of the wheel moves a list by its bar, about what it does over the list. */
-        private const val WHEEL = 60f
+        const val TAG_LOAD = "desk_load"
     }
 }

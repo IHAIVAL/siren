@@ -69,6 +69,9 @@ object SoloistZip {
     /** The program among the unpacked files, or null. */
     fun program(bin: File): File? = bin.walkTopDown().filter { it.isFile && it.name.equals(EXE, true) }.minByOrNull { it.path.length }
 
+    /** Whether [f] is a file that Windows can run or load as part of a program, whatever its name; one that cannot be read may be. */
+    fun runs(f: File): Boolean = runCatching { f.inputStream().use { it.read() == 'M'.code && it.read() == 'Z'.code } }.getOrDefault(true)
+
     private fun plain(name: String): Boolean {
         if (name.isEmpty() || name.any { it < ' ' || it in "\\:*?\"<>|" }) return false
         return name.removeSuffix("/").split('/').none { it.isEmpty() || it == "." || it == ".." || it.endsWith('.') || it.endsWith(' ') }

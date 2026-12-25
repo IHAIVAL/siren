@@ -112,7 +112,7 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
      * A question before a song plays in another's place when only the name matched (roadmap P3, user "이름만 같은 곡은
      * 확인 후 재생"): [Ask.answer] once, false when the sheet is closed without a pick.
      */
-    class Ask(val title: String, val subtitle: String, val art: String?, val yes: String, val no: String, val answer: (Boolean) -> Unit)
+    class Ask(val title: String, val subtitle: String, val art: String?, val yes: String, val no: String, val icon: BIcon = BIcon.PLAY_SMALL, val answer: (Boolean) -> Unit)
     var asking by mutableStateOf<Ask?>(null)
         private set
     /** Opens [a]; one already open is answered no first (its song is no longer the one playing). */
@@ -458,7 +458,7 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions) {
 private fun StandInAsk(menu: ItemMenu, a: ItemMenu.Ask) {
     var yes by remember(a) { mutableStateOf(false) }
     Sheet(key = "ask:" + a.hashCode(), title = a.title, subtitle = a.subtitle, art = a.art, onClose = { if (menu.asking === a) menu.answer(yes) }) { dismiss ->
-        SheetRow(a.yes, BIcon.PLAY_SMALL) { yes = true; dismiss() }
+        SheetRow(a.yes, a.icon) { yes = true; dismiss() }
         SheetRow(a.no, BIcon.CLOSE) { dismiss() }
     }
 }
@@ -544,13 +544,13 @@ internal object SheetPull {
 }
 
 /**
- * A menu: the phone's [Sheet] with its [rows]; at a PC, in a window that is no phone's ([Desk.MENU_FROM]), the popover beside
+ * A menu: the phone's [Sheet] with its [rows]; at a PC the popover beside
  * what was pressed ([MenuHost.pop]), without the heading, which is where the menu came from.
  */
 @Composable
 internal fun MenuSheet(key: String, title: String, subtitle: String, art: String?, rows: List<MenuEntry>, onClose: () -> Unit) {
     val menus = LocalMenus.current
-    if (menus == null || LocalDesk.current == null || (LocalWin.current?.w ?: 0f) < Desk.MENU_FROM) {
+    if (menus == null || LocalDesk.current == null) {
         Sheet(key, title, subtitle, art, onClose) { dismiss -> rows.forEach { x -> SheetRow(x.title, x.icon ?: BIcon.NOTE) { dismiss(); x.run() } } }
         return
     }
@@ -576,6 +576,8 @@ internal fun MenuSheet(key: String, title: String, subtitle: String, art: String
 @Composable
 internal fun Sheet(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit,
                    rows: @Composable ((dismiss: () -> Unit) -> Unit)) {
+    // (a PC's window asks in its middle)
+    LocalDesk.current?.let { it.Ask(key, title, subtitle, art, onClose, rows); return }
     val look = LocalLook.current
     val k = remember(key) { Animatable(0f).apply { updateBounds(0f, 1f) } }
     val drag = remember(key) { Animatable(0f).apply { updateBounds(lowerBound = 0f) } }
@@ -652,6 +654,7 @@ internal fun Sheet(key: String, title: String, subtitle: String, art: String?, o
 /** A sheet row: icon (or a small picture) in front of a large label. */
 @Composable
 internal fun SheetRow(title: String, icon: BIcon, art: String? = null, color: Color? = null, onClick: () -> Unit) {
+    LocalDesk.current?.let { it.AskRow(title, icon, art, color, onClick); return }
     val look = LocalLook.current
     val fg = color ?: if (look.dark) Color.White else Color(0xFF0A0A0C)
     Row(Modifier.fillMaxWidth().heightIn(min = ROW_DP.dp).pressable(Press.ROW, onClick).padding(start = 16.dp, end = 24.dp, top = 12.dp, bottom = 12.dp),

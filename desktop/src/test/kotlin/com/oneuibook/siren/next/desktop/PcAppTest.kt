@@ -1,27 +1,36 @@
 package com.oneuibook.siren.next.desktop
 
-import com.oneuibook.siren.next.state.TrackId
-import com.oneuibook.siren.next.state.Track
-import com.oneuibook.siren.next.state.Playback
-import com.oneuibook.siren.next.state.PlayerState
-import com.oneuibook.siren.next.desktop.ffi.MediaButton
+import com.oneuibook.siren.next.desktop.app.takeOver
+import com.oneuibook.siren.next.desktop.app.report
+import com.oneuibook.siren.next.desktop.app.LabelTry
+import com.oneuibook.siren.next.desktop.screens.settings.clientIdIn
 import android.content.FilePreferences
 import com.oneuibook.siren.next.SecureVault
 import com.oneuibook.siren.next.core.ffi.WavFile
 import com.oneuibook.siren.next.core.ffi.coreVersion
 import com.oneuibook.siren.next.core.ffi.writeTestWav
 import com.oneuibook.siren.next.desktop.ffi.LabelPlace
+import com.oneuibook.siren.next.desktop.ffi.MediaButton
 import com.oneuibook.siren.next.desktop.ffi.SpotifyLabel
-import com.oneuibook.siren.next.spotify.ApiError
+import com.oneuibook.siren.next.desktop.shell.PcActions
 import com.oneuibook.siren.next.keep.ColourKeep
+import com.oneuibook.siren.next.spotify.ApiError
 import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.HttpResponse
 import com.oneuibook.siren.next.spotify.SdkState
 import com.oneuibook.siren.next.spotify.UrlHttp
-import com.oneuibook.siren.next.state.Source
-import com.oneuibook.siren.next.ui.Glyph
 import com.oneuibook.siren.next.state.ContextKind
+import com.oneuibook.siren.next.state.Playback
+import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.RepeatMode
+import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.state.Track
+import com.oneuibook.siren.next.state.TrackId
+import com.oneuibook.siren.next.ui.Glyph
+import java.awt.EventQueue
+import java.io.File
+import java.nio.file.Files
+import java.util.concurrent.CopyOnWriteArrayList
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -30,10 +39,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.awt.EventQueue
-import java.io.File
-import java.nio.file.Files
-import java.util.concurrent.CopyOnWriteArrayList
 
 class PcAppTest {
     @Before fun libraries() = Libraries.find()
@@ -200,11 +205,11 @@ class PcAppTest {
     @Test fun `a move to its place that did not happen stays told, with the file that was missing`() {
         val app = app()
         try {
-            assertNull(app.notPlaced)
-            app.fellBack("app/songs-1.2.jar")
-            assertTrue(app.notPlaced!!, "songs-1.2.jar" in app.notPlaced!!)
+            assertNull(app.own.notPlaced)
+            app.own.fellBack("app/songs-1.2.jar")
+            assertTrue(app.own.notPlaced!!, "songs-1.2.jar" in app.own.notPlaced!!)
             assertTrue(app.report(), "place: fell back (songs-1.2.jar)" in app.report())
-            app.fellBack(null)
+            app.own.fellBack(null)
             assertTrue(app.report(), "place: fell back (the new one did not open)" in app.report())
         } finally { app.close() }
     }
@@ -226,8 +231,8 @@ class PcAppTest {
 
     @Test fun `the look for Spotify's label tells where it is, and no other text`() {
         val at = LabelPlace("Lossless", false, 21u, 50020, 0.5f, 0.954f)
-        assertEquals("1200 elements, 640 ms, found 1 [Lossless in 21 letters, 50020, 50:95]", PcApp.said(SpotifyLabel(true, false, 1200u, 640u, listOf(at))))
-        assertEquals("no Spotify window", PcApp.said(SpotifyLabel(false, false, 0u, 0u, emptyList())))
+        assertEquals("1200 elements, 640 ms, found 1 [Lossless in 21 letters, 50020, 50:95]", LabelTry.words(SpotifyLabel(true, false, 1200u, 640u, listOf(at))))
+        assertEquals("no Spotify window", LabelTry.words(SpotifyLabel(false, false, 0u, 0u, emptyList())))
     }
 
     @Test fun `a folder becomes albums, and is there again at the next start`() {

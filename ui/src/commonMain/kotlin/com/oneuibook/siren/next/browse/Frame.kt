@@ -1,12 +1,16 @@
 package com.oneuibook.siren.next.browse
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
@@ -97,7 +101,7 @@ internal object Composed {
  * them show "‹ Title" in the bar (old Page + Header). Scrolled, the bar washes the page under it (old header's wash).
  */
 @Composable
-fun PageFrame(
+internal fun PageFrame(
     title: String,
     padding: PaddingValues,
     onBack: (() -> Unit)? = null,
@@ -155,7 +159,7 @@ fun PageFrame(
     // (2.5.1 A-2, design C: on home the page's background, its wash, is what the cards' frosted glass blurs, kept as a
     // source of its own under the list; elsewhere there is none and the cards stay as they were)
     val cardBack = if (LocalCardGlass.current) rememberHazeState() else null
-    Box(Modifier.fillMaxSize().onSizeChanged { pageW = it.width }) {
+    Box(Modifier.fillMaxSize().onSizeChanged { pageW = it.width }.then(desk?.wheel(state) ?: Modifier)) {
         val breath = LocalWashBreath.current
         val washWidth: (Float) -> Float = { full -> move?.let { it.at(full / dens.density, full, it.toW * dens.density) } ?: full }
         // (2.5.2 R4: the glass cards blur a wash that holds still, at the breath's middle; the breathing wash is drawn over
@@ -240,7 +244,8 @@ fun PageFrame(
         }
         if (onRefresh != null) Box(Modifier.pageStart(head)) { PullBadge(pull, top) }
         // (from under the bar's title to where the list ends)
-        if (desk != null) Box(Modifier.pageStart(head).padding(remember(padding, top) { FootPadding(PaddingValues(top = top + 64.dp)) { padding.calculateBottomPadding() + 8.dp } }).fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
+        val barTop = top + 64.dp
+        if (desk != null) Box(Modifier.pageStart(head).padding(remember(padding, barTop) { FootPadding(PaddingValues(top = barTop)) { padding.calculateBottomPadding() + 8.dp } }).fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
             DeskBar(state, Modifier.fillMaxHeight())
         }
     }

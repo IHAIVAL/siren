@@ -1,17 +1,22 @@
 package com.oneuibook.siren.next.desktop
 
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.desktop.MadeUpServer.Companion.file
+import com.oneuibook.siren.next.desktop.MadeUpServer.Companion.head
 import com.oneuibook.siren.next.desktop.SpotifySoloist.Job
 import com.oneuibook.siren.next.desktop.SpotifySoloist.Step
 import com.oneuibook.siren.next.desktop.ffi.Signature
 import com.oneuibook.siren.next.spotify.Device
 import com.oneuibook.siren.next.spotify.SdkState
 import com.oneuibook.siren.next.state.Quality
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.io.OutputStream
 import java.util.concurrent.CopyOnWriteArrayList
 
 /** Soloist from the user's zip to its last song. */
@@ -52,13 +57,13 @@ class SpotifySoloistTest : SoloistRig() {
         pick()
         step(Step.NOT_LISTED)
         assertEquals(listOf("loaded"), heard)
-        listed = listOf(Device(id, SpotifySoloist.NAME, "Speaker"))
+        listed = listOf(Device(id, Pc.connectName, "Speaker"))
         step(Step.READY)
         assertEquals(id, soloist.deviceId); assertEquals(id, kept.id)
         assertEquals(listOf("loaded", "ready $id"), heard)
 
         // Documented arguments only, and the key in Soloist's own store only
-        assertEquals(listOf("setup-api-key --data-dir ROOT/data", "-n Siren PC Hi-Fi --ws 127.0.0.1:0 --data-dir ROOT/data --cache-dir ROOT/cache --cache-size 1024 --initial-volume 100"), told())
+        assertEquals(listOf("setup-api-key --data-dir ROOT/data", "-n ${Pc.connectName} --ws 127.0.0.1:0 --data-dir ROOT/data --cache-dir ROOT/cache --cache-size 1024 --initial-volume 100"), told())
         assertEquals(listOf("store"), dir.walkTopDown().filter { it.isFile && FakeSoloist.KEY in it.readText(Charsets.ISO_8859_1) }.map { it.name }.toList())
 
         onWindow { soloist.erase() }
@@ -197,6 +202,130 @@ class SpotifySoloistTest : SoloistRig() {
         assertEquals(Job.KEY to SoloistTrouble(SoloistTrouble.Kind.KEY, 1), soloist.refused)
     }
 
+    // ---- the file from Spotify's server, by the button
+
+    private val server = MadeUpServer()
+    override val fetch = SoloistFetch(server.at("/soloist.zip"))
+    @After fun hangUp() = server.close()
+    private fun serves(z: File) { val b = z.readBytes(); server.answer = { _, o -> o.file(b) } }
+    private fun view() = SoloistView(soloist).let { v -> v.fetch.id to v.file?.id }
+
+    @Test fun `the button brings the file, looked at as one of the user's, and nothing else asks for it`() {
+        serves(zip())
+        root.mkdirs(); File(root, "download.part").writeText("half of one, from before")
+        load()
+        assertEquals(Step.NO_FILE, soloist.step)
+        assertFalse(File(root, "download.part").exists())
+        assertEquals(R.string.sol_fetch to null, view())
+        onWindow { soloist.turn(false); soloist.turn(true); soloist.tryAgain(); soloist.follow() }
+        assertEquals(0, server.asked.size)
+        onWindow { soloist.fetch(); soloist.fetch() }
+        step(Step.NO_KEY)
+        assertEquals("2.1.0.17", soloist.version!!.number)
+        assertEquals(R.string.sol_fetch_new to R.string.sol_file_ok, view())
+        // (noted as from the internet, then Spotify's signature, and only then it runs)
+        assertEquals(listOf("download.part from ${SoloistFetch.ADDRESS}", "signature of soloist.exe", "soloist.exe runs"), looks.take(3))
+        assertEquals(1, server.asked.size)
+        assertFalse(File(root, "download.part").exists())
+
+        // Past its 90 days: said, and not fetched before the user presses again
+        onWindow { soloist.saveKey(FakeSoloist.KEY) }
+        pick()
+        step(Step.READY)
+        mode = "old"
+        onWindow { soloist.turn(false); soloist.turn(true) }
+        step(Step.FAILED)
+        assertEquals(SoloistTrouble.Kind.OLD, soloist.trouble!!.kind)
+        Thread.sleep(300)
+        assertEquals(1, server.asked.size)
+        mode = "newer"
+        onWindow { soloist.fetch() }
+        step(Step.READY)
+        assertEquals("2.2.0.1", soloist.version!!.number)
+        assertEquals(2, server.asked.size)
+    }
+
+    @Test fun `a file from the server that is not Spotify's never runs, and the button tries again`() {
+        serves(zip())
+        signature = Signature(0x800B0100u, null)
+        load()
+        fun pressed(): SoloistTrouble? { onWindow { soloist.fetch() }; wait("its end") { soloist.job == null }; return soloist.refused?.also { assertEquals(Job.FETCH, it.first) }?.second }
+        assertEquals(SoloistTrouble(SoloistTrouble.Kind.NOT_SPOTIFYS), pressed())
+        assertEquals(R.string.retry to R.string.sol_file_unsigned, view())
+        assertFalse(looks.any { "runs" in it } || soloist.hasFile || soloist.hasNew)
+        assertEquals(emptyList<String>(), root.list()!!.toList())
+        server.answer = { _, o -> o.file("<html>not here</html>".toByteArray()) }
+        assertEquals(SoloistTrouble(SoloistTrouble.Kind.NOT_SOLOIST), pressed())
+        server.answer = { _, o -> o.head(503, "Content-Length: 0") }
+        assertEquals(SoloistTrouble(SoloistTrouble.Kind.NO_ANSWER, 503), pressed())
+        assertEquals(R.string.retry to R.string.sol_fetch_code, view())
+        server.answer = { _, o -> o.head(200, "Content-Length: 5000"); o.write(ByteArray(2500)) }
+        assertEquals(SoloistTrouble(SoloistTrouble.Kind.HALF), pressed())
+        assertEquals(R.string.retry to R.string.sol_fetch_half, view())
+        assertEquals(emptyList<String>(), root.list()!!.toList())
+        // (one of the user's own is theirs to pick again: that is not what the button does)
+        onWindow { soloist.take(zip()) }
+        wait("the look at it") { soloist.job == null }
+        assertEquals(R.string.sol_fetch to R.string.sol_file_unsigned, view())
+    }
+
+    @Test fun `Spotify's program with somebody's library beside it is not taken from a zip the user picked`() {
+        load()
+        unsigned += listOf("version.dll", "notes.txt")
+        fun counted() = soloist.programs!!.let { it.all to it.strange }
+        fun given(give: () -> Unit): SoloistTrouble.Kind? { onWindow(give); wait("the look at it") { soloist.job == null && files.hasNew == false }; return soloist.refused?.second?.kind }
+        // (whatever its name: Windows goes by what is in it)
+        for ((name, all) in listOf("soloist/version.dll" to 2, "soloist/more/notes.txt" to 2)) {
+            assertEquals(name, SoloistTrouble.Kind.NOT_SPOTIFYS, given { soloist.take(zipWith(name to "MZ, a library", "soloist/CHANGELOG.md" to "# 2.1")) })
+            assertEquals(all to 1, counted())
+        }
+        assertFalse(looks.any { "runs" in it } || soloist.hasFile || soloist.hasNew)
+        // A text beside it is nothing to sign, and a library of Spotify's own is Spotify's
+        assertNull(given { soloist.take(zipWith("soloist/notes.txt" to "what others made", "soloist/own.dll" to "MZ, too")) })
+        assertEquals(2 to 0, counted())
+        assertTrue(soloist.hasFile)
+        // From Spotify's own server only the program is looked at, and the report tells of the rest
+        serves(zipWith("soloist/version.dll" to "MZ, from a maker of libraries"))
+        assertNull(given { soloist.fetch() })
+        assertEquals(2 to 1, counted())
+        unsigned += "soloist.exe"
+        assertEquals(SoloistTrouble.Kind.NOT_SPOTIFYS, given { soloist.fetch() })
+    }
+
+    @Test fun `it plays on while a file comes, and goes on as before when that is stopped`() {
+        ready()
+        say(playing())
+        wait("the song") { "a plays" in heard }
+        val z = zip().readBytes()
+        val half: (String, OutputStream) -> Unit = { _, o -> o.head(200, "Content-Length: ${z.size}"); o.write(z, 0, z.size / 2); o.flush(); Thread.sleep(20_000) }
+        server.answer = half
+        onWindow { soloist.fetch() }
+        wait("half of it") { soloist.fetched > 0.4f }
+        assertEquals(Job.FETCH, soloist.job); assertEquals(Step.READY, soloist.step)
+        assertEquals(SoloistView.Line(R.string.sol_fetching, listOf("${(z.size / 2 * 100f / z.size).toInt()}%")), SoloistView(soloist).file)
+        assertEquals(R.string.sol_fetch_stop to R.string.sol_fetching, view())
+        onWindow { soloist.stopFetching() }
+        assertNull(soloist.job); assertNull(soloist.refused)
+        wait("nothing left of it") { !File(root, "download.part").exists() }
+        // (at once anew)
+        mode = "newer"
+        server.answer = { _, o -> o.file(z) }
+        onWindow { soloist.fetch() }
+        wait("the newer one") { soloist.job == null && soloist.hasNew }
+        assertEquals("2.1.0.17", soloist.version!!.number); assertEquals(1, starts())
+        say(status("paused"))
+        wait("its turn") { soloist.version!!.number == "2.2.0.1" && soloist.ready }
+        // (all of it goes, what is on its way too)
+        server.answer = half
+        onWindow { soloist.fetch() }
+        wait("half of it") { soloist.fetched > 0.4f }
+        onWindow { soloist.erase() }
+        assertEquals(Job.ERASE, soloist.job)
+        step(Step.OFF)
+        Thread.sleep(100)
+        assertFalse(root.exists())
+    }
+
     @Test fun `it is there while the switch is on and Siren has an account`() {
         ready()
         signed = false
@@ -225,7 +354,7 @@ class SpotifySoloistTest : SoloistRig() {
         ready()
         onWindow { soloist.pair() }
         wait("the wait") { soloist.job == Job.PAIR && told().last().endsWith("--pair") }
-        assertEquals("-n Siren PC Hi-Fi --data-dir ROOT/data --cache-dir ROOT/cache --pair", told().last())
+        assertEquals("-n ${Pc.connectName} --data-dir ROOT/data --cache-dir ROOT/cache --pair", told().last())
         onWindow { soloist.stopPairing() }
         step(Step.READY)
         assertNull(soloist.refused)
@@ -236,21 +365,49 @@ class SpotifySoloistTest : SoloistRig() {
         assertEquals(3, starts()); assertNull(soloist.refused)
     }
 
-    @Test fun `of two PCs' players the one it was before is this one's`() {
+    @Test fun `of several listed under this PC's name the one that is there now is found`() {
         kept.id = "ffff"
-        listed = listOf(Device(id, SpotifySoloist.NAME, "Speaker"), Device("ffff", SpotifySoloist.NAME, "Speaker"))
+        // (Siren's web player on this PC has the name too, and another PC's has its own)
+        val web = Device("0a1b", Pc.connectName, "Computer", active = true)
+        val other = Device("cccc", Pc.connectName("OTHER"), "Speaker", active = true)
+        fun mine(id: String, active: Boolean = false) = Device(id, Pc.connectName, "Speaker", active)
+        listed = listOf(web, other, mine(id), mine("ffff"))
         ready()
-        assertEquals("ffff", soloist.deviceId)
-        // (a new id, and nothing tells the two apart: not guessed)
-        listed = listOf(Device("a1", SpotifySoloist.NAME, "Speaker"), Device("b2", SpotifySoloist.NAME, "Speaker"))
+        assertEquals("the one it was before", "ffff", soloist.deviceId)
+        // (one it had before is still listed, and Spotify does not know it any more: the next one)
+        listed = listOf(web, other, mine("ffff"), mine("a-1"), mine("b_2"))
+        onWindow { soloist.restart() }
+        step(Step.READY)
+        assertEquals("a-1" to "a-1", soloist.deviceId to kept.id)
+        // (where it plays there is nothing to choose)
+        say(playing())
+        wait("the song") { soloist.quality != null }
+        listed = listOf(web, other, mine("a-1"), mine("b_2", active = true))
+        onWindow { soloist.restart() }
+        step(Step.READY)
+        assertEquals("b_2", soloist.deviceId)
+        // (what is no id, or somebody else's, is not taken; in the report only how many there were)
+        listed = listOf(web, other, mine(""), mine("a b"))
         onWindow { soloist.restart() }
         step(Step.NOT_LISTED)
-        // (Spotify that does not answer says nothing about it)
+        assertEquals("devices 4, of its name 3, usable 0", soloist.looked)
+        // (Spotify's answer to what plays names it before the list does)
+        onWindow { for (d in listOf(web, other)) soloist.meets(d) }
+        assertEquals(Step.NOT_LISTED, soloist.step)
+        onWindow { soloist.meets(mine("c-3", active = true)) }
+        assertEquals(Step.READY to "c-3", soloist.step to soloist.deviceId)
+    }
+
+    @Test fun `Spotify that does not answer says nothing about it`() {
+        listed = emptyList()
+        given()
+        load()
+        step(Step.NOT_LISTED)
         listed = null
         onWindow { soloist.tryAgain() }
         Thread.sleep(200)
         assertEquals(Step.STARTING, soloist.step)
-        listed = listOf(Device("a1", SpotifySoloist.NAME, "Speaker"))
+        listed = listOf(Device("a1", Pc.connectName, "Speaker"))
         step(Step.READY)
         assertEquals("a1", kept.id)
     }

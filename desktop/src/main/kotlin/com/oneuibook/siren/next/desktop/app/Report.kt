@@ -1,0 +1,35 @@
+package com.oneuibook.siren.next.desktop.app
+
+import com.oneuibook.siren.next.core.ffi.coreVersion
+import com.oneuibook.siren.next.desktop.Pc
+import com.oneuibook.siren.next.desktop.PcApp
+import com.oneuibook.siren.next.desktop.VERSION
+import com.oneuibook.siren.next.desktop.meter.Meter
+import com.oneuibook.siren.next.ytm.Ytm
+import com.oneuibook.siren.next.ytm.YtmAuth
+import com.oneuibook.siren.next.ytm.YtmItx
+import com.oneuibook.siren.next.ytm.YtmStream
+
+/** For the user to send when something is wrong: no song, folder, account or token. */
+fun PcApp.report(): String = listOfNotNull(
+    if (Meter.drawing.software == true) "DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone" else null,
+    "Siren PC $VERSION", Pc.system(), "core " + try { coreVersion() } catch (e: Throwable) { "$e" },
+    "sound: " + out.report(), "player: " + (if (local.owns) "own" else if (store.value.track == null) "nothing" else if (store.value.output.elsewhere) "another device" else if (store.value.output.remote) "spotify's app here" else "spotify here") + (if (broken.isEmpty()) "" else ", ${broken.size} files not opened"),
+    *Meter.lines(settings.int(PcApp.STARTS), settings[PcApp.START_LOG]).toTypedArray(),
+    "folders: ${folders.scan.value.folders.size}, songs ${folders.state.value.songs.size}, unread ${folders.scan.value.unread ?: 0}",
+    "spotify: ${spotify.step}, ${if (auth.loggedIn) "signed in" else "signed out"}, WebView2 ${spotify.engine}, Widevine ${spotify.widevine}",
+    "soloist: ${soloistLine()}",
+    "youtube music: ${if (YtmAuth.signedIn) "signed in, " + YtmItx.accountLine() else "signed out"}, " + songless("${YtmItx.lastLine ?: "no song asked"}, tokens ${YtmItx.guardLine()}" +
+        listOfNotNull(YtmStream.lastMiss, YtmStream.lastBreak).joinToString("") { ", $it" }) + (google.broke?.let { "\nyoutube music did not get ready: $it" } ?: "") + (google.coming.lastLost?.let { "\n  the last song lost: " + songless(it.take(160)) } ?: ""),
+    *YtmStream.starts.lines().takeLast(6).map { "  " + songless(it) }.toTypedArray(),
+    *google.session.report().toTypedArray(), "youtube search: " + Ytm.catalog.lastSearch,
+    "files: " + Pc.files() + own.missing.takeIf { it.isNotEmpty() }?.let { ", missing ${it.size}: " + it.take(5).joinToString() }.orEmpty(),
+    "place: ${if (own.notPlaced != null) "fell back (${own.lostThere ?: "the new one did not open"}), " else ""}${if (home.installed) "installed" else if (home.here == null) "none" else "unpacked"}, there ${home.version()}, update ${update.step.value}",
+    "label: ${label.said ?: "not tried"}", "touch: $touch, window frame: $frame", "media keys: ${keys.said}", "taskbar: ${tray.said}",
+    "errors: " + spotify.errors.takeLast(8).joinToString(" | ").ifEmpty { "none" },
+).joinToString("\n")
+
+/** Not what it plays, nor anything of the account. */
+private fun PcApp.soloistLine(): String = listOfNotNull(soloist.step.name.lowercase(), soloist.trouble?.let { "${it.kind.name.lowercase()} ${it.number}" }, if (device.hifi) "in use" else null, if (soloist.on && !soloist.ready) soloist.looked else null,
+    soloist.refused?.let { (what, why) -> "${what.name.lowercase()}: ${why.kind.name.lowercase()} ${why.number}" },
+    soloist.version?.number, soloist.daysLeft?.let { "$it days left" }, soloist.programs?.let { "program files ${it.all}, not signed by Spotify ${it.strange}" }, soloist.lastTier).joinToString()

@@ -64,6 +64,7 @@ import com.oneuibook.siren.next.browse.RecapStore
 import com.oneuibook.siren.next.browse.SourceMarks
 import com.oneuibook.siren.next.browse.UnifiedLibrary
 import com.oneuibook.siren.next.browse.YtmPages
+import com.oneuibook.siren.next.browse.mouseRail
 import com.oneuibook.siren.next.browse.playFound
 import com.oneuibook.siren.next.browse.rememberFollow
 import com.oneuibook.siren.next.browse.rememberSubscribe
@@ -167,7 +168,7 @@ private fun About(app: SirenApp, track: Track, c: SongCards, go: Go, settled: Bo
     Shown(c.album != null, settled) { c.album?.let { AlbumCard(app, it, name, go) } }
     Shown(c.more.isNotEmpty(), settled) {
         Card(stringResource(R.string.np_info_more_albums, name)) {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(rail(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 for (al in c.more) Column(Modifier.width(96.dp).tap { go.to(al) }) {
                     Art(al.image, Modifier.size(96.dp), RoundedCornerShape(8.dp))
                     BasicText(al.title, Modifier.padding(top = 4.dp), style = TextStyle(color = DIM, fontSize = 13.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -360,7 +361,7 @@ private fun Like(app: SirenApp, load: SongInfoLoad, track: Track, c: SongCards, 
     Shown(c.similar.isNotEmpty() && go.a != null, settled) { go.a?.let { Similar(app, load, track, c.similar, it) } }
     Shown(c.alike.isNotEmpty(), settled) {
         Card(stringResource(R.string.np_info_alike)) {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(rail(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 for (x in c.alike) Column(Modifier.width(76.dp).tap { go.to(x) }, horizontalAlignment = Alignment.CenterHorizontally) {
                     Art(x.image, Modifier.size(76.dp), CircleShape, glyph = BIcon.ARTIST)
                     BasicText(x.title, Modifier.padding(top = 6.dp), style = TextStyle(color = Color.White, fontSize = 12.5.sp, textAlign = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -381,12 +382,16 @@ private fun ListRow(x: BrowseItem, go: Go) = Row(Modifier.fillMaxWidth().tap { g
     }
 }
 
+/** A row that goes aside under a finger, and under the PC's mouse. */
+@Composable
+private fun rail(): Modifier { val s = rememberScrollState(); return Modifier.mouseRail(s).horizontalScroll(s) }
+
 /** Songs like this one, each from where it plays; a tap plays them all from there. */
 @Composable
 private fun Similar(app: SirenApp, load: SongInfoLoad, track: Track, songs: List<BrowseItem>, a: BrowseActions) {
     val name = stringResource(R.string.np_similar_to, track.title)
     Card(stringResource(R.string.np_info_similar)) {
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(rail(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             songs.forEachIndexed { i, s ->
                 Column(Modifier.width(96.dp).testTag(TAG_SIMILAR).tap { a.playSongs(songs.mapNotNull { UnifiedPlaylists.Entry.fromItem(it) }, i, "siren:similar", name, false) }) {
                     Box {
