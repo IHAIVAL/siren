@@ -3,7 +3,7 @@ name: pc-clip-try
 on:
   push:
     branches: ['claude/project-thread-nv4w5c']
-    paths: ['desktop/native/**', '.github/workflows/pc-clip-try.yml']
+    paths: ['desktop/native/**', 'desktop/src/test/resources/clips/**', '.github/workflows/pc-clip-try.yml']
 permissions:
   contents: read
 concurrency:
