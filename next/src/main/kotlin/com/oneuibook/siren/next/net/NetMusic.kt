@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.media.MediaDataSource
 import android.media.MediaMetadataRetriever
 import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.browse.Images
 import com.oneuibook.siren.next.core.ffi.PhoneSong
 import com.oneuibook.siren.next.core.ffi.Server
 import com.oneuibook.siren.next.core.ffi.ServerFailure
@@ -132,7 +133,12 @@ class NetMusic(
             statusFlow.value = if (status == null) statusFlow.value - id
                 else statusFlow.value + (id to status.run { Status(scanning, found.toInt(), tagged.toInt(), error, scanned) })
         }
-        override fun down(ids: List<String>) = reach.set(ids)
+        override fun down(ids: List<String>) {
+            val back = reach.down.value.any { it !in ids }
+            reach.set(ids)
+            // (the covers shown while it was away are asked for again)
+            if (back) Images.version++
+        }
         override fun cacheChanged() = cache.changed()
         override fun kept(wanted: List<String>, here: List<String>) = keep.all(wanted, here)
         override fun keptOne(net: String) = keep.one(net)

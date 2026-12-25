@@ -121,6 +121,39 @@ class NetMusicTest {
         assertEquals(reads, fs.reads)
     }
 
+    /** 12-25 (audit SRCB-2): a cover shown while the server was away is asked for again when it is back, with no scan. */
+    @Test fun coversComeWhenTheServerIsBack() {
+        lib.load(); net.save(server, "pw")
+        val f = NetArt.file(app.filesDir, lib.songs.first { it.net != null }.albumKey)!!
+        val before = com.oneuibook.siren.next.browse.Images.version
+        fs.down = true; net.check(again = true)
+        val asked = fs.reads
+        assertFalse(net.makeArt(f))
+        assertEquals("an away server is not asked", asked, fs.reads)
+        assertEquals(before, com.oneuibook.siren.next.browse.Images.version)
+        fs.down = false; net.check(again = true)
+        assertEquals("the pictures shown are asked for again", before + 1, com.oneuibook.siren.next.browse.Images.version)
+        net.makeArt(f)
+        assertTrue("and the server is", fs.reads > asked)
+    }
+
+    /** 12-25 (audit SRCB-5): the folder is there and shows no song: they stay, and the app says so. */
+    @Test fun aFolderThatLooksEmptyKeepsItsSongs() {
+        fs.put("Music/readme.txt")
+        lib.load(); net.save(server, "pw")
+        val songs = fs.files.keys.filter { it.endsWith(".flac") }.associateWith { fs.files.getValue(it) }
+        songs.keys.forEach { fs.files.remove(it) }
+        net.scan(server.id, byUser = false)
+        assertEquals(2, lib.songs.count { it.net != null })
+        assertEquals(NetError.EMPTIED, net.status.value.getValue(server.id).error)
+        fs.files.putAll(songs); net.scan(server.id, byUser = false)
+        assertNull(net.status.value.getValue(server.id).error)
+        songs.keys.forEach { fs.files.remove(it) }
+        net.scan(server.id); net.scan(server.id)
+        assertEquals("the user says twice that they are gone", 0, lib.songs.count { it.net != null })
+        assertNull(net.status.value.getValue(server.id).error)
+    }
+
     /** NS3: a song played is kept; away from home it still plays, the others are dimmed until the server is back. */
     @Test fun awayFromHomeOnlyTheKeptSongsPlay() {
         lib.load(); net.save(server, "pw")
