@@ -6,6 +6,7 @@ import com.oneuibook.siren.next.desktop.PcApp
 import com.oneuibook.siren.next.desktop.VERSION
 import com.oneuibook.siren.next.desktop.link.PcLink
 import com.oneuibook.siren.next.desktop.meter.Meter
+import com.oneuibook.siren.next.playback.MediaClips
 import com.oneuibook.siren.next.ytm.Ytm
 import com.oneuibook.siren.next.ytm.YtmAuth
 import com.oneuibook.siren.next.ytm.YtmItx
@@ -27,7 +28,8 @@ fun PcApp.report(): String = listOfNotNull(
     *google.session.report().toTypedArray(), "youtube search: " + Ytm.catalog.lastSearch,
     "files: " + Pc.files() + own.missing.takeIf { it.isNotEmpty() }?.let { ", missing ${it.size}: " + it.take(5).joinToString() }.orEmpty(),
     "place: ${if (own.notPlaced != null) "fell back (${own.lostThere ?: "the new one did not open"}), " else ""}${if (home.installed) "installed" else if (home.here == null) "none" else "unpacked"}, there ${home.version()}, update ${update.step.value}",
-    "siren link: " + linkLine(), "label: ${label.said ?: "not tried"}", "touch: $touch, window frame: $frame", "media keys: ${keys.said}", "taskbar: ${tray.said}",
+    browse.scrobbler.run { "scrobbling: last.fm ${if (lastfmOn()) "on" else "off"}, listenbrainz ${if (listenBrainzOn()) "on" else "off"}, waiting ${pendingCount()}" }, "language: ${language.now.ifEmpty { "Windows' own" }}",
+    "siren link: " + linkLine(), "label: ${label.said ?: "not tried"}", "touch: $touch, window frame: $frame", "clips: " + MediaClips.report() + (motion.lastSkip?.let { ", the last cover that does not move: $it" } ?: ""), "media keys: ${keys.said}", "taskbar: ${tray.said}",
     "errors: " + spotify.errors.takeLast(8).joinToString(" | ").ifEmpty { "none" },
 ).joinToString("\n")
 

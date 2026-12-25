@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The moving covers (docs/PC_FEATURES_PLAN.md C1) -->
+<resources>
+    <string name="pc_covers">カバー</string>
+    <string name="pc_covers_move">動くカバー</string>
+    <string name="pc_covers_move_note">アルバムに動くカバーがあれば、Apple Musicのものをカバーの場所で音なしで再生します。ログインなしでAppleの公開ページから探します。アーティストページの動く写真もこの設定に従います。ウィンドウが見えないときや、Windowsがバッテリーを節約しているときは休みます。</string>
+    <string name="pc_storage_covers_note">以前に再生した動くカバーです。削除しても必要なときに再取得します。</string>
+</resources>

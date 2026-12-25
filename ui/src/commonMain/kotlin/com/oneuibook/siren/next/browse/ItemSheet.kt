@@ -580,13 +580,13 @@ internal fun MenuSheet(key: String, title: String, subtitle: String, art: String
  * A sheet from the bottom of the browse pane: scrim, rounded top, handle, the item's art / title / subtitle, a divider,
  * then the rows; dragging the header down, tapping the scrim or Back closes it (old GlassMenu.bottomSheet). It comes and goes
  * on the queue panel's spring, at the finger's speed where one lets it go, and a flick down closes it however short
- * (docs/SMALL_MOTION_PLAN.md 3, user 12-23 on the film).
+ * (docs/SMALL_MOTION_PLAN.md 3, user 12-23 on the film). [wide]: there is much to read or write in it, for a PC's window.
  */
 @Composable
-internal fun Sheet(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit,
+internal fun Sheet(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit, wide: Boolean = false,
                    rows: @Composable ((dismiss: () -> Unit) -> Unit)) {
     // (a PC's window asks in its middle)
-    LocalDesk.current?.let { it.Ask(key, title, subtitle, art, onClose, rows); return }
+    LocalDesk.current?.let { it.Ask(key, title, subtitle, art, onClose, wide, rows); return }
     val look = LocalLook.current
     val k = remember(key) { Animatable(0f).apply { updateBounds(0f, 1f) } }
     val drag = remember(key) { Animatable(0f).apply { updateBounds(lowerBound = 0f) } }

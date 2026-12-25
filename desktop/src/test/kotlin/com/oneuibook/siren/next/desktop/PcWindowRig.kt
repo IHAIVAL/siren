@@ -20,6 +20,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
 import com.oneuibook.siren.next.SecureVault
+import com.oneuibook.siren.next.art.AppleMotion
+import com.oneuibook.siren.next.art.AppleWeb
 import com.oneuibook.siren.next.browse.Images
 import com.oneuibook.siren.next.core.ffi.writeTestWav
 import com.oneuibook.siren.next.desktop.link.LinkNet
@@ -71,18 +73,30 @@ abstract class PcWindowRig {
             for (n in 1..5) writeTestWav(File(f, "0$n - 노래 ${i * 5 + n}.wav").path)
             ImageIO.write(cover(i / 3f, 600), "png", File(f, "cover.png"))
         }
+        // (Apple is asked for nothing here)
+        AppleMotion.net = AppleMotion.Net { _, _ -> null }
+        AppleWeb.net = AppleWeb.Net { _, _, _ -> null }
+        before()
         EventQueue.invokeAndWait {
-            app = PcApp(File(dir, "app"), spotify, home, soloist.files, names = net)
+            app = made()
             app.browse.pickSource(Source.LOCAL)
         }
         app.folders.load()
         scene = window(1280, 720)
     }
 
+    /** What is there already when the app starts. */
+    protected open fun before() {}
+
     // (its effects on the window's own thread, as in the app: by itself such a scene goes on wherever they come back, and changes what is being drawn)
     protected fun window(w: Int, h: Int) = ImageComposeScene(w, h, Density(1f), coroutineContext = Dispatchers.Main) {
         PcShell(app, menus = remember { MenuHost().also { menus = it } })
     }
+
+    /** The app over what is kept in [dir]. */
+    protected fun made() = PcApp(File(dir, "app"), spotify, home, soloist.files, scrobbles = scrobbles, names = net)
+    /** Last.fm and ListenBrainz. */
+    protected open val scrobbles = Http { _, _, _, _ -> HttpResponse(404, "") }
 
     /** Signed in to a Spotify that answers from [answers]. */
     protected fun signIn() = EventQueue.invokeAndWait {
@@ -132,7 +146,7 @@ abstract class PcWindowRig {
 
     private val spoken = Locale.getDefault()
     // (the language too is as it was: another test reads what is said in English)
-    @After fun close() { Locale.setDefault(spoken); EventQueue.invokeAndWait { scene.close() }; app.close(); dir.deleteRecursively(); Locale.setDefault(language) }
+    @After fun close() { Locale.setDefault(spoken); EventQueue.invokeAndWait { scene.close() }; app.close(); dir.deleteRecursively(); Locale.setDefault(language); AppleMotion.net = null; AppleWeb.net = null }
 
     /** [seconds] of the window go by; what it shows then, also as a file by [name]. (Each picture is closed: they are megabytes the collector does not see.) */
     protected fun shot(name: String, seconds: Float = 1.5f): Bitmap {

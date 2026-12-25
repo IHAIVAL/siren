@@ -55,8 +55,8 @@ class LyricsLink(
 
     /** A YouTube video's own captions as the song's synced lyrics (null: it has none); set by the app. */
     @Volatile var captions: (Track, String) -> Lyrics? = { _, _ -> null }
-    /** Starts the reading of a video's burned-in Korean lines for the song (returns at once); set by the app. */
-    @Volatile var readVideo: (Track, String) -> Unit = { _, _ -> }
+    /** Starts the reading of a video's burned-in Korean lines for the song (returns at once); set by the app. Null: videos can't be read here. */
+    @Volatile var readVideo: ((Track, String) -> Unit)? = { _, _ -> }
 
     private fun key(t: Track) = t.id.value
     private fun query(t: Track) = LyricsQuery(t.artist, t.title, t.album, t.durationMs, t.id.value, LyricsTitle.known(t.id.value))
@@ -161,8 +161,9 @@ class LyricsLink(
                 // picture are read and put on the song's synced lyrics; kept for the song
                 // (said at once, not after reading the whole video: 0.0.15 OCR O1, what they would go on, the synced
                 // lyrics picked by hand when there are; O2, asked by hand, so a translation there is replaced, not a refusal)
+                val read = readVideo ?: return Outcome.NOTHING
                 if (videoOn(t, base) != VideoOn.OK) return Outcome.NOTHING
-                readVideo(t, video)
+                read(t, video)
                 return Outcome.READING
             }
             val c = LyricsCand(YOUTUBE, video, t.title, t.artist, r.srcDurationMs, true)

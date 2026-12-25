@@ -79,7 +79,6 @@ impl Song {
 /// What a playback state means for the services: a listen as JSON, to be told or to be queued.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Step {
-    Nothing,
     NowPlaying(String),
     Listened(String),
 }
@@ -92,6 +91,8 @@ pub struct Follow {
     played_ms: i64,
     /// When it went on (0: it stands).
     since: i64,
+    /// Spotify songs were included when this song was last looked at.
+    spotify: bool,
     sent: bool,
 }
 
@@ -102,21 +103,29 @@ impl Follow {
     }
 
     /// Every playback state of the player. [now]: a clock that only goes on; [wall]: the time of day; [spotify]: Spotify
-    /// songs are included.
-    pub fn on_state(&mut self, song: Option<Song>, playing: bool, spotify: bool, now: i64, wall: i64) -> Step {
+    /// songs are included. A song that played on by itself has had no state since it began, so what it played is also
+    /// looked at when the next one comes: its listen is then first in what is returned, before the new song.
+    pub fn on_state(&mut self, song: Option<Song>, playing: bool, spotify: bool, now: i64, wall: i64) -> Vec<Step> {
         if song.as_ref().map(|s| &s.id) != self.song.as_ref().map(|s| &s.id) {
+            // (included only since: what was heard before the switch was turned on stays untold)
+            let both = spotify && self.spotify;
+            let mut steps: Vec<Step> = self.listened(both, now).into_iter().collect();
             *self = Follow {
                 song,
                 started_s: wall / 1000,
                 played_ms: 0,
                 since: if playing { now } else { 0 },
+                spotify,
                 sent: false,
             };
-            return match &self.song {
-                Some(s) if playing && eligible(&s.id, spotify) => Step::NowPlaying(Value::from(s.item(0)).written()),
-                _ => Step::Nothing,
-            };
+            if let Some(s) = self.song.as_ref().filter(|s| playing && eligible(&s.id, spotify)) {
+                steps.push(Step::NowPlaying(Value::from(s.item(0)).written()));
+            }
+            return steps;
         }
+        // (a song may have begun without its length, which then comes with a later state)
+        self.song = song;
+        self.spotify = spotify;
         if playing && self.since == 0 {
             self.since = now;
         }
@@ -124,14 +133,18 @@ impl Follow {
             self.played_ms += now - self.since;
             self.since = 0;
         }
+        self.listened(spotify, now).into_iter().collect()
+    }
+
+    /// The song's listen, once, when it has played for long enough by [now].
+    fn listened(&mut self, spotify: bool, now: i64) -> Option<Step> {
         let total = self.played_ms + if self.since > 0 { now - self.since } else { 0 };
-        match &self.song {
-            Some(s) if !self.sent && eligible(&s.id, spotify) && counts(s.duration_ms, total) => {
-                self.sent = true;
-                Step::Listened(Value::from(s.item(self.started_s)).written())
-            }
-            _ => Step::Nothing,
+        let song = self.song.as_ref().filter(|_| !self.sent)?;
+        if !eligible(&song.id, spotify) || !counts(song.duration_ms, total) {
+            return None;
         }
+        self.sent = true;
+        Some(Step::Listened(Value::from(song.item(self.started_s)).written()))
     }
 }
 
@@ -451,6 +464,119 @@ mod tests {
         assert!(!eligible("apple:1", false));
         assert!(!eligible("spotify:abc", false) && eligible("spotify:abc", true));
         assert_eq!(first_artist("IVE, aespa"), "IVE");
+    }
+
+    /// What was told while the songs of `states` (song, plays, second) came one after the other.
+    fn told(states: &[(Option<&str>, bool, i64)], spotify: bool) -> Vec<String> {
+        let mut f = Follow::default();
+        let mut out = Vec::new();
+        for &(id, playing, s) in states {
+            let song = id.map(|id| Song {
+                id: id.into(),
+                title: id.into(),
+                artist: String::new(),
+                album: String::new(),
+                duration_ms: 200_000,
+            });
+            for step in f.on_state(song, playing, spotify, 1000 * (s + 1), 1000 * s) {
+                let (what, text) = match step {
+                    Step::NowPlaying(t) => ("plays", t),
+                    Step::Listened(t) => ("heard", t),
+                };
+                let o = json::read(&text).expect("JSON");
+                out.push(format!("{what} {} {}", o.text("track"), o.long("ts", -1)));
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn a_song_heard_through_counts_when_the_next_one_comes() {
+        // (nothing changes while a song plays on: the next state is the next song's)
+        let through = [
+            (Some("local:a"), true, 0),
+            (Some("ytm:b"), true, 200),
+            (Some("ytm:b"), false, 400),
+        ];
+        assert_eq!(
+            told(&through, false),
+            ["plays local:a 0", "heard local:a 0", "plays ytm:b 0", "heard ytm:b 200"]
+        );
+        // the player lets go of its last song without a pause
+        assert_eq!(
+            told(&[(Some("ytm:a"), true, 0), (None, false, 150)], false),
+            ["plays ytm:a 0", "heard ytm:a 0"]
+        );
+        // once, also when a state after the half told of it already
+        let once = [
+            (Some("local:a"), true, 0),
+            (Some("local:a"), true, 120),
+            (Some("local:b"), true, 200),
+        ];
+        assert_eq!(
+            told(&once, false),
+            ["plays local:a 0", "heard local:a 0", "plays local:b 0"]
+        );
+    }
+
+    #[test]
+    fn a_length_that_comes_later_counts() {
+        let song = |id: &str, duration_ms| {
+            Some(Song {
+                id: id.into(),
+                title: id.into(),
+                artist: String::new(),
+                album: String::new(),
+                duration_ms,
+            })
+        };
+        let mut f = Follow::default();
+        f.on_state(song("ytm:a", 0), true, false, 1000, 0);
+        assert_eq!(f.on_state(song("ytm:a", 200_000), true, false, 2000, 1000), []);
+        let next = f.on_state(song("ytm:b", 0), true, false, 200_000, 199_000);
+        assert!(
+            matches!(&next[..], [Step::Listened(a), Step::NowPlaying(b)] if a.contains("ytm:a") && b.contains("ytm:b")),
+            "{next:?}"
+        );
+    }
+
+    #[test]
+    fn spotify_included_only_after_the_song_does_not_count_it() {
+        let song = |id: &str| {
+            Some(Song {
+                id: id.into(),
+                title: id.into(),
+                artist: String::new(),
+                album: String::new(),
+                duration_ms: 200_000,
+            })
+        };
+        let mut f = Follow::default();
+        assert_eq!(f.on_state(song("spotify:a"), true, false, 1000, 0), []);
+        let next = f.on_state(song("local:b"), true, true, 200_000, 199_000);
+        assert!(matches!(&next[..], [Step::NowPlaying(_)]), "{next:?}");
+    }
+
+    #[test]
+    fn what_was_not_heard_for_long_enough_does_not_count_when_the_next_one_comes() {
+        assert_eq!(
+            told(&[(Some("local:a"), true, 0), (Some("local:b"), false, 99)], false),
+            ["plays local:a 0"]
+        );
+        // (a pause is not listening)
+        let paused = [
+            (Some("local:a"), true, 0),
+            (Some("local:a"), false, 60),
+            (Some("local:b"), false, 900),
+        ];
+        assert_eq!(told(&paused, false), ["plays local:a 0"]);
+        // Spotify's only when they are included
+        let spotify = [(Some("spotify:track:a"), true, 0), (Some("local:b"), false, 200)];
+        assert_eq!(told(&spotify, false), [""; 0]);
+        assert_eq!(
+            told(&spotify, true),
+            ["plays spotify:track:a 0", "heard spotify:track:a 0"]
+        );
     }
 
     #[test]

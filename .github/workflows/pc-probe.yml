@@ -5,7 +5,7 @@
 name: pc-probe
 on:
   push:
-    branches: ['claude/project-thread-h2ucww', 'claude/project-thread-bxj3am', 'claude/project-thread-7bgxui', 'claude/project-thread-n8ra6p']
+    branches: ['claude/project-thread-h2ucww', 'claude/project-thread-bxj3am', 'claude/project-thread-7bgxui', 'claude/project-thread-nv4w5c', 'claude/project-thread-n8ra6p']
     paths: ['desktop/**', 'ui/**', 'licenses/**', '.github/workflows/pc-probe.yml']
   workflow_dispatch:
 permissions:
@@ -16,7 +16,7 @@ concurrency:
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     permissions:
       contents: write
     defaults:
@@ -46,6 +46,7 @@ jobs:
         working-directory: desktop/native
         run: cargo fmt --check && cargo clippy --locked --workspace --all-targets -- -D warnings && cargo test --locked --workspace
       - name: Tests and the app
+        id: tests
         run: |
           # (the tests take six minutes; now and then they stopped here without a word until the job's time was up)
           (
@@ -70,7 +71,8 @@ jobs:
       # (after a failed test too: the core alone takes ten minutes here)
       - uses: actions/cache/save@v4
         # (not of a run that was stopped: it may be in the middle of writing a file, and the next ones cannot read it, 12-24)
-        if: (!cancelled()) && steps.cache.outputs.cache-hit != 'true'
+        # (nor of one that ended before the app was built: it would stand in the place of a whole one, 12-25)
+        if: (!cancelled()) && steps.cache.outputs.cache-hit != 'true' && steps.tests.conclusion != 'skipped'
         with:
           path: |
             ~/.gradle/caches
@@ -92,8 +94,10 @@ jobs:
           $to = "$env:LOCALAPPDATA\New folder"; mkdir $to | Out-Null
           Copy-Item -Recurse desktop/build/hand-over/Siren $to/Siren
           Get-AuthenticodeSignature $to/Siren/runtime/bin/javaw.exe | Format-List Status, SignerCertificate
+          # (a clip of our own for the player to show)
+          Copy-Item desktop/src/test/resources/clips/square_own.mp4 out/clip.mp4
           Start-Process -WorkingDirectory C:\ "$to\Siren\Siren.cmd" -ArgumentList '--check', "$PWD\out"
-          foreach ($i in 1..84) { Start-Sleep 5; if (!(Get-Process javaw -ErrorAction SilentlyContinue)) { break } }
+          foreach ($i in 1..96) { Start-Sleep 5; if (!(Get-Process javaw -ErrorAction SilentlyContinue)) { break } }
           if (!(Test-Path out/report.txt)) { Write-Host '::error::the app did not report'; exit 1 }
       # (as on the user's PCs, 100, 125 and 150 %: the real window, and what the app measured of itself meanwhile)
       - name: How it looks and moves at each scale

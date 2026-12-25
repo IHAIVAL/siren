@@ -23,7 +23,9 @@ import com.oneuibook.siren.next.desktop.frame.FrameSize
 import com.oneuibook.siren.next.desktop.frame.Letters
 import com.oneuibook.siren.next.desktop.meter.Meter
 import com.oneuibook.siren.next.desktop.meter.StartTimes
+import com.oneuibook.siren.next.desktop.shell.PanelTab
 import com.oneuibook.siren.next.desktop.shell.PcActions
+import com.oneuibook.siren.next.playback.MediaClips
 import com.oneuibook.siren.next.spotify.UrlHttp
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ytm.Ytm
@@ -58,7 +60,7 @@ import kotlinx.coroutines.withContext
 /**
  * The app without anybody at the PC (CI's Windows machine, .github/workflows/pc-probe.yml): reads a folder of songs, plays
  * one as far as the machine has an output, uses the mouse and keys on the list of them ([hands]), goes
- * into the tray and comes back, asks Spotify's player to connect with a token it must refuse, plays a song of YouTube Music's signed out, writes `report.txt` and pictures of the window into [out], and
+ * into the tray and comes back, shows a clip ([clips]), asks Spotify's player to connect with a token it must refuse, plays a song of YouTube Music's signed out, writes `report.txt` and pictures of the window into [out], and
  * ends with 0 when everything that needs no speaker and no account worked.
  */
 class SelfCheck(private val app: PcApp, private val out: File) {
@@ -96,6 +98,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
             waitFor(5) { app.keys.last == MediaButton.NEXT }
             if (song.artist !in seen || app.keys.last != MediaButton.NEXT) wrong += "Windows' media controls: $seen, ${app.keys.last}, ${app.keys.said}"
         }
+        clips(window)
         taskbar(window, song?.artist)
         spotify()
         youtube(window)
@@ -313,6 +316,94 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         delay(700)
     }
 
+    /**
+     * A moving cover of the user's own on the playing song (made up by us, desktop/src/test/resources/clips/square_own.mp4: left a grey
+     * that changes with every picture, right red over blue, 30 a second, with a sound track): read, shown in the cover's place, and
+     * moving only while somebody can see it.
+     */
+    private suspend fun clips(window: ComposeWindow) {
+        val lines = ArrayList<String>()
+        try { clips(window, lines) } finally { File(out, "clips.txt").writeText(lines.joinToString("\n") + "\n") }
+    }
+
+    private suspend fun clips(window: ComposeWindow, lines: MutableList<String>) {
+        fun bad(what: String) { wrong += "clips: $what"; lines += "FAIL $what" }
+        val file = File(out, "clip.mp4")
+        val song = app.store.value.track
+        if (!file.isFile || song == null) { bad("nothing to try it with"); return }
+        val put = app.myMotion.stage { file.inputStream() }
+        lines += "read: ${put.probe}, ${put.verdict?.failed}, ${put.refused}"
+        if (put.verdict?.ok != true) { app.myMotion.cancel(); bad("the video was not taken"); return }
+        /** The pictures a second while [ms] go by. */
+        suspend fun pace(ms: Long = 2000): Double { val n = MediaClips.pictures; val t0 = System.nanoTime(); delay(ms); return (MediaClips.pictures - n) * 1e9 / (System.nanoTime() - t0) }
+        suspend fun moves(where: String) {
+            waitFor(8) { MediaClips.pictures.let { n -> delay(500); MediaClips.pictures > n + 5 } }
+            val a = pace()
+            lines += "$where: %.1f a second".format(a)
+            if (a < 20) bad("$where, %.1f pictures a second: ${MediaClips.report()}, seen ${app.clipRest.seen()}".format(a))
+        }
+        suspend fun stands(where: String) {
+            // (Windows is asked once a second)
+            delay(1800)
+            val a = pace()
+            lines += "$where: %.1f a second".format(a)
+            if (a > 0) bad("$where, and it moves")
+        }
+        val panel = app.shell.panel
+        // (a machine without a sound output plays on, unheard)
+        val told = app.voices.onNoOutput
+        val played = app.store.value.playback.playing
+        onWindow { app.voices.onNoOutput = {}; app.myMotion.bindSong(song, put); app.shell.open(PanelTab.NOW); if (!played) app.play.toggle() }
+        moves("in the panel")
+        val a = picture(window, "clip_panel")
+        delay(400)
+        val b = picture(window, "clip_panel_later")
+        if (a != null && b != null) colours(a, b).let { (red, blue, over, changed) ->
+            lines += "red $red, blue $blue, red over blue: $over, changed $changed"
+            if (red < 3000 || blue < 3000 || !over || changed < 3000) bad("not the clip's picture: red $red, blue $blue, red over blue $over, changed $changed")
+        }
+        onWindow { app.shell.whole(true) }
+        delay(700)
+        moves("over the whole window")
+        picture(window, "clip_whole")
+        if (MediaClips.open.count { it.on } != 1) bad("${MediaClips.open.count { it.on }} clips move, one is seen")
+        onWindow { app.shell.whole(false) }
+        delay(700)
+        if ("DIRECT3D" in Meter.drawing.lines().first()) {
+            runCatching { onWindow { Meter.drawing.lose() } }
+            moves("after the graphics card was lost")
+        }
+        onWindow { window.isMinimized = true }
+        stands("minimized")
+        onWindow { window.isMinimized = false; window.toFront() }
+        moves("back again")
+        val over = onWindow { Frame().apply { isUndecorated = true; background = Color.DARK_GRAY; bounds = window.bounds.apply { grow(20, 20) }; isAlwaysOnTop = true; isVisible = true } }
+        stands("under another window")
+        onWindow { over.dispose() }
+        moves("in sight again")
+        onWindow { app.play.toggle() }
+        stands("paused")
+        onWindow { app.myMotion.unbindSong(song); app.shell.open(panel); app.voices.onNoOutput = told; if (played) app.play.toggle() }
+        delay(700)
+        if (MediaClips.open.isNotEmpty()) bad("${MediaClips.open.size} clips stay open")
+        lines += "clips: " + MediaClips.report()
+        lines += Meter.frames.lines()
+    }
+
+    private data class Seen(val red: Int, val blue: Int, val over: Boolean, val changed: Int)
+
+    /** How much of [a] is the clip's red and its blue, whether the one stands over the other, and how much is another grey in [b]. */
+    private fun colours(a: BufferedImage, b: BufferedImage): Seen {
+        var red = 0; var blue = 0; var redY = 0L; var blueY = 0L; var changed = 0
+        for (y in 0 until minOf(a.height, b.height)) for (x in 0 until minOf(a.width, b.width)) {
+            val c = Color(a.getRGB(x, y)); val d = Color(b.getRGB(x, y))
+            if (c.red > 200 && c.green < 60 && c.blue < 60) { red++; redY += y }
+            if (c.blue > 200 && c.green < 60 && c.red < 60) { blue++; blueY += y }
+            if (abs(c.red - c.green) < 4 && abs(c.red - c.blue) < 4 && abs(d.red - d.green) < 4 && abs(d.red - d.blue) < 4 && abs(c.red - d.red) > 4) changed++
+        }
+        return Seen(red, blue, red > 0 && blue > 0 && redY / red < blueY / blue, changed)
+    }
+
     /** The icon in the tray and the buttons over the taskbar, as far as they go without a hand; and the window into the tray and back. */
     private suspend fun taskbar(window: ComposeWindow, artist: String?) {
         val tray = app.tray
@@ -345,6 +436,20 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         waitFor(5) { placed() > before }
         if (placed() <= before) wrong += "no buttons after coming back: ${tray.said}"
         app.prefs.edit().remove(PcTray.KEEP).apply()
+        // another language: the icon and the buttons are asked for again with its words, and are heard as before
+        val spoken = app.language.now
+        onWindow { app.speak("ja") }
+        delay(500)
+        waitFor(20) { tray.said.startsWith("in the tray at") }
+        File(out, "taskbar.txt").appendText("in Japanese: ${tray.said}\n")
+        if (!tray.said.startsWith("in the tray at") || "buttons:" in tray.said) wrong += "the taskbar in another language: ${tray.said}"
+        screen("japanese")
+        onWindow { app.speak(spoken) }
+        delay(500)
+        waitFor(20) { tray.said.startsWith("in the tray at") }
+        tray.pretend(TaskbarButton.PREVIOUS)
+        waitFor(5) { tray.last == TaskbarButton.PREVIOUS }
+        if (tray.last != TaskbarButton.PREVIOUS) wrong += "the taskbar's button was not heard after another language: ${tray.last}"
     }
 
     /** What the app takes of the PC's memory while it is looked at, as many covers in it as it keeps, and a while after it was minimized. */

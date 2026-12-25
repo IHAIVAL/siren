@@ -90,6 +90,14 @@ class PcLibrary(private val dir: File, private val prefs: SharedPreferences, pri
         }
     }
 
+    override fun mergeDiscs(): Boolean = prefs.getBoolean(MERGE, true)
+
+    /** The servers' songs are to be put together anew too ([regroup]); set by the app. */
+    @Volatile var netRegroup: (() -> Unit)? = null
+
+    /** An album's discs are to be one, or no longer; or what stands for a missing name is another. The files are not read again. */
+    fun regroup() = scans.execute { if (flow.value.loaded) show(); netRegroup?.invoke() }
+
     private fun show() {
         val found = music.songs(mergeDiscs(), unknown())
         val songs = found.map { s ->
@@ -160,6 +168,8 @@ class PcLibrary(private val dir: File, private val prefs: SharedPreferences, pri
 
     companion object {
         const val FOLDERS = "pc_music_folders"
+        /** 여러 디스크 앨범 하나로 묶기, as on the phone. */
+        const val MERGE = "merge_discs"
         private const val ART = "file://album/"
         /** The albums in the folders; another place's are a server's. */
         private const val MINE = "lalbumn:${LocalSong.HERE}:"

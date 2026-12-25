@@ -90,6 +90,9 @@ object VideoOcr {
     /** Run on the main thread when a song's progress changes (the player redraws its source line). */
     @Volatile var onProgress: Runnable? = null
 
+    /** Videos can be read here; what the shared sheets show of it hangs on this. */
+    const val HERE = true
+
     /** How far [trackId]'s video reading is, 0–99, or -1 when none runs. */
     fun progress(trackId: String?): Int = if (trackId == null) -1 else PROGRESS[trackId] ?: -1
 

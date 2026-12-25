@@ -1,15 +1,18 @@
 package com.oneuibook.siren.next.desktop.app
 
 import android.os.SystemClock
+import androidx.compose.runtime.snapshotFlow
 import com.oneuibook.siren.next.browse.Images
 import com.oneuibook.siren.next.browse.KeptPics
 import com.oneuibook.siren.next.browse.RecapStore
 import com.oneuibook.siren.next.desktop.PcApp
+import com.oneuibook.siren.next.desktop.design.coverClip
 import com.oneuibook.siren.next.desktop.main
 import com.oneuibook.siren.next.desktop.meter.Meter
 import com.oneuibook.siren.next.lyrics.LyricsHttp
 import com.oneuibook.siren.next.playback.SongStages
 import com.oneuibook.siren.next.playback.TrackBpm
+import com.oneuibook.siren.next.settings.Looks
 import com.oneuibook.siren.next.spotify.SpotifyPlayback
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.Source
@@ -33,6 +36,7 @@ internal class Following(private val app: PcApp, private val scope: CoroutineSco
         set(v) {
             if (field == v) return
             field = v
+            app.clipRest.visible = v
             if (v) { resting?.cancel(); resting = null; ahead(app.store.value) } else rest()
         }
     private var resting: Job? = null
@@ -51,6 +55,7 @@ internal class Following(private val app: PcApp, private val scope: CoroutineSco
             app.store.state.map { it.track?.id }.distinctUntilChanged().collectLatest { id ->
                 delay(restAfterMs)
                 app.art.keepOnly(id)
+                app.motionArt.keepOnly(id)
                 Images.clearMemory()
                 KeptPics.clearMemory()
                 // (their pixels are Skia's, not Java's: Java does not notice how much they are and would clean up much later)
@@ -58,6 +63,9 @@ internal class Following(private val app: PcApp, private val scope: CoroutineSco
             }
         }
     }
+
+    /** What the playing song and the next ones need is looked at once more: something new can be shown. */
+    fun again() = ahead(app.store.value)
 
     fun start() {
         watch()
@@ -70,6 +78,8 @@ internal class Following(private val app: PcApp, private val scope: CoroutineSco
             val near = if (!visible) 0 else if (stages.due(SongStages.ART_AHEAD_MS)) Int.MAX_VALUE else SongStages.ART_AT_ONCE
             app.art.follow(s.copy(upNext = s.upNext.take(near)))
             app.lyrics.follow(s, ahead = stages.due(SongStages.LYRICS_AHEAD_MS))
+            // (nobody sees a cover move out of sight: neither is one looked for there)
+            if (visible) { app.motion.follow(s); app.motionArt.follow(s) }
         }
         scope.launch {
             app.store.state.collect { s ->
@@ -86,7 +96,7 @@ internal class Following(private val app: PcApp, private val scope: CoroutineSco
                 app.play.follow()
                 if (!app.play.mixed.isActive && t?.id?.source == Source.SPOTIFY) app.upNext.follow(s)
                 RecapStore.onState(app, t, s.playback.playing)
-                app.browse.scrobbler.onState(t, s.playback.playing)
+                listened()
                 app.browse.onState(s)
             }
         }
@@ -97,16 +107,24 @@ internal class Following(private val app: PcApp, private val scope: CoroutineSco
         scope.launch {
             app.myMotion.changes.collect { n -> if (n > 0) { app.store.value.prebuild.forEach { app.art.remake(it) }; Images.version++ } }
         }
-        // the cover's colours become the player's once its art is made
+        // (a moving cover found after its song came: its first picture's own mirror and colours are made then)
+        scope.launch { app.motion.ready.collect { if (visible) app.motionArt.follow(app.store.value) } }
+        // the cover's colours become the player's once its art is made; of one that moves, those of its first picture
+        val playing = combine(app.store.state, snapshotFlow { Looks.appleMotion }) { s, on -> s.track?.id to on }
         scope.launch {
-            combine(app.store.state, app.art.ready) { s, ready -> s.track?.let { ready[it.id]?.palette } }
+            combine(playing, app.art.ready, app.motion.ready, app.motionArt.ready, app.myMotion.hides) { (id, on), ready, moving, own, hide ->
+                id?.let { (if (coverClip(it, moving, app.myMotion.ready.value, hide, on).let { c -> c != null && c === moving[it] }) own[it] else null) ?: ready[it] }?.palette
+            }
                 .collect { p -> if (p != null && p != app.store.value.palette) app.store.update { it.copy(palette = p) } }
         }
     }
 
+    /** A listen counts from the song's half on, and nothing in the state changes there: so this is asked every second too. */
+    private fun listened() = app.store.value.let { app.browse.scrobbler.onState(it.track, it.playback.playing) }
+
     private fun watch() {
         scope.launch { app.store.state.collect { app.play.watch() } }
-        scope.launch { while (true) { delay(1000); app.play.watch(); if (app.soloist.on && !app.soloist.ready) app.connect.reportedDevice?.let(app.soloist::meets) } }
+        scope.launch { while (true) { delay(1000); app.play.watch(); listened(); if (app.soloist.on && !app.soloist.ready) app.connect.reportedDevice?.let(app.soloist::meets) } }
         // (the phone's MainActivity.poll)
         scope.launch {
             while (true) {

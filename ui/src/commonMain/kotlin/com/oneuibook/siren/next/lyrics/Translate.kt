@@ -2,15 +2,7 @@ package com.oneuibook.siren.next.lyrics
 
 import android.content.Context
 import android.content.SharedPreferences
-import android.icu.util.ULocale
-import android.os.CancellationSignal
-import android.view.translation.TranslationCapability
-import android.view.translation.TranslationContext
-import android.view.translation.TranslationManager
-import android.view.translation.TranslationRequest
-import android.view.translation.TranslationRequestValue
-import android.view.translation.TranslationSpec
-import android.view.translation.Translator
+import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SecureVault
 import com.oneuibook.siren.next.core.CoreNet
 import com.oneuibook.siren.next.core.ffi.DeviceTranslator
@@ -21,8 +13,7 @@ import com.oneuibook.siren.next.core.ffi.translateByLine
 import com.oneuibook.siren.next.core.ffi.translateFill
 import com.oneuibook.siren.next.core.ffi.translateGuessLang
 import com.oneuibook.siren.next.core.wire
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
+import java.util.Locale
 
 /** A translator: source texts in [from] → their translations in [to] (same size), or null on failure. */
 fun interface LineTranslator {
@@ -117,46 +108,30 @@ object MachineTranslate {
 
     /** The engine [e]'s answer for [src] ([all]: every line of the song, for its language), one entry per text. Worker thread. */
     fun ask(c: Context, p: SharedPreferences, e: String, src: List<String>, all: List<String>, target: String): List<String?>? = when (e) {
-        DEVICE -> byLine(src, guessLang(all), target) { t, f, to -> device(c, t, f, to) }
+        DEVICE -> byLine(src, guessLang(all), target) { t, f, to -> OnDevice.translate(c, t, f, to) }
         else -> CoreNet.sources.translate(e.wire(), TranslateKeys(key(p, KEY_DEEPL), key(p, KEY_GOOGLE), key(p, KEY_PAPAGO_ID), key(p, KEY_PAPAGO_SECRET)),
             src.map { it.wire() }, all.map { it.wire() }, target.wire())
     }
 
     private fun key(p: SharedPreferences, k: String): String? = SecureVault.get(p, k)?.wire()
 
-    fun deviceAvailable(c: Context): Boolean = try {
-        val tm = c.getSystemService(TranslationManager::class.java)
-        tm != null && tm.getOnDeviceTranslationCapabilities(TranslationSpec.DATA_FORMAT_TEXT, TranslationSpec.DATA_FORMAT_TEXT).isNotEmpty()
-    } catch (_: Throwable) { false }
+    fun deviceAvailable(c: Context): Boolean = OnDevice.available(c)
 
-    fun deviceSupports(c: Context, source: String, target: String): Boolean = try {
-        val tm = c.getSystemService(TranslationManager::class.java)
-        tm != null && tm.getOnDeviceTranslationCapabilities(TranslationSpec.DATA_FORMAT_TEXT, TranslationSpec.DATA_FORMAT_TEXT).any { cap ->
-            cap.state != TranslationCapability.STATE_NOT_AVAILABLE &&
-                cap.sourceSpec.locale.language == source && cap.targetSpec.locale.language == target
-        }
-    } catch (_: Throwable) { false }
+    // ---- laid on a song's lyrics --------------------------------------------------------------------------------
 
-    private fun device(c: Context, src: List<String>, source: String, target: String): List<String>? {
-        if (source == target) return null
-        val tm = c.getSystemService(TranslationManager::class.java) ?: return null
-        val tc = TranslationContext.Builder(TranslationSpec(ULocale(source), TranslationSpec.DATA_FORMAT_TEXT),
-            TranslationSpec(ULocale(target), TranslationSpec.DATA_FORMAT_TEXT)).build()
-        var tr: Translator? = null
-        val made = CountDownLatch(1)
-        tm.createOnDeviceTranslator(tc, Runnable::run) { t -> tr = t; made.countDown() }
-        if (!made.await(8, TimeUnit.SECONDS)) return null
-        val t = tr ?: return null
-        try {
-            val req = TranslationRequest.Builder().setTranslationRequestValues(src.map { TranslationRequestValue.forText(it) }).build()
-            val out = ArrayList<String>()
-            val done = CountDownLatch(1)
-            t.translate(req, CancellationSignal(), Runnable::run) { resp ->
-                val rv = resp.translationResponseValues
-                for (i in src.indices) out += rv.get(i)?.text?.toString() ?: ""
-                done.countDown()
-            }
-            return if (done.await(20, TimeUnit.SECONDS)) out else null
-        } finally { runCatching { t.destroy() } }
+    /** [r] is to be translated into the app's language: an engine is chosen, and there are lines nobody translated. */
+    private fun wanted(p: SharedPreferences, r: Lyrics): Boolean =
+        engine(p) != OFF && r.transBy == null && !allTranslated(r, targetLang(Locale.getDefault().language))
+
+    /** [r] with the lines its sources left without a translation from the chosen engine, or null when there is nothing to do. Worker thread. */
+    fun lay(c: Context, p: SharedPreferences, r: Lyrics): Lyrics? {
+        if (!wanted(p, r)) return null
+        val e = engine(p)
+        val target = targetLang(Locale.getDefault().language)
+        val name = engineName(e, c.getString(R.string.mt_engine_device), gwebName = c.getString(R.string.mt_by_gweb))
+        return fill(r, e, target, name) { src, all -> ask(c, p, e, src, all, target) }
     }
+
+    /** [lay] is worth doing on the synced lyrics [s] at once, before the web is asked ([quickFirst]). */
+    fun quickWanted(p: SharedPreferences, s: Lyrics): Boolean = quickFirst(engine(p)) && wanted(p, s)
 }

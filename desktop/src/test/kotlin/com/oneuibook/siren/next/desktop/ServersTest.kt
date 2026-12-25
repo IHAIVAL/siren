@@ -9,6 +9,7 @@ import com.oneuibook.siren.next.browse.BrowseMode
 import com.oneuibook.siren.next.browse.LocalPages
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.Tab
+import com.oneuibook.siren.next.core.ffi.writeTestWav
 import com.oneuibook.siren.next.desktop.app.report
 import com.oneuibook.siren.next.desktop.design.TAG_DIALOG
 import com.oneuibook.siren.next.desktop.design.TAG_SWITCH
@@ -21,6 +22,7 @@ import com.oneuibook.siren.next.desktop.screens.settings.TAG_SUB
 import com.oneuibook.siren.next.desktop.screens.settings.TAG_WARNING
 import com.oneuibook.siren.next.local.LocalLibrary
 import com.oneuibook.siren.next.local.LocalSong
+import com.oneuibook.siren.next.net.SmbFs
 import com.oneuibook.siren.next.net.NetEntry
 import com.oneuibook.siren.next.net.NetError
 import com.oneuibook.siren.next.net.NetFs
@@ -86,6 +88,18 @@ class ServersTest : PcWindowRig() {
         until("no songs") { app.library.songs.count { it.server != null } == 5 && app.net.status.value[nas.id]?.scanning == false }
     }
 
+    @Test fun `an album's discs on a server follow the setting too`() {
+        for (d in 1..2) File(dir, "nas/Music/가수 9/상자 Disc $d").apply { mkdirs() }.let { writeTestWav(File(it, "01 - 디스크 $d.wav").path) }
+        assertTrue(app.net.save(nas, "secret"))
+        fun albums() = app.library.songs.filter { it.server != null && it.title.startsWith("디스크") }.let { l -> l.size to l.map { it.albumGroup ?: it.albumKey }.distinct().size }
+        until("one album") { albums() == 2 to 1 }
+        for ((on, n) in listOf(false to 2, true to 1)) {
+            app.prefs.edit().putBoolean(PcLibrary.MERGE, on).apply()
+            app.folders.regroup()
+            until("discs as one: $on") { albums() == 2 to n }
+        }
+    }
+
     @Test fun `every empty place of the user's own music offers a folder and a server`() {
         fun both(name: String) {
             shot(name, 0.8f)
@@ -111,7 +125,10 @@ class ServersTest : PcWindowRig() {
     @Test fun `a server is typed, checked, given its folder and kept, and its songs come up`() {
         EventQueue.invokeAndWait { app.shell.server = NEW }
         shot("server_new", 0.6f)
-        press(words = app.getString(R.string.net_address_hint)); write("\\\\nas\\share")
+        // (the first kind offered: a shared folder, or a WebDAV address in an app built without SMB)
+        assertEquals(if (SmbFs.HERE) 1 else 0, findAll(words = app.getString(R.string.net_server_group)).size)
+        if (SmbFs.HERE) { press(words = app.getString(R.string.net_address_hint)); write("\\\\nas\\share") }
+        else { press(words = app.getString(R.string.net_address_hint_dav)); write("https://nas/share") }
         press(words = app.getString(R.string.net_user_hint)); write("me")
         typeIn(app.getString(R.string.net_password_hint)); write("wrong")
         press(words = "연결 확인")
