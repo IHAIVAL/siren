@@ -22,6 +22,7 @@ abstract class SirenApp(home: File) : android.content.Context(home) {
     lateinit var notes: com.oneuibook.siren.next.art.AlbumNotes
     lateinit var lyricOffsets: com.oneuibook.siren.next.lyrics.LyricOffsets
     lateinit var lyrics: com.oneuibook.siren.next.lyrics.LyricsStore
+    lateinit var lyricsLink: com.oneuibook.siren.next.lyrics.LyricsLink
     lateinit var browse: com.oneuibook.siren.next.browse.BrowseModel
     lateinit var upNext: com.oneuibook.siren.next.spotify.UpNext
     lateinit var library: com.oneuibook.siren.next.local.LocalLibrary

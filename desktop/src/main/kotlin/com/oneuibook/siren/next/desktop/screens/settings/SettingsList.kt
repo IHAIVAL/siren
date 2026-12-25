@@ -44,9 +44,7 @@ internal fun settingsOf(app: PcApp, guide: Boolean): Map<Part, List<Settings>> {
                     prefs.edit().putString(ReplayGain.PREF_MODE, it).apply(); heard(true)
                 })) + scrobbleRows(app),
         Part.SOUND to listOf(Settings(null, Setting.Own(R.string.sol_title, R.string.sol_off, R.string.sol_setup, R.string.sol_erase, R.string.sol_program) { Lossless(app) })) + soundRows(app, heard),
-        Part.LYRICS to listOf(Settings(null,
-            Setting.Turn(R.string.lyrics_online, on = { m.lyrics.online() }) { m.lyrics.setOnline(it) },
-            Setting.Turn(R.string.lyrics_ko_trans, R.string.lyrics_ko_trans_note, { m.lyrics.koTrans() }) { m.lyrics.setKoTrans(it); app.lyrics.reset(app.store.value, true) })),
+        Part.LYRICS to lyricsRows(app),
         Part.LOOK to listOf(Settings(null,
             Setting.Choice(R.string.set_theme, AppPrefs.THEMES.zip(listOf(R.string.theme_system, R.string.theme_light, R.string.theme_dark)), now = { m.app.theme.value }) { m.app.setTheme(it) },
             Setting.Own(R.string.set_accent, R.string.accent_note) { Accents(app) })) + CoverRows(app),

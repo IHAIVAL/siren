@@ -89,12 +89,11 @@ fun LyricsEditSheet(app: SirenApp, t: Track) {
         }
     }
     Sheet(key = "lyrics_edit:" + t.id.value, title = stringResource(R.string.lyrics_edit), subtitle = listOf(t.title, t.artist).filter { it.isNotEmpty() }.joinToString(" · "),
-        art = t.artUrl, onClose = { app.editing = null }) { dismiss ->
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp)) {
-            Pill(stringResource(R.string.lyrics_edit_template)) { templates = !templates }
-            Pill(stringResource(R.string.lyrics_edit_file)) { file.launch(arrayOf("*/*")) }
-            if (shown != null && shown.lines.isNotEmpty()) Pill(stringResource(R.string.lyrics_edit_current)) { put(LyricsEdit.toText(shown)) }
-        }
+        art = t.artUrl, onClose = { app.editing = null }, wide = true) { dismiss ->
+        Pills(listOfNotNull(
+            AskButton(stringResource(R.string.lyrics_edit_template), BIcon.LYRICS) { templates = !templates },
+            AskButton(stringResource(R.string.lyrics_edit_file), BIcon.STORAGE) { file.launch(arrayOf("*/*")) },
+            if (shown != null && shown.lines.isNotEmpty()) AskButton(stringResource(R.string.lyrics_edit_current), BIcon.CLOCK) { put(LyricsEdit.toText(shown)) } else null))
         if (templates) for (id in LyricsEdit.TEMPLATES) {
             val name = providerName(id)
             SheetRow(name, BIcon.LYRICS) {
@@ -107,12 +106,9 @@ fun LyricsEditSheet(app: SirenApp, t: Track) {
                 }
             }
         }
-        SirenField(field, stringResource(R.string.lyrics_edit_label), Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag(TAG_EDIT_TEXT),
-            hint = stringResource(R.string.lyrics_edit_hint), lines = TextFieldLineLimits.MultiLine(), least = 180.dp, most = 320.dp, size = 14.sp)
-        BasicText(said?.takeIf { it.first == text }?.second ?: checkLine(text), Modifier.padding(horizontal = 20.dp, vertical = 6.dp), style = TextStyle(fontSize = 13.sp, color = look.text2))
-        SheetRow(stringResource(R.string.lyrics_edit_save), BIcon.DOWNLOAD) {
+        fun save() {
             val raw = text
-            if (LyricsEdit.parse(raw) == null) { say(ctx.getString(R.string.lyrics_edit_empty)); return@SheetRow }
+            if (LyricsEdit.parse(raw) == null) { say(ctx.getString(R.string.lyrics_edit_empty)); return }
             val label = ctx.getString(R.string.lyrics_local_label)
             scope.launch {
                 val ok = withContext(Dispatchers.IO) { link.saveLocal(t, raw, label) }
@@ -120,14 +116,42 @@ fun LyricsEditSheet(app: SirenApp, t: Track) {
                 if (ok) dismiss()
             }
         }
-        if (saved) SheetRow(stringResource(R.string.lyrics_edit_delete), BIcon.CLOSE) {
-            scope.launch {
-                withContext(Dispatchers.IO) { link.backToAutomatic(t) }
-                app.browse.menu.say(R.string.lyrics_edit_deleted)
-                dismiss()
-            }
+        val label = stringResource(R.string.lyrics_edit_label)
+        val hint = stringResource(R.string.lyrics_edit_hint)
+        val line = said?.takeIf { it.first == text }?.second ?: checkLine(text)
+        val desk = LocalDesk.current
+        if (desk != null) {
+            desk.AskText(field, label, hint, Modifier.testTag(TAG_EDIT_TEXT), ::save)
+            desk.AskLine(line, Modifier, true)
+        } else {
+            SirenField(field, label, Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag(TAG_EDIT_TEXT),
+                hint = hint, lines = TextFieldLineLimits.MultiLine(), least = 180.dp, most = 320.dp, size = 14.sp)
+            BasicText(line, Modifier.padding(horizontal = 20.dp, vertical = 6.dp), style = TextStyle(fontSize = 13.sp, color = look.text2))
         }
+        Ends(listOfNotNull(
+            AskButton(stringResource(R.string.lyrics_edit_save), BIcon.DOWNLOAD, main = true, onClick = ::save),
+            if (saved) AskButton(stringResource(R.string.lyrics_edit_delete), BIcon.CLOSE) {
+                scope.launch {
+                    withContext(Dispatchers.IO) { link.backToAutomatic(t) }
+                    app.browse.menu.say(R.string.lyrics_edit_deleted)
+                    dismiss()
+                }
+            } else null))
     }
+}
+
+/** What the text is filled from, over it. */
+@Composable
+private fun Pills(all: List<AskButton>) {
+    LocalDesk.current?.let { it.AskButtons(all, foot = false); return }
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp)) { for (b in all) Pill(b.label, b.onClick) }
+}
+
+/** What is done with the text, under it. */
+@Composable
+private fun Ends(all: List<AskButton>) {
+    LocalDesk.current?.let { it.AskButtons(all, foot = true); return }
+    for (b in all) SheetRow(b.label, b.icon, onClick = b.onClick)
 }
 
 @Composable

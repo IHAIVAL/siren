@@ -6,9 +6,29 @@
 
 기능을 먼저 모으고 빌드는 나중에 함(계획 `docs/PC_FEATURES_PLAN.md`, `claude/project-thread-jn2rzn`). 버전은 아직 0.9.0이고 만들 때 세 곳에서 올림.
 
-- **합친 것**: `4ap90z` @ `d047b498`(3.18.0), `7bgxui` @ `ee1595ca`(나가기 단추), `ux2rag` @ `cf942696`(음악 서버), `rakao9` @ `e9bbf760`(S1 설정), `nv4w5c` @ `2dd827de`(움직이는 커버, C1).
-- **합치며 이은 것**: "여러 디스크 앨범 하나로 묶기"와 언어 바꾸기가 음악 서버의 곡에도 닿음(`PcLibrary.netRegroup`). 두 브랜치가 서로를 몰라 폴더의 곡만 다시 묶였음. 테스트 하나를 `ServersTest`에 보탬.
-- **smbj는 PC에서 아직 승인 전**: 폰에서만 승인됨(12-21). 사용자에게 카드로 물었고, 답 전에는 SMB가 든 빌드를 만들지 않음(`desktop/gradle.properties`의 `siren.smb=false`, 이때 smbj는 앱에 없음).
+- **합친 것**: `4ap90z` @ `d047b498`(3.18.0), `7bgxui` @ `ee1595ca`(나가기 단추), `ux2rag` @ `e1b331f2`(음악 서버), `rakao9` @ `e9bbf760`(S1 설정), `nv4w5c` @ `2dd827de`(움직이는 커버, C1), `e1m6w6` @ `edf239f6`(가사 도구와 기계 번역, L1·L2).
+- **합치며 이은 것**: "여러 디스크 앨범 하나로 묶기"와 언어 바꾸기가 음악 서버의 곡에도 닿음(`PcLibrary.netRegroup`). 두 브랜치가 서로를 몰라 폴더의 곡만 다시 묶였음. 테스트 하나를 `ServersTest`에 보탬. 곡 옆의 `.lrc`는 폴더와 음악 서버 둘 다에서 읽음(`Making.kt`의 `fileWords` 하나). 저장 공간의 가사 지우기는 찾은 제목과 번역도 같이 지우고, 움직이는 커버도 거기서 지움.
+- **smbj**: PC에도 넣음(사용자 카드 2026-12-25 11:21 KST "넣기"). `siren.smb=true`. zip 크기는 다음 Windows 실행에서 잼(한도 104.86 MB).
+
+## PC: 가사 도구와 기계 번역 (2026-12-25, 브랜치 `claude/project-thread-e1m6w6`, `docs/PC_FEATURES_PLAN.md` L1·L2)
+
+`4ap90z` `92c4c9c4`에 `7bgxui` `ee1595ca`를 합친 위. 새 라이브러리 없음, 코어는 그대로. 아직 어느 빌드에도 없고 실제 PC에서 본 적 없음.
+
+- **가사 창 셋**: "가사 직접 연결", "직접 입력·편집", "가사 출처"가 창 가운데에 뜸(560 dp, Esc·✕·바깥 누르기로 닫힘). 내용은 폰과 한 벌이고(`ui/…/browse/Lyrics{Link,Edit,Info}Sheet.kt`), 칸과 단추만 PC의 것(`Desk`의 `Ask…` → `desktop/…/design/Dialog.kt`). 열면 커서가 칸에 있고 Enter로 찾음. 여러 줄 칸은 Ctrl+Enter로 저장·연결.
+- **브라우저로 찾기**: PC에는 Siren 안의 브라우저가 없어 사용자의 브라우저에서 검색을 열고, 찾은 주소를 복사해 "링크 붙여넣기"에 넣음.
+- **`.lrc`**: 내 음악 폴더의 곡 옆에 이름이 같은 `.lrc`가 있으면 어느 제공처보다 먼저(시간이 적힌 것만. 없으면 제공처가 못 찾았을 때만). UTF-8과 EUC-KR, 2 MB까지(`app/OwnWords.kt`). 전에 온라인 가사를 받아 둔 곡은 가사 출처의 "다시 찾기"를 눌러야 바뀜.
+- **폰과 같아진 것**: 다른 버전의 가사로 채우기(`Loose`), 나무위키용 원어 제목, 만든 번역·발음을 파일에 두기(`TransMemory`).
+- **설정 > 가사**: 글자 크기 둘(창 전체, 오른쪽 패널), 싱크 가사와 채우기의 순서와 스위치, 가사 번역, 캐시 비우기(`LyricsRows.kt`, `TranslateRows.kt`).
+- **기계 번역**: 끄기(기본), Google(키 없음), DeepL, Google Cloud, 파파고. 휴대폰의 기기 내 번역은 Android 것이라 없음. 키는 점으로만 보이고 `SecureVault`에 두며, "상태 복사"와 디스크에 그대로 남지 않는 것을 테스트로 봄. 보내는 곳은 코어에 적힌 호스트 그대로.
+- **옮긴 파일**: `lyrics/{LyricsLink,LyricsEdit,FileWords,Loose,TransMemory,VideoRecords,Translate}.kt`와 시트 셋이 `next/`에서 `ui/commonMain`으로. Android 번역기는 `next/…/lyrics/OnDevice.kt`에 남음. 폰의 `SirenApp.machineTranslate`는 옮긴 `MachineTranslate.lay`를 부름(내용은 그대로).
+- **아직 없는 것**: 영상 속 가사 읽기(L3; 그 줄은 PC에서 안 보임). 자막 없는 YouTube 링크는 바로 "불러오지 못했어요". 입력 창에 쓰다가 바깥을 누르면 폰처럼 쓴 것이 사라짐.
+- **S1(`rakao9`)과 합칠 때**: `Making.kt`의 `korean`은 S1의 `PcLanguage.korean`으로, `said`는 여기의 `TransMemory::open`으로. `SettingsList.kt`의 가사 줄은 여기의 `lyricsRows(app)`. S1의 저장 공간에 있는 가사 비우기는 `LyricsTitle.clear()`와 `TransMemory.clear()`를 부르지 않음.
+- **테스트**: 새 `LyricToolsTest` 9개(창 셋의 자리와 닫기, 찾아서 고르기, 붙여넣기, 쓰고 저장하고 지우기, 출처, `.lrc`, 순서와 크기, 키). PC 전체 263개 통과. 폰은 가사 테스트 257개, `LyricsLinkFieldTest`, `SmallMotionSheetsTest`, `SmallMotionBackTest`, `BehaviourTest`(폰 크기만, `BEH_QUICK`)가 고치지 않고 그대로 통과; 폰의 나머지 테스트와 폴드·태블릿 크기는 여기서 돌리지 않음. 폰의 쓴 가사·파일 가사·기계 번역 테스트는 이제 `ui/`에서 PC 쪽으로도 돎. 가사 제공처와 번역 서비스에는 클라우드에서 닿지 않아 실제 응답은 못 봄.
+- [ ] [실기기] 곡의 ⋯ 메뉴에서 "가사 직접 연결": 찾아서 고르면 가사가 바뀌고, 다시 켜도 그대로
+- [ ] [실기기] "브라우저로 찾기"가 쓰는 브라우저를 열고, 복사한 주소가 "링크 붙여넣기"에 저절로 들어감
+- [ ] [실기기] "직접 입력·편집"에서 한글이 제대로 쳐지고, 파일 단추로 `.lrc`를 불러와 저장됨
+- [ ] [실기기] 내 음악 곡 옆의 `.lrc`가 그 곡의 가사로 나옴
+- [ ] [실기기] 번역 엔진 "Google 번역 (키 없음)"으로 번역 줄이 나옴. 키가 있으면 DeepL도 저장 뒤 "설정됨"이고 다시 켜도 남음
 
 ## PC: 움직이는 커버와 영상 해독기, C1 (2026-12-25, 브랜치 `claude/project-thread-nv4w5c`, `7bgxui` ee1595ca와 `4ap90z` 92c4c9c4를 합친 것 위, 아직 빌드에 없음)
 
