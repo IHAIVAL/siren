@@ -144,6 +144,7 @@ internal fun PageFrame(
     androidx.compose.runtime.SideEffect { Composed.pages++ }
     androidx.compose.runtime.DisposableEffect(Unit) { Composed.made++; onDispose { } }
     val look = LocalLook.current
+    val veil = LocalVeil.current
     val head = LocalPageHead.current
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + head.room
     val dens = LocalDensity.current
@@ -181,10 +182,10 @@ internal fun PageFrame(
         // times a second. Was: the one breathing wash was the cards' source)
         val apart = cardBack != null && breath != null
         Box(Modifier.matchParentSize().then(if (cardBack != null) Modifier.glassSource(cardBack) else Modifier)
-            .then(if (backdrop != null) Modifier.background(backdrop) else Modifier.background(look.bg))
+            .then(if (backdrop != null) Modifier.background(backdrop) else Modifier.background(look.bg)).veiled(veil)
             .albumWash(LocalWash.current, look.dark, if (apart) WashBreath.STILL_FN else breath, washWidth))
         if (apart) Box(Modifier.matchParentSize()
-            .then(if (backdrop != null) Modifier.background(backdrop) else Modifier.background(look.bg))
+            .then(if (backdrop != null) Modifier.background(backdrop) else Modifier.background(look.bg)).veiled(veil)
             .albumWash(LocalWash.current, look.dark, breath, washWidth))
         CompositionLocalProvider(LocalCardBack provides cardBack) {
         val headTop = (if (fullBleed || columns != null) 0.dp else top + if (root) 14.dp else 64.dp) + (if (pin != null) pinTop else 0.dp)
@@ -206,7 +207,7 @@ internal fun PageFrame(
             content()
         } }
         if (columns == null) rows(Modifier.pageStart(head))
-        else columns.Body(Modifier.pageStart(head), pulls!!, { mod -> Box(mod.then(if (backdrop != null) Modifier.background(backdrop) else Modifier.background(look.bg))
+        else columns.Body(Modifier.pageStart(head), pulls!!, { mod -> Box(mod.then(if (backdrop != null) Modifier.background(backdrop) else Modifier.background(look.bg)).veiled(veil)
             .albumWash(LocalWash.current, look.dark, breath, washWidth)) }) { rows(Modifier) }
         }
         // header bar: scrolled, the page's own background (its colour and its wash, the same glows in the same places) is
@@ -224,7 +225,7 @@ internal fun PageFrame(
                 drawRect(Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent, startY = solid, endY = solid + PageBar.FADE_DP.dp.toPx()),
                     blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
             }
-            .then(if (backdrop != null) Modifier.background(backdrop) else Modifier.background(look.bg))
+            .then(if (backdrop != null) Modifier.background(backdrop) else Modifier.background(look.bg)).veiled(veil)
             .albumWash(LocalWash.current, look.dark, breath, washWidth))
         // the bottom bar's side of the same (user 12-22, the cards' names showing under and beside the floating pill; card
         // "가 · 바 밑만 정리"): the page's own background laid again over the list's foot, so the list ends behind the pill
@@ -244,7 +245,7 @@ internal fun PageFrame(
                     val p = m.measure(androidx.compose.ui.unit.Constraints.fixed(c.maxWidth, c.maxHeight))
                     layout(p.width, h) { p.place(0, h - p.height) }
                 }
-                .then(if (backdrop != null) Modifier.background(backdrop) else Modifier.background(look.bg))
+                .then(if (backdrop != null) Modifier.background(backdrop) else Modifier.background(look.bg)).veiled(veil)
                 .albumWash(LocalWash.current, look.dark, breath, washWidth))
         }
         if (columns != null && columns.f.low) columns.Low(Modifier.pageStart(head), pulls!!)

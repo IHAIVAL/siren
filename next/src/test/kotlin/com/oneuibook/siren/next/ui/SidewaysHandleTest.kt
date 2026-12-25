@@ -24,19 +24,19 @@ class SidewaysHandleTest : SidewaysPages() {
         begin()
         device("tablet", 1400f, 876f); resize(1400f, 876f)
         openAlbum(); both("album")
-        openList(); both("playlist", album = false)
+        openList(); both("playlist")
     }
 
-    private fun both(what: String, album: Boolean = true) {
+    private fun both(what: String) {
         motion.run(motion.open, 1f); settle(1400)
         val (first, second) = SplitShare.snaps(WindowKind.TABLET_SPLIT, w)
-        look(whole); val home = parts(album)
+        look(whole); val home = parts()
         assertTrue("$what: beside the cover at 1/3 $home", home["song 1"]!!.l > home["cover"]!!.r)
-        across("$what, to 2/3", second, album)
-        look(whole); val there = parts(album)
+        across("$what, to 2/3", second)
+        look(whole); val there = parts()
         assertTrue("$what: under the cover at 2/3 $there", there["song 1"].let { it == null || it.t > there["cover"]!!.b })
-        across("$what, to 1/3", first, album)
-        look(whole); val again = parts(album)
+        across("$what, to 1/3", first)
+        look(whole); val again = parts()
         for ((n, b) in home) if (b != null) { assertEquals("$what: $n as it was, $b ${again[n]}", b.l, again[n]!!.l, 0.6f); assertEquals("$what: $n as it was", b.t, again[n]!!.t, 0.6f) }
         motion.run(motion.open, 0f); settle(1200)
         m.back(); settle(900)
@@ -46,14 +46,14 @@ class SidewaysHandleTest : SidewaysPages() {
     private fun edge(): Float = com.oneuibook.siren.next.selftest.SelfTest.playerNow!!().lines().first { it.startsWith("pane: ") }.removePrefix("pane: ").substringBefore(',').toFloat()
 
     /** A finger takes the handle to the line [share] and lets go there. No part goes further in a frame than the handle has it go. */
-    private fun across(what: String, share: Float, album: Boolean) {
+    private fun across(what: String, share: Float) {
         val from = lay().handle!!.let { it.cx to it.cy }
         val dx = (w - (w - SplitShare.BAND) * share) - edge()
         val seen = ArrayList<String>()
-        look(whole); var last = parts(album); var at = edge(); var before = 0f
+        look(whole); var last = parts(); var at = edge(); var before = 0f
         fun step() {
             look(whole)
-            val p = parts(album); val now = edge()
+            val p = parts(); val now = edge()
             // (the page is laid out on the frame after the touch)
             val by = maxOf(abs(now - at), before); before = abs(now - at)
             for ((name, a) in last) {

@@ -3,7 +3,6 @@ package com.oneuibook.siren.next.ui
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.AlbumWash
 import com.oneuibook.siren.next.browse.Fixtures
 import com.oneuibook.siren.next.browse.Items
@@ -63,9 +62,8 @@ abstract class SidewaysPages : SmallMotionRig() {
     protected fun songs(t: Float, b: Float): List<Int> = (1..SONGS).filter { i -> song(i)?.let { it.t >= t && it.b <= b } == true }
 
     /** The page's own parts and its first songs, null what isn't made now. */
-    protected fun parts(album: Boolean): Map<String, LBox?> = linkedMapOf("cover" to partIfMade(TAG_ALBUM_HERO),
-        "play" to (if (album) partIfMade(TAG_ALBUM_PLAY) else words(str(R.string.play)).firstOrNull())) +
-        (if (album) mapOf("shuffle" to partIfMade(TAG_ALBUM_SHUFFLE)) else emptyMap()) + (1..5).associate { "song $it" to song(it) }
+    protected fun parts(): Map<String, LBox?> = linkedMapOf("cover" to partIfMade(TAG_ALBUM_HERO), "play" to partIfMade(TAG_ALBUM_PLAY),
+        "shuffle" to partIfMade(TAG_ALBUM_SHUFFLE)) + (1..5).associate { "song $it" to song(it) }
 
     companion object { const val SONGS = 14 }
 }
@@ -82,13 +80,13 @@ class SidewaysAlbumTest : SidewaysPages() {
     @Test fun twoColumns() {
         begin()
         device("phone", 891f, 411f); resize(891f, 411f)
-        openAlbum(); page("phone, album", 4); openList(); page("phone, playlist", 4, album = false)
+        openAlbum(); page("phone, album", 4); openList(); page("phone, playlist", 4)
         device("fold_ultra_cover", 905f, 369f); resize(905f, 369f)
-        openAlbum(); page("cover screen, album", 3); openList(); page("cover screen, playlist", 3, album = false)
+        openAlbum(); page("cover screen, album", 3); openList(); page("cover screen, playlist", 3)
         device("wide_fold_cover", 751f, 475f); resize(751f, 475f)
         openAlbum(); page("wide fold cover screen, album", 5)
         device("fold_ultra", 823f, 707f); resize(823f, 707f)
-        openAlbum(); page("unfolded, album", 7); openList(); page("unfolded, playlist", 7, album = false)
+        openAlbum(); page("unfolded, album", 7); openList(); page("unfolded, playlist", 7)
         device("tablet", 1400f, 876f); resize(1400f, 876f)
         openAlbum(); page("tablet, album", 9)
         // (its songs' column is wide: the artists in a column of their own, as on the wide page)
@@ -98,26 +96,25 @@ class SidewaysAlbumTest : SidewaysPages() {
 
     private fun bars(): List<LBox> = Dock.drawn!!.let { listOfNotNull(it.pill, it.mini) }
     private fun apart(a: LBox, b: LBox) = a.r <= b.l + 0.01f || b.r <= a.l + 0.01f || a.b <= b.t + 0.01f || b.b <= a.t + 0.01f
-    private fun play(album: Boolean): LBox = if (album) part(TAG_ALBUM_PLAY) else words(str(R.string.play)).first()
 
-    private fun page(what: String, atLeast: Int, album: Boolean = true) {
+    private fun page(what: String, atLeast: Int) {
         val before = look(whole)
         // (a bar at the left is over no song)
         val foot = bars().minOf { if (it.t > h / 2f && it.r > song(1)!!.l) it.t else h }
         val seen = songs(0f, foot)
         assertTrue("$what: songs on the first screen $seen", seen.size >= atLeast && seen.first() == 1)
-        val cover = part(TAG_ALBUM_HERO); val play = play(album); val first = song(1)!!
+        val cover = part(TAG_ALBUM_HERO); val play = part(TAG_ALBUM_PLAY); val first = song(1)!!
         for (b in bars()) assertTrue("$what: the bar $b is over neither the cover $cover nor play $play", apart(b, cover) && apart(b, play))
         assertTrue("$what: all of the cover and of play in the window", cover.t >= 0f && cover.b <= h && play.r <= w && play.b <= h && cover.w == cover.h)
         assertTrue("$what: the songs beside the cover", first.l > cover.r)
-        if (album) assertTrue("$what: shuffle beside play", part(TAG_ALBUM_SHUFFLE).let { it.r <= play.l && abs(it.cy - play.cy) < 1f })
+        assertTrue("$what: shuffle beside play", part(TAG_ALBUM_SHUFFLE).let { it.r <= play.l && abs(it.cy - play.cy) < 1f })
 
         // the songs scroll, the head stays
         fun moved(from: Pair<Float, Float>, dy: Float) {
             val y0 = song(5)?.t ?: error("$what: no fifth song")
             down(from); move(0f, dy, 10); val y1 = song(5)!!.t; taken(); settle(900)
             assertTrue("$what: a finger at $from moves the songs: $y0 to $y1", if (dy < 0) y1 < y0 - 40f else y1 > y0 + 40f)
-            assertEquals("$what: the cover stays", cover, part(TAG_ALBUM_HERO)); assertEquals("$what: play stays", play, play(album))
+            assertEquals("$what: the cover stays", cover, part(TAG_ALBUM_HERO)); assertEquals("$what: play stays", play, part(TAG_ALBUM_PLAY))
         }
         moved(first.l + 60f to h * 0.6f, -120f)
         val scrolled = look(whole)

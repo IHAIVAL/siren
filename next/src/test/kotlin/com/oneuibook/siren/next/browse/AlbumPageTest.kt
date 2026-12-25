@@ -40,7 +40,7 @@ import kotlin.math.abs
 abstract class AlbumPageShot {
     /** What a YouTube Music page asked to play: the songs' ids, the index, the place. */
     private var ytmPlayed: Triple<List<String>, Int, String?>? = null
-    private val actions = object : BrowseActions {
+    protected val actions = object : BrowseActions {
         override fun playContext(contextUri: String, offsetUri: String?, fallbackUris: List<String>, fallbackIndex: Int) {}
         override fun playUris(uris: List<String>, index: Int) {}
         override fun playYtm(songs: List<com.oneuibook.siren.next.ytm.YtmItem>, index: Int, placeUri: String?, placeTitle: String?) {
@@ -54,13 +54,13 @@ abstract class AlbumPageShot {
 
     @After fun back() { Images.fetch = originalFetch; ColourKeep.use(null); YtmPages.catalog = originalYtm; YtmPages.clear() }
 
-    private fun root(v: View): RootForTest? {
+    protected fun root(v: View): RootForTest? {
         if (v is RootForTest) return v
         if (v is ViewGroup) for (i in 0 until v.childCount) root(v.getChildAt(i))?.let { return it }
         return null
     }
 
-    private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + if (n.config.isClearingSemantics) emptyList() else n.children.flatMap { all(it) }
+    protected fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + if (n.config.isClearingSemantics) emptyList() else n.children.flatMap { all(it) }
 
     /** A YouTube Music album in InnerTube's shape: the same songs as the Spotify one above (IVE, a guest on the second). */
     private fun ytmAlbum(): String {

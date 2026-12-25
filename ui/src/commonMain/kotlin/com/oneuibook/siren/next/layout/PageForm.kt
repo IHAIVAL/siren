@@ -145,15 +145,6 @@ object SidePage {
     /** Between the buttons there. */
     const val OVER_GAP = 18f
 
-    /** The older head over its songs (a service's playlist): a cover of 250 at most in the middle under the bar with the title. */
-    fun plain(w: Float, top: Float, namesW: Float, names: Float, row: Float): HeadSpots {
-        val side = min(250f, w - 120f)
-        val y = top + LIST_TOP + 8f
-        val namesY = y + side + 20f
-        val rowY = namesY + names + 18f
-        return HeadSpots(Box.square((w - side) / 2f, y, side), 12f, 10f, 0f, (w - namesW) / 2f, namesY, Box.ltwh(16f, rowY, w - 32f, row), GAP, 0f, null, rowY + row + 10f)
-    }
-
     /** How wide LOW's buttons are together: shuffle, [play] and, with [more], a third. */
     fun lowRow(more: Boolean, play: Float = LOW_PLAY): Float = ROW_H + GAP + play + if (more) GAP + ROW_H else 0f
 
