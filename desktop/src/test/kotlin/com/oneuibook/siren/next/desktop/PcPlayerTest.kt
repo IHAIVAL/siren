@@ -397,6 +397,19 @@ class PcPlayerTest {
         assertEquals(listOf(0.25f, 0.5f, 0.75f), heard().map { it.first })
     }
 
+    /** Audit 12-25 BROWSE1-1: picked rows or an album put next play in their order. */
+    @Test fun `several songs put next play in their order`() {
+        val l = listOf(song(0.25f, 700), song(0.5f, 300), song(0.75f, 300), song(0.9f, 300))
+        p.known += l
+        val rows = l.map { Entry.fromItem(LocalLibrary.item(it))!! }
+        play(listOf(l[0], l[3]))
+        waitFor("sound") { p.voices.at() > 20 }
+        onWindow { p.play.enqueueAll(rows.subList(1, 3), next = true) }
+        waitFor("the queue") { p.next() == listOf("0.5", "0.75", "0.9") }
+        waitFor("the end") { !p.playing && p.track == "0.9" }
+        assertEquals(listOf(0.25f, 0.5f, 0.75f, 0.9f), heard().map { it.first })
+    }
+
     @Test fun `the app's volume is over the song's own, at once`() {
         play(listOf(song(0.8f, 5000)))
         waitFor("sound") { p.voices.at() > 400 }

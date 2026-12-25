@@ -755,10 +755,14 @@ impl PlayBrain {
     }
     /// `song` right after the one playing, or (`next` false) after those put there before.
     pub fn enqueue(&self, song: Entry, next: bool) -> Added {
+        self.enqueue_all(vec![song], next)
+    }
+    /// The same with several, in their order.
+    pub fn enqueue_all(&self, songs: Vec<Entry>, next: bool) -> Added {
         let came = Arc::new(Mutex::new(Added::Yes));
         let tell = came.clone();
         self.0
-            .run(move |b| *tell.lock().unwrap_or_else(PoisonError::into_inner) = b.enqueue(song, next));
+            .run(move |b| *tell.lock().unwrap_or_else(PoisonError::into_inner) = b.enqueue_all(songs, next));
         *came.lock().unwrap_or_else(PoisonError::into_inner)
     }
     /// The `row`-th of the songs after the one playing, `id`, goes out, or to the place `to` of them.
