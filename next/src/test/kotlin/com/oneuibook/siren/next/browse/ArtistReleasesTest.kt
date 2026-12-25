@@ -161,6 +161,7 @@ class ArtistReleasesTest {
         assertTrue(runCatching { ArtistLoad.releases(f.spotify, vaundyItem()) }.isFailure)
         // (one kind of three came: what there is)
         val g = Fixtures("artist_answered").also { it.spotify.web = Web().apply { on = false } }
+        for (k in listOf("album", "compilation")) g.answers[ArtistLoad.kindPath(vaundy, k)] = { com.oneuibook.siren.next.spotify.HttpResponse(500, "{}") }
         g.ok(ArtistLoad.kindPath(vaundy, "single"), Fixtures.page(Fixtures.album("s1", "Vaundy single", "Vaundy", "single")))
         assertEquals(listOf("Vaundy single"), ArtistLoad.releases(g.spotify, vaundyItem()).map { it.title })
         // (an app Spotify gives no top songs to: the search's, none here)
