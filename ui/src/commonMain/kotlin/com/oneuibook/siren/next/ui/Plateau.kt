@@ -87,6 +87,8 @@ interface PlateauActions {
     fun toggle()
     fun next()
     fun previous()
+    /** The song before, from anywhere in this one: a swipe on the cover ([previous], ⏮, goes to its start first). */
+    fun previousSong() = previous()
     fun seek(ms: Long)
     fun shuffle()
     fun repeat()

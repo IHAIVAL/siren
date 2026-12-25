@@ -825,7 +825,7 @@ fun PlayerScreen(
                 },
                 onDragEnd = {
                     if (on) moves.release(vt.calculateVelocity().x / density, pageW(layNow), has,
-                        { d -> Haptics.play(hapticView, Haptics.Kind.SKIP); if (d > 0) actions.next() else actions.previous() }, shownNow)
+                        { d -> Haptics.play(hapticView, Haptics.Kind.SKIP); if (d > 0) actions.next() else actions.previousSong() }, shownNow)
                     on = false
                 },
             ) { ch, dx ->

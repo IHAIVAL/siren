@@ -659,6 +659,10 @@ impl PlayBrain {
     pub fn previous(&self) {
         self.0.run(|b| b.previous());
     }
+    /// The song before, wherever this one is.
+    pub fn previous_song(&self) {
+        self.0.run(|b| b.previous_song());
+    }
     pub fn seek(&self, ms: i64) {
         self.0.run(move |b| b.seek(ms));
     }

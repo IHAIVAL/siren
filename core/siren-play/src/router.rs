@@ -4,6 +4,7 @@
 use crate::Brain;
 use crate::host::Far;
 use crate::song::PhoneSong;
+use crate::stand_in::BACK_TO_START_MS;
 use std::sync::Arc;
 
 /// Headphones pulled out pause Spotify too when it plays in this device's own player; elsewhere it is that app's to handle.
@@ -43,28 +44,51 @@ impl Brain {
             // (a song standing in for a Spotify list's song: the list's next song, not the stand-in's own list)
         } else if self.phone_owns() {
             self.phone_next();
-        } else if !self.stands_in_before_move(1) {
-            self.moved_spotify(1);
+        } else if !self.stands_in_before_move(1, false) {
+            self.moved_spotify(1, false);
             if let Some(s) = &self.book.spotify {
                 s.next();
             }
         }
     }
 
+    /// ⏮: past three seconds back to the start, else the song before.
     pub fn previous(&mut self) {
-        if self.far(|| Far::Previous) {
+        self.back(false);
+    }
+
+    /// The song before, wherever this one is (a swipe on the cover, which pulls that song's own in).
+    pub fn previous_song(&mut self) {
+        self.back(true);
+    }
+
+    fn back(&mut self, always: bool) {
+        if self.book.host.remote() {
+            // (the other device goes by the three seconds: from the start it is the song before)
+            if always && self.book.place_in_song() > BACK_TO_START_MS {
+                self.book.host.far(Far::Seek(0));
+            }
+            self.book.host.far(Far::Previous);
             return;
         }
         if self.mixed.is_active() {
-            self.shared_previous();
-        } else if self.stand_in_previous() {
+            self.shared_previous(always);
+        } else if self.stand_in_previous(always) {
             // (the list's song before)
         } else if self.phone_owns() {
-            self.phone_previous();
-        } else if !self.stands_in_before_move(-1) {
-            self.moved_spotify(-1);
+            if always {
+                self.phone_previous_track();
+            } else {
+                self.phone_previous();
+            }
+        } else if !self.stands_in_before_move(-1, always) {
+            self.moved_spotify(-1, always);
             if let Some(s) = &self.book.spotify {
-                s.previous();
+                if always {
+                    s.previous_song();
+                } else {
+                    s.previous();
+                }
             }
         }
     }

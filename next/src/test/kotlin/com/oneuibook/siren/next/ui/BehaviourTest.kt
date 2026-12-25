@@ -1581,9 +1581,14 @@ abstract class BehaviourRig {
             // (the song asked for comes, as Spotify's answer brings it: until then the cover's place is held for it)
             app.store.update { it.copy(track = it.upNext.first(), upNext = emptyList()) }
             settle(1500)
+            // (well into the song)
+            app.store.update { it.copy(playback = it.playback.copy(positionMs = 60_000, reportedAtMs = SystemClock.elapsedRealtime())) }
+            settle(100)
             f.sent.clear()
             drag(c.cx - c.w * 0.3f, cy, c.cx + c.w * 0.3f, cy, steps = 8, settleMs = 400)
-            check("T13", "삼분할: 오른쪽으로 밀면 이전 곡 (3초 지났으면 처음으로)", f.sent.any { it.startsWith("POST /me/player/previous") || it.startsWith("PUT /me/player/seek?position_ms=0") } && f.sent.none { it.startsWith("POST /me/player/next") }, f.sent.joinToString().take(160))
+            // (audit 12-25 PLAYER1-1: the song before from anywhere in this one, the old app's rule 4.4; it went to the song's
+            // start past three seconds, the cover of the song before standing there for three more)
+            check("T13", "삼분할: 오른쪽으로 밀면 언제나 이전 곡", f.sent.any { it.startsWith("POST /me/player/previous") } && f.sent.none { it.startsWith("POST /me/player/next") || it.startsWith("PUT /me/player/seek") }, f.sent.joinToString().take(160))
             check("T13", "밀어도 삼분할 그대로", motion.second == Panel.QUEUE && motion.info && thirds(lay()), row(""))
             settle(3600)
             app.store.update { kept }
