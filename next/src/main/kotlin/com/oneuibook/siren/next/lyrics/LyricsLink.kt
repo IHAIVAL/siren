@@ -105,6 +105,8 @@ class LyricsLink(
      * translation), as the automatic lookup does; null: nothing filled. [String] is the song's key for the misses.
      */
     private val fillAuto: (LyricsQuery, Lyrics, String) -> Lyrics? = { _, _, _ -> null },
+    /** A song's lyrics as they were kept when last looked up: for one that is not on the player, when [auto] has no answer now. */
+    private val kept: (Track) -> Lyrics? = { null },
 ) {
     /** READING: a YouTube video without captions, its burned-in lines are being read ([VideoOcr.readNow]). */
     /**
@@ -170,7 +172,7 @@ class LyricsLink(
         if (want && p.id == "lrclib") r = LyricsText.mergeDualKorean(r)
         // (old LyricsPick: another recording's synced lyrics are shown with borrowed timing, LyricsBorrow)
         r = LyricsText.fitEnds(r.copy(srcDurationMs = maxOf(0L, c.durationMs), loose = LyricsBorrow.otherLength(t.durationMs, c.durationMs)), c.durationMs)
-        return if (saveSync(t, c, r)) Outcome.OK else Outcome.NOTHING
+        return saveSync(t, c, r)
     }
 
     /** An address, or a Namuwiki article name. */
@@ -233,7 +235,7 @@ class LyricsLink(
                 return Outcome.READING
             }
             val c = LyricsCand(YOUTUBE, video, t.title, t.artist, r.srcDurationMs, true)
-            return if (saveSync(t, c, r.copy(loose = LyricsBorrow.otherLength(t.durationMs, r.srcDurationMs)))) Outcome.OK else Outcome.NOTHING
+            return saveSync(t, c, r.copy(loose = LyricsBorrow.otherLength(t.durationMs, r.srcDurationMs)))
         }
         if (isGenius(url)) {
             val clean = url.trim().substringBefore('#')
@@ -252,15 +254,36 @@ class LyricsLink(
 
     /**
      * (user 12-02, "둘 다 설정 가능하게") synced lyrics picked by hand: the page or text filled in on the song's lyrics
-     * before stays, put on these when its lines match them.
+     * before stays, put on these when its lines match them. When they do not and the page could not be read either, nothing
+     * is changed: the link would be gone for a page that is only not to be had now.
      */
-    private fun saveSync(t: Track, c: LyricsCand, r: Lyrics): Boolean {
-        val fill = if (r.synced) pins.read(key(t))?.let { fillOf(it) } else null
-        // (0.0.15 OCR O1: a video's lines read by hand stay as the translation, put on the newly picked timing)
-        val merged = fill?.let { f -> if (f.provider == VIDEO) videoLines(r, f) else refetch(f, r)?.let { m -> merge(m, r, f.label) } }
-        return save(t, LyricsPins.Entry(c.provider, c.id, c.title, c.artist, c.durationMs, merged ?: r, c.copy(syncedText = null, plainText = null), r,
-            if (merged != null) fill else null))
+    private fun saveSync(t: Track, c: LyricsCand, r: Lyrics): Outcome {
+        val e = if (r.synced) pins.read(key(t)) else null
+        val fill = e?.let { fillOf(it) }
+        val again = fill?.let { fillAgain(e, it, r) }
+        if (again != null && again.lyrics == null && !again.read) return Outcome.NOTHING
+        val merged = again?.lyrics
+        return if (save(t, LyricsPins.Entry(c.provider, c.id, c.title, c.artist, c.durationMs, merged ?: r, c.copy(syncedText = null, plainText = null), r,
+            if (merged != null) fill else null))) Outcome.OK else Outcome.NOTHING
     }
+
+    /** [lyrics]: the synced lyrics with the lines picked by hand on them; null: these do not match. [read]: the page could be read. */
+    private class Again(val lyrics: Lyrics?, val read: Boolean)
+
+    /**
+     * [fill], the lines picked by hand in [e], on other synced lyrics [r]: the page's, read again; when it cannot be read now
+     * (no network, or a page only the browser gets) or its lines fit no more, the ones [e] shows.
+     */
+    private fun fillAgain(e: LyricsPins.Entry, fill: LyricsPins.Fill, r: Lyrics): Again {
+        // (0.0.15 OCR O1: a video's lines read by hand are kept with the link, and stay as the translation on the new timing)
+        if (fill.provider == VIDEO) return Again(videoLines(r, fill), true)
+        val page = refetch(fill, r)
+        return Again(page?.let { merge(it, r, fill.label) } ?: merge(asShown(e), r, fill.label), page != null)
+    }
+
+    /** The lines [e] shows that something was filled in on, as a page has them. */
+    private fun asShown(e: LyricsPins.Entry) = Namuwiki.Match(e.lyrics?.lines.orEmpty().filter { it.trans != null || it.pron != null }
+        .map { PageLine(it.text, it.trans, it.pron) }, emptyList())
 
     private fun fillOf(e: LyricsPins.Entry): LyricsPins.Fill? = if (e.none) null else e.fill
 
@@ -358,8 +381,9 @@ class LyricsLink(
             val shown = base?.takeIf { it.synced && pin == null }
             if (shown != null) { r = merge(m, shown, fill.label); on = shown; tried("the lyrics shown", shown, r) }
             if (r == null) {
-                val looked = runCatching { auto(query(t)) }.getOrNull() ?: base?.takeIf { it.synced }
-                if (looked != null && looked.synced) { r = merge(m, looked, fill.label); on = looked; tried("synced lyrics looked up now", looked, r) }
+                val looked = runCatching { auto(query(t)) }.getOrNull()?.takeIf { it.synced } ?: base?.takeIf { it.synced }
+                    ?: if (pin == null) runCatching { kept(t) }.getOrNull()?.takeIf { it.synced } else null
+                if (looked != null) { r = merge(m, looked, fill.label); on = looked; tried("synced lyrics looked up now", looked, r) }
                 else log?.append("no synced lyrics to lay them on\n")
             }
         }
@@ -368,8 +392,9 @@ class LyricsLink(
         if (!onSynced && sync != null) { log?.append("refused: they would replace the synced lyrics picked by hand\n"); return Outcome.NO_FIT }
         // (b106, user 12-13 "번역가사 붙이면 싱크 날아가는 경우도 있음", batta "chase": the page's lines did not fit the
         // synced lyrics shown and replaced them without timing. The synced lyrics shown stay and it is said; lines
-        // without timing are kept only for a song that shows none)
-        if (!onSynced && base != null && base.synced && base.lines.isNotEmpty()) {
+        // without timing are kept only for a song that shows none. A song that is not on the player has no [base]: the ones it
+        // would show were looked up above)
+        if (!onSynced && (base != null && base.synced && base.lines.isNotEmpty() || pin == null && on?.lines?.isNotEmpty() == true)) {
             log?.append("refused: they would replace the synced lyrics shown with lines without timing\n"); return Outcome.NO_FIT
         }
         val out = r ?: unsynced(m, fill.label) ?: return Outcome.NOTHING
@@ -392,19 +417,19 @@ class LyricsLink(
         return true
     }
 
-    /** "Synced lyrics: automatic": the page or text picked stays, on the providers' lyrics. */
-    fun syncToAutomatic(t: Track) {
-        val fill = pins.read(key(t))?.let { fillOf(it) }
-        pins.remove(key(t))
-        if (fill?.provider == VIDEO) {
-            // (0.0.15 OCR O1: a video's lines stay, on the providers' synced lyrics)
-            val looked = runCatching { auto(query(t)) }.getOrNull()?.takeIf { it.synced }
-            val out = looked?.let { videoLines(it, fill) }
-            if (looked == null || out == null || !save(t, LyricsPins.Entry(VIDEO, fill.id, t.title, t.artist, looked.srcDurationMs, out, null, null, fill))) changed(t)
-            return
-        }
-        val m = fill?.let { refetch(it, null) }
-        if (fill == null || m == null || link(t, null, m, fill) != Outcome.OK) changed(t)
+    /**
+     * "Synced lyrics: automatic": the page, text or video picked stays, on the providers' lyrics. The link is changed only once
+     * its lines are on those; otherwise it stays as it was, and it is said why.
+     */
+    fun syncToAutomatic(t: Track): Outcome {
+        val e = pins.read(key(t))
+        val fill = e?.let { fillOf(it) }
+        if (fill == null) { backToAutomatic(t); return Outcome.OK }
+        val looked = runCatching { auto(query(t)) }.getOrNull()?.takeIf { it.synced && it.lines.isNotEmpty() } ?: return Outcome.NOTHING
+        val again = fillAgain(e, fill, looked)
+        val out = again.lyrics ?: return if (again.read) Outcome.NO_FIT else Outcome.NOTHING
+        val dur = looked.srcDurationMs
+        return if (save(t, LyricsPins.Entry(fill.provider, fill.id, t.title, t.artist, dur, out.copy(srcDurationMs = dur), null, null, fill))) Outcome.OK else Outcome.NOTHING
     }
 
     /** "Translation and pronunciation: automatic": the synced lyrics picked stay, as they were loaded. */
