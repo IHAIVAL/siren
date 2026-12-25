@@ -81,7 +81,7 @@ class HomeMoodKeptTest {
             override fun login() {}
         }, Modifier.fillMaxSize(), PaddingValues(top = 32.dp, bottom = 80.dp)) }
         settle()
-        val row = listOf(f.ctx.getString(R.string.ytm_home_all), "팟캐스트", "운동", "휴식")
+        val row = listOf(f.ctx.getString(R.string.ytm_home_all), "운동", "휴식")
         assertEquals(row, chips())
         tap("운동"); settle()
         assertEquals("P_WORKOUT", asked.last())
