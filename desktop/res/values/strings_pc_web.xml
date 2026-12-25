@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Spotify's web player on the PC: nobody signs in to it there, which the phone's text offers. -->
+<!-- Spotify's web player on the PC: signed in to for the Canvases only, not for the user's lists, which the phone's text offers. -->
 <resources>
-    <string name="open_fallback_note">Artist, album, song, search and public playlist pages are read from Spotify\'s web player (open.spotify.com) in the background, which spares the limit of Spotify\'s developer API. Nobody is signed in there, so your liked songs and your own playlists still come from the developer API. Unofficial: it may stop working when Spotify changes its web player.</string>
+    <string name="open_fallback_note">Artist, album, song, search and public playlist pages are read from Spotify\'s web player (open.spotify.com) in the background, which spares the limit of Spotify\'s developer API. Your liked songs and your own playlists still come from the developer API. Unofficial: it may stop working when Spotify changes its web player.</string>
+    <string name="pc_web_login">Sign in</string>
+    <string name="pc_web_login_note">Canvas videos need it. Sign in on Spotify\'s own page with your e-mail (or username) and password. The sign-in stays inside Siren on this PC and is not used for your liked songs or playlists.</string>
+    <string name="pc_web_login_failed">Could not sign in to the web player: %1$s</string>
 </resources>
