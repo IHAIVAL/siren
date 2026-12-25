@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.getOrNull
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.local.LocalLibrary
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
+import com.oneuibook.siren.next.ui.Frames
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -107,6 +108,64 @@ class SongPickPageTest {
         tap(tagged(SongPick.TAG_ADD).first())
         assertEquals(listOf(video.uri, local.uri), pls.get(p.id)!!.tracks.map { it.uri })
         assertFalse("the pick ends", m.songPick != null)
+    }
+
+    /** Audit 12-25 BROWSE2-2: the row under the page's ⋮ deleted the playlist at once, the likes too, and on every linked device. */
+    @Test fun aSharedPlaylistIsDeletedOnlyAfterAYes() {
+        Frames.pace()
+        val f = Fixtures("shared_delete")
+        val m = f.model
+        val pls = UnifiedPlaylists(File(f.ctx.filesDir, "shared_delete").also { it.deleteRecursively(); it.mkdirs() }, { "Liked" })
+        m.playlists = pls
+        val song = UnifiedPlaylists.Entry(id = "s1", uri = "spotify:track:s1", title = "Song", artist = "A")
+        val mix = pls.create("Mix", "")!!
+        pls.addEntries(mix.id, listOf(song))
+        pls.liked(true)
+        pls.addEntries(UnifiedPlaylists.LIKED_ID, listOf(song))
+        for (id in listOf(mix.id, UnifiedPlaylists.LIKED_ID)) {
+            Frames.fresh()
+            m.select(Tab.SHARED)
+            m.open(Route.Shared(id))
+            val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+            act.setContent {
+                CompositionLocalProvider(LocalLook provides Look(dark = false)) {
+                    SharedDetailPage(m, object : BrowseActions {
+                        override fun playContext(contextUri: String, offsetUri: String?, fallbackUris: List<String>, fallbackIndex: Int) {}
+                        override fun playUris(uris: List<String>, index: Int) {}
+                        override fun openPlayer() {}
+                        override fun login() {}
+                    }, id, androidx.compose.foundation.layout.PaddingValues())
+                    m.menu.portal.values.toList().forEach { it() }
+                }
+            }
+            fun nodes(): List<SemanticsNode> {
+                Frames.work(4); Frames.run(1200)
+                val r = root(act.window.decorView)!!
+                r.measureAndLayoutForTest()
+                return all(r.semanticsOwner.unmergedRootSemanticsNode)
+            }
+            fun tap(what: String, find: (SemanticsNode) -> Boolean) {
+                val n = nodes().filter { it.config.getOrNull(SemanticsActions.OnClick) != null && find(it) }.minByOrNull { all(it).size } ?: throw AssertionError("no $what in ${nodes().flatMap(::textsOf).distinct()}")
+                n.config[SemanticsActions.OnClick].action!!.invoke()
+                nodes()
+            }
+            fun delete() {
+                tap("menu") { it.config[SemanticsActions.OnClick].label == "more" }
+                tap("delete") { f.ctx.getString(R.string.upl_delete) in textsOf(it) }
+            }
+            delete()
+            assertEquals("still there", listOf("Song"), pls.get(id)?.tracks?.map { it.title })
+            val ask = m.menu.asking!!
+            assertTrue(ask.subtitle, ask.subtitle.startsWith(f.ctx.getString(R.string.n_tracks, 1)))
+            m.menu.answer(false)
+            assertEquals(listOf("Song"), pls.get(id)?.tracks?.map { it.title })
+            assertEquals(Route.Shared(id), m.stack().last())
+            delete()
+            m.menu.answer(true)
+            assertEquals(null, pls.get(id))
+            assertTrue("the page is left", m.stack().isEmpty())
+            act.finish()
+        }
     }
 
     @Test fun theSharedPlaylistPageOpensSearchToPick() {

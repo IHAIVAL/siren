@@ -33,6 +33,9 @@
     <string name="upl_ask_yes_spotify">Spotifyの曲で再生</string>
     <string name="upl_ask_no">再生しない</string>
     <string name="upl_delete">共有プレイリストを削除</string>
+    <string name="upl_delete_ask">プレイリストを削除しますか？</string>
+    <string name="upl_delete_ask_liked">いいねをすべて削除しますか？</string>
+    <string name="upl_delete_ask_note">%1$s · 元に戻せません · %2$s</string>
     <string name="upl_cover_photo">写真から選ぶ</string>
     <string name="upl_cover_songs">曲のカバーから選ぶ</string>
     <string name="upl_cover_auto">自動のカバーに戻す</string>
