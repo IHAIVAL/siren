@@ -238,7 +238,7 @@
 - **지움**: `PcSettingsPage.kt`, `SoloistPage.kt`, 공용 화면 쪽의 끼우는 자리 `PcSettings.page`, 쓰지 않는 글 넷.
 - **테스트**: 새 `SettingsTest` 5개. `SoloistPageTest`는 화면이 바뀌어 새 화면에 맞춰 다시 쓰고 셋을 보탬(보는 것은 같음: 누를 때만 받는지, 지금 어떤지).
 
-## 점검 묶음 8: 그 밖에 눈에 띄는 것 (2026-12-25, 브랜치 `claude/audit-group8-rest`, `4ap90z` `e8616ef90`(3.19.0)까지 합침)
+## 점검 묶음 8: 그 밖에 눈에 띄는 것 (2026-12-25, 브랜치 `claude/audit-group8-rest`, `4ap90z` `eda364137`(3.19.0)까지 합침)
 
 사용자 14:15 KST "8개랬지? 세개씩 진행", 16:10 KST "5678 갸시"(개시로 읽음). 버전은 올리지 않음. 새 라이브러리와 새 문자열 없음. 어느 빌드에 넣을지는 사용자가 정함.
 
@@ -254,12 +254,12 @@
 | PC1-1 | PC를 켠 직후 "로그인이 풀렸어요"가 잘못 나옴 | 브라우저가 뜰 때까지 30초까지 기다림. 못 물어본 것(`PcYtm.Unasked`)과 로그인한 계정이 없는 것을 나눔. 못 물어봤으면 안내하지 않고 1분 뒤 다시 물음 |
 
 - 백업을 불러온 뒤에도 앱을 다시 켜야 바뀌는 것은 찾지 못함. PC는 이 브랜치에 설정 백업이 없어(`qhtpcm`, `83wr6o`에만 있음) 손대지 않음.
-- 테스트: 새 테스트 19개(폰 16, PC 3)가 고치기 전 코드에서 모두 실패하고 고친 뒤 모두 통과. `ArtistReleasesTest`, `ArtistRetryTest`·`ArtistRetryPartTest`·`ArtistRetryWideTest`, `HomeMoodKeptTest`(PC는 `PcMoodsTest`), `WatchDeskTest`, `BackupTakenTest`, `SpotifyOpenAgainTest`, `OpenedAgainTest`, `PageClientTest`, `PcYtmTest`·`PcYtmSessionTest`. 폰 단위 2483개(하나는 테스트를 바로잡아 따로 다시 돌림), 화면 동작 215개, PC 공용 228개, PC 앱 255개 통과. 화면 동작 전체에서 `LyricsKeepMoveTest.tabletOnItsSide`가 한 번 실패했고, 같은 코드에서 그 클래스만 여섯 번 다시 돌렸을 때는 모두 통과(바쁜 컴퓨터에서 가사 줄이 늦게 만들어진 것으로 보임, 추정). 새 테스트 둘도 처음에는 기대한 글자가 틀려 바로잡고 따로 돌림. 엔진이 죽는 것과 안드로이드가 처음 요청을 다시 주는 것은 흉내 낸 것이고 실제 기기에서는 보지 못함.
-- 위 결과는 `bd35f20d` 위에서 나온 것. @@M@@
-- 합칠 때 겹치는 곳: 묶음 1·3·4·5·6·7과는 코드가 겹치지 않음.
+- 테스트: 새 테스트 19개(폰 16, PC 3)가 고치기 전 코드에서 모두 실패하고 고친 뒤 모두 통과. `ArtistReleasesTest`, `ArtistRetryTest`·`ArtistRetryPartTest`·`ArtistRetryWideTest`, `HomeMoodKeptTest`(PC는 `PcMoodsTest`), `WatchDeskTest`, `BackupTakenTest`, `SpotifyOpenAgainTest`, `OpenedAgainTest`, `PageClientTest`, `PcYtmTest`·`PcYtmSessionTest`. 폰 단위 2483개(하나는 테스트를 바로잡아 따로 다시 돌림), 화면 동작 215개, PC 공용 228개, PC 앱 255개 통과. 화면 동작 전체에서 `LyricsKeepMoveTest.tabletOnItsSide`가 한 번 실패했고, 같은 코드에서 그 클래스(테스트 6개)만 세 번 다시 돌렸을 때는 모두 통과(바쁜 컴퓨터에서 가사 줄이 늦게 만들어진 것으로 보임, 추정). 새 테스트 둘도 처음에는 기대한 글자가 틀려 바로잡고 따로 돌림. 엔진이 죽는 것과 안드로이드가 처음 요청을 다시 주는 것은 흉내 낸 것이고 실제 기기에서는 보지 못함.
+- 위 결과는 `bd35f20d` 위에서 나온 것. 3.19.0과 합친 코드에서는 새 테스트가 모두 통과, PC 공용 228개와 PC 앱 255개 통과, 폰 단위 2487개 중 둘이 실패: `QueueAheadTest.theFirstFrameOfTheWayUpMakesNoRows`, `SignalPathPageTest.itReadsByItself`. 이 묶음이 없는 `4ap90z` `e8616ef90`에서도 같은 둘이 같은 말로 실패해 손대지 않음. 화면 동작 테스트는 `bb067e0f2`와 합친 코드에서 231개 중 `BehaviourTest`(Canvas 검사)만 실패함. `4ad7d49cf`에서 고쳐진 테스트이고, 그 수정까지 합친 코드에서 다시 돌려 통과함.
+- 합칠 때 겹치는 곳: 묶음 1·3·4·5·6·7과는 이 묶음이 고친 코드가 겹치지 않음(묶음 5와는 이 문서만). 3.19.0을 합친 뒤로 묶음 3의 `Detail.kt`·`TablePages.kt`, 묶음 5의 `PlayerScreen.kt`, 묶음 6의 `NetSettings.kt`가 충돌하는데, 3.19.0 자체와의 충돌이고 이 묶음과는 무관함.
   - 묶음 2(`claude/audit-group2-lyrics`): `SirenApp.kt`의 `onAvailable` 한 줄. `shared.onNetworkBack()` 다음에 `lyrics.onNetworkBack(store.value)`와 `SpotifyOpen.networkBack()`을 모두 둠.
-  - 최신 `4ap90z`(3.19.0, `e8616ef90`): `SpotifyOpen.kt`가 겹쳐 이 브랜치에 먼저 합쳐 둠. 숨은 페이지의 공용 부분이 `ui/…/spotify/OpenReader.kt`로 옮겨가 있어 닫고 다시 여는 것은 폰의 `SpotifyOpen.kt`(`giveUp`, `notUp`, `networkBack`)와 `OpenReader.again()`에 둠.
-  - PC 쪽 브랜치(`h2ucww`, `qhtpcm`, `7vb5px`, `claude/pc-glass`): `PcApp.kt`는 PC 쪽 줄을 쓰고 `PcYtm(…)` 뒤에 `.also { it.comes = { spotify.step != SpotifyPc.Step.NO_ENGINE } }`를 붙임.
+  - 최신 `4ap90z`(3.19.0, `eda364137`): `SpotifyOpen.kt`가 겹쳐 이 브랜치에 먼저 합쳐 둠. 숨은 페이지의 공용 부분이 `ui/…/spotify/OpenReader.kt`로 옮겨가 있어 닫고 다시 여는 것은 폰의 `SpotifyOpen.kt`(`giveUp`, `notUp`, `networkBack`)와 `OpenReader.again()`에 둠.
+  - PC 쪽 브랜치(`h2ucww`, `qhtpcm`, `7vb5px`, `claude/pc-glass`): `PcApp.kt`는 PC 쪽 줄을 쓰고 `PcYtm(…)` 뒤에 `.also { it.comes = { spotify.step != SpotifyPc.Step.NO_ENGINE } }`를 붙임. `SpotifyOpen.kt`와 `OpenReader.kt`도 겹치면 이 브랜치 쪽을 씀. 그 밖에 나오는 충돌은 3.19.0과 PC 쪽 사이의 것.
 - [실기기] 폰
   - 비행기 모드에서 처음 여는 아티스트 → 안내와 다시 시도, 연결 후 다시 시도로 채워지는지.
   - 설정 백업을 내보내고 테마와 하단 탭을 바꾼 뒤 불러오기 → 바로 백업의 모습인지, 그 뒤 탭 하나를 고쳐도 나머지가 그대로인지.
