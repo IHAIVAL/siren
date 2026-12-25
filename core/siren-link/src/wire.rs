@@ -11,6 +11,7 @@
 //!  - `state` the playing device's session as it is now, with `q`, the playing song's quality, once it is known.
 //!  - `cmd`   a remote's button: toggle, next, prev, seek (ms), shuffle, repeat, jump (a row of 이어서 재생), back.
 //!  - `dig`, `doc`  what the devices keep the same: every document's name and hash, and one document.
+//!  - `docp`  a piece of a document too long for one word, for a device whose `dig` says that it takes them (`long`).
 //!  - `want`, `part`  a piece of a cover's file asked for, and that piece.
 
 use siren_play::state::Quality;
@@ -26,6 +27,7 @@ pub const GOT: &str = "got";
 pub const HAND: &str = "hand";
 pub const DIG: &str = "dig";
 pub const DOC: &str = "doc";
+pub const DOC_PIECE: &str = "docp";
 pub const WANT: &str = "want";
 pub const PART: &str = "part";
 
