@@ -105,8 +105,8 @@ internal fun SearchLoads(m: BrowseModel, s: SearchState, scope: SearchScope, sec
     val q = s.text.trim()
     val sent = q.isNotEmpty() && !s.typing
     // suggestions after 120ms; Enter or a pick searches (C6)
-    LaunchedEffect(got, q, sent) {
-        if (q.isEmpty() || sent) return@LaunchedEffect
+    PageEffect(got, q, sent) {
+        if (q.isEmpty() || sent) return@PageEffect
         delay(120)
         val low = q.lowercase()
         val instant = s.history().filter { it.lowercase().contains(low) }.take(3)
@@ -144,15 +144,15 @@ private fun Patience(got: SearchAnswers, q: String, search: String) {
         sp == null || (sp.asking && (sp.found == null || sp.old)) -> SearchPlan.PATIENCE_MS
         else -> null
     }
-    LaunchedEffect(search, wait) { if (wait != null) { delay(wait); got.lead(search) } }
+    PageEffect(search, wait) { if (wait != null) { delay(wait); got.lead(search) } }
 }
 
 /** What comes of rows being on the page: the times (S0), and the ✓ of Spotify's songs. */
 @Composable
 private fun Seen(m: BrowseModel, a: Answer?, src: Source, q: String, sent: Boolean) {
     val f = a?.found ?: return
-    LaunchedEffect(f, sent) {
-        if (a.old || f.empty) return@LaunchedEffect
+    PageEffect(f, sent) {
+        if (a.old || f.empty) return@PageEffect
         if (!sent) SearchTrace.previewed(src) else if (f.q == q) SearchTrace.shown(src)
         if (src == Source.SPOTIFY && f.songs.isNotEmpty()) m.liked.check(f.songs.take(if (sent) Int.MAX_VALUE else SearchUi.PICK_SONGS).map { it.item.id })
     }
@@ -183,8 +183,8 @@ private fun SpotifyLoad(m: BrowseModel, got: SearchAnswers, q: String, sent: Boo
     val to = got.of(Source.SPOTIFY)
     val logged = m.loggedIn()
     val sp = m.spotify
-    LaunchedEffect(q, sent, run, got.again, logged) {
-        if (!logged) { to.value = Answer(null, sent = sent, failed = SearchFailure(SearchProblem.SIGN_IN).takeIf { sent }); return@LaunchedEffect }
+    PageEffect(q, sent, run, got.again, logged) {
+        if (!logged) { to.value = Answer(null, sent = sent, failed = SearchFailure(SearchProblem.SIGN_IN).takeIf { sent }); return@PageEffect }
         val path = path(q)
         val before = to.value ?: Answer(null)
         val own = before.found?.takeIf { it.q == q && it.whole && before.sent } ?: withContext(Dispatchers.IO) { kept(sp, q, disk = sent) }
@@ -194,22 +194,22 @@ private fun SpotifyLoad(m: BrowseModel, got: SearchAnswers, q: String, sent: Boo
                 val fits = withContext(Dispatchers.IO) { narrowed(sp, q) }
                 val asks = SearchPeek.asks(q)
                 got.put(Source.SPOTIFY, if (fits != null) Answer(fits, asking = asks && fits.size < SearchPeek.ENOUGH) else before.waiting(q, asks, forSent = false))
-                if (!asks || (fits != null && fits.size >= SearchPeek.ENOUGH)) return@LaunchedEffect
+                if (!asks || (fits != null && fits.size >= SearchPeek.ENOUGH)) return@PageEffect
             }
             delay(if (sp.webNow(path)) SearchPeek.WAIT_MS else SearchPeek.WAIT_DEVELOPER_MS)
             // (not while Spotify asks to wait; a preview that failed shows nothing, the search sent with Enter says why)
             val r = if (sp.browseWaitMs() > 0) null else load { Found.ofSpotify(q, sp.get(path)) }.getOrNull()
             if (r != null || own == null) got.put(Source.SPOTIFY, Answer(r))
-            return@LaunchedEffect
+            return@PageEffect
         }
         if (own == null) to.value = before.waiting(q, asking = true, forSent = true)
         while (true) {
             sp.pageLoads.incrementAndGet()
             val r = try { load { Found.ofSpotify(q, sp.getSent(path)) } } finally { sp.pageLoads.decrementAndGet() }
-            r.getOrNull()?.let { got.put(Source.SPOTIFY, Answer(it, sent = true)); return@LaunchedEffect }
+            r.getOrNull()?.let { got.put(Source.SPOTIFY, Answer(it, sent = true)); return@PageEffect }
             val f = failedOf(r.exceptionOrNull()!!, sp)
             if (own == null) to.value = Answer(null, sent = true, failed = SearchFailure(SearchPlan.problem(f.code, f.reason, m.loggedIn()), f.code, f.waitMs))
-            if (!f.waiting) return@LaunchedEffect
+            if (!f.waiting) return@PageEffect
             delay(maxOf(f.waitMs, 5_000L) + 500)
         }
     }
@@ -257,9 +257,9 @@ internal val kindRows = SearchPeek.Memo<List<YtmItem>>()
 private fun YtmLoad(got: SearchAnswers, q: String, sent: Boolean, run: Int, kind: SearchKind?, follows: Boolean) {
     val to = got.of(Source.YTM)
     val signedIn = YtmAuth.account.collectAsState().value != null
-    LaunchedEffect(q, sent, run, got.again, signedIn, follows) {
+    PageEffect(q, sent, run, got.again, signedIn, follows) {
         if (keptSignedIn != signedIn) { if (keptSignedIn != null) { SearchPeek.ytm.clear(); albumRows.clear(); kindRows.clear() }; keptSignedIn = signedIn }
-        if (follows && !sent) { to.value = null; return@LaunchedEffect }
+        if (follows && !sent) { to.value = null; return@PageEffect }
         val before = to.value ?: Answer(null)
         val own = SearchPeek.ytm.get(q)
         val asks = own == null && (sent || SearchPeek.asks(q))
@@ -267,7 +267,7 @@ private fun YtmLoad(got: SearchAnswers, q: String, sent: Boolean, run: Int, kind
         else {
             val fits = if (sent) null else SearchPeek.shorter(q).firstNotNullOfOrNull { t -> SearchPeek.ytm.get(t)?.let { Found.ofYtm(t, it).fitting(q) }?.takeIf { it.songs.isNotEmpty() || it.videos.isNotEmpty() } }
             got.put(Source.YTM, if (fits != null) Answer(fits, asking = asks) else before.waiting(q, asks, forSent = sent))
-            if (!asks) return@LaunchedEffect
+            if (!asks) return@PageEffect
             if (!sent) delay(SearchPeek.WAIT_MS)
         }
         val r = load {
@@ -289,9 +289,9 @@ private fun YtmLoad(got: SearchAnswers, q: String, sent: Boolean, run: Int, kind
     }
     // (its rows come after the whole answer's of that kind, so nothing on the page changes place)
     val known = to.value?.found?.takeIf { sent && it.q == q && it.whole }
-    LaunchedEffect(q, sent, run, got.again, signedIn, kind, known) {
+    PageEffect(q, sent, run, got.again, signedIn, kind, known) {
         got.kindList = null
-        if (!sent || kind == null || params == null || known == null) return@LaunchedEffect
+        if (!sent || kind == null || params == null || known == null) return@PageEffect
         val k = kind.name + "\n" + q
         val r = load { kindRows.get(k) ?: ytmFor(true).searchList(q, params).also { kindRows.put(k, it) } }
         got.putKind(Found.ofYtmKind(q, kind, known.of(kind), r.getOrDefault(emptyList()).take(KIND_ROWS)))

@@ -17,7 +17,7 @@ class DesignCGlassTest {
         val glass = src("look/Glass.kt")
         assertTrue(glass.contains("const val MIN_BLUR = 22f"))
         assertTrue(glass.contains("const val SATURATION = 1.5f"))
-        assertTrue(glass.contains("): Modifier = glass(back, shape, Glass.barTint(dark), dark, Glass.MIN_BLUR, alpha, moving, wash, shadow = shadow)"))
+        assertTrue(glass.contains("): Modifier = glass(back, shape, Glass.barTint(dark), dark, Glass.MIN_BLUR, alpha, moving, wash, shadow = shadow, part = part)"))
     }
 
     @Test fun barsAndHomeCardsUseItAndNothingOfTheirOwn() {

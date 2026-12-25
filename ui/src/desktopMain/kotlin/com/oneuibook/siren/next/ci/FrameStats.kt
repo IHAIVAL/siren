@@ -25,4 +25,6 @@ object FrameStats {
     @JvmStatic fun moveBegan(name: String): Long = keeper?.began(name) ?: 0
     @JvmStatic fun moveEnded(id: Long) { if (id != 0L) keeper?.ended(id) }
     @JvmStatic fun moveTouched(name: String) { keeper?.touched(name) }
+    @JvmStatic fun mark(name: String) {}
+    @JvmStatic fun moveStarted(id: Long, start: Long, waited: Long? = null, pages: Int = -1, made: Int = -1, way: (Long) -> Float) {}
 }

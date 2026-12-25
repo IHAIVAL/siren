@@ -217,6 +217,15 @@ tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter {
 // And browse/LocalGroupPagesTest (the phone's album and artist pages read what is told of them off the main thread).
 val localGroups = "*.LocalGroupPagesTest"
 tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(localGroups) } }
+// And ui/LyricsLinkFieldTest (the sheet's search answers off the main thread, its field is typed in).
+val linkField = "*.LyricsLinkFieldTest"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(linkField) } }
+// And ui/WidgetTapShellTest (what a widget's tap opens in the whole app, waited for over several seconds of frames).
+val widgetTap = "*.WidgetTapShellTest"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(widgetTap) } }
+// And ui/Unseen*Test (the frames the real player asks for are counted).
+val unseenRest = "*.Unseen*Test"
+tasks.withType<Test>().configureEach { if (name == "testDebugUnitTest") filter { excludeTestsMatching(unseenRest) } }
 // golden/ (golden/README.md) is read by golden/GoldenTest: a changed answer there runs the unit tests again.
 tasks.withType<Test>().configureEach {
     if (name == "testDebugUnitTest") {
@@ -235,6 +244,9 @@ afterEvaluate {
         filter { includeTestsMatching(smallMotion) }
         filter { includeTestsMatching(ciderMotion) }
         filter { includeTestsMatching(localGroups) }
+        filter { includeTestsMatching(linkField) }
+        filter { includeTestsMatching(widgetTap) }
+        filter { includeTestsMatching(unseenRest) }
         setForkEvery(1)
         testLogging { events("failed") }
         mustRunAfter(unit)

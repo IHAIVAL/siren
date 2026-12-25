@@ -112,6 +112,17 @@ class LockLyricsTest {
         assertTrue(!ll.on)
     }
 
+    /** The session is one for the lock screen and the car: while a car is on, the car's own switch says (off by default). */
+    @Test fun aCarHasItsOwnSwitch() {
+        var car: Boolean? = false
+        ll = LockLyrics(prefs, { state }, { words[it] }, { shift }, { now }, { ms, f -> pending += (now + ms) to f }, { changes++ }) { car }
+        ll.follow(); at(1200); assertNull("the lock screen's is on, the car's is off", ll.line)
+        car = null; ll.follow(); assertEquals("the car is gone", "first line", ll.line)
+        prefs.edit().putBoolean(LockLyrics.PREF, false).commit()
+        ll.follow(); assertNull(ll.line)
+        car = true; ll.follow(); assertEquals("first line", ll.line)
+    }
+
     @Test fun theTitleRowCarriesTheArtist() {
         assertEquals("ユリイカ · サカナクション", LockLyrics.titleWithArtist("ユリイカ", "サカナクション"))
         assertEquals("no artist: the title alone", "Song", LockLyrics.titleWithArtist("Song", " "))

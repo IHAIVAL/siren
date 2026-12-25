@@ -6,6 +6,7 @@ import com.oneuibook.siren.next.core.ffi.YtmClient
 import com.oneuibook.siren.next.core.ffi.YtmFailure
 import com.oneuibook.siren.next.core.ffi.YtmFirst
 import com.oneuibook.siren.next.core.ffi.YtmList
+import com.oneuibook.siren.next.core.ffi.YtmPairs
 import com.oneuibook.siren.next.core.ffi.ytmFactsWritten
 import com.oneuibook.siren.next.core.ffi.ytmNeedsAccount
 import com.oneuibook.siren.next.core.ffi.ytmReadContinuation
@@ -244,6 +245,12 @@ class YtmCatalog(
     fun moreRadio(continuation: String): YtmRadio.Page {
         require(continuation.isNotEmpty())
         return asking { moreRadio(continuation.wire()) }.app()
+    }
+
+    /** The self test's look at whether this account's up-next of a song pairs songs with their videos: counts only. */
+    fun pairs(videoId: String): YtmPairs {
+        require(YtmStream.isVideoId(videoId)) { "not a video id" }
+        return asking { pairs(videoId.wire()) }
     }
 
     // ---- [YtmFeeds] and [YtmLibrary]

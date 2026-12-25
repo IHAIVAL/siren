@@ -77,8 +77,10 @@ interface SyncProvider {
     fun candidates(keyword: String, q: LyricsQuery? = null): List<LyricsCand> = emptyList()
     /** One candidate's lyrics. */
     fun load(c: LyricsCand, wantKorean: Boolean): Lyrics? = null
-    /** [l], its answer for [q], is surely this recording's: nothing else is waited for (2.0.0 b68 Q2). */
-    fun decisive(q: LyricsQuery, l: Lyrics): Boolean = false
+    /** [l], its answer for [q], is surely this recording's: as the first source's it is taken at once ([SyncPick]). */
+    fun sure(q: LyricsQuery, l: Lyrics): Boolean = false
+    /** Its last lookup of [q] got no answer from somewhere it asked (no connection, an error), as opposed to "not there". */
+    fun noAnswer(q: LyricsQuery): Boolean = false
 }
 
 /**
@@ -109,7 +111,8 @@ abstract class CoreProvider internal constructor(internal val core: LyricsProvid
     override fun lookup(q: LyricsQuery, wantKorean: Boolean): Lyrics? = core.lookup(q.wire(), wantKorean)?.app()
     override fun candidates(keyword: String, q: LyricsQuery?): List<LyricsCand> = core.candidates(keyword.wire(), q?.wire()).map { it.app() }
     override fun load(c: LyricsCand, wantKorean: Boolean): Lyrics? = core.load(c.wire(), wantKorean)?.app()
-    override fun decisive(q: LyricsQuery, l: Lyrics): Boolean = core.decisive(q.wire(), l.wire())
+    override fun sure(q: LyricsQuery, l: Lyrics): Boolean = core.sure(q.wire(), l.wire())
+    override fun noAnswer(q: LyricsQuery): Boolean = core.noAnswer(q.wire())
 }
 
 /** This provider as the core asks it: its own, or one made here (a test's). */
@@ -120,7 +123,8 @@ internal fun SyncProvider.core(): LyricsProvider = (this as? CoreProvider)?.core
         override fun lookup(query: CoreSong, wantKorean: Boolean): CoreLyrics? = runCatching { p.lookup(query.app(), wantKorean) }.getOrNull()?.wire()
         override fun candidates(keyword: String, query: CoreSong?): List<CoreCand>? = runCatching { p.candidates(keyword, query?.app()).map { it.wire() } }.getOrNull()
         override fun load(cand: CoreCand, wantKorean: Boolean): CoreLyrics? = runCatching { p.load(cand.app(), wantKorean) }.getOrNull()?.wire()
-        override fun decisive(query: CoreSong, lyrics: CoreLyrics): Boolean = runCatching { p.decisive(query.app(), lyrics.app()) }.getOrDefault(false)
+        override fun sure(query: CoreSong, lyrics: CoreLyrics): Boolean = runCatching { p.sure(query.app(), lyrics.app()) }.getOrDefault(false)
+        override fun noAnswer(query: CoreSong): Boolean = runCatching { p.noAnswer(query.app()) }.getOrDefault(true)
     }
 })
 

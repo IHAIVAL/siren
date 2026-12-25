@@ -26,16 +26,42 @@ object SyncOrder {
 
 /**
  * Asks every provider at once and keeps the best answer by [SyncOrder] (core/siren-lyrics, find/sync.rs). It does not wait
- * for all of them (2.0.0 b68 Q2, "가사 매칭속도도 좀"): an answer its provider is sure of ([SyncProvider.decisive]) ends the
- * wait at once; else the first synced answer whose length fits gives the others [graceMs] more; never more than [waitMs]
- * in all (null: the app's own times).
+ * for all of them (2.0.0 b68 Q2, "가사 매칭속도도 좀"): the first synced answer whose length fits gives the others [graceMs]
+ * more; never more than [waitMs] in all. Apple, while it is the first source, comes before that (user 12-24 "싱크가사
+ * 최우선이 애플이어야 하는데"): its answer for this very recording is taken at once, and it is waited for up to [topMs].
+ * (null: the app's own times)
  */
-class SyncPick(val providers: List<SyncProvider>, waitMs: Long? = null, graceMs: Long? = null) {
-    private val core = ProviderPick(providers.map { it.core() }, waitMs?.toULong(), graceMs?.toULong())
+class SyncPick(val providers: List<SyncProvider>, waitMs: Long? = null, graceMs: Long? = null, topMs: Long? = null) {
+    private val core = ProviderPick(providers.map { it.core() }, waitMs?.toULong(), graceMs?.toULong(), topMs?.toULong())
 
     /** [ids]: Settings > Lyrics' switched-on providers in the user's order (null: all, the built-in order). */
     fun find(q: LyricsQuery, wantKorean: Boolean, ids: List<String>? = null, key: String? = null): Lyrics? =
         core.find(q.wire(), wantKorean, ids, key?.wire())?.app()
+
+    /** What the first source says of a song on its own: its [lyrics] of this very recording, or that it has none ([answered]). */
+    class First(val lyrics: Lyrics?, val answered: Boolean)
+
+    /** Apple alone, for a song whose lyrics are another source's; null while Apple is not the first source. */
+    fun firstAlone(q: LyricsQuery, wantKorean: Boolean, ids: List<String>? = null, key: String? = null): First? =
+        core.firstAlone(q.wire(), wantKorean, ids, key?.wire())?.let { First(it.lyrics?.app(), it.answered) }
+
+    /** The last [find] for the song [key] took another's lyrics because the first source did not answer. */
+    fun topMissed(key: String): Boolean = core.topMissed(key.wire())
+
+    /**
+     * Apple as [LyricsStore] asks it alone. [ids]: Settings > Lyrics' switched-on providers in the user's order;
+     * [own]: the song has lyrics of its own, before any provider's; [lay]: more laid on its lyrics, as after [find].
+     */
+    fun first(ids: () -> List<String>, wantKorean: () -> Boolean, own: (LyricsQuery) -> Boolean = { false }, lay: (LyricsQuery, String, Lyrics) -> Lyrics?) = object : FirstSource {
+        override fun name() = AppleTtml.NAME.takeIf { ids().firstOrNull() == AppleTtml.ID }
+        override fun missed(key: String) = topMissed(key)
+        override fun ask(q: LyricsQuery, key: String): First? {
+            if (own(q)) return First(null, answered = true)
+            LyricsTrail.begin(key)
+            val f = firstAlone(q, wantKorean(), ids(), key) ?: return null
+            return First(f.lyrics?.let { lay(q, key, it) ?: it }, f.answered)
+        }
+    }
 
     companion object {
         /**

@@ -7,6 +7,7 @@
     <string name="home_device_albums">Albums on this device</string>
     <!-- Its rows of recommendations (docs/UNIFIED_GAPS_PLAN.md §3.2) -->
     <string name="home_mixes">Mixes for you</string>
+    <string name="home_again">Replay mixes</string>
     <string name="home_moods">For your mood</string>
     <string name="home_lists">Recommended playlists</string>
     <string name="home_new_music">New music</string>

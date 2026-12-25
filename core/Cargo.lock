@@ -1409,7 +1409,7 @@ checksum = "54b968a05db2b6e4775083dace666558c5ebb5fce602385006c48dfe8d68454e"
 
 [[package]]
 name = "siren-adb"
-version = "0.5.0"
+version = "0.7.0"
 dependencies = [
  "curve25519-dalek",
  "ring",
@@ -1418,7 +1418,7 @@ dependencies = [
 
 [[package]]
 name = "siren-audio"
-version = "0.5.0"
+version = "0.7.0"
 dependencies = [
  "rubato",
  "siren-golden",
@@ -1428,7 +1428,7 @@ dependencies = [
 
 [[package]]
 name = "siren-ffi"
-version = "0.5.0"
+version = "0.7.0"
 dependencies = [
  "siren-adb",
  "siren-audio",
@@ -1446,14 +1446,14 @@ dependencies = [
 
 [[package]]
 name = "siren-golden"
-version = "0.5.0"
+version = "0.7.0"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "siren-link"
-version = "0.5.0"
+version = "0.7.0"
 dependencies = [
  "ring",
  "siren-golden",
@@ -1467,7 +1467,7 @@ dependencies = [
 
 [[package]]
 name = "siren-lyrics"
-version = "0.5.0"
+version = "0.7.0"
 dependencies = [
  "quick-xml",
  "regex",
@@ -1479,7 +1479,7 @@ dependencies = [
 
 [[package]]
 name = "siren-match"
-version = "0.5.0"
+version = "0.7.0"
 dependencies = [
  "regex",
  "siren-golden",
@@ -1489,7 +1489,7 @@ dependencies = [
 
 [[package]]
 name = "siren-net"
-version = "0.5.0"
+version = "0.7.0"
 dependencies = [
  "reqwest",
  "ring",
@@ -1500,7 +1500,7 @@ dependencies = [
 
 [[package]]
 name = "siren-play"
-version = "0.5.0"
+version = "0.7.0"
 dependencies = [
  "siren-golden",
  "siren-match",
@@ -1510,7 +1510,7 @@ dependencies = [
 
 [[package]]
 name = "siren-sources"
-version = "0.5.0"
+version = "0.7.0"
 dependencies = [
  "quick-xml",
  "ring",
@@ -1524,14 +1524,14 @@ dependencies = [
 
 [[package]]
 name = "siren-store"
-version = "0.5.0"
+version = "0.7.0"
 dependencies = [
  "siren-text",
 ]
 
 [[package]]
 name = "siren-sync"
-version = "0.5.0"
+version = "0.7.0"
 dependencies = [
  "siren-golden",
  "siren-store",
@@ -1540,7 +1540,7 @@ dependencies = [
 
 [[package]]
 name = "siren-text"
-version = "0.5.0"
+version = "0.7.0"
 dependencies = [
  "regex",
  "regex-syntax",

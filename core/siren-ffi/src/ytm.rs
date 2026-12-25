@@ -7,7 +7,7 @@ use siren_sources::ytm::about::{
 use siren_sources::ytm::catalog::{self, Account, Catalog, First};
 use siren_sources::ytm::feed::{self, Feed as YtmFeed, Feeds, Group as YtmGroup, Link as YtmLink, Shelf as YtmShelf};
 use siren_sources::ytm::library::{List as YtmList, Profile as YtmProfile, Read as YtmRead};
-use siren_sources::ytm::radio::{self, Page as YtmUpNext};
+use siren_sources::ytm::radio::{self, Page as YtmUpNext, Pairs as YtmPairs};
 use siren_sources::ytm::{
     Detail as YtmDetail, Item as YtmItem, Kind as YtmKind, Search as YtmSearch, Shelf as YtmItems, parse,
 };
@@ -145,6 +145,15 @@ pub struct YtmUpNext {
     pub songs: Vec<YtmItem>,
     pub continuation: String,
     pub playlist_id: String,
+}
+
+/// What an up-next says of its songs' videos: counts only.
+#[uniffi::remote(Record)]
+pub struct YtmPairs {
+    pub rows: u32,
+    pub counterparts: u32,
+    pub tables: u32,
+    pub parts: u32,
 }
 
 #[uniffi::remote(Enum)]
@@ -371,6 +380,10 @@ impl YtmClient {
 
     pub fn more_radio(&self, token: String) -> Answered<YtmUpNext> {
         Ok(self.0.more_radio(&token)?)
+    }
+
+    pub fn pairs(&self, video_id: String) -> Answered<YtmPairs> {
+        Ok(self.0.pairs(&video_id)?)
     }
 }
 

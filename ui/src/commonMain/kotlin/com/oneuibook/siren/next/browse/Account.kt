@@ -195,7 +195,9 @@ class AccountSwipe(private val count: () -> Int, private val now: () -> Int, pri
 /** Swiping this left or right moves [s]; a drag that is more up or down than sideways is left alone. */
 private fun Modifier.accountSwipe(s: AccountSwipe): Modifier = composed {
     val scope = rememberCoroutineScope()
-    pointerInput(s) {
+    // (another page has come over its own, which stays made: the swipe ends as it does when the page goes)
+    val under = LocalPageLife.current?.covered == true
+    pointerInput(s, under) {
         fingerDrag(Orientation.Horizontal, strict = true, grab = s::start, move = { s.drag(it / maxOf(1f, size.width.toFloat())) },
             letGo = { v -> s.release(scope, minOf(AccountSwipe.STEP_DP.dp.toPx() / maxOf(1f, size.width.toFloat()), 0.5f), v?.let { it / density }) })
     }

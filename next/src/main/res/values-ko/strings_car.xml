@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android Auto (car/) -->
+<resources>
+    <string name="car_resume">이어서 듣기</string>
+    <string name="car_resume_from">%s부터</string>
+    <string name="car_shuffle">셔플 재생</string>
+    <string name="car_other_sources">다른 소스</string>
+    <string name="car_nothing_yet">아직 이어서 들을 곡이 없어요. 폰에서 먼저 한 곡을 재생해 주세요.</string>
+    <string name="car_open_phone">폰에서 Siren을 한 번 연 뒤 다시 눌러 주세요.</string>
+    <string name="car_not_found">“%s” 검색 결과가 없어요.</string>
+    <string name="car_alone">차에서 Siren을 열지 않고 Spotify 시작 (시험)</string>
+    <string name="car_lyric_line">차에서 가사 한 줄 (Android Auto)</string>
+    <string name="car_lyric_line_note">차 재생 화면의 가수 자리에 지금 부르는 줄을 보여줘요. 차가 연결된 동안은 잠금 화면도 이 설정을 따라요. 운전 중이라 기본은 꺼져 있어요.</string>
+</resources>

@@ -80,7 +80,7 @@ class YtmTapTest {
         if (v is ViewGroup) for (i in 0 until v.childCount) root(v.getChildAt(i))?.let { return it }
         return null
     }
-    private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
+    private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + if (n.config.isClearingSemantics) emptyList() else n.children.flatMap { all(it) }
     private fun textsOf(n: SemanticsNode) = all(n).flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { t -> t.text } }
 
     private fun song(i: Int) = YtmItem(YtmKind.SONG, "tapsong000$i", "Tap Song $i", "Vaundy • strobo • 3:46", "Vaundy", durationMs = 226_000)

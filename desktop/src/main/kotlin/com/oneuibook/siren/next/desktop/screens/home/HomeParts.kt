@@ -101,7 +101,7 @@ internal fun HomeUse.Waiting(title: String) = Column {
     CardBones(room, rows = 1)
 }
 
-/** 나를 위한 믹스: the app's own ([own]; ▶ or a press plays them) in turn with the services' ([others]). */
+/** 나를 위한 믹스 and 다시 듣기 믹스: the app's own ([own]; ▶ or a press plays them) in turn with the services' ([others]). */
 @Composable
 internal fun HomeUse.Mixes(title: String, own: List<SirenMix>?, others: List<List<BrowseItem>>) {
     val cards = remember(own, others) { UnifiedPicks.inTurn<Any>(listOf(own.orEmpty()) + others) { if (it is SirenMix) it.uri else (it as BrowseItem).uri } }

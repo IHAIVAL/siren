@@ -1,5 +1,5 @@
 //! Addresses and what is written in them, as Java reads and writes them: `URLEncoder`, `URLDecoder`, `java.net.URI` (the
-//! phone's, which takes `_` in a host) and the MIME base64 decoder. Only for telling addresses apart: what may be asked
+//! phone's, which takes `_` in a host), base64 and its MIME decoder. Only for telling addresses apart: what may be asked
 //! over the network is judged on the address as the client itself reads it (siren-net), never on this reading.
 
 /// `URLEncoder.encode(s, "UTF-8")`: a space is `+`.
@@ -31,6 +31,23 @@ pub fn decode(s: &str) -> Option<String> {
 
 fn hex(b: u8) -> Option<u8> {
     (b as char).to_digit(16).map(|d| d as u8)
+}
+
+/// `Base64.getEncoder()`.
+pub fn base64(b: &[u8]) -> String {
+    const LETTERS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(b.len().div_ceil(3) * 4);
+    for c in b.chunks(3) {
+        let n = c.iter().fold(0u32, |n, b| n << 8 | *b as u32) << (8 * (3 - c.len()));
+        for i in 0..4 {
+            out.push(if i <= c.len() {
+                LETTERS[(n >> (18 - 6 * i) & 63) as usize] as char
+            } else {
+                '='
+            });
+        }
+    }
+    out
 }
 
 /// `Base64.getMimeDecoder()`: what is no base64 is passed over; None where it throws (a letter left alone at the end).

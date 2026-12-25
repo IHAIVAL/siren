@@ -107,16 +107,16 @@ object YtmHome {
             val cont = shown.continuation
             if (cont.isNotEmpty()) item(key = "more:$cont") {
                 // (the feed's next page when its end comes into view, as YouTube Music's own home scrolls on)
-                LaunchedEffect(cont) {
-                    val next = withContext(Dispatchers.IO) { runCatching { YtmFeeds.more(catalog, cont) }.getOrNull() } ?: return@LaunchedEffect
-                    tail = tail?.plus(next) ?: next
+                PageEffect(cont) {
+                    val next = withContext(Dispatchers.IO) { runCatching { YtmFeeds.more(catalog, cont) }.getOrNull() } ?: return@PageEffect
+                    whenLanded { tail = tail?.plus(next) ?: next }
                 }
                 Spinner(80)
             }
         }
     }
 
-    /** A home shelf: songs in card columns (quick picks), anything else as a row of covers (artists round). */
+    /** A home shelf: songs in card columns (quick picks), anything else as a row of covers (artists round); all albums and playlists: it folds at the edge ([RailWidth]). */
     @Composable
     internal fun ShelfRow(m: BrowseModel, a: BrowseActions, s: YtmShelf, number: Int, size: Dp, mark: Source? = null, liked: Set<String> = emptySet()) {
         Column {
@@ -126,8 +126,7 @@ object YtmHome {
                 TrackColumns(songs.map(Ytm::item), { "ytm:" + it.id in liked }) { i -> a.playYtm(songs, i) }
             } else {
                 val cards = s.items.map(Ytm::item)
-                // (flat: the rails that scale are only the three the user asked for, HomeMotionTest)
-                Rail(cards, size, key = { it.uri }) { i, it ->
+                Rail(cards, size, key = { it.uri }, scaled = RailWidth.holdsCovers(cards)) { i, it ->
                     CoverCard(it, size) { tap(m, a, s, s.items[i]) }
                 }
             }
@@ -282,19 +281,19 @@ object YtmHome {
         LaunchedEffect(key) {
             if (feed == null) withContext(Dispatchers.IO) { YtmKeep.saved(key) }?.let { if (feed == null) feed = it }
         }
-        LaunchedEffect(key, again) {
+        PageEffect(key, again) {
             val at = android.os.SystemClock.elapsedRealtime()
-            if (feed != null && asked[key]?.let { at - it < freshMs } == true) return@LaunchedEffect
-            if (kept && withContext(Dispatchers.IO) { YtmKeep.at(key).let { it > maxOf(pulledAt, System.currentTimeMillis() - freshMs) && YtmKeep.saved(key)?.also { f -> feed = f } != null } }) return@LaunchedEffect
+            if (feed != null && asked[key]?.let { at - it < freshMs } == true) return@PageEffect
+            if (kept && withContext(Dispatchers.IO) { YtmKeep.at(key).let { it > maxOf(pulledAt, System.currentTimeMillis() - freshMs) && YtmKeep.saved(key)?.also { f -> feed = f } != null } }) return@PageEffect
             failed = false
             val got = withContext(Dispatchers.IO) { runCatching { load() } }
             got.getOrNull()?.let { f ->
-                feed = f
+                whenLanded { feed = f }
                 asked[key] = at
                 withContext(Dispatchers.IO) { YtmKeep.put(key, f) }
             }
             if (got.isFailure && got.exceptionOrNull() is kotlinx.coroutines.CancellationException) throw got.exceptionOrNull()!!
-            if (got.isFailure) failed = true
+            if (got.isFailure) whenLanded { failed = true }
         }
         return FeedState(feed, failed)
     }

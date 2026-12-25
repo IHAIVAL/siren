@@ -43,6 +43,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -198,7 +199,7 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
         ?: rememberLoaded(m.spotify, "ov:" + item.id) { ArtistLoad.overview(m.spotify, item) }
     val ovJ = (ov as? Loaded.Ok)?.value
     val topL = (if (ytm) ytmMore else Items.tracksOf(ovJ?.optJSONArray("tracks"), 10)).ifEmpty { (top as? Loaded.Ok)?.value.orEmpty() }
-    if (topL.isNotEmpty() && !ytm) LaunchedEffect(topL) { m.liked.check(topL.map { it.id }) }
+    if (topL.isNotEmpty() && !ytm) PageEffect(topL) { m.liked.check(topL.map { it.id }) }
     var allTop by rememberSaveable(item.id) { mutableStateOf(false) }
     var filter by rememberSaveable(item.id) { mutableIntStateOf(0) }
     // (following is Spotify's; a YouTube Music artist's is its channel's subscribe button, signed in only: 12-12 item 3,
@@ -223,7 +224,7 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
     // (2.0.0 b68 item 17 R4) Apple's round photo and logo asked as wide as this screen draws them
     val px = ArtistArt.Px.of(LocalDensity.current.density)
     val settled = top !is Loaded.Loading && rel !is Loaded.Loading && ov !is Loaded.Loading
-    LaunchedEffect(item.id) { withContext(Dispatchers.IO) { keep.opened(item.id) } }
+    PageEffect(item.id) { withContext(Dispatchers.IO) { keep.opened(item.id) } }
     // (2.0.0 b68 item 17 R1) Apple is asked as soon as any of the artist's titles are known — the playing song's and its
     // record's (R5), the ones kept from an earlier visit, or the first of Spotify's lists to come — instead of after all
     // three lists. Until the lists and the artist's own name are in, Apple's "not this artist" is not kept (fewer titles
@@ -233,11 +234,11 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
     val allIn by rememberUpdatedState(settled && info !is Loaded.Loading)
     val nameNow by rememberUpdatedState(artist.title)
     val openedAt = remember(item.id) { android.os.SystemClock.elapsedRealtime() }
-    LaunchedEffect(item.id, apple, spotImage) {
+    PageEffect(item.id, apple, spotImage) {
         fun appleDue(r: com.oneuibook.siren.next.keep.ArtistKeep.Rec?) =
             apple && (keep.due(r) || (r?.found == true && keep.file(item.id, com.oneuibook.siren.next.keep.ArtistKeep.HERO) == null))
         val spotNew = spotImage != null && rec?.spotUrl != spotImage
-        if (!spotNew && !appleDue(rec)) return@LaunchedEffect
+        if (!spotNew && !appleDue(rec)) return@PageEffect
         val (country, before) = if (ytm) "" to com.oneuibook.siren.next.keep.ArtistFetch.hints(item.id) else withContext(Dispatchers.IO) {
             runCatching { m.spotify.fromSaved { m.spotify.get("/me") }.optString("country") }.getOrNull().orEmpty() to
                 (com.oneuibook.siren.next.keep.ArtistFetch.hints(item.id) +
@@ -246,13 +247,14 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
         suspend fun fetch(final: Boolean) {
             val titles = (before + knownNow).distinct()
             val name = nameNow
-            rec = withContext(Dispatchers.IO) {
+            val got = withContext(Dispatchers.IO) {
                 com.oneuibook.siren.next.keep.ArtistFetch.refresh(keep, item.id, name, titles, spotImage, country, apple && titles.isNotEmpty(),
                     px = px, final = final, who = "page", waited = android.os.SystemClock.elapsedRealtime() - openedAt) { r ->
                     // (2.0.0 b68 item 17 R2) each stage drawn as it is kept
-                    rec = r
+                    launch { whenLanded { rec = r } }
                 }
-            } ?: rec
+            }
+            whenLanded { rec = got ?: rec }
         }
         // (Spotify's photo and its colours need no titles: drawn while the first titles are awaited)
         if (spotNew && apple && before.isEmpty() && knownNow.isEmpty()) fetch(false)
@@ -427,7 +429,7 @@ private fun ReleaseRail(title: String, l: List<BrowseItem>, onAll: () -> Unit, o
         val more = !railFits(l.size, size.value, maxWidth.value)
         Column {
             MoreTitle(title, if (more) onAll else null)
-            Rail(l.take(10), size, 10, key = { it.uri }) { _, r -> ReleaseCard(r, size) { onItem(r) } }
+            Rail(l.take(10), size, 10, key = { it.uri }, scaled = RailWidth.holdsCovers(l)) { _, r -> ReleaseCard(r, size) { onItem(r) } }
         }
     }
 }
@@ -535,7 +537,7 @@ private fun Discography(m: BrowseModel, a: BrowseActions, all: List<BrowseItem>,
             labels.forEachIndexed { i, (res, n) -> if (i == 0 || n > 0) item { Chip(ctx.getString(res), i == filter) { pick(i) } } }
         }
         // (the newest ten of the kind chosen; the ">" by the title opens them all, user 12-07 "확장버튼")
-        Rail(l.take(10), size, 10, key = { it.uri }) { _, it -> ReleaseCard(it, size) { m.openItem(it, a) } }
+        Rail(l.take(10), size, 10, key = { it.uri }, scaled = RailWidth.holdsCovers(l)) { _, it -> ReleaseCard(it, size) { m.openItem(it, a) } }
     }
 }
 
@@ -543,11 +545,13 @@ private fun Discography(m: BrowseModel, a: BrowseActions, all: List<BrowseItem>,
 @Composable
 fun ReleaseCard(it: BrowseItem, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
     val look = LocalLook.current
+    // (in a folding rail the words keep the full card's layout and are cut at its edge, as [SquareCard]'s)
+    val fold = LocalRailCard.current
     val tile = rememberTile(it, 20.dp)
-    Column(Modifier.width(size).pressable(Press.ROW, tile.tap(onClick))) {
+    Column(Modifier.width(size).pressable(Press.ROW, tile.tap(onClick)).then(if (fold != null) Modifier.clipToBounds() else Modifier)) {
         Art(it.image, Modifier.size(size).tile(tile), RoundedCornerShape(20.dp), rim = true)
-        BasicText(it.title, Modifier.fillMaxWidth().padding(top = 8.dp), style = Type.cardTitle.copy(color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        BasicText(it.releaseDate.take(4), Modifier.padding(top = 2.dp), style = Type.cardSub.copy(color = look.text2), maxLines = 1)
+        BasicText(it.title, Modifier.keepRailText(fold).fillMaxWidth().padding(top = 8.dp), style = Type.cardTitle.copy(color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        BasicText(it.releaseDate.take(4), Modifier.keepRailText(fold).padding(top = 2.dp), style = Type.cardSub.copy(color = look.text2), maxLines = 1)
     }
 }
 
@@ -587,11 +591,12 @@ internal fun rememberFollow(m: BrowseModel, id: String): Follow {
     var busy by remember(id) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val s = m.spotify
-    LaunchedEffect(id) {
-        on = withContext(Dispatchers.IO) {
+    PageEffect(id) {
+        val got = withContext(Dispatchers.IO) {
             // (API_MIN_PLAN C2: from the kept list of followed artists, not asked on every artist page)
             runCatching { SavedLists.artistFollowed(s, id) }.getOrDefault(false)
         }
+        whenLanded { on = got }
     }
     return Follow(on) {
         if (busy) return@Follow

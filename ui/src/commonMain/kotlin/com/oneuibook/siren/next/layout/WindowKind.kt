@@ -124,13 +124,33 @@ object SplitShare {
     fun rest(kind: WindowKind, w: Float, share: Float): Float = snap(kind, w, share, 0f) ?: share
 
     /**
-     * b68 item 21 Y1 (user "태블릿 이상태, 가사 좌우분할이 아님"): a tablet's player pane at least this wide beside the pages
-     * opens the lyrics, the queue and the song info in its right half, the cover, the plateau and the strip staying in its
-     * left half (the tablet's full window's TABLET_ONE_PANE, 2.5.0 round T3: 1:1:1 beside the pages). With the third lines (item 27) that is the player at 2/3.
+     * A tablet's player pane at least this wide beside the pages is in its wide form where there are no third lines (12-25;
+     * from b68 item 21 Y1 the width for two columns, user "태블릿 이상태, 가사 좌우분할이 아님": the lyrics, the queue and the
+     * song info in its right half, the cover, the plateau and the strip in its left).
      */
-    const val PANE_TWO_COL_MIN = 800f
+    const val PANE_WIDE_MIN = 800f
 
-    fun paneTwoColumns(kind: WindowKind, paneW: Float): Boolean = kind == WindowKind.TABLET_SPLIT && paneW >= PANE_TWO_COL_MIN
+    /**
+     * How far a tablet's pane beside the pages is from its one column (0) to its wide form (1) with the handle at [share]:
+     * between the two third lines as far as the handle is; with none, the form of a pane that wide.
+     */
+    fun wide(kind: WindowKind, w: Float, share: Float): Float {
+        if (kind != WindowKind.TABLET_SPLIT) return 0f
+        val s = snaps(kind, w)
+        if (s.size < 2) return if ((w - BAND) * share >= PANE_WIDE_MIN) 1f else 0f
+        return ((share - s[0]) / (s[1] - s[0])).coerceIn(0f, 1f)
+    }
+
+    /** A place the pane rests in: the [share], how far in its [wide] form (0 or 1), and how much of it a pane between two is. */
+    class End(val share: Float, val wide: Float, val weight: Float)
+
+    /** The resting places round the pane at [share], [wide] as [Layout.compute]'s: itself at rest, else the two it is between. */
+    fun ends(kind: WindowKind, w: Float, share: Float, wide: Float? = null): List<End> {
+        val k = wide ?: wide(kind, w, share)
+        if (k <= 0f || k >= 1f) return listOf(End(share, k, 1f))
+        val s = snaps(kind, w).takeIf { it.size == 2 } ?: listOf(share, share)
+        return listOf(End(s[0], 0f, 1f - k), End(s[1], 1f, k))
+    }
 
     private fun clamp(share: Float, w: Float): Float {
         val span = w - BAND

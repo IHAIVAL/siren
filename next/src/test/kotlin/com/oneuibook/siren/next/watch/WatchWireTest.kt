@@ -46,6 +46,17 @@ class WatchWireTest {
         assertEquals(p, WatchPlaying.of(p.bytes())); assertEquals(null, WatchPlaying.of("{}".toByteArray()))
     }
 
+    /** The path is all the watch knows of what comes: one that is not whole is no offer. */
+    @Test fun theWatchAppSentAndWhatTheWatchSaysOfIt() {
+        val o = WatchOffer(201, 4_194_304, "0a".repeat(32))
+        assertEquals("/siren/apk/201/4194304/" + "0a".repeat(32), o.path); assertEquals(o, WatchOffer.of(o.path))
+        for (bad in listOf("/siren/apk/", "/siren/apk/201/5/abc", o.path + "/x", o.path.uppercase(), "/siren/apk/-1/5/" + "0a".repeat(32), "/siren/apk/99999999999/5/" + "0a".repeat(32))) assertNull(bad, WatchOffer.of(bad))
+        for (h in WatchTold.How.entries) assertEquals(WatchTold(h), WatchTold.of(WatchTold(h).toString()))
+        val t = WatchTold(WatchTold.How.REFUSED, "INSTALL_FAILED_X said no"); assertEquals(t, WatchTold.of(t.toString()))
+        assertNull(WatchTold.of("")); assertNull("a newer watch app's", WatchTold.of("SOMETHING later"))
+        val a = WatchAsk(WatchAsk.UPDATE, have = t.toString(), build = 200); assertEquals(a, WatchAsk.of(a.bytes()))
+    }
+
     @Test fun aFieldOfANewerAppIsPassedOver() {
         assertEquals("next", WatchAsk.of("""{"what":"next","later":{"x":1}}""".toByteArray())!!.what)
     }

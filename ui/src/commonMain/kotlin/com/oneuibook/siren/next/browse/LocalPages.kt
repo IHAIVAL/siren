@@ -98,7 +98,7 @@ object LocalPages {
         if (LocalShelves.isOne(r.kind)) { LocalListPage(m, a, null, padding, root, r.title, r.kind); return }
         val lib = m.local ?: return
         val st by lib.state.collectAsState()
-        LaunchedEffect(Unit) { if (!st.loaded) lib.load() }
+        PageEffect(Unit) { if (!st.loaded) lib.load() }
         val album = r.kind == ALBUMS
         val show = showing(m)
         val groups = remember(st.songs, album, show) { groups(st.songs, album, show) }
@@ -158,7 +158,7 @@ object LocalPages {
     private fun Home(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
         val lib = m.local ?: return
         val st by lib.state.collectAsState()
-        LaunchedEffect(Unit) { if (!st.loaded) lib.load() }
+        PageEffect(Unit) { if (!st.loaded) lib.load() }
         val win = rememberWin()
         val railSq = rememberRailDp()
         val hour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
@@ -175,7 +175,7 @@ object LocalPages {
             item(key = "albumsHead") { SectionTitle(stringResource(R.string.lib_albums)) }
             item(key = "albums") {
                 val sq = railSq
-                // (2.5.1 A-4, Cider fold since 2.8.x: the local albums row is one of the three rows whose cards fold in at the right edge)
+                // (2.5.1 A-4, Cider fold since 2.8.x: the cards fold in at the right edge, see [Rail])
                 Rail(albums.take(40), sq, key = { it.uri }, scaled = true) { _, it -> SquareCard(it, sq) { m.openItem(it, a) } }
             }
             item(key = "songsHead") { SectionTitle(stringResource(R.string.all_songs)) }
@@ -200,7 +200,7 @@ object LocalPages {
     private fun Library(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
         val lib = m.local ?: return
         val st by lib.state.collectAsState()
-        LaunchedEffect(Unit) { if (!st.loaded) lib.load() }
+        PageEffect(Unit) { if (!st.loaded) lib.load() }
         val ctx = LocalContext.current
         fun open(kind: String) = m.open(Route.Listing(ctx.getString(titleOf(kind)), kind))
         PageFrame(stringResource(R.string.tab_library), padding, avatar = { AccountButton(m) }) {
@@ -229,7 +229,7 @@ object LocalPages {
     internal fun Explore(m: BrowseModel, a: BrowseActions, padding: PaddingValues, head: ExploreHead? = null) {
         val lib = m.local ?: return
         val st by lib.state.collectAsState()
-        LaunchedEffect(Unit) { if (!st.loaded) lib.load() }
+        PageEffect(Unit) { if (!st.loaded) lib.load() }
         val win = rememberWin()
         val railSq = rememberRailDp()
         var salt by rememberSaveable { mutableIntStateOf(0) }
@@ -297,7 +297,7 @@ fun LocalListPage(m: BrowseModel, a: BrowseActions, group: BrowseItem?, padding:
     val st by lib.state.collectAsState()
     val checks by m.checks.collectAsState()
     val net = com.oneuibook.siren.next.settings.netMusic()
-    LaunchedEffect(Unit) { if (!st.loaded) lib.load(); net?.check() }
+    PageEffect(Unit) { if (!st.loaded) lib.load(); net?.check() }
     val sort = rememberLocalSort(m, LIST_SORT)
     // (a table sorts by its columns' names)
     val table = tabled()

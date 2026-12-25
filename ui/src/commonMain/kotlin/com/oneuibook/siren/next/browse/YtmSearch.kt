@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.core.ffi.Usable
+import com.oneuibook.siren.next.playback.EventLogs
 import com.oneuibook.siren.next.playback.PlayOrder
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.browse.Press.pressable
@@ -131,6 +132,7 @@ internal class YtmTaps(private val m: BrowseModel, private val a: BrowseActions)
                     YtmHandoff.candidates(m.spotify.get("/search?type=track&limit=10&q=" + SpotifyBrowse.enc(text)).optJSONObject("tracks")?.optJSONArray("items"))
                 }.also { r ->
                     val id = (r as? YtmHandoff.Result.Local)?.id ?: (r as? YtmHandoff.Result.Spotify)?.uri
+                    EventLogs.looked(s.title, me, "another source", id)
                     if (id != null) m.links?.put(me, YtmHandoff.playerId(id), false, System.currentTimeMillis())
                 }
             }

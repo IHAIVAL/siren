@@ -56,3 +56,9 @@ Changes made here (Siren, 12-06):
   (`BackingAlpha`; `internal/layout/LyricsItemHeight.kt`, `internal/rendering/PreparedLineText.kt`,
   `composable/lyrics/KaraokeLyricsView.kt` for the list's height). The list goes to the next line when that starts, also
   while the background vocals of the last one sound; these stay lit.
+- 3.16.0 (user 12-24, "그리고 줄바꿈 좀 손봐주면 안돼?"; docs/LYRICS_ROWS_PLAN.md §5): where a line and its captions are broken is
+  the app's one rule, `ui/LineWrap` (the shared screens' source, compiled in the same module on the phone and the PC): after
+  a mark, else a space, else a Japanese particle, else where the script changes, and inside a word only where it is wider
+  than the row. `balancedLineBreaks` (`internal/text/LineBreakBoundaries.kt`) had evened the rows over all of ICU's places,
+  which are between any two Hangul syllables or kana; its places now carry a rank where they had a penalty
+  (`internal/text/BalancedTextWrapping.kt`, `profile/CjkProfile.kt`, `internal/preparation/LyricsPreparation.kt`).

@@ -18,8 +18,9 @@ import java.io.OutputStream
  *
  * Never in the file and never taken from one: sign-ins and keys (Spotify tokens and app id, Last.fm / ListenBrainz,
  * anything [com.oneuibook.siren.next.SecureVault] encrypted, any name that looks like a secret), the accounts' names,
- * and what belongs to this phone (scrobbles not yet sent, rate limits). After an import the user signs in again. An
- * import only sets the keys it has (a merge), so nothing is lost when the file is older.
+ * and what is this device's own and nobody's choice ([OWN]: its id in Siren 링크, the queue it played, likes and scrobbles
+ * not yet sent, rate limits). After an import the user signs in again. An import only sets the keys it has (a merge), so
+ * nothing is lost when the file is older.
  *
  * With "가사도 함께 저장" on (user 12-02) the file also holds the lyrics found (the player's lyrics folder, one file per
  * song named by its id's SHA-1) under "lyrics", file name → text. On the way back only that folder and such names are
@@ -46,14 +47,37 @@ class SettingsBackup(
 
         private val EXCLUDED = setOf(
             "access_token", "refresh_token", "expires_at", "granted_scope", "pkce_state", "pkce_verifier", "client_id",
-            "rate_cooldown_until", UpdateNotice.PREF_TOLD,
+            UpdateNotice.PREF_TOLD,
             "lastfm_api_key", "lastfm_secret", "mt_deepl_key", "mt_google_key", "mt_papago_id", "mt_papago_secret", "lastfm_session", "lastfm_user", "listenbrainz_token", "listenbrainz_user", "scrobble_pending",
         )
+
+        /**
+         * This device's own state among the settings, no choice of the user's (12-25): files made before then have it, so it
+         * is left out on the way back too. A new key that is no choice goes here.
+         */
+        private val OWN = setOf(
+            // Siren 링크: two devices with one id take each other for themselves, and neither lists the other
+            "link_id", "link_name",
+            // the queue it played last and what was heard on it (a song of the phone is a number that is another song elsewhere)
+            "mixed_queue", "home_seen", "home_heard_app", "home_heard_all",
+            // the signed-in accounts: likes not yet sent, what is known of their likes, who they are, what they were told
+            "pending_likes", "ytm_likes_pending", "liked_known", "likes_taken_from_spotify", "likes_ytm_at",
+            "ytm_account_name", "ytm_account_photo", "asked_streaming", "genre_covers",
+            // Spotify's limits as met here
+            "api_refused",
+            // when something last ran here, and what was done or shown once
+            "update_last", "pregen_last", "selftest_last", "browse_reset", "artist_releases_reset", "tour_seen_v2", "news_seen",
+            // the permission was refused on this phone
+            "output_nearby_denied",
+        )
+        /** The same by the start of the name: the phone's queue, Spotify's limits, what its web page last asked. */
+        private val OWN_START = listOf("lq_", "api_day", "rate_", "open_hash_", "open_vars_")
+
         private val SECRET_NAME = Regex("token|secret|session|password|passwd|api_?key|_key$|pkce|cookie|credential")
 
         /** Whether [key] (with [value]) may go in a backup or come out of one. */
         fun allowed(key: String, value: Any?): Boolean {
-            if (key.isEmpty() || key in EXCLUDED) return false
+            if (key.isEmpty() || key in EXCLUDED || key in OWN || OWN_START.any(key::startsWith)) return false
             if (SECRET_NAME.containsMatchIn(key.lowercase())) return false
             if (value is String && value.startsWith("enc:")) return false
             return true

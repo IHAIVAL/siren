@@ -99,7 +99,7 @@ class LyricsStoreEarlyTest {
         assertEquals(old, start(old))
         assertEquals(1, asked)
         val file = dir.walk().single { it.isFile }
-        file.writeText(file.readText().also { assertEquals(true, "\"r\":4" in it) }.replace("\"r\":4", "\"r\":3"))
+        file.writeText(file.readText().also { assertEquals(true, "\"r\":5" in it) }.replace("\"r\":5", "\"r\":3"))
         assertEquals("the kept ones show", old, start(other))
         assertEquals(2, asked)
         assertEquals("another source's do not replace them", old, start(duet))

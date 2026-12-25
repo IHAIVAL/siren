@@ -50,6 +50,7 @@ object Blur {
     private fun boxH(src: IntArray, dst: IntArray, w: Int, h: Int, r: Int) {
         val div = 2 * r + 1; val half = div / 2
         for (y in 0 until h) {
+            if (y and 31 == 0) Moving.breath()
             val row = y * w
             var sum = 0L
             for (i in -r..r) sum += src[row + max(0, min(w - 1, i))]
@@ -63,6 +64,7 @@ object Blur {
     private fun boxV(src: IntArray, dst: IntArray, w: Int, h: Int, r: Int) {
         val div = 2 * r + 1; val half = div / 2
         for (x in 0 until w) {
+            if (x and 31 == 0) Moving.breath()
             var sum = 0L
             for (i in -r..r) sum += src[max(0, min(h - 1, i)) * w + x]
             for (y in 0 until h) {

@@ -1,6 +1,6 @@
 //! What two or three of the user's Sirens keep the same, over a wire of the test's own.
 
-use siren_link::share::{Edit, Exchange, Home, Places, Thing, Timing, Word};
+use siren_link::share::{Cover, CoverCrop, CoverPhoto, Edit, Exchange, GivenCover, Home, Places, Thing, Timing, Word};
 use siren_lyrics::kept::{Pick, Pin, read_pin, write_pin};
 use siren_play::song::PhoneSong;
 use siren_store::Scratch;
@@ -24,6 +24,11 @@ struct Phone {
     relinked: Mutex<Vec<String>>,
     servers: Mutex<Vec<Server>>,
     stamps: Mutex<BTreeMap<String, i64>>,
+    covers: Mutex<BTreeMap<String, Cover>>,
+    /// The covers' files here.
+    shelf: PathBuf,
+    /// What is not here to have a cover.
+    unknown: Mutex<Vec<String>>,
     came: AtomicUsize,
 }
 
@@ -85,6 +90,32 @@ impl Home for Phone {
         self.stamps.lock().unwrap().insert(id.into(), -at);
         self.servers.lock().unwrap().retain(|s| s.id != id);
     }
+    fn covers(&self) -> Vec<String> {
+        self.covers.lock().unwrap().keys().cloned().collect()
+    }
+    fn cover(&self, key: &str) -> Option<Cover> {
+        self.covers.lock().unwrap().get(key).cloned()
+    }
+    fn put_cover(&self, key: &str, c: Cover) -> bool {
+        let known = !self.unknown.lock().unwrap().iter().any(|k| k == key);
+        if known {
+            self.covers.lock().unwrap().insert(key.into(), c);
+        }
+        known
+    }
+    fn cover_files_wanted(&self) -> Vec<String> {
+        let mut all: Vec<Cover> = self.covers.lock().unwrap().values().cloned().collect();
+        all.sort_by_key(|c| -c.at);
+        let names = all.into_iter().filter_map(|c| Some(c.given?.id + ".mp4"));
+        names.filter(|n| !self.shelf.join(n).exists()).collect()
+    }
+    fn cover_file(&self, name: &str) -> Option<PathBuf> {
+        assert!(!name.contains('/'), "{name}");
+        Some(self.shelf.join(name)).filter(|f| f.exists())
+    }
+    fn cover_file_came(&self, name: &str, at: &Path) {
+        std::fs::copy(at, self.shelf.join(name)).unwrap();
+    }
 }
 
 struct Device {
@@ -93,6 +124,7 @@ struct Device {
     sending: Arc<Mutex<Sending>>,
     pins: PathBuf,
     stamps: PathBuf,
+    parts: PathBuf,
     _dir: Scratch,
 }
 
@@ -109,36 +141,48 @@ impl Device {
             relinked: Mutex::default(),
             servers: Mutex::default(),
             stamps: Mutex::default(),
+            covers: Mutex::default(),
+            shelf: dir.path("shelf"),
+            unknown: Mutex::default(),
             came: 0.into(),
         };
+        std::fs::create_dir_all(&phone.shelf).unwrap();
         phone.lists = Arc::new(Mutex::new(Playlists::open(dir.path(""), &phone.at()).0));
         let phone = Arc::new(phone);
         let sending = Arc::new(Mutex::new(Sending::open(dir.path(""))));
-        let (pins, stamps) = (dir.path("pins"), dir.path("ly.json"));
-        let x = Self::exchange(&phone, &sending, &pins, &stamps);
+        let (pins, stamps, parts) = (dir.path("pins"), dir.path("ly.json"), dir.path("parts"));
+        let x = Self::exchange(&phone, &sending, &pins, &stamps, &parts);
         Self {
             phone,
             x: Mutex::new(x),
             sending,
             pins,
             stamps,
+            parts,
             _dir: dir,
         }
     }
 
-    fn exchange(phone: &Arc<Phone>, sending: &Arc<Mutex<Sending>>, pins: &Path, stamps: &Path) -> Exchange {
+    fn exchange(
+        phone: &Arc<Phone>,
+        sending: &Arc<Mutex<Sending>>,
+        pins: &Path,
+        stamps: &Path,
+        parts: &Path,
+    ) -> Exchange {
         let places = Places {
             playlists: phone.lists.clone(),
             sending: sending.clone(),
             pins: pins.into(),
             stamps: stamps.into(),
+            parts: parts.into(),
         };
         Exchange::new(phone.name, places, phone.clone())
     }
 
     /// The app is closed and opened again.
     fn restart(&self) {
-        *self.x.lock().unwrap() = Self::exchange(&self.phone, &self.sending, &self.pins, &self.stamps);
+        *self.x.lock().unwrap() = Self::exchange(&self.phone, &self.sending, &self.pins, &self.stamps, &self.parts);
     }
 
     fn x(&self) -> std::sync::MutexGuard<'_, Exchange> {
@@ -199,6 +243,7 @@ impl Device {
             sync: None,
             sync_lyrics: None,
             fill: None,
+            laid_before: false,
         };
         assert!(write_pin(&self.pin(song), song, &p, self.phone.now()));
         self.x().changed(Thing::LyricsLink, song);
@@ -206,6 +251,30 @@ impl Device {
     fn time(&self, song: &str, shift: i64) {
         self.phone.set_timing(song, Timing { shift, start: -1 });
         self.x().changed(Thing::LyricsTiming, song);
+    }
+
+    /// The user gives `key` the video `id` of these bytes, or takes the cover off.
+    fn give(&self, key: &str, at: i64, video: Option<(&str, &[u8])>) {
+        let given = video.map(|(id, bytes)| {
+            std::fs::write(self.phone.shelf.join(format!("{id}.mp4")), bytes).unwrap();
+            GivenCover {
+                id: id.into(),
+                label: "Rain".into(),
+                ms: 180_000,
+                bytes: bytes.len() as i64,
+                photo: None,
+            }
+        });
+        let c = Cover {
+            at,
+            given,
+            pictures: Vec::new(),
+        };
+        self.phone.covers.lock().unwrap().insert(key.into(), c);
+        self.x().changed(Thing::Cover, key);
+    }
+    fn video(&self, id: &str) -> Option<Vec<u8>> {
+        std::fs::read(self.phone.shelf.join(format!("{id}.mp4"))).ok()
     }
 
     /// Every document here.
@@ -223,9 +292,18 @@ const SONG: &str = "spotify:abc";
 
 /// Carries `out` of `from` and every answer to it, until nobody says anything; how many words.
 fn settle(all: &[&Device], from: &Device, out: Vec<Word>) -> usize {
+    settle_until(all, from, out, |_| false)
+}
+
+/// As [`settle`]; the link is lost before the first word that is `last`.
+fn settle_until(all: &[&Device], from: &Device, out: Vec<Word>, last: impl Fn(&Word) -> bool) -> usize {
     let mut wire: VecDeque<(&str, Word)> = out.into_iter().map(|w| (from.phone.name, w)).collect();
     let mut n = 0;
-    while let Some((from, (to, kind, body))) = wire.pop_front() {
+    while let Some((from, word)) = wire.pop_front() {
+        if last(&word) {
+            break;
+        }
+        let (to, kind, body) = word;
         n += 1;
         assert!(n < 1_000, "they never settle");
         let d = all.iter().find(|d| d.phone.name == to).expect("in reach");
@@ -518,6 +596,189 @@ fn lyrics_linked_by_hand_and_timing_go_across() {
     assert_eq!(meet(&a, &b), 2);
 }
 
+const SONG_KEY: &str = "t:spotify:abc";
+const VIDEO: &str = "0123456789abcdef01234567";
+const OTHER: &str = "89abcdef0123456789abcdef";
+
+/// `kb` KB that repeat nowhere near.
+fn film(kb: usize) -> Vec<u8> {
+    let next = |x: &u32| Some(x.wrapping_mul(1_664_525).wrapping_add(1_013_904_223));
+    std::iter::successors(Some(1), next)
+        .map(|x| (x >> 24) as u8)
+        .take(kb * 1024)
+        .collect()
+}
+
+#[test]
+fn a_cover_of_the_users_own_goes_across_with_its_file() {
+    let (a, b) = two();
+    let film = film(200);
+    a.give(SONG_KEY, 5, Some((VIDEO, &film)));
+    meet(&a, &b);
+    assert_eq!(b.phone.cover(SONG_KEY), a.phone.cover(SONG_KEY));
+    assert_eq!(b.video(VIDEO), Some(film));
+    assert!(!b.parts.exists() || std::fs::read_dir(&b.parts).unwrap().next().is_none());
+    assert_eq!(meet(&a, &b), 2);
+    assert_eq!(a.digest(), b.digest());
+    // taken off on b: off on a too, and an older one of a third device does not bring it back
+    b.give(SONG_KEY, 9, None);
+    push(&b, &[&a]);
+    assert_eq!(a.phone.cover(SONG_KEY).unwrap().given, None);
+    let c = Device::new("devC", "Liked");
+    c.give(SONG_KEY, 7, Some((OTHER, b"older")));
+    meet(&c, &a);
+    assert_eq!(c.phone.cover(SONG_KEY).unwrap().given, None);
+    assert_eq!(a.video(OTHER), None);
+}
+
+#[test]
+fn a_covers_file_goes_on_from_where_it_was_cut() {
+    let (a, b) = two();
+    let film = film(300);
+    a.give(SONG_KEY, 5, Some((VIDEO, &film)));
+    let third = |w: &Word| w.1 == "want" && w.2.long("at", 0) > 100_000;
+    let out = a.x().push(&["devB".into()]);
+    settle_until(&[&a, &b], &a, out, third);
+    assert_eq!(b.video(VIDEO), None);
+    // b is closed and opened again: at the next meeting it asks for the rest only
+    b.restart();
+    let words = b.x().met("devA");
+    let want = &words.iter().find(|w| w.1 == "want").expect("it goes on").2;
+    assert_eq!(want.long("at", 0), 128 * 1024);
+    settle(&[&a, &b], &b, words);
+    assert_eq!(b.video(VIDEO), Some(film));
+}
+
+#[test]
+fn a_covers_file_comes_from_whoever_has_it() {
+    let (a, b) = two();
+    let c = Device::new("devC", "Liked");
+    a.give(SONG_KEY, 5, Some((VIDEO, b"film")));
+    // c knows of it and lost the file; "old" is a Siren that knows nothing of files
+    c.phone.put_cover(SONG_KEY, a.phone.cover(SONG_KEY).unwrap());
+    b.x().met("old");
+    let out = c.x().met("devB");
+    let _ = b.x().met("devC");
+    let out = [
+        out,
+        c.x()
+            .heard("devB", "devB", "dig", &Object::new().put("d", Object::new()).into()),
+    ]
+    .concat();
+    settle_until(&[&b, &c], &c, out, |w| w.0 == "old");
+    assert!(b.x().waited().is_some(), "no word of the old one");
+    let out = b.x().late();
+    assert_eq!((&*out[0].0, out[0].1), ("devC", "want"));
+    settle(&[&b, &c], &b, out);
+    assert_eq!(b.x().waited(), None, "nobody left to ask");
+    meet(&a, &b);
+    assert_eq!(b.video(VIDEO).as_deref(), Some(&b"film"[..]));
+}
+
+#[test]
+fn a_file_that_came_wrong_is_not_taken_and_not_asked_for_again() {
+    let (a, _) = two();
+    let c = GivenCover {
+        id: VIDEO.into(),
+        ..GivenCover::default()
+    };
+    a.phone.put_cover(
+        SONG_KEY,
+        Cover {
+            given: Some(c),
+            ..Cover::default()
+        },
+    );
+    let want = a.x().met("devX").pop().unwrap();
+    assert_eq!((want.1, want.2.text("f")), ("want", format!("{VIDEO}.mp4")));
+    let part = |h: &str| -> Value {
+        Object::new()
+            .put("f", format!("{VIDEO}.mp4"))
+            .put("at", 0)
+            .put("all", 5)
+            .put("h", h)
+            .put("z", "aGVsbG8=")
+            .into()
+    };
+    // (of nobody it was asked from)
+    let hello = "aaf4c61ddcc5e8a2dabede0f3b482cd9aea9434d";
+    assert!(a.x().heard("devY", "Y", "part", &part(hello)).is_empty());
+    assert_eq!(a.video(VIDEO), None);
+    assert!(a.x().heard("devX", "X", "part", &part(&"0".repeat(40))).is_empty());
+    assert_eq!((a.video(VIDEO), a.x().waited()), (None, None));
+    // the right one, once it is met again
+    a.x().met("devX");
+    a.x().heard("devX", "X", "part", &part(hello));
+    assert_eq!(a.video(VIDEO).as_deref(), Some(&b"hello"[..]));
+}
+
+#[test]
+fn a_file_is_asked_for_by_its_plain_name_only() {
+    let (a, _) = two();
+    a.give(SONG_KEY, 5, Some((VIDEO, b"film")));
+    for f in ["../ly.json", "/etc/hosts", "", ".", "A.mp4", "x/y"] {
+        let out = a.x().heard("devX", "X", "want", &Object::new().put("f", f).into());
+        assert_eq!(out[0].2.long("all", -1), 0, "{f}");
+    }
+}
+
+#[test]
+fn an_albums_pictures_are_put_together() {
+    let (a, b) = two();
+    a.give("a:band|rain", 5, Some((VIDEO, b"film")));
+    meet(&a, &b);
+    let learn = |d: &Device, l: &[&str]| {
+        let mut all = d.phone.covers.lock().unwrap();
+        all.get_mut("a:band|rain").unwrap().pictures = l.iter().map(|s| s.to_string()).collect();
+    };
+    learn(&a, &["scdn:2", "https://x/1"]);
+    learn(&b, &["scdn:3", "scdn:2"]);
+    meet(&a, &b);
+    let both = ["https://x/1", "scdn:2", "scdn:3"];
+    assert_eq!(a.phone.cover("a:band|rain").unwrap().pictures, both);
+    assert_eq!(b.phone.cover("a:band|rain").unwrap().pictures, both);
+    assert_eq!(meet(&a, &b), 2);
+}
+
+#[test]
+fn a_photos_crop_goes_across_as_it_was() {
+    let (a, b) = two();
+    a.give(SONG_KEY, 5, Some((VIDEO, b"film")));
+    let crop = CoverCrop {
+        left: 0,
+        top: 125_000,
+        right: 1_000_000,
+        bottom: 875_000,
+        square: 500_000,
+    };
+    let photo = CoverPhoto {
+        shape: "tall".into(),
+        src: OTHER.into(),
+        crop,
+        narrow: Some(CoverCrop { left: 200_000, ..crop }),
+    };
+    let mut c = a.phone.cover(SONG_KEY).unwrap();
+    c.given.as_mut().unwrap().photo = Some(photo);
+    a.phone.put_cover(SONG_KEY, c.clone());
+    meet(&a, &b);
+    assert_eq!(b.phone.cover(SONG_KEY), Some(c));
+}
+
+#[test]
+fn a_cover_of_an_album_not_here_waits_for_it() {
+    let (a, b) = two();
+    let album = "d:band|rain";
+    a.give(album, 5, Some((VIDEO, b"film")));
+    b.phone.unknown.lock().unwrap().push(album.into());
+    meet(&a, &b);
+    assert_eq!((b.phone.cover(album), b.phone.came.load(SeqCst)), (None, 0));
+    // its files are read now
+    b.phone.unknown.lock().unwrap().clear();
+    b.x().changed(Thing::Songs, "");
+    push(&b, &[&a]);
+    assert!(b.phone.cover(album).is_some() && b.video(VIDEO).is_some());
+}
+
 #[test]
 fn a_broken_or_foreign_document_is_dropped() {
     let (a, _) = two();
@@ -528,6 +789,10 @@ fn a_broken_or_foreign_document_is_dropped() {
         ("pl_upl_y", "packed {\"id\":\"upl_z\",\"v\":1}"),
         ("ns_../x", "packed {\"key\":\"../x\"}"),
         ("ly_x", "packed {\"key\":\"apple:1\"}"),
+        (
+            "mc_x",
+            "packed {\"key\":\"t:spotify:abc\",\"given\":{\"id\":\"../../x\"}}",
+        ),
         ("xx_1", "packed {}"),
     ] {
         let body = Object::new().put("n", n).put("z", z).into();

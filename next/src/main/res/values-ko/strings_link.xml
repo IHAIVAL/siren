@@ -34,6 +34,8 @@
     <string name="link_paired_joined">연결했어요. 다른 기기에서 Siren을 열면 아래에 보여요.</string>
     <string name="link_code_expired">코드 시간이 지났어요. 기기 추가를 다시 누르세요.</string>
     <string name="link_pair_failed">연결하지 못했어요. 코드가 틀렸거나 코드를 띄운 기기를 찾지 못했어요. 그 코드는 버려졌으니 새로 만들어 다시 해 보세요.</string>
-    <string name="link_sync_note">공용 플레이리스트, 좋아요한 곡, 곡마다 연결한 가사와 싱크 보정은 연결된 Siren끼리 같게 유지돼요. 둘 다 같은 Wi-Fi에 있을 때 맞춰져요. 설정은 기기마다 따로예요.</string>
+    <string name="link_sync_note">공용 플레이리스트, 좋아요한 곡, 곡마다 연결한 가사와 싱크 보정, 직접 넣은 커버는 연결된 Siren끼리 같게 유지돼요. 둘 다 같은 Wi-Fi에 있을 때 맞춰져요. 설정은 기기마다 따로예요.</string>
     <string name="link_sync_last">%2$s에 %1$s에서 받아 맞췄어요</string>
+    <string name="link_covers_coming">내 커버 %1$d개를 아직 다 받지 못했어요. 그 커버가 있는 기기와 함께 켜져 있으면 이어서 받아요.</string>
+    <string name="link_covers_full">내 커버가 모두 합쳐 1GB를 넘어서 %1$d개를 받지 못했어요. 설정 > 저장 공간에서 지우면 이어서 받아요.</string>
 </resources>

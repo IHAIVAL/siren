@@ -2,7 +2,7 @@
 <resources>
     <!-- 3.2.0 내 움직이는 커버 (docs/CUSTOM_MOTION_PLAN.md) -->
     <string name="my_motion">カバー編集</string>
-    <string name="my_motion_note">写真は9:16から16:9までの好きな枠で切り抜けます。正方形はカバーの位置に、縦長はCanvasの位置に全体が、横長は広い画面でカバーの両側へ続いて表示されます。正方形(1:1)の動画はカバーの位置に、縦長(9:16から正方形未満)の動画はCanvasの位置に表示されます。MP4(H.264またはHEVC)、3〜40秒、480〜1080px。この端末にのみ保存します。</string>
+    <string name="my_motion_note">写真は9:16から16:9までの好きな枠で切り抜けます。正方形はカバーの位置に、縦長はCanvasの位置に全体が、横長は広い画面でカバーの両側へ続いて表示されます。正方形(1:1)の動画はカバーの位置に、縦長(9:16から正方形未満)の動画はCanvasの位置に表示されます。MP4(H.264またはHEVC)、3〜40秒、480〜1080px。この端末と、ペアリングした自分のSirenにのみ保存します。</string>
     <string name="my_motion_song">この曲</string>
     <string name="my_motion_album_of">アルバム · %1$s</string>
     <string name="my_motion_no_album">アルバム名のない曲です</string>
