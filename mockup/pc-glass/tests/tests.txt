@@ -1,0 +1,935 @@
+
+Welcome to Gradle 9.9.3!
+
+Here are the highlights of this release:
+ - Performance improvements for Kotlin DSL compilation
+ - Test filtering for non-method JUnit Platform tests
+ - Wrapper settings preserved on upgrade
+ - Predefined groups in the Problems API
+
+For more details see https://docs.gradle.org/9.9.3/release-notes.html
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+
+> Task :buildSirenDesktop
+info: syncing channel updates for 1.100.1-x86_64-pc-windows-msvc
+info: latest update on 2026-11-27 for version 1.100.1 (20ddd0171 2026-11-25)
+info: downloading 5 components
+warn: the missing active toolchain `1.100.1-x86_64-pc-windows-msvc` has been auto-installed
+warn: this might cause rustup commands to take longer time to finish than expected
+info: you may opt out with `RUSTUP_AUTO_INSTALL=0` or `rustup set auto-install disable`
+   Compiling siren-text v0.7.0 (D:\a\siren\siren\core\siren-text)
+   Compiling siren-store v0.7.0 (D:\a\siren\siren\core\siren-store)
+   Compiling siren-folders v0.1.0 (D:\a\siren\siren\desktop\native\folders)
+   Compiling siren-desktop v0.1.0 (D:\a\siren\siren\desktop\native)
+    Finished `release` profile [optimized] target(s) in 34.17s
+   Compiling siren-text v0.7.0 (D:\a\siren\siren\core\siren-text)
+   Compiling siren-store v0.7.0 (D:\a\siren\siren\core\siren-store)
+   Compiling siren-folders v0.1.0 (D:\a\siren\siren\desktop\native\folders)
+   Compiling siren-desktop v0.1.0 (D:\a\siren\siren\desktop\native)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 12.50s
+     Running `target\debug\uniffi-bindgen.exe generate 'D:\a\siren\siren\desktop\native\target\release\siren_desktop.dll' --language kotlin --no-format --out-dir 'D:\a\siren\siren\desktop\build\rust\siren-desktop\kotlin'`
+
+> Task :buildSirenFfi
+info: syncing channel updates for 1.100.1-x86_64-pc-windows-msvc
+info: latest update on 2026-11-27 for version 1.100.1 (20ddd0171 2026-11-25)
+info: component clippy is up to date
+info: component rustfmt is up to date
+info: downloading 2 components
+   Compiling siren-text v0.7.0 (D:\a\siren\siren\core\siren-text)
+   Compiling siren-net v0.7.0 (D:\a\siren\siren\core\siren-net)
+   Compiling siren-audio v0.7.0 (D:\a\siren\siren\core\siren-audio)
+   Compiling siren-adb v0.7.0 (D:\a\siren\siren\core\siren-adb)
+   Compiling siren-store v0.7.0 (D:\a\siren\siren\core\siren-store)
+   Compiling siren-match v0.7.0 (D:\a\siren\siren\core\siren-match)
+   Compiling siren-sync v0.7.0 (D:\a\siren\siren\core\siren-sync)
+   Compiling siren-lyrics v0.7.0 (D:\a\siren\siren\core\siren-lyrics)
+   Compiling siren-play v0.7.0 (D:\a\siren\siren\core\siren-play)
+   Compiling siren-link v0.7.0 (D:\a\siren\siren\core\siren-link)
+   Compiling siren-sources v0.7.0 (D:\a\siren\siren\core\siren-sources)
+   Compiling siren-ffi v0.7.0 (D:\a\siren\siren\core\siren-ffi)
+    Finished `release` profile [optimized] target(s) in 2m 34s
+   Compiling siren-text v0.7.0 (D:\a\siren\siren\core\siren-text)
+   Compiling siren-net v0.7.0 (D:\a\siren\siren\core\siren-net)
+   Compiling siren-audio v0.7.0 (D:\a\siren\siren\core\siren-audio)
+   Compiling siren-adb v0.7.0 (D:\a\siren\siren\core\siren-adb)
+   Compiling siren-store v0.7.0 (D:\a\siren\siren\core\siren-store)
+   Compiling siren-sync v0.7.0 (D:\a\siren\siren\core\siren-sync)
+   Compiling siren-match v0.7.0 (D:\a\siren\siren\core\siren-match)
+   Compiling siren-play v0.7.0 (D:\a\siren\siren\core\siren-play)
+   Compiling siren-lyrics v0.7.0 (D:\a\siren\siren\core\siren-lyrics)
+   Compiling siren-sources v0.7.0 (D:\a\siren\siren\core\siren-sources)
+   Compiling siren-link v0.7.0 (D:\a\siren\siren\core\siren-link)
+   Compiling siren-ffi v0.7.0 (D:\a\siren\siren\core\siren-ffi)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 03s
+     Running `target\debug\uniffi-bindgen.exe generate 'D:\a\siren\siren\core\target\release\siren_ffi.dll' --language kotlin --no-format --out-dir 'D:\a\siren\siren\desktop\build\rust\siren-ffi\kotlin'`
+
+> Task :checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :convertXmlValueResourcesForMain NO-SOURCE
+> Task :copyNonXmlValueResourcesForMain NO-SOURCE
+> Task :prepareComposeResourcesTaskForMain NO-SOURCE
+> Task :generateResourceAccessorsForMain SKIPPED
+> Task :generateActualResourceCollectorsForMain SKIPPED
+> Task :generateComposeResClass SKIPPED
+> Task :pcStrings
+> Task :phoneParts
+> Task :compileKotlin FROM-CACHE
+> Task :compileJava NO-SOURCE
+> Task :assembleMainResources
+> Task :processResources
+> Task :classes
+> Task :jar
+> Task :appLibraries
+> Task :convertXmlValueResourcesForTest NO-SOURCE
+> Task :copyNonXmlValueResourcesForTest NO-SOURCE
+> Task :prepareComposeResourcesTaskForTest NO-SOURCE
+> Task :generateResourceAccessorsForTest SKIPPED
+> Task :assembleTestResources
+> Task :processTestResources
+> Task :compileTestKotlin
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/CanvasTest.kt:223:14 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/FakeSoloist.kt:57:105 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/FakeSoloist.kt:71:77 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/LinkRig.kt:34:13 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/LinkRig.kt:40:82 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/LinkRig.kt:40:146 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/LinkRig.kt:40:173 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/LinkRig.kt:46:32 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/LyricToolsTest.kt:80:84 Unused return value of 'invoke'.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/LyricToolsTest.kt:202:138 Unused return value of 'invoke'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcAppTest.kt:226:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcDrawRig.kt:67:13 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcRequestsTest.kt:74:46 'suspend fun ByteReadChannel.readRemaining(): Source' is deprecated. Use readBuffer().
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcRequestsTest.kt:83:81 'suspend fun ByteReadChannel.readRemaining(): Source' is deprecated. Use readBuffer().
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcYtmTest.kt:44:170 Unused return value of 'getOrPut'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcYtmTest.kt:67:38 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Track'.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcYtmTest.kt:69:75 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Quality'.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcYtmTest.kt:147:13 Unnecessary non-null assertion (!!) on a non-null receiver of type 'WebView.Told'.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcYtmTest.kt:148:142 Unnecessary non-null assertion (!!) on a non-null receiver of type 'WebView.Told'.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcYtmTest.kt:152:13 Unnecessary non-null assertion (!!) on a non-null receiver of type 'WebView.Told'.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/PcYtmTest.kt:157:102 Unnecessary non-null assertion (!!) on a non-null receiver of type 'WebView.Told'.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/SoloistRig.kt:110:56 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/WindowFrameTest.kt:64:30 Unnecessary non-null assertion (!!) on a non-null receiver of type 'FramePlace'.
+w: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/WindowFrameTest.kt:69:85 Unnecessary non-null assertion (!!) on a non-null receiver of type 'FramePlace'.
+
+> Task :compileTestJava NO-SOURCE
+> Task :testClasses
+
+> Task :test
+
+TrackTableTest > Ctrl picks one more or less, Shift all from the last one STARTED
+
+TrackTableTest > the columns come one by one as the page gets wider STARTED
+
+TrackTableTest > what plays is the list as it is, or as the table shows it STARTED
+
+TrackTableTest > a column's name goes through its orders and back to the list's own STARTED
+
+TrackTableTest > the second press of a double click is on the same song and soon STARTED
+
+TrackTableTest > songs let go where they stand stay there STARTED
+
+TrackTableTest > finding looks in titles, artists and albums, each word anywhere STARTED
+
+AtHandTest > the full screen's way out is seen the same, and what lies near it is still the page's STARTED
+
+AtHandTest > the whole window's way out is seen as it opens, near the mouse, at the keyboard and after a finger's touch STARTED
+
+BackupPageTest > another file, no file and a place that cannot be written change nothing STARTED
+
+BackupPageTest > the news are the same versions in all languages, newest first, and told of once STARTED
+
+BackupPageTest > what was saved comes back after it was set otherwise, and nothing of this PC's or secret is in the file STARTED
+
+BackupPageTest > a phone's file brings what the PC has too, at once, and not what is the phone's STARTED
+
+BackupPageTest > Spotify's files are read, counted and taken out again STARTED
+
+BackupPageTest > what the user writes is copied with how Siren stands, without names and secrets STARTED
+
+CanvasLookTest > ally STARTED
+
+CanvasLookTest > ally SKIPPED
+
+CanvasLookTest > book STARTED
+
+CanvasLookTest > book SKIPPED
+
+CanvasLookTest > small STARTED
+
+CanvasLookTest > small SKIPPED
+
+CanvasTest > cover and clip become each other without a jump or a flash STARTED
+
+CanvasTest > the menu shows this song's cover and the switch everybody's STARTED
+
+CanvasTest > over the whole window it stands behind the card, which stays where it was STARTED
+
+CanvasTest > the phone's order holds STARTED
+
+CanvasTest > with the lyrics shut it stands in the middle of the window STARTED
+
+CanvasTest > it fills its place, what is too much cut alike and the file's black bands outside STARTED
+
+CanvasTest > where both are there it is the Canvas, and without it Apple's in the cover's place STARTED
+
+CanvasTest > in a low window its names stand where they are seen STARTED
+
+CanvasTest > its mirror is made of what is seen of it STARTED
+
+CanvasTest > in the panel it is as wide as that, and what comes next goes on under it STARTED
+
+CanvasTest > it stands as high as the window under the upper row, on the cover's axis STARTED
+
+ClipsTest > onlyOnePictureStands STARTED
+
+ClipsTest > aClipPlaysInItsPlaceInOrderRoundAndRound STARTED
+
+ClipsTest > itIsLetGoWithItsPlace STARTED
+
+ClipsTest > inAnotherSizeItIsDrawnInThatSizeButNeverLargerThanItIs STARTED
+
+ClipsTest > aStillATinyFrameAndWhatAFileIs STARTED
+
+ClipsTest > theBandsReaderGoesThroughAClipOnce STARTED
+
+ClipsTest > aPlaceThatGoesAndComesBackKeepsThePicture STARTED
+
+ClipsTest > aClipThatDoesNotOpenAtOnceIsTriedAgainAndThenLeft STARTED
+
+ClipsTest > pausedOrUnseenItStandsStillAndCostsNothing STARTED
+
+ClipsTest > aClipFromAnAddressPlaysAndLeavesNoFile STARTED
+
+ClipsTest > withoutADecoderNothingHappens STARTED
+
+CoverGroundTest > the quieter letters are read on every pane, whatever the cover STARTED
+
+CoverGroundTest > what stands over the rows hides them, on every kind of page STARTED
+
+CoverGroundTest > the first frame has its panes where the window has them STARTED
+
+CoverGroundTest > songs without a cover, and covers that come late or never STARTED
+
+CoverGroundTest > a cover's pictures are made once, for every size and either theme, and for all of an album STARTED
+
+CoverGroundTest > skipping quickly shows the first and the last, and nothing jumps STARTED
+
+CoverGroundTest > skipping quickly shows the first and the last, and nothing jumps FAILED
+    java.lang.AssertionError: expected:<[com.oneuibook.siren.next.desktop.design.CoverGround@411a5965, com.oneuibook.siren.next.desktop.design.CoverGround@4fe533ff]> but was:<[com.oneuibook.siren.next.desktop.design.CoverGround@4fe533ff]>
+        at org.junit.Assert.fail(Assert.java:89)
+        at org.junit.Assert.failNotEquals(Assert.java:835)
+        at org.junit.Assert.assertEquals(Assert.java:120)
+        at org.junit.Assert.assertEquals(Assert.java:146)
+        at com.oneuibook.siren.next.desktop.CoverGroundTest.skipping quickly shows the first and the last, and nothing jumps(CoverGroundTest.kt:169)
+
+CoverGroundTest > the switch for the cover's colours turns it off STARTED
+
+LettersTest > Windows' own setting is followed STARTED
+
+LettersTest > every letter is drawn as is said once, in the said fonts STARTED
+
+LettersTest > the window's surface has a place for the screen's colours STARTED
+
+LinkScreenTest > from the device button to a paired device, and the song there and back STARTED
+
+LinkScreenTest > a code is shown here, and goes with the page STARTED
+
+LinkScreenTest > with nothing here a device that plays is only driven, and the list says when it leaves STARTED
+
+LinkTest > a song handed over while it is still opening does not sound here too STARTED
+
+LinkTest > a code shown on one is typed on the other, and only that one opens a port STARTED
+
+LinkTest > with nothing here the other's song is only driven, and nothing moves STARTED
+
+LinkTest > a cut connection is made again, the remote waits to be picked again, and play goes on here when the other stays away STARTED
+
+LinkTest > a music server goes to the other without its password, and the folders of a PC never do STARTED
+
+JNA: could not detach thread
+JNA: could not detach thread
+JNA: could not detach thread
+JNA: could not detach thread
+JNA: could not detach thread
+JNA: could not detach thread
+JNA: could not detach thread
+JNA: could not detach thread
+JNA: could not detach thread
+JNA: could not detach thread
+JNA: could not detach thread
+JNA: could not detach thread
+JNA: could not detach thread
+JNA: could not detach thread
+JNA: could not detach thread
+JNA: could not detach thread
+JNA: could not detach thread
+JNA: could not detach thread
+
+> Task :test
+
+LinkTest > what plays is handed over, driven from here and taken back STARTED
+
+LinkTest > a like and a playlist go to the other, a file of one's own by its name STARTED
+
+JNA: could not detach thread
+JNA: could not detach thread
+
+> Task :test
+
+LinkTest > two PCs that nobody can dial do not find each other until one lets them STARTED
+
+LostCardTest > lost again and again, the next way draws STARTED
+
+LostCardTest > the names inside Skiko are there STARTED
+
+LostCardTest > where Skiko looks different inside, it is said once and the app goes on STARTED
+
+LostCardTest > a lost card is made anew once, after the frame that found it STARTED
+
+LyricToolsTest > lyrics are written, saved with Ctrl Enter, and deleted STARTED
+
+LyricToolsTest > a video without words of its own says so at once, as none is read here STARTED
+
+LyricToolsTest > the words beside one's own song are its lyrics, before anyone is asked STARTED
+
+LyricToolsTest > lyrics pasted into the dialog have a field of many lines STARTED
+
+LyricToolsTest > the sources have an order and a switch each, and the letters a size for the window and one for the panel STARTED
+
+LyricToolsTest > each of the three is a dialog in the window's middle, shut by Esc and by a press beside it STARTED
+
+LyricToolsTest > the source is told, and every source is asked again STARTED
+
+LyricToolsTest > a search is typed and sent with Enter, and what is picked is the song's STARTED
+
+LyricToolsTest > an engine is chosen, and its key is typed as dots, kept sealed and taken out again STARTED
+
+MeterTest > a movement ends when it is said to, and one nobody ends soon after its last step STARTED
+
+MeterTest > what the record says holds nothing but its own words and numbers STARTED
+
+MeterTest > each movement has its frames counted, and the late ones by what they waited for STARTED
+
+MeterTest > long work on the window's thread is counted, a dialog waited for is not STARTED
+
+MeterTest > the place it was at is told by the names in our code, and what that waited for STARTED
+
+MeterTest > a screen that changes 144 times a second is told by its own measure STARTED
+
+MeterTest > frames drawn while nothing moves are told apart, with and without a song STARTED
+
+MeterTest > the steps of the start are kept as they came the first time STARTED
+
+MeterTest > work long before a frame does not count as what the frame waited for STARTED
+
+MeterTest > the lyrics on the screen are one movement for as long as they are there STARTED
+
+MovingCoverTest > the cover moves with the song, over the whole window and in the panel STARTED
+
+MovingCoverTest > its mirror, ground and colours are its own first picture's STARTED
+
+MovingCoverTest > an album's page has it too, and lets go of it STARTED
+
+MovingCoverTest > it rests while nobody sees the window STARTED
+
+MyCoverRecordTest > a picture is written over the one there STARTED
+
+MyCoverRecordTest > every change of the record is there after a restart, not only the first STARTED
+
+OnePcTest > Soloist that another device plays on is this PC, with what really comes STARTED
+
+OnePcTest > this PC goes by its own name on Spotify Connect STARTED
+
+OnePcTest > Spotify's app on this PC is this PC, and a song started here takes the lossless way by itself STARTED
+
+OpeningTest > the bare frame has the window's last parts and colours STARTED
+
+OpeningTest > the bare frame has the window's last parts and colours FAILED
+    java.lang.AssertionError: true false null expected:<[Color(0.05882353, 0.05882353, 0.0627451, 1.0, sRGB IEC61966-2.1), Color(0.09019608, 0.09019608, 0.101960786, 1.0, sRGB IEC61966-2.1), Color(0.003921569, 0.003921569, 0.007843138, 1.0, sRGB IEC61966-2.1), Color(0.05882353, 0.05882353, 0.0627451, 1.0, sRGB IEC61966-2.1), Color(0.09019608, 0.09019608, 0.101960786, 1.0, sRGB IEC61966-2.1), Color(0.09019608, 0.09019608, 0.101960786, 1.0, sRGB IEC61966-2.1)]> but was:<[Color(0.05490196, 0.05490196, 0.05882353, 1.0, sRGB IEC61966-2.1), Color(0.09019608, 0.09019608, 0.101960786, 1.0, sRGB IEC61966-2.1), Color(0.003921569, 0.003921569, 0.007843138, 1.0, sRGB IEC61966-2.1), Color(0.05490196, 0.05490196, 0.05882353, 1.0, sRGB IEC61966-2.1), Color(0.09019608, 0.09019608, 0.101960786, 1.0, sRGB IEC61966-2.1), Color(0.09019608, 0.09019608, 0.101960786, 1.0, sRGB IEC61966-2.1)]>
+        at org.junit.Assert.fail(Assert.java:89)
+        at org.junit.Assert.failNotEquals(Assert.java:835)
+        at org.junit.Assert.assertEquals(Assert.java:120)
+        at com.oneuibook.siren.next.desktop.OpeningTest.the bare frame has the window's last parts and colours(OpeningTest.kt:35)
+
+PcAppTest > what 0,1 kept is this version's too, once STARTED
+
+PcAppTest > what the user sends carries no song, folder or return address STARTED
+
+PcAppTest > only what it should be goes into the page's scripts and Spotify's addresses STARTED
+
+PcAppTest > a place Spotify will not play from is played as its songs, and a refusal is told STARTED
+
+PcAppTest > the next song waits for the one playing to be quiet, and not for ever STARTED
+
+PcAppTest > the song from the folder is there at the next start, standing where it was STARTED
+
+PcAppTest > a media key does what it says once, whatever Windows believes STARTED
+
+PcAppTest > the phone's core answers here and hands over its sound STARTED
+
+PcAppTest > a move to its place that did not happen stays told, with the file that was missing STARTED
+
+PcAppTest > repeat and shuffle show what was pressed STARTED
+
+PcAppTest > the version the app says is the one it is built as STARTED
+
+PcAppTest > the sign-in is dropped when Spotify refuses it, not when it is out of reach STARTED
+
+PcAppTest > what could not be loaded is told by its name, and nothing else is STARTED
+
+PcAppTest > a folder becomes albums, and is there again at the next start STARTED
+
+PcAppTest > the look for Spotify's label tells where it is, and no other text STARTED
+
+PcAppTest > what is kept a second time takes the first one's place STARTED
+
+PcAppTest > a file and a Spotify song take turns in the one player STARTED
+
+PcAppTest > the player's words are handed on STARTED
+
+PcAppTest > what the phone plays is shown as the phone's, and a file here takes its place STARTED
+
+PcAuditTest > big STARTED
+
+PcAuditTest > big SKIPPED
+
+PcAuditTest > ally STARTED
+
+PcAuditTest > ally SKIPPED
+
+PcAuditTest > book STARTED
+
+PcAuditTest > book SKIPPED
+
+PcAuditTest > half STARTED
+
+PcAuditTest > half SKIPPED
+
+PcAuditTest > small STARTED
+
+PcAuditTest > small SKIPPED
+
+PcAuditTest > allyDark STARTED
+
+PcAuditTest > allyDark SKIPPED
+
+PcAuditTest > bookDark STARTED
+
+PcAuditTest > bookDark SKIPPED
+
+PcCoreThreadTest > a thread of the core's is Java's only while it asks, on Windows STARTED
+
+PcDesignTest > a time is written as a song's length is STARTED
+
+PcDesignTest > cards fill a shelf's width and are neither huge nor tiny STARTED
+
+PcDesignTest > the wheel's way is the same on a fast screen and a slow one, and short STARTED
+
+PcDesignTest > the library's places are the shown music's own STARTED
+
+PcDesignTest > what is dropped on the window is its folders STARTED
+
+PcDeskTest > the mouse takes a rail along, and lets go of it without pressing a card STARTED
+
+PcDeskTest > the smallest window has the same menu, inside it STARTED
+
+PcDeskTest > the player's buttons are lit, its menu comes out of its button, and its queue has a bar STARTED
+
+PcDeskTest > the bar beside a list is the mouse's, and moves it STARTED
+
+PcDeskTest > the window's keys STARTED
+
+PcDeskTest > a row is lit under the mouse and not when it has gone STARTED
+
+PcDeskTest > the keyboard stays in a dialog until it is shut STARTED
+
+PcDeskTest > a finger drags a list, the mouse does not but its wheel moves it STARTED
+
+PcDeskTest > the title bar has the pages' ground in either theme STARTED
+
+PcDeskTest > the right button opens a song's menu beside the mouse STARTED
+
+PcDeskTest > a button says what it is once the mouse has rested on it STARTED
+
+PcDeskTest > F11 fills the screen, and Esc leaves it once nothing else is open STARTED
+
+PcDeskTest > Tab goes from button to button, and Enter presses it STARTED
+
+PcHomeTest > the question before it goes keeps the user's own unless told STARTED
+
+PcHomeTest > the page about Siren has the update that waits and the way out STARTED
+
+PcLibraryTest > aFolderChosenWhileAReadingBeginsStays STARTED
+
+PcPlaceTest > a user's name this PC's Java cannot read is said before anything is copied STARTED
+
+PcPlaceTest > the newest release for the PC, and only a whole one STARTED
+
+PcPlaceTest > from an unpacked zip onto the PC, and a newer one over it STARTED
+
+PcPlaceTest > half a Siren takes no place STARTED
+
+PcPlaceTest > a new version that does not show itself goes, and the one before comes back STARTED
+
+PcPlaceTest > a Siren that says a lot while it starts, or while it fails to, is not held up STARTED
+
+PcPlaceTest > the build writes the list the app reads STARTED
+
+PcPlaceTest > a first one that does not show itself leaves nothing, and the unpacked one opens again STARTED
+
+PcPlaceTest > no release says simply that this is the latest STARTED
+
+PcPlaceTest > one that loses a file on its way takes no place either STARTED
+
+PcPlaceTest > fetched after a press, waits for the next one, and is there after a restart too STARTED
+
+PcPlaceTest > a file that is not the one the release names is thrown away STARTED
+
+PcPlaceTest > of a link to another folder only the link goes STARTED
+
+PcPlaceTest > a Siren with a file missing takes no place, and says which one STARTED
+
+PcPlaceTest > the jars have the date the class archive knows them by, wherever Siren lies STARTED
+
+PcPlaceTest > only GitHub, only this project, only https STARTED
+
+PcPlaceTest > while a Siren runs, nothing is replaced and nothing goes STARTED
+
+PcPlaceTest > going leaves what is the user's unless it is asked for STARTED
+
+PcPlaceTest > too much in a zip is not unpacked STARTED
+
+PcPlayerTest > a stream that breaks is asked for again where it was, then held there STARTED
+
+PcPlayerTest > repeat brings the list round, and one song again STARTED
+
+PcPlayerTest > the queue is there again at the next start, not playing STARTED
+
+PcPlayerTest > the self check hears a stream without an output STARTED
+
+PcPlayerTest > the app's volume is over the song's own, at once STARTED
+
+PcPlayerTest > shuffle keeps the song playing, and its end is the list's STARTED
+
+PcPlayerTest > a list plays to its end without a gap STARTED
+
+PcPlayerTest > settings and secrets stay STARTED
+
+PcPlayerTest > a pause holds the place and a seek moves it STARTED
+
+PcPlayerTest > songs join the queue at its end and right after the one playing STARTED
+
+PcPlayerTest > Siren runs once and is called by the second start STARTED
+
+PcPlayerTest > the song goes on at the output the user picks, also one picked while it stands still STARTED
+
+PcPlayerTest > without an output the song waits and says so STARTED
+
+PcPlayerTest > the first file tapped on may be none, and the next one plays STARTED
+
+PcPlayerTest > the sleep timer lets the song end and nothing follow STARTED
+
+PcPlayerTest > a song of another rate opens the output again STARTED
+
+PcPlayerTest > the balance takes from one ear, at once STARTED
+
+PcPlayerTest > the song goes on when Windows plays elsewhere STARTED
+
+PcPlayerTest > a file that is no song is passed over STARTED
+
+PcPlayerTest > streams and files play on from one to the other STARTED
+
+PcPlayerTest > next and previous STARTED
+
+PcRequestsTest > aPageLeftHalfReadHoldsNothingUp STARTED
+
+PcRequestsTest > anEmptyPieceIsNotTheEnd STARTED
+
+PcRequestsTest > aServerThatFallsSilentIsGivenUp STARTED
+
+PcRequestsTest > aLongPageComesWhole STARTED
+
+PcRequestsTest > whatIsSentAndTheAnswersWords STARTED
+
+PcShellTest > the left menu and the panel give way to the page STARTED
+
+PcShellTest > the first start leads to the user's own folders and accounts STARTED
+
+PcShellTest > the lyrics and the queue open in the panel, and shut by the same button STARTED
+
+PcShellTest > the whole window has its controls on a card under the cover, nothing along its foot, and ways out STARTED
+
+PcShellTest > the song, the page and the panel stay as the window changes its size STARTED
+
+PcShellTest > the left menu leads to its places, and back and forward go through them STARTED
+
+PcShellTest > the frame's parts have their places in every window STARTED
+
+PcShellTest > what another device plays is shown with its name, and the list of devices has this PC first STARTED
+
+PcShellTest > the account's button opens a menu with whose music is shown and the settings STARTED
+
+PcShellTest > how loud is set in the bar, by the wheel over it too, and kept STARTED
+
+PcShellTest > one press on the bar's cover opens the panel at once, a double click the whole window STARTED
+
+PcShellTest > the user's Spotify playlists stand in the left menu, with a new one a press away STARTED
+
+PcShellTest > what is written in the upper row is searched for, and left with the menu STARTED
+
+PcShellTest > a song of the user's plays from this PC's page, and stands in the bar and the panel STARTED
+
+PcShellTest > the left menu folds to icons by its button, and opens over the page where the window is narrow STARTED
+
+PcShellTest > YouTube Music asks for its account in its pages, its library and the settings STARTED
+
+JNA: could not detach thread
+JNA: could not detach thread
+JNA: could not detach thread
+JNA: could not detach thread
+
+> Task :test
+
+PcSpotifyDeviceTest > signed out there is none, and the next account starts as the switch stands STARTED
+
+PcSpotifyDeviceTest > the switch turned off in a song leaves it to the web player STARTED
+
+PcSpotifyDeviceTest > Soloist that dies and does not come back leaves the song to the web player STARTED
+
+PcSpotifyDeviceTest > picked in Spotify's app on a phone it is the one, in the midst of a song too STARTED
+
+PcSpotifyDeviceTest > with the switch off all is the web player's, as before STARTED
+
+PcSpotifyDeviceTest > a song picked while Soloist is gone is the web player's at once STARTED
+
+PcSpotifyDeviceTest > Soloist that will not start leaves all to the web player, and comes in once nothing plays STARTED
+
+PcSpotifyDeviceTest > Soloist that dies in a song goes on with it when it is back STARTED
+
+PcSpotifyDeviceTest > with it on Soloist is the one, and the web player does not come up beside it STARTED
+
+PcSpotifyOpenTest > the app asks this page, says so in its settings, and tells of it in the report STARTED
+
+PcSpotifyOpenTest > nobody is signed in there, so the user's own lists are not asked STARTED
+
+PcSpotifyOpenTest > turned off, or without an engine, nothing is asked STARTED
+
+PcSpotifyOpenTest > a song's Canvas is asked of the page STARTED
+
+PcSpotifyOpenTest > the hashes the page uses itself are taken over STARTED
+
+PcSpotifyOpenTest > what comes without this run's nonce is not believed STARTED
+
+PcSpotifyOpenTest > only the web player's own site STARTED
+
+PcSpotifyOpenTest > a list is read in the shape the developer API has STARTED
+
+PcSpotifyOpenTest > asked too often, it is left alone STARTED
+
+PcSpotifyOpenTest > a list does not wait for a page that has yet to start STARTED
+
+PcSpotifyOpenTest > the report has nothing of an answer but its status STARTED
+
+PcSpotifyOpenTest > a session that ran out begins anew, with another nonce STARTED
+
+PcSpotifyOpenTest > a page that is gone is not asked, nor another made at once STARTED
+
+PcTableTest > Delete takes songs out of the user's own playlist, and asks where they are several STARTED
+
+PcTableTest > the keyboard goes through the songs STARTED
+
+PcTableTest > a click picks a song and a second plays it, and a finger's tap plays it at once STARTED
+
+PcTableTest > a finger's hold opens the menu, and drawn away it moves the list STARTED
+
+PcTableTest > the columns' names put the songs in order, and the choice stays STARTED
+
+PcTableTest > songs of the user's own playlist are drawn to another place STARTED
+
+PcTableTest > long titles end before the next column, in any script STARTED
+
+PcTableTest > the head folds into a thin row and the names stay over the songs STARTED
+
+PcTableTest > the search's songs stand in the table too STARTED
+
+PcTableTest > Ctrl and Shift pick more, and their menu is for all of them STARTED
+
+PcTableTest > Ctrl+F finds songs in the list STARTED
+
+PcTrailTest > back and forward go over tabs and pages STARTED
+
+PcTrailTest > a page's own way back can be gone forward from, a new page ends that STARTED
+
+PcTrailTest > a place chosen again is a new step, search left by its cross is not STARTED
+
+PcTrayTest > the pictures are the player's own, in the size and the order Windows takes STARTED
+
+PcTrayTest > closing the window ends Siren unless the user chose the tray, and there is an icon STARTED
+
+PcTrayTest > a button does nothing without a song STARTED
+
+PcTrayTest > out of sight only the playing song's cover stays in memory, and the next ones are back with the window STARTED
+
+PcUnifiedTest > the left menu has every source's lists, and its plus makes a shared playlist STARTED
+
+PcUnifiedTest > the heart likes the song in the app and takes that back, and its menu offers the playlists STARTED
+
+PcUnifiedTest > a new install starts as it did, and the account's menu has the four places STARTED
+
+PcUnifiedTest > home, the library and explore hold every source's STARTED
+
+PcUnifiedTest > a shared playlist plays from the song tapped and is there again after a restart STARTED
+
+PcWindowPlaceTest > a screen that is gone does not keep the window STARTED
+
+PcWindowPlaceTest > a window that filled a screen fills the same one again STARTED
+
+PcWindowPlaceTest > a window opens where it was STARTED
+
+PcYtmSessionTest > nothing is renewed for one that YouTube takes, or for nobody's STARTED
+
+PcYtmSessionTest > the report tells what came and nothing of whose it is STARTED
+
+PcYtmSessionTest > an answer to a stranger has the sign-in renewed and is asked for again STARTED
+
+PcYtmSessionTest > only the catalogue is asked STARTED
+
+PcYtmSessionTest > a list whose connection broke is asked for once more, an edit or a silence is not STARTED
+
+PcYtmSessionTest > before a song the account is asked about, once in a while STARTED
+
+PcYtmSessionTest > a sign-in that is over is said once and not tried again until another one is there STARTED
+
+PcYtmTest > the phone's hidden page speaks to its objects and to nothing else STARTED
+
+PcYtmTest > a radio of the song playing takes the place of what came after it STARTED
+
+PcYtmTest > the report does not say which song STARTED
+
+PcYtmTest > with the ∞ on, songs like the last one follow a list, once each STARTED
+
+PcYtmTest > an album of YouTube Music's plays under its own name with the stream's quality STARTED
+
+PcYtmTest > where a song waited is told without what the words came with STARTED
+
+PcYtmTest > no more songs are asked for with the ∞ off, with repeat, or again and again where there are none STARTED
+
+ServersLabTest > [samba] > it is added, its songs have their tags and pictures, and one sounds[samba] STARTED
+
+ServersLabTest > [samba] > it is added, its songs have their tags and pictures, and one sounds[samba] SKIPPED
+
+ServersLabTest > [samba-sealed] > it is added, its songs have their tags and pictures, and one sounds[samba-sealed] STARTED
+
+ServersLabTest > [samba-sealed] > it is added, its songs have their tags and pictures, and one sounds[samba-sealed] SKIPPED
+
+ServersLabTest > [apache] > it is added, its songs have their tags and pictures, and one sounds[apache] STARTED
+
+ServersLabTest > [apache] > it is added, its songs have their tags and pictures, and one sounds[apache] SKIPPED
+
+ServersLabTest > [nginx] > it is added, its songs have their tags and pictures, and one sounds[nginx] STARTED
+
+ServersLabTest > [nginx] > it is added, its songs have their tags and pictures, and one sounds[nginx] SKIPPED
+
+ServersLabTest > [vsftpd-plain] > it is added, its songs have their tags and pictures, and one sounds[vsftpd-plain] STARTED
+
+ServersLabTest > [vsftpd-plain] > it is added, its songs have their tags and pictures, and one sounds[vsftpd-plain] SKIPPED
+
+ServersLabTest > [vsftpd-tls] > it is added, its songs have their tags and pictures, and one sounds[vsftpd-tls] STARTED
+
+ServersLabTest > [vsftpd-tls] > it is added, its songs have their tags and pictures, and one sounds[vsftpd-tls] SKIPPED
+
+ServersLabTest > [proftpd-tls] > it is added, its songs have their tags and pictures, and one sounds[proftpd-tls] STARTED
+
+ServersLabTest > [proftpd-tls] > it is added, its songs have their tags and pictures, and one sounds[proftpd-tls] SKIPPED
+
+ServersTest > a server's songs stand beside the folders', each kind also alone, and go with it STARTED
+
+ServersTest > a certificate Windows does not know is trusted by the user alone, and plain FTP warns STARTED
+
+ServersTest > a server's song plays, and the report names neither it nor the server STARTED
+
+ServersTest > a server is typed, checked, given its folder and kept, and its songs come up STARTED
+
+ServersTest > every empty place of the user's own music offers a folder and a server STARTED
+
+ServersTest > an album's discs on a server follow the setting too STARTED
+
+SettingsTest > the way to lossless is shown again after two songs in a row that came in less, and never once one came STARTED
+
+SettingsTest > a part is picked at the left, a switch is set, and the search finds it STARTED
+
+SettingsTest > the search looks in names and in what is said of them, over all parts STARTED
+
+SettingsTest > where there is no room for both panes the parts are a menu STARTED
+
+SettingsTest > every page the shared screens ask for has its part, and every part its settings STARTED
+
+SettingsWorkTest > the balance goes from left to right in twenty steps and is kept STARTED
+
+SettingsWorkTest > the licences beside the app are listed and read STARTED
+
+SettingsWorkTest > ListenBrainz is connected from its form, and a song heard through reaches it though nothing changes in between STARTED
+
+JNA: could not detach thread
+JNA: could not detach thread
+
+> Task :test
+
+SettingsWorkTest > another language is spoken at once, stays, and Windows' own comes back STARTED
+
+SettingsWorkTest > Last_fm says why it refuses, and keeps no password STARTED
+
+SettingsWorkTest > what is kept is counted and cleared, and nothing else goes STARTED
+
+SettingsWorkTest > an album's discs are one, and each its own when that is turned off STARTED
+
+SoloistAppTest > a song goes to Soloist, on after its end, and to the web player when it is turned off STARTED
+
+SoloistBlockedTest > a program Windows will not start is told by its number STARTED
+
+SoloistFetchTest > more than Soloist can be is cut off, whether the server says so or not STARTED
+
+SoloistFetchTest > half a file is none STARTED
+
+SoloistFetchTest > the user who stops it is not kept waiting STARTED
+
+SoloistFetchTest > it is asked for plainly, with nothing of the user's, and arrives whole STARTED
+
+SoloistFetchTest > it is Spotify's one address, over https, and no other server is gone to STARTED
+
+SoloistFetchTest > Windows is told that it is from the internet, the program too STARTED
+
+SoloistFetchTest > a server without the file, or none at all STARTED
+
+SoloistLevelTest > another fade or a level of its own takes its place, and it says so STARTED
+
+SoloistLevelTest > a fade goes smoothly there, under the app's own level STARTED
+
+SoloistNowTest > the next song begins at its top, and has no quality until it is told STARTED
+
+SoloistNowTest > playing elsewhere or signed out, there is nothing here STARTED
+
+SoloistNowTest > the whole state is the web player's in its words STARTED
+
+SoloistNowTest > at the end of a list the last song stands STARTED
+
+SoloistNowTest > what comes is said as it is STARTED
+
+SoloistNowTest > what it does not know changes nothing STARTED
+
+SoloistNowTest > the bar stands and goes on where the song does STARTED
+
+SoloistPageTest > the last step waits for a lossless song, and the hint shows it again STARTED
+
+SoloistPageTest > the switch opens the first setup, which goes one step at a time and by itself STARTED
+
+SoloistPageTest > it says how it stands STARTED
+
+SoloistPageTest > the file is asked for when the user presses, not by the page, the switch or the notice of its end STARTED
+
+SoloistRulesTest > Windows' number for a program it would not start STARTED
+
+SoloistRulesTest > the version and the day it was built, whichever way it is written STARTED
+
+SoloistRulesTest > the zip is unpacked with its program found STARTED
+
+SoloistRulesTest > a program file is known by what it begins with STARTED
+
+SoloistRulesTest > a zip that reaches out, is too big or is not Soloist's is refused and leaves nothing STARTED
+
+SoloistRulesTest > a link in the zip is refused STARTED
+
+SoloistSilentTest > one that does not answer in time is ended STARTED
+
+SongComingTest > aSongIsFetchedUntilItCame STARTED
+
+SongComingTest > aSongLeftForAnotherSaysNothing STARTED
+
+SongComingTest > whyItDidNotCome STARTED
+
+SongComingTest > aLostSongStaysTillItIsAskedForAgainAnotherIsOrItIsClosed STARTED
+
+SongNoteTest > theWindowSaysThatASongIsComingAndWhyItDidNot STARTED
+
+JNA: could not detach thread
+JNA: could not detach thread
+
+> Task :test
+
+SpotifySoloistTest > it plays what it is told, and says what it plays STARTED
+
+SpotifySoloistTest > of several listed under this PC's name the one that is there now is found STARTED
+
+SpotifySoloistTest > from the user's zip and key to the account's device, and back to nothing STARTED
+
+SpotifySoloistTest > another account is paired with, or the old one kept STARTED
+
+SpotifySoloistTest > a newer one takes its place once nothing plays STARTED
+
+SpotifySoloistTest > Spotify's program with somebody's library beside it is not taken from a zip the user picked STARTED
+
+SpotifySoloistTest > one that does not start is tried three times more, then the user says when STARTED
+
+SpotifySoloistTest > a zip or a key that is not right is told, and what is there stays STARTED
+
+SpotifySoloistTest > it dies while it plays, and is there again under the same id STARTED
+
+SpotifySoloistTest > one past its days, or that is not there, is not tried again STARTED
+
+SpotifySoloistTest > the app that closes while it starts leaves nothing running STARTED
+
+SpotifySoloistTest > it is there while the switch is on and Siren has an account STARTED
+
+SpotifySoloistTest > the button brings the file, looked at as one of the user's, and nothing else asks for it STARTED
+
+SpotifySoloistTest > a file from the server that is not Spotify's never runs, and the button tries again STARTED
+
+SpotifySoloistTest > what the check of 0_6_1 left is taken over STARTED
+
+SpotifySoloistTest > it plays on while a file comes, and goes on as before when that is stopped STARTED
+
+SpotifySoloistTest > Spotify that does not answer says nothing about it STARTED
+
+SpotifySoloistTest > a soft pause is silent before it stops, and the next start has its level STARTED
+
+TouchTest > the wheel is the mouse's, and bars come and go with who is there STARTED
+
+TouchTest > a finger drags the lists, and leaves no mouse behind it STARTED
+
+TouchTest > the user can have the mouse drag as a finger does STARTED
+
+TouchTest > the mouse stays a mouse, and a click with a shaking hand is no drag STARTED
+
+TouchTest > where Windows does not say, every press is a finger's, as it was before STARTED
+
+TouchTest > the right button Windows makes of a held finger does not come after the finger's own hold STARTED
+
+WindowFrameTest > windows knows the row, what is the app's in it and the three buttons, on a PC at 125 percent STARTED
+
+WindowFrameTest > what leaves the row is the row's again STARTED
+
+WindowFrameTest > a button lights up when windows says the pointer is on it STARTED
+
+WindowFrameTest > an open menu takes every press, and full screen has no buttons but the way out STARTED
+
+WindowFrameTest > with its system's title bar the window has no second row of buttons STARTED
+
+353 tests completed, 2 failed, 17 skipped
+
+> Task :test FAILED
+
+[Incubating] Problems report is available at: file:///D:/a/siren/siren/desktop/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':test'.
+> There were failing tests. See the report at: file:///D:/a/siren/siren/desktop/build/reports/tests/test/index.html
+
+* Try:
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+
+BUILD FAILED in 17m 34s
+13 actionable tasks: 12 executed, 1 from cache

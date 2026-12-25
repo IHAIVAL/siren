@@ -1,0 +1,16 @@
+com.oneuibook.siren.next.desktop.CoverGroundTest | skipping quickly shows the first and the last, and nothing jumps
+java.lang.AssertionError: expected:<[com.oneuibook.siren.next.desktop.design.CoverGround@411a5965, com.oneuibook.siren.next.desktop.design.CoverGround@4fe533ff]> but was:<[com.oneuibook.siren.next.desktop.design.CoverGround@4fe533ff]>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at org.junit.Assert.assertEquals(Assert.java:146)
+	at com.oneuibook.siren.next.desktop.CoverGroundTest.skipping quickly shows the first and the last, and nothing jumps(CoverGroundTest.kt:169)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(Reflectiv
+
+com.oneuibook.siren.next.desktop.OpeningTest | the bare frame has the window's last parts and colours
+java.lang.AssertionError: true false null expected:<[Color(0.05882353, 0.05882353, 0.0627451, 1.0, sRGB IEC61966-2.1), Color(0.09019608, 0.09019608, 0.101960786, 1.0, sRGB IEC61966-2.1), Color(0.003921569, 0.003921569, 0.007843138, 1.0, sRGB IEC61966-2.1), Color(0.05882353, 0.05882353, 0.0627451, 1.0, sRGB IEC61966-2.1), Color(0.09019608, 0.09019608, 0.101960786, 1.0, sRGB IEC61966-2.1), Color(0.09019608, 0.09019608, 0.101960786, 1.0, sRGB IEC61966-2.1)]> but was:<[Color(0.05490196, 0.05490196, 0.05882353, 1.0, sRGB IEC61966-2.1), Color(0.09019608, 0.09019608, 0.101960786, 1.0, sRGB IEC61966-2.1), Color(0.003921569, 0.003921569, 0.007843138, 1.0, sRGB IEC61966-2.1), Color(0.05490196, 0.05490196, 0.05882353, 1.0, sRGB IEC61966-2.1), Color(0.09019608, 0.09019608, 0.101960786, 1.0, sRGB IEC61966-2.1), Color(0.09019608, 0.09019608, 0.101960786, 1.0, sRGB IEC61966-2.1)]>
+	at org.junit.Assert.
+
