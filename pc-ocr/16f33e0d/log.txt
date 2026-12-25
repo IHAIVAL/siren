@@ -1,0 +1,2 @@
+languages: ["en-US", "ja", "ko"], largest side 10000
+read 276 frames

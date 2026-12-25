@@ -1,0 +1,518 @@
+reader        line  lines  letters  whole   found(>=60%)
+en-US x1      en     120    87.7%   53.3%   88.3%
+en-US x1      ja     120     0.0%    0.0%    0.0%
+en-US x1      ko     300     0.0%    0.0%    0.0%
+en-US x2      en     120    88.3%   60.0%   89.2%
+en-US x2      ja     120     0.0%    0.0%    0.0%
+en-US x2      ko     300     0.0%    0.0%    0.0%
+en-US x3      en     120    82.9%   51.7%   83.3%
+en-US x3      ja     120     0.0%    0.0%    0.0%
+en-US x3      ko     300     0.0%    0.0%    0.0%
+ja x1         en     120    76.1%   25.0%   78.3%
+ja x1         ja     120    90.8%   55.8%   93.3%
+ja x1         ko     300     0.0%    0.0%    0.0%
+ja x2         en     120    83.2%   30.8%   86.7%
+ja x2         ja     120    89.1%   53.3%   93.3%
+ja x2         ko     300     0.0%    0.0%    0.0%
+ja x3         en     120    78.7%   23.3%   82.5%
+ja x3         ja     120    87.1%   50.8%   89.2%
+ja x3         ko     300     0.0%    0.0%    0.0%
+ko x1         en     120    74.8%   28.3%   77.5%
+ko x1         ja     120     6.4%    0.0%    0.0%
+ko x1         ko     300    85.5%   43.3%   89.7%
+ko x2         en     120    82.6%   45.0%   85.8%
+ko x2         ja     120     5.3%    0.0%    0.0%
+ko x2         ko     300    79.0%   40.3%   79.3%
+ko x3         en     120    71.2%   29.2%   74.2%
+ko x3         ja     120     4.9%    0.0%    0.0%
+ko x3         ko     300    74.9%   38.0%   76.0%
+phone x1      en     120    94.9%   92.5%   95.0%
+phone x1      ja     120     0.0%    0.0%    0.0%
+phone x1      ko     300    97.5%   86.7%   98.7%
+
+Korean lines read on the 36 frames with nothing written: {'phone x1': 0, 'en-US x1': 0, 'ja x1': 0, 'ko x1': 0, 'en-US x2': 0, 'ja x2': 0, 'ko x2': 0, 'en-US x3': 0, 'ja x3': 0, 'ko x3': 0}
+milliseconds a frame: {'phone x1': 138, 'en-US x1': 10, 'ja x1': 15, 'ko x1': 28, 'en-US x2': 21, 'ja x2': 25, 'ko x2': 40, 'en-US x3': 36, 'ja x3': 39, 'ko x3': 55}
+
+by look (letters):
+en-US x1     en 360_nanum         99.1%
+en-US x1     en 360_outline       91.5%
+en-US x1     en 360_plaindark     99.7%
+en-US x1     en 360_serif         37.4%
+en-US x1     en 360_yellow        80.4%
+en-US x1     en 480_nanum        100.0%
+en-US x1     en 480_outline       97.7%
+en-US x1     en 480_plaindark    100.0%
+en-US x1     en 480_serif         84.5%
+en-US x1     en 480_yellow        86.6%
+en-US x1     ja 360_nanum          0.0%
+en-US x1     ja 360_outline        0.0%
+en-US x1     ja 360_plaindark      0.0%
+en-US x1     ja 360_serif          0.0%
+en-US x1     ja 360_yellow         0.0%
+en-US x1     ja 480_nanum          0.0%
+en-US x1     ja 480_outline        0.0%
+en-US x1     ja 480_plaindark      0.0%
+en-US x1     ja 480_serif          0.0%
+en-US x1     ja 480_yellow         0.0%
+en-US x1     ko 360_nanum          0.0%
+en-US x1     ko 360_outline        0.0%
+en-US x1     ko 360_plaindark      0.0%
+en-US x1     ko 360_serif          0.0%
+en-US x1     ko 360_yellow         0.0%
+en-US x1     ko 480_nanum          0.0%
+en-US x1     ko 480_outline        0.0%
+en-US x1     ko 480_plaindark      0.0%
+en-US x1     ko 480_serif          0.0%
+en-US x1     ko 480_yellow         0.0%
+en-US x2     en 360_nanum        100.0%
+en-US x2     en 360_outline       85.6%
+en-US x2     en 360_plaindark     99.7%
+en-US x2     en 360_serif         25.4%
+en-US x2     en 360_yellow        87.4%
+en-US x2     en 480_nanum        100.0%
+en-US x2     en 480_outline       97.2%
+en-US x2     en 480_plaindark    100.0%
+en-US x2     en 480_serif         91.4%
+en-US x2     en 480_yellow        97.0%
+en-US x2     ja 360_nanum          0.0%
+en-US x2     ja 360_outline        0.0%
+en-US x2     ja 360_plaindark      0.0%
+en-US x2     ja 360_serif          0.0%
+en-US x2     ja 360_yellow         0.0%
+en-US x2     ja 480_nanum          0.0%
+en-US x2     ja 480_outline        0.0%
+en-US x2     ja 480_plaindark      0.0%
+en-US x2     ja 480_serif          0.0%
+en-US x2     ja 480_yellow         0.0%
+en-US x2     ko 360_nanum          0.0%
+en-US x2     ko 360_outline        0.0%
+en-US x2     ko 360_plaindark      0.0%
+en-US x2     ko 360_serif          0.0%
+en-US x2     ko 360_yellow         0.0%
+en-US x2     ko 480_nanum          0.0%
+en-US x2     ko 480_outline        0.0%
+en-US x2     ko 480_plaindark      0.0%
+en-US x2     ko 480_serif          0.0%
+en-US x2     ko 480_yellow         0.0%
+en-US x3     en 360_nanum         99.7%
+en-US x3     en 360_outline       86.1%
+en-US x3     en 360_plaindark    100.0%
+en-US x3     en 360_serif         27.3%
+en-US x3     en 360_yellow        79.2%
+en-US x3     en 480_nanum        100.0%
+en-US x3     en 480_outline       90.1%
+en-US x3     en 480_plaindark    100.0%
+en-US x3     en 480_serif         67.3%
+en-US x3     en 480_yellow        79.5%
+en-US x3     ja 360_nanum          0.0%
+en-US x3     ja 360_outline        0.0%
+en-US x3     ja 360_plaindark      0.0%
+en-US x3     ja 360_serif          0.0%
+en-US x3     ja 360_yellow         0.0%
+en-US x3     ja 480_nanum          0.0%
+en-US x3     ja 480_outline        0.0%
+en-US x3     ja 480_plaindark      0.0%
+en-US x3     ja 480_serif          0.0%
+en-US x3     ja 480_yellow         0.0%
+en-US x3     ko 360_nanum          0.0%
+en-US x3     ko 360_outline        0.0%
+en-US x3     ko 360_plaindark      0.0%
+en-US x3     ko 360_serif          0.0%
+en-US x3     ko 360_yellow         0.0%
+en-US x3     ko 480_nanum          0.0%
+en-US x3     ko 480_outline        0.0%
+en-US x3     ko 480_plaindark      0.0%
+en-US x3     ko 480_serif          0.0%
+en-US x3     ko 480_yellow         0.0%
+ja x1        en 360_nanum         98.0%
+ja x1        en 360_outline       83.5%
+ja x1        en 360_plaindark     97.6%
+ja x1        en 360_serif         10.3%
+ja x1        en 360_yellow        64.3%
+ja x1        en 480_nanum         96.4%
+ja x1        en 480_outline       81.1%
+ja x1        en 480_plaindark     98.2%
+ja x1        en 480_serif         60.9%
+ja x1        en 480_yellow        70.4%
+ja x1        ja 360_nanum         99.2%
+ja x1        ja 360_outline       84.8%
+ja x1        ja 360_plaindark     98.5%
+ja x1        ja 360_serif         67.6%
+ja x1        ja 360_yellow        82.9%
+ja x1        ja 480_nanum         99.2%
+ja x1        ja 480_outline       95.9%
+ja x1        ja 480_plaindark     99.2%
+ja x1        ja 480_serif         87.1%
+ja x1        ja 480_yellow        93.1%
+ja x1        ko 360_nanum          0.0%
+ja x1        ko 360_outline        0.0%
+ja x1        ko 360_plaindark      0.0%
+ja x1        ko 360_serif          0.0%
+ja x1        ko 360_yellow         0.0%
+ja x1        ko 480_nanum          0.0%
+ja x1        ko 480_outline        0.0%
+ja x1        ko 480_plaindark      0.0%
+ja x1        ko 480_serif          0.0%
+ja x1        ko 480_yellow         0.0%
+ja x2        en 360_nanum         97.2%
+ja x2        en 360_outline       95.9%
+ja x2        en 360_plaindark     96.0%
+ja x2        en 360_serif          1.5%
+ja x2        en 360_yellow        89.6%
+ja x2        en 480_nanum         97.4%
+ja x2        en 480_outline       95.7%
+ja x2        en 480_plaindark     97.6%
+ja x2        en 480_serif         72.3%
+ja x2        en 480_yellow        88.4%
+ja x2        ja 360_nanum         99.2%
+ja x2        ja 360_outline       88.9%
+ja x2        ja 360_plaindark     98.4%
+ja x2        ja 360_serif         76.4%
+ja x2        ja 360_yellow        78.6%
+ja x2        ja 480_nanum         99.2%
+ja x2        ja 480_outline       94.6%
+ja x2        ja 480_plaindark    100.0%
+ja x2        ja 480_serif         62.9%
+ja x2        ja 480_yellow        93.1%
+ja x2        ko 360_nanum          0.0%
+ja x2        ko 360_outline        0.0%
+ja x2        ko 360_plaindark      0.0%
+ja x2        ko 360_serif          0.0%
+ja x2        ko 360_yellow         0.0%
+ja x2        ko 480_nanum          0.0%
+ja x2        ko 480_outline        0.0%
+ja x2        ko 480_plaindark      0.0%
+ja x2        ko 480_serif          0.0%
+ja x2        ko 480_yellow         0.0%
+ja x3        en 360_nanum         96.8%
+ja x3        en 360_outline       91.8%
+ja x3        en 360_plaindark     90.2%
+ja x3        en 360_serif          8.4%
+ja x3        en 360_yellow        73.7%
+ja x3        en 480_nanum         96.1%
+ja x3        en 480_outline       94.0%
+ja x3        en 480_plaindark     96.4%
+ja x3        en 480_serif         55.9%
+ja x3        en 480_yellow        83.6%
+ja x3        ja 360_nanum         99.2%
+ja x3        ja 360_outline       76.0%
+ja x3        ja 360_plaindark    100.0%
+ja x3        ja 360_serif         79.6%
+ja x3        ja 360_yellow        74.0%
+ja x3        ja 480_nanum         99.2%
+ja x3        ja 480_outline       89.7%
+ja x3        ja 480_plaindark    100.0%
+ja x3        ja 480_serif         64.4%
+ja x3        ja 480_yellow        88.8%
+ja x3        ko 360_nanum          0.0%
+ja x3        ko 360_outline        0.0%
+ja x3        ko 360_plaindark      0.0%
+ja x3        ko 360_serif          0.0%
+ja x3        ko 360_yellow         0.0%
+ja x3        ko 480_nanum          0.0%
+ja x3        ko 480_outline        0.0%
+ja x3        ko 480_plaindark      0.0%
+ja x3        ko 480_serif          0.0%
+ja x3        ko 480_yellow         0.0%
+ko x1        en 360_nanum         98.1%
+ko x1        en 360_outline       77.3%
+ko x1        en 360_plaindark     95.3%
+ko x1        en 360_serif          7.1%
+ko x1        en 360_yellow        69.2%
+ko x1        en 480_nanum         97.0%
+ko x1        en 480_outline       81.6%
+ko x1        en 480_plaindark     93.7%
+ko x1        en 480_serif         58.5%
+ko x1        en 480_yellow        70.2%
+ko x1        ja 360_nanum         10.0%
+ko x1        ja 360_outline        9.4%
+ko x1        ja 360_plaindark      6.2%
+ko x1        ja 360_serif          0.8%
+ko x1        ja 360_yellow         9.3%
+ko x1        ja 480_nanum          8.2%
+ko x1        ja 480_outline        3.7%
+ko x1        ja 480_plaindark     10.0%
+ko x1        ja 480_serif          2.1%
+ko x1        ja 480_yellow         3.9%
+ko x1        ko 360_nanum         93.5%
+ko x1        ko 360_outline       83.7%
+ko x1        ko 360_plaindark     93.1%
+ko x1        ko 360_serif         49.3%
+ko x1        ko 360_yellow        74.7%
+ko x1        ko 480_nanum         98.1%
+ko x1        ko 480_outline       89.9%
+ko x1        ko 480_plaindark     93.7%
+ko x1        ko 480_serif         91.1%
+ko x1        ko 480_yellow        88.0%
+ko x2        en 360_nanum         97.9%
+ko x2        en 360_outline       94.0%
+ko x2        en 360_plaindark     97.5%
+ko x2        en 360_serif          4.3%
+ko x2        en 360_yellow        88.2%
+ko x2        en 480_nanum         99.7%
+ko x2        en 480_outline       95.3%
+ko x2        en 480_plaindark     98.6%
+ko x2        en 480_serif         63.8%
+ko x2        en 480_yellow        86.6%
+ko x2        ja 360_nanum          8.9%
+ko x2        ja 360_outline        8.0%
+ko x2        ja 360_plaindark      7.0%
+ko x2        ja 360_serif          1.4%
+ko x2        ja 360_yellow         6.4%
+ko x2        ja 480_nanum          8.3%
+ko x2        ja 480_outline        3.7%
+ko x2        ja 480_plaindark      3.9%
+ko x2        ja 480_serif          3.4%
+ko x2        ja 480_yellow         2.4%
+ko x2        ko 360_nanum         93.0%
+ko x2        ko 360_outline       78.6%
+ko x2        ko 360_plaindark     95.3%
+ko x2        ko 360_serif         58.3%
+ko x2        ko 360_yellow        61.6%
+ko x2        ko 480_nanum         96.2%
+ko x2        ko 480_outline       81.9%
+ko x2        ko 480_plaindark     97.6%
+ko x2        ko 480_serif         57.7%
+ko x2        ko 480_yellow        69.4%
+ko x3        en 360_nanum         94.9%
+ko x3        en 360_outline       77.4%
+ko x3        en 360_plaindark     94.0%
+ko x3        en 360_serif          6.8%
+ko x3        en 360_yellow        69.3%
+ko x3        en 480_nanum         99.4%
+ko x3        en 480_outline       67.4%
+ko x3        en 480_plaindark     95.1%
+ko x3        en 480_serif         46.7%
+ko x3        en 480_yellow        60.4%
+ko x3        ja 360_nanum          9.5%
+ko x3        ja 360_outline        4.4%
+ko x3        ja 360_plaindark      6.4%
+ko x3        ja 360_serif          2.0%
+ko x3        ja 360_yellow         4.8%
+ko x3        ja 480_nanum         11.5%
+ko x3        ja 480_outline        2.5%
+ko x3        ja 480_plaindark      3.1%
+ko x3        ja 480_serif          0.8%
+ko x3        ja 480_yellow         3.5%
+ko x3        ko 360_nanum         94.4%
+ko x3        ko 360_outline       72.1%
+ko x3        ko 360_plaindark     96.2%
+ko x3        ko 360_serif         62.5%
+ko x3        ko 360_yellow        53.0%
+ko x3        ko 480_nanum         97.6%
+ko x3        ko 480_outline       73.8%
+ko x3        ko 480_plaindark     97.2%
+ko x3        ko 480_serif         45.4%
+ko x3        ko 480_yellow        56.6%
+phone x1     en 360_nanum         91.7%
+phone x1     en 360_outline       91.7%
+phone x1     en 360_plaindark    100.0%
+phone x1     en 360_serif         91.3%
+phone x1     en 360_yellow        91.7%
+phone x1     en 480_nanum        100.0%
+phone x1     en 480_outline       91.7%
+phone x1     en 480_plaindark    100.0%
+phone x1     en 480_serif         91.1%
+phone x1     en 480_yellow       100.0%
+phone x1     ja 360_nanum          0.0%
+phone x1     ja 360_outline        0.0%
+phone x1     ja 360_plaindark      0.0%
+phone x1     ja 360_serif          0.0%
+phone x1     ja 360_yellow         0.0%
+phone x1     ja 480_nanum          0.0%
+phone x1     ja 480_outline        0.0%
+phone x1     ja 480_plaindark      0.0%
+phone x1     ja 480_serif          0.0%
+phone x1     ja 480_yellow         0.0%
+phone x1     ko 360_nanum         99.4%
+phone x1     ko 360_outline       96.1%
+phone x1     ko 360_plaindark     99.4%
+phone x1     ko 360_serif         94.1%
+phone x1     ko 360_yellow        95.4%
+phone x1     ko 480_nanum         96.4%
+phone x1     ko 480_outline       98.8%
+phone x1     ko 480_plaindark     99.4%
+phone x1     ko 480_serif         98.2%
+phone x1     ko 480_yellow        98.1%
+
+some mistakes:
+en-US x1 en 360_nanum_en_04: It is all right, tomorrow will come -> It is all right; tomorrow will come
+en-US x1 en 360_outline_en_09: The first snow gathers by the window -> first snow gathers by the window
+en-US x1 en 360_serif_en_06: Under the trembling lamp, the two of us -> dlJncler trembling lantp, the L\VOtoØus
+en-US x1 en 360_yellow_en_05: Do not fade, just stay like this -> Do not ade, just stay like this
+en-US x1 en 480_outline_en_05: Do not fade, just stay like this -> IDo not fade, jyst stay like this
+en-US x1 en 480_serif_en_09: The first snow gathers by the window -> The first snow gathers bv the window
+en-US x1 ja 360_nanum_ja_00: 君の声が聞こえる この夜の果てで -> 
+en-US x1 ja 360_outline_ja_08: 忘れてた名前を呼んでみる -> 
+en-US x1 ja 360_serif_ja_04: 大丈夫 明日はまた来るから -> 
+en-US x1 ja 480_nanum_ja_00: 君の声が聞こえる この夜の果てで -> 01
+en-US x1 ja 480_outline_ja_08: 忘れてた名前を呼んでみる -> 
+en-US x1 ja 480_serif_ja_04: 大丈夫 明日はまた来るから -> 
+en-US x1 ko 360_nanum_en_00: 너의 목소리가 들려와 이 밤의 끝에서 -> -E-011Åi
+en-US x1 ko 360_outline_ja_05: 사라지지 마 이대로 있어 줘 -> .1ql
+en-US x1 ko 360_serif_en_10: 숨을 삼킨 채 널 바라봤어 -> II mdllloobdl atm
+en-US x1 ko 480_nanum_en_00: 너의 목소리가 들려와 이 밤의 끝에서 -> 01
+en-US x1 ko 480_outline_ja_05: 사라지지 마 이대로 있어 줘 -> 9201 5-1
+en-US x1 ko 480_serif_en_10: 숨을 삼킨 채 널 바라봤어 -> 
+en-US x2 en 360_outline_en_01: We were laughing without knowing why -> We were laughing without k-nöwjpgwhy
+en-US x2 en 360_serif_en_00: I can hear your voice at the edge of the night -> can at cCfåg
+en-US x2 en 360_serif_en_08: Calling out a name I had forgotten -> ngo amie
+en-US x2 en 360_yellow_en_07: I folded the wet umbrella and ran -> I wet umbrella and ran
+en-US x2 en 480_outline_en_11: Still warm after the dream was gone -> Still warm after theAream was gone
+en-US x2 en 480_serif_en_08: Calling out a name I had forgotten -> Calling out a name I had forgotten*
+en-US x2 ja 360_nanum_ja_00: 君の声が聞こえる この夜の果てで -> L-121 01
+en-US x2 ja 360_outline_ja_08: 忘れてた名前を呼んでみる -> 
+en-US x2 ja 360_serif_ja_04: 大丈夫 明日はまた来るから -> 
+en-US x2 ja 480_nanum_ja_00: 君の声が聞こえる この夜の果てで -> 01
+en-US x2 ja 480_outline_ja_08: 忘れてた名前を呼んでみる -> omg
+en-US x2 ja 480_serif_ja_04: 大丈夫 明日はまた来るから -> 
+en-US x2 ko 360_nanum_en_00: 너의 목소리가 들려와 이 밤의 끝에서 -> L-121
+en-US x2 ko 360_outline_ja_05: 사라지지 마 이대로 있어 줘 -> 
+en-US x2 ko 360_serif_en_10: 숨을 삼킨 채 널 바라봤어 -> I Inel GI brea!tlln atmol IO) (i) ad u
+en-US x2 ko 480_nanum_en_00: 너의 목소리가 들려와 이 밤의 끝에서 -> 01
+en-US x2 ko 480_outline_ja_05: 사라지지 마 이대로 있어 줘 -> 
+en-US x2 ko 480_serif_en_10: 숨을 삼킨 채 널 바라봤어 -> I held mv breath and looked at vou
+en-US x3 en 360_nanum_en_10: I held my breath and looked at you -> I held my breath •and looked at you
+en-US x3 en 360_serif_en_02: Even if I reach my hand out again -> 
+en-US x3 en 360_serif_en_11: Still warm after the dream was gone -> 
+en-US x3 en 480_outline_en_00: I can hear your voice at the edge of the night -> I can he@r your voice atttheledge of tme niÉht
+en-US x3 en 480_serif_en_00: I can hear your voice at the edge of the night -> I can h
+en-US x3 en 480_serif_en_10: I held my breath and looked at you -> I held mv breath and looked at vou
+en-US x3 ja 360_nanum_ja_00: 君の声が聞こえる この夜の果てで -> L-121 01
+en-US x3 ja 360_outline_ja_08: 忘れてた名前を呼んでみる -> 
+en-US x3 ja 360_serif_ja_04: 大丈夫 明日はまた来るから -> 
+en-US x3 ja 480_nanum_ja_00: 君の声が聞こえる この夜の果てで -> L-igl 01
+en-US x3 ja 480_outline_ja_08: 忘れてた名前を呼んでみる -> 
+en-US x3 ja 480_serif_ja_04: 大丈夫 明日はまた来るから -> LI 01 @ EL
+en-US x3 ko 360_nanum_en_00: 너의 목소리가 들려와 이 밤의 끝에서 -> 01
+en-US x3 ko 360_outline_ja_05: 사라지지 마 이대로 있어 줘 -> 
+en-US x3 ko 360_serif_en_10: 숨을 삼킨 채 널 바라봤어 -> I In eld brea tila atmol IO(s) ked a t
+en-US x3 ko 480_nanum_en_00: 너의 목소리가 들려와 이 밤의 끝에서 -> L-lgl 01
+en-US x3 ko 480_outline_ja_05: 사라지지 마 이대로 있어 줘 -> 
+en-US x3 ko 480_serif_en_10: 숨을 삼킨 채 널 바라봤어 -> I held mv breath and looked at vou
+ja x1 en 360_nanum_en_00: I can hear your voice at the edge of the night -> lcan hearyourvoice atthe edgeofthe night
+ja x1 en 360_outline_en_08: Calling out a name I had forgotten -> Callingout a name ー had forgotten
+ja x1 en 360_serif_en_05: Do not fade, just stay like this -> ス ◎ 14 皂 可
+ja x1 en 360_yellow_en_08: Calling out a name I had forgotten -> 望 0 屠 号 邑 引
+ja x1 en 480_outline_en_07: I folded the wet umbrella and ran -> lfoldedthewetumbrella and ran
+ja x1 en 480_serif_en_05: Do not fade, just stay like this -> DO not fade. just stav like this
+ja x1 ja 360_nanum_ja_06: 揺れる灯りの下で二人 -> 揺 れ る 灯 り の 下 で ニ 人
+ja x1 ja 360_outline_ja_09: 窓の外には初雪が積もり -> 窓 の 外 に は 初 雪 分 積 も り
+ja x1 ja 360_serif_ja_04: 大丈夫 明日はまた来るから -> ツ ま 明 日 は ま た 来 る ら
+ja x1 ja 360_yellow_ja_02: もう一度手を伸ばしても -> も う - 度 手 - 伸 ば し て も
+ja x1 ja 480_outline_ja_00: 君の声が聞こえる この夜の果てで -> 君 の 声 が 聞 こ え る こ の 夜 の 果 て で ・
+ja x1 ja 480_serif_ja_01: 何も知らないまま笑っていた -> 側 も 知 ら な い ま ま っ て い た
+ja x1 ko 360_nanum_en_00: 너의 목소리가 들려와 이 밤의 끝에서 -> 号 丕 引 フ ト 琶 引 OI 召 因
+ja x1 ko 360_outline_ja_05: 사라지지 마 이대로 있어 줘 -> ヲ L 凵 呈 ロ
+ja x1 ko 360_serif_en_10: 숨을 삼킨 채 널 바라봤어 -> 
+ja x1 ko 480_nanum_en_00: 너의 목소리가 들려와 이 밤의 끝에서 -> 目 号 丕 引 フ ト 号 己 ト 習 OI 囚
+ja x1 ko 480_outline_ja_05: 사라지지 마 이대로 있어 줘 -> 引 L 刈 r-il ロ 桓
+ja x1 ko 480_serif_en_10: 숨을 삼킨 채 널 바라봤어 -> 舍 暑 烈 刺 鬯 日 ト 己 ト ⅵ
+ja x2 en 360_nanum_en_00: I can hear your voice at the edge of the night -> lcan hear yourvoice at the edge ofthe night
+ja x2 en 360_outline_en_08: Calling out a name I had forgotten -> Calling out•nam ・ e ー had forgot'ten
+ja x2 en 360_serif_en_03: You drift away like the light of a star -> 暑 料 引 望 可 オ
+ja x2 en 360_yellow_en_04: It is all right, tomorrow will come -> は is allright,tomorrow willcome
+ja x2 en 480_outline_en_02: Even if I reach my hand out again -> Even ifi reach 、 my hand outagain
+ja x2 en 480_serif_en_00: I can hear your voice at the edge of the night -> I can hearvour voice at the edge Ofthe night 、
+ja x2 ja 360_nanum_ja_06: 揺れる灯りの下で二人 -> 揺 れ る 灯 り の 下 で ニ 人
+ja x2 ja 360_outline_ja_11: 夢から覚めても暖かかった -> 夢 当 ら 覚 め て も 暖 か か っ た
+ja x2 ja 360_serif_ja_06: 揺れる灯りの下で二人 -> 当 灯 り の 下 で ニ 人
+ja x2 ja 360_yellow_ja_05: 消えないで このままでいて -> 消 え な い て こ の ま ま て い て
+ja x2 ja 480_outline_ja_04: 大丈夫 明日はまた来るから -> 大 丈 明 日 は ま た 来 る か ら
+ja x2 ja 480_serif_ja_09: 窓の外には初雪が積もり -> 窓 の 外 に ば 初 雪 が 積 も り
+ja x2 ko 360_nanum_en_00: 너의 목소리가 들려와 이 밤의 끝에서 -> l--121 号 丕 引 フ ト 琶 閂 OI 望 召 因
+ja x2 ko 360_outline_ja_05: 사라지지 마 이대로 있어 줘 -> タ 网 L 刈 呈 呈 ロ 回 に
+ja x2 ko 360_serif_en_10: 숨을 삼킨 채 널 바라봤어 -> Ⅱ ー 曲 Ⅱ ◎ ⑩ 魍
+ja x2 ko 480_nanum_en_00: 너의 목소리가 들려와 이 밤의 끝에서 -> 目 望 号 丕 引 フ ト 号 己 ト 01 望 習 囚
+ja x2 ko 480_outline_ja_05: 사라지지 마 이대로 있어 줘 -> ヲ L ト 0 同 弖 ロ 回 に
+ja x2 ko 480_serif_en_10: 숨을 삼킨 채 널 바라봤어 -> 判 刔 劇 ー
+ja x3 en 360_nanum_en_00: I can hear your voice at the edge of the night -> lcan hear yourvoice atthe edge ofthe night
+ja x3 en 360_outline_en_11: Still warm after the dream was gone -> - ,. -.... ー ざ e 「 the dream was gone
+ja x3 en 360_serif_en_03: You drift away like the light of a star -> 響 引 可 料 オ
+ja x3 en 360_yellow_en_08: Calling out a name I had forgotten -> 
+ja x3 en 480_outline_en_07: I folded the wet umbrella and ran -> lfoldedthewetumbrella and ran
+ja x3 en 480_serif_en_05: Do not fade, just stay like this -> DO not fade, just stav like tlmis
+ja x3 ja 360_nanum_ja_06: 揺れる灯りの下で二人 -> 揺 れ る 灯 り の 下 で ニ 人
+ja x3 ja 360_outline_ja_11: 夢から覚めても暖かかった -> 夢 カ 当 め て も 暖 か か っ た
+ja x3 ja 360_serif_ja_08: 忘れてた名前を呼んでみる -> 皹 て た 名 前 を 呼 ん で み る
+ja x3 ja 360_yellow_ja_06: 揺れる灯りの下で二人 -> 人 引
+ja x3 ja 480_outline_ja_04: 大丈夫 明日はまた来るから -> , 大 丈 夫 明 日 は ま た 来 る か ら
+ja x3 ja 480_serif_ja_04: 大丈夫 明日はまた来るから -> 明 日 は ま る か ら
+ja x3 ko 360_nanum_en_00: 너의 목소리가 들려와 이 밤의 끝에서 -> 目 望 号 丕 引 フ ト 号 引 01 望 普 因
+ja x3 ko 360_outline_ja_05: 사라지지 마 이대로 있어 줘 -> ヲ 网 L 刈 呈 ロ 回 叩
+ja x3 ko 360_serif_en_10: 숨을 삼킨 채 널 바라봤어 -> 
+ja x3 ko 480_nanum_en_00: 너의 목소리가 들려와 이 밤의 끝에서 -> 目 望 号 丕 引 フ ト 号 己 ト 望 習 囚
+ja x3 ko 480_outline_ja_05: 사라지지 마 이대로 있어 줘 -> ヲ L ト 0 刈 ロ
+ja x3 ko 480_serif_en_10: 숨을 삼킨 채 널 바라봤어 -> 婦 劇 ー
+ko x1 en 360_nanum_en_03: You drift away like the light of a star -> You drift away like the light a Starv
+ko x1 en 360_outline_en_10: I held my breath and looked at you -> | held my breath and looked at you
+ko x1 en 360_serif_en_03: You drift away like the light of a star -> 않는 법이지 가
+ko x1 en 360_yellow_en_05: Do not fade, just stay like this -> 사라지지 10h이대로 있어 줘
+ko x1 en 480_outline_en_07: I folded the wet umbrella and ran -> | folded the wet umbrella and ran
+ko x1 en 480_serif_en_05: Do not fade, just stay like this -> DO not fade. just stav like this
+ko x1 ja 360_nanum_ja_00: 君の声が聞こえる この夜の果てで -> 君D芦力(誾Z元3 : 0夜D-*TT
+ko x1 ja 360_outline_ja_08: 忘れてた名前を呼んでみる -> 잊었던 이름을 물러 보네 :
+ko x1 ja 360_serif_ja_04: 大丈夫 明日はまた来るから -> ~珥旦魅볌\甕晷수b
+ko x1 ja 480_nanum_ja_00: 君の声が聞こえる この夜の果てで -> 君Ø芦力s聞ä-元경 ZØ夜Ø果-cæ
+ko x1 ja 480_outline_ja_08: 忘れてた名前を呼んでみる -> 잊었던 이름을 불러 보네
+ko x1 ja 480_serif_ja_04: 大丈夫 明日はまた来るから -> 괜찮아 내일은 또 올 테니까
+ko x1 ko 360_nanum_en_00: 너의 목소리가 들려와 이 밤의 끝에서 -> 너의 목소리가 들려와 이 방의 끝에서
+ko x1 ko 360_outline_ja_04: 괜찮아 내일은 또 올 테니까 -> 팬찮아 내일은 또 크 테니까
+ko x1 ko 360_serif_en_06: 흔들리는 불빛 아래 우리 둘 -> 혼들리는 불빛 아래 우리 들
+ko x1 ko 360_yellow_en_08: 잊었던 이름을 불러 보네 -> 잊었던 이름을 물러 보네
+ko x1 ko 480_outline_en_04: 괜찮아 내일은 또 올 테니까 -> 괜찮아 내일은 뙤올 테니까
+ko x1 ko 480_serif_ja_01: 아무것도 모른 채로 웃고 있었지 -> 아무것되모른 채로 웃고 있었자
+ko x2 en 360_nanum_en_00: I can hear your voice at the edge of the night -> | can hear voice at the edge ofthe night
+ko x2 en 360_plaindark_en_04: It is all right, tomorrow will come -> lt is all right, tomorrow will come
+ko x2 en 360_serif_en_06: Under the trembling lamp, the two of us -> afo
+ko x2 en 360_yellow_en_07: I folded the wet umbrella and ran -> I wet umbrella and ran
+ko x2 en 480_outline_en_11: Still warm after the dream was gone -> Still warm after theAreanwas gone
+ko x2 en 480_serif_en_09: The first snow gathers by the window -> The first snow gatheres bv the window
+ko x2 ja 360_nanum_ja_00: 君の声が聞こえる この夜の果てで -> 君Ø芦力〈聞Z元경 ZØ夜Ø*TT
+ko x2 ja 360_outline_ja_08: 忘れてた名前を呼んでみる -> 우ti흐fi후名前츈呼/;oTd,경
+ko x2 ja 360_serif_ja_04: 大丈夫 明日はまた来るから -> ~羽圖毬별쳡甕3수b
+ko x2 ja 480_nanum_ja_00: 君の声が聞こえる この夜の果てで -> 君Ø庫力〈聞Z兒경 CØ夜Ø果TT
+ko x2 ja 480_outline_ja_08: 忘れてた名前を呼んでみる -> 忘才1Ttc名前룬呼缶T구,경
+ko x2 ja 480_serif_ja_04: 大丈夫 明日はまた来るから -> 괜합아 내입은 을 데니까
+ko x2 ko 360_nanum_en_00: 너의 목소리가 들려와 이 밤의 끝에서 -> 너의 목소리가 들려와 이 방의 끝에서
+ko x2 ko 360_outline_ja_09: 창밖엔 첫눈이 쌓이고 -> 자바에 처누이 쌓이고
+ko x2 ko 360_serif_ja_03: 토도카나이 호시노 히카리 -> -뙤 호시노 헤카리
+ko x2 ko 360_yellow_ja_05: 키에나이데 코노 마마데 -> 키에나의에 코노 마마데
+ko x2 ko 480_outline_en_11: 꿈에서 깬 뒤에도 따뜻했던 -> 꿈에서IE깬뛰에되따뜻했던
+ko x2 ko 480_serif_ja_03: 닿지 않는 별빛처럼 멀어져 가 -> 토도카나이 호시노 하가리
+ko x3 en 360_nanum_en_02: Even if I reach my hand out again -> reach my hand out again
+ko x3 en 360_plaindark_en_00: I can hear your voice at the edge of the night -> | can hear voice at the edge ofthe night
+ko x3 en 360_serif_en_04: It is all right, tomorrow will come -> 괜우十 내일은 대니까
+ko x3 en 360_yellow_en_08: Calling out a name I had forgotten -> 잊혔다ㆍ이츝흘 불러 보네
+ko x3 en 480_outline_en_09: The first snow gathers by the window -> The first 훼ow gathers by the window
+ko x3 en 480_serif_en_08: Calling out a name I had forgotten -> qCalling out a name I had forgotten
+ko x3 ja 360_nanum_ja_00: 君の声が聞こえる この夜の果てで -> 君Ø庫力〈間:元경 ZØ夜Ø果TT
+ko x3 ja 360_outline_ja_08: 忘れてた名前を呼んでみる -> té名 前 쪅1呼/CT
+ko x3 ja 360_serif_ja_04: 大丈夫 明日はまた来るから -> ~明圁毬별쳡甕3수b
+ko x3 ja 480_nanum_ja_00: 君の声が聞こえる この夜の果てで -> 君Ø庫力〈聞Zi경 CØ夜Ø果TT
+ko x3 ja 480_outline_ja_08: 忘れてた名前を呼んでみる -> 잊았던!이름을%불레보네
+ko x3 ja 480_serif_ja_04: 大丈夫 明日はまた来るから -> 내입은 을 데니까
+ko x3 ko 360_nanum_en_00: 너의 목소리가 들려와 이 밤의 끝에서 -> 너의 목소리가 들려와 이 방의 끝에서
+ko x3 ko 360_outline_ja_08: 잊었던 이름을 불러 보네 -> - 잊었던1이름을 물러 보네
+ko x3 ko 360_serif_ja_03: 토도카나이 호시노 히카리 -> -나이 호시노 히카리
+ko x3 ko 360_yellow_ja_05: 사라지지 마 이대로 있어 줘 -> 키에나이데 코노 마마데P=
+ko x3 ko 480_outline_ja_06: 흔들리는 불빛 아래 우리 둘 -> 
+ko x3 ko 480_serif_ja_06: 흔들리는 불빛 아래 우리 둘 -> ~는부및 우리 들
+phone x1 en 360_nanum_en_04: It is all right, tomorrow will come -> 괜찮아 내일은 또 올 테니까
+phone x1 en 360_outline_en_09: The first snow gathers by the window -> 창밖엔 첫눈이 쌓이고
+phone x1 en 360_serif_en_03: You drift away like the light of a star -> 닿지 않는 별빛처럼 멀어져 가
+phone x1 en 360_serif_en_05: Do not fade, just stay like this -> Do not fade, just stay Iike this
+phone x1 en 360_yellow_en_03: You drift away like the light of a star -> 닿지 않는 별빛처럼 멀어져 가
+phone x1 en 480_outline_en_03: You drift away like the light of a star -> 닿지 않는 별빛처럼 멀어져 가
+phone x1 ja 360_nanum_ja_00: 君の声が聞こえる この夜の果てで -> 너의 목소리가 들려와 이 밤의 끝에서
+phone x1 ja 360_outline_ja_08: 忘れてた名前を呼んでみる -> 잊었던 이름을 불러 보네
+phone x1 ja 360_serif_ja_04: 大丈夫 明日はまた来るから -> 괜찮아 내일은 또 을 테니까
+phone x1 ja 480_nanum_ja_00: 君の声が聞こえる この夜の果てで -> 너의 목소리가 들려와 이 밤의 끝에서
+phone x1 ja 480_outline_ja_08: 忘れてた名前を呼んでみる -> 잊었던 이름을 불러 보네
+phone x1 ja 480_serif_ja_04: 大丈夫 明日はまた来るから -> 괜찮아 내일은 또 올 테니까
+phone x1 ko 360_nanum_en_11: 꿈에서 깬 뒤에도 따뜻했던 -> 꿈에서 팬 뒤에도 따뜻했던
+phone x1 ko 360_plaindark_ja_11: 꿈에서 깬 뒤에도 따뜻했던 -> 꿈에서 팬 뒤에도 따뜻했던
+phone x1 ko 360_serif_ja_07: 젖은 우산을 접고 뛰었어 -> 것은 우산을 접고 뛰었어
+phone x1 ko 360_yellow_ja_07: 젖은 우산을 접고 뛰었어 -> 것은 우산을 접고 뛰었어
+phone x1 ko 480_outline_ja_05: 사라지지 마 이대로 있어 줘 -> 사라지지 마 이대로 있어 쥐
+phone x1 ko 480_serif_en_11: 꿈에서 깬 뒤에도 따뜻했던 -> 꿈에서 갠 뒤에도 따뜻했던
