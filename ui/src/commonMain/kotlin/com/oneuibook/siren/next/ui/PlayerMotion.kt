@@ -13,6 +13,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import com.oneuibook.siren.next.browse.PAGES_AS_PICTURES
 import com.oneuibook.siren.next.browse.PageFlow
+import com.oneuibook.siren.next.look.Moving
 import com.oneuibook.siren.next.state.Panel
 import com.oneuibook.siren.next.state.Progress
 import kotlinx.coroutines.CancellationException
@@ -73,7 +74,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
         val moves = from != to; val rests = velocity == null && (from == 0f || from == 1f)
         // (what can wait does, look/Moving; the player comes over the pages as it opens or takes the whole window)
         val covers = moves && to > from && (a === open || a === expand)
-        if (moves) com.oneuibook.siren.next.look.Moving.begin(covers)
+        if (moves) Moving.begin(covers)
         val me = Any()
         var m = 0L
         try {
@@ -88,7 +89,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
             a.animateTo(to, springOf(a), initialVelocity = v) { if (making === me && value != from) making = null }
         } finally {
             if (making === me) making = null
-            if (moves) com.oneuibook.siren.next.look.Moving.end(covers)
+            if (moves) Moving.end(covers)
             com.oneuibook.siren.next.ci.FrameStats.moveEnded(m)
         }
     }
@@ -147,15 +148,60 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     private var early by mutableStateOf(false)
     private var aheadJob: kotlinx.coroutines.Job? = null
 
-    /** A finger is down on the music bar: the player may open next ([ahead]). */
+    /**
+     * What goes with the player's way is the picture it is on it: as the way is made ready ([ahead]), and from the finger's
+     * touch of the music bar until the way starts ([drawAhead]). Let go of between the two, the pictures were made again on
+     * the first step of a drag (docs/STUTTER_ROUND3_PLAN.md U3).
+     */
+    val pictured: Boolean get() = ahead || kept
+    /** From the finger's touch until the way starts. */
+    private var kept by mutableStateOf(false)
+    /** The finger is on the music bar. */
+    private var touched by mutableStateOf(false)
+    /** The player is on its way out of the music bar, or made ready for it. */
+    private val leaves: Boolean get() = making != null || open.value > 0f
+
+    /** A finger is down on the music bar: the player may open next ([ahead]). Lifted it says so with [touchOver]. */
     fun drawAhead() {
-        if (open.value > 0f || open.isRunning || aheadJob?.isActive == true || com.oneuibook.siren.next.look.Without.AHEAD.now) return
+        touched = true
+        if (leaves || open.isRunning || aheadJob?.isActive == true || com.oneuibook.siren.next.look.Without.AHEAD.now) return
         aheadJob = scope.launch {
             val m = com.oneuibook.siren.next.ci.FrameStats.moveBegan("player drawn ahead")
-            early = true
-            // (the first is given as this frame, or the next, begins, the second as the one after it does: one is drawn)
-            try { repeat(2) { androidx.compose.runtime.withFrameNanos { } } } finally { early = false; com.oneuibook.siren.next.ci.FrameStats.moveEnded(m) }
+            early = true; kept = true
+            try {
+                // (the first is given as this frame, or the next, begins, the second as the one after it does: one is drawn)
+                try { repeat(2) { withFrameNanos { } } } finally { early = false; com.oneuibook.siren.next.ci.FrameStats.moveEnded(m) }
+                // (its pictures stay as it goes back under the window's foot: there it takes no touch meant for the pages)
+                var lifted = 0L
+                while (!leaves) {
+                    if (touched) { snapshotFlow { !touched || leaves }.first { it }; lifted = 0L }
+                    else if (withFrameNanos { now -> if (lifted == 0L) lifted = now; now - lifted >= KEEP_NS }) break
+                }
+            } finally { kept = false }
         }
+    }
+
+    /** The finger has left the music bar, with a way of the player's or without. */
+    fun touchOver() { touched = false }
+
+    /** The pages under the player standing open are drawn, unseen, and stay the picture they are on its way ([keepPages]). */
+    var pagesKept by mutableStateOf(false)
+        private set
+
+    /**
+     * Runs while the player is on the screen over the pages: once it stands open and nothing moves, they are drawn under it
+     * ([pagesKept]) and stay so until it leaves. They were drawn for the first time as it was asked to shut, and it waited
+     * for them for as long as it may ([ready]; docs/STUTTER_ROUND3_PLAN.md U2).
+     */
+    suspend fun keepPages() {
+        try {
+            snapshotFlow { open.value >= 1f }.collectLatest { stands ->
+                pagesKept = false
+                if (!stands || !PAGES_AS_PICTURES) return@collectLatest
+                do Moving.rest() while (!Moving.resting)
+                pagesKept = true
+            }
+        } finally { pagesKept = false }
     }
 
     private fun springOf(a: Animatable<Float, *>) = if (a === sheet || a === lyrics) PANEL_SPRING else PLAYER_SPRING
@@ -180,7 +226,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
         if (held !== a) heldOpen = a.targetValue >= 1f
         held = a; heldAt = there
         com.oneuibook.siren.next.ci.FrameStats.moveTouched(nameOf(a, null))
-        com.oneuibook.siren.next.look.Moving.step()
+        Moving.step()
         return scope.launch { a.snapTo(there) }
     }
 
@@ -467,6 +513,8 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
         private const val VIDEO_IN_MS = 320
         /** What the player drawn ahead shows of itself ([ahead]): one step of 255, which is drawn and which no eye sees. */
         const val AHEAD_ALPHA = 1f / 255f
+        /** How long the pictures made for a finger on the music bar stay once it has left without a way ([drawAhead]). */
+        const val KEEP_NS = 300_000_000L
         /** The longest wait after the tap; then the player goes as it is ([ready]; docs/PLAYER_STUTTER_PLAN.md T1, the plan's pick). */
         const val LIMIT_NS = 100_000_000L
     }

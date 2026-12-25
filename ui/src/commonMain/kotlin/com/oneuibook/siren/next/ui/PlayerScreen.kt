@@ -259,7 +259,7 @@ fun PlayerScreen(
     val lay = layoutAt(progress, share, wideHeld)
     val way = remember(motion, lay, win, spot, alone) { androidx.compose.runtime.derivedStateOf { Layout.opening(lay, win, motion.open.value.coerceIn(0f, 1f), spot, alone) } }
     val steps = remember(way) { OpenSteps(way, { motion.open.value }, win) { motion.ahead } }
-    val onWay = remember(steps, motion) { { steps.moves || motion.ahead } }
+    val onWay = remember(steps, motion) { { steps.moves || motion.pictured } }
     // (자가 진단: the player as it is drawn now, read when a run asks)
     val wayNow by androidx.compose.runtime.rememberUpdatedState(way)
     val winShown by androidx.compose.runtime.rememberUpdatedState(win)
@@ -385,12 +385,14 @@ fun PlayerScreen(
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         // (the pages' width once the player stands beside them: on its way open they move what would jump then, b42)
         val pagesBeside = remember(win, share, splits) { if (splits) Layout.compute(win, com.oneuibook.siren.next.state.Progress(open = 1f), share).pages?.w ?: 0f else 0f }
+        // (beside them there is nothing to wait for)
+        if (keepPages && !splits) androidx.compose.runtime.LaunchedEffect(motion) { motion.keepPages() }
         Own {
             val at = steps.pages
             if (at != null || keepPages && !com.oneuibook.siren.next.look.Without.PAGE_UNDER.now) {
                 val box = at ?: win.box
                 val place = remember(box) { Modifier.place(box) }
-                Box(Modifier.placedWhen(at != null)) { pages(place, pagesBeside) }
+                Box(Modifier.underWhole(at != null) { motion.pagesKept }) { pages(place, pagesBeside) }
             }
         }
         // (3.8.1: how light the player is behind the status bar and ⋮, and the split view's veil for the light pane)
@@ -1807,6 +1809,15 @@ internal fun queueList(app: SirenApp, s: com.oneuibook.siren.next.state.PlayerSt
 /** Measured, and placed only when [on]: what is made ready ahead is not drawn, takes no touch and is not read out. */
 private fun Modifier.placedWhen(on: Boolean): Modifier =
     this.layout { m, c -> val p = m.measure(c); layout(p.width, p.height) { if (on) p.place(0, 0) } }.then(if (on) Modifier else Modifier.clearAndSetSemantics { })
+
+/**
+ * The pages, [there] for the eye or under the player standing open over all of them. There they are only made ([placedWhen]);
+ * [kept], they are drawn too, with nothing of it let through: the picture they are on the player's way ([pictureWhile]) is
+ * made then, stays while it is drawn at all, and nothing of it is put on the screen.
+ */
+private fun Modifier.underWhole(there: Boolean, kept: () -> Boolean): Modifier =
+    this.layout { m, c -> val p = m.measure(c); layout(p.width, p.height) { if (there || kept()) p.place(0, 0) } }
+        .then(if (there) Modifier else Modifier.clearAndSetSemantics { }.drawWithContent { clipRect(0f, 0f, 0f, 0f) { this@drawWithContent.drawContent() } })
 
 /** The lyrics page's title row beside the cover's thumbnail: title, artist, ＋ (⋮ is the player's own); a tap closes the lyrics. */
 @Composable

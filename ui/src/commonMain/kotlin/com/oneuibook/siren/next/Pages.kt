@@ -72,12 +72,16 @@ internal fun Pages(
     rowRoom: Float? = null,
     /** A finger went down on the music bar. */
     miniDown: () -> Unit = {},
+    /** That finger is gone again. */
+    miniUp: () -> Unit = {},
     /** How far the player that comes over the pages is open ([UnderPlayer]; read as they are drawn); 0 where it stands beside them. */
     under: () -> Float = { 0f },
     /** Nothing behind the pages moves by itself (the glow of home's ground does not breathe). */
     still: Boolean = false,
     /** It is made ready to come over them, or to leave them ([com.oneuibook.siren.next.ui.PlayerMotion.ahead]): they are as they will be on its way. */
     ready: () -> Boolean = { false },
+    /** They are the picture they are on that way, though it does not start now ([com.oneuibook.siren.next.ui.PlayerMotion.pictured], [com.oneuibook.siren.next.ui.PlayerMotion.pagesKept]). */
+    pictured: () -> Boolean = ready,
     openPlayer: () -> Unit,
 ) {
     val m = app.browse
@@ -154,7 +158,7 @@ internal fun Pages(
             com.oneuibook.siren.next.browse.LocalNowPlaying provides com.oneuibook.siren.next.browse.nowPlaying(m.opening, s.track?.id?.value, s.playback.playing,
                 s.track?.let { com.oneuibook.siren.next.ytm.YtmFallback.standsFor(it.id.value) })) {
             val pagePad = remember(barH, raise, dens) { com.oneuibook.siren.next.browse.FootPadding { barH.dp + with(dens) { raise().toDp() } } }
-            BrowseHost(m, actions, Modifier.fillMaxSize().glassSource(backdrop).underPlayer(under).pictureWhile(com.oneuibook.siren.next.look.Without.PAGE_PICTURE) { ready() || under().let { it > 0f && it < 1f } }.nestedScroll(fold),
+            BrowseHost(m, actions, Modifier.fillMaxSize().glassSource(backdrop).underPlayer(under).pictureWhile(com.oneuibook.siren.next.look.Without.PAGE_PICTURE) { pictured() || under().let { it > 0f && it < 1f } }.nestedScroll(fold),
                 padding = pagePad, field = fieldPlace, cover = cover, sheets = false,
                 // (2.5.1 A-1: home's glow rests while the full player covers the pages; beside them, in the split, it goes on.
                 // ALBUM_STUTTER_PLAN S2: from the first step of the player's way on)
@@ -164,7 +168,7 @@ internal fun Pages(
         top?.invoke(this, backdrop)
         if (bar) BottomBar(app, m, if (stand != null) win.w else w, h, barFold, foot, tablet, openPlayer,
             if (stand != null) Modifier else Modifier.pageStart(head).offset { androidx.compose.ui.unit.IntOffset(0, -raise()) }, showMusic = music, windowW = if (stand != null) win.w else room,
-            onOpenDrag = lift, onOpenRelease = letGo, backdrop = backdrop, miniCovered = barCovered, onMiniDown = miniDown, sink = { UnderPlayer.sink(under()) }, seen = seen,
+            onOpenDrag = lift, onOpenRelease = letGo, backdrop = backdrop, miniCovered = barCovered, onMiniDown = miniDown, onMiniUp = miniUp, sink = { UnderPlayer.sink(under()) }, seen = seen,
             stand = stand, raise = raise)
     }
 }
