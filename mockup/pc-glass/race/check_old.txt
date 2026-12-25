@@ -1,0 +1,47 @@
+== 1
+drawn by: DIRECT3D, Microsoft Basic Render Driver; the card was lost 2 times: removed (0x887a0005)
+start 1: java 237, libraries 241, settings 1034, library 1070, players 1092, window 1400, own songs 1415, first page 1446, YouTube answered 138463 ms; classes read ahead: yes; the last to the first page: 1446 ms
+  page: 89 in 10 goes, middle 21.5, 95 % 200.5, longest 1162.9 ms, 21 over 31.3 (thread held 2, made 11, drawn 8)
+  scroll: 17 in 1 goes, middle 19.0, 95 % 48.0, longest 47.7 ms, 4 over 31.3 (thread held 0, made 0, drawn 4)
+spotify's web page: page there, 1 made, canvas ok none (), refused hosts example.com
+  browse a page: HTTP 200, signed out, musicDescriptionShelf 1, 73 ms
+  browse a page: HTTP 200, signed out, musicDescriptionShelf 1, 66 ms
+  browse next page: HTTP 200, account NOT taken, no shelves, 95 ms
+clips: opens 4, errors 0, reopened 0, surface back 0, open 0, at rest, 720x1280 as 296x526, 3.2 ms a picture (at most 73), 670 shown, 0 late, the last cover that does not move: album 1445668810: us web: no editorialVideo; us page: none on the page
+== 2
+drawn by: DIRECT3D, Microsoft Basic Render Driver; the card was lost 2 times: removed (0x887a0005)
+start 1: java 202, libraries 206, settings 924, library 958, players 975, window 1244, own songs 1263, first page 1291, YouTube answered 124183 ms; classes read ahead: yes; the last to the first page: 1291 ms
+  page: 84 in 11 goes, middle 28.5, 95 % 92.0, longest 1146.6 ms, 32 over 31.3 (thread held 2, made 9, drawn 21)
+  scroll: 16 in 1 goes, middle 16.5, 95 % 48.0, longest 47.8 ms, 3 over 31.3 (thread held 0, made 0, drawn 3)
+spotify's web page: page there, 1 made, canvas ok none (), refused hosts example.com
+  browse a page: HTTP 200, signed out, musicDescriptionShelf 1, 49 ms
+  browse a page: HTTP 200, signed out, musicDescriptionShelf 1, 47 ms
+  browse next page: HTTP 200, account NOT taken, no shelves, 59 ms
+== 3
+drawn by: DIRECT3D, Microsoft Basic Render Driver; the card was lost 2 times: removed (0x887a0005)
+start 1: java 277, libraries 285, settings 1598, library 1638, players 1656, window 2052, own songs 2073, first page 2117, YouTube answered 125435 ms; classes read ahead: yes; the last to the first page: 2117 ms
+  page: 87 in 11 goes, middle 21.0, 95 % 78.0, longest 1140.0 ms, 27 over 31.3 (thread held 1, made 10, drawn 16)
+  scroll: 17 in 1 goes, middle 16.5, 95 % 53.5, longest 53.1 ms, 2 over 31.3 (thread held 0, made 0, drawn 2)
+spotify's web page: page there, 1 made, canvas ok none (), refused hosts example.com
+  browse a page: HTTP 200, signed out, musicDescriptionShelf 1, 48 ms
+  browse a page: HTTP 200, signed out, musicDescriptionShelf 1, 49 ms
+  browse next page: HTTP 200, account NOT taken, no shelves, 59 ms
+== 4
+drawn by: DIRECT3D, Microsoft Basic Render Driver; the card was lost 2 times: removed (0x887a0005)
+start 1: java 187, libraries 191, settings 912, library 947, players 965, window 1243, own songs 1262, first page 1294, YouTube answered 124265 ms; classes read ahead: yes; the last to the first page: 1294 ms
+  page: 90 in 11 goes, middle 21.0, 95 % 84.0, longest 1144.4 ms, 24 over 31.3 (thread held 2, made 10, drawn 12)
+  scroll: 11 in 1 goes, middle 32.0, 95 % 50.5, longest 50.2 ms, 7 over 31.3 (thread held 0, made 0, drawn 7)
+spotify's web page: page there, 1 made, canvas ok none (), refused hosts example.com
+  browse a page: HTTP 200, signed out, musicDescriptionShelf 1, 62 ms
+  browse a page: HTTP 200, signed out, musicDescriptionShelf 1, 58 ms
+  browse next page: HTTP 200, account NOT taken, no shelves, 61 ms
+== 5
+drawn by: DIRECT3D, Microsoft Basic Render Driver; the card was lost 2 times: removed (0x887a0005)
+start 1: java 194, libraries 198, settings 989, library 1023, players 1043, window 1322, own songs 1342, first page 1376, YouTube answered 124327 ms; classes read ahead: yes; the last to the first page: 1376 ms
+  page: 86 in 11 goes, middle 21.0, 95 % 92.5, longest 1141.8 ms, 27 over 31.3 (thread held 1, made 9, drawn 17)
+  scroll: 11 in 1 goes, middle 31.5, 95 % 57.0, longest 56.9 ms, 6 over 31.3 (thread held 0, made 0, drawn 6)
+spotify's web page: page there, 1 made, canvas ok none (), refused hosts example.com
+  browse a page: HTTP 200, signed out, musicDescriptionShelf 1, 55 ms
+  browse a page: HTTP 200, signed out, musicDescriptionShelf 1, 52 ms
+  browse next page: HTTP 200, account NOT taken, no shelves, 65 ms
+clips: opens 4, errors 0, reopened 0, surface back 0, open 0, at rest, 720x1280 as 296x526, 2.6 ms a picture (at most 43), 671 shown, 0 late, the last cover that does not move: album 1440813508: us web: no editorialVideo; us page: none on the page
