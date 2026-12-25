@@ -1,9 +1,7 @@
 package com.oneuibook.siren.next.browse
 
-import android.content.Context
-import android.net.Uri
-import android.util.JsonReader
-import android.util.JsonToken
+import com.oneuibook.siren.next.core.JsonIn
+import com.oneuibook.siren.next.core.JsonIn.Kind
 import java.io.FilterInputStream
 import java.io.InputStream
 import java.io.InputStreamReader
@@ -13,7 +11,7 @@ import java.util.TimeZone
 import java.util.zip.ZipInputStream
 
 /**
- * Spotify's own data files, read on the phone only (2.0.0 b68 item 10 T2, item 9 F7): nothing is sent anywhere.
+ * Spotify's own data files, read on the device only (2.0.0 b68 item 10 T2, item 9 F7): nothing is sent anywhere.
  *
  * - Extended streaming history (`Streaming_History_Audio_*.json`, older `endsong_*.json`): every play since the account
  *   began, with when it ended (`ts`, UTC), how long it played (`ms_played`), the song's uri and names.
@@ -37,27 +35,14 @@ object SpotifyHistory {
 
     private fun utc(p: String) = SimpleDateFormat(p, Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
 
-    /** Reads every picked document (a ZIP or a JSON file). Off the main thread. */
-    fun read(c: Context, uris: List<Uri>): Read {
-        val parts = ArrayList<Read>()
-        for (u in uris) runCatching {
-            c.contentResolver.openInputStream(u)?.use { ins ->
-                val name = nameOf(c, u)
-                val buf = java.io.BufferedInputStream(ins)
-                buf.mark(4)
-                val zip = buf.read() == 'P'.code && buf.read() == 'K'.code
-                buf.reset()
-                parts += if (zip) readZip(buf) else readJson(name, buf)
-            }
-        }
-        return merge(parts)
+    /** One picked file, a ZIP or a JSON file by its first bytes; [name] as the user sees it. Closes [ins]. */
+    fun readFile(name: String, ins: InputStream): Read = ins.use {
+        val buf = java.io.BufferedInputStream(it)
+        buf.mark(4)
+        val zip = buf.read() == 'P'.code && buf.read() == 'K'.code
+        buf.reset()
+        if (zip) readZip(buf) else readJson(name, buf)
     }
-
-    private fun nameOf(c: Context, u: Uri): String = runCatching {
-        c.contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cur ->
-            if (cur.moveToFirst()) cur.getString(0) else null
-        }
-    }.getOrNull() ?: u.lastPathSegment.orEmpty()
 
     /** The JSON files of a ZIP. */
     fun readZip(ins: InputStream): Read {
@@ -78,31 +63,31 @@ object SpotifyHistory {
     /** One JSON file, by its shape: a list of plays, or the library (F7). [name] leaves video history out. */
     fun readJson(name: String, ins: InputStream): Read {
         if (name.contains("Video", true)) return Read(emptyList(), emptyList(), 0)
-        val r = JsonReader(InputStreamReader(ins, Charsets.UTF_8))
+        val r = JsonIn(InputStreamReader(ins, Charsets.UTF_8))
         return when (r.peek()) {
-            JsonToken.BEGIN_ARRAY -> Read(plays(r), emptyList(), 1)
-            JsonToken.BEGIN_OBJECT -> Read(emptyList(), library(r), 1)
+            Kind.ARRAY -> Read(plays(r), emptyList(), 1)
+            Kind.OBJECT -> Read(emptyList(), library(r), 1)
             else -> Read(emptyList(), emptyList(), 0)
         }
     }
 
-    private fun plays(r: JsonReader): List<Play> {
+    private fun plays(r: JsonIn): List<Play> {
         val out = ArrayList<Play>()
         val ext = utc("yyyy-MM-dd'T'HH:mm:ss'Z'")
         val short = utc("yyyy-MM-dd HH:mm")
         r.beginArray()
         while (r.hasNext()) {
-            if (r.peek() != JsonToken.BEGIN_OBJECT) { r.skipValue(); continue }
+            if (r.peek() != Kind.OBJECT) { r.skipValue(); continue }
             var ts: String? = null; var end: String? = null; var ms = -1L
             var uri = ""; var name = ""; var artist = ""; var album = ""
             r.beginObject()
             while (r.hasNext()) {
                 val k = r.nextName()
-                if (r.peek() == JsonToken.NULL) { r.nextNull(); continue }
+                if (r.peek() == Kind.NULL) { r.nextNull(); continue }
                 when (k) {
                     "ts" -> ts = r.nextString()
                     "endTime" -> end = r.nextString()
-                    "ms_played", "msPlayed" -> ms = runCatching { r.nextLong() }.getOrElse { r.skipValue(); -1L }
+                    "ms_played", "msPlayed" -> ms = r.longOrSkip() ?: -1L
                     "spotify_track_uri" -> uri = r.nextString()
                     "master_metadata_track_name", "trackName" -> name = r.nextString()
                     "master_metadata_album_artist_name", "artistName" -> artist = r.nextString()
@@ -126,18 +111,18 @@ object SpotifyHistory {
     }
 
     /** YourLibrary.json: the saved songs' track ids ("tracks": [{ "uri": "spotify:track:…" }]). */
-    private fun library(r: JsonReader): List<String> {
+    private fun library(r: JsonIn): List<String> {
         val out = ArrayList<String>()
         r.beginObject()
         while (r.hasNext()) {
-            if (r.nextName() != "tracks" || r.peek() != JsonToken.BEGIN_ARRAY) { r.skipValue(); continue }
+            if (r.nextName() != "tracks" || r.peek() != Kind.ARRAY) { r.skipValue(); continue }
             r.beginArray()
             while (r.hasNext()) {
-                if (r.peek() != JsonToken.BEGIN_OBJECT) { r.skipValue(); continue }
+                if (r.peek() != Kind.OBJECT) { r.skipValue(); continue }
                 r.beginObject()
                 while (r.hasNext()) {
                     val k = r.nextName()
-                    if (k == "uri" && r.peek() == JsonToken.STRING) r.nextString().takeIf { it.startsWith("spotify:track:") }?.let { out += it.removePrefix("spotify:track:") }
+                    if (k == "uri" && r.peek() == Kind.STRING) r.nextString().takeIf { it.startsWith("spotify:track:") }?.let { out += it.removePrefix("spotify:track:") }
                     else r.skipValue()
                 }
                 r.endObject()
