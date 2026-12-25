@@ -3,4 +3,5 @@
 <resources>
     <string name="pc_canvas">Canvas動画</string>
     <string name="pc_canvas_note">Spotifyの曲にCanvas動画があれば、カバーの代わりに大きく、音なしで再生します。YouTube Musicの曲では、Spotifyにある同じ曲の動画が出ます。1曲だけカバーで見るときは⋯メニューで切り替えます。アーティストページの動く写真もこの設定に従います。ウィンドウが見えないときや、Windowsがバッテリーを節約しているときは休みます。</string>
+    <string name="pc_storage_canvas_note">以前に再生したCanvas動画です。削除しても必要なときに再取得します。</string>
 </resources>
