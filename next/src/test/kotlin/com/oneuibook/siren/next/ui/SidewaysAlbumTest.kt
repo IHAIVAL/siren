@@ -102,8 +102,8 @@ class SidewaysAlbumTest : SidewaysPages() {
 
     private fun page(what: String, atLeast: Int, album: Boolean = true) {
         val before = look(whole)
-        // (a bar at the left is over no song)
-        val foot = bars().minOf { if (it.t > h / 2f && it.r > song(1)!!.l) it.t else h }
+        // (a bar at the right is over no song)
+        val foot = bars().minOf { if (Dock.drawn!!.stand == null && it.t > h / 2f && it.r > song(1)!!.l) it.t else h }
         val seen = songs(0f, foot)
         assertTrue("$what: songs on the first screen $seen", seen.size >= atLeast && seen.first() == 1)
         val cover = part(TAG_ALBUM_HERO); val play = play(album); val first = song(1)!!

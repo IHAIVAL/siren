@@ -184,8 +184,9 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
             // (old MainActivity: the status bar's top, the navigation bar's bottom and, apart, the gesture area's bottom)
             Insets(bars.getTop(d) / d.density, WindowInsets.navigationBars.getBottom(d) / d.density,
                 WindowInsets.mandatorySystemGestures.getBottom(d) / d.density,
-                // (the camera's hole or the three buttons at the left of a phone on its side: the bar stands beside them)
-                maxOf(WindowInsets.displayCutout.getLeft(d, LayoutDirection.Ltr), WindowInsets.navigationBars.getLeft(d, LayoutDirection.Ltr)) / d.density),
+                // (the camera's hole or the three buttons at either side of a phone on its side: the bar and the pages stand clear of them)
+                maxOf(WindowInsets.displayCutout.getLeft(d, LayoutDirection.Ltr), WindowInsets.navigationBars.getLeft(d, LayoutDirection.Ltr)) / d.density,
+                maxOf(WindowInsets.displayCutout.getRight(d, LayoutDirection.Ltr), WindowInsets.navigationBars.getRight(d, LayoutDirection.Ltr)) / d.density),
             given?.first ?: (maxOf(display.width(), display.height()) / d.density),
             given?.second ?: (minOf(display.width(), display.height()) / d.density),
             d.density,

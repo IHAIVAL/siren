@@ -588,7 +588,10 @@ object Layout {
         val sc = if (rest.w > 0f && rest.h > 0f) maxOf(pane.w / rest.w, pane.h / rest.h) else 1f
         fun shown(b: Box) = Box(pane.l + (b.l - rest.l) * sc, pane.t + (b.t - rest.t) * sc, pane.l + (b.r - rest.l) * sc, pane.t + (b.b - rest.t) * sc)
         fun laid(b: Box) = Box(rest.l + (b.l - pane.l) / sc, rest.t + (b.t - pane.t) / sc, rest.l + (b.r - pane.l) / sc, rest.t + (b.b - pane.t) / sc)
-        val cover = laid(lerp(art, shown(l.cover), (k * 1.08f).coerceIn(0f, 1f)))
+        // (from the bar standing at the right the rect grows to the left, and the cover's column is the player's left one: it
+        // goes with the rect's left edge; held at the bar it was behind the other column on the way)
+        val away = if (from.words) art else art.offset(pane.l - bar.l, 0f)
+        val cover = laid(lerp(away, shown(l.cover), (k * 1.08f).coerceIn(0f, 1f)))
         val r = lerp(from.round ?: (bar.h / 2f), 38f * (1f - k) * 1.4f, (k * 1.2f).coerceIn(0f, 1f))
         return l.copy(
             pane = pane, frame = rest, scale = sc, cover = cover, sheet = sheetOf(cover), shape = lerp(1f, l.shape, k), paneR = if (k >= 0.999f) 0f else r,

@@ -110,10 +110,14 @@ internal fun Pages(
     val searching = m.tab == com.oneuibook.siren.next.browse.Tab.SEARCH
     BoxWithConstraints(mod) {
         // (beside the window's library, where it has one)
-        // (or beside the bar standing at the left: the pages' backgrounds go on under it, what is on them starts at its side)
+        // (or beside the bar standing at the right: the pages' backgrounds go on under it, what is on them ends at its side;
+        // at the left it starts clear of a camera's hole there)
         val stand = win.insets.takeIf { top == null && Dock.stands(win) }
         val beside = LocalPageHead.current
-        val head = if (stand == null) beside else remember(stand.left) { (stand.left + Dock.STAND_ROOM).dp.let { x -> com.oneuibook.siren.next.browse.PageHead(start = x) { x } } }
+        val head = if (stand == null) beside else remember(stand.left, stand.right) {
+            val x = stand.left.dp; val r = (stand.right + Dock.STAND_ROOM).dp
+            com.oneuibook.siren.next.browse.PageHead(start = x, end = r, endNow = { r }) { x }
+        }
         val w = (maxWidth - head.start - head.end).value
         // (the bar has the window without that: narrower pages than this mean the player beside them)
         val room = win.w - (head.start + head.end).value

@@ -130,7 +130,7 @@ fun BottomBar(
     sink: () -> Float = { 0f },
     /** Not so while the player stands open over all of it: it stays made, and nothing is done for it. */
     seen: () -> Boolean = { true },
-    /** The bar stands at the window's left edge, clear of these insets ([Dock.stands]); null: it lies at the foot. */
+    /** The bar stands at the window's right edge, clear of these insets ([Dock.stands]); null: it lies at the foot. */
     stand: com.oneuibook.siren.next.layout.Insets? = null,
     /** How far the keyboard is up over the foot, px: the standing bar's search field stands over it (a lying bar is moved whole). */
     raise: () -> Int = { 0 },
@@ -342,8 +342,8 @@ fun BottomBar(
                     CornerRadius(minOf(b.h / 2f, Dock.CARD_R) * k)))
             }
         }
-        // (the way out of the window under the player coming over it, px: down from the foot, to the left from the left edge)
-        val sunk = { if (g.stand != null) Offset(-sink() * all.r * k, 0f) else Offset(0f, sink() * (heightDp - all.t) * k) }
+        // (the way out of the window under the player coming over it, px: down from the foot, to the right from the right edge)
+        val sunk = { if (g.stand != null) Offset(sink() * (widthDp - all.l) * k, 0f) else Offset(0f, sink() * (heightDp - all.t) * k) }
         val fieldDown = { if (g.stand != null) sink() * (heightDp - fieldAt.t) * k else sunk().y }
         val aside = Modifier.graphicsLayer { sunk().let { translationX = it.x; translationY = it.y }; alpha = if (sink() >= 1f) 0f else 1f }
         WhileSeen({ sink() < 1f }, Modifier.offset(all.l.dp, all.t.dp).requiredSize(all.w.coerceAtLeast(0f).dp, all.h.coerceAtLeast(0f).dp)) {
@@ -469,7 +469,7 @@ fun BottomBar(
                 }
             }
         }
-        // (its own field is drawn apart from the standing bar: it leaves by the foot, the tabs by the left)
+        // (its own field is drawn apart from the standing bar: it leaves by the foot, the tabs by the right)
         if (g.stand != null && (searchOn || searchSeen)) Canvas(over.fillMaxSize().graphicsLayer { translationY = fieldDown(); alpha = if (sink() >= 1f) 0f else 1f }) { searching(fieldAt) }
         Box(touchIn)
         if (searchOn || searchSeen) {

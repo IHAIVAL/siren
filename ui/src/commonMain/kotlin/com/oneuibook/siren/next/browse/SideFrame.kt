@@ -62,7 +62,7 @@ import com.oneuibook.siren.next.layout.lerp
 import kotlin.math.roundToInt
 
 /**
- * How many dp of the pages' foot the bottom bar covers as it stands unfolded, 0 where it stands at the left: a head that
+ * How many dp of the pages' foot the bottom bar covers as it stands unfolded, 0 where it stands at the right: a head that
  * stays put beside its songs ends over it, and doesn't move as the bar folds or a keyboard comes up.
  */
 internal val LocalBarRoom = staticCompositionLocalOf { 0f }
