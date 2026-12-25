@@ -68,6 +68,14 @@ class ReadingEngineTest {
         assertEquals(null, System.getProperty("onnxruntime.native.path"))
     }
 
+    /** (12-25, seen on Windows only: a class of a folder below was left out, and the engine did not start) */
+    @Test fun `the engine's Java half is whole`() {
+        for (c in listOf("OrtEnvironment", "OrtSession", "OrtSession\$SessionOptions", "OnnxTensor", "OnnxRuntime")) {
+            val it = Class.forName("ai.onnxruntime.$c", false, javaClass.classLoader)
+            assertTrue(c, it.declaredMethods.isNotEmpty())
+        }
+    }
+
     /** [count] pictures [every] ms apart of [w] by [h]: the n-th one all of blue n. */
     private class Clip(val w: Int, val h: Int, val count: Int, val every: Long) : ClipEngine {
         var shut = 0

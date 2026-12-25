@@ -24,7 +24,10 @@ val readingPackage = configurations.create("readingPackage")
 val readingClasses = tasks.register<Jar>("readingClasses") {
     archiveFileName = "onnxruntime-1.32.0-java.jar"
     destinationDirectory = layout.buildDirectory.dir("reading")
-    from({ zipTree(readingPackage.singleFile) }) { include("ai/onnxruntime/*.class", "META-INF/maven/**") }
+    // (told as an input: Gradle does not see by itself that this changed, and would keep the jar as it was)
+    val held = listOf("ai/onnxruntime/**/*.class", "META-INF/maven/**")
+    inputs.property("held", held)
+    from({ zipTree(readingPackage.singleFile) }) { include(held) }
 }
 
 dependencies {
