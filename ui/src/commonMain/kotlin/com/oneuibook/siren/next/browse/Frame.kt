@@ -6,6 +6,8 @@ import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
+import androidx.compose.foundation.rememberOverscrollEffect
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -135,6 +137,8 @@ internal fun PageFrame(
     pin: (@Composable () -> Unit)? = null,
     /** Where the big title starts (the search page: its letters over its section headings' letters). */
     titleStart: Dp = 24.dp,
+    /** A page in two columns ([SidePageFrame]): its head stands beside the list, which has no big title and starts at the page's top. */
+    columns: SideColumns? = null,
     content: LazyListScope.() -> Unit,
 ) {
     androidx.compose.runtime.SideEffect { Composed.pages++ }
@@ -145,13 +149,15 @@ internal fun PageFrame(
     val dens = LocalDensity.current
     val root = onBack == null
     // big title out of view: the bar's small title shows (tab pages only; sub pages always show it)
-    val titleA by remember { computedStateOf {
-        if (!root && !fullBleed) 1f else if (state.firstVisibleItemIndex > 0) 1f
+    val titleA by remember(columns) { computedStateOf {
+        if (columns != null) with(columns) { dens.title() }
+        else if (!root && !fullBleed) 1f else if (state.firstVisibleItemIndex > 0) 1f
         else if (fullBleed) ((state.firstVisibleItemScrollOffset - with(dens) { 300.dp.toPx() }) / with(dens) { 40.dp.toPx() }).coerceIn(0f, 1f)
         else ((state.firstVisibleItemScrollOffset - with(dens) { 22.dp.toPx() }) / with(dens) { 22.dp.toPx() }).coerceIn(0f, 1f)
     } }
-    val washA by remember { computedStateOf {
-        if (state.firstVisibleItemIndex > 0) 1f
+    val washA by remember(columns) { computedStateOf {
+        if (columns != null) with(columns) { dens.wash() }
+        else if (state.firstVisibleItemIndex > 0) 1f
         else ((state.firstVisibleItemScrollOffset - if (fullBleed) with(dens) { 280.dp.toPx() } else 0f) / with(dens) { 20.dp.toPx() }).coerceIn(0f, 1f)
     } }
     val pull = remember { Pull() }
@@ -166,6 +172,7 @@ internal fun PageFrame(
     // (2.5.1 A-2, design C: on home the page's background, its wash, is what the cards' frosted glass blurs, kept as a
     // source of its own under the list; elsewhere there is none and the cards stay as they were)
     val cardBack = if (LocalCardGlass.current) rememberHazeState() else null
+    val pulls = columns?.rememberPulls()
     Box(Modifier.fillMaxSize().onSizeChanged { pageW = it.width }.then(desk?.wheel(state) ?: Modifier)) {
         val breath = LocalWashBreath.current
         val washWidth: (Float) -> Float = { full -> move?.let { it.at(full / dens.density, full, it.toW * dens.density) } ?: full }
@@ -180,12 +187,13 @@ internal fun PageFrame(
             .then(if (backdrop != null) Modifier.background(backdrop) else Modifier.background(look.bg))
             .albumWash(LocalWash.current, look.dark, breath, washWidth))
         CompositionLocalProvider(LocalCardBack provides cardBack) {
-        val headTop = (if (fullBleed) 0.dp else top + if (root) 14.dp else 64.dp) + (if (pin != null) pinTop else 0.dp)
+        val headTop = (if (fullBleed || columns != null) 0.dp else top + if (root) 14.dp else 64.dp) + (if (pin != null) pinTop else 0.dp)
         val headStart = if (pin != null) pinStart else 0.dp
         val room = remember(padding, headTop, headStart) { FootPadding(PaddingValues(top = headTop, start = headStart)) { padding.calculateBottomPadding() + 24.dp } }
-        LazyColumn(Modifier.pageStart(head).fillMaxSize().rowsTimed().then(if (pullConn != null) Modifier.nestedScroll(pullConn) else Modifier)
+        val rows: @Composable (Modifier) -> Unit = { mod -> LazyColumn(mod.fillMaxSize().rowsTimed().then(if (pullConn != null) Modifier.nestedScroll(pullConn) else Modifier)
             .graphicsLayer { translationY = pull.shown.value * 0.65f }, state = state,
             contentPadding = room,
+            overscrollEffect = if (pulls == null) rememberOverscrollEffect() else pulls.told,
             cacheWindow = PAGE_CACHE) {
             if (root) item(key = "bigTitle") {
                 Row(Modifier.fillMaxWidth().height(46.dp).padding(start = titleStart, end = 84.dp).graphicsLayer { alpha = 1f - titleA },
@@ -196,7 +204,10 @@ internal fun PageFrame(
                 Spacer(Modifier.height(10.dp))
             }
             content()
-        }
+        } }
+        if (columns == null) rows(Modifier.pageStart(head))
+        else columns.Body(Modifier.pageStart(head), pulls!!, { mod -> Box(mod.then(if (backdrop != null) Modifier.background(backdrop) else Modifier.background(look.bg))
+            .albumWash(LocalWash.current, look.dark, breath, washWidth)) }) { rows(Modifier) }
         }
         // header bar: scrolled, the page's own background (its colour and its wash, the same glows in the same places) is
         // laid again over the list from the top to the bar's foot and fades out under it ([PageBar]), so the rows go
@@ -206,8 +217,10 @@ internal fun PageFrame(
         Box(Modifier.matchParentSize().testTag(TAG_BAR_BACK)
             .graphicsLayer { alpha = washA; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
             .drawWithContent {
-                drawContent()
-                val solid = (top + PageBar.SOLID_DP.dp).toPx()
+                // (beside a head that stays put only the list's own column is backed)
+                if (columns == null) drawContent()
+                else clipRect(left = ((head.startNow?.invoke() ?: 0.dp) + columns.f.listX().dp).toPx()) { this@drawWithContent.drawContent() }
+                val solid = (top + (columns?.solid ?: PageBar.SOLID_DP).dp).toPx()
                 drawRect(Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent, startY = solid, endY = solid + PageBar.FADE_DP.dp.toPx()),
                     blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
             }
@@ -234,6 +247,7 @@ internal fun PageFrame(
                 .then(if (backdrop != null) Modifier.background(backdrop) else Modifier.background(look.bg))
                 .albumWash(LocalWash.current, look.dark, breath, washWidth))
         }
+        if (columns != null && columns.f.low) columns.Low(Modifier.pageStart(head), pulls!!)
         // (over the bar's wash, which reaches a little past the bar's foot, and over the rows going under it)
         if (pin != null && pinTop > 0.dp) Box(Modifier.pageStart(head).padding(top = top + 64.dp).fillMaxWidth().height(pinTop).background(look.bg)) { pin() }
         else if (pin != null && pinStart > 0.dp) Box(Modifier.pageStart(head).padding(remember(padding, top) { FootPadding(PaddingValues(top = top + 64.dp)) { padding.calculateBottomPadding() } }).width(pinStart).fillMaxHeight()) { pin() }
@@ -245,10 +259,12 @@ internal fun PageFrame(
                 BasicText(title, style = Type.barTitle.copy(color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             // (at the page's right end; on the split's way open it goes with the player to where the narrower page has it)
-            if (avatar != null && head.avatar) Box(Modifier.graphicsLayer {
+            if (avatar != null && head.avatar && columns?.f?.low != true) Box(Modifier.graphicsLayer {
                 translationX = move?.let { it.at(pageW / density, 0f, it.toW * density - pageW) } ?: 0f
             }.testTag(TAG_AVATAR).padding(end = 16.dp)) { avatar() }
         }
+        // (a low page's buttons in a strip down from the back button)
+        if (avatar != null && head.avatar && columns?.f?.low == true) Box(Modifier.pageStart(head).padding(start = 16.dp, top = top + 72.dp).testTag(TAG_AVATAR)) { avatar() }
         if (onRefresh != null) Box(Modifier.pageStart(head)) { PullBadge(pull, top) }
         // (from under the bar's title to where the list ends)
         val barTop = top + 64.dp
