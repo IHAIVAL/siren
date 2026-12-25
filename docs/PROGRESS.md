@@ -78,7 +78,8 @@
 - 새것: `CiderMotionComposedCoverTest`, `CiderMotionComposedSplitTest`(가사, 패널, 플레이어, 전체 창의 길마다 프레임당 구성 수의 중앙값 4 이하, 가장 많은 프레임 300 이하. 고치기 전 코드에서는 369~508로 실패), `CiderMotionClipTest`(Canvas 곡을 여는 동안 커버나 클립이 늘 있음. `clipHere`가 없으면 실패), `CiderMotionKeptTest`(U2, U3: 그림이 언제 있고 언제 없는지), `MovesTest`에 U0의 줄.
 - 뜻이 바뀌어 고친 것: `QueueAheadTest.theFirstFrameOfTheWayUpMakesNoRows`. 추적이 도는지를 "`PlayerScreen`이 길 위에서 구성됨"으로 확인했는데 U1이 그것을 없앰. 이제 추적에 무언가 잡히고 `PlayerScreen`은 한 번도 없음을 봄. 지키는 것(첫 프레임에 글자와 그림을 만들지 않음)은 그대로.
 - 모양: 고치기 전과 뒤의 모든 프레임(일곱 창, 2,559장)을 견줌. 남은 차이는 시계 글자, 늦게 도착하는 그림, 버튼이 사라질 때 가사 줄이 한 프레임 늦게 따라가는 것, 태블릿 배경의 한두 프레임(밝기 22 이하, 눈에 보이지 않음).
-@@TESTS@@
+- 돌린 것: 단위 전체 2,234개(`938b95cf`에서. 실패 둘: 위의 `QueueAheadTest`와, 다시 돌려 통과한 `WiredLosslessTest.anotherAppsChoiceStandsUntilTheNextSong`), `BehaviourTest` 전체와 태블릿 창(`4ad7d49c`), 가사·플레이어의 동작 테스트, `ui/` 228개와 PC 앱 252개(`2f797bd0`, 실패 없음), 가장 큰 메서드 8,786(`PlayerScreen`, 한도 10,000). 나머지 페이지 테스트는 3.19.0으로 합친 쪽에서 돌림.
+- `BehaviourTest` CV12: 테스트가 앱의 클립 보관함을 바꿔 끼우고 움직임이 플레이어를 다시 구성해 주기를 기대했음(앱에서는 바뀌지 않음). 바꾼 뒤 설정을 껐다 켜 다시 구성되게 함. 보는 값은 그대로.
 
 **[실기기]** 폴드 울트라. 먼저 프레임 기록 하나(설정 > 디버그 > 프레임 기록을 켠 채):
 
