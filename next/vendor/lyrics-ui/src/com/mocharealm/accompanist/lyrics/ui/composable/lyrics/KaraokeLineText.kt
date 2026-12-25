@@ -59,6 +59,9 @@ fun KaraokeLineText(
                         .toPx()
                 }
                 .coerceAtLeast(1f)
+        // (Siren, user 12-25 "전환시 가사 깜빡임": a line laid out again (another width or size) gives way only once
+        // the picture of what replaces it is made, as the page's lines do since 2.7.0; it was blank for a frame or two)
+        val phoneticNow by rememberUpdatedState(showPhonetic)
         val scene = rememberLyricsScene(
             LyricsLayoutRequest(
                 lyrics, profiles, textMeasurer, normalLineTextStyle, accompanimentLineTextStyle,
@@ -68,6 +71,7 @@ fun KaraokeLineText(
             activeColor,
             currentTimeProvider,
             external,
+            warmUp = { next -> warmShownLines(next, first = 0, viewPx = Float.MAX_VALUE, gapPx = 0f, phonetic = phoneticNow) },
         ) ?: return@BoxWithConstraints
         PreparedLineText(
             scene.lyrics.lines.single()!!,

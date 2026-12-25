@@ -173,6 +173,9 @@ internal class LyricsRenderResources(
         drawnLines.clear()
     }
 
+    /** (Siren, 12-25) It holds the picture of a line at least. */
+    val pictured: Boolean get() = cacheLock.withLock { rasterBytes.isNotEmpty() }
+
     fun row(row: PreparedRow): RowRenderState = rows.getValue(row)
 
     /** (Siren 2.0.3) What the self test reads: the warm window's size and the cache now. */
