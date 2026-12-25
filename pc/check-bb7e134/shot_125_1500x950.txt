@@ -1,0 +1,59 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.10.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver; the card was lost 1 times: removed (0x887a0005)
+window: 1188x754 dp, 1485x943 px, scale 1.25, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 195, libraries 205, settings 1219, library 1286, players 1324, window 1846, own songs 1871, first page 1922 ms; classes read ahead: yes; the last to the first page: 1922 ms
+frames, one stays 15.6 ms on the screen:
+  page: 48 in 8 goes, middle 41.0, 95 % 167.5, longest 285.5 ms, 33 over 31.3 (thread held 0, made 8, drawn 25)
+  scroll: 284 in 6 goes, middle 21.0, 95 % 33.0, longest 46.5 ms, 75 over 31.3 (thread held 1, made 0, drawn 74)
+  still for 59 s: 346 frames; while a song played, 0 s: 1
+  the longest: 285.5 page (held 63.2, made 0.9, drawn 221.3), 172.6 page (held 1.7, made 143.1, drawn 27.8), 167.4 page (held 5.4, made 152.7, drawn 9.3), 166.2 page (held 0.2, made 2.2, drawn 163.8), 145.7 page (held 1.0, made 87.6, drawn 57.1)
+the window's thread was held over 50 ms while it started: 3 times, 1250 ms, longest 655 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms SirenWindowKt.SirenWindow < CoderResult.isOverflow
+  30 ms Component.setBounds < Container.mixOnReshaping
+  30 ms BrowseModel.invokeSuspend < ChannelResult.constructor
+  30 ms WindowButtonsKt.WindowButtons_OadGlvw < SwingUtilities.convertPointFromScreen
+  30 ms ShellKt.gone < NearestRangeKeyIndexMap.getKey
+  30 ms SideMenuKt.SideMenu < LazySaveableStateHolder.saver
+  30 ms WindowFrame.numberOf < Native.getWindowHandle0
+  30 ms SkiaLayer.update$org_jetbrains_skiko_skiko < PictureRecorderKt._nFinishRecordingAsPicture
+  30 ms MakingKt.makeApple
+the window's thread was held over 50 ms since then: 23 times, 2441 ms, longest 296 ms
+  180 ms LostCard._init_ < DirectContextKt._nFlushAndSubmit
+  120 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms LiveMark.draw < LayoutNodeDrawScope.drawContent
+  30 ms RecapStore.io < AccessController.getStackAccessControlContext
+  30 ms LiveMark.draw < MutableScatterMap.findInsertIndex
+  30 ms TreeMap.put < TreeMap.fixAfterInsertion
+  30 ms ParagraphBuilder.prepareDefaultStyle < SpanStyle.getFontFeatureSettings
+  30 ms LyricsTimeline.<init>
+  30 ms PlatformWindowContext.convertLocalToScreenPosition < Toolkit.getEventQueue
+  30 ms FocusableNode.applySemantics < FunctionReference.<init>
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, the last cover that does not move: album: written down as none
+lyric videos: none read
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

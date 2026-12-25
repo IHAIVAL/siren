@@ -1,0 +1,92 @@
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.10.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver; the card was lost 2 times: removed (0x887a0005)
+window: 1008x712 dp, 1008x712 px, scale 1.00, screen 1024x768 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 10633, libraries 10673, settings 13265, library 13522, players 13628, window 14676, own songs 14777, first page 14889, YouTube answered 186255 ms; classes read ahead: no; the last to the first page: 14889 ms
+frames, one stays 15.6 ms on the screen:
+  page: 66 in 11 goes, middle 32.0, 95 % 200.5, longest 1214.7 ms, 35 over 31.3 (thread held 1, made 12, drawn 22)
+  drag: 58 in 2 goes, middle 16.0, 95 % 33.0, longest 33.1 ms, 8 over 31.3 (thread held 0, made 0, drawn 8)
+  scroll: 13 in 1 goes, middle 24.0, 95 % 80.0, longest 79.8 ms, 3 over 31.3 (thread held 0, made 0, drawn 3)
+  video beside: 47 in 1 goes, middle 42.5, 95 % 71.5, longest 101.3 ms, 44 over 31.3 (thread held 0, made 0, drawn 44)
+  video under the card: 34 in 1 goes, middle 81.0, 95 % 96.5, longest 99.7 ms, 34 over 31.3 (thread held 0, made 0, drawn 34)
+  video by itself: 135 in 1 goes, middle 65.5, 95 % 81.5, longest 102.7 ms, 135 over 31.3 (thread held 0, made 0, drawn 135)
+  still for 79 s: 145 frames; while a song played, 32 s: 709
+  the longest: 1214.7 page (held 1043.2, made 2.3, drawn 169.3), 819.1 page (held 0.5, made 659.3, drawn 159.3), 356.7 page (held 5.3, made 299.9, drawn 51.4), 254.6 page (held 0.0, made 0.0, drawn 254.6), 151.4 page (held 1.5, made 5.5, drawn 144.4)
+the window's thread was held over 50 ms while it started: 4 times, 2942 ms, longest 1491 ms
+  180 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  150 ms BuiltinClassLoader.defineClass < ClassLoader.defineClass1
+  150 ms Actuals_awtKt.makeDefaultRenderFactory < Direct3DRenderer.createDirectXDevice
+  90 ms Actuals_awtKt.makeDefaultRenderFactory < Direct3DRenderer.chooseAdapter
+  60 ms ShellKt.Root < ClassLoader.defineClass1
+  60 ms SideMenuKt.SideMenu < ClassLoader.defineClass1
+  60 ms WWindowPeer.show < WComponentPeer.pShow
+  60 ms SirenWindowKt.SirenWindow < NativeLibraries.load
+  60 ms ClassLoaders.loadClassOrNull < ClassLoader.findBootstrapClass
+  60 ms SirenWindowKt.SirenWindow < ClassLoader.defineClass1
+the window's thread was held over 50 ms since then: 29 times, 4660 ms, longest 1214 ms
+  960 ms SkikoInside.anew < Direct3DRenderer.disposeDevice
+  360 ms LostCard._init_ < DirectContextKt._nFlushAndSubmit
+  180 ms ShellKt.gone < ParagraphKt._nLayout
+  120 ms UniffiLib.uniffi_siren_desktop_fn_method_clip_next
+  90 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  60 ms PcTray.icon < RandomAccessFile.writeBytes0
+  60 ms ShellKt.gone < AccessController.getStackAccessControlContext
+  30 ms TrackTable.<init> < ClassLoader.defineClass0
+  30 ms SettingsScreenKt.SettingsScreen < LazyListIntervalContent.item
+  30 ms TableHeadKt.TableFrame < ClassLoader.defineClass0
+folders: 1, songs 24, unread 0
+music servers: none
+spotify: CONNECTING, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: page there, 1 made, canvas ok none (), refused hosts example.com
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+youtube music: signed out, a song: itag 251 Opus 137kbps 48kHz, 3433755 bytes, InnerTubeX WEB_REMIX__nopo (signed in), tokens minted 8, a song, visitor id sent
+InnerTubeX: a song: none (UNAVAILABLE: WEB_EMBEDDED_PLAYER playability:LOGIN_REQUIRED, ANDROID_KIDS response_shape:adaptive_direct=absent, WEB_KIDS playability:ERROR), signed out
+ANDROID_VR 1.65.10: HTTP 200 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.), 0 audio formats
+ANDROID_VR 1.43.32: HTTP 200 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.), 0 audio formats
+IOS 20.10.4: HTTP 200 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.), 0 audio formats
+  the last song lost: no source
+  -36s a song: address none after 3947 ms [visitor id 0 ms, InnerTubeX nothing (none (UNAVAILABLE: WEB_EMBEDDED_PLAYER playability:LOGIN_REQUIRED, ANDROID_KIDS response_shape:adaptive_direct=absent, WEB_KIDS playability:ERROR), signed out) 3708 ms, ANDROID_VR 1.65.10 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 120 ms, ANDROID_VR 1.43.32 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 65 ms, IOS 20.10.4 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 52 ms]
+  -34s a song: address none after 4588 ms [visitor id 0 ms, InnerTubeX nothing (none (UNAVAILABLE: WEB_EMBEDDED_PLAYER playability:LOGIN_REQUIRED, ANDROID_KIDS response_shape:adaptive_direct=absent, WEB_KIDS playability:ERROR), signed out) 4365 ms, ANDROID_VR 1.65.10 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 116 ms, ANDROID_VR 1.43.32 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 46 ms, IOS 20.10.4 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 59 ms]
+  -32s a song: address none after 1497 ms [visitor id 0 ms, InnerTubeX nothing (none (UNAVAILABLE: WEB_EMBEDDED_PLAYER playability:LOGIN_REQUIRED, ANDROID_KIDS response_shape:adaptive_direct=absent, WEB_KIDS playability:ERROR), signed out) 1275 ms, ANDROID_VR 1.65.10 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 120 ms, ANDROID_VR 1.43.32 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 50 ms, IOS 20.10.4 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 51 ms]
+  -31s a song: address none after 1092 ms [visitor id 0 ms, InnerTubeX nothing (none (UNAVAILABLE: WEB_EMBEDDED_PLAYER playability:LOGIN_REQUIRED, ANDROID_KIDS response_shape:adaptive_direct=absent, WEB_KIDS playability:ERROR), signed out) 867 ms, ANDROID_VR 1.65.10 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 121 ms, ANDROID_VR 1.43.32 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 48 ms, IOS 20.10.4 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 54 ms]
+youtube sign-in: none, renewed 0
+  browse FEmusic_new_releases: HTTP 200, signed out, grid 1 musicCarouselShelf 2, 400 ms
+  browse FEmusic_charts: HTTP 200, signed out, musicShelf 1 musicCarouselShelf 5, 366 ms
+  next: HTTP 200, signed out, musicQueue 1, 94 ms
+  browse a page: HTTP 200, signed out, musicDescriptionShelf 1, 76 ms
+  next: HTTP 200, signed out, musicQueue 1, 85 ms
+  browse a page: HTTP 200, signed out, musicDescriptionShelf 1, 85 ms
+  browse FEmusic_liked_playlists: HTTP 200, account NOT taken, itemSection 1 message 1, 46 ms
+  browse FEmusic_home: HTTP 200, account NOT taken, musicCarouselShelf 2 musicTastebuilderShelf 1 chipCloud 1, 299 ms
+  sign-in renewed: no account in Siren's YouTube page
+  browse next page: HTTP 200, account NOT taken, no shelves, 50 ms
+  browse FEmusic_new_releases: HTTP 200, account NOT taken, grid 1 musicCarouselShelf 2, 214 ms
+  browse FEmusic_charts: HTTP 200, account NOT taken, musicShelf 1 musicCarouselShelf 2, 158 ms
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Latest
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: no Spotify window
+touch: ok, 1 panes, window frame: own
+clips: opens 4, errors 0, reopened 0, surface back 0, open 0, at rest, 720x1280 as 296x526, 4.9 ms a picture (at most 99), 682 shown, 0 late, the last cover that does not move: album: written down as none
+video: -89s ours, first picture after 42 ms at 41 ms, 172 pictures shown, 1 skipped, behind 0 times
+video: -72s ours, first picture after 37 ms at 41 ms, 412 pictures shown, 0 skipped, behind 0 times
+video: -63s 720p H.264 1280x720 25fps, 993kbps, 25 MB, ANDROID_VR 1.65.10, first picture after 542 ms at 30560 ms, stopped: IOException (reason=HTTP 403), 79 pictures shown, 2 skipped, behind 0 times
+lyric videos: none read
+media keys: ok
+taskbar: in the tray at 790,720 32x48, buttons placed 1
+errors: authentication_error: Authentication failed
+
+FAIL files: the window for closed did not end
+FAIL clips: a tall one over the whole window it is not the clip's picture: red 0, blue 22224, red over blue false, changed 39449
+FAIL film: beside the lyrics it is not the video's picture: red 0, blue 0, red over blue false, changed 3
+FAIL film: it is not larger where there is more room: 33006, 0, 283123
+FAIL film: the card does not come back: 283513, then 283513

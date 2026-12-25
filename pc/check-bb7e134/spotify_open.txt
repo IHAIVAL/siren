@@ -1,0 +1,14 @@
+canvas: ok none (), 3378 ms with the page's start
+canvases: 0 with a clip, 24 without, 0 not answered
+Demons Imagine Dragons: none, none, none
+花占い Vaundy: none, none, none
+踊り子 Vaundy: none, none, none
+BIRDS OF A FEATHER Billie Eilish: none, none, none
+Blinding Lights The Weeknd: none, none, none
+Espresso Sabrina Carpenter: none, none, none
+APT. ROSÉ Bruno Mars: none, none, none
+Die With A Smile Lady Gaga: none, none, none
+album: 18 songs
+sent to another site: refused [example.com], now at "open.spotify.com"
+page there, 1 made, canvas ok none (), refused hosts example.com
+queries: browsePage=none, canvas=default, fetchLibraryTracks=none, fetchPlaylist=default, getAlbum=default, home=learned, libraryV3=none, queryAlbumTracks=default, queryArtistDiscographyAll=default, queryArtistOverview=default, searchAlbums=default, searchDesktop=default, searchTracks=default
