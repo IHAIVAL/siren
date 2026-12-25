@@ -54,7 +54,7 @@ class JsonInTest {
     @Test fun itAnswersAsAndroidsOwn() {
         val long = "가\\n\"\\\\ 𝄞".let { org.json.JSONObject.quote(it.repeat(5000)) }
         for (s in listOf("{}", "[]", " [ ] ", "\uFEFF{\"a\":1}", """{"a":{"b":[1,-2.5e3,0,"x"],"c":null},"d":true,"e":false}""", """["\u0041\ud83d\ude00\/\"\\\b\f\n\r\t"]""",
-            "[1, 2 ,\n3]", "[$long,$long]", """{"":""}""", "[9223372036854775807,12345678901234567890]")) {
+            "[1, 2 ,\n3]", "[$long,$long]", """{"":""}""", "[9223372036854775807,12345678901234567890]", """["\x"]""")) {
             val a = android(s)
             assertTrue(s.take(60), a != null)
             assertEquals(s.take(60), a, own(s))
@@ -62,7 +62,7 @@ class JsonInTest {
     }
 
     @Test fun whatIsNoJsonIsRefused() {
-        for (s in listOf("", "hello", "[1,2", """{"a"}""", """{"a":}""", """{"a":1,}""", "[1]]", """{"a":"b""", """{a:1}""", "{'a':1}", "[1 2]", """{"a":1 "b":2}""", "[tru]", """["\x"]""")) {
+        for (s in listOf("", "hello", "[1,2", """{"a"}""", """{"a":}""", """{"a":1,}""", "[1]]", """{"a":"b""", """{a:1}""", "{'a':1}", "[1 2]", """{"a":1 "b":2}""", "[tru]")) {
             assertNull(s, android(s))
             assertNull(s, own(s))
         }

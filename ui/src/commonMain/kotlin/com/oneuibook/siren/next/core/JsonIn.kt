@@ -117,9 +117,9 @@ class JsonIn(private val from: Reader) : Closeable {
             val c = read()
             val to = when (c) {
                 'n' -> '\n'; 't' -> '\t'; 'r' -> '\r'; 'b' -> '\b'; 'f' -> '\u000C'
-                '"', '\\', '/' -> c
                 'u' -> { var n = 0; repeat(4) { n = n * 16 + read().digitToIntOrNull(16).let { d -> d ?: bad("no letter") } }; n.toChar() }
-                else -> bad("no such letter")
+                // (as Android: what needed no sign before it is itself)
+                else -> c
             }
             b?.append(to)
         }
