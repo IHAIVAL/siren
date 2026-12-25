@@ -354,7 +354,7 @@ internal fun CoverPageFrame(m: BrowseModel, words: AlbumHead.Words, padding: Pad
                             pad: Float = TRACK_PAD, content: androidx.compose.foundation.lazy.LazyListScope.(CoverHeadForm) -> Unit) {
     val base = LocalLook.current
     val bg = AlbumHead.coverColour(words.cover)
-    val look = if (bg != null) ArtistLook.of(base, bg, 0, 0) else base
+    val look = if (bg != null) ArtistLook.of(base, bg, 0, 0) else base.solid()
     val backdrop = if (bg != null) ArtistLook.backdrop(look.bg) else null
     val move = LocalSplitMove.current
     val list = androidx.compose.foundation.lazy.rememberLazyListState()

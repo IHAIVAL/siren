@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -46,8 +47,10 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.browse.AlbumWash
 import com.oneuibook.siren.next.browse.CoverEditor
 import com.oneuibook.siren.next.browse.ItemSheets
 import com.oneuibook.siren.next.browse.LocalBrowseActions
@@ -65,11 +68,16 @@ import com.oneuibook.siren.next.browse.Win
 import com.oneuibook.siren.next.ci.FrameStats
 import com.oneuibook.siren.next.desktop.PcApp
 import com.oneuibook.siren.next.desktop.SongNote
+import com.oneuibook.siren.next.desktop.design.GroundBack
+import com.oneuibook.siren.next.desktop.design.GroundFollows
+import com.oneuibook.siren.next.desktop.design.LocalGround
 import com.oneuibook.siren.next.desktop.design.Film
 import com.oneuibook.siren.next.desktop.design.Menus
 import com.oneuibook.siren.next.desktop.design.PlainSheet
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.Times
+import com.oneuibook.siren.next.desktop.design.overCover
+import com.oneuibook.siren.next.desktop.design.pane
 import com.oneuibook.siren.next.desktop.design.rememberFilm
 import com.oneuibook.siren.next.desktop.frame.LocalWindowFrame
 import com.oneuibook.siren.next.desktop.screens.pc.dropped
@@ -91,7 +99,8 @@ internal const val TAG_EDGE = "pc_panel_edge"
 
 /**
  * The window's whole inside (docs/PC_FOUNDATION_PLAN.md 4.6), one frame at every size: the upper row, the menu at the left, the page,
- * the panel of what plays at the right, the play bar along the foot; or what plays over all of the window. [top]: what lies over all of it
+ * the panel of what plays at the right, the play bar along the foot; or what plays over all of the window. The menu, the page, the panel and
+ * the bar are panes on the playing cover ([com.oneuibook.siren.next.desktop.design.CoverGround]). [top]: what lies over all of it
  * at the window's upper edge; [full]: the window covers the screen.
  */
 @Composable
@@ -138,6 +147,12 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
             val art = s.track?.let { ready[it.id] }
             val wide = w >= ShellState.ALL_THREE
             LaunchedEffect(wide) { if (wide) shell.drawer = false }
+            // (the pages' own switch for the cover's colours is this one's too)
+            val cover = m.prefs.getBoolean(AlbumWash.PREF, true)
+            val ground = shell.ground
+            GroundFollows(ground, art?.cover.takeIf { cover }, cover && s.track?.artUrl != null)
+            val onPage = if (ground.covered) look.overCover(0.3f) else look
+            val onPane = if (ground.covered) look.overCover(0.4f) else look
             val film = rememberFilm(app, s, shell.whole || shell.panel == PanelTab.NOW)
             CompositionLocalProvider(LocalWin provides Win(w, h), LocalPreviewHost provides PreviewHost(win, false), LocalPagesCovered provides { shell.whole }) {
                 // (under what plays over the whole window nothing is drawn, once it is there, and no key gets to it)
@@ -147,24 +162,31 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
                 val focus = LocalFocusManager.current
                 LaunchedEffect(shell.whole) { if (shell.whole) focus.clearFocus() }
                 CompositionLocalProvider(LocalWindowFrame provides if (shell.whole) null else LocalWindowFrame.current) {
+                    CompositionLocalProvider(LocalGround provides ground, LocalLook provides onPage) {
+                    GroundBack(ground, IntSize(constraints.maxWidth, constraints.maxHeight), Modifier.gone(covered))
                     Column(Modifier.fillMaxSize().gone(covered)) {
                         val side = ShellState.side(w, shell.folded)
-                        TopRow(p, side, w, full) { if (wide) shell.fold(!shell.folded) else shell.drawer = !shell.drawer }
+                        CompositionLocalProvider(LocalLook provides onPane) { TopRow(p, side, w, full) { if (wide) shell.fold(!shell.folded) else shell.drawer = !shell.drawer } }
                         Box(Modifier.weight(1f).fillMaxWidth()) {
                             val beside = w >= ShellState.BESIDE
                             val panel = if (shell.panel != null) shell.panelW else null
                             Row(Modifier.fillMaxSize()) {
-                                SideMenu(app, side == Sizes.SIDE)
+                                Box(Modifier.width(side.dp).fillMaxHeight().padding(start = Sizes.GAP.dp, end = ShellState.beside(side).dp).pane(RoundedCornerShape(Sizes.SHEET.dp), firm = true)) {
+                                    CompositionLocalProvider(LocalLook provides onPane) { SideMenu(app, side == Sizes.SIDE, Modifier.fillMaxWidth().padding(top = 6.dp)) }
+                                }
                                 val pageW = ShellState.page(w, shell.folded, panel)
-                                PlainSheet(Modifier.width(pageW.dp).fillMaxHeight().testTag(TAG_PAGE)) { PageHost(app, s, pageW, h) }
+                                PlainSheet(Modifier.width(pageW.dp).fillMaxHeight().testTag(TAG_PAGE), firm = true) { PageHost(app, s, pageW, h) }
                             }
                             // (a play of its own over the page where there is no room beside it)
                             if (panel != null && !beside) Box(Modifier.fillMaxSize().tap(Mark.NONE) { shell.open(null) })
                             Side(p, s, art, film, beside)
                         }
-                        PlayBar(p, s, time, w)
+                        Box(Modifier.fillMaxWidth().padding(Sizes.GAP.dp).pane(RoundedCornerShape(Sizes.SHEET.dp), firm = true)) {
+                            CompositionLocalProvider(LocalLook provides onPane) { PlayBar(p, s, time, w) }
+                        }
                     }
-                    Drawer(app, shell)
+                    CompositionLocalProvider(LocalLook provides onPane) { Drawer(app, shell) }
+                    }
                 }
                 BackHandler(shell.panel != null && w < ShellState.BESIDE) { shell.open(null) }
                 BackHandler(shell.drawer) { shell.drawer = false }
@@ -192,7 +214,7 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
 /** Kept as it is, but neither seen, read out nor reached by the keyboard. */
 private fun Modifier.gone(on: Boolean) = then(if (on) Modifier.clearAndSetSemantics {} else Modifier).layout { m, c -> val p = m.measure(c); layout(p.width, p.height) { if (!on) p.place(0, 0) } }
 
-/** The panel of what plays: beside the page, whose room is there at once, or over its right end. The window's ground before it is drawn wider and narrower. */
+/** The panel of what plays: beside the page, whose room is there at once, or over its right end. The gap before it is drawn wider and narrower. */
 @Composable
 private fun BoxScope.Side(p: Player, s: com.oneuibook.siren.next.state.PlayerState, art: com.oneuibook.siren.next.art.Art?, film: Film?, beside: Boolean) {
     val shell = p.shell
@@ -215,8 +237,7 @@ private fun BoxScope.Side(p: Player, s: com.oneuibook.siren.next.state.PlayerSta
 private fun Drawer(app: PcApp, shell: ShellState) {
     if (shell.drawer) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f)).tap(Mark.NONE) { shell.drawer = false })
     AnimatedVisibility(shell.drawer, enter = fadeIn(tween(Times.PAGE)) + slideInHorizontally(tween(Times.PANEL)) { -it / 6 }, exit = fadeOut(tween(Times.PAGE))) {
-        val look = LocalLook.current
-        Box(Modifier.shadow(24.dp).background(look.bg).fillMaxHeight().padding(top = Sizes.TOP.dp).tap(Mark.NONE) {}) { SideMenu(app, true) { shell.drawer = false } }
+        Box(Modifier.shadow(24.dp).pane(RectangleShape).width(Sizes.SIDE.dp).fillMaxHeight().padding(top = Sizes.TOP.dp).tap(Mark.NONE) {}) { SideMenu(app, true, Modifier.fillMaxWidth()) { shell.drawer = false } }
     }
 }
 

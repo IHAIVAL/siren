@@ -206,7 +206,7 @@ internal fun PageFrame(
             content()
         } }
         if (columns == null) rows(Modifier.pageStart(head))
-        else columns.Body(Modifier.pageStart(head), pulls!!, { mod -> Box(mod.then(if (backdrop != null) Modifier.background(backdrop) else Modifier.background(look.bg))
+        else columns.Body(Modifier.pageStart(head), pulls!!, { mod -> Box(mod.then(if (backdrop != null) Modifier.background(backdrop) else Modifier.pageGround(look))
             .albumWash(LocalWash.current, look.dark, breath, washWidth)) }) { rows(Modifier) }
         }
         // header bar: scrolled, the page's own background (its colour and its wash, the same glows in the same places) is
@@ -224,7 +224,7 @@ internal fun PageFrame(
                 drawRect(Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent, startY = solid, endY = solid + PageBar.FADE_DP.dp.toPx()),
                     blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
             }
-            .then(if (backdrop != null) Modifier.background(backdrop) else Modifier.background(look.bg))
+            .then(if (backdrop != null) Modifier.background(backdrop) else Modifier.pageGround(look))
             .albumWash(LocalWash.current, look.dark, breath, washWidth))
         // the bottom bar's side of the same (user 12-22, the cards' names showing under and beside the floating pill; card
         // "가 · 바 밑만 정리"): the page's own background laid again over the list's foot, so the list ends behind the pill
@@ -244,12 +244,12 @@ internal fun PageFrame(
                     val p = m.measure(androidx.compose.ui.unit.Constraints.fixed(c.maxWidth, c.maxHeight))
                     layout(p.width, h) { p.place(0, h - p.height) }
                 }
-                .then(if (backdrop != null) Modifier.background(backdrop) else Modifier.background(look.bg))
+                .then(if (backdrop != null) Modifier.background(backdrop) else Modifier.pageGround(look))
                 .albumWash(LocalWash.current, look.dark, breath, washWidth))
         }
         if (columns != null && columns.f.low) columns.Low(Modifier.pageStart(head), pulls!!)
         // (over the bar's wash, which reaches a little past the bar's foot, and over the rows going under it)
-        if (pin != null && pinTop > 0.dp) Box(Modifier.pageStart(head).padding(top = top + 64.dp).fillMaxWidth().height(pinTop).background(look.bg)) { pin() }
+        if (pin != null && pinTop > 0.dp) Box(Modifier.pageStart(head).padding(top = top + 64.dp).fillMaxWidth().height(pinTop).pageGround(look)) { pin() }
         else if (pin != null && pinStart > 0.dp) Box(Modifier.pageStart(head).padding(remember(padding, top) { FootPadding(PaddingValues(top = top + 64.dp)) { padding.calculateBottomPadding() } }).width(pinStart).fillMaxHeight()) { pin() }
         Row(Modifier.pageStart(head).fillMaxWidth().padding(top = top + 14.dp).height(46.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) Box(Modifier.padding(start = 16.dp).size(44.dp).pressable(Press.ICON, onBack, tip = stringResource(R.string.a11y_back)).semantics { contentDescription = "back" }
@@ -463,7 +463,7 @@ fun ModeBadge(mode: BrowseMode, modifier: Modifier) =
 @Composable
 private fun Badge(mark: SourceMark, modifier: Modifier) {
     val look = LocalLook.current
-    Box(modifier.background(look.bg, CircleShape).padding(1.5.dp).background(mark.bg, CircleShape), contentAlignment = Alignment.Center) {
+    Box(modifier.background(look.solid().bg, CircleShape).padding(1.5.dp).background(mark.bg, CircleShape), contentAlignment = Alignment.Center) {
         Icon(mark.icon, mark.ink, Modifier.fillMaxSize(SourceMark.GLYPH))
     }
 }
