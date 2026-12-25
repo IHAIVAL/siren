@@ -689,6 +689,28 @@ fn a_servers_song_goes_by_its_key() {
     assert_eq!(Song::from(&file(7, "Rain", "Band", 180_000)).id, "7");
 }
 
+/// A file in a PC's own folders: another PC may have another file under the same id.
+#[test]
+fn a_pcs_own_file_goes_by_its_name() {
+    let (w, a, b, _) = three();
+    let mine = |title: &str| PhoneSong {
+        net: Some("00000000.0011223344556677".into()),
+        ..file(0, title, "Band", 180_000)
+    };
+    *b.library.lock().unwrap() = vec![mine("Snow"), file(5, "Rain", "Band", 180_500)];
+    *a.queue.lock().unwrap() = Queue::Phone {
+        queue: Arc::new(vec![Arc::new(mine("Rain"))]),
+        index: 0,
+        radio: false,
+    };
+    a.plays("local:net.00000000.0011223344556677", "Rain", true);
+    w.pump();
+    a.link().hand(a.peer("tabtabtab1"));
+    w.pump();
+    b.until("the song is found", |b| b.store.with(|s| s.track.is_some()));
+    assert_eq!(b.store.get().track.unwrap().id, "local:5");
+}
+
 #[test]
 fn what_came_is_put_to_its_time_once_it_plays() {
     let (w, a, b, _) = three();
