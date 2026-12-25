@@ -30,6 +30,9 @@ import com.oneuibook.siren.next.lyrics.LyricsStore
 import com.oneuibook.siren.next.lyrics.MachineTranslate
 import com.oneuibook.siren.next.lyrics.Namuwiki
 import com.oneuibook.siren.next.lyrics.SyncProvider
+import com.oneuibook.siren.next.lyrics.VideoOcr
+import com.oneuibook.siren.next.lyrics.VideoRecord
+import com.oneuibook.siren.next.playback.MediaClips
 import com.oneuibook.siren.next.settings.LyricsPrefs
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
@@ -127,6 +130,25 @@ class LyricToolsTest : PcWindowRig() {
         playing()
         app.lyricsLink.captions = { _, _ -> null }
         assertEquals(LyricsLink.Outcome.NOTHING, app.lyricsLink.linkAddress(song, "https://www.youtube.com/watch?v=jNQXAC9IVRw", shown()))
+    }
+
+    @Test fun `where videos can be read, the dialog offers it, and says how the reading ended`() {
+        playing()
+        MediaClips.engine = FakeClips()
+        try {
+            // (nothing is fetched in a test: the reading ends at once as skipped)
+            assertTrue(VideoOcr.HERE && VideoOcr.off)
+            open("lyr_link_video") { app.linking = song }
+            press(words = words(R.string.lyrics_hook_video))
+            shotUntil("lyr_link_video_said") { findAll(words = words(VideoOcr.outcomeText(VideoOcr.SKIPPED))).isNotEmpty() }
+        } finally { MediaClips.engine = null }
+    }
+
+    @Test fun `the report tells how a reading went, not of which song or what was read`() {
+        VideoOcr.records(app)!!.add(VideoRecord(song.id.value, "Vaundy - secret song", 1L, true).apply { code = VideoOcr.BLOCKED; step("player IOS: HTTP 403"); step("line 1.0 s: secret line") })
+        val said = app.report()
+        assertTrue(said, "by hand, video could not be fetched; player IOS: HTTP 403" in said)
+        assertFalse(said, "secret" in said)
     }
 
     @Test fun `lyrics pasted into the dialog have a field of many lines`() {
@@ -240,6 +262,10 @@ class LyricToolsTest : PcWindowRig() {
         inSight("LRCLIB")
         find(TAG_SWITCH, "LRCLIB").center.let { click(it.x, it.y) }
         assertFalse(l.rowOn("lrclib"))
+        inSight(words(R.string.lyrics_video_ocr))
+        find(TAG_SWITCH, words(R.string.lyrics_video_ocr)).center.let { click(it.x, it.y) }
+        shot("set_lyrics_video", 0.4f)
+        assertFalse(VideoOcr.enabled(app))
         inSight(words(R.string.lyrics_clear_cache))
         shot("set_lyrics_end", 0.4f)
         l.setSp(LyricsPrefs.Size.MAIN_PAGE, 40f)

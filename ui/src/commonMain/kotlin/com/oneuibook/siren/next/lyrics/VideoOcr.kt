@@ -4,10 +4,6 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import com.oneuibook.siren.next.state.Track
-import android.media.MediaCodec
-import android.media.MediaCodecInfo
-import android.media.MediaExtractor
-import android.media.MediaFormat
 import android.net.ConnectivityManager
 import org.json.JSONArray
 import org.json.JSONObject
@@ -82,7 +78,7 @@ object VideoOcr {
     @Volatile var amend: (String, (Lyrics) -> Lyrics?) -> Boolean = { _, _ -> false }
 
     /** Off in unit tests (no network, no models) unless a test turns it on. */
-    var off: Boolean = "robolectric" == android.os.Build.FINGERPRINT
+    var off: Boolean = VideoDevice.OFF
     var dirForTest: File? = null
 
     // (user 2026-12-02, "영상읽기 진도 정도는 알려줬으면 좋겠네"): how far the reading of each song's video is
@@ -91,7 +87,7 @@ object VideoOcr {
     @Volatile var onProgress: Runnable? = null
 
     /** Videos can be read here; what the shared sheets show of it hangs on this. */
-    const val HERE = true
+    val HERE: Boolean get() = VideoDevice.HERE
 
     /** How far [trackId]'s video reading is, 0–99, or -1 when none runs. */
     fun progress(trackId: String?): Int = if (trackId == null) -1 else PROGRESS[trackId] ?: -1
@@ -166,8 +162,7 @@ object VideoOcr {
         return ctx.getSharedPreferences("siren", Context.MODE_PRIVATE).getBoolean(PREF_CHARGING, true)
     }
 
-    private fun charging(c: Context): Boolean =
-        try { c.getSystemService(android.os.BatteryManager::class.java)?.isCharging == true } catch (_: Exception) { false }
+    private fun charging(c: Context): Boolean = VideoDevice.charging(c)
 
     /** True while [id]'s video is queued or being read, by itself or by hand. */
     fun busy(id: String): Boolean = id in waiting || id in byHandNow
@@ -480,7 +475,7 @@ object VideoOcr {
             val mime = f.optString("mimeType", "")
             val url = f.optString("url", "")
             if (!mime.startsWith("video/") || url.isEmpty()) continue
-            if (!mime.contains("avc1") && !mime.contains("vp9") && !mime.contains("vp09")) continue
+            if (!VideoDevice.plays(mime)) continue
             val h = Math.min(f.optInt("height", 0), f.optInt("width", 0)).takeIf { it > 0 } ?: f.optInt("height", 0)
             if (h < 240) continue
             out.add(Stream(url, mime, h, f.optString("contentLength", "0").toLongOrNull() ?: 0L))
@@ -552,7 +547,7 @@ object VideoOcr {
                 .append((if (a.http == 200) a.status else "").ifEmpty { "no answer" }).append('\n')
         }
         if (stream == null) return watch(engine, v, id, log)
-        val file = File(ctx.cacheDir, "ocr_video.part")
+        val file = File(ctx.cacheDir, VideoDevice.FILE)
         try {
             note(id, "downloading the picture of \"" + v.title + "\" (" + stream.height + "p, " + stream.bytes / 1_000_000 + " MB)", log)
             // (0.0.15 OCR O3: why the download failed is kept; a dropped connection goes on to watching as a refusal does)
@@ -563,7 +558,7 @@ object VideoOcr {
             // (0.0.8, Ally: a pasted video sat at 99 % for a long while: its length was taken as the song's, and a video
             // longer than the song read on at 99 %; the video's own length when YouTube gives it)
             val lenMs = Math.max(1L, if (realMs > 0) realMs else v.lengthMs)
-            decode(file) { tMs, g ->
+            VideoDevice.decode(file, STEP_MS) { tMs, g ->
                 samples.add(engine.sample(tMs, g))
                 setProgress(id, (tMs * 100 / lenMs).toInt())
                 if (samples.size % 20 == 0) note(id, "reading \"" + v.title + "\" " + Math.min(99, tMs * 100 / lenMs) + "%", log)
@@ -595,7 +590,7 @@ object VideoOcr {
         val samples = ArrayList<Sample>()
         val lenMs = Math.max(1L, v.lengthMs)
         val g0 = guard
-        val n = VideoWeb.play(v.id, WATCH_STEP_MS, log, Int.MAX_VALUE, { g0?.invoke()?.also { stoppedWhy = it } }) { tMs, g ->
+        val n = VideoDevice.watch(v.id, WATCH_STEP_MS, log, Int.MAX_VALUE, { g0?.invoke()?.also { stoppedWhy = it } }) { tMs, g ->
             samples.add(engine.sample(tMs, g))
             setProgress(id, (tMs * 100 / lenMs).toInt())
             if (samples.size % 20 == 0) note(id, "reading \"" + v.title + "\" on YouTube's page " + Math.min(99, tMs * 100 / lenMs) + "%", log)
@@ -605,8 +600,7 @@ object VideoOcr {
             log.append(v.title).append(": stopped (").append(why).append(")\n"); step("watch: stopped ($why)"); return null
         }
         if (n <= 0) {
-            val a = VideoWeb.host()
-            val away = a == null || !a.hasWindowFocus()
+            val away = VideoDevice.inFront() != true
             if (away) noWindow = true
             log.append(v.title).append(": could not be watched here\n")
             step("watch: could not be watched" + if (away) " (the app was not in front)" else ""); return null
@@ -738,13 +732,13 @@ object VideoOcr {
         } catch (e: Exception) { Probe("FAIL", "no answer (" + e.javaClass.simpleName + ")", what) } finally { con?.disconnect() }
     }
 
-    /** Three frames of [videoId] seen on YouTube's page ([VideoWeb]), as a reading watches it; needs the app in front. */
+    /** Three frames of [videoId] seen on YouTube's page ([VideoDevice.watch]), as a reading watches it; needs the app in front. */
     fun probeWatch(videoId: String): Probe {
-        val a = VideoWeb.host() ?: return Probe("SKIP", "the app has no window open")
-        if (!a.hasWindowFocus()) return Probe("SKIP", "the app is not in front")
+        val front = VideoDevice.inFront() ?: return Probe("SKIP", "the app has no window open")
+        if (!front) return Probe("SKIP", "the app is not in front")
         val log = StringBuilder()
         var lit = 0
-        val n = VideoWeb.play(videoId, WATCH_STEP_MS, log, 3) { _, g -> if (g.w > 0 && g.h > 0) lit++ }
+        val n = VideoDevice.watch(videoId, WATCH_STEP_MS, log, 3, null) { _, g -> if (g.w > 0 && g.h > 0) lit++ }
         return when {
             n >= 3 -> Probe("PASS", "$n frames seen", log.toString())
             n > 0 -> Probe("WARN", "only $n frame(s) seen", log.toString())
@@ -792,78 +786,18 @@ object VideoOcr {
         }
     }
 
+    /** The Korean lines read off the video [file] as a reading reads them, the models fetched first; null: [log] says why not. Network. */
+    fun probeFile(ctx: Context, file: File, log: StringBuilder): List<Cue>? = work.submit(java.util.concurrent.Callable {
+        val engine = engine(ctx, log) ?: return@Callable null
+        engine.reset()
+        val samples = ArrayList<Sample>()
+        VideoDevice.decode(file, STEP_MS) { tMs, g -> samples.add(engine.sample(tMs, g)) }
+        log.append(samples.size).append(" frames read\n")
+        buildCues(samples, STEP_MS)
+    }).get()
+
     /** A frame's brightness (the Y plane), [w]×[h], one byte a pixel. */
     class Gray(val w: Int, val h: Int, val px: ByteArray)
-
-    /** Decodes [file]'s video track and hands one frame per [STEP_MS] to [f] (false stops). */
-    private fun decode(file: File, f: (Long, Gray) -> Boolean) {
-        val ex = MediaExtractor()
-        var codec: MediaCodec? = null
-        try {
-            ex.setDataSource(file.path)
-            var track = -1
-            for (i in 0 until ex.trackCount) if ((ex.getTrackFormat(i).getString(MediaFormat.KEY_MIME) ?: "").startsWith("video/")) { track = i; break }
-            if (track < 0) return
-            ex.selectTrack(track)
-            val fmt = ex.getTrackFormat(track)
-            val c = MediaCodec.createDecoderByType(fmt.getString(MediaFormat.KEY_MIME)!!)
-            codec = c
-            fmt.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
-            c.configure(fmt, null, null, 0)
-            c.start()
-            val info = MediaCodec.BufferInfo()
-            var inDone = false
-            var next = 0L
-            while (true) {
-                if (!inDone) {
-                    val ii = c.dequeueInputBuffer(10_000)
-                    if (ii >= 0) {
-                        val buf = c.getInputBuffer(ii)!!
-                        val n = ex.readSampleData(buf, 0)
-                        if (n < 0) { c.queueInputBuffer(ii, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); inDone = true }
-                        else { c.queueInputBuffer(ii, 0, n, ex.sampleTime, 0); ex.advance() }
-                    }
-                }
-                val oi = c.dequeueOutputBuffer(info, 10_000)
-                if (oi < 0) continue
-                val eos = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
-                val tMs = info.presentationTimeUs / 1000
-                var go = true
-                if (info.size > 0 && tMs >= next) {
-                    val img = c.getOutputImage(oi)
-                    if (img != null) {
-                        val g = try { luma(img) } finally { img.close() }
-                        next = tMs + STEP_MS
-                        go = f(tMs, g)
-                    }
-                }
-                c.releaseOutputBuffer(oi, false)
-                if (eos || !go) break
-            }
-        } finally {
-            try { codec?.stop() } catch (_: Exception) {}
-            try { codec?.release() } catch (_: Exception) {}
-            ex.release()
-        }
-    }
-
-    private fun luma(img: android.media.Image): Gray {
-        val crop = img.cropRect
-        val plane = img.planes[0]
-        val buf = plane.buffer
-        val rs = plane.rowStride
-        val ps = plane.pixelStride
-        // (a picture over 720 lines wide is halved: the lines are big enough and the reading takes a quarter)
-        val step = if (crop.width() > 1280) 2 else 1
-        val w = crop.width() / step
-        val h = crop.height() / step
-        val out = ByteArray(w * h)
-        for (y in 0 until h) {
-            val row = (crop.top + y * step) * rs
-            for (x in 0 until w) out[y * w + x] = buf.get(row + (crop.left + x * step) * ps)
-        }
-        return Gray(w, h, out)
-    }
 
     // ---- reading ----------------------------------------------------------------------------------------------------
 
@@ -1527,9 +1461,11 @@ object VideoOcr {
             if (!(f.isFile && f.length() > 0) && !download(m, f)) { log.append("model ").append(m.remote).append(": download failed\n"); return null }
             files.add(f)
         }
+        VideoDevice.engine(ctx)?.let { why -> log.append("reading engine: ").append(why).append('\n'); return null }
         return try { Engine(files[0], files[1], files[2]).also { loaded = it } } catch (e: Throwable) {
             log.append("models: ").append(e.message).append('\n')
-            files.forEach { it.delete() }   // fetched again next time
+            // (fetched again next time; the engine's own library that would not load is no fault of theirs)
+            if (e !is LinkageError) files.forEach { it.delete() }
             null
         }
     }

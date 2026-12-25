@@ -35,6 +35,7 @@ import com.oneuibook.siren.next.desktop.shell.PanelTab
 import com.oneuibook.siren.next.desktop.screens.settings.copy
 import com.oneuibook.siren.next.desktop.shell.PcActions
 import com.oneuibook.siren.next.lyrics.LyricsTimeline
+import com.oneuibook.siren.next.lyrics.VideoOcr
 import com.oneuibook.siren.next.playback.MediaClips
 import com.oneuibook.siren.next.playback.SongVideos
 import com.oneuibook.siren.next.share.ClipTimes
@@ -80,7 +81,7 @@ import kotlinx.coroutines.withContext
 /**
  * The app without anybody at the PC (CI's Windows machine, .github/workflows/pc-probe.yml): reads a folder of songs, plays
  * one as far as the machine has an output, uses the mouse and keys on the list of them ([hands]), goes
- * into the tray and comes back, shows a clip ([clips]) and a song's own video ([FilmCheck]), asks Spotify's player to connect with a token it must refuse, plays a song of YouTube Music's signed out, writes `report.txt` and pictures of the window into [out], and
+ * into the tray and comes back, shows a clip ([clips]) and a song's own video ([FilmCheck]), reads lyrics off a video ([reading]), asks Spotify's player to connect with a token it must refuse, plays a song of YouTube Music's signed out, writes `report.txt` and pictures of the window into [out], and
  * ends with 0 when everything that needs no speaker and no account worked.
  */
 class SelfCheck(private val app: PcApp, private val out: File) {
@@ -120,6 +121,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
             if (song.artist !in seen || app.keys.last != MediaButton.NEXT) wrong += "Windows' media controls: $seen, ${app.keys.last}, ${app.keys.said}"
         }
         clips(window)
+        reading()
         FilmCheck(out, wrong).run { lines, made -> film(window, lines, made) }
         taskbar(window, song?.artist)
         spotify()
@@ -513,6 +515,37 @@ class SelfCheck(private val app: PcApp, private val out: File) {
     private fun hasSound(f: File) = String(f.readBytes(), Charsets.ISO_8859_1).let { "soun" in it || "mp4a" in it }
 
     /**
+     * Five Korean lines burnt into a video (made up by us, desktop/src/test/resources/clips/words.mp4), read with the engine and the
+     * models as they are fetched on a user's first reading. What YouTube says to this machine is written down only: it refuses many
+     * a rented one.
+     */
+    private fun reading() {
+        val lines = ArrayList<String>()
+        fun bad(what: String) { wrong += "reading a video: $what"; lines += "FAIL $what" }
+        val log = StringBuilder()
+        val t0 = System.nanoTime()
+        val read = runCatching { VideoOcr.probeFile(app, File(out, "words.mp4"), log) }.onFailure { log.append(it) }.getOrNull()
+        lines += log.toString().trim() + "\n${(System.nanoTime() - t0) / 1_000_000} ms with the fetching"
+        val t1 = System.nanoTime()
+        runCatching { VideoOcr.probeFile(app, File(out, "words.mp4"), log) }
+        lines += "${(System.nanoTime() - t1) / 1_000_000} ms the second time"
+        read.orEmpty().forEach { lines += "%.1f to %.1f s, %.2f: %s".format(java.util.Locale.ROOT, it.startMs / 1000.0, it.endMs / 1000.0, it.conf, it.text) }
+        if (read == null) bad("no engine: ${log.trim()}")
+        else BURNT.forEachIndexed { i, want ->
+            val got = read.filter { VideoOcr.similarity(it.text, want) >= 0.9f }
+            if (got.size != 1 || kotlin.math.abs(got[0].startMs - (1000 + i * 4000)) > 700) bad("\"$want\" was read ${got.map { it.startMs to it.text }}")
+        }
+        if (read != null && read.size != BURNT.size) bad("${read.size} lines, ${BURNT.size} are there")
+        fun tell(what: String, p: VideoOcr.Probe) { lines += "$what: ${p.status}, ${p.summary}\n${p.detail}" }
+        tell("models", VideoOcr.probeModels(app))
+        tell("search", VideoOcr.probeSearch())
+        val said = VideoOcr.players(VideoOcr.PROBE_VIDEO)
+        said.forEach { lines += it.line() }
+        tell("picture file", VideoOcr.probeDownload(said))
+        File(out, "reading.txt").writeText(lines.joinToString("\n") + "\n")
+    }
+
+    /**
      * [FilmCheck]'s video as the playing song's own, where one stands in the player: in the panel, beside the lyrics, over the window with
      * the card on it, and by itself once nobody has touched anything. What it says goes among [FilmCheck]'s lines.
      */
@@ -862,6 +895,8 @@ class SelfCheck(private val app: PcApp, private val out: File) {
 
     companion object {
         private const val SONGS = 24
+        /** What stands in words.mp4: from the first second on, one every four. */
+        private val BURNT = listOf("너의 목소리가 들려", "밤하늘에 별이 내려", "먼 도시의 불빛을 보며", "내일도 분명 노래할 테니", "우리는 다시 만날 거야")
         /** How much of two pictures of the same page is the same at least. */
         private const val STILL = 0.995
 

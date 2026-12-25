@@ -98,7 +98,8 @@ class SettingsWorkTest : PcWindowRig() {
         }
         waitFor("now playing") { sent.any { "playing_now" in it.second } }
         waitFor("the listen, after half of the song", 25) { sent.any { "\"single\"" in it.second && "끝까지 듣는 곡" in it.second } }
-        assertEquals(0, app.browse.scrobbler.pendingCount())
+        // (its answer comes a moment after it was sent, 12-25 on CI's Windows)
+        waitFor("nothing left to send") { app.browse.scrobbler.pendingCount() == 0 }
 
         press(words = str(R.string.scrobble_disconnect))
         assertFalse(app.browse.scrobbler.listenBrainzOn())
