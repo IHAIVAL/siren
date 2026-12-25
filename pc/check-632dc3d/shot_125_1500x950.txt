@@ -1,0 +1,57 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.10.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver; the card was lost 1 times: removed (0x887a0005)
+window: 1188x754 dp, 1485x943 px, scale 1.25, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 125, libraries 132, settings 792, library 842, players 865, window 1182, own songs 1198, first page 1227 ms; classes read ahead: yes; the last to the first page: 1227 ms
+frames, one stays 15.6 ms on the screen:
+  page: 58 in 8 goes, middle 32.0, 95 % 104.5, longest 152.1 ms, 31 over 31.3 (thread held 0, made 6, drawn 25)
+  scroll: 299 in 6 goes, middle 16.5, 95 % 46.5, longest 47.9 ms, 63 over 31.3 (thread held 0, made 0, drawn 63)
+  still for 54 s: 376 frames; while a song played, 0 s: 0
+  the longest: 152.1 page (held 0.5, made 7.7, drawn 143.9), 127.4 page (held 0.2, made 1.7, drawn 125.5), 104.3 page (held 1.0, made 83.7, drawn 19.6), 98.5 page (held 0.7, made 41.8, drawn 56.0), 92.7 page (held 0.4, made 1.1, drawn 91.2)
+the window's thread was held over 50 ms while it started: 3 times, 809 ms, longest 405 ms
+  120 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms ShellKt.Root < MemberName.getType
+  30 ms SirenWindowKt.SirenWindow < SunFontManager.addCompositeToFontList
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms SongPickKt.<clinit> < Invokers.checkCustomized
+  30 ms ComposeSceneMediator.setContent < SystemThemeKt.<clinit>
+  30 ms PcYtmAccount.<init> < MemberName.getMethodOrFieldType
+  30 ms WindowsNativeDispatcher.GetFullPathName < StringLatin1.toChars
+  30 ms MakingKt.makeApple < MethodHandleNatives.resolve
+the window's thread was held over 50 ms since then: 9 times, 921 ms, longest 185 ms
+  120 ms LostCard._init_ < DirectContextKt._nFlushAndSubmit
+  60 ms ShellKt.gone < ParagraphKt._nLayout
+  60 ms ParagraphLayouter.layoutParagraph < ParagraphKt._nLayout
+  30 ms Applier.apply < LayoutNode.setDensity
+  30 ms LostCard._init_ < Unsafe.allocateInstance
+  30 ms Stage.immBg < ClassLoader.findLoadedClass0
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_play_phone
+  30 ms ShellKt.gone < SimpleGraphicsLayerModifier.applySemantics
+  30 ms BIcons.render < PathBuilderKt.PathBuilder_nLineTo
+  30 ms BIcons.render < Unsafe.allocateInstance
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 89, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, the last cover that does not move: album: written down as none
+lyric videos: none read
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

@@ -1,0 +1,21 @@
+models: ai/onnxruntime/providers/OrtTensorRTProviderOptions
+1863 ms with the fetching
+23 ms the second time
+FAIL no engine: models: ai/onnxruntime/providers/OrtTensorRTProviderOptions
+models: ai/onnxruntime/providers/OrtTensorRTProviderOptions
+models: PASS, 3 files there, SHA-256 as pinned
+ocr_det_v3.onnx: 2429873 bytes, SHA-256 as pinned
+ocr_rec_ko_v5.onnx: 13401252 bytes, SHA-256 as pinned
+ocr_rec_ko_v5_dict.txt: 47451 bytes, SHA-256 as pinned
+
+search: PASS, 19 results, 11 lyric videos
+요아소비 - 밤을 달리다(夜に駆ける) [가사/발음/해석] (259 s)
+멜로디에 속아 가사를 잊지마🤫🌠 : YOASOBI - 夜に駆ける(밤을 달리다) [가사/해석/lyrics] (260 s)
+YOASOBI「밤을 달리다」 Official Music Video (276 s)
+【歌詞付き】夜に駆ける/YOASOBI (264 s)
+「끝내고 싶어」라고 말하니, 네가 처음으로 웃었어: YOASOBI - 밤을 달리다(夜に駆ける) [가사/발음/한글 자막] (260 s)
+ANDROID_VR 1.65.10: HTTP 200 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.), 0 picture streams
+ANDROID_VR 1.62.27: HTTP 200 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.), 0 picture streams
+IOS 20.10.4: HTTP 200 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.), 0 picture streams
+picture file: SKIP, no client gave a picture stream
+
