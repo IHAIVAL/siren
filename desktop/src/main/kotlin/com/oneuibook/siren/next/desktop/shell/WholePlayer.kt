@@ -59,6 +59,7 @@ import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Look
 import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.browse.SquircleShape
+import com.oneuibook.siren.next.ci.FrameStats
 import com.oneuibook.siren.next.desktop.design.AtHand
 import com.oneuibook.siren.next.desktop.design.CHANGE_MS
 import com.oneuibook.siren.next.desktop.design.Chevron
@@ -172,6 +173,9 @@ internal fun WholePlayer(p: Player, s: PlayerState, time: PlayTime, art: Art?, f
         val alone = film != null && p.shell.wholeTab == null
         val still = rememberStillness(held = !alone || !s.playback.playing || menus?.open == true)
         DisposableEffect(still) { p.app.shortcuts.heard = still::key; onDispose { p.app.shortcuts.heard = {} } }
+        // (what its pictures cost this PC, with the glass and without, for the user's report)
+        val drawn = if (film?.moves != true || !s.playback.playing) null else if (!alone) "video beside" else if (still.gone) "video by itself" else "video under the card"
+        DisposableEffect(drawn) { val id = drawn?.let(FrameStats::moveBegan) ?: 0; onDispose { FrameStats.moveEnded(id) } }
         BoxWithConstraints(Modifier.fillMaxSize().stirs(still).background(GROUND).hit({}, mark = Mark.NONE).testTag(TAG_WHOLE)) {
             val w = maxWidth.value
             val h = maxHeight.value

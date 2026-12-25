@@ -8,6 +8,7 @@ import com.oneuibook.siren.next.core.ffi.YtmFilm
 import com.oneuibook.siren.next.core.ffi.YtmPicture
 import com.oneuibook.siren.next.core.ffi.YtmStopped
 import com.oneuibook.siren.next.playback.ClipTarget
+import com.oneuibook.siren.next.playback.SongVideos
 import com.oneuibook.siren.next.playback.VideoClip
 import com.oneuibook.siren.next.state.TrackId
 import com.oneuibook.siren.next.ytm.SongPlace
@@ -31,9 +32,10 @@ internal class FilmCheck(private val out: File, private val wrong: MutableList<S
     private val lines = ArrayList<String>()
     private fun bad(what: String) { wrong += "film: $what"; lines += "FAIL $what" }
 
-    suspend fun run() = try {
+    /** [shown]: the window's part, which adds its lines. */
+    suspend fun run(shown: suspend (lines: MutableList<String>, made: SongVideos) -> Unit) = try {
         val file = File(out, "film.mp4")
-        if (file.isFile) own(file.readBytes()) else bad("nothing to try it with")
+        if (file.isFile) { own(file.readBytes()); shown(lines, videos(file.readBytes())) } else bad("nothing to try it with")
         real()
     } catch (e: Exception) { bad("$e") } finally { File(out, "film.txt").writeText(lines.joinToString("\n") + "\n") }
 
@@ -124,6 +126,15 @@ internal class FilmCheck(private val out: File, private val wrong: MutableList<S
         delay(500)
         lines += "it says: " + YtmPlayer.notes.lines().lastOrNull()
         if (p.host.lost.get() > 0) bad("given up")
+    }
+
+    /**
+     * The same as the playing song's own video, for the window to show (the song that plays is a sound of ours, so the video goes by a
+     * clock of its own).
+     */
+    private fun videos(bytes: ByteArray): SongVideos {
+        val clock = Clock(0)
+        return SongVideos(null, { true }, { clip -> YtmPlayer(clip, Host(clock) { Kept(bytes, AtomicInteger()) }) }, { null }).apply { metered = false }
     }
 
     private suspend fun real() {
