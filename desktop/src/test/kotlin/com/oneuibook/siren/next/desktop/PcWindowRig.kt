@@ -69,7 +69,7 @@ abstract class PcWindowRig {
             ImageIO.write(cover(i / 3f, 600), "png", File(f, "cover.png"))
         }
         EventQueue.invokeAndWait {
-            app = PcApp(File(dir, "app"), spotify, home, soloist.files)
+            app = made()
             app.browse.pickSource(Source.LOCAL)
         }
         app.folders.load()
@@ -80,6 +80,11 @@ abstract class PcWindowRig {
     protected fun window(w: Int, h: Int) = ImageComposeScene(w, h, Density(1f), coroutineContext = Dispatchers.Main) {
         PcShell(app, menus = remember { MenuHost().also { menus = it } })
     }
+
+    /** The app over what is kept in [dir]. */
+    protected fun made() = PcApp(File(dir, "app"), spotify, home, soloist.files, scrobbles = scrobbles)
+    /** Last.fm and ListenBrainz. */
+    protected open val scrobbles = Http { _, _, _, _ -> HttpResponse(404, "") }
 
     /** Signed in to a Spotify that answers from [answers]. */
     protected fun signIn() = EventQueue.invokeAndWait {

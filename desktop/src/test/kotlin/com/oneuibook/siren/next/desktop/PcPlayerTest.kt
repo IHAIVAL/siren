@@ -406,6 +406,20 @@ class PcPlayerTest {
         waitFor("as before") { heard().last().first == 0.8f }
     }
 
+    @Test fun `the balance takes from one ear, at once`() {
+        // (the made-up output keeps what the left ear hears)
+        fun lean(to: Int) = onWindow { p.prefs.edit().putInt(LocalSound.PREF_BALANCE, to).apply(); p.local.soundChanged() }
+        play(listOf(song(0.8f, 8000)))
+        waitFor("sound") { p.voices.at() > 400 }
+        lean(50)
+        waitFor("half of it left") { heard().last().first == 0.4f }
+        lean(-100)
+        waitFor("the left alone, as loud as it was") { heard().last().first == 0.8f }
+        lean(100)
+        waitFor("nothing at the left") { outputs.single().sounded.takeLast(2000).all { abs(it) < 0.001f } }
+        assertTrue(p.playing)
+    }
+
     @Test fun `the queue is there again at the next start, not playing`() {
         play(listOf(streamed(0.25f, 5000).first, streamed(0.5f, 5000).first, streamed(0.75f, 5000).first), 1)
         waitFor("sound") { p.voices.at() > 500 }

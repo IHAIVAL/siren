@@ -80,8 +80,11 @@ class PcLibrary(private val dir: File, private val prefs: SharedPreferences, pri
         }
     }
 
+    /** An album's discs are to be one, or no longer; or what stands for a missing name is another. The files are not read again. */
+    fun regroup() = scans.execute { if (flow.value.loaded) show() }
+
     private fun show() {
-        val found = music.songs(true, unknown())
+        val found = music.songs(prefs.getBoolean(MERGE, true), unknown())
         val songs = found.map { s ->
             LocalSong(0, "net:" + s.id, s.title, s.artist, s.album, 0, s.durationMs, s.added, s.disc, s.track, s.albumKey, s.albumGroup, artOf(s.albumKey), net = s.id)
         }.sortedByDescending { it.added }
@@ -137,6 +140,8 @@ class PcLibrary(private val dir: File, private val prefs: SharedPreferences, pri
 
     companion object {
         const val FOLDERS = "pc_music_folders"
+        /** 여러 디스크 앨범 하나로 묶기, as on the phone. */
+        const val MERGE = "merge_discs"
         private const val ART = "file://album/"
     }
 }
