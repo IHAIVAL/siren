@@ -364,3 +364,23 @@ fn a_remotes_swipe_back_goes_to_the_song_before() {
     a.player.run(|b| b.previous_song());
     assert_eq!(a.rig.w().far, [Far::Previous, Far::Seek(0), Far::Previous]);
 }
+
+// ---- what else
+
+/// The sleep timer: a phone's processor may sleep, and what is put off waits meanwhile while the clock goes on.
+#[test]
+fn the_sleep_timer_is_in_time_after_the_processor_slept() {
+    let a = of_phone();
+    a.player.run(|b| b.sleep_in(30));
+    a.pass(5 * 60_000);
+    {
+        let mut w = a.rig.w();
+        w.now += 20 * 60_000;
+        w.due.iter_mut().for_each(|d| d.0 += 20 * 60_000);
+    }
+    assert!(a.shown().1);
+    a.pass(4 * 60_000);
+    assert!(a.shown().1, "not before its time");
+    a.pass(90_000);
+    assert!(!a.shown().1, "at most half a minute late");
+}
