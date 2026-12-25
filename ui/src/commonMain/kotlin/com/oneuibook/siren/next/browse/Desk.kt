@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -115,14 +116,27 @@ abstract class Desk {
     abstract fun wheel(page: ScrollableState): Modifier
 
     /** What the phone asks in a sheet from below ([Sheet], [SheetRow]), as the PC's window does. */
-    @Composable abstract fun Ask(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit, rows: @Composable ((dismiss: () -> Unit) -> Unit))
+    @Composable abstract fun Ask(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit, wide: Boolean, rows: @Composable ((dismiss: () -> Unit) -> Unit))
     @Composable abstract fun AskRow(title: String, icon: BIcon, art: String?, color: Color?, onClick: () -> Unit)
+    /** What else stands in it: a part's name, a line to read, something found and a line on it. */
+    @Composable abstract fun AskHead(text: String)
+    @Composable abstract fun AskLine(text: String, modifier: Modifier, faint: Boolean)
+    @Composable abstract fun AskFound(title: String, about: String, modifier: Modifier, onClick: () -> Unit)
+    /** A field and the button at its side; [icon]: it is searched with. */
+    @Composable abstract fun AskField(state: TextFieldState, label: String, action: String, modifier: Modifier, icon: BIcon?, hint: String, multi: Boolean, done: () -> Unit)
+    /** A long text to write in; [done]: the keys that save it. */
+    @Composable abstract fun AskText(state: TextFieldState, label: String, hint: String, modifier: Modifier, done: () -> Unit)
+    /** Buttons beside each other: over a text what it is filled from, or ([foot]) at the window's end what is done with it. */
+    @Composable abstract fun AskButtons(all: List<AskButton>, foot: Boolean)
 
     companion object {
         /** How long the mouse rests on a button before its words come. */
         const val TIP_MS = 500L
     }
 }
+
+/** One of [Desk.AskButtons]. [main]: the one the window is there for. */
+class AskButton(val label: String, val icon: BIcon, val main: Boolean = false, val onClick: () -> Unit)
 
 val LocalDesk = staticCompositionLocalOf<Desk?> { null }
 

@@ -4,4 +4,5 @@
     <string name="pc_covers">커버</string>
     <string name="pc_covers_move">움직이는 커버</string>
     <string name="pc_covers_move_note">앨범에 움직이는 커버가 있으면 Apple Music의 것을 커버 자리에 소리 없이 틀어요. 로그인 없이 Apple의 공개 페이지에서 찾아요. 창이 안 보이거나 Windows가 배터리를 아끼는 동안에는 쉬어요.</string>
+    <string name="pc_storage_covers_note">전에 튼 움직이는 커버예요. 지우면 필요할 때 다시 받아요.</string>
 </resources>

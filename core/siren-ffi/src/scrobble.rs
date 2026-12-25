@@ -21,7 +21,6 @@ pub struct ScrobbleSong {
 
 #[uniffi::remote(Enum)]
 pub enum ScrobbleStep {
-    Nothing,
     NowPlaying(String),
     Listened(String),
 }
@@ -126,7 +125,7 @@ impl ScrobbleFollow {
         spotify: bool,
         now: i64,
         wall: i64,
-    ) -> ScrobbleStep {
+    ) -> Vec<ScrobbleStep> {
         hold(&self.0).on_state(song, playing, spotify, now, wall)
     }
 }

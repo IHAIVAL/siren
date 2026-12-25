@@ -22,11 +22,11 @@ abstract class SirenApp(home: File) : android.content.Context(home) {
     lateinit var notes: com.oneuibook.siren.next.art.AlbumNotes
     lateinit var lyricOffsets: com.oneuibook.siren.next.lyrics.LyricOffsets
     lateinit var lyrics: com.oneuibook.siren.next.lyrics.LyricsStore
+    lateinit var lyricsLink: com.oneuibook.siren.next.lyrics.LyricsLink
     lateinit var browse: com.oneuibook.siren.next.browse.BrowseModel
     lateinit var upNext: com.oneuibook.siren.next.spotify.UpNext
     lateinit var library: com.oneuibook.siren.next.local.LocalLibrary
     lateinit var play: com.oneuibook.siren.next.playback.PlayRouter
-    /** Not set on the PC yet: music servers come with their stage. */
     lateinit var net: com.oneuibook.siren.next.net.NetMusic
     lateinit var local: com.oneuibook.siren.next.local.LocalPlayback
     lateinit var auth: com.oneuibook.siren.next.spotify.SpotifyAuth

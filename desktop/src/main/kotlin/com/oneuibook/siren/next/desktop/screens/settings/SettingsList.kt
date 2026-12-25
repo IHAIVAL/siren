@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.desktop.PcApp
+import com.oneuibook.siren.next.desktop.PcLibrary
 import com.oneuibook.siren.next.desktop.PcTray
 import com.oneuibook.siren.next.desktop.SoloistView
 import com.oneuibook.siren.next.desktop.Touch
@@ -27,7 +28,9 @@ internal fun settingsOf(app: PcApp, guide: Boolean): Map<Part, List<Settings>> {
             Settings(R.string.nav_source_spotify, Setting.Own(R.string.set_spotify_account, R.string.connect_spotify, R.string.reconnect, R.string.logout, R.string.guide_title) { SpotifyAccount(app, guide) }),
             *spotifyWebRows().toTypedArray(),
             Settings(R.string.nav_source_ytm, Setting.Own(R.string.set_ytm_account, R.string.ytm_signin, R.string.logout) { YtmAccount(app) })),
-        Part.FOLDERS to listOf(Settings(null, Setting.Own(R.string.pc_folders, R.string.pc_folder_add, R.string.pc_read_again, R.string.pc_folders_note) { MusicFolders(app) })),
+        Part.GENERAL to generalRows(app),
+        Part.FOLDERS to listOf(Settings(null, Setting.Own(R.string.pc_folders, R.string.pc_folder_add, R.string.pc_read_again, R.string.pc_folders_note) { MusicFolders(app) })) + serverRows(app) +
+            Settings(null, Setting.Switch(PcLibrary.MERGE, true, R.string.merge_discs, R.string.merge_discs_note) { app.folders.regroup() }),
         Part.PLAYBACK to listOf(
             Settings(R.string.play_order, Setting.Own(R.string.play_order, R.string.play_order_note) { PlaysFrom(app) },
                 Setting.Switch(YtmFallback.PREF, true, R.string.fallback_mode, if (YtmAuth.signedIn) R.string.fallback_mode_note else R.string.fallback_needs_ytm, heard)),
@@ -40,11 +43,9 @@ internal fun settingsOf(app: PcApp, guide: Boolean): Map<Part, List<Settings>> {
                 Setting.Switch(ReplayGain.PREF, ReplayGain.on(prefs), R.string.bpa_replaygain, then = heard),
                 Setting.Choice(R.string.pc_set_level_by, listOf(ReplayGain.MODE_TRACK to R.string.rg_mode_track, ReplayGain.MODE_ALBUM to R.string.rg_mode_album), there = { ReplayGain.on(prefs) }, now = { ReplayGain.mode(prefs) }) {
                     prefs.edit().putString(ReplayGain.PREF_MODE, it).apply(); heard(true)
-                })),
-        Part.SOUND to listOf(Settings(null, Setting.Own(R.string.sol_title, R.string.sol_off, R.string.sol_setup, R.string.sol_erase, R.string.sol_program) { Lossless(app) })),
-        Part.LYRICS to listOf(Settings(null,
-            Setting.Turn(R.string.lyrics_online, on = { m.lyrics.online() }) { m.lyrics.setOnline(it) },
-            Setting.Turn(R.string.lyrics_ko_trans, R.string.lyrics_ko_trans_note, { m.lyrics.koTrans() }) { m.lyrics.setKoTrans(it); app.lyrics.reset(app.store.value, true) })),
+                })) + scrobbleRows(app),
+        Part.SOUND to listOf(Settings(null, Setting.Own(R.string.sol_title, R.string.sol_off, R.string.sol_setup, R.string.sol_erase, R.string.sol_program) { Lossless(app) })) + soundRows(app, heard),
+        Part.LYRICS to lyricsRows(app),
         Part.LOOK to listOf(Settings(null,
             Setting.Choice(R.string.set_theme, AppPrefs.THEMES.zip(listOf(R.string.theme_system, R.string.theme_light, R.string.theme_dark)), now = { m.app.theme.value }) { m.app.setTheme(it) },
             Setting.Own(R.string.set_accent, R.string.accent_note) { Accents(app) })) + CoverRows(app),
@@ -52,10 +53,12 @@ internal fun settingsOf(app: PcApp, guide: Boolean): Map<Part, List<Settings>> {
         Part.WINDOW to listOf(Settings(null,
             Setting.Switch(PcTray.KEEP, false, R.string.pc_close_to_tray, R.string.pc_close_to_tray_note),
             Setting.Switch(Touch.AS_FINGER, false, R.string.pc_mouse_finger, R.string.pc_mouse_finger_note))),
+        Part.STORAGE to storageRows(app),
         Part.ABOUT to listOf(
             Settings(null, Setting.Own(R.string.version, R.string.pc_report, R.string.pc_report_note) { ThisSiren(app) }),
             Settings(R.string.upd_group, Setting.Own(R.string.upd_check, R.string.upd_group, R.string.upd_auto, R.string.pc_update_note) { Updates(app) }),
             Settings(null, Setting.Own(R.string.pc_place, R.string.pc_leave_row, R.string.pc_place_note) { Place(app) }),
+            Settings(R.string.licenses, Setting.Own(R.string.licenses, R.string.licenses_note, R.string.licenses_list, R.string.licenses_source, R.string.about_note) { LicenseRows(app) }),
             Settings(R.string.pc_set_tests, Setting.Own(R.string.pc_label, R.string.pc_label_note) { LabelTest(app) })),
     )
 }

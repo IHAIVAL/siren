@@ -28,9 +28,11 @@ import com.oneuibook.siren.next.desktop.app.PcSpotifyAccount
 import com.oneuibook.siren.next.desktop.app.PcYtmAccount
 import com.oneuibook.siren.next.desktop.app.hearsSpotify
 import com.oneuibook.siren.next.desktop.app.hostOfPlays
+import com.oneuibook.siren.next.desktop.app.lookAtNetwork
 import com.oneuibook.siren.next.desktop.app.makeArt
 import com.oneuibook.siren.next.desktop.app.makeLocal
 import com.oneuibook.siren.next.desktop.app.makeLyrics
+import com.oneuibook.siren.next.desktop.app.makeServers
 import com.oneuibook.siren.next.desktop.app.makeUpNext
 import com.oneuibook.siren.next.desktop.app.marker
 import com.oneuibook.siren.next.desktop.app.restoreMixed
@@ -92,14 +94,14 @@ import kotlinx.coroutines.cancel
 
 /**
  * Siren on the PC behind the shared screens: what the phone's SirenApp.onCreate makes, with this PC's own files, players
- * and folders. [dir]: where it keeps its data. Made on the window's thread, before the window. [http]: how Spotify is reached.
+ * and folders. [dir]: where it keeps its data. Made on the window's thread, before the window. [http]: how Spotify is reached, [scrobbles]: Last.fm and ListenBrainz.
  * What plays, and what comes next, is the phone's own too (LocalPlayback, SpotifyPlayback and PlayRouter over the core).
- * Not here yet: music servers, lyrics of a song's other versions.
  */
 class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(dir),
-            soloistFiles: SoloistFiles = SoloistFiles(File(dir, "soloist")), val settings: PcSettings = PcSettings(File(dir, "settings"))) : SirenApp(File(dir, "app")), AutoCloseable {
+            soloistFiles: SoloistFiles = SoloistFiles(File(dir, "soloist")), val settings: PcSettings = PcSettings(File(dir, "settings")), scrobbles: Http = UrlHttp) : SirenApp(File(dir, "app")), AutoCloseable {
     private val http = Http { method, url, headers, body -> http.request(method, url, headers, body).also { Meter.start.mark("Spotify answered") } }
     val prefs: SharedPreferences = getSharedPreferences("siren", Context.MODE_PRIVATE)
+    val language = PcLanguage(prefs)
     internal val shell = ShellState(prefs)
     internal val hint = LosslessHint(prefs)
     val trail by lazy { PcTrail(browse) }
@@ -163,12 +165,13 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         store = PlayerStore()
         folders = PcLibrary(File(dir, "music"), prefs) { getString(R.string.unknown_artist) }
         library = folders
+        makeServers()
         lyricOffsets = LyricOffsets(prefs)
         auth = SpotifyAuth(prefs, http)
         api = SpotifyApi(auth, prefs, http)
         makeArt()
         browse = BrowseModel(SpotifyBrowse(api, File(cacheDir, "browse")), prefs, { auth.loggedIn }, io, auth,
-            likedFile = File(filesDir, "liked.json"), likedIo = one("siren-liked"))
+            likedFile = File(filesDir, "liked.json"), likedIo = one("siren-liked"), scrobbleHttp = scrobbles)
         browse.local = folders
         shared = SharedLikes(this, prefs, { api.browseWaitMs() }, spotify = { auth.loggedIn }, ytm = { YtmAuth.signedIn }, say = ::say)
         playlists = shared.playlists
@@ -221,7 +224,8 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     fun begin() {
         Toast.shown = { browse.menu.say(it) }
         // (its queue from last time, not playing; then the app's own that was over it)
-        folders.load { main.post { Meter.start.mark("own songs"); local.restore(); restoreMixed() } }
+        // (the servers' songs as they were last read come first: some may be in that queue)
+        net.start { folders.load { main.post { Meter.start.mark("own songs"); local.restore(); restoreMixed() } }; lookAtNetwork() }
         shared.start()
         sync.onAppEvent()
     }
@@ -273,6 +277,18 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     /** ▶/⏸; what stands still in Spotify's app beside Siren goes on in Siren's own player when that can bring lossless. */
     fun toggle() { if (besideLossless && !store.value.playback.playing && store.value.track != null) connect.takeHere(play = true) else play.toggle() }
 
+    /** Siren in another language at once: the window draws itself anew ([PcLanguage.now]), and what had read its words before reads them again. */
+    fun speak(l: String) {
+        val korean = PcLanguage.korean
+        language.pick(l)
+        tray.reword()
+        // (songs without a name for their artist have the app's word there)
+        folders.regroup()
+        browse.refresh++
+        // (translations into Korean are looked for in Korean alone)
+        if (korean != PcLanguage.korean) lyrics.reset(store.value, clearDisk = true)
+    }
+
     // ---- Soloist (설정 > 소리)
 
     fun useSoloist(on: Boolean) { prefs.edit().putBoolean(SOLOIST, on).apply(); device.turn(on) }
@@ -303,6 +319,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         shared.onNetworkBack()
         sync.onAppEvent()
         if (auth.loggedIn) connect.onForeground()
+        io.execute { lookAtNetwork() }
     }
 
     internal fun quiet(name: String) = { r: Runnable -> Thread(r, name).apply { isDaemon = true } }

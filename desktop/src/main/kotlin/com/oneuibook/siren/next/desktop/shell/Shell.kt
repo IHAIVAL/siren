@@ -28,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
@@ -55,6 +56,9 @@ import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.LocalPagesCovered
 import com.oneuibook.siren.next.browse.LocalWin
 import com.oneuibook.siren.next.browse.Look
+import com.oneuibook.siren.next.browse.LyricsEditSheet
+import com.oneuibook.siren.next.browse.LyricsInfoSheet
+import com.oneuibook.siren.next.browse.LyricsLinkSheet
 import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.browse.MyMotionSheet
 import com.oneuibook.siren.next.browse.Win
@@ -68,6 +72,7 @@ import com.oneuibook.siren.next.desktop.design.Times
 import com.oneuibook.siren.next.desktop.frame.LocalWindowFrame
 import com.oneuibook.siren.next.desktop.screens.pc.dropped
 import com.oneuibook.siren.next.desktop.screens.settings.LosslessSetup
+import com.oneuibook.siren.next.desktop.screens.settings.ServerDialog
 import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.settings.LocalPreviewHost
 import com.oneuibook.siren.next.settings.PreviewHost
@@ -88,7 +93,7 @@ internal const val TAG_EDGE = "pc_panel_edge"
  */
 @Composable
 fun PcShell(app: PcApp, full: Boolean = false, menus: MenuHost = remember { MenuHost() }, top: @Composable BoxScope.() -> Unit = {}) =
-    CompositionLocalProvider(LocalContext provides app, LocalDesk provides app.desk, LocalMenus provides menus) { app.desk.Fields { Root(app, full, menus, top) } }
+    CompositionLocalProvider(LocalContext provides app, LocalDesk provides app.desk, LocalMenus provides menus) { key(app.language.now) { app.desk.Fields { Root(app, full, menus, top) } } }
 
 @Composable
 private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable BoxScope.() -> Unit) {
@@ -160,6 +165,10 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
                 SongNote(app)
                 ItemSheets(m, actions)
                 if (shell.setup) LosslessSetup(app)
+                shell.server?.let { key(it) { ServerDialog(app, it) } }
+                app.linking?.let { LyricsLinkSheet(app, it) }
+                app.editing?.let { LyricsEditSheet(app, it) }
+                app.lyricsInfo?.let { LyricsInfoSheet(app, it) }
                 app.myMotionAsk?.let { MyMotionSheet(app, it) }
                 app.coverEdit?.let { j -> CoverEditor(j) { if (app.coverEdit === j) app.coverEdit = null } }
                 Menus(menus)
@@ -226,10 +235,10 @@ private fun Follow(app: PcApp, shell: ShellState) {
     // (what the account plays elsewhere is asked when the song is looked at, as on the phone)
     val looks by rememberUpdatedState(shell.whole || shell.panel == PanelTab.NOW)
     LaunchedEffect(app) { snapshotFlow { looks }.collect { if (it && app.auth.loggedIn) app.connect.onPlayerShown() } }
-    // (their sheets have not come over yet)
-    LaunchedEffect(app.linking, app.editing, app.sharing, app.lyricsInfo) {
-        if (app.linking == null && app.editing == null && app.sharing == null && app.lyricsInfo == null) return@LaunchedEffect
-        app.linking = null; app.editing = null; app.sharing = null; app.lyricsInfo = null
+    // (its sheet has not come over yet)
+    LaunchedEffect(app.sharing) {
+        if (app.sharing == null) return@LaunchedEffect
+        app.sharing = null
         app.say(app.getString(R.string.pc_not_yet))
     }
 }

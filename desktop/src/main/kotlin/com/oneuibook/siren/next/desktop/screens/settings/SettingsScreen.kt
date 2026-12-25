@@ -43,11 +43,11 @@ import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.browse.SquircleShape
 import com.oneuibook.siren.next.desktop.PcApp
-import com.oneuibook.siren.next.desktop.design.Chevron
 import com.oneuibook.siren.next.desktop.design.Field
 import com.oneuibook.siren.next.desktop.design.IconButton
 import com.oneuibook.siren.next.desktop.design.Note
 import com.oneuibook.siren.next.desktop.design.PLAIN
+import com.oneuibook.siren.next.desktop.design.Picker
 import com.oneuibook.siren.next.desktop.design.STRONG
 import com.oneuibook.siren.next.desktop.design.ScrollPage
 import com.oneuibook.siren.next.desktop.design.SettingHead
@@ -55,11 +55,7 @@ import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.Words
 import com.oneuibook.siren.next.desktop.design.hit
 import com.oneuibook.siren.next.desktop.design.ink
-import com.oneuibook.siren.next.desktop.design.soft
 import com.oneuibook.siren.next.desktop.design.under
-import com.oneuibook.siren.next.ui.LocalMenus
-import com.oneuibook.siren.next.ui.MenuEntry
-import com.oneuibook.siren.next.ui.menuAnchor
 
 internal const val TAG_SETTINGS = "pc_settings"
 /** One of the parts at the left. */
@@ -68,7 +64,7 @@ internal const val TAG_SETTINGS_PART = "pc_settings_part"
 /** The page in two panes: the parts with the search over them, and what is to be set in the picked one. [page]: where it was opened, [w]: dp wide. */
 @Composable
 internal fun SettingsScreen(app: PcApp, page: String, w: Float) {
-    var part by rememberSaveable(page) { mutableStateOf(Part.of(page)) }
+    var part by rememberSaveable(page) { mutableStateOf(Part.of(app.shell.settingsAgain?.also { app.shell.settingsAgain = null } ?: page)) }
     val query = rememberTextFieldState()
     val look = LocalLook.current
     val all = remember(app, page) { settingsOf(app, page == "guide") }
@@ -125,16 +121,7 @@ private fun PartItem(p: Part, on: Boolean, onClick: () -> Unit) {
 
 /** The parts where they have no room of their own: a menu under the name of the one that is there. */
 @Composable
-private fun PartMenu(now: Part, pick: (Part) -> Unit) {
-    val look = LocalLook.current
-    val menus = LocalMenus.current ?: return
-    val names = Part.entries.map { stringResource(it.title) }
-    Row(Modifier.height(Sizes.CONTROL.dp).menuAnchor(MENU).hit({ menus.pop(Part.entries.mapIndexed { i, p -> MenuEntry(names[i], checked = p == now, checkable = true) { pick(p) } }, anchor = menus.anchor(MENU)) }, mark = Mark.BUTTON)
-        .background(look.soft, SquircleShape).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Words(names[now.ordinal], ink(Sizes.BODY, look.text, STRONG))
-        Chevron(look.text2, Modifier.padding(start = 8.dp))
-    }
-}
+private fun PartMenu(now: Part, pick: (Part) -> Unit) = Picker(MENU, Part.entries.map { it.name to stringResource(it.title) }, now.name, strong = true) { pick(Part.valueOf(it)) }
 
 private const val MENU = "pc_settings_parts"
 private const val PARTS = 208

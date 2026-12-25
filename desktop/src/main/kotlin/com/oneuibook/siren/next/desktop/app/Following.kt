@@ -105,7 +105,7 @@ internal class Following(private val app: PcApp, private val scope: CoroutineSco
                 app.play.follow()
                 if (!app.play.mixed.isActive && t?.id?.source == Source.SPOTIFY) app.upNext.follow(s)
                 RecapStore.onState(app, t, s.playback.playing)
-                app.browse.scrobbler.onState(t, s.playback.playing)
+                listened()
                 app.browse.onState(s)
             }
         }
@@ -141,9 +141,12 @@ internal class Following(private val app: PcApp, private val scope: CoroutineSco
         CoverPalette.ofFrame(one, w, h, ((c.cut?.top ?: 0) * k).toInt(), h - ((c.cut?.bottom ?: 0) * k).toInt())?.let { ClipColors.put(c.file, it) }
     }
 
+    /** A listen counts from the song's half on, and nothing in the state changes there: so this is asked every second too. */
+    private fun listened() = app.store.value.let { app.browse.scrobbler.onState(it.track, it.playback.playing) }
+
     private fun watch() {
         scope.launch { app.store.state.collect { app.play.watch() } }
-        scope.launch { while (true) { delay(1000); app.play.watch(); if (app.soloist.on && !app.soloist.ready) app.connect.reportedDevice?.let(app.soloist::meets) } }
+        scope.launch { while (true) { delay(1000); app.play.watch(); listened(); if (app.soloist.on && !app.soloist.ready) app.connect.reportedDevice?.let(app.soloist::meets) } }
         // (the phone's MainActivity.poll)
         scope.launch {
             while (true) {

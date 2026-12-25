@@ -97,7 +97,7 @@ fun LyricsLinkSheet(app: SirenApp, t: Track) {
     var lastRead by remember(t.id) { mutableStateOf<com.oneuibook.siren.next.lyrics.VideoRecord?>(null) }
     LaunchedEffect(t.id, reading) { if (!reading) lastRead = withContext(Dispatchers.IO) { VideoOcr.lastRecord(ctx, t.id.value) } }
     Sheet(key = "lyrics:" + t.id.value, title = stringResource(R.string.lyrics_hook), subtitle = listOf(t.title, t.artist).filter { it.isNotEmpty() }.joinToString(" · "),
-        art = t.artUrl, onClose = { app.linking = null }) { dismiss ->
+        art = t.artUrl, onClose = { app.linking = null }, wide = true) { dismiss ->
         fun done() { app.browse.menu.say(R.string.lyrics_hook_done); dismiss() }
         fun run(job: () -> LyricsLink.Outcome) {
             status = R.string.lyrics_hook_loading
@@ -127,7 +127,7 @@ fun LyricsLinkSheet(app: SirenApp, t: Track) {
         val auto = stringResource(R.string.lyrics_pick_auto)
         Head(stringResource(R.string.lyrics_pick_sync_now, picked.first ?: auto))
         Field(words, stringResource(R.string.lyrics_hook_hint), stringResource(R.string.lyrics_hook_search), Modifier.testTag(TAG_LINK_QUERY), BIcon.SEARCH) { search() }
-        (if (reading && percent >= 0) stringResource(R.string.lyrics_video_progress, percent) else status?.let { stringResource(it) })?.let { BasicText(it, Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = TextStyle(fontSize = 14.sp, color = look.text2)) }
+        (if (reading && percent >= 0) stringResource(R.string.lyrics_video_progress, percent) else status?.let { stringResource(it) })?.let { Said(it) }
         val synced = stringResource(R.string.lyrics_hook_synced); val plain = stringResource(R.string.lyrics_hook_plain)
         results.forEach { c ->
             Cand(c.title + " — " + c.artist, candLine(link.providerName(c.provider), c, t.durationMs, synced, plain)) { run { link.linkCandidate(t, c, shown) } }
@@ -153,7 +153,7 @@ fun LyricsLinkSheet(app: SirenApp, t: Track) {
         // lines read now, from a YouTube link on the clipboard or from the same search the background reading does
         // (0.0.15 OCR O1/O2: what the lines would go on is asked first, the synced lyrics picked by hand when there are,
         // and said before reading; a translation there is no refusal: the video's lines take its place when they line up)
-        Cand(stringResource(R.string.lyrics_hook_video), stringResource(R.string.lyrics_hook_video_sub)) {
+        if (VideoOcr.HERE) Cand(stringResource(R.string.lyrics_hook_video), stringResource(R.string.lyrics_hook_video_sub)) {
             val video = clipLink(ctx)?.let { com.oneuibook.siren.next.lyrics.YouTube.videoIdOf(it) }
             scope.launch {
                 when (withContext(Dispatchers.IO) { runCatching { link.videoOn(t, shown) }.getOrDefault(LyricsLink.VideoOn.NO_SYNC) }) {
@@ -228,13 +228,22 @@ private fun guessDoc(t: Track): String {
 
 @Composable
 private fun Head(text: String) {
+    LocalDesk.current?.let { it.AskHead(text); return }
     val look = LocalLook.current
     BasicText(text, Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 4.dp),
         style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = look.text2), maxLines = 2, overflow = TextOverflow.Ellipsis)
 }
 
+/** How it goes, under the search. */
+@Composable
+private fun Said(text: String) {
+    LocalDesk.current?.let { it.AskLine(text, Modifier, true); return }
+    BasicText(text, Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = TextStyle(fontSize = 14.sp, color = LocalLook.current.text2))
+}
+
 @Composable
 private fun Cand(title: String, sub: String, onClick: () -> Unit) {
+    LocalDesk.current?.let { it.AskFound(title, sub, Modifier.testTag(TAG_LINK_CAND), onClick); return }
     val look = LocalLook.current
     Column(Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag(TAG_LINK_CAND).pressable(Press.ROW, onClick).padding(horizontal = 20.dp, vertical = 8.dp)) {
         BasicText(title, style = TextStyle(fontSize = 15.sp, color = look.text), maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -245,6 +254,7 @@ private fun Cand(title: String, sub: String, onClick: () -> Unit) {
 /** One of the sheet's fields, and at its side the [FieldButton] that does with its text what the keyboard's key does. */
 @Composable
 private fun Field(state: TextFieldState, label: String, action: String, modifier: Modifier = Modifier, icon: BIcon? = null, hint: String = "", multi: Boolean = false, done: () -> Unit) {
+    LocalDesk.current?.let { it.AskField(state, label, action, modifier, icon, hint, multi, done); return }
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         if (multi) SirenField(state, label, modifier.weight(1f), hint, lines = TextFieldLineLimits.MultiLine(), least = 96.dp, most = 220.dp)
         else SirenField(state, label, modifier.weight(1f), hint, keyboard = KeyboardOptions(imeAction = ImeAction.Search), onEnter = done)

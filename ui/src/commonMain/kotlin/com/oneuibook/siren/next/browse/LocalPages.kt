@@ -260,7 +260,7 @@ object LocalPages {
      */
     fun LazyListScope.blocked(m: BrowseModel, st: LocalLibrary.State, a: BrowseActions): Boolean {
         when {
-            st.songs.any { it.net != null } -> return false
+            st.songs.any { it.server != null } -> return false
             !st.permitted -> item(key = "local_perm") {
                 MessageCard(BIcon.NOTE, stringResource(R.string.local_permission), stringResource(R.string.allow), a::askLocalPermission)
             }

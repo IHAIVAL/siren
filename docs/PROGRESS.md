@@ -18,6 +18,34 @@
 - [ ] [실기기] 갤럭시 북과 로갈리: 앨범과 아티스트 페이지가 전처럼 열리고, "상태 복사"의 "spotify's web page" 줄에 거부된 호스트나 오류가 없음
 - [ ] [실기기] 폰(다음 빌드): 앨범·아티스트·검색과 캔버스가 전과 같음
 
+## 0.9.0 다음 PC 빌드에 모으는 것 (2026-12-25, 브랜치 `claude/project-thread-h2ucww`)
+
+기능을 먼저 모으고 빌드는 나중에 함(계획 `docs/PC_FEATURES_PLAN.md`, `claude/project-thread-jn2rzn`). 버전은 아직 0.9.0이고 만들 때 세 곳에서 올림.
+
+- **합친 것**: `4ap90z` @ `d047b498`(3.18.0), `7bgxui` @ `ee1595ca`(나가기 단추), `ux2rag` @ `e1b331f2`(음악 서버), `rakao9` @ `e9bbf760`(S1 설정), `nv4w5c` @ `2dd827de`(움직이는 커버, C1), `e1m6w6` @ `edf239f6`(가사 도구와 기계 번역, L1·L2).
+- **합치며 이은 것**: "여러 디스크 앨범 하나로 묶기"와 언어 바꾸기가 음악 서버의 곡에도 닿음(`PcLibrary.netRegroup`). 두 브랜치가 서로를 몰라 폴더의 곡만 다시 묶였음. 테스트 하나를 `ServersTest`에 보탬. 곡 옆의 `.lrc`는 폴더와 음악 서버 둘 다에서 읽음(`Making.kt`의 `fileWords` 하나). 저장 공간의 가사 지우기는 찾은 제목과 번역도 같이 지우고, 움직이는 커버도 거기서 지움.
+- **smbj**: PC에도 넣음(사용자 카드 2026-12-25 11:21 KST "넣기"). `siren.smb=true`. zip 크기는 다음 Windows 실행에서 잼(한도 104.86 MB).
+
+## PC: 가사 도구와 기계 번역 (2026-12-25, 브랜치 `claude/project-thread-e1m6w6`, `docs/PC_FEATURES_PLAN.md` L1·L2)
+
+`4ap90z` `92c4c9c4`에 `7bgxui` `ee1595ca`를 합친 위. 새 라이브러리 없음, 코어는 그대로. 아직 어느 빌드에도 없고 실제 PC에서 본 적 없음.
+
+- **가사 창 셋**: "가사 직접 연결", "직접 입력·편집", "가사 출처"가 창 가운데에 뜸(560 dp, Esc·✕·바깥 누르기로 닫힘). 내용은 폰과 한 벌이고(`ui/…/browse/Lyrics{Link,Edit,Info}Sheet.kt`), 칸과 단추만 PC의 것(`Desk`의 `Ask…` → `desktop/…/design/Dialog.kt`). 열면 커서가 칸에 있고 Enter로 찾음. 여러 줄 칸은 Ctrl+Enter로 저장·연결.
+- **브라우저로 찾기**: PC에는 Siren 안의 브라우저가 없어 사용자의 브라우저에서 검색을 열고, 찾은 주소를 복사해 "링크 붙여넣기"에 넣음.
+- **`.lrc`**: 내 음악 폴더의 곡 옆에 이름이 같은 `.lrc`가 있으면 어느 제공처보다 먼저(시간이 적힌 것만. 없으면 제공처가 못 찾았을 때만). UTF-8과 EUC-KR, 2 MB까지(`app/OwnWords.kt`). 전에 온라인 가사를 받아 둔 곡은 가사 출처의 "다시 찾기"를 눌러야 바뀜.
+- **폰과 같아진 것**: 다른 버전의 가사로 채우기(`Loose`), 나무위키용 원어 제목, 만든 번역·발음을 파일에 두기(`TransMemory`).
+- **설정 > 가사**: 글자 크기 둘(창 전체, 오른쪽 패널), 싱크 가사와 채우기의 순서와 스위치, 가사 번역, 캐시 비우기(`LyricsRows.kt`, `TranslateRows.kt`).
+- **기계 번역**: 끄기(기본), Google(키 없음), DeepL, Google Cloud, 파파고. 휴대폰의 기기 내 번역은 Android 것이라 없음. 키는 점으로만 보이고 `SecureVault`에 두며, "상태 복사"와 디스크에 그대로 남지 않는 것을 테스트로 봄. 보내는 곳은 코어에 적힌 호스트 그대로.
+- **옮긴 파일**: `lyrics/{LyricsLink,LyricsEdit,FileWords,Loose,TransMemory,VideoRecords,Translate}.kt`와 시트 셋이 `next/`에서 `ui/commonMain`으로. Android 번역기는 `next/…/lyrics/OnDevice.kt`에 남음. 폰의 `SirenApp.machineTranslate`는 옮긴 `MachineTranslate.lay`를 부름(내용은 그대로).
+- **아직 없는 것**: 영상 속 가사 읽기(L3; 그 줄은 PC에서 안 보임). 자막 없는 YouTube 링크는 바로 "불러오지 못했어요". 입력 창에 쓰다가 바깥을 누르면 폰처럼 쓴 것이 사라짐.
+- **S1(`rakao9`)과 합칠 때**: `Making.kt`의 `korean`은 S1의 `PcLanguage.korean`으로, `said`는 여기의 `TransMemory::open`으로. `SettingsList.kt`의 가사 줄은 여기의 `lyricsRows(app)`. S1의 저장 공간에 있는 가사 비우기는 `LyricsTitle.clear()`와 `TransMemory.clear()`를 부르지 않음.
+- **테스트**: 새 `LyricToolsTest` 9개(창 셋의 자리와 닫기, 찾아서 고르기, 붙여넣기, 쓰고 저장하고 지우기, 출처, `.lrc`, 순서와 크기, 키). PC 전체 263개 통과. 폰은 가사 테스트 257개, `LyricsLinkFieldTest`, `SmallMotionSheetsTest`, `SmallMotionBackTest`, `BehaviourTest`(폰 크기만, `BEH_QUICK`)가 고치지 않고 그대로 통과; 폰의 나머지 테스트와 폴드·태블릿 크기는 여기서 돌리지 않음. 폰의 쓴 가사·파일 가사·기계 번역 테스트는 이제 `ui/`에서 PC 쪽으로도 돎. 가사 제공처와 번역 서비스에는 클라우드에서 닿지 않아 실제 응답은 못 봄.
+- [ ] [실기기] 곡의 ⋯ 메뉴에서 "가사 직접 연결": 찾아서 고르면 가사가 바뀌고, 다시 켜도 그대로
+- [ ] [실기기] "브라우저로 찾기"가 쓰는 브라우저를 열고, 복사한 주소가 "링크 붙여넣기"에 저절로 들어감
+- [ ] [실기기] "직접 입력·편집"에서 한글이 제대로 쳐지고, 파일 단추로 `.lrc`를 불러와 저장됨
+- [ ] [실기기] 내 음악 곡 옆의 `.lrc`가 그 곡의 가사로 나옴
+- [ ] [실기기] 번역 엔진 "Google 번역 (키 없음)"으로 번역 줄이 나옴. 키가 있으면 DeepL도 저장 뒤 "설정됨"이고 다시 켜도 남음
+
 ## PC: 움직이는 커버와 영상 해독기, C1 (2026-12-25, 브랜치 `claude/project-thread-nv4w5c`, `7bgxui` ee1595ca와 `4ap90z` 92c4c9c4를 합친 것 위, 아직 빌드에 없음)
 
 계획은 `docs/PC_FEATURES_PLAN.md` 5.1(`claude/project-thread-jn2rzn`). 사용자 09:23 KST "pc에도 기능 다 넣는걸 우선으로 하자". 새 라이브러리 없음: 이미 쓰는 `windows` 크레이트의 Media Foundation 기능만 켬. 폰의 파일과 공용 화면(`ui/src/commonMain`)은 고치지 않음.
@@ -43,9 +71,23 @@
 - [ ] 설정 > 화면 > 움직이는 커버를 끄면 멈춘 커버로 돌아옴
 - [ ] 갤럭시 북과 로갈리에서 각각
 
-## 다음 테스트 빌드(3.18.0)에 넣을 것을 합침 (2026-12-25, 브랜치 `claude/project-thread-4ap90z`)
+## PC판 음악 서버: SMB·WebDAV·FTP (2026-12-25, 브랜치 `claude/project-thread-ux2rag`, 0.9.0 다음 버전용)
 
-3.17.1 테스트 빌드(b198 = `ff70970a`, 08:52 KST에 폰·워치 APK를 넘김, 확인 답을 기다림) 위에 아래를 모두 합침. **아직 빌드하지 않음**: `next/VERSION`은 3.17.1 그대로이고, 만들 때 3.18.0으로 올리고 `.github/update-check/OLD`에 `ff70970a`를 적음. 코어는 0.7.0. 새 라이브러리 없음. 모두 실기기에서 본 적 없음. 확인할 것은 각 절의 [실기기]에 있고, 넘길 때는 하나씩 부탁함.
+사용자 "로컬 서버말이야"(12-24 15:01 KST), "그거보단 pc에도 기능 다 넣는걸 우선으로 하자"(12-25 09:23 KST). 폰의 음악 서버를 PC 앱에 그대로 넣음.
+
+- **코드는 폰과 하나**: 서버 일은 전부터 Rust 코어(`ServerMusic`)에 있고, 폰의 `next/…/net/`, `settings/ServerForm.kt`(새 파일, 서버 화면의 상태), `settings/NetWords.kt`를 `phoneParts`로 PC에서도 컴파일함. 기기마다 다른 것(태그·그림·음질 읽기, 권한)은 `net/NetDevice.kt` 하나씩. 폰의 서버 화면도 `ServerForm`으로 옮겼고 보이는 것은 그대로.
+- **PC 폴더 곡과 서버 곡**: 둘 다 이름이 `net:`이라 `LocalSong.server`로 가름(`00000000`은 이 PC). 이름을 바꾸지 않았으므로 플레이리스트와 대기열은 그대로. 다른 기기로 서버를 보낼 때는 `NetSources`에 있는 것만이고 PC의 폴더는 들어가지 않음.
+- **화면**: 이 PC의 음악, 통합과 이 PC만 보는 홈, 보관함이 비었을 때 "음악 폴더 추가"와 "음악 서버 추가"가 나란히. 왼쪽 메뉴에도 둘. 추가와 고치기는 창 하나(`ServerDialog`). 설정 > 음악 폴더와 서버에 목록, 이 PC에 저장, 재생 캐시. 서버가 있으면 이 PC의 음악에 전체·이 PC·네트워크.
+- **안전**: 비밀번호는 `SecureVault`(Windows 계정으로 암호화), 모르는 인증서는 지문을 보고 "이 서버만 신뢰"를 눌러야 받음, 평문 FTP는 켰을 때만이고 경고를 보임, 상태 복사에는 종류와 곡 수만.
+- **네트워크 바뀜**: Windows가 알려 주지 않아 창이 앞에 올 때 봄(`lookAtNetwork`).
+- **같이 고친 것**: ① 폰에도 있던 버그: 공유 폴더 전체로 시작해 안쪽 폴더를 "이 폴더 추가"해도 전체로 남음. 이제 고른 폴더만 남음. ② PC의 입력 칸에서 Enter가 먹지 않던 것(Client ID, Soloist 키 칸도). ③ PC 폴더 곡의 커버가 다른 기기로 갈 수 있던 것(`MyCoverShare.travels`, Siren 링크가 PC에 들어오기 전에 막음).
+- **라이브러리와 스위치**: SMB에 필요한 smbj 0.15.0을 PC에도 넣음(사용자 카드 12-25 11:21 KST "넣기"). 딸린 jar까지 11.2 MB라 zip은 92.1 MB에서 약 103 MB(계산, 재지 않음)이고 한도는 104.86 MB. 넘으면 Bouncy Castle에서 쓰지 않는 부분을 빼거나, `desktop/gradle.properties`의 `siren.smb=false`로 SMB 없이 빌드함(`desktop/src/nosmb/`). 두 상태 모두 `ServersTest`, `ServersLabTest` 통과.
+- **시험**: `ServersTest`(화면과 가짜 서버), `ServersLabTest`(실제 Samba, Apache, nginx, vsftpd, ProFTPD로 추가, 태그, 커버, 소리까지. `NET_LAB`이 있을 때만). PC 앱의 Java 모듈만으로도 SMB가 되는 것을 따로 확인함. `4ap90z`의 `92c4c9c4`(3.18.0에 들어갈 것)를 합친 뒤 폰의 단위 시험과 PC 앱 시험 통과. 폰의 동작 시험은 관련된 셋(`LocalGroupPagesTest`, `UnifiedPlacesTest`, `UnifiedPagesTest`)만 돌림.
+- **안 해 본 것**: Windows에서 실행, 실제 NAS. 사용자에게는 서버가 없으므로 부탁하지 않음. `\\서버\폴더`를 폴더로 추가하는 길도 실제 공유 폴더로는 시험하지 않음.
+
+## 3.18.0 테스트 빌드: 합친 것 (2026-12-25, 브랜치 `claude/project-thread-4ap90z`)
+
+3.17.1 테스트 빌드(b198 = `ff70970a`, 08:52 KST에 폰·워치 APK를 넘김, 확인 답을 기다림) 위에 아래를 모두 합침. 사용자용 테스트 빌드(폰 + 워치). main 병합·태그·릴리스 없음. `update-check`는 3.17.1(`ff70970a`)에서 업데이트하는 것으로 봄. 3.17.1의 한 곡 반복 확인은 이 빌드로 이어서 받음. 코어는 0.7.0. 새 라이브러리 없음. 모두 실기기에서 본 적 없음. 확인할 것은 각 절의 [실기기]에 있고, 넘길 때는 하나씩 부탁함.
 
 | 넣은 것 | 브랜치와 커밋 |
 |---|---|
@@ -64,6 +106,7 @@
 | 플레이어 여닫기의 끊김 2차 | `7b8o2s` `45f5e61e` |
 | 폰을 올리면 워치 앱도 같이 | `0pfr3d` `8b0dc5e6` |
 | 태블릿 분할: 플레이어가 핸들을 따라 바뀜 | `qjsz0v` `34202e3` |
+| 끝까지 들은 곡이 스크로블에서 빠지던 것 | `rakao9` 스레드의 패치 둘 |
 | 가로 화면: 두 칸 앨범·플레이리스트, 왼쪽에 서는 하단바 | `4zvvqz` `68e98d24` |
 | 문서만 | `4rkw81`, `y9p5lr`, `ubu643`, `wnjy6d`, `hjonvn`, `ptrssy`, `jn2rzn`, `omkfn3`, `v2prij` |
 
@@ -76,6 +119,17 @@
 - PC의 Spotify 로그인이 거절되면 저장한 로그인을 지우지 않고 안내 카드를 띄움(폰과 같음).
 - `DeviceNameOnceTest`는 태블릿에서 창이 넓어지는 0.42초를 기다린 뒤 봄(도중에는 이름이 두 자리에서 엇갈려 바뀜. 멈춘 뒤에는 한 번).
 
+## 끝까지 들은 곡이 스크로블에서 빠지던 것 (2026-12-25, `claude/project-thread-4ap90z` 3.18.0에 넣음)
+
+- PC판 설정을 넣다가 찾음. 코어(`siren-sources/src/scrobble.rs`)는 곡의 절반(또는 4분) 뒤에 **같은 곡의 상태가 한 번 더 와야** 들은 것으로 셌고, 다음 곡이 오면 앞 곡을 버렸음.
+- 폰에서 빠지던 것: Spotify 곡(설정에서 Spotify도 보내게 켠 경우. 앱 안 플레이어는 곡이 바뀔 때까지 아무 말이 없음)과, 목록 줄에 길이가 없는 YouTube Music 곡(처음 받은 길이 0을 끝까지 씀). 내 파일과 길이가 있는 YouTube Music 곡은 플레이어가 1초마다 상태를 내서 원래도 세어졌음.
+- 고침: 다음 곡의 상태가 올 때 앞 곡을 먼저 정산하고, 같은 곡의 새 상태가 오면 길이를 새로 받음. 타이머나 주기적인 확인은 넣지 않아 배터리 정리(위치 갱신 줄이기)는 그대로임. 한 번 센 곡은 다시 세지 않음. 폰과 PC가 같은 코어를 씀.
+- Spotify 포함을 곡 도중에 켜면 다음 상태가 온 뒤부터 셈(켜기 전에 끝난 곡은 보내지 않음).
+- 남은 한계: 한 곡 반복은 몇 번을 들어도 한 번만 셈. 곡 도중에 앱이 꺼지면 상태가 더 오지 않은 Spotify 곡은 세지 못함. Spotify 계정을 Last.fm에 직접 이어 두고 "Spotify 곡도 보내기"를 켜면 두 번 남는 것은 전과 같음.
+- 같이 찾은 것: 밀린 기록을 보내는 동안 새로 센 곡은, 보내고 남은 것을 쓰면서 덮어써져 사라질 수 있었음(서버 응답이 늦을 때). 보내는 동안 온 곡도 남김(`Scrobbler.kt`).
+- 테스트: 코어 4개, `ScrobblerTest` 1개, `LocalPlaybackTest` 3개, `SpotifyPlaybackTest` 1개, `ScrobbleAppTest`(앱 전체, 화면 꺼짐). 고치기 전 코드에서는 YouTube Music, Spotify, 앱 전체 테스트가 실패함.
+- [실기기] Last.fm이나 ListenBrainz를 연결하고 화면을 끈 채 두 곡을 끝까지 들은 뒤, 기록에 한 번씩만 남는지.
+
 ## PC 0.9.0 전달 (2026-12-25 02:45 KST, `a9ca0271`, 브랜치 `claude/project-thread-h2ucww`)
 
 0.8.3을 대신함. 0.8.3 + 새 PC 화면(F1~F6) + Soloist 파일을 단추로 받기 + 그래픽 카드를 잃으면 다시 잡기. 공개 배포는 아님.
@@ -84,6 +138,26 @@
 - **같은 커밋의 다른 실행 하나는 테스트에서 멈춤**: `PcShellTest`의 "the user's Spotify playlists stand in the left menu…". 이 빌드의 실행에서는 통과. 테스트 문제인지 앱 문제인지 7bgxui 쪽에서 보는 중.
 - **[실기기] 결과를 기다림**: 실제 계정으로 YouTube Music 소리, 갤럭시 북과 로갈리에서의 속도("상태 복사"), 무손실일 때 "이 PC" 표시. 목록은 `/mnt/project-files/pc/PC_0.9.0_확인할_것.md`.
 - **아직 답이 없는 것**: 창 배치 셋 대신 틀 하나로 괜찮은지.
+
+## PC S1: 폰의 엔진 위에 빠져 있던 설정 (2026-12-25, 브랜치 `claude/project-thread-rakao9`, 7bgxui `63b52e64` 위)
+
+`docs/PC_FEATURES_PLAN.md`(jn2rzn) 5.2. 새 라이브러리 없음. 폰, `ui/`, `core/`는 그대로. 아직 어느 빌드에도 없음.
+
+- **스크로블**(설정 > 재생): Last.fm과 ListenBrainz를 연결하고 끊음, Spotify 곡도 기록, 못 보낸 기록이 있으면 그 수와 "지금 보내기". 키와 토큰은 `SecureVault`에만(파일에 그대로 남지 않는 것을 테스트로 봄), 비밀번호는 남기지 않음. 상태 복사에는 켜짐·꺼짐과 못 보낸 수만.
+- **고친 버그**: 곡을 끊지 않고 끝까지 들으면 그 곡이 기록되지 않았음. 기록은 곡의 절반이 지난 뒤 재생 상태가 바뀔 때만 셌는데, 가만히 듣는 동안에는 상태가 바뀌지 않음. PC는 이제 1초마다 물음(`app/Following.kt`). 고침을 빼면 테스트가 실패하는 것을 봄. **폰도 같은 모양의 코드**(`SirenApp.kt`의 `browse.scrobbler.onState`)인데 이 단계의 일이 아니어서 고치지 않았고, 폰에서 정말 빠지는지는 확인하지 않음.
+- **좌우 균형**(소리): 폰과 같은 20칸. 내 파일과 YouTube Music에만 듣고 Spotify에는 안 됨(설정에도 적음).
+- **여러 디스크 앨범 하나로 묶기**(음악 폴더): 파일을 다시 읽지 않고 바로 묶이고 풀림.
+- **언어**(새 갈래 "일반"): 시스템, 한국어, English, 日本語. 누르면 창 전체와 트레이의 글이 바로 바뀌고 다음에 켤 때도 그대로. 나라는 PC의 것을 그대로 둠(YouTube Music의 차트). YouTube Music이 보내는 제목은 다시 켜야 바뀜(설정에도 적음).
+- **라이선스**(정보): 앱 폴더의 `licenses/`에 있는 글을 목록과 페이지로. 빌드가 만든 목록에 Compose, wry, tao, cpal, InnerTubeX, Ktor, UniFFI, JNA가 있는 것을 확인.
+- **저장 공간**(새 갈래): 이미지, 가사, 가수 페이지의 크기와 지우기, "내 커버" 목록과 ✕. 움직이는 커버와 캔버스의 파일은 PC가 아직 받지 않아 없음: C1이 `StoragePage.kt`의 `caches`에 한 줄을 넣으면 됨.
+- **그대로 둔 것**: 두 칸이 되는 폭 680 dp. 610 dp에서 두 칸으로 하면 오른쪽이 약 350 dp라 슬라이더와 세 칸짜리 고르기 옆에 이름 자리가 100 dp도 남지 않음.
+- **다른 단계가 줄을 넣는 법**: `SettingsList.kt`의 자기 갈래에 `<이름>Rows(app)` 한 줄.
+- **테스트**: 새 `SettingsWorkTest` 7개, `PcPlayerTest`에 균형 1개(왼쪽 귀에 들리는 소리의 크기로 봄). Windows 자가 점검에 언어를 바꾼 뒤의 트레이와 단추.
+
+[실기기]
+- [ ] Last.fm이나 ListenBrainz를 연결하고 한 곡을 끝까지 들으면 그 사이트에 기록됨
+- [ ] 균형을 왼쪽 끝으로 밀면 내 파일이 왼쪽에서만 들림
+- [ ] 언어를 바꾸면 창과 트레이 메뉴의 글이 바뀌고, 껐다 켜도 그대로
 
 ## PC: 나가기 단추는 근처에서만 보임 (2026-12-25, 브랜치 `claude/project-thread-7bgxui`, 0.9.0 다음 버전용)
 
