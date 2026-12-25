@@ -96,6 +96,8 @@ class PlayRouter(private val local: LocalPlayback, spotify: SpotifyPlayback, pri
     override fun toggle() = brain.toggle()
     override fun next() = brain.next()
     override fun previous() = brain.previous()
+    /** The song before from anywhere in this one, where [previous] goes to its start first (a swipe on the cover). */
+    fun previousSong() = brain.previousSong()
     override fun seek(ms: Long) = brain.seek(ms)
     override fun toggleShuffle() = brain.toggleShuffle()
     override fun cycleRepeat() = brain.cycleRepeat()

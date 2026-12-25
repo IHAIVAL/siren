@@ -545,8 +545,12 @@ impl Brain {
         self.perform(d);
     }
 
-    pub(crate) fn shared_previous(&mut self) {
-        let d = self.mixed.prev(&self.book);
+    pub(crate) fn shared_previous(&mut self, always: bool) {
+        let d = if always {
+            self.mixed.prev_track(&self.book)
+        } else {
+            self.mixed.prev(&self.book)
+        };
         self.perform(d);
     }
 

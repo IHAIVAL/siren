@@ -5,6 +5,7 @@ mod rig;
 
 use rig::*;
 use siren_play::Added;
+use siren_play::host::Far;
 use siren_play::known::{Found, ListSong, RowKind, YtmRow};
 use siren_play::song::PhoneSong;
 use siren_play::state::OutputKind;
@@ -300,4 +301,66 @@ fn an_album_put_next_after_spotifys_own_list() {
     assert_eq!(next(&a)[..3], ["A", "B", "C"]);
     assert_eq!(put_all(&a, &[], true), Added::No);
     a.only_spotify("S");
+}
+
+// ---- the song before
+
+#[test]
+fn a_swipe_back_goes_to_the_song_before_from_anywhere_in_the_song() {
+    // this device's player
+    let a = of_phone();
+    a.player.run(|b| b.next());
+    a.pass(30_000);
+    a.player.run(|b| b.previous());
+    assert_eq!(a.shown().0, "ytm:1__________", "⏮ goes to the start first");
+    a.pass(30_000);
+    a.player.run(|b| b.previous_song());
+    a.only_phone("ytm:0__________");
+
+    // the app's queue
+    let a = App::new();
+    let list = playlist(&["S1", "S2", "S3"]);
+    a.player.run(move |b| b.shared_play(&list, 1, false, 0));
+    a.pass(30_000);
+    a.only_spotify("S2");
+    a.player.run(|b| b.previous());
+    a.pass(1_000);
+    assert_eq!(a.shown().0, "spotify:S2");
+    a.pass(30_000);
+    a.player.run(|b| b.previous_song());
+    a.pass(2_000);
+    a.only_spotify("S1");
+
+    // a stand-in of a list
+    let a = free(&IDS);
+    over(&a);
+    goes_to(&a, "S2");
+    a.pass(30_000);
+    a.player.run(|b| b.previous_song());
+    a.pass(100);
+    goes_to(&a, "S1");
+
+    // Spotify's own list: its page is asked to go back, not to the song's start
+    let a = App::new();
+    a.play_spotify("S");
+    a.pass(30_000);
+    a.player.run(|b| b.previous());
+    assert_eq!(a.rig.w().page_at(), 0);
+    assert_eq!(a.rig.w().backs, 0);
+    a.pass(30_000);
+    a.player.run(|b| b.previous_song());
+    a.pass(1);
+    assert_eq!(a.rig.w().backs, 1);
+}
+
+/// The other device goes by the three seconds itself.
+#[test]
+fn a_remotes_swipe_back_goes_to_the_song_before() {
+    let a = App::new();
+    a.play_spotify("S");
+    a.pass(30_000);
+    a.rig.w().remote = true;
+    a.player.run(|b| b.previous());
+    a.player.run(|b| b.previous_song());
+    assert_eq!(a.rig.w().far, [Far::Previous, Far::Seek(0), Far::Previous]);
 }

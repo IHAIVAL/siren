@@ -243,6 +243,7 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
                 override fun toggle() = app.play.toggle()
                 override fun next() = app.play.next()
                 override fun previous() = app.play.previous()
+                override fun previousSong() = app.play.previousSong()
                 override fun seek(ms: Long) = app.play.seek(ms)
                 override fun shuffle() = app.play.toggleShuffle()
                 // (old repeatBtn: a short toast names the mode it went to. Ally QA 12-06: Next showed none)
