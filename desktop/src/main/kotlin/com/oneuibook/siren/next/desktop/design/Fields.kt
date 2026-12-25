@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -67,6 +68,20 @@ internal fun Field(state: TextFieldState, hint: String, modifier: Modifier = Mod
     if (secret) BasicSecureTextField(state, field, textStyle = style, cursorBrush = SolidColor(look.accent), keyboardOptions = keys.copy(autoCorrectEnabled = false, keyboardType = KeyboardType.Password), onKeyboardAction = { enter() },
         textObfuscationMode = TextObfuscationMode.Hidden, decorator = decorator)
     else BasicTextField(state, field, textStyle = style, lineLimits = TextFieldLineLimits.SingleLine, cursorBrush = SolidColor(look.accent), keyboardOptions = keys, onKeyboardAction = { enter() }, decorator = decorator)
+}
+
+/** Several lines to type in, at least [high] dp of them and growing with what is written up to twice that; more goes on inside. */
+@Composable
+internal fun Area(state: TextFieldState, hint: String, modifier: Modifier = Modifier, high: Int = 140) {
+    val look = LocalLook.current
+    var on by remember { mutableStateOf(false) }
+    val style = ink(13.5f, look.text, line = 1.45f)
+    BasicTextField(state, modifier.heightIn(high.dp, (high * 2).dp).onFocusChanged { on = it.isFocused }.named(hint), textStyle = style, lineLimits = TextFieldLineLimits.MultiLine(), cursorBrush = SolidColor(look.accent), decorator = { text ->
+        Box(Modifier.fillMaxWidth().heightIn(min = high.dp).background(look.field, SquircleShape).border(if (on) 1.5.dp else 1.dp, if (on) look.accent else look.cardRim, SquircleShape).padding(horizontal = 12.dp, vertical = 10.dp)) {
+            if (state.text.isEmpty()) Words(hint, style.copy(color = look.text2), lines = 5)
+            text()
+        }
+    })
 }
 
 /** A key's name in a small frame: "Ctrl K". */

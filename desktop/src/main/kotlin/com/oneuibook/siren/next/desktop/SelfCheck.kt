@@ -10,6 +10,8 @@ import com.oneuibook.siren.next.core.ffi.SoundEvents
 import com.oneuibook.siren.next.core.ffi.SoundSource
 import com.oneuibook.siren.next.core.ffi.writeTestWav
 import com.oneuibook.siren.next.desktop.app.report
+import com.oneuibook.siren.next.desktop.app.saveBackup
+import com.oneuibook.siren.next.desktop.app.takeBackup
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.ffi.FrameSpot
 import com.oneuibook.siren.next.desktop.ffi.MediaButton
@@ -20,6 +22,7 @@ import com.oneuibook.siren.next.desktop.frame.FrameSize
 import com.oneuibook.siren.next.desktop.frame.Letters
 import com.oneuibook.siren.next.desktop.meter.Meter
 import com.oneuibook.siren.next.desktop.meter.StartTimes
+import com.oneuibook.siren.next.desktop.screens.settings.copy
 import com.oneuibook.siren.next.desktop.shell.PcActions
 import com.oneuibook.siren.next.spotify.UrlHttp
 import com.oneuibook.siren.next.state.Source
@@ -44,6 +47,7 @@ import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.io.File
 import javax.imageio.ImageIO
+import kotlin.concurrent.thread
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.system.exitProcess
@@ -75,6 +79,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         frame(window)
         hands(window)
         card(window)
+        files(window)
         if (song != null) {
             onWindow { app.play.playLocal(listOf(song), 0) }
             // (a CI machine may have no sound output; that is not the app's fault)
@@ -306,6 +311,42 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         if (alike(before, picture(window, "card_after") ?: return) > STILL) wrong += "a lost graphics card: the window stood still"
         onWindow { app.browse.back() }
         delay(700)
+    }
+
+    /** Windows' own windows for files, worked by the keyboard: closed, the settings saved to a file, and brought back from it. */
+    private suspend fun files(window: ComposeWindow) {
+        val robot = Robot().apply { autoDelay = 40 }
+        fun key(k: Int) { robot.keyPress(k); robot.keyRelease(k) }
+        val f = File(out, "내 설정.json")
+        fun name() {
+            copy(f.path)
+            robot.keyPress(KeyEvent.VK_CONTROL); key(KeyEvent.VK_V); robot.keyRelease(KeyEvent.VK_CONTROL)
+            Thread.sleep(500)
+            key(KeyEvent.VK_ENTER)
+        }
+        suspend fun ask(what: String, keys: () -> Unit, go: () -> Unit): Boolean {
+            onWindow { window.toFront() }
+            app.forgetSaid()
+            val t = thread(name = "siren-pick", isDaemon = true) { go() }
+            delay(4000)
+            screen("files_$what")
+            if (!t.isAlive) { wrong += "files: no window for $what: ${app.said}"; return false }
+            keys()
+            waitFor(15) { !t.isAlive }
+            if (t.isAlive) wrong += "files: the window for $what did not end"
+            delay(1000)
+            return !t.isAlive
+        }
+        if (!ask("closed", { key(KeyEvent.VK_ESCAPE) }) { app.saveBackup() }) return
+        if (app.said != null) wrong += "files: closed, and yet: ${app.said}"
+        app.prefs.edit().putBoolean(PcTray.KEEP, false).apply()
+        if (!ask("save", ::name) { app.saveBackup() }) return
+        if (!f.isFile) { wrong += "files: nothing was saved: ${app.said}"; return }
+        app.prefs.edit().remove(PcTray.KEEP).apply()
+        if (!ask("open", ::name) { app.takeBackup() }) return
+        waitFor(5) { app.prefs.contains(PcTray.KEEP) }
+        if (!app.prefs.contains(PcTray.KEEP)) wrong += "files: nothing came back: ${app.said}"
+        app.prefs.edit().remove(PcTray.KEEP).apply()
     }
 
     /** The icon in the tray and the buttons over the taskbar, as far as they go without a hand; and the window into the tray and back. */
