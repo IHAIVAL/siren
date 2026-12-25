@@ -1,27 +1,71 @@
-# The pictures of the PC's glass mock-up (this branch only): the real app drawn on Windows, with Windows' fonts. No build of it is made.
+# claude/pc-glass tried on Windows (this branch only holds what it is tried with: the covers, the drawing test and this file).
 name: pc-glass
 on:
   push:
     branches: ['claude/pc-glass-mockup']
-    paths: ['desktop/**', 'ui/**', 'mockup/pc-glass/covers/**', '.github/workflows/pc-glass.yml']
+    paths: ['mockup/pc-glass/run.txt']
 permissions:
   contents: write
 concurrency:
   group: pc-glass
   cancel-in-progress: true
+env:
+  OF: claude/pc-glass
 jobs:
   draw:
     runs-on: windows-latest
     timeout-minutes: 60
-    defaults:
-      run:
-        shell: bash
+    defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v4
+        with: { ref: claude/pc-glass }
       - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: actions/cache/restore@v4
         with:
-          distribution: temurin
-          java-version: '21'
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.cargo/registry
+            core/target
+            desktop/native/target
+          key: pc2-${{ hashFiles('desktop/build.gradle.kts', 'ui/shared.gradle.kts', 'desktop/native/Cargo.lock', 'core/Cargo.lock', 'core/rust-toolchain.toml') }}
+          restore-keys: |
+            pc2-
+      - uses: actions/checkout@v4
+        with: { ref: claude/pc-glass-mockup, path: with }
+      - name: Draw
+        env:
+          PC_AUDIT: ${{ github.workspace }}/with/mockup/pc-glass/covers
+          PC_AUDIT_OUT: ${{ github.workspace }}/with/mockup/pc-glass/out
+        run: |
+          rm -rf with/mockup/pc-glass/out; mkdir -p with/mockup/pc-glass/out
+          git rev-parse HEAD > with/mockup/pc-glass/out/of.txt
+          T=desktop/src/test/kotlin/com/oneuibook/siren/next/desktop
+          cp with/mockup/pc-glass/look/CoverGroundLookTest.kt $T/
+          sed -i 's/protected val albums/protected open val albums/' $T/PcDrawRig.kt
+          set -o pipefail
+          ./gradlew --no-daemon -p desktop test --tests '*CoverGround*' --tests '*OpeningTest*' 2>&1 | tee "$RUNNER_TEMP/log.txt"
+      - name: Hand over
+        if: always()
+        run: |
+          mkdir -p with/mockup/pc-glass/out
+          tail -c 60000 "$RUNNER_TEMP/log.txt" > with/mockup/pc-glass/out/log.txt || true
+          cd with
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A mockup/pc-glass/out
+          git commit -q -m "PC glass: the pictures" || exit 0
+          for i in 1 2 3 4; do git pull -q --rebase && git push -q origin HEAD:claude/pc-glass-mockup && break; sleep $((i*4)); done
+  whole:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: claude/pc-glass }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
       - uses: actions/cache/restore@v4
         id: cache
         with:
@@ -34,16 +78,25 @@ jobs:
           key: pc2-${{ hashFiles('desktop/build.gradle.kts', 'ui/shared.gradle.kts', 'desktop/native/Cargo.lock', 'core/Cargo.lock', 'core/rust-toolchain.toml') }}
           restore-keys: |
             pc2-
-      - name: Draw
-        id: draw
-        env:
-          PC_AUDIT: ${{ github.workspace }}/mockup/pc-glass/covers
-          PC_AUDIT_OUT: ${{ github.workspace }}/mockup/pc-glass/out
+      - name: Tests and the app
         run: |
-          rm -rf mockup/pc-glass/out
-          set -o pipefail
-          ./gradlew --no-daemon -p desktop test --tests '*PcGlassTest*' 2>&1 | tee "$RUNNER_TEMP/log.txt"
-      # (after a failed drawing too: the core alone takes ten minutes)
+          mkdir -p out; git rev-parse HEAD > out/of.txt
+          CODE=0
+          timeout 3000 ./gradlew --no-daemon --continue -p desktop test handOver > out/tests.txt 2>&1 || CODE=$?
+          tail -c 3000 out/tests.txt
+          grep -E "FAILED|AssertionError|Exception|tests completed|^e: |BUILD" out/tests.txt | head -200 > out/tests_short.txt || true
+          python - <<'PY'
+          import glob, xml.etree.ElementTree as E
+          n = f = s = 0
+          for p in glob.glob('desktop/build/test-results/test/*.xml'):
+              r = E.parse(p).getroot(); n += int(r.get('tests')); f += int(r.get('failures')) + int(r.get('errors')); s += int(r.get('skipped'))
+              for c in r.iter('testcase'):
+                  for x in c.findall('failure') + c.findall('error'): open('out/failed.txt', 'a', encoding='utf-8').write(c.get('classname') + ' | ' + c.get('name') + '\n' + (x.text or '')[:900] + '\n\n')
+          open('out/count.txt', 'w').write(f'tests {n} failed {f} skipped {s}\n')
+          PY
+          cat out/count.txt
+          cp desktop/build/outputs/pc-shell/ground_* out/ 2>/dev/null || true
+          exit $CODE
       - uses: actions/cache/save@v4
         if: (!cancelled()) && steps.cache.outputs.cache-hit != 'true'
         with:
@@ -54,13 +107,45 @@ jobs:
             core/target
             desktop/native/target
           key: ${{ steps.cache.outputs.cache-primary-key }}
-      - name: Hand over
-        if: always()
+      - name: Is there an app
+        id: app
+        if: (!cancelled())
+        run: test -d desktop/build/hand-over/Siren && echo "is=true" >> "$GITHUB_OUTPUT" || true
+      - uses: actions/upload-artifact@v4
+        if: (!cancelled()) && steps.app.outputs.is == 'true'
+        with:
+          name: siren-pc-glass
+          path: desktop/build/hand-over
+          retention-days: 30
+      - name: Try it on this machine
+        if: (!cancelled()) && steps.app.outputs.is == 'true'
+        continue-on-error: true
+        shell: pwsh
         run: |
-          mkdir -p mockup/pc-glass/out
-          tail -c 60000 "$RUNNER_TEMP/log.txt" > mockup/pc-glass/out/log.txt || true
+          $to = "$env:LOCALAPPDATA\New folder"; mkdir $to | Out-Null
+          Copy-Item -Recurse desktop/build/hand-over/Siren $to/Siren
+          Copy-Item desktop/src/test/resources/clips/square_own.mp4 out/clip.mp4
+          Copy-Item desktop/src/test/resources/clips/tall_own.mp4 out/clip_tall.mp4
+          Start-Process -WorkingDirectory C:\ "$to\Siren\Siren.cmd" -ArgumentList '--check', "$PWD\out"
+          foreach ($i in 1..96) { Start-Sleep 5; if (!(Get-Process javaw -ErrorAction SilentlyContinue)) { break } }
+          if (!(Test-Path out/report.txt)) { Write-Host '::error::the app did not report'; exit 1 }
+      - name: How it looks and moves at each scale
+        if: (!cancelled()) && steps.app.outputs.is == 'true'
+        continue-on-error: true
+        shell: pwsh
+        timeout-minutes: 20
+        run: |
+          & desktop/shots.ps1 -Siren "$env:LOCALAPPDATA\New folder\Siren" -Out "$PWD\out" -Starts 6
+          exit $LASTEXITCODE
+      - name: Hand over
+        if: (!cancelled())
+        run: |
+          rm -f out/clip*.mp4
+          git clone -q --depth=1 --branch claude/pc-glass-mockup "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$RUNNER_TEMP/with"
+          cd "$RUNNER_TEMP/with"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A mockup/pc-glass/out
-          git commit -q -m "PC glass mock-up: the pictures of $(git rev-parse --short HEAD)" || exit 0
-          git push -q origin HEAD:claude/pc-glass-mockup
+          rm -rf mockup/pc-glass/check; mkdir -p mockup/pc-glass/check; cp -r "$GITHUB_WORKSPACE"/out/* mockup/pc-glass/check/
+          git add -f -A mockup/pc-glass/check
+          git commit -q -m "PC glass: the checks" || exit 0
+          for i in 1 2 3 4; do git push -q origin HEAD:claude/pc-glass-mockup && break; git pull -q --rebase --depth=20; sleep $((i*4)); done
