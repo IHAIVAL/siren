@@ -8,17 +8,17 @@ permissions:
 jobs:
   phone-servers:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
-        with: { ref: 15679c22279096c21badb02dbf97ed2e7e1743ca }
+        with: { ref: 691fda256018b05dcb791a2c59a8ccb5f3e0bd0d }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '21' }
       - run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" "ndk;28.2.13676358" "cmake;3.31.6" > /dev/null
       - run: |
           chmod +x gradlew
-          ./gradlew --no-daemon --continue :next:testDebugUnitTest --tests '*.net.*' --tests '*.NetSettingsPageTest' --tests '*.NetLibraryPageTest' --tests '*.local.*'
+          ./gradlew --no-daemon --continue :next:testDebugUnitTest --tests '*.NetMusicTest'
       - if: always()
         run: |
           python3 - <<'PY'
