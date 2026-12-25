@@ -39,7 +39,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w411dp-h891dp-xhdpi")
 class B105PolishTest {
-    @Before fun pace() = Frames.pace()
+    @Before fun pace() { Frames.pace(); Frames.fresh() }
 
     // ---- item 7: "스플릿뷰시 앨범 사이즈가 커버화면보다 커서 보이는 정보가 너무 적음"
 
