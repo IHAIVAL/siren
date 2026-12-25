@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spotify's web player on the PC: nobody signs in to it there, which the phone's text offers. -->
+<resources>
+    <string name="open_fallback_note">Artist, album, song, search and public playlist pages are read from Spotify\'s web player (open.spotify.com) in the background, which spares the limit of Spotify\'s developer API. Nobody is signed in there, so your liked songs and your own playlists still come from the developer API. Unofficial: it may stop working when Spotify changes its web player.</string>
+</resources>

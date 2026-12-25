@@ -39,6 +39,7 @@ import com.oneuibook.siren.next.lyrics.VideoOcr
 import com.oneuibook.siren.next.lyrics.YouTube
 import com.oneuibook.siren.next.playback.MediaClips
 import com.oneuibook.siren.next.settings.Looks
+import com.oneuibook.siren.next.spotify.SpotifyOpen
 import com.oneuibook.siren.next.spotify.UpNext
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
@@ -64,9 +65,21 @@ internal fun PcApp.makeArt() {
     art.artOf = { t -> myMotion.coverKey(t) }
     art.wideOf = { key -> myMotion.wideFile(key)?.let { folders.picture("file://" + it.path, TrackArtStore.MAX_COVER_PX) } }
     Images.swap = { u -> myMotion.albumCover(u) }
-    // (Canvas comes with a stage of its own)
-    canvas = CanvasStore(File(cacheDir, CanvasStore.DIR), io, { null }, { CanvasStore.Mode.OFF }, { false })
+    makeCanvas()
     makeApple()
+}
+
+/** Spotify's Canvas clips, as the phone's SirenApp has them; their addresses come from Spotify's own web page ([SpotifyOpen]). */
+private fun PcApp.makeCanvas() {
+    canvas = CanvasStore(File(cacheDir, CanvasStore.DIR), one("siren-canvas"),
+        ask = { uri -> SpotifyOpen.canvas(uri)?.let { CanvasStore.Answer(it.url, it.url == null && it.raw.isNotEmpty() && !it.type.startsWith("IMAGE", true)) } },
+        // (none is asked for where nothing could show it)
+        mode = { if (MediaClips.engine == null) CanvasStore.Mode.OFF else CanvasStore.Mode.of(prefs.getString(CanvasStore.PREF, null)) },
+        metered = { false },
+        likedDir = File(filesDir, CanvasStore.LIKED_DIR),
+        recordFile = File(filesDir, CanvasStore.RECORD),
+        // (a YouTube Music song's is the same song's on Spotify)
+        spotifyOf = { t -> sameSong.spotifyOf(t) })
 }
 
 /** Apple Music's moving covers and its words of the albums, found without a sign-in: the phone's SirenApp, line for line. */

@@ -25,10 +25,10 @@ object MediaClips : ClipPlayers {
     /**
      * Brings a clip from its address into a file for as long as it plays (an artist's moving photo is never kept); false: it is not
      * to be had, and the still photo stays; a fault is thrown, and tried again. Only one file from Apple's own video hosts, and only
-     * while covers are to move: the page finds the file in Apple's playlist, and a playlist without one is not taken.
+     * while Canvas is on, as on the phone: the page finds the file in Apple's playlist, and a playlist without one is not taken.
      */
     @Volatile var fetch: (url: String, to: File) -> Boolean = { url, to ->
-        Looks.appleMotion && AppleMotion.videoAllowed(url) && !url.substringBefore('?').endsWith(".m3u8") && when (CanvasStore.download(url, to, MotionStore.MAX_BYTES)) {
+        Looks.canvas != CanvasStore.Mode.OFF && AppleMotion.videoAllowed(url) && !url.substringBefore('?').endsWith(".m3u8") && when (CanvasStore.download(url, to, MotionStore.MAX_BYTES)) {
             CanvasStore.Fetched.OK -> true
             CanvasStore.Fetched.TOO_BIG -> false
             CanvasStore.Fetched.FAILED -> error("not fetched")
@@ -40,8 +40,11 @@ object MediaClips : ClipPlayers {
 
     /** Those that play, or would if they were not at [rest]. */
     internal val open = CopyOnWriteArraySet<Playing>()
+    /** A song's own video plays ([com.oneuibook.siren.next.ytm.YtmPlayer], which is none of [open]). The window's thread. */
+    var film = false
+        set(v) { if (field != v) { field = v; asked() } }
     /** Whether one would move now: only then is it worth asking whether anybody sees it. */
-    val wanted: Boolean get() = open.any { it.on }
+    val wanted: Boolean get() = film || open.any { it.on }
     /** Told when [wanted] may have changed. */
     @Volatile var asked: () -> Unit = {}
 

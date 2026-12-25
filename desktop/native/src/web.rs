@@ -4,6 +4,8 @@
 //!
 //! YouTube Music's two pages live in the same engine: Google's sign-in (the phone's `YtmLogin`) and the hidden page its
 //! `YtmBotGuard` runs in, Siren's own text under YouTube's address; that page asks the network for nothing of YouTube's.
+//!
+//! And open.spotify.com, the phone's hidden page of it ([`WebPlayer::site`]): signed in to nothing, in a profile of its own.
 
 use crate::DesktopError;
 use std::sync::Arc;
@@ -41,6 +43,19 @@ pub trait AccountListener: Send + Sync {
     fn closed(&self);
     /// The host only.
     fn host_refused(&self, host: String);
+    fn failed(&self, reason: String);
+}
+
+/// open.spotify.com in a hidden page ([`WebPlayer::site`]). Told on the browser's own thread: return quickly.
+#[uniffi::export(with_foreign)]
+pub trait SiteListener: Send + Sync {
+    /// The page said something: its nonce is the caller's to check.
+    fn said(&self, message: String);
+    /// What a script came to, as JSON ([`WebPlayer::site_run`]).
+    fn answered(&self, ask: u32, value: String);
+    /// The page wanted to go to another host, which it may not; the host only.
+    fn host_refused(&self, host: String);
+    /// It could not be made, or its engine has ended.
     fn failed(&self, reason: String);
 }
 
@@ -102,6 +117,27 @@ impl WebPlayer {
         self.0.forget_youtube();
     }
 
+    /// Makes a hidden page for `https://open.spotify.com/`, empty until [`Self::site_load`]. Nobody is signed in there: it
+    /// shares nothing with the player, the sign-ins and YouTube. `script` runs first in every document of that site, and in
+    /// nothing else. No sound, no pictures, no other site. `id`: the caller's own name for it.
+    pub fn site(&self, id: u32, script: String, listener: Arc<dyn SiteListener>) {
+        self.0.site(id, script, listener);
+    }
+
+    /// The page goes to `address`, if that is on its site.
+    pub fn site_load(&self, id: u32, address: String) {
+        self.0.site_load(id, address);
+    }
+
+    /// Runs a script in the page; `ask`: [`SiteListener::answered`] is told what it came to.
+    pub fn site_run(&self, id: u32, script: String, ask: Option<u32>) {
+        self.0.site_run(id, script, ask);
+    }
+
+    pub fn site_end(&self, id: u32) {
+        self.0.site_end(id);
+    }
+
     /// Whether the player page is making sound, as the browser engine itself sees it. None when it does not answer.
     pub fn sounding(&self) -> Option<bool> {
         self.0.sounding()
@@ -151,6 +187,16 @@ mod rules {
 
     pub fn is_youtube_page(address: &str) -> bool {
         host(address).as_deref() == Some("www.youtube.com")
+    }
+
+    /// Spotify's web player and no other page of Spotify's (the phone's `OpenReader.shouldAllowNavigation`).
+    pub fn is_open_spotify(address: &str) -> bool {
+        host(address).as_deref() == Some("open.spotify.com")
+    }
+
+    /// `script` for the site's own page: the engine runs it in the frames of other sites within it, too.
+    pub fn on_open_spotify(script: &str) -> String {
+        format!("if (window === window.top && location.origin === 'https://open.spotify.com') {{\n{script}\n}}")
     }
 
     fn within(host: &str, site: &str) -> bool {
@@ -275,6 +321,32 @@ mod rules {
         }
 
         #[test]
+        fn the_web_player_stays_on_its_site() {
+            assert!(is_open_spotify("https://open.spotify.com/"));
+            assert!(is_open_spotify("https://OPEN.spotify.com/search?q=1"));
+            for no in [
+                "http://open.spotify.com/",
+                "https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F",
+                "https://spotify.com/",
+                "https://open.spotify.com.example.org/",
+                "https://open.spotify.com@example.org/",
+                "https://example.org/open.spotify.com",
+                "https://example.org\\.open.spotify.com/",
+                "about:blank",
+                "file:///c:/x",
+            ] {
+                assert!(!is_open_spotify(no), "{no}");
+            }
+        }
+
+        #[test]
+        fn its_script_is_for_its_own_page_only() {
+            let s = on_open_spotify("a();");
+            assert!(s.starts_with("if (window === window.top && location.origin === 'https://open.spotify.com') {"));
+            assert!(s.ends_with("\na();\n}"));
+        }
+
+        #[test]
         fn a_message_needs_the_nonce() {
             assert_eq!(message("abc", "abc\tready"), Some("ready"));
             assert_eq!(message("abc", "abc\ta\tb"), Some("a\tb"));
@@ -287,7 +359,7 @@ mod rules {
 
 #[cfg(windows)]
 mod os {
-    use super::{AccountListener, PageListener, WebListener, rules};
+    use super::{AccountListener, PageListener, SiteListener, WebListener, rules};
     use crate::DesktopError;
     use std::collections::HashMap;
     use std::sync::mpsc::{Sender, channel};
@@ -299,9 +371,16 @@ mod os {
     use tao::platform::run_return::EventLoopExtRunReturn;
     use tao::platform::windows::{EventLoopBuilderExtWindows, WindowBuilderExtWindows};
     use tao::window::{Window, WindowBuilder};
-    use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2_2, ICoreWebView2_8, ICoreWebView2CookieList};
-    use webview2_com::{GetCookiesCompletedHandler, take_pwstr};
-    use windows_core::{BOOL, HSTRING, Interface, PWSTR};
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        COREWEBVIEW2_PROCESS_FAILED_KIND, COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED,
+        COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED,
+        COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_IMAGE,
+        ICoreWebView2_2, ICoreWebView2_8, ICoreWebView2CookieList,
+    };
+    use webview2_com::{
+        GetCookiesCompletedHandler, ProcessFailedEventHandler, WebResourceRequestedEventHandler, take_pwstr,
+    };
+    use windows_core::{BOOL, HSTRING, Interface, PWSTR, w};
     use wry::http::{Request, Response, header};
     use wry::{
         PageLoadEvent, PermissionResponse, WebContext, WebView, WebViewBuilder, WebViewBuilderExtWindows,
@@ -316,6 +395,10 @@ mod os {
         Page(u32, String, Arc<dyn PageListener>),
         PageRun(u32, String),
         PageEnd(u32),
+        Site(u32, String, Arc<dyn SiteListener>),
+        SiteLoad(u32, String),
+        SiteRun(u32, String, Option<u32>),
+        SiteEnd(u32),
         Account(String, String, Arc<dyn AccountListener>),
         /// Google's sign-in came to this address.
         AccountAt(String),
@@ -348,6 +431,15 @@ mod os {
         listener: Arc<dyn AccountListener>,
     }
 
+    /// open.spotify.com, hidden.
+    struct Site {
+        view: WebView,
+        _window: Window,
+        listener: Arc<dyn SiteListener>,
+    }
+
+    /// Its profile: nobody signs in to anything there.
+    const OPEN_SPOTIFY: &str = "open-spotify";
     /// Where the sign-in to YouTube Music is kept, apart from the profile of the other pages.
     const YOUTUBE: &str = "youtube";
     /// How long the page has, once loaded, to have its cookies renewed (its scripts do that after the page itself is there).
@@ -388,6 +480,7 @@ mod os {
                 };
                 let mut sign_in: Option<(WebView, Window)> = None;
                 let mut pages: HashMap<u32, (WebView, Window)> = HashMap::new();
+                let mut sites: HashMap<u32, Site> = HashMap::new();
                 let mut account: Option<Account> = None;
                 let mut renewal: Option<Renewal> = None;
                 let mut renewals = 0;
@@ -426,6 +519,40 @@ mod os {
                         }
                         Event::UserEvent(Ask::PageEnd(id)) => {
                             pages.remove(&id);
+                        }
+                        Event::UserEvent(Ask::Site(id, script, listener)) => {
+                            match site(windows, &mut context, &script, listener.clone()) {
+                                Ok((view, window)) => {
+                                    let s = Site {
+                                        view,
+                                        _window: window,
+                                        listener,
+                                    };
+                                    sites.insert(id, s);
+                                }
+                                Err(e) => listener.failed(e),
+                            }
+                        }
+                        Event::UserEvent(Ask::SiteLoad(id, address)) => {
+                            if let Some(s) = sites.get(&id).filter(|_| rules::is_open_spotify(&address)) {
+                                let _ = s.view.load_url(&address);
+                            }
+                        }
+                        Event::UserEvent(Ask::SiteRun(id, script, ask)) => {
+                            // (as with the pages: one that ended answers nothing)
+                            if let Some(s) = sites.get(&id) {
+                                let _ = match ask {
+                                    Some(ask) => {
+                                        let listener = s.listener.clone();
+                                        s.view
+                                            .evaluate_script_with_callback(&script, move |v| listener.answered(ask, v))
+                                    }
+                                    None => s.view.evaluate_script(&script),
+                                };
+                            }
+                        }
+                        Event::UserEvent(Ask::SiteEnd(id)) => {
+                            sites.remove(&id);
                         }
                         Event::UserEvent(Ask::Account(address, title, listener)) => {
                             match google(windows, &mut context, address, title, &ask, listener.clone()) {
@@ -549,11 +676,10 @@ mod os {
             Self(Mutex::new(told.recv().ok()))
         }
 
-        fn ask(&self, what: Ask) {
-            if let Some(p) = self.0.lock().unwrap_or_else(PoisonError::into_inner).as_ref() {
-                // (an engine that has ended does not answer, which is what its caller sees)
-                let _ = p.send_event(what);
-            }
+        /// False: the engine has ended. (Then it does not answer, either, which is what most callers go by.)
+        fn ask(&self, what: Ask) -> bool {
+            let ask = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            ask.as_ref().is_some_and(|p| p.send_event(what).is_ok())
         }
 
         pub fn run(&self, script: String) {
@@ -574,6 +700,24 @@ mod os {
 
         pub fn page_end(&self, id: u32) {
             self.ask(Ask::PageEnd(id));
+        }
+
+        pub fn site(&self, id: u32, script: String, listener: Arc<dyn SiteListener>) {
+            if !self.ask(Ask::Site(id, script, listener.clone())) {
+                listener.failed("the engine has ended".to_owned());
+            }
+        }
+
+        pub fn site_load(&self, id: u32, address: String) {
+            self.ask(Ask::SiteLoad(id, address));
+        }
+
+        pub fn site_run(&self, id: u32, script: String, ask: Option<u32>) {
+            self.ask(Ask::SiteRun(id, script, ask));
+        }
+
+        pub fn site_end(&self, id: u32) {
+            self.ask(Ask::SiteEnd(id));
         }
 
         pub fn sign_in_youtube(&self, address: String, title: String, listener: Arc<dyn AccountListener>) {
@@ -618,10 +762,14 @@ mod os {
     }
 
     fn unseen(windows: &EventLoopWindowTarget<Ask>) -> Result<Window, String> {
+        unseen_of(windows, LogicalSize::new(320, 240))
+    }
+
+    fn unseen_of(windows: &EventLoopWindowTarget<Ask>, size: LogicalSize<u32>) -> Result<Window, String> {
         WindowBuilder::new()
             .with_visible(false)
             .with_skip_taskbar(true)
-            .with_inner_size(LogicalSize::new(320, 240))
+            .with_inner_size(size)
             .build(windows)
             .map_err(|e| e.to_string())
     }
@@ -722,6 +870,76 @@ mod os {
             .build(&window)
             .map_err(|e| e.to_string())?;
         Ok((view, window))
+    }
+
+    /// open.spotify.com as any visitor gets it. (The size is the phone's for it: a list there asks for the rows a window shows.)
+    fn site(
+        windows: &EventLoopWindowTarget<Ask>,
+        context: &mut WebContext,
+        script: &str,
+        listener: Arc<dyn SiteListener>,
+    ) -> Result<(WebView, Window), String> {
+        let window = unseen_of(windows, LogicalSize::new(1280, 800))?;
+        let (told, died) = (listener.clone(), listener.clone());
+        let view = builder(context)
+            .with_profile_name(OPEN_SPOTIFY)
+            .with_initialization_script(rules::on_open_spotify(script))
+            .with_navigation_handler(move |to| {
+                let ok = rules::is_open_spotify(&to);
+                if !ok && to != "about:blank" {
+                    told.host_refused(rules::host(&to).unwrap_or_else(|| "not https".to_owned()));
+                }
+                ok
+            })
+            .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
+            .with_ipc_handler(move |r: Request<String>| {
+                if rules::is_open_spotify(&r.uri().to_string()) {
+                    listener.said(r.into_body());
+                }
+            })
+            .build(&window)
+            .map_err(|e| e.to_string())?;
+        still(&view, died).map_err(|e| e.to_string())?;
+        Ok((view, window))
+    }
+
+    /// No sound and no pictures from the page, and `listener` hears when its process ends or hangs.
+    fn still(view: &WebView, listener: Arc<dyn SiteListener>) -> windows_core::Result<()> {
+        let (page, engine) = (view.webview(), view.environment());
+        let blocked = WebResourceRequestedEventHandler::create(Box::new(move |_, request| {
+            if let Some(r) = request {
+                // SAFETY: called on the engine's own thread with the request it handed over; `engine` is the page's own.
+                unsafe { r.SetResponse(&engine.CreateWebResourceResponse(None, 403, w!("Blocked"), w!(""))?)? };
+            }
+            Ok(())
+        }));
+        let failed = ProcessFailedEventHandler::create(Box::new(move |_, what| {
+            let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
+            if let Some(w) = what {
+                // SAFETY: called on the engine's own thread with the event it handed over, and `kind` outlives the call.
+                unsafe { w.ProcessFailedKind(&mut kind)? };
+            }
+            // (the others, such as the graphics one, the engine starts again by itself)
+            if [
+                COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED,
+                COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED,
+                COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE,
+            ]
+            .contains(&kind)
+            {
+                listener.failed(format!("its process ended ({})", kind.0));
+            }
+            Ok(())
+        }));
+        let mut token = 0;
+        // SAFETY: `page` is alive (its WebView is borrowed), this is the thread that made it, `token` outlives the calls, and
+        // the engine keeps both handlers itself.
+        unsafe {
+            page.cast::<ICoreWebView2_8>()?.SetIsMuted(true)?;
+            page.AddWebResourceRequestedFilter(w!("*"), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_IMAGE)?;
+            page.add_WebResourceRequested(&blocked, &mut token)?;
+            page.add_ProcessFailed(&failed, &mut token)
+        }
     }
 
     fn google(
@@ -836,7 +1054,7 @@ mod os {
 
 #[cfg(not(windows))]
 mod os {
-    use super::{AccountListener, PageListener, WebListener};
+    use super::{AccountListener, PageListener, SiteListener, WebListener};
     use crate::DesktopError;
     use std::sync::Arc;
 
@@ -865,6 +1083,16 @@ mod os {
         pub fn page_run(&self, _: u32, _: String) {}
 
         pub fn page_end(&self, _: u32) {}
+
+        pub fn site(&self, _: u32, _: String, listener: Arc<dyn SiteListener>) {
+            listener.failed("Windows only".to_owned());
+        }
+
+        pub fn site_load(&self, _: u32, _: String) {}
+
+        pub fn site_run(&self, _: u32, _: String, _: Option<u32>) {}
+
+        pub fn site_end(&self, _: u32) {}
 
         pub fn sign_in_youtube(&self, _: String, _: String, listener: Arc<dyn AccountListener>) {
             listener.failed("Windows only".to_owned());

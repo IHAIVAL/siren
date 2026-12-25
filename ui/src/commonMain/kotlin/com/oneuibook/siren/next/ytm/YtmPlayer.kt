@@ -15,7 +15,7 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * Shows a YouTube song's own picture (docs/VIDEO_PLAN.md 2.3): the core reads it in memory beside the sound, the phone's
+ * Shows a YouTube song's own picture (docs/VIDEO_PLAN.md 2.3): the core reads it in memory beside the sound, the device's
  * decoder draws it, [PicturePace] lets each picture go by the song's clock. The sound knows nothing of it: whatever fails here,
  * the cover stands there again ([Host.lost]). A thread of its own from [open] to [release].
  */
@@ -30,6 +30,12 @@ class YtmPlayer(private val clip: VideoClip, private val host: Host) : ClipPlaye
         /** The picture did not come, or stopped for good. Main thread. */
         fun lost()
         fun film(): YtmFilm
+        /** What decodes [film] here. */
+        fun pictures(film: YtmFilm): FilmPictures
+        /** VP9 too, not H.264 alone. */
+        val vp9: Boolean
+        /** The largest step in H.264. */
+        val h264: Int
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -40,7 +46,7 @@ class YtmPlayer(private val clip: VideoClip, private val host: Host) : ClipPlaye
     /** What is being read, for [release] to end its waiting. */
     private val film = AtomicReference<YtmFilm?>()
     private val coming = AtomicReference<Coming?>()
-    private var pictures: HardwarePictures? = null
+    private var pictures: FilmPictures? = null
     private var thread: Thread? = null
     private var firstFrame: () -> Unit = {}
     private val pace = PicturePace()
@@ -104,7 +110,7 @@ class YtmPlayer(private val clip: VideoClip, private val host: Host) : ClipPlaye
         val f = host.film()
         film.set(f)
         if (dead) return
-        val made = Coming(f, want())
+        val made = Coming(f, want(), host)
         made.read()
         begin(made)
         var mark = -1; var playing = false; var steady = SystemClock.elapsedRealtime()
@@ -131,7 +137,7 @@ class YtmPlayer(private val clip: VideoClip, private val host: Host) : ClipPlaye
         }
     }
 
-    private fun want(): FilmWant = FilmWant(clip.boxW, clip.boxH, minOf(most, host.most()), PictureDecoders.vp9 != null, host.place()?.ms ?: 0L)
+    private fun want(): FilmWant = FilmWant(clip.boxW, clip.boxH, minOf(most, host.most()), host.vp9, host.h264, host.place()?.ms ?: 0L)
 
     private fun begin(c: Coming) {
         val p = c.pictures ?: throw java.io.IOException("not read")
@@ -195,20 +201,20 @@ class YtmPlayer(private val clip: VideoClip, private val host: Host) : ClipPlaye
         // (small enough, and as fine as this network and this phone may have, or as the picture's place needs)
         if (step <= w.most && !(grown && step < w.most) && !(w.most > had.most && step >= had.most / 2)) { asked = w; return }
         asked = w
-        val c = Coming(host.film(), w)
+        val c = Coming(host.film(), w, host)
         coming.set(c)
         Thread({ runCatching { c.read() }.onFailure { c.stop() }; c.done = true }, "siren-video-size").apply { isDaemon = true; start() }
     }
 
     /** A picture being got ready. */
-    private class Coming(val film: YtmFilm, val want: FilmWant) {
+    private class Coming(val film: YtmFilm, val want: FilmWant, private val host: Host) {
         @Volatile var picture: YtmPicture? = null
-        @Volatile var pictures: HardwarePictures? = null
+        @Volatile var pictures: FilmPictures? = null
         @Volatile var done = false
 
         fun read() {
             val got = film.open(want)
-            val p = HardwarePictures(film)
+            val p = host.pictures(film)
             try {
                 p.read()
                 p.near(want.atMs)

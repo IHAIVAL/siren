@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spotify's Canvas (docs/PC_FEATURES_PLAN.md C2b). The note says what holds without a sign-in on Spotify's page (docs/PROGRESS.md); 4d4a20ed8 has the one for when Canvases come. -->
+<resources>
+    <string name="pc_canvas">Canvas動画</string>
+    <string name="pc_canvas_note">SpotifyのCanvas動画は、PCではまだ表示されません。Sirenはログインしていないページでたずねますが、そのページは動画を教えてくれません。今はアーティストページの動く写真だけがこの設定に従います。ウィンドウが見えないときや、Windowsがバッテリーを節約しているときは休みます。</string>
+    <string name="pc_storage_canvas_note">以前に再生したCanvas動画です。削除しても必要なときに再取得します。</string>
+</resources>

@@ -40,6 +40,7 @@ import com.oneuibook.siren.next.desktop.app.restoreMixed
 import com.oneuibook.siren.next.desktop.app.takeOver
 import com.oneuibook.siren.next.desktop.ffi.pickFolder
 import com.oneuibook.siren.next.desktop.ffi.savingBattery
+import com.oneuibook.siren.next.desktop.ffi.stayAwake
 import com.oneuibook.siren.next.desktop.ffi.windowSeen
 import com.oneuibook.siren.next.desktop.link.LinkNet
 import com.oneuibook.siren.next.desktop.link.PcLink
@@ -72,6 +73,7 @@ import com.oneuibook.siren.next.spotify.SpotifyApi
 import com.oneuibook.siren.next.spotify.SpotifyAuth
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
 import com.oneuibook.siren.next.spotify.SpotifyMapping
+import com.oneuibook.siren.next.spotify.SpotifyOpen
 import com.oneuibook.siren.next.spotify.SpotifyPlayback
 import com.oneuibook.siren.next.spotify.UrlHttp
 import com.oneuibook.siren.next.state.OutputDevice
@@ -105,7 +107,6 @@ import kotlinx.coroutines.cancel
  * and folders. [dir]: where it keeps its data. Made on the window's thread, before the window. [http]: how Spotify is reached, [scrobbles]: Last.fm and ListenBrainz.
  * What plays, and what comes next, is the phone's own too (LocalPlayback, SpotifyPlayback and PlayRouter over the core).
  * [names]: who finds the user's other Sirens on the network.
- * Not here yet: Canvas.
  */
 class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(dir),
             soloistFiles: SoloistFiles = SoloistFiles(File(dir, "soloist")), val settings: PcSettings = PcSettings(File(dir, "settings")), scrobbles: Http = UrlHttp,
@@ -135,6 +136,8 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     /** The Spotify account. */
     val account = PcSpotifyAccount(this)
     val ytm: PcYtm
+    /** Spotify's own web pages, read unseen ([SpotifyOpen]). */
+    val spotifyOpen = PcSpotifyOpen { spotify.web }
     /** The YouTube Music account. */
     val google: PcYtmAccount
     internal val ytmRadio by lazy { YtmRadio(Ytm.catalog) }
@@ -197,6 +200,8 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         makeLyrics()
         Meter.start.mark("library")
         spotify = SpotifyPc(io, account.backend)
+        SpotifyOpen.init(prefs, spotifyOpen)
+        browse.spotify.web = SpotifyOpen
         ytm = PcYtm({ spotify.web }, spotify::note)
         // (a test's own web stays)
         google = PcYtmAccount(this, ytm) { spotify.step != SpotifyPc.Step.NO_ENGINE }
@@ -253,6 +258,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         link.install()
         thread(name = "siren-start", isDaemon = true) {
             spotify.start(File(dir, "web"))
+            main.post(::openSpotify)
             // (as the phone: what the first song would otherwise wait for; and whether YouTube still knows the account, with its name)
             if (YtmAuth.signedIn) {
                 google.ask()
@@ -261,10 +267,15 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         }
     }
 
+    /** While the window is seen, and Spotify is in use, its web page is there before a list asks it. */
+    internal fun openSpotify() = SpotifyOpen.foreground(visible && auth.loggedIn)
+
     /** Videos can be shown from now on, as far as Windows reads them; they stand still while nobody sees [window]. */
     fun startClips(window: Long) {
         clipRest.seen = { windowSeen(window) && !savingBattery() }
+        clipRest.awake = ::stayAwake
         MediaClips.engine = WindowsClips
+        videos = PcVideos.of(this, prefs, WindowsClips::open)
         // (an artist's photo that moves, from Apple's catalog as on the phone)
         ArtistArt.webMotion = { id, cc -> AppleWeb.artistMotion(id, cc) }
         following.again()
@@ -412,6 +423,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         keys.close()
         tray.close()
         folders.close()
+        SpotifyOpen.rest()
         if (local.owns) local.pauseNow()
         local.saveState(true)
         voices.close()

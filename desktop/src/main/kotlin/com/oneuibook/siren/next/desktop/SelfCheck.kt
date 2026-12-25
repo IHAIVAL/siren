@@ -30,8 +30,12 @@ import com.oneuibook.siren.next.desktop.screens.settings.copy
 import com.oneuibook.siren.next.desktop.shell.PcActions
 import com.oneuibook.siren.next.lyrics.VideoOcr
 import com.oneuibook.siren.next.playback.MediaClips
+import com.oneuibook.siren.next.playback.SongVideos
+import com.oneuibook.siren.next.spotify.SpotifyOpen
 import com.oneuibook.siren.next.spotify.UrlHttp
 import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.state.Track
+import com.oneuibook.siren.next.state.TrackId
 import com.oneuibook.siren.next.ytm.Ytm
 import com.oneuibook.siren.next.ytm.YtmAuth
 import com.oneuibook.siren.next.ytm.YtmBotGuard
@@ -52,6 +56,7 @@ import java.awt.event.WindowEvent
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.net.URLEncoder
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.imageio.ImageIO
 import kotlin.concurrent.thread
@@ -65,7 +70,7 @@ import kotlinx.coroutines.withContext
 /**
  * The app without anybody at the PC (CI's Windows machine, .github/workflows/pc-probe.yml): reads a folder of songs, plays
  * one as far as the machine has an output, uses the mouse and keys on the list of them ([hands]), goes
- * into the tray and comes back, shows a clip ([clips]), reads lyrics off a video ([reading]), asks Spotify's player to connect with a token it must refuse, plays a song of YouTube Music's signed out, writes `report.txt` and pictures of the window into [out], and
+ * into the tray and comes back, shows a clip ([clips]) and a song's own video ([FilmCheck]), reads lyrics off a video ([reading]), asks Spotify's player to connect with a token it must refuse, plays a song of YouTube Music's signed out, writes `report.txt` and pictures of the window into [out], and
  * ends with 0 when everything that needs no speaker and no account worked.
  */
 class SelfCheck(private val app: PcApp, private val out: File) {
@@ -106,8 +111,10 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         }
         clips(window)
         reading()
+        FilmCheck(out, wrong).run { lines, made -> film(window, lines, made) }
         taskbar(window, song?.artist)
         spotify()
+        openSpotify()
         youtube(window)
         minimized(window)
         app.label.go()   // (there is no Spotify app here: only that Windows answers)
@@ -326,7 +333,8 @@ class SelfCheck(private val app: PcApp, private val out: File) {
     /**
      * A moving cover of the user's own on the playing song (made up by us, desktop/src/test/resources/clips/square_own.mp4: left a grey
      * that changes with every picture, right red over blue, 30 a second, with a sound track): read, shown in the cover's place, and
-     * moving only while somebody can see it.
+     * moving only while somebody can see it. Then one as tall and as large as Spotify's Canvas (tall_own.mp4, the same picture, 24 a
+     * second), where those stand.
      */
     private suspend fun clips(window: ComposeWindow) {
         val lines = ArrayList<String>()
@@ -388,6 +396,26 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         stands("under another window")
         onWindow { over.dispose() }
         moves("in sight again")
+        val tall = app.myMotion.stage { File(out, "clip_tall.mp4").inputStream() }
+        lines += "read: ${tall.probe}, ${tall.verdict?.failed}, ${tall.refused}"
+        if (tall.verdict?.ok != true) { app.myMotion.cancel(); bad("the tall video was not taken") } else {
+            onWindow { app.myMotion.bindSong(song, tall) }
+            delay(700)
+            suspend fun place(where: String, name: String) {
+                moves(where)
+                val x = picture(window, name) ?: return
+                delay(400)
+                val (red, blue, above, changed) = colours(x, picture(window, "${name}_later") ?: return)
+                lines += "$where: red $red, blue $blue, red over blue: $above, changed $changed"
+                if (red < 6000 || blue < 6000 || !above || changed < 6000) bad("$where it is not the clip's picture: red $red, blue $blue, red over blue $above, changed $changed")
+            }
+            place("a tall one in the panel", "clip_tall_panel")
+            onWindow { app.shell.whole(true) }
+            delay(700)
+            place("a tall one over the whole window", "clip_tall_whole")
+            onWindow { app.shell.whole(false) }
+            delay(700)
+        }
         onWindow { app.play.toggle() }
         stands("paused")
         onWindow { app.myMotion.unbindSong(song); app.shell.open(panel); app.voices.onNoOutput = told; if (played) app.play.toggle() }
@@ -426,6 +454,55 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         said.forEach { lines += it.line() }
         tell("picture file", VideoOcr.probeDownload(said))
         File(out, "reading.txt").writeText(lines.joinToString("\n") + "\n")
+    }
+
+    /**
+     * [FilmCheck]'s video as the playing song's own, where one stands in the player: in the panel, beside the lyrics, over the window with
+     * the card on it, and by itself once nobody has touched anything. What it says goes among [FilmCheck]'s lines.
+     */
+    private suspend fun film(window: ComposeWindow, lines: MutableList<String>, made: SongVideos) {
+        fun bad(what: String) { wrong += "film: $what"; lines += "FAIL $what" }
+        val robot = Robot()
+        val was = app.videos
+        val (panel, side) = app.shell.panel to app.shell.wholeTab
+        val told = app.voices.onNoOutput
+        val played = app.store.value.playback.playing
+        val at = window.contentPane.locationOnScreen
+        val (w, h) = window.contentPane.width to window.contentPane.height
+        /** Shown and going on: how much of it there is, px. */
+        suspend fun place(where: String, name: String): Int {
+            val x = picture(window, name) ?: return 0
+            delay(400)
+            val (red, blue, above, changed) = colours(x, picture(window, "${name}_later") ?: return 0)
+            lines += "$where: red $red, blue $blue, red over blue: $above, changed $changed"
+            if (red < 2000 || blue < 1000 || !above || changed < 2000) bad("$where it is not the video's picture: red $red, blue $blue, red over blue $above, changed $changed")
+            return red + blue
+        }
+        onWindow { app.voices.onNoOutput = {}; app.videos = made; made.show(true); app.shell.open(PanelTab.NOW); if (!played) app.play.toggle() }
+        delay(2500)
+        val small = place("in the panel", "film_panel")
+        onWindow { app.shell.whole(true); if (app.shell.wholeTab != PanelTab.LYRICS) app.shell.wholeShow(PanelTab.LYRICS) }
+        delay(1500)
+        val beside = place("beside the lyrics", "film_beside")
+        onWindow { app.shell.wholeShow(PanelTab.LYRICS) }
+        // (somebody is at the mouse)
+        repeat(40) { robot.mouseMove(at.x + w / 3 + it % 2 * 8, at.y + h / 3); delay(100) }
+        val large = place("over the window", "film_whole")
+        if (large < beside * 2 || beside < small) bad("it is not larger where there is more room: $small, $beside, $large")
+        delay(5000)
+        val alone = place("by itself", "film_alone")
+        if (alone <= large) bad("the card does not go: $large, then $alone")
+        robot.mouseMove(at.x + w / 3, at.y + h / 3 + 20)
+        delay(700)
+        val back = place("with the mouse back", "film_back")
+        if (back >= alone) bad("the card does not come back: $alone, then $back")
+        for (n in listOf("video beside", "video under the card", "video by itself")) if ((Meter.frames.of(n)?.first ?: 0) < 20) bad("few frames of \"$n\": ${Meter.frames.of(n)}")
+        onWindow {
+            made.show(false); app.shell.whole(false); app.videos = was; app.shell.open(panel); app.voices.onNoOutput = told; if (played != app.store.value.playback.playing) app.play.toggle()
+            if (app.shell.wholeTab != side) app.shell.wholeShow(side ?: app.shell.wholeTab!!)
+        }
+        delay(700)
+        lines += Meter.frames.lines()
     }
 
     private data class Seen(val red: Int, val blue: Int, val over: Boolean, val changed: Int)
@@ -570,6 +647,73 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         if (spotify.widevine != "yes") wrong += "no Widevine: ${spotify.widevine}"
         if (spotify.errors.none { it.startsWith("authentication_error:") }) wrong += "Spotify's player did not get as far as the sign-in"
         app.auth.logout()
+    }
+
+    /**
+     * The hidden page of Spotify's web player, asked as the app asks it: a song's Canvas, which is then fetched and read as for a song
+     * that plays (told in numbers: no picture of it is kept), and an album; then it tries to go to
+     * another site and is still there. Of the answers only their status, kind and host are written down.
+     */
+    private suspend fun openSpotify() {
+        val lines = ArrayList<String>()
+        val from = System.nanoTime()
+        val canvas = SpotifyOpen.canvas("spotify:track:6dOtVTDdiauQNBQEDOtlAB")
+        lines += "canvas: ${SpotifyOpen.canvasNote}, ${(System.nanoTime() - from) / 1_000_000} ms with the page's start"
+        lines += canvases()
+        val album = SpotifyOpen.get("/albums/4aawyAB9vmqN3uQ7FjRGTy")
+        lines += "album: " + if (album == null) "none, ${SpotifyOpen.lastFailure?.let(PcSpotifyOpen::failure)}" else "${album.optJSONObject("tracks")?.optJSONArray("items")?.length()} songs"
+        onWindow { app.spotifyOpen.run("location.href = 'https://example.com/'") {} }
+        waitFor(10) { app.spotifyOpen.refused.isNotEmpty() }
+        delay(1000)
+        var at: String? = null
+        onWindow { app.spotifyOpen.run("location.host") { at = it } }
+        waitFor(5) { at != null }
+        lines += "sent to another site: refused ${app.spotifyOpen.refused.keys}, now at $at"
+        lines += app.spotifyOpen.line()
+        lines += "queries: " + SpotifyOpen.knownQueries()
+        File(out, "spotify_open.txt").writeText(lines.joinToString("\n") + "\n")
+        if ("example.com" !in app.spotifyOpen.refused || at != "\"open.spotify.com\"") wrong += "Spotify's web page left its site: ${app.spotifyOpen.refused}, $at"
+        if (canvas == null) wrong += "no answer about a Canvas: ${app.spotifyOpen.line()}"
+        if (album == null) wrong += "no album from Spotify's web page: ${app.spotifyOpen.line()}"
+    }
+
+    /**
+     * Whether the page, which is nobody's, is told of Canvases at all (12-25: of the song above it was said that it has none): some songs
+     * that had one on the user's phone, and widely played ones. The first one found is fetched ([canvasOf]). Spotify's songs change, so
+     * that none has one is told, not held against the app.
+     */
+    private fun canvases(): List<String> {
+        val lines = ArrayList<String>()
+        val with = ArrayList<String>()
+        var none = 0; var unsaid = 0
+        for (q in listOf("Demons Imagine Dragons", "花占い Vaundy", "踊り子 Vaundy", "BIRDS OF A FEATHER Billie Eilish", "Blinding Lights The Weeknd", "Espresso Sabrina Carpenter", "APT. ROSÉ Bruno Mars", "Die With A Smile Lady Gaga")) {
+            val found = SpotifyOpen.get("/search?type=track&limit=3&q=" + URLEncoder.encode(q, "UTF-8"))?.optJSONObject("tracks")?.optJSONArray("items")
+            if (found == null) { lines += "search \"$q\": ${SpotifyOpen.lastFailure?.let(PcSpotifyOpen::failure) ?: "nothing"}"; continue }
+            val of = (0 until minOf(3, found.length())).mapNotNull { found.optJSONObject(it)?.optString("id")?.takeIf(String::isNotEmpty) }
+            val said = of.map { id -> SpotifyOpen.canvas("spotify:track:$id").also { a -> if (a == null) unsaid++ else if (a.url == null) none++ else with += id } }
+            lines += "$q: " + said.joinToString { a -> if (a == null) "no answer" else if (a.url != null) "a clip" else if (a.raw.isNotEmpty()) "no video, ${a.type}" else "none" }
+        }
+        return listOf("canvases: ${with.size} with a clip, $none without, $unsaid not answered") + lines + listOfNotNull(with.firstOrNull()?.let(::canvasOf))
+    }
+
+    /** The Canvas of Spotify's song [id] by the app's own way: fetched, its sound taken off, and read from its first picture to its last by Windows. */
+    private fun canvasOf(id: String): String {
+        val from = System.nanoTime()
+        fun ms() = (System.nanoTime() - from) / 1_000_000
+        val clip = app.canvas.once(Track(TrackId.of(Source.SPOTIFY, id), "", ""))
+        if (clip == null) { wrong += "a Canvas was not fetched: ${app.canvas.lastSkip}"; return "its clip: none, ${app.canvas.lastSkip}" }
+        val fetched = ms()
+        val engine = checkNotNull(MediaClips.engine)
+        return runCatching {
+            val facts = engine.facts(clip.file)
+            var read = 0
+            engine.open(clip.file).use { p ->
+                val row = p.w * 4
+                Memory(row.toLong() * p.h).use { m -> while (p.next() >= 0) { p.draw(Pointer.nativeValue(m), row, p.w, p.h); read++ } }
+            }
+            if (read == 0 || read < facts.pictures * 9 / 10) wrong += "a Canvas was not read to its end: $read of $facts"
+            "its clip: ${clip.w}x${clip.h}, bands ${clip.cut}, first picture ${clip.still != null}, ${clip.file.length() / 1024} KB, fetched and ready in $fetched ms; $facts, $read pictures drawn whole in ${ms() - fetched} ms"
+        }.getOrElse { wrong += "a Canvas was not read: $it"; "its clip: $it" }
     }
 
     /** The app's record of itself, which is all that somebody whose PC is slow can send: it has to have seen the start, the wheel and what draws. */

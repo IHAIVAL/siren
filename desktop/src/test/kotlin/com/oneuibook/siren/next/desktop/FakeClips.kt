@@ -16,6 +16,8 @@ class FakeClips(val w: Int = 200, val h: Int = 200, val count: Int = 5, val ever
     val open = AtomicInteger()
     val sizes = CopyOnWriteArrayList<Pair<Int, Int>>()
     val read = AtomicInteger()
+    /** Every picture is the last one's colour: nothing in it changes. */
+    @Volatile var still = false
     /** So many tries more fail. */
     val broken = AtomicInteger()
 
@@ -43,7 +45,7 @@ class FakeClips(val w: Int = 200, val h: Int = 200, val count: Int = 5, val ever
             override fun draw(at: Long, pitch: Int, w: Int, h: Int) {
                 check(!shut && n >= 0)
                 sizes += w to h
-                val line = IntArray(w) { colour(n) }
+                val line = IntArray(w) { colour(if (still) count - 1 else n) }
                 for (y in 0 until h) Pointer(at).write(y.toLong() * pitch, line, 0, w)
             }
             override fun close() { shut = true; open.decrementAndGet() }

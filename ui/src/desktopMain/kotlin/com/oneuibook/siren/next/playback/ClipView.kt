@@ -1,8 +1,10 @@
 package com.oneuibook.siren.next.playback
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -11,6 +13,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorInfo
 import org.jetbrains.skia.ColorSpace
@@ -78,10 +81,15 @@ class ClipTarget {
     }
 }
 
-/** The one place a clip is drawn on the PC: [target]'s picture over all of its own size, nothing before there is one. */
+/**
+ * The one place a clip is drawn on the PC: [target]'s picture over all of its own size, nothing before there is one. [sizes]: its
+ * pictures are made as large as they stand here; false: another view of the same [target] says how large.
+ */
 @Composable
-fun ClipView(target: ClipTarget?, modifier: Modifier = Modifier) {
-    Layout(modifier.onSizeChanged { target?.sized(it.width, it.height) }.drawBehind { target?.draw(this) }) { _, c ->
+fun ClipView(target: ClipTarget?, modifier: Modifier = Modifier, sizes: Boolean = true) {
+    val size = remember { mutableStateOf(IntSize.Zero) }
+    LaunchedEffect(target, sizes, size.value) { if (sizes && size.value != IntSize.Zero) target?.sized(size.value.width, size.value.height) }
+    Layout(modifier.onSizeChanged { size.value = it; if (sizes) target?.sized(it.width, it.height) }.drawBehind { target?.draw(this) }) { _, c ->
         // (as a phone's view: all it can have)
         layout(if (c.hasBoundedWidth) c.maxWidth else c.minWidth, if (c.hasBoundedHeight) c.maxHeight else c.minHeight) {}
     }
