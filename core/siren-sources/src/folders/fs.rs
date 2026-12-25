@@ -98,6 +98,11 @@ impl Failure {
         Failure::new(Kind::Broken, why)
     }
 
+    /// The account was turned away before, the server is not asked ([`Folder::refused`]).
+    pub(super) fn refused() -> Failure {
+        Failure::new(Kind::SignIn, "sign-in refused before")
+    }
+
     /// The server's own word on it, not a broken connection.
     pub fn told(&self) -> bool {
         self.kind != Kind::Broken
@@ -135,6 +140,12 @@ pub trait Folder: Send + Sync {
 
     /// A file is read best in order, from one place on (FTP: every other place is a new connection).
     fn in_order(&self) -> bool {
+        false
+    }
+
+    /// The server turned the account away: it is not asked again (many a NAS locks out who keeps trying), until the user
+    /// types the password or scans, which opens the server anew.
+    fn refused(&self) -> bool {
         false
     }
 

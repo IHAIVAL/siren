@@ -217,6 +217,8 @@ pub struct Music {
     open: Mutex<HashMap<String, Arc<dyn Folder>>>,
     /// Raised when a server is changed or taken away: its running scan stops.
     turns: Mutex<HashMap<String, u32>>,
+    /// Servers that turned the account away and were not signed in to since.
+    denied: Mutex<HashSet<String>>,
     /// Albums with no picture to be had (not asked again until the next scan).
     no_art: Mutex<HashSet<String>>,
     user_scans: AtomicU32,
@@ -310,6 +312,7 @@ impl Music {
                 albums: Mutex::default(),
                 open: Mutex::default(),
                 turns: Mutex::default(),
+                denied: Mutex::default(),
                 no_art: Mutex::default(),
                 user_scans: AtomicU32::new(0),
             }
@@ -457,6 +460,9 @@ impl Music {
             });
         }
         self.reach.forget(&s.id);
+        if typed {
+            self.anew(&s.id);
+        }
         self.scan_as(&s.id, true, false);
         true
     }
@@ -474,6 +480,7 @@ impl Music {
         self.cache.clear(Some(id));
         self.keep.clear(Some(id));
         self.reach.forget(id);
+        locked(&self.denied).remove(id);
         let id = id.to_owned();
         self.on_scan(move |me| {
             locked(&me.scans).remove(&id);
@@ -544,7 +551,18 @@ impl Music {
 
     /// Scans a server again (its listing, then the tags of the files new or changed); `by_user`: not the app's own daily one.
     pub fn scan(&self, id: &str, by_user: bool) {
+        if by_user {
+            self.anew(id);
+        }
         self.scan_as(id, by_user, by_user);
+    }
+
+    /// A server that turned the account away is asked again: the user wants it to be.
+    fn anew(&self, id: &str) {
+        let refused = locked(&self.open).get(id).is_some_and(|f| f.refused());
+        if refused {
+            self.close(id);
+        }
     }
 
     /// `sure`: as [`Scanner::new`] takes it.
@@ -616,6 +634,10 @@ impl Music {
         let mut i = sc.list(&*fs, &s.folders, &old.index, &|| self.shell.now(), stop)?;
         drop(old);
         self.scanned(id, &i);
+        // (the password is right again: the copies that stopped at the wrong one go on)
+        if locked(&self.denied).remove(id) {
+            self.back()();
+        }
         self.set_status(id, |t| (t.found, t.tagged) = (i.files.len() as u32, tagged(&i)));
         locked(&self.no_art).clear();
         // (a big library is not written and shown again after every few songs: it takes longer than reading them)
@@ -670,10 +692,10 @@ impl Music {
     /// same as a file without tags).
     fn tags(&self, fs: &Arc<dyn Folder>, e: &Entry) -> Asked<Option<Tags>> {
         let lost = Arc::new(Mutex::new(None));
-        let to = lost.clone();
+        let (to, of) = (lost.clone(), fs.clone());
         let way = Way {
             lost: Box::new(move |e| {
-                if range::broke(e) {
+                if range::broke(e) || of.refused() {
                     *locked(&to) = Some(e.clone());
                 }
             }),
@@ -846,6 +868,14 @@ impl Music {
         if e.kind == Kind::Unreachable {
             self.reach.lost(id);
         }
+        let refused = || locked(&self.open).get(id).is_some_and(|f| f.refused());
+        if e.kind == Kind::SignIn && refused() {
+            locked(&self.denied).insert(id.into());
+            let word = Some(e.kind.word().to_owned());
+            if locked(&self.status).get(id).is_none_or(|s| s.error != word) {
+                self.set_status(id, |s| s.error = word);
+            }
+        }
     }
 
     fn find(&self, net: &str) -> Option<(Server, File)> {
@@ -1002,9 +1032,13 @@ impl Music {
         Ok(locked(&self.open).entry(s.id.clone()).or_insert(f).clone())
     }
 
-    /// As [`Music::folder`]; None when it cannot be had (noted, so its songs dim).
+    /// As [`Music::folder`]; None when it cannot be had (noted, so its songs dim) or turned the account away.
     fn folder_or_none(&self, s: &Server) -> Option<Arc<dyn Folder>> {
-        self.folder(s).inspect_err(|e| self.failed(&s.id, e)).ok()
+        let f = self.folder(s).and_then(|f| match f.refused() {
+            true => Err(Failure::refused()),
+            false => Ok(f),
+        });
+        f.inspect_err(|e| self.failed(&s.id, e)).ok()
     }
 
     fn close(&self, id: &str) {

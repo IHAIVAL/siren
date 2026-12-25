@@ -51,7 +51,11 @@ pub struct Ftp {
 
 struct Pool {
     free: Vec<Session>,
+    /// Sessions there are, with those still signing in, and how many of them the server has let in.
     count: usize,
+    signed: usize,
+    /// The account was turned away ([`Folder::refused`]).
+    refused: bool,
     limit: usize,
     closed: bool,
     generation: u32,
@@ -468,6 +472,8 @@ impl Ftp {
             pool: Mutex::new(Pool {
                 free: Vec::new(),
                 count: 0,
+                signed: 0,
+                refused: false,
                 limit: SESSIONS,
                 closed: false,
                 generation: 0,
@@ -483,7 +489,7 @@ impl Ftp {
     }
 
     /// A session to use: one that `fits`, else one with no file open, else a new one, else a tag reader's, else the one
-    /// unused for longest.
+    /// unused for longest. Until the server has let one in, only one at a time tries: a wrong password is sent once.
     fn take(&self, fits: &dyn Fn(&Session) -> bool) -> Asked<Session> {
         let end = Instant::now() + WAIT;
         loop {
@@ -492,6 +498,9 @@ impl Ftp {
                 loop {
                     if p.closed {
                         return Err(Failure::broken("closed"));
+                    }
+                    if p.refused {
+                        return Err(Failure::refused());
                     }
                     let l = &p.free;
                     let at = l
@@ -505,7 +514,7 @@ impl Ftp {
                     if let Some(i) = at {
                         return Ok(p.free.remove(i));
                     }
-                    if p.count < p.limit {
+                    if p.count < p.limit && (p.count == 0 || p.signed > 0) {
                         p.count += 1;
                         break (p.versions, p.count > 1);
                     }
@@ -521,11 +530,16 @@ impl Ftp {
                 }
             };
             let e = match Session::open(&self.of, versions, more) {
-                Ok(s) => return Ok(s),
+                Ok(s) => {
+                    self.pool().signed += 1;
+                    self.freed.notify_all();
+                    return Ok(s);
+                }
                 Err(e) => e,
             };
             let mut p = self.pool();
             p.count -= 1;
+            p.refused |= matches!(&e, No::Failed(e) if e.kind == Kind::SignIn);
             self.freed.notify_all();
             match e {
                 // (as many as it lets in, from now on)
@@ -546,6 +560,7 @@ impl Ftp {
             None
         } else {
             p.count -= 1;
+            p.signed -= 1;
             Some(s)
         };
         self.freed.notify_all();
@@ -585,6 +600,7 @@ impl Ftp {
         let mut p = self.pool();
         let out = std::mem::take(&mut p.free);
         p.count -= out.len();
+        p.signed -= out.len();
         self.freed.notify_all();
         drop(p);
         drop(out);
@@ -707,6 +723,10 @@ impl Folder for Ftp {
 
     fn in_order(&self) -> bool {
         true
+    }
+
+    fn refused(&self) -> bool {
+        self.pool().refused
     }
 
     fn close(&self) {

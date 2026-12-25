@@ -84,7 +84,7 @@ impl Scanner {
     }
 
     /// Step 1. Fails when a root cannot be read, or the server is lost on the way (what was found before stays, nothing is
-    /// taken for gone). A sub-folder that is closed to this account is passed over; one that cannot be read for another
+    /// taken for gone), or turns the account away. A sub-folder that is closed to this account is passed over; one that cannot be read for another
     /// reason keeps what the last scan found in it. `now` in ms.
     pub fn list(
         &mut self,
@@ -121,6 +121,8 @@ impl Scanner {
                 let mut l = match fs.list(&dir) {
                     Ok(l) => l,
                     Err(e) if first => return Err(e),
+                    // (the account is turned away from now on: that says nothing of this folder)
+                    Err(e) if fs.refused() => return Err(e),
                     Err(e) if matches!(e.kind, Kind::NoFolder | Kind::SignIn) => continue,
                     Err(_) => {
                         // (this folder, or the whole server: asked for what worked a moment ago)
