@@ -38,6 +38,7 @@ internal fun caches(app: PcApp): List<PcCache> {
         PcCache(R.string.image_cache, R.string.pc_storage_pictures_note, { pictures.sumOf(::sizeOf) }) { pictures.forEach(::empty); Images.clearMemory() },
         PcCache(R.string.set_lyrics, R.string.pc_storage_lyrics_note, { sizeOf(lyrics) }) { empty(lyrics); LyricsTitle.clear(); TransMemory.clear() },
         PcCache(R.string.artist_keep_group, R.string.pc_storage_artists_note, { ArtistKeep.of(app).run { bytes() + seenBytes() } }) { ArtistKeep.of(app).clear() },
+        PcCache(R.string.pc_canvas, R.string.pc_storage_canvas_note, app.canvas::bytes, app.canvas::clear),
         PcCache(R.string.pc_covers_move, R.string.pc_storage_covers_note, app.motion::bytes, app.motion::clear))
 }
 

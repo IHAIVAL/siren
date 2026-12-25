@@ -5,6 +5,7 @@ import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.input.pointer.PointerEventType
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SecureVault
+import com.oneuibook.siren.next.art.CanvasStore
 import com.oneuibook.siren.next.art.MotionStore
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.core.ffi.writeTestWav
@@ -205,6 +206,7 @@ class SettingsWorkTest : PcWindowRig() {
         val pictures = listOf(put("browse_img/a", 600), put("covers/b", 1000))
         val lyrics = put("lyrics/c.json", 30)
         val moving = put("${MotionStore.DIR}/e.mp4", 40)
+        val canvas = put("${CanvasStore.DIR}/f.mp4", 50)
         val other = listOf(put("browse/d", 5), File(app.filesDir, "liked_kept").apply { parentFile.mkdirs(); writeText("x") })
         open("storage")
         shot("set_storage", 1f)
@@ -219,7 +221,11 @@ class SettingsWorkTest : PcWindowRig() {
         findAll(words = str(R.string.pc_storage_clear))[1].center.let { click(it.x, it.y) }
         waitFor("the lyrics gone") { !lyrics.exists() }
         assertEquals(0L, words.bytes())
+        assertTrue(moving.exists() && canvas.exists())
+        findAll(words = str(R.string.pc_storage_clear)).let { it[it.size - 2] }.center.let { click(it.x, it.y) }
+        waitFor("the Canvases gone") { !canvas.exists() }
         assertTrue(moving.exists())
+        shot("set_storage_canvas", 0.3f)
         findAll(words = str(R.string.pc_storage_clear)).last().center.let { click(it.x, it.y) }
         waitFor("the moving covers gone") { !moving.exists() }
         assertTrue(other.all { it.exists() })

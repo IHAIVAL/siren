@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spotify's web player on the PC: nobody signs in to it there, which the phone's text offers. -->
+<resources>
+    <string name="open_fallback_note">아티스트·앨범·곡·검색·공개 재생목록 화면을 Spotify 웹 플레이어(open.spotify.com)에서 뒤에서 읽어 와서 Spotify 개발자 API의 한도를 아껴요. 거기에는 로그인하지 않으므로, 좋아요 표시한 곡과 내 재생목록은 지금처럼 개발자 API로 불러와요. 비공식 방법이라 Spotify가 웹 플레이어를 바꾸면 안 될 수 있어요.</string>
+</resources>
