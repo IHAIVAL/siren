@@ -78,6 +78,14 @@ class YtmPagesTest {
         assertEquals("UCIUARTIST", t.artistId)
     }
 
+    /** Audit SRCA-1: an album longer than YouTube Music's first page is read to its end. */
+    @Test fun aLongAlbumsSongsAreAllThereAndNumbered() {
+        val p = YtmPages.load(Ytm.item(YtmItem(YtmKind.ALBUM, "MPREb_LILAC", "LILAC")), YtmCatalog(LongYtmAlbum(60), "ko", "KR"))
+        assertEquals((1..60).map { "곡 $it" }, p.songs.map { it.title })
+        assertEquals((1..60).toList(), p.songs.map { it.trackNumber })
+        assertEquals("the album's, those of the next page too", "MPREb_LILAC", p.songs[59].albumUri)
+    }
+
     @Test fun aPageReadOnceShowsAtOnceTheNextTime() {
         val opened = Ytm.item(YtmItem(YtmKind.ALBUM, "MPREb_LILAC", "LILAC"))
         assertNull(YtmPages.kept(opened.uri))
@@ -191,5 +199,24 @@ class YtmPagesTest {
         val j = YtmPages.aboutJson("a < b & c\nnext")!!
         assertEquals("a &lt; b &amp; c<br>next", j.getString("biography"))
         assertNull(YtmPages.aboutJson("  "))
+    }
+}
+
+/** A YouTube Music album of [n] songs, the first 25 in its page and the others in one after it ([rest]: it answers). */
+internal class LongYtmAlbum(private val n: Int, private val rest: Boolean = true) : Http {
+    private fun rows(of: IntRange, more: String = "") = org.json.JSONArray().apply {
+        for (i in of) put(JSONObject("""{"musicResponsiveListItemRenderer":{"playlistItemData":{"videoId":"longsong%03d"},"flexColumns":[
+            {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"곡 $i"}]}}},{"musicResponsiveListItemFlexColumnRenderer":{"text":{}}}],
+            "fixedColumns":[{"musicResponsiveListItemFixedColumnRenderer":{"text":{"runs":[{"text":"3:00"}]}}}]}}""".format(i)))
+        if (more.isNotEmpty()) put(JSONObject("""{"continuationItemRenderer":{"continuationEndpoint":{"continuationCommand":{"token":"$more"}}}}"""))
+    }
+
+    override fun request(method: String, url: String, headers: Map<String, String>, body: String?): HttpResponse {
+        if (JSONObject(body ?: "{}").optString("browseId").isEmpty()) return if (!rest) HttpResponse(500, "") else
+            HttpResponse(200, JSONObject().put("onResponseReceivedActions", org.json.JSONArray().put(JSONObject().put("appendContinuationItemsAction", JSONObject().put("continuationItems", rows(26..n))))).toString())
+        val o = JSONObject(javaClass.classLoader!!.getResourceAsStream("ytm/album_detail.json")!!.use { it.readBytes().toString(Charsets.UTF_8) })
+        o.getJSONObject("contents").getJSONObject("twoColumnBrowseResultsRenderer").getJSONObject("secondaryContents").getJSONObject("sectionListRenderer").getJSONArray("contents")
+            .getJSONObject(0).getJSONObject("musicShelfRenderer").put("contents", rows(1..25, "MORE"))
+        return HttpResponse(200, o.toString())
     }
 }
