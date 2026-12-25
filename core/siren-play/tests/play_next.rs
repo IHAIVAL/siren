@@ -384,3 +384,29 @@ fn the_sleep_timer_is_in_time_after_the_processor_slept() {
     a.pass(90_000);
     assert!(!a.shown().1, "at most half a minute late");
 }
+
+#[test]
+fn starts_are_counted_but_for_those_from_another_device() {
+    let a = App::new();
+    let n = || a.player.starts();
+    let was = n();
+    a.play(file(7));
+    assert_ne!(n(), was);
+    a.pass(1_000);
+    let was = n();
+    a.player
+        .run(|b| b.from_afar(|b| b.play_phone(vec![file(8)], 0, None, None, false)));
+    a.pass(1_000);
+    a.player.run(|b| b.toggle());
+    a.player.run(|b| b.seek(0));
+    assert_eq!(n(), was, "paused, sought");
+    a.player.run(|b| b.toggle());
+    assert_ne!(n(), was);
+    // (the app's queue goes from song to song by itself)
+    let list = playlist(&["S1", "S2"]);
+    a.player.run(move |b| b.shared_play(&list, 0, false, 0));
+    a.pass(1_000);
+    let was = n();
+    a.pass(SONG_MS + 5_000);
+    assert_eq!(n(), was);
+}
