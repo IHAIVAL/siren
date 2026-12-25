@@ -987,6 +987,8 @@ mod os {
             .with_inner_size(LogicalSize::new(520, 760))
             .build(windows)
             .map_err(|e| e.to_string())?;
+        // (Windows may open it behind the app's own)
+        window.set_focus();
         let ask = ask.clone();
         let view = builder(context)
             .with_https_scheme(true)
@@ -1166,6 +1168,8 @@ mod os {
             .with_inner_size(LogicalSize::new(520, 700))
             .build(windows)
             .map_err(|e| e.to_string())?;
+        // (Windows may open it behind the app's own)
+        window.set_focus();
         let ask = ask.clone();
         let view = builder(context)
             .with_profile_name(YOUTUBE)
