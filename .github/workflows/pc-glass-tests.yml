@@ -95,7 +95,7 @@ jobs:
           open('out/count.txt', 'w').write(f'tests {n} failed {f} skipped {s}\n')
           PY
           cat out/count.txt
-          mkdir -p out/shell; cp desktop/build/outputs/pc-shell/*.png out/shell/ 2>/dev/null || true
+          mkdir -p out/shell; cp desktop/build/outputs/pc-shell/{ground,size}_*.png out/shell/ 2>/dev/null || true
           exit $CODE
       - name: Hand over
         if: (!cancelled())
