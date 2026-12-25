@@ -1,8 +1,14 @@
 package android.content
 
+import com.oneuibook.siren.next.keep.putAside
+import com.oneuibook.siren.next.keep.readWhole
+import com.oneuibook.siren.next.keep.writeSure
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -38,12 +44,29 @@ interface SharedPreferences {
 
 /**
  * [SharedPreferences] kept in one JSON [file] (null: in memory only), each value with its kind, as Android's own file has.
- * Written off the calling thread, to a second file that then takes the first one's place, so a crash never leaves half.
+ * Written off the calling thread, to a second file that takes the first one's place once it is on the disk, so neither a crash
+ * nor a power cut leaves half. A file that is damaged all the same is kept beside the new one, never written over.
  */
 class FilePreferences(private val file: File?) : SharedPreferences {
     private val lock = Any()
-    private var map: Map<String, Any> = file?.takeIf { it.isFile }?.let { runCatching { read(it.readText()) }.getOrNull() } ?: emptyMap()
+    private val next = file?.let { File(it.path + ".new") }
+    /** The file could be neither read nor put aside: nothing is written over it until it can. */
+    @Volatile private var held = false
+    private val queued = AtomicBoolean()
+    private var map: Map<String, Any> = file?.let { f -> f.readWhole { read(it) } ?: instead(f) } ?: emptyMap()
     private val listeners = CopyOnWriteArraySet<SharedPreferences.OnSharedPreferenceChangeListener>()
+
+    /**
+     * [f] is not there, or damaged: the second file, when it is whole. (It is there only when the app went before it took the
+     * first one's place, so it is the newer of the two.)
+     */
+    private fun instead(f: File): Map<String, Any>? {
+        held = !f.putAside()
+        val next = next ?: return null
+        val kept = next.readWhole { read(it) } ?: return null
+        if (!held) runCatching { Files.move(next.toPath(), f.toPath(), ATOMIC_MOVE) }
+        return kept
+    }
 
     private inline fun <reified T> get(key: String): T? = synchronized(lock) { map[key] }?.let { it as T }
     override val all: Map<String, *> get() = synchronized(lock) { map }
@@ -74,7 +97,7 @@ class FilePreferences(private val file: File?) : SharedPreferences {
         override fun apply() { change() }
         override fun commit(): Boolean {
             change()
-            return file == null || runCatching { writer.submit {}.get(); file.isFile }.getOrDefault(false)
+            return file == null || runCatching { writer.submit {}.get(); file.isFile && !held }.getOrDefault(false)
         }
 
         private fun change() {
@@ -94,14 +117,23 @@ class FilePreferences(private val file: File?) : SharedPreferences {
 
     private fun save() {
         val f = file ?: return
+        val next = next ?: return
+        // (one that waits writes this change too)
+        if (!queued.compareAndSet(false, true)) return
         writer.execute {
+            queued.set(false)
             runCatching {
+                if (held) {
+                    val was = f.readWhole { read(it) }
+                    if (was != null) { synchronized(lock) { map = was + map }; held = false }
+                    else held = !f.putAside()
+                    if (held) return@runCatching
+                }
                 f.parentFile?.mkdirs()
-                val next = File(f.path + ".new")
-                next.writeText(text(synchronized(lock) { map }))
+                next.writeSure(text(synchronized(lock) { map }))
                 // (Windows refuses while another program, such as a virus scanner, has the file open: that is over soon)
                 for (more in 20 downTo 0) try {
-                    java.nio.file.Files.move(next.toPath(), f.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                    Files.move(next.toPath(), f.toPath(), ATOMIC_MOVE)
                     break
                 } catch (e: java.io.IOException) { if (more == 0) throw e; Thread.sleep(50) }
             }
@@ -128,17 +160,17 @@ class FilePreferences(private val file: File?) : SharedPreferences {
 
         fun read(s: String): Map<String, Any> {
             val o = JSONObject(s)
-            return o.keys().asSequence().associateWith { k ->
-                val a = o.getJSONArray(k)
-                when (a.getString(0)) {
-                    "set" -> (1 until a.length()).map { a.getString(it) }.toSet()
-                    "int" -> a.getInt(1)
-                    "long" -> a.getLong(1)
-                    "float" -> a.getString(1).toFloat()
-                    "boolean" -> a.getBoolean(1)
-                    else -> a.getString(1)
-                }
-            }
+            // (one value that is not as it should be is left out, not all the others with it)
+            return o.keys().asSequence().mapNotNull { k -> runCatching { k to value(o.getJSONArray(k)) }.getOrNull() }.toMap()
+        }
+
+        private fun value(a: JSONArray): Any = when (a.getString(0)) {
+            "set" -> (1 until a.length()).map { a.getString(it) }.toSet()
+            "int" -> a.getInt(1)
+            "long" -> a.getLong(1)
+            "float" -> a.getString(1).toFloat()
+            "boolean" -> a.getBoolean(1)
+            else -> a.getString(1)
         }
     }
 }
