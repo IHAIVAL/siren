@@ -637,7 +637,7 @@ abstract class BehaviourRig {
         val px = (lay().pages?.w ?: w) / 2f
         // (the list is moved once first, which also folds the bottom bar away: on a tall narrow screen the row sits
         // under the open bar before it)
-        // (the bar standing at the left covers none of the page's foot: only the navigation inset is kept clear of)
+        // (the bar standing at the right covers none of the page's foot: only the navigation inset is kept clear of)
         val clear = if (bar().stand != null) h - insetBottom - 10f else h - 120f
         drag(px, h * 0.7f, px, h * 0.3f); settle(600)
         var at = textAt("Shooting Star")?.takeIf { it.second < clear }
