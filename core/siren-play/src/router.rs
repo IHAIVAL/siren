@@ -4,7 +4,9 @@
 use crate::Brain;
 use crate::host::Far;
 use crate::song::PhoneSong;
+use crate::stand_in::BACK_TO_START_MS;
 use std::sync::Arc;
+use std::sync::atomic::Ordering::AcqRel;
 
 /// Headphones pulled out pause Spotify too when it plays in this device's own player; elsewhere it is that app's to handle.
 pub fn unplug_pauses_spotify(on: bool, phone_owns: bool, in_app: bool, playing: bool) -> bool {
@@ -12,6 +14,20 @@ pub fn unplug_pauses_spotify(on: bool, phone_owns: bool, in_app: bool, playing: 
 }
 
 impl Brain {
+    /// Something is started here, not by the app's queue handing its song over.
+    pub(crate) fn starts(&self) {
+        if !self.mixed.dispatching && !self.from_afar {
+            self.seen.starts.fetch_add(1, AcqRel);
+        }
+    }
+
+    /// Starts what another device handed over: [`crate::Player::starts`] stays as it is.
+    pub fn from_afar(&mut self, start: impl FnOnce(&mut Self)) {
+        self.from_afar = true;
+        start(self);
+        self.from_afar = false;
+    }
+
     /// Sends `what` to the device this one is the remote of; false: it is none.
     fn far(&self, what: impl FnOnce() -> Far) -> bool {
         let on = self.book.host.remote();
@@ -22,8 +38,14 @@ impl Brain {
     }
 
     pub fn toggle(&mut self) {
+        if self.far(|| Far::Toggle) {
+            return;
+        }
+        if !self.store.with(|s| s.playback.playing) {
+            self.starts();
+        }
         // (after a restart the shared playlist's queue is back, its song not loaded yet: ▶ plays it)
-        if self.far(|| Far::Toggle) || self.shared_resume() {
+        if self.shared_resume() {
             return;
         }
         if self.phone_owns() {
@@ -43,28 +65,51 @@ impl Brain {
             // (a song standing in for a Spotify list's song: the list's next song, not the stand-in's own list)
         } else if self.phone_owns() {
             self.phone_next();
-        } else if !self.stands_in_before_move(1) {
-            self.moved_spotify(1);
+        } else if !self.stands_in_before_move(1, false) {
+            self.moved_spotify(1, false);
             if let Some(s) = &self.book.spotify {
                 s.next();
             }
         }
     }
 
+    /// ⏮: past three seconds back to the start, else the song before.
     pub fn previous(&mut self) {
-        if self.far(|| Far::Previous) {
+        self.back(false);
+    }
+
+    /// The song before, wherever this one is (a swipe on the cover, which pulls that song's own in).
+    pub fn previous_song(&mut self) {
+        self.back(true);
+    }
+
+    fn back(&mut self, always: bool) {
+        if self.book.host.remote() {
+            // (the other device goes by the three seconds: from the start it is the song before)
+            if always && self.book.place_in_song() > BACK_TO_START_MS {
+                self.book.host.far(Far::Seek(0));
+            }
+            self.book.host.far(Far::Previous);
             return;
         }
         if self.mixed.is_active() {
-            self.shared_previous();
-        } else if self.stand_in_previous() {
+            self.shared_previous(always);
+        } else if self.stand_in_previous(always) {
             // (the list's song before)
         } else if self.phone_owns() {
-            self.phone_previous();
-        } else if !self.stands_in_before_move(-1) {
-            self.moved_spotify(-1);
+            if always {
+                self.phone_previous_track();
+            } else {
+                self.phone_previous();
+            }
+        } else if !self.stands_in_before_move(-1, always) {
+            self.moved_spotify(-1, always);
             if let Some(s) = &self.book.spotify {
-                s.previous();
+                if always {
+                    s.previous_song();
+                } else {
+                    s.previous();
+                }
             }
         }
     }
@@ -142,7 +187,11 @@ impl Brain {
                 uris.clone()
             },
         };
-        if self.far(far) || self.list_asked(Some(context), &uris, at, offset.is_some()) {
+        if self.far(far) {
+            return;
+        }
+        self.starts();
+        if self.list_asked(Some(context), &uris, at, offset.is_some()) {
             return;
         }
         self.shared_clear();
@@ -159,7 +208,11 @@ impl Brain {
             uris: uris.clone(),
             index,
         };
-        if self.far(far) || self.list_asked(None, &uris, index, true) {
+        if self.far(far) {
+            return;
+        }
+        self.starts();
+        if self.list_asked(None, &uris, index, true) {
             return;
         }
         self.shared_clear();
@@ -207,6 +260,7 @@ impl Brain {
         if self.phone_refuses(&list, index, shuffled) {
             return;
         }
+        self.starts();
         let list = list.into_iter().map(Arc::new).collect();
         self.play_phone_songs(list, index, key, title, shuffled);
     }
@@ -244,6 +298,7 @@ impl Brain {
             });
             return;
         }
+        self.starts();
         self.shared_clear();
         self.clear_stand_in();
         self.phone_play_radio(Arc::new(seed), &name);
@@ -252,6 +307,7 @@ impl Brain {
     /// The `row`-th song of 이어서 재생 plays, with the list after it, from the playlist or album it plays from when there is
     /// one.
     pub fn jump(&mut self, row: i32) {
+        self.starts();
         if self.mixed.is_active() && !self.past_queue(row) {
             self.shared_jump(self.mixed.index() as i32 + 1 + row);
             return;

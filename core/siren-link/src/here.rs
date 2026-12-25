@@ -81,6 +81,8 @@ pub trait Here: Send + Sync {
     fn press(&self, b: Press);
     fn play(&self, p: Play);
     fn queue(&self) -> Queue;
+    /// Another number after every start asked for here but [`Here::play`]'s.
+    fn starts(&self) -> u64;
     /// Nothing plays here and nothing here waits to play. Only this device's own sound is stopped, never Spotify's
     /// playback, which may be the other device's by now; and the queues are put away, which would take this player's stop as
     /// a song's end and start their next song.
@@ -114,24 +116,26 @@ impl Here for Players {
         if let Play::Shared { .. } | Play::List { .. } = what {
             self.spotify.play_next_here();
         }
-        self.player.run(move |p| match what {
-            Play::Context {
-                context,
-                offset,
-                uris,
-                index,
-                ms,
-            } => p.play_context(&context, Some(offset), uris, index, ms, true),
-            Play::Uris { uris, index, ms } => p.play_uris(uris, index, ms, true),
-            Play::Phone {
-                list,
-                index,
-                key,
-                title,
-            } => p.play_phone(list, index, key, title, false),
-            Play::Radio { seed, name } => p.play_radio(seed, name),
-            Play::Shared { playlist, index, ms } => p.shared_play(&playlist, index, false, ms),
-            Play::List { songs, at, index, ms } => p.play_list(songs, at, index, false, ms),
+        self.player.run(move |p| {
+            p.from_afar(|p| match what {
+                Play::Context {
+                    context,
+                    offset,
+                    uris,
+                    index,
+                    ms,
+                } => p.play_context(&context, Some(offset), uris, index, ms, true),
+                Play::Uris { uris, index, ms } => p.play_uris(uris, index, ms, true),
+                Play::Phone {
+                    list,
+                    index,
+                    key,
+                    title,
+                } => p.play_phone(list, index, key, title, false),
+                Play::Radio { seed, name } => p.play_radio(seed, name),
+                Play::Shared { playlist, index, ms } => p.shared_play(&playlist, index, false, ms),
+                Play::List { songs, at, index, ms } => p.play_list(songs, at, index, false, ms),
+            })
         });
     }
 
@@ -154,6 +158,10 @@ impl Here for Players {
             index,
             radio: self.store.with(|s| s.context.uri.as_ref().is_some_and(radio)),
         }
+    }
+
+    fn starts(&self) -> u64 {
+        self.player.starts()
     }
 
     fn empty(&self) {

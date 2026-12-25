@@ -243,6 +243,7 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
                 override fun toggle() = app.play.toggle()
                 override fun next() = app.play.next()
                 override fun previous() = app.play.previous()
+                override fun previousSong() = app.play.previousSong()
                 override fun seek(ms: Long) = app.play.seek(ms)
                 override fun shuffle() = app.play.toggleShuffle()
                 // (old repeatBtn: a short toast names the mode it went to. Ally QA 12-06: Next showed none)
@@ -413,6 +414,7 @@ internal abstract class PlayActions(protected val app: SirenApp) : BrowseActions
         app.play.playLocal(list, at, placeUri, if (placeUri != null) placeTitle else "YouTube Music")
     }
     override fun enqueue(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry, next: Boolean) = app.play.enqueue(e, next)
+    override fun enqueueAll(l: List<com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry>, next: Boolean) = app.play.enqueueAll(l, next)
     override fun ytmRadio(song: com.oneuibook.siren.next.ytm.YtmItem, name: String) = app.play.playYtmRadio(com.oneuibook.siren.next.local.LocalSong.ofYtm(song), name)
 }
 

@@ -201,7 +201,10 @@ impl Brain {
                         s.playback.reported_at_ms = now;
                     });
                 }
-                Do::Changed => self.lay_shared_over(),
+                Do::Changed => {
+                    self.list_follows_queue();
+                    self.lay_shared_over();
+                }
                 Do::Later(generation) => {
                     let next = self.mixed.song_over(generation, &self.book);
                     self.perform(next);
@@ -329,6 +332,7 @@ impl Brain {
 
     /// Plays `pl` from its `start`-th song, that one from `start_ms`; `shuffled`: the rest in a random order.
     pub fn shared_play(&mut self, pl: &Playlist, start: i32, shuffled: bool, start_ms: i64) {
+        self.starts();
         let d = self.mixed.play(pl, start, shuffled, start_ms, &self.book);
         self.perform(d);
     }
@@ -344,6 +348,7 @@ impl Brain {
             });
             return;
         }
+        self.starts();
         let from = From {
             kind: at.kind,
             playlist: String::new(),
@@ -386,16 +391,29 @@ impl Brain {
     /// `song` right after the one playing, or (`next` false) after those put there before. Into the player's own list when
     /// its songs are of that player; else what plays becomes the app's queue, the song playing not cut.
     pub fn enqueue(&mut self, song: Entry, next: bool) -> Added {
-        let on_spotify = song.source == SPOTIFY;
-        if self.book.host.remote() || (!on_spotify && self.book.elsewhere()) {
+        self.enqueue_all(vec![song], next)
+    }
+
+    /// The same with several, in their order, at once: all of them, or none (`No`, and `BySpotify`: it takes one at a time).
+    pub fn enqueue_all(&mut self, songs: Vec<Entry>, next: bool) -> Added {
+        let on_spotify = songs.iter().all(|e| e.source == SPOTIFY);
+        let of_spotify = songs.iter().any(|e| e.source == SPOTIFY);
+        if songs.is_empty() || self.book.host.remote() || (!on_spotify && self.book.elsewhere()) {
             return Added::No;
+        }
+        if songs.len() > 1 && self.book.elsewhere() {
+            return Added::BySpotify;
         }
         if !self.mixed.is_active() {
             let phone = self.phone_owns();
             let stand_in = self.stand_in_now().is_some();
-            if phone && !stand_in && !on_spotify {
-                let Some(s) = self.file(&song) else { return Added::No };
-                self.phone_insert(Arc::new(s), next);
+            if phone && !stand_in && !of_spotify {
+                // (a file that is gone is left out)
+                let files: Vec<_> = songs.iter().filter_map(|e| self.file(e)).map(Arc::new).collect();
+                if files.is_empty() {
+                    return Added::No;
+                }
+                self.phone_insert(files, next);
                 return Added::Yes;
             }
             if on_spotify && !phone {
@@ -410,7 +428,8 @@ impl Brain {
                 return Added::No;
             }
         }
-        let d = self.mixed.insert(Arc::new(song), next, &self.book);
+        let songs = songs.into_iter().map(Arc::new).collect();
+        let d = self.mixed.insert(songs, next, &self.book);
         self.perform(d);
         // (the device that plays it is asked to take the song in)
         if self.book.elsewhere() {
@@ -528,8 +547,12 @@ impl Brain {
         self.perform(d);
     }
 
-    pub(crate) fn shared_previous(&mut self) {
-        let d = self.mixed.prev(&self.book);
+    pub(crate) fn shared_previous(&mut self, always: bool) {
+        let d = if always {
+            self.mixed.prev_track(&self.book)
+        } else {
+            self.mixed.prev(&self.book)
+        };
         self.perform(d);
     }
 
