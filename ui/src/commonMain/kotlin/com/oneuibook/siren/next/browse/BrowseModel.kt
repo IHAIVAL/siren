@@ -671,7 +671,7 @@ class BrowseModel(
     fun loadProfile() = io.execute {
         val o = runCatching { spotify.fromSaved { spotify.get("/me") } }.getOrNull()
         if (o != null) _profile.value = profileOf(o)
-        runCatching { spotify.get("/me") }.getOrNull()?.let { _profile.value = profileOf(it) }
+        runCatching { spotify.get("/me") }.getOrNull()?.let { p -> _profile.value = profileOf(p).also { sync?.signedIn(it.id) } }
     }
 
     companion object {

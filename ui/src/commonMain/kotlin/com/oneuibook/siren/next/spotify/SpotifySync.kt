@@ -48,6 +48,8 @@ class SpotifySync(
         /** So many changes go out together. */
         val THRESHOLD: Int by lazy { sendingEnough().toInt() }
         private const val SP = "sp:"
+        /** [State.lastError] when all went but the songs of a playlist that Spotify lets nobody here change. */
+        const val REFUSED = "403"
 
         /** A Spotify song or episode: what can go in Liked Songs and in a Spotify playlist (a file on the phone cannot). */
         fun sendable(uri: String?): Boolean = sendingSendable(uri.wire())
@@ -109,12 +111,18 @@ class SpotifySync(
     /** The app's like of [uri] still waiting to go: true a like, false a take-back, null nothing waits (R2). */
     fun pendingLike(uri: String): Boolean? = when (file().waiting(uri.wire())) { Waiting.Like -> true; Waiting.TakeBack -> false; is Waiting.No -> null }
 
+    /** Whether the app's like of [uri] was taken back in an account that was not told of it yet (also one signed out since). */
+    fun tookBack(uri: String): Boolean = file().tookBack(uri.wire())
+
+    /** Who is signed in: what waited for another account's own (its playlists, the take-backs) stays for when that one is back. */
+    fun signedIn(user: String) = file().signedIn(user.wire(), now())
+
     /**
      * The last send stopped on its own (no network, a server error: not Spotify's wait, a sign-in, or nothing wrong):
      * true when what waits should go again once the phone is back online.
      */
     fun failedSoft(): Boolean = snapshot().let { s ->
-        s.pending() > 0 && s.lastError.isNotEmpty() && s.lastError != "429" && s.lastError != "scope"
+        s.pending() > 0 && s.lastError.isNotEmpty() && s.lastError !in listOf("429", "scope", REFUSED)
     }
 
     /** The phone is online again: a send that stopped for the network (or a server error) goes again now. */
@@ -210,7 +218,9 @@ class SpotifySync(
         override fun ask(method: String, path: String, body: String?) = try {
             SendingAnswer(api.call(method, path, body).toString().wire(), 0, "")
         } catch (e: Exception) {
-            SendingAnswer(null, (e as? ApiError)?.code ?: 0, e.javaClass.simpleName.wire())
+            // ("Insufficient client scope": the sign-in lacks the right, where a 403 may be about one playlist only)
+            val scope = e is ApiError && e.code == 403 && e.message.orEmpty().contains("scope", ignoreCase = true)
+            SendingAnswer(null, (e as? ApiError)?.code ?: 0, if (scope) "scope" else e.javaClass.simpleName.wire())
         }
         override fun user() = userId().orEmpty().wire()
         override fun now() = this@SpotifySync.now()

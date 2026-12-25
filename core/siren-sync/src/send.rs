@@ -1,6 +1,7 @@
 //! What waits for Spotify ([`crate::sending`]) sent there: likes, then take-backs, then the songs of playlists, written down
-//! after every request so that nothing goes twice. It ends at Spotify's wait (429) or at a sign-in without rights to the
-//! library; whatever else goes wrong keeps the rest for the next time.
+//! after every request so that nothing goes twice. It ends at Spotify's wait (429) or at a sign-in without the rights; a
+//! playlist that is refused by itself (another account's) is passed over, and whatever else goes wrong keeps the rest for
+//! the next time.
 
 use crate::entry::{LIKED, Playlist};
 use crate::playlists::Playlists;
@@ -18,6 +19,11 @@ const LIKES: usize = 40;
 const ADDS: usize = 100;
 /// Where likes went before `/me/library` (2026), by the uri's beginning.
 const OLD_LIBRARY: [(&str, &str); 2] = [("spotify:track:", "/me/tracks"), ("spotify:episode:", "/me/episodes")];
+
+/// Spotify's answer to what the account may not do.
+const FORBIDDEN: i32 = 403;
+/// A [`Refusal::name`]: the sign-in was not given the rights for it.
+pub const SCOPE: &str = "scope";
 
 /// Why a request gave nothing: Spotify's answer (0 none), and what else is known of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,7 +45,7 @@ impl Refusal {
     fn end(&self) -> Option<&'static str> {
         match self.code {
             429 => Some("429"),
-            401 | 403 => Some("scope"),
+            401 | FORBIDDEN => Some(SCOPE),
             _ => None,
         }
     }
@@ -69,11 +75,11 @@ fn hold<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 
 impl Sending {
     pub fn is_enough(&self) -> bool {
-        self.state().pending() >= ENOUGH
+        self.state().ready() >= ENOUGH
     }
 
     pub fn is_due(&self, now: i64) -> bool {
-        self.is_enough() || self.state().pending() > 0 && now - self.state().since >= LONG_MS
+        self.is_enough() || self.state().ready() > 0 && now - self.state().since >= LONG_MS
     }
 }
 
@@ -105,6 +111,7 @@ pub fn send(waiting: &Mutex<Sending>, lists: &Mutex<Playlists>, api: &dyn Api) -
         songs: 0,
         error: String::new(),
     };
+    hold(waiting).signed_in(&api.user(), api.now());
     if let Err(end) = s.all() {
         s.error = end;
     }
@@ -177,11 +184,20 @@ impl Send<'_> {
                 self.note(why);
             }
         }
-        let targets: Vec<String> = self.waiting().state().adds.iter().map(|(t, _)| t.clone()).collect();
-        for t in targets {
+        let (refused, targets): (Vec<String>, Vec<String>) = {
+            let w = self.waiting();
+            let targets = w.state().adds.iter().map(|(t, _)| t.clone());
+            targets.partition(|t| w.state().is_refused(t))
+        };
+        let mut no = None;
+        for t in targets.into_iter().chain(refused) {
             match self.fill(&t) {
                 Ok(()) => {}
                 Err(Failed::End(why)) => return Err(why),
+                Err(Failed::Part(r)) if r.code == FORBIDDEN => {
+                    self.waiting().target_refused(&t);
+                    no = Some(r.why());
+                }
                 Err(Failed::Part(r)) => {
                     if r.code == 404 {
                         self.waiting().target_gone(&t);
@@ -190,6 +206,8 @@ impl Send<'_> {
                 }
             }
         }
+        // (last: what may go better next time is told first)
+        self.note(no.unwrap_or_default());
         Ok(())
     }
 
@@ -285,16 +303,24 @@ impl Send<'_> {
         Ok(Some((copy, uris)))
     }
 
-    /// At the end of the Spotify playlist `id`: `/items` (2026), `/tracks` where that is refused.
+    /// A song for one playlist: that this one is not to be changed says nothing of the others.
+    fn ask_of_one(&self, path: &str, body: String) -> Result<(), Failed> {
+        match self.api.ask("POST", path, Some(body)) {
+            Err(r) if r.code == FORBIDDEN && r.name != SCOPE => Err(Failed::Part(r)),
+            r => Ok(r.map(|_| ())?),
+        }
+    }
+
+    /// At the end of the Spotify playlist `id`: `/items` (2026), `/tracks` where that is not known.
     fn add(&self, id: &str, uris: &[String]) -> Result<(), Failed> {
         let uris = Value::Array(uris.iter().map(|u| u.as_str().into()).collect());
         let body = Value::from(Object::new().put("uris", uris)).written();
         let path = format!("/playlists/{}", encode(id));
-        match self.ask("POST", &format!("{path}/items"), Some(body.clone())) {
-            Err(Failed::Part(r)) if r.code != 404 => {
-                self.ask("POST", &format!("{path}/tracks"), Some(body)).map(|_| ())
+        match self.ask_of_one(&format!("{path}/items"), body.clone()) {
+            Err(Failed::Part(r)) if ![404, FORBIDDEN].contains(&r.code) => {
+                self.ask_of_one(&format!("{path}/tracks"), body)
             }
-            r => r.map(|_| ()),
+            r => r,
         }
     }
 }

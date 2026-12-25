@@ -54,7 +54,7 @@ class SharedLikes(app: SirenApp, prefs: SharedPreferences, waitMs: () -> Long, s
                 val toYtm = ytmLikes.pending()
                 val toSpotify = likes.all()
                 fun(uri: String): Boolean = if (uri.startsWith(yt)) toYtm[uri.removePrefix(yt)] == false
-                    else sync.pendingLike(uri) == false || toSpotify[uri.substringAfterLast(':')] == false
+                    else sync.tookBack(uri) || toSpotify[uri.substringAfterLast(':')] == false
             },
             sends = sync::enabled)
         browse.likesIn = likesIn

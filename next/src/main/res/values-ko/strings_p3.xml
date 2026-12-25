@@ -56,6 +56,7 @@
     <string name="sync_err_network">네트워크</string>
     <string name="sync_err_wait">Spotify 요청 한도</string>
     <string name="sync_err_login">다시 로그인 필요</string>
+    <string name="sync_err_refused">곡을 넣을 수 없는 플레이리스트가 있음</string>
     <string name="sync_err_code">Spotify 응답 %1$s</string>
     <string name="like_state_waiting">Siren에 저장됨 · Spotify 대기 중</string>
     <string name="like_state_sent">Siren에 저장됨 · Spotify 동기화 완료</string>

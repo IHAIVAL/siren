@@ -505,6 +505,47 @@ class SpotifySyncTest {
         assertEquals(0, sync.pending())
     }
 
+    /** Audit SYNC-3: one playlist Spotify lets nothing be put in (403) kept every playlist after it waiting for good. */
+    @Test fun aRefusedPlaylistIsPassedOver() {
+        val s = held()
+        s.addToSpotifyPlaylist("BAD", listOf(track("a")))
+        s.addToSpotifyPlaylist("GOOD", listOf(track("b")))
+        api.fail = { _, p -> if (p.startsWith("/playlists/BAD/")) 403 else 0 }
+        val r = s.flush()
+        assertEquals(listOf("POST /playlists/BAD/items", "POST /playlists/GOOD/items"), api.calls)
+        assertEquals(1, r.sent); assertEquals(1, r.left)
+        assertEquals("not a sign-in's fault", "403", r.error)
+        assertEquals("its song is kept", listOf(track("a")), s.snapshot().adds["sp:BAD"])
+        // back online: that is nothing the network did
+        api.clear()
+        assertFalse(s.failedSoft())
+        s.onNetworkBack()
+        assertTrue(api.calls.isEmpty())
+    }
+
+    @Test fun aSignInWithoutTheRightEndsTheSend() {
+        val s = SpotifySync(fresh("scope"), prefs, pls, SpotifySync.Api { m, p, _ ->
+            api.calls += "$m $p"; throw ApiError(403, "Insufficient client scope") }, canSend = { false })
+        s.addToSpotifyPlaylist("A", listOf(track("a")))
+        s.addToSpotifyPlaylist("B", listOf(track("b")))
+        assertEquals("scope", s.flush().error)
+        assertEquals(1, api.calls.size)
+    }
+
+    @Test fun anotherAccountIsNotToldOfTheFirstOnesTakeBacks() {
+        var user = "one"
+        val s = SpotifySync(fresh("account"), prefs, pls, api, canSend = { false }, userId = { user })
+        s.flush()
+        s.liked(track("a"), false)
+        s.addToSpotifyPlaylist("ONES", listOf(track("b")))
+        user = "two"
+        s.flush()
+        assertTrue(api.calls.toString(), api.calls.isEmpty())
+        user = "one"
+        s.flush()
+        assertEquals(listOf("DELETE /me/library?uris=spotify%3Atrack%3Aa", "POST /playlists/ONES/items"), api.calls)
+    }
+
     @Test fun backOnlineLeavesSpotifysWaitAndSignInAlone() {
         for (code in listOf(429, 401, 403)) {
             val d = fresh("net$code")

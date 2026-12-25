@@ -871,6 +871,7 @@ private fun SyncGroup(m: BrowseModel, sync: com.oneuibook.siren.next.spotify.Spo
                 waiting > 0 && snap.lastError.isNotEmpty() -> stringResource(R.string.sync_last_failed, when {
                     snap.lastError == "429" -> stringResource(R.string.sync_err_wait)
                     snap.lastError == "scope" -> stringResource(R.string.sync_err_login)
+                    snap.lastError == com.oneuibook.siren.next.spotify.SpotifySync.REFUSED -> stringResource(R.string.sync_err_refused)
                     snap.lastError.all { it.isDigit() } -> stringResource(R.string.sync_err_code, snap.lastError)
                     else -> stringResource(R.string.sync_err_network)
                 })

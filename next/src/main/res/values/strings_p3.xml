@@ -56,6 +56,7 @@
     <string name="sync_err_network">network</string>
     <string name="sync_err_wait">Spotify asked to wait</string>
     <string name="sync_err_login">sign in again</string>
+    <string name="sync_err_refused">a playlist can\'t be changed</string>
     <string name="sync_err_code">Spotify answered %1$s</string>
     <string name="like_state_waiting">Saved in Siren · waiting to go to Spotify</string>
     <string name="like_state_sent">Saved in Siren · on Spotify too</string>

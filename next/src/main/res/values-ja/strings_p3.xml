@@ -56,6 +56,7 @@
     <string name="sync_err_network">ネットワーク</string>
     <string name="sync_err_wait">Spotifyの待機要請</string>
     <string name="sync_err_login">再ログインが必要</string>
+    <string name="sync_err_refused">曲を追加できないプレイリストがあります</string>
     <string name="sync_err_code">Spotifyの応答 %1$s</string>
     <string name="like_state_waiting">Sirenに保存済み · Spotifyへ送信待ち</string>
     <string name="like_state_sent">Sirenに保存済み · Spotifyと同期済み</string>
