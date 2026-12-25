@@ -1,5 +1,9 @@
 ## 0.10.0
 
+- **Siren link**: hand the song over to your phone or tablet and back, and control one from the other. Type the 6 digits your phone shows in Settings > My Siren devices.
+- **Music servers**: play the music on a NAS or another server (SMB, WebDAV, FTP). Add one on the page of this PC's music.
+- **Moving covers**: album covers and artist photos move. You can turn this off in Settings > Theme and colours.
+- **Lyrics**: link or type lyrics yourself, read the .lrc file beside a song, and turn on machine translation. It is in Settings > Lyrics.
 - **Settings backup**: save your settings to a file and restore them. A file saved by Siren on a phone works too. It is in Settings > Storage management.
 - **Spotify history**: choose the ZIP you got from Spotify to bring in what you listened to before. It is in Settings > Accounts.
 - **Scrobbling**: send the songs you hear to Last.fm and ListenBrainz. It is in Settings > Playback.

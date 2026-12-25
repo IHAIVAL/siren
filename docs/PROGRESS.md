@@ -32,10 +32,12 @@
 
 ## 0.9.0 다음 PC 빌드에 모으는 것 (2026-12-25, 브랜치 `claude/project-thread-h2ucww`)
 
-기능을 먼저 모으고 빌드는 나중에 함(계획 `docs/PC_FEATURES_PLAN.md`, `claude/project-thread-jn2rzn`). 버전은 아직 0.9.0이고 만들 때 세 곳에서 올림.
+기능을 먼저 모으고 빌드는 나중에 함(계획 `docs/PC_FEATURES_PLAN.md`, `claude/project-thread-jn2rzn`). 버전은 0.10.0(기능이 여럿 늘어 가운데 자리를 올림). 새 기능 글(`desktop/src/main/resources/news/`)에 합친 것을 모두 적음.
 
-- **합친 것**: `4ap90z` @ `d047b498`(3.18.0), `7bgxui` @ `ee1595ca`(나가기 단추), `ux2rag` @ `e1b331f2`(음악 서버), `rakao9` @ `e9bbf760`(S1 설정), `nv4w5c` @ `2dd827de`(움직이는 커버, C1), `e1m6w6` @ `edf239f6`(가사 도구와 기계 번역, L1·L2).
+- **합친 것**: `4ap90z` @ `d047b498`(3.18.0), `7bgxui` @ `ee1595ca`(나가기 단추), `ux2rag` @ `e1b331f2`(음악 서버), `rakao9` @ `e9bbf760`(S1 설정), `nv4w5c` @ `2dd827de`(움직이는 커버, C1), `e1m6w6` @ `edf239f6`(가사 도구와 기계 번역, L1·L2), `83wr6o` @ `e97055bf`(백업·새 기능·의견·청취 기록, B1), `n8ra6p` @ `70d8b991`(Siren 링크).
 - **합치며 이은 것**: "여러 디스크 앨범 하나로 묶기"와 언어 바꾸기가 음악 서버의 곡에도 닿음(`PcLibrary.netRegroup`). 두 브랜치가 서로를 몰라 폴더의 곡만 다시 묶였음. 테스트 하나를 `ServersTest`에 보탬. 곡 옆의 `.lrc`는 폴더와 음악 서버 둘 다에서 읽음(`Making.kt`의 `fileWords` 하나). 저장 공간의 가사 지우기는 찾은 제목과 번역도 같이 지우고, 움직이는 커버도 거기서 지움.
+- **합치며 고친 것**: 백업에서 가사를 불러올 때 Windows에서 이미 있는 가사 파일이 바뀌지 않던 것(`File.renameTo`는 Windows에서 있는 파일을 바꾸지 않음. `swapIn`을 씀). 서버 앨범의 커버는 한 번에 하나씩 만듦(`NetArt.make`; Windows 실행 51711999354의 실패). "다른 PC도 이 PC를 찾게"(`link_listen`)는 백업에 넣지 않음.
+- **Canvas**: 화면은 `7vb5px`에서 받아 합칠 예정. Spotify 웹 로그인 없이는 모든 곡에 "Canvas 없음"이라는 답이 오므로, 사용자의 선택(12:41 KST 카드)이 있기 전에는 되는 기능으로 적지 않음.
 - **smbj**: PC에도 넣음(사용자 카드 2026-12-25 11:21 KST "넣기"). `siren.smb=true`. zip 크기는 다음 Windows 실행에서 잼(한도 104.86 MB).
 
 ## PC: 백업·새 기능·의견 보내기·Spotify 청취 기록 (B1, 2026-12-25, 브랜치 `claude/project-thread-83wr6o`)
