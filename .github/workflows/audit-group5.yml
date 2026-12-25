@@ -8,27 +8,50 @@ concurrency:
   group: audit-group5-${{ github.run_id }}
   cancel-in-progress: true
 jobs:
-  new:
-    runs-on: ubuntu-latest
+  pc-merged:
+    runs-on: windows-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with: { ref: 03449ad19f6c9454217abcfc1843ccc1fd8dab80, fetch-depth: 0 }
+      - shell: bash
+        run: |
+          git config user.name ci && git config user.email ci@example.invalid
+          git merge --no-edit ee88aec7c8420e929f9554b7abb2262f09fffeef || true
+          PYTHONUTF8=1 python - <<'PY'
+          import re
+          p='desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcLibrary.kt'
+          s=open(p,encoding='utf-8').read()
+          # theirs in every overlap, with the two things of ours put in
+          s=re.sub(r'<<<<<<< [^\n]*\n.*?=======\n(.*?)>>>>>>> [^\n]*\n',r'\1',s,flags=re.S)
+          a='''            try {
+                          music.scan(l, object : MusicProgress {
+          '''
+          assert s.count(a)==1; s=s.replace(a,'''            // (how many are left is said each time; the list itself is made anew now and then: that takes as long as it is, and
+                      // every page that shows it goes through all of it again)
+                      var shownAt: Long? = null
+          '''+a)
+          a='''                        scanFlow.update { it.copy(unread = (songs - read).toInt()) }
+          '''
+          assert s.count(a)==1; s=s.replace(a,a+'''                        if (shownAt?.let { System.nanoTime() - it < SHOW_EVERY_NS } == true) return
+          ''')
+          assert 'shownAt = System.nanoTime()' in s and 'private const val SHOW_EVERY_NS' in s and '<<<<' not in s
+          open(p,'w',encoding='utf-8').write(s)
+          p='desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/shell/LyricsSide.kt'
+          s=open(p,encoding='utf-8').read()
+          s=re.sub(r'<<<<<<< [^\n]*\n.*?=======\n(.*?)>>>>>>> [^\n]*\n',r'\1',s,flags=re.S)
+          a='val version by app.browse.lyrics.version.collectAsState()'
+          assert s.count(a)==1; s=s.replace(a,'val version by app.browse.lyrics.sizes.collectAsState()')
+          open(p,'w',encoding='utf-8').write(s)
+          PY
+          git commit -qam merged && git log -1 --format=%P
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '21' }
-      - uses: actions/cache/restore@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: gradle-next-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties') }}
-          restore-keys: gradle-next-
-      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" "ndk;28.2.13676358" "cmake;3.31.6" > /dev/null
       - shell: bash
         run: |
           set -o pipefail
           chmod +x gradlew
-          ./gradlew --no-daemon --continue :next:testDebugUnitTest --tests '*.ManySongsTest' --tests '*.LyricsSizeTest' --tests '*.LyricsStore*Test' --tests '*.SongInfo*Test' --tests '*.MyMotionStoreTest' --tests '*.MyCover*Test' --tests '*.QueueRowsTest' --tests '*.QueueAheadTest' --tests '*.LocalLibraryTest' -x :next:behaviourDebugUnitTest 2>&1 | tee -a log.txt || CODE=1
+          ./gradlew --no-daemon --continue -p desktop test 2>&1 | tee -a log.txt || CODE=1
           exit ${CODE:-0}
       - if: failure()
         shell: bash
@@ -55,48 +78,58 @@ jobs:
           if said: print("::notice::" + "%0A".join(said).encode('ascii', 'replace').decode())
           for b in bad[:9]: print("::error::" + b.encode('ascii', 'backslashreplace').decode())
           PY
-  old:
-    runs-on: ubuntu-latest
+  pc-all:
+    runs-on: windows-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with: { ref: 03449ad19f6c9454217abcfc1843ccc1fd8dab80, fetch-depth: 0 }
-      - shell: bash
-        run: |
-          git checkout bd35f20d -- ui/src/commonMain next/src/main desktop/src/main desktop/native core
-          python3 - <<'PY'
-          import re,sys
-          T='next/src/test/kotlin/com/oneuibook/siren/next/'
-          def rd(p): return open(p,encoding='utf-8').read()
-          def wr(p,s): open(p,'w',encoding='utf-8').write(s)
-          def drop(s,name):
-              i=s.index('@Test fun '+name); j=s.index('\n    }\n',i)+7
-              return s[:i]+s[j:]
-          p=T+'settings/LyricsSizeTest.kt'; s=rd(p)
-          wr(p,'\n'.join(l for l in s.split('\n') if '.sizes' not in l))
-          p=T+'ui/QueueRowsTest.kt'; s=rd(p)
-          s=s.replace('private val list = LazyListState()','private val list = androidx.compose.foundation.ScrollState(0)')
-          s=s.replace('.background(Color(0xFF26262C))) {','.background(Color(0xFF26262C)).then(with(androidx.compose.ui.Modifier) { oldScroll(list) })) {')
-          s=s.replace('import androidx.compose.foundation.lazy.LazyListState\n','import androidx.compose.foundation.verticalScroll\n')
-          s=s.replace('with(androidx.compose.ui.Modifier) { oldScroll(list) }','Modifier.verticalScroll(list)')
-          s=drop(s,'ofALongQueueOnlyTheRowsInSightAreMade'); s=drop(s,'aRowHeldAtTheEdgeGoesFarDownTheList')
-          wr(p,s)
-          PY
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '21' }
-      - uses: actions/cache/restore@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: gradle-next-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties') }}
-          restore-keys: gradle-next-
-      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" "ndk;28.2.13676358" "cmake;3.31.6" > /dev/null
       - shell: bash
         run: |
           set -o pipefail
           chmod +x gradlew
-          ./gradlew --no-daemon --continue :next:testDebugUnitTest --tests '*.ManySongsTest' --tests '*.LyricsSizeTest' --tests '*.LyricsStore*Test' --tests '*.SongInfo*Test' --tests '*.MyMotionStoreTest' --tests '*.MyCover*Test' --tests '*.QueueRowsTest' --tests '*.QueueAheadTest' --tests '*.LocalLibraryTest' -x :next:behaviourDebugUnitTest 2>&1 | tee -a log.txt || CODE=1
+          ./gradlew --no-daemon --continue -p desktop test 2>&1 | tee -a log.txt || CODE=1
+          exit ${CODE:-0}
+      - if: failure()
+        shell: bash
+        run: |
+          [ -f log.txt ] || exit 0
+          grep -aE '^e: |error:|What went wrong|Could not|FAILED' log.txt | head -25 | while IFS= read -r l; do echo "::error::${l:0:400}"; done
+      - if: always()
+        shell: bash
+        run: |
+          python - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          t = f = k = 0; bad = []; said = []
+          for p in glob.glob('*/build/test-results/*/*.xml'):
+              r = ET.parse(p).getroot(); k += 1; t += int(r.get('tests')); f += int(r.get('failures')) + int(r.get('errors'))
+              said += [l[l.index('MEASURE'):] for l in ''.join(x.text or '' for x in r.iter('system-out')).splitlines() if 'MEASURE' in l]
+              for c in r.iter('testcase'):
+                  for e in list(c.findall('failure')) + list(c.findall('error')):
+                      bad.append(f"{c.get('classname').split('.')[-1]}.{c.get('name')}: {(e.get('message') or '')[:900]} @ {' < '.join(l.strip()[3:] for l in (e.text or '').splitlines() if 'com.oneuibook' in l)[:300]}".replace('\n', ' '))
+          for p in glob.glob('next/build/outputs/behaviour/*.tsv'):
+              for line in open(p, encoding='utf-8'):
+                  c = line.rstrip('\n').split('\t')
+                  if 'FAIL' in c: bad.append('behaviour ' + ' | '.join(c)[:600])
+          print(f"::notice::{k} classes, {t} run, {f} failed")
+          if said: print("::notice::" + "%0A".join(said).encode('ascii', 'replace').decode())
+          for b in bad[:9]: print("::error::" + b.encode('ascii', 'backslashreplace').decode())
+          PY
+  pc-shared:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: 03449ad19f6c9454217abcfc1843ccc1fd8dab80, fetch-depth: 0 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - shell: bash
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          ./gradlew --no-daemon --continue -p ui test 2>&1 | tee -a log.txt || CODE=1
           exit ${CODE:-0}
       - if: failure()
         shell: bash
