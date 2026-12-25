@@ -12,6 +12,8 @@ import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.local.SongShelf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import java.io.File
 import java.net.URI
 import java.security.MessageDigest
@@ -42,7 +44,7 @@ class PcLibrary(private val dir: File, private val prefs: SharedPreferences, pri
     fun useFolders(l: List<String>) {
         // (a line each: no folder's name has a line end in it)
         prefs.edit().putString(FOLDERS, l.joinToString("\n")).apply()
-        scanFlow.value = scanFlow.value.copy(folders = l)
+        scanFlow.update { it.copy(folders = l) }
         reload()
     }
 
@@ -64,18 +66,18 @@ class PcLibrary(private val dir: File, private val prefs: SharedPreferences, pri
     override fun reload(done: (() -> Unit)?) {
         music.stop()
         scans.execute {
-            val l = scanFlow.value.folders
-            scanFlow.value = Scan(l, if (l.isEmpty()) null else 0)
+            // (in one go: the user may choose folders in this very moment, and theirs must stay)
+            val l = scanFlow.updateAndGet { Scan(it.folders, if (it.folders.isEmpty()) null else 0) }.folders
             try {
                 music.scan(l, object : MusicProgress {
                     override fun found(songs: UInt, read: UInt) {
-                        scanFlow.value = scanFlow.value.copy(unread = (songs - read).toInt())
+                        scanFlow.update { it.copy(unread = (songs - read).toInt()) }
                         show()
                     }
                 })
             } catch (_: MusicException) { }
             show()
-            scanFlow.value = scanFlow.value.copy(unread = null)
+            scanFlow.update { it.copy(unread = null) }
             done?.invoke()
         }
     }
