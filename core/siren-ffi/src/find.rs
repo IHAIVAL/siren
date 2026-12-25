@@ -13,7 +13,7 @@ use siren_lyrics::find::misses::Misses;
 use siren_lyrics::find::more::{self, BetterLyrics, LyricsPlus, Unison};
 use siren_lyrics::find::namu::{self, Article, Find, Log, Namuwiki};
 use siren_lyrics::find::providers::{Kugou, Lrclib, NetEase, QqMusic, YtmTab};
-use siren_lyrics::find::sync::SyncPick;
+use siren_lyrics::find::sync::{FirstAnswer, SyncPick};
 use siren_lyrics::find::tempo::{self, Tempos};
 use siren_lyrics::find::trail::{self, Step, What};
 use siren_lyrics::find::web::{self, Google, Once, WebSearch};
@@ -309,7 +309,8 @@ pub trait LyricsSource: Send + Sync {
     /// None: it failed.
     fn candidates(&self, keyword: String, query: Option<SongQuery>) -> Option<Vec<LyricsCand>>;
     fn load(&self, cand: LyricsCand, want_korean: bool) -> Option<Lyrics>;
-    fn decisive(&self, query: SongQuery, lyrics: Lyrics) -> bool;
+    fn sure(&self, query: SongQuery, lyrics: Lyrics) -> bool;
+    fn no_answer(&self, query: SongQuery) -> bool;
 }
 
 struct Own(Arc<dyn LyricsSource>);
@@ -335,8 +336,12 @@ impl Provider for Own {
         self.0.load(c.clone(), want_korean)
     }
 
-    fn decisive(&self, q: &SongQuery, l: &Lyrics) -> bool {
-        self.0.decisive(q.clone(), l.clone())
+    fn sure(&self, q: &SongQuery, l: &Lyrics) -> bool {
+        self.0.sure(q.clone(), l.clone())
+    }
+
+    fn no_answer(&self, q: &SongQuery) -> bool {
+        self.0.no_answer(q.clone())
     }
 }
 
@@ -437,13 +442,23 @@ impl LyricsProvider {
         self.0.load(&cand, want_korean)
     }
 
-    pub fn decisive(&self, query: SongQuery, lyrics: Lyrics) -> bool {
-        self.0.decisive(&query, &lyrics)
+    pub fn sure(&self, query: SongQuery, lyrics: Lyrics) -> bool {
+        self.0.sure(&query, &lyrics)
+    }
+
+    pub fn no_answer(&self, query: SongQuery) -> bool {
+        self.0.no_answer(&query)
     }
 }
 
 fn all(l: Vec<Arc<LyricsProvider>>) -> Vec<Arc<dyn Provider>> {
     l.iter().map(|p| p.0.clone()).collect()
+}
+
+#[uniffi::remote(Record)]
+pub struct FirstAnswer {
+    pub lyrics: Option<Lyrics>,
+    pub answered: bool,
 }
 
 /// Every provider asked at once, the best answer kept.
@@ -452,14 +467,20 @@ pub struct ProviderPick(SyncPick);
 
 #[uniffi::export]
 impl ProviderPick {
-    /// [wait_ms], [grace_ms]: None for the app's own times.
+    /// [wait_ms], [grace_ms], [top_ms]: None for the app's own times.
     #[uniffi::constructor]
-    pub fn new(providers: Vec<Arc<LyricsProvider>>, wait_ms: Option<u64>, grace_ms: Option<u64>) -> Arc<ProviderPick> {
-        Arc::new(ProviderPick(SyncPick {
-            providers: all(providers),
-            wait_ms: wait_ms.unwrap_or(SyncPick::WAIT_MS),
-            grace_ms: grace_ms.unwrap_or(SyncPick::GRACE_MS),
-        }))
+    pub fn new(
+        providers: Vec<Arc<LyricsProvider>>,
+        wait_ms: Option<u64>,
+        grace_ms: Option<u64>,
+        top_ms: Option<u64>,
+    ) -> Arc<ProviderPick> {
+        Arc::new(ProviderPick(SyncPick::new(
+            all(providers),
+            wait_ms.unwrap_or(SyncPick::WAIT_MS),
+            grace_ms.unwrap_or(SyncPick::GRACE_MS),
+            top_ms.unwrap_or(SyncPick::TOP_MS),
+        )))
     }
 
     pub fn find(
@@ -470,6 +491,21 @@ impl ProviderPick {
         key: Option<String>,
     ) -> Option<Lyrics> {
         self.0.find(&query, want_korean, ids.as_deref(), key.as_deref())
+    }
+
+    /// Apple alone, while it is the first source.
+    pub fn first_alone(
+        &self,
+        query: SongQuery,
+        want_korean: bool,
+        ids: Option<Vec<String>>,
+        key: Option<String>,
+    ) -> Option<FirstAnswer> {
+        self.0.first_alone(&query, want_korean, ids.as_deref(), key.as_deref())
+    }
+
+    pub fn top_missed(&self, key: String) -> bool {
+        self.0.top_missed(&key)
     }
 }
 

@@ -63,6 +63,7 @@ class AlbumNotes(
             k.notes?.let { n -> publish(key, n.app()) } ?: run { lastSkip = "album $album: none" }
             return
         }
+        com.oneuibook.siren.next.look.Moving.awaitPage()
         val (n, why, retry) = read(album)
         if (n == null) {
             lastSkip = "album $album: $why"

@@ -210,6 +210,8 @@ class CoverMoves(private val scope: CoroutineScope) {
                 androidx.compose.runtime.withFrameNanos { }
             }
             val ms = max(120L, (FLIP_MS * abs(to - flip.value)).roundToLong()).toInt()
+            launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { androidx.compose.runtime.withFrameNanos {
+                com.oneuibook.siren.next.ci.FrameStats.moveStarted(m, it) { ns -> SINE_80.transform((ns / 1e6f / ms).coerceIn(0f, 1f)) } } }
             flip.animateTo(to, tween(ms, easing = SINE_80))
             } finally { com.oneuibook.siren.next.look.Moving.end(); com.oneuibook.siren.next.ci.FrameStats.moveEnded(m) }
         }

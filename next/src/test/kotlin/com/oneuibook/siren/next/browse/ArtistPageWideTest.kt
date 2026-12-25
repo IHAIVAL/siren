@@ -71,7 +71,7 @@ class ArtistPageWideTest {
         return null
     }
 
-    private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
+    private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + if (n.config.isClearingSemantics) emptyList() else n.children.flatMap { all(it) }
 
     /**
      * (G12 12-2) The wide arrangement on a page at least 600dp wide: the newest release and the popular songs side by
@@ -168,11 +168,14 @@ class ArtistPageWideTest {
         // (user 12-07 "앨범 분류 옆에 확장버튼을 넣어") the newest ten singles in the rail, swiped through to the tenth, and a
         // ">" by the title of the kind that does not fit across the page only (two albums fit: none by theirs)
         // (the innermost list holding the first single: the rail, not the page around it)
-        val rail = nodes().filter { n -> n.config.getOrNull(SemanticsActions.ScrollToIndex) != null &&
+        // (since 12-25 it folds: driven by its scrolling, it has no list's own way to an index)
+        val rail = nodes().filter { n -> n.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null &&
             all(n).any { c -> c.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == "IVE single 1" } == true } }.minByOrNull { all(it).size }
         check("12-7 rail", rail != null, "the singles rail is there")
-        rail?.config?.getOrNull(SemanticsActions.ScrollToIndex)?.action?.invoke(9)
+        val goes = rail?.config?.getOrNull(SemanticsProperties.HorizontalScrollAxisRange)
+        rail?.config?.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(goes!!.maxValue(), 0f)
         settle(20)
+        check("12-7 swiped", goes != null && goes.maxValue() > 0f && abs(goes.value() - goes.maxValue()) < 1f, "the rail at its end: ${goes?.value()} of ${goes?.maxValue()}")
         check("12-7 ten", text("IVE single 10") != null && text("IVE single 11") == null, "the tenth single at the rail's end, the eleventh not in it")
         val more = nodes().filter { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_ARTIST_MORE }
         check("12-7 one >", more.size == 1, "one \">\" by a title (the singles'), found ${more.size}")

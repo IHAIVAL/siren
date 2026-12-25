@@ -42,6 +42,7 @@ import com.oneuibook.siren.next.desktop.screens.settings.LosslessHint
 import com.oneuibook.siren.next.desktop.shell.ShellState
 import com.oneuibook.siren.next.local.LocalPlayback
 import com.oneuibook.siren.next.lyrics.LyricOffsets
+import com.oneuibook.siren.next.lyrics.Lyrics
 import com.oneuibook.siren.next.lyrics.LyricsFor
 import com.oneuibook.siren.next.playback.PlayOrder
 import com.oneuibook.siren.next.playback.PlayRouter

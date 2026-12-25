@@ -11,7 +11,7 @@ import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.core.ffi.Wanted as CoreWanted
 
 /**
- * A YouTube Music song handed to a source that can play it (user 12-11: YouTube Music is browsed, never played). The
+ * A YouTube Music song handed to a source that can play it, when YouTube gives no stream for it ([YtmHandoff]). The
  * song is looked up by title and first artist on Spotify, Apple Music or the phone, the way a shared playlist's song is
  * found in another source (PlayRouter.Host.findOnSpotify / findLocal, [UnifiedPlaylists.sameSong]). Nothing here
  * fetches or plays YouTube audio. The rules are the core's (core/siren-match, ytm.rs).

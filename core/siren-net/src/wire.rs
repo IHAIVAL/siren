@@ -3,6 +3,8 @@
 use std::collections::HashMap;
 use std::error::Error as _;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+use std::pin::pin;
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -20,6 +22,8 @@ use crate::{Answer, Family, NetError, Request, Trust};
 const MOST_REDIRECTS: usize = 20;
 /// How long the one kind of address asked for ([`Request::over`]) is waited for before the other may be taken.
 const OVER_MS: u64 = 4000;
+/// How often a request looks whether it is still wanted ([`Request::stop`]).
+pub(crate) const LOOK: Duration = Duration::from_millis(50);
 
 #[derive(Default)]
 struct Shared {
@@ -201,7 +205,7 @@ pub fn send(r: &Request<'_>) -> Result<Answer, NetError> {
     let mut web = client(r.connect_ms, over)?;
     let runtime = RUNTIME.as_ref().map_err(|e| NetError::Failed(e.clone()))?;
     let read = Duration::from_millis(r.read_ms);
-    runtime.block_on(async {
+    let whole = async {
         for _ in 0..=MOST_REDIRECTS {
             let mut q = web.request(method.clone(), url.clone()).headers(headers.clone());
             if let Some(b) = &r.body {
@@ -254,6 +258,20 @@ pub fn send(r: &Request<'_>) -> Result<Answer, NetError> {
             });
         }
         Err(NetError::Failed("too many redirects".into()))
+    };
+    let Some(stop) = r.stop else {
+        return runtime.block_on(whole);
+    };
+    runtime.block_on(async {
+        let mut whole = pin!(whole);
+        loop {
+            if stop.load(Ordering::Relaxed) {
+                return Err(NetError::Failed("stopped".into()));
+            }
+            if let Ok(answer) = timeout(LOOK, whole.as_mut()).await {
+                return answer;
+            }
+        }
     })
 }
 
@@ -359,6 +377,27 @@ mod tests {
         };
         assert!(send(&r).is_err());
         assert_eq!(came(), 1);
+    }
+
+    /// Nobody answers; whoever asked no longer wants it.
+    #[test]
+    fn a_request_ends_when_it_is_no_longer_wanted() {
+        let (port, _came) = here();
+        let url = format!("https://127.0.0.1:{port}/");
+        let stop = std::sync::atomic::AtomicBool::new(false);
+        let r = Request {
+            stop: Some(&stop),
+            ..Request::get(&url, 5000, 5000)
+        };
+        let began = std::time::Instant::now();
+        std::thread::scope(|s| {
+            s.spawn(|| {
+                std::thread::sleep(Duration::from_millis(150));
+                stop.store(true, Ordering::Relaxed);
+            });
+            assert_eq!(send(&r), Err(NetError::Failed("stopped".into())));
+        });
+        assert!(began.elapsed() < Duration::from_millis(2000));
     }
 
     #[test]

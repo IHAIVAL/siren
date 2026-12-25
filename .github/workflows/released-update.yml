@@ -1,0 +1,64 @@
+# After an official release: the last release's published APK on an emulator, offered the new one, updated by its own
+# button, and what it kept (.github/released-update/device.sh). Reads published files only; nothing is published.
+name: released-update
+on:
+  push:
+    paths: ['.github/released-update/**', '.github/workflows/released-update.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  OLD: 3.8.3
+  NEW: 3.15.0
+jobs:
+  device:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: The published APKs (the new one may still be building)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/dist; cd /tmp/dist
+          for i in $(seq 1 50); do gh release view "next-v$NEW" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qx "siren-$NEW.apk.sha256" && break; sleep 60; done
+          for v in "$OLD" "$NEW"; do gh release download "next-v$v" -R "$GITHUB_REPOSITORY" -p "siren-$v.apk*"; sha256sum -c "siren-$v.apk.sha256"; done
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          for v in "$OLD" "$NEW"; do
+            echo "::notice::$v: $("$BT/aapt2" dump badging "siren-$v.apk" | head -1 | cut -d' ' -f2-4), signed by $("$BT/apksigner" verify --print-certs "siren-$v.apk" | grep -m1 'SHA-256' | awk '{print $NF}')"
+          done
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 45
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          cores: 4
+          ram-size: 4096M
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          disable-animations: true
+          script: bash .github/released-update/device.sh "$OLD" "$NEW" /tmp/dist /tmp/out
+      - name: Pictures onto u1-shots (next/release-update/<new>/)
+        if: always()
+        run: |
+          [ -d /tmp/out ] || exit 0
+          rm -rf /tmp/out/before /tmp/out/after
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git sparse-checkout set --no-cone /next/index.tsv
+          for i in 1 2 3 4 5; do
+            git fetch -q --depth=1 --filter=blob:none origin u1-shots && git checkout -q -f -B u1-shots FETCH_HEAD
+            git rm -r -q --cached --sparse "next/release-update/$NEW" || true; rm -rf "next/release-update/$NEW"; mkdir -p "next/release-update/$NEW" && cp /tmp/out/*.* "next/release-update/$NEW/"
+            git add -f --sparse "next/release-update/$NEW"
+            git commit -q -m "Siren $OLD updated to the published $NEW" && git push -q origin u1-shots && break
+            sleep $((i * 3))
+          done

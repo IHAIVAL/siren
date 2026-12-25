@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.lyrics.Backing
 import com.oneuibook.siren.next.lyrics.Line
@@ -383,5 +384,29 @@ class LyricsShotTest {
         val after = rest()
         val low = minOf(before, after) * 0.8; val high = maxOf(before, after) * 1.2
         assertTrue("$before → $after: $frames", frames.all { it > low && it < high })
+    }
+
+    /** The rows of the texts Compose itself draws in [content] (the library's own lines are not among them). */
+    private fun texts(content: @androidx.compose.runtime.Composable () -> Unit): List<List<String>> {
+        val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        act.setContent { Box(Modifier.fillMaxSize()) { content() } }
+        repeat(6) { Frames.work(); root(act.window.decorView)?.measureAndLayoutForTest(); Frames.run(64) }
+        fun all(n: androidx.compose.ui.semantics.SemanticsNode): List<androidx.compose.ui.semantics.SemanticsNode> = listOf(n) + n.children.flatMap(::all)
+        return all(root(act.window.decorView)!!.semanticsOwner.unmergedRootSemanticsNode).mapNotNull { n ->
+            val got = ArrayList<androidx.compose.ui.text.TextLayoutResult>()
+            n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult)?.action?.invoke(got)
+            got.firstOrNull()?.let { l -> (0 until l.lineCount).map { l.layoutInput.text.text.substring(l.getLineStart(it), l.getLineEnd(it)).trim() } }
+        }
+    }
+
+    /** 3.16.0 (user "그리고 줄바꿈 좀 손봐주면 안돼?"): lyrics without timing, and the translation in the preview over the plateau. */
+    @Test fun whatComposeDrawsIsBrokenWhereItPausesToo() {
+        val trans = "우연의 끝, 필연의 끝, 말은 빛마저도 넘어서 닿지 못할 곳까지"
+        val plain = Lyrics(listOf(Line(-1, -1, "輝いて消えないものに手を伸ばして", trans = trans)), synced = false)
+        val page = texts { LyricsPage(LyricsTimeline.shown(plain, sing = false, preview = false), { 0L }, {}, Modifier.size(411.dp, 400.dp)) }
+        assertEquals(listOf(listOf("輝いて消えないものに", "手を伸ばして"), listOf("우연의 끝, 필연의 끝,", "말은 빛마저도 넘어서 닿지 못할 곳까지")), page)
+        val timed = Lyrics(listOf(Line(1000, 4000, "輝いて消えない", trans = trans)), synced = true)
+        val preview = texts { LyricsPreview(LyricsTimeline.shown(timed, sing = false, preview = true), { 2_000L }, Modifier.size(380.dp, 110.dp)) }
+        assertEquals(listOf(listOf("우연의 끝, 필연의 끝,", "말은 빛마저도 넘어서 닿지 못할 곳까지")), preview)
     }
 }

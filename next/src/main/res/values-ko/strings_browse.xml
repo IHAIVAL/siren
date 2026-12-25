@@ -46,6 +46,7 @@
     </string-array>
     <string name="n_tracks">%d곡</string>
     <string name="connect_message">Spotify 계정을 연결하면 내 음악이 여기에 표시돼요.</string>
+    <string name="connect_again">Spotify 로그인이 풀렸어요. 다시 로그인해 주세요</string>
     <string name="connect_spotify">Spotify 연결</string>
     <string name="exp_refresh">새로 추천</string>
     <string name="lib_playlists">플레이리스트</string>

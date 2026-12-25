@@ -156,8 +156,14 @@ pub trait Provider: Send + Sync {
         None
     }
 
-    /// [l], its answer for [q], is surely this recording's: nothing else is waited for (2.0.0 b68 Q2).
-    fn decisive(&self, _q: &SongQuery, _l: &Lyrics) -> bool {
+    /// [l], its answer for [q], is surely this recording's: as the first source's it is taken without looking at the
+    /// others' ([sync]).
+    fn sure(&self, _q: &SongQuery, _l: &Lyrics) -> bool {
+        false
+    }
+
+    /// Its last lookup of [q] got no answer from somewhere it asked (no connection, an error), as opposed to "not there".
+    fn no_answer(&self, _q: &SongQuery) -> bool {
         false
     }
 }

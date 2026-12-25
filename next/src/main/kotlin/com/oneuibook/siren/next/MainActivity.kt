@@ -181,7 +181,7 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 error = err
                 loggedIn = app.auth.loggedIn
-                if (loggedIn) { started(); app.browse.refresh++ }
+                if (loggedIn) { started(); app.browse.refresh++; app.browse.loadProfile() }
             }
         }
     }

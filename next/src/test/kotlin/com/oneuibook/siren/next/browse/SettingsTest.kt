@@ -155,6 +155,18 @@ class SettingsTest {
         assertFalse("its switch is its own", "apple_ttml" in l.asked(true))
     }
 
+    /** User 12-24 "싱크가사 최우선이 애플이어야 하는데 자꾸 리릭플러스부터 잡냐". */
+    @Test fun af0ASavedOrderGetsAppleOnTopOnce() {
+        val f = Fixtures("lyr4")
+        val l = com.oneuibook.siren.next.settings.LyricsPrefs(f.prefs) { false }
+        f.prefs.edit().putString(com.oneuibook.siren.next.settings.LyricsPrefs.ORDER_SYNC, "lyricsplus,netease,apple_ttml,betterlyrics,portato,unison,ytm_lyrics,lrclib,qq,kugou").apply()
+        assertEquals(listOf("apple_ttml", "lyricsplus", "netease"), l.order(true).take(3))
+        // dragged down again by the user: it stays there
+        l.setOrder(true, listOf("lyricsplus", "apple_ttml", "netease"))
+        assertEquals(listOf("lyricsplus", "apple_ttml", "netease"), l.order(true).take(3))
+        assertEquals("also at the next start", listOf("lyricsplus", "apple_ttml"), com.oneuibook.siren.next.settings.LyricsPrefs(f.prefs) { false }.order(true).take(2))
+    }
+
     @Test fun lyricsProvidersKeepEachGroupsOrderAndSwitches() {
         val f = Fixtures("lyr")
         var ko = true

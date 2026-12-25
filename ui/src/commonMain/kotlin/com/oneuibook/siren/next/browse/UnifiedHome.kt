@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +41,7 @@ import org.json.JSONArray
 enum class UnifiedRow(val title: Int, val icon: BIcon, val source: Source?, val on: Boolean) {
     RECENT(R.string.home_recent, BIcon.CLOCK, null, true),
     MIXES(R.string.home_mixes, BIcon.INFINITY, null, true),
+    AGAIN(R.string.home_again, BIcon.REPEAT, null, true),
     MOODS(R.string.home_moods, BIcon.EXPLORE, Source.YTM, true),
     HEARD(R.string.home_heard, BIcon.NOTE, null, true),
     QUICK(R.string.home_quick_picks, BIcon.WAVE, Source.YTM, true),
@@ -214,7 +216,7 @@ class UnifiedHome(private val m: BrowseModel) {
     }
 }
 
-/** 통합 모드's home: twelve rows by what they are for, from every source ([UnifiedRow]; user 12-23 "그림대로 열두 줄"), the others the user's to switch on. */
+/** 통합 모드's home: thirteen rows by what they are for, from every source ([UnifiedRow]; user 12-23 "그림대로 열두 줄", 12-25 "믹스 두 줄"), the others the user's to switch on. */
 @Composable
 fun UnifiedHomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
     val ctx = LocalContext.current
@@ -224,8 +226,9 @@ fun UnifiedHomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
     val profile by m.profile.collectAsState()
     val checks by m.checks.collectAsState()
     val files = m.local?.state?.collectAsState()?.value
-    val spotify = m.loggedIn()
-    LaunchedEffect(Unit) {
+    // (read again when Spotify is signed in or out)
+    val spotify = m.refresh >= 0 && m.loggedIn()
+    PageEffect(Unit) {
         if (spotify) m.loadProfile()
         m.local?.let { if (!it.state.value.loaded) it.load() }
     }
@@ -237,17 +240,18 @@ fun UnifiedHomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
     val who = "${if (spotify) profile?.id.orEmpty() else "-"}|${account?.name ?: "-"}"
     val picks = home.picks
     // (read here and not in their rows: one with nothing in it takes no number)
-    val mixes = if (UnifiedRow.MIXES in rows) rememberRow(m, home.mixesKept, who, listOf(m.refresh, files?.loaded, UnifiedPicks.day())) { picks.mixes(ctx) } else null
-    val theirs = if (spotify && (UnifiedRow.MIXES in rows || UnifiedRow.LISTS in rows)) rememberSpotifyHome(m, who) else SpotifyHome.NONE
+    val mixes = if (UnifiedRow.AGAIN in rows) rememberRow(m, home.mixesKept, who, listOf(m.refresh, files?.loaded, UnifiedPicks.day())) { picks.mixes(ctx) } else null
+    val theirs = if (spotify && rows.any { it in FROM_SPOTIFY }) rememberSpotifyHome(m, who) else SpotifyHome.NONE
     val explore = if (account != null && UnifiedRow.NEW_MUSIC in rows) YtmHome.rememberNewMusic(m.refresh).feed else null
     val fresh = if (UnifiedRow.NEW_MUSIC in rows) rememberRow(m, home.newKept, who, listOf(m.refresh, explore)) { picks.newMusic(explore) } else null
     val likely = if (UnifiedRow.LIKELY in rows) rememberRow(m, home.artistsKept, who, listOf(m.refresh, put, feed == null)) { picks.artists(ctx, put, it && (account == null || feed != null)) } else null
     var mine by remember { mutableStateOf(false) }
-    if (UnifiedRow.RANKINGS in rows) LaunchedEffect(m.refresh) { mine = withContext(Dispatchers.IO) { RecapStore.recent(ctx, 1).isNotEmpty() } }
+    if (UnifiedRow.RANKINGS in rows) PageEffect(m.refresh) { val any = withContext(Dispatchers.IO) { RecapStore.recent(ctx, 1).isNotEmpty() }; whenLanded { mine = any } }
     PageFrame(stringResource(R.string.tab_home), padding, avatar = { AccountButton(m) }, onRefresh = { home.askAgain(); if (device) m.local?.reload() },
         refreshBusy = m::refreshBusy, titleExtra = { HomeTitlePill(m) }) {
-        if (!spotify && account == null && !device) {
-            item(key = "connect") { MessageCard(BIcon.PROFILE, ctx.getString(R.string.connect_message), ctx.getString(R.string.connect_spotify), a::login) }
+        // (a sign-in that Spotify ended is said also where the other sources fill the page: its rows would only be gone)
+        if (!spotify && (account == null && !device || m.auth?.lapsed == true)) {
+            item(key = "connect") { SpotifyCard(m, a, R.string.connect_message) }
         }
         if (spotify) item(key = "wait") { WaitNotice(m) }
         var n = 0
@@ -265,8 +269,11 @@ fun UnifiedHomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
                     val got = rememberRow(m, home.playlistsKept, who, listOf(m.refresh, version)) { home.playlists(line, it) }
                     MarkedRail(m, a, r.title, k, got, sq)
                 } }
-                UnifiedRow.MIXES -> if (mixes?.isEmpty() != true || put.mixes.isNotEmpty() || theirs.made.isNotEmpty()) {
-                    val k = ++n; item(key = r.id) { MixesRow(m, a, r.title, k, mixes, remember(put, theirs) { picks.mixesOf(put, theirs) }, sq) }
+                UnifiedRow.MIXES -> if (put.mixes.isNotEmpty() || theirs.made.isNotEmpty()) {
+                    val k = ++n; item(key = r.id) { MixesRow(m, a, r.title, k, emptyList(), remember(put, theirs) { picks.mixesOf(put, theirs) }, sq) }
+                }
+                UnifiedRow.AGAIN -> if (mixes?.isEmpty() != true || theirs.again.isNotEmpty()) {
+                    val k = ++n; item(key = r.id) { MixesRow(m, a, r.title, k, mixes, remember(theirs) { listOf(theirs.again) }, sq) }
                 }
                 UnifiedRow.MOODS -> feed?.chips?.takeIf { it.isNotEmpty() }?.let { l -> val k = ++n; item(key = r.id) { MoodsRow(m, r.title, k, l) } }
                 UnifiedRow.LISTS -> picks.lists(put, theirs).takeIf { it.isNotEmpty() }?.let { l -> val k = ++n; item(key = r.id) { MarkedRail(m, a, r.title, k, l, sq) } }
@@ -276,7 +283,7 @@ fun UnifiedHomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
                 UnifiedRow.LIKED -> { val k = ++n; item(key = r.id) {
                     val version = m.playlists?.version?.collectAsState()?.value
                     var got by remember { mutableStateOf(emptyList<LibraryRow>()) }
-                    LaunchedEffect(version) { got = withContext(Dispatchers.IO) { home.liked() } }
+                    PageEffect(version) { val l = withContext(Dispatchers.IO) { home.liked() }; whenLanded { got = l } }
                     Songs(m, a, got, checks, k, r.title, UnifiedPages.SONGS_URI)
                 } }
                 UnifiedRow.QUICK -> { val k = ++n; feed?.quick()?.let { s -> item(key = r.id) { YtmHome.ShelfRow(m, a, s, k, sq, mark, checks) } } }
@@ -307,6 +314,9 @@ fun UnifiedHomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
 /** The rows made of YouTube Music's home. */
 internal val FROM_FEED = setOf(UnifiedRow.MIXES, UnifiedRow.MOODS, UnifiedRow.QUICK, UnifiedRow.LISTS, UnifiedRow.LIKELY, UnifiedRow.YTM_REST)
 
+/** The rows with something of what Spotify puts forward by itself. */
+internal val FROM_SPOTIFY = setOf(UnifiedRow.MIXES, UnifiedRow.AGAIN, UnifiedRow.LISTS)
+
 /** YouTube Music's quick picks: its home's shelf of songs. */
 internal fun YtmFeed.quick() = shelves.firstOrNull { it.rows && it.playable.isNotEmpty() }
 
@@ -330,7 +340,7 @@ private fun Songs(m: BrowseModel, a: BrowseActions, rows: List<LibraryRow>, chec
     if (rows.isEmpty()) return
     val name = stringResource(title)
     val liked = remember(rows, checks) { rows.filter { r -> r.all.any { UnifiedHome.checkOf(it) in checks } }.mapTo(HashSet()) { it.item.uri } }
-    LaunchedEffect(rows) { m.liked.check(rows.flatMap { it.all }.filter { UnifiedLibrary.sourceOf(it) == Source.SPOTIFY }.map { it.id }) }
+    PageEffect(rows) { m.liked.check(rows.flatMap { it.all }.filter { UnifiedLibrary.sourceOf(it) == Source.SPOTIFY }.map { it.id }) }
     Column {
         SectionTitle(name, number)
         TrackColumns(rows.map { it.item }, { it.uri in liked }) { i ->
@@ -357,21 +367,30 @@ private fun Albums(m: BrowseModel, a: BrowseActions, songs: List<LocalSong>, byN
     if (l?.isEmpty() == true) return
     Column {
         SectionTitle(stringResource(row.title), number, mark = row.source)
-        if (l == null) Rail(List(6) { it }, size) { _, _ -> CoverCard(null, size, null) }
-        else Rail(l, size, key = { it.uri }) { _, it -> CoverCard(it, size) { m.openItem(it, a) } }
+        if (l == null) Rail(List(6) { it }, size, scaled = true) { _, _ -> CoverCard(null, size, null) }
+        else Rail(l, size, key = { it.uri }, scaled = true) { _, it -> CoverCard(it, size) { m.openItem(it, a) } }
     }
 }
 
-/** What Spotify puts forward for the user, once it is there; nothing on the screen waits for it (its web player may only be starting). */
+/**
+ * What Spotify puts forward for the user, once it is there; nothing on the screen waits for it (its web player may only be
+ * starting). Its home first, which answers at once: the page made for the user may have to be learned.
+ */
 @Composable
-internal fun rememberSpotifyHome(m: BrowseModel, who: String): SpotifyHome {
+internal fun rememberSpotifyHome(m: BrowseModel, who: String): SpotifyHome = rememberSpotifyHomeState(m, who).value ?: SpotifyHome.NONE
+
+/** As [rememberSpotifyHome], for a page that reads it where its rows are listed: an answer then composes the rows, not the page. */
+@Composable
+internal fun rememberSpotifyHomeState(m: BrowseModel, who: String): State<SpotifyHome?> {
     val home = m.unifiedHome
-    var v by remember(who) { mutableStateOf(home.spotifyKept.of(who)?.firstOrNull()) }
-    LaunchedEffect(who, m.refresh) {
-        if (v == null) v = withContext(Dispatchers.IO) { home.picks.spotifyHome(false) }
-        v = withContext(Dispatchers.IO) { home.picks.spotifyHome(true) }.also { home.spotifyKept.put(who, listOf(it)) }
+    val state = remember(who) { mutableStateOf(home.spotifyKept.of(who)?.firstOrNull()) }
+    var v by state
+    PageEffect(who, m.refresh) {
+        if (v == null) withContext(Dispatchers.IO) { home.picks.spotifyHome() }.let { whenLanded { v = it } }
+        for (path in listOf(SpotifyHome.PATH, SpotifyHome.MADE))
+            withContext(Dispatchers.IO) { home.picks.spotifyHome(path) }.let { home.spotifyKept.put(who, listOf(it)); whenLanded { v = it } }
     }
-    return v ?: SpotifyHome.NONE
+    return state
 }
 
 /**
@@ -379,21 +398,27 @@ internal fun rememberSpotifyHome(m: BrowseModel, who: String): SpotifyHome {
  * asked for ([load] true); while Spotify asks the app to wait, again when that ends. Null: not read yet.
  */
 @Composable
-internal fun <T> rememberRow(m: BrowseModel, kept: UnifiedHome.Kept<T>, who: String, key: Any, load: (ask: Boolean) -> List<T>): List<T>? {
-    var v by remember(who) { mutableStateOf(kept.of(who)) }
-    LaunchedEffect(who, key) {
-        if (v == null) withContext(Dispatchers.IO) { runCatching { m.spotify.fromSaved { load(false) } }.getOrNull() }?.takeIf { it.isNotEmpty() }?.let { v = it }
+internal fun <T> rememberRow(m: BrowseModel, kept: UnifiedHome.Kept<T>, who: String, key: Any, load: (ask: Boolean) -> List<T>): List<T>? =
+    rememberRowState(m, kept, who, key, load).value
+
+/** As [rememberRow], for a page that reads it where its rows are listed ([rememberSpotifyHomeState]). */
+@Composable
+internal fun <T> rememberRowState(m: BrowseModel, kept: UnifiedHome.Kept<T>, who: String, key: Any, load: (ask: Boolean) -> List<T>): State<List<T>?> {
+    val state = remember(who) { mutableStateOf(kept.of(who)) }
+    var v by state
+    PageEffect(who, key) {
+        if (v == null) withContext(Dispatchers.IO) { runCatching { m.spotify.fromSaved { load(false) } }.getOrNull() }?.takeIf { it.isNotEmpty() }?.let { whenLanded { v = it } }
         while (true) {
             val got = withContext(Dispatchers.IO) {
                 m.spotify.pageLoads.incrementAndGet()
                 try { runCatching { load(true) }.getOrNull() } finally { m.spotify.pageLoads.decrementAndGet() }
             }
             if (got != null) kept.put(who, got)
-            v = got ?: v.orEmpty()
+            whenLanded { v = got ?: v.orEmpty() }
             val wait = if (m.loggedIn()) m.spotify.browseWaitMs() else 0L
             if (wait <= 0L) break
             delay(maxOf(wait, 5_000L) + 500)
         }
     }
-    return v
+    return state
 }

@@ -18,6 +18,7 @@ pub use trust::{Trust, Untrusted};
 pub use wire::{open, send};
 
 use std::fmt;
+use std::sync::atomic::AtomicBool;
 
 /// One request. [`Request::get`] and [`Request::api`] start from the times and rules of the two kinds the app makes.
 #[derive(Clone, Debug)]
@@ -38,6 +39,8 @@ pub struct Request<'a> {
     /// The kind of address it leaves from; none: whichever connects first. Where that kind does not connect, the other is
     /// taken after all.
     pub over: Option<Family>,
+    /// Raised by another thread, it ends the request within [`wire::LOOK`]: its connection is closed.
+    pub stop: Option<&'a AtomicBool>,
 }
 
 /// The two kinds of internet address. A phone often has both, and which one a new connection takes changes from one to the
@@ -65,6 +68,7 @@ impl<'a> Request<'a> {
             read_ms,
             most: MOST_BYTES,
             over: None,
+            stop: None,
         }
     }
 

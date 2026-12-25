@@ -154,8 +154,19 @@ class NowPlayingWidget : AppWidgetProvider() {
          * Follows the player for as long as the app runs: each change of the song, its cover or ▶/⏸ is written to the
          * snapshot (and the cover file, off the main thread) and every widget drawn ([sized]), at most every
          * [THROTTLE_MS]; while a song plays, again as the played part moves on a pixel (1 to 5 s) and as the lyric line
-         * changes. With no widget on the home screen nothing is drawn.
+         * changes. With no widget on the home screen nothing is drawn, and with the screen off neither ([waits]).
          */
+
+        /**
+         * Whether the widgets wait for the screen to come on (12-25, battery): it is off ([lit] false), so nobody sees them,
+         * and the app is sure to hear it come on ([RESYNC] draws them then) because the song's notification holds its process
+         * ([importance], as Android names it). Paused, or held by nothing, they are drawn at once also in the dark: the process may stand
+         * still or be ended before the screen comes on, and an old song would be left standing as playing.
+         */
+        internal fun waits(lit: Boolean, playing: Boolean, importance: () -> Int): Boolean =
+            !lit && playing && importance() <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE
+
+        private fun importance(): Int = android.app.ActivityManager.RunningAppProcessInfo().also { android.app.ActivityManager.getMyMemoryState(it) }.importance
 
         /** [lyr]: the song's lyrics; [next], [from]: what the card's queue face shows (empty on the other faces: no redraw for them). */
         private class Frame(val snap: WidgetSnapshot, val cover: Bitmap?, val nudge: Int, val mode: CardMode,
@@ -171,12 +182,12 @@ class NowPlayingWidget : AppWidgetProvider() {
             if (l is LyricsFor.Found) shownAs(s, l.lyrics).let { if (it === l.lyrics) l else LyricsFor.Found(it) } else l
 
         /**
-         * [lyrics]: the songs' lyrics as the app has them; [shownAs]: a song's lyrics with the times the lyrics page
-         * gives them ([cardLyrics]); [shiftOf]: a song's own lyric offset (the widgets' lyrics follow the song as the
+         * [lyrics]: the songs' lyrics as the app has them; [timed]: a song's lyrics with the times the lyrics page
+         * gives them; [shiftOf]: a song's own lyric offset (the widgets' lyrics follow the song as the
          * lyrics page does). [scope] runs on the main thread ([CardLook.glyph]).
          */
-        fun follow(c: Context, scope: CoroutineScope, state: StateFlow<PlayerState>, art: StateFlow<Map<TrackId, Art>>,
-                   lyrics: StateFlow<Map<TrackId, LyricsFor>>, shownAs: (PlayerState, Lyrics) -> Lyrics, shiftOf: (TrackId) -> Long) {
+        internal fun follow(c: Context, scope: CoroutineScope, state: StateFlow<PlayerState>, art: StateFlow<Map<TrackId, Art>>,
+                   lyrics: StateFlow<Map<TrackId, LyricsFor>>, timed: TimedLyrics, shiftOf: (TrackId) -> Long) {
             val app = c.applicationContext
             resyncOn(app)
             scope.launch {
@@ -194,14 +205,15 @@ class NowPlayingWidget : AppWidgetProvider() {
                 var tick: kotlinx.coroutines.Job? = null
                 var settle: kotlinx.coroutines.Job? = null
                 fun lyricPos(s: PlayerState): Long = s.track?.let { s.playback.heardAt(android.os.SystemClock.elapsedRealtime()) - shiftOf(it.id) } ?: 0L
-                fun cardBody(f: Frame, w: WidgetSnapshot) =
-                    NowPlayingCard.body(app, f.mode, w, CardLive(cardLyrics(state.value, f.lyr, shownAs), lyricPos(state.value), f.next, f.from))
+                // ([l]: the frame's lyrics, timed)
+                fun cardBody(f: Frame, w: WidgetSnapshot, l: LyricsFor?) =
+                    NowPlayingCard.body(app, f.mode, w, CardLive(l, lyricPos(state.value), f.next, f.from))
                 fun trans(f: Frame) = (f.lyr as? LyricsFor.Found)?.lyrics?.hasTrans == true
                 // the lyrics' lines as the player's preview has them, made again only for other lyrics
                 var lineSrc: Lyrics? = null
                 var lineShown: List<com.oneuibook.siren.next.lyrics.LyricsTimeline.Shown> = emptyList()
                 fun lineNow(s: PlayerState, l: LyricsFor?): CardLook.LineNow? {
-                    val ly = (cardLyrics(s, l, shownAs) as? LyricsFor.Found)?.lyrics?.takeIf { it.synced } ?: return null
+                    val ly = (l as? LyricsFor.Found)?.lyrics?.takeIf { it.synced } ?: return null
                     if (ly !== lineSrc) { lineSrc = ly; lineShown = com.oneuibook.siren.next.lyrics.LyricsTimeline.shown(ly, sing = false, preview = true) }
                     return CardLook.lineAt(lineShown, lyricPos(s))
                 }
@@ -223,9 +235,10 @@ class NowPlayingWidget : AppWidgetProvider() {
                     }
                     return scrolled
                 }
-                fun again(scroll: Boolean = false): Boolean {
-                    val f = drawn ?: return false
-                    return draw(kept, drawnCover, cardBody(f, kept), trans(f), scroll)
+                suspend fun again() {
+                    val l = drawn?.let { timed.of(state.value, it.lyr) }
+                    val f = drawn ?: return
+                    draw(kept, drawnCover, cardBody(f, kept, l), trans(f), scroll = false)
                 }
                 fun settleSoon() {
                     settle?.cancel()
@@ -258,6 +271,14 @@ class NowPlayingWidget : AppWidgetProvider() {
                             face = null; lyricAt = null; lineAt = null
                             w.write(prefs(app)); kept = w; return@collect
                         }
+                        if (waits(power?.isInteractive != false, w.playing, ::importance)) {
+                            // (the screen is off: the words only; no cover made or written, nothing sent to the launcher, no
+                            // clock kept; the screen coming on nudges, and all of it is brought up to date from here)
+                            tick?.cancel(); tick = null
+                            playedTick?.cancel(); playedTick = null
+                            settle?.cancel(); settle = null
+                            w.write(prefs(app)); kept = w; return@collect
+                        }
                         val bmp = f.cover
                         var shown: Bitmap? = null
                         withContext(Dispatchers.IO) {
@@ -274,12 +295,13 @@ class NowPlayingWidget : AppWidgetProvider() {
                             }
                             w.write(prefs(app))
                         }
+                        val ly = timed.of(state.value, f.lyr)
                         kept = w
                         drawn = f; drawnCover = shown
                         // (the cover-left look's line sung now, and the card: the same song, cover and ▶/⏸ with its own
                         // face, its lyrics brought to the line sung now when they come up and when the line or song is another)
-                        lineAt = lineNow(state.value, f.lyr)
-                        val body = cardBody(f, w)
+                        lineAt = lineNow(state.value, ly)
+                        val body = cardBody(f, w, ly)
                         val to = CardLook.shown(body)
                         val lines = body as? CardLook.Body.Lyrics
                         val at = lines?.takeIf { it.lines.isNotEmpty() }?.let { w.key to it.at }
@@ -292,7 +314,8 @@ class NowPlayingWidget : AppWidgetProvider() {
                         if (!w.playing || w.durationMs <= 0) { playedTick?.cancel(); playedTick = null } else if (playedTick?.isActive != true) playedTick = scope.launch {
                             while (true) {
                                 delay(CardLook.playedTickMs(kept.durationMs, WidgetShape.widestPx(app, WidgetShape.ids(app))))
-                                if (power?.isInteractive == false) continue
+                                // (screen off: the clock ends too, the screen coming on starts it again)
+                                if (power?.isInteractive == false) return@launch
                                 val per = CardLook.played(kept.positionAt(android.os.SystemClock.elapsedRealtime()), kept.durationMs)
                                 val px = CardLook.playedPx(per, WidgetShape.widestPx(app, WidgetShape.ids(app)))
                                 if (px == playedAt) continue
@@ -306,14 +329,16 @@ class NowPlayingWidget : AppWidgetProvider() {
                         if (!follows) { tick?.cancel(); tick = null } else if (tick?.isActive != true) tick = scope.launch {
                             while (true) {
                                 delay(LYRIC_TICK_MS)
-                                // (screen off: nothing drawn; the screen coming on draws the widgets again at the line sung then)
-                                if (power?.isInteractive == false) continue
+                                // (screen off: nothing drawn and the clock ends; the screen coming on draws the widgets
+                                // again at the line sung then and starts it again)
+                                if (power?.isInteractive == false) return@launch
                                 val s = state.value
                                 val t = s.track ?: continue
+                                val l = timed.of(s, lyrics.value[t.id])
                                 if (t.id.value != kept.key) continue
                                 val fr = drawn ?: continue
-                                val line = lineNow(s, lyrics.value[t.id])
-                                val b = cardBody(fr, kept)
+                                val line = lineNow(s, l)
+                                val b = cardBody(fr, kept, l)
                                 val ls = (b as? CardLook.Body.Lyrics)?.takeIf { it.synced && it.lines.isNotEmpty() }
                                 val moved = ls != null && (kept.key to ls.at) != lyricAt
                                 if (line == lineAt && !moved) continue
@@ -359,6 +384,29 @@ class NowPlayingWidget : AppWidgetProvider() {
             val ok = tmp.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
             return ok && tmp.renameTo(f)
         }
+    }
+}
+
+/**
+ * A song's lyrics with the times the lyrics page gives them ([NowPlayingWidget.cardLyrics]), worked out once for what they
+ * are made of and off the main thread (12-25, battery): the whole text goes to the core and back for it, about 10 ms, and the
+ * widgets' lyric clock asked for it twice every 0.3 s on the main thread (docs/PLAYER_STUTTER_PLAN.md §10.3, a frame lost
+ * on any screen). [startOf]: the start the user marked for a song; [shownAs]: the lyrics timed with it, on any thread.
+ */
+internal class TimedLyrics(private val startOf: (TrackId) -> Long, private val shownAs: (PlayerState, Lyrics, Long) -> Lyrics) {
+    /** What of the player the times are made from. */
+    private data class For(val id: TrackId?, val title: String?, val durationMs: Long?, val bpm: Float?, val start: Long)
+    private class Made(val raw: Lyrics, val with: For, val shown: LyricsFor)
+    private var made: Made? = null
+
+    suspend fun of(s: PlayerState, l: LyricsFor?): LyricsFor? {
+        if (l !is LyricsFor.Found) return l
+        val start = s.track?.id?.let(startOf) ?: -1L
+        val with = For(s.track?.id, s.track?.title, s.track?.durationMs, s.bpm, start)
+        made?.let { if (it.raw === l.lyrics && it.with == with) return it.shown }
+        val shown = withContext(Dispatchers.Default) { NowPlayingWidget.cardLyrics(s, l) { st, r -> shownAs(st, r, start) } } ?: l
+        made = Made(l.lyrics, with, shown)
+        return shown
     }
 }
 

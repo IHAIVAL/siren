@@ -45,7 +45,12 @@ object PlateauRows {
      */
     /** [spread]: the card's face is off and a phone-shaped card spreads its rows ([Classic.Rest.faceOff], 3.6.2). */
     data class Form(val kind: Classic.Form = Classic.Form.BLEED, val h: Float = FULL_H, val cut: Float = 0f, val cover: Boolean = false,
-                    val bare: Boolean = false, val spread: Boolean = false, val volume: Boolean = false) {
+                    val bare: Boolean = false, val spread: Boolean = false, val volume: Boolean = false, val on: On? = null) {
+        /** This card on its way to another one, [k] of it: a tablet's pane between its two forms, itself going to the full window. */
+        data class On(val to: Form, val k: Float)
+        /** Its rows, or the ones between the two it is between, by [rows]. */
+        internal fun rows(rows: (Form) -> Rows): Rows = if (on == null) rows(this) else mix(rows(copy(on = null)), rows(on.to), on.k)
+
         companion object {
             fun of(r: Classic.Rest) = Form(r.form, r.card.h, r.cardCut, r.shortCover, !r.stripOn, r.faceOff, r.volume)
         }
@@ -108,12 +113,13 @@ object PlateauRows {
     fun of(w: Float, sheet: Float, form: Form = Form(), to: Form = form, k: Float = 0f, fold: Float = 0f, compact: Float = 0f, narrow: Float = 0f): Rows {
         val s = sheet.coerceIn(0f, 1f)
         val c = compact.coerceIn(0f, 1f)
-        val f = if (to == form || k <= 0f) classic(w, form) else if (k >= 1f) classic(w, to) else mix(classic(w, form), classic(w, to), k)
+        fun full(x: Form) = x.rows { classic(w, it) }
+        val f = if (to == form || k <= 0f) full(form) else if (k >= 1f) full(to) else mix(full(form), full(to), k)
         val n = narrow.coerceIn(0f, 1f)
-        fun small(x: Form) = mix(compactForm(w, x), narrowForm(w, x), n)
+        fun small(form: Form) = form.rows { x -> mix(compactForm(w, x), narrowForm(w, x), n) }
         val cf = if (c <= 0f) f else if (to == form || k <= 0f) small(form) else if (k >= 1f) small(to) else mix(small(form), small(to), k)
         val a = mix(mix(f, cf, c), folded(w), fold.coerceIn(0f, 1f))
-        return mix(a, mini(w, form), s)
+        return mix(a, form.rows { mini(w, it) }, s)
     }
 
 

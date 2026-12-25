@@ -14,7 +14,8 @@ class PcSpotifyAccount(private val app: PcApp) {
         override val signedIn: Boolean get() = app.auth.loggedIn
         override fun token(): String = app.auth.token()
         override fun expire() = app.auth.expire()
-        override fun refused() { app.main.post { app.auth.logout(); app.browse.refresh++; app.device.signOut() } }
+        /** (401: [com.oneuibook.siren.next.spotify.SpotifyAuth] let the tokens go already; a logout here would hide "sign in again") */
+        override fun refused() { app.main.post { app.browse.refresh++; app.device.signOut() } }
         override fun returned(address: String) {
             runCatching { app.auth.handleRedirect(Uri.parse(address)) }.fold({
                 app.main.post {

@@ -72,7 +72,7 @@ object UpdateNotice {
     /** The job's work: reads the releases off the main thread; [done] on it. */
     internal fun run(c: Context, done: () -> Unit) {
         val ctx = c.applicationContext
-        Updater.check { r, err ->
+        Updater.check(window = false) { r, err ->
             runCatching { if (err == null) found(ctx, r) }
             done()
         }

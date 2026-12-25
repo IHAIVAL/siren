@@ -62,6 +62,31 @@ class BrowseDataTest {
         assertEquals(2, n)
     }
 
+    /**
+     * 12-25, the home's test in the build now and then counted one request too many: a page looks at what is kept, finds it
+     * old, and before it asks another page's question for the same thing is answered. That answer is there: not sent again.
+     */
+    @Test fun anAnswerThatCameWhileAnotherPageLookedIsNotAskedForAgain() {
+        val f = Fixtures("cache_two")
+        val path = "/me/playlists?limit=50"
+        f.ok(path, Fixtures.page(Fixtures.playlist("p1", "A")))
+        val looked = java.util.concurrent.CountDownLatch(1); val answered = java.util.concurrent.CountDownLatch(1)
+        val held = java.util.concurrent.atomic.AtomicBoolean(true)
+        // (the second page stands still at its first look at the clock: how old is what is kept)
+        val s = SpotifyBrowse(f.api, f.dir) {
+            val now = f.clock
+            if (Thread.currentThread().name == "second" && held.compareAndSet(true, false)) { looked.countDown(); answered.await(20, java.util.concurrent.TimeUnit.SECONDS) }
+            now
+        }
+        s.get(path)
+        f.clock += SpotifyBrowse.freshMs(path) + 60_000L
+        f.sent.clear()
+        val second = kotlin.concurrent.thread(name = "second") { s.get(path) }
+        assertTrue(looked.await(20, java.util.concurrent.TimeUnit.SECONDS))
+        s.get(path); answered.countDown(); second.join(20_000)
+        assertEquals(listOf("GET $path"), f.sent.toList())
+    }
+
     @Test fun savedOnlyNeverTouchesTheNetwork() {
         val f = Fixtures("cache2")
         f.ok("/me/albums?limit=50", Fixtures.saved(Fixtures.album("b1", "X", "Y"), key = "album"))
@@ -70,6 +95,23 @@ class BrowseDataTest {
         f.spotify.get("/me/albums?limit=50")
         assertEquals(1, f.spotify.fromSaved { f.spotify.page("/me/albums?limit=50") }.length())
         assertEquals(1, f.sent.size)
+    }
+
+    /**
+     * Found with docs/ALBUM_STUTTER_PLAN.md S3 (user 12-24, 100–454 ms of nothing as an album closes): the recent row reads
+     * from memory while home is composed, and within that looks names up in the kept lists; after the first of these it
+     * was asking Spotify, on the main thread.
+     */
+    @Test fun aReadingWithinAReadingDoesNotEndIt() {
+        val f = Fixtures("cache2b")
+        val seen = listOf(SeenPlace("spotify:playlist:p8", "Mix 8", "https://i.scdn.co/image/p8"), SeenPlace("spotify:playlist:p9", "Mix 9", "https://i.scdn.co/image/p9"))
+        fun recent() = HomeRows.recentPlaces(f.spotify, JSONArray(), seen, 8, "Liked").map { it.title }
+        f.sent.clear()
+        assertEquals(listOf("Mix 8", "Mix 9"), f.spotify.fromMemory { recent() })
+        assertEquals(listOf("Mix 8", "Mix 9"), f.spotify.fromSaved { recent() })
+        assertEquals("asked while only what is kept was to be read", emptyList<String>(), f.sent)
+        recent()
+        assertTrue("and asked again after it", f.sent.any { "p8" in it } && f.sent.any { "p9" in it })
     }
 
     @Test fun keptAnswersSurviveARestart() {

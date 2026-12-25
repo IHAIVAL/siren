@@ -6,6 +6,9 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
+import androidx.compose.ui.graphics.layer.CompositingStrategy
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.layout.LayoutInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import com.oneuibook.siren.next.layout.Box as LBox
@@ -62,6 +65,15 @@ abstract class SmallMotionRig : BehaviourRig() {
     /** Where the node tagged [tag] is drawn, dp. */
     protected fun placeOf(tag: String): LBox? = nodes().lastOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == tag }?.boundsInRoot
         ?.let { LBox(it.left / dd, it.top / dd, it.right / dd, it.bottom / dd) }
+
+    /** Whether the words [says] picks are drawn as part of one picture now: a layer round them is drawn apart. */
+    protected fun pictured(says: (String) -> Boolean): Boolean {
+        fun apart(layer: Any): Boolean = layer.javaClass.declaredFields.filter { it.type == GraphicsLayer::class.java }
+            .any { it.isAccessible = true; (it.get(layer) as GraphicsLayer?)?.compositingStrategy == CompositingStrategy.Offscreen }
+        var at: LayoutInfo? = nodes().firstOrNull { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { says(it.text) } == true }?.layoutInfo
+        while (at != null) { if (at.getModifierInfo().any { i -> i.extra?.let(::apart) == true }) return true; at = at.parentInfo }
+        return false
+    }
 
     // ---- what is drawn
     /** A part of the window as drawn now; looked at in the window's dp. */

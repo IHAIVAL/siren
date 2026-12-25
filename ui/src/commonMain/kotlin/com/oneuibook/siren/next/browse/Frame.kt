@@ -92,7 +92,13 @@ internal val LocalPillPlace = staticCompositionLocalOf<PillPlace?> { null }
 /** How many times page frames and the bottom bar were composed (for the checks that typing and the keyboard don't). */
 internal object Composed {
     @Volatile var pages = 0
+    /** Of [pages], those of a page that was not there before: the others are composed again. */
+    @Volatile var made = 0
     @Volatile var bars = 0
+    /** Pictures of the bottom bar drawn: the music bar's and the tabs'. */
+    @Volatile var barsDrawn = 0
+    /** Steps of home's glow drawn. */
+    @Volatile var breaths = 0
 }
 
 /**
@@ -132,6 +138,7 @@ internal fun PageFrame(
     content: LazyListScope.() -> Unit,
 ) {
     androidx.compose.runtime.SideEffect { Composed.pages++ }
+    androidx.compose.runtime.DisposableEffect(Unit) { Composed.made++; onDispose { } }
     val look = LocalLook.current
     val head = LocalPageHead.current
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + head.room
@@ -176,7 +183,7 @@ internal fun PageFrame(
         val headTop = (if (fullBleed) 0.dp else top + if (root) 14.dp else 64.dp) + (if (pin != null) pinTop else 0.dp)
         val headStart = if (pin != null) pinStart else 0.dp
         val room = remember(padding, headTop, headStart) { FootPadding(PaddingValues(top = headTop, start = headStart)) { padding.calculateBottomPadding() + 24.dp } }
-        LazyColumn(Modifier.pageStart(head).fillMaxSize().then(if (pullConn != null) Modifier.nestedScroll(pullConn) else Modifier)
+        LazyColumn(Modifier.pageStart(head).fillMaxSize().rowsTimed().then(if (pullConn != null) Modifier.nestedScroll(pullConn) else Modifier)
             .graphicsLayer { translationY = pull.shown.value * 0.65f }, state = state,
             contentPadding = room,
             cacheWindow = PAGE_CACHE) {
@@ -270,6 +277,14 @@ internal fun Modifier.pageStart(head: PageHead): Modifier {
 }
 
 val LocalPageHead = staticCompositionLocalOf { PageHead() }
+
+/** The page's rows made and laid out, for the frame record. */
+private fun Modifier.rowsTimed(): Modifier = layout { m, c ->
+    val t = com.oneuibook.siren.next.ci.FrameStats.begin("page.rows")
+    val p = m.measure(c)
+    com.oneuibook.siren.next.ci.FrameStats.end("page.rows", t)
+    layout(p.width, p.height) { p.place(0, 0) }
+}
 
 internal const val TAG_AVATAR = "page_avatar"
 

@@ -15,6 +15,8 @@ pub(crate) struct Stream {
     pub frames: Frames,
     /// Frames a second; the mixer plays only what is at its own.
     pub rate: u32,
+    /// They are the song's own, as they were decoded; false: made for another rate.
+    pub own: bool,
     /// The place of the first frame in the song (µs).
     pub start_us: u64,
     /// Which seek it answers.
@@ -226,6 +228,8 @@ pub struct Filled {
     pub rate: u32,
     /// Something plays, or waits for its samples.
     pub playing: bool,
+    /// Every frame is the sample of one song as it was decoded: nothing was changed, added or left out here.
+    pub plain: bool,
 }
 
 pub struct Mixer {
@@ -276,10 +280,12 @@ impl Mixer {
         }
         let out = self.out.load(Relaxed);
         let mut busy = n == 0;
+        let mut plain = n > 0;
         if n > 0 {
             for t in &mut self.tails {
                 if let Some(tail) = t {
                     busy = true;
+                    plain = false;
                     if !tail.mix(buf, self.rate) && self.done.space() > 0 {
                         let _ = self.done.push(Done::Stream(t.take().expect("just seen").stream));
                     }
@@ -287,6 +293,8 @@ impl Mixer {
             }
             // (a song that ends hands over to the one after it, wherever that is in the list)
             let mut from = [0; SLOTS];
+            // (as far as one song after the other fills the block)
+            let mut filled = 0;
             let mut todo: u32 = (1 << SLOTS) - 1;
             while todo != 0 {
                 let i = todo.trailing_zeros() as usize;
@@ -297,8 +305,15 @@ impl Mixer {
                     continue;
                 }
                 busy = true;
-                let end = s.mix(buf, from[i], out, rate);
-                let Some(end) = end else { continue };
+                let m = s.mix(buf, from[i], out, rate);
+                if m.frames > 0 {
+                    plain &= m.plain && from[i] == filled;
+                    filled += m.frames;
+                }
+                if !m.over {
+                    continue;
+                }
+                let end = from[i] + m.frames;
                 let next = s.next.take();
                 let Some(j) = next.and_then(|id| self.find(id)) else {
                     continue;
@@ -311,13 +326,15 @@ impl Mixer {
                     todo |= 1 << j;
                 }
             }
-            self.limit(buf);
+            let limited = self.limit(buf);
+            plain &= filled == n && !limited;
             self.out.store(out + n as u64, Release);
         }
         Filled {
             frames: n,
             rate: self.rate,
             playing: busy,
+            plain,
         }
     }
 
@@ -452,12 +469,13 @@ impl Mixer {
         }
     }
 
-    /// Keeps the sum inside what an output can play. A song at its own level or under it passes as it is.
-    fn limit(&mut self, buf: &mut [f32]) {
+    /// Keeps the sum inside what an output can play; true when it had to. A song at its own level or under it passes as
+    /// it is.
+    fn limit(&mut self, buf: &mut [f32]) -> bool {
         const BLOCK: usize = 64;
         const BLOCKS: usize = 16;
         if self.limit >= 1.0 && buf.iter().all(|s| s.abs() <= 1.0) {
-            return;
+            return false;
         }
         // (down over the block before a peak, up again over half a second)
         let up = 2.0 / self.rate as f32;
@@ -480,7 +498,18 @@ impl Mixer {
             }
             self.limit = g;
         }
+        true
     }
+}
+
+/// What [`Slot::mix`] added.
+#[derive(Default)]
+struct Mixed {
+    frames: usize,
+    /// As they were decoded.
+    plain: bool,
+    /// The song ended with them.
+    over: bool,
 }
 
 impl Slot {
@@ -515,12 +544,12 @@ impl Slot {
         self.told.playing.store(false, Release);
     }
 
-    /// Adds the song's next frames to `buf` from frame `from` on; answers where it ended when it did.
-    fn mix(&mut self, buf: &mut [f32], from: usize, out: u64, rate: u32) -> Option<usize> {
-        let st = self.stream.clone()?;
-        if st.rate != rate {
-            return None;
-        }
+    /// Adds the song's next frames to `buf` from frame `from` on.
+    fn mix(&mut self, buf: &mut [f32], from: usize, out: u64, rate: u32) -> Mixed {
+        let mut did = Mixed::default();
+        let Some(st) = self.stream.clone().filter(|st| st.rate == rate) else {
+            return did;
+        };
         let want = buf.len() / 2 - from;
         // (looked at first: what is there after it was set is all there will be)
         let over = st.over.load(Acquire);
@@ -528,7 +557,7 @@ impl Slot {
         let edge = frames(rate, EDGE_MS);
         if !self.running {
             if !over && there < frames(rate, REFILL_MS) as usize {
-                return None;
+                return did;
             }
             self.running = true;
             let song_us = self.place.now_us();
@@ -551,6 +580,7 @@ impl Slot {
         let n = want
             .min(there)
             .min(if pausing { self.gate.left as usize } else { usize::MAX });
+        did.frames = n;
         let dst = &mut buf[from * 2..];
         let still = self.gain[0].left == 0
             && self.gain[1].left == 0
@@ -560,6 +590,7 @@ impl Slot {
         if still {
             let [l, r] = self.levels();
             if l == 1.0 && r == 1.0 {
+                did.plain = st.own;
                 st.frames.take(n, |i, a, b| {
                     dst[i * 2] += a;
                     dst[i * 2 + 1] += b;
@@ -591,23 +622,19 @@ impl Slot {
         self.told.write(self.place);
         if pausing && (self.gate.left == 0 || dry) {
             self.stop();
-            return None;
-        }
-        if dry {
+        } else if dry {
             self.running = false;
-            return None;
-        }
-        if over && n == there {
+        } else if over && n == there {
             if st.turn != self.told.turn.load(Acquire) {
                 // (sent elsewhere by then: not the song's end)
                 self.running = false;
-                return None;
+                return did;
             }
             self.stop();
             self.told.ended.store(out + (from + n) as u64, Release);
-            return Some(from + n);
+            did.over = true;
         }
-        None
+        did
     }
 }
 

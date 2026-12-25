@@ -66,6 +66,8 @@ import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.spotify.ApiError
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
 import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.state.Track
+import com.oneuibook.siren.next.state.TrackId
 import com.oneuibook.siren.next.ui.LocalMenus
 import com.oneuibook.siren.next.ui.MenuEntry
 import com.oneuibook.siren.next.ui.PlayerMotion
@@ -311,8 +313,14 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
             val now = app.store.value.track?.takeIf { t -> t.id.local == it.id }
             // (a YouTube Music row's line says more than who sings it)
             val by = if (com.oneuibook.siren.next.ytm.Ytm.isYtm(it)) it.artistName.ifEmpty { it.subtitle } else it.subtitle
-            app.sharing = ShareJob(it.title, by, it.bigImage ?: it.image, now, link = link)
+            app.sharing = ShareJob(it.title, by, it.bigImage ?: it.image, now, link = link, song = now ?: songOf(it, by))
             return true
+        }
+
+        /** [it] as the player would have it, by [by]; null: not a song. */
+        private fun songOf(it: BrowseItem, by: String): Track? {
+            val source = if (it.isTrack) Source.SPOTIFY else if (isYtmSong(it)) Source.YTM else return null
+            return Track(TrackId.of(source, it.id), it.title, by, it.albumName, it.durationMs, it.bigImage ?: it.image)
         }
 
         private fun pictured(it: BrowseItem) = it.isTrack || isYtmSong(it) || it.type in setOf("album", "playlist", com.oneuibook.siren.next.ytm.Ytm.TYPE_ALBUM, com.oneuibook.siren.next.ytm.Ytm.TYPE_PLAYLIST)

@@ -160,8 +160,12 @@ class PcAppTest {
         spotify.heard(listOf("token"))
         account.token = { throw ApiError(503, "busy") }
         spotify.heard(listOf("token"))
+        // (the developer app was refused, not the user)
+        account.token = { throw ApiError(400, "token 400 Invalid client", "invalid_client") }
+        spotify.heard(listOf("token"))
         assertEquals(0, account.refusals)
-        account.token = { throw ApiError(400, "Refresh token revoked", "invalid_grant") }
+        // (a refresh token Spotify takes no more, as SpotifyAuth says it)
+        account.token = { throw ApiError(401, "not logged in", "login") }
         spotify.heard(listOf("token"))
         assertEquals(1, account.refusals)
         assertEquals(SpotifyPc.Step.SIGNED_OUT, spotify.step)

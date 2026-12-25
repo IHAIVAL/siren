@@ -34,5 +34,12 @@ object EventLogs {
     /** b83 item 12: output picks on this phone and what came of them, by kind only (never a Bluetooth device's name). */
     val output = RingLog()
 
+    /** 통합 모드: the last songs looked for on another source, and what came of it (song names; nothing of the account). */
+    val elsewhere = RingLog()
+
+    /** [title], [from] whose id or source it is, was looked for on [on]; [found]: the player's id of it there, null when it has none. */
+    fun looked(title: String, from: String, on: String, found: String?) =
+        elsewhere.add("'" + title.take(40) + "' (" + from.substringBefore(':') + ") on " + on + ": " + (found ?: "not there"))
+
     fun device(type: String?, id: String?): String = (type?.ifEmpty { null } ?: "?") + "/" + (id?.take(4) ?: "-")
 }

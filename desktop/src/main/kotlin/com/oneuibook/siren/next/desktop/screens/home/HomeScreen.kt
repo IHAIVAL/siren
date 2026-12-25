@@ -30,6 +30,7 @@ import com.oneuibook.siren.next.browse.BrowseItem
 import com.oneuibook.siren.next.browse.BrowseMode
 import com.oneuibook.siren.next.browse.BrowseModel
 import com.oneuibook.siren.next.browse.FROM_FEED
+import com.oneuibook.siren.next.browse.FROM_SPOTIFY
 import com.oneuibook.siren.next.browse.FeedPicks
 import com.oneuibook.siren.next.browse.HOME_ARTISTS
 import com.oneuibook.siren.next.browse.HomeRows
@@ -38,9 +39,11 @@ import com.oneuibook.siren.next.browse.Items
 import com.oneuibook.siren.next.browse.LibraryRow
 import com.oneuibook.siren.next.browse.Loaded
 import com.oneuibook.siren.next.browse.LocalPages
+import com.oneuibook.siren.next.browse.MixRow
 import com.oneuibook.siren.next.browse.RECENT_HOME
 import com.oneuibook.siren.next.browse.RecapStore
 import com.oneuibook.siren.next.browse.Route
+import com.oneuibook.siren.next.browse.SirenMix
 import com.oneuibook.siren.next.browse.SpotifyHome
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.browse.UnifiedHome
@@ -161,8 +164,8 @@ private fun HomeUse.Every() {
     // (what the rows of several sources were read for)
     val who = "${if (spotify) profile?.id.orEmpty() else "-"}|${account?.name ?: "-"}"
     val picks = home.picks
-    val mixes = if (UnifiedRow.MIXES in rows) rememberRow(m, home.mixesKept, who, listOf(m.refresh, files?.loaded, UnifiedPicks.day())) { picks.mixes(app) } else null
-    val theirs = if (spotify && (UnifiedRow.MIXES in rows || UnifiedRow.LISTS in rows)) rememberSpotifyHome(m, who) else SpotifyHome.NONE
+    val mixes = if (UnifiedRow.AGAIN in rows) rememberRow(m, home.mixesKept, who, listOf(m.refresh, files?.loaded, UnifiedPicks.day())) { picks.mixes(app) } else null
+    val theirs = if (spotify && rows.any { it in FROM_SPOTIFY }) rememberSpotifyHome(m, who) else SpotifyHome.NONE
     val explore = if (account != null && UnifiedRow.NEW_MUSIC in rows) YtmHome.rememberNewMusic(m.refresh).feed else null
     val fresh = if (UnifiedRow.NEW_MUSIC in rows) rememberRow(m, home.newKept, who, listOf(m.refresh, explore)) { picks.newMusic(explore) } else null
     val likely = if (UnifiedRow.LIKELY in rows) rememberRow(m, home.artistsKept, who, listOf(m.refresh, put, feed == null)) { picks.artists(app, put, it && (account == null || feed != null)) } else null
@@ -194,8 +197,10 @@ private fun HomeUse.Every() {
                 val line = stringResource(R.string.nav_shared)
                 Cards(stringResource(r.title), rememberRow(m, home.playlistsKept, who, listOf(m.refresh, version)) { home.playlists(line, it) }) { Keeps.open(app, Keeps.PLAYLISTS) }
             }
-            UnifiedRow.MIXES -> if (mixes?.isEmpty() != true || put.mixes.isNotEmpty() || theirs.made.isNotEmpty())
-                item(key = r.id) { Mixes(stringResource(r.title), mixes, remember(put, theirs) { picks.mixesOf(put, theirs) }) }
+            UnifiedRow.MIXES -> if (put.mixes.isNotEmpty() || theirs.made.isNotEmpty())
+                item(key = r.id) { Mixes(stringResource(r.title), emptyList(), remember(put, theirs) { picks.mixesOf(put, theirs) }) }
+            UnifiedRow.AGAIN -> if (mixes?.isEmpty() != true || theirs.again.isNotEmpty())
+                item(key = r.id) { Mixes(stringResource(r.title), mixes, remember(theirs) { listOf(theirs.again) }) }
             UnifiedRow.MOODS -> feed?.chips?.takeIf { it.isNotEmpty() }?.let { l -> item(key = r.id) { WordsRow(stringResource(r.title), l.map { it.title to { m.open(Route.Listing(it.title, YtmHome.kind(it))) } }) } }
             UnifiedRow.LISTS -> picks.lists(put, theirs).takeIf { it.isNotEmpty() }?.let { l -> item(key = r.id) { Cards(stringResource(r.title), l) } }
             UnifiedRow.NEW_MUSIC -> if (fresh?.isNotEmpty() == true) item(key = r.id) { Cards(stringResource(r.title), fresh) }
@@ -234,6 +239,11 @@ private fun HomeUse.OfSpotify() {
     val prefs = m.homePrefs
     val order = prefs.order()
     val first = order.first() == "recent" && prefs.on("recent")
+    // (the two rows of mixes, as the phone's Spotify home has them)
+    val profile by m.profile.collectAsState()
+    val who = "spotify:" + profile?.id.orEmpty()
+    val theirs = if (on && MixRow.entries.any { prefs.on(it.id) }) rememberSpotifyHome(m, who) else SpotifyHome.NONE
+    val mixes = if (on && prefs.on(MixRow.AGAIN.id)) rememberRow(m, m.unifiedHome.mixesKept, who, listOf(m.refresh, UnifiedPicks.day())) { m.unifiedHome.picks.mixes(app, Source.SPOTIFY) } else null
     ScrollPage {
         head(this@OfSpotify, on && first)
         if (!on) { welcome(this@OfSpotify, Source.SPOTIFY); return@ScrollPage }
@@ -241,6 +251,11 @@ private fun HomeUse.OfSpotify() {
         var user = 0
         for (s in specs) {
             if (s is com.oneuibook.siren.next.browse.Shelf) { item(key = s.key) { OfApi(s) }; continue }
+            if (s is MixRow) {
+                val (own, others) = if (s == MixRow.MADE) emptyList<SirenMix>() to theirs.made else mixes to theirs.again
+                if (own?.isEmpty() != true || others.isNotEmpty()) item(key = s.id) { Mixes(stringResource(s.title), own, remember(others) { listOf(others) }) }
+                continue
+            }
             val key = order[user++]
             if (prefs.on(key)) item(key = "u:$key") {
                 when (key) {

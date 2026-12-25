@@ -2,11 +2,6 @@ package com.oneuibook.siren.next.browse
 
 import android.provider.Settings
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -238,11 +233,12 @@ internal const val TAG_RETRY = "load_retry"
 
 /**
  * A horizontal row of cards: page margin 20dp at the start, the gap after each card (old Widgets.rail, gap = spacing + 4).
- * [scaled] (only the rails that ask for it: Spotify home's album and playlist rows, the device's albums), with the
- * system's animations on: the cards fold in at the rail's right edge as Cider's shelves do (user 12-13, measured from
- * the user's Cider recording, [RailGeometry]): every card [cardDp] wide, except near the right edge, where a card is
- * laid out narrower the closer its left edge comes to it, at its full height (the cover cropped, not squeezed), and the
- * cards after it close up behind it with the same gap. See [FoldingRail].
+ * [scaled] (only the rails that ask for it: Spotify home's album and playlist rows, the device's albums and, user 12-24
+ * "앨범 스크롤할때 늘어나는 그게 없음", the unified home's rows of covers; since 12-25 those of YouTube Music's home and an
+ * artist's releases too), with the system's animations on: the cards fold in at the rail's right edge as Cider's
+ * shelves do (user 12-13, measured from the user's Cider recording, [RailGeometry]): every card [cardDp] wide, except
+ * near the right edge, where a card is laid out narrower the closer its left edge comes to it, at its full height (the
+ * cover cropped, not squeezed), and the cards after it close up behind it with the same gap. See [FoldingRail].
  * Let go, every rail comes to rest with a card on the page margin, or at its end ([RailSnap]).
  */
 @Composable
@@ -481,7 +477,7 @@ fun aheadOf(uri: String): YtmFallback.Ahead {
     val v = YtmFallback.changes.collectAsState().value
     val ctx = LocalContext.current
     val a = remember(uri, v) { YtmFallback.ahead(uri, YtmFallback.on(ctx.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE)), android.os.SystemClock.elapsedRealtime()) }
-    if (a == YtmFallback.Ahead.LOOKING) LaunchedEffect(uri) { YtmFallback.wanted(uri)?.let { w -> YtmFallback.finder?.invoke(w) } }
+    if (a == YtmFallback.Ahead.LOOKING) PageEffect(uri) { YtmFallback.wanted(uri)?.let { w -> YtmFallback.finder?.invoke(w) } }
     return a
 }
 
@@ -673,7 +669,7 @@ fun TrackColumns(items: List<BrowseItem>, liked: (BrowseItem) -> Boolean, play: 
                             val shape = RoundedCornerShape(22.dp)
                             // (2.5.1 A-2, design C: on home the card is the bottom bar's frosted glass, its rim the glass's;
                             // same corners and size; elsewhere as it was)
-                            val face = if (back != null) Modifier.frosted(back, shape, look.dark, shadow = 0f)
+                            val face = if (back != null) Modifier.frosted(back, shape, look.dark, shadow = 0f, part = com.oneuibook.siren.next.look.Without.CARD_GLASS)
                                 else Modifier.background(look.card, shape).border(0.6.dp, if (look.dark) Color(0x18FFFFFF) else Color(0x0E000000), shape)
                             Column(Modifier.width(colW.dp).testTag(TAG_TRACK_COL).then(face)
                                 .padding(vertical = 4.dp)) {
@@ -762,15 +758,20 @@ fun MessageCard(icon: BIcon, message: String, button: String? = null, onClick: (
     }
 }
 
+/** The way to sign in to Spotify where a page has nothing without it: [first] for who never did, or why it is asked again. */
+@Composable
+fun SpotifyCard(m: BrowseModel, a: BrowseActions, first: Int) =
+    MessageCard(BIcon.PROFILE, stringResource(if (m.auth?.lapsed == true) R.string.connect_again else first), stringResource(R.string.connect_spotify), a::login)
+
 /** A turning arc while a list loads (old Spinner), [heightDp] tall. */
 @Composable
 fun Spinner(heightDp: Int = 120) {
     val look = LocalLook.current
-    val t = rememberInfiniteTransition(label = "spin")
-    val a by t.animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Restart), label = "spin")
+    val clock = rememberPageClock()
+    val turn = remember { Turn(clock, 900) }
     Box(Modifier.fillMaxWidth().height(heightDp.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(26.dp)) {
-            drawArc(look.text3, a, 270f, false, style = Stroke(2.6.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+            drawArc(look.text3, turn.value * 360f, 270f, false, style = Stroke(2.6.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
         }
     }
 }

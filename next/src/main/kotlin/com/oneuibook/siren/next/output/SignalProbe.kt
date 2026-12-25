@@ -80,6 +80,8 @@ class SignalProbe(private val app: SirenApp) {
         val spec = if (kind == Kind.BLUETOOTH) runCatching { AudioInfo.current(app, route?.takeIf { it.kind == kind }) }.getOrNull() else null
         val wired = devs.filter { LocalRoutes.kindOf(it.type).let { k -> k == Kind.USB || k == Kind.WIRED } }.map(::wired)
         return song.copy(engine = engine, trackHz = if (engine == SignalFacts.Engine.CORE) hz else 0, volume = volume(to),
+            opened = if (engine == SignalFacts.Engine.CORE) HardwareOut.now(MEASURE_MS) else null,
+            untouched = if (engine == SignalFacts.Engine.CORE) SongOut.untouched() else null, lossless = WiredLossless.state.value,
             mixerHz = if (there) runCatching { AudioTrack.getNativeOutputSampleRate(AudioManager.STREAM_MUSIC) }.getOrDefault(0).coerceAtLeast(0) else 0,
             out = SignalFacts.Out(kind, spec?.deviceName?.ifEmpty { null } ?: to?.takeIf { kind != Kind.THIS_PHONE }?.productName?.toString()?.trim() ?: route?.name.orEmpty(),
                 spec?.formatLine(" " + app.getString(com.oneuibook.siren.next.R.string.badge_est)).orEmpty(), to?.id ?: 0),
@@ -89,8 +91,9 @@ class SignalProbe(private val app: SirenApp) {
 
     private fun volume(to: AudioDeviceInfo?): SignalFacts.Volume? = runCatching {
         val i = am.getStreamVolume(AudioManager.STREAM_MUSIC)
-        SignalFacts.Volume(i, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC),
-            to?.let { d -> runCatching { am.getStreamVolumeDb(AudioManager.STREAM_MUSIC, i, d.type) }.getOrNull()?.takeIf { !it.isNaN() } }, am.isVolumeFixed)
+        val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        fun told(step: Int) = to?.let { d -> runCatching { am.getStreamVolumeDb(AudioManager.STREAM_MUSIC, step, d.type) }.getOrNull() }
+        SignalFacts.Volume(i, max, SignalPath.db(told(i), told(max)), am.isVolumeFixed)
     }.getOrNull()
 
     private fun wired(d: AudioDeviceInfo): SignalFacts.Wired {
@@ -113,14 +116,17 @@ class SignalProbe(private val app: SirenApp) {
     /** Empty when the phone does not say (an answer the page must do without, not fall over). */
     private fun numbers(ask: () -> IntArray): List<Int> = runCatching { ask().toList() }.getOrDefault(emptyList())
 
-    @RequiresApi(34)
-    private fun offer(a: AudioMixerAttributes): SignalFacts.Offer = a.format.let { f: AudioFormat ->
-        SignalFacts.Offer(f.sampleRate, f.encoding, f.channelCount, a.mixerBehavior == AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT)
-    }
-
     companion object {
         /** Tests: made-up facts (null in the app). */
         @Volatile internal var test: SignalFacts? = null
+
+        /** The page looks every second; what the output was opened with is asked less often. */
+        private const val MEASURE_MS = 3000L
+
+        @RequiresApi(34)
+        internal fun offer(a: AudioMixerAttributes): SignalFacts.Offer = a.format.let { f: AudioFormat ->
+            SignalFacts.Offer(f.sampleRate, f.encoding, f.channelCount, a.mixerBehavior == AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT)
+        }
 
         private val MUSIC = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
     }
