@@ -3,12 +3,18 @@ package com.oneuibook.siren.next.ui
 
 import androidx.compose.runtime.Composer
 import androidx.compose.runtime.CompositionTracer
+import com.oneuibook.siren.next.art.TrackArtStore
+import com.oneuibook.siren.next.lyrics.LyricsFor
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.util.concurrent.Executors
 
 /**
  * docs/STUTTER_ROUND3_PLAN.md U1 (3.18.0's frame record: 29 to 39 % of the refreshes missed while the lyrics came and went,
@@ -91,5 +97,57 @@ class CiderMotionComposedTabletTest : ComposedRig() {
             "to the full window" to { motion.run(motion.expand, 1f) }, "back beside the pages" to { motion.run(motion.expand, 0f) })
         // (the shade behind the lyric line goes with the line's own rise there, in a scope of its own: 12)
         ways("sheet up" to { motion.toggleSheet() }, "sheet down" to { motion.toggleSheet() }, most = 12)
+    }
+}
+
+/**
+ * What comes in for another song (12-26: QueueAheadTest found the whole player composed on a finger's first frames now and then,
+ * as the next song's cover was ready): the player is composed for the song it shows.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "ko-w391dp-h960dp-mdpi")
+class CiderMotionComposedOthersTest : PlayerRig() {
+    /** A cover whose address says so never comes. */
+    override fun hook(dir: File) {
+        val png = java.io.ByteArrayOutputStream().also { cover().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        app.art = TrackArtStore(File(dir, "art2").apply { mkdirs() }, Executors.newSingleThreadExecutor()) { if ("never" in it) null else png }
+        app.art.follow(app.store.value)
+    }
+
+    @Test fun anotherSongsCoverAndLyricsComposeNoPlayer() {
+        drawn = false; open(40, 391f, 960f, 1f, at = 20 * 60_000L + 2_000, ms = 40 * 60_000L)
+        rest()
+        var player = 0; var on = false
+        Composer.setTracer(object : CompositionTracer {
+            override fun isTraceInProgress() = on
+            override fun traceEventStart(key: Int, dirty1: Int, dirty2: Int, info: String) { if (".PlayerScreen (" in info) player++ }
+            override fun traceEventEnd() {}
+        })
+        val cover = track(41, 200_000); val sung = track(42, 200_000)
+        on = true
+        app.art.want(cover)
+        app.lyrics.follow(app.store.value.copy(upNext = listOf(sung)))
+        val until = System.currentTimeMillis() + 10_000
+        while ((cover.id !in app.art.ready.value || app.lyrics.lyrics.value[sung.id] !is LyricsFor.Found) && System.currentTimeMillis() < until) settle(5)
+        settle(60)
+        on = false
+        assertTrue("they came", cover.id in app.art.ready.value && app.lyrics.lyrics.value[sung.id] is LyricsFor.Found)
+        assertEquals("the player is composed for them", 0, player)
+        // (and it is where its own song's change)
+        on = true; app.store.update { it.copy(playback = it.playback.copy(playing = false)) }; settle(5); on = false
+        assertTrue("the trace sees the player", player > 0)
+    }
+
+    /** The song is shown without its cover once the wait for that is over, though nothing else changes then. */
+    @Test fun aCoverThatNeverComes() {
+        drawn = false; open(40, 391f, 960f, 1f, at = 2_000, ms = 40 * 60_000L)
+        rest()
+        app.store.update { it.copy(track = track(7, 200_000).copy(title = "커버 없는 곡 7", artUrl = "https://example.invalid/never.png"), playback = it.playback.copy(playing = false)) }
+        // (the window's clock first, the wall's after it: the wait is the latter's)
+        settle(200); rest()
+        val texts = all(root(act.window.decorView)!!.semanticsOwner.rootSemanticsNode)
+            .flatMap { n -> n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.Text) { null }.orEmpty().map { it.text } }
+        assertTrue("shown: $texts", "커버 없는 곡 7" in texts)
     }
 }

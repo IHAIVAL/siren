@@ -123,8 +123,12 @@ fun PlayerScreen(
     pages: @Composable (Modifier, Float) -> Unit,
 ) {
     val s by app.store.state.collectAsState()
+    // (read where the player is composed of the playing song alone: the next songs' covers and lyrics come in one by one, at
+    // any moment, a movement's among them, and each made the whole player anew)
     val ready by app.art.ready.collectAsState()
     val found by app.lyrics.lyrics.collectAsState()
+    val readyHere by live { s.track?.let { ready[it.id] } }
+    val foundHere by live { s.track?.let { found[it.id] } }
     var shown by remember { mutableStateOf(ShownTrack.Shown(null, null)) }
     var since by remember { mutableLongStateOf(0L) }
     var lastId by remember { mutableStateOf<TrackId?>(null) }
@@ -144,7 +148,11 @@ fun PlayerScreen(
     }
     lastTrack = s.track
     if (s.upNext.firstOrNull()?.id != s.track?.id) lastNext = s.upNext.firstOrNull()?.id
-    shown = ShownTrack.pick(s.track, shown, ready, since, now)
+    // (a cover that does not come: the song is shown without it once the wait is over, whether anything else composes then or not)
+    var waited by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(s.track?.id) { kotlinx.coroutines.delay(ShownTrack.WAIT_MS); if (shown.track?.id != s.track?.id) waited++ }
+    waited
+    shown = ShownTrack.pick(s.track, shown, s.track?.let { t -> readyHere?.let { mapOf(t.id to it) } }.orEmpty(), since, now)
     val kind = WindowKind.of(win)
     val alone = row != null
     /** The player has a place beside the pages. */
@@ -299,7 +307,7 @@ fun PlayerScreen(
         val firstOpen by live { motion.lyrics.targetValue > 0.5f || motion.sheet.targetValue > 0.5f }
         androidx.compose.runtime.LaunchedEffect(panes, firstOpen) { if (!panes || !firstOpen) motion.dropSecond() else motion.arrived() }
     }
-    val raw = (s.track?.let { found[it.id] } as? LyricsFor.Found)?.lyrics?.takeIf { shown.track?.id == s.track?.id }
+    val raw = (foundHere as? LyricsFor.Found)?.lyrics?.takeIf { shown.track?.id == s.track?.id }
     // (old Lyrics.forDisplay: another version's synced lyrics timed for this recording, under a note, LyricsBorrow)
     val marked = app.lyricOffsets.startOf(s.track?.id)
     val borrowNote = androidx.compose.ui.res.stringResource(R.string.lyr_other_version_timed)
@@ -308,7 +316,7 @@ fun PlayerScreen(
     }
     // (b83 item 13: the lyrics of the song shown, while there are no lines: still looked for, or none found; else null)
     val waiting: LyricsFor? = if (words != null) null
-        else s.track?.takeIf { shown.track?.id == it.id }?.let { found[it.id] }?.takeIf { it == LyricsFor.Looking || it == LyricsFor.None }
+        else s.track?.takeIf { shown.track?.id == it.id }?.let { foundHere }?.takeIf { it == LyricsFor.Looking || it == LyricsFor.None }
     // (b83 item 6: where the preview's line starts being drawn, px from its box's top; the album side ends over it)
     val previewTop = remember { androidx.compose.runtime.mutableFloatStateOf(Float.NaN) }
     val pos = { s.playback.positionAt(android.os.SystemClock.elapsedRealtime()) }
@@ -633,7 +641,8 @@ fun PlayerScreen(
             app.myMotion.keepBack(before)
         }
         // (a video's still is its cover's own picture: there once that is)
-        androidx.compose.runtime.LaunchedEffect(nearClips.map { it.file }, nearSongs.count { app.videos.has(it) && it.id in ready }) { clipShow.prime(nearClips.distinctBy { it.file }) }
+        val nearStills by live { nearSongs.count { app.videos.has(it) && it.id in ready } }
+        androidx.compose.runtime.LaunchedEffect(nearClips.map { it.file }, nearStills) { clipShow.prime(nearClips.distinctBy { it.file }) }
         // (b68 J1: the song came by a slide, its face already in its place: see ClipShow.set)
         val slidIn = moves.holdFor != null && shownId != moves.holdFor
         // (b68 D1–D7, user's card "저절로 넘어갈 때만": a change without a slide dissolves the leaving stage into the new
@@ -745,7 +754,7 @@ fun PlayerScreen(
         // (on the tablet's third lines the page with that ground is the one at 1/3, wherever the pane rests)
         val restShare = snapsNow.firstOrNull() ?: shareStood
         val shareMoves by live { if (snapsNow.isNotEmpty()) shareNow() !in snapsNow else shareNow() != shareStood || wideHeld != null }
-        androidx.compose.runtime.LaunchedEffect(ready, ownArt, win, restShare, alone, looks.strip, looks.plateauFace, looks.volumeBar) {
+        Own { androidx.compose.runtime.LaunchedEffect(ready, ownArt, win, restShare, alone, looks.strip, looks.plateauFace, looks.volumeBar) {
             val shownArt = shownId?.let { ready[it] }
             val covers = (listOfNotNull(ownArt) + ready.values).map { it.cover }
             for (e in if (splits) listOf(0f, 1f) else listOf(0f)) {
@@ -756,7 +765,7 @@ fun PlayerScreen(
                 for (a in covers) com.oneuibook.siren.next.look.Poured.ahead(a, android.graphics.RectF(p.l, p.t, p.r, p.b), android.graphics.RectF(c.l, c.t, c.r, c.b),
                     next = a !== ownArt?.cover && a !== shownArt?.cover)
             }
-        }
+        } }
         // (docs/STUTTER_ROUND3_PLAN.md §9: the places the pane rests in beside the pages and over them. On the way from one to
         // the next the background is those two's, look/Stage.rests; the one not stood in is made while nothing moves)
         // (without third lines the pane rests anywhere: between two such places it has a background for each shape, as before)
@@ -769,9 +778,10 @@ fun PlayerScreen(
             val beside = androidx.compose.runtime.derivedStateOf { places.map { i -> at(i, panels.value).let { l -> val c = if (l.shape != 1f) l.picture else l.cover; c.l - l.content.l to l.content.r - c.r } } }
             PaneRests(places.map { at(it, com.oneuibook.siren.next.state.Progress(open = 1f)).content }) { beside.value[it] }
         }
-        androidx.compose.runtime.LaunchedEffect(shownId?.let { ready[it] }, ownArt, rests, themeDark, d.density) {
+        val shownReady by live { shownId?.let { ready[it] } }
+        androidx.compose.runtime.LaunchedEffect(shownReady, ownArt, rests, themeDark, d.density) {
             com.oneuibook.siren.next.look.Moving.rest()
-            for (a in listOfNotNull(shownId?.let { ready[it] }, ownArt)) for (r in rests.boxes)
+            for (a in listOfNotNull(shownReady, ownArt)) for (r in rests.boxes)
                 com.oneuibook.siren.next.look.MusicBackgroundEffect.request(null, a.cover, Math.round(r.w * d.density), Math.round(r.h * d.density), d.density, themeDark, {})
         }
         val pourMoves by live { shareMoves || motion.expand.value > 0f && motion.expand.value < 1f }
@@ -1332,7 +1342,7 @@ fun PlayerScreen(
             // (b42: the song taken when the pull began, its whole art where it is made, its cover's picture where only
             // that is read yet; the dim square only where nothing of it is there)
             if (!landed && moves.dir != 0 && (sw != 0f || moves.holdFor != null)) {
-                val inArt = moves.incoming?.let { ready[it.id] }
+                val inArt by live { moves.incoming?.let { ready[it.id] } }
                 // (in the 1:1:1's column: beside the cover there, inside the column and melting out at its edge as the cover does)
                 val column = st?.takeIf { columnPaged() }
                 val dx = sw + (column?.w ?: o.w) * (if (moves.dir > 0) 1f else -1f)

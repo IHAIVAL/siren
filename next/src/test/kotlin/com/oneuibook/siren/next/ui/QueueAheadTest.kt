@@ -26,6 +26,8 @@ import com.oneuibook.siren.next.art.TrackArtStore
 import com.oneuibook.siren.next.browse.Images
 import com.oneuibook.siren.next.layout.Insets
 import com.oneuibook.siren.next.layout.WindowSpec
+import com.oneuibook.siren.next.lyrics.LyricsFor
+import com.oneuibook.siren.next.lyrics.LyricsStore
 import com.oneuibook.siren.next.settings.Looks
 import com.oneuibook.siren.next.state.ContextKind
 import com.oneuibook.siren.next.state.PlayContext
@@ -84,8 +86,10 @@ class QueueAheadTest {
         Images.fetch = { png }
         Looks.setCanvas(app.getSharedPreferences("siren", Context.MODE_PRIVATE), CanvasStore.Mode.OFF)
         app.art = TrackArtStore(File(app.cacheDir, "qa").apply { deleteRecursively(); mkdirs() }, Executors.newSingleThreadExecutor()) { png }
+        app.lyrics = LyricsStore(File(app.cacheDir, "qa_lyrics").apply { deleteRecursively(); mkdirs() }, Executors.newSingleThreadExecutor(), { _, _ -> null })
         app.store.update { it.copy(track = track, playback = Playback(playing = false, durationMs = 220_000), upNext = rows, context = PlayContext(ContextKind.ALBUM, "앨범", count = 11)) }
         app.art.follow(app.store.value)
+        app.lyrics.follow(app.store.value)
         act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         act.setContent {
             val scope = rememberCoroutineScope()
@@ -97,6 +101,12 @@ class QueueAheadTest {
         Frames.run(600); Frames.work(6)
         // (the app's own start empties the queue once)
         app.store.update { it.copy(upNext = rows) }
+        // (the playing song's own cover with its whole mirror, and the answer to its lyrics: each is composed for as it comes, which
+        // was on the finger's first frames now and then, 12-26)
+        val until = System.currentTimeMillis() + 10_000
+        fun here() = app.art.ready.value[track.id]?.whole == true && app.lyrics.lyrics.value[track.id].let { it != null && it != LyricsFor.Looking }
+        while (!here() && System.currentTimeMillis() < until) { Thread.sleep(5); Frames.run(8) }
+        assertTrue("the song is all there: ${app.art.ready.value[track.id]?.whole} ${app.lyrics.lyrics.value[track.id]}", here())
     }
 
     private fun frame(): Map<String, Int> {
