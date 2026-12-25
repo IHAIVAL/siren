@@ -279,7 +279,7 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
     val move = LocalSplitMove.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
     // (12-2) the arrangement goes by the page's own width, and by the one it is going to while the split moves
-    val wideLayout = artistPageW((maxWidth - LocalPageHead.current.start).value, move) >= ARTIST_WIDE_MIN
+    val wideLayout = artistPageW(LocalPageHead.current.let { maxWidth - it.start - it.end }.value, move) >= ARTIST_WIDE_MIN
     CompositionLocalProvider(LocalLook provides look, LocalWash provides null) {
     PageFrame(artist.title, padding, onBack = { m.back() }, state = state, fullBleed = true, backdrop = if (shown != null) ArtistLook.backdrop(look.bg) else null) {
         item(key = "hero") {

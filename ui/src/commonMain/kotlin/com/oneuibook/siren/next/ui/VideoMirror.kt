@@ -94,7 +94,7 @@ internal class MirrorAxis(val a: Float, val b: Float, val size: Float, val cover
 @Composable
 internal fun VideoMirror(fit: LBox, cover: LBox, stage: LBox, pane: LBox, phone: Boolean,
                          /** How far it stands over its resting place, dp: it is made as it rests and only moved, one piece with the cover's sheet under it ([CoverStage]); [fit] and [cover] are where it rests. */
-                         lift: Float = 0f, k: () -> Float, beat: () -> Unit, picture: DrawScope.() -> Unit) {
+                         lift: () -> Float = { 0f }, k: () -> Float, beat: () -> Unit, picture: DrawScope.() -> Unit) {
     if (cover.h < 2f || fit.w < 2f || stage.w < 2f || stage.h < 2f) return
     val v = remember(fit, cover, stage) { MirrorAxis(fit.t - stage.t, fit.b - stage.t, stage.h, cover.h) }
     val h = remember(fit, cover, stage) { MirrorAxis(fit.l - stage.l, fit.r - stage.l, stage.w, cover.h) }
@@ -131,7 +131,7 @@ internal fun VideoMirror(fit: LBox, cover: LBox, stage: LBox, pane: LBox, phone:
     Box(Modifier.placeTop(LBox(stage.l, stage.t, stage.l + stage.w / SMALL, stage.t + stage.h / SMALL)).graphicsLayer {
         transformOrigin = TransformOrigin(0f, 0f)
         scaleX = SMALL; scaleY = SMALL
-        translationY = -lift * density
+        translationY = -lift() * density
         alpha = k().coerceIn(0f, 1f)
         compositingStrategy = CompositingStrategy.Offscreen
         clip = true

@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import com.oneuibook.siren.next.art.Art
 import com.oneuibook.siren.next.art.CoverPalette
+import com.oneuibook.siren.next.browse.ShareJob
 import com.oneuibook.siren.next.browse.ShareLine
 import com.oneuibook.siren.next.browse.ShareSung
 import com.oneuibook.siren.next.lyrics.LyricsTimeline.Span
@@ -52,6 +53,10 @@ class ShareMotionTest {
         assertEquals(12f, five.secs.sum(), 0.01f)
         assertEquals(five.secs[1] / 2f, five.secs[0], 0.01f)
         assertTrue("${five.length}", five.length < 16.5f)
+        // the most lines there can be: no quicker each than five are
+        val most = ShareTimes(List(ShareJob.MOST) { line(it * 9_000L, 9_000) })
+        assertEquals(12f / 5, most.secs[0], 0.01f)
+        assertTrue("${most.length}", most.length < 25f)
         // without times: by its letters
         assertEquals(listOf(1.6f, 2.8f, 3.6f), ShareTimes(listOf(ShareLine("a b"), ShareLine("ab ".repeat(10)), ShareLine("abc ".repeat(20)))).secs.toList())
     }

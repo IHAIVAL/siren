@@ -62,7 +62,7 @@ import com.oneuibook.siren.next.layout.lerp
 import kotlin.math.roundToInt
 
 /**
- * How many dp of the pages' foot the bottom bar covers as it stands unfolded, 0 where it stands at the left: a head that
+ * How many dp of the pages' foot the bottom bar covers as it stands unfolded, 0 where it stands at the right: a head that
  * stays put beside its songs ends over it, and doesn't move as the bar folds or a keyboard comes up.
  */
 internal val LocalBarRoom = staticCompositionLocalOf { 0f }
@@ -73,8 +73,6 @@ internal val LocalBarRoom = staticCompositionLocalOf { 0f }
  * are given, in LOW as small as [SidePage.lowRow] has them, with play as wide as they are told ([SidePage.lowPlay]).
  */
 internal class HeadParts(
-    /** An album's look: narrow, the cover lies across the page's top and melts into it. Else the older one, a cover in the middle under the title in the bar. */
-    val album: Boolean,
     /** How far in the page's rows start, dp. */
     val pad: Float,
     /** A thin line between the head and the first row. */
@@ -90,10 +88,8 @@ internal class HeadParts(
     val notes: (@Composable () -> Unit)?,
 ) {
     /** The buttons' height, and their width where they stand in the middle of a narrow page [w] wide. */
-    val row: Float get() = if (album) SidePage.ROW_H else PLAIN_ROW_H
+    val row: Float get() = SidePage.ROW_H
     fun rowW(w: Float): Float = minOf(AlbumHead.BUTTONS_W, w)
-
-    companion object { const val PLAIN_ROW_H = 48f }
 }
 
 /**
@@ -101,7 +97,7 @@ internal class HeadParts(
  * whatever its half has room for ([to]). One for the page and its window; what goes with the player's way ([move]) is read
  * as things are laid out and drawn, so that nothing is composed for it but what each end alone has ([stage]).
  */
-internal class SideForm(val w: Float, val h: Float, val top: Float, val bar: Float, val win: Win, val move: SplitMove?, val pad: Float, val album: Boolean,
+internal class SideForm(val w: Float, val h: Float, val top: Float, val bar: Float, val win: Win, val move: SplitMove?, val pad: Float,
                         /** Both ends are beside the player, its handle on the one third line and on the other ([rememberSideForm]). */
                         beside: Boolean = false) {
     enum class Stage { REST, WAY, BESIDE }
@@ -115,7 +111,7 @@ internal class SideForm(val w: Float, val h: Float, val top: Float, val bar: Flo
     val overThere get() = to == PageForm.NARROW
 
     /** The songs' column is wide enough for an album's rows with the artists in a column of their own. */
-    val wideRows = album && !beside && from == PageForm.TALL && w - SidePage.column(w) - SidePage.LIST_GAP >= ARTIST_WIDE_MIN
+    val wideRows = !beside && from == PageForm.TALL && w - SidePage.column(w) - SidePage.LIST_GAP >= ARTIST_WIDE_MIN
 
     /** 0 the whole window's page … 1 beside the player. */
     fun k(): Float = if (to == null) 0f else move!!.k().coerceIn(0f, 1f)
@@ -136,7 +132,7 @@ internal class SideForm(val w: Float, val h: Float, val top: Float, val bar: Flo
 
     /** A chip row's lean: from the left beside the head, to the middle under it. */
     val lean = object : Alignment.Horizontal {
-        override fun align(size: Int, space: Int, layoutDirection: LayoutDirection): Int = ((space - size) / 2f * if (overThere && album) mix(0f, 1f) else 0f).roundToInt()
+        override fun align(size: Int, space: Int, layoutDirection: LayoutDirection): Int = ((space - size) / 2f * if (overThere) mix(0f, 1f) else 0f).roundToInt()
     }
     /** What isn't a song's row, as wide as the column is now. */
     val item: Modifier = Modifier.layout { m, c ->
@@ -198,7 +194,7 @@ internal fun RowTail(content: @Composable () -> Unit) {
  * handle is: at 600dp it would turn into the other in the middle of the drag, in one frame.
  */
 @Composable
-internal fun rememberSideForm(pad: Float, album: Boolean): SideForm? {
+internal fun rememberSideForm(pad: Float): SideForm? {
     val win = LocalWin.current?.takeIf { it.sides } ?: return null
     val head = LocalPageHead.current
     val w = win.w - head.start.value - head.end.value
@@ -206,13 +202,13 @@ internal fun rememberSideForm(pad: Float, album: Boolean): SideForm? {
     val top = (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + head.room).value
     val bar = LocalBarRoom.current
     val move = LocalSplitMove.current
-    val form = remember(win, w, top, bar, move, pad, album) { SideForm(w, win.h, top, bar, win, move, pad, album) }
+    val form = remember(win, w, top, bar, move, pad) { SideForm(w, win.h, top, bar, win, move, pad) }
     val lines = move?.lines?.takeIf { it.size == 2 && PageForm.of(it[0], win.h, win.w, win.h, true) != PageForm.of(it[1], win.h, win.w, win.h, true) }
     val now = rememberUpdatedState(move?.toW ?: 0f)
     if (lines == null || now.value > lines[0] - LINE_OFF || now.value < lines[1] + LINE_OFF || form.stage != SideForm.Stage.BESIDE) return form
-    return remember(win, lines, top, bar, pad, album) {
+    return remember(win, lines, top, bar, pad) {
         val (wide, narrow) = lines
-        SideForm(wide, win.h, top, bar, win, SplitMove({ (wide - now.value) / (wide - narrow) }, narrow), pad, album, beside = true)
+        SideForm(wide, win.h, top, bar, win, SplitMove({ (wide - now.value) / (wide - narrow) }, narrow), pad, beside = true)
     }
 }
 
@@ -269,13 +265,13 @@ class SideColumns internal constructor(internal val f: SideForm, internal val pa
     }
 
     /** How much of the bar's title shows: none while the page's own stands beside the songs. */
-    internal fun Density.title(): Float = f.mix(0f, if (!f.overThere) 0f else if (!parts.album) 1f else ((there() - 300.dp.toPx()) / 40.dp.toPx()).coerceIn(0f, 1f))
+    internal fun Density.title(): Float = f.mix(0f, if (!f.overThere) 0f else ((there() - 300.dp.toPx()) / 40.dp.toPx()).coerceIn(0f, 1f))
 
     /** How much of the bar's backing shows. */
     internal fun Density.wash(): Float {
         val beside = if (scroll.list.firstVisibleItemIndex > 0) 1f else (scroll.list.firstVisibleItemScrollOffset / 20.dp.toPx()).coerceIn(0f, 1f)
         if (!f.overThere) return beside
-        return f.mix(beside, ((there() - (if (parts.album) 280.dp.toPx() else 0f)) / 20.dp.toPx()).coerceIn(0f, 1f))
+        return f.mix(beside, ((there() - 280.dp.toPx()) / 20.dp.toPx()).coerceIn(0f, 1f))
     }
 
     /** How far the head over the songs is scrolled, or would be. */
@@ -398,8 +394,7 @@ class SideColumns internal constructor(internal val f: SideForm, internal val pa
             val b = there?.let {
                 val nh = (notesThere?.height ?: 0) / density
                 if (!f.overThere) SidePage.tall(f.toW!!, f.h, f.top, f.bar, it.height / density, nh, parts.row)
-                else if (parts.album) SidePage.over(f.toW!!, it.width / density, it.height / density, parts.rowW(f.toW), nh, (0.7f * density).roundToInt().coerceAtLeast(1) / density)
-                else SidePage.plain(f.toW!!, f.top, it.width / density, it.height / density, parts.row)
+                else SidePage.over(f.toW!!, it.width / density, it.height / density, parts.rowW(f.toW), nh, (0.7f * density).roundToInt().coerceAtLeast(1) / density)
             }
             val k = if (a == null) 1f else if (b == null) 0f else f.k()
             val s: HeadSpots = if (a == null) b!! else if (b == null) a else lerp(a, b, k)
@@ -466,16 +461,14 @@ class SideColumns internal constructor(internal val f: SideForm, internal val pa
     @Composable
     private fun Cover(modifier: Modifier, seen: Boolean) {
         val look = LocalLook.current
-        val round1 = if (parts.album) 0f else 12f
-        val lift1 = if (parts.album) 0f else 10f
         Box(modifier.testTag(TAG_ALBUM_HERO).graphicsLayer {
-            shape = RoundedCornerShape(f.mix(SidePage.ROUND, if (f.overThere) round1 else SidePage.ROUND).dp)
+            shape = RoundedCornerShape(f.mix(SidePage.ROUND, if (f.overThere) 0f else SidePage.ROUND).dp)
             clip = true
-            shadowElevation = f.mix(SidePage.LIFT, if (f.overThere) lift1 else SidePage.LIFT).dp.toPx()
+            shadowElevation = f.mix(SidePage.LIFT, if (f.overThere) 0f else SidePage.LIFT).dp.toPx()
         }) {
             parts.cover(this, seen)
             // (over its songs: the cover's lowest quarter into the page's colour, as [AlbumHead.Head]'s)
-            if (parts.album && f.overThere) Box(Modifier.matchParentSize().graphicsLayer { alpha = f.mix(0f, 1f) }.background(AlbumHead.melt(look)))
+            if (f.overThere) Box(Modifier.matchParentSize().graphicsLayer { alpha = f.mix(0f, 1f) }.melts(look, LocalVeil.current))
         }
     }
 }
@@ -491,7 +484,7 @@ internal fun SidePageFrame(title: String, padding: PaddingValues, f: SideForm, p
     val scroll = remember(list) { SideScroll(list) }
     val columns = remember(f, parts, scroll) { SideColumns(f, parts, scroll) }
     CompositionLocalProvider(LocalRowWay provides f.rows) {
-        PageFrame(title, padding, onBack = onBack, state = list, fullBleed = parts.album, roundBar = parts.album, backdrop = backdrop,
+        PageFrame(title, padding, onBack = onBack, state = list, fullBleed = true, roundBar = true, backdrop = backdrop,
             avatar = bar?.let { b -> {
                 if (f.low) Column(verticalArrangement = Arrangement.spacedBy(13.dp)) { b() }
                 else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { b() }

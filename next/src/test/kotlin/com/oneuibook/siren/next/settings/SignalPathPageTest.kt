@@ -166,7 +166,7 @@ class SignalPathPageTest {
     @Test fun itReadsByItself() = page("signal_path", null) { act, _ ->
         // (the probe reads on another thread, which a busy machine lets wait: looked at once it has answered)
         var tries = 0
-        while (act.getString(R.string.sig_none) !in texts(act) && tries++ < 500) { Thread.sleep(20); ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS); root(act.window.decorView)?.measureAndLayoutForTest() }
+        while (act.getString(R.string.sig_none) !in texts(act) && tries++ < 500) { Thread.sleep(20); androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS); root(act.window.decorView)?.measureAndLayoutForTest() }
         val t = texts(act)
         // (12-25: on GitHub's machines it sometimes never answers, here always: what every thread does then)
         if (act.getString(R.string.sig_none) !in t) Thread.getAllStackTraces().forEach { (th, at) -> println("SIGDUMP ${th.name} ${th.state} <- ${at.take(16).joinToString(" < ")}") }

@@ -58,6 +58,10 @@ abstract class PlayerRig {
     protected val window = mutableStateOf<WindowSpec?>(null)
     protected val words = listOf("ドリブルして歩いていく", "夜の向こうへ駆けていく僕らは", "まだ知らない歌を歌っている", "晴れた日の午後に君を思い出す")
 
+    /** The player made anew in the same window, standing at [expand] from its first frame. */
+    protected fun fresh(expand: Float) { opened.value = opened.value.first + 1 to expand; settle(60) }
+    private val opened = mutableStateOf(0 to 0f)
+
     @Before fun pace() { Frames.pace(); Frames.fresh() }
 
     @After fun quiet() { ctl?.pause()?.stop()?.destroy(); ctl = null; Frames.run(100) }
@@ -65,7 +69,7 @@ abstract class PlayerRig {
     /** The song's cover. */
     protected open fun cover(): Bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF406080.toInt()) }
 
-    protected fun song(n: Int, ms: Long) = Lyrics(List(n) { i ->
+    protected open fun song(n: Int, ms: Long) = Lyrics(List(n) { i ->
         Line(i * (ms / n), (i + 1) * (ms / n), words[i % words.size] + " " + i, trans = "드리블하며 걸어가 " + i)
     }, synced = true)
 
@@ -83,13 +87,17 @@ abstract class PlayerRig {
         app.lyrics = LyricsStore(File(dir, "lyrics").apply { mkdirs() }, Executors.newSingleThreadExecutor(), { q, _ ->
             song(q.title.substringAfter(" ").toInt(), ms) })
         play(n, at, ms)
+        hook(dir)
         window.value = WindowSpec(w, h, Insets(top = 30f, bottom = 16f), density = density)
         act = Robolectric.buildActivity(ComponentActivity::class.java).setup().also { ctl = it }.get()
         act.setContent {
-            val scope = rememberCoroutineScope()
-            motion = remember { PlayerMotion(scope, open = true) }
-            PlayerScreen(app, window.value!!, motion,
-                object : PlayerHost { override fun output() {} }, NoActions) { m, _ -> Box(m.background(Color(0xFF101012))) }
+            val (which, expand) = opened.value
+            androidx.compose.runtime.key(which) {
+                val scope = rememberCoroutineScope()
+                motion = remember { PlayerMotion(scope, open = openAtFirst).also { m -> if (expand > 0f) kotlinx.coroutines.runBlocking { m.expand.snapTo(expand) } } }
+                PlayerScreen(app, window.value!!, motion,
+                    object : PlayerHost { override fun output() {} }, NoActions) { m, _ -> Box(m.background(Color(0xFF101012))) }
+            }
         }
         bmp = Bitmap.createBitmap((w * density).toInt(), (h * density).toInt(), Bitmap.Config.ARGB_8888)
         Frames.run(600)
@@ -97,6 +105,11 @@ abstract class PlayerRig {
         ShadowChoreographer.setFrameDelay(Duration.ofMillis(8))
         settle(120)
     }
+
+    /** What else the song has, before the player is there ([dir]: this test's own folder). */
+    protected open fun hook(dir: File) {}
+    /** The player stands open from its first frame. */
+    protected var openAtFirst = true
 
     protected fun play(n: Int, at: Long, ms: Long) {
         val t = track(n, ms)

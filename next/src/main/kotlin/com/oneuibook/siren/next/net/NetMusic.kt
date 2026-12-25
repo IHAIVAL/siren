@@ -3,7 +3,6 @@ package com.oneuibook.siren.next.net
 import android.content.Context
 import android.content.SharedPreferences
 import android.media.MediaDataSource
-import android.media.MediaMetadataRetriever
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.core.ffi.PhoneSong
 import com.oneuibook.siren.next.core.ffi.Server
@@ -57,7 +56,7 @@ class NetDataSource(private val song: ServerSong) : MediaDataSource() {
 
 /**
  * The user's music servers inside 내 기기 음악 (docs/NETWORK_SOURCES_PLAN.md). The core scans them, reads, keeps and copies
- * their songs; this keeps the servers with their passwords ([NetSources]), lends the core the phone's readers and threads
+ * their songs; this keeps the servers with their passwords ([NetSources]), lends the core the device's readers ([NetDevice]) and threads
  * and SMB ([SmbFs]), and shows what it tells: the songs in [library], [status], [reach], [keep] and [cache].
  */
 class NetMusic(
@@ -66,8 +65,8 @@ class NetMusic(
     private val library: PhoneLibrary,
     /** The way to a server; null: SMB is the app's, the others are the core's (tests: a [NetFs] in memory). */
     private val connect: ((NetServer, String?) -> NetFs)? = null,
-    private val tags: (MediaDataSource, NetEntry) -> NetTags? = { s, _ -> readTags(s) },
-    private val picture: (MediaDataSource, String) -> ByteArray? = { s, _ -> readPicture(s) },
+    private val tags: (MediaDataSource, NetEntry) -> NetTags? = { s, _ -> NetDevice.tags(s) },
+    private val picture: (MediaDataSource, String) -> ByteArray? = { s, _ -> NetDevice.picture(s) },
     scanIo: Executor = thread("scan", quiet = true),
     /** The player's range fetches (the one playing and the ones ahead). */
     fetch: Executor = Executors.newFixedThreadPool(3) { r -> Thread(r, "siren-net-range").apply { isDaemon = true } },
@@ -204,9 +203,8 @@ class NetMusic(
     /** Whether servers are asked at all on the network there is now. */
     fun reachable(): Boolean = core.reachable()
 
-    /** Android 17 (targetSdk 37): a server on the home network is behind the permission Siren 링크 uses too. */
-    fun permitted(): Boolean = android.os.Build.VERSION.SDK_INT < 37 ||
-        app.checkSelfPermission(PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    /** Whether the device lets the app speak to servers on the home network. */
+    fun permitted(): Boolean = NetDevice.permitted(app)
 
     /** Asks the servers again whether they are there (a page of their songs is shown, a dimmed song was tapped). */
     fun check(again: Boolean = false) = core.check(again)
@@ -247,29 +245,10 @@ class NetMusic(
     fun makeArt(f: File): Boolean = core.makeArt(f.path)
 
     companion object {
-        const val PERMISSION = com.oneuibook.siren.next.link.Link.PERMISSION
         const val PREF_MOBILE = "net_mobile"
 
         private fun thread(name: String, quiet: Boolean = false): Executor = Executors.newSingleThreadExecutor { r ->
             Thread(r, "siren-net-$name").apply { isDaemon = true; if (quiet) priority = Thread.MIN_PRIORITY }
-        }
-
-        /** A file's tags, read from its first bytes by the platform's reader. */
-        private fun readTags(s: MediaDataSource): NetTags = read(s) { mmr ->
-            fun s(k: Int) = mmr.extractMetadata(k)?.trim().orEmpty()
-            fun n(k: Int) = s(k).substringBefore('/').trim().toIntOrNull() ?: 0
-            NetTags(s(MediaMetadataRetriever.METADATA_KEY_TITLE), s(MediaMetadataRetriever.METADATA_KEY_ARTIST),
-                s(MediaMetadataRetriever.METADATA_KEY_ALBUM), s(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST),
-                n(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER), n(MediaMetadataRetriever.METADATA_KEY_DISC_NUMBER),
-                s(MediaMetadataRetriever.METADATA_KEY_DURATION).toLongOrNull() ?: 0L)
-        }
-
-        /** The picture inside a song file, or null. */
-        private fun readPicture(s: MediaDataSource): ByteArray? = read(s) { it.embeddedPicture }
-
-        private fun <T> read(s: MediaDataSource, f: (MediaMetadataRetriever) -> T): T {
-            val mmr = MediaMetadataRetriever()
-            return try { mmr.setDataSource(s); f(mmr) } finally { runCatching { mmr.release() } }
         }
     }
 }

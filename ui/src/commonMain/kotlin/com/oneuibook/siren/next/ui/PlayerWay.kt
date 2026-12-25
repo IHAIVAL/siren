@@ -4,11 +4,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.UnderPlayer
 import com.oneuibook.siren.next.browse.PAGES_AS_PICTURES
@@ -86,4 +90,34 @@ fun Modifier.placed(at: () -> LBox): Modifier = this.layout { m, room ->
     val w = b.w.coerceAtLeast(0f).dp.roundToPx(); val h = b.h.coerceAtLeast(0f).dp.roundToPx()
     val p = m.measure(Constraints.fixed(w, h))
     layout(if (room.hasBoundedWidth) room.maxWidth else w, if (room.hasBoundedHeight) room.maxHeight else h) { at().let { p.placeRelative(it.l.dp.roundToPx(), it.t.dp.roundToPx()) } }
+}
+
+/**
+ * What [what] says now, of a thing that goes with the player (docs/STUTTER_ROUND3_PLAN.md U1: the lyrics', the queue's and the
+ * full window's ways made the whole player anew on every frame, about 500 composables of it). Read where a thing is laid out or
+ * drawn it is as it is on that frame, and nothing is composed for it. Read where the screen is composed, that is composed again
+ * only as this turns to another value: there it has to be something that turns once or twice on a way (there or not, a size of
+ * letters), never a place or a strength.
+ */
+@Composable
+internal fun <T> live(what: () -> T): State<T> = remember(what) { derivedStateOf(structuralEqualityPolicy(), what) }
+
+/** [placed], for a place given in a composition: told to its own one alone, and only when it is another place. */
+@Composable
+internal fun Modifier.goes(at: () -> LBox): Modifier {
+    val box = live(at)
+    return this.then(remember(box) { Modifier.placed { box.value } })
+}
+
+/** As large as [at] says, whatever room there is, from the room's own top left corner; its place is its parent's. */
+internal fun Modifier.sized(at: () -> LBox): Modifier = this.layout { m, room ->
+    val b = at()
+    val p = m.measure(Constraints.fixed(b.w.coerceAtLeast(0f).dp.roundToPx(), b.h.coerceAtLeast(0f).dp.roundToPx()))
+    layout(room.constrainWidth(p.width), room.constrainHeight(p.height)) { p.placeRelative(0, 0) }
+}
+
+/** Its own size, [x] and [y] dp off its place. */
+internal fun Modifier.off(x: () -> Float, y: () -> Float): Modifier = this.layout { m, room ->
+    val p = m.measure(room)
+    layout(p.width, p.height) { p.placeRelative(x().dp.roundToPx(), y().dp.roundToPx()) }
 }
