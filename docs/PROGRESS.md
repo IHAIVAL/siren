@@ -2,6 +2,31 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## PC: 움직이는 커버와 영상 해독기, C1 (2026-12-25, 브랜치 `claude/project-thread-nv4w5c`, `7bgxui` 63b52e64 위, 아직 빌드에 없음)
+
+계획은 `docs/PC_FEATURES_PLAN.md` 5.1(`claude/project-thread-jn2rzn`). 사용자 09:23 KST "pc에도 기능 다 넣는걸 우선으로 하자". 새 라이브러리 없음: 이미 쓰는 `windows` 크레이트의 Media Foundation 기능만 켬. 폰의 파일과 공용 화면(`ui/src/commonMain`)은 고치지 않음.
+
+- **해독기**(`desktop/native/src/clip.rs`, `mp4.rs`, `nv12.rs`): Windows의 Media Foundation Source Reader가 장면을 풀고(소리 줄기는 고르지 않음), 화면에 보이는 크기로 줄이는 것과 색 바꾸기는 우리 코드. 세로 9:16도 같음. Media Foundation이 없는 Windows(N 에디션)에서는 멈춘 커버 그대로.
+- **공용 화면은 그대로**: 폰의 `TextureView`·`AndroidView` 자리(`ui/src/desktopMain`)를 진짜로 만들어서 앨범 페이지와 아티스트 페이지가 고치지 않고 영상을 보임. 그리는 곳은 `playback/ClipView.kt` 하나.
+- **플레이어**: 오른쪽 패널의 커버와 창 전체의 커버(`design/MovingCover.kt`). 첫 장면이 온 뒤 160 ms로 나타나고 노래와 같이 멈춤. Apple의 것이면 거울, 배경, 색도 그 첫 장면의 것(폰과 같음). 같은 앨범의 다음 곡에서는 끊기지 않고 이어짐.
+- **쉬기**(`PcClips.kt`의 `ClipRest`): 최소화, 트레이, 다른 창에 다 가려짐, 화면 꺼짐·잠금, Windows의 배터리 절약. 영상이 움직일 때만 1초에 한 번 묻고, 멈춰 있으면 아무것도 묻지도 그리지도 않음.
+- **설정** 화면 > 커버 > "움직이는 커버"(기본 켬). 아티스트 페이지의 움직이는 사진도 이 스위치를 따름(Canvas 설정이 PC에 생기면 폰처럼 그쪽으로 옮길 것). "상태 복사"에 `clips:` 줄.
+- **내 움직이는 커버**(C1b)도 됨: 폰과 같은 창에서 MP4를 고르면 커버 자리에 나옴. 자가 점검이 이 길로 영상을 넣어 봄.
+- **아티스트 페이지의 움직이는 사진**(C1c): 공용 화면이 Apple의 재생 목록에서 찾은 영상 파일 하나를 받아서 보고, 떠나면 지움(저장 안 함). 파일이 하나가 아니면 멈춘 사진 그대로.
+- **앨범의 Apple 글**(`notes`)도 폰처럼 나옴.
+- **계획과 다른 것**: 색 바꾸기와 줄이기를 Source Reader의 RGB32 대신 NV12를 받아 직접 함(보이는 크기로 바로 줄여 더 적게 복사). 받은 파일은 조각을 하나로 모은 보통 MP4로 바꿔 둠(되감기가 확실함). 장면을 미리 푸는 스레드는 Rust가 아니라 Kotlin에 있음. 그래픽 카드로 푸는 것(DXVA)은 쓰지 않음.
+- **잰 것**(CI의 Windows, 그래픽 카드 없음): 1080x1080 한 장을 540x540으로 2~4 ms, 원래 크기로 7~12 ms. 처음으로 되감을 때 18~29 ms(세 장 앞서 풀어 두므로 끊기지 않음).
+- **테스트**: 새 `ClipsTest` 11개, `MovingCoverTest` 4개, Rust 20개(영상을 실제로 푸는 것은 Windows에서만). 리눅스에서 `desktop` 268개와 `ui` 196개 모두 통과. `PcWindowRig`는 Apple에 아무것도 묻지 않음. 자가 점검(`SelfCheck.clips`, `clips.txt`): 패널, 창 전체, 그래픽 카드를 잃은 뒤, 최소화, 다른 창 밑, 멈춤.
+- **C2(Canvas)가 쓸 것**: `MediaClips.make()` + `ClipTarget` + `ClipView`(어떤 모양이든), `MovingCover`, `coverClip`(지금은 Canvas 자리에 빈 목록), `MediaClips.frames()`(빛 번짐용 작은 장면들), `ClipRest`는 저절로 적용됨.
+- **3.18.0을 합칠 때**: `MotionStore`와 `AlbumNotes`의 생성자가 조금 바뀜. `app/Making.kt`의 `makeApple()`을 그때의 폰 `SirenApp`과 맞출 것.
+
+[실기기: 이 커밋이 든 첫 PC 빌드]
+- [ ] 움직이는 커버가 있는 앨범을 틀면 오른쪽 패널과 창 전체의 커버가 움직임, 멈추면 같이 멈추고 다른 앨범의 곡으로 바뀌면 바뀜
+- [ ] 그 앨범의 페이지에서도 움직임, 글(앨범 소개)이 보임
+- [ ] 끊기거나 노트북 팬이 돌지 않는지. "상태 복사"의 `clips:` 줄과 `frames` 줄
+- [ ] 설정 > 화면 > 움직이는 커버를 끄면 멈춘 커버로 돌아옴
+- [ ] 갤럭시 북과 로갈리에서 각각
+
 ## PC 0.9.0 전달 (2026-12-25 02:45 KST, `a9ca0271`, 브랜치 `claude/project-thread-h2ucww`)
 
 0.8.3을 대신함. 0.8.3 + 새 PC 화면(F1~F6) + Soloist 파일을 단추로 받기 + 그래픽 카드를 잃으면 다시 잡기. 공개 배포는 아님.
