@@ -144,6 +144,15 @@ abstract class PcWindowRig {
         return Bitmap.makeFromImage(picture).also { picture.close() }
     }
 
+    /**
+     * Drawn until [there] is so, 20 s at the most: what a service is asked for comes in the clock's time and not in this scene's
+     * (Spotify is asked one thing after another, a quarter of a second apart), so on a quick machine a number of frames is too short.
+     */
+    protected fun shotUntil(name: String, there: () -> Boolean) {
+        val until = System.nanoTime() + 20_000_000_000
+        do shot(name, 0.3f) while (!there() && System.nanoTime() < until)
+    }
+
     protected fun colours(b: Bitmap, left: Int = 0, right: Int = b.width) =
         (left until right step 5).flatMap { x -> (0 until b.height step 5).map { y -> b.getColor(x, y) } }.toSet().size
 
