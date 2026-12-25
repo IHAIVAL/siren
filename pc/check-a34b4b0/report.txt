@@ -1,0 +1,81 @@
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.10.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver; the card was lost 2 times: removed (0x887a0005)
+window: 1008x712 dp, 1008x712 px, scale 1.00, screen 1024x768 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 14394, libraries 14434, settings 16790, library 16997, players 17097, window 18133, own songs 18257, first page 18484, YouTube answered 146332 ms; classes read ahead: no; the last to the first page: 18484 ms
+frames, one stays 15.6 ms on the screen:
+  page: 72 in 11 goes, middle 28.5, 95 % 200.5, longest 1303.4 ms, 32 over 31.3 (thread held 1, made 12, drawn 19)
+  drag: 54 in 2 goes, middle 16.5, 95 % 32.5, longest 35.0 ms, 8 over 31.3 (thread held 0, made 0, drawn 8)
+  scroll: 13 in 1 goes, middle 17.0, 95 % 81.5, longest 81.1 ms, 3 over 31.3 (thread held 0, made 0, drawn 3)
+  still for 69 s: 438 frames; while a song played, 30 s: 831
+  the longest: 1303.4 page (held 1071.2, made 2.7, drawn 229.5), 323.0 page (held 0.6, made 297.6, drawn 24.9), 271.4 page (held 0.0, made 0.0, drawn 271.4), 204.7 page (held 0.8, made 129.0, drawn 74.8), 159.7 page (held 11.1, made 97.3, drawn 51.2)
+the window's thread was held over 50 ms while it started: 7 times, 3043 ms, longest 1439 ms
+  270 ms BuiltinClassLoader.defineClass < ClassLoader.defineClass1
+  180 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  90 ms Actuals_awtKt.makeDefaultRenderFactory < Direct3DRenderer.createDirectXDevice
+  90 ms Actuals_awtKt.makeDefaultRenderFactory < Direct3DRenderer.chooseAdapter
+  60 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  60 ms FieldsKt.Field < ClassLoader.defineClass1
+  60 ms ShellKt.gone < ClassLoader.defineClass1
+  60 ms ZipFile.readAt < RandomAccessFile.readBytes0
+  30 ms LyricsHttp.<clinit> < ClassLoader.defineClass1
+  30 ms MakingKt.makeApple < WinNTFileSystem.getBooleanAttributes0
+the window's thread was held over 50 ms since then: 33 times, 4635 ms, longest 1302 ms
+  960 ms SkikoInside.anew < Direct3DRenderer.disposeDevice
+  450 ms LostCard._init_ < DirectContextKt._nFlushAndSubmit
+  150 ms UniffiLib.uniffi_siren_desktop_fn_method_clip_next
+  150 ms ShellKt.gone < ParagraphKt._nLayout
+  90 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms DroppedKt.dropped < SkikoGraphics_nonAndroidKt.toColor4fArray
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_prepared < LambdaFormBuffer.indexOf
+  30 ms WholePlayerKt.WholePlayer
+  30 ms ShellKt.gone < AnnotatedString.equals
+  30 ms DroppedKt.dropped < LayoutNode.draw$org_jetbrains_compose_ui_ui
+folders: 1, songs 24, unread 0
+music servers: none
+spotify: CONNECTING, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: page there, 1 made, canvas ok none (), refused hosts example.com
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+youtube music: signed out, a song: itag 251 Opus 137kbps 48kHz, 3433755 bytes, InnerTubeX WEB_REMIX__nopo (signed in), tokens minted 8, a song, visitor id sent
+InnerTubeX: a song: none (UNAVAILABLE: WEB_EMBEDDED_PLAYER playability:LOGIN_REQUIRED, ANDROID_KIDS response_shape:adaptive_direct=absent, WEB_KIDS playability:ERROR), signed out
+ANDROID_VR 1.65.10: HTTP 200 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.), 0 audio formats
+ANDROID_VR 1.43.32: HTTP 200 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.), 0 audio formats
+IOS 20.10.4: HTTP 200 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.), 0 audio formats
+  the last song lost: no source
+  -38s a song: address none after 6215 ms [visitor id 580 ms, InnerTubeX nothing (none (UNAVAILABLE: WEB_EMBEDDED_PLAYER playability:LOGIN_REQUIRED, ANDROID_KIDS response_shape:adaptive_direct=absent, WEB_KIDS playability:ERROR), signed out) 5036 ms, ANDROID_VR 1.65.10 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 341 ms, ANDROID_VR 1.43.32 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 123 ms, IOS 20.10.4 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 133 ms]
+  -36s a song: address none after 7491 ms [visitor id 0 ms, InnerTubeX nothing (none (UNAVAILABLE: WEB_EMBEDDED_PLAYER playability:LOGIN_REQUIRED, ANDROID_KIDS response_shape:adaptive_direct=absent, WEB_KIDS playability:ERROR), signed out) 6979 ms, ANDROID_VR 1.65.10 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 278 ms, ANDROID_VR 1.43.32 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 109 ms, IOS 20.10.4 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 124 ms]
+  -33s a song: address none after 2693 ms [visitor id 0 ms, InnerTubeX nothing (none (UNAVAILABLE: WEB_EMBEDDED_PLAYER playability:LOGIN_REQUIRED, ANDROID_KIDS response_shape:adaptive_direct=absent, WEB_KIDS playability:ERROR), signed out) 2208 ms, ANDROID_VR 1.65.10 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 260 ms, ANDROID_VR 1.43.32 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 118 ms, IOS 20.10.4 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 106 ms]
+  -32s a song: address none after 1766 ms [visitor id 0 ms, InnerTubeX nothing (none (UNAVAILABLE: WEB_EMBEDDED_PLAYER playability:LOGIN_REQUIRED, ANDROID_KIDS response_shape:adaptive_direct=absent, WEB_KIDS playability:ERROR), signed out) 1275 ms, ANDROID_VR 1.65.10 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 271 ms, ANDROID_VR 1.43.32 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 106 ms, IOS 20.10.4 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.) 113 ms]
+youtube sign-in: none, renewed 0
+  next: HTTP 200, signed out, musicQueue 1 chipCloud 1, 614 ms
+  next: HTTP 200, signed out, musicQueue 1, 167 ms
+  browse a page: HTTP 200, signed out, musicDescriptionShelf 1, 101 ms
+  next: HTTP 200, signed out, musicQueue 1, 147 ms
+  browse a page: HTTP 200, signed out, musicDescriptionShelf 1, 94 ms
+  browse FEmusic_liked_playlists: HTTP 200, account NOT taken, itemSection 1 message 1, 79 ms
+  browse FEmusic_liked_videos: HTTP 200, account NOT taken, itemSection 1 message 1, 96 ms
+  browse FEmusic_home: HTTP 200, account NOT taken, musicCarouselShelf 2 musicTastebuilderShelf 1 chipCloud 1, 276 ms
+  sign-in renewed: no account in Siren's YouTube page
+  browse next page: HTTP 200, account NOT taken, no shelves, 65 ms
+  browse FEmusic_new_releases: HTTP 200, account NOT taken, grid 1 musicCarouselShelf 2, 288 ms
+  browse FEmusic_charts: HTTP 200, account NOT taken, musicShelf 1 musicCarouselShelf 2, 164 ms
+youtube search: none yet
+files: 88, all there
+place: unpacked, there null, update Latest
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: no Spotify window
+touch: ok, 1 panes, window frame: own
+clips: opens 4, errors 0, reopened 0, surface back 0, open 0, at rest, 720x1280 as 296x526, 4.8 ms a picture (at most 71), 683 shown, 0 late, the last cover that does not move: album: written down as none
+media keys: ok
+taskbar: in the tray at 790,720 32x48, buttons placed 1
+errors: authentication_error: Authentication failed
+
+OK
