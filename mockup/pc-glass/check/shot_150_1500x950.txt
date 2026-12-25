@@ -1,0 +1,58 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.10.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 990x628 dp, 1485x942 px, scale 1.50, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 133, libraries 139, settings 769, library 813, players 841, window 1225, own songs 1294, first page 1361 ms; classes read ahead: yes; the last to the first page: 1361 ms
+frames, one stays 15.6 ms on the screen:
+  page: 54 in 8 goes, middle 42.5, 95 % 122.5, longest 200.6 ms, 48 over 31.3 (thread held 0, made 7, drawn 41)
+  scroll: 193 in 6 goes, middle 32.5, 95 % 50.0, longest 66.1 ms, 139 over 31.3 (thread held 0, made 0, drawn 139)
+  still for 54 s: 340 frames; while a song played, 0 s: 0
+  the longest: 200.6 page (held 0.0, made 0.0, drawn 200.6), 125.8 page (held 0.0, made 0.0, drawn 125.8), 122.3 page (held 49.9, made 20.5, drawn 52.0), 104.9 page (held 2.1, made 78.9, drawn 24.0), 94.1 page (held 1.2, made 43.4, drawn 49.4)
+the window's thread was held over 50 ms while it started: 4 times, 885 ms, longest 473 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms SideMenuKt.SideMenu < FlowRowOverflow.<clinit>
+  30 ms PageHostKt.PageHost < StringBuilder.append
+  30 ms DesignKt.Words < EmptyMeasurePolicy.<clinit>
+  30 ms WWindowPeer.show < WComponentPeer.pShow
+  30 ms ComposeSceneMediator.setContent < CanvasLayersComposeSceneImpl.createComposition
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms BootstrapMethodInvoker.invoke < AbstractValidatingLambdaMetafactory.<init>
+  30 ms MainKt.siren < RandomAccessFile.writeBytes0
+  30 ms SirenWindowKt.SirenWindow < AbstractPipeline.sourceSpliterator
+the window's thread was held over 50 ms since then: 10 times, 753 ms, longest 108 ms
+  60 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms BIcons.render < CanvasKt._nDrawOval
+  30 ms ShellKt.gone < LayoutNodeSubcompositionsState.makeSureStateIsConsistent
+  30 ms InnerNodeCoordinator.placeAt < MeasurePassDelegate.layoutChildren
+  30 ms LiveMark.draw < Reference.clear0
+  30 ms Direct3DRenderer.drawAndSwap$default < Direct3DRenderer.swap
+  30 ms ShellKt.gone < ArrayDeque.<init>
+  30 ms ShellKt.gone < Intrinsics.areEqual
+  30 ms ShellKt.gone < CompositionImpl.composeContent
+  30 ms Component.calculateCurrentShape < Region.getInstanceXYWH
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 88, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, the last cover that does not move: album: written down as none
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

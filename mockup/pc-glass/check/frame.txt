@@ -1,0 +1,15 @@
+own
+insets java.awt.Insets[top=0,left=8,bottom=8,right=8], window java.awt.Rectangle[x=0,y=0,width=1024,height=720], inside java.awt.Rectangle[x=8,y=0,width=1008,height=712], scale 1.0
+985, 20: CLOSE
+1007, 0: CLOSE
+939, 20: FILL
+893, 20: MINIMIZE
+504, 1: TOP
+1, 1: TOP_LEFT
+504, 356: APP
+moved: java.awt.Rectangle[x=-36,y=36,width=1024,height=720]
+filled by two presses: window java.awt.Rectangle[x=-8,y=-8,width=1040,height=736], inside java.awt.Rectangle[x=0,y=0,width=1024,height=720], free java.awt.Rectangle[x=0,y=0,width=1024,height=720], insets java.awt.Insets[top=8,left=8,bottom=8,right=8]
+given back: java.awt.Rectangle[x=-36,y=36,width=1024,height=720]
+filled by its button: window java.awt.Rectangle[x=-8,y=-8,width=1040,height=736], inside java.awt.Rectangle[x=0,y=0,width=1024,height=720], free java.awt.Rectangle[x=0,y=0,width=1024,height=720], insets java.awt.Insets[top=8,left=8,bottom=8,right=8]
+pulled: java.awt.Rectangle[x=-36,y=76,width=1024,height=680]
+again: java.awt.Rectangle[x=0,y=0,width=1024,height=720], inside java.awt.Rectangle[x=8,y=0,width=1008,height=712]

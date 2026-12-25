@@ -1,0 +1,1268 @@
+Fetching distribution.
+Downloading https://services.gradle.org/distributions/gradle-9.9.3-bin.zip
+............10%.............20%.............30%.............40%.............50%.............60%.............70%............80%.............90%.............100%
+
+Welcome to Gradle 9.9.3!
+
+Here are the highlights of this release:
+ - Performance improvements for Kotlin DSL compilation
+ - Test filtering for non-method JUnit Platform tests
+ - Wrapper settings preserved on upgrade
+ - Predefined groups in the Problems API
+
+For more details see https://docs.gradle.org/9.9.3/release-notes.html
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+w: file:///D:/a/siren/siren/desktop/build.gradle.kts:34:36: 'val currentOs: String' is deprecated. currentOs is deprecated and will be removed in a future release. You might need to replace currentOs with these explicit dependencies:
+implementation("org.jetbrains.compose.ui:ui:<composeVersion>")
+implementation("org.jetbrains.compose.foundation:foundation:<composeVersion>")
+implementation("org.jetbrains.compose.material:material:<composeVersion>")
+Compose now publishes an artifact containing binaries for all supported desktop operating systems. During packaging, binaries for non-target operating systems are automatically removed.
+
+> Task :buildSirenDesktop
+info: syncing channel updates for 1.100.1-x86_64-pc-windows-msvc
+info: latest update on 2026-11-27 for version 1.100.1 (20ddd0171 2026-11-25)
+info: downloading 5 components
+warn: the missing active toolchain `1.100.1-x86_64-pc-windows-msvc` has been auto-installed
+warn: this might cause rustup commands to take longer time to finish than expected
+info: you may opt out with `RUSTUP_AUTO_INSTALL=0` or `rustup set auto-install disable`
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded cfg-if v1.0.5
+  Downloaded autocfg v1.5.2
+  Downloaded anyhow v1.0.105
+  Downloaded camino v1.2.6
+  Downloaded heck v0.5.0
+  Downloaded uniffi_core v0.33.0
+  Downloaded equivalent v1.0.3
+  Downloaded form_urlencoded v1.2.3
+  Downloaded uniffi v0.33.0
+  Downloaded dunce v1.0.5
+  Downloaded idna_adapter v1.2.2
+  Downloaded lazy_static v1.5.1
+  Downloaded potential_utf v0.1.6
+  Downloaded primal-check v0.3.4
+  Downloaded dpi v0.1.2
+  Downloaded num-conv v0.2.2
+  Downloaded stable_deref_trait v1.2.1
+  Downloaded windows-result v0.4.1
+  Downloaded zerofrom v0.1.8
+  Downloaded itoa v1.0.19
+  Downloaded windows-threading v0.2.1
+  Downloaded utf8_iter v1.1.0
+  Downloaded windows-collections v0.3.2
+  Downloaded windows-implement v0.60.2
+  Downloaded symphonia-codec-alac v0.6.1
+  Downloaded powerfmt v0.2.1
+  Downloaded version_check v0.9.5
+  Downloaded async-trait v0.1.92
+  Downloaded symphonia-codec-pcm v0.6.1
+  Downloaded transpose v0.2.3
+  Downloaded percent-encoding v2.3.2
+  Downloaded time-core v0.1.9
+  Downloaded windows-interface v0.59.3
+  Downloaded scopeguard v1.2.0
+  Downloaded extended v0.1.0
+  Downloaded fastrand v2.5.0
+  Downloaded deranged v0.5.9
+  Downloaded uniffi_pipeline v0.33.0
+  Downloaded windows-link v0.2.1
+  Downloaded zerofrom-derive v0.1.8
+  Downloaded lock_api v0.4.14
+  Downloaded dasp_sample v0.11.0
+  Downloaded displaydoc v0.2.7
+  Downloaded num-integer v0.1.47
+  Downloaded fs-err v3.3.3
+  Downloaded siphasher v1.0.5
+  Downloaded uniffi_internal_macros v0.33.0
+  Downloaded toml_datetime v1.1.3+spec-1.1.0
+  Downloaded webview2-com-macros v0.8.1
+  Downloaded windows-version v0.1.7
+  Downloaded num-complex v0.4.6
+  Downloaded symphonia-format-caf v0.6.1
+  Downloaded bytes v1.12.2
+  Downloaded symphonia-common v0.6.1
+  Downloaded strength_reduce v0.2.4
+  Downloaded thiserror v2.0.21
+  Downloaded symphonia-format-riff v0.6.1
+  Downloaded thiserror-impl v2.0.21
+  Downloaded symphonia v0.6.1
+  Downloaded symphonia-codec-vorbis v0.6.1
+  Downloaded synstructure v0.14.0
+  Downloaded tinystr v0.8.5
+  Downloaded raw-window-handle v0.6.2
+  Downloaded static_assertions v1.1.0
+  Downloaded quote v1.0.47
+  Downloaded symphonia-bundle-flac v0.6.1
+  Downloaded crossbeam-utils v0.8.23
+  Downloaded litemap v0.8.3
+  Downloaded once_cell v1.21.4
+  Downloaded cookie v0.18.4
+  Downloaded smallvec v1.16.7
+  Downloaded symphonia-codec-aac v0.6.1
+  Downloaded yoke-derive v0.8.4
+  Downloaded parking_lot v0.12.5
+  Downloaded windows-strings v0.5.1
+  Downloaded serde_spanned v1.1.3
+  Downloaded time-macros v0.2.32
+  Downloaded bitflags v2.13.2
+  Downloaded log v0.4.35
+  Downloaded num-traits v0.2.19
+  Downloaded parking_lot_core v0.9.12
+  Downloaded bytemuck v1.25.2
+  Downloaded getrandom v0.4.4
+  Downloaded icu_provider v2.4.0
+  Downloaded tinyvec v1.13.3
+  Downloaded proc-macro2 v1.0.107
+  Downloaded serde_core v1.0.230
+  Downloaded symphonia-format-isomp4 v0.6.1
+  Downloaded tempfile v3.27.0
+  Downloaded symphonia-format-mkv v0.6.1
+  Downloaded symphonia-format-ogg v0.6.1
+  Downloaded uniffi_meta v0.33.0
+  Downloaded webview2-com v0.39.1
+  Downloaded windows-future v0.3.2
+  Downloaded windows-numerics v0.3.1
+  Downloaded zerovec-derive v0.11.7
+  Downloaded icu_normalizer_data v2.4.0
+  Downloaded serde_derive v1.0.230
+  Downloaded symphonia-bundle-mp3 v0.6.1
+  Downloaded utf_types v1.0.0
+  Downloaded symphonia-metadata v0.6.1
+  Downloaded icu_locale_core v2.4.0
+  Downloaded crossbeam-channel v0.5.17
+  Downloaded regex-lite v0.1.9
+  Downloaded serde v1.0.230
+  Downloaded indexmap v2.15.0
+  Downloaded memchr v2.8.4
+  Downloaded windows-core v0.62.2
+  Downloaded aho-corasick v1.1.5
+  Downloaded http v1.6.0
+  Downloaded icu_collections v2.4.0
+  Downloaded icu_properties v2.4.0
+  Downloaded toml_parser v1.1.7+spec-1.1.0
+  Downloaded unicode-ident v1.0.27
+  Downloaded symphonia-core v0.6.1
+  Downloaded idna v1.1.0
+  Downloaded toml_writer v1.2.0+spec-1.1.0
+  Downloaded yoke v0.8.4
+  Downloaded hashbrown v0.17.2
+  Downloaded regex v1.13.2
+  Downloaded icu_properties_data v2.4.0
+  Downloaded cpal v0.18.2
+  Downloaded toml v1.2.3+spec-1.1.0
+  Downloaded uniffi_macros v0.33.0
+  Downloaded writeable v0.6.4
+  Downloaded time v0.3.55
+  Downloaded syn v3.0.10
+  Downloaded syn v2.0.119
+  Downloaded tao v0.38.0
+  Downloaded zerotrie v0.2.5
+  Downloaded regex-syntax v0.8.12
+  Downloaded rustfft v6.4.1
+  Downloaded url v2.5.9
+  Downloaded icu_normalizer v2.4.0
+  Downloaded regex-automata v0.4.19
+  Downloaded unicode-segmentation v1.14.0
+  Downloaded unicode-normalization v0.1.26
+  Downloaded zerovec v0.11.9
+  Downloaded libc v0.2.192
+  Downloaded winnow v1.0.5
+  Downloaded wry v0.58.2
+  Downloaded windows-sys v0.61.2
+  Downloaded webview2-com-sys v0.39.1
+  Downloaded windows v0.62.2
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling autocfg v1.5.2
+   Compiling smallvec v1.16.7
+   Compiling windows-link v0.2.1
+   Compiling num-traits v0.2.19
+   Compiling strength_reduce v0.2.4
+   Compiling bitflags v2.13.2
+   Compiling log v0.4.35
+   Compiling bytemuck v1.25.2
+   Compiling lazy_static v1.5.1
+   Compiling stable_deref_trait v1.2.1
+   Compiling regex-lite v0.1.9
+   Compiling anyhow v1.0.105
+   Compiling getrandom v0.4.4
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+   Compiling num-integer v0.1.47
+   Compiling num-complex v0.4.6
+   Compiling primal-check v0.3.4
+   Compiling transpose v0.2.3
+   Compiling windows-result v0.4.1
+   Compiling rustfft v6.4.1
+   Compiling windows-strings v0.5.1
+   Compiling thiserror v2.0.21
+   Compiling writeable v0.6.4
+   Compiling litemap v0.8.3
+   Compiling serde_core v1.0.230
+   Compiling utf_types v1.0.0
+   Compiling utf8_iter v1.1.0
+   Compiling windows-threading v0.2.1
+   Compiling icu_normalizer_data v2.4.0
+   Compiling synstructure v0.14.0
+   Compiling equivalent v1.0.3
+   Compiling hashbrown v0.17.2
+   Compiling icu_properties_data v2.4.0
+   Compiling windows-implement v0.60.2
+   Compiling windows-interface v0.59.3
+   Compiling zerofrom-derive v0.1.8
+   Compiling yoke-derive v0.8.4
+   Compiling zerovec-derive v0.11.7
+   Compiling symphonia-core v0.6.1
+   Compiling zerofrom v0.1.8
+   Compiling displaydoc v0.2.7
+   Compiling yoke v0.8.4
+   Compiling windows-core v0.62.2
+   Compiling zerovec v0.11.9
+   Compiling zerotrie v0.2.5
+   Compiling tinystr v0.8.5
+   Compiling potential_utf v0.1.6
+   Compiling thiserror-impl v2.0.21
+   Compiling icu_locale_core v2.4.0
+   Compiling cfg-if v1.0.5
+   Compiling icu_collections v2.4.0
+   Compiling windows-numerics v0.3.1
+   Compiling icu_provider v2.4.0
+   Compiling symphonia-metadata v0.6.1
+   Compiling windows-future v0.3.2
+   Compiling symphonia-common v0.6.1
+   Compiling windows-collections v0.3.2
+   Compiling indexmap v2.15.0
+   Compiling memchr v2.8.4
+   Compiling aho-corasick v1.1.5
+   Compiling windows-sys v0.61.2
+   Compiling uniffi_internal_macros v0.33.0
+   Compiling windows v0.62.2
+   Compiling fastrand v2.5.0
+   Compiling once_cell v1.21.4
+   Compiling regex-syntax v0.8.12
+   Compiling regex-automata v0.4.19
+   Compiling tempfile v3.27.0
+   Compiling icu_properties v2.4.0
+   Compiling icu_normalizer v2.4.0
+   Compiling webview2-com-sys v0.39.1
+   Compiling fs-err v3.3.3
+   Compiling camino v1.2.6
+   Compiling tinyvec v1.13.3
+   Compiling serde v1.0.230
+   Compiling bytes v1.12.2
+   Compiling winnow v1.0.5
+   Compiling crossbeam-utils v0.8.23
+   Compiling num-conv v0.2.2
+   Compiling version_check v0.9.5
+   Compiling time-core v0.1.9
+   Compiling heck v0.5.0
+   Compiling parking_lot_core v0.9.12
+   Compiling uniffi_pipeline v0.33.0
+   Compiling time-macros v0.2.32
+   Compiling cookie v0.18.4
+   Compiling toml_parser v1.1.7+spec-1.1.0
+   Compiling unicode-normalization v0.1.26
+   Compiling idna_adapter v1.2.2
+   Compiling regex v1.13.2
+   Compiling toml_datetime v1.1.3+spec-1.1.0
+   Compiling serde_spanned v1.1.3
+   Compiling serde_derive v1.0.230
+   Compiling scopeguard v1.2.0
+   Compiling toml_writer v1.2.0+spec-1.1.0
+   Compiling libc v0.2.192
+   Compiling deranged v0.5.9
+   Compiling percent-encoding v2.3.2
+   Compiling powerfmt v0.2.1
+   Compiling extended v0.1.0
+   Compiling siphasher v1.0.5
+   Compiling uniffi_meta v0.33.0
+   Compiling time v0.3.55
+   Compiling symphonia-format-riff v0.6.1
+   Compiling form_urlencoded v1.2.3
+   Compiling toml v1.2.3+spec-1.1.0
+   Compiling lock_api v0.4.14
+   Compiling siren-text v0.7.0 (D:\a\siren\siren\core\siren-text)
+   Compiling idna v1.1.0
+   Compiling symphonia-format-caf v0.6.1
+   Compiling symphonia-codec-vorbis v0.6.1
+   Compiling symphonia-codec-alac v0.6.1
+   Compiling symphonia-codec-aac v0.6.1
+   Compiling symphonia-format-ogg v0.6.1
+   Compiling symphonia-bundle-flac v0.6.1
+   Compiling symphonia-format-mkv v0.6.1
+   Compiling symphonia-format-isomp4 v0.6.1
+   Compiling symphonia-codec-pcm v0.6.1
+   Compiling symphonia-bundle-mp3 v0.6.1
+   Compiling async-trait v0.1.92
+   Compiling webview2-com-macros v0.8.1
+   Compiling windows-version v0.1.7
+   Compiling static_assertions v1.1.0
+   Compiling cpal v0.18.2
+   Compiling itoa v1.0.19
+   Compiling dpi v0.1.2
+   Compiling raw-window-handle v0.6.2
+   Compiling wry v0.58.2
+   Compiling http v1.6.0
+   Compiling uniffi_core v0.33.0
+   Compiling symphonia v0.6.1
+   Compiling parking_lot v0.12.5
+   Compiling crossbeam-channel v0.5.17
+   Compiling uniffi_macros v0.33.0
+   Compiling url v2.5.9
+   Compiling siren-store v0.7.0 (D:\a\siren\siren\core\siren-store)
+   Compiling dunce v1.0.5
+   Compiling dasp_sample v0.11.0
+   Compiling unicode-segmentation v1.14.0
+   Compiling uniffi v0.33.0
+   Compiling siren-folders v0.1.0 (D:\a\siren\siren\desktop\native\folders)
+   Compiling tao v0.38.0
+   Compiling webview2-com v0.39.1
+   Compiling siren-desktop v0.1.0 (D:\a\siren\siren\desktop\native)
+    Finished `release` profile [optimized] target(s) in 2m 06s
+ Downloading crates ...
+  Downloaded anstyle v1.0.15
+  Downloaded plain v0.2.3
+  Downloaded scroll_derive v0.12.1
+  Downloaded clap_lex v1.1.2
+  Downloaded rustc-hash v2.1.5
+  Downloaded cargo-platform v0.3.3
+  Downloaded winapi-util v0.1.11
+  Downloaded askama_macros v0.16.1
+  Downloaded strsim v0.11.1
+  Downloaded scroll v0.12.0
+  Downloaded uniffi_udl v0.33.0
+  Downloaded zmij v1.0.23
+  Downloaded target-lexicon v0.13.6
+  Downloaded basic-toml v0.1.10
+  Downloaded glob v0.3.4
+  Downloaded termcolor v1.4.1
+  Downloaded smawk v0.3.3
+  Downloaded weedle2 v5.0.0
+  Downloaded cargo_metadata v0.23.1
+  Downloaded semver v1.0.28
+  Downloaded clap_derive v4.6.9
+  Downloaded textwrap v0.16.4
+  Downloaded codespan-reporting v0.13.1
+  Downloaded clap v4.6.10
+  Downloaded uniffi_parse_rs v0.33.0
+  Downloaded askama v0.16.1
+  Downloaded askama_parser v0.16.1
+  Downloaded minimal-lexical v0.2.1
+  Downloaded askama_derive v0.16.1
+  Downloaded nom v7.1.3
+  Downloaded goblin v0.8.2
+  Downloaded serde_json v1.0.157
+  Downloaded clap_builder v4.6.10
+  Downloaded unicode-width v0.2.3
+  Downloaded uniffi_bindgen v0.33.0
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling proc-macro2 v1.0.107
+   Compiling windows-link v0.2.1
+   Compiling autocfg v1.5.2
+   Compiling smallvec v1.16.7
+   Compiling log v0.4.35
+   Compiling serde_core v1.0.230
+   Compiling strength_reduce v0.2.4
+   Compiling num-traits v0.2.19
+   Compiling bitflags v2.13.2
+   Compiling lazy_static v1.5.1
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+   Compiling num-integer v0.1.47
+   Compiling primal-check v0.3.4
+   Compiling transpose v0.2.3
+   Compiling num-complex v0.4.6
+   Compiling rustfft v6.4.1
+   Compiling bytemuck v1.25.2
+   Compiling cfg-if v1.0.5
+   Compiling stable_deref_trait v1.2.1
+   Compiling serde v1.0.230
+   Compiling anyhow v1.0.105
+   Compiling memchr v2.8.4
+   Compiling synstructure v0.14.0
+   Compiling getrandom v0.4.4
+   Compiling regex-lite v0.1.9
+   Compiling zerofrom-derive v0.1.8
+   Compiling symphonia-core v0.6.1
+   Compiling yoke-derive v0.8.4
+   Compiling zerofrom v0.1.8
+   Compiling zerovec-derive v0.11.7
+   Compiling yoke v0.8.4
+   Compiling serde_derive v1.0.230
+   Compiling hashbrown v0.17.2
+   Compiling once_cell v1.21.4
+   Compiling equivalent v1.0.3
+   Compiling zerovec v0.11.9
+   Compiling displaydoc v0.2.7
+   Compiling symphonia-metadata v0.6.1
+   Compiling thiserror v2.0.21
+   Compiling heck v0.5.0
+   Compiling fastrand v2.5.0
+   Compiling symphonia-common v0.6.1
+   Compiling indexmap v2.15.0
+   Compiling thiserror-impl v2.0.21
+   Compiling windows-implement v0.60.2
+   Compiling windows-interface v0.59.3
+   Compiling windows-strings v0.5.1
+   Compiling windows-result v0.4.1
+   Compiling windows-sys v0.61.2
+   Compiling windows-core v0.62.2
+   Compiling winnow v1.0.5
+   Compiling uniffi_internal_macros v0.33.0
+   Compiling tinystr v0.8.5
+   Compiling utf_types v1.0.0
+   Compiling writeable v0.6.4
+   Compiling litemap v0.8.3
+   Compiling utf8_iter v1.1.0
+   Compiling icu_locale_core v2.4.0
+   Compiling zerotrie v0.2.5
+   Compiling potential_utf v0.1.6
+   Compiling windows-threading v0.2.1
+   Compiling siphasher v1.0.5
+   Compiling itoa v1.0.19
+   Compiling icu_properties_data v2.4.0
+   Compiling icu_normalizer_data v2.4.0
+   Compiling windows-future v0.3.2
+   Compiling icu_provider v2.4.0
+   Compiling icu_collections v2.4.0
+   Compiling tempfile v3.27.0
+   Compiling windows-collections v0.3.2
+   Compiling windows-numerics v0.3.1
+   Compiling zmij v1.0.23
+   Compiling camino v1.2.6
+   Compiling toml_writer v1.2.0+spec-1.1.0
+   Compiling rustc-hash v2.1.5
+   Compiling askama_parser v0.16.1
+   Compiling windows v0.62.2
+   Compiling uniffi_pipeline v0.33.0
+   Compiling basic-toml v0.1.10
+   Compiling winapi-util v0.1.11
+   Compiling aho-corasick v1.1.5
+   Compiling fs-err v3.3.3
+   Compiling regex-syntax v0.8.12
+   Compiling serde_json v1.0.157
+   Compiling target-lexicon v0.13.6
+   Compiling glob v0.3.4
+   Compiling minimal-lexical v0.2.1
+   Compiling nom v7.1.3
+   Compiling regex-automata v0.4.19
+   Compiling askama_derive v0.16.1
+   Compiling toml_parser v1.1.7+spec-1.1.0
+   Compiling termcolor v1.4.1
+   Compiling icu_properties v2.4.0
+   Compiling icu_normalizer v2.4.0
+   Compiling uniffi_meta v0.33.0
+   Compiling webview2-com-sys v0.39.1
+   Compiling scroll_derive v0.12.1
+   Compiling serde_spanned v1.1.3
+   Compiling toml_datetime v1.1.3+spec-1.1.0
+   Compiling num-conv v0.2.2
+   Compiling parking_lot_core v0.9.12
+   Compiling unicode-width v0.2.3
+   Compiling bytes v1.12.2
+   Compiling smawk v0.3.3
+   Compiling crossbeam-utils v0.8.23
+   Compiling time-core v0.1.9
+   Compiling tinyvec v1.13.3
+   Compiling version_check v0.9.5
+   Compiling cookie v0.18.4
+   Compiling unicode-normalization v0.1.26
+   Compiling time-macros v0.2.32
+   Compiling textwrap v0.16.4
+   Compiling codespan-reporting v0.13.1
+   Compiling toml v1.2.3+spec-1.1.0
+   Compiling scroll v0.12.0
+   Compiling askama_macros v0.16.1
+   Compiling idna_adapter v1.2.2
+   Compiling regex v1.13.2
+   Compiling weedle2 v5.0.0
+   Compiling cargo-platform v0.3.3
+   Compiling semver v1.0.28
+   Compiling scopeguard v1.2.0
+   Compiling powerfmt v0.2.1
+   Compiling strsim v0.11.1
+   Compiling libc v0.2.192
+   Compiling percent-encoding v2.3.2
+   Compiling anstyle v1.0.15
+   Compiling deranged v0.5.9
+   Compiling plain v0.2.3
+   Compiling extended v0.1.0
+   Compiling clap_lex v1.1.2
+   Compiling clap_builder v4.6.10
+   Compiling time v0.3.55
+   Compiling symphonia-format-riff v0.6.1
+   Compiling goblin v0.8.2
+   Compiling form_urlencoded v1.2.3
+   Compiling lock_api v0.4.14
+   Compiling cargo_metadata v0.23.1
+   Compiling uniffi_udl v0.33.0
+   Compiling uniffi_parse_rs v0.33.0
+   Compiling siren-text v0.7.0 (D:\a\siren\siren\core\siren-text)
+   Compiling idna v1.1.0
+   Compiling askama v0.16.1
+   Compiling symphonia-format-mkv v0.6.1
+   Compiling symphonia-codec-aac v0.6.1
+   Compiling symphonia-codec-vorbis v0.6.1
+   Compiling symphonia-bundle-flac v0.6.1
+   Compiling symphonia-format-caf v0.6.1
+   Compiling symphonia-format-isomp4 v0.6.1
+   Compiling symphonia-format-ogg v0.6.1
+   Compiling symphonia-codec-alac v0.6.1
+   Compiling clap_derive v4.6.9
+   Compiling symphonia-codec-pcm v0.6.1
+   Compiling symphonia-bundle-mp3 v0.6.1
+   Compiling async-trait v0.1.92
+   Compiling webview2-com-macros v0.8.1
+   Compiling windows-version v0.1.7
+   Compiling raw-window-handle v0.6.2
+   Compiling wry v0.58.2
+   Compiling static_assertions v1.1.0
+   Compiling cpal v0.18.2
+   Compiling dpi v0.1.2
+   Compiling uniffi_core v0.33.0
+   Compiling symphonia v0.6.1
+   Compiling clap v4.6.10
+   Compiling crossbeam-channel v0.5.17
+   Compiling uniffi_macros v0.33.0
+   Compiling parking_lot v0.12.5
+   Compiling uniffi_bindgen v0.33.0
+   Compiling url v2.5.9
+   Compiling siren-store v0.7.0 (D:\a\siren\siren\core\siren-store)
+   Compiling http v1.6.0
+   Compiling unicode-segmentation v1.14.0
+   Compiling dasp_sample v0.11.0
+   Compiling dunce v1.0.5
+   Compiling siren-folders v0.1.0 (D:\a\siren\siren\desktop\native\folders)
+   Compiling tao v0.38.0
+   Compiling webview2-com v0.39.1
+   Compiling uniffi v0.33.0
+   Compiling siren-desktop v0.1.0 (D:\a\siren\siren\desktop\native)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 46s
+     Running `target\debug\uniffi-bindgen.exe generate 'D:\a\siren\siren\desktop\native\target\release\siren_desktop.dll' --language kotlin --no-format --out-dir 'D:\a\siren\siren\desktop\build\rust\siren-desktop\kotlin'`
+
+> Task :buildSirenFfi
+info: syncing channel updates for 1.100.1-x86_64-pc-windows-msvc
+info: latest update on 2026-11-27 for version 1.100.1 (20ddd0171 2026-11-25)
+info: component clippy is up to date
+info: component rustfmt is up to date
+info: downloading 2 components
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded crc32fast v1.5.6
+  Downloaded adler2 v2.0.1
+  Downloaded curve25519-dalek-derive v0.1.1
+  Downloaded futures-sink v0.3.34
+  Downloaded http-body v1.1.0
+  Downloaded sync_wrapper v1.0.3
+  Downloaded try-lock v0.2.5
+  Downloaded atomic-waker v1.1.2
+  Downloaded tower-service v0.3.3
+  Downloaded visibility v0.1.1
+  Downloaded untrusted v0.9.0
+  Downloaded tower-layer v0.3.3
+  Downloaded windowfunctions v0.1.1
+  Downloaded want v0.3.2
+  Downloaded subtle v2.6.1
+  Downloaded symphonia-adapter-libopus v0.3.0
+  Downloaded audioadapter-sample v5.2.0
+  Downloaded cmake v0.1.58
+  Downloaded http-body-util v0.1.5
+  Downloaded tokio-rustls v0.26.6
+  Downloaded simd-adler32 v0.3.10
+  Downloaded realfft v3.5.1
+  Downloaded zeroize v1.9.2
+  Downloaded audio-codec-algorithms v0.8.1
+  Downloaded compression-core v0.4.34
+  Downloaded hyper-rustls v0.27.11
+  Downloaded audioadapter v5.0.0
+  Downloaded fs-err v3.3.2
+  Downloaded getrandom v0.2.17
+  Downloaded rustls-pki-types v1.16.0
+  Downloaded audioadapter-buffers v5.2.0
+  Downloaded compression-codecs v0.4.49
+  Downloaded httparse v1.10.1
+  Downloaded tracing-core v0.1.37
+  Downloaded ipnet v2.12.3
+  Downloaded socket2 v0.6.7
+  Downloaded miniz_oxide v0.9.1
+  Downloaded flate2 v1.1.11
+  Downloaded tracing v0.1.45
+  Downloaded rustls-platform-verifier v0.7.1
+  Downloaded mio v1.2.6
+  Downloaded tower v0.5.3
+  Downloaded async-compression v0.4.54
+  Downloaded rustls-webpki v0.103.17
+  Downloaded rubato v5.1.1
+  Downloaded hyper v1.13.1
+  Downloaded hyper-util v0.1.22
+  Downloaded tokio-util v0.7.20
+  Downloaded reqwest v0.13.5
+  Downloaded tower-http v0.6.11
+  Downloaded zlib-rs v0.6.10
+  Downloaded quick-xml v0.43.0
+  Downloaded curve25519-dalek v5.1.0
+  Downloaded rustls v0.23.49
+  Downloaded tokio v1.55.0
+  Downloaded ring v0.17.14
+  Downloaded opusic-sys v0.7.9
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling autocfg v1.5.2
+   Compiling smallvec v1.16.7
+   Compiling cfg-if v1.0.5
+   Compiling log v0.4.35
+   Compiling bitflags v2.13.2
+   Compiling num-traits v0.2.19
+   Compiling find-msvc-tools v0.1.18
+   Compiling shlex v2.0.1
+   Compiling syn v3.0.10
+   Compiling cc v1.15.0
+   Compiling windows-link v0.2.1
+   Compiling strength_reduce v0.2.4
+   Compiling num-integer v0.1.47
+   Compiling num-complex v0.4.6
+   Compiling transpose v0.2.3
+   Compiling primal-check v0.3.4
+   Compiling windows-sys v0.61.2
+   Compiling rustfft v6.4.1
+   Compiling bytes v1.12.2
+   Compiling stable_deref_trait v1.2.1
+   Compiling bytemuck v1.25.2
+   Compiling memchr v2.8.4
+   Compiling synstructure v0.14.0
+   Compiling lazy_static v1.5.1
+   Compiling pin-project-lite v0.2.19
+   Compiling futures-core v0.3.34
+   Compiling ring v0.17.14
+   Compiling zerofrom-derive v0.1.8
+   Compiling yoke-derive v0.8.4
+   Compiling zerovec-derive v0.11.7
+   Compiling zerofrom v0.1.8
+   Compiling symphonia-core v0.6.1
+   Compiling displaydoc v0.2.7
+   Compiling yoke v0.8.4
+   Compiling socket2 v0.6.7
+   Compiling zerovec v0.11.9
+   Compiling mio v1.2.6
+   Compiling once_cell v1.21.4
+   Compiling windows-link v0.101.0
+   Compiling tinystr v0.8.5
+   Compiling tokio v1.55.0
+   Compiling litemap v0.8.3
+   Compiling regex-lite v0.1.9
+   Compiling utf_types v1.0.0
+   Compiling writeable v0.6.4
+   Compiling utf8_iter v1.1.0
+   Compiling icu_locale_core v2.4.0
+   Compiling symphonia-metadata v0.6.1
+   Compiling potential_utf v0.1.6
+   Compiling zerotrie v0.2.5
+   Compiling syn v2.0.119
+   Compiling getrandom v0.2.17
+   Compiling zeroize v1.9.2
+   Compiling itoa v1.0.19
+   Compiling icu_properties_data v2.4.0
+   Compiling icu_normalizer_data v2.4.0
+   Compiling untrusted v0.9.0
+   Compiling http v1.6.0
+   Compiling rustls-pki-types v1.16.0
+   Compiling icu_provider v2.4.0
+   Compiling icu_collections v2.4.0
+   Compiling subtle v2.6.1
+   Compiling anyhow v1.0.105
+   Compiling rustls v0.23.49
+   Compiling crc32fast v1.5.6
+   Compiling getrandom v0.4.4
+   Compiling rustls-webpki v0.103.17
+   Compiling http-body v1.1.0
+   Compiling symphonia-common v0.6.1
+   Compiling aho-corasick v1.1.5
+   Compiling httparse v1.10.1
+   Compiling regex-syntax v0.8.12
+   Compiling simd-adler32 v0.3.10
+   Compiling futures-task v0.3.34
+   Compiling adler2 v2.0.1
+   Compiling percent-encoding v2.3.2
+   Compiling slab v0.4.12
+   Compiling futures-util v0.3.34
+   Compiling miniz_oxide v0.9.1
+   Compiling regex-automata v0.4.19
+   Compiling icu_normalizer v2.4.0
+   Compiling icu_properties v2.4.0
+   Compiling sync_wrapper v1.0.3
+   Compiling libc v0.2.192
+   Compiling tinyvec v1.13.3
+   Compiling try-lock v0.2.5
+   Compiling tower-service v0.3.3
+   Compiling want v0.3.2
+   Compiling unicode-normalization v0.1.26
+   Compiling flate2 v1.1.11
+   Compiling idna_adapter v1.2.2
+   Compiling regex v1.13.2
+   Compiling serde_core v1.0.230
+   Compiling compression-core v0.4.34
+   Compiling atomic-waker v1.1.2
+   Compiling tracing-core v0.1.37
+   Compiling hyper v1.13.1
+   Compiling tracing v0.1.45
+   Compiling compression-codecs v0.4.49
+   Compiling siren-text v0.7.0 (D:\a\siren\siren\core\siren-text)
+   Compiling idna v1.1.0
+   Compiling form_urlencoded v1.2.3
+   Compiling futures-channel v0.3.34
+   Compiling hashbrown v0.17.2
+   Compiling tower-layer v0.3.3
+   Compiling equivalent v1.0.3
+   Compiling ipnet v2.12.3
+   Compiling futures-sink v0.3.34
+   Compiling base64 v0.23.1
+   Compiling indexmap v2.15.0
+   Compiling hyper-util v0.1.22
+   Compiling tokio-util v0.7.20
+   Compiling tower v0.5.3
+   Compiling url v2.5.9
+   Compiling siren-store v0.7.0 (D:\a\siren\siren\core\siren-store)
+   Compiling async-compression v0.4.54
+   Compiling tokio-rustls v0.26.6
+   Compiling http-body-util v0.1.5
+   Compiling tower-http v0.6.11
+   Compiling hyper-rustls v0.27.11
+   Compiling uniffi_internal_macros v0.33.0
+   Compiling rustls-platform-verifier v0.7.1
+   Compiling cmake v0.1.58
+   Compiling semver v1.0.28
+   Compiling fastrand v2.5.0
+   Compiling rustc_version v0.4.1
+   Compiling tempfile v3.27.0
+   Compiling opusic-sys v0.7.9
+   Compiling reqwest v0.13.5
+   Compiling fs-err v3.3.2
+   Compiling cpufeatures v0.3.2
+   Compiling camino v1.2.6
+   Compiling serde v1.0.230
+   Compiling audio-codec-algorithms v0.8.1
+   Compiling heck v0.5.0
+   Compiling winnow v1.0.5
+   Compiling uniffi_pipeline v0.33.0
+   Compiling toml_parser v1.1.7+spec-1.1.0
+   Compiling audioadapter-sample v5.2.0
+   Compiling siren-net v0.7.0 (D:\a\siren\siren\core\siren-net)
+   Compiling curve25519-dalek v5.1.0
+   Compiling toml_datetime v1.1.3+spec-1.1.0
+   Compiling serde_spanned v1.1.3
+   Compiling siren-match v0.7.0 (D:\a\siren\siren\core\siren-match)
+   Compiling siren-sync v0.7.0 (D:\a\siren\siren\core\siren-sync)
+   Compiling serde_derive v1.0.230
+   Compiling quick-xml v0.43.0
+   Compiling extended v0.1.0
+   Compiling siphasher v1.0.5
+   Compiling toml_writer v1.2.0+spec-1.1.0
+   Compiling audioadapter v5.0.0
+   Compiling audioadapter-buffers v5.2.0
+   Compiling toml v1.2.3+spec-1.1.0
+   Compiling uniffi_meta v0.33.0
+   Compiling symphonia-format-riff v0.6.1
+   Compiling siren-play v0.7.0 (D:\a\siren\siren\core\siren-play)
+   Compiling symphonia-format-mkv v0.6.1
+   Compiling symphonia-format-ogg v0.6.1
+   Compiling symphonia-format-caf v0.6.1
+   Compiling symphonia-bundle-flac v0.6.1
+   Compiling symphonia-codec-vorbis v0.6.1
+   Compiling symphonia-format-isomp4 v0.6.1
+   Compiling symphonia-codec-alac v0.6.1
+   Compiling symphonia-codec-aac v0.6.1
+   Compiling curve25519-dalek-derive v0.1.1
+   Compiling visibility v0.1.1
+   Compiling symphonia-bundle-mp3 v0.6.1
+   Compiling symphonia-codec-pcm v0.6.1
+   Compiling realfft v3.5.1
+   Compiling async-trait v0.1.92
+   Compiling windowfunctions v0.1.1
+   Compiling static_assertions v1.1.0
+   Compiling uniffi_core v0.33.0
+   Compiling rubato v5.1.1
+   Compiling symphonia v0.6.1
+   Compiling uniffi_macros v0.33.0
+   Compiling symphonia-adapter-libopus v0.3.0
+   Compiling siren-lyrics v0.7.0 (D:\a\siren\siren\core\siren-lyrics)
+   Compiling siren-adb v0.7.0 (D:\a\siren\siren\core\siren-adb)
+   Compiling siren-audio v0.7.0 (D:\a\siren\siren\core\siren-audio)
+   Compiling uniffi v0.33.0
+   Compiling siren-sources v0.7.0 (D:\a\siren\siren\core\siren-sources)
+   Compiling siren-link v0.7.0 (D:\a\siren\siren\core\siren-link)
+   Compiling siren-ffi v0.7.0 (D:\a\siren\siren\core\siren-ffi)
+    Finished `release` profile [optimized] target(s) in 3m 15s
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling proc-macro2 v1.0.107
+   Compiling autocfg v1.5.2
+   Compiling windows-link v0.2.1
+   Compiling memchr v2.8.4
+   Compiling cfg-if v1.0.5
+   Compiling smallvec v1.16.7
+   Compiling windows-sys v0.61.2
+   Compiling syn v3.0.10
+   Compiling num-traits v0.2.19
+   Compiling log v0.4.35
+   Compiling bitflags v2.13.2
+   Compiling num-integer v0.1.47
+   Compiling shlex v2.0.1
+   Compiling once_cell v1.21.4
+   Compiling find-msvc-tools v0.1.18
+   Compiling strength_reduce v0.2.4
+   Compiling cc v1.15.0
+   Compiling transpose v0.2.3
+   Compiling primal-check v0.3.4
+   Compiling synstructure v0.14.0
+   Compiling num-complex v0.4.6
+   Compiling rustfft v6.4.1
+   Compiling syn v2.0.119
+   Compiling bytes v1.12.2
+   Compiling stable_deref_trait v1.2.1
+   Compiling serde_core v1.0.230
+   Compiling pin-project-lite v0.2.19
+   Compiling bytemuck v1.25.2
+   Compiling lazy_static v1.5.1
+   Compiling itoa v1.0.19
+   Compiling symphonia-core v0.6.1
+   Compiling futures-core v0.3.34
+   Compiling ring v0.17.14
+   Compiling socket2 v0.6.7
+   Compiling mio v1.2.6
+   Compiling windows-link v0.101.0
+   Compiling tokio v1.55.0
+   Compiling zerofrom-derive v0.1.8
+   Compiling yoke-derive v0.8.4
+   Compiling zerovec-derive v0.11.7
+   Compiling displaydoc v0.2.7
+   Compiling zerofrom v0.1.8
+   Compiling yoke v0.8.4
+   Compiling zerovec v0.11.9
+   Compiling serde v1.0.230
+   Compiling getrandom v0.4.4
+   Compiling writeable v0.6.4
+   Compiling anyhow v1.0.105
+   Compiling litemap v0.8.3
+   Compiling utf_types v1.0.0
+   Compiling regex-lite v0.1.9
+   Compiling utf8_iter v1.1.0
+   Compiling symphonia-metadata v0.6.1
+   Compiling tinystr v0.8.5
+   Compiling zerotrie v0.2.5
+   Compiling icu_locale_core v2.4.0
+   Compiling potential_utf v0.1.6
+   Compiling serde_derive v1.0.230
+   Compiling getrandom v0.2.17
+   Compiling icu_properties_data v2.4.0
+   Compiling zeroize v1.9.2
+   Compiling icu_normalizer_data v2.4.0
+   Compiling untrusted v0.9.0
+   Compiling equivalent v1.0.3
+   Compiling hashbrown v0.17.2
+   Compiling rustls-pki-types v1.16.0
+   Compiling icu_provider v2.4.0
+   Compiling icu_collections v2.4.0
+   Compiling http v1.6.0
+   Compiling fastrand v2.5.0
+   Compiling rustls v0.23.49
+   Compiling heck v0.5.0
+   Compiling subtle v2.6.1
+   Compiling crc32fast v1.5.6
+   Compiling http-body v1.1.0
+   Compiling rustls-webpki v0.103.17
+   Compiling indexmap v2.15.0
+   Compiling symphonia-common v0.6.1
+   Compiling aho-corasick v1.1.5
+   Compiling adler2 v2.0.1
+   Compiling futures-task v0.3.34
+   Compiling httparse v1.10.1
+   Compiling slab v0.4.12
+   Compiling regex-syntax v0.8.12
+   Compiling simd-adler32 v0.3.10
+   Compiling percent-encoding v2.3.2
+   Compiling miniz_oxide v0.9.1
+   Compiling regex-automata v0.4.19
+   Compiling futures-util v0.3.34
+   Compiling uniffi_internal_macros v0.33.0
+   Compiling icu_normalizer v2.4.0
+   Compiling icu_properties v2.4.0
+   Compiling sync_wrapper v1.0.3
+   Compiling winnow v1.0.5
+   Compiling tower-service v0.3.3
+   Compiling try-lock v0.2.5
+   Compiling tinyvec v1.13.3
+   Compiling libc v0.2.192
+   Compiling unicode-normalization v0.1.26
+   Compiling want v0.3.2
+   Compiling flate2 v1.1.11
+   Compiling idna_adapter v1.2.2
+   Compiling regex v1.13.2
+   Compiling tracing-core v0.1.37
+   Compiling atomic-waker v1.1.2
+   Compiling compression-core v0.4.34
+   Compiling compression-codecs v0.4.49
+   Compiling hyper v1.13.1
+   Compiling tracing v0.1.45
+   Compiling siren-text v0.7.0 (D:\a\siren\siren\core\siren-text)
+   Compiling idna v1.1.0
+   Compiling form_urlencoded v1.2.3
+   Compiling futures-channel v0.3.34
+   Compiling base64 v0.23.1
+   Compiling futures-sink v0.3.34
+   Compiling ipnet v2.12.3
+   Compiling tower-layer v0.3.3
+   Compiling siphasher v1.0.5
+   Compiling tower v0.5.3
+   Compiling hyper-util v0.1.22
+   Compiling tokio-util v0.7.20
+   Compiling url v2.5.9
+   Compiling siren-store v0.7.0 (D:\a\siren\siren\core\siren-store)
+   Compiling async-compression v0.4.54
+   Compiling tokio-rustls v0.26.6
+   Compiling http-body-util v0.1.5
+   Compiling tempfile v3.27.0
+   Compiling camino v1.2.6
+   Compiling toml_writer v1.2.0+spec-1.1.0
+   Compiling thiserror v2.0.21
+   Compiling zmij v1.0.23
+   Compiling rustc-hash v2.1.5
+   Compiling askama_parser v0.16.1
+   Compiling uniffi_pipeline v0.33.0
+   Compiling tower-http v0.6.11
+   Compiling hyper-rustls v0.27.11
+   Compiling basic-toml v0.1.10
+   Compiling rustls-platform-verifier v0.7.1
+   Compiling thiserror-impl v2.0.21
+   Compiling cmake v0.1.58
+   Compiling winapi-util v0.1.11
+   Compiling fs-err v3.3.2
+   Compiling glob v0.3.4
+   Compiling semver v1.0.28
+   Compiling serde_json v1.0.157
+   Compiling target-lexicon v0.13.6
+   Compiling minimal-lexical v0.2.1
+   Compiling nom v7.1.3
+   Compiling toml_parser v1.1.7+spec-1.1.0
+   Compiling rustc_version v0.4.1
+   Compiling askama_derive v0.16.1
+   Compiling termcolor v1.4.1
+   Compiling opusic-sys v0.7.9
+   Compiling reqwest v0.13.5
+   Compiling uniffi_meta v0.33.0
+   Compiling scroll_derive v0.12.1
+   Compiling toml_datetime v1.1.3+spec-1.1.0
+   Compiling serde_spanned v1.1.3
+   Compiling unicode-width v0.2.3
+   Compiling smawk v0.3.3
+   Compiling audio-codec-algorithms v0.8.1
+   Compiling cpufeatures v0.3.2
+   Compiling audioadapter-sample v5.2.0
+   Compiling textwrap v0.16.4
+   Compiling scroll v0.12.0
+   Compiling codespan-reporting v0.13.1
+   Compiling toml v1.2.3+spec-1.1.0
+   Compiling siren-net v0.7.0 (D:\a\siren\siren\core\siren-net)
+   Compiling askama_macros v0.16.1
+   Compiling curve25519-dalek v5.1.0
+   Compiling weedle2 v5.0.0
+   Compiling siren-match v0.7.0 (D:\a\siren\siren\core\siren-match)
+   Compiling siren-sync v0.7.0 (D:\a\siren\siren\core\siren-sync)
+   Compiling cargo-platform v0.3.3
+   Compiling quick-xml v0.43.0
+   Compiling plain v0.2.3
+   Compiling anstyle v1.0.15
+   Compiling extended v0.1.0
+   Compiling audioadapter v5.0.0
+   Compiling strsim v0.11.1
+   Compiling clap_lex v1.1.2
+   Compiling clap_builder v4.6.10
+   Compiling audioadapter-buffers v5.2.0
+   Compiling symphonia-format-riff v0.6.1
+   Compiling goblin v0.8.2
+   Compiling cargo_metadata v0.23.1
+   Compiling siren-play v0.7.0 (D:\a\siren\siren\core\siren-play)
+   Compiling uniffi_udl v0.33.0
+   Compiling uniffi_parse_rs v0.33.0
+   Compiling askama v0.16.1
+   Compiling symphonia-bundle-flac v0.6.1
+   Compiling symphonia-format-mkv v0.6.1
+   Compiling symphonia-codec-alac v0.6.1
+   Compiling symphonia-codec-aac v0.6.1
+   Compiling symphonia-format-caf v0.6.1
+   Compiling symphonia-format-ogg v0.6.1
+   Compiling symphonia-format-isomp4 v0.6.1
+   Compiling symphonia-codec-vorbis v0.6.1
+   Compiling clap_derive v4.6.9
+   Compiling curve25519-dalek-derive v0.1.1
+   Compiling visibility v0.1.1
+   Compiling async-trait v0.1.92
+   Compiling symphonia-codec-pcm v0.6.1
+   Compiling symphonia-bundle-mp3 v0.6.1
+   Compiling realfft v3.5.1
+   Compiling windowfunctions v0.1.1
+   Compiling static_assertions v1.1.0
+   Compiling rubato v5.1.1
+   Compiling symphonia v0.6.1
+   Compiling clap v4.6.10
+   Compiling uniffi_macros v0.33.0
+   Compiling uniffi_bindgen v0.33.0
+   Compiling symphonia-adapter-libopus v0.3.0
+   Compiling siren-lyrics v0.7.0 (D:\a\siren\siren\core\siren-lyrics)
+   Compiling uniffi_core v0.33.0
+   Compiling siren-link v0.7.0 (D:\a\siren\siren\core\siren-link)
+   Compiling siren-audio v0.7.0 (D:\a\siren\siren\core\siren-audio)
+   Compiling siren-adb v0.7.0 (D:\a\siren\siren\core\siren-adb)
+   Compiling siren-sources v0.7.0 (D:\a\siren\siren\core\siren-sources)
+   Compiling uniffi v0.33.0
+   Compiling siren-ffi v0.7.0 (D:\a\siren\siren\core\siren-ffi)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 7m 10s
+     Running `target\debug\uniffi-bindgen.exe generate 'D:\a\siren\siren\core\target\release\siren_ffi.dll' --language kotlin --no-format --out-dir 'D:\a\siren\siren\desktop\build\rust\siren-ffi\kotlin'`
+
+> Task :checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :convertXmlValueResourcesForMain NO-SOURCE
+> Task :copyNonXmlValueResourcesForMain NO-SOURCE
+> Task :prepareComposeResourcesTaskForMain NO-SOURCE
+> Task :generateResourceAccessorsForMain SKIPPED
+> Task :generateActualResourceCollectorsForMain SKIPPED
+> Task :generateComposeResClass SKIPPED
+> Task :pcStrings
+> Task :phoneParts
+> Task :assembleMainResources
+> Task :processResources
+> Task :appLibraries
+> Task :convertXmlValueResourcesForTest NO-SOURCE
+> Task :copyNonXmlValueResourcesForTest NO-SOURCE
+> Task :prepareComposeResourcesTaskForTest NO-SOURCE
+> Task :generateResourceAccessorsForTest SKIPPED
+> Task :assembleTestResources
+> Task :processTestResources
+> Task :compileKotlin
+> Task :checkRuntime
+> Task :createRuntimeImage
+> Task :prepareAppResources
+> Task :unpackDefaultComposeDesktopJvmApplicationResources
+
+> Task :downloadWix
+Download https://github.com/wixtoolset/wix3/releases/download/wix3112rtm/wix311-binaries.zip
+
+> Task :licenses
+262 libraries, 108 notices of their own
+
+> Task :unzipWix
+
+> Task :compileKotlin
+w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/local/LocalPlayback.kt:224:78 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/local/LocalPlayback.kt:263:68 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/net/NetFs.kt:46:28 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/net/NetFs.kt:47:28 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/net/SmbFs.kt:52:13 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/net/SmbFs.kt:105:52 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/net/SmbFs.kt:106:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/net/SmbFs.kt:107:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/net/SmbFs.kt:108:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/net/SmbFs.kt:109:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/net/SmbFs.kt:171:13 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/output/Outputs.kt:132:73 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Outputs.Route'.
+w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/ytm/YtmBotGuard.kt:141:25 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/ytm/YtmStream.kt:61:51 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/ytm/YtmStream.kt:63:46 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/build/phone-parts/com/oneuibook/siren/next/ytm/YtmStream.kt:196:28 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/Main.kt:66:25 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/Opening.kt:73:13 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/Opening.kt:74:13 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcFiles.kt:27:44 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcFiles.kt:37:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcPlace.kt:75:63 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcPlace.kt:103:33 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcPlace.kt:123:38 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcPlace.kt:124:30 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcPlaceWindows.kt:94:5 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcVoice.kt:140:13 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcVoice.kt:169:43 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/PcYtmSession.kt:55:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SelfCheck.kt:384:13 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SelfCheck.kt:721:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SelfCheck.kt:773:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/Shots.kt:63:13 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SoloistFiles.kt:32:71 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SoloistFiles.kt:130:25 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SoloistFiles.kt:186:13 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SoloistFiles.kt:188:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SoloistFiles.kt:197:22 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SoloistFiles.kt:197:125 Expression is unused.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SoloistFiles.kt:202:13 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SoloistSocket.kt:37:83 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SongOut.kt:39:24 This class is not recommended for use in Kotlin. Use 'kotlin.Any' instead.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SpotifySoloist.kt:157:13 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SpotifySoloist.kt:471:27 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/SpotifySoloist.kt:481:85 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/Tour.kt:55:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/app/Making.kt:157:23 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/app/PcSpotifyAccount.kt:20:73 Unused return value of 'fold'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/app/PcYtmAccount.kt:36:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/app/PcYtmAccount.kt:54:21 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/app/Playing.kt:115:45 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/design/Dialog.kt:79:27 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/design/Dialog.kt:151:29 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/design/Dialog.kt:167:29 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/frame/WindowFrame.kt:91:41 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/screens/home/HomeScreen.kt:237:112 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/screens/settings/Accounts.kt:52:40 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/screens/settings/Rows.kt:184:153 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/shell/Player.kt:50:13 'when' is exhaustive so 'else' is redundant here.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/shell/Player.kt:61:13 'when' is exhaustive so 'else' is redundant here.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/shell/PlayerMenus.kt:162:60 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/shell/Shell.kt:127:63 Unused return value of 'length'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/shell/Shell.kt:255:91 Unnecessary safe call on a receiver of non-null type 'Track'.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/shell/TopRow.kt:97:68 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/desktop/src/main/kotlin/io/ktor/client/engine/android/Android.kt:91:66 'suspend fun ByteReadChannel.readRemaining(): Source' is deprecated. Use readBuffer().
+w: file:///D:/a/siren/siren/next/vendor/lyrics-ui/src/com/mocharealm/accompanist/lyrics/ui/composable/lyrics/LyricsLineItem.kt:59:17 Unused return value of 'invoke'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/next/vendor/lyrics-ui/src/com/mocharealm/accompanist/lyrics/ui/internal/effects/LineVariantTransition.kt:88:49 Unused return value of 'invoke'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/CanvasStore.kt:188:67 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/CanvasStore.kt:194:34 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/CanvasStore.kt:211:17 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/CanvasStore.kt:215:28 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/CanvasStore.kt:282:66 'constructor(p0: String!): URL' is deprecated. Deprecated in Java.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/ClipBands.kt:191:13 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/EdgeLine.kt:49:57 Elvis operator (?:) always returns the left operand of non-nullable type 'Bitmap'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/MyCoverShare.kt:129:35 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/MyMotionStore.kt:814:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/MyMotionStore.kt:860:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/TrackArt.kt:199:74 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/TrackArt.kt:203:87 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/art/TrackArt.kt:377:69 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/AlbumHead.kt:317:48 Unnecessary non-null assertion (!!) on a non-null receiver of type 'NowPlaying'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/ArtistHero.kt:415:30 Unnecessary non-null assertion (!!) on a non-null receiver of type 'ArtistLook.Shown'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/BrowseHost.kt:75:63 Unused return value of 'length'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/BrowseHost.kt:76:98 Unused return value of 'hashCode'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/Detail.kt:253:9 Expression is unused.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/Detail.kt:389:36 Unnecessary non-null assertion (!!) on a non-null receiver of type 'SplitMove'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/GenreCovers.kt:55:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/Home.kt:231:48 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/Home.kt:428:26 Cast is redundant.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/Home.kt:484:43 Condition is always 'true'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/ItemSheet.kt:203:108 Unused return value of 'fold'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/ItemSheet.kt:276:17 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/ItemSheet.kt:285:30 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/LikedSongs.kt:71:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/LikedSongs.kt:153:26 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/LocalGroupPages.kt:185:18 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/LyricsInfoSheet.kt:100:17 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/Parts.kt:560:40 Unnecessary non-null assertion (!!) on a non-null receiver of type 'NowPlaying'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/Parts.kt:564:40 Unnecessary non-null assertion (!!) on a non-null receiver of type 'NowPlaying'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/Parts.kt:572:36 Unnecessary non-null assertion (!!) on a non-null receiver of type 'NowPlaying'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/RecapStore.kt:86:40 Elvis operator (?:) always returns the left operand of non-nullable type 'Context'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/SharedPages.kt:247:28 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/SharedPages.kt:247:133 Expression is unused.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/SharedPages.kt:315:32 Unnecessary non-null assertion (!!) on a non-null receiver of type 'NowPlaying'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/SideFrame.kt:400:54 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Float'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/SideFrame.kt:401:58 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Float'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/SideFrame.kt:402:42 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Float'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/SpotifyHistory.kt:56:17 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/SpotifyStats.kt:28:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/SpotifyStats.kt:37:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/TableHead.kt:269:23 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/TableView.kt:336:31 Unnecessary non-null assertion (!!) on a non-null receiver of type 'SongPick'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/TableView.kt:336:43 Unnecessary non-null assertion (!!) on a non-null receiver of type 'UnifiedPlaylists.Entry'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/TableView.kt:350:60 Unnecessary non-null assertion (!!) on a non-null receiver of type 'SongPick'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/TableView.kt:350:75 Unnecessary non-null assertion (!!) on a non-null receiver of type 'UnifiedPlaylists.Entry'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/TableView.kt:360:52 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/TableView.kt:431:46 Unnecessary non-null assertion (!!) on a non-null receiver of type 'NowPlaying'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/TableView.kt:464:42 Unnecessary non-null assertion (!!) on a non-null receiver of type 'SongPick'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/TableView.kt:464:61 Unnecessary non-null assertion (!!) on a non-null receiver of type 'UnifiedPlaylists.Entry'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/UnifiedPlaces.kt:90:42 Unused return value of 'getOrPut'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/Wrapped.kt:51:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/Wrapped.kt:55:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/Wrapped.kt:56:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/browse/YtmSearch.kt:182:32 Unnecessary non-null assertion (!!) on a non-null receiver of type 'NowPlaying'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/keep/ArtistAhead.kt:67:64 Unused return value of 'getOrPut'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/keep/ArtistAhead.kt:71:17 Unused return value of 'getOrPut'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/keep/ArtistAhead.kt:80:49 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/keep/ArtistKeep.kt:113:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/keep/ArtistKeep.kt:120:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/keep/ArtistKeep.kt:170:13 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/keep/ArtistKeep.kt:214:31 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/keep/ColourKeep.kt:38:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/keep/ColourKeep.kt:72:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/look/Moving.kt:84:82 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/look/Poured.kt:68:35 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Poured.Page'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/look/Poured.kt:68:94 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Poured.Page'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/lyrics/LyricsStore.kt:165:39 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/lyrics/LyricsStore.kt:196:37 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/lyrics/LyricsStore.kt:233:25 Condition is always 'true'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/lyrics/LyricsStore.kt:238:49 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/lyrics/MadePron.kt:29:13 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/lyrics/VideoRecords.kt:84:9 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/playback/SleepTimer.kt:54:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/scrobble/Scrobbler.kt:70:56 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/settings/SettingsBackup.kt:177:13 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/spotify/LikedList.kt:95:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/spotify/LikedList.kt:127:13 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/spotify/SpotifyBrowse.kt:237:34 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/state/PlayerState.kt:122:17 'when' is exhaustive so 'else' is redundant here.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ui/BottomBar.kt:146:63 Unused return value of 'length'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ui/BottomBar.kt:189:34 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ui/BottomBar.kt:243:28 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ui/BottomBar.kt:266:53 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ui/CanvasLayer.kt:783:56 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Box'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ui/PlayerAccent.kt:34:94 Unused return value of 'hashCode'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ui/SongInfo.kt:399:105 Unnecessary safe call on a receiver of non-null type 'Source'.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ytm/YtmFactsKeep.kt:21:9 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/commonMain/kotlin/com/oneuibook/siren/next/ytm/YtmFeed.kt:120:9 Unused return value of 'runCatching'.
+w: file:///D:/a/siren/siren/ui/src/desktopMain/kotlin/android/content/Preferences.kt:98:13 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///D:/a/siren/siren/ui/src/desktopMain/kotlin/com/oneuibook/siren/next/look/AndroidCanvas.kt:7:83 'val Canvas.nativeCanvas: Canvas' is deprecated. Naming alignment to avoid ambiguity: use [Canvas.skiaCanvas] extension instead.
+w: file:///D:/a/siren/siren/ui/src/desktopMain/kotlin/com/oneuibook/siren/next/playback/ClipView.kt:72:16 'val Canvas.nativeCanvas: Canvas' is deprecated. Naming alignment to avoid ambiguity: use [Canvas.skiaCanvas] extension instead.
+
+> Task :compileJava NO-SOURCE
+> Task :classes
+> Task :jar
+
+> Task :createDistributableImpl
+The distribution is written to D:\a\siren\siren\desktop\build\compose\binaries\main\app
+
+> Task :createDistributable
+
+> Task :compileTestKotlin
+e: file:///D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/CoverGroundTest.kt:81:43 Prohibited vararg parameter type 'Color'.
+
+> Task :compileTestKotlin FAILED
+> Task :handOver
+[8.101s][warning][cds] java.lang.ClassNotFoundException: jdk.proxy1.$Proxy0
+[8.101s][warning][cds] Preload Warning: Cannot find jdk/proxy1/$Proxy0
+[8.121s][warning][cds] java.lang.ClassNotFoundException: jdk.proxy2.$Proxy1
+[8.121s][warning][cds] Preload Warning: Cannot find jdk/proxy2/$Proxy1
+[8.122s][warning][cds] java.lang.ClassNotFoundException: jdk.proxy2.$Proxy2
+[8.122s][warning][cds] Preload Warning: Cannot find jdk/proxy2/$Proxy2
+[11.166s][warning][cds] java.lang.ClassNotFoundException: java.lang.invoke.BoundMethodHandle$Species_LI
+[11.166s][warning][cds] Preload Warning: Cannot find java/lang/invoke/BoundMethodHandle$Species_LI
+[15.975s][warning][cds] Skipping jdk/internal/event/Event: JFR event class
+openjdk version "21.0.13.1" 2026-11-17 LTS
+OpenJDK Runtime Environment Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS)
+OpenJDK 64-Bit Server VM Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS, mixed mode, sharing)
+first picture after 6145 ms (java 751, libraries 777, settings 4032, library 4326, players 4440, window 5997, own songs 6055, first page 6145 ms) without the archive; 12800 classes, 87 MB
+
+[Incubating] Problems report is available at: file:///D:/a/siren/siren/desktop/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':compileTestKotlin' (registered by plugin 'org.jetbrains.kotlin.jvm').
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
+   > Kotlin compiler: FORBIDDEN_VARARG_PARAMETER_TYPE
+       Kotlin compiler error
+         Prohibited vararg parameter type 'Color'.
+         Location: D:/a/siren/siren/desktop/src/test/kotlin/com/oneuibook/siren/next/desktop/CoverGroundTest.kt:81
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 18m 52s
+21 actionable tasks: 21 executed
