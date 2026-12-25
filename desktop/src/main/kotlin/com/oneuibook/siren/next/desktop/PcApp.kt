@@ -14,6 +14,8 @@ import com.oneuibook.siren.next.BuildConfig
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SecureVault
 import com.oneuibook.siren.next.SirenApp
+import com.oneuibook.siren.next.art.AppleWeb
+import com.oneuibook.siren.next.browse.ArtistArt
 import com.oneuibook.siren.next.browse.BrowseModel
 import com.oneuibook.siren.next.browse.Look
 import com.oneuibook.siren.next.browse.SearchMerge
@@ -36,6 +38,8 @@ import com.oneuibook.siren.next.desktop.app.marker
 import com.oneuibook.siren.next.desktop.app.restoreMixed
 import com.oneuibook.siren.next.desktop.app.takeOver
 import com.oneuibook.siren.next.desktop.ffi.pickFolder
+import com.oneuibook.siren.next.desktop.ffi.savingBattery
+import com.oneuibook.siren.next.desktop.ffi.windowSeen
 import com.oneuibook.siren.next.desktop.meter.Meter
 import com.oneuibook.siren.next.desktop.meter.StartTimes
 import com.oneuibook.siren.next.desktop.screens.settings.LosslessHint
@@ -44,6 +48,7 @@ import com.oneuibook.siren.next.local.LocalPlayback
 import com.oneuibook.siren.next.lyrics.LyricOffsets
 import com.oneuibook.siren.next.lyrics.Lyrics
 import com.oneuibook.siren.next.lyrics.LyricsFor
+import com.oneuibook.siren.next.playback.MediaClips
 import com.oneuibook.siren.next.playback.PlayOrder
 import com.oneuibook.siren.next.playback.PlayRouter
 import com.oneuibook.siren.next.playback.SameSong
@@ -90,7 +95,7 @@ import kotlinx.coroutines.cancel
  * Siren on the PC behind the shared screens: what the phone's SirenApp.onCreate makes, with this PC's own files, players
  * and folders. [dir]: where it keeps its data. Made on the window's thread, before the window. [http]: how Spotify is reached, [scrobbles]: Last.fm and ListenBrainz.
  * What plays, and what comes next, is the phone's own too (LocalPlayback, SpotifyPlayback and PlayRouter over the core).
- * Not here yet: lyrics of a song's other versions, Canvas and Apple's moving covers.
+ * Not here yet: lyrics of a song's other versions, Canvas.
  */
 class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(dir),
             soloistFiles: SoloistFiles = SoloistFiles(File(dir, "soloist")), val settings: PcSettings = PcSettings(File(dir, "settings")), scrobbles: Http = UrlHttp) : SirenApp(File(dir, "app")), AutoCloseable {
@@ -139,6 +144,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     // (a file's samples are multiplied by it, and half as loud to the ear is about a quarter of them; Spotify's player has its own way)
     }, here = { voices.level = it * it; local.soundChanged() }, page = { device.setLevel(it) })
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    internal val clipRest = ClipRest(scope)
     internal val following = Following(this, scope)
     /** False while the window is minimized or in the tray. */
     var visible: Boolean by following::visible
@@ -232,6 +238,15 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
                 google.wake()
             }
         }
+    }
+
+    /** Videos can be shown from now on, as far as Windows reads them; they stand still while nobody sees [window]. */
+    fun startClips(window: Long) {
+        clipRest.seen = { windowSeen(window) && !savingBattery() }
+        MediaClips.engine = WindowsClips
+        // (an artist's photo that moves, from Apple's catalog as on the phone)
+        ArtistArt.webMotion = { id, cc -> AppleWeb.artistMotion(id, cc) }
+        following.again()
     }
 
     /** The first page was there [ms] after the start: counted and kept for the report. */
@@ -364,6 +379,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     var frame = "not dressed"
 
     override fun close() {
+        clipRest.close()
         scope.cancel()
         keys.close()
         tray.close()

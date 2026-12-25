@@ -149,6 +149,7 @@ private fun siren(args: Array<String>) {
                 Meter.thread.started = true
                 home.isUp()
                 app.startPlayers()
+                if (Pc.windows) app.startClips(window.windowHandle)
                 app.keys.start(window.windowHandle)
                 app.tray.start(window.windowHandle, window.graphicsConfiguration.defaultTransform.scaleX)
                 app.started(Meter.start[StartTimes.SCREEN]!!)

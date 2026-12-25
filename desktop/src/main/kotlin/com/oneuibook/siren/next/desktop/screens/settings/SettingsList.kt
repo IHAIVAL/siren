@@ -49,7 +49,7 @@ internal fun settingsOf(app: PcApp, guide: Boolean): Map<Part, List<Settings>> {
             Setting.Turn(R.string.lyrics_ko_trans, R.string.lyrics_ko_trans_note, { m.lyrics.koTrans() }) { m.lyrics.setKoTrans(it); app.lyrics.reset(app.store.value, true) })),
         Part.LOOK to listOf(Settings(null,
             Setting.Choice(R.string.set_theme, AppPrefs.THEMES.zip(listOf(R.string.theme_system, R.string.theme_light, R.string.theme_dark)), now = { m.app.theme.value }) { m.app.setTheme(it) },
-            Setting.Own(R.string.set_accent, R.string.accent_note) { Accents(app) })),
+            Setting.Own(R.string.set_accent, R.string.accent_note) { Accents(app) })) + CoverRows(app),
         Part.HOME to listOf(Settings(null, Setting.Own(R.string.set_home_sections, R.string.home_order, R.string.home_order_reset) { HomeRows(app) })),
         Part.WINDOW to listOf(Settings(null,
             Setting.Switch(PcTray.KEEP, false, R.string.pc_close_to_tray, R.string.pc_close_to_tray_note),

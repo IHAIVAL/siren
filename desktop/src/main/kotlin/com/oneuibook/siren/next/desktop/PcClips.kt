@@ -1,0 +1,66 @@
+package com.oneuibook.siren.next.desktop
+
+import com.oneuibook.siren.next.desktop.ffi.Clip
+import com.oneuibook.siren.next.desktop.ffi.clipBare
+import com.oneuibook.siren.next.desktop.ffi.clipFacts
+import com.oneuibook.siren.next.playback.ClipEngine
+import com.oneuibook.siren.next.playback.ClipFacts
+import com.oneuibook.siren.next.playback.ClipPictures
+import com.oneuibook.siren.next.playback.MediaClips
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Windows' own video decoder (desktop/native/src/clip.rs) as the clips' players ask for it. */
+object WindowsClips : ClipEngine {
+    override fun open(file: File): ClipPictures = Reading(Clip.open(file.path))
+    override fun facts(file: File): ClipFacts = clipFacts(file.path).ours()
+    override fun bare(from: File, to: File): ClipFacts = clipBare(from.path, to.path).ours()
+
+    private fun com.oneuibook.siren.next.desktop.ffi.ClipFacts.ours() = ClipFacts(kind, width.toInt(), height.toInt(), lengthMs.toLong(), pictures.toInt(), hdr)
+
+    private class Reading(private val clip: Clip) : ClipPictures {
+        override val w: Int
+        override val h: Int
+        init { val s = clip.size(); w = s.width.toInt(); h = s.height.toInt() }
+        override fun next(): Long = clip.next()?.toLong() ?: -1
+        override fun seek(ms: Long) = clip.seek(ms.toULong())
+        override fun draw(at: Long, pitch: Int, w: Int, h: Int) = clip.draw(at, pitch.toUInt(), w.toUInt(), h.toUInt())
+        override fun close() = clip.close()
+    }
+}
+
+/**
+ * Lets the clips stand still while nobody can see them: the window in the tray or minimized ([visible]), wholly under another one,
+ * the screen off or locked, and while Windows saves the battery, as on the phone ([seen]). But for the first Windows does not say
+ * when that changes: it is asked now and then, and only while a clip would move. On the window's thread.
+ */
+internal class ClipRest(private val scope: CoroutineScope, private val everyMs: Long = 1_000) : AutoCloseable {
+    /** Any thread. */
+    @Volatile var seen: () -> Boolean = { true }
+    var visible = true
+        set(v) { field = v; if (!v) MediaClips.rest = true; look() }
+    private var looking: Job? = null
+    private val asked = ::look
+
+    init { MediaClips.asked = asked }
+
+    private fun look() {
+        if (!visible || !MediaClips.wanted) { looking?.cancel(); looking = null; return }
+        if (looking?.isActive == true) return
+        looking = scope.launch {
+            while (true) {
+                val there = withContext(Dispatchers.IO) { runCatching(seen).getOrDefault(true) }
+                MediaClips.rest = !there
+                // (back in sight it moves again sooner than it stops)
+                delay(if (there) everyMs else everyMs / 2)
+            }
+        }
+    }
+
+    override fun close() { looking?.cancel(); if (MediaClips.asked === asked) MediaClips.asked = {}; MediaClips.rest = false }
+}

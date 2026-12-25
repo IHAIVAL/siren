@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The moving covers (docs/PC_FEATURES_PLAN.md C1) -->
+<resources>
+    <string name="pc_covers">커버</string>
+    <string name="pc_covers_move">움직이는 커버</string>
+    <string name="pc_covers_move_note">앨범에 움직이는 커버가 있으면 Apple Music의 것을 커버 자리에 소리 없이 틀어요. 로그인 없이 Apple의 공개 페이지에서 찾아요. 아티스트 페이지의 움직이는 사진도 이 스위치를 따라요. 창이 안 보이거나 Windows가 배터리를 아끼는 동안에는 쉬어요.</string>
+</resources>
