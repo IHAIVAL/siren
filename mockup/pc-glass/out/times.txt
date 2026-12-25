@@ -1,5 +1,5 @@
-loom: both pictures of 640 px for 1920x1080, ms: 21, 19, 17, 16, 16, 17, 16, 16, 16, 16, 17, 17
-moon: both pictures of 480 px for 1920x1080, ms: 16, 17, 18, 16, 16, 18, 16, 17, 17, 16, 16, 16
-large: both pictures of 640 px for 1920x1080, ms: 16, 16, 17, 21, 16, 15, 15, 15, 16, 15, 16, 16
-replica: both pictures of 640 px for 1920x1080, ms: 18, 16, 16, 16, 16, 17, 18, 17, 16, 15, 17, 16
-wrecked: both pictures of 640 px for 1920x1080, ms: 16, 16, 15, 15, 15, 15, 15, 15, 16, 15, 16, 15
+loom: both pictures of 640 px for 1920x1080, ms: 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16
+moon: both pictures of 480 px for 1920x1080, ms: 16, 16, 16, 16, 15, 15, 15, 16, 15, 15, 15, 14
+large: both pictures of 640 px for 1920x1080, ms: 15, 14, 15, 15, 15, 15, 15, 15, 16, 15, 16, 15
+replica: both pictures of 640 px for 1920x1080, ms: 16, 16, 16, 15, 16, 16, 21, 19, 16, 16, 16, 16
+wrecked: both pictures of 640 px for 1920x1080, ms: 15, 15, 15, 15, 15, 15, 15, 14, 15, 14, 15, 17
