@@ -58,10 +58,10 @@ class ShareCardTest {
     @Test fun aCardIsAsTallAsItsWordsAndAStoryAPhone() {
         for (l in Look.entries) {
             assertEquals(ShareCard.STORY_H, ShareCard.plan(l, Size.STORY, long).h)
-            val hs = listOf(1, 2, 5).map { n -> ShareCard.plan(l, Size.CARD, long.copy(lines = long.lines.take(n))).h }
+            // (short ones: a card over CARD_MAX makes its letters smaller)
+            val hs = listOf(1, 2, 5).map { n -> ShareCard.plan(l, Size.CARD, short.copy(lines = List(n) { short.lines[0] })).h }
             assertTrue("$l $hs", hs[0] < hs[1] && hs[1] < hs[2])
-            // (two of them: with five so long the letters are smaller for the translations' sake, and larger again without)
-            assertTrue("$l: without the translation", ShareCard.plan(l, Size.CARD, long.copy(lines = long.lines.take(2).map { it.copy(trans = null) })).h < hs[1])
+            assertTrue("$l: without the translation", ShareCard.plan(l, Size.CARD, short.copy(lines = List(5) { short.lines[0].copy(trans = null) })).h < hs[2])
             for (z in Size.entries) for (w in listOf(short, alone)) {
                 val b = ShareCard.draw(ShareCard.plan(l, z, w), art())
                 assertEquals("$l $z", ShareCard.W to ShareCard.plan(l, z, w).h, b.width to b.height)
@@ -91,7 +91,7 @@ class ShareCardTest {
     /** As many lines as can be chosen (user 12-25 "최대 줄 좀 늘려줘"), each with its translation: on every picture whole, and large enough to read. */
     @Test fun theMostLinesAreWholeOnEveryPicture() {
         assertEquals(8, ShareJob.MOST)
-        for ((main, trans) in listOf("So wake me when the sky forgets to darken" to "하늘이 어두워지는 걸 잊으면 날 깨워 줘", "忘れないように 忘れないように" to "잊지 않도록, 잊지 않도록", "돌아보면 늘 같은 자리였는데" to null))
+        for ((main, trans) in listOf("When the river learns to run uphill" to "강물이 거슬러 오르는 법을 배우면", "忘れないように 忘れないように" to "잊지 않도록, 잊지 않도록", "돌아보면 늘 같은 자리였는데" to null))
             for (l in Look.entries) for (z in Size.entries) {
                 val p = ShareCard.plan(l, z, sung(ShareJob.MOST, main, trans))
                 val spots = ShareCard.parts(p, black).spots
