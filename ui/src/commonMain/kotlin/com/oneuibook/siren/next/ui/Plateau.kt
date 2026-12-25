@@ -194,6 +194,7 @@ fun Plateau(
     val blendMs = ArtChange.blendMs(PAL_BLEND_MS)
     val corners = s.palette.corners.map { animateColorAsState(Color(it), tween(blendMs, easing = PlayerMotion.EASE), label = "glow").value }
     val dur = s.track?.durationMs ?: 0L
+    val durNow = androidx.compose.runtime.rememberUpdatedState(dur)
     var scrub by remember { mutableStateOf<Float?>(null) }
     val pos by remember(s.playback) { computedStateOf { s.playback.positionAt(now) / 1000L * 1000L } }
     // (read while drawing only)
@@ -290,13 +291,17 @@ fun Plateau(
                 if (dur <= 0) return@pointerInput
                 detectTapGestures { o -> actions.seek((o.x / size.width * dur).toLong()) }
             }
-            .pointerInput(dur) {
-                if (dur <= 0) return@pointerInput
-                detectHorizontalDragGestures(
-                    onDragStart = { o -> scrub = (o.x / size.width).coerceIn(0f, 1f) },
-                    onDragEnd = { scrub?.let { actions.seek((it * dur).toLong()) }; scrub = null },
-                    onDragCancel = { scrub = null },
-                ) { ch, _ -> scrub = (ch.position.x / size.width).coerceIn(0f, 1f) }
+            // (audit 12-25 PLAYER2-1: a finger's pull is the song's it began on. Another song ends it and the thumb is the
+            // new one's; a length that comes later, or is put right, does not. Whatever ends it, no thumb is left behind:
+            // it stood where the finger had been, over every song after)
+            .pointerInput(s.track?.id) {
+                try {
+                    detectHorizontalDragGestures(
+                        onDragStart = { o -> if (durNow.value > 0) scrub = (o.x / size.width).coerceIn(0f, 1f) },
+                        onDragEnd = { scrub?.let { actions.seek((it * durNow.value).toLong()) }; scrub = null },
+                        onDragCancel = { scrub = null },
+                    ) { ch, _ -> if (durNow.value > 0) scrub = (ch.position.x / size.width).coerceIn(0f, 1f) }
+                } finally { scrub = null }
             }) {
             seekBar(frac(), SeekWave.k(rows.wave, waveK, scrub != null, waveOn), now, scrub != null, nameLift, accent,
                 if (!bare) Color(TRACK) else Color.White.copy(alpha = BareInk.TRACK))
