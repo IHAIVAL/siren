@@ -1,0 +1,160 @@
+name: audit-group8
+on:
+  push:
+    branches: ['claude/audit-group8-ci']
+permissions:
+  contents: read
+concurrency:
+  group: audit-group8
+  cancel-in-progress: true
+jobs:
+  phone-before:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: ec55d5cad2b028f555cb5924553717ff08a64c24 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-next-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-next-
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" "ndk;28.2.13676358" "cmake;3.31.6" > /dev/null
+      - shell: bash
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          ./gradlew --no-daemon --continue :next:testDebugUnitTest --tests '*.WatchDeskTest' --tests '*.ArtistReleasesTest' --tests '*.PageClientTest' --tests '*.SpotifyOpenAgainTest' --tests '*.OpenedAgainTest' --tests '*.BackupTakenTest' -x :next:behaviourDebugUnitTest 2>&1 | tee -a log.txt || CODE=1
+          ./gradlew --no-daemon --continue :next:behaviourDebugUnitTest --tests '*.ArtistRetry*Test' --tests '*.HomeMoodKeptTest' -x :next:testDebugUnitTest 2>&1 | tee -a log.txt || CODE=1
+          exit ${CODE:-0}
+      - if: failure()
+        shell: bash
+        run: |
+          [ -f log.txt ] || exit 0
+          grep -aE '^e: |error:|What went wrong|Could not|FAILED' log.txt | head -25 | while IFS= read -r l; do echo "::error::${l:0:400}"; done
+      - if: always()
+        shell: bash
+        run: |
+          python - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          t = f = 0; bad = []
+          for p in glob.glob('*/build/test-results/*/*.xml'):
+              r = ET.parse(p).getroot(); t += int(r.get('tests')); f += int(r.get('failures')) + int(r.get('errors'))
+              for c in r.iter('testcase'):
+                  for e in list(c.findall('failure')) + list(c.findall('error')):
+                      bad.append(f"{c.get('classname')}.{c.get('name')}: {(e.get('message') or '')[:300]}".replace('\n', ' '))
+          print(f"::notice::{t} run, {f} failed")
+          for b in bad[:40]: print("::error::" + b.encode('ascii', 'replace').decode())
+          PY
+  phone-new:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: f3440735698d746d63329e71ff4daf9ce3e717e5 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-next-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-next-
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" "ndk;28.2.13676358" "cmake;3.31.6" > /dev/null
+      - shell: bash
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          ./gradlew --no-daemon --continue :next:testDebugUnitTest --tests '*.WatchDeskTest' --tests '*.ArtistReleasesTest' --tests '*.PageClientTest' --tests '*.SpotifyOpenAgainTest' --tests '*.OpenedAgainTest' --tests '*.BackupTakenTest' -x :next:behaviourDebugUnitTest 2>&1 | tee -a log.txt || CODE=1
+          ./gradlew --no-daemon --continue :next:behaviourDebugUnitTest --tests '*.ArtistRetry*Test' --tests '*.HomeMoodKeptTest' -x :next:testDebugUnitTest 2>&1 | tee -a log.txt || CODE=1
+          exit ${CODE:-0}
+      - if: failure()
+        shell: bash
+        run: |
+          [ -f log.txt ] || exit 0
+          grep -aE '^e: |error:|What went wrong|Could not|FAILED' log.txt | head -25 | while IFS= read -r l; do echo "::error::${l:0:400}"; done
+      - if: always()
+        shell: bash
+        run: |
+          python - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          t = f = 0; bad = []
+          for p in glob.glob('*/build/test-results/*/*.xml'):
+              r = ET.parse(p).getroot(); t += int(r.get('tests')); f += int(r.get('failures')) + int(r.get('errors'))
+              for c in r.iter('testcase'):
+                  for e in list(c.findall('failure')) + list(c.findall('error')):
+                      bad.append(f"{c.get('classname')}.{c.get('name')}: {(e.get('message') or '')[:300]}".replace('\n', ' '))
+          print(f"::notice::{t} run, {f} failed")
+          for b in bad[:40]: print("::error::" + b.encode('ascii', 'replace').decode())
+          PY
+  pc-before:
+    runs-on: windows-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: ec55d5cad2b028f555cb5924553717ff08a64c24 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - shell: bash
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          ./gradlew --no-daemon --continue -p desktop test --tests '*.PcMoodsTest' --tests '*.PcYtmSessionTest' --tests '*.PcYtmTest' 2>&1 | tee -a log.txt || CODE=1
+          exit ${CODE:-0}
+      - if: failure()
+        shell: bash
+        run: |
+          [ -f log.txt ] || exit 0
+          grep -aE '^e: |error:|What went wrong|Could not|FAILED' log.txt | head -25 | while IFS= read -r l; do echo "::error::${l:0:400}"; done
+      - if: always()
+        shell: bash
+        run: |
+          python - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          t = f = 0; bad = []
+          for p in glob.glob('*/build/test-results/*/*.xml'):
+              r = ET.parse(p).getroot(); t += int(r.get('tests')); f += int(r.get('failures')) + int(r.get('errors'))
+              for c in r.iter('testcase'):
+                  for e in list(c.findall('failure')) + list(c.findall('error')):
+                      bad.append(f"{c.get('classname')}.{c.get('name')}: {(e.get('message') or '')[:300]}".replace('\n', ' '))
+          print(f"::notice::{t} run, {f} failed")
+          for b in bad[:40]: print("::error::" + b.encode('ascii', 'replace').decode())
+          PY
+  pc-new:
+    runs-on: windows-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: f3440735698d746d63329e71ff4daf9ce3e717e5 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - shell: bash
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          ./gradlew --no-daemon --continue -p desktop test --tests '*.PcMoodsTest' --tests '*.PcYtmSessionTest' --tests '*.PcYtmTest' 2>&1 | tee -a log.txt || CODE=1
+          exit ${CODE:-0}
+      - if: failure()
+        shell: bash
+        run: |
+          [ -f log.txt ] || exit 0
+          grep -aE '^e: |error:|What went wrong|Could not|FAILED' log.txt | head -25 | while IFS= read -r l; do echo "::error::${l:0:400}"; done
+      - if: always()
+        shell: bash
+        run: |
+          python - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          t = f = 0; bad = []
+          for p in glob.glob('*/build/test-results/*/*.xml'):
+              r = ET.parse(p).getroot(); t += int(r.get('tests')); f += int(r.get('failures')) + int(r.get('errors'))
+              for c in r.iter('testcase'):
+                  for e in list(c.findall('failure')) + list(c.findall('error')):
+                      bad.append(f"{c.get('classname')}.{c.get('name')}: {(e.get('message') or '')[:300]}".replace('\n', ' '))
+          print(f"::notice::{t} run, {f} failed")
+          for b in bad[:40]: print("::error::" + b.encode('ascii', 'replace').decode())
+          PY
