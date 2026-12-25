@@ -1,9 +1,5 @@
 package com.oneuibook.siren.next.output
 
-import android.content.Context
-import android.content.pm.PackageManager
-import android.content.res.Resources
-import android.os.Build
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.spotify.DeviceNames
 import com.oneuibook.siren.next.ui.Glyph
@@ -14,20 +10,10 @@ import java.util.Locale
  * this one is, for the output list's own row ("이 태블릿" on a tablet), and what kind another Siren is: Spotify lists
  * every web player (Siren's in-app device too) as "Computer", so "Siren Next (승원의 Z Fold6)" had the PC icon. Its form
  * is read from its name (Siren names its device after the phone, [DeviceNames.localDeviceName]); a Siren that says
- * nothing is a phone (Siren runs on Android only).
+ * nothing is a phone (what this device is: [of], beside this file).
  */
 object DeviceForm {
-    enum class Form { PHONE, FOLDABLE, TABLET }
-
-    @Volatile private var cached: Form? = null
-
-    /** This device: a hinge (or a Galaxy Z Fold) is a foldable; else a display whose shorter side is 600dp or more is a tablet. */
-    fun of(c: Context): Form = cached ?: decide(
-        hinge = runCatching { c.packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE) }.getOrDefault(false),
-        model = Build.MODEL.orEmpty(),
-        // (the display's, not the window's: a tablet in split screen is still a tablet)
-        smallestDp = Resources.getSystem().configuration.smallestScreenWidthDp,
-    ).also { cached = it }
+    enum class Form { PHONE, FOLDABLE, TABLET, PC }
 
     fun decide(hinge: Boolean, model: String, smallestDp: Int): Form = when {
         hinge || model.uppercase(Locale.ROOT).startsWith("SM-F9") -> Form.FOLDABLE
@@ -42,6 +28,7 @@ object DeviceForm {
         Form.PHONE -> Glyph.DEVICE_PHONE
         Form.FOLDABLE -> Glyph.DEVICE_FOLDABLE
         Form.TABLET -> Glyph.DEVICE_TABLET
+        Form.PC -> Glyph.DEVICE_PC
     }
 
     private val TABLET_WORDS = listOf("tab", "pad", "tablet", "탭", "패드", "태블릿", "タブ", "パッド")

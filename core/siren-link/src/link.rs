@@ -23,7 +23,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::io;
 use std::net::{SocketAddr, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering::*};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, TryLockError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, TryLockError, Weak};
 use std::thread;
 
 mod hand;
@@ -87,6 +87,9 @@ pub trait Shell: Send + Sync {
     /// Switched on, in a group, let onto the network, and the app not at rest.
     fn allowed(&self) -> bool;
     fn on_screen(&self) -> bool;
+    /// Others may dial this device: it opens a port and is announced. Without that it finds the others all the same and does
+    /// all the dialling itself, for a system that asks the person about every program with an open port.
+    fn listens(&self) -> bool;
     fn about(&self) -> About;
     fn secret(&self) -> Option<Vec<u8>>;
     /// Keeps the group's secret, in place of any before, and switches the link on.
@@ -200,12 +203,20 @@ struct Remote {
 
 /// The network, while the link runs.
 struct Net {
-    door: Arc<Door>,
+    /// None: this device only dials ([`Shell::listens`]).
+    door: Option<Arc<Door>>,
+    /// Its own in every run: what a thread of a run that is over still brings is told by it.
     lines: Arc<Lines>,
     group: String,
     /// The group's devices seen on the Wi-Fi, by id: the names they are announced under.
     seen: HashMap<String, String>,
     dialing: HashSet<String>,
+}
+
+impl Net {
+    fn is(&self, run: &Weak<Lines>) -> bool {
+        Arc::as_ptr(&self.lines) == run.as_ptr()
+    }
 }
 
 #[derive(PartialEq, Default)]
@@ -735,7 +746,7 @@ impl Desk {
             return;
         };
         self.problem.clear();
-        let door = match Door::open() {
+        let door = match self.me.shell.listens().then(Door::open).transpose() {
             Ok(d) => d,
             Err(e) => {
                 self.problem = format!("listen: {e}");
@@ -752,15 +763,22 @@ impl Desk {
             seen: HashMap::new(),
             dialing: HashSet::new(),
         });
-        let me = self.me.clone();
-        let port = door.port;
-        let own = Arc::downgrade(&door);
+        if let Some(d) = door {
+            self.answer(d, &group);
+        }
+        self.me.shell.look(Service::Siren);
+        self.later(Due::Tick, TICK_MS);
+    }
+
+    /// The others are told where `door` is, and the ones who come are let in.
+    fn answer(&mut self, door: Arc<Door>, group: &str) {
+        let Some(n) = &self.net else { return };
+        let (me, port, run) = (self.me.clone(), door.port, Arc::downgrade(&n.lines));
         let waits = move || {
             while let Some(s) = door.accept() {
-                let own = own.clone();
+                let run = run.clone();
                 me.post(move |d| {
-                    // (not of a run that is over)
-                    if d.net.as_ref().is_some_and(|n| Arc::as_ptr(&n.door) == own.as_ptr()) {
+                    if d.net.as_ref().is_some_and(|n| n.is(&run)) {
                         d.open(s);
                     }
                 });
@@ -771,9 +789,7 @@ impl Desk {
         }
         self.me
             .shell
-            .announce(Service::Siren, &service_name(&group, &self.me.my_id), port);
-        self.me.shell.look(Service::Siren);
-        self.later(Due::Tick, TICK_MS);
+            .announce(Service::Siren, &service_name(group, &self.me.my_id), port);
     }
 
     fn begin(&mut self, secret: &[u8], carrier: Arc<dyn Carrier>) {
@@ -787,7 +803,9 @@ impl Desk {
         self.cancel(Due::Tick);
         if let Some(n) = self.net.take() {
             self.me.shell.quiet(Service::Siren);
-            n.door.shut();
+            if let Some(d) = n.door {
+                d.shut();
+            }
         }
         self.talk(|h, _| h.close_all());
         self.hub = None;
@@ -814,18 +832,18 @@ impl Desk {
         let there = self.peers.iter().any(|p| p.id == id);
         let Some(n) = &mut self.net else { return };
         let Some(name) = n.seen.get(id).cloned() else { return };
-        if there || !dials(&self.me.my_id, id) || !n.dialing.insert(id.to_owned()) {
+        let mine = n.door.is_none() || dials(&self.me.my_id, id);
+        if there || !mine || !n.dialing.insert(id.to_owned()) {
             return;
         }
         let (me, id) = (self.me.clone(), id.to_owned());
-        let door = Arc::downgrade(&n.door);
+        let run = Arc::downgrade(&n.lines);
         let calls = move || {
             let s = me.resolve(Service::Siren, &name).and_then(|to| dial(to).ok());
             me.post(move |d| {
-                let Some(n) = &mut d.net else { return };
-                if Arc::as_ptr(&n.door) != door.as_ptr() {
+                let Some(n) = d.net.as_mut().filter(|n| n.is(&run)) else {
                     return;
-                }
+                };
                 n.dialing.remove(&id);
                 if let Some(s) = s {
                     d.open(s);
@@ -840,12 +858,11 @@ impl Desk {
         self.last_way += 1;
         let (way, me, lines) = (self.last_way, self.me.clone(), n.lines.clone());
         let say = move |said: Said| {
-            let from = Arc::downgrade(&lines);
+            let run = Arc::downgrade(&lines);
             me.post(move |d| {
-                let Some(n) = &d.net else { return };
-                if Arc::as_ptr(&n.lines) != from.as_ptr() {
+                let Some(n) = d.net.as_ref().filter(|n| n.is(&run)) else {
                     return;
-                }
+                };
                 match said {
                     Said::Frame(f) => {
                         d.talk(|h, now| h.received(way, &f, now));

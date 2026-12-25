@@ -252,7 +252,7 @@ fn quality(o: &Value) -> Option<Quality> {
 pub struct Peer {
     pub id: String,
     pub name: String,
-    /// "PHONE", "FOLDABLE", "TABLET".
+    /// "PHONE", "FOLDABLE", "TABLET", "PC".
     pub form: String,
     pub app: String,
     /// Its own Spotify Connect device id, when it has one: that row is not listed twice.

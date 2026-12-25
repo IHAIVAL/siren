@@ -1,10 +1,11 @@
 package com.oneuibook.siren.next.settings
 
 import android.content.SharedPreferences
-import android.util.JsonReader
-import android.util.JsonToken
+import com.oneuibook.siren.next.core.JsonIn
+import com.oneuibook.siren.next.core.JsonIn.Kind
 import com.oneuibook.siren.next.core.ffi.fileMerge
 import com.oneuibook.siren.next.core.wire
+import com.oneuibook.siren.next.keep.swapIn
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -19,7 +20,8 @@ import java.io.OutputStream
  * Never in the file and never taken from one: sign-ins and keys (Spotify tokens and app id, Last.fm / ListenBrainz,
  * anything [com.oneuibook.siren.next.SecureVault] encrypted, any name that looks like a secret), the accounts' names,
  * and what is this device's own and nobody's choice ([OWN]: its id in Siren 링크, the queue it played, likes and scrobbles
- * not yet sent, rate limits). After an import the user signs in again. An import only sets the keys it has (a merge), so
+ * not yet sent, rate limits). The phone and the PC read each other's: what only the other kind has stays out ([BackupHere]).
+ * After an import the user signs in again. An import only sets the keys it has (a merge), so
  * nothing is lost when the file is older.
  *
  * With "가사도 함께 저장" on (user 12-02) the file also holds the lyrics found (the player's lyrics folder, one file per
@@ -47,7 +49,7 @@ class SettingsBackup(
 
         private val EXCLUDED = setOf(
             "access_token", "refresh_token", "expires_at", "granted_scope", "pkce_state", "pkce_verifier", "client_id",
-            UpdateNotice.PREF_TOLD,
+            "update_notified",   // (UpdateNotice.PREF_TOLD: only the phone has it)
             "lastfm_api_key", "lastfm_secret", "mt_deepl_key", "mt_google_key", "mt_papago_id", "mt_papago_secret", "lastfm_session", "lastfm_user", "listenbrainz_token", "listenbrainz_user", "scrobble_pending",
         )
 
@@ -58,6 +60,8 @@ class SettingsBackup(
         private val OWN = setOf(
             // Siren 링크: two devices with one id take each other for themselves, and neither lists the other
             "link_id", "link_name",
+            // whether this PC waits for others to come to it (it opens a port, and Windows asks about that)
+            "link_listen",
             // the queue it played last and what was heard on it (a song of the phone is a number that is another song elsewhere)
             "mixed_queue", "home_seen", "home_heard_app", "home_heard_all",
             // the signed-in accounts: likes not yet sent, what is known of their likes, who they are, what they were told
@@ -79,8 +83,9 @@ class SettingsBackup(
         fun allowed(key: String, value: Any?): Boolean {
             if (key.isEmpty() || key in EXCLUDED || key in OWN || OWN_START.any(key::startsWith)) return false
             if (SECRET_NAME.containsMatchIn(key.lowercase())) return false
-            if (value is String && value.startsWith("enc:")) return false
-            return true
+            // (the phone's SecureVault and the PC's)
+            if (value is String && (value.startsWith("enc:") || value.startsWith("pc1:"))) return false
+            return BackupHere.has(key)
         }
     }
 
@@ -141,15 +146,15 @@ class SettingsBackup(
 
     /** Reads a backup from [input]; null when it isn't a Siren backup. Off the main thread. */
     fun readFrom(input: InputStream): Restored? {
-        val r = JsonReader(Capped(input).reader(Charsets.UTF_8))
+        val r = JsonIn(Capped(input).reader(Charsets.UTF_8))
         return runCatching {
             r.beginObject()
-            if (!r.hasNext() || r.nextName() != "format" || r.peek() != JsonToken.STRING || r.nextString() != FORMAT) return null
+            if (!r.hasNext() || r.nextName() != "format" || r.peek() != Kind.STRING || r.nextString() != FORMAT) return null
             var p: JSONObject? = null
             var songs = 0
             while (r.hasNext()) when (r.nextName()) {
                 "prefs" -> p = readValue(r) as? JSONObject
-                "lyrics" -> if (r.peek() == JsonToken.BEGIN_OBJECT) songs = readLyrics(r) else r.skipValue()
+                "lyrics" -> if (r.peek() == Kind.OBJECT) songs = readLyrics(r) else r.skipValue()
                 else -> r.skipValue()
             }
             if (p == null && songs == 0) return null
@@ -157,12 +162,12 @@ class SettingsBackup(
         }.getOrNull()
     }
 
-    private fun readLyrics(r: JsonReader): Int {
+    private fun readLyrics(r: JsonIn): Int {
         var n = 0
         r.beginObject()
         while (r.hasNext()) {
             val name = r.nextName()
-            if (r.peek() != JsonToken.STRING) { r.skipValue(); continue }
+            if (r.peek() != Kind.STRING) { r.skipValue(); continue }
             val text = r.nextString()
             if (name.startsWith("files/")) { shared(name.removePrefix("files/"), text); continue }
             val dir = lyricsDir ?: continue
@@ -173,7 +178,8 @@ class SettingsBackup(
                 dir.mkdirs()
                 val tmp = File(dir, target.name + ".part")
                 tmp.writeText(text)
-                if (tmp.renameTo(target)) n++ else tmp.delete()
+                // (over the one that is there: renameTo does not on Windows)
+                if (runCatching { tmp.swapIn(target) }.isSuccess) n++ else tmp.delete()
             }
         }
         r.endObject()
@@ -189,13 +195,13 @@ class SettingsBackup(
         if (name == com.oneuibook.siren.next.lyrics.TransMemory.FILE) com.oneuibook.siren.next.lyrics.TransMemory.reload()
     }
 
-    private fun readValue(r: JsonReader): Any? = when (r.peek()) {
-        JsonToken.BEGIN_OBJECT -> JSONObject().also { o -> r.beginObject(); while (r.hasNext()) { val k = r.nextName(); o.put(k, readValue(r) ?: JSONObject.NULL) }; r.endObject() }
-        JsonToken.BEGIN_ARRAY -> JSONArray().also { a -> r.beginArray(); while (r.hasNext()) a.put(readValue(r) ?: JSONObject.NULL); r.endArray() }
-        JsonToken.STRING -> r.nextString()
-        JsonToken.NUMBER -> r.nextString().let { s -> s.toLongOrNull() ?: s.toDouble() }
-        JsonToken.BOOLEAN -> r.nextBoolean()
-        JsonToken.NULL -> { r.nextNull(); null }
+    private fun readValue(r: JsonIn): Any? = when (r.peek()) {
+        Kind.OBJECT -> JSONObject().also { o -> r.beginObject(); while (r.hasNext()) { val k = r.nextName(); o.put(k, readValue(r) ?: JSONObject.NULL) }; r.endObject() }
+        Kind.ARRAY -> JSONArray().also { a -> r.beginArray(); while (r.hasNext()) a.put(readValue(r) ?: JSONObject.NULL); r.endArray() }
+        Kind.STRING -> r.nextString()
+        Kind.NUMBER -> r.nextString().let { s -> s.toLongOrNull() ?: s.toDouble() }
+        Kind.BOOLEAN -> r.nextBoolean()
+        Kind.NULL -> { r.nextNull(); null }
         else -> { r.skipValue(); null }
     }
 

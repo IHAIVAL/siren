@@ -7,7 +7,7 @@ fn media(name: &str) -> PathBuf {
 }
 
 fn read(name: &str) -> Tags {
-    tags::read(&media(name)).unwrap_or_else(|| panic!("{name}"))
+    tags::read(media(name)).unwrap_or_else(|| panic!("{name}"))
 }
 
 #[test]
@@ -39,10 +39,10 @@ fn every_kind_of_file_says_the_same() {
 #[test]
 fn the_picture_is_what_was_put_in() {
     for name in ["id3v24.mp3", "id3v23.mp3", "song.m4a", "song.flac"] {
-        let p = tags::picture(&media(name)).unwrap_or_else(|| panic!("{name}"));
+        let p = tags::picture(media(name)).unwrap_or_else(|| panic!("{name}"));
         assert!(p.starts_with(b"\x89PNG"), "{name}");
     }
-    assert_eq!(tags::picture(&media("plain.wav")), None);
+    assert_eq!(tags::picture(media("plain.wav")), None);
 }
 
 #[test]
@@ -52,8 +52,8 @@ fn a_file_without_words_has_its_length_and_no_song_has_nothing() {
         ..Tags::default()
     };
     assert_eq!(read("plain.wav"), want);
-    assert_eq!(tags::read(&media("make.sh")), None);
-    assert_eq!(tags::read(&media("none.mp3")), None);
+    assert_eq!(tags::read(media("make.sh")), None);
+    assert_eq!(tags::read(media("none.mp3")), None);
 }
 
 /// ID3v1 as old Korean programs wrote it: EUC-KR, 30 bytes a field.
@@ -80,7 +80,7 @@ fn old_korean_words_are_read() {
 #[test]
 fn what_a_file_is_made_of() {
     let of = |name: &str| {
-        let q = tags::quality(&media(name)).expect("read");
+        let q = tags::quality(media(name)).expect("read");
         (q.codec, q.bits, q.hz, q.kbps > 0)
     };
     assert_eq!(of("song.flac"), ("FLAC", 16, 44_100, true));
@@ -89,7 +89,7 @@ fn what_a_file_is_made_of() {
     assert_eq!(of("song.m4a"), ("AAC", 0, 44_100, true));
     assert_eq!(of("song.ogg"), ("Vorbis", 0, 44_100, true));
     assert_eq!(of("song.opus"), ("Opus", 0, 48_000, true));
-    assert_eq!(tags::quality(&media("make.sh")), None);
+    assert_eq!(tags::quality(media("make.sh")), None);
 }
 
 /// A music server's song: it comes in pieces of its own size, and may stop coming.

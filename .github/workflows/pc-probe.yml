@@ -5,7 +5,7 @@
 name: pc-probe
 on:
   push:
-    branches: ['claude/project-thread-h2ucww', 'claude/project-thread-bxj3am', 'claude/project-thread-7bgxui', 'claude/project-thread-nv4w5c']
+    branches: ['claude/project-thread-h2ucww', 'claude/project-thread-bxj3am', 'claude/project-thread-7bgxui', 'claude/project-thread-nv4w5c', 'claude/project-thread-n8ra6p']
     paths: ['desktop/**', 'ui/**', 'licenses/**', '.github/workflows/pc-probe.yml']
   workflow_dispatch:
 permissions:
@@ -46,6 +46,7 @@ jobs:
         working-directory: desktop/native
         run: cargo fmt --check && cargo clippy --locked --workspace --all-targets -- -D warnings && cargo test --locked --workspace
       - name: Tests and the app
+        id: tests
         run: |
           # (the tests take six minutes; now and then they stopped here without a word until the job's time was up)
           (
@@ -70,7 +71,8 @@ jobs:
       # (after a failed test too: the core alone takes ten minutes here)
       - uses: actions/cache/save@v4
         # (not of a run that was stopped: it may be in the middle of writing a file, and the next ones cannot read it, 12-24)
-        if: (!cancelled()) && steps.cache.outputs.cache-hit != 'true'
+        # (nor of one that ended before the app was built: it would stand in the place of a whole one, 12-25)
+        if: (!cancelled()) && steps.cache.outputs.cache-hit != 'true' && steps.tests.conclusion != 'skipped'
         with:
           path: |
             ~/.gradle/caches
@@ -135,6 +137,8 @@ jobs:
         id: place
         continue-on-error: true
         shell: pwsh
+        env:
+          KEEP_TOKEN: ${{ github.token }}
         timeout-minutes: 15
         run: |
           & desktop/place-check.ps1 -Siren "$env:LOCALAPPDATA\New folder\Siren" -In "$env:LOCALAPPDATA\Siren check" -Out "$PWD\out"
@@ -153,7 +157,7 @@ jobs:
           ZIP: ${{ github.ref_name == 'claude/project-thread-h2ucww' }}
         run: |
           SHA=$(git rev-parse --short HEAD)
-          FILE="siren-pc-0.9.0-$SHA.zip"
+          FILE="siren-pc-0.10.0-$SHA.zip"
           if [ "$ZIP" = true ]; then
             # (a zip keeps the clock's time without its zone: unpacked in Korea the jars have the date the class archive knows, and the very first start is a fast one)
             tzutil //s "Korea Standard Time"

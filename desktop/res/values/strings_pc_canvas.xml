@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Spotify's Canvas (docs/PC_FEATURES_PLAN.md C2b) -->
+<!-- Spotify's Canvas (docs/PC_FEATURES_PLAN.md C2b). The note says what holds without a sign-in on Spotify's page (docs/PROGRESS.md); 4d4a20ed8 has the one for when Canvases come. -->
 <resources>
     <string name="pc_canvas">Canvas videos</string>
-    <string name="pc_canvas_note">Where a song has a Canvas video on Spotify, it plays large in the cover\'s stead, without sound. A YouTube Music song shows the same song\'s from Spotify. To see one song\'s cover instead, use its ⋯ menu. An artist\'s moving photo follows this too. It rests while the window is out of sight or Windows is saving the battery.</string>
+    <string name="pc_canvas_note">Canvas videos do not show on the PC yet: Siren asks a Spotify page that nobody is signed in to, and that page does not name them. For now this turns an artist\'s moving photo on or off. It rests while the window is out of sight or Windows is saving the battery.</string>
     <string name="pc_storage_canvas_note">Canvas videos played before. They are fetched again when needed.</string>
 </resources>

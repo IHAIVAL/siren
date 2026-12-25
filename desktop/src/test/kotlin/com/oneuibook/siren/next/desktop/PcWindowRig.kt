@@ -24,6 +24,7 @@ import com.oneuibook.siren.next.art.AppleMotion
 import com.oneuibook.siren.next.art.AppleWeb
 import com.oneuibook.siren.next.browse.Images
 import com.oneuibook.siren.next.core.ffi.writeTestWav
+import com.oneuibook.siren.next.desktop.link.LinkNet
 import com.oneuibook.siren.next.desktop.shell.PcShell
 import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.HttpResponse
@@ -58,6 +59,8 @@ abstract class PcWindowRig {
     protected open val home: PcPlace by lazy { PcPlace.of(File(dir, "app")) }
     /** The user's Soloist, of which there is nothing yet. */
     protected open val soloist by lazy { SoloistStage(File(dir, "app")) }
+    /** Where the user's other Sirens would be; nobody is there. */
+    internal open val net: LinkNet = Wifi().net
     private var clock = 0L
     /** The machine's own, which the other tests of this process read their texts in. */
     private val language = Locale.getDefault()
@@ -91,7 +94,7 @@ abstract class PcWindowRig {
     }
 
     /** The app over what is kept in [dir]. */
-    protected fun made() = PcApp(File(dir, "app"), spotify, home, soloist.files, scrobbles = scrobbles)
+    protected fun made() = PcApp(File(dir, "app"), spotify, home, soloist.files, scrobbles = scrobbles, names = net)
     /** Last.fm and ListenBrainz. */
     protected open val scrobbles = Http { _, _, _, _ -> HttpResponse(404, "") }
 
