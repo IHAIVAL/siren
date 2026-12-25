@@ -66,7 +66,8 @@ class DeviceNameOnceTest : PlayerRig() {
     /** At rest there (put, not moved: what is asked is what a page shows, not its way). */
     private fun page(lyrics: Boolean, sheet: Boolean) {
         runBlocking { motion.lyrics.snapTo(if (lyrics) 1f else 0f); motion.sheet.snapTo(if (sheet) 1f else 0f) }
-        settle(20)
+        // (beside the pages on a tablet the lyrics widen the pane, PlayerMotion.lines: until it stands it is on its way)
+        settle(if ((window.value?.w ?: 0f) > 1200f) 80 else 20)
     }
 
     /** The user's picture first, then every page of the phone's player, the strip on and off. */
