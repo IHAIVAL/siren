@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.getOrNull
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.local.LocalLibrary
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
+import com.oneuibook.siren.next.ui.Frames
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -111,6 +112,7 @@ class SongPickPageTest {
 
     /** Audit 12-25 BROWSE2-2: the row under the page's ⋮ deleted the playlist at once, the likes too, and on every linked device. */
     @Test fun aSharedPlaylistIsDeletedOnlyAfterAYes() {
+        Frames.pace()
         val f = Fixtures("shared_delete")
         val m = f.model
         val pls = UnifiedPlaylists(File(f.ctx.filesDir, "shared_delete").also { it.deleteRecursively(); it.mkdirs() }, { "Liked" })
@@ -121,6 +123,7 @@ class SongPickPageTest {
         pls.liked(true)
         pls.addEntries(UnifiedPlaylists.LIKED_ID, listOf(song))
         for (id in listOf(mix.id, UnifiedPlaylists.LIKED_ID)) {
+            Frames.fresh()
             m.select(Tab.SHARED)
             m.open(Route.Shared(id))
             val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
@@ -136,13 +139,13 @@ class SongPickPageTest {
                 }
             }
             fun nodes(): List<SemanticsNode> {
-                repeat(20) { Thread.sleep(10); ShadowLooper.idleMainLooper(30, java.util.concurrent.TimeUnit.MILLISECONDS) }
+                Frames.work(4); Frames.run(1200)
                 val r = root(act.window.decorView)!!
                 r.measureAndLayoutForTest()
                 return all(r.semanticsOwner.unmergedRootSemanticsNode)
             }
             fun tap(what: String, find: (SemanticsNode) -> Boolean) {
-                val n = nodes().filter { it.config.getOrNull(SemanticsActions.OnClick) != null && find(it) }.minByOrNull { all(it).size } ?: throw AssertionError("no $what")
+                val n = nodes().filter { it.config.getOrNull(SemanticsActions.OnClick) != null && find(it) }.minByOrNull { all(it).size } ?: throw AssertionError("no $what in ${nodes().flatMap(::textsOf).distinct()}")
                 n.config[SemanticsActions.OnClick].action!!.invoke()
                 nodes()
             }
