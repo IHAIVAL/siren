@@ -1,0 +1,4 @@
+Defender 4.18.26110.10, engine 1.1.26110.10, signatures 1.467.160.0 of 2026-12-24 20:22:41Z; real time True, Normal
+cloud: ---------------------------- MpCmdRunShowNetworkInfo() ------------------------------ MpIsConnectedToInternet(): hr = 0, fIsConnectToInternet: true MpIsPaidNetwork(): hr = 0x1 (0 - S_OK, paid; 1 - S_FALSE, not paid; other - failure) ------------------------------------------------------------------------------------- Last Successful MAPS connection: [12/25/2026 3:21:27 AM] ValidateMapsConnection successfully established a connection to MAPS
+Default, Siren: nothing found
+High, Siren: nothing found

@@ -1,0 +1,54 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.9.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1524x858 dp, 1905x1073 px, scale 1.25, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 187, libraries 193, settings 1028, library 1095, players 1126, window 1556, own songs 1572, first page 1634 ms; classes read ahead: yes; the last to the first page: 1634 ms
+frames, one stays 15.6 ms on the screen:
+  page: 38 in 6 goes, middle 38.5, 95 % 161.0, longest 161.7 ms, 30 over 31.3 (thread held 1, made 6, drawn 23)
+  scroll: 238 in 6 goes, middle 30.5, 95 % 47.0, longest 64.7 ms, 96 over 31.3 (thread held 0, made 0, drawn 96)
+  still for 44 s: 215 frames; while a song played, 0 s: 0
+  the longest: 161.7 page (held 90.2, made 20.1, drawn 51.4), 160.7 page (held 1.7, made 122.4, drawn 36.6), 139.0 page (held 2.1, made 124.7, drawn 12.2), 132.4 page (held 0.5, made 2.4, drawn 129.5), 110.3 page (held 1.7, made 63.2, drawn 45.4)
+the window's thread was held over 50 ms while it started: 3 times, 1071 ms, longest 547 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms BuiltinClassLoader.loadClass < ClassLoader.findLoadedClass0
+  30 ms LayoutNode.attach$org_jetbrains_compose_ui_ui < SnapshotStateObserver.observeReads
+  30 ms EventQueue.postEventPrivate < AWTEvent.getID
+  30 ms ShellKt.gone < LazyLayoutItemAnimator.getHasAnimations
+  30 ms PageHostKt.PageHost < LambdaForm.cloneWithIndex
+  30 ms KeepsKt.shown < GapComposer.startReplaceGroup
+  30 ms WWindowPeer.show < WComponentPeer.pShow
+  30 ms InvocationEvent.<init> < AccessController.getStackAccessControlContext
+  30 ms SnapshotStateObserver.observeReads < RoundedCornerShape.createOutline
+the window's thread was held over 50 ms since then: 13 times, 1307 ms, longest 224 ms
+  30 ms SizeNode.measure < MeasurePassDelegate.measure
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_phone_pause_now < ImmutableCollections.get
+  30 ms TreeMap.put < TreeMap.compare
+  30 ms BIcons.render < PathKt._nMakeCombining
+  30 ms uniffiCallbackInterfacePlayShell.callback
+  30 ms ShellKt.gone < BaselineShift.equals
+  30 ms ShellKt.gone < RowColumnImplKt.getRowColumnParentData
+  30 ms ShellKt.gone < StrictMath.ceil
+  30 ms DesignKt.Words < Intrinsics.areEqual
+  30 ms ShellKt.gone < LazyListCacheWindowScope.schedulePrefetch
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, the last cover that does not move: album: written down as none
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

@@ -1,0 +1,54 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.9.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1270x715 dp, 1905x1073 px, scale 1.50, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 178, libraries 184, settings 1014, library 1083, players 1112, window 1532, own songs 1612, first page 1688 ms; classes read ahead: yes; the last to the first page: 1688 ms
+frames, one stays 15.6 ms on the screen:
+  page: 37 in 6 goes, middle 35.0, 95 % 165.5, longest 219.4 ms, 27 over 31.3 (thread held 0, made 7, drawn 20)
+  scroll: 256 in 6 goes, middle 29.0, 95 % 45.0, longest 47.7 ms, 90 over 31.3 (thread held 1, made 0, drawn 89)
+  still for 45 s: 216 frames; while a song played, 0 s: 0
+  the longest: 219.4 page (held 0.0, made 0.0, drawn 219.4), 165.5 page (held 1.3, made 120.1, drawn 44.1), 133.6 page (held 4.1, made 55.4, drawn 74.1), 128.5 page (held 2.1, made 115.5, drawn 10.9), 115.0 page (held 0.0, made 0.0, drawn 115.0)
+the window's thread was held over 50 ms while it started: 4 times, 1104 ms, longest 534 ms
+  210 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms BuiltinClassLoader.loadClass < ClassLoader.findLoadedClass0
+  30 ms Actuals_awtKt.makeDefaultRenderFactory < AwtRenderer.onDeviceChosen
+  30 ms MethodHandles.getDirectConstructor < DirectMethodHandle.makeAllocator
+  30 ms Opening.Frame
+  30 ms Shots.run < ClassLoader.defineClass1
+  30 ms WebSearch.<clinit>
+  30 ms ShellKt.gone < LazyLayoutMeasuredItemKt.<clinit>
+  30 ms SirenWindowKt.SirenWindow < InternalLock.<init>
+  30 ms DesignKt.ink
+the window's thread was held over 50 ms since then: 14 times, 1156 ms, longest 127 ms
+  30 ms ThisPcKt.ThisPcScreen < LambdaProxyClassArchive.findFromArchive
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_prepared < Frame.pop
+  30 ms RootNodeOwner.createLayer < Unsafe.allocateInstance
+  30 ms PlayingBarsKt.PlayingBars < Throwable.fillInStackTrace
+  30 ms LocalPlayback.prepare
+  30 ms SkiaBackedPaint.setColor < Color.getColorSpace
+  30 ms SnapshotKt.advanceGlobalSnapshot < SnapshotStateObserver.recordInvalidation
+  30 ms ChangeList.execute < Operation.executeWithComposeStackTrace
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_play_phone < MethodHandleNatives.resolve
+  30 ms ShellKt.gone < Intrinsics.areEqual
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, the last cover that does not move: album: written down as none
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

@@ -1,0 +1,54 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.9.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1484x942 dp, 1484x942 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 180, libraries 185, settings 1046, library 1105, players 1134, window 1563, own songs 1601, first page 1666 ms; classes read ahead: yes; the last to the first page: 1666 ms
+frames, one stays 15.6 ms on the screen:
+  page: 54 in 8 goes, middle 35.5, 95 % 151.0, longest 172.8 ms, 35 over 31.3 (thread held 1, made 7, drawn 27)
+  scroll: 277 in 6 goes, middle 19.0, 95 % 38.5, longest 55.4 ms, 71 over 31.3 (thread held 1, made 0, drawn 70)
+  still for 57 s: 339 frames; while a song played, 0 s: 0
+  the longest: 172.8 page (held 0.0, made 0.0, drawn 172.8), 160.2 page (held 0.3, made 1.2, drawn 158.7), 150.6 page (held 1.4, made 115.3, drawn 34.0), 148.4 page (held 0.8, made 71.6, drawn 76.0), 134.7 page (held 2.0, made 120.9, drawn 11.9)
+the window's thread was held over 50 ms while it started: 3 times, 1068 ms, longest 536 ms
+  180 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms MethodHandles.resolveOrFail < MethodHandleNatives.resolve
+  30 ms ShellKt.gone < LookaheadCapablePlaceable.resetProvidedRulers
+  30 ms UniffiLib.uniffi_siren_ffi_fn_constructor_songlinkfile_open
+  30 ms Opening.Frame < WinNTFileSystem.getBooleanAttributes0
+  30 ms SirenWindowKt.SirenWindow < Object.clone
+  30 ms ShellKt.gone < TrieNode.mutablePutAllFromOtherNodeCell
+  30 ms SirenWindowKt.SirenWindow < FastServiceLoader.loadProviders$kotlinx_coroutines_core
+  30 ms SearchAnswers.<init> < SnapshotStateKt__SnapshotMutationPolicyKt.structuralEqualityPolicy
+the window's thread was held over 50 ms since then: 20 times, 1674 ms, longest 190 ms
+  30 ms MeasureAndLayoutDelegate.remeasureAndRelayoutIfNeeded < MeasurePassDelegate.placeOuterCoordinator
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_play_phone < MethodWriter.visitVarInsn
+  30 ms NodeCoordinator.setMeasureResult$org_jetbrains_compose_ui_ui < Placeable.onMeasuredSizeChanged
+  30 ms LyricsTimeline.app < ClassLoader.findLoadedClass0
+  30 ms MovingCoverKt.Clips
+  30 ms PointerInputChangeEventProducer.produce < ContainerHelpersKt.idealByteArraySize
+  30 ms ShellKt.gone < TreeMap.put
+  30 ms ShellKt.gone < SkiaBackedPaint.setBlendMode
+  30 ms ShellKt.gone < MeasureAndLayoutDelegate.forceMeasureTheSubtreeInternal
+  30 ms SkikoGraphicsLayer.record < RenderNodeKt.RenderNode_nEndRecording
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, the last cover that does not move: album: written down as none
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none
