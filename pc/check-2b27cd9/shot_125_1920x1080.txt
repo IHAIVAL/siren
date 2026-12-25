@@ -1,0 +1,53 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.10.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1524x858 dp, 1905x1073 px, scale 1.25, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 113, libraries 117, settings 691, library 737, players 758, window 1023, own songs 1038, first page 1072 ms; classes read ahead: yes; the last to the first page: 1072 ms
+frames, one stays 15.6 ms on the screen:
+  page: 40 in 6 goes, middle 31.5, 95 % 111.0, longest 170.0 ms, 22 over 31.3 (thread held 0, made 4, drawn 18)
+  scroll: 290 in 6 goes, middle 16.5, 95 % 46.5, longest 47.2 ms, 76 over 31.3 (thread held 1, made 0, drawn 75)
+  still for 41 s: 213 frames; while a song played, 0 s: 1
+  the longest: 170.0 page (held 0.9, made 10.3, drawn 158.8), 120.9 page (held 0.4, made 1.7, drawn 118.8), 110.9 page (held 0.4, made 1.1, drawn 109.4), 101.5 page (held 1.8, made 72.8, drawn 26.9), 83.2 page (held 1.6, made 73.4, drawn 8.1)
+the window's thread was held over 50 ms while it started: 3 times, 686 ms, longest 348 ms
+  120 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_lyricsprovider_name
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms HomeScreenKt.welcome < MethodHandleNatives.resolve
+  30 ms Container.layout < Container.insets
+  30 ms SideMenuKt.SideMenu < SubcomposeLayoutState.<init>
+  30 ms MainKt.siren < PNGImageReader.decodeUpFilter
+  30 ms MainKt.siren < ClassLoader.defineClass1
+  30 ms Actuals_awtKt.makeDefaultRenderFactory < Direct3DRenderer.createDirectXDevice
+  30 ms LayoutNode.<init> < MeasurePassDelegate.<init>
+the window's thread was held over 50 ms since then: 6 times, 407 ms, longest 81 ms
+  30 ms LayoutNodeDrawScope.drawDirect < BackgroundNode.getOutline
+  30 ms ImagesKt.rememberPicture
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms RootNodeOwner.measureAndLayout < RectList.defragment
+  30 ms ShellKt.gone < PaintKt._nSetColorFilter
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 88, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, the last cover that does not move: album: written down as none
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none
