@@ -1,0 +1,82 @@
+diff --git a/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/design/CoverGround.kt b/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/design/CoverGround.kt
+index 2977e609..406f00e6 100644
+--- a/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/design/CoverGround.kt
++++ b/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/design/CoverGround.kt
+@@ -205,12 +205,22 @@ internal class WindowGround {
+         fun one(g: CoverGround, alpha: Float) {
+             val side = max(room.width, room.height) * CoverGround.OVER
+             drawImage(g.picture(through, dark), dstOffset = IntOffset(((room.width - side) / 2f - at.x).roundToInt(), ((room.height - side) / 2f - at.y).roundToInt()),
+-                dstSize = IntSize(side.roundToInt(), side.roundToInt()), alpha = alpha, filterQuality = FilterQuality.Low)
++                dstSize = IntSize(side.roundToInt(), side.roundToInt()), alpha = alpha, filterQuality = if ('n' in TRY) FilterQuality.None else FilterQuality.Low)
+         }
+         if (a != null && t < 1f) one(a, if (b == null) 1f - t else 1f)
+         if (b != null) one(b, t)
+     }
+ 
++    fun DrawScope.fillRound(at: Offset, dark: Boolean, through: Through, r: Float) {
++        val g = to
++        if (g == null || step.value < 1f) { fill(at, dark, through); return }
++        val side = max(room.width, room.height) * CoverGround.OVER
++        val k = side / CoverGround.SIDE
++        val shader = g.picture(through, dark).asSkiaBitmap().makeShader(org.jetbrains.skia.FilterTileMode.CLAMP, org.jetbrains.skia.FilterTileMode.CLAMP, SamplingMode.LINEAR,
++            org.jetbrains.skia.Matrix33(k, 0f, (room.width - side) / 2f - at.x, 0f, k, (room.height - side) / 2f - at.y, 0f, 0f, 1f))
++        drawRoundRect(androidx.compose.ui.graphics.ShaderBrush(shader), cornerRadius = androidx.compose.ui.geometry.CornerRadius(r))
++    }
++
+     companion object {
+         /** How long the last song's cover waits for the next one's, ms. */
+         const val LATE = 1500L
+@@ -220,6 +230,8 @@ internal class WindowGround {
+     }
+ }
+ 
++internal val TRY: String = System.getProperty("glass", "")
++
+ internal val LocalGround = staticCompositionLocalOf<WindowGround?> { null }
+ 
+ /** Keeps [ground] at the playing song's [cover]. [coming]: there will be one, but it is not read yet. */
+@@ -237,7 +249,7 @@ internal fun GroundFollows(ground: WindowGround, cover: Bitmap?, coming: Boolean
+ internal fun GroundBack(ground: WindowGround, room: IntSize, modifier: Modifier = Modifier) {
+     val dark = LocalLook.current.dark
+     SideEffect { ground.room = room }
+-    Canvas(modifier.fillMaxSize()) { if (ground.covered) beside(ground.hidden.values) { with(ground) { fill(Offset.Zero, dark, Through.NOTHING) } } }
++    Canvas(modifier.fillMaxSize()) { if (ground.covered && 'g' !in TRY) beside(ground.hidden.values) { with(ground) { fill(Offset.Zero, dark, Through.NOTHING) } } }
+ }
+ 
+ /** [draw] everywhere but in [holes], none of which lies over another. */
+@@ -267,8 +279,8 @@ internal fun Modifier.pane(shape: Shape, through: Through = Through.PANE, rim: B
+         at = it.positionInRoot()
+         val whole = IntRect((at.x + corner).roundToInt(), (at.y + corner).roundToInt(), (at.x + it.size.width - corner).roundToInt(), (at.y + it.size.height - corner).roundToInt())
+         if (firm && ground.hidden[key] != whole) ground.hidden[key] = whole
+-    }).clip(shape).drawBehind {
+-        if (ground == null) drawRect(WindowGround.plain(look.dark, through)) else with(ground) { fill(at, look.dark, through) }
++    }).then(if (through == Through.PANE && 'c' in TRY && rim) Modifier else Modifier.clip(shape)).drawBehind {
++        if (ground != null && through == Through.PANE && 'c' in TRY && rim) with(ground) { fillRound(at, look.dark, through, corner / 0.4f) } else if (ground == null) drawRect(WindowGround.plain(look.dark, through)) else with(ground) { fill(at, look.dark, through) }
+     }.then(if (rim) Modifier.border(1.dp, edge, shape) else Modifier)
+ }
+ 
+diff --git a/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/design/Page.kt b/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/design/Page.kt
+index e9526985..d534434b 100644
+--- a/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/design/Page.kt
++++ b/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/design/Page.kt
+@@ -73,6 +73,7 @@ internal fun PageTitle(title: String, line: String = "", modifier: Modifier = Mo
+ 
+ /** A list that goes on fades out over its last [foot] dp, whatever is behind it. */
+ internal fun Modifier.melt(foot: Float = 20f): Modifier = drawWithContent {
++    if ('m' in TRY) { drawContent(); return@drawWithContent }
+     val b = size.height - foot.dp.roundToPx()
+     clipRect(bottom = b) { this@drawWithContent.drawContent() }
+     // (only its foot is a layer of its own)
+diff --git a/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/shell/Shell.kt b/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/shell/Shell.kt
+index d9f7274e..9aecfd08 100644
+--- a/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/shell/Shell.kt
++++ b/desktop/src/main/kotlin/com/oneuibook/siren/next/desktop/shell/Shell.kt
+@@ -135,7 +135,7 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
+     Follow(app, shell)
+ 
+     CompositionLocalProvider(LocalLook provides look, LocalBrowseActions provides actions) {
+-        BoxWithConstraints(Modifier.fillMaxSize().background(look.bg).menuTouches(menus).dropped(app)) {
++        BoxWithConstraints(Modifier.fillMaxSize().then(if ('b' in com.oneuibook.siren.next.desktop.design.TRY && shell.ground.covered) Modifier else Modifier.background(look.bg)).menuTouches(menus).dropped(app)) {
+             val w = maxWidth.value
+             val h = maxHeight.value
+             val win = WindowSpec(w, h, displayLong = maxOf(w, h), displayShort = minOf(w, h), density = 1f, statusBar = false)

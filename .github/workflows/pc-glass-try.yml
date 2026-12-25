@@ -1,0 +1,64 @@
+# What the glass costs where the processor draws: the app with parts of it left out, one after the other on one machine.
+name: pc-glass-try
+on:
+  push:
+    branches: ['claude/pc-glass-mockup']
+    paths: ['mockup/pc-glass/try.txt']
+permissions:
+  contents: write
+concurrency:
+  group: pc-glass-try
+  cancel-in-progress: true
+jobs:
+  try:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { rep: [1, 2] } }
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: claude/pc-glass }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.cargo/registry
+            core/target
+            desktop/native/target
+          key: pc2-race
+          restore-keys: |
+            pc2-
+      - name: The app
+        run: |
+          git fetch -q --depth=1 origin claude/pc-glass-mockup
+          git show FETCH_HEAD:mockup/pc-glass/try.patch > "$RUNNER_TEMP/try.patch"
+          git apply --ignore-whitespace "$RUNNER_TEMP/try.patch"
+          ./gradlew --no-daemon -p desktop handOver > build.txt 2>&1 || { grep '^e: ' build.txt; tail -30 build.txt; exit 1; }
+          sed '/^foreach (\$size/,$d' desktop/shots.ps1 | sed 's/@("-Dsun.java2d.uiScale=$scale",/@("-Dsun.java2d.uiScale=$scale", "-Dglass=$script:Glass",/' > race.ps1
+          grep -c 'Dglass' race.ps1
+          cat >> race.ps1 <<'PS'
+          foreach ($glass in '0', 'n', 'c', 'm', 'g', 'b', 'cmgb', 'ncmgb') {
+              $script:Glass = $glass
+              $here = "$env:TEMP\race"; Remove-Item -Recurse -Force $here -ErrorAction SilentlyContinue
+              Run "$glass" '1.25' $here 170000 @('1920x1080')
+              Get-Content "$here\shot_125_1920x1080.txt" | Select-String '^  scroll:|^  page:' | ForEach-Object { "$glass $($_.Line)" } | Add-Content "$Out\try_${{ matrix.rep }}.txt"
+          }
+          PS
+      - name: Try
+        shell: pwsh
+        run: |
+          mkdir race -Force | Out-Null
+          & ./race.ps1 -Siren "$PWD\desktop\build\hand-over\Siren" -Out "$PWD\race"
+      - name: Hand over
+        if: always()
+        run: |
+          git clone -q --depth=1 --branch claude/pc-glass-mockup "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$RUNNER_TEMP/with"
+          mkdir -p "$RUNNER_TEMP/with/mockup/pc-glass/race"; cp race/try_* "$RUNNER_TEMP/with/mockup/pc-glass/race/"
+          cd "$RUNNER_TEMP/with"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f mockup/pc-glass/race; git commit -q -m "PC glass: what its parts cost" || exit 0
+          for i in 1 2 3 4; do git push -q origin HEAD:claude/pc-glass-mockup && break; git pull -q --rebase --depth=20; sleep $((i*4)); done
