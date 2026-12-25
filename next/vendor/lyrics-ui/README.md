@@ -66,4 +66,6 @@ Changes made here (Siren, 12-06):
   the app's preview) hands `rememberLyricsScene` a `warmUp` too (`warmShownLines` for its one line): laid out anew for another
   width or size, it stays as it is until the new one's picture is made. 2.7.0 had given this to the page only; the line was
   blank for a frame or two after every way. `LyricsHooks.blanked` counts the times lines on screen give way to the same
-  lyrics with none of their pictures made (0 is right; `LyricsRenderResources.pictured`).
+  lyrics with none of their pictures made (0 is right; `LyricsRenderResources.pictured`). `KaraokeLineText(onPictured)`: told once the
+  line's picture is made, for the app's preview, which has a line of its own for either end of that way
+  (`ui/PreviewEnds.kt`) and shows the second only when there is something of it to draw.

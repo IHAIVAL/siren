@@ -25,6 +25,7 @@ import com.mocharealm.accompanist.lyrics.ui.internal.scene.LyricsLayoutRequest
  * Standalone entry point. In a lyrics list, pass a complete prepared line from the parent cache.
  *
  * @param currentTimeProvider Playback position in milliseconds, backed by observable Compose state.
+ * @param onPictured (Siren) called once the line's picture is made: until then it takes its room and draws nothing.
  */
 @Composable
 fun KaraokeLineText(
@@ -43,6 +44,7 @@ fun KaraokeLineText(
     preparedLine: PreparedLine? = null,
     textMeasurer: TextMeasurer = rememberTextMeasurer(),
     renderProfiles: List<LyricsProfile> = DefaultLyricsProfiles,
+    onPictured: (() -> Unit)? = null,
 ) {
     val lyrics = remember(line) {
         com.mocharealm.accompanist.lyrics.core.model.SyncedLyrics(listOf(line))
@@ -73,8 +75,11 @@ fun KaraokeLineText(
             external,
             warmUp = { next -> warmShownLines(next, first = 0, viewPx = Float.MAX_VALUE, gapPx = 0f, phonetic = phoneticNow) },
         ) ?: return@BoxWithConstraints
+        val prepared = scene.lyrics.lines.single()!!
+        if (onPictured != null && scene.resources.rasterState(if (showPhonetic) prepared else prepared.compact ?: prepared).value != null)
+            SideEffect(onPictured)
         PreparedLineText(
-            scene.lyrics.lines.single()!!,
+            prepared,
             scene.timeline.state,
             scene.resources,
             currentTimeProvider = currentTimeProvider,

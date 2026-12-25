@@ -65,7 +65,7 @@ abstract class PlayerRig {
     /** The song's cover. */
     protected open fun cover(): Bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF406080.toInt()) }
 
-    protected fun song(n: Int, ms: Long) = Lyrics(List(n) { i ->
+    protected open fun song(n: Int, ms: Long) = Lyrics(List(n) { i ->
         Line(i * (ms / n), (i + 1) * (ms / n), words[i % words.size] + " " + i, trans = "드리블하며 걸어가 " + i)
     }, synced = true)
 

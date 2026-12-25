@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
@@ -38,6 +40,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -68,6 +71,8 @@ import com.mocharealm.accompanist.lyrics.ui.internal.text.wrapTextWithBalancedLi
 import com.oneuibook.siren.next.lyrics.LyricsTimeline
 import com.oneuibook.siren.next.lyrics.LyricsTimeline.Shown
 import com.oneuibook.siren.next.lyrics.LyricsTimeline.Slot
+import kotlinx.coroutines.flow.first
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -425,6 +430,8 @@ fun LyricsSourceLine(text: String, top: Boolean, onTap: () -> Unit) {
  * drawn smaller instead, all of it. [captions] false: the original line only (0.0.7 feedback 4). A break shows the
  * library's breathing dots. [onTop] hears where the drawn line starts, px from the box's top (b83 item 6). [rise]: the
  * queue / info sheet coming up under it ([LineRise]).
+ * [ends]: the player goes between its pane and the full window here, and the line with it, each end's own line made once
+ * and drawn at the size of the moment ([PreviewEnds]); [style] and [rise] are the ends' then. Null: one line, in [style].
  */
 @Composable
 fun LyricsPreview(
@@ -433,6 +440,7 @@ fun LyricsPreview(
     rise: LineRise? = null,
     /** Kept ready under the open lyrics page, not shown: its clock only looks when the sung line changes. */
     resting: Boolean = false,
+    ends: PreviewEnds? = null,
 ) {
     val lyrics = remember(lines) { LyricsAcc.convert(lines.map { it.copy(caption = null) }) }
     val marks = remember(lyrics) { LyricsRest.marks(lyrics) }
@@ -443,37 +451,42 @@ fun LyricsPreview(
     // per-clip ink reading are gone; no dark band under the lines. 0.0.9 feedback 1 and 0.0.15 b65 G3.)
     // (the shadow is the line layer's own drop shadow, [previewShadow]: the lyrics library draws its lines without the
     // text style's shadow, so on a white cover the sung line had none and was lost)
-    val (main, sub) = remember(style) { styles(style) }
     val ink = Color.White
     SlotFade(slot.key(), modifier, still = resting) { key, fade ->
         // (old 12-03 22:24: the library keeps 16dp each side of a line; the line is laid out 32dp wider than the box and
         // 16dp to its left, so its text starts at the box's edge, under the plateau's title)
-        val under = remember { CaptionRoom() }
-        Fitted(Modifier.fillMaxSize(), fit, shadow = true, alpha = fade, onTop = onTop, rise = rise, under = under) {
+        val sides = rememberSides(ends, fade, resting)
+        Fitted(Modifier.fillMaxSize(), fit, sides, ends, alpha = fade, onTop = onTop, rise = rise) { side ->
+            val look = side.of(ends)?.style ?: style
+            val (main, sub) = remember(look) { styles(look) }
+            val under = side.under
+            val up = side.rise(ends, rise)
             if (key <= -2) {
                 val b = slot as? Slot.Break
                 if (b != null) KaraokeBreathingDots(
                     alignment = KaraokeAlignment.Start, startTimeMs = b.fromMs.toInt(), endTimeMs = b.toMs.toInt(), currentTimeProvider = now,
-                    lineHeight = (style.lineSp * 1.3f).dp,
+                    lineHeight = (look.lineSp * 1.3f).dp,
                     defaults = com.mocharealm.accompanist.lyrics.ui.composable.lyrics.KaraokeBreathingDotsDefaults(breathingDotsColor = ink),
                 )
+                side.There()
             } else {
                 val caption = if (captions) lines.getOrNull(key)?.caption else null
                 when (val line = lyrics.lines.getOrNull(key)) {
-                    is KaraokeLine -> LineAndCaption(Modifier, rise, under) {
+                    is KaraokeLine -> LineAndCaption(Modifier, up, under, KARAOKE_FOOT.dp, side.size(ends)) {
                         KaraokeLineText(
                             line, now,
                             normalLineTextStyle = main, translationTextStyle = sub, accompanimentLineTextStyle = sub, phoneticTextStyle = sub,
                             activeColor = ink, blendMode = BlendMode.SrcOver,
-                            showTranslation = false, showPhonetic = false,
+                            showTranslation = false, showPhonetic = false, onPictured = side.pictured,
                         )
                         if (caption != null) Wrapped(caption, sub, Modifier.padding(horizontal = LINE_INSET.dp)) {
                             FollowingCaption(it, { LyricsAcc.progress(line, now()) }, sub.copy(color = ink), Modifier.fillMaxWidth())
                         }
                     }
-                    is SyncedLine -> LineAndCaption(Modifier.padding(horizontal = LINE_INSET.dp), rise, under) {
+                    is SyncedLine -> LineAndCaption(Modifier.padding(horizontal = LINE_INSET.dp), up, under, if (caption != null) CAPTION_GAP.dp else 0.dp, side.size(ends)) {
                         Wrapped(line.content, main) { BasicText(it, Modifier.fillMaxWidth(), style = main.copy(color = ink)) }
-                        if (caption != null) Wrapped(caption, sub, Modifier.padding(top = 2.dp)) { BasicText(it, Modifier.fillMaxWidth(), style = sub.copy(color = ink)) }
+                        if (caption != null) Wrapped(caption, sub, Modifier.padding(top = CAPTION_GAP.dp)) { BasicText(it, Modifier.fillMaxWidth(), style = sub.copy(color = ink)) }
+                        side.There()
                     }
                     else -> {}
                 }
@@ -505,7 +518,18 @@ fun LyricPill(lines: List<Shown>, position: () -> Long, modifier: Modifier, styl
  * foot and its text edge as a preview line, or in its middle with [center].
  */
 @Composable
-fun LyricsWord(text: String, modifier: Modifier, style: LyricsStyle, center: Boolean = false) {
+fun LyricsWord(text: String, modifier: Modifier, style: LyricsStyle, center: Boolean = false, ends: PreviewEnds? = null) {
+    if (ends != null) {
+        // (12-25: one text on the way between the pane and the full window, that of the end it last stood at, as large as a
+        // line of the preview would be)
+        val end = ends.stood()
+        Box(modifier, contentAlignment = androidx.compose.ui.Alignment.BottomStart) {
+            LyricsWord(text, Modifier.wrapContentWidth(androidx.compose.ui.Alignment.Start, unbounded = true).width(end.w.dp).graphicsLayer {
+                val k = ends.scale(end); scaleX = k; scaleY = k; transformOrigin = TransformOrigin(0f, 1f)
+            }, end.style)
+        }
+        return
+    }
     Box(modifier, contentAlignment = if (center) androidx.compose.ui.Alignment.Center else androidx.compose.ui.Alignment.BottomStart) {
         BasicText(text, style = styles(style).first.copy(color = Color.White.copy(alpha = WORD_DIM),
             shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.35f), blurRadius = 12f)),
@@ -553,6 +577,9 @@ private fun FollowingCaption(text: String, progress: () -> Float, style: TextSty
 
 /** The library's inset on each side of a line. */
 private const val LINE_INSET = com.oneuibook.siren.next.layout.LyricsLook.LINE_IN
+/** The room the library leaves under a sung row (PreparedLineText), and ours over a plain line's caption, dp: the same at every size of letters. */
+private const val KARAOKE_FOOT = 8f
+private const val CAPTION_GAP = 2f
 /** The raised block's line is drawn at least this large (its whole text stays in its box). */
 private const val FIT_MIN = 0.5f
 
@@ -562,14 +589,20 @@ private const val FIT_MIN = 0.5f
  * to the status bar there (dp). A translation with no room leaves on the way, the line coming down onto its place; only a
  * line that is taller than the room by itself is drawn smaller.
  */
-class LineRise(val room: Float, val k: () -> Float)
+class LineRise(val room: () -> Float, val k: () -> Float) {
+    constructor(room: Float, k: () -> Float) : this({ room }, k)
+}
 
 /** The height of the caption under a line, as last measured (px): what the line comes down by when the caption leaves. */
 private class CaptionRoom { var h = 0 }
 
-/** A line with its caption under it, a plain column until [rise] has no room for both ([LineRise]). */
+/**
+ * A line with its caption under it, a plain column until [rise] has no room for both ([LineRise]). [size]: how much larger
+ * than laid out it is drawn now ([PreviewEnds.scale]); the room under the line ([foot]) does not grow with its letters, so
+ * the line stands where one laid out at that size would, and the two ends' lines are one picture where one takes over.
+ */
 @Composable
-private fun LineAndCaption(modifier: Modifier, rise: LineRise?, under: CaptionRoom, content: @Composable () -> Unit) {
+private fun LineAndCaption(modifier: Modifier, rise: LineRise?, under: CaptionRoom, foot: Dp, size: (() -> Float)?, content: @Composable () -> Unit) {
     Layout(content, modifier) { ms, c ->
         val ps = ms.map { it.measure(c.copy(minWidth = 0, minHeight = 0)) }
         val h = ps.sumOf { it.height }
@@ -578,7 +611,8 @@ private fun LineAndCaption(modifier: Modifier, rise: LineRise?, under: CaptionRo
             val gone = rise.gone(h, under.h, density)
             var y = (under.h * gone).roundToInt()
             ps.forEachIndexed { i, p ->
-                if (i == 0 || gone <= 0f) p.place(0, y) else p.placeWithLayer(0, h - p.height) { alpha = (1f - 2f * gone).coerceAtLeast(0f) }
+                if (i == 0 && size != null) p.placeWithLayer(0, y) { translationY = foot.toPx() * (1f - 1f / size()) }
+                else if (i == 0 || gone <= 0f) p.place(0, y) else p.placeWithLayer(0, h - p.height) { alpha = (1f - 2f * gone).coerceAtLeast(0f) }
                 y += p.height
             }
         }
@@ -587,40 +621,127 @@ private fun LineAndCaption(modifier: Modifier, rise: LineRise?, under: CaptionRo
 
 /** How far a caption [caption] px tall has left a line of [h] px in all: with the rise where the two have no room, else not. */
 private fun LineRise?.gone(h: Int, caption: Int, density: Float): Float =
-    if (this == null || caption == 0 || h <= room * density) 0f else k().coerceIn(0f, 1f)
+    if (this == null || caption == 0) 0f else k().coerceIn(0f, 1f).let { if (it <= 0f || h <= room() * density) 0f else it }
+
+/** One laid out line of the preview's: the pane's end's or ([full]) the full window's of [PreviewEnds], or the only one there is. */
+private class EndLine(val full: Boolean) {
+    val under = CaptionRoom()
+    /** There is something of it to draw: the lyrics library makes a line's picture off the main thread. */
+    var there by mutableStateOf(false)
+    val pictured = { there = true }
+
+    fun of(ends: PreviewEnds?): PreviewEnds.End? = if (ends == null) null else if (full) ends.full else ends.pane
+    fun rise(ends: PreviewEnds?, alone: LineRise?): LineRise? = of(ends)?.let { ends!!.rise(it) } ?: alone
+
+    /** How much larger than laid out it is drawn now; null: always as laid out. */
+    fun size(ends: PreviewEnds?): (() -> Float)? = of(ends)?.let { end -> { ends!!.scale(end) } }
+
+    /** What is drawn as it is composed. */
+    @Composable fun There() = androidx.compose.runtime.SideEffect(pictured)
+}
 
 /**
- * One line at the box's bottom, 16dp wider than the box on each side. Taller than the box, it reaches over the box's
- * top; with [fit], it is drawn smaller about its text's bottom left instead.
+ * The lines a slot has: one, or with [ends] each end's. The one of the end the player stands at is there first, the other
+ * is made ahead once the slot has faded in ([fade]) and nothing moves, or at once where a way begins before that.
  */
 @Composable
-private fun Fitted(modifier: Modifier, fit: Boolean, shadow: Boolean = false, alpha: () -> Float = { 1f }, onTop: ((Float) -> Unit)? = null,
-                   rise: LineRise? = null, under: CaptionRoom? = null, content: @Composable () -> Unit) {
-    Layout(content, modifier) { ms, c ->
+private fun rememberSides(ends: PreviewEnds?, fade: () -> Float, resting: Boolean): List<EndLine> {
+    val pane = remember { EndLine(full = false) }
+    val full = remember { EndLine(full = true) }
+    var both by remember { mutableStateOf(false) }
+    if (ends == null) return listOf(pane)
+    if (both) return listOf(pane, full)
+    val stood = ends.stood()
+    val moves = ends.moves && !resting
+    val shown by rememberUpdatedState(fade)
+    LaunchedEffect(moves, resting) {
+        if (resting) return@LaunchedEffect
+        if (!moves) {
+            androidx.compose.runtime.snapshotFlow { shown() }.first { it >= 1f }
+            com.oneuibook.siren.next.look.Moving.rest()
+        }
+        both = true
+    }
+    return if (moves) listOf(pane, full) else listOf(if (stood === ends.full) full else pane)
+}
+
+/** The end the player last stood at: on the way, the one it has come from. */
+@Composable
+private fun PreviewEnds.stood(): PreviewEnds.End {
+    val atFull = remember { booleanArrayOf(near === full) }
+    if (!moves) atFull[0] = near === full
+    return if (atFull[0]) full else pane
+}
+
+/**
+ * The slot's line at the box's bottom, 16dp wider than the box on each side. Taller than the box, it reaches over the box's
+ * top; with [fit], it is drawn smaller about its text's bottom left instead. With [ends] each of [sides] is as wide as its
+ * end's box and drawn at the size of the moment about the same corner, as strong as the way has it ([PreviewEnds.strength]).
+ */
+@Composable
+private fun Fitted(modifier: Modifier, fit: Boolean, sides: List<EndLine>, ends: PreviewEnds?, alpha: () -> Float, onTop: ((Float) -> Unit)?,
+                   rise: LineRise?, content: @Composable (EndLine) -> Unit) {
+    val at = remember { Drawn() }
+    // (the lines in a layer of their own, as large as they get on the way: it has their one shadow, the same at every size)
+    Layout({
+        Layout({ for (side in sides) key(side.full) { Box(Modifier.layoutId(side), propagateMinConstraints = true) { content(side) } } }) { ms, c ->
+            val inset = LINE_INSET.dp.roundToPx()
+            val which = ms.map { it.layoutId as EndLine }
+            val ps = ms.mapIndexed { i, m ->
+                val w = which[i].of(ends)?.let { it.w.dp.roundToPx() + 2 * inset } ?: c.maxWidth
+                m.measure(Constraints(minWidth = w, maxWidth = w))
+            }
+            val tall = ps.indices.maxOfOrNull { i -> ceil(ps[i].height * (which[i].of(ends)?.let { ends!!.most(it) } ?: 1f)).toInt() } ?: 0
+            val wide = ps.indices.maxOfOrNull { i -> ceil(ps[i].width * (which[i].of(ends)?.let { ends!!.most(it) } ?: 1f)).toInt() } ?: 0
+            layout(wide, max(tall, c.minHeight)) {
+                val foot = max(tall, c.minHeight)
+                var high = 0f; var shown = 0f
+                ps.forEachIndexed { i, p ->
+                    if (p.height == 0) return@forEachIndexed
+                    val end = which[i].of(ends)
+                    val up = which[i].rise(ends, rise)
+                    val upK = up?.k()?.coerceIn(0f, 1f) ?: 0f
+                    val caption = which[i].under.h
+                    val gone = up.gone(p.height, caption, density)
+                    val line = p.height - if (gone > 0f) caption else 0
+                    val room = if (fit && p.height > c.minHeight) max(FIT_MIN, c.minHeight.toFloat() / p.height)
+                        else if (upK > 0f && line > up!!.room() * density) 1f - (1f - max(FIT_MIN, up.room() * density / line)) * upK
+                        else 1f
+                    val k = if (end != null) room * ends!!.scale(end) else room
+                    val strong = if (end == null) 1f
+                        else ends!!.strength(end, which.any { it.there && it.of(ends) === ends.carrier }, which.any { it.there && it.of(ends) === ends.other })
+                    high += (p.height - caption * gone) * k * strong; shown += strong
+                    if (strong > 0f) p.placeWithLayer(0, foot - p.height) {
+                        scaleX = k; scaleY = k
+                        this.alpha = strong
+                        transformOrigin = TransformOrigin(if (p.width > 0) inset.toFloat() / p.width else 0f, 1f)
+                    }
+                }
+                // (b83 item 6: where the line's drawing starts, px from the box's top, over it when negative; of two lines, by
+                // how much of each shows)
+                if (shown > 0f) { at.high = high / shown; onTop?.invoke(at.room - at.high) }
+            }
+        }
+    }, modifier) { ms, c ->
         val inset = LINE_INSET.dp.roundToPx()
-        val w = c.maxWidth + 2 * inset
-        val p = ms.firstOrNull()?.measure(Constraints(minWidth = w, maxWidth = w))
+        at.room = c.maxHeight
+        // (with [ends] the box as it is on the way is no business of the lines': they are not measured again for it)
+        val p = ms.single().measure(if (ends != null) Constraints()
+            else Constraints(minWidth = c.maxWidth + 2 * inset, maxWidth = c.maxWidth + 2 * inset, minHeight = if (fit) c.maxHeight else 0))
         layout(c.maxWidth, c.maxHeight) {
-            if (p == null) return@layout
-            val caption = under?.h ?: 0
-            val gone = rise.gone(p.height, caption, density)
-            val line = p.height - if (gone > 0f) caption else 0
-            val k = if (fit && p.height > c.maxHeight && p.height > 0) max(FIT_MIN, c.maxHeight.toFloat() / p.height)
-                else if (rise != null && line > rise.room * density) 1f - (1f - max(FIT_MIN, rise.room * density / line)) * rise.k().coerceIn(0f, 1f)
-                else 1f
-            // (b83 item 6: where the line's drawing starts, px from the box's top, over it when negative)
-            onTop?.invoke(c.maxHeight - (p.height - caption * gone) * k)
             p.placeWithLayer(-inset, c.maxHeight - p.height) {
-                scaleX = k; scaleY = k
-                // (the whole line's layer, overflow above the box included: the shadow never cuts the line, b65 G9)
-                if (shadow) renderEffect = if (com.oneuibook.siren.next.look.Without.LYRIC_BLUR.now) null else previewShadow(density)
+                // (the lines' own layer, overflow above the box included: the shadow never cuts the line, b65 G9)
+                renderEffect = if (com.oneuibook.siren.next.look.Without.LYRIC_BLUR.now) null else previewShadow(density)
                 // (the slot's fade, on this layer: it holds the whole line, so fading it never cuts what is over the top)
                 this.alpha = alpha()
-                transformOrigin = TransformOrigin(if (p.width > 0) inset.toFloat() / p.width else 0f, 1f)
             }
+            if (!at.high.isNaN()) onTop?.invoke(c.maxHeight - at.high)
         }
     }
 }
+
+/** What [Fitted]'s two layouts tell each other, px: the box's height, and how far over its foot the line is drawn. */
+private class Drawn { var room = 0; var high = Float.NaN }
 
 /**
  * One slot fading into the next over [FADE_MS] (0.0.15 b65 item G9, recording `e3a2dd54`, "가사 줄 바뀔 때 반 줄만 보임"):
