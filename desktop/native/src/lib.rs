@@ -8,6 +8,8 @@ mod controls;
 #[cfg(any(windows, test))]
 mod feed;
 mod fill;
+#[cfg(windows)]
+mod film;
 mod frame;
 mod label;
 mod mp4;

@@ -4,6 +4,7 @@
 
 use crate::DesktopError;
 use crate::mp4::{Movie, Trouble};
+use crate::music::SongBytes;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -80,6 +81,12 @@ impl Clip {
         os::Reader::open(&path).map(|r| Arc::new(Self(Mutex::new(r))))
     }
 
+    /// A video that is no file: read from `bytes` as it is needed, on a thread of its own, and nothing of it is kept.
+    #[uniffi::constructor]
+    pub fn open_bytes(bytes: Arc<dyn SongBytes>) -> Result<Arc<Self>, DesktopError> {
+        os::Reader::open_bytes(bytes).map(|r| Arc::new(Self(Mutex::new(r))))
+    }
+
     pub fn size(&self) -> ClipSize {
         self.at_work().size()
     }
@@ -126,9 +133,11 @@ impl Clip {
 mod os {
     use super::ClipSize;
     use crate::DesktopError;
+    use crate::film::{Answers, Film};
+    use crate::music::SongBytes;
     use crate::nv12::{Drawer, Look, Matrix, Paper, Planes};
     use std::ffi::c_void;
-    use std::sync::OnceLock;
+    use std::sync::{Arc, OnceLock};
     use windows::Win32::Media::MediaFoundation::{
         IMF2DBuffer2, IMFAttributes, IMFByteStream, IMFMediaBuffer, IMFMediaType, IMFSample, IMFSourceReader,
         MF_ACCESSMODE_READ, MF_BYTESTREAM_CONTENT_TYPE, MF_FILE_ACCESSMODE, MF_FILE_FLAGS, MF_FILE_OPENMODE,
@@ -162,6 +171,23 @@ mod os {
         media_type: unsafe extern "system" fn(Out) -> HRESULT,
         file: unsafe extern "system" fn(MF_FILE_ACCESSMODE, MF_FILE_OPENMODE, MF_FILE_FLAGS, PCWSTR, Out) -> HRESULT,
         reader: unsafe extern "system" fn(*mut c_void, *mut c_void, Out) -> HRESULT,
+        answers: Answers,
+    }
+
+    /// Where a video's bytes are.
+    enum From {
+        File(String),
+        Memory(Arc<Film>),
+    }
+
+    impl From {
+        /// `e`, or why there were no more bytes, which Media Foundation does not know.
+        fn why(&self, e: DesktopError) -> DesktopError {
+            match self {
+                From::Memory(film) => film.broke().map_or(e, |reason| DesktopError::Refused { reason }),
+                From::File(_) => e,
+            }
+        }
     }
 
     impl Foundation {
@@ -183,6 +209,10 @@ mod os {
                     media_type: door(platform, s!("MFCreateMediaType"))?,
                     file: door(platform, s!("MFCreateFile"))?,
                     reader: door(reading, s!("MFCreateSourceReaderFromByteStream"))?,
+                    answers: Answers {
+                        result: door(platform, s!("MFCreateAsyncResult"))?,
+                        told: door(platform, s!("MFInvokeCallback"))?,
+                    },
                 };
                 let startup: unsafe extern "system" fn(u32, u32) -> HRESULT = door(platform, s!("MFStartup"))?;
                 CoIncrementMTAUsage().map_err(|e| e.to_string())?;
@@ -208,28 +238,38 @@ mod os {
             }
         }
 
-        fn reader(&self, path: &str) -> Result<IMFSourceReader, DesktopError> {
+        fn file(&self, path: &str) -> Result<IMFByteStream, DesktopError> {
             let name = HSTRING::from(path);
-            // SAFETY: the path outlives the call; each is what the next one asks for.
+            // SAFETY: the path outlives the call.
+            let file: IMFByteStream = made(|out| unsafe {
+                (self.file)(
+                    MF_ACCESSMODE_READ,
+                    MF_OPENMODE_FAIL_IF_NOT_EXIST,
+                    MF_FILEFLAGS_NONE,
+                    PCWSTR(name.as_ptr()),
+                    out,
+                )
+            })
+            .map_err(|e| refused("the file", e))?;
+            // (what it is does not hang on how it is named)
+            if let Ok(a) = file.cast::<IMFAttributes>() {
+                // SAFETY: a name and a text of its own.
+                let _ = unsafe { a.SetString(&MF_BYTESTREAM_CONTENT_TYPE, w!("video/mp4")) };
+            }
+            Ok(file)
+        }
+
+        fn reader(&self, from: &From) -> Result<IMFSourceReader, DesktopError> {
+            let bytes = match from {
+                From::File(path) => self.file(path)?,
+                From::Memory(film) => film.stream(self.answers),
+            };
+            // SAFETY: each is what the next one asks for.
             unsafe {
-                let file: IMFByteStream = made(|out| {
-                    (self.file)(
-                        MF_ACCESSMODE_READ,
-                        MF_OPENMODE_FAIL_IF_NOT_EXIST,
-                        MF_FILEFLAGS_NONE,
-                        PCWSTR(name.as_ptr()),
-                        out,
-                    )
-                })
-                .map_err(|e| refused("the file", e))?;
-                // (what it is does not hang on how it is named)
-                if let Ok(a) = file.cast::<IMFAttributes>() {
-                    let _ = a.SetString(&MF_BYTESTREAM_CONTENT_TYPE, w!("video/mp4"));
-                }
                 let how = self.attributes().map_err(|e| refused("attributes", e))?;
                 let _ = how.SetUINT32(&MF_SOURCE_READER_DISABLE_DXVA, 1);
                 let reader: IMFSourceReader =
-                    made(|out| (self.reader)(file.as_raw(), how.as_raw(), out)).map_err(|e| refused("reading", e))?;
+                    made(|out| (self.reader)(bytes.as_raw(), how.as_raw(), out)).map_err(|e| refused("reading", e))?;
                 reader
                     .SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS.0 as u32, false)
                     .and_then(|()| reader.SetStreamSelection(VIDEO, true))
@@ -340,7 +380,7 @@ mod os {
 
     pub struct Reader {
         reader: IMFSourceReader,
-        path: String,
+        from: From,
         shape: Shape,
         picture: Option<IMFSample>,
         ended: bool,
@@ -353,11 +393,19 @@ mod os {
 
     impl Reader {
         pub fn open(path: &str) -> Result<Self, DesktopError> {
-            let reader = Foundation::get()?.reader(path)?;
+            Self::begin(From::File(path.to_owned()))
+        }
+
+        pub fn open_bytes(bytes: Arc<dyn SongBytes>) -> Result<Self, DesktopError> {
+            Self::begin(From::Memory(Film::new(bytes)))
+        }
+
+        fn begin(from: From) -> Result<Self, DesktopError> {
+            let reader = Foundation::get()?.reader(&from).map_err(|e| from.why(e))?;
             Ok(Self {
                 shape: Shape::of(&reader).map_err(|e| refused("its shape", e))?,
                 reader,
-                path: path.to_owned(),
+                from,
                 picture: None,
                 ended: false,
                 drawer: Drawer::default(),
@@ -382,7 +430,7 @@ mod os {
                 return Ok(());
             }
             // (a file that cannot be gone back in: opened again, it stands at its beginning)
-            self.reader = Foundation::get()?.reader(&self.path)?;
+            self.reader = Foundation::get()?.reader(&self.from).map_err(|e| self.from.why(e))?;
             Ok(())
         }
 
@@ -399,12 +447,12 @@ mod os {
                     self.reader
                         .ReadSample(VIDEO, 0, None, Some(&mut flags), Some(&mut at), Some(&mut sample))
                 }
-                .map_err(|e| refused("the next picture", e))?;
+                .map_err(|e| self.from.why(refused("the next picture", e)))?;
                 let said = |f: i32| flags & f as u32 != 0;
                 if said(MF_SOURCE_READERF_ERROR.0) {
-                    return Err(DesktopError::Refused {
+                    return Err(self.from.why(DesktopError::Refused {
                         reason: "the decoder broke".to_owned(),
-                    });
+                    }));
                 }
                 if said(MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED.0) {
                     self.shape = Shape::of(&self.reader).map_err(|e| refused("its shape", e))?;
@@ -495,7 +543,9 @@ mod os {
 mod os {
     use super::ClipSize;
     use crate::DesktopError;
+    use crate::music::SongBytes;
     use crate::nv12::Paper;
+    use std::sync::Arc;
 
     /// There is none.
     pub enum Reader {}
@@ -505,6 +555,10 @@ mod os {
             Err(DesktopError::Missing {
                 reason: "no Windows".to_owned(),
             })
+        }
+
+        pub fn open_bytes(_: Arc<dyn SongBytes>) -> Result<Self, DesktopError> {
+            Self::open("")
         }
 
         pub fn size(&self) -> ClipSize {
@@ -572,6 +626,10 @@ mod tests {
     #[cfg(windows)]
     mod seen {
         use super::*;
+        use crate::music::SongReadError;
+        use std::sync::Condvar;
+        use std::sync::atomic::{AtomicBool, Ordering};
+        use std::time::{Duration, Instant};
 
         fn number(c: &Clip, w: u32, h: u32) -> u32 {
             let pitch = w * 4 + 16;
@@ -635,6 +693,192 @@ mod tests {
             c.seek(0).unwrap();
             c.next().unwrap();
             assert_eq!(number(&c, 90, 160), 0);
+        }
+
+        /// A video the app has in memory; [`Memory::hold`]: from this byte on they come only when it is let go, or never.
+        struct Memory {
+            bytes: Vec<u8>,
+            asked: Mutex<Vec<(u64, u32)>>,
+            from: Mutex<u64>,
+            free: Condvar,
+            stopped: AtomicBool,
+        }
+
+        impl Memory {
+            fn of(name: &str) -> Arc<Self> {
+                Arc::new(Self {
+                    bytes: std::fs::read(clip(name)).unwrap(),
+                    asked: Mutex::default(),
+                    from: Mutex::new(u64::MAX),
+                    free: Condvar::new(),
+                    stopped: AtomicBool::new(false),
+                })
+            }
+
+            fn hold(&self, from: u64) {
+                *self.from.lock().unwrap() = from;
+                self.free.notify_all();
+            }
+
+            fn stop(&self) {
+                self.stopped.store(true, Ordering::SeqCst);
+                self.hold(u64::MAX);
+            }
+
+            fn said(&self, when: &str) {
+                let mut asked = self.asked.lock().unwrap();
+                let sum: u64 = asked.iter().map(|(_, n)| u64::from(*n)).sum();
+                println!(
+                    "PROBE {when}: {} reads, {sum} bytes: {:?}",
+                    asked.len(),
+                    &asked[..asked.len().min(60)]
+                );
+                asked.clear();
+            }
+        }
+
+        impl SongBytes for Memory {
+            fn size(&self) -> u64 {
+                self.bytes.len() as u64
+            }
+
+            fn read(&self, at: u64, len: u32) -> Result<Vec<u8>, SongReadError> {
+                self.asked.lock().unwrap().push((at, len));
+                let mut from = self.from.lock().unwrap();
+                while at + u64::from(len) > *from {
+                    from = self.free.wait(from).unwrap();
+                }
+                if self.stopped.load(Ordering::SeqCst) {
+                    return Err(SongReadError::Failed { why: "stopped".into() });
+                }
+                let from = (at as usize).min(self.bytes.len());
+                Ok(self.bytes[from..(from + len as usize).min(self.bytes.len())].to_vec())
+            }
+        }
+
+        fn step(at: u64) -> u32 {
+            (at * 24 + 500).div_euclid(1000) as u32
+        }
+
+        #[test]
+        fn in_memory_and_in_pieces() {
+            let m = Memory::of("wide_pieces.mp4");
+            let t = Instant::now();
+            let c = Clip::open_bytes(m.clone()).unwrap();
+            println!("PROBE opened after {:?}, {:?}", t.elapsed(), c.size());
+            m.said("opening");
+            let first = c.next().unwrap().unwrap();
+            println!("PROBE first picture at {first} after {:?}", t.elapsed());
+            m.said("first picture");
+            assert_eq!(number(&c, 320, 180), 0);
+            for n in 1..1440 {
+                let at = c.next().unwrap().unwrap_or_else(|| panic!("only {n}"));
+                assert_eq!((step(at - first), number(&c, 160, 90)), (n, n % 32), "at {at}");
+            }
+            m.said("to the end");
+            assert_eq!(c.next().unwrap(), None);
+            println!("PROBE all after {:?}", t.elapsed());
+        }
+
+        #[test]
+        fn another_place_in_pieces() {
+            let m = Memory::of("wide_pieces.mp4");
+            let c = Clip::open_bytes(m.clone()).unwrap();
+            c.next().unwrap();
+            m.said("opening and one");
+            for to in [41_700, 3_000, 59_000, 27_000, 0] {
+                let t = Instant::now();
+                c.seek(to).unwrap();
+                m.said(&format!("to {to}"));
+                let at = c.next().unwrap().unwrap();
+                println!(
+                    "PROBE sought {to}: at {at} after {:?}, picture {}",
+                    t.elapsed(),
+                    number(&c, 160, 90)
+                );
+                m.said("and one");
+                let (mut n, mut last) = (1, at);
+                while last < to {
+                    last = c.next().unwrap().unwrap();
+                    n += 1;
+                }
+                println!(
+                    "PROBE there at {last} after {n} pictures and {:?}: {} is {}",
+                    t.elapsed(),
+                    step(last) % 32,
+                    number(&c, 160, 90)
+                );
+            }
+        }
+
+        #[test]
+        fn bytes_that_come_late() {
+            let m = Memory::of("wide_pieces.mp4");
+            m.hold(30_000);
+            let (c, late) = (Clip::open_bytes(m.clone()), m.clone());
+            println!("PROBE late: open {:?}", c.as_ref().map(|c| c.size()));
+            let c = c.unwrap();
+            let waits = std::thread::spawn(move || {
+                let mut n = 0;
+                let t = Instant::now();
+                loop {
+                    match c.next() {
+                        Ok(Some(_)) => n += 1,
+                        r => break (n, r, t.elapsed()),
+                    }
+                }
+            });
+            std::thread::sleep(Duration::from_millis(700));
+            // (another one goes on meanwhile)
+            let t = Instant::now();
+            through(clip("tall_with_sound.mp4"), (270, 480), 24, 41_667);
+            println!(
+                "PROBE late: another whole one in {:?}, waiting {}",
+                t.elapsed(),
+                !waits.is_finished()
+            );
+            late.said("late");
+            late.hold(u64::MAX);
+            println!("PROBE late: {:?}", waits.join().unwrap());
+        }
+
+        #[test]
+        fn bytes_that_stop() {
+            let m = Memory::of("wide_pieces.mp4");
+            m.hold(30_000);
+            let c = Clip::open_bytes(m.clone()).unwrap();
+            let d = c.clone();
+            let waits = std::thread::spawn(move || {
+                loop {
+                    match d.next() {
+                        Ok(Some(_)) => {}
+                        r => break (r, Instant::now()),
+                    }
+                }
+            });
+            std::thread::sleep(Duration::from_millis(500));
+            let t = Instant::now();
+            println!("PROBE stop: waiting {}", !waits.is_finished());
+            m.stop();
+            let (r, ended) = waits.join().unwrap();
+            println!("PROBE stop: {r:?} after {:?}", ended - t);
+            println!("PROBE stop: again {:?}", c.next());
+            let t = Instant::now();
+            drop(c);
+            println!("PROBE stop: let go of in {:?}", t.elapsed());
+            // (let go of while it waits)
+            let m = Memory::of("wide_pieces.mp4");
+            let c = Clip::open_bytes(m.clone()).unwrap();
+            m.hold(10_000);
+            c.seek(40_000).unwrap();
+            let free = m.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(1500));
+                free.hold(u64::MAX);
+            });
+            let t = Instant::now();
+            drop(c);
+            println!("PROBE stop: let go of unread in {:?}", t.elapsed());
         }
 
         /// `SIREN_CLIP=a.mp4 cargo test --release -- --ignored --nocapture how_long`: what a picture costs on this PC.
