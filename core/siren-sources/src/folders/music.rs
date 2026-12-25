@@ -354,7 +354,7 @@ impl Music {
     }
 
     /// Reads the kept scans (songs show at once) and tells [`Shell::ready`], then each server not scanned for a day, or not to
-    /// its end, is scanned again.
+    /// its end, or with a folder that looked empty, is scanned again.
     pub fn start(&self) {
         self.on_scan(|me| {
             for s in me.shell.servers() {
@@ -372,7 +372,9 @@ impl Music {
             for s in me.shell.servers() {
                 let done = me.scan_of(&s.id).is_some_and(|i| {
                     // (or the app ended in the middle of reading the tags: the rest of them)
-                    me.shell.now() - i.index.scanned <= DAY_MS && i.index.files.iter().all(|f| f.tagged)
+                    me.shell.now() - i.index.scanned <= DAY_MS
+                        && i.index.emptied.is_empty()
+                        && i.index.files.iter().all(|f| f.tagged)
                 });
                 if !done {
                     me.scan(&s.id, false);
@@ -455,7 +457,7 @@ impl Music {
             });
         }
         self.reach.forget(&s.id);
-        self.scan(&s.id, true);
+        self.scan_as(&s.id, true, false);
         true
     }
 
@@ -542,6 +544,11 @@ impl Music {
 
     /// Scans a server again (its listing, then the tags of the files new or changed); `by_user`: not the app's own daily one.
     pub fn scan(&self, id: &str, by_user: bool) {
+        self.scan_as(id, by_user, by_user);
+    }
+
+    /// `sure`: as [`Scanner::new`] takes it.
+    fn scan_as(&self, id: &str, by_user: bool, sure: bool) {
         let turn = self.turn(id);
         self.set_status(id, |s| {
             s.scanning = true;
@@ -552,14 +559,14 @@ impl Music {
         }
         let id = id.to_owned();
         self.on_scan(move |me| {
-            me.scan_now(&id, turn);
+            me.scan_now(&id, turn, sure);
             if by_user {
                 me.user_scans.fetch_sub(1, SeqCst);
             }
         });
     }
 
-    fn scan_now(&self, id: &str, turn: u32) {
+    fn scan_now(&self, id: &str, turn: u32, sure: bool) {
         let stop = || self.turn(id) != turn;
         let Some(s) = self.server(id).filter(|_| !stop()) else {
             // (a server taken away has no scan to show)
@@ -583,7 +590,7 @@ impl Music {
                 s.error = Some(Kind::NoPassword.word().into());
             });
         }
-        let Err(e) = self.scan_all(&s, &stop) else {
+        let Err(e) = self.scan_all(&s, sure, &stop) else {
             return;
         };
         if !stop() {
@@ -599,10 +606,10 @@ impl Music {
         });
     }
 
-    fn scan_all(&self, s: &Server, stop: &dyn Fn() -> bool) -> Asked<()> {
+    fn scan_all(&self, s: &Server, sure: bool, stop: &dyn Fn() -> bool) -> Asked<()> {
         let id = &*s.id;
         let fs = self.folder(s)?;
-        let mut sc = Scanner::default();
+        let mut sc = Scanner::new(sure);
         let old = self
             .scan_of(id)
             .unwrap_or_else(|| Scan::new(Index::load(&self.index_file(id))));
@@ -638,6 +645,7 @@ impl Music {
         self.set_status(id, |t| {
             t.scanning = false;
             (t.found, t.tagged, t.scanned) = (i.files.len() as u32, tagged(&i), i.scanned);
+            t.error = (!i.emptied.is_empty()).then(|| Kind::Emptied.word().into());
         });
         Ok(())
     }

@@ -32,6 +32,8 @@ pub enum Kind {
     NoDav,
     /// The server came from another of the user's devices, its password was never typed on this one.
     NoPassword,
+    /// A folder that had songs is there and has none: its disk is most likely not connected.
+    Emptied,
     Other,
     /// The connection broke, or the answer was none: nothing the server said about itself.
     Broken,
@@ -50,6 +52,7 @@ impl Kind {
             Kind::NoTls => "no_tls",
             Kind::NoDav => "no_dav",
             Kind::NoPassword => "no_password",
+            Kind::Emptied => "emptied",
             Kind::Other | Kind::Broken => "other",
         }
     }
@@ -67,6 +70,7 @@ impl Kind {
             NoTls,
             NoDav,
             NoPassword,
+            Emptied,
             Other,
         ];
         all.into_iter().find(|k| k.word() == word)

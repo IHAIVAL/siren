@@ -2,7 +2,8 @@
 //!
 //! 1. [`Scanner::list`]: the chosen folders are walked; every music file's path, size and time is kept. Files seen before keep
 //!    their key and tags when they did not change; a file that vanished and one that appeared with the same name and size are
-//!    the same song moved (its key, so its lyrics and likes, go with it).
+//!    the same song moved (its key, so its lyrics and likes, go with it). A chosen folder that had songs and shows none is
+//!    most likely a disk that is not connected: its songs stay until that is sure ([`Scanner::new`]).
 //! 2. [`Scanner::tag`]: the files not read yet get their tags, one at a time; a new file whose tags, size and length match a
 //!    vanished one takes that one's key too (a renamed file). `progress` is told after each batch so the songs show as they
 //!    come.
@@ -22,6 +23,8 @@ const READ_MAX: i32 = 3;
 const LOST_MAX: u32 = 3;
 /// How many songs' tags are read before they are shown.
 pub const BATCH: usize = 25;
+/// A chosen folder that has been without its songs for this long has none.
+const GONE_MS: i64 = 24 * 3600 * 1000;
 
 /// A file's tags as read from its first bytes. Blank and 0: not in the tags.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -37,6 +40,10 @@ pub struct Tags {
 
 #[derive(Default)]
 pub struct Scanner {
+    /// The user asked for this scan: what the last one said is empty ([`Index::emptied`]) and still is, is.
+    sure: bool,
+    /// Keys of songs kept though their folder is empty: there is nothing to read of them now.
+    held: HashSet<String>,
     /// Files of the last index that [`Scanner::list`] did not find again: a renamed one may still be matched to them.
     vanished: Vec<File>,
     /// Keys made for files seen for the first time (only those may turn out to be a renamed one).
@@ -69,6 +76,13 @@ fn new_key(path: &str, used: &mut HashSet<String>) -> String {
 }
 
 impl Scanner {
+    pub fn new(sure: bool) -> Scanner {
+        Scanner {
+            sure,
+            ..Scanner::default()
+        }
+    }
+
     /// Step 1. Fails when a root cannot be read, or the server is lost on the way (what was found before stays, nothing is
     /// taken for gone). A sub-folder that is closed to this account is passed over; one that cannot be read for another
     /// reason keeps what the last scan found in it. `now` in ms.
@@ -86,11 +100,13 @@ impl Scanner {
         let mut seen = HashSet::new();
         let mut unread: Vec<String> = Vec::new();
         let roots = cleaned(roots);
+        let mut walked = Vec::new();
         for (n, root) in roots.iter().enumerate() {
             // (a root inside another root is walked once)
             if roots[..n].contains(root) || roots.iter().any(|r| r != root && (r.is_empty() || inside(root, r))) {
                 continue;
             }
+            walked.push(root);
             let mut stack = vec![(root.clone(), 0)];
             let mut first = true;
             while found.len() < FILES
@@ -207,13 +223,40 @@ impl Scanner {
                 ..File::default()
             });
         }
-        let still: HashSet<&str> = gone.values().flatten().map(|f| &*f.key).collect();
+        let mut gone: HashMap<&str, &File> = gone.values().flatten().map(|f| (&*f.key, *f)).collect();
+        // (the whole of a chosen folder: its disk is not there, or the songs were all taken away)
+        let mut emptied = BTreeMap::new();
+        for root in walked {
+            let within = |p: &str| root.is_empty() || p == root || inside(p, root);
+            if out.iter().any(|f| within(&f.path)) || !gone.values().any(|f| within(&f.path)) {
+                continue;
+            }
+            let at = now();
+            let since = old.emptied.get(root).copied().filter(|s| *s <= at);
+            if since.is_some_and(|s| self.sure || at - s >= GONE_MS) {
+                continue;
+            }
+            emptied.insert(root.clone(), since.unwrap_or(at));
+            for f in old.files.iter().filter(|f| within(&f.path)) {
+                if gone.remove(&*f.key).is_some() && used.insert(f.key.clone()) {
+                    self.held.insert(f.key.clone());
+                    out.push(f.clone());
+                }
+            }
+            for (d, c) in old.covers.iter().filter(|c| within(c.0)) {
+                covers.entry(d.clone()).or_insert_with(|| c.clone());
+            }
+        }
+        let still: HashSet<&str> = gone.into_keys().collect();
         self.vanished = old.files.iter().filter(|f| still.contains(&*f.key)).cloned().collect();
         self.fresh = made;
+        // (no scan of what is there: the next start scans again, and finds the disk when it is back)
+        let scanned = if emptied.is_empty() { now() } else { old.scanned };
         Ok(Index {
             files: out,
             covers,
-            scanned: now(),
+            scanned,
+            emptied,
         })
     }
 
@@ -241,7 +284,7 @@ impl Scanner {
             };
             at += 1;
             let f = &index.files[i];
-            if f.tagged {
+            if f.tagged || self.held.contains(&f.key) {
                 continue;
             }
             if cancel() {
@@ -549,6 +592,51 @@ mod tests {
         })
         .unwrap();
         assert_eq!(seen, [25, 50]);
+    }
+
+    /// One of two chosen folders shows nothing: only its songs wait, with their covers, and nothing is read of them.
+    #[test]
+    fn a_chosen_folder_that_looks_empty_keeps_its_songs() {
+        let (fs, r) = (server(), rig(&["Music", "Other"]));
+        let first = r.list(&fs, &Index::default()).unwrap().1;
+        r.now.set(NOW + 60_000);
+        for f in ["01 - One.flac", "02 - Two.flac", "cover.jpg"] {
+            fs.remove(&format!("Music/Artist/Album/{f}"));
+        }
+        fs.remove("Other/z.mp3");
+        put(&fs, "Other/new.mp3");
+        let second = r.scan(&fs, &first);
+        assert_eq!(
+            paths(&second),
+            [
+                "Music/Artist/Album/01 - One.flac",
+                "Music/Artist/Album/02 - Two.flac",
+                "Other/new.mp3"
+            ]
+        );
+        assert_eq!(second.covers, first.covers);
+        assert_eq!(r.was_read(), ["Other/new.mp3"]);
+        assert_eq!(second.emptied, BTreeMap::from([("Music".into(), NOW + 60_000)]));
+        assert_eq!(second.scanned, first.scanned);
+        // (still so a day later)
+        r.now.set(NOW + 60_000 + GONE_MS);
+        let third = r.scan(&fs, &second);
+        assert_eq!(paths(&third), ["Other/new.mp3"]);
+        assert!(third.emptied.is_empty() && third.covers.is_empty());
+    }
+
+    /// The songs of a folder went to another one: moved, not waited for.
+    #[test]
+    fn songs_moved_out_of_a_chosen_folder_leave_it_empty() {
+        let (fs, r) = (server(), rig(&["Music", "Other"]));
+        let first = r.list(&fs, &Index::default()).unwrap().1;
+        for f in ["01 - One.flac", "02 - Two.flac"] {
+            fs.rename(&format!("Music/Artist/Album/{f}"), &format!("Other/{f}"));
+        }
+        let second = r.list(&fs, &first).unwrap().1;
+        assert_eq!(second.files.len(), 3);
+        assert!(second.emptied.is_empty());
+        assert_eq!(at(&second, "One.flac").key, at(&first, "One.flac").key);
     }
 
     /// The Wi-Fi went in the middle of the walk: nothing is taken for gone.

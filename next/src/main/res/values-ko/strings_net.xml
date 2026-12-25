@@ -45,5 +45,6 @@
     <string name="net_value_none">NAS, PC 공유 폴더, WebDAV, FTP</string>
     <string name="net_lyrics">가사 파일 (.lrc)</string>
     <string name="net_err_no_password">이 기기에서 비밀번호를 한 번 입력하세요</string>
+    <string name="net_err_emptied">음악 폴더가 비어 보여요. 서버의 디스크가 연결됐는지 확인하세요. 곡을 정말 지웠다면 다시 훑으세요</string>
     <string name="net_shared_note">Siren 링크로 연결한 다른 기기와 이 목록이 같아집니다. 서버를 지워도 같이 지워집니다. 비밀번호는 보내지 않으니 기기마다 한 번씩 입력하세요.</string>
 </resources>

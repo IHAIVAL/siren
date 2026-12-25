@@ -45,5 +45,6 @@
     <string name="net_value_none">NAS、PCの共有フォルダ、WebDAV、FTP</string>
     <string name="net_lyrics">歌詞ファイル (.lrc)</string>
     <string name="net_err_no_password">この端末でパスワードを一度入力してください</string>
+    <string name="net_err_emptied">音楽フォルダが空に見えます。サーバーのディスクがつながっているか確認してください。曲を本当に削除した場合は、もう一度スキャンしてください</string>
     <string name="net_shared_note">Sirenリンクでつないだほかの端末とこのリストが同じになります。サーバーを削除すると一緒に削除されます。パスワードは送らないので、端末ごとに一度入力してください。</string>
 </resources>

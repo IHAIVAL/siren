@@ -345,6 +345,7 @@ private fun errorText(kind: String?): String = stringResource(when (kind) {
     NetError.NO_TLS -> R.string.net_err_no_tls
     NetError.NO_DAV -> R.string.net_err_no_dav
     NetError.NO_PASSWORD -> R.string.net_err_no_password
+    NetError.EMPTIED -> R.string.net_err_emptied
     else -> R.string.net_err_other
 })
 

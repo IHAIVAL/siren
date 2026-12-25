@@ -45,5 +45,6 @@
     <string name="net_value_none">NAS, shared PC folder, WebDAV, FTP</string>
     <string name="net_lyrics">Lyrics file (.lrc)</string>
     <string name="net_err_no_password">Type its password on this device once</string>
+    <string name="net_err_emptied">The music folder looks empty. Check that the server\'s disk is connected. If you did remove the songs, scan again</string>
     <string name="net_shared_note">With Siren Link this list is the same on your other devices, also when you remove a server. Passwords never go along: type each once on each device.</string>
 </resources>
