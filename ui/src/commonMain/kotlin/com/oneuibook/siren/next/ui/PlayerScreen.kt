@@ -1378,9 +1378,15 @@ fun PlayerScreen(
             }
             val atPane = if (splits) previewEnd(full = false) else null
             val atFull = if (splits) previewEnd(full = true) else null
-            val previewEnds = remember(atPane, atFull, motion) {
+            val endsNow = remember(atPane, atFull, motion) {
                 if (atPane == null || atFull == null) null else PreviewEnds(atPane, atFull, { motion.expand.value }) { motion.progress.sheet }
             }
+            // (hidden under the lyrics page it keeps its lines until the pane stands again: a tablet's widens as the lyrics open,
+            // and they were made for one width after another that nobody sees)
+            val endsHeld = remember(win, splits) { arrayOf(endsNow) }
+            val paneMoves = if (snapsNow.isNotEmpty()) share !in snapsNow else wideHeld != null
+            if (!paneMoves || previewOut(lay, progress) < 1f) endsHeld[0] = endsNow
+            val previewEnds = endsHeld[0]
             // (no such way, or a preview at one end of it only: the one line's)
             val previewStyle = (atPane ?: atFull)?.style ?: remember(version, mainScreen) { previewStyleOf(mainScreen) }
             // (2.10.3: the phone-on-its-side pill's own size, Settings > 가사 > 가로 화면 미리보기)
