@@ -332,6 +332,7 @@ impl Brain {
 
     /// Plays `pl` from its `start`-th song, that one from `start_ms`; `shuffled`: the rest in a random order.
     pub fn shared_play(&mut self, pl: &Playlist, start: i32, shuffled: bool, start_ms: i64) {
+        self.starts();
         let d = self.mixed.play(pl, start, shuffled, start_ms, &self.book);
         self.perform(d);
     }
@@ -347,6 +348,7 @@ impl Brain {
             });
             return;
         }
+        self.starts();
         let from = From {
             kind: at.kind,
             playlist: String::new(),

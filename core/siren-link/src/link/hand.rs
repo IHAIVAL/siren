@@ -283,14 +283,21 @@ impl Desk {
     // ---- starting a session here
 
     fn start_here(&mut self, s: Session) {
+        self.turn += 1;
         if s.owner == Owner::Spotify {
             self.start_spotify(&s);
             return;
         }
         let me = self.me.clone();
+        let (turn, starts) = (self.turn, me.here.starts());
         let looks = move || {
             let found = find(&*me.shell, &s, &me.my_id);
-            me.post(move |d| d.start_found(&s, found));
+            me.post(move |d| {
+                // (another song came meanwhile, or one was started here: that one stays)
+                if d.turn == turn && d.me.here.starts() == starts {
+                    d.start_found(&s, found);
+                }
+            });
         };
         let _ = named("siren-link-find", looks);
     }
@@ -443,6 +450,8 @@ impl Desk {
 
     /// A remote plays nothing itself and has nothing waiting to play: it has the other device's view and its buttons.
     fn begin_remote(&mut self, to: Peer, s: Option<Session>) {
+        // (a song still looked for here is not to start over there)
+        self.turn += 1;
         self.me.here.empty();
         let id = to.id.clone();
         match &mut self.remote {
