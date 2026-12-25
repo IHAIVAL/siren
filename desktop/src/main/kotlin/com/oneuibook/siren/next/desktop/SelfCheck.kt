@@ -340,6 +340,20 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         waitFor(5) { placed() > before }
         if (placed() <= before) wrong += "no buttons after coming back: ${tray.said}"
         app.prefs.edit().remove(PcTray.KEEP).apply()
+        // another language: the icon and the buttons are asked for again with its words, and are heard as before
+        val spoken = app.language.now
+        onWindow { app.speak("ja") }
+        delay(500)
+        waitFor(20) { tray.said.startsWith("in the tray at") }
+        File(out, "taskbar.txt").appendText("in Japanese: ${tray.said}\n")
+        if (!tray.said.startsWith("in the tray at") || "buttons:" in tray.said) wrong += "the taskbar in another language: ${tray.said}"
+        screen("japanese")
+        onWindow { app.speak(spoken) }
+        delay(500)
+        waitFor(20) { tray.said.startsWith("in the tray at") }
+        tray.pretend(TaskbarButton.PREVIOUS)
+        waitFor(5) { tray.last == TaskbarButton.PREVIOUS }
+        if (tray.last != TaskbarButton.PREVIOUS) wrong += "the taskbar's button was not heard after another language: ${tray.last}"
     }
 
     /** What the app takes of the PC's memory while it is looked at, as many covers in it as it keeps, and a while after it was minimized. */

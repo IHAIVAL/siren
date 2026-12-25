@@ -11,6 +11,7 @@ import com.oneuibook.siren.next.browse.Images
 import com.oneuibook.siren.next.browse.Items
 import com.oneuibook.siren.next.core.ffi.TranslationFile
 import com.oneuibook.siren.next.desktop.PcApp
+import com.oneuibook.siren.next.desktop.PcLanguage
 import com.oneuibook.siren.next.lyrics.AppleTtml
 import com.oneuibook.siren.next.lyrics.Fill
 import com.oneuibook.siren.next.lyrics.IsrcFind
@@ -31,7 +32,6 @@ import com.oneuibook.siren.next.ytm.Ytm
 import com.oneuibook.siren.next.ytm.YtmFallback
 import com.oneuibook.siren.next.ytm.YtmStream
 import java.io.File
-import java.util.Locale
 import java.util.concurrent.Executors
 import org.json.JSONObject
 
@@ -63,7 +63,6 @@ internal fun PcApp.isrcOf(key: String): String? = runCatching {
 }.getOrNull()?.trim()?.ifEmpty { null }
 
 internal fun PcApp.makeLyrics() {
-    val korean = Locale.getDefault().language == "ko"
     val http = LyricsHttp.URL
     val ttmlMisses = Misses(File(cacheDir, "lyrics_ttml_miss.json"), AppleTtml.MISS_TTL_MS)
     val isrcFind = IsrcFind(http, File(filesDir, IsrcFind.FILE))
@@ -73,7 +72,7 @@ internal fun PcApp.makeLyrics() {
     LyricsTitle.file = File(filesDir, LyricsTitle.FILE)
     lyrics = LyricsStore(File(cacheDir, "lyrics"), one("siren-lyrics"), { q, key ->
         val lp = browse.lyrics
-        val wantKo = korean && lp.koTrans()
+        val wantKo = PcLanguage.korean && lp.koTrans()
         LyricsTrail.begin(key)
         val sync = lp.asked(sync = true)
         // (the synced lyrics show at once, the translation is laid on when it comes)
@@ -87,7 +86,7 @@ internal fun PcApp.makeLyrics() {
             (isrcOf(t.id.value) != null || isrcFind.find(LyricsQuery(t.artist, t.title, t.album, t.durationMs, t.id.value)).isrc != null) })
     // (what comes of it is kept with each song's lyrics; its answers themselves only while the app runs)
     val said = TranslationFile.open(null, SOUNDS_KEPT)
-    val madePron = MadePron(lyrics, one("siren-lyrics-sound"), { said }) { korean && browse.lyrics.online() }
+    val madePron = MadePron(lyrics, one("siren-lyrics-sound"), { said }) { PcLanguage.korean && browse.lyrics.online() }
     lyrics.onFound = madePron::add
     // (a song playing in place of one of Spotify's has that one's lyrics)
     lyrics.asks = { t ->

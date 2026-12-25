@@ -55,6 +55,8 @@ import com.oneuibook.siren.next.desktop.screens.library.LibraryScreen
 import com.oneuibook.siren.next.desktop.screens.pc.ThisPc
 import com.oneuibook.siren.next.desktop.screens.pc.ThisPcScreen
 import com.oneuibook.siren.next.desktop.screens.search.SearchScreen
+import com.oneuibook.siren.next.desktop.screens.settings.LICENSE
+import com.oneuibook.siren.next.desktop.screens.settings.LicenseText
 import com.oneuibook.siren.next.desktop.screens.settings.SettingsScreen
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.ytm.YtmFallback
@@ -94,6 +96,7 @@ internal fun PageHost(app: PcApp, s: PlayerState, w: Float, h: Float, modifier: 
                             val kept = (route as? Route.Listing)?.let { Keeps.parse(it.kind) }
                             when {
                                 route is Route.Listing && route.kind == ThisPc.KIND -> ThisPcScreen(app, a, w)
+                                route is Route.Settings && route.page.startsWith(LICENSE) -> LicenseText(app, route.page.removePrefix(LICENSE))
                                 route is Route.Settings -> SettingsScreen(app, route.page, w)
                                 kept != null -> LibraryScreen(app, a, kept.first, kept.second, w)
                                 else -> CompositionLocalProvider(LocalLook provides old) { Page(m, a, route, PaddingValues(bottom = foot)) }
