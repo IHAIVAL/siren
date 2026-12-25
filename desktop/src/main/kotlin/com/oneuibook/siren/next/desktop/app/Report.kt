@@ -6,11 +6,14 @@ import com.oneuibook.siren.next.desktop.PcApp
 import com.oneuibook.siren.next.desktop.VERSION
 import com.oneuibook.siren.next.desktop.link.PcLink
 import com.oneuibook.siren.next.desktop.meter.Meter
+import com.oneuibook.siren.next.desktop.share.Films
+import com.oneuibook.siren.next.lyrics.VideoOcr
 import com.oneuibook.siren.next.playback.MediaClips
 import com.oneuibook.siren.next.settings.Looks
 import com.oneuibook.siren.next.ytm.Ytm
 import com.oneuibook.siren.next.ytm.YtmAuth
 import com.oneuibook.siren.next.ytm.YtmItx
+import com.oneuibook.siren.next.ytm.YtmPlayer
 import com.oneuibook.siren.next.ytm.YtmStream
 
 /** For the user to send when something is wrong: no song, folder, account or token. */
@@ -32,9 +35,13 @@ fun PcApp.report(): String = listOfNotNull(
     "files: " + Pc.files() + own.missing.takeIf { it.isNotEmpty() }?.let { ", missing ${it.size}: " + it.take(5).joinToString() }.orEmpty(),
     "place: ${if (own.notPlaced != null) "fell back (${own.lostThere ?: "the new one did not open"}), " else ""}${if (home.installed) "installed" else if (home.here == null) "none" else "unpacked"}, there ${home.version()}, update ${update.step.value}",
     browse.scrobbler.run { "scrobbling: last.fm ${if (lastfmOn()) "on" else "off"}, listenbrainz ${if (listenBrainzOn()) "on" else "off"}, waiting ${pendingCount()}" }, "language: ${language.now.ifEmpty { "Windows' own" }}",
-    "siren link: " + linkLine(), "label: ${label.said ?: "not tried"}", "touch: $touch, window frame: $frame", "clips: " + MediaClips.report() + (motion.lastSkip?.let { ", the last cover that does not move: $it" } ?: ""), "media keys: ${keys.said}", "taskbar: ${tray.said}",
+    "siren link: " + linkLine(), "label: ${label.said ?: "not tried"}", "touch: $touch, window frame: $frame", "clips: " + MediaClips.report() + (motion.lastSkip?.let { ", the last cover that does not move: $it" } ?: ""), *YtmPlayer.notes.lines().takeLast(3).map { "video: $it" }.toTypedArray(), "share: ${listOf(Films.says, shareOut.says).filter { it.isNotEmpty() }.joinToString(", ").ifEmpty { "nothing yet" }}", "lyric videos: " + videoLine(), "media keys: ${keys.said}", "taskbar: ${tray.said}",
     "errors: " + spotify.errors.takeLast(8).joinToString(" | ").ifEmpty { "none" },
 ).joinToString("\n")
+
+/** How the last three readings of a video went, step by step; not of which song, nor what was read. */
+private fun PcApp.videoLine(): String = runCatching { VideoOcr.records(this)?.all() }.getOrNull().orEmpty().take(3)
+    .joinToString("") { r -> "\n  " + (if (r.byHand) "by hand, " else "") + VideoOcr.codeName(r.code) + r.steps.filterNot { it.startsWith("line ") }.joinToString("") { "; $it" } }.ifEmpty { "none read" }
 
 private fun PcApp.linkLine(): String = if (!link.on) "off" else listOfNotNull(if (link.paired()) "paired" else "not paired", if (link.running.value) "running" else "resting",
     "found ${link.peers.value.size}", if (link.remote.on) "remote" + (if (link.remote.lost) ", lost" else "") else null, if (prefs.getBoolean(PcLink.LISTEN, false)) "found by PCs" else null, link.problem.ifEmpty { null }).joinToString()

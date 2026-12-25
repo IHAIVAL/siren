@@ -88,7 +88,7 @@ impl From<uniffi::UnexpectedUniFFICallbackError> for SongReadError {
     }
 }
 
-/// A song that is no file here: a music server's, which the core reads.
+/// A song, or a video, that is no file here: a music server's, or YouTube's, which the core reads.
 #[uniffi::export(with_foreign)]
 pub trait SongBytes: Send + Sync {
     fn size(&self) -> u64;

@@ -35,6 +35,7 @@ import com.oneuibook.siren.next.lyrics.Misses
 import com.oneuibook.siren.next.lyrics.Namuwiki
 import com.oneuibook.siren.next.lyrics.SyncPick
 import com.oneuibook.siren.next.lyrics.TransMemory
+import com.oneuibook.siren.next.lyrics.VideoOcr
 import com.oneuibook.siren.next.lyrics.YouTube
 import com.oneuibook.siren.next.playback.MediaClips
 import com.oneuibook.siren.next.settings.Looks
@@ -70,15 +71,18 @@ internal fun PcApp.makeArt() {
 
 /** Spotify's Canvas clips, as the phone's SirenApp has them; their addresses come from Spotify's own web page ([SpotifyOpen]). */
 private fun PcApp.makeCanvas() {
+    // (of the clips the page tells only who signed in to it; before that a "none" of its would be written down for each song)
+    val told = { spotifyOpen.signedIn.value }
     canvas = CanvasStore(File(cacheDir, CanvasStore.DIR), one("siren-canvas"),
-        ask = { uri -> SpotifyOpen.canvas(uri)?.let { CanvasStore.Answer(it.url, it.url == null && it.raw.isNotEmpty() && !it.type.startsWith("IMAGE", true)) } },
+        ask = { uri -> if (!told()) null else SpotifyOpen.canvas(uri)?.let { CanvasStore.Answer(it.url, it.url == null && it.raw.isNotEmpty() && !it.type.startsWith("IMAGE", true)) } },
         // (none is asked for where nothing could show it)
         mode = { if (MediaClips.engine == null) CanvasStore.Mode.OFF else CanvasStore.Mode.of(prefs.getString(CanvasStore.PREF, null)) },
         metered = { false },
         likedDir = File(filesDir, CanvasStore.LIKED_DIR),
         recordFile = File(filesDir, CanvasStore.RECORD),
         // (a YouTube Music song's is the same song's on Spotify)
-        spotifyOf = { t -> sameSong.spotifyOf(t) })
+        spotifyOf = { t -> if (told()) sameSong.spotifyOf(t) else null })
+    spotifyOpen.found = { canvas.forgetNone(); following.again() }
 }
 
 /** Apple Music's moving covers and its words of the albums, found without a sign-in: the phone's SirenApp, line for line. */
@@ -165,7 +169,15 @@ internal fun PcApp.makeLyrics() {
         // (a song kept with another's lyrics asks Apple alone again)
         first = pick.first(::syncIds, ::wantKo, own = { q -> fileWords(q, wantKo()) != null }, lay = ::laid))
     val madePron = MadePron(lyrics, one("siren-lyrics-sound"), TransMemory::open) { PcLanguage.korean && browse.lyrics.online() }
-    lyrics.onFound = madePron::add
+    // (as the phone: synced lyrics in another language without Korean lines take a fan lyric video's burnt-in ones, read behind the rest)
+    VideoOcr.appContext = this
+    VideoOcr.amend = { id, f -> lyricPins.shown(id) == null && lyrics.amend(TrackId(id), f) }
+    VideoOcr.byHandPut = { t, video, title, cues -> lyricsLink.putVideo(t, video, title, cues) }
+    lyrics.onFound = { t, r ->
+        madePron.add(t, r)
+        if (VideoOcr.HERE && r.synced && wantKo() && "youtube" in browse.lyrics.asked(sync = false) && VideoOcr.enabled(this)
+            && VideoOcr.startsByItself(r, { VideoOcr.reapplies(this, r, t.id.value) }, { lyricPins.shown(t.id.value) != null })) VideoOcr.request(this, t)
+    }
     // (a song playing in place of one of Spotify's has that one's lyrics)
     lyrics.asks = { t ->
         YtmFallback.listSong(t.id.value)?.let { w ->
@@ -180,8 +192,7 @@ internal fun PcApp.makeLyrics() {
         fillAuto = { q, base, key -> fill.run(q, base, wantKo(), key, browse.lyrics.asked(sync = false))?.let { r -> MachineTranslate.lay(this, prefs, r) ?: r } })
     val yt = YouTube(http, YtmStream::details)
     lyricsLink.captions = { _, video -> yt.fromVideo(YouTube.Video(video, video, "", 0L, false), null, wantKo()) }
-    // (burnt-in lines are not read on the PC yet)
-    lyricsLink.readVideo = null
+    lyricsLink.readVideo = { t, video -> VideoOcr.readNow(this, t, video) { code -> say(getString(VideoOcr.outcomeText(code))) } }
 }
 
 internal fun PcApp.makeUpNext() {

@@ -225,6 +225,15 @@ class LinkTest {
         assertNull(desk.link.problem.ifEmpty { null })
     }
 
+    /** What is in [f]. One the app is just writing is tried again: Windows lets nobody else at it meanwhile, and then it has another name. */
+    private fun written(f: File): String {
+        repeat(100) {
+            if (!f.isFile) return ""
+            try { return f.readText(Charsets.ISO_8859_1) } catch (_: java.io.IOException) { Thread.sleep(20) }
+        }
+        return if (f.isFile) f.readText(Charsets.ISO_8859_1) else ""
+    }
+
     @Test fun `a music server goes to the other without its password, and the folders of a PC never do`() {
         pair()
         val nas = NetServer("0a1b2c3d", NetServer.SMB, "서재 NAS", "127.0.0.1", 9, "share", listOf("Music"), "me")
@@ -232,7 +241,7 @@ class LinkTest {
         until("the server came", 40) { desk.net.sources.list().isNotEmpty() }
         val came = desk.net.sources.list().single()
         assertEquals(nas.name to nas.host, came.name to came.host)
-        assertFalse("the password stayed where it was typed", File(dir, "desk").walk().any { it.isFile && "a password" in it.readText(Charsets.ISO_8859_1) })
+        assertFalse("the password stayed where it was typed", File(dir, "desk").walk().any { "a password" in written(it) })
         ui { desk.net.remove(nas.id) }
         until("and it is gone on both", 40) { laptop.net.sources.list().isEmpty() }
     }

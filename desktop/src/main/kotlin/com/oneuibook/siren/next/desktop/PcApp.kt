@@ -40,6 +40,10 @@ import com.oneuibook.siren.next.desktop.app.restoreMixed
 import com.oneuibook.siren.next.desktop.app.takeOver
 import com.oneuibook.siren.next.desktop.ffi.pickFolder
 import com.oneuibook.siren.next.desktop.ffi.savingBattery
+import com.oneuibook.siren.next.desktop.ffi.stayAwake
+import com.oneuibook.siren.next.desktop.share.FilmEngine
+import com.oneuibook.siren.next.desktop.share.ShareOut
+import com.oneuibook.siren.next.desktop.share.WindowsFilms
 import com.oneuibook.siren.next.desktop.ffi.windowSeen
 import com.oneuibook.siren.next.desktop.link.LinkNet
 import com.oneuibook.siren.next.desktop.link.PcLink
@@ -136,7 +140,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     val account = PcSpotifyAccount(this)
     val ytm: PcYtm
     /** Spotify's own web pages, read unseen ([SpotifyOpen]). */
-    val spotifyOpen = PcSpotifyOpen { spotify.web }
+    val spotifyOpen = PcSpotifyOpen(prefs) { spotify.web }
     /** The YouTube Music account. */
     val google: PcYtmAccount
     internal val ytmRadio by lazy { YtmRadio(Ytm.catalog) }
@@ -272,11 +276,19 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     /** Videos can be shown from now on, as far as Windows reads them; they stand still while nobody sees [window]. */
     fun startClips(window: Long) {
         clipRest.seen = { windowSeen(window) && !savingBattery() }
+        clipRest.awake = ::stayAwake
         MediaClips.engine = WindowsClips
+        films = WindowsFilms
+        videos = PcVideos.of(this, prefs, WindowsClips::open)
         // (an artist's photo that moves, from Apple's catalog as on the phone)
         ArtistArt.webMotion = { id, cc -> AppleWeb.artistMotion(id, cc) }
         following.again()
     }
+
+    /** What writes films to share; null: none here. */
+    internal var films: FilmEngine? = null
+    /** Where what is shared goes. */
+    internal val shareOut by lazy { ShareOut(File(cacheDir, "share")) }
 
     /** The first page was there [ms] after the start: counted and kept for the report. */
     fun started(ms: Long) {

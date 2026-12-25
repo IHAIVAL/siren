@@ -1,6 +1,7 @@
 package com.oneuibook.siren.next.ui
 
 import com.oneuibook.siren.next.browse.DeskSide
+import com.oneuibook.siren.next.browse.mark
 import com.oneuibook.siren.next.layout.LyricsLook
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -285,7 +286,7 @@ fun LyricsPage(
     resting: Boolean = false,
     /** Not seen yet: the lines stand at the sung one, moving with it at once. */
     unseen: Boolean = resting,
-    /** A long press on line n of these, a credit line but for (a picture of it to share, docs/LYRICS_SHARE_PLAN.md). */
+    /** A long press on line n of these, or the mouse's right button, a credit line but for (a picture of it to share, docs/LYRICS_SHARE_PLAN.md). */
     onShare: ((List<Shown>, Int) -> Unit)? = null,
 ) {
     val (main, sub) = remember(style) { styles(style) }
@@ -354,7 +355,7 @@ private fun Plain(scroll: androidx.compose.foundation.ScrollState, lines: List<S
             val side = if (l.right) TextAlign.Right else TextAlign.Unspecified
             // (a line without a time has nothing to tap for: only the long press)
             val at = Modifier.align(if (l.right) androidx.compose.ui.AbsoluteAlignment.Right else androidx.compose.ui.AbsoluteAlignment.Left).fillMaxWidth(wide)
-                .then(if (onShare == null || l.credit) Modifier else Modifier.pointerInput(lines) {
+                .then(if (onShare == null || l.credit) Modifier else Modifier.mark(null, menu = { share?.invoke(lines, i) }).pointerInput(lines) {
                     detectTapGestures(onLongPress = { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); share?.invoke(lines, i) })
                 })
             BasicText(wrapped(l.text, main, room), at.padding(top = 14.dp), style = main.copy(color = Color.White.copy(alpha = if (l.credit) 0.45f else 1f), textAlign = side))

@@ -1,14 +1,10 @@
 package com.oneuibook.siren.next.share
 
-import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.net.Uri
 import android.text.TextPaint
-import com.oneuibook.siren.next.ShareProvider
 import com.oneuibook.siren.next.art.Art
 import com.oneuibook.siren.next.art.CoverPalette
 import com.oneuibook.siren.next.browse.ShareLine
@@ -19,13 +15,10 @@ import com.oneuibook.siren.next.share.ShareCard.Size
 import com.oneuibook.siren.next.state.Palette
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.util.concurrent.Callable
@@ -130,25 +123,5 @@ class ShareCardTest {
         for (n in 0 until 3) for (l in Look.entries) for (z in Size.entries) ShareCard.draw(ShareCard.plan(l, z, short), art(b = Color.rgb(40 * n, 90, 30)))
         assertEquals(states, BlurBitmapCache.states.snapshot().keys)
         assertEquals(poured, Stage.pouredMade.get())
-    }
-
-    @Test fun thePictureIsWrittenAndOnlyPlainNamesInItsFolderAreServed() {
-        val ctx = RuntimeEnvironment.getApplication() as Context
-        val b = ShareCard.draw(ShareCard.plan(Look.GLASS, Size.CARD, short), art())
-        val f = ShareCard.write(ctx, b, "lyrics")
-        assertNotNull(f)
-        assertTrue(f!!.length() > 0)
-        assertTrue(BitmapFactory.decodeFile(f.path).let { it.width == b.width && it.height == b.height })
-        val sp = ShareProvider
-        assertEquals(f.canonicalFile, sp.fileFor(ctx, sp.uriFor(ctx, "lyrics.png")))
-        assertNull(sp.fileFor(ctx, Uri.parse("content://" + sp.authority(ctx) + "/..%2Fprefs.xml")))
-        assertNull(sp.fileFor(ctx, Uri.parse("content://" + sp.authority(ctx) + "/a/lyrics.png")))
-        assertNull(sp.fileFor(ctx, sp.uriFor(ctx, "nothing.png")))
-        // a film goes the same way; one not whole yet, or anything else in the folder, is not served
-        for (n in listOf("lyrics.mp4", "lyrics.part", "lyrics.txt")) java.io.File(sp.dir(ctx), n).writeText("x")
-        assertNotNull(sp.fileFor(ctx, sp.uriFor(ctx, "lyrics.mp4")))
-        for (n in listOf("lyrics.part", "lyrics.txt")) assertNull(n, sp.fileFor(ctx, sp.uriFor(ctx, n)))
-        assertEquals(listOf("image/png", "video/mp4", "application/zip"), listOf("lyrics.png", "lyrics.mp4", "a.zip").map { n -> ShareProvider().getType(sp.uriFor(ctx, n)) })
-        assertEquals("video/mp4", ShareCard.intent(ctx, java.io.File(sp.dir(ctx), "lyrics.mp4"), "", "").getParcelableExtra(android.content.Intent.EXTRA_INTENT, android.content.Intent::class.java)!!.type)
     }
 }

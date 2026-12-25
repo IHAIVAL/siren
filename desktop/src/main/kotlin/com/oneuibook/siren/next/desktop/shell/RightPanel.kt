@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.Layout
@@ -42,6 +43,8 @@ import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.desktop.design.ClipPicture
 import com.oneuibook.siren.next.desktop.design.Clips
+import com.oneuibook.siren.next.desktop.design.Film
+import com.oneuibook.siren.next.desktop.design.FilmPicture
 import com.oneuibook.siren.next.desktop.design.IconButton
 import com.oneuibook.siren.next.desktop.design.Length
 import com.oneuibook.siren.next.desktop.design.MovingCover
@@ -58,10 +61,13 @@ import com.oneuibook.siren.next.desktop.design.hit
 import com.oneuibook.siren.next.desktop.design.ink
 import com.oneuibook.siren.next.desktop.design.named
 import com.oneuibook.siren.next.desktop.design.rememberClipIn
+import com.oneuibook.siren.next.desktop.design.rememberFilmOut
 import com.oneuibook.siren.next.desktop.design.rememberSongClip
 import com.oneuibook.siren.next.desktop.design.shape
 import com.oneuibook.siren.next.desktop.design.tall
 import com.oneuibook.siren.next.desktop.design.wheel
+import com.oneuibook.siren.next.layout.Box as Place
+import com.oneuibook.siren.next.layout.VideoPlace
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.Quality
 import com.oneuibook.siren.next.state.Source
@@ -74,7 +80,7 @@ internal const val TAG_PANEL = "pc_panel"
 
 /** The panel at the right: what plays now, its lyrics, the queue; the song's info over them, for as long as it is asked for. */
 @Composable
-internal fun RightPanel(p: Player, s: PlayerState, tab: PanelTab, art: com.oneuibook.siren.next.art.Art?, modifier: Modifier = Modifier) = PlainSheet(modifier.testTag(TAG_PANEL)) {
+internal fun RightPanel(p: Player, s: PlayerState, tab: PanelTab, art: com.oneuibook.siren.next.art.Art?, film: Film?, modifier: Modifier = Modifier) = PlainSheet(modifier.testTag(TAG_PANEL)) {
     val shell = p.shell
     val look = LocalLook.current
     if (tab == PanelTab.INFO) {
@@ -93,7 +99,7 @@ internal fun RightPanel(p: Player, s: PlayerState, tab: PanelTab, art: com.oneui
         Segments(listOf(PanelTab.NOW to stringResource(R.string.pc_now), PanelTab.LYRICS to stringResource(R.string.set_lyrics), PanelTab.QUEUE to stringResource(R.string.pc_queue)), tab,
             Modifier.padding(start = 12.dp, top = 12.dp, end = 12.dp)) { shell.open(it) }
         when (tab) {
-            PanelTab.NOW -> NowSide(p, s)
+            PanelTab.NOW -> NowSide(p, s, art, film)
             PanelTab.LYRICS -> {
                 s.track?.let { t -> SmallRow(t.title, t.artist, t.artUrl, Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp), now = true) { Length(t.durationMs) } }
                 LyricsSide(p, s)
@@ -105,7 +111,7 @@ internal fun RightPanel(p: Player, s: PlayerState, tab: PanelTab, art: com.oneui
 
 /** The playing song's cover, whole, or its tall clip; its names, what it sounds like, and what comes next. */
 @Composable
-private fun NowSide(p: Player, s: PlayerState) = BoxWithConstraints(Modifier.fillMaxSize()) {
+private fun NowSide(p: Player, s: PlayerState, art: com.oneuibook.siren.next.art.Art?, film: Film?) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val look = LocalLook.current
     val t = s.track
     if (t == null) { Note(stringResource(R.string.pc_nothing), Modifier.align(Alignment.Center)); return@BoxWithConstraints }
@@ -115,7 +121,7 @@ private fun NowSide(p: Player, s: PlayerState) = BoxWithConstraints(Modifier.fil
     val scroll = rememberScrollState()
     val shows = constraints.maxHeight
     Column(Modifier.fillMaxSize().wheel(scroll).verticalScroll(scroll).padding(horizontal = 12.dp)) {
-        NowFace(p, s, t, wide, cover) { scroll.value + shows }
+        NowFace(p, s, t, art, film, wide, cover) { scroll.value + shows }
         Row(Modifier.fillMaxWidth().padding(top = 14.dp, start = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Words(stringResource(R.string.pc_next_songs), ink(Sizes.BODY, look.text, STRONG), Modifier.weight(1f))
             WordLink(stringResource(R.string.pc_queue_open), size = 12f) { p.shell.open(PanelTab.QUEUE) }
@@ -130,12 +136,13 @@ private fun NowSide(p: Player, s: PlayerState) = BoxWithConstraints(Modifier.fil
 /**
  * The song [t]'s cover, [cover] dp large, with its names under it. A tall clip (docs/PC_FEATURES_PLAN.md 6.2) is as [wide] as the panel,
  * whole, begins where the cover does and has the names on its foot, in a low window on the foot of what is seen of it ([seen]: how far
- * down the panel shows it, px); the one becomes the other, and what comes next goes down with it.
+ * down the panel shows it, px); the one becomes the other, and what comes next goes down with it. The song's own [film] stands whole
+ * in the middle of the cover's place, its mirror over and under it there, and nothing below it moves.
  */
 @Composable
-private fun NowFace(p: Player, s: PlayerState, t: Track, wide: Float, cover: Float, seen: () -> Int) {
+private fun NowFace(p: Player, s: PlayerState, t: Track, art: com.oneuibook.siren.next.art.Art?, film: Film?, wide: Float, cover: Float, seen: () -> Int) {
     val look = LocalLook.current
-    val clip = rememberSongClip(p.app, t.id)
+    val clip = rememberSongClip(p.app, t.id).takeIf { film == null }
     val tall = clip?.takeIf { it.tall }
     val come = rememberClipIn(tall)
     // (the going one keeps its height until it is gone)
@@ -151,6 +158,7 @@ private fun NowFace(p: Player, s: PlayerState, t: Track, wide: Float, cover: Flo
         Box(Modifier.size(cover.dp).graphicsLayer { alpha = come.cover }) {
             Art(t.artUrl, Modifier.fillMaxSize().then(open).named(stringResource(R.string.pc_whole)), form, px = 640, rim = true)
             MovingCover(p.app.clips, clip?.takeIf { !it.tall }, play, Modifier.fillMaxSize(), Modifier.clip(form).border(0.7.dp, look.coverRim, form))
+            FilmFace(film, art, cover, sizes = !p.shell.whole, Modifier.clip(form).border(0.7.dp, look.coverRim, form))
         }
         Clips(tall) { c ->
             Box(Modifier.size(wide.dp, (wide / c.shape).dp).graphicsLayer { alpha = come.much }.clip(form).border(0.7.dp, look.coverRim, form).then(if (come.stands) open else Modifier)) {
@@ -173,6 +181,21 @@ private fun NowFace(p: Player, s: PlayerState, t: Track, wide: Float, cover: Flo
     }
 }
 
+/** A song's own [film] in the place of its cover, [side] dp large: the whole of it, and its mirror in what it leaves of that. */
+@Composable
+private fun FilmFace(film: Film?, art: com.oneuibook.siren.next.art.Art?, side: Float, sizes: Boolean, form: Modifier) {
+    val sheet = art?.sheet
+    val out = rememberFilmOut(film, sheet != null)
+    val shows = out.film ?: return
+    val square = Place.square(0f, 0f, side)
+    val to = { shape: Float -> val w = side * minOf(shape, 1f); Place.ltwh((side - w) / 2f, (side - w / shape) / 2f, w, w / shape) }
+    val picture = { out.at(square, to).let { VideoPlace.picture(it.cover, it.shape) } }
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (out.much > 0f) 1f else 0f }.then(form)) {
+        Mirror(sheet, Modifier.fillMaxSize()) { if (shows.still != null) out.at(square, to).cover else picture() }
+        FilmPicture(shows, remember(art) { art?.cover?.asImageBitmap() }, to(shows.clip.shape), sizes, picture)
+    }
+}
+
 /** What the song [t] is called and sounds like; [on]: how much of it lies on a clip, 0 to 1, where it is white. */
 @Composable
 private fun NowNames(p: Player, s: PlayerState, t: Track, on: Float) {
@@ -191,6 +214,7 @@ private fun NowNames(p: Player, s: PlayerState, t: Track, on: Float) {
                     }
                 }
             }
+            VideoChip(p, s, Modifier.padding(start = 8.dp, end = 2.dp))
             Heart(p, s, text, lerp(look.accent, Color.White, on))
             IconButton(BIcon.MORE, stringResource(R.string.pc_more), Modifier.menuAnchor("more"), ink = text, onClick = p.menus::more)
         }

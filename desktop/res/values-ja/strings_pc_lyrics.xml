@@ -5,4 +5,9 @@
     <string name="pc_lyrics_clear">消去</string>
     <string name="pc_lyrics_clear_note">見つけた歌詞と作った翻訳を消して探し直します。自分でリンクした歌詞や入力した歌詞は残ります。</string>
     <string name="mt_note">初期設定はオフです。オンにすると、ソースに独自の翻訳がない歌詞だけをアプリの言語に機械翻訳して各行の下に表示します。DeepL・Google・Papago にはご自身のキーで歌詞の文を送信します。</string>
+    <string name="pc_lyrics_video">歌詞動画</string>
+    <string name="lyrics_video_ocr">歌詞動画の翻訳を読む</string>
+    <string name="pc_lyrics_video_note">翻訳のない外国語の歌詞に、YouTubeの歌詞動画の韓国語字幕を読み取って付けます。初回に読み取りツール約23MBを一度だけ取得します。</string>
+    <string name="pc_lyrics_video_mains">ノートPCと携帯型PCでのみ違いが出ます。歌詞リンク画面から選べばいつでも読み取ります。</string>
+    <string name="lyrics_video_reading">動画を読み取っています。この画面は閉じて大丈夫です。終わったら歌詞に付きます（進み具合は歌詞の出典の画面に出ます）</string>
 </resources>

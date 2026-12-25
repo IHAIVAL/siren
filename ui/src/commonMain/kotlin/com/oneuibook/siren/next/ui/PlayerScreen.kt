@@ -1914,7 +1914,7 @@ private fun leave(motion: PlayerMotion, splits: Boolean) {
 }
 
 /** A long press on line [i] of the lyrics [page]: the lines for a picture to share are chosen, that one already. */
-private fun shareLine(app: SirenApp, t: com.oneuibook.siren.next.state.Track?, words: com.oneuibook.siren.next.lyrics.Lyrics?, page: List<LyricsTimeline.Shown>, i: Int) {
+internal fun shareLine(app: SirenApp, t: com.oneuibook.siren.next.state.Track?, words: com.oneuibook.siren.next.lyrics.Lyrics?, page: List<LyricsTimeline.Shown>, i: Int) {
     if (t == null || words == null) return
     val at = com.oneuibook.siren.next.browse.ShareJob.rowOf(com.oneuibook.siren.next.browse.ShareJob.rows(words), page, i)
     if (at >= 0) app.sharing = com.oneuibook.siren.next.browse.ShareJob.lyrics(t, words, at)

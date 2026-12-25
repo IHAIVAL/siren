@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A song's own video (docs/PC_FEATURES_PLAN.md V1) -->
+<resources>
+    <string name="pc_video_show">曲の動画を表示</string>
+    <string name="pc_video_note">YouTubeで動画の曲は、ハートの横の「動画」を押すとプレーヤーに映像が出ます。表示している間だけ映像を1080pまで受信し、保存はしません。映像の再生中は画面が自動で消えません。ウィンドウが見えないときや、Windowsがバッテリーを節約しているときは休みます。</string>
+    <string name="pc_video_saving">Windowsがバッテリーを節約している間は動画を表示しません。</string>
+</resources>

@@ -3,7 +3,6 @@
 <resources>
     <string name="pc_this">This PC</string>
     <string name="pc_default_output">Windows\' own output</string>
-    <string name="pc_not_yet">Not in the PC version yet</string>
     <string name="pc_no_output">There is nothing to play sound on.</string>
     <string name="pc_file_failed">This file could not be played.</string>
     <string name="pc_offline">Could not reach Spotify. Check the internet connection.</string>

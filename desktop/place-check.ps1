@@ -7,7 +7,7 @@ $ErrorActionPreference = "Stop"
 $root = "$In\Programs\Siren"; $line = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Siren (check)"
 $lines = [System.Collections.Generic.List[string]]::new(); $script:wrong = $false
 function Say($s) { $lines.Add("$s"); Write-Host $s }
-# On GitHub: how far it has come and what the machine has left, put on u1-shots at once. (12-25: three times in some twelve runs the
+# On GitHub: how far it has come and what the machine has left, put on u1-shots at once. (12-25: four times in some seventeen runs the
 # machine went away in the middle of this, and everything it had said with it)
 $token = $env:KEEP_TOKEN; Remove-Item Env:KEEP_TOKEN -ErrorAction SilentlyContinue; $script:far = 0
 function Far($where) {
@@ -18,7 +18,8 @@ function Far($where) {
         $most = Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 5 | ForEach-Object { "$($_.Name) $([int]($_.WorkingSet64 / 1MB))" }
         $text = "$((Get-Date).ToUniversalTime().ToString('HH:mm:ss'))Z $where`nmemory free $([int]($os.FreePhysicalMemory / 1KB)) MB, to promise $([int]($os.FreeVirtualMemory / 1KB)) MB, disk free $([int]((Get-PSDrive C).Free / 1MB)) MB, $((Get-Process).Count) programs`n$($most -join ', ')`n"
         $body = @{ message = "Siren PC for ${sha}: $where"; branch = "u1-shots"; content = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($text)) } | ConvertTo-Json
-        Invoke-RestMethod -Method Put -TimeoutSec 15 -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/contents/pc/check-$sha/far-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-$($script:far).txt" -Headers @{ Authorization = "Bearer $token" } -ContentType "application/json" -Body $body | Out-Null
+        # (GitHub refuses one that comes together with another push to the branch)
+        foreach ($n in 1..4) { try { Invoke-RestMethod -Method Put -TimeoutSec 15 -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/contents/pc/check-$sha/far-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-$($script:far).txt" -Headers @{ Authorization = "Bearer $token" } -ContentType "application/json" -Body $body | Out-Null; break } catch { if ($n -eq 4) { throw }; Start-Sleep 1 } }
     } catch { Write-Host "      (not kept: $($_.Exception.Message))" }
 }
 # (when a line of this file itself fails: what was said until then is kept)
@@ -135,11 +136,15 @@ Waiting "99.0.5"
 $jar = Get-ChildItem "$root\new\app" -Filter ktor-client-core*.jar | Select-Object -First 1
 if (!$jar) { throw "no such file to leave out" }
 $jar | Remove-Item
+Far "it is copied and lacks a file; its start next"
 Place "$root\new"
+Far "it has ended"
 Must "without $($jar.Name) it takes no place: $(Version), $(Listed)" ($jar -and (Version) -eq "99.0.0" -and (Listed) -eq "99.0.0")
 Must "the one before runs" (Until 60 { (Running).Count -eq 1 })
 Start-Sleep 8; Picture "missing"
+Far "the one before is seen; it ends next"
 Running | Stop-Process -Force; Start-Sleep 2
+Far "it is ended; the folder that lacks a file goes next"
 # (Java's own files are read-only)
 if (Test-Path "$root\new") { Remove-Item -Recurse -Force "$root\new" }
 

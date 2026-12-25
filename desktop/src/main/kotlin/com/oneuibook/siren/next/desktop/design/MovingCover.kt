@@ -154,7 +154,7 @@ private fun Modifier.filling(clip: Clip) = layout { it, room ->
     layout(room.maxWidth, room.maxHeight) { p.place(f.left.roundToInt(), f.top.roundToInt()) }
 }
 
-private const val APPEAR_MS = 160
+internal const val APPEAR_MS = 160
 /** As long as one cover takes to become the next. */
 internal const val CHANGE_MS = 260
 private const val STILL_PX = 1280

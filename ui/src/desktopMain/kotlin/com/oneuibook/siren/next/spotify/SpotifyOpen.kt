@@ -6,14 +6,15 @@ import android.content.SharedPreferences
 object SpotifyOpen : WebOpen() {
     const val PREF = OpenReader.PREF
 
-    /** For the shared screens, which offer the phone's sign-in where this is false: there is none to offer here. */
+    /** For the shared screens, which offer the phone's sign-in for the user's lists where this is false: here it brings none of them ([account]). */
     fun signedIn(): Boolean = true
     @Suppress("UNUSED_PARAMETER") fun signIn(a: android.app.Activity, done: () -> Unit) {}
 }
 
 /**
  * The hidden open.spotify.com page on the PC ([OpenReader] is what it does, the phone's SpotifyOpen why there is one): a
- * page of the PC app's browser engine ([Maker]), with nobody signed in to it. So there is no library in it.
+ * page of the PC app's browser engine ([Maker]). Who is signed in there is the PC app's to know (its PcSpotifyOpen); it is done
+ * for the Canvases, which the page tells nobody else of (user's card 2026-12-25), and the user's own lists are not read there.
  */
 open class WebOpen : OpenReader() {
     /** The PC app's browser engine. */
@@ -39,6 +40,9 @@ open class WebOpen : OpenReader() {
         prefs = p
         maker = m
     }
+
+    /** Somebody signed in to the page, or out: this one goes, then [then] runs on the window's thread, and the next question has a new one. */
+    fun anew(then: () -> Unit = {}) { MAIN.post { startOver(); then() } }
 
     override fun there(): Boolean = maker?.ready() == true
     override fun account(): Boolean = false

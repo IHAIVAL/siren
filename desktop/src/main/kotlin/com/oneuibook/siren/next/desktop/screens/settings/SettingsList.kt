@@ -26,7 +26,7 @@ internal fun settingsOf(app: PcApp, guide: Boolean): Map<Part, List<Settings>> {
     return linkedMapOf(
         Part.ACCOUNTS to listOf(
             Settings(R.string.nav_source_spotify, Setting.Own(R.string.set_spotify_account, R.string.connect_spotify, R.string.reconnect, R.string.logout, R.string.guide_title) { SpotifyAccount(app, guide) }),
-            *spotifyWebRows().toTypedArray(),
+            *spotifyWebRows(app).toTypedArray(),
             Settings(R.string.nav_source_ytm, Setting.Own(R.string.set_ytm_account, R.string.ytm_signin, R.string.logout) { YtmAccount(app) })) + statsRows(app),
         Part.GENERAL to generalRows(app),
         Part.FOLDERS to listOf(Settings(null, Setting.Own(R.string.pc_folders, R.string.pc_folder_add, R.string.pc_read_again, R.string.pc_folders_note) { MusicFolders(app) })) + serverRows(app) +
@@ -49,7 +49,7 @@ internal fun settingsOf(app: PcApp, guide: Boolean): Map<Part, List<Settings>> {
         Part.LYRICS to lyricsRows(app),
         Part.LOOK to listOf(Settings(null,
             Setting.Choice(R.string.set_theme, AppPrefs.THEMES.zip(listOf(R.string.theme_system, R.string.theme_light, R.string.theme_dark)), now = { m.app.theme.value }) { m.app.setTheme(it) },
-            Setting.Own(R.string.set_accent, R.string.accent_note) { Accents(app) })) + CoverRows(app),
+            Setting.Own(R.string.set_accent, R.string.accent_note) { Accents(app) })) + CoverRows(app) + VideoRows(app),
         Part.HOME to listOf(Settings(null, Setting.Own(R.string.set_home_sections, R.string.home_order, R.string.home_order_reset) { HomeRows(app) })),
         Part.WINDOW to listOf(Settings(null,
             Setting.Switch(PcTray.KEEP, false, R.string.pc_close_to_tray, R.string.pc_close_to_tray_note),
