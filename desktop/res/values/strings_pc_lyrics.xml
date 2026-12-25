@@ -4,4 +4,5 @@
     <string name="lyrics_hook_browser">Find in your browser (copy the page\'s address and paste it below)</string>
     <string name="pc_lyrics_clear">Clear</string>
     <string name="pc_lyrics_clear_note">Clears the lyrics found and the translations made, and looks again. Lyrics you linked or wrote yourself stay.</string>
+    <string name="mt_note">Off by default. When on, only the lyrics whose source has no translation of their own are machine-translated into the app\'s language and shown under each line. DeepL, Google and Papago get the lyrics\' text with your own key.</string>
 </resources>

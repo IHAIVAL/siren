@@ -6,12 +6,14 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.SecureVault
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.TAG_EDIT_TEXT
 import com.oneuibook.siren.next.browse.TAG_INFO_LINE
 import com.oneuibook.siren.next.browse.TAG_LINK_CAND
 import com.oneuibook.siren.next.browse.TAG_LINK_QUERY
 import com.oneuibook.siren.next.desktop.app.OwnWords
+import com.oneuibook.siren.next.desktop.app.report
 import com.oneuibook.siren.next.desktop.design.TAG_DIALOG
 import com.oneuibook.siren.next.desktop.design.TAG_SWITCH
 import com.oneuibook.siren.next.desktop.design.WIDE_DIALOG
@@ -25,6 +27,7 @@ import com.oneuibook.siren.next.lyrics.LyricsLink
 import com.oneuibook.siren.next.lyrics.LyricsPins
 import com.oneuibook.siren.next.lyrics.LyricsQuery
 import com.oneuibook.siren.next.lyrics.LyricsStore
+import com.oneuibook.siren.next.lyrics.MachineTranslate
 import com.oneuibook.siren.next.lyrics.Namuwiki
 import com.oneuibook.siren.next.lyrics.SyncProvider
 import com.oneuibook.siren.next.settings.LyricsPrefs
@@ -184,19 +187,50 @@ class LyricToolsTest : PcWindowRig() {
         assertTrue(l.source, l.source.startsWith(app.getString(R.string.net_lyrics)))
     }
 
+    @Test fun `an engine is chosen, and its key is typed as dots, kept sealed and taken out again`() {
+        SecureVault.seal = object : SecureVault.Seal { override fun seal(plain: String) = plain.reversed(); override fun open(sealed: String) = sealed.reversed() }
+        val p = app.browse.prefs
+        EventQueue.invokeAndWait { app.browse.open(Route.Settings("lyrics")) }
+        shot("mt_page", 0.8f)
+        assertTrue("the phone's own translator is not offered", findAll(words = words(R.string.mt_engine_device)).isEmpty())
+        inSight("DeepL").center.let { click(it.x, it.y) }
+        shot("mt_deepl", 0.6f)
+        assertEquals(MachineTranslate.DEEPL, MachineTranslate.engine(p))
+        val name = "DeepL " + words(R.string.mt_key)
+        inSight(words(R.string.save))
+        find(words = name) { it.config.contains(SemanticsActions.SetText) }.center.let { click(it.x, it.y) }
+        find(words = name) { n -> n.config.contains(SemanticsActions.SetText).also { if (it) n.config[SemanticsActions.SetText].action!!.invoke(androidx.compose.ui.text.AnnotatedString("secret-key:fx")) } }
+        shot("mt_typed", 0.5f)
+        assertTrue("it is not to be read", findAll(words = "secret-key:fx").isEmpty())
+        press(words = words(R.string.save))
+        shot("mt_saved", 0.6f)
+        assertEquals("secret-key:fx", SecureVault.get(p, MachineTranslate.KEY_DEEPL))
+        assertTrue(findAll(words = words(R.string.key_set)).isNotEmpty())
+        assertFalse("not in what the user copies for a report", "secret-key" in app.report())
+        assertTrue("nor as it is on the disk", File(dir, "app").walk().filter { it.isFile && it.length() < 1_000_000 }.none { "secret-key" in it.readText() })
+        press(words = words(R.string.key_remove))
+        shot("mt_removed", 0.5f)
+        assertFalse(SecureVault.has(p, MachineTranslate.KEY_DEEPL))
+        inSight(words(R.string.mt_engine_gweb)).center.let { click(it.x, it.y) }
+        shot("mt_gweb", 0.5f)
+        assertTrue(findAll(words = words(R.string.mt_gweb_note)).isNotEmpty())
+    }
+
+    /** Where [name] is once the page is scrolled to it. */
+    private fun inSight(name: String): Rect {
+        repeat(24) {
+            findAll(words = name).firstOrNull { it.top > 60f && it.bottom < 620f }?.let { return it }
+            mouse(androidx.compose.ui.input.pointer.PointerEventType.Scroll, 900f, 400f, wheel = 1.5f); shot("set_lyrics_scroll", 0.4f)
+        }
+        throw AssertionError("$name not come to")
+    }
+
     @Test fun `the sources have an order and a switch each, and the letters a size for the window and one for the panel`() {
         val l = app.browse.lyrics
         EventQueue.invokeAndWait { app.browse.open(Route.Settings("lyrics")) }
         val b = shot("set_lyrics_rows", 1f)
         assertTrue(colours(b) > 15)
         for (r in listOf(R.string.lyrics_online, R.string.lyrics_ko_trans, R.string.lyrics_size, R.string.pc_whole, R.string.pc_panel)) assertTrue(words(r), findAll(words = words(r)).isNotEmpty())
-        fun inSight(name: String): Rect {
-            repeat(20) {
-                findAll(words = name).firstOrNull { it.top > 60f && it.bottom < 600f }?.let { return it }
-                mouse(androidx.compose.ui.input.pointer.PointerEventType.Scroll, 900f, 400f, wheel = 1.5f); shot("set_lyrics_scroll", 0.4f)
-            }
-            throw AssertionError("$name not come to")
-        }
         val before = l.rows(true)
         assertEquals("apple_ttml", before[0])
         val down = words(R.string.nav_move_down) + ": " + com.oneuibook.siren.next.lyrics.AppleTtml.NAME

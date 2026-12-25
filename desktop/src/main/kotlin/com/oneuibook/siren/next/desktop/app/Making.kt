@@ -26,6 +26,7 @@ import com.oneuibook.siren.next.lyrics.LyricsStore
 import com.oneuibook.siren.next.lyrics.LyricsText
 import com.oneuibook.siren.next.lyrics.LyricsTitle
 import com.oneuibook.siren.next.lyrics.LyricsTrail
+import com.oneuibook.siren.next.lyrics.MachineTranslate
 import com.oneuibook.siren.next.lyrics.MadePron
 import com.oneuibook.siren.next.lyrics.Misses
 import com.oneuibook.siren.next.lyrics.Namuwiki
@@ -42,6 +43,7 @@ import com.oneuibook.siren.next.ytm.YtmStream
 import java.io.File
 import java.util.Locale
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import org.json.JSONObject
 
 internal fun PcApp.makeArt() {
@@ -90,13 +92,24 @@ internal fun PcApp.makeLyrics() {
     fun fileWords(q: LyricsQuery, wantKo: Boolean) = FileWords.of(folders.file(q.key)?.file?.let { OwnWords.beside(File(it)) }, getString(R.string.net_lyrics), q.durationMs, wantKo)
     fun wantKo() = korean && browse.lyrics.koTrans()
     fun syncIds() = browse.lyrics.asked(sync = true)
+    // (the engine without a key is laid on the synced lyrics while the web is still asked, whose lines then take its place)
+    val quickly = one("siren-lyrics-quick")
+    fun quick(s: Lyrics, key: String) = if (!MachineTranslate.quickWanted(prefs, s)) null
+        else quickly.submit { MachineTranslate.lay(this, prefs, s)?.let { if (!lyrics.stopped(key)) lyrics.earlyMore(key, it) } }
     // (what is laid on the synced lyrics found, or found without any)
     fun laid(q: LyricsQuery, key: String, synced: Lyrics?): Lyrics? {
         // (the synced lyrics show at once, the translation is laid on when it comes)
         synced?.let { lyrics.early(key, it) }
         if (lyrics.stopped(key)) return synced
+        val soon = synced?.let { quick(it, key) }
         return fill.run(q, synced, wantKo(), key, browse.lyrics.asked(sync = false), loose = { lq -> loose.find(lq, wantKo(), syncIds()) }, stop = { lyrics.stopped(key) })
             ?.let { LyricsText.fitEnds(it, q.durationMs) }
+            ?.let { r ->
+                if (lyrics.stopped(key)) return@let r
+                // (its lines are kept: waited for, so they are not asked for twice)
+                soon?.let { f -> runCatching { f.get(MachineTranslate.GWEB_LIMIT_MS, TimeUnit.MILLISECONDS) } }
+                MachineTranslate.lay(this, prefs, r) ?: r
+            }
     }
     lyrics = LyricsStore(File(cacheDir, "lyrics"), one("siren-lyrics"), { q, key ->
         LyricsTrail.begin(key)
@@ -117,7 +130,7 @@ internal fun PcApp.makeLyrics() {
         wantKo = ::wantKo,
         pastedLabel = { getString(R.string.lyrics_src_pasted) },
         changed = { t -> lyrics.again(t) },
-        fillAuto = { q, base, key -> fill.run(q, base, wantKo(), key, browse.lyrics.asked(sync = false)) })
+        fillAuto = { q, base, key -> fill.run(q, base, wantKo(), key, browse.lyrics.asked(sync = false))?.let { r -> MachineTranslate.lay(this, prefs, r) ?: r } })
     val yt = YouTube(http, YtmStream::details)
     lyricsLink.captions = { _, video -> yt.fromVideo(YouTube.Video(video, video, "", 0L, false), null, wantKo()) }
     // (burnt-in lines are not read on the PC yet)

@@ -32,11 +32,12 @@ internal fun lyricsRows(app: PcApp): List<Settings> {
         Settings(R.string.lyrics_size, size(R.string.pc_whole, l, LyricsPrefs.Size.MAIN_PAGE), size(R.string.pc_panel, l, LyricsPrefs.Size.COVER_PAGE)),
         Settings(R.string.lyrics_group_sync, Setting.Own(R.string.lyrics_group_sync, R.string.lyrics_priority_note) { Sources(app, true) }),
         Settings(R.string.lyrics_group_fill, Setting.Own(R.string.lyrics_group_fill, R.string.lyrics_priority_note) { Sources(app, false) }),
+        translateRows(app),
         Settings(null, Setting.Own(R.string.lyrics_clear_cache, R.string.pc_lyrics_clear_note) { ClearLyrics(app) }))
 }
 
 /** What was kept with the old settings goes, and the songs at hand are looked up with the new ones. */
-private fun PcApp.findLyricsAgain() = lyrics.reset(store.value, true)
+internal fun PcApp.findLyricsAgain() = lyrics.reset(store.value, true)
 
 private fun size(name: Int, l: LyricsPrefs, s: LyricsPrefs.Size) =
     Setting.Amount(name, (LyricsPrefs.SP_MAX - LyricsPrefs.SP_MIN).roundToInt(), now = { (l.sp(s) - LyricsPrefs.SP_MIN).roundToInt() }, says = { "${LyricsPrefs.SP_MIN.roundToInt() + it}" }) { l.setSp(s, LyricsPrefs.SP_MIN + it) }

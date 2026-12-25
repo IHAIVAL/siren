@@ -35,3 +35,10 @@ object VideoOcr {
     fun cuesJson(cues: List<Cue>): JSONArray = JSONArray()
     fun cuesOf(a: JSONArray?): List<Cue>? = null
 }
+
+/** Android's own translator; a PC has none, and its settings do not offer it. */
+@Suppress("UNUSED_PARAMETER")
+object OnDevice {
+    fun available(c: Context): Boolean = false
+    fun translate(c: Context, src: List<String>, source: String, target: String): List<String>? = null
+}
