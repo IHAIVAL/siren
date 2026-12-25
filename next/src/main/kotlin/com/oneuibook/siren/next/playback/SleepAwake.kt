@@ -12,8 +12,8 @@ import com.oneuibook.siren.next.state.PlayerState
  * phone wakes (the core's sleep.rs).
  */
 class SleepAwake(c: Context, private val clock: () -> Long = SystemClock::elapsedRealtime) {
-    private val lock = c.getSystemService(PowerManager::class.java)
-        ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "siren:sleep")?.apply { setReferenceCounted(false) }
+    private val power = c.getSystemService(PowerManager::class.java)
+    private var lock: PowerManager.WakeLock? = null
     private var on = false
     private var since = 0L
 
@@ -25,10 +25,19 @@ class SleepAwake(c: Context, private val clock: () -> Long = SystemClock::elapse
         // (never held for good: a while longer each time something is heard of the song)
         if (on && (!was || now - since >= AGAIN_MS)) {
             since = now
-            runCatching { lock?.acquire(if (leftMs > 0) leftMs + AFTER_MS else END_MS) }
+            hold(if (leftMs > 0) leftMs + AFTER_MS else END_MS)
         } else if (was && !on) {
             // (long enough for the pause to reach the other device)
-            runCatching { lock?.acquire(AFTER_MS) }
+            hold(AFTER_MS)
+        }
+    }
+
+    /** From now on for [ms], in place of what was asked before: the new one is there before the old one goes. */
+    private fun hold(ms: Long) {
+        val old = lock
+        runCatching {
+            lock = power?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "siren:sleep")?.apply { setReferenceCounted(false); acquire(ms) }
+            if (old?.isHeld == true) old.release()
         }
     }
 
