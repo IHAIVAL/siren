@@ -267,7 +267,7 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
         }
     }
     val shown = remember(rec, apple) { ArtistLook.shown(keep, rec, apple) }
-    val look = if (shown != null) ArtistLook.of(base, shown.bg, shown.key, shown.text1) else base
+    val look = if (shown != null) ArtistLook.of(base, shown.bg, shown.key, shown.text1) else base.solid()
     val state = rememberLazyListState()
     val dens = LocalDensity.current
     val past by remember { computedStateOf { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > with(dens) { 280.dp.toPx() } } }

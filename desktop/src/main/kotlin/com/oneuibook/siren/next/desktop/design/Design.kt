@@ -25,11 +25,12 @@ internal object Sizes {
 
     const val CONTROL = 32
     const val ICON = 17
-    /** The window's upper row, the left menu open and folded, the play bar, the right panel. */
+    /** The window's upper row, the left menu open and folded, the play bar and the room it has with the ground around it, the right panel. */
     const val TOP = 44
     const val SIDE = 240
     const val SIDE_FOLDED = 64
     const val BAR = 76
+    const val FOOT = BAR + 2 * 8
     const val PANEL_MIN = 320
     const val PANEL_MAX = 400
     /** A song's row and its cover; a menu's item. */
@@ -56,6 +57,8 @@ internal object Times {
     const val PAGE = 110
     const val PANEL = 160
     const val HOVER = 80
+    /** One song's cover behind the window into the next one's. */
+    const val GROUND = 450
 }
 
 /** The two weights every one of Windows' fonts has: Malgun Gothic and Yu Gothic UI have nothing between them that Segoe has too. */

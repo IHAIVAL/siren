@@ -233,7 +233,7 @@ class PcShellTest : PcWindowRig() {
             assertTrue(name, colours(shot(name, 1.2f)) > 60)
             val window = Rect(0f, 0f, w.toFloat(), h.toFloat())
             val bar = find(TAG_BAR); val page = find(TAG_PAGE); val top = find(TAG_TOP)
-            assertEquals("$name: $bar", h.toFloat(), bar.bottom, 0.5f)
+            assertEquals("$name: $bar", h.toFloat() - Sizes.GAP, bar.bottom, 0.5f)
             assertTrue("$name: $page over $bar", page.bottom <= bar.top && page.top >= top.bottom)
             assertTrue("$name: ${page.width}", page.width >= if (open != null && w >= ShellState.BESIDE) 480f else 600f)
             if (open != null) find(TAG_PANEL).let { p ->

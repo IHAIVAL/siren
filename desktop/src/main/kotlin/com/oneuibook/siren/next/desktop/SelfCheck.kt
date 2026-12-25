@@ -273,7 +273,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         // (what plays over the whole window by two presses on its cover in the play bar, and away again)
         delay(1500)
         val away = seen("away") ?: return
-        val cover = (at.y + h - Sizes.BAR / 2) to (at.x + 40)
+        val cover = (at.y + h - Sizes.FOOT / 2) to (at.x + Sizes.GAP + 40)
         press(cover.first, cover.second); press(cover.first, cover.second)
         delay(700)
         if (alike(away, seen("whole") ?: return) > 0.9) wrong += "two presses on the cover did not open the player over the window"

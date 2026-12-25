@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.AlbumWash
@@ -34,6 +35,7 @@ import com.oneuibook.siren.next.browse.LocalNowPlaying
 import com.oneuibook.siren.next.browse.LocalPageHead
 import com.oneuibook.siren.next.browse.LocalPageW
 import com.oneuibook.siren.next.browse.LocalPages
+import com.oneuibook.siren.next.browse.LocalSheetGround
 import com.oneuibook.siren.next.browse.LocalSongPick
 import com.oneuibook.siren.next.browse.LocalWash
 import com.oneuibook.siren.next.browse.Page
@@ -92,7 +94,8 @@ internal fun PageHost(app: PcApp, s: PlayerState, w: Float, h: Float, modifier: 
             AnimatedContent(key, Modifier.fillMaxSize(), transitionSpec = { fadeIn(tween(Times.PAGE)) togetherWith fadeOut(tween(Times.PAGE / 2)) }, contentAlignment = Alignment.TopStart, label = "page") { me ->
                 val (tab, depth, route) = me
                 holder.SaveableStateProvider("$tab/$depth/${route?.hashCode() ?: 0}") {
-                    val old = if (tab == Tab.RECAP || route is Route.Recap) look else look.copy(page = look.card)
+                    // (they draw no ground of their own on a sheet that lets the cover through)
+                    val old = if (tab == Tab.RECAP || route is Route.Recap) look else look.copy(page = if (LocalSheetGround.current != null) Color.Transparent else look.card)
                     val foot = if (pick != null) (SongPick.ROOM_DP + 10).dp else 0.dp
                     CompositionLocalProvider(LocalWash provides wash.takeIf { tab == Tab.HOME && route == null }, LocalSongPick provides pick) {
                         if (route == null) Root(app, a, tab, w, h, foot.value) { CompositionLocalProvider(LocalLook provides old) { it(PaddingValues(bottom = foot)) } }

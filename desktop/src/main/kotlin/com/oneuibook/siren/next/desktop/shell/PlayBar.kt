@@ -34,6 +34,7 @@ import com.oneuibook.siren.next.browse.SquircleShape
 import com.oneuibook.siren.next.desktop.design.Chevron
 import com.oneuibook.siren.next.desktop.design.GlyphButton
 import com.oneuibook.siren.next.desktop.design.IconButton
+import com.oneuibook.siren.next.desktop.design.LocalGround
 import com.oneuibook.siren.next.desktop.design.STRONG
 import com.oneuibook.siren.next.desktop.design.Sizes
 import com.oneuibook.siren.next.desktop.design.Slider
@@ -56,21 +57,24 @@ internal const val TAG_DEVICE = "pc_device"
 
 /**
  * The playing song along the window's foot, always there: its cover, title and ♡; the buttons over the time; its quality, the lyrics,
- * the queue, where it plays, how loud, and the way to the whole window. The one plateau, as a line ([PlayCard] is it as a card).
+ * the queue, where it plays, how loud, and the way to the whole window. The one plateau, as a line ([PlayCard] is it as a card). [window]: how wide
+ * the window is, whose ground is around the bar.
  */
 @Composable
-internal fun PlayBar(p: Player, s: PlayerState, time: PlayTime, w: Float) {
+internal fun PlayBar(p: Player, s: PlayerState, time: PlayTime, window: Float) {
     val look = LocalLook.current
+    val w = window - 2 * Sizes.GAP
     val t = s.track
     // (the figures go first when the window gets narrow)
-    val quality = w >= ShellState.ALL_THREE
+    val quality = window >= ShellState.ALL_THREE
     // (the bar of the volume gives way to the song's)
-    val short = if (quality) w < 1280f else w < 960f
+    val short = if (quality) window < 1280f else window < 960f
     // (in the narrowest windows the panel's own tabs are the way to the lyrics and the queue)
-    val tabs = w >= 880f
+    val tabs = window >= 880f
     val edge = if (quality) (if (short) 436f else 464f) else if (!short) 344f else if (tabs) 320f else 256f
     val mid = (w - edge * 2f).coerceIn(220f, 520f)
     val soft = look.text2
+    val rail = look.text.copy(alpha = if (LocalGround.current?.covered == true) 0.24f else 0.14f)
     // (what a double click's first press shut or opened is as it was, under the whole window)
     var was by remember { mutableStateOf<PanelTab?>(null) }
     Box(Modifier.fillMaxWidth().height(Sizes.BAR.dp).testTag(TAG_BAR)) {
@@ -88,11 +92,11 @@ internal fun PlayBar(p: Player, s: PlayerState, time: PlayTime, w: Float) {
         }
         Column(Modifier.align(Alignment.Center).width(mid.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Controls(p, s, look.text, soft, look.accent, look.text, look.bg, 36, 22) }
-            SeekRow(p, s, time, look.accent, look.text.copy(alpha = 0.14f), soft, Modifier.padding(top = 2.dp))
+            SeekRow(p, s, time, look.accent, rail, soft, Modifier.padding(top = 2.dp))
         }
         Row(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (quality) QualityTag(p, s, soft, Modifier.padding(end = 6.dp))
-            Tail(p, s, look.text, soft, look.accent, look.text.copy(alpha = 0.14f), if (short) 56 else 84, tabs = tabs)
+            Tail(p, s, look.text, soft, look.accent, rail, if (short) 56 else 84, tabs = tabs)
             IconButton(BIcon.EXPAND, stringResource(R.string.pc_whole), Modifier.padding(start = 6.dp), ink = look.text, size = 16) { if (t != null) p.shell.whole(true) }
         }
     }

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -53,6 +52,7 @@ import com.oneuibook.siren.next.desktop.design.ink
 import com.oneuibook.siren.next.desktop.design.melt
 import com.oneuibook.siren.next.desktop.design.named
 import com.oneuibook.siren.next.desktop.design.raised
+import com.oneuibook.siren.next.desktop.design.small
 import com.oneuibook.siren.next.desktop.design.under
 import com.oneuibook.siren.next.desktop.design.wheel
 import com.oneuibook.siren.next.desktop.screens.library.Keeps
@@ -82,10 +82,10 @@ private fun BrowseModel.at(has: (String) -> Boolean): String? {
     return when (tab) { Tab.HOME -> "home"; Tab.EXPLORE -> "explore"; Tab.LIBRARY -> if (stack().isEmpty()) Keeps.PLAYLISTS else null; else -> null }
 }
 
-/** The menu at the window's left (docs/PC_FOUNDATION_PLAN.md 4.6): with its names, or ([names] false) as icons. [gone]: something was opened. */
+/** The menu at the window's left (docs/PC_FOUNDATION_PLAN.md 4.6): with its names, or ([names] false) as icons. It stands on what the caller gives it. [gone]: something was opened. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun SideMenu(app: PcApp, names: Boolean, modifier: Modifier = Modifier, ground: Color = LocalLook.current.bg, gone: () -> Unit = {}) {
+internal fun SideMenu(app: PcApp, names: Boolean, modifier: Modifier = Modifier, gone: () -> Unit = {}) {
     val m = app.browse
     val look = LocalLook.current
     val list = rememberLazyListState()
@@ -95,9 +95,9 @@ internal fun SideMenu(app: PcApp, names: Boolean, modifier: Modifier = Modifier,
     val at = m.at { x -> x in fixed || kept.rows.orEmpty().any { x == (it.shared?.let { id -> "shared:$id" } ?: it.item.uri) } }
     fun go(f: () -> Unit) { app.shell.leave(); gone(); f() }
     fun place(t: Tab) = go { if (m.tab != t || m.stack().isNotEmpty()) m.show(t, emptyList()) }
-    Column(modifier.width(if (names) Sizes.SIDE.dp else Sizes.SIDE_FOLDED.dp).fillMaxHeight().padding(start = if (names) 8.dp else 0.dp, end = if (names) 8.dp else 0.dp, bottom = 4.dp).testTag(TAG_SIDE),
+    Column(modifier.fillMaxHeight().padding(start = if (names) 8.dp else 0.dp, end = if (names) 8.dp else 0.dp, bottom = 4.dp).testTag(TAG_SIDE),
         horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.weight(1f).fillMaxWidth().melt(ground).wheel(list)) {
+        Box(Modifier.weight(1f).fillMaxWidth().melt().wheel(list)) {
             LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (names) 0.dp else 4.dp)) {
                 item(key = "home") { SideItem(stringResource(R.string.tab_home), names, at == "home", { place(Tab.HOME) }) { Icon(BIcon.HOME, it, Modifier.size(18.dp)) } }
                 item(key = "explore") { SideItem(stringResource(R.string.tab_explore), names, at == "explore", { place(Tab.EXPLORE) }) { Icon(BIcon.EXPLORE, it, Modifier.size(18.dp)) } }
@@ -107,8 +107,8 @@ internal fun SideMenu(app: PcApp, names: Boolean, modifier: Modifier = Modifier,
                 }
                 if (names) item(key = "add") {
                     FlowRow(Modifier.fillMaxWidth().padding(start = 12.dp, top = 4.dp, bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        WordButton(stringResource(R.string.pc_folder_add), icon = BIcon.PLUS, ground = look.raised, rim = look.cardRim) { app.addFolder() }
-                        WordButton(stringResource(R.string.net_add), icon = BIcon.PLUS, ground = look.raised, rim = look.cardRim) { app.shell.server = NEW }
+                        WordButton(stringResource(R.string.pc_folder_add), icon = BIcon.PLUS, ground = look.small(look.raised), rim = look.cardRim) { app.addFolder() }
+                        WordButton(stringResource(R.string.net_add), icon = BIcon.PLUS, ground = look.small(look.raised), rim = look.cardRim) { app.shell.server = NEW }
                     }
                 }
                 label("library", R.string.tab_library, names)
