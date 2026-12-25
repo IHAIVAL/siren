@@ -1,0 +1,36 @@
+# One phone test that failed once with claude/pc-glass: is it the glass? With it and without it, several times each.
+name: pc-glass-under
+on:
+  push:
+    branches: ['claude/pc-glass-mockup']
+    paths: ['mockup/pc-glass/under.txt']
+permissions:
+  contents: read
+concurrency:
+  group: pc-glass-under
+  cancel-in-progress: true
+jobs:
+  one:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        of: [e1db81a0456c83bee7f256c4bc0670e9b3dd9c6a, 5e992249334b7dbdf2a46b33154fc47578e526ce]
+        go: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ matrix.of }}' }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" "ndk;28.2.13676358" "cmake;3.31.6" > /dev/null
+      - name: Tests
+        run: |
+          chmod +x gradlew
+          BAD=0
+          for i in 1 2 3; do
+            ./gradlew --no-daemon :next:behaviourDebugUnitTest --rerun --tests '*CiderMotionUnderTest*' > log.txt 2>&1 && R=passed || { R=failed; BAD=1; }
+            W=$(grep -E -A4 "FAILED$|^e: |What went wrong" log.txt | head -12 | tr '\n' '~' | sed 's/~/ | /g')
+            echo "::notice::go $i $R $W"
+          done
+          exit $BAD
