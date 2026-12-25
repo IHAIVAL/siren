@@ -69,6 +69,8 @@ jobs:
           Copy-Item -Recurse desktop/build/hand-over/Siren $to/Siren
           Copy-Item desktop/src/test/resources/clips/square_own.mp4 out/clip.mp4
           Copy-Item desktop/src/test/resources/clips/tall_own.mp4 out/clip_tall.mp4
+          Copy-Item desktop/src/test/resources/clips/words.mp4 out/words.mp4
+          Copy-Item desktop/src/test/resources/clips/wide_pieces.mp4 out/film.mp4
           Start-Process -WorkingDirectory C:\ "$to\Siren\Siren.cmd" -ArgumentList '--check', "$PWD\out"
           foreach ($i in 1..96) { Start-Sleep 5; if (!(Get-Process javaw -ErrorAction SilentlyContinue)) { break } }
           if (!(Test-Path out/report.txt)) { Write-Host '::error::the app did not report'; exit 1 }
@@ -83,7 +85,7 @@ jobs:
       - name: Hand over
         if: (!cancelled())
         run: |
-          rm -f out/clip*.mp4
+          rm -f out/clip*.mp4 out/words.mp4 out/film.mp4
           git clone -q --depth=1 --branch claude/pc-glass-mockup "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$RUNNER_TEMP/with"
           cd "$RUNNER_TEMP/with"
           git config user.name "github-actions[bot]"
