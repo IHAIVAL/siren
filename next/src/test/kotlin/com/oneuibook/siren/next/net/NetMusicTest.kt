@@ -123,6 +123,7 @@ class NetMusicTest {
 
     /** 12-25 (audit SRCB-2): a cover shown while the server was away is asked for again when it is back, with no scan. */
     @Test fun coversComeWhenTheServerIsBack() {
+        fs.put("Music/Band/LP/cover.jpg")
         lib.load(); net.save(server, "pw")
         val f = NetArt.file(app.filesDir, lib.songs.first { it.net != null }.albumKey)!!
         val before = com.oneuibook.siren.next.browse.Images.version
