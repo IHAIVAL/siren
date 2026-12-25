@@ -667,7 +667,11 @@ mod os {
                                 s.window.set_focus();
                             } else {
                                 match spotify(windows, &mut context, title, &ask, listener.clone()) {
-                                    Ok((view, window)) => site_sign_in = Some(SiteSignIn { view, window, listener }),
+                                    Ok((view, window)) => {
+                                        // (Windows may open it behind the app's own, and then the button seems to do nothing)
+                                        window.set_focus();
+                                        site_sign_in = Some(SiteSignIn { view, window, listener });
+                                    }
                                     Err(e) => listener.failed(e),
                                 }
                             }
