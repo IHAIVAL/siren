@@ -6,6 +6,7 @@ import com.oneuibook.siren.next.desktop.PcApp
 import com.oneuibook.siren.next.desktop.VERSION
 import com.oneuibook.siren.next.desktop.meter.Meter
 import com.oneuibook.siren.next.playback.MediaClips
+import com.oneuibook.siren.next.settings.Looks
 import com.oneuibook.siren.next.ytm.Ytm
 import com.oneuibook.siren.next.ytm.YtmAuth
 import com.oneuibook.siren.next.ytm.YtmItx
@@ -20,6 +21,7 @@ fun PcApp.report(): String = listOfNotNull(
     "folders: ${folders.scan.value.folders.size}, songs ${folders.state.value.songs.size}, unread ${folders.scan.value.unread ?: 0}",
     "spotify: ${spotify.step}, ${if (auth.loggedIn) "signed in" else "signed out"}, WebView2 ${spotify.engine}, Widevine ${spotify.widevine}",
     "spotify's web page: " + spotifyOpen.line(),
+    "canvas: ${Looks.canvas.key}, " + canvas.counts().let { (with, without) -> "$with songs with one, $without without" } + (canvas.lastSkip?.let { ", the last not taken: $it" } ?: ""),
     "soloist: ${soloistLine()}",
     "youtube music: ${if (YtmAuth.signedIn) "signed in, " + YtmItx.accountLine() else "signed out"}, " + songless("${YtmItx.lastLine ?: "no song asked"}, tokens ${YtmItx.guardLine()}" +
         listOfNotNull(YtmStream.lastMiss, YtmStream.lastBreak).joinToString("") { ", $it" }) + (google.broke?.let { "\nyoutube music did not get ready: $it" } ?: "") + (google.coming.lastLost?.let { "\n  the last song lost: " + songless(it.take(160)) } ?: ""),

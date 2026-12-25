@@ -3,5 +3,5 @@
 <resources>
     <string name="pc_covers">Covers</string>
     <string name="pc_covers_move">Moving covers</string>
-    <string name="pc_covers_move_note">Where Apple Music has a moving cover for an album, it plays in the cover\'s place, without sound. It is found on Apple\'s public pages, with no sign-in. An artist\'s moving photo follows this too. Both rest while the window is out of sight or Windows is saving the battery.</string>
+    <string name="pc_covers_move_note">Where Apple Music has a moving cover for an album, it plays in the cover\'s place, without sound. It is found on Apple\'s public pages, with no sign-in. They rest while the window is out of sight or Windows is saving the battery.</string>
 </resources>

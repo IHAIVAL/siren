@@ -2,21 +2,29 @@ package com.oneuibook.siren.next.desktop.app
 
 import android.os.SystemClock
 import androidx.compose.runtime.snapshotFlow
+import com.oneuibook.siren.next.art.Clip
+import com.oneuibook.siren.next.art.ClipColors
+import com.oneuibook.siren.next.art.CoverPalette
 import com.oneuibook.siren.next.browse.Images
 import com.oneuibook.siren.next.browse.KeptPics
 import com.oneuibook.siren.next.browse.RecapStore
 import com.oneuibook.siren.next.desktop.PcApp
-import com.oneuibook.siren.next.desktop.design.coverClip
+import com.oneuibook.siren.next.desktop.design.clipOf
+import com.oneuibook.siren.next.desktop.design.tall
 import com.oneuibook.siren.next.desktop.main
 import com.oneuibook.siren.next.desktop.meter.Meter
+import com.oneuibook.siren.next.look.Ambient
 import com.oneuibook.siren.next.lyrics.LyricsHttp
+import com.oneuibook.siren.next.playback.MediaClips
 import com.oneuibook.siren.next.playback.SongStages
 import com.oneuibook.siren.next.playback.TrackBpm
+import com.oneuibook.siren.next.settings.CanvasLook
 import com.oneuibook.siren.next.settings.Looks
 import com.oneuibook.siren.next.spotify.SpotifyPlayback
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.TrackId
+import com.oneuibook.siren.next.ui.ClipShow
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -80,7 +88,7 @@ internal class Following(private val app: PcApp, private val scope: CoroutineSco
             app.art.follow(s.copy(upNext = s.upNext.take(near)))
             app.lyrics.follow(s, ahead = stages.due(SongStages.LYRICS_AHEAD_MS))
             // (nobody sees a cover move out of sight: neither is one looked for there)
-            if (visible) { app.motion.follow(s); app.motionArt.follow(s) }
+            if (visible) { app.canvas.follow(s); app.motion.follow(s); app.motionArt.follow(s) }
         }
         scope.launch {
             app.store.state.collect { s ->
@@ -110,14 +118,27 @@ internal class Following(private val app: PcApp, private val scope: CoroutineSco
         }
         // (a moving cover found after its song came: its first picture's own mirror and colours are made then)
         scope.launch { app.motion.ready.collect { if (visible) app.motionArt.follow(app.store.value) } }
-        // the cover's colours become the player's once its art is made; of one that moves, those of its first picture
-        val playing = combine(app.store.state, snapshotFlow { Looks.appleMotion }) { s, on -> s.track?.id to on }
+        val clips = combine(app.canvas.ready, app.motion.ready, app.myMotion.ready, app.myMotion.hides, app.canvas.covers) { _, _, _, _, _ -> }
+        // (read in there: what is on)
+        val playing = combine(app.store.state, clips, snapshotFlow { listOf(Looks.appleMotion, Looks.canvas, Looks.motionFirst, CanvasLook.offForNow) }) { s, _, _ -> s.track?.id?.let { it to app.clipOf(it) } }
+            .distinctUntilChanged()
+        // the cover's colours become the player's once its art is made; of one that moves, those of its first picture, and of a tall clip its pictures'
         scope.launch {
-            combine(playing, app.art.ready, app.motion.ready, app.motionArt.ready, app.myMotion.hides) { (id, on), ready, moving, own, hide ->
-                id?.let { (if (coverClip(it, moving, app.myMotion.ready.value, hide, on).let { c -> c != null && c === moving[it] }) own[it] else null) ?: ready[it] }?.palette
+            combine(playing, app.art.ready, app.motionArt.ready, ClipColors.ready) { now, ready, own, read ->
+                now?.let { (id, clip) -> (if (clip != null && clip === app.motion.ready.value[id]) own[id]?.palette else null) ?: ClipColors.forTrack(clip, true, read, ready[id]?.palette) }
             }
                 .collect { p -> if (p != null && p != app.store.value.palette) app.store.update { it.copy(palette = p) } }
         }
+        scope.launch { playing.collectLatest { now -> now?.second?.takeIf { it.tall && !it.stillOnly && it.file.path !in ClipColors.ready.value }?.let { withContext(Dispatchers.IO) { readColours(it) } } } }
+    }
+
+    /** The colours of the tall clip [c], of all its pictures made into one, as on the phone. */
+    private fun readColours(c: Clip) {
+        val w = ClipShow.FRAME_W
+        val h = ClipShow.frameH(c)
+        val one = MediaClips.frames(c.file, ClipShow.FRAME_EVERY_MS, w, h)?.let(Ambient::average) ?: return
+        val k = h / c.h.toFloat()
+        CoverPalette.ofFrame(one, w, h, ((c.cut?.top ?: 0) * k).toInt(), h - ((c.cut?.bottom ?: 0) * k).toInt())?.let { ClipColors.put(c.file, it) }
     }
 
     private fun watch() {
