@@ -82,6 +82,67 @@ impl WebAnswer {
     }
 }
 
+/// Whether those asked for a song answered: "there are none" is one thing, no connection another.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Reach {
+    /// One of them did: with lyrics, or with none.
+    pub answered: bool,
+    /// One of them did not (no connection, a time-out, a server's error, a bot check).
+    pub silent: bool,
+}
+
+impl Reach {
+    fn add(&mut self, r: Reach) {
+        self.answered |= r.answered;
+        self.silent |= r.silent;
+    }
+}
+
+/// [http] for one lookup, telling after it whether the servers answered.
+struct Heard {
+    http: Arc<dyn Http>,
+    reach: Mutex<Reach>,
+}
+
+impl Heard {
+    fn over(http: &Arc<dyn Http>) -> Arc<Heard> {
+        Arc::new(Heard {
+            http: http.clone(),
+            reach: Mutex::default(),
+        })
+    }
+
+    fn reach(&self) -> Reach {
+        *hold(&self.reach)
+    }
+
+    /// What [lookup] finds by way of [http], and whether the servers answered.
+    fn listen(http: &Arc<dyn Http>, lookup: impl FnOnce(Arc<dyn Http>) -> Option<Lyrics>) -> Answer {
+        let heard = Heard::over(http);
+        Answer {
+            lyrics: lookup(heard.clone()),
+            reach: heard.reach(),
+        }
+    }
+}
+
+impl Http for Heard {
+    fn answer(&self, url: &str, headers: &[(&str, &str)], timeout_ms: u32) -> Option<WebAnswer> {
+        let a = self.http.answer(url, headers, timeout_ms);
+        let silent = failed(a.as_ref());
+        hold(&self.reach).add(Reach {
+            answered: !silent,
+            silent,
+        });
+        a
+    }
+}
+
+/// No answer, or an error's: neither what was asked for nor "not there".
+fn failed(a: Option<&WebAnswer>) -> bool {
+    a.is_none_or(|a| a.code != 200 && !a.not_there())
+}
+
 /// Where the lyrics' requests go. Only https.
 pub trait Http: Send + Sync {
     /// None: no answer (time out, no connection).
@@ -140,11 +201,28 @@ pub struct LyricsCand {
     pub plain_text: Option<String>,
 }
 
+/// What a provider has of a song, and whether it was there to be asked.
+pub struct Answer {
+    pub lyrics: Option<Lyrics>,
+    pub reach: Reach,
+}
+
 /// A provider of synced lyrics. [want_korean]: also its own Korean translation track when it has one.
 pub trait Provider: Send + Sync {
     fn id(&self) -> String;
     fn name(&self) -> String;
     fn lookup(&self, q: &SongQuery, want_korean: bool) -> Option<Lyrics>;
+
+    /// [Provider::lookup], and whether it answered.
+    fn answer(&self, q: &SongQuery, want_korean: bool) -> Answer {
+        let lyrics = self.lookup(q, want_korean);
+        let silent = self.no_answer(q);
+        let reach = Reach {
+            answered: lyrics.is_some() || !silent,
+            silent,
+        };
+        Answer { lyrics, reach }
+    }
 
     /// What a search for [keyword] finds, as the provider orders it. None: it failed.
     fn candidates(&self, _keyword: &str, _q: Option<&SongQuery>) -> Option<Vec<LyricsCand>> {

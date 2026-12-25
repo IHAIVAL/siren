@@ -20,6 +20,11 @@ const SUNG_BY: i32 = 4;
 pub const RULES: i32 = 5;
 pub const FOUND_KEEP_MS: i64 = 30 * 24 * 3600 * 1000;
 pub const NONE_KEEP_MS: i64 = 24 * 3600 * 1000;
+/// How long it is not asked again what a source that did not answer might have ([Kept::unanswered], my default): long
+/// enough that a song on repeat does not press a server that is down.
+pub const UNANSWERED_KEEP_MS: i64 = 10 * 60 * 1000;
+/// The rule a recording's code is looked up by now ([Kept::old_code]). 1: with its title compared (12-25).
+const CODES: i32 = 1;
 /// How long after the first source was last asked it is asked again for a song kept with another's lyrics (my default).
 pub const FIRST_AGAIN_MS: i64 = 7 * 24 * 3600 * 1000;
 
@@ -152,6 +157,13 @@ pub struct Kept {
     pub partial: bool,
     /// Apple's lines kept under a rule before 4: nothing of who sings them and what sounds behind them.
     pub no_singers: bool,
+    /// A source did not answer when they were looked for: "none" holds only [UNANSWERED_KEEP_MS] then, and lyrics lack
+    /// Korean lines it may have.
+    pub unanswered: bool,
+    /// Those Korean lines are to be asked for again now.
+    pub fill_again: bool,
+    /// Apple's, from when a recording's code was taken without a look at its title: they may be another song's.
+    pub old_code: bool,
 }
 
 /// The song's file in the cache; None: nothing, or nothing that still holds at [now]. [first]: the name of the source that
@@ -160,11 +172,16 @@ pub fn read(file: &Path, now: i64, first: Option<&str>) -> Option<Kept> {
     let o = object(file)?;
     let age = now - o.long("at", 0);
     let Some(l) = o.child("lyrics") else {
-        return (age <= NONE_KEEP_MS).then_some(Kept {
+        let unanswered = o.bool("un", false);
+        let holds = if unanswered { UNANSWERED_KEEP_MS } else { NONE_KEEP_MS };
+        return (age <= holds).then_some(Kept {
             lyrics: None,
             ask_first: false,
             partial: false,
             no_singers: false,
+            unanswered,
+            fill_again: false,
+            old_code: false,
         });
     };
     let source = l.text("source");
@@ -178,11 +195,16 @@ pub fn read(file: &Path, now: i64, first: Option<&str>) -> Option<Kept> {
     let partial = o.bool("part", false);
     let asked = age.min(now - o.long("fa", 0));
     let owed = o.bool("fl", false) || o.bool("ni", false) || o.int("r", 0) < RULES || asked >= FIRST_AGAIN_MS;
+    let unanswered = o.bool("un", false);
+    let filled = age.min(now - o.long("ua", 0));
     Some(Kept {
         lyrics: Some(Lyrics::from_json(l)?),
         ask_first: !partial && owed && first.is_some_and(|f| !source.contains(f)),
         partial,
         no_singers: o.int("r", 0) < SUNG_BY && source.contains(apple::NAME),
+        unanswered,
+        fill_again: !partial && unanswered && filled >= UNANSWERED_KEEP_MS,
+        old_code: o.int("c", 0) < CODES && source.contains(apple::NAME),
     })
 }
 
@@ -196,6 +218,16 @@ pub fn first_had_none(file: &Path, now: i64) -> bool {
     siren_store::merge(file, &Value::from(o).written())
 }
 
+/// The Korean lines of the song kept in [file] were asked for again: [l] is what it shows now, as long as it would have
+/// been kept. [unanswered]: a source did not answer this time either.
+pub fn filled_again(file: &Path, l: &Lyrics, unanswered: bool, now: i64) -> bool {
+    let o = Object::new()
+        .put("lyrics", l.json())
+        .put("un", unanswered)
+        .put("ua", now);
+    siren_store::merge(file, &Value::from(o).written())
+}
+
 /// Lyrics Bugs gave or filled, from before it was removed: they are looked up again.
 pub fn from_bugs(source: &str) -> bool {
     source == "Bugs" || source.starts_with("Bugs ·")
@@ -205,7 +237,9 @@ pub fn write(file: &Path, k: &Kept, now: i64) -> bool {
     let o = Object::new()
         .put("at", now)
         .put("r", RULES)
+        .put("c", if k.old_code { 0 } else { CODES })
         .put_if(k.partial, "part", true)
+        .put_if(k.unanswered, "un", true)
         .put_some("lyrics", k.lyrics.as_ref().map(Lyrics::json))
         .put_if(k.lyrics.is_some() && k.ask_first, "fl", true);
     swap_in(file, &Value::from(o).written(), false).is_ok()
@@ -374,6 +408,9 @@ mod tests {
             ask_first: false,
             partial: false,
             no_singers: false,
+            unanswered: false,
+            fill_again: false,
+            old_code: false,
         }
     }
 
@@ -390,6 +427,9 @@ mod tests {
             ask_first: false,
             partial: false,
             no_singers: false,
+            unanswered: false,
+            fill_again: false,
+            old_code: false,
         };
         write(&f, &none, 5);
         assert_eq!(
@@ -472,6 +512,68 @@ mod tests {
             ..found("LyricsPlus")
         });
         assert!(!owed(6, first));
+    }
+
+    #[test]
+    fn none_where_a_source_did_not_answer_holds_ten_minutes() {
+        let d = Scratch::new("unanswered");
+        let f = d.path("a.json");
+        let none = Kept {
+            lyrics: None,
+            unanswered: true,
+            ..found("")
+        };
+        write(&f, &none, 5);
+        assert_eq!(read(&f, 5 + UNANSWERED_KEEP_MS, None), Some(none));
+        assert_eq!(read(&f, 6 + UNANSWERED_KEEP_MS, None), None);
+    }
+
+    #[test]
+    fn korean_lines_a_source_did_not_answer_for_are_asked_for_again() {
+        let d = Scratch::new("owed");
+        let f = d.path("a.json");
+        let owed = Kept {
+            unanswered: true,
+            ask_first: true,
+            ..found("LRCLIB")
+        };
+        write(&f, &owed, 5);
+        let again = |now| read(&f, now, None).is_some_and(|k| k.fill_again);
+        assert!(!again(4 + UNANSWERED_KEEP_MS) && again(5 + UNANSWERED_KEEP_MS));
+        // still no answer: asked again after as long, and the first source is still owed its question
+        assert!(filled_again(&f, &lyrics("LRCLIB"), true, UNANSWERED_KEEP_MS));
+        assert!(!again(UNANSWERED_KEEP_MS * 2 - 1) && again(UNANSWERED_KEEP_MS * 2));
+        assert!(read(&f, 6, Some(apple::NAME)).unwrap().ask_first);
+        // answered: no more, and what is kept grows no younger
+        assert!(filled_again(
+            &f,
+            &lyrics("Namuwiki · LRCLIB"),
+            false,
+            UNANSWERED_KEEP_MS * 2
+        ));
+        let k = read(&f, 5 + FOUND_KEEP_MS, None).unwrap();
+        assert_eq!(
+            (k.lyrics.unwrap().source.as_str(), k.unanswered),
+            ("Namuwiki · LRCLIB", false)
+        );
+        assert_eq!(read(&f, 6 + FOUND_KEEP_MS, None), None);
+        // half a lookup's are looked up again whole
+        write(&f, &Kept { partial: true, ..owed }, 5);
+        assert!(!again(5 + UNANSWERED_KEEP_MS));
+    }
+
+    #[test]
+    fn apples_lyrics_by_a_code_whose_title_was_not_compared_are_told() {
+        let d = Scratch::new("codes");
+        let f = d.path("a.json");
+        let old = |source: &str| {
+            write(&f, &found(source), 5);
+            let k = read(&f, 6, None).unwrap().old_code;
+            let text = fs::read_to_string(&f).unwrap().replace("\"c\":1,", "");
+            fs::write(&f, text).unwrap();
+            (k, read(&f, 6, None).unwrap().old_code)
+        };
+        assert_eq!((old(apple::NAME), old("LRCLIB")), ((false, true), (false, false)));
     }
 
     #[test]

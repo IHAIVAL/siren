@@ -23,6 +23,7 @@ import com.oneuibook.siren.next.lyrics.LyricsTitle
 import com.oneuibook.siren.next.lyrics.LyricsTrail
 import com.oneuibook.siren.next.lyrics.MadePron
 import com.oneuibook.siren.next.lyrics.Misses
+import com.oneuibook.siren.next.lyrics.SourcesHeard
 import com.oneuibook.siren.next.lyrics.SyncPick
 import com.oneuibook.siren.next.spotify.UpNext
 import com.oneuibook.siren.next.state.Source
@@ -86,6 +87,7 @@ internal fun PcApp.makeLyrics() {
         LyricsTrail.begin(key)
         laid(q, key, pick.find(q, wantKo(), syncIds(), key))
     }, forget = { fill.forget(it); ttmlMisses.forget(it); isrcFind.forget(it) }, aheadIo = one("siren-lyrics-ahead"),
+        heard = { key -> SourcesHeard.of(pick.reach(key), fill.reach(key)) }, lay = { q, key, l -> LyricsTrail.begin(key); laid(q, key, l) },
         // (a song kept with another's lyrics asks Apple alone again)
         first = pick.first(::syncIds, ::wantKo, lay = ::laid))
     // (what comes of it is kept with each song's lyrics; its answers themselves only while the app runs)

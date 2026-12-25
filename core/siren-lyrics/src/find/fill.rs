@@ -10,7 +10,7 @@ use super::namu::{Article, Find, Log, Namuwiki};
 use super::trail::{self, Step, What, site, sync_kind};
 use super::web::{Once, Pages, artist_names, is_of, on_lyrics, plain, yure_pages};
 use super::youtube::YouTube;
-use super::{Http, Later, SongQuery, joined};
+use super::{Heard, Http, Later, Reach, Recent, SongQuery, hold, joined};
 use crate::borrow::other_length;
 use crate::genius::{is_section, pair};
 use crate::korean::needs_korean;
@@ -21,7 +21,7 @@ use crate::song::{unrelated, version_mismatch};
 use crate::web::{PageKind, kind, page_pairs, page_url, place, plain_fits};
 use crate::{Line, Lyrics};
 use siren_text::{has_hangul, take, trim};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// Why a source had nothing (3.0.1 N9: the source sheet and the self test said only "없음", so a Namuwiki miss could not be
@@ -135,6 +135,8 @@ impl Source {
 pub struct Fill {
     pub sources: Vec<Source>,
     pub misses: Option<Arc<Misses>>,
+    /// Whether those asked for a song answered ([Fill::reach]).
+    reach: Mutex<Recent<Reach>>,
 }
 
 /// A lookup of another version's lyrics.
@@ -169,6 +171,20 @@ fn used(source: String, got: &Lyrics, base: Option<&Lyrics>, what: What, ms: i64
 }
 
 impl Fill {
+    pub fn new(sources: Vec<Source>, misses: Option<Arc<Misses>>) -> Fill {
+        Fill {
+            sources,
+            misses,
+            reach: Mutex::new(Recent::new(64)),
+        }
+    }
+
+    /// Whether the sources answered at the last [Fill::run] for the song [key]. [Reach::silent] only when that matters:
+    /// the song still has no lyrics, or lacks its Korean lines, and one that did not answer may have them.
+    pub fn reach(&self, key: &str) -> Reach {
+        hold(&self.reach).get(key).copied().unwrap_or_default()
+    }
+
     /// The sources in the order they are asked, the web's page kinds (and Namuwiki, when the web's turn reads it) as one
     /// turn at the first of them; the web's pages switched off, Namuwiki is asked alone.
     fn order(&self, ids: Option<&[String]>) -> Vec<Source> {
@@ -224,6 +240,7 @@ impl Fill {
         // FIRST whose Korean lines cover [ENOUGH] of the lines is taken; one that covers less is kept only as the best so
         // far, and the next source is asked on the lyrics as they were (no scoring, no reading of several at once)
         let mut base = r.clone();
+        let mut reach = Reach::default();
         let mut best: Option<(f32, String, Lyrics)> = None;
         for s in self.order(how.ids) {
             // (2.0.0 b68 Q3: the song was skipped past: no further source; what was found is kept)
@@ -231,7 +248,7 @@ impl Fill {
                 break;
             }
             let Some(cur) = &r else {
-                if let Some((got, ms)) = self.ask(s.get(), q, None, how) {
+                if let Some((got, ms)) = self.ask(s.get(), q, None, how, &mut reach) {
                     trail::add(Some(how.key), used(s.step_id(&got), &got, None, What::Used, ms));
                     base = Some(got.clone());
                     r = Some(got);
@@ -247,7 +264,7 @@ impl Fill {
             if done(cur) {
                 break;
             }
-            let Some((got, ms)) = self.ask(s.get(), q, base.as_ref(), how) else {
+            let Some((got, ms)) = self.ask(s.get(), q, base.as_ref(), how, &mut reach) else {
                 continue;
             };
             let (sh, id) = (share(&got), s.step_id(&got));
@@ -269,13 +286,22 @@ impl Fill {
             trail::mark(how.key, &id);
         }
         try_loose(&mut r);
+        reach.silent &= !r.as_ref().is_some_and(done);
+        hold(&self.reach).put(how.key, reach);
         r
     }
 
     /// One source's turn: its lyrics and how long it took, or None (remembered as a miss, or skipped as one). Only a real
     /// "nothing there" is remembered (3.0.1 N3: a bot check, a time-out or a search that did not answer was kept three days
     /// as "this song has none", "나무위키 가사 있는데 못가져올때 있음"); why it had nothing goes in the trail.
-    fn ask(&self, s: &dyn FillSource, q: &SongQuery, base: Option<&Lyrics>, how: &Run) -> Option<(Lyrics, i64)> {
+    fn ask(
+        &self,
+        s: &dyn FillSource,
+        q: &SongQuery,
+        base: Option<&Lyrics>,
+        how: &Run,
+        reach: &mut Reach,
+    ) -> Option<(Lyrics, i64)> {
         let what = s.id() + if base.is_none() { ":plain" } else { ":ko" };
         let step = |what: What, detail: Option<String>, ms: i64| {
             let source = s.id();
@@ -296,6 +322,11 @@ impl Fill {
         let start = Instant::now();
         let got = s.fill(q, base, how.want_ko);
         let ms = start.elapsed().as_millis() as i64;
+        let silent = got.as_ref().is_err_and(|why| why.flaky);
+        reach.add(Reach {
+            answered: !silent,
+            silent,
+        });
         match got {
             Ok(r) => Some((r, ms)),
             Err(why) => {
@@ -760,9 +791,23 @@ impl FillSource for GeniusFill {
         "genius".into()
     }
 
+    /// (a page or a search that did not answer is not "nothing there")
     fn fill(&self, q: &SongQuery, base: Option<&Lyrics>, want_ko: bool) -> Filled {
+        let heard = Heard::over(&self.0.0);
+        let r = GeniusFill::read(&Genius(heard.clone()), q, base, want_ko);
+        r.map_err(|why| {
+            if heard.reach().silent {
+                Why::failed("no answer")
+            } else {
+                why
+            }
+        })
+    }
+}
+
+impl GeniusFill {
+    fn read(g: &Genius, q: &SongQuery, base: Option<&Lyrics>, want_ko: bool) -> Filled {
         let nothing = || Why::none("");
-        let g = &self.0;
         if let Some(base) = base {
             for s in g.candidates(q, base).iter().take(2) {
                 let Some(ko) = g.korean_translation_url(s.id) else {

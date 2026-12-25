@@ -15,6 +15,9 @@ pub struct Kept {
     pub ask_first: bool,
     pub partial: bool,
     pub no_singers: bool,
+    pub unanswered: bool,
+    pub fill_again: bool,
+    pub old_code: bool,
 }
 
 #[uniffi::remote(Record)]
@@ -70,6 +73,12 @@ pub fn lyrics_kept(file: String, now: i64, first: Option<String>) -> Option<Kept
 #[uniffi::export]
 pub fn lyrics_first_had_none(file: String, now: i64) -> bool {
     kept::first_had_none(Path::new(&file), now)
+}
+
+/// The song's Korean lines were asked for again: [l] in its file from now on. [unanswered]: a source did not answer again.
+#[uniffi::export]
+pub fn lyrics_filled_again(file: String, l: Lyrics, unanswered: bool, now: i64) -> bool {
+    kept::filled_again(Path::new(&file), &l, unanswered, now)
 }
 
 #[uniffi::export]
