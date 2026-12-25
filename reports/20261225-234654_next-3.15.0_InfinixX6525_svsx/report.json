@@ -1,0 +1,417 @@
+{
+ "app": "next-3.15.0",
+ "device": "INFINIX Infinix X6525",
+ "android": "13",
+ "started": "2026-12-25T22:45:59+08:00",
+ "seconds": 48,
+ "items": [
+  {
+   "section": "device",
+   "name": "phone and app",
+   "status": "INFO",
+   "summary": "3.15.0 · Infinix X6525 · Android 13",
+   "ms": 0,
+   "detail": "app: Siren Next 3.15.0 (code 1044, release)\ncore (Rust): 0.5.0\nsaved files: none broken\nsame songs written down: 0 pairs\non-device sound (core): nothing played yet\ndevice: INFINIX Infinix X6525 (Infinix-X6525), Android 13 \/ API 33\nWebView: com.google.android.webview 159.0.8154.107\nlanguage: en_US\nwindow: 385x863dp, density 1.86875, refresh 90 Hz, screen corners 0.0dp\nbattery saver: false\nnetwork: Wi-Fi\nplaying: nothing"
+  },
+  {
+   "section": "device",
+   "name": "home screen widgets",
+   "status": "INFO",
+   "summary": "none",
+   "ms": 0,
+   "detail": "density 1.86875, screen 385x772dp\nno Siren widget on the home screens"
+  },
+  {
+   "section": "device",
+   "name": "crashes and freezes",
+   "status": "INFO",
+   "summary": "last 24 h: 0 crash(es), 0 freeze(s) (ANR)",
+   "ms": 0,
+   "detail": "system: no exits recorded"
+  },
+  {
+   "section": "device",
+   "name": "speed",
+   "status": "INFO",
+   "summary": "no frames recorded (release build) · start: first frame 3.05 s, home row -, fresh row -",
+   "ms": 0,
+   "detail": "no frames recorded (release build)\n\nthis start: first frame 3.05 s, home row -, fresh row -"
+  },
+  {
+   "section": "device",
+   "name": "lyrics page frames",
+   "status": "INFO",
+   "summary": "not recorded (release build)",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "player",
+   "name": "layout now",
+   "status": "INFO",
+   "summary": "window 385x863 kind PHONE open=0.0 expand=0.0 lyrics=0.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 385x863 kind PHONE open=0.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=42.809364, bottom=48.160534, gesture=48.160534)\npages: 0.0,0.0,385.3,862.6\npane: 0.0,870.6,385.3,1733.2\ncover: 0.0,913.4,385.3,1298.7\nplateau: 8.0,1397.1,377.3,1597.1\nstrip: 8.0,1609.1,377.3,1681.1\nsheet: -481.6,431.8,866.9,1780.3\npicture: shots\/window.jpg"
+  },
+  {
+   "section": "player",
+   "name": "cover and mirror",
+   "status": "SKIP",
+   "summary": "no song playing",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "player",
+   "name": "my motion: the user's own covers on this device (videos and, 3.3.0, photos)",
+   "status": "INFO",
+   "summary": "0 videos (0.0 MB), 0 photo crops of 0 photos (0.0 MB), 0 songs, 0 albums; song playing: -; last refused: -",
+   "ms": 1,
+   "detail": ""
+  },
+  {
+   "section": "player",
+   "name": "round",
+   "status": "SKIP",
+   "summary": "no song playing: play a song and run again for the player's pictures",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "playback",
+   "name": "state and output",
+   "status": "WARN",
+   "summary": "nothing playing",
+   "ms": 0,
+   "detail": "playing: false, position 0 s of 0 s\nshuffle false, repeat OFF\noutput: this phone\nfrom: NONE, up next 0 songs\nin-app player (streaming scope): false\nlast fades (in-app player): none\nin-app player reconnects: 0, pages made again: 0, last no-device recovery: -\nConnect (last 10): none\nmedia keys and session (last 10): none\noutput switching: not on this Android; plays to speaker\noutput picks (last 10): none\nsignal path:\n  song: none, format not known\n  played by: none\n  settings: crossfade 0 s, ReplayGain x1.0, balance 0, pause fade false\n  volume: 9 of 15, -19.428572 dB\n  Android's output: 48000 Hz\n  goes to: this_phone\n  without the mixer: {ENCODING_MP3, sampling rates=[8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000], channel masks=0x04, 0x0C, encapsulation type=0}\n  wired: nothing connected"
+  },
+  {
+   "section": "playback",
+   "name": "Siren link (my other Sirens on this Wi-Fi)",
+   "status": "INFO",
+   "summary": "off",
+   "ms": 0,
+   "detail": "on: false, code set: false, local network permission: true\nlooking on the Wi-Fi: false, found: 0\nremote of another Siren: false"
+  },
+  {
+   "section": "playback",
+   "name": "in-app player",
+   "status": "INFO",
+   "summary": "page worst stand-still 0 ms, stalls 0, other Siren players: not asked (not signed in)",
+   "ms": 0,
+   "detail": "page heartbeat: none heard, worst stand-still 0ms, stalls over 1000ms: 0\nheartbeats: none\nstates (last 40): none\ncommands (last 40): none\nSpotify answers (last 20): none\nhidden web pages now: none\nnew web pages held for a song start: 0\nother Siren apps installed: none\nother Siren players on this Spotify account: not asked (not signed in)"
+  },
+  {
+   "section": "spotify",
+   "name": "sign-in and request limit",
+   "status": "SKIP",
+   "summary": "Spotify not set up on this phone (no Client ID ever entered)",
+   "ms": 0,
+   "detail": "client ID: not set\nsigned in: false, streaming scope: false\nwaiting: no\nweb player fallback: on, usable true, signed in false, answers this run 0 (failed 0)\nweb sign-in (last 30): not opened this run"
+  },
+  {
+   "section": "spotify",
+   "name": "requests (today and this run)",
+   "status": "INFO",
+   "summary": "0 today (0 browsing), 429 × 0",
+   "ms": 0,
+   "detail": "today: 0 requests, 0 browsing (budget 1500)\nthis run: 429 × 0, budget refusals 0, refused paths skipped 0\nlast wait: none\ntoday by kind:\nthis run by kind:"
+  },
+  {
+   "section": "spotify",
+   "name": "liked list and songs made ahead",
+   "status": "INFO",
+   "summary": "pages web 0 \/ developer API 0, 429 × 0, pregen idle",
+   "ms": 0,
+   "detail": "liked list: none kept, pages web 0 \/ developer API 0, whole reads 0, cut short 0\npregen: idle, job no run this start\nstopped: no"
+  },
+  {
+   "section": "spotify",
+   "name": "Web API answer (\/me)",
+   "status": "SKIP",
+   "summary": "not signed in",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "spotify",
+   "name": "player state (\/me\/player)",
+   "status": "SKIP",
+   "summary": "not signed in",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "spotify",
+   "name": "queue (\/me\/player\/queue)",
+   "status": "SKIP",
+   "summary": "not signed in",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "spotify",
+   "name": "web player fallback (an album)",
+   "status": "PASS",
+   "summary": "\"Global Warming\", 18 songs",
+   "ms": 7378,
+   "detail": ""
+  },
+  {
+   "section": "spotify",
+   "name": "web player library (signed in)",
+   "status": "SKIP",
+   "summary": "web player not signed in",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "spotify",
+   "name": "canvas",
+   "status": "WARN",
+   "summary": "answered, no clip",
+   "ms": 312,
+   "detail": "setting: wifi, page usable: true, web signed in: false\nrecord: 0 with a clip, 0 none\nlast question: none yet\nlast skipped: none\nclip player: opens 0, errors 0, reopened 0, surface back 0\ncanvas bands: 0 banded \/ 0 judged\ncanvas place: cover 50 %, main 0 %\nprobe: ok none ()"
+  },
+  {
+   "section": "player",
+   "name": "skip trace",
+   "status": "INFO",
+   "summary": "no ⏭ \/ ⏮ pressed since the app started",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "browse",
+   "name": "search times",
+   "status": "INFO",
+   "summary": "no search since the app started",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "player",
+   "name": "lyric clock",
+   "status": "INFO",
+   "summary": "lyricClock: reports\/min=0.0 meanErr=0ms snaps=0",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "spotify",
+   "name": "home recent",
+   "status": "INFO",
+   "summary": "seen 0 places, app heard 0 songs, history asked not yet this run",
+   "ms": 0,
+   "detail": "seen 0 places, app heard 0 songs, history asked not yet this run"
+  },
+  {
+   "section": "apple",
+   "name": "artist art: Apple Music artist page (no sign-in)",
+   "status": "PASS",
+   "summary": "artist art: found 1487570516 wide with logo, no motion (video: videoArtwork=null, wideVideoArtwork=null, web editorialVideo=none), photo 197 KB (search jp 5430 ms, page 841 ms, songs 1137 ms, web motion 2466 ms, photo 417 ms)",
+   "ms": 10537,
+   "detail": "last on this phone: not asked since the app started\nmy artists kept: 0 \/ 0, 0 KB (others 0 KB)\nartist releases: none yet\nlast artist times: none since the app started\nmoving photo, last page: none since the app started\nmoving photo, last one: none since the app started\nknown artist (Imagine Dragons, us): found 358714030 wide with logo, motion (video: videoArtwork.motionArtistSquare1x1, wideVideoArtwork.motionArtistFullscreen16x9, wideVideoArtwork.motionArtistWide16x9, web editorialVideo.motionArtistFullscreen16x9, web editorialVideo.motionArtistSquare1x1, web editorialVideo.motionArtistWide16x9); the player gets one file .mp4 1080x1080"
+  },
+  {
+   "section": "apple",
+   "name": "apple motion: moving album cover on the public album page (no sign-in)",
+   "status": "INFO",
+   "summary": "apple motion: album 1649434996, video on the page (motionDetailSquare, motionDetailTall), 29 variants, picked 1080x1080 avc1, one file .mp4, 22.7 s, 10468 KB; web: motionDetailSquare, motionDetailTall, motionSquareVideo1x1, motionTallVideo3x4, notes (3858 chars); kept 0",
+   "ms": 2379,
+   "detail": "song playing: none; stores in turn us, jp\n  apple motion: no song\nknown album (Taylor Swift — Midnights, us):\n  apple motion: album 1649434996, video on the page (motionDetailSquare, motionDetailTall), 29 variants, picked 1080x1080 avc1, one file .mp4, 22.7 s, 10468 KB\n  variant 768x768 avc1.64001f\n  variant 768x768 hvc1.2.20000000.L123.B0\n  variant 360x360 avc1.64001f\n  variant 408x408 avc1.64001f\n  variant 456x456 avc1.64001f\n  variant 486x486 avc1.64001f\n  variant 486x486 avc1.64001f\n  variant 486x486 avc1.64001f\nweb player token: token read, ends in 70772 min\n  song playing: -\n  known album: web: motionDetailSquare, motionDetailTall, motionSquareVideo1x1, motionTallVideo3x4, notes (3858 chars)\nstore: 0 albums with a moving cover, 0 without; setting on; over Canvas (setting) off; song playing: none; last skip: -"
+  },
+  {
+   "section": "apple",
+   "name": "apple notes: album editor's notes on the public album page (no sign-in)",
+   "status": "INFO",
+   "summary": "apple notes: album 1649434996: notes from modalPresentationDescriptor.paragraphText (short 0, whole 3858 chars); keys: contentDescriptor{kind,identifiers,url,locale}, contentDescriptor{kind,identifiers,url}, modalPresentationDescriptor{headerTitle,headerSubtitle,paragraphText}, paragraphText(3915), containerContentDescriptor{kind,identifiers,url}, socialProfileContentDescriptor, description(57); kept 0",
+   "ms": 900,
+   "detail": "song playing's album: no song\nknown album (Taylor Swift — Midnights, us): album 1649434996: notes from modalPresentationDescriptor.paragraphText (short 0, whole 3858 chars); keys: contentDescriptor{kind,identifiers,url,locale}, contentDescriptor{kind,identifiers,url}, modalPresentationDescriptor{headerTitle,headerSubtitle,paragraphText}, paragraphText(3915), containerContentDescriptor{kind,identifiers,url}, socialProfileContentDescriptor, description(57)\nstore: 0 albums with notes, 0 without; language en-US; last skip: -"
+  },
+  {
+   "section": "youtube music",
+   "name": "stream: video dQw4w9WgXcQ",
+   "status": "PASS",
+   "summary": "itag 140 AAC 130kbps 44.1kHz, 3449447 bytes, ANDROID_VR 1.43.32, bytes past 1 MB come",
+   "ms": 1559,
+   "detail": "visitor id: yes\nANDROID_VR 1.65.10: HTTP 200 OK, 4 audio formats (best itag 140 AAC 130kbps 44.1kHz, 3449447 bytes, ANDROID_VR 1.65.10)\nANDROID_VR 1.43.32: HTTP 200 OK, 4 audio formats (best itag 140 AAC 130kbps 44.1kHz, 3449447 bytes, ANDROID_VR 1.43.32)\nIOS 20.10.4: HTTP 200 OK, 5 audio formats (best itag 140 AAC 130kbps 44.1kHz, 3449447 bytes, IOS 20.10.4)\nANDROID_VR 1.65.10 first range: 65536 bytes in 183 ms; past 1 MB: HTTP 403\nANDROID_VR 1.43.32 first range: 65536 bytes in 107 ms; past 1 MB: OK\nIOS 20.10.4 first range: 65536 bytes in 213 ms; past 1 MB: OK"
+  },
+  {
+   "section": "youtube music",
+   "name": "stream: video jNQXAC9IVRw",
+   "status": "PASS",
+   "summary": "itag 140 AAC 130kbps 44.1kHz, 309288 bytes, ANDROID_VR 1.65.10, bytes past 1 MB come",
+   "ms": 612,
+   "detail": "visitor id: yes\nANDROID_VR 1.65.10: HTTP 200 OK, 4 audio formats (best itag 140 AAC 130kbps 44.1kHz, 309288 bytes, ANDROID_VR 1.65.10)\nANDROID_VR 1.43.32: HTTP 200 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.), 0 audio formats\nIOS 20.10.4: HTTP 200 OK, 5 audio formats (best itag 140 AAC 130kbps 44.1kHz, 309288 bytes, IOS 20.10.4)\nANDROID_VR 1.65.10 first range: 65536 bytes in 86 ms; past 1 MB: OK\nIOS 20.10.4 first range: 65536 bytes in 50 ms; past 1 MB: OK"
+  },
+  {
+   "section": "youtube music",
+   "name": "signed-in player (InnerTubeX)",
+   "status": "WARN",
+   "summary": "signed out: 128 kbps only; last: no song asked yet",
+   "ms": 0,
+   "detail": "PO tokens: not started"
+  },
+  {
+   "section": "youtube music",
+   "name": "last stream that broke while playing",
+   "status": "PASS",
+   "summary": "none since the app started",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "youtube music",
+   "name": "last song that did not start",
+   "status": "PASS",
+   "summary": "none since the app started",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "youtube music",
+   "name": "search answer: rows as they came",
+   "status": "PASS",
+   "summary": "signed out: 19 song rows of 'BLOODY STREAM Coda'; last search: none yet",
+   "ms": 1282,
+   "detail": "search 'BLOODY STREAM Coda'\nsigned out, client WEB_REMIX 1.20250317.01.00, hl en, gl US\nplain: 1 card, shelves [], 27 rows (0 without an id)\n  'Coda - Bloody Stream Acousti' \/ 'Agunkinz • 278K views • 4:27' row watch, title watch, item id yes, play none, type UGC -> SONG\n  'BLOODY STREAM (FULL version!' \/ 'Jonathan Young • 6.2M views • 4:22' row watch, title watch, item id yes, play none, type OMV -> SONG\n  'Coda - bloody stream (Slowed' \/ 'Dera • 758K views • 5:01' row watch, title watch, item id yes, play none, type UGC -> SONG\n  'BLOODY STREAM' \/ 'Single • Coda • 2013' row browse ALBUM, title none, item id no, play watchPlaylist -> ALBUM (not playable)\n  'BLOODY STREAM - Coda Live - ' \/ 'Video • Jorge Caiza • 46K views' row watch, title watch, item id yes, play none, type UGC -> SONG\n  'Bloody Stream - CODA & Niji ' \/ 'Video • GrupoNIJI • 3K views' row watch, title watch, item id yes, play none, type UGC -> SONG\n  '【JOJO】BLOODY STREAM cover \/ ' \/ 'Video • Houshou Marine • 4.3M views' row watch, title watch, item id yes, play none, type OMV -> SONG\n  'BLOODY STREAM' \/ 'Song • 道玄坂下り隊' row watch, title watch, item id yes, play none, type ATV -> SONG\n  'il vento d'oro' \/ 'Song • Yugo Kanno' row watch, title watch, item id yes, play none, type ATV -> SONG\n  'Fighting Gold' \/ 'Song • Coda' row watch, title watch, item id yes, play none, type ATV -> SONG\nalbum page 'BLOODY STREAM': 2 rows\n  'BLOODY STREAM' \/ '' row watch, title watch, item id yes, play none, type ATV -> SONG, fixed none, read as 0s by ''\n  'BLOODY STREAM (instrumental)' \/ '' row watch, title watch, item id yes, play none, type ATV -> SONG, fixed none, read as 0s by ''\nsongs filter: 0 card, shelves [Songs 20], 20 rows (0 without an id)\n  'BLOODY STREAM' \/ 'Coda • BLOODY STREAM • 4:22' row watch, title watch, item id yes, play none, type ATV -> SONG\n  'CRAZY NOISY BIZARRE TOWN' \/ 'THE DU • CRAZY NOISY BIZARRE TOWN • ' row watch, title watch, item id yes, play none, type ATV -> SONG\n  'Bloody Stream (Bounce Remix)' \/ 'jason miller • Accel+ • 4:15' row watch, title watch, item id yes, play none, type ATV -> SONG\n  'Roundabout (2008 Remaster)' \/ 'Yes • Fragile • 8:36' row watch, title watch, item id yes, play none, type ATV -> SONG\n  'ジョジョ その血の記憶～END OF THE WORLD' \/ 'JO☆STARS ～TOMMY,Coda,JIN～ • JoJo Son' row watch, title watch, item id yes, play none, type ATV -> SONG\n  'chase ～Acoustic Ver.～' \/ 'batta • chase • 3:23' row watch, title watch, item id yes, play none, type ATV -> SONG\n  'Goodbye Nostalgia' \/ 'Coda • JOJO'S BIZARRE ADVENTURE -The' row watch, title watch, item id yes, play none, type ATV -> SONG\n  'JoJo Sonochino Kioku～end of ' \/ 'JO☆STARS, 富永TOMMY弘明, Coda & 橋本仁 • Jo' row watch, title watch, item id yes, play none, type ATV -> SONG\n  'BLOODY STREAM (from \"JoJo's ' \/ 'LMR City Pop • BLOODY STREAM (from \"' row watch, title watch, item id yes, play none, type ATV -> SONG\n  'awake' \/ '岩崎琢 • ジョジョの奇妙な冒険 O.S.T Battle Tenden' row watch, title watch, item id yes, play none, type ATV -> SONG\nlast search by the app: none yet"
+  },
+  {
+   "section": "youtube music",
+   "name": "fallback mode: last stand-ins",
+   "status": "PASS",
+   "summary": "none since the app started",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "youtube music",
+   "name": "start times: last songs",
+   "status": "PASS",
+   "summary": "no song started since the app started",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "lyrics",
+   "name": "now playing: what was found",
+   "status": "SKIP",
+   "summary": "no song playing",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "lyrics",
+   "name": "providers: the playing song",
+   "status": "SKIP",
+   "summary": "no song playing",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "lyrics",
+   "name": "apple ttml hosts",
+   "status": "PASS",
+   "summary": "2 of 2 hosts answered",
+   "ms": 1319,
+   "detail": "lrc.red 200, 46 lines, word sync true (613 ms)\nlyrics-api.binimum.org 200, 1 results (701 ms)"
+  },
+  {
+   "section": "lyric video reading",
+   "name": "recent readings",
+   "status": "INFO",
+   "summary": "no reading kept yet",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "lyric video reading",
+   "name": "models",
+   "status": "WARN",
+   "summary": "not downloaded yet (3 of 3; fetched at the first reading)",
+   "ms": 1052,
+   "detail": "ocr_det_v3.onnx: not downloaded\nocr_rec_ko_v5.onnx: not downloaded\nocr_rec_ko_v5_dict.txt: not downloaded\npinned address (first bytes of detection\/v3\/det.onnx): HTTP 206, 1024 bytes from us.aws.cdn.hf.co"
+  },
+  {
+   "section": "lyric video reading",
+   "name": "YouTube search: a known song",
+   "status": "PASS",
+   "summary": "20 results, 11 lyric videos",
+   "ms": 934,
+   "detail": "요아소비 - 밤을 달리다(夜に駆ける) [가사\/발음\/해석] (259 s)\nYOASOBI「밤을 달리다」 Official Music Video (276 s)\n멜로디에 속아 가사를 잊지마🤫🌠 : YOASOBI - 夜に駆ける(밤을 달리다) [가사\/해석\/lyrics] (260 s)\n夜に駆ける - YOASOBI -Lyrics Video【中文日文羅馬拼音歌詞字幕】 (281 s)\n💙요아소비 노래 중 원탑 : 요아소비(YOASOBI) - 밤을 달리다(夜に駆ける) [가사\/해석\/번역] (260 s)"
+  },
+  {
+   "section": "lyric video reading",
+   "name": "YouTube captions: a known video",
+   "status": "PASS",
+   "summary": "43 Korean cues by the player API, the watch page's: none",
+   "ms": 1439,
+   "detail": "player API: 5 tracks (en, id (auto), zh-Hans, zh-Hant, ko), Korean cues 43 [ANDROID_VR 1.65.10: OK]\nwatch page: 5 tracks (en, id (auto), zh-Hans, zh-Hant, ko), Korean cues 0 (served empty)"
+  },
+  {
+   "section": "lyric video reading",
+   "name": "player API: video jNQXAC9IVRw",
+   "status": "PASS",
+   "summary": "1 of 3 clients gave picture streams",
+   "ms": 618,
+   "detail": "ANDROID_VR 1.65.10: HTTP 200 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.), 0 picture streams\nANDROID_VR 1.62.27: HTTP 200 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.), 0 picture streams\nIOS 20.10.4: HTTP 200 OK, 3 picture streams"
+  },
+  {
+   "section": "lyric video reading",
+   "name": "picture file: first 64 KB",
+   "status": "PASS",
+   "summary": "HTTP 200, 65536 bytes",
+   "ms": 88,
+   "detail": "IOS 20.10.4, 240p video\/mp4"
+  },
+  {
+   "section": "lyric video reading",
+   "name": "YouTube's page: 3 frames",
+   "status": "PASS",
+   "summary": "3 frames seen",
+   "ms": 3251,
+   "detail": "watching: stopped after 3 frames"
+  },
+  {
+   "section": "lyric video reading",
+   "name": "models: a drawn Korean line",
+   "status": "SKIP",
+   "summary": "models not downloaded yet",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "transitions",
+   "name": "1. landscape",
+   "status": "SKIP",
+   "summary": "skipped",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "transitions",
+   "name": "2. portrait",
+   "status": "SKIP",
+   "summary": "skipped",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "transitions",
+   "name": "3. split screen",
+   "status": "SKIP",
+   "summary": "skipped",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "transitions",
+   "name": "4. whole screen",
+   "status": "SKIP",
+   "summary": "skipped",
+   "ms": 0,
+   "detail": ""
+  }
+ ]
+}

@@ -1,7 +1,7 @@
 {
  "month": "2026-12",
- "usd": 2.2171,
- "summaries": 22,
+ "usd": 2.2693,
+ "summaries": 23,
  "days": {
   "2026-12-02": {
    "reports": 2,
@@ -73,6 +73,12 @@
    "reports": 1,
    "models": {
     "SM-F971N": 1
+   }
+  },
+  "2026-12-25": {
+   "reports": 1,
+   "models": {
+    "Infinix X6525": 1
    }
   }
  },
