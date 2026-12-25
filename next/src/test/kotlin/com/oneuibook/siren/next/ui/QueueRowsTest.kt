@@ -65,7 +65,8 @@ class QueueRowsTest {
         }
         settle()
     }
-    private fun settle(ms: Long = 400) = Frames.run(ms)
+    /** (each frame laid out as the device's is, which makes the rows of a list: Robolectric's own pass does not come after another test's) */
+    private fun settle(ms: Long = 400) = repeat(maxOf(1, (ms / 16).toInt())) { Frames.run(16); root(act.window.decorView)?.measureAndLayoutForTest() }
 
     private fun root(v: View): RootForTest? {
         if (v is RootForTest) return v
@@ -212,7 +213,7 @@ class QueueRowsTest {
         open()
         val was = titles().map { titled(it).y }
         val grip = said(act.getString(R.string.lyrics_order_drag, "둘")).single().boundsInRoot.center
-        drag(grip, Offset(0f, 14f))
+        drag(grip, Offset(0f, 26f))
         assertEquals(emptyList<String>(), log)
         assertEquals(was, titles().map { titled(it).y })
         val b = BitmapOf(act.window.decorView)
@@ -230,7 +231,7 @@ class QueueRowsTest {
         var made = 0; var on = true
         androidx.compose.runtime.Composer.setTracer(object : androidx.compose.runtime.CompositionTracer {
             override fun isTraceInProgress() = on
-            override fun traceEventStart(key: Int, dirty1: Int, dirty2: Int, info: String) { if (info.substringBefore(" (").endsWith("AheadMark")) made++ }
+            override fun traceEventStart(key: Int, dirty1: Int, dirty2: Int, info: String) { if (info.substringBefore(" (").endsWith(".stringResource")) made++ }
             override fun traceEventEnd() {}
         })
         val moves = 40

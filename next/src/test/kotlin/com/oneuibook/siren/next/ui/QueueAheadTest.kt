@@ -70,6 +70,9 @@ class QueueAheadTest {
     private fun queue(n: Int, name: String = "다음") = (0 until n).map { Track(TrackId("spotify:$name$it"), "$name $it", "가수 $it", durationMs = 180_000L, artUrl = "https://example.invalid/$it.png") }
 
     @Before fun pace() { Frames.pace(); Frames.fresh() }
+    /** (each laid out as the device's frame is, which makes the rows of a list: Robolectric's own pass does not come after another test's) */
+    private fun frames(ms: Long) = repeat(maxOf(1, (ms / 16).toInt())) { Frames.run(16); lay() }
+    private fun lay() { root(act.window.decorView)?.measureAndLayoutForTest() }
     @After fun quiet() = trace(false)
 
     private fun trace(on: Boolean) = Composer.setTracer(object : CompositionTracer {
@@ -95,7 +98,7 @@ class QueueAheadTest {
                 Box(m.background(Color(0xFF101012)))
             }
         }
-        Frames.run(600); Frames.work(6)
+        frames(600); Frames.work(6)
         // (the app's own start empties the queue once)
         app.store.update { it.copy(upNext = rows) }
     }
@@ -104,6 +107,7 @@ class QueueAheadTest {
         made.clear()
         androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(8))
+        lay()
         return HashMap(made)
     }
 
@@ -119,7 +123,7 @@ class QueueAheadTest {
     /** The finger's first frames on the way up: none makes more texts or pictures than one in the middle of the way. */
     @Test fun theFirstFrameOfTheWayUpMakesNoRows() {
         open(queue(35))
-        Frames.run(1500)
+        frames(1500)
         assertTrue("made ahead, but there for no one: ${texts()}", texts().none { it.startsWith("다음 ") })
         ShadowChoreographer.setFrameDelay(Duration.ofMillis(8))
         trace(true)
@@ -133,7 +137,7 @@ class QueueAheadTest {
         assertTrue("a screen of rows on the way: $onTheWay", onTheWay.size >= 8 && onTheWay == onTheWay.indices.toList())
         motion.release(motion.sheet, 3f)
         trace(false)
-        Frames.run(1500)
+        frames(1500)
         assertEquals(1f, motion.sheet.value)
         assertTrue("the same once it is up: ${rows()}", rows().containsAll(onTheWay) && rows() == rows().indices.toList())
         // (and all of them as it is scrolled)
@@ -148,35 +152,36 @@ class QueueAheadTest {
         val t0 = android.os.SystemClock.uptimeMillis()
         fun touch(a: Int, at: Float, dt: Long) = act.window.decorView.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0 + dt, a, x, at, 0))
         touch(android.view.MotionEvent.ACTION_DOWN, y, 0)
-        for (i in 1..10) { touch(android.view.MotionEvent.ACTION_MOVE, y - d / 10f * i, 30L * i); Frames.run(16) }
+        for (i in 1..10) { touch(android.view.MotionEvent.ACTION_MOVE, y - d / 10f * i, 30L * i); frames(16) }
         // (held still before it is let go: no fling)
-        for (i in 1..5) { touch(android.view.MotionEvent.ACTION_MOVE, y - d, 300L + 30L * i); Frames.run(16) }
+        for (i in 1..5) { touch(android.view.MotionEvent.ACTION_MOVE, y - d, 300L + 30L * i); frames(16) }
         touch(android.view.MotionEvent.ACTION_UP, y - d, 480)
-        Frames.run(300)
+        frames(300)
     }
 
     /** The queue as it is when it opens, not as it was when it was made ahead; shut and opened again it is at its top. */
     @Test fun itOpensOnTheQueueOfThatMomentAndAtItsTop() {
         open(queue(20))
-        Frames.run(1500)
+        frames(1500)
         app.store.update { it.copy(upNext = queue(20, "새")) }
-        Frames.run(32)
+        frames(32)
         motion.toggleSheet()
-        Frames.run(64)
+        frames(64)
         assertTrue("the new queue at once: ${texts()}", "새 0" in texts() && texts().none { it.startsWith("다음 ") })
-        Frames.run(1500)
+        frames(1500)
         val top = topOf("새 0")
+        val fifth = topOf("새 5")
         val y = 700f
         val t0 = android.os.SystemClock.uptimeMillis()
         fun touch(a: Int, at: Float, dt: Long) = act.window.decorView.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0 + dt, a, 200f, at, 0))
         touch(android.view.MotionEvent.ACTION_DOWN, y, 0)
-        for (i in 1..10) { touch(android.view.MotionEvent.ACTION_MOVE, y - 30f * i, 16L * i); Frames.run(16) }
+        for (i in 1..10) { touch(android.view.MotionEvent.ACTION_MOVE, y - 30f * i, 16L * i); frames(16) }
         touch(android.view.MotionEvent.ACTION_UP, y - 300f, 200)
-        Frames.run(1200)
-        assertTrue("scrolled: ${topOf("새 0")} from $top", topOf("새 0") < top - 100f)
-        motion.toggleSheet(); Frames.run(1500)
+        frames(1200)
+        assertTrue("scrolled: ${topOf("새 5")} from $fifth", topOf("새 5") < fifth - 100f)
+        motion.toggleSheet(); frames(1500)
         assertTrue("gone", texts().none { it.startsWith("새 ") })
-        motion.toggleSheet(); Frames.run(1500)
+        motion.toggleSheet(); frames(1500)
         assertEquals("at its top again", top, topOf("새 0"), 1f)
     }
 
@@ -185,14 +190,15 @@ class QueueAheadTest {
         open(queue(n), win)
         // (over the whole window, where a tablet has the queue as a pane beside the lyrics)
         val tablet = win.w > 600f
-        if (tablet) { motion.run(motion.expand, 1f); Frames.run(1500); motion.toggleLyrics() }
-        Frames.run(1500)
+        if (tablet) { motion.run(motion.expand, 1f); frames(1500); motion.toggleLyrics() }
+        frames(1500)
         trace(true)
         motion.toggleSheet()
         var all = 0; var most = 0; var ms = 0.0
         repeat(400) {
             val t = System.nanoTime()
-            val f = frame()["AheadMark"] ?: 0
+            // (each row's body asks for its grip's words once)
+            val f = frame()["stringResource"] ?: 0
             ms = maxOf(ms, (System.nanoTime() - t) / 1e6)
             all += f; most = maxOf(most, f)
         }

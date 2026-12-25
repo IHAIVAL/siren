@@ -209,7 +209,7 @@ class MyMotionStoreTest {
         val put = java.util.concurrent.FutureTask { r.store.bindSong(sp("a"), st) }
         Thread(put).start()
         looking.await()
-        val follow = java.util.concurrent.FutureTask { r.store.follow(PlayerState(track = sp("a"))); r.store.keepBack(sp("b")) }
+        val follow = java.util.concurrent.FutureTask { r.store.follow(PlayerState(track = sp("a"))); r.store.keepBack(sp("b", title = "Flamingo")) }
         Thread(follow).start()
         // (long: a slow machine is not a lock)
         val free = runCatching { follow.get(20, java.util.concurrent.TimeUnit.SECONDS) }.isSuccess
