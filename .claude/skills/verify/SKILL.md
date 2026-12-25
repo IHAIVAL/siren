@@ -47,7 +47,7 @@ BEH_TABLET=panes ./gradlew :next:behaviourDebugUnitTest --tests '*.ui.BehaviourT
 
 1. `next/VERSION`을 올립니다. 새 기능이면 가운데 숫자, 고치기만 했으면 끝 숫자. 빌드 하나에 한 걸음.
 2. 테스트 빌드는 **한 번에 하나**입니다. 만들고 있는 다른 빌드가 있으면 거기에 합칩니다(12-23).
-3. `next.yml`을 그 브랜치에서 수동 실행합니다(`main`에 올리면 저절로 돎). 폰과 워치 APK가 같은 실행에서 나옵니다.
+3. `next.yml`을 그 브랜치에서 수동 실행합니다(`main`에 올리면 저절로 돎). 폰과 워치 APK가 같은 실행에서 나옵니다. APK(`apk`)와 테스트(`tests`)는 나란히 도는 두 작업이라 APK가 먼저 올라옵니다. **같은 코드에서 테스트가 통과한 뒤에만** 넘깁니다(12-25).
 4. 끝나면 알림에서 봅니다.
    - `next unit tests: N run, 0 failed`
    - `next behaviour checks: N passed`. **이 줄은 페이지 테스트의 실패를 세지 않으므로** 작업 로그에서 `FAILED`도 찾습니다.
