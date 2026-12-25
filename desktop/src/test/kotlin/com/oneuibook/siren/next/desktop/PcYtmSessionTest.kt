@@ -69,6 +69,22 @@ class PcYtmSessionTest {
         assertFalse(session.isOver)
     }
 
+    @Test fun `a browser that could not be asked says nothing of the sign-in`() {
+        good += new
+        var there = false
+        val session = PcYtmSession(web, renew = { renewals++; if (there) new else throw PcYtm.Unasked("no browser engine") }, over = { told++ }, now = { ms })
+        fun home() = session.request("POST", YtmCatalog.API_BASE + "browse?prettyPrint=false", YtmAuth.headers().orEmpty(), "{}")
+        assertFalse(PcYtmSession.known(home().body)!!)
+        assertEquals("no word that it is over", 0, told)
+        assertFalse(session.isOver)
+        // (and it is asked again, once a minute at most)
+        home(); assertEquals(1, renewals)
+        there = true; ms += 60_001
+        assertTrue(PcYtmSession.known(home().body)!!)
+        assertEquals(new, YtmAuth.playerCookie())
+        assertEquals(2 to 0, renewals to told)
+    }
+
     @Test fun `nothing is renewed for one that YouTube takes, or for nobody's`() {
         good += old
         home()
