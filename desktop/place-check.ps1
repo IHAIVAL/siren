@@ -144,6 +144,7 @@ Must "the one before runs" (Until 60 { (Running).Count -eq 1 })
 Start-Sleep 8; Picture "missing"
 Far "the one before is seen; it ends next"
 Running | Stop-Process -Force; Start-Sleep 2
+Far "it is ended; the folder that lacks a file goes next"
 # (Java's own files are read-only)
 if (Test-Path "$root\new") { Remove-Item -Recurse -Force "$root\new" }
 
