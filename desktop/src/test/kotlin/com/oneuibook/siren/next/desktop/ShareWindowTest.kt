@@ -116,7 +116,7 @@ class ShareWindowTest : PcWindowRig() {
     }
 
     /** A song's lyrics to share, [n] lines of a second each, the third chosen. */
-    private fun lyrics(n: Int = 8) {
+    private fun lyrics(n: Int = 10) {
         val lines = List(n) { i -> ShareLine("노래의 ${i + 1}번째 줄", if (i % 2 == 0) "line ${i + 1}" else null, ShareSung(i * 1000L, listOf(LyricsTimeline.Span(4, i * 1000L, i * 1000L + 400), LyricsTimeline.Span(9, i * 1000L + 400, i * 1000L + 900)))) }
         ui { app.sharing = ShareJob("노래: 하나", "가수", null, lines = lines, at = 2) }
         until("no pictures") { shown().isNotEmpty() && enabled(R.string.pc_share_save) }
@@ -188,12 +188,12 @@ class ShareWindowTest : PcWindowRig() {
         press("$TAG_SHARE_ROW:3"); press("$TAG_SHARE_ROW:1")
         until("not chosen") { selected("$TAG_SHARE_ROW:1") && selected("$TAG_SHARE_ROW:3") }
         find(words = words(R.string.share_lines_count, 3))
-        press("$TAG_SHARE_ROW:0"); press("$TAG_SHARE_ROW:4")
-        until("five are full") { findAll(words = words(R.string.share_lines_full, ShareJob.MOST)).isNotEmpty() }
-        press("$TAG_SHARE_ROW:5")
+        for (i in listOf(0, 4, 5, 6, 7)) press("$TAG_SHARE_ROW:$i")
+        until("eight are full") { findAll(words = words(R.string.share_lines_full, ShareJob.MOST)).isNotEmpty() }
+        press("$TAG_SHARE_ROW:8")
         shot("share_lyrics_full", 1f)
-        assertFalse("a sixth line", selected("$TAG_SHARE_ROW:5"))
-        until("no pictures of five") { enabled(R.string.pc_share_copy) }
+        assertFalse("a ninth line", selected("$TAG_SHARE_ROW:8"))
+        until("no pictures of eight") { enabled(R.string.pc_share_copy) }
         val card = find(look(ShareCard.Look.GLASS))
         press(words = words(R.string.share_story))
         until("no story") { find(look(ShareCard.Look.GLASS)).let { it.height / it.width > card.height / card.width + 0.1f } && enabled(R.string.pc_share_copy) }
@@ -204,7 +204,7 @@ class ShareWindowTest : PcWindowRig() {
         until("nothing on the clipboard") { given.size == 1 }
         assertEquals(ShareCard.STORY_H, ImageIO.read(file(given[0])).height)
         // with no line there is nothing to share
-        for (i in 0..4) press("$TAG_SHARE_ROW:$i")
+        for (i in 0..7) press("$TAG_SHARE_ROW:$i")
         until("shared without a line") { !enabled(R.string.pc_share_copy) }
         // the look is kept for the next time
         ui { app.sharing = null }

@@ -71,17 +71,24 @@ object ShareCard {
     /** What a story's own buttons cover at its top and foot (about 14 % each). */
     private const val STORY_TOP = 250
     private const val STORY_FOOT = 270
-    /** A line's letters (the lyrics page's 26sp nearly), and the steps a story goes through until its lines fit. */
+    /** A line's letters (the lyrics page's 26sp nearly), and the steps they go down by until the lines fit: on a story, or on a card no taller than [CARD_MAX]. */
     private const val LINE = 66f
     private val SMALLER = floatArrayOf(LINE, 60f, 54f, 48f, 42f)
     private val LARGER = floatArrayOf(80f, 72f) + SMALLER
     private const val GLASS_LINE = 62f
-    private val GLASS_SIZES = floatArrayOf(72f, GLASS_LINE, 56f, 50f, 44f)
+    private val GLASS_SIZES = floatArrayOf(72f, GLASS_LINE, 56f, 50f, 44f, 42f)
+    /** A card with many lines is as tall as a phone's screen (19.5:9), its letters smaller; only at their smallest does it grow on. */
+    internal const val CARD_MAX = 2340
+    /** Between two lines, of their letters' size; closer where the smallest letters alone don't make a story's lines fit. */
+    private const val BETWEEN = 0.56f
+    private const val CLOSER = 0.38f
     /** The most rows a line and its translation take on a card; a story whose lines still do not fit cuts to the next. */
     private val ROWS = arrayOf(6 to 4, 3 to 2, 2 to 1, 1 to 1)
-    /** A story's cover: its top edge, at most and, before the letters are at their smallest, at least this wide. */
+    /** A story's cover: its top edge, at most and, before the lines stand closer, at least this wide... */
     private const val COVER_TOP = 200
     private const val COVER_MIN = 600
+    /** ...and before a line is cut. */
+    private const val COVER_LEAST = 420
     private const val COVER_MAX = 900
     /** The glass card's distance from the picture's edge and its own inset; the header's cover on it. */
     private const val OUT = 54
@@ -213,12 +220,12 @@ object ShareCard {
     private fun Canvas.put(l: StaticLayout, x: Float, y: Float) { save(); translate(x, y); l.draw(this); restore() }
 
     /** The chosen lines, each with its translation under it. */
-    internal class Block(lines: List<ShareLine>, w: Int, size: Float, shadow: Boolean, most: Pair<Int, Int> = ROWS[0]) {
+    internal class Block(lines: List<ShareLine>, w: Int, val size: Float, shadow: Boolean, most: Pair<Int, Int> = ROWS[0], apart: Float = BETWEEN) {
         private val main = ink(size, 700, Color.WHITE, shadow).apply { letterSpacing = -0.01f }
         private val sub = ink(size * 0.64f, 600, 0xD1FFFFFF.toInt(), shadow)
         private val rows = lines.map { l -> lay(l.text, main, w, most.first) to l.trans?.let { lay(it, sub, w, most.second) } }
         private val within = (size * 0.12f).toInt()
-        private val between = (size * 0.56f).toInt()
+        private val between = (size * apart).toInt()
         /** How many rows of letters there are in all. */
         val count = rows.sumOf { (a, b) -> a.lineCount + (b?.lineCount ?: 0) }
         val height = rows.sumOf { (a, b) -> a.height + if (b != null) b.height + within else 0 } + between * max(0, rows.size - 1)
@@ -231,13 +238,21 @@ object ShareCard {
 
     /**
      * A story's lines: the largest of [sizes] at which they take no more than [room]. One over a card's own size [base]
-     * only where it breaks no line that [base] leaves whole; where not even the smallest will do, rows are cut.
+     * only where it breaks no line that [base] leaves whole. Where not even the smallest will do they stand closer, in
+     * [last] if there is more room to give; then the translations go, and only then are rows cut.
      */
-    private fun fit(lines: List<ShareLine>, w: Int, shadow: Boolean, room: Int, sizes: FloatArray, base: Float): Block {
+    private fun fit(lines: List<ShareLine>, w: Int, shadow: Boolean, room: Int, sizes: FloatArray, base: Float, last: Int = room): Block {
         val whole = Block(lines, w, base, shadow).count
         for (s in sizes) { val b = Block(lines, w, s, shadow); if (b.height <= room && (s <= base || b.count <= whole)) return b }
-        for (r in ROWS) { val b = Block(lines, w, sizes.last(), shadow, r); if (b.height <= room) return b }
-        return Block(lines, w, sizes.last(), shadow, ROWS.last())
+        for (l in listOf(lines, lines.map { it.copy(trans = null) })) { val b = Block(l, w, sizes.last(), shadow, apart = CLOSER); if (b.height <= last) return b }
+        for (r in ROWS.drop(1)) { val b = Block(lines, w, sizes.last(), shadow, r, CLOSER); if (b.height <= last) return b }
+        return Block(lines, w, sizes.last(), shadow, ROWS.last(), CLOSER)
+    }
+
+    /** A card's lines: at its own size [base], or the largest of [sizes] at which they take no more than [room]; never cut to fit it. */
+    private fun onCard(lines: List<ShareLine>, w: Int, shadow: Boolean, room: Int, sizes: FloatArray, base: Float): Block {
+        for (s in sizes) if (s <= base) { val b = Block(lines, w, s, shadow); if (b.height <= room || s == sizes.last()) return b }
+        error("no sizes")
     }
 
     /** Title over artist, the title on at most [rows] rows. */
@@ -363,7 +378,7 @@ object ShareCard {
         val w = W - 2 * PAD
         // (the header, the lines, the app's name)
         val rest = THUMB + 64 + 60 + 30
-        val b = if (size == Size.CARD) Block(words.lines, w, LINE, false) else fit(words.lines, w, false, STORY_H - STORY_TOP - STORY_FOOT - rest, LARGER, LINE)
+        val b = if (size == Size.CARD) onCard(words.lines, w, false, CARD_MAX - rest - 2 * PAD, SMALLER, LINE) else fit(words.lines, w, false, STORY_H - STORY_TOP - STORY_FOOT - rest, LARGER, LINE)
         val top = if (size == Size.CARD) PAD else inStory(rest + b.height)
         val names = header(words, W - 2 * PAD - THUMB - 36)
         return Plan(Look.PAGE, size, if (size == Size.CARD) rest + b.height + 2 * PAD else STORY_H) {
@@ -413,14 +428,14 @@ object ShareCard {
             mark((W - PAD).toFloat(), y + names.height + if (alone) 56f else -8f, right = true, shadow = true)
         }
         if (size == Size.CARD) {
-            val b = if (alone) null else Block(words.lines, w, LINE, true)
+            val b = if (alone) null else onCard(words.lines, w, true, CARD_MAX - W - rest - 56, SMALLER, LINE)
             return Plan(Look.COVER, size, W + rest + (b?.height ?: 0) + 56) { player(RectF(0f, 0f, W.toFloat(), W.toFloat())); letters(b, W + 52f) }
         }
         // (the cover stands whole in the middle, its mirror on every side; the letters go smaller before it does)
         val room = STORY_H - STORY_FOOT - COVER_TOP
-        val b = if (alone) null else fit(words.lines, w, true, room - COVER_MIN - rest, SMALLER, LINE)
+        val b = if (alone) null else fit(words.lines, w, true, room - COVER_MIN - rest, SMALLER, LINE, room - COVER_LEAST - rest)
         val left = room - rest - (b?.height ?: 0)
-        val s = left.coerceIn(COVER_MIN / 2, COVER_MAX)
+        val s = left.coerceIn(COVER_LEAST, COVER_MAX)
         val top = COVER_TOP + ((left - s) * 0.45f).coerceAtLeast(0f)
         return Plan(Look.COVER, size, STORY_H) { player(RectF((W - s) / 2f, top, (W + s) / 2f, top + s)); letters(b, top + s + 52f) }
     }
@@ -435,7 +450,7 @@ object ShareCard {
         val rest = PIN + over + 56 + 28 + PIN
         val b = when {
             alone -> null
-            size == Size.CARD -> Block(words.lines, w, GLASS_LINE, false)
+            size == Size.CARD -> onCard(words.lines, w, false, CARD_MAX - rest - 2 * OUT, GLASS_SIZES, GLASS_LINE)
             else -> fit(words.lines, w, false, STORY_H - STORY_TOP - STORY_FOOT - rest, GLASS_SIZES, GLASS_LINE)
         }
         val all = rest + (b?.height ?: 0)
