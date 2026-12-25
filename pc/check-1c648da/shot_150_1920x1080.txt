@@ -1,0 +1,52 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.9.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.5.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1270x715 dp, 1905x1073 px, scale 1.50, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 169, libraries 175, settings 1113, library 1176, players 1203, window 1648, own songs 1744, first page 1879 ms; classes read ahead: yes; the last to the first page: 1879 ms
+frames, one stays 15.6 ms on the screen:
+  page: 36 in 6 goes, middle 42.0, 95 % 191.5, longest 226.9 ms, 22 over 31.3 (thread held 1, made 7, drawn 14)
+  scroll: 262 in 6 goes, middle 28.5, 95 % 34.0, longest 47.6 ms, 84 over 31.3 (thread held 1, made 0, drawn 83)
+  still for 43 s: 223 frames; while a song played, 0 s: 0
+  the longest: 226.9 page (held 0.0, made 0.0, drawn 226.9), 191.5 page (held 86.9, made 22.3, drawn 82.3), 145.6 page (held 0.0, made 0.0, drawn 145.6), 135.4 page (held 1.2, made 93.3, drawn 40.8), 128.7 page (held 8.9, made 84.5, drawn 35.3)
+the window's thread was held over 50 ms while it started: 5 times, 1308 ms, longest 555 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms ShellKt.gone < ConstraintsKt.Constraints$default
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms InvokerBytecodeGenerator.resolveFrom < MethodHandleNatives.resolve
+  30 ms MethodTypeForm.findForm < Object.clone
+  30 ms MainKt.invokeSuspend < MethodHandleNatives.resolve
+  30 ms SirenWindowKt.SirenWindow < JarFile.getVersionedEntry
+  30 ms ButtonsKt.GlyphButton < AppendedSemanticsElement.equals
+  30 ms MainKt.siren < ByteInterleavedRaster.putByteData
+  30 ms DroppedKt.dropped < TextFieldCoreModifierNode.draw
+the window's thread was held over 50 ms since then: 11 times, 933 ms, longest 125 ms
+  30 ms MeasurePassDelegate.layoutChildren < MeasurePassDelegate.checkChildrenPlaceOrderForUpdates
+  30 ms Direct3DRenderer.drawFrame < Direct3DRenderer.resizeBuffers
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_play_phone < ClassWriter.visit
+  30 ms ShellKt.gone < Paint.setColor
+  30 ms LiveMark.draw < CanvasKt._nTranslate
+  30 ms LiveMark.draw < SkiaBackedPaint_skikoKt.getSkiaPaint
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms PlayerState.getTrack
+  30 ms CardsKt.grid < MethodHandleNatives.resolve
+  30 ms ShellKt.gone < SemanticsProperties.getText
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, the last cover that does not move: album: written down as none
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

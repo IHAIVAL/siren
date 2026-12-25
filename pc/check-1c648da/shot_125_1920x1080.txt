@@ -1,0 +1,52 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.9.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.5.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1524x858 dp, 1905x1073 px, scale 1.25, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 173, libraries 181, settings 1096, library 1166, players 1192, window 1643, own songs 1660, first page 1720 ms; classes read ahead: yes; the last to the first page: 1720 ms
+frames, one stays 15.6 ms on the screen:
+  page: 36 in 6 goes, middle 35.0, 95 % 166.0, longest 183.4 ms, 21 over 31.3 (thread held 0, made 6, drawn 15)
+  scroll: 254 in 6 goes, middle 29.5, 95 % 37.0, longest 74.0 ms, 87 over 31.3 (thread held 0, made 0, drawn 87)
+  still for 45 s: 224 frames; while a song played, 0 s: 0
+  the longest: 183.4 page (held 71.4, made 21.3, drawn 90.7), 165.8 page (held 1.3, made 129.5, drawn 35.0), 158.1 page (held 0.0, made 0.0, drawn 158.1), 137.2 page (held 2.5, made 125.9, drawn 8.8), 113.9 page (held 1.3, made 74.5, drawn 38.1)
+the window's thread was held over 50 ms while it started: 3 times, 1147 ms, longest 564 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms DefaultUiApplier.insertBottomUp < MutableVector.add
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms UniffiRustCallStatusBuffer.get
+  30 ms LayoutNode.requestRemeasure$org_jetbrains_compose_ui_ui$default < RootNodeOwner.onRequestMeasure
+  30 ms SunToolkit.getScaledIconData < GraphicsEnvironment.getLocalGraphicsEnvironment
+  30 ms ShellKt.Root < Object.clone
+  30 ms SirenWindowKt.SirenWindow < WindowsNativeDispatcher.FindClose
+  30 ms ButtonsKt.Chevron_euL9pac < SkiaBackedPath_skikoKt.materializeSkiaPath
+  30 ms SideMenuKt.SideItem < GapComposer.addRecomposeScope
+the window's thread was held over 50 ms since then: 15 times, 1423 ms, longest 178 ms
+  30 ms MotionStore.follow
+  30 ms SmallRowKt.SmallRow < GapComposer.rememberedValue
+  30 ms MeasurePassDelegate.placeOuterCoordinatorBlock < Placeable.handleMotionFrameOfReferencePlacement
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms CompositionKt.ReusableComposition < ScatterMapKt.mutableScatterMapOf
+  30 ms InnerNodeCoordinator.onAfterPlaceAt < SnapshotStateObserver.observeReads
+  30 ms LiveMark.draw < LayoutNodeDrawScopeKt.access$nextDrawNode
+  30 ms ComposableLambdaImpl.invoke < GraphicsLayerModifierKt.graphicsLayer
+  30 ms UniffiLib.uniffi_siren_ffi_fn_func_apple_norm < MethodHandleObjectFieldAccessorImpl.set
+  30 ms SnapshotStateObserver.observeReads < CombinedClickableNode.applyAdditionalSemantics
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, the last cover that does not move: album: written down as none
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

@@ -1,0 +1,52 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.9.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.5.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1484x942 dp, 1484x942 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 173, libraries 181, settings 1086, library 1174, players 1196, window 1644, own songs 1676, first page 1731 ms; classes read ahead: yes; the last to the first page: 1731 ms
+frames, one stays 15.6 ms on the screen:
+  page: 59 in 8 goes, middle 33.0, 95 % 141.5, longest 158.3 ms, 31 over 31.3 (thread held 0, made 8, drawn 23)
+  scroll: 281 in 6 goes, middle 18.0, 95 % 33.5, longest 53.2 ms, 68 over 31.3 (thread held 0, made 0, drawn 68)
+  still for 57 s: 350 frames; while a song played, 0 s: 1
+  the longest: 158.3 page (held 0.0, made 0.0, drawn 158.3), 142.1 page (held 0.5, made 1.1, drawn 140.5), 141.4 page (held 1.8, made 130.4, drawn 9.3), 138.1 page (held 0.7, made 65.0, drawn 72.4), 124.5 page (held 1.4, made 96.0, drawn 27.2)
+the window's thread was held over 50 ms while it started: 3 times, 1155 ms, longest 577 ms
+  180 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms WindowsPath.toRealPath < WindowsNativeDispatcher.FindFirstFile0
+  30 ms SirenWindowKt.SirenWindow < Lifecycle.values
+  30 ms ShellKt.gone < Managed.<init>
+  30 ms Scrobbler.<init>
+  30 ms WindowsPath.toRealPath < Character.toUpperCase
+  30 ms Siren_desktopKt.takeFrame
+  30 ms LayoutNode.<init> < MeasurePassDelegate.<init>
+  30 ms BIcons.render < Unsafe.allocateInstance
+  30 ms ShellKt.Root < MemberName.<init>
+the window's thread was held over 50 ms since then: 21 times, 1630 ms, longest 134 ms
+  30 ms TrackId.unbox
+  30 ms NearestRangeKeyIndexMap.<init> < MutableObjectIntMap.initializeMetadata
+  30 ms ShellKt.gone < LayoutNode.getInnerLayerCoordinator$org_jetbrains_compose_ui_ui
+  30 ms ShellKt.gone < Arrays.copyOf
+  30 ms ShellKt.gone < AlignmentLines.onAlignmentsChanged
+  30 ms ShellKt.gone < SkikoParagraphBuilder_nonAndroidKt.access$toHeightMode
+  30 ms ImagesKt.Art < RangesKt___RangesKt.coerceAtMost
+  30 ms ShellKt.gone < PaintKt.Paint_nMake
+  30 ms Blur.downscale < CanvasKt._nDrawImageRect
+  30 ms LiveMark.draw < RenderNodeKt.RenderNode_nBeginRecording
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, the last cover that does not move: album: written down as none
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none
