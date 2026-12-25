@@ -31,6 +31,7 @@ import kotlin.math.roundToInt
 internal enum class Part(val title: Int, val icon: BIcon, vararg val pages: String) {
     ACCOUNTS(R.string.pc_set_accounts, BIcon.PROFILE, "main", "account", "guide", "ytm_account"),
     FOLDERS(R.string.pc_folders, BIcon.STORAGE, "net"),
+    LINK(R.string.link_title, BIcon.LINK, "link"),
     PLAYBACK(R.string.set_playback, BIcon.PLAY, "playback"),
     SOUND(R.string.sound_title, BIcon.HEADPHONES, "sound", "soloist"),
     LYRICS(R.string.set_lyrics, BIcon.LYRICS, "lyrics"),

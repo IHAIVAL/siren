@@ -103,6 +103,10 @@ private fun Root(app: PcApp, full: Boolean, menus: MenuHost, top: @Composable Bo
     BackHandler(app.trail.hasBack) { app.trail.back() }
     LaunchedEffect(app) { snapshotFlow { app.trail.place() }.collect { app.trail.seen(); FrameStats.moveTouched("page") } }
 
+    // (Siren 링크: the device driven from here went away; the player that covers the window showed that one)
+    val left by app.link.remote.left.collectAsState()
+    LaunchedEffect(left) { if (left) { app.link.remote.leftSeen(); shell.leave() } }
+
     val theme by m.app.theme.collectAsState()
     val accent by m.app.accentKey.collectAsState()
     val dark = m.app.dark(isSystemInDarkTheme()).also { theme.length }

@@ -1,0 +1,122 @@
+package com.oneuibook.siren.next.desktop
+
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.InternalComposeUiApi
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.SecureVault
+import com.oneuibook.siren.next.browse.Route
+import com.oneuibook.siren.next.core.ffi.Pairing
+import com.oneuibook.siren.next.core.ffi.pairCodeShown
+import com.oneuibook.siren.next.desktop.design.TAG_MENU
+import com.oneuibook.siren.next.desktop.design.TAG_SWITCH
+import com.oneuibook.siren.next.desktop.link.PcLink
+import com.oneuibook.siren.next.desktop.shell.TAG_BAR
+import com.oneuibook.siren.next.desktop.shell.TAG_DEVICE
+import com.oneuibook.siren.next.spotify.Http
+import java.awt.EventQueue
+import java.io.File
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Siren 링크 where the user looks for it (12-24 "사이렌 커넥트 어디"): the device button in the play bar, and 설정 > 내 Siren 기기. */
+@OptIn(InternalComposeUiApi::class, ExperimentalComposeUiApi::class)
+class LinkScreenTest : PcWindowRig() {
+    private val wifi = Wifi()
+    override val net get() = wifi.net
+    private lateinit var other: PcApp
+
+    @After fun closeOther() { if (::other.isInitialized) other.close(); wifi.cut() }
+
+    private fun ui(f: () -> Unit) = EventQueue.invokeAndWait(f)
+
+    /** Another Siren of the user's with the same songs, which can be dialled as a phone can. */
+    private fun another() {
+        ui {
+            other = PcApp(File(dir, "other"), Http { _, _, _, _ -> error("no network") }, net = wifi.net, out = SongOut { rate, ahead, _ -> FakeOutput("other", rate, ahead) })
+            other.prefs.edit().putBoolean(PcLink.LISTEN, true).apply()
+            other.folders.load()
+            other.folders.useFolders(listOf(File(dir, "music").path))
+            // (each app that is made sets Windows' own)
+            SecureVault.seal = object : SecureVault.Seal { override fun seal(plain: String) = plain; override fun open(sealed: String) = sealed }
+            for (a in listOf(app, other)) { a.share.install(); a.link.install() }
+            other.link.setName("거실 태블릿")
+        }
+    }
+
+    private fun inMenu(words: String) = findAll(words = words).filter { r -> findAll(TAG_MENU).any { it.contains(r.center) } }
+    private fun pick(words: String) = inMenu(words).first().center.let { click(it.x, it.y) }
+
+    @Test fun `from the device button to a paired device, and the song there and back`() {
+        songs()
+        another()
+        ui { app.play.playLocal(app.library.songs.sortedBy { it.title }, 0) }
+        shot("link_bar", 0.6f)
+        press(TAG_DEVICE)
+        shot("link_menu_none", 0.6f)
+        assertEquals(1, inMenu(app.getString(R.string.link_title)).size)
+        pick(app.getString(R.string.pc_link_connect))
+        shot("link_page_off", 0.8f)
+        assertEquals(Route.Settings("link"), app.browse.stack().last())
+
+        find(TAG_SWITCH, app.getString(R.string.link_on)).center.let { click(it.x, it.y) }
+        shot("link_page_on", 0.8f)
+        assertTrue("the firewall is told of before anything is opened", findAll(words = app.getString(R.string.pc_link_show_note)).isNotEmpty())
+        assertTrue(wifi.announced(com.oneuibook.siren.next.core.ffi.Service.PAIRING).isEmpty())
+        ui { other.link.startPairing() }
+        val code = pairCodeShown((other.link.core.now().pairing as Pairing.Showing).code)
+        press(words = app.getString(R.string.link_code_digits))
+        write("a" + code)
+        shot("link_page_typed", 0.4f)
+        press(words = app.getString(R.string.link_connect))
+        shotUntil("link_page_paired") { findAll(words = "거실 태블릿").isNotEmpty() }
+        assertTrue(app.link.paired())
+
+        press(TAG_DEVICE)
+        shotUntil("link_menu") { inMenu("거실 태블릿").isNotEmpty() }
+        pick("거실 태블릿")
+        shotUntil("link_remote") { app.link.remote.on && parts(TAG_BAR).any { it.first == "거실 태블릿" } }
+        assertTrue(parts(TAG_BAR).toString(), app.link.remote.on)
+        assertEquals("노래 1", app.store.value.track!!.title)
+
+        press(TAG_DEVICE)
+        shot("link_menu_remote", 0.6f)
+        pick(app.getString(R.string.pc_this))
+        shotUntil("link_back") { !app.link.remote.on && parts(TAG_BAR).none { it.first == "거실 태블릿" } }
+        assertFalse(app.store.value.output.remote)
+        assertTrue(app.local.owns)
+    }
+
+    @Test fun `a code is shown here, and goes with the page`() {
+        ui { app.link.setOn(true); app.browse.open(Route.Settings("link")) }
+        shot("link_code_before", 0.6f)
+        press(words = app.getString(R.string.pc_link_show_do))
+        shot("link_code", 0.6f)
+        val code = (app.link.pairing.value as Pairing.Showing).code
+        assertTrue(findAll(words = pairCodeShown(code)).isNotEmpty())
+        ui { app.browse.back() }
+        shot("link_code_left", 0.6f)
+        assertEquals(Pairing.Idle, app.link.pairing.value)
+    }
+
+    @Test fun `with nothing here a device that plays is only driven, and the list says when it leaves`() {
+        songs()
+        another()
+        ui { other.link.startPairing(); app.link.join((other.link.core.now().pairing as Pairing.Showing).code) }
+        ui { other.play.playLocal(other.library.songs.sortedBy { it.title }, 1) }
+        val row = app.getString(R.string.pc_link_said, "거실 태블릿", "노래 2")
+        shotUntil("link_playing") { app.link.peers.value.any { it.title == "노래 2" } }
+        press(TAG_DEVICE)
+        shotUntil("link_playing_menu") { inMenu(row).isNotEmpty() }
+        ui { other.link.setOn(false) }
+        shotUntil("link_gone_menu") { inMenu(row).isEmpty() }
+        assertTrue(inMenu(app.getString(R.string.link_searching)).isNotEmpty())
+        ui { other.link.setOn(true) }
+        shotUntil("link_again_menu") { inMenu(row).isNotEmpty() }
+        pick(row)
+        shotUntil("link_driven") { app.link.remote.on && app.store.value.track?.title == "노래 2" }
+        assertTrue(other.local.owns && other.store.value.playback.playing)
+    }
+}

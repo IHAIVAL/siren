@@ -321,7 +321,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         else -> Glyph.SPEAKER
     }
 
-    override fun playFromQueue(i: Int) = play.playFromQueue(i)
+    override fun playFromQueue(i: Int) = link.jump(i)
     override fun queueLeft(): Int = if (link.remote.on) 0 else play.mixed.left
     override fun queueRemove(i: Int, t: Track) = play.mixed.remove(i, t.id)
     override fun queueMove(i: Int, t: Track, to: Int) = play.mixed.move(i, t.id, to)
