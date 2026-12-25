@@ -1,0 +1,53 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.9.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1904x1072 dp, 1904x1072 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 171, libraries 179, settings 1137, library 1207, players 1228, window 1710, own songs 1730, first page 1782 ms; classes read ahead: yes; the last to the first page: 1782 ms
+frames, one stays 15.6 ms on the screen:
+  page: 33 in 6 goes, middle 43.5, 95 % 169.5, longest 207.4 ms, 26 over 31.3 (thread held 0, made 6, drawn 20)
+  scroll: 253 in 6 goes, middle 27.5, 95 % 37.5, longest 71.2 ms, 84 over 31.3 (thread held 0, made 0, drawn 84)
+  still for 47 s: 230 frames; while a song played, 0 s: 0
+  the longest: 207.4 page (held 1.6, made 172.2, drawn 33.6), 169.3 page (held 2.3, made 153.4, drawn 13.6), 143.4 page (held 8.9, made 75.4, drawn 59.2), 131.0 page (held 0.7, made 6.4, drawn 123.8), 107.2 page (held 0.6, made 16.6, drawn 90.0)
+the window's thread was held over 50 ms while it started: 3 times, 1182 ms, longest 602 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms ComposeContainer.access$createComposeScene < CanvasLayersComposeScene_skikoKt.CanvasLayersComposeScene
+  30 ms MethodHandles.getDirectConstructor < DirectMethodHandle.makeAllocator
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms WWindowPeer.show < WWindowPeer.setIconImagesData
+  30 ms ShellKt.PcShell < MethodHandleNatives.resolve
+  30 ms MyMotionStore.<init>
+  30 ms BootstrapMethodInvoker.invoke < ConstantCallSite.<init>
+  30 ms SirenWindowKt.SirenWindow < ComposeSceneMediator.<clinit>
+  30 ms CancellableContinuationImpl.resumeWith < CancellableContinuationImpl.dispatchResume
+the window's thread was held over 50 ms since then: 16 times, 1641 ms, longest 244 ms
+  60 ms PcTray.icon < RandomAccessFile.writeBytes0
+  30 ms Operation.execute < LayoutNode.setCompositionLocalMap
+  30 ms ShellKt.gone < DirectMethodHandle.allocateInstance
+  30 ms GraphicsLayerOwnerLayer.getMatrix < Matrix.rotateZ
+  30 ms TableViewKt.TableRow < CompositionImpl.recordReadOf
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_phone_pause_now < Method.isCallerSensitive
+  30 ms ShellKt.gone < Managed.<init>
+  30 ms ShellKt.gone < MethodHandleNatives.resolve
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_play_phone < Frame.push
+  30 ms LyricsSideKt.LyricsSide
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+label: not tried
+touch: ok, 1 panes, window frame: own
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

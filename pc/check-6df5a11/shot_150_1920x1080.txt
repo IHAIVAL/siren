@@ -1,0 +1,53 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.9.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1270x715 dp, 1905x1073 px, scale 1.50, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 170, libraries 178, settings 1147, library 1231, players 1252, window 1718, own songs 1804, first page 1893 ms; classes read ahead: yes; the last to the first page: 1893 ms
+frames, one stays 15.6 ms on the screen:
+  page: 35 in 6 goes, middle 42.5, 95 % 179.0, longest 216.4 ms, 27 over 31.3 (thread held 1, made 7, drawn 19)
+  scroll: 259 in 6 goes, middle 30.0, 95 % 38.0, longest 53.5 ms, 91 over 31.3 (thread held 1, made 0, drawn 90)
+  still for 47 s: 229 frames; while a song played, 0 s: 0
+  the longest: 216.4 page (held 0.0, made 0.0, drawn 216.4), 178.6 page (held 76.6, made 32.9, drawn 69.2), 153.6 page (held 6.1, made 137.2, drawn 10.4), 147.2 page (held 1.3, made 100.6, drawn 45.3), 142.3 page (held 0.0, made 0.0, drawn 142.3)
+the window's thread was held over 50 ms while it started: 4 times, 1251 ms, longest 593 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  60 ms BuiltinClassLoader.loadClass < ClassLoader.findLoadedClass0
+  30 ms TopRowKt.TopRow < MethodType.checkPtypes
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms GlyphsKt.drawGlyph
+  30 ms PageHostKt.PageHost < Transition.animateTo$org_jetbrains_compose_animation_animation_core
+  30 ms ShellKt.gone < Float.equals
+  30 ms SirenWindowKt.SirenWindow < HashMap.newNode
+  30 ms DeskKt.<clinit>
+  30 ms PageHostKt.PageHost < AnimatedVisibilityKt.AnimatedEnterExitImpl
+the window's thread was held over 50 ms since then: 14 times, 1274 ms, longest 146 ms
+  30 ms ThisPcKt.ThisPcScreen < Pattern.match
+  30 ms UniffiRustCallStatus.<init> < Unsafe.getByte
+  30 ms LyricsViewKt.LyricsPage < MethodHandles.revealDirect
+  30 ms ImagesKt.rememberPicture < GapComposer.changed
+  30 ms CardsKt.Shelf < GlobalSnapshot._init_
+  30 ms LiveMark.draw < NodeCoordinator.head
+  30 ms DesignKt.Words < FixupList.endNodeInsert
+  30 ms DroppedKt.dropped < ColorStyle.getBrush
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms ShellKt.gone < SnapshotKt.resetGlobalSnapshotLocked
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+label: not tried
+touch: ok, 1 panes, window frame: own
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

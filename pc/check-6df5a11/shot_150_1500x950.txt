@@ -1,0 +1,53 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.9.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 990x628 dp, 1485x942 px, scale 1.50, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 177, libraries 183, settings 1135, library 1202, players 1228, window 1683, own songs 1769, first page 1859 ms; classes read ahead: yes; the last to the first page: 1859 ms
+frames, one stays 15.6 ms on the screen:
+  page: 54 in 8 goes, middle 32.5, 95 % 150.5, longest 218.2 ms, 29 over 31.3 (thread held 1, made 7, drawn 21)
+  scroll: 276 in 6 goes, middle 22.0, 95 % 34.0, longest 48.4 ms, 72 over 31.3 (thread held 1, made 0, drawn 71)
+  still for 57 s: 354 frames; while a song played, 0 s: 0
+  the longest: 218.2 page (held 0.0, made 0.0, drawn 218.2), 154.8 page (held 95.4, made 19.2, drawn 40.2), 150.5 page (held 0.0, made 0.0, drawn 150.5), 147.1 page (held 1.4, made 103.0, drawn 42.6), 114.7 page (held 0.8, made 51.5, drawn 62.4)
+the window's thread was held over 50 ms while it started: 4 times, 1229 ms, longest 577 ms
+  180 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms SirenWindowKt.SirenWindow < Class.isPrimitive
+  30 ms ShellKt.gone < Offset.equals
+  30 ms Touch.sceneOf$part
+  30 ms SlotWriter.startGroup < SlotWriter.dataIndex
+  30 ms Siren_desktopKt.takeFrame
+  30 ms MainKt.siren
+  30 ms Direct3DRenderer.drawFrame < Direct3DRenderer.initSwapChain
+  30 ms BootstrapMethodInvoker.invoke < InnerClassLambdaMetafactory.spinInnerClass
+  30 ms ShellKt.gone < TextStyleKt._nGetFontMetrics
+the window's thread was held over 50 ms since then: 16 times, 1202 ms, longest 129 ms
+  30 ms ShellKt.gone < MutableIntObjectMap.initializeStorage
+  30 ms TableViewKt.TableRow < RenderNodeKt.RenderNode_nEndRecording
+  30 ms KeptNode.onGloballyPositioned < CompositionLocalConsumerModifierNodeKt.currentValueOf
+  30 ms BIcons.render < PathBuilder.<init>
+  30 ms WholePlayerKt.Ground
+  30 ms LyricsAcc.breaksAnywhere < Character.<clinit>
+  30 ms LayoutModifierNodeCoordinator.placeAt < LookaheadCapablePlaceable.invalidateAlignmentLinesFromPositionChange
+  30 ms InvocationEvent.<init> < AccessController.getStackAccessControlContext
+  30 ms PlayBarKt.Controls < SlotWriter.insertSlots
+  30 ms ShellKt.gone < ParagraphStyle.setTextIndent
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+label: not tried
+touch: ok, 1 panes, window frame: own
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

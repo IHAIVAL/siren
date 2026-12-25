@@ -1,0 +1,53 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.9.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver; the card was lost 1 times: removed (0x887a0005)
+window: 1188x754 dp, 1485x943 px, scale 1.25, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 188, libraries 196, settings 1197, library 1261, players 1283, window 1738, own songs 1752, first page 1811 ms; classes read ahead: yes; the last to the first page: 1811 ms
+frames, one stays 15.6 ms on the screen:
+  page: 50 in 8 goes, middle 38.5, 95 % 156.5, longest 162.9 ms, 33 over 31.3 (thread held 0, made 8, drawn 25)
+  scroll: 286 in 6 goes, middle 19.0, 95 % 33.5, longest 64.5 ms, 70 over 31.3 (thread held 1, made 0, drawn 69)
+  still for 58 s: 365 frames; while a song played, 0 s: 0
+  the longest: 162.9 page (held 0.2, made 2.0, drawn 160.7), 158.6 page (held 0.9, made 63.6, drawn 94.0), 156.4 page (held 1.5, made 127.2, drawn 27.8), 147.2 page (held 0.5, made 1.0, drawn 145.7), 133.9 page (held 2.1, made 121.2, drawn 10.7)
+the window's thread was held over 50 ms while it started: 3 times, 1179 ms, longest 565 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms WheelKt.wheel < ConcurrentHashMap.get
+  30 ms ShellKt.gone < MethodType.checkPtypes
+  30 ms LockFreeLinkedListNode.addLast < Unsafe.putReferenceVolatile
+  30 ms ShellKt.gone < Placeable.place
+  30 ms SirenWindowKt.SirenWindow < SwingInteropContainer.<init>
+  30 ms MainKt.siren < ReentrantLock.lock
+  30 ms ColorKt.toArgb < Rgb.<init>
+  30 ms TextFieldDecoratorModifier.create < TextFieldDragAndDropNode_skikoKt.textFieldDragAndDropNode
+  30 ms WWindowPeer.show < WComponentPeer.pShow
+the window's thread was held over 50 ms since then: 16 times, 1528 ms, longest 281 ms
+  210 ms LostCard._init_ < DirectContextKt._nFlushAndSubmit
+  60 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms ShellKt.gone < FontMetrics.constructor
+  30 ms LyricsViewKt.LyricsPage < LambdaProxyClassArchive.findFromArchive
+  30 ms SkikoInside.anew < Direct3DRenderer.disposeDevice
+  30 ms HomePartsKt.Songs < MethodType.checkPtypes
+  30 ms LookaheadCapablePlaceable.placeChildren < RowMeasurePolicy.crossAxisSize
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms GraphicsLayer.configureOutlineAndClip < Outline.getPath
+  30 ms ShellKt.gone < SemanticsPropertiesKt.setTextSubstitution
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+label: not tried
+touch: ok, 1 panes, window frame: own
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none
