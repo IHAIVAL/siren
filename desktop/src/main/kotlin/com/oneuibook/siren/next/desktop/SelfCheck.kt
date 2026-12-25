@@ -501,6 +501,10 @@ class SelfCheck(private val app: PcApp, private val out: File) {
             app.forgetSaid()
             val t = thread(name = "siren-pick", isDaemon = true) { go() }
             delay(4000)
+            // (the first one took longer on a busy machine, 12-25, and what was pressed too early went nowhere: once it is there, Siren's
+            // own is no longer the one in front)
+            waitFor(30) { !t.isAlive || !window.isActive }
+            delay(500)
             screen("files_$what")
             if (!t.isAlive) { wrong += "files: no window for $what: ${app.said}"; return false }
             keys()
