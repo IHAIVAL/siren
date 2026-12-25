@@ -287,7 +287,7 @@ internal class TileGrow {
     /** How long after the tap the way that just began starts, and how far on it is from then on. */
     suspend fun look() {
         val id = record
-        if (id != 0L) withFrameNanos { FrameStats.moveStarted(id, it, (it - asked).coerceAtLeast(0L), had, hadMade) { ns -> Grow.share(ns / 1e9f) } }
+        if (id != 0L) withFrameNanos { FrameStats.moveStarted(id, it, (it - asked).coerceAtLeast(0L), had, hadMade, PageFlow.LIMIT_NS) { ns -> Grow.share(ns / 1e9f) } }
     }
 
     private companion object {

@@ -126,6 +126,8 @@ fun BottomBar(
     miniCovered: () -> Boolean = { false },
     /** A finger went down on the music bar, where it opens the player (not on ▶). */
     onMiniDown: () -> Unit = {},
+    /** That finger is gone again, whatever it did. */
+    onMiniUp: () -> Unit = {},
     /** How far the tabs have gone down out of the window under the player coming over it, 0..1 (read as the bar is drawn). */
     sink: () -> Float = { 0f },
     /** Not so while the player stands open over all of it: it stays made, and nothing is done for it. */
@@ -230,6 +232,7 @@ fun BottomBar(
     val areaNow = rememberUpdatedState(area)
     val showNow = rememberUpdatedState(miniShow)
     val downNow = rememberUpdatedState(onMiniDown)
+    val upNow = rememberUpdatedState(onMiniUp)
     val dragNow = rememberUpdatedState(onOpenDrag)
     val releaseNow = rememberUpdatedState(onOpenRelease)
     val view = androidx.compose.ui.platform.LocalView.current
@@ -280,7 +283,11 @@ fun BottomBar(
             awaitEachGesture {
                 downAt[0] = awaitFirstDown(requireUnconsumed = false).position
                 val x = downAt[0].x / density + areaNow.value.l; val y = downAt[0].y / density + areaNow.value.t
-                if (showNow.value > 0.5f && geoNow.value.mini?.let { x >= it.l && x < it.r && y in it.t..it.b } == true && !geoNow.value.onGlyph(x, y)) downNow.value()
+                if (showNow.value > 0.5f && geoNow.value.mini?.let { x >= it.l && x < it.r && y in it.t..it.b } == true && !geoNow.value.onGlyph(x, y)) {
+                    downNow.value()
+                    // (told after the tap and the drag have been)
+                    try { while (awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Final).changes.any { it.pressed }) { } } finally { upNow.value() }
+                }
             }
         }
         .pointerInput(Unit) {

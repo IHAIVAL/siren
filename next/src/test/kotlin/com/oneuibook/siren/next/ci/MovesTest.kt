@@ -46,10 +46,10 @@ class MovesTest {
         for (i in 301..303) frame(v(i))
         FrameStats.ended(c, v(303) + ms)
         val l = FrameStats.movesLine().lines()
-        assertEquals("  lyrics open x2: 10 frames, missed 3 (23.1 %), 2 in a row | $parts, worst 40.0 ms" +
+        assertEquals("  lyrics open x2: 10 frames, missed 3 (23.1 %), 2 in a row | $parts, worst 40.0 ms, over 50 ms 0" +
             " | line pictures 5, blurs 0 | web at work in 1 | 0.5 s after: 3 frames, late 1, over 2 refreshes 1, longest frame 12", l[1])
         assertEquals("    2 in a row 82 to 132 ms from its start, ended by frame 8, after frame 5", l[2])
-        assertEquals("  lyrics close x1: 4 frames, missed 0 (0.0 %), 0 in a row | $parts, worst 12.0 ms" +
+        assertEquals("  lyrics close x1: 4 frames, missed 0 (0.0 %), 0 in a row | $parts, worst 12.0 ms, over 50 ms 0" +
             " | line pictures 0, blurs 0 | web at work in 0 | 0.5 s after: 0 frames", l[3])
         val r = FrameStats.report(true)
         assertTrue(r, r.contains(l[1]) && r.contains("hidden web pages: none (open.spotify at work 0 times, 0.0 s)"))
@@ -70,7 +70,7 @@ class MovesTest {
             if (i == 0) { c.pages++; c.made++ }
             val a = FrameStats.began("page out of its tile", v(100 * i))
             // (a hundredth of the way a refresh; its first frame is the clock's own: nothing has moved in it)
-            FrameStats.moveStarted(a, v(100 * i + 1), way.first * ms, had, made) { ns -> Math.round(ns / every) / 100f }
+            FrameStats.moveStarted(a, v(100 * i + 1), way.first * ms, had, made, limit = 100 * ms) { ns -> Math.round(ns / every) / 100f }
             if (i == 1) c.pages++
             frame(v(100 * i + 1))
             for (k in 1 + way.second until 4 + way.second) frame(v(100 * i + k))
@@ -79,8 +79,8 @@ class MovesTest {
         // (of a movement over, or none: nothing)
         FrameStats.moveStarted(0L, 1L, ms) { 1f }; FrameStats.moveStarted(5L, 1L, ms) { 1f }
         val l = FrameStats.movesLine().lines()
-        assertEquals("  page out of its tile x3: 12 frames, missed 23 (65.7 %), 23 in a row | $parts, worst 12.0 ms" +
-            " | tap to start median 96, worst 173 ms, first shown at median 1, worst 24 %, pages made 1, again 1" +
+        assertEquals("  page out of its tile x3: 12 frames, missed 23 (65.7 %), 23 in a row | $parts, worst 12.0 ms, over 50 ms 0" +
+            " | tap to start median 96, worst 173 ms, at the limit 1, first shown at median 1, worst 24 %, pages made 1, again 1" +
             " | line pictures 0, blurs 0 | web at work in 0 | 0.5 s after: 0 frames", l[1])
         assertEquals("    23 in a row at 0 to 24 % of its way, ended by ?, after ?", l[2])
     }
@@ -102,6 +102,25 @@ class MovesTest {
         way(100, listOf(8, 9, 10), from = 109)
         assertEquals("    7 in a row before its way, ended by frame 8, after frame 21", FrameStats.movesLine().lines()[2])
         assertFalse("not started from rest: no tap, no first picture", "tap to start" in FrameStats.movesLine())
+    }
+
+    /** docs/STUTTER_ROUND3_PLAN.md U0: how many of a movement's frames were long ones, and what most of each went into. */
+    @Test fun theLongFramesAreCountedByKind() {
+        val t = 1_000_000_000L
+        val a = FrameStats.began("player close", t)
+        // (delay, input, anim, layout, draw, sync, issue, swap, gpu, total)
+        fun f(i: Int, vararg p: Long) = FrameStats.countMoves(t + (i * every).toLong(), p.map { it * ms }.toLongArray(), false)
+        f(1, 1, 0, 2, 1, 2, 1, 3, 0, 2, 12)
+        f(2, 2, 0, 2, 1, 2, 17, 93, 0, 9, 118)
+        f(3, 2, 0, 3, 1, 2, 1, 2, 95, 102, 107); f(4, 2, 0, 3, 1, 2, 1, 2, 3, 102, 60); f(5, 1, 0, 2, 1, 2, 1, 3, 70, 60, 80)
+        f(6, 60, 0, 2, 1, 2, 1, 3, 0, 2, 70)
+        f(7, 1, 9, 18, 5, 21, 1, 3, 0, 2, 58)
+        f(8, 1, 0, 40, 5, 4, 1, 3, 0, 2, 54)
+        // (as long as fifty is none over it)
+        f(9, 1, 0, 40, 1, 4, 1, 3, 0, 2, 50)
+        FrameStats.ended(a, t + (9 * every).toLong() + ms)
+        val l = FrameStats.movesLine().lines()[1]
+        assertTrue(l, l.contains(" ms, over 50 ms 7 (swap/gpu 3, anim 2, issue 1, delay 1) | line pictures"))
     }
 
     /** docs/PLAYER_STUTTER_PLAN.md P9: a frame in another movement is not one after this, and each comes after the one that ended last. */

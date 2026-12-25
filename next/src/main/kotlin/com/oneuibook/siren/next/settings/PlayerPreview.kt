@@ -48,6 +48,7 @@ import com.oneuibook.siren.next.ui.PlateauActions
 import com.oneuibook.siren.next.ui.PlayerAccent
 import com.oneuibook.siren.next.ui.StageBack
 import com.oneuibook.siren.next.ui.StageGround
+import com.oneuibook.siren.next.ui.StageNow
 import com.oneuibook.siren.next.ui.place
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -154,8 +155,8 @@ internal fun PlayerPreview(modifier: Modifier = Modifier, focus: Boolean = false
                     val back = rememberHazeState()
                     Box(Modifier.fillMaxSize().hazeSource(back)) {
                         StageBack(art, dark = dark)
-                        CoverStage(art, { lay.cover.offset(-o.l, -o.t) }, if (o.t <= 0.5f) win.insets.top else 0f,
-                            phone = lay.sheetTravel > 1f, mirror = lay.mirror, dark = dark, radius = lay.coverRadius)
+                        CoverStage(art, { lay.cover.offset(-o.l, -o.t) }, { StageNow(if (o.t <= 0.5f) win.insets.top else 0f,
+                            phone = lay.sheetTravel > 1f, mirror = lay.mirror, radius = lay.coverRadius) }, dark = dark)
                     }
                     val from = stringResource(R.string.strip_playing_from)
                     val playsFrom = s.context.name.ifEmpty { track.album }
@@ -166,10 +167,10 @@ internal fun PlayerPreview(modifier: Modifier = Modifier, focus: Boolean = false
                     val pl = lay.plateau
                     Box(Modifier.at(pl)) {
                         Plateau(s, LBox(0f, 0f, pl.w, pl.h), 0f, lay.form, label, Still, dark = dark, face = Looks.plateauFace,
-                            glow = Looks.plateauGlow, named = com.oneuibook.siren.next.ui.stripNamed(lay, playsFrom, label.name),
+                            glow = Looks.plateauGlow, named = com.oneuibook.siren.next.ui.stripNamed(playsFrom, label.name) { lay }(),
                             accent = PlayerAccent.animated(app.browse.app, Looks.plateauFace, dark, s.palette.corners.firstOrNull() ?: 0)) {
-                            StageGround(art, LBox(o.l - pl.l, o.t - pl.t, o.r - pl.l, o.b - pl.t), { lay.cover.offset(-pl.l, -pl.t) },
-                                phone = lay.sheetTravel > 1f, mirror = lay.mirror, dark = dark)
+                            StageGround(art, { LBox(o.l - pl.l, o.t - pl.t, o.r - pl.l, o.b - pl.t) }, { lay.cover.offset(-pl.l, -pl.t) }, dark) {
+                                StageNow(phone = lay.sheetTravel > 1f, mirror = lay.mirror) }
                         }
                     }
                 }

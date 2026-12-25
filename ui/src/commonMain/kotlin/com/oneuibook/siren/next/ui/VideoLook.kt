@@ -89,13 +89,14 @@ internal fun rememberVideoLook(videos: SongVideos, track: Track?, kind: WindowKi
  * [light] 0..1: how light it is behind them (⋮'s ink).
  */
 @Composable
-internal fun VideoChips(app: com.oneuibook.siren.next.SirenApp, look: VideoLook, wide: Boolean, end: Float, cy: Float, k: Float, light: Float) {
+internal fun VideoChips(app: com.oneuibook.siren.next.SirenApp, look: VideoLook, wide: Boolean, end: () -> Float, cy: () -> Float, k: () -> Float, light: Float) {
     val v = look.videos
     val there by animateFloatAsState(if (v.has(look.track)) 1f else 0f, tween(ClipShow.SWITCH_MS, easing = PlayerMotion.EASE), label = "videoChip")
-    val a = k * there
-    if (a <= 0.01f) return
+    val a = { k() * there }
+    val on by live { a() > 0.01f }
+    if (!on) return
     val bigK by animateFloatAsState(if (wide && look.wanted) 1f else 0f, tween(ClipShow.SWITCH_MS, easing = PlayerMotion.EASE), label = "bigChip")
-    Row(Modifier.place(com.oneuibook.siren.next.layout.Box(end - ROOM, cy - ROOM_H / 2f, end, cy + ROOM_H / 2f)).graphicsLayer { alpha = a },
+    Row(Modifier.goes { com.oneuibook.siren.next.layout.Box(end() - ROOM, cy() - ROOM_H / 2f, end(), cy() + ROOM_H / 2f) }.graphicsLayer { alpha = a() },
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
         if (bigK > 0.01f) Box(Modifier.graphicsLayer { alpha = bigK }) {
             Chip(stringResource(R.string.video_big), v.big, light = light, mark = "chip_big") { if (look.wanted) v.enlarge(!v.big) }

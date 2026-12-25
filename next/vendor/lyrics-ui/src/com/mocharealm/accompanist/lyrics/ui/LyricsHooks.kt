@@ -59,6 +59,8 @@ object LyricsHooks {
     @JvmField val rasterBytes = java.util.concurrent.atomic.AtomicLong()
     /** (Siren 2.0.3 R4) Line rasters evicted before they were ever drawn (made for nothing). */
     @JvmField val evictedUnused = java.util.concurrent.atomic.AtomicLong()
+    /** (Siren, 12-25) Times lines on screen gave way to the same lyrics laid out again with none of their pictures made: they blink. */
+    @JvmField val blanked = java.util.concurrent.atomic.AtomicLong()
     /** (Siren 3.15.0) Bytes of line pictures held now, all pages together. */
     @JvmField val heldBytes = java.util.concurrent.atomic.AtomicLong()
 

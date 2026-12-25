@@ -1,0 +1,78 @@
+@file:OptIn(androidx.compose.runtime.InternalComposeTracingApi::class)
+package com.oneuibook.siren.next.ui
+
+import androidx.compose.runtime.Composer
+import androidx.compose.runtime.CompositionTracer
+import org.junit.Assert.fail
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * docs/STUTTER_ROUND3_PLAN.md U1 (3.18.0's frame record: 29 to 39 % of the refreshes missed while the lyrics came and went,
+ * 5.5 ms of each frame in composition): the whole player was composed anew on every frame of the lyrics', the panel's and the
+ * full window's ways, some 350 to 500 composables each. Moving, it composes nothing; what turns on the way (a target reached,
+ * a part that comes in or is gone) does so once.
+ */
+abstract class ComposedRig : PlayerRig() {
+    private var count = 0
+    private var on = false
+
+    /** Composables a frame of the way [run] starts, from its first frame to well before its end. */
+    private fun composed(run: () -> Unit): List<Int> {
+        run()
+        val n = List(40) { count = 0; on = true; step(); on = false; count }
+        settle(60)
+        return n.subList(0, 23)
+    }
+
+    /**
+     * Way by way, there and back. The first round makes what is made once; a way is looked at again while what the lyrics
+     * library makes beside the screen's thread (its lines' pictures) still comes in on it.
+     */
+    protected fun ways(vararg ways: Pair<String, () -> Unit>) {
+        Composer.setTracer(object : CompositionTracer {
+            override fun isTraceInProgress() = on
+            override fun traceEventStart(key: Int, dirty1: Int, dirty2: Int, info: String) { count++ }
+            override fun traceEventEnd() {}
+        })
+        rest()
+        ways.forEach { (_, run) -> composed(run) }
+        val left = LinkedHashMap<String, List<Int>>()
+        for (round in 1..ROUNDS) {
+            rest(); left.clear()
+            ways.forEach { (name, run) -> composed(run).let { n -> println("$name $n"); if (n.sorted()[n.size / 2] > MOST || n.max() > LUMP) left[name] = n } }
+            if (left.isEmpty()) return
+        }
+        fail(left.entries.joinToString("\n") { (name, n) -> "$name composes $n a frame" })
+    }
+
+    /** Forty lines of a minute each: the sung line stays the same one while the ways are looked at. */
+    protected fun song(w: Float, h: Float) = open(40, w, h, 2.5f, at = 20 * 60_000L + 2_000, ms = 40 * 60_000L)
+
+    protected fun everyWay(): Array<Pair<String, () -> Unit>> = arrayOf(
+        "lyrics open" to { motion.toggleLyrics() }, "lyrics close" to { motion.toggleLyrics() },
+        "sheet up" to { motion.toggleSheet() }, "sheet down" to { motion.toggleSheet() },
+        "player close" to { motion.run(motion.open, 0f) }, "player open" to { motion.run(motion.open, 1f) })
+
+    private companion object { const val MOST = 4; const val LUMP = 300; const val ROUNDS = 3 }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class CiderMotionComposedCoverTest : ComposedRig() {
+    @Config(sdk = [35], qualifiers = "ko-w391dp-h960dp-400dpi")
+    @Test fun movingThePlayerComposesNothing() { drawn = false; song(391f, 960f); ways(*everyWay()) }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class CiderMotionComposedSplitTest : ComposedRig() {
+    @Config(sdk = [35], qualifiers = "ko-w800dp-h900dp-400dpi")
+    @Test fun besideThePagesAndOverTheWholeWindow() {
+        drawn = false; song(800f, 900f)
+        ways(*everyWay(), "to the full window" to { motion.run(motion.expand, 1f) }, "back beside the pages" to { motion.run(motion.expand, 0f) })
+    }
+}

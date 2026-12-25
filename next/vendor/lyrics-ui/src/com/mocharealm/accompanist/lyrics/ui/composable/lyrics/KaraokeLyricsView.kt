@@ -26,6 +26,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextMotion
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mocharealm.accompanist.lyrics.core.model.ISyncedLine
@@ -126,7 +127,10 @@ fun KaraokeLyricsView(
         val anchorOffset = when (anchor) {
             is LyricsAnchor.Fixed -> anchor.offset.coerceAtMost(maxHeight)
             is LyricsAnchor.Fraction -> maxHeight * anchor.fraction
+            is LyricsAnchor.Moving -> 0.dp
         }
+        val padding = if (anchor is LyricsAnchor.Moving) remember(anchor, maxHeight, keepAliveZone) { MovingPadding(anchor.offset, maxHeight, maxHeight + keepAliveZone) }
+            else PaddingValues(top = anchorOffset, bottom = maxHeight + keepAliveZone)
         val width = with(density) { (maxWidth - 32.dp).toPx() }.coerceAtLeast(1f)
         // (Siren 2.7.0: a scene replacing the one on screen (another size or width, same lyrics) first makes the rasters
         // of the lines from the first one shown down to the view's foot, as the texture warm-up would, so the lines
@@ -273,7 +277,7 @@ fun KaraokeLyricsView(
                 itemSpacing = itemSpacing,
                 scrollChain = scrollChain,
                 beyondBounds = keepAliveZone,
-                contentPadding = PaddingValues(top = anchorOffset, bottom = maxHeight + keepAliveZone),
+                contentPadding = padding,
                 modifier =
                     Modifier.fillMaxSize()
                         .then(followModifier)
@@ -405,4 +409,12 @@ internal suspend fun warmShownLines(
     }
     next.resources.warm(out)
     for (line in out) next.resources.prepareRaster(line)
+}
+
+/** (Siren) The list's padding for a [LyricsAnchor.Moving]: [top], no more than [most], read by the list as it measures. */
+private class MovingPadding(private val top: () -> Dp, private val most: Dp, private val bottom: Dp) : PaddingValues {
+    override fun calculateTopPadding() = top().coerceAtMost(most)
+    override fun calculateBottomPadding() = bottom
+    override fun calculateLeftPadding(layoutDirection: LayoutDirection) = 0.dp
+    override fun calculateRightPadding(layoutDirection: LayoutDirection) = 0.dp
 }
