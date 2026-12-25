@@ -19,6 +19,7 @@ mod place;
 mod pointer;
 #[cfg(any(windows, test))]
 mod ring;
+mod seen;
 mod shell;
 mod soloist;
 mod taskbar;
