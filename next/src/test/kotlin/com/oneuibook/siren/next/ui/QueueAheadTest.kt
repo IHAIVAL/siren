@@ -63,6 +63,8 @@ import java.util.concurrent.Executors
 @Config(sdk = [35], qualifiers = "ko-w391dp-h960dp-mdpi")
 class QueueAheadTest {
     private val made = HashMap<String, Int>()
+    /** What is being composed, the innermost last. */
+    private val under = ArrayList<String>()
     private lateinit var app: SirenApp
     private lateinit var act: ComponentActivity
     private lateinit var motion: PlayerMotion
@@ -75,11 +77,17 @@ class QueueAheadTest {
     private fun lay() { root(act.window.decorView)?.measureAndLayoutForTest() }
     @After fun quiet() = trace(false)
 
-    private fun trace(on: Boolean) = Composer.setTracer(object : CompositionTracer {
+    private fun trace(on: Boolean) = under.clear().also { Composer.setTracer(object : CompositionTracer {
         override fun isTraceInProgress() = on
-        override fun traceEventStart(key: Int, dirty1: Int, dirty2: Int, info: String) { info.substringBefore(" (").substringAfterLast('.').let { made[it] = (made[it] ?: 0) + 1 } }
-        override fun traceEventEnd() {}
-    })
+        override fun traceEventStart(key: Int, dirty1: Int, dirty2: Int, info: String) {
+            val what = info.substringBefore(" (").substringAfterLast('.')
+            made[what] = (made[what] ?: 0) + 1
+            // (each row's body asks for its grip's words once, and nothing else in its file asks for any)
+            if (what == "stringResource" && under.lastOrNull()?.contains("(QueueRows.kt") == true) made[ROW] = (made[ROW] ?: 0) + 1
+            under += info
+        }
+        override fun traceEventEnd() { under.removeLastOrNull() }
+    }) }
 
     private fun open(rows: List<Track>, win: WindowSpec = WindowSpec(391f, 960f, Insets(top = 30f, bottom = 16f), density = 1f)) {
         app = (RuntimeEnvironment.getApplication() as SirenApp).also { it.noSession = true }
@@ -170,7 +178,6 @@ class QueueAheadTest {
         assertTrue("the new queue at once: ${texts()}", "새 0" in texts() && texts().none { it.startsWith("다음 ") })
         frames(1500)
         val top = topOf("새 0")
-        val fifth = topOf("새 5")
         val y = 700f
         val t0 = android.os.SystemClock.uptimeMillis()
         fun touch(a: Int, at: Float, dt: Long) = act.window.decorView.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0 + dt, a, 200f, at, 0))
@@ -178,7 +185,7 @@ class QueueAheadTest {
         for (i in 1..10) { touch(android.view.MotionEvent.ACTION_MOVE, y - 30f * i, 16L * i); frames(16) }
         touch(android.view.MotionEvent.ACTION_UP, y - 300f, 200)
         frames(1200)
-        assertTrue("scrolled: ${topOf("새 5")} from $fifth", topOf("새 5") < fifth - 100f)
+        assertTrue("scrolled: ${texts()}", "새 0" !in texts() && texts().any { it.startsWith("새 ") })
         motion.toggleSheet(); frames(1500)
         assertTrue("gone", texts().none { it.startsWith("새 ") })
         motion.toggleSheet(); frames(1500)
@@ -197,8 +204,7 @@ class QueueAheadTest {
         var all = 0; var most = 0; var ms = 0.0
         repeat(400) {
             val t = System.nanoTime()
-            // (each row's body asks for its grip's words once)
-            val f = frame()["stringResource"] ?: 0
+            val f = frame()[ROW] ?: 0
             ms = maxOf(ms, (System.nanoTime() - t) / 1e6)
             all += f; most = maxOf(most, f)
         }
@@ -219,4 +225,6 @@ class QueueAheadTest {
         assertTrue("$all rows, $most in one frame", all <= 4 * QueueAhead.SCREEN && most <= 2 * QueueAhead.SCREEN)
         assertTrue("${rows()}", rows().size in 8..20)
     }
+
+    private companion object { const val ROW = "a row of the queue" }
 }
