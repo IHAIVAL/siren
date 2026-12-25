@@ -142,15 +142,15 @@ class SmallMotionShareTest : SmallMotionRig() {
         start()
         at(0f); app.browse.select(Tab.HOME); settle(900)
         val t = app.store.value.track!!
-        val lines = List(9) { i -> ShareLine("line $i of the song", if (i % 2 == 0) "그 $i 번째 줄" else null) }
+        val lines = List(11) { i -> ShareLine("line $i of the song", if (i % 2 == 0) "그 $i 번째 줄" else null) }
         app.sharing = ShareJob(t.title, t.artist, t.artUrl, t, lines, 3); settle(900)
         assertEquals(listOf("3"), on(TAG_SHARE_LINE))
-        // lines apart from each other, at most five; one more is not taken, one off and there is room again
-        for (i in listOf(0, 1, 5, 7)) hit("$TAG_SHARE_LINE:$i", 200)
-        assertEquals(listOf("0", "1", "3", "5", "7"), on(TAG_SHARE_LINE))
+        // lines apart from each other, at most eight; one more is not taken, one off and there is room again
+        for (i in listOf(0, 1, 4, 5, 7, 8, 9)) hit("$TAG_SHARE_LINE:$i", 200)
+        assertEquals(listOf("0", "1", "3", "4", "5", "7", "8", "9"), on(TAG_SHARE_LINE))
         hit("$TAG_SHARE_LINE:6", 200)
-        assertEquals(listOf("0", "1", "3", "5", "7"), on(TAG_SHARE_LINE))
-        for (i in listOf(0, 1, 3)) hit("$TAG_SHARE_LINE:$i", 200)
+        assertEquals(listOf("0", "1", "3", "4", "5", "7", "8", "9"), on(TAG_SHARE_LINE))
+        for (i in listOf(0, 1, 3, 4, 8, 9)) hit("$TAG_SHARE_LINE:$i", 200)
         hit("$TAG_SHARE_LINE:2", 200)
         assertEquals(listOf("2", "5", "7"), on(TAG_SHARE_LINE))
         hit(TAG_SHARE_NEXT); drawn()

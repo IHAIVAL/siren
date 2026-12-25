@@ -15,13 +15,14 @@ import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
  * When what happens on a moving picture (docs/SHARE_MOTION_PLAN.md §2), s: the still picture, its lines going dim, each
  * line sung in turn, all of them whole again, the still picture. A line takes its own time in the song, its letters filled
- * as they are sung there, but no less than [SHORT] and no more than [LONG], and all of them together [ALL] at most; without
+ * as they are sung there, but no less than [SHORT] and no more than [LONG], and all of them together [ALL] at most, or [EACH] a line where that is more; without
  * times its letters fill evenly. Pure.
  */
 class ShareTimes(lines: List<ShareLine>) {
@@ -40,7 +41,7 @@ class ShareTimes(lines: List<ShareLine>) {
             l.sung?.takeIf { s -> s.spans.last().endMs > s.startMs }?.let { s -> ((s.spans.last().endMs - s.startMs) / 1000f).coerceIn(SHORT, LONG) }
                 ?: (letters(l.text, l.text.length) * LETTER).coerceIn(PLAIN_SHORT, PLAIN_LONG)
         }
-        val k = min(1f, ALL / own.sum().coerceAtLeast(0.001f))
+        val k = min(1f, max(ALL, own.size * EACH) / own.sum().coerceAtLeast(0.001f))
         secs = FloatArray(own.size) { own[it] * k }
         from = FloatArray(own.size)
         var t = HEAD + DOWN
@@ -104,6 +105,7 @@ class ShareTimes(lines: List<ShareLine>) {
         const val SHORT = 1.2f
         const val LONG = 4.5f
         const val ALL = 12f
+        const val EACH = 2.4f
         /** Lyrics without times: a letter's, and a line's at least and at most. */
         const val LETTER = 0.14f
         const val PLAIN_SHORT = 1.6f
