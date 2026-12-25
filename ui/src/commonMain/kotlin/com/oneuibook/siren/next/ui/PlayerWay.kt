@@ -54,9 +54,9 @@ internal class OpenSteps(way: State<PlayerLayout>, open: () -> Float, win: Windo
 }
 
 /**
- * Whether nobody can see what is composed here: the shut player, which stays made under the window's foot, or its block under
- * the sheet at its second rest. What moves by itself there rests then (12-25, battery: a song playing on asked for a frame at
- * every refresh of the screen for the shut player's bar, wave and lyric line).
+ * Whether nobody can see what is composed here: the shut player, which stays made under the window's foot. What moves by itself
+ * there rests then (12-25, battery: a song playing on asked for a frame at every refresh of the screen for the shut player's
+ * bar, wave and lyric line).
  */
 internal val LocalUnseen = androidx.compose.runtime.staticCompositionLocalOf<() -> Boolean> { { false } }
 

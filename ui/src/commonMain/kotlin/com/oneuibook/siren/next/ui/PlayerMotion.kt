@@ -34,12 +34,6 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     val lyrics = way(0f)
     val sheet = way(0f)
 
-    /**
-     * The queue / info sheet, up, on to its second rest under the status bar (docs/CIDER_MOTION_PLAN.md 8-4): one more swipe up
-     * from the first, one more down or a Back to it again. It goes back to 0 with the sheet ([run]).
-     */
-    val tall = way(0f)
-
     /** The tablet's second pane: out past the right edge → a third of the window (old pane2K). */
     val pane2 = way(0f)
 
@@ -47,8 +41,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     val controls = Animatable(1f)
 
     val progress: Progress get() = Progress(open.value.coerceIn(0f, 1f), expand.value.coerceIn(0f, 1f), lyrics.value.coerceIn(0f, 1f),
-        sheet.value.coerceIn(0f, 1f), pane2.value.coerceIn(0f, 1f), controls.value.coerceIn(0f, 1f),
-        tall.value.coerceIn(0f, 1f))
+        sheet.value.coerceIn(0f, 1f), pane2.value.coerceIn(0f, 1f), controls.value.coerceIn(0f, 1f))
 
     /**
      * The controls to [to]: away in [CONTROLS_OUT_MS], back in [CONTROLS_IN_MS] (plan B2). [overVideo]: over a video in the
@@ -67,8 +60,6 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
      * it from rest, the player itself once its pictures are made ([ready]).
      */
     fun run(a: Animatable<Float, *>, to: Float, velocity: Float? = null): kotlinx.coroutines.Job {
-        // (the sheet let down from its second rest goes all the way at once)
-        if (a === sheet && to <= 0f && tall.targetValue > 0f) scope.launch { go(tall, 0f) }
         if (held === a) held = null
         val asked = clock()
         return scope.launch { go(a, to, velocity, asked) }
@@ -140,7 +131,6 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
         return when {
             a === lyrics -> way("lyrics", "open", "close")
             a === sheet -> way("panel", "up", "down")
-            a === tall -> way("panel's second rest", "up", "down")
             a === expand -> way("whole window", "in", "out")
             a === pane2 -> way("second pane", "in", "out")
             else -> way("player", "open", "close")
@@ -168,7 +158,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
         }
     }
 
-    private fun springOf(a: Animatable<Float, *>) = if (a === sheet || a === tall || a === lyrics) PANEL_SPRING else PLAYER_SPRING
+    private fun springOf(a: Animatable<Float, *>) = if (a === sheet || a === lyrics) PANEL_SPRING else PLAYER_SPRING
 
     // What a finger has hold of, and where the finger has it. The value itself follows a little later ([dragTo]'s launch):
     // when a frame is late, the last moves and the lift come in together, and the value is still where it was before them
@@ -380,17 +370,14 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
      */
     fun toggleSheet() {
         if (pick(Panel.QUEUE) || besideInFull(Panel.QUEUE)) return
-        if (sheet.targetValue > 0.5f) { if (info) info = false else lower(); return }
+        if (sheet.targetValue > 0.5f) { if (info) info = false else run(sheet, 0f); return }
         queueUp()
     }
-
-    /** The sheet one rest down: from the second to the first, from there shut. */
-    private fun lower() { if (tall.targetValue > 0f) run(tall, 0f) else run(sheet, 0f) }
 
     /** The strip beside its text (old toggleSheet): up with the queue; up already, with either, down. */
     fun sheetUpOrDown() {
         if (pick(Panel.QUEUE)) return
-        if (sheet.targetValue > 0.5f) { lower(); return }
+        if (sheet.targetValue > 0.5f) { run(sheet, 0f); return }
         queueUp()
     }
 
@@ -445,13 +432,13 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     val inner: Boolean get() = second != null || sheet.targetValue > 0f || lyrics.targetValue > 0f
 
     /**
-     * Old NowPlaying.backStep: the second pane, the sheet (one rest down, the song info over the queue first), the lyrics. It comes
+     * Old NowPlaying.backStep: the second pane, the sheet (the song info over the queue first), the lyrics. It comes
      * before the pages' own Back (b32, user "가사에서 뒤로 가기 하고 싶은데 설정만 뒤로 가짐": in the split, with Settings
      * open beside the lyrics, Back went through Settings' pages and never reached the lyrics).
      */
     fun backStep(): Boolean = when {
         second != null -> { closeSecond(); true }
-        sheet.targetValue > 0f -> { if (onePane && info && infoOverQueue) info = false else lower(); true }
+        sheet.targetValue > 0f -> { if (onePane && info && infoOverQueue) info = false else run(sheet, 0f); true }
         lyrics.targetValue > 0f -> { runLyrics(0f); true }
         else -> false
     }

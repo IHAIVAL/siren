@@ -121,15 +121,6 @@ data class PlayerLayout(
     /** How far the sheet's head rises (old travel = stripTop − sheetTop), dp; 0 where the queue opens in a column. */
     val sheetTravel: Float = 0f,
     /**
-     * How far the sheet, once up, goes on up to its second rest under the status bar (dp; Progress.tall), 0 where there is
-     * none; [headUp]: how much of that it has gone. It comes over the player's block and the cover, which stay where they
-     * are (measured on the user's recording of Cider, 12-23).
-     */
-    val tallTravel: Float = 0f,
-    val headUp: Float = 0f,
-    /** The sheet's face starts this far over the strip: at the second rest it has the whole pane, the status bar's place too. */
-    val faceOver: Float = 0f,
-    /**
      * The tablet's full window on its side (old tabletFull, user 12-03 16:35): a second pane right of the first, a third
      * of the window (old pane2Rect), shown by [pane2Alpha]. The first is [lyrics] or [sheetPanel].
      */
@@ -187,13 +178,6 @@ data class PlayerLayout(
 
     /** Where a video's picture stands: round [cover], its middle square ([VideoPlace]); the cover itself where none shows. */
     val picture: Box get() = VideoPlace.picture(cover, shape)
-
-    /**
-     * Where the sheet's list is laid out: one size at both rests, so between them it is only moved; at the lower one its
-     * foot, [listUnder] tall, is under the pane's.
-     */
-    val sheetList: Box get() = sheetPanel.copy(b = sheetPanel.b + listUnder)
-    val listUnder: Float get() = maxOf(0f, tallTravel - headUp)
 
     /**
      * Where a Canvas clip may stand (2.0.0 b68 V1, user "침범시발 침범"): the stage without its melt. The melt is the
@@ -530,7 +514,6 @@ object Layout {
                 Ghost(Ghost.Part.CHIPS, b.chips, b.chipsAlpha * fadeIn(e)).takeIf { it.alpha > 0f },
             ),
             mini = lerp(a.mini, b.mini, e), sheetTravel = lerp(a.sheetTravel, b.sheetTravel, e),
-            tallTravel = lerp(a.tallTravel, b.tallTravel, e), headUp = lerp(a.headUp, b.headUp, e), faceOver = lerp(a.faceOver, b.faceOver, e),
             sheetPanel = lerp(a.sheetPanel, b.sheetPanel, e),
             pane2 = b.pane2, pane2Chips = b.pane2Chips, pane2Alpha = if (e >= 1f) b.pane2Alpha else 0f,
             stage = if (a.stage == null && b.stage == null) null else lerp(a.stage ?: a.pane, b.stage ?: b.pane, e),
@@ -739,15 +722,12 @@ object Layout {
         // as large as it is and as wide, its text on the title's edge; was: it faded, a small one-line copy in the block)
         val raised = r.preview.offset(mini.l + PlateauRows.PAD - r.preview.l, mini.t + PlateauRows.MINI_LYRIC - r.preview.b)
         val stripUp = r.strip.offset(0f, head - r.strip.t)
-        // (docs/CIDER_MOTION_PLAN.md 8-4: pulled up once more, the head goes on to just under the status bar, over the block)
-        val tallTravel = maxOf(0f, head - (top + PlateauRows.SHEET_TALL_TOP))
-        val headUp = tallTravel * p.tall
         // (P5: the queue raised from the lyrics page rises from the lowered strip)
         val stripLy = r.strip.offset(0f, drop)
-        val strip = lerp(stripLy, stripUp.offset(0f, -headUp), s)
+        val strip = lerp(stripLy, stripUp, s)
         // (docs/CIDER_MOTION_PLAN.md 6: one size all the way, hanging from the sheet's head, so the list is laid out once and only moved.
         // Was: from the pane's foot up, growing, laid out again on every frame)
-        val sheetPanel = Box(pane.l, strip.b, pane.r, strip.b + pane.b - stripUp.b + headUp)
+        val sheetPanel = Box(pane.l, strip.b, pane.r, strip.b + pane.b - stripUp.b)
         return PlayerLayout(
             kind = kind, pages = null, pane = pane, band = null, handle = null,
             // (the small cover beside the title is a square again)
@@ -758,7 +738,6 @@ object Layout {
             lyricsSp = if (likeFull) LyricsLook.bigSp(win.w / 2f - 16f) else LyricsLook.SP,
             lyricsAnchor = anchorY - lyricsBox.t, coverRadius = THUMB_R * l,
             chips = chips, mini = mini, sheetPanel = sheetPanel, sheetTravel = stripLy.t - stripUp.t,
-            tallTravel = tallTravel, headUp = headUp, faceOver = (top + PlateauRows.SHEET_TALL_TOP - pane.t) * p.tall,
             // (b105, "가사화면에서 스크롤 업 했을때 겹침": the small plateau goes up to where the header row is, so the
             // header and the small cover leave with the sheet coming up, as ⋮ does)
             header = Box(thumb.r + 14f, thumb.t, more.l - 2f, thumb.b), headerAlpha = fadeIn(l) * (1f - s), chipsAlpha = fadeIn(l),

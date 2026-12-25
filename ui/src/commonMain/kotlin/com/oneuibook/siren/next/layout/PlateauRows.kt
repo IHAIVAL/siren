@@ -647,8 +647,6 @@ object PlateauRows {
      */
     const val SHEET_SHARE = 0.32f
     const val SHEET_TOP = 156f
-    /** ... and pulled up once more this far under the status bar, over the block (docs/CIDER_MOTION_PLAN.md 8-4). */
-    const val SHEET_TALL_TOP = 8f
     /** The row's middle in the raised block (old cRowCy = top + 82). */
     const val MINI_ROW = 82f - MINI_TOP
     /**
