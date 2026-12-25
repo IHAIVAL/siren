@@ -1,0 +1,58 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.10.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1524x858 dp, 1905x1073 px, scale 1.25, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 132, libraries 138, settings 982, library 1047, players 1087, window 1571, own songs 1595, first page 1649 ms; classes read ahead: yes; the last to the first page: 1649 ms
+frames, one stays 15.6 ms on the screen:
+  page: 32 in 6 goes, middle 51.0, 95 % 158.0, longest 167.4 ms, 32 over 31.3 (thread held 1, made 4, drawn 27)
+  scroll: 164 in 6 goes, middle 42.0, 95 % 57.5, longest 86.3 ms, 144 over 31.3 (thread held 0, made 0, drawn 144)
+  still for 46 s: 212 frames; while a song played, 0 s: 0
+  the longest: 167.4 page (held 2.2, made 131.4, drawn 33.8), 157.5 page (held 1.8, made 124.0, drawn 31.7), 129.5 page (held 83.8, made 13.5, drawn 32.1), 128.9 page (held 0.4, made 1.3, drawn 127.1), 126.5 page (held 4.0, made 77.6, drawn 44.9)
+the window's thread was held over 50 ms while it started: 3 times, 1143 ms, longest 615 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  60 ms InnerClassLambdaMetafactory.buildCallSite < LambdaProxyClassArchive.findFromArchive
+  30 ms PageKt.melt < GraphicsLayer.record
+  30 ms BuiltinClassLoader.loadClass < ClassLoader.findLoadedClass0
+  30 ms BytecodeDescriptor.unparseMethod < Class.isHidden
+  30 ms MainKt.siren < URLClassPath.getBytes
+  30 ms SirenWindowKt.SirenWindow < Class.getDeclaredMethods0
+  30 ms WindowFrame.tell
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms ShellKt.Root < Stack.push
+the window's thread was held over 50 ms since then: 14 times, 1305 ms, longest 163 ms
+  30 ms ShellKt.gone < ParagraphBuilder.pushStyle
+  30 ms uniffiCallbackInterfacePlayShell.callback
+  30 ms LayoutNode.attach$org_jetbrains_compose_ui_ui < LayoutNode.attach$org_jetbrains_compose_ui_ui
+  30 ms ShellKt.gone < SpanStyle.getBrush
+  30 ms PageKt.melt < SkiaBackedCanvas.clipRect
+  30 ms Glyphs.render < PathBuilderKt.PathBuilder_nMake
+  30 ms DroppedKt.dropped < BorderLogicKt.access$shrink
+  30 ms LyricsSideKt.LyricsSide
+  30 ms ShellKt.gone < Unsafe.allocateInstance
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_phone_pause_now < Type.getReturnTypeOffset
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 88, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, the last cover that does not move: album: written down as none
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

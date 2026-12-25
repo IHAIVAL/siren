@@ -1,0 +1,58 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.10.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1524x858 dp, 1905x1073 px, scale 1.25, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 143, libraries 147, settings 1006, library 1068, players 1110, window 1568, own songs 1597, first page 1650 ms; classes read ahead: yes; the last to the first page: 1650 ms
+frames, one stays 15.6 ms on the screen:
+  page: 36 in 6 goes, middle 36.0, 95 % 162.5, longest 168.0 ms, 27 over 31.3 (thread held 1, made 6, drawn 20)
+  scroll: 267 in 6 goes, middle 27.5, 95 % 36.0, longest 86.8 ms, 83 over 31.3 (thread held 0, made 0, drawn 83)
+  still for 44 s: 218 frames; while a song played, 0 s: 1
+  the longest: 168.0 page (held 0.5, made 5.9, drawn 161.6), 162.1 page (held 1.3, made 125.1, drawn 35.8), 143.3 page (held 1.9, made 128.9, drawn 12.5), 124.2 page (held 5.5, made 73.4, drawn 45.3), 122.3 page (held 81.9, made 20.1, drawn 20.3)
+the window's thread was held over 50 ms while it started: 3 times, 1153 ms, longest 582 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms FieldsKt.Field < BasicTextFieldKt.BasicTextField
+  30 ms WToolkit.createCanvas < WCanvasPeer.create
+  30 ms OpenReader.newNonce < VarHandleByteArrayAsInts.get
+  30 ms DesignKt.ink < LineHeightStyle.<clinit>
+  30 ms SideMenuKt.SideMenu < SnapshotKt.notifyWrite
+  30 ms HomeScreenKt.HomeScreen < MethodHandleNatives.resolve
+  30 ms MakingKt.makeCanvas < Object.clone
+  30 ms UniffiVTableCallbackInterfaceAccountListener.<init> < Class.forName0
+  30 ms Direct3DRenderer.drawFrame < Direct3DRenderer.initSwapChain
+the window's thread was held over 50 ms since then: 12 times, 1082 ms, longest 182 ms
+  60 ms ShellKt.gone < ParagraphKt._nGetLineMetrics
+  30 ms BIcons.render < CanvasKt._nDrawOval
+  30 ms CoverStageKt.StageBack < MethodHandleNatives.resolve
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_play_phone < ClassLoader.defineClass0
+  30 ms ShellKt.gone < SlotWriter.slotIndex
+  30 ms ShellKt.gone < LambdaProxyClassArchive.findFromArchive
+  30 ms LazyLayoutItemContentFactoryKt.access$SkippableItem < SaveableStateHolderImpl.SaveableStateProvider
+  30 ms ShellKt.gone < ParagraphTextForegroundStyle.access$getUnspecified$cp
+  30 ms Operations.executeAndFlushAllPendingOperations < SlotWriter.updateNode
+  30 ms GraphicsLayer.configureOutlineAndClip < RoundRect.getLeft
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 88, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, the last cover that does not move: album: written down as none
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

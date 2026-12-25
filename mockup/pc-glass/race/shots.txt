@@ -1,0 +1,7 @@
+screen to 1920x1080: said 0
+old 1: ended with 0 after 72 s
+new 1: ended with 0 after 75 s
+old 2: ended with 0 after 72 s
+new 2: ended with 0 after 72 s
+old 3: ended with 0 after 72 s
+new 3: ended with 0 after 72 s

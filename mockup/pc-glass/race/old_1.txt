@@ -1,0 +1,58 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.10.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver; the card was lost 1 times: removed (0x887a0005)
+window: 1524x858 dp, 1905x1073 px, scale 1.25, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 158, libraries 165, settings 1223, library 1286, players 1326, window 1861, own songs 1899, first page 1955 ms; classes read ahead: yes; the last to the first page: 1955 ms
+frames, one stays 15.6 ms on the screen:
+  page: 35 in 6 goes, middle 46.0, 95 % 183.0, longest 191.1 ms, 27 over 31.3 (thread held 0, made 7, drawn 20)
+  scroll: 267 in 6 goes, middle 24.5, 95 % 35.5, longest 62.3 ms, 75 over 31.3 (thread held 0, made 0, drawn 75)
+  still for 45 s: 218 frames; while a song played, 0 s: 0
+  the longest: 191.1 page (held 1.3, made 150.4, drawn 39.4), 182.5 page (held 0.0, made 0.0, drawn 182.5), 179.9 page (held 0.6, made 14.5, drawn 164.8), 157.2 page (held 2.1, made 142.2, drawn 12.9), 154.2 page (held 0.4, made 1.2, drawn 152.7)
+the window's thread was held over 50 ms while it started: 3 times, 1366 ms, longest 660 ms
+  180 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  90 ms Actuals_awtKt.makeDefaultRenderFactory < Direct3DRenderer.createDirectXDevice
+  60 ms BuiltinClassLoader.loadClass < ClassLoader.findLoadedClass0
+  30 ms Component.calculateCurrentShape < Thread.holdsLock
+  30 ms LiveMark.<init> < SnapshotId_jvmKt.toSnapshotId
+  30 ms RustBuffer.<init> < ConstantPool.getUTF8At0
+  30 ms BufferedChannel.prepareReceiverForSuspension < CancellableContinuationImpl.get_decisionAndIndex$volatile$FU
+  30 ms UniffiVTableCallbackInterfaceSiteListener.<init> < Unsafe.allocateInstance
+  30 ms SirenWindowKt.SirenWindow < StrikeCache.initStatic
+  30 ms SirenWindowKt.SirenWindow < WindowsNativeDispatcher.FindClose
+the window's thread was held over 50 ms since then: 15 times, 1694 ms, longest 363 ms
+  270 ms LostCard._init_ < DirectContextKt._nFlushAndSubmit
+  120 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms PageKt.melt_RPmYEkk < RenderNodeKt.RenderNode_nEndRecording
+  30 ms UniffiLib.uniffi_siren_ffi_fn_method_playbrain_play_phone < ClassLoader.defineClass0
+  30 ms SkikoInside.anew < Direct3DRenderer.createDirectXDevice
+  30 ms BytecodeDescriptor.unparseSig < Class.initClassName
+  30 ms InvocationEvent.<init> < AccessController.getStackAccessControlContext
+  30 ms ShellKt.gone < SkikoParagraph.getEllipsis
+  30 ms TransitionKt.createChildTransitionInternal < SnapshotStateListKt.access$getSync$p
+  30 ms ShellKt.gone < IntSizeKt.toSize
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 88, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, the last cover that does not move: album: written down as none
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none
