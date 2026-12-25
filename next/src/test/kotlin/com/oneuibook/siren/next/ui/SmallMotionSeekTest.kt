@@ -37,7 +37,7 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w411dp-h891dp-xhdpi")
-class SeekPullTest {
+class SmallMotionSeekTest {
     @Before fun pace() { Frames.fresh(); Frames.pace() }
 
     private val sought = ArrayList<Long>()

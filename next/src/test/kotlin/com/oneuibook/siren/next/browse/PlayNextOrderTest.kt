@@ -5,6 +5,7 @@ import android.os.Looper
 import com.oneuibook.siren.next.PlayActions
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.local.LocalSong
+import com.oneuibook.siren.next.output.FakeWired
 import com.oneuibook.siren.next.playback.PlaybackService
 import com.oneuibook.siren.next.ytm.Ytm
 import com.oneuibook.siren.next.ytm.YtmItem
@@ -33,6 +34,7 @@ class PlayNextOrderTest {
     private fun next() = app.store.value.upNext.map { it.title }
 
     @Before fun plays() {
+        FakeWired.ownSessions()
         shadowOf(app).declareComponentUnbindable(ComponentName(app, PlaybackService::class.java))
         app.play.playLocal(listOf("1", "2", "3").map { LocalSong.ofYtm(id(it), it, "A", "", 200_000, "") }, 0, null, "Mix")
         shadowOf(Looper.getMainLooper()).idle()
