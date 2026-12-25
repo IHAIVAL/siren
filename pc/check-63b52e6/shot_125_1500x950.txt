@@ -1,0 +1,51 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.9.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.5.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1188x754 dp, 1485x943 px, scale 1.25, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 187, libraries 197, settings 1156, library 1224, players 1248, window 1712, own songs 1734, first page 1779 ms; classes read ahead: yes; the last to the first page: 1779 ms
+frames, one stays 15.6 ms on the screen:
+  page: 59 in 8 goes, middle 36.0, 95 % 148.5, longest 161.4 ms, 37 over 31.3 (thread held 0, made 9, drawn 28)
+  scroll: 279 in 6 goes, middle 20.5, 95 % 33.0, longest 47.1 ms, 77 over 31.3 (thread held 1, made 0, drawn 76)
+  still for 59 s: 355 frames; while a song played, 0 s: 0
+  the longest: 161.4 page (held 5.7, made 146.5, drawn 9.1), 158.3 page (held 1.4, made 129.8, drawn 27.1), 148.3 page (held 0.4, made 1.6, drawn 146.3), 119.3 page (held 0.9, made 70.0, drawn 48.3), 94.7 page (held 0.7, made 1.6, drawn 92.4)
+the window's thread was held over 50 ms while it started: 3 times, 1164 ms, longest 576 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms SirenWindowKt.SirenWindow < JarFile.checkForSpecialAttributes
+  30 ms SirenWindowKt.SirenWindow < WinNTFileSystem.getBooleanAttributes0
+  30 ms BIcons.<clinit> < PathEffect.makeCorner
+  30 ms MethodTypeForm.findForm < Object.clone
+  30 ms ShellKt.gone < MultiParagraphIntrinsics.<init>
+  30 ms PcApp.begin < InnerClassLambdaMetafactory.buildCallSite
+  30 ms FieldsKt.Field < TouchBoundsExpansionKt.DpTouchBoundsExpansion
+  30 ms Siren_desktopKt.takeFrame
+  30 ms SirenWindowKt.SirenWindow < ConcurrentHashMap.spread
+the window's thread was held over 50 ms since then: 15 times, 1266 ms, longest 147 ms
+  30 ms ShellKt.gone < PaintKt._nSetShader
+  30 ms TrackTable.plain < NormalizerBase.<clinit>
+  30 ms LyricsAcc.line
+  30 ms LiveMark.draw < LayoutNode.getZSortedChildren
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms ShellKt.gone < CollectionsKt__CollectionsJVMKt.copyToArrayOfAny
+  30 ms LiveMark.draw < PaintingStyle.equals
+  30 ms SkikoParagraphBuilder_nonAndroidKt.access$ComputedStyle < FontScalingLinear.toDp
+  30 ms RustBuffer.<init> < Reflection.getCallerClass
+  30 ms ShellKt.gone < ChangeList.pushRemember
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+label: not tried
+touch: ok, 1 panes, window frame: own
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

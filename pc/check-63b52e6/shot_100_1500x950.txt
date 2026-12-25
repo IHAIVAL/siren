@@ -1,0 +1,51 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.9.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.5.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver; the card was lost 1 times: removed (0x887a0005)
+window: 1484x942 dp, 1484x942 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 175, libraries 183, settings 1109, library 1195, players 1216, window 1665, own songs 1700, first page 1765 ms; classes read ahead: yes; the last to the first page: 1765 ms
+frames, one stays 15.6 ms on the screen:
+  page: 55 in 8 goes, middle 36.0, 95 % 151.0, longest 175.3 ms, 31 over 31.3 (thread held 1, made 7, drawn 23)
+  scroll: 270 in 6 goes, middle 24.0, 95 % 33.5, longest 56.3 ms, 69 over 31.3 (thread held 1, made 0, drawn 68)
+  still for 59 s: 350 frames; while a song played, 0 s: 0
+  the longest: 175.3 page (held 5.8, made 157.8, drawn 11.7), 165.7 page (held 0.0, made 0.0, drawn 165.7), 150.9 page (held 0.4, made 1.6, drawn 148.8), 147.5 page (held 1.2, made 71.0, drawn 75.3), 144.0 page (held 1.4, made 116.3, drawn 26.2)
+the window's thread was held over 50 ms while it started: 3 times, 1147 ms, longest 572 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms FieldsKt.Field < BasicTextFieldKt.BasicTextField
+  30 ms PlayBarKt.PlayBar < System.arraycopy
+  30 ms MainKt.siren < ReentrantLock.unlock
+  30 ms SirenWindowKt.SirenWindow < ClassLoader.findLoadedClass0
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms SirenWindowKt.SirenWindow < LambdaProxyClassArchive.findFromArchive
+  30 ms Following.start
+  30 ms ShellKt.Follow < ClassLoader.findLoadedClass0
+  30 ms NodeKindKt.calculateNodeKindSetFromIncludingDelegates < Object.getClass
+the window's thread was held over 50 ms since then: 23 times, 2219 ms, longest 377 ms
+  270 ms LostCard._init_ < DirectContextKt._nFlushAndSubmit
+  30 ms LayoutModifierNodeCoordinator.performDraw < SnapshotKt.readable
+  30 ms LiveMark.draw < SpanStyle.getBrush
+  30 ms FramePlaces.getKept
+  30 ms RustBuffer.<init> < MethodHandleLongFieldAccessorImpl.getLong
+  30 ms SkikoParagraph.<init> < ParagraphBuilder.getAnnotations
+  30 ms ShellKt.gone < DelegatingNode.markAsAttached$org_jetbrains_compose_ui_ui
+  30 ms LiveMark.<init> < Unsafe.allocateInstance
+  30 ms NodeCoordinator.updateLayerBlock < LayerPositionalProperties.copyFrom
+  30 ms IconsKt.Icon < Unsafe.allocateInstance
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+label: not tried
+touch: ok, 1 panes, window frame: own
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none

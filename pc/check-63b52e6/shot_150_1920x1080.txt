@@ -1,0 +1,51 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.9.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.5.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1270x715 dp, 1905x1073 px, scale 1.50, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 171, libraries 176, settings 1091, library 1167, players 1191, window 1651, own songs 1751, first page 1852 ms; classes read ahead: yes; the last to the first page: 1852 ms
+frames, one stays 15.6 ms on the screen:
+  page: 36 in 6 goes, middle 43.5, 95 % 170.0, longest 233.2 ms, 26 over 31.3 (thread held 1, made 6, drawn 19)
+  scroll: 252 in 6 goes, middle 30.0, 95 % 38.5, longest 71.4 ms, 89 over 31.3 (thread held 1, made 0, drawn 88)
+  still for 44 s: 224 frames; while a song played, 0 s: 0
+  the longest: 233.2 page (held 0.0, made 0.0, drawn 233.2), 169.6 page (held 95.5, made 18.1, drawn 55.9), 137.9 page (held 1.4, made 92.1, drawn 44.4), 136.9 page (held 2.0, made 122.2, drawn 12.8), 126.8 page (held 0.0, made 0.0, drawn 126.8)
+the window's thread was held over 50 ms while it started: 4 times, 1222 ms, longest 579 ms
+  150 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms FieldsKt.Field < MethodHandles.argumentsWithCombiner
+  30 ms WireKt.wire < IntProgressionIterator.nextInt
+  30 ms SirenWindowKt.SirenWindow < LambdaProxyClassArchive.findFromArchive
+  30 ms SirenWindowKt.SirenWindow < WinNTFileSystem.getBooleanAttributes0
+  30 ms LayoutNodeDrawScope.draw < BackgroundNode.drawOutline
+  30 ms SirenWindowKt.SirenWindow < ComposeSceneMediator.<init>
+  30 ms Siren_desktopKt.takeFrame
+  30 ms DirectMethodHandle.makeAllocator < MethodHandle.<init>
+  30 ms WindowButtonsKt.WindowButtons < ClassLoader.findLoadedClass0
+the window's thread was held over 50 ms since then: 12 times, 1059 ms, longest 140 ms
+  30 ms PlayingBarsKt.PlayingBars
+  30 ms RememberEventDispatcher.dispatchRememberObservers < BuildersKt.launch$default
+  30 ms BlurBackgroundLayer.<init>
+  30 ms LiveMark.draw < SkiaBackedPaint_skikoKt.getSkiaPaint
+  30 ms uniffiCallbackInterfacePlayShell.callback
+  30 ms RowColumnMeasurePolicyKt.measure < Placeable.setMeasuredSize
+  30 ms ComputedStyle.<init> < PlatformGraphicsRegistry.requireCurrent$org_jetbrains_compose_ui_ui_graphics
+  30 ms ShellKt.gone < LinkedHashMap.size
+  30 ms ShellKt.gone < ConstraintsKt.createConstraints
+  30 ms LiveMark.draw < SkikoParagraphBuilder_nonAndroidKt.toPx
+folders: 1, songs 500, unread 0
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 84, all there
+place: unpacked, there null, update Idle
+label: not tried
+touch: ok, 1 panes, window frame: own
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none
