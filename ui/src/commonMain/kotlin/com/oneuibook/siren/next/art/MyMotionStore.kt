@@ -381,7 +381,7 @@ class MyMotionStore(
 
     private fun label(a: String, b: String) = listOf(a, b).filter { it.isNotBlank() }.joinToString(" · ")
 
-    @Synchronized
+    /** (the video is looked through before the lock is taken: [follow] waits for it on the main thread at each change of the player's state) */
     private fun keep(st: Staged, keys: List<String>, label: String, ms: Long): Put {
         val id = st.id ?: return Put.NOT_STAGED
         val p = st.probe ?: return Put.NOT_STAGED
@@ -389,19 +389,28 @@ class MyMotionStore(
         if (!st.ok) return Put.NOT_STAGED
         val bare = File(dir, STAGE + ".mp4")
         val mp4 = File(dir, "$id.mp4")
-        val fresh = !(mp4.isFile && mp4.length() > 0L && record.clip(id) != null)
-        if (fresh) {
+        fun kept() = mp4.isFile && mp4.length() > 0L && record.clip(id) != null
+        fun full() = bytes() + photoBytes() - freedBy(keys) + bare.length() > MyMotionGate.TOTAL_CAP
+        val ready = if (kept()) null else {
             if (!bare.isFile) return Put.NOT_STAGED
-            // (the old binds' files that this one takes the place of do not count: they go when it is in)
-            val freed = keys.mapNotNull { k -> record.bind(k)?.clip }.distinct().filter { c -> record.users(c).all { it in keys } }
-                .sumOf { c -> sizeOf(c) }
-            if (bytes() + photoBytes() - freed + bare.length() > MyMotionGate.TOTAL_CAP) return Put.FULL
-            if (!putClip(id, clipReady(id, bare, File(dir, STAGE + ".jpg"), p, shape))) return Put.NOT_STAGED
+            if (full()) return Put.FULL
+            clipReady(id, bare, File(dir, STAGE + ".jpg"), p, shape)
         }
-        clearStage()
-        bindAll(keys, id, label, ms)
+        synchronized(this) {
+            if (!kept()) {
+                if (ready == null) return Put.NOT_STAGED
+                if (full()) { ready.cover?.delete(); return Put.FULL }
+                if (!putClip(id, ready)) return Put.NOT_STAGED
+            } else ready?.cover?.delete()
+            clearStage()
+            bindAll(keys, id, label, ms)
+        }
         return Put.OK
     }
+
+    /** The bytes that go once [keys] name something else: the files nothing but them names. */
+    private fun freedBy(keys: List<String>): Long =
+        keys.mapNotNull { k -> record.bind(k)?.clip }.distinct().filter { c -> record.users(c).all { it in keys } }.sumOf { c -> sizeOf(c) }
 
     /** A judged video [file] with what [putClip] needs beside it: its first picture, a square one's cover, its line. */
     internal class ClipReady(val file: File, val still: File, val cover: File?, val line: MyMotionRecord.ClipRec)
@@ -547,7 +556,7 @@ class MyMotionStore(
         return put
     }
 
-    @Synchronized
+    /** (cropped and made into files' bytes before the lock is taken, as [keep]) */
     private fun putPhoto(src: String, box: CropBox, keys: List<String>, label: String, ms: Long, alt: CropBox? = null): Put {
         val pic = srcPicture(src) ?: return Put.NOT_STAGED
         val r = box.px(pic.width, pic.height)
@@ -563,19 +572,20 @@ class MyMotionStore(
         val nb = narrowPic?.let { MyCoverIo.jpeg(it, MyCoverIo.QUALITY) ?: return Put.NOT_STAGED }
         // (of every file: the same crop with its 대표 네모 or its narrow crop moved is another cover)
         val id = sha1(bytes + (sq ?: ByteArray(0)) + (nb ?: ByteArray(0))).take(24)
-        if (record.pic(id) == null || picFile(id) == null) {
-            val add = bytes.size + (sq?.size ?: 0) + (nb?.size ?: 0)
-            val freed = keys.mapNotNull { k -> record.bind(k)?.clip }.distinct().filter { c -> record.users(c).all { it in keys } }.sumOf { c -> sizeOf(c) }
-            if (bytes() + photoBytes() - freed + add > MyMotionGate.TOTAL_CAP) return Put.FULL
-            coverDir.mkdirs()
-            if (!MyCoverIo.put(bytes, photoFile(id))) return Put.NOT_STAGED
-            if (sq != null && !MyCoverIo.put(sq, squareFile(id))) { photoFile(id).delete(); return Put.NOT_STAGED }
-            if (nb != null && !MyCoverIo.put(nb, narrowFile(id))) { photoFile(id).delete(); squareFile(id).delete(); return Put.NOT_STAGED }
-            record.putPic(id, MyMotionRecord.PicRec(shape, made.picture.width, made.picture.height, src, box, add.toLong(), clock(),
-                if (narrowPic != null) alt else null, narrowPic?.width ?: 0, narrowPic?.height ?: 0))
+        synchronized(this) {
+            if (record.pic(id) == null || picFile(id) == null) {
+                val add = bytes.size + (sq?.size ?: 0) + (nb?.size ?: 0)
+                if (bytes() + photoBytes() - freedBy(keys) + add > MyMotionGate.TOTAL_CAP) return Put.FULL
+                coverDir.mkdirs()
+                if (!MyCoverIo.put(bytes, photoFile(id))) return Put.NOT_STAGED
+                if (sq != null && !MyCoverIo.put(sq, squareFile(id))) { photoFile(id).delete(); return Put.NOT_STAGED }
+                if (nb != null && !MyCoverIo.put(nb, narrowFile(id))) { photoFile(id).delete(); squareFile(id).delete(); return Put.NOT_STAGED }
+                record.putPic(id, MyMotionRecord.PicRec(shape, made.picture.width, made.picture.height, src, box, add.toLong(), clock(),
+                    if (narrowPic != null) alt else null, narrowPic?.width ?: 0, narrowPic?.height ?: 0))
+            }
+            if (stagedSrc == src) stagedSrc = null
+            bindAll(keys, id, label, ms)
         }
-        synchronized(this) { if (stagedSrc == src) stagedSrc = null }
-        bindAll(keys, id, label, ms)
         return Put.OK
     }
 

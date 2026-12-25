@@ -28,11 +28,12 @@ class MyMotionStoreTest {
         var now = 1_000L
         var w = 1080; var h = 1080; var ms = 10_000L; var mime = "video/avc"
         var pics = 0
+        var judging: () -> Unit = {}
         fun store() = MyMotionStore(dir, covers, record, { it.run() },
             probe = { MyMotionGate.Probe(mime, w, h, ms, (ms * 30 / 1000).toInt(), false) },
             strip = { s, d -> s.copyTo(d, true); intArrayOf(w, h) },
             firstPicture = { _, d, _ -> pics++; d.writeBytes(byteArrayOf(1, 2)); true },
-            judge = { null },
+            judge = { judging(); null },
             clock = { now })
         val store = store()
         fun stage(bytes: ByteArray) = store.stage { bytes.inputStream() }
@@ -196,5 +197,36 @@ class MyMotionStoreTest {
         assertNotNull(r.store.clipFor(sp("a")))
         assertEquals(2, r.store.list().size)
         assertEquals("kept over a restart", 2, r.store().list().size)
+    }
+
+    /** The player follows its song on the main thread while a tall video is looked through, which takes seconds (audit ART-1). */
+    @Test fun thePlayerDoesNotWaitWhileAVideoIsLookedThrough() {
+        val r = Rig(); r.w = 1080; r.h = 1920
+        val st = r.stage(byteArrayOf(9))
+        val looking = java.util.concurrent.CountDownLatch(1)
+        val seen = java.util.concurrent.CountDownLatch(1)
+        r.judging = { looking.countDown(); seen.await() }
+        val put = java.util.concurrent.FutureTask { r.store.bindSong(sp("a"), st) }
+        Thread(put).start()
+        looking.await()
+        val follow = java.util.concurrent.FutureTask { r.store.follow(PlayerState(track = sp("a"))); r.store.keepBack(sp("b")) }
+        Thread(follow).start()
+        // (long: a slow machine is not a lock)
+        val free = runCatching { follow.get(20, java.util.concurrent.TimeUnit.SECONDS) }.isSuccess
+        seen.countDown()
+        assertEquals(MyMotionStore.Put.OK, put.get())
+        assertTrue("the player waited for the video", free)
+        assertEquals("and has it once it is in", setOf(sp("a").id), r.store.ready.value.keys)
+        assertEquals("nothing of the stage is left", 2, r.dir.list()!!.size)
+    }
+
+    /** The sheet is closed while its video is looked through: nothing is bound, and nothing is left. */
+    @Test fun aVideoLetGoOfWhileItIsLookedThroughIsNotPutIn() {
+        val r = Rig(); r.w = 1080; r.h = 1920
+        val st = r.stage(byteArrayOf(9))
+        r.judging = { r.store.cancel() }
+        assertEquals(MyMotionStore.Put.NOT_STAGED, r.store.bindSong(sp("a"), st))
+        assertNull(r.store.clipFor(sp("a")))
+        assertTrue(r.dir.list()!!.isEmpty())
     }
 }
