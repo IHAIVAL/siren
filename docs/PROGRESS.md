@@ -10,6 +10,27 @@
 - **합치며 이은 것**: "여러 디스크 앨범 하나로 묶기"와 언어 바꾸기가 음악 서버의 곡에도 닿음(`PcLibrary.netRegroup`). 두 브랜치가 서로를 몰라 폴더의 곡만 다시 묶였음. 테스트 하나를 `ServersTest`에 보탬. 곡 옆의 `.lrc`는 폴더와 음악 서버 둘 다에서 읽음(`Making.kt`의 `fileWords` 하나). 저장 공간의 가사 지우기는 찾은 제목과 번역도 같이 지우고, 움직이는 커버도 거기서 지움.
 - **smbj**: PC에도 넣음(사용자 카드 2026-12-25 11:21 KST "넣기"). `siren.smb=true`. zip 크기는 다음 Windows 실행에서 잼(한도 104.86 MB).
 
+## PC: 가사와 곡 공유, H1 (2026-12-25, 브랜치 `claude/project-thread-qhtpcm`, `h2ucww` 3264e7b4 위, 아직 빌드에 없음)
+
+계획은 `docs/PC_FEATURES_PLAN.md` 5.7(`claude/project-thread-jn2rzn`). 폰의 공유 그림과 소리 없는 MP4(`docs/SHARE_MOTION_PLAN.md`, `docs/SHARE_CLIP_PLAN.md`)를 PC에. 새 라이브러리 없음: 이미 쓰는 `windows` 크레이트의 Media Foundation 기능만 씀.
+
+- **공유 창**(`desktop/…/share/ShareWindow.kt`): 폰은 줄 고르기와 그림 고르기가 두 단계지만 PC는 한 창에 다 보임. 왼쪽에 가사 줄(다섯까지), 오른쪽에 완성된 그림 셋, 위에 그림/동영상·카드/스토리·번역, 아래에 링크 복사·복사·저장. 고르고 나서도 창은 열려 있음.
+- **여는 곳**: 곡·앨범·재생목록의 ⋯ 메뉴 "공유"(전에는 "PC판에는 아직 없는 기능"), 가사 화면의 Aa 메뉴, 가사 줄에서 마우스 오른쪽 버튼(길게 누르기도).
+- **내보내는 길**(`ShareOut.kt`): Windows의 저장 창(`pick_save`, B1의 것), 클립보드(파일과 그림을 같이 넣어서 파일을 안 받는 앱에도 붙음), 창 밖으로 끌어다 놓기. 복사와 끌기용 파일은 캐시의 `share/`에 하루 두고 지움. 끌고 있는 것을 Siren 자신이 "폴더 추가"로 받지 않음.
+- **동영상**(`desktop/native/src/film.rs`, `share/Films.kt`): Sink Writer의 H.264, 소리 줄기 없음. 장면과 시각은 폰과 같은 코드(`ShareMotion`, `ClipTimes`)이고 비트레이트도 같음(가사 4, 클립 6 Mbit/s). 저장이나 복사를 누를 때 만들고 한 번 만든 것은 다시 만들지 않음. 만드는 중 취소되고 반쯤 된 파일은 지움. Media Foundation이 없는 Windows(N 에디션)에서는 "동영상"이 나오지 않음.
+- **곡의 동영상**은 움직이는 커버가 있을 때(사용자가 넣은 것 포함). Canvas는 `ShareClip.of`가 이미 `app.canvas`에 물으므로 C2b가 PC의 Canvas를 켜면 저절로 됨.
+- **폰**: `ShareCard`, `ShareMotion`, `ShareClip`, `SharePlaces`가 `ui/commonMain`으로(그대로 옮김, 커밋 하나). 그림 선반은 `ShareShelf.kt` 하나로 폰과 PC가 같이 씀. Android 공유 시트로 보내는 것은 `next/…/share/ShareSend.kt`. 가사 줄의 `mark(menu)`는 폰에서 아무것도 하지 않음. `ShareCardTest`의 파일 쓰기 테스트 하나는 Android 것이라 `ShareSendTest`로 옮김(내용은 그대로).
+- **PC의 글자 배치**(`ui/src/desktopMain/kotlin/android/text/Layout.kt`): `StaticLayout`을 Skia로. 줄 높이는 Android의 것에 맞췄지만 글꼴이 달라 폰과 점 하나까지 같지는 않음.
+- **테스트**: 새 `ShareWindowTest` 10개, 폰의 공유 테스트 21개가 PC 쪽에서도 돎. @TESTS@ 자가 점검(`SelfCheck.share`, `share.txt`): 가사와 클립의 동영상을 Windows에서 만들어 다시 풀어 크기, 장면 수, 길이, 색, 소리 없음을 보고 클립보드를 확인.
+@WINDOWS@
+
+[실기기: 이 커밋이 든 첫 PC 빌드]
+- [ ] 가사 줄에서 오른쪽 버튼 > 가사 공유 > 복사: 카카오톡이나 그림판에 그림이 붙고, 탐색기에는 파일로 붙음
+- [ ] 동영상 > 저장: 파일이 재생되고 카카오톡·인스타그램으로 보내짐. 만드는 데 걸린 시간("상태 복사"의 `share:` 줄)
+- [ ] 그림을 창 밖(바탕 화면, 카카오톡)으로 끌어다 놓기. 놓은 뒤에 Siren의 창이 그대로인지
+- [ ] 움직이는 커버가 있는 곡의 ⋯ > 공유에 "동영상"이 나오고, 만든 것이 이어서 반복됨
+- [ ] 갤럭시 북과 로갈리에서 각각
+
 ## PC: 가사 도구와 기계 번역 (2026-12-25, 브랜치 `claude/project-thread-e1m6w6`, `docs/PC_FEATURES_PLAN.md` L1·L2)
 
 `4ap90z` `92c4c9c4`에 `7bgxui` `ee1595ca`를 합친 위. 새 라이브러리 없음, 코어는 그대로. 아직 어느 빌드에도 없고 실제 PC에서 본 적 없음.
