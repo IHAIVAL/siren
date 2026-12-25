@@ -80,6 +80,9 @@ pub struct World {
     pub web: Web,
     /// The phone's voices, each with whether it sounds.
     pub voices: Vec<(u64, bool, i64)>,
+    /// A song takes its time to open, as one from the network does: these voices wait for [`App::opened`].
+    pub slow: bool,
+    pub opening: Vec<u64>,
     pub settings: Vec<(String, Setting)>,
     pub sent: Vec<String>,
     /// The bodies of the plays asked of Spotify.
@@ -220,6 +223,9 @@ impl Shell for Phone {
         true
     }
     fn prepare(&self, v: u64, _: i64, _: bool) {
+        if self.0.w().slow {
+            return self.0.w().opening.push(v);
+        }
         self.0.player().prepared(v);
     }
     fn start(&self, v: u64) {
@@ -594,6 +600,14 @@ impl App {
     pub fn play(&self, song: PhoneSong) {
         self.player
             .run(|b| b.play_phone(vec![song, file(99)], 0, None, None, false));
+    }
+
+    /// The songs that were opening are there.
+    pub fn opened(&self) {
+        let there = std::mem::take(&mut self.rig.w().opening);
+        for v in there {
+            self.player.prepared(v);
+        }
     }
 
     pub fn play_spotify(&self, id: &str) {
