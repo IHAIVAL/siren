@@ -1,0 +1,3 @@
+in the tray at 790,720 32x48, buttons placed 1
+back: active true, in the tray at 790,720 32x48, buttons placed 2
+in Japanese: in the tray at 790,720 32x48, buttons placed 1

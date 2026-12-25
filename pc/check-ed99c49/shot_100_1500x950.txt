@@ -1,0 +1,58 @@
+home stood still for 8 s: 0 frames
+DRAWN WITHOUT THE GRAPHICS CARD: everything on the screen is slow for that alone
+Siren PC 0.10.0
+Windows Server 2025 (10.0.26100.34034, amd64)
+core 0.7.0
+sound: nothing open, opened again 0; 
+player: own
+drawn by: DIRECT3D, Microsoft Basic Render Driver
+window: 1484x942 dp, 1484x942 px, scale 1.00, screen 1920x1080 px, 64 Hz, 1 screens
+letters: ClearType, RGB_H
+start 1: java 142, libraries 147, settings 873, library 927, players 952, window 1323, own songs 1352, first page 1394 ms; classes read ahead: yes; the last to the first page: 1394 ms
+frames, one stays 15.6 ms on the screen:
+  page: 66 in 8 goes, middle 31.5, 95 % 126.0, longest 191.5 ms, 33 over 31.3 (thread held 1, made 7, drawn 25)
+  scroll: 314 in 6 goes, middle 16.5, 95 % 32.5, longest 47.1 ms, 59 over 31.3 (thread held 0, made 0, drawn 59)
+  still for 57 s: 375 frames; while a song played, 0 s: 0
+  the longest: 191.5 page (held 0.6, made 2.1, drawn 188.9), 137.4 page (held 0.0, made 0.0, drawn 137.4), 129.8 page (held 0.9, made 64.9, drawn 64.0), 125.9 page (held 0.4, made 1.2, drawn 124.2), 124.2 page (held 1.4, made 98.5, drawn 24.4)
+the window's thread was held over 50 ms while it started: 3 times, 909 ms, longest 468 ms
+  120 ms Surface.flushAndSubmit < DirectContextKt._nFlushAndSubmit
+  30 ms Component.addNotify < WComponentPeer.addNativeDropTarget
+  30 ms WWindowPeer.show < WComponentPeer.pShow
+  30 ms SpotifyPlayback.<init>
+  30 ms ShellKt.gone < LazyListMeasureKt.measureLazyList_XKudsHE
+  30 ms LayoutNode.calculateSemanticsConfiguration < Modifier.getParent$org_jetbrains_compose_ui_ui
+  30 ms MethodTypeForm.findForm < Object.clone
+  30 ms SirenWindowKt.SirenWindow < FontConfiguration.loadBinary
+  30 ms SirenWindowKt.SirenWindow < AccessController.getStackAccessControlContext
+  30 ms SirenWindowKt.SirenWindow < WindowsNativeDispatcher.FindFirstFile0
+the window's thread was held over 50 ms since then: 15 times, 1657 ms, longest 316 ms
+  360 ms CoreStateKt.keep < WinNTFileSystem.getBooleanAttributes0
+  30 ms CancellableContinuationImpl.resumeImpl$kotlinx_coroutines_core < CancellableContinuationImpl.getDelegate$kotlinx_coroutines_core
+  30 ms ShellKt.gone < Math.ceil
+  30 ms TableViewKt.TableRow < Intrinsics.areEqual
+  30 ms ShellKt.gone < NodeCoordinator.invalidateLayer
+  30 ms LazyListCacheWindowStrategy.onVisibleItemsUpdated < LazyListMeasuredItem.getSize
+  30 ms ShellKt.gone < ParagraphKt._nLayout
+  30 ms SlotWriter.removeGroups < SlotTableKt.access$locationOf
+  30 ms DroppedKt.dropped < RenderNodeKt.RenderNode_nDrawInto
+  30 ms Snapshot.observe < LazyListState.getLayoutInfo
+folders: 1, songs 500, unread 0
+music servers: none
+spotify: SIGNED_OUT, signed out, WebView2 158.0.4370.61, Widevine yes
+spotify's web page: no page, 0 made, nobody signed in
+canvas: wifi, 0 songs with one, 0 without, the last not taken: no Spotify match asked
+soloist: off
+youtube music: signed out, no song asked, tokens not started
+youtube sign-in: none, renewed 0
+youtube search: none yet
+files: 88, all there
+place: unpacked, there null, update Idle
+scrobbling: last.fm off, listenbrainz off, waiting 0
+language: Windows' own
+siren link: off
+label: not tried
+touch: ok, 1 panes, window frame: own
+clips: opens 0, errors 0, reopened 0, surface back 0, open 0, the last cover that does not move: album: written down as none
+media keys: ok
+taskbar: in the tray at 1686,1032 32x48, buttons placed 1
+errors: none
