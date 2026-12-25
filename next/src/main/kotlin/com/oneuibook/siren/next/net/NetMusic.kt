@@ -20,8 +20,8 @@ import com.oneuibook.siren.next.core.ffi.ServerTags
 import com.oneuibook.siren.next.core.ffi.ServerTried
 import com.oneuibook.siren.next.core.ffi.Staying
 import com.oneuibook.siren.next.core.wire
-import com.oneuibook.siren.next.local.LocalLibrary
 import com.oneuibook.siren.next.local.LocalSong
+import com.oneuibook.siren.next.local.PhoneLibrary
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
@@ -62,7 +62,7 @@ class NetDataSource(private val song: ServerSong) : MediaDataSource() {
 class NetMusic(
     private val app: Context,
     private val prefs: SharedPreferences,
-    private val library: LocalLibrary,
+    private val library: PhoneLibrary,
     /** The way to a server; null: SMB is the app's, the others are the core's (tests: a [NetFs] in memory). */
     private val connect: ((NetServer, String?) -> NetFs)? = null,
     private val tags: (MediaDataSource, NetEntry) -> NetTags? = { s, _ -> NetDevice.tags(s) },
