@@ -1,6 +1,10 @@
 package com.oneuibook.siren.next.playback
 
 import android.view.Surface
+import com.oneuibook.siren.next.art.AppleMotion
+import com.oneuibook.siren.next.art.CanvasStore
+import com.oneuibook.siren.next.art.MotionStore
+import com.oneuibook.siren.next.settings.Looks
 import org.jetbrains.skia.Image
 import java.awt.EventQueue
 import java.io.File
@@ -17,6 +21,19 @@ import kotlin.concurrent.withLock
 object MediaClips : ClipPlayers {
     /** The app's, from its start on; null: none (not Windows). */
     @Volatile var engine: ClipEngine? = null
+
+    /**
+     * Brings a clip from its address into a file for as long as it plays (an artist's moving photo is never kept); false: it is not
+     * to be had, and the still photo stays; a fault is thrown, and tried again. Only one file from Apple's own video hosts, and only
+     * while covers are to move: the page finds the file in Apple's playlist, and a playlist without one is not taken.
+     */
+    @Volatile var fetch: (url: String, to: File) -> Boolean = { url, to ->
+        Looks.appleMotion && AppleMotion.videoAllowed(url) && !url.substringBefore('?').endsWith(".m3u8") && when (CanvasStore.download(url, to, MotionStore.MAX_BYTES)) {
+            CanvasStore.Fetched.OK -> true
+            CanvasStore.Fetched.TOO_BIG -> false
+            CanvasStore.Fetched.FAILED -> error("not fetched")
+        }
+    }
 
     override val needsSurface = true
     override fun make(): ClipPlayer = LoopingClip()
@@ -74,6 +91,9 @@ object MediaClips : ClipPlayers {
     private const val MAX_FRAMES = 32
 }
 
+/** A clip's file; [own]: fetched for this one play, and gone after it. */
+internal class Brought(val file: File, val own: Boolean)
+
 /** One clip's player. All of it by the window's thread. */
 private class LoopingClip : ClipPlayer {
     private var now: Playing? = null
@@ -82,12 +102,26 @@ private class LoopingClip : ClipPlayer {
     /** The last picture, while there is no surface to show it on. */
     private var kept: Image? = null
 
-    override fun open(file: File, surface: Surface?, firstFrame: () -> Unit) {
+    override fun open(file: File, surface: Surface?, firstFrame: () -> Unit) = open(surface, firstFrame) { Brought(file, own = false) }
+
+    override fun openUrl(url: String, surface: Surface?, firstFrame: () -> Unit) = open(surface, firstFrame) { engine ->
+        val came = File.createTempFile("siren-clip", ".part")
+        val bare = File.createTempFile("siren-clip", ".mp4")
+        // (in one piece, so that it can begin again, and without its sound)
+        var got = false
+        try {
+            if (MediaClips.fetch(url, came)) { engine.bare(came, bare); got = true }
+        } finally { came.delete(); if (!got) bare.delete() }
+        if (got) Brought(bare, own = true) else null
+    }
+
+    /** [bring]: gives the file, on the clip's own thread; null: there is nothing to play. */
+    private fun open(surface: Surface?, firstFrame: () -> Unit, bring: (ClipEngine) -> Brought?) {
         release()
         val engine = MediaClips.engine ?: return
         ClipStats.opens++
         target = surface?.target
-        now = Playing(engine, file, on, target, firstFrame).also { MediaClips.open += it; it.start() }
+        now = Playing(engine, bring, on, target, firstFrame).also { MediaClips.open += it; it.start() }
         MediaClips.asked()
     }
 
@@ -120,7 +154,7 @@ private class LoopingClip : ClipPlayer {
  * A clip that plays: one thread reads its pictures, [AHEAD] of them before their time (going back to the beginning takes longer
  * than a picture lasts), the other shows each when it is due. Both stand still, and cost nothing, while it is paused.
  */
-internal class Playing(private val engine: ClipEngine, private val file: File, on: Boolean, target: ClipTarget?, private val first: () -> Unit) {
+internal class Playing(private val engine: ClipEngine, private val bring: (ClipEngine) -> Brought?, on: Boolean, target: ClipTarget?, private val first: () -> Unit) {
     /** [after]: how long after the one before it is due. */
     private class Next(val image: Image, val at: Long, val after: Long)
 
@@ -161,8 +195,13 @@ internal class Playing(private val engine: ClipEngine, private val file: File, o
         for (again in 0..TRIES) {
             if (again > 0) { ClipStats.retries++; Thread.sleep(RETRY_MS) }
             try {
-                length = engine.facts(file).ms
-                engine.open(file).use(::round)
+                val b = bring(engine) ?: return
+                val file = b.file
+                try {
+                    if (gone) return
+                    length = engine.facts(file).ms
+                    engine.open(file).use(::round)
+                } finally { if (b.own) file.delete() }
                 return
             } catch (e: InterruptedException) {
                 throw e

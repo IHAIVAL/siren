@@ -3,5 +3,5 @@
 <resources>
     <string name="pc_covers">カバー</string>
     <string name="pc_covers_move">動くカバー</string>
-    <string name="pc_covers_move_note">アルバムに動くカバーがあれば、Apple Musicのものをカバーの場所で音なしで再生します。ログインなしでAppleの公開ページから探します。ウィンドウが見えないときや、Windowsがバッテリーを節約しているときは休みます。</string>
+    <string name="pc_covers_move_note">アルバムに動くカバーがあれば、Apple Musicのものをカバーの場所で音なしで再生します。ログインなしでAppleの公開ページから探します。アーティストページの動く写真もこの設定に従います。ウィンドウが見えないときや、Windowsがバッテリーを節約しているときは休みます。</string>
 </resources>

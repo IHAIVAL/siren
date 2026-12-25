@@ -105,6 +105,39 @@ class ClipsTest {
         while (!is_()) { check(System.nanoTime() < end) { "not $what" }; picture(); Thread.sleep(5) }
     }
 
+    /** (an artist's moving photo: from its address, and never kept) */
+    @Test fun aClipFromAnAddressPlaysAndLeavesNoFile() {
+        val e = FakeClips()
+        put(e)
+        until("playing") { firsts == 1 }
+        val was = MediaClips.fetch
+        val files = CopyOnWriteArrayList<File>()
+        try {
+            MediaClips.fetch = { u, to -> files += to; to.writeText(u); if ("fault" in u) error("no answer"); u.endsWith(".mp4") }
+            var came = false
+            val place = SurfaceTexture()
+            EventQueue.invokeAndWait { player.openUrl("https://made.up/photo.mp4", Surface(place)) { came = true } }
+            until("the photo moves") { came && player.positionMs > 0 }
+            assertFalse("what was fetched stays beside its copy", files.single().exists())
+            val copy = File(files[0].parentFile, e.opened.last())
+            assertTrue(copy.exists())
+            EventQueue.invokeAndWait { player.release(); place.release() }
+            until("its file is gone") { !copy.exists() }
+            // (one that is not to be had leaves the still photo and nothing behind, and is no fault; a fault is tried again)
+            for ((address, tries) in listOf("https://made.up/photo.m3u8" to 1, "https://made.up/fault.mp4" to 3)) {
+                came = false
+                files.clear()
+                val before = ClipStats.errors
+                EventQueue.invokeAndWait { player.openUrl(address, Surface(SurfaceTexture())) { came = true } }
+                until("$tries for $address") { files.size == tries && files.none { it.exists() } }
+                seen(300)
+                assertEquals(tries, files.size)
+                assertFalse(came)
+                assertEquals(if (tries == 1) 0 else tries, ClipStats.errors - before)
+            }
+        } finally { MediaClips.fetch = was }
+    }
+
     private fun drawnAnew(): Boolean { var r = false; EventQueue.invokeAndWait { r = scene.hasInvalidations() }; return r }
 
     @Test fun aClipPlaysInItsPlaceInOrderRoundAndRound() {

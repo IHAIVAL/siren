@@ -14,6 +14,8 @@ import com.oneuibook.siren.next.BuildConfig
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SecureVault
 import com.oneuibook.siren.next.SirenApp
+import com.oneuibook.siren.next.art.AppleWeb
+import com.oneuibook.siren.next.browse.ArtistArt
 import com.oneuibook.siren.next.browse.BrowseModel
 import com.oneuibook.siren.next.browse.Look
 import com.oneuibook.siren.next.browse.SearchMerge
@@ -236,6 +238,8 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     fun startClips(window: Long) {
         clipRest.seen = { windowSeen(window) && !savingBattery() }
         MediaClips.engine = WindowsClips
+        // (an artist's photo that moves, from Apple's catalog as on the phone)
+        ArtistArt.webMotion = { id, cc -> AppleWeb.artistMotion(id, cc) }
         following.again()
     }
 
