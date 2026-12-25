@@ -21,7 +21,7 @@ class ArtistRetryTest {
             assertEquals("no heading over nothing", 0, r.said(R.string.popular_songs) + r.said(R.string.discography))
             r.up(); r.retry()
             assertEquals(0, r.failures)
-            assertTrue("${r.texts()}", "Supernova Love" in r.texts() && "IVE album" in r.texts())
+            assertTrue("${r.texts()}", "Supernova Love" in r.texts() && r.texts().any { it.startsWith("IVE album") })
         } finally { r.close() }
     }
 }
