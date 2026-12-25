@@ -53,6 +53,7 @@ struct Device {
     secret: Mutex<Option<Vec<u8>>>,
     allowed: AtomicBool,
     on_screen: AtomicBool,
+    listens: AtomicBool,
     queue: Mutex<Queue>,
     /// Its own Spotify player says what it plays.
     spotify_says: AtomicBool,
@@ -97,6 +98,9 @@ impl Shell for Of {
     }
     fn on_screen(&self) -> bool {
         self.get().on_screen.load(SeqCst)
+    }
+    fn listens(&self) -> bool {
+        self.get().listens.load(SeqCst)
     }
     fn about(&self) -> About {
         About {
@@ -255,6 +259,7 @@ impl World {
             secret: Mutex::new(Some(SECRET.to_vec())),
             allowed: AtomicBool::new(false),
             on_screen: AtomicBool::new(true),
+            listens: AtomicBool::new(true),
             queue: Mutex::new(Queue::Spotify),
             spotify_says: AtomicBool::new(false),
             library: Mutex::default(),
@@ -977,4 +982,103 @@ fn two_sirens_pair_find_each_other_and_talk_over_sockets() {
             .iter()
             .all(|(_, n, _)| !n.ends_with("aaaaaaaa1"))
     );
+}
+
+/// Every device looks on its own, as the system's service discovery does all the time.
+fn discover_all(w: &World, what: Service, all: &[&Arc<Device>]) {
+    for d in all {
+        discover(w, what, d);
+    }
+}
+
+/// A PC, where the person would be asked about an open port: it opens none and is announced nowhere, and still pairs, finds
+/// the phone, is its remote and comes back when either of them was away.
+#[test]
+fn a_siren_that_opens_no_port_does_all_the_dialling() {
+    let w = Arc::<World>::default();
+    // (the phone has the lower id: it is the one to dial, but for this)
+    let (phone, pc) = (w.device("aaaaaaaa1", "S20"), w.device("bbbbbbbb2", "PC"));
+    pc.listens.store(false, SeqCst);
+    for d in [&phone, &pc] {
+        *d.secret.lock().unwrap() = None;
+        d.allowed.store(true, SeqCst);
+    }
+    let of_pc = |w: &World| {
+        let all = w.announced.lock().unwrap();
+        all.iter().filter(|(_, n, _)| n.ends_with("bbbbbbbb2")).count()
+    };
+    phone.link().start_pairing();
+    let Pairing::Showing { code, .. } = phone.link().now().pairing else {
+        panic!("no code")
+    };
+    assert!(pc.link().join(&code));
+    discover(&w, Service::Pairing, &pc);
+    pc.until("paired", |d| d.link().now().pairing == Pairing::Done { added: false });
+    assert!(pc.link().now().running && pc.link().now().problem.is_empty());
+    assert_eq!(of_pc(&w), 0);
+
+    let both = [&phone, &pc];
+    let reach = |what: &str| {
+        phone.until(what, |d| d.link().now().peers.len() == 1);
+        pc.until(what, |d| d.link().now().peers.len() == 1);
+    };
+    discover_all(&w, Service::Siren, &both);
+    reach("each other");
+
+    // a song goes over to the PC and back
+    phone.plays_phone();
+    phone.link().hand(phone.peer("bbbbbbbb2"));
+    phone.until("it went", |d| d.link().is_remote());
+    pc.until("it plays there", |d| d.title() == "started");
+    phone.link().give_back();
+    phone.until("it is back", |d| !d.link().is_remote());
+
+    // the phone's link ends and starts again, at another port
+    phone.link().stop();
+    pc.until("the phone gone", |d| d.link().now().peers.is_empty());
+    phone.link().start();
+    discover_all(&w, Service::Siren, &both);
+    reach("each other after the phone was away");
+
+    // its way breaks, and nobody finds anything new: the PC looks after it by itself
+    phone.link().wifi(false);
+    pc.until("the way gone", |d| d.link().now().peers.is_empty());
+    w.pass(15_000, &[&pc]);
+    reach("each other after the way broke");
+
+    // the PC goes and comes back
+    pc.link().stop();
+    phone.until("the PC gone", |d| d.link().now().peers.is_empty());
+    pc.link().start();
+    discover_all(&w, Service::Siren, &both);
+    reach("each other after the PC was away");
+    assert_eq!(of_pc(&w), 0);
+
+    // showing a code needs a port: there it is, for that long
+    pc.link().start_pairing();
+    assert_eq!(of_pc(&w), 1);
+    pc.link().cancel_pairing();
+    assert_eq!(of_pc(&w), 0);
+}
+
+/// Of two that open no port neither finds the other, and nothing goes wrong; one that opens its own is enough.
+#[test]
+fn one_open_port_is_enough_for_two() {
+    let w = Arc::<World>::default();
+    let (a, b) = (w.device("aaaaaaaa1", "ROG Ally"), w.device("bbbbbbbb2", "Galaxy Book"));
+    for d in [&a, &b] {
+        d.allowed.store(true, SeqCst);
+        d.listens.store(false, SeqCst);
+        d.link().start();
+    }
+    discover_all(&w, Service::Siren, &[&a, &b]);
+    w.pass(60_000, &[&a, &b]);
+    assert!(a.link().now().running && a.link().now().peers.is_empty() && b.link().now().peers.is_empty());
+
+    a.link().stop();
+    a.listens.store(true, SeqCst);
+    a.link().start();
+    discover_all(&w, Service::Siren, &[&a, &b]);
+    a.until("b in reach", |d| d.link().now().peers.len() == 1);
+    b.until("a in reach", |d| d.link().now().peers.len() == 1);
 }

@@ -206,6 +206,7 @@ class Link(private val app: SirenApp) {
 
         override fun allowed() = app.dormant.awake && on && paired() && permitted()
         override fun onScreen() = app.onScreen
+        override fun listens() = true
         override fun about() = About(name().wire(), DeviceForm.of(app).name, BuildConfig.VERSION_NAME, SpotifyWebDevice.deviceId.orEmpty().wire())
         override fun secret() = this@Link.secret()
         override fun keepSecret(secret: ByteArray) {
