@@ -2,6 +2,22 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## PC: Spotify 웹 페이지를 뒤에서 읽기 (C2a) (2026-12-25, 브랜치 `claude/project-thread-7vb5px`, 3.18.0 다음 빌드용)
+
+`docs/PC_FEATURES_PLAN.md` 5.3의 C2a(그 문서는 `jn2rzn`에 있음). `4ap90z` `92c4c9c4`에 `7bgxui` `ee1595ca`를 합친 위. **화면은 없음**: 캔버스를 보이는 것은 다음 단계 C2b. 새 라이브러리 없음, 코어 그대로, `SecureVault.kt` 그대로.
+
+- **폰(나누기, 동작 같음)**: `SpotifyOpen`에서 WebView와 상관없는 것(페이지에 넣는 글, 질문과 해시, 기다림, 식히기, 답 풀기)을 `ui/src/commonMain/…/spotify/OpenReader.kt`로 옮김. 페이지는 작은 인터페이스 `OpenPage`(글 돌리기, 주소 열기, 닫기) 뒤에 있음. 폰의 `SpotifyOpen`에는 WebView, 로그인, 공개 함수가 남음. 페이지에 넣는 글은 한 글자도 다르지 않음(옛 파일과 비교). 폰 테스트는 한 줄도 고치지 않음.
+- **PC의 페이지**(`desktop/native/src/web.rs` `site`): Siren의 브라우저 엔진에 숨은 페이지 하나. `https://open.spotify.com/` 말고는 가지 못하고, 가려 한 곳은 호스트만 적음. 말은 그 실행의 nonce가 붙은 것만 받음. **로그인 없음**: 프로필이 따로라(`open-spotify`) PC의 Spotify 로그인과 쿠키를 나누지 않음. 소리와 그림은 받지 않음.
+- **쓰이는 곳**(`PcSpotifyOpen.kt`, `ui/src/desktopMain/…/SpotifyOpen.kt`): `SpotifyOpen.canvas(uri)`(C2b가 쓸 것), 아티스트·앨범·검색·공개 재생목록, 라디오. 좋아요한 곡과 내 재생목록은 로그인이 없으므로 전처럼 개발자 API.
+- **폰과 다르게 정한 둘**: ① 창이 보여도 10분 동안 묻지 않으면 페이지를 내려놓음(창은 하루 종일 열려 있을 수 있음). ② 그래서 목록은 아직 안 뜬 페이지를 기다리지 않고 바로 개발자 API에 물음(폰은 8초까지 기다림). 페이지는 그때 뜨기 시작해 다음 질문부터 답함.
+- 페이지가 30초 안에 뜨지 않거나 죽으면 내려놓고 5분 뒤에 다시 물음.
+- **설정**: 계정 부분에 "한도에 걸리면 웹 플레이어에서 불러오기"(폰과 같은 스위치). 설명은 PC 것(`strings_pc_web.xml`). 끄면 페이지가 바로 내려감. "상태 복사"에 "spotify's web page" 한 줄: 상태 번호와 호스트만.
+- **Windows(CI)에서 진짜 페이지로 확인하는 중**: 로그인 없는 페이지가 캔버스 질문에 답하는지는 아직 모름(`SelfCheck`가 `spotify_open.txt`에 적음).
+- **테스트**: 새 `PcSpotifyOpenTest` 13개(가짜 페이지로 묻고 답하기, nonce, 허용 목록, 해시 배우기, 식히기, 끊긴 세션), Rust에 2개. 폰 단위 테스트 2,466개 가운데 `SignalPathPageTest.itReadsByItself` 하나만 전체 실행에서 실패(따로 돌리면 통과, 이 변경과 상관없는 화면). 폰의 동작 테스트(`behaviourDebugUnitTest`)는 돌리지 않음: 거기서는 이 페이지가 꺼져 있음.
+- **폰에 있는 것으로 보이는 문제(고치지 않음, 제안만)**: 폰의 페이지가 30초 안에 세션을 못 얻으면 그대로 남아, 다음에 캔버스나 라디오를 물을 때까지는 웹에 먼저 묻는 목록마다 8초를 기다린 뒤 개발자 API로 감(`OpenReader.notUp`을 PC처럼 하면 됨). 실제로 일어난 기록은 없음.
+- [ ] [실기기] 갤럭시 북과 로갈리: 앨범과 아티스트 페이지가 전처럼 열리고, "상태 복사"의 "spotify's web page" 줄에 거부된 호스트나 오류가 없음
+- [ ] [실기기] 폰(다음 빌드): 앨범·아티스트·검색과 캔버스가 전과 같음
+
 ## 0.9.0 다음 PC 빌드에 모으는 것 (2026-12-25, 브랜치 `claude/project-thread-h2ucww`)
 
 기능을 먼저 모으고 빌드는 나중에 함(계획 `docs/PC_FEATURES_PLAN.md`, `claude/project-thread-jn2rzn`). 버전은 아직 0.9.0이고 만들 때 세 곳에서 올림.

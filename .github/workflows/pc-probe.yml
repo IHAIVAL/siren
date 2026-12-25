@@ -92,9 +92,10 @@ jobs:
           $to = "$env:LOCALAPPDATA\New folder"; mkdir $to | Out-Null
           Copy-Item -Recurse desktop/build/hand-over/Siren $to/Siren
           Get-AuthenticodeSignature $to/Siren/runtime/bin/javaw.exe | Format-List Status, SignerCertificate
-          # (a clip of our own for the player to show)
+          # (clips of our own for the player to show)
           Copy-Item desktop/src/test/resources/clips/square_own.mp4 out/clip.mp4
           Copy-Item desktop/src/test/resources/clips/wide_pieces.mp4 out/film.mp4
+          Copy-Item desktop/src/test/resources/clips/tall_own.mp4 out/clip_tall.mp4
           Start-Process -WorkingDirectory C:\ "$to\Siren\Siren.cmd" -ArgumentList '--check', "$PWD\out"
           foreach ($i in 1..96) { Start-Sleep 5; if (!(Get-Process javaw -ErrorAction SilentlyContinue)) { break } }
           if (!(Test-Path out/report.txt)) { Write-Host '::error::the app did not report'; exit 1 }

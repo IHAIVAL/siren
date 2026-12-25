@@ -13,6 +13,7 @@ import com.oneuibook.siren.next.browse.SharePick
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.desktop.Pc
 import com.oneuibook.siren.next.desktop.PcApp
+import com.oneuibook.siren.next.desktop.design.clipOf
 import com.oneuibook.siren.next.desktop.design.menuHead
 import com.oneuibook.siren.next.desktop.design.menuNote
 import com.oneuibook.siren.next.desktop.ffi.soundPlaces
@@ -138,6 +139,9 @@ internal class PlayerMenus(private val app: PcApp, private val host: MenuHost, p
         }
         if (app.play.standingIn) e += MenuEntry(str(R.string.not_this), BIcon.CLOSE) { menu.say(R.string.not_this_done); app.play.notThis() }
         e += MenuEntry(str(R.string.up_next), BIcon.LIST) { shell.open(PanelTab.QUEUE); shell.leave() }
+        // (as on the phone: this song's cover in its clip's stead, until the app is closed)
+        val covered = t.id in app.canvas.covers.value
+        if (covered || app.clipOf(t.id) != null) e += MenuEntry(str(if (covered) R.string.canvas_show_clip else R.string.canvas_show_cover), if (covered) BIcon.VIDEO else BIcon.ALBUM) { app.canvas.showCover(t.id, !covered) }
         e += MenuEntry(str(R.string.my_motion), BIcon.ALBUM) { app.myMotionAsk = MyMotionAsk(t, t.artist, t.album, t.artUrl) }
         val whole = app.queueEntries()
         if (whole.isNotEmpty()) e += MenuEntry(str(R.string.queue_save_shared), BIcon.QUEUE) {

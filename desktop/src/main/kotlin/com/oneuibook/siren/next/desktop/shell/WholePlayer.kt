@@ -2,6 +2,7 @@ package com.oneuibook.siren.next.desktop.shell
 
 import android.graphics.RectF
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -25,8 +26,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -44,22 +48,32 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.art.Art
+import com.oneuibook.siren.next.art.Clip
 import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Look
 import com.oneuibook.siren.next.browse.Mark
 import com.oneuibook.siren.next.browse.SquircleShape
 import com.oneuibook.siren.next.desktop.design.AtHand
+import com.oneuibook.siren.next.desktop.design.CHANGE_MS
 import com.oneuibook.siren.next.desktop.design.Chevron
+import com.oneuibook.siren.next.desktop.design.ClipIn
+import com.oneuibook.siren.next.desktop.design.ClipPicture
+import com.oneuibook.siren.next.desktop.design.Clips
 import com.oneuibook.siren.next.desktop.design.IconButton
 import com.oneuibook.siren.next.desktop.design.KeyName
 import com.oneuibook.siren.next.desktop.design.MovingCover
 import com.oneuibook.siren.next.desktop.design.STRONG
 import com.oneuibook.siren.next.desktop.design.Sizes
+import com.oneuibook.siren.next.desktop.design.TAG_TALL
 import com.oneuibook.siren.next.desktop.design.Words
 import com.oneuibook.siren.next.desktop.design.hit
 import com.oneuibook.siren.next.desktop.design.ink
-import com.oneuibook.siren.next.desktop.design.rememberCoverClip
+import com.oneuibook.siren.next.desktop.design.rememberClipIn
+import com.oneuibook.siren.next.desktop.design.rememberClipMirror
+import com.oneuibook.siren.next.desktop.design.rememberSongClip
+import com.oneuibook.siren.next.desktop.design.shape
+import com.oneuibook.siren.next.desktop.design.tall
 import com.oneuibook.siren.next.desktop.frame.kept
 import com.oneuibook.siren.next.look.MirrorCanvas
 import com.oneuibook.siren.next.look.androidCanvas
@@ -70,6 +84,9 @@ import com.oneuibook.siren.next.ui.menuAnchor
 internal const val TAG_WHOLE = "pc_whole"
 internal const val TAG_WHOLE_CLOSE = "pc_whole_close"
 internal const val TAG_CARD_PLAYER = "pc_play_card"
+
+/** A place in the window, dp. */
+internal class Spot(val left: Float, val top: Float, val w: Float, val h: Float)
 
 /** Where the parts of the whole window's player stand, dp (docs/PC_FOUNDATION_PLAN.md 4.6). */
 internal class WholeSpot(w: Float, h: Float, side: Boolean) {
@@ -84,8 +101,19 @@ internal class WholeSpot(w: Float, h: Float, side: Boolean) {
     /** What stands at the right of it: from here to the window's side. */
     val words = left + cover + maxOf((w * 0.06f), 48f, (card - cover) / 2f + 32f)
     val wordsW = w - words - 56f
+    val square = Spot(left, top, cover, cover)
+
+    /**
+     * Where a clip of a tall [shape] (its width to its height) stands, as the user chose it (docs/PC_FEATURES_PLAN.md 6.1): from under the
+     * upper row to the window's foot, over the cover's middle, the card on its foot. Never wider than the card nor longer than 9 to 16.
+     */
+    fun tall(shape: Float): Spot {
+        val tw = minOf(room * maxOf(shape, TALL), card)
+        return Spot(left + (cover - tw) / 2f, Sizes.TOP.toFloat(), tw, room)
+    }
 
     companion object {
+        const val TALL = 9f / 16f
         const val GAP = 16f
         const val CARD = 170f
         const val CARD_MIN = 340f
@@ -106,14 +134,17 @@ internal fun WholePlayer(p: Player, s: PlayerState, time: PlayTime, art: Art?) {
             val h = maxHeight.value
             val side = p.shell.wholeTab
             val at = remember(w, h, side != null) { WholeSpot(w, h, side != null) }
-            val clip = rememberCoverClip(p.app, s.track?.id)
+            val clip = rememberSongClip(p.app, s.track?.id)
+            val tall = clip?.takeIf { it.tall }
+            val come = rememberClipIn(tall)
             val own by p.app.motionArt.ready.collectAsState()
             val moving by p.app.motion.ready.collectAsState()
             // (Apple's moving cover stands on its own first picture, its mirror and ground too, as on the phone)
             val shown = s.track?.id?.let { id -> own[id]?.takeIf { clip != null && clip === moving[id] } } ?: art
-            Crossfade(shown, Modifier.fillMaxSize(), tween(260), label = "whole") { a -> if (a != null) Ground(a, at) }
-            MovingCover(p.app.clips, clip, s.playback.playing, Modifier.offset(at.left.dp, at.top.dp).size(at.cover.dp))
-            Box(Modifier.offset(at.left.dp, at.top.dp).size(at.cover.dp).hit({}, stringResource(R.string.pc_whole_leave_twice), Mark.NONE, twice = { p.shell.whole(false) }))
+            Crossfade(shown, Modifier.fillMaxSize(), tween(CHANGE_MS), label = "whole") { a -> if (a != null) Ground(a, at, come) }
+            MovingCover(p.app.clips, clip?.takeIf { !it.tall }, s.playback.playing, Modifier.place(at.square))
+            Clips(tall, Modifier.fillMaxSize()) { c -> TallClip(p, c, at, s.playback.playing) { come.there(c) } }
+            Box(Modifier.place(if (tall != null && come.stands) at.tall(tall.shape) else at.square).hit({}, stringResource(R.string.pc_whole_leave_twice), Mark.NONE, twice = { p.shell.whole(false) }))
             PlayCard(p, s, time, at.card, Modifier.offset(at.cardLeft.dp, (at.top + at.cover + WholeSpot.GAP).dp))
             if (side != null) Box(Modifier.offset(at.words.dp, Sizes.TOP.dp).size(at.wordsW.dp, (h - Sizes.TOP).dp)) {
                 if (side == PanelTab.QUEUE) QueueView(p, s, Modifier.padding(bottom = 12.dp), now = false)
@@ -131,25 +162,48 @@ internal fun WholePlayer(p: Player, s: PlayerState, time: PlayTime, art: Art?) {
     }
 }
 
-/** The album's ground, the cover's mirror melting sideways into it before the lyrics begin, and the cover. */
+private fun Modifier.place(at: Spot) = offset(at.left.dp, at.top.dp).size(at.w.dp, at.h.dp)
+
+/** The album's ground, and over it the cover with its mirror, as much of the two as the tall clip that has [come] leaves. */
 @Composable
-private fun Ground(a: Art, at: WholeSpot) = Box(Modifier.fillMaxSize()) {
+private fun Ground(a: Art, at: WholeSpot, come: ClipIn) = Box(Modifier.fillMaxSize()) {
     StageBack(a, dark = true)
+    val seen by remember(come) { derivedStateOf { come.cover > 0f } }
+    if (seen) Box(Modifier.fillMaxSize().graphicsLayer { alpha = come.cover }) {
+        Mirrored(a.sheet, at.square, at.cover)
+        Image(remember(a) { a.cover.asImageBitmap() }, null, Modifier.place(at.square), contentScale = ContentScale.Crop, filterQuality = FilterQuality.High)
+    }
+}
+
+/** A tall clip as large as the window is high, with its mirror; both there from its first picture on, which [first] is told. */
+@Composable
+private fun TallClip(p: Player, c: Clip, at: WholeSpot, play: Boolean, first: () -> Unit) {
+    var there by remember { mutableStateOf(false) }
+    val k by animateFloatAsState(if (there) 1f else 0f, tween(CHANGE_MS), label = "tall")
+    val spot = at.tall(c.shape)
+    val mirror = rememberClipMirror(c, spot.w, spot.h)
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = k }) {
+        Mirrored(mirror, spot, at.cover)
+        ClipPicture(p.app.clips, c, play, Modifier.place(spot).testTag(TAG_TALL)) { there = true; first() }
+    }
+}
+
+/** The mirror [sheet] of what stands at [at], melting sideways into the ground before the lyrics begin: as far from it as a cover of [cover] dp's. */
+@Composable
+private fun Mirrored(sheet: MirrorCanvas.Sheet?, at: Spot, cover: Float) {
     val pen = remember { MirrorCanvas.Pen() }
     Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
         drawContent()
-        val l = at.left.dp.toPx()
-        val c = at.cover.dp.toPx()
+        val r = (at.left + at.w).dp.toPx()
+        val c = cover.dp.toPx()
         val x = size.width
-        drawRect(Brush.horizontalGradient(0f to Color.Black, (l + c * 1.01f) / x to Color.Black, ((l + c * 1.34f) / x).coerceAtMost(0.999f) to Color.Transparent, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+        drawRect(Brush.horizontalGradient(0f to Color.Black, (r + c * 0.01f) / x to Color.Black, ((r + c * 0.34f) / x).coerceAtMost(0.999f) to Color.Transparent, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
     }) {
-        val sheet = a.sheet ?: return@Canvas
+        if (sheet == null) return@Canvas
         val l = at.left.dp.toPx()
         val t = at.top.dp.toPx()
-        val c = at.cover.dp.toPx()
-        drawIntoCanvas { MirrorCanvas.draw(it.androidCanvas, sheet, RectF(l, t, l + c, t + c), 1f, pen) }
+        drawIntoCanvas { MirrorCanvas.draw(it.androidCanvas, sheet, RectF(l, t, l + at.w.dp.toPx(), t + at.h.dp.toPx()), 1f, pen) }
     }
-    Image(remember(a) { a.cover.asImageBitmap() }, null, Modifier.offset(at.left.dp, at.top.dp).size(at.cover.dp), contentScale = ContentScale.Crop, filterQuality = FilterQuality.High)
 }
 
 /** The one plateau as a card. */
