@@ -56,7 +56,7 @@ import kotlinx.coroutines.withContext
 /**
  * The app without anybody at the PC (CI's Windows machine, .github/workflows/pc-probe.yml): reads a folder of songs, plays
  * one as far as the machine has an output, uses the mouse and keys on the list of them ([hands]), goes
- * into the tray and comes back, shows a clip ([clips]), asks Spotify's player to connect with a token it must refuse, plays a song of YouTube Music's signed out, writes `report.txt` and pictures of the window into [out], and
+ * into the tray and comes back, shows a clip ([clips]) and a song's own video ([FilmCheck]), asks Spotify's player to connect with a token it must refuse, plays a song of YouTube Music's signed out, writes `report.txt` and pictures of the window into [out], and
  * ends with 0 when everything that needs no speaker and no account worked.
  */
 class SelfCheck(private val app: PcApp, private val out: File) {
@@ -95,6 +95,7 @@ class SelfCheck(private val app: PcApp, private val out: File) {
             if (song.artist !in seen || app.keys.last != MediaButton.NEXT) wrong += "Windows' media controls: $seen, ${app.keys.last}, ${app.keys.said}"
         }
         clips(window)
+        FilmCheck(out, wrong).run()
         taskbar(window, song?.artist)
         spotify()
         youtube(window)
