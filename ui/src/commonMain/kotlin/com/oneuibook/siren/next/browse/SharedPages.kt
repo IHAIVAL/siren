@@ -376,7 +376,7 @@ fun SharedPicker(m: BrowseModel, pick: SharePick) {
     val es = remember(pick) { pick.songs.mapNotNull { UnifiedPlaylists.Entry.fromItem(it) } }
     val sync = m.sync
     val spotify = if (m.loggedIn() && sync != null) rememberLoaded(m.spotify, "upl_pick" to pick.hashCode()) {
-        SharedPages.spotifyTargets(m.spotify.page("/me/playlists?limit=50"), m.profile.value?.id.orEmpty(), sync.linkedSpotifyIds())
+        SavedLists.playlists(m.spotify).of { SharedPages.spotifyTargets(org.json.JSONArray(it), m.profile.value?.id.orEmpty(), sync.linkedSpotifyIds()) }
     } else null
     var naming by remember { mutableStateOf(false) }
     val name = remember { TextFieldState() }
@@ -396,7 +396,7 @@ fun SharedPicker(m: BrowseModel, pick: SharePick) {
         apps.forEach { p -> SheetRow(p.name + "  (" + p.tracks.size + ")", BIcon.LIST, art = p.coverArt().ifEmpty { null }) { dismiss(); into(p.id) } }
         when (spotify) {
             null -> {}
-            is Loaded.Ok -> spotify.value.forEach { (id, n) ->
+            is Loaded.Ok -> { spotify.value.forEach { (id, n) ->
                 SheetRow(ctx.getString(R.string.sync_spotify_playlist, n), BIcon.PLAYLIST_GO) {
                     dismiss()
                     val sent = sync!!.addToSpotifyPlaylist(id, es.map { it.uri })
@@ -404,7 +404,7 @@ fun SharedPicker(m: BrowseModel, pick: SharePick) {
                     if (sent == 0) menu.say(R.string.sync_local_only)
                     else menu.say(ctx.getString(R.string.sync_queued, sent) + if (skipped > 0) " " + ctx.getString(R.string.sync_skipped_files, skipped) else "")
                 }
-            }
+            }; RestFailed(spotify) }
             is Loaded.Failed -> {}
             Loaded.Loading -> Box(Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) { Spinner() }
         }
