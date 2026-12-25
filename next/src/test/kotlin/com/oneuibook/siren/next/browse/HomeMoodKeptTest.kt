@@ -18,6 +18,7 @@ import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.HttpResponse
 import com.oneuibook.siren.next.spotify.UrlHttp
 import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.ui.Frames
 import com.oneuibook.siren.next.ytm.Ytm
 import com.oneuibook.siren.next.ytm.YtmAuth
 import com.oneuibook.siren.next.ytm.YtmKeep
@@ -31,9 +32,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import org.robolectric.shadows.ShadowLooper
 import java.io.File
-import java.util.concurrent.TimeUnit
 
 /** The audit's SEARCH-3: a mood picked on YouTube Music's home is still that mood's page, with all the moods, after another tab. */
 @RunWith(RobolectricTestRunner::class)
@@ -42,6 +41,7 @@ import java.util.concurrent.TimeUnit
 class HomeMoodKeptTest {
     private val f = Fixtures("mood_kept")
     private val asked: MutableList<String> = java.util.Collections.synchronizedList(ArrayList())
+    init { Frames.fresh(); Frames.pace() }
     private val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
 
     @After fun back() { YtmAuth.signOut(); Ytm.http = UrlHttp; YtmKeep.clear() }
@@ -53,7 +53,8 @@ class HomeMoodKeptTest {
     }
     private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + if (n.config.isClearingSemantics) emptyList() else n.children.flatMap { all(it) }
     private fun nodes() = all(root(act.window.decorView)!!.semanticsOwner.unmergedRootSemanticsNode)
-    private fun settle() = repeat(80) { Thread.sleep(15); ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS); root(act.window.decorView)?.measureAndLayoutForTest() }
+    // (frames follow the test's clock: the mark at home's end that more is coming asks for one after another)
+    private fun settle() = repeat(4) { Frames.run(300); Frames.work(6); root(act.window.decorView)?.measureAndLayoutForTest() }
     private fun chips() = nodes().filter { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_YTM_CHIPS }
         .flatMap { all(it) }.flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { t -> t.text } }
     private fun tap(text: String) = nodes().filter { n -> n.config.getOrNull(SemanticsActions.OnClick) != null &&
