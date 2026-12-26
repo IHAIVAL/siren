@@ -987,7 +987,7 @@ class SirenApp : Application() {
             later = { ms, f -> main.postDelayed(f, ms) },
             clock = SystemClock::elapsedRealtime,
             // (headphones that are out: the app's own ear below hears it for both of Spotify's players)
-            focus = { changed -> com.oneuibook.siren.next.local.LocalFocus(this, changed) {} },
+            focus = { changed -> com.oneuibook.siren.next.local.LocalFocus(this, changed, {}) },
             wifi = com.oneuibook.siren.next.local.LocalVoice.Wifi(this)::keep)
     }
 
