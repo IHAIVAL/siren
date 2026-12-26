@@ -1,4 +1,3 @@
-FAIL  step 4: on  after 30 s; busy null 켜는 중, device null
-walk leave failed: 1
+walk leave failed: 0
 INSTRUMENTATION_RESULT: shortMsg=Process crashed.
 INSTRUMENTATION_CODE: 0
