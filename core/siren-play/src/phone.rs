@@ -906,13 +906,15 @@ impl Brain {
         if repeat == Repeat::One {
             return self.phone_start(0, true);
         }
-        if let Some(i) = self.following(repeat == Repeat::All) {
+        let (from, to) = (self.phone.index, self.following(repeat == Repeat::All));
+        let lost = self.say_passed(from, to);
+        if let Some(i) = to {
             self.phone.index = i;
             return self.phone_start(0, true);
         }
         let last_ytm = self.phone.current().is_some_and(|s| s.ytm.is_some());
         let autoplay = self.shell.flag(AUTOPLAY, true);
-        if repeat == Repeat::All {
+        if repeat == Repeat::All || lost {
             // (songs are left, none of them can be played now)
             self.stop_here();
         } else if last_ytm && self.shell.has_radio() && !self.foreign() && (self.phone.is_radio() || autoplay) {
@@ -935,6 +937,18 @@ impl Brain {
         } else {
             self.stop_here();
         }
+    }
+
+    /// The queue goes from its `from`-th song on to `to` (None: to none). True, and said, when songs between them are on another
+    /// of the user's devices and can't be had: it is not in reach.
+    fn say_passed(&self, from: usize, to: Option<usize>) -> bool {
+        let queue = &self.phone.queue;
+        let to = to.filter(|t| *t > from).unwrap_or(queue.len());
+        let gone = queue[(from + 1).min(to)..to].iter().find(|s| s.is_lent());
+        if let Some(s) = gone {
+            self.shell.say_unreachable(Some(s));
+        }
+        gone.is_some()
     }
 
     /// Paused at `at` with no voice: ▶ opens the song there again.
@@ -1090,7 +1104,11 @@ impl Brain {
             return;
         }
         self.phone.play_on_radio = false;
-        self.go_to(self.following(true))
+        let to = self.following(true);
+        if to.is_some() {
+            self.say_passed(self.phone.index, to);
+        }
+        self.go_to(to)
     }
 
     /// The song at `to` plays; None: none can be had.
@@ -1302,6 +1320,7 @@ impl Brain {
         if self.phone_next_index() != Some(i) {
             return false;
         }
+        self.say_passed(self.phone.index, Some(i));
         let old = self.phone.voice.replace(n);
         self.phone.index = i;
         self.phone.next = None;
@@ -1376,6 +1395,7 @@ impl Brain {
         self.phone.cross_from = from;
         self.phone.cross_ready = false;
         self.phone.voice = Some(n);
+        self.say_passed(self.phone.index, Some(to));
         self.phone.index = to;
         self.phone_apply();
         self.phone.fade_gen += 1;
