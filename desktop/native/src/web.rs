@@ -1069,10 +1069,10 @@ pub(crate) mod os {
         builder_of(context, ENGINE).with_autoplay(true)
     }
 
-    /// A page that nobody sees. (A new page takes the keyboard to its window, and Windows gives it even to a hidden one, out of
-    /// whatever window of Siren's the user is in, 2026-12-26.)
+    /// A page that nobody sees. (A new page takes the keyboard to its window, and Windows lets it: the hidden window then stood in
+    /// front, and what the user typed went nowhere, 2026-12-26.)
     fn unseen_page<'a>(context: &'a mut WebContext) -> WebViewBuilder<'a> {
-        builder(context).with_focused(std::env::var_os("PROBE_FOCUS").is_some())
+        builder(context).with_focused(false)
     }
 
     /// A page that may ask for nothing of this PC's and download nothing. `engine`: the same for all pages of one [`WebContext`].
@@ -1515,21 +1515,19 @@ pub(crate) mod os {
     }
 }
 
-/// The user goes on typing where they are while pages that nobody sees are made (one took the keyboard from the lyrics window).
+/// The user goes on typing where they are while pages that nobody sees are made: none of their windows is ever the one in front.
+/// (Until 2026-12-26 the player's own was, as the app started, and it took the keyboard out of any program.)
 #[cfg(all(test, windows))]
 #[test]
 fn a_hidden_page_leaves_the_keyboard_alone() {
-    use std::sync::mpsc::{Sender, channel};
-    use std::time::{Duration, Instant};
-    use tao::event::Event;
-    use tao::event_loop::ControlFlow;
-    use tao::platform::run_return::EventLoopExtRunReturn;
-    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowTextW};
+    use std::sync::mpsc::{Sender, TryRecvError, channel};
+    use std::time::Duration;
+    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId, IsWindowVisible};
 
-    struct Player(Sender<String>);
-    impl WebListener for Player {
+    struct Told(Sender<String>);
+    impl WebListener for Told {
         fn said(&self, _: String) {
-            let _ = self.0.send("the player".to_owned());
+            let _ = self.0.send("the player is there".to_owned());
         }
         fn signed_in(&self, _: String) {}
         fn sign_in_closed(&self) {}
@@ -1538,10 +1536,9 @@ fn a_hidden_page_leaves_the_keyboard_alone() {
             let _ = self.0.send(reason);
         }
     }
-    struct Page(Sender<String>);
-    impl PageListener for Page {
+    impl PageListener for Told {
         fn loaded(&self) {
-            let _ = self.0.send("a page".to_owned());
+            let _ = self.0.send("the page is there".to_owned());
         }
         fn said(&self, _: String) {}
         fn failed(&self, reason: String) {
@@ -1549,162 +1546,43 @@ fn a_hidden_page_leaves_the_keyboard_alone() {
         }
     }
 
-    const TITLE: &str = "siren test: the user's window";
-    let in_front = || {
-        let mut text = [0u16; 200];
-        // SAFETY: the handle is only asked for its title, which is cut to the buffer, and one that is gone has none.
-        let n = unsafe { GetWindowTextW(GetForegroundWindow(), &mut text) };
-        String::from_utf16_lossy(&text[..n.max(0) as usize])
-    };
+    let (stop, stopped) = channel::<()>();
+    let eye = std::thread::spawn(move || {
+        let mut unseen = 0;
+        while stopped.try_recv() == Err(TryRecvError::Empty) {
+            let mut owner = 0;
+            // SAFETY: a handle that is gone or none belongs to nobody, and `owner` outlives the call.
+            let hidden = unsafe {
+                let front = GetForegroundWindow();
+                GetWindowThreadProcessId(front, Some(&mut owner));
+                !IsWindowVisible(front).as_bool()
+            };
+            unseen += u32::from(hidden && owner == std::process::id());
+            std::thread::sleep(Duration::from_millis(3));
+        }
+        unseen
+    });
     let soon = Duration::from_secs(60);
     let dir = std::env::temp_dir().join(format!("siren-keyboard-{}", std::process::id()));
     let (tell, told) = channel();
+    let told_by = Arc::new(Told(tell));
     let page = "<!DOCTYPE html><script>window.ipc.postMessage('n\\there')</script>";
     let pages = os::Pages::open(
         dir.to_string_lossy().into_owned(),
         page.to_owned(),
         "n".to_owned(),
-        Arc::new(Player(tell.clone())),
+        told_by.clone(),
     );
-    assert_eq!(told.recv_timeout(soon).unwrap(), "the player");
-
-    let (made, proxy) = channel();
-    let user = std::thread::spawn(move || {
-        let mut events = os::events();
-        let window = tao::window::WindowBuilder::new()
-            .with_title(TITLE)
-            .build(&events)
-            .unwrap();
-        window.set_focus();
-        made.send(events.create_proxy()).unwrap();
-        events.run_return(|event, _, flow| {
-            *flow = ControlFlow::Wait;
-            match event {
-                Event::UserEvent(os::Ask::Close) => *flow = ControlFlow::Exit,
-                Event::UserEvent(_) => window.set_focus(),
-                _ => {}
-            }
-        });
-    });
-    let proxy = proxy.recv().unwrap();
-    let from = Instant::now();
-    while in_front() != TITLE && from.elapsed() < Duration::from_secs(10) {
-        std::thread::sleep(Duration::from_millis(50));
-    }
-    assert_eq!(in_front(), TITLE, "before any page");
-
-    let stays = |after: &str| {
-        let from = Instant::now();
-        while from.elapsed() < Duration::from_millis(1500) {
-            assert_eq!(in_front(), TITLE, "after {after}");
-            std::thread::sleep(Duration::from_millis(20));
-        }
-    };
-    pages.page(1, "<!DOCTYPE html>".to_owned(), Arc::new(Page(tell)));
-    assert_eq!(told.recv_timeout(soon).unwrap(), "a page");
-    stays("a page of the app's own");
+    assert_eq!(told.recv_timeout(soon).unwrap(), "the player is there");
+    pages.page(1, "<!DOCTYPE html>".to_owned(), told_by);
+    assert_eq!(told.recv_timeout(soon).unwrap(), "the page is there");
     pages.forget_site();
-    stays("the page that forgets a sign-in");
+    std::thread::sleep(Duration::from_secs(1));
+    drop(stop);
+    let unseen = eye.join().unwrap();
     pages.close();
-    proxy.send_event(os::Ask::Close).ok().unwrap();
-    user.join().unwrap();
     let _ = std::fs::remove_dir_all(dir);
-}
-
-/// TEMPORARY: as the self check does it: a hidden page of Spotify's, its sign-in, both ended for a page that forgets it, and the lyrics
-/// window at once.
-#[cfg(all(test, windows))]
-#[test]
-fn tmp_after_a_sign_in() {
-    use crate::browser::{BrowserListener, BrowserLook, WebBrowser};
-    use std::sync::mpsc::{Sender, channel};
-    use std::time::{Duration, Instant};
-    use windows::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetForegroundWindow, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible};
-    struct All(Sender<String>);
-    impl All { fn say(&self, s: &str) { let _ = self.0.send(s.to_owned()); } }
-    impl WebListener for All {
-        fn said(&self, _: String) { self.say("the player"); }
-        fn signed_in(&self, _: String) {}
-        fn sign_in_closed(&self) {}
-        fn host_refused(&self, _: String) {}
-        fn failed(&self, reason: String) { self.say(&reason); }
-    }
-    impl SessionListener for All {
-        fn at(&self, host: String) { self.say(&host); }
-        fn signed_in(&self) {}
-        fn closed(&self) { self.say("closed"); }
-        fn host_refused(&self, _: String) {}
-        fn failed(&self, reason: String) { self.say(&reason); }
-    }
-    impl SiteListener for All {
-        fn said(&self, _: String) {}
-        fn answered(&self, _: u32, _: String) {}
-        fn session(&self, _: bool) { self.say("the site"); }
-        fn host_refused(&self, _: String) {}
-        fn failed(&self, reason: String) { self.say(&reason); }
-    }
-    impl BrowserListener for All {
-        fn said(&self, _: String) { self.say("the bar"); }
-        fn at(&self, _: String, _: bool) { self.say("the page moved"); }
-        fn answered(&self, _: String, _: String) {}
-        fn refused(&self, _: String) {}
-        fn closed(&self, _: Option<String>) { self.say("the browser closed"); }
-        fn failed(&self, reason: String) { self.say(&reason); }
-    }
-    let in_front = || {
-        let (mut text, mut class) = ([0u16; 200], [0u16; 200]);
-        // SAFETY: temporary.
-        unsafe {
-            let w = GetForegroundWindow();
-            let n = GetWindowTextW(w, &mut text);
-            let c = GetClassNameW(w, &mut class);
-            let mut pid = 0;
-            let tid = GetWindowThreadProcessId(w, Some(&mut pid));
-            format!("{:?} class {:?} own {} thread {tid} seen {} {:?}", String::from_utf16_lossy(&text[..n.max(0) as usize]), String::from_utf16_lossy(&class[..c.max(0) as usize]), pid == std::process::id(), IsWindowVisible(w).as_bool(), w.0)
-        }
-    };
-    let from = Instant::now();
-    let (stop, stopped) = channel::<()>();
-    let eye = std::thread::spawn(move || {
-        let mut last = String::new();
-        while stopped.try_recv().is_err() {
-            let now = in_front();
-            if now != last { println!("  {} ms in front: {now}", from.elapsed().as_millis()); last = now; }
-            std::thread::sleep(Duration::from_millis(3));
-        }
-    });
-    let step = |s: &str| println!("{} ms {s}", from.elapsed().as_millis());
-    let soon = Duration::from_secs(40);
-    let dir = std::env::temp_dir().join(format!("siren-keyboard2-{}", std::process::id()));
-    let (tell, told) = channel();
-    let all = Arc::new(All(tell));
-    let page = "<!DOCTYPE html><script>window.ipc.postMessage('n\\there')</script>";
-    let pages = os::Pages::open(dir.to_string_lossy().into_owned(), page.to_owned(), "n".to_owned(), all.clone());
-    step(&format!("{:?}", told.recv_timeout(soon)));
-    for round in 0..3 {
-        println!("-- round {round}");
-        pages.site(round, String::new(), all.clone());
-        pages.site_load(round, "https://open.spotify.com/".to_owned());
-        step(&format!("{:?}", told.recv_timeout(soon)));
-        pages.sign_in_site("siren test: sign-in".to_owned(), all.clone());
-        while let Ok(s) = told.recv_timeout(soon) { step(&s); if s.starts_with("accounts") { break; } }
-        std::thread::sleep(Duration::from_secs(3));
-        step("sign out");
-        pages.site_end(round);
-        pages.forget_site();
-        while let Ok(s) = told.recv_timeout(soon) { step(&s); if s == "closed" { break; } }
-        let look = BrowserLook { title: "the lyrics window".to_owned(), icon: None, bar: "<!DOCTYPE html>bar".to_owned(), nonce: "n".to_owned(), dark: false, ground: 0x00ff_ffff };
-        let b = WebBrowser::open(dir.join("lyrics").to_string_lossy().into_owned(), "https://github.com/robots.txt".to_owned(), look, all.clone()).ok().unwrap();
-        step("the lyrics window is asked for");
-        while let Ok(s) = told.recv_timeout(Duration::from_secs(7)) { step(&s); }
-        step("the lyrics window ends");
-        b.end();
-        std::thread::sleep(Duration::from_secs(2));
-        while told.try_recv().is_ok() {}
-    }
-    pages.close();
-    let _ = stop.send(());
-    eye.join().unwrap();
+    assert_eq!(unseen, 0, "times a window that nobody sees was the one in front");
 }
 
 #[cfg(not(windows))]

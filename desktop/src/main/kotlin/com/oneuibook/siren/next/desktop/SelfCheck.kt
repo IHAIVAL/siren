@@ -89,37 +89,6 @@ class SelfCheck(private val app: PcApp, private val out: File) {
 
     suspend fun run(window: ComposeWindow): Unit = withContext(Dispatchers.IO) {
         out.mkdirs()
-        System.getenv("PROBE_ONLY")?.let {   // temporary
-            val from = System.nanoTime()
-            val log = java.util.Collections.synchronizedList(ArrayList<String>())
-            fun step(s: String) { log += "${(System.nanoTime() - from) / 1_000_000} ms $s" }
-            val user = NativeLibrary.getInstance("user32")
-            thread(isDaemon = true) {
-                var last = ""
-                while (true) {
-                    val w = user.getFunction("GetForegroundWindow").invokePointer(arrayOf())
-                    val (text, name, pid) = Triple(Memory(512).apply { clear() }, Memory(512).apply { clear() }, Memory(4).apply { clear() })
-                    user.getFunction("GetWindowTextW").invokeInt(arrayOf(w, text, 256)); user.getFunction("GetClassNameW").invokeInt(arrayOf(w, name, 256))
-                    val tid = user.getFunction("GetWindowThreadProcessId").invokeInt(arrayOf(w, pid))
-                    val now = "'${text.getWideString(0)}' class ${name.getWideString(0)} own ${pid.getInt(0).toLong() == ProcessHandle.current().pid()} thread $tid seen ${user.getFunction("IsWindowVisible").invokeInt(arrayOf(w))} $w"
-                    if (now != last) { step("  in front: $now"); last = now }
-                    Thread.sleep(3)
-                }
-            }
-            delay(5000)
-            step("spotify"); spotify()
-            step("openSpotify"); openSpotify()
-            for (i in 1..3) {
-                step("webSignIn"); webSignIn()
-                step("lyrics"); LyricsWebCheck(app, out, wrong, ::inFront, ::screen).run()
-                step("lyrics done: " + File(out, "lyrics_web.txt").readLines().filter { "FAIL" in it })
-                step("openSpotify"); openSpotify()
-            }
-            File(out, "trace.txt").writeText(log.joinToString("\n") + "\n")
-            File(out, "report.txt").writeText(app.report() + "\n\n" + wrong.joinToString("\n") + "\n")
-            app.close()
-            exitProcess(0)
-        }
         val songs = File(out, "songs/Siren/시험").apply { mkdirs() }
         val first = File(songs, "01 - 시험 소리.wav")
         writeTestWav(first.path)
