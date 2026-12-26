@@ -21,10 +21,12 @@ import com.oneuibook.siren.next.browse.Look
 import com.oneuibook.siren.next.browse.SearchMerge
 import com.oneuibook.siren.next.desktop.app.Ahead
 import com.oneuibook.siren.next.desktop.app.Dpapi
+import com.oneuibook.siren.next.desktop.app.Exclusive
 import com.oneuibook.siren.next.desktop.app.FileWindows
 import com.oneuibook.siren.next.desktop.app.Following
 import com.oneuibook.siren.next.desktop.app.LabelTry
 import com.oneuibook.siren.next.desktop.app.Loudness
+import com.oneuibook.siren.next.desktop.app.Opened
 import com.oneuibook.siren.next.desktop.app.OwnFiles
 import com.oneuibook.siren.next.desktop.app.PcSpotifyAccount
 import com.oneuibook.siren.next.desktop.app.PcYtmAccount
@@ -39,6 +41,7 @@ import com.oneuibook.siren.next.desktop.app.makeUpNext
 import com.oneuibook.siren.next.desktop.app.marker
 import com.oneuibook.siren.next.desktop.app.restoreMixed
 import com.oneuibook.siren.next.desktop.app.takeOver
+import com.oneuibook.siren.next.desktop.app.wordsOf
 import com.oneuibook.siren.next.desktop.ffi.pickFolder
 import com.oneuibook.siren.next.desktop.ffi.savingBattery
 import com.oneuibook.siren.next.desktop.ffi.stayAwake
@@ -53,6 +56,7 @@ import com.oneuibook.siren.next.desktop.meter.Meter
 import com.oneuibook.siren.next.desktop.meter.StartTimes
 import com.oneuibook.siren.next.desktop.screens.settings.LosslessHint
 import com.oneuibook.siren.next.desktop.screens.settings.News
+import com.oneuibook.siren.next.desktop.screens.tour.AppTour
 import com.oneuibook.siren.next.desktop.shell.ShellState
 import com.oneuibook.siren.next.keep.ArtistSoon
 import com.oneuibook.siren.next.keep.SoonDevice
@@ -157,6 +161,8 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     val update = PcUpdate(home, one("siren-update"))
     /** Its own files, its place on this PC, and what is newer. */
     val own = OwnFiles(this)
+    /** The files opened with Siren in Explorer. */
+    val opened = Opened(this)
     /** Files that did not open, and when: passed over for a while. */
     internal val broken = ConcurrentHashMap<String, Long>()
     /** The user's other Sirens on the same Wi-Fi (Siren 링크), and what is kept the same on them. */
@@ -173,6 +179,8 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     // (a file's samples are multiplied by it, and half as loud to the ear is about a quarter of them; Spotify's player has its own way)
     }, here = { voices.level = it * it; local.soundChanged() }, page = { device.setLevel(it) })
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    /** The switch of 독점 출력, and the way the user's own songs go out now. */
+    internal val exclusive = Exclusive(settings, out, scope) { local.soundChanged(); local.queueChanged() }
     internal val clipRest = ClipRest(scope)
     internal val following = Following(this, scope)
     /** False while the window is minimized or in the tray. */
@@ -224,6 +232,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
             }, old = File(dir, "soloist-probe"))
         device = PcSpotifyDevice(spotify, soloist, later)
         Quality.ofSpotify = { device.quality }
+        Quality.wayOf = { wordsOf(exclusive.way, it) }
         OutputDevice.alsoHere = { Pc.isHere(it.name, it.type) }
         connect = SpotifyPlayback(store, api, prefs, device, io = { io.execute(it) }, later = { ms, f -> main.postDelayed(f, ms) }, clock = SystemClock::elapsedRealtime)
         device.listener = hearsSpotify()
@@ -256,7 +265,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
         Toast.shown = { browse.menu.say(it) }
         // (its queue from last time, not playing; then the app's own that was over it)
         // (the servers' songs as they were last read come first: some may be in that queue)
-        net.start { folders.load { main.post { Meter.start.mark("own songs"); local.restore(); restoreMixed() } }; lookAtNetwork() }
+        net.start { folders.load { main.post { Meter.start.mark("own songs"); local.restore(); restoreMixed(); opened.queueBack.complete(Unit) } }; lookAtNetwork() }
         shared.start()
         sync.onAppEvent()
     }
@@ -264,6 +273,7 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     /** What nobody waits for before the first page is there: the output, and Spotify's and YouTube Music's hidden pages. */
     fun startPlayers() {
         out.goTo(place)
+        opened.outputThere.complete(Unit)
         device.begin(prefs.getBoolean(SOLOIST, false))
         share.install()
         link.install()
@@ -322,9 +332,11 @@ class PcApp(val dir: File, http: Http = UrlHttp, val home: PcPlace = PcPlace.of(
     /** Where what is shared goes. */
     internal val shareOut by lazy { ShareOut(File(cacheDir, "share")) }
 
-    /** The first page was there [ms] after the start: counted and kept for the report. */
-    fun started(ms: Long) {
-        if (News.unseen(prefs, usedBefore = (settings.int(STARTS) ?: 0) > 0)) say(getString(R.string.pc_news_there, VERSION))
+    /** The first page was there [ms] after the start: counted and kept for the report. [user]: someone sits before it, no check of the build. */
+    fun started(ms: Long, user: Boolean = true) {
+        val usedBefore = (settings.int(STARTS) ?: 0) > 0
+        if (user && AppTour.first(prefs, usedBefore)) shell.tour = AppTour.Step.MUSIC
+        if (News.unseen(prefs, usedBefore)) say(getString(R.string.pc_news_there, VERSION))
         settings[STARTS] = "${(settings.int(STARTS) ?: 0) + 1}"
         settings[START_LOG] = StartTimes.log(settings[START_LOG], ms)
     }

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app tour on the PC (screens/tour); its buttons and a few names are the phone's (strings_p1.xml, tour_*). -->
+<resources>
+    <string name="pc_tour_row">Sirenの機能、メインのサービス選び、ログインを順に案内します</string>
+    <string name="pc_tour_step">%1$d / %2$d</string>
+    <string name="pc_tour_music_b">音楽の入ったフォルダーを選ぶと、ログインなしですぐに聴けます。ファイルやフォルダーをウィンドウにドロップしても追加できます。Sirenはファイルを読むだけです。\nこのあと主な機能を短く紹介し、ストリーミングサービスを接続します。この案内は「設定\u00a0›\u00a0情報」でもう一度見られます。</string>
+    <string name="pc_tour_music_has">フォルダー %1$d個 · %2$d曲</string>
+    <string name="pc_tour_lyrics_t">歌詞といっしょに歌う</string>
+    <string name="pc_tour_lyrics_b">下の再生バーの歌詞ボタンを押すと、ページの横に歌詞が開きます。翻訳と発音も一緒に表示され、行を押すとそこから再生します。\n発音がある曲では、Singを押すと発音を見ながら歌えます。歌詞がない、または違うときは、Aaボタンから別の歌詞をつなぐか編集します。</string>
+    <string name="pc_tour_covers_t">Canvasと動くカバー</string>
+    <string name="pc_tour_covers_b">SpotifyにCanvasがある曲ではカバーの代わりにその動画が、動くカバーがあるアルバムでは動くカバーが、音なしで流れます。\n動くカバーはログインなしで表示されます。Canvasは「設定\u00a0›\u00a0アカウント」でウェブプレーヤーにログインすると表示されます。どちらも「設定\u00a0›\u00a0テーマと色」でオフにできます。</string>
+    <string name="pc_tour_link_b">同じWi-Fiにあるスマートフォン、タブレット、別のPCのSirenをつなぎます。再生バーのデバイスボタンでデバイスを選ぶと、音楽がそちらに移り、このPCはリモコンになります。\n「設定\u00a0›\u00a0マイSirenデバイス」で6桁の数字を使って一度つなぐだけです。</string>
+    <string name="pc_tour_server_t">音楽サーバー</string>
+    <string name="pc_tour_server_b">NASや別のPCにある音楽も聴けます。サーバーを追加すると、このPCの音楽と一緒に表示されます。\nあとで「設定\u00a0›\u00a0フォルダーとサーバー」で追加や変更ができます。</string>
+    <string name="pc_tour_lossless_b">Spotify Premiumなら、このPCでSpotifyの曲をロスレスで聴けます。再生するのはSpotifyのプログラムSoloistで、最初に一度設定が必要です。\nSpotifyを接続したあと「設定\u00a0›\u00a0サウンド」で設定します。</string>
+    <string name="pc_tour_main_b">ホーム、探索、ライブラリ、検索に何を表示するか選びます。選ばなければ、このPCの音楽が表示されます。右上のアカウントボタンでいつでも変えられます。</string>
+    <string name="pc_tour_main_all">Spotify、YouTube Music、このPCの音楽を1つの画面に</string>
+    <string name="pc_tour_spotify_t">Spotifyの接続とフォールバックモード</string>
+    <string name="pc_tour_spotify_setup">Spotifyは最初に一度、自分の開発者アプリを作って接続します。5分ほどかかります。この案内が終わると、手順を開きます。</string>
+    <string name="pc_tour_spotify_connect">Client IDは設定済みです。今Spotifyにログインするか、あとで「設定\u00a0›\u00a0アカウント」でもできます。</string>
+    <string name="pc_tour_spotify_in">Spotifyに接続済みです。</string>
+    <string name="pc_tour_fallback_b">Spotifyで再生できない曲をYouTube Musicで探して再生します。次のステップのYouTube Musicへのログインが必要です。あとで「設定\u00a0›\u00a0再生」で変えられます。</string>
+    <string name="pc_tour_ytm_b">ログインすると、YouTube Musicのライブラリ、おすすめ、高評価がSirenに表示され、曲を再生できます。あとで「設定\u00a0›\u00a0アカウント」でもできます。</string>
+</resources>
